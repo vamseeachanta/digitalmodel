@@ -15,9 +15,12 @@ from scipy import interpolate
 # Reader imports
 from digitalmodel.units import Q_
 from digitalmodel.subsea.pipeline.buckling_common import (
+    submerged_weight_per_length,
     CommonBucklingCaculations,
     get_tension,
 )
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.units import MPA_PER_PSI
 
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
@@ -53,10 +56,14 @@ class LateralBuckling:
         self.save_buckling_strain_plot(cfg, csv_groups.copy())
 
     def get_friction_force(self, cfg):
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
+        """Coulomb friction per length, mu x submerged weight per length (no standard stated).
 
-        mass_in_water = system_properties["mass"]["water"]["with_internal_fluid"]
+        Basis: the normal force is system_properties mass in water read on the basis
+        the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
+        a missing basis is refused.
+        """
+        pipe_properties = cfg["pipeline"]["pipe_properties"]
+        mass_in_water = submerged_weight_per_length(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
         axial_friction_force = (
@@ -172,9 +179,9 @@ class LateralBuckling:
             "min_critical_buckling_load"
         ] = min_critical_buckling_load_array
 
-        if abs(effective_axial_force_length_start) <= abs(
-            min_critical_buckling_load
-        ) and abs(effective_axial_force_length_end) <= abs(min_critical_buckling_load):
+        if within_limit(
+            abs(effective_axial_force_length_start), abs(min_critical_buckling_load)
+        ) and within_limit(abs(effective_axial_force_length_end), abs(min_critical_buckling_load)):
             lateral_buckling_check = "Pass"
         else:
             lateral_buckling_check = "Fail"
@@ -240,24 +247,28 @@ class LateralBuckling:
         )
         x_values = [item[0] - item[1] for item in zipped_array]
         f = interpolate.interp1d(x_values, y_values, fill_value="extrapolate")
-        length_start_0 = round(float(f(0)), 3)
+        # The range checks below use the full interpolated length; the rounded value
+        # (to 1 mm) is what the result reports (#5414).
+        length_start_full = float(f(0))
+        length_start_0 = round(length_start_full, 3)
         zipped_array = list(
             zip(longitudinal_stress_cold_end, longitudinal_stress_mid_zone)
         )
         x_values = [item[0] - item[1] for item in zipped_array]
         f = interpolate.interp1d(x_values, y_values, fill_value="extrapolate")
-        length_end_0 = round(float(f(0)), 3)
+        length_end_full = float(f(0))
+        length_end_0 = round(length_end_full, 3)
 
         reference_length = (
             friction["axial"] * length_array[-1]
             + get_tension(cfg, "start")
             - get_tension(cfg, "end")
         ) / (2 * friction["axial"])
-        if length_start_0 > length_array[-1] or length_start_0 < length_array[0]:
+        if length_start_full > length_array[-1] or length_start_full < length_array[0]:
             length_start = reference_length
         else:
             length_start = length_start_0
-        if length_end_0 < length_array[0] or length_end_0 > length_array[-1]:
+        if length_end_full < length_array[0] or length_end_full > length_array[-1]:
             length_end = length_start
         else:
             length_end = length_end_0
@@ -566,7 +577,7 @@ class LateralBuckling:
         plot_yml["master_settings"]["groups"]["columns"] = columns
 
         length_in_to_m = 0.0254
-        stress_psi_to_mpa = 0.00689476
+        stress_psi_to_mpa = MPA_PER_PSI
         transform = [
             {"column": "length", "scale": length_in_to_m, "shift": 0},
             {

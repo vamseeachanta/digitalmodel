@@ -49,7 +49,7 @@ def spec(request):
         moored_vessel=model_vessel,
         response_settings=response_settings,
         passing_ship=PassingShipScenario(
-            dimensions=PassingShipDimensions(loa=8, beam=2, draft=1),
+            dimensions=PassingShipDimensions(loa=8, beam=2, draft=1, block_coefficient=0.75),
             track=PassingTrack(speed_knots=2, separation_m=20),
         ),
         environment=EnvironmentSpec(wind_speed=10, wind_direction_deg=0),

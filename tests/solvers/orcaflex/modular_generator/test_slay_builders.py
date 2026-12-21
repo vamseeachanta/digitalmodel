@@ -266,7 +266,13 @@ class TestSlayEndToEnd:
         spec_file = SLAY_SPEC_DIR / "SB-SA" / "spec.yml"
         generator = ModularModelGenerator(spec_file)
         output_dir = tmp_path / "slay_output"
-        generator.generate(output_dir)
+        # 585.4 kN on a 490 kN tensioner fails the capacity check (#4954);
+        # publication is refused unless diagnostic output is requested.
+        from digitalmodel.solvers.orcaflex.modular_generator import ModelValidationError
+        with pytest.raises(ModelValidationError, match="585.4 kN exceeds tensioner capacity 490"):
+            generator.generate(tmp_path / "refused")
+        assert not (tmp_path / "refused").exists()
+        generator.generate(output_dir, allow_validation_errors=True)
 
         includes_dir = output_dir / "includes"
         assert includes_dir.exists()

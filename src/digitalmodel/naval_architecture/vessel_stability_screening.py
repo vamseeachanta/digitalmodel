@@ -62,6 +62,7 @@ from digitalmodel.naval_architecture.reference_constants import (
     IMO_MAX_GZ_ANGLE_MIN,
     RHO_SEAWATER_T_M3 as RHO_SEAWATER_T_M3,
 )
+from digitalmodel.common.limits import within_limit
 
 
 # -- citations (foam_system pattern) ------------------------------------------
@@ -462,6 +463,15 @@ def kn_at_displacement(
         raise ValueError("KN grid: displacements_t and kn_grid_m lengths differ")
     if any(len(row) != len(heel_deg) for row in kn_grid_m):
         raise ValueError("KN grid: every row must match heel_deg length")
+    for name, values in (("heel_deg", heel_deg), ("displacements_t", displacements_t)):
+        if any(not math.isfinite(v) for v in values):
+            raise ValueError(f"KN grid: {name} must be finite")
+    if any(not math.isfinite(v) for row in kn_grid_m for v in row):
+        raise ValueError("KN grid: kn_grid_m must be finite")
+    if displacements_t and displacements_t[0] <= 0.0:
+        raise ValueError(
+            f"KN grid displacements must be > 0, got {displacements_t[0]:g}"
+        )
     if any(b <= a for a, b in zip(displacements_t, displacements_t[1:])):
         raise ValueError("KN grid displacements must be strictly increasing")
     if not displacements_t[0] <= displacement_t <= displacements_t[-1]:
@@ -520,9 +530,9 @@ def _evaluate(
     if value is None:
         passed = False
     elif comparison == ">=":
-        passed = value >= required
+        passed = within_limit(required, value)
     elif comparison == "<=":
-        passed = value <= required
+        passed = within_limit(value, required)
     else:
         raise ValueError(f"criterion '{key}': comparison must be >= or <=")
     return CriterionResult(
@@ -1096,12 +1106,16 @@ def max_kg_screening(
             )
         return results
 
+    def inside(criterion: CriterionResult) -> bool:
+        # Plain comparison: the verdict tolerance must not move the KG found.
+        return criterion.margin is not None and criterion.margin >= 0.0
+
     base = criteria_at(0.0)
     if not base:
         raise ValueError("max KG screening: no criteria to limit the KG")
     limits: list[KgLimit] = []
     for idx, criterion in enumerate(base):
-        if not criterion.passed:
+        if not inside(criterion):
             limits.append(
                 KgLimit(
                     key=criterion.key,
@@ -1112,7 +1126,7 @@ def max_kg_screening(
                 )
             )
             continue
-        if criteria_at(km_m)[idx].passed:
+        if inside(criteria_at(km_m)[idx]):
             limits.append(
                 KgLimit(
                     key=criterion.key,
@@ -1128,7 +1142,7 @@ def max_kg_screening(
             mid = 0.5 * (lo + hi)
             if mid in (lo, hi):  # the tolerance is below float resolution
                 break
-            if criteria_at(mid)[idx].passed:
+            if inside(criteria_at(mid)[idx]):
                 lo = mid
             else:
                 hi = mid

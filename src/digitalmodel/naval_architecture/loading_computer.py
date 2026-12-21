@@ -64,6 +64,7 @@ from digitalmodel.naval_architecture.damage_stability import (
     interpolate_gz,
     lost_buoyancy_sinkage,
 )
+from digitalmodel.common.limits import within_limit
 
 RHO_SEAWATER_T_M3 = 1.025  # t/m^3
 
@@ -363,6 +364,11 @@ def gz_wall_sided(gm_m: float, bm_t_m: float, heel_deg: float) -> float:
     Valid until the deck edge immerses or the bilge emerges; adequate for a
     box-hull screening curve. See PNA Vol. I, statical stability at large angles.
     """
+    for name, value in (("gm_m", gm_m), ("bm_t_m", bm_t_m), ("heel_deg", heel_deg)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    if bm_t_m < 0.0:
+        raise ValueError(f"bm_t_m must be >= 0 (BM = I / V), got {bm_t_m}")
     phi = math.radians(heel_deg)
     return (gm_m + 0.5 * bm_t_m * math.tan(phi) ** 2) * math.sin(phi)
 
@@ -490,10 +496,10 @@ def damage_stability(
     if gm_damaged <= 0.0:
         status = "fail"
         notes.append("damaged GM <= 0 — vessel is unstable after flooding")
-    elif gm_damaged < 0.05:
+    elif not within_limit(0.05, gm_damaged):
         status = "fail"
         notes.append("damaged GM below 0.05 m residual-stability floor")
-    if damaged_draft > hull.depth_m:
+    if not within_limit(damaged_draft, hull.depth_m):
         status = "fail"
         notes.append("damaged draft exceeds hull depth — downflooding/loss")
     # NA-03: NaN GM or draft makes every comparison above False.
@@ -627,7 +633,7 @@ def longitudinal_strength(
         status = "not_evaluated"
     elif not _is_finite_number(allowable_bending_t_m) or allowable_bending_t_m <= 0.0:
         raise ValueError("allowable_bending_t_m must be finite and positive")
-    elif not _is_finite_number(max_bm) or abs(max_bm) > allowable_bending_t_m:
+    elif not _is_finite_number(max_bm) or not within_limit(abs(max_bm), allowable_bending_t_m):
         status = "fail"
     else:
         status = "pass"

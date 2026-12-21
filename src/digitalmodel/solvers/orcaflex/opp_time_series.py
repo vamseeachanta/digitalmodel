@@ -10,7 +10,6 @@ import pandas as pd
 
 # Reader imports
 from digitalmodel.infrastructure.utils.ETL_components import ETL_components
-from digitalmodel.signal_processing.signal_analysis.adapters import TimeSeriesComponentsAdapter as TimeSeriesComponents
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.rainflow_bins import (
     rainflow_bin_edges,
@@ -34,25 +33,6 @@ of_objects = OrcaFlexObjects()
 class OPPTimeSeries:
     def __init__(self) -> None:
         pass
-
-    def router(self, cfg):
-
-        if "time_series_settings" in cfg:
-            if cfg["time_series_settings"]["data"]:
-                self.get_time_series_data(cfg)
-
-            if cfg["time_series_settings"]["histogram"]:
-                histogram_for_file = self.post_process_histograms(model, FileObjectName)
-                histogram_all_files.append(histogram_for_file)
-
-                self.prepare_histogram_bins_for_output()
-
-            if cfg["time_series_settings"]["summation"]:
-                self.generate_cummulative_histograms()
-                self.save_histograms()
-
-        if cfg["orcaflex"]["postprocess"]["RAOs"]["flag"]:
-            self.post_process_RAOs(model, FileObjectName)
 
     def get_time_series_data(self, cfg, model_dict, file_name):
         """Write one CSV per group for this file and return the record of them.
@@ -166,140 +146,6 @@ class OPPTimeSeries:
             return OrcFXAPIObject.TimeHistory(VariableName, TimePeriod)
         return OrcFXAPIObject.TimeHistory(VariableName, TimePeriod, objectExtra)
 
-    def post_process_RAOs(self, model, FileObjectName):
-        cfg_raos = self.cfg["RAOs"].copy()
-        for rao_set in cfg_raos["sets"]:
-
-            cfg_time_series_reference = self.get_cfg_time_series_reference(
-                cfg_raos, rao_set
-            )
-            reference_time_series = self.get_time_series_from_orcaflex_run(
-                model, cfg_time_series_reference
-            )
-
-            output_time_series_array = self.get_time_series_output(
-                cfg_raos, rao_set, model
-            )
-
-            self.get_RAOs_from_time_series_data(
-                output_time_series_array, reference_time_series, cfg_raos, rao_set
-            )
-
-    def get_cfg_fft(self, cfg_fft_common, cfg_fft_custom):
-        cfg_fft = cfg_fft_common.copy()
-        cfg_fft.update(cfg_fft_custom)
-
-        return cfg_fft
-
-    def get_RAOs_from_time_series_data(
-        self, output_time_series_array, reference_time_series, cfg_raos, rao_set
-    ):
-
-        RAO_df_Labels = ["frequency"] + rao_set["time_series"]["Output"][
-            "Variable_Label"
-        ]
-        RAO_df_columns = self.get_detailed_RAO_df_columns(RAO_df_Labels)
-        RAO_ArcLength_df = pd.DataFrame(columns=RAO_df_columns)
-
-        for ArcLength_index in range(0, len(output_time_series_array)):
-            ArcLength_Label = rao_set["time_series"]["Output"]["Label"][ArcLength_index]
-            RAO_df_array_Labels = [item["Label"] for item in self.RAO_df_array]
-            if ArcLength_Label not in RAO_df_array_Labels:
-                self.RAO_df_array.append(
-                    {"Label": ArcLength_Label, "RAO_df": RAO_ArcLength_df.copy()}
-                )
-
-        cfg_fft_common = cfg_raos["fft"].copy()
-        cfg_fft_custom = rao_set["fft"].copy()
-        cfg_fft = self.get_cfg_fft(cfg_fft_common, cfg_fft_custom)
-
-        for ArcLength_index in range(0, len(output_time_series_array)):
-            ArcLength_Label = rao_set["time_series"]["Output"]["Label"][ArcLength_index]
-            RAO_df_array_Labels = [item["Label"] for item in self.RAO_df_array]
-            RAO_df_array_index = RAO_df_array_Labels.index(ArcLength_Label)
-            df = self.RAO_df_array[RAO_df_array_index]["RAO_df"].copy()
-            Variable_RAO_df = pd.DataFrame(columns=RAO_df_columns)
-            for Variable_index in range(
-                0, len(output_time_series_array[ArcLength_index])
-            ):
-                time_series = output_time_series_array[ArcLength_index][Variable_index]
-                RAO_raw, RAO_filtered = self.get_RAO(
-                    time_series, reference_time_series, cfg_fft
-                )
-                if Variable_index == 0:
-                    Variable_RAO_df["frequency"] = RAO_filtered["frequency"]
-                    Variable_RAO_df = self.assign_file_info_to_Variable_df(
-                        Variable_RAO_df, self.fileIndex
-                    )
-                RAO_df_column_label = rao_set["time_series"]["Output"][
-                    "Variable_Label"
-                ][Variable_index]
-                Variable_RAO_df[RAO_df_column_label] = RAO_filtered["complex"]
-
-            df = pd.concat([df, Variable_RAO_df])
-            self.RAO_df_array[RAO_df_array_index]["RAO_df"] = df.copy()
-
-    def assign_file_info_to_Variable_df(self, Variable_RAO_df, fileIndex):
-        df_temp = self.load_matrix.iloc[fileIndex].copy()
-        keys = list(df_temp.keys())
-        for key in keys:
-            Variable_RAO_df[key] = df_temp[key]
-
-        return Variable_RAO_df
-
-    def get_RAO(self, signal, excitation, cfg_fft):
-        ts_comp = TimeSeriesComponentsAdapter({"default": {"analysis": {"fft": cfg_fft}}})
-        RAO_raw, RAO_filtered = ts_comp.get_RAO(
-            signal=signal, excitation=excitation, cfg_rao=cfg_fft
-        )
-
-        return RAO_raw, RAO_filtered
-
-    def get_time_series_output(self, cfg_raos, rao_set, model):
-        cfg_common = cfg_raos["time_series"].copy()
-        cfg_group = rao_set["time_series"].copy()
-        cfg_time_series_array = self.get_cfg_time_series_custom(cfg_group, cfg_common)
-        output_time_series_array = []
-        for ArcLength_index in range(0, len(cfg_time_series_array)):
-            output_ArcLength_time_series_array = []
-            for Variable_index in range(0, len(cfg_time_series_array[ArcLength_index])):
-                cfg_Variable = cfg_time_series_array[ArcLength_index][Variable_index]
-                Variable_time_series = self.get_time_series_from_orcaflex_run(
-                    model, cfg_Variable
-                )
-                output_ArcLength_time_series_array.append(Variable_time_series)
-            output_time_series_array.append(output_ArcLength_time_series_array)
-
-        return output_time_series_array
-
-    def get_cfg_time_series_reference(self, cfg_raos, rao_set):
-        cfg_common = cfg_raos["time_series"].copy()
-        cfg_group = rao_set["time_series"].copy()
-        reference_cfg = cfg_common.copy()
-        reference_cfg.update(cfg_group["Reference"])
-        return reference_cfg
-
-    def get_cfg_time_series_custom(self, cfg_group, cfg_common):
-        cfg_time_series_array = []
-        cfg_time_series = cfg_common.copy()
-        cfg_time_series.update(cfg_group["Output"])
-        for ArcLength_index in range(0, len(cfg_group["Output"]["ArcLength"])):
-            cfg_time_series_variable_array = []
-            ArcLength = cfg_group["Output"]["ArcLength"][ArcLength_index]
-            cfg_time_series.update({"ArcLength": ArcLength})
-            ObjectName = cfg_group["Output"].get("ObjectName", None)
-            if ObjectName is not None:
-                cfg_time_series.update({"ObjectName": ObjectName})
-
-            for Variable_index in range(0, len(cfg_group["Output"]["Variable"])):
-                Variable = cfg_group["Output"]["Variable"][Variable_index]
-                cfg_time_series.update({"Variable": Variable})
-                cfg_time_series_variable_array.append(cfg_time_series.copy())
-
-            cfg_time_series_array.append(cfg_time_series_variable_array.copy())
-
-        return cfg_time_series_array
-
     def prepare_histogram_bins_for_output(self):
         rain_flow_settings = rainflow_settings(self.cfg)
         bins = list(rainflow_bin_edges(rain_flow_settings))
@@ -412,18 +258,6 @@ class OPPTimeSeries:
             self.all_histogram_file_dfs
         )
 
-    def save_histograms(self):
-        customdata = {
-            "FileName": self.cfg["Analysis"]["result_folder"]
-            + self.cfg["Analysis"]["file_name"]
-            + "_histograms.xlsx",
-            "SheetNames": self.file_label_array,
-            "thin_border": True,
-        }
-        save_data.DataFrameArray_To_xlsx_openpyxl(
-            self.all_histogram_file_dfs, customdata
-        )
-
     def post_process_histograms(self, model, FileObjectName):
         histogram_array = []
         self.histogram_labels = []
@@ -485,10 +319,3 @@ class OPPTimeSeries:
         columns = load_matrix_columns + rainflow_labels + AddSummaryColumnsArray
         return columns
 
-    def get_detailed_RAO_df_columns(self, RAO_Columns):
-        if self.load_matrix is None:
-            load_matrix_columns = []
-        else:
-            load_matrix_columns = self.load_matrix.columns.to_list()
-        columns = load_matrix_columns + RAO_Columns
-        return columns

@@ -21,6 +21,7 @@ with the code strategy. No strategy calculation changes accompany this record.
 | 3 | 2026-10-26 | Distinguish the original and revised software test counts and record a repeated focused run; engineering equivalence remains unestablished. |
 | 4 | 2026-12-19 | Bind the record to the strategy after #5141. The collapse check now uses the minimum wall t1. The pressure term here keeps t2, and its collapse pressure now includes the 0.96 material strength factor. The interaction form and the finding do not change. |
 | 5 | 2026-12-19 | Bind the record to the strategy after the pressure containment check took the system pressure test factor in safety class low. The combined check, its factors, the interaction form and the finding do not change. |
+| 6 | 2026-12-20 | Bind the record to the strategy after #1588 relabelled its edition keys to DNV-OS-F101 (2013), the edition the factors were checked against. `_check_combined_loading` and every other check method are unchanged; the interaction form and the finding do not change. |
 
 Table 1. Review issues.
 

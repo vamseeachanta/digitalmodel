@@ -120,7 +120,7 @@ from digitalmodel.hydrodynamics.bemrosetta import BEMSolverMetadata
 # Metadata attributes:
 # - solver_type: BEMSolverType (AQWA, WAMIT, NEMOH, etc.)
 # - solver_version: str
-# - water_depth: float (inf for deep water)
+# - water_depth: float | None (inf for deep water, None when not stated)
 # - project_name: str
 # - body_names: List[str]
 ```

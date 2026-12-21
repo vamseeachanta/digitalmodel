@@ -26,6 +26,8 @@ Section 3, Eqs. (3.1) and (3.2). Conductor: Hetenyi beam on elastic foundation.
 
 from __future__ import annotations
 
+from digitalmodel.common import validate as _v
+
 import math
 from dataclasses import dataclass
 from typing import Optional, Sequence
@@ -306,6 +308,7 @@ class RiserModel:
         return steel * (1.0 - joint.foam_lift_fraction) + bore * (self.mud_density - rho_w) * G
 
     def _unit_drag(self, joint: JointType, z_m: float) -> float:
+        """Morison drag 0.5 rho Cd D r|r| per unit surface speed squared, r = U(z)/U_s."""
         ratio = self.current.ratio(self.string.waterline_z_m - z_m)
         rho_w = self.string.seawater_density_kg_m3
         drag = 0.5 * rho_w * joint.drag_coefficient * joint.drag_diameter_m
@@ -546,4 +549,5 @@ def shedding_frequency_hz(speed_m_s: float, diameter_m: float, strouhal: float =
     """Vortex shedding frequency St U / D. The Strouhal number is an input."""
     if diameter_m <= 0 or speed_m_s < 0:
         raise ValueError("diameter_m must be positive and speed_m_s non-negative")
+    _v.positive("strouhal", strouhal)
     return strouhal * speed_m_s / diameter_m

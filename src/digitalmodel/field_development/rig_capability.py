@@ -21,11 +21,14 @@ The one publicly-stated numeric "super-spec" threshold (Helmerich & Payne FY2025
 """
 
 from __future__ import annotations
+import math
 
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from digitalmodel.common.limits import within_limit
 
 # --- super-spec defaults (H&P FY2025 10-K numeric definition) ---------------
 SUPERSPEC_MIN_HOOKLOAD_LBF = 750_000.0
@@ -195,6 +198,11 @@ def derive_required_capability(cfg: dict[str, Any]) -> RequiredCapability:
 
 def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
     """Stage 2 — merge a candidate's bundled class defaults with per-rig overrides."""
+    # #5364: a NaN or negative track record gave a rig.
+    overrides = spec.get("overrides") or {}
+    for record in (spec.get("ht_track_record"), overrides.get("ht_track_record")):
+        if record is not None and not (math.isfinite(float(record)) and float(record) >= 0):
+            raise ValueError(f"ht_track_record must be finite and >= 0, got {record!r}")
     source_key = spec.get("source")
     base: dict[str, Any] = {}
     if source_key and source_key in RIG_CLASS_DEFAULTS:
@@ -210,15 +218,15 @@ def resolve_rig(spec: dict[str, Any]) -> dict[str, Any]:
 def screen_rig(rig: dict[str, Any], req: RequiredCapability) -> list[str]:
     """Stage 3 — hard-gate screen; returns the list of unmet gates (empty = pass)."""
     fails: list[str] = []
-    if float(rig.get("hookload_lbf", 0)) < req.min_hookload_lbf:
+    if not within_limit(req.min_hookload_lbf, float(rig.get("hookload_lbf", 0))):
         fails.append(
             f"hookload {rig.get('hookload_lbf', 0):,.0f} < required {req.min_hookload_lbf:,.0f} lbf"
         )
-    if float(rig.get("drawworks_hp", 0)) < req.min_drawworks_hp:
+    if not within_limit(req.min_drawworks_hp, float(rig.get("drawworks_hp", 0))):
         fails.append(
             f"drawworks {rig.get('drawworks_hp', 0):,.0f} < required {req.min_drawworks_hp:,.0f} HP"
         )
-    if float(rig.get("mud_psi", 0)) < req.min_mud_psi:
+    if not within_limit(req.min_mud_psi, float(rig.get("mud_psi", 0))):
         fails.append(
             f"mud system {rig.get('mud_psi', 0):,.0f} < required {req.min_mud_psi:,.0f} psi"
         )

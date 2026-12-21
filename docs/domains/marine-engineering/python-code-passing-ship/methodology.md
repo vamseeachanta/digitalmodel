@@ -90,10 +90,9 @@ see [wang-passing-ship-forces.md](../../hydrodynamics/wang-passing-ship-forces.m
 ## Limitations
 
 - Calculates passing-ship interaction only: no wave-making, viscous, bank or overtaking effects.
-- The speed is constant; a current only shifts `U` to `U − current`.
+- The speed is constant; a current only shifts `U` to `U − current`, and must be below `U`.
 - The depth factor is an uncited placeholder and is refused by default (above).
-- `num_points`, `integration_tolerance`, `max_iterations` and `depth_modes` in `CalculationConfig` do not
-  affect the result today.
+- `num_points` and `max_iterations` in `CalculationConfig` do not affect the result; setting one gives a warning.
 
 ## Symbols
 

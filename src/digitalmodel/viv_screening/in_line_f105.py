@@ -132,6 +132,10 @@ def stability_parameter(mass_ratio: float, damping_ratio: float) -> float:
     With m* = m_e / (rho pi D^2 / 4), added mass included, this is
     pi^2 m* zeta_T. The hydrodynamic part of zeta_T is zero in lock-in (4.1.9).
     """
+    if not math.isfinite(mass_ratio) or mass_ratio <= 0:
+        raise ValueError(f"mass_ratio must be finite and > 0, got {mass_ratio}")
+    if not math.isfinite(damping_ratio) or damping_ratio < 0:
+        raise ValueError(f"damping_ratio must be finite and >= 0, got {damping_ratio}")
     return math.pi**2 * mass_ratio * damping_ratio
 
 
@@ -139,7 +143,12 @@ def reduction_factors(turbulence: float, flow_angle_deg: float) -> tuple[float, 
     """R_I,theta,1 and R_I,theta,2 of 4.3.6, each held within 0 and 1.
 
     Figure 4-3 draws both as 1 for a turbulence intensity up to 0.03.
+    ``flow_angle_deg`` is the angle between flow and pipe, 0 to 90 degrees.
     """
+    if not math.isfinite(turbulence) or turbulence < 0:
+        raise ValueError(f"turbulence must be finite and >= 0, got {turbulence}")
+    if not math.isfinite(flow_angle_deg) or not 0 <= flow_angle_deg <= 90:
+        raise ValueError(f"flow_angle_deg must be finite and in [0, 90], got {flow_angle_deg}")
     excess = max(turbulence - 0.03, 0.0)
     angle = math.radians(flow_angle_deg)
     r_1 = 1 - math.pi**2 * (math.pi / 2 - math.sqrt(2) * angle) * excess

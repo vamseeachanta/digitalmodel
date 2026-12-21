@@ -57,7 +57,7 @@
     "data_limits": "Pressure-only sweep with zero effective tension and zero bending moment; combined tension and bending are not evaluated."
   },
   "code_reference": {
-    "DNV-ST-F101": "DNV-ST-F101 (2021)",
+    "DNV-ST-F101": "DNV-OS-F101 (2013)",
     "DNV-ST-F201": "DNV-ST-F201 (2021)",
     "API-RP-1111": "API RP 1111 (2015)",
     "API-RP-2RD": "API RP 2RD (2013)",

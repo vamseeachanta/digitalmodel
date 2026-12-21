@@ -138,7 +138,7 @@ def test_report_criteria_and_schematics(results):
         "CF_LOCK_IN_VR_HIGH_MASS_RATIO: Band = (4.0, 8.0)  # wind exposed structures",
         "IL_LOCK_IN_VR: Band = (1.0, 3.5)"]
     workflow = (builder.ROOT / builder.WORKFLOW).read_text(encoding="utf-8").splitlines()
-    assert workflow[23].startswith("CF_LOCK_IN_VR = CF_LOCK_IN_VR_LOW_MASS_RATIO")
+    assert workflow[24].startswith("CF_LOCK_IN_VR = CF_LOCK_IN_VR_LOW_MASS_RATIO")
     assert f"{builder.BANDS}:19-21" in report
     assert "[3, 16]" in report and "[1, 3.5]" in report and "endpoints included" in report
     assert "Fatigue damage from VIV is not established" in report and "cited S-N curve" in report

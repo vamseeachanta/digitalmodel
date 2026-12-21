@@ -367,12 +367,16 @@ class TestStandardSNCurvesGetCurve:
         assert curve.m == pytest.approx(3.0, rel=1e-6)
 
     def test_bs_d_curve(self):
+        # BS 7608:2014 Table 18 class D design curve, log10 C2 = 12.18 (#5434).
         curve = StandardSNCurves.get_curve("BS", "D")
-        assert curve.A == pytest.approx(3.9e11, rel=1e-6)
+        assert curve.A == pytest.approx(10**12.18, rel=1e-9)
+        assert curve.standard_edition == "2014"
 
     def test_aws_a_curve(self):
+        # AWS D1.1 (2020) Table 2.5 category A, log10 A = 12.90 in MPa (#5434).
         curve = StandardSNCurves.get_curve("AWS", "A")
-        assert curve.A == pytest.approx(8.11e11, rel=1e-6)
+        assert curve.A == pytest.approx(10**12.90, rel=1e-9)
+        assert curve.standard_edition == "2020"
 
     def test_curve_name_format(self, dnv_d_curve):
         assert dnv_d_curve.name == "DNV-D"

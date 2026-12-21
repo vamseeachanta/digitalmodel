@@ -13,7 +13,8 @@ Implements:
 - Propagation buckling          - DNV Sec 5 D600, API 4.3.3
 - Combined loading (P+M+T)      - DNV Sec 5 D700
 
-Standards: DNV-ST-F101 (2021), API RP 1111 (2015)
+Standards: DNV-OS-F101 (October 2013), the edition the DNV factors were checked
+against (DNV-ST-F101 2021 was not checked, #1588); API RP 1111 (2015)
 Units: SI throughout (metres, Pascals, Newtons)
 """
 
@@ -26,6 +27,7 @@ import logging
 
 from digitalmodel import codes as _codes
 from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -301,7 +303,7 @@ class WallThicknessResult:
     governing_check: Optional[str] = None
     max_utilisation: float = 0.0
     details: Dict[str, Dict[str, float]] = field(default_factory=dict)
-    code_reference: str = ""   # governing design code, e.g. "DNV-ST-F101 (2021)"
+    code_reference: str = ""   # governing design code, e.g. "DNV-OS-F101 (2013)"
     # Nonzero loads that no check of the selected code evaluated. A result
     # with unevaluated loads is never safe (#4277 items 15, 16).
     unevaluated_loads: tuple = ()
@@ -634,7 +636,7 @@ class WallThicknessAnalyzer:
             code_reference = _codes.CodeReference(standard, str(edition.edition_year)).label
         result = WallThicknessResult(
             checks=checks,
-            is_safe=max_util <= 1.0 and not unevaluated,
+            is_safe=within_limit(max_util, 1.0) and not unevaluated,
             governing_check=governing,
             max_utilisation=max_util,
             details=details,

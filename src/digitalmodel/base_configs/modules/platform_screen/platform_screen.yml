@@ -1,0 +1,10 @@
+basename: platform_screen
+
+default:
+  log_level: INFO
+  config:
+    generate_plots: false
+    overwrite:
+      output: true
+
+platform_screen: {}

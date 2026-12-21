@@ -36,6 +36,11 @@ def keulegan_carpenter(u_max: float, period: float, diameter: float) -> float:
     return u_max * period / diameter
 
 
+def _check_cds(cds: float) -> None:
+    if not math.isfinite(cds) or cds <= 0:
+        raise ValueError(f"cds must be finite and > 0, got {cds}")
+
+
 def _c_pi(cds: float) -> float:
     return 1.50 - 0.024 * (12.0 / cds - 10.0)
 
@@ -44,6 +49,7 @@ def dnv_wake_amplification(kc: float, cds: float, psi_high_kc: float | None = No
     """DNV-RP-C205 wake amplification factor psi(KC) (register ``dnv.cd.wake_amplification``)."""
     if kc < 0 or not math.isfinite(kc):
         raise ValueError("kc must be finite and >= 0")
+    _check_cds(cds)
     cp = _c_pi(cds)
     if kc >= 12.0:
         if psi_high_kc is None:
@@ -60,6 +66,9 @@ def dnv_wake_amplification(kc: float, cds: float, psi_high_kc: float | None = No
 
 def dnv_cm(kc: float, cds: float) -> float:
     """DNV-RP-C205 inertia coefficient by KC and C_DS (register ``dnv.cm.kc``)."""
+    if kc < 0 or not math.isfinite(kc):
+        raise ValueError(f"kc must be finite and >= 0, got {kc}")
+    _check_cds(cds)
     if kc < 3.0:
         return 2.0
     return max(2.0 - 0.044 * (kc - 3.0), 1.6 - (cds - 0.65))

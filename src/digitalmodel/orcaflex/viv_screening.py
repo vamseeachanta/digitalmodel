@@ -19,6 +19,7 @@ References:
 
 import math
 from enum import Enum
+from numbers import Integral
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -541,6 +542,10 @@ def estimate_response_amplitude(
     _finite_argument("reduced_velocity", reduced_velocity)
     _finite_argument("outer_diameter", outer_diameter, positive=True)
     _finite_argument("stability_parameter", stability_parameter)
+    if decimals is not None and (
+        isinstance(decimals, bool) or not isinstance(decimals, Integral) or decimals < 0
+    ):
+        raise ValueError(f"decimals must be None or an integer >= 0, got {decimals!r}")
     # Check if in lock-in range (cross-flow: 4-8)
     lower, upper = CF_RESPONSE_VR_RANGE
     if reduced_velocity < lower or reduced_velocity > upper:

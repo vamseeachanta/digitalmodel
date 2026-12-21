@@ -167,6 +167,10 @@ def mudmat_bearing_capacity(
     horizontal load above ``sliding_capacity_kn`` cannot be carried: the base
     slides, and the bearing capacity is returned as zero with a note.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(submerged_unit_weight_kn_m3)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"submerged_unit_weight_kn_m3 must be finite and >= 0, got {submerged_unit_weight_kn_m3!r}")
     _validate_finite_inputs(
         width_b_m=width_b_m,
         length_l_m=length_l_m,

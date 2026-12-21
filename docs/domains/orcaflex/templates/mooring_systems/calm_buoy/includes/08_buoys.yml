@@ -11,8 +11,8 @@
     InitialAttitude: [0, 0, 0]
 
     # Inertia properties (12m CALM buoy)
-    Mass: 95000                      # kg
-    MomentsOfInertia: [3500000, 3500000, 5400000]  # kg.m^2
+    Mass: 95                         # te, OrcaFlex SI (#5434; was 95000, in kg)
+    MomentsOfInertia: [3500, 3500, 5400]  # te.m^2 (#5434; was kg.m^2)
     CentreOfMass: [0, 0, 0]
 
     # Stacked buoy cylinder data

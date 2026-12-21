@@ -47,6 +47,7 @@ class Resolver:
         self.flat_to_full = compat.get("_FLAT_TO_FULL_PATH", {})
         init = self._literals(self.package / "__init__.py")
         self.lazy_attrs = set(init.get("_LAZY_COMPAT_ATTRS", {}))
+        self._paths: dict[tuple, Path | None] = {}
         self._names: dict[Path, frozenset | None] = {}
         self._exports: dict[Path, frozenset | None] = {}
 
@@ -71,6 +72,12 @@ class Resolver:
 
     def _physical(self, parts: list[str]) -> Path | None:
         """File (``__init__.py``/``.py``) or namespace folder for a dotted path."""
+        key = tuple(parts)
+        if key not in self._paths:
+            self._paths[key] = self._find(parts)
+        return self._paths[key]
+
+    def _find(self, parts: list[str]) -> Path | None:
         path = self.src
         for index, part in enumerate(parts):
             folder = path / part
@@ -133,7 +140,8 @@ class Resolver:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", SyntaxWarning)
-                tree = ast.parse(path.read_text(encoding="utf-8"))
+                text = path.read_text(encoding="utf-8")
+                tree = ast.parse(text)
         except (SyntaxError, UnicodeDecodeError, ValueError):
             return None
         package = dotted if path.name == "__init__.py" else dotted.rpartition(".")[0]
@@ -213,12 +221,15 @@ class Resolver:
                 elif isinstance(node, ast.Match):
                     if not visit([s for case in node.cases for s in case.body]):
                         return False
-            for node in ast.walk(ast.Module(body=list(statements), type_ignores=[])):
-                if isinstance(node, ast.NamedExpr):
-                    bind_target(node.target)
             return True
 
-        return frozenset(bound) if visit(tree.body) else None
+        if not visit(tree.body):
+            return None
+        if ":=" in text:
+            for node in ast.walk(tree):
+                if isinstance(node, ast.NamedExpr):
+                    bind_target(node.target)
+        return frozenset(bound)
 
     def has_name(self, module: str, name: str) -> bool:
         """``from <module> import <name>`` will find a submodule or a bound name."""
@@ -280,32 +291,33 @@ def _is_type_checking(test: ast.expr) -> bool:
 
 
 def unguarded_imports(tree: ast.AST):
-    """Yield ``Import``/``ImportFrom`` nodes outside import guards."""
+    """``Import``/``ImportFrom`` nodes outside import guards, in source order.
 
-    def walk(node, guarded):
-        if isinstance(node, (ast.Import, ast.ImportFrom)):
-            if not guarded:
-                yield node
-            return
-        if isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
-            body_guarded = guarded or _guarding_try(node)
-            for child in node.body:
-                yield from walk(child, body_guarded)
-            for child in [*node.handlers, *node.orelse, *node.finalbody]:
-                yield from walk(child, guarded)
-            return
-        if isinstance(node, ast.If) and _is_type_checking(node.test):
-            for child in node.body:
-                yield from walk(child, True)
-            for child in node.orelse:
-                yield from walk(child, guarded)
-            return
-        if isinstance(node, (ast.With, ast.AsyncWith)) and _suppresses_import_error(node):
-            guarded = True
-        for child in ast.iter_child_nodes(node):
-            yield from walk(child, guarded)
+    An import is a statement, so only statement lists are followed, not expressions.
+    """
+    found = []
 
-    yield from walk(tree, False)
+    def walk(statements, guarded):
+        for node in statements:
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                if not guarded:
+                    found.append(node)
+                continue
+            body_guarded = guarded
+            if isinstance(node, ast.Try) or type(node).__name__ == "TryStar":
+                body_guarded = guarded or _guarding_try(node)
+            elif isinstance(node, ast.If):
+                body_guarded = guarded or _is_type_checking(node.test)
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                body_guarded = guarded or _suppresses_import_error(node)
+            walk(getattr(node, "body", ()), body_guarded)
+            for part in (*getattr(node, "handlers", ()), *getattr(node, "cases", ())):
+                walk(part.body, guarded)
+            walk(getattr(node, "orelse", ()), guarded)
+            walk(getattr(node, "finalbody", ()), guarded)
+
+    walk(tree.body, False)
+    return found
 
 
 def file_findings(resolver: Resolver, relpath: str, text: str, redirects=None):

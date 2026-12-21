@@ -22,6 +22,8 @@ def final_touchdown(arcs: list[float], clearance: list[float],
                     tolerance: float) -> tuple[float, list[float]]:
     """Find the start of the final contiguous grounded tail, retaining earlier contact."""
     arcs = vector(arcs, "contact arcs")
+    if arcs[0] < 0 or any(b <= a for a, b in zip(arcs, arcs[1:])):
+        raise ValueError("contact arcs: arc lengths must be >= 0 and strictly increasing")
     clearance = vector(clearance, "clearance", len(arcs))
     number(tolerance, "contact tolerance", 0)
     if clearance[-1] > tolerance:

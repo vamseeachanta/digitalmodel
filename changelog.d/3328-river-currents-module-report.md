@@ -1,0 +1,1 @@
+- hydrodynamics.river_currents (#3328): module report in `docs/reports/modules/river_currents/` with its builder and rebuild test. `river_velocity_profile(model="log_law")` refuses a roughness length at or above the flow depth (it returned an all-zero profile) and a non-integer `n_points`; the worked-example figure uses the basis exponent instead of the default 6.

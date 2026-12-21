@@ -12,6 +12,7 @@ from digitalmodel.naval_architecture.imo_weather_criterion import (
     imo_weather_criterion,
     not_evaluated as weather_not_evaluated,
 )
+from digitalmodel.common.limits import within_limit
 
 _FREEBOARD_COEFF = 0.025  # ICLL 1966 simplified Type B
 _IMO_INTACT_NAME = "IMO Intact Stability (Part A 2.2, 6 criteria)"
@@ -149,7 +150,7 @@ def check_min_freeboard(freeboard_m: float, lwl_m: float) -> dict:
     if invalid is not None:
         return invalid
     req = _FREEBOARD_COEFF * lwl_m
-    return _evaluated(name, code, freeboard_m >= req,
+    return _evaluated(name, code, within_limit(req, freeboard_m),
                       value=round(freeboard_m, 2), required=round(req, 2), unit="m")
 
 
@@ -161,7 +162,7 @@ def check_beam_draft_ratio(beam_m, draft_m, max_ratio=5.0, min_ratio=1.8) -> dic
     if invalid is not None:
         return invalid
     r = beam_m / draft_m
-    return _evaluated(name, code, min_ratio <= r <= max_ratio,
+    return _evaluated(name, code, (within_limit(min_ratio, r) and within_limit(r, max_ratio)),
                       value=round(r, 2), required=f"{min_ratio}-{max_ratio}",
                       unit="dimensionless")
 
@@ -174,7 +175,7 @@ def check_length_beam_ratio(lwl_m, beam_m, max_ratio=11.0, min_ratio=4.0) -> dic
     if invalid is not None:
         return invalid
     r = lwl_m / beam_m
-    return _evaluated(name, code, min_ratio <= r <= max_ratio,
+    return _evaluated(name, code, (within_limit(min_ratio, r) and within_limit(r, max_ratio)),
                       value=round(r, 2), required=f"{min_ratio}-{max_ratio}",
                       unit="dimensionless")
 
@@ -187,7 +188,7 @@ def check_draft_depth_ratio(draft_m, depth_m=None, max_ratio=0.85) -> dict:
     if invalid is not None:
         return invalid
     r = draft_m / depth_m
-    return _evaluated(name, code, r <= max_ratio,
+    return _evaluated(name, code, within_limit(r, max_ratio),
                       value=round(r, 2), required=f"≤{max_ratio}", unit="dimensionless")
 
 
@@ -199,7 +200,7 @@ def check_section_modulus(lwl_m, beam_m, draft_m, cb, actual_z_cm3) -> dict:
     if invalid is not None:
         return invalid
     z_req = 0.01 * lwl_m**2 * beam_m * (cb + 0.7)
-    return _evaluated(name, code, actual_z_cm3 >= z_req,
+    return _evaluated(name, code, within_limit(z_req, actual_z_cm3),
                       value=round(actual_z_cm3, 0), required=round(z_req, 0), unit="cm³")
 
 
@@ -212,7 +213,7 @@ def check_displacement_lwl_ratio(displacement_tonnes, lwl_m) -> dict:
     if invalid is not None:
         return invalid
     r = displacement_tonnes / (0.01 * lwl_m) ** 3
-    return _evaluated(name, code, 30.0 <= r <= 600.0,
+    return _evaluated(name, code, (within_limit(30.0, r) and within_limit(r, 600.0)),
                       value=round(r, 1), required="30-600", unit=unit)
 
 
@@ -225,7 +226,7 @@ def check_propeller_immersion(draft_m, prop_diameter_m=None) -> dict:
         return invalid
     tip = draft_m - prop_diameter_m
     req = 0.1 * prop_diameter_m
-    return _evaluated(name, code, tip >= req,
+    return _evaluated(name, code, within_limit(req, tip),
                       value=round(tip, 2), required=round(req, 2), unit="m")
 
 
@@ -237,7 +238,7 @@ def check_max_trim(trim_m, lwl_m, max_trim_fraction=0.015) -> dict:
     if invalid is not None:
         return invalid
     mx = max_trim_fraction * lwl_m
-    return _evaluated(name, code, abs(trim_m) <= mx,
+    return _evaluated(name, code, within_limit(abs(trim_m), mx),
                       value=round(abs(trim_m), 2), required=round(mx, 2), unit="m")
 
 

@@ -15,6 +15,7 @@ from html import escape
 from typing import Any
 
 from digitalmodel.reporting.spec import Block, FigureBlock, TableBlock, TextBlock
+from digitalmodel.common.limits import display_round, within_limit
 
 NO_GEOMETRY = (
     "Member geometry and zone elevations are not supplied for this case; "
@@ -411,7 +412,11 @@ def monitoring_conclusion(inputs: Mapping[str, Any]) -> str:
         if elevation not in latest or reading["elapsed_days"] > latest[elevation]["elapsed_days"]:
             latest[elevation] = reading
     criterion = float(raw["criterion_V"])
-    failing = [z for z, reading in sorted(latest.items()) if reading["potential_V"] >= criterion]
+    failing = [
+        z
+        for z, reading in sorted(latest.items())
+        if within_limit(criterion, reading["potential_V"])
+    ]
     if not failing:
         return f"All latest reported monitoring readings are more negative than {criterion:.3f} V versus Ag/AgCl/seawater at their stated times of measurement."
     levels = ", ".join(f"{z:g}" for z in failing)
@@ -527,7 +532,15 @@ def _depth_blocks(raw: Mapping[str, Any]) -> list[Block]:
         parts.append(_label(30, 695 + index * 14, line))
     parts.append(_label(30, 675, f"Criterion: more negative than {criterion:.3f} V versus Ag/AgCl/seawater"))
     parts.append('</svg>')
-    rows = [[r["elevation_m"], r["elapsed_days"], ("approximately " if r["approximate"] else "") + f"{r['potential_V']:.3f}", "PASS" if r["potential_V"] < criterion else "FAIL"] for r in readings]
+    rows = [
+        [
+            r["elevation_m"],
+            r["elapsed_days"],
+            ("approximately " if r["approximate"] else "") + _potential_text(r["potential_V"], criterion),
+            "PASS" if not within_limit(criterion, r["potential_V"]) else "FAIL",
+        ]
+        for r in readings
+    ]
     return [FigureBlock(title="Depth-true potential diagram", figure_id=FIG_ELEVATION,
                         svg="".join(parts), caption=f"Published-source depth diagram; {raw['attribution']}; {raw['citation']}. Member geometry is not published. Criterion: more negative than {criterion:.3f} V versus Ag/AgCl/seawater ({raw['criterion_source']})."),
             TableBlock(title="Measured potentials at the stated time of measurement", columns=["Elevation", "Elapsed time", "Potential versus Ag/AgCl", "Criterion check"], units=["m", "days", "V", "-"], rows=rows)]
@@ -570,6 +583,17 @@ def design_blocks(inputs: Mapping[str, Any]) -> list[Block]:
                    *m.start, *m.end] for m in geometry.members],
         ))
     return blocks
+
+
+def _potential_text(potential: float, criterion: float) -> str:
+    """Potential to 1 mV; one that fails never reads as the criterion (#5438)."""
+    places = 3
+    if not within_limit(criterion, potential):
+        return f"{potential:.{places}f}"
+    shown = display_round(potential, places, criterion)
+    while places < 12 and round(potential, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
 
 
 def percentage_text(value: float, *, precision: int = 1, suffix: str = "%") -> str:

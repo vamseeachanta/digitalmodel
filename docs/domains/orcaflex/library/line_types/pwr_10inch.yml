@@ -2,14 +2,16 @@
 # Category: line_types
 # Generated: 2026-01-19 08:11:32
 # Description: Pliant wave riser configuration
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
+# Section (#5434): EI and EA from OD and ID with E = 207 GPa (X65_STEEL in materials/steel.csv)
 # NOTE: No section header - properties only for IncludeFile
 OD: 0.2731
 ID: 0.2461
-MassPerUnitLength: 80.5
-EA: 785000000.0
+MassPerUnitLength: 0.0805
+EA: 2279100.0
 CompressionIsLimited: Yes
 EI:
-- 1850000.0
+- 19251.0
 - ~
 GJ: 0
 PoissonRatio: 0.3

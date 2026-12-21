@@ -21,6 +21,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 _SPECTRA = {"jonswap", "pm", "bretschneider"}
@@ -65,9 +67,9 @@ def router(cfg: dict) -> dict:
             for s in result["sea_state_results"]
             if s.get("not_evaluated_reason")
         })
-        if operability_pct >= required_operability:
+        if within_limit(required_operability, operability_pct):
             dof_status = "pass"
-        elif operability_upper_pct < required_operability:
+        elif not within_limit(required_operability, operability_upper_pct):
             dof_status = "fail"
         else:
             dof_status = "not_evaluated"
@@ -95,7 +97,7 @@ def router(cfg: dict) -> dict:
                 "not_evaluated_pct": not_evaluated_pct,
                 "not_evaluated_reason": "; ".join(reasons),
                 "required_operability_pct": required_operability,
-                "passes": operability_pct >= required_operability,
+                "passes": within_limit(required_operability, operability_pct),
                 "status": dof_status,
             }
         )

@@ -568,51 +568,6 @@ class OrcaFlexPostProcess:
         self._raise_if_files_failed(results, cfg)
         return cfg
 
-    def _post_process_sequential(self, cfg):
-        """Process simulation files sequentially (legacy method - consider using post_process instead)."""
-        
-        # Create output controller for legacy method
-        output_controller = OutputController.from_config(cfg)
-        
-        load_matrix = ou.get_load_matrix_with_filenames(cfg)
-        sim_files = cfg.file_management["input_files"]["sim"]
-        
-        output_controller.start_processing(len(sim_files), 1, None)
-        
-        # Process files sequentially
-        results = []
-        for file_index, file_name in enumerate(sim_files):
-            try:
-                # Use the same process_single_file function as parallel processing
-                result = process_single_file((file_name, file_index, cfg))
-                results.append(result)
-                
-                if result.get('error'):
-                    output_controller.file_completed(file_name, result['error'])
-                    self._handle_process_error(file_name, Exception(result['error']), cfg)
-                else:
-                    output_controller.file_completed(file_name)
-                    
-            except Exception as e:
-                logging.error(f"Failed to process {file_name}: {str(e)}")
-                self._handle_process_error(file_name, e, cfg)
-                results.append({
-                    'file_name': file_name,
-                    'file_index': file_index,
-                    'error': str(e)
-                })
-        
-        # Use the same aggregation function as parallel processing
-        aggregated = aggregate_results(results, cfg)
-        
-        self._save_aggregated(aggregated, load_matrix, cfg)
-        
-        # Finish output control
-        output_controller.finish_processing()
-
-        self._raise_if_files_failed(results, cfg)
-        return cfg
-
     def get_cfg_with_linked_statistics_master_data(self, cfg):
         if "linked_statistics_settings_master" in cfg:
             linked_statistics_settings_master = cfg[

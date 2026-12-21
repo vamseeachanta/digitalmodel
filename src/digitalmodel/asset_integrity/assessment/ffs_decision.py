@@ -64,6 +64,7 @@ from typing import Any, Callable, Mapping, Optional, Union
 
 from digitalmodel.asset_integrity.applicability import Applicability, merge
 from digitalmodel.units import Q_, ureg
+from digitalmodel.common.limits import within_limit
 
 Number = Union[int, float]
 QuantityLike = Union[Number, "ureg.Quantity"]
@@ -426,7 +427,7 @@ def decide(
                 f"evaluated: {notes}.",
             )
         failing = (f" The strength screen fails ({lbl}={m:.3f} < {lbl}a={m_a:.2f}); "
-                   "no rating is established." if measured and m < m_a else "")
+                   "no rating is established." if measured and not within_limit(m_a, m) else "")
         return _make(
             Verdict.ESCALATE,
             f"Applicability flag(s) raised [{flags}]: {notes}.  Margin "
@@ -443,13 +444,13 @@ def decide(
         )
 
     if screening_pass is None:
-        screening_pass = m >= m_a and life > 0.0
+        screening_pass = within_limit(m_a, m) and life > 0.0
     else:
         # A caller's pass flag cannot override a numerically failed margin
         # (#3279 A13); the REPLACE / DERATE branches below then apply.
         # Nor can it override an exhausted (zero) or impossible (-inf) life
         # (#3279 A14); NaN (life not supplied) keeps the explicit pass.
-        screening_pass = bool(screening_pass) and m >= m_a and not life <= 0.0
+        screening_pass = bool(screening_pass) and within_limit(m_a, m) and not life <= 0.0
 
     if screening_pass:
         if m < m_a + b.monitor_band:
@@ -469,7 +470,7 @@ def decide(
             f"{lbl}={m:.3f} is below the de-rating floor "
             f"{lbl}_floor={b.derate_floor:.2f}.  Component must be replaced.",
         )
-    if m < m_a:
+    if not within_limit(m_a, m):
         return _make(
             Verdict.DERATE,
             f"Screening FAIL; {lbl}={m:.3f} in de-rating band "

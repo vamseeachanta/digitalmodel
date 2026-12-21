@@ -36,7 +36,7 @@ from digitalmodel.hydrodynamics.models import (
     WaveSpectrumType,
 )
 from digitalmodel.hydrodynamics.wave_spectra import (
-    LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
+    RESPONSE_FREQ_MAX, RESPONSE_N_POINTS, WaveSpectra,
 )
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -483,14 +483,14 @@ class HullCatalog:
     ) -> tuple[np.ndarray, np.ndarray]:
         """Generate a wave spectrum from a ``SeaStateDefinition``."""
         spectrum_type = WaveSpectrumType(sea_state.spectrum_type)
-        # Response-grid follow-up #4094 (from #2613): preserve the legacy motion basis.
+        # Qualified response grid (#4094, PRO-93): converged to 1 % for Tp 3-20 s.
         params = WaveParameters(
             spectrum_type=spectrum_type,
             significant_height=sea_state.significant_height,
             peak_period=sea_state.peak_period,
             gamma=sea_state.gamma,
-            freq_max=LEGACY_FREQ_MAX,
-            n_frequencies=LEGACY_N_POINTS,
+            freq_max=RESPONSE_FREQ_MAX,
+            n_frequencies=RESPONSE_N_POINTS,
         )
         return self._wave_spectra.generate_spectrum(params)
 

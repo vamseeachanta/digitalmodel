@@ -24,7 +24,8 @@ def test_invalid_selector_rejected_by_schema_and_validator(tmp_path, selector):
 
 @pytest.mark.parametrize("selector", ["Airy", "JONSWAP", "User defined"])
 def test_existing_selectors_remain_supported(tmp_path, selector):
-    WaveTrain(type=selector, height=0, period=8)
+    period = {"tz": 8} if selector == "JONSWAP" else {"period": 8}
+    WaveTrain(type=selector, height=0, **period)
     data = {"Environment": {"WaveTrains": [{"WaveType": selector}]}}
     assert _both_entry_points(tmp_path, data) == []
 

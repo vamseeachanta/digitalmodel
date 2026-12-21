@@ -45,6 +45,7 @@ from digitalmodel.lifting_lug.code_checks import (
 )
 from digitalmodel.lifting_lug.mechanics import plate_demands_mpa
 from digitalmodel.orcaflex.installation_analysis import _SKL_BY_LEG_COUNT, _SKL_REFERENCE
+from digitalmodel.common.limits import within_limit
 
 # AISC allowable-stress factors on yield.
 BEARING_FACTOR = 0.90
@@ -123,7 +124,7 @@ def _check(name: str, demand: float, allowable: float) -> LugCheck:
         demand_mpa=demand,
         allowable_mpa=allowable,
         utilization=utilization,
-        passes=utilization <= 1.0,
+        passes=within_limit(utilization, 1.0),
     )
 
 

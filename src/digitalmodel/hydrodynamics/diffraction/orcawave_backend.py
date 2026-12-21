@@ -27,6 +27,7 @@ from typing import Any
 import numpy as np
 import yaml
 
+from digitalmodel.common.yaml_dump import NoAliasSafeDumper
 from digitalmodel.hydrodynamics.diffraction.external_matrix_contract import (
     ORCAWAVE_ORIGINS,
     native_matrix,
@@ -129,8 +130,8 @@ _LOAD_RAO_METHOD_MAP: dict[str, str] = {
 # ---------------------------------------------------------------------------
 
 
-class _CleanDumper(yaml.SafeDumper):
-    """Dumper that outputs clean YAML without Python-specific tags.
+class _CleanDumper(NoAliasSafeDumper):
+    """Dumper that outputs clean YAML without Python-specific tags or aliases.
 
     Overrides default string behaviour to emit Yes/No unquoted
     (OrcaWave convention) and to keep long keys on a single line.

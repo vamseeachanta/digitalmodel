@@ -32,6 +32,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from math import isfinite
 
+from digitalmodel.common.limits import within_limit
+
 CODE_REFERENCE = "IACS UR S11 / S11A"
 
 # Permissible hull-girder bending stress numerator (N/mm^2): sigma_perm = 175/k.
@@ -431,7 +433,7 @@ def section_modulus_check(
     return SectionModulusCheck(
         stress_mpa=sigma, permissible_mpa=perm,
         utilization=sigma / perm if perm > 0 else float("inf"),
-        passes=bool(sigma <= perm),
+        passes=bool(within_limit(sigma, perm)),
     )
 
 
@@ -495,7 +497,7 @@ def ultimate_strength_check(
         ultimate_capacity_kn_m=abs(ultimate_moment_kn_m),
         factored_capacity_kn_m=factored_cap,
         utilization=design / factored_cap if factored_cap > 0 else float("inf"),
-        passes=bool(design <= factored_cap),
+        passes=bool(within_limit(design, factored_cap)),
         gamma_s=gamma_s, gamma_w=gamma_w, gamma_r=gamma_r,
     )
 

@@ -43,6 +43,7 @@ from digitalmodel.asset_integrity.applicability import (
 )
 from digitalmodel.codes import ASME_B31G
 from digitalmodel.materials import legacy_smys_psi_dict
+from digitalmodel.common.limits import within_limit
 
 # Flow-stress adder for Modified B31G / RSTRENG: SMYS + 10 ksi (= 68.95 MPa).
 _FLOW_ADDER_PSI = 10_000.0
@@ -145,10 +146,10 @@ def _finalise(method, pf, intact, flow, M, ar, *, maop_psi, safety_factor, detai
     if maop_psi is None:
         acceptable, status = None, "not_evaluated_no_maop"
     elif not applicability.ok:
-        acceptable = False if safe < maop_psi else None
+        acceptable = False if not within_limit(maop_psi, safe) else None
         status = "not_evaluated_outside_applicability"
     else:
-        acceptable = bool(safe >= maop_psi)
+        acceptable = bool(within_limit(maop_psi, safe))
         status = "evaluated"
     details["acceptance_status"] = status
     return CorrodedPipeResult(

@@ -77,6 +77,7 @@ def _env(offsets, currents, seastates, **kw):
         current_speeds_mps=currents,
         seastates=seastates,
         **_BASE,
+        **({"constant_tension": True} if "bottom_tension_n" not in kw else {}),
         **kw,
     )
 
@@ -135,7 +136,7 @@ def test_criteria_set_tag_propagates_to_result():
         **{**_BASE, "criteria": criteria},
         offsets_pct=[1.0],
         current_speeds_mps=[0.5],
-        seastates=[SeaState(2.0, 9.0)],
+        seastates=[SeaState(2.0, 9.0)], constant_tension=True
     )
     assert result.criteria_set == "16q-amjig"
     assert result.criteria_category == "extreme"
@@ -194,7 +195,7 @@ def test_16q_and_amjig_can_produce_different_allowable_masks():
         criteria=resolve_envelope_criteria(
             OperatingMode.CONNECTED, criteria_set="16q", repo_root=_fixture_repo_root()
         ),
-        **common,
+        **common, constant_tension=True
     )
     amjig = compute_operating_envelope(
         criteria=resolve_envelope_criteria(
@@ -202,7 +203,7 @@ def test_16q_and_amjig_can_produce_different_allowable_masks():
             criteria_set="16q-amjig",
             repo_root=_amjig_repo_root(),
         ),
-        **common,
+        **common, constant_tension=True
     )
     assert plain.criteria_set == "16q"
     assert amjig.criteria_set == "16q-amjig"
@@ -232,9 +233,9 @@ def test_operating_mode_selects_active_limits():
         ),
     )
     drilling = compute_operating_envelope(
-        **_BASE, mode=OperatingMode.DRILLING, **common
+        **_BASE, mode=OperatingMode.DRILLING, **common, constant_tension=True
     )
-    hang = compute_operating_envelope(**_BASE, mode=OperatingMode.HANG_OFF, **common)
+    hang = compute_operating_envelope(**_BASE, mode=OperatingMode.HANG_OFF, **common, constant_tension=True)
     # drilling gates on flex-joint angle + moonpool; hang-off does not
     assert not np.isnan(drilling.per_limit_utilisation["flexjoint_angle"]).all()
     assert np.isnan(hang.per_limit_utilisation["flexjoint_angle"]).all()
@@ -277,7 +278,7 @@ def _moonpool_env(offsets, *, drop=20.0, half=3.5, rao_angle=0.0, hs=0.0, **kw):
             moonpool_half_min_m=half, ufj_to_hull_bottom_m=drop
         ),
         rao_angle_deg_per_m=rao_angle,
-        **{**_BASE, **kw},
+        **{**_BASE, **kw}, constant_tension=True
     )
 
 
@@ -294,7 +295,7 @@ def _upper_angle_deg(offset_pct, depth=1500.0, length=1500.0, current=0.5):
         ei_nm2=_SECTION.ei_nm2,
         current_load_n_per_m=CurrentProfile(current).drag_load_n_per_m(
             _SECTION.outer_diameter_m
-        ),
+        ), constant_tension=True
     )
     return abs(resp.angle_upper_deg)
 
@@ -371,8 +372,8 @@ def test_dynamic_amplifies_von_mises_and_carries_stub_provenance():
     common = dict(
         offsets_pct=[2.0], current_speeds_mps=[1.0], seastates=[SeaState(3.0, 12.0)]
     )
-    static = compute_operating_envelope(**_BASE, **common)
-    dyn = compute_operating_envelope(**_BASE, dynamic=True, **common)
+    static = compute_operating_envelope(**_BASE, **common, constant_tension=True)
+    dyn = compute_operating_envelope(**_BASE, dynamic=True, **common, constant_tension=True)
     vs = static.per_limit_utilisation["von_mises"][0, 0, 0]
     vd = dyn.per_limit_utilisation["von_mises"][0, 0, 0]
     assert vd > vs  # DAF >= 1 amplifies the static von Mises
@@ -390,8 +391,8 @@ def test_dynamic_false_is_a_noop():
         current_speeds_mps=[0.5, 1.5],
         seastates=[SeaState(2.0, 10.0)],
     )
-    a = compute_operating_envelope(**_BASE, **common)
-    b = compute_operating_envelope(**_BASE, dynamic=False, **common)
+    a = compute_operating_envelope(**_BASE, **common, constant_tension=True)
+    b = compute_operating_envelope(**_BASE, dynamic=False, **common, constant_tension=True)
     assert b.dynamic_provenance is None
     assert np.array_equal(
         a.per_limit_utilisation["von_mises"], b.per_limit_utilisation["von_mises"]
@@ -405,7 +406,7 @@ def test_dynamic_out_of_coverage_escalates_von_mises():
         dynamic=True,
         offsets_pct=[99.0],
         current_speeds_mps=[1.0],
-        seastates=[SeaState(3.0, 12.0)],
+        seastates=[SeaState(3.0, 12.0)], constant_tension=True
     )
     assert np.isnan(dyn.per_limit_utilisation["von_mises"][0, 0, 0])
     assert dyn.dynamic_provenance["escalated_points"] == 1
@@ -421,7 +422,7 @@ def test_wh_moment_rises_with_offset_and_current():
         current_speeds_mps=[0.5, 1.5],
         seastates=[SeaState(2.0, 9.0)],
         conductor=_CONDUCTOR,
-        rig_limits=RigEnvelopeLimits(conductor_moment_capacity_kn_m=8000.0),
+        rig_limits=RigEnvelopeLimits(conductor_moment_capacity_kn_m=8000.0), constant_tension=True
     )
     whm = r.per_limit_utilisation["wh_moment"]
     assert not np.isnan(whm).any()
@@ -436,7 +437,7 @@ def test_wh_moment_nan_without_conductor_or_capacity():
         offsets_pct=[2.0],
         current_speeds_mps=[1.0],
         seastates=[SeaState(2.0, 9.0)],
-        rig_limits=RigEnvelopeLimits(conductor_moment_capacity_kn_m=8000.0),
+        rig_limits=RigEnvelopeLimits(conductor_moment_capacity_kn_m=8000.0), constant_tension=True
     )
     assert np.isnan(a.per_limit_utilisation["wh_moment"]).all()
     # conductor but no rated capacity (columns ship empty) -> NaN
@@ -445,7 +446,7 @@ def test_wh_moment_nan_without_conductor_or_capacity():
         offsets_pct=[2.0],
         current_speeds_mps=[1.0],
         seastates=[SeaState(2.0, 9.0)],
-        conductor=_CONDUCTOR,
+        conductor=_CONDUCTOR, constant_tension=True
     )
     assert np.isnan(b.per_limit_utilisation["wh_moment"]).all()
 
@@ -457,13 +458,13 @@ def test_flexjoint_governing_min_uses_hardware_rating():
         seastates=[SeaState(5.0, 11.0)],
         rao_angle_deg_per_m=0.2,
     )
-    no_rating = compute_operating_envelope(**_BASE, **common)
+    no_rating = compute_operating_envelope(**_BASE, **common, constant_tension=True)
     # a hardware rating tighter than the 4.0 deg operating max RAISES the
     # utilisation (governing min picks the smaller limit -> larger util)
     with_rating = compute_operating_envelope(
         **_BASE,
         **common,
-        rig_limits=RigEnvelopeLimits(flexjoint_angle_rating_deg=1.0),
+        rig_limits=RigEnvelopeLimits(flexjoint_angle_rating_deg=1.0), constant_tension=True
     )
     assert (
         with_rating.per_limit_utilisation["flexjoint_angle"][0, 0, 0]
@@ -488,3 +489,53 @@ def test_bottom_tension_raises_flexjoint_utilisation_to_the_varying_tension_angl
     assert varying.per_limit_utilisation["flexjoint_angle"][0, 0, 0] == pytest.approx(expected, rel=1e-9)
     assert (varying.per_limit_utilisation["flexjoint_angle"][0, 0, 0]
             > 1.5 * const.per_limit_utilisation["flexjoint_angle"][0, 0, 0])
+
+
+# -- drag diameter separate from the steel section (#4873) ---------------------
+
+_FOAM_OD_M = 1.2446  # 49 in buoyancy foam on the 21 in (0.5334 m) joint
+
+
+def _envelope_at(section, offsets=(0.0,), currents=(1.0,)):
+    return compute_operating_envelope(
+        section=section,
+        water_depth_m=1500.0,
+        length_m=1500.0,
+        tension_n=3.0e6,
+        criteria=_CRITERIA,
+        offsets_pct=list(offsets),
+        current_speeds_mps=list(currents),
+        seastates=[SeaState(hs_m=0.0, tp_s=1.0)], constant_tension=True
+    )
+
+
+def test_drag_diameter_defaults_to_steel_outer_diameter():
+    assert _SECTION.drag_diameter_m is None
+    assert _SECTION.hydrodynamic_diameter_m == _SECTION.outer_diameter_m
+    explicit = RiserSection(0.5334, 0.0254, drag_diameter_m=0.5334)
+    a = _envelope_at(_SECTION, offsets=(0.0, 3.0), currents=(0.5, 1.5))
+    b = _envelope_at(explicit, offsets=(0.0, 3.0), currents=(0.5, 1.5))
+    for name in a.per_limit_utilisation:
+        np.testing.assert_array_equal(
+            a.per_limit_utilisation[name], b.per_limit_utilisation[name]
+        )
+
+
+def test_drag_diameter_scales_current_angle_and_keeps_steel_stiffness():
+    """At zero offset the static flex-joint angle is linear in the drag load
+    w = 1/2 rho Cd D U^2, so the foam/pipe angle ratio is D_foam / D_pipe =
+    1.2446 / 0.5334 = 2.3333 (hand value). Stiffness and the stress section
+    stay on the steel pipe."""
+    foamed = RiserSection(0.5334, 0.0254, drag_diameter_m=_FOAM_OD_M)
+    assert foamed.second_moment_m4 == _SECTION.second_moment_m4
+    assert foamed.ei_nm2 == _SECTION.ei_nm2
+    bare_fj = _envelope_at(_SECTION).per_limit_utilisation["flexjoint_angle"][0, 0, 0]
+    foam_fj = _envelope_at(foamed).per_limit_utilisation["flexjoint_angle"][0, 0, 0]
+    assert foam_fj / bare_fj == pytest.approx(_FOAM_OD_M / 0.5334, rel=1e-9)
+    assert foam_fj / bare_fj == pytest.approx(2.3333, abs=1e-4)
+
+
+@pytest.mark.parametrize("bad", [0.0, -1.0, float("nan"), float("inf")])
+def test_drag_diameter_refuses_non_positive_or_non_finite(bad):
+    with pytest.raises(ValueError, match="drag_diameter_m"):
+        RiserSection(0.5334, 0.0254, drag_diameter_m=bad)

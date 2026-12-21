@@ -168,7 +168,7 @@ class SpanAllowableLength:
         return inp.e_modulus_pa * I
 
     def _compute_m_e(self) -> float:
-        """Effective mass with seabed proximity Ca correction (F105 Sec 6.8.2)."""
+        """Effective mass [kg/m]; Ca near the seabed from DNV-RP-F105 (2006) Sec. 6.9.1."""
         from .span_natural_frequency import _added_mass_coefficient
         inp = self._inp
         id_m = inp.od_m - 2.0 * inp.wt_m

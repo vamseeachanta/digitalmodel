@@ -1,5 +1,5 @@
 {
-  "revision": "7",
+  "revision": "8",
   "revisions": [
     {
       "revision": "1",
@@ -35,6 +35,11 @@
       "revision": "7",
       "date": "2026-12-19",
       "change": "Give the winch wire the stated case lateral friction instead of an uncited 0.5 written by the model generator (#4954); pipe friction and calculated pulls are unchanged."
+    },
+    {
+      "revision": "8",
+      "date": "2026-12-20",
+      "change": "Remove the vessel GMT input: no builder writes it, and the generator now refuses it (#4954). The vessel centre of mass is now written from cog [0, 0, 3] m instead of [0, 0, 0]; calculated pulls are unchanged."
     }
   ],
   "public_dataset": {
@@ -199,11 +204,6 @@
       "qualification": "public numerical anchor",
       "unit": "m"
     },
-    "equipment.vessel.properties.gmt": {
-      "source": "assumptions",
-      "qualification": "scenario assumption",
-      "unit": "m"
-    },
     "equipment.vessel.properties.cog.0": {
       "source": "assumptions",
       "qualification": "scenario assumption",
@@ -330,7 +330,6 @@
           "loa": 182.6,
           "beam": 25.9,
           "draft": 15.5,
-          "gmt": 2.5,
           "cog": [
             0,
             0,
@@ -384,7 +383,7 @@
     "The geometry primary texts were not retrieved: the PIANC section and USACE table locators are unconfirmed. The depth/draft ratio and profile coefficients are assumed, based on previous experience. Official publisher metadata confirms only that the 1997 PIANC WG 30 report is superseded by WG 121; it supplies no numerical geometry evidence."
   ],
   "criteria_evidence": {
-    "sha256": "494e71742d4ba53076f047fd04166cbb93eb577aac96648b78e4900c9eb0146f",
+    "sha256": "025785eac6fb324fac275eec962a8a026dc434f5ad70c4b8fd4ca0ca6b09424e",
     "recorded_utc": "2026-10-18T02:35:09.158264+00:00",
     "first_generation_utc": "2026-10-18T02:35:09.158275+00:00",
     "qualification": "Recorded declarations; not independent historical ordering evidence."

@@ -15,6 +15,7 @@ from ..models.rao_data import (
     DOFData,
     RAOMetadata,
     SourceFormat,
+    rao_period_to_frequency,
     create_empty_rao_arrays
 )
 
@@ -258,7 +259,7 @@ class OrcaFlexYMLParser:
             frequencies = rao_data['Frequencies']
         elif 'Periods' in rao_data:
             periods = rao_data['Periods']
-            frequencies = [2 * np.pi / p if p > 0 else 0 for p in periods]
+            frequencies = [rao_period_to_frequency(p) for p in periods]
         elif 'RAOs' in rao_data:
             periods_set = set()
             for rao_direction in rao_data['RAOs']:
@@ -268,7 +269,7 @@ class OrcaFlexYMLParser:
                             if isinstance(row, list) and len(row) > 0:
                                 periods_set.add(row[0])
 
-            frequencies = [2 * np.pi / p if p > 0 else 0 for p in periods_set]
+            frequencies = [rao_period_to_frequency(p) for p in periods_set]
 
         if not frequencies:
             raise OrcaFlexParseError("No frequencies found in RAO data")
@@ -308,7 +309,7 @@ class OrcaFlexYMLParser:
                 if isinstance(row, list) and len(row) >= 13:
                     # Row: [period, surge_amp, surge_phase, sway_amp, sway_phase, ...]
                     period = row[0]
-                    frequency = 2 * np.pi / period if period > 0 else 0
+                    frequency = rao_period_to_frequency(period)
 
                     if heading not in data_lookup:
                         data_lookup[heading] = {}

@@ -16,6 +16,7 @@ import json
 import math
 
 from digitalmodel.reporting._metadata import package_code_edition
+from digitalmodel.reporting.display import format_ratio
 from digitalmodel.reporting.figures import figure_from_columns
 from digitalmodel.reporting.provenance import Provenance
 from digitalmodel.reporting.spec import DocumentMeta, Section, TableBlock
@@ -81,7 +82,8 @@ def thickness_table(
                 f"{row.nominal_mm:.3f}",
                 f"{row.corrosion_mm:.3f}",
                 f"{row.nominal_mm-row.required_mm:.3f}",
-                f"{row.required_mm/row.nominal_mm:.1%}",
+                # 0.1 %, plus the digits that stop 100.04 % reading 100.0 % (#5438).
+                f"{format_ratio(100 * row.required_mm / row.nominal_mm, 1, limit=100.0)}%",
                 row.governing,
             ]
         )

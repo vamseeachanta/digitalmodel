@@ -301,13 +301,17 @@ class MystranChain:
             ]
             tip_mean = float(np.mean(vals)) if vals else None
         return {
-            "max_displacement": {
-                c: parser.get_max_displacement(c) for c in ("t1", "t2", "t3", "mag")
-            },
+            "max_displacement": (
+                {c: parser.get_max_displacement(c) for c in ("t1", "t2", "t3", "mag")}
+                if disp else None
+            ),
             "tip_displacement": tip,
             "tip_displacement_mean": tip_mean,
-            "max_von_mises": parser.get_max_von_mises(),
-            "reaction_sum": parser.get_reaction_sum(),
+            # None, not 0.0, when the F06 holds no von Mises rows.
+            "max_von_mises": _max_von_mises_or_none(parser),
+            "reaction_sum": (
+                parser.get_reaction_sum() if summary["spc_forces"] else None
+            ),
             "epsilon": summary["epsilon"],
             "n_disp_nodes": len(disp),
             **self.mesh_stats(),
@@ -455,3 +459,11 @@ class MystranChain:
                 f"Unknown node set {name!r}; have {sorted(self._node_sets)}"
             )
         return self._node_sets[name]
+
+
+def _max_von_mises_or_none(parser: MystranResultParser) -> Optional[float]:
+    """Maximum von Mises, or None when the F06 carries no von Mises rows."""
+    try:
+        return parser.get_max_von_mises()
+    except ValueError:
+        return None

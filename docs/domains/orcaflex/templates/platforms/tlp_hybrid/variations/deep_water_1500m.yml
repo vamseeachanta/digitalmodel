@@ -26,7 +26,7 @@ Environment:
     InitialX: 30
     InitialY: 30
     InitialZ: -25
-    Mass: 200000
+    Mass: 200  # te (#5434; was 200000, a mass in kg)
     Volume: 200
     Height: 3
     Diameter: 8
@@ -42,7 +42,7 @@ Environment:
     InitialX: 30
     InitialY: -30
     InitialZ: -25
-    Mass: 200000
+    Mass: 200  # te (#5434; was 200000, a mass in kg)
     Volume: 200
     Height: 3
     Diameter: 8
@@ -58,7 +58,7 @@ Environment:
     InitialX: -30
     InitialY: 30
     InitialZ: -25
-    Mass: 200000
+    Mass: 200  # te (#5434; was 200000, a mass in kg)
     Volume: 200
     Height: 3
     Diameter: 8
@@ -74,7 +74,7 @@ Environment:
     InitialX: -30
     InitialY: -30
     InitialZ: -25
-    Mass: 200000
+    Mass: 200  # te (#5434; was 200000, a mass in kg)
     Volume: 200
     Height: 3
     Diameter: 8

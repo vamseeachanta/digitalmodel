@@ -19,6 +19,7 @@ import math
 from dataclasses import dataclass
 
 from scipy.optimize import brentq
+from digitalmodel.common import validate as _v
 
 
 @dataclass(frozen=True)
@@ -60,6 +61,8 @@ def sagbend_end_curvature(*, horizontal_tension_n: float, submerged_weight_n_per
     theta = c*k_end the end rotation, gives
     ``k_end = (W/(2H) + lambda*w/H) / (lambda + c)``.
     """
+    _v.positive("submerged_weight_n_per_m", submerged_weight_n_per_m)
+    _v.non_negative("structure_weight_n", structure_weight_n)
     h = horizontal_tension_n
     bending_length = math.sqrt(bending_stiffness_nm2 / h)
     return ((structure_weight_n / (2 * h) + bending_length * submerged_weight_n_per_m / h)

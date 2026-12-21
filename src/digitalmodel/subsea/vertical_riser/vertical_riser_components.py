@@ -15,6 +15,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_model_components import (
 )
 from digitalmodel.infrastructure.base_solvers.viv.shear7_model_components import Shear7ModelComponents
 from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
+from digitalmodel.common.units import KPA_PER_PSI
 
 
 class VerticalRiser:
@@ -198,14 +199,11 @@ class VerticalRiser:
                 * 0.4536
                 / 0.0254
             )
-            wet_weight_per_unit_length = (
-                dry_weight_per_unit_length
-                - math.pi
-                / 4
-                * self.cfg["Material"]["SeaWater"]["Rho"]
-                * buoyancy_diameter**2
-                / 1000
-                * 9.81
+            wet_weight_per_unit_length = self.calculated_wet_mass_per_length(
+                dry_weight_per_unit_length,
+                buoyancy_diameter,
+                pipe_id,
+                self.cfg["Material"]["SeaWater"]["Rho"],
             )
             property_dictionary["section_properties"]["pipe"].update(
                 {
@@ -260,6 +258,20 @@ class VerticalRiser:
         # TODO Convert this into DF so things can be simple look_up
         self.pipe_properties.append(property_dictionary)
 
+    @staticmethod
+    def calculated_wet_mass_per_length(dry_kg_per_m, buoyancy_od_m, bore_id_m, rho_kg_m3):
+        """Flooded submerged mass per length (kg/m): dry mass less the water
+        displaced by the wall, rho * pi/4 * (OD^2 - ID^2).
+
+        This is the basis of the measured branch, which recovers the buoyancy
+        diameter from (dry - wet) = rho * pi/4 * (D^2 - ID^2), and of the
+        stack-up, which adds only the contents' weight in excess of sea water.
+        The displaced term was divided by 1000 and multiplied by 9.81, a weight
+        in kN/m subtracted from a mass in kg/m (#5434): for a 21 in x 0.875 in
+        steel joint, 280.18 kg/m dry, it gave 277.93 kg/m instead of 243.59.
+        """
+        return dry_kg_per_m - math.pi / 4 * rho_kg_m3 * (buoyancy_od_m**2 - bore_id_m**2)
+
     def update_property_dictionary_to_si_units(self, quantities_imperial):
         """Convert section properties in place for the SI model builder.
 
@@ -280,13 +292,12 @@ class VerticalRiser:
         quantities_si["J"] = quantities_imperial["J"] * _in4_to_m4
         quantities_si["Jo"] = quantities_imperial["Jo"] * _in4_to_m4
         quantities_si["Ji"] = quantities_imperial["Ji"] * _in4_to_m4
-        quantities_si["EI"] = quantities_imperial["EI"] * 6.894745 * (0.0254**4)
-        quantities_si["EA"] = quantities_imperial["EA"] * 6.894745 * (0.0254**2)
-        quantities_si["GJ"] = quantities_imperial["GJ"] * 6.894745 * (0.0254**4)
+        quantities_si["EI"] = quantities_imperial["EI"] * KPA_PER_PSI * (0.0254**4)
+        quantities_si["EA"] = quantities_imperial["EA"] * KPA_PER_PSI * (0.0254**2)
+        quantities_si["GJ"] = quantities_imperial["GJ"] * KPA_PER_PSI * (0.0254**4)
         quantities_si["E"] = Q_(quantities_imperial["E"], "psi").to("kPa").magnitude
-        quantities_si["SMYS"] = quantities_imperial["SMYS"] * 6.894745
-        quantities_si["SMUS"] = quantities_imperial["SMUS"] * 6.894745
-        quantities_si["SMUS"] = quantities_imperial["SMUS"] * 6.894745
+        quantities_si["SMYS"] = quantities_imperial["SMYS"] * KPA_PER_PSI
+        quantities_si["SMUS"] = quantities_imperial["SMUS"] * KPA_PER_PSI
 
         return quantities_si
 

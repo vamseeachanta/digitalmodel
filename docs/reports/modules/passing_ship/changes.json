@@ -13,5 +13,10 @@
     "change": "Finding F3: a finite depth is refused unless the placeholder factor is accepted; no computed load changed.",
     "date": "2026-12-19",
     "revision": "C"
+  },
+  {
+    "change": "Findings F7 and F8 are closed. The integrals use the configured tolerance, 1e-6 by default instead of a fixed 1e-4. Yaw at stagger 40 m changes from 393514.8771 to 393514.8767 N m in deep water and from 393515.1122 to 393515.1118 N m with the placeholder depth factor; no other load changed.",
+    "date": "2026-12-19",
+    "revision": "D"
   }
 ]

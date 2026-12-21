@@ -50,6 +50,9 @@ import math
 from dataclasses import dataclass
 from enum import Enum
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.inputs import require_inputs
+
 SQRT3 = math.sqrt(3.0)
 
 # Partial safety factors per limit-state category (DNV-OS-F201 Sec.5).
@@ -84,6 +87,30 @@ class CombinedLoadingResult:
     passes: bool  # utilisation <= limit
 
 
+def _validate_combined_loading(
+    loads: dict[str, float],
+    resistances: dict[str, float],
+    gamma_sc: float,
+    gamma_m: float,
+    usage_factor: float | None,
+) -> None:
+    """Refuse inputs that would turn a failing combined-loading check into a pass.
+
+    Load effects and pressures are signed and only need to be finite.
+    Resistances and the factors gamma_SC and gamma_m must be finite and > 0; the
+    WSD usage factor eta must be in (0, 1].
+    """
+    for name, value in loads.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    positive = dict(resistances, gamma_sc=gamma_sc, gamma_m=gamma_m)
+    for name, value in positive.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+    if usage_factor is not None and not 0.0 < usage_factor <= 1.0:
+        raise ValueError(f"usage_factor must be in (0, 1], got {usage_factor}")
+
+
 def yield_strength(smys: float, f_y_temp_derating: float, alpha_u: float) -> float:
     """Characteristic yield strength fy = (SMYS - f_y,temp) * alpha_u.
 
@@ -98,11 +125,21 @@ def yield_strength(smys: float, f_y_temp_derating: float, alpha_u: float) -> flo
         Material strength factor [-] (e.g. 0.96 normal, 1.0 with supplementary
         requirement U).
     """
+    require_inputs(  # #5364
+        smys=(smys, 'positive'),
+        f_y_temp_derating=(f_y_temp_derating, 'nonnegative'),
+        alpha_u=(alpha_u, 'positive'),
+    )
     return (smys - f_y_temp_derating) * alpha_u
 
 
 def tensile_strength(smts: float, f_u_temp_derating: float, alpha_u: float) -> float:
     """Characteristic tensile strength fu = (SMTS - f_u,temp) * alpha_u."""
+    require_inputs(  # #5364
+        smts=(smts, 'positive'),
+        f_u_temp_derating=(f_u_temp_derating, 'nonnegative'),
+        alpha_u=(alpha_u, 'positive'),
+    )
     return (smts - f_u_temp_derating) * alpha_u
 
 
@@ -114,6 +151,12 @@ def plastic_moment_resistance(
     Returns a moment in [stress * length^3]. With diameter/thickness in inches
     and fy in ksi this gives inch-kips.
     """
+    require_inputs(  # #5364
+        diameter=(diameter, 'positive'),
+        t2=(t2, 'positive'),
+        f_y=(f_y, 'positive'),
+        alpha_c=(alpha_c, 'positive'),
+    )
     return f_y * alpha_c * (diameter - t2) ** 2 * t2
 
 
@@ -121,6 +164,12 @@ def plastic_axial_resistance(
     diameter: float, t2: float, f_y: float, alpha_c: float
 ) -> float:
     """Plastic axial-force resistance Tk = fy * alpha_c * pi * (D - t2) * t2."""
+    require_inputs(  # #5364
+        diameter=(diameter, 'positive'),
+        t2=(t2, 'positive'),
+        f_y=(f_y, 'positive'),
+        alpha_c=(alpha_c, 'positive'),
+    )
     return f_y * alpha_c * math.pi * (diameter - t2) * t2
 
 
@@ -157,6 +206,15 @@ def flow_stress_coefficient(
     bursting_resistance_value : float
         Pre-computed bursting resistance Pb.
     """
+    require_inputs(  # #5364
+        diameter=(diameter, 'positive'),
+        t2=(t2, 'positive'),
+        f_y=(f_y, 'positive'),
+        f_u=(f_u, 'positive'),
+        p_internal=(p_internal, 'finite'),
+        p_external=(p_external, 'finite'),
+        bursting_resistance_value=(bursting_resistance_value, 'positive'),
+    )
     d_over_t = diameter / t2
     if p_internal > p_external:
         qh = ((p_internal - p_external) / bursting_resistance_value) * (2.0 / SQRT3)
@@ -192,13 +250,20 @@ def combined_loading_internal_overpressure(
     util = gamma_SC*gamma_m * [ (|Md|/Mk) * sqrt(1 - ((pi-pe)/Pb)^2)
                                 + (Td/Tk)^2 ] + ((pi-pe)/Pb)^2
     """
+    _validate_combined_loading(
+        {"design_moment": design_moment, "design_tension": design_tension,
+         "p_internal": p_internal, "p_external": p_external},
+        {"moment_resistance": moment_resistance, "axial_resistance": axial_resistance,
+         "bursting_resistance_value": bursting_resistance_value},
+        gamma_sc, gamma_m, usage_factor,
+    )
     pressure_ratio = (p_internal - p_external) / bursting_resistance_value
     util = gamma_sc * gamma_m * (
         (abs(design_moment) / moment_resistance) * math.sqrt(1.0 - pressure_ratio**2)
         + (design_tension / axial_resistance) ** 2
     ) + pressure_ratio**2
     limit = 1.0 if usage_factor is None else usage_factor**2
-    return CombinedLoadingResult(util, limit, util <= limit)
+    return CombinedLoadingResult(util, limit, within_limit(util, limit))
 
 
 def combined_loading_external_overpressure(
@@ -221,13 +286,20 @@ def combined_loading_external_overpressure(
     util = (gamma_SC*gamma_m)^2 * [ ((|Md|/Mk) + (Td/Tk)^2)^2
                                     + ((pe - pmin)/Pc)^2 ]
     """
+    _validate_combined_loading(
+        {"design_moment": design_moment, "design_tension": design_tension,
+         "p_external": p_external, "p_min_internal": p_min_internal},
+        {"moment_resistance": moment_resistance, "axial_resistance": axial_resistance,
+         "collapse_resistance": collapse_resistance},
+        gamma_sc, gamma_m, usage_factor,
+    )
     pressure_ratio = (p_external - p_min_internal) / collapse_resistance
     util = (gamma_sc * gamma_m) ** 2 * (
         ((abs(design_moment) / moment_resistance) + (design_tension / axial_resistance) ** 2) ** 2
         + pressure_ratio**2
     )
     limit = 1.0 if usage_factor is None else usage_factor**2
-    return CombinedLoadingResult(util, limit, util <= limit)
+    return CombinedLoadingResult(util, limit, within_limit(util, limit))
 
 
 def factored_load_effect(
@@ -243,4 +315,12 @@ def factored_load_effect(
     design = gamma_F * functional + gamma_E * environmental + gamma_A * accidental.
     For WSD use gamma_F = gamma_E = gamma_A = 1 (i.e. the unfactored sum).
     """
+    require_inputs(  # #5364
+        functional=(functional, 'finite'),
+        environmental=(environmental, 'finite'),
+        accidental=(accidental, 'finite'),
+        gamma_f=(gamma_f, 'nonnegative'),
+        gamma_e=(gamma_e, 'nonnegative'),
+        gamma_a=(gamma_a, 'nonnegative'),
+    )
     return gamma_f * functional + gamma_e * environmental + gamma_a * accidental

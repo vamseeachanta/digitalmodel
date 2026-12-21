@@ -4,6 +4,14 @@
 
 import math
 
+#: Pascals per psi from the exact definitions 1 lb = 0.45359237 kg,
+#: g_n = 9.80665 m/s2 and 1 in = 0.0254 m (NIST SP 811, Appendix B):
+#: 6894.757293168361 Pa. 1 MPa is 145.03773773020923 psi.
+PA_PER_PSI = 0.45359237 * 9.80665 / 0.0254**2
+KPA_PER_PSI = PA_PER_PSI / 1.0e3
+MPA_PER_PSI = PA_PER_PSI / 1.0e6
+PSI_PER_MPA = 1.0e6 / PA_PER_PSI
+
 
 def length_in_metres(value: float, unit: str) -> float:
     """Convert a nonnegative length in metres or international feet to metres.

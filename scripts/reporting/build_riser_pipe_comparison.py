@@ -15,6 +15,7 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common.limits import display_round
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode, DesignFactors, DesignLoads, PipeGeometry, PipeMaterial,
 )
@@ -182,8 +183,15 @@ def _records(criteria_path, revisions_path):
 
 
 def _percentage(value):
-    """Keep unbounded module results distinct from absent results and zero."""
-    return "unbounded" if math.isinf(value) else f"{100 * value:.1f}"
+    """Keep unbounded module results distinct from absent results and zero.
+
+    A utilisation that would read as the 100.0 limit carries the digits that
+    separate the two (PRO-122); dispositions still use the unrounded value.
+    """
+    if math.isinf(value):
+        return "unbounded"
+    shown = display_round(100 * value, 1, 100.0)
+    return f"{shown:.1f}" if round(shown, 1) == shown else f"{shown:.12g}"
 
 
 def _code_key(code):

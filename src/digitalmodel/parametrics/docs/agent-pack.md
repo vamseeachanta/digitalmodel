@@ -44,7 +44,7 @@ The diffraction pilot copies the source mesh and replaces only the environment w
 | Padeye input | APDL `.inp`; mm/N/MPa | Per-case file; `prepared`, path in notes | [src/digitalmodel/parametrics/pilots.py:L54-L68] [src/digitalmodel/ansys/padeye.py:L86-L94] |
 | Diffraction input | YAML plus mesh; depth m | Per-case `spec.yml`; `prepared` only when converter issues are empty | [src/digitalmodel/parametrics/pilots.py:L100-L120] |
 | `min_clearance_m` in watch-circle results | m | Cable bend-radius margin rounded to 3 places; this field is not seabed clearance in this pilot | [src/digitalmodel/parametrics/pilots.py:L164-L177] |
-| `max_utilisation` in watch-circle results | 1 | MBR limit / governing bend radius, rounded to 4 places; `None` for zero governing radius | [src/digitalmodel/parametrics/pilots.py:L166-L177] |
+| `max_utilisation` in watch-circle results | 1 | MBR limit / governing bend radius, rounded to 4 places; infinite for zero governing radius | [src/digitalmodel/parametrics/pilots.py:L166-L177] |
 | Atlas | In-memory object | Completed response grid, axes, identity and study provenance; validation error is set to zero without a holdout calculation | [src/digitalmodel/parametrics/atlas_bridge.py:L39-L80] |
 
 ## 3. Method and governing standards
@@ -431,12 +431,8 @@ The inventory below retains all 440 row identities in map order, including helpe
 | 194 | `src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py` | `OrcaFlexBatchConverter._real_convert` | [docs/registry/implementation-map.yaml:L6915-L6927] |
 | 195 | `src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py` | `OrcaFlexBatchConverter._mock_convert` | [docs/registry/implementation-map.yaml:L6928-L6937] |
 | 196 | `src/digitalmodel/solvers/orcaflex/examples_integration/converter.py` | `YamlConverter.convert_batch` | [docs/registry/implementation-map.yaml:L6938-L6947] |
-| 197 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py` | `DownloadedExamplesIntegrator._infer_components` | [docs/registry/implementation-map.yaml:L6948-L6957] |
-| 198 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py` | `DownloadedExamplesIntegrator._extract_common_configs` | [docs/registry/implementation-map.yaml:L6958-L6967] |
 | 199 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py` | `KnowledgeIntegrator._extract_patterns` | [docs/registry/implementation-map.yaml:L6968-L6977] |
 | 200 | `src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py` | `KnowledgeIntegrator.build_searchable_index` | [docs/registry/implementation-map.yaml:L6978-L6987] |
-| 201 | `src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py` | `OrcFxAPIConverter._initialize_api` | [docs/registry/implementation-map.yaml:L6988-L6997] |
-| 202 | `src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py` | `OrcFxAPIConverter.convert_file` | [docs/registry/implementation-map.yaml:L6998-L7007] |
 | 203 | `src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py` | `detect_format` | [docs/registry/implementation-map.yaml:L7008-L7017] |
 | 204 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py` | `ModularToSingleConverter.convert` | [docs/registry/implementation-map.yaml:L7018-L7031] |
 | 205 | `src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py` | `ModularToSingleConverter._merge_master` | [docs/registry/implementation-map.yaml:L7032-L7041] |

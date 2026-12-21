@@ -72,7 +72,7 @@ ISSUE_REFERENCE = f"workspace-hub #{ISSUE_NUMBER}"
 
 #: Relative tolerance on range comparisons. Loose enough to admit an
 #: implementation that rounds its aggregation key to six decimals
-#: (``fatigue_apps/rainflow_counter.py`` does), tight enough that every
+#: (``fatigue_apps/rainflow_counter.py`` did until PRO-108), tight enough that every
 #: recorded failure — the smallest of which understates the span by 4.3 % —
 #: is rejected by four orders of magnitude.
 DEFAULT_RTOL = 1e-6
@@ -632,9 +632,8 @@ _PATHS: tuple[CountingPath, ...] = (
         ),
         note=(
             "Uses the shared structural rainflow kernel. "
-            "Aggregates on a range key rounded to six decimals, so the emitted "
-            "maximum can differ from the span by up to 5e-7; DEFAULT_RTOL admits "
-            "that and nothing larger."
+            "Aggregates equal ranges only; the range key is no longer rounded "
+            "to six decimals (PRO-108)."
         ),
     ),
     CountingPath(

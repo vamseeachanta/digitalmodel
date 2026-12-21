@@ -93,6 +93,7 @@
     <div class="legend">
       <div class="item"><span class="ramp"></span> operable &larr; utilisation &rarr; inoperable (mid = 1.0)</div>
       <div class="item"><span class="sw" id="escsw"></span> escalate (recompute exact)</div>
+      <div class="item"><span class="sw" style="border-color:var(--muted)"></span> utilisation not evaluated</div>
     </div>
     <div class="toggle"><button id="tbtn" aria-expanded="false">Show data table</button></div>
     <div id="tblwrap" hidden></div>
@@ -121,8 +122,8 @@
 <script>
 const DATA = {
   "response": "governing_utilisation",
-  "atlas_id": "a7739652198d",
-  "content_fingerprint": "a7739652198de395778d42fcc6eeb45933644b1751cbd836e68416ec778e9220",
+  "atlas_id": "f73ddf45c883",
+  "content_fingerprint": "f73ddf45c883a79ac13dcd299156dce3614cb01b269acbdde03e1b3c8b39c6ed",
   "tier": "analytical-static",
   "offset_pct": [
     0.0,
@@ -139,9 +140,13 @@ const DATA = {
   ],
   "current_speed_mps": [
     0.0,
+    0.25,
     0.5,
+    0.75,
     1.0,
+    1.25,
     1.5,
+    1.75,
     2.0
   ],
   "configs": {
@@ -149,54 +154,31 @@ const DATA = {
       "uc": [
         [
           0.2466,
-          0.579907,
+          0.499543,
+          1.998172,
           2.0,
           2.0,
-          2.0
-        ],
-        [
-          0.286479,
-          0.866386,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          0.572958,
-          1.152865,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          0.859437,
-          1.439344,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          1.145916,
-          1.725823,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          1.432394,
           2.0,
           2.0,
           2.0,
           2.0
         ],
         [
-          1.718873,
+          0.676317,
+          1.17586,
+          2.0,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
           2.0
         ],
         [
+          1.352635,
+          1.852178,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
@@ -208,9 +190,6 @@ const DATA = {
           2.0,
           2.0,
           2.0,
-          2.0
-        ],
-        [
           2.0,
           2.0,
           2.0,
@@ -218,6 +197,76 @@ const DATA = {
           2.0
         ],
         [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
@@ -231,17 +280,7 @@ const DATA = {
           "OPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
-          "OPERABLE",
-          "OPERABLE",
           "INOPERABLE",
-          "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
-          "OPERABLE",
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -252,9 +291,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -266,9 +302,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -280,9 +313,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -294,9 +324,72 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
           "INOPERABLE"
         ],
         [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -309,54 +402,31 @@ const DATA = {
       "uc": [
         [
           0.2466,
-          0.579907,
+          0.499543,
+          1.998172,
           2.0,
           2.0,
-          2.0
-        ],
-        [
-          0.286479,
-          0.866386,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          0.572958,
-          1.152865,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          0.859437,
-          1.439344,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          1.145916,
-          1.725823,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          1.432394,
           2.0,
           2.0,
           2.0,
           2.0
         ],
         [
-          1.718873,
+          0.676317,
+          1.17586,
+          2.0,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
           2.0
         ],
         [
+          1.352635,
+          1.852178,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
@@ -368,9 +438,6 @@ const DATA = {
           2.0,
           2.0,
           2.0,
-          2.0
-        ],
-        [
           2.0,
           2.0,
           2.0,
@@ -378,6 +445,76 @@ const DATA = {
           2.0
         ],
         [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
@@ -391,17 +528,7 @@ const DATA = {
           "OPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
-          "OPERABLE",
-          "OPERABLE",
           "INOPERABLE",
-          "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
-          "OPERABLE",
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -412,9 +539,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -426,9 +550,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -440,9 +561,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -454,9 +572,72 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
           "INOPERABLE"
         ],
         [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -470,74 +651,118 @@ const DATA = {
         [
           0.2466,
           0.2466,
-          0.247,
-          0.2489,
-          0.2538
+          0.2466,
+          0.2466,
+          0.2466,
+          0.2466,
+          0.301,
+          0.4063,
+          0.5286
         ],
         [
           0.2466,
           0.2466,
-          0.247,
-          0.2489,
-          0.2538
+          0.2466,
+          0.2466,
+          0.2466,
+          0.2466,
+          0.3073,
+          0.4127,
+          0.535
         ],
         [
           0.2466,
           0.2466,
-          0.247,
-          0.2489,
-          0.2538
+          0.2466,
+          0.2466,
+          0.2466,
+          0.2466,
+          0.3136,
+          0.419,
+          0.5414
         ],
         [
           0.2466,
           0.2466,
-          0.247,
-          0.2489,
-          0.2538
+          0.2466,
+          0.2466,
+          0.2466,
+          0.2466,
+          0.3199,
+          0.4254,
+          0.5478
         ],
         [
           0.2466,
           0.2466,
-          0.247,
-          0.2489,
-          0.2538
+          0.2466,
+          0.2466,
+          0.2466,
+          0.2466,
+          0.3262,
+          0.4318,
+          0.5541
         ],
         [
           0.2466,
           0.2466,
-          0.247,
-          0.2489,
-          0.2538
+          0.2466,
+          0.2466,
+          0.2466,
+          0.2466,
+          0.3325,
+          0.4381,
+          0.5605
         ],
         [
           0.2466,
           0.2466,
-          0.247,
-          0.2489,
-          0.2538
+          0.2466,
+          0.2466,
+          0.2466,
+          0.2502,
+          0.3388,
+          0.4445,
+          0.5669
         ],
         [
           0.30625,
           0.30625,
           0.30625,
           0.30625,
-          0.30625
+          0.30625,
+          0.30625,
+          0.3451,
+          0.4508,
+          0.5733
         ],
         [
           0.4,
           0.4,
           0.4,
           0.4,
-          0.4
+          0.4,
+          0.4,
+          0.4,
+          0.4572,
+          0.5796
         ],
         [
           0.50625,
           0.50625,
           0.50625,
           0.50625,
-          0.50625
+          0.50625,
+          0.50625,
+          0.50625,
+          0.50625,
+          0.586
         ],
         [
+          0.625,
+          0.625,
+          0.625,
+          0.625,
           0.625,
           0.625,
           0.625,
@@ -551,9 +776,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -565,9 +787,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -579,9 +798,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -593,9 +809,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -607,9 +820,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -617,6 +827,65 @@ const DATA = {
           "OPERABLE"
         ],
         [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -629,54 +898,31 @@ const DATA = {
       "uc": [
         [
           0.3287,
-          0.582517,
+          0.514347,
           2.0,
           2.0,
-          2.0
-        ],
-        [
-          0.3287,
-          0.868996,
           2.0,
-          2.0,
-          2.0
-        ],
-        [
-          0.572958,
-          1.155475,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          0.859437,
-          1.441954,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          1.145916,
-          1.728433,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          1.432394,
           2.0,
           2.0,
           2.0,
           2.0
         ],
         [
-          1.718873,
+          0.68787,
+          1.202217,
+          2.0,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
           2.0
         ],
         [
+          1.375741,
+          1.890088,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
@@ -688,9 +934,6 @@ const DATA = {
           2.0,
           2.0,
           2.0,
-          2.0
-        ],
-        [
           2.0,
           2.0,
           2.0,
@@ -698,6 +941,76 @@ const DATA = {
           2.0
         ],
         [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
@@ -711,17 +1024,7 @@ const DATA = {
           "OPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
-          "OPERABLE",
-          "OPERABLE",
           "INOPERABLE",
-          "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
-          "OPERABLE",
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -732,9 +1035,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -746,9 +1046,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -760,9 +1057,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -774,9 +1068,72 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
           "INOPERABLE"
         ],
         [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -789,54 +1146,31 @@ const DATA = {
       "uc": [
         [
           0.3287,
-          0.582517,
+          0.514347,
           2.0,
           2.0,
-          2.0
-        ],
-        [
-          0.3287,
-          0.868996,
           2.0,
-          2.0,
-          2.0
-        ],
-        [
-          0.572958,
-          1.155475,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          0.859437,
-          1.441954,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          1.145916,
-          1.728433,
-          2.0,
-          2.0,
-          2.0
-        ],
-        [
-          1.432394,
           2.0,
           2.0,
           2.0,
           2.0
         ],
         [
-          1.718873,
+          0.68787,
+          1.202217,
+          2.0,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
           2.0
         ],
         [
+          1.375741,
+          1.890088,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
@@ -848,9 +1182,6 @@ const DATA = {
           2.0,
           2.0,
           2.0,
-          2.0
-        ],
-        [
           2.0,
           2.0,
           2.0,
@@ -858,6 +1189,76 @@ const DATA = {
           2.0
         ],
         [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
           2.0,
           2.0,
           2.0,
@@ -871,17 +1272,7 @@ const DATA = {
           "OPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
-          "OPERABLE",
-          "OPERABLE",
           "INOPERABLE",
-          "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
-          "OPERABLE",
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -892,9 +1283,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -906,9 +1294,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -920,9 +1305,6 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
-          "INOPERABLE"
-        ],
-        [
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -934,9 +1316,72 @@ const DATA = {
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
           "INOPERABLE"
         ],
         [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE"
+        ],
+        [
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
+          "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
           "INOPERABLE",
@@ -949,68 +1394,108 @@ const DATA = {
       "uc": [
         [
           0.3287,
-          0.3288,
-          0.3289,
-          0.3297,
-          0.3318
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3388,
+          0.4383
         ],
         [
           0.3287,
-          0.3288,
-          0.3289,
-          0.3297,
-          0.3318
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3439,
+          0.4435
         ],
         [
           0.3287,
-          0.3288,
-          0.3289,
-          0.3297,
-          0.3318
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3491,
+          0.4487
         ],
         [
           0.3287,
-          0.3288,
-          0.3289,
-          0.3297,
-          0.3318
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3542,
+          0.4539
         ],
         [
           0.3287,
-          0.3288,
-          0.3289,
-          0.3297,
-          0.3318
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3594,
+          0.4591
         ],
         [
           0.3287,
-          0.3288,
-          0.3289,
-          0.3297,
-          0.3318
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3646,
+          0.4643
         ],
         [
           0.3287,
-          0.3288,
-          0.3289,
-          0.3297,
-          0.3318
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3697,
+          0.4695
         ],
         [
           0.3287,
-          0.3288,
-          0.3289,
-          0.3297,
-          0.3318
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3287,
+          0.3749,
+          0.4747
         ],
         [
           0.426667,
           0.426667,
           0.426667,
           0.426667,
-          0.426667
+          0.426667,
+          0.426667,
+          0.426667,
+          0.426667,
+          0.4799
         ],
         [
+          0.54,
+          0.54,
+          0.54,
+          0.54,
           0.54,
           0.54,
           0.54,
@@ -1018,6 +1503,10 @@ const DATA = {
           0.54
         ],
         [
+          0.666667,
+          0.666667,
+          0.666667,
+          0.666667,
           0.666667,
           0.666667,
           0.666667,
@@ -1031,9 +1520,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -1045,9 +1531,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -1059,9 +1542,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -1073,9 +1553,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -1087,9 +1564,6 @@ const DATA = {
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
-          "OPERABLE"
-        ],
-        [
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -1097,6 +1571,65 @@ const DATA = {
           "OPERABLE"
         ],
         [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE"
+        ],
+        [
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
+          "OPERABLE",
           "OPERABLE",
           "OPERABLE",
           "OPERABLE",
@@ -1106,7 +1639,7 @@ const DATA = {
       ]
     }
   },
-  "max_rel_error": 0.088011,
+  "max_rel_error": 0.054609,
   "standards": [
     {
       "id": "API-RP-16Q",
@@ -1126,9 +1659,21 @@ function css(v){return getComputedStyle(document.documentElement).getPropertyVal
 function hex(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
 function mix(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t));}
 function rgb(c){return 'rgb('+c[0]+','+c[1]+','+c[2]+')';}
+// A missing utilisation reads "not evaluated" and never takes a colour of the ramp; a
+// utilisation that rounds onto the 1.0 limit gains digits until it differs from it, as
+// common.limits.display_round does (PRO-122).
+function isMissing(v){return v===null||v===undefined||!Number.isFinite(v);}
+function fmtUC(uc){
+  if(isMissing(uc)) return 'not evaluated';
+  let d=3, s=uc.toFixed(d);
+  if(Math.abs(uc-1)>1e-9*Math.max(1,Math.abs(uc))){ while(Number(s)===1&&d<12){ d++; s=uc.toFixed(d); } }
+  return s;
+}
 // diverging: gray(mid) at uc=1.0, blue(operable) toward 0, red(inoperable) toward 2 (clip).
-function ucColor(uc){
+function ucColor(uc,light){
   const op=hex(css('--operable')), ino=hex(css('--inoperable')), mid=hex(css('--mid'));
+  if(isMissing(uc)) return css('--surface');
+  if(uc<=1&&light!=='OPERABLE') return rgb(mid);
   if(uc<=1){ const t=Math.max(0,Math.min(1,(1-uc)/1)); return rgb(mix(mid,op,t)); }
   const t=Math.max(0,Math.min(1,(uc-1)/1)); return rgb(mix(mid,ino,t));
 }
@@ -1158,8 +1703,11 @@ function draw(){
         for(let d=-h;d<w;d+=7){ctx.beginPath();ctx.moveTo(x+d,y+h);ctx.lineTo(x+d+h,y);ctx.stroke();}
         ctx.restore();
         ctx.strokeStyle=css('--escalate'); ctx.lineWidth=2; ctx.strokeRect(x+1,y+1,w-2,h-2);
+      } else if(isMissing(uc)){
+        ctx.fillStyle=css('--surface'); ctx.fillRect(x,y,w,h);
+        ctx.strokeStyle=css('--muted'); ctx.lineWidth=1; ctx.strokeRect(x+0.5,y+0.5,w-1,h-1);
       } else {
-        ctx.fillStyle=ucColor(uc); ctx.fillRect(x,y,w,h);
+        ctx.fillStyle=ucColor(uc,light); ctx.fillRect(x,y,w,h);
       }
       cells.push({x,y,w,h,i,j,uc,light});
     }
@@ -1181,7 +1729,7 @@ function pick(ev){
   const c=cells.find(c=>px>=c.x&&px<=c.x+c.w&&py>=c.y&&py<=c.y+c.h);
   if(!c){tip.style.opacity=0;return;}
   tip.innerHTML='<b>'+active+'</b><br>offset '+OFF[c.i].toFixed(0)+'% &middot; current '+
-    CUR[c.j].toFixed(1)+' m/s<br>utilisation <b>'+c.uc.toFixed(3)+'</b> &middot; '+c.light;
+    CUR[c.j].toFixed(1)+' m/s<br>utilisation <b>'+fmtUC(c.uc)+'</b> &middot; '+c.light;
   tip.style.opacity=1;
   let tx=c.x+c.w+8, ty=c.y; if(tx>r.width-140)tx=c.x-140;
   tip.style.left=tx+'px'; tip.style.top=ty+'px';
@@ -1194,7 +1742,7 @@ function buildTable(){
   for(const c of CUR) h+='<th>'+c.toFixed(1)+'</th>'; h+='</tr></thead><tbody>';
   for(let i=OFF.length-1;i>=0;i--){ h+='<tr><th>'+OFF[i].toFixed(0)+'</th>';
     for(let j=0;j<CUR.length;j++){ const uc=g.uc[i][j],l=g.light[i][j];
-      const cls=l==='ESCALATE'?' class="esc"':''; h+='<td'+cls+'>'+uc.toFixed(3)+'<br>'+l+'</td>';}
+      const cls=l==='ESCALATE'?' class="esc"':''; h+='<td'+cls+'>'+fmtUC(uc)+'<br>'+l+'</td>';}
     h+='</tr>';}
   return h+'</tbody></table>';
 }
@@ -1238,7 +1786,7 @@ function setConfig(tok){
     const i=nearest(OFF,off), j=nearest(CUR,cur), g=DATA.configs[active];
     const uc=g.uc[i][j], light=g.light[i][j];
     el.innerHTML=active+' &middot; nearest node offset '+OFF[i].toFixed(0)+'% / current '+
-      CUR[j].toFixed(1)+' m/s &rarr; utilisation <b>'+uc.toFixed(3)+'</b> &middot; <b>'+light+'</b>';
+      CUR[j].toFixed(1)+' m/s &rarr; utilisation <b>'+fmtUC(uc)+'</b> &middot; <b>'+light+'</b>';
   }
   document.getElementById('screenbtn').onclick=screenPoint;
   screenPoint();

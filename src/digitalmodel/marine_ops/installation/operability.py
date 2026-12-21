@@ -68,7 +68,7 @@ def hs_limit_for_criterion(
     hs_limit = 0.0
     for hs in hs_range:
         response = criterion_fn(hs)
-        if response <= allowable:
+        if within_limit(response, allowable):
             hs_limit = float(hs)
         else:
             break

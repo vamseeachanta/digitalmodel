@@ -70,7 +70,7 @@ def api_burst_pressure(
     t: float,
     mat: PipeMaterial,
 ) -> float:
-    """Burst pressure per API RP 1111 Section 4.3.1.
+    """Burst pressure per API RP 1111 (2009) Section 4.3.1, Equations (4) and (5).
 
     Two-range formula based on D/t ratio::
 
@@ -256,7 +256,7 @@ def api_combined_loading_check(
         utilization = float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "M_p": M_p,
         "S_p": S_p,
@@ -391,7 +391,7 @@ class WallThicknessSizingWorkflow:
             if not math.isfinite(p_d) or p_d <= 0:
                 raise ValueError("design_pressure_MPa must be finite and positive")
             hipps_check = {
-                "pass": setpoint <= p_d,
+                "pass": within_limit(setpoint, p_d),
                 "setpoint_MPa": setpoint,
                 "design_pressure_MPa": p_d,
                 "margin_MPa": p_d - setpoint,

@@ -15,7 +15,8 @@ and :mod:`digitalmodel.fatigue.crack_growth`.
 
 References
 ----------
-- DNV-RP-C203 (2021), Section 5, fatigue assessment. S-N values verified against the October 2011 tables.
+- DNV-RP-C203 (October 2011), fatigue assessment. S-N values verified against the
+  October 2011 tables; the 2021 edition was not checked (#1588).
 - NORSOK N-004 (2013), Annex C — Fatigue analysis reporting requirements
 """
 
@@ -25,6 +26,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
 from pydantic import BaseModel, Field, model_validator
+
+from digitalmodel.common.limits import within_limit
 
 if TYPE_CHECKING:  # avoid importing the reporting library at module load
     from digitalmodel.reporting import Provenance
@@ -67,6 +70,11 @@ class FatigueCheckLocation(BaseModel):
         Recommended inspection interval (years), if computed.
     notes : str
         Additional notes.
+    assumptions : list[str]
+        Factors without a held source that the result rests on, for example
+        the ``assumptions`` of an environmental correction or an SCF (#4949).
+        With any assumption, a utilisation within 1.0 reads ``"NOT_EVALUATED"``
+        instead of PASS and an explicit ``"PASS"`` is refused; a FAIL stays.
     """
 
     location_id: str
@@ -81,6 +89,7 @@ class FatigueCheckLocation(BaseModel):
     pass_fail: str = ""
     inspection_interval: Optional[float] = None
     notes: str = ""
+    assumptions: List[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _verdict_follows_utilisation(self) -> "FatigueCheckLocation":
@@ -91,21 +100,61 @@ class FatigueCheckLocation(BaseModel):
             u = self.utilisation = None
         if not self.pass_fail:
             self.pass_fail = (
-                "NOT_EVALUATED" if u is None else "PASS" if u <= 1.0 else "FAIL"
+                "NOT_EVALUATED" if u is None else "PASS" if within_limit(u, 1.0) else "FAIL"
             )
+            if self.pass_fail == "PASS" and self.assumptions:  # nosec B105
+                # A PASS must not rest on a factor without a source (#4949).
+                self.pass_fail = "NOT_EVALUATED"
         elif self.pass_fail not in ("PASS", "FAIL", "NOT_EVALUATED"):
             raise ValueError("pass_fail must be PASS, FAIL or NOT_EVALUATED")
-        elif self.pass_fail == "PASS" and u is not None and u > 1.0:  # nosec B105
+        elif self.pass_fail == "PASS" and u is not None and not within_limit(u, 1.0):  # nosec B105
             raise ValueError(f"pass_fail is PASS but the utilisation is {u:g}")
+        elif self.pass_fail == "PASS" and self.assumptions:  # nosec B105
+            raise ValueError(
+                "pass_fail is PASS but the result rests on an assumption without a "
+                f"source: {'; '.join(self.assumptions)}"
+            )
         return self
 
 
+def _ratio_text(value: Optional[float], digits: int) -> str:
+    """A missing utilisation reads "not evaluated"; one beyond 1 that would
+    round to 1.0000 keeps the digits that show it is beyond (#5438)."""
+    from digitalmodel.reporting.display import format_ratio
+
+    return format_ratio(value, digits)
+
+
 def _utilisation_text(loc: "FatigueCheckLocation", digits: int) -> str:
-    return "n/a" if loc.utilisation is None else f"{loc.utilisation:.{digits}f}"
+    return _ratio_text(loc.utilisation, digits)
+
+
+def _max_utilisation(report: "FatigueReport") -> Optional[float]:
+    """Unrounded worst utilisation of the report's locations, if any."""
+    return max(
+        (loc.utilisation for loc in report.locations if loc.utilisation is not None),
+        default=None,
+    )
+
+
+def _damage_text(loc: "FatigueCheckLocation") -> str:
+    """A not-evaluated location's default damage of 0 reads "not evaluated"."""
+    if loc.pass_fail == "NOT_EVALUATED" and loc.cumulative_damage == 0.0:
+        return "not evaluated"
+    return f"{loc.cumulative_damage:.4f}"
+
+
+def _life_text(loc: "FatigueCheckLocation", infinite: str, cap: float) -> str:
+    """A not-evaluated location without a life reads "not evaluated", not ∞."""
+    life = loc.calculated_life_years
+    if math.isnan(life) or (loc.pass_fail == "NOT_EVALUATED" and life == float("inf")):
+        return "not evaluated"
+    return infinite if life >= cap else f"{life:.1f}"
 
 
 _DEFAULT_STANDARD = (
-    "DNV-RP-C203 (2021), S-N library values verified against the October 2011 edition"
+    "DNV-RP-C203 (2011), S-N library values verified against the October 2011 edition; "
+    "the 2021 edition was not checked"
 )
 
 
@@ -233,14 +282,14 @@ def report_to_markdown(report: FatigueReport) -> str:
     lines.append(f"- Failed: **{s.get('fail_count', 0)}**")
     if s.get("not_evaluated_count"):
         lines.append(f"- Not evaluated: **{s['not_evaluated_count']}**")
-    max_util = s.get("max_utilisation")
-    lines.append(
-        f"- Maximum utilisation: **{'n/a' if max_util is None else format(max_util, '.4f')}**"
-    )
-    lines.append(
-        f"- Minimum calculated life: **{s.get('min_calculated_life_years', 'inf')} years**"
-    )
-    lines.append(f"- Overall status: **{s.get('overall_status', 'N/A')}**")
+    max_util = _max_utilisation(report) if report.locations else s.get("max_utilisation")
+    lines.append(f"- Maximum utilisation: **{_ratio_text(max_util, 4)}**")
+    min_life = s.get("min_calculated_life_years", "inf")
+    if min_life == "inf" and s.get("not_evaluated_count"):
+        lines.append("- Minimum calculated life: **not evaluated**")
+    else:
+        lines.append(f"- Minimum calculated life: **{min_life} years**")
+    lines.append(f"- Overall status: **{s.get('overall_status', 'NOT_EVALUATED')}**")
     lines.append("")
 
     # Detail table
@@ -256,19 +305,28 @@ def report_to_markdown(report: FatigueReport) -> str:
     )
 
     for loc in report.locations:
-        life_str = (
-            f"{loc.calculated_life_years:.1f}"
-            if loc.calculated_life_years < 1e6
-            else "∞"
-        )
+        life_str = _life_text(loc, "∞", 1e6)
         lines.append(
             f"| {loc.location_id} | {loc.sn_curve} | "
-            f"{loc.cumulative_damage:.4f} | {loc.dff:.1f} | "
+            f"{_damage_text(loc)} | {loc.dff:.1f} | "
             f"{_utilisation_text(loc, 4)} | {life_str} | "
             f"**{loc.pass_fail}** |"
         )
 
     lines.append("")
+
+    assumed = [loc for loc in report.locations if loc.assumptions]
+    if assumed:
+        lines.append("## Assumptions")
+        lines.append("")
+        lines.append(
+            "These factors have no held source. A location that rests on one is "
+            "not reported as PASS."
+        )
+        lines.append("")
+        for loc in assumed:
+            lines.extend(f"- {loc.location_id}: {text}" for text in loc.assumptions)
+        lines.append("")
 
     # Notes for failed locations
     failed = [loc for loc in report.locations if loc.pass_fail == "FAIL"]  # nosec B105 # Fatigue acceptance status, not a credential.
@@ -422,7 +480,7 @@ def _sec_fatigue_summary(report: "FatigueReport", **_) -> str:
         if v
     )
     summary_rows = "".join(
-        f"<tr><td>{html.escape(str(k))}</td><td>{html.escape(str(v))}</td></tr>"
+        f"<tr><td>{html.escape(str(k))}</td><td>{html.escape(_summary_text(report, k, v))}</td></tr>"
         for k, v in s.items()
     )
     return (
@@ -435,11 +493,7 @@ def _sec_fatigue_summary(report: "FatigueReport", **_) -> str:
 def _sec_fatigue_locations(report: "FatigueReport", **_) -> str:
     rows = []
     for loc in report.locations:
-        life = (
-            "inf"
-            if loc.calculated_life_years == float("inf")
-            else f"{loc.calculated_life_years:.1f}"
-        )
+        life = _life_text(loc, "inf", float("inf"))
         rows.append(
             "<tr>"
             f"<td>{html.escape(loc.location_id)}</td>"
@@ -458,8 +512,20 @@ def _sec_fatigue_locations(report: "FatigueReport", **_) -> str:
     )
 
 
+def _summary_text(report: "FatigueReport", key: str, value: object) -> str:
+    """Summary cell: None reads "not evaluated"; the worst utilisation is shown
+    unrounded enough not to read 1.0 beside a FAIL (#5438)."""
+    if key == "max_utilisation":
+        return _ratio_text(_max_utilisation(report) if report.locations else value, 4)
+    if key == "min_calculated_life_years" and value == "inf" and report.summary.get(
+        "not_evaluated_count"
+    ):
+        return "not evaluated"
+    return "not evaluated" if value is None else str(value)
+
+
 def _na(value: object) -> str:
-    return "n/a" if value is None else str(value)
+    return "not evaluated" if value is None else str(value)
 
 
 def _sec_fatigue_inspection(report: "FatigueReport", **_) -> str:

@@ -81,8 +81,12 @@ import numpy as np
 import pandas as pd
 from scipy import ndimage
 
+from digitalmodel.common.limits import within_limit
+
 from ..applicability import flagged, merge
+from .grid_parser import GENERATED_COORDINATES, SUPPLIED_COORDINATES, GridParser
 from .level2_engine import Level2Engine
+from digitalmodel.common import validate as _v
 
 # --- Characterization defaults --------------------------------------------
 # Readings below this fraction of nominal WT are pit candidates (>10 % loss).
@@ -160,13 +164,36 @@ class PitFieldCharacterization:
         return d
 
 
-def _row_spacing(index: pd.Index, explicit: Optional[float]) -> tuple[float, str]:
-    """Resolve pitch without presenting a fallback as measured geometry."""
+def _is_default_unit_range(index: pd.Index) -> bool:
+    """True for ``RangeIndex(0, n, 1)``: indistinguishable from generated labels."""
+    return (isinstance(index, pd.RangeIndex) and index.start == 0
+            and index.step == 1)
+
+
+def _row_spacing(
+    index: pd.Index,
+    explicit: Optional[float],
+    coordinate_origin: Optional[str] = None,
+) -> tuple[float, str]:
+    """Resolve pitch without presenting a fallback as measured geometry.
+
+    Precedence (#3851): a validated explicit pitch gives ``explicit``.  Labels
+    the parser generated (``coordinate_origin == "generated"``) and a default
+    ``RangeIndex(0, n, 1)`` carry no physical coordinate, so they give
+    ``assumed_unit_spacing``; a real 1 in pitch must be passed as
+    ``row_spacing_in=1.0``.  A supplied coordinate column, a non-default
+    ``RangeIndex`` or another finite, strictly increasing, uniform numeric
+    index gives ``index``.  Anything else is ``assumed_unit_spacing``.
+    """
     if explicit is not None:
         if (isinstance(explicit, (bool, np.bool_)) or not isinstance(explicit, Real)
                 or not math.isfinite(explicit) or explicit <= 0):
             raise ValueError("row_spacing_in must be a positive finite number")
         return float(explicit), "explicit"
+    if coordinate_origin == GENERATED_COORDINATES:
+        return 1.0, "assumed_unit_spacing"
+    if coordinate_origin != SUPPLIED_COORDINATES and _is_default_unit_range(index):
+        return 1.0, "assumed_unit_spacing"
     try:
         coordinates = np.asarray(index, dtype=float)
     except (TypeError, ValueError):
@@ -229,6 +256,9 @@ def characterize_pit_field(
             is a pit candidate (default 0.90).
         row_spacing_in: Explicit axial pitch (inches), overriding index labels.
             Without usable index gaps, unit pitch is recorded as an assumption.
+            Generated row labels (NumPy, CSV without an index column, a
+            default ``RangeIndex``) are not physical coordinates and also
+            record unit pitch as an assumption (#3851).
 
     Returns:
         :class:`PitFieldCharacterization` (all lengths in inches; spacing in
@@ -238,7 +268,8 @@ def characterize_pit_field(
     valid = np.isfinite(values)
     n_valid = int(valid.sum())
     threshold = pit_threshold_fraction * nominal_wt_in
-    row_spacing, spacing_source = _row_spacing(grid_df.index, row_spacing_in)
+    row_spacing, spacing_source = _row_spacing(
+        grid_df.index, row_spacing_in, GridParser.axial_coordinate_origin(grid_df))
 
     pit_mask = valid & (values < threshold)
     labels, n_pits = ndimage.label(pit_mask)  # 4-connectivity default
@@ -339,6 +370,7 @@ def pit_couple_data(characterization: PitFieldCharacterization) -> dict:
     touch or overlap at their bounding diameters.  Depths are as measured;
     FCA is not deducted.  No strength factor is calculated.
     """
+    _v.non_negative("characterization.pit_count", characterization.pit_count)
     c = characterization
     data = {
         "status": _PIT_COUPLE_STATUS,
@@ -468,6 +500,14 @@ def screen_pitting_level1(
         dict with ``verdict`` ('ACCEPT'/'FAIL_LEVEL_1'), both criteria, and
         the numbers behind them.
     """
+    _v.positive("t_min_in", t_min_in)
+    _v.in_range("rt_min", rt_min, 0.0, 1.0, low_inclusive=False)
+    if characterization.t_avg_pit_in < 0:  # NaN: no pit observed
+        raise ValueError(f"characterization.t_avg_pit_in must be >= 0, got {characterization.t_avg_pit_in}")
+    if characterization.t_min_pit_in < 0:  # NaN: no pit observed
+        raise ValueError(f"characterization.t_min_pit_in must be >= 0, got {characterization.t_min_pit_in}")
+    _v.positive("characterization.nominal_wt_in", characterization.nominal_wt_in)
+    _v.non_negative("characterization.pit_count", characterization.pit_count)
     c = characterization
     net_avg, net_min = _net_pit_walls(c, fca_in)
     if c.pit_count == 0:
@@ -483,9 +523,9 @@ def screen_pitting_level1(
             "basis": "No pit population; use measured-wall metal-loss assessment.",
         }
 
-    avg_ok = net_avg >= t_min_in
+    avg_ok = within_limit(t_min_in, net_avg)
     rt_deepest = net_min / c.nominal_wt_in
-    deep_ok = rt_deepest >= rt_min
+    deep_ok = within_limit(rt_min, rt_deepest)
 
     return {
         "verdict": "ACCEPT" if (avg_ok and deep_ok) else "FAIL_LEVEL_1",
@@ -576,6 +616,9 @@ def assess_pitting_level2_equivalent_lta(
         index=np.arange(n_rows, dtype=float) * c.row_spacing_in,
     )
 
+    # The characterized extent is passed as the flaw length: the engine's own
+    # flaw mask (0.9 x nominal) can disagree with a custom population
+    # threshold and would otherwise shorten the equivalent LTA (#3851).
     engine = Level2Engine(
         assessment_type="LML",
         nominal_od_in=nominal_od_in,
@@ -583,6 +626,7 @@ def assess_pitting_level2_equivalent_lta(
         t_min_in=t_min_in,
         rsf_a=rsf_a,
         row_spacing_in=c.row_spacing_in,
+        flaw_length_in=c.pitted_region_length_in,
     )
     result = engine.evaluate(eq_grid)
 
@@ -594,7 +638,7 @@ def assess_pitting_level2_equivalent_lta(
             "pitting.row_spacing_assumed",
             "Axial pitch is assumed; supply row_spacing_in or physical index spacing.",
         ))
-    if net_min / c.nominal_wt_in < rt_min:
+    if not within_limit(rt_min, net_min / c.nominal_wt_in):
         representation.append(flagged(
             "pitting.deep_ligament",
             "Remaining deepest ligament after FCA is below rt_min; the mean-wall "

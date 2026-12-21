@@ -59,6 +59,8 @@ import matplotlib
 import numpy as np
 import yaml
 
+from digitalmodel.common.limits import within_limit
+
 matplotlib.use("Agg")  # non-interactive backend for file output
 import matplotlib.pyplot as plt  # noqa: E402
 
@@ -393,7 +395,7 @@ def screen_flowline(
     )
     max_velocity = (screening or {}).get("max_velocity_m_per_s")
     if max_velocity is not None:
-        result["velocity_ok"] = result["velocity_m_per_s"] <= float(max_velocity)
+        result["velocity_ok"] = within_limit(result["velocity_m_per_s"], float(max_velocity))
     return result
 
 

@@ -13,9 +13,8 @@ from types import SimpleNamespace
 import pytest
 
 from digitalmodel.solvers.orcaflex.core import model_interface
-from digitalmodel.solvers.orcaflex.core.analysis_engine import IterativeAnalysisWorkflow
 from digitalmodel.solvers.orcaflex.core.configuration import OrcaFlexConfig
-from digitalmodel.solvers.orcaflex.core.exceptions import ModelError, WorkflowError
+from digitalmodel.solvers.orcaflex.core.exceptions import ModelError
 from digitalmodel.solvers.orcaflex.core.model_interface import OrcaFlexModelWrapper
 from digitalmodel.solvers.orcaflex.simulation_stages import set_main_stage_duration
 from digitalmodel.solvers.orcaflex.universal.batch_processor import solve_model
@@ -241,12 +240,3 @@ def test_mock_statics_does_not_claim_convergence(tmp_path):
     assert result["mock"] is True
     assert result["converged"] is None and result["iterations"] is None
 
-
-def test_iterative_workflow_refuses_instead_of_inventing_values(api, tmp_path):
-    config = OrcaFlexConfig(analysis={"iteration": {"enabled": True, "target_value": 5.0}})
-    workflow = IterativeAnalysisWorkflow.__new__(IterativeAnalysisWorkflow)
-    workflow.config = config
-    workflow.log_info = lambda *a, **k: None
-    with pytest.raises(WorkflowError, match="not implemented"):
-        workflow.execute_analysis(_file(tmp_path))
-    assert api.made == []

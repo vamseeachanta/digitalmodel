@@ -43,6 +43,8 @@ from typing import Dict, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.validate import non_negative_values
+
 from digitalmodel.mooring_fatigue.curves import (
     CHAIN,
     MOORING_CURVES,
@@ -51,6 +53,7 @@ from digitalmodel.mooring_fatigue.curves import (
     MooringCurve,
 )
 from digitalmodel.structural.rainflow_cycles import count_reversals, extract_reversals
+from digitalmodel.common.limits import within_limit
 
 #: Seconds in one year of 365.25 days (8,766 h), as the OrcaFlex time-trace route.
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
@@ -326,7 +329,9 @@ class RainflowFatigue:
 
         acc: Dict[float, float] = {}
         for rng, cnt in raw_cycles:
-            key = round(rng, 8)
+            # Exact range: a key rounded to 8 decimals lowered ranges and
+            # dropped those below 5e-9 in the input unit (PRO-108).
+            key = rng
             acc[key] = acc.get(key, 0.0) + cnt
 
         # Remove zero-range entries
@@ -440,6 +445,8 @@ def history_damage(
     ranges_kN = np.asarray(ranges_kN, dtype=float)
     if ranges_kN.size == 0:
         return 0.0
+    non_negative_values("ranges_kN", ranges_kN)
+    non_negative_values("counts", counts)
     stress_MPa = ranges_kN * 1000.0 / area_mm2
     cycles = curve.cycles(stress_MPa)
     return float(np.sum(np.asarray(counts, dtype=float) / cycles))
@@ -629,7 +636,7 @@ class FatigueLifeReport:
                 damage=damage,
                 fatigue_life_years=fatigue_life,
                 inspection_interval_years=inspection_interval,
-                design_life_exceeded=(damage > 1.0),
+                design_life_exceeded=(not within_limit(damage, 1.0)),
                 basis=dict(basis or {}),
             )
         return results

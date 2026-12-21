@@ -6,6 +6,7 @@ expression evaluation, and configuration merging capabilities.
 """
 
 import math
+import warnings
 import yaml
 import re
 import ast
@@ -52,14 +53,15 @@ class EnvironmentalConfig(BaseModel):
         """Check if infinite depth condition."""
         return self.water_depth is None
     
-    @property
-    def is_shallow_water(self) -> bool:
-        """Check if shallow water condition (h/T < 1.5)."""
-        # This would need vessel draft to determine properly
-        if self.water_depth is None:
-            return False
-        # Simplified check - actual would need draft
-        return self.water_depth < 20.0  # Arbitrary threshold
+    def is_shallow_for(self, draft: float) -> bool:
+        """Shallow water for a hull of this draft [m]: h/T <= 1.5 (PS-21).
+
+        The band is that of PIANC (1992) as reported in section 1 of Rzeszutko
+        et al. (2026), doi:10.1016/j.apor.2026.105289.
+        """
+        if not (math.isfinite(draft) and draft > 0):
+            raise ValueError(f"draft must be finite and > 0, got {draft!r}")
+        return self.water_depth is not None and self.water_depth / draft <= 1.5
     
     model_config = {"validate_assignment": True}
 
@@ -70,11 +72,22 @@ class CalculationConfig(BaseModel):
     stagger_distance: Optional[float] = Field(None, description="Longitudinal stagger distance [m]")
     lateral_separation: Optional[float] = Field(None, description="Lateral separation [m]")
     passing_velocity: Optional[float] = Field(None, description="Passing vessel velocity [m/s]")
-    num_points: int = Field(50, gt=10, le=500, description="Number of integration points")
-    integration_tolerance: float = Field(1e-6, gt=0, le=1e-2, description="Integration tolerance")
-    max_iterations: int = Field(1000, gt=100, le=10000, description="Maximum iterations")
+    num_points: int = Field(
+        50, gt=10, le=500,
+        description="No effect: the quadrature is adaptive. Setting it gives a warning",
+    )
+    integration_tolerance: float = Field(
+        1e-6, gt=0, le=1e-2,
+        description="Absolute and relative tolerance of the force integrals [1/m², yaw 1/m]",
+    )
+    max_iterations: int = Field(
+        1000, gt=100, le=10000,
+        description="No effect: the quadrature sets its own limit. Setting it gives a warning",
+    )
     cache_size: int = Field(1000, gt=100, le=10000, description="Result cache size")
-    depth_modes: int = Field(10, gt=1, le=50, description="Number of depth correction modes")
+    depth_modes: int = Field(
+        10, gt=1, le=50, description="Harmonic terms of the placeholder depth factor"
+    )
     accept_placeholder_depth_factor: bool = Field(
         False,
         strict=True,
@@ -84,6 +97,19 @@ class CalculationConfig(BaseModel):
         ),
     )
     
+    @model_validator(mode='after')
+    def warn_unused_settings(self):
+        """Say which settings do nothing when a caller sets them (PS-21)."""
+        unused = sorted({"num_points", "max_iterations"} & self.model_fields_set)
+        if unused:
+            warnings.warn(
+                f"CalculationConfig.{', '.join(unused)} has no effect: the force integrals "
+                "use adaptive quadrature. Use integration_tolerance to set the accuracy",
+                UserWarning,
+                stacklevel=2,
+            )
+        return self
+
     @field_validator('lateral_separation')
     @classmethod
     def validate_separation(cls, v):
@@ -318,9 +344,18 @@ class UnitConverter:
     }
     
     def convert(self, value: float, from_unit: str, to_unit: str) -> float:
-        """Convert value from one unit to another."""
+        """Convert value from one unit to another.
+
+        Raises ValueError for an unknown unit, or when the two units measure
+        different quantities (PS-11).
+        """
         # Determine unit type
         unit_type = self._determine_unit_type(from_unit)
+        target_type = self._determine_unit_type(to_unit)
+        if "unknown" in (unit_type, target_type) or unit_type != target_type:
+            raise ValueError(
+                f"cannot convert {from_unit!r} ({unit_type}) to {to_unit!r} ({target_type})"
+            )
         
         if unit_type == 'length':
             return self._convert_length(value, from_unit, to_unit)
@@ -330,11 +365,7 @@ class UnitConverter:
             return self._convert_moment(value, from_unit, to_unit)
         elif unit_type == 'velocity':
             return self._convert_velocity(value, from_unit, to_unit)
-        elif unit_type == 'density':
-            return self._convert_density(value, from_unit, to_unit)
-        else:
-            # No conversion if units not recognized
-            return value
+        return self._convert_density(value, from_unit, to_unit)
     
     def _determine_unit_type(self, unit: str) -> str:
         """Determine the type of unit."""
@@ -393,7 +424,14 @@ class UnitConverter:
     
     def convert_config(self, config: Dict[str, float], 
                       from_system: str, to_system: str) -> Dict[str, float]:
-        """Convert configuration between unit systems."""
+        """Convert configuration between the 'SI' and 'Imperial' unit systems.
+
+        A key without a unit mapping is copied unchanged. An unknown system
+        raises ValueError.
+        """
+        for system in (from_system, to_system):
+            if system not in ("SI", "Imperial"):
+                raise ValueError(f"unit system must be 'SI' or 'Imperial', got {system!r}")
         if from_system == to_system:
             return config.copy()
         

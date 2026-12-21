@@ -129,7 +129,7 @@ def test_dynamic_factor_changes_verdict_and_carries_source(
 
 def test_override_still_requires_matching_revision(tmp_path):
     """An override still cites the reference factor and must validate its page."""
-    page = tmp_path / "wikis/engineering/wiki/standards/abs-position-mooring.md"
+    page = tmp_path / "wikis/engineering-standards/wiki/standards/abs-position-mooring.md"
     page.parent.mkdir(parents=True)
     page.write_text(
         "---\ncode_id: ABS-POSITION-MOORING\npublisher: ABS\nrevision: stale\n---\n",
@@ -296,6 +296,6 @@ def test_wiki_page_frontmatter_matches_template():
         publisher="ABS",
         revision="2022-04",
         section="Section 3/7.7, Table 3 (DEC, all intact, dynamic)",
-        wiki_path="wikis/engineering/wiki/standards/abs-position-mooring.md",
+        wiki_path="wikis/engineering-standards/wiki/standards/abs-position-mooring.md",
     )
     validate_citation(template, repo_root=_fixture_repo_root())  # raises on drift

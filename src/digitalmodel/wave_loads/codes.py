@@ -14,6 +14,7 @@ the wave-only crest velocity at still water level, ``KC = u_m T / D``.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 from digitalmodel.current_loads.codes import PROFILE_RULES
@@ -66,6 +67,8 @@ class WaveBasis:
 
 
 def reference_bases(psi_high_kc: float = 1.0) -> list[WaveBasis]:
+    if psi_high_kc is not None and (not math.isfinite(psi_high_kc) or psi_high_kc <= 0):
+        raise ValueError(f"psi_high_kc must be finite and > 0, got {psi_high_kc}")
     dnv_keys = ("dnv.kinematics_factor", "dnv.current.combination", "dnv.current.profile", "dnv.theory.chart",
                 "dnv.acceleration")
     api_keys = ("api2a.kinematics_factor", "api2a.current.doppler", "api2a.current.stretching",

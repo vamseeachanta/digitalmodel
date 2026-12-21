@@ -35,7 +35,10 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
+from digitalmodel.common.limits import within_limit
+
 from .waves import RHO_SEAWATER, design_wave, morison_pile_load
+from digitalmodel.common import validate as _v
 
 STEEL_E = 210e9  # Pa
 STEEL_RHO = 7850.0  # kg/m3
@@ -61,6 +64,10 @@ class WindLoadInputs:
 
 def arany_wind_cases(w: WindLoadInputs) -> dict:
     """Thrust (kN) for ETM and EOG at rated speed (Arany 2017, section 2.2)."""
+    _v.positive("w.rotor_diameter_m", w.rotor_diameter_m)
+    for _name in ("rated_speed_ms", "hub_mean_speed_ms", "hub_weibull_A", "hub_weibull_k", "i_ref", "length_scale_m", "rho_air"):
+        _v.positive(f"w.{_name}", getattr(w, _name))
+    _v.non_negative("w.ct_rated", w.ct_rated)
     area = np.pi * w.rotor_diameter_m**2 / 4.0
     ur = w.rated_speed_ms
     f1p = w.rotor_rpm_max / 60.0
@@ -109,6 +116,7 @@ class SupportInputs:
 
 def api_min_wall_mm(diameter_m: float) -> float:
     """API minimum wall: 6.35 mm + D / 100 (D in mm); Arany Eq. 1."""
+    _v.positive("diameter_m", diameter_m)
     return 6.35 + diameter_m * 1000.0 / 100.0
 
 
@@ -125,6 +133,16 @@ def _tower_d_over_t(inp: SupportInputs) -> float:
 
 def first_frequency_hz(inp: SupportInputs, pile_d_m: float, pile_t_m, n: int = 400) -> float:
     """First fore-aft bending frequency, Hz; see :func:`first_mode`."""
+    _v.positive("pile_d_m", pile_d_m)
+    if not callable(pile_t_m):
+        _v.positive("pile_t_m", pile_t_m)
+    _v.positive("inp.water_depth_m", inp.water_depth_m)
+    _v.non_negative("inp.rna_mass_t", inp.rna_mass_t)
+    _v.non_negative("inp.tp_mass_t", inp.tp_mass_t)
+    _v.positive("inp.tower_top_elevation_m", inp.tower_top_elevation_m)
+    _v.finite("inp.interface_elevation_m", inp.interface_elevation_m)
+    _v.non_negative("inp.ca", inp.ca)
+    _v.non_negative("inp.fixity_depth_over_d", inp.fixity_depth_over_d)
     return first_mode(inp, pile_d_m, pile_t_m, n)["f1_hz"]
 
 
@@ -139,6 +157,16 @@ def first_mode(inp: SupportInputs, pile_d_m: float, pile_t_m, n: int = 400) -> d
     pile carries added mass (Ca) and its internal water. ``pile_t_m`` is the
     pile wall, constant or a function of elevation (tapered pile).
     """
+    _v.positive("pile_d_m", pile_d_m)
+    if not callable(pile_t_m):
+        _v.positive("pile_t_m", pile_t_m)
+    _v.positive("inp.water_depth_m", inp.water_depth_m)
+    _v.non_negative("inp.rna_mass_t", inp.rna_mass_t)
+    _v.non_negative("inp.tp_mass_t", inp.tp_mass_t)
+    _v.positive("inp.tower_top_elevation_m", inp.tower_top_elevation_m)
+    _v.finite("inp.interface_elevation_m", inp.interface_elevation_m)
+    _v.non_negative("inp.ca", inp.ca)
+    _v.non_negative("inp.fixity_depth_over_d", inp.fixity_depth_over_d)
     z0 = -inp.water_depth_m - inp.fixity_depth_over_d * pile_d_m
     z = np.linspace(z0, inp.tower_top_elevation_m, n + 1)
     zm = 0.5 * (z[1:] + z[:-1])
@@ -208,7 +236,7 @@ def size_monopile(inp: SupportInputs, diameters=None) -> dict:
             t += 0.001
             f1 = first_frequency_hz(inp, D, t)
             governs = "frequency"
-        ok = f_lo <= f1 <= f_hi
+        ok = within_limit(f_lo, f1) and within_limit(f1, f_hi)
         L = inp.embedment_over_d * D + h + inp.interface_elevation_m
         mass_t = STEEL_RHO * np.pi * (D - t) * t * L / 1000.0
         row = {"diameter_m": round(float(D), 2), "wall_mm": round(t * 1000.0, 3), "f1_hz": f1,

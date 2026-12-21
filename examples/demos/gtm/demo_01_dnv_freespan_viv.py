@@ -1173,7 +1173,7 @@ def build_report(
     <ol>
         <li><strong>Natural frequency</strong>: simply supported beam with pinned ends,
             f<sub>n</sub> = C<sub>n</sub>/(2&pi;) &times; &radic;(EI / m<sub>eff</sub>L<sup>4</sup>).
-            The added mass rises near the seabed.</li>
+            The added mass rises near the seabed (Sec. 6.9.1).</li>
         <li><strong>In-line screen, Sec. 2.3.3</strong>:
             f<sub>n</sub>/&gamma;<sub>IL</sub> &gt; U/(V<sub>R,onset,IL</sub> D) &times; (1 &minus; (L/D)/250),
             with &gamma;<sub>IL</sub> = 1.4 (Table 2-1) and
@@ -1255,7 +1255,7 @@ def build_report(
         "Steady uniform current perpendicular to the pipe axis, taken as the 100 year current at pipe level",
         "No wave-induced velocity (current-only screening)",
         "Effective axial force = 0 (no temperature/pressure-induced axial load data)",
-        "Added mass coefficient of the digitalmodel free-span module: 1.0 for e/D of 0.8 and above, higher near the seabed",
+        "Added mass coefficient from DNV-RP-F105 (2006) Sec. 6.9.1: 1.0 for e/D of 0.8 and above, higher near the seabed",
         "Content density = 800 kg/m3 (oil-filled)",
         "Coating thickness from pipe catalog (3LPP or FBE)",
         "Thinnest catalog wall thickness per pipe size (lowest bending stiffness)",

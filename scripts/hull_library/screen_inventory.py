@@ -226,8 +226,8 @@ def control_signatures() -> dict:
 
 def cell(value) -> str:
     """Keep report cells stable, readable, and confined to one Markdown row."""
-    if value is None:
-        return "-"
+    if value is None or (isinstance(value, float) and value != value):
+        return "not evaluated"  # a failed or skipped screen is not a "-" cell (#5438)
     if isinstance(value, float):
         return f"{value:.6g}"
     return str(value).replace("|", "&#124;").replace("\n", " ").replace("\r", " ")

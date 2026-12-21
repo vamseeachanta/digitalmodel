@@ -15,7 +15,7 @@ environment:
       shear: 10
   waves:
     type: JONSWAP
-    period: 10.718798826360878
+    tz: 10.718798826360878  # Tz (s), the WaveTz of the raw export below (#4954)
     direction: 0
   current:
     speed: 0

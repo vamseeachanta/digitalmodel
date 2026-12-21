@@ -15,7 +15,6 @@
 ["examples/domains/stress/plate_capacity_examples.py", "digitalmodel.structural.structural_analysis.capacity", "run_example_analysis"]
 ["examples/domains/workflows/01_spread_mooring_8point.py", "digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf", "OCIMFWindForce"]
 ["examples/domains/workflows/01_spread_mooring_8point.py", "digitalmodel.marine_ops.marine_engineering.mooring_analysis.catenary_solver", ""]
-["examples/domains/workflows/04_pipeline_installation.py", "digitalmodel.marine_ops.marine_analysis.catenary.utils", "calculate_catenary_profile"]
 ["scripts/python/digitalmodel/legacy/profile_marine_modules.py", "digitalmodel.hydrodynamics.wave_spectra", "JONSWAPSpectrum"]
 ["scripts/python/digitalmodel/legacy/profile_marine_modules.py", "digitalmodel.hydrodynamics.wave_spectra", "PiersonMoskowitzSpectrum"]
 ["scripts/python/digitalmodel/legacy/profile_marine_modules.py", "digitalmodel.hydrodynamics.wave_spectra", "WaveSpectrumParameters"]

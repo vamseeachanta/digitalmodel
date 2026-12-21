@@ -17,6 +17,7 @@ nearest face and warns when it had to move the requested fill level.
 """
 
 from __future__ import annotations
+import math
 
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
@@ -153,6 +154,16 @@ def partial_fill_box(
     Returns:
         ``(box_min, box_max)`` corner tuples for the ``boxToCell`` region.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(fill_height)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"fill_height must be finite and >= 0, got {fill_height!r}")
+    for v in __import__('numpy').asarray(min_coords, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"min_coords must be finite, got an element {v}")
+    for v in __import__('numpy').asarray(max_coords, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"max_coords must be finite, got an element {v}")
     if vertical_axis not in (0, 1, 2):
         raise ValueError(f"vertical_axis must be 0, 1 or 2, got {vertical_axis}")
     lo = [float(c) for c in min_coords]

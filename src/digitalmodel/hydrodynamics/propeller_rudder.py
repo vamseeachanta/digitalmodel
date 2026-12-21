@@ -123,6 +123,8 @@ def soding_forces(
     for name, value in (("vessel.t", vessel.t), ("vessel.C_rp", vessel.C_rp)):
         if not math.isfinite(value):
             raise ValueError(f"{name} must be finite")
+    if vessel.C_rp < 0.0:
+        raise ValueError(f"vessel.C_rp must be finite and >= 0, got {vessel.C_rp!r}")
     forces = _soding_increment(V_s, n, delta_deg, vessel, rudder)
     if forces is None:
         raise ValueError(
@@ -193,6 +195,14 @@ def actuator_disk_velocity(
     Returns:
         Va_R: axial slipstream velocity at rudder [m/s]
     """
+    for name, value in (("V_A", V_A), ("C_T", C_T), ("x", x), ("R", R)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value!r}")
+    # Astern inflow is outside the model, as in _validate_ahead_inputs (#5364).
+    if V_A < 0.0:
+        raise ValueError(f"V_A must be finite and >= 0 m/s (ahead inflow), got {V_A!r}")
+    if R <= 0.0:
+        raise ValueError(f"R must be finite and > 0 m, got {R!r}")
     if C_T < 0.0:
         # No acceleration in braking — return freestream
         return V_A
@@ -207,6 +217,10 @@ def flat_plate_rudder_cl(alpha_deg: float, aspect_ratio: float) -> float:
     Uses lifting-line correction: dCL/dalpha = 2*pi*AR / (AR + 2).
     Clamps at stall angle (±35°).
     """
+    if not math.isfinite(alpha_deg):
+        raise ValueError(f"alpha_deg must be finite, got {alpha_deg!r}")
+    if not (math.isfinite(aspect_ratio) and aspect_ratio > 0.0):
+        raise ValueError(f"aspect_ratio must be finite and > 0, got {aspect_ratio!r}")
     stall = 35.0
     alpha_clamped = max(-stall, min(stall, alpha_deg))
     alpha_rad = math.radians(alpha_clamped)

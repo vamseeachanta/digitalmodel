@@ -13,6 +13,7 @@ import pandas as pd
 from multiprocessing import Pool
 
 from digitalmodel.units import Q_
+from digitalmodel.common.limits import within_limit
 from .data import AttributeDict
 from .data import ReadData
 from .math_solvers import Scipy_Interpolation
@@ -134,7 +135,7 @@ def _last_passing_fad_row(fad_df, depth_column):
                 "FAD comparison not evaluated at {}={}: non-finite K_r={} or "
                 "K_r_allowable={}".format(depth_column, depths[index],
                                           K_r[index], K_r_allowable[index]))
-        if K_r[index] > K_r_allowable[index]:
+        if not within_limit(K_r[index], K_r_allowable[index]):
             if last_passing is None:
                 raise ValueError(
                     "Smallest swept flaw ({}={}) fails the FAD (K_r={} > "

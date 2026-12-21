@@ -108,6 +108,32 @@ methodology:
           description: "Recovery factor"
           unit: "fraction"
 
+calculations:
+  - step: 1
+    description: "Convert the point inputs to stock-tank oil volume"
+    detail: |
+      Oil saturation = 1 − 0.275 = 0.725.
+      OOIP = 7758 × 640 × 50 × 0.20 × 0.725 / 1.2 = 29997600 STB.
+  - step: 2
+    description: "Apply the point recovery factor"
+    detail: |
+      Deterministic EUR = 29997600 × 0.15 = 4499640 STB.
+  - step: 3
+    description: "Repeat the volumetric calculation for independent samples"
+    detail: |
+      Initialize NumPy default_rng(42). Draw 10000 values from each listed distribution
+      in input order, completing one variable before starting the next.
+      Pair samples by index. The first draw gives OOIP ≈ 18275435 STB and
+      RF ≈ 0.146678, yielding EUR ≈ 2680598 STB before rounding the inputs.
+  - step: 4
+    description: "Summarize recovery by exceedance probability"
+    detail: |
+      Sort the 10000 EUR values. Linear interpolation at the 10th, 50th and 90th
+      percentiles gives P90 = 2995627, P50 = 4721133 and P10 = 7200315 STB.
+      The sum of all recoveries divided by 10000 gives a mean of 4945061 STB.
+      The median exceeds the point estimate by 4721133 − 4499640 = 221493 STB.
+    code_clause: "SPE PRMS (2018), probabilistic estimates"
+
 outputs:
   - name: "P10 (High Estimate)"
     symbol: "P10"
@@ -130,7 +156,7 @@ outputs:
     unit: "STB"
   - name: "Deterministic EUR"
     symbol: "EUR_{det}"
-    value: 4654800
+    value: 4499640
     unit: "STB"
     notes: "Single-point estimate using modal/mean inputs"
 
@@ -149,7 +175,7 @@ sensitivity:
     result: "EUR range 2.8 - 7.0 MMSTB"
 
 conclusions:
-  adequacy: "P50 EUR of 4.72 MMSTB supports commercial development at current oil price"
+  adequacy: "P50 recovery is 4.72 MMSTB. Commercial viability remains unassessed because costs and prices are outside the scope."
   governing_check: "Recovery factor is the dominant uncertainty parameter"
   recommendations:
     - "Drill appraisal well to reduce area and pay uncertainty"
@@ -170,15 +196,17 @@ charts:
   - id: "eur_histogram"
     title: "EUR Distribution (10,000 iterations)"
     type: bar
-    x_label: "EUR"
+    x_label: "EUR (midpoint of 1 million STB interval)"
     y_label: "Frequency"
     x_unit: "STB"
     y_unit: "count"
     datasets:
       - label: "EUR Histogram"
-        data: [[2000000, 150], [3000000, 950], [4000000, 2800],
-               [5000000, 2900], [6000000, 1800], [7000000, 900],
-               [8000000, 350], [9000000, 100], [10000000, 50]]
+        data: [[500000, 1], [1500000, 100], [2500000, 911],
+               [3500000, 2153], [4500000, 2502], [5500000, 1942],
+               [6500000, 1191], [7500000, 664], [8500000, 322],
+               [9500000, 135], [10500000, 60], [11500000, 12],
+               [12500000, 6], [13500000, 1]]
         color: "#0f766e"
 
 data_tables:
@@ -194,4 +222,4 @@ data_tables:
       - ["P50 (Best)", 4721133]
       - ["P10 (High)", 7200315]
       - ["Mean", 4945061]
-      - ["Deterministic", 4654800]
+      - ["Deterministic", 4499640]

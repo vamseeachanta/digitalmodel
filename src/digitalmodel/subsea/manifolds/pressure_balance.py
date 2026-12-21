@@ -41,6 +41,7 @@ differentials in the same unit).  No unit conversion is performed.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 
@@ -125,6 +126,10 @@ def well_balance(
     WellBalance
         Per-well balance outcome (eqs. 1-3).
     """
+    for name, value in (("p_tree", p_tree), ("p_header", p_header),
+                        ("dp_jumper", dp_jumper), ("dp_choke_max", dp_choke_max)):
+        if value is not None and not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
     if p_tree < 0:
         raise ValueError("p_tree must be >= 0")
     if p_header < 0:

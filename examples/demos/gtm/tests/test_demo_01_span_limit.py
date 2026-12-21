@@ -29,7 +29,7 @@ def _module_limits(od, wt, exposed, current, gap, content=800.0):
     """The module on the coated pipe, with EI and mass from the definitions."""
     bore = od - 2 * wt
     stiffness = 207e9 * math.pi / 64 * (od**4 - bore**4)
-    added = 1.0 if gap >= 0.8 else 1.0 + 0.5 * (1.0 - gap / 0.8)
+    added = 1.0 if gap >= 0.8 else 0.68 + 1.6 / (1.0 + 5.0 * gap)  # Sec. 6.9.1
     mass = math.pi / 4 * (7850 * (od**2 - bore**2) + 950 * (exposed**2 - od**2)
                           + content * bore**2 + added * 1025 * exposed**2)
     inp = PipeSpanInput(exposed, wt, 10.0, content_density_kgm3=content,

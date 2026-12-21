@@ -106,6 +106,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.common.limits import within_limit
+
 
 class LoadCase(str, Enum):
     """Load conditions of API Spec 17J Table 6."""
@@ -159,16 +161,14 @@ class TensileArmour:
     youngs_modulus: float = 207e9
 
     def __post_init__(self) -> None:
-        if self.metallic_area <= 0:
-            raise ValueError("metallic_area must be positive")
+        for name in ("metallic_area", "smys", "mean_radius", "youngs_modulus"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
         if not 0.0 < self.lay_angle_deg < 90.0:
             raise ValueError("lay_angle_deg must be in (0, 90)")
-        if self.smys <= 0:
-            raise ValueError("smys must be positive")
-        if self.mean_radius <= 0:
-            raise ValueError("mean_radius must be positive")
-        if self.wire_thickness < 0:
-            raise ValueError("wire_thickness must be non-negative")
+        if not math.isfinite(self.wire_thickness) or self.wire_thickness < 0:
+            raise ValueError("wire_thickness must be finite and non-negative")
 
 
 @dataclass(frozen=True)
@@ -240,13 +240,15 @@ def allowable_wire_stress(
     edition: Optional[str] = None,
 ) -> float:
     """Factored allowable tensile-armour wire stress [Pa] (eq. 2)."""
+    if not math.isfinite(smys) or smys <= 0:
+        raise ValueError("smys must be finite and positive")
     return utilisation_basis(load_case, edition, utilisation_factor)[0] * smys
 
 
 def armour_tension_stress(armour: TensileArmour, effective_tension: float) -> float:
     """Mean tensile-armour stress from effective tension [Pa] (eq. 1)."""
-    if effective_tension < 0:
-        raise ValueError("effective_tension must be non-negative")
+    if not math.isfinite(effective_tension) or effective_tension < 0:
+        raise ValueError("effective_tension must be finite and non-negative")
     alpha = math.radians(armour.lay_angle_deg)
     return effective_tension / (armour.metallic_area * math.cos(alpha))
 
@@ -256,8 +258,8 @@ def armour_bending_stress(armour: TensileArmour, applied_radius: float) -> float
 
     Returns 0 when no ``wire_thickness`` was supplied (bending lever unknown).
     """
-    if applied_radius <= 0:
-        raise ValueError("applied_radius must be positive")
+    if not math.isfinite(applied_radius) or applied_radius <= 0:
+        raise ValueError("applied_radius must be finite and positive")
     return armour.youngs_modulus * (armour.wire_thickness / 2.0) / applied_radius
 
 
@@ -417,14 +419,12 @@ def verify_flexible_pipe(
         not_evaluated.append("wire bending stress (no wire_thickness)")
 
     if applied_radius is not None and minimum_bend_radius is not None:
+        if not math.isfinite(minimum_bend_radius) or minimum_bend_radius <= 0:
+            raise ValueError("minimum_bend_radius must be finite and positive")
+        sigma_b = armour_bending_stress(armour, applied_radius)
         u_curv = minimum_bend_radius / applied_radius
     else:
-        u_curv = 0.0
-
-    if applied_radius is not None:
-        sigma_b = armour_bending_stress(armour, applied_radius)
-    else:
-        sigma_b = 0.0
+        sigma_b = u_curv = 0.0
     u_combined = (sigma_t + sigma_b) / sigma_allow
 
     utilisations = {
@@ -433,7 +433,7 @@ def verify_flexible_pipe(
         "combined": u_combined,
     }
     governing = max(utilisations, key=utilisations.get)
-    passes = all(u <= 1.0 for u in utilisations.values())
+    passes = all(within_limit(u, 1.0) for u in utilisations.values())
 
     return FlexCheckResult(
         armour_stress=sigma_t,

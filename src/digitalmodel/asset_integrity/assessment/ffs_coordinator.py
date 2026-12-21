@@ -284,7 +284,8 @@ def assess_component(
             t_min_in=t_min,
             rsf_a=component.rsf_a,
             row_spacing_in=row_spacing_in,
-        ).evaluate(df - fca)  # future wall basis (#3279 A09)
+            fca_in=fca,
+        ).evaluate(df)  # future wall basis (#3279 A09): the engine deducts FCA (#5415)
 
     # Applicability flags raised by the Level 2 engine (Folias lambda cap);
     # any flag makes the decision ESCALATE instead of a numeric verdict.
@@ -372,9 +373,45 @@ def assess_component(
             **({"pit_couples": pit_couple_data(pit_char)} if has_pits else {}),
         },
     )
+    _repair_when_breached(result, repair_context)
     if str(result.verdict).upper() == "REPAIR":
         result.repair_recommendation = _repair_recommendation(atype, repair_context)
     return result
+
+
+#: Verdicts that keep a component in service; a breached wall overrides them.
+_IN_SERVICE_VERDICTS = ("ACCEPT", "MONITOR", "RE_RATE", "DERATE")
+
+
+def _repair_when_breached(
+    result: FFSAssessmentResult, repair_context: Optional[Mapping[str, Any]],
+) -> None:
+    """An active leak or a through-wall defect is never accepted or re-rated.
+
+    The wall-loss screens assume a pressure boundary that still holds. A stated
+    leak or through-wall defect means it does not, so a verdict that keeps the
+    component in service (ACCEPT, MONITOR, RE_RATE) becomes REPAIR, and no
+    re-rated pressure is offered. REPLACE and ESCALATE stand (#5470, PRO-143).
+    """
+    if not repair_context or str(result.verdict).upper() not in _IN_SERVICE_VERDICTS:
+        return
+    breached = [key for key in ("active_leak", "through_wall_now")
+                if repair_context.get(key) is True]
+    if not breached:
+        return
+    previous = result.verdict
+    note = (f"REPAIR: repair_context states {' and '.join(breached)}; a breached "
+            f"pressure boundary cannot be accepted or re-rated (screen verdict {previous}).")
+    result.verdict = "REPAIR"
+    result.rerated_pressure_psi = float("nan")
+    decision = result.decision
+    decision["screen_verdict"] = previous
+    decision["verdict"] = "REPAIR"
+    decision["action"] = "REPAIR"
+    decision["rerated_mawp_psi"] = None
+    decision["derated"] = decision["derated_units"] = None
+    decision["breached_by"] = breached
+    decision["governing_criterion"] = f"{note} {decision.get('governing_criterion', '')}".strip()
 
 
 #: Caller-stated repair context; none is defaulted from the component or the

@@ -6,6 +6,8 @@ and common conversions for catenary analysis.
 """
 
 import numpy as np
+
+from digitalmodel.marine_ops._checks import positive
 from typing import Union, Tuple
 
 
@@ -28,6 +30,9 @@ def safe_sinh(x: Union[float, np.ndarray], max_arg: float = 700.0) -> Union[floa
     result : float or np.ndarray
         sinh(x) or approximation
     """
+    positive(max_arg=max_arg)
+    if np.isnan(x).any():
+        raise ValueError("x must not be NaN")
     if isinstance(x, np.ndarray):
         result = np.zeros_like(x)
         mask_small = np.abs(x) <= max_arg
@@ -67,6 +72,9 @@ def safe_cosh(x: Union[float, np.ndarray], max_arg: float = 700.0) -> Union[floa
     result : float or np.ndarray
         cosh(x) or approximation
     """
+    positive(max_arg=max_arg)
+    if np.isnan(x).any():
+        raise ValueError("x must not be NaN")
     if isinstance(x, np.ndarray):
         result = np.zeros_like(x)
         mask_small = np.abs(x) <= max_arg
@@ -183,6 +191,7 @@ def estimate_initial_tension(
     H_initial : float
         Estimated horizontal tension [N]
     """
+    positive(length=length, horizontal_span=horizontal_span, weight_per_length=weight_per_length)
     sag_estimate = max(length - horizontal_span, 10.0)
     a_estimate = horizontal_span**2 / (8.0 * sag_estimate)
     H_estimate = weight_per_length * a_estimate
@@ -214,6 +223,9 @@ def calculate_elongation(
     """
     if ea_stiffness <= 0:
         raise ValueError("EA stiffness must be positive")
+    positive(length=length)
+    if not np.isfinite(tension):
+        raise ValueError(f"tension must be finite, got {tension}")
 
     return tension * length / ea_stiffness
 

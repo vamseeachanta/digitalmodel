@@ -23,6 +23,12 @@ and expected wall penetration in `repair_context` for any REPAIR case:
 `service`, `pressure_psi`, `temperature_f`, `axial_load` and
 `repair_life_yr`. A missing field leaves the repair classes not evaluated.
 
+`active_leak` and `through_wall_now` are read for every verdict: if either is
+true, an ACCEPT, MONITOR or RE_RATE screen becomes REPAIR and no re-rated
+pressure is given. The other fields are read only for a REPAIR verdict; on any
+other verdict the result names each one in `inputs_not_used`. PIPE-04 reaches
+the repair route; PIPE-03 re-rates on wall loss alone.
+
 Read the field actions before using the ranked inspection plan. Zero
 means action now. A repair follow-up only applies after an engineered
 repair. See the [RBI worked case](../../../docs/domains/asset-integrity/rbi-screening-validation-2026-12-14.md)

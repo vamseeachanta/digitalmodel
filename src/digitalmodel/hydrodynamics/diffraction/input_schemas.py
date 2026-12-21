@@ -169,6 +169,7 @@ class VesselGeometry(BaseModel):
     )
     waterline_z: float = Field(
         default=0.0,
+        allow_inf_nan=False,
         description="Z-coordinate of waterline in meters",
     )
     length_units: str = Field(
@@ -184,7 +185,14 @@ class VesselGeometry(BaseModel):
             raise ValueError(
                 "reference_point must have exactly 3 values [x, y, z]"
             )
-        return v
+        return _require_finite(v, "reference_point")
+
+
+def _require_finite(values: list[float], name: str) -> list[float]:
+    """Return ``values``, or raise when one of them is NaN or infinite."""
+    if not all(math.isfinite(x) for x in values):
+        raise ValueError(f"{name} must hold finite values, got {values}")
+    return values
 
 
 _INERTIA_PRINCIPAL_KEYS = ("Ixx", "Iyy", "Izz")
@@ -210,7 +218,9 @@ class VesselInertia(BaseModel):
             "from displaced volume by the solver)"
         ),
     )
-    mass: float = Field(..., gt=0, description="Vessel mass in kg")
+    mass: float = Field(
+        ..., gt=0, allow_inf_nan=False, description="Vessel mass in kg"
+    )
     centre_of_gravity: list[float] = Field(
         ...,
         description="Centre of gravity [x, y, z] in meters",
@@ -228,6 +238,7 @@ class VesselInertia(BaseModel):
     )
     cog_z: Optional[float] = Field(
         None,
+        allow_inf_nan=False,
         description=(
             "Centre of gravity z-position relative to free surface (m). "
             "Only used in free_floating mode. Defaults to 0.0."
@@ -249,7 +260,7 @@ class VesselInertia(BaseModel):
             raise ValueError(
                 "centre_of_gravity must have exactly 3 values [x, y, z]"
             )
-        return v
+        return _require_finite(v, "centre_of_gravity")
 
     @field_validator("inertia_tensor")
     @classmethod
@@ -294,6 +305,10 @@ class VesselInertia(BaseModel):
         if v is not None and len(v) != 3:
             raise ValueError(
                 "radii_of_gyration must have exactly 3 values [kxx, kyy, kzz]"
+            )
+        if v is not None and not all(math.isfinite(k) and k > 0 for k in v):
+            raise ValueError(
+                f"radii_of_gyration must be finite and positive, got {v}"
             )
         return v
 
@@ -405,7 +420,9 @@ class EnvironmentSpec(BaseModel):
                 "Use 'infinite' for deep water."
             )
         if isinstance(v, (int, float)):
-            if v <= 0:
+            if v == math.inf:
+                return "infinite"
+            if not v > 0:  # also refuses NaN
                 raise ValueError(
                     "water_depth must be positive or 'infinite'"
                 )
@@ -511,9 +528,18 @@ class FrequencySpec(BaseModel):
 class HeadingRangeSpec(BaseModel):
     """Heading range specification."""
 
-    start: float = Field(default=0.0)
-    end: float = Field(default=180.0)
-    increment: float = Field(default=15.0, gt=0)
+    start: float = Field(default=0.0, allow_inf_nan=False)
+    end: float = Field(default=180.0, allow_inf_nan=False)
+    increment: float = Field(default=15.0, gt=0, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def check_order(self) -> HeadingRangeSpec:
+        """Refuse a range that holds no heading."""
+        if self.end < self.start:
+            raise ValueError(
+                f"heading range end {self.end} is below its start {self.start}"
+            )
+        return self
 
 
 class WaveHeadingSpec(BaseModel):
@@ -546,6 +572,10 @@ class WaveHeadingSpec(BaseModel):
             raise ValueError(
                 "Specify either 'values' or 'range', not both"
             )
+        if self.values is not None:
+            if not self.values:
+                raise ValueError("wave heading values must not be empty")
+            _require_finite(self.values, "wave heading values")
         return self
 
     def to_heading_list(self) -> list[float]:

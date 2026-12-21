@@ -13,6 +13,8 @@ from dataclasses import dataclass
 import math
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 
 EQUATION_REFERENCE = (
     "49 CFR §192.105(a), 2025 annual edition: Design formula for steel pipe"
@@ -139,5 +141,5 @@ def assess_pressure_design(inp: PressureDesignInput) -> PressureDesignResult:
         # Definitional screen against the §192.105(a) design pressure,
         # not a regulatory operating-pressure acceptance criterion.
         # Compare pressures directly, without rounding at the boundary.
-        meets_pressure_design=inp.pressure_mpa <= design_pressure,
+        meets_pressure_design=within_limit(inp.pressure_mpa, design_pressure),
     )

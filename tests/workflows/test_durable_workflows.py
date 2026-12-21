@@ -848,7 +848,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         report_path = case_output_path(report_path, writer_root, output_root)
         timeseries = pd.read_csv(results_path)
 
-        assert cfg["screening_status"] == "pass"
+        assert cfg["screening_status"] == "not_evaluated"  # no acceptance criterion (PRO-122)
         assert cfg["response_spectrum"]["method"] == "kinematic_cumtrapz"
         assert summary["npts"] == 1560
         assert summary["dt_s"] == pytest.approx(0.02)
@@ -1052,8 +1052,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             )
     elif workflow["id"] == "plate-buckling":
         result = cfg["plate_buckling"][0]
+        # By hand, DNV-RP-C201 form: lambda_p = 0.525 (s/t) sqrt(fy/E) = 1.4533,
+        # Cx = (lambda_p - 0.22)/lambda_p^2 = 0.5839, 4000/(0.5839*50000/1.15) = 0.1576.
+        # The former 0.1578 came from a rounded s/t (#5434).
         assert result["dnv_rp_usage_factor"]["usage_longtudinal"] == pytest.approx(
-            0.1578
+            0.1576
         )
         assert result["dnv_rp_usage_factor"]["usage_bi_axial_with_shear"] == (
             pytest.approx(0.236)
@@ -1324,9 +1327,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert summary["overall_status"] == "PASS"
         assert summary["n_results"] == 8
         # Independent grounded-catenary solution: L=650 m, z=132 m, X=565 m,
-        # w=2.0601 kN/m; T=343.153 kN, MBL=12200 kN, DAF=1.
-        assert summary["min_safety_factor"] == pytest.approx(35.55)
-        assert summary["max_utilization"] == pytest.approx(0.028)
+        # w=2.0601 kN/m; T=343.153 kN, DAF=1. MBL for 102 mm R3 by the grade formula,
+        # 0.0223*102^2*(44 - 0.08*102) = 8315.21 kN (was 12200, #5441): 8315.21/343.153 = 24.23.
+        assert summary["min_safety_factor"] == pytest.approx(24.23)
+        assert summary["max_utilization"] == pytest.approx(0.041)
         # Hand calculation, all loads at 0 deg (Hs=3 m, B=42 m, L=250 m, T=16 m):
         # drift 1.025*9.81*3^2*42/16 = 237.55528 kN (full-reflection bound, #5009),
         # current 0.5*1.025*250*16*0.3^2 = 184.5 kN,
@@ -1623,8 +1627,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "well-hydraulics":
         result = cfg["well_hydraulics"]["result"]
         assert result["annular_velocity_ft_min"] == pytest.approx(188.538461538)
-        assert result["pressure_drop_annulus_psi"] == pytest.approx(127.087912088)
-        assert result["ecd_ppg"] == pytest.approx(10.805499789)
+        # By hand: 8000*(18*188.538/(59850*4^2) + 12/(200*4)) = 28.35 + 120 psi (#5441);
+        # ECD = 10.5 + 148.35/(0.052*8000).
+        assert result["pressure_drop_annulus_psi"] == pytest.approx(148.351648352)
+        assert result["ecd_ppg"] == pytest.approx(10.856614539)
         assert result["cuttings_transport_ratio"] == pytest.approx(1.0)
     elif workflow["id"] == "swab-surge":
         summary_path = output_root / workflow["outputs"][0]
@@ -1710,9 +1716,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert coefficients["cp_from_cb_cm"] == pytest.approx(0.614124872)
         assert result["froude_number"] == pytest.approx(0.223226279)
         assert result["wetted_surface_m2"] == pytest.approx(2429.246060393)
-        # PR #4236 corrected the upper T/L branch of c12 and the Holtrop entrance half-angle.
-        assert result["total_resistance_N"] == pytest.approx(197514.182442368)
-        assert result["effective_power_W"] == pytest.approx(1524809.488455084)
+        # #2020: Holtrop and Mennen (1982) wave exponent m2, p. 167. The value is an
+        # independent transcription of the paper; test_holtrop_published_example.py
+        # holds the comparison with the published example.
+        assert result["total_resistance_N"] == pytest.approx(195697.753222576)
+        assert result["effective_power_W"] == pytest.approx(1510786.654878290)
+        assert result["method_range_flags"] == []
     elif workflow["id"] == "hull-seakeeping":
         result = cfg["naval_arch"]["hull_seakeeping"]["result"]
         assert cfg["naval_arch"]["calculation"] == "hull_seakeeping"
@@ -1934,9 +1943,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "fowt-mooring":
         result = cfg["fowt_mooring"]["result"]
         assert result["mbr_limit_m"] == pytest.approx(4.5)
-        # governing bend radius comfortably exceeds the MBR limit -> passes
-        assert result["governing_bend_radius_m"] > result["mbr_limit_m"]
-        assert result["passes"] is True
+        # the catenary radius at touchdown is below the MBR limit -> fails
+        assert 0.0 < result["governing_bend_radius_m"] < result["mbr_limit_m"]
+        assert result["passes"] is False
         assert result["margin_m"] == pytest.approx(
             result["governing_bend_radius_m"] - result["mbr_limit_m"]
         )
@@ -1945,8 +1954,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # in-range point -> served interpolated utilisation, no escalation
         assert result["in_range"] is True
         assert result["response"] == "utilisation"
-        assert result["screening_status"] == "pass"
-        assert 0.0 < result["value"] < 1.0
+        assert result["screening_status"] == "fail"
+        # 22 m offset, 4.5 m limit: catenary radius 2.377 m, utilisation 1.893;
+        # the atlas tolerance is 10 %
+        assert result["value"] == pytest.approx(4.5 / 2.3767, rel=0.10)
     elif workflow["id"] == "lifting-lug-atlas-query":
         result = cfg["parametric_query"]["result"]
         # in-range light-load / thick-plate point -> served utilisation, passes
@@ -2012,9 +2023,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["ffs"]
         assert result["component_id"] == "LINE-001"
         assert result["assessment_type"] == "LML"  # 2-cell deep local thin spot
-        assert result["verdict"] == "ACCEPT"
-        # the measurement-sufficiency catch: an L1-ACCEPT that is under-measured
-        # is provisional, so clearance is withheld (#3279 A11)
+        # #5415 (PRO-121): t_c from the wall outside the spot gives RSF 0.803
+        # (was 1.000 with t_c = t_min), below RSFa 0.9, so the line re-rates.
+        assert result["verdict"] == "RE_RATE"
+        assert result["rsf"] == pytest.approx(0.8032, abs=1e-4)
+        # the measurement-sufficiency catch: an under-measured result is
+        # provisional, so clearance is withheld (#3279 A11)
         assert result["sufficiency_status"] == "TAKE_MORE"
         assert result["passes"] is False
         assert result["t_nominal_in"] == pytest.approx(0.5)
@@ -2069,9 +2083,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert res["fatigue_proxy"] > 0.0
     elif workflow["id"] == "ffs-campaign-demo":
         result = cfg["ffs_campaign"]
-        assert [r["risk_score"] for r in result["rbi_rank_register"]] == [25, 20, 15, 6, 1]
+        # #5415 (PRO-121): PIPE-02 risk 6 -> 12; PIPE-03 re-rates instead of REPAIR.
+        assert [r["risk_score"] for r in result["rbi_rank_register"]] == [25, 20, 15, 12, 1]
         assert len(result["sufficiency"]) == 5
-        assert set(result["repair_recommendations"]) == {"PIPE-03", "PIPE-04"}
+        assert set(result["repair_recommendations"]) == {"PIPE-04"}
         report = (output_root / workflow["outputs"][0]).read_text(encoding="utf-8")
         assert report == result["report_html"]
         saved = yaml.safe_load((input_path.parent / "results/input.yml").read_text(encoding="utf-8"))
@@ -2136,6 +2151,31 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         with pytest.raises(FileExistsError, match="retain previous analysis"):
             engine(inputfile=str(input_path))
         assert {path: path.read_bytes() for path in outputs} == retained
+    elif workflow["id"] == "platform-screen":
+        payload = cfg["platform_screen"]
+        result = payload["result"]
+        summary = output_root / workflow["outputs"][0]
+        assert json.loads(summary.read_text(encoding="utf-8"))["screening_status"] == "PASS"
+        assert result["overall_verdict"] == "PASS" and not result["not_evaluated"]
+        assert len(result["table"]) == 9
+        stab = result["engines"]["stability"]
+        # Ring hull at 20 m: (2 x 72 x 12 x 8 + 2 x 12 x 48 x 8 + 4 x 12 x 12 x 12) m3 x 1.025 t/m3.
+        assert stab["displacement_t"] == pytest.approx(29952.0 * 1.025, rel=1e-12)
+        # Seven of eight 16 x 11 x 7 m tanks, 98 % usable, 1.025 t/m3.
+        assert stab["ballast_usable_with_one_unavailable_t"] == pytest.approx(7 * 16 * 11 * 7 * 0.98 * 1.025)
+        assert stab["ballast_required_t"] == pytest.approx(stab["displacement_t"] - stab["loads"]["total_t"])
+        assert result["governing_check"] == "ballast needed within the tanks, largest tank unavailable"
+        assert result["sensitivity"]["moves_governing_margin_most"] == "draft_m"
+    elif workflow["id"] == "code-sensitivity":
+        result = cfg["code_sensitivity"]["result"]
+        summary = json.loads((output_root / workflow["outputs"][0]).read_text(encoding="utf-8"))
+        assert summary["result"] == json.loads(json.dumps(result))
+        assert result["chosen_code"] == "API RP 1111"
+        rows = {row["code"]: row for row in result["codes"]}
+        # API RP 1111 line pipe at 10 MPa: 29.05 MPa allowed (code-variation study, pressure containment).
+        assert 10.0 / rows["API RP 1111"]["value"] == pytest.approx(29.05, abs=0.005)
+        assert result["highest"]["code"] == "ISO 13623" and not result["verdict_changes"]
+        assert {c["code"] for c in result["not_comparable"]} >= {"DNV-ST-F201", "API RP 2RD", "API STD 2RD"}
     elif workflow["id"] == "pipeline-corroded-defect-screen":
         result = cfg["pipeline_defect_screen"]
         assert len(result["methods"]) == 6
@@ -2421,16 +2461,29 @@ def test_rao_spectral_fatigue_constant_rao_matches_fixed_gain_screening(tmp_path
 
     cfg = engine(inputfile=str(input_path))
 
-    expected = _spectral_fatigue_annual_damage(
-        {"Hs": hs, "Tp": tp},
-        gamma=gamma,
-        stress_gain_MPa_per_m=gain,
-        sn_slope=sn_slope,
-        sn_intercept=sn_log_intercept,
-    )
+    # The RAO caller samples the qualified response grid (#4094, PRO-93); the
+    # fixed-gain atlas caller keeps its stated 2.0 rad/s truncation. On the same
+    # grid the constant RAO still reduces exactly to the fixed-gain model.
+    from unittest import mock
+
+    from digitalmodel.hydrodynamics import wave_spectra
+
+    with mock.patch.object(wave_spectra, "LEGACY_FREQ_MAX", wave_spectra.RESPONSE_FREQ_MAX), \
+            mock.patch.object(wave_spectra, "LEGACY_N_POINTS", wave_spectra.RESPONSE_N_POINTS):
+        expected = _spectral_fatigue_annual_damage(
+            {"Hs": hs, "Tp": tp},
+            gamma=gamma,
+            stress_gain_MPa_per_m=gain,
+            sn_slope=sn_slope,
+            sn_intercept=sn_log_intercept,
+        )
 
     location = cfg["rao_spectral_fatigue"]["locations"][0]
     assert location["annual_damage"] == pytest.approx(expected, rel=1e-9)
+    # A constant gain keeps the omega**-5 wave tail, so the damage still moves by
+    # more than 1 % when the grid is doubled: reported as not qualified.
+    assert location["grid_qualified"] is False
+    assert location["grid_doubling_damage_changes"][0] > 0.01
     assert location["fatigue_life_years"] == pytest.approx(1.0 / expected, rel=1e-9)
     assert cfg["rao_spectral_fatigue"]["wave_to_stress_transfer"] == (
         "S_stress(f) = |H(f)|**2 * S_wave(f)"

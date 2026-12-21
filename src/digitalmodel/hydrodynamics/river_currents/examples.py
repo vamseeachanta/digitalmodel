@@ -17,6 +17,7 @@ import json
 from pathlib import Path
 
 from digitalmodel.hydrodynamics.models import VesselProperties
+from digitalmodel.common.limits import within_limit
 
 from .bank_effects import (
     bend_factor, bend_superelevation, blockage_factor, corrected_profile, lateral_factor,
@@ -64,8 +65,10 @@ def compute(data: dict) -> dict:
     moment_without_slot = abs(loads['Mz_yaw_Nm']) / slot_factor
     yaw_capacity = t['yaw_capacity_Nm']
     yaw_ok_without_slot = (moment_without_slot == 0 if yaw_capacity is None
-                           else moment_without_slot <= yaw_capacity)
-    go_without_slot = required_without_slot <= t['available_pull_N'] and yaw_ok_without_slot
+                           else within_limit(moment_without_slot, yaw_capacity))
+    go_without_slot = (
+        within_limit(required_without_slot, t["available_pull_N"]) and yaw_ok_without_slot
+    )
     return {'bank_and_extremes': bank, 'towing': {
         'section_mean_m_s': mean, 'surface_speed_m_s': surface * factor,
         'shallow_drag_factor': slot_factor,
@@ -76,9 +79,14 @@ def compute(data: dict) -> dict:
     }}
 
 
-def profile_svg(depth: float, surface_speed: float) -> str:
-    """Draw the shipped power-law profile as inline SVG with SI axis labels."""
-    heights, speeds = river_velocity_profile(31, depth, surface_velocity=surface_speed)
+def profile_svg(depth: float, surface_speed: float, exponent_m: float = 6.0) -> str:
+    """Draw the shipped power-law profile as inline SVG with SI axis labels.
+
+    ``exponent_m`` is the basis exponent; the figure used the sampler default
+    of 6 whatever the basis said (#3328 F3, knowledge-pack S27).
+    """
+    heights, speeds = river_velocity_profile(
+        31, depth, surface_velocity=surface_speed, exponent_m=exponent_m)
     points = ' '.join(f'{60 + 360 * u / surface_speed:.1f},{300 - 250 * z / depth:.1f}'
                       for z, u in zip(heights, speeds))
     return (
@@ -175,7 +183,7 @@ and efficiency {inp['efficiency']:.1f}. Yaw demand is compared separately with t
 {inp['yaw_capacity_Nm']:.1f} N m capacity. More nominal pull or reduced current is needed
 for the force criterion; actual towing requires a calibrated resistance and thrust assessment.</p>
 <table><tr><th>Quantity</th><th>Value</th><th>Unit</th></tr>{tow_rows}</table>
-{profile_svg(inp['depth_m'], t['surface_speed_m_s'])}
+{profile_svg(inp['depth_m'], t['surface_speed_m_s'], inp['exponent_m'])}
 <h2>Assumptions and limits</h2><ul>{assumptions}</ul>
 <p>Tidal reversal, unsteady river hydraulics and calibrated operational acceptance remain outside this analysis (#2000, #2002).</p>
 <h2>Sources</h2><ul>{sources}</ul><p>The basis file also identifies the reused repository modules.</p>

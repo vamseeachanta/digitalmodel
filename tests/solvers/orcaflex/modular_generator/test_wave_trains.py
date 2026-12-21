@@ -23,7 +23,8 @@ class TestWaveTrain:
         assert wt.name == "Wave 1"
         assert wt.type == "airy"
         assert wt.height == 0
-        assert wt.period == 8
+        assert wt.period is None
+        assert wt.regular_period == 8
         assert wt.direction == 0
         assert wt.phase == 0
         assert wt.gamma == pytest.approx(3.3)
@@ -32,7 +33,7 @@ class TestWaveTrain:
         # NOTE: previously passed phase=45, pinning the buggy silent-drop
         # behavior — no builder emits phase, so non-zero values are now
         # rejected (see test_nonzero_phase_rejected).
-        wt = WaveTrain(name="Swell", type="jonswap", height=5.0, period=12.0,
+        wt = WaveTrain(name="Swell", type="jonswap", height=5.0, tz=12.0,
                        direction=180, gamma=2.5)
         assert wt.name == "Swell"
         assert wt.type == "jonswap"
@@ -58,11 +59,11 @@ class TestWavesBackwardCompat:
 
     def test_flat_fields_wrapped_into_trains(self):
         """Flat type/height/period create a single-element trains list."""
-        w = Waves(type="jonswap", height=3.5, period=10, direction=270)
+        w = Waves(type="jonswap", height=3.5, tz=10, direction=270)
         assert len(w.trains) == 1
         assert w.trains[0].type == "jonswap"
         assert w.trains[0].height == 3.5
-        assert w.trains[0].period == 10
+        assert w.trains[0].tz == 10
         assert w.trains[0].direction == 270
 
     def test_property_delegation(self):
@@ -101,7 +102,7 @@ class TestWavesMultiTrain:
 
     def test_two_trains(self):
         w = Waves(trains=[
-            WaveTrain(name="Wind sea", type="jonswap", height=3.0, period=8, direction=0),
+            WaveTrain(name="Wind sea", type="jonswap", height=3.0, tz=8, direction=0),
             WaveTrain(name="Swell", type="airy", height=1.5, period=14, direction=180),
         ])
         assert len(w.trains) == 2
@@ -116,7 +117,7 @@ class TestWavesMultiTrain:
         w = Waves(**{
             "trains": [
                 {"name": "A", "type": "airy", "height": 1.0, "period": 6, "direction": 0},
-                {"name": "B", "type": "jonswap", "height": 4.0, "period": 10, "direction": 90},
+                {"name": "B", "type": "jonswap", "height": 4.0, "tz": 10, "direction": 90},
             ]
         })
         assert len(w.trains) == 2
@@ -125,7 +126,7 @@ class TestWavesMultiTrain:
     def test_flat_fields_ignored_when_trains_present(self):
         """When 'trains' key is present, flat fields should not be used."""
         w = Waves(**{
-            "trains": [{"type": "jonswap", "height": 5.0, "period": 12, "direction": 0}],
+            "trains": [{"type": "jonswap", "height": 5.0, "tz": 12, "direction": 0}],
         })
         assert w.type == "jonswap"
         assert w.height == 5.0
@@ -195,7 +196,7 @@ class TestEnvironmentBuilderMultiTrain:
 
         spec = _make_spec({
             "trains": [
-                {"name": "Wind sea", "type": "jonswap", "height": 3.0, "period": 8, "direction": 0},
+                {"name": "Wind sea", "type": "jonswap", "height": 3.0, "tz": 8, "direction": 0},
                 {"name": "Swell", "type": "airy", "height": 1.5, "period": 14, "direction": 180},
             ]
         })

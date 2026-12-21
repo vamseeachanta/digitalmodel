@@ -12,27 +12,23 @@ Reference: vamseeachanta/workspace-hub#1498
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from functools import cache
 from inspect import signature
 from math import isfinite
 from numbers import Integral, Real
 from typing import Optional
 
-import matplotlib
-import pint
 
-matplotlib.use("Agg")
+@cache
+def _preprocessor():
+    # Loading sectionproperties imports pyplot and can build a font cache.
+    # Keep that work out of imports of the data model and catalog.
+    import matplotlib
 
-from sectionproperties.analysis import Section
-from sectionproperties.pre.geometry import Geometry
-from sectionproperties.pre.library import (
-    angle_section,
-    channel_section,
-    circular_hollow_section,
-    i_section,
-    rectangular_hollow_section,
-    tee_section,
-)
-from shapely.geometry import Polygon
+    matplotlib.use("Agg")
+    import sectionproperties.pre.library
+
+    return sectionproperties.pre
 
 
 @dataclass
@@ -141,6 +137,8 @@ def _analyze_section(geom, label: str, section_type: str, mesh_size: float) -> S
         - get_gamma() -> Cw (warping constant)
         - get_area()  -> A
     """
+    from sectionproperties.analysis import Section
+
     geom.create_mesh(mesh_sizes=[mesh_size])
     sec = Section(geom)
     sec.calculate_geometric_properties()
@@ -201,7 +199,7 @@ def compute_i_section(
     Returns:
         SectionProperties dataclass with computed values.
     """
-    geom = i_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
+    geom = _preprocessor().library.i_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
     return _analyze_section(geom, label or f"I {d:.0f}x{b:.0f}x{t_f:.1f}", "i_section", mesh_size)
 
 
@@ -224,7 +222,7 @@ def compute_chs(
     Returns:
         SectionProperties dataclass with computed values.
     """
-    geom = circular_hollow_section(d=d, t=t, n=n)
+    geom = _preprocessor().library.circular_hollow_section(d=d, t=t, n=n)
     return _analyze_section(geom, label or f"CHS {d:.0f}x{t:.0f}", "chs", mesh_size)
 
 
@@ -251,7 +249,7 @@ def compute_rhs(
     Returns:
         SectionProperties dataclass with computed values.
     """
-    geom = rectangular_hollow_section(d=d, b=b, t=t, r_out=r_out, n_r=n_r)
+    geom = _preprocessor().library.rectangular_hollow_section(d=d, b=b, t=t, r_out=r_out, n_r=n_r)
     return _analyze_section(geom, label or f"RHS {d:.0f}x{b:.0f}x{t:.0f}", "rhs", mesh_size)
 
 
@@ -280,7 +278,7 @@ def compute_angle(
     Returns:
         SectionProperties dataclass with computed values.
     """
-    geom = angle_section(d=d, b=b, t=t, r_r=r_r, r_t=r_t, n_r=n_r)
+    geom = _preprocessor().library.angle_section(d=d, b=b, t=t, r_r=r_r, r_t=r_t, n_r=n_r)
     return _analyze_section(geom, label or f"L {d:.0f}x{b:.0f}x{t:.0f}", "angle", mesh_size)
 
 
@@ -309,7 +307,7 @@ def compute_channel(
     Returns:
         SectionProperties dataclass with computed values.
     """
-    geom = channel_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
+    geom = _preprocessor().library.channel_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
     return _analyze_section(geom, label or f"C {d:.0f}x{b:.0f}", "channel", mesh_size)
 
 
@@ -339,12 +337,14 @@ def compute_tee(
         SectionProperties dataclass. ``sx`` is the flange-side elastic modulus,
         which is larger than the stem-tip value for a common tee.
     """
-    geom = tee_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
+    geom = _preprocessor().library.tee_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
     return _analyze_section(geom, label or f"T {d:.0f}x{b:.0f}x{t_f:.1f}", "tee", mesh_size)
 
 
 def _in_mm(value: object, name: str, unit: str) -> object:
     """Return a Pint quantity as its magnitude in ``unit``; pass anything else through."""
+    import pint
+
     if not isinstance(value, pint.Quantity):
         return value
     try:
@@ -393,9 +393,12 @@ def compute_custom(
         ValueError: The boundary crosses itself, encloses no area, or a hole is
             not inside it.
     """
+    from shapely.geometry import Polygon
+
     if not isinstance(holes, Sequence) or isinstance(holes, str):
         raise TypeError("holes must be a sequence of boundaries")
     polygon = Polygon(_ring(points, "points"), [_ring(h, "each hole") for h in holes])
     if not polygon.is_valid or polygon.area <= 0:
         raise ValueError("points and holes must form one simple polygon with positive area")
-    return _analyze_section(Geometry(polygon), label or "custom polygon", "custom", mesh_size)
+    geom = _preprocessor().Geometry(polygon)
+    return _analyze_section(geom, label or "custom polygon", "custom", mesh_size)

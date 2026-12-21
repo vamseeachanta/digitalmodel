@@ -100,6 +100,8 @@ from dataclasses import dataclass
 import math
 from typing import NamedTuple
 
+from digitalmodel.common.limits import within_limit
+
 _KPA_PER_MPA = 1000.0
 _SAMPLES_PER_ARC = 256
 _KINK_TOLERANCE_RAD = 1e-6
@@ -512,7 +514,7 @@ def check_bending(result: dict, allowable_bending_stress_mpa: Declared) -> dict:
         utilisation, status = None, "not_evaluated"
     else:
         utilisation = peak / allowable
-        status = "within_allowable" if peak <= allowable else "exceeds_allowable"
+        status = "within_allowable" if within_limit(peak, allowable) else "exceeds_allowable"
     return {
         "peak_bending_stress_mpa": peak,
         "allowable": allowable_bending_stress_mpa,

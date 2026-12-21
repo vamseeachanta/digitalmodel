@@ -57,7 +57,7 @@ class OrcaFlexBatchConverter:
 
     @property
     def api_available(self) -> bool:
-        """True when OrcFxAPI was imported (read by run_full_conversion.py)."""
+        """True when OrcFxAPI was imported."""
         return self._converter.api_available
 
     @property
@@ -86,7 +86,7 @@ class OrcaFlexBatchConverter:
         """
         files = self.find_orcaflex_files() if file_list is None else [Path(f) for f in file_list]
         result = self._converter.convert_batch(file_list=files)
-        # Key kept for existing callers (run_full_conversion.py).
+        # Per-suffix input counts, reported beside the conversion totals.
         result['statistics']['files_by_type'] = {
             'dat': sum(1 for f in files if f.suffix.lower() == '.dat'),
             'sim': sum(1 for f in files if f.suffix.lower() == '.sim'),

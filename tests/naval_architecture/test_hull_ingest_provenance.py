@@ -170,7 +170,11 @@ def test_mesh_free_reader_still_requires_opt_in(reader_fixture):
 def test_partial_coverage_is_counted_after_layer_selection(reader_fixture, kind):
     """Two selected cached faces / four selected faces; excluded faces add zero."""
     source, kernel = reader_fixture(kind(2), excluded=Brep(4))
-    geometry = hi.read_3dm_triangles(source, layers=["Hull"], tessellate_breps=True)
+    with pytest.raises(hi.HullIngestError, match="only 2 of 4 selected Brep faces"):
+        hi.read_3dm_triangles(source, layers=["Hull"], tessellate_breps=True)
+    geometry = hi.read_3dm_triangles(
+        source, layers=["Hull"], tessellate_breps=True, allow_partial_mesh=True
+    )
     assert geometry.source == "cached-render-mesh"
     assert geometry.to_provenance()["cached_mesh_face_coverage"] == {
         "meshed": 2,
@@ -220,7 +224,9 @@ def test_cached_deflection_sweep_exposes_the_inert_parameter(reader_fixture):
 def test_selected_unmeshed_object_is_included_in_cached_face_coverage(reader_fixture):
     """A fully cached tetrahedron plus a mesh-free one has 4/8 cached faces."""
     source, kernel = reader_fixture(Brep(4), excluded=Brep(0))
-    geometry = hi.read_3dm_triangles(source, tessellate_breps=True)
+    geometry = hi.read_3dm_triangles(
+        source, tessellate_breps=True, allow_partial_mesh=True
+    )
     assert geometry.to_provenance()["cached_mesh_face_coverage"] == {
         "meshed": 4,
         "total": 8,
@@ -275,7 +281,9 @@ def test_cached_coverage_counts_only_meshes_that_contribute_triangles(
         return [tri for tri in triangles if tri in TRIANGLES[:contributing_faces]]
 
     monkeypatch.setattr(hi, "_triangles_of_mesh", extract_selected)
-    geometry = hi.read_3dm_triangles(source, tessellate_breps=True)
+    geometry = hi.read_3dm_triangles(
+        source, tessellate_breps=True, allow_partial_mesh=True
+    )
     assert geometry.to_provenance()["cached_mesh_face_coverage"] == {
         "meshed": contributing_faces,
         "total": 4,

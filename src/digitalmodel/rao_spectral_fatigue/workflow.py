@@ -39,12 +39,18 @@ def router(cfg: dict) -> dict:
     # into a stress PSD, then delegate to the tested damage chain.
     sf_locations: list[dict[str, Any]] = []
     coverage_by_location: list[list[float]] = []
+    grid_by_location: list[list[float]] = []
     for location in locations:
         location_id = str(location.get("id", location.get("name", "location")))
         rao_freq, rao_stress = _stress_rao(location, location_id)
         sea_states_out: list[dict[str, Any]] = []
         extrapolated_fractions = []
+        grid_changes: list[float] = []
         for sea_state in _sea_states(location, location_id):
+            grid_changes.append(_grid_doubling_change(
+                rao_freq, rao_stress, _wave_spectrum(sea_state, location_id),
+                location_id, _sn_slope(settings), _method_name(settings),
+            ))
             frequency_hz, stress_psd, extrapolated_fraction = _stress_psd_from_rao(
                 rao_freq,
                 rao_stress,
@@ -58,6 +64,7 @@ def router(cfg: dict) -> dict:
             extrapolated_fractions.append(extrapolated_fraction)
         sf_locations.append({"id": location_id, "sea_states": sea_states_out})
         coverage_by_location.append(extrapolated_fractions)
+        grid_by_location.append(grid_changes)
 
     sf_settings = {
         "design_life_years": settings.get("design_life_years"),
@@ -77,8 +84,22 @@ def router(cfg: dict) -> dict:
     result = dict(inner["spectral_fatigue"])
     result["wave_to_stress_transfer"] = "S_stress(f) = |H(f)|**2 * S_wave(f)"
     result["rao_continuation"] = "constant_endpoint"
-    for summary, fractions in zip(result["locations"], coverage_by_location, strict=True):
+    from digitalmodel.hydrodynamics.wave_spectra import RESPONSE_FREQ_MAX, RESPONSE_N_POINTS
+
+    result["wave_grid"] = {
+        "freq_max_rad_s": RESPONSE_FREQ_MAX,
+        "n_points": RESPONSE_N_POINTS,
+        "doubling_damage_change_limit": GRID_TOLERANCE,
+    }
+    for summary, fractions, changes in zip(
+        result["locations"], coverage_by_location, grid_by_location, strict=True
+    ):
         summary["extrapolated_stress_variance_fractions"] = fractions
+        # Damage change per sea state when cutoff and points are doubled. Above
+        # GRID_TOLERANCE the grid is not qualified for that sea state: the RAO end
+        # value is continued as a constant gain, which is not physical.
+        summary["grid_doubling_damage_changes"] = changes
+        summary["grid_qualified"] = all(change < GRID_TOLERANCE for change in changes)
     cfg["rao_spectral_fatigue"] = result
     cfg["screening_status"] = inner["screening_status"]
     return cfg
@@ -89,17 +110,24 @@ def _stress_psd_from_rao(
     rao_stress: list[float],
     wave_spectrum: dict[str, Any],
     location_id: str,
+    freq_max: float | None = None,
+    n_points: int | None = None,
 ) -> tuple[list[float], list[float], float]:
     """S_stress(f) = |H(f)|**2 * S_wave(f), on the wave spectrum's frequency grid.
 
-    Mirrors ``parametric.generate._spectral_fatigue_annual_damage`` exactly, with
-    the constant ``stress_gain_MPa_per_m`` replaced by the interpolated RAO H(f).
+    The grid defaults to the qualified response grid (RESPONSE_FREQ_MAX,
+    RESPONSE_N_POINTS); ``_require_converged_grid`` checks it per sea state.
+
+    Follows ``parametric.generate._spectral_fatigue_annual_damage`` with the
+    constant ``stress_gain_MPa_per_m`` replaced by the interpolated RAO H(f).
+    That caller keeps the legacy 2.0 rad/s truncation; this one uses the
+    response grid (#4094).
     """
     import numpy as np
     from scipy.integrate import trapezoid
 
     from digitalmodel.hydrodynamics.wave_spectra import (
-        LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
+        RESPONSE_FREQ_MAX, RESPONSE_N_POINTS, WaveSpectra,
     )
 
     kind = str(wave_spectrum.get("type", "jonswap")).strip().lower()
@@ -111,8 +139,9 @@ def _stress_psd_from_rao(
     tp = _positive(wave_spectrum, "Tp", f"{location_id} wave_spectrum.Tp")
 
     spectra = WaveSpectra()
-    # Response-grid follow-up #4094 (from #2613): preserve each legacy fatigue basis.
-    grid = {"freq_max": LEGACY_FREQ_MAX, "n_points": LEGACY_N_POINTS}
+    # Qualified response grid (#4094, PRO-93): converged to 1 % for Tp 3-20 s.
+    grid = {"freq_max": RESPONSE_FREQ_MAX if freq_max is None else freq_max,
+            "n_points": RESPONSE_N_POINTS if n_points is None else n_points}
     if kind == "jonswap":
         gamma = float(wave_spectrum.get("gamma", 3.3))
         omega, s_omega = spectra.jonswap(hs=hs, tp=tp, gamma=gamma, **grid)
@@ -148,6 +177,44 @@ def _stress_psd_from_rao(
     return f_hz.tolist(), stress_psd.tolist(), fraction
 
 
+GRID_TOLERANCE = 0.01  # largest damage change when cutoff and points are doubled
+
+
+def _grid_doubling_change(
+    rao_freq: list[float],
+    rao_stress: list[float],
+    wave_spectrum: dict[str, Any],
+    location_id: str,
+    sn_slope: float,
+    method: str = "dirlik",
+) -> float:
+    """Relative damage change, by the configured estimator, when the grid is doubled.
+
+    The RAO is continued at its endpoint value above its band. If that value is
+    not small, the stress PSD keeps the omega**-5 wave tail and the damage grows
+    with the cutoff (about 2 % per doubling for a constant RAO), so no grid is
+    qualified. A constant stress gain at high frequency is not physical; a stress
+    RAO that rolls off within its band converges on the response grid.
+    """
+    import numpy as np
+
+    from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments
+    from digitalmodel.hydrodynamics.wave_spectra import RESPONSE_FREQ_MAX, RESPONSE_N_POINTS
+    from digitalmodel.spectral_fatigue.workflow import METHODS
+
+    estimator = METHODS[method]  # the router has already refused an unknown name
+
+    damage = []
+    for scale in (1, 2):
+        f_hz, psd, _ = _stress_psd_from_rao(
+            rao_freq, rao_stress, wave_spectrum, location_id,
+            freq_max=RESPONSE_FREQ_MAX * scale, n_points=RESPONSE_N_POINTS * scale,
+        )
+        moments = compute_spectral_moments(np.asarray(f_hz), np.asarray(psd))
+        damage.append(estimator(moments, sn_slope=sn_slope, sn_intercept=12.0).damage_per_year)
+    return abs(damage[1] / damage[0] - 1.0)
+
+
 def _stress_rao(
     location: dict[str, Any], location_id: str
 ) -> tuple[list[float], list[float]]:
@@ -170,6 +237,25 @@ def _stress_rao(
     if any(v < 0.0 for v in stress):
         raise ValueError(f"{location_id} rao_stress_MPa_per_m must be non-negative")
     return freq, stress
+
+
+def _method_name(settings: dict[str, Any]) -> str:
+    """The damage estimator the report uses, so the grid check matches it."""
+    from digitalmodel.spectral_fatigue.workflow import METHODS
+
+    name = str(settings.get("method", "dirlik")).strip().lower()
+    if name not in METHODS:
+        raise ValueError(
+            f"rao_spectral_fatigue method must be one of {sorted(METHODS)}; got {name!r}"
+        )
+    return name
+
+
+def _sn_slope(settings: dict[str, Any]) -> float:
+    """S-N slope for the grid check; the damage ratio does not use the intercept."""
+    curve = settings.get("sn_curve")
+    slope = curve.get("slope", 3.0) if isinstance(curve, dict) else 3.0
+    return float(slope)
 
 
 def _locations(settings: dict[str, Any]) -> list[dict[str, Any]]:

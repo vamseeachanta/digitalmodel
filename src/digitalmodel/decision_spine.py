@@ -18,6 +18,7 @@ from typing import Optional
 import numpy as np
 
 from digitalmodel.marine_ops.installation.go_no_go import DecisionState
+from digitalmodel.common.limits import within_limit, within_limit_each
 
 #: "CAUTION" is the operator-facing display label for ``DecisionState.MARGINAL``.
 DISPLAY_LABEL = {
@@ -28,13 +29,13 @@ DISPLAY_LABEL = {
 
 
 def _first_crossing(t: np.ndarray, v: np.ndarray, level: float, now: float) -> Optional[float]:
-    """Lead time (s) to the first sample with ``v > level`` (strict), else None.
+    """Lead time (s) to the first sample with ``v`` beyond ``level``, else None.
 
-    Strict ``>`` keeps this consistent with :func:`_classify` and the reused
+    The shared limit comparison keeps this consistent with :func:`_classify` and the reused
     ``go_no_go._check_criterion`` band (``value == limit`` is still MARGINAL, so
     it must not register as a NO-GO crossing).
     """
-    mask = v > level
+    mask = ~(within_limit_each(v, level) | np.isnan(v))
     if not mask.any():
         return None
     return float(t[int(np.argmax(mask))] - now)
@@ -47,8 +48,8 @@ def _classify(value: float, caution: float, limit: float) -> DecisionState:
     else GO (PASS). NaN is unsafe -> NO_GO (fail-closed)."""
     if not np.isfinite(value):
         return DecisionState.NO_GO
-    if value > limit:
+    if not within_limit(value, limit):
         return DecisionState.NO_GO
-    if value > caution:
+    if not within_limit(value, caution):
         return DecisionState.MARGINAL
     return DecisionState.GO

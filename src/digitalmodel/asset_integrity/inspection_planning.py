@@ -26,6 +26,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
+
 
 @dataclass
 class InspectionPlan:
@@ -44,6 +47,8 @@ def corrosion_rate_mm_yr(
     previous_mm: float, current_mm: float, years_between: float
 ) -> float:
     """Long-term corrosion rate from two thickness readings."""
+    _v.non_negative("previous_mm", previous_mm)
+    _v.non_negative("current_mm", current_mm)
     if not math.isfinite(previous_mm) or not math.isfinite(current_mm):
         raise ValueError("previous_mm and current_mm must be finite")
     if not math.isfinite(years_between) or years_between <= 0.0:
@@ -123,7 +128,7 @@ def plan_inspection(
     status = "pass"
     if (
         required_remaining_life_years is not None
-        and remaining_life < required_remaining_life_years
+        and not within_limit(required_remaining_life_years, remaining_life)
     ):
         status = "fail"
         notes.append(

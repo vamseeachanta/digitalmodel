@@ -384,7 +384,7 @@ def _checks_table(status: Mapping[str, Any]) -> TableBlock:
         verdict = "not run" if ok is None else ("PASS" if ok else "FAIL")
         rows.append([name.replace("_", " "), verdict])
     if not rows:
-        rows.append(["(no checks recorded)", ""])
+        rows.append(["(no checks recorded)", "not evaluated"])
     return TableBlock(title="Adequacy checks", columns=["Check", "Result"], rows=rows)
 
 

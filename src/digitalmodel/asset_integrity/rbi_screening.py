@@ -61,6 +61,7 @@ from typing import Any, Mapping, Optional, Sequence
 import pandas as pd
 
 from .inspection_planning import InspectionPlan, plan_inspection
+from digitalmodel.common import validate as _v
 
 # 7-phase RBI programme cycle (workflow framing; see module docstring).
 RBI_PHASES: tuple[str, ...] = (
@@ -258,6 +259,14 @@ def pof_category(
     returns ``POF_BASIS_PROVISIONAL_TREND_UNKNOWN`` and
     :func:`screen_component` carries it as ``pof_basis`` (#3279 A37).
     """
+    if rsf is not None:
+        _v.non_negative("rsf", rsf)
+    if rsf_a is not None:
+        _v.non_negative("rsf_a", rsf_a)
+    for _i, _edge in enumerate(params.rsf_margin_edges):
+        _v.finite(f"params.rsf_margin_edges[{_i}]", _edge)
+    for _i, _edge in enumerate(params.life_ratio_edges):
+        _v.non_negative(f"params.life_ratio_edges[{_i}]", _edge)
     subscores: dict[str, Optional[int]] = {
         "rsf_margin": None,
         "life_ratio": None,
@@ -358,6 +367,14 @@ def screen_component(
     Reuses :func:`inspection_planning.plan_inspection` for remaining life and
     the half-life interval, then layers PoF/CoF/risk-band/interval on top.
     """
+    if rsf is not None:
+        _v.non_negative("rsf", rsf)
+    if rsf_a is not None:
+        _v.non_negative("rsf_a", rsf_a)
+    for _i, _edge in enumerate(params.rsf_margin_edges):
+        _v.finite(f"params.rsf_margin_edges[{_i}]", _edge)
+    for _i, _edge in enumerate(params.life_ratio_edges):
+        _v.non_negative(f"params.life_ratio_edges[{_i}]", _edge)
     plan = plan_inspection(
         current_mm=current_mm,
         required_mm=required_mm,

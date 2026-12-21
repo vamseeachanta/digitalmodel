@@ -302,7 +302,8 @@ def process_batch(
     output_dir: Optional[str] = None,
     cache: bool = True,
     verbose: bool = False,
-    dry_run: bool = False
+    dry_run: bool = False,
+    failed: Optional[List[str]] = None
 ) -> Dict[str, Any]:
     """
     Process multiple configuration files in batch mode.
@@ -316,6 +317,7 @@ def process_batch(
         cache: Enable caching
         verbose: Enable verbose output
         dry_run: Preview without execution
+        failed: List that receives the path of each file without a result
         
     Returns:
         Dictionary mapping config files to results
@@ -398,6 +400,8 @@ def process_batch(
     
     print(f"\nCompleted: {len(results)} successful, "
           f"{len(config_files) - len(results)} failed")
+    if failed is not None:
+        failed.extend(str(cf) for cf in config_files if str(cf) not in results)
     
     return results
 
@@ -505,7 +509,8 @@ def main() -> int:
     Main entry point for CLI.
     
     Returns:
-        Exit code (0 for success, 1 for error)
+        Exit code: 0 for success; 1 for an error, a configuration without a
+        result, or a batch that matched no file (PS-07).
     """
     # Parse arguments
     parser = create_parser()
@@ -524,6 +529,7 @@ def main() -> int:
             output_path.mkdir(parents=True, exist_ok=True)
     
     try:
+        failed: List[str] = []
         # Process based on mode
         if args.batch:
             # Batch processing
@@ -535,7 +541,8 @@ def main() -> int:
                 args.output_directory,
                 args.cache,
                 args.verbose,
-                args.dry_run
+                args.dry_run,
+                failed
             )
         else:
             # Single calculation
@@ -571,6 +578,10 @@ def main() -> int:
                 if not args.quiet:
                     print(f"Plot written to {plot_path}")
         
+        if failed:
+            print(f"No result for: {', '.join(failed)}", file=sys.stderr)
+        if not args.dry_run and (failed or not results):
+            return 1
         return 0
         
     except KeyboardInterrupt:

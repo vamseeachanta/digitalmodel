@@ -160,7 +160,7 @@ def hydrotest_pressure(
     ):
         raise ValueError("other longitudinal stress must be finite")
     nonnegative(longitudinal_magnitude=abs(other_longitudinal_stress_pa))
-    if minimum_test_wall_m >= outside_diameter_m / 6:
+    if within_limit(outside_diameter_m / 6, minimum_test_wall_m):
         raise ValueError("hydro screen requires wall < D/6")
     remaining = test_yield_pa - abs(other_longitudinal_stress_pa)
     if remaining <= 0:
@@ -182,7 +182,7 @@ def hydrotest_pressure(
         required,
         limit,
         target,
-        target < required,
-        target <= component_test_limit_pa,
+        not within_limit(required, target),
+        within_limit(target, component_test_limit_pa),
         refs,
     )

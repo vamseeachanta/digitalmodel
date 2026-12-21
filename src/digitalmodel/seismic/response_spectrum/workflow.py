@@ -40,7 +40,7 @@ def router(cfg: dict) -> dict:
         data_source=_data_source(record),
         generated_label=settings.get("generated_label"),
     )
-    cfg["screening_status"] = "pass"
+    cfg["screening_status"] = "not_evaluated"  # no acceptance criterion is applied
     cfg["response_spectrum"] = _payload(result, timeseries_csv, report_html)
     cfg.setdefault("outputs", {})["timeseries_csv"] = _display_path(timeseries_csv)
     cfg["outputs"]["report_html"] = _display_path(report_html)
@@ -49,7 +49,7 @@ def router(cfg: dict) -> dict:
 
 def _payload(result, timeseries_csv: Path, report_html: Path) -> dict[str, Any]:
     return {
-        "screening_status": "pass",
+        "screening_status": "not_evaluated",
         "method": result.method,
         "summary": result.summary,
         "processing_chain": result.processing_chain,

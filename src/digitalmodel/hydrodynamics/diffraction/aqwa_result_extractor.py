@@ -9,11 +9,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from digitalmodel.hydrodynamics.diffraction.aqwa_converter import AQWAConverter
+from digitalmodel.hydrodynamics.diffraction.aqwa_deck_check import (
+    find_companion_deck,
+)
 from digitalmodel.hydrodynamics.diffraction.aqwa_runner import (
     AQWARunResult,
     AQWARunStatus,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+from digitalmodel.hydrodynamics.diffraction.output_schemas import (
+    DiffractionResults,
+    require_water_depth,
+)
 
 LIS_FILE_PATTERNS = ["*.LIS", "*.lis"]
 
@@ -26,6 +32,9 @@ class AQWAExtractionResult:
     results: DiffractionResults | None = None
     lis_file: Path | None = None
     error_message: str | None = None
+    # Whether the listing grid was compared with the run's deck (#2107);
+    # see ``aqwa_deck_check`` for the statuses.
+    deck_check: dict | None = None
 
 
 class AQWAResultExtractor:
@@ -75,7 +84,12 @@ class AQWAResultExtractor:
                 error_message=selection_error,
             )
 
-        water_depth = self._extract_water_depth(run_result)
+        try:
+            water_depth = self._extract_water_depth(run_result)
+        except ValueError as exc:
+            return AQWAExtractionResult(
+                success=False, lis_file=lis_file, error_message=str(exc)
+            )
         vessel_name = self._vessel_name or run_result.spec_name or "AQWA_Vessel"
 
         try:
@@ -83,6 +97,7 @@ class AQWAResultExtractor:
                 analysis_folder=run_result.output_dir,
                 vessel_name=vessel_name,
                 lis_file=lis_file,
+                run_deck=self._select_deck(run_result, lis_file),
             )
             results = converter.convert_to_unified_schema(water_depth=water_depth)
         except Exception as exc:
@@ -96,7 +111,27 @@ class AQWAResultExtractor:
             success=True,
             results=results,
             lis_file=lis_file,
+            deck_check=converter.deck_check,
         )
+
+    @staticmethod
+    def _select_deck(run_result: AQWARunResult, lis_file: Path) -> Path | None:
+        """Return the run's input deck, else the ``.dat`` beside the listing.
+
+        The runner records ``input_file``; a relative one is resolved
+        against ``output_dir`` when it is not found as given. Raises
+        ValueError when the recorded deck is missing, so a run is never
+        reported as unchecked because its deck path was wrong.
+        """
+        if run_result.input_file is not None:
+            deck = Path(run_result.input_file)
+            if not deck.is_absolute() and not deck.is_file():
+                deck = run_result.output_dir / deck
+            if deck.suffix.casefold() == ".dat":
+                if not deck.is_file():
+                    raise ValueError(f"Recorded AQWA input deck not found: {deck}")
+                return deck
+        return find_companion_deck(lis_file)
 
     def _select_lis_file(
         self, run_result: AQWARunResult
@@ -162,7 +197,11 @@ class AQWAResultExtractor:
         return None
 
     def _extract_water_depth(self, run_result: AQWARunResult) -> float:
-        """Determine water depth from constructor arg or a sensible default."""
-        if self._water_depth is not None:
-            return self._water_depth
-        return 0.0
+        """Return the depth given here, else the depth the runner recorded.
+
+        Raises ValueError when neither is known; no default is assumed.
+        """
+        depth = self._water_depth
+        if depth is None:
+            depth = run_result.water_depth
+        return require_water_depth(depth)

@@ -661,8 +661,10 @@ class TestApiWaterPressure:
         expected = 1025.0 * 9.81 * 1000.0 / 1e6
         assert api_water_pressure(depth=1000.0) == pytest.approx(expected, rel=1e-6)
 
-    def test_negative_depth_returns_zero(self):
-        assert api_water_pressure(depth=-10.0) == pytest.approx(0.0)
+    @pytest.mark.parametrize("depth", [-10.0, float("nan")])
+    def test_invalid_depth_is_refused(self, depth):
+        with pytest.raises(ValueError, match="depth"):
+            api_water_pressure(depth=depth)
 
     def test_pressure_proportional_to_depth(self):
         p_500 = api_water_pressure(depth=500.0)
@@ -926,9 +928,13 @@ class TestDnvCollapseChecks:
         assert p_pr > 0.0
 
     def test_dnv_propagating_buckle_pressure_formula(self, x65):
-        """p_pr = 35 * SMYS * (t/D)^2.5  (DNV-ST-F101 Section 5.4.6)."""
+        """p_pr = 35 f_y alpha_fab (t/D)^2.5, f_y = 0.96 SMYS, alpha_fab = 1.
+
+        DNV-OS-F101 (October 2013) Sec. 5 D501, Eq. 5.16, with the Eq. 5.4
+        strength basis (alpha_U = 0.96, no de-rating) of the other DNV members.
+        """
         D, t = 0.3239, 0.01905
-        expected = 35.0 * x65.SMYS * (t / D) ** 2.5
+        expected = 35.0 * 0.96 * x65.SMYS * (t / D) ** 2.5
         result = dnv_propagating_buckle_pressure(D=D, t=t, mat=x65)
         assert result == pytest.approx(expected, rel=1e-6)
 

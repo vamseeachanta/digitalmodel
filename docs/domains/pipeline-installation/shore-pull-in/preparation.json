@@ -1,6 +1,6 @@
 {
   "analytical_before_models": true,
-  "case_table_sha256": "bd8c9548f0de2dfb3a52899f944da69b865136167ea1380208e87425125efd62",
+  "case_table_sha256": "1c972b8e9a202c7c75e1636dfb270e4df1debbbe99595d72e44a2af56943ad29",
   "cases": [
     {
       "analytical_pull_kn": 3246.4479420446132,
@@ -9,7 +9,7 @@
         "includes/01_general.yml": "742a54a2c132035c8dea02f957b128f853eb3d5c07d819c5141940fd32d598dc",
         "includes/02_var_data.yml": "b51c7b1eee0b8f8fc8403f3aaaa7d6845948b3c847f298d84de495572c31cd4b",
         "includes/03_environment.yml": "fc8a9a7c285d4b1f95b14ede33b9802c8799d4119012d3bd0c5a0aab6ec25484",
-        "includes/04_vessel_types.yml": "76bfeaa7fdc39077f0668fe57f05b457795702f7d5c134910b7f2718af51ab8c",
+        "includes/04_vessel_types.yml": "f96a60b4db834b50af2436c125e68cce00af58980352e65c7427729dfcbabded",
         "includes/05_line_types.yml": "3a51dc5728ddb33e483d9361b412ccdccf2be7827c51d25a6f4e574679fa63cf",
         "includes/06_vessels.yml": "030aab8749adcef986112400be69cbf763e213ede2de49cf457d49a0f8168e80",
         "includes/07_lines.yml": "46b2c90de9a824e5061e4c89c947d8bdeccc0790517d5482420051a6fcf04000",
@@ -18,7 +18,7 @@
         "includes/11_winches.yml": "d035026d0b42a2c923d07a40ec223dff5a4b63951c526813a717483abe40eb7b",
         "includes/13_supports.yml": "a31555f114cddd45f0e567d104e5757beebce46f9041df116a5c163609ded178",
         "includes/14_morison.yml": "3b20fc0331dc877c7f94ed2ddca518b9f8a3f0dba764f70e804af393f977c44f",
-        "inputs/parameters.yml": "af66db798391550c2e4e0afb9f526532a6b3c3857790cba64a7d8aef865248f5",
+        "inputs/parameters.yml": "65658c2f853ed9846c2f20e3fb8c409e8aea7f8edaac8cb8f438a57ff2abf40b",
         "master.yml": "c72d099bf9a2880c737ebae1f5099e9813912a11533106213e5486df62262581"
       },
       "id": "level-initial",
@@ -50,7 +50,7 @@
         "includes/01_general.yml": "742a54a2c132035c8dea02f957b128f853eb3d5c07d819c5141940fd32d598dc",
         "includes/02_var_data.yml": "b51c7b1eee0b8f8fc8403f3aaaa7d6845948b3c847f298d84de495572c31cd4b",
         "includes/03_environment.yml": "fc8a9a7c285d4b1f95b14ede33b9802c8799d4119012d3bd0c5a0aab6ec25484",
-        "includes/04_vessel_types.yml": "76bfeaa7fdc39077f0668fe57f05b457795702f7d5c134910b7f2718af51ab8c",
+        "includes/04_vessel_types.yml": "f96a60b4db834b50af2436c125e68cce00af58980352e65c7427729dfcbabded",
         "includes/05_line_types.yml": "5b580552370402ed283bbaa9e8d8f844270c25d08fb90b695f8df4004163c885",
         "includes/06_vessels.yml": "030aab8749adcef986112400be69cbf763e213ede2de49cf457d49a0f8168e80",
         "includes/07_lines.yml": "46b2c90de9a824e5061e4c89c947d8bdeccc0790517d5482420051a6fcf04000",
@@ -59,7 +59,7 @@
         "includes/11_winches.yml": "319ea042f54e79f186af69838af202bd19bbc43a49e4f916c4a3ddfe8ac572af",
         "includes/13_supports.yml": "a31555f114cddd45f0e567d104e5757beebce46f9041df116a5c163609ded178",
         "includes/14_morison.yml": "3b20fc0331dc877c7f94ed2ddca518b9f8a3f0dba764f70e804af393f977c44f",
-        "inputs/parameters.yml": "af66db798391550c2e4e0afb9f526532a6b3c3857790cba64a7d8aef865248f5",
+        "inputs/parameters.yml": "65658c2f853ed9846c2f20e3fb8c409e8aea7f8edaac8cb8f438a57ff2abf40b",
         "master.yml": "c72d099bf9a2880c737ebae1f5099e9813912a11533106213e5486df62262581"
       },
       "id": "level-drained",
@@ -91,7 +91,7 @@
         "includes/01_general.yml": "742a54a2c132035c8dea02f957b128f853eb3d5c07d819c5141940fd32d598dc",
         "includes/02_var_data.yml": "b51c7b1eee0b8f8fc8403f3aaaa7d6845948b3c847f298d84de495572c31cd4b",
         "includes/03_environment.yml": "fc8a9a7c285d4b1f95b14ede33b9802c8799d4119012d3bd0c5a0aab6ec25484",
-        "includes/04_vessel_types.yml": "76bfeaa7fdc39077f0668fe57f05b457795702f7d5c134910b7f2718af51ab8c",
+        "includes/04_vessel_types.yml": "f96a60b4db834b50af2436c125e68cce00af58980352e65c7427729dfcbabded",
         "includes/05_line_types.yml": "3a51dc5728ddb33e483d9361b412ccdccf2be7827c51d25a6f4e574679fa63cf",
         "includes/06_vessels.yml": "030aab8749adcef986112400be69cbf763e213ede2de49cf457d49a0f8168e80",
         "includes/07_lines.yml": "46b2c90de9a824e5061e4c89c947d8bdeccc0790517d5482420051a6fcf04000",
@@ -100,7 +100,7 @@
         "includes/11_winches.yml": "8e0780732698be427ac0aaca88af1acb48576f857bc44473b79972c68c970080",
         "includes/13_supports.yml": "a31555f114cddd45f0e567d104e5757beebce46f9041df116a5c163609ded178",
         "includes/14_morison.yml": "3b20fc0331dc877c7f94ed2ddca518b9f8a3f0dba764f70e804af393f977c44f",
-        "inputs/parameters.yml": "af66db798391550c2e4e0afb9f526532a6b3c3857790cba64a7d8aef865248f5",
+        "inputs/parameters.yml": "65658c2f853ed9846c2f20e3fb8c409e8aea7f8edaac8cb8f438a57ff2abf40b",
         "master.yml": "c72d099bf9a2880c737ebae1f5099e9813912a11533106213e5486df62262581"
       },
       "id": "incline-aided",
@@ -130,12 +130,12 @@
     "first_generation_utc": "2026-10-18T02:35:09.158275+00:00",
     "qualification": "Recorded declarations; not independent historical ordering evidence.",
     "recorded_utc": "2026-10-18T02:35:09.158264+00:00",
-    "sha256": "494e71742d4ba53076f047fd04166cbb93eb577aac96648b78e4900c9eb0146f"
+    "sha256": "025785eac6fb324fac275eec962a8a026dc434f5ad70c4b8fd4ca0ca6b09424e"
   },
   "files": {
-    "analysis.html": "ae34e04a20ec3573820410a5536bdd77674ab8c34bca2ddcd5cf582d2a8c2a83",
-    "manifest.template.json": "0a09220ee58b01d572f4e04b228c9db3e6011e1f7892b5836f1459ae7c658a91",
-    "models.json": "6663439fd3669f54b5965e7bf6b9fe55bcd9eb80fb8d91800f0c91def3779d52"
+    "analysis.html": "bd9e1a04c2edc3d3ab21c0bcde3c2f6c5d0d6d980c739c9dea5f6f91740b1d3e",
+    "manifest.template.json": "bbc852ffa042840a77c429f05f02d9105d9aa34fdf6d6c7524334bbc90257133",
+    "models.json": "d71822f1a750499ce59616cd070b7d8b809af68942612f67005b7930c6175730"
   },
   "native_attempted": 0,
   "native_completed": 0,
@@ -260,11 +260,6 @@
       "equipment.vessel.properties.draft": {
         "qualification": "public numerical anchor",
         "source": "dataset",
-        "unit": "m"
-      },
-      "equipment.vessel.properties.gmt": {
-        "qualification": "scenario assumption",
-        "source": "assumptions",
         "unit": "m"
       },
       "equipment.vessel.properties.gyration_radii.0": {

@@ -113,7 +113,12 @@ class ShearFlowLoader:
         ImportError
             If ``the_well`` is not installed.  Install with
             ``pip install the_well``.
+        ValueError
+            If ``n_steps`` is not a positive integer, or the dataset ends
+            before ``n_steps`` snapshots (#4979 PS-24).
         """
+        if isinstance(n_steps, bool) or not isinstance(n_steps, int) or n_steps < 1:
+            raise ValueError(f"n_steps must be a positive integer, got {n_steps!r}")
         if not WELL_AVAILABLE:
             raise ImportError(
                 "the_well is not installed.  Install it with: "
@@ -127,6 +132,11 @@ class ShearFlowLoader:
             if i >= n_steps:
                 break
             snapshots.append(self._extract_fields(sample))
+        if len(snapshots) < n_steps:
+            raise ValueError(
+                f"shear_flow split {self.split!r} gave {len(snapshots)} snapshots, "
+                f"fewer than the {n_steps} requested"
+            )
 
         logger.info(
             "Streamed %d shear_flow snapshots (split=%s). %s",

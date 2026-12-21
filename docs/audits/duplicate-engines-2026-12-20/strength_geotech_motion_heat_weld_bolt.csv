@@ -1,0 +1,1101 @@
+group,formula,member,case,value,reference_member,rel_diff
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),0,4.53287675722742,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),1,127.05792029769968,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),2,531.4913602002813,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),3,8.837386480832645,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),4,12.15904684589134,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),5,160.1533951273812,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),6,5.18628752344826,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),7,1.632286241044484,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),8,4.638104941343014,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),9,31.43963820570289,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),10,2.487213965655382,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),11,78.86547815610467,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),12,743.2247191147007,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),13,2.976423580446496,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),14,25.41913810487021,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),15,559.6548302565683,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),16,4.2832208466754444,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),17,144.59414920744922,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),18,11.504988295118254,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),19,0.7054945472548428,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),20,136.1589775399948,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),21,29.9043697977207,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),22,7.254931444705198,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),23,26.67350128746963,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),24,69.96689513794665,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),25,243.51709753562602,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),26,632.6476336093367,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),27,848.8927509875301,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),28,2.8492248121919594,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),29,27.881836493128684,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),30,435.5879179025085,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),31,67.96068666513817,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),32,12.137092966792196,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),33,131.44973229488727,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),34,33.75817807894581,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),35,5.1697467456834785,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),36,659.643137557176,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),37,2.8954842948007427,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),38,1.035279479159256,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),39,1.543224910073173,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),40,540.1748500321918,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),41,395.164844451857,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),42,282.5371659163351,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),43,2.523731298276616,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),44,15.517519735556416,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),45,2.0381626219592897,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),46,308.10219719365887,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),47,108.26083555728334,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),48,68.91563983611988,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,hand: P / (L a),49,29.373759035625213,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,0,4.53287675722742,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,1,127.05792029769968,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,2,531.4913602002813,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,3,8.837386480832645,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,4,12.15904684589134,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,5,160.1533951273812,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,6,5.18628752344826,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,7,1.632286241044484,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,8,4.638104941343014,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,9,31.43963820570289,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,10,2.487213965655382,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,11,78.86547815610467,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,12,743.2247191147007,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,13,2.976423580446496,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,14,25.41913810487021,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,15,559.6548302565683,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,16,4.2832208466754444,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,17,144.59414920744922,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,18,11.504988295118254,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,19,0.7054945472548428,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,20,136.1589775399948,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,21,29.9043697977207,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,22,7.254931444705198,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,23,26.67350128746963,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,24,69.96689513794665,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,25,243.51709753562602,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,26,632.6476336093367,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,27,848.8927509875301,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,28,2.8492248121919594,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,29,27.881836493128684,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,30,435.5879179025085,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,31,67.96068666513817,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,32,12.137092966792196,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,33,131.44973229488727,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,34,33.75817807894581,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,35,5.1697467456834785,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,36,659.643137557176,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,37,2.8954842948007427,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,38,1.035279479159256,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,39,1.543224910073173,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,40,540.1748500321918,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,41,395.164844451857,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,42,282.5371659163351,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,43,2.523731298276616,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,44,15.517519735556416,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,45,2.0381626219592897,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,46,308.10219719365887,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,47,108.26083555728334,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,48,68.91563983611988,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,structural/parachute/member_check.py:weld_throat_check,49,29.373759035625213,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),0,4.53287675722742,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),1,127.05792029769968,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),2,531.4913602002813,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),3,8.837386480832645,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),4,12.15904684589134,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),5,160.1533951273812,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),6,5.18628752344826,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),7,1.632286241044484,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),8,4.638104941343014,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),9,31.43963820570289,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),10,2.487213965655382,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),11,78.86547815610467,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),12,743.2247191147007,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),13,2.976423580446496,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),14,25.41913810487021,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),15,559.6548302565683,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),16,4.2832208466754444,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),17,144.59414920744922,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),18,11.504988295118254,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),19,0.7054945472548428,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),20,136.1589775399948,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),21,29.9043697977207,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),22,7.254931444705198,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),23,26.67350128746963,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),24,69.96689513794665,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),25,243.51709753562602,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),26,632.6476336093367,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),27,848.8927509875301,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),28,2.8492248121919594,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),29,27.881836493128684,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),30,435.5879179025085,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),31,67.96068666513817,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),32,12.137092966792196,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),33,131.44973229488727,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),34,33.75817807894581,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),35,5.1697467456834785,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),36,659.643137557176,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),37,2.8954842948007427,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),38,1.035279479159256,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),39,1.543224910073173,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),40,540.1748500321918,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),41,395.164844451857,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),42,282.5371659163351,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),43,2.523731298276616,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),44,15.517519735556416,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),45,2.0381626219592897,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),46,308.10219719365887,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),47,108.26083555728334,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),48,68.91563983611988,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,lifting_lug/assessment.py:assess_padeye(weld_direct_shear),49,29.373759035625213,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",0,4.53287675722742,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",1,127.05792029769968,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",2,531.4913602002814,hand: P / (L a),2.139e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",3,8.837386480832647,hand: P / (L a),2.010e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",4,12.15904684589134,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",5,160.1533951273812,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",6,5.18628752344826,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",7,1.6322862410444838,hand: P / (L a),-1.360e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",8,4.638104941343014,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",9,31.439638205702895,hand: P / (L a),1.130e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",10,2.4872139656553824,hand: P / (L a),1.785e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",11,78.86547815610467,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",12,743.2247191147007,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",13,2.9764235804464962,hand: P / (L a),1.492e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",14,25.41913810487021,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",15,559.6548302565683,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",16,4.2832208466754444,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",17,144.59414920744922,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",18,11.504988295118256,hand: P / (L a),1.544e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",19,0.7054945472548428,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",20,136.1589775399948,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",21,29.9043697977207,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",22,7.254931444705198,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",23,26.673501287469627,hand: P / (L a),-1.332e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",24,69.96689513794665,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",25,243.51709753562605,hand: P / (L a),1.167e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",26,632.6476336093367,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",27,848.8927509875301,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",28,2.8492248121919594,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",29,27.881836493128684,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",30,435.5879179025085,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",31,67.96068666513818,hand: P / (L a),2.091e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",32,12.137092966792194,hand: P / (L a),-1.464e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",33,131.4497322948873,hand: P / (L a),2.162e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",34,33.75817807894581,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",35,5.1697467456834785,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",36,659.643137557176,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",37,2.895484294800742,hand: P / (L a),-1.534e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",38,1.035279479159256,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",39,1.543224910073173,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",40,540.1748500321917,hand: P / (L a),-2.105e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",41,395.164844451857,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",42,282.5371659163351,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",43,2.523731298276616,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",44,15.517519735556414,hand: P / (L a),-1.145e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",45,2.0381626219592897,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",46,308.10219719365887,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",47,108.26083555728333,hand: P / (L a),-1.313e-16
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",48,68.91563983611988,hand: P / (L a),0.000e+00
+weld_bolt,weld_direct_shear_throat_stress,"lifting_lug/welded_study.py:demands(throat_ksi), zero moment",49,29.373759035625216,hand: P / (L a),1.209e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0,7.219563964330033,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),1,3.6391406910784094,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),2,9.392205384072803,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),3,3.2151880444169603,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.381e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),4,3.8272490652717854,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.160e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),5,11.035517201821884,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),6,10.183110664513134,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),7,8.178718918859776,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),2.172e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),8,7.1004096750151104,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),9,7.167355351616003,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.239e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),10,10.952429415517463,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.622e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),11,3.1993175204291107,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.388e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),12,8.68533279796503,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),13,6.8575774385456825,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.295e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),14,8.985833392356273,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),1.977e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),15,10.396072530362051,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),16,6.7438353429350295,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),17,6.1208372149153805,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),18,4.408342162846787,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),19,9.660447714586962,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),20,7.110085415871285,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),1.249e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),21,5.670402949665047,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),22,9.457857633844814,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.878e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),23,4.900020980311208,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),1.813e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),24,8.678843294831099,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),25,6.278851791820508,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),26,3.540310642559304,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),27,3.324392065712149,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),28,7.457499039279101,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),29,4.662257042003818,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),30,9.15991685578436,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),31,4.085543614975087,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-2.174e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),32,4.175962438102374,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),2.127e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),33,8.897713035634782,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),34,9.867956070702409,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.800e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),35,2.852666332503339,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),36,5.345946321391419,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.661e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),37,6.3501228795415114,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),38,9.298834997439421,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),39,9.01193048982538,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),40,9.24282651276732,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),1.922e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),41,3.9322784719024555,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),42,6.905165094430419,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),43,5.482736266742565,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),44,6.495183556985617,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),1.367e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),45,9.752976122279392,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.821e-16
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),46,6.902561145390347,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),47,8.955700905882976,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),48,8.962516855534943,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),0.000e+00
+weld_bolt,fillet_throat_from_leg_own_constant,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),49,7.638738625864019,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.163e-16
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,0,7.2184737278523485,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,1,3.638591139339767,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,2,9.390787053967799,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,3,3.2147025143619663,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,4,3.826671107023787,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,5,11.033850712894994,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,6,10.181572898692705,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,7,8.17748383904746,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,8,7.099337432193737,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,9,7.166272999234134,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,10,10.950775473793692,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,11,3.1988343870041986,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,12,8.684021213680445,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,13,6.856541866160844,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,14,8.984476429055562,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,15,10.394502604871642,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,16,6.74281694690354,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,17,6.1199128987047855,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,18,4.407676452915302,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,19,9.658988876831492,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,20,7.109011711902716,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,21,5.669546654164456,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,22,9.456429389501515,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,23,4.899281021272055,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,24,8.677532690535484,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,25,6.277903613607083,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,26,3.53977601528487,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,27,3.323890044604771,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,28,7.456372871892112,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,29,4.661552988030387,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,30,9.158533603895734,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,31,4.0849266513049525,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,32,4.17533182015897,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,33,8.896369379512704,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,34,9.86646589681911,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,35,2.8522355473603964,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,36,5.345139022541224,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,37,6.349163938581191,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,38,9.297430767327429,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,39,9.010569585565387,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,40,9.241430740575131,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,41,3.931684653016487,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,42,6.904122335766936,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,43,5.481908311050912,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,44,6.494202710208987,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,45,9.751503311679333,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,46,6.901518779952861,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,47,8.954348492931299,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,48,8.961163413297152,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,fillet_throat_from_leg_own_constant,structural/parachute/deployment_checks.py:Hardware.weld_throat_in default,49,7.637585089232923,lifting_lug/welded_study.py:demands throat = leg/sqrt(2),-1.510e-04
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),0,31135.421416466852,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),1,7607.5019610298,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),2,62.97548845071088,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),3,13090.56360885577,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),4,2815.0743191423144,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),5,183.78030498115527,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),6,17683.550808387765,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),7,263.19707957957763,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),8,36161.854112837325,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),9,2320.848930926643,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),10,152.94767674651365,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),11,1785.2042204246704,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),12,9509.08525785559,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),13,2160.6478820379875,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),14,334716.0533114293,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),15,73.42100494092354,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),16,264.4671765947512,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),17,569.2014588382591,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),18,11281.838442411323,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),19,303.1916597992408,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),20,968.7271661530027,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),21,4113.1098449617075,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),22,110004.69597667192,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),23,5382.970336183209,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),24,25243.18606727343,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),25,140944.77231103493,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),26,135110.15985574882,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),27,3576.0361212317766,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),28,15589.083555317819,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),29,1610.914151618112,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),30,3201.889296783884,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),31,9674.75590552039,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),32,183248.2509956083,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),33,4239.925772150382,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),34,54282.13334956554,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),35,9780.510065707047,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),36,19534.59892691709,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),37,615423.2309058198,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),38,87500.97577949685,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),39,9935.51412746158,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),40,7168.0752351960655,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),41,4046.488363016904,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),42,3188.2231032038862,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),43,23394.012030187165,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),44,63.44880549465426,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),45,2630.322475879734,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),46,54079.264755715485,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),47,97450.81020221597,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),48,2215.0347179559467,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,hand: V / (n pi d^2 / 4),49,9864.272975623078,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,0,31135.421416466852,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,1,7607.5019610298,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,2,62.97548845071088,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,3,13090.56360885577,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,4,2815.0743191423144,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,5,183.78030498115527,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,6,17683.550808387765,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,7,263.1970795795776,hand: V / (n pi d^2 / 4),-2.160e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,8,36161.854112837325,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,9,2320.848930926643,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,10,152.94767674651365,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,11,1785.2042204246704,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,12,9509.085257855588,hand: V / (n pi d^2 / 4),-1.913e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,13,2160.6478820379875,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,14,334716.0533114293,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,15,73.42100494092354,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,16,264.4671765947512,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,17,569.2014588382591,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,18,11281.838442411323,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,19,303.1916597992408,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,20,968.7271661530027,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,21,4113.1098449617075,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,22,110004.69597667191,hand: V / (n pi d^2 / 4),-1.323e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,23,5382.970336183209,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,24,25243.18606727343,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,25,140944.77231103493,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,26,135110.15985574882,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,27,3576.036121231777,hand: V / (n pi d^2 / 4),1.272e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,28,15589.083555317819,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,29,1610.914151618112,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,30,3201.889296783884,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,31,9674.75590552039,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,32,183248.2509956083,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,33,4239.925772150382,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,34,54282.13334956554,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,35,9780.510065707047,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,36,19534.59892691709,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,37,615423.2309058198,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,38,87500.97577949685,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,39,9935.51412746158,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,40,7168.0752351960655,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,41,4046.488363016904,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,42,3188.2231032038862,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,43,23394.01203018716,hand: V / (n pi d^2 / 4),-1.555e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,44,63.448805494654245,hand: V / (n pi d^2 / 4),-2.240e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,45,2630.3224758797346,hand: V / (n pi d^2 / 4),1.729e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,46,54079.264755715485,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,47,97450.81020221597,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,48,2215.0347179559467,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:bolt_shear_check,49,9864.272975623078,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,0,31135.421416466852,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,1,7607.5019610298,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,2,62.97548845071088,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,3,13090.56360885577,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,4,2815.0743191423144,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,5,183.78030498115527,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,6,17683.550808387765,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,7,263.1970795795776,hand: V / (n pi d^2 / 4),-2.160e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,8,36161.854112837325,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,9,2320.848930926643,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,10,152.94767674651365,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,11,1785.2042204246704,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,12,9509.085257855588,hand: V / (n pi d^2 / 4),-1.913e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,13,2160.6478820379875,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,14,334716.0533114293,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,15,73.42100494092354,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,16,264.4671765947512,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,17,569.2014588382591,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,18,11281.838442411323,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,19,303.1916597992408,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,20,968.7271661530027,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,21,4113.1098449617075,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,22,110004.69597667191,hand: V / (n pi d^2 / 4),-1.323e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,23,5382.970336183209,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,24,25243.18606727343,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,25,140944.77231103493,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,26,135110.15985574882,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,27,3576.036121231777,hand: V / (n pi d^2 / 4),1.272e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,28,15589.083555317819,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,29,1610.914151618112,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,30,3201.889296783884,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,31,9674.75590552039,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,32,183248.2509956083,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,33,4239.925772150382,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,34,54282.13334956554,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,35,9780.510065707047,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,36,19534.59892691709,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,37,615423.2309058198,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,38,87500.97577949685,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,39,9935.51412746158,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,40,7168.0752351960655,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,41,4046.488363016904,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,42,3188.2231032038862,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,43,23394.01203018716,hand: V / (n pi d^2 / 4),-1.555e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,44,63.448805494654245,hand: V / (n pi d^2 / 4),-2.240e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,45,2630.3224758797346,hand: V / (n pi d^2 / 4),1.729e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,46,54079.264755715485,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,47,97450.81020221597,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,48,2215.0347179559467,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/member_check.py:pin_shear_check,49,9864.272975623078,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),0,31135.421416466852,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),1,7607.5019610298,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),2,62.97548845071088,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),3,13090.56360885577,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),4,2815.0743191423144,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),5,183.78030498115524,hand: V / (n pi d^2 / 4),-1.547e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),6,17683.550808387765,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),7,263.19707957957763,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),8,36161.854112837325,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),9,2320.848930926643,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),10,152.94767674651365,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),11,1785.2042204246704,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),12,9509.085257855588,hand: V / (n pi d^2 / 4),-1.913e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),13,2160.647882037988,hand: V / (n pi d^2 / 4),2.105e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),14,334716.0533114293,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),15,73.42100494092354,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),16,264.4671765947512,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),17,569.2014588382591,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),18,11281.838442411325,hand: V / (n pi d^2 / 4),1.612e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),19,303.1916597992408,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),20,968.7271661530027,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),21,4113.1098449617075,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),22,110004.69597667191,hand: V / (n pi d^2 / 4),-1.323e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),23,5382.970336183209,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),24,25243.18606727343,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),25,140944.77231103493,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),26,135110.15985574885,hand: V / (n pi d^2 / 4),2.154e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),27,3576.036121231777,hand: V / (n pi d^2 / 4),1.272e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),28,15589.083555317817,hand: V / (n pi d^2 / 4),-1.167e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),29,1610.914151618112,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),30,3201.889296783884,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),31,9674.755905520387,hand: V / (n pi d^2 / 4),-1.880e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),32,183248.2509956083,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),33,4239.925772150382,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),34,54282.13334956554,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),35,9780.510065707047,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),36,19534.59892691709,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),37,615423.2309058198,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),38,87500.97577949685,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),39,9935.51412746158,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),40,7168.0752351960655,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),41,4046.488363016904,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),42,3188.2231032038862,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),43,23394.012030187165,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),44,63.448805494654245,hand: V / (n pi d^2 / 4),-2.240e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),45,2630.3224758797346,hand: V / (n pi d^2 / 4),1.729e-16
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),46,54079.264755715485,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),47,97450.81020221597,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),48,2215.0347179559467,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,bolt_pin_shear_stress,structural/parachute/deployment_checks.py:clevis(pin_shear),49,9864.272975623078,hand: V / (n pi d^2 / 4),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0,114386.9763881651,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1,44085.13065397959,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),2,85058.86556077475,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),3,277255.4650847869,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),4,117245.8283396608,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),5,74058.5458412323,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),6,69204.46932363966,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),7,96283.69149936164,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),8,224341.10611098463,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),9,216330.1423144534,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),10,68089.43627233758,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),11,160232.2630378818,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),12,498646.0257771504,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),13,410114.9824687717,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),14,138914.72222230118,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),15,490105.6692319129,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),16,99489.75870200265,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),17,118911.65760182518,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),18,251487.05544524713,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),19,371442.9367869075,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),20,247707.3112123697,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),21,308620.8539602537,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),22,82679.83479181457,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),23,133561.69064523742,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),24,470260.2940402385,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),25,93912.24577989566,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),26,8755.030874933065,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),27,53232.34024307453,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),28,107765.11938698852,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),29,134198.80654467913,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),30,245223.61318985317,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),31,93534.09303982525,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),32,413700.9144773078,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),33,43849.59751748182,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),34,73893.37355067226,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),35,266117.66354471503,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),36,60718.88258546022,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),37,103053.68206729104,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),38,159802.93104800524,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),39,46837.894398085366,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),40,185653.53380444643,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),41,64207.92105455332,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),42,240281.83079667107,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),43,118846.96017702529,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),44,487418.0305821153,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),45,209716.08656212213,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),46,81114.09298067365,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),47,63953.408162915,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),48,11704.577320003531,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),49,207340.61595382026,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",0,114328.98706597785,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",1,44062.78137151857,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",2,85015.74434089786,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",3,277114.90837981354,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",4,117186.38970137015,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",5,74021.00131465147,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",6,69169.38560698654,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",7,96234.87977110347,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",8,224227.37473095438,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",9,216220.4721516639,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",10,68054.91782992201,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",11,160151.03210915645,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",12,498393.23349293054,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",13,409907.0716505724,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",14,138844.2983782775,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",15,489857.206544496,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",16,99439.32163430603,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",17,118851.37445909141,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",18,251359.56222578613,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",19,371254.6310477784,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",20,247581.73416215295,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",21,308464.39633982256,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",22,82637.91963915016,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",23,133493.98056009258,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",24,470021.89211229136,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",25,93864.63627355311,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",26,8750.592447393527,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",27,53205.3537151794,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",28,107710.4870640965,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",29,134130.77346892536,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",30,245099.29526868588,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",31,93486.67524080613,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",32,413491.1857444023,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",33,43827.36764028328,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",34,73855.91275940357,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",35,265982.75323046173,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",36,60688.10069965225,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",37,103001.43824233228,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",38,159721.9177723019,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",39,46814.14958172091,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",40,185559.41537482332,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",41,64175.370374934246,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",42,240160.01814857274,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",43,118786.70983312867,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",44,487170.9304129545,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",45,209609.76944372713,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",46,81072.9715923801,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",47,63920.98651048539,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",48,11698.643598117462,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",49,207235.50309778802,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0,114386.9763881651,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1,44085.13065397959,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),2,85058.86556077475,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.711e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),3,277255.4650847869,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),4,117245.8283396608,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.482e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),5,74058.5458412323,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.965e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),6,69204.46932363966,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),7,96283.69149936164,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-4.534e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),8,224341.10611098463,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.595e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),9,216330.1423144534,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.691e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),10,68089.43627233758,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),2.137e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),11,160232.2630378818,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.816e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),12,498646.0257771504,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.335e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),13,410114.9824687717,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1.419e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),14,138914.72222230118,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-4.190e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),15,490105.6692319129,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.188e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),16,99489.75870200265,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.925e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),17,118911.65760182518,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.448e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),18,251487.05544524713,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-3.472e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),19,371442.9367869075,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.567e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),20,247707.3112123697,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),21,308620.8539602537,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),22,82679.83479181457,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.760e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),23,133561.69064523742,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),24,470260.2940402385,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.238e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),25,93912.24577989566,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-4.649e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),26,8755.030874933065,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.078e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),27,53232.34024307453,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1.367e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),28,107765.11938698852,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),29,134198.80654467913,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.169e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),30,245223.61318985317,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.187e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),31,93534.09303982525,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.556e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),32,413700.9144773078,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.407e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),33,43849.59751748182,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.659e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),34,73893.37355067226,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.969e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),35,266117.66354471503,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),36,60718.88258546022,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.198e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),37,103053.68206729104,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),38,159802.93104800524,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.821e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),39,46837.894398085366,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.553e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),40,185653.53380444643,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.568e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),41,64207.92105455332,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.266e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),42,240281.83079667107,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.211e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),43,118846.96017702529,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),44,487418.0305821153,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),45,209716.08656212213,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),46,81114.09298067365,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.794e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),47,63953.408162915,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.275e-16
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),48,11704.577320003531,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),49,207340.61595382026,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.404e-16
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",0,114328.98706597785,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",1,44062.78137151857,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",2,85015.74434089786,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",3,277114.90837981354,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",4,117186.38970137015,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",5,74021.00131465147,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",6,69169.38560698654,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",7,96234.87977110347,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",8,224227.37473095438,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",9,216220.4721516639,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",10,68054.91782992201,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",11,160151.03210915645,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",12,498393.23349293054,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",13,409907.0716505724,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",14,138844.2983782775,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",15,489857.206544496,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",16,99439.32163430603,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",17,118851.37445909141,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",18,251359.56222578613,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",19,371254.6310477784,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",20,247581.73416215295,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",21,308464.39633982256,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",22,82637.91963915016,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",23,133493.98056009258,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",24,470021.89211229136,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",25,93864.63627355311,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",26,8750.592447393527,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",27,53205.3537151794,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",28,107710.4870640965,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",29,134130.77346892536,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",30,245099.29526868588,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",31,93486.67524080613,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",32,413491.1857444023,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",33,43827.36764028328,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",34,73855.91275940357,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",35,265982.75323046173,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",36,60688.10069965225,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",37,103001.43824233228,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",38,159721.9177723019,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",39,46814.14958172091,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",40,185559.41537482332,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",41,64175.370374934246,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",42,240160.01814857274,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",43,118786.70983312867,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",44,487170.9304129545,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",45,209609.76944372713,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",46,81072.9715923801,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",47,63920.98651048539,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",48,11698.643598117462,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_seating_Wm2_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",49,207235.50309778802,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0,435874.10641258606,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1,456906.22956598137,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),2,514128.7858609466,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),3,1085107.4160179542,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),4,331475.1162533317,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),5,729980.5949048059,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),6,632201.8783010507,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),7,706423.4812069819,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),8,433305.35930641706,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),9,156829.70870221866,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),10,202394.47267805235,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),11,233933.3916164835,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),12,248168.60048425867,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),13,209140.28207708139,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),14,389112.16280739545,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),15,1033290.4298720553,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),16,626694.2416770007,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),17,293440.9899013099,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),18,462446.03124107345,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),19,521187.2908370526,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),20,494824.96380804456,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),21,795355.2790309377,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),22,428497.2446610308,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),23,177990.82545632543,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),24,417292.0425450233,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),25,524904.6742956631,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),26,312077.1497036815,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),27,411482.5608108675,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),28,110655.32111376259,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),29,522818.1802247968,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),30,138592.5915359977,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),31,78877.54197263526,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),32,72046.70294603286,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),33,725646.201982257,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),34,788570.3995561147,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),35,876632.1253511183,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),36,91111.5165560622,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),37,103927.66752712855,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),38,119681.85598082171,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),39,30036.60997354188,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),40,515700.1224378826,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),41,43234.02678149802,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),42,680775.6739090146,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),43,658104.84616276,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),44,847422.9619954043,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),45,821706.8996120684,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),46,127618.8049853576,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),47,93445.2658207524,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),48,267735.1963054485,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),49,88503.37464312094,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",0,435653.13681632665,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",1,456674.5975796111,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",2,513868.1444771944,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",3,1084557.3128021674,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",4,331307.07249590044,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",5,729610.5258528473,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",6,631881.3788913648,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",7,706065.3546077323,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",8,433085.69195546774,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",9,156750.2027235345,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",10,202291.86730587058,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",11,233814.79735649738,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",12,248042.78958003994,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",13,209034.2568670212,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",14,388914.8995236852,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",15,1032766.5956599547,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",16,626376.5344043634,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",17,293292.2278250348,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",18,462211.59081134445,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",19,520923.07109209057,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",20,494574.1086394002,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",21,794952.0678002068,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",22,428280.0148192989,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",23,177900.5916932724,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",24,417080.49326323083,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",25,524638.5699957118,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",26,311918.93988860573,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",27,411273.95668873104,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",28,110599.22358176712,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",29,522553.13368841895,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",30,138522.33099850366,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",31,78837.55442038746,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",32,72010.17833806097,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",33,725278.3302827908,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",34,788170.6279701254,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",35,876187.7102230868,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",36,91065.32690007715,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",37,103874.98062878838,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",38,119621.1823803334,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",39,30021.382692358595,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",40,515438.68445345183,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",41,43212.10897242877,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",42,680430.5496550297,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",43,657771.2150522774,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",44,846993.3546683843,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",45,821290.3292327323,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",46,127554.10768997377,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",47,93397.89305334777,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",48,267599.46597102,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_variant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",49,88458.5072039343,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.070e-04
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0,435874.10641258606,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-4.006e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1,456906.22956598137,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),2.548e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),2,514128.7858609466,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),3,1085107.4160179542,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),4,331475.1162533317,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.756e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),5,729980.5949048059,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.595e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),6,632201.8783010507,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.841e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),7,706423.4812069819,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-3.296e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),8,433305.35930641706,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),9,156829.70870221866,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.856e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),10,202394.47267805235,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1.438e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),11,233933.3916164835,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.488e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),12,248168.60048425867,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),13,209140.28207708139,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),14,389112.16280739545,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.992e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),15,1033290.4298720553,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.253e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),16,626694.2416770007,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.858e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),17,293440.9899013099,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.984e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),18,462446.03124107345,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-5.035e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),19,521187.2908370526,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),20,494824.96380804456,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.176e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),21,795355.2790309377,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),22,428497.2446610308,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.717e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),23,177990.82545632543,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-3.270e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),24,417292.0425450233,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1.395e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),25,524904.6742956631,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.218e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),26,312077.1497036815,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),27,411482.5608108675,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.415e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),28,110655.32111376259,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),29,522818.1802247968,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1.113e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),30,138592.5915359977,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),31,78877.54197263526,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.845e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),32,72046.70294603286,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),33,725646.201982257,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),34,788570.3995561147,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),35,876632.1253511183,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.328e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),36,91111.5165560622,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.597e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),37,103927.66752712855,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.400e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),38,119681.85598082171,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),39,30036.60997354188,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.422e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),40,515700.1224378826,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.129e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),41,43234.02678149802,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),42,680775.6739090146,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),43,658104.84616276,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),44,847422.9619954043,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.374e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),45,821706.8996120684,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),1.417e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),46,127618.8049853576,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-2.281e-16
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),47,93445.2658207524,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),48,267735.1963054485,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),49,88503.37464312094,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),-1.644e-16
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",0,435653.13681632665,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",1,456674.5975796111,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",2,513868.1444771944,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",3,1084557.3128021674,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",4,331307.07249590044,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",5,729610.5258528473,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",6,631881.3788913648,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",7,706065.3546077323,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",8,433085.69195546774,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",9,156750.2027235345,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",10,202291.86730587058,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",11,233814.79735649738,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",12,248042.78958003994,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",13,209034.2568670212,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",14,388914.8995236852,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",15,1032766.5956599547,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",16,626376.5344043634,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",17,293292.2278250348,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",18,462211.59081134445,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",19,520923.07109209057,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",20,494574.1086394002,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",21,794952.0678002068,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",22,428280.0148192989,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",23,177900.5916932724,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",24,417080.49326323083,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",25,524638.5699957118,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",26,311918.93988860573,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",27,411273.95668873104,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",28,110599.22358176712,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",29,522553.13368841895,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",30,138522.33099850366,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",31,78837.55442038746,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",32,72010.17833806097,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",33,725278.3302827908,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",34,788170.6279701254,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",35,876187.7102230868,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",36,91065.32690007715,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",37,103874.98062878838,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",38,119621.1823803334,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",39,30021.382692358595,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",40,515438.68445345183,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",41,43212.10897242877,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",42,680430.5496550297,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",43,657771.2150522774,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",44,846993.3546683843,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",45,821290.3292327323,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",46,127554.10768997377,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",47,93397.89305334777,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",48,267599.46597102,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,gasket_operating_Wm1_own_constant,"structural/flange_analysis/calculations.py:analyze (0.785, 3.14; ASME VIII-1 2019 App. 2)",49,88458.5072039343,process_piping/bolting.py:check_bolt_up (pi; ASME VIII-1-2023 App. 2),0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,0,17179338.58117615,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,1,4863653.731390483,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,2,4714112.9069574205,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,3,8086740.968240189,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,4,2207470.745952631,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,5,2642319.347190912,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,6,1832649.6849671851,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,7,25125839.485582538,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,8,3877236.786961168,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,9,388860.3465342219,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,10,9408729.110691728,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,11,1074582.046757897,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,12,8793176.47678464,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,13,2863411.046055115,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,14,559033.3880039749,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,15,13221140.198807945,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,16,1330271.6732789807,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,17,5001818.424829396,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,18,3011945.7109781513,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,19,2062127.5028840525,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,20,3705451.152939539,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,21,2236786.414516073,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,22,792058.0103298406,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,23,1325914.9288542625,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,24,8330273.073685653,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,25,18148605.918668758,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,26,5179724.346206469,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,27,8610167.574098745,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,28,1763817.2318803114,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,29,2361481.2379318294,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,30,1161100.6394228952,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,31,1115974.421683837,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,32,1113602.7847565762,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,33,444970.6876673163,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,34,2941890.533564795,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,35,14893949.244542979,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,36,2773052.5553814583,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,37,5690698.674506386,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,38,386007.68949310464,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,39,2993733.703902526,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,40,5481493.74461219,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,41,1268753.2172274692,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,42,1734014.5919182848,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,43,11573762.450016554,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,44,5232404.423145946,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,45,601732.0191657807,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,46,15937013.714580113,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,47,5862100.349297844,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,48,9758474.21160311,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,hand: n A S,49,6914447.763563867,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),0,17179338.58117615,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),1,4863653.731390483,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),2,4714112.9069574205,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),3,8086740.968240189,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),4,2207470.745952631,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),5,2642319.3471909114,hand: n A S,-1.762e-16
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),6,1832649.6849671851,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),7,25125839.485582538,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),8,3877236.786961168,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),9,388860.3465342219,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),10,9408729.110691728,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),11,1074582.046757897,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),12,8793176.47678464,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),13,2863411.046055115,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),14,559033.3880039749,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),15,13221140.198807945,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),16,1330271.6732789807,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),17,5001818.424829396,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),18,3011945.7109781513,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),19,2062127.5028840525,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),20,3705451.152939539,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),21,2236786.414516073,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),22,792058.0103298406,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),23,1325914.9288542625,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),24,8330273.0736856535,hand: n A S,1.118e-16
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),25,18148605.918668758,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),26,5179724.346206469,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),27,8610167.574098745,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),28,1763817.2318803114,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),29,2361481.2379318294,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),30,1161100.6394228952,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),31,1115974.421683837,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),32,1113602.7847565762,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),33,444970.6876673163,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),34,2941890.533564795,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),35,14893949.244542979,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),36,2773052.5553814587,hand: n A S,1.679e-16
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),37,5690698.674506386,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),38,386007.68949310464,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),39,2993733.703902526,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),40,5481493.74461219,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),41,1268753.2172274692,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),42,1734014.5919182848,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),43,11573762.450016554,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),44,5232404.423145946,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),45,601732.0191657807,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),46,15937013.714580113,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),47,5862100.349297844,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),48,9758474.21160311,hand: n A S,0.000e+00
+weld_bolt,bolt_assembly_load_F_nAS,process_piping/bolting.py:check_bolt_up(assembly_load_n),49,6914447.763563867,hand: n A S,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,0,12654.357921216862,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,1,3852.473095173615,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,2,2703.8397406122353,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,3,5990.550932362033,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,4,2290.2558555522696,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,5,1650.1461280959861,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,6,2825.6848711272246,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,7,14086.554487558764,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,8,1996.3901017385506,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,9,58.162162992816775,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,10,6512.365858382804,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,11,342.6012886514851,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,12,5395.99027312263,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,13,5938.043829566499,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,14,714.0819473105223,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,15,5556.889096325871,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,16,407.16193980545796,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,17,5789.514342650932,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,18,995.7647143131923,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,19,1532.7117957119362,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,20,793.8884601217217,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,21,4117.058812758318,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,22,100.78760347248576,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,23,2919.3863793617757,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,24,6652.639675509447,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,25,8760.466912367085,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,26,1339.4807024267652,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,27,6239.54407782819,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,28,528.8271831211885,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,29,465.67248370250536,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,30,340.08686145902175,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,31,1760.042692144655,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,32,1347.5602729410218,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,33,250.1807626548868,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,34,7568.338083321967,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,35,11699.650155818837,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,36,652.2858674642789,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,37,1344.6415150271148,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,38,62.17495907542331,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,39,1913.5523017049395,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,40,3069.8663950879413,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,41,2319.787774271061,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,42,3604.0409871306574,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,43,4812.799913880544,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,44,5474.230920069543,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,45,654.6637998081532,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,46,4024.486899961014,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,47,3079.815787867772,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,48,3853.078975303229,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,hand: K (F/n) d,49,2033.370796249534,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),0,12654.357921216862,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),1,3852.473095173615,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),2,2703.8397406122353,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),3,5990.550932362033,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),4,2290.2558555522696,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),5,1650.1461280959857,hand: K (F/n) d,-2.756e-16
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),6,2825.6848711272246,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),7,14086.554487558764,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),8,1996.3901017385506,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),9,58.162162992816775,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),10,6512.365858382804,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),11,342.6012886514851,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),12,5395.99027312263,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),13,5938.043829566499,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),14,714.0819473105223,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),15,5556.889096325871,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),16,407.16193980545796,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),17,5789.514342650932,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),18,995.7647143131923,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),19,1532.7117957119362,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),20,793.8884601217217,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),21,4117.058812758318,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),22,100.78760347248576,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),23,2919.3863793617757,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),24,6652.639675509448,hand: K (F/n) d,1.367e-16
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),25,8760.466912367085,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),26,1339.4807024267652,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),27,6239.54407782819,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),28,528.8271831211885,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),29,465.67248370250536,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),30,340.08686145902175,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),31,1760.042692144655,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),32,1347.5602729410218,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),33,250.1807626548868,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),34,7568.338083321967,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),35,11699.650155818837,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),36,652.285867464279,hand: K (F/n) d,1.743e-16
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),37,1344.6415150271148,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),38,62.17495907542331,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),39,1913.5523017049395,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),40,3069.8663950879413,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),41,2319.787774271061,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),42,3604.0409871306574,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),43,4812.799913880544,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),44,5474.230920069543,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),45,654.6637998081532,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),46,4024.486899961014,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),47,3079.815787867772,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),48,3853.078975303229,hand: K (F/n) d,0.000e+00
+weld_bolt,bolt_torque_KFd,process_piping/bolting.py:check_bolt_up(torque_per_bolt_nm),49,2033.370796249534,hand: K (F/n) d,0.000e+00

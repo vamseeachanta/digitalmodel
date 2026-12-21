@@ -151,7 +151,7 @@ def test_escalate_is_honest_and_wired():
     assert "escalate" in html.lower() and "escsw" in html  # legend swatch
     assert "light==='ESCALATE'" in html.replace(" ", "")   # the separate render branch
     # (c) a between-node boundary point genuinely escalates via the live screen
-    s = screen_operability("rsu_a__drilling", 3.5, 0.0, atlas_root=_ATLAS_ROOT)
+    s = screen_operability("rsu_a__drilling", 1.5, 0.0, atlas_root=_ATLAS_ROOT)  # exact UC 1.014 (#4860)
     assert s.light == "ESCALATE", f"expected ESCALATE at the boundary, got {s.light}"
 
 

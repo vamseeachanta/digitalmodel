@@ -145,9 +145,10 @@ def test_invalid_gradient(ratio):
 
 
 def test_reject_invalid_inputs():
-    for plate in (PlateGeometry(500, 600, 10), PlateGeometry(600, 500, 0)):
+    # A zero thickness is refused when the plate is built (#5364).
+    for dims in ((500, 600, 10), (600, 500, 0)):
         with pytest.raises(ValueError):
-            plate_buckling(plate, STEEL_AH36)
+            plate_buckling(PlateGeometry(*dims), STEEL_AH36)
     with pytest.raises(ValueError, match="support"):
         plate_buckling(
             PlateGeometry(600, 500, 10), STEEL_AH36, transverse_support="other"

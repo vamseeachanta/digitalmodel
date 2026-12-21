@@ -41,7 +41,7 @@ def _drag_load_n_per_m(current_speed_mps: float, diameter_m: float = 0.5334) -> 
 
 
 def test_no_offset_no_current_is_zero():
-    r = solve_static_response(top_offset_m=0.0, current_load_n_per_m=0.0, **_BASE)
+    r = solve_static_response(top_offset_m=0.0, current_load_n_per_m=0.0, **_BASE, constant_tension=True)
     assert isinstance(r, RiserResponse)
     assert r.angle_lower_rad == pytest.approx(0.0, abs=1e-12)
     assert r.angle_upper_rad == pytest.approx(0.0, abs=1e-12)
@@ -54,7 +54,7 @@ def test_no_offset_no_current_is_zero():
 
 def test_pure_offset_is_rigid_tilt_no_moment():
     offset = 30.0  # m (2% of 1500 m WD)
-    r = solve_static_response(top_offset_m=offset, current_load_n_per_m=0.0, **_BASE)
+    r = solve_static_response(top_offset_m=offset, current_load_n_per_m=0.0, **_BASE, constant_tension=True)
     expected_slope = offset / _BASE["length_m"]
     # both flex joints rotate by X/L; deflection is a straight line X z/L
     assert r.angle_lower_rad == pytest.approx(expected_slope, rel=1e-6)
@@ -70,7 +70,7 @@ def test_pure_offset_is_rigid_tilt_no_moment():
 
 def test_pure_current_bends_the_riser():
     w = _drag_load_n_per_m(1.0)  # 1 m/s surface-equivalent uniform current
-    r = solve_static_response(top_offset_m=0.0, current_load_n_per_m=w, **_BASE)
+    r = solve_static_response(top_offset_m=0.0, current_load_n_per_m=w, **_BASE, constant_tension=True)
     # cable-limit lower-joint angle ~ w L / (2 T); sign nonzero, small-angle
     approx_cable = w * _BASE["length_m"] / (2.0 * _BASE["tension_n"])
     assert r.angle_lower_rad == pytest.approx(approx_cable, rel=0.05)
@@ -84,17 +84,17 @@ def test_pure_current_bends_the_riser():
 
 
 def test_angle_increases_with_offset():
-    a = solve_static_response(top_offset_m=15.0, current_load_n_per_m=0.0, **_BASE)
-    b = solve_static_response(top_offset_m=45.0, current_load_n_per_m=0.0, **_BASE)
+    a = solve_static_response(top_offset_m=15.0, current_load_n_per_m=0.0, **_BASE, constant_tension=True)
+    b = solve_static_response(top_offset_m=45.0, current_load_n_per_m=0.0, **_BASE, constant_tension=True)
     assert b.angle_lower_rad > a.angle_lower_rad > 0.0
 
 
 def test_angle_and_moment_increase_with_current():
     a = solve_static_response(
-        top_offset_m=20.0, current_load_n_per_m=_drag_load_n_per_m(0.5), **_BASE
+        top_offset_m=20.0, current_load_n_per_m=_drag_load_n_per_m(0.5), **_BASE, constant_tension=True
     )
     b = solve_static_response(
-        top_offset_m=20.0, current_load_n_per_m=_drag_load_n_per_m(1.5), **_BASE
+        top_offset_m=20.0, current_load_n_per_m=_drag_load_n_per_m(1.5), **_BASE, constant_tension=True
     )
     assert b.max_bending_moment_nm > a.max_bending_moment_nm > 0.0
     assert abs(b.angle_lower_rad) > abs(a.angle_lower_rad)
@@ -104,7 +104,7 @@ def test_angle_and_moment_increase_with_current():
 
 
 def test_degrees_and_grid_shape():
-    r = solve_static_response(top_offset_m=30.0, current_load_n_per_m=_drag_load_n_per_m(1.0), **_BASE)
+    r = solve_static_response(top_offset_m=30.0, current_load_n_per_m=_drag_load_n_per_m(1.0), **_BASE, constant_tension=True)
     assert r.angle_lower_deg == pytest.approx(math.degrees(r.angle_lower_rad))
     assert r.z_m.shape == r.deflection_m.shape == r.bending_moment_nm.shape
     assert r.z_m[0] == 0.0 and r.z_m[-1] == pytest.approx(_BASE["length_m"])
@@ -115,15 +115,15 @@ def test_degrees_and_grid_shape():
 
 def test_shear_lower_matches_closed_form():
     X, w = 30.0, _drag_load_n_per_m(1.0)
-    r = solve_static_response(top_offset_m=X, current_load_n_per_m=w, **_BASE)
+    r = solve_static_response(top_offset_m=X, current_load_n_per_m=w, **_BASE, constant_tension=True)
     expected = _BASE["tension_n"] * X / _BASE["length_m"] + w * _BASE["length_m"] / 2.0
     assert r.shear_lower_n == pytest.approx(expected, rel=1e-9)
 
 
 def test_shear_lower_rises_with_offset_and_current():
-    base = solve_static_response(top_offset_m=15.0, current_load_n_per_m=_drag_load_n_per_m(0.5), **_BASE)
-    more_offset = solve_static_response(top_offset_m=45.0, current_load_n_per_m=_drag_load_n_per_m(0.5), **_BASE)
-    more_current = solve_static_response(top_offset_m=15.0, current_load_n_per_m=_drag_load_n_per_m(1.5), **_BASE)
+    base = solve_static_response(top_offset_m=15.0, current_load_n_per_m=_drag_load_n_per_m(0.5), **_BASE, constant_tension=True)
+    more_offset = solve_static_response(top_offset_m=45.0, current_load_n_per_m=_drag_load_n_per_m(0.5), **_BASE, constant_tension=True)
+    more_current = solve_static_response(top_offset_m=15.0, current_load_n_per_m=_drag_load_n_per_m(1.5), **_BASE, constant_tension=True)
     assert more_offset.shear_lower_n > base.shear_lower_n > 0.0
     assert more_current.shear_lower_n > base.shear_lower_n
 
@@ -159,7 +159,7 @@ def test_varying_tension_string_limit_hand_calculation():
 
 def test_varying_tension_tends_to_constant_closed_form():
     w = _drag_load_n_per_m(1.0)
-    const = solve_static_response(top_offset_m=30.0, current_load_n_per_m=w, **_BASE)
+    const = solve_static_response(top_offset_m=30.0, current_load_n_per_m=w, **_BASE, constant_tension=True)
     near = solve_static_response(
         top_offset_m=30.0, current_load_n_per_m=w,
         **{**_BASE, "tension_n": 3.0e6 * (1 + 5e-5)}, bottom_tension_n=3.0e6 * (1 - 5e-5),
@@ -215,7 +215,7 @@ def test_constant_mid_tension_understates_lower_angle():
     # X/L + (w/T)(L/2 - tanh(kL/2)/k) = 0.02 + 1.5e-4 x (750 - 35.355)
     # = 0.127197 rad = 7.288 deg.
     kw = dict(length_m=1500.0, top_offset_m=30.0, ei_nm2=2.5e9, current_load_n_per_m=300.0)
-    mid = solve_static_response(tension_n=2.0e6, **kw)
+    mid = solve_static_response(tension_n=2.0e6, **kw, constant_tension=True)
     varying = solve_static_response(tension_n=3.0e6, bottom_tension_n=1.0e6, **kw)
     assert mid.angle_lower_deg == pytest.approx(7.288, abs=0.001)
     assert varying.angle_lower_deg == pytest.approx(11.194, abs=0.002)  # solve_bvp: 11.194036
@@ -224,8 +224,8 @@ def test_constant_mid_tension_understates_lower_angle():
 def test_small_angle_limit_flag():
     kw = dict(length_m=1500.0, top_offset_m=30.0, ei_nm2=2.5e9, current_load_n_per_m=300.0)
     assert solve_static_response(tension_n=3.0e6, bottom_tension_n=1.0e6, **kw).small_angle_exceeded
-    assert not solve_static_response(tension_n=3.0e6, **kw).small_angle_exceeded
-    tight = solve_static_response(tension_n=3.0e6, small_angle_limit_deg=1.0, **kw)
+    assert not solve_static_response(tension_n=3.0e6, **kw, constant_tension=True).small_angle_exceeded
+    tight = solve_static_response(tension_n=3.0e6, small_angle_limit_deg=1.0, **kw, constant_tension=True)
     assert tight.small_angle_limit_deg == 1.0 and tight.small_angle_exceeded
 
 

@@ -91,7 +91,7 @@ def test_batch_converter_loads_sim_as_simulation_and_reports_collisions(
 
 
 def test_batch_converter_forwards_api_available(tmp_path, standin_api):
-    """run_full_conversion.py reads converter.api_available (lines 56, 113)."""
+    """The batch converter reports whether the interface was imported."""
     conv = OrcaFlexBatchConverter(tmp_path, tmp_path / "yaml", validate=False)
     assert conv.api_available is True
     mock = OrcaFlexBatchConverter(tmp_path, tmp_path / "yaml2", use_mock=True)

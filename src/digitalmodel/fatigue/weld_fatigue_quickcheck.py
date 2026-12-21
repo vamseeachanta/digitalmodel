@@ -21,7 +21,12 @@ This module is a thin orchestration layer over the already-validated
 ``digitalmodel.fatigue`` engine and does NOT re-implement the S-N math:
 
     * S-N class parameters  -> ``get_sn_curve`` (DNV-RP-C203 Table 2-1 /
-      Table 2-2, pyLife ``WoehlerCurve`` backend).
+      Table 2-2), checked for the class and environment.
+    * allowable cycles      -> the shared curve of ``fatigue.sn_library``
+      (log a1 at and above the knee stress, the tabulated log a2 below it), so
+      both segments give the table value (#5433). The one-knee pyLife curve
+      lowers its knee cycles to stay below the tabulated second segment and is
+      0.1534 % short on the first segment for D and F; it is not used here.
     * allowable cycles + Miner damage -> ``miner_damage``.
     * thickness correction            -> ``thickness_correction``.
 
@@ -61,6 +66,7 @@ import pandas as pd
 from digitalmodel.common.limits import within_limit
 from . import c203_sn_tables as _c203
 from .sn_curves import get_sn_curve
+from .sn_library import get_library_curve
 from .damage import miner_damage, thickness_correction
 
 # DNV-RP-C203 Sec. 2.4 default thickness-correction reference thickness.
@@ -202,7 +208,8 @@ def weld_fatigue_quickcheck(
             )
 
     # --- allowable cycles + Miner damage for one block ----------------
-    sn_curve = get_sn_curve(weld_class, environment)
+    get_sn_curve(weld_class, environment)  # refuses an unknown class or environment
+    sn_curve = get_library_curve(f"DNV-RP-C203:{weld_class.upper()}:{environment}")
     block = pd.DataFrame(
         {"stress_range": corrected, "cycles": hist["cycles"].to_numpy()}
     )
@@ -303,6 +310,12 @@ def result_to_html(result: WeldFatigueResult) -> str:
         border=0,
     )
     notes = "".join(f"<li>{n}</li>" for n in result.notes) or "<li>none</li>"
+    # Damage and life factor keep the digits that stop a fail reading as its
+    # limit (1.0000 / 1.00, life factor 1.000) beside the FAIL badge (#5438).
+    from digitalmodel.reporting.display import format_ratio
+
+    damage_text = format_ratio(result.total_damage, 4, limit=result.allowable_damage)
+    life_factor_text = format_ratio(result.life_factor, 3)
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Weld-Fatigue Quick-Check — {result.weld_class}</title>
@@ -326,8 +339,8 @@ def result_to_html(result: WeldFatigueResult) -> str:
  <tr><td><b>Design life</b></td><td>{result.design_life_years} yr
      (block {result.block_years} yr)</td></tr>
  <tr><td><b>Total Miner damage</b></td>
-     <td>{result.total_damage:.4f} / {result.allowable_damage:.2f} allowable</td></tr>
- <tr><td><b>Life factor</b></td><td>{result.life_factor:.3f}</td></tr>
+     <td>{damage_text} / {result.allowable_damage:.2f} allowable</td></tr>
+ <tr><td><b>Life factor</b></td><td>{life_factor_text}</td></tr>
 </table>
 <h2>Per-bin breakdown</h2>
 {rows}

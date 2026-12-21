@@ -14,6 +14,7 @@ References:
     - Maritime Symposium Rotterdam, optimization of tug boat operations
 """
 
+import math
 from dataclasses import dataclass
 
 from digitalmodel.common.limits import within_limit
@@ -137,6 +138,23 @@ def berthing_energy(
     """
     if displacement_t <= 0 or approach_speed_m_s < 0:
         raise ValueError("invalid displacement or approach speed")
+    inputs = {
+        "displacement_t": displacement_t,
+        "approach_speed_m_s": approach_speed_m_s,
+        "fender_rated_energy_kj": fender_rated_energy_kj,
+        "mass_coefficient": mass_coefficient,
+        "eccentricity_coefficient": eccentricity_coefficient,
+        "softness_coefficient": softness_coefficient,
+    }
+    for name, value in inputs.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    # A negative coefficient or rating makes the required energy negative and
+    # passes any fender.
+    for name in ("fender_rated_energy_kj", "mass_coefficient",
+                 "eccentricity_coefficient", "softness_coefficient"):
+        if inputs[name] <= 0:
+            raise ValueError(f"{name} must be > 0, got {inputs[name]}")
 
     mass_kg = displacement_t * 1000.0
     energy_j = (

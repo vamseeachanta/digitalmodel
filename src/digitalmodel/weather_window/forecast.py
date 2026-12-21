@@ -40,7 +40,7 @@ def _first_viable_start(
     """Return the start of the first unbroken spell with at least ``steps_needed`` samples."""
     length = 0
     for index, height in enumerate(heights):
-        length = length + 1 if within_limit(height, hs_limit) else 0
+        length = length + 1 if height >= 0 and within_limit(height, hs_limit) else 0
         if length and within_limit(steps_needed, length):
             return times[index - length + 1]
     return None

@@ -119,7 +119,7 @@ def test_damage_requires_exactly_one_matching_line(designer, monkeypatch, failed
 @pytest.mark.parametrize("source", ["missing", "mismatched"])
 def test_abs_basis_requires_valid_source(designer, monkeypatch, tmp_path, condition, source):
     if source == "mismatched":
-        page = tmp_path / "wikis/engineering/wiki/standards/abs-position-mooring.md"
+        page = tmp_path / "wikis/engineering-standards/wiki/standards/abs-position-mooring.md"
         page.parent.mkdir(parents=True)
         page.write_text("---\ncode_id: ABS-POSITION-MOORING\npublisher: ABS\nrevision: wrong\n---\n")
     else:

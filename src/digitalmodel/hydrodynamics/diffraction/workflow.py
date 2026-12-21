@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -104,6 +105,12 @@ class DiffractionWorkflow:
             solver_kwargs["thread_count"] = (
                 int(raw_threads) if raw_threads is not None else None
             )
+        elif settings.get("executable_path") is not None:
+            # #1521: the licensed lane selects a known AQWA install. Environment
+            # variables are expanded so input files need not carry a host path.
+            solver_kwargs["executable_path"] = Path(
+                os.path.expandvars(str(settings["executable_path"]))
+            ).expanduser()
 
         spec = DiffractionSpec.from_yaml(spec_path)
         result = run_solve(

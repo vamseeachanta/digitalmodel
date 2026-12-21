@@ -22,6 +22,7 @@ The solver run itself needs a licensed OrcaWave/AQWA machine; this module only
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -169,6 +170,19 @@ class DeckResult:
     notes: list[str] = field(default_factory=list)
 
 
+_GYRADII = ("kxx_roll", "kyy_pitch", "kzz_yaw")
+
+
+def _estimated_radius(estimates: dict, name: str, record: Record) -> float:
+    """Return an estimated radius of gyration (m), or raise when there is none."""
+    if name not in estimates:
+        raise ValueError(
+            f"{record.name}: radius of gyration {name} is neither stated nor "
+            "estimable; beam and length are needed"
+        )
+    return estimates[name].value
+
+
 def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[str]]:
     """Build explicit inertia when displacement is known, otherwise free-floating.
 
@@ -188,12 +202,8 @@ def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[s
                 dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
             )
             rog = [
-                mp.gyradii_m.get("kxx")
-                or (est.get("kxx_roll").value if est.get("kxx_roll") else 0.0),
-                mp.gyradii_m.get("kyy")
-                or (est.get("kyy_pitch").value if est.get("kyy_pitch") else 0.0),
-                mp.gyradii_m.get("kzz")
-                or (est.get("kzz_yaw").value if est.get("kzz_yaw") else 0.0),
+                mp.gyradii_m.get(axis) or _estimated_radius(est, name, record)
+                for axis, name in zip(("kxx", "kyy", "kzz"), _GYRADII)
             ]
         if "vcg" in mp.gaps:
             notes.append(
@@ -204,8 +214,13 @@ def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[s
         # the aft perpendicular (mesh x spans 0..LOA) and z=0 at the waterline
         # (mesh z spans -draft..0; see hull_library.mesh_generator), so convert
         # before the backend emits BodyCentreOfMass verbatim.
-        loa = dims.get("loa") or dims.get("lbp") or 0.0
-        draft = dims.get("draft") or 0.0
+        loa = dims.get("loa") or dims.get("lbp")
+        draft = dims.get("draft")
+        if not loa or not draft:
+            raise ValueError(
+                f"{record.name}: loa and draft are needed to place the centre "
+                "of gravity in the deck frame"
+            )
         cx, cy, cz = (float(c) for c in mp.cog_m)
         return (
             VesselInertia(
@@ -221,23 +236,7 @@ def _inertia_for(record: Record, dims: dict) -> tuple[VesselInertia, str, list[s
     est = estimate_gyradii(
         dims.get("beam"), dims.get("lbp") or dims.get("loa"), record.vessel_type
     )
-    rog = [
-        (
-            est.get("kxx_roll").value
-            if est.get("kxx_roll")
-            else 0.35 * (dims.get("beam") or 1.0)
-        ),
-        (
-            est.get("kyy_pitch").value
-            if est.get("kyy_pitch")
-            else 0.25 * (dims.get("loa") or 1.0)
-        ),
-        (
-            est.get("kzz_yaw").value
-            if est.get("kzz_yaw")
-            else 0.26 * (dims.get("loa") or 1.0)
-        ),
-    ]
+    rog = [_estimated_radius(est, name, record) for name in _GYRADII]
     notes.append("displacement unknown -> free_floating mode (mass from mesh volume)")
     return (
         VesselInertia(
@@ -277,7 +276,7 @@ def build_deck(
     loa = dims.get("loa") or dims.get("lbp")
     beam = dims.get("beam")
     draft = dims.get("draft")
-    if not (loa and beam and draft):
+    if not all(v and math.isfinite(v) and v > 0 for v in (loa, beam, draft)):
         return None
     depth = dims.get("depth") or round(draft * 1.6, 2)
 

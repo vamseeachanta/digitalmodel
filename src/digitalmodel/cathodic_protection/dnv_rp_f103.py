@@ -65,6 +65,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
     mean_current_density,
 )
 from digitalmodel.citations import CitedValue
+from digitalmodel.common.limits import within_limit
 
 #: Steel resistivity [ohm-m] (DNV-RP-F103 Sec. 5.6.10).
 STEEL_RESISTIVITY: Final = 2.0e-7
@@ -530,11 +531,11 @@ def design_bracelet_cp(
         governing_case=governing,
         anode_spacing_m=spacing,
         protected_length_m=PL,
-        spacing_ok=spacing <= 2.0 * PL,
+        spacing_ok=within_limit(spacing, 2.0 * PL),
         bracelet_exposed_area_m2=anode_area,
         anode_resistance_ohm=R_a,
         anode_current_output_A=I_a,
-        current_output_ok=n_anodes * I_a >= I_cf,
+        current_output_ok=within_limit(I_cf, n_anodes * I_a),
         citations=citations,
         edition_used=ed,
         standard=f103_standard_for_edition(ed),

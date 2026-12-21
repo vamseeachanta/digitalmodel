@@ -65,6 +65,7 @@ from digitalmodel.asset_integrity.applicability import Applicability, flagged, m
 
 from digitalmodel.asset_integrity.dnv_rp_f101 import dnv_f101_single_defect
 from digitalmodel.codes import API_579, DNV_RP_F101
+from digitalmodel.common.limits import within_limit
 
 # ---------------------------------------------------------------------------
 # API 579-1/ASME FFS-1 Part 5 — cylinder (longitudinal) Folias factor M_t.
@@ -231,7 +232,7 @@ def api579_part5_longitudinal_rsf(
     Rt = (tmm - FCA) / Tc
     # Part 5 Level-1/2 longitudinal-extent RSF.
     rsf = Rt / (1.0 - (1.0 / Mt) * (1.0 - Rt))
-    acceptable = rsf >= rsf_allowable
+    acceptable = within_limit(rsf_allowable, rsf)
 
     mawp_reduced = None
     if MAWP_psi is not None and not acceptable:
@@ -332,7 +333,7 @@ def api579_part5_circumferential_netsection(
         if not _is_finite_number(s) or s < 0:
             raise ValueError(f"axial flaw length s={s} must be finite and >= 0.")
         screen_limit = 2.0 * s * (E_L / E_C)
-        screen_ok = c <= screen_limit
+        screen_ok = within_limit(c, screen_limit)
 
     # #3279 A47: a missing axial extent leaves the Level-1 extent screen
     # unevaluated; record it and withhold eligibility via the applicability flag.

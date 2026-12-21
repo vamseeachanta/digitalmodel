@@ -12,6 +12,21 @@ metadata:
       date: "2026-03-14"
       description: "Initial calculation"
 
+scope:
+  objective: "Forecast oil rate and cumulative production for a single well with stretched exponential decline."
+  inclusions:
+    - "One-year and five-year forecasts and recovery at the 100-year cutoff"
+  exclusions:
+    - "Refitting production history, interventions and economic abandonment"
+  limitations:
+    - "The exponent and characteristic time remain fixed throughout the extrapolation."
+
+design_basis:
+  codes:
+    - "Valko and Lee (2010), SPE 134231, stretched exponential production decline"
+  design_life: "100-year forecast using 365 days per year"
+  environment: "Single-phase oil production at constant bottomhole pressure"
+
 inputs:
   - name: "Initial Production Rate"
     symbol: "q_i"
@@ -69,6 +84,30 @@ methodology:
           description: "Lower regularised incomplete gamma function"
           unit: "-"
 
+calculations:
+  - step: 1
+    description: "Express elapsed time in units of the decline constant"
+    detail: |
+      With n = 0.5 and τ = 365 days, x = (t / 365)^0.5.
+      At 365 days x = 1. At 1825 days x = √5 ≈ 2.23607.
+  - step: 2
+    description: "Evaluate the declining production rate"
+    detail: |
+      q(365) = 1000 × exp(−1) ≈ 367.88 bbl/day.
+      q(1825) = 1000 × exp(−√5) ≈ 106.88 bbl/day.
+  - step: 3
+    description: "Integrate the rate over the forecast interval"
+    detail: |
+      Since 1/n = 2, Γ(2) = 1 and P(2,x) = 1 − (1 + x) × exp(−x).
+      The volume multiplier is 1000 × 365 / 0.5 = 730000 bbl.
+      Q(365) = 730000 × (1 − 2 × exp(−1)) ≈ 192896 bbl.
+      Q(1825) = 730000 × (1 − (1 + √5) × exp(−√5)) ≈ 477519 bbl.
+  - step: 4
+    description: "Evaluate the recovery cutoff"
+    detail: |
+      At 36500 days x = 10. Q = 730000 × (1 − 11 × exp(−10)) ≈ 729635 bbl.
+      The remaining volume to the infinite-time limit is about 365 bbl.
+
 outputs:
   - name: "Rate at 1 Year"
     symbol: "q(365)"
@@ -115,9 +154,10 @@ charts:
     y_unit: "bbl/day"
     datasets:
       - label: "SEPD (n=0.5)"
-        data: [[0, 1000], [30, 811], [90, 636], [180, 492],
-               [365, 368], [730, 221], [1095, 157],
-               [1460, 124], [1825, 107], [2555, 84], [3650, 63]]
+        data: [[0, 1000], [30, 751], [90, 609],
+               [180, 495], [365, 368], [730, 243],
+               [1095, 177], [1460, 135], [1825, 107],
+               [2555, 71], [3650, 42]]
         color: "#0f766e"
   - id: "cumulative_forecast"
     title: "SEPD Cumulative Production"
@@ -128,9 +168,9 @@ charts:
     y_unit: "bbl"
     datasets:
       - label: "Cumulative"
-        data: [[0, 0], [365, 192896], [730, 328368],
-               [1095, 408812], [1825, 477519],
-               [3650, 606244], [7300, 680693]]
+        data: [[0, 0], [365, 192896], [730, 301537],
+               [1095, 377149], [1825, 477519], [3650, 601384],
+               [7300, 684369]]
         color: "#1e40af"
 
 data_tables:
@@ -146,7 +186,7 @@ data_tables:
     rows:
       - [0, 1000.0, 0]
       - [365, 367.88, 192896]
-      - [730, 221.14, 328368]
-      - [1095, 157.43, 408812]
+      - [730, 243.12, 301537]
+      - [1095, 176.92, 377149]
       - [1825, 106.88, 477519]
-      - [3650, 63.40, 606244]
+      - [3650, 42.33, 601384]

@@ -14,7 +14,7 @@ import itertools
 from typing import Any, Iterator
 
 import numpy as np
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -33,6 +33,8 @@ class ParametricRange(BaseModel):
         pr = ParametricRange(min=10.0, max=20.0, steps=3)
         list(pr.values())  # [10.0, 15.0, 20.0]
     """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     min: float = Field(..., description="Minimum value of the range")
     max: float = Field(..., description="Maximum value of the range")
@@ -62,6 +64,9 @@ class ParametricRange(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+_SCALE_KEYS = frozenset({"length_scale", "beam_scale", "draft_scale", "depth_scale"})
+
+
 class HullParametricSpace(BaseModel):
     """Cartesian product of parametric ranges for hull dimension scaling.
 
@@ -82,8 +87,9 @@ class HullParametricSpace(BaseModel):
       offsets in every station
     - ``depth_scale``  — multiplies ``depth``
 
-    Any unrecognised key in *ranges* or *fixed_params* is stored in the
-    combination dict but does not modify the hull geometry.
+    ``combinations()`` accepts any key. ``generate_profiles()`` raises
+    ValueError for a key that is not a scale key: the variant would carry the
+    label of a change that was not applied (HL-16).
     """
 
     base_hull_id: str = Field(
@@ -139,7 +145,15 @@ class HullParametricSpace(BaseModel):
         ------
         KeyError
             If ``self.base_hull_id`` is not registered in the catalog.
+        ValueError
+            If *ranges* or *fixed_params* has a key that is not a scale key.
         """
+        unknown = sorted({*self.ranges, *self.fixed_params} - _SCALE_KEYS)
+        if unknown:
+            raise ValueError(
+                f"unknown scale keys {unknown}; supported keys are "
+                f"{sorted(_SCALE_KEYS)}"
+            )
         # Fetch base hull — raises KeyError if not found
         entry = catalog.get_hull(self.base_hull_id)
         base_profile = entry.profile
@@ -195,7 +209,7 @@ def _scale_profile(base: Any, combo: dict[str, float],
     - ``draft_scale``:  scale ``draft`` and station z offsets
     - ``depth_scale``:  scale ``depth``
 
-    All other keys in *combo* are ignored for geometry purposes.
+    ``generate_profiles`` refuses any other key before it calls this.
     """
     from digitalmodel.hydrodynamics.hull_library.profile_schema import (
         HullProfile, HullStation,

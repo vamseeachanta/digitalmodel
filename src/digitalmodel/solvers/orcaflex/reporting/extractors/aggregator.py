@@ -22,7 +22,11 @@ from ..models.mesh import MeshData, SegmentData, MeshQualityData
 
 from .geometry_extractor import extract_geometry
 from .mesh_extractor import extract_mesh
-from .results_extractor import extract_static_results, extract_dynamic_results
+from .results_extractor import (
+    extract_dynamic_results,
+    extract_static_results,
+    range_graph_envelope,
+)
 from .materials_extractor import extract_materials_for_lines
 from .boundary_conditions_extractor import extract_boundary_conditions
 from .loads_extractor import extract_loads
@@ -291,13 +295,15 @@ def _extract_dynamic_results_all(lines: list, model: object) -> DynamicResultsDa
         try:
             period = ofx.pnDynamic
             rg_te = line.RangeGraph("Effective Tension", period)
-            arc_lengths = list(line.NodeArclengths)
+            arc_lengths, te_max, te_min = range_graph_envelope(
+                rg_te, list(line.NodeArclengths), f"Effective Tension of line {line_name}"
+            )
             envelopes.append(EnvelopeData(
                 id=f"te_{line_name}",
                 label=f"Effective Tension — {line_name}",
                 arc_length=arc_lengths,
-                max_values=list(rg_te.Max),
-                min_values=list(rg_te.Min),
+                max_values=te_max,
+                min_values=te_min,
                 units=units["force"],
                 length_units=units["length"],
             ))

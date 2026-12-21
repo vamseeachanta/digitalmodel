@@ -12,7 +12,12 @@ from assetutilities.common.visualization.visualization_templates_matplotlib impo
 from assetutilities.engine import engine as au_engine
 
 # Reader imports
-from digitalmodel.subsea.pipeline.buckling_common import CommonBucklingCaculations
+from digitalmodel.subsea.pipeline.buckling_common import (
+    CommonBucklingCaculations,
+    submerged_weight_per_length,
+)
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common.units import MPA_PER_PSI
 
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
@@ -38,10 +43,14 @@ class UpheavalBuckling:
         return cfg
 
     def get_friction_force(self, cfg):
-        pipe_properties = cfg["pipeline"]["pipe_properties"]
-        system_properties = cfg["pipeline"]["system_properties"]
+        """Coulomb friction per length, mu x submerged weight per length (no standard stated).
 
-        mass_in_water = system_properties["mass"]["water"]["with_internal_fluid"]
+        Basis: the normal force is system_properties mass in water read on the basis
+        the caller states in pipeline.soil.submerged_load_basis (PRO-139, #5467);
+        a missing basis is refused.
+        """
+        pipe_properties = cfg["pipeline"]["pipe_properties"]
+        mass_in_water = submerged_weight_per_length(cfg)
         friction_cfg = cfg["pipeline"]["soil"]
 
         friction_force = mass_in_water * friction_cfg["friction_coefficient"]
@@ -162,7 +171,9 @@ class UpheavalBuckling:
         if required_download is None:
             return None, None, "Not evaluated: required_download not given"
         margin = available_download - required_download
-        return required_download, margin, "Pass" if margin >= 0 else "Fail"
+        return required_download, margin, (
+            "Pass" if within_limit(required_download, available_download) else "Fail"
+        )
 
     def get_level_1_analysis(
         self,
@@ -295,9 +306,7 @@ class UpheavalBuckling:
     def get_trench_and_rock_burial_model(self, cfg, df):
         soil_cfg = cfg["pipeline"]["soil"]
         pipe_properties = cfg["pipeline"]["pipe_properties"]
-        mass_in_water_with_internal_fluid = cfg["pipeline"]["system_properties"][
-            "mass"
-        ]["water"]["with_internal_fluid"]
+        mass_in_water_with_internal_fluid = submerged_weight_per_length(cfg)
         friction_angle_of_burial_material = soil_cfg["trench"][
             "friction_angle_of_burial_material"
         ]
@@ -528,7 +537,7 @@ class UpheavalBuckling:
         plot_yml["master_settings"]["groups"]["columns"] = columns
 
         length_in_to_m = 0.0254
-        stress_psi_to_mpa = 0.00689476
+        stress_psi_to_mpa = MPA_PER_PSI
         transform = [
             {"column": "length", "scale": length_in_to_m, "shift": 0},
             {

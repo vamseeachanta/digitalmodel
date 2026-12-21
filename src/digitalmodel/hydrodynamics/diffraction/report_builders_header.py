@@ -196,6 +196,16 @@ def _drop_dead_toc_entries(sections: List[str]) -> List[str]:
     ]
 
 
+def _finite(value) -> bool:
+    """True for a real finite number; NaN or inf is not evaluated (#5438)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and \
+        value == value and value not in (float("inf"), float("-inf"))
+
+
+def _cell(value, fmt: str) -> str:
+    return f"{value:{fmt}}" if _finite(value) else "not evaluated"
+
+
 def _build_executive_summary_html(data: DiffractionReportData) -> str:
     """Build executive summary with key findings and warnings."""
     rows = []
@@ -214,7 +224,9 @@ def _build_executive_summary_html(data: DiffractionReportData) -> str:
     # GM_T
     if data.gm_transverse is not None:
         gmt = data.gm_transverse
-        if gmt <= 0:
+        if not _finite(gmt):
+            gm_status, gm_color = "NOT EVALUATED", "#7f8c8d"
+        elif gmt <= 0:
             gm_status, gm_color = "UNSTABLE", "#e74c3c"
         elif gmt < 1.0:
             gm_status, gm_color = "WARNING", "#f39c12"
@@ -222,7 +234,7 @@ def _build_executive_summary_html(data: DiffractionReportData) -> str:
             gm_status, gm_color = "OK", "#27ae60"
         rows.append(
             f"<tr><td>GM_T (transverse)</td>"
-            f"<td>{gmt:.3f} m</td>"
+            f"<td>{_cell(gmt, '.3f')}{' m' if _finite(gmt) else ''}</td>"
             f"<td style='color:{gm_color};font-weight:bold'>{gm_status}</td></tr>"
         )
 
@@ -245,11 +257,14 @@ def _build_executive_summary_html(data: DiffractionReportData) -> str:
     # Roll damping at resonance
     if data.roll_damping and data.roll_damping.zeta_at_peak is not None:
         zeta = data.roll_damping.zeta_at_peak
-        zeta_status = "LOW" if zeta < 2.0 else "OK"
-        zeta_color = "#f39c12" if zeta < 2.0 else "#27ae60"
+        if not _finite(zeta):
+            zeta_status, zeta_color = "NOT EVALUATED", "#7f8c8d"
+        else:
+            zeta_status = "LOW" if zeta < 2.0 else "OK"
+            zeta_color = "#f39c12" if zeta < 2.0 else "#27ae60"
         rows.append(
             f"<tr><td>Roll Damping at Resonance</td>"
-            f"<td>{zeta:.2f}% critical</td>"
+            f"<td>{_cell(zeta, '.2f')}{'% critical' if _finite(zeta) else ''}</td>"
             f"<td style='color:{zeta_color};font-weight:bold'>{zeta_status}</td></tr>"
         )
 
@@ -270,9 +285,9 @@ def _build_executive_summary_html(data: DiffractionReportData) -> str:
             if pr:
                 peak_rows.append(
                     f"<tr><td>{dof.capitalize()}</td>"
-                    f"<td>{pr.get('amplitude', 0):.4g}</td>"
-                    f"<td>{pr.get('period_s', 0):.2f}</td>"
-                    f"<td>{pr.get('heading_deg', 0):.0f}</td>"
+                    f"<td>{_cell(pr.get('amplitude'), '.4g')}</td>"
+                    f"<td>{_cell(pr.get('period_s'), '.2f')}</td>"
+                    f"<td>{_cell(pr.get('heading_deg'), '.0f')}</td>"
                     f"<td>{pr.get('unit', '-')}</td></tr>"
                 )
         if peak_rows:

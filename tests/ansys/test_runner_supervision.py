@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from digitalmodel.ansys.runner import ANSYSRunConfig, ANSYSRunner, ANSYSRunStatus, run_ansys
+from tests.ansys.mapdl_log_fixture import NORMAL_END
 
 
 def test_single_node_defaults_to_smp(tmp_path, monkeypatch):
@@ -17,7 +18,7 @@ def test_single_node_defaults_to_smp(tmp_path, monkeypatch):
     def simulate(argv, **kwargs):
         assert "-smp" in argv
         assert "-dis" not in argv
-        (Path(kwargs["cwd"]) / "model.out").write_text("completed", encoding="utf-8")
+        (Path(kwargs["cwd"]) / "model.out").write_text(NORMAL_END, encoding="utf-8")
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
     monkeypatch.setattr("digitalmodel.ansys.runner._run_solver_process", simulate)
@@ -34,7 +35,7 @@ def test_explicit_mode_is_preserved(tmp_path, monkeypatch, mode):
     def simulate(argv, **kwargs):
         assert argv.count(mode) == 1
         assert ("-dis" if mode == "-smp" else "-smp") not in argv
-        (Path(kwargs["cwd"]) / "model.out").write_text("completed", encoding="utf-8")
+        (Path(kwargs["cwd"]) / "model.out").write_text(NORMAL_END, encoding="utf-8")
         return SimpleNamespace(returncode=0, stdout="", stderr="")
 
     monkeypatch.setattr("digitalmodel.ansys.runner._run_solver_process", simulate)

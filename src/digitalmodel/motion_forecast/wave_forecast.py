@@ -17,6 +17,7 @@ Two honestly-named horizon functions:
 """
 
 from __future__ import annotations
+import math
 
 from typing import List, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
@@ -102,6 +103,14 @@ def directional_spread(
     headings: np.ndarray, mean_heading: float, s: float
 ) -> np.ndarray:
     """cos-2s directional weights (sum to 1) over the sampled headings."""
+    # #5364: refuse NaN and values with no physical meaning.
+    for v in __import__('numpy').asarray(headings, dtype=float).ravel():
+        if not (math.isfinite(v) and True):
+            raise ValueError(f"headings must be finite, got an element {v}")
+    # s = 0 is the uniform-spreading limit of cos-2s, so zero is accepted.
+    v = float(s)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"s must be finite and >= 0, got {s!r}")
     d = ((np.asarray(headings, float) - mean_heading + 180.0) % 360.0) - 180.0  # [-180,180)
     w = np.cos(np.deg2rad(d) / 2.0) ** (2.0 * s)
     w = np.where(np.abs(d) < 180.0, w, 0.0)
@@ -128,6 +137,26 @@ def synthesize_directional_forecast(
     ``sum_j w_j = 1`` preserves variance. Horizon from ``dpz_horizon`` when an
     ``aperture`` is given, else ``coherence_horizon``.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    # hs = 0 is a calm sea (zero spectrum), so zero is accepted.
+    v = float(hs)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"hs must be finite and >= 0, got {hs!r}")
+    v = float(tp)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"tp must be finite and > 0, got {tp!r}")
+    v = float(gamma)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"gamma must be finite and > 0, got {gamma!r}")
+    v = float(n_dir)
+    if not (math.isfinite(v) and v >= 1 and float(v).is_integer()):
+        raise ValueError(f"n_dir must be a whole number >= 1, got {n_dir!r}")
+    v = float(dir_halfwidth)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"dir_halfwidth must be finite and >= 0, got {dir_halfwidth!r}")
+    v = float(spread_s)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"spread_s must be finite and >= 0, got {spread_s!r}")
     wp = 2.0 * np.pi / tp
     edges = np.linspace(0.4 * wp, 3.2 * wp, n_freq + 1)
     omega = 0.5 * (edges[:-1] + edges[1:])
