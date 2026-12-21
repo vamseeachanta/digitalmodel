@@ -306,27 +306,38 @@ def test_markdown_wrapped_list_items_continue_on_indented_lines():
     assert markdown_to_html("- a\nb").startswith("<p>")
 
 
-@pytest.mark.parametrize("assessment", [False, True])
+PRESENTATIONS = ["standard", "verification", "public", "assessment"]
+
+
+def render_as(spec, presentation):
+    """Render through each template that ``render_html`` can select."""
+    spec.verification_presentation = presentation == "verification"
+    return render_html(spec, public_presentation=presentation == "public",
+                       assessment_presentation=presentation == "assessment")
+
+
+@pytest.mark.parametrize("presentation", PRESENTATIONS)
 @pytest.mark.parametrize("claim", ["status", "approved_by", "revision"])
-def test_approval_requires_evidence_even_after_spec_construction(claim, assessment):
+def test_approval_requires_evidence_even_after_spec_construction(claim, presentation):
     spec = fixture_spec()
     if claim == "revision":
         spec.document.revision_history[0].approved = "Approved"
     else:
         setattr(spec.document, claim, "Approved")
     with pytest.raises(ValueError, match="Independent check"):
-        render_html(spec, assessment_presentation=assessment)
+        render_as(spec, presentation)
 
 
-@pytest.mark.parametrize("assessment", [False, True])
-def test_signoff_links_inputs_and_escapes_evidence(assessment):
+@pytest.mark.parametrize("presentation", PRESENTATIONS)
+def test_signoff_links_inputs_and_escapes_evidence(presentation):
     spec = fixture_spec()
+    spec.verification_presentation = presentation == "verification"
     spec.document.status = "Approved"
     spec.document.input_sources = {"environment.depth_m": "https://example.org/depth"}
     spec.document.ai_assistance = "Tool X reviewed <inputs>"
     spec.document.independent_check = {"method": "Hand check", "result": "Demand < capacity"}
     before = spec.model_dump()
-    html = render_html(spec, assessment_presentation=assessment)
+    html = render_as(spec, presentation)
     assert spec.model_dump() == before
     signoff = html.split("Sign-off</div>", 1)[1].split("</table>", 1)[0]
     for label in ("AI assistance", "Sources", "Independent check"):
@@ -337,9 +348,10 @@ def test_signoff_links_inputs_and_escapes_evidence(assessment):
     assert "Hand check — Demand &lt; capacity" in signoff
 
 
-def test_assessment_signoff_defaults_are_explicit():
+@pytest.mark.parametrize("presentation", ["verification", "public", "assessment"])
+def test_signoff_defaults_are_explicit(presentation):
     spec = fixture_spec()
-    html = render_html(spec, assessment_presentation=True)
+    html = render_as(spec, presentation)
     assert '<td>AI assistance</td><td>not stated</td>' in html
     assert '<td>Independent check</td><td>not established</td>' in html
     assert 'environment.depth_m — not established' in html

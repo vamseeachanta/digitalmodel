@@ -1,0 +1,1 @@
+- The solver cleanup inventory records the reviewed `calculix/fem_chain.py` digest after #5611, so the nightly inventory check passes again (#5109).
