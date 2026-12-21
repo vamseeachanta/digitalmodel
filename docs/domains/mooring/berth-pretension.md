@@ -87,6 +87,10 @@ The rope tables in `src/digitalmodel/data/marine_engineering/aqwa/rope.csv` list
 
 `digitalmodel.subsea.mooring_analysis.berth_geometry` places each body (ship, barge, jetty) from its body-fixed fittings and sweeps water level and draft. A floating body is set by plan position, heading, draft and trim; a fixed body stays at its datum. For each line it returns the chock-to-hook length, the vertical angle (below horizontal at the chock) and the plan angle to the ship's bow direction, and picks the steepest case per line. `Sweep.berth_lines` returns `BerthLine` objects at those cases. Lines between two floating bodies do not change with tide; lines to a fixed body do. OCIMF MEG4 (2018), 3.4.2 takes the vertical angle at the lightest ballasted condition, so include that draft in the sweep.
 
+## Checking each line against its limits
+
+`digitalmodel.subsea.mooring_analysis.berth_limits.check_lines` takes the lines, the tension of each and a `Limits` object, and returns one row per line: tension, utilisation of the line (tension over fraction × line MBL), utilisation of the winch brake (tension over brake holding load, a fraction of the ship design MBL), the ratio of brake holding load to line MBL (must stay below 1.0 so the brake renders before the line parts), the vertical angle with its utilisation and cos(angle), and the governing check. Every limit is a `Limit(value, source)` with no default; a limit left out gives `not evaluated`. `MEG4_EXAMPLE_LIMITS` holds the values of tables 3 and 4 above for a user who has checked them against the book. The clause for the line limit by material is not confirmed from the book.
+
 ## Next improvements
 
 - Line weight and sag, and friction where a line bends round the hull.
