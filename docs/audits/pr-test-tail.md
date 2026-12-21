@@ -1,30 +1,40 @@
 # Selected PR tests on the slowest changes
 
-The same 13 test files took **89.87 s before and 25.89 s after** on Python 3.12.15.
-This is a local comparison. A new hosted p95 needs another sample after merge.
+The 13 focused files took **1,722.22 s on main and 908.85 s on the branch**.
+All 21 checks moved to the nightly suite passed separately in 110.11 s.
+A repeatable speedup is **not established**. Disk contention varied during
+the replay. On main, two isolated imports and three Git fixture cases hit
+the 60 s limit. On the branch, the combined import check, offline test
+collection and full-history Git fixture reached that limit. The two
+import cases passed on retry. The Git fixture timed out again.
 
-On the 1,846-file first group selected by #5445, four workers took **202.75 s
-before and 169.72 s after**. This is a single paired run. The first group
-alone still exceeds the two-minute target. The source import audit
-took about 13 s in both runs.
+The four-worker replay took **2,364.73 s on main and 3,877.03 s on the branch**.
+Both exceeded the 120 s target. The source import audit timed out in both.
+Of the 50 distinct cases affected by timeouts, 19 timed out on both revisions,
+six only on main and 25 only on the branch. A separate run of those 50 on
+the final branch passed 15 and timed out on 35. The failures and setup
+errors in Table 1 were all timeouts.
 
-| First group | Passed | Skipped | Expected failures | Failed |
-| --- | ---: | ---: | ---: | ---: |
-| Before | 53,080 | 585 | 90 | 5 |
-| After | 53,066 | 585 | 90 | 5 |
+| Selection | pytest (s) | Passed | Skipped | Expected failures | Failed | Setup errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 13 files on main | 1,722.22 | 437 | 11 | 0 | 5 | 0 |
+| 13 files on the branch | 908.85 | 425 | 11 | 0 | 3 | 0 |
+| Nightly checks | 110.11 | 21 | 0 | 0 | 0 | 0 |
+| 1,846 files on main | 2,364.73 | 53,079 | 593 | 90 | 25 | 0 |
+| 1,846 files on the branch | 3,877.03 | 53,046 | 593 | 90 | 43 | 1 |
 
-Table 1. Outcomes for the same first group on four workers.
+Table 1. Local Python 3.12.16 runs. The four-worker comparison uses
+`194058488` and `9473e9b33`. The final 13-file comparison uses `24d653026`
+and `0c0403068`, including the later workflow and pipe register changes.
+The nightly checks ran at `b4a125498`, before the converter fixture fix.
+Sharing the spec path across a module hid a missing file in the converter
+suite. After limiting sharing to the read-only conversion tests, all 177
+converter tests passed, including the required-file check.
 
-Both runs failed three forkserver cases in test_pack_gates.py because the
-sandbox denied the socket bind. Both also timed out on two cases in
-test_file_monitor.py. The restart case timed out both times, the observer
-case only before and the startup case only after. These tests were unchanged.
-
-The 13 focused files had 429 passes and 11 skips before the change.
-Afterwards, 415 passed and 11 skipped on the PR path. The 21 cases marked
-slow all passed in 31.57 s in a separate run. Comparing the combined JUnit
-names, outcomes and skip reasons accounted for all 440 original cases and
-seven new passes. No gate selection rule or timeout changed.
+The combined focused and nightly JUnit records account for all 453 cases
+on main. Both comparisons moved the same 21 cases to nightly and added
+seven checks. Skip reasons stayed the same.
+The hosted p95 after this change is not established. It needs a new sample.
 
 ## Hosted runs
 
@@ -53,47 +63,56 @@ The broadest folder is the source unit with the most mapped tests before filteri
 
 ## Paired replay
 
-Both versions used checkout `70d517225` and the same changes from each merged
-commit's first parent. Selection used the current mapping. For #5445 that produced
-1,846 first-group files, compared with 1,825 on the original runner.
-The historical jobs identify the expensive selections. Local pytest durations
-identify which tests and fixtures are still expensive on this checkout.
+The file lists were frozen at `f07a8de6e`, before #5527 changed selection
+and ordering. Each historical change uses its first parent as the base.
+For #5445 this selected 1,846 files in the first group, compared with
+1,825 on the hosted runner. The focused runs use path order.
 
-| Test file | Before (s) | After (s) | Source of the reduction |
+| Test file | Main (s) | Branch (s) | What the PR checks |
 | --- | ---: | ---: | --- |
-| test_wave_period_4954.py | 19.303 | 4.027 | Existing fast YAML reader for the committed models |
-| test_licensed_import_boundary.py | 16.452 | 6.210 | One interpreter for the offline group, individual clean interpreters nightly |
-| test_database_register.py | 11.745 | 1.870 | Reuse parsed YAML and Python literals by content |
-| test_extract_property_inventory.py | 7.981 | 0.002 | Count properties in two small files, scan the full library nightly |
-| test_rigid_jumper.py | 5.388 | 2.069 | Read stored tables, reconstruct exports and generate the deep case nightly |
-| test_ci_triggers.py | 5.286 | 2.547 | Copy parsed workflows, checking edits and isolation |
-| test_monopile_checks.py | 5.189 | 0.460 | Check the stored pile, repeat the sizing run nightly |
-| test_platform_screen.py | 5.049 | 2.313 | Keep the live base case, run the sensitivity sweep nightly |
-| test_spec_conversions.py | 4.347 | 2.244 | One output and report per conversion for read-only checks |
-| test_cylinder_canary.py | 2.888 | 1.650 | Reuse immutable deck bytes with fresh bundles and ledgers |
-| test_resource_basis.py | 2.371 | 0.368 | Check stored years and spread, rerun both wind cases nightly |
-| test_spec_upgrader.py | 1.520 | 0.088 | Parse each read-only model once per module |
-| test_cylinder_canary_boundaries.py | 0.090 | 0.042 | Shares the canary fixture |
+| test_cylinder_canary.py | 596.251 | 272.292 | Reuse immutable deck bytes with fresh bundles and ledgers |
+| test_ci_triggers.py | 288.046 | 166.017 | Copy parsed workflows, checking edits and isolation |
+| test_licensed_import_boundary.py | 262.368 | 136.604 | One interpreter for the offline group, individual clean interpreters nightly |
+| test_database_register.py | 157.631 | 52.607 | Reuse parsed YAML and Python literals by content |
+| test_wave_period_4954.py | 42.236 | 8.286 | Existing fast YAML reader for the committed models |
+| test_extract_property_inventory.py | 36.124 | 0.006 | Count properties in two small files, scan the full library nightly |
+| test_rigid_jumper.py | 33.732 | 16.125 | Read stored tables, reconstruct exports and generate the deep case nightly |
+| test_platform_screen.py | 25.998 | 8.242 | Keep the live base case, run the sensitivity sweep nightly |
+| test_monopile_checks.py | 21.403 | 2.475 | Check the stored pile, repeat the sizing run nightly |
+| test_spec_conversions.py | 12.739 | 6.822 | One output and report per conversion for read-only checks |
+| test_resource_basis.py | 8.686 | 2.608 | Check stored years and spread, rerun both wind cases nightly |
+| test_cylinder_canary_boundaries.py | 4.728 | 3.477 | Shares the canary fixture |
+| test_spec_upgrader.py | 4.365 | 0.255 | Parse each read-only model once per module |
 
-Table 3. Summed JUnit case times in the serial comparison, including setup.
-The same focused run contributed 12 files for #5437 (75.86 to 22.02 s),
-11 for #5442 (59.41 to 15.81 s), 13 for #5445 (87.61 to 23.89 s) and
-six for #5456 (32.04 to 11.04 s). These overlapping sums exclude collection.
+Table 3. Summed JUnit case durations include setup, teardown and time spent
+in cases that timed out. Collection added 198.38 s on main and 228.06 s
+on the branch and is excluded from these sums.
 
-The largest fixture costs came from the monopile `result` (4.66 s) and wind
-`pair` (1.79 s), now exercised nightly. Platform `result` fell from 3.12 to
-0.51 s and jumper `tables` from 1.02 to 0.01 s. The cached canary decks reduced
-summed `protocol` setup from 1.30 to 0.13 s in test_cylinder_canary.py.
-The 28 model reads used by the wave and upgrade checks matched the previous parser.
+| Historical change | Focused files in first group | Main (s) | Branch (s) |
+| --- | ---: | ---: | ---: |
+| #5437 | 12 | 1,336.68 | 623.21 |
+| #5442 | 11 | 1,074.31 | 486.60 |
+| #5445 | 13 | 1,494.31 | 675.82 |
+| #5456 | 6 | 919.43 | 425.70 |
+
+Table 4. Overlapping subsets of the serial run. The four rows cannot be added.
+
+Platform `result` setup took 11.52 s on main and 1.98 s on the branch.
+Jumper `tables` setup took 3.77 s on main and 0.03 s on the branch.
+In test_cylinder_canary.py, `protocol` setup took 14.32 s on main and 6.05 s on the branch.
+The monopile `result` and wind `pair` took 17.76 s and 7.04 s respectively
+on main. The nightly checks now run these fixtures.
+The wave and upgrade checks gave identical results with both YAML readers
+for all 28 model reads.
 
 ## Reproduction
 
-Freeze the selection before applying the patch. Repeat the pytest commands
-on the same checkout with and without the patch. Use a warm Python 3.12 test
-environment with one BLAS thread per worker. The measurements also used a
-local pytest hook to time fixture setup and collection in both runs. For the focused comparison,
-use the files from Table 3 in path order and omit the worker flags. Run them
-again with `-m slow` to exercise the deferred checks.
+Generate the saved lists at `f07a8de6e`. For the other rows of Table 4,
+substitute the merged commit from Table 2. Keep the list unchanged across
+each pair. Use an existing Python 3.12 test environment with the project
+CLI entry points available. The local runs used a temporary launcher
+for the `mooring-analysis` entry point declared in `pyproject.toml`.
+Write a separate JUnit file for each run.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
@@ -106,3 +125,9 @@ python -m pytest -q -p no:randomly -p no:sugar -m 'not slow' --timeout=60 \
   --durations=50 -n 4 --dist loadfile --junitxml="$TMPDIR/results.xml" \
   $(cat "$TMPDIR/group.txt")
 ```
+
+For the focused run, supply the 13 files in Table 3 in path order and omit
+`-n 4 --dist loadfile`. Change the marker to `-m slow` for the nightly run.
+A local pytest hook timed fixture setup and collection on both revisions.
+The direct pytest replay uses the slow marker alone. The final PR gate
+also applies the nightly budget to individual cases.
