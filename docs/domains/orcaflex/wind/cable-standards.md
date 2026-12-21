@@ -18,15 +18,14 @@ citation metadata was consulted; no document content.
 
 Access record:
 
-- 2026-12-21: both publisher product pages opened directly; edition and scope metadata agree with the table. No standard text consulted.
-
 - 2026-11-05: both product pages read directly (issue #3286, closed PR #3877).
 - 2026-12-19: the same two URLs re-checked. A direct request from the
   working environment was refused by its network policy (`www.dnv.com` not
   allowed), so the check used the publisher's pages as indexed by a web
   search restricted to `dnv.com`. The edition and scope above agree with
-  the 2026-11-05 reading. A direct re-read of both pages is recommended
-  before release.
+  the 2026-11-05 reading.
+- 2026-12-21: Both publisher pages were opened directly. The edition and
+  scope metadata agree with the table. No standard text was consulted.
 
 The ST-0359 page does not state static or dynamic service. Naming it as the
 wind-farm cable reference does not establish dynamic applicability or
@@ -64,10 +63,10 @@ scope, the ST-0359 wind-cable reference, and an explicit `to verify` status.
 Each corresponding entry in `atlases/historical-provenance.json` links that
 sidecar. Raw manifest readers still see historical labels; consult the
 sidecar for corrected citation metadata. No automatic overlay is applied.
-The frozen `mooring_design.py` docstring still names RP-0360. Its companion
-module emits ST-0359 (2025-12); the docstring correction remains to verify
-when the screening record can be regenerated and its source digest re-pinned.
-The local regeneration attempt was blocked by unavailable `matplotlib`.
+
+The `mooring_design.py` docstring now identifies ST-0359 (2025-12) as the
+wind-farm cable scope reference. [Mooring screening revision R11](../../mooring/screening/README.md)
+records the new source digest. All five static line solutions are unchanged.
 
 ## What is not established
 

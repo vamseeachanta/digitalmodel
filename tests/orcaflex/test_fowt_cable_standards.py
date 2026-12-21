@@ -10,12 +10,13 @@ https://www.dnv.com/energy/standards-guidelines/dnv-st-0359-subsea-power-cables-
 No MBR value, factor or clause is established by those pages.
 """
 
-from pathlib import Path
 import hashlib
 import json
+from pathlib import Path
 
 import pytest
 
+from digitalmodel.orcaflex import mooring_design
 from digitalmodel.orcaflex.mooring_design_fowt import (
     DynamicCableConfig,
     check_watch_circle_vs_cable,
@@ -45,6 +46,8 @@ def test_dynamic_wind_cable_cites_wind_power_standard_scope(tmp_path):
     citation = result.citations[0]
     assert citation.code_id == "DNV-ST-0359"
     assert citation.revision == "2025-12"
+    assert f"{citation.code_id} ({citation.revision})" in mooring_design.__doc__
+    assert "DNV-RP-0360" not in mooring_design.__doc__
     assert citation.wiki_path == wiki_path
     assert citation.section == "Scope (public product page)"
     assert "not established" in citation.note
