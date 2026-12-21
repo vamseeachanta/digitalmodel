@@ -1,0 +1,53 @@
+name: PR docs and atlas inputs
+
+# Neither workflow provides a required status. Match the full merge diff against
+# the input registries instead of listing hundreds of source paths in YAML.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-docs-atlas-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  paths:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs: ${{ steps.select.outputs.docs }}
+      atlas: ${{ steps.select.outputs.atlas }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          sparse-checkout: |
+            scripts/ci
+            docs/registry
+            src/digitalmodel/parametric
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          cache-suffix: pr-docs-atlas
+          prune-cache: false
+      - id: select
+        run: uv run --no-project --with pyyaml==6.0.2 python scripts/ci/pr_workflows.py
+
+  docs:
+    name: Build API Docs
+    needs: paths
+    if: needs.paths.outputs.docs == 'true'
+    uses: ./.github/workflows/docs.yml
+
+  atlas:
+    name: Parametric atlas drift
+    needs: paths
+    if: needs.paths.outputs.atlas == 'true'
+    uses: ./.github/workflows/parametric-atlas-drift.yml

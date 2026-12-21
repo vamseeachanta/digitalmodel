@@ -33,6 +33,7 @@ def test_changed_source_selects_the_workflow_and_atlas_that_read_it(tmp_path):
     runs = fast_gate.recorded_runs([CHAIN], root=root)
     assert runs["nodes"] == [f"{fast_gate.WORKFLOW_TEST}[fpso-mooring-full]",
                              f"{fast_gate.ATLAS_STATUS_TEST}[fpso-mooring-full]"]
+    assert runs["atlases"] == ["fpso-mooring-full"]
     assert runs["sampled"] is None
     assert "1 registered workflows, 1 atlases and 0 page generators" in runs["reasons"][CHAIN]
     assert fast_gate.recorded_runs(["README.md"], root=root)["nodes"] == []
@@ -159,3 +160,35 @@ def test_publication_check_survives_time_filter(change, expected):
     paths = fast_gate.publication_tests([change], [])
     paths.update(node.partition("::")[0] for node in fast_gate.pinned_nodes([change])["nodes"])
     assert expected in {Path(path).name for path in paths}
+
+
+@pytest.mark.parametrize("paths,docs,atlas", [
+    (["changelog.d/change.md", "docs/audits/results.md", "tests/other/test_example.py",
+      "src/digitalmodel/tug/bollard_pull.py"], False, False),
+    (["docs/api/index.md"], True, False),
+    (["mkdocs.yml"], True, False),
+    (["docs/domains/diffraction/g4-evidence.html"], True, False),
+    (["examples/workflows/fpso-mooring-atlas-query/input.yml"], False, True),
+    (["config/markdown-link-check.json"], True, False),
+    (["docs/registry/module-routing.yaml"], True, False),
+    (["src/digitalmodel/new_domain/__init__.py"], True, False),
+    (["src/digitalmodel/engine.py"], True, False),
+    ([COORDINATOR], True, False),
+    (["examples/workflows/pipeline-ffs-assessment/assumptions.yml"], True, False),
+    (["tests/drilling_riser/fixtures/example.yml"], True, False),
+    (["atlases/drilling_riser_operability/default.txt"], True, True),
+    (["atlases/code_check/default.txt"], False, True),
+    (["tests/parametric/test_refresh.py"], False, True),
+    (["src/digitalmodel/parametric/query.py"], True, True),
+    (["examples/workflows/mooring-fatigue/input.yml"], False, True),
+    (["docs/registry/workflows.yaml"], True, True),
+    ([".github/workflows/docs.yml"], True, False),
+    ([".github/workflows/parametric-atlas-drift.yml"], False, True),
+    (["uv.lock"], True, True),
+    (["pyproject.toml"], True, True),
+    (["tests/other/file.py"] * 301 + [SHOWCASE, "atlases/code_check/default.txt"], True, True),
+])
+def test_optional_pr_workflows_follow_their_inputs(paths, docs, atlas):
+    from pr_workflows import select
+
+    assert select(paths) == {"docs": docs, "atlas": atlas}

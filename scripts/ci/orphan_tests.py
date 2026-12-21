@@ -24,13 +24,15 @@ OPAQUE_STEPS = {
     # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
-    "docs": "5b00ce3382ecdcd0ce3f",
+    "docs": "21422580722acd91e85c",
     "full-matrix-sweep": "ecba2456c4eaea406800",
     "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
     # Calls docs.yml for validation before the strict build and deployment.
-    "pages": "02923b59caf42e8d3677",
-    # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
-    "parametric-atlas-drift": "711d4125ea579886a2ea",
+    "pages": "2d0edd785ce9382860c3",
+    # Both jobs run on pushes, nightly and on PRs selected by pr-docs-atlas.
+    "parametric-atlas-drift": "49fdf7a74e0d41775e7a",
+    # Reads the PR diff and calls docs and atlas workflows, audited separately.
+    "pr-docs-atlas": "cf05d64e6968494eec23",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
     "pr-fast": "83510436dd44bc47c512",

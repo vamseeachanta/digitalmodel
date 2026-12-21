@@ -620,7 +620,7 @@ def test_parametric_tests_have_a_hosted_job():
     )
     job = workflow["jobs"]["parametric-tests"]
     assert job["runs-on"] == "ubuntu-latest"
-    # No condition: the workflow runs on main pushes and manual dispatch only.
+    # Run both jobs whenever the caller selects the atlas workflow.
     assert "if" not in job
     checkout = job["steps"][0]
     assert checkout["uses"] == "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"

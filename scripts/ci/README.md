@@ -6,6 +6,67 @@ A local five-path selection benchmark found the same nine matches in 0.26 second
 
 Run `python3.12 scripts/ci/main_health.py` with GitHub CLI access. The command prints one JSON record. Exit 0 requires successful push workflows at the current main commit and a successful scheduled run started within 36 hours. This allows 12 hours for scheduling delays. Exit 1 includes incomplete checks and lookup errors. Both normal and `--dry-run` modes are read-only. The log lists test identifiers found in failed job logs, which can be incomplete after a timeout or log expiry. The nightly commit may differ from the current commit.
 
+## Docs and atlas PR filters
+
+At `f07a8de6e`, neither workflow ran on PRs. The filters restore 34 of 100
+possible runs if all 50 PRs are ready. They leave 27 PRs with neither check.
+With the 18 drafts still waiting, 12 docs and 11 atlas runs qualify.
+
+| Workflow | Supplied p50 | Main PR policy | Filtered if ready | All 50 without filters | Filtered estimate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Build API Docs | 127 s | 0 | 20 | 6,350 s | 2,540 s |
+| Parametric atlas drift | 158 s | 0 | 14 | 7,900 s | 2,212 s |
+
+The estimates sum one median per selected workflow. The 9,498 s difference
+is relative to running both on every PR. The increase over main is 4,752 s.
+These sums exclude the selector, queueing and overlap. Hosted elapsed time
+after the change is unknown.
+
+The replay used the same 769 changed paths from the 50 most recently created
+PRs through #5522, including stacked PRs. GitHub file counts matched each
+list after pagination. For each head, compare the triggers at `f07a8de6e`
+with `pr_workflows.select(paths)` using the recorded inputs in this checkout.
+The selector compares the merge with its first parent and includes both
+sides of renames. The live main ruleset required only `Domain test aggregate`
+and `Run Quality Gates` on 20 December 2026. Neither depends on these calls.
+
+<details>
+<summary>PR numbers and head commits grouped by path match</summary>
+
+**Both (11)**
+
+```text
+5522@22f1af418 5521@549c3cf7a 5515@ae5703edd 5504@87bda4143 5499@33fa05ec6
+5496@1a8060565 5493@f90e78260 5491@f47315f14 5487@3e31b67c0 5486@6cc5fb9ce
+5473@5fa63b86b
+```
+
+**Docs only (9)**
+
+```text
+5518@1006f2d4f 5516@97f6c5e7e 5511@cbad3f40e 5506@2739ab7f3 5503@9a662ea0d
+5502@59d4a8176 5480@794b24c27 5459@c6ccd113f 5458@d3bcbcf9f
+```
+
+**Atlas only (3)**
+
+```text
+5481@b47624b36 5471@b1c65931e 5462@2e7fce554
+```
+
+**Neither (27)**
+
+```text
+5520@06ca1d1c6 5519@02203c646 5517@82404f916 5514@a325e9946 5513@1ce68b0b6
+5512@bbcc38728 5510@68a5dca35 5507@2640a57dd 5505@1c5e88d44 5501@05cbb3d17
+5500@3177f9d78 5498@6b5edf72e 5497@ab0505c49 5495@b474cfe97 5494@d1def9a31
+5492@425287640 5490@99f48d38a 5485@e284e503e 5479@88c2b57ea 5478@6a5ddbffa
+5477@6fe5a0612 5476@364a2ac9f 5475@7378b6e51 5474@bc4cf3e68 5469@a99f5a217
+5468@b04da65f4 5460@95d3e681e
+```
+
+</details>
+
 ## Pull request timing on the same changes
 
 The CI change took 129.5 s locally, close to the 120 s target. The broader

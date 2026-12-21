@@ -72,10 +72,10 @@ def test_docs_workflow_covers_structure_and_domain_docs_with_routing_tests():
     assert caller["jobs"]["validate"]["uses"] == "./.github/workflows/docs.yml"
     assert caller["jobs"]["build"]["needs"] == "validate"
     assert "workflow_call" in config["on"]
-    # Pull requests no longer build the docs (owner decision, 17 Dec 2026).
+    assert caller["on"]["push"] == {"branches": ["main"]}
+    assert caller["jobs"]["validate"]["with"]["pages_build"] == "true"
+    assert workflow("pr-docs-atlas.yml")["jobs"]["docs"]["uses"] == "./.github/workflows/docs.yml"
     assert "pull_request" not in config["on"]
-    for event in ("push",):
-        assert {"docs/standards/**", "docs/domains/**"} <= set(caller["on"][event]["paths"])
     steps = config["jobs"]["docs"]["steps"]
     validations = [step for step in steps
                    if "tests/docs/test_digitalmodel_routing_contract.py" in step.get("run", "")]
@@ -102,7 +102,4 @@ def test_docs_workflow_checks_structure_standard_links():
     assert "docs/standards/repo-structure.md" in step["run"]
     assert "if" not in step
     assert step.get("continue-on-error", "false") == "false"
-    for event in ("push",):
-        assert {"tests/repo_structure/**", "config/markdown-link-check.json"} <= set(
-            caller["on"][event]["paths"]
-        )
+    assert caller["on"]["push"] == {"branches": ["main"]}

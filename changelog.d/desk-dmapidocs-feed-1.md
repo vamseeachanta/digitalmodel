@@ -1,0 +1,1 @@
+- CI runs the API docs build and parametric atlas checks on ready pull requests that change their inputs, on every main push and nightly. Pages still publishes only on matching pushes or manual dispatch.
