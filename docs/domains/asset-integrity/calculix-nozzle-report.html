@@ -42,6 +42,11 @@ code { overflow-wrap: anywhere }
   #appendix h3 { margin-top: .65em }
   #appendix p { margin: .35em 0 }
   .scroll { overflow: visible }
+  .component { margin-top: .4em }
+  .component img { max-height: 53mm }
+  article:first-child { font-size: 9pt; line-height: 1.22 }
+  article:first-child h3 { margin-top: .6em }
+  figure { break-inside: avoid }
 }
 </style>
 </head>
@@ -56,6 +61,10 @@ meet the 1% mesh convergence target.</strong> The sharp corner is singular. Its 
 Local membrane plus bending uses <strong>79.8%</strong> of the illustrative limit
 (143.557 / 180 MPa), the highest of the four elastic checks. The mesh study uses a separate line at the junction.</p>
 
+<figure class="component">
+<img src="nozzle-component.svg" alt="Dimensioned longitudinal section and plan of the shell and centred nozzle, with internal pressure and separate torque about the nozzle axis.">
+<figcaption>Figure 1. Component geometry from the model inputs. Full component shown; the analysis uses a quarter.</figcaption>
+</figure>
 <h3>Sensitivity to mesh</h3>
 <p>At the nozzle outside radius, membrane plus bending has the larger grid convergence index
 (GCI). The edge maximum rose another 28.2% on the last refinement.</p>
@@ -73,11 +82,11 @@ Local membrane plus bending uses <strong>79.8%</strong> of the illustrative limi
 <div class="pair">
 <figure>
 <img src="nozzle-pressure.svg" alt="As spacing falls from 2.5 to 0.3125 mm, the edge maximum rises from 146.677 to 278.531 MPa while both wall stresses level off.">
-<figcaption>Figure 1. The edge peak keeps rising. The wall average and first moment remain finite.</figcaption>
+<figcaption>Figure 2. The edge peak keeps rising. The wall average and first moment remain finite.</figcaption>
 </figure>
 <figure>
 <img src="nozzle-torsion.svg" alt="Ring shear approaches the 6.366 MPa nominal value. Local shear stays lower on all four meshes.">
-<figcaption>Figure 2. The ring integrates shear around the nozzle. The local mean samples one azimuth.</figcaption>
+<figcaption>Figure 3. The ring integrates shear around the nozzle. The local mean samples one azimuth.</figcaption>
 </figure>
 </div>
 <h3>Torque transfer</h3>
@@ -138,6 +147,11 @@ bending terms. The range combines pressure and thermal stresses at the same face
 face von Mises stress. Code classification of this line is not established.</p>
 
 <h3>Local refinement</h3>
+<!-- saved-mesh:start -->
+<p><strong>Mesh schematic pending:</strong> the saved nozzle node and element files
+are not included in this checkout. The developed Gmsh geometry is not a substitute
+for the wrapped analysis mesh. A mesh plot has not been fabricated.</p>
+<!-- saved-mesh:end -->
 <p>Starting with four layers, each split halves the radial and vertical intervals at the edge.
 Angular and remote in-plane divisions stay fixed. For the last three meshes, observed order
 p = log₂(Δprevious / Δlast). For positive p, the
@@ -159,7 +173,13 @@ Rounding stresses before division can change the last digit.</p>
 <a href="calculix-nozzle-vessel.md">Saved results and solver commands</a> ·
 <a href="https://github.com/vamseeachanta/digitalmodel/pull/5505">#5505</a> ·
 <a href="https://github.com/vamseeachanta/digitalmodel/pull/5519">#5519</a><br>
-Regenerate both figures from the saved tables with <code>python3.12 examples/calculix/nozzle_figures.py</code>.
+Regenerate the convergence figures from the saved tables with <code>python3.12 examples/calculix/nozzle_figures.py</code>.
+<br>Regenerate the component with <code>python3.12 examples/calculix/nozzle_schematics.py</code>.
+The same script accepts <code>--mesh-decks</code> followed by four saved wrapped
+<code>vessel.inp</code> files in coarse-to-fine order. It plots boundary edges through
+midside nodes, a quarter overview and four junction section zooms, and checks
+brick counts and corner spacings against the saved convergence table.
+
 </footer>
 </article>
 </main>
