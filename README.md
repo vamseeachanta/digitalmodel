@@ -473,6 +473,12 @@ flowchart LR
   subgraph g_installation["installation"]
     p57["docs/api/installation/installation-forecast.html<br/>external input or non-reproducible copy"]
     p57 --> pages
+    p60["docs/api/installation/inspection-uncertainty.html<br/>registered generator"]
+    p60 --> pages
+    sp60["scripts/capabilities/build_inspection_uncertainty.py<br/>direct calculation import not established"]
+    sp60 --> p60
+    ip60_0["scripts/capabilities/inspection_uncertainty.html.template<br/>registered input"]
+    ip60_0 --> sp60
     p37["docs/api/installation/installation-heading-explorer.html<br/>registered generator"]
     p37 --> pages
     sp37["scripts/capabilities/build_installation_heading_explorer.py<br/>direct calculation import not established"]
