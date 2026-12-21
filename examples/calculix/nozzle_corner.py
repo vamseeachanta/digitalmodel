@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from digitalmodel.solvers.calculix.stress_linearization import equivalent
-from digitalmodel.verification import grid_convergence
+from digitalmodel.fea.mesh_machine.nozzle_study import corner_convergence as convergence
 from examples.calculix.nozzle_vessel import (
     Vessel,
     mesh,
@@ -16,26 +16,6 @@ from examples.calculix.nozzle_vessel import (
     solve,
     stress_tensors,
 )
-
-
-def convergence(h, values):
-    """Signed order on the last three halvings, with GCI only for decay."""
-    sizes = np.asarray(h[-3:])
-    if (
-        len(h) != len(values)
-        or len(sizes) != 3
-        or not np.all(sizes > 0)
-        or not np.allclose(sizes[:-1], 2 * sizes[1:])
-    ):
-        raise ValueError("Expected three successive mesh sizes with ratio two")
-    coarse, fine = np.diff(values[-3:])
-    if coarse * fine <= 0:
-        return None, None, None
-    p = np.log2(coarse / fine)
-    if p <= 0:
-        return p, None, None
-    study = grid_convergence(sizes[::-1], values[-3:][::-1])
-    return study.p, study.gci_fine_pct, study.f_ext
 
 
 def pressure_metrics(v, xyz, result):
