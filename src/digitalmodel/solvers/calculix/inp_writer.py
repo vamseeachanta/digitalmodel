@@ -419,9 +419,13 @@ class INPWriter:
             if not solid_ids:
                 return []
             return [{"elset": "EALL", "material": self._materials[0]["name"]}]
+        # CalculiX set names are case-insensitive: case variants form one set.
+        folded = {}
+        for name, ids in groups.items():
+            folded.setdefault(name.upper(), set()).update(ids)
         assigned = set()
         for section in self._solid_sections:
-            ids = groups.get(section["elset"], set())
+            ids = folded.get(section["elset"].upper(), set())
             if not ids or not ids <= solid_ids or assigned & ids:
                 raise ValueError("Solid section requires a nonempty, disjoint solid-only set")
             if section["material"] not in materials:

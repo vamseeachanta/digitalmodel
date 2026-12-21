@@ -132,3 +132,15 @@ def test_single_material_default_is_unchanged(tmp_path):
     writer.add_material("STEEL", 210000.0, 0.3)
     text = writer.write(tmp_path / "deck.inp").read_text()
     assert "*SOLID SECTION, ELSET=EALL, MATERIAL=STEEL" in text
+
+
+def test_case_variant_set_names_are_one_set(tmp_path):
+    # CalculiX reads CORE and core as one set {0, 1}, so both sections overlap.
+    writer = INPWriter(np.zeros((5, 3)), TWO_TETS)
+    writer.add_material("STEEL", 210000.0, 0.3)
+    writer.add_material("ALU", 70000.0, 0.33)
+    writer.add_element_set("CORE", [0])
+    writer.add_element_set("core", [1])
+    writer.add_solid_section("CORE", "STEEL")
+    writer.add_solid_section("core", "ALU")
+    assert_not_written(writer, tmp_path, "disjoint")
