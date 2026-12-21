@@ -180,5 +180,48 @@
         }
       }
     }
-  ]
+  ],
+  "_sheet_references": {
+    "PLV-002": {
+      "name": "DB30",
+      "operator": "McDermott",
+      "source": {
+        "title": "Offshore worldwide pipelay survey",
+        "date": "2013-11",
+        "row": 22,
+        "url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
+      },
+      "general": {
+        "loa_m": 128.016,
+        "beam_m": 48.1584,
+        "displacement_te": null
+      },
+      "pipelay_system": {
+        "method": "S-lay",
+        "tensioner": {
+          "installed_count": 2,
+          "capacity_te": 249.5,
+          "_note": "The sheet gives 550 kips total for both installed tensioners."
+        },
+        "stinger": {
+          "length_m": null,
+          "adjustable_angle_range_deg": null
+        },
+        "pipe_capacity": {
+          "min_diameter_in": 4,
+          "max_diameter_in": 60,
+          "min_diameter_m": 0.1016,
+          "max_diameter_m": 1.524
+        },
+        "water_depth_range": {
+          "min_m": 6.096,
+          "max_m": null
+        },
+        "typical_lay_rate": {
+          "min_km_per_day": null,
+          "max_km_per_day": null
+        }
+      }
+    }
+  }
 }
