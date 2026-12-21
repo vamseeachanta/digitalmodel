@@ -131,8 +131,6 @@ def test_spud_stiffness_by_hand(res):
 
 def test_stiffness_matrix_matches_a_small_static_offset(ex):
     """Cross-check berth_stiffness against berth_static: a small load moves the ship by K^-1 F."""
-    from dataclasses import replace
-
     import numpy as np
 
     from digitalmodel.subsea.mooring_analysis.berth_static import ExternalLoad, solve_berth
@@ -143,20 +141,20 @@ def test_stiffness_matrix_matches_a_small_static_offset(ex):
     # Balanced pretension and fender deflection hold the ship at its design position.
     assert max(map(abs, base.initial_imbalance)) < 1e-3
     assert max(abs(base.surge_m), abs(base.sway_m)) < 1e-6
-    # The solver's law is T = EA (L - L0) / L0, so its axial stiffness is EA / L0 = (EA / L)(1 + strain at
-    # pretension); berth_stiffness takes EA / L. Use the solver's value.
-    lines = [replace(s, stiffness_kn_per_m=ln.law.points[1][1] / math.dist(ln.fairlead, ln.bitt)
-                     * (1 + ln.law.strain(ln.pretension_kn)))
-             for s, ln in zip(m.stiff_lines, m.solver_lines)]
-    k = berth_stiffness(lines, m.stiff_fenders).matrix.copy()
-    # The solver keeps each fender where it stands on the berth while the ship surges, so the fender preload R0
-    # shifts its moment arm: dM/du = +R0 per fender. berth_stiffness leaves out the moving contact point (its
-    # docstring says so); add the term to compare like with like.
-    k[2, 0] -= sum(f.curve[1][1] / f.curve[1][0] * f.initial_deflection_m for f in m.solver_fenders)
+    # Both modules take the line's tangent stiffness EA / L0 at the pretension and a frictionless fender whose
+    # reaction is normal to the ship's side, so the matrix needs no correction. Central differences of +-load cancel
+    # the second-order terms, so what is left is round-off and the solver tolerance.
+    k = berth_stiffness(m.stiff_lines, m.stiff_fenders, ship_side_y_m=ex.SIDE_Y_M).matrix
     for load in ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 10.0]):
-        moved = solve_berth(m.solver_lines, m.solver_fenders, ExternalLoad(*load), ship_side_y_m=ex.SIDE_Y_M)
-        dq = np.array([moved.surge_m, moved.sway_m, math.radians(moved.yaw_deg)])
-        assert dq == pytest.approx(np.linalg.solve(k, load), rel=0.005, abs=1e-9)
+        out = []
+        for sign in (1.0, -1.0):
+            moved = solve_berth(m.solver_lines, m.solver_fenders, ExternalLoad(*(sign * np.array(load))),
+                                ship_side_y_m=ex.SIDE_Y_M)
+            out.append(np.array([moved.surge_m, moved.sway_m, math.radians(moved.yaw_deg)]))
+        dq = (out[0] - out[1]) / 2
+        assert dq == pytest.approx(np.linalg.solve(k, load), rel=1e-6, abs=1e-12)
+    # The linearised matrix is symmetric: the fender preload couples surge and yaw both ways.
+    np.testing.assert_allclose(k, k.T, rtol=0, atol=1e-9 * abs(k).max())
 
 
 def test_report_has_one_summary_page_sign_off_and_appendix(ex, res):
