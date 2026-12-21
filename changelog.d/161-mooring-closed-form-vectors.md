@@ -1,0 +1,1 @@
+- #161: ten closed-form mooring vectors (Faltinsen 1990 grounded catenary: suspended length, span, top tension and angle, horizontal tension from top tension, geometric horizontal stiffness, lift-off limit) run against the mooring catenary engine; the mooring and riser domain reaches 15 literature vectors.

@@ -133,12 +133,20 @@ def _parse(inputs: dict[str, Any]) -> tuple[float, list[Line], np.ndarray, float
         raise ValueError("load.magnitude must not be negative")
     heading = math.radians(_number(inputs["load"]["heading_deg"], "load.heading_deg"))
     load = magnitude * np.array([math.cos(heading), math.sin(heading)])
-    hull_points = inputs.get("hull_points") or []
+    hull_points = inputs.get("hull_points", [])
+    if not isinstance(hull_points, list):
+        raise ValueError("hull_points must be a list")
+    point_names = set()
     for k, hp in enumerate(hull_points):
         _require(hp, HULL_POINT_REQUIRED, f"hull_points[{k}]")
         refuse_unknown_keys(f"hull_points[{k}]", hp, HULL_POINT_REQUIRED)
+        if not isinstance(hp["name"], str) or hp["name"] in point_names:
+            raise ValueError("hull_points: names must be unique strings")
+        point_names.add(hp["name"])
         if not (isinstance(hp["point"], (list, tuple)) and len(hp["point"]) == 3):
             raise ValueError(f"hull_points[{k}]: point must be [x, y, z]")
+        for value in hp["point"]:
+            _number(value, f"hull_points[{k}].point")
     return depth, lines, load, heading, hull_points
 
 

@@ -550,19 +550,80 @@ def test_a_data_file_a_record_pins_is_not_skipped(select_for, monkeypatch):
     assert set(fast_gate.REGISTER_NODES) <= set(result["workflow_nodes"])
 
 
-def test_pr_uses_domains_that_read_the_changed_module(tmp_path, monkeypatch):
-    # Two files share a source unit. Only the first has a reader in the marine domain.
+@pytest.mark.integration
+def test_budget_defers_only_exact_cases_and_nightly_runs_them(tmp_path, monkeypatch):
+    import xml.etree.ElementTree as ET
+    from scripts.ci import measure_test_budget as test_budget
+
+    (tmp_path / "pytest.ini").write_text("[pytest]\nmarkers = security\n", encoding="utf-8")
+    module = tmp_path / "test_cases.py"
+    module.write_text("""import pytest
+@pytest.mark.parametrize('key', ['a', 'aa'])
+def test_one(key):
+    assert key
+def test_one_more():
+    pass
+@pytest.mark.security
+def test_security():
+    pass
+""", encoding="utf-8")
+    marker = tmp_path / "slow.txt"
+    sample = tmp_path / "sample.xml"
+    sample.write_text("""<testsuite>
+        <testcase classname="test_cases" name="test_one[a]" time="2.123"/>
+        <testcase classname="test_cases" name="test_one[aa]" time="2"/>
+        <testcase classname="test_cases" name="test_security" time="25"/>
+    </testsuite>""", encoding="utf-8")
+    test_budget.main([str(sample), "--out", str(marker)])
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"selected": [str(module)], "shards": []}), encoding="utf-8")
+    junit = tmp_path / "results.xml"
+    args = ["run", "--enforce", "--selection", str(selection), "--junit", str(junit),
+            "--out", str(tmp_path / "result.json"), "--budget-marker", str(marker)]
+    assert fast_gate.main(args) == 0
+    assert {case.get("name") for case in ET.parse(junit).iter("testcase")} == {
+        "test_one[aa]", "test_one_more", "test_security"}
+    note = summary.read_text(encoding="utf-8")
+    assert "test_cases.py::test_one[a] (unit 2.123 s > 2 s)" in note
+    assert "test_security" not in note
+    # A run without the PR marker filter keeps every case, including the deferred one.
+    assert fast_gate.main([*args, "--markers", ""]) == 0
+    assert len(list(ET.parse(junit).iter("testcase"))) == 4
+    assert summary.read_text(encoding="utf-8") == note
+
+
+@pytest.mark.parametrize("group", [{"nodes": True}, {"whole": True}])
+def test_budget_never_filters_explicit_nodes_or_contracts(tmp_path, monkeypatch, group):
+    calls = []
+    monkeypatch.setattr(fast_gate.subprocess, "run",
+                        lambda command, **kw: calls.append(command) or fast_gate.subprocess.CompletedProcess(command, 0))
+    marker = tmp_path / "slow.txt"
+    marker.write_text("# unit 3 s > 2 s\ntests/test_a.py::test_run\n", encoding="utf-8")
+    tests = ["tests/test_a.py::test_run" if group.get("nodes") else "tests/test_a.py"]
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"selected": tests, "shards": [],
+                                     "groups": [dict(group, tests=tests, extras=["test"], serial=False)]}), encoding="utf-8")
+    assert fast_gate.main(["run", "--selection", str(selection), "--junit", str(tmp_path / "j.xml"),
+                           "--out", str(tmp_path / "r.json"), "--budget-marker", str(marker)]) == 0
+    assert "--budget-marker" not in calls[0]
+
+
+def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, monkeypatch):
     package = tmp_path / "src/digitalmodel/subsea"
     package.mkdir(parents=True)
     for filename, code in {
         "__init__.py": "", "joint.py": "LENGTH = 2", "other.py": "HEIGHT = 3",
-        "adapter.py": "from .joint import LENGTH",
+        "adapter.py": "from .joint import LENGTH", "unread.py": "WIDTH = 4",
     }.items():
         (package / filename).write_text(code)
     files = {
         "tests/subsea/test_joint.py": "from digitalmodel.subsea.joint import LENGTH",
         "tests/subsea/test_other.py": "from digitalmodel.subsea.other import HEIGHT",
         "tests/marine/test_adapter.py": "from digitalmodel.subsea import adapter",
+        "tests/subsea/test_indirect.py": "from tests.helpers import LENGTH",
+        "tests/marine/local/test_fixture.py": "def test_fixture(): pass",
         "tests/audit/test_paths.py": 'REVIEWED = "src/digitalmodel/subsea/other.py"',
         "tests/extra/test_other.py": "from digitalmodel.subsea import other",
     }
@@ -570,6 +631,8 @@ def test_pr_uses_domains_that_read_the_changed_module(tmp_path, monkeypatch):
         path = tmp_path / name
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text(code)
+    (tmp_path / "tests/helpers.py").write_text("from digitalmodel.subsea.joint import LENGTH")
+    (tmp_path / "tests/marine/local/conftest.py").write_text("from digitalmodel.subsea import joint")
     shards = {name: ([f for f in files if f.startswith(f"tests/{name}/")], ["test"])
               for name in ("subsea", "marine", "extra", "audit")}
     monkeypatch.setattr(generate_owners, "shard_tests", lambda root: shards)
@@ -577,12 +640,23 @@ def test_pr_uses_domains_that_read_the_changed_module(tmp_path, monkeypatch):
     other = "src/digitalmodel/subsea/other.py"
     unknown = "src/digitalmodel/subsea/new.py"
     init = "src/digitalmodel/subsea/__init__.py"
-    owners, _ = fast_gate.read_owners(tmp_path, ["README.md", "./" + joint, other, unknown, init])
+    unread = "src/digitalmodel/subsea/unread.py"
+    changed = ["README.md", "./" + joint, other, unknown, init, unread]
+    owners, _ = fast_gate.read_owners(tmp_path, changed)
     result = fast_gate.select([joint], owners, [], tmp_path, pr=True)
     assert result["shards"] == ["audit", "marine", "subsea"]
-    assert result["selected"] == sorted(set(files) - {"tests/extra/test_other.py"})
+    assert result["selected"] == [
+        "tests/audit/test_paths.py",
+        "tests/marine/local/test_fixture.py",
+        "tests/marine/test_adapter.py",
+        "tests/subsea/test_indirect.py",
+        "tests/subsea/test_joint.py",
+    ]
     assert fast_gate.select([other], owners, [], tmp_path, pr=True)["shards"] == ["audit", "extra", "subsea"]
-    for changed in ([joint, other], [joint, "tests/extra/test_other.py"], [unknown], [init]):
+    for test in ("tests/subsea/test_other.py", "tests/extra/test_other.py"):
+        assert fast_gate.select([joint, test], owners, [], tmp_path, pr=True)["selected"] == sorted(
+            [*result["selected"], test])
+    for changed in ([joint, other], [unknown], [init], [unread]):
         assert fast_gate.select(changed, owners, [], tmp_path, pr=True)["selected"] == sorted(files)
     assert fast_gate.select([joint], owners, [], tmp_path)["selected"] == sorted(files)
 

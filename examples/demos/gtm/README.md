@@ -149,6 +149,22 @@ PYTHONPATH=examples/demos/gtm:src uv run python \
     examples/demos/gtm/demo_04_shallow_water_pipelay.py
 ```
 
+#### DB30 barge reference
+
+McDermott's DB30 had **249.5 tonnes-force** of installed S-lay tension capacity
+in the [Offshore survey, November 2013, row 22](https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf).
+The two tensioners together provide 550 kips × 0.45359237 tf/kip = 249.4758035 tf,
+rounded to one decimal place. No optional capacity is included.
+
+The `_sheet_references` entry for `PLV-002` in [the demo catalogue](data/pipelay_vessels.json)
+maps that sheet to the demo fields. Length and beam convert from 420 ft and
+158 ft using 0.3048 m/ft. The pipe range is 4–60 in and the minimum water
+depth is 20 ft (6.096 m). The maximum operating depth is **not established**.
+The survey calls for case-by-case assessment and lists experience separately.
+Displacement, stinger length, angle range and lay rate are **not established**.
+The sweep uses the illustrative 250 te barge in `vessels` and makes no
+operating decision for DB30.
+
 ---
 
 ### Demo 5: Deepwater Rigid Jumper Installation

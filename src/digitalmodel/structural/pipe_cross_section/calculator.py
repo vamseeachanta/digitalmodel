@@ -9,7 +9,8 @@ Provides PipeCrossSection class for calculating:
 - Layer geometry (ID, OD, thickness)
 - Weight in air per meter
 - Buoyancy and submerged weight
-- Section properties (area, moment of inertia)
+- Steel section properties (area, second moment of area, elastic and
+  plastic section moduli, radius of gyration); coatings carry no stiffness
 
 Compatible with DNV-ST-F101, API 5L, and ISO 21809 standards.
 
@@ -81,8 +82,51 @@ class PipeCrossSection:
     layers: List[PipeLayer] = field(default_factory=list, init=False)
 
     def __post_init__(self):
-        """Build layers after initialization."""
+        """Validate the inputs, then build the layers."""
+        self._validate_inputs()
         self._build_layers()
+
+    def _validate_inputs(self):
+        """Reject geometry and densities that have no physical cross-section.
+
+        A wall thicker than the radius gave a negative bore and, because the
+        annulus area squares the radii, a positive but meaningless mass.
+        A wall of exactly half the diameter is a solid bar and is accepted.
+        """
+        def finite(name, value):
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite, got {value!r}")
+
+        for name in (
+            "steel_od_mm", "steel_wt_mm", "lpp_thickness_mm",
+            "concrete_thickness_mm", "steel_density", "lpp_density",
+            "concrete_density", "seawater_density", "internal_fluid_density",
+        ):
+            finite(name, getattr(self, name))
+        if self.steel_od_mm <= 0:
+            raise ValueError(f"steel_od_mm must be positive, got {self.steel_od_mm}")
+        if not 0 < self.steel_wt_mm <= self.steel_od_mm / 2:
+            raise ValueError(
+                "steel_wt_mm must be positive and at most half of steel_od_mm, "
+                f"got wall {self.steel_wt_mm} mm for OD {self.steel_od_mm} mm"
+            )
+        for name in ("lpp_thickness_mm", "concrete_thickness_mm"):
+            if getattr(self, name) < 0:
+                raise ValueError(f"{name} must not be negative, got {getattr(self, name)}")
+        if self.steel_density <= 0:
+            raise ValueError(f"steel_density must be positive, got {self.steel_density}")
+        for thickness, density in (
+            ("lpp_thickness_mm", "lpp_density"),
+            ("concrete_thickness_mm", "concrete_density"),
+        ):
+            if getattr(self, thickness) > 0 and getattr(self, density) <= 0:
+                raise ValueError(
+                    f"{density} must be positive when {thickness} is positive, "
+                    f"got {getattr(self, density)}"
+                )
+        for name in ("seawater_density", "internal_fluid_density"):
+            if getattr(self, name) < 0:
+                raise ValueError(f"{name} must not be negative, got {getattr(self, name)}")
 
     @classmethod
     def from_config(cls, config: PipeCrossSectionConfig) -> "PipeCrossSection":
@@ -188,6 +232,54 @@ class PipeCrossSection:
     def outer_diameter_inch(self) -> float:
         """Overall outer diameter in inches."""
         return mm_to_inch(self.outer_diameter_mm)
+
+    @property
+    def steel_area_m2(self) -> float:
+        """Steel wall area, pi (D^2 - d^2) / 4 (m^2)."""
+        return self.steel_layer.cross_sectional_area_m2
+
+    @property
+    def steel_second_moment_m4(self) -> float:
+        """Second moment of area of the steel wall about a diameter (m^4).
+
+        I = pi (D^4 - d^4) / 64. Coating layers are excluded.
+        """
+        d_o = self.steel_od_mm / 1000
+        d_i = self.inner_diameter_mm / 1000
+        return math.pi * (d_o**4 - d_i**4) / 64
+
+    @property
+    def steel_polar_moment_m4(self) -> float:
+        """Polar second moment of area of the steel wall, J = 2 I (m^4)."""
+        return 2 * self.steel_second_moment_m4
+
+    @property
+    def steel_elastic_section_modulus_m3(self) -> float:
+        """Elastic section modulus of the steel wall, 2 I / D (m^3)."""
+        return 2 * self.steel_second_moment_m4 / (self.steel_od_mm / 1000)
+
+    @property
+    def steel_plastic_section_modulus_m3(self) -> float:
+        """Plastic section modulus of the steel wall, (D^3 - d^3) / 6 (m^3)."""
+        d_o = self.steel_od_mm / 1000
+        d_i = self.inner_diameter_mm / 1000
+        return (d_o**3 - d_i**3) / 6
+
+    @property
+    def steel_radius_of_gyration_m(self) -> float:
+        """Radius of gyration of the steel wall, sqrt(I / A) (m)."""
+        return math.sqrt(self.steel_second_moment_m4 / self.steel_area_m2)
+
+    def get_section_properties(self) -> Dict[str, float]:
+        """Unrounded steel-only section properties in SI units."""
+        return {
+            "steel_area_m2": self.steel_area_m2,
+            "steel_second_moment_m4": self.steel_second_moment_m4,
+            "steel_polar_moment_m4": self.steel_polar_moment_m4,
+            "steel_elastic_section_modulus_m3": self.steel_elastic_section_modulus_m3,
+            "steel_plastic_section_modulus_m3": self.steel_plastic_section_modulus_m3,
+            "steel_radius_of_gyration_m": self.steel_radius_of_gyration_m,
+        }
 
     @property
     def total_weight_in_air_kg_m(self) -> float:

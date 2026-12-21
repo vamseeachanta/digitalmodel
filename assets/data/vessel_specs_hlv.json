@@ -386,6 +386,26 @@
     "dp_notation_source": null
   },
   {
+    "vessel_name": "Wind Orca",
+    "owner": "Cadeler",
+    "crane_capacity_tonnes": 1600,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 4300,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+    "retrieved_utc": "2026-12-21T06:35:08.795027+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "owner": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "crane_capacity_tonnes": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "crane_capacity_basis": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "deck_area_m2": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "dp_class": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
     "vessel_name": "Wind Pace",
     "owner": "Cadeler",
     "crane_capacity_tonnes": 2600,

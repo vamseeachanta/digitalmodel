@@ -9,8 +9,8 @@ The required PR check uses ``select --pr`` followed by ``run --enforce``.
 
             * a changed test file selects itself;
             * a change under a source unit selects the test files that import
-              the unit. On a PR, keep the domains with a reader of the
-              changed module. With no exact match keep the whole unit;
+              the unit. On a PR, keep the tests that read the changed module
+              and the unit's path audits. With no exact match keep the whole unit;
             * any other path, and a source path with no unit in the file, falls
               back to every test file of the domains the detector gives it
               (``scripts/ci/detect_touched_domains.py``), which for source is the
@@ -100,7 +100,7 @@ BROWSER_TESTS = "tests/report_pack/"
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
-PR_MARKERS = "not slow"  # tests over 5 s run nightly only
+PR_MARKERS = "not slow"  # existing slow marks remain independent of the nightly budget
 PR_TIMEOUT_SECONDS = 60  # per test; a hung test fails instead of holding the runner
 NAMED_MAX = 5  # a file name more test files share is too common to select by
 
@@ -330,16 +330,16 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
             if unit is None:
                 domain_fallback(path, "source path with no unit in OWNERS.toml")
             else:
-                found = expand(sources[unit]["tests"], universe)
                 readers = owners.get("module_readers", {}).get(path) if pr else None
-                reason = f"source unit {unit}"
                 if readers:
-                    # Keep the unit's tests in every affected domain, including
-                    # indirect importers. Other changes contribute their own
-                    # selections independently. Smoke and contracts come later.
-                    affected = [name for name, tests in shards.items() if readers & tests]
-                    found.intersection_update(set().union(*(shards[name] for name in affected)))
-                    reason += f" in {', '.join(affected)}"
+                    # The fresh index already includes indirect imports and
+                    # folder audits. Sibling modules share a domain but need
+                    # their own readers only when they also change.
+                    found = readers
+                    reason = f"module readers and path audits in {unit}"
+                else:
+                    found = expand(sources[unit]["tests"], universe)
+                    reason = f"source unit {unit}"
                 selected.update(found)
                 reasons[path] = f"{reason}: {len(found)} test files"
         else:
@@ -718,7 +718,21 @@ def command_run(args: argparse.Namespace) -> int:
         label = f"{', '.join(group['extras'])}{' (isolated)' if group['serial'] else ''}"
         print(f"fast gate: {len(group['tests'])} test files with extras {label}", flush=True)
         began = time.monotonic()
-        code = subprocess.run(pytest_command(group, junit, args.workers, args.uv_with, args.markers, args.timeout), cwd=ROOT).returncode
+        command = pytest_command(group, junit, args.workers, args.uv_with, args.markers, args.timeout)
+        note = junit.with_suffix(".nightly.txt")
+        use_budget = (args.markers == PR_MARKERS and not group.get("whole") and not group.get("nodes")
+                      and args.budget_marker.is_file())
+        if use_budget:
+            note.unlink(missing_ok=True)
+            command += ["-p", "scripts.ci.budget_plugin", "--budget-marker", str(args.budget_marker.resolve()),
+                        "--budget-note", str(note.resolve())]
+        code = subprocess.run(command, cwd=ROOT).returncode
+        if use_budget and note.exists():
+            message = "Moved to the nightly run for exceeding the test budget\n\n" + note.read_text(encoding="utf-8")
+            print(message, flush=True)
+            if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                with open(summary, "a", encoding="utf-8") as stream:
+                    stream.write(message + "\n")
         runs.append({"extras": group["extras"], "serial": group["serial"], "selected_count": len(group["tests"]),
                      "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
         for key, value in junit_counts(junit).items():
@@ -857,6 +871,8 @@ def main(argv: list[str] | None = None) -> int:
     runner.add_argument("--selection", type=Path, required=True)
     runner.add_argument("--junit", type=Path, required=True)
     runner.add_argument("--out", type=Path, required=True)
+    runner.add_argument("--budget-marker", type=Path, default=ROOT / "tests/.slow-tests.txt",
+                        help="exact node IDs from the latest nightly measurements")
     runner.add_argument("--workers", default="", help="pytest-xdist worker count, e.g. logical")
     runner.add_argument("--uv-with", default="",
                         help="run each group through uv with its extras and this extra requirement")
