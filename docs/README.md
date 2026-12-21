@@ -1,6 +1,8 @@
 # digitalmodel documentation
 
-Start here to find the code, tests and docs for a change. The operator map gives the module, source folder, tests and docs for every package; the routing registry holds the same data for scripts.
+Start with the [mission](../.claude/product/mission.md) and the [road map](../ROADMAP.md).
+Use the [calculation guide](vision/CALCULATIONS-VISION.md) to show what changes
+the decision in a project report, article or public MCP answer.
 
 ## Routing surfaces
 
@@ -75,3 +77,4 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 | [Wall-thickness code-check module analysis](reports/modules/structural_analysis/index.html) | Public `structural/analysis` check API inventory, synthetic DNV-ST-F101 and API RP 1111 pressure checks against hand arithmetic, open findings and `NOT_EVALUATED` limits |
 | [River currents module analysis](reports/modules/river_currents/index.html) | Public `hydrodynamics/river_currents` API inventory, profile, bank, extreme and towing values against hand calculations, review fixes F1 to F3 and `NOT_EVALUATED` validation limits |
 | [Offshore container module report](reports/modules/offshore_container/index.html) | Public `structural/offshore_container` API inventory, DNVGL-ST-E271 offshore-lift screen worked by hand, single pad eye fix (F1), open findings F2 to F7 and `NOT_EVALUATED` certification limits |
+| [Pipe cross-section module report](reports/modules/pipe_cross_section/index.html) | Public `structural/pipe_cross_section` API inventory, steel section properties and coated-pipe buoyancy worked by hand and by independent integration, input-validation fix (F1), section properties added (F2), open findings F3 to F6 and `NOT_EVALUATED` code-check limits |

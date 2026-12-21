@@ -14,7 +14,7 @@ Heave excitation per unit wave amplitude, linear Airy wave of heading ``beta``:
   (``e^{kz}`` in deep water). Where a member stands on another the shared face cancels, so
   only wetted faces remain. The plane-wave phase is averaged over each face: ``2 J1(kR)/(kR)``
   for a circle, ``sinc`` in x and y for a rectangle.
-* Diffraction (inertia) correction: ``-a33 omega^2 P(z_c)`` with the heave added mass ``a33``
+* Diffraction (inertia) correction: ``-a33 omega^2 sinh(k(z_c+h))/sinh(kh)`` with the heave added mass ``a33``
   of each submerged member (no top face at the waterline) at its centre height ``z_c``. The
   added mass is either given (total, shared among the submerged members in proportion to
   their plan area) or from a sourced 2D coefficient for a rectangular pontoon section,
@@ -42,12 +42,13 @@ replacement for a diffraction analysis.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Mapping, Optional, Sequence
 
 import numpy as np
 from scipy.special import j1
 
+from ..common.workflow_inputs import refuse_unknown_keys
 from ..hydrodynamics.diffraction.long_wave_limits import wavenumber
 
 G = 9.80665
@@ -58,7 +59,7 @@ COMPARE_LIMIT = 0.20  # #5465: refuse the RAO above 20 % difference in COMPARE_B
 DEFAULT_PERIODS_S = tuple(float(t) for t in np.arange(5.0, 30.0 + 1e-9, 0.5))
 
 METHOD = ("Froude-Krylov pressure on the wetted horizontal faces (finite-depth Airy wave, plane-"
-          "wave phase averaged over each face) minus a33 omega^2 P(z_c) on the submerged "
+          "wave phase averaged over each face) minus a33 omega^2 sinh(k(z_c+h))/sinh(kh) on the submerged "
           "members; z/zeta = F / (C - (M+A) omega^2 + i omega B), C = rho g A_w, "
           "T_n = 2 pi sqrt((M+A)/C).")
 SOURCE = ("Linear wave theory with Froude-Krylov integration and a strip added-mass correction; "
@@ -67,8 +68,9 @@ LIMITS = (
     "Feasibility estimate, not a diffraction analysis; uncoupled rigid-body heave.",
     "Long-crested regular waves; added mass constant with frequency.",
     "Damping B is an input; without it no RAO is given within 15 % of the natural period.",
-    "A reference diffraction RAO that differs by more than 20 % between 13 and 17 s refuses "
-    "the RAO; the natural and cancellation periods are still given.",
+    "The in-phase cancellation search covers periods from 3 to 60 s.",
+    "A supplied reference must span 13 to 17 s. A difference above 20 % at a reference, "
+    "requested, whole-second, natural or cancellation period in that band refuses the RAO.",
 )
 
 
@@ -154,8 +156,14 @@ class HeaveInput:
         if len(set(names)) != len(names):
             raise ValueError("member names must be unique: the added mass is shared by name")
         _num("mass_t", self.mass_t)
+        _num("rho_t_m3", self.rho_t_m3)
+        _num("gravity_m_s2", self.gravity_m_s2)
+        _num("heading_deg", self.heading_deg, positive=False)
         if not (self.water_depth_m > 0.0):
             raise ValueError("water_depth_m must be positive (math.inf for deep water)")
+        for member in self.members:
+            if member.z_bottom_m < -self.water_depth_m:
+                raise ValueError(f"water_depth_m places member {member.name!r} below the seabed")
         if self.damping_kn_s_m is not None:
             _num("damping_kn_s_m", self.damping_kn_s_m, allow_zero=True)
         given, coef = self.added_mass_t is not None, self.pontoon_added_mass_coefficient is not None
@@ -166,7 +174,7 @@ class HeaveInput:
             _num("added_mass_t", self.added_mass_t, allow_zero=True)
         else:
             _num("pontoon_added_mass_coefficient", self.pontoon_added_mass_coefficient)
-            if not self.coefficient_source:
+            if not isinstance(self.coefficient_source, str) or not self.coefficient_source.strip():
                 raise ValueError("missing input: coefficient_source (the source of the pontoon "
                                  "added-mass coefficient)")
             if any(m.diameter_m is not None for m in self.submerged()):
@@ -186,6 +194,7 @@ class HeaveInput:
 
     @classmethod
     def from_dict(cls, data: Mapping) -> "HeaveInput":
+        refuse_unknown_keys("heave", data, (f.name for f in fields(cls)))
         for name in ("members", "mass_t"):
             if data.get(name) is None:
                 raise ValueError(f"missing input: {name}")
@@ -243,6 +252,13 @@ def _depth_factor(k: float, z: float, h: float) -> float:
     return math.exp(k * z) * (1.0 + math.exp(-2.0 * k * (z + h))) / (1.0 + math.exp(-2.0 * k * h))
 
 
+def _vertical_motion_factor(k: float, z: float, h: float) -> float:
+    """sinh(k(z+h))/sinh(kh), zero at the bed. Scale out exp(kh) before dividing."""
+    if math.isinf(h):
+        return math.exp(k * z)
+    return math.exp(k * z) * math.expm1(-2 * k * (z + h)) / math.expm1(-2 * k * h)
+
+
 def _member_added_mass(inp: HeaveInput) -> dict[str, float]:
     sub = inp.submerged()
     if inp.added_mass_t is not None:
@@ -275,12 +291,15 @@ def heave_force_per_amplitude(inp: HeaveInput, omega: float, *, plan_phase: bool
         if not m.pierces_surface:
             force -= rho_g * m.area_m2 * _depth_factor(k, m.z_top_m, inp.water_depth_m) * phase
             zc = 0.5 * (m.z_bottom_m + m.z_top_m)
-            force -= a33[m.name] * omega ** 2 * _depth_factor(k, zc, inp.water_depth_m) * phase
+            force -= a33[m.name] * omega ** 2 * _vertical_motion_factor(k, zc, inp.water_depth_m) * phase
     return force
 
 
 def _cancellation(inp: HeaveInput, lo_s: float = 3.0, hi_s: float = 60.0) -> Optional[float]:
     """Longest period below ``hi_s`` at which the in-phase column and pontoon forces cancel."""
+    if not inp.submerged():
+        return None  # Only upward bottom-face forces.
+
     def force(t: float) -> float:
         return heave_force_per_amplitude(inp, 2 * math.pi / t, plan_phase=False).real
 
@@ -288,18 +307,28 @@ def _cancellation(inp: HeaveInput, lo_s: float = 3.0, hi_s: float = 60.0) -> Opt
     previous_t, previous_f = periods[0], force(periods[0])
     for t in periods[1:]:
         f = force(t)
-        if previous_f * f <= 0.0:
+        # The product of two tiny positive pressures can underflow to zero.
+        if (previous_f < 0) != (f < 0):
             a, b, fa = t, previous_t, f
             for _ in range(80):
                 m = 0.5 * (a + b)
                 fm = force(m)
-                if fa * fm <= 0.0:
+                if (fa < 0) != (fm < 0):
                     b = m
                 else:
                     a, fa = m, fm
             return float(0.5 * (a + b))
         previous_t, previous_f = t, f
     return None
+
+
+def _response(inp, t, tn, stiffness, total_mass) -> Optional[float]:
+    damping = inp.damping_kn_s_m or 0.0
+    if not damping and (1 - RESONANCE_BAND) * tn <= t <= (1 + RESONANCE_BAND) * tn:
+        return None
+    w = 2 * math.pi / t
+    return abs(heave_force_per_amplitude(inp, w)
+               / complex(stiffness - total_mass * w * w, w * damping))
 
 
 def heave_screen(inp: HeaveInput, periods_s: Sequence[float] = DEFAULT_PERIODS_S,
@@ -315,69 +344,67 @@ def heave_screen(inp: HeaveInput, periods_s: Sequence[float] = DEFAULT_PERIODS_S
     tn = 2 * math.pi * math.sqrt(total_mass / stiffness)
     tc = _cancellation(inp)
     notes = []
-    raos: list[Optional[float]] = []
-    for t in periods_s:
-        t = _num("period", t)
-        if inp.damping_kn_s_m is None and abs(t - tn) <= RESONANCE_BAND * tn:
-            raos.append(None)
-            continue
-        w = 2 * math.pi / t
-        b = inp.damping_kn_s_m or 0.0
-        raos.append(abs(heave_force_per_amplitude(inp, w)
-                        / complex(stiffness - total_mass * w * w, w * b)))
-    if inp.damping_kn_s_m is None:
+    periods = tuple(_num("period", t) for t in periods_s)
+    raos = tuple(_response(inp, t, tn, stiffness, total_mass) for t in periods)
+    if not inp.damping_kn_s_m:
         notes.append(f"no damping given: no RAO within 15 % of the natural period {tn:.2f} s")
     if inp.added_mass_t is None:
         notes.append(f"pontoon added-mass coefficient {inp.pontoon_added_mass_coefficient} from: "
                      f"{inp.coefficient_source}")
     comparison, refused = None, None
     if reference is not None:
-        comparison = _compare(inp, reference, tn, tc, stiffness, total_mass)
+        comparison = _compare(inp, reference, tn, tc, stiffness, total_mass, periods)
         if not comparison.band_periods_s:
             refused = (f"the reference does not cover {COMPARE_BAND_S[0]:g} to "
                        f"{COMPARE_BAND_S[1]:g} s; the RAO is refused, the natural and cancellation "
                        "periods stand")
+        elif not math.isfinite(comparison.band_max_difference):
+            refused = ("the relative difference is not established at one or more periods "
+                       "between 13 and 17 s (missing response or zero reference), the RAO is refused")
         elif comparison.band_max_difference > COMPARE_LIMIT:
             refused = (f"the estimate differs from the reference by {comparison.band_max_difference:.0%} "
                        f"between {COMPARE_BAND_S[0]:g} and {COMPARE_BAND_S[1]:g} s (limit 20 %); "
                        "the RAO is refused, the natural and cancellation periods stand")
     return HeaveResult(
         waterplane_area_m2=aw, stiffness_kn_m=stiffness, added_mass_t=added, natural_period_s=tn,
-        cancellation_period_s=tc, periods_s=tuple(float(t) for t in periods_s),
-        rao_m_m=None if refused else tuple(raos), comparison=comparison, refused=refused,
+        cancellation_period_s=tc, periods_s=periods,
+        rao_m_m=None if refused else raos, comparison=comparison, refused=refused,
         notes=tuple(notes))
 
 
-def _compare(inp, reference, tn, tc, stiffness, total_mass) -> Comparison:
-    ref_t = np.asarray(reference["periods_s"], float)
-    ref_r = np.asarray(reference["rao_m_m"], float)
+def _compare(inp, reference, tn, tc, stiffness, total_mass, periods) -> Comparison:
+    ref_t = np.asarray(reference.get("periods_s"), float)
+    ref_r = np.asarray(reference.get("rao_m_m"), float)
+    if (ref_t.ndim != 1 or not ref_t.size or not np.all(np.isfinite(ref_t))
+            or np.any(ref_t <= 0) or len(np.unique(ref_t)) != len(ref_t)):
+        raise ValueError("reference periods_s must be a nonempty vector of distinct positive finite periods")
+    if ref_r.shape != ref_t.shape or not np.all(np.isfinite(ref_r)) or np.any(ref_r < 0):
+        raise ValueError("reference rao_m_m needs one finite non-negative amplitude per period")
     order = np.argsort(ref_t)
     ref_t, ref_r = ref_t[order], ref_r[order]
-
-    def estimate(t: float) -> Optional[float]:
-        if inp.damping_kn_s_m is None and abs(t - tn) <= RESONANCE_BAND * tn:
-            return None
-        w = 2 * math.pi / t
-        return abs(heave_force_per_amplitude(inp, w)
-                   / complex(stiffness - total_mass * w * w, w * (inp.damping_kn_s_m or 0.0)))
 
     def ref_at(t: Optional[float]) -> Optional[float]:
         if t is None or not ref_t[0] <= t <= ref_t[-1]:
             return None
         return float(np.interp(t, ref_t, ref_r))
 
-    band = [float(t) for t in ref_t if COMPARE_BAND_S[0] <= t <= COMPARE_BAND_S[1]]
-    if not band and ref_t[0] <= COMPARE_BAND_S[0] and ref_t[-1] >= COMPARE_BAND_S[1]:
-        band = [float(t) for t in np.arange(COMPARE_BAND_S[0], COMPARE_BAND_S[1] + 1e-9, 1.0)]
-    est = [estimate(float(t)) for t in band]
-    diffs = [math.inf if e is None else abs(e - r) / r
-             for e, r in zip(est, (ref_at(float(t)) for t in band))]
+    lo, hi = COMPARE_BAND_S
+    band = []
+    if ref_t[0] <= lo and ref_t[-1] >= hi:
+        # Keep the 1 s grid even with sparse in-band samples. Include each
+        # requested period and the two characteristic periods inside the band.
+        samples = (*ref_t, *periods, *np.arange(lo, hi + 1, 1), tn, tc)
+        band = sorted({float(t) for t in samples if t is not None and lo <= t <= hi})
+    est = [_response(inp, t, tn, stiffness, total_mass) for t in band]
+    refs = tuple(ref_at(t) for t in band)
+    diffs = [0.0 if e == r else math.inf if e is None or r == 0 else abs(e - r) / r
+             for e, r in zip(est, refs)]
     return Comparison(
         cancellation_reference=ref_at(tc), band_periods_s=tuple(float(t) for t in band),
         band_estimate=tuple(math.nan if e is None else e for e in est),
-        band_reference=tuple(ref_at(float(t)) for t in band),
+        band_reference=refs,
         band_max_difference=max(diffs) if diffs else math.inf,
-        resonance_reference=ref_at(tn), resonance_estimate=estimate(tn))
+        resonance_reference=ref_at(tn), resonance_estimate=_response(inp, tn, tn, stiffness, total_mass))
 
 
 # Invented proportions for the example; not a real unit. Ring pontoon 72 x 72 m, 12 m wide,

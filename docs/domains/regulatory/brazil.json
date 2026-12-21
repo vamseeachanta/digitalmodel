@@ -1,0 +1,45 @@
+{
+  "jurisdiction": "brazil",
+  "location": "not established",
+  "assessment_date": "not established",
+  "numerical_result": "not established",
+  "records": [
+    {
+      "id": "sgss",
+      "source_url": "https://www.gov.br/anp/pt-br/assuntos/exploracao-e-producao-de-oleo-e-gas/seguranca-operacional/arq/regulamento_tecnico-sgss.pdf",
+      "supporting_urls": [
+        "https://pesquisa.in.gov.br/imprensa/servlet/INPDFViewer?captchafield=firstAccess&data=13%2F10%2F2015&jornal=1&pagina=52",
+        "https://www.gov.br/anp/pt-br/assuntos/exploracao-e-producao-de-oleo-e-gas/seguranca-operacional/gerenciamento-de-seguranca-operacional-de-sistemas-submarinos-sgss"
+      ],
+      "provision": "Resolução ANP 41/2015, arts 1 and 10, Diário Oficial da União, section 1, p 52. SGSS annex 3.1.1(a)–(b), 3.2.1, 20.2.1–2 and 20.14.2(a).",
+      "authority": "Agência Nacional do Petróleo, Gás Natural e Biocombustíveis (ANP)",
+      "asset_scope": "Brazilian offshore production gathering and export systems. Design of new subsea pipelines, extensions and modifications requiring design reassessment.",
+      "cited_code": "not established",
+      "edition": "not established",
+      "effective_date": "2015-10-13",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "Article 10 ties commencement to publication. The operator identifies a principal design standard and justifies how other standards fill gaps. Check the design file and transitional provisions for existing systems.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "sgso-consultation",
+      "source_url": "https://www.gov.br/anp/pt-br/assuntos/consultas-e-audiencias-publicas/consulta-audiencia-publica/2026/arquivos/cp-ap-21-2026/minuta_resolucao_sgso_cp_21-2026.pdf/%40%40download/file",
+      "supporting_urls": [
+        "https://www.gov.br/anp/pt-br/assuntos/consultas-e-audiencias-publicas/consulta-audiencia-publica/2026"
+      ],
+      "provision": "ANP Consulta Pública 21/2026, draft SGSO resolution, arts 28, 32 and 35.",
+      "authority": "Agência Nacional do Petróleo, Gás Natural e Biocombustíveis (ANP)",
+      "asset_scope": "Brazilian pipelines and subsea systems under exploration and production contracts.",
+      "cited_code": "Resolução ANP 41",
+      "edition": "2015",
+      "effective_date": "not established",
+      "retrieved_at": "2026-12-21T05:01:07Z",
+      "source_status": "proposed",
+      "status": "unresolved",
+      "rationale": "The draft would change which regime covers these systems. Article 35 leaves the commencement day and month open. The consultation provides no evidence of enactment.",
+      "reviewer": "not established"
+    }
+  ]
+}

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,7 @@ from digitalmodel.current_loads import (
     slab_profile,
     spread_by_step,
     spread_summary,
+    spread_table_markdown,
 )
 from digitalmodel.current_loads import lookup
 from digitalmodel.current_loads.codes import PostCriticalReynoldsWarning, dnv_cd_reynolds_check
@@ -172,6 +174,69 @@ def test_reference_spread_and_steps():
     assert steps["profile"]["force"] == pytest.approx(9 / 7, rel=1e-9)
     assert steps["profile"]["moment"] == pytest.approx(8 / 7, rel=1e-9)
     assert steps["cd"]["force"] == pytest.approx(1.05 / 0.65)
+
+
+def test_missing_2sk_coefficient_is_not_borrowed():
+    rows = reference_spread(surface_speed=2.0)
+    missing = next(r for r in rows if r.basis.code == "API RP 2SK")
+    assert missing.basis.cd is None and missing.load is None and missing.f_surface is None
+    assert "not established" in spread_table_markdown([missing])
+    assert spread_summary(rows) == spread_summary([r for r in rows if r is not missing])
+    with pytest.raises(ValueError, match="no total-current loads"):
+        spread_summary([missing])
+    # Explicit input remains a what-if calculation: 0.5 * 1025 * 2² * 0.8 * 100.
+    supplied = reference_spread(cd_2sk=0.8, surface_speed=2.0)
+    example = next(r for r in supplied if r.basis.code == "API RP 2SK")
+    assert example.basis.cd_basis == "input"
+    assert example.load.force == pytest.approx(164000)
+
+
+def test_one_metre_verification_by_code():
+    # x = height above bed / 100 m. The member spans x = 0.75 to 0.76.
+    # Divide the integral of x^(2 alpha) by its width 0.01.
+    # For linear shear the mean square is (a² + ab + b²) / 3.
+    factors = {
+        "slab": 1.0,
+        "power_1_5": 500 / 7 * (0.76 ** (7 / 5) - 0.75 ** (7 / 5)),
+        "power_1_7": 700 / 9 * (0.76 ** (9 / 7) - 0.75 ** (9 / 7)),
+        "linear_shear": (0.76**2 + 0.76 * 0.75 + 0.75**2) / 3,
+    }
+    path = REPO / "docs/domains/current/current-1m-verification.csv"
+    with path.open(newline="", encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert rows == lookup.verification_rows()
+    assert {(r["water_depth_m"], r["surface_speed_m_per_s"], r["top_m"], r["bottom_m"])
+            for r in rows} == {("100", "2", "24", "25")}
+    indexed = {(r["profile"], r["code"], r["surface"]): r for r in rows}
+    assert len(indexed) == len(rows) == len(factors) * 7
+    for profile, factor in factors.items():
+        for code, prefix in (("DNV-RP-C205", "dnv.cd.steady_"),
+                             ("API RP 2A-WSD", "api2a.cd."),
+                             ("ISO 19902", "iso19902.cd.")):
+            for surface, cd in (("smooth", 0.65), ("rough", 1.05)):
+                row = indexed[profile, code, surface]
+                assert row["cd_basis"] == prefix + surface
+                assert row["cd_status"] == ("confirmed" if code == "DNV-RP-C205" else "to verify")
+                assert float(row["cd"]) == cd
+                assert float(row["profile_factor"]) == pytest.approx(factor, abs=5e-9)
+                assert float(row["K"]) == pytest.approx(cd * factor, abs=5e-9)
+                # Slab with Cd = 1: 0.5 * 1025 * 2² * 1 * 1 = 2050 N.
+                assert float(row["force_N"]) == pytest.approx(2050 * cd * factor, abs=0.0005)
+                assert float(row["code_max_min"]) == 1.0
+        missing = indexed[profile, "API RP 2SK", "not established"]
+        for key in ("cd", "cd_status", "K", "force_N", "code_max_min"):
+            assert missing[key] == "not established"
+
+
+def test_code_spread_compares_only_like_surfaces(monkeypatch):
+    # Synthetic sensitivity check. Double one smooth input, leaving rough unchanged.
+    bases = lookup.reference_bases()
+    varied = [replace(b, cd=2 * b.cd) if b.cd_basis == "api2a.cd.smooth" else b for b in bases]
+    monkeypatch.setattr(lookup, "reference_bases", lambda: varied)
+    ratios = {"smooth": 2.0, "rough": 1.0}
+    for row in lookup.verification_rows():
+        if row["surface"] in ratios:
+            assert float(row["code_max_min"]) == ratios[row["surface"]]
 
 
 def test_register_entries_cite_clause_and_status():

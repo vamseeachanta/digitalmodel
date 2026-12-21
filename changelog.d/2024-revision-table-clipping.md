@@ -1,0 +1,1 @@
+- Calculation reports: the revision table wraps its description and, on a narrow screen, scrolls inside its section instead of being clipped with the description cut and the By column hidden, on screen and in print. The rendered review of the design-data tables at 320 to 390 px and at A4 and Letter print is recorded in `docs/domains/reporting/design-data-layout.md` (#2024).

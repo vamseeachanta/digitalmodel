@@ -1,0 +1,60 @@
+{
+  "vessel": {
+    "length": 12.2,
+    "diameter": 2.8,
+    "cap_length": 1.0,
+    "area_m2": 109.82285652005463
+  },
+  "current_m_s": 0.5,
+  "q_hull_w": 240000.0,
+  "q_flux_w_m2": 2185.337438898012,
+  "wedge_deg": 5.0,
+  "domain": {
+    "x_in": -15.0,
+    "x_out": 52.0,
+    "r_out": 15.0
+  },
+  "refine": 2,
+  "iterations": 300,
+  "hand_calc": {
+    "h_external_mean": 784.8049656121162,
+    "hull_rise_mean_k": 2.7845611771754486,
+    "network": {
+      "inputs": {
+        "q_it_w": 240000.0,
+        "t_sw_c": 10.0,
+        "server_rise_k": 12.0,
+        "hx_effectiveness": 0.8,
+        "sw_rise_k_design": 1.0,
+        "h_internal": 3.0,
+        "current_m_s": 0.5,
+        "vessel": {
+          "length": 12.2,
+          "diameter": 2.8,
+          "cap_length": 1.0,
+          "wall_t": 0.025,
+          "area_m2": 109.82285652005463
+        }
+      },
+      "gas_flow_kg_s": 19.23076923076923,
+      "seawater_flow_kg_s": 60.150375939849624,
+      "seawater_flow_m3_min": 3.51414075597953,
+      "h_external": 784.8049656121162,
+      "ua_hull_w_k": 327.66990020441847,
+      "t_cold_aisle_c": 12.81938457110755,
+      "t_hot_aisle_c": 24.81938457110755,
+      "q_hx_w": 237110.1531377208,
+      "q_hull_w": 2889.8468622791984,
+      "hull_share": 0.012041028592829994,
+      "t_discharge_c": 10.98795897140717,
+      "discharge_rise_k": 0.9879589714071706,
+      "hull_flux_w_m2": 26.31371058675283,
+      "hull_outer_rise_k": 0.033528980752853925,
+      "bounding_all_heat_through_hull": {
+        "hull_flux_w_m2": 2185.337438898012,
+        "hull_outer_rise_k_mean": 2.7845611771754486
+      }
+    }
+  },
+  "note": "end time cut from 400 s to 300 s during the run (wall time); averaging window 200 to 300 s"
+}

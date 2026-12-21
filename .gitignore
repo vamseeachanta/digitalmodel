@@ -745,6 +745,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_bemrosetta_module_report.py
 !/scripts/reports/build_passing_ship_module_report.py
 !/scripts/reports/build_river_currents_module_report.py
+!/scripts/reports/build_pipe_cross_section_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
@@ -757,3 +758,12 @@ docs/reports/abstracted-hulls/*
 
 # make fast-check output
 .fast-gate/
+
+# pipe_cross_section module report (#3310)
+!/docs/reports/modules/pipe_cross_section/
+/docs/reports/modules/pipe_cross_section/*
+!/docs/reports/modules/pipe_cross_section/README.md
+!/docs/reports/modules/pipe_cross_section/index.html
+!/docs/reports/modules/pipe_cross_section/changes.json
+!/docs/reports/modules/pipe_cross_section/results.json
+!/docs/reports/modules/pipe_cross_section/manifest.json
