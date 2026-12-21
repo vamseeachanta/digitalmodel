@@ -404,6 +404,33 @@ jobs:
               await github.rest.issues.create({owner, repo, title, body, labels: ['main-health']});
             }
 
+      - name: Measure individual test times
+        if: github.ref == 'refs/heads/main' && needs.sweep-tests.result == 'success'
+        env:
+          TOTAL: ${{ needs.full-matrix.outputs.total }}
+        run: |
+          shopt -s globstar nullglob
+          reports=()
+          for dir in baseline-results/full-sweep-*; do
+            # A diagnostic retry is not a second shard.
+            shard=${dir##*/full-sweep-}
+            report=("$dir"/**/"junit-$shard.xml")
+            test "${#report[@]}" -eq 1
+            reports+=("${report[0]}")
+          done
+          test "${#reports[@]}" -eq "$TOTAL"
+          python scripts/ci/measure_test_budget.py --config scripts/ci/test_budget.toml \
+            --out slow-tests.txt "${reports[@]}"
+
+      - name: Publish the test budget
+        if: github.ref == 'refs/heads/main' && needs.sweep-tests.result == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: test-budget
+          path: slow-tests.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Enforce full sweep result
         env:
           MATRIX_RESULT: ${{ needs.full-matrix.result }}

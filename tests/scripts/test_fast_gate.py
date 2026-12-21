@@ -536,3 +536,63 @@ def test_a_data_file_a_record_pins_is_not_skipped(monkeypatch, tmp_path):
     result = select_for(monkeypatch, tmp_path, ["data/vessels/raw/floating__rao.json"])
     assert result["skip_tests"] is False
     assert set(fast_gate.REGISTER_NODES) <= set(result["workflow_nodes"])
+
+
+@pytest.mark.integration
+def test_budget_defers_only_exact_cases_and_nightly_runs_them(tmp_path, monkeypatch):
+    import xml.etree.ElementTree as ET
+    from scripts.ci import measure_test_budget as test_budget
+
+    (tmp_path / "pytest.ini").write_text("[pytest]\nmarkers = security\n", encoding="utf-8")
+    module = tmp_path / "test_cases.py"
+    module.write_text("""import pytest
+@pytest.mark.parametrize('key', ['a', 'aa'])
+def test_one(key):
+    assert key
+def test_one_more():
+    pass
+@pytest.mark.security
+def test_security():
+    pass
+""", encoding="utf-8")
+    marker = tmp_path / "slow.txt"
+    sample = tmp_path / "sample.xml"
+    sample.write_text("""<testsuite>
+        <testcase classname="test_cases" name="test_one[a]" time="2.123"/>
+        <testcase classname="test_cases" name="test_one[aa]" time="2"/>
+        <testcase classname="test_cases" name="test_security" time="25"/>
+    </testsuite>""", encoding="utf-8")
+    test_budget.main([str(sample), "--out", str(marker)])
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"selected": [str(module)], "shards": []}), encoding="utf-8")
+    junit = tmp_path / "results.xml"
+    args = ["run", "--enforce", "--selection", str(selection), "--junit", str(junit),
+            "--out", str(tmp_path / "result.json"), "--budget-marker", str(marker)]
+    assert fast_gate.main(args) == 0
+    assert {case.get("name") for case in ET.parse(junit).iter("testcase")} == {
+        "test_one[aa]", "test_one_more", "test_security"}
+    note = summary.read_text(encoding="utf-8")
+    assert "test_cases.py::test_one[a] (unit 2.123 s > 2 s)" in note
+    assert "test_security" not in note
+    # A run without the PR marker filter keeps every case, including the deferred one.
+    assert fast_gate.main([*args, "--markers", ""]) == 0
+    assert len(list(ET.parse(junit).iter("testcase"))) == 4
+    assert summary.read_text(encoding="utf-8") == note
+
+
+@pytest.mark.parametrize("group", [{"nodes": True}, {"whole": True}])
+def test_budget_never_filters_explicit_nodes_or_contracts(tmp_path, monkeypatch, group):
+    calls = []
+    monkeypatch.setattr(fast_gate.subprocess, "run",
+                        lambda command, **kw: calls.append(command) or fast_gate.subprocess.CompletedProcess(command, 0))
+    marker = tmp_path / "slow.txt"
+    marker.write_text("# unit 3 s > 2 s\ntests/test_a.py::test_run\n", encoding="utf-8")
+    tests = ["tests/test_a.py::test_run" if group.get("nodes") else "tests/test_a.py"]
+    selection = tmp_path / "selection.json"
+    selection.write_text(json.dumps({"selected": tests, "shards": [],
+                                     "groups": [dict(group, tests=tests, extras=["test"], serial=False)]}), encoding="utf-8")
+    assert fast_gate.main(["run", "--selection", str(selection), "--junit", str(tmp_path / "j.xml"),
+                           "--out", str(tmp_path / "r.json"), "--budget-marker", str(marker)]) == 0
+    assert "--budget-marker" not in calls[0]

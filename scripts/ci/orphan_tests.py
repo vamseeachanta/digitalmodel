@@ -25,7 +25,8 @@ OPAQUE_STEPS = {
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
     "docs": "5b00ce3382ecdcd0ce3f",
-    "full-matrix-sweep": "ecba2456c4eaea406800",
+    # The sweep publishes exact over-budget IDs after every shard has run.
+    "full-matrix-sweep": "abe1c5248de4126528f6",
     "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
     # Calls docs.yml for validation before the strict build and deployment.
     "pages": "02923b59caf42e8d3677",
@@ -33,7 +34,8 @@ OPAQUE_STEPS = {
     "parametric-atlas-drift": "711d4125ea579886a2ea",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
-    "pr-fast": "83510436dd44bc47c512",
+    # Read those IDs only for ordinary PR groups. All domain commands remain unchanged.
+    "pr-fast": "d068b8f2731333df69d6",
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "467c7b8df18de3809817",
     "publish": "b40937cfdd7c3fa2f5fd",
