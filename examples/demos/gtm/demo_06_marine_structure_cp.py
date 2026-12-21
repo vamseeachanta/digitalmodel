@@ -605,6 +605,8 @@ def build_report(
             "NACE SP0176 — Corrosion Control of Submerged Areas of Offshore Steel Structures",
             "ISO 12473 (2006) — General Principles of Cathodic Protection in Seawater",
         ],
+        # #2013: the report must draw its charts offline; embed plotly.js.
+        plotly_js="inline",
     )
 
     methodology_html = f"""

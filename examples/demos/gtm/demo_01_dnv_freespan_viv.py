@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # ABOUTME: GTM Demo 1 — DNV Freespan/VIV Analysis
-# ABOUTME: Parametric screening: ~680 cases across pipelines and jumpers per DNV-RP-F105
+# ABOUTME: Parametric screening: ~680 cases across pipelines and jumpers per DNV-RP-F105 (2006) Sec. 2.3
 """
 GTM Demo 1: DNV Freespan / VIV Screening Analysis
 ====================================================
 
-Runs parametric freespan VIV screening per DNV-RP-F105 simplified methodology:
+Screens free spans with the fatigue screening criteria of DNV-RP-F105, February 2006,
+Sec. 2.3.3 (in-line) and 2.3.4 (cross-flow). The span limit is the one calculated by
+digitalmodel.subsea.pipeline.free_span.SpanAllowableLength; the demo has no limit of its own:
   - 3 pipeline sizes (8", 12", 16") x 8 spans x 5 currents x 4 gap ratios = 480 cases
   - 1 jumper (8" rigid) x 8 spans x 5 currents x 5 gap ratios = 200 cases
   - Total: ~680 parametric cases
@@ -40,6 +42,7 @@ import sys
 import time
 import warnings
 from datetime import datetime, timezone
+from numbers import Real
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -65,6 +68,16 @@ except ImportError:
         print(f"[ERROR] Cannot import report template: {exc}")
         print("        Ensure PYTHONPATH includes 'examples/demos/gtm' directory.")
         sys.exit(1)
+
+try:
+    from digitalmodel.subsea.pipeline.free_span import PipeSpanInput, SpanAllowableLength
+    from digitalmodel.subsea.pipeline.free_span.span_natural_frequency import (
+        _added_mass_coefficient,
+    )
+except ImportError as exc:
+    print(f"[ERROR] Cannot import digitalmodel: {exc}")
+    print("        Ensure PYTHONPATH includes 'src'.")
+    sys.exit(1)
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -96,22 +109,22 @@ STEEL_YOUNGS_MODULUS = 207e9    # Pa
 COATING_DENSITY = 950.0         # kg/m3
 CONTENT_DENSITY = 800.0         # kg/m3 (oil-filled, conservative for freespan)
 
-# DNV-RP-F105 beam boundary condition coefficients
-C_N_PINNED = 3.5596             # Pinned-pinned first mode (pi^2)
+# Beam boundary condition coefficients
+C_N_PINNED = math.pi**2         # sin(pi*x/L): omega = (pi/L)^2 * sqrt(EI/m)
 C_N_FIXED = 22.373              # Fixed-fixed first mode
-C_N_DEFAULT = C_N_PINNED        # Conservative: assume pinned supports
+C_N_DEFAULT = C_N_PINNED        # Pinned supports give the lower frequency
 
-# Added mass coefficient (potential flow around cylinder)
-CA_DEFAULT = 1.0
+CODE_REF = "DNV-RP-F105 (February 2006)"
 
-# VIV onset thresholds per DNV-RP-F105
-VR_ONSET_IL = 1.0               # In-line VIV onset reduced velocity
-VR_ONSET_CF = 3.0               # Cross-flow VIV onset reduced velocity
-VR_LOCKIN_LOW = 4.0             # Lock-in range lower bound
-VR_LOCKIN_HIGH = 8.0            # Lock-in range upper bound
+# Factors of the screens, taken from the module that applies them.
+GAMMA_IL = PipeSpanInput.gamma_IL           # Table 2-1
+GAMMA_CF = PipeSpanInput.gamma_CF           # Table 2-1
+GAMMA_ON_IL = PipeSpanInput.gamma_on_IL     # Table 2-2
+GAMMA_ON_CF = PipeSpanInput.gamma_on_CF     # Table 2-2
 
-# Safety factor for fatigue screening
-GAMMA_F = 1.3
+# The module has no gap effect at and above e/D = 0.8 (Sec. 4.4.6 and 6.9.1), so any
+# larger gap, mid-water included, is passed to it as one diameter.
+GAP_RATIO_WITHOUT_SEABED_EFFECT = 1.0
 
 # Parameter matrix — Pipelines
 PIPELINE_SIZES = ["8in", "12in", "16in"]
@@ -123,13 +136,15 @@ PIPELINE_GAP_RATIOS = [0.5, 1.0, 2.0, 5.0]
 JUMPER_SPAN_LENGTHS_M = [5, 10, 15, 20, 25, 30, 35, 40]
 JUMPER_GAP_RATIOS = [0.5, 1.0, 2.0, 5.0, float("inf")]  # inf = mid-water
 
-# The exact 15 keys every JSON result case must carry (frozen golden contract, ADR-0002).
+# Case contract: steel/exposed diameters and resolved support are explicit (audit 4274).
 # The Results Store enriches the DataFrame with extra columns but MUST NOT mutate these dicts;
 # a guard in main() asserts this set before save_results_json so a mutation regression fails loudly.
 FROZEN_RESULT_KEYS = frozenset({
     "pipe_type", "nominal_size", "od_m", "wt_m", "span_m", "v_current_ms",
-    "e_over_d", "f_n_hz", "v_r", "a_over_d", "status", "max_allowable_span_m",
+    "e_over_d", "f_n_hz", "v_r", "status", "max_allowable_span_m",
     "m_eff_kg_per_m", "case_id", "schedule",
+    "od_exposed_m", "boundary_condition", "c_n", "max_allowable_span_status",
+    "in_line_limit_m", "cross_flow_limit_m", "max_allowable_span_criterion",
 })
 
 # Default run identifier for the committed Baseline Run (the reference seed for the Store).
@@ -158,25 +173,17 @@ def validate_run_id(run_id: str) -> str:
 # Demo identifier — the per-run report/store partition name (matches results_store.DEMO_ID).
 DEMO_ID = "demo_01"
 
-# Status labels
-STATUS_PASS = "PASS"
-STATUS_INLINE_ONLY = "INLINE_ONLY"
-STATUS_FAIL_CF = "FAIL_CF"
-STATUS_FAIL_LOCKIN = "FAIL_LOCKIN"
-
-# Status colours for charts
-STATUS_COLORS = {
-    STATUS_PASS: COLORS["success"],         # green
-    STATUS_INLINE_ONLY: COLORS["warning"],  # amber
-    STATUS_FAIL_CF: "#ed8936",              # orange
-    STATUS_FAIL_LOCKIN: COLORS["danger"],   # red
-}
-STATUS_NUMERIC = {
-    STATUS_PASS: 0,
-    STATUS_INLINE_ONLY: 1,
-    STATUS_FAIL_CF: 2,
-    STATUS_FAIL_LOCKIN: 3,
-}
+# Status labels. Either failure needs the fatigue analysis named in the clause.
+STATUS_PASS = "PASS"                # both screens are fulfilled
+STATUS_FAIL_IL = "FAIL_IL"          # Sec. 2.3.3 (in-line) is violated, Sec. 2.3.4 is not
+STATUS_FAIL_CF = "FAIL_CF"          # Sec. 2.3.4 (cross-flow) is violated
+STATUSES = (STATUS_PASS, STATUS_FAIL_IL, STATUS_FAIL_CF)
+STATUS_NUMERIC = {status: code for code, status in enumerate(STATUSES)}
+STATUS_COLORSCALE = [
+    [0.0, COLORS["success"]],
+    [0.5, "#ed8936"],
+    [1.0, COLORS["danger"]],
+]
 
 
 # ---------------------------------------------------------------------------
@@ -247,8 +254,33 @@ def get_thinnest_wt(pipe: Dict) -> Dict:
 
 
 # ---------------------------------------------------------------------------
-# DNV-RP-F105 Freespan/VIV Calculations (self-contained)
+# Beam quantities of the coated pipe, and the DNV-RP-F105 screens of the module
 # ---------------------------------------------------------------------------
+
+def _require_finite(argument: str, value: float, *, positive: bool = False) -> None:
+    """Reject nonnumeric, nonfinite and out-of-domain scalar inputs by name."""
+    if (isinstance(value, bool) or not isinstance(value, Real)
+            or not math.isfinite(value) or value < 0 or (positive and value == 0)):
+        domain = "positive" if positive else "nonnegative"
+        raise ValueError(f"{argument} must be a finite {domain} number")
+
+
+def _validate_gap(e_over_d: float) -> None:
+    """A zero gap is valid; a positive infinite gap denotes mid-water."""
+    if isinstance(e_over_d, Real) and not isinstance(e_over_d, bool) and e_over_d == math.inf:
+        return
+    _require_finite("e_over_d", e_over_d)
+
+
+def _boundary_condition_for_coefficient(c_n: float) -> str:
+    """Resolve only coefficients defined here; other positive values are custom."""
+    _require_finite("c_n", c_n, positive=True)
+    if c_n == C_N_PINNED:
+        return "pinned"
+    if c_n == C_N_FIXED:
+        return "fixed"
+    return "custom"
+
 
 def calc_second_moment_of_area(od_m: float, wt_m: float) -> float:
     """Second moment of area (I) for a hollow circular section [m4].
@@ -266,32 +298,51 @@ def calc_mass_per_meter(
     coating_thickness_m: float = 0.003,
     coating_density: float = COATING_DENSITY,
     content_density: float = CONTENT_DENSITY,
+    e_over_d: float = GAP_RATIO_WITHOUT_SEABED_EFFECT,
 ) -> Dict[str, float]:
     """Calculate mass contributions per meter of pipe.
 
     Returns dict with steel, coating, content, added_mass, and effective total.
+    ``od_m`` is steel OD; continuous coating defines the displaced-water diameter.
+    Geometry and steel density must be positive, with 0 < wt_m < od_m/2.
+    Coating thickness/density and content density may be zero. Invalid scalars
+    raise ValueError naming the argument.
     """
+    for name, value in (("od_m", od_m), ("wt_m", wt_m), ("steel_density", steel_density)):
+        _require_finite(name, value, positive=True)
+    for name, value in (("coating_thickness_m", coating_thickness_m),
+                        ("coating_density", coating_density), ("content_density", content_density)):
+        _require_finite(name, value)
+    _validate_gap(e_over_d)
+    if wt_m >= od_m / 2:
+        raise ValueError("wt_m must be less than od_m / 2 for an open bore")
     id_m = od_m - 2.0 * wt_m
 
-    # Steel mass
-    a_steel = math.pi / 4.0 * (od_m**2 - id_m**2)
-    m_steel = a_steel * steel_density
+    try:
+        # Steel mass
+        a_steel = math.pi / 4.0 * (od_m**2 - id_m**2)
+        m_steel = a_steel * steel_density
 
-    # Coating mass
-    od_coated = od_m + 2.0 * coating_thickness_m
-    a_coating = math.pi / 4.0 * (od_coated**2 - od_m**2)
-    m_coating = a_coating * coating_density
+        # Coating mass
+        od_coated = od_m + 2.0 * coating_thickness_m
+        a_coating = math.pi / 4.0 * (od_coated**2 - od_m**2)
+        m_coating = a_coating * coating_density
 
-    # Content mass (inside pipe)
-    a_bore = math.pi / 4.0 * id_m**2
-    m_content = a_bore * content_density
+        # Content mass (inside pipe)
+        a_bore = math.pi / 4.0 * id_m**2
+        m_content = a_bore * content_density
 
-    # Added mass (hydrodynamic, based on displaced water)
-    a_displaced = math.pi / 4.0 * od_m**2
-    m_added = SEAWATER_DENSITY * a_displaced * CA_DEFAULT
+        # Added mass (hydrodynamic, based on displaced water)
+        a_displaced = math.pi / 4.0 * od_coated**2
+        m_added = SEAWATER_DENSITY * a_displaced * _added_mass_coefficient(e_over_d)
 
-    # Effective mass for vibration = structural + content + added
-    m_eff = m_steel + m_coating + m_content + m_added
+        # Effective mass for vibration = structural + content + added
+        m_eff = m_steel + m_coating + m_content + m_added
+
+    except OverflowError as exc:
+        raise ValueError("od_m, wt_m or coating_thickness_m exceed numerical range") from exc
+    if not all(math.isfinite(m) and m >= 0 for m in (m_steel, m_coating, m_content, m_added, m_eff)) or m_steel <= 0:
+        raise ValueError("od_m, wt_m, coating_thickness_m or densities produce unresolved mass")
 
     return {
         "m_steel": m_steel,
@@ -309,6 +360,7 @@ def calc_natural_frequency(
     content_density: float = CONTENT_DENSITY,
     coating_thickness_m: float = 0.003,
     c_n: float = C_N_DEFAULT,
+    e_over_d: float = GAP_RATIO_WITHOUT_SEABED_EFFECT,
 ) -> float:
     """Natural frequency of a freespan [Hz].
 
@@ -321,27 +373,29 @@ def calc_natural_frequency(
     span_m : span length [m]
     content_density : internal fluid density [kg/m3]
     coating_thickness_m : anti-corrosion coating thickness [m]
-    c_n : boundary condition coefficient (3.56 pinned, 22.4 fixed)
+    c_n : boundary condition coefficient (pi squared pinned, 22.373 fixed)
+    e_over_d : gap ratio, for the added mass near the seabed
 
     Returns
     -------
-    Natural frequency in Hz. Returns 0.0 if span_m <= 0.
+    Positive natural frequency in Hz. Invalid inputs raise ValueError by name.
     """
-    if span_m <= 0:
-        return 0.0
-
-    ei = STEEL_YOUNGS_MODULUS * calc_second_moment_of_area(od_m, wt_m)
+    _require_finite("span_m", span_m, positive=True)
+    _require_finite("c_n", c_n, positive=True)
     masses = calc_mass_per_meter(
         od_m, wt_m,
         coating_thickness_m=coating_thickness_m,
         content_density=content_density,
+        e_over_d=e_over_d,
     )
     m_eff = masses["m_eff"]
-
-    if m_eff <= 0:
-        return 0.0
-
-    f_n = c_n / (2.0 * math.pi) * math.sqrt(ei / (m_eff * span_m**4))
+    try:
+        ei = STEEL_YOUNGS_MODULUS * calc_second_moment_of_area(od_m, wt_m)
+        f_n = c_n / (2.0 * math.pi) * math.sqrt(ei / m_eff) / span_m**2
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("span_m, c_n or od_m exceed the frequency numerical range") from exc
+    if not math.isfinite(f_n) or f_n <= 0:
+        raise ValueError("span_m, c_n or od_m produce an unresolved natural frequency")
     return f_n
 
 
@@ -356,75 +410,9 @@ def calc_reduced_velocity(v_current: float, f_n: float, od_m: float) -> float:
     return v_current / denom
 
 
-def calc_gap_ratio_correction(e_over_d: float) -> float:
-    """Gap ratio proximity correction factor for VIV onset.
-
-    For pipes close to seabed (e/D < 1.0), VIV onset is delayed.
-    Returns a multiplier >= 1.0 to apply to onset V_R thresholds.
-
-    For e/D = inf (mid-water), no proximity effect: factor = 1.0.
-    """
-    if math.isinf(e_over_d):
-        return 1.0
-    return 1.0 + max(0.0, (1.0 - e_over_d) * 0.5)
-
-
-def calc_response_amplitude(v_r: float, v_r_onset_il: float, v_r_onset_cf: float) -> float:
-    """Estimate VIV response amplitude ratio A/D.
-
-    Simplified model per DNV-RP-F105:
-    - Below IL onset: A/D = 0
-    - IL regime: A/D_IL = min(0.15, 0.15 * V_R / V_R_onset_CF)
-    - CF regime: A/D_CF = min(0.9, 0.4 * (V_R - 3.0)) * gamma_f
-    """
-    if v_r < v_r_onset_il:
-        return 0.0
-    elif v_r < v_r_onset_cf:
-        # In-line regime
-        return min(0.15, 0.15 * v_r / v_r_onset_cf)
-    else:
-        # Cross-flow regime
-        a_d = 0.4 * (v_r - 3.0) * GAMMA_F
-        return min(0.9, max(0.0, a_d))
-
-
-def screen_viv(v_r: float, e_over_d: float = 1.0) -> Tuple[str, float]:
-    """Screen a single case for VIV per DNV-RP-F105.
-
-    Parameters
-    ----------
-    v_r : reduced velocity V_R
-    e_over_d : gap ratio (e/D)
-
-    Returns
-    -------
-    (status, a_over_d) : screening result and estimated amplitude ratio
-    """
-    proximity = calc_gap_ratio_correction(e_over_d)
-    v_r_onset_il = VR_ONSET_IL * proximity
-    v_r_onset_cf = VR_ONSET_CF * proximity
-
-    a_over_d = calc_response_amplitude(v_r, v_r_onset_il, v_r_onset_cf)
-
-    if v_r < v_r_onset_il:
-        status = STATUS_PASS
-    elif v_r < v_r_onset_cf:
-        status = STATUS_INLINE_ONLY
-    elif VR_LOCKIN_LOW <= v_r <= VR_LOCKIN_HIGH:
-        status = STATUS_FAIL_LOCKIN
-    else:
-        status = STATUS_FAIL_CF
-
-    return status, a_over_d
-
-
-# Status notes for calc_max_allowable_span_status (#653).
+# Status notes for calc_max_allowable_span_status.
 MAX_SPAN_STATUS_OK = "ok"
 MAX_SPAN_STATUS_NO_CURRENT = "no_current"
-MAX_SPAN_STATUS_NO_ONSET = "no_cf_onset_in_range"
-
-# Default upper bound (metres) for the max-allowable-span bisection search.
-MAX_SPAN_SEARCH_CEILING_M = 500.0
 
 
 def calc_max_allowable_span_status(
@@ -435,100 +423,80 @@ def calc_max_allowable_span_status(
     content_density: float = CONTENT_DENSITY,
     coating_thickness_m: float = 0.003,
     c_n: float = C_N_DEFAULT,
-    l_hi: float = MAX_SPAN_SEARCH_CEILING_M,
 ) -> Dict[str, Any]:
-    """Find max span before cross-flow VIV onset, with an explicit status (#653).
+    """Allowable span by the screens of DNV-RP-F105 (2006) Sec. 2.3.3 and 2.3.4.
 
-    Iteratively solves ``V_R(L) = V_R_onset_CF`` for span length ``L`` via bisection
-    over ``[1 m, l_hi]``. Because ``f_n ~ 1/L^2`` ⇒ ``V_R ~ L^2`` is monotonically
-    increasing in ``L``, cross-flow onset (if it occurs in range) is cleanly bracketed.
+    ``SpanAllowableLength`` solves both screens. The demo passes it the diameter with
+    coating, which Sec. 2.3.3 defines as D, and the frequency of the coated pipe.
+    ``v_current`` stands for the 100 year current at pipe level; waves are not included.
 
-    Distinguishes three cases instead of silently saturating at the ceiling:
-
-    - ``v_current <= 0``  -> ``span_m=None``, status ``no_current`` (no VIV ever).
-    - onset never reached within ``[1, l_hi]`` (even at ``L=l_hi`` the reduced velocity
-      stays below the target) -> ``span_m=None``, status ``no_cf_onset_in_range``.
-      Previously this branch returned ``≈ l_hi`` (500.0), indistinguishable from a
-      genuine ~500 m limit or the no-current early return.
-    - a real onset is bracketed -> ``span_m=<bisection result>``, status ``ok``.
-
-    ``c_n`` is the beam boundary-condition coefficient (resolved from the Sweep Config's
-    ``boundary_condition`` label). For the Baseline it equals C_N_PINNED == C_N_DEFAULT,
-    so the ``ok``-case span is byte-identical to the pre-yaml run.
-
-    Returns a dict ``{"span_m": float|None, "status": str, "search_ceiling_m": float}``.
+    Returns ``span_m`` (the smaller limit), ``in_line_m``, ``cross_flow_m``, ``criterion``
+    and ``status``. Without current no screen applies: the spans are None and the status is
+    ``no_current``. Invalid scalars raise ValueError by name. A current so high that a span
+    of a tenth of a diameter fails raises the ValueError of the module.
     """
-    if v_current <= 0:
-        # No current => no VIV ever; there is no finite onset span.
+    _require_finite("v_current", v_current)
+    _validate_gap(e_over_d)
+    reference_span = 1.0
+    f_reference = calc_natural_frequency(
+        od_m, wt_m, reference_span, content_density, coating_thickness_m, c_n, e_over_d,
+    )
+    if v_current == 0:
         return {
-            "span_m": None,
-            "status": MAX_SPAN_STATUS_NO_CURRENT,
-            "search_ceiling_m": l_hi,
+            "span_m": None, "in_line_m": None, "cross_flow_m": None,
+            "criterion": "none: no current", "status": MAX_SPAN_STATUS_NO_CURRENT,
         }
-
-    proximity = calc_gap_ratio_correction(e_over_d)
-    v_r_target = VR_ONSET_CF * proximity
-
-    def _v_r_at(span: float) -> float:
-        f_n = calc_natural_frequency(
-            od_m, wt_m, span,
-            content_density=content_density,
-            coating_thickness_m=coating_thickness_m,
-            c_n=c_n,
-        )
-        return calc_reduced_velocity(v_current, f_n, od_m)
-
-    # No-onset detection: V_R is monotonically increasing in span, so if even the
-    # ceiling span does not reach the onset target, onset never occurs in range.
-    if _v_r_at(l_hi) < v_r_target:
-        return {
-            "span_m": None,
-            "status": MAX_SPAN_STATUS_NO_ONSET,
-            "search_ceiling_m": l_hi,
-        }
-
-    # Onset is bracketed in [l_lo, l_hi]; bisect for the crossing span.
-    l_lo, hi = 1.0, l_hi
-    for _ in range(60):  # 60 iterations => ~1e-18 m precision
-        l_mid = (l_lo + hi) / 2.0
-        if _v_r_at(l_mid) < v_r_target:
-            l_lo = l_mid  # Span too short, VIV not yet onset
-        else:
-            hi = l_mid  # Span too long, VIV onset
-
+    od_exposed = od_m + 2 * coating_thickness_m
+    limits = SpanAllowableLength(
+        PipeSpanInput(
+            od_m=od_exposed,
+            wt_m=wt_m,
+            span_length_m=reference_span,
+            content_density_kgm3=content_density,
+            current_velocity_ms=v_current,
+            seabed_gap_m=min(e_over_d, GAP_RATIO_WITHOUT_SEABED_EFFECT) * od_exposed,
+        ),
+        submerged_weight_N_m=0.0,  # used by the scour span only
+        external_frequencies=(f_reference, f_reference),
+    ).limits()
     return {
-        "span_m": (l_lo + hi) / 2.0,
+        "span_m": limits.allowable_m,
+        "in_line_m": limits.in_line_m,
+        "cross_flow_m": limits.cross_flow_m,
+        "criterion": limits.criterion,
         "status": MAX_SPAN_STATUS_OK,
-        "search_ceiling_m": l_hi,
     }
 
 
-def calc_max_allowable_span(
-    od_m: float,
-    wt_m: float,
-    v_current: float,
-    e_over_d: float = 1.0,
-    content_density: float = CONTENT_DENSITY,
-    coating_thickness_m: float = 0.003,
-    c_n: float = C_N_DEFAULT,
-    l_hi: float = MAX_SPAN_SEARCH_CEILING_M,
-) -> Optional[float]:
-    """Find max span length before cross-flow VIV onset (#653).
+def calc_max_allowable_span(*args: Any, **kwargs: Any) -> Optional[float]:
+    """``span_m`` of :func:`calc_max_allowable_span_status`; None without current."""
+    return calc_max_allowable_span_status(*args, **kwargs)["span_m"]
 
-    Thin numeric wrapper over :func:`calc_max_allowable_span_status`. Returns the max
-    allowable span in metres for a genuine onset, or ``None`` when there is no onset in
-    range (no current, or onset never reached within ``[1, l_hi]``). ``None`` replaces
-    the previous silent ``500.0`` saturation so a clipped/no-onset artifact is no longer
-    indistinguishable from a genuine ~500 m limit.
+
+def screen_span(span_m: float, limit: Dict[str, Any]) -> str:
+    """Status of one span against the limits of ``calc_max_allowable_span_status``."""
+    _require_finite("span_m", span_m, positive=True)
+    if limit["status"] == MAX_SPAN_STATUS_NO_CURRENT:
+        return STATUS_PASS
+    if span_m > limit["cross_flow_m"]:
+        return STATUS_FAIL_CF
+    if span_m > limit["in_line_m"]:
+        return STATUS_FAIL_IL
+    return STATUS_PASS
+
+
+def round_down_span(span_m: Optional[float]) -> Optional[float]:
+    """Two decimals, downwards: a reported limit is never above the calculated one.
+
+    None and infinity (the screen gives no limit) are both reported as None.
     """
-    return calc_max_allowable_span_status(
-        od_m, wt_m, v_current,
-        e_over_d=e_over_d,
-        content_density=content_density,
-        coating_thickness_m=coating_thickness_m,
-        c_n=c_n,
-        l_hi=l_hi,
-    )["span_m"]
+    if span_m is None or math.isinf(span_m):
+        return None
+    return math.floor(span_m * 100.0) / 100.0
+
+
+def _max_span_label(span_m: Optional[float]) -> str:
+    return "n/a" if span_m is None else f"{round_down_span(span_m):.2f} m"
 
 
 # ---------------------------------------------------------------------------
@@ -550,48 +518,60 @@ def run_single_case(
     """Run freespan VIV screening for a single parametric case.
 
     ``c_n`` is the beam boundary-condition coefficient (resolved from the Sweep Config's
-    ``boundary_condition`` label; for the Baseline it equals C_N_PINNED == C_N_DEFAULT, so
-    behaviour is byte-identical to the pre-yaml run). Returns a dict with all inputs and
-    computed results.
+    ``boundary_condition`` label). Steel and exposed OD are separate fields; support
+    and coefficient accompany every result. Invalid inputs raise ValueError by name.
     """
+    for name, value in (("pipe_type", pipe_type), ("nominal_size", nominal_size)):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be a nonempty string")
+    _require_finite("v_current", v_current)
+    _validate_gap(e_over_d)
+    support = _boundary_condition_for_coefficient(c_n)
     f_n = calc_natural_frequency(
         od_m, wt_m, span_m,
         content_density=content_density,
         coating_thickness_m=coating_thickness_m,
         c_n=c_n,
+        e_over_d=e_over_d,
     )
-    v_r = calc_reduced_velocity(v_current, f_n, od_m)
-    status, a_over_d = screen_viv(v_r, e_over_d)
-    max_span = calc_max_allowable_span(
+    od_exposed = od_m + 2 * coating_thickness_m
+    v_r = calc_reduced_velocity(v_current, f_n, od_exposed)
+    limit = calc_max_allowable_span_status(
         od_m, wt_m, v_current,
         e_over_d=e_over_d,
         content_density=content_density,
         coating_thickness_m=coating_thickness_m,
         c_n=c_n,
     )
-    # #653: no onset in range (or no current) => None sentinel, not a fake 500 m.
-    max_span_out = None if max_span is None else round(max_span, 1)
+    status = screen_span(span_m, limit)
 
     # Effective mass for reference
     masses = calc_mass_per_meter(
         od_m, wt_m,
         coating_thickness_m=coating_thickness_m,
         content_density=content_density,
+        e_over_d=e_over_d,
     )
 
     return {
         "pipe_type": pipe_type,
         "nominal_size": nominal_size,
         "od_m": od_m,
+        "od_exposed_m": od_exposed,
+        "boundary_condition": support,
+        "c_n": c_n,
         "wt_m": wt_m,
         "span_m": span_m,
         "v_current_ms": v_current,
         "e_over_d": e_over_d if not math.isinf(e_over_d) else "inf",
         "f_n_hz": round(f_n, 4),
         "v_r": round(v_r, 3),
-        "a_over_d": round(a_over_d, 4),
         "status": status,
-        "max_allowable_span_m": max_span_out,
+        "in_line_limit_m": round_down_span(limit["in_line_m"]),
+        "cross_flow_limit_m": round_down_span(limit["cross_flow_m"]),
+        "max_allowable_span_m": round_down_span(limit["span_m"]),
+        "max_allowable_span_criterion": limit["criterion"],
+        "max_allowable_span_status": limit["status"],
         "m_eff_kg_per_m": round(masses["m_eff"], 2),
     }
 
@@ -618,7 +598,7 @@ def _select_wt(pipe: Dict, wt_selection: str) -> Dict:
 def _config_diverges_from_chart_defaults(config: "ResolvedSweepConfig") -> bool:
     """True if any promoted axis is multi-valued OR differs from the module default (FIX 3).
 
-    Phase-1 charts/summary/metadata reflect the module defaults (CONTENT_DENSITY, thinnest
+    Phase-1 charts/summary reflect the module defaults (CONTENT_DENSITY, thinnest
     WT, pinned c_n). If either sub-sweep promotes content_density, boundary_condition, or
     wt_selection to a multi-valued axis OR to a single non-default value, the charts/summary
     no longer reflect the config — main() warns. The Baseline (all three length-1 at the
@@ -651,15 +631,15 @@ def run_parametric_sweep(
 
     Returns (results_list, results_dataframe).
     """
-    # Phase-1: only cases[] is config-driven; charts/summary/metadata reflect module-default
+    # Phase-1: only cases[] is config-driven; charts/summary reflect module-default
     # constants (CONTENT_DENSITY, thinnest WT, pinned c_n). Full config-threading is a
     # Phase-2 follow-up (see docs/adr/0002). main() emits a runtime warning when the resolved
-    # config diverges from those defaults so the chart/summary mismatch is not silent.
+    # config diverges from those defaults so the chart/summary mismatch is not silent. Exported support metadata is per case.
     results: List[Dict[str, Any]] = []
     # Parallel lists collected in lock-step with `results` (one entry per appended case).
     # They enrich the DataFrame ONLY (not the JSON results dicts), promoting the three
     # outer axes (content density, boundary-condition LABEL, wt_selection) to df columns
-    # for the Results Store. The JSON cases[] must stay 15-key (asserted before save).
+    # for the Results Store. Support also accompanies each JSON case (audit 4274).
     enrich_content_density: List[float] = []
     enrich_boundary_condition: List[str] = []
     enrich_wt_selection: List[str] = []
@@ -764,7 +744,7 @@ def run_parametric_sweep(
     print(f"    Completed {jumper_count} jumper cases")
 
     df = pd.DataFrame(results)
-    # Enrich the DataFrame ONLY (the JSON results dicts stay 15-key). These three promoted
+    # Enrich the DataFrame. These three promoted
     # axes are collected in lock-step with `results` above, so they align row-for-row.
     df["content_density_kg_m3"] = enrich_content_density
     df["boundary_condition"] = enrich_boundary_condition
@@ -846,6 +826,8 @@ def build_chart_2_viv_onset_map(
 
     One subplot per pipe size, at e/D = 1.0 (typical).
     """
+    if not isinstance(pipe_catalog, list) or not pipe_catalog:
+        raise ValueError("pipe_catalog must be a nonempty list")
     n_sizes = len(PIPELINE_SIZES)
     fig = make_subplots(
         rows=1, cols=n_sizes,
@@ -856,13 +838,6 @@ def build_chart_2_viv_onset_map(
     e_over_d = 1.0  # Typical gap ratio for screening map
     spans = np.array(PIPELINE_SPAN_LENGTHS_M, dtype=float)
     currents = np.array(CURRENT_VELOCITIES_MS, dtype=float)
-
-    colorscale = [
-        [0.0, COLORS["success"]],    # PASS = 0
-        [0.33, COLORS["warning"]],   # INLINE_ONLY = 1
-        [0.66, "#ed8936"],           # FAIL_CF = 2
-        [1.0, COLORS["danger"]],     # FAIL_LOCKIN = 3
-    ]
 
     for col_idx, size_name in enumerate(PIPELINE_SIZES, 1):
         pipe = get_pipe_by_size(pipe_catalog, size_name)
@@ -876,13 +851,20 @@ def build_chart_2_viv_onset_map(
         z = np.zeros((len(currents), len(spans)))
         text_matrix = [['' for _ in spans] for _ in currents]
 
+        limits = [
+            calc_max_allowable_span_status(
+                od_m, wt_m, v_curr, e_over_d, CONTENT_DENSITY, coating_t)
+            for v_curr in currents
+        ]
         for j, span_m in enumerate(spans):
             for i, v_curr in enumerate(currents):
                 f_n = calc_natural_frequency(od_m, wt_m, span_m, CONTENT_DENSITY, coating_t)
-                v_r = calc_reduced_velocity(v_curr, f_n, od_m)
-                status, a_d = screen_viv(v_r, e_over_d)
+                v_r = calc_reduced_velocity(v_curr, f_n, od_m + 2 * coating_t)
+                status = screen_span(span_m, limits[i])
                 z[i, j] = STATUS_NUMERIC[status]
-                text_matrix[i][j] = f"{status}<br>V_R={v_r:.1f}<br>A/D={a_d:.3f}"
+                text_matrix[i][j] = (
+                    f"{status}<br>V_R={v_r:.1f}<br>Limit {_max_span_label(limits[i]['span_m'])}"
+                )
 
         fig.add_trace(
             go.Heatmap(
@@ -891,13 +873,13 @@ def build_chart_2_viv_onset_map(
                 y=currents,
                 text=text_matrix,
                 hovertemplate="Span: %{x} m<br>Current: %{y} m/s<br>%{text}<extra></extra>",
-                colorscale=colorscale,
-                zmin=0, zmax=3,
+                colorscale=STATUS_COLORSCALE,
+                zmin=0, zmax=len(STATUSES) - 1,
                 showscale=(col_idx == n_sizes),
                 colorbar=dict(
                     title="Status",
-                    tickvals=[0, 1, 2, 3],
-                    ticktext=["PASS", "INLINE", "FAIL_CF", "LOCKIN"],
+                    tickvals=list(STATUS_NUMERIC.values()),
+                    ticktext=list(STATUSES),
                     len=0.6,
                 ),
             ),
@@ -909,7 +891,7 @@ def build_chart_2_viv_onset_map(
             fig.update_yaxes(title_text="Current (m/s)", row=1, col=col_idx)
 
     fig.update_layout(
-        title=f"VIV Onset Screening Map (e/D = {e_over_d})",
+        title=f"VIV Screening Map, DNV-RP-F105 (2006) Sec. 2.3 (e/D = {e_over_d})",
         height=450,
     )
 
@@ -948,9 +930,8 @@ def build_chart_3_max_span_heatmap(
             max_span = calc_max_allowable_span(
                 od_m, wt_m, v_curr, e_over_d, CONTENT_DENSITY, coating_t,
             )
-            # #653: no onset in range => NaN cell + "n/a" label, not a fake 500 m.
             z[row_i, col_j] = np.nan if max_span is None else max_span
-            text_matrix[row_i][col_j] = "n/a" if max_span is None else f"{max_span:.1f} m"
+            text_matrix[row_i][col_j] = _max_span_label(max_span)
 
     # Jumper row
     row_j = len(PIPELINE_SIZES)
@@ -961,9 +942,8 @@ def build_chart_3_max_span_heatmap(
         max_span = calc_max_allowable_span(
             od_j, wt_j, v_curr, e_over_d, CONTENT_DENSITY, coat_j,
         )
-        # #653: no onset in range => NaN cell + "n/a" label, not a fake 500 m.
         z[row_j, col_j] = np.nan if max_span is None else max_span
-        text_matrix[row_j][col_j] = "n/a" if max_span is None else f"{max_span:.1f} m"
+        text_matrix[row_j][col_j] = _max_span_label(max_span)
 
     fig = go.Figure(data=go.Heatmap(
         z=z,
@@ -978,7 +958,7 @@ def build_chart_3_max_span_heatmap(
     ))
 
     fig.update_layout(
-        title="Max Allowable Freespan Before Cross-Flow VIV Onset (e/D = 1.0)",
+        title="Max Allowable Free Span, DNV-RP-F105 (2006) Sec. 2.3 (e/D = 1.0)",
         xaxis_title="Current Velocity (m/s)",
         yaxis_title="Pipe Size",
         height=400,
@@ -999,6 +979,12 @@ def build_chart_4_pass_fail_matrix(df: pd.DataFrame) -> go.Figure:
     # Filter to e/D = 1.0 and pipelines only
     mask = (df["pipe_type"] == "pipeline") & (df["e_over_d"] == 1.0)
     df_filt = df[mask].copy()
+    # One cell holds one case, so a mixed-support sweep shows its first support only.
+    supports = list(dict.fromkeys(df_filt["boundary_condition"]))
+    support_note = ""
+    if len(supports) > 1:
+        df_filt = df_filt[df_filt["boundary_condition"] == supports[0]]
+        support_note = f" ({supports[0]} support only)"
 
     n_sizes = len(PIPELINE_SIZES)
     fig = make_subplots(
@@ -1010,13 +996,6 @@ def build_chart_4_pass_fail_matrix(df: pd.DataFrame) -> go.Figure:
     spans = sorted(df_filt["span_m"].unique())
     currents = sorted(df_filt["v_current_ms"].unique())
 
-    colorscale = [
-        [0.0, COLORS["success"]],
-        [0.33, COLORS["warning"]],
-        [0.66, "#ed8936"],
-        [1.0, COLORS["danger"]],
-    ]
-
     for col_idx, size_name in enumerate(PIPELINE_SIZES, 1):
         subset = df_filt[df_filt["nominal_size"] == size_name]
 
@@ -1026,7 +1005,7 @@ def build_chart_4_pass_fail_matrix(df: pd.DataFrame) -> go.Figure:
         for _, row in subset.iterrows():
             j = spans.index(row["span_m"])
             i = currents.index(row["v_current_ms"])
-            z[i, j] = STATUS_NUMERIC.get(row["status"], 0)
+            z[i, j] = STATUS_NUMERIC[row["status"]]
             text_matrix[i][j] = f'{row["status"]}<br>V_R={row["v_r"]:.1f}'
 
         fig.add_trace(
@@ -1036,13 +1015,13 @@ def build_chart_4_pass_fail_matrix(df: pd.DataFrame) -> go.Figure:
                 y=currents,
                 text=text_matrix,
                 hovertemplate="Span: %{x} m<br>Current: %{y} m/s<br>%{text}<extra></extra>",
-                colorscale=colorscale,
-                zmin=0, zmax=3,
+                colorscale=STATUS_COLORSCALE,
+                zmin=0, zmax=len(STATUSES) - 1,
                 showscale=(col_idx == n_sizes),
                 colorbar=dict(
                     title="Status",
-                    tickvals=[0, 1, 2, 3],
-                    ticktext=["PASS", "INLINE", "FAIL_CF", "LOCKIN"],
+                    tickvals=list(STATUS_NUMERIC.values()),
+                    ticktext=list(STATUSES),
                     len=0.6,
                 ),
             ),
@@ -1054,7 +1033,7 @@ def build_chart_4_pass_fail_matrix(df: pd.DataFrame) -> go.Figure:
             fig.update_yaxes(title_text="Current (m/s)", row=1, col=col_idx)
 
     fig.update_layout(
-        title="Pass/Fail Screening Matrix — Pipelines at e/D = 1.0",
+        title=f"Pass/Fail Screening Matrix — Pipelines at e/D = 1.0{support_note}",
         height=450,
     )
 
@@ -1069,82 +1048,43 @@ def build_chart_5_jumper_vs_pipeline(
     pipe_catalog: List[Dict],
     jumper_props: Dict,
 ) -> go.Figure:
-    """Max allowable current velocity vs span length: 8" pipeline vs 8" jumper.
+    """Span limit against current: 8" pipeline vs 8" jumper.
 
-    Shows how the jumper's thicker wall (18.26mm vs 8.18mm) extends
-    the allowable span or current envelope.
+    Each point is the allowable span at that current. The jumper has the thicker wall.
     """
+    if not isinstance(pipe_catalog, list) or not pipe_catalog:
+        raise ValueError("pipe_catalog must be a nonempty list")
+    if not isinstance(jumper_props, dict) or not jumper_props:
+        raise ValueError("jumper_props must be a nonempty dictionary")
     fig = go.Figure()
 
-    spans = np.linspace(5, 80, 150)
+    currents = np.linspace(0.1, 3.0, 59)
     e_over_d = 1.0
 
-    # 8" Pipeline (thinnest WT)
-    pipe_8 = get_pipe_by_size(pipe_catalog, "8in")
-    if pipe_8 is not None:
-        od_pl = pipe_8["od_m"]
-        wt_pl = get_thinnest_wt(pipe_8)["wt_m"]
-        coat_pl = pipe_8["anti_corrosion_coating"]["thickness_m"]
-        wt_mm_pl = get_thinnest_wt(pipe_8)["wt_mm"]
-
-        max_currents_pl = []
-        for s in spans:
-            # Bisection: find max current where status is still PASS or INLINE
-            v_lo, v_hi = 0.0, 3.0
-            for _ in range(50):
-                v_mid = (v_lo + v_hi) / 2.0
-                f_n = calc_natural_frequency(od_pl, wt_pl, s, CONTENT_DENSITY, coat_pl)
-                v_r = calc_reduced_velocity(v_mid, f_n, od_pl)
-                status, _ = screen_viv(v_r, e_over_d)
-                if status in (STATUS_PASS, STATUS_INLINE_ONLY):
-                    v_lo = v_mid
-                else:
-                    v_hi = v_mid
-            max_currents_pl.append((v_lo + v_hi) / 2.0)
-
+    def add_limit(label: str, body: Dict, wt: Dict, color: str, dash: str) -> None:
+        coating_t = body["anti_corrosion_coating"]["thickness_m"]
         fig.add_trace(go.Scatter(
-            x=spans, y=max_currents_pl,
+            x=[
+                calc_max_allowable_span(
+                    body["od_m"], wt["wt_m"], v, e_over_d, CONTENT_DENSITY, coating_t)
+                for v in currents
+            ],
+            y=currents,
             mode="lines",
-            name=f"Pipeline 8in (WT={wt_mm_pl:.1f}mm)",
-            line=dict(color=CHART_PALETTE[0], width=2.5),
-            fill="tozeroy",
-            fillcolor="rgba(44,82,130,0.1)",
-            hovertemplate="Span: %{x:.0f} m<br>Max V: %{y:.2f} m/s<extra></extra>",
+            name=f"{label} (WT={wt['wt_mm']:.1f}mm)",
+            line=dict(color=color, width=2.5, dash=dash),
+            hovertemplate="Max span: %{x:.1f} m<br>Current: %{y:.2f} m/s<extra></extra>",
         ))
 
-    # 8" Jumper (thicker WT)
-    od_j = jumper_props["od_m"]
-    wt_j = jumper_props["wt_m"]
-    coat_j = jumper_props["anti_corrosion_coating"]["thickness_m"]
-
-    max_currents_j = []
-    for s in spans:
-        v_lo, v_hi = 0.0, 3.0
-        for _ in range(50):
-            v_mid = (v_lo + v_hi) / 2.0
-            f_n = calc_natural_frequency(od_j, wt_j, s, CONTENT_DENSITY, coat_j)
-            v_r = calc_reduced_velocity(v_mid, f_n, od_j)
-            status, _ = screen_viv(v_r, e_over_d)
-            if status in (STATUS_PASS, STATUS_INLINE_ONLY):
-                v_lo = v_mid
-            else:
-                v_hi = v_mid
-        max_currents_j.append((v_lo + v_hi) / 2.0)
-
-    fig.add_trace(go.Scatter(
-        x=spans, y=max_currents_j,
-        mode="lines",
-        name=f"Jumper 8in (WT={jumper_props['wt_mm']:.1f}mm)",
-        line=dict(color=CHART_PALETTE[4], width=2.5, dash="dash"),
-        fill="tozeroy",
-        fillcolor="rgba(128,90,213,0.08)",
-        hovertemplate="Span: %{x:.0f} m<br>Max V: %{y:.2f} m/s<extra></extra>",
-    ))
+    pipe_8 = get_pipe_by_size(pipe_catalog, "8in")
+    if pipe_8 is not None:
+        add_limit("Pipeline 8in", pipe_8, get_thinnest_wt(pipe_8), CHART_PALETTE[0], "solid")
+    add_limit("Jumper 8in", jumper_props, jumper_props, CHART_PALETTE[4], "dash")
 
     # Add annotation
     fig.add_annotation(
-        x=50, y=1.8,
-        text="Above curve = CF VIV onset<br>(detailed analysis required)",
+        x=0.6, y=0.6, xref="paper", yref="paper",
+        text="Right of a curve: a screen is violated<br>(fatigue analysis required)",
         showarrow=False,
         font=dict(size=11, color=COLORS["danger"]),
         bgcolor="rgba(255,255,255,0.85)",
@@ -1154,9 +1094,9 @@ def build_chart_5_jumper_vs_pipeline(
     )
 
     fig.update_layout(
-        title="Jumper vs Pipeline: Max Allowable Current Before CF VIV (e/D = 1.0)",
+        title="Jumper vs Pipeline: Max Allowable Span at a Current (e/D = 1.0)",
         xaxis_title="Span Length (m)",
-        yaxis_title="Max Current Velocity (m/s)",
+        yaxis_title="Current Velocity (m/s)",
         yaxis=dict(range=[0, 3.0]),
         legend=dict(x=0.55, y=0.95),
         height=500,
@@ -1178,21 +1118,13 @@ def build_summary_stats(df: pd.DataFrame) -> pd.DataFrame:
         for size in sub["nominal_size"].unique():
             ss = sub[sub["nominal_size"] == size]
             total = len(ss)
-            n_pass = len(ss[ss["status"] == STATUS_PASS])
-            n_inline = len(ss[ss["status"] == STATUS_INLINE_ONLY])
-            n_fail_cf = len(ss[ss["status"] == STATUS_FAIL_CF])
-            n_lockin = len(ss[ss["status"] == STATUS_FAIL_LOCKIN])
-            pass_rate = (n_pass + n_inline) / total * 100 if total > 0 else 0
-
+            counts = {status: int((ss["status"] == status).sum()) for status in STATUSES}
             rows.append({
                 "Type": pipe_type.title(),
                 "Size": size,
                 "Cases": total,
-                "PASS": n_pass,
-                "INLINE_ONLY": n_inline,
-                "FAIL_CF": n_fail_cf,
-                "FAIL_LOCKIN": n_lockin,
-                "Acceptable %": f"{pass_rate:.0f}%",
+                **counts,
+                "Pass %": f"{counts[STATUS_PASS] / total * 100:.0f}%",
             })
 
     return pd.DataFrame(rows)
@@ -1226,29 +1158,33 @@ def build_report(
         demo_id="demo_01",
         case_count=total_cases,
         code_refs=[
-            "DNV-RP-F105 (2017) — Free Spanning Pipelines",
-            "DNV-RP-C205 (2010) — Environmental Conditions and Loads",
-            "DNV-OS-F101 (2013) — Submarine Pipeline Systems",
+            "DNV-RP-F105 (February 2006) — Free Spanning Pipelines",
         ],
     )
 
     # Methodology
     methodology_html = """
-    <p>This analysis implements <strong>DNV-RP-F105 simplified VIV screening</strong>
-    for pipeline and jumper freespans. The methodology evaluates whether
-    vortex-induced vibrations will develop under steady current loading,
-    using the reduced velocity parameter V<sub>R</sub> = V / (f<sub>n</sub> &times; D).</p>
+    <p>Each span is checked against the fatigue screening criteria of
+    <strong>DNV-RP-F105, February 2006</strong>. A span passes only when both the in-line
+    screen and the cross-flow screen are fulfilled. The limits come from the
+    <code>SpanAllowableLength</code> calculator of digitalmodel.</p>
 
     <h3>Screening Steps</h3>
     <ol>
-        <li><strong>Natural frequency</strong> — beam-on-elastic-foundation model
-            with pinned-pinned boundary conditions (conservative).
-            f<sub>n</sub> = C<sub>n</sub>/(2&pi;) &times; &radic;(EI / m<sub>eff</sub>L<sup>4</sup>)</li>
-        <li><strong>Reduced velocity</strong> — V<sub>R</sub> = V<sub>current</sub> / (f<sub>n</sub> &times; D)</li>
-        <li><strong>VIV onset check</strong> — in-line onset at V<sub>R</sub> = 1.0,
-            cross-flow onset at V<sub>R</sub> = 3.0, lock-in range 4.0&ndash;8.0</li>
-        <li><strong>Gap ratio correction</strong> — seabed proximity (e/D &lt; 1) delays VIV onset</li>
-        <li><strong>Response amplitude</strong> — simplified A/D estimation for screening</li>
+        <li><strong>Natural frequency</strong>: simply supported beam with pinned ends,
+            f<sub>n</sub> = C<sub>n</sub>/(2&pi;) &times; &radic;(EI / m<sub>eff</sub>L<sup>4</sup>).
+            The added mass rises near the seabed (Sec. 6.9.1).</li>
+        <li><strong>In-line screen, Sec. 2.3.3</strong>:
+            f<sub>n</sub>/&gamma;<sub>IL</sub> &gt; U/(V<sub>R,onset,IL</sub> D) &times; (1 &minus; (L/D)/250),
+            with &gamma;<sub>IL</sub> = 1.4 (Table 2-1) and
+            V<sub>R,onset,IL</sub> = 1.0/1.1 (Sec. 4.3.5, Table 2-2)</li>
+        <li><strong>Cross-flow screen, Sec. 2.3.4</strong>:
+            f<sub>n</sub>/&gamma;<sub>CF</sub> &gt; U/(V<sub>R,onset,CF</sub> D),
+            with &gamma;<sub>CF</sub> = 1.4 (Table 2-1) and
+            V<sub>R,onset,CF</sub> = 3.0 &psi;/1.2 (Sec. 4.4.4, Table 2-2)</li>
+        <li><strong>Seabed proximity</strong>: &psi; = (4 + 1.25 e/D)/5 for e/D &lt; 0.8
+            (Sec. 4.4.6), which lowers the cross-flow onset</li>
+        <li><strong>Allowable span</strong>: the smaller of the two span limits, rounded down</li>
     </ol>
 
     <h3>Parameter Matrix</h3>
@@ -1259,16 +1195,19 @@ def build_report(
             &times; 5 currents &times; 5 gap ratios (incl. mid-water) = 200 cases</li>
     </ul>
 
-    <h3>Screening Criteria</h3>
+    <h3>Screening Results</h3>
     <ul>
-        <li><span class="status-pass">PASS</span> — no VIV expected (V<sub>R</sub> &lt; 1.0)</li>
-        <li><span class="status-marginal">INLINE_ONLY</span> — in-line VIV only
-            (1.0 &le; V<sub>R</sub> &lt; 3.0), typically acceptable</li>
-        <li><span class="status-fail">FAIL_CF</span> — cross-flow VIV onset
-            (V<sub>R</sub> &ge; 3.0), detailed analysis needed</li>
-        <li><span class="status-fail">FAIL_LOCKIN</span> — lock-in regime
-            (4.0 &le; V<sub>R</sub> &le; 8.0), critical condition</li>
+        <li><span class="status-pass">PASS</span>: the span is within both limits</li>
+        <li><span class="status-fail">FAIL_IL</span>: the in-line screen (Sec. 2.3.3) is violated.
+            An in-line VIV fatigue analysis is required.</li>
+        <li><span class="status-fail">FAIL_CF</span>: the cross-flow screen (Sec. 2.3.4) is violated.
+            An in-line and cross-flow VIV fatigue analysis is required.</li>
     </ul>
+
+    <h3>Not Included</h3>
+    <p>The screens are calibrated to a fatigue life above 50 years. They are not a strength
+    check: Sec. 2.3.1 requires the ULS criterion of Sec. 2.5 in every case, and it is not
+    evaluated here. Waves are not included, so Sec. 2.3.6 (direct wave action) is not evaluated.</p>
     """
     report.add_methodology(methodology_html)
 
@@ -1276,7 +1215,7 @@ def build_report(
     report.add_table(
         "Screening Results Summary",
         summary_df,
-        subtitle="Pass rate includes PASS + INLINE_ONLY (acceptable for most applications).",
+        subtitle="Pass % counts PASS only: both DNV-RP-F105 (2006) Sec. 2.3 screens are fulfilled.",
     )
 
     # Charts
@@ -1288,11 +1227,12 @@ def build_report(
     report.add_chart("viv_onset_map", fig2,
                      title="Chart 2: VIV Onset Screening Map",
                      subtitle="Span-current screening at e/D = 1.0. "
-                              "Green = safe, yellow = inline only, orange/red = VIV concern.")
+                              "Green = both screens fulfilled, orange = in-line screen violated, "
+                              "red = cross-flow screen violated.")
 
     report.add_chart("max_span_heatmap", fig3,
                      title="Chart 3: Max Allowable Span Heatmap",
-                     subtitle="Maximum freespan before cross-flow VIV onset at e/D = 1.0.")
+                     subtitle="Smaller of the in-line and cross-flow span limits at e/D = 1.0.")
 
     report.add_chart("pass_fail_matrix", fig4,
                      title="Chart 4: Pass/Fail Screening Matrix",
@@ -1300,8 +1240,8 @@ def build_report(
 
     report.add_chart("jumper_vs_pipeline", fig5,
                      title="Chart 5: Jumper vs Pipeline Comparison",
-                     subtitle="Allowable current envelope: 8in pipeline (Sch 40) vs 8in jumper (Sch 120). "
-                              "Thicker jumper wall extends safe operating envelope.")
+                     subtitle="Allowable span against current: 8in pipeline (Sch 40) vs 8in jumper (Sch 120). "
+                              "The thicker jumper wall gives a longer limit.")
 
     # Live mode teaser
     report.add_live_mode_teaser(
@@ -1311,16 +1251,16 @@ def build_report(
 
     # Assumptions
     report.add_assumptions([
-        "Pinned-pinned boundary conditions (conservative — actual supports provide partial fixity)",
-        "Steady uniform current perpendicular to pipe axis (worst case orientation)",
-        "No wave-induced loading considered (current-only screening)",
+        "Pinned-pinned boundary conditions (rotational fixity at the supports would raise the frequency)",
+        "Steady uniform current perpendicular to the pipe axis, taken as the 100 year current at pipe level",
+        "No wave-induced velocity (current-only screening)",
         "Effective axial force = 0 (no temperature/pressure-induced axial load data)",
-        "Added mass coefficient Ca = 1.0 (potential flow theory)",
-        "Content density = 800 kg/m3 (oil-filled, conservative for empty pipe)",
+        "Added mass coefficient from DNV-RP-F105 (2006) Sec. 6.9.1: 1.0 for e/D of 0.8 and above, higher near the seabed",
+        "Content density = 800 kg/m3 (oil-filled)",
         "Coating thickness from pipe catalog (3LPP or FBE)",
-        "Thinnest available wall thickness used per pipe size (worst case for VIV)",
+        "Thinnest catalog wall thickness per pipe size (lowest bending stiffness)",
         "No soil-pipe interaction stiffness modelled (free span only)",
-        "Single-mode response only (higher modes may be excited at very high V_R)",
+        "First mode only, as the screens assume (Sec. 2.3.1)",
     ])
 
     # Build and save
@@ -1334,19 +1274,46 @@ def build_report(
 # JSON results saver
 # ---------------------------------------------------------------------------
 
+def _resolved_case_supports(results: List[Dict]) -> Tuple[List[str], List[float]]:
+    """Require resolved per-case provenance rather than infer a legacy support."""
+    if not isinstance(results, list) or not results:
+        raise ValueError("results must be a nonempty list of resolved cases")
+    supports = set()
+    coefficients = set()
+    for index, row in enumerate(results):
+        try:
+            c_n = row["c_n"]
+            support = _boundary_condition_for_coefficient(c_n)
+            if row["boundary_condition"] != support:
+                raise ValueError("boundary_condition does not match c_n")
+            _require_finite("od_exposed_m", row["od_exposed_m"], positive=True)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"results[{index}] lacks valid resolved inputs: {exc}") from exc
+        supports.add(support)
+        coefficients.add(c_n)
+    return sorted(supports), sorted(coefficients)
+
+
 def save_results_json(
     results: List[Dict],
     summary_df: pd.DataFrame,
     total_cases: int,
 ) -> Path:
-    """Save results to JSON with metadata."""
+    """Save resolved case supports, with an explicit mixed-support run label.
+
+    Empty/unresolved results and inconsistent total_cases raise ValueError.
+    """
+    supports, coefficients = _resolved_case_supports(results)
+    if (isinstance(total_cases, bool) or not isinstance(total_cases, int)
+            or total_cases != len(results)):
+        raise ValueError("total_cases must equal the number of results")
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     results_path = RESULTS_DIR / "demo_01_freespan_results.json"
 
     json_output = {
         "metadata": {
             "demo": "GTM Demo 1: DNV Freespan / VIV Screening Analysis",
-            "code_ref": "DNV-RP-F105 (2017)",
+            "code_ref": CODE_REF,
             "total_cases": total_cases,
             "pipeline_sizes": PIPELINE_SIZES,
             "pipeline_span_lengths_m": PIPELINE_SPAN_LENGTHS_M,
@@ -1356,10 +1323,14 @@ def save_results_json(
             "jumper_gap_ratios": [x if not math.isinf(x) else "inf" for x in JUMPER_GAP_RATIOS],
             "content_density_kg_m3": CONTENT_DENSITY,
             "steel_youngs_modulus_pa": STEEL_YOUNGS_MODULUS,
-            "vr_onset_il": VR_ONSET_IL,
-            "vr_onset_cf": VR_ONSET_CF,
-            "vr_lockin_range": [VR_LOCKIN_LOW, VR_LOCKIN_HIGH],
-            "boundary_condition": "pinned-pinned (C_n = 3.56)",
+            "screens": "Sec. 2.3.3 (in-line) and Sec. 2.3.4 (cross-flow)",
+            "gamma_il": GAMMA_IL,
+            "gamma_cf": GAMMA_CF,
+            "gamma_on_il": GAMMA_ON_IL,
+            "gamma_on_cf": GAMMA_ON_CF,
+            "uls_check": "not evaluated (Sec. 2.5)",
+            "boundary_condition": supports[0] if len(coefficients) == 1 else "mixed",
+            "c_n_values": coefficients,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         },
         "summary": summary_df.to_dict(orient="records"),
@@ -1373,11 +1344,17 @@ def save_results_json(
 
 
 def load_cached_results(results_path: Path) -> Tuple[List[Dict], pd.DataFrame]:
-    """Load previously saved JSON results."""
-    with open(results_path, "r") as f:
-        data = json.load(f)
-
-    cases = data["cases"]
+    """Load resolved results with span dispositions; older caches require recomputation."""
+    try:
+        with open(results_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        cases = data["cases"]
+        _resolved_case_supports(cases)
+        if any("max_allowable_span_criterion" not in row or row["status"] not in STATUSES
+               for row in cases):
+            raise ValueError("results come from before the DNV-RP-F105 Sec. 2.3 screens")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("results_path cache lacks resolved inputs; recompute with --force") from exc
     df = pd.DataFrame(cases)
 
     # Restore e_over_d infinity for jumper mid-water cases
@@ -1436,7 +1413,8 @@ def parse_args() -> argparse.Namespace:
 # Columns shown by `lookup`, in a clean operator-facing order.
 _LOOKUP_DISPLAY_COLS = [
     "case_id", "pipe_type", "nominal_size", "span_m", "v_current_ms",
-    "e_over_d", "f_n_hz", "v_r", "a_over_d", "status", "max_allowable_span_m",
+    "e_over_d", "f_n_hz", "v_r", "status", "in_line_limit_m", "cross_flow_limit_m",
+    "max_allowable_span_m",
 ]
 
 
@@ -1463,7 +1441,7 @@ def lookup_main(argv: List[str]) -> int:
                         help='Gap ratio e/D filter; finite (e.g. "1.0") or "inf" for mid-water.')
     parser.add_argument("--span", type=int, default=None, help="Span length filter in metres.")
     parser.add_argument("--status", type=str, default=None,
-                        help="Status filter (PASS / INLINE_ONLY / FAIL_CF / FAIL_LOCKIN).")
+                        help="Status filter (PASS / FAIL_IL / FAIL_CF).")
     parser.add_argument("--base-dir", type=Path, default=RESULTS_DIR,
                         help="Store base dir (default the demo's results/ dir).")
     args = parser.parse_args(argv)
@@ -1606,7 +1584,7 @@ def main() -> None:
 
     print("=" * 60)
     print("  GTM Demo 1: DNV Freespan / VIV Screening Analysis")
-    print("  DNV-RP-F105 Simplified Methodology")
+    print(f"  {CODE_REF} Sec. 2.3 screening criteria")
     print("=" * 60)
 
     # Decide cache-vs-recompute up front (no printed output here, so order is unchanged).
@@ -1654,7 +1632,11 @@ def main() -> None:
     # 2. Run or load parametric sweep
     if use_cache:
         print("\n[2/7] Loading cached results...")
-        results, df = load_cached_results(results_path)
+        try:
+            results, df = load_cached_results(results_path)
+        except ValueError as exc:
+            print(f"[ERROR] {exc}")
+            sys.exit(2)
         total_cases = len(results)
         print(f"  Loaded {total_cases} cached cases from {results_path.name}")
     else:
@@ -1662,7 +1644,7 @@ def main() -> None:
         print(f"  Loaded sweep config: {config_path.name}")
         # Phase-1 honesty (FIX 3): only cases[] is config-driven. If the config promotes any
         # of content_density / boundary_condition / wt_selection beyond the chart defaults,
-        # the charts/summary/metadata still reflect baseline defaults — warn so it is not
+        # the charts/summary still reflect baseline defaults — warn so it is not
         # silent. The Baseline does NOT diverge, so this never fires for it (stdout identical).
         if _config_diverges_from_chart_defaults(sweep_config):
             warnings.warn(
@@ -1681,12 +1663,8 @@ def main() -> None:
     print(summary_df.to_string(index=False))
 
     # Count key metrics
-    n_pass = len(df[df["status"] == STATUS_PASS])
-    n_inline = len(df[df["status"] == STATUS_INLINE_ONLY])
-    n_fail_cf = len(df[df["status"] == STATUS_FAIL_CF])
-    n_lockin = len(df[df["status"] == STATUS_FAIL_LOCKIN])
-    print(f"\n  Overall: {n_pass} PASS, {n_inline} INLINE, "
-          f"{n_fail_cf} FAIL_CF, {n_lockin} LOCKIN")
+    counts = ", ".join(f"{int((df['status'] == status).sum())} {status}" for status in STATUSES)
+    print(f"\n  Overall: {counts}")
 
     # 4. Build charts
     print("\n[4/7] Building charts...")
@@ -1721,13 +1699,13 @@ def main() -> None:
 
     # 6. Save JSON results
     print("\n[6/7] Saving JSON results...")
-    # GUARD: the JSON cases[] must stay exactly the 15 frozen keys. If df-enrichment (or any
+    # GUARD: the JSON cases[] must match the resolved-input contract. If df-enrichment (or any
     # future change) ever mutated a result dict, fail loudly here rather than silently break
     # the golden byte-identity.
     if results:
         actual_keys = set(results[0].keys())
         assert actual_keys == set(FROZEN_RESULT_KEYS), (
-            "JSON result keys drifted from the 15 frozen keys "
+            "JSON result keys drifted from the resolved-input contract "
             f"(expected {sorted(FROZEN_RESULT_KEYS)}, got {sorted(actual_keys)})"
         )
     saved_path = save_results_json(results, summary_df, total_cases)

@@ -50,13 +50,16 @@ def test_synthetic_survey_golden(survey):
     assert section["na_required_m2"] == pytest.approx(.006)
     assert section["status"] == "ACCEPT"
     panel = result["checks"]["buckling"]
-    assert panel["governing_mode"] == "plate_induced"
+    # The column mode is the DNV-RP-C201 (2010) Sec. 7.7.1 stiffener check
+    # with the Sec. 7.3 effective width (#5173); it governs at 0.129.
+    assert panel["governing_mode"] == "column"
     assert panel["remaining_thickness_mm"] == pytest.approx(11)
     assert panel["web_thickness_mm"] == pytest.approx(10)
     assert panel["section_area_mm2"] == pytest.approx(1000*11 + 200*10)
     elastic = 4 * math.pi**2 * 200000 / (12 * (1 - .3**2)) * (.011)**2
-    assert panel["utilization"] == pytest.approx(10 / elastic)
-    assert panel["capacity_retained_fraction"] == pytest.approx((11/13)**2)
+    assert panel["plate_utilization"] == pytest.approx(10 / elastic)
+    assert panel["utilization"] == pytest.approx(0.128928, rel=1e-5)
+    assert panel["capacity_retained_fraction"] == pytest.approx(0.710181, rel=1e-5)
     pits = result["checks"]["pitting"]["fields"]["bottom"]
     assert pits["pit_count"] == pits["pitted_cells"] == 1
     assert pits["intensity_percent"] == pytest.approx(10.)
@@ -108,7 +111,10 @@ def test_measured_web_can_govern_and_override_missing_pitting(survey):
     del survey["pitting"]
     result = assess(survey)
     check = result["checks"]["buckling"]
-    assert check["governing_mode"] == "torsional"
+    # Sec. 7.7.1: the stiffener-side strength fr = fT (lambda_T > 0.6)
+    # carries the tripping into the governing column mode.
+    assert check["governing_mode"] == "column"
+    assert check["torsional_utilization"] > 1
     assert check["utilization"] > 1
     assert check["plate_utilization"] < 1
     assert check["status"] == result["verdict"] == "RENEW"

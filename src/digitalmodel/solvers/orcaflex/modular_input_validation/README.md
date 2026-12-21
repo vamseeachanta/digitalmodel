@@ -187,15 +187,39 @@ See `docs/domains/orcaflex/modular_input_validation_example.py` for comprehensiv
 
 ## Status Codes
 
-- **PASS**: All checks passed ✅
-- **WARN**: Passed with warnings ⚠️
+- **PASS**: Levels 1, 2 and 3 all ran and passed ✅
+- **WARN**: All three levels ran; at least one has warnings ⚠️
 - **FAIL**: Critical issues found ❌
+- **INCOMPLETE**: At least one level did not run or gave no verdict 🟠
 - **SKIPPED**: Level skipped (e.g., OrcaFlex unavailable) ⏭️
 - **UNKNOWN**: Unable to determine status ❔
 
+A file is reported PASS only when every level produced a verdict (#4955).
+A level skipped by configuration (`--skip-level`), skipped because OrcaFlex
+is not available (`--no-orcaflex`), not run because level 1 failed, or that
+ended UNKNOWN or INCOMPLETE makes the overall status INCOMPLETE.
+`ValidationResult.verdict` gives the status of each level and names every
+level that was not checked and why, for example
+`INCOMPLETE: level 1 pass; level 2 not checked (OrcaFlex not available - skipping API validation); level 3 pass`.
+`levels_checked` and `levels_not_checked` hold the level numbers.
+
+What each level treats as a failure:
+
+- Level 1 parses the base file and every include, nested includes included.
+  A missing include, a syntax error in an include, or a circular include is FAIL.
+- Level 2 runs statics before it reads the model stage. A statics exception, or
+  statics that end outside a static state, is FAIL.
+- Level 3 lists checks it could not run in `Level3Result.not_checked`: a missing
+  or unreadable include, or a model that gives `WaveTz` where the reference is a
+  peak period Tp (`WaveTz` is never compared with a Tp range). Any such entry
+  makes level 3 INCOMPLETE.
+
+CLI exit codes: 0 for PASS or WARN, 1 for FAIL or nothing validated, 2 for
+INCOMPLETE.
+
 ## Extending the Framework
 
-This validation framework serves as a reference implementation. See `docs/VALIDATION_FRAMEWORK_BEST_PRACTICES.md` for guidance on adapting this pattern to other asset categories:
+This validation framework serves as a reference implementation. See `docs/domains/testing/VALIDATION_FRAMEWORK_BEST_PRACTICES.md` for guidance on adapting this pattern to other asset categories:
 
 - AQWA hydrodynamic analysis
 - Fatigue analysis

@@ -187,7 +187,7 @@ class OPPVisualization:
         os.makedirs(output_directory, exist_ok=True)
         
         file_name_img = (
-            os.path.basename(file_name).split(".")[0] + "_" + view_label + ".jpg"
+            os.path.splitext(os.path.basename(file_name))[0] + "_" + view_label + ".jpg"
         )
         file_name_with_path = os.path.join(output_directory, file_name_img)
         logger.info(f"Saving ...  {file_name_img}  view")

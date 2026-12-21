@@ -27,7 +27,7 @@ atlas coverage.
 22600 mm^2), 1000 m water depth, 5 m x 20 m
 suction anchor in su=60 kPa clay, Hs=3 m / Tp=11 s.
 
-Result: intact util **0.88**, damaged util **0.82**,
+Result: intact util **0.89**, damaged util **0.83**,
 foundation util **0.57**, fatigue life **89 y**
 (margin 3.6) -> **AMBER**.
 

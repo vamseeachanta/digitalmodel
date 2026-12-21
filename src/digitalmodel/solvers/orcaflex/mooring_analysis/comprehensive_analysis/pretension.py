@@ -171,15 +171,20 @@ class PretensionAnalyzer:
     
     def assess_convergence(self, metrics: PretensionMetrics) -> ConvergenceStatus:
         """Assess convergence status.
-        
+
+        The per-line adjustment, the iterations still needed and a confidence
+        level are not calculated from these metrics: ``adjustment_needed`` and
+        ``estimated_iterations`` are empty and ``confidence_level`` is None.
+        They used to be the fixed values 5 %, 3 and converged % + 10 (#1630).
+
         Args:
             metrics: Pretension metrics
-            
+
         Returns:
             Convergence status assessment
         """
-        # Determine overall convergence
-        overall_converged = len(metrics.problem_lines) == 0
+        # No lines means nothing was checked, so nothing converged
+        overall_converged = metrics.total_lines > 0 and not metrics.problem_lines
         
         # Assess quality
         if metrics.convergence_percentage >= 95:
@@ -191,22 +196,11 @@ class PretensionAnalyzer:
         else:
             quality = "poor"
         
-        # Calculate adjustments needed
-        adjustment_needed = {}
-        for line in metrics.problem_lines:
-            # Simplified adjustment calculation
-            adjustment_needed[line] = 5.0  # Placeholder
-        
-        # Estimate iterations
-        estimated_iterations = {}
-        for line in metrics.problem_lines:
-            estimated_iterations[line] = 3  # Placeholder
-        
         return ConvergenceStatus(
             overall_converged=overall_converged,
             convergence_quality=quality,
             critical_lines=metrics.problem_lines[:5],  # Top 5 problem lines
-            adjustment_needed=adjustment_needed,
-            estimated_iterations=estimated_iterations,
-            confidence_level=min(95.0, metrics.convergence_percentage + 10)
+            adjustment_needed={},
+            estimated_iterations={},
+            confidence_level=None
         )

@@ -45,7 +45,9 @@ class TestWaveParameters:
         assert params.significant_height == 3.5
         assert params.peak_period == 10.0
         assert abs(params.peak_frequency - 2*np.pi/10.0) < 1e-6
-        assert abs(params.zero_crossing_period - 0.711 * 10.0) < 0.1
+        # #4275 item 26: full gamma = 3.3 shape, audit integration 7.7740 s
+        # (0.711*Tp is the Pierson-Moskowitz ratio).
+        assert abs(params.zero_crossing_period - 7.7740) <= 0.00005
 
     def test_frequency_array(self):
         """Test frequency array generation"""

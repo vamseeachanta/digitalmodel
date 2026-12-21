@@ -1,17 +1,10 @@
 # marine_analysis
 
-> Part of `digitalmodel.marine_ops`
+> `digitalmodel.marine_ops.marine_analysis`
 
-## Overview
+Marine Analysis Module - Comprehensive Marine Engineering Tools.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.marine_ops.marine_analysis import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/marine_ops/marine_analysis](../../../../src/digitalmodel/marine_ops/marine_analysis/)
+- [Package README](../../../../src/digitalmodel/marine_ops/marine_analysis/README.md)
+- [Knowledge pack](../../../../src/digitalmodel/marine_ops/marine_analysis/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/marine_ops/marine_analysis](../../../../tests/marine_ops/marine_analysis/)

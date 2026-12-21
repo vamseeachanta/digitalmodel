@@ -20,6 +20,7 @@ def isolated_discovery(monkeypatch):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(module.platform, "system", lambda: "Linux")
     monkeypatch.setattr(module.shutil, "which", lambda name: None)
+    monkeypatch.setattr(module, "_versioned_path_launchers", lambda: [])
     monkeypatch.setattr(module, "_run_solver_process", _unexpected)
 
 

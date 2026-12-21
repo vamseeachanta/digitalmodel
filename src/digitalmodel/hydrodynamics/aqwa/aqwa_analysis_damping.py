@@ -140,18 +140,41 @@ class AqwaDamping:
         viscous: Dict[str, np.ndarray],
         external: Optional[Dict[str, np.ndarray]] = None,
     ) -> Dict[str, Dict[str, np.ndarray]]:
-        """Combine damping sources and compute percentage contributions."""
+        """Combine damping sources and compute percentage contributions.
+
+        Radiation and viscous damping must hold B33, B44 and B55. External
+        damping is an optional addition, so a DOF it does not hold adds
+        nothing. Every component must be finite, nonnegative and as long as
+        the frequency grid.
+        """
 
         omega = np.asarray(frequencies, dtype=float)
         external = external or {}
+
+        def component(source, label, dof_key, required=True):
+            if dof_key not in source:
+                if required:
+                    raise ValueError(f"{label} damping lacks {dof_key}")
+                return np.zeros_like(omega)
+            values = np.asarray(source[dof_key], dtype=float)
+            if (
+                values.shape != omega.shape
+                or not np.all(np.isfinite(values))
+                or np.any(values < 0)
+            ):
+                raise ValueError(
+                    f"{label} damping {dof_key} must hold {omega.size} finite, "
+                    f"nonnegative values, got {values}"
+                )
+            return values
 
         totals: Dict[str, np.ndarray] = {}
         percentages: Dict[str, Dict[str, np.ndarray]] = {}
 
         for dof_key in ("B33", "B44", "B55"):
-            rad = np.asarray(radiation.get(dof_key, np.zeros_like(omega)))
-            visc = np.asarray(viscous.get(dof_key, np.zeros_like(omega)))
-            ext = np.asarray(external.get(dof_key, np.zeros_like(omega)))
+            rad = component(radiation, "radiation", dof_key)
+            visc = component(viscous, "viscous", dof_key)
+            ext = component(external, "external", dof_key, required=False)
 
             total = rad + visc + ext
             totals[dof_key] = total

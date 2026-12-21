@@ -29,3 +29,15 @@ source checkout reads the version from `pyproject.toml`. The project version
 is `2.1.0`.
 After a version change, an installed or editable distribution must be
 reinstalled to refresh its metadata before source-checkout CLI checks.
+
+Pull requests add their changelog entries as files in `changelog.d/`, not in
+`CHANGELOG.md`. Before the version bump, fold them into a release section and
+commit the result with the bump:
+
+```bash
+python scripts/changelog_fragments.py fold --version X.Y.Z --date YYYY-MM-DD
+```
+
+The command moves the fragments, sorted by file name, and every entry under
+`[Unreleased]` into `## [X.Y.Z] - YYYY-MM-DD`, and deletes the folded files.
+`--dry-run` prints the result without changing a file.

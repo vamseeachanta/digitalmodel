@@ -1,0 +1,42 @@
+# FEASpec example: flange body under bolt-up pressure.
+# All values are synthetic and illustrative (FlangeConfig defaults).
+version: "1.0"
+title: Flange example
+units: MPA
+geometry:
+  kind: flange
+  flange:
+    flange_type: weld_neck
+    flange_od_mm: 635.0
+    flange_id_mm: 304.8
+    flange_thickness_mm: 55.6
+    material_id: 1
+materials:
+  - mat_id: 1
+    name: Carbon_steel_example
+element_types:
+  - type_id: 1
+    element_name: SOLID187
+mesh:
+  element_size_mm: 25.0
+  mesh_shape: TET
+load_cases:
+  - name: bolt_up
+    boundary_conditions:
+      - bc_type: displacement   # placeholder support on node 1
+        target: NODE
+        target_id: 1
+        dof: ALL
+        value: 0.0
+      - bc_type: pressure       # placeholder face area id
+        target: AREA
+        target_id: 1
+        value: 5.0
+solution:
+  nonlinear: false
+  large_deflection: false
+postprocess:
+  results:
+    component_list: [SEQV]
+output:
+  basename: flange_example

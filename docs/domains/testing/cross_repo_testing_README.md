@@ -35,9 +35,9 @@ uv run python scripts/cross_repo_test_runner.py
 5. **`scripts/run_cross_repo_tests.sh`** - Unix/Linux launcher
 
 ### Documentation
-6. **`docs/CROSS_REPO_TESTING.md`** - Full documentation
-7. **`docs/CROSS_REPO_TESTING_EXAMPLES.md`** - Examples and use cases
-8. **`docs/cross_repo_testing_README.md`** - This file
+6. **`docs/domains/testing/CROSS_REPO_TESTING.md`** - Full documentation
+7. **`docs/domains/testing/CROSS_REPO_TESTING_EXAMPLES.md`** - Examples and use cases
+8. **`docs/domains/testing/cross_repo_testing_README.md`** - This file
 
 ### Output Directory
 9. **`reports/cross_repo_tests/`** - Test results directory
@@ -217,8 +217,8 @@ uv run python tests/cross_repo/test_standards_compliance.py $(git rev-parse --sh
 
 ## Documentation
 
-- **Full Guide:** `docs/CROSS_REPO_TESTING.md`
-- **Examples:** `docs/CROSS_REPO_TESTING_EXAMPLES.md`
+- **Full Guide:** `docs/domains/testing/CROSS_REPO_TESTING.md`
+- **Examples:** `docs/domains/testing/CROSS_REPO_TESTING_EXAMPLES.md`
 - **Config Reference:** `config/cross-repo-test-config.yaml`
 
 ## Support

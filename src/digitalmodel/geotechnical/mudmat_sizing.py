@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from math import isfinite
 from numbers import Real
 
+from digitalmodel.common.limits import within_limit
+
 from .mudmat import mudmat_bearing_capacity
 
 
@@ -85,7 +87,7 @@ def _evaluate(width: float, length: float, vertical: float, horizontal: float,
         width, length, capacity.standard, capacity.q_ult_kpa,
         capacity.vertical_capacity_kn, capacity.sliding_capacity_kn, factor,
         allowable_vertical, allowable_sliding,
-        allowable_vertical >= vertical, allowable_sliding >= horizontal,
+        within_limit(vertical, allowable_vertical), within_limit(horizontal, allowable_sliding),
     )
 
 

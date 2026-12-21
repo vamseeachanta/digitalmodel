@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from typing import Any
+from digitalmodel.common import validate as _v
 
 
 def _usable(x: Any) -> bool:
@@ -16,6 +17,7 @@ def evaluate_gate(gate_id: str, *, demand: float | None, reference: float | None
 
     A missing, non-finite or zero reference gives NOT_EVALUATED, never PASS.
     """
+    _v.non_negative("tolerance", tolerance)
     row: dict[str, Any] = {"gate": gate_id, "demand": demand, "reference": reference,
                            "tolerance": tolerance, "unit": unit, "deviation": None,
                            "status": "NOT_EVALUATED", "note": note}

@@ -46,10 +46,10 @@ All core features working:
 
 ## Files Created
 
-1. `src/digitalmodel/config/registry.py` - Main ConfigRegistry class (208 lines)
-2. `src/digitalmodel/config/compat.py` - Backward compatibility shim (34 lines)
+1. `src/digitalmodel/infrastructure/config/registry.py` - Main ConfigRegistry class (208 lines)
+2. `src/digitalmodel/infrastructure/config/compat.py` - Backward compatibility shim (34 lines)
 3. `tests/test_config_registry.py` - Comprehensive test suite (41 tests, 862 lines)
-4. Updated `src/digitalmodel/config/__init__.py` - Exports
+4. Updated `src/digitalmodel/infrastructure/config/__init__.py` - Exports
 
 ## Features Implemented
 

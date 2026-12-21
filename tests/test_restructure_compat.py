@@ -13,12 +13,6 @@ import warnings
 
 import pytest
 
-# stale: asserts that old `digitalmodel.modules.X` paths still resolve, but that
-# compat shim package was removed in the flattening reorg. Skip until rewritten
-# against the current layout. See #949.
-pytestmark = pytest.mark.skip(
-    reason="stale: digitalmodel.modules compat shim removed; see #949"
-)
 
 
 class TestCompatModule:
@@ -55,11 +49,6 @@ class TestCurrentImports:
         """digitalmodel package itself is importable."""
         import digitalmodel
         assert hasattr(digitalmodel, "__version__")
-
-    def test_modules_subpackage_imports(self):
-        """digitalmodel.modules is importable."""
-        import digitalmodel.modules
-        assert hasattr(digitalmodel.modules, "__all__")
 
     @pytest.mark.parametrize(
         "module_path",

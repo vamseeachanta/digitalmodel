@@ -1,17 +1,9 @@
 # gmsh_meshing
 
-> Part of `digitalmodel.solvers`
+> `digitalmodel.solvers.gmsh_meshing`
 
-## Overview
+GMSH meshing module for finite element mesh generation, quality assessment, and export to multiple analysis formats (ANSYS, OpenFOAM, Abaqus, VTK).
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.solvers.gmsh_meshing import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/solvers/gmsh_meshing](../../../../src/digitalmodel/solvers/gmsh_meshing/)
+- [Knowledge pack](../../../../src/digitalmodel/solvers/gmsh_meshing/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/solvers/gmsh_meshing](../../../../tests/solvers/gmsh_meshing/)

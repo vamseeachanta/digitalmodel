@@ -11,6 +11,8 @@ import warnings
 from typing import Union, Tuple, Dict, Any, Optional
 import logging
 
+from digitalmodel.common.validate import non_negative_values
+
 from .core.rainflow import RainflowCounter
 from .core.spectral import SpectralAnalyzer
 from .core.timeseries import TimeSeriesProcessor
@@ -341,6 +343,8 @@ class FatigueAnalysisAdapter:
         A = fatigue_curve.get('A', 1e12)
         m = fatigue_curve.get('m', 3.0)
         
+        non_negative_values("cycle range", rainflow_df['range'])
+        non_negative_values("cycle count", rainflow_df['count'])
         for _, cycle in rainflow_df.iterrows():
             stress_range = cycle['range']
             n_cycles = cycle['count']

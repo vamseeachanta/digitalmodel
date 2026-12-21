@@ -37,6 +37,14 @@ downstream consumers (reports, the design showcase, parametric acceptance
 curves #1065, the indexed lookup / query layer #1066, the field dashboard
 #1067) share — no consumer re-wires the six modules or re-invents field names.
 
+The result also carries `details["router"]["routing_basis"]` (the API 579-1 Part
+chosen, the reason and any paragraph) and `required_actions`. Both are copied to
+`decision`, from which `FFSReport.generate_html` renders them. A single pit or an
+isolated pair routes to Part 5 on the basis of Para. 6.2.5.1(f). Wherever pits
+are found, `required_actions` holds a crack surface examination, because a wall
+thickness grid cannot detect cracks. `to_dict()` adds `routing_basis` and
+`required_actions` only when there is a paragraph basis or an open action.
+
 **No physics here.** The coordinator orchestrates and normalises only; every
 value originates in a module with golden tests. Pipeline/structural method
 modules (`corroded_pipe`, `dnv_rp_f101`, `plate_metal_loss_ffs`,

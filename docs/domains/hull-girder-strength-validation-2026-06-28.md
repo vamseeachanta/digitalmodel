@@ -21,6 +21,14 @@ Material factor k: 1.00 (235) / 0.78 (315) / 0.72 (355) / 0.68 (390) / 0.62
 Units: moments kN·m (matching `loading_computer.max_bending_kn_m`), Z in m³,
 stress MPa.
 
+Input refusals (added 19 Dec 2026, issue 5060): `wave_bending_moment` raises
+`ValueError` naming the input for a boolean, non-finite or non-positive L, B or
+Cb, and for Cb above 1.0 (Cb is volume / (L·B·T)). A rule length outside the
+UR S11 range of 90-500 m is flagged with `length_applicable=False` by default;
+`require_rule_length=True` (keyword-only) refuses it instead. The MCP worked
+case (L 200 m, B 32 m, Cb 0.80: C 9.75, M_hog 1,896,960 kN·m, M_sag
+-2,059,200 kN·m) is pinned in the test file below.
+
 ## Validation vs the IACS UR S11 rule formula
 
 Wave coefficient at the rule breakpoints: L=90 → 7.7068, L=200 → 9.75, L=300 →

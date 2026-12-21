@@ -18,7 +18,8 @@ import base64
 import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-import yaml
+
+from digitalmodel.common import fast_yaml
 from loguru import logger
 
 # Optional OrcaFlex API access.
@@ -126,7 +127,7 @@ class PipelineSchematicGenerator:
 
         # Load YAML
         with open(self.yaml_file, "r", encoding="utf-8") as f:
-            self._raw_yaml = yaml.safe_load(f)
+            self._raw_yaml = fast_yaml.safe_load(f)
 
         # Load base file if present and merge data
         self._load_base_file()
@@ -168,7 +169,7 @@ class PipelineSchematicGenerator:
 
         try:
             with open(base_file_path, "r", encoding="utf-8") as f:
-                base_yaml = yaml.safe_load(f)
+                base_yaml = fast_yaml.safe_load(f)
 
             # Merge base file data into main YAML
             # Base file data is overridden by main file where conflicts exist

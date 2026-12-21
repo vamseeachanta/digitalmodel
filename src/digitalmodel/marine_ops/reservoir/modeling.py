@@ -20,6 +20,7 @@ from abc import ABC, abstractmethod
 import warnings
 from datetime import datetime, timedelta
 
+from ..arps import arps_cumulative, arps_rate
 from .properties import ReservoirProperties, RockProperties, FluidProperties, PVTProperties
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -438,121 +439,82 @@ class ProductionForecast:
         self.production_data.extend(production_data)
         self.production_data.sort(key=lambda x: x.date)
     
-    def arps_decline_analysis(self, decline_type: str = 'exponential') -> Dict[str, float]:
-        """Perform Arps decline curve analysis.
-        
-        Args:
-            decline_type: Type of decline ('exponential', 'hyperbolic', 'harmonic')
-        
-        Returns:
-            Dictionary with decline parameters
+    def arps_decline_analysis(
+        self, decline_type: str = "exponential", *, b_factor: float = 0.5
+    ) -> Dict[str, Union[float, str]]:
+        """Fit qi and nominal daily decline at a specified Arps exponent.
+
+        Use positive rates at elapsed calendar days from the first record.
+        The hyperbolic shape is supplied (historical default b=0.5).
+        For b>0, q**(-b) is linear in time. The b=0 limit is log-linear.
+        Report R² on the original rate scale for every model.
         """
         if len(self.production_data) < 3:
             raise ValueError("Insufficient production data for decline analysis")
-        
-        # Convert to DataFrame for easier manipulation
-        df = pd.DataFrame([
-            {
-                'date': p.date,
-                'oil_rate': p.oil_rate,
-                'days': (p.date - self.production_data[0].date).days
-            } for p in self.production_data if p.oil_rate > 0
-        ])
-        
-        if len(df) < 3:
-            raise ValueError("Insufficient valid production data")
-        
-        times = df['days'].values
-        rates = df['oil_rate'].values
-        
-        if decline_type == 'exponential':
-            # Exponential decline: q = qi * exp(-D * t)
-            log_rates = np.log(rates)
-            coeffs = np.polyfit(times, log_rates, 1)
-            
-            qi = np.exp(coeffs[1])  # Initial rate
-            D = -coeffs[0]  # Decline rate (1/day)
-            b = 0  # Exponential decline exponent
-            
-        elif decline_type == 'hyperbolic':
-            # Hyperbolic decline: q = qi / (1 + b*D*t)^(1/b)
-            # This requires iterative fitting - simplified here
-            # Initial guess
-            qi = rates[0]
-            D = 0.1 / 365  # Initial guess for decline rate
-            b = 0.5  # Hyperbolic exponent
-            
-            # Simplified fitting (would need non-linear regression for full implementation)
-            # Using linearized form for approximation
-            
-        elif decline_type == 'harmonic':
-            # Harmonic decline: q = qi / (1 + D*t)
-            # Linearize: 1/q = 1/qi + (D/qi)*t
-            inv_rates = 1 / rates
-            coeffs = np.polyfit(times, inv_rates, 1)
-            
-            qi = 1 / coeffs[1]  # Initial rate
-            D = coeffs[0] * qi  # Decline rate
-            b = 1  # Harmonic decline exponent
-        
-        else:
+        exponents = {"exponential": 0.0, "harmonic": 1.0, "hyperbolic": b_factor}
+        if decline_type not in exponents:
             raise ValueError(f"Unknown decline type: {decline_type}")
-        
-        # Calculate R-squared
-        if decline_type == 'exponential':
-            predicted_log_rates = np.polyval(coeffs, times)
-            r_squared = 1 - np.sum((log_rates - predicted_log_rates)**2) / np.sum((log_rates - np.mean(log_rates))**2)
-        else:
-            r_squared = 0.8  # Placeholder for more complex decline types
-        
+        b = exponents[decline_type]
+        if decline_type == "hyperbolic" and (isinstance(b, bool) or not 0 < b <= 1):
+            raise ValueError("b_factor must be in (0, 1]")
+
+        origin = self.production_data[0].date
+        data = [p for p in self.production_data if p.oil_rate > 0]
+        if len(data) < 3:
+            raise ValueError("Insufficient valid production data")
+        times = np.array([(p.date - origin) / timedelta(days=1) for p in data])
+        rates = np.array([p.oil_rate for p in data], dtype=float)
+        if times[-1] == times[0] or not np.isfinite(rates).all():
+            raise ValueError("Fit requires finite rates over a nonzero time span")
+
+        # Center and scale q**(-b) so the fit remains conditioned near b=0.
+        log_ratio = np.log(rates[0] / rates)
+        transformed = np.expm1(b * log_ratio) / b if b else log_ratio
+        slope, intercept = np.polyfit(times, transformed, 1)
+        scale = 1 + b * intercept
+        if scale <= 0 or slope < 0:
+            raise ValueError("Data do not define a positive, nonincreasing Arps fit")
+        qi = rates[0] * np.exp(-np.log1p(b * intercept) / b if b else -intercept)
+        decline = slope / scale
+        fitted = [arps_rate(qi, decline, b, t) for t in times]
+        variation = np.sum((rates - rates.mean()) ** 2)
+        r_squared = 1 - np.sum((rates - fitted) ** 2) / variation if variation else 1.0
         self.forecast_parameters = {
-            'initial_rate': qi,
-            'decline_rate': D,
-            'hyperbolic_exponent': b,
-            'decline_type': decline_type,
-            'r_squared': r_squared
+            "initial_rate": float(qi),
+            "decline_rate": float(decline),
+            "hyperbolic_exponent": b,
+            "decline_type": decline_type,
+            "r_squared": float(r_squared),
         }
-        
         return self.forecast_parameters
-    
-    def forecast_production(self, forecast_days: int = 3650) -> Dict[str, List[float]]:
-        """Forecast production using fitted decline parameters.
-        
-        Args:
-            forecast_days: Number of days to forecast
-        
-        Returns:
-            Dictionary with forecasted time and rates
+
+    def forecast_production(
+        self, forecast_days: int = 3650
+    ) -> Dict[str, Union[List[float], float]]:
+        """Sample from the fit origin at 30-day intervals and the exact end.
+
+        Cumulative oil is the analytic integral. The legacy eur_stb key
+        assumes abandonment at forecast_days, measured from the fit origin.
         """
         if not self.forecast_parameters:
             raise ValueError("Must run decline analysis before forecasting")
-        
-        qi = self.forecast_parameters['initial_rate']
-        D = self.forecast_parameters['decline_rate']
-        b = self.forecast_parameters['hyperbolic_exponent']
-        decline_type = self.forecast_parameters['decline_type']
-        
-        # Create time array
-        times = np.linspace(0, forecast_days, int(forecast_days / 30))  # Monthly points
-        
-        # Calculate rates based on decline type
-        if decline_type == 'exponential':
-            rates = qi * np.exp(-D * times)
-        elif decline_type == 'hyperbolic':
-            rates = qi / (1 + b * D * times)**(1/b)
-        elif decline_type == 'harmonic':
-            rates = qi / (1 + D * times)
-        else:
-            raise ValueError(f"Unknown decline type: {decline_type}")
-        
-        # Calculate cumulative production
-        cumulative = np.cumsum(rates * 30)  # Assuming 30-day intervals
-        
+        if (
+            isinstance(forecast_days, bool)
+            or not isinstance(forecast_days, int)
+            or forecast_days < 0
+        ):
+            raise ValueError("forecast_days must be a nonnegative integer")
+
+        qi = self.forecast_parameters["initial_rate"]
+        decline = self.forecast_parameters["decline_rate"]
+        b = self.forecast_parameters["hyperbolic_exponent"]
+        times = [*range(0, forecast_days, 30), forecast_days]
+        cumulative = [arps_cumulative(qi, decline, b, t) for t in times]
         return {
-            'time_days': times.tolist(),
-            'oil_rate_stb_day': rates.tolist(),
-            'cumulative_oil_stb': cumulative.tolist(),
-            'eur_stb': cumulative[-1]  # Estimated Ultimate Recovery
+            "time_days": times,
+            "oil_rate_stb_day": [arps_rate(qi, decline, b, t) for t in times],
+            "cumulative_oil_stb": cumulative,
+            "eur_stb": cumulative[-1],
         }
 
 

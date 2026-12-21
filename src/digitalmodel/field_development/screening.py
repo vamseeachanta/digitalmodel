@@ -62,6 +62,7 @@ from typing import Any, Optional
 import yaml
 
 from digitalmodel.materials.line_pipe import line_pipe
+from digitalmodel.common.limits import display_round, within_limit
 
 from .onshore_layout import SECONDS_PER_DAY, FieldLayout, darcy_weisbach_pressure_drop
 
@@ -183,6 +184,13 @@ def voltage_drop_three_phase_v(
     steady-state formula (cf. IEC 60364-5-52 Annex G; any power-distribution
     textbook). Lagging power factor assumed (sin(phi) >= 0).
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(resistance_ohm_per_m)
+    if not (math.isfinite(v) and v >= 0):
+        raise ValueError(f"resistance_ohm_per_m must be finite and >= 0, got {resistance_ohm_per_m!r}")
+    v = float(reactance_ohm_per_m)
+    if not (math.isfinite(v) and True):
+        raise ValueError(f"reactance_ohm_per_m must be finite, got {reactance_ohm_per_m!r}")
     if not 0.0 < power_factor <= 1.0:
         raise ValueError(f"power_factor must be in (0, 1], got {power_factor!r}")
     if current_a <= 0 or length_m < 0:
@@ -242,10 +250,10 @@ def size_cable(
             "size_mm2": size,
             "resistance_ohm_per_m": resistance,
             "ampacity_a": ampacity,
-            "ampacity_ok": ampacity >= current,
+            "ampacity_ok": within_limit(current, ampacity),
             "voltage_drop_v": vdrop,
             "voltage_drop_pct": vdrop_pct,
-            "voltage_drop_ok": vdrop_pct <= vdrop_limit_pct,
+            "voltage_drop_ok": within_limit(vdrop_pct, vdrop_limit_pct),
         }
         row["passes"] = bool(row["ampacity_ok"] and row["voltage_drop_ok"])
         candidates.append(row)
@@ -334,12 +342,12 @@ def flowline_diameter_sweep(
             "product": pipe.api_5l_reference,
             "velocity_m_per_s": drop["velocity_m_per_s"],
             "erosional_velocity_m_per_s": v_erosional,
-            "velocity_ok": drop["velocity_m_per_s"] <= v_erosional,
+            "velocity_ok": within_limit(drop["velocity_m_per_s"], v_erosional),
             "dp_friction_kpa": drop["dp_friction_kpa"],
             "dp_elevation_kpa": drop["dp_elevation_kpa"],
             "dp_total_kpa": drop["dp_total_kpa"],
             "arrival_pressure_kpa": arrival,
-            "arrival_ok": arrival >= target_arrival_pressure_kpa,
+            "arrival_ok": within_limit(target_arrival_pressure_kpa, arrival),
         }
         row["passes"] = bool(row["velocity_ok"] and row["arrival_ok"])
         candidates.append(row)
@@ -418,6 +426,15 @@ _CORRELATION_NOTES = (
 )
 
 
+def _drop_text(drop: float, limit: float) -> str:
+    """Voltage drop to 0.001 %; it never reads as a limit it differs from (#5438)."""
+    places = 3
+    shown = display_round(drop, places, limit)
+    while places < 12 and round(drop, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
+
+
 def _flag(ok: bool) -> str:
     return "PASS" if ok else "FAIL"
 
@@ -443,7 +460,8 @@ def _flowline_section(flowlines: list[dict[str, Any]]) -> list[str]:
             )
         else:
             selected_txt = "none pass"
-            detail = "- | - | - | - | -"
+            # No size passes: the selected-size values do not exist (#5438).
+            detail = " | ".join(["not evaluated"] * 5)
         lines.append(
             f"| {fl.get('id', '-')} | {fl['rate_m3_per_day']:.1f} | "
             f"{fl['length_m']:.1f} | {selected_txt} | {detail} | "
@@ -480,7 +498,7 @@ def _cable_section(cables: list[dict[str, Any]]) -> list[str]:
                 size += " (assessed; not selected)"
             detail = (
                 f"{size} | {assessed['ampacity_a']:.3f} | "
-                f"{assessed['voltage_drop_pct']:.3f} / "
+                f"{_drop_text(assessed['voltage_drop_pct'], cb['voltage_drop_limit_pct'])} / "
                 f"{cb['voltage_drop_limit_pct']:.3f}"
             )
             verdict += (
@@ -488,7 +506,7 @@ def _cable_section(cables: list[dict[str, Any]]) -> list[str]:
                 f"voltage drop {_flag(assessed['voltage_drop_ok'])})"
             )
         else:
-            detail = "none pass | - | -"
+            detail = "none pass | not evaluated | not evaluated"
         lines.append(
             f"| {cb.get('id', '-')} | {cb['load_kw']:.1f} | "
             f"{cb['line_voltage_v']:.0f} | {cb['current_a']:.3f} | "

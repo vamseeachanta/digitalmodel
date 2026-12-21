@@ -1401,12 +1401,12 @@
    "pct_critical": 34.44768473977548,
    "eddy_pct": 19.145712606030067,
    "friction_pct": 0.06591222779674827,
-   "bilge_keel_pct": 15.23605990594867,
+   "bilge_keel_pct": 15.236059905948666,
    "B44_MNms": 1261.8404666108188,
    "components_MNms": {
     "friction": 2.4144065677184168,
     "eddy": 701.3195548812687,
-    "bilge_keel": 558.1065051618317
+    "bilge_keel": 558.1065051618316
    },
    "critical_MNms": 3663.0632106134485,
    "Tn_s": 7.268908241490805,
@@ -1446,6 +1446,7 @@
  "target_damping": {
   "damping_pct": 10.0,
   "amplitude_deg": 5.198874094658095,
+  "flags": [],
   "warnings": [],
   "B44_MNms": 366.3063210613449,
   "basis": "amplitude: total viscous damping solved at the base inertia; B44: target percentage of the base critical damping"
@@ -1487,7 +1488,8 @@
    },
    "flags": [],
    "warnings": [],
-   "amplitude_for_target_deg": 6.299262864586126
+   "amplitude_for_target_deg": 6.299262864586126,
+   "amplitude_for_target_flags": []
   },
   "amplitude_sweep": {
    "2": 3.187555336856745,

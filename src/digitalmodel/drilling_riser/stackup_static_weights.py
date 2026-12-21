@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields
 from math import isfinite
 from numbers import Real
+from digitalmodel.common import validate as _v
 
 
 def _finite(name: str, value: float, minimum: float | None = None) -> None:
@@ -230,6 +231,8 @@ def minimum_tension(inputs: TensionInput) -> TensionResult:
     from digitalmodel.drilling_riser.stackup import minimum_slip_ring_tension
 
     p = inputs
+    _v.non_negative("additional_supported_weight_n", p.additional_supported_weight_n)
+    _v.non_negative("lower_package_submerged_weight_n", p.lower_package_submerged_weight_n)
     steel = p.flooded_steel_weight_n * p.steel_weight_factor_1 + p.additional_supported_weight_n
     buoyancy = p.buoyancy_uplift_n * p.buoyancy_factor_1
     fluid = p.internal_fluid_weight_n - p.displaced_internal_water_weight_n

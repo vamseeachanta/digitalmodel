@@ -1,0 +1,27 @@
+# Monitor spec for the four fixture cases (cold plate: coolant region, chip region).
+# window and abort_windows have no published source: they are inputs chosen for the
+# 12-step fixtures. Component tolerances are inputs for the same reason. The heat
+# balance takes the 1 % default of the CFD programme, section 5.1 rule 4.
+window: 3
+abort_windows: 3
+residuals:
+  log: log.chtMultiRegionFoam
+  fields: [coolant/h, coolant/p_rgh, chip/h]
+balances:
+  - name: heat
+    kind: heat
+    terms:
+      - {name: heater, dir: postProcessing/heaterPower/chip, file: volFieldValue.dat, column: volIntegrate(Qdot), sign: 1}
+      - {name: inlet, dir: postProcessing/inletEnthalpy/coolant, file: surfaceFieldValue.dat, column: sum(enthalpyFlux), sign: 1}
+      - {name: outlet, dir: postProcessing/outletEnthalpy/coolant, file: surfaceFieldValue.dat, column: sum(enthalpyFlux), sign: -1}
+      - {name: casing, dir: postProcessing/wallHeatFlux/coolant, file: wallHeatFlux.dat, column: Q, sign: 1, where: {patch: casing}}
+  - name: mass
+    kind: mass
+    tolerance_pct: 0.5
+    terms:
+      - {name: inlet, dir: postProcessing/inletMass/coolant, file: surfaceFieldValue.dat, column: sum(phi), sign: 1}
+      - {name: outlet, dir: postProcessing/outletMass/coolant, file: surfaceFieldValue.dat, column: sum(phi), sign: -1}
+components:
+  - {name: chip_Tmax, dir: postProcessing/chipT/chip, file: volFieldValue.dat, column: max(T), tolerance: 0.5}
+  - {name: chip_Tmean, dir: postProcessing/chipT/chip, file: volFieldValue.dat, column: volAverage(T), tolerance: 0.5}
+  - {name: coolant_dp, dir: postProcessing/pressureDrop/coolant, file: fieldValueDelta.dat, column: subtract(areaAverage(p)), tolerance_pct: 1}

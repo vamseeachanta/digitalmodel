@@ -30,7 +30,8 @@ def test_zero_dat_inertia_falls_back_per_dof(tmp_path):
     module, dataset, config = case(tmp_path)
     dat = dataset["manifest"][0]["dat"]
     with dat.open("a") as stream:
-        stream.write("\nDECK 4\n0 0 0 0 0 0\n")
+        # AQ-12: deck 4 inertia is read from a fixed-format PMAS record only.
+        stream.write("\nDECK 4\n     1PMAS     98000 0. 0. 0. 0. 0. 0.\n")
     record = module._process_case(dataset, config)["records"][0]
     assert record["inertia"]["I44"] == 1e9
     assert record["inertia"]["I55"] == 1e9

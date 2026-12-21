@@ -31,7 +31,7 @@ Required packages:
 ### Project Structure
 
 ```
-src/data_procurement/
+src/digitalmodel/data_systems/data_procurement/
 ├── scrapers/
 │   ├── base_scraper.py          # Base HTTP scraper
 │   ├── vessel_scraper.py        # Vessel-specific base class
@@ -396,7 +396,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 For issues or questions:
 1. Check `examples/scrape_vessels_example.py` for usage patterns
 2. Review validation reports for data quality issues
-3. Consult `docs/DATA_PROCUREMENT_STRATEGY.md` for overall strategy
+3. Consult `docs/domains/data/DATA_PROCUREMENT_STRATEGY.md` for overall strategy
 
 ## License
 

@@ -77,8 +77,9 @@ def simple_operability(hs, activities):
     percentages = {}
     standby = 0.0
     for activity in activities:
-        # The scatter helper includes equality; the predecessor implements strict <.
-        limit = OperabilityResult(np.nextafter(activity.hs_limit_m, -np.inf),
+        # The scatter helper includes equality to 1e-9 relative; the predecessor
+        # implements strict <, so the limit is lowered by more than that tolerance.
+        limit = OperabilityResult(activity.hs_limit_m * (1 - 1e-8),
                                   np.array([]), "assumed", 0.0, {})
         valid_pct = weather_window_operability(limit, heights, np.array([0]), counts[:, None])
         pct = valid_pct * counts.sum() / len(hs)  # include all gaps in denominator

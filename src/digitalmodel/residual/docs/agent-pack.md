@@ -32,7 +32,7 @@ The metrics report RMSE, correlation, RMSE reduction and a strict comparison
 against a supplied noise floor. No timing, sensor alignment, coordinate transform
 or unit conversion is supplied by this package.
 [src/digitalmodel/residual/model.py:L93-L165]
-[src/digitalmodel/residual/skill.py:L13-L47]
+[src/digitalmodel/residual/skill.py:L13-L52]
 
 The registry points to the Python package and its residual tests. There is no
 package-specific command or configuration router. The demonstrated route is
@@ -67,7 +67,7 @@ checker contract.
 | `rmse`                     | Equal-shaped float-convertible arrays in the same unit                                                                                       | Float RMSE in that unit; empty arrays give NaN; shapes are checked before subtraction                                | [src/digitalmodel/residual/skill.py:L13-L21]   |
 | `correlation`              | Paired float-convertible series                                                                                                              | Dimensionless Pearson coefficient; insufficient or constant series give NaN; no explicit equal-shape guard           | [src/digitalmodel/residual/skill.py:L24-L30]   |
 | `skill_gain`               | RMSE before and after in the same unit                                                                                                       | Float `before - after`; positive means error reduction                                                               | [src/digitalmodel/residual/skill.py:L33-L35]   |
-| `is_significant`           | RMSE before/after and noise sigma in the same unit                                                                                           | Boolean; gain must strictly exceed noise; invalid noise returns `False`                                              | [src/digitalmodel/residual/skill.py:L38-L47]   |
+| `is_significant`           | RMSE before/after and noise sigma in the same unit                                                                                           | Boolean; gain must strictly exceed noise; invalid noise returns `False`                                              | [src/digitalmodel/residual/skill.py:L38-L52]   |
 
 Table: Public definitions and source-relative definition locators.
 
@@ -88,7 +88,7 @@ bounds, RMSE, gain and noise sigma use the channel unit. The generic arrays carr
 no unit, clock, frame or phase metadata. Fit filters nonfinite pairs; the standalone
 metrics do not share that filtering behavior.
 [src/digitalmodel/residual/model.py:L113-L129]
-[src/digitalmodel/residual/skill.py:L13-L47]
+[src/digitalmodel/residual/skill.py:L13-L52]
 
 ## 3. Method and governing standards
 
@@ -105,7 +105,7 @@ delegates to NumPy's Pearson calculation. Gain is RMSE before minus RMSE after;
 `is_significant` implements `gain > noise_sigma` after validating the noise value.
 This name denotes the implemented threshold rule, not a statistical hypothesis
 test or a calibrated confidence level.
-[src/digitalmodel/residual/skill.py:L13-L47]
+[src/digitalmodel/residual/skill.py:L13-L52]
 
 No governing engineering standard or calibrated physical limit is established
 by the package. Provenance explicitly marks the fit as `data_driven`,
@@ -215,8 +215,8 @@ rg -n --glob '*.py' 'except|continue|return None|return \[\]|return \{\}|= 0(\.0
 | Empty RMSE inputs | Returns NaN rather than zero error | [src/digitalmodel/residual/skill.py:L19-L20] | E |
 | Empty, singleton or constant correlation series | Returns NaN; correlation skill is unavailable | [src/digitalmodel/residual/skill.py:L28-L29] | E |
 | Mismatched metric shapes | RMSE raises; correlation has no explicit shape guard | [src/digitalmodel/residual/skill.py:L13-L30] | E checks RMSE; no detection check exists for correlation shape mismatch; issue pending (1) |
-| Nonfinite metric inputs | Standalone metrics do not filter missing values; invalid errors must not qualify a gain | [src/digitalmodel/residual/skill.py:L13-L47] | no detection check exists; issue pending (1) |
-| Invalid noise | Negative or nonfinite sigma returns `False`; no independent before/after finite-value gate exists | [src/digitalmodel/residual/skill.py:L38-L47] | B checks a valid strict threshold only; no detection check exists for invalid noise; issue pending (1) |
+| Nonfinite metric inputs | Standalone metrics do not filter missing values; invalid errors must not qualify a gain | [src/digitalmodel/residual/skill.py:L13-L52] | no detection check exists; issue pending (1) |
+| Invalid noise | Negative or nonfinite sigma returns `False`; no independent before/after finite-value gate exists | [src/digitalmodel/residual/skill.py:L38-L52] | B checks a valid strict threshold only; no detection check exists for invalid noise; issue pending (1) |
 | Empty/short fit | Returns inactive identity with an insufficient-pairs reason | [src/digitalmodel/residual/model.py:L120-L121] | E, S |
 | Constant predicted training series | Returns inactive identity rather than a fitted slope | [src/digitalmodel/residual/model.py:L122-L123] | E |
 | Discarded nonfinite training pairs | Finite filtering drops pairs; retained count does not establish representativeness | [src/digitalmodel/residual/model.py:L117-L119] | no detection check exists; issue pending (1) |
@@ -232,7 +232,7 @@ rg -n --glob '*.py' 'except|continue|return None|return \[\]|return \{\}|= 0(\.0
 | Internal count/result conversion and clipping | Casts operate on in-memory counts or arithmetic results; clipping can conceal a large pre-clip output | [src/digitalmodel/residual/model.py:L119-L129] [src/digitalmodel/residual/model.py:L164-L165] [src/digitalmodel/residual/skill.py:L21-L35] | G, B check ordinary arithmetic; C checks clipping |
 | Coefficient comparison tolerance | Floating comparison tolerance is a software boundary choice, not an engineering allowance | [src/digitalmodel/residual/model.py:L132-L133] | no detection check exists for tolerance-edge cases; issue pending (1) |
 | Nonfinite fitted coefficients | A fallback branch exists; the earlier bounds check can also reject these coefficients | [src/digitalmodel/residual/model.py:L131-L142] | no detection check exists; issue pending (1) |
-| Unit/alignment assumptions | Generic arrays carry no unit or sample-alignment metadata; compatible channel units and aligned pairs are caller obligations | [src/digitalmodel/residual/model.py:L93-L111] [src/digitalmodel/residual/skill.py:L13-L47] | no detection check exists; issue pending (1) |
+| Unit/alignment assumptions | Generic arrays carry no unit or sample-alignment metadata; compatible channel units and aligned pairs are caller obligations | [src/digitalmodel/residual/model.py:L93-L111] [src/digitalmodel/residual/skill.py:L13-L52] | no detection check exists; issue pending (1) |
 
 Table: Software limits; missing results are distinct from true zero error.
 
@@ -249,7 +249,7 @@ These are software limits, with no forecast-validity implication.
 
 - Gain equal to the noise floor is not significant under the implemented rule;
   preserve exact Boolean checks around that boundary.
-  [src/digitalmodel/residual/skill.py:L38-L47]
+  [src/digitalmodel/residual/skill.py:L38-L52]
 - Check the correction status before using its value: escalation returns raw
   input and does not promise output clipping.
   [src/digitalmodel/residual/model.py:L152-L165]
@@ -276,7 +276,7 @@ source only; adapter integration and physical suitability were not tested here.
 | ------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --- |
 | `__init__.py` | Public re-exports from `model` and `skill`                                                                 | Complete file; no additional function/class definitions; export list includes the software constants | `[src/digitalmodel/residual/__init__.py:L1-L42]` |
 | `model.py`    | NumPy, standard-library dataclasses/math/typing and local RMSE; private `_escalate` formats status strings | Complete file; public definitions appear in section 2                                                | [src/digitalmodel/residual/model.py:L1-L189]   |
-| `skill.py`    | NumPy array conversion, mean, correlation and finite checks                                                | Complete file; metric definitions appear in section 2                                                | [src/digitalmodel/residual/skill.py:L1-L47]    |
+| `skill.py`    | NumPy array conversion, mean, correlation and finite checks                                                | Complete file; metric definitions appear in section 2                                                | [src/digitalmodel/residual/skill.py:L1-L52]    |
 
 Table: Complete package Python source inventory at the source basis above.
 

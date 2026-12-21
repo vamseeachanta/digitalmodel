@@ -70,6 +70,7 @@ seabed friction needs an authored value with its own qualified source.
 
 | Consumer | Default | Basis and limitation |
 | --- | --- | --- |
+| `Seabed.friction_coefficient`, pipeline line types ([`schema/environment.py`](../../../src/digitalmodel/solvers/orcaflex/modular_generator/schema/environment.py)) | 0.5 | Uncited; reproduces the former pipeline line-type output. An authored value had no effect before #4954. |
 | `RiserLineType.seabed_lateral_friction` ([`schema/riser.py`](../../../src/digitalmodel/solvers/orcaflex/modular_generator/schema/riser.py)) | 0.5 | Uncited; reproduces the former riser line-type output. |
 | `RiserLineType.seabed_axial_friction` | `~` | `~` means the axial coefficient equals the lateral one ([OrcaFlex line type friction data](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Linetypes,Frictiondata.htm), checked 2026-11-13); the lateral value remains uncited. |
 | `MooringRouter._friction` default, chain ([`mooring_router.py`](../../../src/digitalmodel/solvers/orcaflex/modular_generator/routers/mooring_router.py)) | 1.0 | Uncited; reproduces the former chain output. |

@@ -87,3 +87,15 @@ def test_note_shows_flags_at_affected_sweep_and_grid_values(tmp_path):
     for flag in results["grid"][0]["flags"]:
         assert flag in page
     assert "Grid row 1" in page
+
+
+def test_flag_table_covers_single_cases_and_solved_targets():
+    data = rs.load_input(EXAMPLE)
+    data["cases"] = {"rounded": {"bilge_radius": "1.5 m"}}
+    data["targets"] = {"damping_pct": 25, "roll_period_s": data["targets"]["roll_period_s"]}
+    results = rs.screening(data, CITATIONS)
+    assert results["cases"]["rounded"]["flags"]
+    assert results["target_damping"]["flags"]
+    table = rr._flagged_values(results)
+    assert "Case rounded" in table and "Target damping," in table
+    assert "Target damping at the target period" in table

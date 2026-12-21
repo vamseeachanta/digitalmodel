@@ -19,7 +19,7 @@ Successfully implemented a comprehensive cross-repository change propagation sys
 - ✅ Template merging (CLAUDE.md with section markers)
 - ✅ Safety checks (backup commits, propagation branches)
 - ✅ Conflict detection and logging
-- ✅ Dry-run mode for safe testing
+- ✅ Dry-run mode for testing without changes
 - ✅ Interactive mode with per-repo confirmation
 - ✅ Detailed propagation reports
 - ✅ Windows console Unicode support
@@ -347,11 +347,11 @@ The system is ready for immediate use. Follow the "Next Steps" section to config
 
 ## References
 
-- Main Documentation: [docs/CROSS_REPO_PROPAGATION.md](CROSS_REPO_PROPAGATION.md)
-- Quick Reference: [scripts/README_PROPAGATION.md](../scripts/README_PROPAGATION.md)
-- Setup Examples: [docs/examples/propagation_setup_example.md](examples/propagation_setup_example.md)
-- Configuration: [.claude/propagation-rules.yaml](../.claude/propagation-rules.yaml)
-- Tool: [scripts/cross_repo_change_propagator.py](../scripts/cross_repo_change_propagator.py)
+- Main Documentation: [CROSS_REPO_PROPAGATION.md](CROSS_REPO_PROPAGATION.md)
+- Quick Reference: [scripts/README_PROPAGATION.md](../../../scripts/README_PROPAGATION.md)
+- Setup Examples: [propagation_setup_example.md](../examples/propagation_setup_example.md)
+- Configuration: [.claude/propagation-rules.yaml](../../../.claude/propagation-rules.yaml)
+- Tool: [scripts/cross_repo_change_propagator.py](../../../scripts/cross_repo_change_propagator.py)
 
 ---
 

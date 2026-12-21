@@ -189,20 +189,16 @@ class AQWABatchRunner:
         # Run solver
         run_result = self._run_solver(spec, job, output_dir)
 
-        # Dry-run shortcut
+        # Dry-run shortcut. D1-05: no solver ran, so any .LIS file in the
+        # output directory belongs to another run and is not extracted.
         if job.dry_run or run_result.status == AQWARunStatus.DRY_RUN:
-            # Attempt extraction even on dry-run if results available
-            diff_results = self._extract_results(run_result, job)
-            result = AQWABatchJobResult(
+            return AQWABatchJobResult(
                 job_name=job_name,
                 status="dry_run",
                 run_result=run_result,
-                diffraction_results=diff_results,
+                diffraction_results=None,
                 execution_time=time.monotonic() - job_start,
             )
-            if diff_results is not None:
-                self._postprocess(result, job, diff_results, output_dir)
-            return result
 
         if run_result.status == AQWARunStatus.FAILED:
             return AQWABatchJobResult(

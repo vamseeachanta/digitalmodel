@@ -224,12 +224,16 @@ def _check_path(sources: Sources, path: str, problems: list[str], directory: boo
         return False
 
 
-def check_map(doc: Any, root: str | Path) -> list[str]:
-    """Return hard schema, path and qualified-symbol failures for a live checkout."""
+def check_map(doc: Any, root: str | Path, sources: Sources | None = None) -> list[str]:
+    """Return hard schema, path and qualified-symbol failures for a live checkout.
+
+    Callers that check several documents against one unchanged checkout can pass
+    the same ``sources``, so each file is parsed once.
+    """
     if not isinstance(doc, dict):
         return ["document must be a mapping"]
     problems = _schema_problems(doc)
-    sources = Sources(root)
+    sources = sources or Sources(root)
 
     for row, context in records(doc):
         absent = context == "seed_verification" and row.get("exists") in (False, "no")
@@ -278,9 +282,9 @@ def _all_dicts(value: Any) -> Iterator[dict[str, Any]]:
             yield from _all_dicts(item)
 
 
-def map_staleness(doc: dict[str, Any], root: str | Path) -> list[str]:
+def map_staleness(doc: dict[str, Any], root: str | Path, sources: Sources | None = None) -> list[str]:
     """Report snapshot drift separately from missing live reference failures."""
-    sources = Sources(root)
+    sources = sources or Sources(root)
     stale = set()
     for row, context in records(doc):
         if context == "seed_verification" and row.get("exists") in (False, "no"):

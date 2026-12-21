@@ -16,8 +16,10 @@ import math
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional
 
-# Seawater properties (15°C)
-RHO_SW = 1025.0  # kg/m³
+from digitalmodel.naval_architecture._checks import non_negative, positive
+from digitalmodel.naval_architecture.reference_constants import (
+    RHO_SEAWATER_KG_M3 as RHO_SW,
+)
 
 
 @dataclass(frozen=True)
@@ -109,6 +111,8 @@ def estimate_rig_hull_dimensions(
     if hull_form is None:
         return None
 
+    if water_depth_ft is not None:
+        non_negative(water_depth_ft=water_depth_ft)
     if water_depth_ft is not None and water_depth_ft > 0:
         brackets = _DRILLSHIP_BY_DEPTH if hull_form == "drillship" else _SEMI_SUB_BY_DEPTH
         for max_depth, estimate in brackets:
@@ -271,9 +275,9 @@ def block_coefficient(
     Measures fullness of underwater hull relative to bounding box.
     Typical: 0.35 (destroyer) to 0.85 (tanker).
     """
+    positive(lwl_m=lwl_m, beam_m=beam_m, draft_m=draft_m)
+    non_negative(displacement_m3=displacement_m3)
     box_vol = lwl_m * beam_m * draft_m
-    if box_vol <= 0:
-        raise ValueError("Dimensions must be positive")
     return displacement_m3 / box_vol
 
 
@@ -284,7 +288,27 @@ def prismatic_coefficient(cb: float, cm: float) -> float:
     """
     if cm <= 0:
         raise ValueError("Midship coefficient must be positive")
+    positive(cb=cb, cm=cm)
     return cb / cm
+
+
+def vertical_prismatic_coefficient(cb: float, cwp: float) -> float:
+    """Cvp = displaced volume / (waterplane area × mean draft).
+
+    PNA Vol. I, Ship Geometry, p. 19 (e). Both coefficients must refer
+    to the same waterline, length and breadth.
+    """
+    positive(cb=cb, cwp=cwp)
+    return cb / cwp
+
+
+def volumetric_coefficient(displacement_m3: float, lwl_m: float) -> float:
+    """Dimensionless displacement / (L/10)³, PNA Vol. I, p. 19 (f).
+
+    Use waterline length as in the other hull-form coefficients.
+    """
+    positive(displacement_m3=displacement_m3, lwl_m=lwl_m)
+    return displacement_m3 / (lwl_m / 10.0) ** 3
 
 
 def midship_coefficient(
@@ -295,6 +319,8 @@ def midship_coefficient(
     """Midship section coefficient Cm = Am / (B * T)."""
     if beam_m <= 0 or draft_m <= 0:
         raise ValueError("Beam and draft must be positive")
+    positive(beam_m=beam_m, draft_m=draft_m)
+    non_negative(midship_area_m2=midship_area_m2)
     return midship_area_m2 / (beam_m * draft_m)
 
 
@@ -306,6 +332,8 @@ def waterplane_coefficient(
     """Waterplane area coefficient Cwp = Awp / (L * B)."""
     if lwl_m <= 0 or beam_m <= 0:
         raise ValueError("Length and beam must be positive")
+    positive(lwl_m=lwl_m, beam_m=beam_m)
+    non_negative(waterplane_area_m2=waterplane_area_m2)
     return waterplane_area_m2 / (lwl_m * beam_m)
 
 
@@ -320,6 +348,7 @@ def displacement_from_cb(
 
     Delta = Cb * L * B * T * rho / 1000
     """
+    positive(cb=cb, lwl_m=lwl_m, beam_m=beam_m, draft_m=draft_m, rho=rho)
     return cb * lwl_m * beam_m * draft_m * rho / 1000.0
 
 
@@ -348,10 +377,12 @@ def series_60_cr(cb: float, fn: float) -> float:
 
     Returns Cr × 1000 (dimensionless × 10³).
     """
-    if not 0.55 <= cb <= 0.85:
-        raise ValueError(f"Cb={cb} outside Series 60 range (0.55-0.85)")
-    if not 0.10 <= fn <= 0.35:
-        raise ValueError(f"Fn={fn} outside valid range (0.10-0.35)")
+    # The checks are the stated validity range; wider inputs returned an
+    # extrapolated Cr without a flag (#4979 NA-20).
+    if not 0.60 <= cb <= 0.80:
+        raise ValueError(f"Cb={cb} outside the stated validity range 0.60-0.80")
+    if not 0.15 <= fn <= 0.32:
+        raise ValueError(f"Fn={fn} outside the stated validity range 0.15-0.32")
 
     # Simplified quadratic regression from Series 60 data
     # Cr increases with both Cb and Fn
@@ -366,4 +397,5 @@ def lcb_from_cb(cb: float) -> float:
     Empirical: LCB ≈ -13.5 + 19.4 * Cb (Harvald approximation).
     Negative = aft of midship.
     """
+    positive(cb=cb)
     return -13.5 + 19.4 * cb

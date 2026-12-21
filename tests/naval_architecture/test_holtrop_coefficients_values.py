@@ -1,17 +1,15 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Independent scalar examples, without the unqualified resistance fixtures.
+"""Independent scalar examples for each Holtrop-Mennen coefficient.
 
-Source H82: *An approximate power prediction method*, ISP 29 (1982),
-pp. 166-168, public OpenHull reproduction, revision
-6e4115f1dac86008d3bc58dcf42b4bb7dbec805c, ``src/openhull/holtrop.py``.
-Source locators and qualification limits are in
-``docs/domains/ship-design/naval-architecture-value-examples.md``.
+Source H82: Holtrop and Mennen, *An approximate power prediction method*,
+International Shipbuilding Progress 29 (335), 1982, pp. 166-168, read from the
+open copy recorded in
+``docs/domains/naval_architecture/holtrop-reference-qualification.md``.
 All dimensions and coefficient inputs below are synthetic arithmetic examples.
 Expected literals are reduced by hand in the docstrings; no production helper
 computes an expected value. Relative tolerance 1e-9 allows rounding of the
 transcribed decimal powers/exponentials, rather than model uncertainty.
-The 1984 revision ranges remain NOT_EVALUATED: its paper was not accessible.
 """
 
 import pytest
@@ -84,15 +82,18 @@ def test_coeff_c2_values(c3, expected):
     assert hc.coeff_c2(c3) == pytest.approx(expected, rel=1e-9)
 
 
-@pytest.mark.parametrize("area, expected", [(0.0, 0.0), (4.0, 0.085496183206107)])
-def test_coeff_c3_values(area, expected):
-    """H82 pp.167-168: c3=.56 Abt^1.5/[B T(.31 sqrt(Abt)+Tf-hb)].
+@pytest.mark.parametrize(
+    "area, height, expected",
+    [(0.0, 0.0, 0.0), (4.0, 0.0, 0.085496183206107), (4.0, 1.0, 0.138271604938272)],
+)
+def test_coeff_c3_values(area, height, expected):
+    """H82 p.167: c3=.56 Abt^1.5/[B T(.31 sqrt(Abt)+Tf-hb)].
 
-    Set hb=0 (the API has no bulb-height argument), B=10, T=Tf=2.
-    Abt=4 gives .56*8/[20*(.62+2)]=4.48/52.4=.085496183206107.
+    B=10, T=Tf=2. Abt=4, hb=0 gives .56*8/[20*(.62+2)]=4.48/52.4
+    =.085496183206107; hb=1 gives 4.48/[20*1.62]=4.48/32.4=.138271604938272.
     Zero bulb area gives zero exactly.
     """
-    assert hc.coeff_c3(area, 10.0, 2.0, 2.0) == pytest.approx(expected, rel=1e-9)
+    assert hc.coeff_c3(area, 10.0, 2.0, 2.0, height) == pytest.approx(expected, rel=1e-9)
 
 
 @pytest.mark.parametrize("ratio, expected", [(0.02, 0.02), (0.04, 0.04), (0.08, 0.04)])
@@ -106,8 +107,6 @@ def test_coeff_c5_arithmetic_values(area, expected):
     """H82 p.167: c5=1-.8 At/(B T Cm).
 
     B=10,T=2,Cm=.8: At=2 gives 1-1.6/16=.9; At=0 gives 1.
-    The API argument is named cwp, but the source denominator uses Cm.
-    This tests scalar arithmetic only; physical parameter mapping is unqualified.
     """
     assert hc.coeff_c5(area, 10.0, 2.0, 0.8) == pytest.approx(expected, rel=1e-9)
 
@@ -129,25 +128,17 @@ def test_coeff_c16_regime_values(cp, expected):
     "ratio, expected",
     [
         (125.0, -1.69385),
-        pytest.param(
-            1000.0,
-            -0.846392372881356,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="c15 interpolation omits cube root",
-            ),
-        ),
+        (512.0, -1.69385),
+        (1000.0, -0.846392372881356),
         (2000.0, 0.0),
     ],
 )
 def test_coeff_c15_regime_values(ratio, expected):
-    """H82 p.167 reproduction: with d=L/V^(1/3), c15=-1.69385 for d<8,
-    -1.69385+(d-8)/2.36 for 8<=d<=12, and zero for d>12.
+    """H82 p.167: c15=-1.69385 for L^3/V<512, -1.69385+(L/V^(1/3)-8)/2.36
+    up to 1727, and zero above.
 
-    Ratios L^3/V=125,1000,2000 exercise all branches. At 1000, d=10,
-    hence -1.69385+2/2.36=-.846392372881356. The source rounds the upper
-    transition differently from the API; the exact 1984 boundary is NOT_EVALUATED.
+    Ratios L^3/V=125,1000,2000 exercise all branches. At 1000, L/V^(1/3)=10,
+    hence -1.69385+2/2.36=-.846392372881356. At 512 the middle branch adds zero.
     """
     assert hc.coeff_c15(ratio) == pytest.approx(expected, rel=1e-9)
 
@@ -160,6 +151,17 @@ def test_exponent_m1_value():
     """
     assert hc.exponent_m1(100.0, 4.0, 10.0, 1000.0, 0.5) == pytest.approx(
         -1.749688, rel=1e-9
+    )
+
+
+def test_exponent_m2_value():
+    """H82 p.167: m2=c15 Cp^2 exp(-.1 Fn^-2).
+
+    L^3/V=125 (c15=-1.69385), Cp=.6, Fn=.25: -1.69385*.36*exp(-1.6)
+    =-.609786*.201896517994655=-.123113670121889.
+    """
+    assert hc.exponent_m2(0.6, 125.0, 0.25) == pytest.approx(
+        -0.609786 * 0.201896517994655, rel=1e-9
     )
 
 

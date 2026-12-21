@@ -35,7 +35,8 @@ FACTORS = [
      "f_d_corr = math.sqrt(max(remaining_factor, 0.0) * (f_d + abs(pressure_ratio)))"),
     ("yield tension T_y = SMYS A", None, "N", STRATEGY, 199, "T_y = A * smys"),
     ("first-yield moment M_y = (π/4) SMYS (OD − t)² t", None, "N·m", STRATEGY, 60, "(math.pi / 4) * smys"),
-    ("utilisation limit 1.0", 1.0, "1", "src/digitalmodel/subsea/riser/riser_case_screening.py", 116, "max_util <= 1.0"),
+    ("utilisation limit 1.0", 1.0, "1", "src/digitalmodel/subsea/riser/riser_case_screening.py", 117,
+     "within_limit(max_util, 1.0)"),
 ]
 CHECKS = ("burst", "collapse", "combined")
 WALLS = ("thinner", "base", "thicker")
@@ -431,13 +432,25 @@ def render_report(data):
     cases, comp = data["cases"], data["comparator"]
     limit = value(data["criterion"]["limit"])
     rows = [r for case in cases for r in case["rows"]]
-    exceedances = sum(r["max_utilisation"] > limit for r in rows)
+    def finite(x):  # an unbounded (inf) utilisation is evaluated; None and NaN are not
+        return isinstance(x, (int, float)) and not math.isnan(x)
+
+    exceedances = sum(finite(r.get("max_utilisation")) and r["max_utilisation"] > limit for r in rows)
+    unevaluated = sum(not finite(r.get("max_utilisation")) for r in rows)
     steps = [(case["case_id"], step) for case in cases for step in case["sensitivity"]]
-    case_id, peak = max(steps, key=lambda pair: pair[1]["governing_utilisation"])
+    # The headline names the worst evaluated row; a missing value never wins max() by position (#5438).
+    evaluated = [pair for pair in steps if finite(pair[1].get("governing_utilisation"))]
+    if evaluated:
+        case_id, peak = max(evaluated, key=lambda pair: pair[1]["governing_utilisation"])
+        headline = (f"The highest utilisation is **{n(peak['governing_utilisation'])}** for {peak['governing_check']} "
+                    f"on `{case_id}` at {peak['wall_thickness_m'] * 1000:.3f} mm (`{peak['governing_case']}`). ")
+    else:
+        headline = "The highest utilisation is **not evaluated**. "
+    if unevaluated or len(evaluated) < len(steps):
+        headline += (f"{unevaluated} of {len(rows)} rows and {len(steps) - len(evaluated)} of {len(steps)} "
+                     "wall maxima are not evaluated. ")
     text = ('# API STD 2RD, "Dynamic Risers for Floating Production Systems": worked SCR and SLWR load-case screen\n\n'
-            f"The highest utilisation is **{n(peak['governing_utilisation'])}** for {peak['governing_check']} "
-            f"on `{case_id}` at {peak['wall_thickness_m'] * 1000:.3f} mm "
-            f"(`{peak['governing_case']}`). {exceedances} of {len(rows)} rows exceed the limit {limit}. "
+            + headline + f"{exceedances} of {len(rows)} rows exceed the limit {limit}. "
             f"The criterion is utilisation ≤ {limit} for each of burst, collapse and combined loading. "
             f"Independent arithmetic comparison status is **{comp['status']}**.\n\n"
             "## Revision history\n\n")

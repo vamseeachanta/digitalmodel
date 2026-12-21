@@ -139,11 +139,8 @@ processing:
     - '*test*'
     - '*includefile*'
 
-options:
-  mock_mode: false
-  verbose: true
-  save_report: true
-  report_path: './simulation_report.json'
+  # analysis_type: 'dynamic'
+  # simulation_time: 200     # s, main stage; omit to run the model's own stages
 ```
 
 Then run:
@@ -244,7 +241,7 @@ results = runner.run(
 ### Run Tests
 ```bash
 # Run all tests
-python tests/domains/orcaflex/universal/test_universal_runner.py
+python tests/solvers/orcaflex/universal/test_universal_runner.py
 
 # Run with real .dat files
 python tests/domains/orcaflex/universal/test_real_orcaflex.py
@@ -297,6 +294,34 @@ Default exclusions:
 - `*_temp*`
 - `*.tmp`
 - `*.bak`
+
+Default exclusions are matched against the file name only, so a model in a
+folder such as `campaign_old/` or `backup_runs/` is still found. Patterns
+passed with `--exclude` or `exclude_patterns` match the file name or the path
+relative to the search directory. Every file left out is logged at WARNING
+with its reason and listed in `RunResults.excluded` (#4957).
+
+### One solve for both paths
+
+The parallel path (more than one model) and the sequential path call the same
+function, `batch_processor.solve_model`, so `analysis_type` and
+`simulation_time` have the same effect on both. A `simulation_time` that cannot
+be written to the model is an error for that model; the model is not run with
+its own duration instead. Both paths record every result on the status
+reporter, so the saved report counts and lists every model.
+
+`RunResults.status` is `success` only when at least one model ran and none
+failed; otherwise it is `failed` or `no_models`.
+
+`simulation_time` is the duration of stage 1, the main stage. Stage 0, the
+build-up stage, keeps the value in the model. A model that does not have
+exactly two stages is refused, because one duration does not say which stage it
+is for. Without `simulation_time` the model runs its own stages. Each dynamic
+result lists the durations that were run in `stage_durations`. This has not
+been run against a licensed OrcaFlex (#4957).
+
+Two models with the same file name stem would write the same `.sim` file. The
+first is run; the others are failed with the reason.
 
 ## 🚨 Error Handling
 
@@ -391,8 +416,7 @@ result = subprocess.run([
 ## 📚 Related Documentation
 
 - [OrcaFlex Module Documentation](../README.md)
-- [Batch Processing Guide](../batch_processing/README.md)
-- [Universal Sim Runner Specification](../../../../specs/modules/orcaflex/universal-sim-runner/spec.md)
+- [Universal runner guide](../../../../../docs/domains/orcaflex/universal_runner_guide.md)
 
 ## 📄 License
 

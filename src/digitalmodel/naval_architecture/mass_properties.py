@@ -11,7 +11,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-from .gyradius import gyradius_from_inertia, gyradius_from_point_masses
 from .tank_gauging.calibration import finite, positive
 
 Vector3 = tuple[float, float, float]
@@ -117,6 +116,8 @@ def combined_centre_of_gravity(inputs: MassGroupInput) -> Vector3:
     Reuse the existing point-mass balance; intrinsic inertia does not change CG.
     The total mass must be positive; individual zero-mass items contribute zero.
     """
+    from .gyradius import gyradius_from_point_masses
+
     result = gyradius_from_point_masses(
         (b.mass_kg for b in inputs.bodies), (b.centre_m for b in inputs.bodies))
     return result.centroid_m
@@ -157,10 +158,10 @@ def cuboid_centroidal_inertia(inputs: BodyInput) -> Vector3:
     """
     if inputs.mass_kg == 0:
         return (0.0, 0.0, 0.0)
-    l, b, h = inputs.length_m, inputs.breadth_m, inputs.height_m
+    length, breadth, height = inputs.length_m, inputs.breadth_m, inputs.height_m
+    spans = ((breadth, height), (length, height), (length, breadth))
     try:
-        values = tuple(inputs.mass_kg * (a*a + c*c) / 12
-                       for a, c in ((b, h), (l, h), (l, b)))
+        values = tuple(inputs.mass_kg * (a * a + c * c) / 12 for a, c in spans)
     except OverflowError as exc:
         raise ValueError("cuboid inertia exceeds numeric range") from exc
     return _vector(values, "cuboid inertia_kg_m2")
@@ -172,6 +173,8 @@ def radius_of_gyration(inputs: InertiaInput) -> Vector3:
     Reuse only the existing helper's rotational radii; translational estimates
     are not part of this result. Mass must be positive, inertia nonnegative.
     """
+    from .gyradius import gyradius_from_inertia
+
     mass = positive(inputs.mass_kg, "mass_kg")
     inertias = _vector(inputs.inertia_kg_m2, "inertia_kg_m2")
     for value in inertias:

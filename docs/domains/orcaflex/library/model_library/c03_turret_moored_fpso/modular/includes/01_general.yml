@@ -22,4 +22,4 @@ General:
   - 13
   - 500
   RestartStateRecordingPeriodicCount: 0
-  RestartStateRecordingTest: ~
+  RestartStateRecordingTest: ''

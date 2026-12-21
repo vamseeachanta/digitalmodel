@@ -82,7 +82,7 @@ def test_actuator_disk_sweep_hand_values(synthetic_input):
     delta=30 deg=pi/6 rad is below the model's 35 deg stall clamp:
     C_L=pi**2/6 and C_D=abs(C_L)*sin(pi/6)=pi**2/12.
     Lift=q_R*3*C_L=q_R*pi**2/2 N; drag=q_R*3*C_D=q_R*pi**2/4 N.
-    With cos(60 deg)=1/2, surge=-drag, sway=-lift/2, yaw=5*sway N*m.
+    With cos(60 deg)=1/2, surge=-drag, sway=-lift/2, yaw=-5*sway N*m.
     Signs follow the adapter's positive-forward/port/bow-to-port convention.
     """
     config = validate_propeller_rudder_input(synthetic_input)
@@ -94,8 +94,22 @@ def test_actuator_disk_sweep_hand_values(synthetic_input):
     drag = q_rudder * math.pi**2 / 4.0
     assert row["F_surge_N"] == pytest.approx(-drag, rel=REL_TOL)
     assert row["F_sway_N"] == pytest.approx(-drag, rel=REL_TOL)
-    assert row["F_yaw_Nm"] == pytest.approx(-5.0 * drag, rel=REL_TOL)
+    assert row["F_yaw_Nm"] == pytest.approx(5.0 * drag, rel=REL_TOL)
     assert row["method"] == "actuator_disk_flat_plate"
+
+
+def test_validated_sweep_with_negative_wake_fraction(synthetic_input):
+    synthetic_input["propulsion"]["wake_fraction_w"] = -0.1
+    config = validate_propeller_rudder_input(synthetic_input)
+    row, = run_propeller_rudder_sweep(config)["rows"]
+
+    # V_A = 4*(1+0.1) = 4.4 m/s. For T = 4500*pi N and A = pi m²,
+    # T/(2*rho*A) = 2.25 m²/s² = u_d*(V_A+u_d) at the disk.
+    disk_induction = (math.sqrt(4.4**2 + 9.0) - 4.4) / 2.0
+    rudder_speed = 4.4 + disk_induction * (1.0 + 1.0 / math.sqrt(2.0))
+    # With area 3 m², C_L = pi²/6 and cos(60°) = 1/2, sway is -q*pi²/4.
+    q_rudder = 500.0 * rudder_speed**2
+    assert row["F_sway_N"] == pytest.approx(-q_rudder * math.pi**2 / 4.0, rel=REL_TOL)
 
 
 @pytest.mark.parametrize("speed_units", ["m/s", "kn"])
@@ -105,7 +119,7 @@ def test_sweep_cartesian_cases_and_units(synthetic_input, speed_units):
     Synthetic axes are speeds (2, 4) in the selected unit, shaft speeds
     (0, 0.75, 1.5) rev/s, and angles (-30, 0, 30) deg. Both input speed-unit
     branches must preserve the paired columns using the stated knot convention.
-    The 5 m lever arm converts each returned sway force in N to yaw in N*m;
+    The 5 m aft lever arm gives yaw = -5 * sway in N*m for each returned row;
     the separate hand-value test fixes the absolute force scale.
     """
     speeds = [2.0, 4.0]
@@ -143,7 +157,7 @@ def test_sweep_cartesian_cases_and_units(synthetic_input, speed_units):
         assert row["ship_speed_m_s"] == pytest.approx(
             row["ship_speed_kn"] * 0.514444, rel=REL_TOL
         )
-        assert row["F_yaw_Nm"] == pytest.approx(5.0 * row["F_sway_N"], rel=REL_TOL)
+        assert row["F_yaw_Nm"] == pytest.approx(-5.0 * row["F_sway_N"], rel=REL_TOL)
         assert all(
             math.isfinite(row[key]) for key in ("F_surge_N", "F_sway_N", "F_yaw_Nm")
         )
@@ -162,12 +176,11 @@ def test_sweep_zero_shaft_speed_boundary(synthetic_input, ship_speed, angle_sign
     """n=0 has no thrust acceleration but retains wake-reduced ship inflow.
 
     For the chosen moving case, V_R=4*(1-1/4)=3 m/s and q_R=4500 N/m**2.
-    At rest, the existing model regularizes V_R to 1e-12 m/s, so its pressure
-    is 1000*(1e-12)**2/2 N/m**2 and forces are tiny rather than exactly zero.
-    This floor records the existing ad_flat_plate_forces boundary, not a
-    physical engine-off resistance or windmilling model. For +/-30 deg the
+    At rest, n=0 gives T=0 and V_A=0, hence V_R=0 and q_R=rho*V_R**2/2=0.
+    Item 51 removes the artificial 1e-12 m/s inflow floor; exactly zero
+    force follows without engine-off resistance or windmilling. For +/-30 deg the
     hand-derived drag and |sway| are q_R*pi**2/4 N; |yaw| is five times that.
-    Relative-only comparisons ensure the stationary floor is actually checked.
+    Relative-only comparisons enforce exactly zero force in the stationary case.
     """
     synthetic_input["sweep"] = {
         "ship_speeds": {"units": "m/s", "values": [ship_speed]},
@@ -179,12 +192,12 @@ def test_sweep_zero_shaft_speed_boundary(synthetic_input, ship_speed, angle_sign
 
     assert len(rows) == 1
     row = rows[0]
-    q_rudder = 4500.0 if ship_speed else 1000.0 * (1e-12)**2 / 2.0
+    q_rudder = 4500.0 if ship_speed else 0.0
     drag = q_rudder * math.pi**2 / 4.0
     assert row["shaft_speed_rev_s"] == 0.0
     assert row["ship_speed_m_s"] == ship_speed
     assert row["F_surge_N"] == pytest.approx(-drag, rel=REL_TOL, abs=0.0)
     assert row["F_sway_N"] == pytest.approx(-angle_sign * drag, rel=REL_TOL, abs=0.0)
     assert row["F_yaw_Nm"] == pytest.approx(
-        -angle_sign * 5.0 * drag, rel=REL_TOL, abs=0.0
+        angle_sign * 5.0 * drag, rel=REL_TOL, abs=0.0
     )

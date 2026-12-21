@@ -45,7 +45,7 @@ python -c "from digitalmodel.config.registry import ConfigRegistry; print('✓ R
 
 ```python
 from digitalmodel.config.registry import ConfigRegistry
-from digitalmodel.data.catalog import DataCatalog
+from digitalmodel.data_systems.data.catalog import DataCatalog
 
 # Load configuration
 registry = ConfigRegistry()
@@ -168,7 +168,7 @@ if not all(r.passed for r in results):
 ### 4. Data Catalog
 
 **Purpose**: Centralized dataset management with metadata
-**Location**: `src/digitalmodel/data/catalog.py`
+**Location**: `src/digitalmodel/data_systems/data/catalog.py`
 **Test Coverage**: 31/31 tests passing (100%)
 
 **Key Features:**
@@ -185,7 +185,7 @@ if not all(r.passed for r in results):
 df = pd.read_excel("data/mooring/line_forces.xlsx")
 
 # NEW: Data Catalog
-from digitalmodel.data.catalog import DataCatalog
+from digitalmodel.data_systems.data.catalog import DataCatalog
 
 catalog = DataCatalog.load_catalog("data/catalog.yml")
 
@@ -252,7 +252,7 @@ def process_data(filepath):
 ### 6. Excel to Parquet Migration
 
 **Purpose**: Batch Excel→Parquet conversion with validation
-**Location**: `src/digitalmodel/data/migration.py`
+**Location**: `src/digitalmodel/data_systems/data/migration.py`
 **Test Coverage**: 30/30 tests passing (100%), 91% coverage
 
 **Key Features:**
@@ -269,7 +269,7 @@ def process_data(filepath):
 df = pd.read_excel("analysis_results.xlsx")
 
 # NEW: Migrate to Parquet
-from digitalmodel.data.migration import convert_excel_to_parquet
+from digitalmodel.data_systems.data.migration import convert_excel_to_parquet
 
 report = convert_excel_to_parquet(
     source_dir="data/excel",
@@ -289,7 +289,7 @@ print(report)
 # Compression Ratio: 2.98x
 
 # Load with unified interface
-from digitalmodel.data.migration import load_data
+from digitalmodel.data_systems.data.migration import load_data
 
 df = load_data("analysis_results", prefer_format="parquet")
 ```
@@ -323,7 +323,7 @@ print(f"Active: {metrics['active_connections']}, Total: {metrics['total_connecti
 ### Workflow 2: Load → Validate → Catalog
 
 ```python
-from digitalmodel.data.catalog import DataCatalog
+from digitalmodel.data_systems.data.catalog import DataCatalog
 from digitalmodel.validation.pipeline import (
     ValidationPipeline, RangeValidator, TimeSeriesValidator
 )
@@ -356,9 +356,9 @@ else:
 ### Workflow 3: Excel → Parquet → Provenance → Catalog
 
 ```python
-from digitalmodel.data.migration import convert_excel_to_parquet
+from digitalmodel.data_systems.data.migration import convert_excel_to_parquet
 from digitalmodel.core.provenance import DataProvenance, compute_hash
-from digitalmodel.data.catalog import DataCatalog
+from digitalmodel.data_systems.data.catalog import DataCatalog
 
 # 1. Migrate Excel files
 report = convert_excel_to_parquet(
@@ -392,7 +392,7 @@ catalog.save()
 
 ```python
 from digitalmodel.config.registry import ConfigRegistry
-from digitalmodel.data.catalog import DataCatalog
+from digitalmodel.data_systems.data.catalog import DataCatalog
 from digitalmodel.validation.pipeline import ValidationPipeline, RangeValidator
 from digitalmodel.core.provenance import ProvenanceTracker, track_provenance
 
@@ -726,7 +726,7 @@ datasets = catalog.search(description="analysis")
 print(f"Found {len(datasets)} datasets")
 
 # Use unified loader with fallback
-from digitalmodel.data.migration import load_data
+from digitalmodel.data_systems.data.migration import load_data
 
 df = load_data(
     "analysis",

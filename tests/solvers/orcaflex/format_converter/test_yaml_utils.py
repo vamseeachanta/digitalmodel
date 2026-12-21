@@ -1,5 +1,7 @@
 """Tests for yaml_utils module."""
 
+import locale
+import logging
 from pathlib import Path
 
 import pytest
@@ -7,9 +9,41 @@ import yaml
 
 from digitalmodel.solvers.orcaflex.yaml_utils import (
     OrcaFlexDumper,
+    load_yaml_document,
     orcaflex_dump,
     orcaflex_load,
 )
+
+
+@pytest.mark.parametrize("raw", [
+    b"name: Line \x97 legacy\n", "name: caf\u00e9".encode("utf-8") + b"\xff\n",
+])
+def test_legacy_decode_logs_file_and_codec(tmp_path, caplog, raw):
+    source = tmp_path / "legacy.yml"
+    source.write_bytes(raw)
+    with caplog.at_level(logging.WARNING):
+        load_yaml_document(source)
+    assert any(
+        str(source) in record.getMessage() and "cp1252" in record.getMessage()
+        for record in caplog.records
+    )
+
+
+def test_legacy_decode_is_independent_of_locale(tmp_path, monkeypatch):
+    source = tmp_path / "legacy.yml"
+    source.write_bytes(b"name: Line \x97 legacy\n")
+    monkeypatch.setattr(locale, "getpreferredencoding", lambda _=True: "latin-1")
+    assert load_yaml_document(source) == {"name": "Line \N{EM DASH} legacy"}
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
+def test_utf8_decode_preserves_unicode_without_warning(tmp_path, caplog, encoding):
+    source = tmp_path / "spec.yml"
+    name = "Line \N{EM DASH} \N{LATIN CAPITAL LETTER A WITH ACUTE}"
+    source.write_text(f"name: {name}\n", encoding=encoding)
+    with caplog.at_level(logging.WARNING):
+        assert load_yaml_document(source) == {"name": name}
+    assert not caplog.records
 
 
 class TestOrcaFlexDumper:

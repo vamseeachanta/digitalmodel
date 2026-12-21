@@ -98,7 +98,7 @@ class TimeSeriesComponents:
         """
         Sample Window average fft
         """
-        time_vector, signal, time_step, peak_period = self.get_sample_time_series(cfg)
+        time_vector, signal, time_step, peak_period = self.get_sample_time_series(cfg.get("fft"))
         average_fft_df = self.fft_window_analysis(cfg, signal, time_step)
         signal_dict = {"time_trace": signal, "fft": average_fft_df}
         filtered_signal_dict = None
@@ -111,7 +111,7 @@ class TimeSeriesComponents:
         """
         Sample analysis for time series
         """
-        time_vector, signal, time_step, peak_period = self.get_sample_time_series(cfg)
+        time_vector, signal, time_step, peak_period = self.get_sample_time_series(cfg.get("fft"))
         signal_dict, filtered_signal_dict = self.run_simple_fft_example(
             cfg, signal, time_step
         )

@@ -31,13 +31,16 @@ class AQWAValidator:
 
     def validate_all(self, file_path: Path) -> AQWAValidationResult:
         """
-        Run complete three-level validation.
+        Report that the three-level validation is not implemented.
+
+        The status is NOT_EVALUATED with a critical issue, so that no caller
+        reads an empty issue list as a valid file.
 
         Args:
             file_path: Path to AQWA input file
 
         Returns:
-            Complete validation results
+            Result with status NOT_EVALUATED
         """
         # TODO: Implement full validation
         # This is a placeholder implementation
@@ -45,7 +48,9 @@ class AQWAValidator:
             file_path=Path(file_path),
             file_type=AQWAFileType.YAML_CONFIG
         )
-        result.overall_status = "NOT_IMPLEMENTED"
-        result.add_issue("Full validation not yet implemented", is_critical=False)
+        result.overall_status = "NOT_EVALUATED"
+        result.add_issue("AQWA input validation is not implemented; nothing was checked")
+        if not result.file_path.is_file():
+            result.add_issue(f"File does not exist: {result.file_path}")
 
         return result

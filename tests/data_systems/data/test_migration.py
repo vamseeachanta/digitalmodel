@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from digitalmodel.data.migration import (
+from digitalmodel.data_systems.data.migration import (
     ExcelToParquetConverter,
     MigrationManifest,
     MigrationReport,

@@ -12,12 +12,29 @@ metadata:
       date: "2026-03-13"
       description: "Initial calculation"
 
+scope:
+  objective: "Check whether the pipeline girth weld can sustain 20 years of wave loading with a design fatigue factor of 3."
+  inclusions:
+    - "Local stress ranges and Miner damage for all ten histogram bins"
+    - "Factored damage and minimum fatigue life"
+  exclusions:
+    - "Weld repair, crack growth and loss of cathodic protection"
+  limitations:
+    - "The supplied histogram represents the full design life. The Weibull parameters do not define a second load case."
+
+design_basis:
+  codes:
+    - "DNV-RP-C203 (October 2011), Table 2-2, class D"
+    - "DNV-OS-F101, design fatigue factor of 3 for this example"
+  design_life: "20 years"
+  environment: "Seawater with cathodic protection"
+
 inputs:
   - name: "S-N Curve Class"
     symbol: "C"
     value: "DNV D"
     unit: "-"
-    source: "DNV-RP-C203 Table 2-1"
+    source: "DNV-RP-C203 (October 2011), Table 2-2"
     notes: "Seawater with cathodic protection"
   - name: "Stress Concentration Factor"
     symbol: "SCF"
@@ -45,9 +62,9 @@ inputs:
     source: "Long-term stress analysis"
   - name: "Number of Stress Cycles"
     symbol: "N_{total}"
-    value: 1.0e8
+    value: 95238000
     unit: "cycles"
-    source: "20-year wave loading"
+    source: "20-year wave loading, sum of the histogram bins"
 
 methodology:
   description: |
@@ -56,7 +73,7 @@ methodology:
     distribution fitted to long-term hydrodynamic analysis. The S-N curve
     is selected per DNV-RP-C203 for seawater with cathodic protection.
     Stress ranges are multiplied by the SCF before entering the S-N lookup.
-  standard: "DNV-RP-C203 (2021)"
+  standard: "DNV-RP-C203 (October 2011 tables)"
   equations:
     - id: 1
       name: "S-N Curve"
@@ -98,30 +115,54 @@ methodology:
           description: "Design Fatigue Factor"
           unit: "-"
 
+calculations:
+  - step: 1
+    description: "Convert nominal ranges to local weld stresses"
+    detail: |
+      The ten bins contain 95238000 cycles. Multiplying each range by SCF = 1.5
+      takes the 50 MPa and 60 MPa bins to 75 MPa and 90 MPa respectively.
+  - step: 2
+    description: "Evaluate endurance on each side of the class D knee"
+    detail: |
+      Below the 83.43 MPa knee, N(75) = 10^15.606 / 75^5 = 1700958 cycles.
+      Above the knee, N(90) = 10^11.764 / 90^3 = 796659 cycles.
+    code_clause: "DNV-RP-C203 (October 2011), Table 2-2"
+  - step: 3
+    description: "Sum the cycle ratios"
+    detail: |
+      The two bins contribute 2000000 / 1700958 ≈ 1.176 and 800000 / 796659 ≈ 1.004.
+      Summing n/N over all ten bins with unrounded endurance gives D = 4.920824 ≈ 4.921.
+  - step: 4
+    description: "Check the damage and life limits"
+    detail: |
+      Factored damage = 3 × 4.920824 ≈ 14.76, above the limit of 1.0.
+      Life = 20 / 4.920824 ≈ 4.06 years, below the required 20 × 3 = 60 years.
+      The weld fails both forms of the fatigue check.
+
 outputs:
   - name: "Total Unfactored Damage"
     symbol: "D"
-    value: 0.15
+    value: 4.921
     unit: "-"
     notes: "Sum of n_i/N_i across all stress blocks"
   - name: "Factored Damage"
     symbol: "D_{factored}"
-    value: 0.45
+    value: 14.76
     unit: "-"
-    pass_fail: "pass"
+    pass_fail: "fail"
     limit: 1.0
-    notes: "D * DFF = 0.15 * 3.0"
+    notes: "D * DFF"
   - name: "Calculated Fatigue Life"
     symbol: "T_{calc}"
-    value: 133.3
+    value: 4.06
     unit: "years"
-    notes: "T_d / D = 20 / 0.15"
+    pass_fail: "fail"
+    limit: 60.0
+    notes: "T_d / D, compared with the minimum required life"
   - name: "Minimum Required Life"
     symbol: "T_{req}"
     value: 60.0
     unit: "years"
-    pass_fail: "pass"
-    limit: 60.0
     notes: "T_d * DFF = 20 * 3.0"
 
 assumptions:
@@ -132,7 +173,7 @@ assumptions:
   - "Mean stress effects are neglected (conservative)"
 
 references:
-  - "DNV-RP-C203 (2021) — Fatigue Design of Offshore Steel Structures"
+  - "DNV-RP-C203 (October 2011 tables), Fatigue Design of Offshore Steel Structures"
   - "DNV-OS-F101 (2021) — Submarine Pipeline Systems"
   - "BS 7608:2014 — Fatigue Design and Assessment of Steel Structures"
 
@@ -148,11 +189,13 @@ charts:
     y_scale: log
     datasets:
       - label: "DNV D Curve"
-        data: [[10, 1.58e9], [20, 1.97e8], [50, 1.26e7], [100, 1.58e6],
-               [200, 1.97e5], [500, 1.26e4]]
+        data: [[10, 40364539297], [20, 1261391853], [50, 12916653],
+               [83.432131, 1000000], [100, 580764], [200, 72596], [500, 4646]]
         color: "#0f766e"
-      - label: "Applied Stress Ranges"
-        data: [[30, 5.0e7], [50, 1.0e7], [80, 2.5e6], [120, 8.0e5]]
+      - label: "Applied Stress Ranges (with SCF)"
+        data: [[15, 5.0e7], [30, 2.5e7], [45, 1.2e7], [60, 5.0e6],
+               [75, 2.0e6], [90, 8.0e5], [105, 3.0e5], [120, 1.0e5],
+               [135, 3.0e4], [150, 8.0e3]]
         color: "#b91c1c"
   - id: "stress_histogram"
     title: "Stress Range Histogram"
@@ -170,9 +213,9 @@ charts:
 
 data_tables:
   - id: "damage_contributors"
-    title: "Top Damage Contributors"
+    title: "Damage by Stress Range Bin"
     columns:
-      - name: "Stress Range"
+      - name: "Nominal Stress Range"
         unit: "MPa"
       - name: "Cycles Applied"
         unit: "-"
@@ -183,11 +226,13 @@ data_tables:
       - name: "Cumulative Damage"
         unit: "-"
     rows:
-      - [80, 1.0e5, 2.5e6, 0.040, 0.040]
-      - [70, 3.0e5, 4.1e6, 0.073, 0.113]
-      - [60, 8.0e5, 7.2e6, 0.111, 0.224]
-      - [50, 2.0e6, 1.26e7, 0.159, 0.383]
-      - [40, 5.0e6, 2.5e7, 0.200, 0.583]
-      - [30, 1.2e7, 5.6e7, 0.214, 0.797]
-      - [20, 2.5e7, 1.97e8, 0.127, 0.924]
-      - [10, 5.0e7, 1.58e9, 0.032, 0.956]
+      - [10, 50000000, 5315494887, 0.009406, 0.009406]
+      - [20, 25000000, 166109215, 0.150503, 0.159910]
+      - [30, 12000000, 21874465, 0.548585, 0.708495]
+      - [40, 5000000, 5190913, 0.963222, 1.671716]
+      - [50, 2000000, 1700958, 1.175808, 2.847524]
+      - [60, 800000, 796659, 1.004194, 3.851718]
+      - [70, 300000, 501686, 0.597983, 4.449701]
+      - [80, 100000, 336091, 0.297539, 4.747240]
+      - [90, 30000, 236047, 0.127093, 4.874333]
+      - [100, 8000, 172078, 0.046490, 4.920824]

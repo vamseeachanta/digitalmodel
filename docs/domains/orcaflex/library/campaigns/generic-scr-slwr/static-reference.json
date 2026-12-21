@@ -37,7 +37,7 @@
     "scr/modular/includes/10_groups.yml": "6ded387e6f901a8ffbd85717583a07f0ab4299554f1a5a5c7193d17224c2d938",
     "scr/modular/inputs/parameters.yml": "5d2b5ca051d9f72392f702cd1d84266161ceb2f5f2cf4ae16e6006a252bf0a6c",
     "scr/modular/master.yml": "96a78cb42cfd4a70977a2c446db5532112f0f6e4193fe355017ac161af986e23",
-    "scr/spec.yml": "0e6a11969487e52aecf9881fb61e9af2bd6afe89a5ce30507c2973684e6297d9",
+    "scr/spec.yml": "e7ad67daeeeacc16a81099e472a84c571910cc4fd88708f6c0c8e074c87a8ed5",
     "slwr/modular/includes/01_general.yml": "596e2441caabc48a03c635b826da21472faa1aacb97f8ff9b0d9c17a165d899e",
     "slwr/modular/includes/03_environment.yml": "e7f4319a6495a4205fb9fc690332c7db01fb5d3fc028bd7cb8bc2ca2bc10a469",
     "slwr/modular/includes/05_riser_line_types.yml": "037f1a318a7b02f26a3567042da4f7d189cd6143c77a123c14ded135811fc68f",
@@ -46,7 +46,7 @@
     "slwr/modular/includes/10_groups.yml": "02bbd844b9af821069ef6e159215ca51061b99d4139eb0f6f714489c9f384184",
     "slwr/modular/inputs/parameters.yml": "5d2b5ca051d9f72392f702cd1d84266161ceb2f5f2cf4ae16e6006a252bf0a6c",
     "slwr/modular/master.yml": "96a78cb42cfd4a70977a2c446db5532112f0f6e4193fe355017ac161af986e23",
-    "slwr/spec.yml": "5f31e02fe7f15a061e1073d6ead37f24d394c1795cbec92ed0abdfe432f38790"
+    "slwr/spec.yml": "59863d9257647a6f4f50b1ee631d4c44eb83cbd30456cbd558d5f81e86d452bf"
   },
   "size_bytes": {
     "basis.yml": 24388,
@@ -58,7 +58,7 @@
     "scr/modular/includes/10_groups.yml": 86,
     "scr/modular/inputs/parameters.yml": 182,
     "scr/modular/master.yml": 312,
-    "scr/spec.yml": 2233,
+    "scr/spec.yml": 2283,
     "slwr/modular/includes/01_general.yml": 676,
     "slwr/modular/includes/03_environment.yml": 1415,
     "slwr/modular/includes/05_riser_line_types.yml": 1832,
@@ -67,7 +67,7 @@
     "slwr/modular/includes/10_groups.yml": 87,
     "slwr/modular/inputs/parameters.yml": 182,
     "slwr/modular/master.yml": 312,
-    "slwr/spec.yml": 2953
+    "slwr/spec.yml": 3003
   },
   "analytical_code_sha256": "1fee8bc5050579a5009434d7acf7ed13b9bf2db0338a0eb6024baf88b9524e65",
   "models": {

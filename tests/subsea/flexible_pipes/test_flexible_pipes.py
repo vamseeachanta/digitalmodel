@@ -9,6 +9,7 @@ import math
 import pytest
 
 from digitalmodel.subsea.flexible_pipes import (
+    UTILISATION_FACTORS,
     BendStiffenerResult,
     FlexiblePipeSection,
     Layer,
@@ -125,12 +126,59 @@ def test_armour_tension_stress_hand_verified():
     assert s == pytest.approx(288.68e6, rel=1e-4)
 
 
-def test_allowable_wire_stress_factors():
-    assert allowable_wire_stress(1400e6, LoadCase.NORMAL) == pytest.approx(938e6)
-    assert allowable_wire_stress(1400e6, LoadCase.EXTREME) == pytest.approx(1190e6)
-    assert allowable_wire_stress(1400e6, utilisation_factor=0.5) == pytest.approx(700e6)
+# API Spec 17J Table 6, tensile armours row, read from each edition.
+TABLE_6 = {
+    "1996": {"normal": 0.55, "survival": 0.85, "installation": 0.67,
+             "installation_accidental": 0.85, "hydrotest": 0.91},
+    "2008": {"normal": 0.67, "extreme": 0.85, "survival": 0.85, "installation": 0.67,
+             "installation_accidental": 0.85, "hydrotest": 0.91},
+}
+
+
+@pytest.mark.parametrize(
+    "edition, case, eta", [(e, c, v) for e, row in TABLE_6.items() for c, v in row.items()]
+)
+def test_table_6_values_by_edition(edition, case, eta):
+    allowable = allowable_wire_stress(1400e6, LoadCase(case), edition=edition)
+    assert allowable == pytest.approx(eta * 1400e6)
+    assert set(c.value for c in UTILISATION_FACTORS[edition]) == set(TABLE_6[edition])
+
+
+def test_survival_stops_at_085_not_091():
+    # 0.85 x 1400 = 1190 MPa, so T = 1190e6 x 2e-3 x cos 30 = 2.06114e6 N is the limit.
+    # The old factor 0.91 passed 2.2e6 N: 1270.2 / 1274 = 0.997; now 1270.2 / 1190 = 1.0674.
+    res = verify_flexible_pipe(_armour(), 2.2e6, load_case=LoadCase.SURVIVAL, edition="2008")
+    assert res.u_tension == pytest.approx(1.0674, rel=1e-4)
+    assert not res.passes
+    assert res.utilisation_factor == 0.85
+    assert res.basis == (
+        "API Spec 17J (2008) Table 6, tensile armours, abnormal operation, with accidental loads"
+    )
+    assert verify_flexible_pipe(
+        _armour(), 2.2e6, load_case=LoadCase.HYDROTEST, edition="2008"
+    ).passes
+
+
+def test_edition_or_factor_is_required():
+    with pytest.raises(ValueError, match="edition is required"):
+        verify_flexible_pipe(_armour(), 500e3)
+    with pytest.raises(ValueError, match="not held"):
+        allowable_wire_stress(1400e6, edition="2014")
+    with pytest.raises(ValueError, match="no column"):
+        allowable_wire_stress(1400e6, LoadCase.EXTREME, edition="1996")
+    res = verify_flexible_pipe(_armour(), 500e3, utilisation_factor=0.5)
+    assert res.allowable_stress == pytest.approx(700e6)
+    assert res.basis == "utilisation factor given by the caller"
     with pytest.raises(ValueError):
         allowable_wire_stress(1400e6, utilisation_factor=1.5)
+
+
+def test_missing_curvature_is_reported_or_refused():
+    res = verify_flexible_pipe(_armour(), 500e3, edition="2008")
+    assert [item.split(" (")[0] for item in res.not_evaluated] == ["curvature", "wire bending stress"]
+    for half in ({"applied_radius": 5.0}, {"minimum_bend_radius": 4.0}):
+        with pytest.raises(ValueError, match="or neither"):
+            verify_flexible_pipe(_armour(), 500e3, edition="2008", **half)
 
 
 def test_armour_bending_stress_hand_verified():
@@ -147,6 +195,7 @@ def test_verify_within_limit_passes():
         applied_radius=5.0,
         minimum_bend_radius=4.0,
         load_case=LoadCase.NORMAL,
+        edition="2008",
     )
     assert res.passes
     assert res.u_tension == pytest.approx(0.30776, rel=1e-3)
@@ -164,6 +213,7 @@ def test_verify_over_tension_fails():
         effective_tension=1500e3,
         applied_radius=5.0,
         minimum_bend_radius=4.0,
+        edition="2008",
     )
     assert not res.passes
     assert res.u_combined > 1.0
@@ -177,6 +227,7 @@ def test_verify_mbr_violation_fails():
         effective_tension=300e3,
         applied_radius=3.0,
         minimum_bend_radius=4.0,
+        edition="2008",
     )
     assert not res.passes
     assert res.u_curvature == pytest.approx(4.0 / 3.0)
@@ -188,14 +239,14 @@ def test_verify_boundary_unity():
     # sigma_allow = 0.67*1400 = 938 MPa ; required sigma_T = 938 MPa
     # T = 938e6 * A * cos30 = 938e6 * 2e-3 * 0.8660254 = 1.6247e6 N
     t_unity = 938e6 * 2e-3 * math.cos(math.radians(30.0))
-    res = verify_flexible_pipe(_armour(), effective_tension=t_unity)
+    res = verify_flexible_pipe(_armour(), effective_tension=t_unity, edition="2008")
     assert res.u_tension == pytest.approx(1.0, rel=1e-9)
     assert res.passes  # exactly 1.0 still passes (<= 1.0)
 
 
 def test_extreme_load_case_relaxes_allowable():
-    normal = verify_flexible_pipe(_armour(), 1300e3)
-    extreme = verify_flexible_pipe(_armour(), 1300e3, load_case=LoadCase.EXTREME)
+    normal = verify_flexible_pipe(_armour(), 1300e3, edition="2008")
+    extreme = verify_flexible_pipe(_armour(), 1300e3, load_case=LoadCase.EXTREME, edition="2008")
     assert extreme.u_tension < normal.u_tension
 
 

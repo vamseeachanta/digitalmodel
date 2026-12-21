@@ -15,6 +15,7 @@ from digitalmodel.workflows.installation_partial_report import (
 from digitalmodel.workflows.installation_report_paths import display_cases as _display_cases
 from digitalmodel.workflows.installation_workflow_schematic import workflow_schematic
 from digitalmodel.workflows.vessel_capability_layout import reject_wave_preview
+from digitalmodel.common.limits import display_round, within_limit
 
 
 def dashboard_parts(document):
@@ -70,6 +71,17 @@ def _case_label(case):
     return f"case {case['index']:03d}, Hs {case['hs_m']:g} m / Tp {case['tp_s']:g} s"
 
 
+def _beyond(value, places, limit, beyond):
+    """``value`` to ``places`` decimals; beyond ``limit`` it never reads as the
+    limit -- digits are added until the shown value differs (#5438)."""
+    if not beyond or value == limit:
+        return f"{value:.{places}f}"
+    shown = display_round(value, places, limit)
+    while places < 12 and round(value, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
+
+
 def _findings(payload):
     result = []
     checks = [(case, check) for case in payload['cases'] for check in case.get('checks', [])
@@ -78,14 +90,19 @@ def _findings(payload):
     loads = [(case, check) for case, check in checks if 'limit_kN' in check and check.get('utilization') is not None]
     if loads:
         case, check = max(loads, key=lambda pair: pair[1]['utilization'])
-        result.append(f"The governing assumed tensile-capacity utilisation is {100 * check['utilization']:.3f}% "
-                      f"for {check['governing_channel']}: {check['demand_kN']:.3f} kN compared with "
+        over = not within_limit(check['utilization'], 1.0)
+        result.append(f"The governing assumed tensile-capacity utilisation is "
+                      f"{_beyond(100 * check['utilization'], 3, 100.0, over)}% "
+                      f"for {check['governing_channel']}: "
+                      f"{_beyond(check['demand_kN'], 3, check['limit_kN'], over)} kN compared with "
                       f"{check['limit_kN']:.3f} kN, {_case_label(case)}. This is an assumed-criterion result.")
     hoists = [(case, check) for case, check in checks if check.get('minimum_static_ratio') is not None]
     if hoists:
         case, check = min(hoists, key=lambda pair: pair[1]['minimum_static_ratio'])
-        relation = 'meets or exceeds' if check['minimum_static_ratio'] >= check['required_ratio'] else 'is below'
-        result.append(f"The minimum hoist tension/static ratio is {check['minimum_static_ratio']:.4f}, "
+        meets = within_limit(check["required_ratio"], check["minimum_static_ratio"])
+        relation = "meets or exceeds" if meets else "is below"
+        ratio = _beyond(check['minimum_static_ratio'], 4, check['required_ratio'], not meets)
+        result.append(f"The minimum hoist tension/static ratio is {ratio}, "
                       f"which {relation} the assumed minimum {check['required_ratio']:.4f}, at "
                       f"{check['governing_channel']}, {_case_label(case)}.")
     boundaries = payload.get('boundaries', [])

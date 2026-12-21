@@ -17,7 +17,7 @@ class OPPLinkedStatistics:
         pass
 
     def get_linked_statistics(
-        self, cfg: Dict[str, Any], model, file_name
+        self, cfg: Dict[str, Any], model_dict, file_name
     ) -> Dict[str, Any]:
         ls_groups = cfg["linked_statistics_settings"]["groups"]
 
@@ -32,7 +32,7 @@ class OPPLinkedStatistics:
                 ls_label = ls_cfg["Label"]
                 result_array = [file_name, ls_label, run_status, statistic]
                 linked_statistics = self.get_linked_statistics_from_orcaflex_run(
-                    model, ls_cfg
+                    model_dict, ls_cfg
                 )
                 df_columns = df_columns_basic + linked_statistics["variables"]
                 result_array = result_array + linked_statistics["values"]
@@ -43,7 +43,7 @@ class OPPLinkedStatistics:
 
         return linked_statistics_for_file
 
-    def get_linked_statistics_from_orcaflex_run(self, model, ls_cfg) -> Dict[str, Any]:
+    def get_linked_statistics_from_orcaflex_run(self, model_dict, ls_cfg) -> Dict[str, Any]:
 
         (
             OrcFXAPIObject,
@@ -52,7 +52,17 @@ class OPPLinkedStatistics:
             objectExtra,
             VariableName,
             Statistic_Type,
-        ) = of_objects.get_orcaflex_objects(model, ls_cfg)
+        ) = of_objects.get_orcaflex_objects(model_dict, ls_cfg)
+
+        # #4966: one variable gave an empty row and a missing object an
+        # AttributeError on None; both now name the column that failed.
+        if OrcFXAPIObject is None:
+            raise KeyError(f"object {ls_cfg.get('ObjectName')!r} is not in the model")
+        if isinstance(VariableName, str) or len(VariableName or []) < 2:
+            raise ValueError(
+                f"linked statistics {ls_cfg.get('Label')!r} need a list of at least "
+                f"two variables (the first one and those linked to it); got {VariableName!r}"
+            )
 
         stats = OrcFXAPIObject.LinkedStatistics(VariableName, TimePeriod, objectExtra)
 
@@ -126,6 +136,9 @@ class OPPLinkedStatistics:
 
             linked_statistics_array.append({"data": file_name_with_path})
 
-        cfg[cfg["basename"]] = {
-            "linked_statistics": {"groups": linked_statistics_array}
+        # #4951: added to the block, which also holds the other records.
+        # #4966: the block is named by meta.basename, as for the summary; a
+        # top-level "basename" is not in the module configuration.
+        cfg.setdefault(cfg["meta"]["basename"], {})["linked_statistics"] = {
+            "groups": linked_statistics_array
         }

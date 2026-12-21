@@ -16,8 +16,14 @@ viv_parametric_screening:
   input:
     outer_diameter: 0.2032
     current_speed: 1.0
+    kinematic_viscosity: 1.19e-6
+    mass_ratio: 1.5
+    damping_ratio: 0.01
   beam:
     length: 60.0
     outer_diameter: 0.2032
     inner_diameter: 0.15
     mass_per_length: 60.0
+    youngs_modulus: 2.07e+11
+    effective_tension: 0.0
+    boundary: pinned_pinned

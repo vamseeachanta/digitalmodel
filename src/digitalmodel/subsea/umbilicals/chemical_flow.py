@@ -68,6 +68,9 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
+
 GRAVITY = 9.81  # m/s^2
 LAMINAR_RE = 2300.0  # upper bound of laminar regime
 TURBULENT_RE = 4000.0  # lower bound of fully turbulent regime
@@ -187,7 +190,7 @@ class DeliveryResult:
     @property
     def is_feasible(self) -> bool:
         """True when available pressure can deliver the dosage (U <= 1)."""
-        return self.utilisation <= 1.0
+        return within_limit(self.utilisation, 1.0)
 
 
 def _flow_regime(reynolds: float) -> str:
@@ -230,6 +233,8 @@ def check_delivery(
         Velocity, regime, friction factor, pressure components, required
         pressure (eq. 7) and utilisation.
     """
+    _v.non_negative("injection_pressure", injection_pressure)
+    _v.finite("vertical_drop", vertical_drop)
     if available_pressure <= 0:
         raise ValueError("available_pressure must be > 0")
 

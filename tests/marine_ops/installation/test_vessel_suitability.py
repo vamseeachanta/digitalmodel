@@ -31,7 +31,7 @@ def _info(swl, radii=(0.0,), source="worldenergydata", dp="DP3", deck=8000.0):
 
 def test_assess_meets_lift_defensible():
     info = _info(10000.0, radii=(20.0, 48.0), source="worldenergydata")
-    r = assess_vessel("BIG HLV", info, LiftRequirement(weight_te=2000.0, radius_m=30.0))
+    r = assess_vessel("BIG HLV", info, LiftRequirement(weight_te=2000.0, radius_m=30.0, daf=1.30))
     assert r.swl_at_radius_te > 0
     assert r.defensible is True
     assert r.score > 0
@@ -42,14 +42,14 @@ def test_headline_only_downgrades_confidence():
     # no published radius curve -> crane confidence drops to estimated
     info = _info(25000.0, radii=(0.0,), source="curated")
     r = assess_vessel(
-        "HEADLINE HLV", info, LiftRequirement(weight_te=2000.0, radius_m=40.0)
+        "HEADLINE HLV", info, LiftRequirement(weight_te=2000.0, radius_m=40.0, daf=1.30)
     )
     assert r.confidence == ConfidenceTier.ESTIMATED
 
 
 def test_undercapacity_not_defensible():
     info = _info(1000.0, radii=(20.0, 40.0), source="worldenergydata")
-    r = assess_vessel("SMALL", info, LiftRequirement(weight_te=5000.0, radius_m=30.0))
+    r = assess_vessel("SMALL", info, LiftRequirement(weight_te=5000.0, radius_m=30.0, daf=1.30))
     assert r.defensible is False
     assert any("crane_swl" in lf for lf in r.limiting_factors)
 
@@ -57,7 +57,7 @@ def test_undercapacity_not_defensible():
 def test_dp_gate_fails_when_below_required():
     info = _info(8000.0, radii=(20.0, 40.0), dp="DP1")
     r = assess_vessel(
-        "LOWDP", info, LiftRequirement(weight_te=2000.0, radius_m=30.0, min_dp_class=3)
+        "LOWDP", info, LiftRequirement(weight_te=2000.0, radius_m=30.0, min_dp_class=3, daf=1.30)
     )
     assert r.defensible is False  # DP1 < DP3 -> margin < 1
 
@@ -67,7 +67,7 @@ def test_deck_gate_gap_when_unknown():
     r = assess_vessel(
         "NODECK",
         info,
-        LiftRequirement(weight_te=2000.0, radius_m=30.0, deck_area_m2=5000.0),
+        LiftRequirement(weight_te=2000.0, radius_m=30.0, deck_area_m2=5000.0, daf=1.30),
     )
     assert r.confidence == ConfidenceTier.GAP  # deck data missing -> weakest link gap
 
@@ -76,7 +76,7 @@ def test_deck_gate_gap_when_unknown():
 
 
 def test_rank_fleet_orders_and_runs():
-    rows = rank_fleet(LiftRequirement(weight_te=3000.0, radius_m=35.0))
+    rows = rank_fleet(LiftRequirement(weight_te=3000.0, radius_m=35.0, daf=1.30))
     assert rows, "no vessels ranked"
     scores = [r.score for r in rows]
     assert scores == sorted(scores, reverse=True)
@@ -85,6 +85,6 @@ def test_rank_fleet_orders_and_runs():
 
 def test_assess_named_normalised_match():
     # 'Sleipnir' should match the WED 'SLEIPNIR' entry regardless of case/prefix.
-    r = assess_named("SSCV Sleipnir", LiftRequirement(weight_te=2000.0, radius_m=40.0))
+    r = assess_named("SSCV Sleipnir", LiftRequirement(weight_te=2000.0, radius_m=40.0, daf=1.30))
     if r is not None:  # present only when the WED fleet is available
         assert r.swl_at_radius_te > 0

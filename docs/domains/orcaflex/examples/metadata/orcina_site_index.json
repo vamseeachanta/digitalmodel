@@ -1,0 +1,464 @@
+{
+  "source": "https://www.orcina.com/resources/examples/",
+  "examples": [
+    {
+      "code": "A01",
+      "title": "Catenary and wave systems",
+      "category": "Production risers",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/a/a01/A01 Catenary and wave systems.zip",
+      "zip_mb": 14.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/a/a01/A01 Catenary and wave systems.pdf"
+    },
+    {
+      "code": "A02",
+      "title": "Midwater arch systems",
+      "category": "Production risers",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/a/a02/A02 Midwater arch systems.zip",
+      "zip_mb": 32.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/a/a02/A02 Midwater arch systems.pdf"
+    },
+    {
+      "code": "A03",
+      "title": "Jumper to high tower",
+      "category": "Production risers",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/a/a03/A03 Jumper to high tower.zip",
+      "zip_mb": 78.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/a/a03/A03 Jumper to high tower.pdf"
+    },
+    {
+      "code": "A04",
+      "title": "Disconnecting turret system",
+      "category": "Production risers",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/a/a04/A04 Disconnecting turret system.zip",
+      "zip_mb": 21.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/a/a04/A04 Disconnecting turret system.pdf"
+    },
+    {
+      "code": "A05",
+      "title": "Steel catenary riser systems",
+      "category": "Production risers",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/a/a05/A05 Steel catenary riser systems.zip",
+      "zip_mb": 41.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/a/a05/A05 Steel catenary riser systems.pdf"
+    },
+    {
+      "code": "A06",
+      "title": "SHEAR7 interface",
+      "category": "Production risers",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/a/a06/A06 SHEAR7 interface.zip",
+      "zip_mb": 1.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/a/a06/A06 SHEAR7 interface.pdf"
+    },
+    {
+      "code": "B01",
+      "title": "Drilling riser",
+      "category": "Drilling risers",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/b/b01/B01 Drilling riser.zip",
+      "zip_mb": 11.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/b/b01/B01 Drilling riser.pdf"
+    },
+    {
+      "code": "B06",
+      "title": "Running BOP",
+      "category": "Drilling risers",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/b/b06/B06 Running BOP.zip",
+      "zip_mb": 32.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/b/b06/B06 Running BOP.pdf"
+    },
+    {
+      "code": "C03",
+      "title": "Turret moored FPSO",
+      "category": "Moorings",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/c/c03/C03 Turret moored FPSO.zip",
+      "zip_mb": 101.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/c/c03/C03 Turret moored FPSO.pdf"
+    },
+    {
+      "code": "C05",
+      "title": "Single point mooring",
+      "category": "Moorings",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/c/c05/C05 Single point mooring.zip",
+      "zip_mb": 9.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/c/c05/C05 Single point mooring.pdf"
+    },
+    {
+      "code": "C06",
+      "title": "CALM buoy",
+      "category": "Moorings",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/c/c06/C06 CALM buoy.zip",
+      "zip_mb": 16.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/c/c06/C06 CALM buoy.pdf"
+    },
+    {
+      "code": "C07",
+      "title": "Metocean buoy in deep water",
+      "category": "Moorings",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/c/c07/C07 Metocean buoy in deep water.zip",
+      "zip_mb": 3.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/c/c07/C07 Metocean buoy in deep water.pdf"
+    },
+    {
+      "code": "C08",
+      "title": "Fish farm",
+      "category": "Moorings",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/c/c08/C08 Fish farm.zip",
+      "zip_mb": 9.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/c/c08/C08 Fish farm.pdf"
+    },
+    {
+      "code": "C09",
+      "title": "Fenders",
+      "category": "Moorings",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/c/c09/C09 Fenders.zip",
+      "zip_mb": 5.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/c/c09/C09 Fenders.pdf"
+    },
+    {
+      "code": "C10",
+      "title": "Multiple statics",
+      "category": "Moorings",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/c/c10/C10 Multiple statics.zip",
+      "zip_mb": 4.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/c/c10/C10 Multiple statics.pdf"
+    },
+    {
+      "code": "D02",
+      "title": "Pull in analysis",
+      "category": "Riser installation",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/d/d02/D02 Pull in analysis.zip",
+      "zip_mb": 3.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/d/d02/D02 Pull in analysis.pdf"
+    },
+    {
+      "code": "D03",
+      "title": "Lay on tower",
+      "category": "Riser installation",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/d/d03/D03 Lay on tower.zip",
+      "zip_mb": 5.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/d/d03/D03 Lay on tower.pdf"
+    },
+    {
+      "code": "D04",
+      "title": "J-tube pull in",
+      "category": "Riser installation",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/d/d04/D04 J-tube pull in.zip",
+      "zip_mb": 18.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/d/d04/D04 J-tube pull in.pdf"
+    },
+    {
+      "code": "E01",
+      "title": "Simple rigid stinger",
+      "category": "Pipelay and recovery",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/e/e01/E01 Simple rigid stinger.zip",
+      "zip_mb": 9.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/e/e01/E01 Simple rigid stinger.pdf"
+    },
+    {
+      "code": "E02",
+      "title": "Rigid hinged stinger",
+      "category": "Pipelay and recovery",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/e/e02/E02 Rigid hinged stinger.zip",
+      "zip_mb": 8.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/e/e02/E02 Rigid hinged stinger.pdf"
+    },
+    {
+      "code": "E03",
+      "title": "Detailed hinged stinger",
+      "category": "Pipelay and recovery",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/e/e03/E03 Detailed hinged stinger.zip",
+      "zip_mb": 15.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/e/e03/E03 Detailed hinged stinger.pdf"
+    },
+    {
+      "code": "E04",
+      "title": "Articulated stinger",
+      "category": "Pipelay and recovery",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/e/e04/E04 Articulated stinger.zip",
+      "zip_mb": 28.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/e/e04/E04 Articulated stinger.pdf"
+    },
+    {
+      "code": "E05",
+      "title": "Pipe davit lift",
+      "category": "Pipelay and recovery",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/e/e05/E05 Pipe davit lift.zip",
+      "zip_mb": 25.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/e/e05/E05 Pipe davit lift.pdf"
+    },
+    {
+      "code": "E08",
+      "title": "Lay table automation",
+      "category": "Pipelay and recovery",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/e/e08/E08 Lay table automation.zip",
+      "zip_mb": 1.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/e/e08/E08 Lay table automation.pdf"
+    },
+    {
+      "code": "F01",
+      "title": "Lowering hydrodynamics",
+      "category": "Payload handling",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/f/f01/F01 Lowering hydrodynamics.zip",
+      "zip_mb": 29.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/f/f01/F01 Lowering hydrodynamics.pdf"
+    },
+    {
+      "code": "F02",
+      "title": "Passive compensation",
+      "category": "Payload handling",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/f/f02/F02 Passive compensation.zip",
+      "zip_mb": 4.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/f/f02/F02 Passive compensation.pdf"
+    },
+    {
+      "code": "F03",
+      "title": "PID controlled active winch",
+      "category": "Payload handling",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/f/f03/F03 PID controlled active winch.zip",
+      "zip_mb": 1.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/f/f03/F03 PID controlled active winch.pdf"
+    },
+    {
+      "code": "F04",
+      "title": "Payload transfer",
+      "category": "Payload handling",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/f/f04/F04 Payload transfer.zip",
+      "zip_mb": 4.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/f/f04/F04 Payload transfer.pdf"
+    },
+    {
+      "code": "F06",
+      "title": "Spool piece manoeuvring",
+      "category": "Payload handling",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/f/f06/F06 Spool piece manoeuvring.zip",
+      "zip_mb": 4.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/f/f06/F06 Spool piece manoeuvring.pdf"
+    },
+    {
+      "code": "F07",
+      "title": "Suction anchor lowering",
+      "category": "Payload handling",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/f/f07/F07 Suction anchor lowering.zip",
+      "zip_mb": 65.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/f/f07/F07 Suction anchor lowering.pdf"
+    },
+    {
+      "code": "G04",
+      "title": "Anchor last deployment",
+      "category": "Deployment",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/g/g04/G04 Anchor last deployment.zip",
+      "zip_mb": 6.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/g/g04/G04 Anchor last deployment.pdf"
+    },
+    {
+      "code": "H01",
+      "title": "Chinese lantern",
+      "category": "Offloading systems",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/h/h01/H01 Chinese lantern.zip",
+      "zip_mb": 12.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/h/h01/H01 Chinese lantern.pdf"
+    },
+    {
+      "code": "H02",
+      "title": "Jacket to semisub",
+      "category": "Offloading systems",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/h/h02/H02 Jacket to semisub.zip",
+      "zip_mb": 19.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/h/h02/H02 Jacket to semisub.pdf"
+    },
+    {
+      "code": "H03",
+      "title": "Floating and stowed lines",
+      "category": "Offloading systems",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/h/h03/H03 Floating and stowed lines.zip",
+      "zip_mb": 6.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/h/h03/H03 Floating and stowed lines.pdf"
+    },
+    {
+      "code": "I01",
+      "title": "Streamer array",
+      "category": "Towed systems",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/i/i01/I01 Streamer array.zip",
+      "zip_mb": 2.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/i/i01/I01 Streamer array.pdf"
+    },
+    {
+      "code": "J01",
+      "title": "Deployment with sub",
+      "category": "Defence",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/j/j01/J01 Deployment with sub.zip",
+      "zip_mb": 4.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/j/j01/J01 Deployment with sub.pdf"
+    },
+    {
+      "code": "K01",
+      "title": "5MW spar FOWT",
+      "category": "Renewables",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/k/k01/K01 5MW spar FOWT.zip",
+      "zip_mb": 70.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/k/k01/K01 5MW spar FOWT.pdf"
+    },
+    {
+      "code": "K02",
+      "title": "10MW fixed-bottom OWT",
+      "category": "Renewables",
+      "updated": "2026-12-17",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/k/k02/K02 10MW fixed-bottom OWT.zip",
+      "zip_mb": 82.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/k/k02/K02 10MW fixed-bottom OWT.pdf"
+    },
+    {
+      "code": "K03",
+      "title": "15MW semi-sub FOWT",
+      "category": "Renewables",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/k/k03/K03 15MW semi-sub FOWT.zip",
+      "zip_mb": 66.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/k/k03/K03 15MW semi-sub FOWT.pdf"
+    },
+    {
+      "code": "K05",
+      "title": "22MW rotor",
+      "category": "Renewables",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/k/k05/K05 22MW rotor.zip",
+      "zip_mb": 18.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/k/k05/K05 22MW rotor.pdf"
+    },
+    {
+      "code": "K06",
+      "title": "FPV array",
+      "category": "Renewables",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/k/k06/K06 FPV array.zip",
+      "zip_mb": 53.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/k/k06/K06 FPV array.pdf"
+    },
+    {
+      "code": "L01",
+      "title": "Default vessel",
+      "category": "Diffraction",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/l/l01/L01 Default vessel.zip",
+      "zip_mb": 2.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/l/l01/L01 Default vessel.pdf"
+    },
+    {
+      "code": "L02",
+      "title": "OC4 Semi-sub",
+      "category": "Diffraction",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/l/l02/L02 OC4 Semi-sub.zip",
+      "zip_mb": 16.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/l/l02/L02 OC4 Semi-sub.pdf"
+    },
+    {
+      "code": "L03",
+      "title": "Semi-sub multibody analysis",
+      "category": "Diffraction",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/l/l03/L03 Semi-sub multibody analysis.zip",
+      "zip_mb": 9.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/l/l03/L03 Semi-sub multibody analysis.pdf"
+    },
+    {
+      "code": "L04",
+      "title": "Sectional bodies",
+      "category": "Diffraction",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/l/l04/L04 Sectional bodies.zip",
+      "zip_mb": 20.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/l/l04/L04 Sectional bodies.pdf"
+    },
+    {
+      "code": "L05",
+      "title": "Panel pressures",
+      "category": "Diffraction",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/l/l05/L05 Panel pressures.zip",
+      "zip_mb": 164.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/l/l05/L05 Panel pressures.pdf"
+    },
+    {
+      "code": "L06",
+      "title": "Full QTF diffraction analysis",
+      "category": "Diffraction",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/l/l06/L06 Full QTF diffraction analysis.zip",
+      "zip_mb": 32.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/l/l06/L06 Full QTF diffraction analysis.pdf"
+    },
+    {
+      "code": "L07",
+      "title": "Wave drift load analysis",
+      "category": "Diffraction",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/l/l07/L07 Wave drift load analysis.zip",
+      "zip_mb": 66.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/l/l07/L07 Wave drift load analysis.pdf"
+    },
+    {
+      "code": "M01",
+      "title": "Pipeline lateral buckling & walking",
+      "category": "Pipelines",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/m/m01/M01 Pipeline lateral buckling & walking.zip",
+      "zip_mb": 108.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/m/m01/M01 Pipeline lateral buckling & walking.pdf"
+    },
+    {
+      "code": "Z02",
+      "title": "Line on line slide",
+      "category": "Miscellaneous",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/z/z02/Z02 Line on line slide.zip",
+      "zip_mb": 1.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/z/z02/Z02 Line on line slide.pdf"
+    },
+    {
+      "code": "Z09",
+      "title": "Vessel time history",
+      "category": "Miscellaneous",
+      "updated": "2026-12-14",
+      "zip_url": "https://www.orcina.com/wp-content/uploads/examples/z/z09/Z09 Vessel time history.zip",
+      "zip_mb": 2.0,
+      "pdf_url": "https://www.orcina.com/wp-content/uploads/examples/z/z09/Z09 Vessel time history.pdf"
+    }
+  ]
+}

@@ -1,17 +1,6 @@
 # templates
 
-> Part of `digitalmodel.infrastructure`
+> `digitalmodel.infrastructure.templates`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.infrastructure.templates import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/infrastructure/templates](../../../../src/digitalmodel/infrastructure/templates/)
+- [Package README](../../../../src/digitalmodel/infrastructure/templates/README.md)

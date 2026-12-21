@@ -29,6 +29,7 @@ from typing import List, Optional, Tuple, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
+from digitalmodel.common.inputs import require_inputs
 
 
 # ---------------------------------------------------------------------------
@@ -102,6 +103,31 @@ def _principal_stresses_2d(
     return s1, s2, theta
 
 
+def _is_plane_stress(state: "StressState") -> bool:
+    return state.sigma_z == state.tau_xz == state.tau_yz == 0.0
+
+
+def _principal_stresses(
+    state: "StressState",
+) -> Tuple[float, float, Optional[float]]:
+    """Return (maximum, minimum, in-plane angle) of the principal stress ranges.
+
+    Plane stress gives the two in-plane values. With an out-of-plane component
+    they are the largest and smallest eigenvalue of the stress tensor, and no
+    in-plane angle is given.
+    """
+    if _is_plane_stress(state):
+        return _principal_stresses_2d(state.sigma_x, state.sigma_y, state.tau_xy)
+    values = np.linalg.eigvalsh(
+        [
+            [state.sigma_x, state.tau_xy, state.tau_xz],
+            [state.tau_xy, state.sigma_y, state.tau_yz],
+            [state.tau_xz, state.tau_yz, state.sigma_z],
+        ]
+    )
+    return float(values[-1]), float(values[0]), None
+
+
 # ---------------------------------------------------------------------------
 # Von Mises equivalent stress range
 # ---------------------------------------------------------------------------
@@ -134,7 +160,7 @@ def von_mises_equivalent(state: StressState) -> MultiaxialResult:
         + 3.0 * (txy ** 2 + txz ** 2 + tyz ** 2)
     )
 
-    s1, s2, theta = _principal_stresses_2d(sx, sy, txy)
+    s1, s2, _ = _principal_stresses(state)
     br = s2 / s1 if abs(s1) > 1e-12 else 0.0
 
     return MultiaxialResult(
@@ -149,7 +175,9 @@ def von_mises_equivalent(state: StressState) -> MultiaxialResult:
 def principal_stress_range(state: StressState) -> MultiaxialResult:
     """Maximum principal stress range method.
 
-    Returns the largest principal stress range as the equivalent value.
+    Returns the largest principal stress range as the equivalent value. All six
+    stress components are used; ``critical_plane_angle`` is None when an
+    out-of-plane component is present.
     Suitable for proportional loading where principal directions are fixed.
 
     Per IIW-2259-15 Section 3.4.1.
@@ -162,9 +190,7 @@ def principal_stress_range(state: StressState) -> MultiaxialResult:
     -------
     MultiaxialResult
     """
-    s1, s2, theta = _principal_stresses_2d(
-        state.sigma_x, state.sigma_y, state.tau_xy
-    )
+    s1, s2, theta = _principal_stresses(state)
 
     # The maximum principal stress range
     eq = max(abs(s1), abs(s2))
@@ -176,7 +202,7 @@ def principal_stress_range(state: StressState) -> MultiaxialResult:
         principal_1=round(s1, 3),
         principal_2=round(s2, 3),
         biaxiality_ratio=round(br, 4),
-        critical_plane_angle=round(theta, 2),
+        critical_plane_angle=None if theta is None else round(theta, 2),
     )
 
 
@@ -188,6 +214,7 @@ def findley_critical_plane(
     state: StressState,
     k_findley: float = 0.3,
     n_angles: int = 180,
+    normalise_uniaxial: bool = False,
 ) -> MultiaxialResult:
     """Findley critical plane criterion.
 
@@ -202,16 +229,33 @@ def findley_critical_plane(
     Parameters
     ----------
     state : StressState
-        Stress ranges (assumed zero-to-max for simplicity).
+        Stress ranges of fully reversed (R = -1), proportional loading.
     k_findley : float
         Material constant. Default 0.3 (typical for structural steel).
     n_angles : int
         Number of candidate plane angles to evaluate. Default 180.
+    normalise_uniaxial : bool
+        If True, divide by the uniaxial value of the parameter,
+        ``(k + sqrt(1 + k^2)) / 2``, so that uniaxial loading returns its own
+        stress range. Required before the result is used with a uniaxial S-N
+        curve: for k = 0.3 the raw parameter is 0.672 of the stress range.
+        Default False (raw Findley parameter as a range).
+
+    Notes
+    -----
+    The maximum normal stress is taken as the amplitude (R = -1).
+    Only planes normal to the xy-plane are searched, so an out-of-plane stress
+    component is refused.
 
     Returns
     -------
     MultiaxialResult
     """
+    if not _is_plane_stress(state):
+        raise ValueError(
+            "findley_critical_plane searches in-plane angles only; sigma_z, "
+            "tau_xz and tau_yz must be zero"
+        )
     sx = state.sigma_x / 2.0  # amplitude = range/2
     sy = state.sigma_y / 2.0
     txy = state.tau_xy / 2.0
@@ -238,6 +282,8 @@ def findley_critical_plane(
     # The equivalent stress range is 2× the critical damage parameter
     # (converting amplitude back to range)
     eq = 2.0 * best_damage
+    if normalise_uniaxial:
+        eq /= 0.5 * (k_findley + math.sqrt(1.0 + k_findley**2))
 
     s1, s2, _ = _principal_stresses_2d(state.sigma_x, state.sigma_y, state.tau_xy)
     br = s2 / s1 if abs(s1) > 1e-12 else 0.0
@@ -285,6 +331,10 @@ def shear_stress_correction(
     float
         Equivalent stress range (MPa).
     """
+    require_inputs(  # #5364
+        delta_sigma=(delta_sigma, 'nonnegative'),
+        delta_tau=(delta_tau, 'nonnegative'),
+    )
     return round(math.sqrt(delta_sigma ** 2 + 3.0 * delta_tau ** 2), 3)
 
 
@@ -316,4 +366,9 @@ def multiaxial_damage_interaction(
         Combined interaction damage parameter.
         Must be ≤ 1.0 to pass.
     """
+    require_inputs(  # #5364
+        damage_normal=(damage_normal, 'nonnegative'),
+        damage_shear=(damage_shear, 'nonnegative'),
+        exponent=(exponent, 'positive'),
+    )
     return round(damage_normal ** exponent + damage_shear ** exponent, 6)

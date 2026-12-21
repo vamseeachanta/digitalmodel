@@ -51,6 +51,7 @@ class TestConvertPipelineXlsx:
         self.outputs = convert_orcawave_xlsx_to_orcaflex(
             xlsx_path=PIPELINE_XLSX,
             output_dir=self.output_dir,
+            water_depth=100.0,
         )
 
     def test_returns_dict_of_paths(self):
@@ -105,6 +106,7 @@ class TestConvertEllipsoidXlsx:
         outputs = convert_orcawave_xlsx_to_orcaflex(
             xlsx_path=ELLIPSOID_XLSX,
             output_dir=tmp_path / "ell",
+            water_depth=100.0,
         )
         assert all(p.exists() for p in outputs.values())
 
@@ -112,6 +114,7 @@ class TestConvertEllipsoidXlsx:
         outputs = convert_orcawave_xlsx_to_orcaflex(
             xlsx_path=ELLIPSOID_XLSX,
             output_dir=tmp_path / "ell",
+            water_depth=100.0,
         )
         with open(outputs["vessel_type"]) as f:
             data = yaml.safe_load(f)
@@ -130,6 +133,7 @@ class TestConvertNativeXlsx:
         outputs = convert_orcawave_xlsx_to_orcaflex(
             xlsx_path=NATIVE_XLSX,
             output_dir=tmp_path / "native",
+            water_depth=100.0,
         )
         assert all(p.exists() for p in outputs.values())
 
@@ -137,6 +141,7 @@ class TestConvertNativeXlsx:
         outputs = convert_orcawave_xlsx_to_orcaflex(
             xlsx_path=NATIVE_XLSX,
             output_dir=tmp_path / "native",
+            water_depth=100.0,
         )
         with open(outputs["vessel_type"]) as f:
             data = yaml.safe_load(f)
@@ -156,6 +161,7 @@ class TestCustomParameters:
             xlsx_path=PIPELINE_XLSX,
             output_dir=tmp_path / "custom",
             vessel_name="MyBarge",
+            water_depth=100.0,
         )
         with open(outputs["vessel_type"]) as f:
             data = yaml.safe_load(f)
@@ -176,6 +182,7 @@ class TestCustomParameters:
         outputs = convert_orcawave_xlsx_to_orcaflex(
             xlsx_path=PIPELINE_XLSX,
             output_dir=deep_dir,
+            water_depth=100.0,
         )
         assert deep_dir.exists()
         assert all(p.exists() for p in outputs.values())
@@ -192,13 +199,13 @@ class TestBridgeFunction:
     def test_produces_valid_results(self):
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
         coeffs = xlsx_to_hydro_coefficients(PIPELINE_XLSX)
-        results = rao_data_to_diffraction_results(rao, coeffs)
+        results = rao_data_to_diffraction_results(rao, coeffs, water_depth=100.0)
         assert isinstance(results, DiffractionResults)
 
     def test_all_six_dofs_present(self):
         from digitalmodel.hydrodynamics.diffraction.output_schemas import DOF
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
-        results = rao_data_to_diffraction_results(rao)
+        results = rao_data_to_diffraction_results(rao, water_depth=100.0)
         for dof in DOF:
             comp = results.raos.get_component(dof)
             assert comp.magnitude.shape[0] == 50
@@ -206,13 +213,14 @@ class TestBridgeFunction:
     def test_source_files_tracked(self):
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
         results = rao_data_to_diffraction_results(
-            rao, source_file="/path/to/input.xlsx"
+            rao, source_file="/path/to/input.xlsx",
+            water_depth=100.0,
         )
         assert results.source_files == ["/path/to/input.xlsx"]
 
     def test_zero_fill_without_coefficients(self):
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
-        results = rao_data_to_diffraction_results(rao, coeffs=None)
+        results = rao_data_to_diffraction_results(rao, coeffs=None, water_depth=100.0)
         assert results.added_mass is not None
         for mat in results.added_mass.matrices:
             np.testing.assert_array_equal(mat.matrix, np.zeros((6, 6)))
@@ -231,6 +239,7 @@ class TestCli:
         rc = cli_main([
             str(PIPELINE_XLSX),
             "-o", str(out_dir),
+            "--water-depth", "100.0",
         ])
         assert rc == 0
         assert (out_dir / "test01_unit_box_vessel_type.yml").exists()
@@ -241,6 +250,7 @@ class TestCli:
             str(PIPELINE_XLSX),
             "-o", str(out_dir),
             "--vessel-name", "TestBarge",
+            "--water-depth", "100.0",
         ])
         assert rc == 0
         with open(out_dir / "TestBarge_vessel_type.yml") as f:
@@ -248,7 +258,7 @@ class TestCli:
         assert data["VesselType"]["Name"] == "TestBarge"
 
     def test_cli_missing_file(self):
-        rc = cli_main(["/nonexistent/file.xlsx"])
+        rc = cli_main(["/nonexistent/file.xlsx", "--water-depth", "100.0"])
         assert rc == 1
 
     def test_cli_with_water_depth(self, tmp_path):
@@ -277,4 +287,5 @@ class TestErrorHandling:
             convert_orcawave_xlsx_to_orcaflex(
                 xlsx_path="/nonexistent.xlsx",
                 output_dir=tmp_path,
+                water_depth=100.0,
             )

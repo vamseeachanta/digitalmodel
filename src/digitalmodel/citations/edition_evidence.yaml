@@ -1,0 +1,56 @@
+# Edition evidence record (#1588). One record per standard edition that values
+# in this package were checked against, with where the check is recorded.
+# A result may name a standard edition only if a record here covers it
+# (tests/structural/test_edition_evidence.py). Locators only; no standard text.
+#
+# Fields
+#   id        stable key
+#   standard  family key used by scripts/audits/edition_labels.py
+#   edition   edition year that was checked
+#   label     how results name it
+#   checked   what was checked against that edition
+#   evidence  where the check is recorded (tests, modules, issues)
+#   files     source files whose values this record covers
+#   not_checked  editions that were not checked for the same values
+records:
+  - id: dnv-rp-c203-2011-sn-tables
+    standard: DNV-RP-C203
+    edition: "2011"
+    label: DNV-RP-C203 (2011)
+    checked: >-
+      S-N curve parameters of Tables 2-1 (in air), 2-2 (seawater with cathodic
+      protection) and 2-3 (seawater, free corrosion), the knees and the 25 mm
+      reference thickness of section 2.4.1, October 2011 edition.
+    evidence:
+      - "#2165"
+      - src/digitalmodel/fatigue/c203_sn_tables.py
+      - tests/fatigue/test_c203_sn_values.py
+    files:
+      - src/digitalmodel/fatigue/c203_sn_tables.py
+      - src/digitalmodel/fatigue/sn_curves.py
+      - src/digitalmodel/fatigue/sn_library.py
+      - src/digitalmodel/fatigue/sn_library_api.py
+      - src/digitalmodel/fatigue/fatigue_reporting.py
+      - src/digitalmodel/fatigue/assessment_export.py
+      - src/digitalmodel/structural/fatigue/design_code_report.py
+    not_checked: ["2016", "2019", "2021", "2024"]
+  - id: dnv-os-f101-2013-table-5-3
+    standard: DNV-OS/ST-F101
+    edition: "2013"
+    label: DNV-OS-F101 (2013)
+    checked: >-
+      Safety class resistance factors of Table 5-3 (pressure-containment row,
+      the row for other limit states, note 2 on the system pressure test),
+      material resistance factor of Table 5-2, burst and collapse equations of
+      Sec. 5 (Eqs. 5.6, 5.8, 5.10 to 5.13), October 2013 edition.
+    evidence:
+      - tests/structural/analysis/wall_thickness_codes/test_low_class_system_pressure_test.py
+      - tests/structural/analysis/wall_thickness_codes/test_collapse_code_values_5141.py
+      - tests/subsea/pipeline/test_pipeline_pressure.py
+      - src/digitalmodel/structural/analysis/wall_thickness.py (DesignFactors)
+    files:
+      - src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py
+      - src/digitalmodel/structural/analysis/wall_thickness.py
+      - src/digitalmodel/subsea/pipeline/pipeline_pressure.py
+      - src/digitalmodel/codes.py
+    not_checked: ["2007", "2010", "2017", "2021"]

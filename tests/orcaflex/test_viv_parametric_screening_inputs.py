@@ -32,8 +32,21 @@ def pinned_beam_case():
     return beam, frequency
 
 
-def run_screen(result_dir, **params):
+# Explicit case data equal to the illustrative model defaults: the adapter
+# requires every physical input to be declared (#3283 V09).
+DECLARED_INPUT = {"outer_diameter": 0.273, "current_speed": 0.8,
+                  "kinematic_viscosity": 1.19e-6, "mass_ratio": 1.5, "damping_ratio": 0.01}
+DECLARED_BEAM = {"length": 100.0, "outer_diameter": 0.273, "inner_diameter": 0.203,
+                 "youngs_modulus": 207e9, "mass_per_length": 120.0,
+                 "effective_tension": 0.0, "boundary": "pinned_pinned"}
+
+
+def run_screen(result_dir, declare=True, **params):
     basename = "viv_parametric_screening"
+    if declare:
+        params = {**params,
+                  "input": {**DECLARED_INPUT, **(params.get("input") or {})},
+                  "beam": {**DECLARED_BEAM, **(params.get("beam") or {})}}
     cfg = {
         "basename": basename,
         "Analysis": {"result_folder": result_dir},
@@ -60,9 +73,10 @@ def test_workflow_rejects_band_unsupported_by_response_model(tmp_path, pinned_be
 
 @pytest.mark.parametrize(
     "reduced_velocity,damping_ratio,expected_amplitude",
-    [(6, 0.01, 0.9955), (5, 0.0, 0.75)],
+    # At V_R = 6: exp(-0.15 Ks) with Ks = pi^2 x 1.5 x 0.01 = 0.14804.
+    [(6, 0.01, 0.9780), (5, 0.0, 0.75)],
 )
-def test_workflow_accepts_explicit_response_band_and_integer_mode_count(
+def test_workflow_accepts_explicit_lock_in_band_and_integer_mode_count(
     tmp_path, pinned_beam_case, reduced_velocity, damping_ratio, expected_amplitude
 ):
     beam, frequency = pinned_beam_case
@@ -70,7 +84,7 @@ def test_workflow_accepts_explicit_response_band_and_integer_mode_count(
     result = run_screen(
         tmp_path,
         input={"current_speed": speed, "outer_diameter": 0.273,
-               "lock_in_vr_range": [4, 8], "damping_ratio": damping_ratio},
+               "lock_in_vr_range": [3, 16], "damping_ratio": damping_ratio},
         beam=beam, n_modes=1,
     )
     payload = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))

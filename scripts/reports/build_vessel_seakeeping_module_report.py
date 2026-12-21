@@ -36,7 +36,15 @@ CHANGES = [{"revision": "A", "date": "2026-10-21", "change":
            {"revision": "G", "date": "2026-11-05", "change":
             "Occurrence weights are accumulated in input order to preserve the spectral engine's threshold disposition across Python versions; literal and spectral four-state controls retain authentic failed screening."},
            {"revision": "H", "date": "2026-11-13", "change":
-            "The wave-spectrum module source digest is refreshed after the default frequency grid change; the workflow passes its own frequency grid, so calculation inputs and results are unchanged."}]
+            "The wave-spectrum module source digest is refreshed after the default frequency grid change; the workflow passes its own frequency grid, so calculation inputs and results are unchanged."},
+           {"revision": "I", "date": "2026-12-05", "change":
+            "The seakeeping module source digest is refreshed after the response is integrated on the union of the spectrum and RAO frequency grids with both factors interpolated by frequency; the example RAO grid is uniform and equals the spectrum grid, so calculation inputs and results are unchanged."},
+           {"revision": "J", "date": "2026-12-18", "change":
+            "The spectral engine now builds the wave spectrum with a step of at most 1% of the peak frequency instead of one point per response sample, so the result no longer depends on the number of response samples; the example results are recalculated."},
+           {"revision": "K", "date": "2026-12-19", "change":
+            "The workflow summary now carries the upper operability bound, the not-evaluated share, its reason and a status, and each sea-state row carries the reason. The report checks the full key set and refuses bounded results; the example is fully evaluated, so its operability values are unchanged."},
+           {"revision": "L", "date": "2026-12-19", "change":
+            "The wave-spectrum module source digest is refreshed after the spectra refuse a non-finite height or period and a JONSWAP peakedness outside 1 to 7; the example inputs are within these ranges, so calculation inputs and results are unchanged."}]
 SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
            "src/digitalmodel/vessel_seakeeping/workflow.py",
            "src/digitalmodel/hydrodynamics/seakeeping.py",
@@ -55,9 +63,11 @@ def validate_output(inputs, rows, summaries, status):
     """
     dofs, states = inputs["dofs"], inputs["sea_states"]
     row_keys = {"dof", "unit", "hs", "tp", "probability", "criterion",
-                "significant_amplitude", "operable"}
+                "significant_amplitude", "operable", "not_evaluated_reason"}
     summary_keys = {"dof", "unit", "criterion", "operability_pct",
-                    "required_operability_pct", "passes"}
+                    "operability_upper_pct", "not_evaluated_pct",
+                    "not_evaluated_reason", "required_operability_pct",
+                    "passes", "status"}
     if (len(rows) != len(dofs) * len(states) or not isinstance(summaries, list)
             or len(summaries) != len(dofs)):
         raise ValueError("Report output has incomplete or surplus records")
@@ -66,10 +76,21 @@ def validate_output(inputs, rows, summaries, status):
         return (not isinstance(value, bool) and isinstance(value, (int, float))
                 and math.isfinite(value))
 
+    # The report presents fully evaluated screening only. A sea state outside
+    # the RAO band leaves operability between two bounds, not determined.
+    if any(isinstance(row, dict) and row.get("not_evaluated_reason") != ""
+           for row in rows) or any(
+               isinstance(summary, dict) and (
+                   summary.get("not_evaluated_pct") != 0
+                   or summary.get("not_evaluated_reason") != ""
+                   or summary.get("status") == "not_evaluated")
+               for summary in summaries):
+        raise ValueError("Report output has sea states that were not evaluated")
     for index, (dof, summary) in enumerate(zip(dofs, summaries, strict=True)):
         if (not isinstance(summary, dict) or set(summary) != summary_keys
                 or any(not finite(summary[key]) for key in (
-                    "criterion", "operability_pct", "required_operability_pct"))):
+                    "criterion", "operability_pct", "operability_upper_pct",
+                    "required_operability_pct"))):
             raise ValueError("Report output has invalid summary scalars or shape")
         subset = rows[index * len(states):(index + 1) * len(states)]
         operable_weight = 0.0
@@ -94,7 +115,9 @@ def validate_output(inputs, rows, summaries, status):
                 or summary["criterion"] != dof["criterion"]
                 or summary["required_operability_pct"] != required
                 or not math.isclose(summary["operability_pct"], operability, rel_tol=0, abs_tol=1e-10)
-                or summary["passes"] is not (operability >= required)):
+                or summary["passes"] is not (operability >= required)
+                or summary["operability_upper_pct"] != summary["operability_pct"]
+                or summary["status"] != ("pass" if operability >= required else "fail")):
             raise ValueError("Report output has a stale summary or changed labels")
     expected_status = "pass" if all(row["passes"] for row in summaries) else "fail"
     if status != expected_status:
@@ -117,11 +140,16 @@ def calculate(scratch):
     with Path(result["results_csv"]).open() as stream:
         reader = csv.DictReader(stream)
         columns = reader.fieldnames or []
-        if len(columns) != 8 or len(set(columns)) != 8:
+        if len(columns) != 9 or len(set(columns)) != 9:
             raise ValueError("Report output has invalid CSV columns")
         raw = list(reader)
     rows = []
     for row in raw:
+        if row.get("not_evaluated_reason") != "":
+            # Not evaluated: no amplitude or verdict; validate_output refuses it.
+            row.update(significant_amplitude=None, operable=None)
+            rows.append(row)
+            continue
         try:
             for key in ("hs", "tp", "probability", "significant_amplitude", "criterion"):
                 row[key] = float(row[key])
@@ -217,7 +245,7 @@ def render(scratch):
 <p>Here ω is angular frequency in radians per second, R is the response amplitude operator, Sη is wave elevation spectral density, Sᵣ is motion spectral density, n is the spectral moment order, m₀ is motion variance and aₛ is significant single amplitude. The coefficient in the amplitude expression is the implementation convention [D], based on narrow-band Gaussian response; it is not a peak-to-peak motion.</p>
 <div class="eq">O = 100 × Σ pᵢ χ(aₛ,ᵢ ≤ c) / Σ pᵢ [D].</div>
 <p>O is operability in percent, pᵢ is occurrence weight for sea state i, c is the component criterion and χ is the indicator of criterion satisfaction. The percentage conversion is definitional. Sea-state weights are normalized by their sum, so the result is a fraction of the supplied distribution rather than an annual weather forecast.</p>
-<p>The selected wave spectrum is generated on a uniform angular-frequency grid with the supplied endpoints and point count [D, E]. Its integrated energy is normalized to the supplied significant wave height through mη = Hₛ²/16, where Hₛ is significant wave height and mη is elevation variance [E]. Trapezoidal integration is used. The normalization redistributes energy within the supplied band and does not establish spectral-tail convergence.</p>
+<p>The selected wave spectrum is generated on a uniform angular-frequency grid between the supplied endpoints, with a step of at most 1% of the peak frequency [D, E]. Its integrated energy is normalized to the supplied significant wave height through mη = Hₛ²/16, where Hₛ is significant wave height and mη is elevation variance [E]. Trapezoidal integration is used. The normalization redistributes energy within the supplied band and does not establish spectral-tail convergence.</p>
 <p>The published implementation is the equation source for this software analysis [C–E]. External standard editions and clauses have not been verified; conformity with a standard is NOT_EVALUATED. Empirical spectrum coefficients are not independently prescribed by this report.</p>
 <h2 id="s5">5. Detailed Results</h2>
 <p>The documented illustrative example is calculated by calling the module router [A–C]. The returned component operability is compared with the returned required percentage below.</p>
@@ -233,13 +261,13 @@ def render(scratch):
 <li>Numerical evidence is limited to the implemented model.<ul><li>Existing tests check unity and zero response, squared-amplitude scaling, flat-spectrum integration, known amplitude and Rayleigh values, probability rejection and operability behavior [F]. The workflow integration test compares its significant amplitude with a recomputation through the same library [G]; this is a wiring check, not independent physical validation.</li></ul></li></ul>
 <h2 id="s7">7. Limitations and Not Covered</h2>
 <p>The applicability limits are governed by the supplied response data and linear spectral assumptions [B–E]. Geometry, displacement, heading, speed and measured motion are absent; resistance, effective power, mesh quality and model-to-full-scale scaling are NOT_EVALUATED because this workflow performs no computational fluid dynamics or hull-scale transformation.</p>
-<p>Nonuniform input frequencies are accepted by the wrapper but replaced by a uniform grid inside the spectral engine. Nonuniform response data therefore require resampling before use; the present example uses a uniform grid [A, C–E].</p>
+<p>Input frequencies may be nonuniform. The response is integrated on the union of the spectrum grid and the input frequencies, with linear interpolation of the response amplitude between supplied samples; the present example uses a uniform grid [A, C–E].</p>
 <p>Finite-band normalization and coarse sampling leave resonance and spectral-tail uncertainty unquantified [E]. The result is not a convergence study. Directional spreading, encounter-frequency transformation, coupled response phase, nonlinear roll, slamming, green water, acceleration limits and motion time histories are not calculated by this workflow [C, D].</p>
 <p>Not covered: other naval-architecture utilities, response amplitude generation and the lower-level Rayleigh exceedance function. The wrapper screens components individually; it does not calculate joint exceedance probability or a simultaneous operability percentage across components.</p>
 <h2 id="s8">8. Recommendations</h2>
 <p>The next engineering assessment is defined by the failed illustrative screening and the missing physical basis. The following actions follow the input requirements and calculation limitations [B–E].</p>
 <p>For any component below its required operability, retain the failing sea states and establish an operating exclusion until qualified response data and approved criteria are supplied. For the illustrative roll resonance, assess heading, damping or operational changes using new response amplitudes, then repeat the criterion comparison [B, C]; a mitigation benefit is not established by the present calculation.</p>
-<p>Before physical use, supply response amplitudes for the intended loading, speed and heading; confirm rotational units; reject non-finite inputs; and resample onto a uniform grid. Refine the frequency grid and extend its band until the selected motion statistic stabilizes against a maintainer-approved tolerance. Obtain a measured or independently published response case and compare motion amplitudes before adopting operating limits. No numerical release tolerance is inferred here.</p>
+<p>Before physical use, supply response amplitudes for the intended loading, speed and heading; confirm rotational units; and reject non-finite inputs. Refine the response frequency grid and extend its band until the selected motion statistic stabilizes against a maintainer-approved tolerance. Obtain a measured or independently published response case and compare motion amplitudes before adopting operating limits. No numerical release tolerance is inferred here.</p>
 <h2 id="s9">9. References and Appendices</h2>
 <p>The source register and calculation data are retained for inspection. Repository sources define the software behavior; they do not establish external standard compliance.</p>
 <h3>9.1. Data register and detailed calculation</h3>

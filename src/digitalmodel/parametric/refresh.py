@@ -17,6 +17,8 @@ just because an unrelated commit landed — only when its own basis moves.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from copy import deepcopy
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -36,17 +38,18 @@ DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 # Cited standard editions per basename — the documentary source of the curves
 # / formulae an atlas encodes. Bumping an edition invalidates the atlas.
 STANDARDS: dict[str, list[dict[str, str]]] = {
-    "mooring_fatigue": [{"id": "DNV-RP-C203", "edition": "2021-09"}],
+    "mooring_fatigue": [{"id": "DNVGL-OS-E301", "edition": "2018-07"}],
     "synthetic_rope_mooring_fatigue": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
     "code_check": [{"id": "API-RP-2RD", "edition": "2013"}],
     "rao_tabulation": [],
-    "free_span": [{"id": "DNV-RP-F105", "edition": "2017-06"}],
-    "span_rectification": [{"id": "DNV-RP-F105", "edition": "2017-06"}],
-    "fowt_mooring": [{"id": "DNV-RP-0360", "edition": "2021-09"}],
+    "free_span": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
+    "span_rectification": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
+    # Public wind-cable scope reference; no MBR factor or clause is established.
+    "fowt_mooring": [{"id": "DNV-ST-0359", "edition": "2025-12"}],
     "lifting_lug": [{"id": "AISC-360-ASD", "edition": "2016"}],
     "pile_capacity": [{"id": "API-RP-2GEO", "edition": "2011"}],
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
-    "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2021-09"},
+    "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"},
                          {"id": "DNV-RP-C205", "edition": "2021-09"}],
     "fpso_mooring_full": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
     "viv_analysis": [{"id": "DNV-RP-F105", "edition": "2017-06"},
@@ -57,7 +60,7 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "inspection_planning": [{"id": "API-510", "edition": "2014"},
                             {"id": "API-570", "edition": "2016"},
                             {"id": "API-653", "edition": "2014"}],
-    "riser_fatigue": [{"id": "DNV-RP-C203", "edition": "2021-09"}],
+    "riser_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"}],
 }
 
 # Response-relevant source files per basename: the code whose change would
@@ -65,6 +68,7 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
 # adding an unrelated workflow doesn't invalidate every atlas).
 SOURCE_FILES: dict[str, list[str]] = {
     "mooring_fatigue": [
+        "src/digitalmodel/mooring_fatigue/curves.py",
         "src/digitalmodel/fatigue/sn_curves.py",
         "src/digitalmodel/fatigue/c203_sn_tables.py",
         "src/digitalmodel/fatigue/damage.py",
@@ -77,6 +81,7 @@ SOURCE_FILES: dict[str, list[str]] = {
     ],
     "code_check": [
         "src/digitalmodel/orcaflex/code_check_engine.py",
+        "src/digitalmodel/common/limits.py",
     ],
     "rao_tabulation": [
         "src/digitalmodel/hydrodynamics/interpolator.py",
@@ -90,6 +95,10 @@ SOURCE_FILES: dict[str, list[str]] = {
         "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py",
         "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py",
         "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py",
+        # bilinear S-N curve and its DNV-RP-C203 parameters (#5452)
+        "src/digitalmodel/subsea/pipeline/free_span/_bilinear_sn.py",
+        "src/digitalmodel/fatigue/c203_sn_tables.py",
+        "src/digitalmodel/common/limits.py",
     ],
     # response is the as-surveyed/allowable screen ratio; track the allowable-
     # length engine the workflow calls plus the workflow module itself.
@@ -97,24 +106,31 @@ SOURCE_FILES: dict[str, list[str]] = {
         "src/digitalmodel/subsea/pipeline/span_rectification.py",
         "src/digitalmodel/subsea/pipeline/free_span/models.py",
         "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py",
+        "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py",
     ],
     "fowt_mooring": [
         "src/digitalmodel/orcaflex/mooring_design_fowt.py",
+        "src/digitalmodel/common/limits.py",
     ],
     "lifting_lug": [
         "src/digitalmodel/lifting_lug/workflow.py",
         "src/digitalmodel/lifting_lug/mechanics.py",
+        "src/digitalmodel/common/limits.py",
     ],
     "esp_pump_hydraulics": [
         "src/digitalmodel/production_engineering/esp_pump_hydraulics.py",
+        "src/digitalmodel/common/limits.py",
     ],
     # response is workability x persistence against a fixed reference hindcast;
     # the persistence/window math lives in the orcaflex weather_window module.
     "weather_window": [
         "src/digitalmodel/orcaflex/weather_window.py",
+        "src/digitalmodel/common/limits.py",
     ],
     "mudmat_bearing_capacity": [
         "src/digitalmodel/geotechnical/mudmat.py",
+        "src/digitalmodel/common/limits.py",
     ],
     "inspection_planning": [
         "src/digitalmodel/asset_integrity/inspection_planning.py",
@@ -129,8 +145,13 @@ SOURCE_FILES: dict[str, list[str]] = {
         "src/digitalmodel/fatigue/c203_sn_tables.py",
         "src/digitalmodel/fatigue/damage.py",
         "src/digitalmodel/fatigue/_deterministic.py",
+        "src/digitalmodel/common/limits.py",
     ],
-    "pile_capacity": ["src/digitalmodel/geotechnical/pile_capacity.py"],
+    # tip_resistance, alpha, unit friction and unit end bearing are in piles.py
+    "pile_capacity": [
+        "src/digitalmodel/geotechnical/pile_capacity.py",
+        "src/digitalmodel/geotechnical/piles.py",
+    ],
     "anchor_capacity": ["src/digitalmodel/geotechnical/anchors.py"],
     "spectral_fatigue": [
         "src/digitalmodel/fatigue/spectral_fatigue.py",
@@ -138,11 +159,45 @@ SOURCE_FILES: dict[str, list[str]] = {
     ],
     "fpso_mooring_full": [
         "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py",
+        # Chain EA, weight and MBL: #5446 changed EA and the atlas still read as current.
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/component_database.py",
+        "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py",
+        # chain MBL/EA coefficients, wave spectrum and OCIMF coefficients (#5452)
+        "src/digitalmodel/data_systems/data_procurement/mooring/database_clients/chain_db_client.py",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py",
+        "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py",
     ],
     "viv_analysis": [
         "src/digitalmodel/subsea/viv_analysis/viv_analysis.py",
         "src/digitalmodel/subsea/viv_analysis/viv_tubular_members.py",
+        # pipe section properties: mass, area and stiffness (#5452)
+        "src/digitalmodel/infrastructure/base_solvers/marine/pipe_properties.py",
     ],
+}
+
+# Modules a response function runs that cannot change an atlas value (#5452).
+# tests/parametric/test_atlas_source_trace.py traces every response function
+# and fails on a module that is neither in SOURCE_FILES nor here.
+EXCUSED_SOURCE_FILES: dict[str, str] = {
+    "src/digitalmodel/parametric/generate.py": (
+        "holds the response functions themselves; excluded from the fingerprint "
+        "by design so an unrelated response edit does not stale every atlas"
+    ),
+    "src/digitalmodel/common/validate.py": (
+        "input guards: return the given number as float or raise; no value is changed"
+    ),
+    "src/digitalmodel/citations/resolver.py": (
+        "locates wiki pages for citation records; no numeric output"
+    ),
+    "src/digitalmodel/citations/schema.py": (
+        "citation record schema and validation; no numeric output"
+    ),
+    "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_output.py": (
+        "json_safe converts numpy scalars and arrays to Python types; the values "
+        "are unchanged. Its file writers and self-check print are not called by "
+        "the response"
+    ),
 }
 
 # Expected state of each licensed-solver library (#801/#831). A library is NOT
@@ -175,8 +230,15 @@ LIBRARY_EXPECTATIONS: dict[str, dict[str, Any]] = {
 }
 
 
+@lru_cache(maxsize=1)
+def _parse_registry(text: str) -> list[dict[str, Any]]:
+    return yaml.safe_load(text)["workflows"]
+
+
 def _registry_rows() -> list[dict[str, Any]]:
-    return yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))["workflows"]
+    # An atlas sweep reads the same registry for each fingerprint. Key by
+    # content so edits are visible immediately and keep caller mutations local.
+    return deepcopy(_parse_registry(REGISTRY.read_text(encoding="utf-8")))
 
 
 def _row(workflow_id: str) -> dict[str, Any]:
@@ -352,11 +414,28 @@ def _rebuild_atlas(workflow_id: str) -> str | None:
     return None
 
 
+def _record_provenance(workflow_id: str, status: Mapping[str, Any]) -> None:
+    """Write the rebuilt atlas's entry into the provenance index (#5385).
+
+    The entry used to be written by hand; #5377 omitted it and main went red.
+    """
+    from digitalmodel.parametric import historical_provenance as history
+
+    index = REPO_ROOT / history.INDEX
+    if not index.is_file() or Path(DEFAULT_ATLAS_ROOT).resolve() != index.parent.resolve():
+        return  # a build outside the repository's indexed atlases has no entry
+    manifest = DEFAULT_ATLAS_ROOT / status["basename"] / status["atlas_id"] / "manifest.yaml"
+    relative = manifest.relative_to(REPO_ROOT).as_posix()
+    history.write_record(history.regeneration_record(workflow_id, relative, REPO_ROOT), REPO_ROOT)
+    print(f"  recorded {relative} in {history.INDEX}")
+
+
 def main(argv: list[str]) -> int:
     """CI drift gate (#833). Exit non-zero when a COMPUTED atlas is stale — a
     code/standard/template change that wasn't regenerated. Libraries (#801) are
     reported but do NOT fail the build (CI can't run a licensed solve) unless
-    --strict-libraries is given. --apply regenerates stale computed atlases.
+    --strict-libraries is given. --apply regenerates stale computed atlases and
+    writes each rebuilt atlas's entry into atlases/historical-provenance.json.
     Exit 2 when a rebuilt computed atlas fails validation; otherwise exit 1
     for enforced staleness or 0 for success."""
     apply = "--apply" in argv
@@ -395,6 +474,8 @@ def main(argv: list[str]) -> int:
                     validation_failures.append((wid, reason))
                 else:
                     status = refresh_status(wid)
+                    if not status["stale"]:
+                        _record_provenance(wid, status)
                     if status["stale"]:
                         remaining_stale.append(wid)
                         location = Path(os.path.relpath(DEFAULT_ATLAS_ROOT, REPO_ROOT))

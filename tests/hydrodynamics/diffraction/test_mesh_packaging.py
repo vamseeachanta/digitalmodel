@@ -15,10 +15,12 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.hydrodynamics.diffraction import mesh_packaging
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     package_spec_meshes,
 )
+from digitalmodel.hydrodynamics.diffraction.orcawave_runner import OrcaWaveRunner
 
 
 def _spec_data(mesh_file: str = "hull.gdf") -> dict:
@@ -253,6 +255,18 @@ class TestDestinationCollisions:
             quality_gates=False,
         )
         assert (tmp_path / "out" / "mesh.gdf").read_text() == "shared"
+
+    def test_legacy_copy_spec_meshes_removed(self):
+        """#4642: the legacy basename-copy helper ``copy_spec_meshes`` is removed.
+
+        Collision behaviour of the surviving path is covered by
+        ``test_same_basename_different_dirs_disambiguated``.
+        """
+        assert not hasattr(mesh_packaging, "copy_spec_meshes")
+
+    def test_legacy_orcawave_copy_mesh_files_removed(self):
+        """#4642: ``OrcaWaveRunner._copy_mesh_files`` (no call site) is removed."""
+        assert not hasattr(OrcaWaveRunner, "_copy_mesh_files")
 
 
 def test_auxiliary_mesh_roles_with_same_basename_keep_distinct_bytes(tmp_path: Path):

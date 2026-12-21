@@ -314,7 +314,18 @@ _DEFAULT_CW = 0.72
 
 
 def estimate_vessel_hydrostatics(dims):
-    """Estimate hydrostatic properties from principal dimensions."""
+    """Estimate hydrostatic properties from principal dimensions.
+
+    The result records the basis of each estimated input (NB-09):
+    ``cb_source`` is ``"displacement"``, ``"supplied"`` or ``"assumed"``,
+    ``kg_source`` is ``"supplied"`` or ``"assumed"`` (KG = 0.6 * draft), and
+    ``cw_source`` is ``"assumed"``. ``assumed_inputs`` lists the assumed
+    quantities, so a GM computed from an assumed KG is identifiable.
+
+    Raises:
+        ValueError: if a supplied Cb, or the Cb derived from the displacement
+            and dimensions, lies outside (0, 1].
+    """
     loa = dims.get("loa_ft")
     beam = dims.get("beam_ft")
     draft = dims.get("draft_ft")
@@ -322,14 +333,32 @@ def estimate_vessel_hydrostatics(dims):
         return None
     loa, beam, draft = float(loa), float(beam), float(draft)
     disp_lt = dims.get("displacement_lt")
+    supplied_cb = dims.get("cb")
     if _is_positive(disp_lt):
         disp_lt = float(disp_lt)
         vol_ft3 = disp_lt * _LT_TO_LB / _GAMMA_SW_LB_FT3
         cb = vol_ft3 / (loa * beam * draft)
-        cb = max(0.05, min(cb, 0.95))
+        if not (math.isfinite(cb) and 0.0 < cb <= 1.0):
+            raise ValueError(
+                f"block coefficient {cb:.4g} derived from displacement_lt="
+                f"{disp_lt} and dimensions lies outside (0, 1]; the "
+                "displacement and dimensions are inconsistent"
+            )
+        cb_source = "displacement"
+    elif supplied_cb is not None:
+        if isinstance(supplied_cb, bool) or not (
+            isinstance(supplied_cb, (int, float))
+            and math.isfinite(supplied_cb)
+            and 0.0 < supplied_cb <= 1.0
+        ):
+            raise ValueError(f"cb={supplied_cb!r} must be a number in (0, 1]")
+        cb = float(supplied_cb)
+        vol_ft3 = cb * loa * beam * draft
+        cb_source = "supplied"
     else:
         cb = _DEFAULT_CB
         vol_ft3 = cb * loa * beam * draft
+        cb_source = "assumed"
     cw = _DEFAULT_CW
     awp = cw * loa * beam
     kb = 0.53 * draft
@@ -338,12 +367,21 @@ def estimate_vessel_hydrostatics(dims):
     kg_val = dims.get("kg_ft")
     if _is_positive(kg_val):
         kg = float(kg_val)
+        kg_source = "supplied"
     else:
         kg = 0.6 * draft
+        kg_source = "assumed"
     gm = kb + bm - kg
+    assumed = ["cw"]
+    if cb_source == "assumed":
+        assumed.append("cb")
+    if kg_source == "assumed":
+        assumed.append("kg")
     return {
         "cb": cb, "kb_ft": kb, "bm_ft": bm,
         "kg_ft": kg, "gm_ft": gm, "waterplane_area_ft2": awp,
+        "cb_source": cb_source, "kg_source": kg_source, "cw_source": "assumed",
+        "assumed_inputs": assumed,
     }
 
 

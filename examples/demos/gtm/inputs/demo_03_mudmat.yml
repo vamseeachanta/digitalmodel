@@ -22,7 +22,7 @@
 
 meta:
   demo_id: demo_03
-  code_ref: "DNV-RP-H103 (2011) / DNV-ST-N001 (2021) / DNV-RP-C205 (2010)"
+  code_ref: "DNV-RP-H103 (2011) / DNVGL-ST-N001 (2016) / DNV-RP-C205 (2010)"
 
 sweep:
   # The 2 vessels, identified by the catalog "name" label the demo loop uses.
@@ -36,7 +36,7 @@ sweep:
 
 # Engineering constants — frozen at today's Baseline values.
 constants:
-  daf_liftoff: 1.10            # DAF lift-off per DNV-ST-N001 / DNV-RP-H103
+  lift_location: offshore      # lift-off DAF per mudmat, DNVGL-ST-N001 (2016) Table 16-1
   daf_splash: 1.30             # DAF splash zone
   wire_mbl_sf: 0.85            # max cable tension / wire MBL
   tilt_limit_deg: 5.0          # max tilt during in-air transit (deg)

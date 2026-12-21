@@ -7,7 +7,7 @@ from typing import Any
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import F103Edition, normalize_f103_edition
-from digitalmodel.cathodic_protection.anode_sizing import depleted_equivalent_radius
+from digitalmodel.cathodic_protection.anode_sizing import AnodeType, final_anode_geometry
 from digitalmodel.cathodic_protection.b401_tables import AnodeEnvironment, AnodeMaterial
 from digitalmodel.cathodic_protection._pipeline_anode_bank_models import (
     AnodeBankDesignInput, AnodeBankDesignResult, BankAnodeInput, BankInput,
@@ -16,12 +16,14 @@ from digitalmodel.cathodic_protection._pipeline_anode_bank_models import (
     StructureDemandInput,
 )
 from digitalmodel.cathodic_protection.f103_tables import (
+    BANK_METALLIC_DROP_REFERENCE, ISOLATED_BANK_LENGTH_REFERENCE, METALLIC_DROP_LENGTH_REFERENCE,
     Exposure, FieldJointCoating, FieldJointCoating2019, LinepipeCoating,
     anode_bank_formula_citations, anode_capacity, anode_closed_circuit_potential,
     edition_provenance, field_joint_coating_constants, linepipe_coating_constants,
     mean_current_density, protection_potential,
 )
 from digitalmodel.citations import Citation, validate_citation
+from digitalmodel.common.limits import within_limit
 
 
 def _material(value: str) -> AnodeMaterial:
@@ -75,7 +77,8 @@ def _side_basis(side: PipelineSideInput, life: float, edition: F103Edition) -> d
     )
     return {"input": side, "density": density.value, "demand": demand,
             "coating": coating, "effective": lp[2] + ratio * fjc[2],
-            "citations": citations, "areas": areas}
+            "citations": citations, "areas": areas,
+            "isolated_bank_reference": ISOLATED_BANK_LENGTH_REFERENCE[edition]}
 
 
 def _structure(value: StructureDemandInput) -> PhaseValues:
@@ -92,11 +95,15 @@ def _structure(value: StructureDemandInput) -> PhaseValues:
 def _resistance(anode: BankAnodeInput, count: int) -> ResistanceResult:
     fresh = kernel.equivalent_radius_from_mass(anode.net_mass_kg, anode.length_m,
                                                anode.density_kg_m3)
-    final = depleted_equivalent_radius(anode.net_mass_kg, anode.length_m,
-                                       anode.utilisation_factor, anode.density_kg_m3)
+    # End of life, DNV-RP-B401 (2010, amended 2011) 7.9.3-7.9.4: the depleted
+    # stand-off anode is a 0.9 L cylinder of the remaining alloy volume.
+    final = final_anode_geometry(AnodeType.STAND_OFF, anode.length_m, fresh,
+                                 anode.net_mass_kg, anode.utilisation_factor,
+                                 anode.density_kg_m3)
     individual = [kernel.slender_standoff(anode.electrolyte_resistivity_ohm_m,
-                                          anode.length_m, radius)
-                  for radius in (fresh, final)]
+                                          length, radius)
+                  for length, radius in ((anode.length_m, fresh),
+                                         (final.length_m, final.radius_m))]
     parallel = [kernel.parallel_resistance([value] * count) for value in individual]
     total = [anode.interaction_factor * value + anode.cable_resistance_ohm
              for value in parallel]
@@ -151,7 +158,7 @@ def _evaluate(bank: BankInput, bases: list[dict[str, Any]], structure: PhaseValu
             )
         except ValueError:
             pass
-        eq20 = kernel.positive_quadratic_root(
+        isolated_bank_length = kernel.positive_quadratic_root(
             r_line * q_metal, 2.0 * resistance.total.final * q_metal, ea - ep
         )
         distances = [side.length_m * f for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
@@ -164,9 +171,11 @@ def _evaluate(bank: BankInput, bases: list[dict[str, Any]], structure: PhaseValu
                         "linepipe_area": basis["areas"][0], "field_joint_area": basis["areas"][1]},
             coating=basis["coating"], current_demand_A=basis["demand"],
             effective_final_breakdown_factor=basis["effective"],
-            longitudinal_resistance_ohm_m=r_line, f103_eq20_protected_length_m=eq20,
+            longitudinal_resistance_ohm_m=r_line,
+            isolated_bank_protected_length_m=isolated_bank_length,
+            isolated_bank_protected_length_reference=basis["isolated_bank_reference"],
             extended_protected_length_m=extended, far_potential_V=far,
-            protection_margin_V=ep - far, protection_ok=far <= ep,
+            protection_margin_V=ep - far, protection_ok=within_limit(far, ep),
             potential_envelope=EnvelopeResult(distance_m=distances, potential_V=potentials),
         ))
     return resistance, scores, side_results
@@ -199,7 +208,7 @@ def _cable_limit_possible(
             line_r, q_metal, side.length_m
         )
         scores.append(driving / drop)
-    return min(scores) >= 1.0
+    return within_limit(1.0, min(scores))
 
 
 def _search_requirements(
@@ -214,11 +223,11 @@ def _search_requirements(
         resistance, scores, sides = _evaluate(bank, bases, structure, candidate, ea, ep)
         scores["mass"] = candidate * bank.anode.net_mass_kg / required_mass
         for key in ("initial", "final"):
-            if counts[key] is None and scores[f"{key}_output"] >= 1.0:
+            if counts[key] is None and within_limit(1.0, scores[f"{key}_output"]):
                 counts[key] = candidate
         if counts["attenuation"] is None and all(side.protection_ok for side in sides):
             counts["attenuation"] = candidate
-        if min(scores.values()) >= 1.0:
+        if within_limit(1.0, min(scores.values())):
             recommended = candidate
             verification = {"minimum_score": min(scores.values()),
                             "final_resistance_ohm": resistance.total.final}
@@ -251,8 +260,8 @@ def _bank(bank: BankInput, life: float, edition: F103Edition, max_count: int,
     search = _search_requirements(bank, bases, structure, total, required_mass,
                                   max_count, ea, ep)
     governing = _governing(scores)
-    passed = min(scores.values()) >= 1.0
-    checks = {key: value >= 1.0 for key, value in scores.items()}
+    passed = within_limit(1.0, min(scores.values()))
+    checks = {key: within_limit(1.0, value) for key, value in scores.items()}
     requirements = {
         "required_mass_kg": required_mass,
         "installed_mass_kg": bank.installed_anode_count * bank.anode.net_mass_kg,
@@ -325,12 +334,16 @@ def design_anode_bank_cp(data: AnodeBankDesignInput) -> AnodeBankDesignResult:
         design_life_years=data.design_life_years, banks=banks,
         citations=[f"{c.code_id} {c.revision} {c.section}" for c in unique],
         formula_references=[
-            "F103 Sec. 6.7 Eq. (15), Eq. (16), Eq. (18), Eq. (20)" if edition == "2019" else "F103 Sec. 5.6 Eq. (14), Eq. (15), Eq. (16), Eq. (17)",
+            ("F103 Sec. 6.7 Eq. (15), Eq. (16), Eq. (18), Eq. (20)" if edition == "2019"
+             else "F103 Sec. 5.6 Eq. (14), Eq. (15), Eq. (16), Eq. (17)"),
+            f"F103 metallic-drop protected length: {METALLIC_DROP_LENGTH_REFERENCE[edition]}",
+            f"F103 isolated-bank protected length: {ISOLATED_BANK_LENGTH_REFERENCE[edition]}",
             "B401 Table A-7 individual resistance" if edition == "2019" else "B401 Table 10-7 individual resistance",
             "ideal parallel circuit: 1/R_parallel = sum(1/R_a,j)",
         ],
         model_limitations=["independent banks only; coupled asymmetric terminal sources are not solved",
-                           "conservative Eq. (15) voltage-drop envelope; not a distributed-current profile",
+                           f"conservative metallic voltage-drop envelope ({BANK_METALLIC_DROP_REFERENCE[edition]}); "
+                           "not a distributed-current profile",
                            "anode interaction represented only by the supplied interaction factor"],
         status=StatusResult(result="PASS" if passed else "FAIL",
                             governing_case=f"bank:{bank_governing.bank_id}/{governing}",

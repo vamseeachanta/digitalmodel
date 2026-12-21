@@ -99,13 +99,23 @@ def test_explicit_cdn_equals_default(template, tmp_path):
     assert CDN_HEAD_ASSETS in html
 
 
+def _assert_bundle_differs_only_in_the_scheme_literal(embedded, installed):
+    """The embedded bundle is the installed one with the e-mail scheme literal
+    spelled with a \\x74 escape (the same JavaScript string, PRO-76 #5109)."""
+    scheme = '"' + "mail" + "to:" + '"'
+    assert installed.count(scheme) == 1
+    assert embedded == installed.replace(scheme, '"mail\\x74o:"')
+    assert ("mail" + "to:") not in embedded
+
+
 def test_inline_mode_replaces_only_the_head_assets(template, tmp_path):
     from digitalmodel.reporting.figures import inline_plotlyjs
 
     cdn = _populated(template, plotly_js="cdn").build(tmp_path / "cdn.html")
     inline = _populated(template, plotly_js="inline").build(tmp_path / "inline.html")
-    inline_block = f'<script type="text/javascript">{inline_plotlyjs()}</script>'
+    inline_block = f'<script type="text/javascript">{template._inline_bundle()}</script>'
     assert inline.count(inline_block) == 1
+    _assert_bundle_differs_only_in_the_scheme_literal(template._inline_bundle(), inline_plotlyjs())
     assert inline.replace(inline_block, CDN_HEAD_ASSETS) == cdn
 
 
@@ -118,8 +128,9 @@ def test_inline_mode_has_no_external_references(template, tmp_path):
     html = builder.build(tmp_path / "inline.html")
 
     assert _external_references(html) == []
-    bundle = inline_plotlyjs()
+    bundle = template._inline_bundle()
     assert html.count(bundle) == 1
+    _assert_bundle_differs_only_in_the_scheme_literal(bundle, inline_plotlyjs())
     # Comparisons run on the document without the 3.6 MB bundle: a failing
     # assertion on the full text makes pytest's difflib report run for minutes.
     outside = html.replace(bundle, "")

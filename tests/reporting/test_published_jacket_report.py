@@ -66,14 +66,20 @@ def test_anode_counts_have_independent_hand_calculations(builder):
     fresh_resistance = 0.22 * (math.log(4 * 2.020 / fresh_radius) - 1) / (2 * math.pi * 2.020)
     fresh_output = 0.25 / fresh_resistance
     assert fresh_output == pytest.approx(4.6773, abs=0.00005)
-    # Depleted: 10 % mass remains; r = 0.043048 m, R = 0.073405 ohm.
-    # I_final = 0.25 / R_final = 3.4057 A, with length held at 2.020 m.
-    depleted_radius = math.sqrt(323.4 * (1 - 0.90) / (math.pi * 2.020 * 2750))
-    depleted_resistance = 0.22 * (math.log(4 * 2.020 / depleted_radius) - 1) / (2 * math.pi * 2.020)
+    # Depleted, DNV-RP-B401 (2010, amended 2011) 7.9.3-7.9.4 (recomputed by
+    # hand for this change): 10 % mass remains, length 0.9 x 2.020 = 1.818 m,
+    # r = sqrt(32.34 / (pi 1.818 2750)) = 0.045377 m,
+    # R = 0.22 (ln(7.272 / 0.045377) - 1) / (2 pi 1.818) = 0.078518 ohm,
+    # I_final = 0.25 / R_final = 3.1840 A. (Length held at 2.020 m gave 3.4057 A.)
+    depleted_length = 0.9 * 2.020
+    depleted_radius = math.sqrt(323.4 * (1 - 0.90) / (math.pi * depleted_length * 2750))
+    depleted_resistance = 0.22 * (math.log(4 * depleted_length / depleted_radius) - 1) / (
+        2 * math.pi * depleted_length
+    )
     depleted_output = 0.25 / depleted_resistance
-    assert depleted_output == pytest.approx(3.4057, abs=0.00005)
+    assert depleted_output == pytest.approx(3.1840, abs=0.00005)
     # ceil(176714.8/323.4)=547; ceil(2688.285/4.6773)=575;
-    # ceil(1892.052/3.4057)=556; governing count=max(547,575,556)=575.
+    # ceil(1892.052/3.1840)=595; governing count=max(547,575,595)=595 (was 575).
     counts = {
         'installed': 569,
         'mass': math.ceil(required_mass / 323.4),

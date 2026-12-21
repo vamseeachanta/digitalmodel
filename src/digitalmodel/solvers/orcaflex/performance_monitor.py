@@ -179,7 +179,7 @@ class ResourceManager:
         max_threads_memory = int(available_memory / memory_per_thread)
         
         # Final decision
-        optimal_threads = min(num_threads, max_threads_memory, self.cpu_count)
+        optimal_threads = max(1, min(num_threads, max_threads_memory, self.cpu_count))
         
         logger.info(f"File size analysis: {file_stats['size_distribution']}")
         logger.info(f"Average file size: {avg_size/1e6:.1f}MB")

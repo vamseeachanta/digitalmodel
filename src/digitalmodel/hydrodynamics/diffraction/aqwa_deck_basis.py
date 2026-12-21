@@ -469,6 +469,10 @@ def read_aqwa_basis(
                     notes.append(
                         f"{keyword} record carries mode index {mode}, outside "
                         f"1 to 6; the record was not applied")
+            elif raw[_FIRST_FIELD:].strip():
+                notes.append(
+                    f"{keyword} record could not be read and was not applied: "
+                    f"{raw.strip()!r}")
 
     # Mass sits on a bare MATE data card: structure, node, mass. The scan stops
     # at the deck's END so it cannot run on into the next deck and take the
@@ -505,6 +509,13 @@ def read_aqwa_basis(
         notes.append(f"mass node {cog_node} has no coordinate card in this deck")
     if damping_cards and not stiffness_cards:
         notes.append("deck carries additional damping (FIDP) but no SSTF/FISK")
+
+    for label, cards in (("FIDP", damping_cards), ("SSTF/FISK", stiffness_cards)):
+        absent = [str(i) for i in range(1, 7) if i not in cards]
+        if cards and absent:
+            notes.append(
+                f"the deck has no {label} record for mode(s) {', '.join(absent)}; "
+                "those matrix rows read as zero")
 
     return AqwaBasis(
         mass=mass, inertia=inertia, centre_of_gravity=cog, cog_node=cog_node,

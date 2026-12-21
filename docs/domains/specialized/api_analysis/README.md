@@ -1,17 +1,7 @@
 # api_analysis
 
-> Part of `digitalmodel.specialized`
+> `digitalmodel.specialized.api_analysis`
 
-## Overview
+Analysis modules for digital modeling applications.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.specialized.api_analysis import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/specialized/api_analysis](../../../../src/digitalmodel/specialized/api_analysis/)

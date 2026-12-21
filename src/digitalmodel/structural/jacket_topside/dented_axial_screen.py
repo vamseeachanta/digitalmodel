@@ -14,6 +14,8 @@ from dataclasses import dataclass, fields
 import math
 from typing import Literal
 
+from digitalmodel.common.limits import within_limit
+
 
 @dataclass(frozen=True)
 class SourceReference:
@@ -185,6 +187,6 @@ def screen_dented_axial(data: DentedAxialInput) -> DentedAxialResult:
     capacity = _capacity_ratio(data)
     utilization = data.axial_demand_ratio / capacity
     verdict: Literal["within_predicted_capacity", "exceeds_predicted_capacity"]
-    verdict = ("within_predicted_capacity" if utilization <= 1.0
+    verdict = ("within_predicted_capacity" if within_limit(utilization, 1.0)
                else "exceeds_predicted_capacity")
     return DentedAxialResult(capacity, utilization, verdict, ())

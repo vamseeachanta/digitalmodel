@@ -12,10 +12,14 @@ from typing import Any
 
 import numpy as np
 
+from digitalmodel.marine_ops._checks import finite_all, non_negative
+
 
 def parallel_axis(mass: float, center: Any) -> np.ndarray:
     """Return the inertia shift m[(r dot r)I - r outer r]."""
+    non_negative(mass=mass)
     vector = np.asarray(center, dtype=float)
+    finite_all("center", vector.ravel())
     return mass * (vector @ vector * np.eye(3) - np.outer(vector, vector))
 
 

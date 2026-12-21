@@ -55,19 +55,6 @@ from digitalmodel.hydrodynamics.diffraction.aqwa_converter import (
     convert_aqwa_results
 )
 
-# OrcaWave converter (requires OrcFxAPI — lives in solver/ subpackage)
-try:
-    from digitalmodel.hydrodynamics.diffraction.solver import (
-        OrcaWaveConverter,
-        convert_orcawave_results,
-    )
-    ORCAWAVE_AVAILABLE = True
-except ImportError:
-    ORCAWAVE_AVAILABLE = False
-    # Provide placeholder classes when OrcFxAPI not available
-    OrcaWaveConverter = None
-    convert_orcawave_results = None
-
 from digitalmodel.hydrodynamics.diffraction.output_validator import (
     OutputValidator,
     validate_results
@@ -200,27 +187,55 @@ from digitalmodel.hydrodynamics.diffraction.resolver import (
     ResolverInputs,
     resolve,
 )
-# Test utilities (optional - for testing without OrcFxAPI)
-try:
-    from digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities import (
-        MockDataGenerator,
-        create_test_vessel
+# OrcFxAPI-dependent names (converter, extractor, OrcaWave test utilities)
+# resolve on first attribute access (PEP 562). Importing this package, or
+# any offline submodule through it, therefore attempts no import of the
+# licensed interface (issue #2526). On a host without OrcFxAPI the solver
+# names resolve to ``None`` and ORCAWAVE_AVAILABLE to ``False``.
+_SOLVER_NAMES = (
+    "OrcaWaveConverter",
+    "convert_orcawave_results",
+    "OrcaWaveDataExtractor",
+    "extract_all_rao_data",
+    "extract_all_added_mass",
+    "extract_all_damping",
+)
+_TEST_UTILITY_NAMES = ("MockDataGenerator", "create_test_vessel")
+
+
+def _resolve_solver_names() -> None:
+    from digitalmodel.hydrodynamics.diffraction import solver
+
+    resolved = {name: getattr(solver, name) for name in _SOLVER_NAMES}
+    globals().update(resolved)
+    globals()["ORCAWAVE_AVAILABLE"] = resolved["OrcaWaveConverter"] is not None
+
+
+def _resolve_test_utilities() -> None:
+    try:
+        from digitalmodel.hydrodynamics.diffraction.orcawave_test_utilities import (
+            MockDataGenerator,
+            create_test_vessel,
+        )
+    except ImportError:
+        MockDataGenerator = None
+        create_test_vessel = None
+    globals().update(
+        MockDataGenerator=MockDataGenerator,
+        create_test_vessel=create_test_vessel,
+        TEST_UTILITIES_AVAILABLE=MockDataGenerator is not None,
     )
-    from digitalmodel.hydrodynamics.diffraction.solver import (
-        OrcaWaveDataExtractor,
-        extract_all_rao_data,
-        extract_all_added_mass,
-        extract_all_damping,
-    )
-    TEST_UTILITIES_AVAILABLE = True
-except ImportError:
-    TEST_UTILITIES_AVAILABLE = False
-    MockDataGenerator = None
-    create_test_vessel = None
-    OrcaWaveDataExtractor = None
-    extract_all_rao_data = None
-    extract_all_added_mass = None
-    extract_all_damping = None
+
+
+def __getattr__(name: str):
+    if name in _SOLVER_NAMES or name == "ORCAWAVE_AVAILABLE":
+        _resolve_solver_names()
+    elif name in _TEST_UTILITY_NAMES or name == "TEST_UTILITIES_AVAILABLE":
+        _resolve_test_utilities()
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    return globals()[name]
+
 
 __all__ = [
     # Results containers

@@ -11,6 +11,13 @@ This module provides tools for:
 - Exporting to OrcaFlex-compatible formats (YAML, CSV)
 - Converting panel mesh formats (GDF, DAT, STL)
 
+## Module report
+
+The module report at
+[`docs/reports/modules/bemrosetta/index.html`](../../../../docs/reports/modules/bemrosetta/index.html)
+records the code review, worked examples and limits. Rebuild it with
+`scripts/reports/build_bemrosetta_module_report.py`.
+
 ## Installation
 
 The module is included in the digitalmodel package. Install with:
@@ -113,7 +120,7 @@ from digitalmodel.hydrodynamics.bemrosetta import BEMSolverMetadata
 # Metadata attributes:
 # - solver_type: BEMSolverType (AQWA, WAMIT, NEMOH, etc.)
 # - solver_version: str
-# - water_depth: float (inf for deep water)
+# - water_depth: float | None (inf for deep water, None when not stated)
 # - project_name: str
 # - body_names: List[str]
 ```
@@ -372,18 +379,18 @@ except BEMRosettaError as e:
 
 ```bash
 # Run all BEMRosetta tests
-uv run pytest tests/domains/bemrosetta/ -v
+uv run pytest tests/hydrodynamics/bemrosetta/ -v
 
 # Run specific test categories
-uv run pytest tests/domains/bemrosetta/test_parsers.py -v
-uv run pytest tests/domains/bemrosetta/test_converters.py -v
-uv run pytest tests/domains/bemrosetta/test_mesh.py -v
-uv run pytest tests/domains/bemrosetta/test_validators.py -v
-uv run pytest tests/domains/bemrosetta/test_cli.py -v
-uv run pytest tests/domains/bemrosetta/test_integration.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_parsers.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_converters.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_mesh.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_validators.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_cli.py -v
+uv run pytest tests/hydrodynamics/bemrosetta/test_integration.py -v
 
 # Run with coverage
-uv run pytest tests/domains/bemrosetta/ --cov=src/digitalmodel/modules/bemrosetta
+uv run pytest tests/hydrodynamics/bemrosetta/ --cov=src/digitalmodel/hydrodynamics/bemrosetta
 ```
 
 ## File Format Reference

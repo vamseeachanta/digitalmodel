@@ -77,9 +77,9 @@ class ConvergenceStatus:
     overall_converged: bool
     convergence_quality: str  # 'excellent', 'good', 'acceptable', 'poor'
     critical_lines: List[str]
-    adjustment_needed: Dict[str, float]  # line: adjustment in %
-    estimated_iterations: Dict[str, int]
-    confidence_level: float  # 0-100%
+    adjustment_needed: Dict[str, float]  # line: adjustment in %, empty if not calculated
+    estimated_iterations: Dict[str, int]  # empty if not calculated
+    confidence_level: Optional[float]  # 0-100%, None if not calculated
 
 
 # =============================================================================
@@ -148,7 +148,7 @@ class StiffnessMetrics:
     dominant_direction: Tuple[float, float, float]  # unit vector
     stiffness_ratios: Dict[str, float]  # x/y, x/z, y/z ratios
     anisotropy_factor: float
-    critical_lines: List[str]  # highest/lowest stiffness
+    critical_lines: Optional[List[str]]  # highest/lowest stiffness, None if not evaluated
     natural_periods: Optional[Dict[str, float]] = None  # seconds
     system_characteristics: Dict[str, Any] = field(default_factory=dict)
     compliance_matrix: Optional[np.ndarray] = None
@@ -194,7 +194,7 @@ class FenderForceData:
 @dataclass
 class FenderMetrics:
     """Calculated metrics for fender force analysis."""
-    utilization_rates: Dict[str, float]  # fender_id: utilization %
+    utilization_rates: Dict[str, float]  # fender_id: utilization %, NaN without capacity
     max_forces: Dict[str, float]  # fender_id: max force
     mean_forces: Dict[str, float]  # fender_id: mean force
     critical_fenders: List[str]
@@ -202,8 +202,9 @@ class FenderMetrics:
     contact_percentages: Dict[str, float]
     force_distribution_stats: Dict[str, float]
     overloaded_fenders: List[str]
-    design_margin: Dict[str, float]  # fender_id: remaining capacity %
+    design_margin: Dict[str, float]  # fender_id: remaining capacity %, NaN without capacity
     recommendations: List[str] = field(default_factory=list)
+    unrated_fenders: List[str] = field(default_factory=list)  # no design capacity supplied
 
 
 # =============================================================================

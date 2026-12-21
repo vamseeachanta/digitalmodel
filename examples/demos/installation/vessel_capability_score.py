@@ -30,7 +30,9 @@ from digitalmodel.marine_ops.installation.vessel_suitability import (
 )
 
 
-def score_fleet(lift_te: float, radius_m: float, min_dp=None, deck_area=None):
+def score_fleet(
+    lift_te: float, radius_m: float, min_dp=None, deck_area=None, daf=None, lift_location=None
+):
     """Ranked SuitabilityResult list for a lift (kept for demo/test convenience)."""
     return rank_fleet(
         LiftRequirement(
@@ -38,6 +40,8 @@ def score_fleet(lift_te: float, radius_m: float, min_dp=None, deck_area=None):
             radius_m=radius_m,
             min_dp_class=min_dp,
             deck_area_m2=deck_area,
+            daf=daf,
+            lift_location=lift_location,
         )
     )
 
@@ -48,13 +52,27 @@ def main() -> None:
     )
     p.add_argument("--lift-te", type=float, default=3000.0)
     p.add_argument("--radius-m", type=float, default=35.0)
+    p.add_argument("--daf", type=float, default=None, help="project dynamic factor")
+    p.add_argument(
+        "--lift-location",
+        default="offshore",
+        choices=("onshore", "inshore", "offshore"),
+        help="location for DNVGL-ST-N001 (2016) Table 16-1, when --daf is not given",
+    )
     p.add_argument("--min-dp", type=int, default=None, help="required DP class (2/3)")
     p.add_argument(
         "--deck-area", type=float, default=None, help="required deck area m2"
     )
     args = p.parse_args()
 
-    rows = score_fleet(args.lift_te, args.radius_m, args.min_dp, args.deck_area)
+    rows = score_fleet(
+        args.lift_te,
+        args.radius_m,
+        args.min_dp,
+        args.deck_area,
+        daf=args.daf,
+        lift_location=None if args.daf is not None else args.lift_location,
+    )
     print("=" * 80)
     print(
         f"  VESSEL CAPABILITY SCORE (confidence-weighted) — lift {args.lift_te:.0f} te @ {args.radius_m:.0f} m"

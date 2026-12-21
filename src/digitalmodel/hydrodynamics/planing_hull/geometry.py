@@ -40,6 +40,19 @@ class PlaningHullGeometry:
         self._validate()
 
     def _validate(self) -> None:
+        # NaN passes every ordered comparison below as False, so finiteness is
+        # checked first (PS-14).
+        for name in ("length", "beam", "deadrise", "chine_height", "lcg"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                try:
+                    value = float(value)
+                except (TypeError, ValueError) as exc:
+                    raise TypeError(
+                        f"{name} must be a real number, got {value!r}"
+                    ) from exc
+            if not math.isfinite(value):
+                raise ValueError(f"{name} must be finite, got {value}")
         if self.length <= 0.0:
             raise ValueError(
                 f"length must be positive, got {self.length}"

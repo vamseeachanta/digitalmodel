@@ -8,6 +8,9 @@ fractions (0.001 means 0.1%). Convert quantities before calling; no implicit uni
 conversion is performed. Steel diameter excludes coating; wet unit weight
 includes coatings, contents and displacement.
 
+For a rigid in-line structure in the pipe string, see
+[In-line structure strain during S-lay](slay-ils-strain.md).
+
 ## Method and required basis
 
 `lay_geometry` takes horizontal touchdown tension H, uniform wet weight w and
@@ -189,3 +192,12 @@ source. Explorer/website integration belongs to its owning repository as follow-
   public legacy displacement-control interaction; no project data from that work
   is used. The persistent identifier replaces the obsolete document URL. Governing
   current-edition capacity selection remains a required external input.
+
+## Lay table and report from one case
+
+`installation.pipelay.lay_table` steps the touchdown point from a base position
+until a criterion fails each way, then tabulates rows between the near and far
+limits. `installation.pipelay.lay_report` applies it to `lay_geometry` with the
+DNV-OS-F101 (2012) simplified laying criteria and writes an HTML report. See
+`examples/workflows/pipelay-lay-table/README.md` for the command and the
+synthetic result.

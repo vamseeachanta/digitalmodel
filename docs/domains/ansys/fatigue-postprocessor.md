@@ -133,7 +133,10 @@ its equivalent stress is `2*abs(S)`. The component formula is implemented in
 engineering interpretation before use as fatigue ranges.
 
 This example supplies no mean-stress correction, environmental selection,
-class-specific thickness exponent, design-code DFF selection, cycle counting,
-or contour generation. The caller must establish these inputs and the loading
+design-code DFF selection, cycle counting, or contour generation. When
+`thickness_exponent` is left unset, the thickness correction takes k for the
+DNV class from DNV-RP-C203 (October 2011) Tables 2-1 to 2-3 with a 25 mm
+reference thickness and no credit below it; any other curve or reference
+thickness requires an explicit `thickness_exponent`. The caller must establish these inputs and the loading
 period for a real assessment. The module's defaults do not establish them.
 Engineering acceptance beyond the synthetic calculation is **NOT_EVALUATED**.

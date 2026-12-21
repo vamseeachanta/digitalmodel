@@ -6,8 +6,9 @@
 All sample values are synthetic, in arbitrary load units. The numbered hand
 calculations below are the source of every expected range and weighted count;
 no standard's worked example or production counter supplies the expectations.
-Tables retain separate full cycles (weight 1.0) and residual half cycles
-(weight 0.5), including duplicate rows, so missing or extra cycles are visible.
+Tables give the total weight per range (full cycle 1.0, half cycle 0.5), so
+missing or extra cycles are visible. Equal neighbouring ranges may be closed as
+one full cycle or as two halves; the weight is the same and is what is compared.
 
 Hand calculation 1 -- triangular history [1, 4, 0, 4, 0, 4, 0, 2]:
 Appending each repeated peak closes a 4 -> 0 excursion, giving two full
@@ -53,7 +54,7 @@ NESTED_HISTORY = (0, 12, 3, 9, 5, 7, 1, 14, 4)
 
 
 def _public_cycle_table(history):
-    """Return every public cycle row, ordered only for table comparison."""
+    """Return the weight counted at each range, in range order."""
     counter = RainflowCounter(
         RainflowParameters(
             gate_value=0.0,
@@ -64,9 +65,7 @@ def _public_cycle_table(history):
     )
     result = counter.count_cycles(list(history))
     assert result["statistics"].filter_removed == 0
-    return sorted(
-        result["cycles"][["range", "count"]].itertuples(index=False, name=None)
-    )
+    return list(result["cycles"].groupby("range")["count"].sum().items())
 
 
 def test_public_counter_triangular_half_cycles_hand_count():
@@ -74,9 +73,7 @@ def test_public_counter_triangular_half_cycles_hand_count():
     assert _public_cycle_table(TRIANGULAR_HISTORY) == [
         (2.0, 0.5),
         (3.0, 0.5),
-        (4.0, 0.5),
-        (4.0, 1.0),
-        (4.0, 1.0),
+        (4.0, 2.5),
     ]
 
 
@@ -98,7 +95,7 @@ def test_public_counter_nested_history_hand_count():
             TRIANGULAR_HISTORY,
             20.0,
             1.0,
-            [(2.0, 0.5), (3.0, 0.5), (4.0, 0.5), (4.0, 1.0), (4.0, 1.0)],
+            [(2.0, 0.5), (3.0, 0.5), (4.0, 2.5)],
             id="triangular-offset",
         ),
         pytest.param(
@@ -112,7 +109,7 @@ def test_public_counter_nested_history_hand_count():
             TRIANGULAR_HISTORY,
             0.0,
             2.5,
-            [(5.0, 0.5), (7.5, 0.5), (10.0, 0.5), (10.0, 1.0), (10.0, 1.0)],
+            [(5.0, 0.5), (7.5, 0.5), (10.0, 2.5)],
             id="triangular-scale",
         ),
         pytest.param(

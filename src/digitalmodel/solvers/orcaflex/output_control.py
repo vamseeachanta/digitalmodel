@@ -174,8 +174,9 @@ class OutputController:
             print("PROCESSING COMPLETE")
             print("=" * 80)
             print(f"Files Processed:    {self._file_count}")
-            print(f"Successful:         {self._completed} ({self._completed/self._file_count*100:.1f}%)")
-            print(f"Failed:             {self._failed} ({self._failed/self._file_count*100:.1f}%)")
+            total = max(self._file_count, 1)
+            print(f"Successful:         {self._completed} ({self._completed/total*100:.1f}%)")
+            print(f"Failed:             {self._failed} ({self._failed/total*100:.1f}%)")
             print(f"Total Time:         {elapsed_str}")
             if self._file_count > 0:
                 print(f"Average Time:       {elapsed/self._file_count:.2f}s per file")

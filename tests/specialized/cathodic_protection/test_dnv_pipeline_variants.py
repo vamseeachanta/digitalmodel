@@ -431,19 +431,15 @@ def test_dnv_pipeline_variant_contingency_factor_effect():
 
 
 # ---------------------------------------------------------------------------
-# Test 13 — Unknown coating type falls back to FBE defaults
+# Test 13 — Unknown coating type is rejected (#4276 item 26)
 # ---------------------------------------------------------------------------
 
-def test_dnv_pipeline_variant_unknown_coating_fallback():
+def test_dnv_pipeline_variant_unknown_coating_rejected():
     """
-    An unrecognised coating type must fall back to FBE constants
-    (a=0.010, b=0.0003) rather than raising an exception.
+    An unrecognised coating type gives no basis for selecting another
+    Table A.1 row (formerly FBE, a=0.010, b=0.0003); it is rejected.
     """
     cp = CathodicProtection()
     cfg = _minimal_dnv_cfg(coating_type="polyurethane_custom_x")
-    cp.DNV_RP_F103_2010(cfg)
-
-    cb = cfg["results"]["coating_breakdown_factors"]
-    # Fallback to FBE
-    assert math.isclose(cb["a"], 0.010,  rel_tol=1e-9)
-    assert math.isclose(cb["b"], 0.0003, rel_tol=1e-9)
+    with pytest.raises(ValueError, match="pipeline.coating_type"):
+        cp.DNV_RP_F103_2010(cfg)

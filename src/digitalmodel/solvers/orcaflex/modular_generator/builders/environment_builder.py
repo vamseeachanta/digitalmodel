@@ -9,28 +9,14 @@ from .base import BaseBuilder
 from .registry import BuilderRegistry
 
 
-# Mapping from spec wave types to OrcaFlex wave type strings
-WAVE_TYPE_MAP = {
-    "dean_stream": "Dean stream",
-    "airy": "Airy",
-    "stokes_5th": "Stokes' 5th",
-    "cnoidal": "Cnoidal",
-    "jonswap": "JONSWAP",
-    "pierson_moskowitz": "Pierson-Moskowitz",
-    "user_defined": "User defined spectrum",
-}
-
-# Deterministic wave types use WaveHeight + WavePeriod
-_DETERMINISTIC_WAVE_TYPES = {
-    "Dean stream", "Airy", "Stokes' 5th", "Cnoidal",
-    "dean_stream", "airy", "stokes_5th", "cnoidal",
-}
-
-# Spectral wave types use WaveHs + WaveTz
-_SPECTRAL_WAVE_TYPES = {
-    "JONSWAP", "Pierson-Moskowitz", "Torsethaugen", "Ochi-Hubble",
-    "jonswap", "pierson_moskowitz",
-}
+# The wave-type tables moved to the schema so it can tell spectral from regular
+# waves (#4954).
+from ..schema.environment import (
+    DETERMINISTIC_WAVE_TYPES as _DETERMINISTIC_WAVE_TYPES,
+    SPECTRAL_WAVE_TYPES as _SPECTRAL_WAVE_TYPES,
+    WAVE_TYPE_MAP,  # noqa: F401  (kept importable from this module)
+    native_wave_type as _native_wave_type,
+)
 
 
 @BuilderRegistry.register("03_environment.yml", order=30)
@@ -229,6 +215,11 @@ class EnvironmentBuilder(BaseBuilder):
                         "CurrentSpeedAtSeabed"):
                 if key in raw:
                     environment[key] = raw[key]
+            # current.speed is the surface speed (#4954). Models extracted from
+            # OrcaFlex hold 0 there and the true value in raw_properties, so a
+            # zero does not replace a raw value.
+            if env.current.speed or "CurrentSpeedAtSurface" not in raw:
+                environment["CurrentSpeedAtSurface"] = env.current.speed
             environment["RefCurrentDirection"] = env.current.direction
             # Do NOT emit RefCurrentSpeed, CurrentDepth/Factor/Rotation
             # — they are Interpolated-mode properties and will cause
@@ -258,7 +249,7 @@ class EnvironmentBuilder(BaseBuilder):
         wave type:
 
         - Deterministic (Dean stream, Airy, etc.): WaveHeight + WavePeriod
-        - Spectral (JONSWAP, Pierson-Moskowitz, etc.): WaveHs + WaveTz
+        - Spectral (JONSWAP, Pierson-Moskowitz, etc.): WaveHs + WaveTp or WaveTz
         - Other (User defined, User specified components, etc.): no height/period emitted
 
         When raw_properties contain WaveTrains, raw train entries are used
@@ -281,7 +272,7 @@ class EnvironmentBuilder(BaseBuilder):
         result: list[dict[str, Any]] = []
         for i, train in enumerate(waves.trains):
             # Map wave type to OrcaFlex enum value
-            wave_type = WAVE_TYPE_MAP.get(train.type, train.type)
+            wave_type = _native_wave_type(train.type)
 
             # Use raw train as base layer if available for this index
             raw_train = (
@@ -306,27 +297,39 @@ class EnvironmentBuilder(BaseBuilder):
             # Emit height/period with correct property names for the wave type
             if wave_type in _DETERMINISTIC_WAVE_TYPES:
                 wave_train["WaveHeight"] = train.height
-                wave_train["WavePeriod"] = train.period
+                wave_train["WavePeriod"] = train.regular_period
             elif wave_type in _SPECTRAL_WAVE_TYPES:
                 wave_train["WaveHs"] = train.height
-                # Emit the period under the same key the raw export used.
-                # A Tp-only export (e.g. docs/domains/orcaflex/risers/
-                # drilling/gom/app_vertical_riser_2500ft_WT1000_064pcf_
-                # Wave1_FE.yml uses WaveTp with no WaveTz) must not be
-                # re-emitted as WaveTz — OrcaFlex applies the last period
-                # key set, which would shift the peak period (~28% for
-                # JONSWAP with gamma 3.3).
-                if (
-                    raw_train is not None
-                    and "WaveTp" in raw_train
-                    and "WaveTz" not in raw_train
-                ):
-                    wave_train["WaveTp"] = train.period
-                else:
-                    wave_train["WaveTz"] = train.period
-                    # Drop any stale WaveTp from the raw base layer so the
-                    # output never carries contradictory period keys.
+                if train.period is not None:
+                    # Reached only by an assignment that skipped validation.
+                    raise ValueError(
+                        f"wave train {train.name!r}: a spectral wave ({train.type}) "
+                        "takes 'tp' or 'tz', not a bare 'period' (#4954)"
+                    )
+                # Write Tp or Tz into the OrcaFlex field that matches it, and
+                # drop the other one from the raw base layer: OrcaFlex applies
+                # the last period key it reads, and Tz = 0.78 Tp for JONSWAP
+                # with gamma 3.3 (#4954). No conversion is made here.
+                if train.tp is not None:
+                    if wave_train.get("WaveJONSWAPParameters") == "Automatic":
+                        # Automatic JONSWAP parameters take Tz; Tp would be an
+                        # inactive data item (as in workflows/subsea_lowering.py).
+                        raise ValueError(
+                            f"wave train {train.name!r}: 'tp' cannot be written with "
+                            "WaveJONSWAPParameters 'Automatic', which takes Tz; give 'tz' "
+                            "or set 'Partially specified' in the raw train"
+                        )
+                    wave_train["WaveTp"] = train.tp
+                    wave_train.pop("WaveTz", None)
+                elif train.tz is not None:
+                    wave_train["WaveTz"] = train.tz
                     wave_train.pop("WaveTp", None)
+                elif not {"WaveTp", "WaveTz"} & wave_train.keys():
+                    raise ValueError(
+                        f"wave train {train.name!r}: a spectral wave ({train.type}) "
+                        "needs 'tp' (peak period) or 'tz' (mean zero-crossing "
+                        "period); neither is given and the raw train has neither"
+                    )
                 if wave_type in ("JONSWAP", "jonswap"):
                     # WaveGamma is dormant when WaveJONSWAPParameters is "Automatic"
                     jonswap_params = wave_train.get("WaveJONSWAPParameters", "")
@@ -339,9 +342,16 @@ class EnvironmentBuilder(BaseBuilder):
                         explicitly_set = getattr(train, "model_fields_set", set())
                         if "gamma" in explicitly_set or "WaveGamma" not in wave_train:
                             wave_train["WaveGamma"] = train.gamma
-            # For other wave types (User defined, User specified components,
-            # etc.), omit height/period — OrcaFlex uses type-specific
-            # parameters that pass through via generic properties.
+            elif raw_train is None and {"height", "period", "tp", "tz"} & train.model_fields_set:
+                # Other wave types (User defined, User specified components,
+                # etc.) take type-specific parameters from the raw train. A
+                # height or period given here would be dropped (#4954).
+                raise ValueError(
+                    f"wave type {train.type!r} does not take a height and a period "
+                    "from the spec. Give its parameters in environment."
+                    "raw_properties['WaveTrains'], or correct the type; height and "
+                    f"period are written for {sorted(_DETERMINISTIC_WAVE_TYPES | _SPECTRAL_WAVE_TYPES)}"
+                )
 
             # Add wave-type specific defaults, preserving any values already
             # present from the raw base layer (e.g. a Dean stream train with

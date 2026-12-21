@@ -1,0 +1,446 @@
+{
+ "case": "VS-01 laminar cylinder Re 100",
+ "window_cycles": 20,
+ "settled_limit": 0.005,
+ "runs": {
+  "coarse": {
+   "Cd_mean": 1.3451071730987934,
+   "Cd_half_range": 0.009673474700000018,
+   "Cl_mean": 1.7023329013750784e-07,
+   "Cl_rms": 0.23410192081429027,
+   "Cl_amplitude": 0.33144939424,
+   "St": 0.16350534119885568,
+   "St_spectrum": 0.16350599290838408,
+   "period_spread": 9.28040390418809e-05,
+   "window": [
+    96.86992205264136,
+    219.1900851332831
+   ],
+   "cycles": 20,
+   "end_time": 219.996,
+   "halves": {
+    "Cd_mean": [
+     1.345103750652521,
+     1.3451105962166598
+    ],
+    "Cl_rms": [
+     0.23408973114848286,
+     0.23411411223721254
+    ],
+    "Cl_amplitude": [
+     0.33144327374500004,
+     0.331447043445
+    ],
+    "St": [
+     0.1635046810400075,
+     0.16350600136303475
+    ]
+   },
+   "half_difference": {
+    "Cd_mean": 5.0892202902378986e-06,
+    "Cl_rms": 0.00010414190112972126,
+    "Cl_amplitude": 1.1373460932860146e-05,
+    "St": 8.075073796902474e-06
+   },
+   "settled": true,
+   "t_95pct_amplitude": 47.90678599176026,
+   "grid": "coarse",
+   "domain": "standard",
+   "cells": 20352,
+   "dt": 0.012,
+   "blockage": 0.025,
+   "max_courant": 0.9812489387
+  },
+  "medium": {
+   "Cd_mean": 1.3489591288826115,
+   "Cd_half_range": 0.009822620650000058,
+   "Cl_mean": 1.4609629961914723e-06,
+   "Cl_rms": 0.23722018552597454,
+   "Cl_amplitude": 0.335607643925,
+   "St": 0.16528726217981013,
+   "St_spectrum": 0.16528767777891937,
+   "period_spread": 3.251228416109972e-05,
+   "window": [
+    95.87435610398336,
+    216.87581584286337
+   ],
+   "cycles": 20,
+   "end_time": 220.0,
+   "halves": {
+    "Cd_mean": [
+     1.3489554253504232,
+     1.348962831925109
+    ],
+    "Cl_rms": [
+     0.23722709366245842,
+     0.23721327810119217
+    ],
+    "Cl_amplitude": [
+     0.335607414325,
+     0.335606377765
+    ],
+    "St": [
+     0.165286794232136,
+     0.1652877301301339
+    ]
+   },
+   "half_difference": {
+    "Cd_mean": 5.49056987375745e-06,
+    "Cl_rms": 5.8241095847773356e-05,
+    "Cl_amplitude": 3.0886183001160235e-06,
+    "St": 5.662235165120076e-06
+   },
+   "settled": true,
+   "t_95pct_amplitude": 47.43586564555111,
+   "grid": "medium",
+   "domain": "standard",
+   "cells": 45792,
+   "dt": 0.008,
+   "blockage": 0.025,
+   "max_courant": 0.9885933073
+  },
+  "fine": {
+   "Cd_mean": 1.3495612891616178,
+   "Cd_half_range": 0.009742189549999947,
+   "Cl_mean": 2.87283795292151e-07,
+   "Cl_rms": 0.23728373176104167,
+   "Cl_amplitude": 0.33567893761,
+   "St": 0.16593614471975407,
+   "St_spectrum": 0.16593675400619678,
+   "period_spread": 2.639990006320347e-05,
+   "window": [
+    95.54052436490826,
+    216.06881573733688
+   ],
+   "cycles": 20,
+   "end_time": 219.9999999862,
+   "halves": {
+    "Cd_mean": [
+     1.3495558310965636,
+     1.3495667477042452
+    ],
+    "Cl_rms": [
+     0.2372766341832532,
+     0.23729082965624065
+    ],
+    "Cl_amplitude": [
+     0.335675559445,
+     0.33567893761
+    ],
+    "St": [
+     0.16593551816976707,
+     0.16593677127447262
+    ]
+   },
+   "half_difference": {
+    "Cd_mean": 8.088972035039752e-06,
+    "Cl_rms": 5.982309981390404e-05,
+    "Cl_amplitude": 1.0063678776107226e-05,
+    "St": 7.551699939271815e-06
+   },
+   "settled": true,
+   "t_95pct_amplitude": 47.28865548848833,
+   "grid": "fine",
+   "domain": "standard",
+   "cells": 103032,
+   "dt": 0.005333333333333333,
+   "blockage": 0.025,
+   "max_courant": 0.9936183573
+  },
+  "medium_wide": {
+   "Cd_mean": 1.3325556415379802,
+   "Cd_half_range": 0.00962786959999995,
+   "Cl_mean": 1.6978727516771262e-06,
+   "Cl_rms": 0.23287326390979127,
+   "Cl_amplitude": 0.32945453876999997,
+   "St": 0.16384171319485513,
+   "St_spectrum": 0.16384370603938092,
+   "period_spread": 0.00010386531076657181,
+   "window": [
+    96.59386866139913,
+    218.66290474511135
+   ],
+   "cycles": 20,
+   "end_time": 220.0,
+   "halves": {
+    "Cd_mean": [
+     1.3325270245440688,
+     1.3325842585318914
+    ],
+    "Cl_rms": [
+     0.23286798692977198,
+     0.2328785407698692
+    ],
+    "Cl_amplitude": [
+     0.32944766775,
+     0.32945453876999997
+    ],
+    "St": [
+     0.1638386822929997,
+     0.16384474420885178
+    ]
+   },
+   "half_difference": {
+    "Cd_mean": 4.294962022566707e-05,
+    "Cl_rms": 4.531907518108254e-05,
+    "Cl_amplitude": 2.085574545616552e-05,
+    "St": 3.699792679564489e-05
+   },
+   "settled": true,
+   "t_95pct_amplitude": 47.71953646124894,
+   "grid": "medium",
+   "domain": "wide",
+   "cells": 60264,
+   "dt": 0.008,
+   "blockage": 0.0125,
+   "max_courant": 0.9885933073
+  },
+  "coarse_tight": {
+   "Cd_mean": 1.345040297369747,
+   "Cd_half_range": 0.009626759049999989,
+   "Cl_mean": 3.353609134901292e-08,
+   "Cl_rms": 0.23388570666527292,
+   "Cl_amplitude": 0.33118507363,
+   "St": 0.16349505673058365,
+   "St_spectrum": 0.16349515907278467,
+   "period_spread": 7.176454095549589e-05,
+   "window": [
+    176.40189109510288,
+    298.7297485847463
+   ],
+   "cycles": 20,
+   "end_time": 300.0,
+   "halves": {
+    "Cd_mean": [
+     1.3450402991907395,
+     1.3450402955487542
+    ],
+    "Cl_rms": [
+     0.23388571524162358,
+     0.23388569808892193
+    ],
+    "Cl_amplitude": [
+     0.33118264080000004,
+     0.33118372536499996
+    ],
+    "St": [
+     0.16349505665704403,
+     0.16349505680412327
+    ]
+   },
+   "half_difference": {
+    "Cd_mean": 2.7077146996976107e-09,
+    "Cl_rms": 7.333796716978115e-08,
+    "Cl_amplitude": 3.274813696611936e-06,
+    "St": 8.995944009125695e-10
+   },
+   "settled": true,
+   "t_95pct_amplitude": 47.921786803990706,
+   "grid": "coarse",
+   "domain": "standard",
+   "cells": 20352,
+   "dt": 0.012,
+   "blockage": 0.025,
+   "max_courant": 0.9812489387
+  }
+ },
+ "grid_uncertainty": {
+  "Cd_mean": {
+   "coarse": 1.3451071730987934,
+   "medium": 1.3489591288826115,
+   "fine": 1.3495612891616178,
+   "ratio": 1.5,
+   "change_fine_pct": 0.04461896498086117,
+   "R": 0.15632585439737495,
+   "state": "monotonic",
+   "order": 4.5769971396130416,
+   "order_used": 2.0,
+   "extrapolated": 1.3500430173848228,
+   "U_fine_pct": 0.04461896498086117
+  },
+  "Cl_rms": {
+   "coarse": 0.23410192081429027,
+   "medium": 0.23722018552597454,
+   "fine": 0.23728373176104167,
+   "ratio": 1.5,
+   "change_fine_pct": 0.026780696087132003,
+   "R": 0.020378717313196508,
+   "state": "monotonic",
+   "order": 9.601970955878627,
+   "order_used": 2.0,
+   "extrapolated": 0.23733456874909536,
+   "U_fine_pct": 0.026780696087132003
+  },
+  "St": {
+   "coarse": 0.16350534119885568,
+   "medium": 0.16528726217981013,
+   "fine": 0.16593614471975407,
+   "ratio": 1.5,
+   "change_fine_pct": 0.39104351920422387,
+   "R": 0.3641477634975597,
+   "state": "monotonic",
+   "order": 2.491448782749853,
+   "order_used": 2.0,
+   "extrapolated": 0.16645525075170922,
+   "U_fine_pct": 0.39104351920422387
+  },
+  "Cl_amplitude": {
+   "coarse": 0.33144939424,
+   "medium": 0.335607643925,
+   "fine": 0.33567893761,
+   "ratio": 1.5,
+   "change_fine_pct": 0.021238653073568686,
+   "R": 0.0171451188362271,
+   "state": "monotonic",
+   "order": 10.028092875404091,
+   "order_used": 2.0,
+   "extrapolated": 0.33573597255800003,
+   "U_fine_pct": 0.021238653073568686
+  },
+  "Cd_half_range": {
+   "coarse": 0.009673474700000018,
+   "medium": 0.009822620650000058,
+   "fine": 0.009742189549999947,
+   "ratio": 1.5,
+   "change_fine_pct": 0.8255957204211004,
+   "R": -0.5392778013756961,
+   "state": "oscillatory",
+   "U_fine_pct": 0.7654642174358078
+  }
+ },
+ "domain_effect_pct": {
+  "Cd_mean": 1.2309795428653951,
+  "Cl_rms": 1.866646923395703,
+  "St": 0.8822838560262257,
+  "Cl_amplitude": 1.867664406133932
+ },
+ "solver_setting_effect_pct": {
+  "Cd_mean": 0.004972024197123788,
+  "Cl_rms": 0.09244436186379815,
+  "St": 0.006290384845689176,
+  "Cl_amplitude": 0.07981054432884212
+ },
+ "comparison": {
+  "Cd_mean": {
+   "computed_fine": 1.3495612891616178,
+   "reference": 1.319,
+   "reference_id": "qu2013_D9",
+   "difference_pct": 2.317004485338736,
+   "limit_pct": 5.0
+  },
+  "Cl_rms": {
+   "computed_fine": 0.23728373176104167,
+   "reference": 0.2253,
+   "reference_id": "qu2013_D9",
+   "difference_pct": 5.319010990253736,
+   "limit_pct": null
+  },
+  "St": {
+   "computed_fine": 0.16593614471975407,
+   "reference": 0.1643,
+   "reference_id": "williamson1988",
+   "difference_pct": 0.9958275835386887,
+   "limit_pct": 5.0
+  }
+ },
+ "gate_pass": true,
+ "references": [
+  {
+   "id": "qu2013_D9",
+   "short": "Qu et al. 2013, H = 120 D",
+   "citation": "Qu, L., Norberg, C., Davidson, L., Peng, S.-H., Wang, F. (2013). Quantitative numerical analysis of flow past a circular cylinder at Reynolds number between 50 and 200. J. Fluids Struct. 39, 347-370. doi:10.1016/j.jfluidstructs.2013.02.007",
+   "locator": "Table 2, case D9 (2-D, H = 120 D, time step 0.005 D/U); recommended set",
+   "kind": "2-D simulation",
+   "verified": "seen",
+   "values": {
+    "Cd_mean": 1.319,
+    "Cl_rms": 0.2253,
+    "St": 0.1648
+   }
+  },
+  {
+   "id": "qu2013_D1",
+   "short": "Qu et al. 2013, H = 200 D",
+   "citation": "Qu et al. (2013), as above",
+   "locator": "Table 2, case D1 (H = 200 D, larger time step)",
+   "kind": "2-D simulation",
+   "verified": "seen",
+   "values": {
+    "Cd_mean": 1.31,
+    "Cl_rms": 0.2151,
+    "St": 0.1647
+   }
+  },
+  {
+   "id": "qu2013_D4",
+   "short": "Qu et al. 2013, H = 60 D",
+   "citation": "Qu et al. (2013), as above",
+   "locator": "Table 2, case D4 (H = 60 D, same time step as D1)",
+   "kind": "2-D simulation",
+   "verified": "seen",
+   "values": {
+    "Cd_mean": 1.326,
+    "Cl_rms": 0.2191,
+    "St": 0.166
+   }
+  },
+  {
+   "id": "williamson1988",
+   "short": "Williamson fit (experiment)",
+   "citation": "Williamson, C.H.K. (1996). Vortex dynamics in the cylinder wake. Annu. Rev. Fluid Mech. 28, 477-539. doi:10.1146/annurev.fl.28.010196.002401; fit from Williamson (1988), Phys. Fluids 31, 2742. doi:10.1063/1.866978",
+   "locator": "1996 review p. 494, Fig. 7a: St = -3.3265/Re + 0.1816 + 1.6e-4 Re, evaluated at Re = 100",
+   "kind": "fit to experiments (parallel shedding)",
+   "verified": "seen (1996 review)",
+   "values": {
+    "St": 0.1643
+   }
+  },
+  {
+   "id": "norberg2001",
+   "short": "Norberg fit",
+   "citation": "Norberg, C. (2001). Flow around a circular cylinder: aspects of fluctuating lift. J. Fluids Struct. 15, 459-469. doi:10.1006/jfls.2000.0367",
+   "locator": "Cl' = sqrt(e/30 + e^2/90), e = (Re - Re_c)/Re_c, Re_c = 47.4 as applied by Qu et al. (2013) p. 22",
+   "kind": "fit",
+   "verified": "secondary (formula read in Qu et al. 2013)",
+   "values": {
+    "Cl_rms": 0.2251
+   }
+  },
+  {
+   "id": "posdziech2007",
+   "short": "Posdziech & Grundmann 2007, H = 140 D",
+   "citation": "Posdziech, O., Grundmann, R. (2007). A systematic approach to the numerical calculation of fundamental quantities of the two-dimensional flow over a circular cylinder. J. Fluids Struct. 23, 479-499. doi:10.1016/j.jfluidstructs.2006.09.004",
+   "locator": "quoted in Qu et al. (2013) Table 1",
+   "kind": "2-D simulation",
+   "verified": "secondary",
+   "values": {
+    "Cd_mean": 1.325,
+    "Cl_rms": 0.228,
+    "St": 0.1644
+   }
+  },
+  {
+   "id": "park1998",
+   "short": "Park, Kwon & Choi 1998",
+   "citation": "Park, J., Kwon, K., Choi, H. (1998). Numerical solutions of flow past a circular cylinder at Reynolds numbers up to 160. KSME Int. J. 12, 1200-1205. doi:10.1007/BF02942594",
+   "locator": "quoted in Qu et al. (2013) Table 1",
+   "kind": "2-D simulation",
+   "verified": "secondary",
+   "values": {
+    "Cd_mean": 1.33,
+    "St": 0.165
+   }
+  },
+  {
+   "id": "henderson1995",
+   "short": "Henderson 1995",
+   "citation": "Henderson, R.D. (1995). Details of the drag curve near the onset of vortex shedding. Phys. Fluids 7, 2102-2104. doi:10.1063/1.868459",
+   "locator": "quoted in Marzouk, arXiv:2410.13892, Table III",
+   "kind": "2-D simulation",
+   "verified": "secondary",
+   "values": {
+    "Cd_mean": 1.35
+   }
+  }
+ ]
+}

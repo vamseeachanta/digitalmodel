@@ -41,6 +41,7 @@ from digitalmodel.drilling_riser.postprocess.stress_range import (
     classify_stations,
     stress_range_limit_ksi,
 )
+from digitalmodel.common import validate as _v
 
 G = 9.80665
 KIP_KN = 4.4482216152605  # 1 kip in kN
@@ -79,6 +80,11 @@ class CheckValue:
 
 def envelope_min_capacity(p: float, pressures: list[float], capacities: list[float]) -> float:
     """Lowest capacity of a piecewise-linear capacity-pressure curve over [0, p] (p within the curve)."""
+    for i, (q, c) in enumerate(zip(pressures, capacities)):
+        _v.finite(f"pressures[{i}]", q)
+        _v.non_negative(f"capacities[{i}]", c)
+    if any(q1 < q0 for q0, q1 in zip(pressures, pressures[1:])):
+        raise ValueError("pressures must not decrease")
     if p < pressures[0] - 1e-12 or p > pressures[-1] + 1e-12:
         raise ValueError(f"pressure {p} outside the capacity curve {pressures[0]}..{pressures[-1]}")
     vals = [c for q, c in zip(pressures, capacities) if q <= p]
@@ -91,12 +97,19 @@ def envelope_min_capacity(p: float, pressures: list[float], capacities: list[flo
 def bore_differential_kpa(po_kpa: float, *, rho_contents: float, z_ref_m: float, rho_water: float) -> float:
     """Internal minus external pressure at a point from its external hydrostatic pressure: depth
     d = po / (rho_water g); internal = rho_contents g (d + z_ref), z_ref = the contents-column reference above MSL."""
+    _v.non_negative("po_kpa", po_kpa)
+    _v.positive("rho_contents", rho_contents)
+    _v.positive("rho_water", rho_water)
+    _v.finite("z_ref_m", z_ref_m)
     depth = po_kpa * 1000.0 / (rho_water * G)
     return rho_contents * G * (depth + z_ref_m) / 1000.0 - po_kpa
 
 
 def zero_crossing(xs: list[float], ys: list[float]) -> float | None:
     """First x at which y changes sign from positive, by linear interpolation between adjacent points."""
+    for i, (x, y) in enumerate(zip(xs, ys)):
+        _v.finite(f"xs[{i}]", x)
+        _v.finite(f"ys[{i}]", y)
     for (x0, y0), (x1, y1) in zip(zip(xs, ys), zip(xs[1:], ys[1:])):
         if y0 > 0 >= y1:
             return x0 + (x1 - x0) * y0 / (y0 - y1)

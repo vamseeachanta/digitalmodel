@@ -2,13 +2,17 @@
 # ABOUTME: (ffs_lookup.py): routing, index round-trip, monotonicity, IO.
 """Tests for digitalmodel.asset_integrity.ffs_lookup."""
 
+import importlib.util
+import itertools
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from digitalmodel.asset_integrity.ffs_lookup import (
+    KEY_FORMAT,
     barlow_maop_psi,
     build_lookup,
     evaluate_query,
@@ -90,7 +94,8 @@ def test_index_round_trip():
     lookup = build_lookup(recs)
     assert lookup["meta"]["n_records"] == 3
     hit = query_index(lookup, "pipe_corroded_strength", method="modified_b31g",
-                      grade="X52", D_in=20.0, t_in=0.5, d_in=0.20, L_in=6.0)
+                      grade="X52", D_in=20.0, t_in=0.5, d_in=0.20, L_in=6.0,
+                      maop_psi=900.0)  # #3279 A49: demand is part of the key
     assert hit is not None
     # matches the record's metric
     rec = next(r for r in recs if r["inputs"]["d_in"] == 0.20)
@@ -104,6 +109,67 @@ def test_query_index_miss_returns_none():
     assert query_index(lookup, "plate_metal_loss", grade="EH40",
                        length_mm=2400.0, width_mm=800.0, thickness_mm=16.0,
                        sigma_x_mpa=150.0, metal_loss_mm=2.0) is None
+
+
+def test_query_index_rejects_lookup_with_other_key_format():
+    lookup = build_lookup([evaluate_query(
+        "plate_metal_loss", grade="AH36", length_mm=2400.0, width_mm=800.0,
+        thickness_mm=16.0, sigma_x_mpa=150.0, metal_loss_mm=2.0)])
+    assert lookup["meta"]["key_format"] == KEY_FORMAT
+    q = dict(grade="AH36", length_mm=2400.0, width_mm=800.0, thickness_mm=16.0,
+             sigma_x_mpa=150.0, metal_loss_mm=2.0)
+    assert query_index(lookup, "plate_metal_loss", **q) is not None
+    stale = dict(lookup, meta={k: v for k, v in lookup["meta"].items()
+                               if k != "key_format"})
+    with pytest.raises(ValueError, match="key format"):
+        query_index(stale, "plate_metal_loss", **q)
+    with pytest.raises(ValueError, match="rebuild"):
+        query_index(dict(lookup, meta=dict(lookup["meta"], key_format="old")),
+                    "plate_metal_loss", **q)
+
+
+# --- committed demo artifact ----------------------------------------------
+_DEMO_DIR = (Path(__file__).resolve().parents[2]
+             / "examples" / "demos" / "asset_integrity")
+
+
+def _load_builder():
+    spec = importlib.util.spec_from_file_location(
+        "ffs_lookup_build", _DEMO_DIR / "ffs_lookup_build.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_committed_ffs_results_answers_builder_grid():
+    """The committed lookup is current: every builder grid point is a hit."""
+    b = _load_builder()
+    lookup = json.loads((_DEMO_DIR / "output" / "ffs_results.json")
+                        .read_text(encoding="utf-8"))
+    assert lookup["meta"]["key_format"] == KEY_FORMAT
+    queries = [
+        ("pipe_corroded_strength",
+         dict(method=m, grade=g, D_in=b.PIPE_D_IN, t_in=b.PIPE_T_IN,
+              d_in=round(f * b.PIPE_T_IN, 4), L_in=L))
+        for m, g, f, L in itertools.product(
+            b.PIPE_METHODS, b.PIPE_GRADES, b.PIPE_DEPTH_FRAC, b.PIPE_LENGTHS_IN)
+    ] + [
+        ("plate_metal_loss",
+         dict(grade=g, length_mm=b.PLATE_L, width_mm=b.PLATE_W, thickness_mm=t,
+              sigma_x_mpa=sx, metal_loss_mm=loss))
+        for g, t, sx, loss in itertools.product(
+            b.PLATE_GRADES, b.PLATE_THICK_MM, b.PLATE_SIGMA_X, b.PLATE_METAL_LOSS)
+    ]
+    assert len(queries) == len(lookup["index"]) == lookup["meta"]["n_records"]
+    for domain, q in queries:
+        hit = query_index(lookup, domain, **q)
+        assert hit is not None, (domain, q)
+    # A representative hit agrees with a fresh evaluation of the same scenario.
+    domain, q = queries[0]
+    fresh = evaluate_query(domain, **q)
+    hit = query_index(lookup, domain, **q)
+    assert hit["verdict"] == fresh["verdict"]
+    assert hit["metric"] == pytest.approx(fresh["metric"])
 
 
 # --- IO --------------------------------------------------------------------

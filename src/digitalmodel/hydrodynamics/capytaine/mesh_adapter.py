@@ -125,6 +125,9 @@ def _create_predefined_mesh(cpt, shape: str, params: Dict):
             center=tuple(params.get("center", (0, 0, 0))),
             name=params.get("name", "sphere"),
             resolution=params.get("resolution", (20, 20)),
+            # Rotation-symmetric mesh: Capytaine solves one sector, about an
+            # order of magnitude faster for axisymmetric bodies.
+            axial_symmetry=bool(params.get("axial_symmetry", False)),
         )
     elif shape == "cylinder":
         return cpt.mesh_vertical_cylinder(
@@ -158,9 +161,9 @@ def _load_mesh_file(cpt, path: Path, fmt: MeshFormat):
         fmt = _detect_format(path)
 
     logger.info("Loading mesh from %s (format: %s)", path, fmt.value)
-    # Let Capytaine auto-detect from extension — its internal format strings
-    # are version-dependent and passing explicit format can cause errors.
-    return cpt.load_mesh(str(path))
+    # Capytaine 3 infers the format only when the name holds a single dot, so a
+    # file such as "hull__length_scale=1.5.gdf" needs its extension passed on.
+    return cpt.load_mesh(str(path), file_format=path.suffix or None)
 
 
 def _load_via_meshio(cpt, path: Path):

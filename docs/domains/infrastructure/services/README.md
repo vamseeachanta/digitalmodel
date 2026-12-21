@@ -1,17 +1,7 @@
 # services
 
-> Part of `digitalmodel.infrastructure`
+> `digitalmodel.infrastructure.services`
 
-## Overview
+Backward-compat shim. Use digitalmodel.web instead.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.infrastructure.services import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/infrastructure/services](../../../../src/digitalmodel/infrastructure/services/)

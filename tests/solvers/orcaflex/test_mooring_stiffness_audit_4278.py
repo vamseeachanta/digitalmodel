@@ -52,6 +52,11 @@ def line_stiffness(mooring):
     return mooring.calculate_mooring_stiffness_3d
 
 
+# #4952: periods need a stated mass. These checks keep the 10 000 t mass,
+# zero added mass, that calculate_mooring_stiffness_3d used to assume.
+MASS_10000_T = {"mass": 10000.0, "added_mass": {"surge": 0.0, "sway": 0.0, "heave": 0.0}}
+
+
 def line(fx, fy, tension, **components):
     return dict(
         ObjectName="line",
@@ -192,7 +197,7 @@ def test_axial_projection_basis_in_detail_and_summary(line_stiffness, tmp_path):
 def test_six_dof_requires_coupling_blocks():
     row = dict(k_x=100.0, k_y=0.0, k_z=0.0, k_rz=400.0)
     with pytest.raises(StiffnessCalculationError):
-        StiffnessAnalyzer().compute_stiffness_matrix(
+        StiffnessAnalyzer(include_rotational=True).compute_stiffness_matrix(
             SimpleNamespace(raw_dataframe=pd.DataFrame([row]))
         )
 
@@ -220,11 +225,11 @@ def test_six_dof_preserves_fairlead_coupling():
     data = SimpleNamespace(raw_dataframe=pd.DataFrame([row]))
     arm = [1.0, 0.0, 0.0, 0.0, 0.0, -2.0]
     np.testing.assert_allclose(
-        StiffnessAnalyzer().compute_stiffness_matrix(data), 100.0 * np.outer(arm, arm)
+        StiffnessAnalyzer(include_rotational=True).compute_stiffness_matrix(data), 100.0 * np.outer(arm, arm)
     )
     data.raw_dataframe.loc[0, "k_x_rz"] = np.nan
     with pytest.raises(StiffnessCalculationError):
-        StiffnessAnalyzer().compute_stiffness_matrix(data)
+        StiffnessAnalyzer(include_rotational=True).compute_stiffness_matrix(data)
 
 
 def test_translation_only_is_three_dof():
@@ -356,7 +361,7 @@ def test_force_precision_column_takes_precedence_over_attrs(line_stiffness):
 
 def test_rounded_horizontal_force_requires_vertical_component(line_stiffness):
     frame = pd.DataFrame([line(0.9998, 0.0120, 1.0, force_rounding_decimals=4)])
-    result = line_stiffness(frame)
+    result = line_stiffness(frame, mass_properties=MASS_10000_T)
     assert result["summary"]["K_zz_total"] == pytest.approx(0.025596)
     assert np.isfinite(result["summary"]["T_heave"])
     assert pd.isna(result["stiffness_df"].at[0, "Fz"])
@@ -373,7 +378,7 @@ def test_rounded_horizontal_force_cannot_fit_tension(line_stiffness):
 def test_float32_resolved_vertical_component(line_stiffness):
     fx = np.float32(0.9999993)
     frame = pd.DataFrame([line(fx, np.float32(0), np.float32(1))])
-    result = line_stiffness(frame)
+    result = line_stiffness(frame, mass_properties=MASS_10000_T)
     k_zz = 100 * (1 - float(fx)**2)
     assert result["summary"]["K_zz_total"] == pytest.approx(k_zz)
     assert result["summary"]["T_heave"] == pytest.approx(2 * np.pi * np.sqrt(10000 / k_zz))
@@ -382,7 +387,7 @@ def test_float32_resolved_vertical_component(line_stiffness):
 
 def test_float16_roundoff_preserves_heave(line_stiffness):
     frame = pd.DataFrame([line(np.float16(190), np.float16(0), np.float16(200))])
-    summary = line_stiffness(frame)["summary"]
+    summary = line_stiffness(frame, mass_properties=MASS_10000_T)["summary"]
     assert summary["K_zz_total"] == pytest.approx(9.75, rel=float(np.finfo(np.float16).eps))
     assert np.isfinite(summary["T_heave"])
 

@@ -72,22 +72,27 @@ class SupportsBuilder(BaseBuilder):
         support_types.append(support_type2)
         support_type_names.append("Support type2")
 
-        # Add custom support type from rollers config if specified
-        if self.spec.equipment.rollers:
-            rollers = self.spec.equipment.rollers
-            if rollers.support_type and rollers.support_type not in support_type_names:
-                custom_support = {
-                    "Name": rollers.support_type,
-                    "Geometry": "Flat",
-                    "NormalStiffness": 10e3,
-                    "ShearStiffness": 100,
-                    "Diameter": 2,
-                    "FlatSupportLength": 10,
-                }
-                support_types.append(custom_support)
-                support_type_names.append(rollers.support_type)
+        # Define every other support type that the vessel and roller builders
+        # reference, with the default roller support properties
+        for name in self._referenced_support_types():
+            if name and name not in support_type_names:
+                support_types.append({**support_type2, "Name": name})
+                support_type_names.append(name)
 
         # Register support type names for cross-builder reference
         self._register_entity("support_type_names", support_type_names)
 
         return {"SupportTypes": support_types}
+
+    def _referenced_support_types(self) -> list[str]:
+        """Support type names used by rollers, roller stations and the stinger."""
+        equipment = self.spec.equipment
+        names = []
+        if equipment.rollers:
+            names.append(equipment.rollers.support_type)
+        arrangement = equipment.get_effective_rollers()
+        if arrangement:
+            names.extend(station.support_type for station in arrangement.stations)
+        if equipment.stinger:
+            names.extend(roller.support_type for roller in equipment.stinger.rollers)
+        return names

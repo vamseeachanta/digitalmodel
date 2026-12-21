@@ -1,0 +1,13 @@
+// Benchmark B, free decay, fine: grid (DIVEMesh)
+// Written for digitalmodel issue 4811 from the REEF3D 26.12 and DIVEMesh 26.12 command references.
+// Not run yet.
+C 11 21                                      // x min: wall
+C 12 3                                       // symmetry, 2D
+C 13 3                                       // symmetry, 2D
+C 14 21                                      // x max: wall
+C 15 21                                      // floor: wall
+C 16 21                                      // roof: wall
+
+B 2 80 1 80                                  // cells in x, y, z
+B 10 0.0 1.0 0.0 0.0125 0.0 1.0              // tank 1.0 m by 1.0 m, one cell wide
+M 10 4                                       // MPI ranks

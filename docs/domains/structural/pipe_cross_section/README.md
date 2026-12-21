@@ -1,17 +1,10 @@
 # pipe_cross_section
 
-> Part of `digitalmodel.structural`
+> `digitalmodel.structural.pipe_cross_section`
 
-## Overview
+Pipe Cross-Section Analysis Module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.structural.pipe_cross_section import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/structural/pipe_cross_section](../../../../src/digitalmodel/structural/pipe_cross_section/)
+- [Knowledge pack](../../../../src/digitalmodel/structural/pipe_cross_section/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- [Module report](../../../reports/modules/pipe_cross_section/index.html): public API, steel section properties and buoyancy worked by hand, code-review findings and limits
+- Tests: [tests/structural/pipe_cross_section](../../../../tests/structural/pipe_cross_section/)

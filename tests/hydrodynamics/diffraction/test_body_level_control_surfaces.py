@@ -8,6 +8,7 @@ body-level overrides vessel-level.
 from __future__ import annotations
 
 import shutil
+import warnings
 from pathlib import Path
 
 import pytest
@@ -81,13 +82,17 @@ def _bodies_from(result: Path) -> list[dict]:
     return documents[0]["Bodies"]
 
 
+def _vessel(control_surface=None) -> VesselSpec:
+    data = DiffractionSpec.from_yaml(
+        FIXTURES_DIR / "spec_ship_raos.yml"
+    ).vessel.model_dump()
+    data["control_surface"] = control_surface
+    return VesselSpec.model_validate(data)
+
+
 class TestResolutionRule:
     def _vessel(self, control_surface=None) -> VesselSpec:
-        data = DiffractionSpec.from_yaml(
-            FIXTURES_DIR / "spec_ship_raos.yml"
-        ).vessel.model_dump()
-        data["control_surface"] = control_surface
-        return VesselSpec.model_validate(data)
+        return _vessel(control_surface)
 
     def test_body_level_wins(self):
         body = BodySpec(
@@ -104,6 +109,36 @@ class TestResolutionRule:
 
     def test_none_when_neither(self):
         assert BodySpec(vessel=self._vessel()).resolve_control_surface() is None
+
+
+class TestConflictWarning:
+    """#4640: a body-over-vessel conflict is surfaced; precedence is unchanged."""
+
+    MESSAGE = "overrides the vessel-level control_surface"
+
+    def test_body_and_vessel_conflict_warns(self):
+        vessel = _vessel({"type": "mesh", "mesh_file": "vessel.gdf"})
+        with pytest.warns(UserWarning, match=self.MESSAGE):
+            body = BodySpec(
+                vessel=vessel,
+                control_surface=ControlSurfaceSpec(
+                    type="mesh", mesh_file="body.gdf"
+                ),
+            )
+        assert body.resolve_control_surface().mesh_file == "body.gdf"
+
+    def test_single_level_or_identical_does_not_warn(self):
+        vessel = _vessel({"type": "mesh", "mesh_file": "vessel.gdf"})
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            BodySpec(vessel=vessel)
+            BodySpec(
+                vessel=vessel,
+                control_surface=ControlSurfaceSpec(
+                    type="mesh", mesh_file="vessel.gdf"
+                ),
+            )
+        assert not [w for w in caught if self.MESSAGE in str(w.message)]
 
 
 class TestBackendEmission:

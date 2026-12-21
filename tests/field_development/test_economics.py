@@ -12,25 +12,31 @@ Covers:
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 import math
 
 import pytest
 
-# Make worldenergydata importable for integration bridge tests
-_wed_src = Path(__file__).resolve().parents[3] / "worldenergydata" / "src"
-if _wed_src.exists() and str(_wed_src) not in sys.path:
-    sys.path.insert(0, str(_wed_src))
+from tests.field_development.sibling_repos import (
+    WORLDENERGYDATA_SRC,
+    importable,
+    sibling_on_path,
+)
 
 # Probe for the worldenergydata DCF bridge so test classes that depend on it
 # can skip on CI (where the sibling repo is not checked out) instead of erroring.
-try:
-    import worldenergydata.economics.dcf  # noqa: F401
-    _HAS_WED_DCF = True
-except ImportError:
-    _HAS_WED_DCF = False
+# The probe and the tests below borrow the neighbouring checkout and then remove
+# it from sys.path and sys.modules again: a leftover import made other tests
+# depend on the order (PRO-163, #5484).
+_HAS_WED_DCF = importable(
+    "worldenergydata.economics.dcf", WORLDENERGYDATA_SRC, ("worldenergydata",)
+)
+
+
+@pytest.fixture(autouse=True)
+def _borrow_worldenergydata():
+    with sibling_on_path(WORLDENERGYDATA_SRC, ("worldenergydata",)):
+        yield
 
 from digitalmodel.field_development.economics import (
     DeclineType,

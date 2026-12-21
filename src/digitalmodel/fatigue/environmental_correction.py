@@ -14,9 +14,20 @@ life.  Environments include:
 All factors are applied as multipliers on the S-N curve intercept (log_a)
 or as divisors on the allowable fatigue life.
 
+Factors without a held source are named in ``assumptions`` of each result
+(#4949): the splash-zone life factor 0.7, the seawater-CP endurance factor 0.9,
+the marginal-potential penalty, the class-independent seawater-CP and
+free-corrosion estimates, and the modulus-ratio temperature approximation.
+DNV-RP-C203 (October 2011) gives none of them: it states no splash-zone life
+factor (its commentary to 2.4.9 describes the seawater-CP curve with a larger
+DFF), and its Table 2-2 fatigue limit at 1e7 cycles equals the Table 2-1 value.
+A fatigue location whose result rests on one of them is not reported as PASS
+(:class:`~digitalmodel.fatigue.fatigue_reporting.FatigueCheckLocation`).
+
 References
 ----------
-- DNV-RP-C203 (2021), Section 2.4 — S-N curves in seawater
+- DNV-RP-C203 (October 2011), Section 2.4 — S-N curves in seawater; the free-corrosion
+  conversion uses the 2011 Table 2-3 values (#2165); the 2021 edition was not checked
 - DNV-RP-C203 (October 2011), Section 1.2.2 — free-corrosion temperature reduction
 - API RP 2A-WSD (2014), Section 5.3 — Environmental effects
 - NORSOK N-004 (2013), Annex C.2.6 — Environmental factors
@@ -77,12 +88,46 @@ class EnvironmentResult(BaseModel):
         Whether the SN curve changes to single-slope.
     description : str
         Human-readable description of the correction.
+    assumptions : list[str]
+        Factors in this result whose value has no held source (#4949). A
+        PASS must not rest on them alone.
     """
     life_factor: float = 1.0
     log_a_adjustment: float = 0.0
     endurance_limit_factor: float = 1.0
     slope_change: bool = False
     description: str = ""
+    assumptions: list[str] = Field(default_factory=list)
+
+
+# Assumption texts (#4949). Each names the factor, its value and the missing
+# source, so a report can show what a result rests on.
+_SPLASH_ASSUMPTION = (
+    "splash-zone life factor 0.7: source not established; DNV-RP-C203 "
+    "(October 2011) gives no splash-zone life factor"
+)
+_CP_ENDURANCE_ASSUMPTION = (
+    "seawater-CP endurance factor 0.9: source not established; DNV-RP-C203 "
+    "(October 2011) Table 2-2 gives the same fatigue limit at 1e7 cycles as Table 2-1"
+)
+_CP_ESTIMATE_ASSUMPTION = (
+    "seawater-CP class-independent estimate (log a -0.2, life x0.63): the B1/B2 "
+    "shift of DNV-RP-C203 (October 2011) Table 2-2 applied to every class; "
+    "C to W3 shift by -0.4"
+)
+_MARGINAL_CP_ASSUMPTION = (
+    "marginal CP potential penalty (above -750 mV: life x0.8, log a -0.1): "
+    "source not established"
+)
+_FREE_CORROSION_ASSUMPTION = (
+    "free-corrosion class-independent estimate (life x0.33, log a -0.4): source "
+    "not established; the curve conversion uses DNV-RP-C203 (October 2011) Table 2-3"
+)
+_TEMPERATURE_ASSUMPTION = (
+    "temperature derating above 100 C (modulus ratio 1 - 0.0007 per C beyond "
+    "100 C, life x factor^3 for m = 3): source not established; not DNV-RP-C203 "
+    "(October 2011) section 1.2.2"
+)
 
 
 # ---------------------------------------------------------------------------
@@ -167,6 +212,19 @@ def temperature_derating_factor(
 
 
 # ---------------------------------------------------------------------------
+# Seawater with cathodic protection
+# ---------------------------------------------------------------------------
+
+# Class-independent life estimate used by environment_correction().
+_CP_LIFE_ESTIMATE = 0.63
+_CP_LOG_A_ESTIMATE = -0.2
+# Shift of log10(a) from Table 2-1 (air) to Table 2-2 (seawater with CP) by
+# segment slope, DNV-RP-C203 (October 2011): B1/B2 (m = 4), C to W3 (m = 3)
+# and the second segment (m = 5), which is common to both tables.
+_CP_LOG_A_SHIFT = {3.0: -0.4, 4.0: -0.2, 5.0: 0.0}
+
+
+# ---------------------------------------------------------------------------
 # Main environment correction
 # ---------------------------------------------------------------------------
 
@@ -206,6 +264,7 @@ def environment_correction(
     """
     env = inp.environment.lower()
     zone = inp.zone.lower()
+    assumptions: list[str] = []
 
     # Base environment correction
     if env == "air":
@@ -218,29 +277,34 @@ def environment_correction(
     elif env == "seawater_cp":
         # DNV-RP-C203 Table 2-2: seawater with CP
         # log_a reduced by 0.2–0.4 depending on curve class
-        # Using typical 0.2 reduction (factored into S-N curve data)
-        life_f = 0.63  # roughly factor 3 on life for class D
-        log_a_adj = -0.2
-        el_factor = 0.9  # reduced endurance limit
+        # Class-independent estimate, equal to the B1/B2 shift. It overstates
+        # life for C to W3; apply_environment_to_sn uses the tabulated shift.
+        life_f = _CP_LIFE_ESTIMATE
+        log_a_adj = _CP_LOG_A_ESTIMATE
+        el_factor = 0.9  # reduced endurance limit; no source (#4949)
         slope_chg = False
+        assumptions += [_CP_ESTIMATE_ASSUMPTION, _CP_ENDURANCE_ASSUMPTION]
 
         # Check CP potential
         if inp.cp_potential > -750:
             # Insufficient CP — closer to free corrosion
             life_f *= 0.8
             log_a_adj -= 0.1
+            assumptions.append(_MARGINAL_CP_ASSUMPTION)
             desc = "Seawater with CP (potential above -750 mV — marginal protection)"
         else:
             desc = "Seawater with cathodic protection"
 
     elif env == "free_corrosion":
-        # DNV-RP-C203 (2021) Table 2-4: free corrosion (Table 2-3 in 2011)
+        # DNV-RP-C203 (2011) Table 2-3: free corrosion (Table 2-4 in the 2021
+        # layout, whose values were not checked)
         # Single slope, no endurance limit
         life_f = 0.33  # roughly factor 3 on life vs CP, factor 10 vs air
         log_a_adj = -0.4  # Class-independent estimate. Curve conversion uses Table 2-3.
         el_factor = 0.0  # no endurance limit
         slope_chg = True
         desc = "Seawater free corrosion (single slope, no endurance limit)"
+        assumptions.append(_FREE_CORROSION_ASSUMPTION)
 
     else:
         raise ValueError(
@@ -253,6 +317,7 @@ def environment_correction(
     life_f *= z_factor
     if z_factor < 1.0:
         desc += f"; {zone} zone penalty (×{z_factor})"
+        assumptions.append(_SPLASH_ASSUMPTION)
 
     # Temperature derating
     t_factor = _environment_temperature_factor(inp)
@@ -260,6 +325,8 @@ def environment_correction(
         # Temperature affects allowable stress range, hence life as S^m
         life_f *= t_factor ** 3.0  # assuming m=3
         desc += f"; temperature derating at {inp.temperature}°C (×{t_factor})"
+        if env != "free_corrosion":
+            assumptions.append(_TEMPERATURE_ASSUMPTION)
 
     return EnvironmentResult(
         life_factor=round(life_f, 4),
@@ -267,6 +334,7 @@ def environment_correction(
         endurance_limit_factor=round(el_factor, 3),
         slope_change=slope_chg,
         description=desc,
+        assumptions=assumptions,
     )
 
 
@@ -300,9 +368,17 @@ def apply_environment_to_sn(
         Free-corrosion results report the class-independent environmental
         estimate as ``legacy_life_factor_estimate``. Calculate the curve life
         ratio from the two S-N equations at the stress range of interest.
+        ``assumptions`` lists the factors without a held source that this
+        curve uses (#4949): the class-independent seawater-CP estimate only
+        when no tabulated shift applies, the endurance factor only when an
+        endurance limit is given.
 
     Notes
     -----
+    Seawater with CP uses the Table 2-1 to Table 2-2 shift of the segment
+    slope: -0.4 for m = 3, -0.2 for m = 4 and 0 for m = 5. Other slopes keep
+    the class-independent -0.2 estimate.
+
     Only free corrosion uses the DNV-RP-C203 (October 2011), section 1.2.2
     temperature equation. For air and seawater-CP the returned ``log_a``
     has no temperature reduction; the modulus approximation is applied only
@@ -314,6 +390,8 @@ def apply_environment_to_sn(
     """
     result = environment_correction(inp)
     factor_key = "life_factor"
+    life_factor = result.life_factor
+    assumptions = list(result.assumptions)
 
     if inp.environment.lower() == "free_corrosion":
         detail = inp.detail_class
@@ -331,7 +409,13 @@ def apply_environment_to_sn(
         new_log_a += m * math.log10(_environment_temperature_factor(inp))
         factor_key = "legacy_life_factor_estimate"
     else:
-        new_log_a = round(log_a + result.log_a_adjustment, 4)
+        adjustment = result.log_a_adjustment
+        shift = _CP_LOG_A_SHIFT.get(float(m))
+        if inp.environment.lower() == "seawater_cp" and shift is not None:
+            adjustment += shift - _CP_LOG_A_ESTIMATE
+            life_factor = round(life_factor / _CP_LIFE_ESTIMATE * 10**shift, 4)
+            assumptions.remove(_CP_ESTIMATE_ASSUMPTION)
+        new_log_a = round(log_a + adjustment, 4)
 
     if endurance_limit is not None:
         new_el = endurance_limit * result.endurance_limit_factor
@@ -339,14 +423,17 @@ def apply_environment_to_sn(
             new_el = None
     else:
         new_el = None
+    if endurance_limit is None and _CP_ENDURANCE_ASSUMPTION in assumptions:
+        assumptions.remove(_CP_ENDURANCE_ASSUMPTION)
 
     curve = {
         "log_a": new_log_a,
         "m": m,
         "endurance_limit": round(new_el, 2) if new_el is not None else None,
         "environment": inp.environment,
-        factor_key: result.life_factor,
+        factor_key: life_factor,
         "description": result.description,
+        "assumptions": assumptions,
     }
     if inp.environment.lower() == "free_corrosion" and inp.temperature > 100.0:
         curve["citations"] = [asdict(Citation(

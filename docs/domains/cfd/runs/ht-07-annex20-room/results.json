@@ -1,0 +1,1631 @@
+{
+  "case": "HT-07",
+  "runs": {
+    "k-epsilon/coarse": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 47784,
+        "iterations": 8000,
+        "solver_wall_s": 137.0,
+        "us_per_cell_iteration": 0.3584
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 4.30149e-13,
+        "max_aspect_ratio": 2.5,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 56.8493,
+          "mean": 17.3293
+        },
+        "ceiling": {
+          "max": 32.6348,
+          "mean": 26.3835
+        },
+        "walls": {
+          "max": 26.3585,
+          "mean": 12.1444
+        }
+      },
+      "mass_balance_pct": 4.16449e-05,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.385367,
+          "drift_pct": 0.0571094,
+          "half_range_pct": 0.0156656
+        },
+        "jet_x2H": {
+          "mean": 0.295313,
+          "drift_pct": 0.0247481,
+          "half_range_pct": 0.0143458
+        },
+        "floor_x1H": {
+          "mean": -0.0779359,
+          "drift_pct": 0.0315049,
+          "half_range_pct": 0.043666
+        },
+        "floor_x2H": {
+          "mean": -0.15782,
+          "drift_pct": 0.0207377,
+          "half_range_pct": 0.0240749
+        },
+        "drag_ceiling_n": {
+          "mean": 0.00049013,
+          "drift_pct": 0.0110449,
+          "half_range_pct": 0.00544815
+        },
+        "drag_floor_n": {
+          "mean": -9.63105e-05,
+          "drift_pct": 0.0184617,
+          "half_range_pct": 0.0102912
+        }
+      },
+      "residuals": {
+        "Ux": 3.73781e-06,
+        "Uy": 6.56403e-06,
+        "h": 6.76203e-05,
+        "p_rgh": 0.00657175,
+        "epsilon": 0.000178021,
+        "k": 3.60183e-05
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 80.0,
+          "mean_abs_error_pct_u0": 5.6486,
+          "max_abs_error_pct_u0": 14.2634,
+          "bias_pct_u0": -3.74912,
+          "rms_fluctuation_mean_abs_error_pct_u0": 2.11043
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 100.0,
+          "mean_abs_error_pct_u0": 3.18664,
+          "max_abs_error_pct_u0": 7.76689,
+          "bias_pct_u0": 1.01577,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.0267
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 75.0,
+          "mean_abs_error_pct_u0": 6.20685,
+          "max_abs_error_pct_u0": 21.4539,
+          "bias_pct_u0": -2.55733,
+          "rms_fluctuation_mean_abs_error_pct_u0": 7.49638
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 96.4286,
+          "mean_abs_error_pct_u0": 6.24367,
+          "max_abs_error_pct_u0": 17.1699,
+          "bias_pct_u0": -4.42682,
+          "rms_fluctuation_mean_abs_error_pct_u0": 5.19771
+        }
+      },
+      "two_sections_within_band_pct": 90.0,
+      "peak_return_flow_x2H": -0.349993,
+      "sign_changes": {
+        "ceiling": [
+          2.757
+        ],
+        "floor": [
+          0.113,
+          2.853
+        ]
+      }
+    },
+    "k-epsilon/medium": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 106774,
+        "iterations": 8000,
+        "solver_wall_s": 342.4,
+        "us_per_cell_iteration": 0.4009
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 4.30149e-13,
+        "max_aspect_ratio": 3.75,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 56.9596,
+          "mean": 17.3087
+        },
+        "ceiling": {
+          "max": 32.5794,
+          "mean": 26.4105
+        },
+        "walls": {
+          "max": 26.5455,
+          "mean": 12.2209
+        }
+      },
+      "mass_balance_pct": 0.00028748,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.38171,
+          "drift_pct": 0.0201112,
+          "half_range_pct": 0.0170457
+        },
+        "jet_x2H": {
+          "mean": 0.294967,
+          "drift_pct": 0.0597131,
+          "half_range_pct": 0.0318612
+        },
+        "floor_x1H": {
+          "mean": -0.0778833,
+          "drift_pct": 0.219447,
+          "half_range_pct": 0.100827
+        },
+        "floor_x2H": {
+          "mean": -0.158277,
+          "drift_pct": 0.1545,
+          "half_range_pct": 0.0575858
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000492322,
+          "drift_pct": 0.00380336,
+          "half_range_pct": 0.00663062
+        },
+        "drag_floor_n": {
+          "mean": -9.6837e-05,
+          "drift_pct": 0.196601,
+          "half_range_pct": 0.0859162
+        }
+      },
+      "residuals": {
+        "Ux": 7.69147e-06,
+        "Uy": 1.6016e-05,
+        "h": 4.71053e-05,
+        "p_rgh": 0.041609,
+        "epsilon": 0.000175103,
+        "k": 1.72312e-05
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 80.0,
+          "mean_abs_error_pct_u0": 5.71364,
+          "max_abs_error_pct_u0": 14.5131,
+          "bias_pct_u0": -3.75689,
+          "rms_fluctuation_mean_abs_error_pct_u0": 2.13438
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 100.0,
+          "mean_abs_error_pct_u0": 3.08995,
+          "max_abs_error_pct_u0": 7.78056,
+          "bias_pct_u0": 0.910964,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.01826
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 75.0,
+          "mean_abs_error_pct_u0": 6.52222,
+          "max_abs_error_pct_u0": 23.2269,
+          "bias_pct_u0": -2.79703,
+          "rms_fluctuation_mean_abs_error_pct_u0": 7.55277
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 96.4286,
+          "mean_abs_error_pct_u0": 6.26383,
+          "max_abs_error_pct_u0": 17.3365,
+          "bias_pct_u0": -4.43951,
+          "rms_fluctuation_mean_abs_error_pct_u0": 5.19042
+        }
+      },
+      "two_sections_within_band_pct": 90.0,
+      "peak_return_flow_x2H": -0.350455,
+      "sign_changes": {
+        "ceiling": [
+          2.75
+        ],
+        "floor": [
+          0.113,
+          2.853
+        ]
+      }
+    },
+    "k-epsilon/fine": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 239540,
+        "iterations": 24000,
+        "solver_wall_s": 2752.5,
+        "us_per_cell_iteration": 0.4788
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 8.00849e-13,
+        "max_aspect_ratio": 5.625,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 57.1146,
+          "mean": 17.3046
+        },
+        "ceiling": {
+          "max": 32.5638,
+          "mean": 26.4329
+        },
+        "walls": {
+          "max": 26.6303,
+          "mean": 12.2519
+        }
+      },
+      "mass_balance_pct": 0.00019089,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.38378,
+          "drift_pct": 0.0177217,
+          "half_range_pct": 0.0203333
+        },
+        "jet_x2H": {
+          "mean": 0.295097,
+          "drift_pct": 0.0160004,
+          "half_range_pct": 0.0101289
+        },
+        "floor_x1H": {
+          "mean": -0.0772927,
+          "drift_pct": 0.00648163,
+          "half_range_pct": 0.00247759
+        },
+        "floor_x2H": {
+          "mean": -0.158788,
+          "drift_pct": 0.0356281,
+          "half_range_pct": 0.0185215
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000493252,
+          "drift_pct": 0.00734146,
+          "half_range_pct": 0.00481417
+        },
+        "drag_floor_n": {
+          "mean": -9.68672e-05,
+          "drift_pct": 0.0318047,
+          "half_range_pct": 0.0157176
+        }
+      },
+      "residuals": {
+        "Ux": 3.40394e-06,
+        "Uy": 8.33534e-06,
+        "h": 0.000155826,
+        "p_rgh": 0.0829012,
+        "epsilon": 7.52767e-05,
+        "k": 4.16056e-06
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 80.0,
+          "mean_abs_error_pct_u0": 5.73082,
+          "max_abs_error_pct_u0": 14.6165,
+          "bias_pct_u0": -3.75658,
+          "rms_fluctuation_mean_abs_error_pct_u0": 2.12936
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 100.0,
+          "mean_abs_error_pct_u0": 3.13724,
+          "max_abs_error_pct_u0": 7.77702,
+          "bias_pct_u0": 0.949073,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.01661
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 75.0,
+          "mean_abs_error_pct_u0": 6.70905,
+          "max_abs_error_pct_u0": 24.7094,
+          "bias_pct_u0": -2.98836,
+          "rms_fluctuation_mean_abs_error_pct_u0": 7.56953
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 96.4286,
+          "mean_abs_error_pct_u0": 6.25555,
+          "max_abs_error_pct_u0": 17.4824,
+          "bias_pct_u0": -4.41734,
+          "rms_fluctuation_mean_abs_error_pct_u0": 5.17822
+        }
+      },
+      "two_sections_within_band_pct": 90.0,
+      "peak_return_flow_x2H": -0.350443,
+      "sign_changes": {
+        "ceiling": [
+          2.743
+        ],
+        "floor": [
+          0.11,
+          2.853
+        ]
+      }
+    },
+    "realizable/coarse": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 47784,
+        "iterations": 8000,
+        "solver_wall_s": 139.2,
+        "us_per_cell_iteration": 0.3642
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 4.30149e-13,
+        "max_aspect_ratio": 2.5,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 47.3176,
+          "mean": 17.2458
+        },
+        "ceiling": {
+          "max": 32.2028,
+          "mean": 26.1634
+        },
+        "walls": {
+          "max": 30.7433,
+          "mean": 14.0157
+        }
+      },
+      "mass_balance_pct": 9.0921e-05,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.458737,
+          "drift_pct": 0.0115362,
+          "half_range_pct": 0.0886575
+        },
+        "jet_x2H": {
+          "mean": 0.342419,
+          "drift_pct": 0.010006,
+          "half_range_pct": 0.0398429
+        },
+        "floor_x1H": {
+          "mean": -0.137502,
+          "drift_pct": 0.00919312,
+          "half_range_pct": 0.058272
+        },
+        "floor_x2H": {
+          "mean": -0.192308,
+          "drift_pct": 0.00987091,
+          "half_range_pct": 0.0521482
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000502475,
+          "drift_pct": 0.000960765,
+          "half_range_pct": 0.027744
+        },
+        "drag_floor_n": {
+          "mean": -0.000135939,
+          "drift_pct": 0.000895594,
+          "half_range_pct": 0.0556754
+        }
+      },
+      "residuals": {
+        "Ux": 8.14832e-06,
+        "Uy": 1.94265e-05,
+        "h": 9.81135e-05,
+        "p_rgh": 0.00460409,
+        "epsilon": 0.000327567,
+        "k": 0.000191896
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 52.0,
+          "mean_abs_error_pct_u0": 10.921,
+          "max_abs_error_pct_u0": 24.5332,
+          "bias_pct_u0": -5.53863,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.20437
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 76.0,
+          "mean_abs_error_pct_u0": 6.64871,
+          "max_abs_error_pct_u0": 12.5377,
+          "bias_pct_u0": 1.24046,
+          "rms_fluctuation_mean_abs_error_pct_u0": 4.20012
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 42.8571,
+          "mean_abs_error_pct_u0": 13.9103,
+          "max_abs_error_pct_u0": 42.7562,
+          "bias_pct_u0": -1.99172,
+          "rms_fluctuation_mean_abs_error_pct_u0": 9.26941
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 25.0,
+          "mean_abs_error_pct_u0": 13.1948,
+          "max_abs_error_pct_u0": 21.1978,
+          "bias_pct_u0": -11.7014,
+          "rms_fluctuation_mean_abs_error_pct_u0": 5.27127
+        }
+      },
+      "two_sections_within_band_pct": 64.0,
+      "peak_return_flow_x2H": -0.42412,
+      "sign_changes": {
+        "ceiling": [
+          2.643,
+          2.993
+        ],
+        "floor": [
+          0.26,
+          2.89
+        ]
+      }
+    },
+    "realizable/medium": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 106774,
+        "iterations": 8000,
+        "solver_wall_s": 373.8,
+        "us_per_cell_iteration": 0.4376
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 4.30149e-13,
+        "max_aspect_ratio": 3.75,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 47.3442,
+          "mean": 17.1409
+        },
+        "ceiling": {
+          "max": 32.3337,
+          "mean": 26.1395
+        },
+        "walls": {
+          "max": 30.6739,
+          "mean": 14.1024
+        }
+      },
+      "mass_balance_pct": 0.000169523,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.449734,
+          "drift_pct": 0.00206413,
+          "half_range_pct": 0.000432478
+        },
+        "jet_x2H": {
+          "mean": 0.34243,
+          "drift_pct": 0.0054831,
+          "half_range_pct": 0.00217416
+        },
+        "floor_x1H": {
+          "mean": -0.138019,
+          "drift_pct": 0.0395114,
+          "half_range_pct": 0.0164651
+        },
+        "floor_x2H": {
+          "mean": -0.192343,
+          "drift_pct": 0.0121235,
+          "half_range_pct": 0.00550058
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000505474,
+          "drift_pct": 0.00153054,
+          "half_range_pct": 0.000510115
+        },
+        "drag_floor_n": {
+          "mean": -0.000135766,
+          "drift_pct": 0.00512843,
+          "half_range_pct": 0.00210546
+        }
+      },
+      "residuals": {
+        "Ux": 3.70322e-07,
+        "Uy": 1.34293e-06,
+        "h": 2.92512e-05,
+        "p_rgh": 0.000545192,
+        "epsilon": 1.16608e-05,
+        "k": 1.95544e-05
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 52.0,
+          "mean_abs_error_pct_u0": 10.9971,
+          "max_abs_error_pct_u0": 24.5806,
+          "bias_pct_u0": -5.5836,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.26128
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 80.0,
+          "mean_abs_error_pct_u0": 6.58254,
+          "max_abs_error_pct_u0": 12.7273,
+          "bias_pct_u0": 1.13241,
+          "rms_fluctuation_mean_abs_error_pct_u0": 4.23852
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 42.8571,
+          "mean_abs_error_pct_u0": 14.1614,
+          "max_abs_error_pct_u0": 45.1034,
+          "bias_pct_u0": -2.29687,
+          "rms_fluctuation_mean_abs_error_pct_u0": 9.39483
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 25.0,
+          "mean_abs_error_pct_u0": 12.7939,
+          "max_abs_error_pct_u0": 21.289,
+          "bias_pct_u0": -11.2935,
+          "rms_fluctuation_mean_abs_error_pct_u0": 5.37039
+        }
+      },
+      "two_sections_within_band_pct": 66.0,
+      "peak_return_flow_x2H": -0.423718,
+      "sign_changes": {
+        "ceiling": [
+          2.627
+        ],
+        "floor": [
+          0.3,
+          2.89
+        ]
+      }
+    },
+    "realizable/fine": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 239540,
+        "iterations": 16000,
+        "solver_wall_s": 1756.1,
+        "us_per_cell_iteration": 0.4582
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 8.00849e-13,
+        "max_aspect_ratio": 5.625,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 47.3093,
+          "mean": 17.0097
+        },
+        "ceiling": {
+          "max": 32.383,
+          "mean": 26.1057
+        },
+        "walls": {
+          "max": 30.5989,
+          "mean": 13.9183
+        }
+      },
+      "mass_balance_pct": 3.52128e-05,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.452021,
+          "drift_pct": 0.00759451,
+          "half_range_pct": 0.0501879
+        },
+        "jet_x2H": {
+          "mean": 0.342805,
+          "drift_pct": 0.0217403,
+          "half_range_pct": 0.0110252
+        },
+        "floor_x1H": {
+          "mean": -0.137976,
+          "drift_pct": 0.0356483,
+          "half_range_pct": 0.00849426
+        },
+        "floor_x2H": {
+          "mean": -0.192843,
+          "drift_pct": 0.000204,
+          "half_range_pct": 0.00549928
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000506845,
+          "drift_pct": 0.0012521,
+          "half_range_pct": 0.00288471
+        },
+        "drag_floor_n": {
+          "mean": -0.000135075,
+          "drift_pct": 0.0199336,
+          "half_range_pct": 0.0162199
+        }
+      },
+      "residuals": {
+        "Ux": 3.32349e-06,
+        "Uy": 8.39698e-06,
+        "h": 0.000131392,
+        "p_rgh": 0.0120886,
+        "epsilon": 2.72541e-05,
+        "k": 4.5091e-06
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 48.0,
+          "mean_abs_error_pct_u0": 11.0184,
+          "max_abs_error_pct_u0": 24.4341,
+          "bias_pct_u0": -5.60801,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.27859
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 76.0,
+          "mean_abs_error_pct_u0": 6.65526,
+          "max_abs_error_pct_u0": 12.7935,
+          "bias_pct_u0": 1.18601,
+          "rms_fluctuation_mean_abs_error_pct_u0": 4.239
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 42.8571,
+          "mean_abs_error_pct_u0": 14.2428,
+          "max_abs_error_pct_u0": 46.796,
+          "bias_pct_u0": -2.49055,
+          "rms_fluctuation_mean_abs_error_pct_u0": 9.46259
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 28.5714,
+          "mean_abs_error_pct_u0": 12.2017,
+          "max_abs_error_pct_u0": 21.2862,
+          "bias_pct_u0": -10.6978,
+          "rms_fluctuation_mean_abs_error_pct_u0": 5.47703
+        }
+      },
+      "two_sections_within_band_pct": 62.0,
+      "peak_return_flow_x2H": -0.424044,
+      "sign_changes": {
+        "ceiling": [
+          2.617
+        ],
+        "floor": [
+          0.347,
+          2.89
+        ]
+      }
+    },
+    "k-omega-SST/coarse": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 58240,
+        "iterations": 8000,
+        "solver_wall_s": 181.0,
+        "us_per_cell_iteration": 0.3885
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 1.76642e-12,
+        "max_aspect_ratio": 23.7114,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 2.00631,
+          "mean": 0.468074
+        },
+        "ceiling": {
+          "max": 4.42053,
+          "mean": 0.951615
+        },
+        "walls": {
+          "max": 2.98554,
+          "mean": 0.714472
+        }
+      },
+      "mass_balance_pct": 0.000693027,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.397548,
+          "drift_pct": 0.0518222,
+          "half_range_pct": 0.0945068
+        },
+        "jet_x2H": {
+          "mean": 0.317463,
+          "drift_pct": 0.0567105,
+          "half_range_pct": 0.0924863
+        },
+        "floor_x1H": {
+          "mean": 0.0238342,
+          "drift_pct": 1.17001,
+          "half_range_pct": 0.47772
+        },
+        "floor_x2H": {
+          "mean": -0.182536,
+          "drift_pct": 0.0289725,
+          "half_range_pct": 0.0268221
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000480549,
+          "drift_pct": 0.000695286,
+          "half_range_pct": 0.0361011
+        },
+        "drag_floor_n": {
+          "mean": -6.36208e-05,
+          "drift_pct": 0.345393,
+          "half_range_pct": 0.143238
+        }
+      },
+      "residuals": {
+        "Ux": 5.87078e-05,
+        "Uy": 0.000153118,
+        "h": 0.000207282,
+        "p_rgh": 0.0426987,
+        "omega": 1.32422e-05,
+        "k": 0.00022586
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 16.0,
+          "mean_abs_error_pct_u0": 15.0128,
+          "max_abs_error_pct_u0": 21.9554,
+          "bias_pct_u0": -0.157322,
+          "rms_fluctuation_mean_abs_error_pct_u0": 4.6495
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 100.0,
+          "mean_abs_error_pct_u0": 4.86116,
+          "max_abs_error_pct_u0": 9.32986,
+          "bias_pct_u0": 0.692314,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.81217
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 78.5714,
+          "mean_abs_error_pct_u0": 10.6832,
+          "max_abs_error_pct_u0": 43.1627,
+          "bias_pct_u0": -4.7232,
+          "rms_fluctuation_mean_abs_error_pct_u0": 8.96183
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 50.0,
+          "mean_abs_error_pct_u0": 10.0824,
+          "max_abs_error_pct_u0": 23.4825,
+          "bias_pct_u0": 4.15427,
+          "rms_fluctuation_mean_abs_error_pct_u0": 6.52965
+        }
+      },
+      "two_sections_within_band_pct": 58.0,
+      "peak_return_flow_x2H": -0.402604,
+      "sign_changes": {
+        "ceiling": [
+          2.64
+        ],
+        "floor": [
+          0.09,
+          1.587,
+          2.88
+        ]
+      }
+    },
+    "k-omega-SST/medium": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 131040,
+        "iterations": 16000,
+        "solver_wall_s": 904.3,
+        "us_per_cell_iteration": 0.4313
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 3.03083e-12,
+        "max_aspect_ratio": 23.5802,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 1.35513,
+          "mean": 0.313993
+        },
+        "ceiling": {
+          "max": 3.56912,
+          "mean": 0.646278
+        },
+        "walls": {
+          "max": 2.1282,
+          "mean": 0.479193
+        }
+      },
+      "mass_balance_pct": 7.80569e-05,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.406531,
+          "drift_pct": 0.00512481,
+          "half_range_pct": 0.0255491
+        },
+        "jet_x2H": {
+          "mean": 0.320729,
+          "drift_pct": 0.0117588,
+          "half_range_pct": 0.0963834
+        },
+        "floor_x1H": {
+          "mean": 0.0250559,
+          "drift_pct": 0.300578,
+          "half_range_pct": 0.161493
+        },
+        "floor_x2H": {
+          "mean": -0.183788,
+          "drift_pct": 0.0143498,
+          "half_range_pct": 0.0117608
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000492547,
+          "drift_pct": 0.0023356,
+          "half_range_pct": 0.00600979
+        },
+        "drag_floor_n": {
+          "mean": -6.41501e-05,
+          "drift_pct": 0.118265,
+          "half_range_pct": 0.0504854
+        }
+      },
+      "residuals": {
+        "Ux": 1.24943e-05,
+        "Uy": 2.95542e-05,
+        "h": 4.15543e-05,
+        "p_rgh": 0.0213061,
+        "omega": 7.29167e-06,
+        "k": 4.38628e-05
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 16.0,
+          "mean_abs_error_pct_u0": 15.2822,
+          "max_abs_error_pct_u0": 22.7023,
+          "bias_pct_u0": -0.0764207,
+          "rms_fluctuation_mean_abs_error_pct_u0": 4.63576
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 100.0,
+          "mean_abs_error_pct_u0": 4.96843,
+          "max_abs_error_pct_u0": 9.48668,
+          "bias_pct_u0": 0.727819,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.91218
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 78.5714,
+          "mean_abs_error_pct_u0": 10.9047,
+          "max_abs_error_pct_u0": 42.1248,
+          "bias_pct_u0": -4.28075,
+          "rms_fluctuation_mean_abs_error_pct_u0": 9.0392
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 46.4286,
+          "mean_abs_error_pct_u0": 10.4656,
+          "max_abs_error_pct_u0": 23.7173,
+          "bias_pct_u0": 4.37436,
+          "rms_fluctuation_mean_abs_error_pct_u0": 6.53559
+        }
+      },
+      "two_sections_within_band_pct": 58.0,
+      "peak_return_flow_x2H": -0.404169,
+      "sign_changes": {
+        "ceiling": [
+          2.647
+        ],
+        "floor": [
+          0.083,
+          1.617,
+          2.883
+        ]
+      }
+    },
+    "k-omega-SST/fine": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 294480,
+        "iterations": 16000,
+        "solver_wall_s": 2482.8,
+        "us_per_cell_iteration": 0.5269
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 4.8937e-12,
+        "max_aspect_ratio": 23.4947,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 0.912367,
+          "mean": 0.20958
+        },
+        "ceiling": {
+          "max": 2.86608,
+          "mean": 0.437014
+        },
+        "walls": {
+          "max": 1.49285,
+          "mean": 0.318495
+        }
+      },
+      "mass_balance_pct": 1.89691e-05,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.410474,
+          "drift_pct": 0.0594822,
+          "half_range_pct": 0.0272283
+        },
+        "jet_x2H": {
+          "mean": 0.322984,
+          "drift_pct": 0.0657167,
+          "half_range_pct": 0.0300867
+        },
+        "floor_x1H": {
+          "mean": 0.0281918,
+          "drift_pct": 1.46134,
+          "half_range_pct": 0.659753
+        },
+        "floor_x2H": {
+          "mean": -0.18429,
+          "drift_pct": 0.0383664,
+          "half_range_pct": 0.0149086
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000502742,
+          "drift_pct": 0.000249343,
+          "half_range_pct": 0.000796233
+        },
+        "drag_floor_n": {
+          "mean": -6.23652e-05,
+          "drift_pct": 0.549638,
+          "half_range_pct": 0.257233
+        }
+      },
+      "residuals": {
+        "Ux": 3.89685e-06,
+        "Uy": 1.08345e-05,
+        "h": 2.679e-05,
+        "p_rgh": 0.00834355,
+        "omega": 2.14618e-05,
+        "k": 9.63364e-06
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 12.0,
+          "mean_abs_error_pct_u0": 15.4691,
+          "max_abs_error_pct_u0": 22.7375,
+          "bias_pct_u0": 0.216369,
+          "rms_fluctuation_mean_abs_error_pct_u0": 4.4319
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 100.0,
+          "mean_abs_error_pct_u0": 5.09084,
+          "max_abs_error_pct_u0": 9.87798,
+          "bias_pct_u0": 0.748516,
+          "rms_fluctuation_mean_abs_error_pct_u0": 4.10528
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 78.5714,
+          "mean_abs_error_pct_u0": 11.0986,
+          "max_abs_error_pct_u0": 41.9277,
+          "bias_pct_u0": -3.94884,
+          "rms_fluctuation_mean_abs_error_pct_u0": 9.09918
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 46.4286,
+          "mean_abs_error_pct_u0": 10.7931,
+          "max_abs_error_pct_u0": 26.5341,
+          "bias_pct_u0": 4.50997,
+          "rms_fluctuation_mean_abs_error_pct_u0": 6.57357
+        }
+      },
+      "two_sections_within_band_pct": 56.0,
+      "peak_return_flow_x2H": -0.404689,
+      "sign_changes": {
+        "ceiling": [
+          2.65
+        ],
+        "floor": [
+          0.07,
+          1.687,
+          2.883
+        ]
+      }
+    },
+    "Reynolds-stress/coarse": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 47784,
+        "iterations": 8000,
+        "solver_wall_s": 188.7,
+        "us_per_cell_iteration": 0.4937
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 4.30149e-13,
+        "max_aspect_ratio": 2.5,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 30.417,
+          "mean": 9.28371
+        },
+        "ceiling": {
+          "max": 31.5201,
+          "mean": 24.2664
+        },
+        "walls": {
+          "max": 47.0239,
+          "mean": 12.3701
+        }
+      },
+      "mass_balance_pct": 0.000214547,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.41269,
+          "drift_pct": 0.201452,
+          "half_range_pct": 0.0904019
+        },
+        "jet_x2H": {
+          "mean": 0.256773,
+          "drift_pct": 0.891639,
+          "half_range_pct": 0.638861
+        },
+        "floor_x1H": {
+          "mean": 0.00654842,
+          "drift_pct": 74.073,
+          "half_range_pct": 40.0971
+        },
+        "floor_x2H": {
+          "mean": -0.0964827,
+          "drift_pct": 46.5267,
+          "half_range_pct": 25.5321
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000297153,
+          "drift_pct": 0.455169,
+          "half_range_pct": 0.366155
+        },
+        "drag_floor_n": {
+          "mean": -2.7302e-05,
+          "drift_pct": 0.264303,
+          "half_range_pct": 1.58858
+        }
+      },
+      "residuals": {
+        "Ux": 2.30105e-05,
+        "Uy": 5.87405e-05,
+        "h": 5.96023e-05,
+        "p_rgh": 0.000679344,
+        "epsilon": 2.13076e-05,
+        "Rxx": 6.70803e-05,
+        "Rxy": 4.46377e-05,
+        "Ryy": 5.28606e-05,
+        "Rzz": 5.011e-05
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 24.0,
+          "mean_abs_error_pct_u0": 12.2624,
+          "max_abs_error_pct_u0": 19.755,
+          "bias_pct_u0": -0.370177,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.30314
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 92.0,
+          "mean_abs_error_pct_u0": 4.92197,
+          "max_abs_error_pct_u0": 19.7641,
+          "bias_pct_u0": 0.106531,
+          "rms_fluctuation_mean_abs_error_pct_u0": 5.15953
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 57.1429,
+          "mean_abs_error_pct_u0": 16.1318,
+          "max_abs_error_pct_u0": 51.6417,
+          "bias_pct_u0": -12.1536,
+          "rms_fluctuation_mean_abs_error_pct_u0": 7.04814
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 67.8571,
+          "mean_abs_error_pct_u0": 8.50475,
+          "max_abs_error_pct_u0": 32.5194,
+          "bias_pct_u0": 5.16601,
+          "rms_fluctuation_mean_abs_error_pct_u0": 6.51742
+        }
+      },
+      "two_sections_within_band_pct": 58.0,
+      "peak_return_flow_x2H": -0.319279,
+      "sign_changes": {
+        "ceiling": [
+          2.503
+        ],
+        "floor": [
+          0.017,
+          0.203,
+          0.903,
+          1.917,
+          2.833
+        ]
+      }
+    },
+    "Reynolds-stress/medium": {
+      "manifest": {
+        "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+        "openfoam": "v2606",
+        "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+        "solver": "buoyantSimpleFoam",
+        "ranks": 6,
+        "decomposition": {
+          "method": "hierarchical",
+          "n": [
+            6,
+            1,
+            1
+          ]
+        },
+        "cells": 106774,
+        "iterations": 16000,
+        "solver_wall_s": 931.4,
+        "us_per_cell_iteration": 0.5452
+      },
+      "temperature_range_k": [
+        293.15,
+        293.15
+      ],
+      "mesh": {
+        "max_non_orthogonality_deg": 0.0,
+        "max_skewness": 4.30149e-13,
+        "max_aspect_ratio": 3.75,
+        "mesh_ok": true
+      },
+      "y_plus": {
+        "floor": {
+          "max": 30.899,
+          "mean": 9.25462
+        },
+        "ceiling": {
+          "max": 31.761,
+          "mean": 24.1894
+        },
+        "walls": {
+          "max": 52.9474,
+          "mean": 12.4857
+        }
+      },
+      "mass_balance_pct": 5.22196e-05,
+      "settling": {
+        "jet_x1H": {
+          "mean": 0.407029,
+          "drift_pct": 0.146192,
+          "half_range_pct": 0.0655248
+        },
+        "jet_x2H": {
+          "mean": 0.257537,
+          "drift_pct": 0.400849,
+          "half_range_pct": 0.254175
+        },
+        "floor_x1H": {
+          "mean": 0.00870297,
+          "drift_pct": 24.4583,
+          "half_range_pct": 13.7982
+        },
+        "floor_x2H": {
+          "mean": -0.0790659,
+          "drift_pct": 51.6985,
+          "half_range_pct": 23.8596
+        },
+        "drag_ceiling_n": {
+          "mean": 0.000286696,
+          "drift_pct": 0.138748,
+          "half_range_pct": 0.116947
+        },
+        "drag_floor_n": {
+          "mean": -2.55922e-05,
+          "drift_pct": 0.667164,
+          "half_range_pct": 0.209448
+        }
+      },
+      "residuals": {
+        "Ux": 1.75651e-05,
+        "Uy": 4.38251e-05,
+        "h": 4.44925e-05,
+        "p_rgh": 0.000390959,
+        "epsilon": 1.63528e-05,
+        "Rxx": 4.97488e-05,
+        "Rxy": 3.91892e-05,
+        "Ryy": 3.61527e-05,
+        "Rzz": 3.581e-05
+      },
+      "lines": {
+        "x=H": {
+          "points": 25,
+          "within_band_pct": 24.0,
+          "mean_abs_error_pct_u0": 12.5479,
+          "max_abs_error_pct_u0": 19.7247,
+          "bias_pct_u0": -0.119437,
+          "rms_fluctuation_mean_abs_error_pct_u0": 3.34103
+        },
+        "x=2H": {
+          "points": 25,
+          "within_band_pct": 92.0,
+          "mean_abs_error_pct_u0": 4.93647,
+          "max_abs_error_pct_u0": 20.6733,
+          "bias_pct_u0": 0.054136,
+          "rms_fluctuation_mean_abs_error_pct_u0": 4.89703
+        },
+        "ceiling": {
+          "points": 28,
+          "within_band_pct": 57.1429,
+          "mean_abs_error_pct_u0": 16.3091,
+          "max_abs_error_pct_u0": 51.7335,
+          "bias_pct_u0": -12.126,
+          "rms_fluctuation_mean_abs_error_pct_u0": 7.03233
+        },
+        "floor": {
+          "points": 28,
+          "within_band_pct": 71.4286,
+          "mean_abs_error_pct_u0": 8.5298,
+          "max_abs_error_pct_u0": 32.3989,
+          "bias_pct_u0": 5.51192,
+          "rms_fluctuation_mean_abs_error_pct_u0": 6.37518
+        }
+      },
+      "two_sections_within_band_pct": 58.0,
+      "peak_return_flow_x2H": -0.315018,
+      "sign_changes": {
+        "ceiling": [
+          2.507
+        ],
+        "floor": [
+          0.013,
+          0.24,
+          0.803,
+          1.913,
+          2.833
+        ]
+      }
+    }
+  },
+  "grid_study": {
+    "k-epsilon": {
+      "jet_x2H": {
+        "values_fine_to_coarse": [
+          0.295097,
+          0.294967,
+          0.295313
+        ],
+        "spread_pct": 0.117334,
+        "observed_order": 2.44045,
+        "extrapolated": 0.295174,
+        "gci_fine_pct": 0.0326795,
+        "status": "oscillatory",
+        "uncertainty_pct": 0.352002,
+        "uncertainty_basis": "3 x spread of the three grids"
+      },
+      "floor_x2H": {
+        "values_fine_to_coarse": [
+          -0.158788,
+          -0.158277,
+          -0.15782
+        ],
+        "spread_pct": 0.609856,
+        "status": "no order: no positive observed order for these spacings",
+        "uncertainty_pct": 1.82957,
+        "uncertainty_basis": "3 x spread of the three grids"
+      },
+      "drag_ceiling": {
+        "values_fine_to_coarse": [
+          0.000493252,
+          0.000492322,
+          0.00049013
+        ],
+        "spread_pct": 0.632992,
+        "observed_order": 2.13957,
+        "extrapolated": 0.00049393,
+        "gci_fine_pct": 0.171641,
+        "status": "monotone",
+        "uncertainty_pct": 0.189604,
+        "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+      },
+      "drag_floor": {
+        "values_fine_to_coarse": [
+          -9.68672e-05,
+          -9.6837e-05,
+          -9.63105e-05
+        ],
+        "spread_pct": 0.574728,
+        "observed_order": 7.11399,
+        "extrapolated": -9.6869e-05,
+        "gci_fine_pct": 0.002331,
+        "status": "monotone",
+        "uncertainty_pct": 0.0313236,
+        "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+      }
+    },
+    "realizable": {
+      "jet_x2H": {
+        "values_fine_to_coarse": [
+          0.342805,
+          0.34243,
+          0.342419
+        ],
+        "spread_pct": 0.112459,
+        "status": "no order: no positive observed order for these spacings",
+        "uncertainty_pct": 0.337378,
+        "uncertainty_basis": "3 x spread of the three grids"
+      },
+      "floor_x2H": {
+        "values_fine_to_coarse": [
+          -0.192843,
+          -0.192343,
+          -0.192308
+        ],
+        "spread_pct": 0.277797,
+        "status": "no order: no positive observed order for these spacings",
+        "uncertainty_pct": 0.833391,
+        "uncertainty_basis": "3 x spread of the three grids"
+      },
+      "drag_ceiling": {
+        "values_fine_to_coarse": [
+          0.000506845,
+          0.000505474,
+          0.000502475
+        ],
+        "spread_pct": 0.862254,
+        "observed_order": 1.95623,
+        "extrapolated": 0.000507983,
+        "gci_fine_pct": 0.28074,
+        "status": "monotone",
+        "uncertainty_pct": 0.28074,
+        "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+      },
+      "drag_floor": {
+        "values_fine_to_coarse": [
+          -0.000135075,
+          -0.000135766,
+          -0.000135939
+        ],
+        "spread_pct": 0.639401,
+        "status": "no order: no positive observed order for these spacings",
+        "uncertainty_pct": 1.9182,
+        "uncertainty_basis": "3 x spread of the three grids"
+      }
+    },
+    "k-omega-SST": {
+      "jet_x2H": {
+        "values_fine_to_coarse": [
+          0.322984,
+          0.320729,
+          0.317463
+        ],
+        "spread_pct": 1.70923,
+        "observed_order": 0.911614,
+        "extrapolated": 0.328033,
+        "gci_fine_pct": 1.95437,
+        "status": "monotone",
+        "uncertainty_pct": 1.95437,
+        "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+      },
+      "floor_x2H": {
+        "values_fine_to_coarse": [
+          -0.18429,
+          -0.183788,
+          -0.182536
+        ],
+        "spread_pct": 0.951762,
+        "observed_order": 2.25378,
+        "extrapolated": -0.184627,
+        "gci_fine_pct": 0.228317,
+        "status": "monotone",
+        "uncertainty_pct": 0.272831,
+        "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+      },
+      "drag_ceiling": {
+        "values_fine_to_coarse": [
+          0.000502742,
+          0.000492547,
+          0.000480549
+        ],
+        "spread_pct": 4.41442,
+        "observed_order": 0.398102,
+        "extrapolated": 0.000561038,
+        "gci_fine_pct": 14.4945,
+        "status": "monotone",
+        "uncertainty_pct": 14.4945,
+        "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+      },
+      "drag_floor": {
+        "values_fine_to_coarse": [
+          -6.23652e-05,
+          -6.41501e-05,
+          -6.36208e-05
+        ],
+        "spread_pct": 2.86205,
+        "observed_order": 3.0062,
+        "extrapolated": -6.16143e-05,
+        "gci_fine_pct": 1.5049,
+        "status": "oscillatory",
+        "uncertainty_pct": 8.58616,
+        "uncertainty_basis": "3 x spread of the three grids"
+      }
+    }
+  },
+  "pass_criteria": {
+    "band_of_supply_velocity_pct": 10.0,
+    "share_of_points_pct": 80.0,
+    "mass_balance_pct": 0.5
+  }
+}

@@ -2,7 +2,8 @@
 
 ## CFD rerun rules
 
-Keep the newest [OpenCFD release](https://www.openfoam.com/download/release-history)
+Resistance studies use the pinned rerun procedure below. For other runs,
+keep the newest [OpenCFD release](https://www.openfoam.com/download/release-history)
 on each execution host. At run time, an explicit `OPENFOAM_VERSION` selects
 `NNNN`, `vNNNN` or `openfoamNNNN`. Otherwise the runner uses the highest
 four-digit `openfoamNNNN` directory with a readable `etc/bashrc` under
@@ -32,6 +33,10 @@ combining sweeps. Never assign the collecting host's version to earlier data.
 Use a fresh work directory for a new release. Recheck mesh quality, force
 coefficients and wall treatment before comparing results across releases.
 See the [compatibility review and inventory](../../docs/domains/openfoam/release-audit.md).
+
+## Rerun rules: one script per run
+
+New resistance studies use `rerun_case.sh` (with `rerun_extract.py`) only. It copies a case template, pins the OpenFOAM version, writes only the final time, adds residuals, y+ and named probes and snapshots, runs `Allrun`, extracts a manifest and results, and deletes the scratch case. The rules and sizing are in [docs/domains/cfd/rerun-rules.md](../../docs/domains/cfd/rerun-rules.md). `restore_case.sh` rebuilds an archived run and compares it with its index row ([study archive](../../docs/domains/cfd/study-archive.md)). The lane, chain, poller and mesh-store scripts below are kept for existing campaigns and are not used by new studies.
 
 ## Ship-hydrodynamics ladder, step 1
 

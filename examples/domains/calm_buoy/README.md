@@ -44,8 +44,8 @@ python scripts/generate_calm_buoy_project.py \
 
 ## Documentation
 
-- **Quick Start:** `docs/CALM_BUOY_QUICK_START.md`
-- **Complete Guide:** `docs/CALM_BUOY_PROJECT_WORKFLOW.md`
+- **Quick Start:** `docs/domains/mooring/CALM_BUOY_QUICK_START.md`
+- **Complete Guide:** `docs/domains/mooring/CALM_BUOY_PROJECT_WORKFLOW.md`
 - **Template Reference:** `templates/calm_buoy/project_template.yml`
 
 ## Related Modules

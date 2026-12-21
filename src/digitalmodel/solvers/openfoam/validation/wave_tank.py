@@ -77,7 +77,10 @@ ABSORPTION_REFERENCE = (
 def dispersion_wavenumber(period: float, depth: float) -> float:
     """Wavenumber k from the linear dispersion relation.
 
-    Solves ``omega^2 = g k tanh(k d)`` by fixed-point iteration.
+    Solves ``omega^2 = g k tanh(k d)`` by Newton iteration with
+    g = ``GRAVITY`` = 9.81 m/s2, the gravity written to the OpenFOAM case
+    (``constant/g``). Standard gravity 9.80665 m/s2 gives a k about 3.4e-4
+    larger in deep water.
 
     Args:
         period: Wave period T (s, > 0).

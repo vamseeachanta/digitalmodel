@@ -65,6 +65,8 @@ def test_setup_routed_codes_keep_unit_factor(code, pipe_flag):
 UNROUTED_CODE = "DNV-OS-F101-2013"
 UNROUTED_MESSAGE = f"no temperature de-rating route for Code {UNROUTED_CODE!r}"
 INVALID_CODES = [
+    ("ASME Section VIII", "no temperature de-rating route for Code 'ASME Section VIII'"),
+    ("API 579-1/ASME FFS-1", "no temperature de-rating route for Code 'API 579-1/ASME FFS-1'"),
     (UNROUTED_CODE, UNROUTED_MESSAGE),
     (None, "Code None must be a string"),
     (["ASME"], "Code ['ASME'] must be a string"),

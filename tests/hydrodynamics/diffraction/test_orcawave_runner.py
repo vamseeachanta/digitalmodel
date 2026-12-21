@@ -894,12 +894,10 @@ def test_run_orcawave_dry_run_resolves_thread_count_into_config(
 
 
 class TestAuxiliaryMeshPreflight:
-    """_validate_mesh_references must cover damping-lid / control-surface /
-    free-surface-zone meshes, not just body meshes: packaging silently skips
-    missing source files, so the pre-flight is the only guard against
-    shipping a package with dangling auxiliary references."""
+    """A missing damping-lid, control-surface or free-surface-zone mesh stops
+    the packaging, as a missing body mesh does (D2-24)."""
 
-    def test_missing_damping_lid_mesh_warns(self, ship_raos_spec_path, tmp_path):
+    def test_missing_damping_lid_mesh_is_refused(self, ship_raos_spec_path, tmp_path):
         from digitalmodel.hydrodynamics.diffraction.input_schemas import (
             DampingLidSpec,
         )
@@ -910,12 +908,10 @@ class TestAuxiliaryMeshPreflight:
         )
         config = RunConfig(output_dir=tmp_path, dry_run=True, copy_mesh_files=True)
         runner = OrcaWaveRunner(config)
-        result = runner.prepare(spec, spec_path=ship_raos_spec_path)
-        assert result.error_message is not None
-        assert "Damping lid mesh" in result.error_message
-        assert "lid_missing.gdf" in result.error_message
+        with pytest.raises(FileNotFoundError, match="Damping lid mesh.*lid_missing.gdf"):
+            runner.prepare(spec, spec_path=ship_raos_spec_path)
 
-    def test_missing_control_surface_mesh_warns(
+    def test_missing_control_surface_mesh_is_refused(
         self, ship_raos_spec_path, tmp_path
     ):
         from digitalmodel.hydrodynamics.diffraction.input_schemas import (
@@ -928,10 +924,8 @@ class TestAuxiliaryMeshPreflight:
         )
         config = RunConfig(output_dir=tmp_path, dry_run=True, copy_mesh_files=True)
         runner = OrcaWaveRunner(config)
-        result = runner.prepare(spec, spec_path=ship_raos_spec_path)
-        assert result.error_message is not None
-        assert "control surface mesh" in result.error_message
-        assert "cs_missing.gdf" in result.error_message
+        with pytest.raises(FileNotFoundError, match="control surface mesh.*cs_missing.gdf"):
+            runner.prepare(spec, spec_path=ship_raos_spec_path)
 
     def test_all_meshes_present_no_warning(self, ship_raos_spec_path, tmp_path):
         spec = _load_spec(ship_raos_spec_path)

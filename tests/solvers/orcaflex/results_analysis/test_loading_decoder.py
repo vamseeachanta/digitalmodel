@@ -138,9 +138,11 @@ class TestExtractEnvironmentalConditions:
 
     def test_direction_extraction_multiple(self, decoder):
         env = decoder._extract_environmental_conditions("180deg 270deg 90deg")
-        assert env.wave_direction == pytest.approx(180.0)
-        assert env.wind_direction == pytest.approx(270.0)
-        assert env.current_direction == pytest.approx(90.0)
+        # No heading is named, so none is assigned (#4958)
+        assert env.wave_direction is None
+        assert env.wind_direction is None
+        assert env.current_direction is None
+        assert env.unassigned_directions == [180.0, 270.0, 90.0]
 
     def test_empty_string_returns_all_none(self, decoder):
         env = decoder._extract_environmental_conditions("")
@@ -246,10 +248,10 @@ class TestDecodeFromData:
         result = decoder.decode_from_data(df)
         assert result.volume_condition == VolumeCondition.FULL_125
 
-    def test_default_phase_is_connected(self, decoder):
+    def test_phase_is_unknown_without_evidence(self, decoder):
         df = pd.DataFrame({"x": [1]})
         result = decoder.decode_from_data(df)
-        assert result.loading_phase == LoadingPhase.CONNECTED
+        assert result.loading_phase == LoadingPhase.UNKNOWN
 
     def test_source_is_data(self, decoder):
         df = pd.DataFrame({"x": [1]})

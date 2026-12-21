@@ -9,6 +9,12 @@ from typing import List, Dict, Optional, Tuple
 from enum import Enum
 import numpy as np
 
+from digitalmodel.viv_lock_in_bands import (
+    CF_LOCK_IN_VR_HIGH_MASS_RATIO,
+    CF_LOCK_IN_VR_LOW_MASS_RATIO,
+    IL_LOCK_IN_VR,
+)
+
 
 class BoundaryCondition(Enum):
     """Boundary conditions for beam vibration."""
@@ -127,7 +133,8 @@ class CurrentProfile:
     surface_velocity: float          # m/s
     reference_depth: float = 0.0     # m (surface)
 
-    # For power law: V(z) = V_surface * (z / z_ref)^exponent
+    # For power law: V(z) = V_surface * (z / z_ref)^exponent for z > 0 and
+    # V(0) = V_surface; z_ref = reference_depth, or 1 m when it is 0.
     power_exponent: float = 0.143    # Typical 1/7th power law
 
     # For linear: V(z) = V_surface + gradient * z
@@ -136,6 +143,17 @@ class CurrentProfile:
     # For custom profile
     depths: Optional[List[float]] = None       # m (positive down)
     velocities: Optional[List[float]] = None   # m/s
+
+    def power_law_reference_depth(self) -> float:
+        """Depth z_ref at which the power law returns ``surface_velocity`` (m).
+
+        A positive ``reference_depth`` is used as given, so V(z_ref) = V_surface
+        (#4274 item 20). The default 0.0 keeps the earlier convention z_ref = 1 m.
+        """
+        z_ref = self.reference_depth
+        if not np.isfinite(z_ref) or z_ref < 0:
+            raise ValueError("reference_depth must be finite and nonnegative")
+        return float(z_ref) if z_ref > 0 else 1.0
 
     def velocity_at_depth(self, depth: float) -> float:
         """
@@ -153,9 +171,7 @@ class CurrentProfile:
         elif self.profile_type == CurrentProfileType.POWER_LAW:
             if depth <= 0:
                 return self.surface_velocity
-            # V(z) = V_surface * (z/z_ref)^n, typically z_ref = 1m
-            z_ref = max(self.reference_depth, 1.0)
-            return self.surface_velocity * (depth / z_ref) ** self.power_exponent
+            return self.surface_velocity * (depth / self.power_law_reference_depth()) ** self.power_exponent
 
         elif self.profile_type == CurrentProfileType.LINEAR:
             return self.surface_velocity + self.velocity_gradient * depth
@@ -294,10 +310,14 @@ STROUHAL_NUMBERS = {
     'helical_strake': 0.16,
 }
 
-# Reduced velocity ranges for lock-in (DNV-RP-C205)
+# Reduced velocity ranges for lock-in. The cross-flow and in-line bands are the shared
+# definitions in ``digitalmodel.viv_lock_in_bands`` (#5287): cross-flow is the DNV-RP-C205
+# (October 2010) Sec. 9.1.7 low mass ratio band, 3 to 16, for submerged members. The
+# wind exposed band, 4 to 8, is ``cross_flow_high_mass_ratio``.
 LOCK_IN_RANGES = {
-    'cross_flow': (4.0, 8.0),      # Cross-flow VIV
-    'in_line': (1.0, 3.5),          # In-line VIV
+    'cross_flow': CF_LOCK_IN_VR_LOW_MASS_RATIO,                 # Cross-flow VIV, submerged
+    'cross_flow_high_mass_ratio': CF_LOCK_IN_VR_HIGH_MASS_RATIO,  # Cross-flow VIV, wind exposed
+    'in_line': IL_LOCK_IN_VR,                                    # In-line VIV
     'critical': (5.0, 7.0),         # Most critical range
 }
 

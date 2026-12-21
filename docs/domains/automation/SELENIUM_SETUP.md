@@ -11,7 +11,7 @@ The web scraping framework now includes Selenium WebDriver support for scraping 
 ## What Was Implemented
 
 ### 1. DynamicScraper Class
-**Location:** `src/data_procurement/scrapers/dynamic_scraper.py`
+**Location:** `src/digitalmodel/data_systems/data_scraping/scrapers/dynamic_scraper.py`
 
 **Features:**
 - ✅ Headless Chrome automation

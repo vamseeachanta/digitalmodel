@@ -1,11 +1,46 @@
 {
-  "_description": "Rigid jumper catalog for GTM demos 1 (freespan/VIV) and 5 (installation analysis). All jumpers are 8in (219.1mm OD) API 5L X65 with 18.26mm wall thickness and 3mm FBE anti-corrosion coating. Mass values calculated from first principles.",
-  "_version": "1.0",
+  "_description": "GTM demos 1 and 5 use the 8in X65 screening series in common_properties and jumpers. Demo 5 also has separate 10.75in OD OrcaFlex installation references.",
+  "_version": "1.1",
   "_references": [
     "API 5L (46th Ed, 2018) - Line Pipe",
     "DNV-RP-F105 (2006) - Free Spanning Pipelines",
     "DNV-RP-H103 (2011) - Modelling and Analysis of Marine Operations"
   ],
+  "orcaflex_reference": {
+    "inputs": "../inputs/rigid_jumpers.yml",
+    "phases": ["SZ", "DZ_AHCoff"],
+    "water_depth_m": 1996,
+    "routes": {
+      "manifold_to_plet": {"length_m": 71.6416, "sections": 25},
+      "plet_to_plem": {"length_m": 74.9894, "sections": 21}
+    },
+    "common_properties": {
+      "od_mm": 273.05,
+      "od_m": 0.27305,
+      "id_mm": 182.12,
+      "id_m": 0.18212,
+      "wt_mm": 45.465,
+      "wt_m": 0.045465,
+      "smys_mpa": 360,
+      "smys_pa": 360000000,
+      "youngs_modulus_pa": 212000000000,
+      "poissons_ratio": 0.293,
+      "steel_density_kg_m3": 7850,
+      "coating_layers": {
+        "10.75\"Jumper_wCoat": [
+          {"thickness_m": 0.0762, "density_kg_m3": 978.73}
+        ],
+        "Insulation+Buoyancy": [
+          {"thickness_m": 0.0762, "density_kg_m3": 979},
+          {"thickness_m": 0.343, "density_kg_m3": 694.3}
+        ],
+        "Insulation+Strakes": [
+          {"thickness_m": 0.0762, "density_kg_m3": 979},
+          {"thickness_m": 0.005, "density_kg_m3": 1128}
+        ]
+      }
+    }
+  },
   "common_properties": {
     "nominal_size": "8in",
     "od_mm": 219.1,

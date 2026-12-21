@@ -25,7 +25,7 @@ from digitalmodel.infrastructure.base_solvers.hydrodynamics.cathodic_protection 
     CathodicProtection,
 )
 
-STEEL_RHO = 1.7e-7  # ohm m, the solver's fixed steel resistivity
+STEEL_RHO = 1.7e-7  # ohm m, supplied as pipeline.resistivity_ohm_m (#4276 item 30)
 D = 0.3239
 T = 0.0159
 TARGET_LA = 422.2
@@ -38,7 +38,8 @@ def _coating_rho_for(la):
 
 def _attenuation(anode_potential_V, spacing_m=100.0, **extra):
     inputs = {
-        "coating": {"resistance_ohm_m2": _coating_rho_for(TARGET_LA)},
+        "coating": {"resistivity_ohm_m": _coating_rho_for(TARGET_LA)},
+        "pipeline": {"resistivity_ohm_m": STEEL_RHO},
         "environment": {
             "free_corrosion_potential_V": -0.630,
             "anode_potential_V": anode_potential_V,

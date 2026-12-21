@@ -1,17 +1,8 @@
 # data_manager
 
-> Part of `digitalmodel.data_systems`
+> `digitalmodel.data_systems.data_manager`
 
-## Overview
+Data management modules for configuration and data handling.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.data_systems.data_manager import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/data_systems/data_manager](../../../../src/digitalmodel/data_systems/data_manager/)
+- [Knowledge pack](../../../../src/digitalmodel/data_systems/data_manager/docs/agent-pack.md): scope, inputs, methods, limits and tests

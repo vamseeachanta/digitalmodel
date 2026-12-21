@@ -11,6 +11,9 @@ approval or a class-rule assessment.
 | --- | --- | --- |
 | 1 | 2026-10-21 | Record missing-data behavior and oscillator answers for #2597. |
 | 2 | 2026-10-21 | Align direct and aggregate validation, require curve coverage and identify the limited stability scope. |
+| 3 | 2026-12-18 | Add the IS Code 2008 Part A 2.3 weather criterion row for #4926. |
+| 4 | 2026-12-19 | Apply the downflooding limit and check levers at or above 30 degrees for #199. |
+| 5 | 2026-12-19 | Require the downflooding angle, or the reason it does not limit, for a Part A 2.2 pass (#2597). |
 
 ## Input contract
 
@@ -27,13 +30,31 @@ The block coefficient requires `0 < cb <= 1`; displacement is positive and
 the supplied section modulus is nonnegative. Caller-supplied ratio bounds are
 finite, positive and ordered.
 
-GZ angles start at zero and cover at least 40 degrees. A truncated interval
-returns `NOT_EVALUATED` without criterion results. The interface does not take a
-downflooding angle and cannot evaluate an alternative integration endpoint.
+For [IS Code 2008 Part A §2.2](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267%2885%29.pdf#page=12),
+GZ angles start at zero and cover 30 degrees and the lesser of 40 degrees
+and the downflooding angle. A truncated interval returns `NOT_EVALUATED`
+without criterion results. The direct call `check_imo_intact` takes
+`downflooding_angle_deg`, or `downflooding_not_limiting` with the reason no
+opening limits the curve. Without either, a curve that meets the criteria is
+`NOT_EVALUATED` and a curve that fails one stays `FAIL`. The aggregate uses the
+angle from `imo_weather`, which the weather screen also requires.
+
+Example: GZ of 0, 0.36 and 0.40 m at 0, 30 and 40 degrees with GM 0.6 m. The
+area from 30 to 40 degrees is 0.38 × 10° = 0.0663 m·rad, above the 0.030 m·rad
+minimum. An opening that floods at 32 degrees leaves 0.364 × 2° = 0.0127 m·rad,
+which fails. Before revision 5 the call without the angle returned `PASS`.
+
+The screen interpolates GZ linearly at the integration limits. For §2.2.2
+it reports GZ at 30 degrees when that value reaches 0.20 m. Otherwise it
+reports the largest available lever from 30 degrees through downflooding
+or the end of the table. The criterion label gives the angle used.
+Downflooding at or below 30 degrees leaves zero area for the final
+interval, below the §2.2.1 minimum of 0.030 m·rad.
 
 | Check | Required input keys |
 | --- | --- |
-| Intact stability, Part A 2.2 only | `angles_deg`, `gz_m`, `gm_m` |
+| Intact stability, Part A 2.2 | `angles_deg`, `gz_m`, `gm_m`, `imo_weather.downflooding_angle_deg` |
+| Weather criterion, Part A 2.3 | `angles_deg`, `gz_m`, `gm_m`, `lwl_m`, `beam_m`, `draft_m`, `displacement_tonnes`, `cb`, `imo_weather` |
 | Freeboard | `freeboard_m`, `lwl_m` |
 | Beam/draft | `beam_m`, `draft_m` |
 | Length/beam | `lwl_m`, `beam_m` |
@@ -50,10 +71,19 @@ or invalid rows. Their sum with `passed` equals `total`. Consumers that used
 `not row['pass']` to count failures can now distinguish unknown evidence.
 An empty input produces only unevaluated rows.
 
-The stability row and aggregate name identify the Part A 2.2 scope. The Part A
-2.3 severe wind and rolling criterion is not evaluated. A passing aggregate
-therefore denotes these preliminary screens only; it does not establish full
-intact-stability compliance.
+The stability rows and aggregate name identify the Part A 2.2 and 2.3 scope.
+`imo_weather` is a mapping with `windage_area_m2` (A), `windage_lever_m` (Z),
+`kg_m`, `deck_edge_immersion_deg`, `downflooding_angle_deg`, `bilge`
+(`"round"` or `"sharp"`) and, for a round bilge, `bilge_keel_area_m2` (0 when
+there are no bilge or bar keels). `roll_period_s` is optional; without it the
+Part A 2.3.4 estimate `T = 2CB/sqrt(GM)` is used. `wind_pressure_pa` defaults to
+504 N/m2; another value requires `wind_pressure_basis`. A missing mapping, an
+unknown key or any missing value leaves the row `NOT_EVALUATED`. The weather
+row returns its levers, table factors, angles and areas a and b under `values`,
+and the phi0 and b >= a rows under `checks`
+(`naval_architecture/imo_weather_criterion.py`). A passing aggregate denotes
+these preliminary screens only; it does not establish full intact-stability
+compliance (Part B and ship-type criteria are not screened).
 
 ## Worked example: partial compliance input
 
@@ -71,7 +101,7 @@ The legacy draft/depth bound remains an unqualified screening assumption.
 >>> (report['status'], report['overall_pass'])
 ('NOT_EVALUATED', False)
 >>> (report['total'], report['passed'], report['failed'], report['not_evaluated'])
-(9, 1, 0, 8)
+(10, 1, 0, 9)
 >>> run_compliance_checks({})['status']
 'NOT_EVALUATED'
 

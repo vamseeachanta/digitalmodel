@@ -1,5 +1,9 @@
 # Parachute methods
 
+The [deployment calculation](docs/deployment.md) follows opening drag through
+the arm and both branches of the 3D frame. It reports the four body reactions,
+signed actions at every member end, stress ratios and connection checks.
+
 The [module analysis](../../../../docs/reports/modules/parachute/index.html)
 inventories the existing drag, geometry, linear frame solver and member-check
 interfaces. It includes synthetic drag and elastic cantilever calculations,

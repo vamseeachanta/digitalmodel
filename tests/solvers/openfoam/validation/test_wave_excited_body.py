@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from dataclasses import replace
 
 import pytest
 
@@ -38,7 +39,25 @@ from digitalmodel.solvers.openfoam.validation import (
     response_period,
 )
 
+from digitalmodel.solvers.openfoam.validation.wave_excited_body import (
+    absorption_status,
+)
+from digitalmodel.solvers.openfoam.validation.wave_tank import (
+    GRAVITY,
+)
+
 from .conftest import solver_capable
+
+
+def _acknowledged(cfg: WaveExcitedBodyConfig | None = None) -> WaveExcitedBodyConfig:
+    """The verified #1302 configuration with the #2043 acknowledgement."""
+    return replace(cfg or WaveExcitedBodyConfig(),
+                   accept_absorption_outside_shallow_water=True)
+
+
+def _period_for_kh(q: float, depth: float) -> float:
+    """Hand inverse of omega^2 = g k tanh(kh): T = 2*pi*sqrt(h/(g q tanh q))."""
+    return 2.0 * math.pi * math.sqrt(depth / (GRAVITY * q * math.tanh(q)))
 
 
 # --------------------------------------------------------------------------- #
@@ -206,7 +225,8 @@ def test_validation_case_registered() -> None:
 
 
 def test_build_produces_two_mesh_overset_case(tmp_path) -> None:
-    root = build_wave_excited_body_case(WaveExcitedBodyConfig(), parent_dir=tmp_path)
+    with pytest.warns(UserWarning, match="outside kh < pi/10"):
+        root = build_wave_excited_body_case(_acknowledged(), parent_dir=tmp_path)
     bg, body = root / "background", root / "body"
     for case in (bg, body):
         for sub in ("system", "constant", "0"):
@@ -240,13 +260,113 @@ def test_build_produces_two_mesh_overset_case(tmp_path) -> None:
 
 
 def test_build_stamps_provenance_with_citations(tmp_path) -> None:
-    root = build_wave_excited_body_case(WaveExcitedBodyConfig(), parent_dir=tmp_path)
+    with pytest.warns(UserWarning):
+        root = build_wave_excited_body_case(_acknowledged(), parent_dir=tmp_path)
     prov = json.loads((root / "provenance.json").read_text())
     assert prov["issue"] == "#1302"
     assert any("overInterDyMFoam" in c for c in prov["citations"])
     assert any("Newman" in c for c in prov["citations"])
     assert prov["wave"]["lambda_over_beam"] > 20.0
     assert prov["body"]["draft_m"] == pytest.approx(0.1, rel=1e-6)
+
+
+# --------------------------------------------------------------------------- #
+#  Outlet absorption range (#2043) — always run                               #
+# --------------------------------------------------------------------------- #
+
+
+def test_default_config_kh_is_outside_shallow_water_range() -> None:
+    """Hand check: T = 3 s, d = 0.4 m. Newton on omega^2 = g k tanh(kd)
+    gives kd = 0.43594; Higuera (2018) Table 1 limit pi/10 = 0.31416."""
+    status = absorption_status(WaveExcitedBodyConfig())
+    assert status["kh"] == pytest.approx(0.435944, rel=1e-5)
+    omega = 2.0 * math.pi / 3.0
+    k = status["kh"] / 0.4
+    assert GRAVITY * k * math.tanh(status["kh"]) == pytest.approx(omega**2, rel=1e-12)
+    assert status["kh_limit"] == pytest.approx(math.pi / 10.0)
+    assert status["valid"] is False
+    assert status["regime"] == "outside_shallow_water"
+    assert status["accepted_outside_range"] is False
+
+
+def test_build_refuses_default_absorber_before_writing(tmp_path) -> None:
+    with pytest.raises(ValueError, match=r"kh < pi/10.*kh=0\.43594"):
+        build_wave_excited_body_case(WaveExcitedBodyConfig(), parent_dir=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_build_refuses_still_water_decay_variant(tmp_path) -> None:
+    """The still-water decay case writes the same outlet absorber."""
+    from digitalmodel.solvers.openfoam.validation.wave_excited_body_decay import (
+        build_decay_config,
+    )
+
+    with pytest.raises(ValueError, match="shallowWaterAbsorption"):
+        build_wave_excited_body_case(build_decay_config(), parent_dir=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_build_refuses_rao_sweep_point(tmp_path) -> None:
+    from digitalmodel.solvers.openfoam.validation.wave_excited_body_rao import (
+        build_sweep_config,
+    )
+
+    with pytest.raises(ValueError, match="shallowWaterAbsorption"):
+        build_wave_excited_body_case(build_sweep_config(1.0), parent_dir=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_acknowledged_build_records_regime_in_provenance(tmp_path) -> None:
+    with pytest.warns(UserWarning, match="not qualified"):
+        root = build_wave_excited_body_case(_acknowledged(), parent_dir=tmp_path)
+    prov = json.loads((root / "provenance.json").read_text())
+    absorption = prov["absorption"]
+    assert absorption["model"] == "shallowWaterAbsorption"
+    assert absorption["kh"] == pytest.approx(0.435944, rel=1e-5)
+    assert absorption["valid"] is False
+    assert absorption["accepted_outside_range"] is True
+    assert "1810.03492" in absorption["reference"]
+    assert any("1810.03492" in c for c in prov["citations"])
+    waveprops = (root / "background" / "constant" / "waveProperties").read_text()
+    assert "shallowWaterAbsorption" in waveprops
+
+
+@pytest.mark.parametrize("q", [math.pi / 20.0, 0.3141])
+def test_build_accepts_shallow_water_without_acknowledgement(tmp_path, q, recwarn) -> None:
+    """Synthetic shallow inputs (kh = pi/20 and kh = 0.3141 < pi/10 = 0.314159)
+    test file generation only, not solver performance. Rounding the period
+    to six significant digits moves kh by about 1e-6 relative, well inside
+    the 1.9e-4 relative margin of the 0.3141 case."""
+    depth = 0.4
+    cfg = WaveExcitedBodyConfig(wave_period=_period_for_kh(q, depth), depth=depth)
+    root = build_wave_excited_body_case(cfg, parent_dir=tmp_path)
+    assert not [w for w in recwarn if "pi/10" in str(w.message)]
+    absorption = json.loads((root / "provenance.json").read_text())["absorption"]
+    assert absorption["kh"] == pytest.approx(q, rel=1e-5)
+    assert absorption["valid"] is True
+    assert absorption["regime"] == "shallow"
+    assert absorption["accepted_outside_range"] is False
+
+
+def test_build_refuses_just_above_the_limit(tmp_path) -> None:
+    """kh = 0.3142 > pi/10 (Higuera 2018, Table 1 states kh < pi/10)."""
+    depth = 0.4
+    cfg = WaveExcitedBodyConfig(wave_period=_period_for_kh(0.3142, depth), depth=depth)
+    assert absorption_status(cfg)["kh"] == pytest.approx(0.3142, rel=1e-5)
+    with pytest.raises(ValueError, match="kh < pi/10"):
+        build_wave_excited_body_case(cfg, parent_dir=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_analyze_excited_heave_reports_absorption_regime() -> None:
+    cfg = WaveExcitedBodyConfig()
+    t = [cfg.steady_window[0] + 0.05 * i for i in range(241)]
+    z = [cfg.equilibrium_com_height + 0.025 * math.cos(2 * math.pi * ti / cfg.wave_period)
+         for ti in t]
+    res = analyze_excited_heave(t, z, incident_amplitude=0.025, config=cfg)
+    assert res["absorption"]["valid"] is False
+    assert res["absorption"]["kh"] == pytest.approx(0.435944, rel=1e-5)
+    assert set(res["gates"]) == {"rao", "draft", "period"}
 
 
 # --------------------------------------------------------------------------- #
@@ -264,8 +384,10 @@ def test_wave_excited_body_solve_matches_long_wave_limit(tmp_path) -> None:
     if os.environ.get("DIGITALMODEL_RUN_LONG_CFD") != "1":
         pytest.skip("long CFD solve — set DIGITALMODEL_RUN_LONG_CFD=1 to run")
 
-    cfg = WaveExcitedBodyConfig()
-    root = build_wave_excited_body_case(cfg, parent_dir=tmp_path)
+    # Historical #1302 configuration: outlet absorber outside kh < pi/10 (#2043).
+    cfg = _acknowledged()
+    with pytest.warns(UserWarning):
+        root = build_wave_excited_body_case(cfg, parent_dir=tmp_path)
 
     prep = OpenFOAMRunner(OpenFOAMRunConfig(
         run_topo_set=True,

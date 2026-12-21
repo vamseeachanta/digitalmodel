@@ -9,8 +9,10 @@ module crosses the dimensional catalog with the canonical material matrix
 the geometry, the :class:`~digitalmodel.materials.grades.MaterialGrade`, and the
 derived section properties (ID, D/t, metal area, plain-end weight, bore volume).
 
-Dimensions are ASME B36.10M (Welded and Seamless Wrought Steel Pipe); the
-governing product standard is API 5L / ISO 3183 (line pipe).
+Named dimensions use ASME B36.10M (Welded and Seamless Wrought Steel Pipe).
+For NPS 2 through 36, the catalog also includes walls listed without a name
+by both ENIPROM and Southwest Pipe Services. Use :func:`available_walls` for
+the combined list. The product standard is API 5L / ISO 3183 (line pipe).
 
 Plain-end weight is the section metal area times density (7850 kg/m^3), which
 reproduces the ASME B36.10M weight column; the closed form is
@@ -121,6 +123,33 @@ SCHEDULE_WT_IN: dict[float, dict[str, float]] = {
            "SCH 30": 0.625, "SCH 40": 0.750},
     42.0: {"STD": 0.375, "XS": 0.500},
     48.0: {"STD": 0.375, "XS": 0.500},
+}
+
+#: NPS -> walls in inches with neither a schedule number nor a weight class.
+#: Sources, exclusions and edition limits in docs/domains/materials/line-pipe-walls.md.
+UNSCHEDULED_WT_IN: dict[float, tuple[float, ...]] = {
+    2.0: (0.172, 0.188, 0.281),
+    2.5: (0.216, 0.250),
+    3.0: (0.250, 0.281),
+    3.5: (0.250, 0.281),
+    4.0: (0.203, 0.219, 0.250, 0.312),
+    5.0: (0.219, 0.281, 0.312, 0.344),
+    6.0: (0.083, 0.250, 0.312, 0.344, 0.375, 0.500, 0.625),
+    8.0: (0.312, 0.344, 0.375, 0.438),
+    10.0: (0.279, 0.344, 0.438, 0.562, 0.625, 0.812),
+    12.0: (0.281, 0.312, 0.344, 0.438, 0.625, 0.750),
+    14.0: (0.281, 0.344, 0.406, 0.562, 0.625, 0.688, 0.812),
+    16.0: (0.188, 0.203, 0.219, 0.281, 0.344, 0.406, 0.438, 0.469, 0.562, 0.625, 0.688, 0.750),
+    18.0: (0.188, 0.219, 0.281, 0.344, 0.406, 0.469, 0.625, 0.812),
+    20.0: (0.281, 0.312, 0.406, 0.438, 0.469, 0.562, 0.625, 0.688, 0.750),
+    22.0: (0.281, 0.312, 0.344, 0.406, 0.438, 0.469, 0.562, 0.625, 0.688, 0.750, 0.812),
+    24.0: (0.281, 0.312, 0.344, 0.406, 0.438, 0.469, 0.625, 0.750, 0.812, 0.875, 0.938),
+    26.0: (0.281, 0.344, 0.406, 0.438, 0.469, 0.562, 0.625, 0.688, 0.750, 0.938),
+    28.0: (0.344, 0.406, 0.438, 0.469, 0.562, 0.688, 0.750),
+    30.0: (0.344, 0.406, 0.438, 0.469, 0.562, 0.688, 0.750, 0.875, 1.000),
+    32.0: (0.344, 0.406, 0.438, 0.469, 0.562, 0.750, 0.875, 1.000),
+    34.0: (0.406, 0.438, 0.469, 0.562, 0.750, 0.875, 1.000),
+    36.0: (0.344, 0.406, 0.438, 0.469, 0.562, 0.688, 0.875, 1.000),
 }
 
 # Density used for the plain-end weight (matches the materials matrix default).
@@ -245,6 +274,16 @@ def od_for_nps(nps: float) -> float:
 def available_schedules(nps: float) -> list[str]:
     """Schedule labels tabulated for a Nominal Pipe Size."""
     return list(SCHEDULE_WT_IN.get(nps, {}))
+
+
+def available_walls(nps: float) -> list[float]:
+    """Distinct catalog walls in inches, including those without a schedule.
+
+    Pass a thickness to ``line_pipe(..., nps=nps, wt_in=...)``. An empty list
+    means the catalog has no wall data for this NPS.
+    """
+    named = SCHEDULE_WT_IN.get(nps, {}).values()
+    return sorted(set(named).union(UNSCHEDULED_WT_IN.get(nps, ())))
 
 
 def wt_for_schedule(nps: float, schedule: str) -> float:

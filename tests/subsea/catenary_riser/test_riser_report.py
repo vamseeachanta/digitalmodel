@@ -183,4 +183,6 @@ def test_zero_damage_fatigue_is_unavailable():
     assert d.overall_status == "N/A"
     md = render_markdown(d)
     assert "| inf |" not in md
-    assert "| N/A |" in md
+    # PRO-122: an unavailable value reads "not evaluated", never "N/A".
+    assert "| not evaluated |" in md and "| NOT EVALUATED |" in md
+    assert "N/A" not in md

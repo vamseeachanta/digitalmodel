@@ -1,0 +1,239 @@
+"""Registry: for each module, its codes, the inputs they share, and what is not comparable.
+
+A code that answers another question for the case (another scope, safety
+philosophy or limit state) carries a reason. It is shown with its value and left
+out of the spread. A code of the code-variation study that the module cannot run
+is listed under ``other_codes`` with the missing function named.
+
+``PENDING`` lists modules that hold two or more codes and have no entry yet,
+with the reason. tests/code_sensitivity/test_registry_coverage.py fails on a
+multi-code module that is in neither, and names it.
+"""
+from __future__ import annotations
+
+from typing import Any, Mapping
+
+from . import runners as r
+from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
+
+LRFD = "partial factors (LRFD)"
+WSD = "one design or usage factor (WSD)"
+TABLE = "tabulated design values"
+
+# ---------------------------------------------------------------- pipe wall
+
+RISER_ONLY = {"DNV_ST_F201", "API_RP_2RD", "API_STD_2RD"}
+PIPELINE_ONLY = {"ASME_B31_8", "ASME_B31_4", "ISO_13623", "PD_8010_2"}
+WALL_CODES = (
+    ("DNV_ST_F101", "DNV-ST-F101 (factors of DNV-OS-F101, 2013)", LRFD),
+    ("API_RP_1111", "API RP 1111", WSD),
+    ("ASME_B31_8", "ASME B31.8", WSD),
+    ("ASME_B31_4", "ASME B31.4", WSD),
+    ("ISO_13623", "ISO 13623", WSD),
+    ("PD_8010_2", "PD 8010-2", WSD),
+    ("DNV_ST_F201", "DNV-ST-F201", LRFD),
+    ("API_RP_2RD", "API RP 2RD", WSD),
+    ("API_STD_2RD", "API STD 2RD", WSD),
+)
+
+
+def _scope(code_name: str):
+    def reason(inputs: Mapping[str, Any]) -> str | None:
+        if inputs["zone"] == "pipeline" and code_name in RISER_ONLY:
+            return "riser code; the case is a pipeline (zone = pipeline)"
+        if inputs["zone"] == "riser" and code_name in PIPELINE_ONLY:
+            return "pipeline code; the case is a riser (zone = riser)"
+        return None
+    return reason
+
+
+def _check_wall(inputs: Mapping[str, Any]) -> None:
+    if inputs["zone"] not in ("pipeline", "riser"):
+        raise ValueError("zone must be 'pipeline' or 'riser'")
+
+
+WALL_INPUTS: dict[str, Any] = {
+    "outside_diameter_m": REQUIRED, "wall_thickness_m": REQUIRED, "corrosion_allowance_m": 0.0,
+    "fabrication_tolerance": 0.125, "smys_mpa": REQUIRED, "smts_mpa": REQUIRED, "youngs_modulus_mpa": 207000.0,
+    "poissons_ratio": 0.3, "fabrication_type": "seamless", "safety_class": "medium",
+    "internal_pressure_mpa": 0.0, "external_pressure_mpa": 0.0, "zone": "pipeline",
+}
+WALL_UNITS = {"outside_diameter_m": "m", "wall_thickness_m": "m", "corrosion_allowance_m": "m",
+              "fabrication_tolerance": "fraction of wall", "smys_mpa": "MPa", "smts_mpa": "MPa",
+              "youngs_modulus_mpa": "MPa", "poissons_ratio": "-", "internal_pressure_mpa": "MPa",
+              "external_pressure_mpa": "MPa"}
+WALL_SOURCE = ("digitalmodel.structural.analysis.wall_thickness",)
+FUNCTION = "digitalmodel.structural.analysis.wall_thickness.WallThicknessAnalyzer.perform_analysis"
+
+PRESSURE_CONTAINMENT = ModuleEntry(
+    module="pressure_containment",
+    title="Pipe pressure containment (burst or hoop) under internal pressure",
+    quantity="utilisation of the containment check", unit="-", higher_is_more_onerous=True,
+    source_modules=WALL_SOURCE, shared_inputs={**WALL_INPUTS, "internal_pressure_mpa": REQUIRED},
+    input_units=WALL_UNITS,
+    codes=tuple(CodeEntry(label, FUNCTION, r.wall_containment(name), fmt, _scope(name)) for name, label, fmt in WALL_CODES),
+    other_codes=(OtherCode("BS 8010-3 (1993)", "no function: the module holds the PD 8010-2 strategy only"),
+                 OtherCode("49 CFR 192 and 195, 30 CFR 250", "no function in structural.analysis.wall_thickness")),
+    note="Mixed formats: LRFD rows apply partial factors to a characteristic burst resistance; WSD rows apply one "
+         "design factor to a hoop stress or burst pressure. Each row is the code's own utilisation at the same pressure.",
+    check_inputs=_check_wall,
+)
+
+COLLAPSE = ModuleEntry(
+    module="collapse",
+    title="Pipe collapse under external pressure",
+    quantity="utilisation of the collapse check", unit="-", higher_is_more_onerous=True,
+    source_modules=WALL_SOURCE, shared_inputs={**WALL_INPUTS, "external_pressure_mpa": REQUIRED},
+    input_units=WALL_UNITS,
+    codes=tuple(CodeEntry(label, FUNCTION, r.wall_collapse(name), fmt, _scope(name))
+                for name, label, fmt in WALL_CODES if name != "DNV_ST_F201"),
+    other_codes=(OtherCode("DNV-ST-F201", "the module's F201 strategy has no collapse check"),
+                 OtherCode("BS 8010-3 (1993) Annex C", "no function: the module holds the PD 8010-2 strategy only")),
+    note="Ovality enters only where the code's collapse formula uses it (the 'ovality' step).",
+    check_inputs=_check_wall,
+)
+
+# ---------------------------------------------------------------- S-N fatigue
+
+
+def _check_sn(inputs: Mapping[str, Any]) -> None:
+    if inputs["environment"] not in ("air", "seawater_cp", "free_corrosion"):
+        raise ValueError("environment must be 'air', 'seawater_cp' or 'free_corrosion'")
+    if inputs["design_cycles"] is not None and not inputs["design_cycles"] > 0:
+        raise ValueError("design_cycles must be positive or None")
+
+
+SN_FATIGUE = ModuleEntry(
+    module="sn_fatigue",
+    title="Cycles to failure of a welded detail at one stress range",
+    quantity="cycles to failure, without fatigue factor", unit="cycles", higher_is_more_onerous=False,
+    source_modules=("digitalmodel.fatigue.sn_library", "digitalmodel.fatigue.damage"),
+    shared_inputs={"stress_range_mpa": REQUIRED, "thickness_mm": REQUIRED, "environment": "air",
+                   "dnv_class": "D", "api_class": "WJ", "bs_class": "D", "design_cycles": None},
+    input_units={"stress_range_mpa": "MPa", "thickness_mm": "mm", "design_cycles": "cycles"},
+    codes=(
+        CodeEntry("DNV-RP-C203", "digitalmodel.fatigue.sn_library.get_library_curve",
+                  r.sn_curve("DNV-RP-C203", "dnv_class"), TABLE),
+        CodeEntry("API RP 2A-WSD", "digitalmodel.fatigue.sn_library.get_library_curve",
+                  r.sn_curve("API-RP-2A", "api_class"), TABLE),
+        CodeEntry("BS 7608", "digitalmodel.fatigue.sn_library.get_library_curve",
+                  r.sn_curve("BS7608", "bs_class"), TABLE),
+    ),
+    other_codes=(OtherCode("DNV-RP-C203 class T", "no library curve; class D holds the same constants"),
+                 OtherCode("BS 7608 class TJ", "no library curve in fatigue/sn_library.py")),
+    note="The class of each code is an input, because the codes classify the same detail differently. The thickness "
+         "correction is fatigue.damage.thickness_correction with each curve's own reference thickness and exponent.",
+    check_inputs=_check_sn,
+)
+
+# ---------------------------------------------------------------- mooring line strength
+
+
+def _check_mooring(inputs: Mapping[str, Any]) -> None:
+    if inputs["condition"] not in ("intact", "damaged", "transient"):
+        raise ValueError("condition must be 'intact', 'damaged' or 'transient'")
+    if inputs["analysis"] not in ("quasi-static", "dynamic"):
+        raise ValueError("analysis must be 'quasi-static' or 'dynamic'")
+    if inputs["consequence_class"] not in (1, 2):
+        raise ValueError("consequence_class must be 1 or 2")
+
+
+MOORING_SOURCE = "digitalmodel.subsea.mooring_analysis.screening"
+MOORING_STRENGTH = ModuleEntry(
+    module="mooring_strength",
+    title="Mooring line strength: required breaking strength for one line tension",
+    quantity="utilisation (required breaking strength over minimum breaking strength)", unit="-",
+    higher_is_more_onerous=True,
+    source_modules=(MOORING_SOURCE,),
+    shared_inputs={"mean_tension_kn": REQUIRED, "dynamic_tension_kn": REQUIRED, "mbs_kn": REQUIRED,
+                   "characteristic_capacity_kn": None, "consequence_class": 1, "condition": "intact",
+                   "analysis": "dynamic"},
+    input_units={"mean_tension_kn": "kN", "dynamic_tension_kn": "kN", "mbs_kn": "kN", "characteristic_capacity_kn": "kN"},
+    codes=(
+        CodeEntry("API RP 2SK (2005)", f"{MOORING_SOURCE}.api_2sk_strength", r.mooring_api_2sk, WSD),
+        CodeEntry("DNV-OS-E301 (2010)", f"{MOORING_SOURCE}.dnv_e301_2010_strength", r.mooring_e301_2010, LRFD),
+        CodeEntry("DNV-OS-E301 (2021)", f"{MOORING_SOURCE}.dnv_e301_strength", r.mooring_e301_2021, LRFD),
+    ),
+    other_codes=(OtherCode("ISO/DIS 19901-7 (2004 draft)", "no function"),),
+    note="API RP 2SK applies one safety factor to the maximum tension; DNV-OS-E301 applies partial factors to the "
+         "mean and dynamic tensions. Without characteristic_capacity_kn the 2010 function takes 0.95 of the breaking "
+         "strength and the 2021 function cannot run.",
+    check_inputs=_check_mooring,
+)
+
+# ---------------------------------------------------------------- cathodic protection
+
+
+def _cp_scope(inputs: Mapping[str, Any]) -> str | None:
+    if inputs["structure_type"] != "pipeline":
+        return "ISO 15589-2 is a pipeline code; the case is a structure (structure_type = structure)"
+    return None
+
+
+def _check_cp(inputs: Mapping[str, Any]) -> None:
+    if inputs["structure_type"] not in ("structure", "pipeline"):
+        raise ValueError("structure_type must be 'structure' or 'pipeline'")
+
+
+CATHODIC_PROTECTION = ModuleEntry(
+    module="cathodic_protection",
+    title="Net anode mass for a protected surface",
+    quantity="net anode mass", unit="kg", higher_is_more_onerous=True,
+    source_modules=("digitalmodel.cathodic_protection.b401_tables", "digitalmodel.cathodic_protection.iso_15589_2",
+                    "digitalmodel.cathodic_protection._kernels"),
+    shared_inputs={"surface_area_m2": REQUIRED, "design_life_years": REQUIRED, "coating_breakdown_factor": 1.0,
+                   "climate": "temperate", "depth_band": "0-30", "anode_shape": "long_slender_standoff",
+                   "structure_type": "structure"},
+    input_units={"surface_area_m2": "m2", "design_life_years": "years", "coating_breakdown_factor": "-"},
+    codes=tuple(CodeEntry(f"DNV-RP-B401 ({ed})", "digitalmodel.cathodic_protection._kernels.anode_mass", r.cp_b401(ed), TABLE)
+                for ed in ("2005", "2010", "2017", "2021"))
+    + (CodeEntry("ISO 15589-2", "digitalmodel.cathodic_protection.iso_15589_2.anode_mass_requirement",
+                 r.cp_iso_15589_2, TABLE, _cp_scope),),
+    other_codes=(OtherCode("DNV-RP-F103 (2019, amended 2021)", "no function separate from the B401 tables"),),
+    note="Aluminium anodes in seawater. The coating breakdown factor is an input and is the same for every code.",
+    check_inputs=_check_cp,
+)
+
+# ---------------------------------------------------------------- modules with fewer than two runnable codes
+
+ON_BOTTOM_STABILITY = ModuleEntry(
+    module="on_bottom_stability", title="Pipeline on-bottom stability: required submerged weight",
+    quantity="required submerged weight", unit="N/m", higher_is_more_onerous=True,
+    source_modules=("digitalmodel.subsea.on_bottom_stability.dnv_rp_f109",), shared_inputs={}, input_units={},
+    other_codes=(OtherCode("DNV-RP-F109 (2010)", "the only code the module holds"),
+                 OtherCode("BS 8010-3 (1993)", "no function: the study applied the static rule by hand")),
+)
+
+VIV_SCREENING = ModuleEntry(
+    module="viv_screening", title="Free-span VIV onset screening",
+    quantity="largest current that passes the onset screen", unit="m/s", higher_is_more_onerous=False,
+    source_modules=("digitalmodel.subsea.pipeline.free_span", "digitalmodel.wind.vortex"),
+    shared_inputs={}, input_units={},
+    other_codes=(OtherCode("DNV-RP-F105", "the only pipeline VIV code the module holds"),
+                 OtherCode("EN 1991-1-4 (wind.vortex)", "not comparable: a wind code for cross-flow vortex shedding, "
+                                                        "not in-line VIV of a pipe span in current")),
+)
+
+TUBULAR_JOINTS = ModuleEntry(
+    module="tubular_joints", title="Tubular joint strength",
+    quantity="joint utilisation", unit="-", higher_is_more_onerous=True,
+    source_modules=("digitalmodel.structural.jacket_topside.joint_checks",), shared_inputs={}, input_units={},
+    other_codes=(OtherCode("API RP 2A-WSD", "the only code the module holds (joint_strength_uc)"),
+                 OtherCode("API RP 2A-LRFD (1993)", "no function"),
+                 OtherCode("NORSOK N-004 (2004)", "no function")),
+)
+
+REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
+    PRESSURE_CONTAINMENT, COLLAPSE, SN_FATIGUE, MOORING_STRENGTH, CATHODIC_PROTECTION,
+    ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS,
+)}
+
+# Multi-code source modules without an entry yet, and why. The list may only shrink.
+PENDING: dict[str, str] = {
+    "digitalmodel.orcaflex.code_check_engine": "riser code checks (API RP 2RD, DNV-OS-F201, API RP 2SK) read OrcaFlex "
+                                               "results; no offline case to run",
+    "digitalmodel.structural.fatigue_apps.fatigue_validation.models": "a validation application; its standards reach "
+                                                                     "the S-N curves compared in sn_fatigue",
+    "digitalmodel.subsea.viv_analysis.models": "the DesignCode enum is recorded only; screening.py states it selects no band",
+    "digitalmodel.weld": "weld strength and fatigue across AWS D1.1 and EN 1993 waits for digitalmodel #5025",
+}

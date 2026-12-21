@@ -139,3 +139,17 @@ The hand calculation and three-significant-figure results are in
 Tests are `tests/naval_architecture/test_tank_calibration.py`,
 `test_tank_contents.py`, `test_tank_free_surface.py` and `test_tank_corrections.py`.
 The existing naval-architecture quality gate recursively runs that folder.
+
+## Tables generated from tank geometry
+
+`digitalmodel.naval_architecture.tank_capacity.capacity_table` builds a
+capacity table from a closed tank mesh (`compartment_flooding.closed_body`,
+`box_body` or `hull_trimmed_box`) at one heel and trim. Each row gives
+sounding, ullage, volume, VCG, LCG, TCG and the free-surface second moments
+`i_t_m4` and `i_l_m4` (multiply by density for the free-surface moment).
+`TankTable.write_calibration` writes the depth/volume rows in the CSV or YAML
+format above; `write_csv` writes every column. Rows with repeated empty or full
+volumes are reduced to one row each, because the calibration format requires
+strict monotonicity. `free_surface_moment_at_heel` gives the large-angle
+free-surface heeling moment of a fixed volume. Validation is the rectangular
+tank in `tests/naval_architecture/test_tank_capacity.py`.

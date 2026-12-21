@@ -1,0 +1,34 @@
+# HT-05 of docs/domains/cfd/cfd-programme-2026-12.md. Read by scripts/cfd/heat_transfer/ht05_cold_plate.py.
+id: HT-05
+name: GPU cold plate, 700 W, grid study
+solver: chtMultiRegionSimpleFoam
+power_w: 700.0
+flow_l_min: 1.5
+inlet_c: 30.0
+geometry_mm:          # half plate, symmetry plane through the middle fin; same plate as draft PR 4745
+  die: [26.0, 31.0, 0.75]
+  tim: 0.1
+  base: 2.0
+  fin_height: 3.0
+  channel_width: 0.6
+  fin_thickness: 0.4
+  channels: 40
+  length: 50.0
+water: {rho: 995.0, cp: 4178.0, mu: 7.5e-4, k: 0.62}
+solids:               # conductivity W/(m K), density, heat capacity
+  die: [130.0, 2330, 705]
+  tim: [5.0, 2500, 1000]
+  copper: [390.0, 8933, 385]
+# Cells along the flow; across a channel, a fin and a half fin; up the die, interface layer, base and fins.
+grids:
+  coarse: {x: 100, channel: 4, fin: 2, half_fin: 1, die: 3, tim: 2, base: 6, height: 12}
+  medium: {x: 150, channel: 6, fin: 3, half_fin: 2, die: 4, tim: 3, base: 9, height: 18}
+  fine: {x: 225, channel: 9, fin: 4, half_fin: 2, die: 6, tim: 4, base: 14, height: 27}
+iterations: 4000
+monitor_window: 500
+relaxation: {p_rgh: 0.5, U: 0.6, h: 0.8}
+decomposition: [6, 1, 1]
+reference:
+  r_junction_to_inlet_k_w: 0.07265   # resistance network of draft PR 4745 (Lee spreading, Hausen entrance, fin efficiency)
+  friction: Shah and London (1978), laminar rectangular duct, fully developed friction plus K(inf)
+pass: {grid_uncertainty_resistance_pct: 2.0, pressure_drop_pct: 5.0, heat_balance_pct: 0.5}

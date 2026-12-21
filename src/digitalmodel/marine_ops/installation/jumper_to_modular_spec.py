@@ -99,6 +99,10 @@ def build_line_types(
     properties from ``run_jumper_analysis`` results; ``None`` falls back to
     the workbook defaults.
     """
+    for name, value in (("connector_weight_kg", connector_weight_kg),
+                        ("connector_length_m", connector_length_m)):
+        if not (math.isfinite(value) and value > 0):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
     if pipe is None:
         pipe = compute_bare_pipe()
     if buoy is None:

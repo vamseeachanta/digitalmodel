@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Offshore pipeline authority trace",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jurisdiction", "location", "assessment_date", "numerical_result", "records"],
+  "properties": {
+    "jurisdiction": {"enum": ["canada", "uk", "norway", "brazil"]},
+    "location": {"$ref": "#/$defs/text"},
+    "assessment_date": {"$ref": "#/$defs/date"},
+    "numerical_result": {"enum": ["not established", "pass", "fail"]},
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/record"}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "url": {"type": "string", "format": "uri", "pattern": "^https://[^/\\s]+/\\S+"},
+    "date": {
+      "anyOf": [
+        {"const": "not established"},
+        {"type": "string", "format": "date", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}
+      ]
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id", "source_url", "supporting_urls", "provision", "authority", "asset_scope",
+        "cited_code", "edition", "effective_date", "retrieved_at", "source_status",
+        "status", "rationale", "reviewer"
+      ],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "source_url": {"$ref": "#/$defs/url"},
+        "supporting_urls": {"type": "array", "items": {"$ref": "#/$defs/url"}},
+        "provision": {"$ref": "#/$defs/text"},
+        "authority": {"$ref": "#/$defs/text"},
+        "asset_scope": {"$ref": "#/$defs/text"},
+        "cited_code": {"$ref": "#/$defs/text"},
+        "edition": {"$ref": "#/$defs/text"},
+        "effective_date": {"$ref": "#/$defs/date"},
+        "retrieved_at": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+        "source_status": {"enum": ["in_force", "guidance", "proposed"]},
+        "status": {"enum": ["unresolved", "candidate"]},
+        "rationale": {"$ref": "#/$defs/text"},
+        "reviewer": {"$ref": "#/$defs/text"}
+      }
+    }
+  }
+}

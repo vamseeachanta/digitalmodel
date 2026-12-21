@@ -139,17 +139,28 @@ class WaveSpectrumParams(BaseModel):
 
     @property
     def tz(self) -> float:
-        """Zero-crossing period estimate (s). Tz ≈ Tp / 1.2859 for gamma=3.3."""
-        if self.spectrum_type == WaveSpectrumType.PIERSON_MOSKOWITZ:
-            return self.tp / 1.408
-        # JONSWAP approximation
-        return self.tp / (1.0 + 0.0336 * self.gamma - 0.185 / (1.9 + self.gamma))
+        """Zero-crossing period Tz = sqrt(m0/m2) of the selected shape (s), Hz moments.
+
+        PM and ISSC share the shape in ``spectral_density``: Tp*(5*pi/4)**(-1/4).
+        JONSWAP integrates its full shape (digitalmodel._jonswap).
+        """
+        from digitalmodel._jonswap import PM_TZ_TO_TP, zero_crossing_to_peak_period
+
+        if self.spectrum_type in (WaveSpectrumType.PIERSON_MOSKOWITZ, WaveSpectrumType.ISSC):
+            return self.tp * PM_TZ_TO_TP
+        return self.tp * zero_crossing_to_peak_period(self.gamma)
 
     def spectral_density(self, f: np.ndarray) -> np.ndarray:
         """Compute spectral density S(f) (m^2/Hz).
 
         JONSWAP: S(f) = alpha * g^2 / (16 pi^4 f^5) * exp(-5/4 (fp/f)^4) * gamma^r
         Simplified parameterisation from DNV-RP-C205.
+
+        Normalisation: PM and ISSC use the analytic form (5/16) Hs^2 fp^4 f^-5,
+        whose full-spectrum m0 is Hs^2/16. JONSWAP is band renormalised: the
+        sampled ``f`` grid is rescaled so its trapezoidal m0 equals Hs^2/16
+        (energy outside the grid is moved into it); the DNV-RP-C205 normaliser
+        1 - 0.287 ln(gamma) is not used (PRO-108 audit).
         """
         g = 9.80665
         fp = self.fp
@@ -176,12 +187,21 @@ class WaveSpectrumParams(BaseModel):
         return np.where(f > 0, jonswap, 0.0)
 
     def to_orcaflex_dict(self) -> Dict:
-        """Export as OrcaFlex-compatible wave dict."""
+        """Export as OrcaFlex-compatible wave dict.
+
+        Only JONSWAP has a verified random-sea export here. Other random
+        spectra are rejected rather than written as a deterministic wave.
+        """
+        if self.spectrum_type != WaveSpectrumType.JONSWAP:
+            raise ValueError(
+                f"OrcaFlex export of the {self.spectrum_type.value!r} spectrum "
+                "is not supported; only JONSWAP is exported as a random sea"
+            )
         return {
-            "WaveType": "JONSWAP" if self.spectrum_type == WaveSpectrumType.JONSWAP else "Dean stream",
+            "WaveType": "JONSWAP",
             "WaveHs": self.hs,
             "WaveTp": self.tp,
-            "WaveGamma": self.gamma if self.spectrum_type == WaveSpectrumType.JONSWAP else None,
+            "WaveGamma": self.gamma,
             "WaveDirection": self.direction,
         }
 

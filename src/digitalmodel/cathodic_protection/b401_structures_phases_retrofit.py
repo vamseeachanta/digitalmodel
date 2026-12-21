@@ -14,6 +14,7 @@ from digitalmodel.cathodic_protection.b401_structures_phases_schema import (
     number,
     rule_citations,
 )
+from digitalmodel.common.limits import within_limit
 
 
 def retrofit_result(
@@ -226,7 +227,7 @@ def _combined_checks(
             "existing_output_A": existing,
             "proposed_output_A": added,
             "total_output_A": total,
-            "result": "PASS" if demand <= total else "FAIL",
+            "result": "PASS" if within_limit(demand, total) else "FAIL",
         }
     return checks
 

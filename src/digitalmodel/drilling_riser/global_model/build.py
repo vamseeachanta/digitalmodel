@@ -15,6 +15,7 @@ import yaml
 
 from .foundation import interpolate_py, spring_stations, spring_table_kn
 from .spec import FlexJoint, LineSection, RiserGlobalModelSpec, VesselMotion
+from digitalmodel.common import validate as _v
 
 MIN_OD_M = 1.0e-3  # sections with no displaced volume (e.g. a slip section) still need an OD
 CONN_KEY = ("Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, "
@@ -43,6 +44,7 @@ def equivalent_string_top_tension_n(spec: RiserGlobalModelSpec) -> float:
 
 def hydrodynamic_od_m(displaced_volume_per_m_m3: float) -> float:
     """Diameter whose circular area equals the displaced volume per metre."""
+    _v.non_negative("displaced_volume_per_m_m3", displaced_volume_per_m_m3)
     if displaced_volume_per_m_m3 <= 0:
         return MIN_OD_M
     return math.sqrt(4.0 * displaced_volume_per_m_m3 / math.pi)
@@ -453,9 +455,9 @@ def _environment_and_simulation(spec: Any) -> tuple[dict[str, Any], dict[str, An
                 "WavePeriod": w.period_s, "WaveOrigin": [0, 0], "WaveTimeOrigin": spec.wave_time_origin_s}]}
     if spec.irregular_wave is not None:
         w = spec.irregular_wave
-        env["waves"] = {"type": "jonswap", "height": w.hs_m, "period": w.tp_s, "direction": w.direction_deg}
-        # the environment builder takes the raw train as its base layer (key order kept) and, with WaveTp
-        # present and no WaveTz, writes the period as Tp; gamma is carried by the raw train only (the generator
+        env["waves"] = {"type": "jonswap", "height": w.hs_m, "tp": w.tp_s, "direction": w.direction_deg}
+        # the environment builder takes the raw train as its base layer (key order kept) and writes tp as
+        # WaveTp; gamma is carried by the raw train only (the generator
         # schema rejects gamma = 1, the Pierson-Moskowitz limit, and keeps a raw WaveGamma it was not given);
         # the seed is user-specified so each seed is reproducible
         env["raw_properties"] = {"UserSpecifiedRandomWaveSeeds": "Yes", "WaveTrains": [{

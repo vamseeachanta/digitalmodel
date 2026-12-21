@@ -15,7 +15,7 @@ The converter is included in the `digitalmodel` package. No additional installat
 #### Convert Single File (.dat → .yml)
 
 ```python
-from digitalmodel.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
 
 # Create converter
 converter = OrcaFlexConverterEnhanced(output_format='yml')
@@ -74,25 +74,25 @@ strict YAML model can be reconstructed without semantic loss.
 
 ```bash
 # Convert .dat to .yml
-python -m digitalmodel.orcaflex.convert_cli model.dat
+python -m digitalmodel.solvers.orcaflex.convert_cli model.dat
 
 # Convert .yml to .dat
-python -m digitalmodel.orcaflex.convert_cli model.yml --format dat
+python -m digitalmodel.solvers.orcaflex.convert_cli model.yml --format dat
 ```
 
 ### Batch Conversion
 
 ```bash
 # Convert all .dat files in directory
-python -m digitalmodel.orcaflex.convert_cli --batch models/ models_yml/
+python -m digitalmodel.solvers.orcaflex.convert_cli --batch models/ models_yml/
 
 # Convert with pattern
-python -m digitalmodel.orcaflex.convert_cli \
+python -m digitalmodel.solvers.orcaflex.convert_cli \
     --batch models/ output/ \
     --pattern "*.dat"
 
 # Parallel processing (4 workers)
-python -m digitalmodel.orcaflex.convert_cli \
+python -m digitalmodel.solvers.orcaflex.convert_cli \
     --batch models/ output/ \
     --parallel --workers 4
 ```
@@ -101,7 +101,7 @@ python -m digitalmodel.orcaflex.convert_cli \
 
 ```bash
 # Test without OrcaFlex license
-python -m digitalmodel.orcaflex.convert_cli \
+python -m digitalmodel.solvers.orcaflex.convert_cli \
     --batch models/ output/ \
     --mock
 ```
@@ -115,7 +115,7 @@ python -m digitalmodel.orcaflex.convert_cli \
 Convert binary .dat files to YAML for Git:
 
 ```bash
-python -m digitalmodel.orcaflex.convert_cli \
+python -m digitalmodel.solvers.orcaflex.convert_cli \
     --batch models/ models_version_control/ \
     --pattern "*.dat"
 
@@ -127,7 +127,7 @@ git commit -m "Add OrcaFlex models in YAML format"
 
 ```python
 from pathlib import Path
-from digitalmodel.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
 
 # Step 1: Convert to YAML for editing
 to_yml = OrcaFlexConverterEnhanced(
@@ -149,7 +149,7 @@ to_dat = OrcaFlexConverterEnhanced(
 to_dat.convert_batch()
 
 # Step 4: Run OrcaFlex simulations
-from digitalmodel.orcaflex.universal import UniversalOrcaFlexRunner
+from digitalmodel.solvers.orcaflex.universal import UniversalOrcaFlexRunner
 
 runner = UniversalOrcaFlexRunner(
     input_directory="models/executable/",
@@ -208,20 +208,20 @@ Generated: 2026-01-02 10:30:45
 
 ```bash
 # Run all converter tests
-pytest tests/domains/orcaflex/test_orcaflex_converter_enhanced.py -v
+pytest tests/solvers/orcaflex/test_orcaflex_converter_enhanced.py -v
 
 # Run specific test
-pytest tests/domains/orcaflex/test_orcaflex_converter_enhanced.py::TestOrcaFlexConverterEnhanced::test_single_dat_to_yml -v
+pytest tests/solvers/orcaflex/test_orcaflex_converter_enhanced.py::TestOrcaFlexConverterEnhanced::test_single_dat_to_yml -v
 
 # Run with coverage
-pytest tests/domains/orcaflex/test_orcaflex_converter_enhanced.py --cov=digitalmodel.orcaflex
+pytest tests/solvers/orcaflex/test_orcaflex_converter_enhanced.py --cov=digitalmodel.orcaflex
 ```
 
 ### Round-Trip Validation
 
 ```python
 from pathlib import Path
-from digitalmodel.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
 
 original = Path("model.dat")
 
@@ -282,7 +282,7 @@ Options:
 
 Detailed examples in:
 - **Python**: `docs/domains/orcaflex/examples/conversion_examples.py`
-- **Tests**: `tests/domains/orcaflex/test_orcaflex_converter_enhanced.py`
+- **Tests**: `tests/solvers/orcaflex/test_orcaflex_converter_enhanced.py`
 
 Run examples:
 
@@ -358,7 +358,7 @@ without reviewing the actionable gaps and filling in missing data.
 pip install <OrcaFlex_install_dir>/OrcFxAPI/Python
 
 # Or use mock mode
-python -m digitalmodel.orcaflex.convert_cli --batch models/ output/ --mock
+python -m digitalmodel.solvers.orcaflex.convert_cli --batch models/ output/ --mock
 ```
 
 ### Conversion Failed
@@ -380,9 +380,9 @@ Files are automatically skipped if output exists. To force reconversion, delete 
 ## 📖 Related Documentation
 
 - **Skill**: `.claude/skills/orcaflex-file-conversion/SKILL.md`
-- **Source Code**: `src/digitalmodel/modules/orcaflex/orcaflex_converter_enhanced.py`
-- **CLI**: `src/digitalmodel/modules/orcaflex/convert_cli.py`
-- **Tests**: `tests/domains/orcaflex/test_orcaflex_converter_enhanced.py`
+- **Source Code**: `src/digitalmodel/solvers/orcaflex/orcaflex_converter_enhanced.py`
+- **CLI**: `src/digitalmodel/solvers/orcaflex/convert_cli.py`
+- **Tests**: `tests/solvers/orcaflex/test_orcaflex_converter_enhanced.py`
 - **Examples**: `docs/domains/orcaflex/examples/conversion_examples.py`
 
 ---
