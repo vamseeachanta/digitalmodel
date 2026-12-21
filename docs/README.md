@@ -84,4 +84,9 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 
 [Combined environmental loads](domains/environmental-loads/combined-loads.md) composes the `wave_loads`, `current_loads` and `wind` engines; tests live in `tests/wave_loads/test_combined.py`.
 
+[Low-frequency damping of moored ships and barges](domains/hydrodynamics/low-frequency-damping.md)
+screens sway, surge and yaw damping against keel clearance
+([HTML version](domains/hydrodynamics/low-frequency-damping.html)); tests live in
+`tests/hydrodynamics/test_low_frequency_damping.py`.
+
 [Dynamic unit check](domains/environmental-loads/dynamic-check.md) applies seeded wind and wave-current forces through the existing seismic SDOF solver, with period and damping lookups; tests live in `tests/wave_loads/test_dynamic.py`.

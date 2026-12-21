@@ -1,0 +1,1 @@
+- Add a screen for low-frequency sway, surge and yaw damping of moored ships and box barges against keel clearance, with radiated-wave and hull-drag parts, a code survey, a script-made page in Markdown and HTML, and checks against closed forms and published added-mass tests (#5003).
