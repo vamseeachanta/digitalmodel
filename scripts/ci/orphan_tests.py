@@ -40,11 +40,12 @@ OPAQUE_STEPS = {
     "publish": "b40937cfdd7c3fa2f5fd",
     # Run every domain on main and scope develop. Same commands, longest first.
     "quality-gates-by-domain": "cbb4798e7311ce02eb09",
-    # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
-    "quality-gates": "4b368a9f0d57d11e7997",
+    # Ready PRs run the structure validator against the merge base here.
+    "quality-gates": "12996a5ad0e7e139f0cb",
     # Builds and caches the PR test environment on main; runs no test.
     "uv-cache-warm": "b182a83d257caf3f3a77",
-    "repo-structure": "6a97fb756779792db896",
+    # Main and manual runs keep validation and the full structure test folder.
+    "repo-structure": "45b010c487b5fcf76039",
     "store-data-tests": "5afe1d35d464e9cd5a55",
     "text-encoding": "ccf07ab09822e7c30484",
     "workflow-automation-tests": "86b7f606943f78d31066",

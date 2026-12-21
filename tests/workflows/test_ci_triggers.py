@@ -247,7 +247,6 @@ DRAFT_GATED = {
     "quality-gates.yml": {
         "quality-gates": f"${{{{ {NOT_DRAFT} }}}}",
     },
-    "repo-structure.yml": {"repo-structure": f"${{{{ {NOT_DRAFT} }}}}"},
     "store-data-tests.yml": {"content-store": f"${{{{ {NOT_DRAFT} }}}}"},
 }
 
@@ -710,6 +709,34 @@ def git(directory: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+@pytest.mark.parametrize("filename", ["quality-gates.yml", "text-encoding.yml"])
+def test_pr_checkout_keeps_code_register_inputs_and_all_index_paths(filename, tmp_path):
+    workflow = load_workflow(filename)
+    (job,) = workflow["jobs"].values()
+    checkout = job["steps"][0]["with"]
+    pr = event_context("code update") | {"env": workflow["env"]}
+    assert rendered(checkout["filter"], pr) == "blob:none"
+    assert checkout["sparse-checkout-cone-mode"] is False
+    patterns = rendered(checkout["sparse-checkout"], pr).splitlines()
+    if filename == "quality-gates.yml":
+        for key in ("filter", "sparse-checkout"):
+            assert rendered(checkout[key], event_context("push")) == ""
+
+    kept = {"uv.lock", "src/report.py", "config/repo_structure.yml", "docs/domains/a/guide.md",
+            "docs/domains/a/guide.rst", "docs/domains/a/build.py", "docs/registry/workflows.yaml"}
+    assets = {"docs/a/index.html", "docs/a/image.png", "docs/domains/a/model.yml", "docs/domains/a/x.dat"}
+    git(tmp_path, "init", "-q")
+    for name in kept | assets:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    git(tmp_path, "add", ".")
+    git(tmp_path, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Fixture")
+    git(tmp_path, "sparse-checkout", "set", "--no-cone", *patterns)
+    assert set(git(tmp_path, "ls-files").splitlines()) == kept | assets
+    assert {name for name in kept | assets if (tmp_path / name).is_file()} == kept
+
+
 def fixture_commit(directory: Path, filename: str, content: str) -> str:
     """Commit a text change in the disposable fixture only."""
     (directory / filename).write_text(content, encoding="utf-8")
@@ -1130,8 +1157,8 @@ def test_manifest_history_requirement_matches_domain_mapping() -> None:
 
 @pytest.mark.parametrize("run_id", ("101", "102"))
 @pytest.mark.parametrize("event,ref,number,expected", (
-    ("pull_request", "refs/pull/1/merge", "1", "Repository Structure-1"),
-    ("pull_request", "refs/pull/2/merge", "2", "Repository Structure-2"),
+    ("pull_request", "refs/pull/1/merge", "1", "Quality Gates-pr-1"),
+    ("pull_request", "refs/pull/2/merge", "2", "Quality Gates-pr-2"),
     ("push", "refs/heads/main", None, "Repository Structure-run-{run_id}"),
     ("push", "refs/heads/topic", None, "Repository Structure-run-{run_id}"),
     ("push", "refs/heads/1", None, "Repository Structure-run-{run_id}"),
@@ -1150,7 +1177,7 @@ def test_repo_structure_cancels_superseded_runs(
 
     PR numbers group updates. Run IDs isolate pushes and manual runs.
     """
-    workflow = load_workflow("repo-structure.yml")
+    workflow = load_workflow("quality-gates.yml" if event == "pull_request" else "repo-structure.yml")
     concurrency = workflow["concurrency"]
     context = {
         "github.workflow": workflow["name"],
@@ -1166,7 +1193,10 @@ def test_repo_structure_cancels_superseded_runs(
     )
     assert group == expected.format(run_id=run_id)
     cancel = concurrency["cancel-in-progress"]
-    assert evaluate_expression(cancel[3:-2], context) is (event == "pull_request")
+    if event == "pull_request":
+        assert evaluate_expression(cancel[3:-2], context) is True
+    else:
+        assert cancel is False
 
 
 def test_lockfile_change_runs_every_shard() -> None:

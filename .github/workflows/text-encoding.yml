@@ -26,6 +26,14 @@ jobs:
           fetch-depth: 0
           # Keep the merge base and fetch older file contents only on demand.
           filter: blob:none
+          # Every Python path is in scope, including generators under docs/.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/**/*.html
+            !/docs/**/*.png
+            !/docs/domains/**/*.yml
+            !/docs/domains/**/*.dat
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:

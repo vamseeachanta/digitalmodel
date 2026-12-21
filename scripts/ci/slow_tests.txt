@@ -6,6 +6,10 @@
 # Python 3.12, 4 workers. Security, secret, legal and privacy checks are never listed
 # (left out: test_published_documentation_has_no_internal_host, 15.6 s;
 # test_exact_reproduction_and_check_detects_tampering, 5.5 s).
+# Both negative controls exceeded 5 s in runs 50732147437 and 50732145014.
+# Keep the real collection of both required modules on pull requests.
+tests/scripts/test_reporting_ci_registration.py::test_reporting_folder_really_collects_required_modules[tests/reporting/test_calc_report.py]
+tests/scripts/test_reporting_ci_registration.py::test_reporting_folder_really_collects_required_modules[tests/reporting/test_engine_golden.py]
 tests/capabilities/test_generated_html_freshness.py::test_every_registered_page_is_byte_identical_to_its_generator
 tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/code_checks/docs/agent-pack.md]
 tests/docs/test_agent_pack_node_ids.py::test_agent_pack_node_ids[src/digitalmodel/drilling_riser/docs/agent-pack.md]

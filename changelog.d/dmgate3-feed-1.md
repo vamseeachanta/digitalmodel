@@ -1,0 +1,1 @@
+- CI shares the required quality check runner with structure validation, reduces two PR checkouts and avoids unused import scans. Two slow reporting collection controls run on main and nightly.

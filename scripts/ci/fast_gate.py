@@ -509,11 +509,22 @@ def changed_files(base: str, head: str) -> list[str]:
 
 def read_owners(root: Path, changed: list[str]) -> tuple[dict, bool]:
     """Read fresh ownership and module readers without persisting PR-specific data."""
-    from generate_owners import generate_with_readers
+    from generate_owners import generate_with_readers, shard_header, shard_tests
 
-    fresh, readers = generate_with_readers(root, set(changed))
     committed = root / OWNERS_PATH
-    current = committed.is_file() and committed.read_text(encoding="utf-8") == fresh
+    saved = committed.read_text(encoding="utf-8") if committed.is_file() else ""
+    paths = set(map(detector.normalize_root, changed))
+    gates = None
+    if paths and not any(path.startswith("src/digitalmodel/") for path in paths):
+        # Only source changes consult the import graph. A different shard
+        # table already proves the snapshot stale. If it matches, still check
+        # the source rows before reporting that the snapshot is current.
+        gates = shard_tests(root)
+        header = shard_header(gates)
+        if not saved.startswith(header):
+            return load_owners(header), False
+    fresh, readers = generate_with_readers(root, paths, gates=gates)
+    current = saved == fresh
     return {**load_owners(fresh), "module_readers": readers}, current
 
 

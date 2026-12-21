@@ -23,6 +23,14 @@ permissions:
 
 env:
   UV_PYTHON: "3.12"
+  # The PR checks read source and Markdown/reStructuredText. Structure
+  # validation still inspects every path in the index, including these assets.
+  PR_CHECKOUT: |
+    /*
+    !/docs/**/*.html
+    !/docs/**/*.png
+    !/docs/domains/**/*.yml
+    !/docs/domains/**/*.dat
 
 jobs:
   # The required check itself. It had a separate summary job, which queued for a second runner
@@ -42,6 +50,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+          filter: ${{ github.event_name == 'pull_request' && 'blob:none' || '' }}
+          sparse-checkout: ${{ github.event_name == 'pull_request' && env.PR_CHECKOUT || '' }}
+          sparse-checkout-cone-mode: false
           persist-credentials: false
 
       - name: Set up Python
@@ -62,6 +73,14 @@ jobs:
           echo "$PWD/.venv/bin" >> $GITHUB_PATH
           UV_NO_SOURCES=true uv pip install -e .
           uv pip install pytest pytest-cov ruff bandit pyyaml loguru click
+
+      # The retirement check compares against the merge commit's base parent.
+      # Main and manual runs keep the full repo-structure.yml job.
+      - name: Validate repository structure
+        if: github.event_name == 'pull_request'
+        run: |
+          git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1
+          python scripts/maintenance/verify_repo_structure.py --repo . --config config/repo_structure.yml
 
       - name: Check report provenance ratchet
         run: python scripts/enforcement/check-report-provenance.py

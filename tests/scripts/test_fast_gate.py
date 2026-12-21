@@ -577,7 +577,7 @@ def test_pr_uses_domains_that_read_the_changed_module(tmp_path, monkeypatch):
     other = "src/digitalmodel/subsea/other.py"
     unknown = "src/digitalmodel/subsea/new.py"
     init = "src/digitalmodel/subsea/__init__.py"
-    owners, _ = fast_gate.read_owners(tmp_path, [joint, other, unknown, init])
+    owners, _ = fast_gate.read_owners(tmp_path, ["README.md", "./" + joint, other, unknown, init])
     result = fast_gate.select([joint], owners, [], tmp_path, pr=True)
     assert result["shards"] == ["audit", "marine", "subsea"]
     assert result["selected"] == sorted(set(files) - {"tests/extra/test_other.py"})
@@ -585,6 +585,34 @@ def test_pr_uses_domains_that_read_the_changed_module(tmp_path, monkeypatch):
     for changed in ([joint, other], [joint, "tests/extra/test_other.py"], [unknown], [init]):
         assert fast_gate.select(changed, owners, [], tmp_path, pr=True)["selected"] == sorted(files)
     assert fast_gate.select([joint], owners, [], tmp_path)["selected"] == sorted(files)
+
+
+def test_non_source_pr_uses_live_shards_without_parsing_an_unused_graph(tmp_path, monkeypatch):
+    test = "tests/subsea/test_new.py"
+    gates = {"subsea": ([test], ["test", "cfd"])}
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: gates)
+    monkeypatch.setattr(generate_owners, "module_files", lambda root: pytest.fail("unused graph"))
+    snapshot = tmp_path / "tests/OWNERS.toml"
+    snapshot.parent.mkdir()
+    snapshot.write_text('version = 1\n[shards.old]\ntests = []\n', encoding="utf-8")
+    changed = [test, "scripts/ci/fast_gate.py"]
+    owners, current = fast_gate.read_owners(tmp_path, changed)
+    assert current is False
+    result = fast_gate.select(changed, owners, [], tmp_path, pr=True)
+    assert result["selected"] == [test]
+    assert result["shards"] == ["subsea"]
+    assert result["extras"] == ["cfd", "test"]
+
+
+def test_matching_shards_still_check_the_source_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: {"alpha": ([], [])})
+    snapshot = tmp_path / "tests/OWNERS.toml"
+    snapshot.parent.mkdir()
+    header = generate_owners.HEADER + '\nversion = 1\n\n[shards.alpha]\ntests = []\nextras = []\n'
+    snapshot.write_text(header, encoding="utf-8")
+    assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is True
+    snapshot.write_text(header + '\n[sources."src/digitalmodel/old/"]\ntests = []\n', encoding="utf-8")
+    assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is False
 
 
 def test_longest_groups_and_files_start_first_without_splitting_nodes():
