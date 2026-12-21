@@ -1,0 +1,167 @@
+{
+  "angle_sweep": [
+    {
+      "FL_kN": 245.16625,
+      "floor": 0.5980207732807052,
+      "governing": 0.5980207732807052,
+      "pad_eye": 0.1729249205045717,
+      "rsl_kN": 104.36018952450902,
+      "sling_angle_to_vertical_deg": 20.0,
+      "top_rail": 0.01556415949882986
+    },
+    {
+      "FL_kN": 245.16625,
+      "floor": 0.5980207732807052,
+      "governing": 0.5980207732807052,
+      "pad_eye": 0.18763453247219364,
+      "rsl_kN": 113.23744034696885,
+      "sling_angle_to_vertical_deg": 29.999999999999996,
+      "top_rail": 0.02468875427265705
+    },
+    {
+      "FL_kN": 245.16625,
+      "floor": 0.5980207732807052,
+      "governing": 0.5980207732807052,
+      "pad_eye": 0.22980443134127773,
+      "rsl_kN": 138.6869743144611,
+      "sling_angle_to_vertical_deg": 45.0,
+      "top_rail": 0.04276217677582521
+    },
+    {
+      "FL_kN": 245.16625,
+      "floor": 0.5980207732807052,
+      "governing": 0.5980207732807052,
+      "pad_eye": 0.3249925434962717,
+      "rsl_kN": 196.13299999999998,
+      "sling_angle_to_vertical_deg": 59.99999999999999,
+      "top_rail": 0.07406626281797113
+    }
+  ],
+  "factors": {
+    "default_sling_angle_to_vertical_deg": 45.0,
+    "padeye_load_factor": 3.0,
+    "single_padeye_load_factor": 5.0,
+    "structure_load_factor": 2.5,
+    "tare_fraction": 0.25,
+    "usage_factor": 0.85
+  },
+  "inputs": {
+    "fy_pa": 355000000.0,
+    "length_m": 6.0,
+    "lift_height_m": 3.25,
+    "n_padeyes": 4,
+    "padeye_area_m2": 0.002,
+    "rating_kg": 10000.0,
+    "shs_b_m": 0.2,
+    "shs_t_m": 0.01,
+    "sweep_angles_deg": [
+      20.0,
+      30.0,
+      45.0,
+      60.0
+    ],
+    "sweep_padeyes": [
+      1,
+      2,
+      4
+    ],
+    "sweep_ratings_kg": [
+      5000.0,
+      10000.0,
+      15000.0,
+      20000.0,
+      25000.0
+    ],
+    "width_m": 2.5
+  },
+  "padeye_sweep": [
+    {
+      "FL_kN": 245.16625,
+      "floor": 0.5980207732807052,
+      "governing": 0.8124813587406794,
+      "pad_eye": 0.8124813587406794,
+      "rsl_kN": 490.3325,
+      "sling_angle_to_vertical_deg": 0.0,
+      "top_rail": 0.0
+    },
+    {
+      "FL_kN": 245.16625,
+      "floor": 0.5980207732807052,
+      "governing": 0.6894132940238332,
+      "pad_eye": 0.6894132940238332,
+      "rsl_kN": 416.06092294338333,
+      "sling_angle_to_vertical_deg": 45.0,
+      "top_rail": 0.12828653032747564
+    },
+    {
+      "FL_kN": 245.16625,
+      "floor": 0.5980207732807052,
+      "governing": 0.5980207732807052,
+      "pad_eye": 0.22980443134127773,
+      "rsl_kN": 138.6869743144611,
+      "sling_angle_to_vertical_deg": 45.0,
+      "top_rail": 0.04276217677582521
+    }
+  ],
+  "rating_sweep": [
+    {
+      "FL_kN": 122.583125,
+      "floor": 0.2990103866403526,
+      "governing": 0.2990103866403526,
+      "pad_eye": 0.11490221567063887,
+      "rsl_kN": 69.34348715723056,
+      "sling_angle_to_vertical_deg": 45.0,
+      "top_rail": 0.021381088387912604
+    },
+    {
+      "FL_kN": 245.16625,
+      "floor": 0.5980207732807052,
+      "governing": 0.5980207732807052,
+      "pad_eye": 0.22980443134127773,
+      "rsl_kN": 138.6869743144611,
+      "sling_angle_to_vertical_deg": 45.0,
+      "top_rail": 0.04276217677582521
+    },
+    {
+      "FL_kN": 367.749375,
+      "floor": 0.8970311599210579,
+      "governing": 0.8970311599210579,
+      "pad_eye": 0.3447066470119166,
+      "rsl_kN": 208.03046147169167,
+      "sling_angle_to_vertical_deg": 45.0,
+      "top_rail": 0.06414326516373782
+    },
+    {
+      "FL_kN": 490.3325,
+      "floor": 1.1960415465614105,
+      "governing": 1.1960415465614105,
+      "pad_eye": 0.45960886268255546,
+      "rsl_kN": 277.3739486289222,
+      "sling_angle_to_vertical_deg": 45.0,
+      "top_rail": 0.08552435355165042
+    },
+    {
+      "FL_kN": 612.915625,
+      "floor": 1.495051933201763,
+      "governing": 1.495051933201763,
+      "pad_eye": 0.5745110783531944,
+      "rsl_kN": 346.7174357861528,
+      "sling_angle_to_vertical_deg": 45.0,
+      "top_rail": 0.10690544193956303
+    }
+  ],
+  "section": {
+    "area_m2": 0.007600000000000003,
+    "inertia_m4": 4.585333333333332e-05,
+    "modulus_m3": 0.00045853333333333317
+  },
+  "worked": {
+    "FL_kN": 245.16625,
+    "floor": 0.5980207732807052,
+    "governing": 0.5980207732807052,
+    "pad_eye": 0.22980443134127773,
+    "rsl_kN": 138.6869743144611,
+    "sling_angle_to_vertical_deg": 45.0,
+    "top_rail": 0.04276217677582521
+  }
+}

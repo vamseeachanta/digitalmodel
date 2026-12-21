@@ -63,6 +63,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_capping_stack_module_report.py verifies "
         "byte-identical rebuilds and independent hand balances"
     ),
+    "scripts/reports/build_offshore_container_module_report.py": (
+        "renders the offshore-container screening analysis under "
+        "docs/reports/modules/offshore_container, not docs/api; "
+        "tests/reporting/test_offshore_container_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_mooring_analysis_module_report.py": (
         "renders the mooring catenary analysis under "
         "docs/reports/modules/mooring_analysis, not docs/api; "
