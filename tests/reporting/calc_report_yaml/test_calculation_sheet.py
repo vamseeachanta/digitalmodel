@@ -89,6 +89,29 @@ def test_incomplete_checks_preserve_sources_and_precision(minimal_valid):
     assert "Verdict</span><strong>not established" in render_html(data, "")
 
 
+def test_computed_report_keeps_sheet_and_signoff(minimal_valid):
+    from generate_calc_report import render_html, render_markdown
+    from calc_report_html import ILLUSTRATIVE_EXAMPLE_LINE
+
+    data = minimal_valid
+    data["_computed_by"] = ["calculation.py"]
+    data["metadata"].update(
+        ai_assistance="Tool X reviewed inputs",
+        independent_check={"method": "Hand check", "result": "Ratio confirmed"},
+    )
+    data["inputs"][0]["source"] = "https://example.org/load"
+    original = deepcopy(data)
+    markdown = render_markdown(data)
+    page = render_html(data, markdown)
+    assert 'class="calculation-sheet"' in page
+    for output in (markdown, page):
+        assert ILLUSTRATIVE_EXAMPLE_LINE not in output
+        assert "Tool X reviewed inputs" in output
+        assert "https://example.org/load" in output
+        assert "Hand check — Ratio confirmed" in output
+    assert data == original
+
+
 def test_mudmat_case_preserves_marginal_verdict(tmp_path, monkeypatch):
     gtm = ROOT / "examples/demos/gtm"
     monkeypatch.syspath_prepend(str(gtm))

@@ -85,3 +85,5 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 [Combined environmental loads](domains/environmental-loads/combined-loads.md) composes the `wave_loads`, `current_loads` and `wind` engines; tests live in `tests/wave_loads/test_combined.py`.
 
 [Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
+
+[Dynamic unit check](domains/environmental-loads/dynamic-check.md) applies seeded wind and wave-current forces through the existing seismic SDOF solver, with period and damping lookups; tests live in `tests/wave_loads/test_dynamic.py`.

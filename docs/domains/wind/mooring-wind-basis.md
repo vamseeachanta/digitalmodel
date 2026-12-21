@@ -356,7 +356,8 @@ in force decide. "Ten or more records" is this study's advice, not a code value.
 For the next analysis, run the steady check of the governing mooring code and one
 mean-plus-spectrum case from the same hourly mean, and report both on the same storm. The
 wind alone raises the peak force by a factor of about 1.44 over the steady 30 s force (Table 8).
-A larger rise in line tension comes from the response of the moored system.
+A larger rise in line tension comes from the response of the moored system. The
+[dynamic unit check](../environmental-loads/dynamic-check.md) shows that effect by period and damping.
 
 ## How a project uses this
 
@@ -395,4 +396,4 @@ from this file, and a test fails if the two, the data or the charts differ.
 4. Check spectral bandwidth and sampling against measured site wind; ten seeds illustrate
    scatter and do not establish design extremes.
 5. Add a squall time history case, scaled to the same one-minute speed.
-6. Add a dynamic check on a unit member and the MCP lookup tool for #5003.
+6. Add the MCP lookup tool for #5003, checked against this Python code.

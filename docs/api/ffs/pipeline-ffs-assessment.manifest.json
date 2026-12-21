@@ -861,8 +861,8 @@
     "src/digitalmodel/asset_integrity/rstreng_2d.py": "8e361406979de5095e2412fb7ffed0c4a5c0e433a26ecf5b2361f18b93293064",
     "src/digitalmodel/codes.py": "f490bcfa2da04acb09d78b32faab3193e1dde0aa02bb41cc0d2e5cb0fa062391",
     "src/digitalmodel/materials/grades.py": "4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90",
-    "src/digitalmodel/reporting/assets/assessment_report.html.j2": "6ca3b435cf7104e4a8500fa97c514ceff8723f4a0e255adef08b484ea5740fb0",
-    "src/digitalmodel/reporting/engine.py": "484be0351a87610374064943f2dd950b872660c8292612a01f58d1fb54a6703a",
+    "src/digitalmodel/reporting/assets/assessment_report.html.j2": "c55c427c92b102a8c7a510a640077640e356a63e81ed1dfc502dbf87bb3b2d69",
+    "src/digitalmodel/reporting/engine.py": "d25c4ffa105578bb6fea311d20213b304e4458cac1a080213c8b3154832acad9",
     "src/digitalmodel/units.py": "3e4a1cfdd4c1032f30526e9866d65d3e09728acbf28b3e86c470c566af153c90"
   },
   "configuration_sha256_lf": "a2021069629615b729b49b271bec7d306d04b571784d8aa31377b76927f506b6",
@@ -873,6 +873,6 @@
   ],
   "figures": "inline vector figures; 680-unit width; no raster or external dependencies",
   "intended_use": "worked example; no actual operating asset qualification",
-  "report_sha256": "5ab70e710c80776e8838cbab3c2d48715b341d9e49846f41bf4f6b823b6638f0",
+  "report_sha256": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
   "schema_version": 1
 }

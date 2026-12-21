@@ -158,21 +158,23 @@ def npd_spectrum(frequency, u0):
     return c["amplitude"]*(u0/c["speed_scale"])**2/(1+reduced**c["n"])**(5/(3*c["n"]))
 
 
-def spectrum_series(u0, seed, dt=0.5):
-    """3600 s random-phase NPD record, zero DC and Nyquist; fixed PSD amplitudes.
+def spectrum_series(u0, seed, dt=0.5, duration=3600):
+    """Random-phase NPD record (default 3600 s), zero DC and Nyquist.
 
-    Frequency range is 1/3600 to just below 1/(2 dt) Hz. No variance
+    Frequency range is 1/duration to just below 1/(2 dt) Hz. No variance
     renormalisation or clipping. The record is periodic; windows do not wrap.
     """
     import numpy as np
 
     if dt <= 0 or not math.isfinite(dt) or 3600/dt != int(3600/dt) or 3/dt != int(3/dt):
         raise ValueError("dt must divide both 3600 s and 3 s exactly")
-    n = int(3600/dt)
+    if not math.isfinite(duration) or duration <= 0 or duration/dt != int(duration/dt) or int(duration/dt) % 2:
+        raise ValueError("duration must contain a positive even number of samples")
+    n = int(duration/dt)
     freq = np.fft.rfftfreq(n, dt)
     coefficients = np.zeros(len(freq), dtype=complex)
     phase = np.random.default_rng(seed).uniform(0, 2*np.pi, len(freq)-2)
-    coefficients[1:-1] = n/2*np.sqrt(2*npd_spectrum(freq[1:-1], u0)/3600)*np.exp(1j*phase)
+    coefficients[1:-1] = n/2*np.sqrt(2*npd_spectrum(freq[1:-1], u0)/duration)*np.exp(1j*phase)
     return u0 + np.fft.irfft(coefficients, n=n)
 
 
