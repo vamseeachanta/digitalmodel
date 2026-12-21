@@ -378,6 +378,15 @@ docs/reports/*
 !/docs/reports/modules/offshore_container/manifest.json
 !/docs/reports/modules/offshore_container/README.md
 
+# Structural FE module report (#3324).
+!/docs/reports/modules/structural_fe/
+/docs/reports/modules/structural_fe/*
+!/docs/reports/modules/structural_fe/index.html
+!/docs/reports/modules/structural_fe/changes.json
+!/docs/reports/modules/structural_fe/results.json
+!/docs/reports/modules/structural_fe/manifest.json
+!/docs/reports/modules/structural_fe/README.md
+
 # Retain only the deterministic mooring_analysis module report deliverables.
 !/docs/reports/modules/mooring_analysis/
 /docs/reports/modules/mooring_analysis/*
@@ -757,6 +766,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_vessel_seakeeping_module_report.py
 !/scripts/reports/build_capping_stack_module_report.py
 !/scripts/reports/build_offshore_container_module_report.py
+!/scripts/reports/build_structural_fe_module_report.py
 !/scripts/reports/build_mooring_analysis_module_report.py
 !/scripts/reports/build_parachute_module_report.py
 !/scripts/reports/build_well_tubulars_module_report.py
