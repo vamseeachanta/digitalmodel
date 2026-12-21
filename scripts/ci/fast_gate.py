@@ -9,8 +9,8 @@ The required PR check uses ``select --pr`` followed by ``run --enforce``.
 
             * a changed test file selects itself;
             * a change under a source unit selects the test files that import
-              the unit. On a PR, keep the domains with a reader of the
-              changed module. With no exact match keep the whole unit;
+              the unit. On a PR, keep the tests that read the changed module
+              and the unit's path audits. With no exact match keep the whole unit;
             * any other path, and a source path with no unit in the file, falls
               back to every test file of the domains the detector gives it
               (``scripts/ci/detect_touched_domains.py``), which for source is the
@@ -332,16 +332,16 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
             if unit is None:
                 domain_fallback(path, "source path with no unit in OWNERS.toml")
             else:
-                found = expand(sources[unit]["tests"], universe)
                 readers = owners.get("module_readers", {}).get(path) if pr else None
-                reason = f"source unit {unit}"
                 if readers:
-                    # Keep the unit's tests in every affected domain, including
-                    # indirect importers. Other changes contribute their own
-                    # selections independently. Smoke and contracts come later.
-                    affected = [name for name, tests in shards.items() if readers & tests]
-                    found.intersection_update(set().union(*(shards[name] for name in affected)))
-                    reason += f" in {', '.join(affected)}"
+                    # The fresh index already includes indirect imports and
+                    # folder audits. Sibling modules share a domain but need
+                    # their own readers only when they also change.
+                    found = readers
+                    reason = f"module readers and path audits in {unit}"
+                else:
+                    found = expand(sources[unit]["tests"], universe)
+                    reason = f"source unit {unit}"
                 selected.update(found)
                 reasons[path] = f"{reason}: {len(found)} test files"
         else:

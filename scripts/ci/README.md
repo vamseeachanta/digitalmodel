@@ -67,12 +67,12 @@ and `Run Quality Gates` on 20 December 2026. Neither depends on these calls.
 
 </details>
 
-
-## Domain selection on pull requests
+## Test selection on pull requests
 
 `pr-fast.yml` runs the required PR check. For a changed Python module the
-selector keeps the source unit's tests in every domain that imports the
-module, including readers through helpers, package imports and fixtures.
+selector keeps the tests that read the module directly or through helpers,
+package imports and fixtures. Tests of sibling modules in the same domain
+stay in the full runs unless another changed path selects them.
 Tests that mention source paths can audit whole folders and stay eligible.
 Deleted files, package initializers and modules without a known reader retain
 the broader unit selection. The static graph cannot see every dynamic import.

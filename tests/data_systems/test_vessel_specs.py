@@ -171,6 +171,25 @@ def test_heavy_lift_fleet_coverage_and_crane_ratings():
     assert vessels["Saipem 3000"]["bollard_pull_tonnes"] == 288
 
 
+def test_wind_orca_main_hook_rating():
+    """Cadeler, Wind Orca, June 2026, PDF page 2, main hook at 40 m radius."""
+    sheet = (
+        "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/"
+        "ORCA_Tech_specs.pdf"
+    )
+    vessel = fleet("hlv")["Wind Orca"]
+    assert vessel["source_url"] == sheet
+    for field, expected in {
+        "owner": "Cadeler",
+        "crane_capacity_tonnes": 1600,
+        "crane_capacity_basis": "individual",
+        "deck_area_m2": 4300,
+        "dp_class": "DP-2",
+    }.items():
+        assert vessel[field] == expected
+        assert vessel["field_sources"][field] == sheet
+
+
 def test_survey_units_are_converted_to_metric():
     hlv = fleet("hlv")
     for name, short_tons in (("DB30", 3080), ("DB50", 4400), ("DB101", 3500)):
@@ -360,8 +379,12 @@ def test_rejects_reversed_operating_depths(validator, manifest, field, value):
         validator([row], DATA / "vessel_specs_pipelay.schema.json", manifest)
 
 
-def test_rejects_capacity_without_basis(validator, manifest, row):
-    row["crane_capacity_basis"] = None
+@pytest.mark.parametrize("omit_basis", [False, True], ids=["null", "omitted"])
+def test_rejects_capacity_without_basis(validator, manifest, row, omit_basis):
+    if omit_basis:
+        del row["crane_capacity_basis"]
+    else:
+        row["crane_capacity_basis"] = None
     del row["field_sources"]["crane_capacity_basis"]
     with pytest.raises(ValueError, match="basis"):
         validator([row], DATA / "vessel_specs_hlv.schema.json", manifest)
