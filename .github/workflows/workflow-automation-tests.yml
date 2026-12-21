@@ -39,7 +39,9 @@ env:
 
 jobs:
   test:
-    runs-on: ${{ matrix.os }}
+    runs-on: >-
+      ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && fromJSON('["self-hosted","Linux","X64"]') || matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false

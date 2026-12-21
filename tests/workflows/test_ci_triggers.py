@@ -6,6 +6,7 @@
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
+import json
 import os
 import re
 import subprocess
@@ -483,6 +484,10 @@ def evaluate_expression(expression: str, context: dict[str, Any]) -> Any:
         take()
         if value == "always":
             return True
+        if value == "fromJSON":
+            return json.loads(arguments[0])
+        if value == "contains":
+            return arguments[1] in arguments[0]
         assert value == "format", f"function {value} is not modelled"
         return re.sub(r"\{(\d+)\}", lambda found: str(arguments[1 + int(found[1])]), arguments[0])
 
@@ -953,42 +958,50 @@ def test_light_jobs_run_on_hosted_runners_under_the_same_names(filename: str, jo
     assert job_state(filename, job_id, "code update")[0] == name
 
 
-PR_HOSTED_RUNS_ON = (
-    "${{ (github.event_name != 'pull_request' || "
-    "(github.event.pull_request.head.repo.full_name == github.repository && "
-    "vars.DM_PR_RUNNER != 'hosted')) && "
-    "fromJSON('[\"self-hosted\",\"Linux\"]') || 'ubuntu-latest' }}"
-)
+@pytest.mark.parametrize("filename,job_id,event", [
+    ("quality-gates-by-domain.yml", "domain-tests", "push"),
+    ("full-matrix-sweep.yml", "sweep-tests", "schedule"),
+])
+def test_bulk_shard_routing(filename, job_id, event):
+    route = load_workflow(filename)["jobs"][job_id]["runs-on"]
+    for domain in ("subsea", "solver-smoke", "specialized", "marine-engineering",
+                   "workflows", "capabilities"):
+        image = "ubuntu-24.04" if domain == "capabilities" else "ubuntu-latest"
+        expected = ["self-hosted", "Linux"]
+        if domain in {"solver-smoke", "specialized", "marine-engineering"}:
+            expected.append("X64")
+        if domain in {"capabilities", "workflows"}:
+            expected = image
+        for trigger in (event, "workflow_dispatch", "pull_request", "pull_request_target"):
+            context = {"github.event_name": trigger, "github.ref": "refs/heads/main",
+                       "matrix.domain": domain, "matrix.runner": image}
+            assert rendered(route, context) == (expected if trigger in {event, "workflow_dispatch"} else image)
 
 
-@pytest.mark.parametrize("filename,job_id", (
-    ("quality-gates-by-domain.yml", "ci-harness-tests"),
-))
-def test_pull_request_test_jobs_run_self_hosted_and_forks_stay_hosted(filename: str, job_id: str) -> None:
-    """Hosted runners are capped at about 20 concurrent jobs; our runners sat idle.
-
-    Pushes and same-repository pull requests use our runners. Forks keep the hosted
-    runner, and DM_PR_RUNNER=hosted routes same-repository pull requests back to it.
-    """
-    assert load_workflow(filename)["jobs"][job_id]["runs-on"] == PR_HOSTED_RUNS_ON
-
-
-def test_domain_shards_run_self_hosted_except_capabilities_and_workflows() -> None:
-    """Shards use our runners; forks, capabilities (root Chromium install), marine-engineering
-    (capytaine has no aarch64 wheel, #4588) and workflows (hosted execution) keep matrix.runner."""
-    job = load_workflow("quality-gates-by-domain.yml")["jobs"]["domain-tests"]
-    assert job["runs-on"] == (
-        "${{ ((github.event_name != 'pull_request' || "
-        "(github.event.pull_request.head.repo.full_name == github.repository && "
-        "vars.DM_PR_RUNNER != 'hosted')) && "
-        "!contains(fromJSON('[\"capabilities\",\"marine-engineering\",\"workflows\"]'), matrix.domain)) && "
-        "fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && "
-        "'[\"self-hosted\",\"Linux\",\"X64\"]' || '[\"self-hosted\",\"Linux\"]') || matrix.runner }}"
-    )
+@pytest.mark.parametrize("filename,job_id,event", [
+    ("quality-gates-by-domain.yml", "ci-harness-tests", "push"),
+    ("parametric-atlas-drift.yml", "atlas-drift", "push"),
+    ("parametric-atlas-drift.yml", "parametric-tests", "push"),
+    ("gmsh-meshing-tests.yml", "focused-tests", "push"),
+    ("full-matrix-sweep.yml", "full-matrix", "schedule"),
+    ("capability-datasets-published.yml", "datasets", "schedule"),
+    ("workflow-automation-tests.yml", "test", "schedule"),
+])
+def test_bulk_routes_require_trusted_events(filename, job_id, event):
+    route = load_workflow(filename)["jobs"][job_id]["runs-on"]
+    context = {"matrix.os": "ubuntu-latest", "github.ref": "refs/heads/main"}
+    for trigger in ("pull_request", "pull_request_target", "workflow_call", ""):
+        assert rendered(route, {**context, "github.event_name": trigger}) == "ubuntu-latest"
+    labels = rendered(route, {**context, "github.event_name": event})
+    assert labels[:2] == ["self-hosted", "Linux"]
+    if filename != "quality-gates-by-domain.yml":
+        assert "X64" in labels
 
 
 @pytest.mark.parametrize("filename", (
     "quality-gates-by-domain.yml",
+    "parametric-atlas-drift.yml",
+    "full-matrix-sweep.yml",
 ))
 def test_self_hosted_jobs_keep_one_uv_cache_per_host(filename: str) -> None:
     """A pruned GitHub cache holds no wheels, so each self-hosted job fetched them again.
@@ -1056,7 +1069,7 @@ def test_full_sweep_separates_nightly_from_pushes(event: str) -> None:
 
 
 def test_full_sweep_bounds_each_shard() -> None:
-    """A hung shard releases its hosted runner within ninety minutes."""
+    """A hung shard releases its runner within ninety minutes."""
     shard = load_workflow("full-matrix-sweep.yml")["jobs"]["sweep-tests"]
     assert shard["timeout-minutes"] == 90
     assert shard["strategy"]["fail-fast"] is False
@@ -1158,18 +1171,14 @@ def test_every_job_has_a_timeout(filename: str) -> None:
         assert isinstance(job.get("timeout-minutes"), int), job_id
 
 
-# Owner, 19 Dec 2026: the repository is public, so GitHub-hosted minutes are free. A job
-# that needs no local data, licence or ARM/X64 runner image runs there; the self-hosted
-# pool also carries agent jobs and queued these for hours.
+# Lightweight checks and Pages stay hosted. The scheduled test matrix
+# and post-merge computation share the Linux pool.
 HOSTED_JOBS = (
     ("store-data-tests.yml", "content-store"),
     ("docs.yml", "docs"),
-    ("parametric-atlas-drift.yml", "atlas-drift"),
-    ("parametric-atlas-drift.yml", "parametric-tests"),
     ("pages.yml", "build"),
     ("pages.yml", "deploy"),
     ("capability-card-links.yml", "card-links"),
-    ("capability-datasets-published.yml", "datasets"),
     ("pr-fast.yml", "pr-tests"),
     ("quality-gates.yml", "quality-gates"),
     ("text-encoding.yml", "text-encoding"),
@@ -1195,7 +1204,8 @@ def test_every_pull_request_workflow_runs_hosted_only() -> None:
                 assert all("self-hosted" not in str(j["runs-on"]) for j in called.values()), (path.name, job_id)
                 continue
             runs_on = str(job["runs-on"])
-            if runs_on == "${{ matrix.os }}":
+            if path.name == "workflow-automation-tests.yml" and job_id == "test":
+                assert rendered(runs_on, event_context("code update") | {"matrix.os": "ubuntu-latest"}) == "ubuntu-latest"
                 assert set(job["strategy"]["matrix"]["os"]) == {"ubuntu-latest"}, (path.name, job_id)
             else:
                 assert "self-hosted" not in runs_on, (path.name, job_id)
