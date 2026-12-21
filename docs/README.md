@@ -83,3 +83,5 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 | [Vertical riser module report](reports/modules/vertical_riser/index.html) | `subsea/vertical_riser` joint-property methods: synthetic riser, buoyancy and auxiliary-line joints worked by hand, auxiliary-line bore area fix (F1), unknown Weight Method refused (F2), open findings F3 to F8 and `NOT_EVALUATED` stack-up and solver-builder limits |
 
 [Combined environmental loads](domains/environmental-loads/combined-loads.md) composes the `wave_loads`, `current_loads` and `wind` engines; tests live in `tests/wave_loads/test_combined.py`.
+
+[Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.

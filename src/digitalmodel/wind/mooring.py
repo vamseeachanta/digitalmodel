@@ -11,6 +11,7 @@ from digitalmodel.wind.loads import wind_force
 from digitalmodel.wind.sources import load_register
 
 KNOT = 0.514444
+PERIODS = {"3 s": 3.0, "30 s": 30.0, "1 min": 60.0, "10 min": 600.0, "1 h": 3600.0}
 
 
 def comparison(speed_m_s=60 * KNOT, period_s=30.0, rho=1.225, area_m2=1.0, cf=1.0):
@@ -55,6 +56,92 @@ def comparison(speed_m_s=60 * KNOT, period_s=30.0, rho=1.225, area_m2=1.0, cf=1.
     three_s = ratios["three_over_30_non_hurricane"] / ratios["hour_over_30_non_hurricane"]
     add("UFC (2016) Figure 3-5, 3 s speed step", 3, "mooring.ufc.ratios", speed=u0*three_s, group="onshore")
     return rows
+
+
+def _froya():
+    return FroyaTypeModel.from_mapping("Froya DNV", load_register()["froya.dnv.coefficients"])
+
+
+def period_mixup(speed_m_s=60 * KNOT):
+    """Force ratio when one number is quoted on one averaging period and needed on another.
+
+    ``ratio[needed]`` is the force on the needed basis divided by the force from
+    using the quoted number unchanged. Same density, area and coefficient, 10 m.
+    """
+    model = _froya()
+    rows = []
+    for given, seconds in PERIODS.items():
+        u0 = model.convert(speed_m_s, seconds, 3600, 10)
+        rows.append(dict(given=given, U0_m_s=u0,
+                         ratio={need: (model.speed(u0, t, 10)/speed_m_s)**2 for need, t in PERIODS.items()}))
+    return rows
+
+
+def older_api_gust(period_s, z=10.0):
+    """Gust speed over hourly mean of the older API spectrum (API RP 2SK B.3.1)."""
+    c = load_register()["gust.api2sk.older_api"].require()
+    if not 0 < period_s <= c["t_max"]:
+        raise ValueError("the older API gust factor is given for periods up to 60 s")
+    if not 0 < z <= c["zs"]:
+        raise ValueError("only the surface-layer branch is registered")
+    return 1 + (c["g3"] + c["n"]*math.log(3/period_s))*c["i0"]*(z/c["zs"])**c["exponent"]
+
+
+def gust_ratios(speeds_kn=(20, 40, 60, 80, 100)):
+    """Short-mean speed over hourly mean by hourly speed; constant for tabulated curves."""
+    model, reg = _froya(), load_register()
+    rows = []
+    for knots in speeds_kn:
+        u0 = knots*KNOT
+        rows.append(dict(basis=f"Froya / ISO / NPD, hourly mean {knots:g} kn", speed_kn=knots,
+                         **{f"r{t}": model.speed(u0, t, 10)/u0 for t in (60, 30, 3)}))
+    r = reg["mooring.ufc.ratios"].require()
+    for climate in ("non_hurricane", "hurricane"):
+        hour = r[f"hour_over_30_{climate}"]
+        rows.append(dict(basis=f"UFC (2016), {climate.replace('_', ' ')}, any speed", speed_kn=None,
+                         r60=r[f"sixty_over_30_{climate}"]/hour, r30=1/hour, r3=r[f"three_over_30_{climate}"]/hour))
+    asce = dict(reg["durst.asce7.curve"].require())
+    rows.append(dict(basis="ASCE 7-02 curve, any speed", speed_kn=None, r60=asce[60.0], r30=asce[30.0], r3=asce[3.0]))
+    rows.append(dict(basis="Older API gust factor, any speed", speed_kn=None,
+                     **{f"r{t}": older_api_gust(t) for t in (60, 30, 3)}))
+    return rows
+
+
+def mean_to_peak(study=None):
+    """Hourly mean to instantaneous peak: conversion formula against the simulated records.
+
+    Force uses the largest running-mean speed. The hourly row uses the mean of
+    the sampled force, which exceeds the force of the mean speed by the
+    turbulence. The formula gives no instantaneous value.
+    """
+    study = spectrum_study() if study is None else study
+    model = _froya()
+    u0 = comparison()[0]["U_m_s"]
+    force = lambda u: wind_force(1.225, u, 1, 1).force
+    rows = []
+    for label, seconds, values in (
+        ("One-hour mean", 3600, [r["mean_force_N"] for r in study]),
+        ("Largest 60 s mean", 60, [force(r["max_60s_m_s"]) for r in study]),
+        ("Largest 30 s mean", 30, [force(r["max_30s_m_s"]) for r in study]),
+        ("Largest 3 s mean", 3, [force(r["max_3s_m_s"]) for r in study]),
+        ("Largest instant, 0.5 s sample", None, [r["peak_N"] for r in study]),
+    ):
+        formula = None if seconds is None else force(model.speed(u0, seconds, 10))
+        rows.append(dict(basis=label, formula_N=formula, record_mean_N=sum(values)/len(values),
+                         record_min_N=min(values), record_max_N=max(values)))
+    return rows
+
+
+def turbulence():
+    """Turbulence intensity at 10 m: gust formula, NPD spectrum from 2 s to 600 s, simulated record."""
+    import numpy as np
+
+    c = load_register()["froya.dnv.coefficients"].require()
+    u0 = comparison()[0]["U_m_s"]
+    band = np.arange(6, 1801)/3600  # 1/600 to 0.5 Hz, the range stated by ISO 19901-1 A.7.4
+    return dict(formula=c["i0"]*(1+c["i1"]*u0),
+                stated_range=math.sqrt(float(npd_spectrum(band, u0).sum())/3600)/u0,
+                record=float(spectrum_series(u0, 0).std()/u0))
 
 
 def npd_spectrum(frequency, u0):
@@ -103,6 +190,7 @@ def spectrum_study(seeds=range(10), dt=0.5):
             count = int(period/dt)
             return float(np.convolve(speed, np.ones(count)/count, mode="valid").max())
         peak = wind_force(1.225, float(np.abs(speed).max()), 1, 1).force
-        rows.append(dict(seed=seed, mean_m_s=float(speed.mean()), max_30s_m_s=maximum(30),
-                         max_3s_m_s=maximum(3), peak_N=peak, peak_over_steady=peak/steady))
+        rows.append(dict(seed=seed, mean_m_s=float(speed.mean()), max_60s_m_s=maximum(60),
+                         max_30s_m_s=maximum(30), max_3s_m_s=maximum(3),
+                         mean_force_N=float(wind_force(1.225, 1.0, 1, 1).force*(speed**2).mean()), peak_N=peak, peak_over_steady=peak/steady))
     return rows
