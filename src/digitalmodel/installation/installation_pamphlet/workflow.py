@@ -20,6 +20,7 @@ from typing import Any
 from digitalmodel.installation.installation_pamphlet import calculations as calc
 from digitalmodel.installation.installation_pamphlet.render import (
     DEFAULT_GENERATED_LABEL,
+    format_crane_use,
     render_pamphlet_html,
 )
 
@@ -321,7 +322,7 @@ def _print_self_check(summary: dict[str, Any], result: dict[str, Any]) -> None:
     for r in result["lifts"]:
         print(
             f"    {r['item']:<38} m={r['mass_air_te']:>7.2f} te  "
-            f"hook={r['hook_load_te']:>7.1f} te  util={_shown(r['utilization_pct'], '%')}  "
+            f"hook={r['hook_load_te']:>7.1f} te  util={format_crane_use(r['utilization_pct'])}  "
             f"ok={_shown(r['defensible'])}"
         )
     for op, e in result["envelopes"].items():
