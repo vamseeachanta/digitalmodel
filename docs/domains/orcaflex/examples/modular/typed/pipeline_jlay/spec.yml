@@ -84,9 +84,9 @@ equipment:
     properties:
       loa: 180
       beam: 40
-      depth: 15
+      # depth: 15  (#4954: not written by the generator)
       draft: 8
-      gmt: 5
+      # gmt: 5  (#4954: not written by the generator)
       cog: [90, 0, 12]
       gyration_radii: [14, 45, 45]
     position: [0, 0, 0]

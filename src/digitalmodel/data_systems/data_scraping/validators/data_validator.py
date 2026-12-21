@@ -234,7 +234,10 @@ class DataValidator:
                 delta={'reference': 80},
                 gauge={
                     'axis': {'range': [0, 100]},
-                    'bar': {'color': self._get_quality_color(validation_results['quality_score'])},
+                    'bar': {'color': self._get_quality_color(
+                        validation_results['quality_score'],
+                        validation_results.get('valid', False),
+                    )},
                     'steps': [
                         {'range': [0, 60], 'color': 'lightgray'},
                         {'range': [60, 80], 'color': 'gray'},
@@ -334,16 +337,20 @@ class DataValidator:
         fig.write_html(output_path, include_plotlyjs='cdn')
         self.logger.info(f"Interactive validation report saved to {output_path}")
 
-    def _get_quality_color(self, score: float) -> str:
+    def _get_quality_color(self, score: float, valid: bool = True) -> str:
         """
         Get color for quality score gauge.
 
         Args:
             score: Quality score (0-100)
+            valid: Overall validation status; a failed validation is never
+                drawn green or yellow, whatever its score (#5438).
 
         Returns:
             Color name for gauge
         """
+        if not valid:
+            return 'red'
         if score >= 80:
             return 'green'
         elif score >= 60:

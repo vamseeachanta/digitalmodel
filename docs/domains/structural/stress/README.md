@@ -1,17 +1,10 @@
 # stress
 
-> Part of `digitalmodel.structural`
+> `digitalmodel.structural.stress`
 
-## Overview
+Digital Model Stress Analysis Module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.structural.stress import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/structural/stress](../../../../src/digitalmodel/structural/stress/)
+- [Package README](../../../../src/digitalmodel/structural/stress/README.md)
+- [Knowledge pack](../../../../src/digitalmodel/structural/stress/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/structural/stress](../../../../tests/structural/stress/)

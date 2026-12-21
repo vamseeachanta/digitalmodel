@@ -1,0 +1,1 @@
+- Map solid displacements to two pairs of tension-block cuts and check coverage, stresses and reactions. Native agreement and nozzle cut sensitivity are not established.

@@ -1,0 +1,1 @@
+- CalculiX beam tests (#1674) now check CIRC/B32 and PIPE/B32R cantilevers against hand-calculated tip deflection and root force balance when native tests are enabled.

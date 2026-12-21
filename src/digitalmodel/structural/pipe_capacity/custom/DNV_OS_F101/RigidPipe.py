@@ -9,6 +9,8 @@ import math
 import warnings
 from pathlib import Path
 
+from digitalmodel.common.limits import within_limit
+
 if __package__:
     from .ConfigurationManager import ConfigurationManager
     from .solvePolynomialEquation import solvePolynomialEquation
@@ -35,6 +37,12 @@ def _capacity_scale(units, key, scales):
 
 # DNV-OS-F101 (Oct 2013) Figure 2, C-Mn yield de-rating (MPa) against
 # temperature (C), read from the chart on PDF page 70 to +/-2 MPa.
+#: gamma_F for a favourable functional load effect under ULS combinations a and
+#: b. DNV-OS-F101 (August 2012) Table 4-4, footnote 1 (Sec.4, page 61): "If the
+#: functional load effect reduces the combined load effects, gammaF shall be
+#: taken as 1/1.1." Applied to both combinations by the ruling on #4636 item 2.
+_FAVOURABLE_FUNCTIONAL_FACTOR = 1 / 1.1
+_FAVOURABLE_FUNCTIONAL_STATES = ("ULS", "ULS_Local")
 _C_MN_DERATING_POINTS = ((50.0, 0.0), (100.0, 30.0), (150.0, 50.0), (200.0, 70.0))
 _MPA_PER_KSI = 6.894757293168361
 
@@ -260,10 +268,7 @@ class DNVOSF101Pipe(RigidPipe):
         LHS = self.Parameters.loadPressure.pli - self.Parameters.loadPressure.external
         RHS = min(self.incidentPressureContainmentLimits.values())
         self.incidentPressureburstcheckMargin = (RHS - LHS) / RHS
-        if LHS <= RHS:
-            self.incidentPressureburstCheckPass = True
-        else:
-            self.incidentPressureburstCheckPass = False
+        self.incidentPressureburstCheckPass = within_limit(LHS, RHS)
 
         # DNV-OS-F101 (2013) Sec.5 B 204: low safety class during the test.
         # Table 5-3 note 3 sets alpha_U = 1.00, so use the de-rated SMYS and SMTS directly.
@@ -282,7 +287,7 @@ class DNVOSF101Pipe(RigidPipe):
         demand = self.Parameters.loadPressure.plt - self.Parameters.loadPressure.external
         self.systemPressureTestLimit = test_limit
         self.systemPressureTestCheckMargin = (test_limit - demand) / test_limit
-        self.systemPressureTestCheckPass = demand <= test_limit
+        self.systemPressureTestCheckPass = within_limit(demand, test_limit)
 
     @property
     def testPressureburstCheckMargin(self):
@@ -373,10 +378,7 @@ class DNVOSF101Pipe(RigidPipe):
             / self.Parameters.materialResistanceFactors[limitState]
         )
         self.localBucklingExternalPressureCheckMargin = (RHS - LHS) / RHS
-        if LHS <= RHS:
-            self.localBucklingExternalPressureCheckPass = True
-        else:
-            self.localBucklingExternalPressureCheckPass = False
+        self.localBucklingExternalPressureCheckPass = within_limit(LHS, RHS)
 
     def propagationBuckling(
         self,
@@ -421,7 +423,7 @@ class DNVOSF101Pipe(RigidPipe):
                 / self.Parameters.materialResistanceFactors[limitState]
             )
             self.propagationBucklingCheckMargin = (RHS - LHS) / RHS
-            self.propagationBucklingCheckPass = LHS <= RHS
+            self.propagationBucklingCheckPass = within_limit(LHS, RHS)
             self.propagationBucklingCheckStatus = "checked"
         else:
             # No verdict outside the eq. 5.16 range: Pass is None, not a
@@ -441,15 +443,21 @@ class DNVOSF101Pipe(RigidPipe):
         DNV-OS-F101 (Oct 2013) eq. 4.5 to 4.8 with Table 4-4. For "ULS",
         combination b (local check, "ULS_Local") shall always be checked and
         combination a (system check, "ULS") is checked with it; each is also
-        evaluated with gamma_F inverted for a favourable functional load
-        (footnote 1). Other limit states use their own row only.
+        evaluated with gamma_F = 1/1.1 for a favourable functional load
+        (footnote 1; August 2012 text, #4636 item 2). Other limit states use
+        their own row only, with 1/gamma_F as the favourable variant.
         """
         loads = self.Parameters.load.values[name]
         limitStates = ["ULS", "ULS_Local"] if limitState == "ULS" else [limitState]
         effects = []
         for state in limitStates:
             factorSet = self.Parameters.loadEffectFactors.values[state]
-            for functionalFactor in (factorSet["functional"], 1 / factorSet["functional"]):
+            favourable = (
+                _FAVOURABLE_FUNCTIONAL_FACTOR
+                if state in _FAVOURABLE_FUNCTIONAL_STATES
+                else 1 / factorSet["functional"]
+            )
+            for functionalFactor in (factorSet["functional"], favourable):
                 effects.append(
                     loads["functional"] * functionalFactor * gammac
                     + loads["environmental"] * factorSet["environmental"]
@@ -579,7 +587,7 @@ class DNVOSF101Pipe(RigidPipe):
             return
 
         self.localBucklingCombinedLoadingLoadControlledCheckMargin = 1 - interactionRatio
-        self.localBucklingCombinedLoadingLoadControlledCheckPass = interactionRatio <= 1
+        self.localBucklingCombinedLoadingLoadControlledCheckPass = within_limit(interactionRatio, 1)
 
     def _strainCapacityCoefficient(self, name):
         """Configured strain-capacity coefficient ``defaults.<name>``, validated.
@@ -695,5 +703,5 @@ class DNVOSF101Pipe(RigidPipe):
         self.localBucklingCombinedLoadingDisplacementControlledCriterion = governing
         self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = margins[governing]
         self.localBucklingCombinedLoadingDisplacementControlledCheckPass = all(
-            lhs <= rhs for lhs, rhs in criteria.values()
+            within_limit(lhs, rhs) for lhs, rhs in criteria.values()
         )

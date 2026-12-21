@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_panel_coefficients_preserve_physical_reflection_symmetry():
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     from digitalmodel.marine_ops.fowt_quasi_static.hydrodynamics import solve_hydrodynamics, coefficient_arrays
     basis = yaml.safe_load((ROOT/"docs/domains/orcaflex/wind/fowt-volturnus/basis.yml").read_text())
     dataset, _ = solve_hydrodynamics(basis, 6., np.array([.22, .23]), np.array([0., 30.]), n_threads=1)
@@ -23,6 +24,7 @@ def test_panel_coefficients_preserve_physical_reflection_symmetry():
 
 
 def test_submerged_union_volume_and_reflection():
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     from digitalmodel.marine_ops.fowt_quasi_static.geometry import hull_mesh, analytical_volume
     basis = yaml.safe_load((ROOT / "docs/domains/orcaflex/wind/fowt-volturnus/basis.yml").read_text())
     mesh = hull_mesh(basis, 4.0)
@@ -34,6 +36,7 @@ def test_submerged_union_volume_and_reflection():
 
 
 def test_surface_closure_and_waterplane_integrals():
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     from digitalmodel.marine_ops.fowt_quasi_static.geometry import hull_mesh
     basis = yaml.safe_load((ROOT / "docs/domains/orcaflex/wind/fowt-volturnus/basis.yml").read_text())
     mesh = hull_mesh(basis, 6.0)
@@ -45,6 +48,7 @@ def test_surface_closure_and_waterplane_integrals():
 
 
 def test_horizontal_cap_panels_obey_the_specified_refinement_size():
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     from digitalmodel.marine_ops.fowt_quasi_static.geometry import hull_mesh
     basis = yaml.safe_load((ROOT / "docs/domains/orcaflex/wind/fowt-volturnus/basis.yml").read_text())
     step = 2.0
@@ -54,6 +58,7 @@ def test_horizontal_cap_panels_obey_the_specified_refinement_size():
 
 @pytest.mark.parametrize("threads", [None, 2])
 def test_solver_thread_limit_reaches_both_frequency_kernels(monkeypatch, threads):
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     import capytaine as cpt
     import xarray as xr
     from digitalmodel.marine_ops.fowt_quasi_static.hydrodynamics import solve_hydrodynamics

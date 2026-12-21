@@ -71,7 +71,8 @@ CALCULATION_SOURCES = (
 )
 REFERENCE_CAVEATS = (
     "Edition-matched qualification of the legacy validation evidence is not established.",
-    "The numerical engine documents its constants against this edition and its successor. "
+    "The capacity calculation cites this edition and its successor. "
+    "The Part B pressure factors and worked checks cite October 2010. "
     "Edition-matched qualification of the DNV validation evidence is not established.",
     "The local-loss relation is simplified; "
     "this demonstration is not a complete qualification to the standard.",
@@ -393,6 +394,17 @@ def number(value, *, thickness=False):
     return format(Decimal(f"{value:.4g}"), ",f")
 
 
+def number_beside(value, limit):
+    """``number``; a value that reads as its limit carries the digits that separate the two (PRO-122)."""
+    shown = number(value)
+    if value is None or not math.isfinite(float(value)) or value == limit or float(f"{value:.4g}") != limit:
+        return shown
+    for digits in range(5, 13):
+        if float(f"{value:.{digits}g}") != limit:
+            return format(Decimal(f"{value:.{digits}g}"), ",f")
+    return format(Decimal(repr(float(value))), ",f")
+
+
 def ratio(value):
     return f"{value * 100:.1f}%"
 
@@ -504,7 +516,7 @@ def result_blocks(section, key):
         ["Required pressure wall (in)", number(c["t_min_in"], thickness=True), "Pressure design: Reference 4"],
         ["Point-minimum pressure-wall comparison", "minimum wall meets criterion" if section["level1"]["verdict"] == "ACCEPT" else "minimum wall below criterion", "Diagnostic comparison only; not an intervention rule or an API Level 1 criterion"],
         ["Reference wall away from flaw (in)", number(section["reference_wall_in"], thickness=True), "Full-wall background; future allowance deducted"],
-        ["Level 2 remaining strength factor", number(local["rsf"]), "Below the allowable factor; reduced pressure rating evaluated (Reference 3)" if local["rsf"] < local["rsf_a"] else "At or above the allowable factor (Reference 3)"],
+        ["Level 2 remaining strength factor", number_beside(local["rsf"], local["rsf_a"]), "Below the allowable factor; reduced pressure rating evaluated (Reference 3)" if local["rsf"] < local["rsf_a"] else "At or above the allowable factor (Reference 3)"],
         ["Reduced local-loss rating (psi)", number(section["local_loss_rating_psi"]), "Reference 3; pressure rating before loss from Reference 4"],
         ["Assessment path", "Local metal loss", "Bounded patch; general-loss averaging is not applied"],
         ["Bulging factor", number(local["folias_factor"]), "Simplified local-loss relation"],

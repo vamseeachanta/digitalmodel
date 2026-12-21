@@ -1,2 +1,6 @@
 id,as_built_mm,measured_mm,uncertainty_mm,corrosion_mm,voluntary_mm
-plate,12,8.4,0.1,3,1
+deck,13,11.1,0.1,1.4,1
+bottom,12,11,0,4,0
+upper-web,12,10,0,4,0
+lower-web,12,10,0,4,0
+middle,12,10,0,4,0

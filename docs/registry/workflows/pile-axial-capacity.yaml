@@ -1,0 +1,10 @@
+order: 83
+id: pile-axial-capacity
+basename: geotechnical
+title: API RP 2GEO alpha-method axial pile capacity in clay
+input: examples/workflows/pile-axial-capacity/input.yml
+outputs:
+  - examples/workflows/pile-axial-capacity/results/input.yml
+  - examples/workflows/pile-axial-capacity/results/pile_axial_capacity/pile_axial_capacity_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[pile-axial-capacity]
+runtime: offline

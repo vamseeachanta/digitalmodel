@@ -36,6 +36,9 @@ Extraction -> Collection -> Control -> Transport -> Monitoring -> Protection
 
 LMI video post on river towing operational risk — barge collision with towing tug due to current-induced loss of control.
 
+The [worked towing scenarios](../../src/digitalmodel/marine_operations/towing/README.md)
+cover holding a barge against a current and losing separation in a following current.
+
 ### Hazards
 - Loss of control in strong river currents
 - Contact damage (barge-to-tug collision)
@@ -91,6 +94,7 @@ All issues grouped under Milestone #1 — [Subsea Production Systems — API 17 
 | Flexible Pipes | catenary_riser/ | API 17B/17J-specific |
 | Connectors & Jumpers | OrcaFlex skill only | No native Python solver |
 | Mooring Design | subsea/mooring_analysis/ | DNV-OS-E301 partial |
+| Towing Analysis (#487) | marine_operations/towing/ | Selected DNV-ST-N001 checks and surge dynamics only |
 | Geotechnical/Anchors | geotechnical/ | DNV-RP-C212 basic |
 | Pipe Capacity | structural/pipe_capacity/ | API 2RD, DNV-OS-F101 |
 
@@ -103,7 +107,6 @@ All issues grouped under Milestone #1 — [Subsea Production Systems — API 17 
 | Capping Stack | API 17W | #490 | No blowout containment modeling |
 | ROV Tooling | API 17H | #491 | No ROV intervention modeling |
 | Control Systems | API 17F | #488 | No subsea electrical/hydraulic control |
-| Towing Analysis | DNV-ST-N001 | #487 | No towline catenary/bollard pull solver |
 | River Current Profiles | -- | #493 | No shallow-water/river current models |
 | Flexible Pipes (enhanced) | API 17B/J | #494 | No unbonded pipe cross-section/fatigue |
 

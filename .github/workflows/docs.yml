@@ -1,67 +1,52 @@
 name: Build API Docs
 
 on:
-  push:
-    branches: [main]
-    # The generated-HTML freshness check regenerates docs/api/** from the
-    # generators, so it has to fire when a generator or a generator input
-    # changes -- not only when a page does (#1888).
-    paths:
-      - 'src/**'
-      - 'scripts/**'
-      - 'docs/api/**'
-      - 'docs/standards/**'
-      - 'docs/domains/**'
-      - 'tests/repo_structure/**'
-      - 'config/markdown-link-check.json'
-      - 'assets/logo/**'
-      - 'atlases/**'
-      - 'data/**'
-      - 'tests/asset_integrity/test_data/**'
-      - 'tests/drilling_riser/fixtures/**'
-      - 'mkdocs.yml'
-      - '.github/workflows/docs.yml'
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'src/**'
-      - 'scripts/**'
-      - 'docs/api/**'
-      - 'docs/standards/**'
-      - 'docs/domains/**'
-      - 'tests/repo_structure/**'
-      - 'config/markdown-link-check.json'
-      - 'assets/logo/**'
-      - 'atlases/**'
-      - 'data/**'
-      - 'tests/asset_integrity/test_data/**'
-      - 'tests/drilling_riser/fixtures/**'
-      - 'mkdocs.yml'
-      - '.github/workflows/docs.yml'
+  # Called by Pages on every main push and by pr-docs-atlas on matching PRs.
+  workflow_call:
+    inputs:
+      pages_build:
+        type: boolean
+        default: false
+  schedule:
+    - cron: "27 6 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  group: Build API Docs-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: "3.12"
 
 jobs:
   docs:
     # Draft pull requests wait: the gates start when the pull request is marked ready.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
+    timeout-minutes: 20
+    # GitHub-hosted: the build needs no local data or licence, and on the busy self-hosted
+    # pool main-push builds queued for hours.
+    runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: false
 
       - name: Brand token guard
         run: python scripts/brand_guard.py
@@ -72,7 +57,7 @@ jobs:
           python -m pytest tests/docs/test_digitalmodel_routing_contract.py
           -q -p no:cacheprovider --basetemp="$RUNNER_TEMP/docs-routing-tests"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 'lts/*'
 
@@ -82,19 +67,13 @@ jobs:
           npx --yes markdown-link-check@3.11.2
           --config config/markdown-link-check.json docs/standards/repo-structure.md
 
-      # Runs inside the project environment, not the bare interpreter: the
-      # generators import numpy, scipy, pandas, matplotlib, pydantic and yaml
-      # transitively through src/digitalmodel, all of which are already declared
-      # in [project] dependencies. Taking the set from there rather than listing
-      # packages here is what stops this step drifting from what the generators
-      # actually need. Same --group docs as the build step below, so one
-      # environment is resolved and reused.
       - name: Generated HTML freshness
         env:
           UV_NO_SOURCES: "true"
         run: uv run --group docs python scripts/check_generated_html.py --check
 
-      - name: Build docs
+      - name: Build docs unless Pages builds the artifact
+        if: ${{ !inputs.pages_build }}
         env:
           UV_NO_SOURCES: "true"
         run: uv run --group docs mkdocs build --strict

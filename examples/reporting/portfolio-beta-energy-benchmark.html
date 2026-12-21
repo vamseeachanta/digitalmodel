@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -121,6 +122,32 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Recover the regression slope and intercept when five asset returns exactly track the energy benchmark.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Sample covariance, benchmark variance and in-sample goodness of fit</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Forecasts, annualization and transaction costs</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>The identical series provide an arithmetic check only. The intercept uses a zero risk-free rate.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>Sharpe (1964), Capital Asset Prices</li>
+    <li>Bodie, Kane and Marcus, Investments, Chapter 9</li>
+  </ul>
+  <p><strong>Environment:</strong> Five paired fractional returns against XLE, with an example minimum R² of 0.5</p>
+</div>
+
 <div class="card">
   <h2>Inputs</h2>
   <table>
@@ -172,6 +199,33 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Center the paired returns</h3>
+    <div class="calc-detail">Each mean is (0.01 − 0.02 + 0.03 − 0.01 + 0.02) / 5 = 0.006.
+Both centered series are [0.004, −0.026, 0.024, −0.016, 0.014].
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Calculate sample covariance and benchmark variance</h3>
+    <div class="calc-detail">The cross-products equal the squared benchmark deviations.
+Their sum is 0.00172, so covariance and variance both equal 0.00172 / 4 = 0.00043.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Fit the slope and intercept</h3>
+    <div class="calc-detail">Beta = 0.00043 / 0.00043 = 1.0.
+Alpha = 0.006 − 1.0 × 0.006 = 0.0 per period.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Check the residuals</h3>
+    <div class="calc-detail">All five residuals are zero. R² = 1 − 0 / 0.00172 = 1.0, above the minimum of 0.5.
+</div>
+  </div>
+</div>
+
+<div class="card">
   <h2>Outputs</h2>
   <table>
     <thead><tr><th>Name</th><th>Symbol</th><th>Value</th><th>Unit</th><th>Pass/Fail</th><th>Limit</th></tr></thead>
@@ -198,7 +252,7 @@ details[open] summary{margin-bottom:8px;}
         <td>1.0</td>
         <td>dimensionless</td>
         <td><span class="badge badge-pass">PASS</span></td>
-        <td>≤ 0.5</td>
+        <td>≥ 0.5</td>
       </tr>
     </tbody>
   </table>

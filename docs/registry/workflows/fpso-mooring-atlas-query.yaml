@@ -1,0 +1,9 @@
+order: 72
+id: fpso-mooring-atlas-query
+basename: parametric_query
+title: Instant interpolated FPSO max mooring line tension from the pre-computed atlas
+input: examples/workflows/fpso-mooring-atlas-query/input.yml
+outputs:
+  - examples/workflows/fpso-mooring-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[fpso-mooring-atlas-query]
+runtime: offline

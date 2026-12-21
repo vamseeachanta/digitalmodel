@@ -3,13 +3,11 @@
 
 ## Model preparation
 
-The overview is given in the 
-
-[Modular Model](../L00_model_preparation/L00_notes.md) tutorial.
+The modular model is outlined below.
 
 <div>
 
-<img src="../notes/pre_modular/modular_analysis_basefile.png" alt="Modular model overview">
+<img src="../../notes/pre_modular/modular_analysis_basefile.png" alt="Modular model overview">
 
 </div>
 

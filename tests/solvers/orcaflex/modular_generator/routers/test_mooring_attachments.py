@@ -4,9 +4,8 @@
 could not carry clump weights or submerged buoys. These tests cover the schema
 (``MooringSystem.clump_types``, ``MooringLine.attachments``), the router output
 and its golden. Native data names are those of the public example
-"A01 Lazy wave riser". Generation of the example through the typed route needs
-the generic host vessel from #3972; the routed output is generated here through
-a generic-only specification instead. No OrcaFlex licence is used.
+"A01 Lazy wave riser". The full example uses a generic host vessel (#3972).
+No OrcaFlex licence is used.
 """
 
 from __future__ import annotations
@@ -18,6 +17,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
 from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router import (
     MooringRouter,
 )
@@ -138,25 +138,14 @@ def test_router_output_matches_golden(mooring):
     assert {k: out[k] for k in ("clump_types", "lines", "winches") if k in out} == golden
 
 
-def test_router_output_generates_through_generic_route(tmp_path):
-    """Generator-level check that does not need #3972.
-
-    The routed mooring is placed in a generic-only specification together
-    with the example's host vessel. ClumpTypes must be written before the
-    Lines that reference them, with the native key order of the public
-    example "A01 Lazy wave riser".
-    """
-    from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
-    from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
-
-    spec = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
-    generic = spec.pop("generic")
-    generic.update(_route(spec.pop("mooring")))
-    spec["generic"] = generic
+def test_typed_mooring_generates_attachments_and_host_vessel(tmp_path):
+    """Generate the example as written and check native dependency order."""
     out = tmp_path / "out"
-    ModularModelGenerator.from_spec(ProjectInputSpec(**spec)).generate(out)
+    ModularModelGenerator(EXAMPLE).generate(out)
     objects = yaml.safe_load((out / "includes/20_generic_objects.yml").read_text(encoding="utf-8"))
     keys = list(objects)
+    assert [v["Name"] for v in objects["Vessels"]] == ["FPSO"]
+    assert keys.index("Vessels") < keys.index("Lines")
     assert keys.index("ClumpTypes") < keys.index("Lines")
     native_clump = yaml.safe_load(
         (NATIVE / "01_general.yml").read_text(encoding="utf-8")

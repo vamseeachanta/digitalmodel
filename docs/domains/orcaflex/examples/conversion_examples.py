@@ -14,7 +14,7 @@ Demonstrates all conversion capabilities with practical examples:
 """
 
 from pathlib import Path
-from digitalmodel.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
 
 
 # ============================================================================

@@ -1,0 +1,1 @@
+- Inspection planning (#2695) compares synthetic wall-loss forecasts, crossing dates and an independent risk scenario in one offline example.

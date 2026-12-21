@@ -13,8 +13,9 @@ Deterministic, native-Python core for umbilical engineering:
 * ``lay_analysis`` — static parallel, bundled and suspended catenary screening
   with supplied bend-radius and touchdown residual-tension limits.
 
-Deferred (follow-on): all-electric vs e-hydraulic control architectures,
-and the ``control_systems`` FMEA / signal-loss package (API 17F).
+Control architecture labels (all-electric or electro-hydraulic), FMEA effect
+propagation, signal-loss budgets and availability roll-up are in the sibling
+``digitalmodel.subsea.control_systems`` package.
 """
 
 from .chemical_flow import (

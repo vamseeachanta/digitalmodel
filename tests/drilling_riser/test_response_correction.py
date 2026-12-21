@@ -54,7 +54,7 @@ def _response(top_offset_m: float, current_load: float = 0.0) -> RiserResponse:
     # angle would (correctly) escalate via the domain gate.
     return solve_static_response(
         length_m=1500.0, top_offset_m=top_offset_m, tension_n=3.0e6,
-        ei_nm2=2.07e11 * 1.0e-4, current_load_n_per_m=current_load,
+        ei_nm2=2.07e11 * 1.0e-4, current_load_n_per_m=current_load, constant_tension=True
     )
 
 

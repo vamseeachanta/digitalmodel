@@ -105,7 +105,8 @@ class OrcaFlexAnalysis():
         self.save_cfg_files_from_multiple_files()
 
     def save_data(self):
-        from common.data import SaveData
+        # #4951: there is no top-level `common` package; SaveData lives in assetutilities.
+        from assetutilities.common.data import SaveData
         save_data = SaveData()
         save_data.saveDataYaml(self.cfg, self.cfg['Analysis']['result_folder'] + self.cfg['Analysis']['file_name'],
                                False)
@@ -186,7 +187,10 @@ class OrcaFlexAnalysis():
         return Variable_RAO_df
 
     def get_RAO(self, signal, excitation, cfg_fft):
-        from common.time_series_components import TimeSeriesComponents
+        # #4951: there is no top-level `common` package.
+        from digitalmodel.signal_processing.time_series.time_series_components import (
+            TimeSeriesComponents,
+        )
         ts_comp = TimeSeriesComponents({'default': {'analysis': {'fft': cfg_fft}}})
         RAO_raw, RAO_filtered = ts_comp.get_RAO(signal=signal, excitation=excitation, cfg_rao=cfg_fft)
 
@@ -236,7 +240,7 @@ class OrcaFlexAnalysis():
         return cfg_time_series_array
 
     def process_range_graphs(self):
-        from common.visualizations import Visualization
+        from assetutilities.common.visualizations import Visualization
         if self.cfg['default']['Analysis']['RangeGraph']['flag']:
             vizualization = Visualization()
             # vizualization.orcaflex_range_plot(RangeAllFiles, self.cfg)
@@ -284,7 +288,7 @@ class OrcaFlexAnalysis():
 
     def saveSummaryToExcel(self, SummaryFileNameArray):
         if len(self.SummaryDFAllFiles) > 0:
-            from common.data import SaveData
+            from assetutilities.common.data import SaveData
             save_data = SaveData()
             customdata = {
                 "FileName": self.cfg['Analysis']['result_folder'] + self.cfg['Analysis']['file_name'] + '.xlsx',
@@ -318,9 +322,14 @@ class OrcaFlexAnalysis():
                 except:
                     RangeAllFiles.append(None)
                 if self.cfg['default']['Analysis']['time_series']['flag']:
+                    from digitalmodel.solvers.orcaflex.rainflow_bins import RainflowError
                     try:
                         histogram_for_file = self.post_process_histograms(model, FileObjectName)
-                    except:
+                    except RainflowError:
+                        # Bad rain_flow settings or out-of-range half cycles stop the run
+                        # instead of dropping this file's histogram (#4436).
+                        raise
+                    except Exception:
                         pass
                     histogram_all_files.append(histogram_for_file)
 
@@ -380,7 +389,7 @@ class OrcaFlexAnalysis():
                 return None
 
             try:
-                from common.data import PandasChainedAssignent
+                from assetutilities.common.data import PandasChainedAssignent
                 with PandasChainedAssignent():
                     self.load_matrix.loc[(self.load_matrix['fe_filename'] == file_name), 'RunStatus'] = RunStatus
             except Exception as e:
@@ -485,11 +494,9 @@ class OrcaFlexAnalysis():
         Theta = cfg_histogram['Theta']
         objectExtra = OrcFxAPI.oeLine(ArcLength=ArcLength, RadialPos=RadialPos, Theta=Theta)
         rain_flow_half_cycles = OrcFXAPIObject.RainflowHalfCycles(VariableName, TimePeriod, objectExtra=objectExtra)
-        bins = self.cfg['default']['Analysis']['rain_flow']['bins']
-        rainflow_range = self.cfg['default']['Analysis']['rain_flow']['range']
-        histogram_object = np.histogram(rain_flow_half_cycles, bins=bins, range=(rainflow_range[0], rainflow_range[1]))
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_histogram, rainflow_settings
 
-        return histogram_object[0]
+        return rainflow_histogram(rain_flow_half_cycles, rainflow_settings(self.cfg))
 
     def get_time_series_from_orcaflex_run(self, model, cfg_time_series):
         import numpy as np
@@ -664,11 +671,10 @@ class OrcaFlexAnalysis():
     def prepare_histogram_bins_for_output(self):
         import numpy as np
         import pandas as pd
-        rain_flow_settings = self.cfg['default']['Analysis']['rain_flow']
-        start_range = rain_flow_settings['range'][0]
-        end_range = rain_flow_settings['range'][1]
-        no_of_bins = rain_flow_settings['bins']
-        bins = list(np.linspace(start_range, end_range, no_of_bins + 1))
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges, rainflow_settings
+        rain_flow_settings = rainflow_settings(self.cfg)
+        bins = list(rainflow_bin_edges(rain_flow_settings))
+        no_of_bins = len(bins) - 1
         self.detailed_histograms_array = []
         no_of_files = len(self.simulation_filenames)
         for time_series_index in range(0, len(self.cfg.time_series)):
@@ -775,15 +781,17 @@ class OrcaFlexAnalysis():
         return columns
 
     def generate_cummulative_histograms(self):
+        import numpy as np
         import pandas as pd
 
         self.all_histogram_file_dfs = []
         self.probability_array = []
         self.simulation_duration_array = []
         self.file_label_array = []
-        bins = list(
-            range(self.cfg['default']['rain_flow']['range'][0], self.cfg['default']['rain_flow']['range'][1],
-                  self.cfg['default']['rain_flow']['bins']))
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_starts, rainflow_settings
+
+        # Bin starts of the per-run histogram edges: "bins" is a count (#4349).
+        bins = rainflow_bin_starts(rainflow_settings(self.cfg))
         cummulative_histogram_df = pd.DataFrame(bins, columns=['bins'])
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]
@@ -812,12 +820,12 @@ class OrcaFlexAnalysis():
         self.all_histogram_file_dfs.append(self.sum_df)
 
     def qa_histograms(self):
-        from common.ETL_components import ETL_components
+        from digitalmodel.infrastructure.utils.ETL_components import ETL_components
         etl_components = ETL_components(cfg=None)
         self.sum_df = etl_components.get_sum_df_from_df_array(self.all_histogram_file_dfs)
 
     def save_histograms(self):
-        from common.data import SaveData
+        from assetutilities.common.data import SaveData
         save_data = SaveData()
         customdata = {
             "FileName": self.cfg['Analysis']['result_folder'] + self.cfg['Analysis']['file_name'] + '_histograms.xlsx',
@@ -851,7 +859,7 @@ class OrcaFlexAnalysis():
         print("Ran script files successfully")
 
     def save_cfg_files_from_multiple_files(self):
-        from common.data import SaveData
+        from assetutilities.common.data import SaveData
         save_data = SaveData()
 
         for file_index in range(0, len(self.cfg_array)):
@@ -863,9 +871,8 @@ class OrcaFlexAnalysis():
                                   input_files_without_extension):
         import os
         filename = self.simulation_filenames[fileIndex]
-        filename_components = filename.split('.')
-        filename_without_extension = filename.replace('.' + filename_components[-1], "")
-        if len(filename_components) > 1:
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
@@ -876,7 +883,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.sim'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.yml')
+            input_files_with_extension.append(filename_without_extension + '.yml')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
@@ -890,9 +897,8 @@ class OrcaFlexAnalysis():
                                input_files_without_extension):
         import os
         filename = self.simulation_filenames[fileIndex]
-        filename_components = filename.split('.')
-        filename_without_extension = filename.replace('.' + filename_components[-1], "")
-        if len(filename_components) > 1:
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
@@ -903,7 +909,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.yml'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.yml')
+            input_files_with_extension.append(filename_without_extension + '.yml')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
@@ -912,7 +918,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.dat'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.dat')
+            input_files_with_extension.append(filename_without_extension + '.dat')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
@@ -954,7 +960,7 @@ class OrcaFlexAnalysis():
         return filename_without_extension
 
     def transform_output(self, cfg):
-        from common.data import TransformData
+        from assetutilities.common.data import TransformData
         trans_data = TransformData()
         trans_data.get_transformed_data(cfg)
 
@@ -965,7 +971,7 @@ class OrcaFlexAnalysis():
         df_array = [item['RAO_df'] for item in self.RAO_df_array]
         df_label_array = [item['Label'] for item in self.RAO_df_array]
 
-        from common.data import SaveData
+        from assetutilities.common.data import SaveData
         save_data = SaveData()
 
 

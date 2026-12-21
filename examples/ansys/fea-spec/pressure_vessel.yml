@@ -1,0 +1,51 @@
+# FEASpec example: pressure vessel under internal pressure.
+# All values are synthetic and illustrative. Geometry matches the
+# pressure-vessel example; area and node ids are placeholders.
+version: "1.0"
+title: Pressure vessel internal pressure example
+units: MPA
+geometry:
+  kind: pressure_vessel
+  vessel:
+    inner_diameter_mm: 1500.0
+    shell_length_mm: 5000.0
+    wall_thickness_mm: 60.0
+    head_type: 2:1_ellipsoidal
+materials:
+  - mat_id: 1
+    name: Carbon_steel_example
+    elastic_modulus_mpa: 200000.0
+    poissons_ratio: 0.3
+    density_kg_m3: 7850.0
+element_types:
+  - type_id: 1
+    element_name: SOLID187
+mesh:
+  element_size_mm: 40.0
+  mesh_shape: TET
+load_cases:
+  - name: pressure
+    boundary_conditions:
+      - bc_type: displacement   # placeholder support on node 1
+        target: NODE
+        target_id: 1
+        dof: ALL
+        value: 0.0
+      - bc_type: pressure       # placeholder inner area id
+        target: AREA
+        target_id: 1
+        value: 10.0
+combinations:
+  - name: pressure_only
+    factors:
+      pressure: 1.0
+solution:
+  analysis_type: STATIC
+  nonlinear: false
+  large_deflection: false
+postprocess:
+  results:
+    component_list: [SEQV, USUM]
+  vessel_scls: true
+output:
+  basename: pv_example

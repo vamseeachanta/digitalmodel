@@ -291,8 +291,10 @@ HOUSE_FOOT_BAR = '<div class="foot-bar"><span>AceEngineer &middot; Test</span>'
 #: one catches a change anywhere else in the page. A deliberate house-format
 #: change is expected to move it -- regenerate it then, having first read the
 #: diff and confirmed the marks above are still intact.
+#: Moved on 20 Dec 2026 by the revision-table rules of issue #2024: the render
+#: against the previous value differs only by that seven-line stylesheet block.
 HOUSE_RENDER_SHA256 = (
-    "55ba8ed4a8b65a2c62613fd60dadc6ee21fb9aa47a766428a6746efab4e206c9")
+    "ec9b79b66db73922e51932c791cfab733ec4ae3ba27065f4c819dee157c7441a")
 
 
 def test_default_organisation_renders_the_house_marks_unchanged():
@@ -403,8 +405,10 @@ SINGLE_TIER_REVHIST = (
 #: Captured by rendering this exact report against the module as it stood
 #: *before* `InternalRevision` and `incorporates` were added, not by copying
 #: the value the changed code happened to produce.
+#: Moved on 20 Dec 2026 by the revision-table rules of issue #2024: the render
+#: against the previous value differs only by that seven-line stylesheet block.
 SINGLE_TIER_RENDER_SHA256 = (
-    "62dbfa2209b0642d878c70c1f435b5113f4f84a38b9a00131aa7603cb53607f9")
+    "a73b162f5b081978e172e0666622eb80e4b437a845d4ad96568d0905b798a469")
 
 
 def test_a_single_tier_report_is_unmoved_by_the_internal_tier():
@@ -421,6 +425,25 @@ def test_a_single_tier_report_is_unmoved_by_the_internal_tier():
     assert "Incorporates" not in html_out, (
         "the Incorporates column must not appear when no row names a range")
     assert hashlib.sha256(html_out.encode()).hexdigest() == SINGLE_TIER_RENDER_SHA256
+
+
+def test_revision_table_wraps_its_description_and_scrolls_on_a_narrow_screen():
+    """`.doc{overflow-x:hidden}` clipped a revision table wider than its
+    section: the description was cut and the By column hidden, on screen and
+    in print (issue #2024 render review, 20 Dec 2026). The description now
+    wraps, and on a screen the table scrolls inside its own section; the 440px
+    floor is unchanged. These are stylesheet contracts, not browser geometry."""
+    html_out = _revised_report().render_html()
+    styles = "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", html_out, re.S))
+    css = re.sub(r"/\*.*?\*/", "", styles, flags=re.S)
+    assert re.search(
+        r"\.revhist td:nth-child\(3\)\{[^}]*white-space:normal", css), (
+        "a long revision description must wrap, not widen the table")
+    scroll = re.search(r"@media screen\{([^{}]*)\{overflow-x:auto\}\}", css)
+    assert scroll, "the revision table needs a screen-only scroll container"
+    assert "section:has(> table.revhist)" in scroll.group(1)
+    assert ".l2:has(> table.revhist)" in scroll.group(1), (
+        "the two-tier tables sit in .l2 subsections and need it as well")
 
 
 def test_internal_revisions_render_beneath_the_main_table():
@@ -517,3 +540,31 @@ def test_internal_revisions_alone_still_render_the_section():
 def test_internal_revisions_default_to_empty():
     """No existing report changes shape by upgrading."""
     assert minimal_report().internal_revisions == []
+
+
+def test_mcp_berthing_result_keeps_the_failed_side_of_the_limit():
+    """Saved limit case. By hand, 257.23692288 / 257.2 rounds to 1.0001."""
+    import json
+    from pathlib import Path
+
+    from digitalmodel.reporting import Decision
+
+    capture = Path(__file__).resolve().parents[2] / "benchmarks/mcp_independent_check/observations.json"
+    case = json.loads(capture.read_text(encoding="utf-8"))["berthing_energy"]["limit"]
+    result = case["result"]
+    report = minimal_report(
+        decision=Decision("PASS" if result["adequate"] else "FAIL",
+                          result["utilisation"], "Fender energy"),
+        design_data=[DesignDataGroup(caption="Berthing", rows=[
+            DataRow(label="Rated energy", value=case["args"]["fender_rated_energy_kj"],
+                    unit="kJ", source="Saved MCP reply"),
+            DataRow(label="Mass coefficient", value=case["args"]["mass_coefficient"]),
+        ])],
+    )
+    sheet, appendix = report.render_html().split('<h2 class="sheet-appendix">')
+    assert "Verdict</span><strong>FAIL" in sheet
+    assert "Utilisation</span><strong>1.0001" in sheet
+    assert "Governing check</span><strong>Fender energy" in sheet
+    assert "257.2</td><td>kJ</td><td>Saved MCP reply" in sheet
+    assert "1.40</td><td>—</td><td>not established" in sheet
+    assert "Analysis methodology" in appendix

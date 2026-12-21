@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="782" role="img">
+<title>Design basis force by code</title><rect width="100%" height="100%" fill="white"/>
+<style>text {font:14px sans-serif;fill:black} rect,line {stroke:black}</style>
+<text x="15" y="25">Design basis force by code (N); common density 1.225 kg/m3, A = 1 m2, Cf = 1</text>
+<text x="12" y="81">One-hour mean</text>
+<rect x="390.00" y="65" width="259.50" height="23" fill="#555"/>
+<text x="659.50" y="82">F = 377.4</text>
+<text x="12" y="129">BS 6349-1 (2000)</text>
+<rect x="390.00" y="113" width="347.07" height="23" fill="#555"/>
+<text x="747.07" y="130">F = 504.8</text>
+<line x1="12" x2="1120" y1="101" y2="101"/>
+<text x="12" y="177">API RP 2SK (2005) Method 1</text>
+<rect x="390.00" y="161" width="378.82" height="23" fill="#555"/>
+<text x="778.82" y="178">F = 550.9</text>
+<text x="12" y="225">PIANC WG 153B (2022), 60 s</text>
+<rect x="390.00" y="209" width="378.82" height="23" fill="#555"/>
+<text x="778.82" y="226">F = 550.9</text>
+<text x="12" y="273">PIANC WG 153B (2022), 30 s</text>
+<rect x="390.00" y="257" width="401.24" height="23" fill="#555"/>
+<text x="801.24" y="274">F = 583.6</text>
+<text x="12" y="321">OCIMF MEG4 (2018)</text>
+<rect x="390.00" y="305" width="401.24" height="23" fill="#555"/>
+<text x="801.24" y="322">F = 583.6</text>
+<text x="12" y="369">UFC (2016), non hurricane</text>
+<rect x="390.00" y="353" width="457.66" height="23" fill="#555"/>
+<text x="857.66" y="370">F = 665.6</text>
+<text x="12" y="417">UFC (2016), hurricane</text>
+<rect x="390.00" y="401" width="520.62" height="23" fill="#555"/>
+<text x="920.62" y="418">F = 757.2</text>
+<text x="12" y="465">DNV-RP-C205 (2010), global</text>
+<rect x="390.00" y="449" width="378.82" height="23" fill="#555"/>
+<text x="778.82" y="466">F = 550.9</text>
+<line x1="12" x2="1120" y1="437" y2="437"/>
+<text x="12" y="513">ISO 19901-1 (2005), local</text>
+<rect x="390.00" y="497" width="480.38" height="23" fill="#555"/>
+<text x="880.38" y="514">F = 698.6</text>
+<line x1="12" x2="1120" y1="485" y2="485"/>
+<text x="12" y="561">ISO 19901-1 (2005), global minute</text>
+<rect x="390.00" y="545" width="378.82" height="23" fill="#555"/>
+<text x="778.82" y="562">F = 550.9</text>
+<line x1="12" x2="1120" y1="533" y2="533"/>
+<text x="12" y="609">ISO 19901-1 (2005), global hour</text>
+<rect x="390.00" y="593" width="259.50" height="23" fill="#555"/>
+<text x="659.50" y="610">F = 377.4</text>
+<text x="12" y="657">API RP 2A-WSD, component</text>
+<rect x="390.00" y="641" width="480.38" height="23" fill="#555"/>
+<text x="880.38" y="658">F = 698.6</text>
+<line x1="12" x2="1120" y1="629" y2="629"/>
+<text x="12" y="705">UFC (2016) Figure 3-5, 3 s speed step</text>
+<rect x="390.00" y="689" width="600.00" height="23" fill="#555"/>
+<text x="1000.00" y="706">F = 872.6</text>
+<line x1="12" x2="1120" y1="677" y2="677"/>
+<text x="15" y="767">Groups separated by lines: reference, mooring, global and component actions, and the onshore speed step.</text></svg>

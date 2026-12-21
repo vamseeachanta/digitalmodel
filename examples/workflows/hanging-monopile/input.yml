@@ -1,0 +1,68 @@
+# A monopile hanging from a generic four-legged jack-up in 40 m of water.
+# SI units. Every value is generic or assumed; the README gives the basis of each.
+hanging_monopile:
+  pile:
+    mass_kg: 2.5e+6
+    length_m: 110.0
+    diameter_m: 11.0
+
+  crane:                                # elevations above still water
+    tip_elevation_m: 150.0
+    gripper_elevation_m: 18.0
+    gripper_stiffness_N_m: 3.0e+7
+
+  jackup:
+    hull_mass_kg: 2.2e+7
+    leg_count: 4
+    hull_elevation_m: 12.0              # where the legs are fixed into the hull
+    leg_mass_per_length_kg_m: 6000.0
+    leg_bending_stiffness_Nm2: 1.5e+11  # one leg; equivalent, includes shear
+    spudcan_rotational_stiffness_Nm_rad: 2.0e+10
+    spudcan_depth_m: 3.0
+    leg_hydrodynamic_diameter_m: 4.0
+    leg_inertia_coefficient: 2.0
+    leg_positions_m: [-25.0, -25.0, 25.0, 25.0]   # along the waves, from the pile
+
+  site:
+    water_depth_m: 40.0
+    soil_stiffness_N_m2: 1.0e+7         # lateral, per metre of pile, at the seabed
+    soil_stiffness_gradient_N_m3: 1.5e+7
+    self_weight_penetration_m: 10.0     # hook load reaches zero here
+
+  model:
+    damping_ratio: 0.05                 # in every coupled mode
+    added_mass_coefficient: 1.0
+
+  # Tip depth below still water. Soil penetration = tip depth - water depth.
+  sweep:
+    - {start_m: 0.0, stop_m: 40.0, step_m: 1.0}
+    - {start_m: 40.0, stop_m: 42.0, step_m: 0.1}
+    - {start_m: 42.0, stop_m: 75.0, step_m: 1.0}
+
+  waves:
+    frequency: {start_rad_s: 0.25, stop_rad_s: 3.0, count: 500}
+    sea_states:
+      - {hs_m: 1.5, tp_s: 6.0, gamma: 3.3}
+      - {hs_m: 1.5, tp_s: 8.0, gamma: 3.3}
+      - {hs_m: 1.5, tp_s: 10.0, gamma: 3.3}
+
+  rao_tip_depths_m: [8.0, 30.0, 50.0]
+  check_tip_depths_m: [0.0, 5.0, 10.0, 20.0, 40.0, 41.0, 45.0, 50.0, 60.0, 75.0]
+
+  # One input scaled at a time, for the pile hanging clear of the seabed.
+  sensitivity:
+    - {name: jack-up leg stiffness x 0.6, table: jackup, key: leg_bending_stiffness_Nm2, factor: 0.6}
+    - {name: jack-up leg stiffness x 2, table: jackup, key: leg_bending_stiffness_Nm2, factor: 2.0}
+    - {name: gripper 1e7 N/m, table: crane, key: gripper_stiffness_N_m, factor: 0.33333}
+    - {name: gripper 1e8 N/m, table: crane, key: gripper_stiffness_N_m, factor: 3.33333}
+    - {name: crane tip 20% higher, table: crane, key: tip_elevation_m, factor: 1.2}
+    - {name: pile 20% heavier, table: pile, key: mass_kg, factor: 1.2}
+
+  lowering:
+    stages:
+      - {from_m: 1.0, to_m: 40.0, speed_m_s: 0.05}    # through the water
+      - {from_m: 40.0, to_m: 50.0, speed_m_s: 0.02}   # under its own weight
+    step_s: 0.1
+    sea_state: {hs_m: 1.5, tp_s: 8.0, gamma: 3.3}
+    resonance_band: 0.15
+    seeds: [1, 2, 3, 4, 5, 6, 7, 8]

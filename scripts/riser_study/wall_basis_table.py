@@ -139,7 +139,8 @@ def evaluate(section, wall_mm, basis):
             if set(native) != set(strategy.check_names):
                 raise ValueError("Missing or unexpected strategy checks")
             for check, (utilisation, details) in native.items():
-                if not math.isfinite(utilisation):
+                # +inf is a wall with no capacity left: it fails, it is not an error.
+                if math.isnan(utilisation) or utilisation == -math.inf:
                     raise ValueError("Non-finite strategy utilisation")
                 rows.append({"code": name, "code_label": label, "condition": load_id,
                              "check": check, "check_id": f"{CODE_IDS[name]}_{check}_{load_id}",

@@ -32,6 +32,8 @@ from typing import Iterable, Sequence
 
 import yaml
 
+from digitalmodel.workflow_registry import load_registry, registry_path
+
 DATA_DIR = Path(__file__).resolve().parent / "data"
 FFS_CATALOG = DATA_DIR / "ffs_offering_catalog.yml"
 DESIGN_CATALOG = DATA_DIR / "ffs_design_screen_catalog.yml"
@@ -41,7 +43,7 @@ CROSSWALK = DATA_DIR / "ffs_damage_mechanism_crosswalk.yml"
 REPO_ROOT = Path(__file__).resolve().parents[3]
 PAGE = REPO_ROOT / "docs" / "domains" / "asset-integrity" / "ffs-offering-catalog.md"
 CAPABILITY_MAP = REPO_ROOT / "docs" / "capability-map" / "capabilities-added.yml"
-WORKFLOW_REGISTRY = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
+WORKFLOW_REGISTRY = registry_path()
 
 STATUSES = frozenset({"live", "workflow", "validated", "engine", "planned", "none"})
 TIERS = frozenset({"T1", "T2", "T3"})
@@ -49,7 +51,7 @@ ENGINE_STATUSES_NEEDING_MODULE = frozenset({"live", "workflow", "validated", "en
 ORDER = {"none": 0, "planned": 1, "engine": 2, "workflow": 3, "validated": 3, "live": 4}
 STATUS_DOC = {
     "live": "engine, tests, validation record, registered durable workflow with example",
-    "workflow": "registered durable workflow with example, no validation record",
+    "workflow": "registered durable workflow with example, qualification incomplete",
     "validated": "engine + tests + validation record, no registered workflow",
     "engine": "engine + tests only",
     "planned": "issue filed",
@@ -246,7 +248,7 @@ def load(
 
 
 def load_registry_ids(path: Path = WORKFLOW_REGISTRY) -> set[str]:
-    reg = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    reg = load_registry(path)
     return {w["id"] for w in reg["workflows"]}
 
 

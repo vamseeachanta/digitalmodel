@@ -1,0 +1,1124 @@
+{
+  "tier": "SCREEN",
+  "cases": [
+    {
+      "case_id": "hybrid-slor-1500m",
+      "variant": "slor",
+      "tower": {
+        "water_depth_m": {
+          "value": 1500,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Worked depth from issue 3949"
+        },
+        "tower_length_m": {
+          "value": 1360,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Upright distance from base pin to gooseneck"
+        },
+        "riser_count": {
+          "value": 1,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Example count of identical vertical lines"
+        },
+        "line_weight_n_m": {
+          "value": 930,
+          "unit": "N/m",
+          "status": "assumed",
+          "source": "Submerged weight per line including contents and fittings"
+        },
+        "drag_diameter_m": {
+          "value": 0.32,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Equivalent projected width of the whole tower"
+        },
+        "drag_coefficient": {
+          "value": 1.1,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Uniform cross-flow drag example"
+        },
+        "current_speed_m_s": {
+          "value": 0.4,
+          "unit": "m/s",
+          "status": "assumed",
+          "source": "Uniform current towards the host"
+        },
+        "water_density_kg_m3": {
+          "value": 1025,
+          "unit": "kg/m3",
+          "status": "assumed",
+          "source": "Generic constant seawater density"
+        },
+        "gravity_m_s2": {
+          "value": 9.80665,
+          "unit": "m/s2",
+          "status": "assumed",
+          "source": "Constant gravity for the worked example"
+        },
+        "can_diameter_m": {
+          "value": 4.6,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Nominal cylinder diameter"
+        },
+        "can_height_m": {
+          "value": 20,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Nominal cylinder height"
+        },
+        "can_mass_kg": {
+          "value": 90000,
+          "unit": "kg",
+          "status": "assumed",
+          "source": "Dry structure including internal partitions"
+        },
+        "compartments": {
+          "value": 8,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Equal shares of gross volume"
+        },
+        "hang_off_depth_m": {
+          "value": 10,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Submerged host connection"
+        },
+        "jumper_span_m": {
+          "value": 250,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Horizontal reach from upright gooseneck to hang-off"
+        },
+        "jumper_length_m": {
+          "value": 340,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Inextensible suspended arc length"
+        },
+        "jumper_weight_n_m": {
+          "value": 300,
+          "unit": "N/m",
+          "status": "assumed",
+          "source": "Equivalent submerged jumper weight including contents"
+        }
+      },
+      "input_file": "examples/workflows/riser-worked-configurations/hybrid-slor-1500m.yml",
+      "criteria": {
+        "base_tension_n": {
+          "relation": ">",
+          "limit": 0,
+          "unit": "N",
+          "basis": "Positive effective tension required by issue 3949"
+        },
+        "base_tension_factor": {
+          "relation": ">=",
+          "limit": 0.2,
+          "unit": "1",
+          "basis": "Example minimum base tension as a fraction of submerged tower weight (assumed)"
+        },
+        "inclination_deg": {
+          "relation": "<=",
+          "limit": 4,
+          "unit": "deg",
+          "basis": "Example maximum tilt from vertical (assumed)"
+        },
+        "minimum_radius_m": {
+          "relation": ">=",
+          "limit": 100,
+          "unit": "m",
+          "basis": "Example static jumper MBR (assumed)"
+        },
+        "can_top_depth_m": {
+          "relation": ">=",
+          "limit": 100,
+          "unit": "m",
+          "basis": "Example minimum depth of the can crown (assumed)"
+        }
+      },
+      "comparison": {
+        "name": "Independent agreement",
+        "relation": "<=",
+        "unit": "1",
+        "limit": 1e-09,
+        "basis": "Numerical agreement of independent static calculations",
+        "measure": "abs(value - comparator) / max(1, abs(comparator)) in the tabulated units"
+      },
+      "states": {
+        "intact": {
+          "flooded_compartments": 0,
+          "metrics": {
+            "net_uplift_n": {
+              "value": 2458429.2387,
+              "comparator": 2458429.2387,
+              "status": "pass"
+            },
+            "submerged_weight_n": {
+              "value": 1264800,
+              "comparator": 1264800.0,
+              "status": "pass"
+            },
+            "jumper_horizontal_n": {
+              "value": 31319.347331,
+              "comparator": 31319.347331,
+              "status": "pass"
+            },
+            "jumper_downward_n": {
+              "value": 27586.205314,
+              "comparator": 27586.205314,
+              "status": "pass"
+            },
+            "drag_n": {
+              "value": 39255.04,
+              "comparator": 39255.04,
+              "status": "pass"
+            },
+            "top_tension_n": {
+              "value": 2430843.0334,
+              "comparator": 2430843.0334,
+              "status": "pass"
+            },
+            "mid_tension_n": {
+              "value": 1798443.0334,
+              "comparator": 1798443.0334,
+              "status": "pass"
+            },
+            "base_tension_n": {
+              "value": 1166043.0334,
+              "comparator": 1166043.0334,
+              "status": "pass"
+            },
+            "base_tension_factor": {
+              "value": 0.92191890687,
+              "comparator": 0.92191890687,
+              "status": "pass"
+            },
+            "zero_current_deg": {
+              "value": 0.99768800855,
+              "comparator": 0.99768800855,
+              "status": "pass"
+            },
+            "inclination_deg": {
+              "value": 1.6226591345,
+              "comparator": 1.6226591345,
+              "status": "pass"
+            },
+            "minimum_radius_m": {
+              "value": 104.39782444,
+              "comparator": 104.39782444,
+              "status": "pass"
+            },
+            "can_top_depth_m": {
+              "value": 120,
+              "comparator": 120,
+              "status": "pass"
+            }
+          },
+          "sensitivity": [
+            {
+              "diameter_m": 4.4,
+              "base_tension_factor": {
+                "value": 0.69721270132,
+                "comparator": 0.69721270132,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": -24.373749564,
+                "comparator": -24.373749564,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 4.6,
+              "base_tension_factor": {
+                "value": 0.92191890687,
+                "comparator": 0.92191890687,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 0.0,
+                "comparator": 0.0,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 4.8,
+              "base_tension_factor": {
+                "value": 1.1566120549,
+                "comparator": 1.1566120549,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 25.457027323,
+                "comparator": 25.457027323,
+                "status": "pass"
+              }
+            }
+          ]
+        },
+        "damaged": {
+          "flooded_compartments": 1,
+          "metrics": {
+            "net_uplift_n": {
+              "value": 2040800.7714,
+              "comparator": 2040800.7714,
+              "status": "pass"
+            },
+            "submerged_weight_n": {
+              "value": 1264800,
+              "comparator": 1264800.0,
+              "status": "pass"
+            },
+            "jumper_horizontal_n": {
+              "value": 31319.347331,
+              "comparator": 31319.347331,
+              "status": "pass"
+            },
+            "jumper_downward_n": {
+              "value": 27586.205314,
+              "comparator": 27586.205314,
+              "status": "pass"
+            },
+            "drag_n": {
+              "value": 39255.04,
+              "comparator": 39255.04,
+              "status": "pass"
+            },
+            "top_tension_n": {
+              "value": 2013214.5661,
+              "comparator": 2013214.5661,
+              "status": "pass"
+            },
+            "mid_tension_n": {
+              "value": 1380814.5661,
+              "comparator": 1380814.5661,
+              "status": "pass"
+            },
+            "base_tension_n": {
+              "value": 748414.56607,
+              "comparator": 748414.56607,
+              "status": "pass"
+            },
+            "base_tension_factor": {
+              "value": 0.5917256215,
+              "comparator": 0.5917256215,
+              "status": "pass"
+            },
+            "zero_current_deg": {
+              "value": 1.2993481015,
+              "comparator": 1.2993481015,
+              "status": "pass"
+            },
+            "inclination_deg": {
+              "value": 2.1130404003,
+              "comparator": 2.1130404003,
+              "status": "pass"
+            },
+            "minimum_radius_m": {
+              "value": 104.39782444,
+              "comparator": 104.39782444,
+              "status": "pass"
+            },
+            "can_top_depth_m": {
+              "value": 120,
+              "comparator": 120,
+              "status": "pass"
+            }
+          },
+          "sensitivity": [
+            {
+              "diameter_m": 4.4,
+              "base_tension_factor": {
+                "value": 0.39510769164,
+                "comparator": 0.39510769164,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": -33.22788852,
+                "comparator": -33.22788852,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 4.6,
+              "base_tension_factor": {
+                "value": 0.5917256215,
+                "comparator": 0.5917256215,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 0.0,
+                "comparator": 0.0,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 4.8,
+              "base_tension_factor": {
+                "value": 0.79708212601,
+                "comparator": 0.79708212601,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 34.704683565,
+                "comparator": 34.704683565,
+                "status": "pass"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "hybrid-slor-2500m",
+      "variant": "slor",
+      "tower": {
+        "water_depth_m": {
+          "value": 2500,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Worked depth from issue 3949"
+        },
+        "tower_length_m": {
+          "value": 2330,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Upright distance from base pin to gooseneck"
+        },
+        "riser_count": {
+          "value": 1,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Example count of identical vertical lines"
+        },
+        "line_weight_n_m": {
+          "value": 1110,
+          "unit": "N/m",
+          "status": "assumed",
+          "source": "Submerged weight per line including contents and fittings"
+        },
+        "drag_diameter_m": {
+          "value": 0.38,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Equivalent projected width of the whole tower"
+        },
+        "drag_coefficient": {
+          "value": 1.1,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Uniform cross-flow drag example"
+        },
+        "current_speed_m_s": {
+          "value": 0.45,
+          "unit": "m/s",
+          "status": "assumed",
+          "source": "Uniform current towards the host"
+        },
+        "water_density_kg_m3": {
+          "value": 1025,
+          "unit": "kg/m3",
+          "status": "assumed",
+          "source": "Generic constant seawater density"
+        },
+        "gravity_m_s2": {
+          "value": 9.80665,
+          "unit": "m/s2",
+          "status": "assumed",
+          "source": "Constant gravity for the worked example"
+        },
+        "can_diameter_m": {
+          "value": 5.6,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Nominal cylinder diameter"
+        },
+        "can_height_m": {
+          "value": 23,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Nominal cylinder height"
+        },
+        "can_mass_kg": {
+          "value": 145000,
+          "unit": "kg",
+          "status": "assumed",
+          "source": "Dry structure including internal partitions"
+        },
+        "compartments": {
+          "value": 8,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Equal shares of gross volume"
+        },
+        "hang_off_depth_m": {
+          "value": 10,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Submerged host connection"
+        },
+        "jumper_span_m": {
+          "value": 300,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Horizontal reach from upright gooseneck to hang-off"
+        },
+        "jumper_length_m": {
+          "value": 400,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Inextensible suspended arc length"
+        },
+        "jumper_weight_n_m": {
+          "value": 360,
+          "unit": "N/m",
+          "status": "assumed",
+          "source": "Equivalent submerged jumper weight including contents"
+        }
+      },
+      "input_file": "examples/workflows/riser-worked-configurations/hybrid-slor-2500m.yml",
+      "criteria": {
+        "base_tension_n": {
+          "relation": ">",
+          "limit": 0,
+          "unit": "N",
+          "basis": "Positive effective tension required by issue 3949"
+        },
+        "base_tension_factor": {
+          "relation": ">=",
+          "limit": 0.2,
+          "unit": "1",
+          "basis": "Example minimum base tension as a fraction of submerged tower weight (assumed)"
+        },
+        "inclination_deg": {
+          "relation": "<=",
+          "limit": 4,
+          "unit": "deg",
+          "basis": "Example maximum tilt from vertical (assumed)"
+        },
+        "minimum_radius_m": {
+          "relation": ">=",
+          "limit": 100,
+          "unit": "m",
+          "basis": "Example static jumper MBR (assumed)"
+        },
+        "can_top_depth_m": {
+          "relation": ">=",
+          "limit": 100,
+          "unit": "m",
+          "basis": "Example minimum depth of the can crown (assumed)"
+        }
+      },
+      "comparison": {
+        "name": "Independent agreement",
+        "relation": "<=",
+        "unit": "1",
+        "limit": 1e-09,
+        "basis": "Numerical agreement of independent static calculations",
+        "measure": "abs(value - comparator) / max(1, abs(comparator)) in the tabulated units"
+      },
+      "states": {
+        "intact": {
+          "flooded_compartments": 0,
+          "metrics": {
+            "net_uplift_n": {
+              "value": 4272309.1134,
+              "comparator": 4272309.1134,
+              "status": "pass"
+            },
+            "submerged_weight_n": {
+              "value": 2586300,
+              "comparator": 2586300.0,
+              "status": "pass"
+            },
+            "jumper_horizontal_n": {
+              "value": 48271.241437,
+              "comparator": 48271.241437,
+              "status": "pass"
+            },
+            "jumper_downward_n": {
+              "value": 36317.076914,
+              "comparator": 36317.076914,
+              "status": "pass"
+            },
+            "drag_n": {
+              "value": 101076.71063,
+              "comparator": 101076.71063,
+              "status": "pass"
+            },
+            "top_tension_n": {
+              "value": 4235992.0365,
+              "comparator": 4235992.0365,
+              "status": "pass"
+            },
+            "mid_tension_n": {
+              "value": 2942842.0365,
+              "comparator": 2942842.0365,
+              "status": "pass"
+            },
+            "base_tension_n": {
+              "value": 1649692.0365,
+              "comparator": 1649692.0365,
+              "status": "pass"
+            },
+            "base_tension_factor": {
+              "value": 0.63785795788,
+              "comparator": 0.63785795788,
+              "status": "pass"
+            },
+            "zero_current_deg": {
+              "value": 0.9397345714,
+              "comparator": 0.9397345714,
+              "status": "pass"
+            },
+            "inclination_deg": {
+              "value": 1.9230549109,
+              "comparator": 1.9230549109,
+              "status": "pass"
+            },
+            "minimum_radius_m": {
+              "value": 134.08678177,
+              "comparator": 134.08678177,
+              "status": "pass"
+            },
+            "can_top_depth_m": {
+              "value": 147,
+              "comparator": 147,
+              "status": "pass"
+            }
+          },
+          "sensitivity": [
+            {
+              "diameter_m": 5.4,
+              "base_tension_factor": {
+                "value": 0.48340151127,
+                "comparator": 0.48340151127,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": -24.214865506,
+                "comparator": -24.214865506,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 5.6,
+              "base_tension_factor": {
+                "value": 0.63785795788,
+                "comparator": 0.63785795788,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 0.0,
+                "comparator": 0.0,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 5.8,
+              "base_tension_factor": {
+                "value": 0.79793100256,
+                "comparator": 0.79793100256,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 25.09540607,
+                "comparator": 25.09540607,
+                "status": "pass"
+              }
+            }
+          ]
+        },
+        "damaged": {
+          "flooded_compartments": 1,
+          "metrics": {
+            "net_uplift_n": {
+              "value": 3560524.943,
+              "comparator": 3560524.943,
+              "status": "pass"
+            },
+            "submerged_weight_n": {
+              "value": 2586300,
+              "comparator": 2586300.0,
+              "status": "pass"
+            },
+            "jumper_horizontal_n": {
+              "value": 48271.241437,
+              "comparator": 48271.241437,
+              "status": "pass"
+            },
+            "jumper_downward_n": {
+              "value": 36317.076914,
+              "comparator": 36317.076914,
+              "status": "pass"
+            },
+            "drag_n": {
+              "value": 101076.71063,
+              "comparator": 101076.71063,
+              "status": "pass"
+            },
+            "top_tension_n": {
+              "value": 3524207.8661,
+              "comparator": 3524207.8661,
+              "status": "pass"
+            },
+            "mid_tension_n": {
+              "value": 2231057.8661,
+              "comparator": 2231057.8661,
+              "status": "pass"
+            },
+            "base_tension_n": {
+              "value": 937907.86605,
+              "comparator": 937907.86605,
+              "status": "pass"
+            },
+            "base_tension_factor": {
+              "value": 0.362644653,
+              "comparator": 0.362644653,
+              "status": "pass"
+            },
+            "zero_current_deg": {
+              "value": 1.2394599914,
+              "comparator": 1.2394599914,
+              "status": "pass"
+            },
+            "inclination_deg": {
+              "value": 2.535871351,
+              "comparator": 2.535871351,
+              "status": "pass"
+            },
+            "minimum_radius_m": {
+              "value": 134.08678177,
+              "comparator": 134.08678177,
+              "status": "pass"
+            },
+            "can_top_depth_m": {
+              "value": 147,
+              "comparator": 147,
+              "status": "pass"
+            }
+          },
+          "sensitivity": [
+            {
+              "diameter_m": 5.4,
+              "base_tension_factor": {
+                "value": 0.22749526221,
+                "comparator": 0.22749526221,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": -37.26771915,
+                "comparator": -37.26771915,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 5.6,
+              "base_tension_factor": {
+                "value": 0.362644653,
+                "comparator": 0.362644653,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 0.0,
+                "comparator": 0.0,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 5.8,
+              "base_tension_factor": {
+                "value": 0.50270856709,
+                "comparator": 0.50270856709,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 38.622908937,
+                "comparator": 38.622908937,
+                "status": "pass"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "hybrid-bundle-2000m",
+      "variant": "bundle",
+      "tower": {
+        "water_depth_m": {
+          "value": 2000,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Worked depth from issue 3949"
+        },
+        "tower_length_m": {
+          "value": 1830,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Upright distance from base pin to gooseneck"
+        },
+        "riser_count": {
+          "value": 3,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Example count of identical vertical lines"
+        },
+        "line_weight_n_m": {
+          "value": 1080,
+          "unit": "N/m",
+          "status": "assumed",
+          "source": "Submerged weight per line including contents and fittings"
+        },
+        "drag_diameter_m": {
+          "value": 0.9,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Equivalent projected width of the whole tower"
+        },
+        "drag_coefficient": {
+          "value": 1.1,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Uniform cross-flow drag example"
+        },
+        "current_speed_m_s": {
+          "value": 0.5,
+          "unit": "m/s",
+          "status": "assumed",
+          "source": "Uniform current towards the host"
+        },
+        "water_density_kg_m3": {
+          "value": 1025,
+          "unit": "kg/m3",
+          "status": "assumed",
+          "source": "Generic constant seawater density"
+        },
+        "gravity_m_s2": {
+          "value": 9.80665,
+          "unit": "m/s2",
+          "status": "assumed",
+          "source": "Constant gravity for the worked example"
+        },
+        "can_diameter_m": {
+          "value": 7.4,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Nominal cylinder diameter"
+        },
+        "can_height_m": {
+          "value": 26,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Nominal cylinder height"
+        },
+        "can_mass_kg": {
+          "value": 245000,
+          "unit": "kg",
+          "status": "assumed",
+          "source": "Dry structure including internal partitions"
+        },
+        "compartments": {
+          "value": 8,
+          "unit": "1",
+          "status": "assumed",
+          "source": "Equal shares of gross volume"
+        },
+        "hang_off_depth_m": {
+          "value": 10,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Submerged host connection"
+        },
+        "jumper_span_m": {
+          "value": 320,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Horizontal reach from upright gooseneck to hang-off"
+        },
+        "jumper_length_m": {
+          "value": 430,
+          "unit": "m",
+          "status": "assumed",
+          "source": "Inextensible suspended arc length"
+        },
+        "jumper_weight_n_m": {
+          "value": 950,
+          "unit": "N/m",
+          "status": "assumed",
+          "source": "Equivalent submerged jumper weight including contents"
+        }
+      },
+      "input_file": "examples/workflows/riser-worked-configurations/hybrid-bundle-2000m.yml",
+      "criteria": {
+        "base_tension_n": {
+          "relation": ">",
+          "limit": 0,
+          "unit": "N",
+          "basis": "Positive effective tension required by issue 3949"
+        },
+        "base_tension_factor": {
+          "relation": ">=",
+          "limit": 0.2,
+          "unit": "1",
+          "basis": "Example minimum base tension as a fraction of submerged tower weight (assumed)"
+        },
+        "inclination_deg": {
+          "relation": "<=",
+          "limit": 4,
+          "unit": "deg",
+          "basis": "Example maximum tilt from vertical (assumed)"
+        },
+        "minimum_radius_m": {
+          "relation": ">=",
+          "limit": 100,
+          "unit": "m",
+          "basis": "Example static jumper MBR (assumed)"
+        },
+        "can_top_depth_m": {
+          "relation": ">=",
+          "limit": 100,
+          "unit": "m",
+          "basis": "Example minimum depth of the can crown (assumed)"
+        }
+      },
+      "comparison": {
+        "name": "Independent agreement",
+        "relation": "<=",
+        "unit": "1",
+        "limit": 1e-09,
+        "basis": "Numerical agreement of independent static calculations",
+        "measure": "abs(value - comparator) / max(1, abs(comparator)) in the tabulated units"
+      },
+      "states": {
+        "intact": {
+          "flooded_compartments": 0,
+          "metrics": {
+            "net_uplift_n": {
+              "value": 8837497.53,
+              "comparator": 8837497.53,
+              "status": "pass"
+            },
+            "submerged_weight_n": {
+              "value": 5929200,
+              "comparator": 5929200.0,
+              "status": "pass"
+            },
+            "jumper_horizontal_n": {
+              "value": 129180.01961,
+              "comparator": 129180.01961,
+              "status": "pass"
+            },
+            "jumper_downward_n": {
+              "value": 112284.08806,
+              "comparator": 112284.08806,
+              "status": "pass"
+            },
+            "drag_n": {
+              "value": 232124.0625,
+              "comparator": 232124.0625,
+              "status": "pass"
+            },
+            "top_tension_n": {
+              "value": 8725213.4419,
+              "comparator": 8725213.4419,
+              "status": "pass"
+            },
+            "mid_tension_n": {
+              "value": 5760613.4419,
+              "comparator": 5760613.4419,
+              "status": "pass"
+            },
+            "base_tension_n": {
+              "value": 2796013.4419,
+              "comparator": 2796013.4419,
+              "status": "pass"
+            },
+            "base_tension_factor": {
+              "value": 0.47156672771,
+              "comparator": 0.47156672771,
+              "status": "pass"
+            },
+            "zero_current_deg": {
+              "value": 1.2846252778,
+              "comparator": 1.2846252778,
+              "status": "pass"
+            },
+            "inclination_deg": {
+              "value": 2.4377360131,
+              "comparator": 2.4377360131,
+              "status": "pass"
+            },
+            "minimum_radius_m": {
+              "value": 135.97896801,
+              "comparator": 135.97896801,
+              "status": "pass"
+            },
+            "can_top_depth_m": {
+              "value": 144,
+              "comparator": 144,
+              "status": "pass"
+            }
+          },
+          "sensitivity": [
+            {
+              "diameter_m": 7.2,
+              "base_tension_factor": {
+                "value": 0.3704799107,
+                "comparator": 0.3704799107,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": -21.436376035,
+                "comparator": -21.436376035,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 7.4,
+              "base_tension_factor": {
+                "value": 0.47156672771,
+                "comparator": 0.47156672771,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 0.0,
+                "comparator": 0.0,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 7.6,
+              "base_tension_factor": {
+                "value": 0.57542304655,
+                "comparator": 0.57542304655,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 22.023674009,
+                "comparator": 22.023674009,
+                "status": "pass"
+              }
+            }
+          ]
+        },
+        "damaged": {
+          "flooded_compartments": 1,
+          "metrics": {
+            "net_uplift_n": {
+              "value": 7432481.6825,
+              "comparator": 7432481.6825,
+              "status": "pass"
+            },
+            "submerged_weight_n": {
+              "value": 5929200,
+              "comparator": 5929200.0,
+              "status": "pass"
+            },
+            "jumper_horizontal_n": {
+              "value": 129180.01961,
+              "comparator": 129180.01961,
+              "status": "pass"
+            },
+            "jumper_downward_n": {
+              "value": 112284.08806,
+              "comparator": 112284.08806,
+              "status": "pass"
+            },
+            "drag_n": {
+              "value": 232124.0625,
+              "comparator": 232124.0625,
+              "status": "pass"
+            },
+            "top_tension_n": {
+              "value": 7320197.5944,
+              "comparator": 7320197.5944,
+              "status": "pass"
+            },
+            "mid_tension_n": {
+              "value": 4355597.5944,
+              "comparator": 4355597.5944,
+              "status": "pass"
+            },
+            "base_tension_n": {
+              "value": 1390997.5944,
+              "comparator": 1390997.5944,
+              "status": "pass"
+            },
+            "base_tension_factor": {
+              "value": 0.23460122688,
+              "comparator": 0.23460122688,
+              "status": "pass"
+            },
+            "zero_current_deg": {
+              "value": 1.6988026888,
+              "comparator": 1.6988026888,
+              "status": "pass"
+            },
+            "inclination_deg": {
+              "value": 3.2226378982,
+              "comparator": 3.2226378982,
+              "status": "pass"
+            },
+            "minimum_radius_m": {
+              "value": 135.97896801,
+              "comparator": 135.97896801,
+              "status": "pass"
+            },
+            "can_top_depth_m": {
+              "value": 144,
+              "comparator": 144,
+              "status": "pass"
+            }
+          },
+          "sensitivity": [
+            {
+              "diameter_m": 7.2,
+              "base_tension_factor": {
+                "value": 0.146150262,
+                "comparator": 0.146150262,
+                "status": "violation"
+              },
+              "change_percent": {
+                "value": -37.702686408,
+                "comparator": -37.702686408,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 7.4,
+              "base_tension_factor": {
+                "value": 0.23460122688,
+                "comparator": 0.23460122688,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 0.0,
+                "comparator": 0.0,
+                "status": "pass"
+              }
+            },
+            {
+              "diameter_m": 7.6,
+              "base_tension_factor": {
+                "value": 0.32547550587,
+                "comparator": 0.32547550587,
+                "status": "pass"
+              },
+              "change_percent": {
+                "value": 38.735636721,
+                "comparator": 38.735636721,
+                "status": "pass"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -7,8 +7,8 @@ Validate the complete time axis and every requested array before the first
 record is yielded. Use the shared alias mapping for query construction and
 response parsing, preserving caller names, zero values and response order.
 Exercise malformed responses and literal expected records offline through the
-HTTP response boundary. Historical parsing and endpoint configuration are
-outside this contract.
+HTTP response boundary. Wind comes from the weather service and all other
+variables from the marine service, which holds no wind data.
 
 Numerical basis: independent synthetic example, not measured marine conditions.
 Two samples at the equator and prime meridian have heights zero and one metre,
@@ -24,7 +24,7 @@ repository's pytest configuration. No provider connection is made.
 """
 
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -72,10 +72,15 @@ def marine_query(monkeypatch):
 
     with OpenMeteoClient() as client:
         def query(payload, parameters=None, variables="wave_height,wind_speed_10m"):
+            expected = {
+                "marine": [v for v in variables.split(",") if not v.startswith("wind_")],
+                "forecast": [v for v in variables.split(",") if v.startswith("wind_")],
+            }
+
             def get(endpoint, *, params):
-                assert endpoint == "marine"
-                assert params["hourly"] == variables
+                assert params["hourly"].split(",") == expected[endpoint]
                 assert params["timezone"] == "UTC"
+                assert params["wind_speed_unit"] == "ms"
                 return Response(deepcopy(payload))
 
             monkeypatch.setattr(client, "get", get)
@@ -223,3 +228,41 @@ def test_complete_empty_response(marine_query, response_payload):
         "time": [], "wave_height": [], "wind_speed_10m": [],
     }
     assert list(marine_query(response_payload)) == []
+
+
+def test_dates_with_a_time_zone_are_requested_in_utc(monkeypatch):
+    """23:00 on 1 January at UTC-6 is 05:00 on 2 January UTC."""
+    zone = timezone(timedelta(hours=-6))
+    seen = {}
+
+    class Response:
+        def json(self):
+            return {"hourly": {"time": [], "wave_height": []}}
+
+    with OpenMeteoClient() as client:
+        monkeypatch.setattr(
+            client, "get", lambda endpoint, *, params: seen.update(params) or Response())
+        when = datetime(2024, 1, 1, 23, tzinfo=zone)
+        assert list(client.query_by_date(
+            when, when, {"lat": 29.0, "lon": -88.0}, parameters=["wave_height"])) == []
+    assert (seen["start_date"], seen["end_date"]) == ("2024-01-02", "2024-01-02")
+
+
+def test_each_service_is_called_on_its_own_host(monkeypatch):
+    """The marine service has its own host and returns no wind."""
+    urls = []
+
+    class Response:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"hourly": {"time": [], "wave_height": [], "wind_speed_10m": []}}
+
+    with OpenMeteoClient() as client:
+        monkeypatch.setattr(
+            client.session, "get", lambda url, **_: urls.append(url) or Response())
+        list(client.query_by_date(
+            datetime(2024, 1, 1), datetime(2024, 1, 1), {"lat": 29.0, "lon": -88.0}))
+    assert urls == ["https://marine-api.open-meteo.com/v1/marine",
+                    "https://api.open-meteo.com/v1/forecast"]

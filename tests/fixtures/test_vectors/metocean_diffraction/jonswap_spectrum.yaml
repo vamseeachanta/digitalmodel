@@ -7,7 +7,10 @@ subcategory: "jonswap_spectrum"
 equations:
   - name: "JONSWAP Spectrum"
     latex: "S(\\omega) = \\alpha \\cdot g^2 / \\omega^5 \\cdot \\exp[-1.25(\\omega_p/\\omega)^4] \\cdot \\gamma^{\\exp[-(\\omega-\\omega_p)^2/(2\\sigma^2\\omega_p^2)]}"
-    description: "JONSWAP wave energy spectral density as a function of angular frequency"
+    description: "JONSWAP wave energy spectral density shape as a function of angular frequency, before energy normalization"
+  - name: "Energy Normalization"
+    latex: "S_n(\\omega) = S(\\omega) \\cdot \\frac{H_s^2/16}{\\int S\\,d\\omega}"
+    description: "The shape above is scaled so its trapezoidal m0 on the evaluated grid equals Hs^2/16; without this step Hs=4 m, Tp=10 s, gamma=3.3 integrates to m0=1.525 m^2 (Hs=4.940 m)"
   - name: "Spectral Alpha Parameter"
     latex: "\\alpha = \\frac{5}{16} \\cdot H_s^2 \\cdot \\omega_p^4 / g^2"
     description: "Scale parameter linking significant wave height to spectral energy"
@@ -51,7 +54,7 @@ outputs:
     test_expected: 4.0
     tolerance: 0.08
 worked_examples:
-  - description: "Standard JONSWAP Hs=4m Tp=10s gamma=3.3 — m0 recovers Hs^2/16"
+  - description: "Standard JONSWAP Hs=4m Tp=10s gamma=3.3, energy-normalized: m0 recovers Hs^2/16"
     inputs:
       hs: 4.0
       tp: 10.0
@@ -86,7 +89,7 @@ worked_examples:
 assumptions:
   - "Spectrum frequency range defaults to 0.02-2.0 rad/s with 100 points"
   - "Sigma spectral width parameter is 0.07 below peak, 0.09 above peak"
-  - "Numerical integration tolerance for m0 vs Hs^2/16 is within 2%"
+  - "Expected m0 = Hs^2/16 holds only after the energy normalization step; gamma redistributes energy at a prescribed Hs"
   - "Alpha parameter computed per DNV-RP-C205: alpha = (5/16) * Hs^2 * omega_p^4 / g^2"
 references:
   - "DNV-RP-C205 Environmental Conditions and Environmental Loads, Section 3.5.2"

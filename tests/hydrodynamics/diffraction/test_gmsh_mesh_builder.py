@@ -167,15 +167,15 @@ class TestGdfExport:
         assert "10" in lines[3]  # panel count
 
     def test_gdf_header_with_symmetry(self):
-        """_build_gdf_header uses symmetry=1 when requested."""
+        """_build_gdf_header sets ISY for symmetry about the xz-plane."""
         from digitalmodel.hydrodynamics.diffraction.gmsh_mesh_builder import (
             _build_gdf_header,
         )
 
         header = _build_gdf_header(n_panels=5, symmetry=True)
         lines = header.strip().split("\n")
-        # Line 3 is isx isy — symmetry about xz plane
-        assert "1" in lines[2]
+        # Line 3 is ISX ISY; the xz-plane is y = 0, which is ISY (AQ-20)
+        assert lines[2].split() == ["0", "1"]
 
     def test_gdf_panel_line_format(self):
         """_panel_to_gdf_line formats a quad panel correctly."""

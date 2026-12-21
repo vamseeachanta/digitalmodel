@@ -127,14 +127,11 @@ def gumbel_return_levels(maxima: Iterable[float], return_periods=(50, 100)) -> d
     }
 
 
-def frozen_environment(directory: Path) -> dict:
-    """Verify the extract, replay the NOAA client and compute annual extremes.
+def _replayed_annual_maxima(directory: Path) -> tuple[dict, list[int], list[int], dict]:
+    """Verify the extract digests and replay it through the NOAA client.
 
-    The extract retains the wind and wave maximum rows in each calendar year.
-    Counts and valid-day coverage describe the full source archives, not this
-    deliberately reduced extract. The 330-day screening threshold is an
-    illustrative selection rule, not a source completeness acceptance criterion.
-    ERA5 and depth assumptions are explicit metadata, never provider observations.
+    Returns the metadata, the selected and excluded years, and the annual maxima
+    of the selected years in year order.
     """
     from digitalmodel.data_systems.data_procurement.metocean.api_clients import NOAAClient
 
@@ -172,6 +169,36 @@ def frozen_environment(directory: Path) -> dict:
         selected.append(year)
         for key in maxima:
             maxima[key].append(summary[key]['maximum'])
+    return metadata, selected, excluded, maxima
+
+
+def frozen_annual_maxima(directory: Path) -> dict:
+    """Return the digest-checked annual maxima behind ``frozen_environment``.
+
+    Wave height is in m and wind speed in m/s, one value per selected year in
+    year order. The 330-day selection is illustrative, not a source completeness
+    criterion, and the maxima are not qualified design extremes.
+    """
+    metadata, selected, excluded, maxima = _replayed_annual_maxima(directory)
+    return {
+        'station': metadata['noaa']['station'],
+        'fit_years': selected, 'excluded_years': excluded, **maxima,
+        'units': {'wave_height': 'm', 'wind_speed': 'm/s'},
+        'selection_basis': metadata['noaa']['selection_basis'],
+        'qualification': 'screening_only',
+    }
+
+
+def frozen_environment(directory: Path) -> dict:
+    """Verify the extract, replay the NOAA client and compute annual extremes.
+
+    The extract retains the wind and wave maximum rows in each calendar year.
+    Counts and valid-day coverage describe the full source archives, not this
+    deliberately reduced extract. The 330-day screening threshold is an
+    illustrative selection rule, not a source completeness acceptance criterion.
+    ERA5 and depth assumptions are explicit metadata, never provider observations.
+    """
+    metadata, selected, excluded, maxima = _replayed_annual_maxima(directory)
     return {
         **metadata,
         'noaa': {**metadata['noaa'], 'fit_years': selected, 'excluded_years': excluded,

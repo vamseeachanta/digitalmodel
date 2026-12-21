@@ -355,9 +355,9 @@ class BenchmarkRunner:
             """Convert numpy/inf to YAML-safe value."""
             if isinstance(v, (np.floating, np.integer)):
                 v = float(v)
-            if math.isinf(v):
-                return -1.0  # convention: -1 = infinite
-            if math.isnan(v):
+            if v == math.inf:
+                return "infinite"
+            if not math.isfinite(v):
                 return None
             return round(v, 8)
 
@@ -368,15 +368,21 @@ class BenchmarkRunner:
             return [_round_list(row, decimals) for row in arr]
 
         # -- build grid section ----------------------------------------------
-        first_result = next(iter(solver_results.values()))
-        freq_data = first_result.raos.surge.frequencies
-        head_data = first_result.raos.surge.headings
+        def _solver_grid(result: DiffractionResults) -> Dict[str, Any]:
+            freq_data = result.raos.surge.frequencies
+            head_data = result.raos.surge.headings
+            return {
+                "frequencies_rad_s": _round_list(freq_data.values, 6),
+                "periods_s": _round_list(freq_data.periods, 6),
+                "headings_deg": _round_list(head_data.values, 2),
+            }
 
-        grid: Dict[str, Any] = {
-            "frequencies_rad_s": _round_list(freq_data.values, 6),
-            "periods_s": _round_list(freq_data.periods, 6),
-            "headings_deg": _round_list(head_data.values, 2),
-        }
+        # One shared grid only when every solver has it. Otherwise the shared
+        # grid is null and each solver entry carries its own (D1-21).
+        grids = {name: _solver_grid(dr) for name, dr in solver_results.items()}
+        grid: Optional[Dict[str, Any]] = next(iter(grids.values()))
+        if any(other != grid for other in grids.values()):
+            grid = None
 
         # -- build per-solver section ----------------------------------------
         solvers_data: Dict[str, Any] = {}
@@ -420,6 +426,8 @@ class BenchmarkRunner:
                 "damping": damp_matrices,
                 "raw_data_refusals": raw_data_refusals,
             }
+            if grid is None:
+                solvers_data[solver_name]["grid"] = grids[solver_name]
 
         # -- build comparison section ----------------------------------------
         comparison: Dict[str, Any] = {
@@ -599,13 +607,18 @@ class BenchmarkRunner:
 
         # --- 1. Build DiffractionReportData ---------------------------------
         # Look for an .owr path in solver_metadata
+        # The .owr's water density (kg/m3) and gravity (m/s2) come from the
+        # same metadata entry; without them GM is reported NOT_EVALUATED
+        # rather than computed with an assumed environment (#2550).
         owr_path: Optional[Path] = None
+        owr_meta: Dict[str, Any] = {}
         if solver_metadata:
             for meta in solver_metadata.values():
                 for key in ("results_file", "owr_path"):
                     candidate = meta.get(key)
                     if candidate and str(candidate).endswith(".owr"):
                         owr_path = Path(candidate)
+                        owr_meta = meta
                         break
                 if owr_path:
                     break
@@ -615,6 +628,8 @@ class BenchmarkRunner:
                 solver_results,
                 owr_path=owr_path,
                 vessel_name=report.vessel_name,
+                water_density=owr_meta.get("water_density"),
+                gravity=owr_meta.get("gravity"),
             )
         else:
             from digitalmodel.hydrodynamics.diffraction.report_generator import (

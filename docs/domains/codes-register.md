@@ -3,7 +3,8 @@
 The single index of every engineering standard implemented in digitalmodel:
 standard → edition → module(s) → tests. The reference strings are defined once in
 `src/digitalmodel/codes.py` (`CodeReference` constants + `REGISTER`), which the
-strength/FFS results carry as `code_reference` (issue #1092). This register is
+strength/FFS results carry as `code_reference` (issue #1092). Screening citations
+identify the method used at that step. This register is
 kept in sync with `codes.REGISTER` by
 `tests/asset_integrity/test_codes_register.py`.
 
@@ -15,17 +16,28 @@ kept in sync with `codes.REGISTER` by
 | Standard | Edition | Module(s) | Tests |
 |---|---|---|---|
 | ASME B31G | 2012 | `asset_integrity/corroded_pipe.py` | `test_corroded_pipe`, `test_code_provenance` |
-| DNV-RP-F101 | 2021 | `asset_integrity/dnv_rp_f101.py` | `test_dnv_rp_f101` |
+| DNV-RP-F101 | January 2015 | `asset_integrity/dnv_rp_f101.py` | `test_dnv_rp_f101` |
 | API 579-1/ASME FFS-1 | 2021 | `asset_integrity/assessment/*`, `structural_analysis/plate_metal_loss_ffs.py` | `test_ffs_*`, `test_code_provenance` |
 | BS 7910 | 2019 | `asset_integrity/common/fad.py` | `test_ffs_assessment` |
+| ASME B31.8 | 2022 | `asset_integrity/assessment/level1_screener.py` (`ASME_B31_8_SCREENING`) | `test_pipeline_ffs_assessment` |
+
+The pipeline workflow cites January 2015 for single-defect capacity. The module
+mentions 2015 and 2017 together. Its Part B pressure factors and worked checks
+cite October 2010. Qualification against a single edition is not established.
+Part A reports the selected factor basis separately. The June 2026 provenance
+record retains the earlier 2021 label as history.
+
+Level 1 uses the 2022 screening reference above. Wall design and dent checks
+retain the 2020 design reference. The active Level 2 engine cites the 2021
+fitness-for-service edition. The 2016 citations belong to legacy helpers.
 
 ## Buckling / plated structures
 
 | Standard | Edition | Module(s) | Tests |
 |---|---|---|---|
-| DNV-RP-C201 | 2010 | `structural_analysis/buckling.py`, `panel_buckling.py`, `girder_web_frame.py`, `plate_metal_loss_ffs.py` | `test_panel_buckling_parametric`, `test_girder_web_frame`, `test_code_provenance` |
+| DNV-RP-C201 | 2010 | `structural_analysis/buckling.py`, `panel_buckling.py`, `girder_web_frame.py`, `grillage_buckling.py`, `corrugated_bulkhead.py`, `plate_metal_loss_ffs.py` | `test_panel_buckling_parametric`, `test_girder_web_frame`, `test_grillage_buckling`, `test_corrugated_bulkhead`, `test_code_provenance` |
 | EN 1993-1-1 (Eurocode 3) | 2005 | `structural_analysis/capacity.py`, `buckling.py` (column) | `test_code_provenance` |
-| DNV CN 30.1 | — | `structural_analysis/girder_web_frame.py` | `test_girder_web_frame` |
+| DNV CN 30.1 | edition to confirm | `structural_analysis/girder_web_frame.py` | `test_girder_web_frame` |
 
 ## Pipe / riser wall thickness & pressure containment
 
@@ -35,7 +47,7 @@ kept in sync with `codes.REGISTER` by
 | API RP 2RD | 2013 | `.../wall_thickness_codes/api_rp_2rd.py` | `test_wall_thickness_codes` |
 | API STD 2RD | 2013 | `.../wall_thickness_codes/api_std_2rd.py` | `test_wall_thickness_codes` |
 | DNV-ST-F201 | 2021 | `.../wall_thickness_codes/dnv_st_f201.py` | `test_wall_thickness_codes` |
-| DNV-ST-F101 | 2021 | `.../wall_thickness_codes/dnv_st_f101.py`, `subsea/pipeline/pipeline_pressure.py` | `test_wall_thickness_codes`, `test_wall_thickness_collapse_solver` |
+| DNV-OS-F101 | 2013 | `.../wall_thickness_codes/dnv_st_f101.py`, `subsea/pipeline/pipeline_pressure.py` | `test_wall_thickness_codes`, `test_wall_thickness_collapse_solver`, `test_low_class_system_pressure_test` |
 | PD 8010-2 | 2015 | `.../wall_thickness_codes/pd_8010_2.py` | `test_wall_thickness_codes` |
 | ISO 13623 | 2017 | `.../wall_thickness_codes/iso_13623.py` | `test_wall_thickness_codes` |
 | ASME B31.4 | 2019 | `.../wall_thickness_codes/asme_b31_4.py` | `test_wall_thickness_codes` |

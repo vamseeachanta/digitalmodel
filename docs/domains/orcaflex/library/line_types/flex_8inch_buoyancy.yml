@@ -1,6 +1,7 @@
 # FLEX_8inch_Buoyancy - Library Component
 # Category: line_types
 # Description: 8-inch flexible riser with buoyancy modules
+# Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
 # NOTE: No section header - properties only for IncludeFile
 #
 # Buoyancy section for lazy wave configuration:
@@ -10,13 +11,13 @@
 # - Higher drag coefficients due to modules
 OD: 0.75
 ID: 0.2032
-MassPerUnitLength: 35.0
+MassPerUnitLength: 0.035
 CompressionIsLimited: Yes
-EA: 450000000.0
+EA: 450000.0
 EI:
-- 850000.0
+- 850.0
 - ~
-GJ: 5000
+GJ: 5.0
 PoissonRatio: 0.35
 Cd:
 - 1.5

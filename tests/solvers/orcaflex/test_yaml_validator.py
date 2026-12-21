@@ -426,7 +426,8 @@ class TestDirectoryValidation:
 
     def test_validate_empty_directory(self, validator, tmp_path):
         result = validator.validate_directory(tmp_path)
-        assert any("No YAML files" in i.message for i in result.warnings)
+        assert not result.valid
+        assert any("No YAML files" in i.message for i in result.errors)
 
 
 # -----------------------------------------------------------------------

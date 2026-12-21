@@ -30,10 +30,10 @@ pip install -e .
 cd D:/workspace-hub/digitalmodel
 
 # Run the analysis
-uv run python examples/fpso_mooring_analysis.py
+uv run python examples/domains/fpso/fpso_mooring_analysis.py
 
 # Or with regular Python
-python examples/fpso_mooring_analysis.py
+python examples/domains/fpso/fpso_mooring_analysis.py
 ```
 
 ### Interactive Exploration (Jupyter Notebook)
@@ -41,7 +41,7 @@ python examples/fpso_mooring_analysis.py
 # Launch Jupyter
 uv run jupyter notebook
 
-# Open: examples/fpso_mooring_analysis.ipynb
+# Open: examples/domains/fpso/fpso_mooring_analysis.ipynb
 # Run all cells: Cell > Run All
 ```
 
@@ -227,8 +227,8 @@ python -c "from marine_engineering.environmental_loading import create_sample_da
 
 - **README**: `examples/README_fpso_analysis.md` (comprehensive guide)
 - **Summary**: `examples/WORKFLOW_SUMMARY.md` (technical details)
-- **Phase 1**: `docs/PHASE1_FINAL_STATUS.md` (module status)
-- **Phase 2**: `docs/phase2_implementation_plan.md` (implementation plan)
+- **Phase 1**: `docs/domains/project-docs/PHASE1_FINAL_STATUS.md` (module status)
+- **Phase 2**: `docs/domains/project-docs/phase2_implementation_plan.md` (implementation plan)
 
 ## Support
 

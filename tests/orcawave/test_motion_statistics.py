@@ -14,9 +14,37 @@ from digitalmodel.orcawave.motion_statistics import (
     rayleigh_quantile,
     short_term_statistics,
 )
+from digitalmodel.orcawave.rao_processing import interpolate_rao, read_rao_csv
 from digitalmodel.orcawave.wave_spectrum import pierson_moskowitz
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
+
+@pytest.mark.integration
+def test_heave_csv_to_short_term_response_on_nonuniform_grid():
+    """Check the period-to-frequency handoff and complex heading interpolation."""
+    table = read_rao_csv(
+        "DOF,Heave\nUnit,m/m\nPeriod\\Heading,0,180\n"
+        f"{np.pi / 2},2/120,2/-120\n"
+        f"{2 * np.pi},8/120,8/-120\n"
+    )
+    omega = np.array([1.0, 2.0, 4.0])
+    amplitudes, phases = zip(
+        *(interpolate_rao(table, 2 * np.pi / w, 90.0) for w in omega)
+    )
+    # At 90 degrees the imaginary parts cancel and cos(120 degrees) = -1/2.
+    np.testing.assert_allclose(amplitudes, [4, 2, 1])
+    np.testing.assert_allclose(np.abs(phases), 180)
+
+    response = compute_response_spectrum(
+        omega, np.array(amplitudes), np.array([1.0, 2.0, 1.0])
+    )
+    # Density [16, 8, 1] has trapezoid weights [1/2, 3/2, 1] on this grid.
+    np.testing.assert_allclose([response.m0, response.m2, response.m4], [21, 72, 456])
+    stats = short_term_statistics(response)
+    assert stats.significant_single_amplitude == pytest.approx(2 * np.sqrt(21))
+    expected_period = 2 * np.pi * np.sqrt(21 / 72)
+    assert stats.mean_zero_crossing_period == pytest.approx(expected_period)
 
 
 class TestResponseSpectrum:

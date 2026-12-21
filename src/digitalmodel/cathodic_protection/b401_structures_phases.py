@@ -25,6 +25,7 @@ from digitalmodel.cathodic_protection.b401_structures_phases_schema import (
     project_basis,
     rule_citations,
 )
+from digitalmodel.common.limits import within_limit
 
 
 def _component_results(
@@ -103,7 +104,7 @@ def _output_checks(raw: Mapping[str, Any], family: Mapping[str, Any]) -> dict[st
             "demand_A": demand,
             "output_A": output,
             "ratio": ratio,
-            "result": "PASS" if demand <= output else "FAIL",
+            "result": "PASS" if within_limit(demand, output) else "FAIL",
         }
     return checks
 

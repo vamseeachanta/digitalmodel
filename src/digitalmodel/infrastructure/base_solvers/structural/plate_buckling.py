@@ -139,20 +139,27 @@ class PlateBuckling:
         poisson_ratio = plate_cfg["poisson_ratio"]
         water_depth = round(plate_cfg["water_depth"] / 0.3048, 2)  # ft
 
-        s_by_l = breadth / length
+        # Ratios from the unrounded dimensions. t/s was rounded to 0.01 and
+        # then squared in the elastic resistance, which put sigma_E between
+        # 0.44x and 1.44x of exact (+44 % at t = 20 mm, s = 0.8 m) (issue
+        # #5434, PRO-118). The dimensions below stay rounded for display only.
+        length_exact = plate_cfg["length"] / 0.3048  # ft
+        breadth_exact = plate_cfg["breadth"] / 0.3048  # ft
+        thickness_exact = plate_cfg["thickness"] / 0.3048  # ft
+        s_by_l = breadth_exact / length_exact
         l_by_s = 1 / s_by_l
         c = 2 - s_by_l
-        t_by_s = thickness / breadth
+        t_by_s = thickness_exact / breadth_exact
         s_by_t = 1 / t_by_s
-        l_by_t = length / thickness
+        l_by_t = length_exact / thickness_exact
 
         plate_properties = {
-            "s/l": round(s_by_l, 2),
-            "l/s": round(l_by_s, 2),
-            "c": round(c, 2),
-            "t/s": round(t_by_s, 2),
-            "s/t": round(s_by_t, 2),
-            "l/t": round(l_by_t, 2),
+            "s/l": s_by_l,
+            "l/s": l_by_s,
+            "c": c,
+            "t/s": t_by_s,
+            "s/t": s_by_t,
+            "l/t": l_by_t,
             "yield_strength": yield_strength,
             "breadth": round(breadth, 2),
             "young_modulus": young_modulus,
@@ -200,7 +207,12 @@ class PlateBuckling:
         key_value = plate_properties["s/l"]
         transverse_stress = 1 + key_value * key_value
         transverse_stress = transverse_stress * transverse_stress
-        shear_stress = 5.34 + 4 * key_value * key_value
+        # Classical k_tau, both branches (s > l uses 4 + 5.34 (s/l)^2).
+        from digitalmodel.structural.structural_analysis.girder_web_frame import (
+            web_shear_buckling_coefficient,
+        )
+
+        shear_stress = web_shear_buckling_coefficient(key_value, 1.0)
 
         buckling_coefficient = {
             "buckling_coefficient_transverse_stress": round(transverse_stress, 2),
@@ -297,11 +309,14 @@ class PlateBuckling:
             ** (1 / plate_properties["c"])
         )
 
+        # Full values: each ratio chooses a resistance formula at 1.0 and enters it, so a
+        # ratio rounded to 0.01 chose the branch and the resistance of a rounded plate
+        # (#5414). The usage factors are rounded for the report as before.
         reduced_slender_ratio = {
-            "reduced_ratio_longtudinal_direction": round(longtudinal_direction, 2),
-            "reduced_ratio_transverse_direction": round(transverse_direction, 2),
-            "reduced_ratio_shear_direction": round(shear_direction, 2),
-            "equivalent_slenderness_ratio": round(equivalent_ratio, 4),
+            "reduced_ratio_longtudinal_direction": float(longtudinal_direction),
+            "reduced_ratio_transverse_direction": float(transverse_direction),
+            "reduced_ratio_shear_direction": float(shear_direction),
+            "equivalent_slenderness_ratio": float(equivalent_ratio),
         }
         return reduced_slender_ratio
 
@@ -548,11 +563,12 @@ class PlateBuckling:
             ** (1 / plate_properties["c"])
         )
 
+        # Full values for the same reason as reduced_slenders_ratio (#5414).
         reduced_ratio = {
-            "ratio_longtudinal_direction": round(longtudinal_direction, 2),
-            "ratio_transverse_direction": round(transverse_direction, 2),
-            "ratio_shear_direction": round(shear_direction, 2),
-            "ratio_equivalent_direction": round(equivalent_direction, 2),
+            "ratio_longtudinal_direction": float(longtudinal_direction),
+            "ratio_transverse_direction": float(transverse_direction),
+            "ratio_shear_direction": float(shear_direction),
+            "ratio_equivalent_direction": float(equivalent_direction),
         }
         return reduced_ratio
 

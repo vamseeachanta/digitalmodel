@@ -1,0 +1,4 @@
+# Named function objects for the DTCHull benchmark rerun (rerun_case.sh --functions).
+# One per line: <name>|<dictionary body>. Wave probes beside and behind the hull (half model, y <= 0).
+waveProbes|{ type interfaceHeight; libs (fieldFunctionObjects); alpha alpha.water; locations ((7.0 -0.8 0.244) (3.0 -0.8 0.244) (0.0 -0.8 0.244) (-2.0 -0.8 0.244) (-5.0 -0.8 0.244)); }
+snapshots|{ type surfaces; libs (sampling); surfaceFormat vtk; fields (alpha.water p_rgh p); interpolationScheme cellPoint; writeControl writeTime; surfaces { freeSurface { type isoSurface; isoField alpha.water; isoValue 0.5; interpolate true; } hull { type patch; patches (hull); interpolate true; } }; }

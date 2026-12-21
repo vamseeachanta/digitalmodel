@@ -1,0 +1,413 @@
+{
+  "source": {
+    "citation": "Yıldırım, H.C. FATLAS: Fatigue atlas of metallic structures. https://github.com/halidcan/fatlas (commit 019a909)",
+    "commit": "019a909d12237107e53ab10663be6811a6db5844",
+    "files": {
+      "data/processed/dadn.csv": "90f1324b5b60a6039a7641c2d811d8d7f06f901e0ee3ee493e939fd3cb9d2d83",
+      "data/processed/mx.csv": "e778d7d0ade7110e3b4df68e6b89fbc521e7f1ff59faff156b988da0c9b4852e"
+    },
+    "datasets": {
+      "FatigueData-AM2022": "Zhang et al., Scientific Data 10, 249 (2023), doi:10.6084/m9.figshare.22337629; article CC BY 4.0",
+      "HCY-multiaxial-welded": "H.C. Yildirim, welded multiaxial tests compiled from the literature in FATLAS; CC BY 4.0",
+      "Winther2026": "Winther et al., Int J Fatigue 209 (2026) 109580, doi:10.1016/j.ijfatigue.2026.109580; CC BY 4.0"
+    }
+  },
+  "crack_growth": [
+    {
+      "key": "low_alloy_air_air_simplified_upper",
+      "family": "low_alloy",
+      "environment": "air",
+      "law": "air_simplified_upper",
+      "n_points": 300,
+      "n_series": 5,
+      "n_sources": 3,
+      "dk_min_MPa_sqrtm": 10.71,
+      "dk_max_MPa_sqrtm": 53.25,
+      "rate_ratio_median": 0.427,
+      "rate_ratio_max_series": 0.592,
+      "fraction_points_above_law": 0.007
+    },
+    {
+      "key": "austenitic_air_air_simplified_upper",
+      "family": "austenitic",
+      "environment": "air",
+      "law": "air_simplified_upper",
+      "n_points": 1111,
+      "n_series": 40,
+      "n_sources": 9,
+      "dk_min_MPa_sqrtm": 9.98,
+      "dk_max_MPa_sqrtm": 91.27,
+      "rate_ratio_median": 0.277,
+      "rate_ratio_max_series": 1.637,
+      "fraction_points_above_law": 0.038
+    },
+    {
+      "key": "precipitation_hardening_air_air_simplified_upper",
+      "family": "precipitation_hardening",
+      "environment": "air",
+      "law": "air_simplified_upper",
+      "n_points": 558,
+      "n_series": 14,
+      "n_sources": 3,
+      "dk_min_MPa_sqrtm": 9.99,
+      "dk_max_MPa_sqrtm": 48.51,
+      "rate_ratio_median": 1.024,
+      "rate_ratio_max_series": 4.502,
+      "fraction_points_above_law": 0.554
+    },
+    {
+      "key": "ultra_high_strength_air_air_simplified_upper",
+      "family": "ultra_high_strength",
+      "environment": "air",
+      "law": "air_simplified_upper",
+      "n_points": 1086,
+      "n_series": 30,
+      "n_sources": 9,
+      "dk_min_MPa_sqrtm": 10.1,
+      "dk_max_MPa_sqrtm": 78.35,
+      "rate_ratio_median": 0.521,
+      "rate_ratio_max_series": 1.455,
+      "fraction_points_above_law": 0.178
+    },
+    {
+      "key": "low_alloy_air_air_two_stage_upper",
+      "family": "low_alloy",
+      "environment": "air",
+      "law": "air_two_stage_upper",
+      "n_points": 300,
+      "n_series": 5,
+      "n_sources": 3,
+      "dk_min_MPa_sqrtm": 10.71,
+      "dk_max_MPa_sqrtm": 53.25,
+      "rate_ratio_median": 0.734,
+      "rate_ratio_max_series": 1.003,
+      "fraction_points_above_law": 0.14
+    },
+    {
+      "key": "austenitic_air_air_two_stage_upper",
+      "family": "austenitic",
+      "environment": "air",
+      "law": "air_two_stage_upper",
+      "n_points": 1111,
+      "n_series": 40,
+      "n_sources": 9,
+      "dk_min_MPa_sqrtm": 9.98,
+      "dk_max_MPa_sqrtm": 91.27,
+      "rate_ratio_median": 0.47,
+      "rate_ratio_max_series": 2.594,
+      "fraction_points_above_law": 0.088
+    },
+    {
+      "key": "precipitation_hardening_air_air_two_stage_upper",
+      "family": "precipitation_hardening",
+      "environment": "air",
+      "law": "air_two_stage_upper",
+      "n_points": 558,
+      "n_series": 14,
+      "n_sources": 3,
+      "dk_min_MPa_sqrtm": 9.99,
+      "dk_max_MPa_sqrtm": 48.51,
+      "rate_ratio_median": 1.699,
+      "rate_ratio_max_series": 7.303,
+      "fraction_points_above_law": 0.733
+    },
+    {
+      "key": "ultra_high_strength_air_air_two_stage_upper",
+      "family": "ultra_high_strength",
+      "environment": "air",
+      "law": "air_two_stage_upper",
+      "n_points": 1086,
+      "n_series": 30,
+      "n_sources": 9,
+      "dk_min_MPa_sqrtm": 10.1,
+      "dk_max_MPa_sqrtm": 78.35,
+      "rate_ratio_median": 0.895,
+      "rate_ratio_max_series": 2.42,
+      "fraction_points_above_law": 0.461
+    },
+    {
+      "key": "precipitation_hardening_air_air_two_stage_mean_high_r",
+      "family": "precipitation_hardening",
+      "environment": "air",
+      "law": "air_two_stage_mean_high_r",
+      "n_points": 178,
+      "n_series": 4,
+      "n_sources": 1,
+      "dk_min_MPa_sqrtm": 10.03,
+      "dk_max_MPa_sqrtm": 21.57,
+      "rate_ratio_median": 1.786,
+      "rate_ratio_max_series": 4.208,
+      "fraction_points_above_law": 0.831
+    },
+    {
+      "key": "ultra_high_strength_air_air_two_stage_mean_high_r",
+      "family": "ultra_high_strength",
+      "environment": "air",
+      "law": "air_two_stage_mean_high_r",
+      "n_points": 110,
+      "n_series": 3,
+      "n_sources": 2,
+      "dk_min_MPa_sqrtm": 10.06,
+      "dk_max_MPa_sqrtm": 28.97,
+      "rate_ratio_median": 2.591,
+      "rate_ratio_max_series": 9.894,
+      "fraction_points_above_law": 1.0
+    },
+    {
+      "key": "low_alloy_seawater_air_simplified_upper",
+      "family": "low_alloy",
+      "environment": "seawater",
+      "law": "air_simplified_upper",
+      "n_points": 168,
+      "n_series": 8,
+      "n_sources": 2,
+      "dk_min_MPa_sqrtm": 18.45,
+      "dk_max_MPa_sqrtm": 58.49,
+      "rate_ratio_median": 0.579,
+      "rate_ratio_max_series": 1.043,
+      "fraction_points_above_law": 0.113
+    }
+  ],
+  "multiaxial": [
+    {
+      "key": "damage_interaction_e1_frequency_shift",
+      "criterion": "damage_interaction_e1",
+      "group": "frequency_shift",
+      "n_tests": 45,
+      "n_families": 1,
+      "life_factor_geomean": 0.13,
+      "sd_log_life_factor": 0.234,
+      "fraction_non_conservative": 1.0
+    },
+    {
+      "key": "damage_interaction_e1_phase_90",
+      "criterion": "damage_interaction_e1",
+      "group": "phase_90",
+      "n_tests": 72,
+      "n_families": 8,
+      "life_factor_geomean": 0.204,
+      "sd_log_life_factor": 0.316,
+      "fraction_non_conservative": 0.986
+    },
+    {
+      "key": "damage_interaction_e1_phase_other",
+      "criterion": "damage_interaction_e1",
+      "group": "phase_other",
+      "n_tests": 24,
+      "n_families": 1,
+      "life_factor_geomean": 0.292,
+      "sd_log_life_factor": 0.235,
+      "fraction_non_conservative": 1.0
+    },
+    {
+      "key": "damage_interaction_e1_proportional",
+      "criterion": "damage_interaction_e1",
+      "group": "proportional",
+      "n_tests": 79,
+      "n_families": 8,
+      "life_factor_geomean": 0.418,
+      "sd_log_life_factor": 0.294,
+      "fraction_non_conservative": 0.899
+    },
+    {
+      "key": "damage_interaction_e2_frequency_shift",
+      "criterion": "damage_interaction_e2",
+      "group": "frequency_shift",
+      "n_tests": 45,
+      "n_families": 1,
+      "life_factor_geomean": 0.094,
+      "sd_log_life_factor": 0.235,
+      "fraction_non_conservative": 1.0
+    },
+    {
+      "key": "damage_interaction_e2_phase_90",
+      "criterion": "damage_interaction_e2",
+      "group": "phase_90",
+      "n_tests": 72,
+      "n_families": 8,
+      "life_factor_geomean": 0.164,
+      "sd_log_life_factor": 0.332,
+      "fraction_non_conservative": 1.0
+    },
+    {
+      "key": "damage_interaction_e2_phase_other",
+      "criterion": "damage_interaction_e2",
+      "group": "phase_other",
+      "n_tests": 24,
+      "n_families": 1,
+      "life_factor_geomean": 0.209,
+      "sd_log_life_factor": 0.234,
+      "fraction_non_conservative": 1.0
+    },
+    {
+      "key": "damage_interaction_e2_proportional",
+      "criterion": "damage_interaction_e2",
+      "group": "proportional",
+      "n_tests": 79,
+      "n_families": 8,
+      "life_factor_geomean": 0.338,
+      "sd_log_life_factor": 0.313,
+      "fraction_non_conservative": 0.924
+    },
+    {
+      "key": "findley_normalised_frequency_shift",
+      "criterion": "findley_normalised",
+      "group": "frequency_shift",
+      "n_tests": 45,
+      "n_families": 1,
+      "life_factor_geomean": 0.463,
+      "sd_log_life_factor": 0.257,
+      "fraction_non_conservative": 0.933
+    },
+    {
+      "key": "findley_normalised_phase_90",
+      "criterion": "findley_normalised",
+      "group": "phase_90",
+      "n_tests": 76,
+      "n_families": 9,
+      "life_factor_geomean": 0.809,
+      "sd_log_life_factor": 0.41,
+      "fraction_non_conservative": 0.632
+    },
+    {
+      "key": "findley_normalised_phase_other",
+      "criterion": "findley_normalised",
+      "group": "phase_other",
+      "n_tests": 24,
+      "n_families": 1,
+      "life_factor_geomean": 0.979,
+      "sd_log_life_factor": 0.254,
+      "fraction_non_conservative": 0.625
+    },
+    {
+      "key": "findley_normalised_proportional",
+      "criterion": "findley_normalised",
+      "group": "proportional",
+      "n_tests": 97,
+      "n_families": 10,
+      "life_factor_geomean": 1.501,
+      "sd_log_life_factor": 0.438,
+      "fraction_non_conservative": 0.361
+    },
+    {
+      "key": "findley_raw_frequency_shift",
+      "criterion": "findley_raw",
+      "group": "frequency_shift",
+      "n_tests": 45,
+      "n_families": 1,
+      "life_factor_geomean": 0.141,
+      "sd_log_life_factor": 0.257,
+      "fraction_non_conservative": 1.0
+    },
+    {
+      "key": "findley_raw_phase_90",
+      "criterion": "findley_raw",
+      "group": "phase_90",
+      "n_tests": 76,
+      "n_families": 9,
+      "life_factor_geomean": 0.245,
+      "sd_log_life_factor": 0.41,
+      "fraction_non_conservative": 0.882
+    },
+    {
+      "key": "findley_raw_phase_other",
+      "criterion": "findley_raw",
+      "group": "phase_other",
+      "n_tests": 24,
+      "n_families": 1,
+      "life_factor_geomean": 0.297,
+      "sd_log_life_factor": 0.254,
+      "fraction_non_conservative": 1.0
+    },
+    {
+      "key": "findley_raw_proportional",
+      "criterion": "findley_raw",
+      "group": "proportional",
+      "n_tests": 97,
+      "n_families": 10,
+      "life_factor_geomean": 0.455,
+      "sd_log_life_factor": 0.438,
+      "fraction_non_conservative": 0.804
+    },
+    {
+      "key": "principal_frequency_shift",
+      "criterion": "principal",
+      "group": "frequency_shift",
+      "n_tests": 45,
+      "n_families": 1,
+      "life_factor_geomean": 0.26,
+      "sd_log_life_factor": 0.257,
+      "fraction_non_conservative": 1.0
+    },
+    {
+      "key": "principal_phase_90",
+      "criterion": "principal",
+      "group": "phase_90",
+      "n_tests": 76,
+      "n_families": 9,
+      "life_factor_geomean": 0.498,
+      "sd_log_life_factor": 0.41,
+      "fraction_non_conservative": 0.776
+    },
+    {
+      "key": "principal_phase_other",
+      "criterion": "principal",
+      "group": "phase_other",
+      "n_tests": 24,
+      "n_families": 1,
+      "life_factor_geomean": 0.551,
+      "sd_log_life_factor": 0.254,
+      "fraction_non_conservative": 0.792
+    },
+    {
+      "key": "principal_proportional",
+      "criterion": "principal",
+      "group": "proportional",
+      "n_tests": 97,
+      "n_families": 10,
+      "life_factor_geomean": 0.961,
+      "sd_log_life_factor": 0.432,
+      "fraction_non_conservative": 0.577
+    },
+    {
+      "key": "von_mises_frequency_shift",
+      "criterion": "von_mises",
+      "group": "frequency_shift",
+      "n_tests": 45,
+      "n_families": 1,
+      "life_factor_geomean": 0.492,
+      "sd_log_life_factor": 0.257,
+      "fraction_non_conservative": 0.911
+    },
+    {
+      "key": "von_mises_phase_90",
+      "criterion": "von_mises",
+      "group": "phase_90",
+      "n_tests": 76,
+      "n_families": 9,
+      "life_factor_geomean": 0.844,
+      "sd_log_life_factor": 0.412,
+      "fraction_non_conservative": 0.632
+    },
+    {
+      "key": "von_mises_phase_other",
+      "criterion": "von_mises",
+      "group": "phase_other",
+      "n_tests": 24,
+      "n_families": 1,
+      "life_factor_geomean": 1.04,
+      "sd_log_life_factor": 0.254,
+      "fraction_non_conservative": 0.625
+    },
+    {
+      "key": "von_mises_proportional",
+      "criterion": "von_mises",
+      "group": "proportional",
+      "n_tests": 97,
+      "n_families": 10,
+      "life_factor_geomean": 1.558,
+      "sd_log_life_factor": 0.441,
+      "fraction_non_conservative": 0.351
+    }
+  ]
+}

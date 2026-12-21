@@ -1,3 +1,9 @@
+# SOURCE STATUS: UNSOURCED - digitised curve; originating document, edition and figure not recorded (git history before 2026-11-22 archived; no reader in the repository).
+# Quantity: LNG carrier lateral wind force coefficient Cyw, spherical (Moss) tanks.
+# Columns (no header row): heading_deg, coefficient (dimensionless); signs as digitised, not normalised.
+# Probable parent (not verified against the publication): OCIMF MEG3 (2008) Annex A Figure A18, gas carrier Cyw, spherical tank; see README.md for the comparison.
+# DEFECT: heading column is mis-calibrated. Stored 85-180 deg spans the full 0-180 deg curve; heading ~= 1.896*stored - 161.0 (RMS 0.007 vs A18). Do not use the stored angles.
+# Provenance notes: README.md in this folder (digitalmodel#4650).
 180, -0.012030075187971029
 175.18248175182484, -0.10375939849624166
 170.52554744525548, -0.23609022556391068

@@ -26,6 +26,20 @@ import pandas as pd
 _MM_PER_INCH = 25.4
 _SUPPORTED_UNITS = {"in", "inch", "inches", "mm", "millimeter", "millimeters"}
 
+# DataFrame ``attrs`` key recording where the axial row labels came from (#3851).
+# ``"generated"`` marks labels the parser created (NumPy array, CSV without an
+# index column); ``"supplied"`` marks a coordinate column read from the source.
+# Absent means a caller-built DataFrame, judged from its index alone.
+AXIAL_COORDINATES_ATTR = "ffs_axial_coordinates"
+GENERATED_COORDINATES = "generated"
+SUPPLIED_COORDINATES = "supplied"
+
+
+def is_default_unit_range(index: pd.Index) -> bool:
+    """True for ``RangeIndex(0, n, 1)``: indistinguishable from generated labels."""
+    return (isinstance(index, pd.RangeIndex) and index.start == 0
+            and index.step == 1)
+
 
 class GridParser:
     """Static helpers for normalising wall-thickness grid data."""
@@ -55,7 +69,10 @@ class GridParser:
             DataFrame of absolute wall thickness in inches.
 
         Raises:
-            ValueError: If df is empty, or input_units is not recognised.
+            ValueError: If df is empty, input_units is not recognised, the
+                any measured reading is infinite or negative (#3279 A03).  A zero reading is a
+                through-wall measurement and is retained.  NaN marks an
+                unmeasured cell; it is preserved, never treated as sound wall.
         """
         if df.empty:
             raise ValueError("Cannot parse an empty DataFrame.")
@@ -80,7 +97,64 @@ class GridParser:
         if drop_all_nan_rows:
             result = result.dropna(how="all")
 
+        # Carry the axial-coordinate origin through normalisation, so a
+        # generated label is never re-read as a supplied coordinate (#3851).
+        origin = df.attrs.get(AXIAL_COORDINATES_ATTR)
+        if origin is not None:
+            result.attrs[AXIAL_COORDINATES_ATTR] = origin
+
+        GridParser.validate_readings(result, require_measured=False)
         return result
+
+    @staticmethod
+    def axial_coordinate_origin(df: pd.DataFrame) -> Optional[str]:
+        """Return ``"generated"``, ``"supplied"`` or None (caller-built frame)."""
+        return df.attrs.get(AXIAL_COORDINATES_ATTR)
+
+    @staticmethod
+    def axial_labels_generated(df: pd.DataFrame) -> bool:
+        """True when the row labels carry no physical axial coordinate (#3851).
+
+        Labels the parser generated (NumPy array, YAML list, CSV without an
+        index column) are counts, not coordinates.  A caller-built frame with
+        a default ``RangeIndex(0, n, 1)`` is indistinguishable from them and
+        is treated the same way; a real 1 in pitch must be passed as
+        ``row_spacing_in=1.0``.  A supplied coordinate column is never
+        generated, whatever its values.
+        """
+        origin = df.attrs.get(AXIAL_COORDINATES_ATTR)
+        if origin == GENERATED_COORDINATES:
+            return True
+        return origin != SUPPLIED_COORDINATES and is_default_unit_range(df.index)
+
+    @staticmethod
+    def validate_readings(df: pd.DataFrame, *, require_measured: bool = True) -> int:
+        """Reject a grid whose measured readings are not finite and nonnegative.
+
+        NaN cells are unmeasured and are allowed (their count is reported by
+        :meth:`unmeasured_count`); infinite or negative readings, and (when
+        ``require_measured``) a grid without any measured cell, raise
+        ``ValueError`` (#3279 A03).  Zero is
+        a through-wall reading, not missing data.
+
+        Returns:
+            The number of measured (non-NaN) cells.
+        """
+        values = df.to_numpy(dtype=float)
+        measured = ~np.isnan(values)
+        if require_measured and not measured.any():
+            raise ValueError("The thickness grid has no measured cell.")
+        readings = values[measured]
+        if not np.isfinite(readings).all():
+            raise ValueError("Thickness grid readings must be finite; infinite values found.")
+        if (readings < 0).any():
+            raise ValueError("Thickness grid readings must be nonnegative; negative values found.")
+        return int(measured.sum())
+
+    @staticmethod
+    def unmeasured_count(df: pd.DataFrame) -> int:
+        """Number of NaN (unmeasured) cells in the grid."""
+        return int(np.isnan(df.to_numpy(dtype=float)).sum())
 
     @staticmethod
     def from_csv(
@@ -103,7 +177,9 @@ class GridParser:
             input_units: Passed to :meth:`from_dataframe`.
             skip_rows: Number of leading data rows to skip.
             skip_footer: Number of trailing data rows to skip.
-            index_col: Column to use as row labels, or None.
+            index_col: Column to use as row labels, or None.  A column is
+                recorded as supplied axial coordinates (inches); without one
+                the row labels are recorded as generated (#3851).
 
         Returns:
             Normalised DataFrame in inches.
@@ -116,6 +192,9 @@ class GridParser:
             "index_col": index_col,
         }
         df = pd.read_csv(source, **read_kwargs)
+        df.attrs[AXIAL_COORDINATES_ATTR] = (
+            GENERATED_COORDINATES if index_col is None else SUPPLIED_COORDINATES
+        )
         return GridParser.from_dataframe(
             df,
             data_correction_factor=data_correction_factor,
@@ -137,7 +216,8 @@ class GridParser:
             input_units: Passed to :meth:`from_dataframe`.
 
         Returns:
-            Normalised DataFrame in inches.
+            Normalised DataFrame in inches.  Its row labels are recorded as
+            generated: an array carries no axial coordinates (#3851).
 
         Raises:
             ValueError: If array is not 2-D.
@@ -148,6 +228,7 @@ class GridParser:
                 "Reshape the array before calling from_numpy()."
             )
         df = pd.DataFrame(array)
+        df.attrs[AXIAL_COORDINATES_ATTR] = GENERATED_COORDINATES
         return GridParser.from_dataframe(
             df,
             data_correction_factor=data_correction_factor,
@@ -170,5 +251,11 @@ class GridParser:
 
     @staticmethod
     def mean_thickness(df: pd.DataFrame) -> float:
-        """Return the area-averaged mean thickness over the grid (inches)."""
-        return float(df.mean(skipna=True).mean())
+        """Return the area-averaged mean over the measured cells (inches).
+
+        Each measured cell has equal weight; a mean of column means is biased
+        when columns hold unequal NaN counts (#3279 A04).
+        """
+        values = df.to_numpy(dtype=float)
+        measured = values[~np.isnan(values)]
+        return float(measured.mean()) if measured.size else float("nan")

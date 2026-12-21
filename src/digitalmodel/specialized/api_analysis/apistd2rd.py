@@ -16,8 +16,8 @@ from typing import Dict, Any, List, Optional, Union, Tuple
 import pandas as pd
 import numpy as np
 
-from digitalmodel.calculations.pipe_properties import calculate_geometric_properties
-from digitalmodel.calculations.stress_calculations import (
+from digitalmodel.subsea.pipeline.calculations.pipe_properties import calculate_geometric_properties
+from digitalmodel.subsea.pipeline.calculations.stress_calculations import (
     APISTD2RDCalculations,
     calculate_utilization,
     apply_temperature_derating

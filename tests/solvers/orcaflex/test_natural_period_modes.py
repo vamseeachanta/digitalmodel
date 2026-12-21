@@ -18,6 +18,14 @@ def periods(stiffness, band=None):
     return analyzer.calculate_natural_periods(frequency_range=band)
 
 
+def test_added_surge_stiffness_moves_mode_into_long_period_band():
+    """Seed 36 proxy. Quadrupling stiffness halves the free period at fixed mass."""
+    stiffness = np.diag([1000 * (2 * np.pi / 120) ** 2, 10, 20, 30, 40, 50])
+    assert periods(stiffness).surge == pytest.approx(120)
+    stiffness[0, 0] *= 4
+    assert periods(stiffness, band=(1 / 65, 1 / 55)).surge == pytest.approx(60)
+
+
 @pytest.mark.parametrize("direction", [(1, 2, 3, 0, 0, 0), (1, 2, 3, 4, 5, 6)])
 def test_rank_one_stiffness_has_five_neutral_modes(direction):
     result = periods(1000.0 * np.outer(direction, direction))

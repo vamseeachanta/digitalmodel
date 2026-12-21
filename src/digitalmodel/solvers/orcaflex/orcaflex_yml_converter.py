@@ -6,10 +6,13 @@ from pathlib import Path
 # Import guard: never terminate the host process at import time (matches
 # the convention of sibling orcaflex modules, e.g. orcaflex_utilities.py).
 # Availability is checked in convert_to_yml()/main() instead.
-try:
-    import OrcFxAPI
-except ImportError:
-    OrcFxAPI = None
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
+
+OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
 
 
 def convert_to_yml(input_path: str) -> bool:

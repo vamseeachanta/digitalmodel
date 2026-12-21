@@ -492,6 +492,18 @@ class RiserLine(BaseModel):
             )
         return self
 
+    @model_validator(mode="after")
+    def validate_clump_attachments_within_line(self) -> "RiserLine":
+        """The last clump must lie on the line (arc length from End A)."""
+        clumps = self.clump_attachments
+        total = self.get_total_length()
+        if clumps is not None and clumps.end_arc_length > total + 1e-9:
+            raise ValueError(
+                f"Line '{self.name}' clump_attachments end at {clumps.end_arc_length} m, "
+                f"beyond the line length {total} m"
+            )
+        return self
+
     def get_total_length(self) -> float:
         """Calculate total line length from sections."""
         return sum(s.length for s in self.sections)

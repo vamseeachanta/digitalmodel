@@ -189,14 +189,27 @@ def test_study_reproduction_rows_and_verdicts():
     assert colours == {"1": "green", "2": "green", "3": "red", "4": "green"}
 
 
-def test_study_benchmarks_grade_eq35_against_sharp_and_rounded_barges():
+def test_gu_day_waterline_prediction_uses_whole_model_span_and_inertia():
+    waterline = {r["amp"]: r["zeta_pct"] for r in _study().literature()["gu_day2015"]
+                 if r["OG"] == 0.0}
+    assert waterline == pytest.approx({10: 8.59, 15: 12.88}, abs=0.01)
+
+
+def test_rounded_bilge_residual_stays_unallocated_in_report():
+    report = (rb.REPO_ROOT / "docs/domains/hydrodynamics/roll-damping/"
+              "roll-damping-generic-review-r5.md").read_text(encoding="utf-8")
+    finding = next(line for line in report.splitlines() if line.startswith("- **Rounded bilge (Kim"))
+    assert "0.06" in finding and "unallocated" in finding
+    assert "eddy-model error" in finding and "skin friction" in finding
+
+
+def test_study_benchmarks_grade_only_amplitude_matched_predictions():
     mod = _study()
     rows = mod.grade_benchmarks(mod.literature())
     gu = {r["case"]: r for r in rows if r["case"].startswith("Gu and Day")}
-    graded = [r for r in gu.values() if r["graded"]]
-    assert len(graded) == 1 and "15 deg, OG 0.0" in graded[0]["case"]
-    assert graded[0]["colour"] == "amber"  # +35 % above the measured total at the release amplitude
-    assert all(r["colour"] == "bracket" for r in gu.values() if not r["graded"])
+    assert len(gu) == 4
+    assert all(not r["graded"] and r["colour"] == "not graded" for r in gu.values())
+    assert all("deviation_pct" not in r and "decay" in r["reason"] for r in gu.values())
     kim_eq35 = [r for r in rows if r["case"].startswith("Kim") and "35" in r["method"]]
     assert all(r["colour"] == "red" for r in kim_eq35)
 
@@ -482,7 +495,7 @@ def test_public_data_reproduction_scope(monkeypatch, tmp_path):
 
     With no wiki clone reachable, the Chakrabarti (2001) reproduction grades
     8 of its 12 items (the four Fig. 4 container-ship items need the private
-    Q6 table) and every literature benchmark is graded; the illustrative hull
+    Q6 table) and six amplitude-matched Kim benchmark rows; the illustrative hull
     studies fail closed because their citations need private source metadata.
     """
     from digitalmodel.citations.schema import CitationResolutionError
@@ -494,7 +507,8 @@ def test_public_data_reproduction_scope(monkeypatch, tmp_path):
     assert (len(verdicts), len(not_graded)) == (12, 4)
     assert all("container-ship" in v["item"] for v in not_graded)
     benchmarks = mod.grade_benchmarks(mod.literature())
-    assert benchmarks and all(v["colour"] != "not graded" for v in benchmarks)
+    assert len(benchmarks) == 10
+    assert sum(v["graded"] for v in benchmarks) == 6
     with pytest.raises(CitationResolutionError):
         mod.illustrative(None)
 

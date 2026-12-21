@@ -64,7 +64,7 @@
 - Sec.[3.3.5]: explanatory text added for mean design current density
 - Sec.[3.3.11]: new guidance note for Al design current density
 - Sec.[3.3.12]: terminology change for concrete reinforcement current drain
-- Sec.[3.4.6]: NEW coating Category II — thin-film anti-friction type (PTFE coatings); four categories I–IV now defined
+- Sec.[3.4.6] defines the four paint coating categories I–IV.
 - Sec.[3.7.1]: seawater resistivity clarified — based on anode location conditions
 - Sec.[3.7.2]: guidance note added
 - Sec.[3.8.2]: anode utilization factor guidance note added
@@ -75,7 +75,16 @@
 - Sec.7: NEW section on Inspection, Maintenance, and Retrofitting
 - Reference electrodes: only Ag/AgCl type now listed; mercury-based electrodes removed
 - Coating breakdown formula: f_c = a + bt (linear); f_ci = a; f_cm = a + b·t_f/2; f_cf = a + b·t_f
-- B401 2021 formula notation: four coating categories I (bare/no coating), II (PTFE thin-film), III (standard paint systems), IV (high-performance)
+
+Table 8-4 gives the initial breakdown factor for each paint category; the category definitions are in [3.4.6] and are not transcribed here. The separate `bare` selection uses the full exposed steel area. [May 2021 Table 8-4 transcription](../../../tests/fixtures/test_vectors/cathodic_protection/datasets/dnv-rp-b401/2021-05/dnv-rp-b401-2021-05-table-8-4.csv)
+
+| Selection | Surface | Initial breakdown factor (f_ci) |
+|-----------|---------|--------------------------------:|
+| I | Paint coating | 0.10 |
+| II | Paint coating | 0.05 |
+| III | Paint coating | 0.02 |
+| IV | Paint coating | 0.02 |
+| bare | Bare steel | 1.00 |
 
 ### 2.2 DNV-RP-F103 Evolution
 
@@ -304,7 +313,7 @@ Evidence confidence is independent of target-standard verification and model qua
 No automatic gate release follows a confirmed observation. Licensed editions, extraction
 rights, applicability and engineering-owner qualification remain required.
 
-Evidence review: [Cathodic-protection criteria evidence crosswalk](wikis/engineering-standards/wiki/standards/cathodic-protection-criteria-evidence.md).
+Evidence review: Cathodic-protection criteria evidence crosswalk (`wikis/engineering-standards/wiki/standards/cathodic-protection-criteria-evidence.md` in the separate standards wiki).
 Class `none` means the crosswalk did not independently verify the original attribution;
 it does not erase the original literature source. Page-unverified locators are explicit gaps.
 

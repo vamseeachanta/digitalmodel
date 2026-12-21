@@ -1,0 +1,12 @@
+[
+  {
+    "change": "Initial module report added to expose the input, method and answer chain of the casing ratings and production-casing design checks, with two open findings (triaxial load case and isotropic VME envelope root selection) recorded and reproduced; no source change.",
+    "date": "2026-12-19",
+    "revision": "A"
+  },
+  {
+    "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
+    "date": "2026-12-20",
+    "revision": "B"
+  }
+]

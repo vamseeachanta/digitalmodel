@@ -1,17 +1,10 @@
 # signal_analysis
 
-> Part of `digitalmodel.signal_processing`
+> `digitalmodel.signal_processing.signal_analysis`
 
-## Overview
+Signal Analysis Module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.signal_processing.signal_analysis import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/signal_processing/signal_analysis](../../../../src/digitalmodel/signal_processing/signal_analysis/)
+- [Package README](../../../../src/digitalmodel/signal_processing/signal_analysis/README.md)
+- [Knowledge pack](../../../../src/digitalmodel/signal_processing/signal_analysis/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/signal_processing/signal_analysis](../../../../tests/signal_processing/signal_analysis/)

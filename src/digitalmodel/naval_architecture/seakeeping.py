@@ -15,10 +15,16 @@ References:
 import math
 import warnings
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
+
+from ._checks import finite, non_negative, positive
+from .effective_rotational_inertia import EffectiveRotationalInertiaResult
+from .gyradius import SHIP_RATIOS, CentroidalGyradiusResult
+
+RotationalInertia = CentroidalGyradiusResult | EffectiveRotationalInertiaResult
 
 # One-shot guard so standalone mode warns once, not per call (mirrors the
 # DNV-OS-E301 mooring pilot's degradation behavior).
@@ -29,41 +35,62 @@ G = 9.81  # m/s²
 RHO_SW = 1025.0  # kg/m³
 
 
+def _rotational_period(
+    mode: Literal["roll", "pitch"],
+    gm_m: float,
+    span_m: float,
+    radius_m: float | None,
+    inertia: RotationalInertia | None,
+) -> float:
+    """Use one source of centroidal inertia for the requested uncoupled mode."""
+    roll = mode == "roll"
+    name = "kxx_m" if roll else "kyy_m"
+    if isinstance(gm_m, bool) or not math.isfinite(gm_m) or gm_m <= 0:
+        raise ValueError(f"{mode} GM must be finite and positive")
+    if inertia is not None:
+        if radius_m is not None:
+            raise ValueError(f"supply either {name} or inertia")
+        if isinstance(inertia, EffectiveRotationalInertiaResult):
+            radius_m = inertia.effective_roll_m if roll else inertia.effective_pitch_m
+        elif isinstance(inertia, CentroidalGyradiusResult):
+            radius_m = inertia.roll if roll else inertia.pitch
+        else:
+            raise TypeError("inertia must be a centroidal or effective inertia result")
+    elif radius_m is None:
+        # Legacy pitch calls supply waterline length in place of Lpp.
+        ratio = SHIP_RATIOS.kxx_over_beam if roll else SHIP_RATIOS.kyy_over_lpp
+        radius_m = ratio * span_m
+    if isinstance(radius_m, bool) or not math.isfinite(radius_m) or radius_m <= 0:
+        raise ValueError(f"{name} must be finite and positive")
+    return 2 * math.pi * radius_m / math.sqrt(G * gm_m)
+
+
 def natural_roll_period(
     beam_m: float,
     gm_m: float,
     c_roll: float = 0.80,
     *,
     kxx_m: Optional[float] = None,
+    inertia: RotationalInertia | None = None,
 ) -> float:
     """Natural roll period (seconds).
 
     T_roll = 2 * pi * k_xx / sqrt(g * GM)
-    where k_xx ≈ C * B (roll radius of gyration)
-    C ≈ 0.35-0.45 for cargo ships, 0.40-0.45 for tankers
+    With neither inertia nor kxx_m, retain the 0.40 * beam estimate.
+    Basis: g = 9.81 m/s2 (module constant G), not 9.80665; T is 0.0171 % shorter.
 
     Args:
         beam_m: ship beam in meters
         gm_m: metacentric height GM in meters
-        c_roll: roll gyration coefficient (k_xx/B), default 0.80
-            Note: c_roll includes the 2*pi factor for simplicity
-            Retained for compatibility; the legacy estimate ignores this value.
+        c_roll: retained for compatibility and ignored.
         kxx_m: finite positive rigid-body radius in meters about the
-            centroidal longitudinal axis. None retains the 0.40 * beam estimate.
-            Booleans are rejected. Added hydrodynamic inertia is not included.
-
-    For a result from ``gyradius_from_point_masses``, use
-    ``natural_roll_period(beam_m, gm_m, kxx_m=result.roll)``.
+            centroidal longitudinal axis. Exclusive with inertia.
+        inertia: rigid centroidal result, or an explicit effective result
+            to include A44 at the supplied frequency (DNV-RP-C205, 2010,
+            7.1.3.6). This holds the added moment fixed.
     """
-    if gm_m <= 0:
-        raise ValueError("GM must be positive for stable vessel")
-    if kxx_m is None:
-        k_xx = 0.40 * beam_m  # typical gyration radius
-    else:
-        if isinstance(kxx_m, bool) or not math.isfinite(kxx_m) or kxx_m <= 0:
-            raise ValueError("kxx_m must be finite and positive")
-        k_xx = kxx_m
-    return 2 * math.pi * k_xx / math.sqrt(G * gm_m)
+    finite(c_roll=c_roll)
+    return _rotational_period("roll", gm_m, beam_m, kxx_m, inertia)
 
 
 def natural_heave_period(
@@ -73,7 +100,11 @@ def natural_heave_period(
     """Natural heave period (seconds).
 
     T_heave = 2 * pi * sqrt(m / (rho * g * Awp))
+    Basis: rho = 1025 kg/m3 and g = 9.81 m/s2 (module constants); no added mass.
     """
+    positive(
+        displacement_tonnes=displacement_tonnes, waterplane_area_m2=waterplane_area_m2
+    )
     mass_kg = displacement_tonnes * 1000.0
     stiffness = RHO_SW * G * waterplane_area_m2
     return 2 * math.pi * math.sqrt(mass_kg / stiffness)
@@ -127,32 +158,26 @@ def natural_pitch_period(
     displacement_tonnes: float,
     *,
     kyy_m: Optional[float] = None,
+    inertia: RotationalInertia | None = None,
 ) -> float:
     """Natural pitch period (seconds).
 
     T_pitch = 2 * pi * k_yy / sqrt(g * GML)
-    where k_yy ≈ 0.25 * L (pitch radius of gyration)
+    With neither inertia nor kyy_m, retain the 0.25 * LWL estimate.
+    Basis: g = 9.81 m/s2 (module constant G), not 9.80665; T is 0.0171 % shorter.
 
     Args:
         lwl_m: waterline length in meters, used for the legacy radius estimate.
         gml_m: longitudinal metacentric height in meters.
         displacement_tonnes: retained for compatibility; unused by this equation.
         kyy_m: finite positive rigid-body radius in meters about the
-            centroidal transverse axis. None retains the 0.25 * length estimate.
-            Booleans are rejected. Added hydrodynamic inertia is not included.
-
-    For a result from ``gyradius_from_point_masses``, use
-    ``natural_pitch_period(lwl_m, gml_m, displacement_tonnes, kyy_m=result.pitch)``.
+            centroidal transverse axis. Exclusive with inertia.
+        inertia: rigid centroidal result, or an explicit effective result
+            to include A55 at the supplied frequency (DNV-RP-C205, 2010,
+            7.1.3.6). This holds the added moment fixed.
     """
-    if gml_m <= 0:
-        raise ValueError("Longitudinal GM must be positive")
-    if kyy_m is None:
-        k_yy = 0.25 * lwl_m
-    else:
-        if isinstance(kyy_m, bool) or not math.isfinite(kyy_m) or kyy_m <= 0:
-            raise ValueError("kyy_m must be finite and positive")
-        k_yy = kyy_m
-    return 2 * math.pi * k_yy / math.sqrt(G * gml_m)
+    finite(displacement_tonnes=displacement_tonnes)
+    return _rotational_period("pitch", gml_m, lwl_m, kyy_m, inertia)
 
 
 def encounter_frequency(
@@ -169,6 +194,8 @@ def encounter_frequency(
         speed_ms: ship speed (m/s)
         heading_deg: heading angle (0=following, 180=head seas)
     """
+    non_negative(wave_freq_rad=wave_freq_rad)
+    finite(speed_ms=speed_ms, heading_deg=heading_deg)
     mu_rad = math.radians(heading_deg)
     return wave_freq_rad - (wave_freq_rad**2 / G) * speed_ms * math.cos(
         mu_rad
@@ -186,11 +213,14 @@ def simple_heave_rao(
     where r = omega / omega_n
 
     Raises:
-        ValueError: The response is unbounded at undamped resonance.
+        ValueError: The response is unbounded at undamped resonance, or a
+            frequency or the damping ratio is nonfinite or out of range.
 
     The default damping ratio is a legacy assumption, not a qualified hull
     property. Supply the damping ratio for the system being evaluated.
     """
+    positive(natural_freq_rad=natural_freq_rad)
+    non_negative(wave_freq_rad=wave_freq_rad, damping_ratio=damping_ratio)
     r = wave_freq_rad / natural_freq_rad
     # Mechanics Map, 2021 online edition, section 15.5, magnification-factor
     # equation and Figure 2 (Viscous Damped Harmonic Forced Vibrations):
@@ -213,6 +243,8 @@ def motion_sickness_incidence(
     MSI ≈ min(100, K * a_rms * sqrt(t))
     where K ≈ 120 for bridge location
     """
+    non_negative(vertical_accel_rms_g=vertical_accel_rms_g)
+    positive(exposure_hours=exposure_hours)
     k = 120.0
     msi = k * vertical_accel_rms_g * math.sqrt(exposure_hours)
     return min(100.0, msi)
@@ -230,6 +262,15 @@ def significant_motion(
     """
     if len(rao_values) != len(wave_spectrum_values):
         raise ValueError("RAO and spectrum arrays must have same length")
+    # NB-14: empty data or a zero step would report zero motion demand.
+    if len(rao_values) == 0:
+        raise ValueError("RAO and spectrum arrays must not be empty")
+    if not (math.isfinite(freq_step_rad) and freq_step_rad > 0):
+        raise ValueError("freq_step_rad must be finite and > 0")
+    if not all(math.isfinite(r) for r in rao_values):
+        raise ValueError("rao_values must be finite")
+    if not all(math.isfinite(v) and v >= 0 for v in wave_spectrum_values):
+        raise ValueError("wave_spectrum_values must be finite and >= 0")
 
     m0 = sum(
         rao**2 * s_w * freq_step_rad

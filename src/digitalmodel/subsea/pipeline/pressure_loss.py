@@ -124,6 +124,11 @@ class Pressureloss:
 
         fr = fr * 0.1589873 / 60
         U = fr / ia
+        # The flow regime is chosen on the full Reynolds number (#5414). The retained
+        # worksheet numbers below keep their rounding: U to 0.01 m/s and Re to 0.01.
+        # Before, the Re > 3000 choice used that rounded Re, so a flow just above 3000
+        # could take the laminar branch.
+        reynolds_full = float(U) * de * id / v
         U = round(float(U), 2)
         reynolds_number = (U * de * id) / v
         reynolds_number = round(float(reynolds_number), 2)
@@ -146,7 +151,8 @@ class Pressureloss:
         friction_factor_turbulent = simplified_expression.evalf()
         friction_factor_turbulent = round(float(friction_factor_turbulent), 3)
 
-        if reynolds_number > 3000:
+        turbulent = reynolds_full > 3000
+        if turbulent:
             friction_loss = friction_factor_turbulent * dm / id * U**2 / 2 / ac
             friction_loss = round(float(friction_loss), 2)
 
@@ -165,6 +171,7 @@ class Pressureloss:
             "flow_rate": round(fr, 3),
             "U": U,
             "reynolds_number": reynolds_number,
+            "flow_regime": "turbulent" if turbulent else "laminar",
             "friction_loss": friction_loss,
             "friction_factor_laminar": friction_factor_laminar,
             "friction_factor_turbulent": friction_factor_turbulent,

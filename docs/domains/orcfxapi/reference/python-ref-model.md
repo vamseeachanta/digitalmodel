@@ -1,8 +1,8 @@
-# Python reference: Model
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
 
-[dummy link for benefit of anchor linked from external source](#threadCount)[dummy link for benefit of anchor linked from external source](#correctExternalFileReferencesHandler)
+# Python reference: Model
+
+[dummy link for benefit of anchor linked from external source](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Model.htm#threadCount)[dummy link for benefit of anchor linked from external source](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Model.htm#correctExternalFileReferencesHandler)
 
 The class Model is the Python interface representation of an OrcaFlex model.
 
@@ -82,7 +82,7 @@ A boolean property that indicates whether the model uses frequency domain dynami
 
 A boolean property that indicates whether the model uses time domain dynamics.
 
-[suppress check for dead internal links, OrcaFlex help file links to this target](#canResumeSimulation)
+[suppress check for dead internal links, OrcaFlex help file links to this target](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Model.htm#canResumeSimulation)
 
 ### canResumeSimulation
 
@@ -193,14 +193,14 @@ AttachToThread()
 
 DetachFromThread()
 
-Models have [affinity to a particular thread](Multithreading.htm). That is, all calls to functions which operate on a particular model, or objects within that model, must be made from the same thread. When a model is created it has affinity to the thread in which it is created. A model can be assigned affinity to a different thread by taking the following steps:
+Models have [affinity to a particular thread](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Multithreading.htm). That is, all calls to functions which operate on a particular model, or objects within that model, must be made from the same thread. When a model is created it has affinity to the thread in which it is created. A model can be assigned affinity to a different thread by taking the following steps:
 
 1. Call `DetachFromThread` from the thread to which the model currently has affinity.
 2. Call `AttachToThread` from a different thread, after which the model will have affinity to this thread.
 
 ### CreateObject
 
-The `CreateObject` method creates a new model object and returns either an `OrcaFlexObject` or one of its [subclasses](Pythonreference,OrcaFlexObject.htm), according to the object type requested. This method calls `C_CreateObject`.
+The `CreateObject` method creates a new model object and returns either an `OrcaFlexObject` or one of its [subclasses](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,OrcaFlexObject.htm), according to the object type requested. This method calls `C_CreateObject`.
 
 CreateObject(type, name=None)
 
@@ -378,7 +378,7 @@ This function extends a simulation by adding a new stage with a duration of `tim
 
 PauseSimulation()
 
-Pauses a running simulation, this method should be called from within a [dynamics progress handler](#ProgressHandlers). See `C_PauseSimulation`.
+Pauses a running simulation, this method should be called from within a [dynamics progress handler](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Model.htm#ProgressHandlers). See `C_PauseSimulation`.
 
 ### ProcessBatchScript
 
@@ -390,7 +390,7 @@ ProcessBatchScript(filename, True, autoSaveFileName="AutoSaved.sim") # Run batch
 
 ProcessBatchScript(filename, True, 10, "AutoSaved.sim") # Run batch script with auto saving at 10 minute intervals.
 
-This function runs an OrcaFlex batch script file, `filename`. The autosave parameters are optional, see `RunSimulation()`. Callbacks will be made to the following [progess handlers](#ProgressHandlers) if they are defined: `batchProgressHandler`, `staticsProgressHandler` and `dynamicsProgressHandler`. See the documentation for the C API function `C_ProcessBatchScript`.
+This function runs an OrcaFlex batch script file, `filename`. The autosave parameters are optional, see `RunSimulation()`. Callbacks will be made to the following [progess handlers](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Model.htm#ProgressHandlers) if they are defined: `batchProgressHandler`, `staticsProgressHandler` and `dynamicsProgressHandler`. See the documentation for the C API function `C_ProcessBatchScript`.
 
 ### InvokeLineSetupWizard
 
@@ -526,7 +526,7 @@ Saves the references report spreadsheet, returning it as a `bytearray` object. T
 
 SampleTimes(period=None)
 
-Returns an array of the sample times falling within the specified period, where `period` is a [Period](Pythonreference,Period.htm) object. If `period` is omitted then the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm). If a `progressHandler` has been set, it will be called during this operation.
+Returns an array of the sample times falling within the specified period, where `period` is a [Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm) object. If `period` is omitted then the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm). If a `progressHandler` has been set, it will be called during this operation.
 
 If the model uses either the implicit or explicit time domain dynamics solution methods, this function returns the sample times that fall within the simulation period defined by `period`. It is implemented with calls to the C API functions `C_GetNumOfSamples` and `C_GetSampleTimes`.
 
@@ -544,7 +544,7 @@ SampleTimesCollated(period=None, restartModels=None)
 
 Returns an array of the sample times falling within the specified period, collated for the specified restart models. If a `progressHandler` has been set, it will be called during this operation.
 
-If `period` is omitted then all sample times are returned. For a [specified period](Pythonreference,Period.htm), a value of `OrcinaDefaultReal()` for `FromTime` or `ToTime` means the first sample of the first model or the last sample of the last model, respectively.
+If `period` is omitted then all sample times are returned. For a [specified period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm), a value of `OrcinaDefaultReal()` for `FromTime` or `ToTime` means the first sample of the first model or the last sample of the last model, respectively.
 
 The `restartModels` argument is an iterable of integer indices specifying which models are to be included. You can use `restartFileNames` to obtain the file names of the models in the restart chain, and also the length of the restart chain. If `restartModels` is omitted, then all models in the restart chain are included.
 

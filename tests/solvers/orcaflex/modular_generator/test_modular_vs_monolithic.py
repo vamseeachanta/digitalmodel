@@ -6,11 +6,19 @@ on the modular model, loads pre-computed monolithic results from .sim files,
 and compares within tolerances.
 
 The 24in monolithic model (6 fine-mesh sections, 4900m) requires >30 min for
-CalculateStatics() — too expensive for in-test computation. Instead, we load
-pre-computed .sim files. If no .sim exists, monolithic tests skip gracefully.
+CalculateStatics(), so its loaded-case results come from a pre-computed .sim
+file; without that file those tests skip. The exception is the no-load
+fixture ``monolithic_noload_model``: without ``statics_noload.sim`` it
+recomputes statics of the monolithic model from its YAML with the environment
+zeroed. The >30 min figure is for the loaded case; the no-load run time is not
+recorded.
 
-All tests are gated by OrcFxAPI availability and skip gracefully when the
-solver is not installed.
+Other fixtures do run CalculateStatics() in the test session: on the modular
+24in model, on the QA model and on the small library models (A01 riser, A01
+lazy wave, C09 fenders, D02 pull-in). Every test that uses them carries
+``pytest.mark.solver``, so a plain ``pytest`` deselects them (tests/conftest.py)
+and ``pytest -m solver`` on a licensed host runs them. Without OrcFxAPI they
+skip (#5278).
 """
 
 from __future__ import annotations
@@ -701,8 +709,8 @@ def monolithic_model():
     """Load monolithic baseline from pre-computed .sim file.
 
     The 24in monolithic model (6 fine-mesh sections over 4900m) takes
-    >30 min for CalculateStatics() — too expensive for in-test use.
-    Requires a pre-computed statics.sim generated offline.
+    >30 min for CalculateStatics(), so this fixture never solves it: it
+    requires a pre-computed statics.sim generated offline and skips without one.
     """
     if not ORCAFLEX_AVAILABLE:
         pytest.skip("OrcFxAPI not available")

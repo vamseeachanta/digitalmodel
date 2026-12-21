@@ -8,6 +8,7 @@ import logging
 from datetime import datetime
 
 from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.common.limits import within_limit
 
 from .models import FenderData, FenderForceData, FenderMetrics
 from .exceptions import DataParsingError, FenderAnalysisError
@@ -117,8 +118,11 @@ class FenderForcesAnalyzer:
                 utilization_rates[fender.fender_id] = (fender.max_force / capacity) * 100
                 design_margin[fender.fender_id] = 100 - utilization_rates[fender.fender_id]
             else:
-                utilization_rates[fender.fender_id] = 0
-                design_margin[fender.fender_id] = 100
+                # #4952: no capacity means the utilisation is not established;
+                # 0 % utilisation and 100 % margin read as an unloaded fender.
+                utilization_rates[fender.fender_id] = float('nan')
+                design_margin[fender.fender_id] = float('nan')
+        unrated_fenders = [fid for fid, util in utilization_rates.items() if np.isnan(util)]
         
         # Identify critical and overloaded fenders
         critical_fenders = [
@@ -128,7 +132,7 @@ class FenderForcesAnalyzer:
         
         overloaded_fenders = [
             fid for fid, util in utilization_rates.items()
-            if util >= self.critical_utilization * 100
+            if within_limit(self.critical_utilization * 100, util)
         ]
         
         # Calculate load sharing
@@ -157,12 +161,26 @@ class FenderForcesAnalyzer:
             force_distribution_stats=force_distribution_stats,
             overloaded_fenders=overloaded_fenders,
             design_margin=design_margin,
-            recommendations=self._generate_recommendations(utilization_rates, load_sharing)
+            recommendations=self._generate_recommendations(
+                utilization_rates, load_sharing, unrated_fenders
+            ),
+            unrated_fenders=unrated_fenders,
         )
     
-    def _generate_recommendations(self, utilization: Dict[str, float], load_sharing: Dict[str, float]) -> List[str]:
+    def _generate_recommendations(
+        self,
+        utilization: Dict[str, float],
+        load_sharing: Dict[str, float],
+        unrated_fenders: List[str] = (),
+    ) -> List[str]:
         """Generate recommendations based on fender analysis."""
         recommendations = []
+
+        if unrated_fenders:
+            recommendations.append(
+                f"Utilisation of fenders {', '.join(unrated_fenders)} is not established: "
+                "no design capacity supplied"
+            )
         
         # Check for overutilized fenders
         high_util = [fid for fid, util in utilization.items() if util > 80]

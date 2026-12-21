@@ -2,16 +2,13 @@ schema_version: 1
 document: docs/research/mooring-industry-practice.md
 issue: 1807
 source_of_entries: research note on the issue
-checked: '2026-10-11'
+checked: '2026-12-17'
 companion_file: mooring-industry-practice.sources.yaml
 # L identifiers are assigned by this transcription, in note bullet order.
 located_not_read:
 - id: L1
-  text: 'UK HSE research reports RR444 (2006) and RR1090 to RR1098 (2017) on floating-production mooring integrity:
-    index pages returned "not found" (https://www.hse.gov.uk/research/rrhtm/rr1090.htm). Titles seen in search summaries
-    only.'
-  urls:
-  - https://www.hse.gov.uk/research/rrhtm/rr1090.htm
+  text: HSE full reports RR444 and RR1090–RR1098. The index and Phase 2 summary are covered separately [M65][M66].
+  urls: []
   status: located_not_read
 - id: L2
   text: 'DNV report 2022-1060 for the Norwegian regulator (PDF, 7.4 MB): https://www.havtil.no/contentassets/a55d5b8c269b4d7e9dc164b781ef2022/2022_1060-rapport-usability-and-suitability-of-high-strength-mooring-chains-rev.-1-signed.pdf'
@@ -52,22 +49,16 @@ located_not_read:
   urls: []
   status: located_not_read
 - id: L9
-  text: 'Industry drilling-contractor safety alert 24-3 (2024) on a moored semi-submersible losing lines in a storm;
-    US regulator accident report on a parted line (2021) and review of a tension-loss event (2023); US safety alerts
-    259 and 296: PDFs not readable; details in search summaries only.'
+  text: Industry drilling-contractor safety alert 24-3 (2024) on a moored semi-submersible losing lines in a storm and US safety alerts 259 and 296.
   urls: []
   status: located_not_read
-  as_written_in_document: 'Industry drilling-contractor safety alert 24-3 (2024) on a moored semi-submersible
-    losing lines in a storm; United States regulator accident report on a parted line (2021) and review of a
-    tension-loss event (2023); United States safety alerts 259 and 296: PDFs not readable; details in search
-    summaries only.'
+  as_written_in_document: Industry drilling-contractor safety alert 24-3 (2024) on a moored semi-submersible losing lines in a storm and United States safety alerts 259 and 296.
 - id: L10
   text: 'Australian regulator information paper on mooring integrity: timed out.'
   urls: []
   status: located_not_read
 - id: L11
-  text: Chain maker's product catalogue PDF; stockist's strength, weight and mechanical-property tables (PDF/images);
-    anchor manual and brochure (behind a request form); steel-wire rope mooring pages ("not found").
+  text: Vryhof anchor manual and brochure behind a request form.
   urls: []
   status: located_not_read
 - id: L12
@@ -210,35 +201,41 @@ gap_analysis:
   basis_source_ids:
   - M26
   - M29
+  - M68
   - M33
 - area: Line dynamics for extreme and fatigue tension
-  verdict: Open methods adequate with care; cross-check needed
+  verdict: Cross-check dynamic tension predictions
   basis_source_ids:
+  - M25
   - M45
 - area: Component properties (break load, stiffness, fatigue curves, anchor capacity)
-  verdict: Proprietary data unavoidable for final design
+  verdict: Obtain certified component data
   basis_source_ids:
+  - M51
+  - M52
+  - M54
   - M13
 - area: Code-compliant design reports for class approval
-  verdict: Licensed tools and paid standards largely unavoidable
+  verdict: Confirm the approval basis
   basis_source_ids: []
 - area: 'Integrity: detection of line failure and tension estimation from motion data'
-  verdict: Differentiated offering plausible
+  verdict: Validate detection performance
   basis_source_ids:
   - M3
   - M37
   - M40
   - M42
 - area: Second opinion / independent verification of mooring analyses
-  verdict: Differentiated offering plausible
+  verdict: Check assumptions independently
   basis_source_ids:
   - M45
   - M32
 - area: High-strength chain material assessment (hydrogen embrittlement)
-  verdict: Not an analysis-led niche
+  verdict: Include metallurgical testing
   basis_source_ids:
   - M1
+  - M67
 counts:
-  sources_read: 47
-  located_not_read_documents: about 27 documents
+  sources_read: 67
+  conference_papers: 8
   located_not_read_groups: 16

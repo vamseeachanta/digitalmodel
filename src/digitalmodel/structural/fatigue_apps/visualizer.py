@@ -15,6 +15,11 @@ from typing import Dict, List, Optional, Tuple, Any
 import json
 import logging
 
+from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
+    FatigueDamageCalculator,
+    SNCurveParameters,
+)
+
 # Set style for professional plots
 plt.style.use('seaborn-v0_8-darkgrid')
 sns.set_palette("husl")
@@ -53,50 +58,35 @@ class FatigueVisualizer:
         Returns:
             Matplotlib figure object
         """
-        fig, ax = plt.subplots(figsize=self.fig_size)
-        
         # Generate S-N curve
         stress_values = np.logspace(1, 3, 100)  # 10 to 1000 MPa
         
-        # Calculate cycles to failure
-        if 'threshold' in sn_curve_params and sn_curve_params['threshold']:
-            # Bi-linear S-N curve
-            cycles = []
-            for s in stress_values:
-                if s <= sn_curve_params['threshold']:
-                    n = 10**sn_curve_params['log_a2'] * (s ** -sn_curve_params['m2'])
-                else:
-                    n = 10**sn_curve_params['log_a1'] * (s ** -sn_curve_params['m1'])
-                cycles.append(n)
-            cycles = np.array(cycles)
-        else:
-            # Single slope S-N curve
-            cycles = 10**sn_curve_params['log_a1'] * (stress_values ** -sn_curve_params['m1'])
+        curve = SNCurveParameters(
+            name=sn_curve_params.get('name', 'S-N Curve'),
+            log_a1=sn_curve_params['log_a1'], m1=sn_curve_params['m1'],
+            log_a2=sn_curve_params.get('log_a2'), m2=sn_curve_params.get('m2'),
+            threshold=sn_curve_params.get('threshold'),
+            stress_units=sn_curve_params.get('stress_units', 'MPa'),
+        )
+        calculator = FatigueDamageCalculator(curve, scf=sn_curve_params.get('scf', 1.0))
+        cycles = [calculator.cycles_to_failure(s) for s in stress_values]
         
         # Plot S-N curve
+        fig, ax = plt.subplots(figsize=self.fig_size)
         ax.loglog(cycles, stress_values, 'b-', linewidth=2, 
                  label=f"{sn_curve_params.get('name', 'S-N Curve')}")
         
         # Overlay data points if provided
         if stress_ranges is not None and len(stress_ranges) > 0:
             # Calculate corresponding cycles for data points
-            data_cycles = []
-            for s in stress_ranges:
-                if 'threshold' in sn_curve_params and sn_curve_params['threshold']:
-                    if s <= sn_curve_params['threshold']:
-                        n = 10**sn_curve_params['log_a2'] * (s ** -sn_curve_params['m2'])
-                    else:
-                        n = 10**sn_curve_params['log_a1'] * (s ** -sn_curve_params['m1'])
-                else:
-                    n = 10**sn_curve_params['log_a1'] * (s ** -sn_curve_params['m1'])
-                data_cycles.append(n)
+            data_cycles = [calculator.cycles_to_failure(s) for s in stress_ranges]
             
             ax.scatter(data_cycles, stress_ranges, c='red', alpha=0.5, 
                       s=30, label='Analysis Points')
         
         # Formatting
         ax.set_xlabel('Number of Cycles to Failure (N)', fontsize=12)
-        ax.set_ylabel('Stress Range (MPa)', fontsize=12)
+        ax.set_ylabel(f'Stress Range ({curve.stress_units})', fontsize=12)
         ax.set_title('S-N Fatigue Curve', fontsize=14, fontweight='bold')
         ax.grid(True, which="both", ls="-", alpha=0.2)
         ax.legend(loc='upper right')
@@ -505,13 +495,15 @@ class FatigueVisualizer:
 
 
 def generate_all_visualizations(results_path: str = "output",
-                               viz_path: str = "output/visualizations"):
+                               viz_path: str = "output/visualizations",
+                               sn_curve_params: Optional[Dict[str, Any]] = None):
     """
     Generate all standard visualizations from fatigue analysis results
     
     Args:
         results_path: Path to results directory
         viz_path: Path for visualization outputs
+        sn_curve_params: Explicit curve parameters and optional SCF for legacy results
     """
     visualizer = FatigueVisualizer(viz_path)
     
@@ -531,6 +523,12 @@ def generate_all_visualizations(results_path: str = "output",
         logger.error(f"Required files not found in {results_path}")
         return
     
+    curve_file = results_file.with_suffix(".sn.json")
+    if curve_file.exists():
+        sn_curve_params = json.loads(curve_file.read_text(encoding="utf-8"))
+    elif sn_curve_params is None:
+        raise ValueError(f"{results_file} has no saved S-N parameters. Supply an explicit curve.")
+
     # Load data
     try:
         results_df = pd.read_csv(results_file)
@@ -540,17 +538,8 @@ def generate_all_visualizations(results_path: str = "output",
         logger.info("Generating visualizations...")
         
         # 1. S-N Curve
-        sn_params = {
-            'name': 'ABS E in Air',
-            'log_a1': 12.018,
-            'm1': 3.0,
-            'log_a2': 11.170,
-            'm2': 5.0,
-            'threshold': 1e6
-        }
-        
         stress_ranges = results_df['max_stress_range'].values if 'max_stress_range' in results_df.columns else None
-        visualizer.plot_sn_curve(sn_params, stress_ranges)
+        visualizer.plot_sn_curve(sn_curve_params, stress_ranges)
         
         # 2. Configuration comparison
         visualizer.plot_configuration_comparison(summary_data)
@@ -571,12 +560,11 @@ def generate_all_visualizations(results_path: str = "output",
 
 
 if __name__ == "__main__":
-    # Example usage
-    import sys
-    
-    if len(sys.argv) > 1:
-        results_path = sys.argv[1]
-    else:
-        results_path = "output"
-    
-    generate_all_visualizations(results_path)
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Plot saved fatigue analysis results.")
+    parser.add_argument("results_path", nargs="?", default="output")
+    parser.add_argument("--sn-curve-file", type=Path, help="S-N parameter JSON for legacy results")
+    args = parser.parse_args()
+    parameters = json.loads(args.sn_curve_file.read_text(encoding="utf-8")) if args.sn_curve_file else None
+    generate_all_visualizations(args.results_path, sn_curve_params=parameters)

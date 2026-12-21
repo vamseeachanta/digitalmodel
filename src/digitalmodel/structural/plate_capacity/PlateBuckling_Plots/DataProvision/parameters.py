@@ -1,6 +1,6 @@
 """Parameter definitions for plate buckling plot generation."""
 
-# Plate1 data is obtained from workbook: "614-CAL-2215-01 (SEWOL ANSYS Buckling Template) DRAFT2.xlsm";
+# Plate1 data is obtained from workbook: a project plate-buckling template workbook (held privately);
 # worksheet: "Standard Buckling Calculations" ; Column G
 import munch
 

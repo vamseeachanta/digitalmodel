@@ -6,6 +6,7 @@ Expected symbols are read independently from the named source definitions,
 not discovered by the inventory generator. No solver or calculator is imported.
 """
 
+import ast
 import copy
 import hashlib
 import importlib.util
@@ -55,6 +56,17 @@ MEMBERS = {
         ("geotechnical/mudmat.py", "mudmat_bearing_capacity"),
         ("geotechnical/liquefaction.py", "assess_liquefaction"),
     ),
+    "pipelay-screening": (
+        ("pipelay/workflow.py", "router"),
+        ("pipelay/workflow.py", "run_jlay"),
+        ("pipelay/workflow.py", "run_reel_lay"),
+        ("pipelay/workflow.py", "_reel_result"),
+        ("pipelay/workflow.py", "_operability"),
+        ("orcaflex/pipelay_analysis.py", "JLayConfig.calculate_sagbend"),
+        ("orcaflex/pipelay_analysis.py", "LayOperability.generate_operability_table"),
+        ("orcaflex/pipelay_analysis.py", "LayOperability.lay_rate_at_hs"),
+        ("orcaflex/pipelay_analysis.py", "calculate_stinger_radius"),
+    ),
     "scour": (
         ("geotechnical/scour.py", "critical_sediment_motion"),
         ("geotechnical/scour.py", "pipeline_scour_depth"),
@@ -71,11 +83,17 @@ def document():
     return yaml.safe_load((ROOT / "docs/registry/implementation-map.yaml").read_text())
 
 
+@pytest.fixture(scope="module")
+def sources():
+    """Parse each source file of this checkout once for the module."""
+    return GENERATOR.Sources(ROOT)
+
+
 @pytest.mark.parametrize("family_id", MEMBERS)
-def test_supplemental_family_is_required(document, family_id):
+def test_supplemental_family_is_required(document, sources, family_id):
     doc = copy.deepcopy(document)
     doc["families"] = [f for f in doc["families"] if f["id"] != family_id]
-    assert f"missing or empty family: {family_id}" in GENERATOR.check_map(doc, ROOT)
+    assert f"missing or empty family: {family_id}" in GENERATOR.check_map(doc, ROOT, sources)
 
 
 @pytest.mark.parametrize("family_id,path,symbol", [
@@ -125,11 +143,42 @@ def test_scour_lookup_worked_example(document):
     assert delegates == {"ScourWorkflow.router"}
 
 
-def test_scour_scoped_reconciliation_matches_live_source(document):
+def test_pipelay_screening_delegation(document, sources):
+    """Trace the two analytical branches of router, excluding the S-lay solver."""
+    families = {f["id"]: f for f in document["families"]}
+    rows = {e["symbol"]: e for e in families["pipelay-screening"]["implementations"]}
+    expected = {
+        "router": {"run_jlay", "run_reel_lay", "calculate_stinger_radius"},
+        "run_jlay": {"JLayConfig.calculate_sagbend", "_operability"},
+        "run_reel_lay": {"_reel_result", "_operability"},
+        "_operability": {"LayOperability.generate_operability_table"},
+        "LayOperability.generate_operability_table": {"LayOperability.lay_rate_at_hs"},
+    }
+    for symbol, row in rows.items():
+        targets = expected.get(symbol, set())
+        assert row["relation"] == ("delegate" if targets else "independent")
+        assert {(d["path"], d["symbol"]) for d in row.get("delegates_to", [])} == {
+            (rows[name]["path"], name) for name in targets
+        }
+        node = sources.index(row["path"])[symbol]
+        calls = {ast.unparse(call.func).split(".")[-1] for call in ast.walk(node)
+                 if isinstance(call, ast.Call)}
+        assert {name.split(".")[-1] for name in targets} <= calls
+
+    tension = families["effective-tension-riser-stack-up"]["implementations"]
+    jlay = next(e for e in tension if e["symbol"] == "run_jlay")
+    assert jlay["relation"] == "caller"
+    assert jlay["delegates_to"] == [dict(
+        path=rows["JLayConfig.calculate_sagbend"]["path"], symbol="JLayConfig.calculate_sagbend"
+    )]
+
+
+@pytest.mark.parametrize("family_id", ["scour", "pipelay-screening"])
+def test_scoped_reconciliation_matches_live_source(document, family_id):
     """Candidate rows and counts are derived together from the bounded sources."""
-    family = copy.deepcopy(next(f for f in document["families"] if f["id"] == "scour"))
+    family = copy.deepcopy(next(f for f in document["families"] if f["id"] == family_id))
     original = copy.deepcopy(family)
-    candidates = [r for r in document["rejected_candidates"] if "scour" in r["families"]]
+    candidates = [r for r in document["rejected_candidates"] if family_id in r["families"]]
     scoped = {"families": [family], "rejected_candidates": copy.deepcopy(candidates)}
     texts = {p: (ROOT / p).read_text() for p in family["inventory_scope"]["source_paths"]}
     GENERATOR.reconcile(scoped, texts, GENERATOR.Sources(ROOT))

@@ -1,0 +1,133 @@
+# Offshore hydrodynamics outreach candidates for #1801, reviewed 2026-12-17.
+# Marketing only. Never cite these posts as technical references.
+# Public search cannot verify second- or third-degree connections. Check
+# connection degree privately before outreach. "noted" means no contact made.
+# Roles describe public work. Links sample activity, newest first per person.
+#
+# Award one point for each signal observed in the linked sample
+# - Posts in at least two different months of 2026
+# - An analysis, research publication, software release or workshop taught
+# - A post since July 2026
+# - A visible comment from another person
+# Four points give high priority, three medium, and fewer than three low.
+
+- handle: mattmosafer
+  name: Mehdi Mosafer
+  role: Subsea, pipeline, installation, project and field engineer
+  expertise: [RAO, motion analysis, pipeline installation, CCS]
+  active_posts:
+    - https://www.linkedin.com/posts/mattmosafer_rao-offshoreengineering-hydrodynamics-activity-7459845568270348288-d44t  # 2026-05 P10
+    - https://www.linkedin.com/posts/mattmosafer_offshoreengineering-metocean-oceanengineering-activity-7447848936620584960-nQFp  # 2026-04 P08
+    - https://www.linkedin.com/posts/mattmosafer_offshoreengineering-hydrodynamics-morisonequation-activity-7414158663742873600-90QZ  # 2026-01 P06
+  engagement_status: noted
+  outreach_priority: medium
+
+- handle: fuad-mahfud-assidiq-752ba6101
+  name: Fuad Mahfud Assidiq
+  role: Offshore engineering consultant
+  expertise: [RAO, OrcaWave, OrcaFlex, mooring design, floating wind]
+  active_posts:
+    - https://www.linkedin.com/posts/fuad-mahfud-assidiq-752ba6101_floatingoffshorewind-fowt-hydrodynamics-activity-7501982307277238272-0JTK  # 2026-09
+    - https://www.linkedin.com/posts/fuad-mahfud-assidiq-752ba6101_orcaflex-aqwa-floatingoffshorewind-activity-7499810143015141376-mBtt  # 2026-08
+    - https://www.linkedin.com/posts/fuad-mahfud-assidiq-752ba6101_wamit-hydrod-moses-activity-7494768761518972929-97Hl  # 2026-08
+  engagement_status: noted
+  outreach_priority: high
+
+- handle: aminghadirian
+  name: Amin Ghadirian
+  role: Offshore wind hydrodynamics engineer
+  expertise: [floating wind, physical model testing, model validation]
+  active_posts:
+    - https://www.linkedin.com/posts/aminghadirian_dhi-physicalmodeltesting-floatingwind-activity-7500507349699194882-_e-I  # 2026-09
+    - https://www.linkedin.com/posts/aminghadirian_floatlab-floatingwind-offshorewind-activity-7449369022560628736-YtY7  # 2026-04
+  engagement_status: noted
+  outreach_priority: high
+
+- handle: stewart-lang-2852b835
+  name: Stewart Lang
+  role: Floating platform advocate
+  expertise: [platform motions, RAO, semisubmersibles, floating wind]
+  active_posts:
+    - https://www.linkedin.com/posts/stewart-lang-2852b835_offshore-energy-is-trying-to-squeeze-bigger-activity-7500609367545655296-sN_U  # 2026-09
+    - https://www.linkedin.com/posts/stewart-lang-2852b835_sundayfunday-offshoreengineering-floatingwind-activity-7497328505886507009-Xz8a  # 2026-08
+  engagement_status: noted
+  outreach_priority: high
+
+- handle: ryan-nicoll
+  name: Ryan Nicoll
+  role: Marine simulation technology lead
+  expertise: [seakeeping, ship motions, ProteusDS, wind-assisted propulsion]
+  active_posts:
+    - https://www.linkedin.com/posts/ryan-nicoll_how-seakeeping-highlights-changes-to-extreme-activity-7511927853391884288-oL8v  # 2026-10
+    - https://www.linkedin.com/posts/ryan-nicoll_teamcanada-seakeeping-proteusds-activity-7500620560654086144-PDPY  # 2026-09
+  engagement_status: noted
+  outreach_priority: high
+
+- handle: johan-rønby-9190b33
+  name: Johan Rønby
+  role: Marine CFD developer
+  expertise: [OpenFOAM, CFD, floating wind, FloatStepper]
+  active_posts:
+    - https://www.linkedin.com/posts/johan-r%C3%B8nby-9190b33_openfoam-cfd-floatingoffshorewind-activity-7479145219913940992-cxGW  # 2026-07
+    - https://www.linkedin.com/posts/johan-r%C3%B8nby-9190b33_floatstepper-cfd-floatingwind-activity-7440755361692696577-xABp  # 2026-03
+  engagement_status: noted
+  outreach_priority: high
+
+- handle: jaehoonseo
+  name: Jae Hoon Seo
+  role: Offshore wind researcher and software developer
+  expertise: [mooring dynamics, dynamic power cables, floating wind, OpenFAST]
+  active_posts:
+    - https://www.linkedin.com/posts/jaehoonseo_github-smi-lab-inhacabledyn-finite-element-activity-7511013067422441474-Wn4p  # 2026-09
+    - https://www.linkedin.com/posts/jaehoonseo_github-smi-lab-inhapybmodes-python-finite-element-activity-7460648950371459073-8T4-  # 2026-05
+  engagement_status: noted
+  outreach_priority: high
+
+- handle: raulguanche
+  name: Raul Guanche
+  role: Hydrodynamic testing facility director
+  expertise: [mooring design, floating wind, model testing]
+  active_posts:
+    - https://www.linkedin.com/posts/raulguanche_naval-offshore-ocean-activity-7449828522728067072-xop6  # 2026-04
+    - https://www.linkedin.com/posts/raulguanche_review-on-mooring-systems-for-floating-offshore-activity-7442523634449084417-k2Q_  # 2026-03
+  engagement_status: noted
+  outreach_priority: medium
+
+- handle: mdkallinger
+  name: Magnus Daniel Kallinger
+  role: Floating wind researcher
+  expertise: [mooring optimization, floating wind, inter-array cable routing]
+  active_posts:
+    - https://www.linkedin.com/posts/mdkallinger_in-floating-offshore-wind-farms-cable-routing-activity-7454476749138046976-IEDL  # 2026-04
+    - https://www.linkedin.com/posts/mdkallinger_mooring-activity-7422222261073596416-kcCl  # 2026-01
+  engagement_status: noted
+  outreach_priority: medium
+
+- handle: krishnavelu-ramachandran
+  name: Krishnavelu Ramachandran
+  role: Maritime studies assistant professor
+  expertise: [RAO, seakeeping, ship motions, model testing]
+  active_posts:
+    - https://www.linkedin.com/posts/krishnavelu-ramachandran_estimation-of-response-amplitude-operators-activity-7496800176582451200-OJTT  # 2026-08
+  engagement_status: noted
+  outreach_priority: medium
+
+- handle: dr-xu-xiang-712b5b13
+  name: Xu Xiang
+  role: Floating structures researcher
+  expertise: [floating bridges, wave-current interaction, OrcaFlex, hydroelasticity]
+  active_posts:
+    - https://www.linkedin.com/posts/dr-xu-xiang-712b5b13_hyel2026-hydrodynamics-floatingbridges-activity-7473388349463072768-iVIS  # 2026-06
+    - https://www.linkedin.com/posts/dr-xu-xiang-712b5b13_on-the-wave-current-interaction-effects-on-activity-7425822310927994881-lzh7  # 2026-02
+  engagement_status: noted
+  outreach_priority: medium
+
+- handle: ranadev-datta-b0760549
+  name: Ranadev Datta
+  role: Offshore hydrodynamics instructor
+  expertise: [station keeping, moored structures, hydrodynamic analysis]
+  active_posts:
+    - https://www.linkedin.com/posts/ranadev-datta-b0760549_oceanengineering-navalarchitecture-offshoreengineering-activity-7443243443805401088-mYw_  # 2026-03
+    - https://www.linkedin.com/posts/ranadev-datta-b0760549_oceanengineering-offshoreengineering-navalarchitecture-activity-7432325430654849024-3Oja  # 2026-02
+  engagement_status: noted
+  outreach_priority: medium

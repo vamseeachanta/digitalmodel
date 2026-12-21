@@ -151,3 +151,47 @@ def test_csv_preserves_provisional_synthetic_basis(tmp_path):
     assert row.get("provisional") == "True"
     assert row.get("data_basis") == data["data_basis"]
     assert row.get("criteria_revision") == data["criteria_revision"]
+
+
+def test_static_utilisation_with_pressure_matches_hand_stress():
+    """One straight station: H = 3000 kN, V = 4000 kN gives T_eff = 5000 kN.
+
+    OD 0.30 m, wall 0.025 m: Ai = pi*0.25**2/4, Ao = pi*0.30**2/4, steel area Ao - Ai.
+    Wall force = T_eff + pi*Ai - pe*Ao (Sparks 1984); hoop = (pi - pe)*OD/(2t) and
+    von Mises = sqrt(a**2 - a*h + h**2) (Barlow membrane stress). Curvature w*H/T**2
+    = 1000*3e6/25e12 = 1.2e-4 1/m, so the outer fibre adds +/- E*OD*k/2 = 3.726 MPa.
+    """
+    import math
+    pipe = {**settings()["pipe"], "internal_pressure_pa": 30e6, "external_pressure_pa": 10e6}
+    row = {"horizontal_tension_n": 3.0e6, "top_tension_n": 5.0e6, "shape": [[0.0, 0.0, 0.0]],
+           "buoyed_start_m": None, "buoyed_length_m": 0.0}
+    inner, outer = math.pi * 0.25**2 / 4, math.pi * 0.30**2 / 4
+    wall = (5.0e6 + 30e6 * inner - 10e6 * outer) / (outer - inner)
+    hoop = 20e6 * 0.30 / 0.05
+    fibres = [wall + sign * 3.726e6 for sign in (-1, 1)]
+    expected = max(math.sqrt(a**2 - a * hoop + hoop**2) for a in fibres) / 4.5e8
+    assert workflow()._utilisation(pipe, {"submerged_weight_n_m": 1000.0}, row) == pytest.approx(
+        expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("path, value, message", [
+    (("riser_type",), "TTR", "SCR or SLWR"),
+    (("offsets_m",), [], "offsets_m"),
+    (("offsets_m",), [float("nan")], "offsets_m"),
+    (("offsets_m",), [{"x_m": 1.0}], "x_m and y_m"),
+    (("axes",), {"buoyancy_factor": [2.0]}, "axes do not match"),
+    (("axes", "hangoff_angle_deg"), [], "grid values"),
+    (("axes", "hangoff_angle_deg"), [float("inf")], "grid values"),
+    (("pipe", "yield_strength_pa"), 0.0, "yield_strength_pa"),
+    (("pipe", "wall_thickness_m"), 0.15, "positive bore"),
+    (("pipe", "internal_pressure_pa"), -1.0, "internal_pressure_pa"),
+    (("constraints", "min_bend_radius_m"), 0.0, "min_bend_radius_m"),
+])
+def test_invalid_settings_stop_before_any_solve(path, value, message):
+    data = settings()
+    target = data
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = value
+    with pytest.raises(ValueError, match=message):
+        workflow().screen(data)

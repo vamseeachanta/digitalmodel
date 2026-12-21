@@ -53,7 +53,7 @@ Analysis conducted on: 2025-09-28
 ## Test Module Analysis
 
 ### Working Modules
-- `tests/domains/automation/go_by_folder/`: 55 tests (34 failing, 21 passing)
+- `tests/workflows/automation/go_by_folder/`: 55 tests (34 failing, 21 passing)
   - Pattern analyzer tests
   - Integration tests
   - Performance tests
@@ -61,7 +61,7 @@ Analysis conducted on: 2025-09-28
   - Minimizer tests
 
 ### Problematic Modules
-- `tests/domains/marine_analysis/`: Import errors due to missing scipy
+- `tests/marine_ops/marine_analysis/`: Import errors due to missing scipy
 - Various CLI modules: Configuration issues
 - Cross-module integration tests: Not present
 

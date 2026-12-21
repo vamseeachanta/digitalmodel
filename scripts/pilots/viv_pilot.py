@@ -47,7 +47,6 @@ from assetutilities.workflow_api.publication import (
 from digitalmodel.orcaflex.viv_screening import (
     BeamProperties,
     VIVScreeningInput,
-    estimate_response_amplitude,
     viv_screening,
 )
 from digitalmodel.orcaflex import viv_screening_workflow as _viv_wf
@@ -55,6 +54,7 @@ from digitalmodel.orcaflex.viv_screening_workflow import (
     CITATIONS,
     M_EXP,
     _screening_payload,
+    screening_response,
 )
 
 # ---------------------------------------------------------------------------
@@ -170,6 +170,13 @@ CASES = {
                  "inner_diameter": 0.28, "mass_per_length": 150.0},
     },
 }
+# Physical inputs the cases above do not list. The core withholds a pass computed on
+# its illustrative model defaults (#3283 V09), so the synthetic pilot declares them.
+# The values equal those defaults, so the published payloads are unchanged, and the
+# input records (hence run ids) are still built from CASES alone.
+SYNTHETIC_INPUT = {"kinematic_viscosity": 1.19e-6, "mass_ratio": 1.5, "damping_ratio": 0.01}
+SYNTHETIC_BEAM = {"youngs_modulus": 207e9, "effective_tension": 0.0,
+                  "boundary": "pinned_pinned"}
 # The variations published to the dataset (order fixes the deterministic report).
 PUBLISHED_ORDER = ["C-lockin", "C-mid", "C-nolockin"]
 REPLAY_OF = "C-lockin"
@@ -184,14 +191,10 @@ def compute_case(case: dict):
     Reproduces the router's byte-stable payload from the pure calc alone -- this is
     the clean-room replay path (published inputs -> outputs, no engine tempdir).
     """
-    vin = VIVScreeningInput(**case["input"])
-    beam = BeamProperties(**case["beam"])
+    vin = VIVScreeningInput(**{**SYNTHETIC_INPUT, **case["input"]})
+    beam = BeamProperties(**{**SYNTHETIC_BEAM, **case["beam"]})
     res = viv_screening(vin, beam, n_modes=N_MODES)
-    crit = res.details[(res.critical_mode or 1) - 1]
-    a_d = estimate_response_amplitude(
-        crit["reduced_velocity"], vin.outer_diameter, vin.stability_parameter
-    )
-    fatigue_proxy = round(crit["vortex_shedding_freq_Hz"] * (a_d ** M_EXP), 6)
+    a_d, fatigue_proxy = screening_response(res)
     payload = _screening_payload(vin, beam, res, a_d, fatigue_proxy, N_MODES, None)
     return payload, a_d, fatigue_proxy, res
 

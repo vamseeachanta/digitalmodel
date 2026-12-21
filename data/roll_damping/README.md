@@ -25,8 +25,9 @@ checks. Load them with `digitalmodel.hydrodynamics.roll_damping_benchmarks`.
 - `examples/hydrodynamics/roll_damping/generic_roll_damping_study.py`
   computes the generic roll damping report's numbers and verdicts. From public
   data alone (these tables and the repository code, with no private wiki
-  reachable) it grades every literature benchmark and 8 of the 12 reproduction
-  items of Chakrabarti (2001). The four Fig. 4 container-ship items need the
+  reachable) it grades six amplitude-matched Kim benchmark rows and 8 of the 12 reproduction
+  items of Chakrabarti (2001). The four Gu and Day predictions remain ungraded because
+  the reference is fitted across a decay after release from 15°. The four Fig. 4 container-ship items need the
   Q6 coefficient table held in the private wiki and are reported as not graded
   without it. The illustrative hull studies (sensitivity, amplitude and sweep
   results) need private source metadata to resolve their citations and stop

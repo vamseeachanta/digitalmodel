@@ -8,7 +8,7 @@ Test Coverage:
 - ChainProperties.from_excel_formula() MBL calculations
 - 76mm R4 Stud Link validation (MBL ≈ 141.8 kN)
 - ComponentDatabase loading and queries
-- All 336 components load correctly
+- All 354 fixture components load correctly
 - Grade factors (R3, R4, R5)
 - Stiffness (EA) calculations
 """
@@ -225,18 +225,17 @@ class ComponentDatabase:
         print(f"Loaded {len(self.line_db)} synthetic line components")
 
     def _generate_chain_database(self) -> pd.DataFrame:
-        """Generate chain database (72 components)."""
+        """Generate chain database (78 components)."""
         data = []
 
-        # Representative standard diameters. Keep the 72-component fixture size
-        # while including the 20/40mm D^2 scaling pair and 81mm R4 MBL boundary.
+        # The 78 and 79 mm sizes bracket the 150 kN R4 threshold.
         diameters = [16, 19, 20, 22, 24, 28, 32, 34, 36, 38, 40, 44, 46, 48, 50,
-                     52, 56, 58, 60, 62, 64, 66, 76, 81]
+                     52, 56, 58, 60, 62, 64, 66, 76, 78, 79, 81]
 
         grades = [ChainGrade.R3, ChainGrade.R4, ChainGrade.R5]
         link_types = [LinkType.STUD_LINK]
 
-        for diameter in diameters:  # Generate 72 components (24 diameters × 3 grades)
+        for diameter in diameters:
             for grade in grades:
                 chain = ChainProperties.from_excel_formula(diameter, grade, link_types[0])
                 data.append({
@@ -555,10 +554,10 @@ class TestComponentDatabase:
         return ComponentDatabase()
 
     def test_database_loading(self, database):
-        """Validate all 348 components load correctly."""
-        # Chain: 72 components (24 diameters × 3 grades)
-        assert len(database.chain_db) == 72, (
-            f"Expected 72 chain components, got {len(database.chain_db)}"
+        """Validate all 354 components load correctly."""
+        # Chain: 78 components (26 diameters × 3 grades)
+        assert len(database.chain_db) == 78, (
+            f"Expected 78 chain components, got {len(database.chain_db)}"
         )
 
         # Wire: 24 components (8 diameters × 3 constructions)
@@ -571,10 +570,10 @@ class TestComponentDatabase:
             f"Expected 252 synthetic components, got {len(database.line_db)}"
         )
 
-        # Total: 348 components
+        # Total: 354 components
         total = len(database.chain_db) + len(database.wire_db) + len(database.line_db)
-        assert total == 348, (
-            f"Expected 348 total components, got {total}"
+        assert total == 354, (
+            f"Expected 354 total components, got {total}"
         )
 
     def test_get_chain_by_specification(self, database):
@@ -627,28 +626,27 @@ class TestComponentDatabase:
             safety_factor=1.5
         )
 
-        # Should have MBL >= 150 kN
-        assert chain.mbl >= 150, (
-            f"Chain MBL {chain.mbl} kN < required 150 kN (100×1.5)"
-        )
+        # The R4 stud-link fit gives 149.23 kN at 78 mm and 153.08 kN at 79 mm.
+        assert chain.grade == ChainGrade.R4
+        assert chain.diameter == 79
+        assert database.get_chain(78, "R4").mbl < 150 <= chain.mbl
 
     def test_database_performance(self, database):
-        """Validate database query performance.
+        """Check for large slowdowns in a single chain lookup.
 
-        Threshold relaxed from 1ms to 10ms (#590): a single dict-backed
-        lookup is microsecond-scale, but a <1ms assert is flaky on loaded
-        CI runners (observed 1-2ms). 10ms still catches any real regression
-        (e.g., an accidental full-scan) which would be orders of magnitude
-        slower, without false failures from scheduler jitter.
+        Loaded CI runners took 1–2 ms, exceeding the original 1 ms limit
+        (#590). A 10 ms limit allows for scheduling delays while still
+        flagging lookups that take five times the observed upper bound.
         """
         import time
 
+        limit_ms = 10
         start = time.perf_counter()
-        chain = database.get_chain(76, "R4", "Stud Link")
-        duration = (time.perf_counter() - start) * 1000  # ms
+        database.get_chain(76, "R4", "Stud Link")
+        elapsed_ms = (time.perf_counter() - start) * 1000
 
-        assert duration < 10, (
-            f"Query took {duration:.3f}ms (requirement: <10ms)"
+        assert elapsed_ms < limit_ms, (
+            f"Chain lookup took {elapsed_ms:.3f} ms (expected < {limit_ms} ms)"
         )
 
 

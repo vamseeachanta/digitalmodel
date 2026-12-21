@@ -1,0 +1,1 @@
+- The FPSO mooring atlas no longer cites DNV-OS-E301 (2018-07): its peak static line tension applies no clause, factor or curve of that standard. The atlas is rebuilt with identical grid values (#4253).

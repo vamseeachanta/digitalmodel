@@ -74,7 +74,8 @@ def test_from_details_bridges_legacy_dict_keys():
     a = from_details(legacy, flag="LEGACY")
     assert a.ok is False and a.flags == ["LEGACY"] and a.notes == ["too deep"]
     assert from_details({"within_applicability": True}, flag="LEGACY").ok is True
-    assert from_details({}, flag="LEGACY").ok is True
+    # #3279 A16: a missing validity key is unknown, not "within range".
+    assert from_details({}, flag="LEGACY").ok is False
 
 
 # --- finding 2: B31G / Modified B31G / RSTRENG d/t > 0.80 -------------------
@@ -132,7 +133,9 @@ def test_safety_factor_defaults_are_asme_b318_class1():
     }
     # the module default is the class-1 value, by name
     assert cp._DEFAULT_SAFETY_FACTOR == cp.ASME_B318_CLASS1_SAFETY_FACTOR
-    assert dnv._DEFAULT_USAGE_FACTOR == cp.ASME_B318_CLASS1_DESIGN_FACTOR
+    # DNV Part B default F2 is the class-1 design factor; F1 = 0.9 (#5154)
+    assert dnv.PART_B_DEFAULT_OPERATIONAL_FACTOR == cp.ASME_B318_CLASS1_DESIGN_FACTOR
+    assert dnv.PART_B_MODELLING_FACTOR == 0.9
     # location classes 2/3/4 give the 1/F safety factor
     assert cp.safety_factor_for_location_class(1) == pytest.approx(1.39)
     assert cp.safety_factor_for_location_class(2) == pytest.approx(1.0 / 0.60)
@@ -167,7 +170,8 @@ def test_dnv_single_defect_no_flag_at_limit():
 
 def test_dnv_psf_flags_depth_and_sizing_std_independently():
     both = dnv.dnv_f101_psf(
-        D=20.0, t=0.5, d=0.45, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20
+        D=20.0, t=0.5, d=0.45, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20,
+        edition="2010", safety_class="high", measurement_method="absolute",
     )
     assert both.applicability.ok is False
     assert both.applicability.flags == [
@@ -177,11 +181,15 @@ def test_dnv_psf_flags_depth_and_sizing_std_independently():
     assert both.details["applicability_note"] == "; ".join(both.applicability.notes)
 
     std_only = dnv.dnv_f101_psf(
-        D=20.0, t=0.5, d=0.20, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20
+        D=20.0, t=0.5, d=0.20, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20,
+        edition="2010", safety_class="high", measurement_method="absolute",
     )
     assert std_only.applicability.flags == [DNV_F101_SIZING_STD_FLAG]
 
-    clean = dnv.dnv_f101_psf(D=20.0, t=0.5, d=0.20, L=4.0, smts_psi=66_700.0)
+    clean = dnv.dnv_f101_psf(
+        D=20.0, t=0.5, d=0.20, L=4.0, smts_psi=66_700.0, std_rel_depth=0.08,
+        edition="2010", safety_class="high", measurement_method="absolute",
+    )
     assert clean.applicability.ok is True and clean.applicability.flags == []
 
 
@@ -199,9 +207,12 @@ def test_dnv_interacting_propagates_governing_case_flag():
     assert ok.applicability.ok is True
 
 
-def test_dnv_safety_class_factors_are_explicit_inputs_with_documented_defaults():
-    # Defaults reproduce the historical scalar PSFs (Very-High / absolute, StD 0.08).
-    r = dnv.dnv_f101_psf(D=20.0, t=0.5, d=0.2, L=4.0, smts_psi=66_700.0)
+def test_dnv_safety_class_factors_are_explicit_inputs():
+    # Very-High / absolute / StD 0.08 gives the historical scalar gamma_m.
+    r = dnv.dnv_f101_psf(
+        D=20.0, t=0.5, d=0.2, L=4.0, smts_psi=66_700.0, edition="2015",
+        safety_class="very high", measurement_method="absolute", std_rel_depth=0.08,
+    )
     assert r.details["safety_class"] == "very high"
     assert r.details["gamma_m"] == pytest.approx(0.77)
     # epsilon_d quadratic at StD 0.08 is 1.0031, i.e. the legacy scalar 1.0
@@ -213,8 +224,10 @@ def test_dnv_safety_class_factors_are_explicit_inputs_with_documented_defaults()
         d=0.2,
         L=4.0,
         smts_psi=66_700.0,
+        edition="2015",
         safety_class="medium",
         measurement_method="relative",
+        std_rel_depth=0.08,
     )
     assert med.details["gamma_m"] == pytest.approx(0.85)
     assert med.details["safety_class"] == "medium"
@@ -223,13 +236,15 @@ def test_dnv_safety_class_factors_are_explicit_inputs_with_documented_defaults()
 # --- findings 5 / 11: Level 2 Folias lambda cap is flagged, not silent ------
 def _lml_grid(n_rows: int) -> pd.DataFrame:
     # Uniform 0.42 in against a 0.50 in nominal: every row is a "flaw" row
-    # (below 0.9 t_nom), so L_a = n_rows (unit row spacing).
+    # (below 0.9 t_nom), so L_a = n_rows at the 1 in row pitch the callers
+    # pass explicitly (generated labels are not a pitch, #3851).
     return pd.DataFrame(np.full((n_rows, 4), 0.42))
 
 
 def test_level2_lml_flags_lambda_beyond_table_range():
     # t_min 0.45 > t_mm 0.42 -> Rt = 0.933 < 1, so M_t participates in the RSF.
-    engine = Level2Engine("LML", nominal_od_in=12.75, nominal_wt_in=0.5, t_min_in=0.45)
+    engine = Level2Engine("LML", nominal_od_in=12.75, nominal_wt_in=0.5, t_min_in=0.45,
+                          row_spacing_in=1.0)
     long_flaw = engine.evaluate(_lml_grid(60))
     assert long_flaw["rt"] < 1.0
     assert long_flaw["lambda"] > _LAMBDA_UPPER
@@ -336,7 +351,8 @@ _INDEXED_KEYS = {
 def test_assess_component_escalates_on_flag_and_exposes_applicability():
     # 2650 psi -> B31.8 t_min = 0.453 in > t_mm = 0.42 in, so Rt < 1 and the
     # 60-row flaw (lambda ~ 33) exercises the frozen Folias factor.
-    res = assess_component(_pipe(2650.0), _lml_grid(60), force_type="LML")
+    res = assess_component(_pipe(2650.0), _lml_grid(60), force_type="LML",
+                           row_spacing_in=1.0)
     assert res.t_min_in > res.t_measured_min_in
     assert res.applicability.ok is False
     assert res.applicability.flags == [API579_FOLIAS_LAMBDA_FLAG]
@@ -431,8 +447,9 @@ def test_golden_hand_calc_pressures_unchanged():
     assert b.area_ratio == pytest.approx(0.267, rel=2e-3)
     assert d.Q == pytest.approx(1.6623945246407532, rel=1e-12)
     assert d.capacity_pressure_psi == pytest.approx(1334.1940092246919, rel=1e-12)
+    # Part B default F = F1 x F2 = 0.9 x 0.72 since #5154 (was 0.72).
     assert d.allowable_pressure_psi == pytest.approx(
-        0.72 * 1334.1940092246919, rel=1e-12
+        0.9 * 0.72 * 1334.1940092246919, rel=1e-12
     )
     assert b.failure_pressure_psi < m.failure_pressure_psi < d.capacity_pressure_psi
     for r in (b, m, d):

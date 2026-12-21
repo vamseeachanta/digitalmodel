@@ -1,0 +1,9 @@
+order: 89
+id: pile-capacity-atlas-query
+basename: parametric_query
+title: Instant interpolated pile-capacity utilisation from the pre-computed atlas
+input: examples/workflows/pile-capacity-atlas-query/input.yml
+outputs:
+  - examples/workflows/pile-capacity-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[pile-capacity-atlas-query]
+runtime: offline

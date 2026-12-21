@@ -1,6 +1,6 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Published-input and bookkeeping checks; no measured resistance is asserted."""
+"""Published-input, published-total and bookkeeping checks of the saved example."""
 
 import json
 import os
@@ -133,6 +133,8 @@ def test_holtrop_example_public_input_basis(tmp_path):
     Cp=37500/64288=0.5833125933300149;
     V=25*1852/3600=46300/3600=12.86111111111111 m/s.
     These three derived inputs are reported in JSON, without rounding inputs.
+    lcb: 2.02 % aft of half Lpp, which the paper's result table restates as
+    -0.75 % relative to half L, the definition the formulas use (p.166).
     """
     result = run_example(tmp_path, "--output-dir", tmp_path)
     assert result.returncode == 0, result.stderr
@@ -146,7 +148,7 @@ def test_holtrop_example_public_input_basis(tmp_path):
     assert data["inputs"] == pytest.approx({
         "lwl": 205.0, "beam": 32.0, "draft": 10.0,
         "cb": 0.5716463414634146, "cm": 0.980, "cwp": 0.750,
-        "cp": 0.5833125933300149, "lcb_pct": -2.02, "cstern": 10,
+        "cp": 0.5833125933300149, "lcb_pct": -0.75, "cstern": 10,
         "speed_ms": 12.86111111111111, "abt": 20.0, "tf": 10.0,
         "hb": 4.0, "at": 16.0,
         "appendage_areas": [50.0], "appendage_factors": [1.50],
@@ -157,3 +159,5 @@ def test_holtrop_example_public_input_basis(tmp_path):
         "gravity_m_s2": 9.80665,
     }, rel=1e-12)
     assert data["froude_number"] < 0.4
+    assert data["published_total_resistance_n"] == 1793260.0  # p.170, Rtotal
+    assert data["total_resistance_n"] == pytest.approx(1793260.0, rel=1e-3)

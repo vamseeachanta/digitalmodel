@@ -10,7 +10,7 @@
     InitialX: 160
     InitialY: 0
     InitialZ: -12
-    Mass: 1500000
+    Mass: 1500  # te (#5434; was 1500000, a mass in kg)
     Volume: 2000
     Height: 10
     Diameter: 15

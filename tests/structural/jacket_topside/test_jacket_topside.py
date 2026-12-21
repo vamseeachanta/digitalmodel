@@ -24,10 +24,7 @@ from digitalmodel.structural.jacket_topside.member_checks import (
 )
 from digitalmodel.structural.jacket_topside.joint_checks import (
     JointGeometry,
-    JointLoads,
-    JointCheckResult,
     classify_joint,
-    punching_shear_uc,
     JointType,
 )
 
@@ -131,7 +128,7 @@ class TestTubularSection:
 
 
 # ---------------------------------------------------------------------------
-# Axial tension check — API RP 2A WSD Sec 3.2
+# Axial tension check — API RP 2A-WSD Sec. 3.2.1
 # ---------------------------------------------------------------------------
 
 class TestAxialTension:
@@ -176,35 +173,39 @@ class TestAxialTension:
 
 
 # ---------------------------------------------------------------------------
-# Axial compression check — API RP 2A WSD Sec 3.3
+# Axial compression check — API RP 2A-WSD Sec. 3.2.2
 # ---------------------------------------------------------------------------
 
 class TestAxialCompression:
     """
-    API RP 2A WSD column buckling:
+    API RP 2A-WSD Sec. 3.2.2.a (#5139 replaced the former Fy*(1 - Fy/(4 Fe))
+    form, which had no safety factor at low slenderness):
       Cc = sqrt(2*pi^2*E / Fy)
-      If kL/r < Cc:  Fc = Fy*(1 - Fy/(4*Fe))    where Fe = 12*pi^2*E/(23*(kL/r)^2)
-      If kL/r >= Cc: Fc = 12*pi^2*E / (23*(kL/r)^2)  (pure Euler)
-      UC_c = fa / Fc
+      Kl/r < Cc  (Eq. 3.2.2-1):
+        Fa = [1 - (Kl/r)^2/(2 Cc^2)] Fy / [5/3 + 3(Kl/r)/(8 Cc) - (Kl/r)^3/(8 Cc^3)]
+      Kl/r >= Cc (Eq. 3.2.2-2): Fa = 12*pi^2*E / (23*(Kl/r)^2)
+      UC_c = fa / Fa
     """
-
-    def _euler_fe(self, E: float, slenderness: float) -> float:
-        return 12.0 * math.pi**2 * E / (23.0 * slenderness**2)
 
     def _cc(self, E: float, Fy: float) -> float:
         return math.sqrt(2.0 * math.pi**2 * E / Fy)
 
+    def _fa_eq_3_2_2_1(self, E: float, Fy: float, sl: float) -> float:
+        Cc = self._cc(E, Fy)
+        num = (1.0 - sl**2 / (2.0 * Cc**2)) * Fy
+        den = 5.0 / 3.0 + 3.0 * sl / (8.0 * Cc) - sl**3 / (8.0 * Cc**3)
+        return num / den
+
     def test_inelastic_range_passes(self, typical_tubular: TubularSection) -> None:
-        """Member with kL/r < Cc — inelastic buckling governs."""
+        """Member with kL/r < Cc — Eq. 3.2.2-1 governs."""
         E, Fy = 29000.0, 36.0
         sl = typical_tubular.slenderness_ratio
-        Cc = self._cc(E, Fy)
-        assert sl < Cc, "Fixture should be in inelastic range"
-        Fe = self._euler_fe(E, sl)
-        Fc = Fy * (1.0 - Fy / (4.0 * Fe))
+        assert sl < self._cc(E, Fy), "Fixture should be in inelastic range"
+        Fa = self._fa_eq_3_2_2_1(E, Fy, sl)
         fa = 5.0
         result = axial_compression_uc(typical_tubular, fa=fa)
-        assert abs(result.unity_check - fa / Fc) < 1e-4
+        assert abs(result.unity_check - fa / Fa) < 1e-4
+        assert result.details["equation"] == "3.2.2-1"
         assert result.passes is True
 
     def test_elastic_range_fails(self) -> None:
@@ -226,17 +227,12 @@ class TestAxialCompression:
 
     def test_hand_calc_inelastic(self, typical_tubular: TubularSection) -> None:
         """
-        Hand-check with 24-in OD x 0.75-in WT, Fy=36, E=29000, kL=240.
-        Cc ~ 126.1
+        24-in OD x 0.75-in WT, Fy=36, E=29000, kL=240: Kl/r = 29.18,
+        Cc = 126.1, Fa = 20.00 ksi by Eq. 3.2.2-1 (hand calculation).
         """
-        E, Fy = 29000.0, 36.0
-        sl = typical_tubular.slenderness_ratio
-        Cc = self._cc(E, Fy)
-        Fe = self._euler_fe(E, sl)
-        Fc = Fy * (1.0 - Fy / (4.0 * Fe))
-        fa = 10.0
-        result = axial_compression_uc(typical_tubular, fa=fa)
-        assert abs(result.unity_check - fa / Fc) < 1e-4
+        result = axial_compression_uc(typical_tubular, fa=10.0)
+        assert result.allowable_stress == pytest.approx(20.00, abs=0.01)
+        assert result.unity_check == pytest.approx(10.0 / 20.00, rel=1e-3)
 
     def test_allowable_compression_positive(self, typical_tubular: TubularSection) -> None:
         result = axial_compression_uc(typical_tubular, fa=5.0)
@@ -249,19 +245,20 @@ class TestAxialCompression:
 
 
 # ---------------------------------------------------------------------------
-# Bending check — API RP 2A WSD Sec 3.4
+# Bending check — API RP 2A-WSD Sec. 3.2.3
 # ---------------------------------------------------------------------------
 
 class TestBending:
     """
-    API RP 2A WSD: Fb = 0.75 * Fy  (when D/t <= 10340/Fy in psi, i.e. compact)
+    API RP 2A-WSD Sec. 3.2.3, Fy in ksi:
+      D/t <= 1500/Fy:            Fb = 0.75 Fy                      (3.2.3-1a)
+      1500/Fy < D/t <= 3000/Fy:  Fb = [0.84 - 1.74 Fy D/(E t)] Fy  (3.2.3-1b)
+      3000/Fy < D/t <= 300:      Fb = [0.72 - 0.58 Fy D/(E t)] Fy  (3.2.3-1c)
     UC_b = fb / Fb
     """
 
     def test_compact_section_passes(self, typical_tubular: TubularSection) -> None:
-        # D/t=32, compact limit for Fy=36ksi(36000psi): 10340/36000=0.287 ft/in?
-        # API RP 2A uses D/t <= 10340/Fy(psi): 10340/36000 is irrelevant;
-        # typical API compact: D/t < 300 → compact, Fb=0.75*Fy=27 ksi
+        # D/t = 32 <= 1500/36 = 41.7 -> Eq. 3.2.3-1a, Fb = 0.75*Fy = 27 ksi
         result = bending_uc(typical_tubular, fb=15.0)
         assert result.passes is True
         assert abs(result.unity_check - 15.0 / (0.75 * 36.0)) < 1e-6
@@ -282,49 +279,41 @@ class TestBending:
         assert result.unity_check == 0.0
 
     def test_high_strength_steel_bending(self, high_strength_tubular: TubularSection) -> None:
-        # Fy=50 → Fb=37.5 ksi; fb=35 → UC=0.933
+        # Fy=50, D/t=32 > 1500/50 = 30 -> Eq. 3.2.3-1b:
+        # Fb = (0.84 - 1.74*50*32/29000)*50 = 37.2 ksi (was 0.75*Fy = 37.5).
         result = bending_uc(high_strength_tubular, fb=35.0)
-        assert abs(result.unity_check - 35.0 / 37.5) < 1e-6
+        assert result.allowable_stress == pytest.approx(37.2, abs=1e-9)
+        assert abs(result.unity_check - 35.0 / 37.2) < 1e-6
         assert result.passes is True
 
 
 # ---------------------------------------------------------------------------
-# Combined axial + bending — API RP 2A WSD Sec 3.5
+# Combined axial + bending — API RP 2A-WSD Sec. 3.3.1
 # ---------------------------------------------------------------------------
 
 class TestCombinedLoading:
     """
-    API RP 2A WSD interaction equations.
+    API RP 2A-WSD Sec. 3.3.1.a interaction equations.
 
-    Eq (1) — if fa/Fa > 0.15:
-        UC1 = fa/Fa + Cm*fb/(Fb*(1 - fa/Fe)) <= 1.0
-    Eq (2) — also required:
-        UC2 = fa/(0.6*Fy) + fb/Fb <= 1.0
-
-    If fa/Fa <= 0.15:
-        UC = fa/Fa + fb/Fb <= 1.0  (simplified)
+    If fa/Fa > 0.15, both:
+        Eq. 3.3.1-1: fa/Fa + Cm*fb/(Fb*(1 - fa/F'e)) <= 1.0
+        Eq. 3.3.1-2: fa/(0.6*Fy) + fb/Fb <= 1.0
+    If fa/Fa <= 0.15, Eq. 3.3.1-3 in lieu of the two:
+        fa/Fa + fb/Fb <= 1.0
     """
 
     def test_low_axial_ratio_simplified(self, typical_tubular: TubularSection) -> None:
-        """
-        fa/Fa <= 0.15: simplified form for Eq 1.
-        fa=1 ksi, fb=5 ksi.
-        Governing UC = max(UC_eq1, UC_eq2).
-        UC_eq1 = fa/Fa + fb/Fb  (simplified, axial ratio <= 0.15)
-        UC_eq2 = fa/(0.6*Fy) + fb/Fb
-        """
+        """fa/Fa <= 0.15: Eq. 3.3.1-3 alone. fa=1 ksi, fb=5 ksi."""
         loads = MemberLoads(fa=1.0, fb=5.0, Cm=0.85)
         result = combined_axial_bending_uc(typical_tubular, loads)
-        # Determine fa/Fa first
         comp_result = axial_compression_uc(typical_tubular, fa=loads.fa)
         Fa = comp_result.allowable_stress
         Fb = 0.75 * 36.0
-        Fy = 36.0
         assert loads.fa / Fa <= 0.15
-        uc_eq1 = loads.fa / Fa + loads.fb / Fb
-        uc_eq2 = loads.fa / (0.6 * Fy) + loads.fb / Fb
-        expected_uc = max(uc_eq1, uc_eq2)
+        expected_uc = loads.fa / Fa + loads.fb / Fb
         assert abs(result.unity_check - expected_uc) < 1e-4
+        assert result.details["governing_equation"] == "3.3.1-3"
+        assert result.details["uc_eq2"] is None
         assert result.passes is True
 
     def test_high_axial_ratio_interaction(self, typical_tubular: TubularSection) -> None:
@@ -365,7 +354,11 @@ class TestCombinedLoading:
         """The governing UC is max(UC1, UC2)."""
         loads = MemberLoads(fa=12.0, fb=8.0, Cm=0.85)
         result = combined_axial_bending_uc(typical_tubular, loads)
-        assert "uc_eq1" in result.details or "uc_eq2" in result.details
+        assert result.details["uc_eq1"] is not None
+        assert result.details["uc_eq2"] is not None
+        assert result.unity_check == max(
+            result.details["uc_eq1"], result.details["uc_eq2"]
+        )
 
     def test_combined_passes_low_loads(self, typical_tubular: TubularSection) -> None:
         loads = MemberLoads(fa=2.0, fb=2.0, Cm=0.85)
@@ -401,13 +394,13 @@ class TestMemberChecks:
         assert "axial_compression" not in results
 
     def test_governing_uc_is_maximum(self, typical_tubular: TubularSection) -> None:
-        loads = MemberLoads(fa=5.0, fb=5.0, Cm=0.85, is_tension=False)
+        loads = MemberLoads(fa=5.0, fb=5.0, Cm=0.85, is_tension=False, hydrostatic_pressure=0.0)
         results = member_checks(typical_tubular, loads)
         uc_values = [r.unity_check for r in results.values()]
         assert results["governing"].unity_check == max(uc_values)
 
     def test_all_checks_pass_low_loads(self, typical_tubular: TubularSection) -> None:
-        loads = MemberLoads(fa=1.0, fb=1.0, Cm=0.85)
+        loads = MemberLoads(fa=1.0, fb=1.0, Cm=0.85, hydrostatic_pressure=0.0)
         results = member_checks(typical_tubular, loads)
         assert results["governing"].passes is True
 
@@ -493,85 +486,7 @@ class TestJointClassification:
 
 
 # ---------------------------------------------------------------------------
-# Punching shear check — API RP 2A Sec 4.3 (simplified)
-# ---------------------------------------------------------------------------
-
-class TestPunchingShear:
-    """
-    Simplified API RP 2A punching shear.
-    Vp (allowable punching shear stress) = Fy * Qf * Qq / (0.6 * sqrt(gamma))
-    UC = applied_punching / Vp
-    """
-
-    @pytest.fixture
-    def t_joint_geom(self) -> JointGeometry:
-        return JointGeometry(
-            chord_od=24.0,
-            chord_wt=1.0,
-            brace_angles=[90.0],      # T-joint: perpendicular
-            brace_ods=[12.0],
-            brace_wts=[0.5],
-            gap=6.0,
-        )
-
-    def test_vp_positive(self, t_joint_geom: JointGeometry) -> None:
-        """Allowable punching shear stress must be positive."""
-        loads = JointLoads(axial_load=50.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert result.allowable_vp > 0.0
-
-    def test_low_load_passes(self, t_joint_geom: JointGeometry) -> None:
-        loads = JointLoads(axial_load=10.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert result.passes is True
-        assert result.unity_check <= 1.0
-
-    def test_high_load_can_fail(self, t_joint_geom: JointGeometry) -> None:
-        loads = JointLoads(axial_load=5000.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert result.passes is False
-
-    def test_hand_calc_vp(self, t_joint_geom: JointGeometry) -> None:
-        """
-        Hand calculation of Vp for T/Y-joint:
-          gamma = 12, Qf=1.0 (no chord load reduction)
-          beta = d/D = 12/24 = 0.5, theta = 90 deg
-          Qq = (0.3 / (beta*(1 - 0.833*beta))) * sin(theta)
-             = (0.3 / (0.5*(1 - 0.4165))) * 1.0
-             = 0.3 / (0.5 * 0.5835) = 0.3 / 0.29175 ~ 1.02829
-          Vp = 36 * 1.0 * 1.02829 / (0.6 * sqrt(12))
-             ~ 36 * 1.02829 / 2.07846 ~ 17.810 ksi
-        """
-        beta = 0.5
-        theta_deg = 90.0
-        Qq = (0.3 / (beta * (1.0 - 0.833 * beta))) * math.sin(math.radians(theta_deg))
-        Qf = 1.0
-        gamma = 12.0
-        expected_vp = 36.0 * Qf * Qq / (0.6 * math.sqrt(gamma))
-        loads = JointLoads(axial_load=0.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert abs(result.allowable_vp - expected_vp) < 0.001
-
-    def test_uc_formula(self, t_joint_geom: JointGeometry) -> None:
-        """UC = applied_vp / allowable_vp."""
-        loads = JointLoads(axial_load=20.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert abs(result.unity_check - result.applied_vp / result.allowable_vp) < 1e-6
-
-    def test_zero_load_uc_is_zero(self, t_joint_geom: JointGeometry) -> None:
-        loads = JointLoads(axial_load=0.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=0)
-        assert result.unity_check == 0.0
-        assert result.passes is True
-
-    def test_invalid_brace_index_raises(self, t_joint_geom: JointGeometry) -> None:
-        loads = JointLoads(axial_load=10.0, ipb_moment=0.0, opb_moment=0.0)
-        with pytest.raises((IndexError, ValueError)):
-            punching_shear_uc(t_joint_geom, loads, chord_fy=36.0, brace_index=5)
-
-
-# ---------------------------------------------------------------------------
-# MemberCheckResult and JointCheckResult dataclasses
+# MemberCheckResult dataclass
 # ---------------------------------------------------------------------------
 
 class TestResultDataclasses:
@@ -585,23 +500,6 @@ class TestResultDataclasses:
         assert hasattr(result, "applied_stress")
         assert hasattr(result, "check_type")
         assert hasattr(result, "details")
-
-    def test_joint_check_result_fields(self) -> None:
-        geom = JointGeometry(
-            chord_od=24.0,
-            chord_wt=1.0,
-            brace_angles=[45.0],
-            brace_ods=[12.0],
-            brace_wts=[0.5],
-            gap=6.0,
-        )
-        loads = JointLoads(axial_load=10.0, ipb_moment=0.0, opb_moment=0.0)
-        result = punching_shear_uc(geom, loads, chord_fy=36.0, brace_index=0)
-        assert hasattr(result, "unity_check")
-        assert hasattr(result, "passes")
-        assert hasattr(result, "allowable_vp")
-        assert hasattr(result, "applied_vp")
-        assert hasattr(result, "check_type")
 
     def test_member_check_result_passes_bool(self, typical_tubular: TubularSection) -> None:
         result = axial_compression_uc(typical_tubular, fa=5.0)

@@ -29,6 +29,8 @@ import logging
 from pathlib import Path
 import json
 
+from digitalmodel.citations.schema import Citation, validate_citation
+
 try:
     import yaml
     _YAML_AVAILABLE = True
@@ -93,6 +95,9 @@ class PowerLawSNCurve(SNCurveBase):
     This is the most common form for high-cycle fatigue analysis.
     """
 
+    # Set from the DNV class and environment row for non-tubular details.
+    _dnv_thickness_exponent: Optional[float] = None
+
     def __init__(
         self,
         name: str,
@@ -105,6 +110,8 @@ class PowerLawSNCurve(SNCurveBase):
         A2: Optional[float] = None,
         m2: Optional[float] = None,
         knee_cycles: Optional[float] = None,
+        citations: Tuple[Citation, ...] = (),
+        citation_root: Optional[Path] = None,
     ):
         """
         Initialize power law S-N curve
@@ -124,6 +131,10 @@ class PowerLawSNCurve(SNCurveBase):
             Cycle cutoff for fatigue limit application (single slope only)
         material : MaterialProperties, optional
             Material properties
+        citations : tuple of Citation, optional
+            Provenance sidecar, resolved before construction and calculation.
+        citation_root : Path, optional
+            Packaged reference root; omitted roots use the configured resolver.
         A2, m2, knee_cycles : float, optional
             Second segment, N = A2 * S^(-m2) below the knee stress
             (A / knee_cycles)^(1/m). Give all three or none. With a second
@@ -141,6 +152,14 @@ class PowerLawSNCurve(SNCurveBase):
         self.A2 = A2
         self.m2 = m2
         self.knee_cycles = knee_cycles
+        self.citations = tuple(citations)
+        self.citation_root = citation_root
+        self._validate_citations()
+
+    def _validate_citations(self) -> None:
+        """Resolve the sidecar at construction and before numeric calculation."""
+        for citation in self.citations:
+            validate_citation(citation, repo_root=self.citation_root)
 
     @property
     def knee_stress(self) -> Optional[float]:
@@ -151,6 +170,7 @@ class PowerLawSNCurve(SNCurveBase):
 
     def get_allowable_cycles(self, stress_range: StressCycles) -> StressCycles:
         """Calculate allowable cycles using power law"""
+        self._validate_citations()
         S = np.asarray(stress_range, dtype=float)
 
         # Handle scalar input
@@ -185,6 +205,7 @@ class PowerLawSNCurve(SNCurveBase):
 
     def get_stress_range(self, cycles: StressCycles) -> StressCycles:
         """Calculate stress range for given cycles"""
+        self._validate_citations()
         N = np.asarray(cycles, dtype=float)
 
         # Handle scalar input
@@ -203,6 +224,7 @@ class PowerLawSNCurve(SNCurveBase):
             lower = finite_mask & (N > self.knee_cycles)
             S[upper] = (self.A / N[upper]) ** (1 / self.m)
             S[lower] = (self.A2 / N[lower]) ** (1 / self.m2)
+            S[np.isnan(N)] = np.nan
             return float(S[0]) if scalar_input else S
 
         S = np.full_like(N, self.fatigue_limit, dtype=float)
@@ -263,6 +285,11 @@ class BilinearSNCurve(SNCurveBase):
 
         # Calculate transition stress for continuity
         self.transition_stress = (A1 / transition_cycles) ** (1/m1)
+        if not np.isscalar(fatigue_limit) or not np.isfinite(fatigue_limit) or fatigue_limit < 0:
+            raise ValueError("fatigue_limit must be a finite non-negative scalar")
+        if (fatigue_limit > self.transition_stress
+                and not np.isclose(fatigue_limit, self.transition_stress, rtol=1e-12, atol=0)):
+            raise ValueError("fatigue_limit must not exceed transition_stress")
 
         # Verify continuity
         stress_check = (A2 / transition_cycles) ** (1/m2)
@@ -361,37 +388,24 @@ class StandardSNCurves:
         'S-N2': {'A': 1.24e11, 'm': 3.0, 'fatigue_limit': 0.0},  # Tubular joints
     }
 
-    # BS 7608 Curves
-    BS_CURVES = {
-        'B': {'A': 3.9e12, 'm': 3.0, 'fatigue_limit': 100.0},
-        'C': {'A': 1.0e12, 'm': 3.0, 'fatigue_limit': 63.0},
-        'D': {'A': 3.9e11, 'm': 3.0, 'fatigue_limit': 50.0},
-        'E': {'A': 1.6e11, 'm': 3.0, 'fatigue_limit': 40.0},
-        'F': {'A': 6.3e10, 'm': 3.0, 'fatigue_limit': 32.0},
-        'F2': {'A': 2.5e10, 'm': 3.0, 'fatigue_limit': 25.0},
-        'G': {'A': 1.0e10, 'm': 3.0, 'fatigue_limit': 20.0},
-        'W': {'A': 3.9e9, 'm': 3.0, 'fatigue_limit': 16.0},
-    }
+    # BS 7608:2014 (+A1:2015), clause 16.2, Table 18 design curves in air, and
+    # AWS D1.1 (2020) Table 2.5 categories. Both are filled at the end of this
+    # module from the shared catalogue (digitalmodel.fatigue.sn_library), with
+    # the edition in each entry (#5434, PRO-118). The former hard-coded rows
+    # disagreed with that catalogue: BS class B used m = 3 for the m = 4 of
+    # Table 18 (life 1.56x long at 400 MPa), and every AWS A was about 10x low.
+    # BS class W is the class W1 of the 2014 edition; AWS B1 and E1 are
+    # categories B' and E'. AWS C1 (C') has no catalogue row and is refused.
+    BS_CURVES: Dict[str, Dict[str, float]] = {}
+    AWS_CURVES: Dict[str, Dict[str, float]] = {}
 
-    # AWS D1.1 Curves (simplified)
-    AWS_CURVES = {
-        'A': {'A': 8.11e11, 'm': 3.0, 'fatigue_limit': 165.0},
-        'B': {'A': 3.91e11, 'm': 3.0, 'fatigue_limit': 110.0},
-        'B1': {'A': 2.63e11, 'm': 3.0, 'fatigue_limit': 83.0},
-        'C': {'A': 1.37e11, 'm': 3.0, 'fatigue_limit': 69.0},
-        'C1': {'A': 1.01e11, 'm': 3.0, 'fatigue_limit': 55.0},
-        'D': {'A': 7.21e10, 'm': 3.0, 'fatigue_limit': 48.0},
-        'E': {'A': 3.61e10, 'm': 3.0, 'fatigue_limit': 31.0},
-        'E1': {'A': 1.81e10, 'm': 3.0, 'fatigue_limit': 18.0},
-    }
-
-    # BS 7608 (revised) Curves — UK steel structures, m=4.0 slope
-    # log10(N) = log10(A) - m * log10(S), reference thickness t_ref=22mm
-    # Class D: log10(N) = 15.3697 - 4.0 * log10(S)  [S in MPa]
-    BS_7608_REVISED_CURVES = {
-        'D': {'A': 10 ** 15.3697, 'm': 4.0, 'fatigue_limit': 40.0,
-              'cutoff_cycles': 1e9},
-    }
+    # BS 7608 (revised) Curves. Class D is the BS 7608:2014 clause 16.2,
+    # Table 18 design curve (mean minus two standard deviations, C2 = 1.52e12,
+    # m = 3, then m = 5 beyond 5e7 cycles, clause 16.4; #5230), read from the shared catalogue
+    # record BS7608:D:air at the end of this module (#4265). The former entry
+    # (log A = 15.3697, m = 4) was the Table 18 class B mean line and gave
+    # lives 15 times too long at 100 MPa and 27 times at 50 MPa.
+    BS_7608_REVISED_CURVES: Dict[str, Dict[str, float]] = {}
 
     # ISO 19902 Annex O — offshore fixed steel structures
     # F_AIR:     log10(N) = 12.48 - 3.0 * log10(S)   [S in N/mm² = MPa]
@@ -406,10 +420,8 @@ class StandardSNCurves:
                      'cutoff_cycles': 1e8},
     }
 
-    # DNVGL-RP-C203 (latest) — T curve for tubular joints with SCF integration.
-    # The group keeps its "latest" label; the values are verified against the
-    # DNV-RP-C203 (2011) T rows (#2165). Whether the later edition tabulates
-    # the same values is not established here. Both segments, no cut-off
+    # Tubular joints with SCF integration: DNV-RP-C203 (October 2011) T rows
+    # (#2165), both segments, no cut-off
     # (2011 section 2.4), fatigue limit at 1e7 cycles kept for reporting:
     # T_AIR   (Table 2-1): log N = 12.164 - 3 log S above the 1e7 knee,
     #                      log N = 15.606 - 5 log S below it  [S in MPa]
@@ -486,6 +498,8 @@ class StandardSNCurves:
                 "StandardSNCurves.register_custom_curve(), and select it with "
                 "get_curve('CUSTOM', <name>)."
             )
+        bs_curves = _library_block(yaml_path, "BS", standards.get("BS", {}).get("curves", {}))
+        aws_curves = _library_block(yaml_path, "AWS", standards.get("AWS", {}).get("curves", {}))
         # User curves under their own names; a malformed entry raises.
         custom_block = standards.get("CUSTOM") or {}
         for curve_name, params in (custom_block.get("curves") or {}).items():
@@ -494,9 +508,9 @@ class StandardSNCurves:
             if 'API' in standards and 'curves' in standards['API']:
                 cls.API_CURVES = standards['API']['curves']
             if 'BS' in standards and 'curves' in standards['BS']:
-                cls.BS_CURVES = standards['BS']['curves']
+                cls.BS_CURVES = bs_curves
             if 'AWS' in standards and 'curves' in standards['AWS']:
-                cls.AWS_CURVES = standards['AWS']['curves']
+                cls.AWS_CURVES = aws_curves
             if 'DNV' in standards and 'multislope' in standards['DNV']:
                 cls.DNV_MULTISLOPE_CURVES = standards['DNV']['multislope']
             cls._loaded_from_yaml = True
@@ -586,7 +600,7 @@ class StandardSNCurves:
         env = environment.lower()
         if env == "free_corrosion":
             fc = _c203.FREE_CORROSION[key]
-            return PowerLawSNCurve(
+            curve = PowerLawSNCurve(
                 name=f"DNV-{key}-free_corrosion",
                 A=10.0**fc.log_a,
                 m=_c203.M_FREE_CORROSION,
@@ -594,6 +608,8 @@ class StandardSNCurves:
                 cutoff_cycles=np.inf,
                 material=material,
             )
+            curve._dnv_thickness_exponent = fc.k
+            return curve
         p = _c203.BILINEAR[key]
         if env == "air":
             log_a1, knee = p.log_a1_air, _c203.N_KNEE_AIR
@@ -604,7 +620,7 @@ class StandardSNCurves:
                 f"Unknown environment: {environment}. "
                 "Use 'air', 'seawater_cp' or 'free_corrosion'."
             )
-        return PowerLawSNCurve(
+        curve = PowerLawSNCurve(
             name=f"DNV-{key}" if env == "air" else f"DNV-{key}-{env}",
             A=10.0**log_a1,
             m=p.m1,
@@ -614,6 +630,8 @@ class StandardSNCurves:
             m2=p.m2,
             knee_cycles=knee,
         )
+        curve._dnv_thickness_exponent = p.k
+        return curve
 
     @classmethod
     def get_curve(cls,
@@ -655,7 +673,7 @@ class StandardSNCurves:
         params = curves_dict[standard][curve_class]
         name = f"{standard}-{curve_class}"
 
-        return PowerLawSNCurve(
+        curve = PowerLawSNCurve(
             name=name,
             A=params['A'],
             m=params['m'],
@@ -665,7 +683,15 @@ class StandardSNCurves:
             A2=params.get("A2"),
             m2=params.get("m2"),
             knee_cycles=params.get("knee_cycles"),
+            citations=_bs_c.get_citations() if params.get("curve_id") == _bs_c.curve_id else (),
+            citation_root=BS7608_BASIS_ROOT if params.get("curve_id") == _bs_c.curve_id else None,
         )
+        if params.get("standard_edition"):
+            curve.standard_edition = params["standard_edition"]
+            curve.curve_id = params.get("curve_id")
+        if standard == "DNV":
+            curve._dnv_thickness_exponent = _c203.BILINEAR[curve_class].k
+        return curve
 
     @classmethod
     def get_multislope_curve(cls,
@@ -852,6 +878,23 @@ class MeanStressCorrection:
         return stress_amplitude * ((1 - stress_ratio) ** (gamma - 1))
 
 
+class _DefaultThicknessExponent(float):
+    """Distinguish the legacy numeric default from an explicit 0.25 override."""
+
+
+_DEFAULT_THICKNESS_EXPONENT = _DefaultThicknessExponent(0.25)
+
+
+def _validate_thicknesses(curve: PowerLawSNCurve, actual: float, reference: float) -> None:
+    for thickness in (actual, reference):
+        if thickness is None or not np.isfinite(thickness):
+            raise ValueError("Actual and reference thickness must be finite")
+        if thickness <= 0:
+            raise ValueError("Thickness must be positive")
+    if curve._dnv_thickness_exponent is not None and reference != _c203.T_REF_WELDED_MM:
+        raise ValueError("Tabulated non-tubular DNV curves require a 25 mm reference thickness")
+
+
 class ThicknessCorrection:
     """
     Thickness effect corrections for welded joints
@@ -863,7 +906,7 @@ class ThicknessCorrection:
     def apply_thickness_effect(base_curve: PowerLawSNCurve,
                               actual_thickness: float,
                               reference_thickness: float = 25.0,
-                              thickness_exponent: float = 0.25) -> PowerLawSNCurve:
+                              thickness_exponent: float = _DEFAULT_THICKNESS_EXPONENT) -> PowerLawSNCurve:
         """
         Apply thickness correction to S-N curve
 
@@ -875,19 +918,23 @@ class ThicknessCorrection:
             Actual thickness in mm
         reference_thickness : float, default=25.0
             Reference thickness in mm
-        thickness_exponent : float, default=0.25
-            Thickness correction exponent
+        thickness_exponent : float, optional
+            Defaults to the DNV class exponent when available, otherwise 0.25.
 
         Returns
         -------
         PowerLawSNCurve
             Thickness-corrected S-N curve
         """
-        if actual_thickness <= 0:
-            raise ValueError("Thickness must be positive")
+        _validate_thicknesses(base_curve, actual_thickness, reference_thickness)
 
         # Thickness correction factor
+        class_exponent = base_curve._dnv_thickness_exponent
+        if thickness_exponent is _DEFAULT_THICKNESS_EXPONENT and class_exponent is not None:
+            thickness_exponent = class_exponent
         thickness_factor = (actual_thickness / reference_thickness) ** thickness_exponent
+        if class_exponent is not None:
+            thickness_factor = max(thickness_factor, 1.0)
 
         # Apply to fatigue strength coefficient
         corrected_A = base_curve.A / (thickness_factor ** base_curve.m)
@@ -905,15 +952,19 @@ class ThicknessCorrection:
                 knee_cycles=base_curve.knee_cycles,
             )
 
-        return PowerLawSNCurve(
+        corrected = PowerLawSNCurve(
             name=corrected_name,
             A=corrected_A,
             m=base_curve.m,
             fatigue_limit=base_curve.fatigue_limit / thickness_factor,
             cutoff_cycles=base_curve.cutoff_cycles,
             material=base_curve.material,
+            citations=base_curve.citations,
+            citation_root=base_curve.citation_root,
             **second,
         )
+        corrected._dnv_thickness_exponent = base_curve._dnv_thickness_exponent
+        return corrected
 
 
 class SNDataFitting:
@@ -1044,6 +1095,18 @@ def plot_sn_curve(curve: SNCurveBase,
 
 
 # Convenience functions for common use cases
+def _apply_standard_thickness(
+    curve: PowerLawSNCurve, thickness: float, reference_thickness: float,
+) -> PowerLawSNCurve:
+    """Use the Table 2-1 exponent for DNV non-tubular welded details."""
+    _validate_thicknesses(curve, thickness, reference_thickness)
+    if thickness == reference_thickness:
+        return curve
+    if curve._dnv_thickness_exponent is not None and thickness < reference_thickness:
+        return curve
+    return ThicknessCorrection.apply_thickness_effect(curve, thickness, reference_thickness)
+
+
 def get_dnv_curve(curve_class: str,
                   thickness: Optional[float] = None) -> PowerLawSNCurve:
     """Get a DNV-RP-C203 in-air curve with optional thickness correction.
@@ -1054,16 +1117,9 @@ def get_dnv_curve(curve_class: str,
     Table 2-1 and applies only above the 25 mm reference thickness (#2165).
     """
     curve = StandardSNCurves.get_curve('DNV', curve_class)
-
-    if thickness and thickness > _c203.T_REF_WELDED_MM:
-        curve = ThicknessCorrection.apply_thickness_effect(
-            curve,
-            thickness,
-            reference_thickness=_c203.T_REF_WELDED_MM,
-            thickness_exponent=_c203.BILINEAR[curve_class].k,
-        )
-
-    return curve
+    if thickness is None:
+        return curve
+    return _apply_standard_thickness(curve, thickness, _c203.T_REF_WELDED_MM)
 
 
 def get_api_curve(curve_class: str) -> PowerLawSNCurve:
@@ -1080,6 +1136,7 @@ def get_bs_curve(curve_class: str) -> PowerLawSNCurve:
 # every class above is defined, because digitalmodel.fatigue imports this module
 # back (a top-of-module import is circular).
 from digitalmodel.fatigue import c203_sn_tables as _c203  # noqa: E402
+from digitalmodel.fatigue.sn_library import BS7608_BASIS_ROOT, get_library_curve  # noqa: E402
 
 
 def _dnv_curves_from_c203() -> Dict[str, Dict[str, float]]:
@@ -1100,6 +1157,106 @@ def _dnv_curves_from_c203() -> Dict[str, Dict[str, float]]:
 
 
 StandardSNCurves.DNV_CURVES = _dnv_curves_from_c203()
+
+_bs_c = get_library_curve("BS7608:C:air")
+_BS_C_PARAMS = {
+    "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
+    "A": 10**_bs_c.log_a1, "m": _bs_c.m1, "fatigue_limit": _bs_c.endurance_limit,
+    "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2, "knee_cycles": _bs_c.n_transition,
+}
+
+
+def _library_params(curve_id: str) -> Dict[str, float]:
+    """Curve parameters of one catalogue record, with its id and edition; a
+    two-segment record carries its second segment and knee."""
+    rec = get_library_curve(curve_id)
+    params = {
+        "curve_id": rec.curve_id, "standard_edition": rec.standard_edition,
+        "A": 10.0**rec.log_a1, "m": rec.m1, "fatigue_limit": rec.endurance_limit,
+    }
+    if rec.m2 is not None and rec.log_a2 is not None:
+        params.update(A2=10.0**rec.log_a2, m2=rec.m2, knee_cycles=rec.n_transition)
+    else:
+        # Single slope down to the stress-based fatigue limit, with no cap on the
+        # cycle count: AWS E' at 20 MPa is 10^11.30 / 20^3 = 2.494e7 cycles,
+        # which the default 1e7 cap cut to 1e7 (2.49x the damage).
+        params["cutoff_cycles"] = float("inf")
+    return params
+
+
+# Class name in this module -> catalogue record (#5434, PRO-118).
+_LIBRARY_IDS: Dict[str, Dict[str, str]] = {
+    "BS": {
+        **{c: f"BS7608:{c}:air" for c in ("B", "C", "D", "E", "F", "F2", "G")},
+        "W": "BS7608:W1:air",  # class W of BS 7608:1993 is W1 in the 2014 edition
+    },
+    "AWS": {
+        **{c: f"AWS-D1.1:{c}:air" for c in ("A", "B", "C", "D", "E")},
+        "B1": "AWS-D1.1:B':air",
+        "E1": "AWS-D1.1:E':air",
+    },
+}
+_LIBRARY_REFUSED = {
+    ("AWS", "C1"): "AWS D1.1 category C' (C1) has no row in the shared S-N "
+                   "catalogue; register its Table 2.5 constants as a CUSTOM curve.",
+}
+
+
+def _library_curves(standard: str) -> Dict[str, Dict[str, float]]:
+    return {name: _library_params(cid) for name, cid in _LIBRARY_IDS[standard].items()}
+
+
+def _library_block(yaml_path, standard: str, block) -> Dict[str, Dict[str, float]]:
+    """Resolve a BS or AWS 'curves' block of the data-dir YAML against the
+    catalogue. Each class takes the catalogue record: as ``{curve_id: ...}``
+    naming that record, or as a legacy numeric A, m, fatigue_limit entry,
+    which is replaced. A class without a catalogue record is refused."""
+    out = _library_curves(standard)
+    for name, entry in (block or {}).items():
+        name = str(name)
+        if (standard, name) in _LIBRARY_REFUSED:
+            raise ValueError(f"{yaml_path}: {standard} class {name!r}: "
+                             f"{_LIBRARY_REFUSED[(standard, name)]}")
+        expected = _LIBRARY_IDS[standard].get(name)
+        if expected is None:
+            raise ValueError(
+                f"{yaml_path}: {standard} class {name!r} has no record in the shared "
+                "S-N catalogue; give a modified curve its own name under "
+                "'standards.CUSTOM.curves'.")
+        if entry != {"curve_id": expected} and not _legacy_bs_class_c(entry):
+            raise ValueError(f"{standard} class {name} requires curve_id {expected!r} "
+                             "or the legacy numeric A, m and fatigue_limit fields")
+    return out
+
+
+StandardSNCurves.BS_CURVES = _library_curves("BS")
+StandardSNCurves.AWS_CURVES = _library_curves("AWS")
+StandardSNCurves.BS_CURVES["C"] = _BS_C_PARAMS.copy()
+
+
+def _bs7608_revised_from_library(curve_class: str) -> Dict[str, float]:
+    """BS 7608:2014 Table 18 design curve for one class, both segments, from
+    the shared catalogue record (the segment switch is at its knee stress)."""
+    rec = get_library_curve(f"BS7608:{curve_class}:air")
+    return {
+        "curve_id": rec.curve_id,
+        "A": 10.0**rec.log_a1, "m": rec.m1, "fatigue_limit": rec.endurance_limit,
+        "A2": 10.0**rec.log_a2, "m2": rec.m2, "knee_cycles": rec.n_transition,
+    }
+
+
+StandardSNCurves.BS_7608_REVISED_CURVES = {"D": _bs7608_revised_from_library("D")}
+
+
+def _legacy_bs_class_c(entry) -> bool:
+    if not isinstance(entry, dict) or entry.keys() != {"A", "m", "fatigue_limit"}:
+        return False
+    # PyYAML reads some scientific notation (e.g. 1.0e12) as a string.
+    try:
+        return all(type(v) in (int, float, str) and np.isfinite(float(v))
+                   for v in entry.values())
+    except (ValueError, OverflowError):
+        return False
 
 
 if __name__ == "__main__":

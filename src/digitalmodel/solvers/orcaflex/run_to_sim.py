@@ -156,7 +156,14 @@ class OrcaFlexModelRunner:
         
         Returns:
             dict: Summary of batch processing results
+
+        Raises:
+            ValueError: model_list is empty. An empty batch is a discovery
+                error, not a run with a 0 % success rate (#4951).
         """
+        model_list = list(model_list)
+        if not model_list:
+            raise ValueError("run_batch received no models to run")
         logger.info("=" * 80)
         logger.info("Starting Parallel Batch Processing")
         logger.info(f"Total models: {len(model_list)}")

@@ -43,6 +43,12 @@ def load_config(config_path: Path) -> Dict[str, Any]:
     """
     with open(config_path, 'r') as f:
         config = yaml.safe_load(f)
+
+    # An empty file or a list used to fail later with a TypeError (#4966).
+    if not isinstance(config, dict):
+        raise ValueError(
+            f"Configuration file {config_path} does not hold a mapping of settings"
+        )
     
     # Resolve relative paths based on config file location
     config_dir = config_path.parent
@@ -183,7 +189,11 @@ def main(argv: Optional[list] = None) -> int:
             print(f"Error: Configuration file not found: {args.config}")
             return 1
         
-        config = load_config(config_path)
+        try:
+            config = load_config(config_path)
+        except (ValueError, yaml.YAMLError) as exc:
+            print(f"Error: {exc}")
+            return 1
         
         # Override with command line arguments if provided
         if not args.input_directory and 'input_directory' in config:
@@ -194,8 +204,8 @@ def main(argv: Optional[list] = None) -> int:
             args.report = config['output']['report']
         if not args.visualizations and 'output' in config and 'visualizations' in config['output']:
             args.visualizations = config['output']['visualizations']
-        if 'pattern' in config:
-            args.pattern = config.get('pattern', args.pattern)
+        if 'pattern' in config and args.pattern == parser.get_default('pattern'):
+            args.pattern = config['pattern']
     
     # Validate required arguments
     if not args.input_directory:
@@ -226,7 +236,15 @@ def main(argv: Optional[list] = None) -> int:
             print(f"Loading CSV files from: {csv_directory}")
             print(f"Pattern: {args.pattern}")
         
-        analyzer = MooringComparativeAnalysis(str(csv_directory))
+        analyzer = MooringComparativeAnalysis(str(csv_directory), pattern=args.pattern)
+
+        # A directory without any recognised result file used to give a report
+        # of "not evaluated" sections and exit code 0 (#4966).
+        if not (analyzer.pretension_files or analyzer.stiffness_analysis_files
+                or analyzer.stiffness_summary_files or analyzer.fender_force_files):
+            print(f"Error: no pretension, stiffness or fender force CSV files matching "
+                  f"{args.pattern!r} in {csv_directory}")
+            return 1
         
         # Perform analysis
         if args.verbose:

@@ -125,6 +125,6 @@ if __name__ == '__main__':
 
     jl.output_from_template_example1(searchpath=parent_path)
     # pdfkit unit tests
-    pdf_rep = PDFReports(wkhtmltopdf_path='exe\wkhtmltopdf.exe')
+    pdf_rep = PDFReports(wkhtmltopdf_path=r'exe\wkhtmltopdf.exe')
     filename = os.path.join(parent_path, 'results/example.pdf')
     pdf_rep.simple_example_101(filename=filename)

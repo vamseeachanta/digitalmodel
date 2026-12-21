@@ -14,6 +14,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from ..yaml_utils import read_compound_table
 from .builders.riser_lines_builder import RiserLinesBuilder
 from .schema.generic import GenericModel, TYPED_FIELD_MAP
 from .schema.riser import EndConnection, Riser
@@ -78,28 +79,6 @@ _END_FIELDS = {
 _POSITION_COLUMNS = ("ConnectionX", "ConnectionY", "ConnectionZ")
 
 
-def _table(properties: dict, required: set[str]) -> tuple[str, list[str], list]:
-    """Find one unambiguous compound table, accepting reordered columns."""
-    matches = []
-    for key, rows in properties.items():
-        if not isinstance(key, str):
-            continue
-        columns = [column.strip() for column in key.split(",")]
-        if required.issubset(columns):
-            matches.append((key, columns, rows))
-    if len(matches) != 1:
-        raise ValueError(f"Expected one table containing {sorted(required)}")
-    key, columns, rows = matches[0]
-    if len(set(columns)) != len(columns) or not isinstance(rows, list) or not rows:
-        raise ValueError(f"Invalid table: {key}")
-    for row in rows:
-        if not isinstance(row, list) or len(row) > len(columns):
-            raise ValueError(f"Invalid row in table: {key}")
-        if not required.issubset(columns[:len(row)]):
-            raise ValueError(f"Missing required cell in table: {key}")
-    return key, columns, rows
-
-
 def _extract_scalars(obj: dict, fields: dict[str, str]) -> dict[str, Any]:
     """Move effective scalar properties, respecting generic typed precedence.
 
@@ -140,7 +119,7 @@ def _connection_table(properties: dict) -> tuple[str, list[str], list]:
     """Reject standalone angles whose precedence is not mapped by this bridge."""
     if any(native in properties for native in _END_FIELDS.values()):
         raise ValueError("Standalone riser connection angles are not supported")
-    return _table(properties, {"Connection", *_POSITION_COLUMNS})
+    return read_compound_table(properties, {"Connection", *_POSITION_COLUMNS})
 
 
 def extract_riser(generic: dict) -> Riser:
@@ -156,7 +135,7 @@ def extract_riser(generic: dict) -> Riser:
         raise ValueError("Riser conversion requires one line and one vessel")
     line = lines[0]
     props = line.get("properties") or {}
-    _, section_columns, section_rows = _table(props, set(_SECTION_FIELDS.values()))
+    _, section_columns, section_rows = read_compound_table(props, set(_SECTION_FIELDS.values()))
     sections = [
         {field: row[section_columns.index(native)]
          for field, native in _SECTION_FIELDS.items()}
@@ -275,7 +254,7 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     typed_line = riser.lines[0]
     line["name"] = typed_line.name
     props = line["properties"]
-    section_key, columns, rows = _table(props, set(_SECTION_FIELDS.values()))
+    section_key, columns, rows = read_compound_table(props, set(_SECTION_FIELDS.values()))
     if len(rows) != len(typed_line.sections):
         raise ValueError("Riser section count must match the generic fallback")
     for row, section in zip(rows, typed_line.sections, strict=True):

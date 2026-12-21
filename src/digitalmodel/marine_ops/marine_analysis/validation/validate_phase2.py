@@ -53,7 +53,8 @@ except ImportError:
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
-from digitalmodel.marine_ops.marine_analysis.environmental_loading.ocimf import (
+from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     OCIMFDatabase,
     EnvironmentalForces,
     EnvironmentalConditions,
@@ -65,6 +66,56 @@ from digitalmodel.marine_ops.marine_analysis.environmental_loading.ocimf import 
 plt.style.use('seaborn-v0_8-whitegrid')
 sns.set_palette("husl")
 warnings.filterwarnings('ignore')
+
+
+
+def _stat(results: Dict, *keys: str) -> Optional[float]:
+    """A statistic from ``results['statistics']``; None when it is absent."""
+    value = results.get('statistics', {})
+    for key in keys:
+        if not isinstance(value, dict) or key not in value:
+            return None
+        value = value[key]
+    return value
+
+
+def _missing(value) -> bool:
+    return value is None or bool(np.isnan(value))
+
+
+def _pct(value, digits: int, limit: Optional[float] = None) -> str:
+    """Error in % for the dashboard; a missing statistic reads "not evaluated",
+    never 0 (#5438); above ``limit`` it never reads as the limit."""
+    if _missing(value):
+        return "not evaluated"
+    value = float(value)
+    shown = round(value, digits) if limit is None else display_round(value, digits, limit)
+    while digits < 12 and round(value, digits) != shown:
+        digits += 1
+    return f"{shown:.{digits}f}%"
+
+
+def _verdict_td(value, tolerance: float) -> str:
+    """Status cell; a missing statistic is not evaluated, never a pass (#5438)."""
+    if _missing(value):
+        return '<td class="metric-warning">not evaluated</td>'
+    if within_limit(float(value), tolerance):
+        return '<td class="metric-good">✅ Pass</td>'
+    return '<td class="metric-bad">❌ Fail</td>'
+
+
+def _module_badge(results: Dict, governing: List[Tuple[str, ...]]) -> str:
+    """Module badge; a missing governing statistic withholds PASSED (#5438)."""
+    if 'passed' not in results or (results['passed'] and any(
+        _missing(_stat(results, *keys)) for keys in governing
+    )):
+        icon, css, text = '⚠️', 'status-fail', 'NOT EVALUATED'
+    elif results.get('passed', False):
+        icon, css, text = '✅', 'status-pass', 'PASSED'
+    else:
+        icon, css, text = '❌', 'status-fail', 'FAILED'
+    return (f'<div class="stat-value">{icon}</div>\n'
+            f'                <div class="status-badge {css}">{text}</div>')
 
 
 class Phase2Validator:
@@ -369,7 +420,7 @@ class Phase2Validator:
 
             # Check tolerance (±1%)
             tolerance = 1.0  # percent
-            if results['statistics']['max_error'] > tolerance:
+            if not within_limit(results['statistics']['max_error'], tolerance):
                 results['passed'] = False
                 results['errors'].append(f"Max error {results['statistics']['max_error']:.2f}% exceeds {tolerance}% tolerance")
 
@@ -470,11 +521,11 @@ class Phase2Validator:
 
             # Check tolerance (±5%)
             tolerance = 5.0
-            if results['statistics']['added_mass']['max_error'] > tolerance:
+            if not within_limit(results['statistics']['added_mass']['max_error'], tolerance):
                 results['passed'] = False
                 results['errors'].append(f"Added mass max error {results['statistics']['added_mass']['max_error']:.2f}% exceeds {tolerance}%")
 
-            if results['statistics']['damping']['max_error'] > tolerance:
+            if not within_limit(results['statistics']['damping']['max_error'], tolerance):
                 results['passed'] = False
                 results['errors'].append(f"Damping max error {results['statistics']['damping']['max_error']:.2f}% exceeds {tolerance}%")
 
@@ -1028,29 +1079,23 @@ class Phase2Validator:
         <div class="summary">
             <div class="stat-card">
                 <div class="stat-label">OCIMF Module</div>
-                <div class="stat-value">{'✅' if self.ocimf_results.get('passed', False) else '❌'}</div>
-                <div class="status-badge {'status-pass' if self.ocimf_results.get('passed', False) else 'status-fail'}">
-                    {'PASSED' if self.ocimf_results.get('passed', False) else 'FAILED'}
-                </div>
+                {_module_badge(self.ocimf_results, [("max_error",)])}
             </div>
 
             <div class="stat-card">
                 <div class="stat-label">Hydro Coefficients</div>
-                <div class="stat-value">{'✅' if self.hydro_results.get('passed', False) else '❌'}</div>
-                <div class="status-badge {'status-pass' if self.hydro_results.get('passed', False) else 'status-fail'}">
-                    {'PASSED' if self.hydro_results.get('passed', False) else 'FAILED'}
-                </div>
+                {_module_badge(self.hydro_results, [("added_mass", "max_error"), ("damping", "max_error")])}
             </div>
 
             <div class="stat-card">
                 <div class="stat-label">OCIMF Mean Error</div>
-                <div class="stat-value">{self.ocimf_results.get('statistics', {}).get('mean_error', 0):.3f}%</div>
+                <div class="stat-value">{_pct(_stat(self.ocimf_results, "mean_error"), 3, 1.0)}</div>
                 <div class="stat-label">Target: &lt;1%</div>
             </div>
 
             <div class="stat-card">
                 <div class="stat-label">Hydro Mean Error</div>
-                <div class="stat-value">{self.hydro_results.get('statistics', {}).get('added_mass', {}).get('mean_error', 0):.3f}%</div>
+                <div class="stat-value">{_pct(_stat(self.hydro_results, "added_mass", "mean_error"), 3, 5.0)}</div>
                 <div class="stat-label">Target: &lt;5%</div>
             </div>
         </div>
@@ -1069,31 +1114,27 @@ class Phase2Validator:
                 <tbody>
                     <tr>
                         <td>Mean Error</td>
-                        <td>{self.ocimf_results.get('statistics', {}).get('mean_error', 0):.4f}%</td>
+                        <td>{_pct(_stat(self.ocimf_results, "mean_error"), 4, 1.0)}</td>
                         <td>±1%</td>
-                        <td class="{'metric-good' if self.ocimf_results.get('statistics', {}).get('mean_error', 0) < 1.0 else 'metric-bad'}">
-                            {'✅ Pass' if self.ocimf_results.get('statistics', {}).get('mean_error', 0) < 1.0 else '❌ Fail'}
-                        </td>
+                        {_verdict_td(_stat(self.ocimf_results, "mean_error"), 1.0)}
                     </tr>
                     <tr>
                         <td>Max Error</td>
-                        <td>{self.ocimf_results.get('statistics', {}).get('max_error', 0):.4f}%</td>
+                        <td>{_pct(_stat(self.ocimf_results, "max_error"), 4, 1.0)}</td>
                         <td>±1%</td>
-                        <td class="{'metric-good' if self.ocimf_results.get('statistics', {}).get('max_error', 0) < 1.0 else 'metric-bad'}">
-                            {'✅ Pass' if self.ocimf_results.get('statistics', {}).get('max_error', 0) < 1.0 else '❌ Fail'}
-                        </td>
+                        {_verdict_td(_stat(self.ocimf_results, "max_error"), 1.0)}
                     </tr>
                     <tr>
                         <td>RMSE</td>
-                        <td>{self.ocimf_results.get('statistics', {}).get('rmse', 0):.4f}%</td>
-                        <td>N/A</td>
-                        <td>-</td>
+                        <td>{_pct(_stat(self.ocimf_results, "rmse"), 4)}</td>
+                        <td>no tolerance</td>
+                        <td>not assessed</td>
                     </tr>
                     <tr>
                         <td>Std Deviation</td>
-                        <td>{self.ocimf_results.get('statistics', {}).get('std_error', 0):.4f}%</td>
-                        <td>N/A</td>
-                        <td>-</td>
+                        <td>{_pct(_stat(self.ocimf_results, "std_error"), 4)}</td>
+                        <td>no tolerance</td>
+                        <td>not assessed</td>
                     </tr>
                 </tbody>
             </table>
@@ -1114,21 +1155,17 @@ class Phase2Validator:
                 <tbody>
                     <tr>
                         <td>Added Mass</td>
-                        <td>{self.hydro_results.get('statistics', {}).get('added_mass', {}).get('mean_error', 0):.4f}%</td>
-                        <td>{self.hydro_results.get('statistics', {}).get('added_mass', {}).get('max_error', 0):.4f}%</td>
-                        <td>{self.hydro_results.get('statistics', {}).get('added_mass', {}).get('rmse', 0):.4f}%</td>
-                        <td class="{'metric-good' if self.hydro_results.get('statistics', {}).get('added_mass', {}).get('max_error', 0) < 5.0 else 'metric-bad'}">
-                            {'✅ Pass' if self.hydro_results.get('statistics', {}).get('added_mass', {}).get('max_error', 0) < 5.0 else '❌ Fail'}
-                        </td>
+                        <td>{_pct(_stat(self.hydro_results, "added_mass", "mean_error"), 4, 5.0)}</td>
+                        <td>{_pct(_stat(self.hydro_results, "added_mass", "max_error"), 4, 5.0)}</td>
+                        <td>{_pct(_stat(self.hydro_results, "added_mass", "rmse"), 4)}</td>
+                        {_verdict_td(_stat(self.hydro_results, "added_mass", "max_error"), 5.0)}
                     </tr>
                     <tr>
                         <td>Damping</td>
-                        <td>{self.hydro_results.get('statistics', {}).get('damping', {}).get('mean_error', 0):.4f}%</td>
-                        <td>{self.hydro_results.get('statistics', {}).get('damping', {}).get('max_error', 0):.4f}%</td>
-                        <td>{self.hydro_results.get('statistics', {}).get('damping', {}).get('rmse', 0):.4f}%</td>
-                        <td class="{'metric-good' if self.hydro_results.get('statistics', {}).get('damping', {}).get('max_error', 0) < 5.0 else 'metric-bad'}">
-                            {'✅ Pass' if self.hydro_results.get('statistics', {}).get('damping', {}).get('max_error', 0) < 5.0 else '❌ Fail'}
-                        </td>
+                        <td>{_pct(_stat(self.hydro_results, "damping", "mean_error"), 4, 5.0)}</td>
+                        <td>{_pct(_stat(self.hydro_results, "damping", "max_error"), 4, 5.0)}</td>
+                        <td>{_pct(_stat(self.hydro_results, "damping", "rmse"), 4)}</td>
+                        {_verdict_td(_stat(self.hydro_results, "damping", "max_error"), 5.0)}
                     </tr>
                 </tbody>
             </table>

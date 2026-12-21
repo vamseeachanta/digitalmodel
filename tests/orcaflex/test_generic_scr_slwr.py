@@ -72,7 +72,7 @@ def test_specs_match_basis_and_static_geometry(kind):
     assert spec["environment"]["water"]["density"] == p["seawater_density"] / 1000
     assert spec["environment"]["current"]["speed"] == p["static_current_speed"]
     assert spec["environment"]["waves"]["height"] == p["extreme_hs"]
-    assert spec["environment"]["waves"]["period"] == p["extreme_tp"]
+    assert spec["environment"]["waves"]["tp"] == p["extreme_tp"]
     host = spec["riser"]["vessel"]
     assert host["type_name"] == basis["host"]["type_name"]
     assert host["length"] == p["host_length"]

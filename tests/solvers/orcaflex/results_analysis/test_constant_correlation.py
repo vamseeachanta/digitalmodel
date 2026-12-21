@@ -114,7 +114,8 @@ def test_varying_controls(service, method, direction):
                          "y": [direction * x for x in (2.0, 4.0, 6.0)]})
     result = service.calculate_correlation_matrix(data, method)
     assert result["correlation_matrix"][0][1] == pytest.approx(direction)
-    assert result["p_value_matrix"][0][1] == pytest.approx(0.0)
+    # Newer SciPy returns about 1e-8 here, not exactly 0, from rounding in r.
+    assert result["p_value_matrix"][0][1] == pytest.approx(0.0, abs=1e-7)
     assert result["significance_matrix"] == [[True, True], [True, True]]
     assert result["reason_matrix"] == [[None, None], [None, None]]
     assert_json_report(service, result, 1.0)

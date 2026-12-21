@@ -19,6 +19,7 @@ from digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings import (
     RodString,
     Survey,
     estimate_damping_coeff,
+    estimate_damping_profile,
 )
 from digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings import (
     units as U,
@@ -204,6 +205,56 @@ def test_damping_refuses_input_below_correlation_validity_floor(well):
     """
     with pytest.raises(ValueError, match="validity floor"):
         solve(well, tubing_id_in=well["casing_id"] / U.IN2M)
+
+
+def _single_taper_profile(viscosity):
+    """Test geometry for a single 290 m taper with a rod density of 7850 kg/m^3.
+
+    Rod OD, coupling OD, pump bore and tubing ID are specified in inches below.
+    """
+    return estimate_damping_profile(
+        rod_diameters=np.array([0.875 * U.IN2M]),
+        coupling_diameters=np.array([1.875 * U.IN2M]),
+        taper_lengths=np.array([290.0]),
+        rod_densities=np.array([7850.0]),
+        pump_diameter=1.75 * U.IN2M,
+        tubing_id=TUBING_ID_IN * U.IN2M,
+        viscosity=viscosity,
+    )
+
+
+@pytest.mark.parametrize("viscosity_pa_s", [0.001, 0.0005])
+def test_damping_profile_uses_low_viscosity_as_given(viscosity_pa_s):
+    """Regression for #4176: 1 cP and below must not be replaced by 10 cP.
+
+    Every drag term is linear in viscosity, so the profile at ``mu`` is
+    ``mu / 0.01`` times the profile at 10 cP (0.1 at 1 cP, 0.05 at 0.5 cP).
+    """
+    reference = _single_taper_profile(0.01)
+    low = _single_taper_profile(viscosity_pa_s)
+    np.testing.assert_allclose(low, reference * (viscosity_pa_s / 0.01), rtol=1e-12)
+
+
+@pytest.mark.parametrize(
+    "viscosity_pa_s, fraction_of_one_cp", [(0.001, 1.0), (0.0005, 0.5)]
+)
+def test_damping_profile_matches_hand_calculation(viscosity_pa_s, fraction_of_one_cp):
+    """Hand calculation at 1 cP gives (n1 + n3, n2 + n4) / (rho_rod * A_rod).
+
+    n1 and n2 are concentric-annulus rod drag. The coupling terms n3 and n4
+    use the k_c1 and k_c2 correlations in damping.py's estimate_damping_coeff.
+    All four drag terms halve at 0.5 cP for the same geometry.
+    """
+    up, down = _single_taper_profile(viscosity_pa_s)
+    assert up == pytest.approx(fraction_of_one_cp * 1.1231717638e-03, rel=1e-8)
+    assert down == pytest.approx(fraction_of_one_cp * 4.0930305467e-03, rel=1e-8)
+
+
+@pytest.mark.parametrize("viscosity_pa_s", [0.0, -0.001, float("nan"), float("inf")])
+def test_damping_profile_rejects_nonphysical_viscosity(viscosity_pa_s):
+    """Zero, negative or nonfinite viscosity raises instead of being replaced."""
+    with pytest.raises(ValueError, match="viscosity"):
+        _single_taper_profile(viscosity_pa_s)
 
 
 def test_rod_string_requires_at_least_one_section():

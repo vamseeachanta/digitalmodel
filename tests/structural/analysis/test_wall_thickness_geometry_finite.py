@@ -67,7 +67,8 @@ def test_finite_validation_precedes_range_validation(field, label):
 @pytest.mark.parametrize(
     "allowance, tolerance, expected_t1, expected_t2",
     [
-        (0.004, 0.2, 0.0128, 0.016),
+        # t1 = t (1 - f) - c = .02 * .8 - .004 = .012 (#4276 item 2).
+        (0.004, 0.2, 0.012, 0.016),
         (0.0, 0.2, 0.016, 0.02),
         (0.004, 0.0, 0.016, 0.016),
         (0.0, 0.0, 0.02, 0.02),

@@ -55,6 +55,7 @@ from digitalmodel.subsea.mooring_analysis.models import (
     MooringType,
     VesselParticulars,
 )
+from digitalmodel.common import validate as _v
 
 CONFIG_PATH = Path(__file__).with_name("drift_off_config.yml")
 
@@ -94,14 +95,39 @@ class DriftOffResult:
     provenance: dict
 
 
+def _check_inputs(condition: EnvironmentalConditions, config: dict) -> None:
+    """Refuse NaN and non-physical environment and vessel inputs (#5364).
+
+    Directions are signed angles and are not checked for sign.
+    """
+    for name in ("current_direction", "wave_direction", "wind_direction"):
+        _v.finite(f"condition.{name}", getattr(condition, name))
+    for name in ("current_speed", "wave_hs", "wind_speed"):
+        _v.non_negative(f"condition.{name}", getattr(condition, name))
+    for name in ("wave_tp", "return_period"):
+        _v.positive(f"condition.{name}", getattr(condition, name))
+    for name in ("length_m", "beam_m", "draft_m", "displacement_t", "windage_area_m2"):
+        if name in config.get("vessel", {}):
+            _v.positive(f"config.vessel.{name}", config["vessel"][name])
+    for name in ("m_eff_low_kg", "m_eff_high_kg", "t_eds_s", "water_depth_ref_m"):
+        if name in config:
+            _v.positive(f"config.{name}", config[name])
+    if "thrust_efficiency" in config:
+        _v.in_range("config.thrust_efficiency", config["thrust_efficiency"], 0.0, 1.0)
+
+
 def environmental_force_n(
     condition: EnvironmentalConditions, config: dict
 ) -> tuple[float, dict]:
     """Total environmental force on the vessel [N], reusing the public
-    Newman/flat-plate/wind model in ``mooring_analysis.designer`` (kN → N).
+    wave-drift/flat-plate/wind model in ``mooring_analysis.designer`` (kN → N).
+    The mean wave drift is ``rho g Hs² B R² / 16`` with the reflection
+    coefficient ``R`` from ``config["vessel"]["wave_drift_reflection"]``
+    (default 1.0, the full-reflection bound; #4864).
 
     Returns ``(f_env_n, components_kn)``. Raises on a non-positive force (a units
     slip must never silently read as 'station held')."""
+    _check_inputs(condition, config)
     v = config["vessel"]
     vessel = VesselParticulars(
         vessel_type="generic",
@@ -119,7 +145,11 @@ def environmental_force_n(
             vessel=vessel,
         )
     )
-    loads = designer.calculate_environmental_loads(condition, vessel)
+    loads = designer.calculate_environmental_loads(
+        condition,
+        vessel,
+        wave_drift_reflection=float(v.get("wave_drift_reflection", 1.0)),
+    )
     f_env_n = float(loads.total_force) * 1000.0  # kN -> N (SI boundary)
     if not (f_env_n > 0):
         raise ValueError(f"environmental force must be > 0 N, got {f_env_n}")
@@ -141,6 +171,8 @@ def watch_circle_limit(
     criteria: EnvelopeCriteria,
     mode: OperatingMode = OperatingMode.DRILLING,
     offsets_pct=None,
+    bottom_tension_n: Optional[float] = None,
+    constant_tension: bool = False,
 ) -> tuple[float, Optional[str]]:
     """The largest allowable vessel offset (governing UC <= 1) at THIS condition,
     as a watch-circle radius [m], plus the governing limit name.
@@ -162,6 +194,8 @@ def watch_circle_limit(
         current_speeds_mps=[condition.current_speed],
         seastates=[seastate],
         mode=mode,
+        bottom_tension_n=bottom_tension_n,
+        constant_tension=constant_tension,
     )
     mask = result.allowable_mask[:, 0, 0]
     allowable_idx = np.nonzero(mask)[0]
@@ -192,9 +226,27 @@ def drift_off_screen(
     v0_mps: float = 0.0,
     t_now_s: float = 0.0,
     mode: OperatingMode = OperatingMode.DRILLING,
+    bottom_tension_n: Optional[float] = None,
+    constant_tension: bool = False,
 ) -> DriftOffResult:
-    """Conservative quasi-static drift-off screen. See the module docstring."""
+    """Conservative quasi-static drift-off screen. See the module docstring.
+
+    ``bottom_tension_n`` (#4860) is the lower flex-joint effective tension [N];
+    with it ``tension_n`` is the top tension and the watch circle uses tension
+    varying along the riser. ``constant_tension=True`` is the explicit choice of
+    the constant-tension model, which understates the lower flex-joint angle
+    and so overstates the watch circle. Exactly one of the two is required.
+    """
     config = config or load_config()
+    _check_inputs(condition, config)
+    _v.finite("x0_m", x0_m)
+    _v.finite("v0_mps", v0_mps)
+    _v.non_negative("t_now_s", t_now_s)
+    _v.positive("water_depth_m", water_depth_m)
+    if dp_state.total_available_thrust_n is not None:  # None: no thrust credit
+        _v.non_negative("dp_state.total_available_thrust_n", dp_state.total_available_thrust_n)
+    _v.positive("criteria.flexjoint_angle_mean_deg", criteria.flexjoint_angle_mean_deg)
+    _v.positive("criteria.flexjoint_angle_max_deg", criteria.flexjoint_angle_max_deg)
     m_eff_low = float(config["m_eff_low_kg"])
     m_eff_high = float(config["m_eff_high_kg"])
     t_eds = float(config["t_eds_s"])
@@ -203,6 +255,7 @@ def drift_off_screen(
     r_watch_m, governing = watch_circle_limit(
         condition, section=section, water_depth_m=water_depth_m,
         length_m=length_m, tension_n=tension_n, criteria=criteria, mode=mode,
+        bottom_tension_n=bottom_tension_n, constant_tension=constant_tension,
     )
     f_env_n, components_kn = environmental_force_n(condition, config)
     surviving_thrust_n = float(dp_state.total_available_thrust_n or 0.0)

@@ -9,7 +9,7 @@ import pytest
 from digitalmodel.gis.imagery import ImageryManifest
 from digitalmodel.gis.imagery.aoi import build_aoi, local_utm_epsg, prepare_all
 
-PIPING_ROCK = {
+EXAMPLE_SITE = {
     "version": 1,
     "created_for_issue": 2538,
     "coordinate_crs": "EPSG:4326",
@@ -19,20 +19,20 @@ PIPING_ROCK = {
     "defaults": {"property_radius_miles": 0.20, "neighborhood_radius_miles": 1.50},
     "addresses": [
         {
-            "label": "11511 Piping Rock Dr",
-            "slug": "11511-piping-rock",
-            "address": "11511 Piping Rock Dr., Houston, TX 77077",
-            "latitude": 29.7397219,
-            "longitude": -95.5971637,
-            "geocode_source": "issue_body_nominatim",
+            "label": "Example Site",
+            "slug": "example-site",
+            "address": "100 Example Lane, Sample City, TX 00000",
+            "latitude": 30.0,
+            "longitude": -95.0,
+            "geocode_source": "synthetic",
         }
     ],
 }
 
 
-def test_local_utm_epsg_houston_is_zone_15n():
-    # Houston (~-95.6 lon, +29.7 lat) falls in UTM zone 15 North -> EPSG:32615.
-    assert local_utm_epsg(29.7397219, -95.5971637) == 32615
+def test_local_utm_epsg_example_site_is_zone_15n():
+    # The example point (-95 lon, +30 lat) falls in UTM zone 15 North -> EPSG:32615.
+    assert local_utm_epsg(30.0, -95.0) == 32615
 
 
 def test_local_utm_epsg_southern_hemisphere():
@@ -42,7 +42,7 @@ def test_local_utm_epsg_southern_hemisphere():
 
 def _write_manifest(tmp_path):
     manifest_path = tmp_path / "addresses.json"
-    manifest_path.write_text(json.dumps(PIPING_ROCK))
+    manifest_path.write_text(json.dumps(EXAMPLE_SITE))
     return manifest_path
 
 
@@ -65,7 +65,7 @@ def test_build_aoi_writes_expected_geojson(tmp_path):
     addr = manifest.addresses[0]
     meta = build_aoi(manifest, addr)
 
-    slug = "11511-piping-rock"
+    slug = "example-site"
     aoi_dir = manifest.output_root / slug / "aoi"
     for name in (f"{slug}-point.geojson", f"{slug}-property-aoi.geojson", f"{slug}-neighborhood-aoi.geojson"):
         assert (aoi_dir / name).exists(), name

@@ -25,7 +25,7 @@
       "notes": "Authored lower-bound row; not for engineering use."
     },
     {
-      "diameter": 30,
+      "diameter": 79,
       "grade": "R4",
       "link_type": "Stud Link",
       "mbl": 150,
@@ -40,7 +40,7 @@
       "notes": "Authored inclusive-threshold row; not for engineering use."
     },
     {
-      "diameter": 40,
+      "diameter": 81,
       "grade": "R4",
       "link_type": "Stud Link",
       "mbl": 200,

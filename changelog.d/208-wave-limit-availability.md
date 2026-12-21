@@ -1,0 +1,1 @@
+- Installation tests verify 75% weather availability with three observations at the wave limit and one above it. A crane overload still blocks the lift.

@@ -1,47 +1,96 @@
-# Representative-element CSV intake
+# Screen a hull thickness report
 
-This synthetic example supplies the same reviewed representative element as
-`input.yml`. It is a normalized interchange example. Raw thickness-measurement
-reports require a separately qualified sampling and aggregation method.
+The [synthetic report](reference/hull-wastage.html) returns **SUBSTANTIAL
+CORROSION MONITOR**. The deck has 0.4 mm remaining above renewal after
+measurement uncertainty. The section and panel pass. See the
+[hand calculations](../../../docs/domains/asset-integrity/hull-wastage-validation-2026-12-14.md)
+and [numeric record](reference/hull-wastage.json).
 
-To use CSV intake, copy `input.yml` and `representative-elements.csv` into a
-working directory. Replace the complete `elements` block in the copied YAML with:
+## Run the example
 
-```yaml
-  elements_csv: representative-elements.csv
-```
-
-Keep `rule_family`, source-tagged `limits`, and a fresh `output_dir` explicit.
-Invoke the existing engine with the copied input:
+Copy `input.yml` and `representative-elements.csv` together into a working
+directory. From that directory run the following command in the project environment.
 
 ```sh
 uv run python -m digitalmodel input.yml
 ```
 
-Paths resolve relative to the configuration directory, then the configuration
-file's parent, then the current directory when neither is supplied. Absolute
-local file paths are also supported. URLs and network-share syntax are rejected.
+The registered workflow is `hull-wastage-screen` with engine basename
+`hull_wastage_screen`. It writes `results/hull-wastage.json` and
+`results/hull-wastage.html`. Choose a fresh `output_dir` for each revision.
+Relative paths resolve against the configuration directory. The CSV digest,
+schema, units and row count are retained without the file path.
 
-Every row represents one element. Column order is unrestricted; names are exact:
+## Measurements
+
+Use one reviewed representative reading per element. Supply either the local
+UTF-8 `elements_csv` file or inline `elements` with the same fields. The two
+families have distinct headers. Column order is free.
 
 | Rule family | Required columns |
 | --- | --- |
 | `csr` | `id,as_built_mm,measured_mm,uncertainty_mm,corrosion_mm,voluntary_mm` |
 | `percentage` | `id,as_built_mm,measured_mm,uncertainty_mm,renewal_mm` |
 
-All numeric columns use millimetres, a dot decimal separator and finite values.
-As-built and renewal thicknesses must be positive; other numeric columns must be
-nonnegative. Scientific notation is supported. IDs must be nonempty and unique.
-Unknown or duplicate headers, missing values, malformed rows and family/header
-mismatches fail before any analysis output is created. UTF-8 with an optional BOM
-and LF or CRLF line endings is supported. No units or representative averages are
-inferred, and no zones are assigned.
+Use unique nonempty IDs, finite decimal millimetres and a dot decimal separator.
+As-built and renewal thickness must be positive. All other readings and
+additions must be nonnegative. Enter the uncertainty explicitly for each
+element. The lower bound deducts this value and stops at zero. Diminution uses
+the original measurement. Sampling, averaging, survey-zone selection and plan
+interpretation are engineering inputs. The reader rejects extra or duplicate
+columns, malformed records, URLs and network shares.
 
-The JSON `ingestion` record retains schema version, units, record count and the
-SHA-256 digest of the exact imported bytes, without a source path. Input bytes and
-the caller's CSV configuration are preserved. Existing output files are retained;
-a fresh output directory is required for each analysis.
+## Selected limits
 
-The synthetic CSR example retains local `MONITOR` and overall `NOT_EVALUATED`.
-Pitting qualification, stiffened-panel wastage and class survey acceptance remain
-open. CSV intake adds no engineering criteria or default uncertainty.
+Every supplied block needs its own `source` identifying the selected basis.
+Set `limits.use_defaults: true` to fill omitted limits from the following
+table. Otherwise provide the relevant values explicitly. Explicit values
+take precedence. The report lists deviations from the three CSR references.
+
+| Input | Default | Use |
+| --- | ---: | --- |
+| `limits.reserve_mm` | 0.5 | CSR monitor band above renewal |
+| `limits.substantial_fraction` | 0.75 | Percentage family only, strict excess of allowable loss |
+| `global.modulus_fraction` | 0.90 | Minimum current to gross modulus ratio at both extreme fibres |
+| `global.na_corrosion_fraction` | 0.50 | Fraction of each neutral-zone corrosion addition deducted from gross for the target area |
+| `pitting.pit_threshold_fraction` | 0.90 | Software detector setting relative to the representative measured background |
+| `pitting.scattered_limit_fraction` | 0.20 | Exclusive upper limit for the scattered classification |
+
+CSR uses as-built thickness less both the corrosion and voluntary additions.
+Measurements below renewal require renewal review. Equality at renewal enters
+the reserve band. Equality at the upper boundary passes. The percentage family
+uses the approved renewal thickness directly. It supplies local findings only
+because this workflow has no non-CSR global criterion.
+
+## Strength and pitting
+
+- Confirm `global.complete_section` and supply each contributing member's
+  approved zone, orientation, span and centroid height in metres. Gross offered
+  thickness in mm must equal as-built less voluntary addition. Deck, bottom and
+  neutral-axis zones are required. Use the simple horizontal or vertical steel
+  section idealization only. CSR global applicability requires a special
+  survey confirmed by `special_survey: true` and `age_years` greater than ten.
+- Supply `buckling` as one case or a list of cases. Enter longitudinal
+  compression at reduced thickness in MPa, dimensions in mm, `gamma_m` and
+  material properties as in the example. The plate width equals stiffener
+  spacing. Omit `stiffener` for an unstiffened plate. A flat bar references
+  a measured web. A tee also requires `flange_element_id` and `flange_width_mm`.
+  The solver checks the plate field, column and tripping at full effective
+  spacing with torsional restraint at frames. Use uniform longitudinal
+  compression only. Shear, transverse compression and inelastic plate
+  capacity remain unevaluated. A failed case requires strength and repair review.
+- Supply `pitting.grids_mm` as one rectangular, equal-area grid per element
+  for a reviewed survey patch on one face. Cells strictly below the detector
+  threshold are counted by area. Four-connected cells form one pit. Zero
+  pitted cells gives `NONE`. A nonzero fraction below the selected limit gives
+  `SCATTERED`. At or above it the field needs survey review. Independently,
+  the grid minimum less uncertainty is screened against the same local
+  thickness limits even if no pits are detected. No local pit credit is taken.
+  Rec. 84 provides container-ship survey context. Check the applicability of
+  the UR Z10.4 double-hull tanker reference before selecting an intensity limit.
+
+A known `RENEW` finding takes precedence. Missing or unsupported checks then
+give `NOT_EVALUATED` and the shared action `ESCALATE`. Complete screens return
+`SUBSTANTIAL CORROSION MONITOR` for a monitoring finding or `ACCEPT` when all
+checks pass. These findings cover only the supplied section, grids and load
+cases. Class survey review remains required.

@@ -33,7 +33,7 @@ def rig_name_matcher_openwells(active_wells, rig_names):
     # extracting the number from the rig name
     #active_wells_with_rig['RigNo'].iloc[:]= active_wells_with_rig['RigName'].str.extract('(\d+)')
     active_wells_with_rig.insert( loc = 5, column = 'OpenwellsRigname', value = 'not_found')  
-    active_wells_with_rig.insert( loc = 6, column = 'RigNo', value = active_wells_with_rig['RigName'].str.extract('(\d+)'))
+    active_wells_with_rig.insert( loc = 6, column = 'RigNo', value = active_wells_with_rig['RigName'].str.extract(r'(\d+)'))
 
     
     for i in range(0, active_wells_with_rig.shape[0]):

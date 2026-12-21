@@ -18,30 +18,50 @@ import tomllib
 # Fingerprints of reviewed opaque setup, reporting, build and action steps.
 # Any change needs inspection for indirect test commands before repinning.
 OPAQUE_STEPS = {
-    "capability-card-links": "aba52666a5a1423219cd",
-    "docs": "22ca61497dc0caf90ef7",
-    "full-matrix-sweep": "e58d973116f575848e8c",
-    "gmsh-meshing-tests": "da204575908f50e169f7",
-    "pages": "50d2a08a6b213216900a",
-    "parametric-atlas-drift": "dedd79cbd17f2dd5519a",
-    "publish": "9f7edf6e4675003a16d6",
-    "quality-gates-by-domain": "95f98f8d9cf0e720ce69",
-    "quality-gates": "6c54e8199a63b844a968",
-    "repo-structure": "3b681ebd99f2e79b5ac7",
-    "store-data-tests": "8c18f9916cd01e22f8ef",
-    "text-encoding": "2a4e3a6534e6a70424d5",
-    "workflow-automation-tests": "aaab07a811401ff74ee9",
+    "pr-docs-atlas": "cf05d64e6968494eec23",
+    # Compares the published capabilities page with the census file; runs no test.
+    "capabilities-surface-monitor": "f460ea90974492a19c61",
+    "capability-card-links": "b4c79fdcf50f26fadb50",
+    # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
+    # capabilities domain command also selects, with the Hub comparison opted in.
+    "capability-datasets-published": "27e2deb25076bb264c82",
+    "docs": "21422580722acd91e85c",
+    # Order nightly domains by duration and publish exact over-budget IDs after all shards.
+    "full-matrix-sweep": "75dc550e9b1b94d17c5b",
+    "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
+    # Calls docs.yml for validation before the strict build and deployment.
+    "pages": "2d0edd785ce9382860c3",
+    # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
+    "parametric-atlas-drift": "92fc90942212d8f4b4f6",
+    # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
+    # The browser step before tests/report_pack renders one page; it runs no test.
+    # Both runners apply the nightly budget to ordinary groups. The aggregate checks
+    # their results and exact coverage of the selection without invoking pytest.
+    "pr-fast": "cc3c4d2514b450abc5bc",
+    # A base change calls both quality-gates.yml and pr-fast.yml.
+    "pr-base-change": "467c7b8df18de3809817",
+    "publish": "b40937cfdd7c3fa2f5fd",
+    # Locked project environments. Pushes defer two timing checks to the full sweep.
+    "quality-gates-by-domain": "53da1e58c2dcfd9502f1",
+    # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
+    "quality-gates": "12996a5ad0e7e139f0cb",
+    # Builds and caches the PR test environment on main; runs no test.
+    "uv-cache-warm": "b182a83d257caf3f3a77",
+    "repo-structure": "45b010c487b5fcf76039",
+    "store-data-tests": "5afe1d35d464e9cd5a55",
+    "text-encoding": "ccf07ab09822e7c30484",
+    "workflow-automation-tests": "86b7f606943f78d31066",
 }
 
 
 def settings(root):
     ini = configparser.ConfigParser(interpolation=None)
-    if ini.read(root / "pytest.ini"):
+    if ini.read(root / "pytest.ini", encoding="utf-8"):
         return dict(ini["pytest"])
     path = root / "pyproject.toml"
     if not path.is_file():
         return {}
-    return tomllib.loads(path.read_text()).get("tool", {}).get("pytest", {}).get("ini_options", {})
+    return tomllib.loads(path.read_text(encoding="utf-8")).get("tool", {}).get("pytest", {}).get("ini_options", {})
 
 
 def patterns(config, key, default):
@@ -133,6 +153,15 @@ def at_or_below(path, prefix):
     return prefix == "." or path == prefix or path.startswith(prefix + "/")
 
 
+def under_roots(files, roots):
+    """Match all the gate's roots in one pass over the candidate files."""
+    exact = set(roots)
+    if "." in exact:
+        return set(files)
+    prefixes = tuple(root + "/" for root in exact)
+    return {path for path in files if path in exact or path.startswith(prefixes)}
+
+
 def selected_paths(command, files, ignored, root):
     tokens = shlex.split(command, comments=True)
     if not tokens or "pytest" not in tokens:
@@ -165,13 +194,14 @@ def selected_paths(command, files, ignored, root):
             if not matches:
                 raise ValueError(f"missing pytest operand {operand!r}")
             includes.extend(path.relative_to(root).as_posix() for path in matches)
-    return {f for f in files if any(at_or_below(f, p) for p in includes or ["."])
-            and not any(at_or_below(f, p) for p in excludes)
-            and (f in includes or not any(at_or_below(f, p) for p in ignored))}
+    selected = under_roots(files, includes or ["."])
+    # Explicit files override collect_ignore, but never the command's --ignore.
+    selected.difference_update(under_roots(selected, excludes))
+    return selected - (under_roots(selected, ignored) - set(includes))
 
 
 def domain_commands(root, text):
-    table = (root / ".claude/quality-gates.yaml").read_text()
+    table = (root / ".claude/quality-gates.yaml").read_text(encoding="utf-8")
     gates = dict(re.findall(r"^  (tests-[\w-]+): *\n((?:(?:    | *#| *$).*\n)*)", table, re.M))
     extensions = dict(re.findall(
         r'if os\.environ\["GATE_NAME"\] == "(tests-[\w-]+)":\s*\n\s*command \+= "([^"]*)"', text))
@@ -208,16 +238,30 @@ def workflow_commands(root, workflow, text):
     if guards or re.search(r"^ {4,}\S|^  [\w-]+:\s+[^#\s]", trigger, re.M):
         opaque.extend([trigger, *guards])
     for block in blocks:
+        terminator = None
         for line in block.replace("\\\n", " ").splitlines():
             line = line.strip()
+            # A heredoc can contain pytest text in another language. Keep it in the digest.
+            if terminator:
+                opaque.append(line)
+                if line == terminator:
+                    terminator = None
+                continue
             if not line or line.startswith("#"):
                 continue
-            if re.search(r"(?:^|\s)pytest(?:\s|$)", line) and not re.search(r"\bpip install\b", line):
+            # Exclude here-strings (<<<) and quoted output such as echo "command<<EOF".
+            marker = re.search(r"""(?<!<)<<-?\s*(['"]?)(\w+)\1(?:\s+#.*)?$""", line)
+            if marker:
+                terminator = marker[2]
+                opaque.append(line)
+            elif re.search(r"(?:^|\s)pytest(?:\s|$)", line) and not re.search(r"\bpip install\b", line):
                 commands.append(("", line))
             else:
                 # Subject the reader itself to review, but resolve supported path extensions live.
                 line = re.sub(r'^(command \+= )"[^"]*"$', r'\1"<operands>"', line)
                 opaque.append(line)
+        if terminator:
+            raise ValueError(f"unterminated heredoc: {terminator}")
     if opaque:
         digest = hashlib.sha256("\n".join(opaque).encode()).hexdigest()[:20]
         if OPAQUE_STEPS.get(workflow.stem) != digest:
@@ -242,12 +286,17 @@ def manual_only(text):
         events = re.findall(r"\w+", value)
     else:
         events = re.findall(r"^  ([\w-]+):", block, re.M)
-    if not events or set(events) - {"workflow_dispatch", "push", "schedule", "pull_request"}:
+    # workflow_call: the caller is audited as a workflow of its own (pr-base-change.yml).
+    if not events or set(events) - {"workflow_dispatch", "push", "schedule", "pull_request", "workflow_call"}:
         raise ValueError(f"unresolved workflow triggers {events}")
     return events == ["workflow_dispatch"]
 
 
-def inventory(root):
+def eligible_files(files, ignored, selected):
+    return {p for p in files if not any(at_or_below(p, i) for i in ignored)} | set(selected)
+
+
+def inventory(root, require_base=True):
     selected, automatic, unknown, manual = defaultdict(list), set(), [], []
     try:
         files, ignored = candidates(root)
@@ -259,7 +308,7 @@ def inventory(root):
         unknown.append("missing workflow definitions")
     for workflow in workflows:
         try:
-            text = workflow.read_text()
+            text = workflow.read_text(encoding="utf-8")
             if not re.search(r"^jobs:\s*(?:#.*)?$", text, re.M):
                 raise ValueError("unresolved workflow jobs")
             dispatch = manual_only(text)
@@ -275,7 +324,7 @@ def inventory(root):
                     automatic.update(paths)
         except (KeyError, OSError, ValueError, StopIteration, subprocess.CalledProcessError) as error:
             unknown.append(f"{workflow.name}: {error}")
-    eligible = {p for p in files if not any(at_or_below(p, i) for i in ignored)} | set(selected)
+    eligible = eligible_files(files, ignored, selected)
     missing = sorted(eligible - automatic)
     folders = defaultdict(lambda: dict(selected=0, orphans=0, automatic_orphans=0))
     functions = {}
@@ -291,6 +340,13 @@ def inventory(root):
             except (SyntaxError, OSError) as error:
                 functions[path] = None
                 unknown.append(f"{path}: {error}")
+    sha = base_revision(root, unknown) if require_base else None
+    return dict(base_commit=sha, selected=dict(selected),
+                orphans=sorted(eligible - set(selected)), automatic_orphans=missing, functions=functions,
+                manual_workflows=manual, ignored=sorted(files - eligible), unknown=unknown, folders=folders)
+
+
+def base_revision(root, unknown):
     env = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE"}}
     revision = subprocess.run(["git", "rev-parse", "--show-toplevel", "HEAD"], cwd=root,
                               capture_output=True, text=True, env=env)
@@ -302,9 +358,87 @@ def inventory(root):
         from orphan_measure import tree_changes
         if changes := tree_changes(root):
             unknown.append(f"checkout differs from base: {changes}")
-    return dict(base_commit=sha, selected=dict(selected),
-                orphans=sorted(eligible - set(selected)), automatic_orphans=missing, functions=functions,
-                manual_workflows=manual, ignored=sorted(files - eligible), unknown=unknown, folders=folders)
+    return sha
+
+
+def load_exceptions(path):
+    """Require exact file names for the backlog. Gate exclusions may name a subtree."""
+    entries = tomllib.loads(path.read_text(encoding="utf-8"))
+    unselected, divergence = set(), set()
+    for entry in [*entries.get("unselected", []), *entries.get("divergence", [])]:
+        if not isinstance(entry.get("reason"), str) or not entry["reason"].strip():
+            raise ValueError(f"missing exception reason: {entry}")
+    for group in entries.get("unselected", []):
+        issue = group.get("issue")
+        if type(issue) is not int or issue <= 0 or not isinstance(group.get("paths"), list) or not group["paths"]:
+            raise ValueError("unselected group requires an issue and paths")
+        for file in group["paths"]:
+            if not re.fullmatch(r"tests/(?:[\w-][\w.-]*/)*[\w.-]+\.py", file) or file in unselected:
+                raise ValueError(f"invalid or duplicate unselected file: {file}")
+            unselected.add(file)
+    for entry in entries.get("divergence", []):
+        key = entry["gate"], entry["path"].rstrip("/")
+        if key in divergence or not key[1].startswith("tests/"):
+            raise ValueError(f"invalid or duplicate divergence: {key}")
+        divergence.add(key)
+    return {"unselected": unselected, "divergence": divergence}
+
+
+def selection_violations(data, exceptions):
+    missing, allowed = set(data["automatic_orphans"]), exceptions["unselected"]
+    return sorted([*data["unknown"],
+                   *(f"unselected: {p}" for p in missing - allowed),
+                   *(f"stale: {p}" for p in allowed - missing)])
+
+
+def gate_divergence(gates, files, ignored, root, exceptions, automatic):
+    """Check each gate against its own command, even if a different workflow runs the file."""
+    eligible = eligible_files(files, ignored, automatic)
+    missing, errors = set(), []
+    for name, gate in gates.items():
+        if not name.startswith("tests-") or not gate.get("enabled", True) or "test_roots" not in gate:
+            continue
+        if not isinstance(gate["test_roots"], list):
+            raise ValueError(f"{name}: test_roots must be a list")
+        roots = []
+        for pattern in gate["test_roots"]:
+            if Path(pattern).is_absolute():
+                raise ValueError(f"{name}: declared root {pattern} must be relative")
+            matches = list(root.glob(pattern))
+            if not matches:
+                errors.append(f"{name}: declared root {pattern} matches no path")
+            roots.extend(path.relative_to(root).as_posix() for path in matches)
+        selected = selected_paths(gate["command"], files, ignored, root)
+        missing.update((name, p) for p in under_roots(eligible - selected, roots))
+    for name, prefix in sorted(exceptions["divergence"]):
+        paths = {p for gate, p in missing if gate == name and at_or_below(p, prefix)}
+        if not paths:
+            errors.append(f"stale: {name}: {prefix}")
+        elif paths <= automatic:
+            missing.difference_update((name, p) for p in paths)
+    return sorted(errors + [f"{gate}: {p}" for gate, p in missing])
+
+
+def selection_findings(root, data):
+    """Apply the same exception and domain checks in the CLI and CI test."""
+    import yaml
+
+    try:
+        exceptions = load_exceptions(root / "scripts/ci/orphan_exceptions.toml")
+        gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
+        automatic = set(data["selected"]) - set(data["automatic_orphans"])
+        return selection_violations(data, exceptions) + gate_divergence(
+            gates, *candidates(root), root, exceptions, automatic)
+    except (SyntaxError, KeyError, OSError, ValueError, TypeError, configparser.Error, yaml.YAMLError) as error:
+        return [*data["unknown"], f"selection configuration: {error}"]
+
+
+def selection_failure_message(findings):
+    return "\n".join([
+        "Automatic test selection violations:", *findings,
+        "Add each unselected path to an automatic domain command, or add an exception with an issue and a reason.",
+        "Remove stale exceptions and reconcile declared domain roots with their commands.",
+    ])
 
 
 def main():
@@ -319,8 +453,11 @@ def main():
         from orphan_measure import measure
         return measure(root, out, args.mode)
     data = inventory(root)
+    data["selection_violations"] = selection_findings(root, data)
     (out / "list.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
-    return int(bool(data["unknown"]))
+    if data["selection_violations"]:
+        print(selection_failure_message(data["selection_violations"]), file=sys.stderr)
+    return int(bool(data["selection_violations"]))
 
 
 if __name__ == "__main__":

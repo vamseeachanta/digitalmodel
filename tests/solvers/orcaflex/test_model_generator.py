@@ -3,7 +3,7 @@ Unit tests for OrcaFlex Model Generator (model_generator package).
 
 Regression coverage:
 - Default components/templates directories must point at the real in-repo
-  location docs/domains/orcaflex/templates (not the stale docs/modules path).
+  location docs/domains/orcaflex/templates (not the retired modules tree).
 - Category/template names containing "/" must be resolved portably (the old
   code did replace("/", "\\\\") which produced literal-backslash filenames on
   Linux and broke every lookup).
@@ -120,7 +120,7 @@ class TestGenerateFromTemplate:
     def test_generate_from_template_slash_name(self, tmp_path):
         """generate_from_template('risers/scr_catenary', ...) must find
         docs/domains/orcaflex/templates/risers/scr_catenary/model_template.yml
-        on Linux (regression: backslash path + stale docs/modules default)."""
+        on Linux (regression: backslash path + default under the retired modules tree)."""
         generator = OrcaFlexModelGenerator()
 
         output = tmp_path / "model.yml"

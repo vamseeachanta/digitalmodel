@@ -39,58 +39,37 @@ class ComprehensiveMooringAnalyzer:
         for warning in warnings:
             logger.warning(f"Configuration warning: {warning}")
     
+    # #4952: these entry points were placeholders that returned empty
+    # results, which a report then described as a completed analysis. They
+    # refuse until the orchestration is implemented. The component analyzers
+    # (PretensionAnalyzer, StiffnessAnalyzer, FenderForcesAnalyzer,
+    # GroupComparator) work on their own.
+    _NOT_IMPLEMENTED = (
+        "ComprehensiveMooringAnalyzer.{} is not implemented; use the component "
+        "analyzers (PretensionAnalyzer, StiffnessAnalyzer, FenderForcesAnalyzer, "
+        "GroupComparator) directly. See issue #4952."
+    )
+
     def analyze_directory(self, path: Path) -> ComprehensiveResults:
-        """Analyze all CSV files in directory.
-        
-        Args:
-            path: Directory path containing CSV files
-            
-        Returns:
-            Comprehensive analysis results
+        """Analyze all CSV files in directory (not implemented).
+
+        Raises:
+            NotImplementedError: Always
         """
-        # Implementation placeholder
-        results = ComprehensiveResults(
-            config=self.config,
-            individual_results={}
-        )
-        logger.info(f"Analyzing directory: {path}")
-        return results
-    
+        raise NotImplementedError(self._NOT_IMPLEMENTED.format("analyze_directory"))
+
     def analyze_files(self, files: List[Path]) -> ComprehensiveResults:
-        """Analyze specific list of files.
-        
-        Args:
-            files: List of file paths to analyze
-            
-        Returns:
-            Comprehensive analysis results
+        """Analyze specific list of files (not implemented).
+
+        Raises:
+            NotImplementedError: Always
         """
-        # Implementation placeholder
-        results = ComprehensiveResults(
-            config=self.config,
-            individual_results={}
-        )
-        logger.info(f"Analyzing {len(files)} files")
-        return results
-    
+        raise NotImplementedError(self._NOT_IMPLEMENTED.format("analyze_files"))
+
     def compare_groups(self, results: Dict[str, AnalysisResults]) -> GroupComparison:
-        """Compare results across groups.
-        
-        Args:
-            results: Dictionary of analysis results by group
-            
-        Returns:
-            Group comparison results
+        """Compare results across groups (not implemented).
+
+        Raises:
+            NotImplementedError: Always
         """
-        # Implementation placeholder
-        comparison = GroupComparison(
-            groups={},
-            rankings={},
-            cross_group_metrics={},
-            sensitivity_analysis={},
-            recommendations=[],
-            best_configuration="",
-            performance_envelope={}
-        )
-        logger.info(f"Comparing {len(results)} groups")
-        return comparison
+        raise NotImplementedError(self._NOT_IMPLEMENTED.format("compare_groups"))

@@ -24,9 +24,13 @@ class TestStrouhalNumber:
         assert st == pytest.approx(0.20, abs=0.02)
 
     def test_low_re(self):
-        """Low Re should give St ≈ 0.21."""
-        st = strouhal_number(100)
-        assert st == pytest.approx(0.21)
+        """Re=100 benchmark St=.1655 excludes the inherited .21 approximation.
+
+        Source: docs/api/cfd/cases/cylinder_re100/README.md, benchmark table.
+        A single benchmark does not supply a low-Re correlation.
+        """
+        with pytest.raises(ValueError, match="reynolds"):
+            strouhal_number(100)
 
     def test_supercritical(self):
         """Supercritical Re should give St ≈ 0.25."""
@@ -54,9 +58,30 @@ class TestVIVScreeningInput:
         assert f_vs == pytest.approx(viv.st * 1.0 / 0.5)
 
     def test_stability_parameter(self):
-        """Ks = 2 * m* * zeta."""
-        viv = VIVScreeningInput(mass_ratio=2.0, damping_ratio=0.02)
-        assert viv.stability_parameter == pytest.approx(0.08)
+        """Ks = 2 m_e delta / (rho D^2), delta = 2 pi zeta: DNV-RP-C205 (2010) 9.1.8."""
+        viv = VIVScreeningInput(mass_ratio=3.166, damping_ratio=0.015)
+        rho, diameter = 1025.0, 0.5
+        mass = 3.166 * rho * math.pi * diameter**2 / 4
+        expected = 2 * mass * (2 * math.pi * 0.015) / (rho * diameter**2)
+        assert viv.stability_parameter == pytest.approx(expected)
+        assert viv.stability_parameter == pytest.approx(0.469, abs=5e-4)  # #5193 reference case
+
+    @pytest.mark.parametrize("vr, locked", [
+        (2.99, False), (3.01, True), (3.9, True), (6.0, True), (12.0, True), (15.99, True), (16.1, False)])
+    def test_cross_flow_band_for_risers_and_pipelines(self, vr, locked):
+        """DNV-RP-C205 (2010) 9.1.7: 3 < V_R < 16 for low mass ratios."""
+        viv = VIVScreeningInput(current_speed=vr, outer_diameter=1.0)
+        assert viv.check_reduced_velocity(1.0)["cross_flow_lock_in"] is locked
+
+    def test_lock_in_outside_the_response_curve_has_no_amplitude(self):
+        """The curve covers 4 to 8. Elsewhere in the band A/D is not established, not zero."""
+        beam = BeamProperties()
+        speed = 12.0 * beam.natural_frequency(1) * 0.273
+        result = viv_screening(VIVScreeningInput(current_speed=speed), beam, n_modes=1)
+        assert result.screening_pass is False
+        assert result.critical_mode == 1
+        assert result.details[0]["cross_flow_lock_in"] is True
+        assert result.details[0]["a_d_ratio"] is None
 
     def test_check_reduced_velocity(self):
         """Reduced velocity check should return correct fields."""
@@ -120,10 +145,17 @@ class TestVIVScreening:
 
     def test_low_current_passes(self):
         """Very low current should pass screening (no lock-in)."""
-        viv_input = VIVScreeningInput(current_speed=0.01, outer_diameter=0.3)
-        beam = BeamProperties(length=50.0, mass_per_length=100.0)
+        # Every physical input declared: a pass on model defaults is withheld (#3283 V09).
+        viv_input = VIVScreeningInput(current_speed=0.01, outer_diameter=0.3,
+                                      kinematic_viscosity=1.19e-6, mass_ratio=1.5,
+                                      damping_ratio=0.01)
+        beam = BeamProperties(length=50.0, outer_diameter=0.273, inner_diameter=0.203,
+                              youngs_modulus=207e9, mass_per_length=100.0,
+                              effective_tension=0.0, boundary="pinned_pinned")
         result = viv_screening(viv_input, beam, n_modes=3)
         assert result.screening_pass is True
+        assert result.disposition == "screened"
+        assert result.undeclared_inputs == []
 
     def test_details_per_mode(self):
         """Details should contain one entry per mode."""

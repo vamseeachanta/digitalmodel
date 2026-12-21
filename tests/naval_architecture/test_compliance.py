@@ -47,6 +47,7 @@ class TestComplianceChecks:
             stable_vessel["angles_deg"],
             stable_vessel["gz_m"],
             stable_vessel["gm_m"],
+            downflooding_not_limiting="test curve, no openings",
         )
         assert result["pass"] is True
         assert result["code"] == "IMO-IS-2008"

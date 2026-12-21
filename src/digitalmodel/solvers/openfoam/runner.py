@@ -14,6 +14,11 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, Optional
 
+from .ladder_mesh_gate import (
+    LadderMeshGateError,
+    evaluate_ladder_gate,
+    validate_max_severe_faces,
+)
 from .prebuilt_mesh import (
     PrebuiltExecution,
     PrebuiltMeshError,
@@ -102,6 +107,14 @@ class OpenFOAMRunConfig:
             addition, field restoration, redistribution and renumbering)
             instead of the short generic sequence. Without the redistribution
             stage a parallel run cannot start at all.
+        ladder_max_severe_faces: With ``dtchull_pipeline``, run ``checkMesh``
+            after the six topoSet/refineMesh pairs and before snappyHexMesh,
+            and fail the run when the count of severely non-orthogonal faces
+            exceeds this limit or any face is at or beyond 90 degrees (#2047).
+            ``checkMesh`` itself reports "Mesh OK" with such faces. No default
+            limit exists: the value is a case-specific input. The ladder log
+            is kept as ``log.checkMesh.ladder``. ``None`` leaves the stage
+            sequence unchanged. See :mod:`.ladder_mesh_gate`.
     """
 
     solver: Optional[str] = None
@@ -121,6 +134,7 @@ class OpenFOAMRunConfig:
     wallclock_budget_hours: Optional[float] = None
     dry_run: bool = False
     dtchull_pipeline: bool = False
+    ladder_max_severe_faces: Optional[int] = None
 
 
 @dataclass
@@ -295,6 +309,13 @@ class OpenFOAMRunner:
         config = self._config
         if config.ranks < 1:
             raise ValueError(f"ranks must be >= 1, got {config.ranks}")
+        if config.ladder_max_severe_faces is not None:
+            validate_max_severe_faces(config.ladder_max_severe_faces)
+            if not config.dtchull_pipeline:
+                raise ValueError(
+                    "ladder_max_severe_faces needs dtchull_pipeline: only that "
+                    "stage plan has a topoSet/refineMesh ladder to gate"
+                )
 
         if config.detach:
             if config.wallclock_budget_hours is None:
@@ -426,6 +447,8 @@ class OpenFOAMRunner:
                 (mesh, ["refineMesh", "-dict", "system/refineMeshDict",
                         "-overwrite"])
             )
+        if self._config.ladder_max_severe_faces is not None:
+            stages.append((mesh, ["checkMesh"]))
         stages.append((mesh, ["snappyHexMesh", "-overwrite"]))
         stages.append((mesh, ["checkMesh"]))
         stages.append((mesh, ["restore0Dir"]))
@@ -467,7 +490,18 @@ class OpenFOAMRunner:
         stages: list[tuple[OpenFOAMRunStatus, list[str]]],
         start: float,
     ) -> None:
+        seen_refine = False
+        seen_snappy = False
         for status, argv in stages:
+            utility = Path(argv[0]).name
+            ladder_gate = (
+                self._config.ladder_max_severe_faces is not None
+                and utility == "checkMesh"
+                and seen_refine
+                and not seen_snappy
+            )
+            seen_refine = seen_refine or utility == "refineMesh"
+            seen_snappy = seen_snappy or utility == "snappyHexMesh"
             launch_argv = list(argv)
             if self._executable_verifier is not None:
                 launch_argv[0] = str(self._executable_verifier(argv[0]))
@@ -492,6 +526,8 @@ class OpenFOAMRunner:
             )
             if self._executable_verifier is not None:
                 self._executable_verifier(argv[0])
+            if ladder_gate and stage.ok:
+                self._apply_ladder_gate(stage)
             result.stages.append(stage)
             if not stage.ok:
                 result.status = OpenFOAMRunStatus.FAILED
@@ -503,6 +539,35 @@ class OpenFOAMRunner:
 
         result.status = OpenFOAMRunStatus.COMPLETED
         result.duration_seconds = time.monotonic() - start
+
+    def _apply_ladder_gate(self, stage: StageResult) -> None:
+        """Fail the post-ladder ``checkMesh`` stage on severe faces (#2047).
+
+        The log is renamed to ``log.checkMesh.ladder`` so that the post-snap
+        ``checkMesh`` does not overwrite it. An unreadable log fails the stage.
+        """
+        stage.name = "checkMesh (ladder gate)"
+        log_file = stage.log_file
+        if log_file is None or not log_file.is_file():
+            stage.error_message = "ladder gate: checkMesh log was not written"
+            return
+        try:
+            text = log_file.read_text()
+            kept = log_file.with_name("log.checkMesh.ladder")
+            log_file.replace(kept)
+            stage.log_file = kept
+        except OSError as exc:
+            stage.error_message = f"ladder gate: cannot read checkMesh log: {exc}"
+            return
+        try:
+            verdict = evaluate_ladder_gate(
+                text, self._config.ladder_max_severe_faces
+            )
+        except LadderMeshGateError as exc:
+            stage.error_message = f"ladder gate: {exc}"
+            return
+        if not verdict.passed:
+            stage.error_message = verdict.message
 
     @staticmethod
     def _restore_0_dir(case: Path) -> StageResult:

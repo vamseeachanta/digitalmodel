@@ -6,6 +6,7 @@ out-of-range never extrapolates, and an unknown categorical value escalates.
 
 from __future__ import annotations
 
+import pandas as pd
 import pytest
 
 from digitalmodel.parametric.atlas import Atlas
@@ -265,6 +266,17 @@ def test_fpso_value_atlas(tmp_path):
     assert pred.value == pytest.approx(truth, rel=1e-6)  # on a grid knot
 
 
+def test_committed_fpso_atlas_matches_current_line_model():
+    """The shipped atlas is built from the current line weight and catenary solver."""
+    from digitalmodel.parametric import refresh
+
+    assert refresh.refresh_status("fpso-mooring-full")["stale"] is False
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "fpso_mooring_full")
+    point = {"Hs": 4.0, "Tp": 11.0, "water_depth_m": 1000.0}
+    truth = RESPONSE_FUNCS["fpso_mooring_full"](point)
+    assert atlas.predict(point).value == pytest.approx(truth, rel=1e-9)
+
+
 def test_viv_safety_factor_atlas_is_log_log_exact():
     from digitalmodel.parametric.generate import RESPONSE_FUNCS
 
@@ -405,5 +417,6 @@ def test_save_load_roundtrip(tmp_path):
     atlas.save(tmp_path)
     reloaded = Atlas.load(tmp_path, "mooring_fatigue")
     assert reloaded.atlas_id == atlas.atlas_id
+    pd.testing.assert_frame_equal(reloaded.grid, atlas.grid)
     point = {"tension_range_kN": 275, "n_cycles": 2e5, "area_mm2": 6000, "sn_curve": "F"}
     assert reloaded.predict(point).value == pytest.approx(atlas.predict(point).value)

@@ -1,17 +1,7 @@
 # reporting
 
-> Part of `digitalmodel.visualization`
+> `digitalmodel.visualization.reporting`
 
-## Overview
+Standardized reporting framework for digitalmodel Provides consistent report structure across all analysis modules.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.visualization.reporting import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/visualization/reporting](../../../../src/digitalmodel/visualization/reporting/)

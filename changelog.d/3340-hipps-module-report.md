@@ -1,0 +1,1 @@
+- subsea.hipps (#3340): module report in `docs/reports/modules/hipps/` with its builder, four builder-drawn figures and rebuild test. `pfd_avg_1oo1` and `pfd_avg_1oo2` refuse NaN and infinite failure rates and proof-test intervals (they returned a non-finite PFD), and `classify_sil` refuses a fractional target such as 2.7 (it was truncated to SIL 2).

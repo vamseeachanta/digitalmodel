@@ -22,7 +22,17 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.limits import within_limit
+
 from .models import OnsetScreeningResult, PipeSpanInput
+from .span_natural_frequency import SpanNaturalFrequency, _validate_finite, _validate_span_input
+
+
+def _cf_onset_velocity(inp: PipeSpanInput) -> float:
+    """CF onset reduced velocity with the proximity and γ_on_CF factors applied."""
+    e_over_D = max(0.0, inp.seabed_gap_m / inp.od_m)  # a negative gap is impossible
+    psi = 1.0 if e_over_D >= 0.8 else 0.2 * (4.0 + 1.25 * e_over_D)
+    return 3.0 * psi / inp.gamma_on_CF
 
 
 class SpanOnsetScreening:
@@ -43,6 +53,11 @@ class SpanOnsetScreening:
         fn_CF: float,
         m_e: float,
     ) -> None:
+        _validate_span_input(inp)
+        SpanNaturalFrequency(inp).require_axial_stability()
+        _validate_finite("fn_IL", fn_IL, strictly_positive=True)
+        _validate_finite("fn_CF", fn_CF, strictly_positive=True)
+        _validate_finite("m_e", m_e, strictly_positive=True)
         self._inp = inp
         self._fn_IL = fn_IL
         self._fn_CF = fn_CF
@@ -90,18 +105,9 @@ class SpanOnsetScreening:
     # CF onset
     # ------------------------------------------------------------------
 
-    def _seabed_proximity_factor(self) -> float:
-        """ψ_prox — seabed proximity correction (F105 Sec 4.4.6)."""
-        e_over_D = self._inp.seabed_gap_m / self._inp.od_m
-        e_over_D = max(0.0, e_over_D)  # clamp: negative gap is physically impossible
-        if e_over_D >= 0.8:
-            return 1.0
-        return 0.2 * (4.0 + 1.25 * e_over_D)
-
     def cf_onset_velocity(self) -> float:
         """CF onset reduced velocity with γ_on_CF safety factor applied."""
-        psi = self._seabed_proximity_factor()
-        return 3.0 * psi / self._inp.gamma_on_CF
+        return _cf_onset_velocity(self._inp)
 
     # ------------------------------------------------------------------
     # Reduced velocity
@@ -109,6 +115,8 @@ class SpanOnsetScreening:
 
     def _reduced_velocity(self, fn: float) -> float:
         """Ur = (Uc + Uw) / (fn × D)."""
+        SpanNaturalFrequency(self._inp).require_axial_stability()
+        _validate_finite("fn", fn, strictly_positive=True)
         wave_v = self._inp.wave_velocity_ms
         total_v = self._inp.current_velocity_ms + (0.0 if wave_v is None else wave_v)
         return total_v / (fn * self._inp.od_m)
@@ -130,6 +138,6 @@ class SpanOnsetScreening:
             Ur_CF=Ur_CF,
             Ur_onset_IL=Vr_on_IL,
             Ur_onset_CF=Vr_on_CF,
-            il_viv_onset=Ur_IL >= Vr_on_IL,
-            cf_viv_onset=Ur_CF >= Vr_on_CF,
+            il_viv_onset=within_limit(Vr_on_IL, Ur_IL),
+            cf_viv_onset=within_limit(Vr_on_CF, Ur_CF),
         )

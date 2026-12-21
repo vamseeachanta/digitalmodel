@@ -20,9 +20,10 @@ files a change needs. Nothing in it is written by hand:
   (``"digitalmodel.x.y"``) or a source path (``"src/digitalmodel/x/"``) in a
   test also counts, for tests that import by name or run a module as a command.
 
-What static imports cannot see (a test reaching a module only through a
-function-level import or a configuration-driven dispatch) is what the shadow
-run measures: such a miss shows up as a fast-gate pass beside a matrix failure.
+When narrowing a unit for a PR, also follow imports inside functions within
+that unit. Function-local imports across units and configuration-driven
+dispatch can escape this static analysis. Main and nightly run all domains
+independently of this map.
 
 Run with ``--check`` to fail when the committed file differs from a fresh
 generation.
@@ -33,7 +34,9 @@ from __future__ import annotations
 import argparse
 import ast
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 import difflib
+import os
 from pathlib import Path
 import re
 import sys
@@ -108,11 +111,41 @@ def module_level(tree: ast.AST):
             pending.extend(ast.iter_child_nodes(node))
 
 
+# Parsed import sets, keyed by (path, package, load_only). generate() fills it in
+# parallel first; parsing every file one by one took about 10 s per PR gate run.
+_PARSED: dict[tuple[Path, str | None, bool], tuple[set[str], set[str]]] = {}
+
+
+def _parse_task(task: tuple[Path, str | None, bool]) -> tuple[set[str], set[str]]:
+    return _imported_names(*task)
+
+
+def prefetch(tasks: list[tuple[Path, str | None, bool]]) -> None:
+    """Parse many files at once over the available cores; results go to _PARSED."""
+    tasks = [task for task in dict.fromkeys(tasks) if task not in _PARSED]
+    workers = min(len(tasks) // 200 + 1, os.cpu_count() or 1)
+    if workers > 1:
+        try:
+            with ProcessPoolExecutor(max_workers=workers) as pool:
+                _PARSED.update(zip(tasks, pool.map(_parse_task, tasks, chunksize=64)))
+            return
+        except (OSError, RuntimeError):
+            pass  # No process pool on this platform: parse lazily instead.
+
+
 def imported_names(path: Path, package: str | None, load_only: bool = False) -> tuple[set[str], set[str]]:
     """Absolute dotted names a file imports, and module-looking names in its strings.
 
     With ``load_only``, imports inside functions are left out: they run when the
     function is called, not when the module is imported."""
+    key = (path, package, load_only)
+    if key not in _PARSED:
+        _PARSED[key] = _imported_names(path, package, load_only)
+    names, strings = _PARSED[key]
+    return set(names), set(strings)
+
+
+def _imported_names(path: Path, package: str | None, load_only: bool = False) -> tuple[set[str], set[str]]:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", SyntaxWarning)
@@ -153,7 +186,12 @@ def string_references(strings: set[str], modules: dict[str, Path], root: Path) -
             for candidate in (path, path.with_suffix(".py"), path / "__init__.py"):
                 if candidate.is_file() and candidate.suffix == ".py":
                     name = ".".join(candidate.relative_to(root / SOURCE).with_suffix("").parts)
-                    found.add(name.removesuffix(".__init__"))
+                    module = name.removesuffix(".__init__")
+                    found.add(module)
+                    # Audit tests may list reviewed files while scanning the
+                    # entire unit. Preserve those readers on sibling edits.
+                    if module in modules and (unit := unit_of(candidate.relative_to(root).as_posix())):
+                        found.add("unit:" + unit)
                     break
             else:
                 if unit := unit_of(target if not path.is_dir() else target + "/"):
@@ -187,16 +225,59 @@ def shard_tests(root: Path) -> dict[str, tuple[list[str], list[str]]]:
 
 
 def generate(root: Path = ROOT) -> str:
-    modules = module_files(root)
-    module_units = {name: unit_of(path.relative_to(root).as_posix()) for name, path in modules.items()}
-    graph: dict[str, set[str]] = {}
-    for name, path in modules.items():
-        package = name if path.name == "__init__.py" else name.rpartition(".")[0]
-        imported, _ = imported_names(path, package, load_only=True)
-        targets = {resolve(item, modules) for item in imported if item.startswith(PACKAGE)}
-        graph[name] = {target for target in targets if target}
+    return generate_with_readers(root, set())[0]
 
-    def closure(start: set[str]) -> set[str]:
+
+def shard_header(gates: dict[str, tuple[list[str], list[str]]]) -> str:
+    """The complete shard table, before any source ownership rows."""
+    lines = [HEADER, "version = 1", ""]
+    for domain, (tests, extras) in sorted(gates.items()):
+        lines.extend([f'[shards.{domain}]', array("tests", tests), array("extras", extras), ""])
+    return "\n".join(lines)
+
+
+def generate_with_readers(
+    root: Path, changed: set[str], *,
+    gates: dict[str, tuple[list[str], list[str]]] | None = None,
+) -> tuple[str, dict[str, set[str]]]:
+    """Collect exact PR readers in the same pass as the folder-level ownership table.
+
+    The extra index is local to this checkout. A deleted file or a package
+    initializer keeps the folder route, as does a module with no known reader.
+    """
+    modules = module_files(root)
+    paths = {name: path.relative_to(root).as_posix() for name, path in modules.items()}
+    changed_modules = {name for name, path in paths.items()
+                       if path in changed and not path.endswith("/__init__.py")}
+    readers: dict[str, set[str]] = defaultdict(set)
+    local_readers: dict[str, set[str]] = defaultdict(set)
+    unit_readers: dict[str, set[str]] = defaultdict(set)
+    module_units = {name: unit_of(path) for name, path in paths.items()}
+    changed_units = {module_units[name] for name in changed_modules}
+    unit_modules = {name for name, unit in module_units.items() if unit in changed_units}
+    packages = {name: name if path.name == "__init__.py" else name.rpartition(".")[0]
+                for name, path in modules.items()}
+    tasks = [(path, packages[name], True) for name, path in modules.items()]
+    tasks += [(modules[name], packages[name], False) for name in unit_modules]
+    tasks += [(path, ".".join(path.relative_to(root).with_suffix("").parts[:-1]), False)
+              for path in sorted((root / "tests").rglob("*.py"))]
+    prefetch(tasks)
+
+    def source_imports(name: str, *, load_only: bool) -> set[str]:
+        imported, _ = imported_names(modules[name], packages[name], load_only=load_only)
+        targets = {resolve(item, modules) for item in imported if item.startswith(PACKAGE)}
+        return {target for target in targets if target}
+
+    graph = {name: source_imports(name, load_only=True) for name in modules}
+    # Follow function-local imports only within the unit being narrowed.
+    # Global dispatchers would otherwise connect almost every unit.
+    local_graph = {
+        name: {target for target in source_imports(name, load_only=False)
+               if module_units[target] == module_units[name]}
+        for name in unit_modules
+    }
+
+    def closure(start: set[str], edges: dict[str, set[str]]) -> set[str]:
         seen: set[str] = set()
         pending = list(start)
         while pending:
@@ -206,10 +287,11 @@ def generate(root: Path = ROOT) -> str:
             seen.add(module)
             # Importing a module runs every parent package's __init__ first.
             pending.extend(parents(module))
-            pending.extend(graph.get(module, ()))
+            pending.extend(edges.get(module, ()))
         return seen
 
-    gates = shard_tests(root)
+    if gates is None:
+        gates = shard_tests(root)
     shards = {domain: tests for domain, (tests, _) in gates.items()}
     tests_root = root / "tests"
     helper_cache: dict[tuple[Path, bool], tuple[set[str], set[str]]] = {}
@@ -261,24 +343,32 @@ def generate(root: Path = ROOT) -> str:
             if folder in (tests_root, root):
                 break
             folder = folder.parent
-        for module in closure(reached_modules):
+        reached = closure(reached_modules, graph)
+        for module in reached:
+            if module in changed_modules:
+                readers[paths[module]].add(test)
             if unit := module_units.get(module):
                 owners[unit].add(test)
+        if starts := reached & unit_modules:
+            for module in closure(starts, local_graph) & changed_modules:
+                local_readers[paths[module]].add(test)
         for unit in reached_units:
             owners[unit].add(test)
+            unit_readers[unit].add(test)
+    # Function-local imports and folder audits can add readers, but never
+    # narrow the whole-unit fallback when there was no load-time match.
+    for path, tests in readers.items():
+        tests.update(local_readers[path])
+        tests.update(unit_readers.get(unit_of(path), ()))
 
-    lines = [HEADER, "version = 1", ""]
-    for domain in sorted(shards):
-        lines.append(f'[shards.{domain}]')
-        lines.append(array("tests", shards[domain]))
-        lines.append(array("extras", gates[domain][1]))
-        lines.append("")
+    lines = [shard_header(gates)]
     universe = {test for tests in shards.values() for test in tests}
+    folders = folder_members(universe)
     for unit in sorted(owners):
         lines.append(f'[sources."{unit}"]')
-        lines.append(array("tests", compress(owners[unit], universe)))
+        lines.append(array("tests", _compress(owners[unit], folders)))
         lines.append("")
-    return "\n".join(lines)
+    return "\n".join(lines), dict(readers)
 
 
 def folders_of(test: str) -> list[str]:
@@ -286,16 +376,24 @@ def folders_of(test: str) -> list[str]:
     return ["/".join(parts[:end]) + "/" for end in range(2, len(parts) + 1)]
 
 
-def compress(tests: set[str], universe: set[str]) -> list[str]:
-    """Replace every test file under a folder by the folder ("tests/x/") when the
-    set holds all of that folder's gate-selected test files."""
+def folder_members(universe: set[str]) -> dict[str, set[str]]:
+    """Build the folder index once for all source units in this generation."""
     members: dict[str, set[str]] = defaultdict(set)
     for test in universe:
         for folder in folders_of(test):
             members[folder].add(test)
+    return {folder: members[folder] for folder in sorted(members, key=lambda item: (item.count("/"), item))}
+
+
+def compress(tests: set[str], universe: set[str]) -> list[str]:
+    return _compress(tests, folder_members(universe))
+
+
+def _compress(tests: set[str], members: dict[str, set[str]]) -> list[str]:
+    """Use a folder entry only when all its gate-selected tests are present."""
     chosen: list[str] = []
     covered: set[str] = set()
-    for folder in sorted(members, key=lambda item: (item.count("/"), item)):
+    for folder in members:
         if any(folder.startswith(parent) for parent in chosen):
             continue
         if members[folder] <= tests:

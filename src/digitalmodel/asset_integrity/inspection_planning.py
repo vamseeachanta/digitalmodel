@@ -21,17 +21,21 @@ API 653 (tank inspection) — remaining-life and inspection-interval rules.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 
 @dataclass
 class InspectionPlan:
     standard: str
-    corrosion_rate_mm_yr: float
+    corrosion_rate_mm_yr: float | None
     corrosion_allowance_remaining_mm: float
-    remaining_life_years: float | None  # None => not corroding (rate <= 0)
+    remaining_life_years: float | None  # None => unbounded at an explicit zero rate
     half_life_interval_years: float | None
     code_max_interval_years: float
     next_inspection_interval_years: float
@@ -43,8 +47,12 @@ def corrosion_rate_mm_yr(
     previous_mm: float, current_mm: float, years_between: float
 ) -> float:
     """Long-term corrosion rate from two thickness readings."""
-    if years_between <= 0.0:
-        raise ValueError("years_between must be positive")
+    _v.non_negative("previous_mm", previous_mm)
+    _v.non_negative("current_mm", current_mm)
+    if not math.isfinite(previous_mm) or not math.isfinite(current_mm):
+        raise ValueError("previous_mm and current_mm must be finite")
+    if not math.isfinite(years_between) or years_between <= 0.0:
+        raise ValueError("years_between must be finite and positive")
     return (previous_mm - current_mm) / years_between
 
 
@@ -58,19 +66,20 @@ def plan_inspection(
     required_remaining_life_years: float | None = None,
 ) -> InspectionPlan:
     """Remaining life and next-inspection interval (API 510/570/653)."""
-    if current_mm <= 0.0 or required_mm <= 0.0:
-        raise ValueError("current_mm and required_mm must be positive")
-    if code_max_interval_years <= 0.0:
-        raise ValueError("code_max_interval_years must be positive")
+    if not all(math.isfinite(wall) and wall > 0.0 for wall in (current_mm, required_mm)):
+        raise ValueError("current_mm and required_mm must be finite and positive")
+    if not math.isfinite(code_max_interval_years) or code_max_interval_years <= 0.0:
+        raise ValueError("code_max_interval_years must be finite and positive")
+    if (
+        required_remaining_life_years is not None
+        and not math.isfinite(required_remaining_life_years)
+    ):
+        raise ValueError("required_remaining_life_years must be finite")
 
-    if corrosion_rate is None:
-        if previous_mm is None or years_between is None:
-            raise ValueError(
-                "supply corrosion_rate, or previous_mm and years_between to derive it"
-            )
+    if corrosion_rate is None and previous_mm is not None and years_between is not None:
         corrosion_rate = corrosion_rate_mm_yr(previous_mm, current_mm, years_between)
-    if corrosion_rate < 0.0:
-        raise ValueError("corrosion_rate must be non-negative (metal loss)")
+    if corrosion_rate is not None and (not math.isfinite(corrosion_rate) or corrosion_rate < 0.0):
+        raise ValueError("corrosion_rate must be finite and non-negative (metal loss)")
 
     notes: list[str] = []
     allowance_remaining = current_mm - required_mm
@@ -89,6 +98,8 @@ def plan_inspection(
             notes=["current thickness at or below t_min — repair/retire/re-rate now"],
         )
 
+    if corrosion_rate is None:
+        raise ValueError("supply corrosion_rate, or previous_mm and years_between to derive it")
     if corrosion_rate == 0.0:
         # Not corroding: remaining life is unbounded; interval = code maximum.
         notes.append("corrosion rate is zero — interval set by the code maximum")
@@ -105,6 +116,8 @@ def plan_inspection(
         )
 
     remaining_life = allowance_remaining / corrosion_rate
+    if not math.isfinite(remaining_life):
+        raise ValueError("remaining life at a positive corrosion_rate must be finite")
     half_life = remaining_life / 2.0
     next_interval = min(half_life, code_max_interval_years)
     if half_life < code_max_interval_years:
@@ -115,7 +128,7 @@ def plan_inspection(
     status = "pass"
     if (
         required_remaining_life_years is not None
-        and remaining_life < required_remaining_life_years
+        and not within_limit(required_remaining_life_years, remaining_life)
     ):
         status = "fail"
         notes.append(

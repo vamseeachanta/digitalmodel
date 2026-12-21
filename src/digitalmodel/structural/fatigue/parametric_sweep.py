@@ -41,16 +41,16 @@ from typing import List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
 from digitalmodel.structural.fatigue.sn_curves import (
     StandardSNCurves,
-    ThicknessCorrection,
+    _apply_standard_thickness,
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
+from digitalmodel.common.limits import within_limit
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_value, is_missing
 
 logger = logging.getLogger(__name__)
-
-# Reference thickness for thickness correction (DNV-RP-C203 default)
-_REFERENCE_THICKNESS_MM = 25.0
 
 # Columns in the results DataFrame
 RESULT_COLS = [
@@ -77,7 +77,7 @@ def run_sweep(
     curves: List[Tuple[str, str]],
     thickness_values: List[float],
     dff_values: List[float],
-    reference_thickness_mm: float = _REFERENCE_THICKNESS_MM,
+    reference_thickness_mm: float = T_REF_WELDED_MM,
 ) -> pd.DataFrame:
     """Run a Cartesian-product fatigue parametric sweep.
 
@@ -93,14 +93,15 @@ def run_sweep(
         S-N curves to include, e.g. ``[("DNV", "D"), ("API", "X")]``.
         Invalid combinations are skipped with a warning.
     thickness_values : list of float
-        Wall thicknesses in mm. Values equal to ``reference_thickness_mm``
-        apply no correction; others are corrected per DNV thickness exponent
-        (default 0.25).
+        Wall thicknesses in mm. Above the reference thickness, non-tubular
+        DNV welded details use the exponent for their class and get no credit
+        below it. Tubular T curves retain the generic thickness correction.
     dff_values : list of float
         Design fatigue factors. DFF scales the damage: a component passes
         when ``damage * dff <= 1.0``.
     reference_thickness_mm : float, default 25.0
-        Reference thickness for thickness correction.
+        Reference thickness for thickness correction. Tabulated non-tubular
+        DNV curves require 25 mm.
 
     Returns
     -------
@@ -122,13 +123,7 @@ def run_sweep(
             logger.warning("Skipping unknown curve %s-%s", standard, curve_class)
             continue
 
-        # Thickness correction (no-op when thickness == reference)
-        if abs(thickness - reference_thickness_mm) > 1e-6:
-            curve = ThicknessCorrection.apply_thickness_effect(
-                base_curve, thickness, reference_thickness_mm
-            )
-        else:
-            curve = base_curve
+        curve = _apply_standard_thickness(base_curve, thickness, reference_thickness_mm)
 
         # Apply SCF to stress histogram
         eff_histogram = histogram.copy()
@@ -139,7 +134,7 @@ def run_sweep(
 
         life_factor = 1.0 / damage if damage > 0 else np.inf
         dff_adjusted = damage * dff
-        passes = dff_adjusted <= 1.0
+        passes = within_limit(dff_adjusted, 1.0)
 
         rows.append(
             {
@@ -173,13 +168,15 @@ def compute_sensitivity(
     curves: List[Tuple[str, str]],
     thickness_values: List[float],
     dff_values: List[float],
-    reference_thickness_mm: float = _REFERENCE_THICKNESS_MM,
+    reference_thickness_mm: float = T_REF_WELDED_MM,
 ) -> pd.DataFrame:
     """One-at-a-time sensitivity analysis for tornado chart.
 
     For each parameter, all others are fixed at their median index; the
-    target parameter is swept across its full range.  The reported
-    sensitivity is ``max_damage - min_damage`` (using raw Miner sum).
+    target parameter is swept across its full range. The median index is
+    taken from each input list in its supplied order, including duplicates.
+    The report instead derives its baseline from the result rows; see
+    :func:`generate_sweep_report`. The reported sensitivity is ``max_damage - min_damage`` (using raw Miner sum).
 
     Parameters
     ----------
@@ -209,12 +206,7 @@ def compute_sensitivity(
             base = StandardSNCurves.get_curve(standard, curve_class)
         except ValueError:
             return np.nan
-        if abs(thickness - reference_thickness_mm) > 1e-6:
-            crv = ThicknessCorrection.apply_thickness_effect(
-                base, thickness, reference_thickness_mm
-            )
-        else:
-            crv = base
+        crv = _apply_standard_thickness(base, thickness, reference_thickness_mm)
         eff = histogram.copy()
         eff["range"] = histogram["range"] * scf
         r = LinearDamageAccumulation().calculate_damage(eff, crv)
@@ -331,6 +323,13 @@ def generate_sweep_report(
        by pass/fail status against DFF criterion.
     3. **Results table** — ranked top ``max_table_rows`` combinations.
 
+    Baselines use the middle index (upper middle for even counts) of the
+    sorted unique numeric values in the result rows. Curve labels use their
+    first-occurrence order in those rows, which :func:`run_sweep` sorts by
+    DFF-adjusted damage. This differs from :func:`compute_sensitivity`,
+    which uses the middle of each supplied input list without sorting or
+    deduplication; unsorted inputs can therefore produce different bars.
+
     Parameters
     ----------
     histogram : pd.DataFrame
@@ -355,20 +354,29 @@ def generate_sweep_report(
             Path(output_path).write_text(html, encoding="utf-8")
         return html
 
-    # Derive parameter lists from results for sensitivity
-    scf_values = sorted(results["scf"].unique().tolist())
-    curves = [
-        (r["standard"], r["curve_class"])
-        for _, r in results[["standard", "curve_class"]]
-        .drop_duplicates()
-        .iterrows()
-    ]
-    thickness_values = sorted(results["thickness_mm"].unique().tolist())
-    dff_values = sorted(results["dff"].unique().tolist())
+    _validate_histogram(histogram)
+    axes = {
+        "scf": "SCF", "curve_label": "S-N Curve",
+        "thickness_mm": "Thickness (mm)", "dff": "DFF",
+    }
+    at_baseline = pd.DataFrame(index=results.index)
+    for column in axes:
+        values = results[column].drop_duplicates()
+        if column != "curve_label":
+            values = values.sort_values()
+        at_baseline[column] = results[column] == values.iloc[len(values) // 2]
 
-    sensitivity_df = compute_sensitivity(
-        histogram, scf_values, curves, thickness_values, dff_values
-    )
+    sensitivity = []
+    finite_damage = np.isfinite(results["dff_adjusted_damage"])
+    for column, label in axes.items():
+        rows = results.loc[finite_damage & at_baseline.drop(columns=column).all(axis=1)]
+        if not rows.empty:
+            sensitivity.append(_sensitivity_row(
+                label, rows["dff_adjusted_damage"].tolist(), rows[column].astype(str).tolist()
+            ))
+    sensitivity_df = pd.DataFrame(sensitivity)
+    if not sensitivity_df.empty:
+        sensitivity_df = sensitivity_df.sort_values("sensitivity", ascending=False)
 
     tornado_json = _build_tornado_json(sensitivity_df)
     scatter_json = _build_scatter_json(results)
@@ -467,9 +475,12 @@ def _build_scatter_json(results: pd.DataFrame) -> str:
                     "name": f"{curve_label}{name_suffix}",
                     "x": group["scf"].tolist(),
                     "y": group["dff_adjusted_damage"].tolist(),
+                    # Failing points are red whatever the curve colour, so a
+                    # FAIL is never drawn in a passing (green) colour (#5438).
                     "marker": {
                         "symbol": marker_symbol,
                         "size": 9,
+                        **({"color": "#c62828"} if name_suffix else {}),
                     },
                     "hovertemplate": (
                         "Curve: " + curve_label + "<br>"
@@ -514,19 +525,27 @@ def _build_scatter_json(results: pd.DataFrame) -> str:
 
 def _build_table_html(results: pd.DataFrame, max_rows: int) -> str:
     """Build an HTML table of the top-ranked sweep results."""
-    display = results.head(max_rows).copy()
-    display["damage"] = display["damage"].apply(lambda x: f"{x:.6f}")
+    # Worst first, so the governing (worst) case of the headline is the first
+    # evaluated row of the table even when it is truncated; rows without a
+    # damage come first and read "not evaluated", never nan or PASS (#5438).
+    display = results.sort_values(
+        "dff_adjusted_damage", ascending=False, na_position="first", kind="stable"
+    ).head(max_rows).copy()
+    missing = display["dff_adjusted_damage"].isna()
+    display["damage"] = display["damage"].apply(lambda x: format_value(x, ".6f"))
     display["dff_adjusted_damage"] = display["dff_adjusted_damage"].apply(
-        lambda x: f"{x:.6f}"
+        lambda x: format_ratio(x, 6)
     )
     display["life_factor"] = display["life_factor"].apply(
-        lambda x: f"{x:.1f}" if np.isfinite(x) else "∞"
+        lambda x: NOT_EVALUATED if is_missing(x)
+        else f"{x:.1f}" if np.isfinite(x) else "∞"
     )
-    display["passes_dff"] = display["passes_dff"].apply(
-        lambda x: '<span style="color:green">✓ PASS</span>'
-        if x
+    display["passes_dff"] = [
+        f'<span style="color:#555">{NOT_EVALUATED}</span>' if gap
+        else '<span style="color:green">✓ PASS</span>' if bool(x)
         else '<span style="color:red">✗ FAIL</span>'
-    )
+        for x, gap in zip(display["passes_dff"], missing)
+    ]
     display = display.rename(
         columns={
             "scf": "SCF",
@@ -549,21 +568,32 @@ def _build_table_html(results: pd.DataFrame, max_rows: int) -> str:
 
 
 def _build_summary(results: pd.DataFrame) -> str:
+    # Best and worst are taken over the evaluated rows; a row without a
+    # damage is counted as not evaluated, not as a fail or the worst (#5438).
     n_total = len(results)
-    n_pass = results["passes_dff"].sum()
-    n_fail = n_total - n_pass
-    min_row = results.iloc[0]
-    max_row = results.iloc[-1]
-    return (
+    damage = results["dff_adjusted_damage"]
+    evaluated = damage.notna()
+    n_open = int((~evaluated).sum())
+    n_pass = int((results["passes_dff"].astype(bool) & evaluated).sum())
+    n_fail = n_total - n_pass - n_open
+    head = (
         f"<b>Total combinations:</b> {n_total} &nbsp;|&nbsp; "
         f"<b style='color:green'>Pass:</b> {n_pass} &nbsp;|&nbsp; "
-        f"<b style='color:red'>Fail:</b> {n_fail}<br>"
+        f"<b style='color:red'>Fail:</b> {n_fail}"
+        + (f" &nbsp;|&nbsp; <b>Not evaluated:</b> {n_open}" if n_open else "")
+        + "<br>"
+    )
+    if not evaluated.any():
+        return head + f"<b>Worst:</b> {NOT_EVALUATED}"
+    min_row = results.loc[damage[evaluated].idxmin()]
+    max_row = results.loc[damage[evaluated].idxmax()]
+    return head + (
         f"<b>Best:</b> {min_row['curve_label']} SCF={min_row['scf']} "
         f"t={min_row['thickness_mm']}mm DFF={min_row['dff']} "
-        f"→ D×DFF={float(min_row['dff_adjusted_damage']):.4f}<br>"
+        f"→ D×DFF={format_ratio(float(min_row['dff_adjusted_damage']), 4)}<br>"
         f"<b>Worst:</b> {max_row['curve_label']} SCF={max_row['scf']} "
         f"t={max_row['thickness_mm']}mm DFF={max_row['dff']} "
-        f"→ D×DFF={float(max_row['dff_adjusted_damage']):.4f}"
+        f"→ D×DFF={format_ratio(float(max_row['dff_adjusted_damage']), 4)}"
     )
 
 

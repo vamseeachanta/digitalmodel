@@ -126,7 +126,7 @@ def test_measured_offset_drives_operable_to_inoperable_boundary():
     result = compute_operating_envelope(
         section=section, water_depth_m=wd, length_m=1500.0, tension_n=tension,
         criteria=criteria, offsets_pct=[small, large],
-        current_speeds_mps=[0.5], seastates=[SeaState(hs_m=1.5, tp_s=7.0)],
+        current_speeds_mps=[0.5], seastates=[SeaState(hs_m=1.5, tp_s=7.0)], constant_tension=True
     )
     # the telemetry-derived offset actually discriminates: the boundary is crossed
     small_row = result.allowable_mask[0]
@@ -144,8 +144,8 @@ def test_measured_tension_feeds_von_mises():
         section=section, water_depth_m=1500.0, length_m=1500.0, criteria=criteria,
         offsets_pct=[5.0], current_speeds_mps=[0.5], seastates=[SeaState(1.5, 7.0)],
     )
-    measured = compute_operating_envelope(tension_n=snapshot_to_tension_n(snaps[0]), **kwargs)
-    lower_tension = compute_operating_envelope(tension_n=2.0e6, **kwargs)
+    measured = compute_operating_envelope(tension_n=snapshot_to_tension_n(snaps[0]), **kwargs, constant_tension=True)
+    lower_tension = compute_operating_envelope(tension_n=2.0e6, **kwargs, constant_tension=True)
     # the measured tension threads through to the von Mises utilisation surface
     assert not np.array_equal(
         measured.per_limit_utilisation["von_mises"],
@@ -176,7 +176,7 @@ def test_parked_channels_do_not_couple_into_the_envelope():
             section=section, water_depth_m=wd, length_m=1500.0,
             tension_n=snapshot_to_tension_n(snap), criteria=criteria,
             offsets_pct=[snapshot_to_offset_pct(snap, water_depth_m=wd)],
-            current_speeds_mps=[0.5], seastates=[SeaState(1.5, 7.0)],
+            current_speeds_mps=[0.5], seastates=[SeaState(1.5, 7.0)], constant_tension=True
         )
     assert np.array_equal(run(with_parked).allowable_mask, run(without_parked).allowable_mask)
 

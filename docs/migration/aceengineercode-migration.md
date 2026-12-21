@@ -218,7 +218,6 @@ After migration, verify the following:
 
 ## Related Documentation
 
-- [digitalmodel Module Documentation](/docs/domains/)
-- [Common Utilities Reference](/docs/guides/)
-- [OrcaFlex Integration Guide](/docs/software/)
-- [Configuration System Overview](/docs/guides/)
+- [digitalmodel Module Documentation](../domains/README.md)
+- [OrcaFlex documentation](../domains/orcaflex/)
+- [Configuration usage guide](../domains/infrastructure/CONFIG_USAGE_GUIDE.md)

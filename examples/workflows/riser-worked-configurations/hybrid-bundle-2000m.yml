@@ -1,0 +1,31 @@
+# Generic free-standing riser example for issue 3949. Depths are positive down.
+case_id: hybrid-bundle-2000m
+variant: bundle
+tower:
+  water_depth_m: {value: 2000, unit: m, status: assumed, source: "Worked depth from issue 3949"}
+  tower_length_m: {value: 1830, unit: m, status: assumed, source: "Upright distance from base pin to gooseneck"}
+  riser_count: {value: 3, unit: "1", status: assumed, source: "Example count of identical vertical lines"}
+  line_weight_n_m: {value: 1080, unit: N/m, status: assumed, source: "Submerged weight per line including contents and fittings"}
+  drag_diameter_m: {value: 0.9, unit: m, status: assumed, source: "Equivalent projected width of the whole tower"}
+  drag_coefficient: {value: 1.1, unit: "1", status: assumed, source: "Uniform cross-flow drag example"}
+  current_speed_m_s: {value: 0.5, unit: m/s, status: assumed, source: "Uniform current towards the host"}
+  water_density_kg_m3: {value: 1025, unit: kg/m3, status: assumed, source: "Generic constant seawater density"}
+  gravity_m_s2: {value: 9.80665, unit: m/s2, status: assumed, source: "Constant gravity for the worked example"}
+  can_diameter_m: {value: 7.4, unit: m, status: assumed, source: "Nominal cylinder diameter"}
+  can_height_m: {value: 26, unit: m, status: assumed, source: "Nominal cylinder height"}
+  can_mass_kg: {value: 245000, unit: kg, status: assumed, source: "Dry structure including internal partitions"}
+  compartments: {value: 8, unit: "1", status: assumed, source: "Equal shares of gross volume"}
+  hang_off_depth_m: {value: 10, unit: m, status: assumed, source: "Submerged host connection"}
+  jumper_span_m: {value: 320, unit: m, status: assumed, source: "Horizontal reach from upright gooseneck to hang-off"}
+  jumper_length_m: {value: 430, unit: m, status: assumed, source: "Inextensible suspended arc length"}
+  jumper_weight_n_m: {value: 950, unit: N/m, status: assumed, source: "Equivalent submerged jumper weight including contents"}
+limits:
+  minimum_tension_factor: {value: 0.20, unit: "1", status: assumed, source: "Example minimum base tension as a fraction of submerged tower weight"}
+  maximum_inclination_deg: {value: 4, unit: deg, status: assumed, source: "Example maximum tilt from vertical"}
+  minimum_bend_radius_m: {value: 100, unit: m, status: assumed, source: "Example static jumper MBR"}
+  minimum_submergence_m: {value: 100, unit: m, status: assumed, source: "Example minimum depth of the can crown"}
+study:
+  intact_flooded: {value: 0, unit: "1", status: assumed, source: "Intact can in issue 3949"}
+  damaged_flooded: {value: 1, unit: "1", status: assumed, source: "Single flooded compartment in issue 3949"}
+  diameter_step_m: {value: 0.2, unit: m, status: assumed, source: "Symmetric diameter change at fixed dry mass"}
+  relative_tolerance: {value: 1.0e-9, unit: "1", status: assumed, source: "Numerical agreement of independent static calculations"}

@@ -1,0 +1,12 @@
+order: 131
+id: api579-dent-screen
+basename: api579_dent_screen
+title: Offline api579-dent-screen geometric screening and FFS report
+input: examples/workflows/api579-dent-screen/input.yml
+outputs:
+  - examples/workflows/api579-dent-screen/results/dent-report.html
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[api579-dent-screen]
+runtime: offline
+result:
+  kind: in_memory
+  key: api579_dent_screen

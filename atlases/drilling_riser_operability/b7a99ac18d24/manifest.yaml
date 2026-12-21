@@ -1,0 +1,57 @@
+atlas_id: b7a99ac18d24
+basename: drilling_riser_operability
+physics: linear
+response: governing_utilisation
+axes:
+- name: config
+  values:
+  - rsu_a__drilling
+  - rsu_a__connected
+  - rsu_a__hang_off
+  - rsu_b__drilling
+  - rsu_b__connected
+  - rsu_b__hang_off
+- name: offset_pct
+  scale: linear
+  grid:
+  - 0.0
+  - 1.0
+  - 2.0
+  - 3.0
+  - 4.0
+  - 5.0
+  - 6.0
+  - 7.0
+  - 8.0
+  - 9.0
+  - 10.0
+- name: current_speed_mps
+  scale: linear
+  grid:
+  - 0.0
+  - 0.25
+  - 0.5
+  - 0.75
+  - 1.0
+  - 1.25
+  - 1.5
+  - 1.75
+  - 2.0
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.054609066017645334
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: drilling_riser_operability
+  kind: computed
+  standards:
+  - id: API-RP-16Q
+    edition: '1993'
+  - id: API-STD-2RD
+    edition: 2e-2013
+  content_fingerprint: b7a99ac18d24243641016db9d375e345b1ccc513cbdf2ea2332747e5a25e0f6e
+  tier: analytical-static
+  disclaimer: "Static analytical operability surface (dynamic amplification, drift-off\
+    \ and VIV are the solver tier). Screening estimate \u2014 a full on-demand run\
+    \ remains the document of record."

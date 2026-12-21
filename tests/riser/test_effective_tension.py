@@ -181,3 +181,18 @@ def test_invalid_buckling_inputs(key, value):
     kwargs[key] = value
     with pytest.raises(ValueError):
         buckling_screen(Pipe(2, 4), **kwargs)
+
+
+def test_wall_contact_helix_quarter_pitch_and_invalid_distance():
+    # OD 4 m in a 4.02 m conduit leaves a = 0.01 m. The developed pitch is
+    # H = 2*pi*sqrt(2*EI/C) (Lubinski, Althouse & Logan 1962); a quarter of it
+    # turns the axis from +x to +y, half of it to -x.
+    screen = mode_screen(-200)
+    quarter = screen.developed_pitch_m / 4
+    assert screen.radial_clearance_m == pytest.approx(0.01)
+    assert screen.wall_contact_offset_m(0) == pytest.approx((0.01, 0.0), abs=1e-15)
+    assert screen.wall_contact_offset_m(quarter) == pytest.approx((0.0, 0.01), abs=1e-15)
+    assert screen.wall_contact_offset_m(2 * quarter) == pytest.approx((-0.01, 0.0), abs=1e-15)
+    for distance in (nan, inf):
+        with pytest.raises(ValueError, match="Axial distance"):
+            screen.wall_contact_offset_m(distance)

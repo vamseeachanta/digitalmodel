@@ -34,8 +34,9 @@ def deny_network(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", blocked)
 
 
-@pytest.fixture
-def extracted_entries():
+@pytest.fixture(scope="module")
+def extracted_once():
+    """Read the five workbooks once; parsing them takes most of this module's time."""
     entries = {}
     for stem in STEMS:
         entries[stem] = populate_database_from_xlsx(
@@ -43,6 +44,12 @@ def extracted_entries():
             metadata={"basis": {"rotations": "rad/m"}},
         )
     return entries
+
+
+@pytest.fixture
+def extracted_entries(extracted_once):
+    """Give each test its own copy, because stored entries are modified in place."""
+    return deepcopy(extracted_once)
 
 
 def test_identical_datasets_collapse_across_ids(extracted_entries):

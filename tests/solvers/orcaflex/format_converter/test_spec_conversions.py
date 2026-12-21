@@ -19,24 +19,36 @@ from digitalmodel.solvers.orcaflex.format_converter.single_to_spec import (
 )
 
 
+from tests.solvers.orcaflex.format_converter import conftest
+
+
+@pytest.fixture(scope="module")
+def conversion_spec() -> Path:
+    """Share the checked input only for read-only conversion assertions."""
+    return conftest.require_path(conftest.SPEC_FILE)
+
+
+@pytest.fixture(scope="module")
+def modular_conversion(conversion_spec, tmp_path_factory):
+    """Share the read-only conversion output and report across assertions."""
+    output = tmp_path_factory.mktemp("spec_to_modular") / "modular_output"
+    return output, SpecToModularConverter().convert(source=conversion_spec, target=output)
+
+
 class TestSpecToModularConverter:
     """Test spec -> modular conversion."""
 
-    def test_convert_creates_modular_structure(self, spec_file: Path, tmp_path: Path):
+    def test_convert_creates_modular_structure(self, modular_conversion):
         """Spec conversion creates modular directory structure."""
-        output = tmp_path / "modular_output"
-        converter = SpecToModularConverter()
-        report = converter.convert(source=spec_file, target=output)
+        output, report = modular_conversion
 
         assert report.success
         assert (output / "master.yml").exists()
         assert (output / "includes").is_dir()
 
-    def test_convert_generates_includes(self, spec_file: Path, tmp_path: Path):
+    def test_convert_generates_includes(self, modular_conversion):
         """Spec conversion generates include files."""
-        output = tmp_path / "modular_output"
-        converter = SpecToModularConverter()
-        converter.convert(source=spec_file, target=output)
+        output, _ = modular_conversion
 
         includes = list((output / "includes").glob("*.yml"))
         assert len(includes) > 0
@@ -53,11 +65,9 @@ class TestSpecToModularConverter:
         assert not report.success
         assert len(report.warnings) > 0
 
-    def test_report_metadata(self, spec_file: Path, tmp_path: Path):
+    def test_report_metadata(self, modular_conversion):
         """Report has correct format metadata."""
-        output = tmp_path / "output"
-        converter = SpecToModularConverter()
-        report = converter.convert(source=spec_file, target=output)
+        _, report = modular_conversion
 
         assert report.source_format == "spec"
         assert report.target_format == "modular"
@@ -82,23 +92,26 @@ class TestSpecToModularConverter:
         assert converter.supported_formats() == ("spec", "modular")
 
 
+@pytest.fixture(scope="module")
+def single_conversion(conversion_spec, tmp_path_factory):
+    """Share the read-only conversion output and report across assertions."""
+    output = tmp_path_factory.mktemp("spec_to_single") / "output.yml"
+    return output, SpecToSingleConverter().convert(source=conversion_spec, target=output)
+
+
 class TestSpecToSingleConverter:
     """Test spec -> single conversion."""
 
-    def test_convert_creates_single_file(self, spec_file: Path, tmp_path: Path):
+    def test_convert_creates_single_file(self, single_conversion):
         """Spec -> single creates output YAML file."""
-        output = tmp_path / "output.yml"
-        converter = SpecToSingleConverter()
-        report = converter.convert(source=spec_file, target=output)
+        output, report = single_conversion
 
         assert report.success
         assert output.exists()
 
-    def test_output_has_orcaflex_sections(self, spec_file: Path, tmp_path: Path):
+    def test_output_has_orcaflex_sections(self, single_conversion):
         """Output single file has OrcaFlex sections."""
-        output = tmp_path / "output.yml"
-        converter = SpecToSingleConverter()
-        converter.convert(source=spec_file, target=output)
+        output, _ = single_conversion
 
         with open(output) as f:
             data = yaml.safe_load(f)
@@ -107,11 +120,9 @@ class TestSpecToSingleConverter:
         # Should have at least General and Environment
         assert "General" in data
 
-    def test_report_metadata(self, spec_file: Path, tmp_path: Path):
+    def test_report_metadata(self, single_conversion):
         """Report has correct format metadata."""
-        output = tmp_path / "output.yml"
-        converter = SpecToSingleConverter()
-        report = converter.convert(source=spec_file, target=output)
+        _, report = single_conversion
 
         assert report.source_format == "spec"
         assert report.target_format == "single"
@@ -302,7 +313,8 @@ class TestModularToSpecConverter:
 
         waves = spec["environment"]["waves"]
         assert waves["height"] == 3.0
-        assert waves["period"] == 8.0
+        assert waves["tz"] == 8.0
+        assert "period" not in waves
         assert waves["direction"] == 180
         assert waves["gamma"] == 2.0
         assert waves["name"] == "Wave1"

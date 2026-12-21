@@ -1,0 +1,1 @@
+- Added draft offshore pipeline authority traces for Canada, the UK, Norway and Brazil with an offline check for edition changes, proposals and unresolved project scope.

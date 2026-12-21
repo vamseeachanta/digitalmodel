@@ -1,3 +1,9 @@
+# SOURCE STATUS: UNSOURCED - digitised curve; originating document, edition and figure not recorded (git history before 2026-11-22 archived; no reader in the repository).
+# Quantity: tanker longitudinal wind force coefficient Cxw, cylindrical bow, loading condition not stated.
+# Columns (no header row): heading_deg, coefficient (dimensionless); signs as digitised, not normalised.
+# Probable parent (not verified): OCIMF tanker wind-coefficient figures, OCIMF (1994) Prediction of Wind and Current Loads on VLCCs, 2nd ed., or their reproduction in OCIMF MEG; figure number not established; no in-repo digitisation to compare.
+# Note: the end value at 180 deg and the maximum equal those of Long_lWindConvBowBal.csv; the loading condition is not established.
+# Provenance notes: README.md in this folder (digitalmodel#4650).
 180.23809523809524, -0.8658536585365852
 159.76190476190473, -0.6073170731707318
 148.80952380952377, -0.4317073170731711

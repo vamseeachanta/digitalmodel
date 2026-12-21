@@ -582,7 +582,7 @@ pytest tests/cli/ --durations=10
 
 1. **Mock-based testing**: Tests don't exercise actual implementation logic
 2. **No true integration tests**: All dependencies are mocked
-3. **Coverage metrics**: Overall coverage appears low because we're only testing CLI interfaces
+3. **Coverage metrics**: Overall coverage appears low because only CLI interfaces are tested
 4. **File I/O**: Some tests create temporary files which may cause issues on different platforms
 
 ---
@@ -649,10 +649,7 @@ pytest tests/cli/ --durations=10
 
 ### Related Documentation
 
-- [CLI Testing Best Practices](CLI_TESTING_BEST_PRACTICES.md)
-- [Mock Strategy Guide](MOCK_STRATEGY_GUIDE.md)
-- [Pytest Fixtures Reference](PYTEST_FIXTURES_REFERENCE.md)
-- [Troubleshooting Guide](CLI_TESTING_TROUBLESHOOTING.md)
+- [CLI Testing Next Steps](CLI_TESTING_NEXT_STEPS.md)
 
 ### External References
 

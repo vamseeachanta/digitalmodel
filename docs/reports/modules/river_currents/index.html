@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>River currents module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>River currents module analysis</h1><p>Profiles, bank corrections, extremes and steady towing loads</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The public functions of <code>hydrodynamics/river_currents</code> reproduce independent hand values for every number in this report: the power-law and log-law profiles [H1, H2], the bank and bend factors [H3], the Weibull and Gumbel fits [H4] and the steady towing load ratio [H5]. The synthetic towing case gives NO-GO: required nominal pull 903.171 kN against 150.000 kN available. Without the unvalidated slot multiplier of 9.000 the verdict is GO, so the verdict depends on that hypothesis. The code review corrected three defects (F1 to F3, section 8). Physical validation against a measured river and calibrated hull coefficients is NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-20</td><td>Initial module report for #3328: public API inventory, hand-checked profile, bank, extreme and towing values, and review findings F1 to F3 corrected.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>0c3b4e260b81da34943354fb26a68660d576d862</code> with the corrections of this report. The manifest binds the exact source bytes. The package supplies bed-referenced vertical profiles for rivers and shallow waterways, rectangular-channel screening corrections, probability-plot extreme fits and depth-integrated steady current loads for barge towing. Tidal reversal, unsteady flow, calibrated hull coefficients, tug resistance and thrust at speed and passing-vessel interaction are outside the package scope (#2000, #2002).</p>
+<table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/profiles.py">profiles</a></td><td><code>power_law_profile(height_above_bed, total_depth, surface_velocity, exponent_m) [line 54]<br>power_law_depth_averaged(total_depth, surface_velocity, exponent_m) [line 106]<br>log_law_profile(height_above_bed, shear_velocity, roughness_height, von_karman) [line 137]<br>log_law_depth_averaged(total_depth, shear_velocity, roughness_height, von_karman) [line 187]<br>river_velocity_profile(n_points, total_depth, model, surface_velocity, exponent_m, shear_velocity, roughness_height, von_karman) [line 235]</code></td><td>heights and depth m, speeds m/s, exponent and kappa dimensionless → speed m/s or (heights m, speeds m/s)</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/bank_effects.py">bank_effects</a></td><td><code>lateral_factor(position, width, retardation) [line 44]<br>blockage_factor(width, depth, beam, draft) [line 62]<br>bend_factor(position, width, outer_bias) [line 74]<br>bend_superelevation(speed, width, radius, gravity) [line 86]<br>declared_profile_depth(profile) [line 108]<br>corrected_profile(profile, factor) [line 121]</code></td><td>positions, widths, depths, beam, draft, radius m; speed m/s; gravity m/s² → dimensionless factors or water-level rise m</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/extremes.py">extremes</a></td><td><code>WeibullFit [line 57]<br>WeibullFit.return_level(period, samples_per_year) [line 67]<br>GumbelFit [line 75]<br>GumbelFit.return_level(period) [line 87]<br>fit_weibull(values) [line 92]<br>fit_gumbel(annual_maxima) [line 100]<br>seasonal_summary(values, seasons) [line 108]</code></td><td>speeds or discharges in any one unit; return period years → fitted parameters and return levels in the input unit</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py">vessel_forces</a></td><td><code>shallow_drag_factor(water_depth, draft) [line 41]<br>current_load(vessel, profile, water_depth, direction_deg, water_density, vessel_speed, n_slices, profile_depth) [line 49]<br>towing_assessment(loads, available_pull_N, efficiency, reserve_factor, yaw_capacity_Nm) [line 107]</code></td><td>vessel m, profile m/s, density kg/m³, direction deg → surge and sway N, yaw N m; capacities N and N m → verdict</td></tr><tr><td><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/examples.py">examples</a></td><td><code>compute(data) [line 30]<br>profile_svg(depth, surface_speed, exponent_m) [line 82]<br>render(data, results) [line 111]<br>build(basis_path, output_dir) [line 194]<br>main() [line 212]</code></td><td>basis JSON in SI units → results dictionary, HTML page, SHA-256 manifest</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic. The profile inputs are the fixture values of the existing profile tests [T]. The bank, extreme and towing inputs are the committed worked-example basis [B], revision 2, which states: "Synthetic inputs; assumed, based on previous experience. No measured river record or hull calibration is claimed." No measured river record or hull calibration is used.</p>
+<table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody>
+<tr><td>Power law: depth H, surface speed u_s, exponent m, height</td><td>10 m, 2 m/s, 6, 5 m</td><td>Synthetic fixture [T]</td></tr>
+<tr><td>Log law: depth H, shear velocity u*, roughness z0, κ, height</td><td>10 m, 0.1 m/s, 0.01 m, 0.41, 1 m</td><td>Synthetic fixture [T]; κ = 0.41 is the package constant [P]</td></tr>
+<tr><td>Bank channel: width, depth, obstruction beam and draft</td><td>100 m, 5 m, 20 m, 2.5 m</td><td>Synthetic [B]</td></tr>
+<tr><td>Bank retardation r, outer bias a, bend radius R, speed, g</td><td>1, 0.2, 200 m, 2 m/s, 9.80665 m/s²</td><td>Synthetic [B]; g is the standard value used in the repository tug module</td></tr>
+<tr><td>Extreme series</td><td>10 speeds and 10 annual maxima; return period 10 years, 1 sample per year</td><td>Synthetic quantiles [B]</td></tr>
+<tr><td>Towing channel: width, depth, discharge, position</td><td>100 m, 3 m, 600 m³/s, 50 m</td><td>Synthetic [B]</td></tr>
+<tr><td>Barge: length, beam, draft; density</td><td>40 m, 10 m, 2 m; 1000 kg/m³</td><td>Synthetic [B]</td></tr>
+<tr><td>Tug: available pull, efficiency, reserve factor, yaw capacity</td><td>150000 N, 0.8, 1.2, 0 N m</td><td>Synthetic [B]</td></tr>
+</tbody></table>
+<details><summary>Machine-readable profile inputs</summary><pre>{
+  &quot;log_law&quot;: {
+    &quot;height_above_bed_m&quot;: 1.0,
+    &quot;roughness_height_m&quot;: 0.01,
+    &quot;shear_velocity_m_s&quot;: 0.1,
+    &quot;total_depth_m&quot;: 10.0,
+    &quot;von_karman&quot;: 0.41
+  },
+  &quot;power_law&quot;: {
+    &quot;exponent_m&quot;: 6.0,
+    &quot;height_above_bed_m&quot;: 5.0,
+    &quot;surface_velocity_m_s&quot;: 2.0,
+    &quot;total_depth_m&quot;: 10.0
+  }
+}
+</pre></details>
+<h2 id="s4">4. Method</h2>
+<p>[P] Power law u(z) = u_s (z/H)^(1/m) with depth average u_s m/(m+1); log law u(z) = (u*/κ) ln(z/z0), zero below z0, with depth average u*/(κH) [H ln(H/z0) − (H − z0)]. Heights are measured from the bed. [K] The lateral shape 1 − r + 6 r x (1 − x) has unit mean over the width; the bend bias 1 + a (2x − 1) is an assumed shape; confinement is continuity A/(A − A_v); superelevation is u²/g ln((R + W/2)/(R − W/2)) from radial equilibrium. [X] Weibull and Gumbel fits are least-squares lines through the probability plot at (rank − 0.5)/n; a return level solves F(x)^n = 1 − 1/T. [V] The steady load integrates signed u|u| over the draft by midpoint slices, scales the repository's approximate current coefficients [O] and multiplies by the slot hypothesis [H/(H − T)]². Required pull is hypot(Fx, Fy) × reserve / efficiency; yaw is compared separately.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] u(5) = 2 × 0.5^(1/6) m/s; depth average 2 × 6/7 = 12/7 m/s. [H2] u(1) = (0.1/0.41) ln(100) m/s; depth average 0.1/(0.41 × 10) × (10 ln 1000 − 9.99) m/s. [H3] With r = 1 the centre factor is 1 − 1 + 6 × 0.25 = 1.5 and the quarter-width factor 6 × 0.25 × 0.75 = 1.125; confinement 1/(1 − 20 × 2.5/(100 × 5)) = 10/9; outer bank bias 1 + 0.2 = 1.2; superelevation 2²/9.80665 × ln(250/150) m.</p>
+<p>[H4] The ten Weibull speeds are exact quantiles: x_i = λ(−ln(1 − p_i))^(1/k) with p_i = (i + 0.5)/10. The first and last points give k = ln(ln(1 − p_9)/ln(1 − p_0))/ln(x_9/x_0) = 2 and λ = 2 m/s, and all ten points lie on that line, so the least-squares fit must return them. The 10-year level with one sample per year is λ (ln 10)^(1/k) = 2 √(ln 10) m/s. The annual maxima are Gumbel quantiles with μ = 3 m/s and β = 0.5 m/s; the 10-year level is μ − β ln(−ln 0.9) m/s.</p>
+<p>[H5] Section mean 600/(100 × 3) = 2 m/s; surface speed 2 × 7/6 = 7/3 m/s; centre factor 1.5 times confinement 1/(1 − 10 × 2/300) = 15/14, so the corrected surface speed is 7/3 × 45/28 = 15/4 m/s. The slot multiplier is (3/(3 − 2))² = 9. Over the draft, from 1 m to 3 m above the bed, the mean of (z/3)^(1/3) is (9/8)(1 − 3^(−4/3)), so the integrated surge is 0.864990 of the uniform-surface surge, a reduction of 13.501 %. For head current [O] gives Fx = ½ ρ u² B T (0.45 + 0.1); the uniform-surface surge is therefore ½ × 1000 × (15/4)² × 10 × 2 × 0.55 × 9 N. Sway and yaw are zero at 0°. Required pull is Fx × 1.2/0.8.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report tests [Q] compare the canonical results and a fresh run of the public functions with H1 to H5. Relative tolerance is 1e-12 for closed forms and fits, which covers floating-point and 13-digit serialization roundoff, and 1e-6 for the midpoint integral over 1000 slices, which covers its discretization error. Absolute tolerance is zero. A negative control changes a delivered value, regenerates an internally consistent report and manifest, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The review fixes have their own tests [F]; each fails on the reviewed revision.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a> and are shown here to three decimals.</p>
+<table><thead><tr><th>Profile quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Power law, speed at 5 m above bed</td><td>1.782</td><td>m/s</td><td>[P, T, H1]</td></tr><tr><td>Power law, depth average</td><td>1.714</td><td>m/s</td><td>[P, T, H1]</td></tr><tr><td>Log law, speed at 1 m above bed</td><td>1.123</td><td>m/s</td><td>[P, T, H2]</td></tr><tr><td>Log law, depth average</td><td>1.441</td><td>m/s</td><td>[P, T, H2]</td></tr></tbody></table>
+<table><thead><tr><th>Bank and extreme quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Lateral factor, centre</td><td>1.500</td><td>dimensionless</td><td>[K, B, H3]</td></tr><tr><td>Lateral factor, quarter width</td><td>1.125</td><td>dimensionless</td><td>[K, B, H3]</td></tr><tr><td>Confinement factor A/(A-A_v)</td><td>1.111</td><td>dimensionless</td><td>[K, B, H3]</td></tr><tr><td>Outer-bank bias factor</td><td>1.200</td><td>dimensionless</td><td>[K, B, H3]</td></tr><tr><td>Bend superelevation</td><td>0.208</td><td>m</td><td>[K, B, H3]</td></tr><tr><td>Weibull shape</td><td>2.000</td><td>dimensionless</td><td>[X, B, H4]</td></tr><tr><td>Weibull scale</td><td>2.000</td><td>m/s</td><td>[X, B, H4]</td></tr><tr><td>Weibull 10-year level</td><td>3.035</td><td>m/s</td><td>[X, B, H4]</td></tr><tr><td>Gumbel location</td><td>3.000</td><td>m/s</td><td>[X, B, H4]</td></tr><tr><td>Gumbel scale</td><td>0.500</td><td>m/s</td><td>[X, B, H4]</td></tr><tr><td>Gumbel 10-year level</td><td>4.125</td><td>m/s</td><td>[X, B, H4]</td></tr></tbody></table>
+<table><thead><tr><th>Season</th><th>Count</th><th>Mean (m/s)</th><th>Maximum (m/s)</th></tr></thead><tbody><tr><td>dry</td><td>2</td><td>1.500</td><td>2.000</td></tr><tr><td>flood</td><td>2</td><td>3.500</td><td>4.000</td></tr></tbody></table>
+<table><thead><tr><th>Towing quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Section mean speed Q/(WH)</td><td>2.000</td><td>m/s</td><td>[E, B, H5]</td></tr><tr><td>Corrected surface speed</td><td>3.750</td><td>m/s</td><td>[E, B, H5]</td></tr><tr><td>Slot drag multiplier [H/(H-T)]²</td><td>9.000</td><td>dimensionless</td><td>[V, B, H5]</td></tr><tr><td>Surge, uniform surface speed</td><td>696.094</td><td>kN</td><td>[V, O, H5]</td></tr><tr><td>Surge, integrated profile</td><td>602.114</td><td>kN</td><td>[V, O, H5]</td></tr><tr><td>Surge reduction by the profile</td><td>13.501</td><td>%</td><td>[V, H5]</td></tr><tr><td>Required nominal pull</td><td>903.171</td><td>kN</td><td>[V, B, H5]</td></tr><tr><td>Required nominal pull without slot multiplier</td><td>100.352</td><td>kN</td><td>[E, H5]</td></tr><tr><td>Available nominal pull</td><td>150.000</td><td>kN</td><td>[B]</td></tr></tbody></table>
+<p>Verdict under the steady force and yaw criteria of [V]: NO-GO with the slot multiplier, GO without it.</p>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;basis_revision&quot;: &quot;2&quot;,
+  &quot;profile_inputs&quot;: {
+    &quot;log_law&quot;: {
+      &quot;height_above_bed_m&quot;: 1.0,
+      &quot;roughness_height_m&quot;: 0.01,
+      &quot;shear_velocity_m_s&quot;: 0.1,
+      &quot;total_depth_m&quot;: 10.0,
+      &quot;von_karman&quot;: 0.41
+    },
+    &quot;power_law&quot;: {
+      &quot;exponent_m&quot;: 6.0,
+      &quot;height_above_bed_m&quot;: 5.0,
+      &quot;surface_velocity_m_s&quot;: 2.0,
+      &quot;total_depth_m&quot;: 10.0
+    }
+  },
+  &quot;profiles&quot;: {
+    &quot;log_law_depth_average_m_s&quot;: 1.441159824142,
+    &quot;log_law_speed_m_s&quot;: 1.123212240485,
+    &quot;power_law_depth_average_m_s&quot;: 1.714285714286,
+    &quot;power_law_speed_m_s&quot;: 1.781797436281
+  },
+  &quot;worked_example&quot;: {
+    &quot;bank_and_extremes&quot;: {
+      &quot;centre_factor&quot;: 1.5,
+      &quot;confinement_factor&quot;: 1.111111111111,
+      &quot;gumbel_10_year_m_s&quot;: 4.125183663656,
+      &quot;gumbel_location_m_s&quot;: 3.0,
+      &quot;gumbel_scale_m_s&quot;: 0.5,
+      &quot;outer_bank_bias_factor&quot;: 1.2,
+      &quot;quarter_width_factor&quot;: 1.125,
+      &quot;seasons&quot;: {
+        &quot;dry&quot;: {
+          &quot;count&quot;: 2,
+          &quot;maximum&quot;: 2.0,
+          &quot;mean&quot;: 1.5
+        },
+        &quot;flood&quot;: {
+          &quot;count&quot;: 2,
+          &quot;maximum&quot;: 4.0,
+          &quot;mean&quot;: 3.5
+        }
+      },
+      &quot;superelevation_m&quot;: 0.2083588682235,
+      &quot;weibull_10_year_m_s&quot;: 3.03485425877,
+      &quot;weibull_scale_m_s&quot;: 2.0,
+      &quot;weibull_shape&quot;: 2.0
+    },
+    &quot;towing&quot;: {
+      &quot;assessment&quot;: {
+        &quot;available_bollard_pull_N&quot;: 150000,
+        &quot;go&quot;: false,
+        &quot;required_bollard_pull_N&quot;: 903170.7106855,
+        &quot;required_yaw_capacity_Nm&quot;: 0.0,
+        &quot;yaw_ok&quot;: true
+      },
+      &quot;go_without_slot&quot;: true,
+      &quot;loads&quot;: {
+        &quot;Fx_surge_N&quot;: 602113.8071237,
+        &quot;Fy_sway_N&quot;: 0.0,
+        &quot;Mz_yaw_Nm&quot;: 0.0
+      },
+      &quot;required_bollard_pull_without_slot_N&quot;: 100352.3011873,
+      &quot;section_mean_m_s&quot;: 2.0,
+      &quot;shallow_drag_factor&quot;: 9.0,
+      &quot;surface_speed_m_s&quot;: 3.75,
+      &quot;surge_reduction_percent&quot;: 13.50104678807,
+      &quot;uniform_surface_loads&quot;: {
+        &quot;Fx_surge_N&quot;: 696093.75,
+        &quot;Fy_sway_N&quot;: 0.0,
+        &quot;Mz_yaw_Nm&quot;: 0.0
+      }
+    }
+  }
+}
+</pre></details>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>Corrected in this revision, each with a test that fails on the reviewed revision [F]:</p>
+<ul><li>F1. <code>river_velocity_profile(model="log_law")</code> returned an all-zero profile when the roughness length was at or above the flow depth, because every height was clamped to z0. A zero profile gives a zero current load without a message. It now refuses that input, as <code>log_law_depth_averaged</code> already did.</li>
+<li>F2. A non-integer <code>n_points</code> reached <code>numpy.linspace</code> and raised a TypeError; it is now refused with a ValueError that names the input.</li>
+<li>F3. The worked-example figure drew the profile with the default exponent 6 whatever exponent the basis gave (knowledge pack [A], item S27). It now uses the basis exponent; the committed basis uses 6, so the published figure is unchanged.</li></ul>
+<p>Open items carried from the knowledge pack [A]: the lateral shape and bend bias are assumed, not calibrated; the slot multiplier is a screening hypothesis that ignores side bypass and diverges at grounding; the current coefficients of [O] are approximate and not a licensed table; extreme fits give no uncertainty interval, declustering or trend; a missing yaw capacity passes only a zero moment. Physical validation against a measured river, calibrated hull coefficients, tug resistance and thrust at speed, tidal reversal and unsteady flow are NOT_EVALUATED.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>A measured velocity profile with its discharge record should replace the synthetic profile inputs before any site use. A measured barge resistance or model-test coefficient is required before the slot multiplier or the approximate coefficients carry an operational verdict (#2002). Tidal and unsteady flow remain with #2000.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[P] <a href="../../../../src/digitalmodel/hydrodynamics/river_currents/profiles.py">src/digitalmodel/hydrodynamics/river_currents/profiles.py</a>: profile laws; Chow (1959), Open-Channel Hydraulics; Chen (1991), J. Hydraul. Eng. 117(3); Julien (2002), River Mechanics, Ch. 6, as cited in the module.</li>
+<li>[K] <a href="../../../../src/digitalmodel/hydrodynamics/river_currents/bank_effects.py">src/digitalmodel/hydrodynamics/river_currents/bank_effects.py</a>: bank, confinement and bend corrections.</li>
+<li>[X] <a href="../../../../src/digitalmodel/hydrodynamics/river_currents/extremes.py">src/digitalmodel/hydrodynamics/river_currents/extremes.py</a>: Weibull and Gumbel fits.</li>
+<li>[V] <a href="../../../../src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py">src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py</a>: draft-integrated load and towing verdict.</li>
+<li>[E] <a href="../../../../src/digitalmodel/hydrodynamics/river_currents/examples.py">src/digitalmodel/hydrodynamics/river_currents/examples.py</a>: worked-example calculation.</li>
+<li>[O] <a href="../../../../src/digitalmodel/hydrodynamics/ocimf_loading.py">src/digitalmodel/hydrodynamics/ocimf_loading.py</a>: approximate current coefficients reused by [V].</li>
+<li>[B] <a href="../../../../examples/hydrodynamics/river_currents/basis.json">examples/hydrodynamics/river_currents/basis.json</a>: synthetic basis with its revision history and sources.</li>
+<li>[T] <a href="../../../../tests/hydrodynamics/river_currents/test_profiles.py">tests/hydrodynamics/river_currents/test_profiles.py</a>: synthetic profile fixture values.</li>
+<li>[F] <a href="../../../../tests/hydrodynamics/river_currents/test_review_fixes_3328.py">tests/hydrodynamics/river_currents/test_review_fixes_3328.py</a>: tests of findings F1 to F3.</li>
+<li>[A] <a href="../../../../src/digitalmodel/hydrodynamics/river_currents/docs/agent-pack.md">src/digitalmodel/hydrodynamics/river_currents/docs/agent-pack.md</a>: module knowledge pack with its open items.</li>
+<li>[Q] <a href="../../../../tests/reporting/test_river_currents_module_report.py">tests/reporting/test_river_currents_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li>
+<li>[H1] to [H5]: hand calculations in section 5.</li></ul>
+<p>External sources recorded in the basis:</p><ul><li><a href="https://www.grc.nasa.gov/www/k-12/airplane/mass.html">NASA Glenn: Conservation of Mass</a>, opened 2026-10-14, as recorded in [B].</li><li><a href="https://www.itl.nist.gov/div898/handbook/eda/section3/eda3668.htm">NIST: Weibull Distribution</a>, opened 2026-10-14, as recorded in [B].</li><li><a href="https://www.itl.nist.gov/div898/handbook/eda/section3/eda366g.htm">NIST: Extreme Value Type I Distribution</a>, opened 2026-10-14, as recorded in [B].</li><li><a href="https://openstax.org/books/university-physics-volume-1/pages/6-3-centripetal-force">OpenStax University Physics: Centripetal Force</a>, opened 2026-10-14, as recorded in [B].</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/__init__.py">src/digitalmodel/hydrodynamics/river_currents/__init__.py</a>; SHA-256: <code>6a0ec16833fe68c102eca4fed5c18fe54ab4d866de6d11ef5dd30d37174dfc2e</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/profiles.py">src/digitalmodel/hydrodynamics/river_currents/profiles.py</a>; SHA-256: <code>1975cf0738f53ab013fbee00c011e4707c968019e15ce8d9c2b3f2cba4658fa6</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/bank_effects.py">src/digitalmodel/hydrodynamics/river_currents/bank_effects.py</a>; SHA-256: <code>cc0015925a5b122f2ce0ec3f19eddc509c59c366aa04513daac140f818405533</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/extremes.py">src/digitalmodel/hydrodynamics/river_currents/extremes.py</a>; SHA-256: <code>77f07331c1542ea9551dd8e7a6e4f154c33b15fc4daf3b12ddc6f4d82e11bb40</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py">src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py</a>; SHA-256: <code>9a583a437aa4ee65879a6e2d295c6d69724aad6361756254c4c6ec7058594156</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/examples.py">src/digitalmodel/hydrodynamics/river_currents/examples.py</a>; SHA-256: <code>1fdc413406b1ead28e256778864f189cbad34ebf8eaab3156e06b4d7a667921f</code></li><li><a href="../../../../examples/hydrodynamics/river_currents/basis.json">examples/hydrodynamics/river_currents/basis.json</a>; SHA-256: <code>7e1025b39db09f4976ec6841c2fd14f1811650f38d09bb9939a74b3d7809d7f1</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/ocimf_loading.py">src/digitalmodel/hydrodynamics/ocimf_loading.py</a>; SHA-256: <code>61f1b5beba615c0e00084cf1fd0bbb6b6730e435a4aec0cc628f4dd67ba1c5d7</code></li><li><a href="../../../../src/digitalmodel/hydrodynamics/river_currents/docs/agent-pack.md">src/digitalmodel/hydrodynamics/river_currents/docs/agent-pack.md</a>; SHA-256: <code>f8d9789bd81b434546070b3203a61bb672b0a1c6f0846877724e87f0201a1abe</code></li><li><a href="../../../../tests/hydrodynamics/river_currents/test_profiles.py">tests/hydrodynamics/river_currents/test_profiles.py</a>; SHA-256: <code>825b7ad172bf914335531a8ccb652c2ce127f083538a6c90a39919bf31f2b3ca</code></li><li><a href="../../../../tests/hydrodynamics/river_currents/test_review_fixes_3328.py">tests/hydrodynamics/river_currents/test_review_fixes_3328.py</a>; SHA-256: <code>bccda994d26b12a8dcf93c1850e9f37ff8d36d9912a7848d5abaac1cf6a46312</code></li><li><a href="../../../../tests/reporting/test_river_currents_module_report.py">tests/reporting/test_river_currents_module_report.py</a>; SHA-256: <code>d780505b448186000dc96038111d233b8730ee2fa0435647b8283cf8219a4d6d</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3328: public API inventory, hand-checked profile, bank, extreme and towing values, and review findings F1 to F3 corrected.&quot;,
+    &quot;date&quot;: &quot;2026-12-20&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "basis_revision": "2",
+  "profile_inputs": {
+    "log_law": {
+      "height_above_bed_m": 1.0,
+      "roughness_height_m": 0.01,
+      "shear_velocity_m_s": 0.1,
+      "total_depth_m": 10.0,
+      "von_karman": 0.41
+    },
+    "power_law": {
+      "exponent_m": 6.0,
+      "height_above_bed_m": 5.0,
+      "surface_velocity_m_s": 2.0,
+      "total_depth_m": 10.0
+    }
+  },
+  "profiles": {
+    "log_law_depth_average_m_s": 1.441159824142,
+    "log_law_speed_m_s": 1.123212240485,
+    "power_law_depth_average_m_s": 1.714285714286,
+    "power_law_speed_m_s": 1.781797436281
+  },
+  "worked_example": {
+    "bank_and_extremes": {
+      "centre_factor": 1.5,
+      "confinement_factor": 1.111111111111,
+      "gumbel_10_year_m_s": 4.125183663656,
+      "gumbel_location_m_s": 3.0,
+      "gumbel_scale_m_s": 0.5,
+      "outer_bank_bias_factor": 1.2,
+      "quarter_width_factor": 1.125,
+      "seasons": {
+        "dry": {
+          "count": 2,
+          "maximum": 2.0,
+          "mean": 1.5
+        },
+        "flood": {
+          "count": 2,
+          "maximum": 4.0,
+          "mean": 3.5
+        }
+      },
+      "superelevation_m": 0.2083588682235,
+      "weibull_10_year_m_s": 3.03485425877,
+      "weibull_scale_m_s": 2.0,
+      "weibull_shape": 2.0
+    },
+    "towing": {
+      "assessment": {
+        "available_bollard_pull_N": 150000,
+        "go": false,
+        "required_bollard_pull_N": 903170.7106855,
+        "required_yaw_capacity_Nm": 0.0,
+        "yaw_ok": true
+      },
+      "go_without_slot": true,
+      "loads": {
+        "Fx_surge_N": 602113.8071237,
+        "Fy_sway_N": 0.0,
+        "Mz_yaw_Nm": 0.0
+      },
+      "required_bollard_pull_without_slot_N": 100352.3011873,
+      "section_mean_m_s": 2.0,
+      "shallow_drag_factor": 9.0,
+      "surface_speed_m_s": 3.75,
+      "surge_reduction_percent": 13.50104678807,
+      "uniform_surface_loads": {
+        "Fx_surge_N": 696093.75,
+        "Fy_sway_N": 0.0,
+        "Mz_yaw_Nm": 0.0
+      }
+    }
+  }
+}
+</script>
+</main></body></html>

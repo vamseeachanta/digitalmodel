@@ -193,7 +193,15 @@ API RP 16Q, 1st Ed. 1993, §3.3). `minimum_top_tension_16q`
 applies the tensioner-system factor N/(Rf·(N−n)) and fleet-angle allowance to
 a minimum slip-ring tension; `check_rig_capability` evaluates the demand
 against a `rig_riser_interface` row (wireline rigs count wires, direct-acting
-count units; missing data → INSUFFICIENT_DATA, never guessed). The in-context
+count units; missing data → INSUFFICIENT_DATA, never guessed). The row's
+`tensioner_capacity_basis` (#4866) states whether `tensioner_capacity_kips`
+is one unit's rating (`per_unit`: surviving units × capacity) or the whole
+system's (`system`: capacity × surviving/installed units, equal units
+assumed); `unconfirmed` or an empty basis also gives INSUFFICIENT_DATA. The
+sixth-generation drillship row is `unconfirmed` because the registry
+summaries disagree on its basis; the three semisub rows are `per_unit`. The
+loader rejects a capacity without a basis, a basis without a capacity and
+any other basis value. The in-context
 golden asserts the chain against the RSU-0007 calc contract (machine-readable
 YAML on the private registry page — keys public, values wiki-side; tolerance
 abs ≤ 0.5 t / rel ≤ 0.15%, an order of magnitude tighter than any
@@ -227,12 +235,29 @@ margin and moonpool clearance are **uncited project defaults** (no public
 standards provision identified — the Barlow / top-tension-SF precedent). No new
 public data columns, so the leak surface is unchanged.
 
+**Moonpool clearance (#4862).** The riser top hangs from the upper flex joint
+and moves with the vessel, so the vessel offset from the well is not the
+riser's displacement inside the moonpool. The check computes the lateral riser
+displacement at the hull bottom as `drop × tan(θ_upper + θ_RAO)`, where `drop`
+is `RigEnvelopeLimits.ufj_to_hull_bottom_m` (vertical distance from the upper
+flex joint down to the hull bottom), `θ_upper` is the static upper flex-joint
+angle of the beam-column solution and `θ_RAO` is the seastate angle term used by
+the maximum-angle check. Utilisation is that displacement over
+`moonpool_half_min_m − 0.5 m` (the uncited margin; the riser radius is not
+added). The drop is rig geometry with no default and no column in the public
+rig table: without it the moonpool limit is inactive (NaN) even when the
+moonpool size is known. Before this change the check used the vessel offset
+itself and governed 13,123 of the 15,240 fleet cases with moonpool data in
+revision 1 of the fleet study. Revision 2 reports those cases as not evaluated
+(`docs/domains/riser/fleet-brute-force-2026-12.md`).
+
 **C2 (#1345, #1281b) — wellhead/conductor moment + flex-joint hardware rating.**
 `drilling_riser/conductor_response.py` models the conductor below the mudline as
 a Hetényi beam-on-elastic-foundation loaded by the riser lower-flex-joint shear
 `H` (added to `RiserResponse.shear_lower_n = T·X/L + w·L/2`) acting over the
 BOP/LMRP **stand-off** arm: the applied end moment `M0 = H·h_stack` dominates the
-soil-reaction peak, so the wellhead moment peaks at the mudline. The envelope
+soil-reaction peak. Both act in the same sense, so the moment peaks a short way
+below the mudline, at `tan(βx) = 1/(1 + 2β·h_stack)`, above `M0`. The envelope
 gains a `wh_moment` limit (`M_conductor / conductor_moment_capacity`) and refines
 the flex-joint limit to the governing `min(operating-limit, hardware-rating)`.
 Two rated-capacity columns (`conductor_moment_capacity_kn_m`,
@@ -281,15 +306,33 @@ coverage, and populates `EnvelopeResult.dynamic_provenance` with the STUB marker
 
 ## Public example catalogue ([issue 3955](https://github.com/vamseeachanta/digitalmodel/issues/3955))
 
-The fourteen `orcaflex_public_example` rows describe the primary named line and
-its bare section, selected explicitly in `sources.yml:public_example_configs`.
-Auxiliary lines and buoyed sections are excluded.
-Types are `catenary`, `lazy_wave`, `steep_wave`, `pliant_wave`, `lazy_s`, `steep_s`,
-`pliant_s`, `tower_jumper`, `drilling` and `running_bop`. Each master and its
-general, environment, line-type and line includes supply cited dimensions.
-SI lengths are metres; User/ft lengths use `ft_to_m` and `m_to_mm` from the spec.
-Only `Homogeneous pipe` establishes wall thickness as `(OD-ID)/2`; `General`
-wall thickness is not established, even if a nominal ID is present.
+Filter `config_catalog` by `analysis_kind == "orcaflex_public_example"` for
+14 references across ten riser types. A01 and A05 cover `catenary` and
+`lazy_wave`, with `steep_wave` and `pliant_wave` in A01. A02 covers `lazy_s`
+(simple and detailed), `steep_s` and `pliant_s`. A03 covers `tower_jumper`,
+B01 covers `drilling` and B06 covers `running_bop`.
+
+Each `source_path` points to a public [modular example](domains/orcaflex/examples/modular/)
+`master.yml`. The generator follows its includes and checks that the named
+line uses the bare section selected in [sources.yml](../scripts/riser_database/sources.yml).
+This excludes auxiliary lines, flex joints and buoyancy modules from the OD.
+The row notes identify the cited environment field, line and line type.
+
+* Depth comes from `Environment.WaterDepth`. A03 omits this field. Its
+  `SeabedOriginDepth` represents the water depth because the seabed is flat
+  with zero slope.
+* The general include specifies metres for SI or feet for the A05 examples.
+  The generator applies `ft_to_m` and `m_to_mm` from the source specification.
+* For `Homogeneous pipe`, wall thickness is half the difference between the
+  cited OD and ID. For `General`, the equivalent line type supplies no physical
+  wall evidence, so thickness is not established and `wt_mm` stays blank.
+
+![Fourteen riser elevations grouped by public example](domains/risers/public-example-elevations.svg)
+
+Figure 1. Schematic elevations of the public examples. The upper dashed line
+marks the water surface and the lower solid line marks the seabed. Curves show
+connections only. Static profiles are not established because no equilibrium
+solution was calculated.
 
 | Example | Depth (m) | OD (mm) | Wall (mm) |
 |---|---:|---:|---:|
@@ -300,12 +343,18 @@ wall thickness is not established, even if a nominal ID is present.
 | A05 FPSO | 899.16 | 304.8 | 25.400 |
 | B01 drilling | 1020 | 650 | 25.000 |
 
-Table 1. Source readings before CSV rounding. Independent YAML readings test
-serialization within 0.005 m depth and 0.0005 mm OD/wall, with no relative tolerance;
-these bounds qualify serialization only. The CSV retains `%g` (semisub: `1999.49`).
-These rows are catalogue references, not qualified engineering inputs. Models in
-`docs/domains/orcaflex/risers/` are excluded: `PROVENANCE.md` records origin as
-not stated. Fourteen elevation sketches remain a separate documentation slice.
+Table 1. Selected cited dimensions before CSV rounding. The independent
+[YAML comparison](../tests/riser_database/test_public_examples.py) checks all
+14 rows. The absolute error limits for six-significant-digit `%g` serialization
+are 0.005 m for depth and 0.0005 mm for OD and wall, with zero relative
+tolerance. For example, the semisub depth rounds to 1999.49 m in the CSV.
+These limits apply only to data transcription.
+
+Models under `docs/domains/orcaflex/risers/` remain excluded. The original
+exclusion in issue #3955 cited `PROVENANCE.md` files recording the origin as
+“not stated”. The [current inventory](domains/risers/riser-capability-inventory.md)
+records “own work” for all five folders. Their dates, bases and permitted
+uses remain unstated.
 
 ## Reproduce
 
@@ -321,4 +370,4 @@ PYTHONPATH=src uv run python -m pytest tests/riser_database/ tests/riser_capabil
 
 Regenerate the public example catalogue and inventory, run both drift checks and
 the non-solver suites above, and compare dimensions with independent YAML readings.
-Report unknown wall thickness as not established; perform no licensed solver runs.
+Report unknown wall thickness as not established and use no licensed solver.

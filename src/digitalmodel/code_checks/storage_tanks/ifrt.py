@@ -36,6 +36,7 @@ from digitalmodel.citations.schema import (
 )
 from digitalmodel.reporting.thickness import validate_number
 from digitalmodel.units import Q_
+from digitalmodel.common.limits import within_limit
 
 
 _SOURCE_PATH = "wikis/engineering-standards/epa-ap42-7-1.md"
@@ -451,11 +452,16 @@ class NormalVentResult:
 
     @property
     def capacity_sufficient(self) -> bool:
-        return self.in_margin_nm3_h >= 0 and self.out_margin_nm3_h >= 0
+        return (within_limit(self.required_in_nm3_h, self.vacuum_vent.capacity_nm3_h)
+                and within_limit(self.required_out_nm3_h, self.pressure_vent.capacity_nm3_h))
 
     @property
     def pressure_limits_satisfied(self) -> bool:
-        return self.pressure_margin_kpa >= 0 and self.vacuum_margin_kpa >= 0
+        # The tank limit is the duty plus the stored margin.
+        pressure, vacuum = (vent.relieving_differential_kpa + vent.connected_loss_kpa
+                            for vent in (self.pressure_vent, self.vacuum_vent))
+        return (within_limit(pressure, pressure + self.pressure_margin_kpa)
+                and within_limit(vacuum, vacuum + self.vacuum_margin_kpa))
 
     @property
     def normal_check_passed(self) -> bool:

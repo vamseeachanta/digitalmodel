@@ -1,0 +1,431 @@
+LineTypes:
+- Name: chain_100mm_R4
+  Category: General
+  OD: 0.2
+  ID: 0
+  MassPerUnitLength: 0.219
+  EA: 854000.0
+  EI:
+  - 0
+  - ~
+  GJ: 0
+  PoissonRatio: 0.5
+  Cd:
+  - 2.4
+  - ~
+  - 0.008
+  Ca:
+  - 1.0
+  - ~
+  - 0
+  Cm:
+  - ~
+  - ~
+  - ~
+  CompressionIsLimited: 'No'
+  AllowableTension: 9864.0
+  SeabedLateralFrictionCoefficient: 1.0
+  SeabedAxialFrictionCoefficient: ~
+  RayleighDampingCoefficients: (no damping)
+VesselTypes:
+- Name: Tanker type
+  WavesReferredToBy: period (s)
+  RAOPhaseUnitsConvention: degrees
+  Symmetry: xz plane
+  Draughts:
+  - Name: Loaded
+    Mass: 125427
+    MomentOfInertiaTensorX, MomentOfInertiaTensorY, MomentOfInertiaTensorZ:
+    - - 31110000
+      - 0
+      - 0
+    - - 0
+      - 490000000
+      - 0
+    - - 0
+      - 0
+      - 490000000
+    CentreOfMass:
+    - 0
+    - 0
+    - -4
+    AMDMethod: Constant
+    ReferenceOrigin:
+    - 0
+    - 0
+    - 0
+    ReferenceOriginDatumPosition:
+    - 0
+    - 0
+    - 0
+    HydrostaticStiffnessMethod: Displacement
+    DisplacedVolume: 122368
+    CentreOfBuoyancy:
+    - 0
+    - 0
+    - -7.5
+    HydrostaticStiffnessz, HydrostaticStiffnessRx, HydrostaticStiffnessRy:
+    - - 90466
+      - 0
+      - 0
+    - - 0
+      - 8099000
+      - 0
+    - - 0
+      - 0
+      - 349080000
+    AddedMassMatrixX, AddedMassMatrixY, AddedMassMatrixZ, AddedMassMatrixRx, AddedMassMatrixRy, AddedMassMatrixRz:
+    - - 10000
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+    - - 0
+      - 190000
+      - 0
+      - 0
+      - 0
+      - 0
+    - - 0
+      - 0
+      - 250000
+      - 0
+      - 0
+      - 0
+    - - 0
+      - 0
+      - 0
+      - 8000000
+      - 0
+      - 0
+    - - 0
+      - 0
+      - 0
+      - 0
+      - 500000000
+      - 0
+    - - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 500000000
+    DampingX, DampingY, DampingZ, DampingRx, DampingRy, DampingRz:
+    - - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+    - - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+    - - 0
+      - 0
+      - 30000
+      - 0
+      - 0
+      - 0
+    - - 0
+      - 0
+      - 0
+      - 1000000
+      - 0
+      - 0
+    - - 0
+      - 0
+      - 0
+      - 0
+      - 90000000
+      - 0
+    - - 0
+      - 0
+      - 0
+      - 0
+      - 0
+      - 0
+    OtherDampingOrigin:
+    - 0
+    - 0
+    - 0
+    OtherDampingFrameOfReference: Primary low frequency heading
+    OtherDampingCalculatedFrom: Total motion
+    OtherLinearDamping:
+    - 300
+    - 2000
+    - 0
+    - 0
+    - 0
+    - 5000000
+    OtherQuadraticDamping:
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    - 0
+    WaveDriftQTFMethod: Full QTFs
+    WaveDrift:
+      RAOOrigin:
+      - 0.0
+      - 0.0
+      - 0.0
+      QTFCutoffPeriod: 20.0
+      ? RAOPeriodOrFrequency1, RAOPeriodOrFrequency2, RAODirection1, RAODirection2,
+        RAOSurgeAmp, RAOSurgePhase, RAOSwayAmp, RAOSwayPhase, RAOHeaveAmp, RAOHeavePhase,
+        RAORollAmp, RAORollPhase, RAOPitchAmp, RAOPitchPhase, RAOYawAmp, RAOYawPhase
+      : - - 8.0
+          - 8.0
+          - 180.0
+          - 180.0
+          - 113.0
+          - 180.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 10.0
+          - 8.0
+          - 180.0
+          - 180.0
+          - 133.2
+          - 200.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 10.0
+          - 10.0
+          - 180.0
+          - 180.0
+          - 56.5
+          - 180.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 12.0
+          - 8.0
+          - 180.0
+          - 180.0
+          - 111.2
+          - 216.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 12.0
+          - 10.0
+          - 180.0
+          - 180.0
+          - 55.2
+          - 196.4
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 12.0
+          - 12.0
+          - 180.0
+          - 180.0
+          - 22.6
+          - 180.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 14.0
+          - 8.0
+          - 180.0
+          - 180.0
+          - 84.1
+          - 229.1
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 14.0
+          - 10.0
+          - 180.0
+          - 180.0
+          - 45.1
+          - 210.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 14.0
+          - 12.0
+          - 180.0
+          - 180.0
+          - 20.8
+          - 193.8
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+        - - 14.0
+          - 14.0
+          - 180.0
+          - 180.0
+          - 9.0
+          - 180.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+          - 0.0
+  Length: 250.0
+Vessels:
+- Name: Tanker
+  Connection: Free
+  VesselType: Tanker type
+  Draught: Loaded
+  Orientation:
+  - 0
+  - 0
+  - 0
+  IncludedInStatics: 6 DOF
+  PrimaryMotion: Calculated (6 DOF)
+  SuperimposedMotion: None
+  IncludeAppliedLoads: false
+  IncludeWaveLoad1stOrder: false
+  IncludeSumFrequencyLoad: false
+  IncludeAddedMassAndDamping: true
+  IncludeOtherDamping: true
+  IncludeCurrentLoad: false
+  IncludeWindLoad: false
+  InitialPosition:
+  - 0.0
+  - 0.0
+  - 0.0
+  IncludeWaveDriftLoad2ndOrder: true
+  IncludeWaveDriftDamping: true
+  IncludeManoeuvringLoad: true
+  PrimaryMotionIsTreatedAs: Both low and wave frequency
+  PrimaryMotionDividingPeriod: 20.0
+  CalculationMode: Filtering
+Lines:
+- Name: Leg1
+  EndAConnection: Fixed
+  EndBConnection: Tanker
+  EndAX: 400.6
+  EndAY: 298.6
+  EndAZ: -25.0
+  EndBX: 120.0
+  EndBY: 18.0
+  EndBZ: -2.0
+  NumberOfSections: 1
+  LineType, Length, NumberOfSegments:
+  - - chain_100mm_R4
+    - 400.0
+    - 80
+  StaticsStep1: Catenary
+- Name: Leg2
+  EndAConnection: Fixed
+  EndBConnection: Tanker
+  EndAX: 400.6
+  EndAY: -298.6
+  EndAZ: -25.0
+  EndBX: 120.0
+  EndBY: -18.0
+  EndBZ: -2.0
+  NumberOfSections: 1
+  LineType, Length, NumberOfSegments:
+  - - chain_100mm_R4
+    - 400.0
+    - 80
+  StaticsStep1: Catenary
+- Name: Leg3
+  EndAConnection: Fixed
+  EndBConnection: Tanker
+  EndAX: -400.6
+  EndAY: 298.6
+  EndAZ: -25.0
+  EndBX: -120.0
+  EndBY: 18.0
+  EndBZ: -2.0
+  NumberOfSections: 1
+  LineType, Length, NumberOfSegments:
+  - - chain_100mm_R4
+    - 400.0
+    - 80
+  StaticsStep1: Catenary
+- Name: Leg4
+  EndAConnection: Fixed
+  EndBConnection: Tanker
+  EndAX: -400.6
+  EndAY: -298.6
+  EndAZ: -25.0
+  EndBX: -120.0
+  EndBY: -18.0
+  EndBZ: -2.0
+  NumberOfSections: 1
+  LineType, Length, NumberOfSegments:
+  - - chain_100mm_R4
+    - 400.0
+    - 80
+  StaticsStep1: Catenary

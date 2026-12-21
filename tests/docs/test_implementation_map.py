@@ -29,13 +29,42 @@ def map_document():
     return yaml.load(MAP_PATH.read_text(encoding="utf-8"), Loader=_MODULE.InventorySafeLoader)
 
 
-def test_implementation_map_references(map_document):
-    assert check_map(map_document, ROOT) == []
-    stale = _MODULE.map_staleness(map_document, ROOT)
+@pytest.fixture(scope="module")
+def sources():
+    """Parse each source file of this checkout once for the module."""
+    return _MODULE.Sources(ROOT)
+
+
+def test_implementation_map_references(map_document, sources):
+    assert check_map(map_document, ROOT, sources) == []
+    stale = _MODULE.map_staleness(map_document, ROOT, sources)
     if stale:
         import logging
         logging.getLogger(__name__).warning(
             "Implementation map snapshot has %s staleness diagnostics; run the generator to inspect drift.", len(stale))
+
+
+def test_ocimf_snapshot_has_one_canonical_implementation(map_document):
+    """The removed twin must not survive as duplicate canonical evidence."""
+    path = "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py"
+    family = next(f for f in map_document["families"]
+                  if f["id"] == "wind-and-current-force-routes")
+    rows = [row for row in family["implementations"] if row["path"] == path]
+    assert len(rows) == 3
+    assert {row["symbol"] for row in rows} == {
+        "OCIMFDatabase.get_coefficients",
+        "EnvironmentalForces.calculate_total_forces",
+        "create_sample_database",
+    }
+    # Snapshot coordinates and digests may drift; consistency within the
+    # snapshot must hold without turning staleness into a reference failure.
+    assert len({row["file_sha256"] for row in rows}) == 1
+    for row in rows:
+        assert row["relation"] == "independent"
+    for group in map_document["identical_body_groups"]:
+        if any(row["path"] == path for row in group["members"]):
+            identities = [(row["path"], row["symbol"]) for row in group["members"]]
+            assert len(identities) == len(set(identities))
 
 
 @pytest.mark.parametrize("write", [False, True])
@@ -147,11 +176,11 @@ def test_inventory_yaml_loader_preserves_safe_values_and_aliases(text):
     assert yaml.safe_load("first: retained\nfirst: replaced\n") == {"first": "replaced"}
 
 
-def test_missing_path_is_reported(map_document):
+def test_missing_path_is_reported(map_document, sources):
     doc = copy.deepcopy(map_document)
     missing = "src/implementation_map_missing_probe.py"
     doc["families"][0]["implementations"][0]["path"] = missing
-    problems = check_map(doc, ROOT)
+    problems = check_map(doc, ROOT, sources)
     assert any(missing in problem for problem in problems), problems
 
 

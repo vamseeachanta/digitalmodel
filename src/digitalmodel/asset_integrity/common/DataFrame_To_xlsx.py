@@ -1,26 +1,18 @@
 """DataFrame to Excel export for asset integrity reports."""
 
+import os
+
 import pandas as pd
-from openpyxl import load_workbook
 from openpyxl.styles.borders import BORDER_THIN, Border, Side
 
 """
 https://xlsxwriter.readthedocs.io/working_with_pandas.html
 """
 def DataFrame_To_xlsx_xlsxwriter(df, data):
-    import xlrd
+    """Write ``df`` to a new workbook ``data['FileName']``, sheet ``data['SheetName']``."""
     writer = pd.ExcelWriter(data['FileName'], engine='xlsxwriter')
-
-    try:
-        # WorkSheet = wb.get_sheet_by_name(data['SheetName'])
-        WorkSheet = wb[data['SheetName']]
-    except:
-        wb.create_sheet(data['SheetName'])
-        WorkSheet = wb[data['SheetName']]
-
-
-    df.to_excel(writer, data['SheetName'])
-    writer._save()
+    df.to_excel(writer, sheet_name=data['SheetName'])
+    writer.close()  # public close(); private _save() left the handle open
 
 """
 References:
@@ -28,25 +20,19 @@ https://stackoverflow.com/questions/42370977/how-to-save-a-new-sheet-in-an-exist
 https://stackoverflow.com/questions/36814050/openpyxl-get-sheet-by-name
 """
 def DataFrame_To_xlsx_openpyxl(df, data):
-    try:
-        wb = load_workbook(data['FileName'])
-        writer = pd.ExcelWriter(data['FileName'], engine = 'openpyxl')
-        writer.wb = wb
-    except:
-        writer = pd.ExcelWriter(data['FileName'])
+    """Write ``df`` to sheet ``data['SheetName']`` of ``data['FileName']``.
 
-    try:
-        # WorkSheet = wb.get_sheet_by_name(data['SheetName'])
-        WorkSheet = wb[data['SheetName']]
-    except:
-        wb.create_sheet(data['SheetName'])
-        WorkSheet = wb[data['SheetName']]
-
-        #  For xlsxwriter
-        # WorkSheet = wb.add_worksheet(data['SheetName'])
-
-    df.to_excel(writer, data['SheetName'])
-    writer._save()
+    A new file is created. An existing workbook keeps its other sheets; a
+    sheet of the same name is replaced (#4349).
+    """
+    if os.path.exists(data['FileName']):
+        writer = pd.ExcelWriter(
+            data['FileName'], engine='openpyxl', mode='a', if_sheet_exists='replace'
+        )
+    else:
+        writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
+    df.to_excel(writer, sheet_name=data['SheetName'])
+    writer.close()  # public close(); private _save() left the handle open
 """
 References:
 https://stackoverflow.com/questions/24917201/applying-borders-to-a-cell-in-openpyxl
@@ -62,7 +48,7 @@ def DataFrameArray_To_xlsx_openpyxl(dfArray, data):
     writer = pd.ExcelWriter(data['FileName'], engine = 'openpyxl')
 
     for dfIndex in range(0, len(dfArray)):
-        dfArray[dfIndex].to_excel(writer, data['SheetNames'][dfIndex])
+        dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
         # property cell.border should be used instead of cell.style.border
         # if data['thin_border']:
         #     ws = wb.active
@@ -76,7 +62,7 @@ def DataFrameArray_To_xlsx_openpyxl(dfArray, data):
         #     columns = len(dfArray[dfIndex].columns)+1
         #     ws.cell(row=rows, column=columns).border = thin_border
 
-    writer._save()
+    writer.close()  # public close(); private _save() left the handle open
 
 if __name__ == '__main__':
     import numpy as np

@@ -1,0 +1,1 @@
+- Pull requests keep the smoke tests for documentation and data changes, reuse dependencies keyed by `uv.lock`, and run independent workflow cases in parallel while checking for changes to shared examples.

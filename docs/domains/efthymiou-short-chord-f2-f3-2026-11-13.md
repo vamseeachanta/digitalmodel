@@ -193,6 +193,21 @@ The focused tests import `digitalmodel.fatigue`, whose package import loads
 numpy, pandas, scipy, pydantic and pyLife. The last recorded result is in the
 list above.
 
+## Update, 2026-12-18: Eqns 8, 9, 11, 20 and 21
+
+The public October 2011 edition of DNV-RP-C203, Appendix B, Tables B-1 and B-3,
+supplied the equations this record could not check. `scf_library` now uses them:
+
+- In-plane bending (Eqns 8 and 9): corrected exponents on tau, gamma and
+  sin(theta), chord and brace crown.
+- Out-of-plane bending brace saddle (Eqn 11): a multiple of the chord saddle,
+  with F3. The legacy expression always returned the 1.0 floor, so the brace
+  columns of Table 3 are superseded.
+- Gap K-joint, balanced axial load (Eqns 20 and 21), for identical braces.
+
+The F1, F2 and F3 factors, the axial results and the OPB chord results in this
+record are unchanged.
+
 ## Functions reviewed but NOT changed
 
 - `short_chord_factor_f1`: executable body unchanged; companion-factor

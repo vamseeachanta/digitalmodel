@@ -18,11 +18,11 @@ def _build_boundary_conditions_html(report: OrcaFlexAnalysisReport, include_plot
     if bc.end_a:
         e = bc.end_a
         bc_rows.append([_escape(e.name), _escape(e.type), f"({e.x:.1f}, {e.y:.1f}, {e.z:.1f})", 
-                        _escape(e.connected_to or "Seabed/Fixed"), _escape(e.dof_fixity or "All Fixed")])
+                        _escape(e.connected_to or "-"), _escape(e.dof_fixity or "-")])
     if bc.end_b:
         e = bc.end_b
         bc_rows.append([_escape(e.name), _escape(e.type), f"({e.x:.1f}, {e.y:.1f}, {e.z:.1f})", 
-                        _escape(e.connected_to or "Seabed/Fixed"), _escape(e.dof_fixity or "All Fixed")])
+                        _escape(e.connected_to or "-"), _escape(e.dof_fixity or "-")])
     
     bc_table_html = build_table(["Location", "Type", "Position (X, Y, Z)", "Connected To", "DOF Fixity"], bc_rows)
 
@@ -35,7 +35,7 @@ def _build_boundary_conditions_html(report: OrcaFlexAnalysisReport, include_plot
             ["Normal Stiffness [kN/m²]", f"{sb.stiffness_kn_m2:.1f}" if sb.stiffness_kn_m2 is not None else "-"],
             ["Axial Friction μ_ax", f"{sb.friction_axial:.2f}" if sb.friction_axial is not None else "-"],
             ["Lateral Friction μ_lat", f"{sb.friction_lateral:.2f}" if sb.friction_lateral is not None else "-"],
-            ["Slope [deg]", f"{sb.slope_deg:.1f}" if sb.slope_deg is not None else "0.0"]
+            ["Slope [deg]", f"{sb.slope_deg:.1f}" if sb.slope_deg is not None else "-"]
         ]
         seabed_table_html = build_table(["Property", "Value"], sb_rows)
 

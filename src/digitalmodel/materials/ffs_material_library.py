@@ -272,6 +272,10 @@ def lower_bound_toughness(
     t_ref = _optional(t_ref_degc, "degC", "t_ref_degc")
     sig_y = _optional(sigma_y_mpa, "MPa", "sigma_y_mpa")
     sig_y_max = _magnitude(max_sigma_y_mpa, "MPa", "max_sigma_y_mpa")
+    if sig_y_max <= 0.0:
+        raise ValueError(f"max_sigma_y_mpa: must be > 0, got {sig_y_max!r}")
+    if not (isinstance(fractile, numbers.Real) and 0.0 < fractile < 1.0):
+        raise ValueError(f"fractile must be in (0, 1), got {fractile!r}")
     cap = _optional(cap_mpa_sqrt_m, "MPa * meter**0.5", "cap_mpa_sqrt_m")
 
     if method == "auto":

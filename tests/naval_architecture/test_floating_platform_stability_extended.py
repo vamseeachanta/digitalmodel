@@ -50,26 +50,27 @@ class TestComputeGMExtended:
             kg_m=30.0,  # very high center of gravity
             kb_m=5.0,
             waterplane_area_m2=1000.0,  # small waterplane
+            waterplane_inertia_m4=100000.0,
         )
-        assert isinstance(gm, float)
-        # GM can be negative for tender vessels
+        # BM = 100000 * 1.025 / 50000 = 2.05 m; GM = 5 + 2.05 - 30
+        assert gm == pytest.approx(-22.95)
 
-    def test_gm_increases_with_waterplane_area(self):
-        """Larger waterplane area → higher BM → higher GM."""
-        gm_small = compute_gm(50000, 15.0, 10.0, 3000.0)
-        gm_large = compute_gm(50000, 15.0, 10.0, 12000.0)
+    def test_gm_increases_with_waterplane_inertia(self):
+        """Larger waterplane inertia → higher BM → higher GM."""
+        gm_small = compute_gm(50000, 15.0, 10.0, 6000.0, waterplane_inertia_m4=4.0e5)
+        gm_large = compute_gm(50000, 15.0, 10.0, 6000.0, waterplane_inertia_m4=8.0e5)
         assert gm_large > gm_small
 
     def test_gm_decreases_with_higher_kg(self):
         """Higher KG → lower GM."""
-        gm_low_kg = compute_gm(50000, 10.0, 10.0, 6000.0)
-        gm_high_kg = compute_gm(50000, 20.0, 10.0, 6000.0)
+        gm_low_kg = compute_gm(50000, 10.0, 10.0, 6000.0, waterplane_inertia_m4=8.0e5)
+        gm_high_kg = compute_gm(50000, 20.0, 10.0, 6000.0, waterplane_inertia_m4=8.0e5)
         assert gm_low_kg > gm_high_kg
 
     def test_gm_increases_with_kb(self):
         """Higher KB → higher GM."""
-        gm_low_kb = compute_gm(50000, 15.0, 5.0, 6000.0)
-        gm_high_kb = compute_gm(50000, 15.0, 12.0, 6000.0)
+        gm_low_kb = compute_gm(50000, 15.0, 5.0, 6000.0, waterplane_inertia_m4=8.0e5)
+        gm_high_kb = compute_gm(50000, 15.0, 12.0, 6000.0, waterplane_inertia_m4=8.0e5)
         assert gm_high_kb > gm_low_kb
 
     def test_typical_fpso_gm_range(self):
@@ -79,25 +80,20 @@ class TestComputeGMExtended:
             kg_m=12.0,
             kb_m=10.0,
             waterplane_area_m2=15000.0,
+            waterplane_inertia_m4=3125000.0,
         )
         # GM for large FPSO typically 1-5 m
         assert isinstance(gm, float)
         assert math.isfinite(gm)
 
-    def test_negative_displacement_raises_or_invalid(self):
-        """Negative displacement should produce unusual results or raise."""
-        # The function divides by displacement, so negative gives negative volume
-        # but should not crash
-        try:
-            gm = compute_gm(-50000, 15.0, 10.0, 6000.0)
-            assert isinstance(gm, float)
-        except (ValueError, ZeroDivisionError):
-            pass  # acceptable
+    def test_negative_displacement_raises(self):
+        with pytest.raises(ValueError, match="displacement_t"):
+            compute_gm(-50000, 15.0, 10.0, 6000.0, waterplane_inertia_m4=8.0e5)
 
     def test_custom_seawater_density(self):
         """Custom gamma_sw should change BM computation."""
-        gm_sw = compute_gm(50000, 15.0, 10.0, 6000.0, gamma_sw=1.025)
-        gm_fw = compute_gm(50000, 15.0, 10.0, 6000.0, gamma_sw=1.000)
+        gm_sw = compute_gm(50000, 15.0, 10.0, 6000.0, gamma_sw=1.025, waterplane_inertia_m4=8.0e5)
+        gm_fw = compute_gm(50000, 15.0, 10.0, 6000.0, gamma_sw=1.000, waterplane_inertia_m4=8.0e5)
         # Fresh water → larger volume → smaller BM → smaller GM
         assert gm_sw > gm_fw
 
@@ -175,15 +171,14 @@ class TestComputeGZCurveExtended:
         assert gz[0][1] == pytest.approx(0.0)
 
     def test_cross_curves_with_short_kn(self):
-        """Short KN values list should not crash — uses clamped index."""
-        kn_values = [0.0, 5.0, 10.0]
-        gz = compute_gz_curve(
-            gm_m=1.0,
-            heel_angles_deg=list(range(0, 91, 5)),
-            kg_m=10.0,
-            kn_values=kn_values,
-        )
-        assert len(gz) == len(range(0, 91, 5))
+        """A heel angle beyond the KN table is refused, not clamped."""
+        with pytest.raises(ValueError, match="outside the KN table"):
+            compute_gz_curve(
+                gm_m=1.0,
+                heel_angles_deg=list(range(0, 91, 5)),
+                kg_m=10.0,
+                kn_values=[0.0, 5.0, 10.0],
+            )
 
 
 # ---------------------------------------------------------------------------

@@ -46,6 +46,32 @@ def _rotational_to_rad(amplitude: np.ndarray, unit: str = "deg/m") -> np.ndarray
     return amplitude
 
 
+def _point_motion(
+    translation: tuple[np.ndarray, np.ndarray, np.ndarray],
+    rotation: tuple[np.ndarray, np.ndarray, np.ndarray],
+    offset_m: tuple[float, float, float],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Linear rigid-body transfer for displacements or their time derivatives.
+
+    Forward, port, up axes with right-hand rotations in radians.
+    J.M.J. Journée and W.W. Massie, Offshore Hydromechanics, first edition,
+    Delft University of Technology, 2001, Eqs. 8.52-8.54, pp. 8-22 to 8-23.
+    https://ocw.tudelft.nl/wp-content/uploads/OffshoreHydromechanics_Journee_Massie.pdf
+
+    Equation 8.54 prints a minus sign for the roll term, unlike the plus
+    sign in its derivatives 8.57 and 8.60. The right-hand cross product
+    used here agrees with those derivatives.
+    """
+    surge, sway, heave = translation
+    roll, pitch, yaw = rotation
+    x, y, z = offset_m
+    return (
+        surge + z * pitch - y * yaw,
+        sway - z * roll + x * yaw,
+        heave + y * roll - x * pitch,
+    )
+
+
 def crane_tip_raos(
     vessel: Vessel,
     crane_tip: CraneTipConfig | None = None,
@@ -91,13 +117,9 @@ def crane_tip_raos(
     pitch_c = pitch_amp_rad * np.exp(1j * np.deg2rad(rao["pitch"]["phase"]))
     yaw_c = yaw_amp_rad * np.exp(1j * np.deg2rad(rao["yaw"]["phase"]))
 
-    # Geometric transfer: CoG -> crane tip
-    # heave_tip = heave + y*roll - x*pitch
-    # surge_tip = surge + z*pitch - y*yaw
-    # sway_tip  = sway  - z*roll  + x*yaw
-    heave_tip_c = heave_c + y * roll_c - x * pitch_c
-    surge_tip_c = surge_c + z * pitch_c - y * yaw_c
-    sway_tip_c = sway_c - z * roll_c + x * yaw_c
+    surge_tip_c, sway_tip_c, heave_tip_c = _point_motion(
+        (surge_c, sway_c, heave_c), (roll_c, pitch_c, yaw_c), (x, y, z)
+    )
 
     result = {}
     for name, complex_rao in [
@@ -122,7 +144,8 @@ def crane_tip_significant_motion(
     """Significant single-amplitude crane tip motion from spectral analysis.
 
     Integrates tip RAO^2 * S(w) to get m0, then returns 2*sqrt(m0) as the
-    significant double-amplitude motion.
+    significant single-amplitude motion (the significant double amplitude
+    is 4*sqrt(m0)).
 
     Parameters
     ----------
@@ -144,6 +167,7 @@ def crane_tip_significant_motion(
     float
         Significant single-amplitude motion [m].
     """
+    _validate_amplitudes(tip_rao_amplitude)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
 
     # Response spectrum
@@ -163,14 +187,22 @@ def crane_tip_significant_velocity(
 
     v_sig = 2 * sqrt(m2) where m2 = integral of w^2 * RAO^2 * S(w) dw.
     """
+    _validate_amplitudes(tip_rao_amplitude)
     S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     m2 = _trapezoid(frequencies**2 * tip_rao_amplitude**2 * S, frequencies)
     return 2.0 * np.sqrt(m2)
 
 
+def _validate_amplitudes(tip_rao_amplitude: np.ndarray) -> None:
+    if not np.all(np.isfinite(tip_rao_amplitude) & (tip_rao_amplitude >= 0)):
+        raise ValueError("tip_rao_amplitude must contain finite values >= 0")
+
+
 def _wave_spectrum(
     frequencies: np.ndarray, hs_m: float, tp_s: float, spectrum_type: str, gamma: float
 ) -> np.ndarray:
+    if not np.isfinite(tp_s) or tp_s <= 0:
+        raise ValueError("tp_s must be finite and positive")
     name = spectrum_type.lower()
     if name == "pm":
         gamma = 1.0
@@ -194,6 +226,15 @@ def _jonswap_spectrum(
     retain their bandwidth loss. See docs/domains/installation/
     jonswap-normalisation.md for the public source and numerical basis.
     """
+    if not np.isfinite(hs) or hs < 0:
+        raise ValueError("hs_m must be finite and >= 0")
+    if not np.isfinite(wp) or wp <= 0:
+        raise ValueError("wp must be finite and positive")
+    if not np.isfinite(gamma) or gamma <= 0:
+        raise ValueError("gamma must be finite and positive")
+    if not np.all(np.isfinite(omega) & (omega >= 0)):
+        raise ValueError("frequencies must contain finite values >= 0")
+
     g = 9.80665
 
     # Spectral width parameter
@@ -213,5 +254,8 @@ def _jonswap_spectrum(
         S_pm = (alpha_pm * g**2 / omega**5) * np.exp(-1.25 * (wp / omega) ** 4)
         S = (S_pm * C_gamma) * gamma**a
 
-    S = np.nan_to_num(S, nan=0.0, posinf=0.0, neginf=0.0)
+    # The spectrum tends to zero at the origin. No other bin can be discarded.
+    S = np.where(omega == 0, 0.0, S)
+    if not np.all(np.isfinite(S)):
+        raise ValueError("wave spectrum must be finite")
     return S

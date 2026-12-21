@@ -271,12 +271,13 @@ class TestCatenarySolver:
         """
         Test Case 1: Single Chain Segment (Excel "Poly Mooring" reference)
 
-        Closed-form general catenary values for the stated inputs:
+        Elastic catenary values for the stated inputs (the reconciled fixture
+        tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml):
         - Input: L=1000m, span=800m, w=1962 N/m, EA=64e9 N
-        - Expected H_tension ≈ 671,495 N (±1% tolerance)
-        - Expected V_tension ≈ 1,100,062 N
-        - Expected Total_tension ≈ 1,288,814 N
-        - Expected elongation ≈ 0.0105 m
+        - Expected H_tension ≈ 671,447 N (±1% tolerance)
+        - Expected V_tension ≈ 1,100,067 N
+        - Expected Total_tension ≈ 1,288,794 N
+        - Expected elongation ≈ 0.0136 m (integral of T/EA over unstretched length)
         """
         params = CatenaryInput(
             length=1000,
@@ -291,10 +292,10 @@ class TestCatenarySolver:
         # Validate convergence
         assert results.converged, "Solver failed to converge"
 
-        expected_H_tension = 671_494.5846  # N
-        expected_V_tension = 1_100_062.3837  # N
-        expected_total_tension = 1_288_814.2710  # N
-        expected_elongation = 0.0104921029  # m
+        expected_H_tension = 671_447.4424  # N
+        expected_V_tension = 1_100_067.3633  # N
+        expected_total_tension = 1_288_793.9602  # N
+        expected_elongation = 0.0135918220  # m
 
         # Horizontal tension validation (±1%)
         H_error = (
@@ -376,13 +377,13 @@ class TestCatenarySolver:
         assert results.catenary_parameter == pytest.approx(expected_a, rel=1e-8)
 
     def test_shape_coordinates(self, solver):
-        """Validate line shape follows catenary equation."""
+        """Validate line shape follows the catenary equation (inextensible limit)."""
         params = CatenaryInput(
             length=500,
             horizontal_span=400,
             vertical_span=50,
             weight_per_length=1000,
-            ea_stiffness=50e9
+            ea_stiffness=np.inf
         )
 
         results = solver.solve(params)
@@ -393,6 +394,7 @@ class TestCatenarySolver:
 
         # Shape should end at horizontal span
         assert results.shape_x[-1] == pytest.approx(params.horizontal_span, rel=1e-6)
+        assert results.shape_y[-1] == pytest.approx(params.vertical_span, rel=1e-6)
 
         # Verify general catenary equation from the signed low-point coordinate.
         a = results.catenary_parameter
@@ -472,10 +474,6 @@ class TestCatenarySolver:
             f"Elongation {results.elongation} should be negligible for high EA"
         )
 
-    @pytest.mark.xfail(
-        strict=True, raises=AssertionError,
-        reason="The solver adds tensile stretch to the deformed arc in its length residual.",
-    )
     def test_energy_balance(self, solver):
         """Balance fairlead and gravity work along a proportional elastic load path."""
         length, ea = 1000.0, 64e9  # unstretched m, axial stiffness N

@@ -3,7 +3,7 @@
 
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Synthetic ITC 1969 Annex I Regulations 3 and 4 hand calculations.
+"""Synthetic ITC 1969 Annex I Regulations 3 and 4 and US GRT checks.
 
 Source: UN Treaty Series, volume 1291, I-21264, printed pages 15-16:
 https://treaties.un.org/doc/Publication/UNTS/Volume%201291/volume-1291-I-21264-English.pdf
@@ -19,6 +19,24 @@ import pytest
 from digitalmodel.alt_fuel_ship_sizing import tonnage as existing_tonnage
 from digitalmodel.alt_fuel_ship_sizing.tonnage import TonnageResult
 from digitalmodel.naval_architecture import tonnage as facade
+
+
+def test_register_ton_volume_and_exemption_bounds():
+    """US Coast Guard (2025), 46 CFR §§69.9 and 69.107(a)."""
+    assert facade.gross_register_tonnage(100) == 1
+    assert facade.gross_register_tonnage(100, exempt_volume_ft3=100) == 0
+
+
+@pytest.mark.parametrize("volume", [0, -1, True, math.inf, math.nan])
+def test_register_tonnage_rejects_invalid_measurement(volume):
+    with pytest.raises(ValueError, match="measured_volume_ft3"):
+        facade.gross_register_tonnage(volume)
+
+
+@pytest.mark.parametrize("exempt", [-1, 101, True, "1", math.inf, math.nan])
+def test_register_tonnage_rejects_invalid_exemption(exempt):
+    with pytest.raises(ValueError, match="exempt_volume_ft3"):
+        facade.gross_register_tonnage(100, exempt_volume_ft3=exempt)
 
 
 @pytest.mark.parametrize("volume, expected", [(10000.0, 2800.0), (100000.0, 30000.0)])

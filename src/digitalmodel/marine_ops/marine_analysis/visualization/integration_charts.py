@@ -54,7 +54,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 # Import Phase 1 & 2 modules
 try:
     from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
-    from digitalmodel.marine_ops.marine_analysis.environmental_loading.ocimf import (
+    from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
         OCIMFDatabase, EnvironmentalForces, EnvironmentalConditions, VesselGeometry
     )
     from digitalmodel.marine_ops.marine_analysis.hydrodynamic_coefficients import (
@@ -515,19 +515,21 @@ class IntegrationChartGenerator:
         t = np.linspace(0, 600, 3000)  # 10 minutes, 5Hz sampling
         frequencies = np.linspace(0.1, 2.0, 50)
 
-        # Wave spectrum (JONSWAP)
+        # Wave spectrum (JONSWAP, sigma 0.07/0.09), scaled on this grid to Hs**2/16.
+        # Same expression as WaveSpectra.jonswap, kept local so a direct run does
+        # not need digitalmodel on the import path.
         Hs = 3.0
         Tp = 12.0
-        omega_p = 2 * np.pi / Tp
         gamma = 3.3
-        alpha = 5.061 * Hs**2 / (16 * Tp**4)
-
-        S_wave = np.zeros_like(frequencies)
-        for i, omega in enumerate(frequencies):
-            if omega > 0:
-                r = omega_p / omega
-                S_wave[i] = (alpha / omega**5 * np.exp(-1.25 * r**4) *
-                            gamma**(np.exp(-(omega - omega_p)**2 / (2 * 0.07**2 * omega_p**2))))
+        omega_p = 2 * np.pi / Tp
+        sigma = np.where(frequencies <= omega_p, 0.07, 0.09)
+        shape = (frequencies**-5 * np.exp(-1.25 * (omega_p / frequencies)**4) *
+                 gamma**np.exp(-(frequencies - omega_p)**2 / (2 * sigma**2 * omega_p**2)))
+        S_wave = shape * (Hs**2 / 16.0) / _trapezoid(shape, frequencies)
+        hs_recovered = 4.0 * np.sqrt(_trapezoid(S_wave, frequencies))
+        if not np.isclose(hs_recovered, Hs, rtol=1e-6):
+            raise ValueError(
+                f"Chart spectrum recovers Hs = {hs_recovered:.4f} m, not {Hs} m")
 
         # RAO (simplified - heave)
         omega_n = 0.5  # Natural frequency

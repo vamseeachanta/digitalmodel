@@ -106,6 +106,11 @@ class Pd80102Strategy:
         Plastic: p_p = 2*sigma_y*t/D
         Characteristic collapse solved from cubic interaction.
         Design factor f_c = 0.80 for collapse.
+
+        Not verified: PD 8010-2 is not held, so neither the ovality of 0.005 nor
+        the factor of 0.80 has been checked against its text. The predecessor
+        BS 8010-3 (1993), Annex C.1.2, appears to set a larger minimum initial
+        ovality, which would lower the collapse pressure (#5141).
         """
         D = geometry.outer_diameter
         t = geometry.t2  # Corroded

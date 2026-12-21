@@ -1,0 +1,682 @@
+General:
+  JacobianPerturbationFactor: 0
+LineTypes:
+- Name: chain_38mm_R3
+  Category: General
+  OD: 0.076
+  ID: 0
+  MassPerUnitLength: 0.0316236
+  EA: 123317.59999999999
+  EI:
+  - 0
+  - ~
+  GJ: 0
+  PoissonRatio: 0.5
+  Cd:
+  - 2.4
+  - ~
+  - 0.008
+  Ca:
+  - 1.0
+  - ~
+  - 0
+  Cm:
+  - ~
+  - ~
+  - ~
+  CompressionIsLimited: 'No'
+  AllowableTension: 1318.961152
+  SeabedLateralFrictionCoefficient: 1.0
+  SeabedAxialFrictionCoefficient: ~
+  RayleighDampingCoefficients: (no damping)
+6DBuoys:
+- Name: Pontoon A
+  BuoyType: Lumped buoy
+  Connection: Free
+  DegreesOfFreedomInStatics: All
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 24.17
+  - 66.83
+  - 90.67
+  CentreOfMass:
+  - 0
+  - 0
+  - 0
+  InitialPosition:
+  - -5.25
+  - 0.0
+  - 1.068
+  Mass: 8.0
+  Volume: 0.0
+- Name: Float A1
+  BuoyType: Spar buoy
+  Connection: Pontoon A
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 0.583
+  - 0.583
+  - 0.5
+  CentreOfMass:
+  - 0
+  - 0
+  - 1
+  StackBaseCentre:
+  - 0
+  - 0
+  - 0
+  NormalDragAreaCalculatedFromGeometry: true
+  StackedBuoyAddedMassAndDampingMethod: Values for each cylinder
+  Cylinders:
+  - CylinderOuterDiameter: 2
+    CylinderInnerDiameter: 0
+    CylinderLength: 2
+    CylinderAxialDragArea: 3.14
+    DragForceCoefficient:
+    - 1.0
+    - 1.0
+    DragAreaMoment:
+    - 0
+    - 0
+    DragMomentCoefficient:
+    - 0
+    - 0
+    AddedMassForceCoefficient:
+    - 1.0
+    - 0.6
+    InertiaForceCoefficient:
+    - ~
+    - ~
+    AddedMomentOfInertia:
+    - 0
+    - 0
+    UnitDampingForce:
+    - 0
+    - 0
+    UnitDampingMoment:
+    - 0
+    - 0
+  InitialPosition:
+  - 4.0
+  - 2.0
+  - -2.0
+  Mass: 1.0
+- Name: Float A2
+  BuoyType: Spar buoy
+  Connection: Pontoon A
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 0.583
+  - 0.583
+  - 0.5
+  CentreOfMass:
+  - 0
+  - 0
+  - 1
+  StackBaseCentre:
+  - 0
+  - 0
+  - 0
+  NormalDragAreaCalculatedFromGeometry: true
+  StackedBuoyAddedMassAndDampingMethod: Values for each cylinder
+  Cylinders:
+  - CylinderOuterDiameter: 2
+    CylinderInnerDiameter: 0
+    CylinderLength: 2
+    CylinderAxialDragArea: 3.14
+    DragForceCoefficient:
+    - 1.0
+    - 1.0
+    DragAreaMoment:
+    - 0
+    - 0
+    DragMomentCoefficient:
+    - 0
+    - 0
+    AddedMassForceCoefficient:
+    - 1.0
+    - 0.6
+    InertiaForceCoefficient:
+    - ~
+    - ~
+    AddedMomentOfInertia:
+    - 0
+    - 0
+    UnitDampingForce:
+    - 0
+    - 0
+    UnitDampingMoment:
+    - 0
+    - 0
+  InitialPosition:
+  - 4.0
+  - -2.0
+  - -2.0
+  Mass: 1.0
+- Name: Float A3
+  BuoyType: Spar buoy
+  Connection: Pontoon A
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 0.583
+  - 0.583
+  - 0.5
+  CentreOfMass:
+  - 0
+  - 0
+  - 1
+  StackBaseCentre:
+  - 0
+  - 0
+  - 0
+  NormalDragAreaCalculatedFromGeometry: true
+  StackedBuoyAddedMassAndDampingMethod: Values for each cylinder
+  Cylinders:
+  - CylinderOuterDiameter: 2
+    CylinderInnerDiameter: 0
+    CylinderLength: 2
+    CylinderAxialDragArea: 3.14
+    DragForceCoefficient:
+    - 1.0
+    - 1.0
+    DragAreaMoment:
+    - 0
+    - 0
+    DragMomentCoefficient:
+    - 0
+    - 0
+    AddedMassForceCoefficient:
+    - 1.0
+    - 0.6
+    InertiaForceCoefficient:
+    - ~
+    - ~
+    AddedMomentOfInertia:
+    - 0
+    - 0
+    UnitDampingForce:
+    - 0
+    - 0
+    UnitDampingMoment:
+    - 0
+    - 0
+  InitialPosition:
+  - -4.0
+  - 2.0
+  - -2.0
+  Mass: 1.0
+- Name: Float A4
+  BuoyType: Spar buoy
+  Connection: Pontoon A
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 0.583
+  - 0.583
+  - 0.5
+  CentreOfMass:
+  - 0
+  - 0
+  - 1
+  StackBaseCentre:
+  - 0
+  - 0
+  - 0
+  NormalDragAreaCalculatedFromGeometry: true
+  StackedBuoyAddedMassAndDampingMethod: Values for each cylinder
+  Cylinders:
+  - CylinderOuterDiameter: 2
+    CylinderInnerDiameter: 0
+    CylinderLength: 2
+    CylinderAxialDragArea: 3.14
+    DragForceCoefficient:
+    - 1.0
+    - 1.0
+    DragAreaMoment:
+    - 0
+    - 0
+    DragMomentCoefficient:
+    - 0
+    - 0
+    AddedMassForceCoefficient:
+    - 1.0
+    - 0.6
+    InertiaForceCoefficient:
+    - ~
+    - ~
+    AddedMomentOfInertia:
+    - 0
+    - 0
+    UnitDampingForce:
+    - 0
+    - 0
+    UnitDampingMoment:
+    - 0
+    - 0
+  InitialPosition:
+  - -4.0
+  - -2.0
+  - -2.0
+  Mass: 1.0
+- Name: Pontoon B
+  BuoyType: Lumped buoy
+  Connection: Free
+  DegreesOfFreedomInStatics: All
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 24.17
+  - 66.83
+  - 90.67
+  CentreOfMass:
+  - 0
+  - 0
+  - 0
+  InitialPosition:
+  - 5.25
+  - 0.0
+  - 1.068
+  Mass: 8.0
+  Volume: 0.0
+- Name: Float B1
+  BuoyType: Spar buoy
+  Connection: Pontoon B
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 0.583
+  - 0.583
+  - 0.5
+  CentreOfMass:
+  - 0
+  - 0
+  - 1
+  StackBaseCentre:
+  - 0
+  - 0
+  - 0
+  NormalDragAreaCalculatedFromGeometry: true
+  StackedBuoyAddedMassAndDampingMethod: Values for each cylinder
+  Cylinders:
+  - CylinderOuterDiameter: 2
+    CylinderInnerDiameter: 0
+    CylinderLength: 2
+    CylinderAxialDragArea: 3.14
+    DragForceCoefficient:
+    - 1.0
+    - 1.0
+    DragAreaMoment:
+    - 0
+    - 0
+    DragMomentCoefficient:
+    - 0
+    - 0
+    AddedMassForceCoefficient:
+    - 1.0
+    - 0.6
+    InertiaForceCoefficient:
+    - ~
+    - ~
+    AddedMomentOfInertia:
+    - 0
+    - 0
+    UnitDampingForce:
+    - 0
+    - 0
+    UnitDampingMoment:
+    - 0
+    - 0
+  InitialPosition:
+  - 4.0
+  - 2.0
+  - -2.0
+  Mass: 1.0
+- Name: Float B2
+  BuoyType: Spar buoy
+  Connection: Pontoon B
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 0.583
+  - 0.583
+  - 0.5
+  CentreOfMass:
+  - 0
+  - 0
+  - 1
+  StackBaseCentre:
+  - 0
+  - 0
+  - 0
+  NormalDragAreaCalculatedFromGeometry: true
+  StackedBuoyAddedMassAndDampingMethod: Values for each cylinder
+  Cylinders:
+  - CylinderOuterDiameter: 2
+    CylinderInnerDiameter: 0
+    CylinderLength: 2
+    CylinderAxialDragArea: 3.14
+    DragForceCoefficient:
+    - 1.0
+    - 1.0
+    DragAreaMoment:
+    - 0
+    - 0
+    DragMomentCoefficient:
+    - 0
+    - 0
+    AddedMassForceCoefficient:
+    - 1.0
+    - 0.6
+    InertiaForceCoefficient:
+    - ~
+    - ~
+    AddedMomentOfInertia:
+    - 0
+    - 0
+    UnitDampingForce:
+    - 0
+    - 0
+    UnitDampingMoment:
+    - 0
+    - 0
+  InitialPosition:
+  - 4.0
+  - -2.0
+  - -2.0
+  Mass: 1.0
+- Name: Float B3
+  BuoyType: Spar buoy
+  Connection: Pontoon B
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 0.583
+  - 0.583
+  - 0.5
+  CentreOfMass:
+  - 0
+  - 0
+  - 1
+  StackBaseCentre:
+  - 0
+  - 0
+  - 0
+  NormalDragAreaCalculatedFromGeometry: true
+  StackedBuoyAddedMassAndDampingMethod: Values for each cylinder
+  Cylinders:
+  - CylinderOuterDiameter: 2
+    CylinderInnerDiameter: 0
+    CylinderLength: 2
+    CylinderAxialDragArea: 3.14
+    DragForceCoefficient:
+    - 1.0
+    - 1.0
+    DragAreaMoment:
+    - 0
+    - 0
+    DragMomentCoefficient:
+    - 0
+    - 0
+    AddedMassForceCoefficient:
+    - 1.0
+    - 0.6
+    InertiaForceCoefficient:
+    - ~
+    - ~
+    AddedMomentOfInertia:
+    - 0
+    - 0
+    UnitDampingForce:
+    - 0
+    - 0
+    UnitDampingMoment:
+    - 0
+    - 0
+  InitialPosition:
+  - -4.0
+  - 2.0
+  - -2.0
+  Mass: 1.0
+- Name: Float B4
+  BuoyType: Spar buoy
+  Connection: Pontoon B
+  InitialAttitude:
+  - 0
+  - 0
+  - 0
+  MomentsOfInertia:
+  - 0.583
+  - 0.583
+  - 0.5
+  CentreOfMass:
+  - 0
+  - 0
+  - 1
+  StackBaseCentre:
+  - 0
+  - 0
+  - 0
+  NormalDragAreaCalculatedFromGeometry: true
+  StackedBuoyAddedMassAndDampingMethod: Values for each cylinder
+  Cylinders:
+  - CylinderOuterDiameter: 2
+    CylinderInnerDiameter: 0
+    CylinderLength: 2
+    CylinderAxialDragArea: 3.14
+    DragForceCoefficient:
+    - 1.0
+    - 1.0
+    DragAreaMoment:
+    - 0
+    - 0
+    DragMomentCoefficient:
+    - 0
+    - 0
+    AddedMassForceCoefficient:
+    - 1.0
+    - 0.6
+    InertiaForceCoefficient:
+    - ~
+    - ~
+    AddedMomentOfInertia:
+    - 0
+    - 0
+    UnitDampingForce:
+    - 0
+    - 0
+    UnitDampingMoment:
+    - 0
+    - 0
+  InitialPosition:
+  - -4.0
+  - -2.0
+  - -2.0
+  Mass: 1.0
+Lines:
+- Name: Leg1
+  EndAConnection: Fixed
+  EndBConnection: Pontoon A
+  EndAX: -90.35
+  EndAY: 83.1
+  EndAZ: -20.0
+  EndBX: -5.0
+  EndBY: 3.0
+  EndBZ: 0.0
+  NumberOfSections: 1
+  LineType, Length, NumberOfSegments:
+  - - chain_38mm_R3
+    - 120.0
+    - 60
+  StaticsStep1: Catenary
+- Name: Leg2
+  EndAConnection: Fixed
+  EndBConnection: Pontoon A
+  EndAX: -90.35
+  EndAY: -83.1
+  EndAZ: -20.0
+  EndBX: -5.0
+  EndBY: -3.0
+  EndBZ: 0.0
+  NumberOfSections: 1
+  LineType, Length, NumberOfSegments:
+  - - chain_38mm_R3
+    - 120.0
+    - 60
+  StaticsStep1: Catenary
+- Name: Leg3
+  EndAConnection: Fixed
+  EndBConnection: Pontoon B
+  EndAX: 90.35
+  EndAY: 83.1
+  EndAZ: -20.0
+  EndBX: 5.0
+  EndBY: 3.0
+  EndBZ: 0.0
+  NumberOfSections: 1
+  LineType, Length, NumberOfSegments:
+  - - chain_38mm_R3
+    - 120.0
+    - 60
+  StaticsStep1: Catenary
+- Name: Leg4
+  EndAConnection: Fixed
+  EndBConnection: Pontoon B
+  EndAX: 90.35
+  EndAY: -83.1
+  EndAZ: -20.0
+  EndBX: 5.0
+  EndBY: -3.0
+  EndBZ: 0.0
+  NumberOfSections: 1
+  LineType, Length, NumberOfSegments:
+  - - chain_38mm_R3
+    - 120.0
+    - 60
+  StaticsStep1: Catenary
+Constraints:
+- Name: Hinge
+  InFrameConnection: Pontoon A
+  ConstraintType: Calculated DOFs
+  SolutionMethod: Indirect
+  DoubleSidedConnection: true
+  OutFrameConnection: Pontoon B
+  DOFFree, DOFInitialValue:
+  - - true
+  - - true
+  - - true
+  - - true
+  - - true
+  - - true
+  StiffnessAndDampingMethod: Matrices
+  InFrameInitialPosition:
+  - 5.25
+  - 0.0
+  - 0.0
+  InFrameInitialAttitude:
+  - 0.0
+  - 0.0
+  - 0.0
+  OutFrameInitialPosition:
+  - -5.25
+  - 0.0
+  - 0.0
+  OutFrameInitialAttitude:
+  - 0.0
+  - 0.0
+  - 0.0
+  StiffnessMatrixX, StiffnessMatrixY, StiffnessMatrixZ, StiffnessMatrixRx, StiffnessMatrixRy, StiffnessMatrixRz:
+  - - 20000.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 20000.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 20000.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 200000.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 200000.0
+  DampingMatrixX, DampingMatrixY, DampingMatrixZ, DampingMatrixRx, DampingMatrixRy, DampingMatrixRz:
+  - - 400.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 400.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 400.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 4000.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+  - - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 4000.0

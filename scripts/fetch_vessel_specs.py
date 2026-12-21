@@ -6,6 +6,7 @@
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -71,18 +72,35 @@ def is_challenge(body: bytes) -> bool:
     )
 
 
+def parse_robots(url: str, body: bytes) -> RobotFileParser | None:
+    """Reject unsupported delays that RobotFileParser would silently ignore."""
+    lines = body.decode("utf-8-sig", errors="replace").splitlines()
+    for line in lines:
+        directive = line.partition("#")[0].strip().lower()
+        if re.match(r"crawl-delay\b", directive) and not re.fullmatch(
+            r"crawl-delay\s*:\s*[0-9]+", directive
+        ):
+            return None
+    parser = RobotFileParser(url)
+    parser.parse(lines)
+    return parser
+
+
 def fetch_with_policy(
     url: str,
     policy: dict[str, Any],
     transport: Transport,
     pause: Callable[[float], None],
     last_request: set[str],
+    robots: RobotFileParser | None = None,
 ) -> tuple[Response | None, str | None]:
     """Apply the recorded retry and pause limits to one request."""
     site = urlsplit(url).netloc
+    delay = robots.crawl_delay(policy["user_agent"]) if robots else None
+    interval = max(policy["same_site_pause_seconds"], delay or 0)
     for attempt in range(policy["retry_limit"] + 1):
         if site in last_request:
-            pause(policy["same_site_pause_seconds"])
+            pause(interval)
         last_request.add(site)
         try:
             status, resolved, body = transport(
@@ -210,18 +228,25 @@ def retrieve(
         response = None
         if reason is None:
             response, reason = fetch_with_policy(
-                source["source_url"], policy, transport, pause, last_request
+                source["source_url"],
+                policy,
+                transport,
+                pause,
+                last_request,
+                robots.get(site),
             )
+        if response is not None and source["role"] == "access_policy":
+            parser = parse_robots(source["source_url"], response[1])
+            if parser is None:
+                reason = "Unsupported robots crawl-delay"
+            else:
+                robots[site] = parser
         if reason:
             stopped.add(site)
             result["refused_sites"].append({"site": site, "reason": reason})
             continue
         assert response is not None
         result["sources"][index] = save_source(source, response, output, index)
-        if source["role"] == "access_policy":
-            parser = RobotFileParser(source["source_url"])
-            parser.parse(response[1].decode("utf-8", errors="replace").splitlines())
-            robots[site] = parser
     write_manifest(template, result, stopped, output)
     return result
 

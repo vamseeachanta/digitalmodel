@@ -12,6 +12,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _lazy_orcafle
 ORCAFLEX_API_AVAILABLE = _orcaflex_available()
 OrcFxAPI = _lazy_orcaflex_api() if ORCAFLEX_API_AVAILABLE else None
 # Standard library imports
+import copy
 import glob
 from loguru import logger
 import math
@@ -276,7 +277,9 @@ class OrcaflexUtilities:
         return cfg
 
     def sim_file_analysis_and_update(self, cfg):
-        sim_files = cfg.file_management["input_files"]["*.sim"]
+        # #4951: file lists are keyed by bare extension ("sim"), see
+        # get_files_in_directory above; "*.sim" never existed.
+        sim_files = cfg.file_management["input_files"]["sim"]
         sim_status_cfg = []
         update_unfinished_cfg = cfg["file_management"]["update_unfinished"].copy()
         for sim_file in sim_files:
@@ -375,8 +378,8 @@ class OrcaflexUtilities:
         return cfg
 
     def prepare_operating_window_for_input_set(self, input_set, cfg):
-        wave_yaml_file = omu.get_wave_template()
         wave = input_set["loads"]["wave"]
+        wave_yaml_file = omu.get_wave_template(wave.get("template_file"))
         hs = wave["hs"]
         tp = wave["tp"]
         WaveDirection = wave["WaveDirection"]
@@ -506,14 +509,17 @@ class OrcaflexUtilities:
     def get_wave_peak_enhancement_factor_by_region(self, cfg_peakedness):
         cfg_tempate = {"region": "Gayana", "tp": 10}
 
-        peakedness = 0
-        if cfg_peakedness["region"] == "Gayana":
-            if cfg_peakedness["tp"] < 10:
-                peakedness = 2
-            else:
-                peakedness = 8
-
-        return peakedness
+        if cfg_peakedness["region"] != "Gayana":
+            # The previous fallback returned 0, which is not a JONSWAP peak
+            # enhancement factor (gamma >= 1) and fed Tz and Hmax (#4966).
+            raise ValueError(
+                f"No peak enhancement factor is tabulated for region "
+                f"{cfg_peakedness['region']!r}"
+            )
+        tp = float(cfg_peakedness["tp"])
+        if not math.isfinite(tp) or tp <= 0:
+            raise ValueError(f"tp must be positive and finite, got {cfg_peakedness['tp']!r}")
+        return 2 if tp < 10 else 8
 
     def get_theoretical_wave_peak_enhancement_factor(self, cfg_peakedness):
         cfg_tempate = {"hs": 2.5, "tp": 10}

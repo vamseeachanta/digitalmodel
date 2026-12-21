@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 472" role="img">
+<title>Change in governing API STD 2RD utilisation against each base wall</title>
+<desc>Left bars show reductions. Right bars show increases. All bars share a percentage scale.</desc>
+<g fill="currentColor" font-family="sans-serif" font-size="15">
+<text x="12" y="20">Utilisation limit 1.0 · Change against base wall (%)</text>
+<text x="12" y="50" font-weight="bold">Configuration</text>
+<text x="175" y="50" font-weight="bold">Wall step (mm)</text>
+<text x="825" y="50" text-anchor="end" font-weight="bold">Change</text>
+<text x="419.86" y="50" text-anchor="middle">0%</text>
+<path d="M419.86 57 V458" stroke="currentColor"/>
+<text x="12" y="90">scr-1000m-8in</text>
+<text x="175" y="77">thinner 15.875</text>
+<rect x="419.86" y="64" width="10.83" height="16" fill-opacity="0.85"/>
+<text x="825" y="77" text-anchor="end">+0.8%</text>
+<text x="175" y="102">thicker 22.225</text>
+<rect x="412.55" y="89" width="7.31" height="16" fill-opacity="0.5"/>
+<text x="825" y="102" text-anchor="end">-0.6%</text>
+<text x="12" y="156">scr-1500m-10in</text>
+<text x="175" y="143">thinner 18.263</text>
+<rect x="419.86" y="130" width="15.69" height="16" fill-opacity="0.85"/>
+<text x="825" y="143" text-anchor="end">+1.2%</text>
+<text x="175" y="168">thicker 25.400</text>
+<rect x="411.73" y="155" width="8.13" height="16" fill-opacity="0.5"/>
+<text x="825" y="168" text-anchor="end">-0.6%</text>
+<text x="12" y="222">scr-2000m-12in</text>
+<text x="175" y="209">thinner 21.438</text>
+<rect x="355.32" y="196" width="64.54" height="16" fill-opacity="0.5"/>
+<text x="825" y="209" text-anchor="end">-4.9%</text>
+<text x="175" y="234">thicker 28.575</text>
+<rect x="419.86" y="221" width="86.69" height="16" fill-opacity="0.85"/>
+<text x="825" y="234" text-anchor="end">+6.6%</text>
+<text x="12" y="288">slwr-1500m-8in</text>
+<text x="175" y="275">thinner 15.875</text>
+<rect x="419.86" y="262" width="10.23" height="16" fill-opacity="0.85"/>
+<text x="825" y="275" text-anchor="end">+0.8%</text>
+<text x="175" y="300">thicker 22.225</text>
+<rect x="413.35" y="287" width="6.51" height="16" fill-opacity="0.5"/>
+<text x="825" y="300" text-anchor="end">-0.5%</text>
+<text x="12" y="354">slwr-2000m-10in</text>
+<text x="175" y="341">thinner 18.263</text>
+<rect x="419.86" y="328" width="15.40" height="16" fill-opacity="0.85"/>
+<text x="825" y="341" text-anchor="end">+1.2%</text>
+<text x="175" y="366">thicker 25.400</text>
+<rect x="412.01" y="353" width="7.85" height="16" fill-opacity="0.5"/>
+<text x="825" y="366" text-anchor="end">-0.6%</text>
+<text x="12" y="420">slwr-2500m-12in</text>
+<text x="175" y="407">thinner 21.438</text>
+<rect x="419.86" y="394" width="310.14" height="16" fill-opacity="0.85"/>
+<text x="825" y="407" text-anchor="end">+23.7%</text>
+<text x="175" y="432">thicker 28.575</text>
+<rect x="330.00" y="419" width="89.86" height="16" fill-opacity="0.5"/>
+<text x="825" y="432" text-anchor="end">-6.9%</text>
+</g>
+</svg>

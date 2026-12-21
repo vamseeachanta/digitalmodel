@@ -44,8 +44,8 @@ GAPS = {
         "Remaining fatigue life",
         "Chain-specific S-N curve qualified for corrosion, mean load and "
         "section loss; load history, prior damage and fatigue design factor. "
-        "Existing mooring_fatigue welded-detail curves are not qualified "
-        "for this chain assessment.",
+        "The mooring_fatigue chain curves are for new chain and are not "
+        "qualified for this assessment.",
     ),
     "ovalization": (
         "Ovalization tolerance",

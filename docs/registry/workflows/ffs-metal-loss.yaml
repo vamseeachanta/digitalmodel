@@ -1,0 +1,16 @@
+# ---- workflow-API adoption rows (workspace-hub#3285) ---------------------
+# FULL durable workflows (input/outputs/test/runtime + the #3282 result: slot):
+# tests/workflows/test_durable_workflows.py parametrizes over EVERY row and reads
+# input/outputs, so these are real CLI-exercised workflows, not descriptor-only.
+order: 123
+id: ffs-metal-loss                  # NEW basename `ffs` -- legacy api579-* rows untouched
+basename: ffs
+title: API 579 L1/L2 metal-loss FFS coordinator (measurement-sufficiency aware, #1066)
+input: examples/workflows/ffs-metal-loss/input.yml
+outputs:
+  - examples/workflows/ffs-metal-loss/results/input.yml   # save_cfg dump carrying cfg["ffs"] = to_dict()
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[ffs-metal-loss]
+runtime: offline
+result:
+  kind: in_memory
+  key: ffs                          # cfg["ffs"] = FFSAssessmentResult.to_dict() (16-key indexed shape)

@@ -54,14 +54,20 @@ class TestCLICatenary:
             assert data['catenary']['horizontal_tension'] == 1000.0
 
     def test_catenary_fairlead_tension(self, tmp_path):
-        """Test catenary with target fairlead tension"""
+        """Test catenary with target fairlead tension.
+
+        w = 145*9.81/1000 = 1.42245 kN/m, h = 100 m, T = w*(a + h) = 2000 kN:
+        a = 1306.025 m, H = T - w*h = 1857.755 kN and
+        s = sqrt(h^2 + 2*a*h) = 520.773 m. The line must be longer than s to
+        stay grounded; L = 600 m leaves 79.227 m on the seabed.
+        """
         output = tmp_path / "catenary_result.json"
 
         result = subprocess.run(
             [
                 "mooring-analysis", "catenary",
                 "--water-depth", "100",
-                "--line-length", "500",
+                "--line-length", "600",
                 "--line-weight", "145",
                 "--fairlead-tension", "2000",
                 "--output", str(output)
@@ -77,6 +83,27 @@ class TestCLICatenary:
             data = json.load(f)
             assert data['solve_method'] == 'fairlead_tension'
             assert abs(data['catenary']['fairlead_tension'] - 2000.0) < 10.0
+            # The inverse solve stops within 0.01 kN of the target tension.
+            assert data['catenary']['horizontal_tension'] == pytest.approx(1857.755, abs=0.02)
+            assert data['catenary']['arc_length'] == pytest.approx(520.773, abs=0.02)
+            assert data['catenary']['grounded_length'] == pytest.approx(79.227, abs=0.02)
+
+    def test_catenary_fairlead_tension_above_liftoff_fails(self):
+        """A target above the lift-off tension has no grounded solution (#4340)."""
+        result = subprocess.run(
+            [
+                "mooring-analysis", "catenary",
+                "--water-depth", "100",
+                "--line-length", "500",
+                "--line-weight", "145",
+                "--fairlead-tension", "2000",
+            ],
+            capture_output=True,
+            text=True
+        )
+
+        assert result.returncode != 0
+        assert "lifts off" in result.stderr
 
     def test_catenary_missing_tension(self):
         """Test error when no tension specified"""
@@ -214,6 +241,29 @@ class TestCLIDesign:
                 assert 'positive submerged weight' in result.stdout + result.stderr
             else:
                 assert result.returncode == 0
+
+
+@pytest.mark.parametrize("water_depth", [12.0, 80.0, 100.0, 130.0, 200.0, 1000.0, 3000.0])
+def test_design_default_line_fits_default_geometry(water_depth, tmp_path):
+    """The real solver accepts the default geometry at every depth.
+
+    Hand value at 100 m: reach 380 m, rise 90 m, chord 390.51 m, slack limit 470 m,
+    mean 430.26 m.
+    """
+    from click.testing import CliRunner
+
+    from digitalmodel.subsea.mooring_analysis.cli import design_verification
+
+    output = tmp_path / "design.json"
+    result = CliRunner().invoke(design_verification, [
+        "--system-type", "spread", "--water-depth", str(water_depth), "--output", str(output)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
+    if water_depth == 100.0:
+        assert data["system"]["line_length"] == pytest.approx(430.256, abs=0.001)
+    for line in data["results"]:
+        assert "ABS Guide for Position Mooring Systems" in line["strength_factor_basis"]
+        assert line["strength_factor_citation"]["code_id"] == "ABS-POSITION-MOORING"
 
 
 class TestCLIListMaterials:

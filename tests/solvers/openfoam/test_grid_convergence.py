@@ -42,6 +42,11 @@ def test_oscillatory_convergence_is_flagged():
     assert r.oscillatory
 
 
+def test_refuses_monotone_values_that_diverge_with_refinement():
+    with pytest.raises(gc.GridConvergenceError, match="not positive/finite"):
+        gc.grid_convergence([1, 2, 4], [1, 3, 4])
+
+
 def test_refuses_degenerate_inputs():
     with pytest.raises(gc.GridConvergenceError):
         gc.grid_convergence([2, 1, 4], [1, 2, 3])

@@ -245,7 +245,9 @@ class TestPhysicalConstraints:
 
     @pytest.fixture
     def prop(self):
-        return FourQuadrantPropeller(Z=4, AE_A0=0.70, PD=1.0)
+        return FourQuadrantPropeller(
+            Z=4, AE_A0=0.70, PD=1.0, allow_unsourced_estimate=True
+        )
 
     def test_ct_star_is_periodic(self, prop):
         """CT*(β) must be periodic: CT*(0°) == CT*(360°)."""
@@ -313,7 +315,8 @@ class TestDimensionalOutput:
     def test_thrust_reverses_in_crash_stop(self):
         """During crash-stop (V_A > 0, n < 0), thrust should be negative."""
         T = four_quadrant_thrust(
-            V_A=5.0, n=-2.0, D=5.0, rho=1025.0, Z=4, AE_A0=0.70, PD=1.0
+            V_A=5.0, n=-2.0, D=5.0, rho=1025.0, Z=4, AE_A0=0.70, PD=1.0,
+            allow_unsourced_estimate=True,
         )
         assert T < 0
 

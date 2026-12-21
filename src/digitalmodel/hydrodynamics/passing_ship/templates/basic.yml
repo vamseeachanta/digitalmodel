@@ -24,9 +24,7 @@ calculation:
   stagger_distance: 75.0    # meters (longitudinal separation)
   lateral_separation: 40.0   # meters (transverse separation)
   passing_velocity: 5.0      # m/s (~10 knots)
-  num_points: 50            # Integration points
   integration_tolerance: 1.0e-4  # Integration tolerance
-  max_iterations: 1000      # Maximum iterations for convergence
 
 output_units: "SI"  # Options: SI, Imperial
 description: "Basic cargo vessel passing scenario for moderate conditions"

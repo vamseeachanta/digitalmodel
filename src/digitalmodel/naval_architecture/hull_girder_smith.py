@@ -48,6 +48,7 @@ ship's hull".
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -87,6 +88,24 @@ class HullGirderElement:
     youngs_modulus_mpa: float = _DEFAULT_E_MPA
     post_buckling_residual: float = _DEFAULT_POST_BUCKLING_RESIDUAL
     name: str = ""
+
+    def __post_init__(self) -> None:
+        # NA-11: min(E*eps, nan) drops the tension cap and a residual above 1
+        # makes a buckled element gain capacity; both are refused here.
+        label = self.name or "element"
+        for field_name in ("area_m2", "fy_mpa", "sigma_u_mpa", "youngs_modulus_mpa"):
+            value = getattr(self, field_name)
+            if isinstance(value, bool) or not math.isfinite(value) or value <= 0.0:
+                raise ValueError(
+                    f"{label}: {field_name} must be finite and positive, got {value}"
+                )
+        if isinstance(self.z_m, bool) or not math.isfinite(self.z_m):
+            raise ValueError(f"{label}: z_m must be finite, got {self.z_m}")
+        r = self.post_buckling_residual
+        if isinstance(r, bool) or not math.isfinite(r) or not 0.0 <= r <= 1.0:
+            raise ValueError(
+                f"{label}: post_buckling_residual must be finite and in [0, 1], got {r}"
+            )
 
     @property
     def buckles(self) -> bool:
@@ -268,6 +287,10 @@ class SmithResult:
     curvature_at_ult_sagging: float  # 1/m (negative)
     hogging_curve: List[MomentCurvaturePoint]
     sagging_curve: List[MomentCurvaturePoint]
+    # False when the moment was still rising at the last curvature step: the value
+    # is then a lower bound and not the ultimate (NA-12).
+    hogging_peak_reached: bool
+    sagging_peak_reached: bool
     code_reference: str = CODE_REFERENCE
 
 
@@ -301,8 +324,11 @@ def _solve_neutral_axis(
             break
         a, fa = b, fb
     if not found:
-        # No sign change detected: fall back to the centroid (degenerate).
-        return section_centroid_m(elements)
+        # A moment about any other axis would carry a net axial force (NA-12).
+        raise ValueError(
+            f"no neutral axis gives zero axial force at curvature {curvature} 1/m "
+            f"between z={z_lo} m and z={z_hi} m"
+        )
     # Bisection within [a, b].
     for _ in range(max_iter):
         mid = 0.5 * (a + b)
@@ -354,6 +380,16 @@ def _march(elements, curvatures, z_lo, z_hi) -> List[MomentCurvaturePoint]:
     return points
 
 
+def _peak_reached(curve: List[MomentCurvaturePoint]) -> bool:
+    """True when |M| does not rise over the last step by more than 0.1 %.
+
+    The tolerance accepts the plastic plateau, which the moment of a section
+    without buckling approaches from below and never passes.
+    """
+    moments = [abs(p.moment_kn_m) for p in curve]
+    return moments[-1] <= max(moments[:-1]) * 1.001
+
+
 def smith_ultimate(
     elements: List[HullGirderElement],
     *,
@@ -381,7 +417,8 @@ def smith_ultimate(
     -------
     SmithResult
         Hogging and sagging ultimate moments (the moment-curvature peaks), the
-        curvatures at which they occur, and the full moment-curvature and
+        curvatures at which they occur, whether each peak was reached before
+        the last curvature step, and the full moment-curvature and
         neutral-axis-migration data for each branch.
     """
     if len(elements) < 2:
@@ -415,4 +452,6 @@ def smith_ultimate(
         curvature_at_ult_sagging=sag_peak.curvature,
         hogging_curve=hog_curve,
         sagging_curve=sag_curve,
+        hogging_peak_reached=_peak_reached(hog_curve),
+        sagging_peak_reached=_peak_reached(sag_curve),
     )

@@ -1,0 +1,12 @@
+{
+  "trains": {"value": 2, "source": "Worked example: two 5 mtpa trains"},
+  "capacity_mtpa_per_train": {"value": 5.0, "source": "Worked example: two 5 mtpa trains"},
+  "stream_days": {"value": 365, "source": "Continuous year, so that 35 MW per Mt/a applies as stated (rule of thumb is per annual tonne)"},
+  "specific_power_kwh_per_t": {"value": 306.6, "source": "35 MW of shaft power per Mt/a (SPE Gulf Coast Section, KBR presentation, slide 23, https://spegcs.org/files/10086/download); 35 MW x 8,760 h / 1 Mt = 306.6 kWh/t"},
+  "driver_efficiency": {"value": 0.41, "source": "Open cycle gas turbine efficiency 41%, OIES NG 137 (2018), chapter 6, printed p24"},
+  "lng_lhv_mj_per_kg": {"value": 50.0, "source": "Methane lower heating value about 50 MJ/kg, from NIST Chemistry WebBook heat of combustion less water vaporisation"},
+  "lng_density_kg_m3": {"value": 450, "source": "About 45% of the density of water, M. M. Foss, Introduction to LNG, UT Center for Energy Economics (2012), p17"},
+  "tanks": {"value": 2, "source": "A two-train 8 to 10 mtpa plant requires 2 tanks and 1 jetty, OIES NG 137, printed p13"},
+  "tank_volume_m3": {"value": 160000, "source": "Industry norm 160,000 m3 full containment tank, OIES NG 137, printed p15"},
+  "cargo_m3": {"value": 173000, "source": "Norm LNG carrier 173,000 m3, OIES NG 137, printed p15"}
+}

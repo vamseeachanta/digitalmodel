@@ -1,7 +1,7 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-"""Offline structural validation of the single-note mooring survey."""
+"""Offline structural validation of the mooring survey and incident seeds."""
 
 from copy import deepcopy
 from pathlib import Path
@@ -18,11 +18,10 @@ RECORDS = DOCUMENT.with_suffix(".records.yaml")
 HEADER_KEYS = {"schema_version", "document", "issue", "source_of_entries", "checked"}
 # Five register-flagged passages are paraphrased; exact note wording stays in YAML.
 PARAPHRASE_COUNT = 5
-# Known note anomalies: section 11 omits M46; preserve that numbering gap.
-# No read source is uncited outside section 11 in the research note.
-SOURCE_IDS = [f"M{i}" for i in range(1, 49) if i != 46]
+# Preserve the original numbering gap at M46 when adding new evidence.
+SOURCE_IDS = [f"M{i}" for i in range(1, 69) if i != 46]
 UNCITED_SOURCE_IDS = set()
-# The note has four italic unverified tags, including its section 0 legend.
+# The note has four italic unverified tags, including its legend.
 UNVERIFIED_TAG_COUNT = 4
 
 
@@ -64,8 +63,9 @@ def table_rows(text):
 def validate_sources(data, text):
     sources = data["sources"]
     ids = [entry["id"] for entry in sources]
-    require(ids == SOURCE_IDS and len(set(ids)) == 47, "source id order/count")
-    listed = section(text, "Sources read (all checked 2026-10-11)")
+    require(ids == SOURCE_IDS and len(set(ids)) == data["counts"]["sources_read"],
+            "source id order/count")
+    listed = section(text, "Sources read")
     expected = [f"[{e['id']}] {e.get('as_written_in_document', e['citation'])} {e['url']}" for e in sources]
     require(bullets(listed) == expected, "source list transcription")
     outside = text.replace(listed, "", 1)
@@ -132,12 +132,14 @@ def validate_document(data, text):
     require(data["schema_version"] == 1 and data["issue"] == 1807, "schema/issue")
     require(data["document"] == "docs/research/mooring-industry-practice.md", "document")
     require(data["source_of_entries"] == "research note on the issue", "single source")
-    require(data["checked"] == "2026-10-11", "checked date")
-    require(data["counts"] == {"sources_read": 47, "located_not_read_documents": "about 27 documents",
-                               "located_not_read_groups": 16}, "note counts")
-    count_text = section(text, "Counts and acceptance-criteria status")
-    require("Sources read: **47**" in count_text and "**about 27 documents** in 16 groups" in count_text,
-            "document counts")
+    require(data["checked"] == "2026-12-17", "checked date")
+    counts = data["counts"]
+    coverage = section(text, "Coverage")
+    require(counts["located_not_read_groups"] == len(data["located_not_read"]), "group count")
+    for key, label in (("sources_read", "source entries"),
+                       ("conference_papers", "conference papers"),
+                       ("located_not_read_groups", "groups")):
+        require(f"**{counts[key]} {label}**" in coverage, "document counts")
     require(len(re.findall(r"\*\([^\n]*?unverified[^\n]*?\)\*", text)) == UNVERIFIED_TAG_COUNT,
             "unverified tag count")
     validate_paraphrases(data, text)
@@ -263,3 +265,54 @@ def test_validator_rejects_broken_paraphrase(kind):
         text = text.replace(entry["as_written_in_document"], entry["verdict"])
     with pytest.raises(ValueError):
         validate_document(data, text)
+
+
+def test_conference_abstracts():
+    data, text = load_survey()
+    papers = section(text, "4. Conference papers, 2022–2026").split("###", 1)[0]
+    rows = table_rows(papers)
+    assert len(rows) == data["counts"]["conference_papers"] >= 5
+    sources = {entry["id"]: entry for entry in data["sources"]}
+    urls = set()
+    for paper, summary, question, citation in rows:
+        event, number, _ = paper.split(" · ")
+        venue, year = event.split()
+        assert venue in {"OMAE", "OTC", "ISOPE", "DOT"}
+        assert 2022 <= int(year) <= 2026
+        assert summary and question
+        source = sources[citation.removeprefix("[").removesuffix("]")]
+        assert event in source["citation"]
+        assert number.removeprefix("OTC-") in source["citation"]
+        urls.add(source["url"])
+    assert len(urls) == len(rows)
+
+
+@pytest.mark.parametrize(("heading", "names"), [
+    ("2. Vendor capability matrix (published properties and the page they come from)",
+     ("Vryhof", "Bridon-Bekaert", "Ramnäs", "Sotra", "Lankhorst", "Bexco")),
+    ("3. Software comparison (named in the public record; no ranking implied)",
+     ("OrcaFlex", "Mimosa", "DeepC", "AQWA", "MoorDyn", "MoorPy")),
+])
+def test_comparisons_have_cited_entries(heading, names):
+    _, text = load_survey()
+    rows = table_rows(section(text, heading))
+    for name in names:
+        assert any(name in row[0] and re.search(r"\[M\d+\]", row[-1]) for row in rows), name
+
+
+def test_incident_seed_links():
+    data, text = load_survey()
+    seed = ROOT / "knowledge/seeds/mooring/README.md"
+    incident_text = seed.read_text(encoding="utf-8")
+    cross_references = section(text, "10. Cross-reference to existing knowledge seeds")
+    assert "../../knowledge/seeds/mooring/README.md" in cross_references
+    for path, body in ((DOCUMENT, cross_references), (seed, incident_text)):
+        for link in re.findall(r"\]\(([^)]+)\)", body):
+            parts = urlsplit(link)
+            if not parts.scheme:
+                assert (path.parent / parts.path).is_file(), link
+    reports = next(entry for entry in data["sources"] if entry["id"] == "M67")
+    assert reports["url"] in incident_text
+    lessons = section(text, "6. Problem areas and incident-driven changes")
+    for location in ("AC 25", "MC 941 A"):
+        assert location in reports["citation"] and location in lessons and location in incident_text

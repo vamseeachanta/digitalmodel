@@ -29,6 +29,8 @@ from digitalmodel.structural.structural_analysis.models import (
     PlateGeometry,
 )
 from digitalmodel.structural.structural_analysis.buckling import PlateBucklingAnalyzer
+from digitalmodel.common.limits import display_round, within_limit
+from digitalmodel.common.inputs import require_inputs
 
 
 STANDARD = "DNV-RP-C201"
@@ -91,6 +93,12 @@ REFERENCE_LOAD = (150.0, 0.0, 0.0)
 
 def slenderness_beta(width: float, thickness: float, fy: float, E: float) -> float:
     """Plate slenderness beta = (b/t) * sqrt(fy/E)."""
+    require_inputs(  # #5364
+        width=(width, 'positive'),
+        thickness=(thickness, 'positive'),
+        fy=(fy, 'positive'),
+        E=(E, 'positive'),
+    )
     return (width / thickness) * math.sqrt(fy / E)
 
 
@@ -143,13 +151,14 @@ def run_sweep(cfg: BucklingSweepConfig) -> list[dict]:
                 "sigma_x": _round(sigma_x, 2),
                 "sigma_y": _round(sigma_y, 2),
                 "tau": _round(tau, 2),
-                "utilization": _round(res.utilization, 4),
+                # Rounded for the table, but never to 1.0 beside a FAIL (#5438).
+                "utilization": display_round(res.utilization, 4, 1.0),
                 "critical_stress_mpa": _round(res.critical_stress, 2),
                 "safety_factor": _round(res.safety_factor, 4)
                 if math.isfinite(res.safety_factor)
                 else None,
                 "governing": "plate_buckling",
-                "status": "PASS" if res.utilization <= 1.0 else "FAIL",
+                "status": "PASS" if within_limit(res.utilization, 1.0) else "FAIL",
             }
         )
 

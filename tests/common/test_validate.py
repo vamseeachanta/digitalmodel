@@ -342,6 +342,17 @@ def test_common_units_are_accepted_as_targets(value, unit, expected):
     assert quantity("boundary", 2, unit) == 2.0  # a bare scalar already has the target unit
 
 
+# The shared registry's default preprocessor rewrites "%" as " percent ", so
+# ureg.Unit("%") is percent; the whole-expression check must not reject it.
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(0.5, "dimensionless"), "%", 50.0), (Q_(80, "percent"), "%", 80.0),
+    (Q_(2, "kN/percent"), "N/%", 2000.0),
+])
+def test_percent_sign_is_a_whole_unit(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+    assert quantity("boundary", 2, unit) == 2.0
+
+
 # Pint's registry preprocessors map "%" to percent and "‰" to permille before
 # parsing, so these registered symbols are whole unit expressions (#4521 review P2).
 @pytest.mark.parametrize(("value", "unit", "expected"), [

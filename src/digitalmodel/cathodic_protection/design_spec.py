@@ -25,6 +25,7 @@ Run the synthetic example from Python with ``src`` on the import path::
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 import yaml
@@ -93,15 +94,7 @@ class CPDesignSpec(BaseModel):
             yaml.YAMLError: YAML is malformed, uses unsafe tags or repeats keys.
             pydantic.ValidationError: The input basis or units are invalid.
         """
-        with open(path, encoding="utf-8") as stream:
-            # SafeLoader constructors only; reject duplicate keys before their
-            # values could silently replace a user-specified design input.
-            loader = _UniqueKeySafeLoader(stream)
-            try:
-                data = loader.get_single_data()
-            finally:
-                loader.dispose()
-        return cls.model_validate(data)
+        return cls.model_validate(load_unique_yaml(path))
 
 
 class _UniqueKeySafeLoader(yaml.SafeLoader):
@@ -125,6 +118,20 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
         return mapping
 
 
+def load_unique_yaml(path: str | Path) -> Any:
+    """Read one YAML document with SafeLoader tags only and no repeated keys.
+
+    A repeated key could silently replace a user-specified design input, so it
+    raises ``yaml.YAMLError``, as do malformed YAML and unsafe tags.
+    """
+    with open(path, encoding="utf-8") as stream:
+        loader = _UniqueKeySafeLoader(stream)
+        try:
+            return loader.get_single_data()
+        finally:
+            loader.dispose()
+
+
 def design_from_yaml(path: str) -> dict:
     """Calculate mean demand, lifetime charge and net anode mass from YAML.
 
@@ -142,7 +149,15 @@ def design_from_yaml(path: str) -> dict:
         pydantic.ValidationError: An input or unit declaration is invalid.
         ValueError: The calculation exceeds floating-point range.
     """
-    spec = CPDesignSpec.from_yaml(path)
+    return calculate_design(CPDesignSpec.from_yaml(path))
+
+
+def calculate_design(spec: CPDesignSpec) -> dict:
+    """Calculate the ``design_from_yaml`` result from a validated specification.
+
+    Raises:
+        ValueError: The calculation exceeds floating-point range.
+    """
     current = kernel.current_demand(
         spec.area_m2, spec.current_density_A_m2, spec.coating_fraction
     )

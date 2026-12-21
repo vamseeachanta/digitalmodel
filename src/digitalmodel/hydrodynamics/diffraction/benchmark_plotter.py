@@ -327,7 +327,7 @@ class BenchmarkPlotter:
     @staticmethod
     def _build_panel_scatter_html(panel_geometry_data, title="Panel Geometry",
                                    height=400):
-        from digitalmodel.hydrodynamics.diffraction.benchmark_input_reports import (
+        from digitalmodel.hydrodynamics.diffraction.benchmark_mesh_schematic import (
             _build_panel_scatter_html as _scatter,
         )
         return _scatter(panel_geometry_data, title, height)
@@ -336,7 +336,7 @@ class BenchmarkPlotter:
     def _build_panel_mesh3d_html(panel_geometry_data, fdf_path=None,
                                   title="Panel Mesh & Free Surface Zone",
                                   height=560):
-        from digitalmodel.hydrodynamics.diffraction.benchmark_input_reports import (
+        from digitalmodel.hydrodynamics.diffraction.benchmark_mesh_schematic import (
             _build_panel_mesh3d_html as _mesh3d,
         )
         return _mesh3d(panel_geometry_data, fdf_path, title, height)
@@ -345,8 +345,8 @@ class BenchmarkPlotter:
     def _generate_dof_observations(dof_name, consensus, mag_corr,
                                     phase_corr, max_mag_diff,
                                     max_phase_diff, unit,
-                                    magnitude_at_max_phase_diff=0.0,
-                                    peak_magnitude=0.0,
+                                    magnitude_at_max_phase_diff=None,
+                                    peak_magnitude=None,
                                     phase_diff_at_visible_heading=True):
         return generate_dof_observations(
             dof_name, consensus, mag_corr, phase_corr,

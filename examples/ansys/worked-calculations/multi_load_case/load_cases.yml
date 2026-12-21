@@ -1,0 +1,29 @@
+# Synthetic, illustrative load cases for a 1500 mm ID vessel (60 mm wall).
+# Pressures and temperatures are example inputs, not code or client values.
+# hydrotest: 0 = deck at pressure_mpa, 1 = hydrotest deck (1.3 x pressure_mpa,
+# allowable = yield / 1.5).
+load_cases:
+  - name: "Operating"
+    description: "Normal operation"
+    loads:
+      pressure_mpa: 8.0
+      temperature_c: 200.0
+      hydrotest: 0
+  - name: "Hydrotest"
+    description: "Hydrostatic test at 1.3 x design pressure"
+    loads:
+      pressure_mpa: 10.0
+      temperature_c: 25.0
+      hydrotest: 1
+  - name: "Shutdown"
+    description: "Depressurised, ambient temperature"
+    loads:
+      pressure_mpa: 0.0
+      temperature_c: 25.0
+      hydrotest: 0
+  - name: "Emergency"
+    description: "Relief overpressure, 1.1 x design pressure"
+    loads:
+      pressure_mpa: 11.0
+      temperature_c: 250.0
+      hydrotest: 0

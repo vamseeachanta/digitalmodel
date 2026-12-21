@@ -1,37 +1,36 @@
-from pathlib import Path
 import math
+from pathlib import Path
 
 import pandas as pd
 import pytest
 
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _repo_path(path: str) -> Path:
-    result = Path(path)
-    if not result.is_absolute():
-        result = REPO_ROOT / result
-    return result
+from tests.example_snapshot import case_output_path
 
 
-def assert_hydrodynamics_workflow(workflow_id: str, cfg: dict) -> None:
+def assert_hydrodynamics_workflow(workflow_id: str, cfg: dict, case_dir: Path) -> None:
     if workflow_id == "hydro-coefficients":
-        _assert_hydro_coefficients(cfg)
+        _assert_hydro_coefficients(cfg, case_dir)
         return
     if workflow_id == "wave-spectra":
-        _assert_wave_spectra(cfg)
+        _assert_wave_spectra(cfg, case_dir)
         return
     if workflow_id == "passing-ship":
-        _assert_passing_ship(cfg)
+        _assert_passing_ship(cfg, case_dir)
         return
     raise AssertionError(f"Missing hydrodynamics workflow assertion for {workflow_id}")
 
 
-def _assert_hydro_coefficients(cfg: dict) -> None:
+def _read_case_csv(reported: str, writer_root: Path, case_dir: Path) -> pd.DataFrame:
+    return pd.read_csv(case_output_path(reported, writer_root, case_dir))
+
+
+def _assert_hydro_coefficients(cfg: dict, case_dir: Path) -> None:
+    from digitalmodel.marine_ops.marine_engineering.hydrodynamic_coefficients import (
+        workflow as writer,
+    )
+
     summary = cfg["hydro_coefficients"]
-    query_csv = _repo_path(summary["query_csv"])
-    queries = pd.read_csv(query_csv)
+    queries = _read_case_csv(summary["query_csv"], writer.REPO_ROOT, case_dir)
 
     assert summary["n_frequencies"] == 2
     assert summary["frequency_min_rad_s"] == pytest.approx(0.5)
@@ -48,10 +47,11 @@ def _assert_hydro_coefficients(cfg: dict) -> None:
     assert heave["damping"] == pytest.approx(48.0)
 
 
-def _assert_wave_spectra(cfg: dict) -> None:
+def _assert_wave_spectra(cfg: dict, case_dir: Path) -> None:
+    from digitalmodel.hydrodynamics.wave_spectrum import workflow as writer
+
     summary = cfg["wave_spectra"]
-    spectrum_csv = _repo_path(summary["spectrum_csv"])
-    spectrum = pd.read_csv(spectrum_csv)
+    spectrum = _read_case_csv(summary["spectrum_csv"], writer.REPO_ROOT, case_dir)
     omega_p = 2.0 * math.pi / summary["Tp"]
 
     assert summary["spectrum"] == "pierson_moskowitz"
@@ -64,10 +64,11 @@ def _assert_wave_spectra(cfg: dict) -> None:
     assert (spectrum["S"] >= 0.0).all()
 
 
-def _assert_passing_ship(cfg: dict) -> None:
+def _assert_passing_ship(cfg: dict, case_dir: Path) -> None:
+    from digitalmodel.hydrodynamics.passing_ship import workflow as writer
+
     summary = cfg["passing_ship"]
-    results_csv = _repo_path(summary["results_csv"])
-    results = pd.read_csv(results_csv)
+    results = _read_case_csv(summary["results_csv"], writer.REPO_ROOT, case_dir)
     row = results.iloc[0]
 
     assert summary["formulation"] == "wang_infinite_depth"

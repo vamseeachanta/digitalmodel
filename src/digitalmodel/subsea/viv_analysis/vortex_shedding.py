@@ -104,16 +104,27 @@ class VortexSheddingAnalyzer:
         Returns:
             Strouhal number
         """
-        # Get base Strouhal number
-        base_st = STROUHAL_NUMBERS.get(surface_roughness, 0.2)
+        if not isinstance(surface_roughness, str) or surface_roughness not in STROUHAL_NUMBERS:
+            choices = ", ".join(sorted(STROUHAL_NUMBERS))
+            raise ValueError(f"surface_roughness must be one of: {choices}")
+        if isinstance(reynolds_number, bool) or not isinstance(reynolds_number, (int, float)):
+            raise ValueError("reynolds_number must be finite and nonnegative")
+        require_nonnegative("reynolds_number", reynolds_number)
+        base_st = STROUHAL_NUMBERS[surface_roughness]
 
         # For subcritical flow (Re < 2e5), use base value
         # For supercritical (Re > 3.5e6), St can vary
         # For most offshore: 1e5 < Re < 1e7, St ≈ 0.2
 
         if reynolds_number < 1e3:
-            # Very low Re, shedding may not be coherent
-            logger.warning(f"Low Reynolds number ({reynolds_number:.0f}), vortex shedding may not be coherent")
+            # The existing low-Re warning branch has no qualified coefficient.
+            # A single Re=100 benchmark cannot establish a general correlation.
+            raise ValueError(
+                "reynolds_number below 1000 has no qualified automatic Strouhal "
+                "coefficient: the existing low-Re branch carried no qualified coefficient; "
+                "the repository Re=100 benchmark (St 0.1655 against reference 0.164) "
+                "cannot establish a general correlation"
+            )
 
         return base_st
 
@@ -136,12 +147,22 @@ class VortexSheddingAnalyzer:
             surface_condition: Surface condition key for Strouhal selection
 
         Returns:
-            VortexSheddingResult with shedding frequency and Re
+            VortexSheddingResult with shedding frequency and Re. Zero current
+            gives zero frequency without a lookup. Automatic selection at
+            0 < Re < 1000 raises because no general correlation is qualified.
         """
         D = member.outer_diameter
 
         # Reynolds number
         Re = self.reynolds_number(D, current_velocity)
+
+        # Zero flow establishes f_s=0 without a qualified St correlation.
+        # Retain the numeric result schema and validate automatic surface keys.
+        if current_velocity == 0 and strouhal_number is None:
+            if not isinstance(surface_condition, str) or surface_condition not in STROUHAL_NUMBERS:
+                choices = ", ".join(sorted(STROUHAL_NUMBERS))
+                raise ValueError(f"surface_roughness must be one of: {choices}")
+            strouhal_number = STROUHAL_NUMBERS[surface_condition]
 
         # Strouhal number
         if strouhal_number is None:

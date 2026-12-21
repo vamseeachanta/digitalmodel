@@ -16,6 +16,7 @@ import itertools
 import json
 import re
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -55,15 +56,48 @@ def _generic_result(method: str):
     return compute(case, citations="record")
 
 
-@pytest.mark.parametrize("method", list(fd.METHODS))
-def test_report_generated_for_every_method(tmp_path, method):
+@pytest.mark.parametrize("missing", ["practice", "floating_berth", "derating", "fender_spacing_m"])
+def test_report_without_required_practice_inputs_is_refused(tmp_path, missing):
+    case_path = _case_file(tmp_path, "pianc2002")
+    case = yaml.safe_load(case_path.read_text(encoding="utf-8"))
+    if missing == "practice":
+        del case[missing]
+        message = "the case has no 'practice' block"
+    else:
+        del case["practice"][missing]
+        message = f"practice block missing required inputs: {missing}"
+    case_path.write_text(yaml.safe_dump(case, sort_keys=False), encoding="utf-8")
     out = tmp_path / "out"
-    rc = fender_study.main([
-        "--case", str(_case_file(tmp_path, method)), "--out", str(out),
-        "--template", str(EXAMPLE / "report_template.md"), "--stem", "r",
-        "--allow-unresolved-citations",
-    ])
-    assert rc == 0
+    with pytest.raises(KeyError, match=message):
+        fender_study.main([
+            "--case", str(case_path), "--out", str(out),
+            "--template", str(EXAMPLE / "report_template.md"),
+            "--allow-unresolved-citations",
+        ])
+    assert not out.exists()
+
+
+@pytest.fixture(scope="module")
+def report_for(tmp_path_factory):
+    """Build one report per method for the read-only output checks."""
+    @cache
+    def build(method):
+        folder = tmp_path_factory.mktemp("fender")
+        out = folder / "out"
+        rc = fender_study.main([
+            "--case", str(_case_file(folder, method)), "--out", str(out),
+            "--template", str(EXAMPLE / "report_template.md"), "--stem", "r",
+            "--allow-unresolved-citations",
+        ])
+        assert rc == 0
+        return out
+
+    return build
+
+
+@pytest.mark.parametrize("method", list(fd.METHODS))
+def test_report_generated_for_every_method(report_for, method):
+    out = report_for(method)
     for name in ("r.md", "r.html", "r.xlsx", "results.json"):
         assert (out / name).stat().st_size > 0, name
     data = json.loads((out / "results.json").read_text(encoding="utf-8"))
@@ -71,11 +105,12 @@ def test_report_generated_for_every_method(tmp_path, method):
     md = (out / "r.md").read_text(encoding="utf-8")
     assert "{{" not in md
     # the common geometry is the same whatever the method
-    common = fd.eccentricity(_generic_result(method).ship, _generic_result(method).berth)
+    result = _generic_result(method)
+    common = fd.eccentricity(result.ship, result.berth)
     assert f"C_b {common['cb']:.3f}, K {common['k_m']:.2f} m, R {common['r_m']:.2f} m" in md
     assert f"C_e {common['ce']:.3f}" in md
     # the summary energy and the Table 7 caption are those of the selected method
-    sel = _generic_result(method).selected
+    sel = result.selected
     label = fd.METHODS[method].label
     assert sel.label == label and data["design_energy_knm"] == pytest.approx(sel.design_energy_knm)
     row = next(m for m in data["methods"] if m["method"] == method)
@@ -119,7 +154,7 @@ def test_report_generated_for_every_method(tmp_path, method):
         assert not re.search(r"\d[eE][+-]\d", ln), ln
         assert not re.search(r"\d -( |\|)", ln), ln
     # assumptions in one table, each marked
-    assert "Table 14 – Assumed values" in md
+    assert "Table 23 – Assumed values" in md
     assert md.count("ASSUMED - to be confirmed") >= 5
 
 
@@ -227,11 +262,8 @@ def test_utilisation_never_rounds_onto_the_limit():
     assert fender_study._unit("-") == "" and fender_study._unit("t") == " t"
 
 
-def test_generic_report_states_the_failed_checks_and_the_solved_crossing(tmp_path):
-    out = tmp_path / "out"
-    assert fender_study.main(["--case", str(_case_file(tmp_path, "pianc2002")), "--out", str(out),
-                              "--template", str(EXAMPLE / "report_template.md"), "--stem", "r",
-                              "--allow-unresolved-citations"]) == 0
+def test_generic_report_states_the_failed_checks_and_the_solved_crossing(report_for):
+    out = report_for("pianc2002")
     md = (out / "r.md").read_text(encoding="utf-8")
     flat = " ".join(md.split())
     # summary: the energy and hull-pressure failures and the reaction margin of the base fender;
@@ -242,8 +274,8 @@ def test_generic_report_states_the_failed_checks_and_the_solved_crossing(tmp_pat
     # margins to three significant figures (5 / 1,600 = 0.3125 %; 60 / 1,600 = 3.75 %)
     assert "design reaction 1,595 kN against the 1,600 kN limit (met, margin 0.313 %)" in flat
     assert "design reaction 1,540 kN, margin 3.75 %, hull pressure 198 kPa, margin 1.00 %" in flat
-    # revision 6: the guide; the verdict change of revision 5 is in the revision notes
-    assert md.splitlines()[0] == "# Fender design guide (revision 6)"
+    # revision 7: the guide with the project basis; the verdict change of revision 5 is in the revision notes
+    assert md.splitlines()[0] == "# Fender design guide (revision 7)"
     assert "Universal workbook" not in md and "workbook" not in md.split("## Appendix C.")[0]
     assert "Revision 5 changes a verdict of revision 4" in flat
     # Table 4: the UFC base sits on the Cg step at the quarter point; both sides are given
@@ -262,14 +294,15 @@ def test_generic_report_states_the_failed_checks_and_the_solved_crossing(tmp_pat
     assert "is 122 % above the lowest" in flat and "Table 10 – Method sensitivity" in md
     # Section 7 groups: project and design, operational, method
     for h in ("### 7.2 Project and design sensitivities", "#### 7.2.2 Neighbouring fender sizes",
-              "### 7.3 Operational uncertainties", "### 7.4 Method sensitivity", "## 8. Insights from analyses",
+              "### 7.3 Operational uncertainties", "### 7.4 Method sensitivity", "## 8. Project basis",
+              "## 9. Inputs to fix with the client and the vendor", "## 10. Insights from analyses",
               "## Appendix A. Verification", "## 2. Governing bodies and codes"):
         assert h in md, h
-    assert md.index("## Appendix A. Verification") > md.index("## 10. Sources")
+    assert md.index("## Appendix A. Verification") > md.index("## 12. Sources")
     # the database by vendor (Table 6): 4,652 rows in 6 vendors; Trelleborg 1,920 + 32 + 113 = 2,065 rows
     assert "(4,652 rows, 6 vendors, 26 fender types)" in flat
     assert "| Trelleborg Marine and Infrastructure | 2,065 |" in md
-    # Section 4.6 records the conflict with both verdicts; Table 14 carries the choice
+    # Section 4.6 records the conflict with both verdicts; Table 23 carries the choice
     assert "1.081 at 10 % (not met) and 0.973 at 0 % (met); this build takes 10 %" in flat
     assert "| Pneumatic energy tolerance 0.10 |" in md
     assert "foam tolerances" not in md                  # foam 0.10 is the printed value, not assumed

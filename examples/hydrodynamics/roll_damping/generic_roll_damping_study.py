@@ -30,7 +30,7 @@ import csv
 import json
 import math
 import warnings
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 
 from digitalmodel.hydrodynamics import roll_damping_components as rc
@@ -107,32 +107,16 @@ def ship_case(p: dict, wiki_root=None):
     stiff = RHO * G * vol * gm
     wn = math.sqrt(stiff / (inertia + added))
     w = wn * p.get("w_factor", 1.0)
-    og = T - KG
-    amp = math.radians(p["amp"])
-    area = rc.ship_wetted_area(L, T, B, cb)
-    rf = rc.friction_radius(cb, area, L, og)
-    bf = rc.friction_damping_turbulent(RHO, NU, area, rf, amp, w)
-    strip = rc.eddy_damping_strip(st, RHO, og, amp, w, exclude_non_positive=True)
-    bbk = 0.0
-    if p["bk"] > 0:
-        bbk = p["bkl"] * rc.bilge_keel_damping_section(
-            RHO, B, T, p["sig_mid"], og, p["bk"], amp, w, p["Rb"])
-    flags = list(strip.flags)
-    if amp > rc.PAPER_EXAMPLE_AMPLITUDE:
-        flags.append(rc.FLAG_AMPLITUDE_ABOVE_PAPER_EXAMPLES)
-    sections = [
-        "eqs. 4-5, p. 918 (equivalent linearisation and component sum)",
-        "eqs. 8-10, pp. 919-920 (skin friction)",
-        "eqs. 18-34, pp. 920-923 (sectional eddy making and strip integration)",
-    ]
-    if p["bk"] > 0:
-        sections.append("eqs. 46-60, pp. 926-927 (bilge keel)")
-    citations = tuple(replace(rc.SOURCE_CITATION, section=s) for s in sections)
-    parts = rc.RollDampingComponents(bf, strip.damping, 0.0, 0.0, bbk, tuple(flags), citations)
-    rc.validate_citations(parts, wiki_root)
+    parts = rc.hull_roll_damping(
+        rho=RHO, nu=NU, length=L, beam=B, draft=T, kg=KG,
+        amplitude=math.radians(p["amp"]), omega=w, wave_damping=0.0,
+        block_coefficient=cb, midship_coefficient=p["sig_mid"], sections=st,
+        bilge_keel_breadth=p["bk"], bilge_keel_length=p["bkl"] if p["bk"] else 0.0,
+        bilge_radius=p["Rb"], exclude_non_positive=True, citation_root=wiki_root,
+    )
     return parts, parts.percent_critical(stiff, inertia, added), dict(
         GM=gm, wn=wn, Tn=2 * math.pi / wn, cb=cb, I=inertia, A=added, C=stiff, m=m,
-        eddy_excluded_length_share=strip.excluded_length_share,
+        eddy_excluded_length_share=parts.eddy_strip_zero_speed.excluded_length_share,
     )
 
 
@@ -247,10 +231,12 @@ def literature() -> dict:
         out["kim2015"].append(dict(
             amp=deg, eq35_pct=100 * eq35 / (2 * w * total_inertia),
             sectional_pct=100 * sect / (2 * w * total_inertia)))
-    B2, T2, I2, W2 = 0.30, 0.05, 0.364, 6.746
+    # Jung model length: Ju (2017), Table 7.2. Gu and Day (2015), §4.4,
+    # give the virtual inertia for the complete model.
+    L2, B2, T2, I2, W2 = 0.90, 0.30, 0.05, 0.364, 6.746
     for og in (0.0, -0.025):
         for deg in (10, 15):
-            b = rc.barge_eddy_damping(rho, 1.0, B2, T2, og, math.radians(deg), W2)
+            b = rc.barge_eddy_damping(rho, L2, B2, T2, og, math.radians(deg), W2)
             out["gu_day2015"].append(dict(OG=og, amp=deg, zeta_pct=100 * b / (2 * I2 * W2)))
     return out
 
@@ -262,8 +248,7 @@ def grade_benchmarks(lit: dict) -> list[dict]:
     total decay damping, which also holds the wave (radiation) and friction
     parts. The quantity is therefore ``partial_vs_measured_total``, which
     grades only an excess over the measurement. A verdict is given only where
-    the condition matches the test (amplitude and roll axis); other rows are
-    kept as a bracket with their deviation and ``graded`` False.
+    the damping reference is resolved at the modelled amplitude.
     """
     cases = {c.case_id: c for c in load_benchmark_cases()}
     basis = "calculated eddy part only; measured total decay damping"
@@ -276,13 +261,11 @@ def grade_benchmarks(lit: dict) -> list[dict]:
                              basis=basis, measured=meas, calculated=r[key], **v))
     meas_gd = cases["gu-day2015-rect-15deg"].damping_pct
     for r in lit["gu_day2015"]:
-        graded = r["amp"] == 15 and r["OG"] == 0.0  # release amplitude, axis at the waterline
-        v = verdict("partial_vs_measured_total", r["zeta_pct"], meas_gd)
-        if not graded:
-            v["colour"] = "bracket"
         rows.append(dict(case=f"Gu and Day 2015 rectangle B/T 6, {r['amp']} deg, OG {r['OG']} m",
-                         method="eq. 35 sharp corner", graded=graded, basis=basis, measured=meas_gd,
-                         calculated=r["zeta_pct"], **v))
+                         method="eq. 35 sharp corner", graded=False, colour="not graded",
+                         basis=basis, measured=meas_gd, calculated=r["zeta_pct"],
+                         reason="15 deg was the release angle; the measured damping is a "
+                                "decay fit across successive swings."))
     return rows
 
 

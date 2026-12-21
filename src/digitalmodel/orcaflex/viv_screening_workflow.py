@@ -33,11 +33,14 @@ from typing import Any
 
 import pandas as pd
 
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.orcaflex.viv_screening import (
-    CF_RESPONSE_VR_RANGE,
+    CF_LOCK_IN_VR_LOW_MASS_RATIO,
+    DECLARED_BEAM_INPUTS,
+    DECLARED_SCREENING_INPUTS,
     BeamProperties,
     VIVScreeningInput,
-    estimate_response_amplitude,
+    round_positive,
     viv_screening,
 )
 
@@ -52,9 +55,26 @@ M_EXP = 3.0
 # The public standards cited by the pure calc; surfaced as a provenance-liftable
 # `citations` sidecar and retained verbatim in results.json (redistribution-free).
 CITATIONS = [
+    {"code_id": "DNV-RP-C205", "publisher": "DNV", "revision": "2010-10", "section": "9.1.7-9.1.8"},
     {"code_id": "DNV-RP-C205", "publisher": "DNV", "revision": "2019", "section": "9"},
     {"code_id": "DNV-RP-F105", "publisher": "DNV", "revision": "2017", "section": "4-5"},
 ]
+
+
+def screening_response(res) -> tuple[float | None, float | None]:
+    """Largest A/D over the checked modes and its fatigue proxy.
+
+    Shared with the publication replay, so both use the same unrounded Vr.
+    A stability failure has no established vibration response or proxy. Nor has a case
+    with a mode in the lock-in band but outside the range of the response curve.
+    """
+    if res.disposition == "unstable":
+        return None, None
+    if any(check["a_d_ratio"] is None for check in res.details):
+        return None, None
+    a_d = max(check["a_d_ratio"] for check in res.details)
+    frequency = res.details[0]["vortex_shedding_freq_Hz"]
+    return a_d, None if frequency is None else round_positive(frequency * (a_d ** M_EXP), 6)
 
 
 class VIVParametricScreeningWorkflow:
@@ -62,23 +82,20 @@ class VIVParametricScreeningWorkflow:
 
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         params = cfg.get("viv_parametric_screening", {}) or {}
-        vin = VIVScreeningInput(**(params.get("input") or {}))
-        if vin.lock_in_vr_range != CF_RESPONSE_VR_RANGE:
+        refuse_unknown_keys("viv_parametric_screening", params, ("input", "beam", "n_modes"))
+        _require_declared(params)
+        vin = VIVScreeningInput(**params["input"])
+        if vin.lock_in_vr_range != CF_LOCK_IN_VR_LOW_MASS_RATIO:
             raise ValueError(
-                f"lock_in_vr_range must be {CF_RESPONSE_VR_RANGE} for the cross-flow response model"
+                f"lock_in_vr_range must be {CF_LOCK_IN_VR_LOW_MASS_RATIO}, the DNV-RP-C205 "
+                "(2010) Sec. 9.1.7 band for risers and pipelines"
             )
-        beam = BeamProperties(**(params.get("beam") or {}))
+        beam = BeamProperties(**params["beam"])
         n_modes = params.get("n_modes", 10)
 
         res = viv_screening(vin, beam, n_modes=n_modes)
 
-        # Critical mode drives A/D; fall back to mode 1 when screening passes (no lock-in).
-        crit_idx = (res.critical_mode or 1) - 1
-        crit = res.details[crit_idx]
-        a_d = estimate_response_amplitude(
-            crit["reduced_velocity"], vin.outer_diameter, vin.stability_parameter
-        )
-        fatigue_proxy = round(crit["vortex_shedding_freq_Hz"] * (a_d ** M_EXP), 6)
+        a_d, fatigue_proxy = screening_response(res)
 
         out_dir = _result_dir(cfg)
         # timestamp=None => no generated_at => byte-stable results.json (golden).
@@ -89,7 +106,8 @@ class VIVParametricScreeningWorkflow:
         cfg[cfg["basename"]] = {
             "standard": STANDARD,
             "screening_pass": res.screening_pass,
-            "lock_in": not res.screening_pass,
+            "lock_in": any(r["cross_flow_lock_in"] or r["in_line_lock_in"] for r in res.details),
+            "disposition": res.disposition,
             "critical_mode": res.critical_mode,
             "critical_vr": res.critical_vr,
             "a_d_ratio": a_d,
@@ -100,12 +118,26 @@ class VIVParametricScreeningWorkflow:
         return cfg
 
 
+def _require_declared(params: dict[str, Any]) -> None:
+    """Reject illustrative model defaults standing in for case data (#3283 V09)."""
+    missing = []
+    for block, names in (("input", DECLARED_SCREENING_INPUTS), ("beam", DECLARED_BEAM_INPUTS)):
+        values = params.get(block) or {}
+        if not isinstance(values, dict):
+            raise ValueError(f"viv_parametric_screening {block} must be a mapping")
+        missing += [f"{block}.{name}" for name in names if values.get(name) is None]
+    if missing:
+        raise ValueError(
+            "viv_parametric_screening requires declared physical inputs: " + ", ".join(missing)
+        )
+
+
 def _screening_payload(
     vin: VIVScreeningInput,
     beam: BeamProperties,
     res,
-    a_d: float,
-    fatigue_proxy: float,
+    a_d: float | None,
+    fatigue_proxy: float | None,
     n_modes: int,
     timestamp: str | None,
 ) -> dict[str, Any]:
@@ -122,7 +154,8 @@ def _screening_payload(
         },
         "screening": {
             "screening_pass": res.screening_pass,
-            "lock_in": not res.screening_pass,
+            "lock_in": any(r["cross_flow_lock_in"] or r["in_line_lock_in"] for r in res.details),
+            "disposition": res.disposition,
             "critical_mode": res.critical_mode,
             "critical_vr": res.critical_vr,
             "a_d_ratio": a_d,
@@ -133,15 +166,16 @@ def _screening_payload(
             "outer_diameter": round(vin.outer_diameter, 4),
             "current_speed": round(vin.current_speed, 4),
             "reynolds_number": round(vin.reynolds_number, 0),
-            "strouhal_number": round(vin.st, 3),
-            "vortex_shedding_freq_Hz": round(vin.vortex_shedding_frequency, 4),
+            **vin.shedding_details,
         },
         "beam": {
             "length": round(beam.length, 4),
             "outer_diameter": round(beam.outer_diameter, 4),
             "inner_diameter": round(beam.inner_diameter, 4),
             "mass_per_length": round(beam.mass_per_length, 4),
-            "natural_frequency_1_Hz": round(beam.natural_frequency(1), 4),
+            "natural_frequency_1_Hz": (
+                None if res.disposition == "unstable" else round(beam.natural_frequency(1), 4)
+            ),
         },
         "modes": res.details,
         "citations": CITATIONS,
@@ -155,8 +189,8 @@ def write_viv_outputs(
     vin: VIVScreeningInput,
     beam: BeamProperties,
     res,
-    a_d: float,
-    fatigue_proxy: float,
+    a_d: float | None,
+    fatigue_proxy: float | None,
     out_dir: str | Path,
     timestamp: str | None = None,
 ) -> dict[str, Path]:
@@ -178,6 +212,9 @@ def write_viv_outputs(
 
     csv_path = out_dir / "cases.csv"
     df = pd.DataFrame(res.details)
+    if not res.details:
+        # An instability disposition checks no modes. Retain a readable table.
+        df = pd.DataFrame(columns=["mode", "natural_freq_Hz", "reduced_velocity", "a_d_ratio"])
     df.to_csv(csv_path, index=False)
 
     return {"results_json": json_path, "cases_csv": csv_path}

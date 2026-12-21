@@ -1,0 +1,31 @@
+Pressure vessel design basis (synthetic, illustrative inputs)
+
+Inputs
+  inner diameter            1500.0 mm
+  design pressure           10.00 MPa
+  allowable stress (assumed) 138.0 MPa
+  joint efficiency (assumed) 1.00
+  corrosion allowance       3.0 mm
+  chosen shell wall         60.0 mm
+
+Results
+  shell t required          56.818 mm
+  shell t with allowance    59.818 mm
+  shell wall adequate       True
+  2:1 head t required       54.745 mm
+  2:1 head t with allowance 57.745 mm
+  head wall adequate        True
+  MAWP of chosen wall       10.0306 MPa
+  hydrotest pressure        13.00 MPa
+
+Nozzle reinforcement (simplified area replacement, no pad)
+  N1_6in: OD 168.3 mm, wall 10.97 mm
+    area required   8315.9 mm2
+    area available  414.4 mm2
+    adequate        False
+    pad thickness needed  54.0 mm (deficit / bore)
+  N2_16in: OD 406.4 mm, wall 21.40 mm
+    area required   20659.1 mm2
+    area available  1047.1 mm2
+    adequate        False
+    pad thickness needed  53.9 mm (deficit / bore)

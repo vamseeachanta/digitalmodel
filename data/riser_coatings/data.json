@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "database": "riser_coatings",
+  "units": {
+    "thickness_m": "m",
+    "density_kg_m3": "kg/m3",
+    "thermal_conductivity_w_m_k": "W/(m*K)",
+    "drag_coefficient": "1",
+    "added_mass_coefficient": "1"
+  },
+  "records": []
+}

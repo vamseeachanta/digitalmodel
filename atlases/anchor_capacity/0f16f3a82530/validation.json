@@ -1,0 +1,164 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.028704530386740375,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 12,
+  "worst_samples": [
+    {
+      "point": {
+        "diameter_m": 5.0,
+        "length_m": 17.5,
+        "su_kpa": 60.0
+      },
+      "predicted": 20711.47735635651,
+      "actual": 21323.560136240718,
+      "rel_error": 0.028704530386740375,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 2.75,
+        "length_m": 20.0,
+        "su_kpa": 60.0
+      },
+      "predicted": 10184.65068385641,
+      "actual": 9946.085991724434,
+      "rel_error": 0.023985786200769913,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 5.75,
+        "length_m": 20.0,
+        "su_kpa": 60.0
+      },
+      "predicted": 27476.582976596776,
+      "actual": 28112.345511107414,
+      "rel_error": 0.022615065479308513,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 4.25,
+        "length_m": 20.0,
+        "su_kpa": 60.0
+      },
+      "predicted": 18313.521675019998,
+      "actual": 18074.956982888023,
+      "rel_error": 0.013198631253055239,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 7.25,
+        "length_m": 20.0,
+        "su_kpa": 60.0
+      },
+      "predicted": 35824.63660401602,
+      "actual": 35824.636604016014,
+      "rel_error": 2.0309927200678922e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 5.0,
+        "length_m": 20.0,
+        "su_kpa": 50.0
+      },
+      "predicted": 19045.905462388124,
+      "actual": 19045.90546238812,
+      "rel_error": 1.9101107134423188e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 5.0,
+        "length_m": 22.5,
+        "su_kpa": 60.0
+      },
+      "predicted": 24386.61297349077,
+      "actual": 24386.612973490766,
+      "rel_error": 1.4917933913357887e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 5.0,
+        "length_m": 12.5,
+        "su_kpa": 60.0
+      },
+      "predicted": 15529.319743295233,
+      "actual": 15529.319743295235,
+      "rel_error": 1.171325874934865e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 5.0,
+        "length_m": 27.5,
+        "su_kpa": 60.0
+      },
+      "predicted": 27449.665810740815,
+      "actual": 27449.665810740815,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 5.0,
+        "length_m": 20.0,
+        "su_kpa": 30.0
+      },
+      "predicted": 11427.543277432873,
+      "actual": 11427.543277432873,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 5.0,
+        "length_m": 20.0,
+        "su_kpa": 70.0
+      },
+      "predicted": 26664.26764734337,
+      "actual": 26664.26764734337,
+      "rel_error": 0.0,
+      "in_range": true
+    },
+    {
+      "point": {
+        "diameter_m": 5.0,
+        "length_m": 20.0,
+        "su_kpa": 90.0
+      },
+      "predicted": 34282.62983229862,
+      "actual": 34282.62983229862,
+      "rel_error": 0.0,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "diameter_m": [
+        0.023985786200769913,
+        0.013198631253055239,
+        0.022615065479308513,
+        2.0309927200678922e-16
+      ],
+      "length_m": [
+        1.171325874934865e-16,
+        0.028704530386740375,
+        1.4917933913357887e-16,
+        0.0
+      ],
+      "su_kpa": [
+        0.0,
+        1.9101107134423188e-16,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "densification_log": []
+}

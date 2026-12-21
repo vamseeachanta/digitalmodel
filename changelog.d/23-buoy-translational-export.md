@@ -1,0 +1,1 @@
+- Extracted the duplicated translational coefficient export (DragArea, DragForceCoefficient, AddedMassCoefficient) of the DNV-RP-H103 circular and rectangular 6D buoy classes into `buoy_export.update_translational_coefficients`; output unchanged (#23).

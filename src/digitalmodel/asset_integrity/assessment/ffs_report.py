@@ -35,6 +35,8 @@ import numpy as np
 import pandas as pd
 
 from digitalmodel.asset_integrity.applicability import Applicability
+from digitalmodel.common.limits import within_limit
+from .ffs_decision import ASSET_CLASSES, Verdict, action_for
 
 _VERDICT_COLORS = {
     "ACCEPT": "#2e7d32",  # green
@@ -48,6 +50,27 @@ _VERDICT_COLORS = {
     "FAIL_LEVEL_2": "#c62828",
 }
 _DEFAULT_COLOR = "#757575"
+
+
+def _fixed_beside(value: float, digits: int, limit: float, failing: bool) -> str:
+    """``value`` to ``digits`` decimals; beside a fail it gains digits until it no
+    longer reads as ``limit`` (#5438). A NaN reads "Not evaluated"."""
+    if value is None or not math.isfinite(value):
+        return "Not evaluated"
+    text = f"{value:.{digits}f}"
+    if not failing or value == limit or float(text) != round(limit, digits):
+        return text
+    for n in range(digits + 1, 13):
+        text = f"{value:.{n}f}"
+        if float(text) != limit:
+            return text
+    return repr(float(value))
+
+
+def _rsf_text(rsf: float, rsf_a: float) -> str:
+    """RSF to four decimals; a failing RSF never reads as its RSFa (#5438)."""
+    failing = math.isfinite(rsf_a) and not within_limit(rsf_a, rsf)
+    return _fixed_beside(rsf, 4, rsf_a, failing)
 
 
 def _life_text(life: Optional[float], rate: Optional[float], *, summary: bool = False) -> str:
@@ -79,8 +102,160 @@ _CSS = (
 )
 
 
+def _check_action(decision: Mapping[str, Any]) -> None:
+    """Reject an ``action`` that is not the class wording of ``verdict``."""
+    action = decision.get("action")
+    if action is None:
+        return
+    verdict = decision.get("verdict")
+    try:
+        shared = Verdict(verdict)
+    except ValueError:
+        raise ValueError(
+            f"Decision verdict {verdict!r} is not a recognised verdict; the "
+            f"supplied action {action!r} cannot be validated."
+        ) from None
+    asset_class = decision.get("asset_class")
+    if asset_class:
+        expected = {action_for(shared, asset_class)}
+    else:
+        expected = {policy.actions[shared] for policy in ASSET_CLASSES.values()}
+        expected.add(str(verdict))
+    if str(action) not in expected:
+        raise ValueError(
+            f"Decision action {action!r} conflicts with verdict {verdict!r}; "
+            f"expected one of {sorted(expected)}."
+        )
+
+
+def _combined_applicability(
+    supplied: Optional[Applicability], embedded: Any,
+) -> Optional[Applicability]:
+    """Union of the supplied record and the one embedded in the decision.
+
+    A raised record stays raised even without flags or notes: ``ok`` is the
+    conjunction of the inputs and every flag is kept whether or not it has a
+    note (#3279 A24).
+    """
+    records = [supplied]
+    if isinstance(embedded, Applicability):
+        records.append(embedded)
+    elif isinstance(embedded, Mapping):
+        records.append(Applicability(
+            ok=bool(embedded.get("ok", True)),
+            flags=list(embedded.get("flags", []) or []),
+            notes=list(embedded.get("notes", []) or []),
+        ))
+    present = [r for r in records if r is not None]
+    if not present:
+        return None
+    flags: list = []
+    notes: list = []
+    for record in present:
+        record_flags = list(record.flags)
+        if not record.ok and not record_flags:
+            record_flags = ["applicability.not_ok"]
+        record_notes = list(record.notes)
+        for index, flag in enumerate(record_flags):
+            if flag in flags:
+                continue
+            flags.append(flag)
+            notes.append(str(record_notes[index]) if index < len(record_notes)
+                         else f"{flag} raised (no note supplied).")
+    return Applicability(ok=not flags, flags=flags, notes=notes)
+
+
 class FFSReport:
     """Generate an HTML FFS assessment report."""
+
+    @staticmethod
+    def generate_campaign_html(campaign: Mapping[str, Any]) -> str:
+        """Render the field list, ranked as-found plan and conditional repairs."""
+        def table(headers, rows):
+            headings = "".join(f'<th scope="col">{name}</th>' for name in headers)
+            body = []
+            for row in rows:
+                cells = "".join(
+                    f'<td data-label="{label}">{html.escape(str(value))}</td>'
+                    for label, value in zip(headers, row, strict=True)
+                )
+                body.append(f"<tr>{cells}</tr>")
+            return (f'<div class="register"><table><thead><tr>{headings}</tr></thead>'
+                    f'<tbody>{"".join(body)}</tbody></table></div>')
+
+        name = html.escape(str(campaign["campaign_id"]))
+        parts = [
+            '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">',
+            '<meta name="viewport" content="width=device-width, initial-scale=1">',
+            f"<title>FFS inspection campaign — {name}</title>{_CSS}",
+            "<style>body{max-width:82rem;margin:1.5rem auto;padding:0 1rem;line-height:1.4}"
+            ".register{overflow-x:auto}.register td:first-child{font-weight:bold}"
+            "@media screen and (max-width:48rem){.register thead{position:absolute;clip-path:inset(100%)}"
+            ".register tr{display:block;margin-bottom:1rem}.register td{display:grid;"
+            "grid-template-columns:44% 56%;overflow-wrap:anywhere}.register td:before{"
+            "content:attr(data-label);font-family:Arial,sans-serif;font-weight:bold}}"
+            "</style></head><body>",
+            f"<h1>FFS inspection campaign — {name}</h1>",
+        ]
+        if campaign.get("synthetic_data", False):
+            parts.append("<p>All components and readings are synthetic and illustrate the workflow only.</p>")
+        parts.extend([
+            "<h2>Field measurement sufficiency</h2>",
+            "<p>GML indicates general metal loss and LML indicates local metal loss. "
+            "Resolve TAKE_MORE on site. Send ESCALATE to engineering. "
+            "A passing strength screen alone cannot close either action.</p>",
+        ])
+        field = []
+        for item in campaign["sufficiency"]:
+            actions = []
+            for action in item["actions"]:
+                count = f" (×{action['count']})" if action["count"] else ""
+                label = action["action"].replace("_", " ").capitalize()
+                actions.append(f"{label}{count} — {action['location']}")
+            field.append((
+                item["component_id"], item["assessment_type"], item["metrics"]["n_readings"],
+                item["status"], item["verdict"], " • ".join(actions) or "None",
+            ))
+        parts.append(table(("Component", "Loss", "Readings", "Field status", "Verdict",
+                            "Action and location"), field))
+        parts.extend([
+            "<h2>RBI rank register and next inspection</h2>",
+            "<p>Qualitative API RP 580 screening ranks probability of failure (PoF) × "
+            "consequence of failure (CoF), then shortest remaining life. "
+            "The RBI estimate is the shortest of half-life, the campaign cap and the risk-band cap. "
+            "<strong>Zero means act now.</strong> Resolve outstanding field and "
+            "engineering actions before using any positive estimate. "
+            "The Action column flags work due now independently of risk rank.</p>",
+        ])
+        rows = []
+        for row in campaign["rbi_rank_register"]:
+            inputs = row["inputs"]
+            life = inputs["remaining_life_yr"]
+            rows.append((
+                row["rank"], row["component_id"],
+                "Act now" if row["next_inspection_interval_yr"] == 0 else "Planned",
+                row["pof_category"], row["cof_class"],
+                row["risk_score"], row["risk_band"], f"{inputs['current_mm']:.3f}",
+                f"{inputs['required_mm']:.3f}", f"{inputs['rsf']:.4f}",
+                "Zero rate" if life is None else f"{life:g}",
+                f"{row['recommended_interval_yr']:g}", f"{row['next_inspection_interval_yr']:g}",
+                row["next_inspection_basis"],
+            ))
+        parts.append(table((
+            "Rank", "Component", "Action", "PoF", "CoF", "Score", "Band", "Min (mm)", "Required (mm)",
+            "RSF", "Life (yr)", "RBI estimate (yr)", "Next inspection (yr)", "Basis",
+        ), rows))
+        repairs = campaign["repair_recommendations"]
+        if repairs:
+            parts.append("<h2>Repair candidates</h2><p>Intervals below apply only after "
+                         "an engineered repair. They cannot extend the as-found intervals above. "
+                         "Candidate letters are local screening labels.</p>")
+            for key, recommendation in repairs.items():
+                parts.append(FFSReport._section_repair_recommendation(recommendation, key))
+        parts.append('<p class="disclaimer">Screening only. The risk bands, caps and repair '
+                     'filters are practice assumptions. Engineering review is required '
+                     'before any operating decision.</p></body></html>')
+        return "\n".join(parts) + "\n"
 
     @staticmethod
     def generate_screening_html(component_id, title, decision, sections, limitations):
@@ -113,7 +288,9 @@ class FFSReport:
 
         Args:
             grid_df: Parsed wall-thickness grid (inches).
-            decision: Result dict from :meth:`FFSDecision.decide`.
+            decision: Result dict from :meth:`FFSDecision.decide`.  The
+                coordinator adds ``required_actions`` and ``routing_basis``;
+                when present they are shown directly under the summary.
             component_id: Asset / tag identifier.
             nominal_od_in: Nominal outside diameter (inches).
             nominal_wt_in: Nominal wall thickness (inches).
@@ -129,19 +306,31 @@ class FFSReport:
             repair_recommendation: optional composite-repair screening payload
                 for REPAIR verdicts.
             applicability: validity record from the strength methods; raised
-                flags are listed in the report footer (#1094).
+                flags are listed in the report footer (#1094).  Flags embedded
+                in ``decision["applicability"]`` are always included, and any
+                raised flag withholds the Level 2 ACCEPT badge (#3279 A24).
 
         Returns:
             Complete HTML document as a string.
+
+        Raises:
+            ValueError: if ``decision["action"]`` is not the asset-class
+                wording of ``decision["verdict"]`` (#3279 A23).
         """
         today = assessment_date or datetime.utcnow().strftime("%Y-%m-%d")
         nominal_id = (
             nominal_id_in if nominal_id_in else nominal_od_in - 2.0 * nominal_wt_in
         )
 
-        verdict = decision.get("verdict", "UNKNOWN")
-        # asset-class wording for the report (#2205); falls back to the verdict
+        # A missing verdict reads "not evaluated", never "UNKNOWN" (#5438).
+        verdict = decision.get("verdict") or "NOT_EVALUATED"
+        # asset-class wording for the report (#2205); falls back to the verdict.
+        # A supplied action must be the wording of the verdict, never a relabel.
+        _check_action(decision)
         verdict_label = str(decision.get("action") or verdict)
+        if verdict_label == "NOT_EVALUATED":
+            verdict_label = "NOT EVALUATED"
+        applicability = _combined_applicability(applicability, decision.get("applicability"))
         rsf = decision.get("rsf", float("nan"))
         rsf_a = decision.get("rsf_a", float("nan"))
         rsf = float("nan") if rsf is None else rsf
@@ -168,6 +357,19 @@ class FFSReport:
         # valid cells (mean-of-column-means is biased under unequal NaNs, #1094).
         t_mm = float(grid_df.min(skipna=True).min())
         t_am = float(np.nanmean(grid_df.to_numpy(dtype=float)))
+
+        # A favourable verdict cannot stand beside a raised validity record;
+        # decide() never pairs them, so the badge is withheld (#3279 A24).
+        if (verdict in (Verdict.ACCEPT.value, Verdict.MONITOR.value)
+                and applicability is not None and not applicability.ok):
+            criterion = (
+                f"Decision verdict {verdict_label} withheld: applicability "
+                f"flag(s) [{', '.join(applicability.flags)}] raised; a fitness "
+                "verdict is not established; engineering review required."
+                + (f" {criterion}" if criterion else "")
+            )
+            verdict = "NOT_EVALUATED"
+            verdict_label = "NOT EVALUATED"
 
         verdict_color = _VERDICT_COLORS.get(verdict, _DEFAULT_COLOR)
 
@@ -198,8 +400,13 @@ class FFSReport:
                 smys_psi,
                 corrosion_rate_in_per_yr,
             ),
-            FFSReport._section_level1(t_mm, t_min_in, design_code),
-            FFSReport._section_level2(rsf, rsf_a, t_am, t_mm, decision),
+            FFSReport._section_level1(
+                t_mm, t_min_in, design_code,
+                level1_verdict=decision.get("level1_verdict"),
+            ),
+            FFSReport._section_level2(
+                rsf, rsf_a, t_am, t_mm, decision, applicability=applicability,
+            ),
             FFSReport._section_remaining_life(
                 t_mm, t_min_in, remaining_life, corrosion_rate_in_per_yr
             ),
@@ -222,7 +429,36 @@ class FFSReport:
             heatmap_section = FFSReport._section_heatmap(plotly_heatmap_json)
             sections.insert(2, heatmap_section)
 
+        # Last insert, so the open actions sit directly under the summary.
+        required_actions = decision.get("required_actions")
+        routing_basis = decision.get("routing_basis")
+        if required_actions or routing_basis:
+            sections.insert(
+                2, FFSReport._section_actions(required_actions, routing_basis)
+            )
+
         return "\n".join(sections)
+
+    @staticmethod
+    def _section_actions(
+        required_actions: Optional[list],
+        routing_basis: Optional[Mapping[str, Any]],
+    ) -> str:
+        """Render open actions and the API 579-1 Part chosen, with its reason."""
+        parts = ["<div class='section' id='required-actions'>"]
+        if required_actions:
+            items = "".join(
+                f"<li><strong>{html.escape(str(a['description']))}</strong></li>"
+                for a in required_actions
+            )
+            parts.append(f"<h2>Required Actions</h2><ul>{items}</ul>")
+        if routing_basis:
+            text = f"{routing_basis['part']}: {routing_basis['reason']}"
+            if routing_basis.get("reference"):
+                text += f" Reference: {routing_basis['reference']}."
+            parts.append(f"<h3>Assessment routing</h3><p>{html.escape(text)}</p>")
+        parts.append("</div>")
+        return "\n".join(parts)
 
     @staticmethod
     def _section_sufficiency(result: object) -> str:
@@ -276,8 +512,11 @@ class FFSReport:
         )
 
     @staticmethod
-    def _section_repair_recommendation(recommendation: Mapping[str, Any]) -> str:
+    def _section_repair_recommendation(
+        recommendation: Mapping[str, Any], component_id: str = "",
+    ) -> str:
         """Render composite-repair class screening for REPAIR verdict reports."""
+        prefix = f"{html.escape(component_id)} — " if component_id else ""
         candidates = recommendation.get("candidate_classes", []) or []
         candidate_text = ", ".join(str(c) for c in candidates) or "none"
         excluded = recommendation.get("excluded", {}) or {}
@@ -301,7 +540,7 @@ class FFSReport:
         iso_type = html.escape(str(recommendation.get("iso_defect_type", "")))
         return (
             "<div class='section'>\n"
-            "<h2>Composite Repair Recommendation</h2>\n"
+            f"<h2>{prefix}Composite Repair Recommendation</h2>\n"
             f"<p><strong>{summary}</strong></p>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value</th></tr>\n"
@@ -352,7 +591,7 @@ class FFSReport:
                 "<h3>Applicability flags raised</h3>"
                 "<p>The defect lies outside the calibrated range of the "
                 "strength method(s) below; the numeric results are reported "
-                "for reference only and the verdict is ESCALATE.</p>"
+                "for reference only and no acceptance is issued.</p>"
                 f"<ul>{items}</ul></div>\n"
             )
         return (
@@ -383,7 +622,7 @@ class FFSReport:
     ) -> str:
         label = verdict_label or verdict
         rl_str = _life_text(remaining_life, corrosion_rate_in_per_yr, summary=True)
-        rsf_str = f"{rsf:.4f}" if math.isfinite(rsf) else "N/A"
+        rsf_str = _rsf_text(rsf, rsf_a)
         rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
         return (
             "<div class='section'>\n"
@@ -446,21 +685,31 @@ class FFSReport:
         )
 
     @staticmethod
-    def _section_level1(t_mm: float, t_min: float, code: str) -> str:
+    def _section_level1(
+        t_mm: float, t_min: float, code: str, *, level1_verdict: Optional[str] = None,
+    ) -> str:
         margin = t_mm - t_min
-        verdict = "ACCEPT" if t_mm >= t_min else "FAIL"
-        color = _VERDICT_COLORS.get(
-            "ACCEPT" if t_mm >= t_min else "REPAIR", _DEFAULT_COLOR
-        )
+        wall_fails = not within_limit(t_min, t_mm)
+        t_mm_str = _fixed_beside(t_mm, 4, t_min, wall_fails)
+        margin_str = _fixed_beside(margin, 4, 0.0, wall_fails)
+        # The decision's Level 1 verdict (FCA, pitting ligament screen) governs
+        # when supplied; the raw wall comparison cannot override it, and an
+        # absent verdict is not evaluated, never an ACCEPT (#3279 A24).
+        if level1_verdict is None:
+            verdict, color = "NOT EVALUATED", _DEFAULT_COLOR
+        else:
+            passed = within_limit(t_min, t_mm) and level1_verdict == "ACCEPT"
+            verdict = "ACCEPT" if passed else "FAIL"
+            color = _VERDICT_COLORS.get("ACCEPT" if passed else "REPAIR", _DEFAULT_COLOR)
         return (
             "<div class='section'>\n"
             "<h2>3. Level 1 Assessment (API 579 Part 4/5 §4.3 / §5.3)</h2>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value (inch)</th><th>Status</th></tr>\n"
-            f"<tr><td>Minimum Measured Thickness (t_mm)</td><td>{t_mm:.4f}</td><td>—</td></tr>\n"
+            f"<tr><td>Minimum Measured Thickness (t_mm)</td><td>{t_mm_str}</td><td>—</td></tr>\n"
             f"<tr><td>Required Minimum Thickness (t_min) [{html.escape(code)}]</td>"
             f"<td>{t_min:.4f}</td><td>—</td></tr>\n"
-            f"<tr><td>Margin (t_mm &#8722; t_min)</td><td>{margin:.4f}</td>"
+            f"<tr><td>Margin (t_mm &#8722; t_min)</td><td>{margin_str}</td>"
             f"<td style='color:{color}'><strong>{html.escape(verdict)}</strong></td></tr>\n"
             "</table>\n"
             "</div>\n"
@@ -473,18 +722,26 @@ class FFSReport:
         t_am: float,
         t_mm: float,
         decision: dict,
+        *,
+        applicability: Optional[Applicability] = None,
     ) -> str:
-        rsf_str = f"{rsf:.4f}" if math.isfinite(rsf) else "N/A"
+        rsf_str = _rsf_text(rsf, rsf_a)
         rsfa_str = f"{rsf_a:.2f}" if math.isfinite(rsf_a) else "Not evaluated"
-        verdict = (("ACCEPT" if rsf >= rsf_a else "FAIL")
+        verdict = (("ACCEPT" if within_limit(rsf_a, rsf) else "FAIL")
                    if math.isfinite(rsf) and math.isfinite(rsf_a) else "NOT_EVALUATED")
+        # An ACCEPT badge needs a qualified method and an accepting Level 2
+        # verdict; a raised flag or other Level 2 outcome withholds it (#3279 A24).
+        if verdict == "ACCEPT" and (
+                (applicability is not None and not applicability.ok)
+                or decision.get("level2_verdict") != "ACCEPT"):
+            verdict = "NOT_EVALUATED"
         color = _DEFAULT_COLOR if verdict == "NOT_EVALUATED" else _VERDICT_COLORS.get(
-            "ACCEPT" if rsf >= rsf_a else "REPAIR", _DEFAULT_COLOR
+            "ACCEPT" if verdict == "ACCEPT" else "REPAIR", _DEFAULT_COLOR
         )
         folias = decision.get("folias_factor")
         folias_str = (f"{folias:.4f}" if folias is not None and math.isfinite(folias)
                       else "Not evaluated")
-        l2_verdict = decision.get("level2_verdict", "Not evaluated")
+        l2_verdict = str(decision.get("level2_verdict") or "Not evaluated")
         return (
             "<div class='section'>\n"
             "<h2>4. Level 2 Assessment (API 579 Part 4/5 §4.4 / §5.4)</h2>\n"
@@ -512,13 +769,14 @@ class FFSReport:
         corr_rate: Optional[float],
     ) -> str:
         rl_str = _life_text(remaining_life, corr_rate)
+        t_mm_str = _fixed_beside(t_mm, 4, t_min, not within_limit(t_min, t_mm))
         rate_str = f"{corr_rate:.4f} in/yr" if corr_rate is not None else "Not provided"
         return (
             "<div class='section'>\n"
             "<h2>5. Remaining Life Projection</h2>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value</th></tr>\n"
-            f"<tr><td>Current Minimum Thickness (t_mm)</td><td>{t_mm:.4f} inch</td></tr>\n"
+            f"<tr><td>Current Minimum Thickness (t_mm)</td><td>{t_mm_str} inch</td></tr>\n"
             f"<tr><td>Acceptance Threshold (t_min)</td><td>{t_min:.4f} inch</td></tr>\n"
             f"<tr><td>Corrosion Rate</td><td>{rate_str}</td></tr>\n"
             f"<tr><td>Estimated Remaining Life</td><td><strong>{rl_str}</strong></td></tr>\n"

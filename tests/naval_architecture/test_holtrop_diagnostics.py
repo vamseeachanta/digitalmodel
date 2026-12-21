@@ -1,9 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Fixture qualification and component accounting; no empirical accuracy claim."""
+"""Component accounting and the comparison record of the published example."""
 
-import math
-from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -19,138 +17,39 @@ FIXTURE = (
 
 @pytest.fixture
 def fixture():
-    return yaml.safe_load(FIXTURE.read_text())
+    return yaml.safe_load(FIXTURE.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize(
-    "case_id, fn, expected_ct",
-    [
-        ("series60_cb060", None, 0.002661940280),
-        ("tanker_cb080", None, 0.002657135454),
-        ("series60_cb060", 0.20, 0.002499295008),
-        ("tanker_cb080", 0.20, 0.003179959431),
-    ],
-)
-def test_hull_ct_arithmetic(fixture, case_id, fn, expected_ct):
-    """Independent Decimal substitution of the implemented equations.
+def test_every_fixture_row_is_sourced_and_enabled(fixture):
+    """Only the 1982 example remains; rows without a source are not kept."""
+    assert [row["id"] for row in fixture["test_cases"]] == [
+        "holtrop_mennen_1982_example"
+    ]
+    assert fixture["test_cases"][0]["use_as_test"] is True
+    assert "pp. 166-170" in fixture["references"][0]
 
-    The derivation and intermediate terms are recorded in the reference
-    qualification document. CT = CF*(1+k1) + CW + CA; optional terms are zero.
-    Expected CT is rounded to 12 decimal places, so half a final decimal
-    (5e-13 absolute, no relative allowance) is the rounding bound. These
-    literals test arithmetic, not agreement with a published worked hull.
-    """
-    case = next(row for row in fixture["test_cases"] if row["id"] == case_id)
-    assert case["use_as_test"], "arithmetic regression requires its input row"
-    speed = None
-    if fn is not None:
-        speed = fn * math.sqrt(fixture["constants"]["g"] * case["inputs"]["lwl"])
-    assert diagnostics.diagnose(case, speed)["ct"] == pytest.approx(
-        expected_ct, rel=0, abs=5e-13
+
+def test_comparison_reports_paper_code_and_difference(fixture):
+    case = fixture["test_cases"][0]
+    rows = {row["quantity"]: row for row in diagnostics.compare_published(case)}
+    assert set(rows) == set(case["outputs"])
+    total = rows["rtotal_kn"]
+    assert total["paper"] == 1793.26
+    assert total["difference_pct"] == pytest.approx(
+        100 * (total["code"] - 1793.26) / 1793.26
     )
+    assert rows["rtr_kn"]["difference_pct"] is None  # printed value is zero
 
 
-def test_every_enabled_row_and_output_is_reported(fixture):
-    """All legacy outputs need a disposition, including the form-factor band."""
-    report = diagnostics.assess_fixture(fixture)
-    enabled = {row["id"]: row for row in fixture["test_cases"] if row["use_as_test"]}
-    assert {row["id"] for row in report} == set(enabled)
-    assert len(report) == len(enabled)
-    for row in report:
-        assert set(row["checks"]) == set(enabled[row["id"]]["outputs"])
-        for check in row["checks"].values():
-            assert check["status"] == "NOT_EVALUATED"
-            assert check["reason"]
-            assert check["required_sources"]
-            assert check["reference"] is not None
-
-
-@pytest.mark.parametrize(
-    "case_id", ["series60_cb060", "tanker_cb080", "form_factor_validation"]
-)
-def test_matching_number_cannot_qualify_an_unsourced_reference(fixture, case_id):
-    """Matching either legacy CT or form-factor bounds cannot qualify it."""
-    case = next(row for row in fixture["test_cases"] if row["id"] == case_id)
-    record = next(row for row in diagnostics.assess_fixture(fixture)
-                  if row["id"] == case_id)
-    for key, check in record["checks"].items():
-        if check["computed"] is not None:
-            case["outputs"][key] = check["computed"]
-    matched = next(row for row in diagnostics.assess_fixture(fixture)
-                   if row["id"] == case_id)
-    for check in matched["checks"].values():
-        assert check["status"] == "NOT_EVALUATED"
-        if check["computed"] is not None:
-            assert check["computed"] == check["reference"]
-
-
-@pytest.mark.parametrize("key", ["ct_approx", "ct_tolerance_pct", "froude_number"])
-def test_unsourced_targets_do_not_change_the_calculation(fixture, key):
-    original = diagnostics.diagnose(fixture["test_cases"][0])
-    fixture["test_cases"][0]["outputs"][key] *= 2  # Synthetic mutation, not a limit.
-    changed = diagnostics.diagnose(fixture["test_cases"][0])
-    assert changed["ct"] == original["ct"]
-    assert (
-        diagnostics.assess_fixture(fixture)[0]["checks"][key]["status"]
-        == "NOT_EVALUATED"
-    )
-
-
-@pytest.mark.parametrize(
-    "mutation, message",
-    [
-        ("duplicate", "duplicate"),
-        ("unknown_output", "unsupported"),
-        ("missing_flag", "use_as_test"),
-        ("string_flag", "use_as_test"),
-        ("empty_outputs", "outputs"),
-        ("orphan_tolerance", "ct_approx"),
-        ("missing_sources", "sources"),
-        ("claimed_qualification", "unverified"),
-    ],
-)
-def test_malformed_fixture_is_rejected(fixture, mutation, message):
-    if mutation == "duplicate":
-        fixture["test_cases"].append(deepcopy(fixture["test_cases"][0]))
-    elif mutation == "unknown_output":
-        fixture["test_cases"][0]["outputs"]["unknown"] = 0
-    elif mutation == "missing_flag":
-        del fixture["test_cases"][0]["use_as_test"]
-    elif mutation == "string_flag":
-        fixture["test_cases"][0]["use_as_test"] = "true"
-    elif mutation == "empty_outputs":
-        fixture["test_cases"][0]["outputs"] = {}
-    elif mutation == "orphan_tolerance":
-        del fixture["test_cases"][0]["outputs"]["ct_approx"]
-    elif mutation == "missing_sources":
-        fixture["qualification"]["required_sources"] = []
+@pytest.mark.parametrize("change", ["missing", "unknown"])
+def test_incomplete_published_outputs_are_refused(fixture, change):
+    case = fixture["test_cases"][0]
+    if change == "missing":
+        del case["outputs"]["rw_kn"]
     else:
-        fixture["qualification"]["reference_status"] = "verified"
-    with pytest.raises(ValueError, match=message):
-        diagnostics.assess_fixture(fixture)
-
-
-@pytest.mark.parametrize(
-    "disabled_id", ["series60_cb060", "tanker_cb080", "form_factor_validation"]
-)
-def test_disabled_rows_are_explicit_and_order_does_not_select_cases(
-    fixture, disabled_id
-):
-    disabled = next(case for case in fixture["test_cases"] if case["id"] == disabled_id)
-    disabled["use_as_test"] = False
-    disabled["inputs"] = {}  # A disabled row must not invoke the engine.
-    report = diagnostics.assess_fixture(fixture)
-    assert {row["id"] for row in report} == {row["id"] for row in fixture["test_cases"]}
-    assert len(report) == len(fixture["test_cases"])
-    record = next(row for row in report if row["id"] == disabled_id)
-    assert record == {
-        "id": disabled_id,
-        "status": "DISABLED",
-        "reason": "use_as_test is false",
-        "checks": {},
-    }
-    fixture["test_cases"].reverse()
-    assert diagnostics.assess_fixture(fixture) == list(reversed(report))
+        case["outputs"]["ct_approx"] = 0.00385
+    with pytest.raises(ValueError, match="do not match"):
+        diagnostics.compare_published(case)
 
 
 def test_component_accounting_includes_every_optional_term(fixture, monkeypatch):
@@ -187,35 +86,9 @@ def test_component_accounting_includes_every_optional_term(fixture, monkeypatch)
 
 
 @pytest.mark.parametrize("speed", [None, 3.0, 10.0])
-def test_real_component_sum_and_common_froude(fixture, speed):
-    """Accounting identities, not a numerical accuracy acceptance limit."""
-    for case in fixture["test_cases"]:
-        if "speed_ms" not in case["inputs"]:
-            continue
-        row = diagnostics.diagnose(case, speed=speed)
-        assert row["rt_n"] == pytest.approx(row["component_sum_n"], rel=1e-12)
-        assert row["ct"] == pytest.approx(
-            row["viscous_ct"] + row["wave_ct"] + row["ca"]
-        )
-
-
-@pytest.mark.parametrize("reverse", [False, True])
-def test_common_froude_uses_different_speeds_for_different_lengths(fixture, reverse):
-    """Fn=V/sqrt(gL): set Fn=1/5 as a synthetic comparison point.
-
-    Rearranging the definition gives V=sqrt(gL)/5. No expectation about
-    cross-hull CT ordering or empirical separation is imposed.
-    """
-    if reverse:
-        fixture["test_cases"].reverse()
-    rows = [
-        diagnostics.diagnose(
-            case, speed=(diagnostics.hc.G * case["inputs"]["lwl"]) ** 0.5 / 5
-        )
-        for case in fixture["test_cases"]
-        if "speed_ms" in case["inputs"]
-    ]
-    assert all(row["froude_number"] == pytest.approx(1 / 5) for row in rows)
-    shorter = min(rows, key=lambda row: row["lwl_m"])
-    longer = max(rows, key=lambda row: row["lwl_m"])
-    assert longer["speed_ms"] > shorter["speed_ms"]
+def test_real_component_sum(fixture, speed):
+    """Accounting identity with bulb, transom and appendages present."""
+    row = diagnostics.diagnose(fixture["test_cases"][0], speed=speed)
+    assert row["rapp_n"] > 0 and row["rb_n"] > 0
+    assert (row["rtr_n"] > 0) == (speed is not None)  # FnT = 5.433 at 25 knots
+    assert row["rt_n"] == pytest.approx(row["component_sum_n"], rel=1e-12)

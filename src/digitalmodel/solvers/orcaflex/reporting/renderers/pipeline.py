@@ -28,8 +28,7 @@ class PipelineRenderer(BaseRenderer):
         geom = report.geometry
         headers = ["KP [m]", "Easting [m]", "Northing [m]", "Water Depth [m]"]
         rows = [
-            [f"{row.get('KP', 0):.1f}", f"{row.get('E', 0):.1f}", 
-             f"{row.get('N', 0):.1f}", f"{row.get('WD', 0):.1f}"]
+            ["-" if row.get(key) is None else f"{row[key]:.1f}" for key in ("KP", "E", "N", "WD")]
             for row in geom.kp_chainage_table
         ]
         kp_table_html = f"""

@@ -1,0 +1,1 @@
+- Store each workflow in its own YAML file so concurrent additions merge independently. The shared loader preserves publication order and rejects duplicate registrations and missing input or test files.

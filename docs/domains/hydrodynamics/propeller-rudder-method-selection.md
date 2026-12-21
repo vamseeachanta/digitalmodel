@@ -152,7 +152,8 @@ F_drag  = -C_rp * F_prop * (1 + 1/sqrt(1 + C_th)) * (1 - cos(delta))
 
 F_surge = F_drag
 F_sway  = -F_lift * cos(Gamma)          # Gamma=0 for vertical rudder
-F_yaw   = -F_lift * cos(Gamma) * x_R    # x_R = unsigned CG-to-rudder distance (positive)
+F_yaw   = -x_R * F_sway                 # = +F_lift * cos(Gamma) * x_R
+# x_R = unsigned CG-to-rudder distance (positive)
 # Sign convention: x forward, y to port. x_R > 0 always (rudder is aft of CG).
 ```
 
@@ -317,16 +318,18 @@ the earlier full-J-range coverage statements for the worked example. The
 [research note](propeller-rudder-research-note-2026-10.md) records the need for
 separate treatment of the as-written slipstream forms at bollard.
 
-The example's yaw columns are omitted because the existing force models use the
-wrong moment sign for an aft rudder with unsigned x_R: the physical relation is
-N = -x_R * F_sway. Correcting the underlying models and their existing registry
-expectations remains separate work; the example exports surge and sway only.
+Both force models compute yaw as N = -x_R * F_sway, the moment of the sway force
+at a rudder a distance x_R aft of the CG. This agrees with equation 13 of the
+[research note](propeller-rudder-research-note-2026-10.md) at a_H = 0, where the
+signed lever arm is negative. Up to December 2026 the models returned the
+opposite sign; sway, surge and the yaw magnitude are unchanged. The example
+exports yaw beside surge and sway.
 
 ### Example acceptance matrix
 
 The following reporting contract applies to `examples/propeller_rudder_driveoff.py`
-only. It supersedes the earlier requirement to export braking loads and numeric
-yaw in this example. CSV status columns shall identify the evaluation basis
+only. It supersedes the earlier requirement to export braking loads in this
+example. CSV status columns shall identify the evaluation basis
 without replacing omitted cells with zero. Existing numeric columns, labels,
 `yaw_status` and primary braking gaps in the plots shall remain unchanged.
 
@@ -354,12 +357,13 @@ Table 1. Evaluation basis for thrust, primary increment, fallback total force an
 
 Both plots shall disclose these status semantics in their caption. The force
 curves shall retain the distinction between an interaction increment and a total
-force, with braking primary points absent. The CSV shall retain `yaw_status`;
-numeric yaw columns are omitted.
+force, with braking primary points absent. The CSV shall export numeric yaw for
+each method, blank wherever the matching sway cell is blank, and `yaw_status`
+shall state the moment relation.
 
 The parent study remains incomplete: locked and free-wheeling treatment,
-source-qualified four-quadrant braking loads, corrected yaw and source-qualified
-full-envelope validation remain open. This example contract does not establish
+source-qualified four-quadrant braking loads and source-qualified full-envelope
+validation remain open. This example contract does not establish
 those results or complete the literature and implementation acceptance criteria
 for the full operating envelope.
 

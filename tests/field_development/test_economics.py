@@ -12,25 +12,31 @@ Covers:
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 import math
 
 import pytest
 
-# Make worldenergydata importable for integration bridge tests
-_wed_src = Path(__file__).resolve().parents[3] / "worldenergydata" / "src"
-if _wed_src.exists() and str(_wed_src) not in sys.path:
-    sys.path.insert(0, str(_wed_src))
+from tests.field_development.sibling_repos import (
+    WORLDENERGYDATA_SRC,
+    importable,
+    sibling_on_path,
+)
 
 # Probe for the worldenergydata DCF bridge so test classes that depend on it
 # can skip on CI (where the sibling repo is not checked out) instead of erroring.
-try:
-    import worldenergydata.economics.dcf  # noqa: F401
-    _HAS_WED_DCF = True
-except ImportError:
-    _HAS_WED_DCF = False
+# The probe and the tests below borrow the neighbouring checkout and then remove
+# it from sys.path and sys.modules again: a leftover import made other tests
+# depend on the order (PRO-163, #5484).
+_HAS_WED_DCF = importable(
+    "worldenergydata.economics.dcf", WORLDENERGYDATA_SRC, ("worldenergydata",)
+)
+
+
+@pytest.fixture(autouse=True)
+def _borrow_worldenergydata():
+    with sibling_on_path(WORLDENERGYDATA_SRC, ("worldenergydata",)):
+        yield
 
 from digitalmodel.field_development.economics import (
     DeclineType,
@@ -108,6 +114,7 @@ class TestEconomicsInput:
 
     def test_defaults_applied(self, minimal_input: EconomicsInput) -> None:
         assert minimal_input.reservoir_size_mmbbl is None
+        assert minimal_input.reservoir_recovery_factor == 0.15
         assert minimal_input.opex_usd_per_bbl is None
         assert minimal_input.capex_usd_mm is None
         assert minimal_input.abex_usd_mm is None
@@ -971,7 +978,7 @@ class TestEURDeclineParameterization:
 
         Chosen inputs are a TLP in 1,000 m water, 30,000 bbl/day capacity,
         70 USD/bbl oil, a 10% discount rate, and a 20-year life. A synthetic
-        1,000 MMbbl reservoir at the EUR model's assumed 15% recovery gives
+        1,000 MMbbl reservoir at the EUR model's default 15% recovery gives
         150 MMbbl EUR. Using 365 days/year and 1,000,000 bbl/MMbbl gives
         10.95 MMbbl/year. The model's 60% plateau convention gives 12 full
         years (131.4 MMbbl), leaving 18.6 MMbbl for eight decline years.
@@ -1080,29 +1087,34 @@ class TestEURDeclineParameterization:
         assert inp.decline_type is DeclineType.EXPONENTIAL
         assert inp.decline_rate > 0
 
-    def test_eur_constrains_cumulative_production(self) -> None:
-        """Derived decline rate constrains total production to approx EUR."""
-        reservoir = 1000.0  # MMbbl OOIP
-        recovery_factor = 0.15
-        eur = reservoir * recovery_factor  # 150 MMbbl
+    @pytest.mark.parametrize("recovery_factor", [-0.1, 0.0, 1.0, 1.1, math.nan])
+    def test_invalid_reservoir_recovery_factor_raises(
+        self, synthetic_eur_inputs: dict, recovery_factor: float
+    ) -> None:
+        with pytest.raises(ValueError, match="reservoir_recovery_factor"):
+            EconomicsInput(
+                **synthetic_eur_inputs, reservoir_recovery_factor=recovery_factor
+            )
 
+    @pytest.mark.parametrize(
+        "recovery_factor, reservoir_mmbbl",
+        [(0.10, 1400.0), (0.15, 1000.0), (0.30, 600.0)],
+    )
+    def test_eur_constrains_cumulative_production(
+        self, synthetic_eur_inputs: dict, recovery_factor: float, reservoir_mmbbl: float
+    ) -> None:
+        """Keep each EUR between plateau production (131.4) and capacity (219 MMbbl)."""
+        synthetic_eur_inputs["reservoir_size_mmbbl"] = reservoir_mmbbl
+        eur = reservoir_mmbbl * recovery_factor
         inp = EconomicsInput(
-            field_name="EUR Cum Test",
-            water_depth_m=1000.0,
-            host_type="TLP",
-            production_capacity_bopd=30_000.0,
-            oil_price_usd_per_bbl=70.0,
-            discount_rate=0.10,
-            fiscal_regime=FiscalRegime.US,
-            field_life_years=20,
-            reservoir_size_mmbbl=reservoir,
+            **synthetic_eur_inputs, reservoir_recovery_factor=recovery_factor
         )
 
-        factors = _production_factors(inp, 20)
+        factors = _production_factors(inp, inp.field_life_years)
         annual_prod = 30_000.0 * 365.0 / 1e6  # MMbbl/yr
         cumulative = sum(f * annual_prod for f in factors)
 
-        assert cumulative == pytest.approx(eur, rel=0.05), (
+        assert cumulative == pytest.approx(eur, rel=1e-10), (
             f"Cumulative {cumulative:.1f} MMbbl should ≈ EUR {eur:.1f} MMbbl"
         )
 

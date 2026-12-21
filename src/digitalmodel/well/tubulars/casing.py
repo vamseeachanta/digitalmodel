@@ -29,6 +29,8 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Optional
 
+from digitalmodel.common.validate import finite, non_negative, positive
+
 if TYPE_CHECKING:
     from digitalmodel.well.tubulars.design_envelope import TubularGeometry
 
@@ -128,15 +130,26 @@ TUBING_SIZES: dict[tuple[float, float], float] = {
 # ---------------------------------------------------------------------------
 # API 5C3 performance formulas
 # ---------------------------------------------------------------------------
+def _check_pipe(od_in: float, wt_in: float, min_yield_psi: float) -> None:
+    """Refuse a size or strength that is no pipe: the formulas would still answer."""
+    positive("od_in", od_in)
+    non_negative("wall thickness", wt_in)
+    non_negative("min_yield_psi", min_yield_psi)
+    if 2.0 * wt_in >= od_in:
+        raise ValueError(f"wt_in ({wt_in}) must be less than od_in / 2 ({od_in / 2.0})")
+
+
 def internal_yield_pressure(od_in: float, wt_in: float,
                             min_yield_psi: float) -> float:
     """API 5C3 internal yield (burst) pressure, psi (0.875 wall factor)."""
+    _check_pipe(od_in, wt_in, min_yield_psi)
     return 0.875 * 2.0 * min_yield_psi * wt_in / od_in
 
 
 def pipe_body_yield_strength(od_in: float, wt_in: float,
                              min_yield_psi: float) -> float:
     """API 5C3 pipe-body yield strength in axial tension, lbf."""
+    _check_pipe(od_in, wt_in, min_yield_psi)
     id_in = od_in - 2.0 * wt_in
     area = math.pi / 4.0 * (od_in ** 2 - id_in ** 2)
     return min_yield_psi * area
@@ -163,6 +176,8 @@ def collapse_pressure(od_in: float, wt_in: float,
 
     Selects yield / plastic / transition / elastic collapse by D/t.
     """
+    _check_pipe(od_in, wt_in, min_yield_psi)
+    positive("wall thickness", wt_in)
     dt = od_in / wt_in
     yp = min_yield_psi
     a, b, c, f, g = _collapse_constants(yp)
@@ -206,6 +221,8 @@ class Casing:
     drift_in: Optional[float] = None
 
     def __post_init__(self) -> None:
+        finite("od_in", self.od_in)
+        finite("wt_in", self.wt_in)
         if self.od_in <= 0 or self.wt_in <= 0 or self.wt_in >= self.od_in / 2.0:
             raise ValueError(
                 f"invalid geometry od={self.od_in}, wt={self.wt_in}")

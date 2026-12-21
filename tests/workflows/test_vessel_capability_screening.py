@@ -153,7 +153,8 @@ def test_boundaries_recomputed_from_bound_cases():
     screen=payload();screen['boundaries']=[]
     html=mudmat.render_html(summary(),config={},screening=screen)
     assert '<td>8</td><td>1</td><td>3</td><td>EXCEEDS_ASSUMPTIONS</td>' in html
-    assert '<td>10</td><td>-</td><td>1</td><td>NOT_EVALUATED</td>' in html
+    # PRO-122: no contiguous pass Hs reads "none", not a dash that looks like an empty cell.
+    assert '<td>10</td><td>none</td><td>1</td><td>NOT_EVALUATED</td>' in html
 
 
 @pytest.mark.parametrize('defect',['zero_mean','missing_baseline','nonfinite'])
@@ -194,7 +195,7 @@ def test_boundary_flags_follow_producer_for_coverage_gaps():
     expected=_boundary(10,cells)
     assert expected['upper_edge_censored'] and not expected['nonmonotonic_observed']
     html=mudmat.render_html(summary(),config={},screening=screen)
-    assert '<td>10</td><td>-</td><td>1</td><td>NOT_EVALUATED</td><td>yes</td><td>no</td>' in html
+    assert '<td>10</td><td>none</td><td>1</td><td>NOT_EVALUATED</td><td>yes</td><td>no</td>' in html
     screen['boundaries']=[dict(expected,nonmonotonic_observed=True)]
     with pytest.raises(ValueError):mudmat.render_html(summary(),config={},screening=screen)
 

@@ -35,7 +35,13 @@ class TestSubmergedWeight:
             rho_contents=1.2,
             rho_seawater=1025.0,
         )
-        assert isinstance(result.ws_n_per_m, float)
+        # Archimedes with g = 9.81 m/s2, Do = 0.6096 m, Di = Do - 2 x 0.0127 m:
+        # dry  = pi/4 [(Do^2 - Di^2) 7850 + Di^2 1.2] g = 1837.132 N/m
+        # buoy = pi/4 Do^2 1025 g                      = 2934.761 N/m
+        # ws   = dry - buoy                             = -1097.628 N/m (floats)
+        assert result.dry_weight_n_per_m == pytest.approx(1837.1322606, rel=1e-9)
+        assert result.buoyancy_n_per_m == pytest.approx(2934.7605384, rel=1e-9)
+        assert result.ws_n_per_m == pytest.approx(-1097.6282778, rel=1e-9)
 
 
 class TestHydrodynamicLoads:

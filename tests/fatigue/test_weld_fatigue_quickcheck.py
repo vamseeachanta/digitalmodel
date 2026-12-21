@@ -211,3 +211,48 @@ def test_thickness_exponent_per_class_matches_table_2_1(weld_class, k):
     assert res.bins["applied_stress_range"].iloc[0] == pytest.approx(
         100.0 * (40.0 / 25.0) ** k, rel=1e-9
     )
+
+
+def test_class_d_air_above_knee_is_the_table_value():
+    """Class D in air at 100 MPa, above the knee (52.6 MPa), #5433.
+
+    DNV-RP-C203 (2011) Table 2-1: log a1 = 12.164, m1 = 3.
+    N = 10^(12.164 - 3 log10(100)) = 10^6.164 = 1_458_814 cycles. The one-knee
+    pyLife curve gives 0.1534 % fewer; the quick-check uses the table.
+    """
+    res = weld_fatigue_quickcheck(
+        [StressBin(100.0, 1.0)], weld_class="D", environment="air",
+        design_life_years=1.0, block_years=1.0,
+    )
+    n_engine = float(res.bins["allowable_cycles"].iloc[0])
+    assert n_engine == pytest.approx(1_458_814.26, rel=1e-9)
+
+
+def test_class_d_seawater_cp_below_knee_is_the_table_value():
+    """Class D, seawater with CP, at 60 MPa, below the knee, #5433.
+
+    Knee stress 10^((11.764 - 6)/3) = 83.432 MPa. Table 2-2 second segment:
+    log a2 = 15.606, m2 = 5, N = 10^(15.606 - 5 log10(60)) = 5_190_913 cycles.
+    A knee anchored at (83.432 MPa, 1e6) gave 5.199e6, 0.1536 % longer.
+    """
+    res = weld_fatigue_quickcheck(
+        [StressBin(60.0, 1.0)], weld_class="D", environment="seawater_cp",
+        design_life_years=1.0, block_years=1.0,
+    )
+    n_engine = float(res.bins["allowable_cycles"].iloc[0])
+    assert n_engine == pytest.approx(5_190_912.98, rel=1e-9)
+
+
+def test_low_cycle_guard_only_for_occupied_bins():
+    """MCP sn_fatigue_life screen on DNV-RP-C203 Table 2-1, N >= 10,000."""
+    weld_fatigue_quickcheck([StressBin(400, 0), StressBin(90, 10)], "G")
+    with pytest.raises(ValueError, match="low-cycle"):
+        weld_fatigue_quickcheck([StressBin(400, 10)], "G")
+
+
+def test_low_cycle_check_uses_corrected_stress():
+    """C203 Table 2-1, class F. The MCP 10,000-cycle floor applies after correction."""
+    hist = [StressBin(390, 1)]
+    assert weld_fatigue_quickcheck(hist, "F").bins.iloc[0].allowable_cycles > 10_000
+    with pytest.raises(ValueError, match="low-cycle"):
+        weld_fatigue_quickcheck(hist, "F", thickness_mm=50)

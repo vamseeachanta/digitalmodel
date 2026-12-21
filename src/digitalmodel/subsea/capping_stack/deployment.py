@@ -43,7 +43,10 @@ Notes / assumptions
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
+
+from digitalmodel.common.limits import within_limit
 
 G = 9.80665
 SEAWATER_DENSITY = 1025.0
@@ -87,6 +90,11 @@ def submerged_weight(
     seawater_density: float = SEAWATER_DENSITY,
 ) -> float:
     """In-water (submerged) weight, Eq. (1) [N]."""
+    for name, value in (("mass_air", mass_air), ("seawater_density", seawater_density)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+    if not math.isfinite(displaced_volume) or displaced_volume < 0:
+        raise ValueError("displaced_volume must be finite and >= 0")
     return (mass_air - seawater_density * displaced_volume) * G
 
 
@@ -112,6 +120,14 @@ def feasibility(
         Feasibility verdict and the governing constraint.
     """
     notes: list = []
+    for name in ("crane_swl", "daf"):
+        value = getattr(scenario, name)
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+    for name in ("water_depth", "hs", "hs_limit"):
+        value = getattr(scenario, name)
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0")
     v_disp = stack.displaced_volume
     if v_disp is None:
         v_disp = stack.mass_air / STACK_BULK_DENSITY
@@ -122,12 +138,10 @@ def feasibility(
 
     w_sub = submerged_weight(stack.mass_air, v_disp, seawater_density)
     f_hook = scenario.daf * w_sub
-    if scenario.crane_swl <= 0.0:
-        raise ValueError("crane_swl must be positive")
     u_lift = f_hook / scenario.crane_swl
 
-    lift_ok = u_lift <= 1.0
-    sea_ok = scenario.hs <= scenario.hs_limit
+    lift_ok = within_limit(u_lift, 1.0)
+    sea_ok = within_limit(scenario.hs, scenario.hs_limit)
 
     if not lift_ok:
         governing = "lift"

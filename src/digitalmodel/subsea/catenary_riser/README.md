@@ -123,6 +123,28 @@ from digitalmodel.subsea.catenary_riser.planning import sweep_lazy_wave
 
 ```
 
+### Single-case workflow service
+
+`workflow.analyze_simple` is the seam behind `catenary-riser simple`. It builds
+the configuration, calls `SimpleCatenaryAnalyzer.analyze_riser` once, raises
+`ValueError` for invalid or unconverged cases, and returns the unrounded result
+with the CLI JSON presentation. It writes no files. Inputs and limits are those
+of the [horizontal-tangent route](docs/route-qualification.md). The synthetic
+example below is the `span` case in `tests/subsea/catenary_riser/fixtures/simple_cli.json`.
+
+```python
+from digitalmodel.subsea.catenary_riser.workflow import (
+    SimpleCatenaryRequest,
+    analyze_simple,
+)
+
+# Lengths in m; supply top_tension (N) instead of the offset control if needed.
+outcome = analyze_simple(SimpleCatenaryRequest(
+    diameter=0.1, thickness=0.01, length=10.0, water_depth=3.0, offset=4.0,
+))
+print(outcome.presentation["results"]["top_tension_N"])  # 1096.13 N
+```
+
 ## Qualified route contracts and worked comparison
 
 See [route qualification and installation analysis](docs/route-qualification.md)
@@ -150,6 +172,7 @@ catenary_riser/
 ├── simple_catenary.py       # Simple catenary analyzer
 ├── effective_weight.py      # Weight calculator
 ├── lazy_wave.py             # Lazy wave analyzer
+├── workflow.py              # Simple-command single-case service
 ├── cli.py                   # Command-line interface
 └── README.md                # This file
 ```

@@ -248,3 +248,58 @@ def test_invalid_liquid_demand(rate):
     """Construct non-finite/negative demand, outside forward-flow sizing."""
     with pytest.raises(ValueError):
         required_liquid_coefficient(rate=rate, **liquid_inputs())
+
+
+def test_small_recovery_factor_square_does_not_underflow_first():
+    """Issue #2836 reproduction; synthetic arithmetic stress, not design data.
+
+    By exponent arithmetic: dp_limit=(1e-200/1)^2*(1e300-1*0)=1e-100, which is
+    representable although (1e-200)^2=1e-400 alone underflows binary64.
+    dp=1e300 > dp_limit, so the flow is choked; q=1*1*1*sqrt(1e-100/1)=1e-50.
+    """
+    result = liquid_capacity(
+        coefficient=1.0,
+        **liquid_inputs(p_upstream=1e300, recovery_factor=1e-200),
+    )
+    assert result.effective_drop == pytest.approx(1e-100, rel=1e-12, abs=0.0)
+    assert result.rate == pytest.approx(1e-50, rel=1e-12, abs=0.0)
+    assert result.choked is True
+
+
+def test_small_piping_factor_ratio_square_does_not_overflow_first():
+    """Mirror case: (1/1e-200)^2=1e400 alone overflows binary64.
+
+    dp_limit=(1/1e-200)^2*1e-300=1e100, but dp=1e-300-0=1e-300 is smaller, so
+    the flow is not choked; q=N1*Fp*C*sqrt(dp/SG)=1*1e-200*1*1e-150=1e-350
+    underflows and is rejected. With N1=1e200: q=1*1e-150=1e-150.
+    """
+    inputs = liquid_inputs(p_upstream=1e-300, recovery_factor=1.0,
+                           piping_factor=1e-200, unit_constant=1e200)
+    result = liquid_capacity(coefficient=1.0, **inputs)
+    assert result.effective_drop == pytest.approx(1e-300, rel=1e-12, abs=0.0)
+    assert result.choked is False
+    assert result.rate == pytest.approx(1e-150, rel=1e-12, abs=0.0)
+
+
+@pytest.mark.parametrize(
+    "p_upstream, recovery_factor",
+    [(1e-100, 1e-200), (1e100, 1e200)],
+)
+def test_unrepresentable_choked_drop_is_still_rejected(p_upstream, recovery_factor):
+    """(1e-200)^2*1e-100=1e-500 underflows; (1e200)^2*1e100=1e500 overflows.
+
+    Neither final differential is representable, so both are rejected.
+    """
+    with pytest.raises(ValueError, match="choked_pressure_drop"):
+        liquid_capacity(
+            coefficient=1.0,
+            **liquid_inputs(p_upstream=p_upstream, recovery_factor=recovery_factor),
+        )
+
+
+def test_required_coefficient_inverts_small_recovery_factor_case():
+    """Inversion over the #2836 case: C=q/q(C=1)=1e-50/1e-50=1."""
+    coefficient = required_liquid_coefficient(
+        rate=1e-50, **liquid_inputs(p_upstream=1e300, recovery_factor=1e-200)
+    )
+    assert coefficient == pytest.approx(1.0, rel=1e-12)

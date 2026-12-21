@@ -41,6 +41,11 @@ from digitalmodel.naval_architecture.rudder_stock_torque import (
     load_packaged_rudder_stock_torque_yaml,
     run_rudder_stock_torque_sweep,
 )
+from digitalmodel.naval_architecture.tanker_size_classes import (
+    get_tanker_size_class,
+    load_tanker_size_classes,
+    tanker_classes_for_dwt,
+)
 from digitalmodel.naval_architecture.turning_circle import (
     load_packaged_turning_circle_yaml,
     run_turning_circle_sweep,
@@ -64,6 +69,7 @@ __all__ = [
     "get_cross_curves",
     "get_curves_of_form",
     "get_ship",
+    "get_tanker_size_class",
     "gyradius_for_fleet_vessel",
     "hull_hydrostatics",
     "hull_weight_groups",
@@ -72,6 +78,7 @@ __all__ = [
     "load_packaged_rudder_stock_torque_yaml",
     "load_packaged_turning_circle_yaml",
     "load_packaged_typical_ship_yaml",
+    "load_tanker_size_classes",
     "load_yaw_moment_input",
     "merge_template_into_registry",
     "RigHullEstimate",
@@ -88,6 +95,7 @@ __all__ = [
     "simulate_nomoto_turning_circle",
     "stability_curve_estimate",
     "summarize_drilling_rig_hull_validation",
+    "tanker_classes_for_dwt",
     "validate_drilling_rig_fleet",
     "validate_drilling_rig_hull_form",
     "validate_vessel_entry",

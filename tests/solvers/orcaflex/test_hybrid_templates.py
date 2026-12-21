@@ -16,7 +16,7 @@ except ImportError:
 
 
 # Base path for templates
-TEMPLATES_DIR = Path(__file__).parent.parent.parent.parent / "docs" / "modules" / "orcaflex" / "templates"
+TEMPLATES_DIR = Path(__file__).parent.parent.parent.parent / "docs" / "domains" / "orcaflex" / "templates"
 
 
 def get_all_template_files():

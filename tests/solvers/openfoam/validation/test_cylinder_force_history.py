@@ -11,45 +11,148 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[4] / "docs/api/cfd/cases/cylinder_re100/analyze_cyl.py"
 
 
-def analyze(case, monkeypatch, header, rows):
+def analyze(case, monkeypatch, header, rows, columns="time,cd,cl"):
     history = case / "postProcessing/forceCoeffs/0/coefficient.dat"
     history.parent.mkdir(parents=True)
     history.write_text(header + "".join(" ".join(map(str, row)) + "\n" for row in rows))
-    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(case)])
+    argv = [str(SCRIPT), str(case)]
+    if columns is not None:
+        argv += ["--columns", columns]
+    monkeypatch.setattr(sys, "argv", argv)
     monkeypatch.syspath_prepend(str(SCRIPT.parent))
     runpy.run_path(str(SCRIPT), run_name="__main__")
     return json.loads((case / "cyl_results/results.json").read_text())
 
 
 @pytest.mark.parametrize(
-    "header,columns",
+    "header,columns,order",
     [
-        ("# Cd Cl\n", ("cd", "cl")),
-        ("# Time Cl Cd\n", ("cl", "cd")),
-        ("", ("cm", "cd", "cl")),
+        ("# Cd Cl\n", "time,cd,cl", ("cd", "cl")),
+        ("# Time Cl Cd\n", "time,cl,cd", ("cl", "cd")),
+        ("", "time,cm,cd,cl", ("cm", "cd", "cl")),
+        ("", "time=0,cd=2,cl=3", ("cm", "cd", "cl")),
     ],
 )
-def test_force_columns(tmp_path, monkeypatch, header, columns):
+def test_force_columns_follow_the_map(tmp_path, monkeypatch, header, columns, order):
     rows = []
     for t in range(120, 161):
         values = {"cd": 1.35, "cl": 0.2 * (-1) ** t, "cm": 0.03}
-        rows.append((t, *(values[name] for name in columns)))
-    result = analyze(tmp_path, monkeypatch, header, rows)
+        rows.append((t, *(values[name] for name in order)))
+    result = analyze(tmp_path, monkeypatch, header, rows, columns)
     assert result["mean_cd"] == pytest.approx(1.35)
     assert result["cl_amp"] == pytest.approx(0.2)
     assert result["window_start"] == 150
 
 
-def test_ambiguous_named_header_rejected(tmp_path, monkeypatch):
-    rows = [(t, 1.35, (-1) ** t) for t in range(120, 161)]
-    with pytest.raises(ValueError, match="header"):
-        analyze(tmp_path, monkeypatch, "# Time Cd Cl Cm\n", rows)
+# Every header from the review rounds of #4279, #4315, #4327 and #4348 (#4350).
+# Without a map each one is refused: no comment line selects a column.
+REVIEW_HEADERS = [
+    ("# Cd Cl\n", 3),
+    ("# Time Cd Cl Cm\n", 3),
+    ("# Time Cd(f) Cd(r) Cl(f) Cl(r)\n", 5),
+    ("# Cd Cl Re\n", 4),
+    ("# Time Cx Cy Cz\n", 4),
+    ("# Cd AoA Cl\n", 4),
+    ("# Time Fx Fy Fz\n", 4),
+    ("# Time in seconds for Cd and Cl\n", 7),
+    ("# Force coefficients\n", 4),
+    ("# Cd and Cl\n", 4),
+    ("", 4),
+]
 
 
-def test_component_only_header_rejected(tmp_path, monkeypatch):
-    rows = [(t, 0.80, 0.55, (-1) ** t, 0.0) for t in range(101)]
-    with pytest.raises(ValueError, match="header"):
-        analyze(tmp_path, monkeypatch, "# Time Cd(f) Cd(r) Cl(f) Cl(r)\n", rows)
+@pytest.mark.parametrize("header,width", REVIEW_HEADERS)
+def test_no_map_is_refused_whatever_the_header(tmp_path, monkeypatch, header, width):
+    rows = [(t, *([1.0] * (width - 1))) for t in range(101)]
+    with pytest.raises(ValueError, match="column map required"):
+        analyze(tmp_path, monkeypatch, header, rows, columns=None)
+
+
+@pytest.mark.parametrize("header,columns,order", [
+    ("# Cd Cl Re\n", "time,cd,cl,re", ("cd", "cl", "re")),
+    ("# Cd AoA Cl\n", "time,cd,aoa,cl", ("cd", "aoa", "cl")),
+    ("# Time in seconds for Cd and Cl\n", "time,cd,cl,x1,x2,x3,x4", ("cd", "cl", "x", "x", "x", "x")),
+    ("# Force coefficients\n", "time,cm,cd,cl", ("cm", "cd", "cl")),
+    # A header contradicting the map does not override it.
+    ("# Time Cl Cd\n", "time,cd,cl", ("cd", "cl")),
+])
+def test_review_headers_with_a_map_read_the_mapped_columns(tmp_path, monkeypatch, header, columns, order):
+    rows = []
+    for t in range(101):
+        values = {"cd": 1.35, "cl": 0.2 * (-1) ** t, "cm": 0.03, "re": 100, "aoa": 5.0, "x": 7.0}
+        rows.append((t, *(values[name] for name in order)))
+    result = analyze(tmp_path, monkeypatch, header, rows, columns)
+    assert result["mean_cd"] == pytest.approx(1.35)
+    assert result["cl_amp"] == pytest.approx(0.2)
+
+
+@pytest.mark.parametrize("columns,match", [
+    ("time,cd", "names 2 columns"),
+    ("time,cd,cl,cm", "names 4 columns"),
+    ("time,cd,cd", "'cd' exactly once; got 2"),
+    ("time,cd,lift", "'cl' exactly once; got 0"),
+    ("t,cd,cl", "'time' exactly once"),
+    ("time=0,cd=1", "missing \\['cl'\\]"),
+    ("time=0,cd=1,cl=1", "two roles"),
+    ("time=0,cd=1,cl=3", "outside the 3 columns"),
+    ("time=0,cd=1,cl=-1", "outside the 3 columns"),
+    ("time=0,cd=1,cl=x", "must be an integer"),
+    ("time=0,cd=1,cl=2,cm=3", "unknown \\['cm'\\]"),
+    ("time,cd=1,cl=2", "mixes"),
+    ("time,,cl", "empty entry"),
+])
+def test_invalid_column_map_rejected(tmp_path, monkeypatch, columns, match):
+    rows = [(t, 1.35, 0.2) for t in range(101)]
+    with pytest.raises(ValueError, match=match):
+        analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows, columns)
+
+
+@pytest.mark.parametrize("config", [
+    ["time", "cm", "cd", "cl"],
+    {"time": 0, "cd": 2, "cl": 3},
+    {"columns": ["Time", "Cm", "Cd", "Cl"]},
+])
+def test_case_config_supplies_the_map(tmp_path, monkeypatch, config):
+    (tmp_path / "force_columns.json").write_text(json.dumps(config))
+    rows = [(t, 0.03, 1.35, 0.2 * (-1) ** t) for t in range(101)]
+    result = analyze(tmp_path, monkeypatch, "", rows, columns=None)
+    assert result["mean_cd"] == pytest.approx(1.35)
+    assert result["cl_amp"] == pytest.approx(0.2)
+
+
+def test_boolean_index_in_config_rejected(tmp_path, monkeypatch):
+    (tmp_path / "force_columns.json").write_text(json.dumps({"time": 0, "cd": True, "cl": 2}))
+    rows = [(t, 1.35, 0.2) for t in range(101)]
+    with pytest.raises(ValueError, match="must be an integer"):
+        analyze(tmp_path, monkeypatch, "", rows, columns=None)
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf"])
+def test_non_finite_force_value_rejected(tmp_path, monkeypatch, bad):
+    rows = [(t, 1.35, 0.2) for t in range(101)]
+    rows[90] = (90, bad, 0.2)
+    with pytest.raises(ValueError, match="non-finite"):
+        analyze(tmp_path, monkeypatch, "", rows)
+
+
+def test_missing_history_file_reported(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(tmp_path), "--columns", "time,cd,cl"])
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    with pytest.raises(FileNotFoundError, match="forceCoeffs"):
+        runpy.run_path(str(SCRIPT), run_name="__main__")
+
+
+def test_explicit_output_directory_is_used(tmp_path, monkeypatch):
+    case = tmp_path / "case"
+    out = tmp_path / "elsewhere"
+    history = case / "postProcessing/forceCoeffs/0/coefficient.dat"
+    history.parent.mkdir(parents=True)
+    history.write_text("".join(f"{t} 1.35 {0.2 * (-1) ** t}\n" for t in range(101)))
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(case), str(out), "--columns", "time,cd,cl"])
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    runpy.run_path(str(SCRIPT), run_name="__main__")
+    assert json.loads((out / "results.json").read_text())["mean_cd"] == pytest.approx(1.35)
+    assert not (case / "cyl_results").exists()
 
 
 def test_constant_lift_reports_drag_without_shedding(tmp_path, monkeypatch):
@@ -87,22 +190,6 @@ def test_insufficient_window_rejected(tmp_path, monkeypatch, times):
         analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
 
 
-@pytest.mark.parametrize("header,columns", [
-    ("# Force coefficients\n", ("cm", "cd", "cl")),
-    ("# Cd Cl\n# Force coefficients\n", ("cd", "cl")),
-    ("# Cd and Cl\n", ("cm", "cd", "cl")),
-    ("# Time Cl Cd\n# Time in seconds\n", ("cl", "cd")),
-])
-def test_descriptive_comment_is_not_a_column_header(tmp_path, monkeypatch, header, columns):
-    rows = []
-    for t in range(101):
-        values = {"cm": 0.03, "cd": 1.35, "cl": 0.2 * (-1) ** t}
-        rows.append((t, *(values[name] for name in columns)))
-    result = analyze(tmp_path, monkeypatch, header, rows)
-    assert result["mean_cd"] == pytest.approx(1.35)
-    assert result["cl_amp"] == pytest.approx(0.2)
-
-
 def test_duplicate_final_time_uses_last_quarter(tmp_path, monkeypatch):
     rows = [(t, 1.35, 0.2) for t in (0, 90, 100, 120, 120)]
     result = analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
@@ -129,10 +216,10 @@ def test_window_start_matches_integrated_samples(tmp_path, monkeypatch):
     assert result["mean_cd"] == pytest.approx(92.5)
 
 
-def test_headerless_short_row_has_clear_error(tmp_path, monkeypatch):
+def test_headerless_short_row_against_a_wider_map_has_clear_error(tmp_path, monkeypatch):
     rows = [(t, 1.35, 0.2) for t in range(101)]
-    with pytest.raises(ValueError, match="classic.*four columns"):
-        analyze(tmp_path, monkeypatch, "", rows)
+    with pytest.raises(ValueError, match="names 4 columns but each history row has 3"):
+        analyze(tmp_path, monkeypatch, "", rows, "time,cm,cd,cl")
 
 
 def test_variable_step_drag_mean_is_time_weighted(tmp_path, monkeypatch):
@@ -143,18 +230,19 @@ def test_variable_step_drag_mean_is_time_weighted(tmp_path, monkeypatch):
     assert result["cd_amp"] == pytest.approx(5.0)
 
 
-@pytest.mark.parametrize("filename,header,forces", [
-    ("coefficient.dat", "# Cd Cl\n", "1.35 0.2"),
-    ("coefficient.dat", "", "0.03 1.35 0.2"),
-    ("forceCoeffs.dat", "", "0.03 1.35 0.2"),
+@pytest.mark.parametrize("filename,header,forces,columns", [
+    ("coefficient.dat", "# Cd Cl\n", "1.35 0.2", ["time", "cd", "cl"]),
+    ("coefficient.dat", "", "0.03 1.35 0.2", ["time", "cm", "cd", "cl"]),
+    ("forceCoeffs.dat", "", "0.03 1.35 0.2", {"time": 0, "cd": 2, "cl": 3}),
 ])
-def test_interactive_force_traces_from_raw_history(tmp_path, monkeypatch, filename, header, forces):
+def test_interactive_force_traces_from_raw_history(tmp_path, monkeypatch, filename, header, forces, columns):
     import numpy as np
 
     case = tmp_path / "cyl"
     history = case / "postProcessing/forceCoeffs/0" / filename
     history.parent.mkdir(parents=True)
     history.write_text(f"{header}0 {forces}\n1 {forces}\n")
+    (case / "force_columns.json").write_text(json.dumps(columns))
     results = case / "cyl_results/results.json"
     results.parent.mkdir()
     results.write_text(json.dumps({"mean_cd": 1.35, "strouhal": None}))

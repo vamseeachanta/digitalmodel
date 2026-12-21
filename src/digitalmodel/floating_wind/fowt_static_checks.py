@@ -35,9 +35,18 @@ KILO = 1000.0
 def catenary_endpoint(h: float, v: float, length: float, w: float, ea: float) -> tuple[float, float]:
     """Horizontal and vertical span of a line with fairlead forces ``h``, ``v``.
 
+    Elastic catenary (axial stiffness ``ea``, N); ``ea`` -> infinity gives the
+    inextensible catenary of the other touchdown solvers.
+
     ``w`` is the submerged weight per unit length (N/m). If ``v < w L`` part
-    of the line rests on the seabed (zero friction).
+    of the line rests on the seabed (zero friction); that branch places the
+    seabed at the anchor elevation.
     """
+    for name, value in (("h", h), ("length", length), ("w", w), ("ea", ea)):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+    if not math.isfinite(v) or v < 0:
+        raise ValueError(f"v must be finite and >= 0, got {v}")
     if v < w * length:
         grounded = length - v / w
         x = grounded + (h / w) * math.asinh(v / h) + h * length / ea
@@ -86,6 +95,8 @@ class Model:
     # (period s, 6x6 added mass SI) of every spec radiation entry, as validated;
     # period 0 is infinite frequency. Checked against the data by natural_periods.
     radiation_added_mass: tuple = ()
+    # Global seabed elevation (m); None where the anchors are taken to rest on it.
+    seabed_z: float | None = None
 
 
 def model_from_spec(spec: dict) -> Model:
@@ -127,7 +138,8 @@ def model_from_spec(spec: dict) -> Model:
         length=lengths.pop(), w=w, ea=lt.axial_stiffness * KILO,
         mbl=None if lt.minimum_breaking_load is None else lt.minimum_breaking_load * KILO,
         radiation_added_mass=tuple((entry.period, np.array(entry.added_mass) * KILO)
-                                   for entry in hull.radiation))
+                                   for entry in hull.radiation),
+        seabed_z=-depth)
 
 
 def rotation(rx: float, ry: float, rz: float) -> np.ndarray:
@@ -150,6 +162,17 @@ def mooring_loads(model: Model, q: np.ndarray) -> tuple[np.ndarray, list[dict]]:
         span = float(np.linalg.norm(horizontal))
         rise = float(fair[2] - anchor[2])
         h, v = solve_catenary(span, rise, model.length, model.w, model.ea)
+        # Ignore force roundoff at lift-off; only a resolved grounded segment
+        # requires seabed support. The relative tolerance also scales with units.
+        lifted_off = math.isclose(v, model.w * model.length, rel_tol=1e-12)
+        if (v < model.w * model.length and not lifted_off and model.seabed_z is not None
+                and anchor[2] > model.seabed_z):
+            # The grounded branch rests the line at anchor elevation, which
+            # would need support in midwater above an elevated anchor.
+            raise ValueError(
+                f"line from anchor {anchor[2] - model.seabed_z:.3f} m above the seabed "
+                "reaches the grounded branch; seabed contact below an elevated "
+                "anchor is not modelled")
         force = np.array([*(h * horizontal / span), -v])
         arm = fair - q[:3]
         total[:3] += force

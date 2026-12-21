@@ -1,0 +1,10 @@
+order: 102
+id: concept-selection
+basename: concept_selection
+title: Mars analogue host concept ranking
+input: examples/workflows/concept-selection/input.yml
+outputs:
+  - examples/workflows/concept-selection/results/input.yml
+  - examples/workflows/concept-selection/results/concept_selection/concept_selection_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[concept-selection]
+runtime: offline

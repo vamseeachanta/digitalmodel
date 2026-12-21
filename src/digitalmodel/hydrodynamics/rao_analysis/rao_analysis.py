@@ -8,6 +8,8 @@ from assetutilities.common.yml_utilities import ymlInput
 from assetutilities.common.utilities import get_colors
 from assetutilities.common.saveData import saveDataYaml
 
+from . import rao_checks
+
 
 class RAOAnalysis:
     def __init__(self):
@@ -17,13 +19,17 @@ class RAOAnalysis:
         self.cfg = cfg
         if self.cfg["rao_plot"]["displacement"]["flag"]:
             vessel_data_all_files = []
+            # A missing file was skipped and the run still reported its plots
+            # (#4979 PS-20).
+            missing = [f["Name"] for f in cfg["Files"] if not os.path.isfile(f["Name"])]
+            if missing:
+                raise FileNotFoundError(f"RAO input files not found: {missing}")
             for file in cfg["Files"]:
-                if os.path.isfile(file["Name"]):
-                    file_vessel_data = self.read_vessel_data_from_file(file["Name"])
-                    vessel_cfg = file
-                    self.plot_single_vessel_data(file_vessel_data, vessel_cfg)
+                file_vessel_data = self.read_vessel_data_from_file(file["Name"])
+                vessel_cfg = file
+                self.plot_single_vessel_data(file_vessel_data, vessel_cfg)
 
-                    vessel_data_all_files.append({file["Label"]: file_vessel_data})
+                vessel_data_all_files.append({file["Label"]: file_vessel_data})
 
             self.vessel_data_all_files = vessel_data_all_files
             self.plot_multiple_vessel_data()
@@ -379,7 +385,10 @@ class RAOAnalysis:
         draughts_index = []
         for i in range(0, len(draughts)):
             if draughts[i] in vessel_draughts_available:
-                draughts_index.append(i)
+                # Index into the vessel's own draught list (issue 2672), not
+                # into the requested list: a request for a subset or a
+                # reordering must still return that draught's RAOs.
+                draughts_index.append(vessel_draughts_available.index(draughts[i]))
             else:
                 raise ValueError(
                     f"Draught :'{draughts[i]}' not found for vessel:'{vessel_cfg['Name']}'"
@@ -400,20 +409,27 @@ class RAOAnalysis:
 
         return vessel_data
 
-    def check_amplitudes(self):
-        pass
+    # The five checks below were empty and then refused (#4979 PS-20); they now
+    # run the checks of rao_checks.py on one OrcaFlex vessel type (#36).
+    def check_amplitudes(self, vessel_type, **limits):
+        """Long-wave amplitudes against the free-floating limits; see rao_checks."""
+        return rao_checks.check_amplitudes(vessel_type, **limits)
 
-    def check_phases(self):
-        pass
+    def check_phases(self, vessel_type, **limits):
+        """Long-wave phases against the surface motion; see rao_checks."""
+        return rao_checks.check_phases(vessel_type, **limits)
 
-    def check_locations(self):
-        pass
+    def check_locations(self, vessel_type, draught=None):
+        """RAO origin and phase origin of one draught; see rao_checks."""
+        return rao_checks.check_locations(vessel_type, draught)
 
-    def check_definitions(self):
-        pass
+    def check_definitions(self, vessel_type, draught=None):
+        """Columns and rows of one draught's displacement RAO table; see rao_checks."""
+        return rao_checks.check_definitions(vessel_type, draught)
 
-    def check_units(self):
-        pass
+    def check_units(self, vessel_type):
+        """RAO unit and phase conventions of the vessel type; see rao_checks."""
+        return rao_checks.check_units(vessel_type)
 
     def assess_orcaflex_seastate_raos(self, cfg):
         self.cfg = cfg
@@ -593,12 +609,10 @@ class RAOAnalysis:
             return self.filter_orcaflex_seastate_raos(self.cfg)
         elif operation == "assess_orcaflex_seastate_raos":
             return self.assess_orcaflex_seastate_raos(self.cfg)
-        else:
-            # Default operation - basic analysis
-            self.cfg["results"] = {
-                "status": "completed",
-                "operation": operation,
-                "message": "RAO analysis completed successfully"
-            }
-            
-        return self.cfg
+        # An unknown operation used to report "RAO analysis completed
+        # successfully" without doing anything (#4979 PS-20).
+        raise ValueError(
+            f"unknown RAO analysis operation {operation!r}; expected "
+            "'displacement_rao', 'filter_orcaflex_seastate_raos' or "
+            "'assess_orcaflex_seastate_raos'"
+        )

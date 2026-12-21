@@ -19,6 +19,7 @@ naval_arch:
       kg_m: 8.0
       kb_m: 10.0
       waterplane_area_m2: 15000.0
+      waterplane_inertia_m4: 3125000.0  # 300 m x 50 m rectangle: L B^3 / 12
     gz_curve:
       heel_angles_deg: [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90]
     wind:

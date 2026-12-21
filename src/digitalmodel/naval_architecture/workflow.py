@@ -12,6 +12,7 @@ from digitalmodel.naval_architecture.rudder_stock_torque import (
     validate_rudder_stock_torque_input,
     write_rudder_stock_torque_results,
 )
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.naval_architecture.maneuvering_envelope_workflow import (
     run_maneuvering_envelope_sweep,
     validate_maneuvering_envelope_input,
@@ -80,6 +81,8 @@ class NavalArchitectureWorkflow:
             "hull_seakeeping": self._run_hull_seakeeping,
         }
         if calculation in handlers:
+            # Each handler reads only its own block (#5415).
+            refuse_unknown_keys("naval_arch", workflow_cfg, ("calculation", calculation))
             return handlers[calculation](cfg, workflow_cfg)
         raise ValueError(f"Unsupported naval_arch calculation: {calculation}")
 

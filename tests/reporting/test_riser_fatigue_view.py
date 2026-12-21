@@ -251,7 +251,8 @@ def test_margin_verdict_boundary(case, life, margin, passed):
 
 
 @pytest.mark.parametrize("life,margin,passed", [
-    (40.0, 1.0 - 1e-10, True), (40.0 - 1e-9, 1.0, False),
+    # The life and the margin lie on either side of the 1e-9 comparison limit.
+    (40.0 * (1 - 0.9e-9), 1.0 - 1.5e-9, True), (40.0 * (1 - 1.5e-9), 1.0 - 0.9e-9, False),
 ])
 def test_tolerance_does_not_override_margin_verdict(case, tmp_path, life, margin, passed):
     results, inputs, options = case
@@ -292,3 +293,35 @@ def test_reference_title_displayed(case):
     html = render_fatigue_view(case[0], case[1], **case[2])
     assert "<th>Title</th>" in html
     assert "<td>Synthetic fatigue method</td>" in html
+
+
+@pytest.mark.parametrize("field", ["total_damage", "fatigue_life_years", "dff_margin"])
+def test_zero_is_only_allowed_for_a_single_contribution(case, field):
+    results, inputs, options = case
+    results["segments"][0][field] = 0.0
+    bind(results, inputs, options)
+    with pytest.raises(ValueError, match=f"{field} must be positive"):
+        render_fatigue_view(results, inputs, **options)
+
+
+@pytest.mark.parametrize("verdict", [False, 1])
+def test_segment_verdict_must_follow_from_its_life(case, verdict):
+    # 100 years of life against 20 years x DFF 2 passes; the record says otherwise.
+    results, inputs, options = case
+    results["segments"][0]["passes_dff"] = verdict
+    bind(results, inputs, options)
+    with pytest.raises(ValueError, match="verdict conflicts with its life"):
+        render_fatigue_view(results, inputs, **options)
+
+
+@pytest.mark.parametrize("reference, message", [
+    ("DNV-RP-C203", "must be a record"),
+    (dict(identifier="a", title="b", edition="c", locator="d", qualification="assumed"),
+     "verified or unverified"),
+])
+def test_references_need_a_record_and_a_known_qualification(case, reference, message):
+    results, inputs, options = case
+    options["references"] = [reference]
+    bind(results, inputs, options)
+    with pytest.raises(ValueError, match=message):
+        render_fatigue_view(results, inputs, **options)

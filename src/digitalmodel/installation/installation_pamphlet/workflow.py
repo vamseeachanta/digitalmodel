@@ -20,6 +20,7 @@ from typing import Any
 from digitalmodel.installation.installation_pamphlet import calculations as calc
 from digitalmodel.installation.installation_pamphlet.render import (
     DEFAULT_GENERATED_LABEL,
+    format_crane_use,
     render_pamphlet_html,
 )
 
@@ -32,7 +33,9 @@ def router(cfg: dict) -> dict:
     vessel_info = _resolve_vessel(settings)
     lifts = _resolve_lifts(cfg, settings)
     radius_m = float(settings.get("lift_radius_m", 40.0))
-    daf = float(settings.get("daf", 1.30))
+    # A stated daf wins over the location, which the base config sets to offshore.
+    daf = settings.get("daf")
+    lift_location = None if daf is not None else settings.get("lift_location")
     operations = list(settings.get("operations") or calc.DEFAULT_OPERATIONS)
     tp_grid_s = [float(t) for t in (settings.get("tp_grid_s") or calc.DEFAULT_TP_GRID_S)]
     hs_scatter_limits = [
@@ -73,6 +76,7 @@ def router(cfg: dict) -> dict:
         lifts=lifts,
         radius_m=radius_m,
         daf=daf,
+        lift_location=lift_location,
         rao_basis=rao_basis,
         operations=operations,
         tp_grid_s=tp_grid_s,
@@ -307,15 +311,21 @@ def _display_path(path: Path) -> str:
         return str(resolved)
 
 
+def _shown(value: Any, suffix: str = "") -> str:
+    """A missing console value reads "not evaluated", never "None" (#5438)."""
+    return "not evaluated" if value is None else f"{value}{suffix}"
+
+
 def _print_self_check(summary: dict[str, Any], result: dict[str, Any]) -> None:
     print("SELF-CHECK installation-pamphlet")
     print(f"  vessel: {summary['vessel']}  rao_basis: {summary['rao_basis']} ({summary['rao_provenance']})")
     for r in result["lifts"]:
         print(
             f"    {r['item']:<38} m={r['mass_air_te']:>7.2f} te  "
-            f"hook={r['hook_load_te']:>7.1f} te  util={r['utilization_pct']}%  ok={r['defensible']}"
+            f"hook={r['hook_load_te']:>7.1f} te  util={format_crane_use(r['utilization_pct'])}  "
+            f"ok={_shown(r['defensible'])}"
         )
     for op, e in result["envelopes"].items():
         hs6 = e["hs_by_tp"].get("6.0")
-        print(f"    envelope {op:<20} alpha={e['alpha']}  Hs@Tp6={hs6}")
+        print(f"    envelope {op:<20} alpha={e['alpha']}  Hs@Tp6={_shown(hs6)}")
     print(f"  html: {summary['pamphlet_html']}")

@@ -45,7 +45,7 @@
 2026-02-08 00:06:54 |   MOVE: structural\beams.md -> modules/structural/beams.md
 2026-02-08 00:06:54 |   MOVE: structural\design_and_analysis_of_steel_structural_piperacks.pdf -> modules/structural/design_and_analysis_of_steel_structural_piperacks.pdf
 2026-02-08 00:06:54 |   MOVE: structural\platebuckling\212 Buckling of Plates.pdf -> modules/structural/platebuckling\212 Buckling of Plates.pdf
-2026-02-08 00:06:54 |   MOVE: structural\platebuckling\614-CAL-2215-01 (SEWOL ANSYS Buckling Template) DRAFT2.xlsm -> modules/structural/platebuckling\614-CAL-2215-01 (SEWOL ANSYS Buckling Template) DRAFT2.xlsm
+2026-02-08 00:06:54 |   MOVE: structural\platebuckling\<private project buckling template>.xlsm -> modules/structural/platebuckling\<private project buckling template>.xlsm
 2026-02-08 00:06:54 |   MOVE: structural\platebuckling\DNV-RP-C201.pdf -> modules/structural/platebuckling\DNV-RP-C201.pdf
 2026-02-08 00:06:54 |   MOVE: structural\platebuckling\DNVcn30-1 2004.pdf -> modules/structural/platebuckling\DNVcn30-1 2004.pdf
 2026-02-08 00:06:54 |   MOVE: structural\platebuckling\MIT2_080JF13_Lecture11 (Plate Buckling).pdf -> modules/structural/platebuckling\MIT2_080JF13_Lecture11 (Plate Buckling).pdf

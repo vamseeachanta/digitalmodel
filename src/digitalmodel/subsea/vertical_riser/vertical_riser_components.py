@@ -15,6 +15,7 @@ from digitalmodel.solvers.orcaflex.orcaflex_model_components import (
 )
 from digitalmodel.infrastructure.base_solvers.viv.shear7_model_components import Shear7ModelComponents
 from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
+from digitalmodel.common.units import KPA_PER_PSI
 
 
 class VerticalRiser:
@@ -198,14 +199,11 @@ class VerticalRiser:
                 * 0.4536
                 / 0.0254
             )
-            wet_weight_per_unit_length = (
-                dry_weight_per_unit_length
-                - math.pi
-                / 4
-                * self.cfg["Material"]["SeaWater"]["Rho"]
-                * buoyancy_diameter**2
-                / 1000
-                * 9.81
+            wet_weight_per_unit_length = self.calculated_wet_mass_per_length(
+                dry_weight_per_unit_length,
+                buoyancy_diameter,
+                pipe_id,
+                self.cfg["Material"]["SeaWater"]["Rho"],
             )
             property_dictionary["section_properties"]["pipe"].update(
                 {
@@ -216,10 +214,13 @@ class VerticalRiser:
             )
 
         else:
-            logging.info(
-                "Properties can not evaluated for below jt values row as *Weight Method* not available"
+            # Neither branch ran, so no buoyancy diameter or wet weight exists
+            # for this row; refuse it rather than fail later on an unbound name.
+            raise ValueError(
+                "Weight Method must be 'measured' or 'calculated' for riser "
+                f"joint {self.riser_joints.iloc[row_index]['Component']!r}; got "
+                f"{self.riser_joints.iloc[row_index]['Weight Method']!r}"
             )
-            logging.info(self.riser_joints.iloc[row_index])
 
         if math.isnan(self.riser_joints.iloc[row_index]["Drag Diameter"]):
             drag_diameter = buoyancy_diameter
@@ -260,6 +261,20 @@ class VerticalRiser:
         # TODO Convert this into DF so things can be simple look_up
         self.pipe_properties.append(property_dictionary)
 
+    @staticmethod
+    def calculated_wet_mass_per_length(dry_kg_per_m, buoyancy_od_m, bore_id_m, rho_kg_m3):
+        """Flooded submerged mass per length (kg/m): dry mass less the water
+        displaced by the wall, rho * pi/4 * (OD^2 - ID^2).
+
+        This is the basis of the measured branch, which recovers the buoyancy
+        diameter from (dry - wet) = rho * pi/4 * (D^2 - ID^2), and of the
+        stack-up, which adds only the contents' weight in excess of sea water.
+        The displaced term was divided by 1000 and multiplied by 9.81, a weight
+        in kN/m subtracted from a mass in kg/m (#5434): for a 21 in x 0.875 in
+        steel joint, 280.18 kg/m dry, it gave 277.93 kg/m instead of 243.59.
+        """
+        return dry_kg_per_m - math.pi / 4 * rho_kg_m3 * (buoyancy_od_m**2 - bore_id_m**2)
+
     def update_property_dictionary_to_si_units(self, quantities_imperial):
         """Convert section properties in place for the SI model builder.
 
@@ -280,13 +295,12 @@ class VerticalRiser:
         quantities_si["J"] = quantities_imperial["J"] * _in4_to_m4
         quantities_si["Jo"] = quantities_imperial["Jo"] * _in4_to_m4
         quantities_si["Ji"] = quantities_imperial["Ji"] * _in4_to_m4
-        quantities_si["EI"] = quantities_imperial["EI"] * 6.894745 * (0.0254**4)
-        quantities_si["EA"] = quantities_imperial["EA"] * 6.894745 * (0.0254**2)
-        quantities_si["GJ"] = quantities_imperial["GJ"] * 6.894745 * (0.0254**4)
+        quantities_si["EI"] = quantities_imperial["EI"] * KPA_PER_PSI * (0.0254**4)
+        quantities_si["EA"] = quantities_imperial["EA"] * KPA_PER_PSI * (0.0254**2)
+        quantities_si["GJ"] = quantities_imperial["GJ"] * KPA_PER_PSI * (0.0254**4)
         quantities_si["E"] = Q_(quantities_imperial["E"], "psi").to("kPa").magnitude
-        quantities_si["SMYS"] = quantities_imperial["SMYS"] * 6.894745
-        quantities_si["SMUS"] = quantities_imperial["SMUS"] * 6.894745
-        quantities_si["SMUS"] = quantities_imperial["SMUS"] * 6.894745
+        quantities_si["SMYS"] = quantities_imperial["SMYS"] * KPA_PER_PSI
+        quantities_si["SMUS"] = quantities_imperial["SMUS"] * KPA_PER_PSI
 
         return quantities_si
 
@@ -334,26 +348,26 @@ class VerticalRiser:
         self.stack_up_properties_df = stack_up_calculations.stack_up_properties_df
 
     def calculate_auxiliary_line_properties(self):
-        self.auxiliary_lines_properties = {"Ai": 0}
+        """Sum the bore areas of the auxiliary-line rows, in m**2.
+
+        Each ``Joint Type == "auxiliary_line"`` row contributes
+        pi/4 * (Pipe OD - 2 * Pipe WT)**2, with OD and WT in inches. The area is
+        taken from the rows themselves because ``prepare_riser_model`` calls
+        this method before ``calculate_joint_properties`` fills
+        ``pipe_properties``. It had looked the rows up in that still-empty list
+        (and added the first entry's area for every match), so the auxiliary
+        bore area was always zero and ``internal_fluid_ID`` excluded the
+        auxiliary-line contents (#3320).
+        """
         auxiliary_lines = self.riser_joints[
             self.riser_joints["Joint Type"] == "auxiliary_line"
         ]
-        auxiliary_lines.reset_index(inplace=True)
-        auxiliary_lines_internal_area = 0
-        for joint_item_index in range(0, len(auxiliary_lines)):
-            for properties_index in range(0, len(self.pipe_properties)):
-                if (
-                    auxiliary_lines.loc[joint_item_index, "Component"]
-                    == self.pipe_properties[properties_index]["section_properties"][
-                        "pipe"
-                    ]["Name"]
-                ):
-                    auxiliary_lines_internal_area = (
-                        auxiliary_lines_internal_area
-                        + self.pipe_properties[0]["section_properties"]["pipe"]["Ai"]
-                    )
+        auxiliary_lines_internal_area = 0.0
+        for od_in, wt_in in zip(auxiliary_lines["Pipe OD"], auxiliary_lines["Pipe WT"]):
+            bore_m = Q_(od_in - 2 * wt_in, "inch").to("m").magnitude
+            auxiliary_lines_internal_area += math.pi / 4 * bore_m**2
 
-        self.auxiliary_lines_properties["Ai"] = auxiliary_lines_internal_area
+        self.auxiliary_lines_properties = {"Ai": auxiliary_lines_internal_area}
 
     def prepare_fea_model(self):
         print("Building FEA model ... ")

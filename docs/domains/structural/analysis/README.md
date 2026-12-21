@@ -1,17 +1,7 @@
 # analysis
 
-> Part of `digitalmodel.structural`
+> `digitalmodel.structural.analysis`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.structural.analysis import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/structural/analysis](../../../../src/digitalmodel/structural/analysis/)
+- [Knowledge pack](../../../../src/digitalmodel/structural/analysis/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/structural/analysis](../../../../tests/structural/analysis/)

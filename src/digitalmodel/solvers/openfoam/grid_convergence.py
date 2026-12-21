@@ -23,86 +23,20 @@ both the fine-mesh GCI (the usual number) and the medium-mesh GCI.
 from __future__ import annotations
 
 import json
-import math
-from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Sequence
 
-__all__ = ["GridConvergence", "grid_convergence", "settled_mean", "gci_report", "GridConvergenceError"]
+from digitalmodel.verification import (
+    FS_THREE_MESH,
+    GridConvergence,
+    GridConvergenceError,
+    grid_convergence,
+)
 
-FS_THREE_MESH = 1.25
-
-
-class GridConvergenceError(ValueError):
-    pass
-
-
-@dataclass(frozen=True)
-class GridConvergence:
-    h: tuple[float, float, float]        # fine, medium, coarse representative size
-    f: tuple[float, float, float]        # coefficient on fine, medium, coarse
-    r21: float
-    r32: float
-    p: float                             # observed order of accuracy
-    f_ext: float                         # Richardson extrapolation from the fine pair
-    e21_pct: float                       # |f2 - f1| / |f1| in %
-    e32_pct: float
-    gci_fine_pct: float                  # GCI on the fine mesh (Fs 1.25)
-    gci_medium_pct: float                # GCI on the medium mesh
-    asymptotic_ratio: float              # gci_medium / (r21^p * gci_fine), ~1 in the asymptotic range
-    monotone: bool                       # convergence is monotone (same sign of successive differences)
-    oscillatory: bool
-
-    def to_dict(self) -> dict:
-        return asdict(self)
-
-
-def grid_convergence(h: Sequence[float], f: Sequence[float], fs: float = FS_THREE_MESH,
-                     max_iter: int = 100) -> GridConvergence:
-    """Three-mesh Richardson / GCI. ``h`` and ``f`` ordered fine, medium, coarse."""
-    if len(h) != 3 or len(f) != 3:
-        raise GridConvergenceError("need exactly three meshes: fine, medium, coarse")
-    h1, h2, h3 = (float(x) for x in h)
-    f1, f2, f3 = (float(x) for x in f)
-    if not (0 < h1 < h2 < h3):
-        raise GridConvergenceError(f"sizes must increase fine -> coarse, got {h}")
-    r21, r32 = h2 / h1, h3 / h2
-    if min(r21, r32) < 1.1:
-        raise GridConvergenceError(f"refinement ratios too close to 1 for a usable estimate: r21={r21:.3f}, r32={r32:.3f}")
-    e21, e32 = f2 - f1, f3 - f2
-    if e21 == 0 or e32 == 0:
-        raise GridConvergenceError("two meshes gave identical values; the order cannot be observed")
-    ratio = e32 / e21
-    oscillatory = ratio < 0
-    monotone = not oscillatory
-    s = 1.0 if ratio > 0 else -1.0
-    # p from  e32/e21 = (r21^p - 1)/(r32^p - 1) * r21^p ... solved by fixed point (Celik et al. 2008)
-    p = abs(math.log(abs(ratio))) / math.log(r21)
-    for _ in range(max_iter):
-        q = math.log((r21 ** p - s) / (r32 ** p - s)) if r21 != r32 else 0.0
-        p_new = abs(math.log(abs(ratio)) + q) / math.log(r21)
-        if abs(p_new - p) < 1e-10:
-            p = p_new
-            break
-        p = p_new
-    if not math.isfinite(p) or p <= 0:
-        raise GridConvergenceError(f"observed order is not positive/finite: p={p}")
-    f_ext = (r21 ** p * f1 - f2) / (r21 ** p - 1.0)
-    ea21 = abs(e21 / f1) if f1 else float("nan")
-    ea32 = abs(e32 / f2) if f2 else float("nan")
-    gci_fine = fs * ea21 / (r21 ** p - 1.0)
-    gci_medium = fs * ea32 / (r32 ** p - 1.0)
-    # Asymptotic-range check on ABSOLUTE errors: e32/(r32^p - 1) against
-    # r21^p * e21/(r21^p - 1) is exactly 1 for a pure power law; the same
-    # ratio of the relative GCIs is not, because they are normalised by
-    # different f's.
-    asym = (abs(e32) / (r32 ** p - 1.0)) / (r21 ** p * abs(e21) / (r21 ** p - 1.0))
-    return GridConvergence(
-        h=(h1, h2, h3), f=(f1, f2, f3), r21=r21, r32=r32, p=p, f_ext=f_ext,
-        e21_pct=100 * ea21, e32_pct=100 * ea32,
-        gci_fine_pct=100 * gci_fine, gci_medium_pct=100 * gci_medium,
-        asymptotic_ratio=asym, monotone=monotone, oscillatory=oscillatory,
-    )
+__all__ = [
+    "FS_THREE_MESH", "GridConvergence", "grid_convergence", "settled_mean",
+    "gci_report", "GridConvergenceError",
+]
 
 
 def settled_mean(coefficient_dat: Path, column: str = "Cd", window: int = 400) -> tuple[float, float, int]:
@@ -112,13 +46,13 @@ def settled_mean(coefficient_dat: Path, column: str = "Cd", window: int = 400) -
     drift is |mean(last window) - mean(previous window)| / mean(last window):
     the settling check the free-surface gate applies (0.2 % per component).
     """
-    lines = [l for l in Path(coefficient_dat).read_text().splitlines() if l.strip()]
-    header = [l for l in lines if l.startswith("#") and column in l]
+    lines = [line for line in Path(coefficient_dat).read_text(encoding="utf-8").splitlines() if line.strip()]
+    header = [line for line in lines if line.startswith("#") and column in line]
     if not header:
         raise GridConvergenceError(f"{coefficient_dat}: no header naming column {column!r}")
     names = header[-1].lstrip("#").split()
     col = names.index(column)
-    rows = [l.split() for l in lines if not l.startswith("#")]
+    rows = [line.split() for line in lines if not line.startswith("#")]
     if len(rows) < 2 * window:
         raise GridConvergenceError(f"{coefficient_dat}: {len(rows)} rows, need {2 * window} for two windows")
     vals = [float(r[col]) for r in rows]
@@ -166,7 +100,11 @@ def gci_report(cases: Sequence[Path], column: str = "Cd", window: int = 400,
 def force_split(case: Path, window: int = 400, forces_relpath: str = "postProcessing/forces/0/force.dat") -> tuple[float, float]:
     """(pressure share, viscous share) of the x-force over the last window, from
     a `forces` function object's force.dat (total_x, pressure_x, viscous_x)."""
-    rows = [l.split() for l in (Path(case) / forces_relpath).read_text().splitlines() if l.strip() and not l.startswith("#")]
+    rows = [
+        line.split()
+        for line in (Path(case) / forces_relpath).read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
     if len(rows) < window:
         raise GridConvergenceError(f"{case}: {len(rows)} force rows, need {window}")
     last = rows[-window:]

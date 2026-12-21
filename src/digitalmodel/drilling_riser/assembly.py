@@ -30,6 +30,8 @@ from digitalmodel.drilling_riser.adapter import (
     KIPS_TO_KN,
     compute_riser_string_weight_kn,
 )
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "RigCapabilityCheck",
@@ -229,6 +231,7 @@ def minimum_top_tension_16q(
     Example (synthetic): ``minimum_top_tension_16q(1000.0, n_units=8,
     n_fail=1, efficiency=0.9, fleet_angle_factor=1.02)``.
     """
+    _v.non_negative("t_srmin_kn", t_srmin_kn)
     if fleet_angle_factor < 1.0:
         raise ValueError(
             f"fleet_angle_factor must be >= 1.0, got {fleet_angle_factor}"
@@ -276,9 +279,17 @@ def check_rig_capability(
     """Check a 16Q minimum-top-tension demand against a
     ``RigRiserInterfaceRow``. Missing capability data yields
     ``INSUFFICIENT_DATA`` — never a guessed verdict. ``n_fail`` is
-    caller-supplied (failure allowances are prose-only in the rig table)."""
+    caller-supplied (failure allowances are prose-only in the rig table).
+
+    ``tensioner_capacity_basis`` (#4866) selects the capacity arithmetic:
+    ``per_unit`` gives surviving units x unit capacity; ``system`` gives the
+    system rating x surviving / installed units, which assumes equal units.
+    Any other basis (``unconfirmed``, empty or absent) yields
+    ``INSUFFICIENT_DATA``: a per-unit and a system reading of one number
+    differ by the unit count."""
     n_units = _unit_count(rig)
     capacity_kips = rig.tensioner_capacity_kips
+    basis = getattr(rig, "tensioner_capacity_basis", "") or ""
     if n_units is None or capacity_kips is None:
         missing = "n_units" if n_units is None else "tensioner_capacity_kips"
         return RigCapabilityCheck(
@@ -288,6 +299,18 @@ def check_rig_capability(
             n_units=n_units,
             verdict="INSUFFICIENT_DATA",
             reason=f"rig row {rig.rig_ref!r} lacks {missing}",
+        )
+    if basis not in ("per_unit", "system"):
+        return RigCapabilityCheck(
+            min_top_tension_kn=min_top_tension_kn,
+            capacity_kn=None,
+            utilization=None,
+            n_units=n_units,
+            verdict="INSUFFICIENT_DATA",
+            reason=(
+                f"rig row {rig.rig_ref!r} tensioner capacity basis is "
+                f"{basis or 'not stated'!s}; per-unit or system rating not established"
+            ),
         )
     surviving = n_units - int(n_fail)
     if surviving < 1:
@@ -299,12 +322,15 @@ def check_rig_capability(
             verdict="INSUFFICIENT_DATA",
             reason=f"n_fail={n_fail} leaves no surviving units of {n_units}",
         )
-    capacity_kn = surviving * float(capacity_kips) * KIPS_TO_KN
+    if basis == "per_unit":
+        capacity_kn = surviving * float(capacity_kips) * KIPS_TO_KN
+    else:
+        capacity_kn = float(capacity_kips) * surviving / n_units * KIPS_TO_KN
     utilization = min_top_tension_kn / capacity_kn
     return RigCapabilityCheck(
         min_top_tension_kn=min_top_tension_kn,
         capacity_kn=capacity_kn,
         utilization=utilization,
         n_units=n_units,
-        verdict="PASS" if utilization <= 1.0 else "EXCEEDS",
+        verdict="PASS" if within_limit(utilization, 1.0) else "EXCEEDS",
     )

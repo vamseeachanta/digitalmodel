@@ -140,7 +140,7 @@ print(f"Success rate: {results['success_rate']}%")
 Generate specific models:
 
 ```python
-from digitalmodel.orcaflex.model_generator import generate_model
+from digitalmodel.solvers.orcaflex.model_generator import generate_model
 
 # Generate single model
 model = generate_model(
@@ -216,7 +216,7 @@ Evaluate performance across different metocean conditions.
 Compare different steel grades and materials.
 
 ### 5. Safety Factor Analysis
-Ensure adequate safety factors across conditions.
+Compare safety factors with the required values across conditions.
 
 ---
 
@@ -279,7 +279,7 @@ df.to_csv('results/custom_analysis.csv')
 ### Convert to .dat Format
 
 ```python
-from digitalmodel.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
+from digitalmodel.solvers.orcaflex.orcaflex_converter_enhanced import OrcaFlexConverterEnhanced
 
 converter = OrcaFlexConverterEnhanced(
     input_dir=Path("models/"),
@@ -361,7 +361,7 @@ This example demonstrates:
 
 ## References
 
-- **OrcaFlex Model Generator**: src/digitalmodel/modules/orcaflex/model_generator/
+- **OrcaFlex Model Generator**: src/digitalmodel/solvers/orcaflex/model_generator/
 - **Component Library**: docs/domains/orcaflex/templates/components/
 - **SCR Template**: docs/domains/orcaflex/templates/risers/scr_catenary/
 - **File Converter**: .claude/skills/orcaflex-file-conversion/SKILL.md

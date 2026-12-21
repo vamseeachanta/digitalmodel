@@ -88,6 +88,11 @@ def test_through_wall_after_fca_escalates_without_strength():
     result = pitting.router(cfg)["api579_pitting_screen"]
     assert result["decision"]["verdict"] == "ESCALATE"
     assert result["level2"]["rsf"] is None
+    assert {
+        "pitting.consumed_ligament",
+        "pitting.deep_ligament",
+        "pitting.background_below_tmin",
+    }.issubset(result["decision"]["applicability"]["flags"])
 
 
 def test_pipeline_catalog_delivers_workflow_without_claiming_published_validation():

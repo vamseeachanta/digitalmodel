@@ -10,8 +10,16 @@ Source / citation
 -----------------
 - Williamson, C.H.K. (1996). "Vortex dynamics in the cylinder wake."
   Annu. Rev. Fluid Mech. 28.
-- Henderson, R.D. (1997). "Details of the drag curve near the onset of vortex
-  shedding." Phys. Fluids 9.
+- Henderson, R.D. (1995). "Details of the drag curve near the onset of vortex
+  shedding." Phys. Fluids 7, 2102-2104. doi:10.1063/1.868459
+- Qu, L., Norberg, C., Davidson, L., Peng, S.-H., Wang, F. (2013). "Quantitative
+  numerical analysis of flow past a circular cylinder at Reynolds number between
+  50 and 200." J. Fluids Struct. 39, 347-370 (Table 2, case D9: Cd 1.319,
+  rms Cl 0.2253, St 0.1648).
+- Williamson's St-Re fit (Annu. Rev. Fluid Mech. 28, p. 494, Fig. 7a) gives
+  St = 0.1643 at Re = 100.
+- Three-grid OpenFOAM v2606 run record with grid uncertainty:
+  docs/domains/cfd/runs/vs-01-cylinder-re100/README.md
 - OpenFOAM tutorials: incompressible transient pimpleFoam cylinder; community
   canonical case (wolfdynamics "Flow around a cylinder"):
   https://www.wolfdynamics.com/wiki/tut_2D_cylinder.pdf
@@ -23,6 +31,7 @@ within ~5%) and Strouhal St ~= 0.164 (within ~5%) from the lift-force FFT.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Tuple
@@ -71,6 +80,10 @@ def strouhal_number(
     Raises:
         ValueError: If ``diameter`` or ``velocity`` is not positive.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(shedding_frequency)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"shedding_frequency must be finite and > 0, got {shedding_frequency!r}")
     if diameter <= 0.0:
         raise ValueError(f"diameter must be positive, got {diameter}")
     if velocity <= 0.0:
@@ -94,6 +107,13 @@ def shedding_frequency(
     Raises:
         ValueError: If ``diameter`` is not positive.
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(strouhal)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"strouhal must be finite and > 0, got {strouhal!r}")
+    v = float(velocity)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"velocity must be finite and > 0, got {velocity!r}")
     if diameter <= 0.0:
         raise ValueError(f"diameter must be positive, got {diameter}")
     return strouhal * velocity / diameter
@@ -108,15 +128,13 @@ def shedding_frequency(
 class CylinderConfig:
     """Small config for the Re=100 laminar cylinder validation case.
 
-    The kinematic viscosity defaults to ``1e-6`` to match the single-phase
-    ``transportProperties`` template (``TRANSPORT_SINGLE``) the case builder
-    writes; the free-stream velocity is derived from the target ``reynolds``
-    and the diameter so the generated case is self-consistent.
+    The inlet velocity is derived from the target Reynolds number, diameter
+    and viscosity. The builder writes the configured viscosity explicitly.
 
     Attributes:
         reynolds: Target diameter Reynolds number ``U*D/nu`` (100 for the gate).
         diameter: Cylinder diameter D (m).
-        nu: Kinematic viscosity (m^2/s); keep aligned with the template.
+        nu: Kinematic viscosity (m^2/s).
         name: Case directory name.
     """
 
@@ -127,8 +145,15 @@ class CylinderConfig:
 
     @property
     def free_stream_velocity(self) -> float:
-        """Free-stream velocity U = Re * nu / D (m/s)."""
-        return self.reynolds * self.nu / self.diameter
+        """Free-stream velocity U = Re * nu / D (m/s), finite and positive."""
+        for name in ("reynolds", "nu", "diameter"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
+        velocity = self.reynolds * self.nu / self.diameter
+        if not math.isfinite(velocity) or velocity <= 0:
+            raise ValueError("reynolds, nu and diameter must yield finite positive velocity")
+        return velocity
 
     def expected_shedding_frequency(self) -> float:
         """Expected vortex-shedding frequency f = St*U/D (Hz)."""
@@ -149,9 +174,8 @@ def build_cylinder_case(
     owns the enum, so we reuse ``CaseType.VIV`` (see #1166). The block mesh
     emitted by :class:`OpenFOAMCaseBuilder` is a plain box without the
     cylinder body or 2D ``empty`` patches; the analytical gate is solver-
-    independent, and the solve assertions are only exercised on solver-capable
-    hosts (a solver-capable host would also supply the cylinder mesh + the
-    ``forceCoeffs`` function object).
+    independent. This remains an incomplete validation case until a cylinder
+    mesh and force extraction are supplied and verified with a solver.
 
     Args:
         config: Cylinder configuration; defaults to ``CylinderConfig()``.
@@ -181,15 +205,33 @@ def build_cylinder_case(
     )
 
     # Resolve several shedding periods so the lift FFT has a clean peak.
-    period = 1.0 / config.expected_shedding_frequency()
+    frequency = config.expected_shedding_frequency()
+    if not math.isfinite(frequency) or frequency <= 0:
+        raise ValueError("reynolds, nu and diameter must yield finite positive shedding frequency")
+    period = 1.0 / frequency
     case.solver_config.end_time = 30.0 * period
     case.solver_config.delta_t = period / 200.0
     case.solver_config.write_interval = 50
+    for name in ("end_time", "delta_t"):
+        value = getattr(case.solver_config, name)
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"reynolds, nu and diameter must yield finite positive {name}")
 
     case.metadata.update(_provenance(config))
 
     builder = OpenFOAMCaseBuilder(case)
-    return builder.build(Path(parent_dir))
+    case_dir = builder.build(Path(parent_dir))
+    # The generic builder has a fixed water template. Bind this case's nu
+    # without changing that builder's public API or other case types.
+    transport = case_dir / "constant" / "transportProperties"
+    content, count = re.subn(
+        r"^nu\s+[^;]+;", f"nu              {config.nu};",
+        transport.read_text(), flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise ValueError("nu: expected one generated transportProperties entry")
+    transport.write_text(content)
+    return case_dir
 
 
 def _provenance(config: CylinderConfig) -> Dict[str, Any]:
@@ -197,11 +239,14 @@ def _provenance(config: CylinderConfig) -> Dict[str, Any]:
     return {
         "validation_case": "cylinder_re100",
         "issue": "#1166",
-        "reference": "Williamson (1996); Henderson (1997)",
+        "reference": "Williamson (1996); Henderson (1995); Qu et al. (2013)",
         "citations": [
             "Williamson, C.H.K. (1996), Vortex dynamics in the cylinder "
-            "wake, Annu. Rev. Fluid Mech. 28",
-            "Henderson, R.D. (1997), Phys. Fluids 9",
+            "wake, Annu. Rev. Fluid Mech. 28, 477-539",
+            "Henderson, R.D. (1995), Details of the drag curve near the onset "
+            "of vortex shedding, Phys. Fluids 7, 2102-2104",
+            "Qu, L. et al. (2013), J. Fluids Struct. 39, 347-370, Table 2 case D9",
+            "docs/domains/cfd/runs/vs-01-cylinder-re100/README.md",
             "https://www.wolfdynamics.com/wiki/tut_2D_cylinder.pdf",
         ],
         "reynolds": config.reynolds,

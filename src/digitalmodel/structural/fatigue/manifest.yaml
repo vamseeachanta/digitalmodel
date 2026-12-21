@@ -2,7 +2,7 @@ module: structural/fatigue
 description: "Fatigue analysis including S-N curves, rainflow, frequency domain, and scatter diagram methods"
 primary_standard:
   id: DNV-RP-C203
-  edition: 2021
+  edition: "2011-10"
   title: "Fatigue Design of Offshore Steel Structures"
 functions:
   - name: scatter_fatigue_damage

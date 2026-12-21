@@ -29,59 +29,36 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/gmsh-meshing-tests.yml"
-  pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
-    paths:
-      - "src/digitalmodel/solvers/gmsh_meshing/**"
-      - "src/digitalmodel/solvers/openfoam/**"
-      - "tests/solvers/gmsh_meshing/**"
-      - "tests/solvers/openfoam/**"
-      - "examples/hydrodynamics/oc4-semisub/**"
-      - "tests/hydrodynamics/test_oc4_public_mesh.py"
-      - "tests/hydrodynamics/test_oc4_extended_band.py"
-      - "tests/hydrodynamics/test_oc4_complex_export.py"
-      - "tests/hydrodynamics/test_oc4_staged_band.py"
-      - "tests/hydrodynamics/test_oc4_tail_bound.py"
-      - "tests/hydrodynamics/test_oc4_damage_tail.py"
-      - "tests/hydrodynamics/test_oc4_retained_measurements.py"
-      - "tests/solvers/smoke/test_ci_registration.py"
-      - "tests/scripts/test_cfd_python_install.py"
-      - "tests/scripts/test_dispatch_cfd_run.py"
-      - "tests/scripts/test_synthetic_tank_3d_smoke.py"
-      - "scripts/cfd/run_synthetic_tank_3d_smoke.py"
-      - "scripts/setup/dispatch-cfd-run.py"
-      - "scripts/setup/provision-cfd-box.sh"
-      - "scripts/setup/verify-cfd-box.sh"
-      - "examples/cfd/synthetic_l_tank/input.yml"
-      - "docs/api/cfd/synthetic-l-tank-smoke.json"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/gmsh-meshing-tests.yml"
+  # Pull requests no longer run this (about 10 minutes); pushes to main and
+  # develop do, and the nightly full run covers these tests.
+  # Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
   workflow_dispatch:
 
 concurrency:
-  # A title or description edit gets a group of its own, so its no-op run cancels nothing.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
+env:
+  UV_PYTHON: "3.12"
+
 jobs:
   focused-tests:
-    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - focused-tests' || 'focused-tests' }}"
+    name: focused-tests
     # Draft pull requests wait: the gates start when the pull request is marked ready.
-    # A title or description edit ("edited" without a base change) runs no job. The job then
-    # takes another name, so its skipped check does not stand in for an earlier result.
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","x64"]') }}
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on: >-
+      ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && fromJSON('["self-hosted","Linux","X64"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     defaults:
       run:
         working-directory: repos/digitalmodel
     steps:
       - name: Checkout digitalmodel
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -157,7 +134,7 @@ jobs:
           printf 'tip=%s\n' "$tip" >> "$GITHUB_OUTPUT"
 
       - name: Checkout pinned assetutilities sibling
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: vamseeachanta/assetutilities
           ref: 993f1b5ddc90b56ecf531bedb1b84f5efe096700
@@ -194,14 +171,14 @@ jobs:
           "$RUNNER_TEMP/actionlint/actionlint" .github/workflows/gmsh-meshing-tests.yml
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
           enable-cache: ${{ runner.environment != 'self-hosted' }}
           cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
       - name: Set up Python
-        run: uv python install 3.11
+        run: uv python install 3.12
 
       - name: Install Gmsh runtime libraries
         run: dpkg -s libglu1-mesa >/dev/null 2>&1 || (sudo -n apt-get update -qq && sudo -n apt-get install -y -qq libglu1-mesa)

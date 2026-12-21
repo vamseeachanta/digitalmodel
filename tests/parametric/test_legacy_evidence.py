@@ -55,13 +55,24 @@ def test_exists_claim_is_limited_to_the_cited_revision_and_path():
         "refs/heads/codex/implmap-work", "refs/pull/2545/head",
     ]
     assert evidence.read_evidence(ROOT, revision, path)
-    # Archived main contains the identical blob at this unlisted commit. A clone
-    # that fetched tags may hold the commit (tags point into pre-reset history),
-    # so it is refused either as unlisted or as off main; both are refusals.
-    with pytest.raises(ValueError, match="No frozen evidence|Unavailable evidence on main"):
-        evidence.read_evidence(ROOT, "38d3f79a2efc4796e95ef932f8e224873b7398a8", path)
-    with pytest.raises(ValueError, match="No frozen evidence"):
-        evidence.read_evidence(ROOT, revision, "README.md")
+    # Neither the same blob at another revision nor another path at the
+    # cited revision is covered by the frozen claim.
+    for sha, uncited in [
+        ("38d3f79a2efc4796e95ef932f8e224873b7398a8", path),
+        (revision, "README.md"),
+    ]:
+        with pytest.raises(ValueError, match="No frozen evidence"):
+            evidence.read_legacy(ROOT, sha, uncited)
+
+        # Tags or PR refs can retain either pre-reset commit locally. In
+        # that case the public reader must reject it on main ancestry.
+        local = subprocess.check_output(
+            ["git", "-C", str(ROOT), "rev-parse", f"--disambiguate={sha}"]
+        ).strip()
+        reason = "Unavailable evidence on main" if local else "No frozen evidence"
+        with pytest.raises(ValueError) as error:
+            evidence.read_evidence(ROOT, sha, uncited)
+        assert str(error.value) == f"{reason} for {sha}:{uncited}"
 
 
 def test_corrupt_stored_bytes_are_rejected(tmp_path):

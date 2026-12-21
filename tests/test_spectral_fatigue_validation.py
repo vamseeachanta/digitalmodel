@@ -39,6 +39,8 @@ from digitalmodel.structural.fatigue.worked_examples import (
     mooring_chain,
 )
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
 
 # -----------------------------------------------------------------------
 # 1. S-N Curve Reference Values (DNV-RP-C203 Table 2-1, in air)
@@ -330,23 +332,33 @@ class TestSpectralFatigue:
             f"narrow-band {nb_result.damage_rate:.4e} (with 5% tolerance)"
         )
 
-    def test_tovo_benasciutti_bounded(self, broadband_psd, no_cafl_curve):
-        """Tovo-Benasciutti should lie between Dirlik and narrow-band."""
+    def test_tovo_benasciutti_bounded(self, broadband_psd):
+        """BT2 equals lambda*D_NB from independently integrated moments.
+
+        #4275 item 42 replaced a 0.1x-10x window. Metals 11 (2021) 1333,
+        Eqs. (2), (5), (11), (13), transcribed in
+        docs/domains/fatigue/benasciutti-tovo-correction.md. BT2 is qualified
+        for a single-slope curve without a cap or limit, so cutoff_cycles=inf.
+        The relative tolerance 1e-6 covers quadrature of the same samples only.
+        """
         freq, psd = broadband_psd
+        curve = PowerLawSNCurve(
+            name="DNV-D-NoCafl", A=5.73e11, m=3.0,
+            fatigue_limit=0.0, cutoff_cycles=np.inf,
+        )
+        omega = 2 * np.pi * freq
+        m0, m1, m2, m4 = (float(_trapezoid(omega ** j * psd, freq)) for j in (0, 1, 2, 4))
+        alpha1, alpha2 = m1 / np.sqrt(m0 * m2), m2 / np.sqrt(m0 * m4)
+        w = ((alpha1 - alpha2) / (1 - alpha2)) * (
+            1.112 * (1 - alpha1) * np.exp(2.11 * alpha2)
+            + (alpha1 - alpha2) / (1 - alpha2))
+        correction = w + (1 - w) * alpha2 ** (curve.m - 1)
+        d_nb = (np.sqrt(m2 / m0) / (2 * np.pi) * (2 * np.sqrt(2 * m0)) ** curve.m
+                * math.gamma(1 + curve.m / 2) / curve.A)
 
-        nb = NarrowBandMethod().calculate_damage_rate(
-            freq, psd, no_cafl_curve
-        )
-        dk = DirlikMethod().calculate_damage_rate(
-            freq, psd, no_cafl_curve
-        )
-        tb = TovoBenasciuttiMethod().calculate_damage_rate(
-            freq, psd, no_cafl_curve
-        )
-
-        min_rate = min(nb.damage_rate, dk.damage_rate) * 0.1
-        max_rate = max(nb.damage_rate, dk.damage_rate) * 10.0
-        assert min_rate <= tb.damage_rate <= max_rate
+        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, curve)
+        assert tb.damage_rate == pytest.approx(correction * d_nb, rel=1e-6)
+        assert alpha2 ** (curve.m - 1) <= correction <= 1
 
     def test_higher_psd_gives_more_damage(self, no_cafl_curve):
         """Quadrupling PSD amplitude should increase damage.

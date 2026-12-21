@@ -59,17 +59,18 @@ Routing rule: [workspace-hub:.claude/rules/codes-standards-data-routing.md §4](
 
 | Artifact | Path | Role |
 |---|---|---|
-| Synthetic sample CSV | `docs/domains/charts/phase2/validation/temp_ocimf_db.csv` | 118-row VLCC test fixture (NOT real corpus) — see companion `temp_ocimf_db.csv.README` |
+| Synthetic sample CSV | `docs/domains/charts/phase2/validation/temp_ocimf_db.csv` | 117 data rows, VLCC/Suezmax/Aframax, SYNTHETIC label header (NOT real corpus) — see companion `temp_ocimf_db.csv.README` |
 | Interactive HTML explorer | `docs/domains/charts/phase2/ocimf/ocimf_coefficient_explorer.html` | Visualizes the real corpus, 15 interactive Plotly figures |
 | Cross-project prompt template | `docs/domains/charts/phase2/ocimf/PROMPT_TEMPLATE.md` | Reusable LLM prompt for retrieving coefficients in another project |
 | Build script | `scripts/python/digitalmodel/ocimf/build_coefficient_explorer.py` | Generates the HTML explorer from the real corpus |
 | OCIMF module | `src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py` | `OCIMFDatabase`, `EnvironmentalForces` — currently uses synthetic sample |
-| OCIMF module (duplicate) | `src/digitalmodel/marine_ops/marine_analysis/environmental_loading/ocimf.py` | Twin of the above; differs by single import. Consolidation TBD. |
+| OCIMF module (deprecated alias) | `src/digitalmodel/marine_ops/marine_analysis/environmental_loading/ocimf.py` | Deprecated alias of `marine_engineering/environmental_loading/ocimf.py` (#1823). |
 | Hydrodynamics OCIMF | `src/digitalmodel/hydrodynamics/ocimf_loading.py` | Alternative MEG4 implementation with simplified hardcoded coefficients |
 | Validator | `src/digitalmodel/data_systems/data_scraping/validators/validate_ocimf_data.py` | Generic CSV validator |
 | Extraction script | `src/digitalmodel/marine_ops/marine_analysis/extraction/extract_ocimf.py` | Reads an Excel workbook (Windows path hardcoded; non-portable) |
 | Tests | `tests/marine_ops/marine_engineering/environmental_loading/test_ocimf.py` | Uses synthetic sample fixture |
-| Citation registry | `src/digitalmodel/citations/registry.py` | DNV-OS-E301 pilot; OCIMF-MEG4 wiring pending #563 |
+| Citation helper | `src/digitalmodel/citations/ocimf_meg.py` | `get_ocimf_meg_reference` for MEG3 and MEG4; no coefficient data. |
+| Citation registry | `src/digitalmodel/citations/registry.py` | DNV-OS-E301 pilot; workbook adapter wiring pending #563. |
 
 ## Schema mismatch summary
 

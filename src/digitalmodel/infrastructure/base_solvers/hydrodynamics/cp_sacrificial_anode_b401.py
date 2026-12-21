@@ -10,15 +10,17 @@ Reference: DNV-RP-B401 (all editions share the same core sizing equations)
 Functions
 ---------
 net_anode_mass          — m_net = I_c * T * 8760 / (u * epsilon)
-gross_anode_mass        — m_gross = m_net / u
-anode_count             — N = ceil(m_gross / m_anode)
-anode_resistance_flush  — Dwight: R = (rho/2piL) * (ln(2L/r) - 1)
+gross_anode_mass        — handling mass = net alloy mass + insert mass
+anode_count             — N = ceil(required net alloy / net alloy per anode)
+anode_resistance_flush  — long or short flush-mounted resistance (Table 10-7)
 anode_resistance_bracelet — Modified: R = 0.315 * rho / sqrt(A)
 driving_voltage         — E_drive = E_c - E_a
 anode_current_output    — I_a = (E_c - E_a) / R_a
 """
 
 import math
+
+from digitalmodel.cathodic_protection import _kernels as kernel
 
 
 # ---------------------------------------------------------------------------
@@ -27,15 +29,15 @@ import math
 
 def _positive(value, name):
     """Raise ValueError if value is not strictly positive."""
-    if value <= 0.0:
+    if not math.isfinite(value) or value <= 0.0:
         raise ValueError(
-            f"{name} must be > 0, got {value}"
+            f"{name} must be finite and > 0, got {value}"
         )
 
 
 def _unit_interval(value, name):
     """Raise ValueError if value is not in the range (0, 1]."""
-    if value <= 0.0 or value > 1.0:
+    if not math.isfinite(value) or value <= 0.0 or value > 1.0:
         raise ValueError(
             f"{name} must be in (0, 1.0], got {value}"
         )
@@ -67,7 +69,7 @@ def net_anode_mass(*, I_c, T, u, epsilon):
     Returns
     -------
     float
-        Net anode mass in kg.
+        Required net alloy mass in kg, including the utilisation allowance.
     """
     _positive(I_c, "I_c")
     _positive(T, "T")
@@ -76,111 +78,54 @@ def net_anode_mass(*, I_c, T, u, epsilon):
     return I_c * T * 8760.0 / (u * epsilon)
 
 
-def gross_anode_mass(*, m_net, u):
-    """Calculate gross anode mass (accounting for utilization).
+def gross_anode_mass(*, m_net, m_insert):
+    """Return the handling mass [kg] of the net alloy and its actual insert.
 
-    DNV-RP-B401 formula:
-        m_gross = m_net / u
-
-    Parameters
-    ----------
-    m_net : float
-        Net anode mass in kg.  Must be > 0.
-    u : float
-        Utilization factor (dimensionless), typically 0.8.  Must be in (0, 1].
-
-    Returns
-    -------
-    float
-        Gross anode mass in kg.
+    Both masses must refer to the same anode or group of anodes. Specify
+    zero insert mass for an anode without an insert (B401 Sec. 7.7).
     """
     _positive(m_net, "m_net")
-    _unit_interval(u, "u")
-    return m_net / u
+    if not math.isfinite(m_insert) or m_insert < 0:
+        raise ValueError(f"m_insert must be finite and >= 0, got {m_insert}")
+    return m_net + m_insert
 
 
-def anode_count(*, m_gross, m_anode):
-    """Calculate number of individual anodes required.
+def anode_count(*, m_net, m_anode):
+    """Return the number of anodes required to supply the net alloy mass.
 
-    Formula: N = ceil(m_gross / m_anode)
-
-    Parameters
-    ----------
-    m_gross : float
-        Total gross anode mass required in kg.  Must be > 0.
-    m_anode : float
-        Mass of a single anode in kg.  Must be > 0.
-
-    Returns
-    -------
-    int
-        Number of anodes (ceiling division — always rounds up).
+    ``m_net`` is the required net alloy mass from B401 Sec. 7.7.1, Eq. (2).
+    ``m_anode`` is the net alloy mass of one anode. Both are in kg.
     """
-    _positive(m_gross, "m_gross")
+    _positive(m_net, "m_net")
     _positive(m_anode, "m_anode")
-    return math.ceil(m_gross / m_anode)
+    return math.ceil(m_net / m_anode)
 
 
-def anode_resistance_flush(*, rho, L, r):
-    """Anode resistance for flush-mounted or stand-off anodes (Dwight formula).
-
-    DNV-RP-B401:
-        R_a = (rho / (2 * pi * L)) * (ln(2L/r) - 1)
-
-    Parameters
-    ----------
-    rho : float
-        Seawater resistivity in ohm·m.  Must be > 0.
-    L : float
-        Anode length in metres.  Must be > 0.
-    r : float
-        Anode equivalent radius in metres.  Must be > 0.
-
-    Returns
-    -------
-    float
-        Anode resistance in ohms.
-
-    Raises
-    ------
-    ValueError
-        If geometry is too stubby for the Dwight formula (2L/r <= e), or any
-        required parameter is non-positive.
-    """
-    _positive(rho, "rho")
+def _is_long_flush(L, width_m, thickness_m):
+    """Classify a flush anode using both Table 10-7 validity ratios."""
     _positive(L, "L")
-    _positive(r, "r")
-    ratio = 2.0 * L / r
-    if ratio <= math.e:
-        raise ValueError(
-            f"Anode geometry too stubby for Dwight formula: "
-            f"2L/r = {ratio:.4f} must be > e = {math.e:.4f} (require L/r >= 1.36)"
-        )
-    return (rho / (2.0 * math.pi * L)) * (math.log(ratio) - 1.0)
+    _positive(width_m, "width_m")
+    _positive(thickness_m, "thickness_m")
+    return L >= kernel.FLUSH_LENGTH_RATIO * max(width_m, thickness_m)
+
+
+def anode_resistance_flush(*, rho, L, width_m, thickness_m, exposed_area_m2=None):
+    """Flush-mounted anode resistance [ohm] per DNV-RP-B401 Table 10-7.
+
+    Length, width and thickness are in metres. For a short flush anode,
+    supply its exposed area in square metres. Resistivity is in ohm-metres.
+    """
+    if _is_long_flush(L, width_m, thickness_m):
+        return kernel.long_flush(rho, L, width_m, thickness_m)
+    if exposed_area_m2 is None:
+        raise ValueError("A short flush anode requires exposed_area_m2")
+    return kernel.short_flush_or_bracelet(rho, exposed_area_m2)
 
 
 def anode_resistance_bracelet(*, rho, A):
-    """Anode resistance for bracelet-type anodes.
-
-    DNV-RP-B401 modified formula:
-        R_a = 0.315 * rho / sqrt(A)
-
-    Parameters
-    ----------
-    rho : float
-        Seawater resistivity in ohm·m.  Must be > 0.
-    A : float
-        Exposed surface area of the anode in m².  Must be > 0.
-
-    Returns
-    -------
-    float
-        Anode resistance in ohms.
-    """
-    _positive(rho, "rho")
-    if A <= 0.0:
-        raise ValueError(f"A must be > 0, got {A}")
-    return 0.315 * rho / math.sqrt(A)
+    """Bracelet resistance [ohm] from resistivity [ohm-m] and exposed area [m²]."""
+    _positive(A, "A")
+    return kernel.short_flush_or_bracelet(rho, A)
 
 
 def driving_voltage(*, E_c, E_a):

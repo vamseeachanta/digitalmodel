@@ -231,8 +231,8 @@ class TestHullProfileConstruction:
     def test_block_coefficient_zero_raises(self):
         half = 10.0
         stations = [
-            HullStation(x_position=0.0, waterline_offsets=[(0.0, half)]),
-            HullStation(x_position=100.0, waterline_offsets=[(0.0, half)]),
+            HullStation(x_position=0.0, waterline_offsets=[(0.0, half), (8.0, half)]),
+            HullStation(x_position=100.0, waterline_offsets=[(0.0, half), (8.0, half)]),
         ]
         with pytest.raises(ValueError, match="block_coefficient"):
             HullProfile(
@@ -250,8 +250,8 @@ class TestHullProfileConstruction:
     def test_block_coefficient_above_one_raises(self):
         half = 10.0
         stations = [
-            HullStation(x_position=0.0, waterline_offsets=[(0.0, half)]),
-            HullStation(x_position=100.0, waterline_offsets=[(0.0, half)]),
+            HullStation(x_position=0.0, waterline_offsets=[(0.0, half), (8.0, half)]),
+            HullStation(x_position=100.0, waterline_offsets=[(0.0, half), (8.0, half)]),
         ]
         with pytest.raises(ValueError, match="block_coefficient"):
             HullProfile(
@@ -271,8 +271,8 @@ class TestHullProfileConstruction:
         # Create profile with explicit Cb
         half = 10.0
         stations = [
-            HullStation(x_position=0.0, waterline_offsets=[(0.0, half)]),
-            HullStation(x_position=100.0, waterline_offsets=[(0.0, half)]),
+            HullStation(x_position=0.0, waterline_offsets=[(0.0, half), (8.0, half)]),
+            HullStation(x_position=100.0, waterline_offsets=[(0.0, half), (8.0, half)]),
         ]
         p = HullProfile(
             name="with_cb",
@@ -290,8 +290,8 @@ class TestHullProfileConstruction:
     def test_optional_displacement_stored(self):
         half = 10.0
         stations = [
-            HullStation(x_position=0.0, waterline_offsets=[(0.0, half)]),
-            HullStation(x_position=100.0, waterline_offsets=[(0.0, half)]),
+            HullStation(x_position=0.0, waterline_offsets=[(0.0, half), (8.0, half)]),
+            HullStation(x_position=100.0, waterline_offsets=[(0.0, half), (8.0, half)]),
         ]
         p = HullProfile(
             name="with_disp",
@@ -310,8 +310,8 @@ class TestHullProfileConstruction:
         """Station x_position more than 1% beyond length_bp should raise."""
         half = 10.0
         stations = [
-            HullStation(x_position=0.0, waterline_offsets=[(0.0, half)]),
-            HullStation(x_position=110.0, waterline_offsets=[(0.0, half)]),  # >1% over
+            HullStation(x_position=0.0, waterline_offsets=[(0.0, half), (8.0, half)]),
+            HullStation(x_position=110.0, waterline_offsets=[(0.0, half), (8.0, half)]),  # >1% over
         ]
         with pytest.raises(ValueError):
             HullProfile(
@@ -388,8 +388,8 @@ class TestHullProfileYamlRoundTrip:
     def test_optional_fields_preserved(self, tmp_path):
         half = 10.0
         stations = [
-            HullStation(x_position=0.0, waterline_offsets=[(0.0, half)]),
-            HullStation(x_position=100.0, waterline_offsets=[(0.0, half)]),
+            HullStation(x_position=0.0, waterline_offsets=[(0.0, half), (8.0, half)]),
+            HullStation(x_position=100.0, waterline_offsets=[(0.0, half), (8.0, half)]),
         ]
         original = HullProfile(
             name="full",
@@ -411,8 +411,8 @@ class TestHullProfileYamlRoundTrip:
     def test_deck_profile_serialised(self):
         half = 10.0
         stations = [
-            HullStation(x_position=0.0, waterline_offsets=[(0.0, half)]),
-            HullStation(x_position=100.0, waterline_offsets=[(0.0, half)]),
+            HullStation(x_position=0.0, waterline_offsets=[(0.0, half), (8.0, half)]),
+            HullStation(x_position=100.0, waterline_offsets=[(0.0, half), (8.0, half)]),
         ]
         original = HullProfile(
             name="with_deck",

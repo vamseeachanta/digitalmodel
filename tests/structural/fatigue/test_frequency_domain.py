@@ -19,6 +19,7 @@ Uses realistic engineering values for stress PSDs, frequencies, and S-N curves.
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.special import gamma
 from unittest.mock import MagicMock, patch
 
 from digitalmodel.structural.fatigue.frequency_domain import (
@@ -38,6 +39,8 @@ from digitalmodel.structural.fatigue.sn_curves import (
     StandardSNCurves,
     get_dnv_curve,
 )
+
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
 # ---------------------------------------------------------------------------
@@ -67,6 +70,31 @@ def _make_broadband_psd(n_points=2048):
     return freq, psd
 
 
+def _angular_moments(freq, psd):
+    """m_j = integral (2*pi*f)**j S(f) df by the trapezoidal rule."""
+    omega = 2 * np.pi * np.asarray(freq, dtype=float)
+    return tuple(float(_trapezoid(omega ** j * psd, freq)) for j in (0, 1, 2, 4))
+
+
+def _independent_dirlik_damage(freq, psd, b, A):
+    """Dirlik damage per second, Metals 11 (2021) 1333, Eqs. (8)-(9), range form.
+
+    Transcription: tests/fatigue/test_benasciutti_tovo.py:45-53.
+    """
+    m0, m1, m2, m4 = _angular_moments(freq, psd)
+    alpha1, alpha2 = m1 / np.sqrt(m0 * m2), m2 / np.sqrt(m0 * m4)
+    xm = alpha1 * alpha2
+    d1 = 2 * (xm - alpha2 ** 2) / (1 + alpha2 ** 2)
+    r = (alpha2 - xm - d1 ** 2) / (1 - alpha2 - d1 + d1 ** 2)
+    d2 = (1 - alpha2 - d1 + d1 ** 2) / (1 - r)
+    d3 = 1 - d1 - d2
+    q = 1.25 * (alpha2 - d3 - d2 * r) / d1
+    peak_rate = np.sqrt(m4 / m2) / (2 * np.pi)
+    mixture = (d1 * q ** b * gamma(1 + b)
+               + 2 ** (b / 2) * gamma(1 + b / 2) * (d2 * abs(r) ** b + d3))
+    return peak_rate * (2 * np.sqrt(m0)) ** b * mixture / A
+
+
 def _make_white_noise_psd(level=1.0, f_min=0.1, f_max=50.0, n_points=2048):
     """Constant-level PSD (white noise)."""
     freq = np.linspace(f_min, f_max, n_points)
@@ -87,6 +115,16 @@ def simple_sn_curve():
 
 
 @pytest.fixture
+def bt2_sn_curve():
+    """Single-slope curve without a cycle cap or fatigue limit: the BT2 domain.
+
+    docs/domains/fatigue/benasciutti-tovo-correction.md, "Qualification and limits".
+    """
+    return PowerLawSNCurve(name='Test', A=1e12, m=3.0, fatigue_limit=0.0,
+                           cutoff_cycles=np.inf)
+
+
+@pytest.fixture
 def narrowband_psd():
     return _make_narrowband_psd()
 
@@ -94,6 +132,13 @@ def narrowband_psd():
 @pytest.fixture
 def broadband_psd():
     return _make_broadband_psd()
+
+
+@pytest.fixture
+def high_stress_broadband_psd(broadband_psd):
+    # The classical damage ordering applies where the cycle cap does not dominate.
+    freq, psd = broadband_psd
+    return freq, 100 * psd
 
 
 @pytest.fixture
@@ -302,12 +347,12 @@ class TestNarrowBandMethod:
         result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
         assert result.fatigue_life == pytest.approx(1.0 / result.damage_rate, rel=1e-10)
 
-    def test_equivalent_stress_is_twice_sigma_rms(self, narrowband_psd, simple_sn_curve):
+    def test_equivalent_stress_reproduces_damage(self, narrowband_psd, simple_sn_curve):
         freq, psd = narrowband_psd
         m = NarrowBandMethod()
         result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
-        sigma_rms = np.sqrt(result.spectral_moments.m0)
-        assert result.equivalent_stress == pytest.approx(2 * sigma_rms, rel=1e-10)
+        life = simple_sn_curve.get_allowable_cycles(result.equivalent_stress)
+        assert result.expected_cycles_per_second / life == pytest.approx(result.damage_rate, rel=1e-10, abs=0)
 
     def test_higher_psd_means_more_damage(self, simple_sn_curve):
         freq = np.linspace(0.1, 50, 500)
@@ -404,18 +449,27 @@ class TestDirlikMethod:
         r_hi = m.calculate_damage_rate(freq, psd_hi, simple_sn_curve)
         assert r_hi.damage_rate > r_lo.damage_rate
 
-    def test_narrowband_dirlik_close_to_narrowband_method(self, simple_sn_curve):
-        """For narrow-band PSD, Dirlik should give similar results to NB method."""
-        freq, psd = _make_narrowband_psd(bandwidth_hz=0.05, amplitude=50.0)
-        nb = NarrowBandMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
-        dk = DirlikMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
-        # Within an order of magnitude for narrow-band process
-        ratio = dk.damage_rate / nb.damage_rate if nb.damage_rate > 0 else 0
-        assert 0.01 < ratio < 100
+    def test_narrowband_dirlik_close_to_narrowband_method(self, bt2_sn_curve):
+        """Narrow Gaussian PSD: Dirlik equals the independent Eqs. (8)-(9) value.
 
-    def test_broadband_dirlik_less_conservative_than_narrowband(self, simple_sn_curve):
-        """For broadband PSD, Dirlik should be less conservative (lower damage) than NB."""
-        freq, psd = _make_broadband_psd()
+        #4275 item 42 replaced a 0.01-100 ratio window. The comparator is
+        _independent_dirlik_damage (Metals 11 (2021) 1333, Eqs. (8)-(9), as
+        transcribed in tests/fatigue/test_benasciutti_tovo.py:45-53). The
+        relative tolerance 1e-6 covers quadrature of the same samples only.
+        """
+        freq, psd = _make_narrowband_psd(bandwidth_hz=0.05, amplitude=50.0)
+        nb = NarrowBandMethod().calculate_damage_rate(freq, psd, bt2_sn_curve)
+        dk = DirlikMethod().calculate_damage_rate(freq, psd, bt2_sn_curve)
+        expected = _independent_dirlik_damage(freq, psd, bt2_sn_curve.m, bt2_sn_curve.A)
+        assert dk.damage_rate == pytest.approx(expected, rel=1e-6)
+        # Eq. (5) narrow-band value from the same independent moments.
+        m0, _, m2, _ = _angular_moments(freq, psd)
+        nb_expected = (np.sqrt(m2 / m0) / (2 * np.pi)
+                       * (2 * np.sqrt(2 * m0)) ** 3 * gamma(2.5) / bt2_sn_curve.A)
+        assert nb.damage_rate == pytest.approx(nb_expected, rel=1e-6)
+
+    def test_broadband_dirlik_less_conservative_than_narrowband(self, high_stress_broadband_psd, simple_sn_curve):
+        freq, psd = high_stress_broadband_psd
         nb = NarrowBandMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
         dk = DirlikMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
         # Dirlik typically gives lower damage than narrow-band for broadband processes
@@ -457,86 +511,100 @@ class TestTovoBenasciuttiMethod:
     def test_name(self):
         assert TovoBenasciuttiMethod().name == "Tovo-Benasciutti"
 
-    def test_returns_result(self, broadband_psd, simple_sn_curve):
+    def test_returns_result(self, broadband_psd, bt2_sn_curve):
         freq, psd = broadband_psd
         m = TovoBenasciuttiMethod()
-        result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        result = m.calculate_damage_rate(freq, psd, bt2_sn_curve)
         assert isinstance(result, FrequencyDomainResult)
 
-    def test_damage_rate_positive(self, broadband_psd, simple_sn_curve):
+    def test_damage_rate_positive(self, broadband_psd, bt2_sn_curve):
         freq, psd = broadband_psd
         m = TovoBenasciuttiMethod()
-        result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        result = m.calculate_damage_rate(freq, psd, bt2_sn_curve)
         assert result.damage_rate > 0
 
-    def test_fatigue_life_positive(self, broadband_psd, simple_sn_curve):
+    def test_fatigue_life_positive(self, broadband_psd, bt2_sn_curve):
         freq, psd = broadband_psd
         m = TovoBenasciuttiMethod()
-        result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        result = m.calculate_damage_rate(freq, psd, bt2_sn_curve)
         assert result.fatigue_life > 0
         assert np.isfinite(result.fatigue_life)
 
-    def test_weighting_factor_in_range(self, broadband_psd, simple_sn_curve):
+    def test_weighting_factor_in_range(self, broadband_psd, bt2_sn_curve):
         freq, psd = broadband_psd
         m = TovoBenasciuttiMethod()
-        result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        result = m.calculate_damage_rate(freq, psd, bt2_sn_curve)
         w = result.parameters['weighting_factor']
         assert 0 <= w <= 1.0
 
-    def test_narrowband_damage_in_parameters(self, broadband_psd, simple_sn_curve):
+    def test_narrowband_damage_in_parameters(self, broadband_psd, bt2_sn_curve):
         freq, psd = broadband_psd
         m = TovoBenasciuttiMethod()
-        result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        result = m.calculate_damage_rate(freq, psd, bt2_sn_curve)
         assert 'narrowband_damage' in result.parameters
-        assert 'wirsching_light_damage' in result.parameters
         assert 'correction_factor' in result.parameters
-        assert 'alpha075' in result.parameters
+        assert result.parameters['model'] == 'BT2'
+        assert result.damage_rate == pytest.approx(
+            result.parameters['correction_factor'] * result.parameters['narrowband_damage'],
+            rel=1e-12)
 
-    def test_higher_psd_more_damage(self, simple_sn_curve):
+    def test_higher_psd_more_damage(self, bt2_sn_curve):
         freq, psd_lo = _make_broadband_psd()
         psd_hi = psd_lo * 10.0
         m = TovoBenasciuttiMethod()
-        r_lo = m.calculate_damage_rate(freq, psd_lo, simple_sn_curve)
-        r_hi = m.calculate_damage_rate(freq, psd_hi, simple_sn_curve)
+        r_lo = m.calculate_damage_rate(freq, psd_lo, bt2_sn_curve)
+        r_hi = m.calculate_damage_rate(freq, psd_hi, bt2_sn_curve)
         assert r_hi.damage_rate > r_lo.damage_rate
 
-    def test_tb_less_conservative_than_narrowband(self, simple_sn_curve):
-        """TB method should be less conservative than NB for broadband."""
-        freq, psd = _make_broadband_psd()
-        nb = NarrowBandMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
-        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
-        assert tb.damage_rate <= nb.damage_rate * 1.1
+    def test_tb_less_conservative_than_narrowband(self, bt2_sn_curve):
+        """Eq. (11) bounds the BT2 correction: alpha2**(m-1) <= D_TB/D_NB <= 1.
 
-    def test_zero_psd(self, simple_sn_curve):
+        Bounds: docs/domains/fatigue/benasciutti-tovo-correction.md, "Method and sources".
+        """
+        freq, psd = _make_broadband_psd()
+        nb = NarrowBandMethod().calculate_damage_rate(freq, psd, bt2_sn_curve)
+        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, bt2_sn_curve)
+        alpha2 = nb.spectral_moments.nu
+        ratio = tb.damage_rate / nb.damage_rate
+        assert alpha2 ** (bt2_sn_curve.m - 1) <= ratio <= 1.0
+
+    def test_zero_psd(self, bt2_sn_curve):
         freq = np.linspace(0.1, 50, 500)
         psd = np.zeros_like(freq)
         m = TovoBenasciuttiMethod()
-        result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        result = m.calculate_damage_rate(freq, psd, bt2_sn_curve)
         assert result.damage_rate == 0.0
 
-    def test_sn_curve_without_m_defaults_to_3(self, broadband_psd):
+    def test_sn_curve_without_m_is_rejected(self, broadband_psd):
+        """A curve without a single slope is outside BT2; slope 3 is not assumed."""
         mock_curve = MagicMock(spec=SNCurveBase)
         mock_curve.get_allowable_cycles.return_value = 1e6
         del mock_curve.m
         del mock_curve.A
         m = TovoBenasciuttiMethod()
         freq, psd = broadband_psd
-        result = m.calculate_damage_rate(freq, psd, mock_curve)
-        assert isinstance(result, FrequencyDomainResult)
+        with pytest.raises(ValueError, match="BT2"):
+            m.calculate_damage_rate(freq, psd, mock_curve)
 
-    def test_equivalent_stress_with_A_attribute(self, broadband_psd, simple_sn_curve):
+    def test_capped_curve_is_rejected(self, broadband_psd, simple_sn_curve):
+        """simple_sn_curve keeps the 1e7 cycle cap: outside BT2 (#4275 item 5)."""
+        freq, psd = broadband_psd
+        with pytest.raises(ValueError, match="BT2"):
+            TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
+
+    def test_equivalent_stress_with_A_attribute(self, broadband_psd, bt2_sn_curve):
         """When sn_curve has A attribute, equivalent stress uses it."""
         freq, psd = broadband_psd
         m = TovoBenasciuttiMethod()
-        result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        result = m.calculate_damage_rate(freq, psd, bt2_sn_curve)
         assert result.equivalent_stress > 0
 
-    def test_equivalent_stress_zero_when_zero_damage(self, simple_sn_curve):
+    def test_equivalent_stress_zero_when_zero_damage(self, bt2_sn_curve):
         """When damage is zero, equivalent_stress should be 0."""
         freq = np.linspace(0.1, 50, 500)
         psd = np.zeros_like(freq)
         m = TovoBenasciuttiMethod()
-        result = m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        result = m.calculate_damage_rate(freq, psd, bt2_sn_curve)
         assert result.equivalent_stress == 0.0
 
 
@@ -554,13 +622,17 @@ class TestSingleMomentMethod:
     def test_name(self):
         assert SingleMomentMethod().name == "Single-Moment"
 
-    def test_calculate_raises_key_error_due_to_max_moment_bug(
+    def test_capped_curve_integrates_rayleigh_ranges(
             self, narrowband_psd, simple_sn_curve):
-        """Known bug: SingleMomentMethod uses max_moment=2 but code unpacks m4."""
+        """#4275 item 11: a capped curve returns the Rayleigh narrow-band result.
+
+        Both methods use only m0 and m2 with the Rayleigh range density.
+        """
         freq, psd = narrowband_psd
-        m = SingleMomentMethod()
-        with pytest.raises(KeyError, match="m4"):
-            m.calculate_damage_rate(freq, psd, simple_sn_curve)
+        single = SingleMomentMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
+        narrow = NarrowBandMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
+        assert single.damage_rate > 0
+        assert single.damage_rate == pytest.approx(narrow.damage_rate, rel=1e-12)
 
     def test_would_work_if_max_moment_fixed(self, narrowband_psd, simple_sn_curve):
         """Demonstrate that calling with default max_moment=4 works fine."""
@@ -659,17 +731,26 @@ class TestResponsePSDCalculator:
         assert psd_resp[idx_res] > psd_resp[idx_far] * 10
 
     def test_transfer_function_interpolation_for_mismatched_lengths(self):
-        """When transfer function array length differs, interpolation occurs."""
+        """A power gain on the 500-point input grid is interpolated to 300 output bins.
+
+        The source and target counts differ, so the interpolation branch runs.
+        The gain 1 + 0.1 f is affine, so linear interpolation is exact and the
+        expected response PSD is 1 + 0.1 f at each output frequency. A copied
+        or reindexed gain cannot satisfy this (#4275 item 41).
+        """
         calc = ResponsePSDCalculator()
         freq_in = np.linspace(0.1, 50, 500)
         psd_in = np.ones_like(freq_in)
-        # Provide a shorter TF array; the code will interpolate
-        H_short = np.ones(300) * 2.0
-        freq_resp = np.linspace(0.1, 50, 300)
+        gain_squared_in = 1.0 + 0.1 * freq_in
+        freq_resp = np.linspace(0.5, 45.0, 300)
         freq_out, psd_out = calc.calculate_response_psd(
-            freq_in, psd_in, H_short, response_frequency=freq_resp
+            freq_in, psd_in, gain_squared_in, response_frequency=freq_resp
         )
-        np.testing.assert_allclose(psd_out, 2.0, rtol=0.1)
+        np.testing.assert_allclose(freq_out, freq_resp)
+        np.testing.assert_allclose(psd_out, 1.0 + 0.1 * freq_resp, rtol=1e-12)
+        # Independent intermediate values: f = 0.5 Hz and f = 45 Hz.
+        assert psd_out[0] == pytest.approx(1.05, rel=1e-12)
+        assert psd_out[-1] == pytest.approx(5.5, rel=1e-12)
 
 
 class TestSDOFTransferFunction:
@@ -819,9 +900,10 @@ class TestCompareFrequencyMethods:
         methods = set(df['method'])
         assert 'Narrow-band' in methods
         assert 'Dirlik' in methods
-        assert 'Tovo-Benasciutti' in methods
-        # SingleMomentMethod fails due to known bug (max_moment=2 -> KeyError 'm4')
-        assert 'Single-Moment' not in methods
+        assert 'Single-Moment' in methods
+        # simple_sn_curve has a 1e7 cycle cap, outside BT2 (#4275 item 5).
+        assert 'Tovo-Benasciutti' not in methods
+        assert set(df.attrs['errors']) == {'Tovo-Benasciutti'}
 
     def test_all_damage_rates_positive(self, broadband_psd, simple_sn_curve):
         freq, psd = broadband_psd
@@ -833,9 +915,8 @@ class TestCompareFrequencyMethods:
         df = compare_frequency_methods(freq, psd, simple_sn_curve)
         assert (df['fatigue_life'] > 0).all()
 
-    def test_narrowband_most_conservative(self, broadband_psd, simple_sn_curve):
-        """Narrow-band should typically give highest damage for broadband PSD."""
-        freq, psd = broadband_psd
+    def test_narrowband_most_conservative(self, high_stress_broadband_psd, simple_sn_curve):
+        freq, psd = high_stress_broadband_psd
         df = compare_frequency_methods(freq, psd, simple_sn_curve)
         nb_damage = df.loc[df['method'] == 'Narrow-band', 'damage_rate'].values[0]
         dk_damage = df.loc[df['method'] == 'Dirlik', 'damage_rate'].values[0]
@@ -849,12 +930,13 @@ class TestCompareFrequencyMethods:
 
 class TestCrossMethodConsistency:
 
-    def test_all_methods_agree_on_spectral_moments(self, broadband_psd, simple_sn_curve):
+    def test_all_methods_agree_on_spectral_moments(self, broadband_psd, simple_sn_curve,
+                                                   bt2_sn_curve):
         """All methods should compute the same spectral moments for the same PSD."""
         freq, psd = broadband_psd
         nb = NarrowBandMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
         dk = DirlikMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
-        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
+        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, bt2_sn_curve)
 
         # m0 should be the same
         assert nb.spectral_moments.m0 == pytest.approx(dk.spectral_moments.m0, rel=1e-10)
@@ -864,27 +946,31 @@ class TestCrossMethodConsistency:
         assert nb.spectral_moments.m2 == pytest.approx(dk.spectral_moments.m2, rel=1e-10)
         assert nb.spectral_moments.m2 == pytest.approx(tb.spectral_moments.m2, rel=1e-10)
 
-    def test_all_methods_agree_on_zero_crossing_rate(self, broadband_psd, simple_sn_curve):
+    def test_methods_count_peaks_or_zero_crossings(self, broadband_psd, simple_sn_curve,
+                                                   bt2_sn_curve):
         freq, psd = broadband_psd
         nb = NarrowBandMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
         dk = DirlikMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
-        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
-        # zero crossing rates should be identical
-        assert nb.expected_cycles_per_second == pytest.approx(
-            dk.expected_cycles_per_second, rel=1e-6)
-        assert nb.expected_cycles_per_second == pytest.approx(
-            tb.expected_cycles_per_second, rel=1e-6)
+        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, bt2_sn_curve)
+        moments = nb.spectral_moments
+        assert dk.expected_cycles_per_second == pytest.approx(np.sqrt(moments.m4 / moments.m2) / (2 * np.pi))
+        assert nb.expected_cycles_per_second == pytest.approx(np.sqrt(moments.m2 / moments.m0) / (2 * np.pi))
+        # BT2 reports the peak rate; its equivalent range is defined at that rate.
+        assert tb.expected_cycles_per_second == pytest.approx(
+            dk.expected_cycles_per_second, rel=1e-12)
 
-    def test_damage_rate_ordering_broadband(self, simple_sn_curve):
-        """For broadband: NB >= TB, NB >= Dirlik (typically)."""
-        freq, psd = _make_broadband_psd()
+    def test_damage_rate_ordering_broadband(self, high_stress_broadband_psd, simple_sn_curve,
+                                            bt2_sn_curve):
+        freq, psd = high_stress_broadband_psd
         nb = NarrowBandMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
         dk = DirlikMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
-        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, simple_sn_curve)
         # narrow-band is conservative upper bound for broadband
         # Allow small tolerance for numerical effects
         assert nb.damage_rate >= dk.damage_rate * 0.9
-        assert nb.damage_rate >= tb.damage_rate * 0.9
+        # Eq. (11): the BT2 correction never exceeds one (no tolerance needed).
+        nb2 = NarrowBandMethod().calculate_damage_rate(freq, psd, bt2_sn_curve)
+        tb = TovoBenasciuttiMethod().calculate_damage_rate(freq, psd, bt2_sn_curve)
+        assert tb.damage_rate <= nb2.damage_rate
 
 
 # ===================================================================
@@ -921,7 +1007,10 @@ class TestEngineeringValues:
 
         sigma_rms = np.sqrt(result.spectral_moments.m0)
         assert sigma_rms == pytest.approx(10.0, rel=0.05)
-        assert result.equivalent_stress == pytest.approx(20.0, rel=0.05)
+        # Above the cap transition, the equivalent range in MPa follows N = A / S**m.
+        life = result.expected_cycles_per_second / result.damage_rate
+        assert life < curve.cutoff_cycles
+        assert result.equivalent_stress == pytest.approx((curve.A / life) ** (1 / curve.m))
 
     def test_higher_sn_slope_increases_damage(self):
         """Higher S-N curve slope m should increase damage for same PSD."""

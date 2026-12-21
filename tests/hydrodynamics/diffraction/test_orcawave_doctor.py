@@ -9,15 +9,48 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 from click.testing import CliRunner
 
-from digitalmodel.hydrodynamics.diffraction import orcawave_doctor
+from digitalmodel.hydrodynamics.diffraction import orcawave_doctor, orcawave_runner
 from digitalmodel.hydrodynamics.diffraction.cli import cli
 from digitalmodel.hydrodynamics.diffraction.orcawave_doctor import run_doctor
 
 
+@pytest.fixture(autouse=True)
+def _no_host_orcina_install(monkeypatch):
+    """Keep results independent of a combined OrcaFlex install on the host."""
+    monkeypatch.setattr(
+        orcawave_runner, "_COMBINED_INSTALL_ROOTS", [], raising=False
+    )
+
+
 def _by_name(checks, name):
     return next(c for c in checks if c.name == name)
+
+
+class TestRunDoctorCombinedInstall:
+    def test_finds_orcawave_in_combined_orcaflex_folder(
+        self, tmp_path, monkeypatch
+    ):
+        """#4181: OrcaWave64.exe under <root>/<version>/ without ORCAWAVE_PATH."""
+        monkeypatch.delenv("ORCAWAVE_PATH", raising=False)
+        root = tmp_path / "Orcina" / "OrcaFlex"
+        (root / "11.6").mkdir(parents=True)
+        (root / "11.6" / "OrcaWave.exe").touch()
+        (root / "11.6" / "OrcaWave64.exe").touch()
+        monkeypatch.setattr(
+            orcawave_runner, "_COMBINED_INSTALL_ROOTS", [root], raising=False
+        )
+        monkeypatch.setattr(orcawave_runner, "_STANDARD_PATHS", [])
+        monkeypatch.setattr(
+            orcawave_doctor, "_orcfxapi_info", lambda: (False, "not importable")
+        )
+        checks, capability = run_doctor(output_dir=tmp_path / "out")
+        exe = _by_name(checks, "OrcaWave executable")
+        assert exe.status == "PASS"
+        assert str(root / "11.6" / "OrcaWave64.exe") in exe.detail
+        assert capability == "subprocess-solve"
 
 
 class TestRunDoctorUnlicensedHost:

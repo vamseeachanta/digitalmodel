@@ -30,8 +30,9 @@ models.** The time-domain integrator is deliberately not yet ported (see
      non-dimensional fairlead slope, tolerance `|ΔXI/XI| < 5e-4`).
    Legacy derived constants preserved: weight-in-water factors 0.87
    (chain) / 0.795 (wire) / 1.0 (nylon), `EA = A·E·1000`, buoy `WB·1000`,
-   clump `WC·870`, nonlinear-spring quadratic load–stretch (including the
-   `RSP = SK2/2SK1` vs `SK1/2SK2` inconsistency between subroutines).
+   clump `WC·870`. The nonlinear-spring quadratic load–stretch law is
+   inverted on its increasing branch, through both calibration points; this
+   replaces the legacy `RSP = SK2/2SK1` vs `SK1/2SK2` inconsistency.
 2. **Pretension setup**: `PT = TI%·BS_min·10` lb looked up on the total-
    tension column (3-point Lagrange quadratic), giving anchor coordinates
    and the fairlead line angle.

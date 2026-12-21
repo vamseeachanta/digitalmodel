@@ -22,18 +22,21 @@ PACK = (Path(__file__).resolve().parents[3]
     )),
     ("Beam section", (
         "CIRC: (diameter,)", "PIPE: (outer_r, thickness)",
-        "CIRC requires B32", "PIPE requires B32R", "case-insensitive",
+        "CIRC requires B32 or B32R", "PIPE requires B32R", "quadratic_beam_type",
+        "case-insensitive",
     )),
     ("Beam compatibility/connectivity", (
         "validated before writing", "v2.21", "2.22", "inference",
-        "beam_node_order", "calculix", "gmsh", "B32 only",
+        "beam_node_order", "calculix", "gmsh", "B32 and B32R only",
     )),
     ("Native circular/quadratic coverage", (
-        "CIRC/B32", "PIPE rejection", "no native B32",
+        "CIRC/B32", "PIPE rejection", "PIPE/B32R", "CALCULIX_NATIVE_TESTS=1",
+        "CALCULIX_NATIVE_EXECUTABLE", "Native agreement is not established",
     )),
     ("Beam source/section qualification", (
         "Compatibility validation implemented", "explicit Gmsh",
-        "B32R support", "remain deferred",
+        "PIPE/B32R has an offline export check and an opt-in native test",
+        "Native qualification", "remain deferred",
     )),
 ])
 def test_agent_pack_beam_contract_is_current(label, required):

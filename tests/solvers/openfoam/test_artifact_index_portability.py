@@ -95,6 +95,17 @@ def test_linux_support_is_positive_and_walks_real_tree(tmp_path):
     index.verify_unchanged(tmp_path, records)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="native Windows refusal sentinel")
+def test_windows_support_is_negative_and_refuses_real_tree(tmp_path):
+    (tmp_path / "field").write_bytes(b"x")
+    assert index.descriptor_walk_supported() is False
+    for entry in (index.snapshot_tree, index.select_roots):
+        with pytest.raises(index.ArtifactIndexError, match="descriptor"):
+            entry(tmp_path)
+    with pytest.raises(index.ArtifactIndexError, match="descriptor"):
+        index.verify_unchanged(tmp_path, [])
+
+
 _CHILD = """
 import importlib.abc
 import json

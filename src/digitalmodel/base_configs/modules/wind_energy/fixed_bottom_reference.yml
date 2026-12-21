@@ -1,0 +1,926 @@
+# Bottom-up fixed-bottom offshore wind reference case (screening level).
+# Run: python -m digitalmodel.wind_energy --out results.json
+# Every number carries its source; "assumption" marks values chosen here.
+# Money is 2023 USD. ORBIT rates (2024 USD) are converted with US CPI-U
+# 304.702 / 313.689 = 0.97135 (BLS series CUUR0000SA0, annual averages).
+name: "600 MW fixed-bottom farm, NDBC 44008 wind and waves, IEA 15 MW turbine"
+
+sources:
+  metocean: "NOAA NDBC station 44008 (Nantucket, 3 m discus buoy), stdmet 2023, https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz, US Government public domain, fetched 17 Dec 2026"
+  turbine: "IEA Wind TCP Task 37, IEA-15-240-RWT, Documentation/IEA-15-240-RWT_tabular.xlsx at commit 28ae083, Apache-2.0; NREL/TP-5000-75698 (Gaertner et al. 2020)"
+  unit_rates: "NREL ORBIT (WISDEM/ORBIT commit ed8f76cb, Apache-2.0) library and defaults, 2024 USD"
+  reference_costs: "NREL Cost of Wind Energy Review: 2024 Edition, NREL/TP-5000-91775, 2023 USD"
+
+site:
+  metocean_file: ndbc_44008_2023_hourly.csv.gz
+  anemometer_height_m: 3.8          # NDBC station page (metadata XML says 5.0 m; sensitivity)
+  shear: {method: power, alpha: 0.10}  # NREL 2024 review fixed-bottom reference site
+  long_term_factor: 1.07            # NDBC 44008 climatic summary 1982-2008 mean 6.48 m/s vs 2023 mean 6.04 m/s
+  air_density_kg_m3: 1.225          # ISO standard atmosphere (assumption: no site correction)
+  water_depth_m: 34.0               # NREL 2024 review fixed-bottom reference
+  export_route_km: 50.0             # NREL 2024 review fixed-bottom reference
+
+turbine:
+  table: iea15mw
+
+farm:
+  rows: 5
+  columns: 8                        # 40 x 15 MW = 600 MW, as the NREL reference capacity
+  spacing_x_d: 7.0                  # assumption, 7 rotor diameters (BVG guide typical spacing)
+  spacing_y_d: 7.0
+  rotation_deg: 0.0
+  wake_models: [gaussian, jensen]   # first one drives net energy and cost
+  # Jensen k 0.04: DTU WAsP offshore lower limit. Gaussian k* 0.027 = 0.3837 x 0.06 + 0.003678
+  # (Niayifar and Porte-Agel 2016, Eq. 15, stated for TI 6.5% to 15%; used slightly below, at the 6% NREL ATB uses offshore)
+  wake_k: {jensen: 0.04, gaussian: 0.027}
+  direction_sigma_deg: 5.0          # assumption; Horns Rev 1 test in tests/wind_energy
+  turbines_per_string: 4            # ORBIT 66 kV 630 mm2 cable, about 71 MW: 4 x 15 MW
+  routing_factor: 1.1               # assumption
+
+losses:                             # non-wake losses, multiplied together (assumption, see docs)
+  availability: 0.05
+  electrical: 0.02
+  environmental_and_curtailment: 0.02
+
+foundation:
+  hs_50yr_m: 11.307                 # NREL/TP-5000-75698 Table 6-2 (US East Coast design site)
+  tp_50yr_s: 18.505
+  hs_1yr_m: 9.686                   # Table 6-2, 1-year extreme
+  tp_1yr_s: 16.654
+  tp_mass_t: 100.0                  # NREL/TP-5000-75698, transition piece
+  i_ref: 0.14                       # IEC Class 1B turbine (Table ES-1); class B reference turbulence
+  length_scale_m: 340.2             # Arany et al. (2017) Table 6, integral length scale
+  structure:
+    rotor_rpm_min: 5.0              # NREL/TP-5000-75698 Table ES-1
+    rotor_rpm_max: 7.56
+    rna_mass_t: 1017.0
+    tower_mass_t: 860.0
+    tower_base_diameter_m: 10.0     # Table 4-2
+    tower_top_diameter_m: 6.5
+    tower_top_elevation_m: 144.582
+    interface_elevation_m: 15.0
+    embedment_over_d: 4.5           # IEA 15 MW monopile: 45 m embedment, 10 m diameter
+    fixity_depth_over_d: 3.5        # assumption, effective fixity below mudline
+    fy_mpa: 355.0
+    gamma_m: 1.1
+    gamma_f: 1.35
+    cd: 1.0
+    cm: 2.0
+    freq_margin: 0.10
+
+electrical:
+  export_circuit_mw: 294.0          # ORBIT 220 kV 1000 mm2 export cable rating
+
+installation:
+  start_month: 4
+  operations:                       # step times from ORBIT core/defaults/process_times.yaml
+    - name: Monopile and transition piece
+      per: turbines
+      vessel: heavy_lift_vessel
+      hs_limit_m: 2.5               # ORBIT HLV transport Hs
+      wind_limit_ms: 15.0           # ORBIT HLV crane wind limit
+      # release fastenings 3+2, position 2 + ROV 1, upend+lower+drive, TP lower 1 + bolt 4, re-equip 1, jacking 2 x 1.33
+      steps_hours: [5, 3, 3, 5, 1, 3]
+      # load 12+8 h, round trip 2 x 100 km at 7 km/h shared by 5 sets (port distance 100 km: assumption)
+      port_transit_hours_per_unit: 26
+    - name: Turbine
+      after: Monopile and transition piece   # turbines follow the foundations
+      per: turbines
+      vessel: wind_turbine_installation_vessel
+      hs_limit_m: 3.0               # ORBIT WTIV transport Hs
+      wind_limit_ms: 15.0           # ORBIT WTIV crane wind limit
+      # jacking, position 2, tower 6+3, nacelle 6+3, three blades 3 x (3.5+1)
+      steps_hours: [1, 2, 9, 9, 14]
+      # fasten 4+4+3x1.5 h, round trip 2 x 100 km at 10 km/h shared by 2 sets
+      port_transit_hours_per_unit: 23
+    - name: Array cable sections
+      after: Monopile and transition piece   # both ends need a foundation (no overlap: conservative)
+      per: array_cables
+      vessel: cable_lay_vessel
+      hs_limit_m: 2.0               # ORBIT cable lay vessel
+      steps_hours: [5.5, 5.5, 5.5, 5.5]   # pull-in and termination at both ends
+      lay_km_per_h: 0.0625          # ORBIT simultaneous lay and bury
+      lay_chunk_hours: 12
+      port_transit_hours_per_unit: 1
+    - name: Export cable circuits
+      after: Array cable sections           # same cable lay vessel
+      per: export_circuits
+      vessel: cable_lay_vessel
+      hs_limit_m: 2.0
+      steps_hours: [5.5, 5.5, 5.5]  # landfall pull-in, substation pull-in, termination
+      lay_km_per_h: 0.0625
+      lay_chunk_hours: 12
+      port_transit_hours_per_unit: 23   # load 6 h, round trip 2 x 100 km at 11.5 km/h
+
+rates:
+  rate_year_factor: 0.97135         # ORBIT 2024 USD to 2023 USD, applied to bottom-up rates
+  turbine_usd_per_kw: 1770          # NREL 2024 review (rotor-nacelle 1,487 + tower 283)
+  monopile_usd_per_t: 3636          # ORBIT fabricated monopile steel
+  tp_usd_per_t: 9926                # ORBIT transition piece steel
+  array_usd_per_km: 650000          # ORBIT 66 kV 630 mm2 cable file
+  export_usd_per_km: 1500902        # ORBIT 220 kV 1000 mm2
+  day_rate_usd:
+    heavy_lift_vessel: 624612       # ORBIT
+    wind_turbine_installation_vessel: 400000
+    cable_lay_vessel: 241171
+  mobilisation_days: 7              # assumption, per vessel
+  scour_usd_per_kw: 25              # NREL 2024 review allowance
+  substation_usd_per_kw: 243        # NREL 2024 review allowance
+  development_usd_per_kw: 123       # NREL 2024 review
+  lease_usd_per_kw: 167             # NREL 2024 review
+  # NREL 2024 review soft costs as fractions of turbine + balance of system (4,399 USD/kW)
+  contingency_fraction: 0.1175      # (228 + 289) / 4,399
+  financing_fraction: 0.0546        # 240 / 4,399
+  insurance_fraction: 0.0125        # 55 / 4,399
+  commissioning_fraction: 0.0125    # 55 / 4,399
+  decommissioning_fraction: 0.0330  # 145 / 4,399
+
+finance:
+  fcr_real: 0.0676                  # NREL 2024 review
+  wacc_real: 0.0401
+  life_years: 25
+  opex_usd_per_kw_yr: 135           # NREL 2024 review
+
+# Named cost bases. "reference" is the case above, unchanged (the published
+# results). Select another with --cost-basis NAME or run(cfg, cost_basis=NAME).
+resource_bases:                     # select with --resource-basis NAME; the default keeps the 2023 year above
+  isd_44008_1984_2008:
+    description: >-
+      Buoy 44008 hourly wind 1984 to 2008 from the NOAA Integrated Surface
+      Database (station 992790), the 18 calendar years with at least 70% of
+      hours recorded. Replaces the wind of the energy calculation only; the
+      foundation and installation keep the 2023 wind and waves.
+    sources:
+      wind: "NOAA Integrated Surface Database, station 992790-99999 (NANTUCKET 54NM SOUTHEAST OF NANTUCKET, NDBC 44008), https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz, US Government work, public domain, read 19 Dec 2026; processing scripts/data/wind_isd_44008_hourly.py, gaps in wind_energy/data/SOURCES.md"
+    metocean_file: isd_992790_44008_hourly.csv.gz
+    anemometer_height_m: 3.8          # same as the 2023 case; the 1984-2008 hull and anemometer height are not established (SOURCES.md)
+    long_term_factor: 1.0             # the record is itself the long-term sample
+
+cost_bases:
+  foundation:
+    description: >-
+      Reference case with the monopile sized with a tapered wall, lateral and
+      axial soil capacity in place of the fixed embedment ratio, and a wave
+      fatigue check that is reported but does not set the wall. The soil is the
+      published OC3 sand profile, not a survey of the site.
+    sources:
+      method: "DNV-OS-J101, October 2007, amended December 2008 (Sec. 7, Sec. 10, App. C, App. F); DNV-ST-0126 is not held"
+      axial: "API RP 2GEO, April 2011, Sec. 8.1, through digitalmodel.geotechnical.piles"
+      soil: "OC3 Phase II profile, NREL/TP-5000-48191 (Jonkman and Musial, Dec 2010), Fig. 17, https://www.osti.gov/servlets/purl/1004009, read 19 Dec 2026"
+      sand_modulus: "k = 197.8 phi^2 - 10232 phi + 136820 kN/m3, OpenPile api_sand, https://openpile.readthedocs.io/en/latest/_modules/openpile/utils/py_curves.html, read 19 Dec 2026"
+      damping: "Stamou et al., arXiv 2611.29334v1 (22 Nov 2026), IEA 15 MW on a 10 m monopile in 30 m water: fore-aft 9.4% operating, tower modal damping 1.0%, https://arxiv.org/abs/2611.29334"
+    foundation:
+      checks:
+        can_length_m: 5.0             # NREL/TP-5000-75698 Table 4-2: wall steps every 5 m
+        api_minimum_wall: true        # as the reference pile: 6.35 mm + D / 100
+        rotation_limit_deg: null      # design basis value; none given, so the rotation is reported only
+        fatigue_sets_wall: false      # true thickens the wall until DFF x damage <= 1
+        soil_layers:                  # OC3 Phase II; relative density class: assumption
+          - {top_m: 0.0, bottom_m: 5.0, kind: sand, effective_unit_weight_kn_m3: 10.0, friction_angle_deg: 33.0, subgrade_modulus_kn_m3: 14568.2, relative_density: medium dense}
+          - {top_m: 5.0, bottom_m: 14.0, kind: sand, effective_unit_weight_kn_m3: 10.0, friction_angle_deg: 35.0, subgrade_modulus_kn_m3: 21005.0, relative_density: medium dense}
+          - {top_m: 14.0, bottom_m: 36.0, kind: sand, effective_unit_weight_kn_m3: 10.0, friction_angle_deg: 38.5, subgrade_modulus_kn_m3: 36077.05, relative_density: medium dense}
+        fatigue:
+          sn_curve: "DNV-RP-C203:D:seawater_cp"   # J101 Table J1, girth weld toe
+          dff: 3.0                    # J101 Table J2, no access for inspection
+          damping_operating: 0.094    # fraction of critical, first fore-aft mode
+          damping_parked: 0.01
+  quantities: &quantities
+    description: >-
+      Reference case with the offshore substation built up from transformer
+      rating, topside and substructure mass (NREL ORBIT OffshoreSubstationDesign)
+      in place of the NREL 2024 allowance, and port rental priced from the months
+      of every installation campaign (ORBIT InstallPhase.port_costs). Offshore
+      substation and scour protection campaigns are simulated; port, landfall and
+      onshore cable crews are priced from hours; onshore substation construction
+      is priced per substation.
+      Turbine, scour protection, development, lease and the soft cost fractions
+      stay as in the reference.
+    sources:
+      orbit: "NREL ORBIT, PyPI orbit-nrel 1.3.1 (wheel sha256 721d4654e6d728ba99f472f1835e4339ccaf708755b173250c8ac7bbc4b08ce4, uploaded 21 Oct 2026, Apache-2.0), https://pypi.org/project/orbit-nrel/1.3.1/, read 19 Dec 2026"
+      orbit_sizing: "ORBIT/phases/design/oss_design.py (substation sizing and cost items); ORBIT/phases/install/install_phase.py (port_costs)"
+      orbit_installation: "ORBIT/phases/install/oss_install/ and scour_protection_install/ (steps); ORBIT/phases/design/scour_protection_design.py (rock mass); ORBIT/core/defaults/process_times.yaml; library/vessels/*.yaml (day rates, 2024 USD per costs_by_procurement_year.csv)"
+      labour_rate: "US Bureau of Labor Statistics, Employer Costs for Employee Compensation, December 2023 (USDL-24-0485, released 13 Mar 2024), Table 4, construction industry, total compensation 46.50 USD per hour worked, https://www.bls.gov/news.release/archives/ecec_03132024.htm, read 19 Dec 2026"
+      full_time_hours: "US Bureau of Labor Statistics, Occupational Employment and Wage Statistics, full-time year of 2,080 hours, https://www.bls.gov/oes/2023/may/oes499081.htm, read 19 Dec 2026"
+      crews: "Vineyard Northeast Construction and Operations Plan, Appendix II-A (Epsilon Associates for BOEM lease OCS-A 0522, March 2024), Tables 2.2-10 and 2.2-11, https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf, read 19 Dec 2026"
+      orbit_rates: "ORBIT/core/defaults/common_costs.yaml, 2024 USD (CHANGELOG 1.2: procurement year 2024)"
+    rates: &quantity_rates          # 2024 USD; rate_year_factor 0.97135 applies
+      port_usd_per_month: 2498449   # common_costs.yaml port_cost_per_month
+      onshore_substation_usd_each: 5214158  # common_costs.yaml onshore_construction_rate, HVAC
+      day_rate_usd:
+        heavy_feeder: 147239        # library/vessels/example_heavy_feeder.yaml
+        scour_protection_vessel: 149907   # library/vessels/example_scour_protection_vessel.yaml
+      mobilisation_days_by_vessel:  # no value in the vessel files: ORBIT default 3 days at half rate (core/vessel.py)
+        heavy_feeder: 1.5
+        scour_protection_vessel: 1.5
+      substation_design:
+        mw_per_substation: 1200     # oss_design.py: ceil(capacity / 1200)
+        mpt_max_mw: 250             # oss_design.py: ceil(capacity / (250 x substations))
+        mpt_oversize: 1.15          # oss_design.py: rating = 1.15 x capacity / transformers
+        topside_t_per_mw: 3.85      # oss_design.py: topside mass = 3.85 x MW + 285
+        topside_fixed_t: 285
+        substructure_mass_ratio: 0.4    # oss_design.py: substructure = 0.4 x topside
+        pile_mass_coefficient: 8        # oss_design.py: pile = 8 x substructure^0.5574
+        pile_mass_exponent: 0.5574
+        shunt_fraction_of_mpt_mw: 0.5   # oss_design.py: shunt cost x 0.5
+        mpt_usd_per_mw: 15772           # common_costs.yaml mpt_cost_rate
+        shunt_usd_per_mw: 44163         # shunt_cost_rate
+        switchgear_usd_each: 4171326    # switchgear_cost (one per transformer in oss_design.py)
+        topside_usd_per_t: 14500        # topside_fab_cost_rate (costs_by_procurement_year.csv lists 18,296)
+        substructure_usd_per_t: 3785    # oss_substructure_cost_rate
+        pile_usd_per_t: 0               # oss_pile_cost_rate is 0 in ORBIT: pile steel unpriced
+        topside_design_usd: 193140000   # topside_design_cost, HVAC, per substation
+        backup_generator_usd: 1261792   # backup_gen_cost
+        workspace_usd: 2523584          # workspace_cost
+        other_ancillary_usd: 3785375    # other_ancillary_cost
+        land_assembly_factor: 0.075     # topside_assembly_factor
+    installation:
+      # ORBIT charges the port to every installation phase for its whole duration
+      port_operations: [Monopile and transition piece, Turbine, Array cable sections, Export cable circuits,
+                        Offshore substation, Scour protection]
+      additional_operations:
+        - name: Offshore substation
+          after: Monopile and transition piece   # same heavy lift vessel
+          per: offshore_substations
+          vessel: heavy_lift_vessel
+          hs_limit_m: 2.5           # ORBIT HLV transport Hs
+          wind_limit_ms: 15.0       # ORBIT HLV crane wind limit
+          # position 2 + jack 1.33 + ROV 1; upend 0.44 + re-equip 1 + drive 30 m at 20 m/h;
+          # topside release 2 + re-equip 1 + lift 0.05; attach 6; bolt 4; jack down 1.33
+          steps_hours: [4.33, 2.94, 3.05, 6, 4, 1.33]
+          port_transit_hours_per_unit: 28.57   # HLV round trip 2 x 100 km at 7 km/h
+          support_vessels:
+            heavy_feeder: 28.76     # fasten 12 + 12 h, round trip 2 x 100 km at 6 km/h, less the 28.57 h above
+        - name: Scour protection
+          after: Monopile and transition piece
+          per: turbines
+          vessel: scour_protection_vessel
+          hs_limit_m: 2.0           # ORBIT scour protection vessel
+          wind_limit_ms: 20.0
+          steps_hours: [10]         # process_times.yaml drop_rocks_time
+          rock:                     # scour_protection_design.py and scour_protection_install/standard.py
+            scour_depth_over_d: 1.3
+            friction_angle_deg: 33.5
+            thickness_m: 1.0
+            rock_density_kg_m3: 2600
+            vessel_capacity_t: 10000
+            load_hours: 4
+            port_distance_km: 100   # as the other operations (assumption)
+            transit_km_per_h: 6
+      crews:                        # not in the vessel day rates; 2023 USD, no price-year factor
+        labour_usd_per_hour: 46.50  # BLS ECEC December 2023, construction, total compensation
+        port:
+          persons: 25               # Vineyard Northeast App. II-A Table 2.2-11
+          hours_per_year: 2080      # BLS full-time year
+        onshore_cable:              # Vineyard Northeast App. II-A Tables 2.2-10, 2.2-11
+          persons: 20
+          hours_per_day: 11
+          route_km: 3.0             # ORBIT export.py default interconnection_distance
+          trench_m_per_day: 35
+          pulling_days_per_km: 7.581    # 470 days / (39 + 23) km
+          splicing_days_per_km: 14.032  # 870 days / (39 + 23) km
+        landfall:                   # Vineyard Northeast App. II-A Tables 2.2-10, 2.2-11; one conduit per circuit
+          persons: 20
+          hours_per_week: 72        # six 12-hour days
+          rig_up_weeks: 2
+          drilling_weeks_per_circuit: 6
+          rig_down_weeks: 1
+        offshore_technicians: {}    # input, no default: {operation: {persons, hours_per_day}} above the vessel crew
+    installation_reference:
+      source: "NREL Cost of Wind Energy Review: 2024 Edition, NREL/PR-5000-91775, https://www.osti.gov/servlets/purl/2479271, read 19 Dec 2026, slides 37 and 65, 2023 USD. Cable and grid rows are differences between the two slides (477-251, 532-227, 258-243); the five rows add up to the 830 on slide 37."
+      components:
+        Turbine installation: {usd_per_kw: 112, operations: [Turbine]}
+        Substructure and foundation installation:
+          {usd_per_kw: 172, operations: [Monopile and transition piece, Scour protection]}
+        Array cable installation: {usd_per_kw: 226, operations: [Array cable sections]}
+        Export cable installation: {usd_per_kw: 305, operations: [Export cable circuits]}
+        Offshore substation installation: {usd_per_kw: 15, operations: [Offshore substation]}
+      # ORBIT keeps onshore substation cost apart from installation (CHANGELOG 1.2.5)
+      lines_outside_published_scope: [Onshore substation construction]
+      not_priced:
+        - "Offshore technicians above the vessel crew: no public head count per operation found"
+        - "Commissioning vessels and crew: carried by the commissioning fraction of hard cost"
+        - "Crew transfer, guard, survey, grapnel run and noise mitigation vessels; tugs and barges"
+        - "Landfall drilling rig, onshore cable plant and onshore cable supply: no public rate with a money year"
+        - "Onshore transmission line: the ORBIT formula has no stated money year"
+        - "Onshore substation equipment: procurement, not installation"
+        - "Cable crossings, cable protection, route clearance and repeat cable loads"
+        - "Scour rock supply: stays in the 25 USD/kW allowance"
+  components:
+    <<: *quantities
+    description: >-
+      Quantities case with turbine supply by component mass, offshore topside
+      design by engineering hours and lease by grid area. The benchmark rates
+      are screening proxies. Farm-specific rates and equivalent design scope
+      are not established.
+    rates:
+      <<: *quantity_rates
+      component_benchmarks:
+        turbine_kw: 12000
+        rna_t: 766
+        tower_t: 399
+        tower_fraction: 0.1598870056497175
+        design_hours_per_t: 161.77957532861475
+        professional_to_construction: 1.5630107526881722
+        lease_density_mw_per_km2: 4
+    input_evidence:
+      rates.component_benchmarks.turbine_kw:
+        value: 12000
+        url: &component_review https://docs.nlr.gov/docs/fy25osti/91775.pdf
+        locator: "Slide 64, fixed-bottom turbine rating in kW. Used only to derive unit rates."
+      rates.component_benchmarks.rna_t:
+        value: 766
+        url: &generic12 https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/turbines/12MW_generic.yaml
+        locator: "Lines 5 and 10, nacelle plus three blades (604 + 3 × 54 t). Separate hub mass is not established."
+      rates.component_benchmarks.tower_t:
+        value: 399
+        url: *generic12
+        locator: "Line 19, complete tower mass for the generic 12 MW turbine"
+      rates.component_benchmarks.tower_fraction:
+        value: 0.1598870056497175
+        url: *component_review
+        locator: "Slide 65, fixed-bottom tower divided by total turbine cost"
+      rates.component_benchmarks.design_hours_per_t:
+        value: 161.77957532861475
+        url: https://www.havtil.no/contentassets/0d56852bea5d41089a17321c2828e5d6/final---english-translation.pdf
+        locator: "Section 5.1, after Figure 5-11, DG4 topside engineering hours divided by dry mass (2,400,000 h / 14,835 t). Transfer to a wind substation is not established."
+      rates.component_benchmarks.professional_to_construction:
+        value: 1.5630107526881722
+        url: https://www.bls.gov/news.release/archives/ecec_03132024.htm
+        locator: "December 2023 ECEC Table 4, hourly compensation in professional, scientific and technical services divided by construction"
+      rates.component_benchmarks.lease_density_mw_per_km2:
+        value: 4
+        url: https://docs.nlr.gov/docs/fy24osti/86933.pdf
+        locator: "Section 5, assumed capacity density for unspecified lease areas"
+      quantities.rna_t:
+        value: 40680
+        url: &component_iea https://docs.nlr.gov/docs/fy20osti/75698.pdf
+        locator: "Table ES-1, 1,017 t per rotor-nacelle assembly × 40 turbines"
+      quantities.tower_t:
+        value: 34400
+        url: *component_iea
+        locator: "Table ES-1, 860 t per tower × 40 turbines"
+
+# Exact matches only. A cited example does not establish site applicability.
+# Monetary inputs use SHA-256 of the parsed number as text to detect changes
+# without repeating rates. The digest is a change check, not confidentiality.
+input_evidence:
+  site.anemometer_height_m:
+    value: 3.8
+    url: &ndbc https://www.ndbc.noaa.gov/station_page.php?station=44008
+    locator: "Station 44008, anemometer height above sea level. Historical height not established."
+  site.shear.alpha:
+    value: 0.1
+    url: &review https://docs.nlr.gov/docs/fy25osti/91775.pdf
+    locator: "Slide 64, fixed-bottom shear exponent"
+  site.air_density_kg_m3:
+    value: 1.225
+    url: &arany https://research-information.bris.ac.uk/files/89440297/OA_Arany_10_STEP_design_Monopile.pdf
+    locator: "Table 6, air density in the worked example"
+  site.water_depth_m:
+    value: 34
+    url: *review
+    locator: "Slide 64, fixed-bottom water depth"
+  site.export_route_km:
+    value: 50
+    url: *review
+    locator: "Slide 36, fixed-bottom export cable length. Surveyed length not established."
+  farm.spacing_x_d:
+    value: 7
+    url: &grid https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/tests/data/library/project/config/complete_project.yaml
+    locator: "Line 46, example grid turbine spacing in rotor diameters"
+  farm.spacing_y_d:
+    value: 7
+    url: *grid
+    locator: "Line 44, example grid row spacing in rotor diameters"
+  farm.wake_k.jensen:
+    value: 0.04
+    url: &wasp https://wasp.dtu.dk/software/wasp/wake-effect-model
+    locator: "Wake effect decay constant, offshore lower limit"
+  farm.turbines_per_string:
+    value: 4
+    url: &cables https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/_cables.py
+    locator: "Lines 86 and 121–160 with library/cables/XLPE_630mm_66kV.yaml at 60 Hz. Floor of 71.155 MW divided by 15 MW."
+  foundation.hs_50yr_m:
+    value: 11.307
+    url: &iea https://docs.nlr.gov/docs/fy20osti/75698.pdf
+    locator: "Table 6-2, 50-year extreme, significant wave height"
+  foundation.tp_50yr_s:
+    value: 18.505
+    url: *iea
+    locator: "Table 6-2, 50-year extreme, peak period"
+  foundation.hs_1yr_m:
+    value: 9.686
+    url: *iea
+    locator: "Table 6-2, 1-year extreme, significant wave height"
+  foundation.tp_1yr_s:
+    value: 16.654
+    url: *iea
+    locator: "Table 6-2, 1-year extreme, peak period"
+  foundation.tp_mass_t:
+    value: 100
+    url: *iea
+    locator: "Section 4, paragraph after Table 4-1, additional transition piece mass"
+  foundation.i_ref:
+    value: 0.14
+    url: &turbulence https://docs.nlr.gov/docs/fy12osti/47773.pdf
+    locator: "Table 4, turbulence class B intensity at 15 m/s. Class B only, as in IEA 15 MW Table ES-1."
+  foundation.length_scale_m:
+    value: 340.2
+    url: *arany
+    locator: "Table 6, turbulence integral length scale"
+  foundation.structure.rotor_rpm_min:
+    value: 5
+    url: *iea
+    locator: "Table ES-1, minimum rotor speed"
+  foundation.structure.rotor_rpm_max:
+    value: 7.56
+    url: *iea
+    locator: "Table ES-1, maximum rotor speed"
+  foundation.structure.rna_mass_t:
+    value: 1017
+    url: *iea
+    locator: "Table ES-1, rotor nacelle assembly mass"
+  foundation.structure.tower_mass_t:
+    value: 860
+    url: *iea
+    locator: "Table ES-1, tower mass"
+  foundation.structure.tower_base_diameter_m:
+    value: 10
+    url: *iea
+    locator: "Table 4-2, tower start diameter"
+  foundation.structure.tower_top_diameter_m:
+    value: 6.5
+    url: *iea
+    locator: "Table 4-2, tower top diameter"
+  foundation.structure.tower_top_elevation_m:
+    value: 144.582
+    url: *iea
+    locator: "Table 4-2, tower top elevation"
+  foundation.structure.interface_elevation_m:
+    value: 15
+    url: *iea
+    locator: "Table 4-2, tower start elevation"
+  foundation.structure.embedment_over_d:
+    value: 4.5
+    url: *iea
+    locator: "Table ES-1, embedment depth divided by base diameter (45 m / 10 m)"
+  foundation.structure.fy_mpa:
+    value: 355
+    url: &ecn https://publications.tno.nl/publication/34629416/3z2C6I/e16069.pdf
+    locator: "Section 2.4.1, yield strength in the monopile example"
+  foundation.structure.gamma_m:
+    value: 1.1
+    url: *ecn
+    locator: "Section 2.4.1, material factor in Eq. 9"
+  foundation.structure.gamma_f:
+    value: 1.35
+    url: *arany
+    locator: "Section 3.3, ultimate environmental load factor applied to wind and wave moments"
+  foundation.structure.cd:
+    value: 1
+    url: *ecn
+    locator: "Morison load example, drag coefficient before the wave force equation"
+  foundation.structure.cm:
+    value: 2
+    url: *ecn
+    locator: "Morison load example, inertia coefficient before the wave force equation"
+  foundation.structure.freq_margin:
+    value: 0.1
+    url: &frequency https://onlinelibrary.wiley.com/doi/full/10.1002/we.2711
+    locator: "Structural target frequency discussion, ten percent separation from 1P and 3P"
+  electrical.export_circuit_mw:
+    value: 294
+    url: *cables
+    locator: "Lines 86 and 121–160 with library/cables/XLPE_1000mm_220kV.yaml at 60 Hz. Round 293.645 MW to whole MW."
+  installation.operations[0].hs_limit_m:
+    value: 2.5
+    url: &heavy_lift_vessel https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_lift_vessel.yaml
+    locator: "Transport max_waveheight used as the operation limit"
+  installation.operations[0].wind_limit_ms:
+    value: 15
+    url: *heavy_lift_vessel
+    locator: "Crane max_windspeed used as the operation limit"
+  installation.operations[0].steps_hours[0]:
+    value: 5
+    url: &times https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/process_times.yaml
+    locator: "Process times, line 31 and 33, monopile and transition piece release (3 + 2 h)"
+  installation.operations[0].steps_hours[1]:
+    value: 3
+    url: *times
+    locator: "Process times, line 72–73, positioning plus ROV survey (2 + 1 h)"
+  installation.operations[0].steps_hours[4]:
+    value: 1
+    url: *times
+    locator: "Process times, line 74, crane re-equipment"
+  installation.operations[1].hs_limit_m:
+    value: 3
+    url: &wtiv https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_wtiv.yaml
+    locator: "Transport max_waveheight used as the operation limit"
+  installation.operations[1].wind_limit_ms:
+    value: 15
+    url: *wtiv
+    locator: "Crane max_windspeed used as the operation limit"
+  installation.operations[1].steps_hours[1]:
+    value: 2
+    url: *times
+    locator: "Process times, line 72, site positioning"
+  installation.operations[1].steps_hours[2]:
+    value: 9
+    url: *times
+    locator: "Process times, line 56–57, tower section release and attachment (3 + 6 h)"
+  installation.operations[1].steps_hours[3]:
+    value: 9
+    url: *times
+    locator: "Process times, line 59–60, nacelle release and attachment (3 + 6 h)"
+  installation.operations[1].steps_hours[4]:
+    value: 14
+    url: *times
+    locator: "Process times, line 62–63, three blades at 1 + 3.5 h each, rounded up to whole hours"
+  installation.operations[2].hs_limit_m:
+    value: 2
+    url: &cable_lay_vessel https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_cable_lay_vessel.yaml
+    locator: "Transport max_waveheight used as the operation limit"
+  installation.operations[2].steps_hours[0]:
+    value: 5.5
+    url: *times
+    locator: "Lines 14–15, duration per cable pull-in or termination. Step count is a case assumption."
+  installation.operations[2].steps_hours[1]:
+    value: 5.5
+    url: *times
+    locator: "Lines 14–15, duration per cable pull-in or termination. Step count is a case assumption."
+  installation.operations[2].steps_hours[2]:
+    value: 5.5
+    url: *times
+    locator: "Lines 14–15, duration per cable pull-in or termination. Step count is a case assumption."
+  installation.operations[2].steps_hours[3]:
+    value: 5.5
+    url: *times
+    locator: "Lines 14–15, duration per cable pull-in or termination. Step count is a case assumption."
+  installation.operations[2].lay_km_per_h:
+    value: 0.0625
+    url: *times
+    locator: "Line 17, simultaneous cable lay and burial speed"
+  installation.operations[3].hs_limit_m:
+    value: 2
+    url: *cable_lay_vessel
+    locator: "Transport max_waveheight used as the operation limit"
+  installation.operations[3].steps_hours[0]:
+    value: 5.5
+    url: *times
+    locator: "Lines 14–15, duration per cable pull-in or termination. Step count is a case assumption."
+  installation.operations[3].steps_hours[1]:
+    value: 5.5
+    url: *times
+    locator: "Lines 14–15, duration per cable pull-in or termination. Step count is a case assumption."
+  installation.operations[3].steps_hours[2]:
+    value: 5.5
+    url: *times
+    locator: "Lines 14–15, duration per cable pull-in or termination. Step count is a case assumption."
+  installation.operations[3].lay_km_per_h:
+    value: 0.0625
+    url: *times
+    locator: "Line 17, simultaneous cable lay and burial speed"
+  installation.additional_operations[0].hs_limit_m:
+    value: 2.5
+    url: *heavy_lift_vessel
+    locator: "Transport max_waveheight used as the operation limit"
+  installation.additional_operations[0].wind_limit_ms:
+    value: 15
+    url: *heavy_lift_vessel
+    locator: "Crane max_windspeed used as the operation limit"
+  installation.additional_operations[0].steps_hours[2]:
+    value: 3.05
+    url: &lift https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/install/oss_install/common.py
+    locator: "Lines 70–72, 5 m lift at 100 m/h (core/components.py line 45) plus release and re-equipment (process_times.yaml lines 24 and 74), 0.05 + 2 + 1 h"
+  installation.additional_operations[0].steps_hours[3]:
+    value: 6
+    url: *times
+    locator: "Process times, line 25, topside attachment"
+  installation.additional_operations[0].steps_hours[4]:
+    value: 4
+    url: *times
+    locator: "Process times, line 34, transition piece bolting"
+  installation.additional_operations[1].hs_limit_m:
+    value: 2
+    url: &scour_protection_vessel https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_scour_protection_vessel.yaml
+    locator: "Transport max_waveheight used as the operation limit"
+  installation.additional_operations[1].wind_limit_ms:
+    value: 20
+    url: *scour_protection_vessel
+    locator: "Transport max_windspeed used as the operation limit"
+  installation.additional_operations[1].steps_hours[0]:
+    value: 10
+    url: *times
+    locator: "Process times, line 51, rock placement"
+  installation.additional_operations[1].rock.scour_depth_over_d:
+    value: 1.3
+    url: &scour https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/scour_protection_design.py
+    locator: "Line 89, scour_depth_equilibrium"
+  installation.additional_operations[1].rock.friction_angle_deg:
+    value: 33.5
+    url: *scour
+    locator: "Line 88, soil_friction_angle"
+  installation.additional_operations[1].rock.thickness_m:
+    value: 1
+    url: *scour
+    locator: "Line 91, scour_protection_depth"
+  installation.additional_operations[1].rock.rock_density_kg_m3:
+    value: 2600
+    url: *scour
+    locator: "Line 90, rock_density"
+  installation.additional_operations[1].rock.vessel_capacity_t:
+    value: 10000
+    url: *scour_protection_vessel
+    locator: "Line 2, max_cargo"
+  installation.additional_operations[1].rock.load_hours:
+    value: 4
+    url: *times
+    locator: "Line 52, rock loading time"
+  installation.additional_operations[1].rock.transit_km_per_h:
+    value: 6
+    url: *scour_protection_vessel
+    locator: "Line 8, transit_speed"
+  installation.crews.labour_usd_per_hour:
+    value_sha256: 3c09fb8a4099861fb6c3d08e4eae2f7659770fa238d1204a3bd0f3d520b4d487
+    url: &compensation https://www.bls.gov/news.release/archives/ecec_03132024.htm
+    locator: "BLS December 2023 ECEC Table 4, construction industry, total compensation per hour worked"
+  installation.crews.port.persons:
+    value: 25
+    url: &boem https://www.boem.gov/sites/default/files/documents/renewable-energy/state-activities/VNE%20COP%20App%20II-A%20Air%20March%202024_PUBLIC_0.pdf
+    locator: "Appendix II-A Table 2.2-11, port workers during construction"
+  installation.crews.port.hours_per_year:
+    value: 2080
+    url: &bls https://www.bls.gov/oes/2023/may/oes499081.htm
+    locator: "May 2023 OEWS footnote (2), full-time year convention"
+  installation.crews.onshore_cable.persons:
+    value: 20
+    url: *boem
+    locator: "Appendix II-A Table 2.2-11, onshore cable installation crew"
+  installation.crews.onshore_cable.hours_per_day:
+    value: 11
+    url: *boem
+    locator: "Appendix II-A Table 2.2-10, onshore cable workday"
+  installation.crews.onshore_cable.route_km:
+    value: 3
+    url: &export https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/install/cable_install/export.py
+    locator: "Line 213, default landfall interconnection distance"
+  installation.crews.onshore_cable.trench_m_per_day:
+    value: 35
+    url: *boem
+    locator: "Appendix II-A Table 2.2-10, approximate daily trench and duct bank progress"
+  installation.crews.onshore_cable.pulling_days_per_km:
+    value: 7.581
+    url: *boem
+    locator: "Appendix II-A Table 2.2-10, 470 pulling days / (39 + 23) maximum route km, rounded to three decimals"
+  installation.crews.onshore_cable.splicing_days_per_km:
+    value: 14.032
+    url: *boem
+    locator: "Appendix II-A Table 2.2-10, 870 splicing and termination days / (39 + 23) maximum route km, rounded to three decimals"
+  installation.crews.landfall.persons:
+    value: 20
+    url: *boem
+    locator: "Appendix II-A Table 2.2-11, landfall construction crew"
+  installation.crews.landfall.hours_per_week:
+    value: 72
+    url: *boem
+    locator: "Appendix II-A Table 2.2-10, six 12-hour days per drilling week"
+  installation.crews.landfall.rig_up_weeks:
+    value: 2
+    url: *boem
+    locator: "Appendix II-A Table 2.2-10, rig setup per crossing"
+  installation.crews.landfall.drilling_weeks_per_circuit:
+    value: 6
+    url: *boem
+    locator: "Appendix II-A Table 2.2-10, drilling per conduit. One conduit per circuit assumed."
+  installation.crews.landfall.rig_down_weeks:
+    value: 1
+    url: *boem
+    locator: "Appendix II-A Table 2.2-10, rig dismantling per crossing"
+  rates.rate_year_factor:
+    value: 0.97135
+    url: &cpi https://www.bls.gov/cpi/tables/supplemental-files/historical-cpi-u-202412.pdf
+    locator: "BLS all-items CPI-U, US city annual averages for 2023 / 2024 (304.702 / 313.689), rounded to five decimals"
+  rates.turbine_usd_per_kw:
+    value_sha256: 753f5d07dca28b828839860b6b691eab72f41a9cc3d9cb176ef35355207494a0
+    url: *review
+    locator: "Slide 37, fixed-bottom turbine"
+  rates.monopile_usd_per_t:
+    value_sha256: 3cb25825a619415e255ae83eb0cd9c26684de310fb3c377ac289362e043affe7
+    url: &common https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/defaults/common_costs.yaml
+    locator: "Line 3, monopile_steel_cost"
+  rates.tp_usd_per_t:
+    value_sha256: 4d31f39d152f87ae0ffbc7455b8e8e3b5eec282a8a22aef8cea16765b0f000d4
+    url: *common
+    locator: "Line 4, tp_steel_cost"
+  rates.array_usd_per_km:
+    value_sha256: ac1ec9ffe493690e5d56ef94a5dba7feb75537e9176882cdd9b57a810966d62a
+    url: &array_wire https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/cables/XLPE_630mm_66kV.yaml
+    locator: "Line 4, cost_per_km"
+  rates.export_usd_per_km:
+    value_sha256: 3d8463ba725f2eaa7ae78910afd9f323a7c15e1ec051563f5175aed5ef85f175
+    url: &export_wire https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/cables/XLPE_1000mm_220kV.yaml
+    locator: "Line 4, cost_per_km"
+  rates.day_rate_usd.heavy_lift_vessel:
+    value_sha256: 1793217cca78cd0866a72509ecfcfabae4f3e183c604e17a2a17e3f95f7e8cc3
+    url: *heavy_lift_vessel
+    locator: "vessel_specs.day_rate"
+  rates.day_rate_usd.wind_turbine_installation_vessel:
+    value_sha256: ad1e2e29fe1631ddf7bedaadffe63c4efd61e6909a1ed0648e7b9645bd27dab5
+    url: *wtiv
+    locator: "vessel_specs.day_rate"
+  rates.day_rate_usd.cable_lay_vessel:
+    value_sha256: cb4a08782905dd04d640b2d98ad9ac4d3627e5ef13bf952cbfa948119ed65358
+    url: *cable_lay_vessel
+    locator: "vessel_specs.day_rate"
+  rates.day_rate_usd.heavy_feeder:
+    value_sha256: 3bd75372bcd26952a69bd289803b4b44c9c059411cb90d580ae5e666682fb409
+    url: &heavy_feeder https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/vessels/example_heavy_feeder.yaml
+    locator: "vessel_specs.day_rate"
+  rates.day_rate_usd.scour_protection_vessel:
+    value_sha256: d216a9f6eaf5f8020f1b707ee693afa2bfb2ab319eb20089767df7fe5ee7d6c5
+    url: *scour_protection_vessel
+    locator: "vessel_specs.day_rate"
+  rates.scour_usd_per_kw:
+    value_sha256: b7a56873cd771f2c446d369b649430b65a756ba278ff97ec81bb6f55b2e73569
+    url: *review
+    locator: "Slide 37, fixed-bottom scour protection"
+  rates.substation_usd_per_kw:
+    value_sha256: 72440a20f54075ac43f51a2cf0dbb2a14366b38a5c01b110ae174abc1cb44238
+    url: *review
+    locator: "Slide 37, fixed-bottom offshore substation"
+  rates.development_usd_per_kw:
+    value_sha256: a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3
+    url: *review
+    locator: "Slide 37, fixed-bottom project development"
+  rates.lease_usd_per_kw:
+    value_sha256: 73d3f1ba062585bce51f77d70a26be88c44b55d70f81b8bd7e2ded030ca4454a
+    url: *review
+    locator: "Slide 37, fixed-bottom lease"
+  rates.contingency_fraction:
+    value: 0.1175
+    url: *review
+    locator: "Slide 65, sponsor contingency divided by turbine plus balance of system, rounded to four decimals"
+  rates.financing_fraction:
+    value: 0.0546
+    url: *review
+    locator: "Slide 65, construction finance divided by turbine plus balance of system, rounded to four decimals"
+  rates.insurance_fraction:
+    value: 0.0125
+    url: *review
+    locator: "Slide 65, construction insurance divided by turbine plus balance of system, rounded to four decimals"
+  rates.commissioning_fraction:
+    value: 0.0125
+    url: *review
+    locator: "Slide 65, commissioning divided by turbine plus balance of system, rounded to four decimals"
+  rates.decommissioning_fraction:
+    value: 0.033
+    url: *review
+    locator: "Slide 65, decommissioning bond divided by turbine plus balance of system, rounded to four decimals"
+  rates.port_usd_per_month:
+    value_sha256: bc78855118385983c098d1dfe2e7facf49c888bf130f16ad42045cd71c206109
+    url: *common
+    locator: "Line 7, port_cost_per_month"
+  rates.onshore_substation_usd_each:
+    value_sha256: 8497506f2ef4c6fac9980d0a1619e187f1fb39d6d60f2115be3b5ff1e338aeea
+    url: *common
+    locator: "Line 59, HVAC onshore_construction_rate"
+  rates.mobilisation_days_by_vessel.heavy_feeder:
+    value: 1.5
+    url: &vessel https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/core/vessel.py
+    locator: "Lines 113–114, default three days at half rate in full-rate days"
+  rates.mobilisation_days_by_vessel.scour_protection_vessel:
+    value: 1.5
+    url: *vessel
+    locator: "Lines 113–114, default three days at half rate in full-rate days"
+  rates.substation_design.mw_per_substation:
+    value: 1200
+    url: &oss https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/ORBIT/phases/design/oss_design.py
+    locator: "Line 159, capacity divisor for substation count"
+  rates.substation_design.mpt_max_mw:
+    value: 250
+    url: *oss
+    locator: "Line 162, transformer count divisor"
+  rates.substation_design.mpt_oversize:
+    value: 1.15
+    url: *oss
+    locator: "Line 167, transformer sizing multiplier"
+  rates.substation_design.topside_t_per_mw:
+    value: 3.85
+    url: *oss
+    locator: "Line 212, topside mass slope"
+  rates.substation_design.topside_fixed_t:
+    value: 285
+    url: *oss
+    locator: "Line 212, topside mass intercept"
+  rates.substation_design.substructure_mass_ratio:
+    value: 0.4
+    url: *oss
+    locator: "Line 321, fraction of topside mass"
+  rates.substation_design.pile_mass_coefficient:
+    value: 8
+    url: *oss
+    locator: "Line 322, pile mass coefficient"
+  rates.substation_design.pile_mass_exponent:
+    value: 0.5574
+    url: *oss
+    locator: "Line 322, pile mass exponent"
+  rates.substation_design.shunt_fraction_of_mpt_mw:
+    value: 0.5
+    url: *oss
+    locator: "Line 232, shunt sizing multiplier"
+  rates.substation_design.mpt_usd_per_mw:
+    value_sha256: 94368187910d1d89cfbb81e4d217b0de07f45b200a05478fbc65aa95e9f51d38
+    url: *common
+    locator: "Line 23, mpt_cost_rate"
+  rates.substation_design.shunt_usd_per_mw:
+    value_sha256: c57cfae34ea842dc041ad204024dd4852d168be69a0b6f5e993375c7e121d64a
+    url: *common
+    locator: "Line 30, shunt_cost_rate"
+  rates.substation_design.switchgear_usd_each:
+    value_sha256: e08122f1ad57a008e35952de275dffe541c34bf11c5f5e79435392f7912c98b6
+    url: *common
+    locator: "Line 33, switchgear_cost, see oss_design.py for equipment count"
+  rates.substation_design.topside_usd_per_t:
+    value_sha256: fc9fa8fe3c4b76b388ce54ec9d6b0876ca2ef2e5fd251bb4daadb07095140737
+    url: *common
+    locator: "Line 24, topside_fab_cost_rate. The procurement-year CSV differs."
+  rates.substation_design.substructure_usd_per_t:
+    value_sha256: c69f0baaa1af7cebe9998a386323206afb0bc08a19eea74253299e75dc5556e6
+    url: *common
+    locator: "Line 43, oss_substructure_cost_rate"
+  rates.substation_design.pile_usd_per_t:
+    value_sha256: 5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9
+    url: *common
+    locator: "Line 44, oss_pile_cost_rate. Pile steel is unpriced."
+  rates.substation_design.topside_design_usd:
+    value_sha256: 16239edb96b7afbbc9b025431680dd2ede93ebddf5484222edd9ed28079a4ec2
+    url: *common
+    locator: "Line 27, HVAC topside_design_cost"
+  rates.substation_design.backup_generator_usd:
+    value_sha256: 0dcf26e2bb5be4149053da385eae4c42692958c202be3312a33eded73f0003bd
+    url: *common
+    locator: "Line 35, backup_gen_cost"
+  rates.substation_design.workspace_usd:
+    value_sha256: 2decda5995e75309a50b1bbf28403e6f6d6b9f012529ddbd923402a79d681c3f
+    url: *common
+    locator: "Line 36, workspace_cost"
+  rates.substation_design.other_ancillary_usd:
+    value_sha256: d3d065a6a8810990a599017c43c2eacec11997acadcd237cba5740dac8ef974c
+    url: *common
+    locator: "Line 37, other_ancillary_cost"
+  rates.substation_design.land_assembly_factor:
+    value: 0.075
+    url: *common
+    locator: "Line 38, topside_assembly_factor"
+  finance.fcr_real:
+    value: 0.0676
+    url: *review
+    locator: "Slide 42, real offshore fixed charge rate as a fraction"
+  finance.wacc_real:
+    value: 0.0401
+    url: *review
+    locator: "Slide 42, real offshore weighted average cost of capital as a fraction"
+  finance.life_years:
+    value: 25
+    url: *review
+    locator: "Slide 66, fixed-bottom project design life"
+  finance.opex_usd_per_kw_yr:
+    value_sha256: 13671077b66a29874a2578b5240319092ef2a1043228e433e9b006b5e53e7513
+    url: *review
+    locator: "Slide 66, fixed-bottom total operating expenditure"
+  installation_reference.components.Turbine installation.usd_per_kw:
+    value_sha256: b1556dea32e9d0cdbfed038fd7787275775ea40939c146a64e205bcb349ad02f
+    url: *review
+    locator: "Slide 65, turbine installation"
+  installation_reference.components.Substructure and foundation installation.usd_per_kw:
+    value_sha256: 68519a9eca55c68c72658a2a1716aac3788c289859d46d6f5c3f14760fa37c9e
+    url: *review
+    locator: "Slide 65, substructure and foundation installation"
+  installation_reference.components.Array cable installation.usd_per_kw:
+    value_sha256: 8f1f64db81c40ea10e1e9080c9ae60a7acb8925968c431ee16784dea9841c66f
+    url: *review
+    locator: "Slide 65 array cable system less slide 37 array system"
+  installation_reference.components.Export cable installation.usd_per_kw:
+    value_sha256: 090d3859ff6840b2280f4708cf08cdaed873d967183a4d1deedc1a7964a21eee
+    url: *review
+    locator: "Slide 65 export cable system less slide 37 export system"
+  installation_reference.components.Offshore substation installation.usd_per_kw:
+    value_sha256: e629fa6598d732768f7c726b4b621285f9c3b85303900aa912017db7617d8bdb
+    url: *review
+    locator: "Slide 65 grid connection less slide 37 offshore substation"
+  quantities.capacity_kw:
+    value: 600000
+    url: *review
+    locator: "Slide 64, representative wind plant capacity of 600 MW converted to kW"
+  quantities.n_turbines:
+    value: 40
+    url: &profiles https://energyinnovation.org/wp-content/uploads/2035-Offshore-Wind-Technical-Report-2.pdf
+    locator: "PDF p. 16, hourly generation example, 600 MW with 15 MW turbines. Grid axes are transposed in this case."
+  quantities.tp_mass_t:
+    value: 100
+    url: *iea
+    locator: "Section 4, paragraph after Table 4-1, additional transition piece mass"
+  quantities.export_km:
+    value: 50
+    url: *review
+    locator: "Slide 36, fixed-bottom export cable length. Surveyed length not established."

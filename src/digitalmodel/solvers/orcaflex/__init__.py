@@ -26,10 +26,9 @@ from typing import Any
 _EXPORT_GROUPS = (
     ("universal", "UNIVERSAL_RUNNER_AVAILABLE",
      ("UniversalOrcaFlexRunner", "StatusReporter")),
-    ("opp", "POST_PROCESSING_AVAILABLE", ("OrcaFlexPostProcessor",)),
+    ("opp", "POST_PROCESSING_AVAILABLE", ()),
     ("run_to_sim", "ORCAFLEX_AVAILABLE", ("run_models",)),
-    ("core", "CORE_AVAILABLE",
-     ("BaseAnalysisEngine", "ModelInterface", "AnalysisConfiguration")),
+    ("core", "CORE_AVAILABLE", ("ModelInterface",)),
     ("template_generator", "TEMPLATE_GENERATOR_AVAILABLE",
      ("TemplateManager", "TemplateGenerator", "ModelValidator")),
 )
@@ -45,6 +44,7 @@ def __getattr__(name: str) -> Any:
         The requested export, or its historical unavailable fallback.
 
     Raises:
+        ImportError: The name is a former export removed in #4964.
         AttributeError: The name is not a public optional component.
     """
     for module_name, flag, exports in _EXPORT_GROUPS:
@@ -59,7 +59,27 @@ def __getattr__(name: str) -> Any:
             values[flag] = False
         globals().update(values)
         return values[name]
+    if name in _REMOVED_4964:
+        raise ImportError(
+            f"digitalmodel.solvers.orcaflex.{name} was removed in #4964: "
+            f"{_REMOVED_4964[name]}"
+        )
     raise AttributeError(f"Unknown optional component: {name}")
+
+
+# Former exports removed in #4964. They always resolved to None, because no
+# module defined them; importing one now says so instead of returning None.
+_REMOVED_4964 = {
+    "BaseAnalysisEngine": (
+        "the core package never defined it, and core/analysis_engine.py is "
+        "gone. No replacement is provided."),
+    "AnalysisConfiguration": (
+        "the core package never defined it, and core/analysis_engine.py is "
+        "gone. No replacement is provided."),
+    "OrcaFlexPostProcessor": (
+        "opp.py never defined it; the post-processor class is "
+        "opp.OrcaFlexPostProcess."),
+}
 
 __all__ = [
     # Version
@@ -71,7 +91,6 @@ __all__ = [
     'UNIVERSAL_RUNNER_AVAILABLE',
 
     # Post-processing
-    'OrcaFlexPostProcessor',
     'POST_PROCESSING_AVAILABLE',
 
     # Run-to-sim
@@ -79,9 +98,7 @@ __all__ = [
     'ORCAFLEX_AVAILABLE',
 
     # Core
-    'BaseAnalysisEngine',
     'ModelInterface',
-    'AnalysisConfiguration',
     'CORE_AVAILABLE',
 
     # Template generator
@@ -94,7 +111,6 @@ __all__ = [
 # Consolidated submodules (previously separate solver directories)
 # - post_process: was solvers/orcaflex_post_process/
 # - browser: was solvers/orcaflex_browser/
-# - post_results: was solvers/orcaflex/OrcaFlex_Post/
 
 # CLI Commands available
 CLI_COMMANDS = {
@@ -121,7 +137,6 @@ def check_availability() -> dict[str, bool]:
         'template_generator': __getattr__('TEMPLATE_GENERATOR_AVAILABLE'),
         'browser': True,       # consolidated from solvers/orcaflex_browser
         'post_process': True,  # consolidated from solvers/orcaflex_post_process
-        'post_results': True,  # renamed from OrcaFlex_Post
     }
 
 def list_cli_commands() -> dict[str, str]:

@@ -1,13 +1,22 @@
 # Dynacard -- Sucker Rod Pump Analysis Toolkit
 
-Dynacard is a sucker rod pump (SRP) analysis module that transforms surface dynamometer
-card data into downhole diagnostics, engineering calculations, and pump health assessments.
+Dynacard is a sucker rod pump (SRP) analysis module. It converts a surface
+dynamometer card to a downhole card, computes engineering quantities from it
+(fluid load, pump fillage, CPIP, production, surface-unit loading) and returns
+diagnostic labels as hypotheses.
 
-- 21 Python source files, ~5,600 LOC
-- Two physics solvers: Gibbs (frequency-domain) and Finite Difference (time-domain)
-- 12 specialized calculators built on a generic `BaseCalculator[T]` pattern
-- 30+ Pydantic v2 data models
-- 400+ passing tests
+What the evidence supports, claim by claim, is in [evidence.md](evidence.md).
+In short: the downhole card, fillage and fluid load agree with a second
+analysis program on four or five retained field captures. The RP 11L design
+correlations reproduce three published worked examples. Classifier accuracy
+on field wells is **NOT_EVALUATED**; classifier labels and confidence values
+are hypotheses, not field diagnoses.
+
+- Three surface-to-downhole solvers: Everitt-Jennings (default), Gibbs
+  (comparison only) and a legacy time-domain finite-difference solver
+  (unqualified; no parity record)
+- Calculators built on a generic `BaseCalculator[T]` pattern
+- Pydantic v2 data models
 
 ## Quickstart
 
@@ -151,7 +160,9 @@ Surface Card --> [Physics Solver] --> Downhole Card
                                           |
                                           v
                                     [Diagnostics]
-                                    (AI-driven troubleshooting)
+                                    (classifier hypotheses; trained on
+                                     synthetic cards, field accuracy
+                                     NOT_EVALUATED)
 ```
 
 ### Module map
@@ -159,14 +170,15 @@ Surface Card --> [Physics Solver] --> Downhole Card
 | File | Role |
 |---|---|
 | `models.py` | 30+ Pydantic v2 data classes (input, output, context) |
-| `physics.py` | Gibbs frequency-domain wave equation solver |
-| `finite_difference.py` | Time-domain finite difference wave equation solver |
+| `everitt_jennings/` | Default space-marching finite-difference solver (SPE 18189) |
+| `physics.py` | Gibbs frequency-domain wave equation solver (comparison only) |
+| `finite_difference.py` | Legacy time-domain finite difference solver (unqualified) |
 | `calculations.py` | CPIP, pump fillage, fluid load, theoretical production |
 | `corners.py` | Corner detection for pump card analysis |
-| `diagnostics.py` | AI-driven pump diagnostics and troubleshooting |
+| `diagnostics.py` | Card classifier trained on synthetic cards, and troubleshooting text; labels are hypotheses |
 | `solver.py` | `DynacardWorkflow` orchestrator with router pattern |
 | `base.py` | Generic `BaseCalculator[T]` abstract class |
-| `constants.py` | Physical constants and empirical calibration values |
+| `constants.py` | Physical constants, conversions, diagnostic thresholds and legacy constants whose stated field calibration is not retained in the repository |
 | `data_loader.py` | JSON file loading utilities |
 | `exceptions.py` | 6-type custom exception hierarchy |
 
@@ -217,11 +229,13 @@ deviation or Coulomb-friction behaviour, or damping calibration.
 workflow = DynacardWorkflow(ctx, solver_method="gibbs")
 ```
 
-### Finite Difference
+### Finite Difference (legacy, unqualified)
 
-Time-domain numerical method that solves the rod string PDE directly on a
-spatial grid. Provides more detailed results for complex rod configurations
-and transient analysis at the cost of additional computation time.
+Time-domain explicit scheme on a spatial grid. No parity record against the
+stored reference cards or analytic cases is retained for this solver, so its
+results are not established; use `everitt_jennings` for reported values. The
+older claim that it gives more detailed results for complex rod configurations
+and transient analysis has no supporting evidence in the repository.
 
 ```python
 workflow = DynacardWorkflow(ctx, solver_method="finite_difference")

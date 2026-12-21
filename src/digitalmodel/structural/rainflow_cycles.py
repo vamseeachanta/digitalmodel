@@ -72,8 +72,13 @@ def count_reversals(reversals: Iterable[float], indices: Iterable[int]) -> list[
     return cycles
 
 
-def count_cycles(signal: Iterable[float]) -> list[RainflowCycle]:
-    """Extract reversals, retaining plateaux endpoints, then count cycles."""
+def extract_reversals(signal: Iterable[float]) -> tuple[list[float], list[int]]:
+    """Return the turning points of ``signal``, both ends included, with indices.
+
+    A run of equal samples counts as one point, at its first sample, so a peak
+    or valley held over several samples (clipped or coarsely recorded data) is
+    kept. A constant signal has one point. Non-finite samples are refused.
+    """
     points = []
     for index, raw in enumerate(signal):
         value = float(raw)
@@ -81,11 +86,15 @@ def count_cycles(signal: Iterable[float]) -> list[RainflowCycle]:
             raise ValueError("rainflow signal must contain finite values")
         if not points or value != points[-1][0]:
             points.append((value, index))
-    if len(points) < 2:
-        return []
-    reversals = [points[0]]
+    reversals = points[:1]
     for previous, current, following in zip(points, points[1:], points[2:]):
-        if (current[0] - previous[0]) * (following[0] - current[0]) < 0:
+        if (current[0] > previous[0]) != (following[0] > current[0]):
             reversals.append(current)
-    reversals.append(points[-1])
-    return count_reversals((p[0] for p in reversals), (p[1] for p in reversals))
+    if len(points) > 1:
+        reversals.append(points[-1])
+    return [p[0] for p in reversals], [p[1] for p in reversals]
+
+
+def count_cycles(signal: Iterable[float]) -> list[RainflowCycle]:
+    """Extract reversals, retaining plateaux endpoints, then count cycles."""
+    return count_reversals(*extract_reversals(signal))

@@ -9,9 +9,16 @@ from ..config import QASummaryConfig
 def build_qa_summary(diff, config: QASummaryConfig) -> str:
     """Build HTML for QA pass/fail summary section."""
     checks = _run_checks(diff)
-    n_pass = sum(1 for c in checks if c["pass"])
-    badge_cls = "bg-success" if n_pass == len(checks) else "bg-danger"
-    badge = f"<span class='badge {badge_cls}'>{n_pass}/{len(checks)} passed</span>"
+    n_pass = sum(1 for c in checks if c["pass"] is True)
+    n_open = sum(1 for c in checks if c["pass"] is None)
+    if n_pass == len(checks):
+        badge_cls = "bg-success"
+    elif any(c["pass"] is False for c in checks):
+        badge_cls = "bg-danger"
+    else:
+        badge_cls = "bg-secondary"
+    open_text = f", {n_open} not evaluated" if n_open else ""
+    badge = f"<span class='badge {badge_cls}'>{n_pass}/{len(checks)} passed{open_text}</span>"
     table_html = _render_table(checks)
     return (
         "<div class='card mb-4'>"
@@ -29,7 +36,7 @@ def _run_checks(diff) -> list[dict]:
         ok = bool(np.all(np.isfinite(raos)))
         checks.append({"name": "RAOs finite", "pass": ok, "value": "Yes" if ok else "NaN/Inf"})
     except Exception as exc:
-        checks.append({"name": "RAOs finite", "pass": False, "value": str(exc)})
+        checks.append({"name": "RAOs finite", "pass": None, "value": _not_evaluated(exc)})
 
     # 2. Added mass finite
     try:
@@ -38,7 +45,7 @@ def _run_checks(diff) -> list[dict]:
         checks.append({"name": "Added mass finite", "pass": ok,
                         "value": "Yes" if ok else "NaN/Inf"})
     except Exception as exc:
-        checks.append({"name": "Added mass finite", "pass": False, "value": str(exc)})
+        checks.append({"name": "Added mass finite", "pass": None, "value": _not_evaluated(exc)})
 
     # 3. Damping diagonal non-negative
     try:
@@ -48,7 +55,7 @@ def _run_checks(diff) -> list[dict]:
         checks.append({"name": "Damping diagonal ≥ 0", "pass": ok,
                         "value": f"min = {diag_min:.4g}"})
     except Exception as exc:
-        checks.append({"name": "Damping diagonal ≥ 0", "pass": False, "value": str(exc)})
+        checks.append({"name": "Damping diagonal ≥ 0", "pass": None, "value": _not_evaluated(exc)})
 
     # 4. Heave quasi-static (|RAO| → 1 at longest period, head seas)
     try:
@@ -66,16 +73,28 @@ def _run_checks(diff) -> list[dict]:
         checks.append({"name": "Heave quasi-static", "pass": ok,
                         "value": f"{heave:.4f} at T={t_long:.1f} s"})
     except Exception as exc:
-        checks.append({"name": "Heave quasi-static", "pass": False, "value": str(exc)})
+        checks.append({"name": "Heave quasi-static", "pass": None, "value": _not_evaluated(exc)})
 
     return checks
 
 
+def _not_evaluated(exc: Exception) -> str:
+    """Value text for a check whose input data could not be read."""
+    detail = str(exc).strip()
+    return f"not evaluated: {detail}" if detail else "not evaluated: data unavailable"
+
+
+# A check whose data is missing (``pass`` None) reads NOT EVALUATED in grey,
+# never PASS and never FAIL (PRO-122).
+_RESULT = {True: ("table-success", "PASS"), False: ("table-danger", "FAIL")}
+_NOT_EVALUATED = ("table-secondary", "NOT EVALUATED")
+
+
 def _render_table(checks: list[dict]) -> str:
     rows = "".join(
-        f"<tr class='{'table-success' if c['pass'] else 'table-danger'}'>"
+        f"<tr class='{_RESULT.get(c['pass'], _NOT_EVALUATED)[0]}'>"
         f"<td>{c['name']}</td>"
-        f"<td>{'PASS' if c['pass'] else 'FAIL'}</td>"
+        f"<td>{_RESULT.get(c['pass'], _NOT_EVALUATED)[1]}</td>"
         f"<td>{c['value']}</td></tr>"
         for c in checks
     )

@@ -45,7 +45,10 @@ def validate(data):
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
             if isinstance(node.value.func, ast.Name) and node.value.func.id == "CodeReference":
                 for literal in CITATION.findall(ast.literal_eval(node.value.args[0])):
-                    register[canonical(literal)] = node.targets[0].id
+                    editions = register.setdefault(canonical(literal), {})
+                    edition = ast.literal_eval(node.value.args[1])
+                    assert edition not in editions, "duplicate register edition"
+                    editions[edition] = node.targets[0].id
     observed = Counter()
     for index, path in enumerate(INPUTS):
         assert data["clauses"][str(index)] == sorted(set(CLAUSE.findall((ROOT / path).read_text(encoding="utf-8")))), "clause coverage"
@@ -58,7 +61,13 @@ def validate(data):
         assert row["anchor"] and row["anchor"] in text, "anchor"
         assert row["literal"] in row["anchor"], "literal"
         assert row["designation"] == canonical(row["literal"]), "alias"
-        assert row["register_key"] == register.get(row["designation"]), "register"
+        editions = register.get(row["designation"], {})
+        if len(editions) > 1:
+            # Screening and design can cite different editions of the same standard.
+            assert row["edition"] in editions, "ambiguous register edition"
+            assert row["register_key"] == editions[row["edition"]], "register"
+        else:
+            assert row["register_key"] == next(iter(editions.values()), None), "register"
         assert row["register_key"] or row["unmatched"].strip(), "unmatched disposition"
         assert row["status"] in {"reference", "implementation", "historical", "example"}, "status"
         assert isinstance(row["line"], int) and row["line"] > 0, "line"
@@ -110,7 +119,7 @@ def test_report():
     ("anchor", "anchor"), ("input", "inputs"), ("clause", "clause coverage"), ("disposition", "disposition"),
     ("alias", "alias"), ("coverage", "coverage"), ("omission", "occurrence coverage"),
     ("units", "comparability"), ("condition", "comparability"), ("unverified", "comparability"),
-    ("historical", "alias"),
+    ("historical", "alias"), ("screening_key", "register"),
 ])
 def test_synthetic_tampering_is_rejected(inventory, mutation, expected):
     data = deepcopy(inventory)
@@ -126,6 +135,9 @@ def test_synthetic_tampering_is_rejected(inventory, mutation, expected):
         before, after = ("API RP 2RD", "API STD 2RD") if mutation == "alias" else ("DNV-OS-F201", "DNV-ST-F201")
         row = next(r for r in data["occurrences"] if r["designation"] == before)
         row["designation"] = after
+    elif mutation == "screening_key":
+        row = next(r for r in data["occurrences"] if r["register_key"] == "ASME_B31_8_SCREENING")
+        row["register_key"] = "ASME_B31_8"
     elif mutation == "coverage":
         data["coverage"]["total"] -= 1
     elif mutation == "omission":

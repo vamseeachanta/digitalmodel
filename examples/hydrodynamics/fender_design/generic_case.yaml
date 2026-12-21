@@ -42,6 +42,16 @@ design:
   hull_pressure_limit_kpa: 200.0   # PIANC 2002 Table 4.4.1, bulk carriers
   curve: illustrative-pneumatic
   neighbour_ids: [GEN-PN-2, GEN-PN-3, GEN-PN-4, GEN-PN-5, GEN-FM-6]
+practice:                      # guide revision 7, Sections 8 and 9: project-basis examples (illustrative)
+  fender_spacing_m: 20.0       # centre-to-centre spacing of adjacent fenders along the berth (illustrative)
+  contact_x_over_lbp: [0.20, 0.25, 0.30, 0.333, 0.40]   # first contact from the bow / LBP; quarter to beyond third point
+  derating:                    # the base rating derated as a moulded rubber fender, for the derating chain
+    compound: blend
+    rubber_tolerance: 0.10     # moulded rubber +/-10 % (TFADM p. 76)
+    temperature_range_c: [0.0, 40.0]   # illustrative site range: lowest for reaction, highest for energy
+  floating_berth:              # a floating berth (pontoon or barge) free to move in sway, for the equivalent mass
+    mass_t: 15000.0            # illustrative displacement of the floating berth
+    cm: 1.5                    # illustrative added-mass factor of the berth in sway
 database:
   catalogue: ../../../data/fender_design/illustrative_fenders.csv
   curves: ../../../data/fender_design/illustrative_curves.csv

@@ -42,7 +42,6 @@ dependencies = [
     "geopandas>=1.1.3,<2.0.0",
     "h5py==3.10.0",
     "imageio>=2.25.0,<3.0.0",
-    "imgkit>=1.2.0,<2.0.0",
     "jinja2>=3.1.0,<4.0.0",
     "markupsafe>=2.1.0",
     "jsonschema>=4.20.0,<5.0.0",
@@ -117,11 +116,15 @@ slope-seepage = [
     "gmsh>=4.15",
 ]
 metocean = [
-    # API tested against the published metocean-stats 1.2.0 distribution.
+    # MET Norway metocean-stats (MIT). Backend of the adapters in
+    # data_systems.metocean_statistics and MetoceanClient.calculate_extremes,
+    # and the reference for data_systems.metocean_eva_crosscheck. Pinned: the
+    # adapters guard 1.2.0 behaviour. 1.3.0 needs numpy>=2.0; move with the
+    # numpy 2 migration (docs/domains/metocean/metocean-stats-adoption.md).
     "metocean-stats==1.2.0",
 ]
 fowt = [
-    "capytaine==3.0.0",
+    "capytaine==3.1.0",
     "moorpy==1.3.0",
     # Preserve the panel-radius criterion and retained report image bytes.
     "shapely==2.1.2",
@@ -169,6 +172,9 @@ curvature = [
     "hullprod>=1.0.1,<2",
 ]
 dev = [
+    # Flask, Flask-HTTPAuth and Flask-RESTful are runtime dependencies.
+    "flask-flatpages>=0.8.2,<1",
+    "flask-wtf>=1.2,<2",
     # Linting / typing / release tooling. Invoked as executables, never imported
     # by shipped code -- moved out of [project] dependencies in #1632.
     "flake8==6.1.0",
@@ -183,6 +189,9 @@ dev = [
     "mutmut>=2.4.0,<3.0.0",
 ]
 test = [
+    # CI runs the web blueprints with the test extra alone.
+    "flask-flatpages>=0.8.2,<1",
+    "flask-wtf>=1.2,<2",
     # Offline wheel regression uses the project's declared build backend.
     "setuptools>=61.0",
     "wheel",
@@ -201,7 +210,7 @@ test = [
     # only by sitting in the runtime dependency list.
     "pytest>=7.4.3,<9.0.0",
     "playwright>=1.50,<2",
-    "pytest-asyncio==0.21.1",
+    "pytest-asyncio==1.5.0",
     "pytest-cov>=4.1.0,<5.0.0",
     "pytest-mock>=3.12.0,<4.0.0",
     "pytest-xdist>=3.5.0,<4.0.0",
@@ -308,14 +317,22 @@ exclude = ["tests*", "docs*"]
 [tool.setuptools.package-data]
 digitalmodel = [
     "py.typed",
+    "fea/mesh_machine/components/nozzle.geo",
+    "citations/edition_evidence.yaml",
     "structural/pipe_capacity/custom/DNV_OS_F101/DNV-OS-F101.ini",
     "process_piping/basis/wikis/*.md",
+    "fatigue/basis/wikis/*.md",
     "geotechnical/basis/wikis/fhwa-hif-12-003.md",
+    "structural/pipe_capacity/basis/wikis/api-tr-5c3.md",
     "riser_study/*.schema.json",
+    "drilling_riser/operations_generic.yml",
     "drilling_riser/wikis/engineering-standards/wiki/standards/nist-sp-811.md",
+    "drilling_riser/wikis/engineering-standards/wiki/standards/nist-hb-44.md",
     "base_configs/**/*.yml",
     "base_configs/**/*.deck",
     "hydrodynamics/aqwa/docs/damping-basis.md",
+    "data/marine_engineering/aqwa/*.csv",
+    "hydrodynamics/basis/wikis/naval-architecture/wiki/sources/*.md",
     "data_systems/data/*.yml",
     # Dynacard classifier artefacts read at inference (default and shape-only).
     "marine_ops/artificial_lift/dynacard/data/*.json",
@@ -324,11 +341,22 @@ digitalmodel = [
     "data_systems/data/steel_shapes_provenance.yaml",
     "foam_system/data/*.yml",
     "code_checks/storage_tanks/wikis/engineering-standards/*.md",
+    "structural/fatigue_apps/wikis/abs-gui-115-fatigue-offshore-2020.md",
     "technical_safety/data/*.yml",
     "orcaflex/data/*.yml",
     "subsea/cross_sections/fixtures/*.yml",
+    "installation/pipelay/ils/data/*.json",
     "subsea/riser_study/*.schema.json",
     "naval_architecture/data/*.yml",
+    "wind/data/*.yml",
+    "wind_propulsion/data/*.csv",
+    "wind_propulsion/data/*.md",
+    "current_loads/data/*.yml",
+    "wave_loads/data/*.yml",
+    "corrosion_allowance/data/*.yml",
+    "wind_energy/data/*.csv",
+    "wind_energy/data/*.csv.gz",
+    "wind_energy/data/*.md",
     "field_development/data/*.yml",
     "solvers/openfoam/data/*.yml",
     "motion_forecast/*.yml",
@@ -523,6 +551,11 @@ dev-install = "uv pip install -e .[dev]"
 
 [dependency-groups]
 dev = [
+    # Keep `uv run pytest tests/web/` usable in a fresh checkout.
+    "flask-flatpages>=0.8.2,<1",
+    "flask-wtf>=1.2,<2",
+    "pytest>=7.4.3,<9.0.0",
+    "pytest-asyncio==1.5.0",
     "loguru>=0.7.3",
 ]
 docs = [

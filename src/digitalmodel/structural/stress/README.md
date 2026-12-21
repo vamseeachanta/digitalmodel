@@ -142,9 +142,9 @@ Complete examples are available in the `examples/stress/` directory:
 
 Run examples:
 ```bash
-python examples/stress/vm_stress_example.py
-python examples/stress/stress_strain_example.py
-python examples/stress/nonlinear_example.py
+python examples/domains/stress/stress_examples/vm_stress_example.py
+python examples/domains/stress/stress_examples/stress_strain_example.py
+python examples/domains/stress/stress_examples/nonlinear_example.py
 ```
 
 ## API Reference

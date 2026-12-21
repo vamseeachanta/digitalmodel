@@ -314,3 +314,17 @@ class TestLineParserToHullProfile:
         defn = parser.parse_json_dict(box_barge_json)
         profile = defn.to_hull_profile()
         assert len(profile.stations) == len(defn.stations)
+
+
+def test_waterline_without_height_is_refused(box_barge_json):
+    """#4979 HL-25: a waterline missing ``z`` was placed at the keel, z = 0."""
+    from digitalmodel.hydrodynamics.hull_library.line_generator.line_parser import (
+        LineParser,
+    )
+
+    data = {**box_barge_json, "waterlines": [{"z": 2.0, "points": [[0.0, 5.0], [100.0, 5.0]]},
+                                             {"points": [[0.0, 5.0], [100.0, 5.0]]}]}
+    with pytest.raises(ValueError, match=r"waterlines\[1\] has no height 'z'"):
+        LineParser().parse_json_dict(data)
+    data["waterlines"] = data["waterlines"][:1]
+    assert [wl.z for wl in LineParser().parse_json_dict(data).waterlines] == [2.0]

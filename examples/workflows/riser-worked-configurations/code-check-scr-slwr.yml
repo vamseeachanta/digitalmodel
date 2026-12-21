@@ -1,0 +1,34 @@
+# API STD 2RD screen of all worked SCR and SLWR cases (#3951).
+# Each field below the static results path identifies its source within a case.
+static_results: docs/domains/risers/worked-configurations/scr-slwr-results.json
+static_fields:
+  water_depth: {unit: m, status: assumed, source: inputs.water_depth_m}
+  content_density: {unit: kg/m3, status: assumed, source: inputs.weight_basis.content_density_kg_m3}
+  outer_diameter: {unit: m, status: assumed, source: inputs.pipe.outer_diameter_m}
+  wall: {unit: m, status: assumed, source: 'sensitivity[].wall_thickness_m'}
+  weight: {unit: N/m, status: cited, source: 'sensitivity[].submerged_weight_n_m'}
+  offset: {unit: m, status: assumed, source: 'offset_results[].offset_m and sensitivity[].stress_comparisons[].offset_m'}
+  tension: {unit: N, status: cited, source: 'offset_results[] and sensitivity[].stress_comparisons[] (top and horizontal), offset_results[].touchdown_effective_tension_n'}
+  curvature: {unit: 1/m, status: cited, source: 'offset_results[] (touchdown_curvature_per_m and sag_curvature_per_m)'}
+  elevation: {unit: m, status: cited, source: 'offset_results[].shape (arc length, horizontal distance, elevation above seabed)'}
+code: API-STD-2RD
+safety_class: medium  # router label only; the API STD 2RD strategy applies fixed factors
+material:
+  grade: API 5L X65
+  smys: {value: 448.0e+6, unit: Pa, status: cited, source: "src/digitalmodel/subsea/catenary_riser/models.py:101 STEEL_API_5L_X65 yield_strength 448 MPa"}
+  smts: {value: 531.0e+6, unit: Pa, status: cited, source: "src/digitalmodel/subsea/catenary_riser/models.py:102 STEEL_API_5L_X65 ultimate_strength 531 MPa"}
+  youngs_modulus: {value: 207.0e+9, unit: Pa, status: cited, source: "src/digitalmodel/subsea/catenary_riser/models.py:98 STEEL_API_5L_X65 youngs_modulus 207000 MPa"}
+  poissons_ratio: {value: 0.3, unit: "1", status: cited, source: "src/digitalmodel/subsea/catenary_riser/models.py:99 STEEL_API_5L_X65"}
+corrosion_allowance: {value: 0.0, unit: m, status: assumed, source: "bare nominal wall, as in the static worked configuration"}
+pressure:
+  design_internal_pressure: {value: 20.0e+6, unit: Pa, status: assumed, source: "scr-slwr-results.json inputs.pipe.internal_pressure_pa, applied at hang-off depth"}
+  seawater_density: {value: 1025.0, unit: kg/m3, status: assumed, source: "scr-slwr-results.json inputs.weight_basis.seawater_density_kg_m3"}
+  gravity: {value: 9.80665, unit: m/s2, status: assumed, source: "scr-slwr-results.json inputs.weight_basis.gravity_m_s2"}
+locations:
+  hang-off: {depth: {value: 0.0, unit: m, status: assumed, source: "surface datum of the static worked shapes"}}
+scenarios:
+  operating: {load_multiplier: {value: 1.0, unit: "1", status: assumed, source: "illustrative multiplier on static effective tension and moment"}}
+  extreme: {load_multiplier: {value: 1.2, unit: "1", status: assumed, source: "illustrative multiplier on static effective tension and moment"}}
+  survival: {load_multiplier: {value: 1.5, unit: "1", status: assumed, source: "illustrative multiplier on static effective tension and moment"}}
+utilisation_limit: {value: 1.0, unit: "1", status: cited, source: "src/digitalmodel/subsea/riser/riser_case_screening.py:116 PASS when max utilisation <= 1.0"}
+comparison_tolerance: {value: 1.0e-9, unit: "1", status: assumed, source: "numerical agreement target for independent arithmetic on the same inputs"}

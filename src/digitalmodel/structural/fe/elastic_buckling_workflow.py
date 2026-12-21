@@ -10,7 +10,10 @@ from typing import Any
 from digitalmodel.infrastructure.base_solvers.structural.buckling.elastic_buckling import (
     ElasticBucklingSolver,
 )
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
 from digitalmodel.structural.fe.model_builder import (
+    BEAM_MODEL_KEYS,
+    MATERIAL_NOT_USED,
     BeamModel,
     build_beam_model,
     display_path,
@@ -20,7 +23,14 @@ from digitalmodel.structural.fe.model_builder import (
 
 def router(cfg: dict) -> dict:
     settings = cfg.get("elastic_buckling") or {}
-    model = build_beam_model(settings, "elastic_buckling")
+    refuse_unknown_keys(
+        "elastic_buckling", settings, (*BEAM_MODEL_KEYS, "axial_force", "num_modes", "reference")
+    )
+    # Nodal loads are not read (see _LOADS_NOT_USED); "x", "y" and "moment" are
+    # accepted so an axial-load record can stay in the input for reference.
+    model = build_beam_model(
+        settings, "elastic_buckling", load_directions=("x", "y", "moment")
+    )
     axial_force = _reference_axial_force(settings)
     for element in model.elements:
         element.axial_force = axial_force
@@ -64,8 +74,35 @@ def router(cfg: dict) -> dict:
         "euler_reference_load": euler_reference,
         "euler_relative_error": relative_error,
         "results_csv": display_path(csv_path),
+        "inputs_not_used": _buckling_inputs_not_used(settings),
     }
     return cfg
+
+
+# The buckling eigenproblem uses the reference axial_force on every element and
+# the bending stiffness EI; the 2-node element has no axial degree of freedom,
+# so the area A does not enter, and the nodal loads are not read (#5415).
+_LOADS_NOT_USED = (
+    "not used: every element carries the reference axial_force; the eigenvalue "
+    "problem does not read nodal loads"
+)
+_AREA_NOT_USED = (
+    "not used: the Euler-Bernoulli element has no axial degree of freedom, so the "
+    "buckling load depends on E I and length only"
+)
+
+
+def _buckling_inputs_not_used(settings: dict[str, Any]) -> list[dict[str, str]]:
+    not_used = inputs_not_used(
+        "elastic_buckling.material",
+        settings.get("material"),
+        {**MATERIAL_NOT_USED, "nu": "not used: the Euler-Bernoulli beam-column has no shear or plate term"},
+    )
+    if any(isinstance(item, dict) and "A" in item for item in settings.get("elements") or []):
+        not_used.append({"input": "elastic_buckling.elements[*].A", "reason": _AREA_NOT_USED})
+    if settings.get("loads"):
+        not_used.append({"input": "elastic_buckling.loads[*].magnitude", "reason": _LOADS_NOT_USED})
+    return not_used
 
 
 def _reference_axial_force(settings: dict[str, Any]) -> float:

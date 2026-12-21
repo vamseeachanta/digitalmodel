@@ -1,17 +1,7 @@
 # pipe_capacity
 
-> Part of `digitalmodel.structural`
+> `digitalmodel.structural.pipe_capacity`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.structural.pipe_capacity import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/structural/pipe_capacity](../../../../src/digitalmodel/structural/pipe_capacity/)
+- [Knowledge pack](../../../../src/digitalmodel/structural/pipe_capacity/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/structural/pipe_capacity](../../../../tests/structural/pipe_capacity/)

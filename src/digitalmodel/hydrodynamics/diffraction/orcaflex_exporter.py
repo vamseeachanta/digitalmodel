@@ -8,18 +8,114 @@ Converts unified diffraction output schemas to OrcaFlex-compatible formats:
 - Excel workbooks with formatted tables
 """
 
+import logging
+
 import yaml
 import pandas as pd
 import numpy as np
 from pathlib import Path
-from typing import Dict, Optional
-from datetime import datetime
+from typing import Dict
 
-from digitalmodel.hydrodynamics.diffraction.diffraction_units import rad_per_s_to_period_s
-from digitalmodel.hydrodynamics.diffraction.output_schemas import (
-    DiffractionResults, RAOSet, AddedMassSet, DampingSet,
-    DOF, RAOComponent, HydrodynamicMatrix
+from digitalmodel.common.yaml_dump import NoAliasDumper, NoAliasSafeDumper
+from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
+    kg_to_tonnes,
+    rad_per_s_to_period_s,
 )
+from digitalmodel.hydrodynamics.diffraction.output_schemas import (
+    ADDED_MASS_UNITS,
+    DAMPING_UNITS,
+    DOF,
+    DiffractionResults,
+    HydrodynamicMatrix,
+    RAOSet,
+    validate_rao_completeness,
+    require_water_depth,
+)
+
+
+logger = logging.getLogger(__name__)
+
+_RAO_TABLE = "RAOPeriodOrFrequency, " + ", ".join(
+    f"RAO{dof.name.title()}{part}" for dof in DOF for part in ("Amp", "Phase")
+)
+_MASS_TABLE = (
+    "AddedMassMatrixX, AddedMassMatrixY, AddedMassMatrixZ, "
+    "AddedMassMatrixRx, AddedMassMatrixRy, AddedMassMatrixRz"
+)
+_DAMPING_TABLE = "DampingX, DampingY, DampingZ, DampingRx, DampingRy, DampingRz"
+
+
+def _native_rao_tables(raos: RAOSet) -> list[dict]:
+    """Interleave the six amplitude and phase pairs on one rad/s by degree grid."""
+    errors = validate_rao_completeness(raos)
+    if errors:
+        raise ValueError(", ".join(errors))
+    frequencies = raos.surge.frequencies.values
+    headings = raos.surge.headings.values
+    columns = []
+    for dof in DOF:
+        component = raos.get_component(dof)
+        if (
+            component.dof != dof
+            or component.unit != ("m/m" if dof.value <= 3 else "deg/m")
+            or component.frequencies.unit != "rad/s"
+            or component.headings.unit != "deg"
+            or not np.array_equal(component.frequencies.values, frequencies)
+            or not np.array_equal(component.headings.values, headings)
+        ):
+            raise ValueError(f"Inconsistent {dof.name} RAO units or grid")
+        columns.extend((component.magnitude, component.phase))
+
+    responses = np.stack(columns, axis=-1)
+    return [
+        {
+            "RAODirection": float(heading),
+            _RAO_TABLE: np.column_stack((frequencies, responses[:, j, :])).tolist(),
+        }
+        for j, heading in enumerate(headings)
+    ]
+
+
+def _native_matrix(matrix: HydrodynamicMatrix, frequency: float, units: dict) -> list:
+    if matrix.source != "solver" or matrix.units != units:
+        raise ValueError("Native export requires solver matrices in canonical units")
+    if matrix.frequency != frequency or not np.isfinite(matrix.matrix).all():
+        raise ValueError("Invalid radiation matrix or frequency")
+    # Zero-speed OrcaFlex requires exact symmetry. Use both reciprocal
+    # entries, then convert SI (kg, N) to OrcaFlex SI (te, kN).
+    symmetric = (matrix.matrix + matrix.matrix.T) / 2
+    return kg_to_tonnes(symmetric).tolist()
+
+
+def _native_radiation_tables(results: DiffractionResults) -> list[dict]:
+    """Pair only solver matrices on the same grid. Retain both triangles in SI upstream."""
+    frequencies = results.added_mass.frequencies.values
+    if (
+        results.unit_system != "SI"
+        or not np.array_equal(frequencies, results.damping.frequencies.values)
+        or not np.array_equal(frequencies, results.raos.surge.frequencies.values)
+    ):
+        raise ValueError("Expected SI radiation matrices on matching frequency grids")
+    tables = [
+        {
+            "AMDPeriodOrFrequency": float(f),
+            _MASS_TABLE: _native_matrix(mass, f, ADDED_MASS_UNITS),
+            _DAMPING_TABLE: _native_matrix(damping, f, DAMPING_UNITS),
+        }
+        for f, mass, damping in zip(
+            frequencies, results.added_mass.matrices, results.damping.matrices, strict=True
+        )
+    ]
+    limit = results.added_mass.infinite_frequency
+    if limit is not None:
+        tables.append({
+            "AMDPeriodOrFrequency": "Infinity",
+            _MASS_TABLE: _native_matrix(limit, np.inf, ADDED_MASS_UNITS),
+        })
+    return tables
+
+
+_NOT_AVAILABLE = "NOT_AVAILABLE"
 
 
 class OrcaFlexExporter:
@@ -38,15 +134,30 @@ class OrcaFlexExporter:
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         self.vessel_name = results.vessel_name.replace(" ", "_")
+        #: Why export_all left out the native vessel type; None when it was written.
+        self.native_export_skipped: str | None = None
 
     def export_all(self) -> Dict[str, Path]:
         """
         Export all results to OrcaFlex formats
 
+        The native vessel type needs one aligned OrcaWave body with solver
+        matrices. For a workbook outside that envelope the native file is left
+        out, the reason goes in the summary report and a warning, and the other
+        outputs are still written.
+
         Returns:
             Dictionary mapping output type to file path
         """
         outputs = {}
+
+        self.native_export_skipped = None
+        if self.results.orcawave_source is not None:
+            try:
+                outputs['native_vessel_type'] = self.export_native_vessel_type()
+            except ValueError as error:
+                self.native_export_skipped = str(error)
+                logger.warning("Native vessel type not written: %s", error)
 
         # Export vessel type YAML
         outputs['vessel_type'] = self.export_vessel_type()
@@ -68,6 +179,69 @@ class OrcaFlexExporter:
 
         return outputs
 
+    def export_native_vessel_type(self) -> Path:
+        """Write the native hydrodynamic section for one aligned OrcaWave body.
+
+        The vessel origin is the body origin. OrcaWave table phases refer to
+        the global origin, expressed here relative to that vessel origin.
+        """
+        source = self.results.orcawave_source
+        if (
+            source is None
+            or not source.body_name
+            or source.mesh_orientation_deg != [0, 0, 0]
+            or source.body_position_m is None
+            or len(source.body_position_m) != 3
+            or not np.isfinite(source.body_position_m).all()
+        ):
+            raise ValueError("Native export requires one aligned OrcaWave body frame")
+        if self.results.phase_convention != "iso_lead" or source.phase_convention != "iso_lead":
+            raise ValueError("Native OrcaWave table phases must be leads")
+        radiation = _native_radiation_tables(self.results)
+        families = (self.results.raos, self.results.added_mass, self.results.damping)
+        if any(family.source_file != source.file_name for family in families):
+            raise ValueError("Conflicting source files for native vessel data")
+        draught = {
+            "Name": "Draught1",
+            "DisplacementRAOs": {
+                "RAOOrigin": [0, 0, 0],
+                "PhaseOrigin": [-x for x in source.body_position_m],
+                "RAOs": _native_rao_tables(self.results.raos),
+            },
+            "AMDMethod": "Frequency dependent",
+            "ReferenceOrigin": [0, 0, 0],
+            "FrequencyDependentAddedMassAndDamping": radiation,
+        }
+        vessel = {
+            "Name": self.vessel_name,
+            "RAOResponseUnits": "degrees",
+            "RAOWaveUnit": "amplitude",
+            "WavesReferredToBy": "frequency (rad/s)",
+            "RAOPhaseConvention": "leads",
+            "RAOPhaseUnitsConvention": "degrees",
+            "RAOPhaseRelativeToConvention": "crest",
+            "SurgePositive": "forward",
+            "SwayPositive": "port",
+            "HeavePositive": "up",
+            "RollPositiveStarboard": "down",
+            "PitchPositiveBow": "down",
+            "YawPositiveBow": "port",
+            "Symmetry": "None",
+            "Draughts": [draught],
+        }
+        comments = (
+            f"OrcaWave {source.file_name} (SHA-256 {source.sha256}), body {source.body_name}. "
+            f"Displacement RAOs from {source.rotation_unit} rotations. "
+            "The Added mass and Damping tables use the symmetric mean of reciprocal "
+            "entries from the solver sheets."
+        )
+        data = {"General": {"UnitsSystem": "SI", "Comments": comments}, "VesselTypes": [vessel]}
+        path = self.output_dir / f"{self.vessel_name}_native.yml"
+        path.write_text(
+            yaml.dump(data, Dumper=NoAliasSafeDumper, sort_keys=False), encoding="utf-8"
+        )
+        return path
+
     def export_vessel_type(self) -> Path:
         """
         Export OrcaFlex vessel type YAML file
@@ -76,11 +250,12 @@ class OrcaFlexExporter:
             Path to created vessel type file
         """
         output_file = self.output_dir / f"{self.vessel_name}_vessel_type.yml"
+        depth = require_water_depth(self.results.water_depth)
 
         vessel_type = {
             'VesselType': {
                 'Name': self.vessel_name,
-                'WaterDepth': self.results.water_depth,
+                'WaterDepth': depth if np.isfinite(depth) else 'infinite',
                 'DiffractionSource': self.results.analysis_tool,
                 'CreatedDate': self.results.created_date,
 
@@ -90,6 +265,8 @@ class OrcaFlexExporter:
                 # Added mass and damping data
                 'AddedMassDataFile': f"{self.vessel_name}_AddedMass.csv",
                 'DampingDataFile': f"{self.vessel_name}_Damping.csv",
+                'AddedMassDataStatus': self._set_status(self.results.added_mass),
+                'DampingDataStatus': self._set_status(self.results.damping),
 
                 # Metadata
                 'Notes': self.results.notes or f"Generated from {self.results.analysis_tool} analysis"
@@ -97,7 +274,7 @@ class OrcaFlexExporter:
         }
 
         with open(output_file, 'w') as f:
-            yaml.dump(vessel_type, f, default_flow_style=False, sort_keys=False)
+            yaml.dump(vessel_type, f, Dumper=NoAliasDumper, default_flow_style=False, sort_keys=False)
 
         print(f"Vessel type exported: {output_file}")
         return output_file
@@ -181,6 +358,7 @@ class OrcaFlexExporter:
 
         for matrix in am_set.matrices:
             freq = matrix.frequency
+            available = self._matrix_available(matrix)
             for i, dof_i in enumerate(dof_names):
                 for j, dof_j in enumerate(dof_names):
                     rows.append({
@@ -188,8 +366,10 @@ class OrcaFlexExporter:
                         'Period (s)': rad_per_s_to_period_s(freq),
                         'DOF_i': dof_i,
                         'DOF_j': dof_j,
-                        'AddedMass': matrix.matrix[i, j],
-                        'Unit': self._get_added_mass_unit(i, j)
+                        'AddedMass': matrix.matrix[i, j] if available else np.nan,
+                        'Unit': (self._added_mass_unit(i, j) if available
+                                 else _NOT_AVAILABLE),
+                        'Source': matrix.source,
                     })
 
         df = pd.DataFrame(rows)
@@ -216,6 +396,7 @@ class OrcaFlexExporter:
 
         for matrix in damp_set.matrices:
             freq = matrix.frequency
+            available = self._matrix_available(matrix)
             for i, dof_i in enumerate(dof_names):
                 for j, dof_j in enumerate(dof_names):
                     rows.append({
@@ -223,8 +404,10 @@ class OrcaFlexExporter:
                         'Period (s)': rad_per_s_to_period_s(freq),
                         'DOF_i': dof_i,
                         'DOF_j': dof_j,
-                        'Damping': matrix.matrix[i, j],
-                        'Unit': self._get_damping_unit(i, j)
+                        'Damping': matrix.matrix[i, j] if available else np.nan,
+                        'Unit': (self._damping_unit(i, j) if available
+                                 else _NOT_AVAILABLE),
+                        'Source': matrix.source,
                     })
 
         df = pd.DataFrame(rows)
@@ -283,7 +466,7 @@ class OrcaFlexExporter:
 
         lines = []
         lines.append("=" * 80)
-        lines.append(f"Diffraction Analysis Results Summary")
+        lines.append("Diffraction Analysis Results Summary")
         lines.append("=" * 80)
         lines.append(f"Vessel: {self.results.vessel_name}")
         lines.append(f"Analysis Tool: {self.results.analysis_tool}")
@@ -309,6 +492,10 @@ class OrcaFlexExporter:
 
         # Output files
         lines.append("Generated Files:")
+        if self.native_export_skipped is not None:
+            lines.append(f"  - native vessel type not written: {self.native_export_skipped}")
+        elif self.results.orcawave_source is not None:
+            lines.append(f"  - {self.vessel_name}_native.yml")
         lines.append(f"  - {self.vessel_name}_vessel_type.yml")
         lines.append(f"  - {self.vessel_name}_RAOs.csv")
         lines.append(f"  - {self.vessel_name}_AddedMass.csv")
@@ -395,10 +582,12 @@ class OrcaFlexExporter:
         data = []
 
         for matrix in am_set.matrices:
-            row = {'Frequency (rad/s)': matrix.frequency, 'Period (s)': 2*np.pi/matrix.frequency}
+            row = {'Frequency (rad/s)': matrix.frequency, 'Period (s)': 2*np.pi/matrix.frequency,
+                   'Source': matrix.source}
+            available = self._matrix_available(matrix)
             for i, dof_i in enumerate(dof_names):
                 for j, dof_j in enumerate(dof_names):
-                    row[f"{dof_i}_{dof_j}"] = matrix.matrix[i, j]
+                    row[f"{dof_i}_{dof_j}"] = matrix.matrix[i, j] if available else np.nan
             data.append(row)
 
         df = pd.DataFrame(data)
@@ -412,10 +601,12 @@ class OrcaFlexExporter:
         data = []
 
         for matrix in damp_set.matrices:
-            row = {'Frequency (rad/s)': matrix.frequency, 'Period (s)': 2*np.pi/matrix.frequency}
+            row = {'Frequency (rad/s)': matrix.frequency, 'Period (s)': 2*np.pi/matrix.frequency,
+                   'Source': matrix.source}
+            available = self._matrix_available(matrix)
             for i, dof_i in enumerate(dof_names):
                 for j, dof_j in enumerate(dof_names):
-                    row[f"{dof_i}_{dof_j}"] = matrix.matrix[i, j]
+                    row[f"{dof_i}_{dof_j}"] = matrix.matrix[i, j] if available else np.nan
             data.append(row)
 
         df = pd.DataFrame(data)
@@ -440,6 +631,37 @@ class OrcaFlexExporter:
         # Write to same sheet
         df_freq.to_excel(writer, sheet_name='Discretization', index=False, startrow=0)
         df_head.to_excel(writer, sheet_name='Discretization', index=False, startrow=len(df_freq)+3)
+
+    @staticmethod
+    def _matrix_available(matrix: HydrodynamicMatrix) -> bool:
+        """Placeholder matrices are written as NOT_AVAILABLE, not zeros (D2-10)."""
+        return matrix.source != "placeholder"
+
+    def _set_status(self, matrix_set) -> str:
+        sources = sorted({str(m.source) for m in matrix_set.matrices})
+        if not sources or "placeholder" in sources:
+            return f"{_NOT_AVAILABLE} (source: {sources})"
+        return f"source: {sources}"
+
+    def _mass_force_prefix(self) -> tuple[str, str]:
+        """Mass and force unit names of the bundle's declared unit system."""
+        unit_system = self.results.unit_system
+        if unit_system == "SI":
+            return "kg", "N"
+        if unit_system == "orcaflex":
+            return "te", "kN"
+        raise ValueError(
+            f"Unsupported unit_system {unit_system!r}; matrix unit labels are "
+            "defined for 'SI' (kg, N) and 'orcaflex' (te, kN)"
+        )
+
+    def _added_mass_unit(self, i: int, j: int) -> str:
+        mass, _ = self._mass_force_prefix()
+        return self._get_added_mass_unit(i, j).replace("kg", mass)
+
+    def _damping_unit(self, i: int, j: int) -> str:
+        _, force = self._mass_force_prefix()
+        return self._get_damping_unit(i, j).replace("N.", f"{force}.", 1)
 
     @staticmethod
     def _get_added_mass_unit(i: int, j: int) -> str:

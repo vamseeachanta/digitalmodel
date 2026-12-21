@@ -161,6 +161,12 @@ modules:
     owner_wiki: docs/domains/fatigue/
     key_tests: [tests/fatigue/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#fatigue
+  - module: fea
+    entry_point: src/digitalmodel/fea/
+    maturity: development
+    owner_wiki: docs/domains/fea/straight-scl.md
+    key_tests: [tests/solvers/fea/, tests/structural/mesh_machine/, tests/solvers/calculix/test_strip_native.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#fea
   - module: field_development
     entry_point: src/digitalmodel/field_development/
     submodules:
@@ -187,6 +193,25 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/gis/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#gis
+  - module: corrosion_allowance
+    entry_point: src/digitalmodel/corrosion_allowance/
+    maturity: development
+    owner_wiki: docs/domains/corrosion/README.md
+    key_tests: [tests/corrosion_allowance/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#corrosion_allowance
+  - module: current_loads
+    entry_point: src/digitalmodel/current_loads/
+    maturity: development
+    owner_wiki: docs/domains/current/README.md
+    key_tests: [tests/current_loads/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#current_loads
+  - module: wave_loads
+    entry_point: src/digitalmodel/wave_loads/
+    maturity: development
+    owner_wiki: docs/domains/wave/README.md
+    report_navigation: [docs/domains/environmental-loads/combined-loads.md, docs/domains/environmental-loads/dynamic-check.md]
+    key_tests: [tests/wave_loads/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wave_loads
   - module: hydrodynamics
     entry_point: src/digitalmodel/hydrodynamics/
     maturity: production
@@ -262,6 +287,12 @@ modules:
       artificial_lift:
         agent_pack: src/digitalmodel/marine_ops/artificial_lift/docs/agent-pack.md
         qa_family: EC
+  - module: marine_operations
+    entry_point: src/digitalmodel/marine_operations/
+    maturity: development
+    owner_wiki: src/digitalmodel/marine_operations/towing/README.md
+    key_tests: [tests/marine_ops/marine_engineering/test_towing.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#marine_operations
   - module: floating_wind
     entry_point: src/digitalmodel/floating_wind/
     maturity: beta
@@ -272,6 +303,18 @@ modules:
       floating_wind:
         agent_pack: src/digitalmodel/floating_wind/docs/agent-pack.md
         qa_family: EC
+  - module: wind_energy
+    entry_point: src/digitalmodel/wind_energy/
+    maturity: development
+    owner_wiki: docs/domains/wind/bottom-up-farm-workflow.md
+    key_tests: [tests/wind_energy/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wind_energy
+  - module: wind
+    entry_point: src/digitalmodel/wind/
+    maturity: development
+    owner_wiki: docs/domains/wind/README.md
+    key_tests: [tests/wind/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wind
   - module: hydrostatics
     entry_point: src/digitalmodel/hydrostatics/
     maturity: beta
@@ -305,6 +348,12 @@ modules:
     owner_wiki: docs/domains/fire_safety/technical-safety-screens.html
     key_tests: [tests/technical_safety/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#technical_safety
+  - module: thermal
+    entry_point: src/digitalmodel/thermal/
+    maturity: development
+    owner_wiki: src/digitalmodel/thermal/README.md
+    key_tests: [tests/thermal/test_lumped_network.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#thermal
   - module: mooring_resilience
     entry_point: src/digitalmodel/mooring_resilience/
     submodules:
@@ -544,9 +593,6 @@ modules:
       orcaflex/post_process:
         agent_pack: src/digitalmodel/solvers/orcaflex/post_process/docs/agent-pack.md
         qa_family: MR
-      orcaflex/post_results:
-        agent_pack: src/digitalmodel/solvers/orcaflex/post_results/docs/agent-pack.md
-        qa_family: MR
       orcaflex/results_analysis:
         agent_pack: src/digitalmodel/solvers/orcaflex/results_analysis/docs/agent-pack.md
         qa_family: MR
@@ -720,6 +766,12 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/code_checks/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#code_checks
+  - module: code_sensitivity
+    entry_point: src/digitalmodel/code_sensitivity/
+    maturity: beta
+    owner_wiki: examples/workflows/code-sensitivity/README.md
+    key_tests: [tests/code_sensitivity/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#code_sensitivity
   - module: compare_tool
     entry_point: src/digitalmodel/compare_tool/
     maturity: development
@@ -736,6 +788,12 @@ modules:
     owner_wiki: docs/domains/ship-design/alt-fuel-lh2-sizing.md
     key_tests: [tests/naval_architecture/test_alt_fuel_ship_sizing.py, tests/naval_architecture/test_alt_fuel_ship_sizing_workflow.py]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#alt_fuel_ship_sizing
+  - module: wind_propulsion
+    entry_point: src/digitalmodel/wind_propulsion/
+    maturity: development
+    owner_wiki: docs/domains/ship-design/wind-assisted-propulsion.md
+    key_tests: [tests/naval_architecture/test_wind_propulsion.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wind_propulsion
   - module: fatg_spectral_fatigue
     entry_point: src/digitalmodel/fatg_spectral_fatigue/
     maturity: development
@@ -1009,3 +1067,9 @@ modules:
     owner_wiki: docs/domains/risers/results-exchange/README.md
     key_tests: [tests/riser_results/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#riser_results
+  - module: marine_operations
+    entry_point: src/digitalmodel/marine_operations/
+    maturity: development
+    owner_wiki: src/digitalmodel/marine_operations/towing/README.md
+    key_tests: [tests/marine_ops/marine_engineering/test_towing.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#marine_operations

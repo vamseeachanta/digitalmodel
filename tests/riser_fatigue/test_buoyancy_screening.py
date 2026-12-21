@@ -525,3 +525,34 @@ def test_public_docstrings_state_envelope_rank_and_station_rules():
     assert "every supplied excursion" in rank_doc
     transfer_doc = " ".join(stress_spectra_from_excursions.__doc__.split())
     assert "every supplied excursion" in transfer_doc
+
+
+@pytest.mark.parametrize("build, message", [
+    (lambda r: BuoyancyLayout(4, 2.0, -1.0, 100.0, 10.0), "spacing and start"),
+    (lambda r: ConstraintLimits(0.0, 10.0, 5.0, 2.0, "synthetic"), "must be positive"),
+    (lambda r: ConstraintLimits(120.0, 10.0, -1.0, 2.0, "synthetic"), "clearances nonnegative"),
+    (lambda r: ExcursionResponse("", (1.0,), 1.0, 1.0, 1.0, 1.0, 1.0), "name"),
+    (lambda r: ExcursionResponse("near", (1.0,), -1.0, 1.0, 1.0, 1.0, 1.0), "nonnegative"),
+    (lambda r: StressSpectrum(-1.0, (0.1, 0.2), (1.0, 1.0), "synthetic"), "station"),
+    (lambda r: SpectralBasis(0.0, 12.0, 3600.0, "synthetic"), "slope and duration"),
+    (lambda r: replace(r, touchdown_interval_m=(60.0, 90.0)), "no sampled station"),
+    (lambda r: replace(r, touchdown_interval_m=(50.0, 120.0)), "inside the sampled profile"),
+    (lambda r: replace(r, excursions=r.excursions + r.excursions[:1]), "unique"),
+    # Four 2 m modules with 1 m gaps span 11 m, so a 95 m start ends at 106 m.
+    (lambda r: replace(r, layout=replace(r.layout, buoyancy_start_m=95.0)), "beyond"),
+])
+def test_unphysical_evidence_is_rejected_on_construction(responses, build, message):
+    with pytest.raises(ValueError, match=message):
+        build(responses["a"])
+
+
+def test_module_run_may_end_exactly_at_the_riser_end(responses):
+    response = responses["a"]
+    layout = replace(response.layout, buoyancy_start_m=89.0)  # 89 + 4*2 + 3*1 = 100 m
+    assert replace(response, layout=layout).layout.buoyancy_start_m == 89.0
+
+
+def test_blank_case_ids_are_rejected(atlas, responses, limits):
+    atlas.grid.loc[0, "case_id"] = " "
+    with pytest.raises(ValueError, match="nonempty string case_id"):
+        rank_buoyancy_candidates(atlas, {"b": responses["b"]}, limits)

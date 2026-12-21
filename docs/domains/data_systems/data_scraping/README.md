@@ -1,17 +1,9 @@
 # data_scraping
 
-> Part of `digitalmodel.data_systems`
+> `digitalmodel.data_systems.data_scraping`
 
-## Overview
+Data Procurement Module for Digital Model.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.data_systems.data_scraping import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/data_systems/data_scraping](../../../../src/digitalmodel/data_systems/data_scraping/)
+- [Package README](../../../../src/digitalmodel/data_systems/data_scraping/README.md)
+- Tests: [tests/data_systems/data_scraping](../../../../tests/data_systems/data_scraping/)

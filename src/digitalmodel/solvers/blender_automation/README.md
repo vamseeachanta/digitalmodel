@@ -16,7 +16,7 @@ The `blender_automation` module provides a robust Python API for automating Blen
 
 ### Core Components
 
-- **BlenderWrapper** - Safe subprocess-based Blender script execution
+- **BlenderWrapper** - Subprocess-based Blender script execution
 - **SceneManager** - High-level scene, camera, lighting, and material management
 - **CADImporter** - Import CAD files with automatic format conversion
 - **MeshExporter** - Export to multiple 3D formats with optimization
@@ -379,16 +379,16 @@ from blender_automation.utils import (
 
 ```bash
 # Run all tests
-pytest tests/blender_automation/
+pytest tests/solvers/blender_automation/
 
 # Run specific test file
-pytest tests/blender_automation/test_blender_wrapper.py
+pytest tests/solvers/blender_automation/test_blender_wrapper.py
 
 # Run with coverage
-pytest --cov=src/blender_automation tests/blender_automation/
+pytest --cov=src/digitalmodel/solvers/blender_automation tests/solvers/blender_automation/
 
 # Run specific test
-pytest tests/blender_automation/test_blender_wrapper.py::TestBlenderWrapper::test_run_simple_script
+pytest tests/solvers/blender_automation/test_blender_wrapper.py::TestBlenderWrapper::test_run_simple_script
 ```
 
 ## Requirements
@@ -448,5 +448,5 @@ Part of the digitalmodel project.
 
 - [Blender Python API Documentation](https://docs.blender.org/api/current/)
 - [FreeCAD Python API](https://wiki.freecad.org/Python)
-- [CAD Engineering Module](../digitalmodel/cad_engineering/)
-- [Marine Engineering Module](../marine_engineering/)
+- [CAD file ingestion](../../cad/README.md)
+- [Marine Engineering Module](../../marine_ops/marine_engineering/)

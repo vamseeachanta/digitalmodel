@@ -1,0 +1,10 @@
+order: 93
+id: liquefaction-triggering
+basename: liquefaction
+title: Seed-Idriss simplified liquefaction-triggering screening (CSR vs CRR, Youd 2001)
+input: examples/workflows/liquefaction/input.yml
+outputs:
+  - examples/workflows/liquefaction/results/input.yml
+  - examples/workflows/liquefaction/results/liquefaction/liquefaction_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[liquefaction-triggering]
+runtime: offline

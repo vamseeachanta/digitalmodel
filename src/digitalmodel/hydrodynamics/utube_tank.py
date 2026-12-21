@@ -72,8 +72,7 @@ class UTubeGeometry:
             ("centroid_offset", self.centroid_offset),
             ("effective_conduit_length", self.effective_conduit_length),
         ):
-            if value <= 0.0:
-                raise ValueError(f"{name} must be positive")
+            _positive(name, value)
 
     @property
     def leg_area(self) -> float:
@@ -104,8 +103,14 @@ class ConduitOptimum:
 
 
 def _positive(name: str, value: float) -> None:
-    if value <= 0.0:
-        raise ValueError(f"{name} must be positive")
+    # HY-08: NaN fails every ``<= 0`` comparison, so finiteness is explicit.
+    if not (math.isfinite(value) and value > 0.0):
+        raise ValueError(f"{name} must be finite and positive, got {value!r}")
+
+
+def _non_negative(name: str, value: float) -> None:
+    if not (math.isfinite(value) and value >= 0.0):
+        raise ValueError(f"{name} must be finite and non-negative, got {value!r}")
 
 
 def natural_period(
@@ -179,8 +184,7 @@ def equivalent_damping(
         ("gravity", gravity),
     ):
         _positive(name, value)
-    if level_difference_amplitude < 0.0:
-        raise ValueError("level_difference_amplitude must be non-negative")
+    _non_negative("level_difference_amplitude", level_difference_amplitude)
 
     leg_area = geometry.leg_area
     inertia_length = (
@@ -265,6 +269,11 @@ def _forced_volume_response(
             q_amplitude = updated
             break
         q_amplitude = 0.5 * (q_amplitude + updated)
+    else:
+        raise ValueError(
+            "harmonic-balance transferred-volume iteration did not converge "
+            "in 100 iterations"
+        )
 
     level_amplitude = 2.0 * q_amplitude / leg_area
     zeta = equivalent_damping(
@@ -335,8 +344,7 @@ def tank_moment(
         ("area_exponent", area_exponent),
     ):
         _positive(name, value)
-    if roll_amplitude < 0.0:
-        raise ValueError("roll_amplitude must be non-negative")
+    _non_negative("roll_amplitude", roll_amplitude)
 
     q_s, q_c = _forced_volume_response(
         geometry=geometry,
@@ -399,10 +407,8 @@ def coupled_roll_response(
         ("gravity", gravity),
     ):
         _positive(name, value)
-    if hull_damping_ratio < 0.0:
-        raise ValueError("hull_damping_ratio must be non-negative")
-    if tank_authority < 0.0:
-        raise ValueError("tank_authority must be non-negative")
+    _non_negative("hull_damping_ratio", hull_damping_ratio)
+    _non_negative("tank_authority", tank_authority)
 
     omega = 2.0 * math.pi / forcing_period
     vessel_omega = 2.0 * math.pi / vessel_roll_period
@@ -442,7 +448,10 @@ def coupled_roll_response(
         if abs(updated - response) <= 1.0e-9 * max(1.0, abs(updated)):
             return updated / wave_moment
         response = 0.5 * (response + updated)
-    return response / wave_moment
+    raise ValueError(
+        "coupled roll-tank iteration did not converge in 100 iterations "
+        f"at forcing period {forcing_period} s"
+    )
 
 
 def optimize_conduit_area(
@@ -457,6 +466,8 @@ def optimize_conduit_area(
     """Optimize conduit area over a bounded deterministic grid search."""
 
     lower, upper = area_bounds
+    if not (math.isfinite(lower) and math.isfinite(upper)):
+        raise ValueError("area_bounds must be finite")
     if lower <= 0.0 or upper <= lower:
         raise ValueError("area_bounds must be positive and increasing")
     if samples < 2:
@@ -498,6 +509,10 @@ def optimize_conduit_area(
             )
             for period in forcing_periods
         )
+        if not math.isfinite(coupled_peak):
+            # HY-08: a non-finite peak never compares below best_peak, so the
+            # lower bound would otherwise be reported as the optimum.
+            raise ValueError(f"coupled roll peak is not finite at conduit area {area}")
         if coupled_peak < best_peak:
             best_area = area
             best_peak = coupled_peak

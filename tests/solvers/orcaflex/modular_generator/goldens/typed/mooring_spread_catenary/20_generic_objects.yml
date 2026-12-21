@@ -27,6 +27,9 @@ LineTypes:
   SeabedLateralFrictionCoefficient: 1.0
   SeabedAxialFrictionCoefficient: ~
   RayleighDampingCoefficients: (no damping)
+VesselTypes:
+- Name: FPSO Type
+  Length: 100.0
 Vessels:
 - Name: FPSO
   Connection: Free
@@ -34,7 +37,7 @@ Vessels:
   PrimaryMotion: None
   SuperimposedMotion: None
   IncludedInStatics: None
-  VesselType: Vessel Type1
+  VesselType: FPSO Type
   InitialPosition:
   - 0.0
   - 0.0

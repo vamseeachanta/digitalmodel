@@ -312,8 +312,8 @@ Files:
 - `docs/domains/orcaflex/mooring/buoy/` (mooring examples)
 
 ### Python Tools
-- `src/digitalmodel/agents/orcaflex/cli.py` (CLI interface)
-- `src/digitalmodel/agents/orcaflex/generators/` (generation code)
+- `src/digitalmodel/workflows/agents/orcaflex/cli.py` (CLI interface)
+- `src/digitalmodel/workflows/agents/orcaflex/generators/` (generation code)
 
 ---
 

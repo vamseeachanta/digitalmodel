@@ -133,6 +133,38 @@ def test_vacuous_collection_fails(tree, empty, reason):
     assert reason in report["reasons"]
 
 
+def test_known_positive_control_detects_jointly_narrowed_candidates(tree):
+    """Candidates follow python_files, so narrowing it hides a directory from both
+    sides of the comparison; only a named control directory exposes that (#1985)."""
+    write(tree, "tests/other/test_other.py", "def test_other(): pass\n")
+    write(tree, "pytest.ini", "[pytest]\npython_files = test_other.py\n")
+    result, report = observe(tree)
+    assert result.returncode == 0, report  # The false green the control exists for.
+    assert report["candidates"] == ["tests/other"]
+    result, report = observe(tree, control="tests/control")
+    assert result.returncode == 1
+    assert "control_unobserved" in report["reasons"]
+    assert report["unobserved_controls"] == ["tests/control"]
+
+
+def test_observed_control_passes_and_is_reported(tree):
+    result, report = observe(tree, control="tests/control")
+    assert result.returncode == 0, report
+    assert report["controls"] == ["tests/control"]
+    assert report["unobserved_controls"] == []
+
+
+@pytest.mark.parametrize("control", ["../outside", "tests\\control", "/tests/control", ""])
+def test_unnormalized_control_is_rejected_without_writes(tree, control):
+    output = tree.parent / "report.json"
+    result = subprocess.run([
+        sys.executable, str(TOOL), "--root", str(tree), "--boundary", str(tree.parent),
+        "--output", str(output), "--control", control,
+    ], capture_output=True, text=True, timeout=20)
+    assert result.returncode == 2
+    assert not output.exists()
+
+
 def test_item_paths_survive_duplicate_ids_separators_and_deselection(tree):
     write(tree, "pytest.ini", "[pytest]\naddopts = -k absent\n")
     write(tree, "tests/control/test_control.py", '''import pytest

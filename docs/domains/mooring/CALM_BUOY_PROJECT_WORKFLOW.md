@@ -27,7 +27,7 @@ This guide describes the complete workflow for creating, configuring, and analyz
 cp templates/calm_buoy/project_template.yml projects/my_calm_project.yml
 
 # Or use the example
-cp examples/north_sea_calm_project.yml projects/my_calm_project.yml
+cp examples/domains/calm_buoy/north_sea_calm_project.yml projects/my_calm_project.yml
 ```
 
 ### 2. Edit Configuration
@@ -357,7 +357,7 @@ WaveTz: 6.4                  # Calculated from Tp (Tz = 0.8 * Tp)
 #### Level 3: Physical Consistency ✅
 - Buoy geometry within ranges
 - Metocean conditions realistic
-- Mooring capacity adequate
+- Mooring capacity within the configured ranges
 - Safety factors met
 
 ### Validation Reports
@@ -422,7 +422,7 @@ multi_fidelity:
 
 ✅ **DO:**
 - Reference industry standards (API RP 2SK, DNVGL, ISO)
-- Use conservative design values
+- Use conservative design values where data are uncertain
 - Include safety margins
 - Document assumptions
 

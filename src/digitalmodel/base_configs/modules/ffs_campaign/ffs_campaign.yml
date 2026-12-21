@@ -1,0 +1,7 @@
+# The campaign example supplies the full inspection register.
+basename: ffs_campaign
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true

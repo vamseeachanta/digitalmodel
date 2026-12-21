@@ -50,6 +50,7 @@ from digitalmodel.installation.pipelay.integrity import (
     top_lay_tension,
 )
 from digitalmodel.installation.pipelay.stress import _require_finite
+from digitalmodel.common.limits import within_limit
 
 
 CATENARY_SOURCE = "https://doi.org/10.1007/s40868-023-00131-8#Sec3"
@@ -289,8 +290,20 @@ def pressure_screen(
         raise ValueError("derived pressures are outside numerical range") from exc
     _nonnegative(collapse_utilisation=uc, propagation_utilisation=up)
     # The helper's documented imperfection floor is exposed, never hidden.
-    return PressureScreen(net, max(ovality, MINIMUM_OVALITY), pel, pp, pc, ppr, uc, up,
-                          uc <= 1, up <= 1, (PRESSURE_SOURCE, OVALITY_SOURCE), citations)
+    return PressureScreen(
+        net,
+        max(ovality, MINIMUM_OVALITY),
+        pel,
+        pp,
+        pc,
+        ppr,
+        uc,
+        up,
+        within_limit(uc, 1),
+        within_limit(up, 1),
+        (PRESSURE_SOURCE, OVALITY_SOURCE),
+        citations,
+    )
 
 
 @dataclass(frozen=True)
@@ -349,7 +362,7 @@ def displacement_controlled_check(
     except OverflowError as exc:
         raise ValueError("derived utilisation is outside numerical range") from exc
     _nonnegative(strain_term=strain, pressure_term=pressure, utilisation=utilisation)
-    return DisplacementCheck(strain, pressure, utilisation, utilisation <= 1,
+    return DisplacementCheck(strain, pressure, utilisation, within_limit(utilisation, 1),
                              (INTERACTION_SOURCE,), citations)
 
 

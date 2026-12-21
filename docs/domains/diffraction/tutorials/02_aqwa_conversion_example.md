@@ -20,7 +20,7 @@ You have completed an AQWA diffraction analysis for an FPSO in 1200m water depth
 
 ### Step 1: Locate Your AQWA Results
 
-AQWA outputs several files, but we only need the `.LIS` file:
+AQWA outputs several files, but only the `.LIS` file is needed:
 
 ```
 aqwa_analysis/
@@ -343,10 +343,9 @@ Review AQWA log files for analysis errors.
 
 ## Next Steps
 
-- **Tutorial 03**: [Comparing AQWA vs OrcaWave Results](03_comparison_example.md)
-- **Tutorial 04**: [Batch Processing Multiple Vessels](04_batch_processing.md)
+- **Tutorial 03**: [Batch Processing Multiple Vessels](03_batch_processing.md)
 
 ---
 
 **Previous**: [Getting Started](01_getting_started.md)
-**Next**: [Comparison Example](03_comparison_example.md)
+**Next**: [Batch Processing](03_batch_processing.md)

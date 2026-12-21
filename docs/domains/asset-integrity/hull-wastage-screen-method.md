@@ -77,7 +77,13 @@ Rectangle inertia and parallel-axis hand sums are checked against the opened
 online Engineering Statics text, Sections 10.2.1, 10.3 and 10.4 [2].
 The test docstring records every arithmetic step; no published vessel is used.
 
-## Gaps
+## Scope of this component
+
+The gaps below describe the original bounded component. The separate
+[registered workflow](hull-wastage-validation-2026-12-14.md) now combines
+representative TM input, percentage and reserve checks, panel buckling,
+pitting intensity and the shared hull decision. Its selectable limits and
+source fields are separate from this component's fixed citation contract.
 
 - Percentage-family substantial corrosion is not implemented. Recommendation
   84, Revision 1 November 2017, paragraph 3.2(g), addresses container ships.

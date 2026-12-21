@@ -42,7 +42,7 @@ def test_status_counts_match_the_repository(inventory):
     counts: dict[str, int] = {}
     for entry in inventory["riser_types"]:
         counts[entry["status"]] = counts.get(entry["status"], 0) + 1
-    assert counts == {"static_screen": 3, "components_only": 3, "absent": 2}
+    assert counts == {"static_screen": 4, "components_only": 3, "absent": 1}
 
 
 def test_record_counts_agree_with_an_independent_recount(inventory):

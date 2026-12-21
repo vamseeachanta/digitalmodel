@@ -18,6 +18,11 @@ import requests
 from bs4 import BeautifulSoup
 from tqdm import tqdm
 
+try:
+    from .manifest import MANIFEST_NAME, load_manifest, record_example, save_manifest
+except ImportError:  # run as a script from this folder
+    from manifest import MANIFEST_NAME, load_manifest, record_example, save_manifest
+
 # Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -57,25 +62,16 @@ class OrcaflexExampleDownloader:
         self.retry_delay = 2.0  # Initial retry delay in seconds
         
         # Download manifest
-        self.manifest_file = self.metadata_dir / "download_manifest.json"
+        self.manifest_file = self.metadata_dir / MANIFEST_NAME
         self.manifest = self.load_manifest()
     
     def load_manifest(self) -> Dict:
-        """Load or create download manifest."""
-        if self.manifest_file.exists():
-            with open(self.manifest_file, 'r') as f:
-                return json.load(f)
-        return {
-            "last_updated": None,
-            "examples": {},
-            "categories": {}
-        }
+        """Read the shared manifest (manifest.py), or start an empty one."""
+        return load_manifest(self.metadata_dir)
     
     def save_manifest(self):
         """Save download manifest."""
-        self.manifest["last_updated"] = datetime.now().isoformat()
-        with open(self.manifest_file, 'w') as f:
-            json.dump(self.manifest, f, indent=2)
+        save_manifest(self.metadata_dir, self.manifest)
     
     def _rate_limit(self):
         """Enforce rate limiting between requests."""
@@ -229,18 +225,10 @@ class OrcaflexExampleDownloader:
             with open(filepath, 'wb') as f:
                 f.write(response.content)
             
-            # Calculate checksum
-            checksum = hashlib.md5(response.content).hexdigest()
-            
-            # Update manifest
-            self.manifest['examples'][filename] = {
-                'category': example['category'],
-                'url': example['url'],
-                'path': str(filepath.relative_to(self.base_dir)),
-                'checksum': checksum,
-                'size': len(response.content),
-                'downloaded': datetime.now().isoformat()
-            }
+            record_example(
+                self.manifest, self.base_dir, filepath,
+                category=example['category'], url=example['url'],
+            )
             self.save_manifest()
             
             logger.info(f"Successfully downloaded: {filename} ({len(response.content)} bytes)")
@@ -304,10 +292,16 @@ class OrcaflexExampleDownloader:
         results = {
             'valid': [],
             'corrupted': [],
-            'missing': []
+            'missing': [],
+            'not_checked': []
         }
         
         for filename, info in self.manifest['examples'].items():
+            if not info.get('path') or not info.get('checksum'):
+                # Nothing to compare with; that is not a valid file
+                results['not_checked'].append(filename)
+                logger.warning(f"Not checked, no path or checksum recorded: {filename}")
+                continue
             filepath = self.base_dir / info['path']
             
             if not filepath.exists():
@@ -355,8 +349,11 @@ class OrcaflexExampleDownloader:
         report.append(f"Total Examples Downloaded: {len(self.manifest['examples'])}")
         
         # Size summary
-        total_size = sum(info['size'] for info in self.manifest['examples'].values())
+        sizes = [info.get('size') for info in self.manifest['examples'].values()]
+        total_size = sum(size for size in sizes if size is not None)
         report.append(f"Total Size: {total_size / (1024*1024):.2f} MB")
+        if None in sizes:
+            report.append(f"Size not recorded for {sizes.count(None)} files")
         report.append("")
         
         # File type breakdown
@@ -373,6 +370,7 @@ class OrcaflexExampleDownloader:
         report.append(f"  - Valid: {len(verification['valid'])}")
         report.append(f"  - Corrupted: {len(verification['corrupted'])}")
         report.append(f"  - Missing: {len(verification['missing'])}")
+        report.append(f"  - Not checked: {len(verification['not_checked'])}")
         
         if verification['corrupted']:
             report.append("\nCorrupted Files:")

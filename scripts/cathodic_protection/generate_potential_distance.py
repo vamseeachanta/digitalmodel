@@ -34,9 +34,9 @@ from digitalmodel.cathodic_protection.potential_distance import (
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = "tests/fixtures/cathodic_protection/workflow_inputs/published_jacket_84m.yml"
-INPUT_REVISION = "d34bda5cf18d11be48b17c7ba94e5c8127af2bf2"
+INPUT_REVISION = "18c318a49fc8d6ecd7fa43389747b0fc0c8889d1"
 # SHA-256 of the exact fixture bytes at INPUT_REVISION; verify before parsing.
-INPUT_SHA256 = "38823145d7dc9dedd7ef13a1b4c4ebe73ef99ffafd1c6a6baf3ff1bd7a61eeed"
+INPUT_SHA256 = "1ceffcaa5cca888b5e967cf716a1cd3154d2898085cf34343b4fe26c4a42595a"
 DERIVATION = "docs/domains/cathodic_protection/potential-distance-derivation.md"
 MODEL_LABEL = "screening model, not a structure potential prediction"
 # Requested illustrative samples, not a cited seawater range. See derivation.

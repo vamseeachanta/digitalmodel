@@ -9,7 +9,6 @@ from pathlib import Path
 import subprocess
 
 import pytest
-import yaml
 
 
 @pytest.fixture
@@ -74,25 +73,16 @@ def test_credit_scan_preserves_size_and_format_exclusions(tracked_repo):
 
 
 def test_credit_guard_runs_in_pr_harness():
-    """Documentation-only changes must still execute the repository scan."""
+    """The repository scan runs whenever CI changes and in every nightly full run.
+
+    Owner decision, 17 Dec 2026: pull requests run only the tests their change
+    needs, so a documentation-only change is scanned by the nightly run on main.
+    """
     root = Path(__file__).resolve().parents[2]
-    workflow = yaml.safe_load(
-        (root / ".github/workflows/quality-gates-by-domain.yml").read_text()
-    )
-    triggers = workflow.get("on", workflow.get(True))
-    assert "pull_request" in triggers
-    # Event types may be explicit; path and branch filters could bypass the scan.
-    assert not {"paths", "paths-ignore", "branches", "branches-ignore"} & set(
-        triggers["pull_request"] or {}
-    )
-    if "types" in (triggers["pull_request"] or {}):
-        assert {"opened", "synchronize", "reopened"} <= set(
-            triggers["pull_request"]["types"]
-        )
-    job = workflow["jobs"]["ci-harness-tests"]
-    assert "if" not in job
-    commands = "\n".join(step.get("run", "") for step in job["steps"])
-    assert "tests/contracts/test_vba_credit.py" in commands
+    harness = (root / "scripts/ci/ci_harness_tests.txt").read_text()
+    assert "tests/contracts/test_vba_credit.py" in harness.splitlines()
+    owners = (root / "tests/OWNERS.toml").read_text()
+    assert '"tests/contracts/test_vba_credit.py"' in owners
 
 
 def _credit_violations(root, retired_digest):
@@ -110,6 +100,7 @@ def _credit_violations(root, retired_digest):
         ".txt", ".toml", ".rst", ".xml", ".js", ".css", ".sh", ".ini", ".cfg",
     }
     violations = []
+    clean_words, clean_parts = set(), set()  # already hashed in an earlier file
     for relative_path in paths:
         path = root / relative_path
         if path.suffix.lower() not in suffixes or path.is_symlink():
@@ -120,15 +111,18 @@ def _credit_violations(root, retired_digest):
         if path.stat().st_size > 1024 * 1024:
             continue
         text = path.read_text(encoding="utf-8", errors="replace").casefold()
-        # Numeric plot arrays need no hashing; deduplicate repeated words per file.
-        words = set(re.findall(r"[a-z]{7,}", text))
-        if any(
-            hashlib.sha256(word[index:index + 7].encode()).hexdigest()
-            == retired_digest
+        # Numeric plot arrays need no hashing; hash each 7-letter part once.
+        words = set(re.findall(r"[a-z]{7,}", text)) - clean_words
+        parts = {
+            word[index:index + 7]
             for word in words
             for index in range(len(word) - 7 + 1)
-        ):
+        } - clean_parts
+        if any(hashlib.sha256(part.encode()).hexdigest() == retired_digest for part in parts):
             violations.append(f"Personal VBA credit returned in {relative_path}")
+        else:
+            clean_words |= words
+            clean_parts |= parts
     return violations
 
 

@@ -1,0 +1,57 @@
+# Published-input records for EN400 Examples 3.2 and 7.1 (#1760).
+# Inputs and printed answers follow the source readback recorded on 2026-11-16 in
+# docs/domains/naval_architecture/sname-acceptance-reconciliation.html (Table 3)
+# and its second-provider review. Saved source SHA-256:
+# f8f4807492bffcc61cfe1b03bc7a0f457d7ab5209bb0404bba44a4e363be7cec
+# Tolerance = rounded_to / 2 (half a unit of the printed answer's last digit).
+examples:
+  - id: example_3_2
+    title: "FFG-7 vertical centre of gravity after adding and removing weight"
+    source:
+      document: "USNA EN400 Principles of Ship Performance"
+      edition: "Summer 2020"
+      example: "3.2"
+      pdf_page: 107
+      printed_page: "3-12"
+    equation: "KG_new = (W1*KG1 + sum(w*kg)) / (W1 + sum(w)); removal uses negative w"
+    published_inputs:
+      displacement_lt: 4092.0
+      initial_kg_ft: 18.9
+      loads:
+        - {weight_lt: 200.0, kg_ft: 10.0}
+        - {weight_lt: -75.0, kg_ft: 20.0}
+    published_answer:
+      quantity: "final KG"
+      printed: "18.5"
+      unit: "ft"
+      rounded_to: 0.1
+    altered_regression:
+      node: "TestEN400Ch3Hydrostatics::test_example_3_2_vertical_cg_shift"
+      inputs:
+        displacement_lt: 4092.0
+        initial_kg_ft: 18.5
+        loads:
+          - {weight_lt: 100.0, kg_ft: 30.0}
+  - id: example_7_1
+    title: "Shaft horsepower from effective horsepower and propulsive efficiency"
+    source:
+      document: "USNA EN400 Principles of Ship Performance"
+      edition: "Summer 2020"
+      example: "7.1"
+      pdf_page: 253
+      printed_page: "7-5"
+    equation: "SHP = EHP / eta_D"
+    published_inputs:
+      ehp_hp: 30000.0
+      speed_knots: 19.0
+      propulsive_coefficient: 0.70
+    published_answer:
+      quantity: "SHP"
+      printed: "42860"
+      unit: "HP"
+      rounded_to: 10
+    altered_regression:
+      node: "TestEN400Ch7ResistancePowering::test_example_7_1_shaft_horsepower"
+      inputs:
+        ehp_hp: 30000.0
+        propulsive_coefficient: 0.60

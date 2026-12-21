@@ -19,6 +19,8 @@ import math
 from dataclasses import dataclass
 from typing import Optional
 
+from digitalmodel.marine_ops._checks import non_negative, positive
+
 from .constants import (
     API_ROD_SIZES,
     BUOYANCY_COEFFICIENT,
@@ -42,6 +44,7 @@ def rod_elastic_constant(
 
     The factor 12 converts the per-foot length basis to inches.
     """
+    positive(modulus_psi=modulus_psi)
     return 12.0 / (rod_area(diameter_in) * modulus_psi)
 
 
@@ -78,6 +81,8 @@ def fluid_load(
         tubing_pressure_psi: Wellhead tubing pressure.
         casing_pressure_psi: Casing pressure.
     """
+    non_negative(fluid_level_ft=fluid_level_ft)
+    non_negative(specific_gravity=specific_gravity)
     area = rod_area(plunger_diameter_in)
     hydrostatic = (
         WATER_GRADIENT_PSI_PER_FT * specific_gravity * fluid_level_ft * area
@@ -88,6 +93,8 @@ def fluid_load(
 
 def buoyant_rod_weight(weight_in_air_lb: float, specific_gravity: float) -> float:
     """Buoyed rod weight ``Wrf = Wr * (1 - 0.128 * SG)``, pounds."""
+    non_negative(weight_in_air_lb=weight_in_air_lb)
+    non_negative(specific_gravity=specific_gravity)
     return weight_in_air_lb * (1.0 - BUOYANCY_COEFFICIENT * specific_gravity)
 
 
@@ -128,6 +135,7 @@ def pump_displacement(
     ``PD = 0.1484 * Ap * Sp * N``. Note the stroke argument is the **plunger**
     stroke; passing the surface stroke overstates displacement.
     """
+    non_negative(plunger_stroke_in=plunger_stroke_in, strokes_per_minute=strokes_per_minute)
     return (
         PUMP_DISPLACEMENT_CONSTANT
         * rod_area(plunger_diameter_in)
@@ -160,8 +168,10 @@ def volumetric_efficiency(
     Returns:
         Efficiency as a fraction, or ``None`` if runtime or ``Bo`` is unknown.
     """
+    non_negative(measured_rate_bpd=measured_rate_bpd)
     if runtime_hours_per_day is None or formation_volume_factor is None:
         return None
+    positive(formation_volume_factor=formation_volume_factor)
     if pump_displacement_bpd <= 0 or runtime_hours_per_day <= 0:
         return None
     effective_displacement = pump_displacement_bpd * (runtime_hours_per_day / 24.0)
@@ -222,6 +232,8 @@ def analyse_rod_string(
             )
         weight_lb_per_ft = match
 
+    positive(weight_lb_per_ft=weight_lb_per_ft)
+    non_negative(surface_stroke_in=surface_stroke_in)
     elastic = rod_elastic_constant(diameter_in, modulus_psi)
     k_r = spring_rate(diameter_in, length_ft, modulus_psi)
     s_kr = surface_stroke_in * k_r

@@ -21,6 +21,8 @@ th{background:var(--ink);color:white;text-align:left;padding:11px 9px}td{padding
 tbody tr:nth-child(even){background:#f2f7f8}caption{caption-side:bottom;text-align:left;color:var(--muted);padding:9px 0;font-size:13px}
 figure{margin:26px 0}svg,img{display:block;max-width:100%;height:auto}figcaption{color:var(--muted);font:13px/1.6 sans-serif;margin-top:10px}
 .source{font:13px/1.5 sans-serif;color:var(--muted)}
+header .kv{max-width:1100px;margin-top:24px}header .cap{font-weight:bold}
+header .kv tr{background:transparent}header .kv a{color:inherit}
 @media(max-width:900px){.layout{display:block}nav{border-bottom:1px solid var(--line);border-right:0}nav ol{columns:2}main{padding:16px 20px}}
 @media print{body{background:white;font-size:10pt}header{padding:24px;background:white;color:var(--ink)}h1{font-size:25pt}.layout{display:block}nav{display:none}main{padding:0}figure{break-inside:avoid}h2,h3{break-after:avoid}table{font-size:8pt}th,td{padding:5px}thead{display:table-header-group}}
 </style>
@@ -30,6 +32,14 @@ figure{margin:26px 0}svg,img{display:block;max-width:100%;height:auto}figcaption
 <p>Document B0000-RPT-001-03 | Revision 03 | 2026-10-21</p>
 <div id="document-control"><p>Synthetic example</p>
 <p>Prepared: — | Checked: — | Approved: —</p></div>
+<div class="kv">
+<div class="cap">Sign-off</div>
+<table>
+          <tr><td>AI assistance</td><td>not stated</td></tr>
+          <tr><td>Sources</td><td>not established</td></tr>
+          <tr><td>Independent check</td><td>not established</td></tr>
+</table>
+</div>
 </header>
 <div class="layout">
 <nav aria-label="Contents"><ol>
@@ -321,7 +331,7 @@ figure{margin:26px 0}svg,img{display:block;max-width:100%;height:auto}figcaption
 
 
 
-<div class="prose"><ol><li>ASME B31G, Manual for Determining the Remaining Strength of Corroded Pipelines, 2012. Edition-matched qualification of the legacy validation evidence is not established.</li><li>DNV-RP-F101, Corroded Pipelines, January 2015. The numerical engine documents its constants against this edition and its successor. Edition-matched qualification of the DNV validation evidence is not established.</li><li>API 579-1/ASME FFS-1, Fitness-For-Service, 2021; Part 2, Fitness-For-Service Engineering Assessment Procedure; Part 5, Assessment of Local Metal Loss. The local-loss relation is simplified; this demonstration is not a complete qualification to the standard.</li><li>ASME B31.8, Gas Transmission and Distribution Piping Systems, 2022; 841, Steel Pipe. Edition qualification is required before application to an operating line.</li></ol></div>
+<div class="prose"><ol><li>ASME B31G, Manual for Determining the Remaining Strength of Corroded Pipelines, 2012. Edition-matched qualification of the legacy validation evidence is not established.</li><li>DNV-RP-F101, Corroded Pipelines, January 2015. The capacity calculation cites this edition and its successor. The Part B pressure factors and worked checks cite October 2010. Edition-matched qualification of the DNV validation evidence is not established.</li><li>API 579-1/ASME FFS-1, Fitness-For-Service, 2021; Part 2, Fitness-For-Service Engineering Assessment Procedure; Part 5, Assessment of Local Metal Loss. The local-loss relation is simplified; this demonstration is not a complete qualification to the standard.</li><li>ASME B31.8, Gas Transmission and Distribution Piping Systems, 2022; 841, Steel Pipe. Edition qualification is required before application to an operating line.</li></ol></div>
 
 
 </section>

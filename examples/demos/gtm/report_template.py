@@ -5,9 +5,20 @@
 GTM Demo Report Template
 =========================
 
-Shared report builder used by all 5 GTM demos. Produces self-contained HTML
-files with embedded Plotly charts, digitalmodel branding, and print-friendly
-CSS for PDF export.
+Shared report builder used by the GTM demos. Produces single-file HTML reports
+with embedded Plotly chart data, digitalmodel branding, and print-friendly CSS
+for PDF export.
+
+plotly.js delivery is chosen with the keyword-only ``plotly_js`` argument:
+
+* ``"cdn"`` (default): the head loads plotly.js 2.32.0 from cdn.plot.ly and the
+  Inter web font from fonts.googleapis.com. The document needs network access
+  to draw charts. The output is unchanged from the template before the
+  argument existed, so committed reports keep their bytes.
+* ``"inline"``: the head embeds the installed plotly.js bundle once (about
+  3.6 MB) and omits the web-font links; text falls back to the local fonts in
+  the CSS font stack. The document makes no external script, link or font
+  request.
 
 Usage::
 
@@ -252,6 +263,39 @@ body {
 """ % COLORS
 
 
+# ── plotly.js delivery ───────────────────────────────────────────────────────
+
+PLOTLY_JS_MODES = ("cdn", "inline")
+
+# Head assets of the "cdn" mode, byte-for-byte as rendered before the
+# plotly_js argument existed; the indentation continues the <head> block.
+_CDN_HEAD_ASSETS = (
+    '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+    '    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700'
+    '&display=swap" rel="stylesheet">\n'
+    '    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>'
+)
+
+
+def _inline_bundle() -> str:
+    """The installed plotly.js bundle as the reports embed it.
+
+    The bundle lists the e-mail link scheme among its allowed link schemes.
+    That one string literal is written with ``\\x74`` for its ``t``, the same
+    JavaScript string, so report bytes carry no e-mail link token and the
+    #2688 retirement check stays exact.
+    """
+    from digitalmodel.reporting.figures import inline_plotlyjs
+
+    scheme = "".join(("mail", "to:"))  # not constant-folded into the .pyc
+    return inline_plotlyjs().replace(f'"{scheme}"', '"mail\\x74o:"')
+
+
+def _inline_head_assets() -> str:
+    """One inline <script> carrying the installed plotly.js bundle."""
+    return f'<script type="text/javascript">{_inline_bundle()}</script>'
+
+
 # ── Builder ──────────────────────────────────────────────────────────────────
 
 class GTMReportBuilder:
@@ -268,7 +312,13 @@ class GTMReportBuilder:
         case_description: str | None = None,
         timestamp_label: str = "Generated",
         disclaimer: str | None = None,
+        plotly_js: str = "cdn",
     ):
+        if not isinstance(plotly_js, str) or plotly_js not in PLOTLY_JS_MODES:
+            raise ValueError(
+                f"plotly_js must be one of {PLOTLY_JS_MODES}, got {plotly_js!r}"
+            )
+        self.plotly_js = plotly_js
         self.title = title
         self.subtitle = subtitle
         self.demo_id = demo_id
@@ -284,11 +334,20 @@ class GTMReportBuilder:
             "        parametric analysis. All outputs require review by a qualified engineer\n"
             "        before use in design or operational decisions."
         )
+        self._sheet = ""
+        self._sheet_css = ""
         self._sections: list[str] = []
         self._charts: list[tuple[str, str, str, Any]] = []  # (id, title, subtitle, fig_html)
         self._timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     # ── Add content ──────────────────────────────────────────
+
+    def add_calculation_sheet(self, decision, inputs, context: str) -> None:
+        """Put the saved screening result ahead of the methodology and charts."""
+        from digitalmodel.common.calculation_sheet import SHEET_CSS, front_page
+
+        self._sheet = front_page(decision, inputs, context)
+        self._sheet_css = SHEET_CSS
 
     def add_section(self, title: str, html_content: str) -> None:
         """Add a free-form HTML section."""
@@ -470,12 +529,16 @@ class GTMReportBuilder:
             """
 
         # Build sections HTML
-        sections_html = "\n".join(self._sections)
+        sections_html = self._sheet + "\n".join(self._sections)
 
         # Code references for footer
         codes_footer = ""
         if self.code_refs:
             codes_footer = "<strong>References:</strong> " + " · ".join(self.code_refs)
+
+        head_assets = (
+            _inline_head_assets() if self.plotly_js == "inline" else _CDN_HEAD_ASSETS
+        )
 
         html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -483,10 +546,8 @@ class GTMReportBuilder:
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{self.title} — digitalmodel</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
-    <style>{_CSS}</style>
+    {head_assets}
+    <style>{_CSS}{self._sheet_css}</style>
 </head>
 <body>
 

@@ -436,3 +436,88 @@ def test_standalone_warning_does_not_mask_later_configuration(
 
     assert exc.value.code_id == "api-std-2rd"
     assert exc.value.reason.startswith("frontmatter_mismatch:revision:")
+
+
+# -- AMJIG criteria page: synthetic values, so the getter is tested without the licensed page ---
+
+
+def _amjig_page(root: Path, body: str) -> Path:
+    page = root / "wikis/engineering-standards/wiki/standards/amjig-2000.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        "---\ncode_id: amjig-2000\npublisher: AMJIG\nrevision: Rev 2 (2000)\n---\n" + body,
+        encoding="utf-8",
+    )
+    return root
+
+
+_SYNTHETIC_AMJIG = """
+```yaml
+unrelated: 1
+```
+
+```yaml
+amjig_envelope_criteria_v1:
+  criteria_by_mode:
+    drilling: {category: synthetic, von_mises_design_factor: 0.5,
+               flexjoint_angle_mean_deg: 1.25, flexjoint_angle_max_deg: 3.5}
+    connected: {von_mises_design_factor: 0.6, flexjoint_angle_mean_deg: 1.5}
+    hang_off: not a mapping
+```
+"""
+
+
+def test_amjig_getter_reads_the_mode_row_with_units(tmp_path):
+    criteria = getters.get_amjig_envelope_criteria(
+        "drilling", repo_root=_amjig_page(tmp_path, _SYNTHETIC_AMJIG)
+    )
+    assert (criteria.criteria_set, criteria.category) == ("16q-amjig", "synthetic")
+    assert criteria.von_mises_design_factor.value == 0.5
+    assert criteria.von_mises_design_factor.units == "dimensionless"
+    assert criteria.flexjoint_angle_mean_deg.value == 1.25
+    assert criteria.flexjoint_angle_max_deg.value == 3.5
+    assert criteria.flexjoint_angle_max_deg.units == "degrees"
+    assert criteria.flexjoint_angle_max_deg.citation.code_id == "amjig-2000"
+
+
+@pytest.mark.parametrize("mode, reason", [
+    ("drift_off", "mode_missing:drift_off"),
+    ("hang_off", "mode_payload_invalid:hang_off"),
+    ("connected", "field_missing:connected:flexjoint_angle_max_deg"),
+])
+def test_amjig_getter_never_fills_a_missing_value(tmp_path, mode, reason):
+    root = _amjig_page(tmp_path, _SYNTHETIC_AMJIG)
+    with pytest.raises(CitationResolutionError, match=reason):
+        getters.get_amjig_envelope_criteria(mode, repo_root=root)
+
+
+def test_amjig_getter_requires_the_criteria_block(tmp_path):
+    root = _amjig_page(tmp_path, "No machine-readable block.\n")
+    with pytest.raises(CitationResolutionError, match="criteria_block_missing"):
+        getters.get_amjig_envelope_criteria("drilling", repo_root=root)
+
+
+def test_envelope_criteria_take_the_amjig_limits(tmp_path):
+    from digitalmodel.drilling_riser.envelope import OperatingMode, resolve_envelope_criteria
+
+    root = _amjig_page(tmp_path, _SYNTHETIC_AMJIG)
+    criteria = resolve_envelope_criteria(
+        OperatingMode.DRILLING, criteria_set="16q-amjig", repo_root=root
+    )
+    assert criteria.flexjoint_angle_mean_deg == 1.25
+    assert criteria.flexjoint_angle_max_deg == 3.5
+    assert criteria.von_mises_design_factor == 0.5
+    assert (criteria.criteria_set, criteria.category) == ("16q-amjig", "synthetic")
+    with pytest.raises(ValueError, match="criteria_set must be one of"):
+        resolve_envelope_criteria(criteria_set="unknown", repo_root=root)
+
+
+def test_user_override_wins_for_von_mises_and_angle_limits():
+    root = _fixture_repo_root()
+    factor = getters.get_von_mises_design_factor(override=0.8, repo_root=root)
+    assert factor.value == 0.8
+    assert factor.citation.note == "user override; standard value 0.67"
+    for kind, standard in (("mean", 2.0), ("max", 4.0)):
+        limit = getters.get_flexjoint_angle_limit(kind, override=1.5, repo_root=root)
+        assert limit.value == 1.5
+        assert limit.citation.note == f"user override; standard value {standard}"

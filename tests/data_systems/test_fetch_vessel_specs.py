@@ -205,3 +205,72 @@ def test_single_transient_retry_obeys_site_pause(fetcher, template, tmp_path):
     assert len(calls) == 12
     assert pauses == [3] * 10
     assert not result["refused_sites"]
+
+
+@pytest.mark.parametrize(
+    "directives,seconds",
+    [
+        ("", 3),
+        ("Crawl-delay: 0", 3),
+        ("Crawl-delay: 1", 3),
+        ("Crawl-delay: 30", 30),
+        (
+            "Crawl-delay: 30\n\nUser-agent: PublicVesselSpecResearch\n"
+            "CRAWL-DELAY : 10 # seconds",
+            10,
+        ),
+        ("Crawl-delay: 10\n\nUser-agent: OtherBot\nCrawl-delay: 30", 10),
+    ],
+)
+def test_site_delay_applies_to_content_and_retry(
+    fetcher, template, tmp_path, directives, seconds
+):
+    calls, pauses = [], []
+
+    def delayed(url, user_agent, timeout):
+        calls.append(url)
+        if url == "https://example.org/robots.txt":
+            if len(calls) == 1:
+                raise TimeoutError
+            return 200, url, f"User-agent: *\nAllow: /\n{directives}\n".encode()
+        if url == "https://example.org/1" and calls.count(url) == 1:
+            raise TimeoutError
+        return transport(url, user_agent, timeout)
+
+    result = fetcher(template, tmp_path, ROOT, transport=delayed, pause=pauses.append)
+    assert not result["refused_sites"]
+    assert result["retrieval_policy"] == template["retrieval_policy"]
+    # Robots retry, first page, its retry, second page, then an independent site.
+    assert pauses == [3, seconds, seconds, seconds] + [3] * 7
+
+
+@pytest.mark.parametrize(
+    "directive",
+    [
+        "Crawl-delay: 2.5",
+        "Crawl-delay: -1",
+        "Crawl-delay: # missing",
+        "Crawl-delay 10",
+        "User-agent: OtherBot\nCrAwL-DeLaY: later",
+    ],
+)
+def test_invalid_delay_stops_only_that_site(fetcher, template, tmp_path, directive):
+    calls = []
+
+    def malformed(url, user_agent, timeout):
+        calls.append(url)
+        if url == "https://example.org/robots.txt":
+            return 200, url, f"User-agent: *\nAllow: /\n{directive}\n".encode()
+        return transport(url, user_agent, timeout)
+
+    result = fetcher(
+        template, tmp_path, ROOT, transport=malformed, pause=lambda _: None
+    )
+    assert result["refused_sites"] == [
+        {"site": "example.org", "reason": "Unsupported robots crawl-delay"}
+    ]
+    assert calls == [
+        s["source_url"]
+        for s in template["sources"]
+        if s["role"] == "access_policy" or "example.net" in s["source_url"]
+    ]

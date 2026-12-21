@@ -36,7 +36,7 @@ def test_von_mises_workflow_writes_element_results_next_to_input(tmp_path):
                 },
             ],
             "boundary_conditions": {"fixed_nodes": [0]},
-            "loads": [{"node": 2, "direction": "x", "magnitude": -1000.0}],
+            "loads": [{"node": 2, "direction": "y", "magnitude": -1000.0}],
             "material": {
                 "E": 2.07e11,
                 "nu": 0.3,

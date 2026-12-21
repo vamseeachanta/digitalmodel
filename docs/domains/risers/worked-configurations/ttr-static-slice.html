@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top-tensioned riser static screen: first slice</title>
+<style>
+body {font: 17px/1.6 system-ui, sans-serif; max-width: 70em; margin: 2em auto; padding: 0 1em;}
+table {border-collapse: collapse; width: 100%;}
+th, td {border: 1px solid currentColor; padding: .4em; text-align: left;}
+caption {caption-side: bottom; text-align: left; padding: .5em 0;}
+</style>
+</head>
+<body>
+<h1>Top-tensioned riser static screen: first slice (issue 3947)</h1>
+<p>This note describes a method. It is not a worked configuration. <code>digitalmodel.subsea.riser.ttr_screening.screen_ttr</code> screens one uniform outer casing. Inner casing and tubing add weight only. All non-steel area inside the outer casing holds one contents density. API STD 2RD is named as the method basis. The minimum tension factor and the tensioner stroke capacity are caller inputs. The module holds no engineering default other than standard gravity, 9.80665 m/s<sup>2</sup> (3rd CGPM, 1901).</p>
+<table>
+<tr><th>Quantity</th><th>Method</th><th>Criterion or comparator (tests, <code>math</code> only)</th></tr>
+<tr><td>Submerged weight w<sub>s</sub> [N/m]</td><td>Archimedes' principle (OpenStax University Physics Vol. 1, section 14.4): steel and contents in air minus seawater displaced by the outer diameter</td><td>Hand weight chain from annulus areas</td></tr>
+<tr><td>Tension factor TF</td><td>T<sub>top</sub> / (w<sub>s</sub> L)</td><td>TF at or above the input minimum; T<sub>base</sub> = T<sub>top</sub> - w<sub>s</sub> L &gt; 0, otherwise the screen refuses the case</td></tr>
+<tr><td>Lateral response</td><td><code>drilling_riser.riser_response.solve_static_response</code>, pinned ends, constant tension T<sub>base</sub></td><td>Offset only: rigid tilt X/L with zero moment. Current only: end slope wL/(2T) - w/(kT), k = (T/EI)<sup>1/2</sup></td></tr>
+<tr><td>Geometric stroke [m]</td><td>X<sup>2</sup> / (hypot(L, X) + L)</td><td>(L<sup>2</sup> + X<sup>2</sup>)<sup>1/2</sup> - L; ratio to the input stroke capacity</td></tr>
+<caption>Table 1. Quantities, methods and comparators of the first slice.</caption>
+</table>
+<p>T<sub>base</sub> is the lowest effective tension in the string. Its use as the constant beam tension is a screening choice and is not a bound on the response.</p>
+<h2>Not established</h2>
+<ul>
+<li>Elastic stretch change under offset is not established; the screen reports the geometric stroke component only, not total stroke demand.</li>
+<li>The clamped stress joint at the wellhead is not established; both ends are pinned, so the wellhead moment is not computed.</li>
+<li>Pressure end-cap and hoop stress and the von Mises utilisation are not established.</li>
+<li>Dynamic tensioner response, keel-joint contact, VIV and fatigue are not established.</li>
+<li>The sensitivities and the three worked configurations of issue 3947 are not established in this slice.</li>
+</ul>
+<h2>Reproduce</h2>
+<pre>PYTHONPATH=src uv run python -m pytest tests/subsea/riser/test_ttr_screening.py -q</pre>
+<h2>Run-it-yourself prompt</h2>
+<p>Call <code>screen_ttr</code> with your own section, densities, length, offset, uniform drag load, minimum tension factor, stroke capacity and either a top tension or a tension factor. Every input needs a unit, a status (cited or assumed) and a source.</p>
+</body>
+</html>

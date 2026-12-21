@@ -1,0 +1,4 @@
+# Separate validation environment only. Pin the reviewed PyPI wheel by digest.
+ANYbuckling @ https://files.pythonhosted.org/packages/32/59/ef212fa26f48b1566d9083ac3ed273e3354d3c25534f3f56046b398838c1/anybuckling-0.1.3-py3-none-any.whl#sha256=c6df0029afef94fb4810adc3b84a0fca36dcc71307fc5ede648e0877e0754cbe
+numpy==1.26.4
+scipy==1.13.1

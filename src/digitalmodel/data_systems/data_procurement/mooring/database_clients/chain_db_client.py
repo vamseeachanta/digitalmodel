@@ -30,15 +30,38 @@ Example:
 """
 
 import logging
+import warnings
 from typing import Dict, Any, List, Optional, Iterator
 from pathlib import Path
 import json
 import numpy as np
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
+
+
+# MBL (kN) = c * d^2 * (44 - 0.08 d), d in mm, with the grade coefficients of
+# solvers/orcaflex/modular_generator/routers/mooring_router.py CHAIN_DATABASE
+# (attributed there to DNV-OS-E302; edition and clause not selected). R6 has no
+# coefficient in this repository. Before #5426 the MBL was 3 d^2 x "grade factor"
+# with the factor 44 taken from (44 - 0.08 d), 79 to 88 % below this formula.
+CHAIN_MBL_COEFFICIENTS = {'R3': 0.0223, 'R3S': 0.0249, 'R4': 0.0274, 'R4S': 0.0304, 'R5': 0.0320}
+# Mass (kg/m) = 0.0219 d^2 and EA (kN) = 85.4 d^2, d in mm, as in the same router.
+CHAIN_MASS_COEFFICIENT = 0.0219
+CHAIN_EA_COEFFICIENT = 85.4
+
+
+def chain_mbl_kn(grade: str, diameter_mm: float) -> float:
+    """Minimum breaking load (kN) of a chain grade; ValueError for a grade with no coefficient."""
+    if grade not in CHAIN_MBL_COEFFICIENTS:
+        raise ValueError(f"no breaking-load coefficient in this repository for chain grade {grade}")
+    d = float(diameter_mm)
+    if not np.isfinite(d) or d <= 0:
+        raise ValueError("Chain diameter must be finite and positive")
+    return CHAIN_MBL_COEFFICIENTS[grade] * d ** 2 * (44 - 0.08 * d)
 
 class ChainDatabaseClient(BaseAPIClient):
     """
@@ -146,35 +169,37 @@ class ChainDatabaseClient(BaseAPIClient):
         Returns:
             Complete chain specification dict
         """
-        grade_factor = self.GRADE_FACTORS[grade]
+        if not np.isfinite(diameter) or diameter <= 0:
+            raise ValueError("Chain diameter must be finite and positive")
         diameter_m = diameter / 1000  # Convert to meters
 
-        # Calculate mechanical properties
-        # Proof load = 2 × d² × grade_factor (kN)
-        proof_load = 2 * (diameter ** 2) * grade_factor / 1000
+        if grade not in self.GRADE_FACTORS:
+            raise KeyError(f"unknown chain grade {grade!r}")
+        # Mechanical properties (#5426): MBL from chain_mbl_kn; R6 has no source here,
+        # so its strength is None and the record is not confirmed.
+        confirmed = grade in CHAIN_MBL_COEFFICIENTS
+        mbl = chain_mbl_kn(grade, diameter) if confirmed else None
+        # Proof load kept at 2/3 of the MBL, the ratio used before; no proof-load
+        # coefficient is held in this repository.
+        proof_load = 2.0 / 3.0 * mbl if confirmed else None
 
-        # Minimum breaking load = 3 × d² × grade_factor (kN)
-        mbl = 3 * (diameter ** 2) * grade_factor / 1000
-
-        # Mass per meter = 7.86 × d² / 1000 (kg/m) for steel density 7850 kg/m³
-        mass_per_meter = 7.86 * (diameter ** 2) / 1000
+        # Mass per meter (kg/m), router coefficient (was 7.86 d^2 / 1000, 60 % low)
+        mass_per_meter = CHAIN_MASS_COEFFICIENT * (diameter ** 2)
 
         # Submerged mass (in seawater, density 1025 kg/m³)
         submerged_mass = mass_per_meter * (1 - 1.025 / 7.85)
 
-        # Axial stiffness EA (kN)
-        # Effective area ≈ π/4 × d² × fill_factor
-        fill_factor = 0.25  # Chain has ~25% solid area
-        area_mm2 = np.pi / 4 * (diameter ** 2) * fill_factor
-        modulus_gpa = 200  # Steel modulus
-        ea = area_mm2 * modulus_gpa * 1000 / 1000  # Convert to kN
+        # Axial stiffness EA (kN), router coefficient (was 0.25 fill x 200 GPa, 54 % low)
+        ea = CHAIN_EA_COEFFICIENT * (diameter ** 2)
 
         # Link dimensions (typical ratios)
         link_length = diameter * 6.35
         link_width = diameter * 3.18
 
-        # Determine stud type
-        stud_type = "studless" if grade.endswith('S') else "studlink"
+        # Grade and stud construction are separate attributes: the trailing
+        # "S" in R3S/R4S is part of the grade, not a studless marker. The
+        # construction is unknown until the caller supplies it (get_chain).
+        stud_type = "unspecified"
 
         return {
             # Identification
@@ -183,8 +208,11 @@ class ChainDatabaseClient(BaseAPIClient):
             'stud_type': stud_type,
 
             # Mechanical properties
-            'proof_load': round(proof_load, 1),  # kN
-            'minimum_breaking_load': round(mbl, 1),  # kN
+            'proof_load': None if proof_load is None else float(proof_load),  # kN
+            'minimum_breaking_load': None if mbl is None else float(mbl),  # kN, full value
+            'confirmed': confirmed,
+            'strength_basis': ('c d^2 (44 - 0.08 d), grade coefficient from mooring_router CHAIN_DATABASE'
+                               if confirmed else 'no breaking-load source in this repository'),
             'elongation_at_break': 15.0,  # % minimum per standards
 
             # Physical properties
@@ -201,7 +229,7 @@ class ChainDatabaseClient(BaseAPIClient):
 
             # Material
             'material': {
-                'steel_grade': grade.replace('S', ''),
+                'steel_grade': grade,
                 'carbon_content_max': 0.30,  # %
                 'tensile_strength': 690 if 'R4' in grade else 580,  # MPa
             },
@@ -245,13 +273,19 @@ class ChainDatabaseClient(BaseAPIClient):
 
         return diameters
 
-    def get_chain(self, grade: str, diameter: float) -> Dict[str, Any]:
+    STUD_TYPES = ("studless", "studlink")
+
+    def get_chain(self, grade: str, diameter: float,
+                  stud_type: str = None) -> Dict[str, Any]:
         """
         Get specific chain by grade and diameter.
 
         Args:
             grade: Chain grade (R3, R3S, R4, R4S, R5, R6)
             diameter: Chain diameter in mm
+            stud_type: Link construction, "studless" or "studlink", given
+                independently of grade. When omitted the construction is
+                reported as "unspecified".
 
         Returns:
             Chain specification dict
@@ -266,11 +300,17 @@ class ChainDatabaseClient(BaseAPIClient):
         if grade not in self.GRADE_FACTORS:
             raise ValueError(f"Unknown chain grade: {grade}. "
                            f"Available: {list(self.GRADE_FACTORS.keys())}")
+        if stud_type is not None and stud_type not in self.STUD_TYPES:
+            raise ValueError(f"Unknown stud type: {stud_type}. "
+                             f"Available: {list(self.STUD_TYPES)}")
 
         # Find exact diameter match
         for chain in self.chain_database:
             if chain['grade'] == grade and chain['diameter'] == diameter:
-                return chain.copy()
+                result = chain.copy()
+                if stud_type is not None:
+                    result['stud_type'] = stud_type
+                return result
 
         # If not found, check if diameter is close to standard
         closest_diameter = min(self.STANDARD_DIAMETERS,
@@ -278,7 +318,7 @@ class ChainDatabaseClient(BaseAPIClient):
 
         if abs(closest_diameter - diameter) <= 2:  # Within 2mm tolerance
             logger.warning(f"Exact diameter {diameter}mm not found, using closest: {closest_diameter}mm")
-            return self.get_chain(grade, closest_diameter)
+            return self.get_chain(grade, closest_diameter, stud_type=stud_type)
 
         raise ValueError(f"Diameter {diameter}mm not in standard sizes. "
                         f"Closest: {closest_diameter}mm")
@@ -314,8 +354,14 @@ class ChainDatabaseClient(BaseAPIClient):
 
         # Filter chains by MBL requirement
         suitable_chains = []
+        unsourced = sorted({c['grade'] for c in candidates if c['minimum_breaking_load'] is None})
+        if unsourced:
+            warnings.warn(f"chain grades without a breaking-load source are not offered: {unsourced} (#5426)",
+                          UserWarning, stacklevel=2)
         for chain in candidates:
-            if chain['minimum_breaking_load'] >= required_mbl:
+            if chain['minimum_breaking_load'] is None:
+                continue
+            if within_limit(required_mbl, chain['minimum_breaking_load']):
                 suitable_chains.append(chain.copy())
 
         # Sort by diameter (smallest first for optimization)
@@ -379,19 +425,20 @@ class ChainDatabaseClient(BaseAPIClient):
             'Name': name,
             'Category': 'GeneralLineType',
 
-            # Mass and geometry
-            'Mass per unit length': chain['mass_per_meter'],
-            'Submerged mass per unit length': chain['submerged_mass_per_meter'],
+            # OrcaFlex SI units system: m, te, s, kN. Masses kg/m to te/m
+            # (six decimals, 1 g/m); forces stay in kN.
+            'Mass per unit length': round(chain['mass_per_meter'] / 1000, 6),
+            'Submerged mass per unit length': round(chain['submerged_mass_per_meter'] / 1000, 6),
             'Outside diameter': chain['diameter'] / 1000,  # Convert to meters
 
             # Stiffness properties
-            'EA': chain['axial_stiffness_ea'] * 1000,  # Convert to N
+            'EA': chain['axial_stiffness_ea'],  # kN
             'EI': 0.0,  # Chain has no bending stiffness
             'GJ': 0.0,  # Chain has no torsional stiffness
 
             # Properties
-            'Proof load': chain['proof_load'] * 1000,  # Convert to N
-            'Minimum breaking load': chain['minimum_breaking_load'] * 1000,  # Convert to N
+            'Proof load': chain['proof_load'],  # kN
+            'Minimum breaking load': chain['minimum_breaking_load'],  # kN
 
             # Metadata
             'Grade': chain['grade'],

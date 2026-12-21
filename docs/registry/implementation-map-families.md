@@ -1,7 +1,7 @@
 # Supplemental engineering families
 
 The [implementation map](implementation-map.yaml) includes existing drift,
-extreme-statistics, design-wave, sloshing, geotechnics and scour members for
+extreme-statistics, design-wave, sloshing, geotechnics, scour and pipelay members for
 review and module knowledge packs. These are bounded inventories of source
 definitions, with calculations, data models and delegates identified separately.
 Membership establishes neither numerical correctness nor design suitability.
@@ -12,6 +12,8 @@ Membership establishes neither numerical correctness nor design suitability.
 | --- | --- | --- |
 | 1 | 2026-10-23 | Six source inventories and lookup examples were added so reviews can cite existing methods and their limits. |
 | 2 | 2026-12-02 | The HEC-18 calculation was added to the scour lookup, and its source evidence and unresolved candidates were refreshed. |
+| 3 | 2026-12-19 | Source lines and digests for the drift, extreme-statistics and geotechnics families were refreshed at revision `bb41176db`, and all 30 other matching names were classified from their source. No member was added or removed. |
+| 4 | 2026-12-21 | Added pipelay screening at `1a114c47b` and traced the calls from both analytical branches of the router. |
 
 ## Scope and method
 
@@ -32,8 +34,9 @@ the corresponding solver theory.
 
 Algorithm, vocabulary and key searches run independently over each family's
 listed source files. `search_audit` counts files per signal, not implementations.
-Unmapped matching definition names are retained in `rejected_candidates` with
-`disposition: needs_review`; they are excluded from member counts. All six
+Other matching definition names are kept in `rejected_candidates`, each with the
+reason it is not a member; a name found later starts as
+`disposition: needs_review`. These rows are excluded from member counts. All seven
 families remain `partial`, including when every matching name is accounted for.
 Dynamic dispatch and semantic completeness are not established by name searches.
 
@@ -52,10 +55,24 @@ A full regeneration can rebuild groups across all families.
 | `sloshing` | 8 | Analytical modal periods, equivalent geometry and resonance screening. Empirical constants, tolerances, nonlinear impact and CFD qualification are NOT_EVALUATED. |
 | `geotechnics` | 22 | Piles, anchors, mudmat bearing, liquefaction and configuration routes; a slope-analysis delegate is identified. Soil parameters, empirical factors and compliance are NOT_EVALUATED. |
 | `scour` | 6 | Sediment-motion threshold conversion, pipeline and monopile screens, the HEC-18 circular-pier screen, armour thickness and a configuration delegate. Marine HEC-18 use is limited to steady-current screening. Legacy curve attribution and design suitability are NOT_EVALUATED. |
+| `pipelay-screening` | 9 | Five delegates connect the router to four calculations for sagbend, residual curvature, lay rate and stinger radius. Numerical and native solver qualification are not established. |
 
-The inventory adds 60 members; 28 additional matching names require classification
-within the bounded source lists. These counts follow explicit member and
-candidate rows, without extrapolating to other repository folders.
+The inventory holds 69 members. The 30 other matching names in the same source
+files were read and are not members: they are result records, classes that hold a
+mapped method, configuration adapters, input checks and simple accessors. These
+counts cover the listed files only.
+
+## Pipelay screening routes
+
+For [issue 2766](https://github.com/vamseeachanta/digitalmodel/issues/2766),
+the [router](../../src/digitalmodel/pipelay/workflow.py) calls `run_jlay` or
+`run_reel_lay`. The first uses `JLayConfig.calculate_sagbend` for tension and
+strain. The second calls `_reel_result` for straightening and residual curvature.
+Both can call `_operability`, which requests a table from
+`LayOperability.generate_operability_table`. Each row calls
+`LayOperability.lay_rate_at_hs`. Only the J-lay route requires welding.
+The router calls [calculate_stinger_radius](../../src/digitalmodel/orcaflex/pipelay_analysis.py)
+for both routes. The S-lay branch is outside this inventory.
 
 ## Worked example: scour lookup
 

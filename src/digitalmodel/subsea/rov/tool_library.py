@@ -20,6 +20,7 @@ from math import isfinite
 from typing import Iterable
 
 from digitalmodel.subsea.rov.interface_checks import ToolInterface, _validate_interface
+from digitalmodel.common.limits import within_limit
 
 
 class ToolKind(str, Enum):
@@ -76,7 +77,7 @@ def _satisfies(tool: ToolSpec, duty: TaskDuty) -> bool:
     for field in _CAPACITIES:
         required = getattr(duty, field)
         capacity = getattr(tool, field)
-        if required is not None and (capacity is None or capacity < required):
+        if required is not None and (capacity is None or not within_limit(required, capacity)):
             return False
     return True
 

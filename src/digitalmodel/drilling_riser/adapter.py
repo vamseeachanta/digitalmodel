@@ -8,12 +8,14 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.units import MPA_PER_PSI
+
 _KIPS_TO_KN = 4.44822
 #: Public alias (#1280) — the single kips->kN constant for drilling_riser.
 KIPS_TO_KN = _KIPS_TO_KN
 _IN_TO_MM = 25.4
 _FT_TO_M = 0.3048
-_PSI_TO_MPA = 0.00689476
+_PSI_TO_MPA = MPA_PER_PSI
 _FT_KIP_PER_DEG_TO_KN_M_PER_DEG = _FT_TO_M * _KIPS_TO_KN
 
 _REGISTRY: dict[str, dict[str, Any]] = {}

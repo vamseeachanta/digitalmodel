@@ -1,4 +1,4 @@
-"""Offline parser and validation for the mooring research-note transcription."""
+"""Offline checks for the mooring bibliography, topic map and PDF evidence."""
 
 from collections import Counter
 from copy import deepcopy
@@ -11,12 +11,10 @@ import pytest
 
 DOCUMENT = Path(__file__).resolve().parents[2] / "docs/research/mooring-academic-references.md"
 FIELDS = {"id", "key", "citation", "identifier", "identifier_status", "access", "pointers", "use"}
-COUNTS = {"[CR]": 30, "[OL]": 3, "unverified": 3, "no identifier": 4}
+COUNTS = {"[CR]": 38, "[OL]": 4, "[source]": 4, "unverified": 1, "no identifier": 8}
 STATUSES = set(COUNTS) | {"[OL, LCCN 2010016934]"}
-UNVERIFIED = {"M4", "M7", "M8"}
-NO_IDENTIFIER = {"M9", "M23", "M34", "M36"}
-# Known note anomalies are populated only for identifiers failing offline checks.
-KNOWN_NOTE_ANOMALIES = set()
+UNVERIFIED = {"M8"}
+NO_IDENTIFIER = {"M9", "M34", "M36", "M42", "M43", "M53", "M54", "M55"}
 
 
 def require(condition, message):
@@ -32,14 +30,26 @@ def unique_object(pairs):
     return result
 
 
+def table_rows(text, heading):
+    marker = f"## {heading}\n"
+    require(text.count(marker) == 1, f"missing or duplicate {heading}")
+    section = text.split(marker, 1)[1].split("\n## ", 1)[0]
+    rows = [line for line in section.splitlines() if line.startswith("|")]
+    require(len(rows) > 2, f"empty {heading}")
+    return [[cell.strip() for cell in line.strip("|").split("|")] for line in rows[2:]]
+
+
 def parse_document(text):
     blocks = re.findall(r"^```json\n(.*?)\n```$", text, re.M | re.S)
     entries = [json.loads(block, object_pairs_hook=unique_object) for block in blocks]
-    require("## Topic-to-source cross-reference\n" in text, "missing cross-reference")
-    table = text.split("## Topic-to-source cross-reference\n", 1)[1].split("See also", 1)[0]
-    rows = [line for line in table.splitlines() if line.startswith("|")]
-    require(len(rows) == 16, "cross-reference row count")
-    references = re.findall(r"\bM\d+\b", "\n".join(rows[2:]))
+    references = []
+    for topic, primary, supporting in table_rows(text, "Topic-to-source cross-reference"):
+        require(topic and primary and supporting, "empty topic or source list")
+        for item in (primary + "," + supporting).split(","):
+            ref = item.strip()
+            # The 1968 presentation is known via a secondary citation only.
+            require(ref == "M34" or re.fullmatch(r"\[M\d+\]", ref), "invalid topic link")
+            references.append(ref.strip("[]"))
     return entries, references
 
 
@@ -91,35 +101,61 @@ def validate_entry(entry):
     for doi in dois:
         require(re.fullmatch(r"10\.\d{4,9}/\S+", doi), "invalid DOI")
     for isbn in isbns:
-        require(isbn_valid(isbn) or (entry["id"], isbn) in KNOWN_NOTE_ANOMALIES,
-                f"invalid ISBN: {entry['id']} {isbn}")
+        require(isbn_valid(isbn), f"invalid ISBN: {entry['id']} {isbn}")
     for url in urls(entry["access"]):
         validate_url(url)
+        if urlsplit(url).hostname == "doi.org":
+            require(urlsplit(url).path.lstrip("/") in dois, "DOI link mismatch")
 
 
 def validate_document(entries, references):
-    require(len(entries) == 40, "entry count")
-    require([entry["id"] for entry in entries] == [f"M{i}" for i in range(1, 41)], "id order")
-    require(len({entry["key"] for entry in entries}) == 40, "duplicate keys")
+    count = sum(COUNTS.values())
+    require(len(entries) == count, "entry count")
+    ids = {entry["id"] for entry in entries}
+    require(ids == {f"M{i}" for i in range(1, count + 1)}, "missing or duplicate id")
+    require(len({entry["key"] for entry in entries}) == count, "duplicate keys")
     for entry in entries:
         validate_entry(entry)
-    # M5 carries its printed ISBN mark verbatim; its additional CR mark remains
-    # in identifier. Count the entry as OL, matching the note's Counts section.
+    # M5 has a print ISBN from Open Library and a separate chapter DOI.
     statuses = ("[OL]" if e["identifier_status"].startswith("[OL")
                 else e["identifier_status"] for e in entries)
     require(Counter(statuses) == COUNTS, "status counts")
     for status, expected in (("unverified", UNVERIFIED), ("no identifier", NO_IDENTIFIER)):
         require({e["id"] for e in entries if e["identifier_status"] == status} == expected,
                 f"wrong {status} entries")
-    require(set(references) <= {entry["id"] for entry in entries}, "unknown cross-reference")
-    resolved = {e["id"] for e in entries if "(200)" in e["access"]}
-    listed = {e["id"] for e in entries if "(listed)" in e["access"]}
-    require(resolved == {"M13", "M36"}, "resolved access counts")
-    require(listed == {"M8", "M9", "M17"}, "listed access counts")
+    mapped = set(references)
+    require(mapped <= ids, "unknown cross-reference")
+    require(ids <= mapped, "source missing from topic map")
+
+
+def validate_links(text, entries):
+    definitions = re.findall(r"^\[(M\d+)\]: <(https://\S+)>$", text, re.M)
+    links = dict(definitions)
+    require(len(links) == len(definitions), "duplicate link definition")
+    require(set(links) == {e["id"] for e in entries} - {"M34"}, "missing or extra link")
+    for entry in entries:
+        if entry["id"] in links:
+            require([links[entry["id"]]] == urls(entry["access"]), "access link mismatch")
+
+    # Page counts come from downloaded files. CI checks the recorded evidence offline.
+    indexed = set()
+    for source, link, pages in table_rows(text, "Verified free PDFs"):
+        require(re.fullmatch(rf"\[[^]]+\]\[{source}\]", link), "incorrect PDF link")
+        require(links.get(source, "").endswith(".pdf"), "expected PDF URL")
+        require(pages.isdecimal() and int(pages) > 0, "invalid page count")
+        require(source not in indexed, "duplicate PDF evidence")
+        indexed.add(source)
+    verified = {e["id"] for e in entries if e["access"].startswith("verified PDF — ")}
+    require(indexed == verified, "PDF index mismatch")
+    require(indexed == {"M9", "M13", "M17", "M36", "M41", "M43", "M46",
+                        "M47", "M51", "M52"}, "verified PDF coverage")
 
 
 def test_mooring_references():
-    validate_document(*parse_document(DOCUMENT.read_text(encoding="utf-8")))
+    text = DOCUMENT.read_text(encoding="utf-8")
+    entries, references = parse_document(text)
+    validate_document(entries, references)
+    validate_links(text, entries)
 
 
 @pytest.mark.parametrize("field,value", [
@@ -127,6 +163,7 @@ def test_mooring_references():
     ("identifier", "no identifier"), ("identifier", "DOI 9.1234/bad"),
     ("identifier", "ISBN 978-0-12-818551-4 [CR]"),
     ("access", "free — https:///missing-host"),
+    ("access", "publisher record — https://doi.org/10.1016/B978-0-08-044381-2.50020-5"),
 ])
 def test_validator_rejects_broken_entry(field, value):
     entries, _ = parse_document(DOCUMENT.read_text(encoding="utf-8"))
@@ -139,4 +176,15 @@ def test_validator_rejects_broken_entry(field, value):
 def test_validator_rejects_unknown_reference():
     entries, references = parse_document(DOCUMENT.read_text(encoding="utf-8"))
     with pytest.raises(ValueError, match="unknown cross-reference"):
-        validate_document(entries, references + ["M41"])
+        validate_document(entries, references + ["M999"])
+    with pytest.raises(ValueError, match="missing from topic map"):
+        validate_document(entries, [ref for ref in references if ref != "M1"])
+
+
+def test_validator_rejects_landing_page_as_verified_pdf():
+    text = DOCUMENT.read_text(encoding="utf-8")
+    url = re.search(r"^\[M13\]: <(\S+)>$", text, re.M)[1]
+    text = text.replace(url, "https://www.osti.gov/biblio/921803")
+    entries, _ = parse_document(text)
+    with pytest.raises(ValueError, match="expected PDF URL"):
+        validate_links(text, entries)

@@ -7,7 +7,7 @@
 ## How to read these tables
 
 - **Tier**: T1 field screen (Level 1 / code screening rule); T2 office Level 2 (closed-form); T3 Level 3 (numerical).
-- **Status**: `live` (engine, tests, validation record, registered durable workflow with example) · `workflow` (registered durable workflow with example, no validation record) · `validated` (engine + tests + validation record, no registered workflow) · `engine` (engine + tests only) · `planned` (issue filed) · `none` (roadmap candidate, no issue yet). A row is never stronger than the strongest engine it depends on; `none` rows list no engines.
+- **Status**: `live` (engine, tests, validation record, registered durable workflow with example) · `workflow` (registered durable workflow with example, qualification incomplete) · `validated` (engine + tests + validation record, no registered workflow) · `engine` (engine + tests only) · `planned` (issue filed) · `none` (roadmap candidate, no issue yet). A row is never stronger than the strongest engine it depends on; `none` rows list no engines.
 - Codes are cited as publisher identifiers only. Clause text, tables, figures and licensed numeric thresholds stay out of this repo; thresholds are user inputs whose public defaults are recorded on the implementing issue.
 - API 579-1 parts: 3 brittle fracture · 4 general metal loss · 5 local metal loss · 6 pitting · 7 hydrogen blisters / HIC / SOHIC · 8 weld misalignment and shell distortion · 9 crack-like flaws · 10 creep · 11 fire damage · 12 dents and gouges · 13 laminations · 14 fatigue (2016+). API RP 571 supplies the damage-mechanism taxonomy that routes a finding to a part (`ffs_damage_mechanism_crosswalk.yml`).
 
@@ -31,7 +31,7 @@ Frameworks: ASME B31.8S (22 root causes in 9 threat categories), API RP 1160, AP
 | Manufacturing defects in pipe body | PDAM | — | T2 | none |
 | Geohazard / ground-movement strain demand | API RP 1133 | — | T2 | none |
 | Direct-assessment programme support (ECDA / ICDA region and indication ranking) | NACE SP0502, NACE SP0206 | — | T1 | none |
-| Composite repair selection behind a REPAIR verdict | ASME PCC-2, ISO 24817 | composite-repair | T2 | engine |
+| Composite repair selection behind a REPAIR verdict | ASME PCC-2, ISO 24817 | composite-repair | T2 | workflow (candidate screening only) |
 | Re-inspection interval / remaining life | ASME B31.8S, API RP 1160 | inspection-planning | T1 | workflow |
 
 ## 2. Refining and petrochemical fixed equipment
@@ -53,7 +53,14 @@ Inspection codes: API 510 (vessels), API 570 (piping), API 653 (tanks), API 660 
 | Process piping (API 570 -> API 579) | CUI, injection point, deadleg, soil-to-air, mixing point, erosion thinning | API 570, API 579 Pt 4/5 | ffs-metal-loss | T1, T2 | validated |
 | Process piping (API 570 -> API 579) | Pitting | API 579 Pt 6 | pitting | T1, T2 | engine |
 | Process piping (API 570 -> API 579) | Crack-like flaws at branch / weldolet welds | API 579 Pt 9, BS 7910 | crack-fad, part9-level2 (#2175) | T2, T3 | engine (weldolet FE benchmark in plan #2157 / PR #2194) |
-| Process piping (API 570 -> API 579) | Composite repair | ASME PCC-2, ISO 24817 | composite-repair | T2 | engine |
+| Process piping (API 570 -> API 579) | Composite repair | ASME PCC-2, ISO 24817 | composite-repair | T2 | workflow (candidate screening only) |
+| Repair methods behind a REPAIR verdict (ASME PCC-2-2026) | REPAIR option: external weld build-up over embedded and internal flaws (not only wall loss) | ASME PCC-2 | — | T2 | none (#4924; new in PCC-2-2026; Art. to confirm (2022 nearest: Art. 202 and Art. 211)) |
+| Repair methods behind a REPAIR verdict (ASME PCC-2-2026) | REPAIR option: leak mitigation during welded or mechanical repair | ASME PCC-2 | — | T2 | none (#4924; new in PCC-2-2026; Art. to confirm) |
+| Repair methods behind a REPAIR verdict (ASME PCC-2-2026) | REPAIR option: injectable sealing of valve-stem and bolted-joint leaks | ASME PCC-2 | — | T2 | none (#4924; new in PCC-2-2026; Art. to confirm (expected in Part 3, mechanical repairs)) |
+| Repair methods behind a REPAIR verdict (ASME PCC-2-2026) | REPAIR option: body-seal repair on pressure-seal bonnet valves | ASME PCC-2 | — | T2 | none (#4924; new in PCC-2-2026; Art. to confirm (2022 nearest: Art. 309)) |
+| Repair methods behind a REPAIR verdict (ASME PCC-2-2026) | REPAIR option: in-situ valve-gate repair after stem-to-gate separation | ASME PCC-2 | — | T2 | none (#4924; new in PCC-2-2026; Art. to confirm) |
+| Repair methods behind a REPAIR verdict (ASME PCC-2-2026) | Welded hot tap external-pressure check (buckling and shear) | ASME PCC-2 | — | T2 | none (#4924; not covered: no engine or doc in this repo gives hot-tap external-pressure guidance; the 2026 edition checks shear as well as buckling because the buckling-only method may be non-conservative for some geometries; PCC-2-2026 Art. 216 (set-on hot taps, clause 216-3.13(b)(2) per PVP2025-152530)) |
+| Repair methods behind a REPAIR verdict (ASME PCC-2-2026) | Re-evaluate previously engineered repairs when a later code edition flags the method as possibly non-conservative | ASME PCC-2 | — | T1 | none (#4924; screening checklist: (1) list in-service welded hot taps and composite repairs with their design edition and method; (2) flag hot taps whose external-pressure check was buckling only, for a shear check; (3) flag high-risk composite repairs whose laminate thickness came from the removed installation-pressure equation, for re-design to the current edition; (4) flag mechanical clamps over cracks that lack a risk assessment; (5) send each flagged repair to a T2 re-assessment, re-rate or replacement; covers welded hot taps (PCC-2-2026 Art. 216), composite repairs (Art. 401) and clamps over cracks (Art. 306)) |
 | Heat exchangers and fired heaters | Exchanger tube bundle thinning / pitting / tube plugging limits | API 660, TEMA, API 579 Pt 4/5/6 | — | T1, T2 | none |
 | Heat exchangers and fired heaters | Fired-heater tube creep, bulging, carburization | API 560, API RP 573, API 579 Pt 10/8 | — | T2, T3 | none |
 | Atmospheric storage tank (API 653 -> API 579) | Bottom plate underside / topside corrosion, critical zone | API 653, API 579 Pt 4/5/6 | ffs-metal-loss, pitting | T1, T2 | engine (no tank-specific t_min rules) |
@@ -63,7 +70,7 @@ Inspection codes: API 510 (vessels), API 570 (piping), API 653 (tanks), API 660 
 | Atmospheric storage tank (API 653 -> API 579) | Shell distortion (buckling, flat spots, peaking, out-of-roundness) | API 579 Pt 8, API 653 | parts-8-11-13-14 (#2203) | T2, T3 | planned (#2203) |
 | Atmospheric storage tank (API 653 -> API 579) | Floating roof / seal / appurtenance damage | API 653 | — | T1 | none |
 | Any fixed equipment | Damage-mechanism identification and routing to an API 579 part | API RP 571 | offering-catalog (#2197) | T1 | planned (571 -> API 579 part crosswalk data is #2197) |
-| Any fixed equipment | Risk ranking / inspection interval | API RP 580, API RP 581, API 510, API 570, API 653 | rbi, inspection-planning | T1 | engine |
+| Any fixed equipment | Risk ranking / inspection interval | API RP 580, API RP 581, API 510, API 570, API 653 | rbi, inspection-planning | T1 | workflow (qualitative campaign screen only) |
 
 ## 3. Fixed offshore platforms (jackets, topsides, conductors, caissons)
 
@@ -120,14 +127,14 @@ Frameworks: API RP 2MIM, API RP 2FSIM, API RP 2I, DNV-OS-E301, DNV-OS-E303. Chai
 
 ## 7. Ships and floating hulls (class rules)
 
-Frameworks: IACS CSR Ch 13 renewal criteria (wastage allowance, substantial-corrosion band, hull girder section modulus limits; values are inputs on #2202), IACS Rec. 84.
+CSR renewal and reserve checks use approved-plan inputs. UR Z7 supplies the separate percentage practice. Rec. 84 gives survey context and UR Z10.4 the scattered-pitting reference.
 
 | Defect / mechanism | Governing codes | Engine(s) | Tier | Status |
 |---|---|---|---|---|
-| Thickness diminution vs renewal thickness (wastage allowance, substantial-corrosion band) | IACS CSR Ch 13 | hull-wastage (#2202) | T1 | planned |
-| Buckling of thinned plates / panels | IACS CSR Ch 13, DNV-RP-C201 | plate-panel-buckling | T2 | workflow (plate metal-loss FFS on the capabilities page) |
-| Pitting intensity on plating | IACS Rec. 84 | pitting | T1 | engine |
-| Hull girder section modulus loss against class limits | IACS CSR Ch 13 | hull-girder, hull-wastage (#2202) | T2 | engine |
+| Thickness diminution vs renewal thickness (wastage allowance, substantial-corrosion band) | IACS CSR Ch 13, IACS UR Z7 | hull-wastage | T1 | live |
+| Buckling of thinned plates / panels | IACS CSR Ch 13, DNV-RP-C201 | plate-panel-buckling, hull-wastage | T2 | workflow (uniform longitudinal compression with measured plate and stiffener thicknesses) |
+| Pitting intensity on plating | IACS Rec. 84, IACS UR Z10.4 | pitting, hull-wastage | T1 | workflow (equal-area grid estimate without local pit credit) |
+| Hull girder section modulus loss against class limits | IACS CSR Ch 13 | hull-girder, hull-wastage | T2 | workflow |
 | Fatigue cracks at details | IACS CSR Ch 13, BS 7910 | sn-fatigue, crack-fad | T2 | engine |
 
 ## 8. Power boilers and high-temperature pressure parts
@@ -153,18 +160,19 @@ Data: `ffs_design_screen_catalog.yml` (owner decision D5, 2026-09-25). These are
 
 | Status | Rows |
 |---|---|
-| live | 1 |
-| workflow | 6 |
+| live | 2 |
+| workflow | 11 |
 | validated | 5 |
-| engine | 28 |
-| planned | 25 |
-| none | 13 |
-| total | 78 |
+| engine | 23 |
+| planned | 24 |
+| none | 20 |
+| total | 85 |
 
-1 of 78 rows are `live` today. The 13 `none` rows are the roadmap beyond the filed issues: **pipelines-midstream**: manufacturing defects in pipe body, geohazard / ground-movement strain demand, direct-assessment programme support (ECDA / ICDA region and indication ranking); **downstream-fixed-equipment**: exchanger tube bundle thinning / pitting / tube plugging limits, fired-heater tube creep, bulging, carburization, floating roof / seal / appurtenance damage; **upstream-offshore-fixed**: conductor / caisson wall loss, guide wear, fatigue; **upstream-offshore-floating**: wire rope broken wires / corrosion / diameter loss, anchor holding capacity after seabed change / drag, wellhead / conductor fatigue from riser loads; **offshore-wind**: grouted connection slippage / cracking, bolted flange preload loss, lifetime extension assessment (remaining fatigue life, load re-evaluation).
+2 of 85 rows are `live` today. The 20 `none` rows are the roadmap beyond the filed issues: **pipelines-midstream**: manufacturing defects in pipe body, geohazard / ground-movement strain demand, direct-assessment programme support (ECDA / ICDA region and indication ranking); **downstream-fixed-equipment**: REPAIR option: external weld build-up over embedded and internal flaws (not only wall loss), REPAIR option: leak mitigation during welded or mechanical repair, REPAIR option: injectable sealing of valve-stem and bolted-joint leaks, REPAIR option: body-seal repair on pressure-seal bonnet valves, REPAIR option: in-situ valve-gate repair after stem-to-gate separation, welded hot tap external-pressure check (buckling and shear), re-evaluate previously engineered repairs when a later code edition flags the method as possibly non-conservative, exchanger tube bundle thinning / pitting / tube plugging limits, fired-heater tube creep, bulging, carburization, floating roof / seal / appurtenance damage; **upstream-offshore-fixed**: conductor / caisson wall loss, guide wear, fatigue; **upstream-offshore-floating**: wire rope broken wires / corrosion / diameter loss, anchor holding capacity after seabed change / drag, wellhead / conductor fatigue from riser loads; **offshore-wind**: grouted connection slippage / cracking, bolted flange preload loss, lifetime extension assessment (remaining fatigue life, load re-evaluation).
 
 ## Sources (public overviews consulted 2026-09-25)
 
+- ASME PCC-2-2026 changes (#4924, consulted 2026-12-18; article numbers of the new methods to confirm): [ASME PCC-2 catalogue page](https://www.asme.org/codes-standards/find-codes-standards/repair-of-pressure-equipment-and-piping), [ASME PCC-2-2022 table of contents](https://www.asme.org/getmedia/6adee048-ce17-4a4e-be87-e3e35e6ab89d/pcc-2_2022_toc.pdf), [PVP2025-152530 hot-tap external pressure abstract](https://pvp.secure-platform.com/a/solicitations/248/sessiongallery/19894/application/152530), [PCC-1 hot bolting appendix abstract](https://pvp.secure-platform.com/a/solicitations/268/sessiongallery/23659/application/183398)
 - API 579-1/ASME FFS-1 2021 parts and Part 14 fatigue: [ANSI blog](https://blog.ansi.org/ansi/fitness-for-service-api-579-asme-ffs-1-2021/), [CADE overview](https://cadeengineering.com/asme-api-579-1-asme-ffs-1-new-edition-2021/), [ASME PVP 2016 Part 14 summary](https://asmedigitalcollection.asme.org/PVP/proceedings-abstract/PVP2016/50350/V01AT01A002/285035)
 - API RP 571 scope: [Inspectioneering](https://inspectioneering.com/tag/api+rp+571), [API RP 571 3rd edition release](https://inspectioneering.com/news/2020-04-01/9137/api-publishes-new-edition-of-rp-571---damage-mechanisms-affecting-fixed-equipmen)
 - PDAM defect list: [Penspen PDAM overview](https://penspen.com/wp-content/uploads/2014/09/pdam-overview.pdf), [Penspen PDAM](https://www.penspen.com/our-services/digital-solutions-and-tools/pdam/)

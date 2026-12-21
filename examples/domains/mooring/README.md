@@ -14,6 +14,13 @@ Examples for mooring line design, catenary analysis, and mooring system configur
 - Catenary analysis
 - Touchdown point calculations
 
+**`spread_mooring_line_loss.py`** - Spread-mooring feasibility screen (invented inputs)
+- Chain-polyester-chain lines, anchors placed from the pretension
+- Quasi-static offset, line tensions, smallest safety factor and stiffness
+- Intact system and every single line removed; worst line found from all cases
+- Signed line clearance to a hull point (negative means contact)
+- Transient overshoot after a line break is not included
+
 ## Usage
 
 ### Run Lazy Wave Example

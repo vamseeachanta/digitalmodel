@@ -9,6 +9,7 @@ from assetutilities.common.data import SaveData
 from assetutilities.common.utilities import is_file_valid_func
 
 from digitalmodel.solvers.orcaflex.orcaflex_linetypes import OrcaflexLineTypes
+from digitalmodel.solvers.orcaflex.vessel_reference_point import vessel_origin
 
 save_data = SaveData()
 olt = OrcaflexLineTypes()
@@ -101,17 +102,14 @@ class Lower2ndEnd:
         keychain_target_vessel = target_settings["keychain_target_vessel"]
 
         initial_heading = target_settings["initial_heading"]
-        initial_x = (
+        lay_point = (
             reference_distance_definition[0]
-            + reference_distance * math.cos(math.radians(lay_direction))
-            - installation_vessel_reference_location[0]
-            * math.cos(math.radians(initial_heading))
-        )
-        initial_y = (
+            + reference_distance * math.cos(math.radians(lay_direction)),
             reference_distance_definition[1]
-            + reference_distance * math.sin(math.radians(lay_direction))
-            - installation_vessel_reference_location[1]
-            * math.sin(math.radians(initial_heading))
+            + reference_distance * math.sin(math.radians(lay_direction)),
+        )
+        initial_x, initial_y = vessel_origin(
+            lay_point, installation_vessel_reference_location, initial_heading
         )
 
         dict = {}

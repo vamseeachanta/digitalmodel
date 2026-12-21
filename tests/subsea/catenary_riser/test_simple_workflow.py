@@ -111,6 +111,19 @@ def test_unconverged_refuses_output(workflow, monkeypatch, tmp_path):
     assert not output.exists()
 
 
+def test_readme_service_example_matches_fixture(workflow):
+    package = Path(workflow.__file__).parent
+    readme = (package / "README.md").read_text(encoding="utf-8")
+    assert "├── workflow.py" in readme
+    section = readme.split("### Single-case workflow service\n", 1)[1]
+    example = section.split("```python\n", 1)[1].split("```", 1)[0]
+    namespace = {}
+    exec(compile(example, "README.md", "exec"), namespace)
+    assert namespace["outcome"].presentation == CASES[0]["output"]
+    route = (package / "docs/route-qualification.md").read_text(encoding="utf-8")
+    assert "`workflow.analyze_simple` raises `ValueError`" in route
+
+
 def test_cli_delegates_to_service(workflow, monkeypatch):
     module = importlib.import_module("digitalmodel.subsea.catenary_riser.cli")
     calls = []

@@ -12,11 +12,11 @@ import matplotlib.pyplot as plt
 from digitalmodel.structural.stress import (
     StressStrainAnalyzer,
     MaterialModel,
-    StressStrainCurve,
     MaterialProperties,
     calculate_stress_strain_curve,
     fit_stress_strain_data
 )
+from digitalmodel.structural.stress.stress_strain import StressStrainCurve
 
 
 def main():

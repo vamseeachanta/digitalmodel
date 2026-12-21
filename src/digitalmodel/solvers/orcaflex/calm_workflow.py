@@ -20,8 +20,10 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from digitalmodel.solvers.orcaflex.library_generator import warn_unconfirmed_library_value
 from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexDumper
 from digitalmodel.solvers.orcaflex.yaml_validator import OrcaFlexYAMLValidator
+from digitalmodel.common.limits import within_limit
 
 if TYPE_CHECKING:
     from digitalmodel.reporting import ReportSpec, Section
@@ -103,6 +105,7 @@ def _load_generic(
     key = relative.as_posix()
     raw = path.read_bytes()
     sources[key] = _digest(raw)
+    warn_unconfirmed_library_value(path)  # #5434: unsourced chain masses
 
     def expand(node: Any) -> Any:
         if isinstance(node, list):
@@ -405,7 +408,7 @@ def assess_results(prepared: dict, responses: list[dict], criteria: dict) -> dic
                     utilisation=utilisation, reason="comparison with supplied criterion"
                 )
                 # Unity is the mathematical boundary of the cited normalised ratio.
-                check["status"] = "PASS" if utilisation <= 1 else "FAIL"
+                check["status"] = "PASS" if within_limit(utilisation, 1) else "FAIL"
                 if row["evidence_kind"] == "hand_calculation":
                     check.update(
                         status="ILLUSTRATIVE",

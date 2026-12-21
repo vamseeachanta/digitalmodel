@@ -179,3 +179,7 @@ def test_markdown_output_unchanged_regression():
     assert "# Fatigue Assessment Report" in md
     assert "## Location Details" in md
     assert "Frame-12-Brace-3" in md
+
+
+def test_empty_report_is_not_a_pass():
+    assert generate_report([]).summary["overall_status"] == "NOT_EVALUATED"

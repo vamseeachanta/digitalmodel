@@ -1,0 +1,10 @@
+order: 109
+id: hull-seakeeping
+basename: naval_arch
+title: Hull natural-period and simple seakeeping response screen
+input: examples/workflows/hull-seakeeping/input.yml
+outputs:
+  - examples/workflows/hull-seakeeping/results/input.yml
+  - examples/workflows/hull-seakeeping/results/hull_seakeeping/hull_seakeeping_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[hull-seakeeping]
+runtime: offline

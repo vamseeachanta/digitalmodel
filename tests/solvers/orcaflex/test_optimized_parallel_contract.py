@@ -547,3 +547,22 @@ def test_example_refuses_a_preloaded_native_worker(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="isolated interpreter"):
         example.run_example(tmp_path / "walkthrough")
     assert list(tmp_path.iterdir()) == []
+
+
+def test_first_version_runner_refuses_without_the_interface(monkeypatch, tmp_path):
+    """The runner without the v2 suffix shared the defect: no solve, no success."""
+    monkeypatch.setitem(sys.modules, "OrcFxAPI", None)
+    from digitalmodel.solvers.orcaflex import orcaflex_optimized_parallel as first
+
+    monkeypatch.setattr(first, "ORCAFLEX_AVAILABLE", False)
+    model = tmp_path / "model.dat"
+    model.write_text("regression input\n")
+    analysis = first.OrcaFlexOptimizedParallelAnalysis(num_threads=1, use_processes=False)
+
+    summary = analysis.process_files_parallel([str(model)], {})
+
+    assert (summary["successful"], summary["failed"]) == (0, 1)
+    (result,) = summary["results"]
+    assert result["status"] == "failed"
+    assert "OrcFxAPI is unavailable" in result["error"]
+    assert result["output_files"] == []

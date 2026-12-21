@@ -1,0 +1,997 @@
+{
+ "reproduction": {
+  "laminar_coef": 0.7873157460589306,
+  "CR": {
+   "chakrabarti2001": 123.54498851817905,
+   "ittc2011": 124.67822303610814,
+   "ittc2024": 123.54498851817905,
+   "as_printed": 21.324597992972997
+  },
+  "CR_og": {
+   "-20.0": 110.71968729319684,
+   "-10.0": 116.28111325235788,
+   "0.0": 123.54498851817905,
+   "5.0": 127.9988734440334
+  },
+  "CR_og_minus10_by_variant": {
+   "chakrabarti2001": 116.28111325235788,
+   "ittc2011": 117.30026510622464,
+   "ittc2024": 118.86780962622734
+  },
+  "t1_eq35_prismatic": 0.16835890863497224,
+  "t1_eq35_end_factor": 0.1658335250054476,
+  "t1_sectional_s0999": 0.1151793690480712,
+  "t1_sectional_s099_R197": 0.02629466556180137,
+  "t1_sectional_s099_Rsigma": 0.020961264637719093,
+  "R_from_sigma_099": 7.288458888963469,
+  "d169_eddy": 0.1830777301530973,
+  "container": {
+   "0.95": {
+    "eddy_pct": 0.6354748525723657,
+    "bilge_keel_pct": 1.2721128910119703
+   },
+   "0.97": {
+    "eddy_pct": 0.7336381725255451,
+    "bilge_keel_pct": 1.748708591459575
+   },
+   "0.99": {
+    "eddy_pct": 0.8574791429704839,
+    "bilge_keel_pct": 3.0005178047416736
+   }
+  }
+ },
+ "reproduction_verdicts": [
+  {
+   "row": "1",
+   "item": "Eq. 6-7 coefficient against eq. 10 (0.787)",
+   "quantity": "identity",
+   "calculated": 0.7873157460589306,
+   "reference": 0.787,
+   "inputs": "complete",
+   "deviation_pct": 0.040120210791694255,
+   "colour": "green",
+   "one_sided": false,
+   "green_max_pct": 0.5,
+   "amber_max_pct": 2.0
+  },
+  {
+   "row": "2",
+   "item": "Fig. 5 midbody C_R, derrick barge (about 120)",
+   "quantity": "figure_read",
+   "calculated": 123.54498851817905,
+   "reference": 120.0,
+   "inputs": "complete",
+   "deviation_pct": 2.954157098482546,
+   "colour": "green",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "3",
+   "item": "Same, eq. 25 bracketed as printed",
+   "quantity": "figure_read",
+   "calculated": 21.324597992972997,
+   "reference": 120.0,
+   "inputs": "complete",
+   "deviation_pct": -82.2295016725225,
+   "colour": "red",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "4",
+   "item": "Table 1 eq. 35 + end factor, reduced rakes (0.16)",
+   "quantity": "printed_table_value",
+   "calculated": 0.1658335250054476,
+   "reference": 0.16,
+   "inputs": "partly (inertia, KG assumed)",
+   "deviation_pct": 3.645953128404744,
+   "colour": "green",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "5",
+   "item": "Table 1 eq. 35 + end factor, high rakes (0.20)",
+   "quantity": "printed_table_value",
+   "calculated": 0.1658335250054476,
+   "reference": 0.2,
+   "inputs": "partly (rakes not modelled)",
+   "deviation_pct": -17.083237497276205,
+   "colour": "amber",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "6",
+   "item": "Table 1 sectional formula, sigma 0.999, high rakes (0.59)",
+   "quantity": "printed_table_value",
+   "calculated": 0.1151793690480712,
+   "reference": 0.59,
+   "inputs": "no (raked ends dominate)",
+   "deviation_pct": -80.47807304269979,
+   "colour": "red",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "7",
+   "item": "Table 1 sectional formula, sigma 0.99, reduced rakes (0.225)",
+   "quantity": "printed_table_value",
+   "calculated": 0.02629466556180137,
+   "reference": 0.225,
+   "inputs": "no (station data not printed)",
+   "deviation_pct": -88.31348197253273,
+   "colour": "red",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "8",
+   "item": "Barge 16.9 ft, total factor, zero speed (text 14 %)",
+   "quantity": "printed_table_value",
+   "calculated": 18.30777301530973,
+   "reference": 14.0,
+   "inputs": "no (inertia, KG not printed)",
+   "deviation_pct": 30.769807252212367,
+   "colour": "red",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "9",
+   "item": "Fig. 4 container-ship model, eddy part (about 2.7 %), C_M 0.95",
+   "quantity": "figure_read",
+   "calculated": 0.6354748525723657,
+   "reference": 2.7,
+   "inputs": "no (sections, GM, inertia not printed)",
+   "deviation_pct": -76.46389434917165,
+   "colour": "red",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "10",
+   "item": "Fig. 4 container-ship model, bilge-keel part (about 2.1 %), C_M 0.95",
+   "quantity": "figure_read",
+   "calculated": 1.2721128910119703,
+   "reference": 2.1,
+   "inputs": "no (keel section not printed)",
+   "deviation_pct": -39.42319566609665,
+   "colour": "red",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "9",
+   "item": "Fig. 4 container-ship model, eddy part (about 2.7 %), C_M 0.99",
+   "quantity": "figure_read",
+   "calculated": 0.8574791429704839,
+   "reference": 2.7,
+   "inputs": "no (sections, GM, inertia not printed)",
+   "deviation_pct": -68.24151322331542,
+   "colour": "red",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  },
+  {
+   "row": "10",
+   "item": "Fig. 4 container-ship model, bilge-keel part (about 2.1 %), C_M 0.99",
+   "quantity": "figure_read",
+   "calculated": 3.0005178047416736,
+   "reference": 2.1,
+   "inputs": "no (keel section not printed)",
+   "deviation_pct": 42.881800225793974,
+   "colour": "red",
+   "one_sided": false,
+   "green_max_pct": 10.0,
+   "amber_max_pct": 25.0
+  }
+ ],
+ "literature": {
+  "kim2015": [
+   {
+    "amp": 5,
+    "eq35_pct": 6.243128101116124,
+    "sectional_pct": 0.4119226610568669
+   },
+   {
+    "amp": 10,
+    "eq35_pct": 12.486256202232248,
+    "sectional_pct": 0.8238453221137338
+   },
+   {
+    "amp": 15,
+    "eq35_pct": 18.72938430334837,
+    "sectional_pct": 1.2357679831706003
+   }
+  ],
+  "gu_day2015": [
+   {
+    "OG": 0.0,
+    "amp": 10,
+    "zeta_pct": 8.585164835164834
+   },
+   {
+    "OG": 0.0,
+    "amp": 15,
+    "zeta_pct": 12.877747252747248
+   },
+   {
+    "OG": -0.025,
+    "amp": 10,
+    "zeta_pct": 10.14122596153846
+   },
+   {
+    "OG": -0.025,
+    "amp": 15,
+    "zeta_pct": 15.211838942307688
+   }
+  ]
+ },
+ "benchmark_verdicts": [
+  {
+   "case": "Kim 2015 bare box, 5 deg",
+   "method": "sectional C_R (strip)",
+   "graded": true,
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 1.0,
+   "calculated": 0.4119226610568669,
+   "deviation_pct": -58.80773389431331,
+   "colour": "green",
+   "one_sided": true,
+   "green_max_pct": 20.0,
+   "amber_max_pct": 50.0
+  },
+  {
+   "case": "Kim 2015 bare box, 5 deg",
+   "method": "eq. 35 sharp corner",
+   "graded": true,
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 1.0,
+   "calculated": 6.243128101116124,
+   "deviation_pct": 524.3128101116124,
+   "colour": "red",
+   "one_sided": true,
+   "green_max_pct": 20.0,
+   "amber_max_pct": 50.0
+  },
+  {
+   "case": "Kim 2015 bare box, 10 deg",
+   "method": "sectional C_R (strip)",
+   "graded": true,
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 1.2,
+   "calculated": 0.8238453221137338,
+   "deviation_pct": -31.346223157188845,
+   "colour": "green",
+   "one_sided": true,
+   "green_max_pct": 20.0,
+   "amber_max_pct": 50.0
+  },
+  {
+   "case": "Kim 2015 bare box, 10 deg",
+   "method": "eq. 35 sharp corner",
+   "graded": true,
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 1.2,
+   "calculated": 12.486256202232248,
+   "deviation_pct": 940.5213501860206,
+   "colour": "red",
+   "one_sided": true,
+   "green_max_pct": 20.0,
+   "amber_max_pct": 50.0
+  },
+  {
+   "case": "Kim 2015 bare box, 15 deg",
+   "method": "sectional C_R (strip)",
+   "graded": true,
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 1.3,
+   "calculated": 1.2357679831706003,
+   "deviation_pct": -4.940924371492283,
+   "colour": "green",
+   "one_sided": true,
+   "green_max_pct": 20.0,
+   "amber_max_pct": 50.0
+  },
+  {
+   "case": "Kim 2015 bare box, 15 deg",
+   "method": "eq. 35 sharp corner",
+   "graded": true,
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 1.3,
+   "calculated": 18.72938430334837,
+   "deviation_pct": 1340.721869488336,
+   "colour": "red",
+   "one_sided": true,
+   "green_max_pct": 20.0,
+   "amber_max_pct": 50.0
+  },
+  {
+   "case": "Gu and Day 2015 rectangle B/T 6, 10 deg, OG 0.0 m",
+   "method": "eq. 35 sharp corner",
+   "graded": false,
+   "colour": "not graded",
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 10.6,
+   "calculated": 8.585164835164834,
+   "reason": "15 deg was the release angle; the measured damping is a decay fit across successive swings."
+  },
+  {
+   "case": "Gu and Day 2015 rectangle B/T 6, 15 deg, OG 0.0 m",
+   "method": "eq. 35 sharp corner",
+   "graded": false,
+   "colour": "not graded",
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 10.6,
+   "calculated": 12.877747252747248,
+   "reason": "15 deg was the release angle; the measured damping is a decay fit across successive swings."
+  },
+  {
+   "case": "Gu and Day 2015 rectangle B/T 6, 10 deg, OG -0.025 m",
+   "method": "eq. 35 sharp corner",
+   "graded": false,
+   "colour": "not graded",
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 10.6,
+   "calculated": 10.14122596153846,
+   "reason": "15 deg was the release angle; the measured damping is a decay fit across successive swings."
+  },
+  {
+   "case": "Gu and Day 2015 rectangle B/T 6, 15 deg, OG -0.025 m",
+   "method": "eq. 35 sharp corner",
+   "graded": false,
+   "colour": "not graded",
+   "basis": "calculated eddy part only; measured total decay damping",
+   "measured": 10.6,
+   "calculated": 15.211838942307688,
+   "reason": "15 deg was the release angle; the measured damping is a decay fit across successive swings."
+  }
+ ],
+ "illustrative": {
+  "barge": {
+   "base": {
+    "parts": {
+     "friction": 2414406.567718417,
+     "eddy": 701319554.8812687,
+     "lift": 0.0,
+     "wave": 0.0,
+     "bilge_keel": 0.0,
+     "total": 703733961.4489871
+    },
+    "z": 19.211624833826814,
+    "flags": [],
+    "GM": 10.5,
+    "wn": 0.8643918864342338,
+    "Tn": 7.268908241490805,
+    "I": 1695093750.0,
+    "A": 423773437.5,
+    "C": 1583161059.375,
+    "m": 15375000.0
+   },
+   "rows": [
+    {
+     "label": "Draught -10 % (B/T 6.67)",
+     "dB": 5.093238624114682,
+     "dz": 9.609834028961007,
+     "z": 21.057830094624226,
+     "Tn": 6.823173904594656,
+     "input_change_pct": -10.0,
+     "flags": [],
+     "factor": -0.9609834028961007
+    },
+    {
+     "label": "Draught +10 % (B/T 5.45)",
+     "dB": -4.174518760222757,
+     "dz": -7.862953678055684,
+     "z": 17.70102367234117,
+     "Tn": 7.688031402090287,
+     "input_change_pct": 10.0,
+     "flags": [],
+     "factor": -0.7862953678055684
+    },
+    {
+     "label": "Roll amplitude 5 deg",
+     "dB": -49.93468893247683,
+     "dz": -49.93468893247683,
+     "z": 9.618359734180926,
+     "Tn": 7.268908241490805,
+     "input_change_pct": -50.0,
+     "flags": [],
+     "factor": 0.9986937786495367
+    },
+    {
+     "label": "Roll amplitude 15 deg",
+     "dB": 49.92267947100763,
+     "dz": 49.922679471007655,
+     "z": 28.80258272079068,
+     "Tn": 7.268908241490805,
+     "input_change_pct": 50.0,
+     "flags": [
+      "amplitude_above_paper_examples"
+     ],
+     "factor": 0.998453589420153
+    },
+    {
+     "label": "Frequency -20 %",
+     "dB": -19.98652626719877,
+     "dz": -19.98652626719877,
+     "z": 15.371888390058336,
+     "Tn": 7.268908241490805,
+     "input_change_pct": -20.0,
+     "flags": [],
+     "factor": 0.9993263133599385
+    },
+    {
+     "label": "Frequency +20 %",
+     "dB": 19.984603892990105,
+     "dz": 19.984603892990105,
+     "z": 23.050991958274423,
+     "Tn": 7.268908241490805,
+     "input_change_pct": 20.0,
+     "flags": [],
+     "factor": 0.9992301946495052
+    },
+    {
+     "label": "KG -10 %",
+     "dB": -1.5868109856148505,
+     "dz": -4.711839475030899,
+     "z": 18.306403911111722,
+     "Tn": 7.038090141100932,
+     "input_change_pct": -10.0,
+     "flags": [],
+     "factor": 0.47118394750308995
+    },
+    {
+     "label": "KG +10 %",
+     "dB": 1.600257028336105,
+     "dz": 5.166257293378562,
+     "z": 20.20414680298092,
+     "Tn": 7.524034847208902,
+     "input_change_pct": 10.0,
+     "flags": [],
+     "factor": 0.5166257293378562
+    },
+    {
+     "label": "kxx -10 %",
+     "dB": 11.102765045586738,
+     "dz": 23.447516717318596,
+     "z": 23.716273778406887,
+     "Tn": 6.542017417341726,
+     "input_change_pct": -10.0,
+     "flags": [],
+     "factor": -2.3447516717318595
+    },
+    {
+     "label": "kxx +10 %",
+     "dB": -9.084514691651592,
+     "dz": -17.34955881059237,
+     "z": 15.878492684811663,
+     "Tn": 7.995799065639886,
+     "input_change_pct": 10.0,
+     "flags": [],
+     "factor": -1.734955881059237
+    },
+    {
+     "label": "A44 0.15 I (base 0.25 I)",
+     "dB": 4.254074371228911,
+     "dz": 8.69238615289747,
+     "z": 20.881573450628988,
+     "Tn": 6.972091856921846,
+     "input_change_pct": null,
+     "flags": [],
+     "factor": null
+    },
+    {
+     "label": "A44 0.40 I (base 0.25 I)",
+     "dB": -5.504956797091931,
+     "dz": -10.710576984571729,
+     "z": 17.153948966012692,
+     "Tn": 7.692689403973002,
+     "input_change_pct": null,
+     "flags": [],
+     "factor": null
+    },
+    {
+     "label": "Bilge keel 0.3 m over 0.5 L (none at base)",
+     "dB": 57.47320855597342,
+     "dz": 57.47320855597344,
+     "z": 30.253162041563286,
+     "Tn": 7.268908241490805,
+     "input_change_pct": null,
+     "flags": [],
+     "factor": null
+    },
+    {
+     "label": "Bilge keel 0.6 m over 0.5 L (none at base)",
+     "dB": 79.30646177892157,
+     "dz": 79.30646177892157,
+     "z": 34.44768473977548,
+     "Tn": 7.268908241490805,
+     "input_change_pct": null,
+     "flags": [],
+     "factor": null
+    }
+   ]
+  },
+  "ship": {
+   "base": {
+    "parts": {
+     "friction": 790489.8121570769,
+     "eddy": 7260595.861908263,
+     "lift": 0.0,
+     "wave": 0.0,
+     "bilge_keel": 34742274.74287562,
+     "total": 42793360.41694096
+    },
+    "z": 2.207934202260581,
+    "flags": [
+     "strip_stations_excluded"
+    ],
+    "GM": 1.0,
+    "wn": 0.2813688443414085,
+    "Tn": 22.33077838410449,
+    "cb": 0.6423864387042074,
+    "I": 2870139567.982051,
+    "A": 574027913.5964102,
+    "C": 272669320.3464177,
+    "m": 27804532.673891466,
+    "eddy_excluded_length_share": 0.09999999999999999
+   },
+   "rows": [
+    {
+     "label": "Draught -10 %",
+     "dB": -7.288872158991211,
+     "dz": 3.012364267787526,
+     "z": 2.2744452232257384,
+     "Tn": 22.330778384104484,
+     "input_change_pct": -10.0,
+     "flags": [],
+     "factor": -0.3012364267787526
+    },
+    {
+     "label": "Draught +10 %",
+     "dB": 9.371481175463803,
+     "dz": -0.5713807495783763,
+     "z": 2.1953184912655073,
+     "Tn": 22.33077838410449,
+     "input_change_pct": 10.0,
+     "flags": [],
+     "factor": -0.057138074957837626
+    },
+    {
+     "label": "Bilge radius -30 %",
+     "dB": 30.18648085707538,
+     "dz": 30.186480857075402,
+     "z": 2.874431837562792,
+     "Tn": 22.33077838410449,
+     "input_change_pct": -30.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": -1.0062160285691801
+    },
+    {
+     "label": "Bilge radius +30 %",
+     "dB": -23.77673375710684,
+     "dz": -23.776733757106825,
+     "z": 1.6829595654569822,
+     "Tn": 22.33077838410449,
+     "input_change_pct": 30.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": -0.7925577919035608
+    },
+    {
+     "label": "Bilge keel breadth -30 %",
+     "dB": -17.309644011775603,
+     "dz": -17.309644011775603,
+     "z": 1.825748651835037,
+     "Tn": 22.33077838410449,
+     "input_change_pct": -30.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": 0.5769881337258534
+    },
+    {
+     "label": "Bilge keel breadth +30 %",
+     "dB": 20.074782572716423,
+     "dz": 20.074782572716423,
+     "z": 2.6511721927130334,
+     "Tn": 22.33077838410449,
+     "input_change_pct": 30.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": 0.6691594190905474
+    },
+    {
+     "label": "Roll amplitude 5 deg",
+     "dB": -51.47675541649963,
+     "dz": -51.47675541649963,
+     "z": 1.0713613132056594,
+     "Tn": 22.33077838410449,
+     "input_change_pct": -50.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": 1.0295351083299926
+    },
+    {
+     "label": "Roll amplitude 15 deg",
+     "dB": 61.7033041422613,
+     "dz": 61.70330414226133,
+     "z": 3.570302558342439,
+     "Tn": 22.33077838410449,
+     "input_change_pct": 50.0,
+     "flags": [
+      "strip_stations_excluded",
+      "amplitude_above_paper_examples"
+     ],
+     "factor": 1.2340660828452266
+    },
+    {
+     "label": "Frequency -20 %",
+     "dB": -19.90890354069361,
+     "dz": -19.9089035406936,
+     "z": 1.7683587116905393,
+     "Tn": 22.33077838410449,
+     "input_change_pct": -20.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": 0.99544517703468
+    },
+    {
+     "label": "Frequency +20 %",
+     "dB": 19.89703132578944,
+     "dz": 19.89703132578944,
+     "z": 2.647247562137188,
+     "Tn": 22.33077838410449,
+     "input_change_pct": 20.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": 0.9948515662894719
+    },
+    {
+     "label": "KG -2 %",
+     "dB": 7.006078485640743,
+     "dz": -2.7217468312357163,
+     "z": 2.147839823074784,
+     "Tn": 20.300707621913165,
+     "input_change_pct": -2.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": 1.3608734156178581
+    },
+    {
+     "label": "KG +2 %",
+     "dB": -8.609134773345762,
+     "dz": 2.8227567216696503,
+     "z": 2.2702588133649346,
+     "Tn": 25.124088578216362,
+     "input_change_pct": 2.0,
+     "flags": [
+      "strip_stations_excluded"
+     ],
+     "factor": 1.4113783608348252
+    }
+   ]
+  },
+  "amp_sweep": [
+   {
+    "amp": 2,
+    "barge": 3.860021795911051,
+    "barge_bk": 6.074802937884548,
+    "ship_no_bk": 0.09797736691180302,
+    "ship_bk": 0.5329856675435131,
+    "barge_flags": [],
+    "barge_bk_flags": [],
+    "ship_flags": [
+     "strip_stations_excluded"
+    ]
+   },
+   {
+    "amp": 4,
+    "barge": 7.69922454252016,
+    "barge_bk": 11.835691324968474,
+    "ship_no_bk": 0.1779914248471168,
+    "ship_bk": 0.8816013683585779,
+    "barge_flags": [],
+    "barge_bk_flags": [],
+    "ship_flags": [
+     "strip_stations_excluded"
+    ]
+   },
+   {
+    "amp": 6,
+    "barge": 11.537289981523447,
+    "barge_bk": 17.80540321119636,
+    "ship_no_bk": 0.2574298774249773,
+    "ship_bk": 1.272665218765088,
+    "barge_flags": [],
+    "barge_bk_flags": [],
+    "ship_flags": [
+     "strip_stations_excluded"
+    ]
+   },
+   {
+    "amp": 8,
+    "barge": 15.374688782252052,
+    "barge_bk": 23.954471431740597,
+    "ship_no_bk": 0.33653093617866825,
+    "ship_bk": 1.7131678553476857,
+    "barge_flags": [],
+    "barge_bk_flags": [],
+    "ship_flags": [
+     "strip_stations_excluded"
+    ]
+   },
+   {
+    "amp": 10,
+    "barge": 19.211624833826814,
+    "barge_bk": 30.253162041563286,
+    "ship_no_bk": 0.41539779189815185,
+    "ship_bk": 2.207934202260581,
+    "barge_flags": [],
+    "barge_bk_flags": [],
+    "ship_flags": [
+     "strip_stations_excluded"
+    ]
+   },
+   {
+    "amp": 12,
+    "barge": 23.048210915222818,
+    "barge_bk": 36.67164998548075,
+    "ship_no_bk": 0.49408752340883544,
+    "ship_bk": 2.737864938478368,
+    "barge_flags": [
+     "amplitude_above_paper_examples"
+    ],
+    "barge_bk_flags": [
+     "amplitude_above_paper_examples"
+    ],
+    "ship_flags": [
+     "strip_stations_excluded",
+     "amplitude_above_paper_examples"
+    ]
+   },
+   {
+    "amp": 15,
+    "barge": 28.80258272079068,
+    "barge_bk": 46.458661768121395,
+    "ship_no_bk": 0.611865361545783,
+    "ship_bk": 3.570302558342439,
+    "barge_flags": [
+     "amplitude_above_paper_examples"
+    ],
+    "barge_bk_flags": [
+     "amplitude_above_paper_examples"
+    ],
+    "ship_flags": [
+     "strip_stations_excluded",
+     "amplitude_above_paper_examples"
+    ]
+   },
+   {
+    "amp": 20,
+    "barge": 38.39218822404255,
+    "barge_bk": 62.945951103946655,
+    "ship_no_bk": 0.8076484731752203,
+    "ship_bk": 5.027754305425901,
+    "barge_flags": [
+     "amplitude_above_paper_examples"
+    ],
+    "barge_bk_flags": [
+     "amplitude_above_paper_examples"
+    ],
+    "ship_flags": [
+     "strip_stations_excluded",
+     "amplitude_above_paper_examples"
+    ]
+   }
+  ],
+  "bt_sweep_g_at_waterline": [
+   {
+    "B_over_T": 3,
+    "eq35_eddy": 14.193331653649114,
+    "jm_kappa": 9.896646259971648,
+    "Tn": 14.89682897456685
+   },
+   {
+    "B_over_T": 4,
+    "eq35_eddy": 14.17233560090703,
+    "jm_kappa": 10.806646259971647,
+    "Tn": 9.421581894724355
+   },
+   {
+    "B_over_T": 5,
+    "eq35_eddy": 15.2562358276644,
+    "jm_kappa": 11.976646259971648,
+    "Tn": 7.641912021310237
+   },
+   {
+    "B_over_T": 6,
+    "eq35_eddy": 16.79684219366759,
+    "jm_kappa": 13.406646259971646,
+    "Tn": 6.662064447263992
+   },
+   {
+    "B_over_T": 7,
+    "eq35_eddy": 18.570304701083533,
+    "jm_kappa": 15.096646259971646,
+    "Tn": 6.0104726325833955
+   },
+   {
+    "B_over_T": 8,
+    "eq35_eddy": 20.479024943310662,
+    "jm_kappa": 17.04664625997165,
+    "Tn": 5.5325433883957915
+   },
+   {
+    "B_over_T": 10,
+    "eq35_eddy": 24.526077097505674,
+    "jm_kappa": 21.72664625997165,
+    "Tn": 4.858809869792939
+   }
+  ],
+  "kxx_sweep": [
+   {
+    "kxx_over_B": 0.3,
+    "z": 26.146305936043547
+   },
+   {
+    "kxx_over_B": 0.33,
+    "z": 21.60995897032034
+   },
+   {
+    "kxx_over_B": 0.35,
+    "z": 19.211624833826814
+   },
+   {
+    "kxx_over_B": 0.38,
+    "z": 16.298937323130055
+   },
+   {
+    "kxx_over_B": 0.4,
+    "z": 14.710359475824939
+   },
+   {
+    "kxx_over_B": 0.45,
+    "z": 11.6240626555348
+   }
+  ],
+  "radius_sweep": [
+   {
+    "R": 0.05,
+    "R_over_T": 0.01,
+    "sigma": 0.9999928466054466,
+    "sectional": 11.646019967648451,
+    "eq35": 19.145712606030067
+   },
+   {
+    "R": 0.1,
+    "R_over_T": 0.02,
+    "sigma": 0.9999713864217863,
+    "sectional": 11.550914118596081,
+    "eq35": 19.145712606030067
+   },
+   {
+    "R": 0.2,
+    "R_over_T": 0.04,
+    "sigma": 0.9998855456871453,
+    "sectional": 11.352437330921095,
+    "eq35": 19.145712606030067
+   },
+   {
+    "R": 0.3,
+    "R_over_T": 0.06,
+    "sigma": 0.999742477796077,
+    "sectional": 11.121258001204795,
+    "eq35": 19.145712606030067
+   },
+   {
+    "R": 0.45,
+    "R_over_T": 0.09,
+    "sigma": 0.9994205750411731,
+    "sectional": 10.623458661426103,
+    "eq35": 19.145712606030067
+   },
+   {
+    "R": 0.6,
+    "R_over_T": 0.12,
+    "sigma": 0.9989699111843078,
+    "sectional": 9.764180742270177,
+    "eq35": 19.145712606030067
+   },
+   {
+    "R": 0.8,
+    "R_over_T": 0.16,
+    "sigma": 0.9981687309943249,
+    "sectional": 7.61988463538453,
+    "eq35": 19.145712606030067
+   },
+   {
+    "R": 1.0,
+    "R_over_T": 0.2,
+    "sigma": 0.9971386421786327,
+    "sectional": 4.353748714497712,
+    "eq35": 19.145712606030067
+   },
+   {
+    "R": 1.5,
+    "R_over_T": 0.3,
+    "sigma": 0.9935619449019234,
+    "sectional": 1.5122840728117444,
+    "eq35": 19.145712606030067
+   }
+  ],
+  "barge_friction_5_10deg": {
+   "friction_5deg": 1666819.4466046006,
+   "friction_10deg": 2414406.567718417,
+   "rise_pct": 44.851115856410885,
+   "share_of_total_pct": 0.3430851287533655
+  },
+  "methods_base_barge": {
+   "eq35_viscous": 19.211624833826814,
+   "eq35_eddy": 19.145712606030067,
+   "friction": 0.06591222779674827,
+   "eq35_og_factor_1p5": 19.513899386915256,
+   "sectional_R0p3": 11.121258001204795,
+   "eq35_g_at_waterline": 16.79684219366759,
+   "jm_kappa_g_at_waterline": 13.406646259971646,
+   "abs_default": 10.0
+  }
+ },
+ "inputs": {
+  "barge": {
+   "L": 100.0,
+   "B": 30.0,
+   "T": 5.0,
+   "T0": 5.0,
+   "KG": 7.0,
+   "KG0": 7.0,
+   "GM0": null,
+   "Cb": 1.0,
+   "kxx": 10.5,
+   "added_frac": 0.25,
+   "amp": 10.0,
+   "bk": 0.0,
+   "bkl": 0.0,
+   "Rb": 0.0
+  },
+  "ship": {
+   "L": 175.0,
+   "B": 25.4,
+   "T": 9.5,
+   "KG": 10.5,
+   "KG0": 10.5,
+   "GM0": 1.0,
+   "kxx": 10.16,
+   "added_frac": 0.2,
+   "amp": 10.0,
+   "sig_mid": 0.97,
+   "Rb": 4.106838013595754,
+   "bk": 0.45,
+   "bkl": 43.75
+  },
+  "rho": 1025.0,
+  "nu": 1.19e-06,
+  "g": 9.80665
+ }
+}

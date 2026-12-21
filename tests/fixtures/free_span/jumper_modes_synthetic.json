@@ -1,0 +1,10 @@
+{
+  "model": "synthetic_jumper",
+  "synthetic": true,
+  "modes": [
+    {"mode": 1, "frequency_hz": 0.38, "direction": "out-of-plane"},
+    {"mode": 2, "frequency_hz": 0.45, "direction": "in-plane"},
+    {"mode": 3, "frequency_hz": 0.80, "direction": "in-plane"},
+    {"mode": 4, "frequency_hz": 0.95, "direction": "out-of-plane"}
+  ]
+}

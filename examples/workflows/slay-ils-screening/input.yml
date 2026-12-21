@@ -1,0 +1,37 @@
+basename: pipelay
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+
+# Strain at the ends of a rigid in-line structure during S-lay (offline, no
+# licensed solver). All values are synthetic round numbers, not project data.
+pipelay:
+  method: S-Lay-ILS
+  mode: screen
+  model: both                      # direct beam model, surrogate, or both
+  case:
+    id: slay_ils_screening
+    description: 16 in pipe with a 4 m in-line tee over a 230 m radius stinger
+  pipe:
+    outer_diameter_m: 0.4064
+    wall_thickness_m: 0.0191
+    grade: X65
+    submerged_weight_n_per_m: 900.0
+  lay:
+    water_depth_m: 120.0
+    firing_line_height_m: 5.0      # pipe centreline above the sea surface
+    stinger_radius_m: 230.0
+    tension_kn: 600.0
+  structure:
+    length_m: 4.0
+    mass_t: 6.0
+    displaced_volume_m3: 1.5
+    end_rotational_stiffness_mnm_per_rad: 200.0
+  criteria:
+    analysis: static
+  outputs:
+    directory: results
+    summary_json: slay_ils_summary.json

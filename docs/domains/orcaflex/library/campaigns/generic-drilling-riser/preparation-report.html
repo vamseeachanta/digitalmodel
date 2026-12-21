@@ -259,6 +259,13 @@
   .kv td:last-child{width:99%;white-space:normal;overflow-wrap:break-word}
   .kv td:last-child{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:13px}
   .kv td .un{color:var(--ink-muted);font-weight:400;font-size:11px}
+  /* The revision table keeps the 440px floor. Its description wraps, and on a
+     screen narrower than the table the table scrolls inside its own section;
+     .doc{overflow-x:hidden} otherwise clipped the description and By column
+     with no cue (issue #2024 render review). */
+  .revhist th:nth-child(3),.revhist td:nth-child(3){text-align:left}
+  .revhist td:nth-child(3){white-space:normal;overflow-wrap:break-word}
+  @media screen{section:has(> table.revhist),.l2:has(> table.revhist){overflow-x:auto}}
 
   /* equation cards */
   .eq{display:grid;grid-template-columns:1fr auto;align-items:center;gap:18px;background:var(--surface);
@@ -334,6 +341,12 @@
 .chip.std .ed{color:var(--cfd);font-weight:700;margin-left:6px}
 .chip.std .prov{color:var(--ink-muted);margin-left:6px}
 .masthead .mh-legend{margin-left:auto}
+/* #1625: the chips wrap inside the masthead instead of widening the page. The
+   house masthead row has a fixed 56 px height and flex items keep their content
+   width, so on a phone the chip row pushed the page 200 px past the viewport. */
+.masthead .wrap{flex-wrap:wrap;height:auto;min-height:56px;row-gap:8px;padding-top:8px;padding-bottom:8px}
+.masthead .mh-legend{min-width:0;max-width:100%;justify-content:flex-end}
+.chip.std{max-width:100%;overflow-wrap:anywhere}
 
 /* title block */
 .titleblock{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -373,6 +386,9 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 .prose pre{font-family:var(--mono);font-size:13px;background:var(--surface-2);border:1px solid var(--hairline);
   border-radius:10px;padding:12px 14px;overflow-x:auto}
 .prose code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+/* #1625: long module names and file paths in inline code break instead of widening the page */
+.prose{overflow-wrap:break-word}
+.prose code{overflow-wrap:anywhere}
 .prose pre code{background:none;padding:0}
 
 /* references / data sources / input echo */
@@ -558,29 +574,29 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 </thead>
 <tbody>
 <tr><td>o0-c0</td><td>6676.6</td><td>8345.7</td><td>170.0</td><td>0.0</td></tr>
-<tr><td>o0-c1</td><td>6676.6</td><td>8345.7</td><td>170.8</td><td>0.0</td></tr>
-<tr><td>o0-c2</td><td>6676.6</td><td>8345.7</td><td>173.3</td><td>0.0</td></tr>
-<tr><td>o0-c3</td><td>6676.6</td><td>8345.7</td><td>177.4</td><td>0.0</td></tr>
-<tr><td>o1-c0</td><td>6676.6</td><td>8345.7</td><td>170.0</td><td>0.1</td></tr>
-<tr><td>o1-c1</td><td>6676.6</td><td>8345.7</td><td>170.8</td><td>0.1</td></tr>
-<tr><td>o1-c2</td><td>6676.6</td><td>8345.7</td><td>173.3</td><td>0.1</td></tr>
-<tr><td>o1-c3</td><td>6676.6</td><td>8345.7</td><td>177.4</td><td>0.1</td></tr>
-<tr><td>o2-c0</td><td>6676.6</td><td>8345.7</td><td>170.0</td><td>0.2</td></tr>
-<tr><td>o2-c1</td><td>6676.6</td><td>8345.7</td><td>170.8</td><td>0.2</td></tr>
-<tr><td>o2-c2</td><td>6676.6</td><td>8345.7</td><td>173.3</td><td>0.2</td></tr>
-<tr><td>o2-c3</td><td>6676.6</td><td>8345.7</td><td>177.4</td><td>0.2</td></tr>
-<tr><td>o3-c0</td><td>6676.6</td><td>8345.7</td><td>170.0</td><td>0.5</td></tr>
-<tr><td>o3-c1</td><td>6676.6</td><td>8345.7</td><td>170.8</td><td>0.5</td></tr>
-<tr><td>o3-c2</td><td>6676.6</td><td>8345.7</td><td>173.3</td><td>0.5</td></tr>
-<tr><td>o3-c3</td><td>6676.6</td><td>8345.7</td><td>177.4</td><td>0.5</td></tr>
-<tr><td>o4-c0</td><td>6676.6</td><td>8345.7</td><td>170.0</td><td>0.8</td></tr>
-<tr><td>o4-c1</td><td>6676.6</td><td>8345.7</td><td>170.8</td><td>0.8</td></tr>
-<tr><td>o4-c2</td><td>6676.6</td><td>8345.7</td><td>173.3</td><td>0.8</td></tr>
-<tr><td>o4-c3</td><td>6676.6</td><td>8345.7</td><td>177.4</td><td>0.8</td></tr>
-<tr><td>o5-c0</td><td>6676.6</td><td>8345.7</td><td>170.0</td><td>1.3</td></tr>
-<tr><td>o5-c1</td><td>6676.6</td><td>8345.7</td><td>170.8</td><td>1.3</td></tr>
-<tr><td>o5-c2</td><td>6676.6</td><td>8345.7</td><td>173.3</td><td>1.3</td></tr>
-<tr><td>o5-c3</td><td>6676.6</td><td>8345.7</td><td>177.4</td><td>1.3</td></tr>
+<tr><td>o0-c1</td><td>6676.6</td><td>8345.7</td><td>176.9</td><td>0.0</td></tr>
+<tr><td>o0-c2</td><td>6676.6</td><td>8345.7</td><td>197.4</td><td>0.0</td></tr>
+<tr><td>o0-c3</td><td>6676.6</td><td>8345.7</td><td>231.7</td><td>0.0</td></tr>
+<tr><td>o1-c0</td><td>6676.6</td><td>8345.7</td><td>174.5</td><td>0.1</td></tr>
+<tr><td>o1-c1</td><td>6676.6</td><td>8345.7</td><td>181.4</td><td>0.1</td></tr>
+<tr><td>o1-c2</td><td>6676.6</td><td>8345.7</td><td>201.9</td><td>0.1</td></tr>
+<tr><td>o1-c3</td><td>6676.6</td><td>8345.7</td><td>236.2</td><td>0.1</td></tr>
+<tr><td>o2-c0</td><td>6676.6</td><td>8345.7</td><td>179.0</td><td>0.2</td></tr>
+<tr><td>o2-c1</td><td>6676.6</td><td>8345.7</td><td>185.9</td><td>0.2</td></tr>
+<tr><td>o2-c2</td><td>6676.6</td><td>8345.7</td><td>206.4</td><td>0.2</td></tr>
+<tr><td>o2-c3</td><td>6676.6</td><td>8345.7</td><td>240.7</td><td>0.2</td></tr>
+<tr><td>o3-c0</td><td>6676.6</td><td>8345.7</td><td>183.5</td><td>0.5</td></tr>
+<tr><td>o3-c1</td><td>6676.6</td><td>8345.7</td><td>190.3</td><td>0.5</td></tr>
+<tr><td>o3-c2</td><td>6676.6</td><td>8345.7</td><td>210.9</td><td>0.5</td></tr>
+<tr><td>o3-c3</td><td>6676.6</td><td>8345.7</td><td>245.2</td><td>0.5</td></tr>
+<tr><td>o4-c0</td><td>6676.6</td><td>8345.7</td><td>188.0</td><td>0.8</td></tr>
+<tr><td>o4-c1</td><td>6676.6</td><td>8345.7</td><td>194.8</td><td>0.8</td></tr>
+<tr><td>o4-c2</td><td>6676.6</td><td>8345.7</td><td>215.4</td><td>0.8</td></tr>
+<tr><td>o4-c3</td><td>6676.6</td><td>8345.7</td><td>249.7</td><td>0.8</td></tr>
+<tr><td>o5-c0</td><td>6676.6</td><td>8345.7</td><td>192.5</td><td>1.3</td></tr>
+<tr><td>o5-c1</td><td>6676.6</td><td>8345.7</td><td>199.3</td><td>1.3</td></tr>
+<tr><td>o5-c2</td><td>6676.6</td><td>8345.7</td><td>219.9</td><td>1.3</td></tr>
+<tr><td>o5-c3</td><td>6676.6</td><td>8345.7</td><td>254.2</td><td>1.3</td></tr>
 </tbody>
 </table>
 </div>
@@ -645,7 +661,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 <thead><tr><th>Kind</th><th>Identifier</th><th>Digest</th><th>Retrieved</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>prepared inputs</td><td>case-table.yml</td><td>9fb3270db5f3e7ab223c8a5b3cdb71aeef34391ccf79d4edeede2973c4a4cf5a</td><td></td><td></td></tr>
-<tr><td>analytical screen</td><td>screens/column-screen.csv</td><td>f35eda7ca22ef2c09b7a6b6584cd9420b1b6a96d48821c11d2cd1e5ba951585c</td><td></td><td></td></tr>
+<tr><td>analytical screen</td><td>screens/column-screen.csv</td><td>f7c4bda36ca88ea73435c14328e888751baf0bed07df0601d4ab0bb8a2539c42</td><td></td><td></td></tr>
 </tbody>
 </table>
 </div>

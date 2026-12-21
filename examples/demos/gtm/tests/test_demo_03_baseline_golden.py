@@ -110,14 +110,14 @@ def test_every_case_has_exactly_the_11_frozen_keys(produced_results):
 # ---------------------------------------------------------------------------
 
 
-def test_phases_flat_key_set_is_the_55_golden_keys(produced_serialised, golden_results):
+def test_phases_flat_key_set_is_the_56_golden_keys(produced_serialised, golden_results):
     """B2: phases_flat preserves the hyphen (lift-off_, in-air_, splash_zone_).
 
-    The full 55-key set must match the golden's case-0 phases_flat exactly. (§4: the landing
-    phase now emits 13 keys (was 7), so phases_flat grew from 49 to 55.)
+    The full 56-key set must match the golden's case-0 phases_flat exactly. (§4: the landing
+    phase now emits 13 keys (was 7); #5200 adds lift-off_daf_basis.)
     """
     golden_flat_keys = list(golden_results[0]["phases_flat"].keys())
-    assert len(golden_flat_keys) == 55
+    assert len(golden_flat_keys) == 56
     for r in produced_serialised:
         assert list(r["phases_flat"].keys()) == golden_flat_keys
     # The hyphen-preserving prefixes are present (NOT under-scored).
@@ -215,7 +215,8 @@ def test_loader_depths_are_int_hs_are_float():
 def test_loader_resolves_constants_and_soil():
     """All constants + the §4 soil bearing-capacity parameters resolve to today's values."""
     config = load_demo03_config(_BASELINE_CONFIG_PATH)
-    assert config.daf_liftoff == 1.10
+    assert config.daf_liftoff is None
+    assert config.lift_location == "offshore"
     assert config.daf_splash == 1.30
     assert config.wire_mbl_sf == 0.85
     assert config.tilt_limit_deg == 5.0
@@ -496,7 +497,7 @@ def test_from_cache_baseline_report_byte_identical_no_crash(tmp_path):
     """
     import shutil
 
-    repo_root = _GTM_DIR.parents[3]
+    repo_root = _GTM_DIR.parents[2]
     paths = load_demo03_paths(_BASELINE_CONFIG_PATH)
     results_path = paths.results_root / "demo_03_mudmat_installation_results.json"
     report_path = paths.output_root / "demo_03_mudmat_installation_report.html"
@@ -537,7 +538,7 @@ def test_from_cache_refuses_non_default_config_including_hs_excluding_reference(
     import shutil
     import yaml as _yaml
 
-    repo_root = _GTM_DIR.parents[3]
+    repo_root = _GTM_DIR.parents[2]
     raw = _yaml.safe_load(_BASELINE_CONFIG_PATH.read_text(encoding="utf-8"))
     results_root = tmp_path / "results"
     output_root = tmp_path / "output"
@@ -569,7 +570,7 @@ def test_schema_invalid_config_clean_exit_2(tmp_path):
     SweepConfigError traceback nor a misleading 'using committed defaults' warning."""
     import yaml as _yaml
 
-    repo_root = _GTM_DIR.parents[3]
+    repo_root = _GTM_DIR.parents[2]
     raw = _yaml.safe_load(_BASELINE_CONFIG_PATH.read_text(encoding="utf-8"))
     raw["sweep"]["bogus_axis"] = [1, 2, 3]           # additionalProperties: False -> invalid
     cfg = tmp_path / "bad.yml"
@@ -589,7 +590,7 @@ def test_cli_config_smoke(tmp_path):
     import shutil
     import subprocess
 
-    repo_root = _GTM_DIR.parents[3]  # .../dm-gtm-demo03
+    repo_root = _GTM_DIR.parents[2]
     # Build a tmp config pointing artifacts at tmp dirs (so we don't touch the demo's tree).
     import yaml as _yaml
 

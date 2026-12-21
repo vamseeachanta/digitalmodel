@@ -1,0 +1,35 @@
+atlas_id: 78d2c397036f
+basename: fowt_mooring
+physics: utilization_threshold
+response: mbr_utilisation
+axes:
+- name: watch_circle_radius
+  scale: linear
+  grid:
+  - 5.0
+  - 10.0
+  - 15.0
+  - 20.0
+  - 22.5
+  - 25.0
+- name: mbr_limit_m
+  scale: linear
+  grid:
+  - 4.0
+  - 5.0
+  - 6.0
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.0731150683780593
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: fowt_mooring
+  code_version: c5b2346a3
+  standards:
+  - id: DNV-ST-0359
+    edition: 2025-12
+  response_kwargs: {}
+  workflow_id: fowt-mooring
+  content_fingerprint: 78d2c397036fe579b47c9f934a90d2b4939fa6c67ef06cc2ac6467229b556d7e
+  input_template_sha256: bd1d75dc94da02e7e4843252e20f74b6df088e84b6fb47360826f6a65e2872b5

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import warnings
 
 from pydantic import BaseModel, Field, model_validator
@@ -59,7 +60,7 @@ class ProjectInputSpec(BaseModel):
         pipeline: Pipeline definition (optional, for pipeline models).
         riser: Riser definition (optional, for riser models).
         mooring: Mooring system definition (optional, for mooring models).
-        generic: Generic OrcaFlex model or retained riser fallback (optional).
+        generic: Standalone OrcaFlex model, riser fallback or mooring hosts.
         equipment: Installation equipment (tugs, rollers, buoyancy modules).
         simulation: Simulation control parameters.
     """
@@ -73,7 +74,8 @@ class ProjectInputSpec(BaseModel):
         default=None, description="Floating offshore wind turbine definition"
     )
     generic: GenericModel | None = Field(
-        default=None, description="Generic OrcaFlex model definition"
+        default=None,
+        description="Standalone OrcaFlex model, riser fallback or mooring host objects",
     )
     equipment: Equipment = Field(
         default_factory=Equipment, description="Equipment configuration"
@@ -220,13 +222,11 @@ class ProjectInputSpec(BaseModel):
         start = bm.start_arc_length or 0
         end = bm.end_arc_length or total_length
 
-        positions = []
-        current = start
-        while current <= end:
-            positions.append(current)
-            current += bm.spacing
-
-        return positions
+        if end < start:
+            return []
+        # Count first: adding the spacing up drifts and can drop the last module.
+        count = math.floor((end - start) / bm.spacing + 1e-9) + 1
+        return [round(start + index * bm.spacing, 6) for index in range(count)]
 
     def is_s_lay(self) -> bool:
         """Check if this is an S-lay installation model."""

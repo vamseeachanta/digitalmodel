@@ -8,6 +8,7 @@ import math
 from collections import OrderedDict
 
 import yaml
+from digitalmodel.common.units import KPA_PER_PSI
 
 
 def orcaflexModel(data, FEAType, LoadingIndex=0):
@@ -53,7 +54,7 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
         "SeabedNormalStiffness": data["FEASettings"]["Seabed"]["Stiffness"][FEAType]
         / Q_(
             data["MainPipe"]["InsulationSection"]["OD"]
-            + 2 * data["geometry"]["Strakes"]["BaseThickness"], 'inch'
+            + 2 * (data["geometry"]["Strakes"]["BaseThickness"] or 0), 'inch'
         ).to('m').magnitude,
     }
     model1["Environment"] = environment(data, customData, FEAType, LoadingIndex)
@@ -73,7 +74,7 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
                 "DampingRatio": data["FEASettings"]["Damping"][FEAType]["DampingRatio"],
                 "Period1": data["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"][
                     "WaveTrains"
-                ][0]["WaveTz"],
+                ][0]["WavePeriod"],
                 "ApplyToGeometricStiffness": data["FEASettings"]["Damping"][FEAType][
                     "ApplyToGeometricStiffness"
                 ],
@@ -136,7 +137,7 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
         "Category": "General",
         "OD": Q_(
             data["MainPipe"]["InsulationSection"]["OD"]
-            + 2 * data["geometry"]["Strakes"]["BaseThickness"], 'inch'
+            + 2 * (data["geometry"]["Strakes"]["BaseThickness"] or 0), 'inch'
         ).to('m').magnitude,
         "ID": Q_(data["MainPipe"]["SteelSection"]["ID"], 'inch').to('m').magnitude,
         "MassPerUnitLength": data["MainPipe"]["equivalentPipe"]["WithoutBuoyancy"][
@@ -169,9 +170,9 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
             "FrictionCoefficient"
         ]["Axial"],
         "CorrosionThickness": 0,
-        "SMYS": data["Material"]["Steel"]["SMYS"] * 6.894745,
-        "E": data["Material"]["Steel"]["E"] * 6.894745,
-        "SMUS": data["Material"]["Steel"]["SMUS"] * 6.894745,
+        "SMYS": data["Material"]["Steel"]["SMYS"] * KPA_PER_PSI,
+        "E": data["Material"]["Steel"]["E"] * KPA_PER_PSI,
+        "SMUS": data["Material"]["Steel"]["SMUS"] * KPA_PER_PSI,
         "RayleighDampingCoefficients": data["FEASettings"]["Damping"][FEAType]["Name"],
         "APISTD2RDFd1": data["EnvironmentLoad"][FEAType][LoadingIndex]["CodeChecks"][
             "APISTD2RDFd1"
@@ -227,9 +228,9 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
             "FrictionCoefficient"
         ]["Axial"],
         "CorrosionThickness": 0,
-        "SMYS": data["Material"]["Steel"]["SMYS"] * 6.894745,
-        "E": data["Material"]["Steel"]["E"] * 6.894745,
-        "SMUS": data["Material"]["Steel"]["SMUS"] * 6.894745,
+        "SMYS": data["Material"]["Steel"]["SMYS"] * KPA_PER_PSI,
+        "E": data["Material"]["Steel"]["E"] * KPA_PER_PSI,
+        "SMUS": data["Material"]["Steel"]["SMUS"] * KPA_PER_PSI,
         "RayleighDampingCoefficients": data["FEASettings"]["Damping"][FEAType]["Name"],
         "APISTD2RDFd1": data["EnvironmentLoad"][FEAType][LoadingIndex]["CodeChecks"][
             "APISTD2RDFd1"
@@ -271,7 +272,7 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
         "ID": Q_(data["MainPipe"]["SteelSection"]["ID"]
         + 2 * data["FEASettings"]["CorrosionAllowance"][FEAType], 'inch').to('m').magnitude,
         "MaterialDensity": data["Material"]["Steel"]["Rho"] / 1000,
-        "E": data["Material"]["Steel"]["E"] * 6.894745,
+        "E": data["Material"]["Steel"]["E"] * KPA_PER_PSI,
         "PoissonRatio": data["Material"]["Steel"]["PoissionsRatio"],
         "Cdn": 1,
         "Cdz": 0.008,
@@ -284,10 +285,10 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
         "SeabedAxialFrictionCoefficient": data["FEASettings"]["Seabed"][
             "FrictionCoefficient"
         ]["Axial"],
-        "AllowableStress": data["Material"]["Steel"]["SMYS"] * 6.894745,
+        "AllowableStress": data["Material"]["Steel"]["SMYS"] * KPA_PER_PSI,
         "CorrosionThickness": 0,
-        "SMYS": data["Material"]["Steel"]["SMYS"] * 6.894745,
-        "SMUS": data["Material"]["Steel"]["SMUS"] * 6.894745,
+        "SMYS": data["Material"]["Steel"]["SMYS"] * KPA_PER_PSI,
+        "SMUS": data["Material"]["Steel"]["SMUS"] * KPA_PER_PSI,
         "RayleighDampingCoefficients": data["FEASettings"]["Damping"][FEAType]["Name"],
         "APISTD2RDFd1": data["EnvironmentLoad"][FEAType][LoadingIndex]["CodeChecks"][
             "APISTD2RDFd1"
@@ -411,7 +412,7 @@ def seaAndSeabed(data):
 def wave(data, FEAType, LoadingIndex):
     model = {}
     # Waves
-    # print(data['EnvironmentLoad'][FEAType][LoadingIndex])
+    train = data["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"]["WaveTrains"][0]
     if (
         data["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"]["WaveTrains"][0][
             "WaveType"
@@ -423,14 +424,14 @@ def wave(data, FEAType, LoadingIndex):
             {
                 "WaveTrains": [
                     {
-                        "Name": "Wave1",
+                        "Name": train.get("Name", "Wave1"),
                         "WaveType": "Dean Stream",
-                        "WaveDirection": 180,
-                        "WaveHeight": 7,
-                        "WavePeriod": 8,
-                        "WaveOrigin": [0, 0],
-                        "WaveTimeOrigin": 0,
-                        "WaveStreamFunctionOrder": 5,
+                        "WaveDirection": train["WaveDirection"],
+                        "WaveHeight": train["WaveHeight"],
+                        "WavePeriod": train["WavePeriod"],
+                        "WaveOrigin": train.get("WaveOrigin", [0, 0]),
+                        "WaveTimeOrigin": train.get("WaveTimeOrigin", 0),
+                        "WaveStreamFunctionOrder": train.get("WaveStreamFunctionOrder", 5),
                     }
                 ]
             }
@@ -1121,7 +1122,7 @@ def lines(data, FEAType, LoadingIndex):
     model.update(
         {
             "ContentsPressure": data["FEASettings"]["DesignPressure"]["Surface"]
-            * 6.894745
+            * KPA_PER_PSI
         }
     )
     model.update({"ContentsFlowRate": 0})
@@ -1217,7 +1218,7 @@ def WriteOrcaflexModel(Files, cfg):
                 with open(file, "r") as infile:
                     f.write(infile.read())
             else:
-                yaml.dump(file, f)
+                f.write(file.decode("utf-8") if isinstance(file, bytes) else yaml.dump(dict(file), sort_keys=False))
     print('Successfully write file: "{0}"'.format(cfg["Analysis"]["fe_filename"]))
 
 

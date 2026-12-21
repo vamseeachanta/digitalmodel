@@ -27,6 +27,8 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts/ci/detect_touched_domain
         ("tests/process_piping/test_pressure.py", {"asset-integrity"}),
         ("src/digitalmodel/infrastructure/utils/pipe_friction.py", {"asset-integrity", "field-development"}),
         ("docs/registry/module-routing.yaml", {"asset-integrity", "contracts", "workflows", "subsea"}),
+        ("docs/registry/workflows.yaml", {"asset-integrity", "capabilities", "contracts", "workflows", "subsea"}),
+        ("docs/registry/workflows/example.yaml", {"asset-integrity", "capabilities", "contracts", "workflows", "subsea"}),
         ("docs/maps/example.md", {"contracts"}),
         ("docs/api/hydro/short-horizon-motion-forecast.html", {"capabilities"}),
         ("src/digitalmodel/solvers/orcaflex/docs/agent-pack.md",
@@ -55,10 +57,29 @@ def load_detector_module():
     return module
 
 
+#: Record pins and routes of this checkout's HEAD, read once per module. Each
+#: read walks every committed record (5 to 9 s); the results are plain strings
+#: (PRO-133).
+_HEAD_RECORDS: dict = {}
+
+
+def head_pinned_paths(detector) -> set[str]:
+    if "paths" not in _HEAD_RECORDS:
+        _HEAD_RECORDS["paths"] = frozenset(detector.git_pinned_paths("HEAD"))
+    return set(_HEAD_RECORDS["paths"])
+
+
+def head_pinned_domains(detector, domains) -> dict[str, set[str]]:
+    key = ("domains", tuple(repr(domain) for domain in domains))
+    if key not in _HEAD_RECORDS:
+        _HEAD_RECORDS[key] = detector.git_pinned_domains("HEAD", domains)
+    return {path: set(names) for path, names in _HEAD_RECORDS[key].items()}
+
+
 @pytest.mark.parametrize(("path", "expected"), [
     ("src/digitalmodel/orcaflex/installation_analysis.py",
-     {"orcaflex", "marine-ops-other", "workflows"}),
-    ("src/digitalmodel/orcaflex/source.py", {"orcaflex"}),
+     {"orcaflex", "orcaflex-solver", "marine-ops-other", "workflows"}),
+    ("src/digitalmodel/orcaflex/source.py", {"orcaflex", "orcaflex-solver"}),
 ])
 def test_shared_skew_basis_routes(path: str, expected: set[str]) -> None:
     detector = load_detector_module()
@@ -732,7 +753,7 @@ def test_quality_gate_workflows_parse() -> None:
         Path(".github/workflows/quality-gates.yml"),
         Path(".github/workflows/quality-gates-by-domain.yml"),
     ):
-        assert yaml.safe_load(workflow.read_text())
+        assert yaml.safe_load(workflow.read_text(encoding="utf-8"))
 
 
 BOGUS_SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -874,11 +895,10 @@ def test_push_like_pr_scopes_single_domain(tmp_path: Path) -> None:
 
 
 def test_workflow_routes_push_to_touched_mode() -> None:
-    """Structural guard: the workflow routes push -> touched (--on-missing-base full),
-    and --mode full is reachable only from the schedule/dispatch (else) arm."""
+    """A develop push keeps its diff. Main and dispatch take the full branch."""
     workflow_text = Path(
         ".github/workflows/quality-gates-by-domain.yml"
-    ).read_text()
+    ).read_text(encoding="utf-8")
 
     # push routes to touched mode with the fail-safe flag
     assert 'EVENT_NAME" = "push"' in workflow_text
@@ -888,9 +908,8 @@ def test_workflow_routes_push_to_touched_mode() -> None:
     assert "github.event.before" in workflow_text
     assert "github.event.after" in workflow_text
 
-    # the --mode full arm must not be reached from the push branch: it lives in the
-    # final else (schedule + workflow_dispatch). Assert the push arm precedes full.
-    push_idx = workflow_text.index('EVENT_NAME" = "push"')
+    # Only develop pushes use the diff.
+    push_idx = workflow_text.index('EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" = "develop"')
     full_idx = workflow_text.index("--mode full")
     assert push_idx < full_idx, "push arm must precede the --mode full (else) arm"
 
@@ -955,14 +974,14 @@ def test_package_document_without_pyyaml_selects_full_matrix(tmp_path: Path) -> 
 def registry_reader_shards(root: Path, detector, pytestconfig) -> dict[str, set[str]]:
     """Resolve registry references that are covered by actual gate commands."""
     domains = detector.parse_domains(root / "tests/DOMAINS.md")
-    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text())["gates"]
+    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
     commands = [
         gate["command"]
         for gate in gates.values()
         if "pytest" in shlex.split(gate.get("command", ""))
     ]
     references = re.compile(
-        r"""docs/registry|module-routing|workflows\.yaml|['"]docs['"]\s*/\s*['"]registry['"]"""
+        r"""docs/registry|digitalmodel\.workflow_registry|module-routing|workflows\.yaml|['"]docs['"]\s*/\s*['"]registry['"]"""
     )
     readers = {}
     for path in (root / "tests").rglob("*.py"):
@@ -1001,6 +1020,7 @@ def test_registry_route_covers_gate_readers(pytestconfig) -> None:
     'ROOT / "docs/registry/extra.yaml"',
     'ROOT / "docs" / "registry" / "extra.yaml"',
     'ROOT / "workflows.yaml"',
+    "from digitalmodel.workflow_registry import load_registry",
     'ROOT / "module-routing.yaml"',
 ])
 def test_registry_reader_guard_detects_missing_shard(
@@ -1059,10 +1079,10 @@ def test_pinned_source_adds_contracts_with_old_route_calibration() -> None:
     path = "src/digitalmodel/orcaflex/mooring_design.py"
     assert {d.name for d in detector.touched_domains(
         [path], domains, pinned_paths={path}
-    )} == {"contracts", "orcaflex"}
+    )} == {"contracts", "orcaflex", "orcaflex-solver"}
     assert {d.name for d in detector.touched_domains(
         [path], domains, pinned_paths=set()
-    )} == {"orcaflex"}
+    )} == {"orcaflex", "orcaflex-solver"}
 
 
 def test_unpinned_source_keeps_own_shard() -> None:
@@ -1072,23 +1092,23 @@ def test_unpinned_source_keeps_own_shard() -> None:
         ["src/digitalmodel/orcaflex/other.py"], domains,
         pinned_paths={"src/digitalmodel/orcaflex/mooring_design.py"},
     )
-    assert {d.name for d in selected} == {"orcaflex"}
+    assert {d.name for d in selected} == {"orcaflex", "orcaflex-solver"}
 
 
 def test_replay_pr_2481_changed_paths() -> None:
     """Replay the committed 15-path diff with and without record routing."""
     detector = load_detector_module()
     domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
-    paths = json.loads((Path(__file__).parent / "fixtures/pr_2481_changed_paths.json").read_text())
+    paths = json.loads((Path(__file__).parent / "fixtures/pr_2481_changed_paths.json").read_text(encoding="utf-8"))
     assert len(paths) == 15
     # The legacy-evidence manifest pins mooring_design_fowt.py and has no test reader, so every shard runs.
     assert {d.name for d in detector.touched_domains(
-        paths, domains, pinned_paths=detector.git_pinned_paths("HEAD"),
-        pinned_domains=detector.git_pinned_domains("HEAD", domains),
+        paths, domains, pinned_paths=head_pinned_paths(detector),
+        pinned_domains=head_pinned_domains(detector, domains),
     )} == {domain.name for domain in domains}
     assert {d.name for d in detector.touched_domains(
         paths, domains, pinned_paths=set(),
-    )} == {"orcaflex", "workflows"}
+    )} == {"orcaflex", "orcaflex-solver", "workflows"}
 
 
 def test_domain_record_document_selects_contracts() -> None:
@@ -1261,15 +1281,15 @@ def test_real_manifest_pins_exist_and_select_contracts(monkeypatch: pytest.Monke
     for path in tracked:
         if Path(path).name.lower() in {"manifest.json", "basis.json"} or path.lower().endswith(".manifest.json"):
             pins = detector.extract_manifest_pins(
-                json.loads((root / path).read_text()), path, tracked,
+                json.loads((root / path).read_text(encoding="utf-8")), path, tracked,
             )
             working_pins.update(pins)
             if pins:
                 records[path] = pins
     assert working_pins
-    assert working_pins == detector.git_pinned_paths("HEAD")
+    assert working_pins == head_pinned_paths(detector)
     domains = detector.parse_domains(root / "tests/DOMAINS.md")
-    routes = detector.git_pinned_domains("HEAD", domains)
+    routes = head_pinned_domains(detector, domains)
     all_names = {d.name for d in domains}
     readers = {
         path: detector.git_file_text("HEAD", path) for path in tracked
@@ -1374,7 +1394,7 @@ def test_pinned_input_routes_to_reader_shard(
 def test_reliability_input_selects_structural() -> None:
     detector = load_detector_module()
     domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
-    routes = detector.git_pinned_domains("HEAD", domains)
+    routes = head_pinned_domains(detector, domains)
     path = "docs/domains/asset-integrity/reliability-benchmark/criteria.json"
     assert {"contracts", "structural"} <= {d.name for d in detector.touched_domains(
         [path], domains, pinned_domains=routes,
@@ -1531,7 +1551,7 @@ def test_bha_database_owned_and_executed_by_subsea(pytestconfig):
     assert "subsea" in {domain.name for domain in selected}
     subsea = next(domain for domain in domains if domain.name == "subsea")
     assert "tests/bha_database/" in subsea.roots
-    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text())["gates"]
+    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
     target = "tests/bha_database/"
     assert pytest_selects_target(
         pytestconfig, gates["tests-subsea"]["command"], target,
@@ -1564,6 +1584,24 @@ def test_riser_inventory_inputs_select_subsea(path: str) -> None:
     domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
     selected = {d.name for d in detector.touched_domains([path], domains)}
     assert "subsea" in selected
+
+
+
+@pytest.mark.parametrize("directory", [
+    "line_pipe", "flexible_pipe", "riser_database/structure_properties",
+    "soil_stiffness", "riser_buoyancy", "riser_coatings", "riser_joints",
+    "riser_tensioners",
+])
+@pytest.mark.parametrize("filename", ["data.json", "schema.json", "sources.yml"])
+def test_engineering_catalogues_select_loader_and_inventory_domains(directory, filename):
+    detector = load_detector_module()
+    domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
+    selected = {
+        domain.name for domain in detector.touched_domains(
+            [f"data/{directory}/{filename}"], domains
+        )
+    }
+    assert selected == {"infrastructure-core", "subsea"}
 
 
 def test_riser_inventory_database_paths_are_all_routed() -> None:
@@ -1703,7 +1741,7 @@ def test_workflow_pull_request_arm_diffs_from_the_merge_base() -> None:
     A push compares before and after on one line of history and keeps the default."""
     text = Path(".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8")
     start = text.index('if [ "$EVENT_NAME" = "pull_request" ]; then')
-    push = text.index('elif [ "$EVENT_NAME" = "push" ]; then')
+    push = text.index('elif [ "$EVENT_NAME" = "push" ]')
     end = text.index("has_domains=", push)
     assert "--diff-from merge-base" in text[start:push]
     assert "--diff-from" not in text[push:end]
@@ -1773,3 +1811,191 @@ def test_merge_base_diff_still_excludes_base_only_changes_with_records(tmp_path:
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.split() == ["citations"]
+
+
+# Issue #703: OrcaFlex-family source and package-data routing.
+
+REAL_DOMAINS_FILE = SCRIPT.parents[2] / "tests/DOMAINS.md"
+
+
+def real_selection(detector, path: str) -> set[str]:
+    domains = detector.parse_domains(REAL_DOMAINS_FILE)
+    return {
+        domain.name for domain in detector.touched_domains(
+            [path], domains, src_routes=detector.load_src_routes()
+        )
+    }
+
+
+@pytest.mark.parametrize(("path", "expected"), [
+    ("src/digitalmodel/orcaflex/source.py", {"orcaflex", "orcaflex-solver"}),
+    ("src/digitalmodel/workflows/agents/orcaflex/cli.py", {"workflows", "orcaflex"}),
+])
+def test_orcaflex_family_source_selects_scoped_shards(path: str, expected: set[str]) -> None:
+    assert real_selection(load_detector_module(), path) == expected
+
+
+def test_solver_orcaflex_source_keeps_its_measured_route() -> None:
+    detector = load_detector_module()
+    domains = detector.parse_domains(REAL_DOMAINS_FILE)
+    known = {domain.name for domain in domains}
+    path = "src/digitalmodel/solvers/orcaflex/core.py"
+    selected = real_selection(detector, path)
+    assert selected == detector.src_route_names(path, detector.load_src_routes(), known)
+    assert "orcaflex-solver" in selected
+    assert len(selected) < len(domains)
+
+
+@pytest.mark.parametrize(("item", "expected"), [
+    ("orcaflex/data/*.yml", "src/digitalmodel/orcaflex/data/"),
+    ("./orcaflex/data/*.yml", "src/digitalmodel/orcaflex/data/"),
+    ("solvers/orcaflex/reporting/templates/*.j2",
+     "src/digitalmodel/solvers/orcaflex/reporting/templates/"),
+    ("orcaflex/../subsea/*.yml", "src/digitalmodel/subsea/"),
+    ("py.typed", "src/digitalmodel/py.typed"),
+    ("*.yml", None),
+    ("**/*.json", None),
+    ("../x/*.yml", None),
+    ("/abs/*.yml", None),
+    ("orcaflex\\data\\*.yml", None),
+    ("", None),
+])
+def test_package_data_source_path(item: str, expected: str | None) -> None:
+    assert load_detector_module().package_data_source_path(item) == expected
+
+
+SYNTHETIC_KNOWN = frozenset({"orcaflex", "orcaflex-solver", "subsea", "workflows"})
+
+
+@pytest.mark.parametrize(("item", "routes", "expected"), [
+    ("solvers/orcaflex/reporting/templates/*.j2",
+     {"src/digitalmodel/solvers/orcaflex/": ("orcaflex-solver", "subsea")},
+     {"orcaflex-solver", "subsea"}),
+    # The workflows/ row contains the folder; the agents/orcaflex/ row below it
+    # is unioned because the recursive glob reaches its files.
+    ("workflows/**/*.yml", {}, {"workflows", "orcaflex"}),
+    # Fail closed: no row and no measured route, a measured shard the domains
+    # file lacks, and an unrouted unit below the folder.
+    ("new_domain/data/*.yml", {}, None),
+    ("solvers/orcaflex/*.j2",
+     {"src/digitalmodel/solvers/orcaflex/": ("orcaflex-solver", "unknown-shard")},
+     None),
+    ("solvers/*.yml",
+     {"src/digitalmodel/solvers/": ("orcaflex-solver",),
+      "src/digitalmodel/solvers/orcaflex/": None},
+     None),
+    # The measured routes of every unit below the folder are unioned.
+    ("solvers/*.yml",
+     {"src/digitalmodel/solvers/": ("orcaflex-solver",),
+      "src/digitalmodel/solvers/orcaflex/": ("subsea",)},
+     {"orcaflex-solver", "subsea"}),
+])
+def test_package_data_item_names(item, routes, expected) -> None:
+    detector = load_detector_module()
+    assert detector.package_data_item_names(item, routes, SYNTHETIC_KNOWN) == expected
+
+
+def test_package_data_descendant_row_unions_with_measured_route(monkeypatch) -> None:
+    """A row below the folder never decides the folder's other files."""
+    detector = load_detector_module()
+    monkeypatch.setattr(detector, "DOMAIN_PATHS", (
+        ("src/digitalmodel/pkg/sub/file.json", ("workflows",)),
+    ))
+    routes = {"src/digitalmodel/pkg/": ("subsea",)}
+    assert detector.package_data_item_names(
+        "pkg/sub/*.json", routes, SYNTHETIC_KNOWN
+    ) == {"subsea", "workflows"}
+    assert detector.package_data_item_names("pkg/sub/*.json", {}, SYNTHETIC_KNOWN) is None
+
+
+def test_real_orcaflex_template_package_data_matches_source_route() -> None:
+    detector = load_detector_module()
+    domains = detector.parse_domains(REAL_DOMAINS_FILE)
+    known = {domain.name for domain in domains}
+    selected = detector.package_data_item_names(
+        "solvers/orcaflex/reporting/templates/*.j2", detector.load_src_routes(), known
+    )
+    assert selected == real_selection(detector, "src/digitalmodel/solvers/orcaflex/core.py")
+    assert len(selected) < len(domains)
+
+
+ORCAFLEX_FAMILY_DOMAINS = """\
+# Test Domains
+
+| Domain | Test roots | Purpose/deps/notes |
+| --- | --- | --- |
+| orcaflex | `tests/orcaflex/` | OrcaFlex tests. |
+| orcaflex-solver | `tests/solvers/orcaflex/` | OrcaFlex solver tests. |
+| structural | `tests/structural/` | Structural tests. |
+| workflows | `tests/workflows/`, `tests/scripts/` | Workflow tests. |
+"""
+ORCAFLEX_FAMILY_FULL = ["orcaflex", "orcaflex-solver", "structural", "workflows"]
+BASE_PACKAGE_DATA = """\
+[tool.setuptools.package-data]
+digitalmodel = ["subsea/cross_sections/fixtures/*.yml"]
+"""
+
+
+@pytest.mark.parametrize(("head_text", "expected"), [
+    ('[tool.setuptools.package-data]\n'
+     'digitalmodel = ["orcaflex/data/*.yml", "subsea/cross_sections/fixtures/*.yml"]\n',
+     ["orcaflex", "orcaflex-solver"]),
+    (BASE_PACKAGE_DATA + "# comment only\n", ORCAFLEX_FAMILY_FULL),
+    (BASE_PACKAGE_DATA + 'other = ["x/*.yml"]\n', ORCAFLEX_FAMILY_FULL),
+    (BASE_PACKAGE_DATA + "[[[\n", ORCAFLEX_FAMILY_FULL),
+    # The measured subsea route names shards this domains file does not have.
+    ('[tool.setuptools.package-data]\n'
+     'digitalmodel = ["orcaflex/../subsea/*.yml", "subsea/cross_sections/fixtures/*.yml"]\n',
+     ORCAFLEX_FAMILY_FULL),
+    ('[project]\ndependencies = ["x"]\n\n' + BASE_PACKAGE_DATA, ORCAFLEX_FAMILY_FULL),
+], ids=["orcaflex-data", "comment-only", "other-key", "invalid-toml",
+        "normalized-subsea", "dependency"])
+def test_pyproject_package_data_routing_fails_closed(
+    tmp_path: Path, head_text: str, expected: list[str]
+) -> None:
+    domains_file = tmp_path / "DOMAINS.md"
+    domains_file.write_text(ORCAFLEX_FAMILY_DOMAINS)
+    init_repo(tmp_path)
+    config = tmp_path / "pyproject.toml"
+    config.write_text(BASE_PACKAGE_DATA)
+    base = commit_all(tmp_path, "base")
+    config.write_text(head_text)
+    head = commit_all(tmp_path, "head")
+
+    result = run_detector(
+        tmp_path, domains_file, "--mode", "touched", "--base", base,
+        "--head", head, "--output-format", "list",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == expected
+
+
+def test_pyproject_added_at_head_selects_full_matrix(tmp_path: Path) -> None:
+    domains_file = tmp_path / "DOMAINS.md"
+    domains_file.write_text(ORCAFLEX_FAMILY_DOMAINS)
+    init_repo(tmp_path)
+    (tmp_path / "README.md").write_text("base\n")
+    base = commit_all(tmp_path, "base")
+    (tmp_path / "pyproject.toml").write_text(BASE_PACKAGE_DATA)
+    head = commit_all(tmp_path, "head")
+
+    result = run_detector(
+        tmp_path, domains_file, "--mode", "touched", "--base", base,
+        "--head", head, "--output-format", "list",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == ORCAFLEX_FAMILY_FULL
+
+
+def test_matrix_orders_only_selected_domains_by_recorded_seconds(tmp_path):
+    detector = load_detector_module()
+    domains = [detector.Domain(name, (f"tests/{name}/",)) for name in ("new", "small", "large")]
+    owners = tmp_path / "OWNERS.toml"
+    owners.write_text('[shards.small]\ntests = ["a"]\n[shards.large]\ntests = ["b", "c"]\n'
+                      '[shards.untouched]\ntests = ["d"]\n')
+    timings = tmp_path / "times.json"
+    assert detector.longest_first(domains, owners, timings) == domains
+    timings.write_text(json.dumps({"a": 4, "b": 3, "c": 3, "d": 90}))
+    assert detector.longest_first(domains, owners, timings) == [domains[2], domains[1], domains[0]]

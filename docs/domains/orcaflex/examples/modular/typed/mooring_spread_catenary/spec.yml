@@ -1,7 +1,8 @@
 # Typed mooring example: four-leg catenary chain spread mooring of a vessel.
 #
 # The typed `mooring` section carries the legs; the `generic` section carries
-# the host vessel that the fairleads connect to (digitalmodel #3972).
+# the host vessel and its type (digitalmodel #3972). For a buoy host, set
+# fairlead.vessel to the name in generic.buoys_6d or generic.buoys_3d.
 # Leg data are illustrative input values, not a design: grade R4 76 mm
 # chain, 900 m per leg, 200 m water depth, pretension 500 kN per leg.
 # Property basis (public preliminary estimates, accessed 2026-11-12):
@@ -103,9 +104,12 @@ mooring:
       pretension: 500
 
 generic:
+  vessel_types:
+    - name: "FPSO Type"
+      length: 100                 # Illustrative vessel length (m)
   vessels:
     - name: "FPSO"
-      vessel_type: "Vessel Type1"
+      vessel_type: "FPSO Type"
       connection: "Free"
       initial_position: [0, 0, 0]
       properties:

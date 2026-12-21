@@ -28,6 +28,8 @@ from digitalmodel.cathodic_protection import dnv_rp_f106
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
 
 _MA_PER_A: float = 1000.0
 
@@ -182,7 +184,18 @@ def anode_spacing(
     -------
     AnodeSpacingResult
         Spacing, count, and current per anode.
+
+    Raises
+    ------
+    ValueError
+        If the anode output is not finite and positive, or if the minimum
+        pitch limits the count below ``ceil(demand / output)``: a spacing
+        constraint cannot make ``N * output < demand`` adequate (#4276 item 32).
     """
+    if not math.isfinite(anode_current_output_A) or anode_current_output_A <= 0:
+        raise ValueError(
+            f"anode_current_output_A must be finite and positive, got {anode_current_output_A!r}"
+        )
     if current_demand_A <= 0:
         return AnodeSpacingResult(
             anode_spacing_m=max_spacing_m,
@@ -196,6 +209,12 @@ def anode_spacing(
     # Clamp to min/max
     spacing = max(min_spacing_m, min(spacing, max_spacing_m))
     n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
+    if not within_limit(current_demand_A, n_anodes * anode_current_output_A):
+        raise ValueError(
+            f"infeasible: {n_anodes} anodes at the {min_spacing_m:g} m minimum pitch supply "
+            f"{n_anodes * anode_current_output_A:g} A, below the {current_demand_A:g} A demand "
+            f"({math.ceil(current_demand_A / anode_current_output_A)} anodes needed)"
+        )
     current_per_anode = current_demand_A / n_anodes
 
     return AnodeSpacingResult(
@@ -456,6 +475,7 @@ def soil_resistivity_correction(
     float
         Correction factor (>1 for low resistivity, <1 for high).
     """
+    _v.positive("resistivity_ohm_m", resistivity_ohm_m)
     if resistivity_ohm_m <= 0:
         return 1.0
     return float((reference_ohm_m / resistivity_ohm_m) ** 0.3)
@@ -480,17 +500,23 @@ def check_potential_criteria(
         Measured pipe-to-soil potential [V]. The legacy parameter name is
         retained; reference_electrode specifies its actual basis.
     environment : str
-        "aerobic" or "anaerobic" (SRB environments).
+        "aerobic" or "anaerobic" (SRB environments). Case and surrounding
+        whitespace are ignored; any other value raises ``ValueError``.
 
     Returns
     -------
     CriteriaResult
         Protection status including overprotection check.
     """
-    if environment.lower() == "anaerobic":
+    normalized = environment.strip().lower() if isinstance(environment, str) else None
+    if normalized == "anaerobic":
         criterion = PROTECTION_POTENTIAL_CSE_ANAEROBIC
-    else:
+    elif normalized == "aerobic":
         criterion = PROTECTION_POTENTIAL_CSE
+    else:
+        raise ValueError(
+            f"environment must be 'aerobic' or 'anaerobic', got {environment!r}"
+        )
 
     options = {"zinc_potential_she_V": zinc_potential_she_V}
     criterion = convert_potential(criterion, "CSE", reference_electrode, **options)
@@ -500,10 +526,10 @@ def check_potential_criteria(
     # Validate the measurement in the same shared conversion path.
     convert_potential(measured_potential_V_CSE, reference_electrode, reference_electrode, **options)
     # Protection: measured must be more negative than (or equal to) criterion
-    is_protected = measured_potential_V_CSE <= criterion
+    is_protected = within_limit(measured_potential_V_CSE, criterion)
 
     # Overprotection: very negative potentials risk hydrogen embrittlement
-    is_overprotected = measured_potential_V_CSE < overprotection_limit
+    is_overprotected = not within_limit(overprotection_limit, measured_potential_V_CSE)
 
     return CriteriaResult(
         reference_electrode=reference_electrode,
@@ -511,7 +537,7 @@ def check_potential_criteria(
         criterion_V=criterion,
         is_protected=is_protected,
         is_overprotected=is_overprotected,
-        environment=environment.lower(),
+        environment=normalized,
     )
 
 

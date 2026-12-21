@@ -1,7 +1,6 @@
 # Fixed Offshore Jacket CP Design — DNV-RP-B401 (`DNV_RP_B401_offshore` route)
 
-**Standard:** DNV-RP-B401 Cathodic Protection Design, 2021 edition tables (Tables 10-1 / 10-2 /
-10-4 / 10-6 as held in `b401_tables.py`, #2207)
+**Standard:** DNV-RP-B401 Cathodic Protection Design, May 2021 edition (Section 8 tables)
 **Structure type:** Fixed jacket, submerged zone, temperate seawater, 0–30 m
 **Anode type:** Aluminium stand-off anodes
 
@@ -20,8 +19,8 @@ Sec. 7 galvanic design loop for one or more zones:
 - initial, mean and final current demand per zone, I = A × i × f_c
 - anode mass M = I_mean × t_f × 8760 / (ε × u) and count N = ceil(M / m_a) (Table 10-6
   capacity, Table 10-8 utilisation)
-- anode resistance by the Dwight formula (Table 10-7) and initial and final current-output
-  checks; `governing_case` names the criterion that sets `recommended_anode_count`
+- mounting-specific anode resistance and current-output checks using fresh geometry at installation
+  and depleted geometry at end of life (May 2021 §4.9.2 and Table 8-7)
 
 The edition is selected with `design_data.edition` (`"2005"`, `"2010"`, `"2017"`, `"2021"`;
 requires #2207 or later). The result carries `standard`, `edition`, `provenance` and the
@@ -93,12 +92,12 @@ R_a = ρ / (2πL) × (ln(4L / r) − 1) = 0.30 / (2π × 1.5) × (ln(75) − 1) 
 I_anode  = 0.25 / 0.1056 = 2.367 A
 125 anodes: I_total = 125 × 2.367 = 295.9 A
    initial check: 295.9 A ≥  48.0 A  → pass   (count by initial current = 21)
-   final check:   295.9 A <  499.2 A → fail   (count by final current  = 211)
-governing_case = "final";  recommended_anode_count = max(125, 21, 211) = 211
+   final check:   Not Evaluated (depleted dimensions unavailable)
 ```
 
-The mass-based count is not adequate at end of life: the final current demand governs and
-211 anodes (42,200 kg installed) are required.
+The 125 anodes provide 295.9 A at installation against the initial demand of 48.0 A.
+The final demand is 499.2 A. Checking that demand and determining the governing count
+requires the stand-off length and equivalent radius at design utilisation.
 
 ---
 
@@ -113,17 +112,17 @@ The mass-based count is not adequate at end of life: the final current demand go
 | Final current demand I_final | 499.2 | A |
 | Total anode mass required (mass basis) | 24,820 | kg |
 | Anode count (mass basis) | 125 | — |
-| Anode resistance R_a | 0.1056 | Ω |
+| Fresh anode resistance R_a | 0.1056 | Ω |
 | Driving voltage ΔE | 0.25 | V |
-| Current output per anode | 2.367 | A |
-| Total output with 125 anodes | 295.9 | A |
-| Count by initial / final current | 21 / 211 | — |
-| Governing case | final | — |
-| Recommended anode count | 211 | — |
-| Provenance (2021 edition) | inherited-2011-unverified | — |
+| Initial output per anode | 2.367 | A |
+| Initial output with 125 anodes | 295.9 | A |
+| Count by initial / final current | 21 / Not Evaluated | — |
+| Governing case | Not Evaluated | — |
+| Recommended anode count | Not Evaluated | — |
+| Provenance (2021 edition) | verified-2021-tables | — |
 
-Citations returned: DNV-RP-B401 Table 10-1, Table 10-2, Table 10-4, Table 10-6 and Sec. 5
-(protection potential criteria).
+This example returns May 2021 Tables 8-1, 8-2, 8-4, 8-6 and 8-7 and §2.4.2
+(design protective potential).
 
 ---
 
@@ -184,11 +183,14 @@ print("Citations:", r["citations"])
 
 ## Notes
 
-1. **Final current governs.** With Category III paint in the 0–30 m band the breakdown factor
-   reaches 0.32 at 25 years, so the end-of-life demand (499.2 A) exceeds what the mass-based
-   count can deliver; `recommended_anode_count` (211) is the number to carry forward.
-2. **Provenance.** The 2017 and 2021 editions reuse the 2010/2011 table numbers
-   (`inherited-2011-unverified`); the 2005 and 2010 editions are flagged `verified-2011-tables`.
+1. **Depleted geometry.** For a stand-off anode, supply `anode.final_length_m` and
+   `anode.final_radius_m`. For flush mounting, supply `final_length_m`, `final_width_m`
+   and `final_thickness_m`, plus `final_exposed_area_m2` for a short flush anode.
+   For a bracelet, supply `final_exposed_area_m2` or the final outer radius and length
+   of the exposed cylinder. The resistance formula is selected from the final dimensions.
+2. **Incomplete checks.** With no depleted geometry, the route returns `None` for
+   final output, final count, governing case and recommended count. The mass count
+   and initial-current count remain available.
 3. **Multi-zone models:** add further entries to `structure.zones` with distinct `zone` IDs and
    `base_zone` set to `submerged`, `buried`, `splash` or `atmospheric` when one physical zone
    carries several coating categories; `depth_m` sets each zone's depth band.

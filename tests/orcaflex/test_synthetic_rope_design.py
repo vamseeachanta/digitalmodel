@@ -291,6 +291,16 @@ def test_axial_compression_fatigue_flags_million_low_tension_events_critical():
     assert verdict.citation.section.startswith("§5.6")
 
 
+def test_hmpe_low_tension_screen_below_breaking_load():
+    """Seed 08 proxy. The local event screen can flag a rope that passes raw MBL."""
+    key = "180mm_hmpe"
+    design = ofx.MooringLineDesign(segments=[{"material_key": key, "length": 300}])
+    assert design.check_mbl(0.5 * MOORING_MATERIAL_LIBRARY[key].mbl) == {key: 0.5}
+    verdict = axial_compression_fatigue_check(key, low_tension_events=5_000_000)
+    assert verdict.severity is CompressionFatigueSeverity.CRITICAL
+    assert verdict.citation.code_id == "api-rp-2sm"
+
+
 def test_qa_program_covers_manufacturing_installation_and_citations_resolve():
     spec = ManufacturerSpec(
         manufacturer="Example Rope Works",
