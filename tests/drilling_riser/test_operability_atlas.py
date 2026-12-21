@@ -182,3 +182,42 @@ def test_interpolated_verdict_is_never_operable_where_the_exact_run_fails(monkey
                 if screen.light == OPERABLE and oa.governing_utilisation(point, cfg=cfg) > 1.0:
                     unsafe.append(point)
     assert unsafe == []
+
+
+# -- fingerprint line-ending portability (#2761) -------------------------------
+
+
+def _fingerprint_fixture(tmp_path: Path, newline: str) -> tuple[Path, Path]:
+    """Disposable copy of every text input the fingerprint hashes, with ``newline``."""
+    root = tmp_path / newline.encode().hex()
+    for rel in oa.SOURCE_FILES:
+        text = (oa.REPO_ROOT / rel).read_text(encoding="utf-8")
+        dest = root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(text, encoding="utf-8", newline=newline)
+    cfg = root / "operability_configs.yml"
+    cfg.write_text(oa.CONFIG_PATH.read_text(encoding="utf-8"), encoding="utf-8", newline=newline)
+    return cfg, root
+
+
+def test_fingerprint_is_identical_for_lf_and_crlf_copies(tmp_path):
+    lf_cfg, lf_root = _fingerprint_fixture(tmp_path, "\n")
+    crlf_cfg, crlf_root = _fingerprint_fixture(tmp_path, "\r\n")
+    # the fixture really differs on disk for every hashed input
+    assert b"\r\n" not in lf_cfg.read_bytes()
+    assert b"\r\n" in crlf_cfg.read_bytes()
+    for rel in oa.SOURCE_FILES:
+        assert (lf_root / rel).read_bytes() != (crlf_root / rel).read_bytes()
+    fp_lf = oa.content_fingerprint(lf_cfg, lf_root)
+    assert fp_lf == oa.content_fingerprint(crlf_cfg, crlf_root)
+    # an LF checkout reproduces the committed provenance exactly
+    assert fp_lf == _atlas().provenance["content_fingerprint"]
+
+
+@pytest.mark.parametrize("target", ["config", *oa.SOURCE_FILES])
+def test_fingerprint_changes_when_a_hashed_input_changes(tmp_path, target):
+    cfg, root = _fingerprint_fixture(tmp_path, "\r\n")
+    before = oa.content_fingerprint(cfg, root)
+    path = cfg if target == "config" else root / target
+    path.write_bytes(path.read_bytes() + b"# changed\r\n")
+    assert oa.content_fingerprint(cfg, root) != before
