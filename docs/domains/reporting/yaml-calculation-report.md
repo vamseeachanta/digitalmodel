@@ -29,3 +29,6 @@ For a report built from Python objects, with a confidence level on each result a
 `digitalmodel.reporting.CalcReport`.
 
 Run the tests in `tests/reporting/calc_report_yaml/`.
+
+For standalone interval decisions that keep display rounding separate, see
+[result precision](result-precision.md). Existing reports keep their recorded results.
