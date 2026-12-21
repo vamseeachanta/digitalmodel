@@ -11,6 +11,8 @@ No MBR value, factor or clause is established by those pages.
 """
 
 from pathlib import Path
+import hashlib
+import json
 
 import pytest
 
@@ -61,4 +63,28 @@ def test_rp0360_metadata_distinguishes_static_shallow_water(relative):
     assert "static service in shallow water" in text
     assert "DNV-ST-0359" in text
     assert "2025-12" in text
+
+
+def test_archived_fowt_corrections_preserve_evidence():
+    """Every historical RP-0360 basis has a correction without rewriting evidence."""
+    index = json.loads((ROOT / "atlases/historical-provenance.json").read_text())
+    rows = [row for row in index["atlases"]
+            if row["workflow_id"] == "fowt-mooring"
+            and any(s["id"] == "DNV-RP-0360" for s in row["basis"]["standards"])]
+    assert len(rows) == 6
+    for row in rows:
+        correction = json.loads((ROOT / row["citation_correction"]).read_text())
+        assert correction["corrected_reference"] == {
+            "id": "DNV-RP-0360", "edition": "2016-03", "amended": "2021-10",
+            "scope": "static service in shallow water",
+        }
+        assert correction["wind_cable_scope_reference"] == {
+            "id": "DNV-ST-0359", "edition": "2025-12",
+        }
+        assert correction["verification_status"] == "to verify"
+        assert correction["historical_manifest"] == row["manifest"]
+        # Normalize checkout line endings, matching the retained publication bytes.
+        raw = (ROOT / row["manifest"]).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(raw).hexdigest() == correction["historical_manifest_sha256"]
+        assert correction["historical_manifest_sha256"] == row["artifacts"][row["manifest"]]
 

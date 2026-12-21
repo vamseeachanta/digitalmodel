@@ -18,6 +18,8 @@ citation metadata was consulted; no document content.
 
 Access record:
 
+- 2026-12-21: both publisher product pages opened directly; edition and scope metadata agree with the table. No standard text consulted.
+
 - 2026-11-05: both product pages read directly (issue #3286, closed PR #3877).
 - 2026-12-19: the same two URLs re-checked. A direct request from the
   working environment was refused by its network policy (`www.dnv.com` not
@@ -53,18 +55,19 @@ page does not satisfy the dependency and needs the same ST-0359 page before
 it can run the wind-cable workflow. An unconfigured installation keeps the
 warning and empty-sidecar behaviour.
 
-## Records not changed
+## Historical citation corrections
 
-- `src/digitalmodel/orcaflex/mooring_design.py` keeps its docstring reference
-  to RP-0360: the mooring screening run record pins that file's digest.
-  The docstring is to be corrected when that record is next re-pinned.
-- Archived FOWT atlas manifests (`0af02c3aaf14`, `15372d97a52f`,
-  `1f1871cd817d`, `5cbbbbbc0caa`, `7ac02c8bc7f0`, `b4046a89d219`) and their
-  entries in `atlases/historical-provenance.json` keep the original
-  `DNV-RP-0360` edition labels. They are hashed publication evidence;
-  editing them would break their recorded digests without changing a
-  result. Whether to add a correction note beside those records is an open
-  owner decision on #3286.
+The six archived RP-0360 FOWT manifests retain their original bytes and
+basis fields as hashed historical evidence. Each has a neighboring
+`citation-correction.json` with the corrected RP-0360 edition and static
+scope, the ST-0359 wind-cable reference, and an explicit `to verify` status.
+Each corresponding entry in `atlases/historical-provenance.json` links that
+sidecar. Raw manifest readers still see historical labels; consult the
+sidecar for corrected citation metadata. No automatic overlay is applied.
+The frozen `mooring_design.py` docstring still names RP-0360. Its companion
+module emits ST-0359 (2025-12); the docstring correction remains to verify
+when the screening record can be regenerated and its source digest re-pinned.
+The local regeneration attempt was blocked by unavailable `matplotlib`.
 
 ## What is not established
 
@@ -72,3 +75,8 @@ Dynamic service applicability, an MBR clause, fatigue criteria, design
 factors and standards compliance remain open. They require a separately
 verified engineering basis beyond the public product pages. The geometric
 screen and its caller-supplied limit provide no such qualification.
+
+Verification status: **to verify** against a held edition. Neither edition
+was consulted; clause titles, dynamic applicability, MBR criteria and factors
+are not established. `Scope (public product page)` labels publisher metadata,
+not a verified standard clause title.

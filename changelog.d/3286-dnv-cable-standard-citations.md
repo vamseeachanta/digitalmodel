@@ -5,3 +5,6 @@
   in shallow water. The FOWT atlas is regenerated with the corrected
   standard (grid values unchanged) and the in-repo standards wiki gains the
   `dnv-st-0359.md` resolver page. The MBR limit remains a caller input.
+  Archived FOWT manifests now have linked citation-correction sidecars;
+  held-edition checks are marked to verify. The frozen mooring docstring
+  correction remains pending regeneration of its pinned screening record.
