@@ -614,12 +614,15 @@ def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, mon
     package = tmp_path / "src/digitalmodel/subsea"
     package.mkdir(parents=True)
     for filename, code in {
-        "__init__.py": "", "joint.py": "LENGTH = 2", "other.py": "HEIGHT = 3",
+        "__init__.py": "", "joint.py": "LENGTH = 2",
+        "other.py": "HEIGHT = 3\ndef width():\n    from .unread import WIDTH\n    return WIDTH",
         "adapter.py": "from .joint import LENGTH", "unread.py": "WIDTH = 4",
+        "bridge.py": "def length():\n    from .adapter import LENGTH\n    return LENGTH",
     }.items():
         (package / filename).write_text(code)
     files = {
         "tests/subsea/test_joint.py": "from digitalmodel.subsea.joint import LENGTH",
+        "tests/subsea/test_bridge.py": "from digitalmodel.subsea.bridge import length",
         "tests/subsea/test_other.py": "from digitalmodel.subsea.other import HEIGHT",
         "tests/marine/test_adapter.py": "from digitalmodel.subsea import adapter",
         "tests/subsea/test_indirect.py": "from tests.helpers import LENGTH",
@@ -648,6 +651,7 @@ def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, mon
         "tests/audit/test_paths.py",
         "tests/marine/local/test_fixture.py",
         "tests/marine/test_adapter.py",
+        "tests/subsea/test_bridge.py",
         "tests/subsea/test_indirect.py",
         "tests/subsea/test_joint.py",
     ]
@@ -658,6 +662,31 @@ def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, mon
     for changed in ([joint, other], [unknown], [init], [unread]):
         assert fast_gate.select(changed, owners, [], tmp_path, pr=True)["selected"] == sorted(files)
     assert fast_gate.select([joint], owners, [], tmp_path)["selected"] == sorted(files)
+
+
+def test_pr_keeps_function_local_readers_alongside_direct_readers(tmp_path, monkeypatch):
+    package = tmp_path / "src/digitalmodel/subsea"
+    package.mkdir(parents=True)
+    joint = package / "joint.py"
+    joint.write_text("VALUE = 2\n")
+    (package / "adapter.py").write_text(
+        "def value():\n    from .joint import VALUE\n    return VALUE\n"
+    )
+    tests = tmp_path / "tests/subsea"
+    tests.mkdir(parents=True)
+    (tests / "test_joint.py").write_text(
+        "from digitalmodel.subsea.joint import VALUE\n\ndef test_joint():\n    assert VALUE == 2\n"
+    )
+    (tests / "test_adapter.py").write_text(
+        "from digitalmodel.subsea.adapter import value\n\ndef test_adapter():\n    assert value() == 2\n"
+    )
+    files = ["tests/subsea/test_adapter.py", "tests/subsea/test_joint.py"]
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: {"subsea": (files, ["test"])})
+
+    joint.write_text("VALUE = 3\n")
+    changed = [joint.relative_to(tmp_path).as_posix()]
+    owners, _ = fast_gate.read_owners(tmp_path, changed)
+    assert fast_gate.select(changed, owners, [], tmp_path, pr=True)["selected"] == files
 
 
 def test_longest_groups_and_files_start_first_without_splitting_nodes():
