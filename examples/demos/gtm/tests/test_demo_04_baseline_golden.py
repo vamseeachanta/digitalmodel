@@ -338,52 +338,6 @@ def test_sheet_reference_stays_out_of_sweep():
 # ---------------------------------------------------------------------------
 
 
-def test_db30_installed_tension_matches_november_2013_sheet():
-    """Offshore, November 2013 pipelay survey, row 22 (Derrick Barge 30)."""
-    config = load_demo04_config(_BASELINE_CONFIG_PATH)
-    catalog = json.loads(config.vessels_path.read_text(encoding="utf-8"))
-    barge = catalog["_sheet_references"]["PLV-002"]
-    fleet_path = _GTM_DIR.parents[2] / "assets/data/vessel_specs_pipelay.json"
-    fleet = json.loads(fleet_path.read_text(encoding="utf-8"))
-    db30 = next(row for row in fleet if row["vessel_name"] == "DB30")
-    assert barge["name"] == db30["vessel_name"]
-    assert barge["operator"] == db30["owner"] == "McDermott"
-    assert barge["source"]["url"] == db30["field_sources"]["tensioner_capacity_tonnes"]
-    assert barge["source"]["date"] == "2013-11"
-    assert barge["source"]["row"] == 22
-
-    system = barge["pipelay_system"]
-    assert system["method"] == "S-lay"
-    # Total for both installed units. 550 kip × 0.45359237 tf/kip = 249.4758035 tf.
-    assert system["tensioner"]["installed_count"] == 2
-    assert system["tensioner"]["capacity_te"] == db30["tensioner_capacity_tonnes"] == 249.5
-
-    # Sheet dimensions in feet and pipe diameters in inches.
-    assert barge["general"]["loa_m"] == pytest.approx(420 * 0.3048)
-    assert barge["general"]["beam_m"] == pytest.approx(158 * 0.3048)
-    pipe = system["pipe_capacity"]
-    assert pipe["min_diameter_in"] == 4
-    assert pipe["max_diameter_in"] == db30["max_pipe_diameter_inches"] == 60
-    assert pipe["min_diameter_m"] == pytest.approx(4 * 0.0254)
-    assert pipe["max_diameter_m"] == pytest.approx(60 * 0.0254)
-    assert system["water_depth_range"]["min_m"] == db30["water_depth_min_m"] == 6.096
-    # The sheet gives a case-specific maximum. Experience does not set a limit.
-    assert system["water_depth_range"]["max_m"] is None
-    assert system["stinger"]["length_m"] is None
-    assert system["stinger"]["adjustable_angle_range_deg"] is None
-    assert system["typical_lay_rate"]["min_km_per_day"] is None
-    assert system["typical_lay_rate"]["max_km_per_day"] is None
-    assert barge["general"]["displacement_te"] is None
-
-
-def test_sheet_reference_stays_out_of_sweep():
-    config = load_demo04_config(_BASELINE_CONFIG_PATH)
-    vessels = demo.load_vessels(config=config)
-    assert {v["id"] for v in vessels} == set(config.vessels)
-    barge = next(v for v in vessels if v["id"] == "PLV-002")
-    assert demo.extract_vessel_params(barge)["tensioner_capacity_te"] == 250
-
-
 def test_loader_round_trips_baseline_axes():
     """The baseline yaml resolves to today's exact axes."""
     config = load_demo04_config(_BASELINE_CONFIG_PATH)
