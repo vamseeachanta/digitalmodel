@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 396 230" role="img">
+<title>Torque case · shear magnitude (MPa)</title>
+<rect width="396" height="230" fill="white"/>
+<g font-family="Arial, sans-serif" font-size="13" fill="#344863">
+<text x="46" y="15" font-weight="bold">Torque case · shear magnitude (MPa)</text>
+<path d="M46 177.00h250" stroke="#d4deea"/>
+<text x="36" y="181.00" text-anchor="end">5</text>
+<path d="M46 140.50h250" stroke="#d4deea"/>
+<text x="36" y="144.50" text-anchor="end">5.4</text>
+<path d="M46 104.00h250" stroke="#d4deea"/>
+<text x="36" y="108.00" text-anchor="end">5.8</text>
+<path d="M46 67.50h250" stroke="#d4deea"/>
+<text x="36" y="71.50" text-anchor="end">6.2</text>
+<path d="M46 31.00h250" stroke="#d4deea"/>
+<text x="36" y="35.00" text-anchor="end">6.6</text>
+<text x="46.00" y="198" text-anchor="middle">2.5</text>
+<text x="129.33" y="198" text-anchor="middle">1.25</text>
+<text x="212.67" y="198" text-anchor="middle">0.625</text>
+<text x="296.00" y="198" text-anchor="middle">0.3125</text>
+<text x="171" y="220" text-anchor="middle">Corner spacing h (mm)</text>
+<g fill="#344863">
+<polyline points="46.00,52.33 129.33,52.33 212.67,52.33 296.00,52.33" fill="none" stroke="#344863" stroke-width="2.5" stroke-dasharray="5 4"/>
+<text x="46" y="46.33" font-weight="bold">Nominal</text></g>
+<g fill="#007568">
+<polyline points="46.00,90.40 129.33,75.71 212.67,66.50 296.00,60.56" fill="none" stroke="#007568" stroke-width="2.5"/>
+<circle cx="46.00" cy="90.40" r="3.8"/>
+<circle cx="129.33" cy="75.71" r="3.8"/>
+<circle cx="212.67" cy="66.50" r="3.8"/>
+<circle cx="296.00" cy="60.56" r="3.8"/>
+<text x="306" y="64.56" font-weight="bold">Ring</text></g>
+<g fill="#225b9c">
+<polyline points="46.00,156.01 129.33,139.95 212.67,129.82 296.00,123.44" fill="none" stroke="#225b9c" stroke-width="2.5"/>
+<circle cx="46.00" cy="156.01" r="3.8"/>
+<circle cx="129.33" cy="139.95" r="3.8"/>
+<circle cx="212.67" cy="129.82" r="3.8"/>
+<circle cx="296.00" cy="123.44" r="3.8"/>
+<text x="306" y="127.44" font-weight="bold">Local</text></g>
+</g>
+</svg>

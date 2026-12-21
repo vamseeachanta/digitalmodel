@@ -1,5 +1,7 @@
 # Radial nozzle on a closed cylinder
 
+[Calculation report and appendix](calculix-nozzle-report.html) · [Figure generator](../../../examples/calculix/nozzle_figures.py)
+
 **The sharp edge is singular in this elastic model.** At 2 MPa pressure
 the maximum edge stress rises from 146.677 to 278.531 MPa as the local
 spacing falls from 2.5000 to 0.3125 mm. On the junction line the membrane

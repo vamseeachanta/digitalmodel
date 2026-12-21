@@ -1,0 +1,1 @@
+- The CalculiX radial nozzle report (#4703) distinguishes the governing elastic check from the singular corner and traces the torsional shear difference to the local sample and ring stress recovery.
