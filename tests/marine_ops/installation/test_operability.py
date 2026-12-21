@@ -4,12 +4,18 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from digitalmodel.marine_ops.installation.go_no_go import (
+    CriterionState,
+    DecisionState,
+    evaluate_go_no_go,
+)
 from digitalmodel.marine_ops.installation.operability import (
     compute_operability,
     hs_limit_for_criterion,
     weather_window_operability,
 )
 from digitalmodel.marine_ops.installation.models import (
+    CraneCurve,
     InstallationCriteria,
     OperabilityResult,
 )
@@ -78,6 +84,46 @@ class TestComputeOperability:
 
 class TestWeatherWindowOperability:
     """Operability percentage from scatter diagram."""
+
+    def test_weighted_availability_at_wave_limit(self, wave_limit_case):
+        envelope, hs_m, tp_s, counts = wave_limit_case
+        # At 6 s, two observations at 1 m count and one at 1.5 m exceeds the limit.
+        # At 8 s, one at 2 m counts. By hand, (2 + 1) / 4 = 75%.
+        assert counts.sum() == 4
+        assert weather_window_operability(envelope, hs_m, tp_s, counts) == 75.0
+
+    @pytest.mark.parametrize(
+        "radius_m, expected_state, expected_failures",
+        [
+            (10.0, DecisionState.MARGINAL, []),
+            (20.0, DecisionState.NO_GO, ["Crane dynamic capacity utilisation (SZ)"]),
+        ],
+    )
+    def test_crane_overload_vetoes_lift_at_wave_limit(
+        self, wave_limit_case, radius_m, expected_state, expected_failures
+    ):
+        envelope, hs_m, _, _ = wave_limit_case
+        # At the 6 s wave limit the weather gives a warning. The dynamic load
+        # of 40 × 1.6 = 64 t exceeds only the 20 m rating from test_models.py.
+        curve = CraneCurve(
+            radii_m=np.array([10.0, 20.0]),
+            capacities_te=np.array([100.0, 60.0]),
+            max_hook_load_te=100.0,
+        )
+        decision = evaluate_go_no_go(
+            "Synthetic lift",
+            {"weight_check": {"grand_total_kg": 40_000.0}},
+            conditions={"hs_m": hs_m[0]},
+            splash_zone_hs_limit_m=envelope.tp_limits_s[0],
+            sz_crane_swl_te=curve.capacity_at_radius(radius_m),
+            dz_crane_swl_te=100.0,
+            dynamic_factor=1.6,
+            daf_min=1.6,
+            sling_mbl_te=400.0,
+        )
+        assert decision.overall_state is expected_state
+        failures = [c.name for c in decision.criteria if c.state is CriterionState.FAIL]
+        assert failures == expected_failures
 
     def test_all_operable_gives_100(self, vessel, structure, tp_range, scatter_diagram):
         hs, tp, counts = scatter_diagram
