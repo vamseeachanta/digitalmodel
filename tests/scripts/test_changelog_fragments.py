@@ -42,7 +42,7 @@ def repo(tmp_path: Path, fragments: dict[str, str], changelog: str = CHANGELOG) 
     (tmp_path / "changelog.d").mkdir()
     (tmp_path / "changelog.d" / "README.md").write_text("# not a fragment\n")
     for name, text in fragments.items():
-        (tmp_path / "changelog.d" / name).write_text(text, encoding="utf-8")
+        (tmp_path / "changelog.d" / name).write_text(text, encoding="utf-8", newline="")
     (tmp_path / "CHANGELOG.md").write_text(changelog, encoding="utf-8")
     return tmp_path
 
@@ -65,7 +65,7 @@ def test_fold_into_unreleased_sorts_by_name_and_deletes_the_fragments(tmp_path: 
     result = run(root, "fold")
     assert result.returncode == 0, result.stderr
     assert "folded 2 fragment(s)" in result.stdout
-    text = (root / "CHANGELOG.md").read_text()
+    text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     assert text == CHANGELOG.replace(
         "## [Unreleased]\n\n- old",
         "## [Unreleased]\n\n- a (#5100): first,\n  over two lines.\n\n- b (#5200): second.\n\n- old")
@@ -75,7 +75,7 @@ def test_fold_into_unreleased_sorts_by_name_and_deletes_the_fragments(tmp_path: 
 def test_fold_with_a_version_moves_every_unreleased_entry(tmp_path: Path) -> None:
     root = repo(tmp_path, {"5100-a.md": "- a (#5100): first.\n"})
     assert run(root, "fold", "--version", "2.2.0", "--date", "2027-01-15").returncode == 0
-    text = (root / "CHANGELOG.md").read_text()
+    text = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "## [Unreleased]\n\n## [2.2.0] - 2027-01-15\n\n- a (#5100): first.\n\n- old (#1)" in text
     assert text.index("### Fixed") < text.index("## [2.1.0]")
     assert run(root, "fold", "--version", "2.2.0").returncode == 1, "a version is released once"
@@ -84,27 +84,27 @@ def test_fold_with_a_version_moves_every_unreleased_entry(tmp_path: Path) -> Non
 def test_an_empty_release_says_so(tmp_path: Path) -> None:
     root = repo(tmp_path, {}, CHANGELOG.replace("- old (#1): an entry already in the file.\n\n### Fixed\n- a fix.\n\n", ""))
     assert run(root, "fold", "--version", "2.2.0", "--date", "2027-01-15").returncode == 0
-    assert "## [2.2.0] - 2027-01-15\n\n- No notable changes.\n\n## [2.1.0]" in (root / "CHANGELOG.md").read_text()
+    assert "## [2.2.0] - 2027-01-15\n\n- No notable changes.\n\n## [2.1.0]" in (root / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
 def test_no_fragments_leaves_the_changelog_unchanged(tmp_path: Path) -> None:
     root = repo(tmp_path, {})
     assert run(root, "fold").returncode == 0
-    assert (root / "CHANGELOG.md").read_text() == CHANGELOG
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == CHANGELOG
 
 
 def test_dry_run_changes_nothing(tmp_path: Path) -> None:
     root = repo(tmp_path, {"5100-a.md": "- a (#5100): first.\n"})
     result = run(root, "fold", "--dry-run")
     assert result.returncode == 0 and "- a (#5100): first." in result.stdout
-    assert (root / "CHANGELOG.md").read_text() == CHANGELOG
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == CHANGELOG
     assert (root / "changelog.d" / "5100-a.md").exists()
 
 
 def test_windows_line_endings_are_normalised(tmp_path: Path) -> None:
     root = repo(tmp_path, {"5100-a.md": "- a (#5100): first,\r\n  second line.\r\n"})
     assert run(root, "fold").returncode == 0
-    assert "- a (#5100): first,\n  second line.\n\n- old" in (root / "CHANGELOG.md").read_text()
+    assert "- a (#5100): first,\n  second line.\n\n- old" in (root / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize(("name", "text", "message"), [
@@ -121,7 +121,7 @@ def test_bad_fragments_are_refused_and_nothing_changes(tmp_path: Path, name: str
     for command in ("check", "fold"):
         result = run(root, command)
         assert result.returncode == 1 and message in result.stderr, (command, result.stderr)
-    assert (root / "CHANGELOG.md").read_text() == CHANGELOG
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == CHANGELOG
     assert (root / "changelog.d" / "5000-good.md").exists()
 
 
@@ -149,7 +149,7 @@ def test_missing_unreleased_heading_is_refused(tmp_path: Path) -> None:
 def test_bad_version_or_date_is_refused(tmp_path: Path, args: tuple[str, ...]) -> None:
     root = repo(tmp_path, {"5100-a.md": "- a\n"})
     assert run(root, "fold", *args).returncode == 1
-    assert (root / "CHANGELOG.md").read_text() == CHANGELOG
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == CHANGELOG
 
 
 def test_check_counts_valid_fragments(tmp_path: Path) -> None:
@@ -177,4 +177,4 @@ def test_two_branches_adding_fragments_merge_without_conflict(tmp_path: Path) ->
     for branch in ("one", "two"):
         git("-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "-q", "--no-edit", branch)
     assert run(tmp_path, "fold").returncode == 0
-    assert "## [Unreleased]\n\n- one\n\n- two\n\n- old" in (tmp_path / "CHANGELOG.md").read_text()
+    assert "## [Unreleased]\n\n- one\n\n- two\n\n- old" in (tmp_path / "CHANGELOG.md").read_text(encoding="utf-8")

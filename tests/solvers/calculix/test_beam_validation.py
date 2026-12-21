@@ -15,7 +15,7 @@ from digitalmodel.solvers.calculix.inp_writer import INPWriter
 
 
 def writer_for(elements):
-    writer = INPWriter(np.zeros((8, 3)), elements)
+    writer = INPWriter(np.zeros((8, 3)), elements, ignored_element_types=("Triangle 3",))
     writer.add_material("MAT", 1000., .3)
     writer.add_node_set("FIX", [0])
     # Pending BCs/loads would mutate writer state if serialization were reached.

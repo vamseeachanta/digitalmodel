@@ -1,0 +1,18 @@
+order: 115
+id: esp-pump-hydraulics
+basename: esp_pump_hydraulics
+title: ESP hydraulics — total dynamic head, stage count and motor sizing
+input: examples/workflows/esp-pump-hydraulics/input.yml
+outputs:
+  - examples/workflows/esp-pump-hydraulics/results/input.yml
+  - examples/workflows/esp-pump-hydraulics/results/esp_pump_hydraulics/esp_pump_hydraulics_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[esp-pump-hydraulics]
+runtime: offline
+parametric:
+  physics: utilization_threshold
+  response: governing_utilisation
+  tolerance: {metric: max_rel_error, threshold: 0.10}
+  axes:
+    - {name: flow_rate_m3_per_day, scale: linear, grid: [700, 1000, 1300, 1600, 1900]}
+    - {name: dynamic_fluid_level_m, scale: linear, grid: [1200, 1500, 1800, 2100, 2400]}
+  atlas: atlases/esp_pump_hydraulics

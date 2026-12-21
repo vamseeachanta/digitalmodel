@@ -102,6 +102,22 @@ class TestBuildInventory:
         assert "metadata" in inventory
         assert inventory["metadata"]["section_count"] >= 26
 
+    def test_usage_counts_across_files_and_documents(self, tmp_path):
+        (tmp_path / "spec.yml").write_text(
+            "generic:\n  lines:\n    - properties: {Length: 1, Name: first}\n"
+            "---\ngeneric:\n  lines:\n    - properties: {Name: second}\n",
+            encoding="utf-8",
+        )
+        nested = tmp_path / "nested"
+        nested.mkdir()
+        (nested / "spec.yaml").write_text(
+            "generic:\n  lines:\n    - properties: {Name: third}\n", encoding="utf-8"
+        )
+        assert scan_spec_library(tmp_path) == {
+            "Lines": {"spec_count": 3, "common_properties": ["Name", "Length"]}
+        }
+
+    @pytest.mark.slow
     def test_usage_stats_from_spec_files(self):
         """Usage stats should work with spec directory (may be empty)."""
         spec_dir = PROJECT_ROOT / "docs" / "domains" / "orcaflex" / "library"

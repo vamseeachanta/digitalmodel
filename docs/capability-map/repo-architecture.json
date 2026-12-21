@@ -906,7 +906,9 @@
         "tests/workflows/test_durable_workflows.py",
         "tests/workflows/test_synthetic_rope_numeric_validation.py",
         "docs/domains/asset-integrity/hull-wastage-validation-2026-12-14.md",
-        "examples/workflows/hull-wastage-screen/input.yml"
+        "examples/workflows/hull-wastage-screen/input.yml",
+        "docs/registry/workflows/",
+        "src/digitalmodel/workflow_registry.py"
       ],
       "calculations": [
         "src/digitalmodel/asset_integrity/__init__.py"
@@ -1207,6 +1209,25 @@
       "execution_evidence": "docs/api/hydro/unit-box-benchmark/benchmark_report.html",
       "evidence": [
         "scripts/generated_html_ownership.py"
+      ]
+    },
+    {
+      "node": "p60",
+      "path": "docs/api/installation/inspection-uncertainty.html",
+      "group": "installation",
+      "provenance": "registered generator",
+      "producer": "scripts/capabilities/build_inspection_uncertainty.py",
+      "prerequisites": [],
+      "inputs": [
+        "scripts/capabilities/inspection_uncertainty.html.template"
+      ],
+      "calculations": [],
+      "artifacts": [],
+      "limitation": "Upstream analysis not executed by this inventory.",
+      "execution": "page build from repository inputs; upstream solve NOT_EVALUATED",
+      "execution_evidence": "scripts/check_generated_html.py",
+      "evidence": [
+        "scripts/check_generated_html.py"
       ]
     },
     {

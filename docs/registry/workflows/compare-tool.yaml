@@ -1,0 +1,9 @@
+order: 26
+id: compare-tool
+basename: compare_tool
+title: Offline overlay comparison for two tabular result sets
+input: examples/workflows/compare-tool/input.yml
+outputs:
+  - examples/workflows/compare-tool/results/input_comparison.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[compare-tool]
+runtime: offline

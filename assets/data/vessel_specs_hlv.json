@@ -38,6 +38,43 @@
     "dp_notation_source": null
   },
   {
+    "vessel_name": "Balder",
+    "owner": "Heerema",
+    "crane_capacity_tonnes": 6300,
+    "crane_capacity_basis": "combined",
+    "deck_area_m2": null,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf",
+    "retrieved_utc": "2026-12-21T07:22:44.244438+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf",
+      "owner": "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf",
+      "crane_capacity_tonnes": "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf",
+      "crane_capacity_basis": "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf",
+      "dp_class": "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Hermod",
+    "owner": "Heerema",
+    "crane_capacity_tonnes": 7257,
+    "crane_capacity_basis": "combined",
+    "deck_area_m2": null,
+    "dp_class": null,
+    "bollard_pull_tonnes": null,
+    "source_url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+    "retrieved_utc": "2026-12-18T08:29:49.955804+00:00",
+    "field_sources": {
+      "vessel_name": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "owner": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "crane_capacity_tonnes": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "crane_capacity_basis": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
     "vessel_name": "Les Alizés",
     "owner": "Jan De Nul",
     "crane_capacity_tonnes": 5000,
@@ -54,6 +91,26 @@
       "crane_capacity_basis": "https://www.jandenul.com/sites/default/files/public/Les%20Aliz%C3%A9s%20%28EN%29_2026_0.pdf",
       "deck_area_m2": "https://www.jandenul.com/sites/default/files/public/Les%20Aliz%C3%A9s%20%28EN%29_2026_0.pdf",
       "dp_class": "https://www.jandenul.com/sites/default/files/public/Les%20Aliz%C3%A9s%20%28EN%29_2026_0.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Voltaire",
+    "owner": "Jan De Nul",
+    "crane_capacity_tonnes": 3200,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 7000,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+    "retrieved_utc": "2026-12-21T07:24:15.347357+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+      "owner": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+      "crane_capacity_tonnes": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+      "crane_capacity_basis": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+      "deck_area_m2": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+      "dp_class": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf"
     },
     "dp_notation_source": null
   },
@@ -382,6 +439,26 @@
       "owner": "https://www.scaldis-smc.com/media/1299/technical-leaflet-rambiz.pdf",
       "crane_capacity_tonnes": "https://www.scaldis-smc.com/media/1299/technical-leaflet-rambiz.pdf",
       "crane_capacity_basis": "https://www.scaldis-smc.com/media/1299/technical-leaflet-rambiz.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Wind Orca",
+    "owner": "Cadeler",
+    "crane_capacity_tonnes": 1600,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 4300,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+    "retrieved_utc": "2026-12-21T06:35:08.795027+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "owner": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "crane_capacity_tonnes": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "crane_capacity_basis": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "deck_area_m2": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf",
+      "dp_class": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ORCA_Tech_specs.pdf"
     },
     "dp_notation_source": null
   },

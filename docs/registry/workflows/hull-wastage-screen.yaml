@@ -1,0 +1,13 @@
+order: 135
+id: hull-wastage-screen
+basename: hull_wastage_screen
+title: Hull wastage from thickness measurements with girder, panel and pitting checks
+input: examples/workflows/hull-wastage-screen/input.yml
+outputs:
+  - examples/workflows/hull-wastage-screen/results/hull-wastage.json
+  - examples/workflows/hull-wastage-screen/results/hull-wastage.html
+test: tests/asset_integrity/hull_wastage_screen/test_workflow.py::test_example_workflow
+runtime: offline
+result:
+  kind: in_memory
+  key: hull_wastage_screen

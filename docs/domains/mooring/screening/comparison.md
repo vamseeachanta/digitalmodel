@@ -18,6 +18,7 @@ no original figure is promoted to an engineering result.
 | R8 | 2026-12-19 | The source pins are refreshed for merged change #5076. The separate closed-form solver in mooring_design.py now refuses a line whose suspended length exceeds the line length, and its tests gain hand values. This record uses the unchanged force-based solver; the five static line solutions and acceptance criteria remain unchanged. |
 | R9 | 2026-12-19 | The source pin of mooring_design.py is refreshed. Its line check now passes a utilisation equal to 1.0, through the shared limit comparison of #5315. This record uses the unchanged force-based solver; the five static line solutions and acceptance criteria remain unchanged. |
 | R10 | 2026-12-20 | The source pins of citations/registry.py and orcaflex/mooring_design.py are refreshed for #4253: the ABS Position Mooring citation path moves to the engineering-standards wiki, and one registry constant now serves both modules. This record uses the unchanged force-based solver and applies no standard factor; the five static line solutions and acceptance criteria remain unchanged. |
+| R11 | 2026-12-21 | The mooring_design.py docstring now cites DNV-ST-0359 (2025-12) for wind-farm cable scope. The source digest is updated. The five static line solutions and acceptance criteria are unchanged. |
 
 | Source row or quantity | Original illustrative value | Computed replacement or removal | Reason |
 | --- | --- | --- | --- |

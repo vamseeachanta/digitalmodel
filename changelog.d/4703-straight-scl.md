@@ -1,0 +1,1 @@
+- Add straight stress classification lines with full-wall and frame checks, signed section resultants, face invariants, recovery provenance and explicit classification review (#4703).

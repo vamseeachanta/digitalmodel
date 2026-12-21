@@ -258,7 +258,7 @@ Review assignment: riser and mooring quality manager; deputy: independent riser 
 
 ## 9. Dependencies and implementation inventory
 
-The durable catenary workflow routes a versioned angle/depth input through the engine into the legacy calculator; its output is a YAML calculation record, not an OrcaFlex statics result. [docs/registry/workflows.yaml:L24-L31] [src/digitalmodel/subsea/catenary_riser/legacy/catenary.py:L26-L37] [examples/workflows/catenary/input.yml:L1-L14]
+The durable catenary workflow routes a versioned angle/depth input through the engine into the legacy calculator; its output is a YAML calculation record, not an OrcaFlex statics result. [docs/registry/workflows/catenary.yaml:L1-L9] [src/digitalmodel/subsea/catenary_riser/legacy/catenary.py:L26-L37] [examples/workflows/catenary/input.yml:L1-L14]
 
 NumPy supplies the modern weight and geometry calculations; the legacy orchestration calls pipe properties, plotting and model building. [src/digitalmodel/subsea/catenary_riser/models.py:L10-L13] [src/digitalmodel/subsea/catenary_riser/simple_catenary.py:L133-L185] [src/digitalmodel/subsea/catenary_riser/legacy/catenary_riser.py:L19-L29]
 
@@ -1377,7 +1377,7 @@ The main-path documentation includes the package README, domain README, durable 
 - [docs/domains/subsea/catenary_riser/README.md:L1-L10].
 - [docs/domains/risers/scr-slwr-coverage-2026-10.md:L1-L289].
 - [docs/session-handoffs/2026-10-12-catenary-canonicalization.md:L1-L32].
-- [docs/registry/workflows.yaml:L1-L1351].
+- [docs/registry/workflows.yaml:L1-L14].
 
 The offline test scope comprises the entire package test directory and the related CLI, summary, canonical catenary and lazy-wave regression files listed below; section 4 selects seven representative cases, not the entire collected suite.
 
@@ -1425,7 +1425,7 @@ The following documents were found by `rg -l -i "catenary.riser|catenary_riser" 
 - [docs/research/field-development-source-evidence-1794.md:L1-L251].
 - [docs/plans/2026-05-05-issue-519-general-environment-groups-fidelity.md:L1-L47].
 - [docs/field-development/subsea-production-systems-mapping.md:L1-L160].
-- [docs/vision/CALCULATIONS-VISION.md:L1-L266].
+- [docs/vision/CALCULATIONS-VISION.md:L1-L52].
 - [docs/domains/project-docs/UPDATED_BASELINE_AFTER_ASSETUTILITIES_FIX.md:L1-L184].
 - [docs/domains/project-docs/FINAL_TEST_BASELINE.md:L1-L195].
 - [docs/domains/project-docs/TEST_RESULTS_SUMMARY.md:L1-L292].

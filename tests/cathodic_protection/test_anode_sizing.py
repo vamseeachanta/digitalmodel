@@ -338,3 +338,19 @@ class TestDesignCPSystem:
         assert calculate_anode_resistance(
             AnodeType.BRACELET, 0.3, 0.20, 0.30, exposed_area_m2=0.5
         ) == pytest.approx(0.315 * 0.30 / math.sqrt(0.5), rel=1e-12)
+
+
+@pytest.mark.parametrize("length,width,thickness,mass,u,fresh,final", [
+    (1.2, 0.15, 0.06, 25, 0.85, 0.222222, 0.263921),
+    (0.5, 0.20, 0.05, 10, 0.80, 0.229196, 0.298835),
+])
+def test_flush_resistances(length, width, thickness, mass, u, fresh, final):
+    """MCP golden geometries, DNV-RP-B401 (2010) §7.9 and Table 10-7."""
+    result = design_cp_system(AnodeSizingInput(
+        surface_area_m2=100, coating_breakdown_factor=1, current_density_mA_m2=100,
+        design_life_years=20, anode_type=AnodeType.FLUSH_MOUNT, anode_length_m=length,
+        anode_radius_m=width / 2, anode_width_m=width, anode_thickness_m=thickness,
+        anode_net_mass_kg=mass, utilization_factor=u, resistivity_ohm_m=0.3,
+    ), edition="2010")
+    assert result.anode_resistance_ohm == fresh
+    assert result.final_anode_resistance_ohm == final

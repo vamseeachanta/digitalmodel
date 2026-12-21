@@ -1,0 +1,20 @@
+{
+  "artifacts": {
+    "README.md": "fd7656452bca1396e2e59693f513f05bbd115edd53653e028655c1e926df373e",
+    "changes.json": "6291dd9bc17ecddd5117ea7109ddbce1fc8018890f0fb6e4afa9654489692fa0",
+    "index.html": "90325abf0311b00294c9e8124c13723f964c20ccd10530e9f151e4439b799ae7",
+    "results.json": "30efb28703715a026f18e5a9d94b286267d545f7034d9269f0aaf20dba7ca708"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_offshore_container_module_report.py": "4c258164cd9617bb83305b2de8d0900d90507a0a1f89224634be3c70dc1015a2",
+    "src/digitalmodel/structural/offshore_container/__init__.py": "8ea341c8d0e128e67ae6fb8ab8437274da8b2bbc3e868b38e21b419af245fd9c",
+    "src/digitalmodel/structural/offshore_container/dnv_2_7_1.py": "cc58b822eb022ef7204060fd0c0614ff99d7be7232920a690a00dcc6d6260d08",
+    "src/digitalmodel/structural/offshore_container/docs/worked-shs-sling-geometry.md": "1de8ab5d56cebd513a23f3fa95fddd3bc4145f28115fca3feeeffc77c8d5585b",
+    "tests/reporting/test_offshore_container_module_report.py": "e01dce449e3ac9308637044191429d8fc0d182f768f0ea1a5e18c0f18b8cba63",
+    "tests/unit/structural/test_offshore_container_dnv271.py": "ab884618c418ffbd621f74bdf21afdf6a730886b637d97e24261e93526aac1e2"
+  }
+}

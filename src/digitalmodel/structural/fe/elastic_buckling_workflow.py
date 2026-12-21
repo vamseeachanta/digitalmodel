@@ -26,7 +26,11 @@ def router(cfg: dict) -> dict:
     refuse_unknown_keys(
         "elastic_buckling", settings, (*BEAM_MODEL_KEYS, "axial_force", "num_modes", "reference")
     )
-    model = build_beam_model(settings, "elastic_buckling")
+    # Nodal loads are not read (see _LOADS_NOT_USED); "x", "y" and "moment" are
+    # accepted so an axial-load record can stay in the input for reference.
+    model = build_beam_model(
+        settings, "elastic_buckling", load_directions=("x", "y", "moment")
+    )
     axial_force = _reference_axial_force(settings)
     for element in model.elements:
         element.axial_force = axial_force

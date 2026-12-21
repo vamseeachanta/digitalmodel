@@ -1,0 +1,9 @@
+order: 74
+id: api579-pipe-ffs-b314
+basename: API579
+title: API 579 FFS for a 12.75 inch B31.4 oil pipe
+input: examples/workflows/api579-pipe-ffs-b314/input.yml
+outputs:
+  - examples/workflows/api579-pipe-ffs-b314/results/input.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[api579-pipe-ffs-b314]
+runtime: offline

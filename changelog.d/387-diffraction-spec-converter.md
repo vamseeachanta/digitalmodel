@@ -1,0 +1,1 @@
+- Register the diffraction spec converter skill with offline AQWA and OrcaWave deck generation and legacy import examples (#387).

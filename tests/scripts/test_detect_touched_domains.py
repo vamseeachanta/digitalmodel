@@ -27,6 +27,8 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts/ci/detect_touched_domain
         ("tests/process_piping/test_pressure.py", {"asset-integrity"}),
         ("src/digitalmodel/infrastructure/utils/pipe_friction.py", {"asset-integrity", "field-development"}),
         ("docs/registry/module-routing.yaml", {"asset-integrity", "contracts", "workflows", "subsea"}),
+        ("docs/registry/workflows.yaml", {"asset-integrity", "capabilities", "contracts", "workflows", "subsea"}),
+        ("docs/registry/workflows/example.yaml", {"asset-integrity", "capabilities", "contracts", "workflows", "subsea"}),
         ("docs/maps/example.md", {"contracts"}),
         ("docs/api/hydro/short-horizon-motion-forecast.html", {"capabilities"}),
         ("src/digitalmodel/solvers/orcaflex/docs/agent-pack.md",
@@ -751,7 +753,7 @@ def test_quality_gate_workflows_parse() -> None:
         Path(".github/workflows/quality-gates.yml"),
         Path(".github/workflows/quality-gates-by-domain.yml"),
     ):
-        assert yaml.safe_load(workflow.read_text())
+        assert yaml.safe_load(workflow.read_text(encoding="utf-8"))
 
 
 BOGUS_SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -896,7 +898,7 @@ def test_workflow_routes_push_to_touched_mode() -> None:
     """A develop push keeps its diff. Main and dispatch take the full branch."""
     workflow_text = Path(
         ".github/workflows/quality-gates-by-domain.yml"
-    ).read_text()
+    ).read_text(encoding="utf-8")
 
     # push routes to touched mode with the fail-safe flag
     assert 'EVENT_NAME" = "push"' in workflow_text
@@ -972,14 +974,14 @@ def test_package_document_without_pyyaml_selects_full_matrix(tmp_path: Path) -> 
 def registry_reader_shards(root: Path, detector, pytestconfig) -> dict[str, set[str]]:
     """Resolve registry references that are covered by actual gate commands."""
     domains = detector.parse_domains(root / "tests/DOMAINS.md")
-    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text())["gates"]
+    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
     commands = [
         gate["command"]
         for gate in gates.values()
         if "pytest" in shlex.split(gate.get("command", ""))
     ]
     references = re.compile(
-        r"""docs/registry|module-routing|workflows\.yaml|['"]docs['"]\s*/\s*['"]registry['"]"""
+        r"""docs/registry|digitalmodel\.workflow_registry|module-routing|workflows\.yaml|['"]docs['"]\s*/\s*['"]registry['"]"""
     )
     readers = {}
     for path in (root / "tests").rglob("*.py"):
@@ -1018,6 +1020,7 @@ def test_registry_route_covers_gate_readers(pytestconfig) -> None:
     'ROOT / "docs/registry/extra.yaml"',
     'ROOT / "docs" / "registry" / "extra.yaml"',
     'ROOT / "workflows.yaml"',
+    "from digitalmodel.workflow_registry import load_registry",
     'ROOT / "module-routing.yaml"',
 ])
 def test_registry_reader_guard_detects_missing_shard(
@@ -1096,7 +1099,7 @@ def test_replay_pr_2481_changed_paths() -> None:
     """Replay the committed 15-path diff with and without record routing."""
     detector = load_detector_module()
     domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
-    paths = json.loads((Path(__file__).parent / "fixtures/pr_2481_changed_paths.json").read_text())
+    paths = json.loads((Path(__file__).parent / "fixtures/pr_2481_changed_paths.json").read_text(encoding="utf-8"))
     assert len(paths) == 15
     # The legacy-evidence manifest pins mooring_design_fowt.py and has no test reader, so every shard runs.
     assert {d.name for d in detector.touched_domains(
@@ -1278,7 +1281,7 @@ def test_real_manifest_pins_exist_and_select_contracts(monkeypatch: pytest.Monke
     for path in tracked:
         if Path(path).name.lower() in {"manifest.json", "basis.json"} or path.lower().endswith(".manifest.json"):
             pins = detector.extract_manifest_pins(
-                json.loads((root / path).read_text()), path, tracked,
+                json.loads((root / path).read_text(encoding="utf-8")), path, tracked,
             )
             working_pins.update(pins)
             if pins:
@@ -1548,7 +1551,7 @@ def test_bha_database_owned_and_executed_by_subsea(pytestconfig):
     assert "subsea" in {domain.name for domain in selected}
     subsea = next(domain for domain in domains if domain.name == "subsea")
     assert "tests/bha_database/" in subsea.roots
-    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text())["gates"]
+    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
     target = "tests/bha_database/"
     assert pytest_selects_target(
         pytestconfig, gates["tests-subsea"]["command"], target,

@@ -1,0 +1,9 @@
+order: 119
+id: lifting-lug-atlas-query
+basename: parametric_query
+title: Instant interpolated lifting-lug utilisation from the pre-computed atlas
+input: examples/workflows/lifting-lug-atlas-query/input.yml
+outputs:
+  - examples/workflows/lifting-lug-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[lifting-lug-atlas-query]
+runtime: offline

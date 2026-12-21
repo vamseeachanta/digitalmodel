@@ -1,0 +1,11 @@
+order: 113
+id: propeller-rudder-interaction
+basename: propeller_rudder
+title: Soding/Brix propeller-rudder interaction force sweep over rudder deflection
+input: examples/workflows/propeller-rudder-interaction/input.yml
+outputs:
+  - examples/workflows/propeller-rudder-interaction/results/input.yml
+  - examples/workflows/propeller-rudder-interaction/results/propeller_rudder/propeller_rudder_sweep.csv
+  - examples/workflows/propeller-rudder-interaction/results/propeller_rudder/propeller_rudder_sweep.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[propeller-rudder-interaction]
+runtime: offline

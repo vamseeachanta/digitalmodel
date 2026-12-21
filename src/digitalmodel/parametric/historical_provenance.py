@@ -31,9 +31,9 @@ import yaml
 
 from digitalmodel.common import fast_yaml
 from digitalmodel import legacy_evidence
+from digitalmodel.workflow_registry import REGISTRY as REGISTRY, snapshot_row
 
 ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = "docs/registry/workflows.yaml"
 REFRESH = "src/digitalmodel/parametric/refresh.py"
 WRAPPER = "src/digitalmodel/parametric/generate.py"
 INDEX = "atlases/historical-provenance.json"
@@ -278,8 +278,7 @@ def _basis(workflow_id: str, read: Reader) -> tuple[dict, list[str]]:
                     and isinstance(node.target, ast.Name)
                     and node.target.id in {"SOURCE_FILES", "STANDARDS"}):
                 constants[node.target.id] = ast.literal_eval(node.value)
-        rows = fast_yaml.safe_load(read(REGISTRY))["workflows"]
-        row = next(r for r in rows if r["id"] == workflow_id)
+        row, registry_files = snapshot_row(workflow_id, read)
         block = row["parametric"]
         basename = row["basename"]
         basis = {
@@ -291,7 +290,7 @@ def _basis(workflow_id: str, read: Reader) -> tuple[dict, list[str]]:
         }
     except (KeyError, StopIteration, SyntaxError, TypeError, ValueError, yaml.YAMLError):
         raise EvidenceError("Historical registry or literal source basis unavailable") from None
-    paths = [REGISTRY, REFRESH, WRAPPER, basis["input"], *basis["response_sources"]]
+    paths = [*registry_files, REFRESH, WRAPPER, basis["input"], *basis["response_sources"]]
     return basis, list(dict.fromkeys(paths))
 
 

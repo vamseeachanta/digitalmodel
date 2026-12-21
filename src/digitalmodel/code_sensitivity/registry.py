@@ -223,9 +223,26 @@ TUBULAR_JOINTS = ModuleEntry(
                  OtherCode("NORSOK N-004 (2004)", "no function")),
 )
 
+WIND_BASIS = ModuleEntry(
+    module="wind_basis", title="Wind averaging basis at 10 m",
+    quantity="nominal wind force", unit="N", higher_is_more_onerous=True,
+    source_modules=("digitalmodel.wind.mooring",),
+    shared_inputs={"speed_m_s": REQUIRED, "period_s": REQUIRED, "rho": 1.225, "area_m2": 1.0, "cf": 1.0},
+    input_units={"speed_m_s": "m/s", "period_s": "s", "rho": "kg/m3", "area_m2": "m2", "cf": "-"},
+    codes=tuple(CodeEntry(label, "digitalmodel.wind.mooring.comparison", r.wind_basis(label),
+                         "nominal force; no resistance check") for label in (
+        "BS 6349-1 (2000)", "API RP 2SK (2005) Method 1", "PIANC WG 153B (2022), 60 s",
+        "PIANC WG 153B (2022), 30 s", "OCIMF MEG4 (2018)", "UFC (2016), non hurricane",
+        "UFC (2016), hurricane", "DNV-RP-C205 (2010), global")),
+    other_codes=(OtherCode("API RP 2SK Method 2", "stochastic excitation, not a steady design force"),
+                 OtherCode("UFC (2016) Figure 3-5, 3 s speed step", "onshore speed step only, not a mooring design force"),
+                 OtherCode("ISO/API component", "local component action, not steady global mooring load")),
+    note="Common density and coefficient isolate wind basis choice. No capacity, margin or jurisdiction is established.",
+)
+
 REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
     PRESSURE_CONTAINMENT, COLLAPSE, SN_FATIGUE, MOORING_STRENGTH, CATHODIC_PROTECTION,
-    ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS,
+    ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS, WIND_BASIS,
 )}
 
 # Multi-code source modules without an entry yet, and why. The list may only shrink.

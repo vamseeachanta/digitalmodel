@@ -1,0 +1,1 @@
+- Crane checks retain the interpolated safe working load and full utilisation. A lift at 100.04% now fails the 100% limit (#5414).

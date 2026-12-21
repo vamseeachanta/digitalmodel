@@ -10,10 +10,13 @@ https://www.dnv.com/energy/standards-guidelines/dnv-st-0359-subsea-power-cables-
 No MBR value, factor or clause is established by those pages.
 """
 
+import hashlib
+import json
 from pathlib import Path
 
 import pytest
 
+from digitalmodel.orcaflex import mooring_design
 from digitalmodel.orcaflex.mooring_design_fowt import (
     DynamicCableConfig,
     check_watch_circle_vs_cable,
@@ -43,6 +46,8 @@ def test_dynamic_wind_cable_cites_wind_power_standard_scope(tmp_path):
     citation = result.citations[0]
     assert citation.code_id == "DNV-ST-0359"
     assert citation.revision == "2025-12"
+    assert f"{citation.code_id} ({citation.revision})" in mooring_design.__doc__
+    assert "DNV-RP-0360" not in mooring_design.__doc__
     assert citation.wiki_path == wiki_path
     assert citation.section == "Scope (public product page)"
     assert "not established" in citation.note
@@ -62,3 +67,34 @@ def test_rp0360_metadata_distinguishes_static_shallow_water(relative):
     assert "DNV-ST-0359" in text
     assert "2025-12" in text
 
+
+def test_archived_fowt_corrections_preserve_evidence():
+    """Every historical RP-0360 basis has a correction without rewriting evidence."""
+    index = json.loads((ROOT / "atlases/historical-provenance.json").read_bytes())
+    rows = [
+        row for row in index["atlases"]
+        if row["workflow_id"] == "fowt-mooring"
+        and any(s["id"] == "DNV-RP-0360" for s in row["basis"]["standards"])
+    ]
+    assert len(rows) == 6
+    for row in rows:
+        # Adding a field to a published row would mark it for regeneration.
+        assert "citation_correction" not in row
+        link = index["citation_corrections"][row["manifest"]]
+        manifest = Path(row["manifest"])
+        assert link == manifest.with_name("citation-correction.json").as_posix()
+        correction = json.loads((ROOT / link).read_bytes())
+        assert correction["historical_basis_preserved"] is True
+        assert correction["corrected_reference"] == {
+            "id": "DNV-RP-0360", "edition": "2016-03", "amended": "2021-10",
+            "scope": "static service in shallow water",
+        }
+        assert correction["wind_cable_scope_reference"] == {
+            "id": "DNV-ST-0359", "edition": "2025-12",
+        }
+        assert correction["verification_status"] == "to verify"
+        assert correction["historical_manifest"] == row["manifest"]
+        # Normalize checkout line endings, matching the retained publication bytes.
+        raw = (ROOT / manifest).read_bytes().replace(b"\r\n", b"\n")
+        assert hashlib.sha256(raw).hexdigest() == correction["historical_manifest_sha256"]
+        assert correction["historical_manifest_sha256"] == row["artifacts"][row["manifest"]]

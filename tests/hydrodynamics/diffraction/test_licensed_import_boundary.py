@@ -1,6 +1,7 @@
 """Offline diffraction code attempts no import of a licensed interface (#2526).
 
-Each check runs in a fresh interpreter with a meta-path finder that records
+The PR checks the offline imports together. Nightly also checks each import in
+a fresh interpreter. Both use a meta-path finder that records
 every attempt to locate ``OrcFxAPI``. The finder only observes: it returns
 ``None``, so the normal import system still decides whether the module
 exists. No interface is stubbed and no check is disabled.
@@ -77,6 +78,18 @@ def _run(body: str) -> dict:
     return json.loads(completed.stdout.strip().splitlines()[-1])
 
 
+def test_offline_imports_together_attempt_no_licensed_interface() -> None:
+    result = _run(
+        f"""
+        for name in {OFFLINE_MODULES!r}:
+            importlib.import_module(name)
+        print(json.dumps({{"attempts": attempts}}))
+        """
+    )
+    assert result["attempts"] == []
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("module_name", OFFLINE_MODULES)
 def test_offline_module_import_attempts_no_licensed_interface(
     module_name: str,

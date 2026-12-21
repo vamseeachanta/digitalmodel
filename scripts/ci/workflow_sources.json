@@ -4773,6 +4773,7 @@
   "scripts/capabilities/build_generic_hull_screening.py": [
    "src/digitalmodel/hydrodynamics/utube_tank.py"
   ],
+  "scripts/capabilities/build_inspection_uncertainty.py": [],
   "scripts/capabilities/build_installation_heading_explorer.py": [],
   "scripts/capabilities/build_ipr_explorer.py": [
    "src/digitalmodel/__init__.py",

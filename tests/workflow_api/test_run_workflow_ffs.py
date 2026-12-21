@@ -24,8 +24,11 @@ def test_run_workflow_ffs_in_memory():
     # the #1066 indexed 16-key FFSAssessmentResult.to_dict() surface
     assert set(value) == FFS_KEYS
     assert value["assessment_type"] == "LML"
-    # the measurement-sufficiency catch: an L1-ACCEPT that is under-measured
-    assert value["verdict"] == "ACCEPT"
+    # #5453 uses the wall outside the thin spot. With the pinned Folias factor,
+    # Rt = 0.30/0.50, RSF = 0.60/(1 - 0.40/1.581268994) = 0.803171336.
+    # This is below 0.90, giving 1000 * RSF/0.90 = 892.413 psi.
+    assert value["verdict"] == "RE_RATE"
+    assert value["passes"] is False
     assert value["sufficiency_status"] == "TAKE_MORE"
     # digitalmodel stamps its OWN package version, not assetutilities'
     assert "package_version" in env.provenance["code_version"]

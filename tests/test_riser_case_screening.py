@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel import __version__
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
@@ -348,8 +349,7 @@ def test_workflow_output_anchor_report_contract_and_determinism(tmp_path, monkey
 
 
 def test_screening_examples_registered():
-    root = Path(__file__).resolve().parents[1]
-    registry = yaml.safe_load((root / "docs/registry/workflows.yaml").read_text())
+    registry = load_registry()
     rows = {row["id"]: row for row in registry["workflows"]}
     for name in ("riser-screening", "riser-screening-f201"):
         row = rows[name]

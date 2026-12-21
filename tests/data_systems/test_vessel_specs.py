@@ -171,6 +171,90 @@ def test_heavy_lift_fleet_coverage_and_crane_ratings():
     assert vessels["Saipem 3000"]["bollard_pull_tonnes"] == 288
 
 
+def test_wind_orca_main_hook_rating():
+    """Cadeler, Wind Orca, June 2026, PDF page 2, main hook at 40 m radius."""
+    sheet = (
+        "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/"
+        "ORCA_Tech_specs.pdf"
+    )
+    vessel = fleet("hlv")["Wind Orca"]
+    assert vessel["source_url"] == sheet
+    for field, expected in {
+        "owner": "Cadeler",
+        "crane_capacity_tonnes": 1600,
+        "crane_capacity_basis": "individual",
+        "deck_area_m2": 4300,
+        "dp_class": "DP-2",
+    }.items():
+        assert vessel[field] == expected
+        assert vessel["field_sources"][field] == sheet
+
+
+@pytest.mark.parametrize(
+    "name, owner, tonnes, basis, deck_m2, dp_class, edition, sheet",
+    [
+        # Heerema, Balder, PDF page 2, tandem lift.
+        (
+            "Balder",
+            "Heerema",
+            6300,
+            "combined",
+            None,
+            "DP-3",
+            "June 2020",
+            "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf",
+        ),
+        # Offshore, row 19, dual lift at 100 ft. 8,000 st = 7,257.47792 t.
+        (
+            "Hermod",
+            "Heerema",
+            7257,
+            "combined",
+            None,
+            None,
+            "2008",
+            "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/"
+            "0108_heavy_lift_poster.5cf5785d0e47b.pdf?"
+            "dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+        ),
+        # Jan De Nul, Voltaire, PDF page 2, main crane and cargo deck.
+        (
+            "Voltaire",
+            "Jan De Nul",
+            3200,
+            "individual",
+            7000,
+            "DP-2",
+            "2026",
+            "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+        ),
+    ],
+    ids=["balder", "hermod", "voltaire"],
+)
+def test_dated_heavy_lift_sheets(
+    name, owner, tonnes, basis, deck_m2, dp_class, edition, sheet
+):
+    vessel = fleet("hlv")[name]
+    assert vessel["source_url"] == sheet
+    manifest = json.loads((DATA / "vessel_specs_provenance.json").read_text("utf-8"))
+    sources = {s["source_url"]: s for s in manifest["sources"]}
+    assert edition in sources[sheet]["source_vintage"]
+    facts = {
+        "vessel_name": name,
+        "owner": owner,
+        "crane_capacity_tonnes": tonnes,
+        "crane_capacity_basis": basis,
+        "deck_area_m2": deck_m2,
+        "dp_class": dp_class,
+        "dp_notation_source": None,
+        "bollard_pull_tonnes": None,
+    }
+    assert {key: vessel[key] for key in facts} == facts
+    assert vessel["field_sources"] == {
+        key: sheet for key, value in facts.items() if value is not None
+    }
+
+
 def test_survey_units_are_converted_to_metric():
     hlv = fleet("hlv")
     for name, short_tons in (("DB30", 3080), ("DB50", 4400), ("DB101", 3500)):
@@ -360,8 +444,12 @@ def test_rejects_reversed_operating_depths(validator, manifest, field, value):
         validator([row], DATA / "vessel_specs_pipelay.schema.json", manifest)
 
 
-def test_rejects_capacity_without_basis(validator, manifest, row):
-    row["crane_capacity_basis"] = None
+@pytest.mark.parametrize("omit_basis", [False, True], ids=["null", "omitted"])
+def test_rejects_capacity_without_basis(validator, manifest, row, omit_basis):
+    if omit_basis:
+        del row["crane_capacity_basis"]
+    else:
+        row["crane_capacity_basis"] = None
     del row["field_sources"]["crane_capacity_basis"]
     with pytest.raises(ValueError, match="basis"):
         validator([row], DATA / "vessel_specs_hlv.schema.json", manifest)

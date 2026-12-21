@@ -48,6 +48,17 @@ def pytest_unconfigure(config):
 
 
 @pytest.fixture
+def freeze_before_yaml_scan():
+    """Keep full collections during large YAML scans off earlier tests' objects.
+
+    As at collection time, pytest_sessionfinish unfreezes the objects. The
+    parser's own allocations remain subject to normal garbage collection.
+    """
+    gc.collect()
+    gc.freeze()
+
+
+@pytest.fixture
 def store_file():
     """Return a fetch helper that skips only when store data is unavailable."""
     root = Path(__file__).resolve().parent.parent

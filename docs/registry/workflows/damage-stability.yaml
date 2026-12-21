@@ -1,0 +1,10 @@
+order: 106
+id: damage-stability
+basename: naval_arch
+title: IMO intact and damage-stability screen from a tabulated GZ curve
+input: examples/workflows/damage-stability/input.yml
+outputs:
+  - examples/workflows/damage-stability/results/input.yml
+  - examples/workflows/damage-stability/results/damage_stability/damage_stability_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[damage-stability]
+runtime: offline

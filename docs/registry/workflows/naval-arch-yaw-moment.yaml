@@ -1,0 +1,11 @@
+order: 80
+id: naval-arch-yaw-moment
+basename: naval_arch
+title: Preliminary rudder-induced yaw moment screen
+input: examples/workflows/naval-arch-yaw-moment/input.yml
+outputs:
+  - examples/workflows/naval-arch-yaw-moment/results/input.yml
+  - examples/workflows/naval-arch-yaw-moment/results/naval_arch_yaw_moment/yaw_moment_sweep.csv
+  - examples/workflows/naval-arch-yaw-moment/results/naval_arch_yaw_moment/yaw_moment_sweep.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[naval-arch-yaw-moment]
+runtime: offline

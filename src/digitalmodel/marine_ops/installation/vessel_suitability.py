@@ -115,7 +115,7 @@ def assess_vessel(name: str, info: dict, req: LiftRequirement) -> SuitabilityRes
         score=cs.score,
         defensible=cs.defensible,
         confidence=cs.confidence,
-        swl_at_radius_te=round(swl, 1),
+        swl_at_radius_te=swl,
         margin=round(static_margin, 2),
         limiting_factors=cs.limiting_factors,
         source=info.get("source", ""),

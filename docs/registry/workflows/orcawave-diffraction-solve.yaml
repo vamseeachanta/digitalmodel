@@ -1,0 +1,9 @@
+order: 61
+id: orcawave-diffraction-solve
+basename: diffraction
+title: OrcaWave diffraction solve (RAOs) from a canonical spec — needs OrcaWave license
+input: examples/workflows/orcawave-diffraction-solve/input.yml
+outputs:
+  - examples/workflows/orcawave-diffraction-solve/results/UnitBoxRAO.owr
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[orcawave-diffraction-solve]
+runtime: requires-license
