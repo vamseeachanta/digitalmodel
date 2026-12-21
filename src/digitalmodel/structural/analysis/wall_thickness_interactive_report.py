@@ -114,6 +114,7 @@ class InteractiveReportBuilder:
                         wall_thickness=wt,
                         corrosion_allowance=geometry.corrosion_allowance,
                         fabrication_tolerance=geometry.fabrication_tolerance,
+                        measured_ovality=geometry.measured_ovality,
                     )
                     loads = DesignLoads(
                         internal_pressure=internal_pressure,

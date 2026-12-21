@@ -285,3 +285,32 @@ def test_small_ovality_preserves_default(value):
 def test_invalid_measured_ovality(value):
     with pytest.raises(ValueError, match="ovality"):
         _geo(measured_ovality=value)
+
+
+def test_measured_ovality_reaches_phase_sweep_and_chart(monkeypatch):
+    from digitalmodel.structural.analysis.wall_thickness_phases import PipeDefinition
+    from digitalmodel.structural.analysis.wall_thickness_parametric import ParametricSweep, SweepConfig
+    from digitalmodel.structural.analysis.wall_thickness_interactive_report import InteractiveReportBuilder
+
+    # A 3 mm diameter spread over 300 mm gives 0.01, independent of wall.
+    pipe = PipeDefinition(0.3, WT, "X65", SMYS, SMTS, measured_ovality=0.003 / 0.3)
+    assert pipe.to_geometry().measured_ovality == pytest.approx(0.01)
+    code = DesignCode.DNV_ST_F101
+    strategy = CODE_REGISTRY[code]
+    original = strategy.characteristic_collapse
+    seen = []
+
+    def record(self, *args, **kwargs):
+        result = original(self, *args, **kwargs)
+        seen.append(result["f_0"])
+        return result
+
+    monkeypatch.setattr(strategy, "characteristic_collapse", record)
+    ParametricSweep(SweepConfig([WT], outer_diameters=[0.3], measured_ovality=0.01,
+                                external_pressures=[1e6])).run()
+    assert seen and set(seen) == {0.01}
+    seen.clear()
+    InteractiveReportBuilder().add_utilisation_vs_wt_chart(
+        pipe.to_geometry(), _mat(), 0, 1e6, [code], wt_steps=2,
+    )
+    assert seen and set(seen) == {0.01}
