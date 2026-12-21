@@ -383,7 +383,7 @@ def test_project_derived_riser_has_zero_public_cards():
     assert f"<li>{group}: excluded: project-derived</li>" in page
 
 
-def test_committed_page_is_fresh():
+def test_committed_page_is_fresh(freeze_before_yaml_scan):
     """Two consecutive builds equal each other and the committed UTF-8 bytes."""
     module = load_module()
     first = module.build(ROOT).encode("utf-8")
