@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>When to reinspect · Synthetic wall loss</title>
+<style>
+* {box-sizing:border-box}
+body {margin:auto;max-width:60rem;padding:clamp(1rem,4vw,3rem);background:#f5f4ed;color:#172f39;font:1rem/1.55 system-ui,sans-serif}
+header,section {padding:1.4rem 0;border-bottom:1px solid #acb9ba}
+h1,h2 {font-family:Georgia,serif;line-height:1.12;margin:.5rem 0}
+h1 {font-size:clamp(2.3rem,6vw,4rem)}
+h2 {font-size:clamp(1.65rem,4vw,2.25rem)}
+small {font-weight:750;color:#465d62;letter-spacing:.09em;text-transform:uppercase}
+header p {max-width:46rem;font-size:1.12rem}
+.split {display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;align-items:start}
+details {background:white;border-left:4px solid #08766c;margin:.4rem 0;padding:.6rem .9rem}
+summary {font-weight:bold;cursor:pointer}
+:focus-visible {outline:3px solid #934400;outline-offset:3px}
+table {width:100%;border-collapse:collapse;font-size:.93rem}
+th,td {text-align:left;padding:.4rem;border-bottom:1px solid #acb9ba}
+caption {caption-side:bottom;font-size:.9rem;padding:.4rem}
+.loop {padding:.75rem;border:1px dashed #08766c;border-radius:1.2rem;margin-top:.6rem}
+svg {display:block;width:100%;background:white;font-size:13px;fill:currentColor}
+.line {color:#12569a}
+.gp {color:#96361a}
+.track {height:1rem;background:#dbe1e1;position:relative;margin:.6rem 0 1rem}
+.track span,.track i {position:absolute;background:currentColor;height:100%}
+.track i {background:#172f39;top:-25%;height:150%;width:4px;outline:1px solid white}
+.axis {display:flex;justify-content:space-between}
+.matrix {table-layout:fixed;background:white}
+.matrix :is(td,th) {border:1px solid #acb9ba;text-align:center;padding:.45rem .1rem;font-size:.88rem}
+.matrix th:first-child {width:28%}
+.matrix th {overflow-wrap:anywhere}
+.before {background:#cce9e2}
+.after {background:#ffdf9c}
+pre {white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;font-size:.85rem}
+.split>* {min-width:0}
+@media(max-width:46rem){.split{grid-template-columns:1fr;gap:.5rem}}
+</style>
+</head>
+<body>
+<header>
+<small>Synthetic example · Inspection planning</small>
+<h1>When to reinspect</h1>
+<p>Review the inspection interval. The earliest illustrative crossing is $first in decimal years.
+A different assumption about wall loss brings that date forward. No operating limit or inspection date has been approved.</p>
+</header>
+<main>
+<section>
+<small>01 / Synthetic evidence</small>
+<h2>Follow the inspection loop</h2>
+<div class="split">
+<div>
+<p>Match the location and date before using a reading. All four records below are invented.</p>
+<table>
+<tr><th>Evidence</th><th>2024 record</th></tr>
+<tr><td>Inspection</td><td>11.200 mm at point A</td></tr>
+<tr><td>Survey</td><td>Point A relocated</td></tr>
+<tr><td>Metocean</td><td>Calm during survey</td></tr>
+<tr><td>Operations</td><td>Steady flow reported</td></tr>
+<caption>Common evidence table for the latest visit</caption>
+</table>
+<p class="loop">↶ <b>Process changed?</b> Return to Measure. Split the record at the change and reassess the historical trend before forecasting again.</p>
+</div>
+<div>
+<p>Open each step to inspect the decision.</p>
+<details open><summary>1 · Measure ↓</summary>Input — inspection and survey records.<br>Output — matched thickness in mm.<br>Missing — calibration certificate.<br>Criterion — verify gauge and location before field use.</details>
+<details><summary>2 · Model ↓</summary>Input — matched readings and operating history.<br>Output — two loss rates in mm/year.<br>Missing — continuous process log.<br>Criterion — fit only a stable period.</details>
+<details><summary>3 · Quantify uncertainty ↓</summary>Input — rates and assumed noise.<br>Output — trend bands in mm.<br>Missing — repeat readings.<br>Criterion — check noise against repeats before relying on the bands.</details>
+<details><summary>4 · Decide ↓</summary>Input — crossings and access conditions.<br>Output — interval for review.<br>Missing — approved limit and lead time.<br>Criterion — allow time to act before the earliest plausible crossing.</details>
+<details><summary>5 · Reinspect ↩ Measure</summary>Input — interval and weather window.<br>Output — next dated reading.<br>Missing — confirmed access.<br>Criterion — confirm access and compare the same point, then update the evidence table.</details>
+</div>
+</div>
+</section>
+<section>
+<small>02 / Synthetic forecasts</small>
+<h2>How the assumed rate shifts the forecast</h2>
+<p>Annual readings in mm, taken on 1 January — $readings.</p>
+<div class="split">
+<div>
+<svg viewBox="0 0 360 252" role="img" aria-labelledby="fan-title fan-desc">
+<title id="fan-title">Wall thickness in mm by calendar year</title>
+<desc id="fan-desc">Five observations end in 2024. Both trends decline. The dashed Gaussian process reaches the illustrative threshold earlier. Crossing years and ranges follow below.</desc>
+<path stroke="#cbd5d7" d="M36 26H344 M36 74H344 M36 122H344 M36 170H344 M36 218H344"/>
+<text x="4" y="16">mm</text>
+<g text-anchor="end"><text x="28" y="31">12</text><text x="28" y="79">11</text><text x="28" y="127">10</text><text x="28" y="175">9</text><text x="28" y="223">8</text></g>
+<path stroke="#455962" stroke-dasharray="2 3" d="M124 20V220"/>
+<text x="46" y="16">Observed</text><text x="134" y="16">Forecast →</text>
+$line
+$gp
+$points
+<path stroke="#172f39" stroke-dasharray="9 3 2 3" d="M36 122H344"/>
+<rect x="34" y="129" width="148" height="20" fill="white"/>
+<text x="38" y="144">Limit $limit mm</text>
+<g text-anchor="middle"><text x="36" y="240">2020</text><text x="124" y="240">2024</text><text x="212" y="240">2028</text><text x="300" y="240">2032</text></g>
+</svg>
+<p>● Readings &nbsp; <b class="line">━ Straight line</b> &nbsp; <b class="gp">┅ Linear GP</b></p>
+</div>
+<div>
+<p>Both fits assume constant loss from an exact 2020 baseline and independent Gaussian reading noise with standard deviation 0.100 mm.</p>
+<p>The straight line uses least squares. The Gaussian process (GP) gives more weight to faster loss through a synthetic prior on the rate.</p>
+<p>Shading gives pointwise <b>95% bands for latent thickness</b>. Future readings include additional noise. Forecast skill is not established because no later readings were held out for validation.</p>
+</div>
+</div>
+<details><summary>Reproduce the calculation and inspect plotted arrays</summary>
+<p>Let t be years since 2020 and r the positive loss rate. Both models use 12.000 − rt mm.
+The GP uses a normal rate with mean 0.300 and standard deviation 0.020 mm/year,
+so its thickness covariance at t and u is 0.020²tu in mm². This linear kernel changes the slope estimate without adding curvature.</p>
+<p>For both fits divide the sum of t × observed loss plus w × 0.300 by the sum of t² plus w.
+Use w = 0 for least squares and w = (0.100 / 0.020)² for the GP.
+Rate uncertainty is 0.100 divided by the square root of that denominator.
+Use the fitted rate ± 1.96 times its standard deviation for the band edges.
+The bands show confidence for least squares and posterior credibility for the GP.</p>
+<p>Each array lists lower, central and upper values. Connect the two forecast endpoints by straight lines. Run <code>python scripts/capabilities/build_inspection_uncertainty.py</code> to rebuild.</p>
+<pre>$arrays</pre>
+</details>
+</section>
+<section>
+<small>03 / Synthetic decision</small>
+<h2>Compare dates and review risk separately</h2>
+<div class="split">
+<div>
+<p>Illustrative end of life occurs at $limit mm. The marker shows the mean trend crossing. Bar ends show the two band crossings in decimal calendar years.</p>
+$line_bar
+$gp_bar
+<div class="axis"><span>2026</span><span>2030</span><span>2034</span></div>
+<p>Divide the 2.000 mm loss allowance by each rate and add 2020. Review the interval when the earlier date leaves less time to act.</p>
+</div>
+<div>
+<p>Assume a missed inspection moves likelihood from low to medium while consequence stays moderate. The change is purely illustrative.</p>
+<table class="matrix">
+<tr><th>Likelihood</th><th>Minor</th><th>Moderate</th><th>Major</th></tr>
+<tr><th>High</th><td>H1</td><td>H2</td><td>H3</td></tr>
+<tr><th>Medium</th><td>M1</td><td class="after"><b>M2<br>After</b></td><td>M3</td></tr>
+<tr><th>Low</th><td>L1</td><td class="before"><b>L2<br>Before</b></td><td>L3</td></tr>
+<caption>Illustrative matrix · Consequence increases to the right</caption>
+</table>
+<p>Remaining life gives no probability of failure. A validated likelihood mapping is not established. No real risk class changes.</p>
+</div>
+</div>
+</section>
+</main>
+<footer>
+<p>Next in the series · <a href="installation-heading-explorer.html">Explore installation headings</a></p>
+<p>Revision 1 · 21 December 2026 · AI-assisted example with invented data. A Python script computes the figures. Maintainer review is required before operational use.</p>
+</footer>
+</body>
+</html>
