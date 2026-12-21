@@ -136,6 +136,71 @@ def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Cod
     return run
 
 
+def _library_curve(prefix: str, class_input: str, inputs: Mapping[str, Any]):
+    """The confirmed library curve of one code, or NotAvailable with the reason."""
+    from digitalmodel.fatigue.sn_library import UnconfirmedSNCurveError, get_library_curve
+
+    curve_id = f"{prefix}:{inputs[class_input]}:{inputs['environment']}"
+    try:
+        curve = get_library_curve(curve_id)
+        curve.require_confirmed()
+    except KeyError as exc:
+        raise NotAvailable(f"the S-N library holds no curve {curve_id}") from exc
+    except UnconfirmedSNCurveError as exc:
+        raise NotAvailable(f"{curve_id} is not confirmed by a held source: {exc}") from exc
+    return curve_id, curve
+
+
+def _curve_basis(curve_id: str, curve) -> str:
+    return (f"fatigue.sn_library {curve_id}: {curve.standard} ({curve.standard_edition}); reference thickness "
+            f"{curve.thickness_ref:g} mm, exponent {curve.thickness_exponent:g}; {curve.source}").rstrip("; ")
+
+
+def sn_damage(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Miner damage of one block of constant-range cycles: n / N on the thickness-corrected curve."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        import numpy as np
+
+        from digitalmodel.fatigue.damage import thickness_correction
+
+        curve_id, curve = _library_curve(prefix, class_input, inputs)
+        stress = float(thickness_correction(np.array([inputs["stress_range_mpa"]]), inputs["thickness_mm"],
+                                            curve.thickness_ref, curve.thickness_exponent)[0])
+        allowable = float(curve.cycles(stress))
+        damage = inputs["block_cycles"] / allowable
+        knee = curve.switch_stress
+        below = knee is not None and stress < knee
+        steps = {
+            "thickness correction factor": Step(stress / inputs["stress_range_mpa"], DEFAULT_VALUE),
+            "corrected stress range": Step(stress, RESULT, "MPa"),
+            "allowable cycles": Step(allowable, RESULT, "cycles"),
+            "slope applied": Step(curve.m2 if below else curve.m1, RESISTANCE),
+        }
+        if knee is not None:
+            steps["knee stress range"] = Step(knee, RESISTANCE, "MPa")
+        return CodeRun(damage, within_limit(damage, 1.0), steps, _curve_basis(curve_id, curve),
+                       ("damage is the block count over the allowable count on the curve; no fatigue factor",))
+    return run
+
+
+def sn_knee(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Stress range at the slope change of the library curve, with the endurance there."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        curve_id, curve = _library_curve(prefix, class_input, inputs)
+        knee = curve.switch_stress
+        if knee is None:
+            raise NotAvailable(f"{curve_id} has a single slope and no knee")
+        endurance = 10 ** curve.log_a1 * knee ** (-curve.m1)  # first segment at the knee
+        steps = {
+            "endurance at the knee": Step(endurance, RESULT, "cycles"),
+            "slope above the knee": Step(curve.m1, RESISTANCE),
+            "slope below the knee": Step(curve.m2, RESISTANCE),
+            "log10 of curve intercept a1": Step(curve.log_a1, RESISTANCE),
+        }
+        return CodeRun(knee, None, steps, _curve_basis(curve_id, curve))
+    return run
+
+
 # ---------------------------------------------------------------- mooring line strength
 
 def _strength_steps(screen, inputs: Mapping[str, Any], on_capacity: bool) -> dict[str, Step]:

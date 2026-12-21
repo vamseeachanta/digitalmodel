@@ -14,6 +14,8 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from . import runners as r
+from .viv import VIV_SCREENING
+from .morison import MORISON_MEMBER
 from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
 
 LRFD = "partial factors (LRFD)"
@@ -124,6 +126,60 @@ SN_FATIGUE = ModuleEntry(
     note="The class of each code is an input, because the codes classify the same detail differently. The thickness "
          "correction is fatigue.damage.thickness_correction with each curve's own reference thickness and exponent.",
     check_inputs=_check_sn,
+)
+
+def _check_sn_knee(inputs: Mapping[str, Any]) -> None:
+    if inputs["environment"] not in ("air", "seawater_cp", "free_corrosion"):
+        raise ValueError("environment must be 'air', 'seawater_cp' or 'free_corrosion'")
+
+
+def _check_sn_damage(inputs: Mapping[str, Any]) -> None:
+    _check_sn_knee(inputs)
+    if not inputs["block_cycles"] > 0:
+        raise ValueError("block_cycles must be positive")
+
+
+_SN_CLASSES = {"dnv_class": "D", "api_class": "WJ", "bs_class": "D"}
+_SN_OTHER = (OtherCode("DNV-RP-C203 class T", "no library curve; class D holds the same constants"),
+             OtherCode("BS 7608 class TJ", "no library curve in fatigue/sn_library.py"))
+
+
+def _sn_codes(runner) -> tuple[CodeEntry, ...]:
+    return (CodeEntry("DNV-RP-C203", "digitalmodel.fatigue.sn_library.get_library_curve",
+                      runner("DNV-RP-C203", "dnv_class"), TABLE),
+            CodeEntry("API RP 2A-WSD", "digitalmodel.fatigue.sn_library.get_library_curve",
+                      runner("API-RP-2A", "api_class"), TABLE),
+            CodeEntry("BS 7608", "digitalmodel.fatigue.sn_library.get_library_curve",
+                      runner("BS7608", "bs_class"), TABLE))
+
+
+SN_FATIGUE_DAMAGE = ModuleEntry(
+    module="sn_fatigue_damage",
+    title="Miner damage of one stress range block on a welded detail",
+    quantity="damage of the block (cycles over allowable cycles), without fatigue factor", unit="-",
+    higher_is_more_onerous=True,
+    source_modules=("digitalmodel.fatigue.sn_library", "digitalmodel.fatigue.damage"),
+    shared_inputs={"stress_range_mpa": REQUIRED, "thickness_mm": REQUIRED, "block_cycles": REQUIRED,
+                   "environment": "air", **_SN_CLASSES},
+    input_units={"stress_range_mpa": "MPa", "thickness_mm": "mm", "block_cycles": "cycles"},
+    codes=_sn_codes(r.sn_damage), other_codes=_SN_OTHER,
+    note="One block of constant-range cycles; a history is the sum of its blocks, each run here. The class of each "
+         "code is an input. The slope applied (m1 above the knee, m2 below), the knee, the thickness correction "
+         "and the environment are each code's own; the verdict is damage at most 1.0 with no fatigue factor.",
+    check_inputs=_check_sn_damage,
+)
+
+SN_FATIGUE_KNEE = ModuleEntry(
+    module="sn_fatigue_knee",
+    title="Knee of the S-N curve of a welded detail: stress range and endurance at the slope change",
+    quantity="stress range at the slope change of the curve", unit="MPa", higher_is_more_onerous=False,
+    source_modules=("digitalmodel.fatigue.sn_library",),
+    shared_inputs={"environment": "air", **_SN_CLASSES}, input_units={"environment": "-"},
+    codes=_sn_codes(r.sn_knee), other_codes=_SN_OTHER,
+    note="The knee as read on the curve, before thickness correction. A lower knee stress means the shallow slope "
+         "starts at a lower stress range; the endurance there is the code's transition count (1e7 cycles for "
+         "DNV-RP-C203 in air and API RP 2A-WSD, 5e7 for BS 7608).",
+    check_inputs=_check_sn_knee,
 )
 
 # ---------------------------------------------------------------- mooring line strength
@@ -273,15 +329,6 @@ ON_BOTTOM_STABILITY = ModuleEntry(
                  OtherCode("BS 8010-3 (1993)", "no function: the study applied the static rule by hand")),
 )
 
-VIV_SCREENING = ModuleEntry(
-    module="viv_screening", title="Free-span VIV onset screening",
-    quantity="largest current that passes the onset screen", unit="m/s", higher_is_more_onerous=False,
-    source_modules=("digitalmodel.subsea.pipeline.free_span", "digitalmodel.wind.vortex"),
-    shared_inputs={}, input_units={},
-    other_codes=(OtherCode("DNV-RP-F105", "the only pipeline VIV code the module holds"),
-                 OtherCode("EN 1991-1-4 (wind.vortex)", "not comparable: a wind code for cross-flow vortex shedding, "
-                                                        "not in-line VIV of a pipe span in current")),
-)
 
 TUBULAR_JOINTS = ModuleEntry(
     module="tubular_joints", title="Tubular joint strength",
@@ -310,9 +357,9 @@ WIND_BASIS = ModuleEntry(
 )
 
 REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
-    PRESSURE_CONTAINMENT, COLLAPSE, SN_FATIGUE, MOORING_STRENGTH, CATHODIC_PROTECTION,
+    PRESSURE_CONTAINMENT, COLLAPSE, SN_FATIGUE, SN_FATIGUE_DAMAGE, SN_FATIGUE_KNEE, MOORING_STRENGTH, CATHODIC_PROTECTION,
     ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS, WIND_BASIS,
-    LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR,
+    LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR, MORISON_MEMBER,
 )}
 
 # Multi-code source modules without an entry yet, and why. The list may only shrink.

@@ -90,6 +90,7 @@ screens sway, surge and yaw damping against keel clearance
 `tests/hydrodynamics/test_low_frequency_damping.py`.
 
 [Pretension of a ship at a berth](domains/mooring/berth-pretension.md) holds the ship at its berth position and balances each line's pretension inside a stated range of MBL; tests live in `tests/subsea/mooring_analysis/test_berth_pretension.py`.
+[Berth stiffness and natural periods for different ropes](domains/mooring/berth-stiffness.md) gives line, surge, sway and yaw stiffness and natural periods for PP/PET and HMPE lines, with a worked example; tests live in `tests/subsea/mooring_analysis/test_berth_stiffness.py`.
 
 [Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
 

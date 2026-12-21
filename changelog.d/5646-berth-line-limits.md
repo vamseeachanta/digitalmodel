@@ -1,0 +1,1 @@
+- Add `berth_limits.check_lines`: utilisation of each berth line against line, winch brake and vertical angle limits, each limit an input with its source, one table per line with the governing check (#5646).
