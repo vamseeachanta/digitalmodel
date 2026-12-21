@@ -1,0 +1,10 @@
+basename: code_sensitivity
+
+default:
+  log_level: INFO
+  config:
+    generate_plots: false
+    overwrite:
+      output: true
+
+code_sensitivity: {}

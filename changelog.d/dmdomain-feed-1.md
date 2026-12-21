@@ -1,0 +1,1 @@
+- Pull requests now select domains that read changed modules and start longer test groups first. Main and nightly runs cover every domain.

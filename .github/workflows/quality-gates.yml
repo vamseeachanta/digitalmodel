@@ -54,6 +54,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: false
 
       - name: Install dependencies
         run: |

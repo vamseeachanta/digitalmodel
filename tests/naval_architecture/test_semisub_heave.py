@@ -131,19 +131,23 @@ def test_oc4_against_the_orcawave_diffraction_result():
     assert r0.stiffness_kn_m == pytest.approx(3717.08, rel=0.01)
     assert r0.natural_period_s == pytest.approx(17.44, abs=0.01)
     # The diffraction heave damping is least (0.42 kN s/m) at 15 s; the in-phase force
-    # cancels at 15.28 s.
+    # cancels at 15.27 s. Independent disk quadrature and pressure gradient
+    # calculation in docs/audits/platform-engines-independent-check-2026-12.md.
     assert min(b33, key=b33.get) == 15
-    assert r0.cancellation_period_s == pytest.approx(15.279, abs=1e-3)
+    assert r0.cancellation_period_s == pytest.approx(15.27080246, abs=1e-7)
 
     damping = float(np.interp(r0.natural_period_s, periods, [b33[t] for t in periods]))
     r = heave_screen(HeaveInput(**base, damping_kn_s_m=damping), reference=reference)
     c = r.comparison
-    assert c.band_periods_s == (13.0, 14.0, 15.0, 16.0, 17.0)
-    assert c.band_estimate[0] == pytest.approx(0.2648, abs=1e-4)  # reference 0.2862
-    assert c.band_max_difference == pytest.approx(1.962, abs=1e-3)  # 2.869 against 0.968 at 17 s
-    assert c.cancellation_reference == pytest.approx(0.3496, abs=1e-4)
+    assert c.band_periods_s == pytest.approx(
+        (13, 13.5, 14, 14.5, 15, 15.27080246, 15.5, 16, 16.5, 17), abs=1e-7)
+    assert c.band_estimate == pytest.approx(
+        (0.26468226, 0.24254592, 0.20490109, 0.14509510, 0.05083522,
+         0.02260655, 0.10310123, 0.37709266, 0.96048145, 2.90363587), abs=1e-7)
+    assert c.band_max_difference == pytest.approx(1.99810865, abs=1e-7)
+    assert c.cancellation_reference == pytest.approx(0.34804142, abs=1e-7)
     assert c.resonance_reference == pytest.approx(1.1617, abs=1e-4)
-    assert c.resonance_estimate > 100  # radiation damping only: the estimate overshoots
+    assert c.resonance_estimate == pytest.approx(203.00294450, abs=1e-6)
     # More than 20 % between 13 and 17 s: the RAO is refused, the periods stand.
     assert r.rao_m_m is None and "refused" in r.refused
     assert r.natural_period_s == r0.natural_period_s
@@ -158,7 +162,8 @@ def test_review_notes_duplicate_names_sparse_reference_and_deep_water():
     inp = _four_column(damping_kn_s_m=500.0)
     # A reference with no sample inside 13-17 s is compared on a 1 s grid, not skipped.
     r = heave_screen(inp, reference={"periods_s": [12.0, 18.0], "rao_m_m": [100.0, 100.0]})
-    assert r.comparison.band_periods_s == (13.0, 14.0, 15.0, 16.0, 17.0)
+    assert r.comparison.band_periods_s == tuple(sorted([*np.arange(13, 17.5, 0.5),
+                                                       r.cancellation_period_s]))
     assert r.rao_m_m is None and "differs" in r.refused
     # A reference that does not reach the band refuses the RAO.
     r = heave_screen(inp, reference={"periods_s": [5.0, 10.0], "rao_m_m": [0.1, 0.2]})

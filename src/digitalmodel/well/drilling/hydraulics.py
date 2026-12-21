@@ -24,6 +24,20 @@ Units throughout:
 """
 
 
+FIELD_GRADIENT_FACTOR = 0.052  # (psi/ft)/ppg, rounded field convention
+
+
+def _ecd(
+    mud_weight: float, tvd: float, annular_pressure_loss: float, gradient_factor: float
+) -> float:
+    """MW + annular loss / (gradient factor × TVD), Bourgoyne et al., ch. 4.
+
+    Shared by the field hydraulics model and the field/SI rig calculators.
+    The caller supplies consistent units and a positive vertical depth.
+    """
+    return mud_weight + annular_pressure_loss / (gradient_factor * tvd)
+
+
 class WellboreHydraulics:
     """
     Wellbore hydraulics calculator for a single pipe-in-hole section.
@@ -160,7 +174,7 @@ class WellboreHydraulics:
         float
             ECD in ppg.
         """
-        return self.mud_weight + annular_pressure_loss / (0.052 * self.tvd)
+        return _ecd(self.mud_weight, self.tvd, annular_pressure_loss, FIELD_GRADIENT_FACTOR)
 
     def cuttings_transport_ratio(self) -> float:
         """

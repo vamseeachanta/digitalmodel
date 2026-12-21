@@ -1,0 +1,1 @@
+- Pull request checks stay on GitHub-hosted runners. The Linux pool runs compatible nightly and post-merge tests, with x64 for solver and marine dependencies.

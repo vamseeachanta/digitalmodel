@@ -196,8 +196,9 @@ def required_bollard_pull(
     Det Norske Veritas, DNV-OS-C301 (2012), Ch. 2 Sec. 1 B101 gives the
     wind force per part. DNV-RP-H103 (2011), §3.2.4.1 gives quadratic drag,
     applied here to the bow, and §§7.2.6.3–4 give efficiency and zero-speed
-    wave drift (Table 7-1). Densities are in t/m³, so drag is in kN and
-    dividing by g gives tonnes-force. In rho*g*B*R²*Hs²/8 the g cancels.
+    wave drift (Table 7-1). Local gravity affects wave drift. With densities
+    in t/m³ the forces are in kN. One tonne-force is always 9.80665 kN
+    (standard gravity, https://physics.nist.gov/cgi-bin/cuu/Value?gn=).
     """
     for name, value in (
         ("wind_speed_m_s", wind_speed_m_s),
@@ -226,9 +227,10 @@ def required_bollard_pull(
 
     wind_pressure = 0.5 * AIR_DENSITY_T_M3 * wind_speed_m_s**2
     current_pressure = 0.5 * SEAWATER_DENSITY_T_M3 * current_speed_m_s**2
-    wind = wind_pressure * effective_area / gravity_m_s2
-    current = current_pressure * bow_area_m2 * drag_coefficient / gravity_m_s2
-    drift = SEAWATER_DENSITY_T_M3 * beam_m * (reflection_coefficient * hs_m) ** 2 / 8
+    wind = wind_pressure * effective_area / GRAVITY_M_S2
+    current = current_pressure * bow_area_m2 * drag_coefficient / GRAVITY_M_S2
+    drift_kn = SEAWATER_DENSITY_T_M3 * gravity_m_s2 * beam_m * (reflection_coefficient * hs_m) ** 2 / 8
+    drift = drift_kn / GRAVITY_M_S2
     tow_force = wind + current + drift
     return RequiredBollardPull(
         wind_t=wind,

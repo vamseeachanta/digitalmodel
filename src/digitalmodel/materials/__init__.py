@@ -41,9 +41,11 @@ from .line_pipe import (
     line_pipe,
     NPS_OD_IN,
     SCHEDULE_WT_IN,
+    UNSCHEDULED_WT_IN,
     list_nps,
     od_for_nps,
     available_schedules,
+    available_walls,
     wt_for_schedule,
 )
 
@@ -75,8 +77,10 @@ __all__ = [
     "line_pipe",
     "NPS_OD_IN",
     "SCHEDULE_WT_IN",
+    "UNSCHEDULED_WT_IN",
     "list_nps",
     "od_for_nps",
     "available_schedules",
+    "available_walls",
     "wt_for_schedule",
 ]
