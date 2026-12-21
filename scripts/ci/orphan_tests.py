@@ -29,8 +29,8 @@ OPAQUE_STEPS = {
     "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
     # Calls docs.yml for validation before the strict build and deployment.
     "pages": "02923b59caf42e8d3677",
-    # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
-    "parametric-atlas-drift": "711d4125ea579886a2ea",
+    # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
+    "parametric-atlas-drift": "8489ff994def372b522e",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
     "pr-fast": "83510436dd44bc47c512",
