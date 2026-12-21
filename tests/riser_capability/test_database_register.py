@@ -307,6 +307,8 @@ def test_code_tables_match_runtime_values(builder, monkeypatch):
         ("src/digitalmodel/materials/line_pipe.py", "NPS_OD_IN"): (len(line_pipe.NPS_OD_IN), 44),
         ("src/digitalmodel/materials/line_pipe.py", "SCHEDULE_WT_IN"):
             (sum(len(v) for v in line_pipe.SCHEDULE_WT_IN.values()), 229),
+        ("src/digitalmodel/materials/line_pipe.py", "UNSCHEDULED_WT_IN"):
+            (sum(len(v) for v in line_pipe.UNSCHEDULED_WT_IN.values()), 147),
         ("src/digitalmodel/fatigue/c203_sn_tables.py", "BILINEAR"): (len(tables.BILINEAR), 14),
         ("src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION"): (len(tables.FREE_CORROSION), 14),
         ("src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES"): (len(fatg.FATG_SN_CURVES), 3),

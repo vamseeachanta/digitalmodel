@@ -1,0 +1,102 @@
+{
+  "jurisdiction": "canada",
+  "location": "not established",
+  "assessment_date": "not established",
+  "numerical_result": "not established",
+  "records": [
+    {
+      "id": "cer-steel",
+      "source_url": "https://laws-lois.justice.gc.ca/eng/regulations/sor-96-118/FullText.html",
+      "supporting_urls": [
+        "https://cer-rec.gc.ca/en/about/north-offshore/what-we-regulate.html",
+        "https://laws-lois.justice.gc.ca/eng/acts/I-21/section-6.html"
+      ],
+      "provision": "Canada Oil and Gas Installations Regulations, SOR/96-118, ss 2(3), 62(3). Interpretation Act, s 6(2)(b).",
+      "authority": "Canada Energy Regulator (CER)",
+      "asset_scope": "Canadian offshore areas under the Canada Oil and Gas Operations Act. Steel subsea production flowlines and connectors, and rigid production system risers on fixed offshore platforms.",
+      "cited_code": "CAN/CSA-Z187",
+      "edition": "M87",
+      "effective_date": "1996-02-13",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "Section 62 cites CAN/CSA-Z187-M87. Section 2 includes amendments. Verify the amendment history and federal jurisdiction before selecting a design basis. The date follows registration under the default commencement rule.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "cer-flexible",
+      "source_url": "https://laws-lois.justice.gc.ca/eng/regulations/sor-96-118/FullText.html",
+      "supporting_urls": [
+        "https://cer-rec.gc.ca/en/about/north-offshore/what-we-regulate.html",
+        "https://laws-lois.justice.gc.ca/eng/acts/I-21/section-6.html"
+      ],
+      "provision": "Canada Oil and Gas Installations Regulations, SOR/96-118, ss 2(3), 62(9). Interpretation Act, s 6(2)(b).",
+      "authority": "Canada Energy Regulator (CER)",
+      "asset_scope": "Flexible flowlines and risers in subsea production systems within federal offshore operations outside the Accord areas.",
+      "cited_code": "Det norske Veritas TNA 503",
+      "edition": "not established",
+      "effective_date": "1996-02-13",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "Section 62 gives flexible components a separate design reference. The provision gives no edition year. Check amendments under section 2 and confirm the boundary of the production system.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "cer-authorization",
+      "source_url": "https://laws-lois.justice.gc.ca/eng/acts/O-7/section-4.01.html",
+      "supporting_urls": [
+        "https://laws-lois.justice.gc.ca/eng/acts/O-7/section-5.html",
+        "https://cer-rec.gc.ca/en/about/north-offshore/what-we-regulate.html",
+        "https://gazette.gc.ca/rp-pr/p2/2019/2019-08-21/html/si-tr86-eng.html"
+      ],
+      "provision": "Canada Oil and Gas Operations Act, ss 4.01(1)(d) and 5(1)(b). SC 2019, c 28, ss 126 and 142. Commencement order SI/2019-86.",
+      "authority": "Commission of the Canada Energy Regulator (CER)",
+      "asset_scope": "Offshore pipelines under a federal Canada Oil and Gas Operations Act construction or operating authorization.",
+      "cited_code": "not established",
+      "edition": "not established",
+      "effective_date": "2019-08-28",
+      "retrieved_at": "2026-12-21T05:01:07Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "The date tracks the amendments assigning the role to the CER Commission. Check the authorization for the work. The holder needs separate Commission leave to abandon pipeline operation.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "nl-accord",
+      "source_url": "https://laws-lois.justice.gc.ca/PDF/SOR-2024-25.pdf",
+      "supporting_urls": [
+        "https://natural-resources.canada.ca/energy-sources/renewable-energy/legislation"
+      ],
+      "provision": "Canada–Newfoundland and Labrador Offshore Area Petroleum Operations Framework Regulations, SOR/2024-25, ss 2, 168(1), 209.",
+      "authority": "Canada–Newfoundland and Labrador Offshore Energy Regulator (C-NLOER, formerly C-NLOPB)",
+      "asset_scope": "Petroleum pipelines within the Newfoundland and Labrador Accord offshore area, from design through maintenance.",
+      "cited_code": "CSA Z662",
+      "edition": "not established",
+      "effective_date": "2024-10-28",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "Section 168 applies the offshore provisions. Section 2 incorporates amendments as they change, subject to availability in both official languages for bilingual documents. Confirm the route and applicable amendment on the assessment date.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "ns-accord",
+      "source_url": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2024-26/FullText.html",
+      "supporting_urls": [
+        "https://natural-resources.canada.ca/energy-sources/renewable-energy/legislation"
+      ],
+      "provision": "Canada–Nova Scotia Offshore Area Petroleum Operations Framework Regulations, SOR/2024-26, ss 2, 168(1), 209.",
+      "authority": "Canada–Nova Scotia Offshore Energy Regulator (CNSOER, formerly CNSOPB)",
+      "asset_scope": "Petroleum pipelines within the Nova Scotia Accord offshore area, from design through maintenance.",
+      "cited_code": "CSA Z662",
+      "edition": "not established",
+      "effective_date": "2024-10-28",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "Check the segment against the Nova Scotia boundary. Section 168 applies the offshore provisions. Section 2 incorporates amendments, with a language availability condition for bilingual documents. A fixed edition year is not established.",
+      "reviewer": "not established"
+    }
+  ]
+}

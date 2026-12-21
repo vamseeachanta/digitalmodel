@@ -608,6 +608,29 @@ def test_pushes_on_the_same_ref_have_independent_runs(filename: str) -> None:
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
+def test_only_main_pushes_queue_for_domain_setup() -> None:
+    """Successive merges share a setup queue without replacing pending jobs."""
+    jobs = load_workflow("quality-gates-by-domain.yml")["jobs"]
+    concurrency = jobs["detect-domains"]["concurrency"]
+    assert concurrency["queue"] == "max"
+    assert concurrency.get("cancel-in-progress", False) is False
+    assert jobs["domain-tests"]["needs"] == "detect-domains"
+
+    def groups(event: str, ref: str) -> list[str]:
+        return [
+            rendered(
+                concurrency["group"],
+                {"github.event_name": event, "github.ref": ref, "github.run_id": run_id},
+            )
+            for run_id in (101, 102)
+        ]
+
+    assert groups("push", "refs/heads/main") == ["domain-setup-main"] * 2
+    independent = ["domain-setup-101", "domain-setup-102"]
+    assert groups("push", "refs/heads/develop") == independent
+    assert groups("workflow_dispatch", "refs/heads/main") == independent
+
+
 @pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_scheduled_runs_are_never_cancelled(filename: str) -> None:
     """Scheduled runs keep separate groups identified by run ID."""
@@ -1276,3 +1299,52 @@ def test_every_job_in_every_workflow_has_a_timeout() -> None:
                 assert (WORKFLOWS / Path(job["uses"]).name).is_file(), (path.name, job_id)
                 continue
             assert isinstance(job.get("timeout-minutes"), int), (path.name, job_id)
+
+
+def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
+    sweep = load_workflow("full-matrix-sweep.yml")["jobs"]
+    steps = {s["name"]: s for s in sweep["sweep-result"]["steps"]}
+    measure = steps["Measure individual test times"]
+    publish = steps["Publish the test budget"]
+    assert measure["if"] == publish["if"] == "github.ref == 'refs/heads/main' && needs.sweep-tests.result == 'success'"
+    assert publish["with"]["name"] == "test-budget"
+    assert "budget_plugin" not in str(sweep["sweep-tests"])
+    # Execute the real aggregation step on the nested artifact layout.
+    root = WORKFLOWS.parents[1]
+    (tmp_path / "scripts").symlink_to(root / "scripts", target_is_directory=True)
+    reports = tmp_path / "baseline-results/full-sweep-example/reports"
+    reports.mkdir(parents=True)
+    (reports / "junit-example.xml").write_text(
+        '<testsuite><testcase classname="tests.test_a" name="test_run" time="3"/></testsuite>', encoding="utf-8")
+    (reports / "junit-example-retry.xml").write_text("not a shard", encoding="utf-8")
+    command = ["bash", "-eo", "pipefail", "-c", measure["run"]]
+    assert subprocess.run(command, cwd=tmp_path, env={**os.environ, "TOTAL": "2"}).returncode != 0
+    subprocess.run(command, cwd=tmp_path, env={**os.environ, "TOTAL": "1"}, check=True)
+    assert (tmp_path / publish["with"]["path"]).read_text(encoding="utf-8").endswith("tests/test_a.py::test_run\n")
+
+    pr = load_workflow("pr-fast.yml")
+    assert pr["permissions"]["actions"] == "read"
+    steps = {s["name"]: s for s in pr["jobs"]["pr-tests"]["steps"]}
+    fetch = steps["Read the nightly test budget"]["run"]
+    assert "branch=main&event=schedule&status=completed" in fetch
+    assert 'select(.conclusion == "success")' in fetch
+    assert "--name test-budget" in fetch
+    assert '--budget-marker "$RUNNER_TEMP/slow-tests.txt"' in steps["Run the selected tests"]["run"]
+
+    # Replay both outcomes without a network request.
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    env = {**os.environ, "RUNNER_TEMP": str(runner), "GITHUB_REPOSITORY": "example/repo"}
+    stub = """
+    gh() {
+        if [ "$1" = api ]; then echo 77; return; fi
+        [ "$1 $2 $3" = "run download 77" ] || return 1
+        mkdir -p "$RUNNER_TEMP/test-budget"
+        cp slow-tests.txt "$RUNNER_TEMP/test-budget/"
+    }
+    """
+    for command in ["gh() { return 1; }\n", stub]:
+        subprocess.run(["bash", "-e", "-c", command + fetch], cwd=tmp_path, env=env, check=True)
+        marker = runner / "slow-tests.txt"
+        assert marker.exists() == (command == stub)
+    assert marker.read_bytes() == (tmp_path / publish["with"]["path"]).read_bytes()

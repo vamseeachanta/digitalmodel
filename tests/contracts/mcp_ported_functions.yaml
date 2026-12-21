@@ -208,3 +208,11 @@ functions:
     output: water_depth
     expected: 360.2840320061017
     source: hand, 0.80 x 24 x 448.16 x 25.5^-2.4 x 1e6 / (1025 x 9.81) m (API RP 1111, 2009, Equation (18))
+
+  - path: digitalmodel.tug.jackup_wet_tow.drift_to_hazard
+    tool: drift_to_hazard
+    tool_file: mcp-server/drafts/drift-to-hazard.js
+    parameters: [flow, wave_east_m_s, wave_north_m_s, hazard_distance_m]
+    output: hazard_min
+    expected: 30
+    source: hand, 0.5 + 0.02 x 15 + 0.2 = 1 m/s east, 1800 m / (60 s/min x 1 m/s) = 30 min (#4702)
