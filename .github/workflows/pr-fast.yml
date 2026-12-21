@@ -57,26 +57,63 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # The default pull_request checkout is the merge of the PR into its base,
-      # so HEAD^1 is the base tip and HEAD is what main will look like. A later
-      # step adds the history of main when a selected test reads older commits.
-      - name: Checkout the merge commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 2
-          persist-credentials: false
+      # The checkout (about 26 s) runs beside the uv cache restore (about 20 s)
+      # instead of before it. A copy of the root files (uv.lock, uv.toml,
+      # pyproject.toml) takes about a second and is all setup-uv reads. The full
+      # checkout is the one actions/checkout made: the merge of the PR into its
+      # base, depth 2, so HEAD^1 is the base tip and HEAD is what main will look
+      # like. Nothing is left out of it. A later step adds the history of main
+      # when a selected test reads older commits.
+      # tests/workflows/test_pr_checkout_overlap.py runs both steps against a local origin.
+      - name: Start the full checkout in the background
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          copy="$RUNNER_TEMP/root-files"
+          git init -q "$copy"
+          git -C "$copy" fetch -q --depth=1 --filter=blob:none --no-tags "$REPOSITORY_URL" "$MERGE_SHA"
+          git -C "$copy" sparse-checkout set --cone
+          git -C "$copy" checkout -q FETCH_HEAD
+          git init -q .
+          git remote add origin "$REPOSITORY_URL"
+          git config --local gc.auto 0
+          (
+            set +e
+            git fetch --no-tags --prune --no-recurse-submodules --depth=2 origin \
+              "+$MERGE_SHA:refs/remotes/pull/$PR_NUMBER/merge" &&
+              git checkout -q --force "refs/remotes/pull/$PR_NUMBER/merge"
+            echo $? > "$RUNNER_TEMP/full-checkout.status"
+          ) < /dev/null > "$RUNNER_TEMP/full-checkout.log" 2>&1 &
 
       # Restore only: main writes the cache (.github/workflows/uv-cache-warm.yml). Unpruned, so
       # wheels come from the cache instead of the package index.
       - name: Install uv and Python 3.12 (with cache)
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
+          working-directory: ${{ runner.temp }}/root-files
           python-version: "3.12"
           activate-environment: true
           enable-cache: true
           cache-dependency-glob: "uv.lock"
           prune-cache: false
           save-cache: false
+
+      - name: Wait for the full checkout
+        timeout-minutes: 10
+        env:
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          until [ -s "$RUNNER_TEMP/full-checkout.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/full-checkout.log"
+          status=$(cat "$RUNNER_TEMP/full-checkout.status")
+          if [ "$status" != 0 ]; then
+            echo "::error::The background checkout failed with exit code $status"
+            exit 1
+          fi
+          test "$(git rev-parse HEAD)" = "$MERGE_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
 
       - name: Select test files
         id: select
@@ -128,22 +165,30 @@ jobs:
           print(render_pdf(page, page.with_suffix(".pdf")).message)
           PY
 
-      # Read data only from the scheduled sweep on main. If it failed or the
-      # artifact is unavailable, run every case the gate previously selected.
+      # Read the budget of the newest scheduled sweep on main of the last seven
+      # days that published one. A sweep publishes it when every shard wrote its
+      # JUnit report, failures included; it lists only tests that passed there,
+      # above their limit. Each nightly sweep runs every test whatever the list
+      # says. With no such budget, run every case the gate previously selected.
       - name: Read the nightly test budget
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/full-matrix-sweep.yml/runs"
-          if run=$(gh api "$endpoint?branch=main&event=schedule&status=completed&per_page=1" \
-              --jq '.workflow_runs[0] | select(.conclusion == "success") | .id') &&
-              [ -n "$run" ] &&
-              gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
-              [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
-            mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
-          else
-            echo "No complete nightly budget available. Keeping the full PR selection."
-          fi
+          since=$(date -u -d '7 days ago' +%F)
+          runs=$(gh api "$endpoint?branch=main&event=schedule&status=completed&created=>=$since&per_page=7" \
+            --jq '.workflow_runs[].id') || runs=""
+          for run in $runs; do
+            rm -rf "$RUNNER_TEMP/test-budget"
+            if gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
+                [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
+              mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
+              echo "Test budget from nightly run $run."
+              break
+            fi
+          done
+          [ -f "$RUNNER_TEMP/slow-tests.txt" ] ||
+            echo "No nightly budget in the last seven days. Keeping the full PR selection."
 
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
       - name: Run the selected tests

@@ -26,8 +26,9 @@ OPAQUE_STEPS = {
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
     "docs": "21422580722acd91e85c",
-    # Order nightly domains by duration and publish exact over-budget IDs after all shards.
-    "full-matrix-sweep": "75dc550e9b1b94d17c5b",
+    # Order nightly domains by duration and publish exact over-budget IDs after all shards
+    # report, failures included (failed tests are not listed).
+    "full-matrix-sweep": "d97789c9c6cd7e3bdfea",
     "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
     # Calls docs.yml for validation before the strict build and deployment.
     "pages": "2d0edd785ce9382860c3",
@@ -37,7 +38,9 @@ OPAQUE_STEPS = {
     # The browser step before tests/report_pack renders one page; it runs no test.
     # Both runners apply the nightly budget to ordinary groups. The aggregate checks
     # their results and exact coverage of the selection without invoking pytest.
-    "pr-fast": "cc3c4d2514b450abc5bc",
+    # The background checkout and its wait step run git only; the budget step reads the
+    # newest nightly budget of the last seven days.
+    "pr-fast": "3ed7d0dc101cf4ddeec4",
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "467c7b8df18de3809817",
     "publish": "b40937cfdd7c3fa2f5fd",

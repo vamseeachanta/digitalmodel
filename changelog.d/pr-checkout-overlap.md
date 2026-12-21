@@ -1,0 +1,1 @@
+- Run the PR test runners' checkout beside the uv cache restore. Read the slow-test budget from the latest successful nightly sweep of the last seven days. Move integration tests above 10 s to the nightly run.

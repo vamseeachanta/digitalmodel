@@ -332,7 +332,8 @@ def test_fast_gate_reuses_the_main_cache_without_writing_back() -> None:
     gate = setup("pr-fast.yml", "pr-tests")
     assert warm["with"]["save-cache"] is True
     assert gate["uses"] == warm["uses"]
-    assert gate["with"] == {**warm["with"], "save-cache": False}
+    # The gate restores from a copy of the root files; the key hashes the same uv.lock.
+    assert gate["with"] == {**warm["with"], "save-cache": False, "working-directory": "${{ runner.temp }}/root-files"}
     assert gate["with"]["prune-cache"] is False
     assert load_workflow("pr-fast.yml")["env"]["UV_LINK_MODE"] == "hardlink"
 
@@ -411,9 +412,10 @@ def test_pr_fast_gate_fetches_the_history_citation_tests_read() -> None:
     fast_gate.py sets the ``history`` output when it selects one (tests/scripts/test_fast_gate.py).
     Git refuses ``--unshallow`` on a full checkout, so the checkout has to stay shallow."""
     job = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]
-    (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
-    assert checkout["with"]["fetch-depth"] == 2
     names = [step["name"] for step in job["steps"]]
+    # The background checkout (tests/workflows/test_pr_checkout_overlap.py) stays shallow.
+    checkout = job["steps"][names.index("Start the full checkout in the background")]
+    assert "--depth=2 origin" in checkout["run"]
     fetch = job["steps"][names.index("Fetch the history of main")]
     assert fetch["if"] == "steps.select.outputs.history == 'true'"
     assert "--unshallow" in fetch["run"]
@@ -1365,7 +1367,11 @@ def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
     steps = {s["name"]: s for s in sweep["sweep-result"]["steps"]}
     measure = steps["Measure individual test times"]
     publish = steps["Publish the test budget"]
-    assert measure["if"] == publish["if"] == "github.ref == 'refs/heads/main' && needs.sweep-tests.result == 'success'"
+    # Failed tests are not listed (they stay on the PR gate); a missing shard report stops it.
+    assert measure["if"] == ("github.ref == 'refs/heads/main' && (needs.sweep-tests.result == 'success' "
+                             "|| needs.sweep-tests.result == 'failure')")
+    assert measure["continue-on-error"] == "${{ needs.sweep-tests.result != 'success' }}"
+    assert publish["if"] == "steps.measure.outcome == 'success'" and measure["id"] == "measure"
     assert publish["with"]["name"] == "test-budget"
     assert "budget_plugin" not in str(sweep["sweep-tests"])
     # Execute the real aggregation step on the nested artifact layout.
@@ -1385,8 +1391,7 @@ def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
     assert pr["permissions"]["actions"] == "read"
     steps = {s["name"]: s for s in pr["jobs"]["pr-tests"]["steps"]}
     fetch = steps["Read the nightly test budget"]["run"]
-    assert "branch=main&event=schedule&status=completed" in fetch
-    assert 'select(.conclusion == "success")' in fetch
+    assert "branch=main&event=schedule&status=completed&created=>=$since" in fetch
     assert "--name test-budget" in fetch
     assert '--budget-marker "$RUNNER_TEMP/slow-tests.txt"' in steps["Run the selected tests"]["run"]
 
