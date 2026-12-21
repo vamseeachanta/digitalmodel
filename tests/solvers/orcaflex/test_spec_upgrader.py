@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-import yaml
 
+from digitalmodel.common import fast_yaml
 from digitalmodel.solvers.orcaflex.spec_upgrader import (
     DetectedModelType,
     DetectionResult,
@@ -22,31 +22,31 @@ LIBRARY = REPO_ROOT / "docs" / "domains" / "orcaflex" / "library" / "model_libra
 # Real spec file tests
 # ---------------------------------------------------------------------------
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def riser_spec():
     path = LIBRARY / "a01_catenary_riser" / "spec.yml"
     if not path.exists():
         pytest.skip(f"Spec file not found: {path}")
     with open(path) as f:
-        return yaml.safe_load(f)
+        return fast_yaml.safe_load(f)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def mooring_spec():
     path = LIBRARY / "c03_turret_moored_fpso" / "spec.yml"
     if not path.exists():
         pytest.skip(f"Spec file not found: {path}")
     with open(path) as f:
-        return yaml.safe_load(f)
+        return fast_yaml.safe_load(f)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def pipeline_spec():
     path = LIBRARY / "m01_pipeline_lateral_buckling" / "spec.yml"
     if not path.exists():
         pytest.skip(f"Spec file not found: {path}")
     with open(path) as f:
-        return yaml.safe_load(f)
+        return fast_yaml.safe_load(f)
 
 
 class TestRiserDetection:

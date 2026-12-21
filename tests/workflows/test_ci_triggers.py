@@ -40,9 +40,19 @@ def _parse_workflow(text: str) -> dict:
     return yaml.safe_load(text)
 
 
-def load_workflow(filename: str) -> dict:
-    """Reuse parses across trigger cases. Each caller gets its own copy."""
-    return deepcopy(_parse_workflow((WORKFLOWS / filename).read_text(encoding="utf-8")))
+def load_workflow(filename: str | Path) -> dict:
+    """Read a workflow without changing YAML 1.1 boolean-key handling."""
+    text = (WORKFLOWS / filename).read_text(encoding="utf-8")
+    return deepcopy(_parse_workflow(text))
+
+
+def test_workflow_reads_are_independent_and_follow_edits(tmp_path):
+    path = tmp_path / "workflow.yml"
+    path.write_text("jobs: {build: {timeout-minutes: 5}}", encoding="utf-8")
+    load_workflow(path)["jobs"]["build"].clear()
+    assert load_workflow(path)["jobs"]["build"]["timeout-minutes"] == 5
+    path.write_text("jobs: {build: {timeout-minutes: 9}}", encoding="utf-8")
+    assert load_workflow(path)["jobs"]["build"]["timeout-minutes"] == 9
 
 
 @pytest.mark.parametrize("filename", GATES)
@@ -996,7 +1006,7 @@ def test_no_pull_request_workflow_starts_on_edits_labels_or_reviews() -> None:
     ``edited`` is accepted only on the base-change workflow, whose job runs for a base change alone."""
     allowed = {"opened", "synchronize", "reopened", "ready_for_review"}
     for path in sorted(WORKFLOWS.glob("*.yml")):
-        workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+        workflow = load_workflow(path.name)
         triggers = workflow["on"] if "on" in workflow else workflow[True]
         if not isinstance(triggers, dict):
             continue
