@@ -6,9 +6,35 @@ displacement, stress, and strain fields from FEM solutions.
 
 import math
 import re
+from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
+
+
+@dataclass(frozen=True)
+class DatStressFrame:
+    """Global stresses in deck units, keyed by (element, integration point).
+
+    Tensors follow stress_linearization.equivalent order (xx, yy, zz, xy, yz, zx).
+    Step and increment come from STA, total time and element set from DAT.
+    """
+
+    solver_version: str
+    element_set: str
+    step: int
+    increment: int
+    total_time: float
+    stresses: dict[tuple[int, int], tuple[float, float, float, float, float, float]]
+
+
+# CalculiX 2.22 printout.f format 106 and printoutint.f global S records.
+_STRESS_HEADER = re.compile(
+    r"stresses \(elem, integ\.pnt\.,sxx,syy,szz,sxy,sxz,syz\) "
+    r"for set (\S+) and time\s+(\d\.\d{7}[ED][+-]\d{2})"
+)
+_STRESS_VALUE = re.compile(r"[+-]?\d\.\d{6}[ED][+-]\d{2}")
 
 
 def _number(value: str) -> float:
@@ -17,6 +43,20 @@ def _number(value: str) -> float:
     if not math.isfinite(result):
         raise ValueError("Non-finite solver result")
     return result
+
+
+def _same_printed_time(dat_time: float, sta_time: float) -> bool:
+    """Check overlap of the rounding intervals for DAT and STA total time."""
+    if dat_time == sta_time:
+        return True
+    if min(dat_time, sta_time) <= 0:
+        return False
+    # printout.f E14.7 and writesta.f E13.6 print seven and six digits.
+    # At a power of ten the spacing below the boundary is ten times finer.
+    dat, sta = Decimal(str(dat_time)), Decimal(str(sta_time))
+    exponent = min(dat, sta).adjusted()
+    half_widths = Decimal("0.5").scaleb(exponent - 6) + Decimal("0.5").scaleb(exponent - 5)
+    return abs(dat - sta) <= half_widths
 
 
 class CalculiXResultParser:
@@ -60,7 +100,7 @@ class CalculiXResultParser:
         }
 
     def parse_dat_file(self) -> dict:
-        """Parse .dat summary file for reaction forces."""
+        """Read reactions and buckling factors. Use parse_dat_stresses for tensors."""
         dat_path = self.work_dir / f"{self.job_name}.dat"
         if not dat_path.exists():
             raise FileNotFoundError(f"DAT file not found: {dat_path}")
@@ -69,6 +109,45 @@ class CalculiXResultParser:
         reactions = self._extract_reactions(content)
         return {"reactions": reactions,
                 "buckling_factors": self._extract_buckling_factors(content)}
+
+    def parse_dat_stresses(
+        self, *, solver_version: str, expected_points: set[tuple[int, int]]
+    ) -> DatStressFrame:
+        """Read one CalculiX 2.22 *EL PRINT, GLOBAL=YES stress table.
+
+        Supply the run's version and expected (element, integration point) pairs
+        from the mesh. DAT contains neither a version nor a record count. A
+        matching STA file is required. FRD display fields remain independent.
+        """
+        if solver_version != "2.22":
+            raise ValueError("DAT stress parsing requires CalculiX 2.22")
+        lines = (self.work_dir / f"{self.job_name}.dat").read_text().splitlines()
+        headers = [i for i, line in enumerate(lines) if line.lstrip().startswith("stresses")]
+        if not headers:
+            raise ValueError("Missing DAT stress table")
+        if len(headers) != 1:
+            raise ValueError("Multiple DAT stress tables (duplicate or mixed increments)")
+        start = headers[0]
+        header = _STRESS_HEADER.fullmatch(lines[start].strip())
+        if not header:
+            raise ValueError("Unsupported or incomplete DAT stress header")
+        element_set, time = header.groups()
+        total_time = _number(time)
+        stresses = self._read_dat_stresses(lines, start)
+        if not stresses or stresses.keys() != expected_points:
+            raise ValueError("Incomplete or unexpected DAT integration point coverage")
+
+        matches = [
+            row for row in self.parse_sta_file()["increments"]
+            if _same_printed_time(total_time, row["total_time"])
+        ]
+        if len(matches) != 1:
+            raise ValueError("DAT stress time requires a unique converged STA increment")
+        row = matches[0]
+        if row["step"] < 1 or row["increment"] < 1:
+            raise ValueError("Invalid STA step or increment")
+        return DatStressFrame(solver_version, element_set, row["step"], row["increment"],
+                              total_time, stresses)
 
     def parse_sta_file(self) -> dict:
         """Read converged increments, never equate solver failure to collapse.
@@ -221,6 +300,31 @@ class CalculiXResultParser:
     # ------------------------------------------------------------------
     # DAT parsing
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _read_dat_stresses(lines: list[str], start: int) -> dict:
+        stresses = {}
+        for i in range(start + 1, len(lines)):
+            fields = lines[i].split()
+            if not fields:
+                continue
+            # A subsequent *PRINT section starts after a blank line.
+            if stresses and not lines[i - 1].strip() and fields[0].isalpha():
+                break
+            if (
+                len(fields) != 8
+                or not all(s.isdecimal() for s in fields[:2])
+                or not all(_STRESS_VALUE.fullmatch(s) for s in fields[2:])
+            ):
+                raise ValueError(f"Truncated or unsupported DAT stress record at line {i + 1}")
+            key = int(fields[0]), int(fields[1])
+            if min(key) < 1:
+                raise ValueError(f"Invalid DAT element or integration point {key}")
+            if key in stresses:
+                raise ValueError(f"Duplicate DAT stress record {key}")
+            xx, yy, zz, xy, xz, yz = map(_number, fields[2:])
+            stresses[key] = xx, yy, zz, xy, yz, xz
+        return stresses
 
     @staticmethod
     def _extract_buckling_factors(content):
