@@ -3,8 +3,8 @@
 # One pytest node ID per line. Refresh from a full run's JUnit XML; see
 # scripts/ci/fast_gate.py.
 # On 21 Dec the riser provenance rebuild took 106 s in the four-worker full run.
-# Both the shared HTML rebuild (#5603) and the two catalogue builds (#5578)
-# exceeded 60 s on 21 Dec. Either HTML test can start the shared fixture.
+# The shared HTML rebuild (#5603), two catalogue builds and 48 drilling-riser
+# model builds (#5578) exceeded 60 s. Either HTML test can start the fixture.
 # Measured 19 Dec 2026: the 175 test files over 5 s in scripts/ci/test_durations.json,
 # Python 3.12, 4 workers. Security, secret, legal and privacy checks are never listed
 # (left out: test_published_documentation_has_no_internal_host, 15.6 s;
@@ -25,6 +25,7 @@ tests/docs/test_implementation_map_families.py::test_supplemental_family_is_requ
 tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[scour]
 tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[second-order-slow-drift-response]
 tests/docs/test_implementation_map_families.py::test_supplemental_family_is_required[sloshing]
+tests/drilling_riser/test_generic_campaign.py::GenericCampaignTests::test_generated_models_and_repeatability
 tests/hydrodynamics/hull_library/test_column_pontoon_form.py::test_rounded_columns_and_pontoons[1]
 tests/hydrodynamics/hull_library/test_parametric_form.py::test_wigley_brep_signature[10-6.25-4.31]
 tests/hydrodynamics/hull_library/test_parametric_form.py::test_wigley_brep_signature[20-8-7.119738]
