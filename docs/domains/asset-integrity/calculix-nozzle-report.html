@@ -87,17 +87,18 @@ one azimuth from the ring average. The remaining 0.090 MPa is the shortfall in r
 One wall thickness away, the shell cut recovers 100.25% of the applied torque.</p>
 <div class="pair">
 <section>
-<h3>Still to check</h3>
-<p>Local shear GCI is 2.724%, above 1%. A physical peak, fatigue life and code compliance
-are not established. Weld geometry, service cycles and material allowables are missing.</p>
+<h3>Pressure fatigue screen</h3>
+<p>The 193.403 MPa junction range gives <strong>201,656 cycles</strong> on the D curve in air.
+A 10% increase in range raises damage per cycle by 33.1%.</p>
 </section>
 <section>
-<h3>Way forward</h3>
-<p>Keep the applied torque. Refine around the circumference and through the wall,
-then repeat both cut balances. Model the measured weld profile before assessing fatigue.</p>
+<h3>Still to check</h3>
+<p>Local shear GCI is 2.724%, above 1%. A physical peak, service life and code compliance
+are not established. Weld geometry, load history and material allowables are missing.</p>
 </section>
 </div>
-<footer><a href="#appendix">Appendix A · Model, hand checks and stress recovery</a></footer>
+<footer><a href="#appendix">Appendix A · Model and stress recovery</a> &nbsp;
+<a href="#fatigue">Appendix B · Fatigue hand check and sensitivity</a></footer>
 </article>
 
 <article id="appendix">
@@ -155,12 +156,54 @@ uniform shear is T / (2πR²t) = 20/π MPa. Local mean τ<sub>xy</sub> is −5.5
 Integrate over the actual wall height at 17 rays and reflect the quarter. Nodal stresses recover 98.58% of T
 at 50 mm (6.276 MPa) and 100.25% at 60 mm. Percentages and GCI come from the saved study.
 Rounding stresses before division can change the last digit.</p>
+<p>Keep the applied torque. Refine around the circumference and through the wall,
+then repeat both cut balances.</p>
 <footer>
 <a href="calculix-nozzle-vessel.md">Saved results and solver commands</a> ·
 <a href="https://github.com/vamseeachanta/digitalmodel/pull/5505">#5505</a> ·
 <a href="https://github.com/vamseeachanta/digitalmodel/pull/5519">#5519</a><br>
 Regenerate both figures from the saved tables with <code>python3.12 examples/calculix/nozzle_figures.py</code>.
 </footer>
+</article>
+
+<article id="fatigue">
+<header><span>Appendix B &nbsp; / &nbsp; Pressure cycling</span><span>Radial nozzle</span></header>
+<h2>Fatigue sensitivity at the junction</h2>
+<p class="lead">For the assumed 0–2–0 MPa pressure cycle, the D curve in air gives
+<strong>201,656 cycles</strong>. Increasing the range by 10% reduces this to 151,507 cycles.</p>
+<h3>Which stress enters the curve?</h3>
+<p>Pressure and cap thrust rise together from zero. The tensor change at each face
+therefore equals the loaded tensor. At x = 50 mm, y = 0, the higher face von Mises
+value of the linearised membrane plus bending tensor gives the full range
+Δσ = 193.403 MPa (Table 1, h = 0.3125 mm). The singular peak, thermal case and
+torque are excluded.</p>
+<h3>Hand check</h3>
+<p>The <a href="../../../src/digitalmodel/fatigue/c203_sn_tables.py">digitalmodel D curve in air</a>
+uses DNV-RP-C203 (October 2011), Table 2-1. Each range exceeds the 52.63 MPa knee.
+With Δσ in MPa, N = 10<sup>12.164</sup> / Δσ³. At the saved range this gives
+1.45881426 × 10¹² / 7,234,185.14 = 201,655.64 cycles.
+One pressure cycle consumes a Miner damage fraction of 1/N.</p>
+<div class="scroll">
+<table>
+<caption>Table B1. Separate range cases. The ±10% variation tests sensitivity independently of mesh GCI.</caption>
+<thead><tr><th>Range factor</th><th>Δσ (MPa)</th><th>S-N cycles N</th><th>Damage per cycle</th></tr></thead>
+<tbody>
+<tr><td>0.90</td><td>174.0627</td><td>276,620</td><td>3.6151 × 10⁻⁶</td></tr>
+<tr><td>1.00</td><td>193.4030</td><td>201,656</td><td>4.9589 × 10⁻⁶</td></tr>
+<tr><td>1.10</td><td>212.7433</td><td>151,507</td><td>6.6004 × 10⁻⁶</td></tr>
+</tbody>
+</table>
+</div>
+<p>For a range factor f, damage per cycle scales with f³. The two variations
+give 0.90³ = 0.729 and 1.10³ = 1.331 times the baseline damage.</p>
+<h3>Limits of the screen</h3>
+<p>The equivalent range is a proxy for structural stress. Class D in air is an
+illustrative welded steel comparison. No additional concentration, thickness or
+design factor is applied. Weld hot-spot stress, detail class and service life are
+not established without weld geometry and orientation, material, environment and load history.</p>
+<footer>Run <code>PYTHONPATH=src python3.12 -m examples.calculix.nozzle_fatigue</code>
+from the repository root to reproduce Table B1 from the
+<a href="calculix-nozzle-vessel.md">saved pressure study</a>.</footer>
 </article>
 </main>
 </body>

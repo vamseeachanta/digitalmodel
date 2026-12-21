@@ -162,6 +162,50 @@ the actual fillet geometry. The GCI estimates measure sensitivity to
 these two directions of refinement only. The elastic screen below still
 uses the offset crown line.
 
+## Pressure cycling at the junction
+
+The [fatigue screen](calculix-nozzle-report.html#fatigue) gives **201,656
+cycles** for an assumed pressure cycle from 0 to 2 MPa and back to 0.
+Pressure and cap tractions vary together, with no torque or thermal load.
+The unloaded tensor is zero, so the von Mises stress of the tensor change
+equals the loaded value at each face. The larger linearised face value
+in the 0.3125 mm row above gives the full range Δσ = 193.403 MPa.
+The singular edge maximum and the offset crown stresses are excluded.
+
+The [example](../../../examples/calculix/nozzle_fatigue.py) reads that
+table and calls [`get_library_curve("DNV-RP-C203:D:air").cycles`](../../../src/digitalmodel/fatigue/sn_library.py).
+Run from the repository root with the fatigue dependencies, without a solver.
+
+```sh
+PYTHONPATH=src python3.12 -m examples.calculix.nozzle_fatigue
+PYTHONPATH=src python3.12 -m pytest tests/solvers/calculix/test_nozzle_fatigue.py
+```
+
+Class D in air is an illustrative welded steel comparison. The
+[public digitalmodel parameters](../../../src/digitalmodel/fatigue/c203_sn_tables.py)
+cite DNV-RP-C203 (October 2011), Table 2-1. The same D coefficients appear
+in the [public 2014 table](https://wiki.unece.org/download/attachments/26902968/R55_11_03-C203_DNVGL-RP-0005_2014-06.pdf#page=21).
+All three ranges exceed the 52.63 MPa knee. By hand, N = 10^12.164 / Δσ³
+= 1.45881426 × 10¹² / 7,234,185.14 = 201,655.64 cycles at the saved range.
+Miner damage for one cycle is 1/N. Scaling the range by f scales this
+damage by f³ and divides N by f³.
+
+| Range factor | Δσ (MPa) | S-N cycles N | Damage per cycle |
+|---:|---:|---:|---:|
+| 0.90 | 174.0627 | 276,620 | 3.6151 × 10⁻⁶ |
+| 1.00 | 193.4030 | 201,656 | 4.9589 × 10⁻⁶ |
+| 1.10 | 212.7433 | 151,507 | 6.6004 × 10⁻⁶ |
+
+The ±10% variation tests sensitivity to the range. It is independent of
+the mesh GCI. A 10% increase raises damage per cycle by 33.1%.
+
+The linearised equivalent range is a proxy. A weld hot-spot stress and
+the applicable detail class are not established without the weld profile,
+orientation and fabrication details. The calculation applies no additional
+stress concentration, thickness or design factor. Service damage, life in
+years and code compliance are not established. They require the material,
+environment, load history and governing design criteria.
+
 ## Thermal case and elastic screen
 
 A uniform 60 K rise gives 12 × 10⁻⁶ × 60 × 1,200 = 0.864 mm axial

@@ -1,0 +1,1 @@
+- The CalculiX nozzle example (#4703) screens pressure cycling with the saved linearised junction stress and the D curve in air, with a hand check and stress range sensitivity.
