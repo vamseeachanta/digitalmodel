@@ -10,16 +10,19 @@ another member. Columns:
 * ``total_force_kN``, ``total_moment_seabed_kNm`` the same for the full column.
 
 Regenerate with ``python -m digitalmodel.current_loads.lookup <out.csv>``.
+Use ``--verification`` for the separate force comparison on one metre.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
-import sys
 from pathlib import Path
 
-from digitalmodel.current_loads.codes import PROFILE_RULES
-from digitalmodel.current_loads.loads import RHO_SEAWATER, member_load
+from digitalmodel.current_loads.codes import NOT_ESTABLISHED, PROFILE_RULES, reference_bases
+from digitalmodel.current_loads.loads import RHO_SEAWATER, drag_per_metre, member_load
+from digitalmodel.current_loads.profiles import PowerLawProfile
+from digitalmodel.current_loads.sources import load_register
 
 PROFILES = ("slab", "power_1_7", "linear_shear", "dnv_wind_linear_d0")
 WATER_DEPTHS = (50.0, 100.0, 200.0)
@@ -69,14 +72,65 @@ def build_rows() -> list[dict[str, str]]:
     return rows
 
 
-def write_csv(path: str | Path) -> Path:
+def verification_rows() -> list[dict[str, str]]:
+    """Compare the registered Cd values over the same metre for each trial profile."""
+    depth, vs = 100.0, 2.0
+    top, bottom = 24.0, 25.0
+    profiles = {
+        "slab": PROFILE_RULES["slab"](vs, depth),
+        "power_1_5": PowerLawProfile(vs, depth, exponent=1 / 5),
+        "power_1_7": PROFILE_RULES["power_1_7"](vs, depth),
+        "linear_shear": PROFILE_RULES["linear_shear"](vs, depth),
+    }
+    register = load_register()
+    bases = [b for b in reference_bases() if not b.component_only]
+    # At fixed profile and surface, the force ratio is the Cd ratio.
+    ratios = {}
+    for surface in {b.surface for b in bases}:
+        matched = [b.cd for b in bases if b.surface == surface and b.cd is not None]
+        if len(matched) > 1:
+            ratios[surface] = f"{max(matched) / min(matched):.6f}"
+
+    slab_force = drag_per_metre(vs, DIAMETER, 1.0) * (bottom - top)
+    rows = []
+    for name, profile in profiles.items():
+        unit_force = member_load(profile, DIAMETER, 1.0, top, bottom).force
+        factor = unit_force / slab_force
+        for basis in bases:
+            cd = basis.cd
+            rows.append({
+                "profile": name,
+                "water_depth_m": f"{depth:g}",
+                "surface_speed_m_per_s": f"{vs:g}",
+                "top_m": f"{top:g}",
+                "bottom_m": f"{bottom:g}",
+                "profile_factor": f"{factor:.8f}",
+                "code": basis.code,
+                "surface": basis.surface,
+                "cd_basis": basis.cd_basis,
+                "cd_status": register[basis.cd_basis].clause_status if cd is not None else NOT_ESTABLISHED,
+                "cd": f"{cd:g}" if cd is not None else NOT_ESTABLISHED,
+                "K": f"{factor * cd:.8f}" if cd is not None else NOT_ESTABLISHED,
+                "force_N": f"{unit_force * cd:.3f}" if cd is not None else NOT_ESTABLISHED,
+                "code_max_min": ratios.get(basis.surface, NOT_ESTABLISHED),
+            })
+    return rows
+
+
+def write_csv(path: str | Path, *, verification: bool = False) -> Path:
     path = Path(path)
+    rows = verification_rows() if verification else build_rows()
     with open(path, "w", newline="", encoding="utf-8") as fh:
-        w = csv.DictWriter(fh, fieldnames=COLUMNS, lineterminator="\n")
+        w = csv.DictWriter(fh, fieldnames=rows[0].keys() if verification else COLUMNS, lineterminator="\n")
         w.writeheader()
-        w.writerows(build_rows())
+        w.writerows(rows)
     return path
 
 
 if __name__ == "__main__":  # pragma: no cover
-    write_csv(sys.argv[1] if len(sys.argv) > 1 else "current-unit-member-lookup.csv")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--verification", action="store_true", help="compare codes over one metre")
+    parser.add_argument("path", nargs="?")
+    args = parser.parse_args()
+    default = "current-1m-verification.csv" if args.verification else "current-unit-member-lookup.csv"
+    write_csv(args.path or default, verification=args.verification)

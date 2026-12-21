@@ -334,7 +334,7 @@ RISER_TRAVEL_METHOD = {
     "set_down": (
         "geometric set-down of the top of a straight riser of fixed length L under platform "
         "offset X, the vertical drop L - sqrt(L^2 - X^2), evaluated as "
-        "X^2 / (L + sqrt(L^2 - X^2)); Pythagoras"
+        "X (X/L) / (1 + sqrt(((L-X)/L)(1+X/L))); Pythagoras"
     ),
     "stretch": (
         "static elastic stretch of a riser whose effective tension falls linearly from T_top "
@@ -423,7 +423,15 @@ class RiserTravelResult:
 
 def _set_down(length: float, offset: float) -> float:
     """Vertical drop of the top of a straight riser of fixed length under offset."""
-    return offset * offset / (length + math.sqrt(length * length - offset * offset))
+    # Factor L²-X² near full offset and scale before multiplying to avoid overflow.
+    ratio = offset / length
+    height_ratio = math.sqrt((length - offset) / length * (1 + ratio))
+    return offset * ratio / (1 + height_ratio)
+
+
+def _travel_text(distance: float) -> str:
+    """Keep the direction of a sub-millimetre margin visible in the verdict."""
+    return f"{distance:.3g}" if 0 < distance < 0.0005 else f"{distance:.3f}"
 
 
 def riser_travel(data: RiserTravelInput) -> RiserTravelResult:
@@ -458,21 +466,22 @@ def riser_travel(data: RiserTravelInput) -> RiserTravelResult:
         raise ValueError("steady_offset_m + dynamic_offset_m must be less than riser_length_m")
     set_down_steady = _set_down(length, steady)
     set_down_total = _set_down(length, steady + dynamic)
-    stretch = (tension * length - weight * length * length / 2) / stiffness
+    mean_tension = tension - weight * length / 2
+    stretch = _check(mean_tension / stiffness * length, "stretch_m")
     stretch_up = stretch if basis == "untensioned" else 0.0
     down_parts = {"set_down_m": set_down_total, "heave_m": heave, "tide_m": tide, "draft_change_m": draft}
     up_parts = {"heave_m": heave, "tide_m": tide, "draft_change_m": draft, "stretch_m": stretch_up}
-    up = sum(up_parts.values())
-    down = sum(down_parts.values())
+    up = _check(sum(up_parts.values()), "up_travel_m")
+    down = _check(sum(down_parts.values()), "down_travel_m")
     up_margin = up_available - up
     down_margin = down_available - down
     failures = []
     if up_margin < 0:
-        failures.append(f"travel past the up stop by {-up_margin:.3f} m")
+        failures.append(f"travel past the up stop by {_travel_text(-up_margin)} m")
     if down_margin < 0:
-        failures.append(f"travel past the down stop by {-down_margin:.3f} m")
+        failures.append(f"travel past the down stop by {_travel_text(-down_margin)} m")
     verdict = "FAIL: " + "; ".join(failures) if failures else (
-        f"PASS: margin {up_margin:.3f} m to the up stop and {down_margin:.3f} m to the down stop"
+        f"PASS: margin {_travel_text(up_margin)} m to the up stop and {_travel_text(down_margin)} m to the down stop"
     )
     return RiserTravelResult(
         set_down_steady, set_down_total, stretch, stretch_up, bottom, up_parts, down_parts,

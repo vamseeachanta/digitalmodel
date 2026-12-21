@@ -8,6 +8,8 @@ from assetutilities.common.yml_utilities import ymlInput
 from assetutilities.common.utilities import get_colors
 from assetutilities.common.saveData import saveDataYaml
 
+from . import rao_checks
+
 
 class RAOAnalysis:
     def __init__(self):
@@ -407,20 +409,27 @@ class RAOAnalysis:
 
         return vessel_data
 
-    def check_amplitudes(self):
-        raise NotImplementedError("check_amplitudes is not implemented; no check is made (#4979 PS-20)")
+    # The five checks below were empty and then refused (#4979 PS-20); they now
+    # run the checks of rao_checks.py on one OrcaFlex vessel type (#36).
+    def check_amplitudes(self, vessel_type, **limits):
+        """Long-wave amplitudes against the free-floating limits; see rao_checks."""
+        return rao_checks.check_amplitudes(vessel_type, **limits)
 
-    def check_phases(self):
-        raise NotImplementedError("check_phases is not implemented; no check is made (#4979 PS-20)")
+    def check_phases(self, vessel_type, **limits):
+        """Long-wave phases against the surface motion; see rao_checks."""
+        return rao_checks.check_phases(vessel_type, **limits)
 
-    def check_locations(self):
-        raise NotImplementedError("check_locations is not implemented; no check is made (#4979 PS-20)")
+    def check_locations(self, vessel_type, draught=None):
+        """RAO origin and phase origin of one draught; see rao_checks."""
+        return rao_checks.check_locations(vessel_type, draught)
 
-    def check_definitions(self):
-        raise NotImplementedError("check_definitions is not implemented; no check is made (#4979 PS-20)")
+    def check_definitions(self, vessel_type, draught=None):
+        """Columns and rows of one draught's displacement RAO table; see rao_checks."""
+        return rao_checks.check_definitions(vessel_type, draught)
 
-    def check_units(self):
-        raise NotImplementedError("check_units is not implemented; no check is made (#4979 PS-20)")
+    def check_units(self, vessel_type):
+        """RAO unit and phase conventions of the vessel type; see rao_checks."""
+        return rao_checks.check_units(vessel_type)
 
     def assess_orcaflex_seastate_raos(self, cfg):
         self.cfg = cfg

@@ -22,11 +22,13 @@ criteria and operating envelopes is NOT_EVALUATED.
 | QA command | 2026-10-28 | Declare the YAML dependency needed for test collection and distinguish recorded failures from environment-dependent missing imports. |
 | Static tow demand (#4676) | 2026-12-14 | Added the barge cross-check, reflection coefficients and two-leg bridle equilibrium. |
 | Towline class rules (#5121) | 2026-12-19 | Replaced the flat class factors, which understated the DNV minimum, with cited rules; LR is refused. |
+| Jackup wet tow (#4702) | 2026-12-20 | Compare transit, recovery after one line parts and continuous forecast cover. |
 
 ## 1. Purpose and scope
 
-The inventory covers the baseline tug package and the static tow calculations
-in #4676. Source locators refer to the current implementation. The synthetic
+The inventory covers the baseline tug package, static tow calculations
+and the [jackup wet-tow example](../../../../docs/domains/ship-design/tug/jackup-wet-tow.md).
+Source locators refer to the current implementation. The synthetic
 cases check arithmetic only. Equipment suitability remains unevaluated.
 
 The inventory includes every authored public function, class and public class
@@ -34,7 +36,7 @@ member under the existing AST checker's contract. Dataclass fields and enum
 members are described with their classes; there are no authored public methods
 at the pin. Imported helpers are identified in section 9. The initializer only
 describes submodules and provides no convenience exports.
-[src/digitalmodel/tug/__init__.py:L1-L12]
+[src/digitalmodel/tug/__init__.py:L1-L13]
 
 `passing_ship_forces` and `vessel_seakeeping` are outside this pack. Their packs
 and consistency tests remain follow-up under the parent multi-module issue.
@@ -45,7 +47,7 @@ Units are encoded in parameter and field names; no runtime unit conversion
 framework is enforced. `_t` denotes tonnes-force for towline and pull, but
 displacement and fuel quantities are mass in tonnes. Angles are degrees,
 lengths metres, power kW, energy kWh or kJ as named, and assist speed knots.
-All result dataclasses are mutable records with no constructor validation.
+The wet-tow records are frozen. Other result dataclasses are mutable.
 Defaults cited below are implementation assumptions, not recommendations.
 
 | Public symbol | Inputs, units and validation | Output contract and public data members | Evidence |
@@ -82,6 +84,18 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `snapback_recoil_energy` | `line_load_t` unchecked; `line_length_m`, `line_mbl_t`, `elongation_at_break` positive by comparisons; elongation default exists | kJ linear-spring energy proxy; no recoil velocity, exclusion-zone geometry or injury criterion | [src/digitalmodel/tug/towline.py:L202-L233] |
 | `PadeyeForce` | Required fields, no checks | `forward_t`, `transverse_t` positive to starboard, `vertical_t` positive up and `tension_t` | [src/digitalmodel/tug/towline.py:L236-L243] |
 | `bridle_forces` | Finite longitudinal `tow_force_t` ? 0, positive spacing and reach, signed rise | Pair of `PadeyeForce` records in port, starboard order | [src/digitalmodel/tug/towline.py:L246-L276] |
+| `WetTow` | Windage, hull geometry, Hs, flows, wave drift, track clearance and route | Shared load and drift inputs in SI units | [src/digitalmodel/tug/jackup_wet_tow.py:L29-L43] |
+| `Line` | MBL, amplification, payout, submerged weight and EA | Main or emergency line inputs | [src/digitalmodel/tug/jackup_wet_tow.py:L47-L54] |
+| `Tug` | Rating per tug, delivery fractions, lines and response in minutes | Single tug or one of two identical tugs | [src/digitalmodel/tug/jackup_wet_tow.py:L58-L70] |
+| `LineCheck` | Per-line result | Design load, safety factors, elastic, geometric and combined stiffness | [src/digitalmodel/tug/jackup_wet_tow.py:L74-L81] |
+| `line_check` | Line and rated BP in tf | Class check and free catenary stiffness at rated pull | [src/digitalmodel/tug/jackup_wet_tow.py:L84-L115] |
+| `DriftTrack` | Free drift result | East and north velocities, speed, bearing and minutes to contact | [src/digitalmodel/tug/jackup_wet_tow.py:L119-L126] |
+| `drift_to_hazard` | Constant flow case, wave drift in m/s and distance along track in m | Zero speed gives infinite time and no bearing | [src/digitalmodel/tug/jackup_wet_tow.py:L129-L149] |
+| `WeatherWindow` | Joint forecast result | Limits, tow hours, longest spell, surplus and first possible start | [src/digitalmodel/tug/jackup_wet_tow.py:L153-L161] |
+| `weather_window` | Tow, paired Hs and wind intervals, alphas, step and contingency in hours | Continuous window covering transit and contingency | [src/digitalmodel/tug/jackup_wet_tow.py:L164-L203] |
+| `TowOption` | One arrangement | Demand, line checks, surviving pull, time and distance margins and mechanical verdict | [src/digitalmodel/tug/jackup_wet_tow.py:L207-L226] |
+| `WetTowComparison` | Both arrangements | Options, drift, forecast, stability basis and decision | [src/digitalmodel/tug/jackup_wet_tow.py:L289-L297] |
+| `compare_wet_tow` | Tow, tug alternatives, forecast inputs and verified stability wind speeds in knots | Fewest tugs meeting the screen, neither, or not established for missing stability evidence | [src/digitalmodel/tug/jackup_wet_tow.py:L300-L357] |
 
 The source-file census also includes the initializer described in section 1.
 `constants.py` defines the enum above and the following data: `BP_FACTOR_T_PER_KW`,
@@ -252,6 +266,11 @@ require independently sourced criteria and evidence for its intended use.
 
 ## 9. Dependencies and other implementations
 
+`jackup_wet_tow` calls `required_bollard_pull` and `towline_load`. It uses
+`advective_displacement_m` for current and wind, `solve_towline` for suspended
+geometry and `window_spans` for consecutive forecast intervals.
+[src/digitalmodel/tug/jackup_wet_tow.py:L11-L25]
+
 The pack imports no package during AST inventory. The E1 runtime imports only
 the towline module and its constants, math and dataclass dependencies.
 [scripts/docs/check_agent_pack_functions.py:L76-L122]
@@ -273,6 +292,7 @@ The following is executable test coverage, not measured engineering performance:
 
 | Existing test file | Supported observation | Evidence |
 |---|---|---|
+| `test_jackup_wet_tow.py` | Hand checks of pull, recovery, drift, line strength and stiffness, shared limits and tug choice | [tests/tug/test_jackup_wet_tow.py:L82-L259] |
 | `test_required_bollard_pull.py` | Generic raked barge, tug capacity comparison, reflection coefficients and padeye force balance | [tests/tug/test_required_bollard_pull.py:L18-L130] |
 | `test_tug_toolkit.py` | Pull/escort behavior, sampled girting, contact/energy screens, DNV 2010, DNV 2020 and ABS 2014 towline factors at hand-worked pulls, LR refusal, recoil trend, duty-cycle and emissions behavior | [tests/tug/test_tug_toolkit.py:L60-L403] |
 | `test_towline_explicit_parameters.py` | Explicit reference/exponent behavior and clipping around explicit caps | [tests/tug/test_towline_explicit_parameters.py:L19-L132] |

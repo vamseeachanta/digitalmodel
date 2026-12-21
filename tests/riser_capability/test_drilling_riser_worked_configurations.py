@@ -226,3 +226,15 @@ def test_check_mode_reproduces_and_detects_drift(builder, tmp_path):
     target = tmp_path / next(iter(outputs))
     target.write_text(target.read_text(encoding="utf-8").replace("0", "1", 1), encoding="utf-8")
     assert builder.write_or_check(outputs, root=tmp_path, check=True) == 1
+
+
+def test_half_point_rounding_ignores_floating_point_noise(builder):
+    """The current load is 82.01025, on a 6-digit half-point; one ulp either side
+    must not change the committed digit (issue #5482)."""
+    import math
+
+    value = 82.01025
+    expected = float(format(value, ".6g"))
+    assert expected == 82.0102
+    for noisy in (math.nextafter(value, 0.0), value, math.nextafter(value, math.inf)):
+        assert builder.round_values(noisy) == expected

@@ -52,6 +52,12 @@ def test_every_family_node_names_a_parameter_of_the_test(tmp_path):
     ]}))
     found = fast_gate.pinned_nodes(["src/digitalmodel/geotechnical/scour.py"], root)
     assert found["nodes"] == [fast_gate.FAMILY_NODE.format("scour")]
+    # A second selection in the same process must see either input change.
+    (root / fast_gate.FAMILY_TEST).write_text('MEMBERS = {"unlisted": ()}\n')
+    changed = fast_gate.pinned_nodes(["src/digitalmodel/geotechnical/scour.py"], root)
+    assert changed["nodes"] == [fast_gate.FAMILY_NODE.format("unlisted")]
+    (root / fast_gate.IMPLEMENTATION_MAP).write_text('{"families": []}')
+    assert fast_gate.pinned_nodes(["src/digitalmodel/geotechnical/scour.py"], root)["nodes"] == []
 
 
 def test_the_pinned_nodes_fit_in_the_gate():

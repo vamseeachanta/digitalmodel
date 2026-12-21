@@ -1,0 +1,1 @@
+- DNV-RP-H103 6D buoys: the 23 methods that were identical in the circular and rectangular classes now live once in `buoy_base.DNVRPH103BuoyBase`; exported values are unchanged, and the structure workflow's calculator digest now covers the base module (#23).

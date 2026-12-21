@@ -16,15 +16,15 @@ The braces are left out. Two values are taken from the diffraction result itself
 |---|---|---|---|
 | Heave stiffness | 3,744 kN/m (rho g A_w) | 3,717 kN/m (model) | +0.7 % (braces left out) |
 | Natural period | 17.44 s | not tabulated; RAO peak between 17 and 19 s | — |
-| Cancellation period | 15.28 s | heave damping least (0.42 kN s/m) at 15 s | consistent |
-| RAO at 15.28 s | near zero | 0.350 m/m | the diffraction RAO does not vanish |
+| Cancellation period | 15.27 s | heave damping least (0.42 kN s/m) at 15 s | 0.27 s above damping minimum |
+| RAO at 15.27 s | 0.023 m/m | 0.348 m/m | −93.5 % |
 | RAO at 13 s | 0.265 m/m | 0.286 m/m | −7.5 % |
-| RAO at 14 s | 0.205 m/m | 0.277 m/m | −25.7 % |
-| RAO at 15 s | 0.053 m/m | 0.296 m/m | −82 % |
-| RAO at 16 s | 0.371 m/m | 0.487 m/m | −24 % |
-| RAO at 17 s | 2.869 m/m | 0.968 m/m | +196 % |
-| RAO at resonance (17.44 s) | 200.7 m/m | 1.162 m/m | the estimate has no viscous damping |
+| RAO at 14 s | 0.205 m/m | 0.277 m/m | −25.9 % |
+| RAO at 15 s | 0.051 m/m | 0.296 m/m | −82.8 % |
+| RAO at 16 s | 0.377 m/m | 0.487 m/m | −22.6 % |
+| RAO at 17 s | 2.904 m/m | 0.968 m/m | +199.8 % |
+| RAO at resonance (17.44 s) | 203.0 m/m | 1.162 m/m | the estimate has no viscous damping |
 
 Table 1. Heave estimate against the OrcaWave L02 OC4 result.
 
-Between 13 and 17 s the difference exceeds 20 %, so the function refuses the RAO and reports only the natural and cancellation periods (item 4 of #5465). The periods agree with the diffraction result. The amplitudes near cancellation and resonance are outside what a strip estimate establishes.
+The [independent calculation](platform-engines-independent-check-2026-12.md) uses vertical water acceleration for the finite-depth inertia term. Between 13 and 17 s the difference exceeds 20 %, so the function refuses the RAO and retains the natural and cancellation periods (item 4 of #5465). The damping minimum gives a comparison point. The exact diffraction cancellation period is not established.

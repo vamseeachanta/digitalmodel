@@ -8,7 +8,7 @@ escalation, the all-NaN-node guard, and the screening consumer.
 from __future__ import annotations
 
 import platform
-from pathlib import Path
+from functools import cache
 from unittest import mock
 
 import numpy as np
@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 
 from digitalmodel.drilling_riser import operability_atlas as oa
+from digitalmodel.drilling_riser import operability_screening as screening
 from digitalmodel.drilling_riser.operability_screening import (
     ESCALATE,
     INOPERABLE,
@@ -138,7 +139,6 @@ def test_out_of_range_escalates_never_clamps():
 def test_boundary_point_escalates_within_local_error_band():
     """A point whose interpolated UC band straddles 1.0 escalates (never a smooth
     interpolated operable/inoperable call)."""
-    atlas = _atlas()
     cfg = oa.load_config()
     # find an off-node point (an offset midpoint) whose true UC is nearest to 1.0
     best = None
@@ -164,10 +164,14 @@ def test_consumer_grades_operable_to_inoperable():
     assert "solver" not in lo.provenance
 
 
-def test_interpolated_verdict_is_never_operable_where_the_exact_run_fails():
+def test_interpolated_verdict_is_never_operable_where_the_exact_run_fails(monkeypatch):
     """#4860: with tension varying along the riser the drilling surface is steep
     near the 1.0 verdict. On a grid four times finer than the knots, no point
     that the exact envelope fails is screened OPERABLE."""
+    # The files stay fixed throughout this sweep. Load the real atlas once
+    # and the configuration once per token, then evaluate every grid point.
+    monkeypatch.setattr(screening, "_atlas", cache(screening._atlas))
+    monkeypatch.setattr(screening, "atlas_configuration", cache(screening.atlas_configuration))
     cfg = oa.load_config()
     unsafe = []
     for token in ("rsu_a__drilling", "rsu_b__drilling"):
@@ -178,3 +182,42 @@ def test_interpolated_verdict_is_never_operable_where_the_exact_run_fails():
                 if screen.light == OPERABLE and oa.governing_utilisation(point, cfg=cfg) > 1.0:
                     unsafe.append(point)
     assert unsafe == []
+
+
+# -- fingerprint line-ending portability (#2761) -------------------------------
+
+
+def _fingerprint_fixture(tmp_path: Path, newline: str) -> tuple[Path, Path]:
+    """Disposable copy of every text input the fingerprint hashes, with ``newline``."""
+    root = tmp_path / newline.encode().hex()
+    for rel in oa.SOURCE_FILES:
+        text = (oa.REPO_ROOT / rel).read_text(encoding="utf-8")
+        dest = root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(text, encoding="utf-8", newline=newline)
+    cfg = root / "operability_configs.yml"
+    cfg.write_text(oa.CONFIG_PATH.read_text(encoding="utf-8"), encoding="utf-8", newline=newline)
+    return cfg, root
+
+
+def test_fingerprint_is_identical_for_lf_and_crlf_copies(tmp_path):
+    lf_cfg, lf_root = _fingerprint_fixture(tmp_path, "\n")
+    crlf_cfg, crlf_root = _fingerprint_fixture(tmp_path, "\r\n")
+    # the fixture really differs on disk for every hashed input
+    assert b"\r\n" not in lf_cfg.read_bytes()
+    assert b"\r\n" in crlf_cfg.read_bytes()
+    for rel in oa.SOURCE_FILES:
+        assert (lf_root / rel).read_bytes() != (crlf_root / rel).read_bytes()
+    fp_lf = oa.content_fingerprint(lf_cfg, lf_root)
+    assert fp_lf == oa.content_fingerprint(crlf_cfg, crlf_root)
+    # an LF checkout reproduces the committed provenance exactly
+    assert fp_lf == _atlas().provenance["content_fingerprint"]
+
+
+@pytest.mark.parametrize("target", ["config", *oa.SOURCE_FILES])
+def test_fingerprint_changes_when_a_hashed_input_changes(tmp_path, target):
+    cfg, root = _fingerprint_fixture(tmp_path, "\r\n")
+    before = oa.content_fingerprint(cfg, root)
+    path = cfg if target == "config" else root / target
+    path.write_bytes(path.read_bytes() + b"# changed\r\n")
+    assert oa.content_fingerprint(cfg, root) != before
