@@ -1,1 +1,1 @@
-"""Mesh study inputs, evidence states and stress interpretation."""
+"""Mesh study inputs, convergence, evidence states and stress interpretation."""

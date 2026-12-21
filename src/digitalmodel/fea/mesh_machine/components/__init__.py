@@ -1,1 +1,1 @@
-"""Structured mesh components for the mesh machine."""
+"""Reusable mesh components and benchmark cases."""
