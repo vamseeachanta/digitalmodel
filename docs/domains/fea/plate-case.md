@@ -164,5 +164,13 @@ print(comparison_table(case))
 For completed runs, pass `simply_supported=` and `clamped=` lists of
 `PlateResult` from `read_plate_result` in 8, 16, 32 order. The table checks
 the full ladders before displaying the finest values and convergence status.
-Run `python -m pytest -rs tests/structural/mesh_machine/test_supported_square.py`
-for both benchmarks. The native tests skip when the required solver is absent.
+Run `python -m pytest -s -rs tests/structural/mesh_machine/test_supported_square.py -k native`
+to print both ladders with CalculiX 2.22 on the search path. A skipped test
+leaves the native deflection, convergence and discrepancy **not established**.
+
+The hand error is 100 × |w − w_hand| / |w_hand|. Multiplying each hand
+value by 0.98 and 1.02 gives the inclusive 32×32 limits in millimetres.
+The simply supported range is 0.21724248 to 0.22610952 mm. The clamped
+range is 0.06742008 to 0.07017192 mm. The 8→16 and 16→32 changes use
+the newer deflection magnitude, subject to the near-zero scale above.
+Compare unrounded values with the limits.

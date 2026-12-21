@@ -196,9 +196,12 @@ def test_screen_requires_both_changes_and_independent_balance(case):
     ]
     assert check_ladder(case, rows).status == "NUMERICALLY_CONVERGED"
     # 6 * 47.5 / 100 = 2.85 MPa on the finest mesh in this policy example.
-    assert "| Center σx (MPa) | 2.874 | 2.85 |" in comparison_table(
-        case, simply_supported=rows
-    )
+    table = comparison_table(case, simply_supported=rows)
+    assert "| Center σx (MPa) | 2.874 | 2.85 |" in table
+    # Absolute differences from the hand value are 0.003676, 0.001676, 0.000676 mm.
+    assert "| simply supported | 8 | 0.218 | — | 1.6583 |" in table
+    assert "| simply supported | 16 | 0.22 | 0.9091 | 0.7561 |" in table
+    assert "| simply supported | 32 | 0.221 | 0.4525 | 0.3049 |" in table
     for change in ({"w_mm": 0.210}, {"mx": 44}, {"my": 44}):
         assert (
             check_ladder(case, [replace(rows[0], **change), *rows[1:]]).status
@@ -262,8 +265,9 @@ def _check_native_square(case, tmp_path):
         )
         results.append(read_plate_result(mesh, deck, "2.22"))
     screen = check_ladder(case, results)
-    assert screen.status == "NUMERICALLY_CONVERGED", (results, screen)
     table = comparison_table(case, **{case.support: results})
+    print(table)
+    assert screen.status == "NUMERICALLY_CONVERGED", (results, screen)
     assert screen.status in table
 
 
@@ -332,9 +336,10 @@ def test_clamp_screen_and_table_arithmetic(clamp):
     assert screen.quantities["edge_mx"].history[-1].change_pct == pytest.approx(
         100 / 205
     )
-    assert "| Edge σx (MPa) | — | — | -3.078 | -3.075 |" in comparison_table(
-        clamp, clamped=rows
-    )
+    table = comparison_table(clamp, clamped=rows)
+    assert "| Edge σx (MPa) | — | — | -3.078 | -3.075 |" in table
+    # 100 × 0.0002 / 0.0688 change and 100 × 0.000004 / 0.068796 hand error.
+    assert "| clamped | 32 | 0.0688 | 0.2907 | 0.0058 |" in table
     for change in ({"edge_mx": -48}, {"mx": 21}, {"my": 21}, {"w_mm": 0.067}):
         assert (
             check_ladder(clamp, [replace(rows[0], **change), *rows[1:]]).status
