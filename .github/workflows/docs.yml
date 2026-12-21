@@ -1,11 +1,18 @@
 name: Build API Docs
 
 on:
+  # Called by Pages on every main push and by pr-docs-atlas on matching PRs.
   workflow_call:
+    inputs:
+      pages_build:
+        type: boolean
+        default: false
+  schedule:
+    - cron: "27 6 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  group: Build API Docs-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -34,9 +41,12 @@ jobs:
           python-version: '3.12'
 
       - name: Install uv
-        uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           enable-cache: true
+          cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: false
 
       - name: Brand token guard
         run: python scripts/brand_guard.py
@@ -62,8 +72,8 @@ jobs:
           UV_NO_SOURCES: "true"
         run: uv run --group docs python scripts/check_generated_html.py --check
 
-      - name: Build docs on standalone dispatch
-        if: github.event_name == 'workflow_dispatch' && github.workflow == 'Build API Docs'
+      - name: Build docs unless Pages builds the artifact
+        if: ${{ !inputs.pages_build }}
         env:
           UV_NO_SOURCES: "true"
         run: uv run --group docs mkdocs build --strict

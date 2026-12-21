@@ -153,3 +153,7 @@ Sampled up to 30 latest runs per workflow with `gh api repos/{owner}/{repo}/acti
 For pull requests alone, `pr-fast.yml` finished 28 runs with a median of 189 seconds and a maximum of 576 seconds.
 
 GitHub limits [concurrency queues](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency). Pages publications queue in order, up to 100 pending. [Reusable workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) set timeouts on each executing job.
+
+## Docs and atlas input checks
+
+Ready pull requests call docs and atlas validation when recorded generator or atlas inputs change. Both also run nightly. Pages validates every main push and publishes only when publication inputs change. Duration-based PR test selection remains unchanged. Structure validation runs in the required Quality Gates job; the full structure suite remains on main and nightly.

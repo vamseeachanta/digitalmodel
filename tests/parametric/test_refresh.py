@@ -629,7 +629,7 @@ def test_parametric_tests_use_the_same_x64_pool_as_atlas_drift():
     assert job["runs-on"] == workflow["jobs"]["atlas-drift"]["runs-on"]
     assert '["self-hosted","Linux","X64"]' in job["runs-on"]
     assert "|| 'ubuntu-latest'" in job["runs-on"]
-    # No condition: the workflow runs on main pushes and manual dispatch only.
+    # Run both jobs whenever the caller selects the atlas workflow.
     assert "if" not in job
     checkout = job["steps"][0]
     assert checkout["uses"] == "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"

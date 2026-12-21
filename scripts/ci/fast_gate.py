@@ -138,7 +138,8 @@ WORKFLOW_MAX = 24
 def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_MAX) -> dict:
     """Reference test nodes of the workflows and atlases whose recorded sources changed.
 
-    Returns ``nodes`` (pytest node ids), ``reasons`` (per changed path) and
+    Returns ``nodes`` (pytest node ids), ``atlases`` (ids), ``pages`` (generators),
+    ``reasons`` (per changed path) and
     ``sampled`` (None, or the affected and run counts when above ``limit``)."""
     import hashlib
 
@@ -146,7 +147,7 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
     if not path.is_file():
         if root == ROOT:
             raise FileNotFoundError(path)
-        return {"nodes": [], "pages": [], "reasons": {}, "sampled": None}
+        return {"nodes": [], "pages": [], "atlases": [], "reasons": {}, "sampled": None}
     record = json.loads(path.read_text(encoding="utf-8"))
     # Traces capture imported source. The registry also owns non-Python
     # inputs, prerequisites, explicit command arguments and published files.
@@ -189,7 +190,8 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
         sampled = {"affected": len(workflows), "run": limit}
     nodes = [f"{WORKFLOW_TEST}[{wid}]" for wid in run]
     nodes += [f"{ATLAS_STATUS_TEST}[{wid}]" for wid in sorted(atlases)]
-    return {"nodes": nodes, "pages": sorted(pages), "reasons": reasons, "sampled": sampled}
+    return {"nodes": nodes, "pages": sorted(pages), "atlases": sorted(atlases),
+            "reasons": reasons, "sampled": sampled}
 
 
 # Committed records that pin source or data files by path, read by a test without an import
@@ -536,11 +538,22 @@ def changed_files(base: str, head: str) -> list[str]:
 
 def read_owners(root: Path, changed: list[str]) -> tuple[dict, bool]:
     """Read fresh ownership and module readers without persisting PR-specific data."""
-    from generate_owners import generate_with_readers
+    from generate_owners import generate_with_readers, shard_header, shard_tests
 
-    fresh, readers = generate_with_readers(root, set(changed))
     committed = root / OWNERS_PATH
-    current = committed.is_file() and committed.read_text(encoding="utf-8") == fresh
+    saved = committed.read_text(encoding="utf-8") if committed.is_file() else ""
+    paths = set(map(detector.normalize_root, changed))
+    gates = None
+    if paths and not any(path.startswith("src/digitalmodel/") for path in paths):
+        # Only source changes consult the import graph. A different shard
+        # table already proves the snapshot stale. If it matches, still check
+        # the source rows before reporting that the snapshot is current.
+        gates = shard_tests(root)
+        header = shard_header(gates)
+        if not saved.startswith(header):
+            return load_owners(header), False
+    fresh, readers = generate_with_readers(root, paths, gates=gates)
+    current = saved == fresh
     return {**load_owners(fresh), "module_readers": readers}, current
 
 
@@ -764,8 +777,8 @@ def command_run(args: argparse.Namespace) -> int:
             counts[key] += value
     pages = selection.get("generated_pages") or []
     if pages:
-        # Pull requests do not build the docs; rebuild only the pages whose generators
-        # read a changed file and compare them with the committed bytes (#5451, #5453).
+        # The required gate rebuilds only the pages whose generators
+        # read a changed file and compares them with the committed bytes (#5451, #5453).
         print(f"fast gate: rebuilding {len(pages)} generated pages", flush=True)
         began = time.monotonic()
         code = subprocess.run(page_check_command(pages, args.uv_with), cwd=ROOT).returncode
