@@ -144,6 +144,12 @@ class PipeGeometry:
         of the nominal wall and the corrosion allowance ``c`` an absolute
         loss, the same basis as ``subsea.pipeline.pipeline_pressure``
         (``dnv_burst_resistance`` and its inverse ``dnv_wall_thickness``).
+
+        Held editions: DNV-OS-F101 (October 2013) Sec.5 Table 5-6, p. 71,
+        t1 = t - t_fab - t_corr; DNV-OS-F201 (October 2010) Sec.5 C202,
+        Eq. (5.5), p. 29, and D203 guidance, p. 32, where a percentage
+        tolerance gives t_nom = (t1 + t_corr) / (1 - %t_fab). DNV-ST-F101 and
+        DNV-ST-F201 (current editions) are not held.
         """
         self.validate_remaining_wall()
         t1 = self.wall_thickness * (1 - self.fabrication_tolerance) - self.corrosion_allowance
