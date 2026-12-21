@@ -4,26 +4,12 @@
 # job workspace, not --with-editable: that cached a full ~2 GB environment per
 # checkout in the runner's uv cache and filled runner disks. Wheels stay cached.
 #
-# This workflow is the touched-domain-gated lane for pushes: a push dispatches
-# only the shards its diff touches. That scoping is deliberate, but it
-# means a green result here says "the shards we ran passed", not "all shards
-# passed" (issue #1863). Two things keep that honest:
-#
-#   1. Every run reports its own scope -- how many shards ran, how many did not,
-#      and which -- in the "Detect touched test domains" and "Domain test
-#      aggregate" job summaries.
-#   2. `.github/workflows/full-matrix-sweep.yml` runs EVERY shard nightly and
-#      on manual dispatch, under its own distinct check names. A push to `main`
-#      runs the touched domains here. The nightly
-#      cron formerly lived here; it moved there so that a full-sweep failure is
-#      never posted under the same check names as the gated pull-request lane.
+# Main and manual runs cover every domain. Develop runs cover changes since
+# the last completed run. The job summaries report the scope of each run.
+# The nightly full sweep has its own check names in full-matrix-sweep.yml.
+# Pull requests use pr-fast.yml with the same required aggregate check.
 name: Quality Gates by Domain
 
-# Pull requests no longer run this workflow (owner decision, 17 Dec 2026: PR
-# checks in 2 to 3 minutes). They run .github/workflows/pr-fast.yml, which
-# tests only the files a change needs plus a smoke set, under the same required
-# check name "Domain test aggregate". This workflow still runs the touched
-# shards after each push to main, and every shard on manual dispatch.
 "on":
   push:
     branches: [main, develop]
@@ -147,11 +133,11 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Find the last finished main run
+      - name: Find the last finished develop run
         id: covered
         # Each push runs independently. Include changes since the last finished
         # run as a fallback for manual cancellations or interrupted runners.
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref_name == 'develop'
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
@@ -182,9 +168,9 @@ jobs:
               --base "$PR_BASE_SHA" \
               --head "$PR_HEAD_SHA" \
               --domains-file tests/DOMAINS.md \
-              --output-format json-matrix)
-          elif [ "$EVENT_NAME" = "push" ]; then
-            # Route push like PR: touched-domain-only. github.event.before is the
+              --longest-first --output-format json-matrix)
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" = "develop" ]; then
+            # Scope develop to its changes. github.event.before is the
             # all-zero SHA on branch-create and may be pruned after a force-push;
             # --on-missing-base full makes the detector fail SAFE to the full sweep
             # rather than silently skipping every leg.
@@ -194,14 +180,13 @@ jobs:
               --head "$PUSH_AFTER_SHA" \
               --on-missing-base full \
               --domains-file tests/DOMAINS.md \
-              --output-format json-matrix)
+              --longest-first --output-format json-matrix)
           else
-            # workflow_dispatch runs the full sweep on demand. The nightly cron
-            # now lives in full-matrix-sweep.yml.
+            # A main push or manual run always covers the entire matrix.
             matrix=$(uv run --no-sources python scripts/ci/detect_touched_domains.py \
               --mode full \
               --domains-file tests/DOMAINS.md \
-              --output-format json-matrix)
+              --longest-first --output-format json-matrix)
           fi
 
           has_domains=$(uv run --no-sources python -c 'import json,sys; print("true" if json.loads(sys.argv[1])["include"] else "false")' "$matrix")
