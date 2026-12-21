@@ -7,10 +7,10 @@ Governing indices refer to checks. A null result has a corresponding entry
 in errors (the calculation failed) or unsupported (the equation is used
 outside its stated range of application).
 
-Three checks differ from the strategy engine defaults (see BASIS):
-API RP 1111 collapse uses f_o = 0.70 for seamless pipe, DNV-ST-F101
-collapse uses p_c(t1) and f_y = alpha_U SMYS, and DNV-ST-F101 propagation
-uses f_y = alpha_U SMYS and is valid only for 15 < D/t2 < 45.
+API RP 1111 collapse uses f_o = 0.70 for seamless pipe. The DNV strategy
+already applies the minimum wall t1 for collapse and alpha_U to yield strength
+for collapse and propagation. Apply those factors once (see BASIS).
+DNV propagation is valid only for 15 < D/t2 < 45.
 """
 
 import argparse
@@ -127,15 +127,9 @@ def evaluate(pipe, steel, check, load):
         else:
             loads = DesignLoads(external_pressure=api_water_pressure(load) * 1e6)
         geometry = PipeGeometry(pipe["od_mm"] / 1000, mm / 1000)
-        material = steel
-        if dnv and check["state"] == "collapse":
-            # Evaluate the engine on t1 and f_y = alpha_U SMYS. With no
-            # corrosion or tolerance on this geometry, the engine's t2 is t1.
-            geometry = PipeGeometry(pipe["od_mm"] / 1000, geometry.t1)
-            material = PipeMaterial(
-                steel.grade, steel.smys * ALPHA_U, steel.smts * ALPHA_U
-            )
-        result = WallThicknessAnalyzer(geometry, material, loads, DesignFactors(), code)
+        # DNV-OS-F101 (October 2013), Sec. 5 D401/D501 and Eq. 5.4:
+        # the strategy applies t1 and alpha_U; do not reduce either twice.
+        result = WallThicknessAnalyzer(geometry, steel, loads, DesignFactors(), code)
         analysis = result.perform_analysis()
         value = analysis.checks[check["key"]]
         if not math.isfinite(value) or value < 0:
@@ -143,8 +137,6 @@ def evaluate(pipe, steel, check, load):
         if check["state"] == "collapse" and not dnv:
             # The design resistance is linear in the collapse factor.
             value *= analysis.details[check["key"]]["f_c"] / API_COLLAPSE_FACTOR
-        if dnv and check["state"] == "propagation":
-            value /= ALPHA_U  # p_pr is linear in f_y
         return value
 
     def supported(mm):

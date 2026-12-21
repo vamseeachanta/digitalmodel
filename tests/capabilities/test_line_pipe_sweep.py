@@ -101,7 +101,9 @@ def _row(table, nps, grade, pressure, depth):
     )
 
 
-# Independent restatements of the published equations (SI, MPa and mm).
+# Independent restatements: DNV-OS-F101 (October 2013), Sec. 5 D401/D501,
+# Eqs. 5.10-5.16; Table 5-3 uses gamma_SC=1.14 for other limit states.
+# SI, MPa and mm. See docs/domains/line-pipe-sweep-basis.md for hand checks.
 def _api_collapse(D, t, smys, p_e, E=207e3, nu=0.3, f_o=0.70):
     p_el = 2 * E * (t / D) ** 3 / (1 - nu**2)
     p_y = 2 * smys * t / D
@@ -118,11 +120,11 @@ def _dnv_collapse(D, t, smys, p_e, E=207e3, nu=0.3, f_0=0.005):
         mid = (lo + hi) / 2
         g = (mid - p_el) * (mid**2 - p_p**2) - mid * p_el * p_p * f_0 * D / t1
         lo, hi = (mid, hi) if g > 0 else (lo, mid)
-    return p_e * 1.138 * 1.15 / lo
+    return p_e * 1.14 * 1.15 / lo
 
 
 def _dnv_propagation(D, t, smys, p_e):
-    return p_e * 1.138 * 1.15 / (35 * 0.96 * smys * (t / D) ** 2.5)
+    return p_e * 1.14 * 1.15 / (35 * 0.96 * smys * (t / D) ** 2.5)
 
 
 def test_worked_pipe_matches_all_twelve_checks(table):
@@ -134,7 +136,7 @@ def test_worked_pipe_matches_all_twelve_checks(table):
         12.679,
         23.009,
         15.417,
-        13.661,
+        13.670,
         None,  # D/t2 = 14.2 at the solved wall, outside 15 < D/t2 < 45
         *([15.055, 12.679, 23.009] * 2),
     ]
@@ -143,8 +145,8 @@ def test_worked_pipe_matches_all_twelve_checks(table):
         0.996,
         4.163,
         1.223,
-        1.214,
-        4.304,
+        1.216,
+        4.312,
         *([1.185, 0.996, 4.163] * 2),
     ]
     p_e = 1025 * 9.81 * 1500 / 1e6
@@ -171,7 +173,7 @@ def test_regressions_for_previous_false_passes(table):
     assert row["utilisation"][5][j] == pytest.approx(
         _dnv_propagation(273.05, 12.7, 415, p_e)
     )
-    assert round(row["utilisation"][5][j], 3) == 1.011
+    assert round(row["utilisation"][5][j], 3) == 1.013
     assert row["passing"][j] is False
     # API collapse at f_o = 0.80 instead of 0.70 understated utilisation.
     row = _row(table, 12, "X65 (worked)", 30, 1500)
