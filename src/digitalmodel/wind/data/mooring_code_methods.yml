@@ -1,0 +1,188 @@
+# How each code treats a design wind, for the mooring wind basis page.
+#
+# Every statement is this project's own wording. No clause text is copied; open
+# your own copy at the clause and page given. `evidence` says how it is known:
+#   held     the clause was read in the edition named, 21 December 2026
+#   notes    taken from desk notes made with the document open, 19 December 2026;
+#            the clause was not read again for this page
+#   register taken from a confirmed entry of wind_basis_register.yml only
+# A field reads `not established` when the evidence held does not settle it.
+# `rows` lists the labels of the force table (mooring.comparison) it covers.
+
+fields:
+  speed: Reference speed and averaging
+  steady: What is steady, what is peak
+  conversion: Conversion between periods
+  spectrum: Gust spectrum
+  dynamic: When a dynamic analysis is asked for
+  squalls: Squalls
+  mooring: What it asks for on a mooring
+
+codes:
+  - id: api-2sk
+    code: API RP 2SK
+    edition: 3rd edition, October 2005
+    group: mooring
+    evidence: held
+    rows: ["API RP 2SK (2005) Method 1"]
+    speed: {text: "One-minute mean for Method 1, one-hour mean for Method 2, both at 10 m above still water", clause: "3.3, p15"}
+    steady: {text: "Method 1 holds one speed constant. Method 2 holds the hourly mean constant and adds a varying part from a gust spectrum", clause: "3.3, p15"}
+    conversion: {text: "Largest t-second mean in one hour from the hourly mean, falling with the logarithm of t; same constants as ISO", clause: "B.2.1, Eq. B.1 to B.4, p59"}
+    spectrum: {text: "NPD spectrum recommended. The older API spectrum, at its upper bound, may be considered when the response period is above 500 s, where NPD is uncertain", clause: "Appendix B, p59"}
+    dynamic: {text: "Final design of a permanent mooring uses the gusting wind unless the steady minute is shown to be more severe", clause: "3.3, p15"}
+    squalls: {text: "not established", clause: ""}
+    mooring: {text: "Permanent mooring: Method 2. Mobile mooring: either method", clause: "3.3, p15"}
+
+  - id: dnv-os-e301
+    code: DNV-OS-E301
+    edition: October 2010
+    group: mooring
+    evidence: held
+    rows: []
+    speed: {text: "One-hour mean at 10 m, normally the 100-year value", clause: "Ch.2 Sec.1 B301, p23, and B304, p24"}
+    steady: {text: "Hourly mean plus a gust part that drives slow motion. The mean and the gust force are both included", clause: "Ch.2 Sec.1 B302, p24, and C103, p29"}
+    conversion: {text: "Refers to DNV-RP-C205", clause: "Ch.2 Sec.1 B305, p24"}
+    spectrum: {text: "NPD/ISO spectrum at every location. Stated range is periods of 2 s to 600 s; longer periods are flagged as uncertain", clause: "Ch.2 Sec.1 B303 and its guidance note, p24"}
+    dynamic: {text: "Always for the gust part, because the load is defined as mean plus spectrum", clause: "Ch.2 Sec.1 B302, p24"}
+    squalls: {text: "Time history of speed and direction, about one hour long. Without one, a constant one-minute 100-year speed and no spectrum", clause: "Ch.2 Sec.1 B306, p24, and B307, p25"}
+    mooring: {text: "Hourly mean plus NPD/ISO spectrum. A steady one-minute wind is accepted only in place of a missing squall record", clause: "Ch.2 Sec.1 B302 to B307, p24-25"}
+
+  - id: ocimf-meg4
+    code: OCIMF MEG4
+    edition: 4th edition, 2018
+    group: mooring
+    evidence: notes
+    rows: ["OCIMF MEG4 (2018)"]
+    speed: {text: "60 kn from any direction, as a 30 s mean at 10 m", clause: "3.2.2, p49-50"}
+    steady: {text: "The 30 s speed is held constant. Shorter gusts are left out because a moored ship does not follow them", clause: "9.3.4.1, p208"}
+    conversion: {text: "None of its own", clause: "9.3.4.1, p208"}
+    spectrum: {text: "none; the standard criteria are steady", clause: "3.2.2, p49-50"}
+    dynamic: {text: "Not needed for the standard criteria", clause: "3.2.2, p49-50; 9.3.4.1, p208"}
+    squalls: {text: "not established", clause: ""}
+    mooring: {text: "Steady 60 kn check of the ship's lines for a standard berth", clause: "3.2.2, p49-50"}
+
+  - id: pianc-153b
+    code: PIANC WG 153B
+    edition: "2022"
+    group: mooring
+    evidence: notes
+    rows: ["PIANC WG 153B (2022), 60 s", "PIANC WG 153B (2022), 30 s"]
+    speed: {text: "Site wind. 30 s to 60 s mean where no other guidance applies", clause: "7.3, p7-152"}
+    steady: {text: "Constant speed for the static check, wind time series for the dynamic one", clause: "7.3, p7-152"}
+    conversion: {text: "Refers to other documents", clause: "7.3, p7-152"}
+    spectrum: {text: "Time series asked for; the spectrum is not established", clause: "7.3, p7-152"}
+    dynamic: {text: "Recommended in the later design phases unless the site is benign", clause: "p7-163"}
+    squalls: {text: "not established", clause: ""}
+    mooring: {text: "Static check early, dynamic mooring analysis before the design is final", clause: "p7-152 and p7-163"}
+
+  - id: bs-6349-1
+    code: BS 6349-1
+    edition: "2000"
+    group: mooring
+    evidence: notes
+    rows: ["BS 6349-1 (2000)"]
+    speed: {text: "One-minute speed for ships, taken as 0.85 of the 3 s gust", clause: "34, p100"}
+    steady: {text: "The one-minute speed is held constant", clause: "34, p100"}
+    conversion: {text: "One factor, 0.85, from 3 s to one minute", clause: "34, p100"}
+    spectrum: {text: "not established", clause: ""}
+    dynamic: {text: "not established", clause: ""}
+    squalls: {text: "not established", clause: ""}
+    mooring: {text: "Steady one-minute wind on the ship", clause: "34, p100"}
+
+  - id: ufc-4-159-03
+    code: UFC 4-159-03
+    edition: 2005 with Change 2, June 2016
+    group: mooring
+    evidence: notes
+    rows: ["UFC (2016), non hurricane", "UFC (2016), hurricane", "UFC (2016) Figure 3-5, 3 s speed step"]
+    speed: {text: "30 s mean at 10 m for ships of about 1000 tons displacement and above. Smaller craft follow shorter gusts", clause: "3-8.1, p38"}
+    steady: {text: "The 30 s speed is held constant for mooring service types 1 and 2", clause: "3-3.1, p28"}
+    conversion: {text: "Ratios to the 30 s speed, separate for hurricane and other winds, independent of speed", clause: "Figure 3-5, p39"}
+    spectrum: {text: "not established", clause: ""}
+    dynamic: {text: "Discussed for service types 3 and 4 and for extreme events", clause: "3-3.2, p29"}
+    squalls: {text: "Short-lived events such as gust fronts are treated as non-stationary, outside the 30 s method", clause: "3-8.1, p38"}
+    mooring: {text: "Steady 30 s wind for service types 1 and 2, dynamic analysis considered above them", clause: "3-3.1 and 3-3.2, p28-29"}
+
+  - id: dnv-rp-c205
+    code: DNV-RP-C205
+    edition: October 2010
+    group: offshore
+    evidence: held
+    rows: ["One-hour mean", "DNV-RP-C205 (2010), global"]
+    speed: {text: "Climate given as a ten-minute mean at 10 m. Names the one-minute mean as the usual meaning of sustained wind", clause: "2.1.1 and 2.1.2.1, p14"}
+    steady: {text: "Sustained speed for the load on the whole structure, a shorter mean for one component", clause: "5.1, p47"}
+    conversion: {text: "Froya model from the hourly mean, which keeps the return period. A second formula from the ten-minute mean does not. Suggests adding a margin for conversion uncertainty", clause: "2.3.2.11 and 2.3.2.12, p16; 2.3.2.21, p17"}
+    spectrum: {text: "Froya spectrum over water when slow response matters, down to a period of 40 minutes", clause: "2.3.4.12, p20"}
+    dynamic: {text: "When the wind has energy near a natural frequency. Notes slow surge, sway and yaw of anchored floaters", clause: "5.1, p47; 5.6.1.2, p51"}
+    squalls: {text: "The conversions do not apply", clause: "2.3.2.18, p17"}
+    mooring: {text: "Slow wind force on an anchored floater comes from a wind spectrum", clause: "5.6.1.2, p51"}
+
+  - id: iso-19901-1
+    code: ISO 19901-1
+    edition: "2005, final draft text"
+    group: offshore
+    evidence: held
+    rows: ["ISO 19901-1 (2005), local", "ISO 19901-1 (2005), global minute", "ISO 19901-1 (2005), global hour"]
+    speed: {text: "One-hour mean at 10 m. Defines sustained wind as a mean over ten minutes or longer", clause: "3.37, p7; A.7.3, p37"}
+    steady: {text: "Local load: 3 s gust. Whole structure: 5 s below 50 m wide, 15 s above. With extreme waves: one minute, or one hour if the structure hardly responds", clause: "A.7.2, p37"}
+    conversion: {text: "Shorter means from the hourly mean, falling with the logarithm of the period. Turbulence grows with speed", clause: "A.7.3, Eq. A.3 and A.4, p38"}
+    spectrum: {text: "One-point spectrum stated for periods of 2 s to 600 s", clause: "A.7.4, p38-39"}
+    dynamic: {text: "Considered when the structure responds strongly at periods above 20 s. Floating structures need the wind studied in detail", clause: "7.2, p18; A.7.2, p37"}
+    squalls: {text: "Needs a time series; neither the conversion nor a spectrum applies", clause: "7.4, p19; A.7.3 Note 3, p38"}
+    mooring: {text: "Floating structures: wind in detail, with the gust spectrum about the hourly mean", clause: "7.2, p18; A.7.2, p36-37"}
+
+  - id: api-2a
+    code: API RP 2A-WSD
+    edition: 21st edition with supplements
+    group: offshore
+    evidence: held
+    rows: ["API RP 2A-WSD, component"]
+    speed: {text: "One-hour mean at 32.8 ft (10 m). A speed needs its height and duration to mean anything", clause: "2.3.2.a and b, p18-19"}
+    steady: {text: "3 s for a member, 5 s for a structure below 50 m wide, 15 s above. With extreme waves: one minute, or one hour if it hardly responds", clause: "2.3.2.b.3, p19"}
+    conversion: {text: "Same form as ISO, in foot units", clause: "2.3.2.b.1, Eq. 2.3.2-1 to -3, p19"}
+    spectrum: {text: "Same form as NPD, in foot units. API RP 2SK reports errors in this printing", clause: "2.3.2.b.2, p19; API RP 2SK Appendix B, p59"}
+    dynamic: {text: "When the wind has energy near the platform's natural frequencies", clause: "2.3.2.a, p18"}
+    squalls: {text: "not established", clause: ""}
+    mooring: {text: "Written for fixed platforms; no mooring rule in the wind clause", clause: "2.3.2, p18-20"}
+
+  - id: api-2met
+    code: API RP 2MET
+    edition: 2nd edition, January 2021
+    group: offshore
+    evidence: notes
+    rows: []
+    speed: {text: "One-hour mean at 10 m. For squalls, the peak one-minute mean", clause: "A.7.3.2, p49; A.7.3.4, p51"}
+    steady: {text: "Same choice of period by use as ISO", clause: "A.7.2, p48-49"}
+    conversion: {text: "Depends on the storm: Froya for winter storms, a separate gust and turbulence model for tropical cyclones, a fixed step from one minute to 3 s for squalls", clause: "A.7.3.1 to A.7.3.4, p49-52"}
+    spectrum: {text: "Not applicable to squalls", clause: "7.4, p22"}
+    dynamic: {text: "Considered above a 20 s period of excitation", clause: "A.7.2, p48-49"}
+    squalls: {text: "Time series, on a one-minute reference speed", clause: "7.4, p22; A.7.3.4, p51"}
+    mooring: {text: "not established", clause: ""}
+
+  - id: asce-7
+    code: ASCE 7
+    edition: 7-02 (2002)
+    group: onshore
+    evidence: register
+    rows: []
+    speed: {text: "3 s gust; the averaging clause itself is not established", clause: "Commentary Figure C6-2, p298"}
+    steady: {text: "A gust-effect factor of 0.85 lowers the 3 s pressure on a rigid structure", clause: "6.5.8.1, p30"}
+    conversion: {text: "Curve of short means over the hourly mean, independent of speed", clause: "Commentary Figure C6-2, p298"}
+    spectrum: {text: "not established", clause: ""}
+    dynamic: {text: "not established", clause: ""}
+    squalls: {text: "not established", clause: ""}
+    mooring: {text: "Buildings and other structures; not a mooring code", clause: ""}
+
+  - id: en-1991-1-4
+    code: EN 1991-1-4
+    edition: 2005 with A1:2010, recommended values
+    group: onshore
+    evidence: register
+    rows: []
+    speed: {text: "Mean wind; 600 s averaging in the structural-factor procedure", clause: "Annex B, p102-105"}
+    steady: {text: "Peak pressure is the mean pressure times 1 + 7 Iv, with Iv the turbulence intensity", clause: "4.5, Expression 4.8, p22-23"}
+    conversion: {text: "Through turbulence intensity, not through an averaging period", clause: "4.5, p22-23"}
+    spectrum: {text: "Used inside the structural-factor procedure", clause: "Annex B, p102-105"}
+    dynamic: {text: "not established", clause: ""}
+    squalls: {text: "not established", clause: ""}
+    mooring: {text: "Buildings and other structures; not a mooring code", clause: ""}

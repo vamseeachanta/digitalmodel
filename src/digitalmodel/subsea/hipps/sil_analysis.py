@@ -41,6 +41,7 @@ hours [h].  PFDavg is dimensionless.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import IntEnum
 
@@ -113,10 +114,12 @@ def pfd_avg_1oo1(lambda_du: float, ti: float) -> float:
     ti:
         Proof-test interval [h], must be > 0.
     """
-    if lambda_du <= 0.0:
-        raise ValueError(f"lambda_du must be > 0, got {lambda_du!r}")
-    if ti <= 0.0:
-        raise ValueError(f"ti must be > 0, got {ti!r}")
+    # NaN and infinity passed the bare comparisons and returned a non-finite
+    # PFD (#3340 report, finding F1); refuse them with the input named.
+    if not math.isfinite(lambda_du) or lambda_du <= 0.0:
+        raise ValueError(f"lambda_du must be finite and > 0, got {lambda_du!r}")
+    if not math.isfinite(ti) or ti <= 0.0:
+        raise ValueError(f"ti must be finite and > 0, got {ti!r}")
     return lambda_du * ti / 2.0
 
 
@@ -133,10 +136,12 @@ def pfd_avg_1oo2(lambda_du: float, ti: float, beta: float = 0.0) -> float:
         Common-cause failure fraction in [0, 1] (IEC 61508-6 Annex D).
         ``beta = 0`` gives the ideal independent-channel result.
     """
-    if lambda_du <= 0.0:
-        raise ValueError(f"lambda_du must be > 0, got {lambda_du!r}")
-    if ti <= 0.0:
-        raise ValueError(f"ti must be > 0, got {ti!r}")
+    # NaN and infinity passed the bare comparisons and returned a non-finite
+    # PFD (#3340 report, finding F1); refuse them with the input named.
+    if not math.isfinite(lambda_du) or lambda_du <= 0.0:
+        raise ValueError(f"lambda_du must be finite and > 0, got {lambda_du!r}")
+    if not math.isfinite(ti) or ti <= 0.0:
+        raise ValueError(f"ti must be finite and > 0, got {ti!r}")
     if not 0.0 <= beta <= 1.0:
         raise ValueError(f"beta must be in [0, 1], got {beta!r}")
     independent = ((1.0 - beta) * lambda_du) ** 2 * ti**2 / 3.0
@@ -152,8 +157,9 @@ def classify_sil(pfd_avg: float, target_sil: SIL | int | None = None) -> SILResu
     pfd_avg:
         Average probability of failure on demand, in (0, 1].
     target_sil:
-        Optional required SIL; if given, the result reports whether the achieved
-        SIL meets or exceeds it.
+        Optional required SIL (a whole level 0 to 4); if given, the result
+        reports whether the achieved SIL meets or exceeds it. A fractional
+        float raises ``ValueError``.
 
     Returns
     -------
@@ -188,6 +194,10 @@ def classify_sil(pfd_avg: float, target_sil: SIL | int | None = None) -> SILResu
     if target_sil is None:
         return SILResult(pfd_avg=pfd_avg, sil=sil, rrf=rrf)
 
+    # int() truncated a fractional target such as 2.7 to SIL 2, which lowers the
+    # requirement (#3340 report, finding F2); only whole levels are accepted.
+    if isinstance(target_sil, float) and not target_sil.is_integer():
+        raise ValueError(f"target_sil must be a whole SIL level, got {target_sil!r}")
     target = SIL(int(target_sil))
     return SILResult(
         pfd_avg=pfd_avg,

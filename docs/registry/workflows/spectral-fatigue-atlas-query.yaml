@@ -1,0 +1,9 @@
+order: 18
+id: spectral-fatigue-atlas-query
+basename: parametric_query
+title: Instant interpolated spectral fatigue life for a JONSWAP sea state (screening)
+input: examples/workflows/spectral-fatigue-atlas-query/input.yml
+outputs:
+  - examples/workflows/spectral-fatigue-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[spectral-fatigue-atlas-query]
+runtime: offline

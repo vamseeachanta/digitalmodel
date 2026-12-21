@@ -314,6 +314,129 @@ def _code_name_map():
     return {display: code for code, display in demo.CODE_NAMES.items()}
 
 
+def test_lifecycle_comparison_preserves_each_phase_and_gap(tmp_path, _code_name_map):
+    config = _edited_config(tmp_path, _code_name_map, **{"sweep.sizes": ['16"', '20"']})
+    # Synthetic demands (operation, shutdown) are (6, 4) and (7, 5).
+    # Divide by capacities 10, 8 and 5 respectively. One shutdown result is missing.
+    lifecycle = {
+        '16"': {
+            "DNV-ST-F101": {"Operation": 6 / 10, "Shutdown": 4 / 10},
+            "API RP 1111": {"Operation": 6 / 8, "Shutdown": 4 / 8},
+            "PD 8010-2": {"Operation": 6 / 5, "Shutdown": 4 / 5},
+        },
+        '20"': {
+            "DNV-ST-F101": {"Operation": 7 / 10, "Shutdown": 5 / 10},
+            "API RP 1111": {"Operation": 7 / 8, "Shutdown": 5 / 8},
+            "PD 8010-2": {"Operation": 7 / 5},
+        },
+    }
+    figure, returned = demo.build_chart_1_lifecycle(cached_lifecycle=lifecycle, config=config)
+    assert returned == lifecycle
+    menu, = figure.layout.updatemenus
+    assert len(menu.buttons) == 5
+    assert all(trace.x == ("Operation", "Shutdown") for trace in figure.data)
+    assert [trace.name for trace in figure.data if trace.visible] == _VALID_CODE_DISPLAY
+    assert '20"' in menu.buttons[menu.active].label
+
+    # A view selects existing bars and changes their legend, never the phase data.
+    def view(label):
+        button, = [b for b in menu.buttons if b.label.startswith(label)]
+        assert button.method == "restyle"
+        update, = button.args
+        assert "x" not in update and "y" not in update
+        assert update["visible"] == update["showlegend"]
+        indices = [i for i, visible in enumerate(update["visible"]) if visible]
+        assert len({update["marker.color"][i] for i in indices}) == len(indices)
+        return [(update["name"][i], figure.data[i].y) for i in indices]
+
+    assert view('Compare codes for 16"') == [
+        ("DNV-ST-F101", (0.6, 0.4)), ("API RP 1111", (0.75, 0.5)), ("PD 8010-2", (1.2, 0.8)),
+    ]
+    assert view("Compare sizes under DNV-ST-F101") == [('16"', (0.6, 0.4)), ('20"', (0.7, 0.5))]
+    assert view("Compare sizes under API RP 1111") == [('16"', (0.75, 0.5)), ('20"', (0.875, 0.625))]
+    assert view("Compare sizes under PD 8010-2") == [('16"', (1.2, 0.8)), ('20"', (1.4, None))]
+    assert view('Compare codes for 20"') == [
+        ("DNV-ST-F101", (0.7, 0.5)), ("API RP 1111", (0.875, 0.625)), ("PD 8010-2", (1.4, None)),
+    ]
+
+
+def test_pressure_sweep_report_uses_selected_catalogue_walls(tmp_path, _code_name_map):
+    import pandas as pd
+    import plotly.graph_objects as go
+
+    # The third of five sorted walls in pipelines.json for each size, in mm.
+    walls = {'16"': 16.700, '20"': 15.100}
+    config = _edited_config(tmp_path, _code_name_map, **{"sweep.sizes": list(walls)})
+    results = _run_from_config(config)
+    assert len(results) == 2 * 3 * 4
+    assert {
+        (r["pipe_size"], r["wt_mm"], r["water_depth_m"], r["code"], r["internal_pressure_mpa"])
+        for r in results
+    } == {
+        (size, wall, 500, code, pressure)
+        for size, wall in walls.items()
+        for code in _VALID_CODE_DISPLAY
+        for pressure in (10, 15, 20, 25)
+    }
+
+    # Hand-set failures for the reporting test, independent of the solver verdicts.
+    # Demand 6 divided by capacity 4 or 5 is constant within each code.
+    for row in results:
+        dnv = row["code"] == "DNV-ST-F101"
+        row.update(
+            governing_check="propagation_buckling" if dnv else "propagation",
+            max_utilisation=1.5 if dnv else 1.2,
+            is_safe=False,
+        )
+    empty = go.Figure()
+    html = demo.build_report(
+        empty, empty, empty, empty, empty, pd.DataFrame(), results, {}, len(results),
+        output_path=tmp_path / "sweep.html", config=config,
+    )
+    assert 'Propagation buckling governs at every tested pressure for 16" and 20"' in html
+    assert 'undersized in every case for 16" and 20"' in html
+    assert 'href="#chart-min_wt_vs_pipe_size">Chart 2</a>' in html
+    assert 'id="chart-min_wt_vs_pipe_size"' in html
+
+
+def test_pressure_sweep_mixed_results_and_change_of_governing_check():
+    # Synthetic demand/capacity ratios: 4/5 passes and 6/5 fails.
+    low = dict(
+        pipe_size='16"', code="API RP 1111", internal_pressure_mpa=10,
+        governing_check="propagation", max_utilisation=0.8, is_safe=True,
+    )
+    high = dict(
+        low, internal_pressure_mpa=25, governing_check="burst",
+        max_utilisation=1.2, is_safe=False,
+    )
+    notes = demo._pressure_sweep_notes([low, high], "500", "20")
+    assert "undersized in every case" not in notes
+    assert "Propagation buckling governs" not in notes
+    assert '16" under API RP 1111 at 25 MPa' in notes
+    assert "10 MPa" not in notes
+
+    # A second size can have flat utilisation and pass at both pressures.
+    passing = [dict(low, pipe_size='20"', internal_pressure_mpa=p) for p in (10, 25)]
+    notes = demo._pressure_sweep_notes([low, high, *passing], "500", "20")
+    assert 'Propagation buckling governs at every tested pressure for 20" pipe.' in notes
+    assert "undersized" not in notes
+
+    # Equal reported utilisation alone cannot establish the governing check.
+    switched = dict(high, max_utilisation=0.8, is_safe=True)
+    assert not demo._pressure_sweep_notes([low, switched], "500", "20")
+    assert not demo._pressure_sweep_notes([low], "500", "20")
+    varying = dict(high, governing_check="propagation")
+    assert "Propagation buckling governs" not in demo._pressure_sweep_notes(
+        [low, varying], "500", "20"
+    )
+
+    # A missing result is neither a failed check nor evidence of a flat sweep.
+    missing = dict(low, governing_check=None, max_utilisation=None, is_safe=None)
+    notes = demo._pressure_sweep_notes([missing, high], "500", "20")
+    assert "undersized in every case" not in notes
+    assert "Propagation buckling governs" not in notes
+
+
 def test_edited_design_pressure_changes_summary_and_chart2(tmp_path, _code_name_map):
     """An edited report.design_pressure_mpa (60) changes build_summary_table AND
     build_chart_2_min_wt output vs the baseline design pressure (20)."""

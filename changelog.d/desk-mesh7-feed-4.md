@@ -1,0 +1,1 @@
+- Add beam-strip benchmarks for simple and fixed ends with an optional rigid center support, independent bay rotations and separate CalculiX comparisons (#5585, step 7). Finite-stiffener validity is not established.

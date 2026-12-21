@@ -1,0 +1,9 @@
+order: 122
+id: weather-window-atlas-query
+basename: parametric_query
+title: Instant interpolated weather-window operability from the pre-computed atlas
+input: examples/workflows/weather-window-atlas-query/input.yml
+outputs:
+  - examples/workflows/weather-window-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[weather-window-atlas-query]
+runtime: offline

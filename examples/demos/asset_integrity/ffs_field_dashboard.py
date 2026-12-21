@@ -56,10 +56,17 @@ def _component(cid: str, od: float, wt: float, psi: float,
     )
 
 
+#: Synthetic axial pitch of every scenario grid (inches), stated rather than
+#: inferred from array row labels (#3851).
+GRID_PITCH_IN = 1.0
+
+
 def _scenario_grids() -> list[dict]:
     """Define 5 realistic inspection scenarios as (component, thickness grid).
 
     Grids are built with a fixed RNG seed so the output is reproducible.
+    Every grid is synthetic with a stated 1 in axial pitch
+    (``GRID_PITCH_IN``); array row labels are not a pitch (#3851).
     """
     rng = np.random.default_rng(11)
 
@@ -116,7 +123,8 @@ def build_dashboard_data() -> dict:
     for spec in _scenario_grids():
         comp: FFSComponent = spec["component"]
         grid = spec["grid"]
-        result = assess_component(comp, grid, force_type=spec["force_type"])
+        result = assess_component(comp, grid, force_type=spec["force_type"],
+                                  row_spacing_in=GRID_PITCH_IN)
 
         nominal = float(comp.nominal_wt_in)
         loss_pct = np.round(100.0 * (nominal - grid) / nominal, 2)

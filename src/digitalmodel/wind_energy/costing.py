@@ -27,6 +27,8 @@ from digitalmodel.floating_wind.economics import (
 from .wake import Layout
 from digitalmodel.common import validate as _v
 
+TOPSIDE_DESIGN_ALLOWANCE = "Substation topside design"
+
 
 def string_cable_length_km(layout: Layout, substation_xy: tuple[float, float],
                            turbines_per_string: int, routing_factor: float = 1.1) -> dict:
@@ -62,6 +64,28 @@ def mobilisation_days(vessel: str, r: dict) -> float:
     return r.get("mobilisation_days_by_vessel", {}).get(vessel, r.get("mobilisation_days", 0.0))
 
 
+def component_rates(r: dict, labour_usd_per_hour: float) -> dict:
+    """Derive screening rates in the case year from independent benchmarks.
+
+    NREL's 2024 review (slides 64–65) splits a 12 MW turbine between
+    RNA and tower. Divide those amounts by ORBIT's generic 12 MW cargo
+    masses, keeping the farm's own masses out of the rate calculation.
+    Convert the lease benchmark with the assumed US lease density and
+    scale construction compensation by the BLS industry ratio.
+    """
+    b = r["component_benchmarks"]
+    for key, value in b.items():
+        _v.positive(f"component_benchmarks.{key}", value)
+    tower = _v.in_range("tower_fraction", b["tower_fraction"], 0, 1, high_inclusive=False)
+    turbine = r["turbine_usd_per_kw"] * b["turbine_kw"]
+    return {
+        "rna_usd_per_t": turbine * (1 - tower) / b["rna_t"],
+        "tower_usd_per_t": turbine * tower / b["tower_t"],
+        "design_usd_per_hour": labour_usd_per_hour * b["professional_to_construction"],
+        "lease_usd_per_km2": r["lease_usd_per_kw"] * 1000 * b["lease_density_mw_per_km2"],
+    }
+
+
 def capital_cost(q: dict, r: dict) -> dict:
     """Capital cost lines in USD.
 
@@ -71,6 +95,8 @@ def capital_cost(q: dict, r: dict) -> dict:
     allowance), port_months (priced at ``port_usd_per_month``),
     onshore_substations (priced at ``onshore_substation_usd_each``) and
     crew_lines (from :func:`crew_costs`, already in the money year of the case).
+    The components basis uses farm totals for RNA and tower tonnes, topside
+    design hours and lease area with the case-year :func:`component_rates`.
     ``r`` unit rates: turbine_usd_per_kw, monopile_usd_per_t, tp_usd_per_t,
     array_usd_per_km, export_usd_per_km, day_rate_usd {vessel: rate},
     mobilisation_days, optional mobilisation_days_by_vessel {vessel: days},
@@ -86,7 +112,8 @@ def capital_cost(q: dict, r: dict) -> dict:
                     _v.non_negative(f"r.{_key}.{_sub}", _value)
         elif isinstance(_rate, (int, float)) and not isinstance(_rate, bool):
             _v.non_negative(f"r.{_key}", _rate)
-    for _key in ("capacity_kw", "monopile_mass_t", "n_turbines", "tp_mass_t", "array_km", "export_circuits", "export_km"):
+    for _key in ("capacity_kw", "monopile_mass_t", "n_turbines", "tp_mass_t", "array_km",
+                 "export_circuits", "export_km", "rna_t", "tower_t", "topside_design_hours", "lease_area_km2"):
         if _key in q:
             _v.non_negative(f"q.{_key}", q[_key])
     for _key, _days in dict(q.get("vessel_days", {})).items():
@@ -99,7 +126,15 @@ def capital_cost(q: dict, r: dict) -> dict:
         lines.append({"line": name, "usd": float(usd), "usd_per_kw": float(usd) / kw,
                       "basis": basis, "group": group})
 
-    add("Turbine", r["turbine_usd_per_kw"] * kw, "allowance", "turbine")
+    if ("rna_t" in q) != ("tower_t" in q):
+        raise ValueError("turbine supply requires both rna_t and tower_t")
+    if "topside_design_hours" in q and "substation_lines" not in q:
+        raise ValueError("topside_design_hours requires substation_lines")
+    if "rna_t" in q:
+        add("Rotor-nacelle assemblies", q["rna_t"] * r["rna_usd_per_t"], "bottom-up", "turbine")
+        add("Towers", q["tower_t"] * r["tower_usd_per_t"], "bottom-up", "turbine")
+    else:
+        add("Turbine", r["turbine_usd_per_kw"] * kw, "allowance", "turbine")
     add("Monopiles", q["n_turbines"] * q["monopile_mass_t"] * r["monopile_usd_per_t"] * f,
         "bottom-up", "foundation")
     add("Transition pieces", q["n_turbines"] * q["tp_mass_t"] * r["tp_usd_per_t"] * f,
@@ -110,7 +145,12 @@ def capital_cost(q: dict, r: dict) -> dict:
         "bottom-up", "electrical")
     if "substation_lines" in q:  # built up from quantities (quantities cost basis)
         for x in q["substation_lines"]:
+            if "topside_design_hours" in q and x["line"] == TOPSIDE_DESIGN_ALLOWANCE:
+                continue
             add(x["line"], x["usd"] * f, x["basis"], "electrical")
+        if "topside_design_hours" in q:
+            add("Substation design labour", q["topside_design_hours"] * r["design_usd_per_hour"],
+                "bottom-up", "electrical")
     else:
         add("Offshore substation", r["substation_usd_per_kw"] * kw, "allowance", "electrical")
     vessel_usd = 0.0
@@ -125,8 +165,12 @@ def capital_cost(q: dict, r: dict) -> dict:
             q["onshore_substations"] * r["onshore_substation_usd_each"] * f, "bottom-up", "installation")
     for x in q.get("crew_lines", []):  # labour rates are in the money year of the case: no factor
         add(x["line"], x["usd"], "bottom-up", "installation")
-    add("Development and lease", (r["development_usd_per_kw"] + r["lease_usd_per_kw"]) * kw,
-        "allowance", "development")
+    if "lease_area_km2" in q:
+        add("Development", r["development_usd_per_kw"] * kw, "allowance", "development")
+        add("Lease", q["lease_area_km2"] * r["lease_usd_per_km2"], "bottom-up", "development")
+    else:
+        add("Development and lease", (r["development_usd_per_kw"] + r["lease_usd_per_kw"]) * kw,
+            "allowance", "development")
     hard = sum(x["usd"] for x in lines)
     for name in ("contingency", "financing", "insurance", "commissioning", "decommissioning"):
         add(name.capitalize(), r[f"{name}_fraction"] * hard, "fraction of hard cost", "soft")
@@ -178,7 +222,7 @@ def offshore_substation(capacity_mw: float, d: dict) -> dict:
         ("Substation topside structure", topside_t * d["topside_usd_per_t"], "bottom-up"),
         ("Substation substructure", sub_t * d["substructure_usd_per_t"]
          + pile_t * d["pile_usd_per_t"], "bottom-up"),
-        ("Substation topside design", d["topside_design_usd"], "allowance"),
+        (TOPSIDE_DESIGN_ALLOWANCE, d["topside_design_usd"], "allowance"),
         ("Substation ancillary systems", ancillary, "allowance"),
         ("Substation land assembly", d["land_assembly_factor"] * (switchgear + shunt + ancillary),
          "allowance"),

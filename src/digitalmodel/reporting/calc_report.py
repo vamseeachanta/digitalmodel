@@ -47,6 +47,7 @@ from typing import List, Optional, Sequence
 
 from pydantic import Field
 
+from digitalmodel.common.calculation_sheet import Decision, SHEET_CSS, front_page
 from digitalmodel.reporting._base import ReportDataModel
 from digitalmodel.reporting.skeleton import BlockSpec, ReportSkeleton, SectionSpec
 
@@ -157,8 +158,9 @@ class DataRow(ReportDataModel):
     """One parameter: label, value, unit."""
 
     label: str
-    value: str
+    value: str | float | int
     unit: str = ""
+    source: str | None = None
 
 
 class DesignDataGroup(ReportDataModel):
@@ -174,7 +176,7 @@ class DesignDataGroup(ReportDataModel):
 
     def render(self) -> str:
         body = "".join(
-            f"<tr><td>{_esc(r.label)}</td><td>{_esc(r.value)}"
+            f"<tr><td>{_esc(r.label)}</td><td>{_esc(str(r.value))}"
             + (f" <span class='un'>{_esc(r.unit)}</span>" if r.unit else "")
             + "</td></tr>"
             for r in self.rows
@@ -473,6 +475,7 @@ class CalcReport(ReportDataModel):
     organisation_logo: str = ""
 
     objective: Objective
+    decision: Decision | None = None
     design_data: List[DesignDataGroup] = Field(default_factory=list)
     assumptions: List[DesignDataGroup] = Field(default_factory=list)
     methodology: List[MethodBlock] = Field(default_factory=list)
@@ -591,6 +594,20 @@ class CalcReport(ReportDataModel):
         """Render the complete self-contained report."""
         style, script = _template_parts(template or _DEFAULT_TEMPLATE)
 
+        # Legacy text-only tables may contain inline markup. Keep their house
+        # layout unless the caller supplies a decision, source or numeric data.
+        sheet = ""
+        if self.decision or any(
+            row.source is not None or not isinstance(row.value, str)
+            for group in self.design_data for row in group.rows
+        ):
+            inputs = [
+                {"name": row.label, "value": row.value, "unit": row.unit, "source": row.source}
+                for group in self.design_data for row in group.rows
+            ]
+            sheet = front_page(self.decision or Decision(), inputs)
+            style += f"<style>{SHEET_CSS}</style>"
+
         s1 = self._section("s1", "Objective", "Purpose and scope of this calculation.",
                            self.objective.render())
 
@@ -688,7 +705,7 @@ class CalcReport(ReportDataModel):
     <p class="lede">{self.lede}</p>
     <div class="kpis">{kpis}</div>
   </div></div>
-  <div class="shell">
+  {sheet}<div class="shell">
     {self._toc()}
     <main class="main">{s1}{s2}{s3}{s4}{s5}{s6}{s7}</main>
   </div>
@@ -777,6 +794,7 @@ __all__ = [
     "CalcReport",
     "Confidence",
     "DataRow",
+    "Decision",
     "DesignDataGroup",
     "Equation",
     "InternalRevision",

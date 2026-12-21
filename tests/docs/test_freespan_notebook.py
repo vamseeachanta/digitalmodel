@@ -9,13 +9,14 @@ import contextlib
 import io
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = ROOT / "docs/notebooks/freespan-viv-demo.ipynb"
+NOTEBOOK = ROOT / "docs/domains/pipelines/freespan/freespan-viv-demo.ipynb"
 PLOTLY_MIME = "application/vnd.plotly.v1+json"
 
 
@@ -35,7 +36,7 @@ def executed():
             source = "".join(cell["source"])
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
-                exec(compile(source, "freespan-viv-demo.ipynb", "exec"), namespace)
+                exec(compile(source, NOTEBOOK.name, "exec"), namespace)
             streams.append(output.getvalue())
     finally:
         sys.path[:] = original_path
@@ -120,6 +121,29 @@ def test_frequency_walkthrough_uses_demo_mass_and_stiffness(executed):
     )
     assert ns["frequency_from_parts"] == pytest.approx(frequency)
     assert round(frequency, 4) == case["f_n_hz"]
+
+
+def test_unloaded_beam_geometry_and_frequency_scaling(executed):
+    """Hand checks: bore = 0.2731 - 2 × 0.0127, frequency ratio = (34 / 68)²."""
+    _, ns, streams, _ = executed
+    beam = ns["beam"]
+    assert (beam.od_m, beam.wt_m, beam.span_length_m) == (0.2731, 0.0127, 34.0)
+    assert beam.bc.value == "pinned-pinned"
+    assert beam.sag_m == beam.effective_axial_force_N == 0.0
+    assert beam.current_velocity_ms == beam.wave_velocity_ms == 0.0
+    assert ns["long_beam"] == replace(beam, span_length_m=68.0)
+    assert ns["bore_m"] == pytest.approx(0.2477, rel=1e-12)
+
+    short, long = ns["beam_result"], ns["long_beam_result"]
+    assert (short.span_length_m, long.span_length_m) == (34.0, 68.0)
+    assert short.frequency_source == long.frequency_source == "straight_beam"
+    assert short.fn_IL_hz > 0 and short.fn_CF_hz > 0
+    assert long.fn_IL_hz / short.fn_IL_hz == pytest.approx(0.25, rel=1e-12)
+    assert long.fn_CF_hz / short.fn_CF_hz == pytest.approx(0.25, rel=1e-12)
+    printed = "".join(streams)
+    assert "Bore (m): 0.2477" in printed
+    assert "In-line frequency ratio: 0.25" in printed
+    assert "Cross-flow frequency ratio: 0.25" in printed
 
 
 def test_pipe_size_differences_use_unrounded_module_spans(executed):

@@ -236,8 +236,8 @@ a 1 min mean.
 
 ## Limits
 
-- The averaging models are the three with register coefficients. ISO 19901-1 and API RP 2MET coefficients are
-  not transcribed (register entries empty), and the Durst curve is read from a printed figure (reading error
+- The averaging models are the three with register coefficients. ISO 19901-1:2005 conversion at 10 m is now transcribed in the mooring extension;
+  this historical spread retains its original model set. API RP 2MET remains empty, and the Durst curve is read from a printed figure (reading error
   about 0.005 on the ratio).
 - The code coefficients keep the phase 2 evaluation; for EN 1991-1-4 that includes the Reynolds number and
   the aerodynamic damping at the Durst-converted 10 min speed. With the 10 min design winds used here, the

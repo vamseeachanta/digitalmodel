@@ -40,6 +40,12 @@ FIXTURES_DIR = _HERE / "fixtures"
 # ---------------------------------------------------------------------------
 
 
+def test_template_loads_from_local_intake() -> None:
+    prospect = load_and_validate(_HERE.parent / "intake/prospect-template.yaml")
+    assert prospect.target_demo == "demo_05"
+    assert prospect.vessel_shape == "csv_hlv"
+
+
 def test_valid_yaml_passes_schema() -> None:
     prospect = load_and_validate(FIXTURES_DIR / "prospect-valid.yaml")
     assert isinstance(prospect, ProspectInput)
@@ -243,9 +249,9 @@ def test_materialize_demo_03_writes_mudmat_file(tmp_path: Path) -> None:
 def test_canonical_coverage_spans_three_vessel_shapes() -> None:
     # Plan acceptance: three canonical vessel files exist at
     # {pipelay-barge, heavy-lift-csv, plsv}.yaml under the canonical library.
-    from prospect_adapter import _canonical_dir
+    from prospect_adapter import _CANONICAL_DIR
 
-    canonical = _canonical_dir()
+    canonical = _CANONICAL_DIR
     expected_stems = {"heavy-lift-csv", "pipelay-barge", "plsv"}
     actual_stems = {p.stem for p in canonical.glob("*.yaml")}
     missing = expected_stems - actual_stems

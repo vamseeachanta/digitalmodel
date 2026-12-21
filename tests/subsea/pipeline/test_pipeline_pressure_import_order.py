@@ -44,3 +44,13 @@ def test_reexports_are_the_workflow_objects(first):
 
 def test_star_import_includes_the_workflow_names():
     _run(f"from {PRESSURE} import *\nassert callable(api_burst_pressure) and DF_BURST > 0\n")
+
+
+def test_combined_loading_before_any_workflow_reexport():
+    # D/t = 25. Burst pressure = 0.9 * (450 + 550) / (25 - 1) = 37.5 MPa.
+    _run(
+        f"from {PRESSURE} import PipeMaterial, api_combined_loading_internal_check\n"
+        "mat = PipeMaterial('steel', 450, 550)\n"
+        "result = api_combined_loading_internal_check(10, 0, 0, 0, 0.25, 0.01, mat)\n"
+        "assert abs(result['p_b'] - 37.5) < 1e-10\n"
+    )

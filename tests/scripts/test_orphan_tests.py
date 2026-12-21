@@ -84,6 +84,9 @@ def test_unresolved_pytest_selector_fails_closed(selection_tree, operand):
 
 
 def test_orphan_measurement_records_errors_skips_and_reconciles_nodes(tmp_path, monkeypatch):
+    # The synthetic suite only uses pytest builtins and the explicitly loaded
+    # orphan_measure plugin. Avoid loading every installed plugin in both children.
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2] / "scripts/ci"))
     import orphan_measure
 
@@ -515,3 +518,23 @@ def test_a_called_workflow_counts_as_automatic(trigger, manual):
 def test_unknown_triggers_stay_unresolved():
     with pytest.raises(ValueError, match="unresolved workflow triggers"):
         audit.manual_only("on:\n  workflow_run:\njobs: {}\n")
+
+
+def test_measurement_lock_excludes_other_process_and_releases(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    import orphan_measure
+
+    path = tmp_path / "measurement.lock"
+    code = (
+        "import sys; sys.path.insert(0, sys.argv[1]); "
+        "from pathlib import Path; from orphan_measure import measurement_lock; "
+        "lock = measurement_lock(Path(sys.argv[2])); lock.__enter__(); lock.__exit__(None, None, None)"
+    )
+    def probe():
+        return subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent), str(path)],
+                              capture_output=True).returncode
+    with pytest.raises(RuntimeError):
+        with orphan_measure.measurement_lock(path):
+            assert probe() != 0
+            raise RuntimeError("exercise release after failure")
+    assert probe() == 0

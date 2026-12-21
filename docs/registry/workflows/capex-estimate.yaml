@@ -1,0 +1,10 @@
+order: 100
+id: capex-estimate
+basename: capex_estimate
+title: Mars-style TLP CAPEX estimate from GoM benchmarks
+input: examples/workflows/capex-estimate/input.yml
+outputs:
+  - examples/workflows/capex-estimate/results/input.yml
+  - examples/workflows/capex-estimate/results/capex_estimate/capex_estimate_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[capex-estimate]
+runtime: offline

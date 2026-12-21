@@ -141,6 +141,7 @@ _read_by_code:
 - ct_hydraulics
 - current_profiles
 - custom_parameters
+- damping_ratios
 - data
 - dataFrame
 - data_byte
@@ -170,6 +171,7 @@ _read_by_code:
 - download_to
 - drill_floor_height_m
 - dual_gradient
+- duration_s
 - dynmoor_mooring
 - elastic_buckling
 - electrical
@@ -263,9 +265,11 @@ _read_by_code:
 - lower_flex_joint_height_m
 - map_list
 - marker
+- mass_kg
 - master_settings
 - masterlink
 - material
+- max_dt_s
 - mbr_limit_m
 - mes
 - modal_plots
@@ -313,6 +317,7 @@ _read_by_code:
 - passing_ship_forces
 - pattern
 - period
+- periods_s
 - pile_capacity
 - pipe_cross_section
 - pipe_data
@@ -373,8 +378,10 @@ _read_by_code:
 - screening_reason
 - screening_status
 - seawater_density_kg_m3
+- seeds
 - sets
 - settings_master
+- settling_efolds
 - sheet_name
 - shift
 - ship_design

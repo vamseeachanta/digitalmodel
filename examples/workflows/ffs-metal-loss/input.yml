@@ -10,8 +10,12 @@ default:
 # measurement lattice with a 2-cell deep local thin spot -> routes LML and the
 # measurement-sufficiency engine flags it under-sampled (TAKE_MORE) -- the #1066
 # "catch the under-measured ACCEPT" case.
+# The lattice is synthetic.  Its 1 in axial row pitch is stated as
+# row_spacing_in: YAML list rows are counts, not axial coordinates, and an
+# LML result without a stated pitch escalates (#3851).
 ffs_assessment:
   input_units: in
+  row_spacing_in: 1.0
   component:
     component_id: LINE-001
     design_code: B31.8

@@ -1,0 +1,1 @@
+- Circular and rectangular DNV-RP-H103 buoys now share axis inputs, coefficient interpolation, vertex ordering and model assembly. Exported values are unchanged (#23).

@@ -1,0 +1,10 @@
+order: 96
+id: well-hydraulics
+basename: well_hydraulics
+title: 8.5 inch hole annular hydraulics ECD and cleaning screen
+input: examples/workflows/well-hydraulics/input.yml
+outputs:
+  - examples/workflows/well-hydraulics/results/input.yml
+  - examples/workflows/well-hydraulics/results/well_hydraulics/well_hydraulics_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[well-hydraulics]
+runtime: offline

@@ -1,0 +1,9 @@
+order: 77
+id: inspection-planning-atlas-query
+basename: parametric_query
+title: Instant interpolated remaining-life (yr) from the pre-computed inspection-planning atlas
+input: examples/workflows/inspection-planning-atlas-query/input.yml
+outputs:
+  - examples/workflows/inspection-planning-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[inspection-planning-atlas-query]
+runtime: offline

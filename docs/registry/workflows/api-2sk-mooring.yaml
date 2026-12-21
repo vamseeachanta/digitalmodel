@@ -1,0 +1,9 @@
+order: 32
+id: api-2sk-mooring
+basename: code_check
+title: API RP 2SK mooring line tension utilisation check
+input: examples/workflows/api-2sk-mooring/input.yml
+outputs:
+  - examples/workflows/api-2sk-mooring/results/input_code_check.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[api-2sk-mooring]
+runtime: offline

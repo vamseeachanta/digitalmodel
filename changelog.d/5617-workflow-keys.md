@@ -1,0 +1,1 @@
+- Refresh the table of accepted workflow input keys after the dynamic unit check was added (#5617).

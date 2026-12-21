@@ -1,0 +1,1 @@
+- Extend the wind basis study with sourced mooring periods, ISO conversion at 10 m, normalized force charts, a seeded NPD spectrum comparison and a site-input command; register steady wind basis sensitivity and add the onshore 3 s speed step from UFC Figure 3-5.

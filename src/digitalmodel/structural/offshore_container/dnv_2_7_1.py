@@ -11,8 +11,8 @@ Design basis (clause-traced)
 - **Primary structure design load** ``FL = 2.5 · R · g`` (§4.2.3.1); the internal
   (floor) load is ``Fi = (2.5·R − T)·g``.
 - **Pad eyes** carry a total vertical ``Fp = 3 · R · g`` (§4.2.3.1), distributed
-  over ``(n − 1)`` pad eyes with ``n`` capped to [2, 4]; single pad eye
-  ``Fp = 5 · R · g``. The resulting sling load per pad eye accounts for the sling
+  over ``(n − 1)`` pad eyes with ``n`` capped at 4; a single pad eye takes
+  ``Fp = 5 · R · g`` on a vertical lift line. The resulting sling load per pad eye accounts for the sling
   angle ``v`` to the **vertical** (45° default unless a smaller angle is specified).
 - **Allowable stress** (§4.2.1): Von Mises ``σe ≤ 0.85 · C``; for steel ``C = Re``
   (yield) → allowable = ``0.85 · Re`` (usage factor 0.85, no separate material factor).
@@ -152,7 +152,9 @@ def utilization(length: float, width: float, lift_height: float,
     rating_kg : gross mass R [kg] (excludes lifting set, §1.6).
     section : SHS used for the peripheral frame members.
     fy : yield strength Re [Pa] (default S355).
-    n_padeyes : number of pad eyes; clamped to [2, 4] per §4.2.3.1.
+    n_padeyes : number of pad eyes. One pad eye takes ``Fp = 5 R g`` on a
+        vertical lift line; two or more share ``Fp = 3 R g`` over ``(n - 1)``
+        pad eyes, with ``n`` capped at 4 (§4.2.3.1).
     padeye_area_m2 : representative pad-eye main-plate net area [m^2].
     """
     require_inputs(  # #5364
@@ -166,9 +168,16 @@ def utilization(length: float, width: float, lift_height: float,
     sigma_allow = allowable_stress(fy, factors)
 
     # Pad-eye load: Fp = 3 R g over (n-1) pad eyes; resolve by sling angle v.
-    n = max(2, min(4, n_padeyes))
-    fp_total = factors.padeye_load_factor * rating_kg * G
-    fp_per = fp_total / (n - 1)
+    # #3325: a single pad eye was clamped to n = 2, which applied 3 R g instead
+    # of the module's single pad eye factor (5 R g). With one pad eye the lift
+    # line is vertical through it, so there is no inward sling component.
+    if n_padeyes == 1:
+        v = 0.0
+        fp_per = factors.single_padeye_load_factor * rating_kg * G
+    else:
+        n = min(4, n_padeyes)
+        fp_total = factors.padeye_load_factor * rating_kg * G
+        fp_per = fp_total / (n - 1)
     rsl = fp_per / math.cos(v)                 # resulting sling load per pad eye
     horizontal_per = fp_per * math.tan(v)      # inward pull into top frame
 

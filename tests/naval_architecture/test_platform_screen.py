@@ -51,7 +51,7 @@ def inputs():
 
 @pytest.fixture(scope="module")
 def result(inputs):
-    return platform_screen(copy.deepcopy(inputs))
+    return platform_screen(copy.deepcopy(inputs), with_sensitivity=False)
 
 
 def row(result, check):
@@ -151,8 +151,11 @@ def test_table_gives_value_limit_margin_verdict_and_the_governing_check(result):
     assert result["overall_verdict"] == PASS
 
 
-def test_sensitivity_names_the_input_that_moves_the_governing_margin_most(result):
-    sens = result["sensitivity"]
+@pytest.mark.slow
+def test_sensitivity_names_the_input_that_moves_the_governing_margin_most(inputs, result):
+    full = platform_screen(copy.deepcopy(inputs))
+    sens = full.pop("sensitivity")
+    assert full == result
     assert sens["step_fraction"] == 0.05
     assert set(sens["inputs"]) == {"water_depth_m", "draft_m", "riser_stroke"}
     swings = {name: entry["largest_change"] for name, entry in sens["inputs"].items()}

@@ -304,3 +304,44 @@ def test_markdown_wrapped_list_items_continue_on_indented_lines():
     ]
     # an unindented non-marker line still makes the block a paragraph
     assert markdown_to_html("- a\nb").startswith("<p>")
+
+
+@pytest.mark.parametrize("assessment", [False, True])
+@pytest.mark.parametrize("claim", ["status", "approved_by", "revision"])
+def test_approval_requires_evidence_even_after_spec_construction(claim, assessment):
+    spec = fixture_spec()
+    if claim == "revision":
+        spec.document.revision_history[0].approved = "Approved"
+    else:
+        setattr(spec.document, claim, "Approved")
+    with pytest.raises(ValueError, match="Independent check"):
+        render_html(spec, assessment_presentation=assessment)
+
+
+@pytest.mark.parametrize("assessment", [False, True])
+def test_signoff_links_inputs_and_escapes_evidence(assessment):
+    spec = fixture_spec()
+    spec.document.status = "Approved"
+    spec.document.input_sources = {"environment.depth_m": "https://example.org/depth"}
+    spec.document.ai_assistance = "Tool X reviewed <inputs>"
+    spec.document.independent_check = {"method": "Hand check", "result": "Demand < capacity"}
+    before = spec.model_dump()
+    html = render_html(spec, assessment_presentation=assessment)
+    assert spec.model_dump() == before
+    signoff = html.split("Sign-off</div>", 1)[1].split("</table>", 1)[0]
+    for label in ("AI assistance", "Sources", "Independent check"):
+        assert f"<td>{label}</td>" in signoff
+    assert "Tool X reviewed &lt;inputs&gt;" in signoff
+    assert '<a href="https://example.org/depth">environment.depth_m</a>' in signoff
+    assert "environment.temp_c — not established" in signoff
+    assert "Hand check — Demand &lt; capacity" in signoff
+
+
+def test_assessment_signoff_defaults_are_explicit():
+    spec = fixture_spec()
+    html = render_html(spec, assessment_presentation=True)
+    assert '<td>AI assistance</td><td>not stated</td>' in html
+    assert '<td>Independent check</td><td>not established</td>' in html
+    assert 'environment.depth_m — not established' in html
+    assert 'environment.temp_c — not established' in html
+    assert 'zones — not established' in html

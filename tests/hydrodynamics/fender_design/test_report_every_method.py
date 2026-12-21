@@ -16,6 +16,7 @@ import itertools
 import json
 import re
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -76,15 +77,27 @@ def test_report_without_required_practice_inputs_is_refused(tmp_path, missing):
     assert not out.exists()
 
 
+@pytest.fixture(scope="module")
+def report_for(tmp_path_factory):
+    """Build one report per method for the read-only output checks."""
+    @cache
+    def build(method):
+        folder = tmp_path_factory.mktemp("fender")
+        out = folder / "out"
+        rc = fender_study.main([
+            "--case", str(_case_file(folder, method)), "--out", str(out),
+            "--template", str(EXAMPLE / "report_template.md"), "--stem", "r",
+            "--allow-unresolved-citations",
+        ])
+        assert rc == 0
+        return out
+
+    return build
+
+
 @pytest.mark.parametrize("method", list(fd.METHODS))
-def test_report_generated_for_every_method(tmp_path, method):
-    out = tmp_path / "out"
-    rc = fender_study.main([
-        "--case", str(_case_file(tmp_path, method)), "--out", str(out),
-        "--template", str(EXAMPLE / "report_template.md"), "--stem", "r",
-        "--allow-unresolved-citations",
-    ])
-    assert rc == 0
+def test_report_generated_for_every_method(report_for, method):
+    out = report_for(method)
     for name in ("r.md", "r.html", "r.xlsx", "results.json"):
         assert (out / name).stat().st_size > 0, name
     data = json.loads((out / "results.json").read_text(encoding="utf-8"))
@@ -92,11 +105,12 @@ def test_report_generated_for_every_method(tmp_path, method):
     md = (out / "r.md").read_text(encoding="utf-8")
     assert "{{" not in md
     # the common geometry is the same whatever the method
-    common = fd.eccentricity(_generic_result(method).ship, _generic_result(method).berth)
+    result = _generic_result(method)
+    common = fd.eccentricity(result.ship, result.berth)
     assert f"C_b {common['cb']:.3f}, K {common['k_m']:.2f} m, R {common['r_m']:.2f} m" in md
     assert f"C_e {common['ce']:.3f}" in md
     # the summary energy and the Table 7 caption are those of the selected method
-    sel = _generic_result(method).selected
+    sel = result.selected
     label = fd.METHODS[method].label
     assert sel.label == label and data["design_energy_knm"] == pytest.approx(sel.design_energy_knm)
     row = next(m for m in data["methods"] if m["method"] == method)
@@ -248,11 +262,8 @@ def test_utilisation_never_rounds_onto_the_limit():
     assert fender_study._unit("-") == "" and fender_study._unit("t") == " t"
 
 
-def test_generic_report_states_the_failed_checks_and_the_solved_crossing(tmp_path):
-    out = tmp_path / "out"
-    assert fender_study.main(["--case", str(_case_file(tmp_path, "pianc2002")), "--out", str(out),
-                              "--template", str(EXAMPLE / "report_template.md"), "--stem", "r",
-                              "--allow-unresolved-citations"]) == 0
+def test_generic_report_states_the_failed_checks_and_the_solved_crossing(report_for):
+    out = report_for("pianc2002")
     md = (out / "r.md").read_text(encoding="utf-8")
     flat = " ".join(md.split())
     # summary: the energy and hull-pressure failures and the reaction margin of the base fender;

@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel.asset_integrity import offering_catalog as oc
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -45,7 +46,7 @@ def inputs():
     from scripts.ffs import build_ffs_readiness as builder
     cat = oc.load()
     review = (ROOT / REVIEW).read_text(encoding="utf-8")
-    registry = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text())
+    registry = load_registry()
     return builder, cat, review, registry, builder.available_evidence(ROOT, cat, registry)
 
 

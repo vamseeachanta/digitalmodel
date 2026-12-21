@@ -1,0 +1,1 @@
+- Calculate both effective end tensions and the first five lateral periods of the isolated B01 drilling riser from its public model, with independent force and mode checks.

@@ -1,0 +1,1 @@
+- Report the reference farm's quantity-based capital share with an input-by-input evidence register, explicit evidence gaps, an independent crew cost check and a reproducible summary without monetary values.

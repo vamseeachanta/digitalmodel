@@ -158,13 +158,13 @@ def _live_monitor_script(envelopes: dict[str, Any], tp_grid: list[float], dpclas
     )
 
 
-def _pct_text(pct, digits=1):
+def format_crane_use(pct, digits=1):
     """Crane use in % of SWL for a reader (#5438).
 
     A missing value reads "not evaluated"; a value over 100 % never reads as
     "100" -- digits are added until the shown value differs from the limit.
     """
-    if pct is None or (isinstance(pct, float) and math.isnan(pct)):
+    if pct is None or not math.isfinite(pct):
         return "not evaluated"
     shown = display_round(pct, digits, 100.0)
     while digits < 12 and round(pct, digits) != shown:
@@ -172,8 +172,16 @@ def _pct_text(pct, digits=1):
     return f"{shown:.{digits}f}%"
 
 
-def _pct_missing(pct):
-    return pct is None or (isinstance(pct, float) and math.isnan(pct))
+def _rated_swl(row):
+    swl = row.get("swl_at_radius_te")
+    return swl if swl is not None and math.isfinite(swl) and swl > 0 else None
+
+
+def _rated_use(row):
+    pct = row.get("utilization_pct")
+    if _rated_swl(row) is None or pct is None or not math.isfinite(pct):
+        return None
+    return pct
 
 
 def forecast_cell(value, status=None):
@@ -316,8 +324,10 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
     def lift_rows():
         out = ""
         for r in d["lifts"]:
-            pct = r["utilization_pct"]
-            if _pct_missing(pct):
+            swl = _rated_swl(r)
+            swl_text = "not evaluated" if swl is None else format(swl, ",.0f")
+            pct = _rated_use(r)
+            if pct is None:
                 bar, verdict = 0, "<b>NOT EVALUATED</b>"
             else:
                 bar = min(100, max(pct, 1))
@@ -328,30 +338,31 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
                 )
             out += (
                 f"<tr><td class='l'>{r['item']}</td><td>{r['mass_air_te']:.2f}</td>"
-                f"<td>{r['daf']:.2f}</td><td>{r['hook_load_te']:.1f}</td><td>{'not evaluated' if r['swl_at_radius_te'] is None else format(r['swl_at_radius_te'], ',.0f')}</td>"
-                f"<td><div class='ut'><span style='width:{bar:.0f}%'></span></div>{_pct_text(r['utilization_pct'])}</td>"
+                f"<td>{r['daf']:.2f}</td><td>{r['hook_load_te']:.1f}</td><td>{swl_text}</td>"
+                f"<td><div class='ut'><span style='width:{bar:.0f}%'></span></div>{format_crane_use(pct)}</td>"
                 f"<td>{verdict}</td></tr>"
             )
         return out
 
     def lift_note():
         if not d["lifts"]:
-            return "No lift items."
-        missing = [r for r in d["lifts"] if _pct_missing(r["utilization_pct"])]
-        rated = [r for r in d["lifts"] if not _pct_missing(r["utilization_pct"])]
+            return "note", "No lift items."
+        missing, rated = [], []
+        for row in d["lifts"]:
+            (missing if _rated_use(row) is None else rated).append(row)
         if not rated:
-            return "<b>Lift capacity is not evaluated</b> — no crane use is available."
+            return "note", "<b>Lift capacity is not evaluated</b> — no crane use is available."
         top = max(rated, key=lambda r: r["utilization_pct"])
         use = (
             f"highest crane use: {top['item']} ({top['mass_air_te']:.0f} te &rarr; "
-            f"{top['hook_load_te']:.0f} te hook) at {_pct_text(top['utilization_pct'], 0)} of SWL."
+            f"{top['hook_load_te']:.0f} te hook) at {format_crane_use(top['utilization_pct'], 0)} of SWL."
         )
         if not within_limit(top["utilization_pct"], 100.0):
-            return f"<b>Lift capacity is exceeded</b> — {use}"
+            return "note", f"<b>Lift capacity is exceeded</b> — {use}"
         if missing:
             names = ", ".join(str(r["item"]) for r in missing)
-            return f"<b>Lift capacity is not evaluated</b> for {names} — {use}"
-        return (
+            return "note", f"<b>Lift capacity is not evaluated</b> for {names} — {use}"
+        return "note g", (
             f"<b>Lift capacity is within the crane SWL</b> — {use}\n"
             "Check <b>seakeeping</b> and <b>station-keeping</b> (&sect;5–6) as well."
         )
@@ -590,6 +601,7 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
             f'<div class="note">{note}</div>'
         )
 
+    lift_class, lift_summary = lift_note()
     script = _live_monitor_script(d["envelopes"], TP, DPCLASS)
 
     html = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -701,7 +713,7 @@ confirm against vessel RAO, MWS approval and the bridge/DP &amp; mooring teams b
 <div class="sub">Hook load = air mass &times; DAF ({d['lifts'][0]['daf_basis'] if d['lifts'] else 'no lift items'}); SWL interpolated at {d['lift_radius_m']:.0f} m radius.</div>
 <table><tr><th class="l">Item</th><th>Air mass (te)</th><th>DAF</th><th>Hook load (te)</th><th>SWL @ {d['lift_radius_m']:.0f} m (te)</th><th>Utilisation</th><th>Verdict</th></tr>
 {lift_rows()}</table>
-<div class="note g">{lift_note()}</div>
+<div class="{lift_class}">{lift_summary}</div>
 
 <h2>3 &nbsp;Operational Envelopes — Limiting Hs vs Tp {prov_badge(section_status(3))}</h2>
 <div class="sub">Closed-form JONSWAP &times; RAO motion-criteria screen (DNV-RP-H103 / ST-N001), &gamma;=3.3.</div>
