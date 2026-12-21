@@ -78,6 +78,7 @@ import json
 import os
 from pathlib import Path
 import re
+from statistics import median
 import subprocess
 import sys
 import time
@@ -376,6 +377,27 @@ def needs(selected: set[str], owners: dict) -> dict:
     }
 
 
+def split_tests(selected: list[str], durations: dict[str, float]) -> tuple[set[str], set[str]]:
+    """Assign longest files first, keeping all node IDs of a file on one runner."""
+    by_file: dict[str, set[str]] = {}
+    for test in selected:
+        by_file.setdefault(test.partition("::")[0], set()).add(test)
+
+    # Estimate untimed files from this selection. With no measurements, balance by count.
+    known = [durations[path] for path in by_file if durations.get(path, 0) > 0]
+    fallback = median(known) if known else 0
+    costs = {path: durations.get(path, fallback) for path in by_file}
+    runners = (set(), set())
+    seconds = [0.0, 0.0]
+    counts = [0, 0]
+    for path in sorted(by_file, key=lambda path: (-costs[path], path)):
+        index = min(range(2), key=lambda i: (seconds[i], counts[i]))
+        runners[index].update(by_file[path])
+        seconds[index] += costs[path]
+        counts[index] += 1
+    return runners
+
+
 def run_groups(selected: list[str], owners: dict, serial: list[str],
                whole: list[str] = (), durations: dict[str, float] | None = None) -> list[dict]:
     """Group the selected files by extras and isolation, longest first.
@@ -492,8 +514,9 @@ def needs_history(selected: list[str], root: Path = ROOT) -> bool:
     """True when a selected test reads evidence at an earlier commit of main.
 
     The pull request checkout holds two commits; those tests need the history."""
+    files = {test.partition("::")[0] for test in selected}
     return any("legacy_evidence" in (root / path).read_text(encoding="utf-8", errors="replace")
-               for path in selected if (root / path).is_file())
+               for path in files if (root / path).is_file())
 
 
 def read_list(path: Path) -> list[str]:
@@ -588,11 +611,20 @@ def command_select(args: argparse.Namespace) -> int:
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
                   "generated_pages": runs["pages"]}
-        # Supplemental PR timings affect order only. Keep the nightly data
+        # Supplemental PR timings affect scheduling only. Keep the nightly data
         # as the sole input to the slow-file cutoffs above.
         priority = DURATIONS.with_name("pr_durations.json")
         if args.durations == DURATIONS and priority.is_file():
             durations.update(json.loads(priority.read_text(encoding="utf-8")))
+        if args.runner:
+            selected = split_tests(result["selected"], durations)[args.runner - 1]
+            result.update(all_selected=result["selected"], **needs(selected, owners))
+            result["workflow_nodes"] = [node for node in nodes if node in selected]
+            # Page comparisons are independent of pytest and run once per pull request.
+            if args.runner == 2:
+                result["generated_pages"] = []
+    elif args.runner:
+        raise ValueError("--runner requires --pr")
     # The contracts run with their slow tests: every pull request runs them (#5109).
     whole = sorted(set(read_list(args.contracts)) & set(result["selected"])) if args.pr else []
     result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
@@ -852,6 +884,7 @@ def main(argv: list[str] | None = None) -> int:
     chooser.add_argument("--head", required=True)
     chooser.add_argument("--out", type=Path, required=True)
     chooser.add_argument("--pr", action="store_true", help="pull request gate: small selection plus smoke set")
+    chooser.add_argument("--runner", type=int, choices=(1, 2), help="select one half of the PR tests")
     chooser.add_argument("--durations", type=Path, default=DURATIONS)
     chooser.add_argument("--smoke", type=Path, default=ROOT / "scripts/ci/smoke_tests.txt")
     chooser.add_argument("--harness", type=Path, default=ROOT / "scripts/ci/ci_harness_tests.txt")

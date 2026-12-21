@@ -253,6 +253,7 @@ NOT_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.d
 DRAFT_GATED = {
     "pr-fast.yml": {
         "pr-tests": "${{ !github.event.pull_request.draft }}",
+        "domain-test-aggregate": "${{ always() && !github.event.pull_request.draft }}",
     },
     "quality-gates.yml": {
         "quality-gates": f"${{{{ {NOT_DRAFT} }}}}",
@@ -304,6 +305,10 @@ def test_pull_request_dependency_caches_follow_the_lockfile() -> None:
     """Every PR job that installs dependencies invalidates them with uv.lock."""
     for name in pull_request_workflows():
         for job in load_workflow(name)["jobs"].values():
+            if name == "pr-fast.yml" and job["name"] == "Domain test aggregate":
+                assert [step["uses"].split("@")[0] for step in job["steps"] if "uses" in step] == [
+                    "actions/download-artifact"]
+                continue
             if "uses" in job:  # The base-change workflow calls two jobs checked here.
                 continue
             if name == "store-data-tests.yml":
@@ -318,12 +323,12 @@ def test_pull_request_dependency_caches_follow_the_lockfile() -> None:
 
 
 def test_fast_gate_reuses_the_main_cache_without_writing_back() -> None:
-    def setup(filename):
-        (job,) = load_workflow(filename)["jobs"].values()
+    def setup(filename, job_id):
+        job = load_workflow(filename)["jobs"][job_id]
         return next(step for step in job["steps"] if step.get("uses", "").startswith("astral-sh/setup-uv@"))
 
-    warm = setup("uv-cache-warm.yml")
-    gate = setup("pr-fast.yml")
+    warm = setup("uv-cache-warm.yml", "warm-uv-cache")
+    gate = setup("pr-fast.yml", "pr-tests")
     assert warm["with"]["save-cache"] is True
     assert gate["uses"] == warm["uses"]
     assert gate["with"] == {**warm["with"], "save-cache": False}
@@ -352,11 +357,14 @@ def test_pull_requests_test_one_interpreter() -> None:
 
 
 def test_pr_fast_gate_gives_the_required_test_check() -> None:
-    """The test job is the required check, so a failure, a time-out or a cancel all block it.
-
-    A summary job would queue for a second runner only to repeat the result."""
-    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
-    assert job["name"] == "Domain test aggregate"
+    jobs = load_workflow("pr-fast.yml")["jobs"]
+    job = jobs["pr-tests"]
+    assert job["strategy"] == {"fail-fast": False, "matrix": {"runner": [1, 2]}}
+    select = next(step for step in job["steps"] if step.get("id") == "select")
+    assert "--runner ${{ matrix.runner }}" in select["run"]
+    upload = next(step for step in job["steps"] if step.get("uses", "").startswith("actions/upload-artifact@"))
+    assert upload["with"]["name"] == "pr-fast-gate-${{ matrix.runner }}"
+    assert upload["if"] == "always()"
     assert job["runs-on"] == "ubuntu-latest"
     assert "continue-on-error" not in job
     (run,) = [step for step in job["steps"] if "fast_gate.py run" in step.get("run", "")]
@@ -364,12 +372,42 @@ def test_pr_fast_gate_gives_the_required_test_check() -> None:
     assert not {"if", "continue-on-error"} & set(run)
 
 
+@pytest.mark.parametrize("status", ["success", "failure", "cancelled", "skipped"])
+def test_required_aggregate_needs_both_successful_runners(status, tmp_path):
+    job = load_workflow("pr-fast.yml")["jobs"]["domain-test-aggregate"]
+    assert job["name"] == "Domain test aggregate"
+    assert job["needs"] == "pr-tests"
+    assert job["runs-on"] == "ubuntu-latest"
+    assert "continue-on-error" not in job
+    download, check = job["steps"]
+    assert download["with"]["pattern"] == "pr-fast-gate-*"
+    assert check["env"]["RESULT"] == "${{ needs.pr-tests.result }}"
+    assert not {"if", "continue-on-error"} & set(check)
+
+    def aggregate():
+        return subprocess.run(["bash", "-eo", "pipefail", "-c", check["run"]], cwd=tmp_path,
+                              env={**os.environ, "RESULT": status, "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")})
+
+    for runner, path in enumerate(["a", "b"], 1):
+        folder = tmp_path / f"pr-fast-gate-{runner}"
+        folder.mkdir()
+        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b"], "selected": [path]}))
+        (folder / "result.json").write_text(json.dumps({"verdict": "pass", "selected_count": 1, "junit": {"tests": 3}}))
+    assert (aggregate().returncode == 0) == (status == "success")
+    if status == "success":
+        assert "6 tests" in (tmp_path / "summary").read_text()
+        (folder / "selection.json").write_text(json.dumps({"all_selected": ["a", "b"], "selected": ["a"]}))
+        assert aggregate().returncode != 0  # duplicate a and missing b
+        (folder / "result.json").unlink()
+        assert aggregate().returncode != 0
+
+
 def test_pr_fast_gate_fetches_the_history_citation_tests_read() -> None:
     """Evidence tests read source at older commits of main; a shallow checkout fails them.
 
     fast_gate.py sets the ``history`` output when it selects one (tests/scripts/test_fast_gate.py).
     Git refuses ``--unshallow`` on a full checkout, so the checkout has to stay shallow."""
-    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
+    job = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]
     (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
     assert checkout["with"]["fetch-depth"] == 2
     names = [step["name"] for step in job["steps"]]
@@ -385,7 +423,7 @@ def test_pr_fast_gate_opens_the_browser_before_the_report_tests(tmp_path) -> Non
     import subprocess
     import sys
 
-    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
+    job = load_workflow("pr-fast.yml")["jobs"]["pr-tests"]
     names = [step["name"] for step in job["steps"]]
     step = job["steps"][names.index("Open the browser once before the report tests")]
     assert step["if"] == "steps.select.outputs.browser == 'true'"
