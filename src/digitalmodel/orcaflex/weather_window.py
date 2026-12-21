@@ -19,6 +19,8 @@ from typing import Dict, List, Optional
 import numpy as np
 from pydantic import BaseModel, Field, model_validator
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Scatter diagram
@@ -95,7 +97,9 @@ class ScatterDiagram(BaseModel):
         for i, hs in enumerate(self.hs_bins):
             for j, tp in enumerate(self.tp_bins):
                 if i < scatter.shape[0] and j < scatter.shape[1]:
-                    if hs <= hs_limit and (tp_limit is None or tp <= tp_limit):
+                    if within_limit(hs, hs_limit) and (
+                        tp_limit is None or within_limit(tp, tp_limit)
+                    ):
                         total += scatter[i, j]
         return round(total, 4)
 
@@ -222,7 +226,7 @@ def analyse_persistence(
 
     Reference: DNV-OS-H101 Section 3, Noble Denton 0027/ND.
     """
-    below = hs_timeseries <= hs_limit
+    below = np.array([within_limit(hs, hs_limit) for hs in hs_timeseries], dtype=bool)
     total_below = float(np.sum(below)) * time_step_hours
 
     # Find consecutive windows
@@ -293,7 +297,7 @@ class SeasonalOperability(BaseModel):
         """
         return [
             m for m, op in zip(self.month_names, self.operability_pct)
-            if op >= min_operability
+            if within_limit(min_operability, op)
         ]
 
     def annual_average(self) -> float:

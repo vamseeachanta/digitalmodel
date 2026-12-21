@@ -119,7 +119,7 @@ def counts(row_count, dimensions):
 
 def _surface_counts(rows, dimensions):
     lookup_eligible = sum(
-        bool(row["manufacturer_key"] and row["model_key"]) for row in rows
+        row["lookup_disposition"] == "lookup_eligible" for row in rows
     )
     blank_key_rows = sum(
         row["lookup_exclusion_reason"].startswith("blank ") for row in rows

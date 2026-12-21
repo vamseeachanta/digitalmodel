@@ -299,7 +299,7 @@ def test_gz_analysis_constant_wind_arm_hand_value():
 
 def test_gz_analysis_vanishing_angle_caps_range():
     curve = GZCurve(heel_deg=(0.0, 10.0, 20.0, 30.0), gz_m=(0.0, 0.5, 0.2, -0.3))
-    analysis = damage_gz_analysis(curve, 1000.0)
+    analysis = damage_gz_analysis(curve, 1000.0, static_heel_deg=0.0)
     assert analysis.equilibrium_heel_deg == pytest.approx(0.0)
     assert analysis.range_end_deg == pytest.approx(24.0, abs=1e-2)
     assert analysis.range_beyond_equilibrium_deg == pytest.approx(24.0, abs=1e-2)
@@ -481,7 +481,7 @@ def test_evaluate_damage_case_missing_inputs_raise():
         )
     with pytest.raises(ValueError, match="method must be"):
         evaluate_damage_case(
-            "case", "lost_buoyancy", W_DAMAGED, 1.0, _criteria(), heel_deg=1.0,
+            "case", "probabilistic", W_DAMAGED, 1.0, _criteria(), heel_deg=1.0,
             limit_angle_deg=30.0,
             analysis=damage_gz_analysis(_damaged_curve(), W_DAMAGED),
         )

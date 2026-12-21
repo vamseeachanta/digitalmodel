@@ -261,6 +261,8 @@ class TestBuildHydroCoefficientsHtml:
         html = build_hydro_coefficients_html(report)
         assert isinstance(html, str)
         assert "Hydrodynamic Coefficients" in html
+        # The executive summary links here for the full matrices.
+        assert 'id="hydro-coefficients"' in html
 
     def test_contains_added_mass_and_damping(self):
         report = _make_benchmark_report()

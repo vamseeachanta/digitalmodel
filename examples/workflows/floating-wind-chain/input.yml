@@ -57,7 +57,10 @@ template:
     waves:
       type: jonswap
       height: 1.0
-      period: 8.0
+      # The meaning of this 8 s period is not documented. It is kept as Tz,
+      # the field the generator wrote before #4954. Each load case replaces it
+      # with its own Tp (floating_wind/solver_chain.py).
+      tz: 8.0
   generic:
     vessel_types:
       - name: SizedHull

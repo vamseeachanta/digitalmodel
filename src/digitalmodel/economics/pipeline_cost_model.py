@@ -244,3 +244,135 @@ def estimate_pipeline_cost(
         total_cost=total,
         cost_per_m=per_m,
     )
+
+
+# ---------------------------------------------------------------------------
+# Installed-cost layer (issue #1740): remaining categories and sensitivities.
+# Every rate is caller-supplied; an omitted category is NOT_EVALUATED and is
+# excluded from the total, never treated as zero.
+# ---------------------------------------------------------------------------
+
+_BASE_FIELDS = (
+    "length_m", "outer_diameter_m", "wall_thickness_m", "steel_density_kg_m3",
+    "steel_rate_per_kg", "coating_rate_per_m2", "joint_length_m",
+    "weld_ndt_rate_per_weld", "currency", "input_provenance",
+)
+CAPEX_CATEGORIES = (
+    "steel", "coating", "concrete_coating", "weld_ndt", "installation",
+    "survey", "shore_approach", "tie_in_commissioning",
+)
+
+
+@dataclass(frozen=True)
+class PipelineCapexEstimate:
+    """Per-category installed cost; unevaluated categories are None."""
+
+    base: PipelineCostEstimate
+    breakdown: dict[str, float | None]
+    total_cost: float
+    cost_per_km: float
+    lay_days: float | None
+
+    @property
+    def category_status(self) -> dict[str, str]:
+        """Return EVALUATED or NOT_EVALUATED for each category."""
+        return {
+            k: "EVALUATED" if v is not None else "NOT_EVALUATED"
+            for k, v in self.breakdown.items()
+        }
+
+
+def estimate_pipeline_capex(
+    *,
+    concrete_thickness_m: float | None = None,
+    concrete_rate_per_m3: float | None = None,
+    vessel_day_rate: float | None = None,
+    lay_rate_m_per_day: float | None = None,
+    mobilisation_cost: float = 0.0,
+    survey_fixed_cost: float | None = None,
+    survey_rate_per_km: float | None = None,
+    shore_approach_cost: float | None = None,
+    tie_in_cost_per_end: float | None = None,
+    tie_in_ends: int = 2,
+    **base_inputs,
+) -> PipelineCapexEstimate:
+    """Combine the steel/coating/weld base with the optional categories.
+
+    Concrete volume is pi/4*((OD+2t)^2-OD^2)*length, taken over the steel OD
+    (anti-corrosion coating thickness is neglected). Lay days are
+    length/lay_rate; installation is days*vessel_day_rate + mobilisation_cost.
+    Survey is fixed + per-km*length/1000. Tie-in is per_end*tie_in_ends.
+    Category inputs must be supplied as complete groups, otherwise ValueError.
+    Total and cost_per_km cover EVALUATED categories only.
+    """
+    base = estimate_pipeline_cost(**base_inputs)
+    length = base.inputs.length_m
+    od = base.inputs.outer_diameter_m
+
+    def group(names, values):
+        given = [v is not None for v in values]
+        if any(given) and not all(given):
+            raise ValueError("incomplete input group: " + ", ".join(names))
+        return all(given)
+
+    bd: dict[str, float | None] = {
+        "steel": base.steel_cost,
+        "coating": base.coating_cost,
+        "concrete_coating": None,
+        "weld_ndt": base.weld_ndt_cost,
+        "installation": None,
+        "survey": None,
+        "shore_approach": None,
+        "tie_in_commissioning": None,
+    }
+    if group(("concrete_thickness_m", "concrete_rate_per_m3"),
+             (concrete_thickness_m, concrete_rate_per_m3)):
+        t = _number("concrete_thickness_m", concrete_thickness_m)
+        r = _number("concrete_rate_per_m3", concrete_rate_per_m3, allow_zero=True)
+        bd["concrete_coating"] = pi * t * (od + t) * length * r
+    lay_days = None
+    if group(("vessel_day_rate", "lay_rate_m_per_day"),
+             (vessel_day_rate, lay_rate_m_per_day)):
+        lay = _number("lay_rate_m_per_day", lay_rate_m_per_day)
+        day = _number("vessel_day_rate", vessel_day_rate, allow_zero=True)
+        mob = _number("mobilisation_cost", mobilisation_cost, allow_zero=True)
+        lay_days = length / lay
+        bd["installation"] = lay_days * day + mob
+    if survey_fixed_cost is not None or survey_rate_per_km is not None:
+        group(("survey_fixed_cost", "survey_rate_per_km"),
+              (survey_fixed_cost, survey_rate_per_km))
+        fixed = _number("survey_fixed_cost", survey_fixed_cost, allow_zero=True)
+        per_km = _number("survey_rate_per_km", survey_rate_per_km, allow_zero=True)
+        bd["survey"] = fixed + per_km * length / 1000.0
+    if shore_approach_cost is not None:
+        bd["shore_approach"] = _number(
+            "shore_approach_cost", shore_approach_cost, allow_zero=True
+        )
+    if tie_in_cost_per_end is not None:
+        if isinstance(tie_in_ends, bool) or not isinstance(tie_in_ends, int) or tie_in_ends < 0:
+            raise ValueError("tie_in_ends must be a nonnegative integer")
+        bd["tie_in_commissioning"] = (
+            _number("tie_in_cost_per_end", tie_in_cost_per_end, allow_zero=True)
+            * tie_in_ends
+        )
+    total = sum(v for v in bd.values() if v is not None)
+    if not isfinite(total):
+        raise ValueError("derived arithmetic exceeds floating-point range")
+    return PipelineCapexEstimate(
+        base=base,
+        breakdown=bd,
+        total_cost=total,
+        cost_per_km=total / (length / 1000.0),
+        lay_days=lay_days,
+    )
+
+
+def capex_sensitivity(
+    cases: list[dict], **common
+) -> list[tuple[dict, PipelineCapexEstimate]]:
+    """Evaluate one estimate per override dict merged over the common inputs.
+
+    Use for cost vs pipe size (outer_diameter_m, wall_thickness_m), cost vs
+    wall thickness, or cost vs vessel (vessel_day_rate, lay_rate_m_per_day).
+    """
+    return [(c, estimate_pipeline_capex(**{**common, **c})) for c in cases]

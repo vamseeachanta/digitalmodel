@@ -335,6 +335,7 @@ class TestDeprecatedFacade:
             ],
             design_life_years=25.0,
             anode_net_mass_kg=250.0,
+            anode_capacity_Ah_kg=inp.anode_capacity_Ah_kg,
             edition=EDITION,
             surface_temperature_c=8.0,
             anode_length_m=1.5,

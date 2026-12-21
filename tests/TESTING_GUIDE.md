@@ -22,7 +22,6 @@ tests/
 │   ├── test_benchmarks.py     # Performance benchmarks
 │   └── test_load_testing.py   # Load and stress testing
 ├── property/                   # Property-based testing
-│   ├── test_mathematical_properties.py
 │   └── test_state_machine_properties.py
 ├── contracts/                  # Contract testing
 │   └── test_api_contracts.py  # API schema validation

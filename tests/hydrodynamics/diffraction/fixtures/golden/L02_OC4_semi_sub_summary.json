@@ -1,0 +1,45 @@
+{
+  "frequency_rad_s": {
+    "count": 32,
+    "max": 1.675516082,
+    "min": 0.20943951
+  },
+  "headings_deg": [
+    0.0,
+    22.5,
+    45.0,
+    67.5,
+    90.0,
+    112.5,
+    135.0,
+    157.5,
+    180.0
+  ],
+  "representative": {
+    "added_mass_heave_heave_last": 14282.066,
+    "added_mass_surge_surge_first": 8690.955,
+    "damping_heave_heave_first": 31.049108
+  },
+  "sheets": {
+    "AddedMass": {
+      "cols": 38,
+      "rows": 33
+    },
+    "Damping": {
+      "cols": 38,
+      "rows": 33
+    },
+    "Discretization": {
+      "cols": 2,
+      "rows": 33
+    },
+    "RAOs": {
+      "cols": 110,
+      "rows": 33
+    },
+    "Summary": {
+      "cols": 2,
+      "rows": 6
+    }
+  }
+}

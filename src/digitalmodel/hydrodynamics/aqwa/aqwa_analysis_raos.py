@@ -36,6 +36,17 @@ def dm_engine(*args, **kwargs):
     return engine(*args, **kwargs)
 
 
+def read_damping_csv(csv_file):
+    """Read an extracted damping table; raise ValueError when it has no rows."""
+    try:
+        table = pd.read_csv(csv_file)
+    except (OSError, ValueError) as exc:  # pandas parser errors are ValueErrors
+        raise ValueError(f"Cannot read the damping file {csv_file}: {exc}") from exc
+    if table.empty:
+        raise ValueError(f"The damping file {csv_file} has no rows")
+    return table
+
+
 class AqwaRAOs:
     def __init__(self) -> None:
         pass
@@ -60,7 +71,7 @@ class AqwaRAOs:
             cfg = self.get_raos(cfg)
             cfg = self.plot_raos(cfg)
         else:
-            logging.error("No file found. Skipping damping preparation.")
+            raise ValueError("The damping files are not valid; RAOs are not evaluated")
         return cfg
 
     def split_dat_to_decks(self, cfg: dict) -> None:
@@ -240,10 +251,10 @@ class AqwaRAOs:
         filename_pattern = cfg.analysis_settings[analysis_settings_key]["output"][
             "filename"
         ]
-        natural_period, is_file_valid = self.get_natural_period_from_lis_file(
+        natural_period, period_valid = self.get_natural_period_from_lis_file(
             cfg, filename_pattern
         )
-        percent_critical_damping, is_file_valid = self.get_percent_critical_damping(
+        percent_critical_damping, damping_valid = self.get_percent_critical_damping(
             cfg, filename_pattern
         )
         absolute_damping = self.get_absolute_damping(cfg, filename_pattern)
@@ -252,7 +263,7 @@ class AqwaRAOs:
             "natural_period": natural_period,
             "percent_critical_damping": percent_critical_damping,
             "absolute_damping": absolute_damping,
-            "is_file_valid": is_file_valid,
+            "is_file_valid": period_valid and damping_valid,
         }
 
         return cfg, damping_cfg
@@ -272,23 +283,22 @@ class AqwaRAOs:
             "csv_filename"
         ][0]
 
-        try:
-            is_file_valid = True
-            natural_period = pd.read_csv(csv_file)
-            if "drafts" in cfg["analysis_settings"]:
-                no_of_frequencies = self.get_no_of_frequencies(cfg, filename_pattern)
-                if len(natural_period) >= no_of_frequencies:
-                    natural_period = natural_period[:no_of_frequencies].copy()
-                else:
-                    logging.error(
-                        "Natural period values not found for all frequencies."
-                    )
-        except Exception:
-            is_file_valid = False
-            logging.error(f"File {csv_file} not found or empty.")
-            natural_period = pd.DataFrame()
+        natural_period = self._read_per_frequency(csv_file, cfg, filename_pattern)
 
-        return natural_period, is_file_valid
+        return natural_period, True
+
+    def _read_per_frequency(self, csv_file, cfg, filename_pattern):
+        """Read one row per analysis frequency, or raise ValueError."""
+        table = read_damping_csv(csv_file)
+        if "drafts" in cfg["analysis_settings"]:
+            count = self.get_no_of_frequencies(cfg, filename_pattern)
+            if count is None or len(table) < count:
+                raise ValueError(
+                    f"{csv_file} holds {len(table)} rows; the analysis has "
+                    f"{count} frequencies"
+                )
+            table = table[:count].copy()
+        return table
 
     def get_no_of_frequencies(self, cfg, filename_pattern):
         no_of_frequencies = None
@@ -320,24 +330,11 @@ class AqwaRAOs:
             "csv_filename"
         ][0]
 
-        try:
-            is_file_valid = True
-            percent_critical_damping = pd.read_csv(csv_file)
-            if "drafts" in cfg["analysis_settings"]:
-                no_of_frequencies = self.get_no_of_frequencies(cfg, filename_pattern)
-                if len(percent_critical_damping) >= no_of_frequencies:
-                    percent_critical_damping = percent_critical_damping[
-                        :no_of_frequencies
-                    ].copy()
-                else:
-                    logging.error(
-                        "Natural period values not found for all frequencies."
-                    )
-        except Exception:
-            logging.error(f"File {csv_file} not found or empty.")
-            percent_critical_damping = pd.DataFrame()
+        percent_critical_damping = self._read_per_frequency(
+            csv_file, cfg, filename_pattern
+        )
 
-        return percent_critical_damping, is_file_valid
+        return percent_critical_damping, True
 
     def get_absolute_damping(self, cfg, filename_pattern):
         logging.info("Extracting absolute damping values")
@@ -353,13 +350,7 @@ class AqwaRAOs:
         csv_file = cfg["analysis_settings"]["damping"]["output"]["absolute_damping"][
             "csv_filename"
         ]
-        try:
-            absolute_damping = pd.read_csv(csv_file)
-        except Exception:
-            logging.error(f"File {csv_file} not found or empty.")
-            absolute_damping = pd.DataFrame()
-
-        return absolute_damping
+        return read_damping_csv(csv_file)
 
     def get_template_natural_period(self, cfg):
         logging.info("Extracting natural period values")
@@ -456,24 +447,22 @@ class AqwaRAOs:
         percent_critical_damping = damping_cfg["percent_critical_damping"]
         absolute_damping = damping_cfg["absolute_damping"]
 
-        additional_damping_values = {}
-        if (
-            natural_period.empty
-            or percent_critical_damping.empty
-            or absolute_damping.empty
+        for name, table in (
+            ("natural_period", natural_period),
+            ("percent_critical_damping", percent_critical_damping),
+            ("absolute_damping", absolute_damping),
         ):
-            logging.error(
-                "One or more damping files are empty. Skipping damping preparation."
-            )
-        else:
-            peak_periods = self.get_natural_periods(natural_period)
-            additional_damping_values = self.get_damping_values(
-                cfg,
-                percent_critical_damping,
-                absolute_damping,
-                peak_periods,
-                analysis_settings_key,
-            )
+            if table.empty:
+                raise ValueError(f"The {name} table is empty; damping is not evaluated")
+
+        peak_periods = self.get_natural_periods(natural_period)
+        additional_damping_values = self.get_damping_values(
+            cfg,
+            percent_critical_damping,
+            absolute_damping,
+            peak_periods,
+            analysis_settings_key,
+        )
 
         return cfg, additional_damping_values
 
@@ -510,12 +499,14 @@ class AqwaRAOs:
         pitch = round(float(natural_period["PITCH(RY)"].mean()), 3)
         heave = round(float(natural_period["HEAVE(Z)"].mean()), 3)
 
-        if roll == 0:
-            roll = 0.04
-        if pitch == 0:
-            pitch = 0.04
-        if heave == 0:
-            heave = 0.04
+        # AQ-10: a zero or non-finite natural frequency is not replaced with
+        # a placeholder (formerly 0.04 rad/s); the damping derivation stops.
+        for dof_name, value in (("roll", roll), ("pitch", pitch), ("heave", heave)):
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(
+                    f"Natural frequency for {dof_name} must be finite and positive, "
+                    f"got {value}"
+                )
 
         omega = {"roll": roll, "pitch": pitch, "heave": heave}
 
@@ -587,6 +578,17 @@ class AqwaRAOs:
 
         return damping_values
 
+    @staticmethod
+    def _require_within_table(peak_omega, x_values, peak_omega_key, table_name):
+        """Raise ValueError if ``peak_omega`` lies outside the tabulated range."""
+        x_min, x_max = float(x_values.min()), float(x_values.max())
+        if not (x_min <= peak_omega <= x_max):
+            raise ValueError(
+                f"Peak frequency {peak_omega} rad/s for {peak_omega_key} is outside "
+                f"the {table_name} table range [{x_min}, {x_max}] rad/s; "
+                "additional damping is not evaluated"
+            )
+
     def get_additional_damping_by_cfg(
         self,
         cfg,
@@ -602,21 +604,22 @@ class AqwaRAOs:
 
         peak_omega = peak_periods["omega"][peak_omega_key]
 
+        # AQ-10: a peak frequency outside a tabulated range is not clamped to
+        # the table end point; the additional damping is not evaluated.
+        if not math.isfinite(float(peak_omega)) or peak_omega <= 0:
+            raise ValueError(
+                f"Peak frequency for {peak_omega_key} must be finite and positive, "
+                f"got {peak_omega}"
+            )
         x_values = percent_critical_damping[critical_damping_dict["x"]]
-        if peak_omega > x_values.max():
-            peak_omega = x_values.max()
-        elif peak_omega < x_values.min():
-            peak_omega = x_values.min()
+        self._require_within_table(peak_omega, x_values, peak_omega_key, "critical damping")
         y_values = percent_critical_damping[critical_damping_dict["y"]]
         f = interpolate.interp1d(x_values, y_values, fill_value="nearest")
 
         current_critical_damping = round(float(f(peak_omega)), 3)
 
         x_values = absolute_damping[absolute_damping_dict["x"]]
-        if peak_omega > x_values.max():
-            peak_omega = x_values.max()
-        elif peak_omega < x_values.min():
-            peak_omega = x_values.min()
+        self._require_within_table(peak_omega, x_values, peak_omega_key, "absolute damping")
         y_values = absolute_damping[absolute_damping_dict["y"]]
         f = interpolate.interp1d(x_values, y_values, fill_value="nearest")
         current_absolute_damping = round(float(f(peak_omega)), 3)

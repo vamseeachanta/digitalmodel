@@ -301,9 +301,12 @@ def _e(value) -> str:
     return _html.escape(str(value), quote=True)
 
 
+_NOT_EVALUATED = "not evaluated"
+
+
 def _seconds(value) -> str:
     if not isinstance(value, (int, float)) or not math.isfinite(value):
-        return "–"
+        return _NOT_EVALUATED  # #5438: a missing time never reads as a dash
     if value >= 100:
         return f"{value:.0f}"
     return f"{value:.1f}" if value >= 10 else f"{value:.2f}"
@@ -314,7 +317,7 @@ def _number(value) -> str:
         shown = ", ".join(_number(v) for v in value[:8])
         return shown if len(value) <= 8 else f"{shown}, … ({len(value)} values)"
     if isinstance(value, bool) or value is None:
-        return "–" if value is None else str(value).lower()
+        return _NOT_EVALUATED if value is None else str(value).lower()
     if isinstance(value, int):
         return str(value)
     if isinstance(value, float):
@@ -397,7 +400,7 @@ def render_chart(case: dict) -> str:
             median = (row["solve_s"] or {}).get("median")
             if not (isinstance(median, (int, float)) and math.isfinite(median) and median > 0):
                 out.append(f'<text class="tick" x="{mid:.1f}" y="{base_y - 6:.1f}" '
-                           f'text-anchor="middle">–<title>{_e(machine)}, {_e(name)}: '
+                           f'text-anchor="middle">{_NOT_EVALUATED}<title>{_e(machine)}, {_e(name)}: '
                            f'no completed repeat</title></text>')
                 continue
             low, high = row["solve_s"].get("min"), row["solve_s"].get("max")
@@ -525,7 +528,7 @@ def _fingerprint_table(case: dict) -> str:
                 row = by_machine.get(machine)
                 fingerprint = (row["entry"].get("fingerprint") or {}) if row else {}
                 if key not in fingerprint:
-                    values.append('<td class="num">–</td>')
+                    values.append(f'<td class="num">{_NOT_EVALUATED}</td>')
                     continue
                 flag = "" if row["comparable"] else (
                     '<br><span class="flag">not baseline-eligible; first completed '

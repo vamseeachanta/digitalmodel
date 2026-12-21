@@ -64,18 +64,24 @@ Pydantic-validated). Top-level sections: `vessel` (geometry + inertia),
 for a minimal complete instance, and `L00_validation_wamit/*/spec.yml` in this
 directory for the WAMIT validation suite.
 
+For a full QTF run, set `free_surface_zone` as described in the
+[convergence procedure](qtf-convergence-procedure.md); the
+[full QTF example](../../../examples/hydrodynamics/diffraction/full_qtf_cylinder/spec.yml)
+shows every input.
+
 ---
 
 ## Mesh paths and output layout
 
-**Resolution**: `vessel.geometry.mesh_file` is resolved relative to the
-directory containing the spec file. Keep meshes next to the spec with a
-relative reference so the pair stays portable.
+**Resolution**: every `mesh_file` in the spec (body, `damping_lid`,
+`control_surface` and `free_surface_zone`) is resolved relative to the directory
+containing the spec file; absolute paths are used as given. Keep meshes next to
+the spec with a relative reference so the pair stays portable.
 
-**Packaging**: `run-orcawave` (including `--dry-run`) writes a self-contained
-package — the generated OrcaWave input references the mesh relatively and the
-mesh is copied alongside, so the output directory can be moved to a licensed
-machine and solved there:
+**Packaging**: `convert-spec` and `run-orcawave` (including `--dry-run`) write a
+self-contained package. The generated OrcaWave input references every mesh
+relatively and the meshes are written alongside, so the output directory can be
+moved to a licensed machine and solved there. `run-orcawave` writes:
 
 ```
 output/
@@ -94,10 +100,7 @@ output/
 
 `.xlsx` export is deliberately deferred (decision D2,
 [#611](https://github.com/vamseeachanta/digitalmodel/issues/611)).
-Note: `convert-spec` currently writes the input `.yml` only and does not copy
-meshes — self-contained `convert-spec` packages are tracked in
-[#605](https://github.com/vamseeachanta/digitalmodel/issues/605); prefer
-`run-orcawave --dry-run` when you need a runnable package.
+`convert-spec` stops before writing anything if a referenced mesh is missing.
 
 ---
 

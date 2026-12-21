@@ -283,3 +283,25 @@ class TestRainflowWithFatigueData:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+def test_overlapping_counts_do_not_mix_results(monkeypatch):
+    """Threaded fatigue runs share one counter, so two counts can overlap.
+
+    A second count runs in the middle of the first. By hand, the series
+    0, 100, 0 has range 100 and the series 0, 400, 0 has range 400.
+    """
+    from digitalmodel.structural.fatigue_apps import rainflow_counter
+
+    counter = RainflowCounter(gate_value=0.0001)
+    inner = []
+
+    def interrupt(message, *args):
+        if message.startswith("Identified") and not inner:
+            inner.append(None)  # stop the nested count from interrupting itself
+            inner[0] = counter.count_cycles(np.array([0.0, 400.0, 0.0]))[0]
+
+    monkeypatch.setattr(rainflow_counter.logger, "info", interrupt)
+    ranges, _ = counter.count_cycles(np.array([0.0, 100.0, 0.0]))
+    assert inner[0].max() == 400
+    assert ranges.max() == 100

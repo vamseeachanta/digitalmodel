@@ -31,11 +31,13 @@ Example:
 """
 
 import logging
+import warnings
 from typing import Dict, Any, List, Optional, Iterator
 from pathlib import Path
 import numpy as np
 
 from ...common.base_client import BaseAPIClient
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -197,7 +199,9 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         # Effective modulus (nonlinear, load-dependent)
         # Simplified: calculate at 50% MBL
         elongation_50 = props['elongation_50'] / 100  # Convert to fraction
-        effective_modulus_50 = (0.5 * mbl * 1000) / (elongation_50 * 1)  # kN (simplified)
+        # Secant EA = T / strain at T = 0.5*MBL; MBL in kN gives EA in kN.
+        # The OrcaFlex export writes it in kN as well (SI units system).
+        effective_modulus_50 = (0.5 * mbl) / elongation_50  # kN
 
         # Axial stiffness EA at 50% MBL (kN)
         # This is approximate; real stiffness is highly nonlinear
@@ -214,7 +218,9 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             'description': props['description'],
 
             # Mechanical properties
-            'minimum_breaking_load': round(mbl, 1),  # kN
+            'minimum_breaking_load': float(mbl),  # kN, full value: compared with the required MBL (#5414)
+            'confirmed': False,  # #5426: strength not confirmed by a source
+            'strength_basis': 'mbl_factor x d^2; the factor has no source in this repository',
             'elongation_at_50_mbl': props['elongation_50'],  # %
             'elongation_at_100_mbl': props['elongation_100'],  # %
             'creep': 'low',  # Design consideration
@@ -335,8 +341,12 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
 
         suitable_ropes = []
         for rope in candidates:
-            if rope['minimum_breaking_load'] >= required_mbl:
+            if within_limit(required_mbl, rope['minimum_breaking_load']):
                 suitable_ropes.append(rope.copy())
+
+        if suitable_ropes:
+            warnings.warn("the strengths of these synthetic ropes are not confirmed by a source in this "
+                          "repository; check them before use (#5426)", UserWarning, stacklevel=2)
 
         suitable_ropes.sort(key=lambda r: r['diameter'])
 
@@ -429,6 +439,10 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         """
         import yaml
 
+        mbl_kn = rope['minimum_breaking_load']
+        if not np.isfinite(mbl_kn) or mbl_kn <= 0:
+            raise ValueError("Minimum breaking load must be finite and positive")
+
         if name is None:
             name = f"SyntheticRope_{rope['fiber_type'].capitalize()}_{rope['diameter']}mm"
 
@@ -436,15 +450,18 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             'Name': name,
             'Category': 'GeneralLineType',
 
-            'Mass per unit length': rope['mass_per_meter'],
-            'Submerged mass per unit length': rope['submerged_mass_per_meter'],
+            # OrcaFlex SI units system: m, te, s, kN. Masses kg/m to te/m
+            # (six decimals, 1 g/m).
+            'Mass per unit length': round(rope['mass_per_meter'] / 1000, 6),
+            'Submerged mass per unit length': round(rope['submerged_mass_per_meter'] / 1000, 6),
             'Outside diameter': rope['diameter'] / 1000,
 
-            'EA': rope['axial_stiffness_ea_50'] * 1000,  # Linearized at 50% MBL
+            # Forces in kN, the SI units system's force unit.
+            'EA': rope['axial_stiffness_ea_50'],  # kN, linearized at 50% MBL
             'EI': 0.0,  # Synthetic rope has no bending stiffness
             'GJ': 0.0,
 
-            'Minimum breaking load': rope['minimum_breaking_load'] * 1000,
+            'Minimum breaking load': mbl_kn,  # kN
 
             'Fiber type': rope['fiber_type'],
             'Standards': ', '.join(rope['standards']),
@@ -456,7 +473,7 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             stiffness = self.calculate_nonlinear_stiffness(rope)
 
             orcaflex_line['NonlinearStiffness'] = {
-                'Tension': stiffness['tension_kn'].tolist(),
+                'Tension': stiffness['tension_kn'].tolist(),  # kN
                 'Extension': stiffness['extension_percent'].tolist()
             }
 

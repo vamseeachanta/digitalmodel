@@ -15,15 +15,17 @@
 
 Source citations resolve at BASE, except citations to `docs/registry/implementation-map.yaml`, which resolve at MAP; its data revision is the recorded historical search basis. `[docs/registry/implementation-map.yaml:L1-L3]`
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
-The package computes annular section properties, pressure thrust, connector body and seal utilisation, restrained thermal loads, elastic curvature stress, signed-radius fatigue assessment and a structural line-type export. `[src/digitalmodel/subsea/connectors/__init__.py:L4-L29]`
+The package computes annular section properties, pressure thrust, connector body and seal utilisation, restrained thermal loads, elastic curvature stress, signed-radius fatigue assessment and a structural line-type export. `[src/digitalmodel/subsea/connectors/__init__.py:L4-L29]` On main it also exports `build_jumper_line`, which assembles one fixed-end line between supplied hub positions and end orientations. `[src/digitalmodel/subsea/connectors/__init__.py:L11-L18]` (main 205ab782a)
 
 The domain registry records `subsea` as stable; this is a domain metadata value, not evidence of connector design qualification. `[docs/registry/module-routing.yaml:L617-L622]`
 
 Fatigue uses a homogeneous elastic section at one fixed hot spot and delegates cycle counting and damage; flexible-pipe layer qualification is excluded. `[src/digitalmodel/subsea/connectors/fatigue.py:L4-L8]` `[src/digitalmodel/subsea/connectors/fatigue.py:L95-L106]`
 
-The export is a General line-type fragment, with complete model assembly, hydrodynamics and a worked topology example deferred under #2007; it establishes no solver load or dynamic response result. `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L67-L80]` `[src/digitalmodel/subsea/connectors/__init__.py:L13-L14]`
+The export is a General line-type fragment plus, on main, one fixed-end line assembled by `build_jumper_line` `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L126-L235]` (main 205ab782a); contents, hydrodynamic and damping inputs for a qualified dynamic simulation, a worked tree-to-manifold example and clause-level API 17R/17J/17B citations are deferred under #2007 (open) `[src/digitalmodel/subsea/connectors/__init__.py:L16-L18]` (main 205ab782a); it establishes no solver load or dynamic response result. `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L67-L80]` `[src/digitalmodel/subsea/connectors/__init__.py:L13-L14]`
 
 ## 2. Inputs and outputs
 
@@ -65,6 +67,7 @@ No global coordinate origin or phase convention is defined by these scalar calcu
 | `thermal_expansion_load` | Strain = coefficient times temperature increment; free growth = strain times length; full stress = modulus times strain; force = full stress times area times restraint. API 17R / ISO 13628-1 and Roark chapter 1 are named without a standard edition or clause. `[src/digitalmodel/subsea/connectors/thermal_expansion.py:L13-L27]` `[src/digitalmodel/subsea/connectors/thermal_expansion.py:L80-L88]` |
 | `bending_from_radius` | Curvature = reciprocal radius; elastic stress = modulus times outer radius divided by bend radius; moment = modulus times inertia divided by radius. API 17R, DNV-ST-F101 and API 17J/17B are named, with no edition or clause; no manufacturer MBR is an input to the function. `[src/digitalmodel/subsea/connectors/bending_analysis.py:L1-L16]` `[src/digitalmodel/subsea/connectors/bending_analysis.py:L36-L73]` |
 | `_stress_history`, `assess_jumper_fatigue` | Signed elastic bending stress is multiplied by supplied SCF, converted Pa to MPa, then sent to `AssessmentInput` and `assess_fatigue`; no local S-N or Miner implementation. `[src/digitalmodel/subsea/connectors/fatigue.py:L33-L59]` `[src/digitalmodel/subsea/connectors/fatigue.py:L95-L106]` |
+| `build_jumper_line` | (added after the pin) Takes a `build_jumper_line_type` fragment, a line name, End A/End B hub positions (m) and orientations (deg), section lengths and target segment lengths; returns `GenericLine` data with both ends `Fixed`, infinite x/y/twisting end stiffness, and no contents, hydrodynamics, damping or design acceptance; raises `ValueError` for a blank name or reference, a name equal to the line type's name, non-finite vectors, non-positive or mismatched length tables, or a total length shorter than the hub-to-hub distance. `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L114-L235]` (main 205ab782a) |
 | `build_jumper_line_type` | Supplied structural properties are divided by SI unit factors; source names BIPM, SI Brochure, ninth edition (2019), Tables 7 and 8; no material stiffness or code acceptance is derived. `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L22-L26]` `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L67-L76]` `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L101-L110]` |
 
 UNVERIFIED: U1 — API 17R, ISO 13628-1, API 17J, DNV-ST-F101 and API 17D editions, titles, clause-level applicability and design acceptance are not established by these broad source references; clause text not checked against the licensed copy. The same limitation applies to API 17B and the cited Roark material; issue pending (1). `[src/digitalmodel/subsea/connectors/connector_design.py:L20-L60]` `[src/digitalmodel/subsea/connectors/bending_analysis.py:L13-L16]` `[src/digitalmodel/subsea/connectors/thermal_expansion.py:L24-L27]` `[src/digitalmodel/subsea/connectors/section_properties.py:L8-L12]`
@@ -182,7 +185,7 @@ The catalogue label `bending_mbr` does not implement a manufacturer bend-radius 
 
 The seal illustration document references an image spelling absent from its folder; no detection check exists in section 5 for that document link; issue pending (3). `[docs/domains/subsea/connectors/seals.md:L9-L11]`
 
-Issue discovery retained #486 as the original implementation context, #2007 as the incomplete integration boundary, #3335 as knowledge-pack consistency follow-up and #3342 as calculation/report qualification follow-up; no production incident is established by these issue references. `[src/digitalmodel/subsea/connectors/__init__.py:L4-L14]`
+Issue discovery retained #486 as the original implementation context, #2007 (still open) as the incomplete integration boundary, #3335 as knowledge-pack consistency follow-up and #3342 as calculation/report qualification follow-up; no production incident is established by these issue references. `[src/digitalmodel/subsea/connectors/__init__.py:L4-L14]`
 
 ## 7. Lessons log
 
@@ -199,7 +202,7 @@ Proposed clearance roles: engineering calculations quality manager; deputy: engi
 
 The direct engineering dependency is `digitalmodel.fatigue.assessment`, called by `assess_jumper_fatigue`; bending stress is delegated to `bending_from_radius`, and geometry/catalogue data remain local. `[src/digitalmodel/subsea/connectors/fatigue.py:L16-L22]` `[src/digitalmodel/subsea/connectors/fatigue.py:L95-L106]`
 
-The structural export produces a dictionary consumed by the existing generic schema/builder; the integration test constructs `ProjectInputSpec`, builds it and round-trips YAML without a solver. No qualified solver version or dataset is supplied by this fragment. `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L4-L10]` `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L67-L76]` `[tests/subsea/connectors/test_orcaflex_export.py:L70-L94]`
+The structural export produces a dictionary consumed by the existing generic schema/builder; the integration test constructs `ProjectInputSpec`, builds it and round-trips YAML without a solver; on main `tests/subsea/connectors/test_orcaflex_line_assembly.py` does the same for line type plus assembled line `[tests/subsea/connectors/test_orcaflex_line_assembly.py:L89-L118]` (main 205ab782a). No qualified solver version or dataset is supplied by this fragment. `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L4-L10]` `[src/digitalmodel/subsea/connectors/orcaflex_export.py:L67-L76]` `[tests/subsea/connectors/test_orcaflex_export.py:L70-L94]`
 
 ### A8 family selection and exact search
 
@@ -634,7 +637,7 @@ rg -n 'end_cap_force|verify_connector|thermal_expansion_load|bending_from_radius
 
 ### Read coverage
 
-All eight package Python files and all three test files are covered: `__init__.py`, `section_properties.py`, `connector_design.py`, `thermal_expansion.py`, `bending_analysis.py`, `jumper_catalog.py`, `fatigue.py`, `orcaflex_export.py`; tests are `tests/subsea/connectors/test_connector_design.py`, `tests/subsea/connectors/test_fatigue_integration.py` and `tests/subsea/connectors/test_orcaflex_export.py`. Their test functions and parameter rows, rather than the original inventory estimate, define the 78-case offline scope. `[src/digitalmodel/subsea/connectors/__init__.py:L17-L49]` `[tests/subsea/connectors/test_connector_design.py:L41-L195]` `[tests/subsea/connectors/test_fatigue_integration.py:L54-L214]` `[tests/subsea/connectors/test_orcaflex_export.py:L49-L206]`
+All eight package Python files and all three test files are covered: `__init__.py`, `section_properties.py`, `connector_design.py`, `thermal_expansion.py`, `bending_analysis.py`, `jumper_catalog.py`, `fatigue.py`, `orcaflex_export.py`; tests are `tests/subsea/connectors/test_connector_design.py`, `tests/subsea/connectors/test_fatigue_integration.py` and `tests/subsea/connectors/test_orcaflex_export.py` (main also has `tests/subsea/connectors/test_orcaflex_line_assembly.py`, not covered by the 78-case count). Their test functions and parameter rows, rather than the original inventory estimate, define the 78-case offline scope. `[src/digitalmodel/subsea/connectors/__init__.py:L17-L49]` `[tests/subsea/connectors/test_connector_design.py:L41-L195]` `[tests/subsea/connectors/test_fatigue_integration.py:L54-L214]` `[tests/subsea/connectors/test_orcaflex_export.py:L49-L206]`
 
 Documentation discovery covered the module hook in `docs/skills/fatigue-assessment/SKILL.md`, the path/index entries in `docs/STRUCTURE.md` and `docs/structure.yaml`, both implementation-map surfaces and the adjacent `docs/domains/subsea/connectors/seals.md`; the adjacent illustrations are not calculation inputs. `[docs/skills/fatigue-assessment/SKILL.md:L49-L79]` `[docs/STRUCTURE.md:L1127-L1127]` `[docs/structure.yaml:L2249-L2250]` `[docs/domains/subsea/connectors/seals.md:L1-L11]`
 

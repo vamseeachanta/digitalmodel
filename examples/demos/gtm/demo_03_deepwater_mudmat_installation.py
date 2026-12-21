@@ -39,6 +39,9 @@ import warnings
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from digitalmodel.installation.jumper_installation.calculations import daf_range_text
+from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
+
 # ---------------------------------------------------------------------------
 # Imports — graceful handling
 # ---------------------------------------------------------------------------
@@ -120,8 +123,8 @@ WATER_DEPTHS = [500, 1000, 1500, 2000, 2500, 3000]  # metres
 HS_VALUES = [1.0, 1.5, 2.0, 2.5, 3.0]  # significant wave height (m)
 REFERENCE_HS = 2.0  # m — used for heatmap and vessel comparison charts
 
-# DAFs per DNV-ST-N001 / DNV-RP-H103
-DAF_LIFTOFF = 1.10
+# Lift-off DAF: DNVGL-ST-N001 (2016) Table 16-1 at this location, by mudmat mass.
+LIFT_LOCATION = "offshore"
 DAF_SPLASH = 1.30
 
 # Safety / acceptance criteria
@@ -244,6 +247,13 @@ def load_structures() -> List[Dict[str, Any]]:
 # Phase calculators
 # ---------------------------------------------------------------------------
 
+def liftoff_factor(mass_air_kg: float, config: Optional[Any] = None) -> Tuple[float, str]:
+    """Lift-off DAF and its basis: the config's value, or Table 16-1 at its location."""
+    if config is None:
+        return lift_dynamic_factor(mass_air_kg / 1000.0, None, LIFT_LOCATION)
+    return lift_dynamic_factor(mass_air_kg / 1000.0, config.daf_liftoff, config.lift_location)
+
+
 def calc_liftoff(vessel: Dict, structure: Dict, config: Optional[Any] = None) -> Dict[str, Any]:
     """Phase 1: Lift-off check.
 
@@ -254,10 +264,10 @@ def calc_liftoff(vessel: Dict, structure: Dict, config: Optional[Any] = None) ->
     the module constants are used (legacy default — byte-identical to today).
     """
     gravity = config.gravity_m_s2 if config is not None else GRAVITY
-    daf_liftoff = config.daf_liftoff if config is not None else DAF_LIFTOFF
     operating_radius = config.operating_radius_m if config is not None else OPERATING_RADIUS_M
 
     mass_air_kg = structure["mass_properties"]["mass_air_kg"]
+    daf_liftoff, daf_basis = liftoff_factor(mass_air_kg, config)
     crane = vessel["crane_main"]
 
     # Operating radius for overboard lift — SWL derated at larger radii
@@ -272,7 +282,8 @@ def calc_liftoff(vessel: Dict, structure: Dict, config: Optional[Any] = None) ->
         "hook_load_kn": round(hook_load_kn, 1),
         "crane_swl_kn": round(crane_swl_kn, 1),
         "operating_radius_m": operating_radius,
-        "daf": daf_liftoff,
+        "daf": round(daf_liftoff, 4),
+        "daf_basis": daf_basis,
         "utilisation": round(utilisation, 4),
         "status": "PASS" if utilisation <= 1.0 else "FAIL",
     }
@@ -1174,7 +1185,8 @@ def build_report(
 
     # Resolve the config-driven values used throughout the report narrative.
     reference_hs = config.reference_hs if config is not None else REFERENCE_HS
-    daf_liftoff = config.daf_liftoff if config is not None else DAF_LIFTOFF
+    liftoffs = [r["phases"]["Lift-off"] for r in all_results if r.get("phases")]
+    daf_liftoff = daf_range_text(liftoffs)
     daf_splash = config.daf_splash if config is not None else DAF_SPLASH
     tilt_limit_deg = config.tilt_limit_deg if config is not None else TILT_LIMIT_DEG
     operating_radius_m = config.operating_radius_m if config is not None else OPERATING_RADIUS_M
@@ -1204,7 +1216,7 @@ def build_report(
         case_count=total_cases,
         code_refs=[
             "DNV-RP-H103 (2011) — Modelling and Analysis of Marine Operations",
-            "DNV-ST-N001 (2021) — Marine Operations and Marine Warranty",
+            "DNVGL-ST-N001 (2016) — Marine Operations and Marine Warranty",
             "DNV-RP-C205 (2010) — Environmental Conditions and Environmental Loads",
         ],
     )
@@ -1216,7 +1228,7 @@ def build_report(
     methodology_html = f"""
     <p>This analysis screens deepwater mudmat installations across a parametric matrix of
     vessels, water depths, structure sizes, and sea states. Each case evaluates five
-    installation phases per DNV-RP-H103 and DNV-ST-N001 methodology.</p>
+    installation phases per DNV-RP-H103 and DNVGL-ST-N001 methodology.</p>
 
     <h3>Phase 1: Lift-off</h3>
     <p>Hook load = mass<sub>air</sub> &times; g &times; DAF<sub>lift</sub> ({daf_liftoff}).
@@ -1313,7 +1325,7 @@ def build_report(
         # most-favourable maximum-capacity radius.
         f"Crane SWL evaluated at the {operating_radius_m:g} m overboard operating radius "
         "(a derated radius, not the most favourable maximum-capacity position)",
-        f"DAF lift-off = {daf_liftoff}, DAF splash zone = {daf_splash} per DNV-ST-N001",
+        f"DAF lift-off = {daf_liftoff}, DAF splash zone = {daf_splash} (project value)",
         f"Tp = {tp_coefficient:g} * sqrt(Hs) is a screening simplification, "
         "not a measured or scatter-derived period",
         "Slamming coefficient Cs = 5.0 for flat-bottom structures per DNV-RP-H103 Table 4-1",
@@ -1382,6 +1394,7 @@ def build_metadata(
             "gravity_m_s2": config.gravity_m_s2,
             "steel_density_kg_m3": config.steel_density_kg_m3,
             "daf_liftoff": config.daf_liftoff,
+            "lift_location": config.lift_location,
             "daf_splash": config.daf_splash,
             "soil_su_kpa": config.undrained_shear_strength_su_kpa,
             "soil_nc": config.bearing_capacity_factor_nc,
@@ -1398,7 +1411,8 @@ def build_metadata(
             "seawater_density_kg_m3": SEAWATER_DENSITY,
             "gravity_m_s2": GRAVITY,
             "steel_density_kg_m3": STEEL_DENSITY,
-            "daf_liftoff": DAF_LIFTOFF,
+            "daf_liftoff": None,
+            "lift_location": LIFT_LOCATION,
             "daf_splash": DAF_SPLASH,
             "soil_su_kpa": SOIL_SU_KPA,
             "soil_nc": SOIL_NC,

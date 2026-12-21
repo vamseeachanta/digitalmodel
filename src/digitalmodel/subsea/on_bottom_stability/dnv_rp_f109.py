@@ -15,6 +15,8 @@ import math
 from typing import NamedTuple
 import warnings
 
+from digitalmodel.common.limits import within_limit
+
 
 class StabilityResult(NamedTuple):
     """Governing utilisation, combined acceptance and intermediate evidence."""
@@ -63,7 +65,6 @@ C_M_SMOOTH: float = 3.29
 C_D_ROUGH: float = 1.2
 C_L_ROUGH: float = 1.0
 C_M_ROUGH: float = 3.29
-GAMMA_SC_NORMAL: float = 1.1  # Legacy export; never selected by a check.
 
 
 def _finite(name: str, value: float, *, minimum: float | None = None,
@@ -297,7 +298,7 @@ def absolute_stability_check(
                  "no_load" if F_H_N_m == F_L_N_m == 0 else
                  "uplift" if vertical >= lateral else "absolute_lateral")
     utilisation = max(lateral, vertical)
-    stable = utilisation <= 1
+    stable = within_limit(utilisation, 1.0)
     return StabilityResult(utilisation, stable, {
         "W_s_N_m": W_s_N_m, "F_H_N_m": F_H_N_m, "F_L_N_m": F_L_N_m,
         "mu_soil": mu_soil, "gamma_SC": gamma_SC, "F_R_N_m": F_R_N_m,

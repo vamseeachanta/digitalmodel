@@ -198,15 +198,19 @@ def test_overloaded_panel_fails(analyzer):
 
 
 def test_lower_grade_steel_higher_utilization():
-    # Lower yield (Grade A) should not pass more easily than AH36.
+    # Lower yield (Grade A) should not pass the plate field more easily than
+    # AH36. The DNV-RP-C201 Sec. 7.7 stiffener check need not be monotone in
+    # fy: a higher fy raises lambda_p (Eq. 7.15) and narrows se (Eq. 7.14),
+    # and here (s/t = 66.7, elastic column) the two grades differ by 0.2 %.
     panel = make_tee_panel()
-    u_a = StiffenedPanelBucklingAnalyzer(STEEL_GRADE_A).check_panel(
+    r_a = StiffenedPanelBucklingAnalyzer(STEEL_GRADE_A).check_panel(
         panel, sigma_x=150.0
-    ).utilization
-    u_ah36 = StiffenedPanelBucklingAnalyzer(STEEL_AH36).check_panel(
+    )
+    r_ah36 = StiffenedPanelBucklingAnalyzer(STEEL_AH36).check_panel(
         panel, sigma_x=150.0
-    ).utilization
-    assert u_a >= u_ah36
+    )
+    assert r_a.plate_utilization >= r_ah36.plate_utilization
+    assert r_a.column_utilization == pytest.approx(r_ah36.column_utilization, rel=0.01)
 
 
 # --- Section type validation ----------------------------------------------

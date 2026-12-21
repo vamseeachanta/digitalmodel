@@ -6,6 +6,7 @@ ABOUTME: Single invocation from target dimensions to (scaled_mesh, rao_data) rea
 from __future__ import annotations
 
 import logging
+import numbers
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -56,11 +57,21 @@ class HullAnalysisResult:
             "draft": float} to resize the reference hull to the target.
         mesh_quality: Quality metrics dict (panel count, aspect ratios, etc.)
             if a PanelMesh was available and processed; None otherwise.
-        rao_available: True if at least one RAO dataset was found.
-        rao_data: RAO data dict if available, else None.
+        rao_available: True if an RAO dataset was found for the reference
+            hull and the reference-to-target scale deviation is within
+            the stated limit.
+        rao_data: RAO data dict if available, else None.  These RAOs belong
+            to the reference hull ``hull_id`` and are not scaled.
         summary: Human-readable dict with at least a "hull_id" key plus
             key dimensions and quality highlights.
         source: Constant skill identifier string.
+        rao_status: ``"REFERENCE_HULL_UNSCALED"`` when reference-hull RAOs
+            are returned, ``"NOT_APPLICABLE"`` when RAOs exist but the
+            scale deviation exceeds the limit, ``"NOT_FOUND"`` when none
+            were found, ``"NOT_REQUESTED"`` when the step was skipped.
+        rao_scaled: Always False: no Froude or dimensional scaling is
+            applied to returned RAOs.
+        rao_reason: Explanation for a ``"NOT_APPLICABLE"`` status.
     """
 
     hull_id: str
@@ -71,6 +82,15 @@ class HullAnalysisResult:
     rao_data: Optional[dict]
     summary: dict
     source: str = "skill:hull_analysis_setup"
+    rao_status: str = "NOT_REQUESTED"
+    rao_scaled: bool = False
+    rao_reason: Optional[str] = None
+
+
+# HL-08: largest admissible relative deviation of any reference-to-target
+# scale factor (loa, beam, draft) from 1.0 for reusing unscaled reference
+# RAOs.  Beyond this limit the reference RAOs are not returned.
+DEFAULT_MAX_RAO_SCALE_DEVIATION = 0.05
 
 
 # ---------------------------------------------------------------------------
@@ -86,6 +106,32 @@ def _validate_input(inp: HullAnalysisInput) -> None:
         raise ValueError(f"beam_m must be a positive number, got {inp.beam_m!r}")
     if inp.draft_m is None or inp.draft_m <= 0:
         raise ValueError(f"draft_m must be a positive number, got {inp.draft_m!r}")
+    levels = inp.mesh_refinement_levels
+    # A NaN or negative count silently skipped refinement (#5364).
+    if (
+        isinstance(levels, bool)
+        or not isinstance(levels, numbers.Integral)
+        or levels < 0
+    ):
+        raise ValueError(
+            f"mesh_refinement_levels must be an integer >= 0, got {levels!r}"
+        )
+
+
+def _validate_max_rao_scale_deviation(value: float) -> float:
+    """Return the deviation limit; refuse NaN and negative values (#5364).
+
+    ``math.inf`` is kept: it admits any deviation.
+    """
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, numbers.Real)
+        or not value >= 0.0
+    ):
+        raise ValueError(
+            f"max_rao_scale_deviation must be a number >= 0 (not NaN), got {value!r}"
+        )
+    return float(value)
 
 
 # ---------------------------------------------------------------------------
@@ -269,6 +315,8 @@ def _attempt_rao_lookup(
 def setup_hull_analysis(
     inp: HullAnalysisInput,
     raos_dir: Optional[Path] = None,
+    *,
+    max_rao_scale_deviation: float = DEFAULT_MAX_RAO_SCALE_DEVIATION,
 ) -> HullAnalysisResult:
     """Chain hull selection, mesh scaling, optional refinement, and RAO linking.
 
@@ -290,6 +338,10 @@ def setup_hull_analysis(
         inp: Target dimensions and processing options.
         raos_dir: Optional path to a RAO registry directory.  When *None*,
             the RAO step is skipped entirely.
+        max_rao_scale_deviation: Largest admissible ``|factor - 1|`` over
+            the loa, beam and draft scale factors for returning the
+            reference hull's unscaled RAOs (HL-08).  Beyond it the result
+            has ``rao_available=False`` and ``rao_status="NOT_APPLICABLE"``.
 
     Returns:
         ``HullAnalysisResult`` with all fields populated.
@@ -298,6 +350,7 @@ def setup_hull_analysis(
         ValueError: If required dimensions are missing or non-positive.
     """
     _validate_input(inp)
+    max_rao_scale_deviation = _validate_max_rao_scale_deviation(max_rao_scale_deviation)
 
     # Step 1: Nearest-neighbour hull lookup
     target = HullLookupTarget(
@@ -336,10 +389,32 @@ def setup_hull_analysis(
     # Step 3: Optional RAO lookup
     rao_available = False
     rao_data: Optional[dict] = None
+    rao_status = "NOT_REQUESTED"
+    rao_reason: Optional[str] = None
     if inp.include_rao:
         rao_available, rao_data = _attempt_rao_lookup(
             match.hull_id, inp.draft_m, raos_dir
         )
+        if raos_dir is not None:
+            rao_status = "REFERENCE_HULL_UNSCALED" if rao_available else "NOT_FOUND"
+        if rao_available:
+            # HL-08: reference-hull RAOs are returned unscaled, so they are
+            # only offered when the reference hull is dimensionally close.
+            deviations = {
+                axis: abs(float(factor) - 1.0)
+                for axis, factor in match.scaling_factors.items()
+            }
+            worst = max(deviations.values(), default=float("inf"))
+            if not worst <= max_rao_scale_deviation:
+                rao_available = False
+                rao_data = None
+                rao_status = "NOT_APPLICABLE"
+                rao_reason = (
+                    f"RAOs of reference hull {match.hull_id} are unscaled; "
+                    f"scale-factor deviation {deviations} exceeds "
+                    f"{max_rao_scale_deviation}"
+                )
+                logger.warning(rao_reason)
     else:
         logger.debug("include_rao=False — RAO lookup skipped")
 
@@ -351,8 +426,12 @@ def setup_hull_analysis(
         "target_beam_m": inp.beam_m,
         "target_draft_m": inp.draft_m,
         "scaling_factors": match.scaling_factors,
+        # Not part of the score; shows a target that the reference hull does not fit.
+        "displacement_ratio": match.displacement_ratio,
         "mesh_available": mesh_quality is not None,
         "rao_available": rao_available,
+        "rao_status": rao_status,
+        "rao_scaled": False,
     }
     if inp.displacement_t is not None:
         summary["displacement_t"] = inp.displacement_t
@@ -368,6 +447,9 @@ def setup_hull_analysis(
         rao_available=rao_available,
         rao_data=rao_data,
         summary=summary,
+        rao_status=rao_status,
+        rao_scaled=False,
+        rao_reason=rao_reason,
     )
 
 

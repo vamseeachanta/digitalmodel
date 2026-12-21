@@ -13,6 +13,8 @@ import numpy as np
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+
+from digitalmodel.common.limits import within_limit
 from .models import GoNoGoState, InstallationPhase, InstallationCriteria
 
 
@@ -138,7 +140,7 @@ class InstallationStateMachine:
 
         exceedance_found = False
 
-        if sig_heave > self.criteria.max_crane_tip_heave_m:
+        if not within_limit(sig_heave, self.criteria.max_crane_tip_heave_m):
             self.exceedances.append(CriteriaExceedance(
                 timestamp=now,
                 criterion="significant_heave",
@@ -149,7 +151,7 @@ class InstallationStateMachine:
             exceedance_found = True
 
         max_tilt = max(max_roll, max_pitch)
-        if max_tilt > self.criteria.max_tilt_deg:
+        if not within_limit(max_tilt, self.criteria.max_tilt_deg):
             self.exceedances.append(CriteriaExceedance(
                 timestamp=now,
                 criterion="tilt",

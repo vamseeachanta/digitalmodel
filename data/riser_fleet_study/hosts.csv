@@ -1,0 +1,54 @@
+host_id,source_row,host_type,country,water_depth_m
+H001,65,fpso,Angola,
+H002,61,fpso,Brazil,1550
+H003,66,fpso,Brazil,2900
+H004,54,fpso,Brazil,2050.0
+H005,48,fpso,Norway,
+H006,62,fpso,Ivory Coast,1200
+H007,55,fpso,Australia,
+H008,76,fpso,Mozambique,
+H009,34,fpso,Mozambique,
+H010,4,fpso,Brazil,1128
+H011,72,fpso,Suriname,
+H012,80,fpso,Angola,
+H013,40,fpso,Mauritania / Senegal,2850.0
+H014,77,fpso,Guyana,
+H015,16,fpso,Australia,
+H016,35,fpso,Norway,
+H017,7,fpso,Ghana,1100
+H018,32,fpso,India,413
+H019,73,fpso,Angola,1700.0
+H020,25,fpso,Angola,1700
+H021,42,fpso,Israel,
+H022,2,fpso,Malaysia,1330
+H023,20,fpso,United Kingdom,110
+H024,38,fpso,Guyana,1700.0
+H025,49,fpso,Guyana,
+H026,78,fpso,Brazil,150
+H027,52,fpso,Guyana,
+H028,67,fpso,United Kingdom,1100.0
+H029,53,fpso,Senegal,
+H030,24,fpso,Ghana,1500
+H031,70,fpso,Guyana,
+H032,75,fpso,Guyana,
+H033,64,fpso,Guyana,
+H034,45,semi,USA,1524.0
+H035,28,semi,USA,2195.0
+H036,1,semi,USA,2150
+H037,9,semi,USA,2134
+H038,74,semi,USA,1829.0
+H039,33,semi,USA,1372.0
+H040,57,semi,Australia,
+H041,58,semi,USA,1800.0
+H042,68,semi,USA,1400.0
+H043,79,semi,USA,
+H044,69,semi,Mexico,2500
+H045,43,semi,USA,1219.0
+H046,60,semi,USA,
+H047,3,spar,USA,1250
+H048,14,spar,USA,1340
+H049,8,tlp,USA,1585
+H050,22,tlp,Republic of the Congo,800
+H051,10,tlp,Brazil,1190
+H052,5,tlp,USA,1310
+H053,27,tlp,USA,1067.0

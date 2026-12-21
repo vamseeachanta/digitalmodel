@@ -31,7 +31,11 @@ def on_bottom_input():
                 "rho_contents": 0.0,
                 "rho_seawater": 1025.0,
             },
-            "metocean": {"water_velocity_m_s": 1.5, "water_acceleration_m_s2": 0.0},
+            "metocean": {
+                "water_velocity_m_s": 1.5,
+                "water_acceleration_m_s2": 0.0,
+                "load_basis": "instantaneous",
+            },
             "hydrodynamic": {"cd": 0.7, "cm": 1.0, "cl": 0.9},
             "soil": {"friction_coefficient": 0.5},
             "safety_factor": 1.0,
@@ -65,12 +69,16 @@ def test_on_bottom_workflow_result_keys_and_independent_drag(on_bottom_input):
         "required_submerged_weight_N_m",
         "lateral_utilization",
         "vertical_utilization",
+        "load_basis",
         "is_laterally_stable",
         "is_vertically_stable",
         "standard",
     }
     assert result["drag_load_N_m"] == pytest.approx(261.2, rel=0.01)
     assert result["drag_load_N_m"] == pytest.approx(261.44803125, abs=1e-8)
+    # One instantaneous sample yields no stability verdict (#4277 item 42).
+    assert result["is_laterally_stable"] is None
+    assert result["is_vertically_stable"] is None
 
 
 @pytest.mark.parametrize("missing", ["on_bottom_stability", "pipe"])
@@ -90,7 +98,7 @@ def test_on_bottom_workflow_refuses_missing_input(on_bottom_input, missing):
         (run_upheaval_buckling, "upheaval_buckling"),
     ],
 )
-@pytest.mark.parametrize("calculation", [None, {"name": "old", "option": "retained"}])
+@pytest.mark.parametrize("calculation", [None, {"name": "old"}])
 def test_buckling_workflow_dispatch_preserves_mapping(runner, name, calculation):
     """Check adapter routing only; no numerical result is invented by a double.
 
@@ -98,8 +106,10 @@ def test_buckling_workflow_dispatch_preserves_mapping(runner, name, calculation)
     the existing pipeline buckling tests mock the engine and provide no
     independent numeric reference for this interface. The separate analytical
     buckling implementation is not the calculator dispatched by these adapters.
+    Unknown keys are refused since #5415 (tests/workflows/
+    test_unused_inputs_5415_part2.py), so the retained mapping uses a read key.
     """
-    cfg = {"pipeline": {"input": "retained"}}
+    cfg = {"pipeline": {"length": 2737}}
     if calculation is not None:
         cfg["calculation"] = calculation.copy()
     with patch(
@@ -109,10 +119,8 @@ def test_buckling_workflow_dispatch_preserves_mapping(runner, name, calculation)
         result = runner(cfg)
     assert result is cfg
     assert set(result) == {"pipeline", "calculation"}
-    assert result["pipeline"] == {"input": "retained"}
-    assert result["calculation"]["name"] == name
-    if calculation is not None:
-        assert result["calculation"]["option"] == "retained"
+    assert result["pipeline"] == {"length": 2737}
+    assert result["calculation"] == {"name": name}
     router.assert_called_once()
     assert router.call_args.args[1] is cfg
 

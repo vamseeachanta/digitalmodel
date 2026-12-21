@@ -127,7 +127,7 @@ def test_to_dict_is_json_friendly_and_contains_document_level_basis():
     assert payload["candidate_classes"] == ["A"]
     assert payload["standards_basis"] == [
         "ISO 24817 (composite repairs for pipework)",
-        "ASME PCC-2, non-metallic composite repair articles",
+        "ASME PCC-2-2026, non-metallic composite repair articles",
     ]
     assert payload["reinspection_interval_yr"] == 2.5
     assert "excluded" in payload
@@ -189,6 +189,7 @@ def test_repair_recommendation_report_section_and_summary_are_rendered():
     decision = {
         **decision,
         "verdict": "REPAIR",
+        "action": "REPAIR",  # the report rejects a mismatched action (#3279 A23)
         "governing_criterion": "Level 1 FAIL; repair recommended.",
     }
 
@@ -209,4 +210,4 @@ def test_repair_recommendation_report_section_and_summary_are_rendered():
     assert (f"Level 1 FAIL; repair recommended.; {recommendation['summary']}") in html
     assert "2.5 yr" in html
     assert "ISO 24817 (composite repairs for pipework)" in html
-    assert "ASME PCC-2, non-metallic composite repair articles" in html
+    assert "ASME PCC-2-2026, non-metallic composite repair articles" in html

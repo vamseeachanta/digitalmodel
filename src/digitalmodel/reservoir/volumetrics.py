@@ -21,9 +21,20 @@ fully drained volume within the stated area and net pay.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 BBL_PER_ACRE_FT = 7758.0
+
+
+def _non_negative(name: str, value: float) -> None:
+    if not (math.isfinite(value) and value >= 0.0):
+        raise ValueError(f"{name} must be finite and >= 0, got {value}")
+
+
+def _fraction(name: str, value: float) -> None:
+    if not (math.isfinite(value) and 0.0 <= value <= 1.0):
+        raise ValueError(f"{name} must be finite and in [0, 1], got {value}")
 
 
 @dataclass(frozen=True)
@@ -39,6 +50,13 @@ class VolumetricInputs:
 
 def ooip_stb(inputs: VolumetricInputs) -> float:
     """Original oil in place (STB) by the volumetric method."""
+    _non_negative("area_acres", inputs.area_acres)
+    _non_negative("net_pay_ft", inputs.net_pay_ft)
+    _fraction("porosity", inputs.porosity)
+    _fraction("oil_saturation", inputs.oil_saturation)
+    fvf = inputs.formation_volume_factor
+    if not (math.isfinite(fvf) and fvf > 0.0):
+        raise ValueError(f"formation_volume_factor must be finite and > 0, got {fvf}")
     return (
         BBL_PER_ACRE_FT
         * inputs.area_acres
@@ -51,6 +69,8 @@ def ooip_stb(inputs: VolumetricInputs) -> float:
 
 def recoverable_stb(ooip: float, recovery_factor: float) -> float:
     """Recoverable oil (STB) for a given recovery factor (fraction)."""
+    _non_negative("ooip", ooip)
+    _fraction("recovery_factor", recovery_factor)
     return ooip * recovery_factor
 
 
@@ -61,4 +81,7 @@ def incremental_recovery_stb(
     Extra recoverable oil (STB) from raising the recovery factor `rf_from` -> `rf_to`
     (e.g. the uplift a secondary-recovery project buys over primary alone).
     """
+    _non_negative("ooip", ooip)
+    _fraction("rf_from", rf_from)
+    _fraction("rf_to", rf_to)
     return ooip * (rf_to - rf_from)

@@ -415,6 +415,7 @@ calculation:
   max_iterations: 1000
   cache_size: 1000
   depth_modes: 10
+  accept_placeholder_depth_factor: true
 """)
 
         # Run CLI

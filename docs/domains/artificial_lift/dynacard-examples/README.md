@@ -3,9 +3,9 @@
 
 Ten worked examples relate a surface card to its pump card, analysis and diagnosis. Every surface card is synthesised from a public diagnostic plate shape, not measured. The pump-card interpretation, physical scale and illustrative well are ASSUMED. All classifier calls are HYPOTHESIS.
 
-The [browser application](../../../apps/dynacard/index.html) runs the same analysis on a reader's surface card; its reproduction of these ten examples is recorded in its [README](../../../apps/dynacard/README.md).
+The [browser application](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/apps/dynacard/index.html) runs the same analysis on a reader's surface card; its reproduction of these ten examples is recorded in its [README](../../../apps/dynacard/README.md).
 
-The [results document](results.json) is the reporting source for this README and all CSVs. Sample numbers are zero-based. Each card retains its own sample index; where counts differ, the shorter card's columns are blank rather than interpolated. Browser inputs contain exactly position_in and load_lbf. Positions have four decimals and loads two.
+The [results document](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/results.json) is the reporting source for this README and all CSVs. Sample numbers are zero-based. Each card retains its own sample index; where counts differ, the shorter card's columns are blank rather than interpolated. Browser inputs contain exactly position_in and load_lbf. Positions have four decimals and loads two.
 
 ## Revision history
 
@@ -22,11 +22,11 @@ The surface card is what a dynamometer records at the polished rod; the pump car
 
 | Example preview | Example preview |
 | --- | --- |
-| [Example 1: Normal operation](#example-1-normal-operation)<br><a href="#example-1-normal-operation"><img src="example-01-normal-operation.png" width="360" alt="Example 1: Normal operation"></a> | [Example 2: Insufficient supply](#example-2-insufficient-supply)<br><a href="#example-2-insufficient-supply"><img src="example-02-insufficient-supply.png" width="360" alt="Example 2: Insufficient supply"></a> |
-| [Example 3: Gas interference](#example-3-gas-interference)<br><a href="#example-3-gas-interference"><img src="example-03-gas-interference.png" width="360" alt="Example 3: Gas interference"></a> | [Example 4: Rod parting](#example-4-rod-parting)<br><a href="#example-4-rod-parting"><img src="example-04-rod-parting.png" width="360" alt="Example 4: Rod parting"></a> |
-| [Example 5: Tagging up](#example-5-tagging-up)<br><a href="#example-5-tagging-up"><img src="example-05-tagging-up.png" width="360" alt="Example 5: Tagging up"></a> | [Example 6: Tagging down](#example-6-tagging-down)<br><a href="#example-6-tagging-down"><img src="example-06-tagging-down.png" width="360" alt="Example 6: Tagging down"></a> |
-| [Example 7: Traveling valve leakage](#example-7-traveling-valve-leakage)<br><a href="#example-7-traveling-valve-leakage"><img src="example-07-traveling-valve-leakage.png" width="360" alt="Example 7: Traveling valve leakage"></a> | [Example 8: Standing valve leakage](#example-8-standing-valve-leakage)<br><a href="#example-8-standing-valve-leakage"><img src="example-08-standing-valve-leakage.png" width="360" alt="Example 8: Standing valve leakage"></a> |
-| [Example 9: Plunger out of barrel](#example-9-plunger-out-of-barrel)<br><a href="#example-9-plunger-out-of-barrel"><img src="example-09-plunger-out-of-barrel.png" width="360" alt="Example 9: Plunger out of barrel"></a> | [Example 10: Sand production](#example-10-sand-production)<br><a href="#example-10-sand-production"><img src="example-10-sand-production.png" width="360" alt="Example 10: Sand production"></a> |
+| [Example 1: Normal operation](#example-1-normal-operation)<br><a href="#example-1-normal-operation"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-01-normal-operation.png?raw=true" width="360" alt="Example 1: Normal operation"></a> | [Example 2: Insufficient supply](#example-2-insufficient-supply)<br><a href="#example-2-insufficient-supply"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-02-insufficient-supply.png?raw=true" width="360" alt="Example 2: Insufficient supply"></a> |
+| [Example 3: Gas interference](#example-3-gas-interference)<br><a href="#example-3-gas-interference"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-03-gas-interference.png?raw=true" width="360" alt="Example 3: Gas interference"></a> | [Example 4: Rod parting](#example-4-rod-parting)<br><a href="#example-4-rod-parting"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-04-rod-parting.png?raw=true" width="360" alt="Example 4: Rod parting"></a> |
+| [Example 5: Tagging up](#example-5-tagging-up)<br><a href="#example-5-tagging-up"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-05-tagging-up.png?raw=true" width="360" alt="Example 5: Tagging up"></a> | [Example 6: Tagging down](#example-6-tagging-down)<br><a href="#example-6-tagging-down"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-06-tagging-down.png?raw=true" width="360" alt="Example 6: Tagging down"></a> |
+| [Example 7: Traveling valve leakage](#example-7-traveling-valve-leakage)<br><a href="#example-7-traveling-valve-leakage"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-07-traveling-valve-leakage.png?raw=true" width="360" alt="Example 7: Traveling valve leakage"></a> | [Example 8: Standing valve leakage](#example-8-standing-valve-leakage)<br><a href="#example-8-standing-valve-leakage"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-08-standing-valve-leakage.png?raw=true" width="360" alt="Example 8: Standing valve leakage"></a> |
+| [Example 9: Plunger out of barrel](#example-9-plunger-out-of-barrel)<br><a href="#example-9-plunger-out-of-barrel"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-09-plunger-out-of-barrel.png?raw=true" width="360" alt="Example 9: Plunger out of barrel"></a> | [Example 10: Sand production](#example-10-sand-production)<br><a href="#example-10-sand-production"><img src="https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-10-sand-production.png?raw=true" width="360" alt="Example 10: Sand production"></a> |
 
 Gallery. Ten surface-card and computed-pump-card examples.
 
@@ -53,7 +53,7 @@ Table 1. Computed values under the ASSUMED basis; calls are hypotheses.
 
 ## Diagnostics matrix
 
-![Shape-only diagnostic probabilities](diagnostics-matrix.png)
+![Shape-only diagnostic probabilities](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/diagnostics-matrix.png?raw=true)
 
 Figure 1. Probabilities are from the shape-only model on the pump card computed from the synthesised surface card. An outline marks the expected cell; a star marks the single-mode argmax (located in the aggregate column when outside the plate modes). The right-hand column reports the shipped-model HYPOTHESIS.
 
@@ -72,11 +72,11 @@ Figure 1. Probabilities are from the shape-only model on the pump card computed 
 
 Table 2. Shape-only model probabilities (%) on the pump card computed from the synthesised surface card; the final probability column sums all modes without a plate-condition column. Display rounding may affect sums.
 
-The [matrix CSV](diagnostics-matrix.csv) also records expected modes, argmax calls and both equality flags. [Vector figure](diagnostics-matrix.svg).
+The [matrix CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/diagnostics-matrix.csv) also records expected modes, argmax calls and both equality flags. [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/diagnostics-matrix.svg).
 
 ## Example 1: Normal operation
 
-![Example 1 surface and pump cards](example-01-normal-operation.png)
+![Example 1 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-01-normal-operation.png?raw=true)
 
 Figure 2. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -121,11 +121,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `工况正常`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-01-normal-operation.csv) · [Browser surface-card CSV](example-01-normal-operation-surface-card.csv) · [Vector figure](example-01-normal-operation.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-01-normal-operation.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-01-normal-operation-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-01-normal-operation.svg).
 
 ## Example 2: Insufficient supply
 
-![Example 2 surface and pump cards](example-02-insufficient-supply.png)
+![Example 2 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-02-insufficient-supply.png?raw=true)
 
 Figure 3. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -170,11 +170,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `供液不足`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-02-insufficient-supply.csv) · [Browser surface-card CSV](example-02-insufficient-supply-surface-card.csv) · [Vector figure](example-02-insufficient-supply.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-02-insufficient-supply.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-02-insufficient-supply-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-02-insufficient-supply.svg).
 
 ## Example 3: Gas interference
 
-![Example 3 surface and pump cards](example-03-gas-interference.png)
+![Example 3 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-03-gas-interference.png?raw=true)
 
 Figure 4. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -219,11 +219,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `气体影响`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-03-gas-interference.csv) · [Browser surface-card CSV](example-03-gas-interference-surface-card.csv) · [Vector figure](example-03-gas-interference.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-03-gas-interference.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-03-gas-interference-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-03-gas-interference.svg).
 
 ## Example 4: Rod parting
 
-![Example 4 surface and pump cards](example-04-rod-parting.png)
+![Example 4 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-04-rod-parting.png?raw=true)
 
 Figure 5. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -268,11 +268,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `抽油杆断脱`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-04-rod-parting.csv) · [Browser surface-card CSV](example-04-rod-parting-surface-card.csv) · [Vector figure](example-04-rod-parting.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-04-rod-parting.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-04-rod-parting-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-04-rod-parting.svg).
 
 ## Example 5: Tagging up
 
-![Example 5 surface and pump cards](example-05-tagging-up.png)
+![Example 5 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-05-tagging-up.png?raw=true)
 
 Figure 6. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -317,11 +317,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `上碰泵`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-05-tagging-up.csv) · [Browser surface-card CSV](example-05-tagging-up-surface-card.csv) · [Vector figure](example-05-tagging-up.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-05-tagging-up.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-05-tagging-up-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-05-tagging-up.svg).
 
 ## Example 6: Tagging down
 
-![Example 6 surface and pump cards](example-06-tagging-down.png)
+![Example 6 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-06-tagging-down.png?raw=true)
 
 Figure 7. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -366,11 +366,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `下碰泵`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-06-tagging-down.csv) · [Browser surface-card CSV](example-06-tagging-down-surface-card.csv) · [Vector figure](example-06-tagging-down.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-06-tagging-down.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-06-tagging-down-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-06-tagging-down.svg).
 
 ## Example 7: Traveling valve leakage
 
-![Example 7 surface and pump cards](example-07-traveling-valve-leakage.png)
+![Example 7 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-07-traveling-valve-leakage.png?raw=true)
 
 Figure 8. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -415,11 +415,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `游动阀漏失`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-07-traveling-valve-leakage.csv) · [Browser surface-card CSV](example-07-traveling-valve-leakage-surface-card.csv) · [Vector figure](example-07-traveling-valve-leakage.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-07-traveling-valve-leakage.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-07-traveling-valve-leakage-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-07-traveling-valve-leakage.svg).
 
 ## Example 8: Standing valve leakage
 
-![Example 8 surface and pump cards](example-08-standing-valve-leakage.png)
+![Example 8 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-08-standing-valve-leakage.png?raw=true)
 
 Figure 9. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -464,11 +464,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `固定阀漏失`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-08-standing-valve-leakage.csv) · [Browser surface-card CSV](example-08-standing-valve-leakage-surface-card.csv) · [Vector figure](example-08-standing-valve-leakage.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-08-standing-valve-leakage.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-08-standing-valve-leakage-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-08-standing-valve-leakage.svg).
 
 ## Example 9: Plunger out of barrel
 
-![Example 9 surface and pump cards](example-09-plunger-out-of-barrel.png)
+![Example 9 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-09-plunger-out-of-barrel.png?raw=true)
 
 Figure 10. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -513,11 +513,11 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `活塞脱出工作筒`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-09-plunger-out-of-barrel.csv) · [Browser surface-card CSV](example-09-plunger-out-of-barrel-surface-card.csv) · [Vector figure](example-09-plunger-out-of-barrel.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-09-plunger-out-of-barrel.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-09-plunger-out-of-barrel-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-09-plunger-out-of-barrel.svg).
 
 ## Example 10: Sand production
 
-![Example 10 surface and pump cards](example-10-sand-production.png)
+![Example 10 surface and pump cards](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-10-sand-production.png?raw=true)
 
 Figure 11. Synthesised surface card, not a measured card; computed pump card overlaid with the ASSUMED scaled source shape; each card plotted from the bottom of its own stroke; the computed card's solver datum (static rod stretch) is removed for display.
 
@@ -562,7 +562,7 @@ Buckling criterion: Computed minimum pump load < -500 lbf; compression flag only
 
 Source: [DOI 10.17632/hnfwm9mjs6.1](https://data.mendeley.com/datasets/hnfwm9mjs6/1); [original workbook](https://data.mendeley.com/public-files/datasets/hnfwm9mjs6/files/53140ff5-85c3-40d1-b900-364a892e692e/file_downloaded); sheet `出砂`; CC0 1.0; retrieved 2026-10-11.
 
-[Paired card CSV](example-10-sand-production.csv) · [Browser surface-card CSV](example-10-sand-production-surface-card.csv) · [Vector figure](example-10-sand-production.svg).
+[Paired card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-10-sand-production.csv) · [Browser surface-card CSV](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-10-sand-production-surface-card.csv) · [Vector figure](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/example-10-sand-production.svg).
 
 ## Basis and assumptions
 

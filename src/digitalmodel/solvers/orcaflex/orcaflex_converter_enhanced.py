@@ -18,7 +18,8 @@ Features:
 - Validation and round-trip testing
 - Progress tracking with tqdm
 - Detailed reporting (Markdown + JSON)
-- Mock mode for testing without OrcaFlex license
+- Mock mode for testing without OrcaFlex license (explicit ``use_mock=True``
+  only; a real conversion without OrcFxAPI raises OrcFxAPIUnavailableError)
 """
 
 import argparse
@@ -40,6 +41,13 @@ logging.basicConfig(
     format='%(asctime)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+# Concrete file formats written for each ``output_format`` value.
+_FORMATS_FOR = {'yml': ('yml',), 'dat': ('dat',), 'both': ('yml', 'dat')}
+
+
+class OrcFxAPIUnavailableError(RuntimeError):
+    """A real conversion was requested but OrcFxAPI cannot be imported."""
 
 
 class OrcaFlexConverterEnhanced:
@@ -67,10 +75,12 @@ class OrcaFlexConverterEnhanced:
         Args:
             input_dir: Source directory (None for single file mode)
             output_dir: Destination directory (None for same as input)
-            output_format: Target format ('yml' or 'dat')
-            use_mock: Use mock mode if OrcFxAPI unavailable
+            output_format: Target format ('yml', 'dat' or 'both')
+            use_mock: Write labelled mock output instead of converting. Only
+                for tests; with ``use_mock=False`` a missing OrcFxAPI raises
+                OrcFxAPIUnavailableError instead of falling back to mock.
             validate: Validate converted files
-            max_retries: Maximum retry attempts for failed conversions
+            max_retries: Retries after the first attempt (0 = one attempt)
             parallel: Enable parallel processing
             max_workers: Maximum parallel workers
         """
@@ -86,6 +96,8 @@ class OrcaFlexConverterEnhanced:
         # Validate output format
         if self.output_format not in ['yml', 'dat', 'both']:
             raise ValueError(f"Invalid output format: {self.output_format}. Must be 'yml', 'dat', or 'both'")
+        if not isinstance(max_retries, int) or max_retries < 0:
+            raise ValueError(f"max_retries must be an integer >= 0, got {max_retries!r}")
 
         # Initialize OrcFxAPI
         self.api_available = False
@@ -95,7 +107,14 @@ class OrcaFlexConverterEnhanced:
             self._initialize_api()
 
         # Conversion tracking
-        self.stats = {
+        self.stats = self._zero_stats()
+
+        # Create output directory if specified
+        if self.output_dir:
+            self.output_dir.mkdir(parents=True, exist_ok=True)
+
+    def _zero_stats(self) -> Dict[str, Any]:
+        return {
             'total_files': 0,
             'successful': 0,
             'failed': 0,
@@ -105,13 +124,11 @@ class OrcaFlexConverterEnhanced:
             'files_by_input_type': {'dat': 0, 'yml': 0, 'sim': 0},
             'files_by_output_type': {'dat': 0, 'yml': 0},
             'errors': [],
+            'not_converted': [],
+            'status': 'not_run',
             'output_format': self.output_format,
             'parallel': self.parallel
         }
-
-        # Create output directory if specified
-        if self.output_dir:
-            self.output_dir.mkdir(parents=True, exist_ok=True)
 
     def _initialize_api(self) -> bool:
         """Initialize and test OrcFxAPI connection."""
@@ -132,12 +149,13 @@ class OrcaFlexConverterEnhanced:
             return True
 
         except ImportError as e:
-            logger.warning(f"OrcFxAPI not available: {e}")
-            if not self.use_mock:
-                logger.info("Switching to mock mode")
-                self.use_mock = True
             self.api_available = False
-            return False
+            raise OrcFxAPIUnavailableError(
+                "OrcFxAPI is not available, so a real OrcaFlex conversion "
+                "cannot run. Install a licensed OrcaFlex with its Python API, "
+                "or pass use_mock=True (tests only: writes labelled mock "
+                f"files, not converted models). Import error: {e}"
+            ) from e
 
     def convert_file(self,
                      input_file: Path,
@@ -161,75 +179,107 @@ class OrcaFlexConverterEnhanced:
 
         # Determine output format
         fmt = output_format or self.output_format
+        if fmt not in _FORMATS_FOR:
+            raise ValueError(f"Invalid output format: {fmt}")
 
-        # Determine output path
-        if output_file is None:
-            if self.output_dir:
-                # Preserve directory structure if input_dir is set
-                if self.input_dir:
-                    rel_path = input_path.relative_to(self.input_dir)
-                    output_file = self.output_dir / rel_path.with_suffix(f'.{fmt}')
-                else:
-                    output_file = self.output_dir / input_path.with_suffix(f'.{fmt}').name
-            else:
-                output_file = input_path.with_suffix(f'.{fmt}')
+        if output_file is not None:
+            if len(_FORMATS_FOR[fmt]) > 1:
+                raise ValueError(
+                    "output_format='both' writes a .yml and a .dat file; "
+                    "pass output_file=None (or use output_dir) instead of a "
+                    "single explicit output path"
+                )
+            outputs = [Path(output_file)]
         else:
-            output_file = Path(output_file)
+            outputs = self.planned_outputs(input_path, fmt)
 
-        # Create output directory
-        output_file.parent.mkdir(parents=True, exist_ok=True)
+        # Never overwrite the input with its own conversion (e.g. .yml -> .yml
+        # in place): that used to be counted as an existing output and
+        # reported as converted.
+        for out in outputs:
+            if out.resolve() == input_path.resolve():
+                return self._record_failure(
+                    input_path,
+                    f"Output {out} would overwrite the input file; "
+                    "choose another output_dir or output_format",
+                    attempts=0,
+                )
+
+        for out in outputs:
+            out.parent.mkdir(parents=True, exist_ok=True)
 
         # Check if already converted
-        if output_file.exists() and output_file.stat().st_size > 0:
+        if all(o.exists() and o.stat().st_size > 0 for o in outputs):
             logger.debug(f"Skipping {input_path.name} - already exists")
             self.stats['skipped'] += 1
-            return True, output_file, None
+            return True, outputs[0], None
 
         # Track input type
         input_ext = input_path.suffix[1:].lower()
         if input_ext in self.stats['files_by_input_type']:
             self.stats['files_by_input_type'][input_ext] += 1
 
-        # Try conversion with retries
-        for attempt in range(self.max_retries):
+        # One attempt plus max_retries retries (max_retries=0 is one attempt).
+        attempts = self.max_retries + 1
+        error_msg = "Conversion failed"
+        for attempt in range(attempts):
             try:
-                if self.use_mock:
-                    success, path, error = self._mock_convert(input_path, output_file, fmt)
-                else:
-                    success, path, error = self._real_convert(input_path, output_file, fmt)
+                for out in outputs:
+                    out_fmt = out.suffix[1:].lower()
+                    if self.use_mock:
+                        success, path, error = self._mock_convert(input_path, out, out_fmt)
+                    else:
+                        success, path, error = self._real_convert(input_path, out, out_fmt)
+                    if not success:
+                        raise Exception(error or "Conversion failed")
 
-                if success:
-                    # Track output type
-                    output_ext = output_file.suffix[1:].lower()
+                for out in outputs:
+                    output_ext = out.suffix[1:].lower()
                     if output_ext in self.stats['files_by_output_type']:
                         self.stats['files_by_output_type'][output_ext] += 1
 
                     # Validate if requested
-                    if self.validate and not self._validate_file(output_file):
+                    if self.validate and not self._validate_file(out):
                         self.stats['validation_failed'] += 1
-                        logger.warning(f"Validation failed: {output_file.name}")
+                        logger.warning(f"Validation failed: {out.name}")
 
-                    self.stats['successful'] += 1
-                    return success, path, error
-                else:
-                    raise Exception(error or "Conversion failed")
+                self.stats['successful'] += 1
+                return True, outputs[0], None
 
             except Exception as e:
                 error_msg = str(e)
                 logger.debug(f"Attempt {attempt + 1} failed for {input_path.name}: {error_msg}")
-
-                if attempt < self.max_retries - 1:
+                if attempt < attempts - 1:
                     time.sleep(2 ** attempt)  # Exponential backoff
-                else:
-                    self.stats['failed'] += 1
-                    self.stats['errors'].append({
-                        'file': str(input_path),
-                        'error': error_msg,
-                        'attempts': attempt + 1
-                    })
-                    return False, None, error_msg
 
-        return False, None, "Max retries exceeded"
+        return self._record_failure(input_path, error_msg, attempts=attempts)
+
+    def planned_outputs(self, input_path: Path, fmt: Optional[str] = None) -> List[Path]:
+        """Output path(s) that ``convert_file`` writes for ``input_path``."""
+        fmt = fmt or self.output_format
+        input_path = Path(input_path)
+        outputs = []
+        for ext in _FORMATS_FOR[fmt]:
+            if self.output_dir:
+                # Preserve directory structure if input_dir is set
+                if self.input_dir:
+                    rel_path = input_path.relative_to(self.input_dir)
+                    outputs.append(self.output_dir / rel_path.with_suffix(f'.{ext}'))
+                else:
+                    outputs.append(self.output_dir / input_path.with_suffix(f'.{ext}').name)
+            else:
+                outputs.append(input_path.with_suffix(f'.{ext}'))
+        return outputs
+
+    def _record_failure(self, input_path: Path, error_msg: str,
+                        attempts: int) -> Tuple[bool, None, str]:
+        self.stats['failed'] += 1
+        self.stats['errors'].append({
+            'file': str(input_path),
+            'error': error_msg,
+            'attempts': attempts
+        })
+        return False, None, error_msg
 
     def _real_convert(self,
                       input_file: Path,
@@ -237,7 +287,10 @@ class OrcaFlexConverterEnhanced:
                       output_format: str) -> Tuple[bool, Path, Optional[str]]:
         """Perform real conversion using OrcFxAPI."""
         if not self.api_available:
-            return self._mock_convert(input_file, output_file, output_format)
+            raise OrcFxAPIUnavailableError(
+                "OrcFxAPI is not available; refusing to write mock output "
+                f"for a real conversion of {input_file.name}"
+            )
 
         try:
             # Load model based on input file type
@@ -382,11 +435,28 @@ class OrcaFlexConverterEnhanced:
 
         logger.info(f"Converting {len(files)} files to .{self.output_format}")
 
+        # Two inputs that map to the same output (Model.dat and Model.sim ->
+        # Model.yml) cannot both be converted: the second used to be skipped
+        # as "already exists" and reported as converted.  The first claimant
+        # keeps the output; the others are reported as not converted.
+        files, collided = self._split_output_collisions(files)
+
         # Convert files
         if self.parallel and len(files) > 1:
             results = self._convert_parallel(files)
         else:
             results = self._convert_sequential(files)
+        results.extend(collided)
+
+        # Every input is either converted or listed as not converted, and
+        # any input not converted makes the batch status non-success.
+        self.stats['not_converted'] = [r['input'] for r in results if not r['success']]
+        if not self.stats['not_converted']:
+            self.stats['status'] = 'success'
+        elif len(self.stats['not_converted']) == len(results):
+            self.stats['status'] = 'failed'
+        else:
+            self.stats['status'] = 'partial'
 
         # Calculate statistics
         self.stats['processing_time'] = time.time() - start_time
@@ -399,6 +469,27 @@ class OrcaFlexConverterEnhanced:
             'statistics': self.stats,
             'results': results
         }
+
+    def _split_output_collisions(self, files: List[Path]) -> Tuple[List[Path], List[Dict]]:
+        """Separate inputs whose planned output is already claimed."""
+        claimed: Dict[Path, Path] = {}
+        keep: List[Path] = []
+        collided: List[Dict] = []
+        for f in files:
+            outs = [o.resolve() for o in self.planned_outputs(f)]
+            owner = next((claimed[o] for o in outs if o in claimed), None)
+            if owner is not None:
+                msg = (f"Not converted: output {outs[0].name} is also the "
+                       f"output of {owner.name}; rename one input or convert "
+                       "them into separate output directories")
+                self._record_failure(f, msg, attempts=0)
+                collided.append({'input': str(f), 'output': None,
+                                 'success': False, 'error': msg})
+                continue
+            for o in outs:
+                claimed[o] = f
+            keep.append(f)
+        return keep, collided
 
     def _convert_sequential(self, files: List[Path]) -> List[Dict]:
         """Convert files sequentially with progress bar."""
@@ -433,6 +524,10 @@ class OrcaFlexConverterEnhanced:
         (see #529 — without this the parent's ``self.stats`` stayed at zero in
         the parallel path).
         """
+        # The pickled copy carries whatever the parent had already counted
+        # (e.g. output collisions recorded before dispatch); start from zero
+        # so the returned dict is a true per-file delta.
+        self.stats = self._zero_stats()
         result = self.convert_file(file)
         return result, self.stats
 
@@ -522,6 +617,7 @@ class OrcaFlexConverterEnhanced:
             f.write(f"- **Failed**: {self.stats['failed']}\n")
             f.write(f"- **Skipped**: {self.stats['skipped']}\n")
             f.write(f"- **Validation Failed**: {self.stats['validation_failed']}\n")
+            f.write(f"- **Status**: {self.stats['status']}\n")
             f.write(f"- **Processing Time**: {self.stats['processing_time']:.2f}s\n")
             f.write(f"- **Output Format**: .{self.stats['output_format']}\n")
             f.write(f"- **Mode**: {'Mock' if self.use_mock else 'Real (OrcFxAPI)'}\n")
@@ -539,6 +635,13 @@ class OrcaFlexConverterEnhanced:
             if attempted > 0:
                 success_rate = (self.stats['successful'] / attempted) * 100
                 f.write(f"## Success Rate: {success_rate:.1f}%\n\n")
+
+            # Every input that was not converted
+            if self.stats['not_converted']:
+                f.write("## Not Converted\n\n")
+                for name in self.stats['not_converted']:
+                    f.write(f"- `{name}`\n")
+                f.write("\n")
 
             # Errors
             if self.stats['errors']:
@@ -605,12 +708,13 @@ Examples:
     parser.add_argument('input_file', nargs='?', help='Input file (for single file mode)')
     parser.add_argument('--input-dir', '-i', type=Path, help='Input directory (for batch mode)')
     parser.add_argument('--output-dir', '-o', type=Path, help='Output directory')
-    parser.add_argument('--output-format', '-f', choices=['yml', 'dat'], default='yml',
+    parser.add_argument('--output-format', '-f', choices=['yml', 'dat', 'both'], default='yml',
                         help='Output format (default: yml)')
     parser.add_argument('--pattern', '-p', default='*', help='File pattern for batch mode')
     parser.add_argument('--mock', action='store_true', help='Use mock mode (no OrcFxAPI)')
     parser.add_argument('--no-validate', action='store_true', help='Skip validation')
-    parser.add_argument('--max-retries', type=int, default=2, help='Max retry attempts')
+    parser.add_argument('--max-retries', type=int, default=2,
+                        help='Retries after the first attempt (0 = one attempt)')
     parser.add_argument('--parallel', action='store_true', help='Enable parallel processing')
     parser.add_argument('--workers', type=int, default=4, help='Number of parallel workers')
     parser.add_argument('--verbose', '-v', action='store_true', help='Verbose output')
@@ -624,16 +728,14 @@ Examples:
     # Single file mode
     if args.input_file:
         converter = OrcaFlexConverterEnhanced(
+            output_dir=args.output_dir,
             output_format=args.output_format,
             use_mock=args.mock,
             validate=not args.no_validate,
             max_retries=args.max_retries
         )
 
-        success, output, error = converter.convert_file(
-            Path(args.input_file),
-            Path(args.output_dir / Path(args.input_file).with_suffix(f'.{args.output_format}').name) if args.output_dir else None
-        )
+        success, output, error = converter.convert_file(Path(args.input_file))
 
         if success:
             print(f"✓ Converted: {args.input_file} → {output}")
@@ -668,7 +770,10 @@ Examples:
         print(f"Time: {stats['processing_time']:.2f}s")
         print("="*70)
 
-        return 0 if stats['failed'] == 0 else 1
+        print(f"Status: {stats['status']}")
+        for name in stats['not_converted']:
+            print(f"  not converted: {name}")
+        return 0 if stats['status'] == 'success' else 1
 
     else:
         parser.print_help()

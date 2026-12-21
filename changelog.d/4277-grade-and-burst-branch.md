@@ -1,0 +1,1 @@
+- structural.pipe_capacity: a grade missing from the material table keeps the pipe's own SMYS/SMTS, or is refused when none are given, instead of taking A106 Gr C 35/70 ksi (#4277 item 25); the API RP 1111 burst branch is chosen by the D/t of the assessed wall, and the minimum wall comes from the branch its own D/t selects (#4277 item 31).

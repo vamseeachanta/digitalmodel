@@ -159,11 +159,11 @@ def test_equivalent_range_reproduces_damage(rectangle, method):
     assert reconstructed == pytest.approx(result.damage_rate, rel=1e-12)
 
 
-def test_bt_legacy_equivalent_range(rectangle):
+def test_bt_capped_curve_is_outside_bt2(rectangle):
+    # The former blend returned 1.273240/s here versus BT2 4.240310/s (#4275 item 5).
     curve = PowerLawSNCurve("capped", A=7, m=3)
-    result = TovoBenasciuttiMethod().calculate_damage_rate(*rectangle, curve)
-    reconstructed = result.expected_cycles_per_second / curve.get_allowable_cycles(result.equivalent_stress)
-    assert reconstructed == pytest.approx(result.damage_rate, rel=1e-12)
+    with pytest.raises(ValueError, match="BT2"):
+        TovoBenasciuttiMethod().calculate_damage_rate(*rectangle, curve)
 
 
 @pytest.mark.parametrize("method", [DirlikMethod, TovoBenasciuttiMethod], ids=["dirlik", "bt"])
@@ -203,10 +203,10 @@ def test_single_moment_public_result_and_comparison(rectangle):
 
 
 def test_comparison_records_failed_method(rectangle):
-    # Existing consumers expect successful rows only when the curve has a cycle cap.
+    # A cycle cap is outside BT2; the comparison records it instead of dropping it.
     curve = PowerLawSNCurve("capped", A=1, m=3)
     table = compare_frequency_methods(*rectangle, curve)
-    assert "Single-Moment" in table.attrs["errors"]
+    assert "Tovo-Benasciutti" in table.attrs["errors"]
     assert set(table["method"]) | set(table.attrs["errors"]) == {
         "Narrow-band", "Dirlik", "Tovo-Benasciutti", "Single-Moment",
     }
@@ -238,12 +238,12 @@ def test_dirlik_unattainable_equivalent_range(rectangle):
     assert math.isnan(result.equivalent_stress)
 
 
-def test_bt_capped_equivalent_range_disposition(rectangle):
-    hz, psd = rectangle
+def test_capped_equivalent_range_disposition_beyond_cap():
+    # A target life beyond the 1e7 cycle cap has no attainable range on this curve.
     curve = PowerLawSNCurve("capped", A=1e12, m=3)
-    result = TovoBenasciuttiMethod().calculate_damage_rate(hz, psd * 4, curve)
-    assert result.expected_cycles_per_second / result.damage_rate > curve.cutoff_cycles
-    assert result.parameters["equivalent_stress_attainable"] is False
+    stress, attainable = _equivalent_range(curve, rate=1.0, damage=1e-8)
+    assert attainable is False
+    assert np.isfinite(stress)
 
 
 def test_dirlik_at_cycle_cap(rectangle):
@@ -302,23 +302,21 @@ def test_bilinear_gap_has_no_equivalent_range():
 
 
 def test_bilinear_overlap_has_attainable_equivalent_range():
+    # Target life 1 cycle, formerly reached through the removed BT blend.
     curve = BilinearSNCurve("synthetic", A1=1, m1=3, A2=1/32, m2=5, transition_cycles=1)
-    result = TovoBenasciuttiMethod().calculate_damage_rate([0, 1, 2], [0, 0.0625, 0], curve)
-    target = result.expected_cycles_per_second / result.damage_rate
-    assert target == 1
-    assert result.parameters["equivalent_stress_attainable"] is True
-    assert result.equivalent_stress == 0.5
-    assert curve.get_allowable_cycles(result.equivalent_stress) == target
+    stress, attainable = _equivalent_range(curve, rate=1.0, damage=1.0)
+    assert attainable is True
+    assert stress == 0.5
+    assert curve.get_allowable_cycles(stress) == 1
 
 
-def test_tovo_attains_bilinear_knee():
+def test_equivalent_range_attains_bilinear_knee():
+    # Target life 2 cycles, formerly reached through the removed BT blend.
     curve = BilinearSNCurve("synthetic", A1=1024, m1=2, A2=67108864, m2=5, transition_cycles=1)
-    result = TovoBenasciuttiMethod().calculate_damage_rate([0, 1, 2], [0, 256, 0], curve)
-    target = result.expected_cycles_per_second / result.damage_rate
-    assert target == 2
-    assert result.parameters["equivalent_stress_attainable"] is True
-    assert result.equivalent_stress == 32
-    assert curve.get_allowable_cycles(result.equivalent_stress) == target
+    stress, attainable = _equivalent_range(curve, rate=2.0, damage=1.0)
+    assert attainable is True
+    assert stress == 32
+    assert curve.get_allowable_cycles(stress) == 2
 
 
 @pytest.mark.parametrize("target", [2 * (1 - 5e-13), np.nextafter(2., 0.), 1.])
@@ -513,7 +511,7 @@ def test_spectral_damage_honors_power_law_override(method):
 @pytest.mark.parametrize("method,cutoff", [
     (NarrowBandMethod, math.inf), (DirlikMethod, math.inf),
     (TovoBenasciuttiMethod, math.inf), (SingleMomentMethod, math.inf),
-    (NarrowBandMethod, 1e7), (DirlikMethod, 1e7), (TovoBenasciuttiMethod, 1e7),
+    (NarrowBandMethod, 1e7), (DirlikMethod, 1e7), (SingleMomentMethod, 1e7),
 ])
 def test_inherited_power_law_keeps_base_behavior(rectangle, method, cutoff):
     class InheritedLaw(PowerLawSNCurve):

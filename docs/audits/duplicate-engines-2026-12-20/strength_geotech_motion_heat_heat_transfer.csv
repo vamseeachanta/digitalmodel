@@ -1,0 +1,1001 @@
+group,formula,member,case,value,reference_member,rel_diff
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),0,4.761106333250521e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),1,6.235288257782339e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),2,9.516913003152801e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),3,1.7988039568113163e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),4,1.5108869901823765e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),5,0.00017755700356553432,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),6,3.944013156941197e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),7,1.581462708604578e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),8,1.5357050171785623e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),9,3.2367010590306838e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),10,5.234750905120342e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),11,1.5207840220219246e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),12,0.0008376067489082275,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),13,1.2455897792211832e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),14,8.663664872193437e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),15,6.682452228318271e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),16,5.338196345639471e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),17,9.899464725146628e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),18,5.247617334381119e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),19,1.949779685880979e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),20,1.1590464011115427e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),21,6.332670699147115e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),22,2.366974950165866e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),23,1.1665099318319183e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),24,1.119944353100107e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),25,1.0206815299819401e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),26,1.4070161106780054e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),27,3.333908696858573e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),28,2.980889532903867e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),29,7.719368796733929e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),30,4.822062339489917e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),31,5.3852207857643626e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),32,4.182075891618136e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),33,1.4879248311848365e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),34,1.3502984058656042e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),35,1.9239857786529214e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),36,4.819146245303933e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),37,6.800589193171444e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),38,2.276347898206834e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),39,2.149400393023473e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),40,1.597432499379635e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),41,0.0002330484722679451,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),42,8.25037357470694e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),43,5.144763695118384e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),44,5.854638249156141e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),45,8.710577252975132e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),46,1.2676968097380045e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),47,3.7220291396565493e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),48,1.715497342282833e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,hand: ln(ro/ri) / (2 pi k L),49,5.947236319932874e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,0,4.761106333250524e-05,hand: ln(ro/ri) / (2 pi k L),5.693e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,1,6.235288257782336e-06,hand: ln(ro/ri) / (2 pi k L),-4.075e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,2,9.5169130031528e-05,hand: ln(ro/ri) / (2 pi k L),-1.424e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,3,1.798803956811316e-06,hand: ln(ro/ri) / (2 pi k L),-1.177e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,4,1.5108869901823769e-05,hand: ln(ro/ri) / (2 pi k L),2.242e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,5,0.00017755700356553443,hand: ln(ro/ri) / (2 pi k L),6.106e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,6,3.944013156941198e-06,hand: ln(ro/ri) / (2 pi k L),2.148e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,7,1.581462708604579e-06,hand: ln(ro/ri) / (2 pi k L),5.356e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,8,1.5357050171785613e-05,hand: ln(ro/ri) / (2 pi k L),-6.619e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,9,3.2367010590306846e-06,hand: ln(ro/ri) / (2 pi k L),2.617e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,10,5.2347509051203316e-06,hand: ln(ro/ri) / (2 pi k L),-1.942e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,11,1.520784022021928e-06,hand: ln(ro/ri) / (2 pi k L),2.228e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,12,0.0008376067489082275,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,13,1.2455897792211837e-05,hand: ln(ro/ri) / (2 pi k L),4.080e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,14,8.663664872193437e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,15,6.682452228318262e-06,hand: ln(ro/ri) / (2 pi k L),-1.268e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,16,5.338196345639468e-06,hand: ln(ro/ri) / (2 pi k L),-4.760e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,17,9.899464725146631e-06,hand: ln(ro/ri) / (2 pi k L),3.423e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,18,5.247617334381119e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,19,1.9497796858809796e-05,hand: ln(ro/ri) / (2 pi k L),3.475e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,20,1.1590464011115427e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,21,6.332670699147114e-06,hand: ln(ro/ri) / (2 pi k L),-2.675e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,22,2.3669749501658693e-06,hand: ln(ro/ri) / (2 pi k L),1.431e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,23,1.1665099318319181e-05,hand: ln(ro/ri) / (2 pi k L),-1.452e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,24,1.1199443531001056e-05,hand: ln(ro/ri) / (2 pi k L),-1.210e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,25,1.0206815299819376e-06,hand: ln(ro/ri) / (2 pi k L),-2.490e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,26,1.4070161106780035e-06,hand: ln(ro/ri) / (2 pi k L),-1.355e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,27,3.33390869685857e-05,hand: ln(ro/ri) / (2 pi k L),-8.130e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,28,2.980889532903867e-05,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,29,7.719368796733922e-06,hand: ln(ro/ri) / (2 pi k L),-8.778e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,30,4.822062339489915e-06,hand: ln(ro/ri) / (2 pi k L),-3.513e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,31,5.385220785764355e-06,hand: ln(ro/ri) / (2 pi k L),-1.416e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,32,4.182075891618136e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,33,1.4879248311848357e-06,hand: ln(ro/ri) / (2 pi k L),-5.693e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,34,1.3502984058656033e-06,hand: ln(ro/ri) / (2 pi k L),-6.273e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,35,1.923985778652921e-06,hand: ln(ro/ri) / (2 pi k L),-2.201e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,36,4.8191462453039325e-06,hand: ln(ro/ri) / (2 pi k L),-1.758e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,37,6.800589193171437e-06,hand: ln(ro/ri) / (2 pi k L),-1.121e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,38,2.2763478982068374e-06,hand: ln(ro/ri) / (2 pi k L),1.488e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,39,2.1494003930234736e-06,hand: ln(ro/ri) / (2 pi k L),1.970e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,40,1.5974324993796357e-05,hand: ln(ro/ri) / (2 pi k L),4.242e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,41,0.00023304847226794496,hand: ln(ro/ri) / (2 pi k L),-5.815e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,42,8.250373574706938e-05,hand: ln(ro/ri) / (2 pi k L),-1.643e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,43,5.144763695118388e-06,hand: ln(ro/ri) / (2 pi k L),6.586e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,44,5.854638249156147e-06,hand: ln(ro/ri) / (2 pi k L),1.013e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,45,8.710577252975129e-06,hand: ln(ro/ri) / (2 pi k L),-3.890e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,46,1.2676968097380047e-06,hand: ln(ro/ri) / (2 pi k L),1.670e-16
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,47,3.7220291396565493e-06,hand: ln(ro/ri) / (2 pi k L),0.000e+00
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,48,1.7154973422828392e-05,hand: ln(ro/ri) / (2 pi k L),3.555e-15
+heat_transfer,cylinder_conduction_resistance,thermal/lumped_network.py:cylinder_resistance,49,5.947236319932853e-05,hand: ln(ro/ri) / (2 pi k L),-3.532e-15
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0,0.2878598653419,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1,0.6653117816841942,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",2,3.951822709318837,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",3,0.8519992323895779,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",4,0.22277319025714545,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",5,1.3119650226053245,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",6,1.8572871364875516,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",7,3.070726013011051,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",8,3.0901372565520653,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",9,5.082711433110383,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",10,0.9703767018113335,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",11,3.445054942644945,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",12,1.3003226268205694,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",13,2.6611136508501625,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",14,2.8798028916616962,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",15,1.2851144144612454,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",16,2.7407117702173154,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",17,1.6352716154272704,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",18,2.566844986222679,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",19,2.3123933016218388,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",20,1.3924491612511674,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",21,2.6850711127897298,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",22,2.685330740124998,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",23,2.6212264984328493,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",24,2.128330308174835,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",25,4.813576002506704,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",26,0.6971157856192067,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",27,13.802566073372873,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",28,1.947906161477629,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",29,12.659966172921719,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",30,9.426103366930693,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",31,1.4392859304016976,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",32,7.000712157795108,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",33,1.3926730314661657,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",34,3.2659161070369787,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",35,3.3637640051852102,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",36,0.9266193484831384,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",37,14.656049858099383,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",38,3.1783121502907785,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",39,0.5591230398428716,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",40,0.9983434668857241,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",41,2.147913449272827,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",42,2.179570603002004,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",43,6.488951867693347,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",44,2.131270569928557,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",45,1.9801636223004182,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",46,1.719956377799739,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",47,0.5142452646548009,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",48,7.8694267161497695,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",49,6.686090171370523,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,0,0.28785986534189995,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-1.928e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,1,0.665311781684194,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-3.337e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,2,3.951822709318837,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,3,0.8519992323895782,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",3.909e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,4,0.22277319025714545,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,5,1.3119650226053239,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-5.077e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,6,1.8572871364875532,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",8.369e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,7,3.0707260130110527,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",5.785e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,8,3.0901372565520697,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.437e-15
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,9,5.082711433110392,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.747e-15
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,10,0.9703767018113335,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,11,3.4450549426449477,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",7.734e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,12,1.3003226268205692,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-1.708e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,13,2.6611136508501656,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.168e-15
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,14,2.8798028916616967,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.542e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,15,1.2851144144612443,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-8.639e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,16,2.7407117702173136,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-6.481e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,17,1.63527161542727,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-2.716e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,18,2.566844986222678,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-5.190e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,19,2.312393301621838,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-3.841e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,20,1.3924491612511682,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",6.379e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,21,2.685071112789732,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",8.270e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,22,2.6853307401250013,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.158e-15
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,23,2.6212264984328493,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,24,2.128330308174834,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-4.173e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,25,4.8135760025067045,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.845e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,26,0.6971157856192075,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.115e-15
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,27,13.802566073372848,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-1.802e-15
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,28,1.9479061614776294,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",2.280e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,29,12.65996617292173,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",8.419e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,30,9.42610336693069,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-3.769e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,31,1.4392859304016983,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",4.628e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,32,7.0007121577951095,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",2.537e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,33,1.3926730314661653,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-3.189e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,34,3.265916107036982,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.088e-15
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,35,3.3637640051852093,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-2.640e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,36,0.9266193484831385,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",1.198e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,37,14.656049858099381,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-1.212e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,38,3.1783121502907794,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",2.794e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,39,0.5591230398428716,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",0.000e+00
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,40,0.9983434668857243,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",2.224e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,41,2.1479134492728273,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",2.068e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,42,2.1795706030020052,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",6.113e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,43,6.48895186769335,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",5.475e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,44,2.1312705699285566,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-2.084e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,45,1.9801636223004173,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-4.485e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,46,1.7199563777997395,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",2.582e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,47,0.5142452646548011,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",4.318e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,48,7.869426716149764,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-6.772e-16
+heat_transfer,insulated_pipe_u_value_outer,thermal/lumped_network.py:series_resistance of conduction and film terms,49,6.686090171370506,"hand: 1 / (A_o sum R'), A_o = 2 pi r_o",-2.524e-15
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0,2889.179411262783,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,1,24817.282607316578,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,2,3673.131967311204,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,3,439.18238633722774,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,4,782.841058844782,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,5,135.31380204599805,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,6,785.5893052286954,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,7,915.2064067449376,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,8,3743.454948799673,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,9,562.1867485069126,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,10,1424.3923342642936,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,11,1199.8915814944899,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,12,329.0512469743358,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,13,50.241408159298956,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,14,1137.723686260827,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,15,118.39438661901109,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,16,42.499643260545064,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,17,428.9974296674577,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,18,141.42296698860466,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,19,491.94993886191565,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,20,1475.405772467056,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,21,1402.3205985278896,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,22,83.40902169535818,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,23,1991.0974125475004,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,24,45.08317245541091,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,25,1472.5228594412458,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,26,1267.4739219022847,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,27,535.9413609210412,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,28,282.0457330116627,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,29,2030.6749168066476,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,30,260.8078992240705,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,31,1027.9035043254414,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,32,251.2632641833462,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,33,723.3217064340538,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,34,7221.563273847021,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,35,2891.708065101047,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,36,241.76841158606564,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,37,1334.6376585036758,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,38,23.412754749751183,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,39,24.97014439213645,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,40,242.7767530011952,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,41,1184.2162610020503,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,42,2504.7854868615213,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,43,118.20353705654665,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,44,121.3272055424586,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,45,108.07758679562934,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,46,1678.3375914848052,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,47,591.714718178106,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,48,966.5881539864075,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,49,8815.182149216525,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),0,2889.179411262783,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),1,24817.282607316578,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),2,3673.131967311204,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),3,439.18238633722774,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),4,782.841058844782,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),5,135.31380204599805,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),6,785.5893052286954,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),7,915.2064067449376,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),8,3743.454948799673,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),9,562.1867485069126,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),10,1424.3923342642936,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),11,1199.8915814944899,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),12,329.0512469743358,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),13,50.241408159298956,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),14,1137.723686260827,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),15,118.39438661901109,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),16,42.499643260545064,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),17,428.9974296674577,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),18,141.42296698860466,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),19,491.94993886191565,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),20,1475.405772467056,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),21,1402.3205985278896,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),22,83.40902169535818,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),23,1991.0974125475004,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),24,45.08317245541091,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),25,1472.5228594412458,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),26,1267.4739219022847,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),27,535.9413609210412,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),28,282.0457330116627,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),29,2030.6749168066476,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),30,260.8078992240705,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),31,1027.9035043254414,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),32,251.2632641833462,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),33,723.3217064340538,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),34,7221.563273847021,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),35,2891.708065101047,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),36,241.76841158606564,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),37,1334.6376585036758,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),38,23.412754749751183,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),39,24.97014439213645,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),40,242.7767530011952,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),41,1184.2162610020503,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),42,2504.7854868615213,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),43,118.20353705654665,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),44,121.3272055424586,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),45,108.07758679562934,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),46,1678.3375914848052,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),47,591.714718178106,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),48,966.5881539864075,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_heating_h,thermal/lumped_network.py:dittus_boelter(heating),49,8815.182149216525,hand: 0.023 Re^0.8 Pr^0.4 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0,1897.0709605409522,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,1,18116.701107396606,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,2,2516.68920937308,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,3,330.9699864490357,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,4,668.1703128864779,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,5,90.49301203995005,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,6,566.5331063117447,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,7,675.4939207953805,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,8,3598.670990488554,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,9,388.0306242390147,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,10,929.4751239422126,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,11,811.6795724935993,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,12,313.9815564443564,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,13,33.7137077132282,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,14,929.2169784618767,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,15,76.0596693388517,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,16,39.97092675500815,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,17,337.98074939643334,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,18,141.95426689535034,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,19,400.17294062212324,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,20,1051.48183881415,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,21,984.2737345563518,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,22,84.64811660469238,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,23,1343.5567651489127,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,24,43.71877919829542,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,25,1023.551774113268,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,26,845.5209580320676,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,27,360.5198450344047,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,28,188.7801200594881,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,29,1760.3020238275735,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,30,194.1030759788494,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,31,925.4552974577897,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,32,214.41505816455455,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,33,441.47547414419046,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,34,5687.448212361105,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,35,1764.625030411878,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,36,242.32020830277773,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,37,1282.5229428796272,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,38,23.556755775699,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,39,24.07031985316736,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,40,165.39316619700475,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,41,725.040029037008,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,42,1851.5404619872168,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,43,73.2491823402854,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,44,106.15732304373266,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,45,108.63361350452516,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,46,1212.0841502559913,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,47,430.70848635279697,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,48,835.933736955155,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,49,6536.727717712189,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),0,1897.0709605409522,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),1,18116.701107396606,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),2,2516.68920937308,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),3,330.9699864490357,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),4,668.1703128864779,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),5,90.49301203995005,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),6,566.5331063117447,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),7,675.4939207953805,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),8,3598.670990488554,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),9,388.0306242390147,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),10,929.4751239422126,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),11,811.6795724935993,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),12,313.9815564443564,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),13,33.7137077132282,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),14,929.2169784618767,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),15,76.0596693388517,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),16,39.97092675500815,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),17,337.98074939643334,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),18,141.95426689535034,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),19,400.17294062212324,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),20,1051.48183881415,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),21,984.2737345563518,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),22,84.64811660469238,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),23,1343.5567651489127,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),24,43.71877919829542,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),25,1023.551774113268,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),26,845.5209580320676,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),27,360.5198450344047,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),28,188.7801200594881,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),29,1760.3020238275735,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),30,194.1030759788494,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),31,925.4552974577897,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),32,214.41505816455455,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),33,441.47547414419046,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),34,5687.448212361105,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),35,1764.625030411878,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),36,242.32020830277773,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),37,1282.5229428796272,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),38,23.556755775699,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),39,24.07031985316736,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),40,165.39316619700475,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),41,725.040029037008,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),42,1851.5404619872168,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),43,73.2491823402854,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),44,106.15732304373266,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),45,108.63361350452516,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),46,1212.0841502559913,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),47,430.70848635279697,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),48,835.933736955155,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,dittus_boelter_cooling_h,thermal/lumped_network.py:dittus_boelter(cooling),49,6536.727717712189,hand: 0.023 Re^0.8 Pr^0.3 k/Dh,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0,3854.630089228864,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,1,33983.607930478574,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,2,4876.517142311978,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,3,535.3647406766019,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,4,1054.7233718174944,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,5,144.10657659092277,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,6,896.2399929753635,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,7,1163.7563148265551,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,8,4072.9614259919913,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,9,753.9974496877534,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,10,1838.3493959884233,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,11,1607.0152009510932,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,12,351.88198634741553,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,13,46.546909678355114,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,14,1521.8477555251275,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,15,127.92487394024864,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,16,44.04354791548304,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,17,503.6665796808917,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,18,136.8035951202959,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,19,686.6002750295451,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,20,1934.245276680757,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,21,1806.9477002271612,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,22,79.03835659133198,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,23,2229.0885826090503,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,24,45.54692308893952,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,25,1494.397824440311,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,26,1814.0180562397431,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,27,619.5527837233168,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,28,327.1903666765415,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,29,2449.061384252479,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,30,299.7746866138421,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,31,1268.5069338915198,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,32,301.8220619950716,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,33,676.9780778424105,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,34,10428.60265827678,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,35,4123.854957097945,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,36,235.03873173975614,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,37,1457.6202301988285,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,38,22.708654788643116,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,39,25.525742881175102,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,40,230.76041130298773,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,41,1414.1412210697977,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,42,3559.0748977129215,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,43,114.94513686190672,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,44,137.62607478609172,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,45,103.57374691856322,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,46,2422.856540486703,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,47,831.8868710084319,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,48,1214.759945345346,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,49,12550.376855654187,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,0,3854.630089228864,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,1,33983.607930478574,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,2,4876.517142311978,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,3,535.3647406766019,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,4,1054.7233718174944,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,5,144.10657659092277,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,6,896.2399929753635,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,7,1163.7563148265551,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,8,4072.9614259919913,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,9,753.9974496877534,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,10,1838.3493959884233,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,11,1607.0152009510932,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,12,351.88198634741553,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,13,46.546909678355114,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,14,1521.8477555251275,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,15,127.92487394024864,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,16,44.04354791548304,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,17,503.6665796808917,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,18,136.8035951202959,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,19,686.6002750295451,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,20,1934.245276680757,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,21,1806.9477002271612,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,22,79.03835659133198,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,23,2229.0885826090503,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,24,45.54692308893952,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,25,1494.397824440311,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,26,1814.0180562397431,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,27,619.5527837233168,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,28,327.1903666765415,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,29,2449.061384252479,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,30,299.7746866138421,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,31,1268.5069338915198,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,32,301.8220619950716,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,33,676.9780778424105,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,34,10428.60265827678,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,35,4123.854957097945,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,36,235.03873173975614,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,37,1457.6202301988285,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,38,22.708654788643116,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,39,25.525742881175102,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,40,230.76041130298773,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,41,1414.1412210697977,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,42,3559.0748977129215,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,43,114.94513686190672,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,44,137.62607478609172,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,45,103.57374691856322,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,46,2422.856540486703,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,47,831.8868710084319,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,48,1214.759945345346,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,gnielinski_h,thermal/lumped_network.py:gnielinski,49,12550.376855654187,hand: Gnielinski with f = (0.790 ln Re - 1.64)^-2,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,0,3854.630089228864,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,1,33983.607930478574,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,2,4876.517142311978,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,3,535.3647406766019,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,4,1054.7233718174944,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,5,144.10657659092277,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,6,896.2399929753635,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,7,1163.7563148265551,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,8,4072.9614259919913,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,9,753.9974496877534,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,10,1838.3493959884233,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,11,1607.0152009510932,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,12,351.88198634741553,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,13,46.546909678355114,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,14,1521.8477555251275,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,15,127.92487394024864,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,16,44.04354791548304,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,17,503.6665796808917,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,18,136.8035951202959,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,19,686.6002750295451,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,20,1934.245276680757,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,21,1806.9477002271612,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,22,79.03835659133198,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,23,2229.0885826090503,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,24,45.54692308893952,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,25,1494.397824440311,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,26,1814.0180562397431,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,27,619.5527837233168,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,28,327.1903666765415,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,29,2449.061384252479,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,30,299.7746866138421,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,31,1268.5069338915198,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,32,301.8220619950716,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,33,676.9780778424105,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,34,10428.60265827678,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,35,4123.854957097945,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,36,235.03873173975614,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,37,1457.6202301988285,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,38,22.708654788643116,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,39,25.525742881175102,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,40,230.76041130298773,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,41,1414.1412210697977,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,42,3559.0748977129215,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,43,114.94513686190672,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,44,137.62607478609172,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,45,103.57374691856322,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,46,2422.856540486703,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,47,831.8868710084319,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,48,1214.759945345346,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:gnielinski,49,12550.376855654187,thermal/lumped_network.py:gnielinski,0.000e+00
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),0,2889.179411262783,thermal/lumped_network.py:gnielinski,-2.505e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),1,24817.282607316578,thermal/lumped_network.py:gnielinski,-2.697e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),2,3673.131967311204,thermal/lumped_network.py:gnielinski,-2.468e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),3,439.18238633722774,thermal/lumped_network.py:gnielinski,-1.797e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),4,782.841058844782,thermal/lumped_network.py:gnielinski,-2.578e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),5,135.31380204599805,thermal/lumped_network.py:gnielinski,-6.102e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),6,785.5893052286954,thermal/lumped_network.py:gnielinski,-1.235e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),7,915.2064067449376,thermal/lumped_network.py:gnielinski,-2.136e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),8,3743.454948799673,thermal/lumped_network.py:gnielinski,-8.090e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),9,562.1867485069126,thermal/lumped_network.py:gnielinski,-2.544e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),10,1424.3923342642936,thermal/lumped_network.py:gnielinski,-2.252e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),11,1199.8915814944899,thermal/lumped_network.py:gnielinski,-2.533e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),12,329.0512469743358,thermal/lumped_network.py:gnielinski,-6.488e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),13,50.241408159298956,thermal/lumped_network.py:gnielinski,7.937e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),14,1137.723686260827,thermal/lumped_network.py:gnielinski,-2.524e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),15,118.39438661901109,thermal/lumped_network.py:gnielinski,-7.450e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),16,42.499643260545064,thermal/lumped_network.py:gnielinski,-3.505e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),17,428.9974296674577,thermal/lumped_network.py:gnielinski,-1.483e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),18,141.42296698860466,thermal/lumped_network.py:gnielinski,3.377e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),19,491.94993886191565,thermal/lumped_network.py:gnielinski,-2.835e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),20,1475.405772467056,thermal/lumped_network.py:gnielinski,-2.372e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),21,1402.3205985278896,thermal/lumped_network.py:gnielinski,-2.239e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),22,83.40902169535818,thermal/lumped_network.py:gnielinski,5.530e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),23,1991.0974125475004,thermal/lumped_network.py:gnielinski,-1.068e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),24,45.08317245541091,thermal/lumped_network.py:gnielinski,-1.018e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),25,1472.5228594412458,thermal/lumped_network.py:gnielinski,-1.464e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),26,1267.4739219022847,thermal/lumped_network.py:gnielinski,-3.013e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),27,535.9413609210412,thermal/lumped_network.py:gnielinski,-1.350e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),28,282.0457330116627,thermal/lumped_network.py:gnielinski,-1.380e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),29,2030.6749168066476,thermal/lumped_network.py:gnielinski,-1.708e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),30,260.8078992240705,thermal/lumped_network.py:gnielinski,-1.300e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),31,1027.9035043254414,thermal/lumped_network.py:gnielinski,-1.897e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),32,251.2632641833462,thermal/lumped_network.py:gnielinski,-1.675e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),33,723.3217064340538,thermal/lumped_network.py:gnielinski,6.846e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),34,7221.563273847021,thermal/lumped_network.py:gnielinski,-3.075e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),35,2891.708065101047,thermal/lumped_network.py:gnielinski,-2.988e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),36,241.76841158606564,thermal/lumped_network.py:gnielinski,2.863e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),37,1334.6376585036758,thermal/lumped_network.py:gnielinski,-8.437e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),38,23.412754749751183,thermal/lumped_network.py:gnielinski,3.101e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),39,24.97014439213645,thermal/lumped_network.py:gnielinski,-2.177e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),40,242.7767530011952,thermal/lumped_network.py:gnielinski,5.207e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),41,1184.2162610020503,thermal/lumped_network.py:gnielinski,-1.626e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),42,2504.7854868615213,thermal/lumped_network.py:gnielinski,-2.962e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),43,118.20353705654665,thermal/lumped_network.py:gnielinski,2.835e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),44,121.3272055424586,thermal/lumped_network.py:gnielinski,-1.184e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),45,108.07758679562934,thermal/lumped_network.py:gnielinski,4.348e-02
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),46,1678.3375914848052,thermal/lumped_network.py:gnielinski,-3.073e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),47,591.714718178106,thermal/lumped_network.py:gnielinski,-2.887e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),48,966.5881539864075,thermal/lumped_network.py:gnielinski,-2.043e-01
+heat_transfer,duct_correlation_variant,thermal/lumped_network.py:dittus_boelter(heating),49,8815.182149216525,thermal/lumped_network.py:gnielinski,-2.976e-01
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0,6.645764065180728,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,1,1.5054067783401601,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,2,26.480756297380456,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,3,0.3662419315409676,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,4,0.16121932742621944,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,5,268.05152649420563,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,6,4.6945114884319565,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,7,5.53494546515541,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,8,2.3888878767590764,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,9,3.708198974920271,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,10,22.844747680757802,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,11,0.8320893162173519,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,12,115.52043833903159,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,13,3.288182193570127,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,14,0.06737919139922985,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,15,0.1993132357079517,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,16,0.026474739451260144,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,17,0.3252075852546367,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,18,0.05176620715316322,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,19,2.1915389427868033,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,20,0.5682088069459589,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,21,0.6112068870988316,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,22,0.8100246973202938,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,23,17.523428775768956,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,24,3.3217864102050787,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,25,7.817402077850369,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,26,0.08254490477985256,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,27,6.488128587533933,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,28,2.463407952501966,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,29,4.159995685498822,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,30,5.129785392276726,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,31,1.7499255615929605,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,32,0.49381310828971603,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,33,5.958286289934717,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,34,0.9652068925290633,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,35,1.7505799282938423,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,36,0.5249853826641492,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,37,0.3081670316053884,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,38,0.6675612826780741,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,39,0.04808891453366132,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,40,4.616893003351071,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,41,398.3275854135276,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,42,44.02345321549979,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,43,1.3323508986098394,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,44,0.28264749329138145,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,45,2.806572322827038,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,46,0.524020908301762,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,47,0.11263794456275965,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,48,55.645470276954526,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,hand: 0.664 Re^0.5 Pr^(1/3) k/L,49,133.09890367150234,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,0,6.645764065180728,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,1,1.5054067783401601,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,2,26.480756297380456,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,3,0.3662419315409676,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,4,0.16121932742621944,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,5,268.05152649420563,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,6,4.6945114884319565,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,7,5.53494546515541,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,8,2.3888878767590764,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,9,3.708198974920271,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,10,22.844747680757802,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,11,0.8320893162173519,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,12,115.52043833903159,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,13,3.288182193570127,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,14,0.06737919139922985,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,15,0.1993132357079517,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,16,0.026474739451260144,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,17,0.3252075852546367,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,18,0.05176620715316322,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,19,2.1915389427868033,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,20,0.5682088069459589,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,21,0.6112068870988316,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,22,0.8100246973202938,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,23,17.523428775768956,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,24,3.3217864102050787,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,25,7.817402077850369,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,26,0.08254490477985256,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,27,6.488128587533933,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,28,2.463407952501966,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,29,4.159995685498822,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,30,5.129785392276726,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,31,1.7499255615929605,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,32,0.49381310828971603,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,33,5.958286289934717,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,34,0.9652068925290633,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,35,1.7505799282938423,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,36,0.5249853826641492,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,37,0.3081670316053884,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,38,0.6675612826780741,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,39,0.04808891453366132,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,40,4.616893003351071,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,41,398.3275854135276,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,42,44.02345321549979,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,43,1.3323508986098394,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,44,0.28264749329138145,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,45,2.806572322827038,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,46,0.524020908301762,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,47,0.11263794456275965,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,48,55.645470276954526,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_laminar_h,thermal/lumped_network.py:flat_plate_laminar,49,133.09890367150234,hand: 0.664 Re^0.5 Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0,594.1987820902762,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,1,88.36268337511935,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,2,4190.366583992827,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,3,618.2028792195204,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,4,152.03016266689724,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,5,2626.297539747657,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,6,395.76366205665187,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,7,111.68092222155981,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,8,2401.5970624299575,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,9,297.82297320541005,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,10,1324.8324366765687,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,11,303.5807175022584,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,12,28845.748278350115,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,13,84.06314204093421,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,14,125.40193615590957,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,15,9.683619759881722,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,16,20.128589549781594,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,17,34.084830385545025,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,18,308.23065855722086,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,19,10.980623264322533,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,20,1527.8110902416665,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,21,818.1266115068289,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,22,361.7009361381594,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,23,994.2720931177133,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,24,242.7334378897995,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,25,1276.670850763352,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,26,16.312705219920257,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,27,1261.2889035363157,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,28,17.03012578395123,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,29,121.28093751755819,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,30,55.48476880212249,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,31,58.96160202302091,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,32,200.80232587575438,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,33,76.82398223399713,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,34,375.74163140402015,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,35,150.21804264527134,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,36,3.935067530377168,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,37,472.1376426863871,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,38,179.43431949255694,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,39,88.59113682858158,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,40,270.5290904467423,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,41,47734.75286603553,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,42,21697.173824427286,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,43,176.56848063995602,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,44,15.678209392104765,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,45,21.027613298570525,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,46,55.88743237320141,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,47,163.30592939887387,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,48,552.6329289097565,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,49,37621.988668791775,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,0,594.1987820902762,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,1,88.36268337511935,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,2,4190.366583992827,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,3,618.2028792195204,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,4,152.03016266689724,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,5,2626.297539747657,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,6,395.76366205665187,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,7,111.68092222155981,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,8,2401.5970624299575,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,9,297.82297320541005,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,10,1324.8324366765687,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,11,303.5807175022584,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,12,28845.748278350115,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,13,84.06314204093421,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,14,125.40193615590957,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,15,9.683619759881722,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,16,20.128589549781594,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,17,34.084830385545025,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,18,308.23065855722086,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,19,10.980623264322533,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,20,1527.8110902416665,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,21,818.1266115068289,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,22,361.7009361381594,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,23,994.2720931177133,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,24,242.7334378897995,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,25,1276.670850763352,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,26,16.312705219920257,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,27,1261.2889035363157,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,28,17.03012578395123,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,29,121.28093751755819,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,30,55.48476880212249,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,31,58.96160202302091,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,32,200.80232587575438,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,33,76.82398223399713,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,34,375.74163140402015,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,35,150.21804264527134,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,36,3.935067530377168,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,37,472.1376426863871,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,38,179.43431949255694,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,39,88.59113682858158,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,40,270.5290904467423,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,41,47734.75286603553,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,42,21697.173824427286,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,43,176.56848063995602,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,44,15.678209392104765,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,45,21.027613298570525,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,46,55.88743237320141,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,47,163.30592939887387,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,48,552.6329289097565,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,flat_plate_turbulent_h,thermal/lumped_network.py:flat_plate_turbulent,49,37621.988668791775,hand: (0.037 Re^0.8 - 871) Pr^(1/3) k/L,0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),0,346864.216457215,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),1,620083.1765623437,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),2,410019.33301788993,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),3,125445.26335348576,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),4,527073.7272418746,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),5,61965.04458499909,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),6,329590.72229272383,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),7,164270.55227602695,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),8,37469.096553504525,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),9,132747.82135899665,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),10,17401.157685884053,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),11,184956.17167949115,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),12,1060401.992646841,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),13,138342.1601726716,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),14,287615.5242332659,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),15,275215.2203936004,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),16,108686.97844515332,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),17,261733.4857631468,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),18,52988.14380829172,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),19,571203.6167478022,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),20,90152.89435837833,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),21,326641.2454273322,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),22,153731.79776130186,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),23,304674.89375354233,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),24,60050.794851236016,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),25,150794.46591520103,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),26,92158.81372571099,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),27,303192.6648365252,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),28,435082.6655875961,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),29,926.6671290807992,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),30,254638.27552888935,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),31,318439.7818139766,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),32,456529.47524406837,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),33,295142.76496022905,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),34,362254.19758175546,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),35,12666.990246730664,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),36,470253.83278016077,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),37,70610.73728315238,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),38,560829.441317009,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),39,111881.70828019723,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),40,345753.2399012927,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),41,88192.26267820234,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),42,245747.08380887122,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),43,120573.03528396321,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),44,99606.27545862435,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),45,164019.29470996844,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),46,91870.81847564153,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),47,55609.860493391636,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),48,80958.80079385564,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,hand: U A (T_amb - T_st),49,166809.5750164617,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,0,346864.216457215,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,1,620083.1765623437,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,2,410019.33301788993,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,3,125445.26335348575,hand: U A (T_amb - T_st),-1.160e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,4,527073.7272418746,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,5,61965.044584999094,hand: U A (T_amb - T_st),1.174e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,6,329590.72229272383,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,7,164270.55227602692,hand: U A (T_amb - T_st),-1.772e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,8,37469.09655350453,hand: U A (T_amb - T_st),1.942e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,9,132747.82135899662,hand: U A (T_amb - T_st),-2.192e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,10,17401.157685884056,hand: U A (T_amb - T_st),2.091e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,11,184956.17167949115,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,12,1060401.992646841,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,13,138342.1601726716,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,14,287615.52423326584,hand: U A (T_amb - T_st),-2.024e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,15,275215.2203936004,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,16,108686.97844515333,hand: U A (T_amb - T_st),1.339e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,17,261733.4857631468,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,18,52988.14380829172,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,19,571203.6167478024,hand: U A (T_amb - T_st),2.038e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,20,90152.89435837833,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,21,326641.2454273322,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,22,153731.79776130183,hand: U A (T_amb - T_st),-1.893e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,23,304674.89375354233,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,24,60050.79485123602,hand: U A (T_amb - T_st),1.212e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,25,150794.46591520103,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,26,92158.81372571099,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,27,303192.6648365253,hand: U A (T_amb - T_st),1.920e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,28,435082.665587596,hand: U A (T_amb - T_st),-1.338e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,29,926.6671290807991,hand: U A (T_amb - T_st),-1.227e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,30,254638.27552888935,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,31,318439.7818139766,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,32,456529.4752440684,hand: U A (T_amb - T_st),1.275e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,33,295142.764960229,hand: U A (T_amb - T_st),-1.972e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,34,362254.19758175546,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,35,12666.990246730664,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,36,470253.8327801607,hand: U A (T_amb - T_st),-1.238e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,37,70610.7372831524,hand: U A (T_amb - T_st),2.061e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,38,560829.4413170092,hand: U A (T_amb - T_st),2.076e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,39,111881.70828019724,hand: U A (T_amb - T_st),1.301e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,40,345753.2399012927,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,41,88192.26267820234,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,42,245747.08380887122,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,43,120573.03528396321,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,44,99606.27545862435,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,45,164019.29470996847,hand: U A (T_amb - T_st),1.774e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,46,91870.81847564151,hand: U A (T_amb - T_st),-1.584e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,47,55609.860493391636,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,48,80958.80079385563,hand: U A (T_amb - T_st),-1.797e-16
+heat_transfer,steady_heat_flow_u_value,alt_fuel_ship_sizing/lh2_fuel_chain.py:TankParameters.heat_flux_w_per_m2 x A,49,166809.5750164617,hand: U A (T_amb - T_st),0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,0,282.4382985453268,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,1,317.73772295190133,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,2,285.6061263423661,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,3,290.1644901302469,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,4,316.8464467227036,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,5,290.84103089215074,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,6,292.13591636403476,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,7,291.30635153006375,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,8,279.7810485544975,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,9,315.7962680811567,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,10,301.4534528277926,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,11,308.9139726346273,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,12,292.1708767237689,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,13,282.31777497709044,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,14,303.020035362308,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,15,308.60811297182744,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,16,296.9385696347196,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,17,307.1312031519921,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,18,283.15526497111983,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,19,298.94955302640244,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,20,297.48999986521096,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,21,295.8812070774289,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,22,319.7389987932764,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,23,297.26196695704436,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,24,306.8886720833286,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,25,303.8556619941443,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,26,299.83001701857285,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,27,280.3386362554655,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,28,317.92969110881705,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,29,278.62080978285917,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,30,275.66069759359516,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,31,299.13964208125105,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,32,283.32800730224164,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,33,281.710442433473,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,34,307.88102726040944,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,35,271.57383929713154,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,36,294.4677708790725,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,37,313.6479105313139,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,38,283.4305424187064,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,39,301.7630259346112,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,40,289.77783479047673,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,41,316.1741173043388,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,42,300.2098582789238,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,43,308.0840512821584,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,44,306.23717113984424,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,45,285.01356823208914,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,46,292.51093799460864,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,47,312.2826268090109,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,48,286.31493033981803,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,hand: T_amb,49,284.4440924130926,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",0,282.4382985453268,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",1,317.73772295190133,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",2,285.6061263423661,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",3,290.1644901302469,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",4,316.8464467227036,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",5,290.84103089215074,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",6,292.13591636403476,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",7,291.3063515300637,hand: T_amb,-1.951e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",8,279.7810485544975,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",9,315.79626808115665,hand: T_amb,-1.800e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",10,301.4534528277926,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",11,308.9139726346273,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",12,292.1708767237689,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",13,282.3177749770904,hand: T_amb,-2.013e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",14,303.020035362308,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",15,308.60811297182744,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",16,296.93856963471967,hand: T_amb,1.914e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",17,307.1312031519921,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",18,283.1552649711198,hand: T_amb,-2.007e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",19,298.94955302640244,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",20,297.48999986521096,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",21,295.8812070774289,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",22,319.7389987932763,hand: T_amb,-1.778e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",23,297.26196695704436,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",24,306.88867208332863,hand: T_amb,1.852e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",25,303.8556619941443,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",26,299.83001701857285,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",27,280.33863625546553,hand: T_amb,2.028e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",28,317.92969110881705,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",29,278.62080978285917,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",30,275.66069759359516,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",31,299.13964208125105,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",32,283.32800730224164,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",33,281.71044243347296,hand: T_amb,-2.018e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",34,307.88102726040944,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",35,271.5738392971316,hand: T_amb,2.093e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",36,294.4677708790725,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",37,313.647910531314,hand: T_amb,1.812e-16
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",38,283.4305424187064,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",39,301.7630259346112,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",40,289.77783479047673,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",41,316.1741173043388,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",42,300.2098582789238,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",43,308.0840512821584,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",44,306.23717113984424,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",45,285.01356823208914,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",46,292.51093799460864,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",47,312.2826268090109,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",48,286.31493033981803,hand: T_amb,0.000e+00
+heat_transfer,node_temperature_from_u_value,"thermal/lumped_network.py:node_temperature(T_st, Q_lh2, 1/(U A))",49,284.4440924130926,hand: T_amb,0.000e+00

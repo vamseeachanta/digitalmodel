@@ -7,9 +7,25 @@ from pathlib import Path
 
 import numpy as np
 
+from digitalmodel.common.workflow_inputs import inputs_not_used, refuse_unknown_keys
+
 from .assessment import FFSComponent, FFSReport, GridParser, assess_component
 from .assessment.screening_report import finite_number
 from .rbi_screening import RBIParameters, screen_ffs_result
+
+
+_CAMPAIGN_KEYS = ("campaign_id", "synthetic_data", "code_max_interval_yr", "components")
+#: Repair-context fields read only on the repair route. ``active_leak`` and
+#: ``through_wall_now`` are absent: every verdict reads them, because either one
+#: turns an in-service verdict into REPAIR (#5470, PRO-143).
+_REPAIR_ONLY_KEYS = (
+    "pressure_psi", "defect_type", "service", "temperature_f", "repair_life_yr",
+    "through_wall_within_repair_life", "axial_load",
+)
+_ROW_KEYS = (
+    "component", "consequence_class", "row_spacing_in", "grid", "input_units",
+    "repair_context",
+)
 
 
 def _read_grid(row: dict, nominal_wt_in: float):
@@ -90,10 +106,15 @@ def run_campaign(campaign: dict) -> dict:
     components = campaign.get("components")
     if not isinstance(components, list) or not components:
         raise ValueError("components must be a non-empty list")
+    refuse_unknown_keys("ffs_campaign", campaign, _CAMPAIGN_KEYS)
     params = RBIParameters(code_max_interval_yr=finite_number(campaign, "code_max_interval_yr"))
     seen = set()
-    field, register, repairs = [], [], {}
+    field, register, repairs, not_used = [], [], {}, []
     for row in components:
+        refuse_unknown_keys(
+            f"ffs_campaign.components[{row.get('component', {}).get('component_id')}]",
+            row, _ROW_KEYS,
+        )
         key = row["component"].get("component_id")
         if not isinstance(key, str) or not key.strip() or key.strip() in seen:
             raise ValueError(f"Expected a unique non-empty component_id, got {key!r}")
@@ -108,12 +129,23 @@ def run_campaign(campaign: dict) -> dict:
         })
         if result.repair_recommendation is not None:
             repairs[key] = result.repair_recommendation
+        elif row.get("repair_context"):
+            reason = (f"not used: the verdict is {result.verdict}; the composite "
+                      "repair screen that reads it runs only for a REPAIR verdict")
+            not_used += inputs_not_used(
+                f"ffs_campaign.components[{key}].repair_context", row["repair_context"],
+                dict.fromkeys(_REPAIR_ONLY_KEYS, reason),
+            )
         # A positive planning estimate cannot defer field work or a failed screen.
         interval, basis = risk.recommended_interval_yr, risk.governing
-        if not result.passes:
+        # passes also withholds clearance on field status (#3279 A11), so the
+        # verdict is checked first to keep the governing basis label.
+        if result.verdict not in ("ACCEPT", "MONITOR"):
             interval, basis = 0.0, result.verdict
         elif result.sufficiency_status != "SUFFICIENT":
             interval, basis = 0.0, result.sufficiency_status
+        elif not result.passes:
+            interval, basis = 0.0, "CLEARANCE_WITHHELD"
         register.append({
             **risk.to_dict(), "verdict": result.verdict,
             "sufficiency_status": result.sufficiency_status,
@@ -129,6 +161,7 @@ def run_campaign(campaign: dict) -> dict:
         "sufficiency": field,
         "rbi_rank_register": register,
         "repair_recommendations": repairs,
+        "inputs_not_used": not_used,
     }
     payload["report_html"] = FFSReport.generate_campaign_html(payload)
     return payload

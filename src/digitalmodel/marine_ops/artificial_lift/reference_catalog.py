@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import csv
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field as dataclass_field, fields
 from decimal import Decimal, InvalidOperation
 import hashlib
 from functools import lru_cache
@@ -15,7 +15,17 @@ import unicodedata
 
 import yaml
 
+from ._reference_catalog_quarantine import (
+    QuarantinedCatalogRowError,
+    rod_quarantine_reason,
+    surface_quarantine_reason,
+)
 from ._reference_catalog_schema import OUTPUT_DEFINITIONS, unit_for_field
+
+
+
+# Disposition given at load time to an eligible row that breaks a rule (#5432).
+QUARANTINED = "quarantined"
 
 
 class AmbiguousCatalogKeyError(LookupError):
@@ -100,9 +110,21 @@ class ReferenceCatalog:
     surface_units: tuple[SurfaceUnitGeometry, ...]
     manifest: Mapping
     _rod_index: Mapping
+    # Rows of rod_details.csv that a quarantine rule refuses, by lookup key;
+    # each value is (RodProperties, reason). They are not in ``rods`` (#5432).
+    # default_factory: a mappingproxy default is refused by dataclasses on
+    # Python 3.11, which hashes it only from 3.12.
+    quarantined_rods: Mapping = dataclass_field(default_factory=lambda: MappingProxyType({}))
 
     def rod_properties(self, grade, diameter_in) -> RodProperties:
         key = (_grade_key(grade), _diameter_key(diameter_in))
+        if key in self.quarantined_rods:
+            row, reason = self.quarantined_rods[key]
+            raise QuarantinedCatalogRowError(
+                f"rod catalog row {row.grade} / {row.diameter_in} in "
+                f"(source rows {', '.join(map(str, row.source_rows))}) is quarantined: "
+                f"{reason}"
+            )
         try:
             return self._rod_index[key]
         except KeyError:
@@ -128,13 +150,24 @@ class ReferenceCatalog:
         manufacturer_key = _required_text_key(manufacturer)
         model_key = _required_text_key(model)
         source = _source_catalog_key(source_catalog)
-        return tuple(
+        matches = tuple(
             row
             for row in self.surface_units
             if _row_text_key(row.manufacturer_key) == manufacturer_key
             and _row_text_key(row.model_key) == model_key
             and (source is None or row.source_catalog == source)
         )
+        usable = tuple(row for row in matches if row.lookup_disposition != QUARANTINED)
+        if matches and not usable:
+            names = "; ".join(
+                f"{row.source_catalog} row {row.source_row}: {row.lookup_exclusion_reason}"
+                for row in matches
+            )
+            raise QuarantinedCatalogRowError(
+                f"surface-unit {manufacturer!r} / {model!r} matches only quarantined "
+                f"rows ({names})"
+            )
+        return usable
 
 
 def _matches_filters(row, filters) -> bool:
@@ -316,6 +349,11 @@ def _load_surfaces(root) -> tuple[SurfaceUnitGeometry, ...]:
             }
             values["source_row"] = int(values["source_row"])
             values["source_identifier"] = values["source_identifier"] or None
+            if values["lookup_disposition"] == "lookup_eligible":
+                reason = surface_quarantine_reason(row)
+                if reason:
+                    values["lookup_disposition"] = QUARANTINED
+                    values["lookup_exclusion_reason"] = reason
             surfaces.append(SurfaceUnitGeometry(**values))
     return tuple(surfaces)
 
@@ -332,17 +370,24 @@ def load_catalog(version: str = "v1") -> ReferenceCatalog:
     if manifest.get("catalog_version") != version:
         raise ValueError("catalog version mismatch")
     _verify_outputs(root, manifest)
-    rods = _load_rods(root)
+    rods, quarantined = [], {}
+    for row in _load_rods(root):
+        reason = rod_quarantine_reason(row.diameter_in, row.area_in2)
+        if reason:
+            quarantined[(_grade_key(row.grade), row.diameter_in)] = (row, reason)
+        else:
+            rods.append(row)
     rod_index = MappingProxyType({
         (_grade_key(row.grade), row.diameter_in): row for row in rods
     })
     return ReferenceCatalog(
         version=version,
-        rods=rods,
+        rods=tuple(rods),
         couplings=_load_couplings(root),
         surface_units=_load_surfaces(root),
         manifest=_deep_freeze(manifest),
         _rod_index=rod_index,
+        quarantined_rods=MappingProxyType(quarantined),
     )
 
 

@@ -21,15 +21,15 @@ def example():
     return runpy.run_path(str(ROOT / "examples/propeller_rudder_driveoff.py"))
 
 
-def test_example_omits_unqualified_yaw_columns(example, tmp_path):
-    """The CSV shall not export the existing aft-rudder yaw sign defect."""
+def test_example_exports_aft_rudder_yaw_columns(example, tmp_path):
+    """The CSV shall export yaw for both methods and state the moment relation."""
     manifest = example["main"](output_dir=tmp_path)
     with manifest["csv"].open(encoding="utf-8", newline="") as stream:
         reader = csv.DictReader(stream)
-        assert not any("F_yaw" in field for field in reader.fieldnames)
+        assert {"primary_F_yaw_Nm", "fallback_F_yaw_Nm"} <= set(reader.fieldnames)
         rows = list(reader)
     assert len(rows) == 9
-    assert all("yaw omitted" in row["yaw_status"].lower() for row in rows)
+    assert all("N = -x_R * F_sway" in row["yaw_status"] for row in rows)
 
 
 def test_braking_extrapolation_is_omitted_from_csv_and_plot(example, tmp_path, monkeypatch):
@@ -198,4 +198,5 @@ def test_method_selection_indexes_current_driveoff_tests_and_limits():
     assert "36 tests pass" not in text and "36 pass" not in text
     assert "primary mathematical limit" in text
     assert "fitted J range unknown" in text
-    assert "yaw columns are omitted" in text
+    assert "N = -x_R * F_sway" in text
+    assert "yaw columns are omitted" not in text

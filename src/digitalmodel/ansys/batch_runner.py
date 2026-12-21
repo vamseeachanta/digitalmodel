@@ -492,8 +492,8 @@ class BatchRunner:
                 writer.writerow([
                     entry.load_case_name,
                     entry.status.value,
-                    entry.max_stress_mpa if entry.max_stress_mpa is not None else "",
-                    entry.max_displacement_mm if entry.max_displacement_mm is not None else "",
+                    entry.max_stress_mpa if entry.max_stress_mpa is not None else "not evaluated",
+                    entry.max_displacement_mm if entry.max_displacement_mm is not None else "not evaluated",
                     entry.converged,
                     entry.error_message,
                 ])

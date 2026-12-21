@@ -29,6 +29,7 @@ from markupsafe import Markup
 from digitalmodel._output_paths import validate_output_paths
 from digitalmodel.reporting.calc_report import _DEFAULT_TEMPLATE, _template_parts
 from digitalmodel.reporting.figures import inline_plotlyjs, plotly_div
+from digitalmodel.reporting.display import NOT_EVALUATED, is_missing
 from digitalmodel.reporting.pdf import PdfMode, PdfStatus, render_pdf
 from digitalmodel.reporting.spec import FigureBlock, ReportSpec
 
@@ -146,8 +147,9 @@ def markdown_to_html(text: str) -> str:
 
 
 def _format_cell(value: Any) -> str:
-    if value is None:
-        return ""
+    # A missing result reads "not evaluated", never an empty cell or "nan" (#5438).
+    if is_missing(value):
+        return NOT_EVALUATED
     if isinstance(value, bool):
         return "yes" if value else "no"
     if isinstance(value, float):

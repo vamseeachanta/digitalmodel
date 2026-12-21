@@ -13,7 +13,7 @@ The CALM buoy project work was completed **manually** without systematic use of 
 ## Current Agent Status
 
 ### What Exists
-✅ **Performance optimization** - File size-based thread optimization (docs/ORCAFLEX_AUTO_OPTIMIZATION_GUIDE.md)
+✅ **Performance optimization** - File size-based thread optimization (docs/domains/orcaflex/ORCAFLEX_AUTO_OPTIMIZATION_GUIDE.md)
 ✅ **Post-processing framework** - Parallel processing with auto-optimization
 ✅ **Example files** - C06 CALM Buoy reference (docs/domains/orcaflex/mooring/buoy/C06 CALM Buoy/)
 ✅ **Basic documentation** - Installation, dynamic analysis guides
@@ -358,7 +358,7 @@ orcaflex-agent run-workflow calm_buoy_operability
 4. **Post-Processing**: `projects/modules/calm/baltic_039m/TEST_OPERABILITY/orcaflex/scripts/dm_vessel.yml`
 
 ### Documentation
-1. **Optimization Guide**: `docs/ORCAFLEX_AUTO_OPTIMIZATION_GUIDE.md`
+1. **Optimization Guide**: `docs/domains/orcaflex/ORCAFLEX_AUTO_OPTIMIZATION_GUIDE.md`
 2. **CALM Buoy Example**: `docs/domains/orcaflex/mooring/buoy/C06 CALM Buoy/`
 3. **User Prompt**: `docs/domains/orcaflex/mooring/buoy/C06 CALM Buoy/user_prompt.md`
 

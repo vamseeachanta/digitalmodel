@@ -262,9 +262,14 @@ class LineParser:
             )
             for s in data.get("stations", [])
         ]
+        # A waterline without a height was placed at the keel (z = 0); it is
+        # refused instead (#4979 HL-25).
+        for index, wl in enumerate(data.get("waterlines", [])):
+            if isinstance(wl, dict) and "z" not in wl:
+                raise ValueError(f"waterlines[{index}] has no height 'z'")
         waterlines = [
             WaterlineCurve(
-                z=float(wl.get("z", 0.0)),
+                z=float(wl["z"]),
                 points=[tuple(p) for p in wl.get("points", [])],
             )
             for wl in data.get("waterlines", [])

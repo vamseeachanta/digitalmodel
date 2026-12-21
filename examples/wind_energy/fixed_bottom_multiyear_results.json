@@ -1,0 +1,1569 @@
+{
+ "case": "600 MW fixed-bottom farm, NDBC 44008 wind and waves, IEA 15 MW turbine",
+ "inputs_source": {
+  "metocean": "NOAA NDBC station 44008 (Nantucket, 3 m discus buoy), stdmet 2023, https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz, US Government public domain, fetched 17 Dec 2026",
+  "turbine": "IEA Wind TCP Task 37, IEA-15-240-RWT, Documentation/IEA-15-240-RWT_tabular.xlsx at commit 28ae083, Apache-2.0; NREL/TP-5000-75698 (Gaertner et al. 2020)",
+  "unit_rates": "NREL ORBIT (WISDEM/ORBIT commit ed8f76cb, Apache-2.0) library and defaults, 2024 USD",
+  "reference_costs": "NREL Cost of Wind Energy Review: 2024 Edition, NREL/TP-5000-91775, 2023 USD"
+ },
+ "site": {
+  "water_depth_m": 34.0,
+  "export_route_km": 50.0,
+  "anemometer_height_m": 3.8,
+  "shear": {
+   "method": "power",
+   "alpha": 0.1
+  },
+  "long_term_factor": 1.07,
+  "resource_basis_wind": {
+   "metocean_file": "isd_992790_44008_hourly.csv.gz",
+   "anemometer_height_m": 3.8,
+   "long_term_factor": 1.0
+  }
+ },
+ "resource": {
+  "records_used": 136706,
+  "mean_speed_measured_ms": 6.583,
+  "weibull_measured": {
+   "k": 1.996,
+   "A": 7.607
+  },
+  "mean_speed_hub_ms": 9.507,
+  "weibull_hub": {
+   "k": 1.996,
+   "A": 10.986
+  },
+  "hub_height_m": 150.0,
+  "sector_frequency_pct": [
+   8.24,
+   7.45,
+   7.03,
+   5.71,
+   4.76,
+   5.69,
+   9.4,
+   11.39,
+   10.95,
+   10.2,
+   10.33,
+   8.85
+  ],
+  "air_density_kg_m3": 1.225
+ },
+ "turbine": {
+  "name": "IEA-15-240-RWT",
+  "rated_mw": 15.0,
+  "rotor_m": 240.0,
+  "single_turbine_gross_cf": 0.5525,
+  "single_turbine_gross_cf_weibull": 0.5775,
+  "peak_thrust_kn": 2427.5
+ },
+ "farm": {
+  "turbines": 40,
+  "capacity_mw": 600.0,
+  "layout_x_m": [
+   -5880.0,
+   -4200.0,
+   -2520.0,
+   -840.0,
+   840.0,
+   2520.0,
+   4200.0,
+   5880.0,
+   -5880.0,
+   -4200.0,
+   -2520.0,
+   -840.0,
+   840.0,
+   2520.0,
+   4200.0,
+   5880.0,
+   -5880.0,
+   -4200.0,
+   -2520.0,
+   -840.0,
+   840.0,
+   2520.0,
+   4200.0,
+   5880.0,
+   -5880.0,
+   -4200.0,
+   -2520.0,
+   -840.0,
+   840.0,
+   2520.0,
+   4200.0,
+   5880.0,
+   -5880.0,
+   -4200.0,
+   -2520.0,
+   -840.0,
+   840.0,
+   2520.0,
+   4200.0,
+   5880.0
+  ],
+  "layout_y_m": [
+   -3360.0,
+   -3360.0,
+   -3360.0,
+   -3360.0,
+   -3360.0,
+   -3360.0,
+   -3360.0,
+   -3360.0,
+   -1680.0,
+   -1680.0,
+   -1680.0,
+   -1680.0,
+   -1680.0,
+   -1680.0,
+   -1680.0,
+   -1680.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   1680.0,
+   1680.0,
+   1680.0,
+   1680.0,
+   1680.0,
+   1680.0,
+   1680.0,
+   1680.0,
+   3360.0,
+   3360.0,
+   3360.0,
+   3360.0,
+   3360.0,
+   3360.0,
+   3360.0,
+   3360.0
+  ],
+  "spacing_m": [
+   1680.0,
+   1680.0
+  ]
+ },
+ "energy": {
+  "gross_mwh": 2904065.0,
+  "gross_cf": 0.5525,
+  "wakes": {
+   "gaussian": {
+    "waked_mwh": 2750915.745919907,
+    "wake_loss_pct": 5.27,
+    "turbine_efficiency": [
+     0.9765,
+     0.9621,
+     0.9579,
+     0.9562,
+     0.9559,
+     0.9569,
+     0.9598,
+     0.9702,
+     0.9647,
+     0.944,
+     0.9371,
+     0.9343,
+     0.9337,
+     0.935,
+     0.9388,
+     0.9509,
+     0.9632,
+     0.9403,
+     0.9331,
+     0.9294,
+     0.9287,
+     0.9301,
+     0.9337,
+     0.9464,
+     0.9653,
+     0.9426,
+     0.9349,
+     0.9315,
+     0.9306,
+     0.9317,
+     0.9351,
+     0.9471,
+     0.9766,
+     0.9567,
+     0.9503,
+     0.9475,
+     0.9467,
+     0.9472,
+     0.9493,
+     0.9587
+    ],
+    "wake_loss_by_sector_pct": [
+     6.84,
+     3.13,
+     3.58,
+     10.35,
+     4.97,
+     4.38,
+     9.73,
+     4.89,
+     4.99,
+     7.71,
+     2.43,
+     2.76
+    ]
+   },
+   "jensen": {
+    "waked_mwh": 2717596.693370513,
+    "wake_loss_pct": 6.42,
+    "turbine_efficiency": [
+     0.9707,
+     0.9543,
+     0.9484,
+     0.9457,
+     0.9454,
+     0.9472,
+     0.951,
+     0.9629,
+     0.9572,
+     0.9335,
+     0.9243,
+     0.9201,
+     0.9194,
+     0.9215,
+     0.9265,
+     0.9403,
+     0.9554,
+     0.9291,
+     0.9192,
+     0.9138,
+     0.9128,
+     0.9152,
+     0.9199,
+     0.9343,
+     0.9582,
+     0.9319,
+     0.9214,
+     0.9164,
+     0.9152,
+     0.9169,
+     0.9213,
+     0.935,
+     0.9712,
+     0.9479,
+     0.9391,
+     0.9348,
+     0.9338,
+     0.9347,
+     0.9375,
+     0.9482
+    ],
+    "wake_loss_by_sector_pct": [
+     7.9,
+     3.97,
+     4.59,
+     12.14,
+     6.37,
+     5.58,
+     11.25,
+     6.2,
+     6.39,
+     9.04,
+     3.13,
+     3.52
+    ]
+   }
+  },
+  "main_wake_model": "gaussian",
+  "other_losses": {
+   "availability": 0.05,
+   "electrical": 0.02,
+   "environmental_and_curtailment": 0.02
+  },
+  "other_loss_pct": 8.76,
+  "net_mwh": 2509881.0,
+  "net_cf": 0.4775,
+  "net_mwh_per_mw": 4183.0,
+  "total_loss_pct": 13.57
+ },
+ "foundation": {
+  "diameter_m": 9.1,
+  "wall_mm": 102.0,
+  "f1_hz": 0.1731,
+  "mass_t": 2035.9488,
+  "passes": true,
+  "strength_wall_mm": 101.9924,
+  "governs": "strength",
+  "load": {
+   "governing_case": "E-3 extreme gust + 1-year wave",
+   "cases": {
+    "E-2 extreme turbulence + 50-year wave": {
+     "thrust_kn": 3452.2319057129675,
+     "moment_wind_knm": 635210.670651186,
+     "wave": {
+      "base_shear_kn": 9550.090684523491,
+      "mudline_moment_knm": 213890.85363871924,
+      "phase_deg": 325.0,
+      "inertia_amplitude_kn": 8111.0068560979125,
+      "wave_height_m": 21.03102,
+      "period_s": 18.505,
+      "wavelength_m": 315.2943665934509,
+      "ursell_number": 53.19318656099629,
+      "stretching": "wheeler"
+     },
+     "wave_capped": false,
+     "moment_design_knm": 1146287.0577913723
+    },
+    "E-3 extreme gust + 1-year wave": {
+     "thrust_kn": 7663.023354315883,
+     "moment_wind_knm": 1409996.2971941223,
+     "wave": {
+      "base_shear_kn": 8239.757774675669,
+      "mudline_moment_knm": 175781.09697497566,
+      "phase_deg": 315.0,
+      "inertia_amplitude_kn": 7590.428212013841,
+      "wave_height_m": 18.01596,
+      "period_s": 16.654,
+      "wavelength_m": 278.977764040215,
+      "ursell_number": 35.67465945606937,
+      "stretching": "wheeler"
+     },
+     "wave_capped": false,
+     "moment_design_knm": 2140799.4821282825
+    }
+   },
+   "moment_design_knm": 2140799.4821282825
+  },
+  "pile_length_m": 89.95,
+  "embedment_m": 40.95,
+  "band_hz": [
+   0.1386,
+   0.225
+  ],
+  "f1p_hz": 0.126,
+  "f3p_hz": 0.25,
+  "wind_cases": {
+   "mean_kn": 2427.5026468936926,
+   "etm_kn": 3452.2319057129675,
+   "eog_kn": 7663.023354315883,
+   "u_etm_ms": 2.0523608133040763,
+   "u_eog_ms": 8.279756619036126,
+   "u50_ms": 44.6027380653884,
+   "sigma_etm_ms": 3.005647646295356,
+   "rated_speed_ms": 10.659829914957479
+  }
+ },
+ "foundation_trials": [
+  {
+   "diameter_m": 5.0,
+   "wall_mm": 315.0,
+   "f1_hz": 0.15184733473325537,
+   "mass_t": 2602.230245047225,
+   "passes": true,
+   "strength_wall_mm": 314.71744105759177,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.1,
+   "wall_mm": 303.0,
+   "f1_hz": 0.1525169237991878,
+   "mass_t": 2579.067297672594,
+   "passes": true,
+   "strength_wall_mm": 302.89358100698985,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.2,
+   "wall_mm": 292.0,
+   "f1_hz": 0.15322173034616784,
+   "mass_t": 2558.8539646227214,
+   "passes": true,
+   "strength_wall_mm": 291.74925189843105,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.3,
+   "wall_mm": 282.0,
+   "f1_hz": 0.15397910231060025,
+   "mass_t": 2542.312020251694,
+   "passes": true,
+   "strength_wall_mm": 281.2270822657066,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.4,
+   "wall_mm": 272.0,
+   "f1_hz": 0.1546334234070863,
+   "mass_t": 2521.3923139559392,
+   "passes": true,
+   "strength_wall_mm": 271.281514078264,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.5,
+   "wall_mm": 262.0,
+   "f1_hz": 0.15515594362073548,
+   "mass_t": 2496.021601073535,
+   "passes": true,
+   "strength_wall_mm": 261.87108761550456,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.6,
+   "wall_mm": 253.0,
+   "f1_hz": 0.1557400492730515,
+   "mass_t": 2475.4498932371675,
+   "passes": true,
+   "strength_wall_mm": 252.95800670867985,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.7,
+   "wall_mm": 245.0,
+   "f1_hz": 0.15647381173858496,
+   "mass_t": 2460.425281090064,
+   "passes": true,
+   "strength_wall_mm": 244.51479589881782,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.8,
+   "wall_mm": 237.0,
+   "f1_hz": 0.15705355918058495,
+   "mass_t": 2441.838137368478,
+   "passes": true,
+   "strength_wall_mm": 236.5029436258598,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 5.9,
+   "wall_mm": 229.0,
+   "f1_hz": 0.15759491341841791,
+   "mass_t": 2419.6309317197697,
+   "passes": true,
+   "strength_wall_mm": 228.89319122583206,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.0,
+   "wall_mm": 222.0,
+   "f1_hz": 0.1581975856843007,
+   "mass_t": 2404.161475393626,
+   "passes": true,
+   "strength_wall_mm": 221.65901688179062,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.1,
+   "wall_mm": 215.0,
+   "f1_hz": 0.1587748342329076,
+   "mass_t": 2385.5138715329254,
+   "passes": true,
+   "strength_wall_mm": 214.7760517896715,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.2,
+   "wall_mm": 209.0,
+   "f1_hz": 0.15944524005823177,
+   "mass_t": 2374.605530469037,
+   "passes": true,
+   "strength_wall_mm": 208.22436023844205,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.3,
+   "wall_mm": 202.0,
+   "f1_hz": 0.15984983766692792,
+   "mass_t": 2349.733653192726,
+   "passes": true,
+   "strength_wall_mm": 201.9845148616539,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.4,
+   "wall_mm": 197.0,
+   "f1_hz": 0.16060070871689033,
+   "mass_t": 2344.591216997531,
+   "passes": true,
+   "strength_wall_mm": 196.0335426899447,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.5,
+   "wall_mm": 191.0,
+   "f1_hz": 0.16111419907989,
+   "mass_t": 2325.4005471263063,
+   "passes": true,
+   "strength_wall_mm": 190.35384494033116,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.6,
+   "wall_mm": 185.0,
+   "f1_hz": 0.16144452502618317,
+   "mass_t": 2303.3644035223656,
+   "passes": true,
+   "strength_wall_mm": 184.92914406119405,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.7,
+   "wall_mm": 180.0,
+   "f1_hz": 0.1620042751212465,
+   "mass_t": 2290.8178025578763,
+   "passes": true,
+   "strength_wall_mm": 179.7443664136777,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.8,
+   "wall_mm": 175.0,
+   "f1_hz": 0.1625344801267811,
+   "mass_t": 2275.917569464702,
+   "passes": true,
+   "strength_wall_mm": 174.78775407031287,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 6.9,
+   "wall_mm": 171.0,
+   "f1_hz": 0.16323785712821562,
+   "mass_t": 2271.5772178059347,
+   "passes": true,
+   "strength_wall_mm": 170.04715630094336,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.0,
+   "wall_mm": 166.0,
+   "f1_hz": 0.1636511976609469,
+   "mass_t": 2252.156014677074,
+   "passes": true,
+   "strength_wall_mm": 165.50733259443825,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.1,
+   "wall_mm": 162.0,
+   "f1_hz": 0.16423097800702058,
+   "mass_t": 2243.8080024244296,
+   "passes": true,
+   "strength_wall_mm": 161.15707806248665,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.2,
+   "wall_mm": 157.0,
+   "f1_hz": 0.16450789783132508,
+   "mass_t": 2219.735742301237,
+   "passes": true,
+   "strength_wall_mm": 156.98595940384536,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.3,
+   "wall_mm": 153.0,
+   "f1_hz": 0.1649602728327483,
+   "mass_t": 2207.2596596695876,
+   "passes": true,
+   "strength_wall_mm": 152.9842519839304,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.4,
+   "wall_mm": 150.0,
+   "f1_hz": 0.16576597978704638,
+   "mass_t": 2207.235285473758,
+   "passes": true,
+   "strength_wall_mm": 149.1428828216741,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.5,
+   "wall_mm": 146.0,
+   "f1_hz": 0.16612700655202384,
+   "mass_t": 2191.109153761229,
+   "passes": true,
+   "strength_wall_mm": 145.45734342753107,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.6,
+   "wall_mm": 142.0,
+   "f1_hz": 0.16636423720369017,
+   "mass_t": 2172.969242685184,
+   "passes": true,
+   "strength_wall_mm": 141.91614340530884,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.7,
+   "wall_mm": 139.0,
+   "f1_hz": 0.1670804775811103,
+   "mass_t": 2168.1010165013286,
+   "passes": true,
+   "strength_wall_mm": 138.51136524770288,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.8,
+   "wall_mm": 136.0,
+   "f1_hz": 0.1675750546091597,
+   "mass_t": 2161.7722103757883,
+   "passes": true,
+   "strength_wall_mm": 135.23607454200558,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 7.9,
+   "wall_mm": 133.0,
+   "f1_hz": 0.16818072426499336,
+   "mass_t": 2153.9622492171684,
+   "passes": true,
+   "strength_wall_mm": 132.0837723423904,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.0,
+   "wall_mm": 130.0,
+   "f1_hz": 0.16860306289080496,
+   "mass_t": 2144.650557934075,
+   "passes": true,
+   "strength_wall_mm": 129.04836274680002,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.1,
+   "wall_mm": 127.0,
+   "f1_hz": 0.1691189727812829,
+   "mass_t": 2133.816561435114,
+   "passes": true,
+   "strength_wall_mm": 126.12412325644668,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.2,
+   "wall_mm": 124.0,
+   "f1_hz": 0.16944614496511298,
+   "mass_t": 2121.4396846288896,
+   "passes": true,
+   "strength_wall_mm": 123.3080179439172,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.3,
+   "wall_mm": 121.0,
+   "f1_hz": 0.16968553232020883,
+   "mass_t": 2107.499352424008,
+   "passes": true,
+   "strength_wall_mm": 120.59395707839407,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.4,
+   "wall_mm": 118.0,
+   "f1_hz": 0.17005557782195513,
+   "mass_t": 2091.9749897290753,
+   "passes": true,
+   "strength_wall_mm": 117.97579231111587,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.5,
+   "wall_mm": 116.0,
+   "f1_hz": 0.17067135597611804,
+   "mass_t": 2092.6385617045876,
+   "passes": true,
+   "strength_wall_mm": 115.44904821556122,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.6,
+   "wall_mm": 114.0,
+   "f1_hz": 0.1714122836876076,
+   "mass_t": 2092.3146772621776,
+   "passes": true,
+   "strength_wall_mm": 113.00950767220732,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.7,
+   "wall_mm": 111.0,
+   "f1_hz": 0.17149317576973858,
+   "mass_t": 2072.5615056504435,
+   "passes": true,
+   "strength_wall_mm": 110.65319417437978,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.8,
+   "wall_mm": 109.0,
+   "f1_hz": 0.1720139632877434,
+   "mass_t": 2069.9006417587984,
+   "passes": true,
+   "strength_wall_mm": 108.37635553255873,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 8.9,
+   "wall_mm": 107.0,
+   "f1_hz": 0.17263813969961028,
+   "mass_t": 2066.209262466163,
+   "passes": true,
+   "strength_wall_mm": 106.17544885221668,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 9.0,
+   "wall_mm": 105.0,
+   "f1_hz": 0.17308560750401747,
+   "mass_t": 2061.4737842170534,
+   "passes": true,
+   "strength_wall_mm": 104.04826717506673,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 9.1,
+   "wall_mm": 102.0,
+   "f1_hz": 0.1730893479670705,
+   "mass_t": 2035.9488259683205,
+   "passes": true,
+   "strength_wall_mm": 101.99236377840074,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 9.2,
+   "wall_mm": 101.0,
+   "f1_hz": 0.17402302876839298,
+   "mass_t": 2048.8161966274747,
+   "passes": true,
+   "strength_wall_mm": 100.00282082643656,
+   "governs": "strength"
+  },
+  {
+   "diameter_m": 9.3,
+   "wall_mm": 100.0,
+   "f1_hz": 0.17499726837046028,
+   "mass_t": 2061.257687802881,
+   "passes": true,
+   "strength_wall_mm": 98.07680624304636,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 9.4,
+   "wall_mm": 101.0,
+   "f1_hz": 0.17694710236583797,
+   "mass_t": 2114.6959252982074,
+   "passes": true,
+   "strength_wall_mm": 96.21163757496417,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 9.5,
+   "wall_mm": 102.0,
+   "f1_hz": 0.17874369982953242,
+   "mass_t": 2169.0083045405468,
+   "passes": true,
+   "strength_wall_mm": 94.4047726009734,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 9.6,
+   "wall_mm": 103.0,
+   "f1_hz": 0.18077331855691384,
+   "mass_t": 2224.201417549472,
+   "passes": true,
+   "strength_wall_mm": 92.65380062177877,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 9.7,
+   "wall_mm": 104.0,
+   "f1_hz": 0.1825935036231905,
+   "mass_t": 2280.2818563445544,
+   "passes": true,
+   "strength_wall_mm": 90.95643437474413,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 9.8,
+   "wall_mm": 105.0,
+   "f1_hz": 0.18460243734095344,
+   "mass_t": 2337.256212945369,
+   "passes": true,
+   "strength_wall_mm": 89.31050252277682,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 9.9,
+   "wall_mm": 106.0,
+   "f1_hz": 0.18638355582770763,
+   "mass_t": 2395.131079371488,
+   "passes": true,
+   "strength_wall_mm": 87.71394267122291,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.0,
+   "wall_mm": 107.0,
+   "f1_hz": 0.18803656260940646,
+   "mass_t": 2453.913047642484,
+   "passes": true,
+   "strength_wall_mm": 86.16655045046544,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.1,
+   "wall_mm": 108.0,
+   "f1_hz": 0.19010982211924365,
+   "mass_t": 2513.60870977793,
+   "passes": true,
+   "strength_wall_mm": 84.66533789415912,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.2,
+   "wall_mm": 109.0,
+   "f1_hz": 0.1917110993388736,
+   "mass_t": 2574.2246577973992,
+   "passes": true,
+   "strength_wall_mm": 83.20785424269873,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.3,
+   "wall_mm": 110.0,
+   "f1_hz": 0.19377886692881727,
+   "mass_t": 2635.7674837204654,
+   "passes": true,
+   "strength_wall_mm": 81.79241356893355,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.4,
+   "wall_mm": 111.0,
+   "f1_hz": 0.1953324641019445,
+   "mass_t": 2698.2437795667,
+   "passes": true,
+   "strength_wall_mm": 80.41741049312613,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.5,
+   "wall_mm": 112.0,
+   "f1_hz": 0.19693554666456345,
+   "mass_t": 2761.6601373556778,
+   "passes": true,
+   "strength_wall_mm": 79.08131560667087,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.6,
+   "wall_mm": 113.0,
+   "f1_hz": 0.19889769018998446,
+   "mass_t": 2826.02314910697,
+   "passes": true,
+   "strength_wall_mm": 77.78267119637752,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.7,
+   "wall_mm": 114.0,
+   "f1_hz": 0.20045908893711786,
+   "mass_t": 2891.3394068401512,
+   "passes": true,
+   "strength_wall_mm": 76.52008724696543,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.8,
+   "wall_mm": 115.0,
+   "f1_hz": 0.20204070992160825,
+   "mass_t": 2957.615502574793,
+   "passes": true,
+   "strength_wall_mm": 75.29223770126664,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 10.9,
+   "wall_mm": 116.0,
+   "f1_hz": 0.20393748182307844,
+   "mass_t": 3024.858028330469,
+   "passes": true,
+   "strength_wall_mm": 74.09785695932153,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.0,
+   "wall_mm": 117.0,
+   "f1_hz": 0.2054817973597442,
+   "mass_t": 3093.073576126753,
+   "passes": true,
+   "strength_wall_mm": 72.93573659908112,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.1,
+   "wall_mm": 118.0,
+   "f1_hz": 0.20736852471823614,
+   "mass_t": 3162.268737983216,
+   "passes": true,
+   "strength_wall_mm": 71.80481083660345,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.2,
+   "wall_mm": 119.0,
+   "f1_hz": 0.20870550685137865,
+   "mass_t": 3232.4501059194326,
+   "passes": true,
+   "strength_wall_mm": 70.70568612853857,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.3,
+   "wall_mm": 120.0,
+   "f1_hz": 0.21018864831395584,
+   "mass_t": 3303.6242719549764,
+   "passes": true,
+   "strength_wall_mm": 69.63547641820091,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.4,
+   "wall_mm": 121.0,
+   "f1_hz": 0.21205014572173872,
+   "mass_t": 3375.7978281094183,
+   "passes": true,
+   "strength_wall_mm": 68.59317398281394,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.5,
+   "wall_mm": 122.0,
+   "f1_hz": 0.21350298553770913,
+   "mass_t": 3448.9773664023323,
+   "passes": true,
+   "strength_wall_mm": 67.57781466059096,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.6,
+   "wall_mm": 123.0,
+   "f1_hz": 0.2153587103617975,
+   "mass_t": 3523.1694788532923,
+   "passes": true,
+   "strength_wall_mm": 66.58847560946816,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.7,
+   "wall_mm": 124.0,
+   "f1_hz": 0.21678532034940945,
+   "mass_t": 3598.3807574818693,
+   "passes": true,
+   "strength_wall_mm": 65.62427319926326,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.8,
+   "wall_mm": 125.0,
+   "f1_hz": 0.21811654891358925,
+   "mass_t": 3674.6177943076386,
+   "passes": true,
+   "strength_wall_mm": 64.68436102825687,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 11.9,
+   "wall_mm": 126.0,
+   "f1_hz": 0.2198018084368636,
+   "mass_t": 3751.887181350171,
+   "passes": true,
+   "strength_wall_mm": 63.767928055872154,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.0,
+   "wall_mm": 127.0,
+   "f1_hz": 0.22133407897154794,
+   "mass_t": 3830.195510629041,
+   "passes": true,
+   "strength_wall_mm": 62.874196843749,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.1,
+   "wall_mm": 128.0,
+   "f1_hz": 0.22244482045848427,
+   "mass_t": 3909.5493741638215,
+   "passes": true,
+   "strength_wall_mm": 62.00242189807993,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.2,
+   "wall_mm": 129.0,
+   "f1_hz": 0.22452779379704504,
+   "mass_t": 3989.955363974085,
+   "passes": true,
+   "strength_wall_mm": 61.15188810659864,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.3,
+   "wall_mm": 130.0,
+   "f1_hz": 0.22559649574570217,
+   "mass_t": 4071.4200720794033,
+   "passes": false,
+   "strength_wall_mm": 60.32190926409297,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.4,
+   "wall_mm": 131.0,
+   "f1_hz": 0.22681473771592398,
+   "mass_t": 4153.950090499352,
+   "passes": false,
+   "strength_wall_mm": 59.511826680757956,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.5,
+   "wall_mm": 132.0,
+   "f1_hz": 0.22872870775088613,
+   "mass_t": 4237.552011253502,
+   "passes": false,
+   "strength_wall_mm": 58.72100786811063,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.6,
+   "wall_mm": 133.0,
+   "f1_hz": 0.22991813113064014,
+   "mass_t": 4322.232426361427,
+   "passes": false,
+   "strength_wall_mm": 57.94927144322935,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.7,
+   "wall_mm": 134.0,
+   "f1_hz": 0.2318405503028615,
+   "mass_t": 4407.997927842701,
+   "passes": false,
+   "strength_wall_mm": 57.19659504166899,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.8,
+   "wall_mm": 135.0,
+   "f1_hz": 0.2330065444201148,
+   "mass_t": 4494.855107716896,
+   "passes": false,
+   "strength_wall_mm": 56.46140798673474,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 12.9,
+   "wall_mm": 136.0,
+   "f1_hz": 0.23425861935355238,
+   "mass_t": 4582.8105580035835,
+   "passes": false,
+   "strength_wall_mm": 55.74317135481388,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.0,
+   "wall_mm": 137.0,
+   "f1_hz": 0.23607918523820676,
+   "mass_t": 4671.87087072234,
+   "passes": false,
+   "strength_wall_mm": 55.04136684079686,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.1,
+   "wall_mm": 138.0,
+   "f1_hz": 0.2369732133154276,
+   "mass_t": 4762.042637892735,
+   "passes": false,
+   "strength_wall_mm": 54.355495818232555,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.2,
+   "wall_mm": 139.0,
+   "f1_hz": 0.2384183445440351,
+   "mass_t": 4853.332451534344,
+   "passes": false,
+   "strength_wall_mm": 53.68507844910032,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.3,
+   "wall_mm": 140.0,
+   "f1_hz": 0.24000242277828418,
+   "mass_t": 4945.746903666738,
+   "passes": false,
+   "strength_wall_mm": 53.02965284022683,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.4,
+   "wall_mm": 141.0,
+   "f1_hz": 0.24144231348453474,
+   "mass_t": 5039.292586309491,
+   "passes": false,
+   "strength_wall_mm": 52.38877424357505,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.5,
+   "wall_mm": 142.0,
+   "f1_hz": 0.2422562890101696,
+   "mass_t": 5133.976091482175,
+   "passes": false,
+   "strength_wall_mm": 51.76201429781663,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.6,
+   "wall_mm": 143.0,
+   "f1_hz": 0.2440752114214518,
+   "mass_t": 5229.804011204366,
+   "passes": false,
+   "strength_wall_mm": 51.14896030876922,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.7,
+   "wall_mm": 144.0,
+   "f1_hz": 0.24524267351833104,
+   "mass_t": 5326.782937495635,
+   "passes": false,
+   "strength_wall_mm": 50.549214566439126,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.8,
+   "wall_mm": 145.0,
+   "f1_hz": 0.2470720051309116,
+   "mass_t": 5424.919462375554,
+   "passes": false,
+   "strength_wall_mm": 49.96239369655586,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 13.9,
+   "wall_mm": 146.0,
+   "f1_hz": 0.24780933279578943,
+   "mass_t": 5524.220177863697,
+   "passes": false,
+   "strength_wall_mm": 49.388128044621716,
+   "governs": "API minimum wall"
+  },
+  {
+   "diameter_m": 14.0,
+   "wall_mm": 147.0,
+   "f1_hz": 0.2492289876099567,
+   "mass_t": 5624.691675979638,
+   "passes": false,
+   "strength_wall_mm": 48.82606109062634,
+   "governs": "API minimum wall"
+  }
+ ],
+ "installation": {
+  "start_month": 4,
+  "campaign": [
+   {
+    "operation": "Monopile and transition piece",
+    "vessel": "heavy_lift_vessel",
+    "units": 40,
+    "working_hours": 800,
+    "port_transit_hours": 1040,
+    "waiting_hours": 171,
+    "elapsed_days": 83.79166666666667,
+    "workability_pct": 78.96118721461187,
+    "calm_hours_pct": 80.09132420091325,
+    "viable_windows_per_year": 95,
+    "longest_step_hours": 5,
+    "hs_limit_m": 2.5,
+    "wind_limit_ms": 15.0,
+    "start_day": 0.0
+   },
+   {
+    "operation": "Turbine",
+    "vessel": "wind_turbine_installation_vessel",
+    "units": 40,
+    "working_hours": 1400,
+    "port_transit_hours": 920,
+    "waiting_hours": 188,
+    "elapsed_days": 104.5,
+    "workability_pct": 80.61643835616438,
+    "calm_hours_pct": 83.9269406392694,
+    "viable_windows_per_year": 70,
+    "longest_step_hours": 14,
+    "hs_limit_m": 3.0,
+    "wind_limit_ms": 15.0,
+    "start_day": 83.79166666666667
+   },
+   {
+    "operation": "Array cable sections",
+    "vessel": "cable_lay_vessel",
+    "units": 40,
+    "working_hours": 2240,
+    "port_transit_hours": 40,
+    "waiting_hours": 741,
+    "elapsed_days": 125.875,
+    "workability_pct": 66.94063926940639,
+    "calm_hours_pct": 70.73059360730593,
+    "viable_windows_per_year": 72,
+    "longest_step_hours": 12,
+    "hs_limit_m": 2.0,
+    "wind_limit_ms": null,
+    "start_day": 83.79166666666667
+   },
+   {
+    "operation": "Export cable circuits",
+    "vessel": "cable_lay_vessel",
+    "units": 3,
+    "working_hours": 2454,
+    "port_transit_hours": 69,
+    "waiting_hours": 2397,
+    "elapsed_days": 205.0,
+    "workability_pct": 66.94063926940639,
+    "calm_hours_pct": 70.73059360730593,
+    "viable_windows_per_year": 72,
+    "longest_step_hours": 12,
+    "hs_limit_m": 2.0,
+    "wind_limit_ms": null,
+    "start_day": 209.66666666666666
+   }
+  ],
+  "mobilisation_days_per_vessel": 7,
+  "programme_days": 414.7,
+  "vessel_days": {
+   "heavy_lift_vessel": 83.8,
+   "wind_turbine_installation_vessel": 104.5,
+   "cable_lay_vessel": 330.9
+  }
+ },
+ "electrical": {
+  "array": {
+   "strings": 10,
+   "length_km": 78.87862475895415,
+   "straight_length_km": 71.7078406899583
+  },
+  "export_circuits": 3
+ },
+ "cost": {
+  "lines": [
+   {
+    "line": "Turbine",
+    "usd": 1062000000.0,
+    "usd_per_kw": 1770.0,
+    "basis": "allowance",
+    "group": "turbine"
+   },
+   {
+    "line": "Monopiles",
+    "usd": 287624891.66765356,
+    "usd_per_kw": 479.37481944608925,
+    "basis": "bottom-up",
+    "group": "foundation"
+   },
+   {
+    "line": "Transition pieces",
+    "usd": 38566480.4,
+    "usd_per_kw": 64.27746733333333,
+    "basis": "bottom-up",
+    "group": "foundation"
+   },
+   {
+    "line": "Scour protection",
+    "usd": 15000000.0,
+    "usd_per_kw": 25.0,
+    "basis": "allowance",
+    "group": "foundation"
+   },
+   {
+    "line": "Array cables",
+    "usd": 49802188.903746575,
+    "usd_per_kw": 83.00364817291096,
+    "basis": "bottom-up",
+    "group": "electrical"
+   },
+   {
+    "line": "Export cables",
+    "usd": 218685173.655,
+    "usd_per_kw": 364.475289425,
+    "basis": "bottom-up",
+    "group": "electrical"
+   },
+   {
+    "line": "Offshore substation",
+    "usd": 145800000.0,
+    "usd_per_kw": 243.0,
+    "basis": "allowance",
+    "group": "electrical"
+   },
+   {
+    "line": "Installation vessels",
+    "usd": 177558133.18301874,
+    "usd_per_kw": 295.9302219716979,
+    "basis": "bottom-up",
+    "group": "installation"
+   },
+   {
+    "line": "Development and lease",
+    "usd": 174000000.0,
+    "usd_per_kw": 290.0,
+    "basis": "allowance",
+    "group": "development"
+   },
+   {
+    "line": "Contingency",
+    "usd": 254861831.9676067,
+    "usd_per_kw": 424.76971994601115,
+    "basis": "fraction of hard cost",
+    "group": "soft"
+   },
+   {
+    "line": "Financing",
+    "usd": 118429412.98239426,
+    "usd_per_kw": 197.3823549706571,
+    "basis": "fraction of hard cost",
+    "group": "soft"
+   },
+   {
+    "line": "Insurance",
+    "usd": 27112960.847617734,
+    "usd_per_kw": 45.18826807936289,
+    "basis": "fraction of hard cost",
+    "group": "soft"
+   },
+   {
+    "line": "Commissioning",
+    "usd": 27112960.847617734,
+    "usd_per_kw": 45.18826807936289,
+    "basis": "fraction of hard cost",
+    "group": "soft"
+   },
+   {
+    "line": "Decommissioning",
+    "usd": 71578216.63771082,
+    "usd_per_kw": 119.29702772951804,
+    "basis": "fraction of hard cost",
+    "group": "soft"
+   }
+  ],
+  "total_usd": 2668132251.092366,
+  "total_usd_per_kw": 4446.887085153944,
+  "groups_usd_per_kw": {
+   "turbine": 1770.0,
+   "foundation": 568.6522867794226,
+   "electrical": 690.478937597911,
+   "installation": 295.9302219716979,
+   "development": 290.0,
+   "soft": 831.8256388049119
+  },
+  "bottom_up_share": 0.28942975652472086
+ },
+ "lcoe": {
+  "fcr_usd_per_mwh": 104.1,
+  "dcf_crosscheck_usd_per_mwh": 100.4,
+  "opex_usd_per_kw_yr": 135,
+  "fcr_real": 0.0676
+ },
+ "resource_basis": {
+  "name": "isd_44008_1984_2008",
+  "description": "Buoy 44008 hourly wind 1984 to 2008 from the NOAA Integrated Surface Database (station 992790), the 18 calendar years with at least 70% of hours recorded. Replaces the wind of the energy calculation only; the foundation and installation keep the 2023 wind and waves.",
+  "sources": {
+   "wind": "NOAA Integrated Surface Database, station 992790-99999 (NANTUCKET 54NM SOUTHEAST OF NANTUCKET, NDBC 44008), https://noaa-isd-pds.s3.amazonaws.com/data/{YEAR}/992790-99999-{YEAR}.gz, US Government work, public domain, read 19 Dec 2026; processing scripts/data/wind_isd_44008_hourly.py, gaps in wind_energy/data/SOURCES.md"
+  },
+  "years_used": 18,
+  "hours_used": 136706,
+  "net_cf_spread": {
+   "mean": 0.4751,
+   "std": 0.0395,
+   "min": 0.42,
+   "max": 0.5337,
+   "max_minus_min": 0.1137
+  },
+  "lcoe_fcr_spread_usd_per_mwh": {
+   "mean": 105.3,
+   "std": 8.6,
+   "min": 93.2,
+   "max": 118.4,
+   "max_minus_min": 25.2
+  },
+  "note": "Spread over calendar years (std with n - 1). Capital cost, foundation and installation are those of the case year; only the wind of the energy calculation changes.",
+  "years": [
+   {
+    "year": 1984,
+    "hours": 8055,
+    "calm_hours": 200,
+    "mean_speed_hub_ms": 8.44,
+    "gross_cf": 0.5035,
+    "net_cf": 0.428,
+    "lcoe_fcr_usd_per_mwh": 116.2
+   },
+   {
+    "year": 1985,
+    "hours": 7279,
+    "calm_hours": 173,
+    "mean_speed_hub_ms": 8.984,
+    "gross_cf": 0.5266,
+    "net_cf": 0.4515,
+    "lcoe_fcr_usd_per_mwh": 110.1
+   },
+   {
+    "year": 1986,
+    "hours": 6380,
+    "calm_hours": 268,
+    "mean_speed_hub_ms": 8.54,
+    "gross_cf": 0.4899,
+    "net_cf": 0.42,
+    "lcoe_fcr_usd_per_mwh": 118.4
+   },
+   {
+    "year": 1987,
+    "hours": 6765,
+    "calm_hours": 249,
+    "mean_speed_hub_ms": 9.524,
+    "gross_cf": 0.5337,
+    "net_cf": 0.46,
+    "lcoe_fcr_usd_per_mwh": 108.1
+   },
+   {
+    "year": 1988,
+    "hours": 7961,
+    "calm_hours": 175,
+    "mean_speed_hub_ms": 10.25,
+    "gross_cf": 0.6126,
+    "net_cf": 0.5337,
+    "lcoe_fcr_usd_per_mwh": 93.2
+   },
+   {
+    "year": 1989,
+    "hours": 8281,
+    "calm_hours": 174,
+    "mean_speed_hub_ms": 10.36,
+    "gross_cf": 0.6103,
+    "net_cf": 0.5303,
+    "lcoe_fcr_usd_per_mwh": 93.8
+   },
+   {
+    "year": 1990,
+    "hours": 8464,
+    "calm_hours": 220,
+    "mean_speed_hub_ms": 10.219,
+    "gross_cf": 0.6126,
+    "net_cf": 0.5327,
+    "lcoe_fcr_usd_per_mwh": 93.3
+   },
+   {
+    "year": 1991,
+    "hours": 8324,
+    "calm_hours": 203,
+    "mean_speed_hub_ms": 9.963,
+    "gross_cf": 0.5986,
+    "net_cf": 0.5171,
+    "lcoe_fcr_usd_per_mwh": 96.2
+   },
+   {
+    "year": 1992,
+    "hours": 8041,
+    "calm_hours": 146,
+    "mean_speed_hub_ms": 10.36,
+    "gross_cf": 0.6035,
+    "net_cf": 0.5217,
+    "lcoe_fcr_usd_per_mwh": 95.3
+   },
+   {
+    "year": 1994,
+    "hours": 6237,
+    "calm_hours": 134,
+    "mean_speed_hub_ms": 9.087,
+    "gross_cf": 0.5155,
+    "net_cf": 0.4439,
+    "lcoe_fcr_usd_per_mwh": 112.0
+   },
+   {
+    "year": 1995,
+    "hours": 7170,
+    "calm_hours": 186,
+    "mean_speed_hub_ms": 8.663,
+    "gross_cf": 0.5102,
+    "net_cf": 0.4392,
+    "lcoe_fcr_usd_per_mwh": 113.2
+   },
+   {
+    "year": 1998,
+    "hours": 6786,
+    "calm_hours": 149,
+    "mean_speed_hub_ms": 8.522,
+    "gross_cf": 0.4978,
+    "net_cf": 0.4285,
+    "lcoe_fcr_usd_per_mwh": 116.1
+   },
+   {
+    "year": 1999,
+    "hours": 8228,
+    "calm_hours": 85,
+    "mean_speed_hub_ms": 9.501,
+    "gross_cf": 0.547,
+    "net_cf": 0.4732,
+    "lcoe_fcr_usd_per_mwh": 105.1
+   },
+   {
+    "year": 2000,
+    "hours": 7057,
+    "calm_hours": 150,
+    "mean_speed_hub_ms": 9.844,
+    "gross_cf": 0.5675,
+    "net_cf": 0.4936,
+    "lcoe_fcr_usd_per_mwh": 100.7
+   },
+   {
+    "year": 2002,
+    "hours": 8543,
+    "calm_hours": 42,
+    "mean_speed_hub_ms": 9.924,
+    "gross_cf": 0.5821,
+    "net_cf": 0.5055,
+    "lcoe_fcr_usd_per_mwh": 98.4
+   },
+   {
+    "year": 2003,
+    "hours": 7392,
+    "calm_hours": 196,
+    "mean_speed_hub_ms": 9.479,
+    "gross_cf": 0.5379,
+    "net_cf": 0.4655,
+    "lcoe_fcr_usd_per_mwh": 106.8
+   },
+   {
+    "year": 2004,
+    "hours": 8388,
+    "calm_hours": 79,
+    "mean_speed_hub_ms": 9.324,
+    "gross_cf": 0.5212,
+    "net_cf": 0.4509,
+    "lcoe_fcr_usd_per_mwh": 110.3
+   },
+   {
+    "year": 2008,
+    "hours": 7355,
+    "calm_hours": 113,
+    "mean_speed_hub_ms": 9.509,
+    "gross_cf": 0.5275,
+    "net_cf": 0.4573,
+    "lcoe_fcr_usd_per_mwh": 108.7
+   }
+  ]
+ }
+}

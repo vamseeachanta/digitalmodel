@@ -24,6 +24,7 @@ from pathlib import Path
 
 from digitalmodel.citations.schema import Citation, validate_citation
 from digitalmodel.reporting.thickness import validate_number
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass(frozen=True)
@@ -219,7 +220,7 @@ def _course(
     governing = max(cases, key=cases.get)
     required = cases[governing]
     selected = next(
-        (plate for plate in inputs.plate_sizes_mm if plate >= required), None
+        (plate for plate in inputs.plate_sizes_mm if within_limit(required, plate)), None
     )
     if selected is None:
         raise ValueError(f"No available plate meets course {index} requirement")

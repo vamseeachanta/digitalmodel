@@ -17,9 +17,17 @@ Status: Data extraction implementation
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 
-import OrcFxAPI
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
+
+# The proxy resolves on first attribute access, so a host without the binding
+# imports this module and gets ModuleNotFoundError at the call site instead.
 
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import complex_phase_degrees
+
+OrcFxAPI = _orcfxapi_lazy_api()
 
 
 class OrcaWaveDataExtractor:
@@ -118,8 +126,9 @@ class OrcaWaveDataExtractor:
         nfreq = len(frequencies)
         nhead = len(headings)
 
-        magnitude = np.zeros((nfreq, nhead))
-        phase = np.zeros((nfreq, nhead))
+        # NaN marks cells with no matching table entry (D2-13).
+        magnitude = np.full((nfreq, nhead), np.nan)
+        phase = np.full((nfreq, nhead), np.nan)
 
         # Map to OrcaFlex variable names
         dof_map = {
@@ -159,6 +168,18 @@ class OrcaWaveDataExtractor:
                         magnitude[i, j] = mag
                         phase[i, j] = ph
                         break
+
+        missing = np.argwhere(np.isnan(magnitude))
+        if missing.size:
+            cells = [
+                (round(float(2.0 * np.pi / frequencies[i]), 6), float(headings[j]))
+                for i, j in missing[:6]
+            ]
+            raise ValueError(
+                f"{dof} load RAO table has no entry for {len(missing)} of "
+                f"{nfreq * nhead} (period s, heading deg) cells, e.g. {cells}; "
+                "the grid is incomplete and is not zero-filled"
+            )
 
         return magnitude, phase
 
@@ -245,14 +266,11 @@ class OrcaWaveDataExtractor:
 
                 return matrix
 
-        # If not found, warn and return zero matrix
-        import warnings
-        warnings.warn(
-            f"No added mass data found for frequency {frequency:.4f} rad/s. "
-            f"Returning zero matrix.",
-            UserWarning
+        # D2-13: a missing period is not a zero matrix.
+        raise ValueError(
+            f"No added mass data found for frequency {frequency:.4f} rad/s "
+            f"(period {period:.4f} s); a zero matrix is not substituted."
         )
-        return np.zeros((6, 6))
 
     def extract_damping_at_frequency(self, frequency: float) -> np.ndarray:
         """
@@ -306,14 +324,11 @@ class OrcaWaveDataExtractor:
 
                 return matrix
 
-        # If not found, warn and return zero matrix
-        import warnings
-        warnings.warn(
-            f"No damping data found for frequency {frequency:.4f} rad/s. "
-            f"Returning zero matrix.",
-            UserWarning
+        # D2-13: a missing period is not a zero matrix.
+        raise ValueError(
+            f"No damping data found for frequency {frequency:.4f} rad/s "
+            f"(period {period:.4f} s); a zero matrix is not substituted."
         )
-        return np.zeros((6, 6))
 
     def validate_data_consistency(self) -> Dict[str, any]:
         """

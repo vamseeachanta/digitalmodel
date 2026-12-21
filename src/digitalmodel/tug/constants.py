@@ -1,11 +1,11 @@
-# ABOUTME: Tug toolkit shared constants — propulsion BP factors, class safety factors, fuel factors
+# ABOUTME: Tug toolkit shared constants — propulsion BP factors, pull fractions, fuel factors
 # ABOUTME: Single source of truth so calc modules never hardcode coefficients (workspace YAML rule)
 """Shared constants for the tug toolkit.
 
 References:
     - ITS / tug industry typical bollard-pull-to-power ratios by propulsion type
-    - Classification-society towing-gear breaking-strength factors
-      (LR ~2.5x, ABS/DNV ~2.0x of design/static load); see PWSRCAC class review
+    - Towline class factors live with their rule, edition and clause in
+      ``digitalmodel.tug.towline.TOWLINE_RULES``
     - IMO MARPOL Annex VI fuel CO2 carbon factors; representative MGO/methanol/H2 figures
     - Det Norske Veritas, DNV-RP-H103 (April 2011), §7.2.6.4, Table 7-1
 """
@@ -42,13 +42,6 @@ ASTERN_FRACTION = {
     Propulsion.ASD: 0.95,
     Propulsion.TRACTOR_VSP: 0.95,
     Propulsion.ROTOR: 0.90,
-}
-
-# Class minimum towline breaking-strength factor (MBL / design line load).
-CLASS_TOWLINE_SAFETY_FACTOR = {
-    "LR": 2.5,  # Lloyd's Register
-    "ABS": 2.0,  # American Bureau of Shipping
-    "DNV": 2.0,  # DNV
 }
 
 # DNV stability check assumes the transverse pull is at least this fraction of

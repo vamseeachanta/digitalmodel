@@ -820,6 +820,27 @@ class TestControlSurfaceEmission:
         # a control surface actually defined on the body.
         assert path_dict["QuadraticLoadControlSurface"] is True
 
+    def test_auto_control_surface_include_free_surface_false_emits_no(
+        self, tmp_path: Path
+    ):
+        """#4640: an explicit False reaches the deck; unset stays Yes (above)."""
+        spec = self._spec_with_cs(
+            {
+                "type": "auto",
+                "panel_size": 0.5,
+                "separation": 0.3,
+                "include_free_surface": False,
+            }
+        )
+        body = self._body(spec, tmp_path)
+        assert body["BodyControlSurfaceIncludeFreeSurface"] is False
+        deck = next(tmp_path.glob("*.yml")).read_text()
+        assert "BodyControlSurfaceIncludeFreeSurface: No" in deck
+
+    def test_omitted_type_mesh_file_emits_mesh_surface(self, tmp_path: Path):
+        body = self._body(self._spec_with_cs({"mesh_file": "cs.gdf"}), tmp_path)
+        assert body["BodyControlSurfaceType"] == "Defined by mesh file"
+
 
 # ---------------------------------------------------------------------------
 # Tests: unsupported solver options fail loud (review sweep)

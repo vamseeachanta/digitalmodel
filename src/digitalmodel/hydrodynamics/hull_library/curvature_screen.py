@@ -30,6 +30,7 @@ import importlib
 import importlib.util
 import inspect
 import logging
+import math
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -103,6 +104,23 @@ def saddle_warning_threshold(hull_type: HullType | str | None) -> float | None:
     return _SADDLE_WARNING_THRESHOLDS.get(key)
 
 
+#: Smallest share of the surface with valid curvature for which the area
+#: fractions are compared with a threshold. Local screening convention: below
+#: one half, most of the surface is unmeasured.
+MIN_VALID_AREA_FRACTION = 0.5
+
+#: HullProd 1.0 statuses that carry a usable I_D. Every mesh signature has the
+#: mesh-sensitive status; the other codes mean singular, unconverged,
+#: insufficient or not evaluated.
+_USABLE_STATUSES = frozenset(
+    {
+        "valid",
+        "valid_improper_integral_convergent",
+        "mesh_representation_sensitive",
+    }
+)
+
+
 class CurvatureSignature(BaseModel):
     """HullProd 1.0 recommended signature with the provenance needed to compare values."""
 
@@ -164,9 +182,35 @@ class CurvatureSignature(BaseModel):
         ]
 
     def saddle_warning(self) -> str | None:
-        """Return a warning line when ``a_saddle`` exceeds the hull-type threshold."""
+        """Return a warning line when ``a_saddle`` exceeds the hull-type threshold.
+
+        A signature that cannot support the comparison gives a "not evaluated"
+        warning instead of None (HL-15): unusable HullProd status, poor
+        mesh reliability, a non-finite metric, or a valid area below
+        ``MIN_VALID_AREA_FRACTION``. None means no threshold applies to the hull
+        type, or the fraction was measured and is within it.
+        """
         threshold = saddle_warning_threshold(self.hull_type)
-        if threshold is None or self.a_saddle <= threshold:
+        if threshold is None:
+            return None
+        reasons = []
+        if self.status not in _USABLE_STATUSES:
+            reasons.append(f"I_D status is {self.status!r}")
+        if self.reliability == "poor":
+            reasons.append("mesh reliability is poor")
+        if not all(math.isfinite(value) for value in self.as_vector()):
+            reasons.append("a curvature metric is not finite")
+        if not self.valid_area_fraction >= MIN_VALID_AREA_FRACTION:
+            reasons.append(
+                f"valid area fraction {self.valid_area_fraction:.2f} is below "
+                f"{MIN_VALID_AREA_FRACTION:.2f}"
+            )
+        if reasons:
+            return (
+                f"saddle screen not evaluated for hull type '{self.hull_type}': "
+                + "; ".join(reasons)
+            )
+        if self.a_saddle <= threshold:
             return None
         return (
             f"saddle (reverse-curvature) area fraction {self.a_saddle:.2f} exceeds "

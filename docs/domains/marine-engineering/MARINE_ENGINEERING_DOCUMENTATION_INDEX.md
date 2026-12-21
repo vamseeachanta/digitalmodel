@@ -11,19 +11,19 @@
 ### 🚀 Start Here
 
 **New Users:**
-1. Read [Quick Reference Guide](#quick-reference-guide) (5 minutes)
+1. Read [Quick Reference Guide](#2-quick-reference-guide) (5 minutes)
 2. Follow [Installation Guide](#installation) (10 minutes)
-3. Try [First Example](#examples) (15 minutes)
+3. Try [First Example](#for-new-users-getting-started) (15 minutes)
 
 **Developers:**
-1. Review [Technical Summary](#technical-summary)
-2. Check [API Reference](#api-reference)
-3. Explore [Integration Guide](#integration-guide)
+1. Review [Technical Summary](#1-executive-summary)
+2. Check [API Reference](#8-rao-reader-implementation)
+3. Explore [Integration Guide](#6-integration-test-guide)
 
 **Managers:**
-1. Review [Executive Summary](#executive-summary)
-2. Check [Production Readiness](#production-readiness)
-3. View [Metrics Dashboard](#metrics-dashboard)
+1. Review [Executive Summary](#1-executive-summary)
+2. Check [Production Readiness](#3-production-readiness-checklist)
+3. View [Metrics Dashboard](#-key-metrics-summary)
 
 ---
 
@@ -163,7 +163,7 @@
 ---
 
 ### 6. Integration Test Guide
-**File:** `tests/marine_engineering/integration/README.md`
+**File:** `tests/marine_ops/marine_engineering/integration/README.md`
 **Length:** 311 lines | 4,012 words
 **Audience:** Test Engineers, QA
 
@@ -190,7 +190,7 @@
 ---
 
 ### 7. Integration Test Summary
-**File:** `tests/marine_engineering/integration/INTEGRATION_TEST_SUMMARY.md`
+**File:** `tests/marine_ops/marine_engineering/integration/INTEGRATION_TEST_SUMMARY.md`
 **Length:** 421 lines
 **Audience:** Test Engineers, Developers
 
@@ -214,7 +214,7 @@
 ---
 
 ### 8. RAO Reader Implementation
-**File:** `docs/marine_engineering/IMPLEMENTATION_SUMMARY.md`
+**File:** `docs/domains/marine-engineering/IMPLEMENTATION_SUMMARY.md`
 **Length:** 442 lines
 **Audience:** Developers
 
@@ -230,7 +230,7 @@
 ---
 
 ### 9. RAO Verification Summary
-**File:** `docs/marine_engineering/RAO_VERIFICATION_SUMMARY.md`
+**File:** `docs/domains/marine-engineering/RAO_VERIFICATION_SUMMARY.md`
 **Length:** 287 lines
 **Audience:** QA Engineers
 
@@ -239,7 +239,7 @@
 ---
 
 ### 10. Unified RAO Reader Guide
-**File:** `docs/marine_engineering/unified_rao_reader_guide.md`
+**File:** `docs/domains/marine-engineering/unified_rao_reader_guide.md`
 **Length:** 612 lines
 **Audience:** AI Agents, Developers
 
@@ -326,13 +326,13 @@ uv sync  # or: pip install -e .
 **Running Tests** (30 minutes)
 ```bash
 # All tests
-pytest tests/marine_engineering/ -v
+pytest tests/marine_ops/marine_engineering/ -v
 
 # Integration only
-pytest tests/marine_engineering/integration/ -v
+pytest tests/marine_ops/marine_engineering/integration/ -v
 
 # With coverage
-pytest tests/marine_engineering/ --cov=marine_engineering --cov-report=html
+pytest tests/marine_ops/marine_engineering/ --cov=marine_engineering --cov-report=html
 ```
 
 **Validation** (1 hour)
@@ -475,16 +475,16 @@ python -c "from marine_engineering import *; print('Success')"
 ### Testing
 ```bash
 # All tests
-pytest tests/marine_engineering/ -v
+pytest tests/marine_ops/marine_engineering/ -v
 
 # Integration tests
-pytest tests/marine_engineering/integration/ -v
+pytest tests/marine_ops/marine_engineering/integration/ -v
 
 # Performance benchmarks
-pytest tests/marine_engineering/test_performance.py --benchmark-only
+pytest tests/marine_ops/marine_engineering/test_performance.py --benchmark-only
 
 # With coverage report
-pytest tests/marine_engineering/ --cov=marine_engineering --cov-report=html
+pytest tests/marine_ops/marine_engineering/ --cov=marine_engineering --cov-report=html
 ```
 
 ### Example Usage
@@ -514,8 +514,8 @@ S = spectrum.compute_spectrum()
 
 ### Documentation Support
 - **Main README:** `docs/README.md`
-- **Quick Reference:** `docs/MARINE_QUICK_REFERENCE.md`
-- **Integration Guide:** `tests/marine_engineering/integration/README.md`
+- **Quick Reference:** `docs/domains/marine-engineering/MARINE_QUICK_REFERENCE.md`
+- **Integration Guide:** `tests/marine_ops/marine_engineering/integration/README.md`
 
 ### Code Support
 - **API Docstrings:** Comprehensive inline documentation

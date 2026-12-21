@@ -1,11 +1,11 @@
 current_direction: 350.0
 current_speed: 0.75
 hs: 8.0
+period: 10.0
 stage_durations:
 - 10
 - 30
 time_step: 0.005
-tp: 10.0
 water_density: 1.024
 water_depth: 28.0
 wave_direction: 350.0

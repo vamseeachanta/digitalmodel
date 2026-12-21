@@ -72,6 +72,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
+
 __all__ = [
     "SEAWATER_EMW_PPG",
     "PressurePoint",
@@ -394,7 +396,7 @@ class DualGradientScreen:
             lo, hi = self.mud_weight_bounds(mode, d)
             max_lo = max(max_lo, lo)
             min_hi = min(min_hi, hi)
-        return (max_lo <= min_hi, max_lo)
+        return (within_limit(max_lo, min_hi), max_lo)
 
     def casing_design(self, mode: str, step_ft: float = 250.0) -> CasingDesign:
         """Greedy casing-seat count keeping EMW inside the window per section.

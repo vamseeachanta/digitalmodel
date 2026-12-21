@@ -9,17 +9,60 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
-import warnings
 from datetime import datetime
 from typing import Optional, Dict, List, Union
 
-warnings.filterwarnings('ignore')
+from .report_generator import configuration_label
 
 # Set style for better visualizations
 try:
     plt.style.use('seaborn-v0_8-darkgrid')
 except:
     plt.style.use('ggplot')
+
+
+# Lines within this percentage of the target tension count as converged. The
+# limit is inclusive, as in Mooring.get_tension_criteria and the force summary
+# of visualization.py, and as the report states it ("within 10%").
+CONVERGED_PERCENT = 10.0
+
+
+def _stat(df: pd.DataFrame, column: str, how: str) -> Optional[float]:
+    """``how`` of the column over every row; NaN when any row is missing.
+
+    None when the column is absent.
+    """
+    if column not in df.columns:
+        return None
+    values = pd.to_numeric(df[column], errors='coerce')
+    if values.empty or values.isna().any():
+        return np.nan
+    return float(getattr(values, how)())
+
+
+def _abs_max(df: pd.DataFrame, column: str) -> Optional[float]:
+    """Largest magnitude in the column: a slack line at -30 % is the deviation,
+    not the +2 % of a tight one."""
+    if column not in df.columns:
+        return None
+    values = pd.to_numeric(df[column], errors='coerce')
+    if values.empty or values.isna().any():
+        return np.nan
+    return float(values.abs().max())
+
+
+def _converged_lines(df: pd.DataFrame) -> Optional[float]:
+    """Number of lines with |tension difference| <= 10 %.
+
+    NaN when any line has no tension difference: such a line is neither
+    converged nor not converged, so the rate is not established.
+    """
+    if 'tension_diff_percent' not in df.columns:
+        return None
+    values = pd.to_numeric(df['tension_diff_percent'], errors='coerce')
+    if values.empty or values.isna().any():
+        return np.nan
+    return int((values.abs() <= CONVERGED_PERCENT).sum())
 
 
 class MooringComparativeAnalysis:
@@ -33,14 +76,17 @@ class MooringComparativeAnalysis:
     - Create detailed analysis reports
     """
     
-    def __init__(self, csv_directory: Union[str, Path]):
+    def __init__(self, csv_directory: Union[str, Path], pattern: str = "*.csv"):
         """
         Initialize the analysis with the directory containing CSV files.
         
         Args:
             csv_directory: Path to directory containing analysis CSV files
+            pattern: Glob pattern of the files to read (#4966: the command line
+                accepted ``--pattern`` and then read every ``*.csv``)
         """
         self.csv_dir = Path(csv_directory)
+        self.pattern = pattern
         self.pretension_files = []
         self.stiffness_analysis_files = []
         self.stiffness_summary_files = []
@@ -60,7 +106,7 @@ class MooringComparativeAnalysis:
         print("Loading CSV files...")
         
         # Find all relevant files
-        for csv_file in self.csv_dir.glob("*.csv"):
+        for csv_file in sorted(self.csv_dir.glob(self.pattern)):
             if "pretension_analysis" in csv_file.name:
                 self.pretension_files.append(csv_file)
             elif "mooring_stiffness_analysis" in csv_file.name and "summary" not in csv_file.name:
@@ -101,21 +147,24 @@ class MooringComparativeAnalysis:
             df = pd.read_csv(file)
             config_name = df['filename_stem'].iloc[0] if 'filename_stem' in df.columns else file.stem
             
-            # Calculate statistics
+            # Statistics over every line. A missing value in a column makes
+            # that statistic missing ("not evaluated" in the report) instead of
+            # a value over the remaining lines (#4966).
             stats = {
                 'configuration': config_name,
                 'file': file.name,
                 'num_lines': len(df),
-                'avg_target_tension': df['target_tension'].mean(),
-                'avg_current_tension': df['current_tension'].mean() if 'current_tension' in df.columns else None,
-                'max_tension': df['current_tension'].max() if 'current_tension' in df.columns else None,
-                'min_tension': df['current_tension'].min() if 'current_tension' in df.columns else None,
-                'avg_tension_diff_percent': df['tension_diff_percent'].mean() if 'tension_diff_percent' in df.columns else None,
-                'max_tension_diff_percent': df['tension_diff_percent'].max() if 'tension_diff_percent' in df.columns else None,
-                'converged_lines': len(df[df['tension_diff_percent'].abs() < 10]) if 'tension_diff_percent' in df.columns else None,
-                'total_force_x': df['end_Gx_force'].sum() if 'end_Gx_force' in df.columns else None,
-                'total_force_y': df['end_Gy_force'].sum() if 'end_Gy_force' in df.columns else None,
-                'total_force_z': df['end_Gz_force'].sum() if 'end_Gz_force' in df.columns else None,
+                'avg_target_tension': _stat(df, 'target_tension', 'mean'),
+                'avg_current_tension': _stat(df, 'current_tension', 'mean'),
+                'max_tension': _stat(df, 'current_tension', 'max'),
+                'min_tension': _stat(df, 'current_tension', 'min'),
+                'avg_tension_diff_percent': _stat(df, 'tension_diff_percent', 'mean'),
+                'max_tension_diff_percent': _stat(df, 'tension_diff_percent', 'max'),
+                'max_abs_tension_diff_percent': _abs_max(df, 'tension_diff_percent'),
+                'converged_lines': _converged_lines(df),
+                'total_force_x': _stat(df, 'end_Gx_force', 'sum'),
+                'total_force_y': _stat(df, 'end_Gy_force', 'sum'),
+                'total_force_z': _stat(df, 'end_Gz_force', 'sum'),
             }
             pretension_data.append(stats)
             
@@ -228,24 +277,23 @@ class MooringComparativeAnalysis:
         fender_data = []
         
         for file in self.fender_force_files:
-            try:
-                df = pd.read_csv(file)
-                if len(df) > 0:
-                    config_name = df['filename_stem'].iloc[0] if 'filename_stem' in df.columns else file.stem
-                    
-                    stats = {
-                        'configuration': config_name,
-                        'file': file.name,
-                        'num_fenders': len(df),
-                        'total_compression_force': df['current_fender_force'].sum() if 'current_fender_force' in df.columns else None,
-                        'max_fender_force': df['current_fender_force'].max() if 'current_fender_force' in df.columns else None,
-                        'avg_fender_force': df['current_fender_force'].mean() if 'current_fender_force' in df.columns else None,
-                        'max_compression': df['current_compression'].max() if 'current_compression' in df.columns else None,
-                    }
-                    fender_data.append(stats)
-            except Exception as e:
-                print(f"Error reading {file.name}: {e}")
-                
+            # A file that cannot be read stops the analysis: skipping it left
+            # the configuration out of the report without a trace (#4966).
+            df = pd.read_csv(file)
+            if len(df) > 0:
+                config_name = df['filename_stem'].iloc[0] if 'filename_stem' in df.columns else file.stem
+
+                stats = {
+                    'configuration': config_name,
+                    'file': file.name,
+                    'num_fenders': len(df),
+                    'total_compression_force': _stat(df, 'current_fender_force', 'sum'),
+                    'max_fender_force': _stat(df, 'current_fender_force', 'max'),
+                    'avg_fender_force': _stat(df, 'current_fender_force', 'mean'),
+                    'max_compression': _stat(df, 'current_compression', 'max'),
+                }
+                fender_data.append(stats)
+
         if fender_data:
             self.analysis_results['fender'] = pd.DataFrame(fender_data)
             return self.analysis_results['fender']
@@ -302,7 +350,7 @@ class MooringComparativeAnalysis:
         df = self.analysis_results['stiffness']
         
         # Extract configuration labels
-        df['config_label'] = df['configuration'].apply(lambda x: 'PB' if 'pb' in x.lower() else 'SB')
+        df['config_label'] = df['configuration'].apply(configuration_label)
         
         # Plot directional stiffness
         ax = axes[0, 0]
@@ -374,7 +422,7 @@ class MooringComparativeAnalysis:
             
         fig, axes = plt.subplots(2, 2, figsize=(15, 12))
         df = self.analysis_results['pretension']
-        df['config_label'] = df['configuration'].apply(lambda x: 'PB' if 'pb' in x.lower() else 'SB')
+        df['config_label'] = df['configuration'].apply(configuration_label)
         
         # Plot tension comparison
         ax = axes[0, 0]
@@ -457,7 +505,7 @@ class MooringComparativeAnalysis:
         ax = axes[0, 0]
         for config in group_stats['configuration'].unique():
             config_data = group_stats[group_stats['configuration'] == config]
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             ax.bar(config_data['line_group'], config_data['k_axial'], alpha=0.7, label=config_label)
         ax.set_xlabel('Line Group')
         ax.set_ylabel('Axial Stiffness (kN/m)')
@@ -469,7 +517,7 @@ class MooringComparativeAnalysis:
         ax = axes[0, 1]
         for config in group_stats['configuration'].unique():
             config_data = group_stats[group_stats['configuration'] == config]
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             ax.bar(config_data['line_group'], config_data['force_magnitude'], alpha=0.7, label=config_label)
         ax.set_xlabel('Line Group')
         ax.set_ylabel('Force Magnitude (kN)')
@@ -485,7 +533,7 @@ class MooringComparativeAnalysis:
         
         for i, config in enumerate(group_stats['configuration'].unique()):
             config_data = group_stats[group_stats['configuration'] == config]
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             offset = (i - 0.5) * width
             ax.bar(x + offset, config_data['k_x'].abs(), width, label=f'{config_label} - X', alpha=0.7)
         
@@ -501,7 +549,7 @@ class MooringComparativeAnalysis:
         ax = axes[1, 1]
         for i, config in enumerate(group_stats['configuration'].unique()):
             config_data = group_stats[group_stats['configuration'] == config]
-            config_label = 'PB' if 'pb' in config.lower() else 'SB'
+            config_label = configuration_label(config)
             offset = (i - 0.5) * width
             ax.bar(x + offset, config_data['k_y'], width, label=f'{config_label} - Y', alpha=0.7)
         

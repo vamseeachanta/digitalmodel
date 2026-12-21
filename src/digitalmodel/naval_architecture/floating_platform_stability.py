@@ -18,6 +18,9 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from digitalmodel.naval_architecture._checks import finite, positive
+from digitalmodel.common.limits import within_limit
+
 
 class PlatformType(Enum):
     FPSO = "fpso"
@@ -88,12 +91,12 @@ STABILITY_CRITERIA = {
 class StabilityResult:
     """Stability analysis result."""
     gm_m: float               # Metacentric height, m
-    kz_m: float               # KG, m
-    kb_m: float               # KB, m
-    bm_m: float               # BM, m
+    kz_m: Optional[float]     # KG, m, when known
+    kb_m: Optional[float]     # KB, m, when known
+    bm_m: Optional[float]     # BM, m, when known
     max_gz_m: float           # Maximum righting arm, m
     heel_at_max_gz: float     # Heel angle at max GZ, degrees
-    gz_at_30deg: float        # GZ at 30 degrees, m
+    gz_at_30deg: Optional[float]  # GZ at 30 degrees, m, if covered
     area_0_to_30: float       # Area under GZ, 0-30 deg, m-rad
     area_0_to_40: float       # Area under GZ, 0-40 deg, m-rad
     wind_criterion_ok: bool    # Wind heel passing
@@ -115,36 +118,47 @@ def compute_gm(
     kb_m: float,
     waterplane_area_m2: float,
     gamma_sw: float = 1.025,
+    *,
+    waterplane_inertia_m4: Optional[float] = None,
 ) -> float:
     """Compute metacentric height.
 
-    GM = KB + BM - KG
-
-    BM = I_wp / V_displaced where I_wp is waterplane moment of inertia.
+    GM = KB + BM - KG, with BM = I_wp / V.
 
     Args:
         displacement_t: displacement in tonnes
         kg_m: vertical center of gravity from keel
         kb_m: vertical center of buoyancy from keel
-        waterplane_area_m2: waterplane area
-        gamma_sw: specific weight of seawater, t/m³
+        waterplane_area_m2: waterplane area; checked, but not used in BM
+        gamma_sw: density of the water, t/m³
+        waterplane_inertia_m4: second moment of the waterplane area about the
+            heel axis, m⁴. For a rectangle of length L and breadth B it is
+            L B³ / 12. For a column-stabilised unit, sum I + A d² over the
+            columns.
 
     Returns:
         GM in meters.
-    """
-    volume = displacement_t / gamma_sw
-    # Approximate waterplane moment of inertia as 0.5 * L * B³ / 12
-    # For waterplane area = L * B, BM ≈ (L * B³) / (12 * L * B * T) = B² / (12 * T)
-    # Using waterplane area directly: BM = I_wp / V
-    # For rectangular WP: I_wp = (B³ * L) / 12 = B² * A_wp / 12
-    # BM = B² * A_wp / (12 * V)
-    # Since V = displacement / gamma, and A_wp is given:
-    # For ship-shaped, BM ≈ A_wp * B² / (12 * V)
-    # Without separate B, use BM ≈ displacement^(2/3) / (12 * gamma^(2/3))
-    # Simpler: BM = (waterplane_area_m2) / (displacement_t / gamma_sw) * characteristic_length
-    bm_term = (waterplane_area_m2 ** 1.5) / (12.0 * volume)
 
-    return kb_m + bm_term - kg_m
+    Raises:
+        ValueError: For a nonpositive or nonfinite displacement, area, density
+            or inertia, or when ``waterplane_inertia_m4`` is not given. The
+            area alone does not define BM.
+    """
+    positive(
+        displacement_t=displacement_t,
+        waterplane_area_m2=waterplane_area_m2,
+        gamma_sw=gamma_sw,
+    )
+    finite(kg_m=kg_m, kb_m=kb_m)
+    # NA-06: the previous term, area**1.5 / (12 V), has no unit of length.
+    if waterplane_inertia_m4 is None:
+        raise ValueError(
+            "waterplane_inertia_m4 is required: the waterplane area alone does "
+            "not define BM = I_wp / V"
+        )
+    positive(waterplane_inertia_m4=waterplane_inertia_m4)
+    volume_m3 = displacement_t / gamma_sw
+    return kb_m + waterplane_inertia_m4 / volume_m3 - kg_m
 
 
 def compute_gz_curve(
@@ -152,6 +166,7 @@ def compute_gz_curve(
     heel_angles_deg: Optional[list[float]] = None,
     kg_m: Optional[float] = None,
     kn_values: Optional[list[float]] = None,
+    kn_angles_deg: Optional[list[float]] = None,
 ) -> list[tuple[float, float]]:
     """Compute GZ curve from GM or cross curves.
 
@@ -159,31 +174,73 @@ def compute_gz_curve(
     GZ = KN - KG * sin(heel)  (cross curves method)
 
     Args:
-        gm_m: metacentric height
+        gm_m: metacentric height. Not used with ``kn_values``: GZ then comes
+            from KN and KG only (#5484).
         heel_angles_deg: list of heel angles
-        kg_m: optional KG for cross curve correction
+        kg_m: KG for the cross-curve method; required with ``kn_values``
         kn_values: optional KN values from cross curves
+        kn_angles_deg: heel angle of each KN value, increasing. The default is
+            5 degree steps from 0.
 
     Returns:
         List of (heel_deg, gz_m) pairs.
+
+    Raises:
+        ValueError: For nonfinite input, KN without KG, KG or KN angles
+            without KN values, KN values that do not match their angles, or
+            a heel angle outside the KN table.
     """
     if heel_angles_deg is None:
         heel_angles_deg = list(range(0, 91, 5))
-
-    results = []
+    finite(gm_m=gm_m)
     for heel in heel_angles_deg:
-        sin_h = math.sin(math.radians(heel))
-        if kn_values is not None and kg_m is not None and len(kn_values) > 0:
-            # Interpolate KN at this heel angle
-            idx = min(int(heel / 5), len(kn_values) - 1)
-            kn = kn_values[idx]
-            gz = kn - kg_m * sin_h
-        else:
-            gz = gm_m * sin_h
+        finite(heel_angles_deg=heel)
 
-        results.append((heel, gz))
+    if kn_values is None:
+        if kn_angles_deg is not None:
+            raise ValueError("kn_angles_deg needs kn_values")
+        if kg_m is not None:
+            raise ValueError(
+                "kg_m needs kn_values: GZ = GM sin(heel) does not use KG"
+            )
+        return [(heel, gm_m * math.sin(math.radians(heel))) for heel in heel_angles_deg]
 
-    return results
+    if kg_m is None:
+        raise ValueError("kg_m is required with kn_values (GZ = KN - KG sin(heel))")
+    finite(kg_m=kg_m)
+    if kn_angles_deg is None:
+        kn_angles_deg = [5.0 * i for i in range(len(kn_values))]
+    if not kn_values or len(kn_values) != len(kn_angles_deg):
+        raise ValueError("kn_values and kn_angles_deg need equal, nonzero lengths")
+    for angle, kn in zip(kn_angles_deg, kn_values):
+        finite(kn_angles_deg=angle, kn_values=kn)
+    if any(b <= a for a, b in zip(kn_angles_deg, kn_angles_deg[1:])):
+        raise ValueError("kn_angles_deg must be increasing")
+
+    return [
+        (
+            heel,
+            _interpolate_kn(heel, kn_angles_deg, kn_values)
+            - kg_m * math.sin(math.radians(heel)),
+        )
+        for heel in heel_angles_deg
+    ]
+
+
+def _interpolate_kn(heel: float, angles: list[float], values: list[float]) -> float:
+    """Linear KN at ``heel``; refuses to extrapolate."""
+    if not angles[0] <= heel <= angles[-1]:
+        raise ValueError(
+            f"heel angle {heel} deg is outside the KN table "
+            f"({angles[0]} to {angles[-1]} deg)"
+        )
+    for i, angle in enumerate(angles):
+        if heel == angle:
+            return values[i]
+        if heel < angle:
+            t = (heel - angles[i - 1]) / (angle - angles[i - 1])
+            return values[i - 1] + t * (values[i] - values[i - 1])
+    raise AssertionError("unreachable: heel is inside the table")
 
 
 def compute_area_under_gz(
@@ -191,17 +248,18 @@ def compute_area_under_gz(
     angle_start: float,
     angle_end: float,
 ) -> float:
-    """Integrate GZ curve area using trapezoidal rule (m-radians)."""
-    filtered = [(h, gz) for h, gz in gz_curve if angle_start <= h <= angle_end]
-    if len(filtered) < 2:
-        return 0.0
-
+    """Integrate the piecewise linear GZ curve over the covered interval (m-radians)."""
+    finite(angle_start=angle_start, angle_end=angle_end)
     area = 0.0
-    for i in range(1, len(filtered)):
-        h0, gz0 = filtered[i - 1]
-        h1, gz1 = filtered[i]
-        dh_rad = math.radians(h1 - h0)
-        area += 0.5 * (gz0 + gz1) * dh_rad
+    for (h0, gz0), (h1, gz1) in zip(gz_curve, gz_curve[1:]):
+        if h1 <= h0:
+            raise ValueError("gz_curve heel angles must be strictly increasing")
+        a, b = max(angle_start, h0), min(angle_end, h1)
+        if b > a:
+            slope = (gz1 - gz0) / (h1 - h0)
+            left = gz0 + slope * (a - h0)
+            right = gz1 - slope * (h1 - b)
+            area += 0.5 * (left + right) * math.radians(b - a)
 
     return area
 
@@ -228,6 +286,19 @@ def compute_wind_heel(
     Returns:
         WindHeelResult with heel angle and pass/fail.
     """
+    # NA-05: a negative load term or GM gives a negative heel that passes the
+    # 16 deg limit; inputs are checked for finiteness and sign first.
+    for name, value in (
+        ("wind_pressure_kpa", wind_pressure_kpa),
+        ("projected_area_m2", projected_area_m2),
+        ("heeling_arm_m", heeling_arm_m),
+    ):
+        if not math.isfinite(value) or value < 0.0:
+            raise ValueError(f"{name} must be finite and non-negative, got {value}")
+    for name, value in (("displacement_t", displacement_t), ("gm_m", gm_m)):
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive, got {value}")
+
     wind_load_n = wind_pressure_kpa * projected_area_m2 * 1e3  # convert kPa to N
     heeling_moment_nm = wind_load_n * heeling_arm_m
 
@@ -242,7 +313,9 @@ def compute_wind_heel(
     heel_deg = math.degrees(math.asin(sin_heel))
 
     # IMO criterion: steady wind heel <= 16 degrees (or 0.5 * angle of deck edge immersion)
-    passing = heel_deg <= 16.0
+    # A heeling moment above W*GM has no equilibrium (heel clamped to 90 deg),
+    # which fails this limit.
+    passing = within_limit(abs(heel_deg), 16.0)
 
     return WindHeelResult(
         heel_angle_deg=heel_deg,
@@ -258,7 +331,7 @@ def check_intact_stability(
     gz_curve: list[tuple[float, float]],
     wind_result: WindHeelResult,
 ) -> StabilityResult:
-    """Check intact stability against IMO IS Code.
+    """Screen intact stability against the selected thresholds.
 
     Args:
         platform_type: one of 'fpso', 'semisubmersible', 'spar', 'tlp', 'barge'
@@ -267,21 +340,31 @@ def check_intact_stability(
         wind_result: wind heel analysis result
 
     Returns:
-        StabilityResult with pass/fail for all criteria.
+        A pass requires data spanning 0 through 40 degrees. Areas on shorter
+        records cover only the supplied interval. GM alone cannot determine
+        the individual values of KG, KB and BM.
     """
     pt = PlatformType(platform_type.lower())
     criteria = STABILITY_CRITERIA[pt]
+    finite(
+        gm_m=gm_m,
+        heel_angle_deg=wind_result.heel_angle_deg,
+        wind_pressure_kpa=wind_result.wind_pressure_kpa,
+        heeling_arm_m=wind_result.heeling_arm_m,
+    )
+    for heel, gz in gz_curve:
+        finite(gz_curve_heel_deg=heel, gz_curve_gz_m=gz)
 
     # Extract GZ curve metrics
     max_gz = 0.0
     heel_at_max = 0.0
-    gz_at_30 = 0.0
+    gz_at_30 = None
 
     for heel, gz in gz_curve:
         if gz > max_gz:
             max_gz = gz
             heel_at_max = heel
-        if 28 <= heel <= 32:
+        if heel == 30:
             gz_at_30 = gz
 
     # Interpolate GZ at exactly 30 deg
@@ -296,17 +379,16 @@ def check_intact_stability(
     area_30 = compute_area_under_gz(gz_curve, 0, 30)
     area_40 = compute_area_under_gz(gz_curve, 0, 40)
 
-    # KG = KB + BM - GM; use simplified
-    kb_m = 0.0
-    gz_at_30_ok = gz_at_30 >= criteria.min_gz_at_30deg
-    area_30_ok = area_30 >= criteria.min_area_0_to_30
-    area_40_ok = area_40 >= criteria.min_area_0_to_40
-    max_gz_ok = max_gz >= criteria.max_gz_m
-    angle_max_ok = heel_at_max >= criteria.min_angle_max_gz
-    wind_ok = wind_result.passing
+    covers_range = len(gz_curve) >= 2 and gz_curve[0][0] <= 0 and gz_curve[-1][0] >= 40
+    gz_at_30_ok = gz_at_30 is not None and within_limit(criteria.min_gz_at_30deg, gz_at_30)
+    area_30_ok = within_limit(criteria.min_area_0_to_30, area_30)
+    area_40_ok = within_limit(criteria.min_area_0_to_40, area_40)
+    max_gz_ok = within_limit(criteria.max_gz_m, max_gz)
+    angle_max_ok = within_limit(criteria.min_angle_max_gz, heel_at_max)
+    wind_ok = wind_result.passing and within_limit(abs(wind_result.heel_angle_deg), 16.0)
 
     intact = (
-        gm_m >= criteria.min_gm_m
+        covers_range and within_limit(criteria.min_gm_m, gm_m)
         and gz_at_30_ok
         and area_30_ok
         and area_40_ok
@@ -317,9 +399,9 @@ def check_intact_stability(
 
     return StabilityResult(
         gm_m=gm_m,
-        kz_m=0.0,  # would need KG input
-        kb_m=kb_m,
-        bm_m=gm_m - kb_m + 0.0,  # simplified
+        kz_m=None,
+        kb_m=None,
+        bm_m=None,
         max_gz_m=max_gz,
         heel_at_max_gz=heel_at_max,
         gz_at_30deg=gz_at_30,

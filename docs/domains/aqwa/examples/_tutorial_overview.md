@@ -8,9 +8,9 @@ Summarizes the tutorials worked
 
 | Model | Description | Run Status | Notes |
 | --- | --- | --- | --- |
-| ./geoemtry/ship.iges | Ship geometry in IGES format | :heavy_check_mark: | n/a |
-| [ship_wo_wp_cut.scdoc](./geoemtry/ship_wo_wp_cut.scdoc) | ANSYS tutorial ship geometry without waterplane cut | :heavy_check_mark: | n/a |
-| [02_ship_with_pier.scdoc](./geoemtry/02_ship_with_pier.scdoc) | ANSYS tutorial ship geometry with pier | :heavy_check_mark: | n/a |
+| [01_ship.igs](01_geometry/01_ship.igs) | Ship geometry in IGES format | :heavy_check_mark: | n/a |
+| [01_ship_wo_wp_cut.scdoc](01_geometry/01_ship_wo_wp_cut.scdoc) | ANSYS tutorial ship geometry without waterplane cut | :heavy_check_mark: | n/a |
+| [02_ship_with_pier_rev1.scdoc](01_geometry/02_ship_with_pier_rev1.scdoc) | ANSYS tutorial ship geometry with pier | :heavy_check_mark: | n/a |
 
 ### Workbench
 

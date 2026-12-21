@@ -1,0 +1,36 @@
+atlas_id: fb9d20f321d5
+basename: span_rectification
+physics: utilization_threshold
+response: governing_utilisation
+axes:
+- name: actual_span_length_m
+  scale: linear
+  grid:
+  - 8.0
+  - 10.5
+  - 13.0
+  - 15.5
+  - 18.0
+- name: current_velocity_ms
+  scale: linear
+  grid:
+  - 0.4
+  - 0.6
+  - 0.8
+  - 1.0
+  - 1.2
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.0063870699970945445
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: span_rectification
+  code_version: 6640a211d
+  standards:
+  - id: DNV-RP-F105
+    edition: 2006-02
+  response_kwargs: {}
+  workflow_id: span-rectification
+  content_fingerprint: fb9d20f321d52d5c23ad0a1710238bd0113d039ef3642ac51aee4dcd4ddf9330
+  input_template_sha256: 4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770

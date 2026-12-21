@@ -55,13 +55,26 @@ Two sub-cases (the overset recipe from the v2312 `floatingBody` tutorial):
 uv run python -c "
 from digitalmodel.solvers.openfoam.validation import WaveExcitedBodyConfig, build_wave_excited_body_case
 build_wave_excited_body_case(WaveExcitedBodyConfig(nx=375, nz=49, write_interval=0.25,
-                                                   name='wave_excited_body'), '.')"
+                                                   name='wave_excited_body',
+                                                   accept_absorption_outside_shallow_water=True), '.')"
 cd wave_excited_body/body && blockMesh && topoSet && subsetMesh -overwrite c0 -patch floatingObject
 cd ../background && blockMesh && mergeMeshes . ../body -overwrite && topoSet && setFields
 # serial (slow) or parallel — keep the overset region inside one x-slab:
 decomposePar && mpirun -np 10 overInterDyMFoam -parallel && reconstructPar -newTimes
 cd ../.. && uv run python wave_excited_body/analyze_wave_excited_body.py wave_excited_body ./results 375 49 50 42
 ```
+
+**Outlet absorber range (#2043).** The outlet `shallowWaterAbsorption` is a
+shallow-water model, valid for `kh < pi/10` (Higuera 2018, arXiv:1810.03492v2,
+section 3, Table 1). This case (T = 3 s, d = 0.4 m) has kh = 0.436, outside that
+range. The builder refuses it unless `accept_absorption_outside_shallow_water=True`
+is set; it then warns and records `kh`, the limit, the regime and the
+acknowledgement in `provenance.json`. `analyze_excited_heave` reports the same
+status beside its gates. Outlet reflection is not qualified for this case: the
+upstream gauge split measures the incident amplitude, but the absorber's
+reflection outside its range has not been established by a separate run. The
+RAO sweep (T <= 3 s) and the still-water decay case are also outside the range
+and need the same acknowledgement to rebuild.
 
 Or drive it through the runner (`OpenFOAMRunConfig(run_solver=False)` mesh-prep on
 `body/`, then `OpenFOAMRunConfig(merge_meshes_source="../body", run_topo_set=True,
@@ -137,7 +150,9 @@ Per-period drivers (module `digitalmodel.solvers.openfoam.validation.wave_excite
 Run one sweep point (parallel overset, 10× 2 m x-slabs keep the component in one slab):
 
 ```
-# build via build_sweep_config, then the #1302 mesh+solve sequence per period;
+# build via build_sweep_config (then replace(cfg,
+# accept_absorption_outside_shallow_water=True), see #2043), then the #1302
+# mesh+solve sequence per period;
 # see the module + analyze_rao_sweep_point.py. The long multi-solve regression is
 # opt-in: DIGITALMODEL_RUN_LONG_CFD=1 on a solver host.
 ```

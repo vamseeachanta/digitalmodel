@@ -1,0 +1,282 @@
+# Register of code values for digitalmodel.wave_loads (issue #5003, wave phase).
+#
+# Same form as current_loads/data/current_basis_register.yml. Every entry names
+# its document, edition and clause. clause_status is one of:
+#   confirmed  - value and clause read from the named document and checked;
+#   to verify  - value entered from working knowledge of the document; the
+#                exact clause number (and, where noted, the value) is to be
+#                checked against the edition a project uses before design use.
+#
+# State (19 Dec 2026): the documents could not be retrieved in the session that
+# built this file, so no entry is confirmed. A value of null means the module
+# holds no value and the caller supplies it (MissingCodeValue otherwise).
+#
+# Entries under "module.*" are rules this module adopts to approximate a chart
+# or to fill a gap; they cite the chart they approximate and stay "to verify"
+# until the chart is read.
+
+documents:
+  dnv-rp-c205:
+    title: DNV-RP-C205 Environmental conditions and environmental loads
+    edition: "October 2010 (later editions renumber Sections 3 and 6)"
+  api-rp-2a-wsd:
+    title: API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design
+    edition: "21st edition with Errata and Supplements"
+  iso-19901-1:
+    title: ISO 19901-1 Metocean design and operating considerations
+    edition: "edition to be recorded when confirmed"
+  iso-19902:
+    title: ISO 19902 Fixed steel offshore structures
+    edition: "edition to be recorded when confirmed"
+  fenton-1988:
+    title: "Fenton, J.D. (1988) The numerical solution of steady water wave problems, Computers and Geosciences 14(3)"
+    edition: "journal paper"
+  module:
+    title: digitalmodel.wave_loads module rule
+    edition: "this repository"
+
+values:
+  # ------------------------------------------------------------ design wave
+  dnv.design_wave.hmax_over_hs:
+    value: 1.86
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.5.11 Maximum wave height in a stationary sea state, Hmax about 1.86 Hs for about 1000 waves"
+    clause_status: to verify
+    meaning: "ratio of the design (maximum) wave height to Hs; the reference case uses 18.6 / 10"
+  dnv.design_wave.thmax_over_tp:
+    value: 0.9
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.5.11 / 3.6 period of the maximum wave, T_Hmax about 0.9 Tp (range given in the document)"
+    clause_status: to verify
+    meaning: "period of the maximum wave over the spectral peak period; the reference case uses 12.6 / 14"
+  # ----------------------------------------------------------- wave theory
+  dnv.theory.ursell_limit:
+    value: 30.0
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.2.2 Applicability of wave theories, Ursell number U_R = H lambda^2 / d^3; Stokes theory for U_R < 30, cnoidal / stream function above"
+    clause_status: to verify
+    meaning: "Ursell number above which Stokes expansions are not used (shallow-water range)"
+  dnv.theory.chart:
+    value: "ranges of validity in H/(g T^2) and d/(g T^2): linear, Stokes 5th, cnoidal, stream function, breaking"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.2.2, Figure 3-3 Ranges of validity for various wave theories (figure number to verify)"
+    clause_status: to verify
+    meaning: "wave-theory selection chart"
+  api2a.theory.chart:
+    value: "regions of applicability of stream function, Stokes V and linear theory in H/(g T_app^2) and d/(g T_app^2)"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(3) Two-dimensional wave kinematics, Figure 2.3.1-3"
+    clause_status: to verify
+    meaning: "wave-theory selection chart, entered with the apparent period"
+  module.chart.linear_steepness:
+    value: 0.001
+    unit: "-"
+    document: module
+    clause: "approximates the linear-theory boundary of DNV-RP-C205 Fig. 3-3 / API RP 2A-WSD Fig. 2.3.1-3: H/(g T^2) below this value is linear"
+    clause_status: to verify
+    meaning: "steepness H/(g T^2) below which linear (Airy) theory is selected"
+  module.chart.stokes5_relative_height:
+    value: 0.5
+    unit: "-"
+    document: module
+    clause: "approximates the Stokes V / stream function boundary of the charts: H/H_b above this value selects stream function"
+    clause_status: to verify
+    meaning: "relative height H/H_b above which stream function is selected over Stokes 5th"
+  module.chart.breaking_miche:
+    value: 0.142
+    unit: "-"
+    document: module
+    clause: "Miche breaking limit H_b = 0.142 L tanh(k d), and H_b <= 0.78 d; both charts draw a breaking limit of this form"
+    clause_status: to verify
+    meaning: "breaking limit used by the selection rule"
+  module.chart.breaking_depth_ratio:
+    value: 0.78
+    unit: "-"
+    document: module
+    clause: "depth-limited breaking H/d = 0.78 (McCowan), as drawn on the charts"
+    clause_status: to verify
+    meaning: "depth-limited breaking ratio"
+  fenton.stream_function:
+    value: "Fourier stream-function solution; Eulerian mean current criterion c_E = c - u_bar"
+    unit: "-"
+    document: fenton-1988
+    clause: "Sections 2-3 (Fourier approximation method)"
+    clause_status: to verify
+    meaning: "numerical method used for the Stokes 5th and stream-function regions"
+  # ---------------------------------------------------- kinematics factors
+  api2a.kinematics_factor:
+    value: {tropical: [0.85, 0.95], extratropical: [0.95, 1.0]}
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(3) Wave kinematics factor applied to horizontal velocities and accelerations from 2D regular wave theory"
+    clause_status: to verify
+    meaning: "wave kinematics factor ranges (directional spreading and irregularity)"
+  iso19901.kinematics_factor:
+    value: {tropical: [0.85, 0.95], extratropical: [0.95, 1.0]}
+    unit: "-"
+    document: iso-19901-1
+    clause: "Clause 8 / Annex A wave kinematics factor (clause to verify); ISO 19902 Clause 9 applies it"
+    clause_status: to verify
+    meaning: "wave kinematics factor ranges"
+  dnv.kinematics_factor:
+    value: 1.0
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.2 regular design wave kinematics, long-crested; spreading reduction for short-crested sea in Sec. 3.5 (clause to verify)"
+    clause_status: to verify
+    meaning: "factor on regular-wave kinematics for a long-crested design wave"
+  # --------------------------------------------------------- coefficients
+  dnv.cd.steady_smooth:
+    value: 0.65
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2 C_DS(Delta) for Delta < 1e-4"
+    clause_status: to verify
+    meaning: "steady-flow drag coefficient, smooth"
+  dnv.cd.steady_rough:
+    value: 1.05
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2 C_DS(Delta) for Delta > 1e-2"
+    clause_status: to verify
+    meaning: "steady-flow drag coefficient, rough"
+  dnv.cd.wake_amplification:
+    value: "C_D = C_DS psi(KC); psi = C_pi + 0.10 (KC - 12) for 2 <= KC < 12; C_pi - 1.0 for 0.75 <= KC < 2; C_pi - 1.0 - 2.0 (KC - 0.75) for KC < 0.75; C_pi = 1.50 - 0.024 (12/C_DS - 10)"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2 wake amplification factor psi(KC)"
+    clause_status: to verify
+    meaning: "KC dependence of the drag coefficient below KC = 12"
+  dnv.cd.wake_amplification_high_kc:
+    value: null
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.2, Figure for psi(KC) at KC >= 12 (curve not transcribed)"
+    clause_status: to verify
+    meaning: "psi for KC >= 12 is read from a figure; not held, so the caller supplies it"
+  dnv.cm.kc:
+    value: "C_M = 2.0 for KC < 3; C_M = max(2.0 - 0.044 (KC - 3), 1.6 - (C_DS - 0.65)) for KC > 3"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.7.3 Added mass / inertia coefficient of a circular cylinder as a function of KC"
+    clause_status: to verify
+    meaning: "inertia coefficient by KC and roughness"
+  api2a.cd.smooth:
+    value: 0.65
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) unshielded circular members, smooth"
+    clause_status: to verify
+    meaning: "drag coefficient, smooth"
+  api2a.cd.rough:
+    value: 1.05
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) unshielded circular members, rough"
+    clause_status: to verify
+    meaning: "drag coefficient, rough"
+  api2a.cm.smooth:
+    value: 1.6
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) unshielded circular members, smooth"
+    clause_status: to verify
+    meaning: "inertia coefficient, smooth"
+  api2a.cm.rough:
+    value: 1.2
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) unshielded circular members, rough"
+    clause_status: to verify
+    meaning: "inertia coefficient, rough"
+  api2a.coeff.kc_adjustment:
+    value: null
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Commentary C2.3.1b(7) Cd and Cm dependence on KC (figures not transcribed)"
+    clause_status: to verify
+    meaning: "KC adjustment of Cd and Cm at low KC; not held. The storm design coefficients are used unadjusted"
+  iso19902.cd_cm:
+    value: {cd_smooth: 0.65, cd_rough: 1.05, cm_smooth: 1.6, cm_rough: 1.2}
+    unit: "-"
+    document: iso-19902
+    clause: "Clause 9.5.2 hydrodynamic coefficients for circular members (sub-clause to verify)"
+    clause_status: to verify
+    meaning: "drag and inertia coefficients"
+  # ------------------------------------------------- wave plus current rule
+  api2a.current.doppler:
+    value: "apparent period T_app from L/T = L/T_app + V_I, L = g T_app^2 / (2 pi) tanh(2 pi d / L); V_I = (2k / sinh 2kd) integral U_c(z) cosh 2k(z+d) dz"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(1) apparent wave period and Figure 2.3.1-2; effective in-line current V_I (commentary C2.3.1b(1))"
+    clause_status: to verify
+    meaning: "Doppler shift of the wave by the current"
+  api2a.current.stretching:
+    value: "current profile stretched to the instantaneous wave surface; linear stretching acceptable"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(4) current stretching (sub-clause to verify)"
+    clause_status: to verify
+    meaning: "current profile stretching under the wave"
+  api2a.current.blockage:
+    value: {isolated_member: 1.0, three_leg: 0.90, four_leg_end_on: 0.80, four_leg_diagonal: 0.85, four_leg_broadside: 0.80}
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(4) current blockage factors for jacket structures (table to verify); an isolated member takes 1.0"
+    clause_status: to verify
+    meaning: "current blockage factor on the in-line current"
+  api2a.current.combination:
+    value: "Morison drag on the vector sum of wave particle velocity (times kinematics factor) and the stretched, blocked current"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(6)-(7) combined wave and current kinematics in Morison's equation"
+    clause_status: to verify
+    meaning: "wave plus current combination"
+  api2a.acceleration:
+    value: "local acceleration du/dt"
+    unit: "-"
+    document: api-rp-2a-wsd
+    clause: "Sec. 2.3.1b(7) Morison equation, local acceleration of the water"
+    clause_status: to verify
+    meaning: "acceleration used in the inertia term"
+  iso19902.current.rule:
+    value: "as API RP 2A-WSD: apparent period, kinematics factor, current blockage, stretched current added vectorially"
+    unit: "-"
+    document: iso-19902
+    clause: "Clause 9.5 actions from waves and currents (sub-clauses to verify)"
+    clause_status: to verify
+    meaning: "wave plus current rule"
+  dnv.current.combination:
+    value: "current velocity added vectorially to wave particle velocity in the Morison drag term; Doppler shift of the wave period by the current; current profile stretched to the wave surface"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 3.3 wave-current interaction and Sec. 6.2 Morison load formula with current (clauses to verify)"
+    clause_status: to verify
+    meaning: "wave plus current rule"
+  dnv.current.profile:
+    value: "tidal current, power law exponent 1/7"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 4.1.4 current profile (see current_loads register)"
+    clause_status: to verify
+    meaning: "current profile used in the DNV rows"
+  dnv.acceleration:
+    value: "local acceleration du/dt of the undisturbed flow"
+    unit: "-"
+    document: dnv-rp-c205
+    clause: "Sec. 6.2 Morison load formula (total or local acceleration: to verify)"
+    clause_status: to verify
+    meaning: "acceleration used in the inertia term"
+  # ------------------------------------------------------------- fluid
+  fluid.seawater_density:
+    value: 1025.0
+    unit: kg/m3
+    document: dnv-rp-c205
+    clause: "Appendix, density of sea water (table to verify)"
+    clause_status: to verify
+    meaning: "sea water density"

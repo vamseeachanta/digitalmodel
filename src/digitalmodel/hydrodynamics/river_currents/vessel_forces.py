@@ -28,12 +28,14 @@ thrust are not predicted. Yaw capacity must be supplied for a nonzero moment.
 """
 
 import math
+import warnings
 from collections.abc import Callable
 
 from digitalmodel.hydrodynamics.models import VesselProperties
 from digitalmodel.hydrodynamics.ocimf_loading import OCIMFLoading
+from digitalmodel.common.limits import within_limit
 
-from .bank_effects import _positive
+from .bank_effects import _positive, declared_profile_depth
 
 
 def shallow_drag_factor(water_depth: float, draft: float) -> float:
@@ -47,17 +49,37 @@ def shallow_drag_factor(water_depth: float, draft: float) -> float:
 def current_load(vessel: VesselProperties, profile: Callable[[float], float],
                  water_depth: float, *, direction_deg: float = 0,
                  water_density: float = 1000, vessel_speed: float = 0,
-                 n_slices: int = 1000) -> dict[str, float]:
+                 n_slices: int = 1000,
+                 profile_depth: float | None = None) -> dict[str, float]:
     """Integrate a scalar bed-referenced signed profile over draft; return N and N·m.
 
     Density defaults to the synthetic freshwater assumption of 1000 kg/m³.
     Direction is relative to the bow, positive towards the positive sway axis.
     Vessel speed (m/s) is subtracted from the signed profile before integration.
     The slot correction is always applied; it is not a channel blockage model.
+    ``profile_depth`` is the flow depth of ``profile``; when given, or when it
+    can be read from a ``functools.partial`` ``total_depth`` keyword, it must
+    equal ``water_depth`` (PS-16). When neither holds, the depths cannot be
+    compared and a ``UserWarning`` says so: a profile built for a deeper section
+    understates the load. A profile that does not vary with depth can pass
+    ``profile_depth=water_depth``.
     """
     _positive(length=vessel.length_overall, beam=vessel.beam, draft=vessel.draft,
               water_density=water_density)
     factor = shallow_drag_factor(water_depth, vessel.draft)
+    declared = profile_depth if profile_depth is not None else declared_profile_depth(profile)
+    if declared is None:
+        warnings.warn(
+            "current_load: the profile does not declare its flow depth, so it is "
+            f"not checked against water_depth {water_depth} m; pass profile_depth",
+            UserWarning, stacklevel=2,
+        )
+    elif not math.isclose(declared, water_depth,
+                                                 rel_tol=1e-9, abs_tol=0.0):
+        raise ValueError(
+            f"profile depth {declared} m differs from water_depth {water_depth} m; "
+            "the draft heights and the slot factor would use different depths"
+        )
     if not isinstance(n_slices, int) or isinstance(n_slices, bool) or n_slices < 1:
         raise ValueError("n_slices must be a positive integer")
     if not math.isfinite(direction_deg) or not math.isfinite(vessel_speed):
@@ -104,7 +126,7 @@ def towing_assessment(loads: dict[str, float], available_pull_N: float, *,
         raise ValueError("yaw capacity must be finite and nonnegative")
     required = math.hypot(loads['Fx_surge_N'], loads['Fy_sway_N']) * reserve_factor / efficiency
     moment = abs(loads['Mz_yaw_Nm'])
-    yaw_ok = moment == 0 if yaw_capacity_Nm is None else moment <= yaw_capacity_Nm
+    yaw_ok = moment == 0 if yaw_capacity_Nm is None else within_limit(moment, yaw_capacity_Nm)
     return {'required_bollard_pull_N': required, 'available_bollard_pull_N': available_pull_N,
             'required_yaw_capacity_Nm': moment, 'yaw_ok': yaw_ok,
-            'go': required <= available_pull_N and yaw_ok}
+            'go': within_limit(required, available_pull_N) and yaw_ok}

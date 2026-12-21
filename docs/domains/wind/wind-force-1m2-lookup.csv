@@ -1,0 +1,33 @@
+code,setting,stated_period,K_min,K_max,F_min_kN_at_30_m_s,F_max_kN_at_30_m_s,models,basis
+"EN 1991-1-4, category II",onshore,3 s,1.17681,1.17681,0.648715,0.648715,Durst curve,peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category II",onshore,1 min,1.74797,1.74797,0.96357,0.96357,Durst curve,peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category II",onshore,10 min,2.4003,2.4003,1.32316,1.32316,Durst curve,peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category II",onshore,1 h,2.72248,2.72248,1.50076,1.50076,Durst curve,peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category 0",offshore,3 s,1.82089,2.10671,1.00377,1.16132,"Froya, DNV; Froya, API",peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category 0",offshore,1 min,2.35871,2.55784,1.30024,1.41001,"Froya, DNV; Froya, API",peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category 0",offshore,10 min,3.04544,3.04544,1.6788,1.6788,"Froya, DNV; Froya, API",peak velocity pressure qp(10 m); cs cd = 1
+"EN 1991-1-4, category 0",offshore,1 h,3.56526,3.94983,1.96535,2.17734,"Froya, DNV; Froya, API",peak velocity pressure qp(10 m); cs cd = 1
+"ASCE 7-02, exposure C",onshore,3 s,0.851488,0.851488,0.469383,0.469383,Durst curve,q = 0.613 Kz V^2 with G = 0.85 (rigid)
+"ASCE 7-02, exposure C",onshore,1 min,1.26476,1.26476,0.697198,0.697198,Durst curve,q = 0.613 Kz V^2 with G = 0.85 (rigid)
+"ASCE 7-02, exposure C",onshore,10 min,1.73675,1.73675,0.957384,0.957384,Durst curve,q = 0.613 Kz V^2 with G = 0.85 (rigid)
+"ASCE 7-02, exposure C",onshore,1 h,1.96987,1.96987,1.08589,1.08589,Durst curve,q = 0.613 Kz V^2 with G = 0.85 (rigid)
+UFC 4-159-03 (mooring),both,3 s,0.759832,0.856278,0.418857,0.472023,"Durst curve; Froya, DNV; Froya, API",30 s mean at 10 m
+UFC 4-159-03 (mooring),both,1 min,1.0475,1.12862,0.577434,0.62215,"Durst curve; Froya, DNV; Froya, API",30 s mean at 10 m
+UFC 4-159-03 (mooring),both,10 min,1.25635,1.5498,0.692561,0.854329,"Durst curve; Froya, DNV; Froya, API",30 s mean at 10 m
+UFC 4-159-03 (mooring),both,1 h,1.48125,1.87346,0.816537,1.03274,"Durst curve; Froya, DNV; Froya, API",30 s mean at 10 m
+"API RP 2A-WSD, member",offshore,3 s,0.995755,0.995755,0.54891,0.54891,"Froya, DNV; Froya, API",2.3.2.b.3: 3 s
+"API RP 2A-WSD, member",offshore,1 min,1.22398,1.33077,0.674721,0.733586,"Froya, DNV; Froya, API",2.3.2.b.3: 3 s
+"API RP 2A-WSD, member",offshore,10 min,1.47484,1.77664,0.813005,0.979374,"Froya, DNV; Froya, API",2.3.2.b.3: 3 s
+"API RP 2A-WSD, member",offshore,1 h,1.74663,2.39048,0.962827,1.31775,"Froya, DNV; Froya, API",2.3.2.b.3: 3 s
+"API RP 2A-WSD, global, with waves, dynamic",offshore,3 s,0.756791,0.815282,0.417181,0.449424,"Froya, DNV; Froya, API",2.3.2.b.3: 60 s
+"API RP 2A-WSD, global, with waves, dynamic",offshore,1 min,0.995755,0.995755,0.54891,0.54891,"Froya, DNV; Froya, API",2.3.2.b.3: 60 s
+"API RP 2A-WSD, global, with waves, dynamic",offshore,10 min,1.19244,1.30754,0.65733,0.72078,"Froya, DNV; Froya, API",2.3.2.b.3: 60 s
+"API RP 2A-WSD, global, with waves, dynamic",offshore,1 h,1.40379,1.72784,0.773841,0.95247,"Froya, DNV; Froya, API",2.3.2.b.3: 60 s
+"API RP 2A-WSD, global, with waves, static",offshore,3 s,0.483139,0.597785,0.26633,0.329529,"Froya, DNV; Froya, API",2.3.2.b.3: 3600 s
+"API RP 2A-WSD, global, with waves, static",offshore,1 min,0.616314,0.721882,0.339743,0.397938,"Froya, DNV; Froya, API",2.3.2.b.3: 3600 s
+"API RP 2A-WSD, global, with waves, static",offshore,10 min,0.782474,0.854963,0.431339,0.471298,"Froya, DNV; Froya, API",2.3.2.b.3: 3600 s
+"API RP 2A-WSD, global, with waves, static",offshore,1 h,0.995755,0.995755,0.54891,0.54891,"Froya, DNV; Froya, API",2.3.2.b.3: 3600 s
+"DNV-RP-C205, member",offshore,3 s,1.00082,1.00082,0.5517,0.5517,"Froya, DNV; Froya, API",API member period; the DNV period was not read
+"DNV-RP-C205, member",offshore,1 min,1.2302,1.33753,0.67815,0.737315,"Froya, DNV; Froya, API",API member period; the DNV period was not read
+"DNV-RP-C205, member",offshore,10 min,1.48234,1.78567,0.817138,0.984352,"Froya, DNV; Froya, API",API member period; the DNV period was not read
+"DNV-RP-C205, member",offshore,1 h,1.7555,2.40263,0.967721,1.32445,"Froya, DNV; Froya, API",API member period; the DNV period was not read

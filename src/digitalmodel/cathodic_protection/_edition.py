@@ -28,7 +28,7 @@ Edition = Literal["2005", "2010", "2017", "2021"]
 DEFAULT_EDITION: Edition = "2021"
 STANDARD_BY_EDITION: dict[Edition, str] = {
     "2005": "DNV-RP-B401 (2005, with 2008 amendments)",
-    "2010": "DNV-RP-B401 (October 2010)",
+    "2010": "DNV-RP-B401 (October 2010, amended April 2011)",
     "2017": "DNVGL-RP-B401 (June 2017)",
     "2021": "DNV-RP-B401 (May 2021)",
 }

@@ -15,6 +15,7 @@ geotechnical:
       description: API RP 2GEO alpha-method axial capacity for an open-ended steel pile in clay
     pile:
       diameter_m: 1.8
+      wall_thickness_m: 0.045  # open-ended: plugged and unplugged tip compared
       embedded_length_m: 40.0
       Nc: 9.0
     soil:

@@ -4,13 +4,16 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.citations.registry import get_dnv_f103_reference
+from digitalmodel.cathodic_protection.b401_tables import AnodeEnvironment, AnodeMaterial
 from digitalmodel.cathodic_protection.f103_tables import (
+    anode_capacity as f103_anode_capacity,
     protection_potential as _f103_protection_potential,
 )
 
 from digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_DNV_RP_B401_2021 import (
     _b401_offshore_platform,
 )
+from digitalmodel.common.limits import within_limit
 
 
 class CathodicProtection:
@@ -59,7 +62,7 @@ class CathodicProtection:
         current_densities = self._abs_current_densities(inputs, breakdown_factors)
         current_demand = self._abs_current_demand(inputs, current_densities)
         anode_requirements = self._abs_anode_mass_requirements(
-            inputs, current_demand, anode_current_capacity
+            inputs, current_demand, anode_current_capacity, design_life
         )
         anode_performance = self._abs_anode_performance_checks(
             inputs, current_demand, anode_requirements
@@ -113,13 +116,12 @@ class CathodicProtection:
         # Calculate total current demand
         current_demand = self._dnv_current_demand(inputs, pipeline_geometry, current_densities, coating_breakdown)
 
-        # Get anode current capacity
-        anode_current_capacity = self.get_anode_current_capacity(cfg)
-
-        # Calculate anode requirements (mass, count)
+        # Calculate anode requirements (mass, count); the capacity reported
+        # is the one used for sizing (#4276 item 28).
         anode_requirements = self._dnv_anode_requirements(
             inputs, current_demand
         )
+        anode_current_capacity = anode_requirements["anode_capacity_Ah_kg"]
 
         # Calculate anode spacing along pipeline
         anode_spacing = self._dnv_anode_spacing(
@@ -143,7 +145,13 @@ class CathodicProtection:
             "design_life_years": round(design_life, 3),
             "pipeline_geometry_m": pipeline_geometry,
             "coating_breakdown_factors": coating_breakdown,
+            # The densities are in A/m2 (#4276 item 27); the mA/m2 key is a
+            # deprecated alias for the same dict.
+            "current_densities_A_m2": current_densities,
             "current_densities_mA_m2": current_densities,
+            "deprecated_keys": {
+                "current_densities_mA_m2": "alias of current_densities_A_m2; values are A/m2",
+            },
             "current_demand_A": current_demand,
             "anode_current_capacity_Ah_kg": anode_current_capacity,
             "anode_requirements": anode_requirements,
@@ -253,6 +261,17 @@ class CathodicProtection:
         "bare": (1.0, 0.0),         # No linepipe coating — bare steel
     }
 
+    @staticmethod
+    def _table_key(token, table, field):
+        """Match ``token`` to a table key, ignoring padding and case; reject unknowns."""
+        normalised = str(token).strip().casefold()
+        for key in table:
+            if key.casefold() == normalised:
+                return key
+        raise ValueError(
+            f"{field} {token!r} is not tabulated; expected one of {sorted(table)}"
+        )
+
     def _dnv_coating_breakdown(self, inputs, design_life):
         """
         Calculate time-dependent coating breakdown factors for buried pipelines.
@@ -283,12 +302,12 @@ class CathodicProtection:
             a = float(pipeline["coating_breakdown_a"])
             b = float(pipeline["coating_breakdown_b"])
         else:
-            # Look up constants from F103-2010 Annex 1 Table A.1
-            defaults = self._F103_2010_TABLE_A1.get(coating_type)
-            if defaults is None:
-                # Fall back to FBE if coating type not recognised
-                defaults = self._F103_2010_TABLE_A1["FBE"]
-            a, b = defaults
+            # Look up constants from F103-2010 Annex 1 Table A.1. An
+            # unrecognised token gives no basis for another row (#4276 item 26).
+            coating_type = self._table_key(
+                coating_type, self._F103_2010_TABLE_A1, "pipeline.coating_type"
+            )
+            a, b = self._F103_2010_TABLE_A1[coating_type]
 
         t_f = design_life  # design life in years
 
@@ -373,8 +392,12 @@ class CathodicProtection:
         else:
             temp_band = ">120"
 
-        # Resolve burial condition key; treat unrecognised values as "non_buried"
-        condition_key = burial_condition if burial_condition in self._F103_2010_TABLE_5_1 else "non_buried"
+        # Resolve burial condition key; an unrecognised value selects no row
+        # (#4276 item 26).
+        condition_key = self._table_key(
+            burial_condition, self._F103_2010_TABLE_5_1, "pipeline.burial_condition"
+        )
+        burial_condition = condition_key
         i_cm = self._F103_2010_TABLE_5_1[condition_key][temp_band]
 
         return {
@@ -453,6 +476,44 @@ class CathodicProtection:
             "outer_surface_area_m2": round(outer_area, 3),
         }
 
+    _F103_2010_ANODE_MATERIALS = {
+        "aluminium": "Al-based", "aluminum": "Al-based", "al": "Al-based",
+        "zinc": "Zn-based", "zn": "Zn-based",
+    }
+
+    def _f103_2010_anode_capacity(self, inputs):
+        """One design capacity for sizing and reporting (#4276 item 28).
+
+        ``anode.anode_capacity_Ah_kg`` is a project input; otherwise F103
+        (2010) defers to DNV-RP-B401 (2010) Table 10-6 (ambient
+        temperature), seawater for non-buried and sediments for buried lines.
+        F103 (2010) Table 5-1 is a current-density table, not a capacity table.
+        """
+        anodes = inputs.get("anode", {})
+        if anodes.get("anode_capacity_Ah_kg") is not None:
+            value = float(anodes["anode_capacity_Ah_kg"])
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError("anode.anode_capacity_Ah_kg must be finite and positive")
+            return value, "inputs.anode.anode_capacity_Ah_kg"
+        material = str(anodes.get("material", "aluminium")).strip().casefold()
+        alloy = self._F103_2010_ANODE_MATERIALS.get(material)
+        if alloy is None:
+            raise ValueError(
+                f"anode.material {anodes.get('material')!r} is not tabulated in DNV-RP-B401 "
+                "(2010) Table 10-6; supply anode.anode_capacity_Ah_kg with its basis"
+            )
+        burial = self._table_key(
+            inputs.get("pipeline", {}).get("burial_condition", "buried"),
+            self._F103_2010_TABLE_5_1, "pipeline.burial_condition",
+        )
+        environment = AnodeEnvironment.SEDIMENT if burial == "buried" else AnodeEnvironment.SEAWATER
+        cited = f103_anode_capacity(AnodeMaterial(alloy), environment, "2010")
+        source = (
+            f"{cited.citation.code_id} {cited.citation.revision} {cited.citation.section} "
+            f"({alloy}, {environment.value}), via DNV-RP-F103 2010"
+        )
+        return float(cited.value), source
+
     def _dnv_anode_requirements(self, inputs, current_demand):
         """
         Calculate anode mass and count requirements for cathodic protection system.
@@ -478,14 +539,7 @@ class CathodicProtection:
         individual_mass_kg = anodes.get("individual_anode_mass_kg", 300.0)
         contingency_factor = anodes.get("contingency_factor", 1.10)  # 10% spares
 
-        # DNV RP-F103 Table 5-1: Anode electrochemical capacities by material
-        # These values represent theoretical capacity in Ampere-hours per kilogram
-        capacities_Ah_kg = {
-            "aluminium": 2000.0,  # Al-Zn-In alloy (typical offshore grade)
-            "zinc": 780.0,        # Zinc anodes
-            "magnesium": 1100.0   # Magnesium anodes
-        }
-        capacity = capacities_Ah_kg.get(anode_material, capacities_Ah_kg["aluminium"])
+        capacity, capacity_source = self._f103_2010_anode_capacity(inputs)
 
         # Extract total charge requirement from current demand calculations
         total_charge_Ah = current_demand["total_charge_Ah"]
@@ -513,6 +567,7 @@ class CathodicProtection:
             "individual_anode_mass_kg": round(individual_mass_kg, 3),
             "anode_material": anode_material,
             "anode_capacity_Ah_kg": round(capacity, 3),
+            "anode_capacity_source": capacity_source,
             "utilization_factor": round(utilization_factor, 6),
             "contingency_factor": round(contingency_factor, 6),
         }
@@ -565,7 +620,9 @@ class CathodicProtection:
         max_spacing_m = anode.get("max_spacing_m", 50.0)  # Maximum 50m typical
 
         # Validate spacing falls within DNV acceptable range
-        spacing_valid = min_spacing_m <= spacing_m <= max_spacing_m
+        spacing_valid = within_limit(min_spacing_m, spacing_m) and within_limit(
+            spacing_m, max_spacing_m
+        )
 
         return {
             "spacing_m": round(spacing_m, 3),
@@ -575,6 +632,37 @@ class CathodicProtection:
             "max_spacing_m": round(max_spacing_m, 3),
             "spacing_valid": spacing_valid,
         }
+
+    @staticmethod
+    def _coating_bulk_resistivity(coating, pipeline):
+        """Coating bulk resistivity (ohm-m) and the basis it came from (#4276 item 30)."""
+        import math
+
+        def positive(name, value):
+            value = float(value)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and > 0, got {value}")
+            return value
+
+        if "resistivity_ohm_m" in coating:
+            if "resistance_ohm_m2" in coating:
+                raise ValueError(
+                    "give coating.resistivity_ohm_m (ohm-m) or coating.resistance_ohm_m2 "
+                    "(ohm-m^2), not both")
+            return positive("coating.resistivity_ohm_m", coating["resistivity_ohm_m"]), (
+                "coating.resistivity_ohm_m")
+        if "resistance_ohm_m2" in coating:
+            resistance = positive("coating.resistance_ohm_m2", coating["resistance_ohm_m2"])
+            thickness = coating.get("thickness_m", pipeline.get("coating_thickness_m"))
+            if thickness is None or not float(thickness) > 0:
+                raise ValueError(
+                    "coating.resistance_ohm_m2 is an area-specific resistance (ohm-m^2); "
+                    "give the coating thickness (coating.thickness_m or "
+                    "pipeline.coating_thickness_m) to convert it, or give "
+                    "coating.resistivity_ohm_m")
+            thickness = positive("coating thickness", thickness)
+            return resistance / thickness, "coating.resistance_ohm_m2 / coating thickness"
+        return 1.0, "default 1.0 ohm-m (no coating resistance given)"
 
     def _dnv_attenuation(self, inputs, geometry, current_densities, coating_breakdown, anode_spacing):
         """
@@ -610,16 +698,25 @@ class CathodicProtection:
         # Calculate inner diameter
         inner_diameter_m = outer_diameter_m - (2.0 * wall_thickness_m)
 
-        # Extract coating resistivity from configuration
-        # NOTE: Parameter is named "resistance_ohm_m2" for historical reasons, but is actually
-        # coating RESISTIVITY in Ω·m, not resistance in Ω·m². The formula requires resistivity.
-        # Typical values: 0.05-1.0 Ω·m produce attenuation lengths of 100-500m
-        # Bug fix: Changed from wrong default of 50000 (way too high) to 1.0 (good quality coating)
+        # Coating input with an explicit dimension (#4276 item 30). The formula
+        # needs bulk resistivity in ohm-m:
+        # - ``coating.resistivity_ohm_m``: bulk resistivity, used as given;
+        # - ``coating.resistance_ohm_m2``: area-specific resistance in ohm-m^2,
+        #   converted with the coating thickness, rho = R / t. The thickness
+        #   is required (``coating.thickness_m`` or ``pipeline.coating_thickness_m``).
+        # With neither, the former default of 1.0 ohm-m bulk resistivity is
+        # kept and reported as the basis.
         coating = inputs.get("coating", {})
-        coating_resistivity_ohm_m = coating.get("resistance_ohm_m2", 1.0)  # Despite name, this is resistivity in Ω·m
+        coating_resistivity_ohm_m, coating_resistivity_basis = self._coating_bulk_resistivity(
+            coating, inputs.get("pipeline", {}))
 
-        # Steel resistivity (carbon steel typical value)
-        steel_resistivity_ohm_m = 1.7e-7  # ohm-m for carbon steel
+        # Steel resistivity: the supplied pipeline value, the same one that
+        # sets the longitudinal resistance (was fixed at 1.7e-7 ohm-m).
+        steel_resistivity_ohm_m = float(
+            inputs.get("pipeline", {}).get("resistivity_ohm_m", 0.2e-6))
+        if not math.isfinite(steel_resistivity_ohm_m) or steel_resistivity_ohm_m <= 0:
+            raise ValueError(
+                f"pipeline.resistivity_ohm_m must be finite and > 0, got {steel_resistivity_ohm_m}")
 
         # DNV RP-F103 2010 attenuation length formula:
         # La = sqrt((D × t × ρ_coating) / (4 × ρ_steel × ln(D/d)))
@@ -684,34 +781,45 @@ class CathodicProtection:
         # - CBFf = coating breakdown final fraction (bare steel area fraction)
         # - P = polarization resistance (ohm-m²)
 
-        # Convert coating breakdown factor to fraction (e.g., 1.48 → 0.48)
-        coating_breakdown_final_fraction = coating_breakdown["final_factor"] - 1.0
-
-        numerator_enhanced = (
-            math.pi
-            * outer_diameter_m
-            * longitudinal_resistance_ohm_per_m
-            * coating_breakdown_final_fraction
-            * polarization_resistance_ohm_m2
+        # Withdrawn (#4276 item 29). The expression subtracted 1 from
+        # final_factor, which is already a bare-area fraction (< 1), so it
+        # always collapsed to 0, and its remaining terms have units of ohm m,
+        # not 1/m. No value is reported until a dimensionally consistent
+        # model and an independent nonzero benchmark are selected.
+        attenuation_factor_enhanced_per_m = None
+        attenuation_factor_enhanced_status = (
+            "WITHDRAWN: dimensionally inconsistent and collapsed to zero for "
+            "F103 (2010) bare-fraction breakdown factors (issue #4276 item 29)"
         )
-
-        if numerator_enhanced > 0:
-            attenuation_factor_enhanced_per_m = math.sqrt(numerator_enhanced / 8.0)
-        else:
-            attenuation_factor_enhanced_per_m = 0.0
 
         # Extract anode spacing for potential distribution analysis
         spacing_m = anode_spacing["spacing_m"]
         positions_m = anode_spacing["positions_m"]
         anode_count = anode_spacing["anode_count"]
 
-        # Calculate potential decay at midpoint between anodes (worst case)
-        # Midpoint distance from nearest anode
+        # Calculate potential decay at midpoint between anodes
         midpoint_distance_m = spacing_m / 2.0
+
+        # Governing distance to the nearest anode (#4276 item 31): the larger
+        # of both terminal gaps and half the widest inter-anode gap. A single
+        # anode at 0 m governs at the far end of the line.
+        # Without a pipeline length the line is taken to end at the outer anodes.
+        pipeline_length_m = geometry.get("length_m")
+        if positions_m:
+            ordered = sorted(positions_m)
+            end_m = ordered[-1] if pipeline_length_m is None else pipeline_length_m
+            gaps = [b - a for a, b in zip(ordered, ordered[1:])]
+            governing_distance_m = max(
+                ordered[0], end_m - ordered[-1], max(gaps, default=0.0) / 2.0
+            )
+        elif pipeline_length_m is not None:
+            governing_distance_m = pipeline_length_m
+        else:
+            governing_distance_m = midpoint_distance_m
 
         # Exponential decay factor: e^(-distance/La)
         if attenuation_length_m > 0:
-            decay_exponent = -midpoint_distance_m / attenuation_length_m
+            decay_exponent = -governing_distance_m / attenuation_length_m
             potential_decay_factor = math.exp(decay_exponent)
         else:
             potential_decay_factor = 0.0
@@ -726,7 +834,7 @@ class CathodicProtection:
         )
 
         # Potential along the line: E(x) = Ecorr + (Ea - Ecorr) * exp(-x / La).
-        # Midpoint between anodes is the worst case.
+        # Evaluated at the governing distance (the worst case, #4276 item 31).
         midpoint_potential_V = free_corrosion_potential_V + (
             anode_potential_V - free_corrosion_potential_V
         ) * potential_decay_factor
@@ -760,14 +868,18 @@ class CathodicProtection:
         )
         protection_adequate = (
             protection_reach_m > 0
-            and potential_decay_factor >= protection_threshold
-            and midpoint_potential_V <= design_protective_potential_V
+            and within_limit(protection_threshold, potential_decay_factor)
+            and within_limit(midpoint_potential_V, design_protective_potential_V)
         )
 
         return {
             "attenuation_length_m": round(attenuation_length_m, 3),
+            "coating_resistivity_ohm_m": coating_resistivity_ohm_m,
+            "coating_resistivity_basis": coating_resistivity_basis,
+            "steel_resistivity_ohm_m": steel_resistivity_ohm_m,
             "potential_decay_factor": round(potential_decay_factor, 6),
             "midpoint_distance_m": round(midpoint_distance_m, 3),
+            "governing_distance_m": round(governing_distance_m, 3),
             "protection_reach_m": round(protection_reach_m, 3),
             "protection_reach_potential_m": (
                 None
@@ -788,7 +900,8 @@ class CathodicProtection:
             "positions_analyzed": len(positions_m),
             "anode_count": anode_count,
             "polarization_resistance_ohm_m2": round(polarization_resistance_ohm_m2, 6),
-            "attenuation_factor_enhanced_per_m": round(attenuation_factor_enhanced_per_m, 10),
+            "attenuation_factor_enhanced_per_m": attenuation_factor_enhanced_per_m,
+            "attenuation_factor_enhanced_status": attenuation_factor_enhanced_status,
             "free_corrosion_potential_V": round(free_corrosion_potential_V, 3),
             "anode_potential_V": round(anode_potential_V, 3),
         }
@@ -1139,8 +1252,10 @@ class CathodicProtection:
         icf = current_densities["final_coated"] * coated_area / 1000.0
 
         initial_uncoated = current_densities["initial_uncoated"] * uncoated_area / 1000.0
-        disbond_icm = current_densities["mean_uncoated_disbonding"] * uncoated_area / 1000.0
-        disbond_icf = current_densities["final_uncoated_disbonding"] * uncoated_area / 1000.0
+        # Disbondment exposes steel under the coating, so it applies to the
+        # originally coated area only (#4276 item 36).
+        disbond_icm = current_densities["mean_uncoated_disbonding"] * coated_area / 1000.0
+        disbond_icf = current_densities["final_uncoated_disbonding"] * coated_area / 1000.0
 
         return {
             "coated": {
@@ -1155,10 +1270,12 @@ class CathodicProtection:
                 "mean": round(disbond_icm, 6),
                 "final": round(disbond_icf, 6),
             },
+            # Permanently bare steel draws A_bare * i_bare in every phase
+            # (#4276 item 36); coating deterioration cannot remove it.
             "totals": {
                 "initial": round(ici + initial_uncoated, 6),
-                "mean": round(icm + disbond_icm, 6),
-                "final": round(icf + disbond_icf, 6),
+                "mean": round(icm + initial_uncoated + disbond_icm, 6),
+                "final": round(icf + initial_uncoated + disbond_icf, 6),
             },
             "areas_m2": {
                 "total": round(total_area, 3),
@@ -1167,9 +1284,13 @@ class CathodicProtection:
             },
         }
 
-    def _abs_anode_mass_requirements(self, inputs, current_demand, anode_current_capacity):
-        design_data = inputs.get("design_data", {})
-        design_life = design_data.get("design_life", 25.0)
+    def _abs_anode_mass_requirements(
+        self, inputs, current_demand, anode_current_capacity, design_life=None
+    ):
+        # One resolved design life for coating and mass (#4276 item 37).
+        if design_life is None:
+            design_data = inputs.get("design_data", {})
+            design_life = design_data.get("design_life", inputs.get("design_life", 25.0))
         anode_cfg = inputs.get("anode", {})
 
         utilisation = anode_cfg.get("anode_Utilisation_factor", 0.85)
@@ -1181,14 +1302,21 @@ class CathodicProtection:
         total_mass = (
             mean_current * design_life * 8760.0 / (anode_current_capacity * utilisation)
         )
+        # The installed count is a whole number; the mass ratio is kept as
+        # an intermediate quantity (#4276 item 38).
+        anode_count_raw = None
         anode_count = None
         if net_weight:
-            anode_count = total_mass / net_weight
+            anode_count_raw = total_mass / net_weight
+            anode_count = math.ceil(round(anode_count_raw, 9))
 
         return {
             "mean_current_A": round(mean_current, 6),
             "total_mass_kg": round(total_mass, 6),
-            "anode_count": round(anode_count, 6) if anode_count is not None else None,
+            "anode_count_raw": (
+                round(anode_count_raw, 6) if anode_count_raw is not None else None
+            ),
+            "anode_count": anode_count,
         }
 
     def _abs_anode_performance_checks(self, inputs, current_demand, anode_requirements):
@@ -1208,19 +1336,25 @@ class CathodicProtection:
         protection_potential = anode_cfg.get("protection_potential", 0.8)
         anode_potential = anode_cfg.get("closed_circuit_anode_potential", -1.09)
         structure_potential = -abs(protection_potential)
-        delta_e = abs(anode_potential - structure_potential)
+        # Signed driving voltage: positive drives protective current from the
+        # anode (#4276 item 18). A nonpositive value gives no protective output.
+        delta_e = structure_potential - anode_potential
 
         anode_count = anode_requirements.get("anode_count", None)
         if anode_count is None:
             return {"status": "missing_anode_count"}
 
-        initial_output = delta_e / resistance_initial if resistance_initial else None
-        final_output = delta_e / resistance_final if resistance_final else None
+        if delta_e <= 0:
+            initial_output = 0.0 if resistance_initial else None
+            final_output = 0.0 if resistance_final else None
+        else:
+            initial_output = delta_e / resistance_initial if resistance_initial else None
+            final_output = delta_e / resistance_final if resistance_final else None
 
         initial_total = initial_output * anode_count if initial_output is not None else None
         final_total = final_output * anode_count if final_output is not None else None
 
-        return {
+        result = {
             "driving_voltage_V": round(delta_e, 6),
             "resistance_ohm": {
                 "initial": round(resistance_initial, 6) if resistance_initial is not None else None,
@@ -1234,11 +1368,15 @@ class CathodicProtection:
             },
             "checks": {
                 "initial_meets_demand": initial_total is not None
-                and initial_total >= current_demand["totals"]["initial"],
+                and within_limit(current_demand["totals"]["initial"], initial_total),
                 "final_meets_demand": final_total is not None
-                and final_total >= current_demand["totals"]["final"],
+                and within_limit(current_demand["totals"]["final"], final_total),
             },
         }
+        if delta_e <= 0:
+            result["checks"] = {"initial_meets_demand": False, "final_meets_demand": False}
+            result["status"] = "nonpositive_driving_voltage"
+        return result
 
     def _abs_anode_resistance(self, inputs, resistivity, stage="initial"):
         anode_cfg = inputs.get("anode", {})
@@ -1264,9 +1402,10 @@ class CathodicProtection:
                     math.log((4 * length) / radius) - 1
                 )
             else:
+                # Short stand-off: ln[(2L/r)(1 + sqrt(1 + (r/2L)^2))] + r/2L - sqrt(1 + (r/2L)^2)
                 term = radius / (2 * length)
                 resistance = (resistivity / (2 * math.pi * length)) * (
-                    math.log(term * (1 + (1 + term**2) ** 0.5)) + term - (1 + term**2) ** 0.5
+                    math.log((1 + (1 + term**2) ** 0.5) / term) + term - (1 + term**2) ** 0.5
                 )
             if offset is not None and 0.15 <= offset < 0.3:
                 resistance *= 1.3
@@ -1275,7 +1414,7 @@ class CathodicProtection:
         if anode_type == "short_flush":
             if exposed_area is None:
                 return None
-            return 0.315 * resistivity / exposed_area
+            return 0.315 * resistivity / math.sqrt(exposed_area)
 
         if length is None or width is None:
             return None
@@ -1364,14 +1503,19 @@ class CathodicProtection:
         Based on ABS Guidelines for Cathodic Protection of Ships (Dec 2017)
 
         Two anode types:
-        1. Slender stand-off anodes: R_a = (ρ/2πL)[ln(4L/r) - 1]
-        2. Flush-mounted anodes: R_a = ρ/(2S)
+        1. Slender stand-off anodes: R_a = (ρ/2πL)[ln(4L/r) - 1], applied
+           for every L/r. No L >= 4r check is made: for L < 4r the result
+           is below the DNV-RP-B401 Table 10-7 short slender stand-off form
+           (by up to 17.5 % in the 2026-12-20 duplicate-engine audit cases).
+        2. Flush-mounted anodes given only their exposed area:
+           R_a = 0.315 ρ / sqrt(A), the area-based short-flush form
+           (ABS GN Ships, Dec 2017, 2/6.3; #4276 item 39)
 
         Where:
         - ρ = seawater resistivity (ohm-cm)
         - L = anode length (cm)
         - r = anode equivalent radius (cm)
-        - S = anode surface area (cm²)
+        - A = anode exposed surface area (cm²)
 
         Returns:
             float: anode resistance in ohms
@@ -1408,8 +1552,11 @@ class CathodicProtection:
                     "For flush-mounted anodes, 'surface_area_cm2' is required"
                 )
 
-            # R_a = ρ/(2S)
-            R_a = resistivity / (2 * surface_area_cm2)
+            if surface_area_cm2 <= 0:
+                raise ValueError("'surface_area_cm2' must be positive")
+            # R_a = 0.315 ρ / sqrt(A): ohm-cm / cm = ohm. The former
+            # ρ / (2 A) had units of ohm/cm (#4276 item 39).
+            R_a = 0.315 * resistivity / math.sqrt(surface_area_cm2)
 
         else:
             raise ValueError(
@@ -1741,6 +1888,37 @@ class CathodicProtection:
 
         return cfg
 
+    @staticmethod
+    def _phase_demand_A(cfg, phase):
+        """Required current for ``phase`` from get_required_current_density, or None."""
+        required = cfg.get("results", {}).get("current_demand", {}).get("required", {})
+        value = required.get(f"{phase}_current_A")
+        return None if value is None else float(value)
+
+    @staticmethod
+    def _potential_verdict(cfg, min_potential, max_potential):
+        """PASS/FAIL from a supplied measured potential, else NOT_EVALUATED (#4276 item 41).
+
+        Current margin alone does not establish electrode potential.
+        """
+        protection = cfg["inputs"].get("protection", {})
+        measured = protection.get("measured_potential_V")
+        if measured is None or not math.isfinite(float(measured)):
+            return "NOT_EVALUATED", None
+        measured = float(measured)
+        upper, lower = max(min_potential, max_potential), min(min_potential, max_potential)
+        return (
+            "PASS" if (within_limit(lower, measured) and within_limit(measured, upper)) else "FAIL"
+        ), measured
+
+    @staticmethod
+    def _overall(current_check, potential_check):
+        if "FAIL" in (current_check, potential_check):
+            return "FAIL"
+        if "NOT_EVALUATED" in (current_check, potential_check):
+            return "NOT_EVALUATED"
+        return "PASS"
+
     def anode_initial_check(self, cfg):
         """
         Verify anode performance at start of design life (initial condition).
@@ -1771,12 +1949,23 @@ class CathodicProtection:
         # Calculate total current capacity
         total_current_capacity = anodes_required * max_current_output
 
-        # Check if initial current can be delivered
-        current_margin = total_current_capacity - mean_current
-        current_check = "PASS" if current_margin > 0 else "FAIL"
-
-        # Calculate anode utilization at initial condition
-        initial_utilization = (mean_current / total_current_capacity) * 100 if total_current_capacity > 0 else 0
+        # Compare with the initial-phase demand (#4276 item 40); without it
+        # the check is not evaluated.
+        initial_current = self._phase_demand_A(cfg, "initial")
+        if initial_current is None:
+            current_margin = None
+            current_check = "NOT_EVALUATED"
+            initial_utilization = None
+        else:
+            current_margin = total_current_capacity - initial_current
+            # Output equal to the demand meets it, as in the B401 count checks above.
+            current_check = (
+                "PASS" if within_limit(initial_current, total_current_capacity) else "FAIL"
+            )
+            initial_utilization = (
+                (initial_current / total_current_capacity) * 100
+                if total_current_capacity > 0 else None
+            )
 
         # Protection potential check (simplified - assumes steel in seawater)
         # Typical range: -0.80V to -1.10V vs Ag/AgCl reference electrode
@@ -1784,11 +1973,10 @@ class CathodicProtection:
         min_potential = protection.get("min_potential_V", -0.80)
         max_potential = protection.get("max_potential_V", -1.10)
 
-        # Assume anode can achieve target potential (detailed calculation would need circuit analysis)
-        potential_check = "PASS"  # Simplified - would require full electrochemical analysis
-
-        # Overall initial check
-        overall_check = "PASS" if current_check == "PASS" and potential_check == "PASS" else "FAIL"
+        potential_check, measured_potential = self._potential_verdict(
+            cfg, min_potential, max_potential
+        )
+        overall_check = self._overall(current_check, potential_check)
 
         # Store results
         if "anode_checks" not in cfg["results"]:
@@ -1796,10 +1984,14 @@ class CathodicProtection:
 
         cfg["results"]["anode_checks"]["initial"] = {
             "mean_current_required_A": mean_current,
+            "initial_current_required_A": initial_current,
             "total_current_capacity_A": round(total_current_capacity, 3),
-            "current_margin_A": round(current_margin, 3),
-            "current_utilization_percent": round(initial_utilization, 2),
+            "current_margin_A": None if current_margin is None else round(current_margin, 3),
+            "current_utilization_percent": (
+                None if initial_utilization is None else round(initial_utilization, 2)
+            ),
             "current_check": current_check,
+            "measured_potential_V": measured_potential,
             "potential_check": potential_check,
             "overall_check": overall_check,
             "protection_potential_range_V": f"{min_potential} to {max_potential}"
@@ -1852,14 +2044,20 @@ class CathodicProtection:
         final_current_capacity = max_current_output * (1 - utilization_factor)
         total_final_current = final_current_capacity * anodes_required
 
-        # Check if final current can still meet requirements
-        # Note: Current demand typically increases over time due to coating breakdown
-        # For conservative check, use mean current (real analysis would use final current demand)
-        current_margin = total_final_current - mean_current
-        current_check = "PASS" if current_margin > 0 else "FAIL"
-
-        # Calculate final utilization percentage
-        final_utilization = (mean_current / total_final_current) * 100 if total_final_current > 0 else 100
+        # Compare with the final-phase demand (#4276 item 40); the mean is
+        # lower than the final demand whenever coating breaks down.
+        final_current = self._phase_demand_A(cfg, "final")
+        if final_current is None:
+            current_margin = None
+            current_check = "NOT_EVALUATED"
+            final_utilization = None
+        else:
+            current_margin = total_final_current - final_current
+            # Output equal to the demand meets it, as in the B401 count checks above.
+            current_check = "PASS" if within_limit(final_current, total_final_current) else "FAIL"
+            final_utilization = (
+                (final_current / total_final_current) * 100 if total_final_current > 0 else None
+            )
 
         # Protection potential check
         # At end of life, higher anode resistance may affect potential delivery
@@ -1868,12 +2066,10 @@ class CathodicProtection:
         min_potential = protection.get("min_potential_V", -0.80)
         max_potential = protection.get("max_potential_V", -1.10)
 
-        # Simplified potential check
-        # FAIL if current margin is negative (cannot deliver required current)
-        potential_check = "PASS" if current_margin > 0 else "FAIL"
-
-        # Overall final check
-        overall_check = "PASS" if current_check == "PASS" and potential_check == "PASS" else "FAIL"
+        potential_check, measured_potential = self._potential_verdict(
+            cfg, min_potential, max_potential
+        )
+        overall_check = self._overall(current_check, potential_check)
 
         # Calculate mass consumption efficiency
         mass_consumed = (single_anode_weight - remaining_mass_per_anode) * anodes_required
@@ -1891,9 +2087,13 @@ class CathodicProtection:
             "final_current_capacity_per_anode_A": round(final_current_capacity, 3),
             "total_final_current_capacity_A": round(total_final_current, 3),
             "mean_current_required_A": mean_current,
-            "final_current_margin_A": round(current_margin, 3),
-            "final_utilization_percent": round(final_utilization, 2),
+            "final_current_required_A": final_current,
+            "final_current_margin_A": None if current_margin is None else round(current_margin, 3),
+            "final_utilization_percent": (
+                None if final_utilization is None else round(final_utilization, 2)
+            ),
             "current_check": current_check,
+            "measured_potential_V": measured_potential,
             "potential_check": potential_check,
             "overall_check": overall_check,
             "protection_potential_range_V": f"{min_potential} to {max_potential}",

@@ -40,6 +40,10 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
+from digitalmodel.common.validate import non_negative, positive
+from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # S-N curve data
@@ -74,6 +78,31 @@ _DNV_SN_CURVES: dict[str, dict] = {
     "W3": {"log_a1": 10.970, "m1": 3.0, "log_a2": 13.617, "m2": 5.0,
             "N_transition": 1e7, "threshold_mpa": 21.05},
 }
+
+
+def _thickness_exponent(config: "FatigueConfig") -> float:
+    """Return k: the configured value, else the tabulated DNV class value.
+
+    DNV-RP-C203 (October 2011) section 2.4.1 and Tables 2-1 to 2-3 give k by
+    class for welded details other than tubular joints, with a 25 mm
+    reference thickness (#4265 item 5).
+    """
+    if config.thickness_exponent is not None:
+        return config.thickness_exponent
+    if config.actual_thickness_mm <= config.reference_thickness_mm:
+        return 0.0  # no correction applies at or below the reference
+    name = config.sn_curve.name.upper()
+    if name not in _c203.BILINEAR:
+        raise ValueError(
+            f"thickness_exponent must be given for curve {config.sn_curve.name!r}; "
+            "only tabulated DNV classes have a default"
+        )
+    if config.reference_thickness_mm != _c203.T_REF_WELDED_MM:
+        raise ValueError(
+            "The tabulated DNV class exponent applies with a 25 mm reference "
+            "thickness; give thickness_exponent for another reference"
+        )
+    return _c203.BILINEAR[name].k
 
 
 # ---------------------------------------------------------------------------
@@ -136,7 +165,9 @@ class FatigueConfig:
     thickness_correction: bool = True
     reference_thickness_mm: float = 25.0
     actual_thickness_mm: float = 25.0
-    thickness_exponent: float = 0.2  # k in DNV
+    # None selects k for the DNV class from DNV-RP-C203 (October 2011)
+    # Tables 2-1 to 2-3 (shared table module); give k for any other curve.
+    thickness_exponent: float | None = None
     scf: float = 1.0  # stress concentration factor
 
 
@@ -241,12 +272,16 @@ class FatiguePostprocessor:
         FatigueResult
             Fatigue damage result.
         """
+        positive("design_fatigue_factor", config.design_fatigue_factor)
+        positive("scf", config.scf)
         total_damage = 0.0
         damage_per_case: dict[str, float] = {}
         max_damage_case = ""
         max_damage = 0.0
 
         for lc in config.load_cases:
+            non_negative(f"stress_range_mpa of {lc.load_case_id}", lc.stress_range_mpa)
+            non_negative(f"num_cycles of {lc.load_case_id}", lc.num_cycles)
             # Apply SCF
             S = lc.stress_range_mpa * config.scf
 
@@ -256,7 +291,7 @@ class FatiguePostprocessor:
                     S,
                     config.actual_thickness_mm,
                     config.reference_thickness_mm,
-                    config.thickness_exponent,
+                    _thickness_exponent(config),
                 )
 
             # Calculate allowable cycles
@@ -406,6 +441,6 @@ class FatiguePostprocessor:
                 "allowable_damage": r.allowable_damage,
                 "utilization": r.utilization,
                 "critical_case": r.critical_load_case,
-                "status": "PASS" if r.utilization <= 1.0 else "FAIL",
+                "status": "PASS" if within_limit(r.utilization, 1.0) else "FAIL",
             })
         return pd.DataFrame(records)

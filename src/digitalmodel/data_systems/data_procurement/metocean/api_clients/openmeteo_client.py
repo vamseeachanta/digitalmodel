@@ -12,7 +12,8 @@ Data Coverage:
 - Spatial: Global ocean, 0.05° × 0.05° grid
 - Parameters: Waves (Hs, direction, period), Wind (10m, 80m, 120m), Current
 
-API: https://api.open-meteo.com/v1/marine
+API: https://marine-api.open-meteo.com/v1/marine for waves and currents, and
+https://api.open-meteo.com/v1/forecast for wind, which the marine service does not have.
 Authentication: None (public FREE API)
 Rate Limit: None (unlimited, fair use)
 
@@ -22,10 +23,13 @@ Critical: JSON streaming with date-based queries - NO file storage!
 import logging
 from math import isfinite
 from typing import Dict, Any, Iterator
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from ...common.base_client import BaseAPIClient
 
 logger = logging.getLogger(__name__)
+
+MARINE_URL = "https://marine-api.open-meteo.com/v1"
+FORECAST_URL = "https://api.open-meteo.com/v1"
 
 
 class OpenMeteoClient(BaseAPIClient):
@@ -65,13 +69,22 @@ class OpenMeteoClient(BaseAPIClient):
         auth_config = {'method': 'none'}
 
         super().__init__(
-            base_url="https://api.open-meteo.com/v1",
+            base_url=MARINE_URL,
             auth_config=auth_config,
             rate_limit=None,  # Unlimited (fair use)
             **kwargs
         )
 
         logger.info("Initialized OpenMeteoClient (Marine Forecast)")
+
+    def get(self, endpoint: str, params: Dict[str, Any] = None, stream: bool = False):
+        """Send a "forecast" request to the weather host, all others to the marine host."""
+        if endpoint != "forecast":
+            return super().get(endpoint, params=params, stream=stream)
+        response = self.session.get(f"{FORECAST_URL}/forecast", params=params,
+                                    timeout=self.timeout, stream=stream)
+        response.raise_for_status()
+        return response
 
     def query_by_date(self, start_date: datetime, end_date: datetime,
                       location: Dict[str, float],
@@ -102,48 +115,61 @@ class OpenMeteoClient(BaseAPIClient):
         """
         parameters = parameters or ["wave_height", "wind_speed_10m"]
 
-        # Map parameter names to Open-Meteo variable names
-        variables = [self._VARIABLE_MAP.get(p, p) for p in parameters]
+        # The request is in UTC days; a time without a zone is taken as UTC.
+        start_date, end_date = (
+            d if d.tzinfo is None else d.astimezone(timezone.utc).replace(tzinfo=None)
+            for d in (start_date, end_date))
 
         # Check date range (max 16 days)
-        max_forecast_date = datetime.now() + timedelta(days=16)
+        max_forecast_date = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=16)
         if end_date > max_forecast_date:
             logger.warning(f"Open-Meteo supports max 16-day forecast, truncating end_date")
             end_date = max_forecast_date
 
         logger.info(f"Querying Open-Meteo for {location} from {start_date} to {end_date}")
 
-        # Build query parameters
         params = {
             "latitude": location['lat'],
             "longitude": location['lon'],
-            "hourly": ",".join(variables),
             "start_date": start_date.strftime("%Y-%m-%d"),
             "end_date": end_date.strftime("%Y-%m-%d"),
-            "timezone": "UTC"
+            "timezone": "UTC",
+            # Applies to wind and to ocean currents; the default is km/h.
+            "wind_speed_unit": "ms",
         }
+        wind = [p for p in parameters if self._variable(p).startswith("wind_speed")]
+        marine = [p for p in parameters if p not in wind]
+        # Read and check every response before delivering any record.
+        parts = [self._read_hourly(endpoint, params, names)
+                 for endpoint, names in (("marine", marine), ("forecast", wind)) if names]
+        data, timestamps, requested_arrays = parts[0]
+        for _, other_times, other_arrays in parts[1:]:
+            if other_times != timestamps:
+                raise ValueError("Open-Meteo marine and wind hourly.time must match")
+            requested_arrays = {**requested_arrays, **other_arrays}
+        yield from self._records(data, timestamps, parameters, requested_arrays)
 
-        # Stream JSON response (no file storage)
-        yield from self._stream_marine_data(params, parameters)
+    def _variable(self, parameter: str) -> str:
+        """Return the provider's name for a parameter."""
+        return self._VARIABLE_MAP.get(parameter, parameter)
 
-    def _stream_marine_data(self, params: Dict[str, Any],
-                           parameters: list) -> Iterator[Dict[str, Any]]:
+    def _read_hourly(self, endpoint: str, params: Dict[str, Any], parameters: list):
         """
-        Stream Open-Meteo marine data from API response (in-memory processing).
+        Request hourly arrays from one Open-Meteo service and check them.
 
         Args:
-            params: Query parameters
+            endpoint: "marine" for waves and currents, "forecast" for wind
+            params: Location, dates and units
             parameters: Original parameter names
 
-        Yields:
-            Parsed marine forecast records (streaming)
+        Returns:
+            Response object, timestamps and the arrays by original parameter name
 
         Raises:
-            ValueError: Malformed hourly times or requested samples, before any
-                record is yielded.
+            ValueError: Malformed hourly times or requested samples.
         """
-        response = self.get("marine", params=params)
-        data = response.json()
+        variables = ",".join(self._variable(p) for p in parameters)
+        data = self.get(endpoint, params={**params, "hourly": variables}).json()
 
         # Validate the complete response before delivering any weather inputs.
         if not isinstance(data, dict) or not isinstance(data.get('hourly'), dict):
@@ -181,10 +207,15 @@ class OpenMeteoClient(BaseAPIClient):
                     raise ValueError(
                         f"Open-Meteo hourly.{variable} must contain finite numeric "
                         f"samples; invalid sample at index {i}"
+                        + (" (no data: on land, or outside the dates covered)"
+                           if sample is None else "")
                     )
             requested_arrays[param] = samples
+        return data, timestamps, requested_arrays
 
-        # Convert to records (time series)
+    @staticmethod
+    def _records(data, timestamps, parameters, requested_arrays) -> Iterator[Dict[str, Any]]:
+        """Yield one record per hour, with the location of the wave grid point."""
         for i, timestamp in enumerate(timestamps):
             record = {
                 'timestamp': timestamp,
@@ -193,8 +224,8 @@ class OpenMeteoClient(BaseAPIClient):
             }
 
             # Add forecast parameters
-            for param, samples in requested_arrays.items():
-                record[param] = samples[i]
+            for param in parameters:
+                record[param] = requested_arrays[param][i]
 
             yield record
 
@@ -202,46 +233,18 @@ class OpenMeteoClient(BaseAPIClient):
                       location: Dict[str, float],
                       **kwargs) -> Iterator[Dict[str, Any]]:
         """
-        Get historical marine data (last 2 months only).
+        Get recent past marine data from the same services.
 
-        Open-Meteo provides limited historical data (last 2 months).
-        For longer historical data, use ERA5Client or NOAAClient.
+        Dates outside the period that Open-Meteo keeps raise ValueError. For longer
+        records use ERA5Client or NOAAClient.
 
         Args:
             start_date: Start date
-            end_date: End date (max 2 months ago)
+            end_date: End date
             location: Location (lat, lon)
 
         Yields:
             Historical marine records
         """
-        # Open-Meteo historical archive endpoint
-        params = {
-            "latitude": location['lat'],
-            "longitude": location['lon'],
-            "hourly": "wave_height,wave_direction,wave_period,wind_speed_10m",
-            "start_date": start_date.strftime("%Y-%m-%d"),
-            "end_date": end_date.strftime("%Y-%m-%d"),
-            "timezone": "UTC"
-        }
-
-        response = self.get("marine/archive", params=params)
-        data = response.json()
-
-        hourly = data.get('hourly', {})
-        times = hourly.get('time', [])
-
-        for i, time_str in enumerate(times):
-            timestamp = datetime.fromisoformat(time_str)
-
-            record = {
-                'timestamp': timestamp,
-                'latitude': data['latitude'],
-                'longitude': data['longitude'],
-                'wave_height': hourly.get('wave_height', [])[i],
-                'wave_direction': hourly.get('wave_direction', [])[i],
-                'wave_period': hourly.get('wave_period', [])[i],
-                'wind_speed_10m': hourly.get('wind_speed_10m', [])[i]
-            }
-
-            yield record
+        yield from self.query_by_date(start_date, end_date, location, parameters=[
+            "wave_height", "wave_direction", "wave_period", "wind_speed_10m"])

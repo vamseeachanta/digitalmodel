@@ -32,6 +32,20 @@ from digitalmodel.hydrodynamics.diffraction.spec_converter import SpecConverter
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 SAMPLE_GDF = Path(__file__).parents[1] / "bemrosetta" / "fixtures" / "sample_box.gdf"
 
+L00_DIR = Path(__file__).parents[3] / "docs/domains/orcawave/L00_validation_wamit"
+VALID_FDFS = [
+    "3.1/benchmark/spec_orcawave/val_bmc.fdf",  # one-line records, NPF 252
+    "3.2/benchmark/PanelledZone.fdf",  # two-line records with trailing comments
+    "3.3/OrcaWave v11.0 files/PanelledZoneHalf.fdf",  # NPF 1090
+    "3.3/Wamit v6.4S files/PanelledZoneAll.fdf",  # NPF 2180
+]
+
+
+def _zone(rinner="3.0", counts="1 0", record="1 1 2 2 0 1 1 0"):
+    """One-record free-surface zone with one field replaced."""
+    return f"zone\n{rinner}\n{counts}\n0 0.0 0 0\n{record}\n"
+
+
 # Two disjoint panels: a sliver (aspect ratio ~10000) and a large quad —
 # non-watertight, too few panels, terrible aspect ratio, wild element-size
 # variance. Fails enough checks to score FAIL.
@@ -90,11 +104,53 @@ class TestGateVerdicts:
         assert gate.status == "FAIL"
         assert gate.blocking
 
-    def test_fdf_skipped(self, tmp_path):
+    @pytest.mark.parametrize("name", VALID_FDFS)
+    def test_valid_fdf_fixtures_not_blocking(self, name):
+        gate = run_mesh_quality_gate(L00_DIR / name, label="free surface zone")
+        assert gate.status == "SKIPPED"  # no panel-quality checks for a zone
+        assert gate.blocking == []
+
+    @pytest.mark.parametrize(
+        ("text", "message"),
+        [
+            ("not a panel mesh\n", "fewer than 4 lines"),
+            (_zone(rinner="x"), "line 2 must be 'RINNER'"),
+            (_zone(counts="1 x"), "line 3 must be 'NPF NTCL'"),
+            (SAMPLE_GDF.read_text(), "line 4 must be 'NAL DELR NCIRE NGSP'"),
+            (_zone(counts="0 0"), "NPF = 0"),
+            (_zone(counts="2 0"), "holds 1 complete record"),
+            (_zone(record="1 1 2 2 x 1 1 0"), "panel record 1 holds a non-numeric"),
+        ],
+    )
+    def test_invalid_fdf_fails(self, tmp_path, text, message):
         zone = tmp_path / "zone.fdf"
-        zone.write_text("not a panel mesh\n")
+        zone.write_text(text)
         gate = run_mesh_quality_gate(zone, label="free surface zone")
-        assert gate.status == "SKIPPED"
+        assert gate.status == "FAIL"
+        assert any(message in issue for issue in gate.blocking), gate.blocking
+
+    def test_gdf_unreadable_panel_records_fail(self, tmp_path):
+        """The header passes the structural check; every panel line is malformed."""
+        bad = tmp_path / "bad_panel.gdf"
+        bad.write_text("malformed panel record\n1.0  9.81\n0  0\n1\n" + "a b c\n" * 4)
+        gate = run_mesh_quality_gate(bad, label="body")
+        assert gate.status == "FAIL"
+        assert len(gate.blocking) == 1
+        assert "bad_panel.gdf" in gate.blocking[0]
+        assert "No valid panels" in gate.blocking[0]
+
+    def test_dat_unreadable_fails(self, tmp_path):
+        bad = tmp_path / "bad.dat"
+        bad.write_text("4 1\n0 0 0\n1 0 0\nfoo bar baz\n")
+        gate = run_mesh_quality_gate(bad, label="body")
+        assert gate.status == "FAIL"
+        assert "bad.dat" in gate.blocking[0]
+        assert "Invalid vertex line 4" in gate.blocking[0]
+
+    def test_valid_dat_not_blocking(self):
+        gate = run_mesh_quality_gate(SAMPLE_GDF.with_suffix(".dat"), label="body")
+        assert gate.status != "FAIL"
+        assert gate.blocking == []
 
     def test_aspect_ratio_no_crash_on_quads(self):
         """Regression: checker crashed on quad panels (nodes[panel[:3]])."""
@@ -137,6 +193,15 @@ class TestConvertGating:
         )
         assert result.is_file()
         assert converter.quality_warnings == []
+
+
+    def test_invalid_fdf_refused_by_packaging(self, good_mesh_spec, tmp_path):
+        with good_mesh_spec.open("a") as handle:
+            handle.write('\nfree_surface_zone:\n  type: mesh\n  mesh_file: "zone.fdf"\n')
+        (tmp_path / "zone.fdf").write_text("not a panel mesh\n")
+        spec = DiffractionSpec.from_yaml(good_mesh_spec)
+        with pytest.raises(MeshQualityError, match="zone.fdf"):
+            package_spec_meshes(spec, tmp_path / "out", spec_dir=tmp_path)
 
 
 class TestRunnerGating:

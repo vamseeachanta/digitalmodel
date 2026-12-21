@@ -1,4 +1,5 @@
 # Reader imports
+from digitalmodel.solvers.orcaflex.iterate_settings import iterate_settings
 from digitalmodel.solvers.orcaflex.orcaflex_iterative_runs import OrcaflexIterativeRuns
 from digitalmodel.solvers.orcaflex.orcaflex_utilities import OrcaflexUtilities
 from digitalmodel.solvers.orcaflex.opp import OrcaFlexPostProcess
@@ -20,14 +21,12 @@ class OrcaflexAnalysis:
 
         static_flag = False
         simulation_flag = False
-        iterate_flag = False
+        iterate = iterate_settings(cfg)
+        iterate_flag = iterate["flag"]
         mooring_flag = False
         if "analysis" in cfg["orcaflex"]:
             static_flag = cfg["orcaflex"]["analysis"].get("static", False)
             simulation_flag = cfg["orcaflex"]["analysis"].get("simulation", False)
-            iterate_flag = (
-                cfg["orcaflex"]["analysis"].get("iterate", {}).get("flag", False)
-            )
             mooring_flag = (
                 cfg["orcaflex"]["analysis"].get("mooring", {}).get("flag", False)
             )
@@ -44,7 +43,7 @@ class OrcaflexAnalysis:
 
         if iterate_flag:
             oir.prepare_iterative_runs(cfg)
-            if cfg["orcaflex"]["iterate"]["rerun"]:
+            if iterate["rerun"]:
                 oir.run_iterative_simulations()
 
         if mooring_flag:

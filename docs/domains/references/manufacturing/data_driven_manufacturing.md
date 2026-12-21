@@ -53,9 +53,7 @@ https://www.entail.no/
 https://www.entail.no/lifting-campaign
 https://www.entail.no/engineering-automation
 
-A full concept in a manufacturing plant  is shown below. Parts of these have been implemented at various faclities. A full solution implementation will help get competitive edge:
-
-<img src="data_driven/data_driven_engineering.svg" width=auto, height=auto/>
+Parts of a full manufacturing-plant concept have been implemented at various facilities. A full solution implementation will help get competitive edge.
 
 ### References
 

@@ -51,7 +51,9 @@ class MTLookupGenerator:
     For each code, computes the plastic moment (M_p) and plastic tension (S_p)
     capacities, creates a grid from 0 to M_p / S_p, and evaluates the full
     analysis at each grid point. The result is a DataFrame with columns for
-    each code's utilisation and allowable status.
+    each code's utilisation and allowable status. Codes whose checks do not
+    evaluate moment and tension report NaN utilisation and ``False``
+    allowable at every point with nonzero moment or tension.
     """
 
     def __init__(self, config: LookupConfig):
@@ -117,7 +119,11 @@ class MTLookupGenerator:
                     result = analyzer.perform_analysis()
 
                     code_key = code.value.replace("-", "_").replace(".", "_")
-                    row[f"util_{code_key}"] = result.max_utilisation
+                    # A pressure-only code does not evaluate this (M, T)
+                    # point: utilisation is NaN and it is never allowable.
+                    row[f"util_{code_key}"] = (
+                        float("nan") if result.unevaluated_loads else result.max_utilisation
+                    )
                     row[f"allowable_{code_key}"] = result.is_safe
 
                 rows.append(row)

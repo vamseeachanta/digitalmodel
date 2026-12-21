@@ -14,6 +14,7 @@ import json
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DOF,
     DiffractionResults,
+    RAOComponent,
     validate_diffraction_results
 )
 
@@ -24,7 +25,16 @@ from digitalmodel.hydrodynamics.diffraction.equilibrium_checks import (
 _TRANSLATION_DOFS = {DOF.SURGE, DOF.SWAY, DOF.HEAVE}
 _TRANSLATION_AMP_LIMIT = 3.0   # m/m
 _ROTATION_AMP_LIMIT = 15.0     # deg/m
+# Factor from each accepted RAO unit to the unit of the limits above.
+_TRANSLATION_UNITS = {"m/m": 1.0}
+_ROTATION_UNITS = {"deg/m": 1.0, "rad/m": float(np.degrees(1.0))}
 _SHARP_PEAK_RATIO = 10.0       # ratio to average of neighbours
+
+
+def _rao_unit_factor(component: RAOComponent) -> Optional[float]:
+    """Factor to m/m or deg/m, or None when the unit is not one for this DOF."""
+    units = _TRANSLATION_UNITS if component.dof in _TRANSLATION_DOFS else _ROTATION_UNITS
+    return units.get(str(component.unit).strip().lower())
 
 
 class OutputValidator:
@@ -76,6 +86,10 @@ class OutputValidator:
         # Resonance checks (WRK-030)
         resonance_issues = self._validate_resonance()
 
+        # Data-integrity checks (D2-01, D2-02): non-finite values, placeholder
+        # coefficients and all-zero responses are blocking errors.
+        integrity_errors, provenance = self._validate_data_integrity()
+
         equilibrium_issues, not_evaluated = self._validate_equilibrium()
         equilibrium_failed = any(equilibrium_issues.values())
         equilibrium_status = (
@@ -98,6 +112,8 @@ class OutputValidator:
             'equilibrium_checks': equilibrium_issues,
             'equilibrium_status': equilibrium_status,
             'equilibrium_not_evaluated': not_evaluated,
+            'data_integrity': {'errors': integrity_errors},
+            'coefficient_provenance': provenance,
             'overall_status': self._determine_overall_status(
                 schema_issues, physical_issues, range_issues,
                 freq_issues, heading_issues, symmetry_issues,
@@ -105,7 +121,7 @@ class OutputValidator:
             )
         }
 
-        if equilibrium_failed:
+        if equilibrium_failed or integrity_errors:
             self.validation_report['overall_status'] = 'FAIL'
 
         self._print_validation_summary()
@@ -142,6 +158,77 @@ class OutputValidator:
                 issues[name] = [f"Invalid evidence: {error}"]
         return issues, not_evaluated
 
+    def _validate_data_integrity(self) -> Tuple[List[str], str]:
+        """Return blocking errors and the coefficient provenance statement.
+
+        Errors (overall FAIL):
+        - any non-finite RAO magnitude/phase or coefficient value (D2-01);
+        - an RAO unit that is not m/m (translation), deg/m or rad/m (rotation),
+          because the magnitude limits cannot then be applied (D2-22);
+        - coefficient matrices marked ``source="placeholder"`` (D2-02);
+        - all-zero diagonal added mass or damping over every frequency (D2-02);
+        - all six RAO components identically zero (D2-02).
+
+        The provenance statement is ``"solver"`` when every matrix is marked
+        solver output, otherwise ``"NOT_ESTABLISHED: ..."`` naming the
+        sources; it is reported without changing the overall status.
+        """
+        errors: List[str] = []
+        not_established: List[str] = []
+
+        all_zero_dofs = []
+        for dof in DOF:
+            comp = self.results.raos.get_component(dof)
+            mag = np.asarray(comp.magnitude, dtype=float)
+            phase = np.asarray(comp.phase, dtype=float)
+            if _rao_unit_factor(comp) is None:
+                errors.append(
+                    f"{dof.name}: RAO unit {comp.unit!r} is not recognised; the "
+                    "magnitude limits were not applied")
+            if mag.size == 0:
+                errors.append(f"{dof.name}: RAO magnitude array is empty")
+                continue
+            n_bad = int(np.count_nonzero(~np.isfinite(mag)))
+            if n_bad:
+                errors.append(
+                    f"{dof.name}: {n_bad} non-finite RAO magnitude values")
+            n_bad = int(np.count_nonzero(~np.isfinite(phase)))
+            if n_bad:
+                errors.append(f"{dof.name}: {n_bad} non-finite RAO phase values")
+            if np.all(mag == 0.0):
+                all_zero_dofs.append(dof.name)
+        if len(all_zero_dofs) == len(DOF):
+            errors.append(
+                "All RAO components are identically zero; the RAO set carries "
+                "no response data")
+
+        for label, mset in (("added_mass", self.results.added_mass),
+                            ("damping", self.results.damping)):
+            matrices = list(mset.matrices)
+            if not matrices:
+                errors.append(f"{label}: no coefficient matrices")
+                continue
+            sources = sorted({str(m.source) for m in matrices})
+            if "placeholder" in sources:
+                errors.append(
+                    f"{label}: placeholder coefficient matrices "
+                    f"(source={sources}); not solver output")
+            if any(src != "solver" for src in sources):
+                not_established.append(f"{label} source={sources}")
+            stack = np.array([np.asarray(m.matrix, dtype=float)
+                              for m in matrices])
+            n_bad = int(np.count_nonzero(~np.isfinite(stack)))
+            if n_bad:
+                errors.append(f"{label}: {n_bad} non-finite coefficient values")
+            diag = np.diagonal(stack, axis1=-2, axis2=-1)
+            if diag.size and np.all(diag == 0.0):
+                errors.append(
+                    f"{label}: every diagonal coefficient is zero at every "
+                    "frequency")
+        provenance = ("NOT_ESTABLISHED: " + "; ".join(not_established)
+                      if not_established else "solver")
+        return errors, provenance
+
     def _validate_physical_validity(self) -> Dict[str, List[str]]:
         """
         Check physical validity of coefficients
@@ -162,7 +249,10 @@ class OutputValidator:
         for dof in ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']:
             component = getattr(raos, dof)
 
-            max_mag = np.max(component.magnitude)
+            factor = _rao_unit_factor(component)
+            if factor is None:
+                continue  # reported by _validate_data_integrity
+            max_mag = np.max(component.magnitude) * factor
 
             # Translation RAOs typically < 2-3 m/m
             if dof in ['surge', 'sway', 'heave']:
@@ -338,6 +428,7 @@ class OutputValidator:
         for dof in DOF:
             comp = self.results.raos.get_component(dof)
             mag = comp.magnitude  # shape: (nfreq, nheading)
+            factor = _rao_unit_factor(comp)  # None: see _validate_data_integrity
             freqs = comp.frequencies.values
             is_translation = dof in _TRANSLATION_DOFS
             amp_limit = _TRANSLATION_AMP_LIMIT if is_translation else _ROTATION_AMP_LIMIT
@@ -346,8 +437,8 @@ class OutputValidator:
                 heading = float(comp.headings.values[hi])
 
                 # Excessive amplification
-                max_val = float(np.max(mag[:, hi]))
-                if max_val > amp_limit:
+                max_val = float(np.max(mag[:, hi])) * (factor or 0.0)
+                if factor is not None and max_val > amp_limit:
                     unit = "m/m" if is_translation else "deg/m"
                     issues["excessive_amplification"].append(
                         f"{dof.name}: {max_val:.2f} {unit} at heading {heading:.0f}° "

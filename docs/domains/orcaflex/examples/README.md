@@ -8,7 +8,7 @@ This directory contains the comprehensive collection of OrcaFlex examples downlo
 examples/
 |-- raw/              # 67 YAML files in 48 immediate folders
 |-- yml/              # 62 YAML files in 47 immediate folders
-|-- modular/          # 640 YAML files in 50 immediate folders
+|-- modular/          # 644 YAML files in 50 immediate folders
 |-- metadata/         # Feature analysis and metadata
 |-- catalog/          # Searchable catalog and index
 |-- qa/               # QA documentation
@@ -21,6 +21,10 @@ examples/
 - **Converted YAML files**: 62 in `yml/` (recursive `*.yml` count)
 - **Held folders**: 47 immediate directories in `yml/`; file and folder counts are distinct
 - **Last Updated**: 2026-06-10
+
+**Which Orcina examples exist, which are held here and what to adopt next:** see
+[catalog/orcina_examples_catalogue.md](catalog/orcina_examples_catalogue.md)
+(site read 2026-12-18). The two older files in `catalog/` record past downloads.
 
 ## Usage
 
@@ -56,4 +60,7 @@ All examples are sourced from:
 
 ## License and Terms
 
-These examples are provided by Orcina for educational and reference purposes. Please refer to Orcina's terms of use for specific licensing information.
+Orcina publishes no licence for its example files, and its documentation is marked
+"All rights reserved". Do not add further Orcina files to this public repository;
+keep them in private storage. Details are in the
+[catalogue](catalog/orcina_examples_catalogue.md#licence).

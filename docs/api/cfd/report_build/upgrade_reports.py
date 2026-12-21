@@ -241,6 +241,7 @@ upgrade("naca0012-airfoil", {1: lift_chart, 2: polar_chart}, na_usecase)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cases/cylinder_re100"))
 from cylinder_force_history import read_force_history
 
+# Column map from SP/cyl/force_columns.json; see cases/cylinder_re100/README.md (#4350).
 t, cdh, clh = read_force_history(SP / "cyl")
 dec = max(1, len(t) // 2400)
 cyl = json.loads((SP / "cyl/cyl_results/results.json").read_text())

@@ -1,0 +1,92 @@
+# Parameterised OrcaFlex model round trip
+
+First slice of issue #2078, phases 2 and 3. The generator is
+`src/digitalmodel/solvers/orcaflex/parameterised_model.py`. It reads OrcaFlex
+text models (`.yml`) only and needs no OrcaFlex licence.
+
+## What the round trip claims
+
+A model is split into a **spec** and a **base model**. The spec is a named set of
+parameters for environment (with wave trains and currents), line types, vessels
+and lines. The base model is the parsed source file. It holds everything the
+spec does not, and the keys it holds are reported as the **residual**.
+
+For each model, four checks are recorded:
+
+| Check | Meaning |
+| --- | --- |
+| `model_to_model` | spec written back into the base equals the parsed source |
+| `text_model_to_model` | the same, after dumping to YAML text and parsing again |
+| `spec_to_spec` | every number in the spec changed, written to text, parsed and extracted again: equals the changed spec |
+| `residual_preserved` | after that edit, every value outside the spec equals the source |
+
+Round-trip checks recorded per model in `roundtrip.jsonl`.
+
+Equality is of parsed values, not of text. Comments and number spelling can
+differ. `Yes`, `No`, `On` and `Off` stay as text, so OrcaFlex enumerations are
+unchanged. No OrcaFlex load, statics or dynamics run is part of these checks; a
+model that round-trips here is not shown to load in OrcaFlex.
+
+## Result, 2026-12-19
+
+508 text models under `docs/domains/orcaflex/` and `docs/benchmarks/` hold
+top-level `Environment` and `Lines` sections. All 508 pass the four checks. 417
+are self-contained; 91 refer to a `BaseFile` or `IncludeFile` that is not
+resolved, so their spec holds only the values set in the file itself.
+
+| Object type | Objects | Keys | Keys in spec | Coverage |
+| --- | ---: | ---: | ---: | ---: |
+| Environment | 508 | 18,937 | 11,738 | 62.0 % |
+| Environment wave trains | 495 | 3,768 | 3,173 | 84.2 % |
+| Environment currents | 145 | 1,433 | 1,279 | 89.3 % |
+| Line types | 4,340 | 133,374 | 96,157 | 72.1 % |
+| Vessels | 466 | 9,622 | 3,526 | 36.6 % |
+| Lines | 6,720 | 378,889 | 131,562 | 34.7 % |
+
+Key-level coverage by object type. A key is one property of one object; each
+column of a compound table counts as one key. The residual keys and their
+counts are listed under `coverage_by_type` in `summary.json`.
+
+Object types outside this slice (shapes, 6D and 3D buoys, constraints, links,
+vessel types, winches, clump types, variable data and others) are counted
+under `out_of_scope_objects` in `summary.json`. They are carried by the base
+model and are not parameterised.
+
+## Refusals
+
+The extractor refuses, rather than repairs, input that a parsed dictionary
+cannot represent without loss: duplicate mapping keys (a later setter would
+replace an earlier one), more than one YAML document, duplicate object names,
+and two keys or table columns that map to one spec parameter. A spec that names
+an object, key or column absent from the base, or that resizes a table holding
+residual columns, is also refused. None of the 508 models was refused.
+
+14 models carry a byte-order mark inside the text, where two files appear to
+have been joined. libyaml skips the mark; the pure-Python PyYAML parser rejects
+it. The finding is recorded in the row for each such model.
+
+## Not in this slice
+
+- Adding or removing objects, and adding keys absent from the base model.
+  OrcaFlex applies keys in order, and the insertion position is not established.
+- Vessel types, 6D and 3D buoys, shapes, links, winches, constraints, clump
+  types, flex joints, supports, line contact, VIV data and variable data.
+- Resolving `BaseFile` and `IncludeFile` references.
+- Binary `.dat` models. `convert_dat_to_yml` is an optional path that needs
+  OrcFxAPI and a licence; it is not run by the tests.
+- Campaign variables (phase 4) and batch runs (phase 5).
+
+## Regeneration
+
+From the repository root (about ten minutes):
+
+```sh
+python -m digitalmodel.solvers.orcaflex.parameterised_model . \
+  --select 'docs/domains/orcaflex/**/*.yml' \
+  --select 'docs/benchmarks/**/*.yml' \
+  --output docs/domains/orcaflex/parameterised_roundtrip
+```
+
+`roundtrip.jsonl` has one row per model with the source SHA-256. `summary.json`
+fingerprints the table bytes. The command exits non-zero when any model fails a
+check. The rows hold paths, key names and counts, not parameter values.

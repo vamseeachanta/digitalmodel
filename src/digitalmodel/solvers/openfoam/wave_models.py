@@ -245,7 +245,9 @@ def _solve_dispersion(
 ) -> float:
     """Solve the linear dispersion relation omega^2 = g*k*tanh(k*d).
 
-    Uses Newton-Raphson iteration starting from the deep-water estimate.
+    Uses Newton-Raphson iteration starting from the deep-water estimate,
+    with g = ``_GRAVITY`` = 9.81 m/s2, the value the case builder writes to
+    ``constant/g``; standard gravity 9.80665 m/s2 is not used here.
 
     Args:
         omega: Angular frequency (rad/s).

@@ -1,17 +1,5 @@
 # skills
 
-> Part of `digitalmodel.workflows`
+> `digitalmodel.workflows.skills`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.workflows.skills import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/workflows/skills](../../../../src/digitalmodel/workflows/skills/)

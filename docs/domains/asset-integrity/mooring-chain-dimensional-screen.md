@@ -106,8 +106,8 @@ introduced.
 - Ovalization acceptance requires a qualified tolerance and geometry method.
   Visual anomaly flags do not supply that tolerance.
 - Fatigue remaining life requires a cited chain curve qualified for reduced
-  section, mean load and service history. The existing S-N library contains
-  welded-detail curves. The opened Lone model assumes negligible section loss
+  section, mean load and service history. The `mooring_fatigue` chain
+  curves are for new chain. The opened Lone model assumes negligible section loss
   in section 3.1; applying it to measured reduced section is not established.
 
 `tests/asset_integrity/test_mooring_chain_dimensions.py` states independent

@@ -1,0 +1,179 @@
+# Typed example: two rigid pontoons joined by a hinge, on four chain legs.
+#
+# Shows how to join rigid floating bodies with one double-sided constraint and a
+# 6x6 stiffness matrix. All six directions are free. Five get a high stiffness and
+# the hinge direction (Ry, about the pontoons' y axis) gets none. Fixing the five
+# directions instead would over-determine the system.
+#
+# Generic dimensions, chosen for this example; not a design.
+#
+# Each pontoon is a deck (10 x 6 x 0.5 m, 8 te) on four floats (2 m diameter,
+# 2 m high, 1 te each). The floats are 6D buoys fixed to the deck, so the spread of
+# their waterplanes gives the roll and pitch stiffness.
+#   draught    = 12 te / (1.025 te/m3 x 4 x pi x 1^2 m2) = 0.932 m, so the deck
+#                origin (top of the floats) starts at z = 2 - 0.932 = 1.068 m
+#   heave      = 1.025 x 9.80665 x 4 x pi x 1^2     = 126 kN/m
+#   pitch      = 126 kN/m x 4^2 m2                  = 2021 kN.m/rad (waterplane)
+#
+# Joint stiffness is about 100 times those values, so the joint flexibility hardly
+# changes the motion: 2e4 kN/m and 2e5 kN.m/rad. Damping is 0.02 s x stiffness.
+# Both are starting values: repeat the run with the stiffness halved and doubled
+# and check that the connection loads hold.
+#
+# Mooring: 38 mm chain, 120 m per leg, 20 m water depth. Catenary hand check with
+# w = 0.264 kN/m submerged and H = 10.6 kN (a = H / w = 40 m): rise 21.07 m,
+# suspended length sqrt(21.07^2 + 2 x 21.07 x 40) = 46.2 m over 39.5 m, the rest on
+# the seabed, so the anchor is 113.3 m from the fairlead, at 45 degrees.
+#
+# Generate:
+#   python -m digitalmodel.solvers.orcaflex.modular_generator generate \
+#       --input spec.yml --output modular/
+#
+# The matrix method needs OrcaFlex 11.6 or later.
+
+metadata:
+  name: "two_pontoon_hinge"
+  description: "Two rigid pontoons joined by a hinge with a 6x6 stiffness matrix"
+  structure: mooring
+  operation: inplace
+  project: "OrcaFlex typed examples"
+
+environment:
+  water:
+    depth: 20                     # m
+    density: 1.025                # te/m3
+  seabed:
+    stiffness:
+      normal: 100                 # kN/m/m2
+      shear: 100                  # kN/m/m2
+
+mooring:
+  lines:
+    - name: "Leg1"
+      segments:
+        - {type: chain, diameter: 0.038, length: 120, grade: R3, segment_length: 2}
+      anchor: {type: anchor, position: [-90.35, 83.1, -20]}
+      fairlead: {type: fairlead, position: [-5, 3, 0], vessel: "Pontoon A"}
+    - name: "Leg2"
+      segments:
+        - {type: chain, diameter: 0.038, length: 120, grade: R3, segment_length: 2}
+      anchor: {type: anchor, position: [-90.35, -83.1, -20]}
+      fairlead: {type: fairlead, position: [-5, -3, 0], vessel: "Pontoon A"}
+    - name: "Leg3"
+      segments:
+        - {type: chain, diameter: 0.038, length: 120, grade: R3, segment_length: 2}
+      anchor: {type: anchor, position: [90.35, 83.1, -20]}
+      fairlead: {type: fairlead, position: [5, 3, 0], vessel: "Pontoon B"}
+    - name: "Leg4"
+      segments:
+        - {type: chain, diameter: 0.038, length: 120, grade: R3, segment_length: 2}
+      anchor: {type: anchor, position: [90.35, -83.1, -20]}
+      fairlead: {type: fairlead, position: [5, -3, 0], vessel: "Pontoon B"}
+
+generic:
+  general_properties:
+    JacobianPerturbationFactor: 0   # the matrix joint should converge without it
+  buoys_6d:
+    - name: "Pontoon A"
+      buoy_type: "Lumped buoy"
+      connection: "Free"
+      initial_position: [-5.25, 0, 1.068]
+      mass: 8                       # te
+      volume: 0                     # the deck stays dry
+      properties:
+        DegreesOfFreedomInStatics: "All"
+        InitialAttitude: [0, 0, 0]
+        MomentsOfInertia: [24.17, 66.83, 90.67]
+        CentreOfMass: [0, 0, 0]
+    - name: "Float A1"
+      buoy_type: "Spar buoy"
+      connection: "Pontoon A"
+      initial_position: [4, 2, -2]
+      mass: 1
+      properties: &float_data
+        InitialAttitude: [0, 0, 0]
+        MomentsOfInertia: [0.583, 0.583, 0.5]
+        CentreOfMass: [0, 0, 1]
+        StackBaseCentre: [0, 0, 0]
+        NormalDragAreaCalculatedFromGeometry: Yes
+        StackedBuoyAddedMassAndDampingMethod: "Values for each cylinder"
+        Cylinders:
+          # Coefficients are assumed round values: [normal, axial]
+          - CylinderOuterDiameter: 2
+            CylinderInnerDiameter: 0
+            CylinderLength: 2
+            CylinderAxialDragArea: 3.14
+            DragForceCoefficient: [1.0, 1.0]
+            DragAreaMoment: [0, 0]
+            DragMomentCoefficient: [0, 0]
+            AddedMassForceCoefficient: [1.0, 0.6]
+            InertiaForceCoefficient: [null, null]
+            AddedMomentOfInertia: [0, 0]
+            UnitDampingForce: [0, 0]
+            UnitDampingMoment: [0, 0]
+    - name: "Float A2"
+      buoy_type: "Spar buoy"
+      connection: "Pontoon A"
+      initial_position: [4, -2, -2]
+      mass: 1
+      properties: *float_data
+    - name: "Float A3"
+      buoy_type: "Spar buoy"
+      connection: "Pontoon A"
+      initial_position: [-4, 2, -2]
+      mass: 1
+      properties: *float_data
+    - name: "Float A4"
+      buoy_type: "Spar buoy"
+      connection: "Pontoon A"
+      initial_position: [-4, -2, -2]
+      mass: 1
+      properties: *float_data
+    - name: "Pontoon B"
+      buoy_type: "Lumped buoy"
+      connection: "Free"
+      initial_position: [5.25, 0, 1.068]
+      mass: 8                       # te
+      volume: 0                     # the deck stays dry
+      properties:
+        DegreesOfFreedomInStatics: "All"
+        InitialAttitude: [0, 0, 0]
+        MomentsOfInertia: [24.17, 66.83, 90.67]
+        CentreOfMass: [0, 0, 0]
+    - name: "Float B1"
+      buoy_type: "Spar buoy"
+      connection: "Pontoon B"
+      initial_position: [4, 2, -2]
+      mass: 1
+      properties: *float_data
+    - name: "Float B2"
+      buoy_type: "Spar buoy"
+      connection: "Pontoon B"
+      initial_position: [4, -2, -2]
+      mass: 1
+      properties: *float_data
+    - name: "Float B3"
+      buoy_type: "Spar buoy"
+      connection: "Pontoon B"
+      initial_position: [-4, 2, -2]
+      mass: 1
+      properties: *float_data
+    - name: "Float B4"
+      buoy_type: "Spar buoy"
+      connection: "Pontoon B"
+      initial_position: [-4, -2, -2]
+      mass: 1
+      properties: *float_data
+  constraints:
+    - name: "Hinge"
+      constraint_type: "Calculated DOFs"
+      in_frame_connection: "Pontoon A"
+      in_frame_initial_position: [5.25, 0, 0]     # middle of the 0.5 m gap
+      in_frame_initial_attitude: [0, 0, 0]
+      out_frame_connection: "Pontoon B"
+      out_frame_initial_position: [-5.25, 0, 0]   # the same point, seen from B
+      out_frame_initial_attitude: [0, 0, 0]
+      free_dofs: [x, y, z, Rx, Ry, Rz]
+      #                   x      y      z      Rx      Ry  Rz
+      stiffness_matrix: [20000, 20000, 20000, 200000, 0, 200000]  # diagonal terms
+      damping_matrix: [400, 400, 400, 4000, 0, 4000]

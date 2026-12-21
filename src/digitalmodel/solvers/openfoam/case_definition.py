@@ -21,6 +21,7 @@ from ._case_definition_validation import (
 from .models import CaseType, DomainConfig, OpenFOAMCase
 from .motion import MotionType, PrescribedMotion
 from .pressure_taps import PressureTap
+from .solver_contracts import SOLVER_DICTS
 
 SCHEMA_VERSION = 1
 
@@ -149,7 +150,10 @@ def _parse_time(value: Any, case: OpenFOAMCase) -> None:
         "start_time_s", "end_time_s", "delta_t_s", "write_interval_steps",
         "adjustable_time_step", "max_co", "purge_write",
     }
-    check_keys(data, allowed=keys, required=keys, path="case_definition.authored.time")
+    check_keys(
+        data, allowed=keys, required=keys - {"max_co"},
+        path="case_definition.authored.time",
+    )
     start = require_number(data["start_time_s"], "time.start_time_s")
     end = require_number(data["end_time_s"], "time.end_time_s")
     if end <= start:
@@ -164,7 +168,28 @@ def _parse_time(value: Any, case: OpenFOAMCase) -> None:
     solver.adjustable_time_step = require_bool(
         data["adjustable_time_step"], "time.adjustable_time_step"
     )
-    solver.max_co = require_number(data["max_co"], "time.max_co")
+    # The builder writes adjustTimeStep yes for every VOF solver (#1959) and
+    # writes maxCo only when the time step is adjusted: readTimeControls.H and
+    # setDeltaT.H use the Courant cap only under adjustTimeStep yes (sources in
+    # effective_time_controls). A requested setting with no effect is refused.
+    contract = SOLVER_DICTS.get(solver.solver_name)
+    vof = contract is not None and contract.needs_alpha_courant
+    if vof and not solver.adjustable_time_step:
+        raise ValidationError(
+            "time.adjustable_time_step false has no effect for "
+            f"{solver.solver_name}: the builder writes adjustTimeStep yes "
+            "for VOF solvers; set it to true"
+        )
+    if solver.adjustable_time_step or vof:
+        if "max_co" not in data:
+            raise ValidationError("missing required key case_definition.authored.time.max_co")
+        solver.max_co = require_number(data["max_co"], "time.max_co")
+    elif "max_co" in data:
+        raise ValidationError(
+            "time.max_co has no effect with adjustable_time_step false for "
+            f"{solver.solver_name}: the fixed deltaT is used and maxCo is not "
+            "written; remove it"
+        )
     solver.purge_write = require_int(data["purge_write"], "time.purge_write")
 
 

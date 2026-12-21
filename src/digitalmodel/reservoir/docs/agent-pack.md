@@ -158,7 +158,7 @@ Additional confirmed coverage and traceability gaps:
 | Plotter and plotting tests cite #1633, whose current issue describes a different validation problem | File references are at the pin; issue #1633 was read directly and is not evidence of a reservoir incident. [src/digitalmodel/reservoir/stratigraphic.py:L1-L4] [tests/reservoir/test_stratigraphic.py:L1-L3] | issue pending (4); no detection check exists |
 | Plotting tests replace Matplotlib with mocks | R-G1a/R-G1b cannot detect renderer errors, depth-axis inversion interactions, or sparse-well connector placement. [tests/reservoir/test_stratigraphic.py:L24-L51] [tests/reservoir/test_stratigraphic.py:L124-L136] [src/digitalmodel/reservoir/stratigraphic.py:L339-L357] | issue pending (3); no rendered-geometry detection check exists |
 
-No incident issue was specified for this package. Issue #842 is a separately read volumetrics problem lead; the cited test lines establish only the external problem source, not the issue association. It supplies no independent validation result; it is not treated as a confirmed defect. [tests/reservoir/test_volumetrics.py:L46-L74]
+No incident issue was specified for this package. Issue #842 is a separately read volumetrics problem lead (closed 2026-12-18; no change to `src/digitalmodel/reservoir` or `tests/reservoir` since the pin); the cited test lines establish only the external problem source, not the issue association. It supplies no independent validation result; it is not treated as a confirmed defect. [tests/reservoir/test_volumetrics.py:L46-L74]
 
 ## 7. Lessons log
 
@@ -226,7 +226,7 @@ Search hits about reservoir pressure in other engineering domains, or the separa
 | Item | Open coverage / required action | Accountable role | Tracking |
 | --- | --- | --- | --- |
 | C01 | UNVERIFIED plotting units/depth convention and independent constant/default provenance (both section-2/3 statements); document caller bounds and invalid-input checks, including saturation, finite values and equal densities | Calculation maintainer | issue pending (1) |
-| C02 | No independently validated worked example; qualify a public reference and test-node tolerance before describing OOIP or plotting as validated; problem #842 remains a lead | Calculation quality manager | issue pending (2); #842 |
+| C02 | No independently validated worked example; qualify a public reference and test-node tolerance before describing OOIP or plotting as validated; problem #842 remains a lead (the issue is closed 2026-12-18, but `src/digitalmodel/reservoir` has no code or test change since the pin, so no independent validation was added) | Calculation quality manager | issue pending (2); #842 |
 | C03 | Silent omissions, plot defaults, sparse-well connectors, per-well RT scale and facies color normalization; add actual rendering and referential-integrity checks, including requested wells [A, B, C] with no logs for B: assert that C retains its requested slot and the missing B is explicitly reported; use fixed `BoundaryNorm` bins from palette keys for facies | Calculation maintainer | issue pending (3) |
 | C04 | Thirty legacy framework skips and unrelated #1633 references; choose the correct API and repair test/incident traceability | Test maintainer | issue pending (4) |
 | C05 | Add all section-3 method families to the map, including the outside-package implementations listed in section 9; no counted-family grep applies until there are in-package rows | Map maintainer | issue pending (5) |

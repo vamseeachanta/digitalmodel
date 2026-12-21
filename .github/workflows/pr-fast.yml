@@ -1,58 +1,80 @@
 name: PR fast gate
 
-# The required test check for pull requests. Target: done in 2 to 3 minutes.
+# The required test check for pull requests. Target: about two minutes.
 #
 # One job on a GitHub-hosted runner, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
-#      through tests/OWNERS.toml (the tests that import each changed source
-#      folder, plus changed test files), adds the CI harness tests when CI files
-#      change, and always adds the smoke set (scripts/ci/smoke_tests.txt).
+#      through tests/OWNERS.toml. It keeps domains that read changed modules,
+#      falling back to the whole unit for unknown readers. Changed tests
+#      always run, and CI changes add the harness tests. Every PR includes
+#      smoke tests (scripts/ci/smoke_tests.txt) and repository contracts
+#      (scripts/ci/repo_contract_tests.txt).
 #      Shared files that would pull in whole domains (packaging, conftest, CI
 #      files, documents) and unchanged test files slower than 5 s are left to the
-#      nightly full run (Full Matrix Sweep).
-#   2. pytest runs the selection over all CPU cores (pytest-xdist).
+#      full runs on main and nightly (Full Matrix Sweep).
+#   2. scripts/ci/fast_gate.py run orders groups and files by duration,
+#      longest first, with a separate pytest process per set of extras,
+#      as the nightly shards install them, over all CPU cores (pytest-xdist).
+#      Tests marked slow (over 5 s; scripts/ci/slow_tests.txt) are left out and
+#      each test stops after 60 s. A successful nightly sweep also
+#      supplies exact test IDs over the repository budget.
+#      Contracts and explicitly selected reference cases include slow tests.
 #
-# "Domain test aggregate" is the required check name (protect-main ruleset), so
-# the summary job keeps that name. The per-domain matrix in
+# "Domain test aggregate" is the required check name (protect-main ruleset). The
+# test job carries it itself: a separate summary job had to queue for a second
+# runner, which took up to 2 min 40 s on a busy day. The per-domain matrix in
 # quality-gates-by-domain.yml no longer runs on pull requests.
 
 on:
+  workflow_call:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
-  group: pr-fast-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-pr-fast-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
   contents: read
+  actions: read
 
 # Citation lookups read the knowledge pages committed in this checkout.
 env:
+  UV_PYTHON: "3.12"
+  # Link the restored wheels into the disposable environment. This job never
+  # saves its cache, so writes cannot propagate back to the main cache.
+  UV_LINK_MODE: hardlink
   LLM_WIKI_PATH: ${{ github.workspace }}
 
 jobs:
   pr-tests:
-    name: PR tests (touched modules + smoke)
+    # The required check. It tests the touched modules, the smoke set and the contracts.
+    name: Domain test aggregate
     # Draft pull requests wait; the gate starts when the pull request is marked ready.
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       # The default pull_request checkout is the merge of the PR into its base,
-      # so HEAD^1 is the base tip and HEAD is what main will look like.
+      # so HEAD^1 is the base tip and HEAD is what main will look like. A later
+      # step adds the history of main when a selected test reads older commits.
       - name: Checkout the merge commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 2
           persist-credentials: false
 
+      # Restore only: main writes the cache (.github/workflows/uv-cache-warm.yml). Unpruned, so
+      # wheels come from the cache instead of the package index.
       - name: Install uv and Python 3.12 (with cache)
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           python-version: "3.12"
+          activate-environment: true
           enable-cache: true
           cache-dependency-glob: "uv.lock"
+          prune-cache: false
+          save-cache: false
 
       - name: Select test files
         id: select
@@ -61,15 +83,16 @@ jobs:
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
             --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
 
-      # Only for tests that read evidence at an earlier commit of main.
+      # Only for tests that read evidence at an earlier commit of main. --unshallow
+      # needs the shallow checkout above; on a full one git refuses it.
       - name: Fetch the history of main
         if: steps.select.outputs.history == 'true'
         run: git fetch --quiet --no-tags --unshallow origin +refs/heads/main:refs/remotes/origin/main
 
-      # Only for tests that format source locators (contracts shard).
+      # Only for the test that formats source locators.
       - name: Set up Node for source locator formatter
         if: steps.select.outputs.node == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
@@ -86,40 +109,54 @@ jobs:
         if: steps.select.outputs.gmsh == 'true'
         run: dpkg -s libglu1-mesa >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq libglu1-mesa)
 
-      # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
-      - name: Run the selected tests
+      # Only for tests/report_pack. The first browser start on a fresh runner can take most of
+      # a minute, which the first of these tests paid out of its 60 s limit. The repository's
+      # own renderer picks the browser, so this opens the one the tests open. A failure here
+      # is left to the tests: the rendering is optional there too.
+      - name: Open the browser once before the report tests
+        if: steps.select.outputs.browser == 'true'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          python - <<'PY'
+          import os, pathlib, runpy
+          page = pathlib.Path(os.environ["RUNNER_TEMP"], "browser-start.html")
+          page.write_text("<p>browser start</p>", encoding="utf-8")
+          render_pdf = runpy.run_path("src/digitalmodel/reporting/pdf.py")["render_pdf"]
+          print(render_pdf(page, page.with_suffix(".pdf")).message)
+          PY
+
+      # Read data only from the scheduled sweep on main. If it failed or the
+      # artifact is unavailable, run every case the gate previously selected.
+      - name: Read the nightly test budget
         env:
-          EXTRAS: ${{ steps.select.outputs.extras }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          extra_args=()
-          IFS=',' read -ra extra_names <<< "$EXTRAS"
-          for e in "${extra_names[@]}"; do [ -n "$e" ] && extra_args+=(--extra "$e"); done
-          uv run --no-sources "${extra_args[@]}" \
-            --with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
-            python scripts/ci/fast_gate.py run --enforce --workers auto \
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/full-matrix-sweep.yml/runs"
+          if run=$(gh api "$endpoint?branch=main&event=schedule&status=completed&per_page=1" \
+              --jq '.workflow_runs[0] | select(.conclusion == "success") | .id') &&
+              [ -n "$run" ] &&
+              gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
+              [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
+            mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
+          else
+            echo "No complete nightly budget available. Keeping the full PR selection."
+          fi
+
+      # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
+      - name: Run the selected tests
+        run: |
+          uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers logical \
+            --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+            --budget-marker "$RUNNER_TEMP/slow-tests.txt" \
             --selection reports/fast-gate/selection.json \
             --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 
       - name: Upload selection and results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: pr-fast-gate
           path: reports/fast-gate/
           if-no-files-found: ignore
           retention-days: 14
-
-  # Required check. Passes only when the test job passed.
-  domain-test-aggregate:
-    name: Domain test aggregate
-    needs: pr-tests
-    if: ${{ always() && !github.event.pull_request.draft }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check the PR test result
-        env:
-          RESULT: ${{ needs.pr-tests.result }}
-        run: |
-          echo "PR tests: $RESULT"
-          test "$RESULT" = success

@@ -12,7 +12,9 @@ from digitalmodel.hydrodynamics.hull_library.profile_schema import (
     HullStation,
     HullType,
 )
-from digitalmodel.hydrodynamics.models import RAOData
+from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabaseEntry
+from digitalmodel.hydrodynamics.interpolator import CoefficientsInterpolator
+from digitalmodel.hydrodynamics.models import MatrixDOF, RAOData
 
 
 def _profile(name: str = "synthetic_box") -> HullProfile:
@@ -83,8 +85,14 @@ def test_compute_motions_selects_nearest_heading_direction():
     sea_95 = SeaStateDefinition(significant_height=3.0, peak_period=10.0, heading=95.0)
     sea_175 = SeaStateDefinition(significant_height=3.0, peak_period=10.0, heading=175.0)
 
-    resp_95 = cat.compute_motions("synthetic_box", sea_95, rao)
-    resp_175 = cat.compute_motions("synthetic_box", sea_175, rao)
+    # HL-03: the synthetic RAO band is narrow; the coverage limit is lifted
+    # explicitly so the test isolates heading selection.
+    resp_95 = cat.compute_motions(
+        "synthetic_box", sea_95, rao, max_uncovered_m0_fraction=1.0
+    )
+    resp_175 = cat.compute_motions(
+        "synthetic_box", sea_175, rao, max_uncovered_m0_fraction=1.0
+    )
 
     assert resp_175.significant_values["heave_sig"] > resp_95.significant_values["heave_sig"]
 
@@ -103,8 +111,13 @@ def test_compute_accelerations_rotation_terms_increase_response():
     rao = RAOData(frequencies=frequencies, directions=directions, amplitudes=amps, phases=phases)
     sea = SeaStateDefinition(significant_height=2.0, peak_period=8.0)
 
-    near = cat.compute_accelerations("synthetic_box", sea, rao, point=(0.0, 0.0, 0.0))
-    far = cat.compute_accelerations("synthetic_box", sea, rao, point=(20.0, 10.0, 10.0))
+    relax = {"max_uncovered_m0_fraction": 1.0}  # HL-03 coverage limit lifted
+    near = cat.compute_accelerations(
+        "synthetic_box", sea, rao, point=(0.0, 0.0, 0.0), cog=(0.0, 0.0, 0.0), **relax
+    )
+    far = cat.compute_accelerations(
+        "synthetic_box", sea, rao, point=(20.0, 10.0, 10.0), cog=(0.0, 0.0, 0.0), **relax
+    )
 
     assert far["vertical"] > near["vertical"]
     assert far["lateral"] >= near["lateral"]
@@ -124,3 +137,94 @@ def test_generate_spectrum_rejects_unknown_type():
             _rao_with_direction_bias(),
         )
 
+
+def test_get_rao_wraps_heading():
+    rao = _rao_with_direction_bias()
+    rao.phases[:, 0, 2] = 35.0
+    assert rao.get_rao(0.5, 719.0, MatrixDOF.HEAVE) == (0.5, 35.0)
+
+
+def test_fixed_direction_interpolator_wraps_heading():
+    rao = _rao_with_direction_bias()
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    amplitudes, _ = interp.interpolate_rao_1d(np.array([0.55]), 359.0, MatrixDOF.HEAVE)
+    assert amplitudes[0] == pytest.approx(0.5)
+
+
+def test_direction_extraction_wraps_tolerance():
+    interp = CoefficientsInterpolator()
+    interp.load_raos(_rao_with_direction_bias())
+    assert interp.extract_rao_at_direction(359.0, tolerance=1.0)["direction_deg"] == 0.0
+    with pytest.raises(ValueError, match="No direction within tolerance"):
+        interp.extract_rao_at_direction(359.0, tolerance=0.5)
+
+
+@pytest.mark.parametrize("method", ["compute_motions", "compute_accelerations"])
+def test_catalog_wraps_heading(method):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    rao = _rao_with_direction_bias()
+
+    def heave_response(heading):
+        sea = SeaStateDefinition(significant_height=3.0, peak_period=10.0, heading=heading)
+        relax = {"max_uncovered_m0_fraction": 1.0}  # HL-03 coverage limit lifted
+        if method == "compute_motions":
+            return cat.compute_motions("synthetic_box", sea, rao, **relax).significant_values[
+                "heave_sig"
+            ]
+        return cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0), cog=(0.0, 0.0, 0.0), **relax)[
+            "vertical"
+        ]
+
+    at_zero = heave_response(0.0)
+    assert at_zero > 0
+    assert heave_response(359.0) == pytest.approx(at_zero)
+
+
+@pytest.mark.parametrize(
+    "pitch_phases, expected",
+    [([180.0, 180.0], 4.0), ([90.0, 180.0], np.sqrt(10.0))],
+)
+@pytest.mark.parametrize("rotation_unit", [None, "deg/m"])
+def test_point_acceleration_combines_complex_raos(monkeypatch, pitch_phases, expected, rotation_unit):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=4.0, peak_period=10.0)
+    omega = np.array([0.5, 1.0, 1.5])
+    # Unit integrated wave variance, all at 1 rad/s under trapezoidal quadrature.
+    monkeypatch.setattr(cat, "_generate_spectrum", lambda _: (omega, np.array([0.0, 2.0, 0.0])))
+    amps = np.zeros((2, 1, 6))
+    amps[:, 0, [2, 4]] = 1.0
+    if rotation_unit == "deg/m":
+        amps[:, 0, 4] = np.rad2deg(1.0)
+    phases = np.zeros_like(amps)
+    phases[:, 0, 4] = pitch_phases
+    rao = RAOData(omega[[0, 2]], np.array([0.0]), amps, phases)
+    if rotation_unit:
+        rao = RAODatabaseEntry("pilot", {}, rao, {"rotation_unit": rotation_unit}).rao_data
+
+    vertical = cat.compute_accelerations("synthetic_box", sea, rao, point=(1, 0, 0), cog=(0.0, 0.0, 0.0))["vertical"]
+    # At the midpoint pitch is -1 or (-1+i)/2. Significant acceleration is 2|1-pitch|.
+    assert vertical == pytest.approx(expected)
+
+
+def test_point_acceleration_single_frequency(monkeypatch):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=4.0, peak_period=10.0)
+    omega = np.array([0.5, 1.0, 1.5])
+    # Nonzero wave energy on either side also tests zero fill.
+    monkeypatch.setattr(cat, "_generate_spectrum", lambda _: (omega, np.full(3, 2.0)))
+    amps = np.zeros((1, 1, 6))
+    amps[0, 0, 2] = 1.0
+    rao = RAOData(np.array([1.0]), np.array([0.0]), amps, np.full_like(amps, 90.0))
+
+    # HL-03: the default coverage limit rejects a single-frequency RAO; it is
+    # lifted explicitly to pin the zero-fill arithmetic.
+    with pytest.raises(ValueError, match="uncovered"):
+        cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0), cog=(0.0, 0.0, 0.0))
+    result = cat.compute_accelerations(
+        "synthetic_box", sea, rao, point=(0, 0, 0), cog=(0.0, 0.0, 0.0), max_uncovered_m0_fraction=1.0
+    )
+    assert result == pytest.approx({"vertical": 2.0, "lateral": 0.0, "longitudinal": 0.0})

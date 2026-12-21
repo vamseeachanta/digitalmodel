@@ -10,6 +10,8 @@ from dataclasses import asdict
 from math import isfinite, pi, sin, sqrt
 from copy import deepcopy
 
+from digitalmodel.common.limits import within_limit
+
 from .factors import flange_factors, hub_factors
 
 from digitalmodel.citations import Citation, validate_citation
@@ -44,7 +46,14 @@ def citations():
 
 
 def analyze(settings):
-    """Calculate minimum bolt loads and areas (in, lbf, psi)."""
+    """Calculate minimum bolt loads and areas (in, lbf, psi).
+
+    Basis: H = (pi/4) G^2 P, Hp = 2 b pi G m P and Wm2 = pi b G y (ASME VIII-1
+    App. 2-5(c)). The App. 2 text is not held, so whether it prints the rounded
+    0.785 and 3.14 is not established; by desk decision (PRO-139, #5467) pi is
+    used, which gives loads 0.0507 % above the rounded factors of the PVEng
+    (2008) example pinned in the tests, the higher required bolt load.
+    """
     settings = _validated(settings)
     references = citations()
     gasket, bolts = settings["gasket"], settings["bolts"]
@@ -53,10 +62,10 @@ def analyze(settings):
     G = ((gasket["outer_diameter"] + gasket["inner_diameter"]) / 2
          if b0 <= 0.25 else gasket["outer_diameter"] - 2 * b)
     P = settings["design"]["P"]
-    H = 0.785 * G**2 * P
-    Hp = 2 * b * 3.14 * G * gasket["m"] * P
+    H = pi / 4 * G**2 * P
+    Hp = 2 * b * pi * G * gasket["m"] * P
     Wm1 = H + Hp
-    Wm2 = 3.14 * b * G * gasket["y"]
+    Wm2 = pi * b * G * gasket["y"]
     Am = max(Wm1 / bolts["Sb"], Wm2 / bolts["Sa"])
     Ab = bolts["count"] * bolts["root_area"]
     result = {
@@ -71,7 +80,7 @@ def analyze(settings):
 
 def _check(name, demand, allowable, clause, units):
     return {"name": name, "demand": demand, "allowable": allowable,
-            "utilization": demand / allowable, "passes": demand <= allowable,
+            "utilization": demand / allowable, "passes": within_limit(demand, allowable),
             "clause": clause, "units": units}
 
 
@@ -93,7 +102,7 @@ def _rating(settings, result):
     hG = (geo["C"] - result["gasket"]["G"])/2
     hT = (R + g1 + hG)/2
     loads = result["bolt_loads"]
-    HD = 0.785 * B**2 * settings["design"]["P"]
+    HD = pi / 4 * B**2 * settings["design"]["P"]
     HT = loads["H"] - HD
     HG = loads["W_operating"] - loads["H"]
     moments = {"operating": HD*hD + HT*hT + HG*hG,

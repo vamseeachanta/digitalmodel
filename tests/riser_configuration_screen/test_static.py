@@ -81,3 +81,64 @@ def test_cross_offset_preserves_buoyancy_and_closes():
     assert abs(rows[1]["horizontal_closure_error_m"]) < 1e-6
     assert rows[1]["buoyed_start_m"] == pytest.approx(rows[0]["buoyed_start_m"], abs=1e-6)
     assert rows[1]["horizontal_tension_n"] != rows[0]["horizontal_tension_n"]
+
+
+def test_lazy_wave_zero_offset_matches_hand_catenaries():
+    """Four uniform-weight catenaries with one horizontal force (E1-E3 of the basis).
+
+    Hang-off 10 deg from vertical, w = 1000 N/m, buoyed net weight -1000 N/m
+    (factor 2), sag at 150 m and hog at 600 m above the seabed.
+    Drop to the sag d0 = 1350 m: a = d0*sin(q)/(1 - sin(q)), H = w*a and
+    T_top = w*(a + d0). Equal weights split each rise in half: 225 m from the
+    sag to the buoyancy start, 225 m to the hog, 300 m down to the buoyancy end
+    and 300 m to touchdown. Each arc has length sqrt(d*(d + 2*a)).
+    """
+    row = kernel().lazy_wave_offsets(case(), [0.0])[0]
+    sine = math.sin(math.radians(10.0))
+    a = 1350.0 * sine / (1.0 - sine)
+
+    def arc(drop):
+        return math.sqrt(drop * (drop + 2.0 * a))
+
+    def span(drop):
+        return a * math.acosh(1.0 + drop / a)
+
+    assert row["horizontal_tension_n"] == pytest.approx(1000.0 * a, rel=1e-7)
+    assert row["top_tension_n"] == pytest.approx(1000.0 * (a + 1350.0), rel=1e-7)
+    assert row["top_angle_deg"] == pytest.approx(10.0, abs=1e-6)
+    assert row["buoyed_start_m"] == pytest.approx(arc(1350.0) + arc(225.0), rel=1e-7)
+    assert row["buoyed_length_m"] == pytest.approx(arc(225.0) + arc(300.0), rel=1e-7)
+    assert row["suspended_length_m"] == pytest.approx(
+        arc(1350.0) + 2 * arc(225.0) + 2 * arc(300.0), rel=1e-7)
+    assert row["horizontal_span_m"] == pytest.approx(
+        span(1350.0) + 2 * span(225.0) + 2 * span(300.0), rel=1e-7)
+    assert row["hog_clearance_m"] == pytest.approx(600.0, abs=1e-5)
+    assert row["sag_radius_m"] == pytest.approx(a, rel=1e-7)
+    assert row["hog_radius_m"] == pytest.approx(a, rel=1e-7)
+
+
+def test_diagonal_excursion_uses_the_radial_span():
+    # (span + x, y) with x = 30 m and y = 40 m against the equal radial change.
+    api = kernel()
+    base = api.scr_offsets(case(), [0.0])[0]
+    span = base["horizontal_span_m"] + base["grounded_length_m"]
+    radial = math.hypot(span + 30.0, 40.0) - span
+    diagonal, straight = api.scr_offsets(case(), [{"x_m": 30.0, "y_m": 40.0}, radial])
+    assert diagonal["horizontal_tension_n"] == pytest.approx(
+        straight["horizontal_tension_n"], rel=1e-9)
+
+
+@pytest.mark.parametrize("change, message", [
+    ({"hangoff_angle_deg": 90.0}, "below 90"),
+    ({"submerged_weight_n_m": 0.0}, "submerged_weight_n_m"),
+    ({"grounded_length_m": float("nan")}, "grounded_length_m"),
+])
+def test_scr_rejects_inputs_without_a_catenary(change, message):
+    with pytest.raises(ValueError, match=message):
+        kernel().scr_offsets({**case(), **change}, [0.0])
+
+
+@pytest.mark.parametrize("route", ["scr_offsets", "lazy_wave_offsets"])
+def test_excursion_past_the_anchor_is_rejected(route):
+    with pytest.raises(ValueError, match="excursion span"):
+        getattr(kernel(), route)(case(), [-1.0e5])

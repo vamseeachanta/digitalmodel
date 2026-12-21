@@ -2,13 +2,14 @@
 
 ABOUTME: Converts HullProfile objects from the hull_library into validated
 DiffractionSpec spec.yml files for BEM solver input. Handles the full chain:
-hull profile -> panel mesh -> GDF export -> mass/inertia estimation ->
+hull profile -> panel mesh -> GDF export -> mass/inertia selection ->
 DiffractionSpec assembly -> YAML output. Supports single-hull and batch
 parametric generation via HullParametricSpace.
 
 Key gaps bridged:
 - MESH FILE: in-memory PanelMesh -> on-disk .gdf via export_scaled_gdf
-- MASS/INERTIA: empirical naval architecture formulae from hull dimensions
+- MASS/INERTIA: explicit caller overrides; empirical estimates from hull
+  dimensions only with ``estimate_inertia=True``, labelled as uncited (#4645)
 - ENVIRONMENT/FREQUENCIES/HEADINGS: configurable with sensible defaults
 """
 
@@ -115,7 +116,7 @@ class SpecGeneratorConfig(BaseModel):
         default=15.0, gt=0, description="Heading step in degrees"
     )
 
-    # Inertia overrides (None = use empirical estimation)
+    # Inertia overrides (None = required unless estimate_inertia is True)
     cog_override: Optional[list[float]] = Field(
         None, description="Override centre of gravity [x, y, z] in metres"
     )
@@ -124,6 +125,14 @@ class SpecGeneratorConfig(BaseModel):
     )
     mass_override: Optional[float] = Field(
         None, gt=0, description="Override mass in kg"
+    )
+    estimate_inertia: bool = Field(
+        default=False,
+        description=(
+            "Estimate any missing mass, CoG or radii override from hull "
+            "dimensions. The coefficients have no cited source, so estimated "
+            "fields are tagged 'uncited-estimate' in the spec metadata."
+        ),
     )
 
 
@@ -235,6 +244,31 @@ def estimate_radii_of_gyration(profile: HullProfile) -> list[float]:
     )
 
 
+_UNCITED_INERTIA_TAG = "uncited-estimate:vessel.inertia"
+
+
+def _check_inertia_inputs(config: SpecGeneratorConfig) -> None:
+    """Refuse missing inertia unless the caller opted in to estimation (#4645).
+
+    Raises:
+        ValueError: If an inertia override is missing and
+            ``config.estimate_inertia`` is False.
+    """
+    if config.estimate_inertia:
+        return
+    missing = [
+        name
+        for name in ("mass_override", "cog_override", "radii_override")
+        if not getattr(config, name)
+    ]
+    if missing:
+        raise ValueError(
+            f"Missing inertia input: {', '.join(missing)}. Inertia cannot be "
+            "inferred from hull geometry. Supply each value, or set "
+            "estimate_inertia=True to accept values labelled 'uncited estimate'."
+        )
+
+
 # ---------------------------------------------------------------------------
 # Core bridge: HullProfile -> DiffractionSpec
 # ---------------------------------------------------------------------------
@@ -250,7 +284,9 @@ def generate_diffraction_spec(
     Pipeline:
         1. Generate PanelMesh via HullMeshGenerator.
         2. Export mesh to GDF file on disk.
-        3. Estimate mass, CoG, and radii of gyration.
+        3. Take mass, CoG, and radii of gyration from the config overrides.
+           A missing one is estimated only with ``estimate_inertia=True``, and
+           tagged ``uncited-estimate:vessel.inertia.<field>`` in the metadata.
         4. Build VesselSpec + EnvironmentSpec + FrequencySpec + WaveHeadingSpec.
         5. Assemble and return DiffractionSpec.
 
@@ -261,9 +297,14 @@ def generate_diffraction_spec(
 
     Returns:
         Validated DiffractionSpec ready for to_yaml() serialisation.
+
+    Raises:
+        ValueError: If an inertia override is missing without the opt-in.
+            Nothing is written first.
     """
     if config is None:
         config = SpecGeneratorConfig()
+    _check_inertia_inputs(config)
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -280,11 +321,20 @@ def generate_diffraction_spec(
     export_scaled_gdf(mesh, gdf_path)
     logger.info("Exported GDF: %s", gdf_path)
 
-    # 3. Estimate mass / inertia
-    rho = config.water_density
-    mass = config.mass_override or estimate_mass(profile, rho)
-    cog = config.cog_override or estimate_cog(profile)
-    radii = config.radii_override or estimate_radii_of_gyration(profile)
+    # 3. Mass / inertia: overrides, or labelled estimates with the opt-in
+    estimated: list[str] = []
+    mass = config.mass_override
+    if not mass:
+        mass = estimate_mass(profile, config.water_density)
+        estimated.append("mass")
+    cog = config.cog_override
+    if not cog:
+        cog = estimate_cog(profile)
+        estimated.append("centre_of_gravity")
+    radii = config.radii_override
+    if not radii:
+        radii = estimate_radii_of_gyration(profile)
+        estimated.append("radii_of_gyration")
 
     # 4. Build sub-specs
     # Determine symmetry from mesh
@@ -351,6 +401,16 @@ def generate_diffraction_spec(
     )
     # Keep relative mesh names anchored to the directory that owns the GDF.
     spec._source_dir = output_dir.resolve()
+    if estimated:
+        spec.metadata.tags.append(_UNCITED_INERTIA_TAG)
+        spec.metadata.tags.extend(
+            f"{_UNCITED_INERTIA_TAG}.{field}" for field in estimated
+        )
+        logger.warning(
+            "Inertia for '%s' is an uncited estimate: %s",
+            profile.name,
+            ", ".join(estimated),
+        )
 
     logger.info(
         "Built DiffractionSpec for '%s': mass=%.0f kg, "
@@ -409,15 +469,22 @@ def generate_batch_specs(
         parametric_space: HullParametricSpace defining dimension ranges.
         catalog: HullCatalog containing the base hull.
         output_dir: Root output directory; each variant gets a subdirectory.
-        config: Generation configuration (shared across all variants).
+        config: Generation configuration (shared across all variants). Inertia
+            overrides apply unchanged to every variant; per-variant values
+            need ``estimate_inertia=True``.
 
     Yields:
         (variation_id, spec_yaml_path) tuples.
+
+    Raises:
+        ValueError: On first iteration, before anything is written, if an
+            inertia override is missing without the opt-in.
     """
     from digitalmodel.hydrodynamics.hull_library.parametric_hull import (
         HullParametricSpace,
     )
 
+    _check_inertia_inputs(config or SpecGeneratorConfig())
     output_dir = Path(output_dir)
 
     for variation_id, profile in parametric_space.generate_profiles(catalog):
@@ -447,11 +514,18 @@ def generate_batch_diffraction_specs(
         parametric_space: HullParametricSpace defining dimension ranges.
         catalog: HullCatalog containing the base hull.
         output_dir: Root output directory for mesh GDF files.
-        config: Generation configuration (shared across all variants).
+        config: Generation configuration (shared across all variants). Inertia
+            overrides apply unchanged to every variant; per-variant values
+            need ``estimate_inertia=True``.
 
     Yields:
         (variation_id, DiffractionSpec) tuples.
+
+    Raises:
+        ValueError: On first iteration, before anything is written, if an
+            inertia override is missing without the opt-in.
     """
+    _check_inertia_inputs(config or SpecGeneratorConfig())
     output_dir = Path(output_dir)
 
     for variation_id, profile in parametric_space.generate_profiles(catalog):

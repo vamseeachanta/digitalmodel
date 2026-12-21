@@ -30,9 +30,10 @@ before peak period. Automatic mode calculates gamma, so the builder omits
 gamma without a mode selects `Partially specified`.
 
 Typed height, period and direction are authoritative for matched trains. Raw
-extra trains retain their values. The builder retains a raw `WaveTp` period
-when no `WaveTz` is present; otherwise it writes `WaveTz` and removes stale
-`WaveTp` from the matched train. No spectral conversion is performed.
+extra trains retain their values. A spectral train takes `tp` or `tz`, never a
+bare `period` (#4954): the builder writes `tp` as `WaveTp` and removes a raw
+`WaveTz` from the matched train, or writes `tz` as `WaveTz` and removes a raw
+`WaveTp`. No spectral conversion is performed.
 
 ## Worked example
 

@@ -154,10 +154,10 @@ Each tutorial should follow this proven structure:
 
 ### Phase 2: Populate with Module-Specific Content
 Use existing examples as reference:
-- `examples/fpso_mooring_analysis.ipynb` for Tutorial 6
-- `examples/ocimf_visualization_example.ipynb` for Tutorial 5
-- `examples/lazy_wave_example.py` for Tutorial 2/4
-- `src/marine_engineering/` modules for all technical content
+- `examples/domains/fpso/fpso_mooring_analysis.ipynb` for Tutorial 6
+- `examples/domains/ocimf/ocimf_visualization_example.ipynb` for Tutorial 5
+- `examples/domains/mooring/lazy_wave_example.py` for Tutorial 2/4
+- `src/digitalmodel/marine_ops/marine_engineering/` modules for all technical content
 
 ### Phase 3: Add Interactive Elements
 - ipywidgets for parameter sliders

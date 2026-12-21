@@ -294,6 +294,37 @@ def test_run_aqwa_does_not_receive_thread_count(tmp_path: Path) -> None:
     assert "thread_count" not in run_solve.call_args.kwargs
 
 
+def test_run_aqwa_forwards_explicit_executable_path(tmp_path, monkeypatch) -> None:
+    # #1521: diffraction.executable_path selects the AQWA install; ${VAR} is
+    # expanded so the input file carries no host-specific path.
+    from digitalmodel.hydrodynamics.diffraction.workflow import DiffractionWorkflow
+
+    monkeypatch.setenv("AQWA_TEST_ROOT", str(tmp_path))
+    cfg = _solve_cfg(tmp_path, dry_run=False, operation="run_aqwa")
+    cfg["diffraction"]["executable_path"] = "${AQWA_TEST_ROOT}/v261/aqwa.exe"
+    with patch(
+        "digitalmodel.hydrodynamics.diffraction.aqwa_runner.run_aqwa",
+        return_value=_fake_aqwa_result("COMPLETED"),
+    ) as run_solve:
+        DiffractionWorkflow().router(cfg)
+    assert run_solve.call_args.kwargs["executable_path"] == (
+        tmp_path / "v261" / "aqwa.exe"
+    )
+
+
+def test_run_aqwa_unset_executable_path_keeps_auto_detection(tmp_path) -> None:
+    from digitalmodel.hydrodynamics.diffraction.workflow import DiffractionWorkflow
+
+    with patch(
+        "digitalmodel.hydrodynamics.diffraction.aqwa_runner.run_aqwa",
+        return_value=_fake_aqwa_result("COMPLETED"),
+    ) as run_solve:
+        DiffractionWorkflow().router(
+            _solve_cfg(tmp_path, dry_run=False, operation="run_aqwa")
+        )
+    assert "executable_path" not in run_solve.call_args.kwargs
+
+
 # --- verdict propagation (issue #1631) --------------------------------------
 #
 # RunResult.validation_verdict is already declared (orcawave_runner.py:239) and

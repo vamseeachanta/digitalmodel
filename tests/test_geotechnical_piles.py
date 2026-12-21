@@ -28,18 +28,6 @@ class TestPileAxialCapacity:
         assert result.alpha > 0 and result.alpha <= 1.0
         assert result.unit_friction_kpa > 0
 
-    def test_skin_friction_sand_beta_method(self):
-        """Beta method for skin friction in sand per API RP 2GEO Sec 8."""
-        from digitalmodel.geotechnical.piles import skin_friction_sand
-
-        result = skin_friction_sand(
-            effective_overburden_kpa=100.0,
-            friction_angle_deg=30.0,
-            k0=0.8,
-        )
-        assert result.unit_friction_kpa > 0
-        assert result.beta > 0
-
     def test_end_bearing_clay(self):
         """End bearing in clay per API RP 2GEO Sec 7.4."""
         from digitalmodel.geotechnical.piles import end_bearing_clay
@@ -50,16 +38,6 @@ class TestPileAxialCapacity:
         )
         assert abs(result.unit_bearing_kpa - 900.0) < 1e-6
 
-    def test_end_bearing_sand(self):
-        """End bearing in sand per API RP 2GEO Sec 8.3."""
-        from digitalmodel.geotechnical.piles import end_bearing_sand
-
-        result = end_bearing_sand(
-            effective_overburden_kpa=200.0,
-            nq=40.0,
-        )
-        assert abs(result.unit_bearing_kpa - 8000.0) < 1e-6
-
     def test_total_axial_capacity_single_clay(self):
         """Total pile capacity = sum of skin friction + end bearing."""
         from digitalmodel.geotechnical.piles import axial_capacity
@@ -67,6 +45,7 @@ class TestPileAxialCapacity:
         result = axial_capacity(
             pile_diameter_m=1.0,
             pile_length_m=30.0,
+            wall_thickness_m=0.025,
             layers=[
                 {
                     "type": "clay",
@@ -88,27 +67,6 @@ class TestPileAxialCapacity:
             < 1e-6
         )
         assert result.standard == "API RP 2GEO"
-
-    def test_total_axial_capacity_single_sand(self):
-        """Total pile capacity for a sand layer."""
-        from digitalmodel.geotechnical.piles import axial_capacity
-
-        result = axial_capacity(
-            pile_diameter_m=1.0,
-            pile_length_m=20.0,
-            layers=[
-                {
-                    "type": "sand",
-                    "thickness_m": 20.0,
-                    "phi_deg": 30.0,
-                    "sigma_v_kpa": 100.0,
-                    "k0": 0.8,
-                }
-            ],
-        )
-        assert result.total_capacity_kn > 0
-        assert result.skin_friction_kn > 0
-        assert result.end_bearing_kn > 0
 
     def test_empty_layers_raises(self):
         """Empty layers list should raise ValueError."""

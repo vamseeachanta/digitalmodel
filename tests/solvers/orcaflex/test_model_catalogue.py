@@ -231,6 +231,24 @@ def test_structural_owners_and_path_references(tmp_path):
     assert "tests/prose.py" not in page
 
 
+def test_semantic_diff_is_audit_metadata(tmp_path):
+    """Comparison evidence belongs in the omissions list, outside model cards."""
+    module = load_module()
+    model = tmp_path / "model_library/synthetic"
+    model.mkdir(parents=True)
+    spec = model / "spec.yml"
+    spec.write_text("General: {}\n", encoding="utf-8")
+    diff = model / "semantic_diff.yml"
+    diff.write_text("source: spec.yml\nC1: []\n", encoding="utf-8")
+
+    omissions = []
+    entries = module.catalogue_entries(tmp_path, [(model, [spec, diff])], omissions)
+    page = module.render_catalogue(list(entries), omissions=omissions)
+    assert "<article><h3>model_library/synthetic/spec.yml</h3>" in page
+    assert "<article><h3>model_library/synthetic/semantic_diff.yml</h3>" not in page
+    assert "<li>model_library/synthetic/semantic_diff.yml: " in page
+
+
 def test_package_word_requires_path_context(tmp_path):
     """An ordinary package word alone cannot constitute a model reference."""
     module = load_module()

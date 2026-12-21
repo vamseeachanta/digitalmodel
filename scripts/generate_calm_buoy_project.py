@@ -22,9 +22,10 @@ if sys.platform == 'win32':
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).parent))
 
-from digitalmodel.orcaflex.modular_input_validation import (
+from digitalmodel.solvers.orcaflex.modular_input_validation import (
     ModularInputValidator,
-    ValidationConfig
+    ValidationConfig,
+    ValidationStatus,
 )
 from yaml_key_mapper import YAMLKeyMapper
 
@@ -749,19 +750,46 @@ if __name__ == "__main__":
         print(f"  ⚠️  Warnings: {summary['warnings']}")
         print(f"  ❌ Failed: {summary['failed']}")
         print(f"  Pass rate: {summary['pass_rate']:.1f}%")
+        print(f"  Incomplete (levels not checked): {summary['incomplete']}")
 
-        # Update ai_generated validation section
+        # A level that did not run is recorded as 'Not checked', never 'Pass'
+        # (#4955): level 2 is the OrcaFlex check, level 3 the physical ranges.
+        not_checked = sorted({n for r in results for n in r.levels_not_checked})
+        fully_checked = bool(results) and summary['failed'] == 0 and all(
+            r.overall_status in (ValidationStatus.PASS, ValidationStatus.WARN)
+            for r in results
+        )
         self.config['ai_generated']['validation'].update({
-            'validated_by_ai': summary['failed'] == 0,
+            'validated_by_ai': fully_checked,
             'validation_date': datetime.now().isoformat(),
             'confidence_score': summary['pass_rate'] / 100.0,
             'checks': {
-                'geometry_within_ranges': 'Pass' if summary['failed'] == 0 else 'Fail',
-                'orcaflex_syntax_valid': 'Pass' if summary['failed'] == 0 else 'Fail',
+                'geometry_within_ranges': self._level_check(results, 3),
+                'orcaflex_syntax_valid': self._level_check(results, 2),
             }
         })
 
-        return summary['failed'] == 0
+        if not_checked:
+            names = ", ".join(str(n) for n in not_checked)
+            print(f"  Levels not checked: {names}")
+            for r in results:
+                if r.levels_not_checked:
+                    print(f"    {r.file_path.name}: {r.verdict}")
+
+        return fully_checked
+
+    @staticmethod
+    def _level_check(results, number: int) -> str:
+        """'Pass', 'Fail' or 'Not checked' for one validation level over all files."""
+        if not results or any(number in r.levels_not_checked for r in results):
+            return 'Not checked'
+        for r in results:
+            level = getattr(r, f"level_{number}")
+            if level is None:
+                return 'Not checked'
+            if level.status == ValidationStatus.FAIL or (getattr(level, 'critical_issues', 0) or 0) > 0:
+                return 'Fail'
+        return 'Pass'
 
     def save_updated_config(self) -> None:
         """Save updated configuration with AI-generated sections."""
@@ -979,7 +1007,7 @@ def main():
         print(f"  3. Review validation report: {generator.project_root}/reports/validation/")
 
         if not validation_passed:
-            print(f"\n⚠️  Note: Validation warnings detected. Review reports before analysis.")
+            print(f"\n⚠️  Note: Validation did not pass: a file failed or a level was not checked. Review reports before analysis.")
             return 1
 
         return 0

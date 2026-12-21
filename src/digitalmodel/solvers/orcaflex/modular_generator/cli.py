@@ -30,6 +30,7 @@ from typing import NoReturn
 import yaml
 from pydantic import ValidationError
 
+from ..yaml_utils import load_yaml_document
 from .schema import ProjectInputSpec
 from . import ModularModelGenerator
 
@@ -68,8 +69,7 @@ def validate_spec(input_path: Path) -> ProjectInputSpec | None:
         return None
 
     try:
-        with open(input_path) as f:
-            data = yaml.safe_load(f)
+        data = load_yaml_document(input_path)
     except yaml.YAMLError as e:
         print_error(f"Failed to parse YAML file: {e}")
         return None

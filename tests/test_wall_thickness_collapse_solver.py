@@ -58,29 +58,30 @@ def test_deepwater_root_below_elastic_and_plastic_limits():
 
 @pytest.mark.unit
 def test_deepwater_12in_1500m_fails_collapse_at_12p7mm():
-    # Regression pin: the spurious root reported U=0.245 here. True value
-    # ~1.76 (p_el=12.2 MPa caps resistance; p_c≈11.2 MPa; /1.31 design).
+    # Regression pin: the spurious root reported U=0.245 here. On the minimum
+    # wall t1 = 12.7 x 0.875 - 3 = 8.1125 mm (#5141) p_el = 7.15 MPa caps p_c at
+    # 6.66 MPa, and U = 15.083 x 1.15 x 1.14 / 6.66 = 2.97.
     util, _ = dnv_collapse(12.7)
-    assert 1.6 < util < 1.9
+    assert util == pytest.approx(2.97, abs=0.01)
 
 
 @pytest.mark.unit
 def test_collapse_governed_minimum_matches_hand_calc():
-    # First passing ASME standard wall for this case is 15.88 mm (0.625 in):
-    # U(14.27) > 1, U(15.88) < 1.
-    util_14, _ = dnv_collapse(14.27)
+    # First passing ASME standard wall for this case is 17.475 mm (0.688 in):
+    # U(15.88) > 1, U(17.475) < 1.
     util_16, _ = dnv_collapse(15.88)
-    assert util_14 > 1.0
-    assert util_16 < 1.0
+    util_17, _ = dnv_collapse(17.475)
+    assert util_16 > 1.0
+    assert util_17 < 1.0
 
 
 @pytest.mark.unit
 def test_root_satisfies_eq_5_9():
     _, d = dnv_collapse(12.7)
     p_c, p_el, p_p, f_0 = d["p_c"], d["p_el"], d["p_p"], d["f_0"]
-    t2 = d["t2"]
+    t1 = d["t1"]
     residual = (p_c - p_el) * (p_c**2 - p_p**2) - p_c * p_el * p_p * f_0 * (
-        0.3239 / t2
+        0.3239 / t1
     )
     # Pa^3-scale equation; normalise by p_el^3 for a dimensionless residual.
     assert abs(residual) / p_el**3 < 1e-3

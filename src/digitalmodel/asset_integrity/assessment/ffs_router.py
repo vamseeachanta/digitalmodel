@@ -30,6 +30,10 @@ Classification logic follows the applicability criteria of API 579-1/ASME FFS-1
   Part 6 tracer: characterization + Level 1 screen + Level 2 equivalent-LTA
   bounding).
 
+  One or two pits that meet conditions 2 to 4 route explicitly to Part 5 (LML),
+  citing Para. 6.2.5.1(f).  Every result carries a ``routing_basis`` with the
+  rule applied, the reason and the reference.
+
 The router computes the fraction of grid cells that have degraded below
 (nominal_wt - DEGRADED_THRESHOLD_FRACTION * nominal_wt) to separate uniform
 from localised loss patterns.  Engineers may override via ``force_type``
@@ -38,7 +42,12 @@ from localised loss patterns.  Engineers may override via ``force_type``
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pandas as pd
+
+if TYPE_CHECKING:
+    from .pitting import PitFieldCharacterization
 
 # Fraction of nominal WT below which a cell is considered "degraded"
 _DEGRADED_FRACTION_OF_NOMINAL = 0.10  # >10 % loss counts as degraded cell
@@ -52,7 +61,14 @@ _PITTING_MAX_PITTED_FRACTION = 0.10
 _PITTING_MAX_COMPONENT_FRACTION = 0.02
 _PITTING_MIN_BACKGROUND_FRACTION = 0.95
 
+# One pit, or two pits, on an otherwise sound grid goes to Part 5.
+_ISOLATED_MAX_PIT_COUNT = 2
+_ISOLATED_REFERENCE = "API 579-1/ASME FFS-1 (2021) Para. 6.2.5.1(f)"
+# TODO(#4944): read Para. 6.2.5.1(f) in a verified copy and confirm whether it
+# sets a spacing that makes a pair "isolated".  No distance is assumed here.
+
 _VALID_FORCE_TYPES = {"GML", "LML", "PITTING"}
+_PART = {"GML": "Part 4", "LML": "Part 5", "PITTING": "Part 6"}
 
 
 class FFSRouter:
@@ -86,7 +102,9 @@ class FFSRouter:
                 auto_classified (bool): True when heuristic was used
                 pitting (dict): heuristic metrics when auto-classified —
                     detected flag, pit_count, pitted_cell_fraction,
-                    largest_pit_fraction, background_median_ratio
+                    largest_pit_fraction, background_median_ratio,
+                    sharp_pits (1 or more pits meeting all but the count)
+                routing_basis (dict): rule, part, reason, reference
 
         Raises:
             ValueError: If force_type is not ``'GML'``, ``'LML'``,
@@ -108,19 +126,25 @@ class FFSRouter:
                 "nominal_od_in": nominal_od_in,
                 "nominal_wt_in": nominal_wt_in,
                 "auto_classified": False,
+                "routing_basis": {
+                    "rule": "USER_OVERRIDE",
+                    "part": _PART[_normalised],
+                    "reason": f"force_type set to {_normalised}; morphology not used.",
+                    "reference": None,
+                },
             }
 
         degraded_fraction = FFSRouter._compute_degraded_fraction(
             grid_df, nominal_wt_in
         )
 
-        pitting_metrics = FFSRouter._pitting_morphology(grid_df, nominal_wt_in)
-        if pitting_metrics["detected"]:
-            assessment_type = "PITTING"
-        else:
-            assessment_type = (
-                "GML" if degraded_fraction >= _GML_FRACTION_THRESHOLD else "LML"
-            )
+        # Local import: pitting depends on level2_engine; keep router import light.
+        from .pitting import characterize_pit_field
+
+        pitting_metrics = FFSRouter.pitting_morphology(
+            characterize_pit_field(grid_df, nominal_wt_in)
+        )
+        assessment_type, basis = FFSRouter._route(pitting_metrics, degraded_fraction)
 
         return {
             "assessment_type": assessment_type,
@@ -129,37 +153,64 @@ class FFSRouter:
             "nominal_wt_in": nominal_wt_in,
             "auto_classified": True,
             "pitting": pitting_metrics,
+            "routing_basis": basis,
         }
 
     @staticmethod
-    def _pitting_morphology(
-        grid_df: pd.DataFrame, nominal_wt_in: float
-    ) -> dict:
+    def _route(metrics: dict, degraded_fraction: float) -> tuple[str, dict]:
+        """Return the assessment type and the stated basis for it."""
+        count = metrics["pit_count"]
+        reference = None
+        if metrics["detected"]:
+            atype, rule = "PITTING", "PIT_FIELD"
+            reason = (f"{count} separate pits on a sound background "
+                      f"(at least {_PITTING_MIN_PIT_COUNT} needed for a pit field).")
+        elif metrics["sharp_pits"] and count <= _ISOLATED_MAX_PIT_COUNT:
+            atype = "LML"
+            rule = "SINGLE_PIT" if count == 1 else "ISOLATED_PAIR"
+            subject = "A single pit" if count == 1 else "Only two pits"
+            reason = (f"{subject} on a sound background: assessed as a local thin "
+                      "area under Part 5.")
+            if count == 2:
+                reason += (" The pair is taken as isolated because the grid holds no "
+                           "other pit; no spacing limit was checked.")
+            reference = _ISOLATED_REFERENCE
+        else:
+            general = degraded_fraction >= _GML_FRACTION_THRESHOLD
+            atype, rule = ("GML" if general else "LML"), "DEGRADED_FRACTION"
+            reason = (f"Degraded cell fraction {degraded_fraction:.4f} is "
+                      f"{'at or above' if general else 'below'} the "
+                      f"{_GML_FRACTION_THRESHOLD} general-loss threshold.")
+        return atype, {"rule": rule, "part": _PART[atype], "reason": reason,
+                       "reference": reference}
+
+    @staticmethod
+    def pitting_morphology(char: PitFieldCharacterization) -> dict:
         """Evaluate the documented pitting-morphology heuristic.
 
         Returns a small metrics dict with a ``detected`` flag.  Conservative
-        by design: ALL four conditions must hold, so contiguous-loss grids
+        by design: the conditions must hold together, so contiguous-loss grids
         (GML/LML) never flip to PITTING.
         """
-        # Local import: pitting depends on level2_engine; keep router import light.
-        from .pitting import characterize_pit_field
-
-        char = characterize_pit_field(grid_df, nominal_wt_in)
+        nominal_wt_in = char.nominal_wt_in
         total = max(char.total_valid_cells, 1)
         largest_fraction = char.largest_pit_cells / total
         background_ratio = (
             char.background_median_in / nominal_wt_in if nominal_wt_in > 0 else 0.0
         )
 
-        detected = (
-            char.pit_count >= _PITTING_MIN_PIT_COUNT
-            and 0.0 < char.pitted_cell_fraction <= _PITTING_MAX_PITTED_FRACTION
-            and largest_fraction <= _PITTING_MAX_COMPONENT_FRACTION
+        sharp_pits = (
+            0.0 < char.pitted_cell_fraction <= _PITTING_MAX_PITTED_FRACTION
+            # A one-cell loss is a pit at this grid's resolution even when the
+            # grid is too small for the area fraction to show it.
+            and (largest_fraction <= _PITTING_MAX_COMPONENT_FRACTION
+                 or char.largest_pit_cells == 1)
             and background_ratio >= _PITTING_MIN_BACKGROUND_FRACTION
         )
 
         return {
-            "detected": bool(detected),
+            "detected": bool(sharp_pits and char.pit_count >= _PITTING_MIN_PIT_COUNT),
+            "sharp_pits": bool(sharp_pits),
             "pit_count": char.pit_count,
             "pitted_cell_fraction": char.pitted_cell_fraction,
             "largest_pit_fraction": largest_fraction,

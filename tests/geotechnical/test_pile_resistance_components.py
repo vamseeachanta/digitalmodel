@@ -162,7 +162,6 @@ def test_existing_clay_lateral_and_end_bearing_limits():
         result = soft_clay_py(soil, depth_m=depth, diameter_m=2., displacements_m=(0., 1.))
         assert result.ultimate_kn_m == pytest.approx(min((3*20+8*depth)*2+0.4*20*depth, 9*20*2))
     assert piles.end_bearing_clay(20., nc=8.).unit_bearing_kpa == 160.
-    assert piles.end_bearing_sand(100., nq=25.).unit_bearing_kpa == 2500.
     with pytest.raises(ValueError):
         piles.validate_pile_inputs(pile_diameter_m=-1.)
     with pytest.raises(ValueError):

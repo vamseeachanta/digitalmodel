@@ -148,7 +148,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -91.1
-    - 0
+    - 0.0
     - -1.485
     SupportOrientation:
     - 0
@@ -158,7 +158,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -96.099
-    - 0
+    - 0.0
     - -1.568
     SupportOrientation:
     - 0
@@ -168,7 +168,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -101.093
-    - 0
+    - 0.0
     - -1.818
     SupportOrientation:
     - 0
@@ -178,7 +178,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -106.075
-    - 0
+    - 0.0
     - -2.234
     SupportOrientation:
     - 0
@@ -188,7 +188,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -111.041
-    - 0
+    - 0.0
     - -2.816
     SupportOrientation:
     - 0
@@ -198,7 +198,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -115.984
-    - 0
+    - 0.0
     - -3.564
     SupportOrientation:
     - 0
@@ -208,7 +208,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -120.9
-    - 0
+    - 0.0
     - -4.475
     SupportOrientation:
     - 0
@@ -218,7 +218,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -125.783
-    - 0
+    - 0.0
     - -5.55
     SupportOrientation:
     - 0
@@ -228,7 +228,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -130.628
-    - 0
+    - 0.0
     - -6.787
     SupportOrientation:
     - 0
@@ -238,7 +238,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -135.428
-    - 0
+    - 0.0
     - -8.185
     SupportOrientation:
     - 0
@@ -248,7 +248,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -140.179
-    - 0
+    - 0.0
     - -9.741
     SupportOrientation:
     - 0
@@ -258,7 +258,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -144.876
-    - 0
+    - 0.0
     - -11.456
     SupportOrientation:
     - 0
@@ -268,7 +268,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -149.513
-    - 0
+    - 0.0
     - -13.326
     SupportOrientation:
     - 0
@@ -278,7 +278,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -154.085
-    - 0
+    - 0.0
     - -15.349
     SupportOrientation:
     - 0
@@ -288,7 +288,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -158.587
-    - 0
+    - 0.0
     - -17.524
     SupportOrientation:
     - 0
@@ -298,7 +298,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -163.014
-    - 0
+    - 0.0
     - -19.848
     SupportOrientation:
     - 0
@@ -308,7 +308,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -167.361
-    - 0
+    - 0.0
     - -22.317
     SupportOrientation:
     - 0
@@ -318,7 +318,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -171.623
-    - 0
+    - 0.0
     - -24.931
     SupportOrientation:
     - 0
@@ -328,7 +328,7 @@ Vessels:
   - SupportType: Support type2
     SupportPosition:
     - -175.796
-    - 0
+    - 0.0
     - -27.685
     SupportOrientation:
     - 0

@@ -8,10 +8,32 @@ Replaces duplicate implementations in:
 - src/digitalmodel/modules/orcaflex/library_generator.py
 """
 
+import logging
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from digitalmodel.common import fast_yaml
+from digitalmodel.common.yaml_dump import NoAliasSafeDumper
+
+logger = logging.getLogger(__name__)
+
+
+def load_yaml_document(path: Path) -> Any:
+    """Read UTF-8 YAML, warning when legacy cp1252 decoding is used."""
+    try:
+        with path.open(encoding="utf-8-sig") as stream:
+            return fast_yaml.safe_load(stream)
+    except UnicodeDecodeError:
+        raw = path.read_bytes()
+        text = raw.decode("cp1252")
+        logger.warning(
+            "Reading YAML file %s with cp1252 after UTF-8 decoding failed; "
+            "check the source encoding for mixed or damaged text",
+            path,
+        )
+        return fast_yaml.safe_load(text)
 
 
 class OrcaFlexLoader(yaml.SafeLoader):
@@ -34,7 +56,7 @@ def _construct_native_null(loader: yaml.SafeLoader, node: yaml.ScalarNode) -> An
 OrcaFlexLoader.add_constructor('tag:yaml.org,2002:null', _construct_native_null)
 
 
-class OrcaFlexDumper(yaml.SafeDumper):
+class OrcaFlexDumper(NoAliasSafeDumper):
     """Custom YAML dumper for OrcaFlex format.
 
     Handles:
@@ -42,6 +64,7 @@ class OrcaFlexDumper(yaml.SafeDumper):
     - bool -> Yes/No (OrcaFlex boolean format)
     - sort_keys=False (preserve insertion order)
     - width=1000 (avoid unwanted line wrapping)
+    - no anchors or aliases (the OrcaFlex reader rejects them)
     """
     pass
 
@@ -111,7 +134,9 @@ def orcaflex_load(path: Path) -> tuple[dict, list[str]]:
                     in_header = False
             yaml_lines.append(line)
 
-    data = yaml.load('\n'.join(yaml_lines), Loader=OrcaFlexLoader) or {}
+    # The lines keep their newlines; joining with another one would add blank
+    # lines inside block scalars.
+    data = yaml.load(''.join(yaml_lines), Loader=OrcaFlexLoader) or {}
     return data, header_lines
 
 

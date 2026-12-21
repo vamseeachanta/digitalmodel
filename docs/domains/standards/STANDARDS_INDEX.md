@@ -277,11 +277,8 @@ bash scripts/validate_cross_repo_standards.sh --only-failures
 
 ## Related Documentation
 
-- [File Organization Standards](../modules/standards/FILE_ORGANIZATION_STANDARDS.md)
-- [HTML Reporting Standards](../modules/standards/HTML_REPORTING_STANDARDS.md)
-- [Testing Framework Standards](../modules/standards/TESTING_FRAMEWORK_STANDARDS.md)
-- [AI Agent Guidelines](../modules/ai/AI_AGENT_GUIDELINES.md)
-- [Development Workflow](../modules/workflow/DEVELOPMENT_WORKFLOW.md)
+- [Repository structure standard](../../standards/repo-structure.md)
+- [HTML Reporting Standards](../project-docs/HTML_REPORTING_STANDARDS.md)
 
 ---
 

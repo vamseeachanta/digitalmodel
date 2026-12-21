@@ -26,6 +26,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
     Exposure,
     FieldJointCoating,
     LinepipeCoating,
+    mean_current_density,
 )
 
 EDITION = "2010"
@@ -332,3 +333,88 @@ class TestProtectedLength:
         assert cp.f103_protected_length is protected_length
         assert cp.f103_design_bracelet_cp is design_bracelet_cp
         assert cp.F103BraceletDesignInput is BraceletDesignInput
+
+
+class TestMcpWorkedCaseAndInputContract:
+    """Appendix A3 case for the MCP port, and the input limits (#5052)."""
+
+    def test_a3_case_2019_edition(self):
+        """A3 under the 2019 edition: i_cm 0.050, FBE a = 0.030, b = 0.0010.
+
+        f_cm = 0.030 + 0.0010 * 12.5 = 0.0425; f_cf = 0.030 + 0.0010 * 25 = 0.055.
+        I_cm = 10 175.6 * 0.050 * 0.0425 = 21.623 A; I_cf = 27.983 A.
+        M = 21.623 * 25 * 8760 / (2000 * 0.80) = 2959.7 kg -> ceil(73.99) = 74.
+        N_final = ceil(27.983 / 1.4617) = 20; mass governs; 10 000 / 74 = 135.14 m.
+        PL = 3234.0 * sqrt(0.0175 / 0.055) = 1824.2 m.
+        """
+        result = design_bracelet_cp(_a3_input(), edition="2019")
+        assert result.mean_current_demand_A == pytest.approx(21.623, abs=1e-3)
+        assert result.final_current_demand_A == pytest.approx(27.983, abs=1e-3)
+        assert result.total_net_mass_kg == pytest.approx(2959.67, abs=0.01)
+        assert result.number_of_anodes_mass == result.number_of_anodes == 74
+        assert result.number_of_anodes_final == 20
+        assert result.governing_case == "mass"
+        assert result.anode_spacing_m == pytest.approx(135.14, abs=0.01)
+        assert result.protected_length_m == pytest.approx(1824.2, abs=0.1)
+        assert result.spacing_ok
+        assert result.current_output_ok
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "outer_diameter_m",
+            "wall_thickness_m",
+            "length_m",
+            "design_life_years",
+            "seawater_resistivity_ohm_m",
+            "steel_resistivity_ohm_m",
+            "bracelet_net_mass_kg",
+            "bracelet_length_m",
+            "bracelet_thickness_m",
+            "bracelet_exposed_area_m2",
+            "delta_E_me_V",
+        ],
+    )
+    @pytest.mark.parametrize("value", [math.nan, math.inf, 0.0, -1.0])
+    def test_positive_inputs_are_named(self, name, value):
+        with pytest.raises(ValueError, match=name):
+            _a3_input(**{name: value})
+
+    @pytest.mark.parametrize("name", ["fluid_temperature_c", "anode_surface_temperature_c"])
+    @pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, -300.0])
+    def test_temperatures_are_named(self, name, value):
+        with pytest.raises(ValueError, match=name):
+            _a3_input(**{name: value})
+
+    @pytest.mark.parametrize("edition", ["2010", "2019"])
+    def test_anode_temperature_outside_the_table_is_named(self, edition):
+        with pytest.raises(ValueError, match="anode_surface_temperature_c=85"):
+            design_bracelet_cp(_a3_input(anode_surface_temperature_c=85.0), edition=edition)
+
+    @pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+    def test_table_lookup_rejects_nonfinite_fluid_temperature(self, value):
+        """A NaN used to fall through to the open-ended > 120 °C column."""
+        with pytest.raises(ValueError, match="fluid_temp_c"):
+            mean_current_density(Exposure.NON_BURIED, value, EDITION)
+
+    def test_changed_field_is_checked_again(self):
+        inp = _a3_input()
+        inp.fluid_temperature_c = math.nan
+        with pytest.raises(ValueError, match="fluid_temperature_c"):
+            design_bracelet_cp(inp, edition=EDITION)
+
+    def test_joint_length_alone_is_rejected(self):
+        """It used to be ignored, so the joints were designed as coated linepipe."""
+        with pytest.raises(ValueError, match="field_joint_length_m"):
+            _a3_input(field_joint_length_m=0.3)
+
+    def test_bracelet_longer_than_pipeline_is_rejected(self):
+        with pytest.raises(ValueError, match="bracelet_length_m must not exceed length_m"):
+            _a3_input(length_m=0.2)
+
+    def test_anodes_that_do_not_fit_are_rejected(self):
+        """rho = 1e5 ohm-m: R = 0.315e5 / sqrt(0.30527) = 57 013 ohm, I_a = 4.385e-6 A,
+        so about 2.03 million anodes, 0.005 m apart, for 0.30 m bracelets."""
+        inp = _a3_input(seawater_resistivity_ohm_m=1.0e5)
+        with pytest.raises(ValueError, match="do not fit on length_m"):
+            design_bracelet_cp(inp, edition=EDITION)

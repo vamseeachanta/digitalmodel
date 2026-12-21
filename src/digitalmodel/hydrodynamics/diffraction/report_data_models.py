@@ -144,7 +144,8 @@ class DiffractionReportData(ReportDataModel):
     bm_transverse: Optional[float] = None       # metres
     bm_longitudinal: Optional[float] = None     # metres
     kb: Optional[float] = None                  # metres
-    radii_of_gyration: Optional[Dict[str, float]] = None  # r_xx, r_yy, r_zz
+    # r_xx, r_yy, r_zz; None = not evaluated (invalid mass or inertia)
+    radii_of_gyration: Optional[Dict[str, Optional[float]]] = None
 
     # Natural periods (computed from restoring + inertia + added mass)
     natural_periods: Optional[Dict[str, Optional[float]]] = None

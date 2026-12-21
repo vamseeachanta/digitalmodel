@@ -135,11 +135,11 @@ class TestHullProfileToVesselConfig:
         assert vc.block_coefficient == 0.82
         assert vc.name == "test_hull"
 
-    def test_none_block_coefficient_defaults(self):
-        """When block_coefficient is None, should default to 0.80."""
+    def test_none_block_coefficient_is_refused(self):
+        """The forces scale with Cb, so no value is assumed (#4979 HL-20)."""
         profile = _make_hull_profile(block_coefficient=None)
-        vc = hull_profile_to_vessel_config(profile)
-        assert vc.block_coefficient == pytest.approx(0.80)
+        with pytest.raises(ValueError, match="no block_coefficient"):
+            hull_profile_to_vessel_config(profile)
 
     def test_returned_type(self):
         from digitalmodel.hydrodynamics.passing_ship.configuration import VesselConfig

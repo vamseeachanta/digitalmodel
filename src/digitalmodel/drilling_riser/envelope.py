@@ -10,7 +10,14 @@ Responses (all move with the sweep — the anti-degeneracy requirement):
   * von Mises utilisation — API STD 2RD combined tension+bending check fed the
     beam-column bending moment M(z) (so it responds to offset/current);
   * tensioner / TJ stroke — geometric setdown(offset) + RAO heave(Hs);
-  * moonpool clearance — vessel excursion vs the moonpool half-dimension.
+  * moonpool clearance — lateral riser displacement at the hull bottom vs the
+    moonpool half-dimension. The riser top hangs from the upper flex joint and
+    moves with the vessel, so the vessel offset from the well is not the
+    riser's displacement inside the moonpool (#4862). The displacement is
+    ``drop * tan(upper flex-joint angle)``, where ``drop`` is the vertical
+    distance from the upper flex joint down to the hull bottom
+    (:attr:`RigEnvelopeLimits.ufj_to_hull_bottom_m`). Without that drop the
+    limit is inactive (NaN).
 
 Criteria: flex-joint angle limits (API RP 16Q) and the von Mises design factor
 (API STD 2RD) resolve fail-closed through cited getters
@@ -109,6 +116,12 @@ class CurrentProfile:
         """Uniform static drag per unit length: w = 1/2 rho Cd D U^2 (SI).
 
         Uses the surface speed; the dormant depth profile is not yet integrated.
+
+        Basis (#5433): rho = 1025 kg/m^3 (sea water) and Cd = 1.2 (sub-critical
+        Cd of a bare riser, as used by AMJIG) are fixed module constants, not
+        inputs. A caller that needs another density, a Reynolds-number
+        dependent Cd or the drag diameter of buoyancy modules must scale the
+        result or use another drag member.
         """
         return (
             0.5
@@ -121,10 +134,36 @@ class CurrentProfile:
 
 @dataclass(frozen=True)
 class RiserSection:
+    """Steel riser section, with an optional separate diameter for current drag.
+
+    ``outer_diameter_m`` and ``wall_thickness_m`` are the steel pipe; they set
+    the bending stiffness and the API STD 2RD stress check. ``drag_diameter_m``
+    is the diameter that the current acts on (#4873), for example the outer
+    diameter of the buoyancy foam on a foamed joint. ``None`` (default) takes
+    the steel outer diameter, which is the bare-pipe case and the behaviour
+    before #4873.
+    """
+
     outer_diameter_m: float
     wall_thickness_m: float
     youngs_modulus_pa: float = 2.07e11
     smys_pa: float = 4.48e8
+    drag_diameter_m: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        if self.drag_diameter_m is not None and (
+            not math.isfinite(self.drag_diameter_m) or self.drag_diameter_m <= 0.0
+        ):
+            raise ValueError(
+                f"drag_diameter_m must be finite and > 0, got {self.drag_diameter_m!r}"
+            )
+
+    @property
+    def hydrodynamic_diameter_m(self) -> float:
+        """Diameter for the current drag load [m]: ``drag_diameter_m`` or the steel OD."""
+        if self.drag_diameter_m is None:
+            return self.outer_diameter_m
+        return self.drag_diameter_m
 
     @property
     def inner_diameter_m(self) -> float:
@@ -146,6 +185,11 @@ class RigEnvelopeLimits:
     tj_stroke_m: Optional[float] = None
     tensioner_stroke_m: Optional[float] = None
     moonpool_half_min_m: Optional[float] = None
+    #: Vertical drop from the upper flex joint down to the hull bottom (keel at
+    #: the moonpool) [m] (#4862). Rig-specific geometry, a caller input with no
+    #: default. ``None`` -> the moonpool clearance limit is inactive (NaN), even
+    #: when ``moonpool_half_min_m`` is given.
+    ufj_to_hull_bottom_m: Optional[float] = None
     #: Rated wellhead/conductor bending-moment capacity [kN.m] and flex-joint
     #: hardware angular rating [deg] (#1345). None -> that limit is inactive
     #: (the public data columns ship empty; the paired wed issue populates them).
@@ -205,6 +249,28 @@ class EnvelopeResult:
     #: only the allowable mask changes with this tag.
     criteria_set: str = "16q"
     criteria_category: str = ""
+    #: ``"varying"`` or ``"constant"``: tension model of the static response (#4860).
+    tension_model: str = "varying"
+    #: True where a flex-joint angle of the static response exceeds the
+    #: small-angle limit (10 deg), shape ``(n_offset, n_current)``; such a point
+    #: lies outside the linear model (#4860).
+    small_angle_exceeded: Optional[np.ndarray] = None
+
+    @property
+    def notes(self) -> tuple:
+        """Statements that qualify the surface: constant tension, small-angle limit (#4860)."""
+        from digitalmodel.drilling_riser.riser_response import CONSTANT_TENSION_NOTE
+
+        out = []
+        if self.tension_model == "constant":
+            out.append(CONSTANT_TENSION_NOTE)
+        if self.small_angle_exceeded is not None and bool(np.any(self.small_angle_exceeded)):
+            out.append(
+                f"{int(np.sum(self.small_angle_exceeded))} offset-current points have a "
+                "flex-joint angle above the 10 deg small-angle limit; the linear model "
+                "is not valid there"
+            )
+        return tuple(out)
 
     @property
     def operable_fraction(self) -> float:
@@ -269,10 +335,29 @@ def _von_mises_utilisation(
         design_factor=design_factor,
     )
     n = response.z_m.size
-    tensions_kn = np.full(n, tension_n / 1000.0)  # constant screening tension
+    if response.tension_n is not None:
+        tensions_kn = np.asarray(response.tension_n, dtype=float) / 1000.0  # T(z), #4860
+    else:
+        tensions_kn = np.full(n, tension_n / 1000.0)  # constant screening tension
     moments_knm = response.bending_moment_nm / 1000.0
     results = check_api_rp_2rd(pipe, response.z_m, tensions_kn, moments_knm)
     return max(r.utilisation for r in results)
+
+
+def _moonpool_displacement_m(drop_m: float, upper_angle_deg: float) -> float:
+    """Lateral riser displacement at the hull bottom [m] (#4862).
+
+    The riser below the upper flex joint is taken as straight over the short
+    ``drop_m`` to the hull bottom, inclined at ``upper_angle_deg`` from the
+    vertical: displacement = ``drop_m * tan(angle)``. The riser radius is not
+    added; the uncited ``DEFAULT_MOONPOOL_CLEARANCE_MARGIN_M`` is the only
+    allowance between the riser centreline and the moonpool wall.
+    """
+    if not math.isfinite(drop_m) or drop_m < 0.0:
+        raise ValueError(f"ufj_to_hull_bottom_m must be finite and >= 0, got {drop_m!r}")
+    if upper_angle_deg >= 90.0:
+        return math.inf
+    return drop_m * math.tan(math.radians(upper_angle_deg))
 
 
 def compute_operating_envelope(
@@ -292,8 +377,18 @@ def compute_operating_envelope(
     dynamic: bool = False,
     atlas_root: Optional[Path] = None,
     conductor: Optional["ConductorInput"] = None,
+    bottom_tension_n: Optional[float] = None,
+    constant_tension: bool = False,
 ) -> EnvelopeResult:
     """Sweep offset x current x seastate → envelope surface. See module docstring.
+
+    ``bottom_tension_n`` (#4860): effective tension at the lower flex joint [N],
+    for example the top tension less the submerged weight of riser and
+    contents. ``tension_n`` is then the tension at the upper flex joint and the
+    static response uses tension varying linearly between the two.
+    ``constant_tension=True`` is the explicit choice of one constant tension
+    ``tension_n``, which understates the lower flex-joint angle of a riser
+    whose tension falls towards the seabed. Exactly one of the two is required.
 
     ``dynamic=True`` engages the solver-tier (#1346): the von Mises utilisation
     is multiplied by the dynamic amplification factor from the
@@ -320,8 +415,12 @@ def compute_operating_envelope(
         k: np.full(shape, np.nan)
         for k in ("flexjoint_angle", "von_mises", "stroke", "moonpool", "wh_moment")
     }
-    diameter = section.outer_diameter_m
+    # Current drag acts on the hydrodynamic diameter (foam OD on a foamed joint,
+    # #4873); stiffness and stress use the steel section.
+    diameter = section.hydrodynamic_diameter_m
 
+    small_angle = np.zeros((offsets.size, currents.size), dtype=bool)
+    tension_model = "constant" if constant_tension else "varying"
     for i, off_pct in enumerate(offsets):
         x_offset = watch_circle_radius_m(float(off_pct), water_depth_m)
         setdown = x_offset**2 / (2.0 * length_m)
@@ -333,7 +432,10 @@ def compute_operating_envelope(
                 tension_n=tension_n,
                 ei_nm2=section.ei_nm2,
                 current_load_n_per_m=w,
+                bottom_tension_n=bottom_tension_n,
+                constant_tension=constant_tension,
             )
+            small_angle[i, j] = resp.small_angle_exceeded
             static_angle_deg = max(abs(resp.angle_lower_deg), abs(resp.angle_upper_deg))
             vm = _von_mises_utilisation(
                 section, resp, tension_n, criteria.von_mises_design_factor
@@ -393,13 +495,20 @@ def compute_operating_envelope(
                 stroke_avail = rig_limits.tj_stroke_m or rig_limits.tensioner_stroke_m
                 if stroke_avail:
                     util["stroke"][i, j, k] = (setdown + heave) / stroke_avail
-                if rig_limits.moonpool_half_min_m:
+                if (
+                    rig_limits.moonpool_half_min_m
+                    and rig_limits.ufj_to_hull_bottom_m is not None
+                ):
                     allow = (
                         rig_limits.moonpool_half_min_m
                         - DEFAULT_MOONPOOL_CLEARANCE_MARGIN_M
                     )
+                    displacement = _moonpool_displacement_m(
+                        rig_limits.ufj_to_hull_bottom_m,
+                        abs(resp.angle_upper_deg) + dyn_angle,
+                    )
                     util["moonpool"][i, j, k] = (
-                        x_offset / allow if allow > 0 else np.inf
+                        displacement / allow if allow > 0 else np.inf
                     )
 
     # Apply the mode's active-limit set: limits not gating this mode -> NaN
@@ -443,4 +552,6 @@ def compute_operating_envelope(
         dynamic_provenance=dynamic_provenance,
         criteria_set=criteria.criteria_set,
         criteria_category=criteria.category,
+        tension_model=tension_model,
+        small_angle_exceeded=small_angle,
     )

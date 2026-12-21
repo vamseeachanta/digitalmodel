@@ -455,15 +455,14 @@ def upgrade_spec(spec: dict, target_type: DetectedModelType) -> dict:
 if __name__ == "__main__":
     import sys
 
-    import yaml
+    from digitalmodel.solvers.orcaflex.yaml_utils import load_yaml_document
 
     if len(sys.argv) < 2:
         print(f"Usage: {sys.argv[0]} <spec.yml>")
         sys.exit(1)
 
     spec_path = Path(sys.argv[1])
-    with open(spec_path) as f:
-        spec = yaml.safe_load(f)
+    spec = load_yaml_document(spec_path)
 
     result = detect_model_type(spec)
     print(f"Type: {result.model_type.value} (confidence: {result.confidence:.0%})")

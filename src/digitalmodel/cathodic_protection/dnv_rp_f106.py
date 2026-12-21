@@ -11,6 +11,7 @@ from enum import Enum
 from pydantic import BaseModel, ConfigDict, Field
 
 from digitalmodel.citations import Citation, validate_citation
+from digitalmodel.common.limits import within_limit
 
 
 _F106_WIKI_PATH = "wikis/engineering-standards/wiki/standards/dnv-rp-f106.md"
@@ -246,7 +247,7 @@ def validate_thickness(
     citation = _f106_citation(
         "§5.4 / §5.6.5", "Coating material and thickness control."
     )
-    is_valid = measured_thickness_mm >= minimum
+    is_valid = within_limit(minimum, measured_thickness_mm)
     return ValidationResult(
         coating_type=coating,
         measured_thickness_mm=measured_thickness_mm,

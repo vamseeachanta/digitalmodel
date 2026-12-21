@@ -70,12 +70,27 @@ class QTFComponent:
         Only valid for difference-frequency QTF.
 
         Returns:
-            Mean drift force at each frequency.
+            Signed mean drift force at each frequency (real part of the
+            complex QTF diagonal).
+
+        Raises:
+            ValueError: If the QTF type is not difference-frequency, or if the
+                diagonal is not real within a relative tolerance of 1e-3.
         """
         if self.qtf_type != QTFType.DIFFERENCE_FREQUENCY:
             raise ValueError("Mean drift only available for difference-frequency QTF")
 
-        return np.diag(self.amplitude)
+        # AQ-08: the mean drift is the signed real part of the diagonal; the
+        # amplitude discards the sign (phase pi) and hence the drift direction.
+        diag = np.diag(self.complex_qtf)
+        scale = float(np.max(np.abs(diag))) if diag.size else 0.0
+        if diag.size and np.max(np.abs(diag.imag)) > 1e-3 * scale:
+            raise ValueError(
+                "QTF diagonal is not real (max |Im| "
+                f"{np.max(np.abs(diag.imag)):.3e} > 1e-3 x {scale:.3e}); "
+                "mean drift is not defined"
+            )
+        return np.real(diag)
 
 
 @dataclass

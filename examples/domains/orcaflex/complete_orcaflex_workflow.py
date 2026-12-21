@@ -188,11 +188,11 @@ def example_fpso_mooring_design():
 
         if segment['type'] == 'chain':
             print(f"    {i+1}. {segment['name']}: {segment['length']:.0f}m")
-            print(f"       Chain {component['grade']} {component['diameter']}mm, MBL={component['minimum_breaking_load']}kN")
+            print(f"       Chain {component['grade']} {component['diameter']}mm, MBL={component['minimum_breaking_load']:.1f}kN")
 
         elif segment['type'] == 'wire_rope':
             print(f"    {i+1}. {segment['name']}: {segment['length']:.0f}m")
-            print(f"       Wire rope {component['construction']} {component['diameter']}mm, MBL={component['minimum_breaking_load']}kN")
+            print(f"       Wire rope {component['construction']} {component['diameter']}mm, MBL={component['minimum_breaking_load']:.1f}kN")
 
     anchor = mooring_line['anchor']
     print(f"  Anchor: {anchor['type']}, {anchor['dry_weight']}kg, capacity={anchor['design_capacity_kn']}kN")
@@ -403,7 +403,7 @@ def example_tlp_deepwater():
         if segment['type'] == 'synthetic_rope':
             print(f"    {i+1}. {segment['name']}: {segment['length']:.0f}m")
             print(f"       {component['fiber_type'].upper()} rope {component['diameter']}mm")
-            print(f"       MBL: {component['minimum_breaking_load']} kN")
+            print(f"       MBL: {component['minimum_breaking_load']:.1f} kN")
             print(f"       Floats: {component['floats']} (reduces submerged weight)")
             print(f"       Elongation@50%: {component['elongation_at_50_mbl']}%")
 

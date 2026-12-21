@@ -127,7 +127,10 @@ def round_values(value):
     if isinstance(value, float):
         if not math.isfinite(value):
             raise ValueError("nonfinite generated value")
-        return float(format(value, ".6g")) if value else 0.0
+        # Round to 12 digits first: a value on a 6-digit half-point (the
+        # bend-radius limit is 54.76875 m) otherwise flips its last digit with
+        # one unit of floating-point noise between runners (issue #5482).
+        return float(format(float(format(value, ".12g")), ".6g")) if value else 0.0
     if isinstance(value, dict):
         return {key: round_values(item) for key, item in value.items()}
     if isinstance(value, list):

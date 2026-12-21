@@ -73,7 +73,7 @@ def test_every_fail_has_a_recommendation_block(check):
 
 
 def test_no_recommendation_block_when_all_pass():
-    routed = with_count(173)
+    routed = with_count(136)  # jacket N_final under B401 (2010) 7.9.4 (was 173)
     assert routed["results"]["status"]["result"] == "PASS"
     text = body(anode_design_report(routed))
     assert "Recommendation for" not in text
@@ -98,7 +98,9 @@ def test_initial_design_quantity_equals_route_method():
     text = body(anode_design_report(routed))
     assert f"additional count: {extra} anodes" in text
     assert f"additional net mass: {extra * req['individual_mass_kg']:.3f} kg" in text
-    assert "ceil(208.000 A / 1.2091 A per anode) = 173 anodes" in text
+    # Jacket fixture, DNV-RP-B401 (2010) 7.9.4 end of life (recomputed by hand):
+    # R_f = 0.162322 ohm, I_f = 1.5401 A, N_final = ceil(208 / 1.5401) = 136 (was 173).
+    assert "ceil(208.000 A / 1.5401 A per anode) = 136 anodes" in text
 
 
 def test_retrofit_is_not_evaluated_without_required_data():
@@ -137,7 +139,7 @@ def test_conclusions_summarise_each_fail():
     assert "Conclusions and recommendations" in body(anode_design_report(routed))
     for name in ["overall status", "mass", "final current output"]:
         assert f"Recommendation for {name}" in text
-    assert "118 additional anodes" in text
+    assert "81 additional anodes" in text  # 136 - 55 (was 118)
     assert "potential survey" in text
     assert "Retrofit" in text
 
@@ -191,9 +193,10 @@ def test_verified_options_recheck_count_and_consistent_geometry() -> None:
     tables = [b for b in blocks if isinstance(b, TableBlock)]
     assert len(tables) == 2
     count_rows = tables[0].rows
-    assert count_rows[0][1:3] == [55, 173]
+    # Jacket fixture, final count 136 under DNV-RP-B401 (2010) 7.9.4 (was 173).
+    assert count_rows[0][1:3] == [55, 136]
     assert count_rows[-1][1:3] == ["FAIL", "PASS"]
-    assert count_rows[3][2] == pytest.approx(173 * routed["results"]["current_output_verification"]["anode_current_output_final_A"], abs=.01)
+    assert count_rows[3][2] == pytest.approx(136 * routed["results"]["current_output_verification"]["anode_current_output_final_A"], abs=.01)
     geometry = tables[1].rows
     candidate = deepcopy(routed["inputs"])
     candidate["anode"]["count"] = 55
@@ -207,7 +210,8 @@ def test_verified_options_recheck_count_and_consistent_geometry() -> None:
     assert "remote or shielded" in text
     assert "more positive than -0.800 V" in text
     assert "[b401-retrofit]" in text
-    assert "118" in text and "23600 kg" in text
+    # Added anodes 136 - 55 = 81; 81 x 200 kg = 16200 kg.
+    assert "81" in text and "16200 kg" in text
 
 
 @pytest.mark.parametrize("edition", ["2005", "2010", "2017", "2021"])

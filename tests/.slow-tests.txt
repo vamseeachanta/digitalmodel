@@ -1,0 +1,50 @@
+# unit 3.168 s > 2 s
+tests/data_systems/data_procurement/test_example_configs_4349.py::test_named_streaming_file_skips_network_tests_without_opt_in[nested-ini]
+# unit 2.590 s > 2 s
+tests/data_systems/data_procurement/test_example_configs_4349.py::test_named_streaming_file_skips_network_tests_without_opt_in[root-ini]
+# unit 2.983 s > 2 s
+tests/data_systems/data_procurement/test_example_configs_4349.py::test_whole_streaming_file_skips_every_live_test_without_opt_in
+# unit 5.462 s > 2 s
+tests/docs/test_implementation_map_search.py::test_recorded_searches_preserve_existence
+# unit 2.178 s > 2 s
+tests/parametric/test_refresh.py::test_viv_atlas_matches_corrected_legacy_response
+# unit 2.607 s > 2 s
+tests/scripts/test_detect_touched_domains.py::test_pin_git_failure_selects_full_matrix[show]
+# unit 2.773 s > 2 s
+tests/scripts/test_detect_touched_domains.py::test_registry_route_covers_gate_readers
+# unit 2.079 s > 2 s
+tests/scripts/test_main_health.py::test_main_health
+# unit 10.024 s > 2 s
+tests/scripts/test_reporting_ci_registration.py::test_reporting_folder_really_collects_required_modules[None]
+# unit 9.880 s > 2 s
+tests/scripts/test_reporting_ci_registration.py::test_reporting_folder_really_collects_required_modules[tests/reporting/test_calc_report.py]
+# unit 9.674 s > 2 s
+tests/scripts/test_reporting_ci_registration.py::test_reporting_folder_really_collects_required_modules[tests/reporting/test_engine_golden.py]
+# unit 3.192 s > 2 s
+tests/scripts/test_run_shard.py::test_n3_shared_state_passes_alone_but_stays_red[options0]
+# unit 3.165 s > 2 s
+tests/scripts/test_run_shard.py::test_n3_shared_state_passes_alone_but_stays_red[options1]
+# unit 3.168 s > 2 s
+tests/scripts/test_run_shard.py::test_n4_marker_file_stays_red_with_xunit2_parameter_ids[enforce-False]
+# unit 3.324 s > 2 s
+tests/scripts/test_run_shard.py::test_n4_marker_file_stays_red_with_xunit2_parameter_ids[enforce-True]
+# unit 3.198 s > 2 s
+tests/scripts/test_run_shard.py::test_n4_marker_file_stays_red_with_xunit2_parameter_ids[report-False]
+# unit 2.463 s > 2 s
+tests/workflows/test_ci_triggers.py::test_local_merge_behavior[descendant-quality-gates-by-domain.yml]
+# unit 2.779 s > 2 s
+tests/workflows/test_ci_triggers.py::test_local_merge_behavior[fork-shallow-quality-gates-by-domain.yml]
+# unit 17.639 s > 2 s
+tests/workflows/test_ci_triggers.py::test_local_merge_behavior[full-history-quality-gates-by-domain.yml]
+# unit 2.741 s > 2 s
+tests/workflows/test_ci_triggers.py::test_local_merge_behavior[shallow-quality-gates-by-domain.yml]
+# unit 5.102 s > 2 s
+tests/workflows/test_ci_triggers.py::test_local_merge_behavior[wrong-head-parent-quality-gates-by-domain.yml]
+# unit 2.494 s > 2 s
+tests/workflows/test_durable_workflows.py::test_workflow_registry[orcawave-input-prep]
+# unit 15.544 s > 2 s
+tests/workflows/test_durable_workflows.py::test_workflow_registry[platform-screen]
+# unit 2.031 s > 2 s
+tests/workflows/test_durable_workflows.py::test_workflow_registry[response-spectrum]
+# unit 2.065 s > 2 s
+tests/workflows/test_durable_workflows.py::test_workflow_registry[wall-thickness-quickcheck]

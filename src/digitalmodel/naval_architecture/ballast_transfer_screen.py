@@ -21,6 +21,7 @@ from digitalmodel.naval_architecture.trim_ballast import (
     even_keel_transfer_mass,
     even_keel_transfer_mass_cited,
 )
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,7 @@ def _capacity_result(a: TankState, b: TankState, required: float) -> TransferScr
     available = min(source.mass_t, destination.capacity_t - destination.mass_t)
     return TransferScreen(
         required, source.identifier, destination.identifier,
-        available, abs(required) <= available,
+        available, within_limit(abs(required), available),
     )
 
 

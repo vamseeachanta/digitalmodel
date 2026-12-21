@@ -31,10 +31,14 @@ import argparse
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 import numpy as np
 
+from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
+    radians_to_degrees,
+    tonnes_to_kg,
+)
 from digitalmodel.hydrodynamics.diffraction.orcaflex_exporter import (
     OrcaFlexExporter,
 )
@@ -50,6 +54,7 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     HydrodynamicMatrix,
     RAOComponent,
     RAOSet,
+    require_water_depth,
 )
 from digitalmodel.hydrodynamics.hull_library.rao_extractor import (
     HydroCoefficients,
@@ -57,6 +62,7 @@ from digitalmodel.hydrodynamics.hull_library.rao_extractor import (
     xlsx_to_rao_data,
 )
 from digitalmodel.hydrodynamics.models import RAOData
+from digitalmodel.hydrodynamics.orcawave_source import orcawave_source_of
 
 
 # ---------------------------------------------------------------------------
@@ -67,10 +73,10 @@ from digitalmodel.hydrodynamics.models import RAOData
 def rao_data_to_diffraction_results(
     rao: RAOData,
     coeffs: HydroCoefficients | None = None,
-    water_depth: float = 100.0,
+    water_depth: float | str | None = None,
     analysis_tool: str = "OrcaWave",
     source_file: str | None = None,
-    matrix_source: Literal["solver", "placeholder", "unknown"] = "unknown",
+    matrix_source: Literal["solver", "placeholder", "unknown"] | None = None,
 ) -> DiffractionResults:
     """Convert RAOData + HydroCoefficients to the unified DiffractionResults schema.
 
@@ -84,20 +90,32 @@ def rao_data_to_diffraction_results(
     coeffs : HydroCoefficients, optional
         Added mass and damping matrices. If None, zero-filled matrices are used.
     water_depth : float
-        Water depth in meters (default 100.0).
+        Water depth in meters, or "infinite". Required: the workbook does not
+        state it, and no default is assumed.
     analysis_tool : str
         Source solver name (default "OrcaWave").
     source_file : str, optional
         Path to the source xlsx file for metadata.
     matrix_source : str
-        Provenance supplied by the reader of ``coeffs``. The converter never
-        upgrades the default ``unknown`` provenance on its own.
+        Explicit override. Otherwise keep the coefficient reader's provenance,
+        which defaults to ``unknown``.
 
     Returns
     -------
     DiffractionResults
         Populated schema ready for OrcaFlexExporter.
     """
+    water_depth = require_water_depth(water_depth)
+    source = orcawave_source_of(rao)
+    if source is not None:
+        if source_file and Path(source_file).name != source.file_name:
+            raise ValueError("Source filename disagrees with the native RAOs")
+        if coeffs is not None:
+            if coeffs.source_sha256 != source.sha256:
+                raise ValueError("Native RAOs and radiation matrices must come from the same workbook")
+            if not np.array_equal(rao.frequencies, coeffs.frequencies):
+                raise ValueError("Native RAO and radiation frequency grids differ")
+        source_file = source.file_name
     freq_data = FrequencyData(
         values=rao.frequencies,
         periods=2.0 * np.pi / rao.frequencies,
@@ -116,9 +134,12 @@ def rao_data_to_diffraction_results(
     components: dict[DOF, RAOComponent] = {}
     for i, dof in enumerate(dof_list):
         unit = "m/m" if i < 3 else "deg/m"
+        magnitude = rao.amplitudes[:, :, i]
+        if i >= 3 and source is not None and source.rotation_unit == "rad/m":
+            magnitude = radians_to_degrees(magnitude)
         components[dof] = RAOComponent(
             dof=dof,
-            magnitude=rao.amplitudes[:, :, i],
+            magnitude=magnitude,
             phase=rao.phases[:, :, i],
             frequencies=freq_data,
             headings=heading_data,
@@ -141,6 +162,15 @@ def rao_data_to_diffraction_results(
 
     # Build added mass / damping sets
     if coeffs is not None:
+        if matrix_source is None:
+            matrix_source = coeffs.matrix_source
+        # The same mass factor applies to every block, including te/s → N.s/m.
+        mass, damping = coeffs.added_mass, coeffs.damping
+        infinite_mass = coeffs.infinite_added_mass
+        if coeffs.mass_unit == "te":
+            mass, damping = tonnes_to_kg(mass), tonnes_to_kg(damping)
+            if infinite_mass is not None:
+                infinite_mass = tonnes_to_kg(infinite_mass)
         am_freq = FrequencyData(
             values=coeffs.frequencies,
             periods=2.0 * np.pi / coeffs.frequencies,
@@ -150,7 +180,7 @@ def rao_data_to_diffraction_results(
         )
         am_matrices = [
             HydrodynamicMatrix(
-                matrix=coeffs.added_mass[i],
+                matrix=mass[i],
                 frequency=float(coeffs.frequencies[i]),
                 matrix_type="added_mass",
                 units=dict(ADDED_MASS_UNITS),
@@ -160,7 +190,7 @@ def rao_data_to_diffraction_results(
         ]
         damp_matrices = [
             HydrodynamicMatrix(
-                matrix=coeffs.damping[i],
+                matrix=damping[i],
                 frequency=float(coeffs.frequencies[i]),
                 matrix_type="damping",
                 units=dict(DAMPING_UNITS),
@@ -173,7 +203,15 @@ def rao_data_to_diffraction_results(
             analysis_tool=analysis_tool,
             water_depth=water_depth,
             matrices=am_matrices,
+            infinite_frequency=HydrodynamicMatrix(
+                matrix=infinite_mass,
+                frequency=np.inf,
+                matrix_type="added_mass",
+                units=dict(ADDED_MASS_UNITS),
+                source=matrix_source,
+            ) if infinite_mass is not None else None,
             frequencies=am_freq,
+            source_file=source_file,
             created_date=datetime.now().strftime("%Y-%m-%d"),
         )
         damping_set = DampingSet(
@@ -182,6 +220,7 @@ def rao_data_to_diffraction_results(
             water_depth=water_depth,
             matrices=damp_matrices,
             frequencies=am_freq,
+            source_file=source_file,
             created_date=datetime.now().strftime("%Y-%m-%d"),
         )
     else:
@@ -241,6 +280,8 @@ def rao_data_to_diffraction_results(
         damping=damping_set,
         created_date=datetime.now().strftime("%Y-%m-%d"),
         source_files=source_files,
+        phase_convention=source.phase_convention if source else "unknown",
+        orcawave_source=source,
     )
 
 
@@ -253,7 +294,7 @@ def convert_orcawave_xlsx_to_orcaflex(
     xlsx_path: str | Path,
     output_dir: str | Path,
     vessel_name: str | None = None,
-    water_depth: float = 100.0,
+    water_depth: float | str | None = None,
 ) -> dict[str, Path]:
     """Convert an OrcaWave .xlsx results file to OrcaFlex vessel type files.
 
@@ -268,19 +309,22 @@ def convert_orcawave_xlsx_to_orcaflex(
     vessel_name : str, optional
         Override the vessel name. Defaults to xlsx filename stem.
     water_depth : float
-        Water depth in meters (default 100.0).
+        Water depth in meters, or "infinite". Required: the workbook does not
+        state it, and no default is assumed.
 
     Returns
     -------
     dict[str, Path]
         Mapping of output type to file path:
-        - 'vessel_type': YAML vessel type file
+        - 'vessel_type': YAML manifest with CSV references
+        - 'native_vessel_type': OrcaFlex hydrodynamic tables for native single-body workbooks
         - 'rao_csv': RAO CSV file
         - 'added_mass_csv': Added mass CSV
         - 'damping_csv': Damping CSV
         - 'excel': Hydrodynamics Excel workbook
         - 'summary': Text summary report
     """
+    water_depth = require_water_depth(water_depth)
     xlsx_path = Path(xlsx_path)
     output_dir = Path(output_dir)
 
@@ -333,8 +377,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--water-depth",
         type=float,
-        default=100.0,
-        help="Water depth in meters (default: 100.0)",
+        required=True,
+        help="Water depth in meters; 'inf' for deep water",
     )
     return parser
 

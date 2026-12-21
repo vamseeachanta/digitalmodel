@@ -21,7 +21,7 @@ from digitalmodel.hydrodynamics.diffraction.mesh_orientation import (
 )
 from .curvature_screen import hullprod_available, screen_panel_mesh
 from .profile_schema import HullType
-from .column_pontoon_mesh import _quad_mesh, _union_faces
+from .column_pontoon_mesh import _cross3, _quad_mesh, _union_faces
 from .column_pontoon_primitives import _primitives
 
 _EPS = 1e-8
@@ -172,7 +172,7 @@ def _hydrostatics(faces: list[Array], draft: float) -> tuple[float, float, float
     for face in faces:
         for i in range(1, len(face)-1):
             tri = face[[0, i, i+1]]
-            v = np.dot(tri[0], np.cross(tri[1], tri[2]))/6
+            v = np.dot(tri[0], _cross3(tri[1], tri[2]))/6
             volume += v
             moment += v*np.sum(tri[:, 2])/4
             if np.max(np.abs(tri[:, 2])) < _EPS:

@@ -27,6 +27,13 @@ Source / citation
   Hydrodynamics" (1977), ch. 6 (quasi-static response); any seakeeping text.
 - Incident/reflected split at the upstream gauge array: Goda & Suzuki (1976)
   style least squares (reused from the verified #1170 module).
+- Outlet absorption range: Higuera (2018), "Enhancing active wave absorption
+  in RANS models", arXiv:1810.03492v2, section 3, equation (1), Table 1:
+  ``shallowWaterAbsorption`` is a shallow-water model, ``kh < pi/10``. The
+  builder refuses it outside that range unless the caller sets
+  ``accept_absorption_outside_shallow_water`` (#2043). The verified #1302,
+  #1324 and #1332 configurations (d = 0.4 m, T <= 3 s, kh >= 0.436) lie
+  outside the range and need that explicit acknowledgement to rebuild.
 
 Validation gates (#1302): heave RAO within +/-15% of 1.0 (incident amplitude
 from the upstream gauge split); mean draft within 5% of Archimedes; steady
@@ -43,11 +50,17 @@ from __future__ import annotations
 import json
 import math
 import re
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
-from .wave_tank import GRAVITY, dispersion_wavenumber
+from .wave_tank import (
+    ABSORPTION_REFERENCE,
+    GRAVITY,
+    dispersion_wavenumber,
+    shallow_water_absorption_status,
+)
 
 import numpy as np
 
@@ -163,6 +176,13 @@ class WaveExcitedBodyConfig:
             incident/reflected split (>= 1 wavelength from the wavemaker,
             upstream of the component region).
         name: Case root directory name (contains background/ + body/).
+        accept_absorption_outside_shallow_water: Explicit acknowledgement
+            that the outlet ``shallowWaterAbsorption`` is written outside its
+            stated range ``kh < pi/10`` (Higuera 2018, Table 1). Default
+            ``False``: the builder refuses such a case before writing files.
+            ``True`` rebuilds the historical verified cases; the provenance
+            then records the regime and the acknowledgement, and outlet
+            reflection is not qualified for that case (#2043).
     """
 
     wave_height: float = 0.05
@@ -190,6 +210,7 @@ class WaveExcitedBodyConfig:
         2.0, 8.0, 8.8, 9.6, 10.4, 11.2, 12.0, 18.0,
     )
     name: str = "validation_wave_excited_body"
+    accept_absorption_outside_shallow_water: bool = False
 
     # -- wave properties (delegated to the #1170 helpers) ------------------
     @property
@@ -702,8 +723,38 @@ def build_wave_excited_body_case(
 
     Returns:
         Path to the case *root* (parent of ``background/`` and ``body/``).
+
+    Raises:
+        ValueError: For invalid period/depth, or when the outlet
+            ``shallowWaterAbsorption`` would be written outside ``kh < pi/10``
+            (Higuera 2018, Table 1) and
+            ``config.accept_absorption_outside_shallow_water`` is not set.
+            The check runs before any directory or file is written and uses
+            the six-significant-digit period and depth emitted to the case.
+            For a still-water case (``wave_height == 0``) it evaluates the
+            configured wave period only; absorption of waves radiated by the
+            body is not assessed.
     """
     config = config or WaveExcitedBodyConfig()
+    absorption = absorption_status(config)
+    if not absorption["valid"]:
+        if not config.accept_absorption_outside_shallow_water:
+            raise ValueError(
+                "shallowWaterAbsorption requires kh < pi/10; got "
+                f"kh={absorption['kh']:.6g} (T={absorption['period_s']:.6g} s, "
+                f"d={absorption['depth_m']:.6g} m). Use an explicitly qualified "
+                "absorption treatment outside shallow water, or set "
+                "accept_absorption_outside_shallow_water=True to rebuild a "
+                "historical case with unqualified outlet reflection. "
+                + ABSORPTION_REFERENCE
+            )
+        warnings.warn(
+            "shallowWaterAbsorption written outside kh < pi/10 "
+            f"(kh={absorption['kh']:.6g}) by explicit acknowledgement; outlet "
+            "reflection is not qualified for this case (#2043).",
+            UserWarning,
+            stacklevel=2,
+        )
     root = Path(parent_dir) / config.name
     bg, body = root / "background", root / "body"
     for case in (bg, body):
@@ -973,6 +1024,7 @@ def analyze_excited_heave(
 
     mean_z, amp, _ = harmonic_amplitude(ts, zs, config.wave_period)
     period = response_period(ts, zs)
+    absorption = absorption_status(config)
 
     draft_meas = config.draft + (config.equilibrium_com_height - mean_z)
     draft_err = (draft_meas - config.draft) / config.draft
@@ -990,12 +1042,38 @@ def analyze_excited_heave(
         "period_measured": float(period),
         "period_error": float(period_err),
         "window": [float(w0), float(w1)],
+        # Regime of the outlet absorber (#2043); reported beside, not inside,
+        # the gates so that a failing or passing RAO can be read against it.
+        "absorption": absorption,
         "gates": {
             "rao": bool(abs(rao - 1.0) <= RAO_TOLERANCE),
             "draft": bool(abs(draft_err) <= DRAFT_TOLERANCE),
             "period": bool(abs(period_err) <= PERIOD_TOLERANCE),
         },
     }
+
+
+def absorption_status(config: WaveExcitedBodyConfig) -> Dict[str, Any]:
+    """Applicability of the outlet ``shallowWaterAbsorption`` for ``config``.
+
+    Evaluates ``kh`` from the full dispersion relation at the period and depth
+    as emitted to the case (six significant digits) and compares it with the
+    shallow-water range ``kh < pi/10`` (Higuera 2018, section 3, Table 1).
+    The result also records whether the caller accepted an out-of-range
+    absorber. It does not qualify the inlet wave theory or measure reflection.
+    """
+    fmt = "{:.6g}".format
+    period = float(fmt(config.wave_period))
+    depth = float(fmt(config.depth))
+    status = shallow_water_absorption_status(period, depth)
+    status.update(
+        period_s=period,
+        depth_m=depth,
+        accepted_outside_range=bool(
+            not status["valid"] and config.accept_absorption_outside_shallow_water
+        ),
+    )
+    return status
 
 
 def _provenance(config: WaveExcitedBodyConfig) -> Dict[str, Any]:
@@ -1014,7 +1092,9 @@ def _provenance(config: WaveExcitedBodyConfig) -> Dict[str, Any]:
             "response",
             "Goda & Suzuki (1976) — incident/reflected split at the "
             "upstream gauge array",
+            ABSORPTION_REFERENCE,
         ],
+        "absorption": absorption_status(config),
         "wave": {
             "H_m": config.wave_height, "T_s": config.wave_period,
             "depth_m": config.depth,

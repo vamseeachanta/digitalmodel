@@ -7,6 +7,7 @@ greenwater, sloshing, and vortex-induced vibration applications.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -214,7 +215,8 @@ class VIVSetup:
     since VIV analysis typically ignores the free surface.
 
     Attributes:
-        current_speed: Approach current speed (m/s).
+        current_speed: Signed streamwise inlet speed (m/s). Zero is allowed;
+            non-finite values raise ValueError.
         name: Case directory name.
     """
 
@@ -222,6 +224,8 @@ class VIVSetup:
     name: str = "viv"
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.current_speed):
+            raise ValueError("current_speed must be finite")
         cfg = SolverConfig(
             solver_name="pimpleFoam",
             is_multiphase=False,
@@ -237,4 +241,10 @@ class VIVSetup:
             case_type=CaseType.VIV,
             solver_config=cfg,
             turbulence_model=tm,
+            boundary_conditions=[
+                BoundaryCondition(
+                    patch_name="inlet", bc_type=BoundaryType.FIXED_VALUE,
+                    field="U", value=f"uniform ({self.current_speed} 0 0)",
+                )
+            ],
         )

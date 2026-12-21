@@ -198,20 +198,33 @@ where:
 S-N Curve: log(N) = log(a) - m × log(Δσ / σ_ref)
 ```
 
-**Available S-N Curves** (DNV-RP-C203):
-- **DNV-B1**: Welded connections (m=4.0, log(a)=15.117)
-- **DNV-C, C1, C2**: Various welded details (m=3.0-3.5)
-- **DNV-D**: Tubular joints (m=3.0, log(a)=14.885)
-- **DNV-E, F, F1, F3**: Lower strength curves
-- **DNV-G**: Ground welds
-- **DNV-W1, W2, W3**: Offshore wind applications
+**Available S-N Curves**. Reference: DNV-RP-C203, *Fatigue Design of Offshore Steel Structures*, October 2011, section 2.4, S-N curves, Table 2-1; consult the cited edition for coefficients. The following in-air classes apply to plated details with the appropriate detail classification and stress basis; tubular joints require the separate T-curve route and its hot-spot stress basis. That route covers cracks from the outside weld toe. A joint welded from one side can fail from the weld root first, so it needs a separate root assessment to the cited standard. W1, W2 and W3 are fatigue detail classes. B2 is included in the library for reference because the VIV calculator omits it. Registry membership does not establish that a curve is qualified for a particular detail.
+
+| Detail class | Library registry ID |
+| --- | --- |
+| DNV-B1 | `DNV-RP-C203:B1:air` |
+| DNV-B2 | `DNV-RP-C203:B2:air` |
+| DNV-C | `DNV-RP-C203:C:air` |
+| DNV-C1 | `DNV-RP-C203:C1:air` |
+| DNV-C2 | `DNV-RP-C203:C2:air` |
+| DNV-D | `DNV-RP-C203:D:air` |
+| DNV-E | `DNV-RP-C203:E:air` |
+| DNV-F | `DNV-RP-C203:F:air` |
+| DNV-F1 | `DNV-RP-C203:F1:air` |
+| DNV-F3 | `DNV-RP-C203:F3:air` |
+| DNV-G | `DNV-RP-C203:G:air` |
+| DNV-W1 | `DNV-RP-C203:W1:air` |
+| DNV-W2 | `DNV-RP-C203:W2:air` |
+| DNV-W3 | `DNV-RP-C203:W3:air` |
+
+Table 1. In-air detail classes and library identifiers; the calculator uses its shorter class names.
 
 **Fatigue Life**:
 ```
 Life (years) = D_target × N_allow / (f × seconds_per_year)
 ```
 
-**Validation Example**:
+**Illustrative Example**. Class D serves only as an API input example. The calculator accepts `DNV-D` for the library curve `DNV-RP-C203:D:air`. Selecting a curve for the member requires its weld geometry, fabrication condition and stress basis.
 ```python
 fatigue_calc = VIVFatigueCalculator()
 result = fatigue_calc.analyze_viv_fatigue(
@@ -222,9 +235,7 @@ result = fatigue_calc.analyze_viv_fatigue(
     sn_curve="DNV-D"
 )
 
-# Typical results:
 # Stress range: 15-80 MPa (depending on amplitude)
-# Fatigue life: 5-50 years (depending on loading)
 ```
 
 ---
@@ -325,7 +336,8 @@ screen_result = screening.screen_member(riser, current_velocity=1.5, mode=1)
 if screen_result.is_susceptible:
     fatigue_calc = VIVFatigueCalculator()
 
-    # Analyze multiple sea states
+    # Class D is an illustrative input. Select the class from the actual weld
+    # detail and stress basis before using the resulting life.
     sea_states = [
         (0.3, 0.5, 8760 * 0.4),   # A/D, freq (Hz), duration (h, 40% of year)
         (0.5, 0.6, 8760 * 0.3),   # 30% of year
@@ -340,7 +352,7 @@ if screen_result.is_susceptible:
         total_damage += result.fatigue_damage
 
     print(f"Annual Damage: {total_damage:.4f}")
-    print(f"Design Life: {1.0/total_damage:.1f} years")
+    print(f"Illustrative Life: {1.0/total_damage:.1f} years")
 ```
 
 ### Example 4: Material Comparison
@@ -484,33 +496,6 @@ if screen_result.is_susceptible:
     pass
 ```
 
-### Fatigue Analysis Module
-```python
-# VIV-induced stress ranges can feed into general fatigue analysis
-from digitalmodel.structural.fatigue_analysis import FatigueAnalyzer
-
-viv_stress_range = fatigue_calc.calculate_stress_range(member=member, viv_amplitude_ratio=0.3)
-
-# Combine with wave-induced fatigue
-fatigue = FatigueAnalyzer()
-total_damage = fatigue.cumulative_damage([
-    wave_stress_ranges,
-    [viv_stress_range]  # Add VIV contribution
-])
-```
-
-### Structural Analysis Module
-```python
-# Check if VIV stresses exceed structural capacity
-from digitalmodel.structural.structural_analysis import StressAnalyzer
-
-viv_stress = fatigue_calc.calculate_stress_range(member=member, viv_amplitude_ratio=0.5)
-yield_stress = member.material.yield_strength
-
-utilization = viv_stress / yield_stress
-# Typical: 5-15% utilization for VIV (fatigue-driven, not yielding)
-```
-
 ---
 
 ## Limitations and Future Enhancements
@@ -584,7 +569,7 @@ pip install -e .
 viv-analysis --version
 
 # Run tests
-pytest tests/domains/viv_analysis/ -v
+pytest tests/subsea/viv_analysis/ -v
 ```
 
 ---
@@ -641,11 +626,10 @@ pytest tests/domains/viv_analysis/ -v
    - VIV screening procedures
    - Fatigue assessment guidelines
 
-3. **DNV-RP-C203** (2016): "Fatigue Design of Offshore Steel Structures"
-   - `src/digitalmodel/subsea/viv_analysis/fatigue.py:27` cites DNV-RP-C203 without an edition.
-   - The year is restored unchanged from main; not verified: source did not open. Publisher retrieval evidence is recorded in the codes register.
-   - Correspondence of the implemented values and table locator below to a licensed edition is not verified.
-   - S-N curve parameters (Table 2-1)
+3. **DNV-RP-C203** (October 2011): "Fatigue Design of Offshore Steel Structures"
+   - The VIV calculator imports `SN_CITATION` from `src/digitalmodel/subsea/viv_analysis/sn_parameters.py`, which cites the October 2011 edition.
+   - Library tests check the in-air parameters against Table 2-1. Calculator tests check class D endurance against hand calculations. These checks do not qualify a particular weld.
+   - Section 2.4, S-N curves, Table 2-1: consult the edition for coefficients.
    - Thickness correction factors
    - Damage accumulation methodology
 

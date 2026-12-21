@@ -22,7 +22,7 @@ pip list | grep -E "(yaml|sqlite)"
 
 ```bash
 # Run the demo to verify installation
-python examples/agent_selection_demo.py
+python examples/domains/core/agent_selection_demo.py
 
 # Should see: "DEMO COMPLETE" with example selections
 ```
@@ -224,9 +224,9 @@ availability:
 ## Next Steps
 
 1. **Read Full Documentation**: `docs/domains/automation/INTELLIGENT_AGENT_SELECTION.md`
-2. **Explore Tests**: `tests/domains/automation/test_agent_selector.py`
+2. **Explore Tests**: `tests/workflows/automation/test_agent_selector.py`
 3. **Customize Weights**: `config/agent-selection-weights.yaml`
-4. **View Implementation**: `src/digitalmodel/modules/automation/intelligent_agent_selector.py`
+4. **View Implementation**: `src/digitalmodel/workflows/automation/intelligent_agent_selector.py`
 
 ## Command Cheat Sheet
 

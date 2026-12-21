@@ -7,6 +7,7 @@ Each getter returns a CitedValue whose citation is validated before return
 """
 from __future__ import annotations
 
+from dataclasses import asdict
 from enum import Enum
 from pathlib import Path
 from typing import Final, Optional
@@ -27,11 +28,16 @@ class MooringCondition(str, Enum):
     DAMAGED_QUASI_STATIC = "damaged-quasi-static"
 
 
+# The ABS record lives in the engineering-standards wiki (#4253).
+ABS_POSITION_MOORING_WIKI_PATH: Final = (
+    "wikis/engineering-standards/wiki/standards/abs-position-mooring.md"
+)
+
 _ABS_POSITION_MOORING_CITATION_TEMPLATE: Final = {
     "code_id": "ABS-POSITION-MOORING",
     "publisher": "ABS",
     "revision": "2022-04",
-    "wiki_path": "wikis/engineering/wiki/standards/abs-position-mooring.md",
+    "wiki_path": ABS_POSITION_MOORING_WIKI_PATH,
 }
 
 
@@ -71,6 +77,28 @@ _MOORING_SAFETY_FACTORS: Final[dict[MooringCondition, tuple[float, str]]] = {
     MooringCondition.DAMAGED_QUASI_STATIC: (
         1.43, "Section 3/7.7, Table 3 (DEC, one broken line at new equilibrium, quasi-static)"),
 }
+
+
+def mooring_strength_factor_details(
+    condition: Optional[MooringCondition], factor: float
+) -> dict:
+    """Return a validated basis and serializable citation for a matching factor."""
+    if condition is None or factor != _MOORING_SAFETY_FACTORS[condition][0]:
+        return {"strength_factor_basis": "Unsourced scalar line-strength check",
+                "strength_factor_citation": None}
+    cited = get_mooring_safety_factor(condition)
+    return {
+        "strength_factor_basis": (
+            "ABS Guide for Position Mooring Systems, April 2022, "
+            f"{cited.citation.section}, scalar line-strength factor"
+        ),
+        "strength_factor_citation": asdict(cited.citation),
+    }
+
+
+def describe_mooring_strength_factor(condition: Optional[MooringCondition], factor: float) -> str:
+    """Identify the validated registry row matching an applied scalar factor."""
+    return mooring_strength_factor_details(condition, factor)["strength_factor_basis"]
 
 
 _DNVGL_ST_E271_CITATION_TEMPLATE: Final = {

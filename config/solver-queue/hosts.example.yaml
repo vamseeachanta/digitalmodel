@@ -1,0 +1,24 @@
+# Copy this file outside the repository, fill it in and point SOLVER_QUEUE_HOSTS at it.
+# Real host names, paths and remotes stay out of Git.
+publication:
+  # Git remote that receives the solver-queue branch. Bundles and results are
+  # pushed there, so --sync refuses a remote that is not marked private.
+  remote: private-queue
+  private: true
+hosts:
+  # Keys are lower-case short host names.
+  ingest-host:
+    task: ingest
+    every_minutes: 5
+    workspace: /path/to/workspace
+    shared_inbox: /path/to/shared/inbox
+  orcina-host:
+    task: process
+    every_minutes: 5
+    workspace: 'D:\workspace'
+    capability: orcina
+  ansys-host:
+    task: process
+    every_minutes: 5
+    workspace: 'D:\workspace'
+    capability: ansys

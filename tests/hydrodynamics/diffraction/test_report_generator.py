@@ -159,7 +159,7 @@ class TestComputeRadiiOfGyration:
     def test_zero_mass(self):
         hs = _make_hydrostatics(mass=0.0)
         result = compute_radii_of_gyration(hs)
-        assert result == {}
+        assert result == {"r_xx": None, "r_yy": None, "r_zz": None}
 
 
 # ---------------------------------------------------------------------------

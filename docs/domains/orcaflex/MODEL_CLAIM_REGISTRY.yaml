@@ -43,7 +43,7 @@
 #   OQ-N — Open Question N (#515 §5.1 dispositions)
 
 schema_version: "1.0.0"
-last_updated: "2026-05-11"
+last_updated: "2026-12-17"
 ratified_by_issue: 515
 
 models:
@@ -85,22 +85,26 @@ models:
     family: fpso
     builder_track: generic
     highest_validated_level: L1
-    test_enforcing: tests/solvers/orcaflex/test_spec_upgrader.py
+    test_enforcing: tests/solvers/orcaflex/modular_generator/test_c03_fpso_semantic_proof.py
     known_diffs:
       - "C1:General.view_keys"
-      - "C2:Environment.bool_yes_no_vs_true_false"
-      - "C3:Groups.generic_track_policy"
+      - "C2:6DBuoys.int_vs_float"
+      - "C2:ClumpTypes.int_vs_float"
+      - "C2:Environment.int_vs_float"
+      - "C2:LineTypes.int_vs_float"
+      - "C2:Shapes.int_vs_float"
+      - "C2:VesselTypes.int_vs_float"
+      - "C3:Environment.VerticalWindVariationFactor_WindType_conditional"
     proof_plan: "workspace-hub/docs/plans/2026-04-23-issue-2454-c03-fpso-semantic-proof.md"
     notes: |
-      Spec validation enforced by test_spec_upgrader.py. Dedicated semantic
-      proof test (test_c03_fpso_semantic_proof.py) is planned under #2454 but
-      not yet on disk. Reporting-side regression coverage exists at
-      tests/solvers/orcaflex/reporting/test_fpso_fixture_integration.py
-      (treated as a weak L1 proxy, not L2 evidence).
+      #1788 checks all 13 sections against the native export offline.
+      See library/model_library/c03_turret_moored_fpso/semantic_diff.yml
+      for the exact differences. Authored Groups pass through unchanged.
+      The existing L1 label remains a proxy. This test establishes input
+      fidelity only. Native loading and response parity require OrcFxAPI.
 
   # ----------------------------------------------------------------------
   # Rigid jumper (PLET-to-PLEM) — workspace-hub #2455 family target.
-  # Only family with a dedicated semantic-proof test landed.
   # ----------------------------------------------------------------------
   - name: rigid_jumper_plet_plem
     family: jumper

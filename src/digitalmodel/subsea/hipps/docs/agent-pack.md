@@ -14,6 +14,8 @@ valve sizing are available. API 17O, IEC 61508 and IEC 61511 qualification is
 unfinished. A returned SIL enum is an encoded band, not an achieved system SIL;
 a passed envelope is conditional on a qualified pressure-rise bound.
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ### Revision history
 
 | Revision | Date | What changed and why |
@@ -23,7 +25,7 @@ a passed envelope is conditional on a qualified pressure-rise bound.
 
 ## 1. Purpose and scope
 
-This pack describes code behavior at the pin, including native liquid surge and
+This pack describes code behavior on main (liquid valve sizing includes range checks added after the code pin), including native liquid surge and
 coefficient-based valve sizing. It does not establish functional-safety,
 architectural, installation or equipment compliance. FMEDA roll-up, multiphase
 transients and standards qualification are deferred.
@@ -57,7 +59,7 @@ all function validation are stated below. Unstated parameters are required.
 | `joukowsky_rise` | `density` kg/m³, `acoustic_speed` m/s finite >0; `velocity_change` m/s finite >=0 | float Pa from density*speed*reduction; return not checked finite | [src/digitalmodel/subsea/hipps/pressure_surge.py:L75-L88] |
 | `simulate_surge` | keyword-only `length`, `diameter` m, `density` kg/m³, `acoustic_speed` m/s, `initial_flow` m³/s, `reservoir_pressure` Pa absolute, `duration` s finite >0; `downstream_pressure` Pa and `closure_time` s finite >=0; `cells` int>=2 excluding bool; reservoir>downstream; duration>=dt. `characteristic='linear'`; `rangeability=None`, required finite >1 for equal_percentage | `SurgeResult`; dt=L/(cells*a), end rounds up by <dt; invalid grid/domain -> `ValueError`; positive absolute pressure required at every node; step closure permitted but sampled slope is grid-dependent | [src/digitalmodel/subsea/hipps/pressure_surge.py:L101-L147] |
 | `ValveCapacity` | `rate` caller flow/mass units, `effective_drop` caller pressure units, `choked` bool; no defaults/checks | Frozen capacity result; gas effective_drop is pressure, not ratio | [src/digitalmodel/subsea/hipps/valve_sizing.py:L46-L52] |
-| `liquid_capacity` | keyword-only `coefficient` Cv/Kv >=0; `p_upstream` absolute >0, `p_downstream` absolute >=0 <=upstream; `specific_gravity`, `unit_constant` N1, `piping_factor` Fp, `recovery_factor` FLP, `critical_pressure_ratio` FF all finite >0; `vapor_pressure` finite >=0 <upstream. All nonnegative inputs also finite. Positive head and representable positive choking limit required. No defaults | `ValveCapacity`: volumetric rate per N1, min(actual, choking drop), choked if actual>=limit; scaled limit calculation rejects unrepresentable final limits; final rate not checked finite | [src/digitalmodel/subsea/hipps/valve_sizing.py:L69-L131] |
+| `liquid_capacity` | keyword-only `coefficient` Cv/Kv >=0; `p_upstream` absolute >0, `p_downstream` absolute >=0 <=upstream; `specific_gravity`, `unit_constant` N1, `piping_factor` Fp, `recovery_factor` FLP, `critical_pressure_ratio` FF all finite >0; `vapor_pressure` finite >=0 <upstream. All nonnegative inputs also finite. Positive head and representable positive choking limit required. No defaults | `ValveCapacity`: volumetric rate per N1, min(actual, choking drop), choked if actual>=limit; scaled limit calculation rejects unrepresentable final limits; zero coefficient or zero effective drop returns rate 0.0 directly; otherwise the final rate must be finite and nonnegative and a rate that underflows to zero raises `ValueError` (rescale units) | [src/digitalmodel/subsea/hipps/valve_sizing.py:L69-L131] |
 | `required_liquid_coefficient` | keyword-only `rate` finite >=0 in N1 units; `**inputs` all liquid_capacity inputs except coefficient; no defaults | float Cv/Kv holding factors fixed; zero demand validates the hydraulic inputs and returns zero without sizing a unit valve; positive demand/zero capacity raises `ValueError`; a non-finite or non-positive required coefficient raises `ValueError`; not a catalogue iteration | [src/digitalmodel/subsea/hipps/valve_sizing.py:L134-L158] |
 | `gas_mass_capacity` | keyword-only `coefficient` finite >=0; `p_upstream`, `density`, `unit_constant` N6, `piping_factor`, `choked_ratio` finite >0; `p_downstream` finite >=0 <=upstream; choked_ratio<=1. Absolute pressure and density units consistent with N6; no defaults | `ValveCapacity`: **mass** rate, effective pressure drop and choking verdict; no final finite check | [src/digitalmodel/subsea/hipps/valve_sizing.py:L161-L193] |
 | `stroke_time` | keyword-only `stroke_length` m or rad and `actuator_speed` matching units/s, both finite >0 | seconds, excludes detection/logic; ratio return not checked finite | [src/digitalmodel/subsea/hipps/valve_sizing.py:L196-L207] |
@@ -148,7 +150,7 @@ rg -n --glob "*.py" 'except|continue|return (None|\[\]|\{\}|0(\.0)?\b)|= ?0(\.0)
 | [src/digitalmodel/subsea/hipps/sil_analysis.py:L101-L103] | Positive subnormal PFD can yield infinite reciprocal | Qualify representable output range; no detection check exists for this gap; issue pending (1) |
 | [src/digitalmodel/subsea/hipps/overpressure.py:L106-L118] | No finite checks and no domain check on initial pressure; infinite design can pass, negative initial pressure can pass; NaN may return unusable results without raising | Validate finite pressure/time inputs and qualified rise bound; no detection check exists for this gap; issue pending (2) |
 | [src/digitalmodel/subsea/hipps/overpressure.py:L32-L34] | Docstring says the characteristic solver is deferred although pressure_surge exists | Reconcile stale description separately; no detection check exists for this gap; issue pending (2) |
-| [src/digitalmodel/subsea/hipps/valve_sizing.py:L120-L131] [src/digitalmodel/subsea/hipps/valve_sizing.py:L148-L158] | Final liquid rate and the inverted coefficient are range-checked: overflow to infinity or NaN and underflow to zero raise `ValueError`; zero demand no longer evaluates a unit capacity | Corrections are in flight in #2835 and #3174; this pack stays pinned; no detection check exists for this gap; issue pending (3) |
+| [src/digitalmodel/subsea/hipps/valve_sizing.py:L120-L131] [src/digitalmodel/subsea/hipps/valve_sizing.py:L148-L158] | Final liquid rate and the inverted coefficient are range-checked: overflow to infinity or NaN and underflow to zero raise `ValueError`; zero demand no longer evaluates a unit capacity | #2835 and #3174 are closed unmerged, but these range checks are present in `valve_sizing.py` on main; covered by `tests/subsea/hipps/test_liquid_sizing.py` (`test_liquid_capacity_rejects_overflow`, `test_liquid_capacity_rejects_underflow`, `test_liquid_inverse_rejects_unrepresentable_coefficient`, `test_true_zero_capacity_and_demand`); the gas path (next row) has no equivalent check; issue pending (3) |
 | [src/digitalmodel/subsea/hipps/valve_sizing.py:L187-L193] | Gas product and square-root intermediate may overflow; coefficient zero does not guarantee an exact zero when an intermediate is infinite | Add gas finite-output qualification separately; no detection check exists for this gap; issue pending (3) |
 | [src/digitalmodel/subsea/hipps/valve_sizing.py:L235-L242] | Equal-percentage law jumps from the nonzero seating limit to zero; generic conductance is not installed flow or measured travel | Qualify actual valve/actuator closure profile; no detection check exists for this gap; issue pending (3) |
 | [src/digitalmodel/subsea/hipps/pressure_surge.py:L69-L72] | Finite inputs can produce zero/infinite intermediate compliance; arithmetic exceptions or unphysical speed can escape | Add representability checks and support-model qualification; no detection check exists for this gap; issue pending (4) |
@@ -230,6 +232,6 @@ Open: API 17O and IEC 61508/61511 edition/clause qualification; architectural an
 FMEDA evidence; failure/proof-test assumptions; installed valve and actuator
 profiles; catalogue-dependent factor iteration; cavitation, viscosity, multiphase
 and gas transient applicability; representable arithmetic and finite validation.
-PRs #2835 and #3174 change liquid valve-sizing/choking results and are in flight
-at preparation. This pack describes the base code pin, not either proposed head;
-a future merge requires a new pin and refreshed contracts, examples and gates.
+PRs #2835 and #3174 are closed unmerged; the liquid range checks and exact zero-flow
+handling they proposed are present in `valve_sizing.py` on main, and this pack's
+section 2 liquid rows and section 6 valve-sizing row describe that code.

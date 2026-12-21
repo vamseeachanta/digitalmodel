@@ -1,0 +1,1 @@
+- solvers/openfoam: `decomposition_record` writes a fixed `decomposeParDict`, pins a `decomposePar -cellDist` map as a `manual` decomposition, records method, rank count, cells per part, partition hash, mesh hash and solver version in `decomposition-record.json`, and compares two records, naming the first difference (#4832).

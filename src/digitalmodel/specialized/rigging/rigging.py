@@ -3,6 +3,8 @@ from pathlib import Path
 
 from assetutilities.common.data import ReadFromExcel
 
+from digitalmodel.common.workflow_inputs import inputs_not_used
+
 from digitalmodel.specialized.rigging.rigging_components import Slings
 from digitalmodel.specialized.rigging.rigging_components import Shackles
 
@@ -26,6 +28,7 @@ class Rigging:
         # so the engine emits a meaningful, deterministic output (previously
         # the lookups ran and their results were discarded).
         self.cfg["rigging"]["resolved_groups"] = resolved_groups
+        self.cfg["rigging"]["inputs_not_used"] = _inputs_not_used(rigging_groups)
         summary_path = self._write_summary(resolved_groups)
         if summary_path is not None:
             self.cfg["rigging"]["summary_json"] = summary_path
@@ -80,3 +83,31 @@ class Rigging:
             json.dump(summary, stream, indent=2, sort_keys=True)
             stream.write("\n")
         return str(summary_path)
+
+
+# Each element is resolved to its vendor catalog record by category,
+# subcategory and part number only; no load, rating check or sling geometry
+# is computed (#5415).
+ELEMENT_NOT_USED = {
+    "wll_mt": (
+        "the catalog WLL of the resolved part is reported; the supplied WLL "
+        "is not compared with it and no load is checked against it"
+    ),
+    "length": (
+        "no sling geometry or weight is computed; the catalog weight is per "
+        "unit length and is not multiplied by the supplied length"
+    ),
+}
+
+
+def _inputs_not_used(rigging_groups):
+    not_used = []
+    for group_index, group in enumerate(rigging_groups):
+        label = group.get("label", group_index)
+        for index, element in enumerate(group.get("elements") or []):
+            not_used += inputs_not_used(
+                f"rigging.groups[{label}].elements[{index}]",
+                element,
+                ELEMENT_NOT_USED,
+            )
+    return not_used

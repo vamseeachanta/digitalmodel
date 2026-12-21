@@ -13,11 +13,13 @@ References:
     - Riviera tug-market hybrid/alternative-fuel reviews
     - Representative SFOC and fuel carbon factors (see constants.py)
 """
+import math
 
 from dataclasses import dataclass
 from math import isfinite
 
 from digitalmodel.tug.constants import FUEL_CO2_FACTOR, FUEL_LHV_MJ_PER_KG
+from digitalmodel.common.limits import within_limit
 
 # Reference brake SFOC for marine gas oil, g/kWh. SFOC for another fuel is scaled
 # by the inverse LHV ratio (same engine efficiency, different fuel energy density).
@@ -63,6 +65,10 @@ def imo_tier_iii_nox_limit(rated_rpm: float) -> float:
     130 <= n < 2000    : 9 * n^(-0.2)
     n >= 2000 rpm      : 2.0
     """
+    # #5364: refuse NaN and values with no physical meaning.
+    v = float(rated_rpm)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"rated_rpm must be finite and > 0, got {rated_rpm!r}")
     if rated_rpm <= 0:
         raise ValueError("rated_rpm must be positive")
     if rated_rpm < 130:
@@ -184,5 +190,5 @@ def fuel_and_emissions(
         co2_t=co2_t,
         nox_rate_g_per_kwh=nox_rate_g_per_kwh,
         tier_iii_nox_limit_g_per_kwh=limit,
-        tier_iii_compliant=nox_rate_g_per_kwh <= limit,
+        tier_iii_compliant=within_limit(nox_rate_g_per_kwh, limit),
     )

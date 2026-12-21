@@ -14,6 +14,16 @@ import numpy as np
 
 ArrayLike = Union[float, np.ndarray]
 
+
+def _non_negative(name: str, v: ArrayLike) -> None:
+    """Refuse NaN or negative entries of an inherently non-negative quantity.
+
+    ``+inf`` passes: an infinite period is the zero-frequency limit.
+    """
+    arr = np.asarray(v, dtype=float)
+    if np.any(np.isnan(arr)) or np.any(arr < 0.0):
+        raise ValueError(f"v ({name}) must be non-NaN and >= 0, got {v!r}")
+
 # ---------------------------------------------------------------------------
 # Mass  (kg <-> tonnes)
 # ---------------------------------------------------------------------------
@@ -34,11 +44,13 @@ def tonnes_to_kg(v: ArrayLike) -> ArrayLike:
 
 def density_kg_m3_to_t_m3(v: ArrayLike) -> ArrayLike:
     """Convert density from kg/m³ to tonnes/m³."""
+    _non_negative("density in kg/m^3", v)
     return v / 1000.0
 
 
 def density_t_m3_to_kg_m3(v: ArrayLike) -> ArrayLike:
     """Convert density from tonnes/m³ to kg/m³."""
+    _non_negative("density in t/m^3", v)
     return v * 1000.0
 
 
@@ -65,6 +77,7 @@ _TWO_PI = 2.0 * math.pi
 
 def hz_to_rad_per_s(v: ArrayLike) -> ArrayLike:
     """Convert frequency from Hz to rad/s."""
+    _non_negative("frequency in Hz", v)
     return v * _TWO_PI
 
 
@@ -75,11 +88,13 @@ def rad_per_s_to_hz(v: ArrayLike) -> ArrayLike:
 
 def rad_per_s_to_period_s(v: ArrayLike) -> ArrayLike:
     """Convert angular frequency (rad/s) to period (seconds)."""
+    _non_negative("angular frequency in rad/s", v)
     return _TWO_PI / v
 
 
 def period_s_to_rad_per_s(v: ArrayLike) -> ArrayLike:
     """Convert period (seconds) to angular frequency (rad/s)."""
+    _non_negative("period in s", v)
     return _TWO_PI / v
 
 

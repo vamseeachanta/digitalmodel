@@ -132,7 +132,7 @@ generic:
     TimeHistoryImportFrom: ~
     TimeHistoryImportTo: ~
     RestartStateRecordingPeriodicCount: 0
-    RestartStateRecordingTest: ~
+    RestartStateRecordingTest: ''
     DefaultViewMode: Wire frame
     DefaultViewSize: 149.22602038258458
     DefaultViewCentre:
@@ -10365,6 +10365,7 @@ generic:
       CalculateHydrostaticStiffnessAnglesBy: Orientation
       ShadedDrawingCullingMode: Anticlockwise
     vessel_type: Vessel Type
+    length: ~
     connection: Free
     initial_position:
     - -20.106635023501905

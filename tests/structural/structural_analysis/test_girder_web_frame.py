@@ -74,7 +74,8 @@ def test_check_web_frame_shear():
     assert math.isclose(
         res.utilization, 50.0 / (res.critical_shear_stress_mpa / 1.15),
         rel_tol=1e-9)
-    assert res.code_reference == "DNV-RP-C201 / DNV CN 30.1"
+    assert res.code_reference == (
+        "DNV-RP-C201 (2010) / DNV CN 30.1 (edition to confirm)")
 
     overloaded = check_web_frame_shear(web, STEEL_AH36, applied_shear_mpa=300.0)
     assert overloaded.passes is False

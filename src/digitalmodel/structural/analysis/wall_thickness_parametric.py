@@ -20,6 +20,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from digitalmodel.materials import legacy_pipe_db_grades_pa
+from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio, format_result_table
 from digitalmodel.structural.analysis.wall_thickness import (
     DesignCode,
     DesignFactors,
@@ -195,25 +196,38 @@ def plot_utilisation_heatmap(
     if df.empty:
         return go.Figure()
 
+    # Each cell shows the worst (maximum) utilisation of the cases it holds;
+    # the colour turns red above U = 1 whatever the colour range, and a cell
+    # without a result is labelled "not evaluated" (#5438).
     pivot = df.pivot_table(
         values="max_utilisation",
         index="outer_diameter_mm",
         columns="wall_thickness_mm",
-        aggfunc="min",
+        aggfunc="max",
+        dropna=False,
     )
+    values = pivot.values.astype(float)
+    finite = values[np.isfinite(values)]
+    zmax = max(2.0, float(finite.max()) if finite.size else 0.0)
+    unity = 1.0 / zmax
+    text = [[format_ratio(v, 2) for v in row] for row in values]
 
     fig = go.Figure(data=go.Heatmap(
-        z=pivot.values,
+        z=values,
         x=[f"{v:.1f}" for v in pivot.columns],
         y=[f"{v:.1f}" for v in pivot.index],
         colorscale=[
             [0.0, "green"],
-            [0.5, "yellow"],
+            [unity, "yellow"],
+            [min(unity + 1e-9, 1.0), "red"],
             [1.0, "red"],
         ],
         colorbar=dict(title="Max Utilisation"),
         zmin=0,
-        zmax=max(2.0, pivot.values.max()),
+        zmax=zmax,
+        text=text,
+        texttemplate="%{text}",
+        hovertemplate="OD %{y} mm, WT %{x} mm<br>Max utilisation %{text}<extra></extra>",
     ))
 
     fig.update_layout(
@@ -236,14 +250,17 @@ def plot_governing_check(
     # For each WT, count governing checks or show the governing check
     fig = go.Figure()
 
-    checks = df["governing_check"].unique()
+    # A row without a governing check (no result) has no bar; it is not drawn
+    # as a check and does not stop the chart (#5438).
+    checks = df["governing_check"].dropna().unique()
     color_map = {
         "pressure_containment": "#1f77b4",
         "collapse": "#ff7f0e",
-        "propagation_buckling": "#2ca02c",
+        # No green: a bar's colour names its check, not a pass (#5438).
+        "propagation_buckling": "#9467bd",
         "combined_loading": "#d62728",
         "burst": "#1f77b4",
-        "propagation": "#2ca02c",
+        "propagation": "#9467bd",
     }
 
     for check in sorted(checks):
@@ -277,6 +294,9 @@ def _von_mises_utilisation_grid(
     sigma_allow: float,
 ) -> np.ndarray:
     """Compute Von Mises utilisation on a 2D (T, M) grid.
+
+    ``T_grid`` is wall (true) tension, T_w = T_eff + p_i A_i - p_e A_o; the
+    axial stress is T_w / A (#4277 item 36).
 
     At each point, evaluates both the tension and compression fibres
     and returns the governing (maximum) utilisation.
@@ -470,7 +490,7 @@ def plot_tension_moment_interaction(
 
     fig.update_layout(
         title=title,
-        xaxis_title="Effective Tension (kN)",
+        xaxis_title="Wall tension T_w (kN)",
         yaxis_title="Bending Moment (kN·m)",
         template="plotly_white",
         hovermode="closest",
@@ -511,8 +531,9 @@ def generate_report(
         "max_utilisation", "governing_check", "is_safe",
     ]
     available = [c for c in summary_cols if c in df.columns]
-    summary_html = df[available].to_html(
-        index=False, float_format="{:.3f}".format, classes="table"
+    summary_html = format_result_table(df[available]).to_html(
+        index=False, float_format="{:.3f}".format, classes="table",
+        na_rep=NOT_EVALUATED,
     )
 
     html = f"""<!DOCTYPE html>
@@ -569,7 +590,10 @@ def export_to_excel(
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
 
     with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
-        df.to_excel(writer, sheet_name=sheet_name, index=False)
+        # A missing result reads "not evaluated", never an empty cell (#5438).
+        df.astype(object).where(df.notna(), NOT_EVALUATED).to_excel(
+            writer, sheet_name=sheet_name, index=False
+        )
 
     logger.info(f"Excel export written to {output_path} ({len(df)} rows)")
     return output_path

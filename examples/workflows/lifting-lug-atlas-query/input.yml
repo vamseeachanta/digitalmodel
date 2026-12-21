@@ -7,7 +7,9 @@ basename: parametric_query
 parametric_query:
   atlas: lifting_lug
   point:
-    static_load_kN: 300.0
+    # The atlas applies a dynamic factor of 2.0 and a skew factor of 1.1 only, so
+    # the consequence factor goes into the load: 300 kN x 1.30.
+    static_load_kN: 390.0
     plate_thickness_mm: 55.0
   policy:
     on_out_of_range: escalate

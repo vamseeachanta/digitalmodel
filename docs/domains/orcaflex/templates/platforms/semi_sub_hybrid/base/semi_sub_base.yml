@@ -46,7 +46,7 @@ General:
 Environment:
   WaterDepth: 500
   WaterSurfaceZ: 0
-  Density: 1025
+  Density: 1.025  # te/m^3, OrcaFlex SI (#5434; was 1025)
   KinematicViscosity: 1.35e-6
   # Seabed
   SeabedType: Flat
@@ -110,7 +110,7 @@ Vessels:
     InitialX: 0
     InitialY: 0
     InitialZ: -20
-    Mass: 500000
+    Mass: 500  # te (#5434; was 500000, a mass in kg)
     Volume: 500
     Height: 5
     Diameter: 10
