@@ -242,6 +242,7 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     (tmp_path / "test_cited.py").write_text("from digitalmodel.legacy_evidence import read_evidence\n")
     assert fast_gate.needs_history(["test_plain.py", "test_gone.py"], tmp_path) is False
     assert fast_gate.needs_history(["test_plain.py", "test_cited.py"], tmp_path) is True
+    assert fast_gate.needs_history(["test_cited.py::test_case"], tmp_path) is True
 
 
 @pytest.mark.parametrize("changed", [
@@ -330,6 +331,8 @@ def test_a_change_runs_the_documents_that_record_it(select_for, changed, test):
     "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",  # #5345
     "examples/workflows/fpso-mooring-full/input.yml",
     "docs/registry/workflows.yaml",
+    "docs/registry/workflows/added.yaml",
+    "src/digitalmodel/workflow_registry.py",
     "src/digitalmodel/parametric/refresh.py",
     "atlases/fpso_mooring_full/default.txt",
     "atlases/esp_pump_hydraulics/31e26d883763/manifest.yaml",  # #5377: a new atlas (#5385)
@@ -614,12 +617,15 @@ def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, mon
     package = tmp_path / "src/digitalmodel/subsea"
     package.mkdir(parents=True)
     for filename, code in {
-        "__init__.py": "", "joint.py": "LENGTH = 2", "other.py": "HEIGHT = 3",
+        "__init__.py": "", "joint.py": "LENGTH = 2",
+        "other.py": "HEIGHT = 3\ndef width():\n    from .unread import WIDTH\n    return WIDTH",
         "adapter.py": "from .joint import LENGTH", "unread.py": "WIDTH = 4",
+        "bridge.py": "def length():\n    from .adapter import LENGTH\n    return LENGTH",
     }.items():
         (package / filename).write_text(code)
     files = {
         "tests/subsea/test_joint.py": "from digitalmodel.subsea.joint import LENGTH",
+        "tests/subsea/test_bridge.py": "from digitalmodel.subsea.bridge import length",
         "tests/subsea/test_other.py": "from digitalmodel.subsea.other import HEIGHT",
         "tests/marine/test_adapter.py": "from digitalmodel.subsea import adapter",
         "tests/subsea/test_indirect.py": "from tests.helpers import LENGTH",
@@ -641,13 +647,15 @@ def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, mon
     unknown = "src/digitalmodel/subsea/new.py"
     init = "src/digitalmodel/subsea/__init__.py"
     unread = "src/digitalmodel/subsea/unread.py"
-    owners, _ = fast_gate.read_owners(tmp_path, [joint, other, unknown, init, unread])
+    changed = ["README.md", "./" + joint, other, unknown, init, unread]
+    owners, _ = fast_gate.read_owners(tmp_path, changed)
     result = fast_gate.select([joint], owners, [], tmp_path, pr=True)
     assert result["shards"] == ["audit", "marine", "subsea"]
     assert result["selected"] == [
         "tests/audit/test_paths.py",
         "tests/marine/local/test_fixture.py",
         "tests/marine/test_adapter.py",
+        "tests/subsea/test_bridge.py",
         "tests/subsea/test_indirect.py",
         "tests/subsea/test_joint.py",
     ]
@@ -658,6 +666,31 @@ def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, mon
     for changed in ([joint, other], [unknown], [init], [unread]):
         assert fast_gate.select(changed, owners, [], tmp_path, pr=True)["selected"] == sorted(files)
     assert fast_gate.select([joint], owners, [], tmp_path)["selected"] == sorted(files)
+
+
+def test_pr_keeps_function_local_readers_alongside_direct_readers(tmp_path, monkeypatch):
+    package = tmp_path / "src/digitalmodel/subsea"
+    package.mkdir(parents=True)
+    joint = package / "joint.py"
+    joint.write_text("VALUE = 2\n")
+    (package / "adapter.py").write_text(
+        "def value():\n    from .joint import VALUE\n    return VALUE\n"
+    )
+    tests = tmp_path / "tests/subsea"
+    tests.mkdir(parents=True)
+    (tests / "test_joint.py").write_text(
+        "from digitalmodel.subsea.joint import VALUE\n\ndef test_joint():\n    assert VALUE == 2\n"
+    )
+    (tests / "test_adapter.py").write_text(
+        "from digitalmodel.subsea.adapter import value\n\ndef test_adapter():\n    assert value() == 2\n"
+    )
+    files = ["tests/subsea/test_adapter.py", "tests/subsea/test_joint.py"]
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: {"subsea": (files, ["test"])})
+
+    joint.write_text("VALUE = 3\n")
+    changed = [joint.relative_to(tmp_path).as_posix()]
+    owners, _ = fast_gate.read_owners(tmp_path, changed)
+    assert fast_gate.select(changed, owners, [], tmp_path, pr=True)["selected"] == files
 
 
 def test_longest_groups_and_files_start_first_without_splitting_nodes():
@@ -679,3 +712,65 @@ def test_worker_order_respects_duration_over_test_count():
     command = fast_gate.pytest_command(groups[0], Path("j.xml"), "4", "")
     assert command[3] == tests[-1]
     assert "--no-loadscope-reorder" in command
+
+
+def test_runner_split_counts_each_file_once_and_breaks_ties_by_path():
+    # 9 + 3 on the first runner, 6 + 6 on the second. Both nodes cost 9 together.
+    times = {"a": 9, "b": 6, "c": 6, "d": 3}
+    tests = ["b", "a::two", "c", "d", "a::one"]
+    expected = ({"a::one", "a::two", "d"}, {"b", "c"})
+    assert fast_gate.split_tests(tests, times) == expected
+    assert fast_gate.split_tests(tests[::-1], times) == expected
+    assert fast_gate.split_tests(["c", "b", "a"], {}) == ({"a", "c"}, {"b"})
+    assert fast_gate.split_tests(["a"], {}) == ({"a"}, set())
+
+
+def test_pr_runners_partition_the_final_selection_and_preserve_group_rules(select_for, monkeypatch):
+    monkeypatch.setattr(fast_gate, "recorded_runs", lambda changed: {
+        "nodes": ["example.py::one", "example.py::two"], "sampled": None,
+        "pages": ["generate.py"], "reasons": {},
+    })
+    changed = [".github/workflows/pr-fast.yml", "tests/docs/test_source_locators.py"]
+    full = select_for(changed)
+    parts = [select_for(changed, "--runner", str(i)) for i in (1, 2)]
+    assert sorted(path for part in parts for path in part["selected"]) == full["selected"]
+    assert [part["generated_pages"] for part in parts] == [["generate.py"], []]
+    assert sum(part["node"] for part in parts) == 1
+    assert sorted(len(part["workflow_nodes"]) for part in parts) == [0, 2]
+
+    def rules(plan):
+        return {test: {k: v for k, v in group.items() if k != "tests"}
+                for group in plan["groups"] for test in group["tests"]}
+
+    for part in parts:
+        assert part["all_selected"] == full["selected"]
+        assert part["whole"] == sorted(set(full["whole"]) & set(part["selected"]))
+        assert rules(part) == {test: rules(full)[test] for test in part["selected"]}
+
+
+def test_non_source_pr_uses_live_shards_without_parsing_an_unused_graph(tmp_path, monkeypatch):
+    test = "tests/subsea/test_new.py"
+    gates = {"subsea": ([test], ["test", "cfd"])}
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: gates)
+    monkeypatch.setattr(generate_owners, "module_files", lambda root: pytest.fail("unused graph"))
+    snapshot = tmp_path / "tests/OWNERS.toml"
+    snapshot.parent.mkdir()
+    snapshot.write_text('version = 1\n[shards.old]\ntests = []\n', encoding="utf-8")
+    changed = [test, "scripts/ci/fast_gate.py"]
+    owners, current = fast_gate.read_owners(tmp_path, changed)
+    assert current is False
+    result = fast_gate.select(changed, owners, [], tmp_path, pr=True)
+    assert result["selected"] == [test]
+    assert result["shards"] == ["subsea"]
+    assert result["extras"] == ["cfd", "test"]
+
+
+def test_matching_shards_still_check_the_source_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: {"alpha": ([], [])})
+    snapshot = tmp_path / "tests/OWNERS.toml"
+    snapshot.parent.mkdir()
+    header = generate_owners.HEADER + '\nversion = 1\n\n[shards.alpha]\ntests = []\nextras = []\n'
+    snapshot.write_text(header, encoding="utf-8")
+    assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is True
+    snapshot.write_text(header + '\n[sources."src/digitalmodel/old/"]\ntests = []\n', encoding="utf-8")
+    assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is False

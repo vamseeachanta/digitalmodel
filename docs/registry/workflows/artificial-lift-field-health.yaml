@@ -1,0 +1,11 @@
+order: 68
+id: artificial-lift-field-health
+basename: artificial_lift_field_health
+title: Field-wide artificial-lift dynacard health rollup
+input: examples/workflows/artificial-lift-field-health/input.yml
+outputs:
+  - examples/workflows/artificial-lift-field-health/results/input.yml
+  - examples/workflows/artificial-lift-field-health/results/input_field_health_summary.json
+  - examples/workflows/artificial-lift-field-health/results/input_field_health_wells.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[artificial-lift-field-health]
+runtime: offline

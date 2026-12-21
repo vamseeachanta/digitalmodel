@@ -97,6 +97,23 @@ def lookup_rows(reg: Register) -> list[dict[str, object]]:
              "models": "; ".join(row.models), "basis": row.note} for row in sp.lookup_table(reg)]
 
 
+def expanded_lookup_rows(reg: Register) -> list[dict[str, object]]:
+    """Keep native-code ranges and append separately labelled normalized rows."""
+    from digitalmodel.wind.mooring import comparison
+
+    rows = lookup_rows(reg)
+    q = 0.5 * sp.RHO0 * REFERENCE_SPEED**2
+    for period in (3, 30, 60, 600, 3600):
+        for row in comparison(REFERENCE_SPEED, period):
+            rows.append({"code": row["code"], "setting": "normalized mooring",
+                         "stated_period": f"{period} s", "K_min": row["F_N"]/q,
+                         "K_max": row["F_N"]/q, "F_min_kN_at_30_m_s": row["F_N"]/1000,
+                         "F_max_kN_at_30_m_s": row["F_N"]/1000,
+                         "models": "Froya common hour mean; code step",
+                         "basis": row["source"] + "; rho=1.225; Cf=1; A=1"})
+    return rows
+
+
 def lookup_table_md(reg: Register) -> str:
     rows = lookup_rows(reg)
     codes = list(dict.fromkeys((r["code"], r["setting"]) for r in rows))
@@ -206,7 +223,7 @@ def write(spread_page: Path = SPREAD_PAGE, lookup_page: Path = LOOKUP_PAGE) -> N
         target = folder / f"spread-{key.replace('_', '-')}"
         _write_csv(target.with_suffix(".csv"), run_rows(result))
         spread_figure(plt, result, target.with_suffix(".png"))
-    _write_csv(lookup_page.parent / LOOKUP_CSV, lookup_rows(reg))
+    _write_csv(lookup_page.parent / LOOKUP_CSV, expanded_lookup_rows(reg))
 
 
 if __name__ == "__main__":

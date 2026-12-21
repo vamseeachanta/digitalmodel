@@ -1,0 +1,9 @@
+order: 44
+id: tsj-sizing
+basename: tsj_sizing
+title: API RP 2RD taper stress joint membrane sizing
+input: examples/workflows/tsj-sizing/input.yml
+outputs:
+  - examples/workflows/tsj-sizing/results/input_tsj.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[tsj-sizing]
+runtime: offline

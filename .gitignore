@@ -369,6 +369,33 @@ docs/reports/*
 !/docs/reports/modules/capping_stack/manifest.json
 !/docs/reports/modules/capping_stack/README.md
 
+# Offshore container module report (#3325).
+!/docs/reports/modules/offshore_container/
+/docs/reports/modules/offshore_container/*
+!/docs/reports/modules/offshore_container/index.html
+!/docs/reports/modules/offshore_container/changes.json
+!/docs/reports/modules/offshore_container/results.json
+!/docs/reports/modules/offshore_container/manifest.json
+!/docs/reports/modules/offshore_container/README.md
+
+# Structural FE module report (#3324).
+!/docs/reports/modules/structural_fe/
+/docs/reports/modules/structural_fe/*
+!/docs/reports/modules/structural_fe/index.html
+!/docs/reports/modules/structural_fe/changes.json
+!/docs/reports/modules/structural_fe/results.json
+!/docs/reports/modules/structural_fe/manifest.json
+!/docs/reports/modules/structural_fe/README.md
+
+# Vertical riser module report (#3320).
+!/docs/reports/modules/vertical_riser/
+/docs/reports/modules/vertical_riser/*
+!/docs/reports/modules/vertical_riser/index.html
+!/docs/reports/modules/vertical_riser/changes.json
+!/docs/reports/modules/vertical_riser/results.json
+!/docs/reports/modules/vertical_riser/manifest.json
+!/docs/reports/modules/vertical_riser/README.md
+
 # Retain only the deterministic mooring_analysis module report deliverables.
 !/docs/reports/modules/mooring_analysis/
 /docs/reports/modules/mooring_analysis/*
@@ -410,6 +437,15 @@ docs/reports/*
 !/docs/reports/modules/hipps/results.json
 !/docs/reports/modules/hipps/manifest.json
 !/docs/reports/modules/hipps/README.md
+
+# pipe_cross_section module report (#3310)
+!/docs/reports/modules/pipe_cross_section/
+/docs/reports/modules/pipe_cross_section/*
+!/docs/reports/modules/pipe_cross_section/README.md
+!/docs/reports/modules/pipe_cross_section/index.html
+!/docs/reports/modules/pipe_cross_section/changes.json
+!/docs/reports/modules/pipe_cross_section/results.json
+!/docs/reports/modules/pipe_cross_section/manifest.json
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -738,6 +774,8 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_structural_analysis_module_report.py
 !/scripts/reports/build_vessel_seakeeping_module_report.py
 !/scripts/reports/build_capping_stack_module_report.py
+!/scripts/reports/build_offshore_container_module_report.py
+!/scripts/reports/build_structural_fe_module_report.py
 !/scripts/reports/build_mooring_analysis_module_report.py
 !/scripts/reports/build_parachute_module_report.py
 !/scripts/reports/build_well_tubulars_module_report.py
@@ -746,6 +784,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_river_currents_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_vertical_riser_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
@@ -758,12 +797,3 @@ docs/reports/abstracted-hulls/*
 
 # make fast-check output
 .fast-gate/
-
-# pipe_cross_section module report (#3310)
-!/docs/reports/modules/pipe_cross_section/
-/docs/reports/modules/pipe_cross_section/*
-!/docs/reports/modules/pipe_cross_section/README.md
-!/docs/reports/modules/pipe_cross_section/index.html
-!/docs/reports/modules/pipe_cross_section/changes.json
-!/docs/reports/modules/pipe_cross_section/results.json
-!/docs/reports/modules/pipe_cross_section/manifest.json

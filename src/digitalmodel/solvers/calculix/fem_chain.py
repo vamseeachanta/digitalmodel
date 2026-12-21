@@ -302,7 +302,9 @@ class FEMChain:
     # Validation shortcut
     # ------------------------------------------------------------------
 
-    def run_plate_validation(self, sigma_applied: float = 100.0) -> dict:
+    def run_plate_validation(
+        self, sigma_applied: float = 100.0, *, side_mm: float = 200.0,
+    ) -> dict:
         """
         Full chain: plate with hole -> mesh -> solve -> Kt.
 
@@ -314,9 +316,12 @@ class FEMChain:
         At W/d = 10 the finite-width strip correction is small but nonzero;
         the existing 5% test criterion is retained, without applying a correction.
         """
-        plate_w = 200.0
-        plate_h = 200.0
         hole_r = 10.0
+        if not np.isfinite(side_mm) or side_mm <= 2 * hole_r:
+            raise ValueError("Square side must exceed the hole diameter")
+        if not np.isfinite(sigma_applied) or sigma_applied <= 0:
+            raise ValueError("Expected positive uniaxial tension in MPa")
+        plate_w = plate_h = side_mm
         thickness = 1.0
         element_size = 8.0
 
@@ -351,6 +356,8 @@ class FEMChain:
         results = self.extract_results()
         # Kt = max σ_xx near hole / σ_applied
         # Excludes boundary/load nodes where stress singularities occur
+        if results["hole_sxx"] is None or not np.isfinite(results["hole_sxx"]):
+            raise ValueError("Missing hole stress")
         kt = results["hole_sxx"] / sigma_applied
 
         return {

@@ -1,0 +1,1 @@
+- wind_energy (#5199) adds the `components` basis for turbine masses, topside design hours and lease area. The reference farm builds 77.909% of capital cost from quantities, up from 31.616%. The evidence register identifies the remaining gaps.

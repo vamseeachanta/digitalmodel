@@ -1,0 +1,9 @@
+order: 16
+id: synthetic-rope-atlas-query
+basename: parametric_query
+title: Instant interpolated synthetic-rope T-N fatigue life from the pre-computed atlas
+input: examples/workflows/synthetic-rope-atlas-query/input.yml
+outputs:
+  - examples/workflows/synthetic-rope-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[synthetic-rope-atlas-query]
+runtime: offline

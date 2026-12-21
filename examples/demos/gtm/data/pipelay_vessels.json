@@ -182,46 +182,183 @@
     }
   ],
   "_sheet_references": {
-    "PLV-002": {
-      "name": "DB30",
-      "operator": "McDermott",
-      "source": {
-        "title": "Offshore worldwide pipelay survey",
-        "date": "2013-11",
-        "row": 22,
-        "url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
+    "PLV-002": [
+      {
+        "name": "DB30",
+        "operator": "McDermott",
+        "source": {
+          "title": "Offshore worldwide pipelay survey",
+          "date": "2013-11",
+          "row": 22,
+          "url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
+        },
+        "general": {
+          "loa_m": 128.016,
+          "beam_m": 48.1584,
+          "displacement_te": null
+        },
+        "pipelay_system": {
+          "method": "S-lay",
+          "tensioner": {
+            "installed_count": 2,
+            "capacity_te": 249.5,
+            "_note": "The sheet gives 550 kips total for both installed tensioners."
+          },
+          "stinger": {
+            "length_m": null,
+            "adjustable_angle_range_deg": null
+          },
+          "pipe_capacity": {
+            "min_diameter_in": 4,
+            "max_diameter_in": 60,
+            "min_diameter_m": 0.1016,
+            "max_diameter_m": 1.524
+          },
+          "water_depth_range": {
+            "min_m": 6.096,
+            "max_m": null
+          },
+          "typical_lay_rate": {
+            "min_km_per_day": null,
+            "max_km_per_day": null
+          }
+        }
       },
-      "general": {
-        "loa_m": 128.016,
-        "beam_m": 48.1584,
-        "displacement_te": null
+      {
+        "name": "Castoro 12",
+        "operator": "Saipem",
+        "source": {
+          "title": "Castoro 12 brochure",
+          "date": "2023-03",
+          "page": 2,
+          "url": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf"
+        },
+        "field_sources": {
+          "water_depth_min_m": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
+          "water_depth_max_m": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf"
+        },
+        "general": {
+          "loa_m": 106,
+          "beam_m": 29.35,
+          "displacement_te": 3818.99,
+          "_note": "Length includes ramps. Displacement is at full load."
+        },
+        "pipelay_system": {
+          "method": "S-lay",
+          "tensioner": {
+            "installed_count": 1,
+            "capacity_per_unit_te": 30,
+            "capacity_te": 30
+          },
+          "stinger": {
+            "length_m": null,
+            "adjustable_angle_range_deg": null
+          },
+          "pipe_capacity": {
+            "min_diameter_in": null,
+            "max_diameter_in": 40,
+            "min_diameter_m": null,
+            "max_diameter_m": 1.016
+          },
+          "water_depth_range": {
+            "min_m": 1.4,
+            "max_m": 12,
+            "_note": "Saipem Annual Report 2025, printed p. 52 (minimum). BOEM 2019-070, section 6.3.1, printed p. 63 (maximum)."
+          },
+          "typical_lay_rate": {
+            "min_km_per_day": null,
+            "max_km_per_day": null
+          }
+        }
       },
-      "pipelay_system": {
-        "method": "S-lay",
-        "tensioner": {
-          "installed_count": 2,
-          "capacity_te": 249.5,
-          "_note": "The sheet gives 550 kips total for both installed tensioners."
+      {
+        "name": "Saipem Endeavour",
+        "operator": "Saipem",
+        "source": {
+          "title": "Saipem Endeavour datasheet",
+          "date": "2025",
+          "page": 2,
+          "url": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf"
         },
-        "stinger": {
-          "length_m": null,
-          "adjustable_angle_range_deg": null
+        "general": {
+          "loa_m": 146.3,
+          "beam_m": 42,
+          "displacement_te": 38199.9
         },
-        "pipe_capacity": {
-          "min_diameter_in": 4,
-          "max_diameter_in": 60,
-          "min_diameter_m": 0.1016,
-          "max_diameter_m": 1.524
+        "pipelay_system": {
+          "method": "S-lay",
+          "tensioner": {
+            "installed_count": 2,
+            "capacity_per_unit_te": 130,
+            "capacity_te": 260
+          },
+          "stinger": {
+            "length_m": 38,
+            "adjustable_angle_range_deg": null,
+            "_note": "The sheet lists this stinger without specifying the shallow-water ramp length."
+          },
+          "pipe_capacity": {
+            "min_diameter_in": 6,
+            "max_diameter_in": 60,
+            "min_diameter_m": 0.1524,
+            "max_diameter_m": 1.524
+          },
+          "water_depth_range": {
+            "min_m": null,
+            "max_m": null
+          },
+          "typical_lay_rate": {
+            "min_km_per_day": null,
+            "max_km_per_day": null
+          }
+        }
+      },
+      {
+        "name": "Sandpiper",
+        "operator": "Allseas",
+        "source": {
+          "title": "Sandpiper vessel specifications",
+          "date": "2026-02",
+          "page": 12,
+          "url": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/sandpiper-vessel-specs-2026.pdf"
         },
-        "water_depth_range": {
-          "min_m": 6.096,
-          "max_m": null
+        "field_sources": {
+          "method": "https://www.allseas.com/en/who-we-are/news-and-media/sea-trials-sandpiper-completed",
+          "water_depth_max_m": "https://www.allseas.com/en/who-we-are/our-fleet/sandpiper"
         },
-        "typical_lay_rate": {
-          "min_km_per_day": null,
-          "max_km_per_day": null
+        "general": {
+          "loa_m": 120,
+          "beam_m": 32,
+          "displacement_te": null
+        },
+        "pipelay_system": {
+          "method": "S-lay",
+          "tensioner": {
+            "installed_count": 2,
+            "capacity_per_unit_te": 75,
+            "capacity_te": 150
+          },
+          "stinger": {
+            "length_m": null,
+            "adjustable_angle_range_deg": null
+          },
+          "pipe_capacity": {
+            "min_diameter_in": 8,
+            "max_diameter_in": 60,
+            "min_diameter_m": 0.2032,
+            "max_diameter_m": 1.524
+          },
+          "water_depth_range": {
+            "min_m": null,
+            "max_m": 150,
+            "_note": "Allseas gives this upper depth for shallow-water operations. Deeper work requires modifications."
+          },
+          "typical_lay_rate": {
+            "min_km_per_day": null,
+            "max_km_per_day": null
+          }
         }
       }
-    }
+    ]
   }
 }

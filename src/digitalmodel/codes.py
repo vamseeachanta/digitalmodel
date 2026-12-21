@@ -44,7 +44,7 @@ ASME_B31G = CodeReference(
     "ASME B31G", "2012",
     "Manual for Determining the Remaining Strength of Corroded Pipelines")
 DNV_RP_F101 = CodeReference(
-    "DNV-RP-F101", "2021", "Corroded Pipelines")
+    "DNV-RP-F101", "January 2015", "Corroded Pipelines")
 
 # ---------------------------------------------------------------------------
 # Fitness-for-service
@@ -112,6 +112,10 @@ IACS_S11A = CodeReference(
 DNV_RU_SHIP = CodeReference(
     "DNV-RU-SHIP", "2021", "Rules for Classification: Ships")
 IACS_CSR = CodeReference("IACS CSR", "2022", "Common Structural Rules")
+
+# Level 1 screening citation only. Wall design and dents retain ASME_B31_8.
+ASME_B31_8_SCREENING = CodeReference(
+    "ASME B31.8", "2022", "Gas Transmission and Distribution Piping Systems")
 
 #: All references, keyed by attribute name — used by the codes register (#1093).
 REGISTER: dict[str, CodeReference] = {

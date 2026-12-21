@@ -1,0 +1,9 @@
+order: 53
+id: free-span-atlas-query
+basename: parametric_query
+title: Instant interpolated free-span utilisation from the pre-computed atlas
+input: examples/workflows/free-span-atlas-query/input.yml
+outputs:
+  - examples/workflows/free-span-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[free-span-atlas-query]
+runtime: offline

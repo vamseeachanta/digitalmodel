@@ -30,12 +30,19 @@ def test_fingerprint_is_deterministic():
 
 
 def test_registry_lookups_isolate_mutations_and_see_edits(tmp_path, monkeypatch):
-    registry = tmp_path / "registry.yaml"
+    registry = tmp_path / "docs/registry/workflows.yaml"
+    rows = registry.with_suffix("")
+    rows.mkdir(parents=True)
+    registry.write_text("schema_version: 2\n")
     monkeypatch.setattr(refresh, "REGISTRY", registry)
-    registry.write_text("workflows: [{id: demo, parametric: {axes: [a]}}]\n")
+    row = rows / "demo.yaml"
+    prefix = "id: demo\ninput: input.yml\ntest: test_demo.py\n"
+    (tmp_path / "input.yml").touch()
+    (tmp_path / "test_demo.py").touch()
+    row.write_text(prefix + "parametric: {axes: [a]}\n")
     refresh._row("demo")["parametric"]["axes"].append("extra")
     assert refresh._row("demo")["parametric"]["axes"] == ["a"]
-    registry.write_text("workflows: [{id: demo, parametric: {axes: [b]}}]\n")
+    row.write_text(prefix + "parametric: {axes: [b]}\n")
     assert refresh._row("demo")["parametric"]["axes"] == ["b"]
 
 
@@ -622,7 +629,7 @@ def test_parametric_tests_use_the_same_x64_pool_as_atlas_drift():
     assert job["runs-on"] == workflow["jobs"]["atlas-drift"]["runs-on"]
     assert '["self-hosted","Linux","X64"]' in job["runs-on"]
     assert "|| 'ubuntu-latest'" in job["runs-on"]
-    # No condition: the workflow runs on main pushes and manual dispatch only.
+    # Run both jobs whenever the caller selects the atlas workflow.
     assert "if" not in job
     checkout = job["steps"][0]
     assert checkout["uses"] == "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"

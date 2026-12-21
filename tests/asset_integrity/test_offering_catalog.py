@@ -37,7 +37,6 @@ DESIGN_CATALOG = (
     / "ffs_design_screen_catalog.yml"
 )
 PAGE = REPO / "docs" / "domains" / "asset-integrity" / "ffs-offering-catalog.md"
-REGISTRY = REPO / "docs" / "registry" / "workflows.yaml"
 
 STATUSES = oc.STATUSES
 TIERS = oc.TIERS
@@ -61,7 +60,7 @@ def rows(cat) -> list[oc.Row]:
 
 @pytest.fixture(scope="module")
 def registry_ids() -> set[str]:
-    return oc.load_registry_ids(REGISTRY)
+    return oc.load_registry_ids()
 
 
 def test_top_level_shape(catalog):

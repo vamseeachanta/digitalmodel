@@ -232,20 +232,27 @@ class BeamElement:
 
         Args:
             nodal_displacements: 4-element displacement vector
-            material_properties: Material properties dictionary
+            material_properties: Material properties dictionary (not read:
+                the stress follows from the element E I through K u)
 
         Returns:
             Dictionary with stress information
         """
-        strains = self.compute_element_strains(nodal_displacements)
-        E = material_properties.get('E', self.E)
+        # The element carries transverse displacement and rotation only, so it
+        # has no axial degree of freedom and no axial stress. The bending
+        # moment is largest at an element end for nodal loads; the end moments
+        # are the local end forces K u at the two rotation coordinates. Using
+        # the element-mean curvature understated the peak, and the former
+        # "axial" term divided a transverse displacement by L (#3324).
+        # Internal moment, sagging positive (v'' = M / EI): M(0) = -m1, M(L) = m2.
+        axial_stress = 0.0
+        f_local = self.compute_local_internal_forces(nodal_displacements)
+        end_moments = (float(-f_local[1]), float(f_local[3]))
+        governing_moment = max(end_moments, key=abs)
 
-        # Axial stress
-        axial_stress = E * strains['axial']
-
-        # Bending stress (at top and bottom of section)
-        y_top = 0.5 * np.sqrt(self.I / (self.A / 12.0))  # Approximate
-        bending_stress_top = E * strains['curvature'] * y_top
+        # Extreme-fibre distance of a solid rectangle: I / (A / 12) = h^2.
+        y_top = 0.5 * np.sqrt(self.I / (self.A / 12.0))
+        bending_stress_top = -governing_moment * y_top / self.I
         bending_stress_bot = -bending_stress_top
 
         # Maximum bending stress

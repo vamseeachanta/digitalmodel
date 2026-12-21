@@ -1,0 +1,22 @@
+{
+  "artifacts": {
+    "README.md": "93aa938b36cd800402b055ea841c7eb2b7b445080742e8c5c94c971ce11b7368",
+    "changes.json": "0a3f38f487aedbad63937d34f15a2971909bcf98114d1d1771f8eb7833d1c6d4",
+    "index.html": "decdddd0a1eecd92171892f966fffd757389b004ae9c5d90bb65094b7bc5a04c",
+    "results.json": "5183660987551630c13fa188818308a2381feda9c83a5bde039dc5e5b4b6c01a"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_vertical_riser_module_report.py": "2892b63ecb3227922f91f174840760fd37ddcea8e7986ed59518ca2723e4f79e",
+    "src/digitalmodel/base_configs/modules/vertical_riser/vertical_riser.yml": "d4fd9a84518b2870a49e7578e1443a82bca03f533bcaf403cd32568c206f2ff9",
+    "src/digitalmodel/specialized/custom/PipeSizing.py": "7eb1b5547b6d59725105a928c0966a8ca5e93eef5910869de301dfd489c3d63c",
+    "src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md": "95acb1223e338d8892bf17499c517880cea051bf44315055cc571ea928a3ebfe",
+    "src/digitalmodel/subsea/vertical_riser/vertical_riser.py": "04fe3e6abb85ca5abbc486095371db2ef6a0f92fbc938019a8444c4ba970c487",
+    "src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py": "c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030",
+    "tests/reporting/test_vertical_riser_module_report.py": "7bd50ef29f7a59370b080f8e14d109812fffb843200d00dd0b50a868a37e89a4",
+    "tests/subsea/vertical_riser/test_joint_properties_3320.py": "e8a89481f5c7057821ae18988f67289a7cbf9cf5071daeb68b404ecfe299f0a6"
+  }
+}

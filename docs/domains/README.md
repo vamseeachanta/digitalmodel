@@ -48,3 +48,5 @@ For non-OrcaWave/OrcaFlex work, route through the repo-wide operator map first
 instead of rediscovering paths from the raw domain-doc tree. The historical
 OrcaWave/OrcaFlex slice map remains useful as context, but the repo-wide map is
 the active starting point.
+
+[Environmental load combinations](environmental-loads/combined-loads.md) covers unit flow profiles and combined wind, wave and current using the existing load packages.

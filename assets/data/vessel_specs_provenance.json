@@ -419,7 +419,7 @@
       "size_bytes": 1493948,
       "status": "retrieved",
       "role": "specification",
-      "source_vintage": "Offshore, 2008 heavy lift survey, McDermott entries",
+      "source_vintage": "Offshore, 2008 heavy lift survey, Heerema row 19 and McDermott entries",
       "licence_terms": "Offshore copyright, no reuse licence established. Extracted facts only. Original document excluded from Git."
     },
     {
@@ -596,6 +596,28 @@
       "status": "retrieved",
       "role": "specification",
       "source_vintage": "June 2026",
+      "licence_terms": "No reuse licence established. Extracted facts only. Original document excluded from Git."
+    },
+    {
+      "source_url": "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf",
+      "resolved_url": "https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf",
+      "retrieved_utc": "2026-12-21T07:22:44.244438+00:00",
+      "sha256": "d71c8024a7a71752848b81631b4601ec710c93b8ee93b4ddbe32b5356061247f",
+      "size_bytes": 1571896,
+      "status": "retrieved",
+      "role": "specification",
+      "source_vintage": "June 2020",
+      "licence_terms": "No reuse licence established. Extracted facts only. Original document excluded from Git."
+    },
+    {
+      "source_url": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+      "resolved_url": "https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf",
+      "retrieved_utc": "2026-12-21T07:24:15.347357+00:00",
+      "sha256": "ad165aba147e0b44ae4d4c503d5fc81a84b08da940eb1bf461132fbc974bde32",
+      "size_bytes": 1029313,
+      "status": "retrieved",
+      "role": "specification",
+      "source_vintage": "2026 edition, PDF created 25 February 2026. Publication date not established.",
       "licence_terms": "No reuse licence established. Extracted facts only. Original document excluded from Git."
     }
   ]

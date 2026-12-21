@@ -20,11 +20,21 @@ from digitalmodel.solvers.orcaflex.run_state import SimulationStateError
 
 @pytest.fixture(scope="module")
 def tables():
-    return extract_inputs()
+    return yaml.safe_load(DEFAULT_INPUT.read_text(encoding="utf-8"))
 
 
+@pytest.mark.slow
 def test_native_exports_match_yaml_and_demo_catalog(tables):
-    assert tables == yaml.safe_load(DEFAULT_INPUT.read_text())
+    extracted = extract_inputs()
+    assert extracted == tables
+    _check_demo_catalog(extracted)
+
+
+def test_input_tables_match_demo_catalog(tables):
+    _check_demo_catalog(tables)
+
+
+def _check_demo_catalog(tables):
     path = DEFAULT_INPUT.parents[1] / "data/rigid_jumpers.json"
     catalog = json.loads(path.read_text())
     assert catalog["common_properties"]["od_mm"] == 219.1
@@ -106,6 +116,7 @@ def test_invalid_input_cells(tmp_path, sheet, row, column, value):
         read_inputs(path)
 
 
+@pytest.mark.slow
 def test_deep_case_generation_and_load_comparison(tmp_path):
     ref = JumperReference("plet_to_plem", "DZ_AHCoff")
     with pytest.raises(ValueError, match="regular H"):

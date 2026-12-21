@@ -149,21 +149,50 @@ PYTHONPATH=examples/demos/gtm:src uv run python \
     examples/demos/gtm/demo_04_shallow_water_pipelay.py
 ```
 
-#### DB30 barge reference
+#### S-lay barge references
 
-McDermott's DB30 had **249.5 tonnes-force** of installed S-lay tension capacity
-in the [Offshore survey, November 2013, row 22](https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf).
-The two tensioners together provide 550 kips × 0.45359237 tf/kip = 249.4758035 tf,
-rounded to one decimal place. No optional capacity is included.
+The sweep still uses the illustrative 250 te barge in `vessels`. The four
+public references under `_sheet_references["PLV-002"]` in the
+[demo catalogue](data/pipelay_vessels.json) support comparison only.
+Installed tension excludes optional equipment, winches and squeeze force.
 
-The `_sheet_references` entry for `PLV-002` in [the demo catalogue](data/pipelay_vessels.json)
-maps that sheet to the demo fields. Length and beam convert from 420 ft and
-158 ft using 0.3048 m/ft. The pipe range is 4–60 in and the minimum water
-depth is 20 ft (6.096 m). The maximum operating depth is **not established**.
-The survey calls for case-by-case assessment and lists experience separately.
-Displacement, stinger length, angle range and lay rate are **not established**.
-The sweep uses the illustrative 250 te barge in `vessels` and makes no
-operating decision for DB30.
+| Operator and barge | Installed tension (tf) | Pipe diameter (in) | Operating depth (m) | Length × beam (m) | Displacement (t) | Stinger length (m) |
+| --- | --- | --- | --- | --- | --- | --- |
+| [McDermott DB30][db30] | 249.5 total for 2 | 4–60 | Min 6.096 | 128.016 × 48.1584 | not established | not established |
+| [Saipem Castoro 12][castoro] | 1 × 30 = 30 | Max 40 | 1.4–12 | 106 × 29.35 | 3,818.99 full load | not established |
+| [Saipem Endeavour][endeavour] | 2 × 130 = 260 | 6–60 | not established | 146.3 × 42 | 38,199.9 | 38 |
+| [Allseas Sandpiper][sandpiper] | 2 × 75 = 150 | 8–60 | Max 150 | 120 × 32 | not established | not established |
+
+The table reports tension in tonnes-force (tf) and displacement in tonnes (t).
+The catalogue converts inches to metres at 0.0254 m/in. Where only one bound
+is shown, the other is **not established**. Stinger angle ranges and typical
+lay rates are **not established** for all four barges.
+
+- **DB30.** Offshore, November 2013, row 22 gives 550 kips for both tensioners.
+  Multiplying by 0.45359237 tf/kip gives 249.4758035 tf before rounding.
+  Length, beam and minimum depth use 420, 158 and 20 ft at 0.3048 m/ft.
+  The survey requires case-specific assessment of maximum depth. Recorded
+  experience supplies no operating limit.
+- **Castoro 12.** The [March 2023 brochure][castoro], page 2, includes ramps
+  in the length used here. The depth bounds come from [Saipem's 2025 annual
+  report, printed page 52][annual] and [BOEM 2019-070, §6.3.1, page 63][boem].
+  Tensioner speed does not establish daily production.
+- **Saipem Endeavour.** The [2025 sheet][endeavour], page 2, lists the stinger.
+  Its use as the shallow-water mini ramp described in the [annual report][annual]
+  is **not established**. The minimum draft gives no operating depth.
+- **Sandpiper.** The [February 2026 sheet][sandpiper], printed page 12, gives
+  overall lengths with and without the stinger. Their difference does not
+  establish its length. [Sea trials, 26 March 2024][trials] confirm S-lay.
+  The [operator's depth limit][depth] applies before deeper-water modifications.
+
+[db30]: https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf
+[castoro]: https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf
+[endeavour]: https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf
+[sandpiper]: https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/sandpiper-vessel-specs-2026.pdf
+[annual]: https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf
+[boem]: https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf
+[trials]: https://www.allseas.com/en/who-we-are/news-and-media/sea-trials-sandpiper-completed
+[depth]: https://www.allseas.com/en/who-we-are/our-fleet/sandpiper
 
 ---
 

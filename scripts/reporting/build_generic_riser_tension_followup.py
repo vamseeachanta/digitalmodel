@@ -12,9 +12,13 @@ from digitalmodel.drilling_riser import generic_campaign as campaign
 from digitalmodel.drilling_riser import generic_tension as tension
 
 
+SAFE_LOADER = getattr(yaml, 'CSafeLoader', yaml.SafeLoader)
+
+
 def link_records(root: Path, prepared: Path, table: dict) -> list[dict]:
     """Resolve each generated master and solve its scaled hand operating point."""
     rows = []
+    template = campaign.read_spec(root)
     for case in table['cases']:
         folder = prepared / 'models' / case['id']
         master = folder / 'master.yml'
@@ -25,13 +29,15 @@ def link_records(root: Path, prepared: Path, table: dict) -> list[dict]:
         if not all((folder / row['includefile']).is_file() for row in includes):
             raise ValueError('Missing generated include')
         objects_path = folder / 'includes/20_generic_objects.yml'
-        objects = yaml.safe_load(objects_path.read_text(encoding='utf-8'))
-        spec = copy.deepcopy(campaign.read_spec(root))
+        objects = yaml.load(objects_path.read_text(encoding='utf-8'), Loader=SAFE_LOADER)
+        spec = copy.deepcopy(template)
         spec['generic']['links'] = [dict(name=link['Name'], properties=link)
                                     for link in objects['Links'] if link['Name'] in tension.LINKS]
         # Generated tables already contain the common scale: do not scale twice.
         hand = tension.hand_estimate(spec, table['tension_basis'],
             case['offset_m']['value'], case['current_mps']['value'], factor=1)
+        master_sha256 = campaign.digest(master)
+        objects_sha256 = campaign.digest(objects_path)
         for link, length in zip(spec['generic']['links'], hand['link_lengths_m']):
             curve = link['properties']['SpringLength, SpringTension']
             low, high = curve[0][0], curve[-1][0]
@@ -39,7 +45,7 @@ def link_records(root: Path, prepared: Path, table: dict) -> list[dict]:
                 raise ValueError('Hand operating length outside generated spring table')
             rows.append(dict(case_id=case['id'], link=link['name'], length_m=length,
                 table_min_m=low, table_max_m=high, table_fraction=(length-low)/(high-low),
-                master_sha256=campaign.digest(master), objects_sha256=campaign.digest(objects_path)))
+                master_sha256=master_sha256, objects_sha256=objects_sha256))
     if len(rows) != 96:
         raise ValueError('Expected 24 masters and 96 tensioner links')
     return rows

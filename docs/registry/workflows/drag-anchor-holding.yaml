@@ -1,0 +1,10 @@
+order: 84
+id: drag-anchor-holding
+basename: geotechnical
+title: US Navy (NAVFAC SP-2209-OCN) power-law drag-anchor holding capacity
+input: examples/workflows/drag-anchor-holding/input.yml
+outputs:
+  - examples/workflows/drag-anchor-holding/results/input.yml
+  - examples/workflows/drag-anchor-holding/results/drag_anchor_holding/drag_anchor_holding_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[drag-anchor-holding]
+runtime: offline

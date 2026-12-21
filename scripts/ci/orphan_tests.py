@@ -18,34 +18,36 @@ import tomllib
 # Fingerprints of reviewed opaque setup, reporting, build and action steps.
 # Any change needs inspection for indirect test commands before repinning.
 OPAQUE_STEPS = {
+    "pr-docs-atlas": "cf05d64e6968494eec23",
     # Compares the published capabilities page with the census file; runs no test.
     "capabilities-surface-monitor": "f460ea90974492a19c61",
     "capability-card-links": "b4c79fdcf50f26fadb50",
     # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
-    "docs": "5b00ce3382ecdcd0ce3f",
+    "docs": "21422580722acd91e85c",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards.
-    "full-matrix-sweep": "206b653caba7043c5701",
+    "full-matrix-sweep": "75dc550e9b1b94d17c5b",
     "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
     # Calls docs.yml for validation before the strict build and deployment.
-    "pages": "02923b59caf42e8d3677",
+    "pages": "2d0edd785ce9382860c3",
     # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
-    "parametric-atlas-drift": "8489ff994def372b522e",
+    "parametric-atlas-drift": "92fc90942212d8f4b4f6",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
-    # Read those IDs only for ordinary PR groups. All domain commands remain unchanged.
-    "pr-fast": "d068b8f2731333df69d6",
+    # Both runners apply the nightly budget to ordinary groups. The aggregate checks
+    # their results and exact coverage of the selection without invoking pytest.
+    "pr-fast": "cc3c4d2514b450abc5bc",
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "467c7b8df18de3809817",
     "publish": "b40937cfdd7c3fa2f5fd",
-    # Run every domain on main and scope develop. Same commands, longest first.
-    "quality-gates-by-domain": "cbb4798e7311ce02eb09",
+    # Locked project environments. Pushes defer two timing checks to the full sweep.
+    "quality-gates-by-domain": "53da1e58c2dcfd9502f1",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
-    "quality-gates": "4b368a9f0d57d11e7997",
+    "quality-gates": "12996a5ad0e7e139f0cb",
     # Builds and caches the PR test environment on main; runs no test.
     "uv-cache-warm": "b182a83d257caf3f3a77",
-    "repo-structure": "6a97fb756779792db896",
+    "repo-structure": "45b010c487b5fcf76039",
     "store-data-tests": "5afe1d35d464e9cd5a55",
     "text-encoding": "ccf07ab09822e7c30484",
     "workflow-automation-tests": "86b7f606943f78d31066",

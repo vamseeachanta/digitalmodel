@@ -1,0 +1,9 @@
+order: 31
+id: dnv-os-f201-riser
+basename: code_check
+title: DNV-OS-F201 riser LRFD combined loading utilisation check
+input: examples/workflows/dnv-os-f201-riser/input.yml
+outputs:
+  - examples/workflows/dnv-os-f201-riser/results/input_code_check.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[dnv-os-f201-riser]
+runtime: offline

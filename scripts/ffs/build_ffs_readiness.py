@@ -8,14 +8,12 @@ from pathlib import Path
 from posixpath import relpath
 from urllib.parse import quote
 
-import yaml
-
 from digitalmodel.asset_integrity import offering_catalog as oc
+from digitalmodel.workflow_registry import load_registry
 
 REPO = Path(__file__).resolve().parents[2]
 PAGE = "docs/api/ffs/ffs-readiness.html"
 REVIEW = "docs/domains/asset-integrity/ffs-readiness-review-2026-09-25.md"
-REGISTRY = "docs/registry/workflows.yaml"
 # mkdocs publishes docs/api only (docs_dir), so a repository file outside it is linked
 # to its source on the default branch; a page inside it keeps a relative link.
 PUBLISHED_ROOT = "docs/api/"
@@ -166,7 +164,7 @@ def main():
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     cat = oc.load()
-    registry = yaml.safe_load((REPO / REGISTRY).read_text(encoding="utf-8"))
+    registry = load_registry(check_files=False)
     text = render(cat, (REPO / REVIEW).read_text(encoding="utf-8"), registry,
                   available_evidence(REPO, cat, registry))
     args.output.parent.mkdir(parents=True, exist_ok=True)

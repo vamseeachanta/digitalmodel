@@ -63,6 +63,18 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_capping_stack_module_report.py verifies "
         "byte-identical rebuilds and independent hand balances"
     ),
+    "scripts/reports/build_offshore_container_module_report.py": (
+        "renders the offshore-container screening analysis under "
+        "docs/reports/modules/offshore_container, not docs/api; "
+        "tests/reporting/test_offshore_container_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
+    "scripts/reports/build_structural_fe_module_report.py": (
+        "renders the structural FE workflow analysis under "
+        "docs/reports/modules/structural_fe, not docs/api; "
+        "tests/reporting/test_structural_fe_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
+    ),
     "scripts/reports/build_pipe_cross_section_module_report.py": (
         "renders the pipe cross-section analysis under "
         "docs/reports/modules/pipe_cross_section, not docs/api; "
@@ -84,6 +96,12 @@ DISCOVERY_FALSE_POSITIVES = {
         "renders the passing-ship analysis under docs/reports/modules/passing_ship, "
         "not docs/api; tests/reporting/test_passing_ship_module_report.py verifies "
         "byte reproduction, digest bindings and independent hand integrals"
+    ),
+    "scripts/reports/build_vertical_riser_module_report.py": (
+        "renders the vertical riser joint-property analysis under "
+        "docs/reports/modules/vertical_riser, not docs/api; "
+        "tests/reporting/test_vertical_riser_module_report.py verifies "
+        "byte reproduction, digest bindings and hand arithmetic"
     ),
     "scripts/reports/build_hipps_module_report.py": (
         "renders the HIPPS analysis under docs/reports/modules/hipps, "

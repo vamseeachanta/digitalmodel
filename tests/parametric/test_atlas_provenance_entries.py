@@ -113,8 +113,12 @@ def test_refresh_writes_the_entry_that_was_written_by_hand(current_regenerations
         assert {k: v for k, v in record.items() if k != "sources"} == {
             k: v for k, v in row.items() if k != "sources"
         }, manifest
-        assert set(record["sources"]) == set(row["sources"]), manifest
-        unhashed = {history.REGISTRY, history.REFRESH, history.WRAPPER}
+        # Pre-split publications retained the whole registry. A new publication
+        # also pins its own row, without depending on unrelated workflows.
+        row_file = f"docs/registry/workflows/{row['workflow_id']}.yaml"
+        assert set(record["sources"]) == set(row["sources"]) | {row_file}, manifest
+        assert record["sources"][row_file] == history.sha256((ROOT / row_file).read_bytes())
+        unhashed = {history.REGISTRY, row_file, history.REFRESH, history.WRAPPER}
         for name in set(row["sources"]) - unhashed:
             assert record["sources"][name] == row["sources"][name], (manifest, name)
 
@@ -189,18 +193,23 @@ def test_new_entries_match_the_merge_result():
         history.verify_checkout(record, ROOT)
 
 
+@pytest.mark.parametrize(
+    "source", [history.REGISTRY, history.REFRESH, "docs/registry/workflows/{workflow}.yaml"]
+)
 def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused(
-    current_regenerations,
+    current_regenerations, source,
 ):
     # The registry and refresh code can change without changing a fingerprint.
-    # Start from a verified checkout so that only the registry digest is stale.
+    # Start from a verified checkout so that only the selected digest is stale.
     _, row = current_regenerations[0]
     assert history.verify_checkout(row, ROOT) == row["content_fingerprint"]
     stale = json.loads(json.dumps(row))
-    stale["sources"][history.REGISTRY] = "0" * 64
+    name = source.format(workflow=row["workflow_id"])
+    assert name in stale["sources"]
+    stale["sources"][name] = "0" * 64
     base = {"atlases": [row]}
     assert history.unpublished_entries({"atlases": [stale]}, base) == [stale]
-    with pytest.raises(history.EvidenceError, match=f"Source digest mismatch: {history.REGISTRY}"):
+    with pytest.raises(history.EvidenceError, match=f"Source digest mismatch: {name}"):
         history.verify_checkout(stale, ROOT)
     # The same entry already on the base is not re-checked against the tree.
     assert history.unpublished_entries({"atlases": [row]}, base) == []

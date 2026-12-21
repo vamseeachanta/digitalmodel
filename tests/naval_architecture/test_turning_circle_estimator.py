@@ -4,7 +4,6 @@
 import csv
 import json
 import math
-import subprocess
 import zipfile
 from importlib import resources
 from pathlib import Path
@@ -13,12 +12,7 @@ import pytest
 import yaml
 
 
-# Serialize wheel-build tests across this module under pytest-xdist:
-# default `--dist loadscope` keeps a module on one worker, but adding
-# `xdist_group` is defense-in-depth in case dispatch policy changes.
-# The load-bearing fix is removing `--no-isolation` below — isolated
-# builds prevent shared-state races on `build/` and `digitalmodel.egg-info/`
-# (issue #2617).
+# Reuse the same isolated build when xdist groups these modules.
 pytestmark = pytest.mark.xdist_group(name="wheel_build")
 
 
@@ -120,34 +114,8 @@ def test_packaged_turning_circle_yaml():
     assert len(config.rudder_angles_deg) == 3
 
 
-def test_packaged_yaml_in_built_distribution(tmp_path):
-    repo_root = Path(__file__).parents[2]
-    result = subprocess.run(
-        [
-            "uv",
-            "run",
-            "--no-sync",
-            "--with",
-            "build",
-            "--with",
-            "setuptools",
-            "--with",
-            "wheel",
-            "python",
-            "-m",
-            "build",
-            "--wheel",
-            "--outdir",
-            str(tmp_path),
-        ],
-        cwd=repo_root,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    wheel = next(tmp_path.glob("*.whl"))
-    with zipfile.ZipFile(wheel) as archive:
+def test_packaged_yaml_in_built_distribution(naval_wheel):
+    with zipfile.ZipFile(naval_wheel) as archive:
         assert (
             "digitalmodel/naval_architecture/data/turning_circle_typical_ship.yml"
             in archive.namelist()

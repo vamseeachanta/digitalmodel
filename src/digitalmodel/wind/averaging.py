@@ -78,6 +78,7 @@ class FroyaTypeModel:
     i1: float
     i2: float
     source: Source | None = None
+    restricted_height: float | None = None
 
     @classmethod
     def from_mapping(cls, name: str, coefficients: Mapping[str, float] | SourcedValue,
@@ -89,7 +90,8 @@ class FroyaTypeModel:
         missing = [k for k in keys if k not in coefficients]
         if missing:
             raise ValueError(f"{name}: coefficients missing {missing}")
-        return cls(name=name, source=source, **{k: float(coefficients[k]) for k in keys})
+        return cls(name=name, source=source, restricted_height=coefficients.get("restricted_height"),
+                   **{k: float(coefficients[k]) for k in keys})
 
     def __post_init__(self) -> None:
         if self.z_ref <= 0.0 or self.t_ref <= 0.0:
@@ -98,6 +100,8 @@ class FroyaTypeModel:
     def speed(self, u0: float, t: float | str, z: float) -> float:
         """U(t, z) from the reference speed U0."""
         t_s = period_seconds(t)
+        if self.restricted_height is not None and z != self.restricted_height:
+            raise ValueError("source conversion is confirmed only at its restricted height")
         if z <= 0.0:
             raise ValueError("height must be positive")
         c = self.c0 * (1.0 + self.c1 * u0) ** self.c2

@@ -76,5 +76,21 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 | [BEMRosetta module analysis](reports/modules/bemrosetta/index.html) | Module inventory, code-review findings, causality indicator, GDF mesh area and symmetry flags, coefficient-validator tolerance; parsed-coefficient accuracy not established |
 | [Wall-thickness code-check module analysis](reports/modules/structural_analysis/index.html) | Public `structural/analysis` check API inventory, synthetic DNV-ST-F101 and API RP 1111 pressure checks against hand arithmetic, open findings and `NOT_EVALUATED` limits |
 | [River currents module analysis](reports/modules/river_currents/index.html) | Public `hydrodynamics/river_currents` API inventory, profile, bank, extreme and towing values against hand calculations, review fixes F1 to F3 and `NOT_EVALUATED` validation limits |
+| [Offshore container module report](reports/modules/offshore_container/index.html) | Public `structural/offshore_container` API inventory, DNVGL-ST-E271 offshore-lift screen worked by hand, single pad eye fix (F1), open findings F2 to F7 and `NOT_EVALUATED` certification limits |
+| [Structural FE module report](reports/modules/structural_fe/index.html) | Public `structural/fe` API inventory, synthetic cantilever and fixed-free and pinned-pinned Euler columns against hand arithmetic, bending-stress, load-direction and inclined-member fixes (F1 to F3), open findings F4 to F8 and `NOT_EVALUATED` frame and code-check limits |
 | [Pipe cross-section module report](reports/modules/pipe_cross_section/index.html) | Public `structural/pipe_cross_section` API inventory, steel section properties and coated-pipe buoyancy worked by hand and by independent integration, input-validation fix (F1), section properties added (F2), open findings F3 to F6 and `NOT_EVALUATED` code-check limits |
 | [HIPPS module analysis](reports/modules/hipps/index.html) | Public `subsea/hipps` API inventory, synthetic 1oo1 and 1oo2 PFD and SIL bands, closure envelope, liquid surge against the Joukowsky rise and valve sizing worked by hand, input-validation fixes F1 and F2, open findings F3 to F6 and `NOT_EVALUATED` API 17O and IEC 61508/61511 qualification |
+| [Vertical riser module report](reports/modules/vertical_riser/index.html) | `subsea/vertical_riser` joint-property methods: synthetic riser, buoyancy and auxiliary-line joints worked by hand, auxiliary-line bore area fix (F1), unknown Weight Method refused (F2), open findings F3 to F8 and `NOT_EVALUATED` stack-up and solver-builder limits |
+
+[Combined environmental loads](domains/environmental-loads/combined-loads.md) composes the `wave_loads`, `current_loads` and `wind` engines; tests live in `tests/wave_loads/test_combined.py`.
+
+[Low-frequency damping of moored ships and barges](domains/hydrodynamics/low-frequency-damping.md)
+screens sway, surge and yaw damping against keel clearance
+([HTML version](domains/hydrodynamics/low-frequency-damping.html)); tests live in
+`tests/hydrodynamics/test_low_frequency_damping.py`.
+
+[Pretension of a ship at a berth](domains/mooring/berth-pretension.md) holds the ship at its berth position and balances each line's pretension inside a stated range of MBL; tests live in `tests/subsea/mooring_analysis/test_berth_pretension.py`.
+
+[Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
+
+[Dynamic unit check](domains/environmental-loads/dynamic-check.md) applies seeded wind and wave-current forces through the existing seismic SDOF solver, with period and damping lookups; tests live in `tests/wave_loads/test_dynamic.py`.

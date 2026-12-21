@@ -5,6 +5,7 @@ It applies no factor, limit or default of its own.
 """
 from __future__ import annotations
 
+
 from typing import Any, Callable, Mapping
 
 from digitalmodel.common.limits import within_limit
@@ -228,3 +229,16 @@ def cp_iso_15589_2(inputs: Mapping[str, Any]) -> CodeRun:
                    "cathodic_protection.iso_15589_2 module constants IM, ANODE_CAPACITY_ALZNI, ANODE_UTILIZATION_FACTOR",
                    ("The module's ISO 15589-2 constants are not those of the 2004 edition (digitalmodel issue 4276); "
                     "the row shows what the module computes.",))
+
+
+def wind_basis(label):
+    """Adapt the wind study without adding a second force calculation."""
+    def run(inputs):
+        from digitalmodel.wind.mooring import comparison
+        from .core import LOAD_FACTOR, CodeRun, Step
+
+        row = next(row for row in comparison(**inputs) if row["code"] == label)
+        return CodeRun(row["F_N"], None,
+                       {key: Step(row[key], LOAD_FACTOR, "-") for key in
+                        ("averaging_factor", "code_factor")}, row["source"])
+    return run

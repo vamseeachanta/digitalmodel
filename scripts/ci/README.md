@@ -10,13 +10,25 @@ Run `python3.12 scripts/ci/main_health.py` with GitHub CLI access. The command p
 
 `pr-fast.yml` runs the required PR check. For a changed Python module the
 selector keeps the tests that read the module directly or through helpers,
-package imports and fixtures. Tests of sibling modules in the same domain
-stay in the full runs unless another changed path selects them.
+package imports and fixtures. Within the changed source unit it also follows
+imports inside functions. Limiting that search to the unit keeps dispatchers
+from pulling in unrelated domains. Tests of unrelated sibling modules stay
+in the full runs unless another changed path selects them.
 Tests that mention source paths can audit whole folders and stay eligible.
 Deleted files, package initializers and modules without a known reader retain
 the broader unit selection. The static graph cannot see every dynamic import.
 Changed tests, smoke, contracts, data pins and workflow checks keep their own
 routes. Main and nightly run every domain. Develop uses its push diff.
+
+The two PR runners read the same merge commit. Each uses the final selection
+and assigns files in descending order of recorded seconds to the runner with
+less work. Ties use file path, then runner file count and runner number.
+Files without timings use the median positive time in the selection. Without
+timings the split balances file counts. All selected nodes of a file stay
+together. Only runner 1 checks generated pages. Each runner provisions its
+own prerequisites. The required `Domain test aggregate` verifies both verdicts
+and compares the combined lists with the original selection. For local replay,
+add `--runner 1` or `--runner 2` to `select --pr`. Omit it for the full list.
 
 The selector sums per-file seconds within each group and starts the longest
 groups and files first. Multiple nodes in a file count once. Ordering preserves
@@ -141,3 +153,7 @@ Sampled up to 30 latest runs per workflow with `gh api repos/{owner}/{repo}/acti
 For pull requests alone, `pr-fast.yml` finished 28 runs with a median of 189 seconds and a maximum of 576 seconds.
 
 GitHub limits [concurrency queues](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency). Pages publications queue in order, up to 100 pending. [Reusable workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/reusing-workflow-configurations) set timeouts on each executing job.
+
+## Docs and atlas input checks
+
+Ready pull requests call docs and atlas validation when recorded generator or atlas inputs change. Both also run nightly. Pages validates every main push and publishes only when publication inputs change. Duration-based PR test selection remains unchanged. Structure validation runs in the required Quality Gates job; the full structure suite remains on main and nightly.

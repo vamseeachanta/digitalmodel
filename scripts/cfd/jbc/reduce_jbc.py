@@ -33,6 +33,8 @@ from digitalmodel.solvers.openfoam.grid_convergence import GridConvergenceError,
 # estimation and reporting of uncertainty due to discretization in CFD
 # applications", J. Fluids Eng. 130(7), 078001.
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
 WINDOW = 2000
 #: Self-propulsion restarts from a settled towed solution: shorter declared window.
 SP_WINDOW = 1000
@@ -194,7 +196,7 @@ def disk_wake(y: np.ndarray, z: np.ndarray, u: np.ndarray, mirror: bool) -> dict
     means = jr.circumferential_mean(yy, zz, uu, centre, RADII * r_prop)
     ok = np.isfinite(means)
     r = RADII[ok]
-    area_mean = np.trapz(means[ok] * r, r) / np.trapz(r, r)
+    area_mean = _trapezoid(means[ok] * r, r) / _trapezoid(r, r)
     return {"r_over_R": RADII.tolist(), "u_mean": means.tolist(), "wn": float(1 - area_mean),
             "r_range": [float(r.min()), float(r.max())]}
 

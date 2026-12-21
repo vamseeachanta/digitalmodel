@@ -1,0 +1,9 @@
+order: 55
+id: fowt-mooring-atlas-query
+basename: parametric_query
+title: Instant interpolated FOWT MBR utilisation from the pre-computed atlas
+input: examples/workflows/fowt-mooring-atlas-query/input.yml
+outputs:
+  - examples/workflows/fowt-mooring-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[fowt-mooring-atlas-query]
+runtime: offline

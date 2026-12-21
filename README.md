@@ -402,6 +402,10 @@ flowchart LR
     ip58_44 --> sp58
     ip58_45["examples/workflows/hull-wastage-screen/input.yml<br/>registered input"]
     ip58_45 --> sp58
+    ip58_46["docs/registry/workflows/<br/>registered input"]
+    ip58_46 --> sp58
+    ip58_47["src/digitalmodel/workflow_registry.py<br/>registered input"]
+    ip58_47 --> sp58
     p25["docs/api/ffs/ffs-showcase.html<br/>registered generator"]
     p25 --> pages
     sp25["examples/demos/asset_integrity/ffs_showcase.py<br/>src/digitalmodel/asset_integrity/assessment/__init__.py<br/>src/digitalmodel/asset_integrity/corroded_pipe.py<br/>src/digitalmodel/asset_integrity/dnv_rp_f101.py<br/>src/digitalmodel/structural/structural_analysis/models.py<br/>src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py"]
@@ -476,6 +480,12 @@ flowchart LR
   subgraph g_installation["installation"]
     p57["docs/api/installation/installation-forecast.html<br/>external input or non-reproducible copy"]
     p57 --> pages
+    p60["docs/api/installation/inspection-uncertainty.html<br/>registered generator"]
+    p60 --> pages
+    sp60["scripts/capabilities/build_inspection_uncertainty.py<br/>direct calculation import not established"]
+    sp60 --> p60
+    ip60_0["scripts/capabilities/inspection_uncertainty.html.template<br/>registered input"]
+    ip60_0 --> sp60
     p37["docs/api/installation/installation-heading-explorer.html<br/>registered generator"]
     p37 --> pages
     sp37["scripts/capabilities/build_installation_heading_explorer.py<br/>direct calculation import not established"]

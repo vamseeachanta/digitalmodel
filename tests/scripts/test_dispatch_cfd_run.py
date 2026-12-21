@@ -345,6 +345,7 @@ def test_poll_exit_code_contract(tmp_path, capsys) -> None:
     import os
     import subprocess as sp
     import sys as _sys
+    import threading
     import time as _time
 
     dispatcher = load_dispatcher()
@@ -356,6 +357,10 @@ def test_poll_exit_code_contract(tmp_path, capsys) -> None:
         cwd=str(case), stdout=(case / "log.solver").open("w"),
         stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True,
     )
+    # Reap the child immediately. The group probe otherwise sees a zombie
+    # throughout both signal grace periods.
+    reaper = threading.Thread(target=proc.wait)
+    reaper.start()
     try:
         # Healthy: generous budget.
         (case / "detached_run.json").write_text(json.dumps({
@@ -378,12 +383,15 @@ def test_poll_exit_code_contract(tmp_path, capsys) -> None:
         payload = json.loads(capsys.readouterr().out)
         assert payload["over_budget"] is True
         assert payload["terminated"] is True
-        proc.wait(timeout=5)
+        reaper.join(timeout=5)
+        assert proc.returncode is not None
     finally:
-        try:
-            os.killpg(os.getpgid(proc.pid), 9)
-        except (ProcessLookupError, PermissionError):
-            pass
+        if reaper.is_alive():
+            try:
+                os.killpg(os.getpgid(proc.pid), 9)
+            except (ProcessLookupError, PermissionError):
+                pass
+        reaper.join()
 
 
 def test_poll_can_report_without_terminating(tmp_path, capsys) -> None:

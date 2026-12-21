@@ -182,18 +182,31 @@ def test_five_nogo_are_large_plv_at_7m_depth_envelope(produced_serialised):
 
 
 # ---------------------------------------------------------------------------
-# Loader round-trip + type unit tests.
+# Public S-lay barge references, outside the illustrative sweep.
 # ---------------------------------------------------------------------------
 
 
-def test_db30_installed_tension_matches_november_2013_sheet():
-    """Offshore, November 2013 pipelay survey, row 22 (Derrick Barge 30)."""
+@pytest.fixture(scope="module")
+def barge_sheets():
     config = load_demo04_config(_BASELINE_CONFIG_PATH)
     catalog = json.loads(config.vessels_path.read_text(encoding="utf-8"))
-    barge = catalog["_sheet_references"]["PLV-002"]
+    rows = catalog["_sheet_references"]["PLV-002"]
+    by_name = {row["name"]: row for row in rows}
+    assert len(by_name) == len(rows)
+    return by_name
+
+
+@pytest.fixture(scope="module")
+def pipelay_fleet():
     fleet_path = _GTM_DIR.parents[2] / "assets/data/vessel_specs_pipelay.json"
     fleet = json.loads(fleet_path.read_text(encoding="utf-8"))
-    db30 = next(row for row in fleet if row["vessel_name"] == "DB30")
+    return {row["vessel_name"]: row for row in fleet}
+
+
+def test_db30_installed_tension_matches_november_2013_sheet(barge_sheets, pipelay_fleet):
+    """Offshore, November 2013 pipelay survey, row 22 (Derrick Barge 30)."""
+    barge = barge_sheets["DB30"]
+    db30 = pipelay_fleet["DB30"]
     assert barge["name"] == db30["vessel_name"]
     assert barge["operator"] == db30["owner"] == "McDermott"
     assert barge["source"]["url"] == db30["field_sources"]["tensioner_capacity_tonnes"]
@@ -224,12 +237,105 @@ def test_db30_installed_tension_matches_november_2013_sheet():
     assert barge["general"]["displacement_te"] is None
 
 
+@pytest.mark.parametrize(
+    "name, operator, edition, page, count, unit_tf",
+    [
+        # Saipem, Pipelaying system and Pipelay. Exclude squeeze force and A&R.
+        ("Castoro 12", "Saipem", "2023-03", 2, 1, 30),
+        ("Saipem Endeavour", "Saipem", "2025", 2, 2, 130),
+        # Allseas, printed page 12, Tension capacity. Exclude anchor winches.
+        ("Sandpiper", "Allseas", "2026-02", 12, 2, 75),
+    ],
+)
+def test_installed_tension_from_operator_sheet(
+    barge_sheets, name, operator, edition, page, count, unit_tf
+):
+    barge = barge_sheets[name]
+    assert barge["operator"] == operator
+    assert barge["source"]["date"] == edition
+    assert barge["source"]["page"] == page
+    system = barge["pipelay_system"]
+    assert system["method"] == "S-lay"
+    tensioner = system["tensioner"]
+    assert tensioner["installed_count"] == count
+    assert tensioner["capacity_per_unit_te"] == unit_tf
+    assert tensioner["capacity_te"] == count * unit_tf
+    assert system["stinger"]["adjustable_angle_range_deg"] is None
+    assert system["typical_lay_rate"]["min_km_per_day"] is None
+    assert system["typical_lay_rate"]["max_km_per_day"] is None
+
+
+@pytest.mark.parametrize("name", ["Castoro 12", "Saipem Endeavour"])
+def test_saipem_sheets_match_fleet_operating_limits(barge_sheets, pipelay_fleet, name):
+    barge = barge_sheets[name]
+    row = pipelay_fleet[name]
+    assert barge["source"]["url"] == row["source_url"]
+    system = barge["pipelay_system"]
+    assert system["tensioner"]["capacity_te"] == row["tensioner_capacity_tonnes"]
+    assert system["pipe_capacity"]["max_diameter_in"] == row["max_pipe_diameter_inches"]
+    for bound in ("min_m", "max_m"):
+        field = f"water_depth_{bound}"
+        assert system["water_depth_range"][bound] == row[field]
+        if row[field] is not None:
+            assert barge["field_sources"][field] == row["field_sources"][field]
+
+
+@pytest.mark.parametrize(
+    "name, loa, beam, displacement, stinger, pipes_in, depths_m",
+    [
+        # Castoro 12 includes ramps and uses full-load displacement.
+        ("Castoro 12", 106, 29.35, 3818.99, None, (None, 40), (1.4, 12)),
+        ("Saipem Endeavour", 146.3, 42, 38199.9, 38, (6, 60), (None, None)),
+        ("Sandpiper", 120, 32, None, None, (8, 60), (None, 150)),
+    ],
+)
+def test_barge_dimensions_and_operating_bounds(
+    barge_sheets, name, loa, beam, displacement, stinger, pipes_in, depths_m
+):
+    """Pin each endpoint independently. Draft and achieved depths cannot fill gaps."""
+    barge = barge_sheets[name]
+    general = barge["general"]
+    assert general["loa_m"] == loa
+    assert general["beam_m"] == beam
+    assert general["displacement_te"] == displacement
+    system = barge["pipelay_system"]
+    assert system["stinger"]["length_m"] == stinger
+    pipe = system["pipe_capacity"]
+    depth = system["water_depth_range"]
+    assert (depth["min_m"], depth["max_m"]) == depths_m
+    for bound, inches in zip(("min", "max"), pipes_in, strict=True):
+        assert pipe[f"{bound}_diameter_in"] == inches
+        metres = pipe[f"{bound}_diameter_m"]
+        if inches is None:
+            assert metres is None
+        else:
+            assert metres == pytest.approx(inches * 0.0254)
+
+
+def test_sandpiper_sources(barge_sheets):
+    barge = barge_sheets["Sandpiper"]
+    assert barge["source"]["url"] == (
+        "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/"
+        "sandpiper-vessel-specs-2026.pdf"
+    )
+    operator = "https://www.allseas.com/en/who-we-are"
+    assert barge["field_sources"]["method"] == (
+        f"{operator}/news-and-media/sea-trials-sandpiper-completed"
+    )
+    assert barge["field_sources"]["water_depth_max_m"] == f"{operator}/our-fleet/sandpiper"
+
+
 def test_sheet_reference_stays_out_of_sweep():
     config = load_demo04_config(_BASELINE_CONFIG_PATH)
     vessels = demo.load_vessels(config=config)
-    assert {v["id"] for v in vessels} == set(config.vessels)
+    assert [v["id"] for v in vessels] == config.vessels
     barge = next(v for v in vessels if v["id"] == "PLV-002")
     assert demo.extract_vessel_params(barge)["tensioner_capacity_te"] == 250
+
+
+# ---------------------------------------------------------------------------
+# Loader round-trip + type unit tests.
+# ---------------------------------------------------------------------------
 
 
 def test_loader_round_trips_baseline_axes():

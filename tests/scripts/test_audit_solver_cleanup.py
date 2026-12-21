@@ -218,3 +218,17 @@ def test_repository_inventory_is_current_and_explicitly_bounded(auditor):
     ids = {row["id"] for row in report["entries"]}
     assert {"native-smoke-model", "cylinder-windows", "ghs-sentinel",
             "orcaflex-reproduce", "orcawave-batch", "aqwa-external-force"} <= ids
+
+
+def test_worker_pool_pin_has_a_review_in_the_history(auditor):
+    """A digest refresh alone cannot record the review required by #5461."""
+    docs = ROOT / "docs/validation"
+    inventory = auditor["load_inventory"](docs / "solver-cleanup-inventory.json")
+    pool = next(entry for entry in inventory["entries"] if entry["id"] == "orcaflex-pool")
+    source, = pool["sources"]
+    history = (docs / "solver-cleanup-audit.md").read_text(encoding="utf-8")
+    revisions = history.split("## Revision history", 1)[1].split("\n## ", 1)[0]
+    assert any(
+        line.startswith("|") and pool["id"] in line and source["sha256"][:12] in line
+        for line in revisions.splitlines()
+    ), "Review the worker pool and record its digest prefix in the revision history."

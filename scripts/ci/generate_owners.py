@@ -20,8 +20,10 @@ files a change needs. Nothing in it is written by hand:
   (``"digitalmodel.x.y"``) or a source path (``"src/digitalmodel/x/"``) in a
   test also counts, for tests that import by name or run a module as a command.
 
-A function-level import or configuration-driven dispatch can escape this
-static analysis. Main and nightly run all domains independently of this map.
+When narrowing a unit for a PR, also follow imports inside functions within
+that unit. Function-local imports across units and configuration-driven
+dispatch can escape this static analysis. Main and nightly run all domains
+independently of this map.
 
 Run with ``--check`` to fail when the committed file differs from a fresh
 generation.
@@ -226,7 +228,18 @@ def generate(root: Path = ROOT) -> str:
     return generate_with_readers(root, set())[0]
 
 
-def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str, set[str]]]:
+def shard_header(gates: dict[str, tuple[list[str], list[str]]]) -> str:
+    """The complete shard table, before any source ownership rows."""
+    lines = [HEADER, "version = 1", ""]
+    for domain, (tests, extras) in sorted(gates.items()):
+        lines.extend([f'[shards.{domain}]', array("tests", tests), array("extras", extras), ""])
+    return "\n".join(lines)
+
+
+def generate_with_readers(
+    root: Path, changed: set[str], *,
+    gates: dict[str, tuple[list[str], list[str]]] | None = None,
+) -> tuple[str, dict[str, set[str]]]:
     """Collect exact PR readers in the same pass as the folder-level ownership table.
 
     The extra index is local to this checkout. A deleted file or a package
@@ -237,21 +250,34 @@ def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str,
     changed_modules = {name for name, path in paths.items()
                        if path in changed and not path.endswith("/__init__.py")}
     readers: dict[str, set[str]] = defaultdict(set)
+    local_readers: dict[str, set[str]] = defaultdict(set)
     unit_readers: dict[str, set[str]] = defaultdict(set)
     module_units = {name: unit_of(path) for name, path in paths.items()}
-    tasks = [(path, name if path.name == "__init__.py" else name.rpartition(".")[0], True)
-             for name, path in modules.items()]
+    changed_units = {module_units[name] for name in changed_modules}
+    unit_modules = {name for name, unit in module_units.items() if unit in changed_units}
+    packages = {name: name if path.name == "__init__.py" else name.rpartition(".")[0]
+                for name, path in modules.items()}
+    tasks = [(path, packages[name], True) for name, path in modules.items()]
+    tasks += [(modules[name], packages[name], False) for name in unit_modules]
     tasks += [(path, ".".join(path.relative_to(root).with_suffix("").parts[:-1]), False)
               for path in sorted((root / "tests").rglob("*.py"))]
     prefetch(tasks)
-    graph: dict[str, set[str]] = {}
-    for name, path in modules.items():
-        package = name if path.name == "__init__.py" else name.rpartition(".")[0]
-        imported, _ = imported_names(path, package, load_only=True)
-        targets = {resolve(item, modules) for item in imported if item.startswith(PACKAGE)}
-        graph[name] = {target for target in targets if target}
 
-    def closure(start: set[str]) -> set[str]:
+    def source_imports(name: str, *, load_only: bool) -> set[str]:
+        imported, _ = imported_names(modules[name], packages[name], load_only=load_only)
+        targets = {resolve(item, modules) for item in imported if item.startswith(PACKAGE)}
+        return {target for target in targets if target}
+
+    graph = {name: source_imports(name, load_only=True) for name in modules}
+    # Follow function-local imports only within the unit being narrowed.
+    # Global dispatchers would otherwise connect almost every unit.
+    local_graph = {
+        name: {target for target in source_imports(name, load_only=False)
+               if module_units[target] == module_units[name]}
+        for name in unit_modules
+    }
+
+    def closure(start: set[str], edges: dict[str, set[str]]) -> set[str]:
         seen: set[str] = set()
         pending = list(start)
         while pending:
@@ -261,10 +287,11 @@ def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str,
             seen.add(module)
             # Importing a module runs every parent package's __init__ first.
             pending.extend(parents(module))
-            pending.extend(graph.get(module, ()))
+            pending.extend(edges.get(module, ()))
         return seen
 
-    gates = shard_tests(root)
+    if gates is None:
+        gates = shard_tests(root)
     shards = {domain: tests for domain, (tests, _) in gates.items()}
     tests_root = root / "tests"
     helper_cache: dict[tuple[Path, bool], tuple[set[str], set[str]]] = {}
@@ -316,25 +343,25 @@ def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str,
             if folder in (tests_root, root):
                 break
             folder = folder.parent
-        for module in closure(reached_modules):
+        reached = closure(reached_modules, graph)
+        for module in reached:
             if module in changed_modules:
                 readers[paths[module]].add(test)
             if unit := module_units.get(module):
                 owners[unit].add(test)
+        if starts := reached & unit_modules:
+            for module in closure(starts, local_graph) & changed_modules:
+                local_readers[paths[module]].add(test)
         for unit in reached_units:
             owners[unit].add(test)
             unit_readers[unit].add(test)
-    # Literal folder references apply to any module in that folder. Only
-    # refine units with at least one exact match.
+    # Function-local imports and folder audits can add readers, but never
+    # narrow the whole-unit fallback when there was no load-time match.
     for path, tests in readers.items():
+        tests.update(local_readers[path])
         tests.update(unit_readers.get(unit_of(path), ()))
 
-    lines = [HEADER, "version = 1", ""]
-    for domain in sorted(shards):
-        lines.append(f'[shards.{domain}]')
-        lines.append(array("tests", shards[domain]))
-        lines.append(array("extras", gates[domain][1]))
-        lines.append("")
+    lines = [shard_header(gates)]
     universe = {test for tests in shards.values() for test in tests}
     folders = folder_members(universe)
     for unit in sorted(owners):

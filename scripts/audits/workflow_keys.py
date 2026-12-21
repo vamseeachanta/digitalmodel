@@ -79,7 +79,7 @@ def inputs():
     sys.path.insert(0, str(ROOT / "src"))
     from digitalmodel.workflow_api import runner
 
-    registry = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text(encoding="utf-8"))
+    registry = runner.load_registry()
     for row in registry["workflows"]:
         try:
             cfg = runner.build_cfg(row, None)
@@ -91,8 +91,8 @@ def inputs():
         ["git", "ls-files", "*.yml", "*.yaml"], cwd=ROOT, capture_output=True, text=True, check=True
     ).stdout.split()
     for name in listed:
-        if name.startswith("atlases/"):
-            continue  # atlas manifests name a basename but are not engine inputs
+        if name.startswith(("atlases/", "docs/registry/workflows/")):
+            continue  # atlas manifests and registry rows name a basename but are not engine inputs
         document = _load(ROOT / name)
         if _basename(document) and "atlas_id" not in document:
             yield _basename(document), set(document)

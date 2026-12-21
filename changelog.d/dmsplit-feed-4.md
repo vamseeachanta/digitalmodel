@@ -1,0 +1,1 @@
+- Pull requests now split selected tests across two runners by recorded file duration. The required Domain test aggregate checks both results and verifies that every selected file or test node was assigned exactly once.

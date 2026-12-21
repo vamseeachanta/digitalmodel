@@ -1,21 +1,13 @@
 """Shared workflow of the DNV-RP-H103 circular and rectangular 6D buoy classes.
 
-The methods below were byte-identical in
-``code_dnvrph103_hydrodynamics_circular.py`` and
-``code_dnvrph103_hydrodynamics_rectangular.py`` (issue #23). Each shape class
-inherits them and keeps its own dimensions, coefficients and inertia:
-``update_6d_buoy``, ``get_x_dimensions``, ``get_y_dimensions``,
-``get_z_dimensions``, ``get_translational_{x,y,z}_ca``,
-``get_translational_{x,y,z}_cd``, ``get_translational_ca``,
-``get_translational_cd``, ``get_shape_coordinates``,
-``get_mass_moment_of_inertia``, ``get_hydrodynamic_intertia``,
-``get_area_moment_of_inertia_by_type`` and ``get_added_inertia_coefficient``.
-No value is calculated differently from before the move.
+Each shape supplies its axis mapping, lookup choices and inertia model.
+The base handles the common geometry, coefficient inputs and model export.
 """
 
 import os
 import math
 import numpy as np
+from scipy import interpolate
 
 from assetutilities.common.data import SaveData
 
@@ -87,6 +79,20 @@ class DNVRPH103BuoyBase:
             default_flow_style=False,
         )
 
+    def _populate_buoy(self, buoy_6d, properties, zone):
+        """Fill the nested template after the shape has handled BaseFile."""
+        structure = self.cfg["inputs"]["name"]
+        buoys = buoy_6d["6DBuoys"]
+        buoys["New"][0] = structure
+        buoys[structure] = buoys.pop("structure")
+        buoy_data = buoys[structure]
+
+        self.update_6d_buoy_translational(properties, zone, buoy_data)
+        self.update_6d_buoy_inertia(properties, buoy_data)
+        self.update_6d_buoy_rotational(properties, zone, buoy_data)
+        buoy_data.update({"VertexX, VertexY, VertexZ": properties["shape_coordinates"]})
+        return buoy_6d
+
     def update_6d_buoy_rotational(self, properties, zone, buoy_data):
         update_rotational_buoy_data(properties, zone, buoy_data)
 
@@ -115,6 +121,53 @@ class DNVRPH103BuoyBase:
         buoy_data.update({"CentreOfVolume": cov})
 
         update_translational_coefficients(properties, zone, buoy_data)
+
+    def _axis_dimensions(self, first, second, normal):
+        """Order the two face spans and keep the normal span separate."""
+        inputs = self.cfg["inputs"]
+        if first == second:
+            a = b = inputs[first]
+        else:
+            a = min(inputs[first], inputs[second])
+            b = max(inputs[first], inputs[second])
+        c = inputs[normal]
+        volume = (inputs["m_air"] - inputs["m_water"]) / self.cfg["rho_water"]
+        return {"a": a, "b": b, "c": c, "volume": volume}
+
+    @staticmethod
+    def _vertices(x_half, y_half, z_half):
+        """List the top face first, then the bottom face in the same order."""
+        return [
+            [x_half, y_half, z_half],
+            [-x_half, y_half, z_half],
+            [-x_half, -y_half, z_half],
+            [x_half, -y_half, z_half],
+            [x_half, y_half, -z_half],
+            [-x_half, y_half, -z_half],
+            [-x_half, -y_half, -z_half],
+            [x_half, -y_half, -z_half],
+        ]
+
+    def _x_inputs(self):
+        return self.get_x_dimensions(), self.cfg["inputs"]["perforation_ratio"]["x"]
+
+    def _y_inputs(self):
+        return self.get_y_dimensions(), self.cfg["inputs"]["perforation_ratio"]["y"]
+
+    def _z_inputs(self):
+        return self.get_z_dimensions(), self.cfg["inputs"]["perforation_ratio"]["z"]
+
+    @staticmethod
+    def _interpolate(table, ratio):
+        return interpolate.interp1d(table["ratio"], table["value"])(ratio)
+
+    def _added_mass_and_ca(self, mass_added, perforation_ratio, dimensions):
+        mass = self.get_mass_added_with_perforation(mass_added, perforation_ratio)
+        return mass, mass / dimensions["volume"] / self.cfg["rho_water"]
+
+    def _drag_coefficients(self, table, ratio):
+        deep = self._interpolate(table, ratio).tolist()
+        return {"deep": deep, "splash": self.get_splash_from_deep_drag(deep)}
 
     def get_translational_properties(self):
 
@@ -217,6 +270,13 @@ class DNVRPH103BuoyBase:
         cd = {"x": 1.0, "y": 1.0, "z": 1.0}
 
         return cd
+
+    def _added_inertia_coefficients(self, length, width, height):
+        return {
+            "x": self.get_ca_intertial_x(length, width, height),
+            "y": self.get_ca_intertial_y(length, width, height),
+            "z": self.get_ca_intertial_z(length, width, height),
+        }
 
     def get_ca_intertial_x(self, l, w, h):
         a = l / 2

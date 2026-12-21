@@ -1,0 +1,11 @@
+order: 20
+id: vessel-seakeeping
+basename: vessel_seakeeping
+title: Vessel seakeeping operability from motion RAOs and a sea state (S_response=|RAO|^2 S_wave)
+input: examples/workflows/vessel-seakeeping/input.yml
+outputs:
+  - examples/workflows/vessel-seakeeping/results/input.yml
+  - examples/workflows/vessel-seakeeping/results/input_vessel_seakeeping.csv
+  - examples/workflows/vessel-seakeeping/results/input_vessel_seakeeping_summary.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[vessel-seakeeping]
+runtime: offline

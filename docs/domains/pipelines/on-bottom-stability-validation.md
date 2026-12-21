@@ -1,10 +1,10 @@
 # On-bottom stability: hand-calculated chain, sensitivity and limit states
 
-This page records an independent hand calculation through the
-`subsea/on_bottom_stability` absolute-stability chain, and the sensitivity,
-limit-state and negative-control checks run against it. It covers part of
-issue #3302. The executable record is
-`tests/subsea/on_bottom_stability/test_sensitivity_limit_states_3302.py`.
+The empty pipe fails the lateral check by 144.73 N/m. Flooding gives a
+529.09 N/m surplus. The absolute, simplified and E305 calculations give
+these margins for the matched synthetic loads below (#3302).
+Reproduce all three with
+`python -m pytest tests/subsea/on_bottom_stability/test_sensitivity_limit_states_3302.py`.
 
 Comparator class: `closed-form`. Each expected value is arithmetic written in
 the test file from the equations the module states it implements. No expected
@@ -15,6 +15,7 @@ value is module output, and no value is a DNV-RP-F109 table entry.
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | Initial | 2026-12-21 | Added the hand-calculated chain, sensitivity, limit-state and negative-control checks for #3302. |
+| Update | 2026-12-21 | Extended the hand calculation to the simplified peak check and E305 phase search. |
 
 Revision history of this page.
 
@@ -72,6 +73,35 @@ Against the acceptance criterion utilisation <= 1.0 of Eqs. (3.38)-(3.39), the
 empty pipe fails (1.09539) and the flooded pipe passes (0.75852) for these
 synthetic inputs. The 144.73 N/m shortfall equals the required weight less the
 empty weight.
+
+## Simplified peak check and E305 phase search
+
+The same pipe has no corrosion, absorption, field joints, growth or added
+mass in this example. The simplified check takes the peak forces in kN/m
+and returns required weight in N/m. The E305 calculation instead searches
+one wave cycle for the greatest simultaneous demand.
+
+The independent check uses the Morison equations in
+[`simplified.hydrodynamic_loads`](../../../src/digitalmodel/subsea/on_bottom_stability/simplified.py)
+and the force balance in
+[`e305_simplified.evaluate_case`](../../../src/digitalmodel/subsea/on_bottom_stability/e305_simplified.py).
+Choose synthetic drag, lift and inertia coefficients of 1.5, 0.9 and 0.
+Use the extreme wave case, unit wave velocity multiplier, unit weight
+multiplier and unit target factor. Count the current once. The recorded
+`gamma_st` is 1 and does not scale demand.
+
+With zero inertia, drag magnitude and lift both peak where
+`|0.3 + 1.2 cos(phase)|` reaches 1.5 m/s at zero phase. This gives
+`q = 488.8096875 N/m` and required weight
+`q (1.5 / 0.6 + 0.9) = 1661.9529375 N/m`. The simplified and E305 checks
+each give 1.09539 empty and 0.75852 flooded against a limit of 1.
+With exactly the required weight, raising the target factor from 1 to
+1.00004 raises utilisation from 1 to 1.00004 and changes both verdicts
+from pass to fail.
+
+The matched peaks depend on the chosen coefficients. Equivalence to a
+specific E305 edition and site qualification are not established. The
+example has no independent coefficient selection or site measurements.
 
 ## Sensitivity checks
 

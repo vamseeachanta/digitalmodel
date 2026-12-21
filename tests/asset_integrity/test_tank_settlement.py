@@ -7,8 +7,8 @@ import subprocess
 import sys
 
 import pytest
-import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel.asset_integrity.tank_settlement import (
     reduce_shell_survey, reduce_bottom_profile, reduce_edge_settlement,
 )
@@ -167,7 +167,7 @@ def test_report_and_workflow(block, tmp_path):
 
 def test_workflow_cli_and_registry(tmp_path):
     root = Path(__file__).resolve().parents[2]
-    registry = yaml.safe_load((root / "docs/registry/workflows.yaml").read_text())
+    registry = load_registry()
     row = next(r for r in registry["workflows"] if r["id"] == "api653-tank-settlement-screen")
     completed = subprocess.run(
         [sys.executable, "-m", "digitalmodel.asset_integrity.tank_settlement_workflow",

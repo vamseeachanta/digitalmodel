@@ -1,0 +1,1 @@
+- Domain checks use the locked project environment. Nightly and manual runs retain both timing benchmarks. Updated report snapshots, the buoy implementation map, solver review and workflow examples.
