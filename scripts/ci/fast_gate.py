@@ -461,7 +461,7 @@ def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
         # A root file is left out: manifests name their own artifacts by bare file name.
         manifests = {name for name in _grep_tests([f'"{path}"'], root, manifests=True)
                      if not name.startswith("tests/")}
-        folders = sorted({str(Path(name).parent) for name in manifests})
+        folders = sorted({Path(name).parent.as_posix() for name in manifests})
         tests = {test for test in _grep_tests(folders, root) if TEST_NAME.search(test)}
         if tests:
             found.setdefault(path, set()).update(tests)

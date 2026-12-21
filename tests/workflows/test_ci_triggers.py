@@ -735,7 +735,7 @@ def advance_base(origin: Path, count: int) -> str:
     env = {key: value for key, value in os.environ.items()
            if not key.startswith("GIT_")}
     subprocess.run(["git", "-C", str(origin), "fast-import", "--quiet"],
-                   input="".join(records), text=True, env=env, capture_output=True,
+                   input="".join(records).encode("utf-8"), env=env, capture_output=True,
                    check=True)
     return git(origin, "rev-parse", "main")
 
@@ -790,6 +790,7 @@ def shallow_merge(tmp_path_factory):
     return merge_fixture(tmp_path_factory.mktemp("merge-template"), "stale-event")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Requires POSIX bash and a symlink-only tool PATH; Git for Windows is not a POSIX runner")
 @pytest.mark.parametrize("filename", MERGE_GUARDED)
 @pytest.mark.parametrize("case", (
     "stale-event", "conflict", "shallow", "fork-shallow", "full-history",
@@ -1266,3 +1267,14 @@ def test_every_job_in_every_workflow_has_a_timeout() -> None:
                 assert (WORKFLOWS / Path(job["uses"]).name).is_file(), (path.name, job_id)
                 continue
             assert isinstance(job.get("timeout-minutes"), int), (path.name, job_id)
+
+
+def test_fast_import_fixture_preserves_byte_counts(tmp_path):
+    """The fast-import wire format requires LF bytes on every host."""
+    git(tmp_path, "init", "-b", "main")
+    git(tmp_path, "config", "user.name", "Test")
+    git(tmp_path, "config", "user.email", "test@example.invalid")
+    fixture_commit(tmp_path, "initial", "initial\n")
+    tip = advance_base(tmp_path, 2)
+    assert git(tmp_path, "show", f"{tip}:base") == "base 1"
+    assert git(tmp_path, "rev-list", "--count", "main") == "3"

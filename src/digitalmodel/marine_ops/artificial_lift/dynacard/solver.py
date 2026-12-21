@@ -210,7 +210,7 @@ class DynacardWorkflow:
             diag.differential,
         )
         html = build_diagnostic_report_html(cfg, results, svg, verdict, alarm_block)
-        report_path.write_text(html)
+        report_path.write_text(html, encoding="utf-8")
         return report_path
 
     def _result_folder(self, cfg: dict) -> Path:
