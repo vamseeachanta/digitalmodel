@@ -40,3 +40,9 @@ from digitalmodel.subsea.mooring_analysis.chock_schematic import LeadGeometry, c
 svg = chock_schematic_svg(LeadGeometry(freeboard_m=8.0, lead_above_deck_m=0.7,
                                        shore_above_water_m=2.0, horizontal_m=18.0))
 ```
+
+## Does the line touch the ship's side
+
+`digitalmodel.subsea.mooring_analysis.hull_contact.line_hull_contact` takes a closed plan outline of the hull (waterline or deck edge, any polygon, a curved bow sampled finely), a chock, a far point and the direction the chock faces. It returns the length of line inside the outline, the exit point, the smallest clearance of the rest of the line to the hull (ignoring the edges the line touches at the chock and at each entry and exit), and a contact flag. Where the line touches, a fairlead or chafe protection is needed there.
+
+Two lead angles are returned and must not be mixed: `lead_from_chock_deg`, from the chock axis to the line, and `lead_from_exit_deg`, from the outward hull normal at the exit point to the line. The OCIMF MEG4 (2018), section 3 clause for lead angles is not confirmed from the book, so no limit is checked.
