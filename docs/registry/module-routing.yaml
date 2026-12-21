@@ -161,6 +161,12 @@ modules:
     owner_wiki: docs/domains/fatigue/
     key_tests: [tests/fatigue/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#fatigue
+  - module: fea
+    entry_point: src/digitalmodel/fea/
+    maturity: development
+    owner_wiki: docs/domains/fea/straight-scl.md
+    key_tests: [tests/solvers/fea/test_straight_scl.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#fea
   - module: field_development
     entry_point: src/digitalmodel/field_development/
     submodules:
