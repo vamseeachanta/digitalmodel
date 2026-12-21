@@ -89,6 +89,8 @@ screens sway, surge and yaw damping against keel clearance
 ([HTML version](domains/hydrodynamics/low-frequency-damping.html)); tests live in
 `tests/hydrodynamics/test_low_frequency_damping.py`.
 
+[Pretension of a ship at a berth](domains/mooring/berth-pretension.md) holds the ship at its berth position and balances each line's pretension inside a stated range of MBL; tests live in `tests/subsea/mooring_analysis/test_berth_pretension.py`.
+
 [Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
 
 [Dynamic unit check](domains/environmental-loads/dynamic-check.md) applies seeded wind and wave-current forces through the existing seismic SDOF solver, with period and damping lookups; tests live in `tests/wave_loads/test_dynamic.py`.
