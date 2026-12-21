@@ -1,6 +1,14 @@
 {
   "schema": "historical-atlas-provenance-v1",
   "snapshot_semantics": "Retained publication basis; not proof of historical execution.",
+  "citation_corrections": {
+    "atlases/fowt_mooring/0af02c3aaf14/manifest.yaml": "atlases/fowt_mooring/0af02c3aaf14/citation-correction.json",
+    "atlases/fowt_mooring/15372d97a52f/manifest.yaml": "atlases/fowt_mooring/15372d97a52f/citation-correction.json",
+    "atlases/fowt_mooring/1f1871cd817d/manifest.yaml": "atlases/fowt_mooring/1f1871cd817d/citation-correction.json",
+    "atlases/fowt_mooring/5cbbbbbc0caa/manifest.yaml": "atlases/fowt_mooring/5cbbbbbc0caa/citation-correction.json",
+    "atlases/fowt_mooring/7ac02c8bc7f0/manifest.yaml": "atlases/fowt_mooring/7ac02c8bc7f0/citation-correction.json",
+    "atlases/fowt_mooring/b4046a89d219/manifest.yaml": "atlases/fowt_mooring/b4046a89d219/citation-correction.json"
+  },
   "atlases": [
     {
       "manifest": "atlases/anchor_capacity/c8f67ad7b69c/manifest.yaml",
@@ -390,8 +398,7 @@
         "atlases/fowt_mooring/0af02c3aaf14/grid.parquet": "b20ceb918eeb62b2c75d78627ad8aa79bea644418e24711d0808e0b0bba5be78",
         "atlases/fowt_mooring/0af02c3aaf14/surrogate.json": "d1b38bd155ab6c059f3b0481fec2ee2cf20c01ce98b1b95d3043a298bdd841fc",
         "atlases/fowt_mooring/0af02c3aaf14/validation.json": "f36dc786baffe565fe045853545518bef66d6f04d02e3bdec020df61f5dbe37e"
-      },
-      "citation_correction": "atlases/fowt_mooring/0af02c3aaf14/citation-correction.json"
+      }
     },
     {
       "manifest": "atlases/fowt_mooring/15372d97a52f/manifest.yaml",
@@ -453,8 +460,7 @@
         "atlases/fowt_mooring/15372d97a52f/grid.parquet": "b076b56a79a6aad44d4d994705694a2314d6344e98011847ba40d0f4e53b48b7",
         "atlases/fowt_mooring/15372d97a52f/surrogate.json": "5e5ebf9dd35de03e96babed2d272aee48df09668ccf44afd19250c9eb8d40752",
         "atlases/fowt_mooring/15372d97a52f/validation.json": "ef4cbead3e9ee3f8faafa4f93da4476ec9439ccce20d396b060d939d89563459"
-      },
-      "citation_correction": "atlases/fowt_mooring/15372d97a52f/citation-correction.json"
+      }
     },
     {
       "manifest": "atlases/fowt_mooring/7ac02c8bc7f0/manifest.yaml",
@@ -516,8 +522,7 @@
         "atlases/fowt_mooring/7ac02c8bc7f0/grid.parquet": "b076b56a79a6aad44d4d994705694a2314d6344e98011847ba40d0f4e53b48b7",
         "atlases/fowt_mooring/7ac02c8bc7f0/surrogate.json": "888680aea1ac422ff58d46f89c9d1b988f2a328ff80a5cdfdcb799c4482b233b",
         "atlases/fowt_mooring/7ac02c8bc7f0/validation.json": "ef4cbead3e9ee3f8faafa4f93da4476ec9439ccce20d396b060d939d89563459"
-      },
-      "citation_correction": "atlases/fowt_mooring/7ac02c8bc7f0/citation-correction.json"
+      }
     },
     {
       "manifest": "atlases/fowt_mooring/b4046a89d219/manifest.yaml",
@@ -580,8 +585,7 @@
         "atlases/fowt_mooring/b4046a89d219/surrogate.json": "d2d4493eb5e5c88d1ba39c3b0174dee08f1a0bb40d8040a248ec4222752f20d4",
         "atlases/fowt_mooring/b4046a89d219/validation.json": "f36dc786baffe565fe045853545518bef66d6f04d02e3bdec020df61f5dbe37e"
       },
-      "reason": "Stored fingerprint does not match retained publication basis.",
-      "citation_correction": "atlases/fowt_mooring/b4046a89d219/citation-correction.json"
+      "reason": "Stored fingerprint does not match retained publication basis."
     },
     {
       "manifest": "atlases/fpso_mooring_full/879f4f041243/manifest.yaml",
@@ -3567,8 +3571,7 @@
         "atlases/fowt_mooring/1f1871cd817d/grid.parquet": "0ceeab95f099a65e63d5b333f6e37bb2a934fce806586a96066ff0d281562076",
         "atlases/fowt_mooring/1f1871cd817d/surrogate.json": "7d2a8cbe0667ec21b8dbf2697c974f8431c883063bef2b0e1d19b5ace98a11a5",
         "atlases/fowt_mooring/1f1871cd817d/validation.json": "f36dc786baffe565fe045853545518bef66d6f04d02e3bdec020df61f5dbe37e"
-      },
-      "citation_correction": "atlases/fowt_mooring/1f1871cd817d/citation-correction.json"
+      }
     },
     {
       "manifest": "atlases/fowt_mooring/5cbbbbbc0caa/manifest.yaml",
@@ -3630,8 +3633,7 @@
         "atlases/fowt_mooring/5cbbbbbc0caa/manifest.yaml": "ec894a83565a6e1c558bfa707b3cbe8b2fec9796277a94304047fc85d5cb0c42",
         "atlases/fowt_mooring/5cbbbbbc0caa/surrogate.json": "e2dac58285f04f73a2c42cd2b11f61f5f6b5d30629c4660de4845c76837ce66b",
         "atlases/fowt_mooring/5cbbbbbc0caa/validation.json": "ef4cbead3e9ee3f8faafa4f93da4476ec9439ccce20d396b060d939d89563459"
-      },
-      "citation_correction": "atlases/fowt_mooring/5cbbbbbc0caa/citation-correction.json"
+      }
     },
     {
       "manifest": "atlases/fowt_mooring/22ec552f1fb6/manifest.yaml",

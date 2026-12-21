@@ -70,13 +70,21 @@ def test_rp0360_metadata_distinguishes_static_shallow_water(relative):
 
 def test_archived_fowt_corrections_preserve_evidence():
     """Every historical RP-0360 basis has a correction without rewriting evidence."""
-    index = json.loads((ROOT / "atlases/historical-provenance.json").read_text())
-    rows = [row for row in index["atlases"]
-            if row["workflow_id"] == "fowt-mooring"
-            and any(s["id"] == "DNV-RP-0360" for s in row["basis"]["standards"])]
+    index = json.loads((ROOT / "atlases/historical-provenance.json").read_bytes())
+    rows = [
+        row for row in index["atlases"]
+        if row["workflow_id"] == "fowt-mooring"
+        and any(s["id"] == "DNV-RP-0360" for s in row["basis"]["standards"])
+    ]
     assert len(rows) == 6
     for row in rows:
-        correction = json.loads((ROOT / row["citation_correction"]).read_text())
+        # Adding a field to a published row would mark it for regeneration.
+        assert "citation_correction" not in row
+        link = index["citation_corrections"][row["manifest"]]
+        manifest = Path(row["manifest"])
+        assert link == manifest.with_name("citation-correction.json").as_posix()
+        correction = json.loads((ROOT / link).read_bytes())
+        assert correction["historical_basis_preserved"] is True
         assert correction["corrected_reference"] == {
             "id": "DNV-RP-0360", "edition": "2016-03", "amended": "2021-10",
             "scope": "static service in shallow water",
@@ -87,7 +95,6 @@ def test_archived_fowt_corrections_preserve_evidence():
         assert correction["verification_status"] == "to verify"
         assert correction["historical_manifest"] == row["manifest"]
         # Normalize checkout line endings, matching the retained publication bytes.
-        raw = (ROOT / row["manifest"]).read_bytes().replace(b"\r\n", b"\n")
+        raw = (ROOT / manifest).read_bytes().replace(b"\r\n", b"\n")
         assert hashlib.sha256(raw).hexdigest() == correction["historical_manifest_sha256"]
         assert correction["historical_manifest_sha256"] == row["artifacts"][row["manifest"]]
-

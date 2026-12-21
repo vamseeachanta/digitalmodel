@@ -60,9 +60,10 @@ The six archived RP-0360 FOWT manifests retain their original bytes and
 basis fields as hashed historical evidence. Each has a neighboring
 `citation-correction.json` with the corrected RP-0360 edition and static
 scope, the ST-0359 wind-cable reference, and an explicit `to verify` status.
-Each corresponding entry in `atlases/historical-provenance.json` links that
-sidecar. Raw manifest readers still see historical labels; consult the
-sidecar for corrected citation metadata. No automatic overlay is applied.
+In `atlases/historical-provenance.json`, look up the manifest path in
+`citation_corrections` to find its sidecar. The index keeps these links
+separate from the original publication entries. Readers of the manifests
+alone still see the historical labels.
 
 The `mooring_design.py` docstring now identifies ST-0359 (2025-12) as the
 wind-farm cable scope reference. [Mooring screening revision R11](../../mooring/screening/README.md)
