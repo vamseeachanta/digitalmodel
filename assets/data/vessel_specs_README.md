@@ -2,7 +2,7 @@
 
 This document describes only the `vessel_specs_*` files.
 Refs [issue 1773](https://github.com/vamseeachanta/digitalmodel/issues/1773).
-The arrays in `assets/data/` cover 33 heavy-lift vessels and 18 pipelay vessels
+The arrays in `assets/data/` cover 36 heavy-lift vessels and 18 pipelay vessels
 and barges. Operators, surveys and public reports describe different years and
 configurations. These historical references support GTM demonstrations only.
 Check the source edition before comparing vessels. The arrays do not establish
@@ -39,9 +39,9 @@ Table 1. Schema field meanings; technical fields apply only to their respective 
 
 ## Source readback and provenance
 
-`vessel_specs_provenance.json` records 53 documents across four collections
+`vessel_specs_provenance.json` records 55 documents across four collections
 on 2026-10-11, 2026-11-14, 2026-12-18 and 2026-12-21 UTC. They include 9 fleet
-pages, 31 PDFs and 13 robots policies. Each record includes the URL, UTC retrieval
+pages, 33 PDFs and 13 robots policies. Each record includes the URL, UTC retrieval
 time, SHA-256 digest, size, source vintage and terms. Only extracted facts
 and source links are included. No reuse licence is assumed.
 
@@ -156,6 +156,22 @@ Never substitute zero, an achieved depth, draught or a crane's subsea reach.
 
 ### Heavy lift
 
+- [Heerema's June 2020 Balder sheet](https://www.heerema.com/hubfs/HMC%20Equipment%20Folder%20-%20Balder.pdf#page=2)
+  gives a 6,300 t tandem lift and DP-3 on PDF page 2. The sheet lists
+  deck loads. Usable deck area is not established.
+- [Offshore's 2008 heavy-lift survey sheet](https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf)
+  lists Heerema's Hermod in row 19. The dual-crane lift at 100 ft is
+  8,000 short tons × 0.90718474 = 7,257.47792 t, rounded to 7,257 t.
+  Deck area and DP class are not established for this configuration.
+- [Jan De Nul's 2026 Voltaire sheet](https://www.jandenul.com/sites/default/files/public/Voltaire_2026.pdf#page=2)
+  gives a 3,200 t individual main crane, 7,000 m² cargo deck and DP-2 on
+  PDF page 2. The filename identifies the edition. The PDF creation date is
+  25 February 2026 and the publication date is not established.
+
+Bollard pull is not established for Balder, Hermod or Voltaire. The Balder
+and Voltaire sheets have no printed page numbers. The catalogue keeps these
+published ratings separate from assumed crane curves.
+
 - Pioneering Spirit uses the 5,000 t special-purpose crane at 35 m radius
   on printed page 8. The topsides and jacket lifting systems are separate.
 - Bokalift 1 and Bokalift 2 use the cargo deck and positioning particulars
@@ -184,6 +200,18 @@ Never substitute zero, an achieved depth, draught or a crane's subsea reach.
   headline lift. Its older sheet, printed page 7, supplies the individual
   crane basis, DP class and 288 t total bollard pull. The deck figure is
   approximate and is omitted. Other bollard pulls remain unknown.
+
+### Other heavy-lift candidates
+
+- DLB 4500, Orca, OHT Challenge and OHT Innovation each lack a verified
+  dated sheet for that exact vessel name. Their ratings are not established.
+  The Wind Orca entry does not establish a separate vessel named Orca.
+- [Ndurance](https://boskalis.com/media/wbanffyp/ndurance.pdf#page=1) is a
+  cable layer and [Seven Navica](https://www.subsea7.com/content/dam/subsea7-corporate2018/Datasheets/Vessel/2025/Seven_Navica-300dpi.pdf.downloadasset.pdf#page=1)
+  is a pipelay vessel. A heavy-lift configuration is not established for either.
+- Neptune and Thor have entries in the [April 2024 ERM study](https://www.norskindustri.no/siteassets/dokumenter/bransjer/offshore/2024-global-supply-chain-study---havvind.pdf#page=126)
+  on pages 126 and 128. Both remain outside this three-vessel addition.
+  The study omits DP class, so the full configuration is not established.
 
 ### Pipelay and dual-purpose vessels
 

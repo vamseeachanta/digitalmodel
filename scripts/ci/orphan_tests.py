@@ -26,7 +26,7 @@ OPAQUE_STEPS = {
     "capability-datasets-published": "27e2deb25076bb264c82",
     "docs": "5b00ce3382ecdcd0ce3f",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards.
-    "full-matrix-sweep": "206b653caba7043c5701",
+    "full-matrix-sweep": "75dc550e9b1b94d17c5b",
     "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
     # Calls docs.yml for validation before the strict build and deployment.
     "pages": "02923b59caf42e8d3677",
@@ -39,8 +39,8 @@ OPAQUE_STEPS = {
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "467c7b8df18de3809817",
     "publish": "b40937cfdd7c3fa2f5fd",
-    # Run every domain on main and scope develop. Same commands, longest first.
-    "quality-gates-by-domain": "cbb4798e7311ce02eb09",
+    # Locked project environments. Pushes defer two timing checks to the full sweep.
+    "quality-gates-by-domain": "53da1e58c2dcfd9502f1",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     "quality-gates": "4b368a9f0d57d11e7997",
     # Builds and caches the PR test environment on main; runs no test.

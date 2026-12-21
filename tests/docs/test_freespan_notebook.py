@@ -16,7 +16,7 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-NOTEBOOK = ROOT / "docs/notebooks/freespan-viv-demo.ipynb"
+NOTEBOOK = ROOT / "docs/domains/pipelines/freespan/freespan-viv-demo.ipynb"
 PLOTLY_MIME = "application/vnd.plotly.v1+json"
 
 
@@ -36,7 +36,7 @@ def executed():
             source = "".join(cell["source"])
             output = io.StringIO()
             with contextlib.redirect_stdout(output):
-                exec(compile(source, "freespan-viv-demo.ipynb", "exec"), namespace)
+                exec(compile(source, NOTEBOOK.name, "exec"), namespace)
             streams.append(output.getvalue())
     finally:
         sys.path[:] = original_path
