@@ -60,6 +60,29 @@ Table 3. Paraphrased. Check the source before citing it. ISO 3730 itself was not
 
 A second layer of line on the drum makes the brake slip at 11 % less, about 53 % of MBL. A fourth layer makes it slip at 25 % less, about 45 %. A spring-applied brake tested to 60 % can end up holding 70 to 80 %. PIANC does not treat brake slip as fully reliable, so do not design on it. The function on this page does not model the brake.
 
+### Values for the rest of the mooring system
+
+| Part | Share of ship design MBL |
+|---|---|
+| New line, line design break force | 100 to 105 % |
+| Synthetic tail, line design break force | 125 to 130 % |
+| Used line, replace when its strength falls to | 75 % |
+| Joining shackle, safe working load | 50 % synthetic, 55 % wire |
+| Winch, highest rated pull | 33 % |
+| Chock, bollard and winch foundation, safe working load | 100 % |
+| Shore point with 1 hook, safe working load | 100 to 118 % |
+| Shore point with 2 hooks | 120 to 210 % (United States example 160 %) |
+| Shore point with 3 hooks | 180 to 280 % (220 %) |
+| Shore point with 4 hooks | 240 to 350 % (280 %) |
+
+Table 4. OCIMF MEG4 (2018), figure 1.3, pp. 8 and 9. The shore values are examples that MEG4 takes from PIANC; the low end is a sheltered site and the high end an accidental load. Shore fittings follow the largest ship design MBL the berth is meant for.
+
+### Choosing the breaking load when no certificate is held
+
+IMO MSC.1/Circ.1175/Rev.2, annex, appendix A, 3.2.1 gives the ship design MBL of ships with an equipment number above 2,000 as 0.1 × A₁ + 350 kN. A₁ is the side area above water in m² at ballast draft. A 3,000 m² ship gives 650 kN. The rule assumes 25 m/s wind and a solid pier. `digitalmodel.subsea.mooring_analysis.line_strength` calculates it, and the number of lines.
+
+The rope tables in `src/digitalmodel/data/marine_engineering/aqwa/rope.csv` list sizes and breaking loads by maker. Two ropes of equal strength can differ widely in stretch. HMPE stretches far less than polypropylene or polyester of the same strength, so changing the fibre changes line loads and the effect of tide even when the breaking load stays the same.
+
 ## Next improvements
 
 - Line weight and sag, and friction where a line bends round the hull.
