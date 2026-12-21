@@ -235,10 +235,10 @@ def wind_basis(label):
     """Adapt the wind study without adding a second force calculation."""
     def run(inputs):
         from digitalmodel.wind.mooring import comparison
-        from .core import CodeRun, Step, RESULT
+        from .core import LOAD_FACTOR, CodeRun, Step
 
         row = next(row for row in comparison(**inputs) if row["code"] == label)
         return CodeRun(row["F_N"], None,
-                       {key: Step(row[key], RESULT, "-") for key in
+                       {key: Step(row[key], LOAD_FACTOR, "-") for key in
                         ("averaging_factor", "code_factor")}, row["source"])
     return run
