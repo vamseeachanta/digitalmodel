@@ -1,0 +1,131 @@
+{
+  "before_fix": {
+    "stress_hand_pa": 100000000.0,
+    "stress_x_load_pa": 3375000000.0,
+    "tip_hand_m": 0.013333,
+    "tip_y_load_m": 0.01,
+    "vertical_tip_m": 0.004092
+  },
+  "fixed_free": [
+    {
+      "euler_reference_load": 616850.2751,
+      "euler_relative_error": 0.007522327377,
+      "first_critical_load": 621490.4248,
+      "num_elements": 1
+    },
+    {
+      "euler_reference_load": 616850.2751,
+      "euler_relative_error": 0.0005121405425,
+      "first_critical_load": 617166.1891,
+      "num_elements": 2
+    },
+    {
+      "euler_reference_load": 616850.2751,
+      "euler_relative_error": 3.276608563e-05,
+      "first_critical_load": 616870.4868,
+      "num_elements": 4
+    },
+    {
+      "euler_reference_load": 616850.2751,
+      "euler_relative_error": 2.060211918e-06,
+      "first_critical_load": 616851.5459,
+      "num_elements": 8
+    }
+  ],
+  "inputs": {
+    "E_pa": 200000000000.0,
+    "b_m": 0.06,
+    "buckling_mesh": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "h_m": 0.1,
+    "length_m": 2.0,
+    "n_elements": 4,
+    "sigma_y_pa": 355000000.0,
+    "stress_mesh": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "tip_force_n": 1000.0,
+    "tip_moment_nm": 500.0
+  },
+  "pinned_pinned": [
+    {
+      "euler_reference_load": 2467401.1,
+      "euler_relative_error": 0.2158542037,
+      "first_critical_load": 3000000.0,
+      "num_elements": 1
+    },
+    {
+      "euler_reference_load": 2467401.1,
+      "euler_relative_error": 0.007522327377,
+      "first_critical_load": 2485961.699,
+      "num_elements": 2
+    },
+    {
+      "euler_reference_load": 2467401.1,
+      "euler_relative_error": 0.0005121405425,
+      "first_critical_load": 2468664.756,
+      "num_elements": 4
+    },
+    {
+      "euler_reference_load": 2467401.1,
+      "euler_relative_error": 3.276608541e-05,
+      "first_critical_load": 2467481.947,
+      "num_elements": 8
+    }
+  ],
+  "section": {
+    "A_m2": 0.006,
+    "I_m4": 5e-06
+  },
+  "stress_mesh": [
+    {
+      "max_displacement": 0.002666666667,
+      "max_stress": 20000000.0,
+      "min_safety_factor": 17.75,
+      "n_critical": 0,
+      "num_elements": 1
+    },
+    {
+      "max_displacement": 0.002666666667,
+      "max_stress": 20000000.0,
+      "min_safety_factor": 17.75,
+      "n_critical": 0,
+      "num_elements": 2
+    },
+    {
+      "max_displacement": 0.002666666667,
+      "max_stress": 20000000.0,
+      "min_safety_factor": 17.75,
+      "n_critical": 0,
+      "num_elements": 4
+    },
+    {
+      "max_displacement": 0.002666666667,
+      "max_stress": 20000000.0,
+      "min_safety_factor": 17.75,
+      "n_critical": 0,
+      "num_elements": 8
+    }
+  ],
+  "tip_force": {
+    "max_displacement": 0.002666666667,
+    "max_stress": 20000000.0,
+    "min_safety_factor": 17.75,
+    "n_critical": 0,
+    "num_elements": 4
+  },
+  "tip_moment": {
+    "max_displacement": 0.001,
+    "max_stress": 5000000.0,
+    "min_safety_factor": 71.0,
+    "n_critical": 0,
+    "num_elements": 4
+  }
+}

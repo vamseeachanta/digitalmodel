@@ -29,7 +29,7 @@ von_mises:
       - 0
   loads:
     - node: 2
-      direction: x
+      direction: y
       magnitude: -1000.0
   material:
     E: 2.07e11
