@@ -364,3 +364,11 @@ def test_tetrahedron_pressure_face_must_exist(tmp_path):
     writer.add_pressure("EALL", 1., "P5")
     with pytest.raises(ValueError, match="Pressure"):
         writer.write(tmp_path / "bad.inp")
+
+
+def test_dat_stress_request_requires_a_defined_set(tmp_path):
+    writer = shell_writer("Quadrilateral 8")
+    writer.add_shell_section("ESHELL_S8R", "MAT", 1.0)
+    writer.add_step(dat_stress_set="MISSING")
+    with pytest.raises(ValueError, match="nonempty element set"):
+        writer.write(tmp_path / "missing.inp")
