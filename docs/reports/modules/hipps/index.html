@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HIPPS module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>HIPPS module analysis</h1><p>PFD and SIL bands, closure envelope, liquid surge and valve sizing</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic case (λ_DU = 2e-06 per hour per valve, proof test every 8760 h, β = 0.05), a single HIPPS valve (1oo1) gives PFDavg 0.00876, which is in the SIL 2 band and does not meet the SIL 3 target. Two valves voted 1oo2 give PFDavg 0.000530341, SIL 3, which meets it. With a bounding rise of 1.000 MPa/s from 10.000 MPa, a 3.000 s stroke closes at 14.000 MPa against a 15.000 MPa design pressure (utilisation 0.933); the longest stroke that stays at design pressure is 4.000 s. For a 5 km liquid line, every closure faster than the wave round trip 2L/a = 8.147 s reaches the full Joukowsky rise of 1.476 MPa, so faster valve closure does not reduce the surge peak below that value. The public functions reproduce independent hand values for every number in this report [H1 to H5]. Two input-validation defects were corrected (F1, F2); four findings remain open (F3 to F6). API 17O, IEC 61508 and IEC 61511 qualification is NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-21</td><td>Initial module report for #3340: public API inventory, synthetic SIL, closure-envelope, surge and valve-sizing values against hand calculations, review findings F1 and F2 corrected, F3 to F6 open.</td></tr></tbody></table>
+<p class="caption">Table 1. Report revisions; the same rows are in <a href="changes.json">changes.json</a>.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>4b244f982ac422d329dbbdd56d2213230d9324c9</code> with the corrections of this report; the manifest binds the exact source bytes. A HIPPS closes fast-acting valves to keep a downstream segment rated below the source pressure from exceeding its design pressure. The package supplies low-demand PFD arithmetic and SIL-band classification [S], a linear closure-pressure screen [P], a frictionless single-reach liquid characteristics solver [W] and caller-factor valve sizing with idealized closure laws [V]. FMEDA roll-up, architectural constraints, multiphase or gas transients, friction, cavitation and standards qualification are outside its scope (knowledge pack [A], section 1).</p>
+<table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/sil_analysis.py">sil_analysis</a></td><td><code>SIL [line 49]<br>SILResult [line 70]<br>risk_reduction_factor(pfd_avg) [line 94]<br>pfd_avg_1oo1(lambda_du, ti) [line 107]<br>pfd_avg_1oo2(lambda_du, ti, beta) [line 126]<br>classify_sil(pfd_avg, target_sil) [line 152]</code></td><td>λ_DU 1/h, proof-test interval h, β dimensionless → PFDavg, RRF dimensionless; SIL band</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/overpressure.py">overpressure</a></td><td><code>OverpressureResult [line 49]<br>overpressure_envelope(p_initial, p_design, dpdt, t_close, t_detect, t_logic) [line 73]</code></td><td>pressures and pressure/time in one caller unit set, times s → response time, closure pressure, margin, utilisation, verdict</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/pressure_surge.py">pressure_surge</a></td><td><code>SurgeResult [line 38]<br>wave_speed(density, bulk_modulus, diameter, wall_thickness, elastic_modulus, restraint_factor) [line 49]<br>joukowsky_rise(density, acoustic_speed, velocity_change) [line 75]<br>simulate_surge(length, diameter, density, acoustic_speed, initial_flow, reservoir_pressure, downstream_pressure, closure_time, duration, cells, characteristic, rangeability) [line 101]</code></td><td>SI: Pa absolute, m, kg/m³, m³/s, s → wave speed m/s, rise Pa, valve history, peak Pa, sampled dp/dt Pa/s</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/hipps/valve_sizing.py">valve_sizing</a></td><td><code>ValveCapacity [line 47]<br>liquid_capacity(coefficient, p_upstream, p_downstream, specific_gravity, unit_constant, piping_factor, recovery_factor, critical_pressure_ratio, vapor_pressure) [line 69]<br>required_liquid_coefficient(rate) [line 134]<br>gas_mass_capacity(coefficient, p_upstream, p_downstream, density, unit_constant, piping_factor, choked_ratio) [line 161]<br>stroke_time(stroke_length, actuator_speed) [line 196]<br>closure_fraction(elapsed, closure_time, characteristic, rangeability) [line 210]</code></td><td>units set by caller N1/N6 constants; absolute pressures → liquid volume rate or gas mass rate, effective drop, choking flag; stroke s; conductance fraction</td></tr></tbody></table>
+<p class="caption">Table 2. Public API of <code>subsea/hipps</code>, read from source.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for this report. None is a vendor failure rate, a project design pressure or a qualified fluid property; each would need a project basis before use.</p>
+<table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody>
+<tr><td>Dangerous-undetected failure rate λ_DU per valve, proof-test interval, common-cause β, target</td><td>2e-06 1/h, 8760 h, 0.05, SIL 3</td><td>Synthetic</td></tr>
+<tr><td>Initial pressure, design pressure, bounding rise rate</td><td>10.000 MPa, 15.000 MPa, 1.000 MPa/s</td><td>Synthetic</td></tr>
+<tr><td>Detection delay, logic delay, stroke length, actuator speed</td><td>0.500 s, 0.500 s, 0.300 m, 0.100 m/s</td><td>Synthetic</td></tr>
+<tr><td>Line length, internal diameter, wall thickness</td><td>5000 m, 0.300 m, 12.700 mm</td><td>Synthetic</td></tr>
+<tr><td>Liquid density, bulk modulus; wall modulus; restraint factor</td><td>850 kg/m³, 1.500 GPa; 207.000 GPa; 1.0</td><td>Synthetic; restraint 1 means no axial-stress correction</td></tr>
+<tr><td>Initial flow, reservoir and downstream pressure (absolute), closure time, cells</td><td>0.1 m³/s, 10.000 MPa, 9.500 MPa, 2.000 s, 20</td><td>Synthetic</td></tr>
+<tr><td>Liquid and gas valve inputs</td><td>Dimensionless unit set: N1 = N6 = F_p = 1, as in the knowledge-pack example [A, section 4]</td><td>Synthetic; no handbook table value</td></tr>
+</tbody></table>
+<p class="caption">Table 3. Synthetic input basis.</p>
+<details><summary>Machine-readable inputs</summary><pre>{
+  &quot;envelope&quot;: {
+    &quot;actuator_speed_m_s&quot;: 0.1,
+    &quot;dpdt_mpa_s&quot;: 1.0,
+    &quot;p_design_mpa&quot;: 15.0,
+    &quot;p_initial_mpa&quot;: 10.0,
+    &quot;stroke_length_m&quot;: 0.3,
+    &quot;sweep_stroke_s&quot;: [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0
+    ],
+    &quot;t_detect_s&quot;: 0.5,
+    &quot;t_logic_s&quot;: 0.5
+  },
+  &quot;gas&quot;: {
+    &quot;choked_ratio&quot;: 0.7,
+    &quot;coefficient&quot;: 2.0,
+    &quot;density&quot;: 1.0,
+    &quot;p_downstream&quot;: 50.0,
+    &quot;p_upstream&quot;: 100.0,
+    &quot;piping_factor&quot;: 1.0,
+    &quot;unit_constant&quot;: 1.0
+  },
+  &quot;liquid&quot;: {
+    &quot;coefficient&quot;: 2.0,
+    &quot;critical_pressure_ratio&quot;: 1.0,
+    &quot;p_downstream&quot;: 0.0,
+    &quot;p_upstream&quot;: 100.0,
+    &quot;piping_factor&quot;: 1.0,
+    &quot;recovery_factor&quot;: 0.5,
+    &quot;specific_gravity&quot;: 1.0,
+    &quot;unit_constant&quot;: 1.0,
+    &quot;vapor_pressure&quot;: 0.0
+  },
+  &quot;sil&quot;: {
+    &quot;beta&quot;: 0.05,
+    &quot;lambda_du_per_h&quot;: 2e-06,
+    &quot;proof_test_interval_h&quot;: 8760.0,
+    &quot;sweep_intervals_h&quot;: [
+      730.0,
+      2190.0,
+      4380.0,
+      8760.0,
+      17520.0,
+      26280.0,
+      43800.0
+    ],
+    &quot;target_sil&quot;: 3
+  },
+  &quot;surge&quot;: {
+    &quot;bulk_modulus_pa&quot;: 1500000000.0,
+    &quot;cells&quot;: 20,
+    &quot;closure_time_s&quot;: 2.0,
+    &quot;density_kg_m3&quot;: 850.0,
+    &quot;diameter_m&quot;: 0.3,
+    &quot;downstream_pressure_pa&quot;: 9500000.0,
+    &quot;elastic_modulus_pa&quot;: 207000000000.0,
+    &quot;initial_flow_m3_s&quot;: 0.1,
+    &quot;length_m&quot;: 5000.0,
+    &quot;reservoir_pressure_pa&quot;: 10000000.0,
+    &quot;restraint_factor&quot;: 1.0,
+    &quot;sweep_closure_s&quot;: [
+      0.0,
+      1.0,
+      2.0,
+      4.0,
+      6.0,
+      8.0,
+      12.0,
+      16.0,
+      24.0,
+      32.0
+    ],
+    &quot;wall_thickness_m&quot;: 0.0127
+  }
+}
+</pre></details>
+<h2 id="s4">4. Method</h2>
+<p>[S] PFDavg(1oo1) = λ_DU T/2 and PFDavg(1oo2) = ((1 − β) λ_DU)² T²/3 + β λ_DU T/2, attributed in the code to the IEC 61508-6 Annex B simplified equations with repair time neglected; RRF = 1/PFDavg; the SIL band is the decade [10^−(n+1), 10^−n) of the low-demand table the code attributes to IEC 61508-1 Table 2. The clause attributions are UNVERIFIED in the knowledge pack [A, section 3]; the hand checks H1 and H2 derive the same expressions independently as time averages. [P] t_response = t_detect + t_logic + t_close; p_close = p_initial + (dp/dt) t_response; pass when p_close ≤ p_design (equality judged to 1e-9 relative, [L]). [W] 1/(ρa²) = 1/K + c D/(E t) with restraint factor c; Δp = ρ a Δv; characteristic invariants p ± Z q with Z = ρ a/A on a grid with Δt = Δx/a, a fixed-pressure reservoir upstream and a one-way square-root valve law downstream. [V] Liquid q = N1 F_p C √(Δp_sizing/SG) with Δp_sizing = min(Δp, (F_LP/F_p)²(p1 − F_F p_v)); gas w = N6 F_p C Y √(x p1 ρ1), x = min(Δp/p1, x_choked), Y = 1 − x/(3 x_choked), from the Emerson Control Valve Handbook, sixth edition (2023), sections 5.8.2 to 5.9.3, as cited in the module.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] PFDavg(1oo1) = 2 × 10⁻⁶ × 8760/2 = 0.00876, in [10⁻³, 10⁻²), so SIL 2; RRF = 1/0.00876. Independent derivation: with a constant rate and a perfect proof test every T hours, the unavailability of a channel at time t after a test is approximately λt, and its time average over [0, T] is λT/2.</p>
+<p>[H2] For two independent channels the unavailability is (λt)², whose average over [0, T] is λ²T²/3; the common-cause share β fails both channels together and adds βλT/2. With (1 − β)λ = 1.9 × 10⁻⁶: (1.9 × 10⁻⁶)² × 8760²/3 + 0.05 × 2 × 10⁻⁶ × 8760/2 = 9.2341 × 10⁻⁵ + 4.38 × 10⁻⁴ = 0.000530341, in [10⁻⁴, 10⁻³), so SIL 3. Common cause supplies 82.588 % of it, so β, not redundancy, governs this result.</p>
+<p>[H3] Stroke = 0.3/0.1 = 3 s; response = 0.5 + 0.5 + 3 = 4 s; p_close = 10 + 1 × 4 = 14 MPa; margin = 15 − 14 = 1 MPa; utilisation = 14/15. The longest stroke at design pressure is (15 − 10)/1 − 0.5 − 0.5 = 4 s.</p>
+<p>[H4] a = [850 (1/(1.5 × 10⁹) + 0.3/(207 × 10⁹ × 0.0127))]^(−1/2) m/s; v0 = 0.1/(π 0.3²/4) m/s; Δp_J = 850 a v0. Along the C+ characteristic arriving at the valve from the undisturbed line, p + Zq keeps its initial value p0 + Z q0. While no reflection from the reservoir has returned (closure time ≤ 2L/a), the valve reaches q = 0 on such a characteristic, so the peak is exactly p0 + Z q0 = p0 + ρ a v0. The reservoir reflection then bounds the pressure between p0 ± ρ a v0 in this frictionless model, and slower closures, which let the relief wave return before closure, give a lower peak. After full closure the valve flow is zero.</p>
+<p>[H5] Liquid: limit (0.5/1)² × (100 − 0) = 25; Δp_sizing = min(100, 25) = 25, choked; q = 1 × 1 × 2 × √25 = 10; inversion with unit coefficient gives 10/5 = 2. Gas: x = min(50/100, 0.7) = 0.5, not choked; Y = 1 − 0.5/2.1; w = 2 Y √(0.5 × 100 × 1); sizing drop 0.5 × 100 = 50. Closure laws at t/T = 0.5: linear 1 − 0.5 = 0.5; equal percentage 100^(−0.5) = 0.1.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report tests [Q] compare the canonical results and a fresh run of the public functions with H1 to H5. Relative tolerance is 1e-12 for closed forms, which covers floating-point and 13-digit serialization roundoff; the surge peak uses 1e-9 because it is accumulated over the characteristic march. Absolute tolerance is zero except for quantities that are exactly zero. A negative control changes a delivered value, regenerates an internally consistent report and manifest, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Findings F1 and F2 have their own tests [F]; each fails on the reviewed revision.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell and figure is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p>
+<table><thead><tr><th>Reliability quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>1oo1 PFDavg</td><td>0.00876</td><td>dimensionless</td><td>[S, H1]</td></tr><tr><td>1oo1 RRF</td><td>114.155</td><td>dimensionless</td><td>[S, H1]</td></tr><tr><td>1oo1 SIL band</td><td>2</td><td>level</td><td>[S, H1]</td></tr><tr><td>1oo2 PFDavg</td><td>0.000530341</td><td>dimensionless</td><td>[S, H2]</td></tr><tr><td>1oo2 RRF</td><td>1885.580</td><td>dimensionless</td><td>[S, H2]</td></tr><tr><td>1oo2 SIL band</td><td>3</td><td>level</td><td>[S, H2]</td></tr></tbody></table>
+<p class="caption">Table 4. PFDavg, RRF and SIL band for 1oo1 and 1oo2 (target SIL 3: 1oo1 does not meet, 1oo2 meets).</p>
+<figure><svg id="fig1" role="img" aria-labelledby="fig1-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig1-t">PFDavg against proof-test interval</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="186.40" y1="270" x2="186.40" y2="275" stroke="#555"/><text x="186.40" y="288" font-size="11" text-anchor="middle">1</text><line x1="294.80" y1="270" x2="294.80" y2="275" stroke="#555"/><text x="294.80" y="288" font-size="11" text-anchor="middle">2</text><line x1="403.20" y1="270" x2="403.20" y2="275" stroke="#555"/><text x="403.20" y="288" font-size="11" text-anchor="middle">3</text><line x1="511.60" y1="270" x2="511.60" y2="275" stroke="#555"/><text x="511.60" y="288" font-size="11" text-anchor="middle">4</text><line x1="620.00" y1="270" x2="620.00" y2="275" stroke="#555"/><text x="620.00" y="288" font-size="11" text-anchor="middle">5</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">1e-5</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">1e-4</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">1e-3</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">1e-2</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">1e-1</text><line x1="78" y1="82.50" x2="620" y2="82.50" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="78.50" font-size="10" text-anchor="end" fill="#444">SIL 1 / SIL 2</text><line x1="78" y1="145.00" x2="620" y2="145.00" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="141.00" font-size="10" text-anchor="end" fill="#444">SIL 2 / SIL 3</text><line x1="78" y1="207.50" x2="620" y2="207.50" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="203.50" font-size="10" text-anchor="end" fill="#444">SIL 3 / SIL 4</text><polyline points="87.03,153.54 105.10,123.72 132.20,104.91 186.40,86.09 294.80,67.28 403.20,56.27 620.00,42.41" fill="none" stroke="#1f5f8b" stroke-width="2"/><circle cx="87.03" cy="153.54" r="3" fill="#1f5f8b"/><circle cx="105.10" cy="123.72" r="3" fill="#1f5f8b"/><circle cx="132.20" cy="104.91" r="3" fill="#1f5f8b"/><circle cx="186.40" cy="86.09" r="3" fill="#1f5f8b"/><circle cx="294.80" cy="67.28" r="3" fill="#1f5f8b"/><circle cx="403.20" cy="56.27" r="3" fill="#1f5f8b"/><circle cx="620.00" cy="42.41" r="3" fill="#1f5f8b"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">1oo1</text><polyline points="87.03,234.38 105.10,203.64 132.20,183.50 186.40,162.22 294.80,139.04 403.20,124.28 620.00,104.18" fill="none" stroke="#c4612b" stroke-width="2" stroke-dasharray="6 4"/><circle cx="87.03" cy="234.38" r="3" fill="#c4612b"/><circle cx="105.10" cy="203.64" r="3" fill="#c4612b"/><circle cx="132.20" cy="183.50" r="3" fill="#c4612b"/><circle cx="186.40" cy="162.22" r="3" fill="#c4612b"/><circle cx="294.80" cy="139.04" r="3" fill="#c4612b"/><circle cx="403.20" cy="124.28" r="3" fill="#c4612b"/><circle cx="620.00" cy="104.18" r="3" fill="#c4612b"/><line x1="278" y1="326" x2="302" y2="326" stroke="#c4612b" stroke-width="2" stroke-dasharray="6 4"/><text x="308" y="330" font-size="11">1oo2, β = 0.05</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Proof-test interval (years)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">PFDavg (dimensionless)</text></svg><figcaption>Figure 1. PFDavg against proof-test interval for the synthetic λ_DU; dotted lines are the SIL band boundaries encoded in [S]. 1oo1 leaves the SIL 2 band beyond 10,000 h (1.14 years); 1oo2 leaves the SIL 3 band between the 1-year and 2-year intervals.</figcaption></figure>
+<table><thead><tr><th>Envelope quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Valve stroke time</td><td>3.000</td><td>s</td><td>[V, H3]</td></tr><tr><td>Response time</td><td>4.000</td><td>s</td><td>[P, H3]</td></tr><tr><td>Pressure at full closure</td><td>14.000</td><td>MPa</td><td>[P, H3]</td></tr><tr><td>Margin to design pressure</td><td>1.000</td><td>MPa</td><td>[P, H3]</td></tr><tr><td>Utilisation</td><td>0.933</td><td>dimensionless</td><td>[P, H3]</td></tr></tbody></table>
+<p class="caption">Table 5. Closure envelope for the 3.000 s stroke (PASS against p_close ≤ p_design).</p>
+<figure><svg id="fig2" role="img" aria-labelledby="fig2-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig2-t">Closure pressure against valve stroke time</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="258.67" y1="270" x2="258.67" y2="275" stroke="#555"/><text x="258.67" y="288" font-size="11" text-anchor="middle">2</text><line x1="439.33" y1="270" x2="439.33" y2="275" stroke="#555"/><text x="439.33" y="288" font-size="11" text-anchor="middle">4</text><line x1="620.00" y1="270" x2="620.00" y2="275" stroke="#555"/><text x="620.00" y="288" font-size="11" text-anchor="middle">6</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">10</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">12</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">14</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">16</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">18</text><line x1="78" y1="113.75" x2="620" y2="113.75" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="109.75" font-size="10" text-anchor="end" fill="#444">design pressure 15 MPa</text><polyline points="78.00,238.75 168.33,207.50 258.67,176.25 349.00,145.00 439.33,113.75 529.67,82.50 620.00,51.25" fill="none" stroke="#1f5f8b" stroke-width="2"/><circle cx="78.00" cy="238.75" r="3" fill="#1f5f8b"/><circle cx="168.33" cy="207.50" r="3" fill="#1f5f8b"/><circle cx="258.67" cy="176.25" r="3" fill="#1f5f8b"/><circle cx="349.00" cy="145.00" r="3" fill="#1f5f8b"/><circle cx="439.33" cy="113.75" r="3" fill="#1f5f8b"/><circle cx="529.67" cy="82.50" r="3" fill="#1f5f8b"/><circle cx="620.00" cy="51.25" r="3" fill="#1f5f8b"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">p_initial + dp/dt × (detect + logic + stroke)</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Valve stroke time (s)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Pressure at full closure (MPa)</text></svg><figcaption>Figure 2. Pressure at full closure against stroke time with 1 s of detection and logic delay; the line crosses the design pressure at 4.000 s.</figcaption></figure>
+<table><thead><tr><th>Surge quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Acoustic wave speed a</td><td>1227.511</td><td>m/s</td><td>[W, H4]</td></tr><tr><td>Wave round trip 2L/a</td><td>8.147</td><td>s</td><td>[W, H4]</td></tr><tr><td>Initial velocity v0</td><td>1.415</td><td>m/s</td><td>[W, H4]</td></tr><tr><td>Joukowsky rise ρ a v0</td><td>1.476</td><td>MPa</td><td>[W, H4]</td></tr><tr><td>Peak pressure, 2 s closure</td><td>11.476</td><td>MPa absolute</td><td>[W, H4]</td></tr><tr><td>Valve flow at end of run</td><td>0.000</td><td>m³/s</td><td>[W, H4]</td></tr><tr><td>Sampled valve dp/dt, 2 s closure</td><td>2.394</td><td>MPa/s</td><td>[W]</td></tr><tr><td>Characteristic time step</td><td>0.204</td><td>s</td><td>[W]</td></tr></tbody></table>
+<p class="caption">Table 6. Liquid surge for the synthetic 5 km line and a 2 s linear closure.</p>
+<figure><svg id="fig3" role="img" aria-labelledby="fig3-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig3-t">Valve pressure history, 2 s linear closure</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="258.67" y1="270" x2="258.67" y2="275" stroke="#555"/><text x="258.67" y="288" font-size="11" text-anchor="middle">10</text><line x1="439.33" y1="270" x2="439.33" y2="275" stroke="#555"/><text x="439.33" y="288" font-size="11" text-anchor="middle">20</text><line x1="620.00" y1="270" x2="620.00" y2="275" stroke="#555"/><text x="620.00" y="288" font-size="11" text-anchor="middle">30</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">8</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">9</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">10</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">11</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">12</text><line x1="78" y1="52.74" x2="620" y2="52.74" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="48.74" font-size="10" text-anchor="end" fill="#444">p0 + ρ a v0</text><line x1="78" y1="237.26" x2="620" y2="237.26" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="233.26" font-size="10" text-anchor="end" fill="#444">p0 − ρ a v0</text><line x1="225.18" y1="20" x2="225.18" y2="270" stroke="#999" stroke-dasharray="2 3"/><text x="229.18" y="32" font-size="10" fill="#444">2L/a</text><polyline points="78.00,145.00 81.68,140.89 85.36,136.06 89.04,130.37 92.72,123.67 96.40,115.75 100.08,106.40 103.76,95.37 107.44,82.38 111.12,67.14 114.80,52.74 118.47,52.74 122.15,52.74 125.83,52.74 129.51,52.74 133.19,52.74 136.87,52.74 140.55,52.74 144.23,52.74 147.91,52.74 151.59,52.74 155.27,52.74 158.95,52.74 162.63,52.74 166.31,52.74 169.99,52.74 173.67,52.74 177.35,52.74 181.03,52.74 184.71,52.74 188.39,52.74 192.07,52.74 195.75,52.74 199.42,52.74 203.10,52.74 206.78,52.74 210.46,52.74 214.14,52.74 217.82,52.74 221.50,52.74 225.18,52.74 228.86,60.97 232.54,70.63 236.22,82.00 239.90,95.41 243.58,111.24 247.26,129.95 250.94,152.01 254.62,177.99 258.30,208.46 261.98,237.26 265.66,237.26 269.34,237.26 273.02,237.26 276.69,237.26 280.37,237.26 284.05,237.26 287.73,237.26 291.41,237.26 295.09,237.26 298.77,237.26 302.45,237.26 306.13,237.26 309.81,237.26 313.49,237.26 317.17,237.26 320.85,237.26 324.53,237.26 328.21,237.26 331.89,237.26 335.57,237.26 339.25,237.26 342.93,237.26 346.61,237.26 350.29,237.26 353.96,237.26 357.64,237.26 361.32,237.26 365.00,237.26 368.68,237.26 372.36,237.26 376.04,229.03 379.72,219.37 383.40,208.00 387.08,194.59 390.76,178.76 394.44,160.05 398.12,137.99 401.80,112.01 405.48,81.54 409.16,52.74 412.84,52.74 416.52,52.74 420.20,52.74 423.88,52.74 427.56,52.74 431.24,52.74 434.91,52.74 438.59,52.74 442.27,52.74 445.95,52.74 449.63,52.74 453.31,52.74 456.99,52.74 460.67,52.74 464.35,52.74 468.03,52.74 471.71,52.74 475.39,52.74 479.07,52.74 482.75,52.74 486.43,52.74 490.11,52.74 493.79,52.74 497.47,52.74 501.15,52.74 504.83,52.74 508.51,52.74 512.18,52.74 515.86,52.74 519.54,52.74 523.22,60.97 526.90,70.63 530.58,82.00 534.26,95.41 537.94,111.24 541.62,129.95 545.30,152.01 548.98,177.99 552.66,208.46 556.34,237.26" fill="none" stroke="#1f5f8b" stroke-width="2"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">valve pressure</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Time (s)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Valve pressure (MPa, absolute)</text></svg><figcaption>Figure 3. Valve pressure history for the 2 s linear closure. The valve reaches p0 + ρ a v0 at closure and the reservoir reflection returns at 2L/a; without friction the oscillation does not decay.</figcaption></figure>
+<table><thead><tr><th>Closure time (s)</th><th>Peak rise (MPa)</th><th>Peak / Joukowsky</th><th>Sampled dp/dt (MPa/s)</th></tr></thead><tbody><tr><td>0.000</td><td>1.476</td><td>1.000</td><td>14.495</td></tr><tr><td>1.000</td><td>1.476</td><td>1.000</td><td>4.656</td></tr><tr><td>2.000</td><td>1.476</td><td>1.000</td><td>2.394</td></tr><tr><td>4.000</td><td>1.476</td><td>1.000</td><td>1.345</td></tr><tr><td>6.000</td><td>1.476</td><td>1.000</td><td>0.932</td></tr><tr><td>8.000</td><td>1.476</td><td>1.000</td><td>0.712</td></tr><tr><td>12.000</td><td>0.975</td><td>0.660</td><td>0.293</td></tr><tr><td>16.000</td><td>0.611</td><td>0.414</td><td>0.167</td></tr><tr><td>24.000</td><td>0.332</td><td>0.225</td><td>0.079</td></tr><tr><td>32.000</td><td>0.229</td><td>0.155</td><td>0.056</td></tr></tbody></table>
+<p class="caption">Table 7. Peak rise against closure time. 6 of 10 closure times are at or below 2L/a and reach the Joukowsky rise; the sampled dp/dt of the 0 s step closure equals 2Δp_J/Δt, the one-step jump from p0 − Δp_J to p0 + Δp_J when the reflection returns, and so changes with the grid.</p>
+<figure><svg id="fig4" role="img" aria-labelledby="fig4-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig4-t">Peak pressure rise against closure time</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="247.38" y1="270" x2="247.38" y2="275" stroke="#555"/><text x="247.38" y="288" font-size="11" text-anchor="middle">10</text><line x1="416.75" y1="270" x2="416.75" y2="275" stroke="#555"/><text x="416.75" y="288" font-size="11" text-anchor="middle">20</text><line x1="586.12" y1="270" x2="586.12" y2="275" stroke="#555"/><text x="586.12" y="288" font-size="11" text-anchor="middle">30</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">0</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">0.5</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">1</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">1.5</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">2</text><line x1="78" y1="85.49" x2="620" y2="85.49" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="81.49" font-size="10" text-anchor="end" fill="#444">Joukowsky ρ a v0</text><line x1="215.98" y1="20" x2="215.98" y2="270" stroke="#999" stroke-dasharray="2 3"/><text x="219.98" y="32" font-size="10" fill="#444">2L/a</text><polyline points="78.00,85.49 94.94,85.49 111.88,85.49 145.75,85.49 179.62,85.49 213.50,85.49 281.25,148.16 349.00,193.65 484.50,228.48 620.00,241.38" fill="none" stroke="#1f5f8b" stroke-width="2"/><circle cx="78.00" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="94.94" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="111.88" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="145.75" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="179.62" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="213.50" cy="85.49" r="3" fill="#1f5f8b"/><circle cx="281.25" cy="148.16" r="3" fill="#1f5f8b"/><circle cx="349.00" cy="193.65" r="3" fill="#1f5f8b"/><circle cx="484.50" cy="228.48" r="3" fill="#1f5f8b"/><circle cx="620.00" cy="241.38" r="3" fill="#1f5f8b"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">characteristics solver</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Valve closure time (s)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Peak pressure rise (MPa)</text></svg><figcaption>Figure 4. Peak pressure rise against closure time. The plateau up to 2L/a is the Joukowsky rise; only closures slower than the wave round trip reduce the peak.</figcaption></figure>
+<table><thead><tr><th>Valve quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Liquid sizing drop min(Δp, (F_LP/F_p)²(p1 − F_F p_v))</td><td>25.000</td><td>caller pressure unit</td><td>[V, H5]</td></tr><tr><td>Liquid rate</td><td>10.000</td><td>unit set by N1</td><td>[V, H5]</td></tr><tr><td>Coefficient recovered by inversion</td><td>2.000</td><td>unit set by N1</td><td>[V, H5]</td></tr><tr><td>Gas sizing drop x p1</td><td>50.000</td><td>caller pressure unit</td><td>[V, H5]</td></tr><tr><td>Gas mass rate</td><td>10.774960</td><td>unit set by N6</td><td>[V, H5]</td></tr><tr><td>Linear conductance at half stroke</td><td>0.500</td><td>dimensionless</td><td>[V, H5]</td></tr><tr><td>Equal-percentage conductance at half stroke, R = 100</td><td>0.100</td><td>dimensionless</td><td>[V, H5]</td></tr></tbody></table>
+<p class="caption">Table 8. Liquid and gas valve sizing and closure-law values in the dimensionless unit set.</p>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;envelope&quot;: {
+    &quot;case&quot;: {
+      &quot;margin_mpa&quot;: 1.0,
+      &quot;p_at_close_mpa&quot;: 14.0,
+      &quot;passed&quot;: true,
+      &quot;t_close_s&quot;: 3.0,
+      &quot;t_response_s&quot;: 4.0,
+      &quot;utilisation&quot;: 0.9333333333333
+    },
+    &quot;stroke_time_s&quot;: 3.0,
+    &quot;sweep&quot;: [
+      {
+        &quot;margin_mpa&quot;: 4.0,
+        &quot;p_at_close_mpa&quot;: 11.0,
+        &quot;passed&quot;: true,
+        &quot;t_close_s&quot;: 0.0,
+        &quot;t_response_s&quot;: 1.0,
+        &quot;utilisation&quot;: 0.7333333333333
+      },
+      {
+        &quot;margin_mpa&quot;: 3.0,
+        &quot;p_at_close_mpa&quot;: 12.0,
+        &quot;passed&quot;: true,
+        &quot;t_close_s&quot;: 1.0,
+        &quot;t_response_s&quot;: 2.0,
+        &quot;utilisation&quot;: 0.8
+      },
+      {
+        &quot;margin_mpa&quot;: 2.0,
+        &quot;p_at_close_mpa&quot;: 13.0,
+        &quot;passed&quot;: true,
+        &quot;t_close_s&quot;: 2.0,
+        &quot;t_response_s&quot;: 3.0,
+        &quot;utilisation&quot;: 0.8666666666667
+      },
+      {
+        &quot;margin_mpa&quot;: 1.0,
+        &quot;p_at_close_mpa&quot;: 14.0,
+        &quot;passed&quot;: true,
+        &quot;t_close_s&quot;: 3.0,
+        &quot;t_response_s&quot;: 4.0,
+        &quot;utilisation&quot;: 0.9333333333333
+      },
+      {
+        &quot;margin_mpa&quot;: 0.0,
+        &quot;p_at_close_mpa&quot;: 15.0,
+        &quot;passed&quot;: true,
+        &quot;t_close_s&quot;: 4.0,
+        &quot;t_response_s&quot;: 5.0,
+        &quot;utilisation&quot;: 1.0
+      },
+      {
+        &quot;margin_mpa&quot;: -1.0,
+        &quot;p_at_close_mpa&quot;: 16.0,
+        &quot;passed&quot;: false,
+        &quot;t_close_s&quot;: 5.0,
+        &quot;t_response_s&quot;: 6.0,
+        &quot;utilisation&quot;: 1.066666666667
+      },
+      {
+        &quot;margin_mpa&quot;: -2.0,
+        &quot;p_at_close_mpa&quot;: 17.0,
+        &quot;passed&quot;: false,
+        &quot;t_close_s&quot;: 6.0,
+        &quot;t_response_s&quot;: 7.0,
+        &quot;utilisation&quot;: 1.133333333333
+      }
+    ]
+  },
+  &quot;inputs&quot;: {
+    &quot;envelope&quot;: {
+      &quot;actuator_speed_m_s&quot;: 0.1,
+      &quot;dpdt_mpa_s&quot;: 1.0,
+      &quot;p_design_mpa&quot;: 15.0,
+      &quot;p_initial_mpa&quot;: 10.0,
+      &quot;stroke_length_m&quot;: 0.3,
+      &quot;sweep_stroke_s&quot;: [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0
+      ],
+      &quot;t_detect_s&quot;: 0.5,
+      &quot;t_logic_s&quot;: 0.5
+    },
+    &quot;gas&quot;: {
+      &quot;choked_ratio&quot;: 0.7,
+      &quot;coefficient&quot;: 2.0,
+      &quot;density&quot;: 1.0,
+      &quot;p_downstream&quot;: 50.0,
+      &quot;p_upstream&quot;: 100.0,
+      &quot;piping_factor&quot;: 1.0,
+      &quot;unit_constant&quot;: 1.0
+    },
+    &quot;liquid&quot;: {
+      &quot;coefficient&quot;: 2.0,
+      &quot;critical_pressure_ratio&quot;: 1.0,
+      &quot;p_downstream&quot;: 0.0,
+      &quot;p_upstream&quot;: 100.0,
+      &quot;piping_factor&quot;: 1.0,
+      &quot;recovery_factor&quot;: 0.5,
+      &quot;specific_gravity&quot;: 1.0,
+      &quot;unit_constant&quot;: 1.0,
+      &quot;vapor_pressure&quot;: 0.0
+    },
+    &quot;sil&quot;: {
+      &quot;beta&quot;: 0.05,
+      &quot;lambda_du_per_h&quot;: 2e-06,
+      &quot;proof_test_interval_h&quot;: 8760.0,
+      &quot;sweep_intervals_h&quot;: [
+        730.0,
+        2190.0,
+        4380.0,
+        8760.0,
+        17520.0,
+        26280.0,
+        43800.0
+      ],
+      &quot;target_sil&quot;: 3
+    },
+    &quot;surge&quot;: {
+      &quot;bulk_modulus_pa&quot;: 1500000000.0,
+      &quot;cells&quot;: 20,
+      &quot;closure_time_s&quot;: 2.0,
+      &quot;density_kg_m3&quot;: 850.0,
+      &quot;diameter_m&quot;: 0.3,
+      &quot;downstream_pressure_pa&quot;: 9500000.0,
+      &quot;elastic_modulus_pa&quot;: 207000000000.0,
+      &quot;initial_flow_m3_s&quot;: 0.1,
+      &quot;length_m&quot;: 5000.0,
+      &quot;reservoir_pressure_pa&quot;: 10000000.0,
+      &quot;restraint_factor&quot;: 1.0,
+      &quot;sweep_closure_s&quot;: [
+        0.0,
+        1.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        12.0,
+        16.0,
+        24.0,
+        32.0
+      ],
+      &quot;wall_thickness_m&quot;: 0.0127
+    }
+  },
+  &quot;sil&quot;: {
+    &quot;1oo1&quot;: {
+      &quot;meets_target&quot;: false,
+      &quot;pfd_avg&quot;: 0.00876,
+      &quot;rrf&quot;: 114.1552511416,
+      &quot;sil&quot;: 2
+    },
+    &quot;1oo2&quot;: {
+      &quot;meets_target&quot;: true,
+      &quot;pfd_avg&quot;: 0.000530340912,
+      &quot;rrf&quot;: 1885.579591114,
+      &quot;sil&quot;: 3
+    },
+    &quot;sweep&quot;: [
+      {
+        &quot;pfd_1oo1&quot;: 0.00073,
+        &quot;pfd_1oo2&quot;: 3.714125633333e-05,
+        &quot;proof_test_interval_h&quot;: 730.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00219,
+        &quot;pfd_1oo2&quot;: 0.000115271307,
+        &quot;proof_test_interval_h&quot;: 2190.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00438,
+        &quot;pfd_1oo2&quot;: 0.000242085228,
+        &quot;proof_test_interval_h&quot;: 4380.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.00876,
+        &quot;pfd_1oo2&quot;: 0.000530340912,
+        &quot;proof_test_interval_h&quot;: 8760.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.01752,
+        &quot;pfd_1oo2&quot;: 0.001245363648,
+        &quot;proof_test_interval_h&quot;: 17520.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.02628,
+        &quot;pfd_1oo2&quot;: 0.002145068208,
+        &quot;proof_test_interval_h&quot;: 26280.0
+      },
+      {
+        &quot;pfd_1oo1&quot;: 0.0438,
+        &quot;pfd_1oo2&quot;: 0.0044985228,
+        &quot;proof_test_interval_h&quot;: 43800.0
+      }
+    ]
+  },
+  &quot;surge&quot;: {
+    &quot;acoustic_speed_m_s&quot;: 1227.511043648,
+    &quot;case&quot;: {
+      &quot;final_valve_flow_m3_s&quot;: 0.0,
+      &quot;peak_pressure_pa&quot;: 11476086.9578,
+      &quot;sampled_dpdt_pa_s&quot;: 2394398.313877,
+      &quot;time_s&quot;: [
+        0.0,
+        0.2036641554417,
+        0.4073283108835,
+        0.6109924663252,
+        0.814656621767,
+        1.018320777209,
+        1.22198493265,
+        1.425649088092,
+        1.629313243534,
+        1.832977398976,
+        2.036641554417,
+        2.240305709859,
+        2.443969865301,
+        2.647634020743,
+        2.851298176184,
+        3.054962331626,
+        3.258626487068,
+        3.46229064251,
+        3.665954797951,
+        3.869618953393,
+        4.073283108835,
+        4.276947264277,
+        4.480611419718,
+        4.68427557516,
+        4.887939730602,
+        5.091603886044,
+        5.295268041485,
+        5.498932196927,
+        5.702596352369,
+        5.906260507811,
+        6.109924663252,
+        6.313588818694,
+        6.517252974136,
+        6.720917129578,
+        6.924581285019,
+        7.128245440461,
+        7.331909595903,
+        7.535573751345,
+        7.739237906786,
+        7.942902062228,
+        8.14656621767,
+        8.350230373112,
+        8.553894528553,
+        8.757558683995,
+        8.961222839437,
+        9.164886994879,
+        9.36855115032,
+        9.572215305762,
+        9.775879461204,
+        9.979543616646,
+        10.18320777209,
+        10.38687192753,
+        10.59053608297,
+        10.79420023841,
+        10.99786439385,
+        11.2015285493,
+        11.40519270474,
+        11.60885686018,
+        11.81252101562,
+        12.01618517106,
+        12.2198493265,
+        12.42351348195,
+        12.62717763739,
+        12.83084179283,
+        13.03450594827,
+        13.23817010371,
+        13.44183425916,
+        13.6454984146,
+        13.84916257004,
+        14.05282672548,
+        14.25649088092,
+        14.46015503636,
+        14.66381919181,
+        14.86748334725,
+        15.07114750269,
+        15.27481165813,
+        15.47847581357,
+        15.68213996901,
+        15.88580412446,
+        16.0894682799,
+        16.29313243534,
+        16.49679659078,
+        16.70046074622,
+        16.90412490166,
+        17.10778905711,
+        17.31145321255,
+        17.51511736799,
+        17.71878152343,
+        17.92244567887,
+        18.12610983432,
+        18.32977398976,
+        18.5334381452,
+        18.73710230064,
+        18.94076645608,
+        19.14443061152,
+        19.34809476697,
+        19.55175892241,
+        19.75542307785,
+        19.95908723329,
+        20.16275138873,
+        20.36641554417,
+        20.57007969962,
+        20.77374385506,
+        20.9774080105,
+        21.18107216594,
+        21.38473632138,
+        21.58840047683,
+        21.79206463227,
+        21.99572878771,
+        22.19939294315,
+        22.40305709859,
+        22.60672125403,
+        22.81038540948,
+        23.01404956492,
+        23.21771372036,
+        23.4213778758,
+        23.62504203124,
+        23.82870618668,
+        24.03237034213,
+        24.23603449757,
+        24.43969865301,
+        24.64336280845,
+        24.84702696389,
+        25.05069111933,
+        25.25435527478,
+        25.45801943022,
+        25.66168358566,
+        25.8653477411,
+        26.06901189654,
+        26.27267605199,
+        26.47634020743
+      ],
+      &quot;time_step_s&quot;: 0.2036641554417,
+      &quot;valve_pressure_pa&quot;: [
+        10000000.0,
+        10065787.76546,
+        10143044.89587,
+        10234003.75722,
+        10341296.51735,
+        10467990.49509,
+        10617607.92967,
+        10794122.23509,
+        11001923.6505,
+        11245750.2057,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11344511.42687,
+        11189997.16606,
+        11008079.44335,
+        10793493.92309,
+        10540105.96761,
+        10240871.09845,
+        9887842.487614,
+        9472239.65679,
+        8984586.546403,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8655488.57313,
+        8810002.83394,
+        8991920.556654,
+        9206506.076913,
+        9459894.032392,
+        9759128.901553,
+        10112157.51239,
+        10527760.34321,
+        11015413.4536,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11344511.42687,
+        11189997.16606,
+        11008079.44335,
+        10793493.92309,
+        10540105.96761,
+        10240871.09845,
+        9887842.487614,
+        9472239.65679,
+        8984586.546403,
+        8523913.042204
+      ]
+    },
+    &quot;joukowsky_rise_pa&quot;: 1476086.957796,
+    &quot;round_trip_s&quot;: 8.14656621767,
+    &quot;sweep&quot;: [
+      {
+        &quot;closure_time_s&quot;: 0.0,
+        &quot;peak_pressure_pa&quot;: 11476086.9578,
+        &quot;peak_rise_pa&quot;: 1476086.957796,
+        &quot;sampled_dpdt_pa_s&quot;: 14495304.33663,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 1.0,
+        &quot;peak_pressure_pa&quot;: 11476086.9578,
+        &quot;peak_rise_pa&quot;: 1476086.957796,
+        &quot;sampled_dpdt_pa_s&quot;: 4656325.569557,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 2.0,
+        &quot;peak_pressure_pa&quot;: 11476086.9578,
+        &quot;peak_rise_pa&quot;: 1476086.957796,
+        &quot;sampled_dpdt_pa_s&quot;: 2394398.313877,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 4.0,
+        &quot;peak_pressure_pa&quot;: 11476086.9578,
+        &quot;peak_rise_pa&quot;: 1476086.957796,
+        &quot;sampled_dpdt_pa_s&quot;: 1345094.473521,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 6.0,
+        &quot;peak_pressure_pa&quot;: 11476086.9578,
+        &quot;peak_rise_pa&quot;: 1476086.957796,
+        &quot;sampled_dpdt_pa_s&quot;: 931747.6541482,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 8.0,
+        &quot;peak_pressure_pa&quot;: 11476086.9578,
+        &quot;peak_rise_pa&quot;: 1476086.957796,
+        &quot;sampled_dpdt_pa_s&quot;: 712247.5313968,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 12.0,
+        &quot;peak_pressure_pa&quot;: 10974738.37866,
+        &quot;peak_rise_pa&quot;: 974738.378663,
+        &quot;sampled_dpdt_pa_s&quot;: 292587.9895006,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 16.0,
+        &quot;peak_pressure_pa&quot;: 10610780.37423,
+        &quot;peak_rise_pa&quot;: 610780.374227,
+        &quot;sampled_dpdt_pa_s&quot;: 167076.364577,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 24.0,
+        &quot;peak_pressure_pa&quot;: 10332124.28472,
+        &quot;peak_rise_pa&quot;: 332124.2847187,
+        &quot;sampled_dpdt_pa_s&quot;: 79097.24425834,
+        &quot;time_step_s&quot;: 0.2036641554417
+      },
+      {
+        &quot;closure_time_s&quot;: 32.0,
+        &quot;peak_pressure_pa&quot;: 10228928.91355,
+        &quot;peak_rise_pa&quot;: 228928.9135489,
+        &quot;sampled_dpdt_pa_s&quot;: 55969.06407697,
+        &quot;time_step_s&quot;: 0.2036641554417
+      }
+    ],
+    &quot;velocity_m_s&quot;: 1.414710605261
+  },
+  &quot;valve&quot;: {
+    &quot;equal_percentage_fraction_half_stroke&quot;: 0.1,
+    &quot;gas_choked&quot;: false,
+    &quot;gas_effective_drop&quot;: 50.0,
+    &quot;gas_mass_rate&quot;: 10.77496047522,
+    &quot;linear_fraction_half_stroke&quot;: 0.5,
+    &quot;liquid_choked&quot;: true,
+    &quot;liquid_effective_drop&quot;: 25.0,
+    &quot;liquid_rate&quot;: 10.0,
+    &quot;required_coefficient&quot;: 2.0
+  }
+}
+</pre></details>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>Corrected in this revision, each with a test that fails on the reviewed revision [F]:</p>
+<ul><li>F1. <code>pfd_avg_1oo1</code> and <code>pfd_avg_1oo2</code> accepted NaN and infinity for λ_DU and the proof-test interval, because <code>nan &lt;= 0</code> is false, and returned a non-finite PFD. Both now refuse non-finite inputs with the input named.</li>
+<li>F2. <code>classify_sil</code> converted the target with <code>int()</code>, so a target of 2.7 became SIL 2 and a PFD meeting only SIL 2 was reported as meeting it. A fractional target now raises; whole numbers, including 3.0, and <code>SIL</code> members are accepted as before.</li></ul>
+<p>Open, recorded without changing the method:</p>
+<ul><li>F3. <code>risk_reduction_factor</code> and <code>classify_sil</code> return RRF = infinity for a subnormal PFD such as 5e-324; the SIL is capped at 4, so the verdict is unaffected, but a non-finite number reaches the result.</li>
+<li>F4. <code>gas_mass_capacity</code> has no final finite check: extreme inputs return an infinite mass rate, whereas <code>liquid_capacity</code> refuses an unrepresentable result.</li>
+<li>F5. <code>overpressure_envelope</code> defaults detection and logic delays to zero, so omitting them understates the response time; a caller must state both.</li>
+<li>F6. The sampled dp/dt from <code>simulate_surge</code> is grid-dependent for fast closures (Table 7) and is not a bounding rate for <code>overpressure_envelope</code>; the module docstring says so, but nothing in the API prevents passing it.</li></ul>
+<p>Not evaluated: API 17O, IEC 61508 and IEC 61511 edition and clause compliance; architectural constraints, systematic capability, partial-stroke and diagnostic coverage; friction, line pack, cavitation and column separation; gas and multiphase transients; equipment-specific valve factors. The SIL band attribution and the 1oo2 equation remain UNVERIFIED against the licensed standard text [A, section 3]; H1 and H2 establish the arithmetic and the time-average derivation only.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>Project use needs vendor or OREDA-type failure rates with a stated β basis, a pressure-rise bound from a transient model that includes friction and the actual source, and measured valve stroke and logic times. F3 to F6 are small changes for a later revision; F5 needs a decision on whether zero delays should remain a default.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[S] <a href="../../../../src/digitalmodel/subsea/hipps/sil_analysis.py">src/digitalmodel/subsea/hipps/sil_analysis.py</a>: PFD, RRF and SIL band.</li>
+<li>[P] <a href="../../../../src/digitalmodel/subsea/hipps/overpressure.py">src/digitalmodel/subsea/hipps/overpressure.py</a>: closure envelope.</li>
+<li>[W] <a href="../../../../src/digitalmodel/subsea/hipps/pressure_surge.py">src/digitalmodel/subsea/hipps/pressure_surge.py</a>: wave speed, Joukowsky rise, characteristics solver.</li>
+<li>[V] <a href="../../../../src/digitalmodel/subsea/hipps/valve_sizing.py">src/digitalmodel/subsea/hipps/valve_sizing.py</a>: valve sizing and closure laws; Emerson, Control Valve Handbook, sixth edition (2023), sections 5.5 and 5.8.2 to 5.9.3, pp. 113 to 117, as cited in the module.</li>
+<li>[L] <a href="../../../../src/digitalmodel/common/limits.py">src/digitalmodel/common/limits.py</a>: limit comparison with 1e-9 relative equality.</li>
+<li>[A] <a href="../../../../src/digitalmodel/subsea/hipps/docs/agent-pack.md">src/digitalmodel/subsea/hipps/docs/agent-pack.md</a>: module knowledge pack with source dispositions and open items.</li>
+<li>[F] <a href="../../../../tests/subsea/hipps/test_review_fixes_3340.py">tests/subsea/hipps/test_review_fixes_3340.py</a>: tests of findings F1 and F2.</li>
+<li>[T] <a href="../../../../tests/subsea/hipps/test_agent_pack_examples.py">tests/subsea/hipps/test_agent_pack_examples.py</a> and <a href="../../../../tests/subsea/hipps/test_flow_hydraulics.py">tests/subsea/hipps/test_flow_hydraulics.py</a>: existing hand-calculation and surge tests.</li>
+<li>[Q] <a href="../../../../tests/reporting/test_hipps_module_report.py">tests/reporting/test_hipps_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li>
+<li>[H1] to [H5]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/subsea/hipps/__init__.py">src/digitalmodel/subsea/hipps/__init__.py</a>; SHA-256: <code>c7ac4c8f037c70ff3763ec9dd1ee0fdf071c909cf112ed2991b19c7b6784b5b9</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/sil_analysis.py">src/digitalmodel/subsea/hipps/sil_analysis.py</a>; SHA-256: <code>ab385e7887a5174a86f447f08b23974100ccaede87882fa72b0f9e40cdeff731</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/overpressure.py">src/digitalmodel/subsea/hipps/overpressure.py</a>; SHA-256: <code>fa95c5032454439072c04fff5a4d202c74b9b0b87ed05bb89bf38cd055caf861</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/pressure_surge.py">src/digitalmodel/subsea/hipps/pressure_surge.py</a>; SHA-256: <code>e5a9c708ff5dc5dff92ff5108c2ca65718b9ed6edcca38b959c0a682ff1cde6a</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/valve_sizing.py">src/digitalmodel/subsea/hipps/valve_sizing.py</a>; SHA-256: <code>26b188df45c920691974c5252efa21cc6b2faaacf6d1489cf801a24727def15b</code></li><li><a href="../../../../src/digitalmodel/common/limits.py">src/digitalmodel/common/limits.py</a>; SHA-256: <code>e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db</code></li><li><a href="../../../../src/digitalmodel/subsea/hipps/docs/agent-pack.md">src/digitalmodel/subsea/hipps/docs/agent-pack.md</a>; SHA-256: <code>f3d25f935f0aab7a577af8fe39654a9670896ff1f06a34eb90864513bae99e82</code></li><li><a href="../../../../tests/subsea/hipps/test_agent_pack_examples.py">tests/subsea/hipps/test_agent_pack_examples.py</a>; SHA-256: <code>788da1fb991465a40b1c7578a1e0aefd2ff00882c5c602a6d565a652decfd258</code></li><li><a href="../../../../tests/subsea/hipps/test_review_fixes_3340.py">tests/subsea/hipps/test_review_fixes_3340.py</a>; SHA-256: <code>3d48e696af2fbf7bfa8c4d4239d03d020cbe8cb11216ad148b4ff2282f9c3c6b</code></li><li><a href="../../../../tests/subsea/hipps/test_flow_hydraulics.py">tests/subsea/hipps/test_flow_hydraulics.py</a>; SHA-256: <code>6f88bdebe1bba85ac36d64b0cbd3c1663d76edaca332469e7bace7461b0f3464</code></li><li><a href="../../../../tests/reporting/test_hipps_module_report.py">tests/reporting/test_hipps_module_report.py</a>; SHA-256: <code>6e5c52985f6962c243c72791da28d5ad9b5bf367d2cdd750f7ec685be0420fc9</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3340: public API inventory, synthetic SIL, closure-envelope, surge and valve-sizing values against hand calculations, review findings F1 and F2 corrected, F3 to F6 open.&quot;,
+    &quot;date&quot;: &quot;2026-12-21&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "envelope": {
+    "case": {
+      "margin_mpa": 1.0,
+      "p_at_close_mpa": 14.0,
+      "passed": true,
+      "t_close_s": 3.0,
+      "t_response_s": 4.0,
+      "utilisation": 0.9333333333333
+    },
+    "stroke_time_s": 3.0,
+    "sweep": [
+      {
+        "margin_mpa": 4.0,
+        "p_at_close_mpa": 11.0,
+        "passed": true,
+        "t_close_s": 0.0,
+        "t_response_s": 1.0,
+        "utilisation": 0.7333333333333
+      },
+      {
+        "margin_mpa": 3.0,
+        "p_at_close_mpa": 12.0,
+        "passed": true,
+        "t_close_s": 1.0,
+        "t_response_s": 2.0,
+        "utilisation": 0.8
+      },
+      {
+        "margin_mpa": 2.0,
+        "p_at_close_mpa": 13.0,
+        "passed": true,
+        "t_close_s": 2.0,
+        "t_response_s": 3.0,
+        "utilisation": 0.8666666666667
+      },
+      {
+        "margin_mpa": 1.0,
+        "p_at_close_mpa": 14.0,
+        "passed": true,
+        "t_close_s": 3.0,
+        "t_response_s": 4.0,
+        "utilisation": 0.9333333333333
+      },
+      {
+        "margin_mpa": 0.0,
+        "p_at_close_mpa": 15.0,
+        "passed": true,
+        "t_close_s": 4.0,
+        "t_response_s": 5.0,
+        "utilisation": 1.0
+      },
+      {
+        "margin_mpa": -1.0,
+        "p_at_close_mpa": 16.0,
+        "passed": false,
+        "t_close_s": 5.0,
+        "t_response_s": 6.0,
+        "utilisation": 1.066666666667
+      },
+      {
+        "margin_mpa": -2.0,
+        "p_at_close_mpa": 17.0,
+        "passed": false,
+        "t_close_s": 6.0,
+        "t_response_s": 7.0,
+        "utilisation": 1.133333333333
+      }
+    ]
+  },
+  "inputs": {
+    "envelope": {
+      "actuator_speed_m_s": 0.1,
+      "dpdt_mpa_s": 1.0,
+      "p_design_mpa": 15.0,
+      "p_initial_mpa": 10.0,
+      "stroke_length_m": 0.3,
+      "sweep_stroke_s": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0,
+        5.0,
+        6.0
+      ],
+      "t_detect_s": 0.5,
+      "t_logic_s": 0.5
+    },
+    "gas": {
+      "choked_ratio": 0.7,
+      "coefficient": 2.0,
+      "density": 1.0,
+      "p_downstream": 50.0,
+      "p_upstream": 100.0,
+      "piping_factor": 1.0,
+      "unit_constant": 1.0
+    },
+    "liquid": {
+      "coefficient": 2.0,
+      "critical_pressure_ratio": 1.0,
+      "p_downstream": 0.0,
+      "p_upstream": 100.0,
+      "piping_factor": 1.0,
+      "recovery_factor": 0.5,
+      "specific_gravity": 1.0,
+      "unit_constant": 1.0,
+      "vapor_pressure": 0.0
+    },
+    "sil": {
+      "beta": 0.05,
+      "lambda_du_per_h": 2e-06,
+      "proof_test_interval_h": 8760.0,
+      "sweep_intervals_h": [
+        730.0,
+        2190.0,
+        4380.0,
+        8760.0,
+        17520.0,
+        26280.0,
+        43800.0
+      ],
+      "target_sil": 3
+    },
+    "surge": {
+      "bulk_modulus_pa": 1500000000.0,
+      "cells": 20,
+      "closure_time_s": 2.0,
+      "density_kg_m3": 850.0,
+      "diameter_m": 0.3,
+      "downstream_pressure_pa": 9500000.0,
+      "elastic_modulus_pa": 207000000000.0,
+      "initial_flow_m3_s": 0.1,
+      "length_m": 5000.0,
+      "reservoir_pressure_pa": 10000000.0,
+      "restraint_factor": 1.0,
+      "sweep_closure_s": [
+        0.0,
+        1.0,
+        2.0,
+        4.0,
+        6.0,
+        8.0,
+        12.0,
+        16.0,
+        24.0,
+        32.0
+      ],
+      "wall_thickness_m": 0.0127
+    }
+  },
+  "sil": {
+    "1oo1": {
+      "meets_target": false,
+      "pfd_avg": 0.00876,
+      "rrf": 114.1552511416,
+      "sil": 2
+    },
+    "1oo2": {
+      "meets_target": true,
+      "pfd_avg": 0.000530340912,
+      "rrf": 1885.579591114,
+      "sil": 3
+    },
+    "sweep": [
+      {
+        "pfd_1oo1": 0.00073,
+        "pfd_1oo2": 3.714125633333e-05,
+        "proof_test_interval_h": 730.0
+      },
+      {
+        "pfd_1oo1": 0.00219,
+        "pfd_1oo2": 0.000115271307,
+        "proof_test_interval_h": 2190.0
+      },
+      {
+        "pfd_1oo1": 0.00438,
+        "pfd_1oo2": 0.000242085228,
+        "proof_test_interval_h": 4380.0
+      },
+      {
+        "pfd_1oo1": 0.00876,
+        "pfd_1oo2": 0.000530340912,
+        "proof_test_interval_h": 8760.0
+      },
+      {
+        "pfd_1oo1": 0.01752,
+        "pfd_1oo2": 0.001245363648,
+        "proof_test_interval_h": 17520.0
+      },
+      {
+        "pfd_1oo1": 0.02628,
+        "pfd_1oo2": 0.002145068208,
+        "proof_test_interval_h": 26280.0
+      },
+      {
+        "pfd_1oo1": 0.0438,
+        "pfd_1oo2": 0.0044985228,
+        "proof_test_interval_h": 43800.0
+      }
+    ]
+  },
+  "surge": {
+    "acoustic_speed_m_s": 1227.511043648,
+    "case": {
+      "final_valve_flow_m3_s": 0.0,
+      "peak_pressure_pa": 11476086.9578,
+      "sampled_dpdt_pa_s": 2394398.313877,
+      "time_s": [
+        0.0,
+        0.2036641554417,
+        0.4073283108835,
+        0.6109924663252,
+        0.814656621767,
+        1.018320777209,
+        1.22198493265,
+        1.425649088092,
+        1.629313243534,
+        1.832977398976,
+        2.036641554417,
+        2.240305709859,
+        2.443969865301,
+        2.647634020743,
+        2.851298176184,
+        3.054962331626,
+        3.258626487068,
+        3.46229064251,
+        3.665954797951,
+        3.869618953393,
+        4.073283108835,
+        4.276947264277,
+        4.480611419718,
+        4.68427557516,
+        4.887939730602,
+        5.091603886044,
+        5.295268041485,
+        5.498932196927,
+        5.702596352369,
+        5.906260507811,
+        6.109924663252,
+        6.313588818694,
+        6.517252974136,
+        6.720917129578,
+        6.924581285019,
+        7.128245440461,
+        7.331909595903,
+        7.535573751345,
+        7.739237906786,
+        7.942902062228,
+        8.14656621767,
+        8.350230373112,
+        8.553894528553,
+        8.757558683995,
+        8.961222839437,
+        9.164886994879,
+        9.36855115032,
+        9.572215305762,
+        9.775879461204,
+        9.979543616646,
+        10.18320777209,
+        10.38687192753,
+        10.59053608297,
+        10.79420023841,
+        10.99786439385,
+        11.2015285493,
+        11.40519270474,
+        11.60885686018,
+        11.81252101562,
+        12.01618517106,
+        12.2198493265,
+        12.42351348195,
+        12.62717763739,
+        12.83084179283,
+        13.03450594827,
+        13.23817010371,
+        13.44183425916,
+        13.6454984146,
+        13.84916257004,
+        14.05282672548,
+        14.25649088092,
+        14.46015503636,
+        14.66381919181,
+        14.86748334725,
+        15.07114750269,
+        15.27481165813,
+        15.47847581357,
+        15.68213996901,
+        15.88580412446,
+        16.0894682799,
+        16.29313243534,
+        16.49679659078,
+        16.70046074622,
+        16.90412490166,
+        17.10778905711,
+        17.31145321255,
+        17.51511736799,
+        17.71878152343,
+        17.92244567887,
+        18.12610983432,
+        18.32977398976,
+        18.5334381452,
+        18.73710230064,
+        18.94076645608,
+        19.14443061152,
+        19.34809476697,
+        19.55175892241,
+        19.75542307785,
+        19.95908723329,
+        20.16275138873,
+        20.36641554417,
+        20.57007969962,
+        20.77374385506,
+        20.9774080105,
+        21.18107216594,
+        21.38473632138,
+        21.58840047683,
+        21.79206463227,
+        21.99572878771,
+        22.19939294315,
+        22.40305709859,
+        22.60672125403,
+        22.81038540948,
+        23.01404956492,
+        23.21771372036,
+        23.4213778758,
+        23.62504203124,
+        23.82870618668,
+        24.03237034213,
+        24.23603449757,
+        24.43969865301,
+        24.64336280845,
+        24.84702696389,
+        25.05069111933,
+        25.25435527478,
+        25.45801943022,
+        25.66168358566,
+        25.8653477411,
+        26.06901189654,
+        26.27267605199,
+        26.47634020743
+      ],
+      "time_step_s": 0.2036641554417,
+      "valve_pressure_pa": [
+        10000000.0,
+        10065787.76546,
+        10143044.89587,
+        10234003.75722,
+        10341296.51735,
+        10467990.49509,
+        10617607.92967,
+        10794122.23509,
+        11001923.6505,
+        11245750.2057,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11344511.42687,
+        11189997.16606,
+        11008079.44335,
+        10793493.92309,
+        10540105.96761,
+        10240871.09845,
+        9887842.487614,
+        9472239.65679,
+        8984586.546403,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8523913.042204,
+        8655488.57313,
+        8810002.83394,
+        8991920.556654,
+        9206506.076913,
+        9459894.032392,
+        9759128.901553,
+        10112157.51239,
+        10527760.34321,
+        11015413.4536,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11476086.9578,
+        11344511.42687,
+        11189997.16606,
+        11008079.44335,
+        10793493.92309,
+        10540105.96761,
+        10240871.09845,
+        9887842.487614,
+        9472239.65679,
+        8984586.546403,
+        8523913.042204
+      ]
+    },
+    "joukowsky_rise_pa": 1476086.957796,
+    "round_trip_s": 8.14656621767,
+    "sweep": [
+      {
+        "closure_time_s": 0.0,
+        "peak_pressure_pa": 11476086.9578,
+        "peak_rise_pa": 1476086.957796,
+        "sampled_dpdt_pa_s": 14495304.33663,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 1.0,
+        "peak_pressure_pa": 11476086.9578,
+        "peak_rise_pa": 1476086.957796,
+        "sampled_dpdt_pa_s": 4656325.569557,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 2.0,
+        "peak_pressure_pa": 11476086.9578,
+        "peak_rise_pa": 1476086.957796,
+        "sampled_dpdt_pa_s": 2394398.313877,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 4.0,
+        "peak_pressure_pa": 11476086.9578,
+        "peak_rise_pa": 1476086.957796,
+        "sampled_dpdt_pa_s": 1345094.473521,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 6.0,
+        "peak_pressure_pa": 11476086.9578,
+        "peak_rise_pa": 1476086.957796,
+        "sampled_dpdt_pa_s": 931747.6541482,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 8.0,
+        "peak_pressure_pa": 11476086.9578,
+        "peak_rise_pa": 1476086.957796,
+        "sampled_dpdt_pa_s": 712247.5313968,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 12.0,
+        "peak_pressure_pa": 10974738.37866,
+        "peak_rise_pa": 974738.378663,
+        "sampled_dpdt_pa_s": 292587.9895006,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 16.0,
+        "peak_pressure_pa": 10610780.37423,
+        "peak_rise_pa": 610780.374227,
+        "sampled_dpdt_pa_s": 167076.364577,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 24.0,
+        "peak_pressure_pa": 10332124.28472,
+        "peak_rise_pa": 332124.2847187,
+        "sampled_dpdt_pa_s": 79097.24425834,
+        "time_step_s": 0.2036641554417
+      },
+      {
+        "closure_time_s": 32.0,
+        "peak_pressure_pa": 10228928.91355,
+        "peak_rise_pa": 228928.9135489,
+        "sampled_dpdt_pa_s": 55969.06407697,
+        "time_step_s": 0.2036641554417
+      }
+    ],
+    "velocity_m_s": 1.414710605261
+  },
+  "valve": {
+    "equal_percentage_fraction_half_stroke": 0.1,
+    "gas_choked": false,
+    "gas_effective_drop": 50.0,
+    "gas_mass_rate": 10.77496047522,
+    "linear_fraction_half_stroke": 0.5,
+    "liquid_choked": true,
+    "liquid_effective_drop": 25.0,
+    "liquid_rate": 10.0,
+    "required_coefficient": 2.0
+  }
+}
+</script>
+</main></body></html>
