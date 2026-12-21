@@ -173,6 +173,6 @@ def test_invalid_inputs_cannot_define_physical_bracket(overrides, synthetic_mate
 @pytest.mark.parametrize("strength", [float("nan"), float("inf")])
 def test_nonfinite_strength_rejected(strength):
     """Nonfinite component pressures cannot define a collapse root."""
-    mat = PipeMaterial(name="synthetic", SMYS=strength, SMTS=strength)
     with pytest.raises(ValueError):
+        mat = PipeMaterial(name="synthetic", SMYS=strength, SMTS=strength)
         dnv_collapse_pressure(D=1.0, t=0.05, mat=mat)

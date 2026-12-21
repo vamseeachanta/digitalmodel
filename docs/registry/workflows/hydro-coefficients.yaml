@@ -1,0 +1,10 @@
+order: 110
+id: hydro-coefficients
+basename: hydro_coefficients
+title: Frequency-dependent added-mass and damping coefficient interpolation
+input: examples/workflows/hydro-coefficients/input.yml
+outputs:
+  - examples/workflows/hydro-coefficients/results/input.yml
+  - examples/workflows/hydro-coefficients/results/input_hydro_coefficients.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[hydro-coefficients]
+runtime: offline

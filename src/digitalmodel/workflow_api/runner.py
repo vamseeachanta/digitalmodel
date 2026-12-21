@@ -49,21 +49,14 @@ from assetutilities.workflow_api.envelope import (
     utc_now_iso,
 )
 
+from digitalmodel.workflow_registry import load_registry, registry_path
+
 PACKAGE_NAME = "digitalmodel"
 
 
 def _repo_root() -> Path:
     # runner.py -> workflow_api -> digitalmodel -> src -> <repo root>
     return Path(__file__).resolve().parents[3]
-
-
-def registry_path() -> Path:
-    return _repo_root() / "docs" / "registry" / "workflows.yaml"
-
-
-def load_registry() -> dict:
-    with open(registry_path()) as fh:
-        return yaml.safe_load(fh)
 
 
 def resolve_registry_row(workflow_id: str) -> dict:

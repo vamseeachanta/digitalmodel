@@ -272,9 +272,12 @@ class TestDesignCPSystem:
 
         Review Appendix A2: 8000 m2 bare, mean 100 / initial 200 / final
         130 mA/m2, 25 yr, 200 kg anodes L = 2.0 m (r_eq = 0.1076 m),
-        rho = 0.30: N_mass 487, N_initial 506 (R_a 0.0790 ohm, I_a 3.16 A),
-        B401 §7.9, Table 10-7, N_final 475 (L_f = 1.8 m, R_f 0.114118 ohm);
-        governing 'initial'.
+        rho = 0.30: N_mass 487, N_initial 506 (R_a 0.0790 ohm, I_a 3.16 A).
+        Final, DNV-RP-B401 (2010) 7.9.4 (recomputed by hand for this change):
+        L_f = 0.9 x 2.0 = 1.8 m, r_f = sqrt(20 / (pi 1.8 2750)) = 0.035862 m,
+        R_f = 0.30 / (2 pi 1.8) (ln(7.2 / 0.035862) - 1) = 0.114118 ohm,
+        I_f = 0.25 / 0.114118 = 2.1907 A, N_final = ceil(1040 / 2.1907) = 475
+        (443 under the earlier full-length rule); governing 'initial'.
         """
         from digitalmodel.cathodic_protection._kernels import equivalent_radius_from_mass
 

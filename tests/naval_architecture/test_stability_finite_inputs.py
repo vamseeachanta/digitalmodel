@@ -115,6 +115,7 @@ def _workflow_config(tmp_path):
     return {
         "basename": "vessel_stability_screening",
         "vessel_stability_screening": {
+            "vessel": {"downflooding_angle_deg": 40.0},
             "hydrostatics": {
                 "table": [
                     {"draft_m": 1.0, "displacement_t": 2.0, "km_m": 5.0},

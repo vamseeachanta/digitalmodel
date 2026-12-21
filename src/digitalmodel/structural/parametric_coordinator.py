@@ -20,6 +20,8 @@ from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
 
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 from digitalmodel.structural.analysis.wall_thickness import DesignCode
 from digitalmodel.structural.analysis.wall_thickness_parametric import (
     ParametricSweep,
@@ -41,11 +43,11 @@ logger = logging.getLogger(__name__)
 # OrcaFlex availability
 # ---------------------------------------------------------------------------
 
-try:
-    import OrcFxAPI  # noqa: F401
-    ORCAFLEX_AVAILABLE: bool = True
-except ImportError:
-    ORCAFLEX_AVAILABLE = False
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
+ORCAFLEX_AVAILABLE = OrcFxAPI is not None
 
 
 # ---------------------------------------------------------------------------

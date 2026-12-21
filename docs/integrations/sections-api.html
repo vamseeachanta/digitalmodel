@@ -9,14 +9,16 @@
 <main>
   <h1>Section properties API</h1>
   <p><code>digitalmodel.sections.compute_section_properties(section_type, dimensions)</code>
-  returns the existing <code>SectionProperties</code> dataclass. Five selectors dispatch
-  to the existing wrappers; direct wrapper calls and serialization keys remain supported.</p>
+  returns the existing <code>SectionProperties</code> dataclass. Seven selectors dispatch
+  to the matching wrappers; direct wrapper calls and serialization keys remain supported.</p>
 
   <h2>Revision history</h2>
   <table>
     <tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr>
     <tr><td>1</td><td>2026-11-13</td><td>Add dispatch and correct modulus meanings for pipeline use.</td></tr>
     <tr><td>2</td><td>2026-11-13</td><td>Require integer point counts, normalize oversized-number errors and cite the modulus definitions.</td></tr>
+    <tr><td>3</td><td>2026-12-18</td><td>Add the catalogue lookup, tee sections and custom polygons.</td></tr>
+    <tr><td>4</td><td>2026-12-18</td><td>Accept Pint quantities.</td></tr>
   </table>
   <p>Table 1. API guide revision history.</p>
 
@@ -24,8 +26,8 @@
   <p><code>dimensions</code> is a mapping copied before dispatch. Lengths are finite plain
   numbers in mm; <code>mesh_size</code> is target element area in mm². Point counts
   <code>n</code>/<code>n_r</code> must be integers, excluding booleans. Defaults and
-  optional string <code>label</code> match the direct wrappers. Unit-bearing values
-  are rejected without conversion.</p>
+  optional string <code>label</code> match the direct wrappers. Pint quantities are
+  converted to mm (<code>mesh_size</code> to mm²); other unit-bearing values are rejected.</p>
   <table>
     <tr><th>Selector</th><th>Required dimensions (mm)</th><th>Optional point count</th></tr>
     <tr><td>i_section</td><td>d, b, t_f, t_w, r</td><td>n_r</td></tr>
@@ -33,6 +35,8 @@
     <tr><td>rhs</td><td>d, b, t, r_out</td><td>n_r</td></tr>
     <tr><td>angle</td><td>d, b, t, r_r, r_t</td><td>n_r</td></tr>
     <tr><td>channel</td><td>d, b, t_f, t_w, r</td><td>n_r</td></tr>
+    <tr><td>tee</td><td>d, b, t_f, t_w, r (flange at the top)</td><td>n_r</td></tr>
+    <tr><td>custom</td><td>points: (x, y) pairs around the boundary; optional holes: a list of such boundaries</td><td>none</td></tr>
   </table>
   <p>Table 2. Exact, case-sensitive selectors and wrapper parameter names.</p>
   <pre><code>import json
@@ -44,6 +48,18 @@ payload = json.dumps(properties.to_dict())</code></pre>
   meshing. Oversized integers that cannot be checked for finiteness also raise
   <code>TypeError</code> identifying the parameter. Physical geometry constraints and
   analysis errors remain with sectionproperties.</p>
+
+  <h2>Catalogue sections</h2>
+  <pre><code>from digitalmodel.section_catalog import compute_catalog_section
+properties = compute_catalog_section("W14x90", catalog_path="data/aisc_shapes.yaml")</code></pre>
+  <p>The function reads one row of inch dimensions (<code>d</code>, <code>bf</code>,
+  <code>tf</code>, <code>tw</code>, <code>k_des</code>), converts it to mm and calls the
+  <code>i_section</code> selector with fillet radius <code>k_des - tf</code>.
+  <code>mesh_size</code> is already in mm². The result is computed from the geometry; it is
+  not the property value tabulated in the catalogue. The catalogue file is not part of the
+  installed package, so the path is always given. It is read again on every call. An unknown
+  designation raises <code>KeyError</code>; a missing or impossible dimension raises
+  <code>ValueError</code> before any meshing.</p>
 
   <h2>Outputs and independent check</h2>
   <p><code>area</code> is in mm²; <code>ixx</code>, <code>iyy</code> and <code>j</code>
@@ -65,8 +81,7 @@ payload = json.dumps(properties.to_dict())</code></pre>
   is not a public dispatch selector. This allowance is not a design acceptance limit.</p>
 
   <h2>Remaining scope</h2>
-  <p>Pint conversion, tee/custom polygon dispatch and a production AISC catalog bridge
-  remain later work under issue 1695. The corrected Z/S values and populated
+  <p>Pint conversion remains later work under issue 1695. The corrected Z/S values and populated
   <code>sy</code> change numerical output; consumers relying on the earlier labels
   require review. The API computes properties without structural capacity checks.</p>
 </main>

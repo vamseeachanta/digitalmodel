@@ -10,7 +10,8 @@ from digitalmodel.process_piping import _basis
 
 
 def test_every_record_resolves():
-    for key in ("pressure", "hydro", "bolting", "hydraulics", "velocity", "erosion"):
+    for key in ("pressure", "hydro", "bolting", "hydraulics", "velocity", "erosion",
+                "b31_1", "b31_4", "b31_8"):
         assert _basis.citations(key)[0].source_sibling == "generic"
 
 

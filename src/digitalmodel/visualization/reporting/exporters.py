@@ -13,6 +13,20 @@ from digitalmodel._output_paths import validate_output_paths
 from .models import StandardReport, ParametricStudy
 
 
+def _result_value_text(value, threshold, digits: int = 4) -> str:
+    """Result value for a reader (#5438): NaN reads "not evaluated"; a value
+    beyond its threshold keeps the digits that stop it reading as the threshold."""
+    from digitalmodel.reporting.display import format_ratio, format_value, is_missing
+
+    if is_missing(value):
+        return format_value(value)
+    if isinstance(value, float):
+        if threshold is not None:
+            return format_ratio(value, digits, limit=float(threshold))
+        return f"{value:.{digits}f}"
+    return str(value)
+
+
 def export_to_json(
     report: StandardReport,
     filepath: Path,
@@ -104,12 +118,16 @@ def export_to_csv(
                 if isinstance(result.value, (list, dict)):
                     value_str = json.dumps(result.value)
 
+                # A missing value or verdict reads "not evaluated", never an
+                # empty cell or "nan" (#5438).
+                if isinstance(value_str, float) and value_str != value_str:
+                    value_str = "not evaluated"
                 writer.writerow([
                     result.metric_name,
                     value_str,
                     result.unit or "",
                     result.description or "",
-                    result.passed if result.passed is not None else "",
+                    result.passed if result.passed is not None else "not evaluated",
                     result.threshold if result.threshold is not None else ""
                 ])
             writer.writerow([])
@@ -555,14 +573,15 @@ def _generate_html_template(
         for result in report.results:
             # Format value
             if isinstance(result.value, float):
-                value_str = f"{result.value:.4f}"
+                value_str = _result_value_text(result.value, result.threshold)
             elif isinstance(result.value, (list, dict)):
                 value_str = "(complex)"
             else:
                 value_str = str(result.value)
 
             # Pass/fail indicator
-            status_html = ""
+            # No verdict reads "not evaluated", never "-" (#5438).
+            status_html = "not evaluated"
             if result.passed is not None:
                 if result.passed:
                     status_html = '<span class="pass">✓ PASS</span>'
@@ -578,7 +597,7 @@ def _generate_html_template(
                         <td>{value_str}</td>
                         <td>{result.unit or '-'}</td>
                         <td>{result.description or '-'}</td>
-                        <td>{status_html or '-'}</td>
+                        <td>{status_html}</td>
                     </tr>
 """
         html += """
@@ -760,7 +779,10 @@ def export_parametric_study_html(
         html += "<tr>\n"
         for key in table.keys():
             value = table[key][i]
-            if isinstance(value, float):
+            if value is None or (isinstance(value, float) and value != value):
+                # A report without this metric reads "not evaluated" (#5438).
+                html += "<td>not evaluated</td>\n"
+            elif isinstance(value, float):
                 html += f"<td>{value:.4f}</td>\n"
             else:
                 html += f"<td>{value}</td>\n"

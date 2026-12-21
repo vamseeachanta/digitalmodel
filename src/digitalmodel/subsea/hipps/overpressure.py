@@ -39,7 +39,10 @@ seconds, ``dpdt`` in MPa/s).  No unit conversion is performed.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
+
+from digitalmodel.common.limits import within_limit
 
 
 @dataclass(frozen=True)
@@ -101,21 +104,20 @@ def overpressure_envelope(
     Raises
     ------
     ValueError
-        On non-positive ``p_design``, negative ``dpdt``, or any negative time.
+        For nonfinite inputs, nonpositive design pressure or negative pressure, rate or time.
     """
-    if p_design <= 0.0:
-        raise ValueError(f"p_design must be > 0, got {p_design!r}")
-    if dpdt < 0.0:
-        raise ValueError(f"dpdt must be >= 0, got {dpdt!r}")
-    for name, val in (("t_close", t_close), ("t_detect", t_detect), ("t_logic", t_logic)):
-        if val < 0.0:
-            raise ValueError(f"{name} must be >= 0, got {val!r}")
+    if not math.isfinite(p_design) or p_design <= 0.0:
+        raise ValueError("p_design must be finite and > 0")
+    for name, val in (("p_initial", p_initial), ("dpdt", dpdt), ("t_close", t_close),
+                      ("t_detect", t_detect), ("t_logic", t_logic)):
+        if not math.isfinite(val) or val < 0.0:
+            raise ValueError(f"{name} must be finite and >= 0")
 
     t_response = t_detect + t_logic + t_close          # eq. (1)
     p_at_close = p_initial + dpdt * t_response          # eq. (2)
     margin = p_design - p_at_close                      # eq. (4)
     utilisation = p_at_close / p_design                 # eq. (5)
-    passed = p_at_close <= p_design                     # eq. (3)
+    passed = within_limit(p_at_close, p_design)                     # eq. (3)
 
     return OverpressureResult(
         t_response=t_response,

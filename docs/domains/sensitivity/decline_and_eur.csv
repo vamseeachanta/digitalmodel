@@ -1,0 +1,201 @@
+case,input,input_base,input_change_pct,input_value,metric,baseline,result,result_change_pct,response,baseline_state,state
+exponential,monthly_oil_rate_bopd[0],1000,-10,900,Recovery (bbl),973671.970766,1227128.44295,26.0309919355,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[0],1000,-4,960,Recovery (bbl),973671.970766,1059961.76469,8.86230645583,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[0],1000,-3,970,Recovery (bbl),973671.970766,1037265.48795,6.53130819133,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[0],1000,-2,980,Recovery (bbl),973671.970766,1015768.70625,4.32350285824,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[0],1000,-1,990,Recovery (bbl),973671.970766,995387.616911,2.23028358596,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[0],1000,1,1010,Recovery (bbl),973671.970766,951950.701992,-2.23086105242,nonlinear,limit after 98 months,limit after 95 months
+exponential,monthly_oil_rate_bopd[0],1000,2,1020,Recovery (bbl),973671.970766,932575.809236,-4.22073991692,nonlinear,limit after 98 months,limit after 93 months
+exponential,monthly_oil_rate_bopd[0],1000,3,1030,Recovery (bbl),973671.970766,914213.879054,-6.1065834796,nonlinear,limit after 98 months,limit after 91 months
+exponential,monthly_oil_rate_bopd[0],1000,4,1040,Recovery (bbl),973671.970766,895569.222992,-8.02146411927,nonlinear,limit after 98 months,limit after 88 months
+exponential,monthly_oil_rate_bopd[0],1000,10,1100,Recovery (bbl),973671.970766,807943.286515,-17.0209977515,nonlinear,limit after 98 months,limit after 77 months
+exponential,monthly_oil_rate_bopd[1],965,-10,868.5,Recovery (bbl),973671.970766,1137392.33526,16.8147352912,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[1],965,-4,926.4,Recovery (bbl),973671.970766,1032512.54595,6.04316206549,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[1],965,-3,936.05,Recovery (bbl),973671.970766,1017519.59537,4.50332616323,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[1],965,-2,945.7,Recovery (bbl),973671.970766,1003132.54286,3.02571841266,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[1],965,-1,955.35,Recovery (bbl),973671.970766,989318.164442,1.60692657754,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[1],965,1,974.65,Recovery (bbl),973671.970766,958668.663582,-1.54089956725,nonlinear,limit after 98 months,limit after 96 months
+exponential,monthly_oil_rate_bopd[1],965,2,984.3,Recovery (bbl),973671.970766,944261.623953,-3.02056007532,nonlinear,limit after 98 months,limit after 94 months
+exponential,monthly_oil_rate_bopd[1],965,3,993.95,Recovery (bbl),973671.970766,931634.116711,-4.31745550014,nonlinear,limit after 98 months,limit after 93 months
+exponential,monthly_oil_rate_bopd[1],965,4,1003.6,Recovery (bbl),973671.970766,918307.080032,-5.68619539197,nonlinear,limit after 98 months,limit after 91 months
+exponential,monthly_oil_rate_bopd[1],965,10,1061.5,Recovery (bbl),973671.970766,852376.901971,-12.4574879875,nonlinear,limit after 98 months,limit after 83 months
+exponential,monthly_oil_rate_bopd[2],942,-10,847.8,Recovery (bbl),973671.970766,1063520.63589,9.22781674084,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[2],942,-4,904.32,Recovery (bbl),973671.970766,1007904.10805,3.51577721355,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[2],942,-3,913.74,Recovery (bbl),973671.970766,999586.255021,2.66150048817,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[2],942,-2,923.16,Recovery (bbl),973671.970766,991510.370388,1.83207488323,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[2],942,-1,932.58,Recovery (bbl),973671.970766,982454.41182,0.901991771145,nonlinear,limit after 98 months,limit after 99 months
+exponential,monthly_oil_rate_bopd[2],942,1,951.42,Recovery (bbl),973671.970766,965149.745209,-0.875266600348,nonlinear,limit after 98 months,limit after 97 months
+exponential,monthly_oil_rate_bopd[2],942,2,960.84,Recovery (bbl),973671.970766,956875.191147,-1.72509634906,nonlinear,limit after 98 months,limit after 96 months
+exponential,monthly_oil_rate_bopd[2],942,3,970.26,Recovery (bbl),973671.970766,948836.466082,-2.55070551789,nonlinear,limit after 98 months,limit after 95 months
+exponential,monthly_oil_rate_bopd[2],942,4,979.68,Recovery (bbl),973671.970766,941022.377142,-3.35324365951,nonlinear,limit after 98 months,limit after 94 months
+exponential,monthly_oil_rate_bopd[2],942,10,1036.2,Recovery (bbl),973671.970766,898298.986687,-7.74110648575,nonlinear,limit after 98 months,limit after 88 months
+exponential,monthly_oil_rate_bopd[3],912,-10,820.8,Recovery (bbl),973671.970766,994369.839656,2.12575379708,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[3],912,-4,875.52,Recovery (bbl),973671.970766,982961.334334,0.954054737769,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[3],912,-3,884.64,Recovery (bbl),973671.970766,979974.857811,0.647331671652,nonlinear,limit after 98 months,limit after 99 months
+exponential,monthly_oil_rate_bopd[3],912,-2,893.76,Recovery (bbl),973671.970766,978244.051598,0.469570961211,nonlinear,limit after 98 months,limit after 99 months
+exponential,monthly_oil_rate_bopd[3],912,-1,902.88,Recovery (bbl),973671.970766,976544.974632,0.295068971119,nonlinear,limit after 98 months,limit after 99 months
+exponential,monthly_oil_rate_bopd[3],912,1,921.12,Recovery (bbl),973671.970766,972047.038168,-0.166887067404,nonlinear,limit after 98 months,limit after 98 months
+exponential,monthly_oil_rate_bopd[3],912,2,930.24,Recovery (bbl),973671.970766,969235.615546,-0.455631398836,nonlinear,limit after 98 months,limit after 97 months
+exponential,monthly_oil_rate_bopd[3],912,3,939.36,Recovery (bbl),973671.970766,967680.928902,-0.615303926182,nonlinear,limit after 98 months,limit after 97 months
+exponential,monthly_oil_rate_bopd[3],912,4,948.48,Recovery (bbl),973671.970766,966153.598243,-0.772166884624,nonlinear,limit after 98 months,limit after 97 months
+exponential,monthly_oil_rate_bopd[3],912,10,1003.2,Recovery (bbl),973671.970766,955179.808447,-1.89921892327,nonlinear,limit after 98 months,limit after 95 months
+exponential,monthly_oil_rate_bopd[4],884,-10,795.6,Recovery (bbl),973671.970766,928627.450639,-4.6262521136,nonlinear,limit after 98 months,limit after 94 months
+exponential,monthly_oil_rate_bopd[4],884,-4,848.64,Recovery (bbl),973671.970766,955253.480625,-1.89165249635,nonlinear,limit after 98 months,limit after 96 months
+exponential,monthly_oil_rate_bopd[4],884,-3,857.48,Recovery (bbl),973671.970766,960479.666653,-1.35490231922,nonlinear,limit after 98 months,limit after 97 months
+exponential,monthly_oil_rate_bopd[4],884,-2,866.32,Recovery (bbl),973671.970766,964476.883816,-0.944372152705,nonlinear,limit after 98 months,limit after 97 months
+exponential,monthly_oil_rate_bopd[4],884,-1,875.16,Recovery (bbl),973671.970766,969686.168635,-0.409357797119,nonlinear,limit after 98 months,limit after 98 months
+exponential,monthly_oil_rate_bopd[4],884,1,892.84,Recovery (bbl),973671.970766,978865.04078,0.533349030227,nonlinear,limit after 98 months,limit after 99 months
+exponential,monthly_oil_rate_bopd[4],884,2,901.68,Recovery (bbl),973671.970766,982840.153087,0.941608939756,nonlinear,limit after 98 months,limit after 99 months
+exponential,monthly_oil_rate_bopd[4],884,3,910.52,Recovery (bbl),973671.970766,986802.341775,1.34854154204,nonlinear,limit after 98 months,limit after 99 months
+exponential,monthly_oil_rate_bopd[4],884,4,919.36,Recovery (bbl),973671.970766,991982.775461,1.88059277093,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[4],884,10,972.4,Recovery (bbl),973671.970766,1015517.98111,4.29775238438,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[5],859,-10,773.1,Recovery (bbl),973671.970766,867565.970137,-10.8975100254,nonlinear,limit after 98 months,limit after 86 months
+exponential,monthly_oil_rate_bopd[5],859,-4,824.64,Recovery (bbl),973671.970766,929529.026982,-4.53365662255,nonlinear,limit after 98 months,limit after 93 months
+exponential,monthly_oil_rate_bopd[5],859,-3,833.23,Recovery (bbl),973671.970766,940065.181027,-3.45155152329,nonlinear,limit after 98 months,limit after 94 months
+exponential,monthly_oil_rate_bopd[5],859,-2,841.82,Recovery (bbl),973671.970766,951950.647418,-2.23086665739,nonlinear,limit after 98 months,limit after 96 months
+exponential,monthly_oil_rate_bopd[5],859,-1,850.41,Recovery (bbl),973671.970766,962746.283492,-1.12211171755,nonlinear,limit after 98 months,limit after 97 months
+exponential,monthly_oil_rate_bopd[5],859,1,867.59,Recovery (bbl),973671.970766,984730.437199,1.13574866736,nonlinear,limit after 98 months,limit after 99 months
+exponential,monthly_oil_rate_bopd[5],859,2,876.18,Recovery (bbl),973671.970766,995924.470277,2.28542057066,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[5],859,3,884.77,Recovery (bbl),973671.970766,1005985.55905,3.31873456889,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[5],859,4,893.36,Recovery (bbl),973671.970766,1016128.65583,4.36047111769,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[5],859,10,944.9,Recovery (bbl),973671.970766,1078749.02438,10.7918330575,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[6],833,-10,749.7,Recovery (bbl),973671.970766,817347.981619,-16.0550980043,nonlinear,limit after 98 months,limit after 80 months
+exponential,monthly_oil_rate_bopd[6],833,-4,799.68,Recovery (bbl),973671.970766,905732.028415,-6.97770341463,nonlinear,limit after 98 months,limit after 90 months
+exponential,monthly_oil_rate_bopd[6],833,-3,808.01,Recovery (bbl),973671.970766,922108.517469,-5.29577258519,nonlinear,limit after 98 months,limit after 92 months
+exponential,monthly_oil_rate_bopd[6],833,-2,816.34,Recovery (bbl),973671.970766,938878.425307,-3.57343607537,nonlinear,limit after 98 months,limit after 94 months
+exponential,monthly_oil_rate_bopd[6],833,-1,824.67,Recovery (bbl),973671.970766,956059.94711,-1.80882516745,nonlinear,limit after 98 months,limit after 96 months
+exponential,monthly_oil_rate_bopd[6],833,1,841.33,Recovery (bbl),973671.970766,991734.141331,1.85505705276,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[6],833,2,849.66,Recovery (bbl),973671.970766,1007733.41575,3.49824643225,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[6],833,3,857.99,Recovery (bbl),973671.970766,1024050.14931,5.17404013423,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[6],833,4,866.32,Recovery (bbl),973671.970766,1040691.30883,6.88315367781,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[6],833,10,916.3,Recovery (bbl),973671.970766,1147757.95771,17.8793261149,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[7],806,-10,725.4,Recovery (bbl),973671.970766,772763.712487,-20.6340805026,nonlinear,limit after 98 months,limit after 75 months
+exponential,monthly_oil_rate_bopd[7],806,-4,773.76,Recovery (bbl),973671.970766,883733.448035,-9.23704547644,nonlinear,limit after 98 months,limit after 88 months
+exponential,monthly_oil_rate_bopd[7],806,-3,781.82,Recovery (bbl),973671.970766,904374.878869,-7.11708809311,nonlinear,limit after 98 months,limit after 90 months
+exponential,monthly_oil_rate_bopd[7],806,-2,789.88,Recovery (bbl),973671.970766,927018.562312,-4.79149137027,nonlinear,limit after 98 months,limit after 93 months
+exponential,monthly_oil_rate_bopd[7],806,-1,797.94,Recovery (bbl),973671.970766,949286.026927,-2.50453382359,nonlinear,limit after 98 months,limit after 95 months
+exponential,monthly_oil_rate_bopd[7],806,1,814.06,Recovery (bbl),973671.970766,997778.827203,2.47587043278,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[7],806,2,822.12,Recovery (bbl),973671.970766,1020211.07362,4.77975172838,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[7],806,3,830.18,Recovery (bbl),973671.970766,1043368.30277,7.15809164689,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[7],806,4,838.24,Recovery (bbl),973671.970766,1067277.54228,9.61366603218,nonlinear,limit after 98 months,month cap
+exponential,monthly_oil_rate_bopd[7],806,10,886.6,Recovery (bbl),973671.970766,1228166.59841,26.1376146468,nonlinear,limit after 98 months,month cap
+exponential,economic_limit_bopd,40,-10,36,Recovery (bbl),973671.970766,976045.487448,0.243769642447,nonlinear,limit after 98 months,month cap
+exponential,economic_limit_bopd,40,-4,38.4,Recovery (bbl),973671.970766,974876.797766,0.123740544703,nonlinear,limit after 98 months,limit after 99 months
+exponential,economic_limit_bopd,40,-3,38.8,Recovery (bbl),973671.970766,974876.797766,0.123740544703,nonlinear,limit after 98 months,limit after 99 months
+exponential,economic_limit_bopd,40,-2,39.2,Recovery (bbl),973671.970766,974876.797766,0.123740544703,nonlinear,limit after 98 months,limit after 99 months
+exponential,economic_limit_bopd,40,-1,39.6,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+exponential,economic_limit_bopd,40,1,40.4,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+exponential,economic_limit_bopd,40,2,40.8,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+exponential,economic_limit_bopd,40,3,41.2,Recovery (bbl),973671.970766,972429.889037,-0.127566754156,nonlinear,limit after 98 months,limit after 97 months
+exponential,economic_limit_bopd,40,4,41.6,Recovery (bbl),973671.970766,972429.889037,-0.127566754156,nonlinear,limit after 98 months,limit after 97 months
+exponential,economic_limit_bopd,40,10,44,Recovery (bbl),973671.970766,969829.317924,-0.39465579351,nonlinear,limit after 98 months,limit after 95 months
+exponential,max_forecast_months,100,-10,90,Recovery (bbl),973671.970766,962590.789912,-1.13808152918,nonlinear,limit after 98 months,month cap
+exponential,max_forecast_months,100,-4,96,Recovery (bbl),973671.970766,971149.400617,-0.259078028854,nonlinear,limit after 98 months,month cap
+exponential,max_forecast_months,100,-3,97,Recovery (bbl),973671.970766,972429.889037,-0.127566754156,nonlinear,limit after 98 months,month cap
+exponential,max_forecast_months,100,-2,98,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,month cap
+exponential,max_forecast_months,100,-1,99,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+exponential,max_forecast_months,100,1,101,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+exponential,max_forecast_months,100,2,102,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+exponential,max_forecast_months,100,3,103,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+exponential,max_forecast_months,100,4,104,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+exponential,max_forecast_months,100,10,110,Recovery (bbl),973671.970766,973671.970766,0,nonlinear,limit after 98 months,limit after 98 months
+harmonic,monthly_oil_rate_bopd[0],1000,-10,900,Recovery (bbl),1394558.06053,1573809.71341,12.8536529208,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,-4,960,Recovery (bbl),1394558.06053,1454654.11529,4.30932612035,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,-3,970,Recovery (bbl),1394558.06053,1438449.13624,3.1473107469,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,-2,980,Recovery (bbl),1394558.06053,1423071.97776,2.04465615603,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,-1,990,Recovery (bbl),1394558.06053,1408460.31887,0.996893477516,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,1,1010,Recovery (bbl),1394558.06053,1381314.5569,-0.949655951935,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,2,1020,Recovery (bbl),1394558.06053,1368683.95915,-1.85536207535,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,3,1030,Recovery (bbl),1394558.06053,1356624.65274,-2.72010243704,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,4,1040,Recovery (bbl),1394558.06053,1345098.77296,-3.54659221174,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[0],1000,10,1100,Recovery (bbl),1394558.06053,1285402.69083,-7.82723737252,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,-10,868.5,Recovery (bbl),1394558.06053,1516708.14947,8.75905366739,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,-4,926.4,Recovery (bbl),1394558.06053,1436857.99687,3.03321443133,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,-3,936.05,Recovery (bbl),1394558.06053,1425588.50978,2.22510988452,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,-2,945.7,Recovery (bbl),1394558.06053,1414801.77123,1.45162193536,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,-1,955.35,Recovery (bbl),1394558.06053,1404467.53279,0.710581548908,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,1,974.65,Recovery (bbl),1394558.06053,1385047.87589,-0.681949709264,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,2,984.3,Recovery (bbl),1394558.06053,1375913.52828,-1.33694915816,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,3,993.95,Recovery (bbl),1394558.06053,1367133.39485,-1.96654886275,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,4,1003.6,Recovery (bbl),1394558.06053,1358687.50379,-2.57218094778,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[1],965,10,1061.5,Recovery (bbl),1394558.06053,1314084.87871,-5.77051498195,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,-10,847.8,Recovery (bbl),1394558.06053,1463487.16484,4.94272029696,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,-4,904.32,Recovery (bbl),1394558.06053,1419137.32955,1.76251313712,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,-3,913.74,Recovery (bbl),1394558.06053,1412663.70587,1.29830703017,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,-2,923.16,Recovery (bbl),1394558.06053,1406416.72018,0.850352522889,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,-1,932.58,Recovery (bbl),1394558.06053,1400385.03403,0.417836565143,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,1,951.42,Recovery (bbl),1394558.06053,1388925.90259,-0.403866866566,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,2,960.84,Recovery (bbl),1394558.06053,1383479.29715,-0.794428262905,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,3,970.26,Recovery (bbl),1394558.06053,1378209.56483,-1.17230656477,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,4,979.68,Recovery (bbl),1394558.06053,1373108.56428,-1.53808556685,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[2],942,10,1036.2,Recovery (bbl),1394558.06053,1345648.12554,-3.50719961896,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,-10,820.8,Recovery (bbl),1394558.06053,1409666.91191,1.0834150126,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,-4,875.52,Recovery (bbl),1394558.06053,1400061.51111,0.394637608746,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,-3,884.64,Recovery (bbl),1394558.06053,1398624.02997,0.291559710367,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,-2,893.76,Recovery (bbl),1394558.06053,1397228.63952,0.191500021886,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,-1,902.88,Recovery (bbl),1394558.06053,1395873.80373,0.0943483992465,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,1,921.12,Recovery (bbl),1394558.06053,1393280.01734,-0.0916450322937,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,2,930.24,Recovery (bbl),1394558.06053,1392038.34707,-0.180681861353,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,3,939.36,Recovery (bbl),1394558.06053,1390831.78422,-0.267201230974,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,4,948.48,Recovery (bbl),1394558.06053,1389659.12143,-0.351289718996,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[3],912,10,1003.2,Recovery (bbl),1394558.06053,1383273.96602,-0.809152004913,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,-10,795.6,Recovery (bbl),1394558.06053,1359221.52953,-2.5338874013,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,-4,848.64,Recovery (bbl),1394558.06053,1381015.28731,-0.971115767553,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,-3,857.48,Recovery (bbl),1394558.06053,1384471.05679,-0.723311852508,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,-2,866.32,Recovery (bbl),1394558.06053,1387879.40993,-0.478908034583,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,-1,875.16,Recovery (bbl),1394558.06053,1391241.40288,-0.237828580944,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,1,892.84,Recovery (bbl),1394558.06053,1397830.37765,0.234649041214,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,2,901.68,Recovery (bbl),1394558.06053,1401059.32001,0.466187796022,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,3,910.52,Recovery (bbl),1394558.06053,1404245.82546,0.694683513632,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,4,919.36,Recovery (bbl),1394558.06053,1407390.80488,0.920201511382,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[4],884,10,972.4,Recovery (bbl),1394558.06053,1425436.48438,2.21420855308,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,-10,773.1,Recovery (bbl),1394558.06053,1309422.78184,-6.10482138374,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,-4,824.64,Recovery (bbl),1394558.06053,1361023.49438,-2.40467335833,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,-3,833.23,Recovery (bbl),1394558.06053,1369470.29511,-1.79897604352,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,-2,841.82,Recovery (bbl),1394558.06053,1377874.66306,-1.19632146861,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,-1,850.41,Recovery (bbl),1394558.06053,1386237.09055,-0.596674330715,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,1,867.59,Recovery (bbl),1394558.06053,1402838.04678,0.593735498204,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,2,876.18,Recovery (bbl),1394558.06053,1411077.5142,1.18456550076,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,3,884.77,Recovery (bbl),1394558.06053,1419276.91904,1.77252272345,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,4,893.36,Recovery (bbl),1394558.06053,1427436.7091,2.35763927716,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[5],859,10,944.9,Recovery (bbl),1394558.06053,1475587.60682,5.81041037924,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,-10,749.7,Recovery (bbl),1394558.06053,1262804.56747,-9.44768789352,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,-4,799.68,Recovery (bbl),1394558.06053,1341153.40816,-3.82950368892,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,-3,808.01,Recovery (bbl),1394558.06053,1354412.5208,-2.87872845637,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,-2,816.34,Recovery (bbl),1394558.06053,1367732.18889,-1.9236109556,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,-1,824.67,Recovery (bbl),1394558.06053,1381113.62527,-0.964064217884,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,1,841.33,Recovery (bbl),1394558.06053,1408066.74367,0.968671260537,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,2,849.66,Recovery (bbl),1394558.06053,1421640.94274,1.94204049127,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,3,857.99,Recovery (bbl),1394558.06053,1435281.94545,2.92020003179,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,4,866.32,Recovery (bbl),1394558.06053,1448991.05992,3.90324368202,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[6],833,10,916.3,Recovery (bbl),1394558.06053,1532752.09082,9.90952146061,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,-10,725.4,Recovery (bbl),1394558.06053,1216409.86108,-12.7745272494,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,-4,773.76,Recovery (bbl),1394558.06053,1320179.32435,-5.33349871044,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,-3,781.82,Recovery (bbl),1394558.06053,1338356.02402,-4.03009656584,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,-2,789.88,Recovery (bbl),1394558.06053,1356805.58401,-2.70712834297,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,-1,797.94,Recovery (bbl),1394558.06053,1375536.60468,-1.36397733343,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,1,814.06,Recovery (bbl),1394558.06053,1413879.32197,1.38547558499,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,2,822.12,Recovery (bbl),1394558.06053,1433510.17872,2.79315141413,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,3,830.18,Recovery (bbl),1394558.06053,1453460.86478,4.22376134213,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,4,838.24,Recovery (bbl),1394558.06053,1473742.08546,5.67807301657,nonlinear,month cap,month cap
+harmonic,monthly_oil_rate_bopd[7],806,10,886.6,Recovery (bbl),1394558.06053,1603037.29928,14.9494843319,nonlinear,month cap,month cap
+harmonic,economic_limit_bopd,40,-10,36,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,-4,38.4,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,-3,38.8,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,-2,39.2,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,-1,39.6,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,1,40.4,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,2,40.8,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,3,41.2,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,4,41.6,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,economic_limit_bopd,40,10,44,Recovery (bbl),1394558.06053,1394558.06053,0,linear,month cap,month cap
+harmonic,max_forecast_months,100,-10,90,Recovery (bbl),1394558.06053,1326592.80153,-4.87360554741,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,-4,96,Recovery (bbl),1394558.06053,1367987.4904,-1.90530397287,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,-3,97,Recovery (bbl),1394558.06053,1374704.38359,-1.42365366457,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,-2,98,Recovery (bbl),1394558.06053,1381371.28666,-0.945588014189,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,-1,99,Recovery (bbl),1394558.06053,1387988.93818,-0.471054058637,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,1,101,Recovery (bbl),1394558.06053,1401079.36026,0.46762482838,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,2,102,Recovery (bbl),1394558.06053,1407553.52865,0.931869994614,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,3,103,Recovery (bbl),1394558.06053,1413981.24206,1.3927839998,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,4,104,Recovery (bbl),1394558.06053,1420363.16242,1.85041430841,nonlinear,month cap,month cap
+harmonic,max_forecast_months,100,10,110,Recovery (bbl),1394558.06053,1457728.37656,4.52977311033,nonlinear,month cap,month cap

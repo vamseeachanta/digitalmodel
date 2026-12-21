@@ -38,8 +38,19 @@ class MooringRenderer(BaseRenderer):
             return base_html
             
         tensions = report.static_results.per_line_tensions
-        headers = ["Line ID", "Pretension [kN]"]
-        rows = [[_escape(str(k)), f"{v:.1f}"] for k, v in tensions.items()]
+        if any(isinstance(v, dict) for v in tensions.values()):
+            # The model aggregator gives both end tensions of each line.
+            headers = ["Line ID", "End A [kN]", "End B [kN]"]
+            rows = []
+            for name, value in tensions.items():
+                ends = value if isinstance(value, dict) else {"End A": value}
+                rows.append([_escape(str(name))] + [
+                    "-" if ends.get(end) is None else f"{ends[end]:.1f}"
+                    for end in ("End A", "End B")
+                ])
+        else:
+            headers = ["Line ID", "Pretension [kN]"]
+            rows = [[_escape(str(k)), f"{v:.1f}"] for k, v in tensions.items()]
         
         per_line_html = f"""
         <h3 id="static-per-line-tensions">Per-Line Tension Table</h3>

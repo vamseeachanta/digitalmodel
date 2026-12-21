@@ -77,3 +77,50 @@ def record_values(line, previous_count):
     if first != previous_count + 1 or last < first or len(values) != last-first+1:
         raise ValueError("Deck-6 card indices must be contiguous and match value count")
     return values
+
+
+_FDR_HEADER = re.compile(r"FDR\d+", re.I)
+
+
+def read_frequency_grid_file(path, structure: int = 1) -> tuple[list[float], list[float]]:
+    """Return one structure's Deck 6 grid (rad/s, degrees) from an AQWA .DAT file.
+
+    Only ``FDRn`` blocks are read; each runs to its ``END`` record. A last
+    data card that carries ``END`` in columns 2-4 is kept as data. Deck 6
+    records follow AQWA Reference Manual 2025 R1, sections 10.3 and 10.4.
+
+    Raises:
+        ValueError: The file has no FDR block, the requested structure is
+            absent, a card is malformed, or the structure declares no
+            frequencies or no directions (for example FILE/CSTR/CPDB cards,
+            whose external database is not followed here).
+    """
+    from pathlib import Path
+
+    lines: list[str] = []
+    inside = False
+    for raw in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        stripped = raw.strip()
+        header = stripped.split()[0] if stripped else ""
+        if _FDR_HEADER.fullmatch(header):
+            inside = True
+            lines.append(header)
+            continue
+        if not inside:
+            continue
+        if raw[1:4].upper() == "END" or stripped.upper() == "END":
+            inside = False
+            card = raw[6:10].strip()
+            if card:
+                lines.append(raw[:1] + "   " + raw[4:])
+            continue
+        lines.append(raw)
+    if not lines:
+        raise ValueError(f"No Deck 6 FDR block in {Path(path).name}")
+    frequencies, directions = parse_frequency_records(lines, structure=structure)
+    if not frequencies or not directions:
+        raise ValueError(
+            f"Deck 6 structure {structure} in {Path(path).name} declares no "
+            "frequency or no direction cards; external FILE/CSTR/CPDB data "
+            "are not read")
+    return frequencies, directions

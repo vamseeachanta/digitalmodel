@@ -43,7 +43,7 @@ class TestMeshConvergenceStudy:
         assert study.converged_at is None
 
     def test_single_level_not_converged(self):
-        study = MeshConvergenceStudy()
+        study = MeshConvergenceStudy(tolerance=0.01)
         study.run([1], _seq_evaluator([1.0]))
         assert not study.converged
 
@@ -54,12 +54,12 @@ class TestMeshConvergenceStudy:
         assert study.levels[1].error_vs_reference == pytest.approx(0.05)
 
     def test_non_monotone_detected(self):
-        study = MeshConvergenceStudy()
+        study = MeshConvergenceStudy(tolerance=0.01)
         study.run([1, 2, 3], _seq_evaluator([1.0, 1.1, 1.5]))
         assert not study.is_monotone()
 
     def test_labels_and_records(self):
-        study = MeshConvergenceStudy(reference=1.0)
+        study = MeshConvergenceStudy(tolerance=0.01, reference=1.0)
         study.run(
             [(2, 1), (4, 2)], _seq_evaluator([0.8, 0.95]),
             label=lambda l: f"{l[0]}x{l[1]}",
@@ -71,7 +71,7 @@ class TestMeshConvergenceStudy:
         assert recs[1]["n_elements"] == 2
 
     def test_summary_table(self):
-        study = MeshConvergenceStudy(reference=1.0)
+        study = MeshConvergenceStudy(tolerance=0.01, reference=1.0)
         study.run([1, 2], _seq_evaluator([0.8, 0.95]))
         table = study.summary_table("tip deflection")
         assert table.splitlines()[0].startswith("| level | nodes | elements | tip deflection")
@@ -83,9 +83,9 @@ class TestMeshConvergenceStudy:
             MeshConvergenceStudy(tolerance=0)
 
     def test_zero_value_does_not_divide_by_zero(self):
-        study = MeshConvergenceStudy()
+        study = MeshConvergenceStudy(tolerance=0.01)
         study.run([1, 2], _seq_evaluator([1.0, 0.0]))
-        assert study.levels[1].rel_change == pytest.approx(1.0)
+        assert study.levels[1].rel_change is None
 
 
 class TestRichardson:
@@ -103,3 +103,40 @@ class TestRichardson:
             richardson_extrapolation(1, 2, refinement_ratio=1.0)
         with pytest.raises(ValueError):
             richardson_extrapolation(1, 2, order=0)
+
+
+class TestCallerToleranceAndZeroValue:
+    """#4646: no default tolerance, and no fallback denominator for a zero value.
+
+    The tolerances are test inputs with no engineering meaning.
+    """
+
+    @pytest.mark.parametrize("kwargs", [{}, {"reference": 1.0}])
+    def test_tolerance_is_required(self, kwargs):
+        with pytest.raises(TypeError, match="tolerance"):
+            MeshConvergenceStudy(**kwargs)
+
+    def test_explicit_none_tolerance_is_rejected(self):
+        with pytest.raises(TypeError):
+            MeshConvergenceStudy(tolerance=None)
+
+    def test_zero_step_gives_no_converged_verdict(self):
+        # The old fallback gave |0 - 1| / 1.0 = 1.0, inside this wide tolerance.
+        study = MeshConvergenceStudy(tolerance=2.0)
+        study.run([1, 2], _seq_evaluator([1.0, 0.0]))
+        assert study.converged is False
+        assert study.converged_at is None
+
+    def test_two_zero_values_are_undefined(self):
+        study = MeshConvergenceStudy(tolerance=0.01)
+        study.run([1, 2], _seq_evaluator([0.0, 0.0]))
+        assert study.levels[1].rel_change is None
+        assert study.converged is False
+        assert study.to_records()[1]["rel_change"] is None
+
+    def test_zero_previous_value_stays_relative(self):
+        # |2 - 0| / |2| = 1: only a zero current value is undefined.
+        study = MeshConvergenceStudy(tolerance=0.01)
+        study.run([1, 2], _seq_evaluator([0.0, 2.0]))
+        assert study.levels[1].rel_change == 1.0
+        assert study.converged is False

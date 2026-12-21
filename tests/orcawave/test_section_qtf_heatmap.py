@@ -90,6 +90,7 @@ class TestQTFNoPlotly:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("requires_plotly")
 class TestQTFWithData:
 
     def test_returns_html_string(self, mock_diff_with_qtf, config):

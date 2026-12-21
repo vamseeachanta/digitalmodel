@@ -170,3 +170,43 @@ def test_invalid_pm_inputs(hs, tp, low, high, n):
 def test_calm_pm_has_zero_energy():
     band = pm_spectrum(0, 6, omega_min=0.1, omega_max=5, n_points=100)
     assert band.variance_m2 == 0
+
+
+SHIP_4979 = Ship(100, 20, 80, 6, 1000, 10)
+EVIDENCE_4979 = ReflectionEvidence(2, 0.1, "measured", True)
+WAVES_4979 = RegularWaves([2 * math.pi * 10, 2 * math.pi * 10 / 9], [1, 2])
+
+
+def _rows(speed):
+    return stawave1_equivalent_regular_table(
+        SHIP_4979, OperatingPoint(speed, 0), WAVES_4979, EVIDENCE_4979
+    )
+
+
+# ---- #4979 PS-23: one operating point per spectral mean ----
+
+
+def test_rows_carry_their_operating_point():
+    assert {(r.speed_m_s, r.heading_deg) for r in _rows(5)} == {(5, 0)}
+
+
+def test_rows_from_one_point_integrate():
+    # Same hand case as test_spectra: m0 = 0.25 over [1, 3], K = 50000 N/m^2,
+    # mean R = 2 x 0.25 x 50000 = 25000 N.
+    assert integrate_regular_table(
+        _rows(5), [1, 2, 3], [0, 0.25, 0], omega_min=1, omega_max=3
+    ) == pytest.approx(25000)
+
+
+def test_rows_from_two_speeds_are_refused():
+    mixed = [_rows(5)[0], _rows(6)[1]]
+    with pytest.raises(ValueError, match="one speed and heading"):
+        integrate_regular_table(
+            mixed, [1, 2, 3], [0, 0.25, 0], omega_min=1, omega_max=3
+        )
+
+
+def test_rows_without_operating_point_are_refused():
+    rows = [replace(row, speed_m_s=None) for row in _rows(5)]
+    with pytest.raises(ValueError, match="speed and heading"):
+        integrate_regular_table(rows, [1, 2, 3], [0, 0.25, 0], omega_min=1, omega_max=3)

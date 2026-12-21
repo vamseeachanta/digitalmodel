@@ -102,36 +102,31 @@ class TestNetAnodeMass:
 # ---------------------------------------------------------------------------
 
 class TestGrossAnodeMass:
-    """m_gross = m_net / u."""
+    """Handling mass equals net alloy mass plus insert mass."""
 
-    def test_gross_mass_equals_net_over_u(self):
-        """gross = net / u by definition."""
+    def test_gross_mass_equals_net_plus_insert(self):
         m_net_val = 1000.0
-        u = 0.8
-        result = gross_anode_mass(m_net=m_net_val, u=u)
-        assert result == pytest.approx(m_net_val / u, rel=1e-9)
+        result = gross_anode_mass(m_net=m_net_val, m_insert=12.0)
+        assert result == pytest.approx(1012.0, rel=1e-9)
 
     def test_gross_exceeds_net(self):
-        """Gross mass must always exceed net mass (u < 1)."""
+        """A positive insert mass makes handling mass greater than alloy mass."""
         m_net_val = 500.0
-        u = 0.75
-        assert gross_anode_mass(m_net=m_net_val, u=u) > m_net_val
+        assert gross_anode_mass(m_net=m_net_val, m_insert=12.0) > m_net_val
 
-    def test_gross_mass_u_equals_one_returns_net(self):
-        """When u=1.0, gross mass equals net mass."""
+    def test_gross_mass_zero_insert_returns_net(self):
         m_net_val = 300.0
-        result = gross_anode_mass(m_net=m_net_val, u=1.0)
+        result = gross_anode_mass(m_net=m_net_val, m_insert=0.0)
         assert result == pytest.approx(m_net_val, rel=1e-9)
 
     def test_gross_mass_zero_net_raises(self):
         """m_net = 0 is non-physical; raise ValueError."""
         with pytest.raises(ValueError, match="m_net"):
-            gross_anode_mass(m_net=0.0, u=0.8)
+            gross_anode_mass(m_net=0.0, m_insert=12.0)
 
-    def test_gross_mass_zero_u_raises(self):
-        """u = 0 causes division by zero; raise ValueError."""
-        with pytest.raises(ValueError, match="u"):
-            gross_anode_mass(m_net=100.0, u=0.0)
+    def test_gross_mass_negative_insert_raises(self):
+        with pytest.raises(ValueError, match="m_insert"):
+            gross_anode_mass(m_net=100.0, m_insert=-1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -139,102 +134,89 @@ class TestGrossAnodeMass:
 # ---------------------------------------------------------------------------
 
 class TestAnodeCount:
-    """N = ceil(m_gross / m_anode)."""
+    """N = ceil(required net alloy mass / net alloy mass per anode)."""
 
     def test_anode_count_exact_division(self):
-        """When m_gross is exact multiple of m_anode, count is exact."""
-        result = anode_count(m_gross=1000.0, m_anode=200.0)
+        """When m_net is an exact multiple of m_anode, count is exact."""
+        result = anode_count(m_net=1000.0, m_anode=200.0)
         assert result == 5
 
     def test_anode_count_rounds_up(self):
         """Fractional anode count rounds up (ceiling division)."""
-        result = anode_count(m_gross=201.0, m_anode=200.0)
+        result = anode_count(m_net=201.0, m_anode=200.0)
         assert result == 2
 
     def test_anode_count_minimum_one(self):
         """Even tiny mass requirement yields at least 1 anode."""
-        result = anode_count(m_gross=0.001, m_anode=200.0)
+        result = anode_count(m_net=0.001, m_anode=200.0)
         assert result == 1
 
     def test_anode_count_large_platform(self):
         """Large platform with many anodes."""
-        result = anode_count(m_gross=10000.0, m_anode=200.0)
+        result = anode_count(m_net=10000.0, m_anode=200.0)
         assert result == 50
 
     def test_anode_count_returns_integer(self):
         """Return type must be int."""
-        result = anode_count(m_gross=600.0, m_anode=200.0)
+        result = anode_count(m_net=600.0, m_anode=200.0)
         assert isinstance(result, int)
 
-    def test_anode_count_zero_gross_raises(self):
-        """m_gross = 0 is non-physical; raise ValueError."""
-        with pytest.raises(ValueError, match="m_gross"):
-            anode_count(m_gross=0.0, m_anode=200.0)
+    def test_anode_count_zero_net_raises(self):
+        with pytest.raises(ValueError, match="m_net"):
+            anode_count(m_net=0.0, m_anode=200.0)
 
     def test_anode_count_zero_anode_mass_raises(self):
         """m_anode = 0 causes division by zero; raise ValueError."""
         with pytest.raises(ValueError, match="m_anode"):
-            anode_count(m_gross=1000.0, m_anode=0.0)
+            anode_count(m_net=1000.0, m_anode=0.0)
 
 
 # ---------------------------------------------------------------------------
-# anode_resistance_flush (slender flush-mounted / stand-off)
+# anode_resistance_flush (long and short flush-mounted)
 # ---------------------------------------------------------------------------
 
 class TestAnodeResistanceFlush:
-    """DNV-RP-B401 Dwight formula: R_a = (rho/(2*pi*L)) * (ln(2L/r) - 1).
-
-    Note: the task spec quotes ln(2L/r) - 1 for the flush/stand-off formula.
-    The B401-2021 implementation uses ln(4L/r) - 1.  This new function
-    implements the simpler ln(2L/r) - 1 variant explicitly requested.
-    """
+    """DNV-RP-B401 Table 10-7 resistance for flush-mounted anodes."""
 
     def test_flush_resistance_known_values(self):
-        """Hand-calculated check: rho=0.3, L=1.0, r=0.05."""
-        rho = 0.3
-        L = 1.0
-        r = 0.05
-        expected = (rho / (2.0 * math.pi * L)) * (math.log(2.0 * L / r) - 1.0)
-        result = anode_resistance_flush(rho=rho, L=L, r=r)
-        assert result == pytest.approx(expected, rel=1e-9)
+        """A long flush anode uses the sum of its length and width."""
+        result = anode_resistance_flush(rho=0.3, L=1.0, width_m=0.10, thickness_m=0.05)
+        assert result == pytest.approx(0.3 / (1.0 + 0.10), rel=1e-9)
 
     def test_flush_resistance_positive(self):
         """Resistance must always be positive for valid geometry."""
-        result = anode_resistance_flush(rho=0.3, L=2.0, r=0.05)
+        result = anode_resistance_flush(rho=0.3, L=2.0, width_m=0.10, thickness_m=0.05)
         assert result > 0.0
 
     def test_flush_resistance_increases_with_resistivity(self):
         """Higher seawater resistivity increases anode resistance."""
-        r_low = anode_resistance_flush(rho=0.25, L=1.0, r=0.05)
-        r_high = anode_resistance_flush(rho=0.35, L=1.0, r=0.05)
+        r_low = anode_resistance_flush(rho=0.25, L=1.0, width_m=0.10, thickness_m=0.05)
+        r_high = anode_resistance_flush(rho=0.35, L=1.0, width_m=0.10, thickness_m=0.05)
         assert r_high > r_low
 
     def test_flush_resistance_decreases_with_length(self):
         """Longer anode has lower resistance (more current path area)."""
-        r_short = anode_resistance_flush(rho=0.3, L=1.0, r=0.05)
-        r_long = anode_resistance_flush(rho=0.3, L=2.0, r=0.05)
+        r_short = anode_resistance_flush(rho=0.3, L=1.0, width_m=0.10, thickness_m=0.05)
+        r_long = anode_resistance_flush(rho=0.3, L=2.0, width_m=0.10, thickness_m=0.05)
         assert r_long < r_short
 
     def test_flush_resistance_zero_rho_raises(self):
         """rho = 0 is non-physical; raise ValueError."""
         with pytest.raises(ValueError, match="rho"):
-            anode_resistance_flush(rho=0.0, L=1.0, r=0.05)
+            anode_resistance_flush(rho=0.0, L=1.0, width_m=0.10, thickness_m=0.05)
 
     def test_flush_resistance_zero_length_raises(self):
         """L = 0 causes division by zero; raise ValueError."""
         with pytest.raises(ValueError, match="L"):
-            anode_resistance_flush(rho=0.3, L=0.0, r=0.05)
+            anode_resistance_flush(rho=0.3, L=0.0, width_m=0.10, thickness_m=0.05)
 
-    def test_flush_resistance_zero_radius_raises(self):
-        """r = 0 causes ln(0) = -inf; raise ValueError."""
-        with pytest.raises(ValueError, match="r"):
-            anode_resistance_flush(rho=0.3, L=1.0, r=0.0)
+    def test_flush_resistance_zero_width_raises(self):
+        with pytest.raises(ValueError, match="width_m"):
+            anode_resistance_flush(rho=0.3, L=1.0, width_m=0, thickness_m=0.05)
 
-    def test_flush_resistance_stubby_geometry_raises(self):
-        """2L/r <= e geometry is invalid for Dwight formula; raise ValueError."""
-        # 2L/r = 2*0.05/0.10 = 1.0 < e — invalid
-        with pytest.raises(ValueError, match="geometry"):
-            anode_resistance_flush(rho=0.3, L=0.05, r=0.10)
+    def test_flush_resistance_short_geometry_requires_area(self):
+        with pytest.raises(ValueError, match="exposed_area_m2"):
+            anode_resistance_flush(rho=0.3, L=0.05, width_m=0.10, thickness_m=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -367,9 +349,8 @@ class TestSacrificialAnodeWorkflowIntegration:
 
     Reference scenario (hand-calculated):
       I_c = 15 A,  T = 25 yr,  u = 0.8,  epsilon = 780 Ah/kg (zinc)
-      m_net = 15 * 25 * 8760 / (0.8 * 780) = 5244.230... kg
-      m_gross = m_net / 0.8 = 6555.288... kg
-      N = ceil(6555.288 / 300) = ceil(21.851) = 22 anodes
+      m_net = 15 * 25 * 8760 / (0.8 * 780) = 5264.423 kg
+      N = ceil(5264.423 / 300) = 18 anodes
 
       Bracelet anode: rho=0.30, A=0.25 m2
       R_a = 0.315 * 0.30 / sqrt(0.25) = 0.315 * 0.30 / 0.5 = 0.189 Ω
@@ -384,7 +365,7 @@ class TestSacrificialAnodeWorkflowIntegration:
     T = 25.0         # years
     u = 0.8
     epsilon = 780.0  # Ah/kg (zinc)
-    m_anode = 300.0  # kg per anode
+    m_anode = 300.0  # kg net alloy per anode
 
     rho = 0.30       # ohm·m seawater resistivity
     A_bracelet = 0.25  # m2 exposed area
@@ -398,16 +379,13 @@ class TestSacrificialAnodeWorkflowIntegration:
         assert m_net == pytest.approx(expected, rel=1e-6)
 
     def test_integration_gross_mass(self):
-        m_net = net_anode_mass(I_c=self.I_c, T=self.T, u=self.u, epsilon=self.epsilon)
-        m_gross = gross_anode_mass(m_net=m_net, u=self.u)
-        assert m_gross == pytest.approx(m_net / self.u, rel=1e-6)
+        """For a specified 12 kg insert, handling mass is 312 kg per bracelet."""
+        assert gross_anode_mass(m_net=self.m_anode, m_insert=12.0) == 312.0
 
     def test_integration_anode_count(self):
         m_net = net_anode_mass(I_c=self.I_c, T=self.T, u=self.u, epsilon=self.epsilon)
-        m_gross = gross_anode_mass(m_net=m_net, u=self.u)
-        N = anode_count(m_gross=m_gross, m_anode=self.m_anode)
-        # m_gross / 300 = 21.85... → ceil = 22
-        assert N == 22
+        N = anode_count(m_net=m_net, m_anode=self.m_anode)
+        assert N == 18
 
     def test_integration_bracelet_resistance(self):
         R_a = anode_resistance_bracelet(rho=self.rho, A=self.A_bracelet)
@@ -423,8 +401,7 @@ class TestSacrificialAnodeWorkflowIntegration:
     def test_integration_total_output_sufficient(self):
         """Total anode current output must exceed or meet protective current demand."""
         m_net = net_anode_mass(I_c=self.I_c, T=self.T, u=self.u, epsilon=self.epsilon)
-        m_gross = gross_anode_mass(m_net=m_net, u=self.u)
-        N = anode_count(m_gross=m_gross, m_anode=self.m_anode)
+        N = anode_count(m_net=m_net, m_anode=self.m_anode)
         R_a = anode_resistance_bracelet(rho=self.rho, A=self.A_bracelet)
         I_a = anode_current_output(E_c=self.E_c, E_a=self.E_a, R_a=R_a)
         total_output = N * I_a

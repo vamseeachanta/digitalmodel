@@ -4,10 +4,12 @@ All inputs are neutral illustrative values. Expected values are hand formulas
 or closed-form identities written in the test, not calls to the module.
 """
 
-from math import inf, isclose, nan, sqrt
+from dataclasses import FrozenInstanceError
+from math import inf, isclose, nan, pi, sqrt
 
 import pytest
 
+from digitalmodel.drilling_riser import heave_response as response
 from digitalmodel.drilling_riser.heave_response import (
     BuoyancyStretchInput,
     PeriodInput,
@@ -24,6 +26,8 @@ from digitalmodel.drilling_riser.heave_response import (
     waterplane_stiffness,
     wave_heave,
 )
+
+from digitalmodel.solvers.openfoam.validation import wave_tank
 
 REL = 1e-12
 
@@ -163,3 +167,55 @@ def test_stroke_budget_rejects_negative_allowance():
 def test_stretch_rejects_invalid_inputs(data):
     with pytest.raises(ValueError):
         buoyancy_stretch(data)
+
+
+@pytest.mark.parametrize("stroke_m,factor", [
+    (-1.0, 1.5), (True, 1.5), (float("nan"), 1.5),
+    (2.0, 0.0), (2.0, -1.0), (2.0, True), (2.0, float("inf")),
+    (1e300, 1e100),
+])
+def test_invalid_whole_stroke_amplification_is_rejected(stroke_m, factor):
+    with pytest.raises(ValueError):
+        response.amplified_stroke(response.StrokeAmplificationInput(stroke_m, factor))
+
+
+def test_wavelength_keeps_unsourced_coefficient_explicit():
+    # Illustrative coefficient, not a standard-derived or site value.
+    assert response.period_squared_wavelength_m(response.WavelengthInput(8.0, 1.5)) == 96.0
+
+
+def test_period_squared_wavelength_agrees_with_deep_water_dispersion():
+    data = response.WavelengthInput(8.0, 9.81 / (2.0 * pi))
+    assert response.period_squared_wavelength_m(data) == pytest.approx(
+        wave_tank.wavelength(8.0, 1000.0), rel=1e-3,
+    )
+
+
+def test_whole_stroke_amplification_includes_static_allowances():
+    budget = stroke_budget(StrokeBudgetInput(
+        0.2, 2.0, 2.0, 16.0 * (0.2 / 0.6) / 2.0, 0.6, 0.8, 0.2,
+    ))
+    hand_downstroke = 16.0 * (0.2 / 0.6) / 2.0 + 2.0 + 0.6 + 0.8 + 0.2
+    result = response.amplified_stroke(
+        response.StrokeAmplificationInput(budget.downstroke_m, 1.5),
+    )
+    assert result == pytest.approx(hand_downstroke * 1.5)
+    assert response.amplified_stroke(response.StrokeAmplificationInput(0.0, 1.5)) == 0.0
+
+
+@pytest.mark.parametrize("period,coefficient", [
+    (0.0, 1.5), (-1.0, 1.5), (nan, 1.5), (inf, 1.5),
+    (True, 1.5), ("8", 1.5), (8.0, 0.0), (8.0, -1.0),
+    (8.0, nan), (8.0, inf), (8.0, True), (8.0, None),
+    (1e300, 1.5), (1e150, 1e100),
+])
+def test_wavelength_rejects_invalid_inputs_and_overflow(period, coefficient):
+    with pytest.raises(ValueError):
+        response.period_squared_wavelength_m(response.WavelengthInput(period, coefficient))
+
+
+def test_conversion_input_records_are_frozen():
+    for data, field in [(response.WavelengthInput(8.0, 1.5), "period_s"),
+                        (response.StrokeAmplificationInput(2.0, 1.5), "stroke_m")]:
+        with pytest.raises(FrozenInstanceError):
+            setattr(data, field, 1.0)

@@ -144,10 +144,10 @@
 <div class="section" id="toc">
   <h2>Table of Contents</h2>
   <ul style="list-style:none;padding:0;column-count:2;font-size:0.9em;">
-    <li><a href="#header">0. Header & Identification</a></li><li><a href="#executive-summary">1. Executive Summary</a></li><li><a href="#hull-mesh">2. Hull Description & Mesh Quality</a></li><li><a href="#input-config">3. Input Configuration</a></li><li><a href="#hydrostatics">4. Hydrostatic Properties & Stability</a></li><li><a href="#natural-periods">5. Natural Period Estimates</a></li><li><a href="#hydro-coefficients">6. Hydrodynamic Coefficients</a></li><li><a href="#load-raos">7. Wave Excitation Forces (Load RAOs)</a></li><li><a href="#displacement-raos">8. Displacement RAOs (Motion Response)</a></li><li><a href="#roll-damping">9. Roll Damping Assessment</a></li><li><a href="#raw-data">10. Raw Data & Overlay Plots</a></li><li><a href="#appendices">11. Appendices</a></li>
+    <li><a href="#header">0. Header & Identification</a></li><li><a href="#executive-summary">1. Executive Summary</a></li><li><a href="#hull-mesh">2. Hull Description & Mesh Quality</a></li><li><a href="#hydrostatics">4. Hydrostatic Properties & Stability</a></li><li><a href="#natural-periods">5. Natural Period Estimates</a></li><li><a href="#hydro-coefficients">6. Hydrodynamic Coefficients</a></li><li><a href="#appendices">11. Appendices</a></li>
   </ul>
 </div>
-<div class="report-header">
+<div class="report-header" id="header">
   <h1>Validation Case 2.2: Cylinder R=1 T=0.5 (base mesh, extended freq)</h1>
   
   <div class="meta">
@@ -1332,7 +1332,7 @@ DetectAndSkipFieldPointsInsideBodies: Yes
 </tbody>
   </table>
 </div>
-<div class="section"><h2>Hydrodynamic Coefficients</h2><p>Pairwise correlation of frequency-dependent added-mass and radiation-damping matrices (6&times;6 DOF). Values near 1.000 indicate identical coefficients.</p>
+<div class="section"><h2 id="hydro-coefficients">Hydrodynamic Coefficients</h2><p>Pairwise correlation of frequency-dependent added-mass and radiation-damping matrices (6&times;6 DOF). Values near 1.000 indicate identical coefficients.</p>
 <h3 style="font-size:0.95em;color:#555;">OrcaWave (.owd)-vs-OrcaWave (spec.yml)</h3>
 <h4 style="margin:0.8em 0 0.3em;">Added Mass Correlation</h4>
 <table class="solver-table" style="width:auto;max-width:600px;">

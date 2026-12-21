@@ -11,13 +11,15 @@
 | Quality role    | Calculations quality manager; provisional coverage of data pipelines |
 | Status          | Draft for maintainer review                                          |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 `ConfigurationManager` loads and recursively overlays YAML mappings, derives a missing pipe diameter, formats plot metadata, prepares analysis inputs, extracts YAML fields into a pandas table, validates selected fields, resets defaults and saves YAML. [src/digitalmodel/data_systems/data_manager/configuration.py:L37-L102] [src/digitalmodel/data_systems/data_manager/configuration.py:L113-L233] [src/digitalmodel/data_systems/data_manager/configuration.py:L235-L376]
 
 The package exports `ConfigurationManager`, `ymlInput`, `customUpdate` and `loadConfiguration`; the latter three delegate to the manager, with `customUpdate` operating on the supplied mapping. `[src/digitalmodel/data_systems/data_manager/__init__.py:L8-L20]` [src/digitalmodel/data_systems/data_manager/configuration.py:L379-L423]
 
-The routing registry assigns beta maturity to the containing data_systems domain; this is a domain designation, not evidence of module validation. [docs/registry/module-routing.yaml:L113-L122]
+The routing registry assigns beta maturity to the containing data_systems domain; this is a domain designation, not evidence of module validation. [docs/registry/module-routing.yaml:L113-L122] [docs/registry/module-routing.yaml:L119-L134] (main 205ab782a)
 
 Scope includes both package Python files; pressure and stress analysis belong to the separate analyzer. Its source consumes the manager and invokes a separate calculator, but its package cannot be imported at the code pin: the initializer references the absent `digitalmodel.analysis` route and raises `ModuleNotFoundError`; issue pending (3). `[src/digitalmodel/data_systems/data_manager/__init__.py:L1-L20]` [src/digitalmodel/data_systems/data_manager/configuration.py:L1-L423] [src/digitalmodel/specialized/api_analysis/apistd2rd.py:L19-L51] `[src/digitalmodel/specialized/api_analysis/__init__.py:L8-L10]`
 

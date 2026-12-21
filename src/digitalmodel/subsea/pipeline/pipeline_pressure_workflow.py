@@ -8,7 +8,7 @@ WRK-355: Pipeline and flexibles module — pressure containment checks.
 Implements:
 - API RP 1111 burst pressure formula (Section 4.3.1)
 - API RP 1111 internal pressure design check
-- API RP 1111 combined loading check (Section 4.3.4)
+- Legacy moment, tension and pressure interaction (deprecated, not an API RP 1111 equation)
 - Config-driven YAML wall thickness sizing workflow
 
 All pressures in MPa; all dimensions in metres (SI throughout).
@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import math
 import os
+import warnings
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     MATERIAL_LIBRARY,
     GAMMA_INC,
@@ -26,6 +28,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     PipeMaterial,
     _E_STEEL,
     _NU_STEEL,
+    _require_net_internal_pressure,
     _validate_sizing_allowances,
     dnv_wall_thickness,
     dnv_pressure_containment_check,
@@ -44,8 +47,18 @@ from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (
 # API RP 1111: internal pressure design factor
 # ---------------------------------------------------------------------------
 
-#: Design factor for burst/internal pressure (API RP 1111 Table 1)
+#: Overall factor on p_b for the design pressure of a pipeline: the burst design
+#: factor 0.90 times 0.80, API RP 1111 (2009) Section 4.3.1. Risers have 0.75 x 0.80 = 0.60.
 DF_BURST: float = 0.72
+
+#: API RP 1111 (2009) Section 4.3.1, Equations (1) to (3). The burst design
+#: factor f_d limits the hydrostatic test pressure p_t <= f_d p_b. The design
+#: pressure is limited to 0.80 p_t and the incidental overpressure to 0.90 p_t.
+PRESSURE_BASIS_FACTORS: dict[str, float] = {
+    "hydrostatic_test": 1.0,
+    "design": 0.80,
+    "incidental": 0.90,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -57,7 +70,7 @@ def api_burst_pressure(
     t: float,
     mat: PipeMaterial,
 ) -> float:
-    """Burst pressure per API RP 1111 Section 4.3.1.
+    """Burst pressure per API RP 1111 (2009) Section 4.3.1, Equations (4) and (5).
 
     Two-range formula based on D/t ratio::
 
@@ -90,41 +103,84 @@ def api_internal_pressure_check(
     D: float,
     t: float,
     mat: PipeMaterial,
-    df_burst: float = DF_BURST,
+    df_burst: float | None = None,
+    pressure_basis: str | None = None,
 ) -> dict[str, object]:
-    """Check net internal pressure against API RP 1111 burst resistance.
+    """Check net internal pressure against API RP 1111 (2009) Section 4.3.1.
 
-    Criterion (API RP 1111 Section 4.3.1)::
+    The limit depends on which pressure is checked (Equations (1) to (3))::
 
-        p_i - p_e <= df_burst * p_b
+        hydrostatic_test:  p_i - p_e <= f_d * p_b
+        design:            p_i - p_e <= 0.80 * f_d * p_b
+        incidental:        p_i - p_e <= 0.90 * f_d * p_b
+
+    The weld joint factor and the temperature derating factor of Equation (1)
+    are taken as 1.0.
 
     Args:
-        p_i:       Internal (design) pressure [MPa].
-        p_e:       External pressure [MPa].
-        D:         Outside diameter [m].
-        t:         Wall thickness [m].
-        mat:       Pipeline material.
-        df_burst:  Design factor for burst. Default 0.72.
+        p_i:             Internal pressure [MPa].
+        p_e:             External pressure [MPa].
+        D:               Outside diameter [m].
+        t:               Wall thickness [m].
+        mat:             Pipeline material.
+        df_burst:        Burst design factor f_d: 0.90 for pipelines and 0.75 for
+                         pipeline risers in the 2009 edition.
+        pressure_basis:  Which pressure ``p_i - p_e`` is: "hydrostatic_test",
+                         "design" or "incidental".
+
+            Give ``df_burst`` and ``pressure_basis`` together. With neither, the
+            check is the design pressure of a pipeline: 0.90 x 0.80 = 0.72.
 
     Returns:
-        Dict with keys: ``pass``, ``utilization``, ``p_b``, ``p_allowable``.
+        Dict with keys: ``pass``, ``utilization``, ``p_b``, ``p_allowable``
+        (for the pressure checked), ``pressure_basis``,
+        ``p_test_allowable``, ``p_design_allowable`` and ``p_incidental_allowable``.
+
+    Raises:
+        ValueError: If only one of ``df_burst`` and ``pressure_basis`` is given,
+            or either is invalid.
     """
+    if (df_burst is None) != (pressure_basis is None):
+        raise ValueError(
+            "df_burst and pressure_basis go together: the burst design factor limits "
+            "the hydrostatic test pressure, and the design pressure is limited to 0.80 of that"
+        )
+    if df_burst is None:
+        pressure_basis = "design"
+        df_burst = DF_BURST / PRESSURE_BASIS_FACTORS[pressure_basis]
+    if pressure_basis not in PRESSURE_BASIS_FACTORS:
+        raise ValueError(
+            f"pressure_basis must be one of {', '.join(PRESSURE_BASIS_FACTORS)}, got {pressure_basis!r}"
+        )
+    if not 0.0 < df_burst <= 1.0:
+        raise ValueError(f"df_burst must be above 0 and at most 1, got {df_burst!r}")
     p_b = api_burst_pressure(D=D, t=t, mat=mat)
-    p_allowable = df_burst * p_b
+    limits = {name: factor * df_burst * p_b for name, factor in PRESSURE_BASIS_FACTORS.items()}
+    p_allowable = limits[pressure_basis]
     p_net = p_i - p_e
     utilization = p_net / p_allowable if p_allowable > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        # A pressure exactly at the limit passes; the tolerance covers rounding only.
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "p_b": p_b,
         "p_allowable": p_allowable,
+        "pressure_basis": pressure_basis,
+        "p_test_allowable": limits["hydrostatic_test"],
+        "p_design_allowable": limits["design"],
+        "p_incidental_allowable": limits["incidental"],
     }
 
 
 # ---------------------------------------------------------------------------
-# API RP 1111: combined loading check
+# Legacy combined loading interaction (not an API RP 1111 equation)
 # ---------------------------------------------------------------------------
+
+#: Limit on the pressure ratio in ``api_combined_loading_check``. It equals the
+#: operational limit of API RP 1111 (2009) Section 4.3.1.2, Equation (8).
+_LEGACY_PRESSURE_LIMIT: float = 0.90
+
 
 def api_combined_loading_check(
     D: float,
@@ -136,18 +192,27 @@ def api_combined_loading_check(
     p_e: float,
     df_moment: float = 0.72,
 ) -> dict[str, object]:
-    """Combined loading utilization per API RP 1111 Section 4.3.4.
+    """Deprecated moment, tension and pressure interaction. Not a code check.
 
-    Interaction equation::
+    API RP 1111 has no equation of this form. Its combined load equation is
+    Section 4.3.1.2, Equation (8) in the 2009 edition, which has pressure and
+    effective tension only. Use ``api_combined_loading_internal_check`` with
+    ``M=0`` for Equation (8), and ``api_combined_loading_external_check`` for
+    bending with net external pressure (Section 4.3.2.2).
+
+    Interaction used here::
 
         U = sqrt( (M_Sd / (df_moment * M_p))^2
                  + (S_Sd / (df_moment * S_p))^2
-                 + |(p_i - p_e) / p_b|^2 )  <= 1
+                 + ((p_i - p_e) / (0.90 * p_b))^2 )  <= 1
 
     Plastic reference quantities::
 
         M_p = SMYS [Pa] * (D^3 - d_i^3) / 6
         S_p = pi/4 * (D^2 - d_i^2) * SMYS [Pa]
+
+    With the default ``df_moment`` the result is never below the Equation (8)
+    utilization for operational loads, because 0.72 is below 0.90.
 
     Args:
         D:          Outside diameter [m].
@@ -161,7 +226,19 @@ def api_combined_loading_check(
 
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``M_p``, ``S_p``.
+
+    Raises:
+        ValueError: If ``p_i`` is below ``p_e``. Net external pressure needs a
+            collapse check, not a comparison with burst pressure.
     """
+    warnings.warn(
+        "api_combined_loading_check is not an API RP 1111 equation and is "
+        "deprecated. Use api_combined_loading_internal_check or "
+        "api_combined_loading_external_check.",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    _require_net_internal_pressure(p_i, p_e)
     d_i = D - 2.0 * t
     smys_pa = mat.SMYS * 1.0e6
 
@@ -175,13 +252,13 @@ def api_combined_loading_check(
         s_ref = df_moment * S_p
         moment_term = (abs(M_Sd) / m_ref) ** 2
         tension_term = (abs(S_Sd) / s_ref) ** 2
-        pressure_term = abs(p_i - p_e) / p_b
+        pressure_term = (p_i - p_e) / (_LEGACY_PRESSURE_LIMIT * p_b)
         utilization = math.sqrt(moment_term + tension_term + pressure_term ** 2)
     else:
         utilization = float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "M_p": M_p,
         "S_p": S_p,
@@ -216,6 +293,10 @@ def _min_wt_for_api_collapse(
 
     Returns:
         Minimum required wall thickness [m], or 0.0 if no external pressure.
+
+    Raises:
+        ValueError: If even the thickest admissible wall fails the check, so
+            no wall in the search bracket meets the demand (#4277 item 5).
     """
     if p_water <= 0.0:
         return 0.0
@@ -227,8 +308,11 @@ def _min_wt_for_api_collapse(
         p_allowable = DF_COLLAPSE * p_c
         return p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
-    if _util(hi) > 1.0:
-        return hi
+    if not _util(hi) <= 1.0:
+        raise ValueError(
+            f"API collapse sizing: no wall below D/2 meets {p_water} MPa; "
+            f"the upper bracket wall {hi:.6f} m fails the forward check"
+        )
 
     for _ in range(max_iter):
         mid = (lo + hi) / 2.0
@@ -309,7 +393,7 @@ class WallThicknessSizingWorkflow:
             if not math.isfinite(p_d) or p_d <= 0:
                 raise ValueError("design_pressure_MPa must be finite and positive")
             hipps_check = {
-                "pass": setpoint <= p_d,
+                "pass": within_limit(setpoint, p_d),
                 "setpoint_MPa": setpoint,
                 "design_pressure_MPa": p_d,
                 "margin_MPa": p_d - setpoint,
@@ -333,7 +417,8 @@ class WallThicknessSizingWorkflow:
 
         dnv_cont = dnv_pressure_containment_check(
             p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=mat,
-            safety_class=safety_class, t_corr=t_corr, t_fab_neg=fab_tol,
+            safety_class=safety_class, p_e=p_water,
+            t_corr=t_corr, t_fab_neg=fab_tol,
         )
         api_collapse_result = api_external_collapse_check(
             depth=depth, D=D, t=t_min, SMYS=mat.SMYS

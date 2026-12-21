@@ -5,7 +5,8 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 
-import yaml
+from ..yaml_utils import load_yaml_document
+from ..yaml_validator import VALID_TOP_LEVEL_SECTIONS
 
 
 class FormatType(str, Enum):
@@ -14,17 +15,6 @@ class FormatType(str, Enum):
     SPEC = "spec"
     MODULAR = "modular"
     SINGLE = "single"
-
-
-# Top-level keys that indicate a single OrcaFlex model file
-_ORCAFLEX_SECTION_KEYS = {
-    'General', 'Environment', 'VesselTypes', 'LineTypes',
-    'Vessels', 'Lines', '6DBuoys', 'Buoys', 'BuoyTypes',
-    'Shapes', 'Constraints', 'Links', 'Winches', 'Supports',
-    'SupportTypes', 'MorisonElementTypes', '3DBuoys', 'Groups',
-    'VariableData', 'TurbineTypes', 'Turbines', 'DragChainTypes',
-    'DragChains', 'FlexJoints', 'SolidFrictionCoefficients',
-}
 
 
 def detect_format(path: Path) -> FormatType:
@@ -61,8 +51,7 @@ def detect_format(path: Path) -> FormatType:
     if not path.is_file():
         raise ValueError(f"Path '{path}' does not exist")
 
-    with open(path) as f:
-        data = yaml.safe_load(f)
+    data = load_yaml_document(path)
 
     if data is None:
         raise ValueError(f"File '{path}' is empty or invalid YAML")
@@ -82,7 +71,7 @@ def detect_format(path: Path) -> FormatType:
         return FormatType.SPEC
 
     # Single: has OrcaFlex section keys
-    if top_keys & _ORCAFLEX_SECTION_KEYS:
+    if top_keys & VALID_TOP_LEVEL_SECTIONS:
         return FormatType.SINGLE
 
     raise ValueError(

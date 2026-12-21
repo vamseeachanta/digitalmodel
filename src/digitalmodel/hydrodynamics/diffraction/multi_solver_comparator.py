@@ -763,6 +763,29 @@ class MultiSolverComparator:
                     ),
                 )
 
+            # D2-03: a pair whose every DOF is a null response carries no
+            # response evidence (e.g. two extractions that both returned
+            # zeros). Agreement between such sets is not established.
+            if pair_comparisons and all(
+                comparison.phase_stats.quality == "NULL_RESPONSE"
+                for comparison in pair_comparisons.values()
+            ):
+                for dof_name, comparison in list(pair_comparisons.items()):
+                    pair_comparisons[dof_name] = replace(
+                        comparison,
+                        magnitude_stats=self._insufficient_data_stats(
+                            comparison.magnitude_stats.errors.shape,
+                        ),
+                        phase_stats=self._insufficient_data_stats(
+                            comparison.phase_stats.errors.shape,
+                        ),
+                        relative_rms_error=None,
+                        refusal_reason=(
+                            "ALL_NULL_RESPONSE: every DOF is a null response "
+                            "for both solvers; agreement is not established"
+                        ),
+                    )
+
             result[key] = pair_comparisons
 
         return result

@@ -155,7 +155,7 @@ def main(pattern: str,
             ))
             if not click.confirm("Process all matching files?"):
                 click.echo("Aborted.")
-                return 1
+                sys.exit(1)
         
         # Run simulations
         results = runner.run(
@@ -193,23 +193,25 @@ def main(pattern: str,
                 f"\n⚠ {results.failed} models failed to process",
                 fg='red'
             ))
-            return 1
-        else:
-            click.echo(click.style(
-                f"\n✓ All {results.successful} models processed successfully",
-                fg='green'
-            ))
-            return 0
-            
+            # click discards a command's return value, so exit explicitly
+            sys.exit(1)
+        if results.successful == 0:
+            click.echo(click.style("\n⚠ No models were processed", fg='red'))
+            sys.exit(1)
+        click.echo(click.style(
+            f"\n✓ All {results.successful} models processed successfully",
+            fg='green'
+        ))
+
     except KeyboardInterrupt:
         click.echo("\n\nProcess interrupted by user")
-        return 130
+        sys.exit(130)
     except Exception as e:
         click.echo(click.style(f"\nError: {e}", fg='red'), err=True)
         if verbose:
             import traceback
             traceback.print_exc()
-        return 1
+        sys.exit(1)
 
 
 def _generate_html_report(results, html_report_path: str, mock: bool, verbose: bool) -> None:

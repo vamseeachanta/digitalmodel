@@ -8,9 +8,9 @@ from pathlib import Path
 
 import requests
 
-WORKDIR = Path('/mnt/local-analysis/ace2-gis-timelapse')
-META = WORKDIR / 'outputs/11511-piping-rock/manifests/11511-piping-rock-aoi-metadata.json'
-OUT = WORKDIR / 'outputs/11511-piping-rock/reports/imagery-access-probe.json'
+WORKDIR = Path(__file__).resolve().parents[1]
+META = WORKDIR / 'outputs/example-site/manifests/example-site-aoi-metadata.json'
+OUT = WORKDIR / 'outputs/example-site/reports/imagery-access-probe.json'
 
 STAC_URL = 'https://planetarycomputer.microsoft.com/api/stac/v1/search'
 COLLECTIONS = {

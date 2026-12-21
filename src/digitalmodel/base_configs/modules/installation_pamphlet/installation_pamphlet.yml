@@ -23,7 +23,7 @@ installation_pamphlet:
     - {item: "Rigid jumper (long 100 m)", kind: jumper, source: jumper, id: JMP-100}
 
   lift_radius_m: 40.0
-  daf: 1.30  # DNV-ST-N001 dynamic amplification for subsea lift through splash zone
+  lift_location: offshore  # lift factor per item, DNVGL-ST-N001 (2016) Table 16-1; or give daf
 
   # RAO basis: "auto" selects from completed_runs (barge -> drillship -> vessel
   # as licensed runs land), or pin to barge|drillship|fpso|vessel explicitly.

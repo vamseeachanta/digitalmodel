@@ -100,8 +100,8 @@ GIBBS_DAMPING_COEFFICIENT = 0.012
 """
 Legacy compatibility constant; unused by the coupled Gibbs solver.
 Viscous damping coefficient for Gibbs frequency-domain solver.
-Empirical value calibrated against field data for parity with
-legacy implementation. Accounts for fluid friction, rod/tubing contact,
+Stated in the legacy implementation as calibrated against field data;
+that field data and calibration are not retained in the repository. Accounts for fluid friction, rod/tubing contact,
 and material hysteresis losses.
 Dimensionless in normalized form.
 """
@@ -133,7 +133,8 @@ STROKE_SCALING_FACTOR = 0.96
 """
 Legacy compatibility constant; unused by the coupled Gibbs solver.
 Stroke position scaling factor for final alignment.
-Empirical "tweak" to achieve <2% stroke error versus measured data.
+Empirical legacy adjustment; the stated <2% stroke error versus measured
+data is not reproducible from data retained in the repository.
 Applied after inverse FFT to synchronize calculated stroke.
 """
 

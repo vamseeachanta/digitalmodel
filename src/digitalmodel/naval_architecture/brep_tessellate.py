@@ -238,6 +238,19 @@ def knot_vector_to_occ(
             f"knot vector of length {len(knots)} cannot describe a degree "
             f"{degree} span"
         )
+    if isinstance(degree, bool) or not isinstance(degree, int) or degree < 1:
+        raise BrepTessellationError(f"degree must be an integer >= 1, got {degree}")
+    if not (math.isfinite(relative_tol) and relative_tol >= 0.0):
+        raise BrepTessellationError(
+            f"relative_tol must be finite and >= 0, got {relative_tol}"
+        )
+    for i, knot in enumerate(knots):
+        if not math.isfinite(knot):
+            raise BrepTessellationError(f"knots[{i}] must be finite, got {knot}")
+        if i and knot < knots[i - 1]:
+            raise BrepTessellationError(
+                f"knots must not decrease: knots[{i}] = {knot} follows {knots[i - 1]}"
+            )
     full = [knots[0], *knots, knots[-1]]
     values: List[float] = []
     mults: List[int] = []

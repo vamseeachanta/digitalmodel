@@ -16,11 +16,10 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import logging
+from typing import Dict, List
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
-from digitalmodel.marine_ops.marine_analysis.catenary.solver import CatenarySolver
-from digitalmodel.marine_ops.marine_analysis.catenary.utils import calculate_catenary_profile
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -75,21 +74,23 @@ def analyze_installation_catenary(
     """
     logger.info(f"Analyzing installation - Top tension: {top_tension} kN")
 
-    # Simplified catenary calculation
-    # Horizontal distance from stinger tip to touchdown
-    horizontal_span = vessel.water_depth * 0.7 + vessel_offset
-
     # Vertical span (water depth minus stinger depth)
     vertical_span = vessel.water_depth - 30.0  # Stinger at ~30m depth
 
-    # Catenary parameter
-    H = top_tension * 1000  # Convert to N
+    # Catenary touching down horizontally: T_top = H + w h, so the horizontal
+    # tension is the top tension less the weight of a pipe length equal to h.
     w = pipe.weight_in_water
+    H = top_tension * 1000 - w * vertical_span  # [N]
+    if not H > 0:
+        raise ValueError(
+            f"top tension {top_tension} kN cannot hold the suspended pipe: "
+            f"it must exceed w h = {w * vertical_span / 1000:.1f} kN"
+        )
     a = H / w  # Catenary parameter
 
-    # Touchdown point
-    s_total = horizontal_span + (w * horizontal_span**2) / (2 * H)
-    touchdown_angle = np.arctan(w * horizontal_span / H)
+    # Stinger tip to touchdown, and the pipe angle at the stinger tip
+    horizontal_span = a * np.arccosh(1 + vertical_span / a) + vessel_offset
+    departure_angle = np.arccos(H / (top_tension * 1000))
 
     # Maximum curvature (at sagbend)
     max_curvature = w / H
@@ -110,7 +111,8 @@ def analyze_installation_catenary(
     results = {
         'top_tension': top_tension,
         'horizontal_span': horizontal_span,
-        'touchdown_angle_deg': np.degrees(touchdown_angle),
+        'horizontal_tension': H / 1000,
+        'departure_angle_deg': np.degrees(departure_angle),
         'min_bend_radius': min_radius,
         'bending_stress_mpa': bending_stress_mpa,
         'allowable_stress_mpa': allowable_stress,
@@ -213,7 +215,7 @@ def main():
     vessel = InstallationVessel()
 
     # Analyze different top tensions
-    tensions = np.linspace(200, 450, 10)  # kN
+    tensions = np.linspace(2000, 4500, 10)  # kN, above w h = 1674.5 kN
 
     results = []
     for tension in tensions:

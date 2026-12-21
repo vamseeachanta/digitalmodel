@@ -17,6 +17,7 @@ from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (SimpleDocTemplate, Paragraph, Spacer, PageBreak,
                                LongTable, TableStyle, KeepTogether)
 
+from digitalmodel.common.limits import display_round
 from digitalmodel.workflows.installation_envelope_pdf import render_pdf
 from digitalmodel.workflows.installation_pdf_appendices import validate_pdf_screening, render_trailing_appendices
 PAGE_WIDTH, PAGE_HEIGHT = A4
@@ -93,11 +94,20 @@ def _intro_summary(story, summary, payload, cases):
     governing = max(_evaluated_cases(cases),
                     key=lambda c: c["max_utilization"], default=None)
     if governing:
-        story.append(_p(f"The largest recorded screening utilization is {governing['max_utilization']:.3f}, against a utilization criterion of 1.000, for {governing.get('governing_check', 'unrecorded criterion')}, at Hs {governing['hs_m']:g} m and Tp {governing['tp_s']:g} s (case {governing['index']}). This conclusion applies only to the checks included in the assumed-criteria screen."))
+        story.append(_p(f"The largest recorded screening utilization is {_util_text(governing['max_utilization'])}, against a utilization criterion of 1.000, for {governing.get('governing_check', 'unrecorded criterion')}, at Hs {governing['hs_m']:g} m and Tp {governing['tp_s']:g} s (case {governing['index']}). This conclusion applies only to the checks included in the assumed-criteria screen."))
     story.append(_p("Passing cells at the upper study edge are censored by the sampled range; they do not locate a physical failure boundary. Intentional sling slack is not rejected solely by a zero crossing. Snap loads, geometric slack and interference remain separate acceptance checks."))
     story.append(_p(_monitoring_statement(payload)))
     for finding in payload.get("_report_config", {}).get("summary_findings", []):
         story.append(_p(finding))
+
+
+def _util_text(util):
+    """Utilization to 0.001; above unity it never reads "1.000" (#5438)."""
+    places = 3
+    shown = display_round(util, places, 1.0)
+    while places < 12 and round(util, places) != shown:
+        places += 1
+    return f"{shown:.{places}f}"
 
 
 def _evaluated_cases(cases):
@@ -343,11 +353,15 @@ def _appendix(story, cases):
     _section(story, "Appendix A. Detailed case results", "Every source case appears below. W = within assumptions, E = exceeds assumptions, N = not evaluated. Classification does not constitute engineering acceptance. Peak tension is the maximum across the recorded source tension channels.")
     labels = {"WITHIN_ASSUMPTIONS": "W", "EXCEEDS_ASSUMPTIONS": "E", "NOT_EVALUATED": "N"}
     rows = []
+    # The register shows the same governing utilization as the summary: for a
+    # check-based case it is the largest evaluated check, not an absent field (#5438).
+    governing = {c["index"]: c for c in _evaluated_cases(cases)}
     for source, case in cases:
+        case = governing.get(case["index"], case)
         util = case.get("max_utilization")
         rows.append([f"CASE-{case['index']:03d}", f"{case['hs_m']:g}", f"{case['tp_s']:g}",
                      f"{source['peak_tension_kN']:.3f}" if source.get("peak_tension_kN") is not None else "Not evaluated",
-                     f"{util:.3f}" if util is not None else "Not evaluated",
+                     _util_text(util) if util is not None else "Not evaluated",
                      case.get("governing_check", "Not recorded"), labels[case["status"]]])
     _table(story, ["Case", "Hs (m)", "Tp (s)", "Peak (kN)", "Max util. (-)", "Governing assumed criterion", "Screen"],
            rows, [63, 43, 43, 65, 65, 180, 48], "Table A1. Complete case register, linked by stable case index to the retained simulation evidence.")

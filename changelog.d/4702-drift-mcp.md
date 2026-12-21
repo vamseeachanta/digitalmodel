@@ -1,0 +1,1 @@
+- Pin the draft Deckhand drift-to-hazard signature and the 30 min hand calculation for a jackup drifting 1,800 m at 1 m/s (#4702).

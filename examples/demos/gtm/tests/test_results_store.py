@@ -1,5 +1,5 @@
 # ABOUTME: Tests for the demo_01 Results Store (SQLite + per-run CSV/manifest, ADR-0003).
-# ABOUTME: Asserts artifacts, the 3 promoted axes, 15-key JSON invariant, and rebuild byte-identity.
+# ABOUTME: Asserts artifacts, the 3 promoted axes, resolved-input JSON invariant, and rebuild byte-identity.
 """Results Store tests.
 
 Run with:
@@ -70,7 +70,7 @@ def test_four_artifacts_exist(baseline_run):
 
 
 # ---------------------------------------------------------------------------
-# Promoted axes present; JSON still 15-key
+# Promoted axes present; JSON carries resolved support
 # ---------------------------------------------------------------------------
 
 def test_promoted_axes_in_csv_and_sqlite(baseline_run):
@@ -88,11 +88,48 @@ def test_promoted_axes_in_csv_and_sqlite(baseline_run):
     assert promoted.issubset(cols)
 
 
-def test_json_results_still_15_key(baseline_run):
-    """The JSON cases[] dicts must stay exactly the 15 frozen keys (no enrichment leak)."""
+def test_resolved_inputs_in_csv_and_sqlite(baseline_run):
+    """Each stored case carries its coefficient, exposed diameter and span status."""
+    with (baseline_run["run_dir"] / "cases.csv").open(encoding="utf-8") as fh:
+        rows = {row["case_id"]: row for row in csv.DictReader(fh)}
+    for case in baseline_run["results"]:
+        row = rows[case["case_id"]]
+        assert float(row["c_n"]) == case["c_n"]
+        assert float(row["od_exposed_m"]) == case["od_exposed_m"]
+        assert row["max_allowable_span_status"] == case["max_allowable_span_status"]
+
+
+def test_tracked_baseline_gives_the_golden_answers(tmp_path):
+    """rebuild-db from the committed text files reproduces the golden cases."""
+    tracked = _GTM_DIR / "results" / "parametric" / "demo_01" / "baseline"
+    shutil.copytree(tracked, tmp_path / "parametric" / "demo_01" / "baseline")
+    conn = sqlite3.connect(rs.rebuild_db(tmp_path))
+    columns = ("f_n_hz", "v_r", "status", "max_allowable_span_m", "m_eff_kg_per_m", "c_n")
+    stored = {row[0]: row[1:] for row in conn.execute(
+        f"SELECT case_id, {', '.join(columns)} FROM cases")}
+    conn.close()
+    golden = json.loads(_GOLDEN_PATH.read_text(encoding="utf-8"))["cases"]
+    assert stored == {case["case_id"]: tuple(case[c] for c in columns) for case in golden}
+
+
+def test_missing_onset_span_survives_write_and_rebuild(baseline_run, tmp_path):
+    """Zero current has no onset span: an empty CSV cell and NULL, not float(None)."""
+    df = baseline_run["df"].head(3).copy().astype({"max_allowable_span_m": object})
+    df["max_allowable_span_m"] = None
+    run_dir = rs.write_run(run_id="still", resolved_config=baseline_run["config"], df=df,
+                           summary_df=baseline_run["summary_df"], base_dir=tmp_path)
+    db = run_dir.parent / "results.db"
+    for path in (db, rs.rebuild_db(tmp_path)):
+        conn = sqlite3.connect(path)
+        assert conn.execute("SELECT max_allowable_span_m FROM cases").fetchall() == [(None,)] * 3
+        conn.close()
+
+
+def test_json_results_resolved_input_contract(baseline_run):
+    """Support, coefficient and exposed OD are required alongside the original inputs."""
     for case in baseline_run["results"]:
         assert set(case.keys()) == set(demo.FROZEN_RESULT_KEYS)
-    assert len(demo.FROZEN_RESULT_KEYS) == 15
+    assert len(demo.FROZEN_RESULT_KEYS) == 21
 
 
 def test_baseline_axis_values_are_module_defaults(baseline_run):
@@ -176,16 +213,14 @@ def test_sample_lookup(baseline_run):
     base_dir = baseline_run["base_dir"]
     conn = sqlite3.connect(base_dir / "parametric" / "demo_01" / "results.db")
     rows = conn.execute(
-        "SELECT status, a_over_d, max_allowable_span_m, span_m FROM cases "
+        "SELECT status, in_line_limit_m, cross_flow_limit_m, max_allowable_span_m FROM cases "
         "WHERE run_id='baseline' AND nominal_size='12in' AND v_current_ms=0.6 "
         "AND e_over_d='1.0' ORDER BY span_m"
     ).fetchall()
     conn.close()
-    # 8 spans (10..80); span_m=10 PASSes, the rest are FAIL_CF; max allowable span is 17.4 m.
-    assert len(rows) == 8
-    assert rows[0] == ("PASS", 0.0, 17.4, 10)
-    assert all(r[2] == 17.4 for r in rows)
-    assert [r[0] for r in rows[1:]] == ["FAIL_CF"] * 7
+    # DNV-RP-F105 (2006) Sec. 2.3.3 and 2.3.4 limits of the 12 inch pipe at 0.6 m/s.
+    assert [r[0] for r in rows] == ["PASS", "FAIL_IL"] + ["FAIL_CF"] * 6
+    assert all(r[1:] == (15.0, 22.52, 15.0) for r in rows)
 
 
 # ---------------------------------------------------------------------------
@@ -244,7 +279,7 @@ def test_rebuild_db_regenerates_index_csv(baseline_run):
     assert int(rebuilt["baseline"]["total_cases"]) == 680
     # Same columns + same baseline values the direct-write path produced.
     assert set(rebuilt["baseline"].keys()) == set(rs._INDEX_COLUMNS)
-    for col in ("total_cases", "n_pass", "n_inline", "n_fail_cf", "n_lockin"):
+    for col in ("total_cases", "n_pass", "n_fail_il", "n_fail_cf"):
         assert rebuilt["baseline"][col] == direct["baseline"][col]
 
 

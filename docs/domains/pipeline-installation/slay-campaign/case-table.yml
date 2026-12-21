@@ -73,7 +73,7 @@ basis:
         loa: 182.2
         beam: 46.2
         draft: 9.5
-        gmt: 2.5
+        # gmt: 2.5  (#4954: not written by the generator)
         cog:
         - 0
         - 0

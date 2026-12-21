@@ -1,17 +1,9 @@
 # bemrosetta
 
-> Part of `digitalmodel.hydrodynamics`
+> `digitalmodel.hydrodynamics.bemrosetta`
 
-## Overview
+BEMRosetta Integration Module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.hydrodynamics.bemrosetta import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/hydrodynamics/bemrosetta](../../../../src/digitalmodel/hydrodynamics/bemrosetta/)
+- [Knowledge pack](../../../../src/digitalmodel/hydrodynamics/bemrosetta/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/hydrodynamics/bemrosetta](../../../../tests/hydrodynamics/bemrosetta/)

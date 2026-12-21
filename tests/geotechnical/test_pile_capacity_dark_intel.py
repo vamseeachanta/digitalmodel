@@ -100,6 +100,7 @@ class TestDarkIntelAxialCapacity:
             pile_diameter_m=PILE_DIAMETER_M,
             pile_length_m=PILE_LENGTH_M,
             layers=self._single_clay_layer(),
+            tip_condition="plugged",
         )
         assert isinstance(result, AxialCapacityResult)
 
@@ -109,6 +110,7 @@ class TestDarkIntelAxialCapacity:
             pile_diameter_m=PILE_DIAMETER_M,
             pile_length_m=PILE_LENGTH_M,
             layers=self._single_clay_layer(),
+            tip_condition="plugged",
         )
         assert result.skin_friction_kn == pytest.approx(EXPECTED_SKIN_FRICTION_KN, abs=0.5), (
             f"skin friction: got {result.skin_friction_kn:.3f} kN, "
@@ -121,6 +123,7 @@ class TestDarkIntelAxialCapacity:
             pile_diameter_m=PILE_DIAMETER_M,
             pile_length_m=PILE_LENGTH_M,
             layers=self._single_clay_layer(),
+            tip_condition="plugged",
         )
         assert result.end_bearing_kn == pytest.approx(EXPECTED_END_BEARING_KN, abs=0.5), (
             f"end bearing: got {result.end_bearing_kn:.3f} kN, "
@@ -133,6 +136,7 @@ class TestDarkIntelAxialCapacity:
             pile_diameter_m=PILE_DIAMETER_M,
             pile_length_m=PILE_LENGTH_M,
             layers=self._single_clay_layer(),
+            tip_condition="plugged",
         )
         assert result.total_capacity_kn == pytest.approx(EXPECTED_TOTAL_KN, abs=1.0), (
             f"total capacity: got {result.total_capacity_kn:.3f} kN, "
@@ -145,6 +149,7 @@ class TestDarkIntelAxialCapacity:
             pile_diameter_m=PILE_DIAMETER_M,
             pile_length_m=PILE_LENGTH_M,
             layers=self._single_clay_layer(),
+            tip_condition="plugged",
         )
         assert result.total_capacity_kn == pytest.approx(
             result.skin_friction_kn + result.end_bearing_kn, abs=1e-6
@@ -155,5 +160,6 @@ class TestDarkIntelAxialCapacity:
             pile_diameter_m=PILE_DIAMETER_M,
             pile_length_m=PILE_LENGTH_M,
             layers=self._single_clay_layer(),
+            tip_condition="plugged",
         )
         assert result.standard == "API RP 2GEO"

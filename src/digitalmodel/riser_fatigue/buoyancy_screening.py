@@ -21,6 +21,7 @@ import numpy as np
 
 from digitalmodel.fatigue.spectral_fatigue import SpectralMoments, narrow_band_damage
 from digitalmodel.parametric.atlas import Atlas
+from digitalmodel.common.limits import within_limit
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -342,7 +343,11 @@ def _constraints(response: CandidateResponse, limits: ConstraintLimits):
             if observed is None:
                 status = "NOT_EVALUATED"
             else:
-                passes = observed <= limit if comparison == "<=" else observed >= limit
+                passes = (
+                    within_limit(observed, limit)
+                    if comparison == "<="
+                    else within_limit(limit, observed)
+                )
                 status = "PASS" if passes else "FAIL"
             checks.append(
                 ConstraintCheck(

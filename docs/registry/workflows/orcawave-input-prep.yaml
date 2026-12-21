@@ -1,0 +1,10 @@
+order: 60
+id: orcawave-input-prep
+basename: diffraction
+title: OrcaWave diffraction input YAML preparation from a canonical spec
+input: examples/workflows/orcawave-input-prep/input.yml
+outputs:
+  - examples/workflows/orcawave-input-prep/results/input.yml
+  - examples/workflows/orcawave-input-prep/results/prepared/RegistryShip.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[orcawave-input-prep]
+runtime: offline

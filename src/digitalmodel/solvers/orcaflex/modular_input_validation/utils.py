@@ -3,6 +3,7 @@ ABOUTME: Utility functions for modular input validation
 ABOUTME: Helper functions for file operations, parameter extraction, and comparisons
 """
 
+import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 import yaml
@@ -102,8 +103,16 @@ def is_within_range(value: float, min_value: Optional[float], max_value: Optiona
         max_value: Maximum acceptable value (None for no maximum)
 
     Returns:
-        True if within range
+        True if within range. NaN is never within range.
+
+    Raises:
+        ValueError: if a bound is NaN, so a missing limit cannot pass every value.
     """
+    for name, bound in (("min_value", min_value), ("max_value", max_value)):
+        if bound is not None and math.isnan(bound):
+            raise ValueError(f"{name} must be a number or None, got NaN")
+    if math.isnan(value):
+        return False
     if min_value is not None and value < min_value:
         return False
     if max_value is not None and value > max_value:
@@ -201,6 +210,9 @@ def sanitize_filename(filename: str) -> str:
 def merge_dicts_deep(base: Dict, override: Dict) -> Dict:
     """
     Deep merge two dictionaries.
+
+    For plain settings: a list is replaced. Model content has its own rules
+    in ``solvers/orcaflex/model_merge.py`` (#4962).
 
     Args:
         base: Base dictionary

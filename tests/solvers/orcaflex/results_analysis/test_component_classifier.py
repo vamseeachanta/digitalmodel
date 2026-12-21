@@ -262,11 +262,10 @@ class TestClassifyColumnParameter:
         assert param == expected_param
 
     def test_short_mx_overridden_by_unit_m(self, classifier):
-        """'fst1 mx' -- pattern mx\\b matches MOMENT_X, but the 'm' in
-        the column triggers unit-based DISPLACEMENT_X at 0.8 confidence,
-        which is higher, so DISPLACEMENT_X wins."""
+        """#4958: 'fst1 mx' is a moment about x; the 'm' of 'mx' is not a
+        metre unit."""
         _, param, _ = classifier.classify_column("fst1 mx")
-        assert param == ParameterType.DISPLACEMENT_X
+        assert param == ParameterType.MOMENT_X
 
     @pytest.mark.parametrize("col,expected_param", [
         ("fst1 rx", ParameterType.ROTATION_X),
@@ -317,10 +316,10 @@ class TestEdgeCases:
         assert param == ParameterType.OTHER
 
     def test_unknown_column_with_m_gets_displacement(self, classifier):
-        """Columns containing the letter 'm' get unit-classified as
-        DISPLACEMENT_X at 0.8 confidence due to substring unit matching."""
+        """#4958: a letter 'm' inside a word is not a unit; unrecognised
+        columns are OTHER."""
         _, param, _ = classifier.classify_column("some_random_metric")
-        assert param == ParameterType.DISPLACEMENT_X
+        assert param == ParameterType.OTHER
 
     def test_empty_string_column(self, classifier):
         comp, param, _ = classifier.classify_column("")
@@ -353,25 +352,33 @@ class TestEdgeCases:
 
 class TestUnitBasedClassification:
     def test_kn_unit_implies_force(self, classifier):
+        # #4958: no axis is stated, so no axis is assumed.
         param_type, conf = classifier._classify_by_unit("force (kN)")
+        assert (param_type, conf) == (ParameterType.OTHER, 0.0)
+        param_type, conf = classifier._classify_by_unit("force x (kN)")
         assert param_type == ParameterType.FORCE_X
         assert conf == 0.8
 
     def test_knm_still_matches_kn_first(self, classifier):
-        """'kNm' contains 'kN' as a substring; dict iteration hits 'kN' first,
-        so the result is FORCE_X rather than MOMENT_X."""
-        param_type, conf = classifier._classify_by_unit("moment (kNm)")
-        assert param_type == ParameterType.FORCE_X
+        """#4958: 'kNm' is read whole as a moment unit, not as 'kN'."""
+        param_type, conf = classifier._classify_by_unit("moment x (kNm)")
+        assert param_type == ParameterType.MOMENT_X
         assert conf == 0.8
 
     def test_deg_unit_implies_rotation(self, classifier):
+        # #4958: no axis is stated, so no axis is assumed.
         param_type, conf = classifier._classify_by_unit("heading (deg)")
-        assert param_type == ParameterType.ROTATION_X
+        assert (param_type, conf) == (ParameterType.OTHER, 0.0)
+        param_type, conf = classifier._classify_by_unit("rotation z (deg)")
+        assert param_type == ParameterType.ROTATION_Z
         assert conf == 0.8
 
     def test_m_unit_implies_displacement(self, classifier):
+        # #4958: no axis is stated, so no axis is assumed.
         param_type, conf = classifier._classify_by_unit("displacement (m)")
-        assert param_type == ParameterType.DISPLACEMENT_X
+        assert (param_type, conf) == (ParameterType.OTHER, 0.0)
+        param_type, conf = classifier._classify_by_unit("displacement y (m)")
+        assert param_type == ParameterType.DISPLACEMENT_Y
         assert conf == 0.8
 
     def test_no_unit_returns_other(self, classifier):
@@ -382,53 +389,20 @@ class TestUnitBasedClassification:
 
 
 # ===========================================================================
-# 7. Data-pattern-based classification (_classify_by_data_pattern)
+# 7. Values do not decide the type (#4958)
 # ===========================================================================
 
-class TestDataPatternClassification:
-    def test_rotation_like_data(self, classifier):
-        """Data in 0-360 range with range <= 360 triggers rotation heuristic."""
-        np.random.seed(42)
-        data = pd.Series(np.random.uniform(0, 180, size=100))
-        param, conf = classifier._classify_by_data_pattern(data)
-        assert param == ParameterType.ROTATION_Z
-        assert conf == 0.6
-
-    def test_force_like_data(self, classifier):
-        """Large-magnitude data (range > 1000, abs(mean) > 100) suggests forces."""
-        np.random.seed(42)
-        data = pd.Series(np.random.uniform(500, 5000, size=100))
-        param, conf = classifier._classify_by_data_pattern(data)
-        assert param == ParameterType.FORCE_Z
-        assert conf == 0.5
-
-    def test_small_range_data_matches_rotation_first(self, classifier):
-        """Small displacement-like values still satisfy the rotation heuristic
-        (0 <= abs(mean) <= 360, range <= 360) which is checked first."""
-        np.random.seed(42)
-        data = pd.Series(np.random.uniform(-2, 2, size=100))
-        param, _ = classifier._classify_by_data_pattern(data)
-        assert param == ParameterType.ROTATION_Z
-
-    def test_non_numeric_data_returns_other(self, classifier):
-        data = pd.Series(["abc", "def", "ghi"])
-        param, conf = classifier._classify_by_data_pattern(data)
+class TestValuesDoNotDecideTheType:
+    @pytest.mark.parametrize("low, high", [(0, 180), (500, 5000), (-2, 2)])
+    def test_unknown_name_is_other_whatever_the_values(self, classifier, low, high):
+        data = pd.Series(np.linspace(low, high, 100))
+        _, param, _ = classifier.classify_column("zzzz", data_sample=data)
         assert param == ParameterType.OTHER
-        assert conf == 0.0
 
-    def test_empty_series_returns_other(self, classifier):
-        data = pd.Series([], dtype=float)
-        param, conf = classifier._classify_by_data_pattern(data)
-        assert param == ParameterType.OTHER
-        assert conf == 0.0
-
-    def test_data_sample_used_in_classify_column(self, classifier):
-        """When classify_column receives data with large forces, the data-based
-        classification influences the result for an otherwise-unknown column."""
-        np.random.seed(42)
-        force_data = pd.Series(np.random.uniform(500, 5000, size=100))
-        _, param, _ = classifier.classify_column("zzzz", data_sample=force_data)
-        assert param == ParameterType.FORCE_Z
+    def test_values_do_not_override_the_name(self, classifier):
+        data = pd.Series(np.linspace(500, 5000, 100))
+        _, param, _ = classifier.classify_column("fst1 Mx (kNm)", data_sample=data)
+        assert param == ParameterType.MOMENT_X
 
 
 # ===========================================================================

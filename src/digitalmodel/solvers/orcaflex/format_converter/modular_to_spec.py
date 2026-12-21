@@ -11,6 +11,7 @@ from typing import Any
 
 import yaml
 
+from ..yaml_utils import orcaflex_load
 from .modular_to_single import ModularToSingleConverter
 from .protocols import ConversionReport
 
@@ -108,13 +109,17 @@ class ModularToSpecConverter:
         src = Path(source)
         tgt = Path(target) if target else src.parent / "extracted_spec.yml"
 
-        # Merge modular files into single dict
+        # Merge modular files into single dict.  The include warnings
+        # (missing or empty include files) are kept: an extraction built
+        # from an incomplete model is not a successful conversion (#4962).
         m2s = ModularToSingleConverter()
         if src.is_dir():
             master = src / "master.yml"
         else:
             master = src
-        merged = m2s.merge_to_dict(master)
+        include_warnings: list[str] = []
+        master_data, _ = orcaflex_load(master)
+        merged = m2s._merge_master(master, master_data, include_warnings)
 
         if not merged:
             return ConversionReport(
@@ -123,7 +128,7 @@ class ModularToSpecConverter:
                 target_format="spec",
                 source_path=src,
                 target_path=tgt,
-                warnings=["No data found in modular files"],
+                warnings=["No data found in modular files", *include_warnings],
             )
 
         # Prepare flat data with WaveTrain extraction
@@ -138,7 +143,7 @@ class ModularToSpecConverter:
         spec: dict[str, Any] = {}
         extracted_count = 0
         unmapped_sections: list[str] = []
-        warnings: list[str] = []
+        warnings: list[str] = list(include_warnings)
 
         for (section, key), spec_path in EXTRACTION_MAP:
             value = None
@@ -205,10 +210,10 @@ class ModularToSpecConverter:
             sort_keys=False,
         )
         tgt.parent.mkdir(parents=True, exist_ok=True)
-        tgt.write_text(f"{header}\n{content}")
+        tgt.write_text(f"{header}\n{content}", encoding="utf-8")
 
         return ConversionReport(
-            success=True,
+            success=not include_warnings,
             source_format="modular",
             target_format="spec",
             source_path=src,
@@ -269,10 +274,14 @@ class ModularToSpecConverter:
                 train["height"] = wt["WaveHeight"]
             elif "WaveHs" in wt:
                 train["height"] = wt["WaveHs"]
+            # Spectral trains keep the meaning of their period (#4954):
+            # WaveTz as tz, WaveTp as tp; regular trains keep WavePeriod.
             if "WavePeriod" in wt:
                 train["period"] = wt["WavePeriod"]
             elif "WaveTz" in wt:
-                train["period"] = wt["WaveTz"]
+                train["tz"] = wt["WaveTz"]
+            elif "WaveTp" in wt:
+                train["tp"] = wt["WaveTp"]
             if "WaveGamma" in wt:
                 train["gamma"] = wt["WaveGamma"]
             trains.append(train)
@@ -282,7 +291,7 @@ class ModularToSpecConverter:
             spec.setdefault("environment", {}).setdefault("waves", {})["trains"] = trains
             # Remove flat fields that were extracted by EXTRACTION_MAP
             waves = spec.get("environment", {}).get("waves", {})
-            for key in ("type", "height", "period", "direction"):
+            for key in ("type", "height", "period", "tp", "tz", "direction"):
                 waves.pop(key, None)
         elif len(trains) == 1:
             # Single train: merge ALL extracted train fields into the flat

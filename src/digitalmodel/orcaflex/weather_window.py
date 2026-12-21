@@ -19,6 +19,8 @@ from typing import Dict, List, Optional, Sequence
 import numpy as np
 from pydantic import BaseModel, Field, model_validator
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Scatter diagram
@@ -95,7 +97,9 @@ class ScatterDiagram(BaseModel):
         for i, hs in enumerate(self.hs_bins):
             for j, tp in enumerate(self.tp_bins):
                 if i < scatter.shape[0] and j < scatter.shape[1]:
-                    if hs <= hs_limit and (tp_limit is None or tp <= tp_limit):
+                    if within_limit(hs, hs_limit) and (
+                        tp_limit is None or within_limit(tp, tp_limit)
+                    ):
                         total += scatter[i, j]
         return round(total, 4)
 
@@ -222,7 +226,7 @@ def analyse_persistence(
 
     Reference: DNV-OS-H101 Section 3, Noble Denton 0027/ND.
     """
-    below = hs_timeseries <= hs_limit
+    below = np.array([within_limit(hs, hs_limit) for hs in hs_timeseries], dtype=bool)
     total_below = float(np.sum(below)) * time_step_hours
 
     # Find consecutive windows
@@ -293,7 +297,7 @@ class SeasonalOperability(BaseModel):
         """
         return [
             m for m, op in zip(self.month_names, self.operability_pct)
-            if op >= min_operability
+            if within_limit(min_operability, op)
         ]
 
     def annual_average(self) -> float:
@@ -308,23 +312,41 @@ class SeasonalOperability(BaseModel):
 class WoWEstimate(BaseModel):
     """Waiting-on-Weather estimate for operation planning.
 
-    Call estimate_wow_hours with a regularly sampled series and Hs limit.
-    Only screening_wow_hours uses operability_pct.
+    Use estimate_wow_hours for operability screening or replay_wow_hours
+    for a fixed-duration operation in a regularly sampled Hs record.
 
-    Reference: metocean-stats WeatherWindow 1.3, Noble Denton 0027/ND Section 4.
+    References: Noble Denton 0027/ND Section 4, DNV-OS-H101.
     """
     operation_duration_hours: float = Field(72.0, gt=0.0, description="Reference operation duration (hours)")
     operability_pct: float = Field(70.0, gt=0.0, le=100.0, description="Operability (%)")
     contingency_factor: float = Field(1.5, ge=1.0, description="Contingency factor on WoW")
 
-    def estimate_wow_hours(
+    def estimate_wow_hours(self) -> Dict[str, float]:
+        """Screen using the operability fraction, ignoring storm clustering.
+
+        Return the historical estimates rounded to one decimal place.
+        """
+        op_frac = self.operability_pct / 100.0
+        wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
+        return {k: round(v, 1) for k, v in self._duration_summary(wow_base).items()}
+
+    def screening_wow_hours(self) -> Dict[str, float]:
+        """Alias for the operability screening estimate."""
+        return self.estimate_wow_hours()
+
+    def replay_wow_hours(
         self, hs_timeseries: Sequence[float], hs_limit: float, time_step_hours: float = 1.0
     ) -> Dict[str, float]:
         """Replay a fixed operation as in metocean-stats WeatherWindow 1.3.
 
-        Average the wait to the next feasible start over all record steps.
-        Missing Hs breaks a window. Starts after the last feasible start are
-        right-censored. Contingency applies only to the design estimate.
+        Each sample covers one time step. A full window requires consecutive
+        samples at or below the inclusive Hs maximum. NaN breaks a window.
+        HourlyCampaign retains its separate strict stop threshold (Hs < limit).
+
+        Average waits to the next feasible start, including zero waits.
+        Starts after the last feasible start are right-censored and excluded.
+        Raise ValueError if no complete window exists. The conditional mean
+        ignores operability_pct. Only the design wait includes contingency.
         """
         if not math.isfinite(time_step_hours) or time_step_hours <= 0:
             raise ValueError("time_step_hours must be finite and positive")
@@ -344,11 +366,6 @@ class WoWEstimate(BaseModel):
         gaps = np.diff(starts, prepend=-1).astype(float)
         mean_steps = np.sum(gaps * (gaps - 1) / 2) / (starts[-1] + 1)
         return self._duration_summary(float(mean_steps * time_step_hours))
-
-    def screening_wow_hours(self) -> Dict[str, float]:
-        """Screening estimate only. The operability ratio ignores storm clustering."""
-        wow_base = (100.0 / self.operability_pct - 1.0) * self.operation_duration_hours
-        return {k: round(v, 1) for k, v in self._duration_summary(wow_base).items()}
 
     def _duration_summary(self, wow_base: float) -> Dict[str, float]:
         wow_design = wow_base * self.contingency_factor

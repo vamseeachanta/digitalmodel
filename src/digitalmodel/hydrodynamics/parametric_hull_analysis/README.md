@@ -71,3 +71,26 @@ References:
 3. International Maritime Organization (2002). MSC/Circ.1053, *Explanatory
    Notes to the Standards for Ship Manoeuvrability*, Annex 2.1.2.
    https://www.traficom.fi/files/media/regulation/22701-MSC_1-Circ_1053_-_tulkinta_ship_manoeuvrability.pdf.
+
+# Parametric sweep with Capytaine
+
+`run_parametric_sweep` was run end to end with Capytaine 3.0.0: scaled hulls, panel
+meshes, GDF files, the diffraction solution, motion response and the saved
+`RAODatabase`. The hulls were a Wigley form with B/L = 0.15 and T/B = 0.4, in head seas
+and 200 m of water.
+
+| Length (m) | Panels | Heave at 25 s period (m/m) |
+| --- | --- | --- |
+| 50 | 132 | 0.997 |
+| 75 | 200 | 0.993 |
+| 100 | 266 | 0.987 |
+
+Heave tends to 1.0 in long waves, as it should. The run exposed two faults, both fixed:
+
+- A mesh file whose name holds a decimal point, such as `hull__length_scale=1.5.gdf`,
+  could not be loaded, because the file format was taken from the first point.
+- `hull_params` was read back from the variation name and split at each underscore, so
+  `length_scale` was stored as `scale`, and several factors overwrote one another.
+
+`tests/hydrodynamics/parametric_hull_analysis/test_capytaine_sweep_integration.py`
+repeats a shorter run where Capytaine is installed and is skipped elsewhere.

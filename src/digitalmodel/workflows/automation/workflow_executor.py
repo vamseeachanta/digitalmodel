@@ -464,7 +464,7 @@ class WorkflowExecutor:
         if not gates or gates.get("enabled") is False:
             return True
 
-        print(f"  ✓ Checking quality gates for phase: {phase.name}")
+        print(f"  Checking quality gates for phase: {phase.name}")
 
         # Check code coverage
         coverage_config = gates.get("code_coverage", {})
@@ -488,7 +488,9 @@ class WorkflowExecutor:
             print(f"    - Running type checking")
             # In real implementation: subprocess.run(["uv", "run", "mypy", "."])
 
-        print(f"  ✓ All quality gates passed")
+        # The gate checks above are not run, so no gate has passed; the phase
+        # continues, but the console does not report a pass (#5438).
+        print("  Quality gates not evaluated: coverage, linting and type checks are not run")
         return True
 
     def _execute_phase(

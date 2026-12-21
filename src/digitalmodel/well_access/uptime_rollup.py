@@ -23,6 +23,8 @@ fraction *of* the facility-available time, so A_facility is never counted twice.
 
 from __future__ import annotations
 
+from digitalmodel.common.validate import non_negative
+
 from .models import EventExpectation, InterventionType, UptimeResult, WellProgram
 
 
@@ -50,6 +52,12 @@ def rollup_uptime(
     -------
     UptimeResult
     """
+    non_negative("deferred_loss_per_event_days", deferred_loss_per_event_days)
+    for t in intervention_types:
+        non_negative(f"duration_days of {t.name}", t.duration_days)
+    for e in events:
+        non_negative(f"realized events of {e.intervention_type}", e.realized)
+        non_negative(f"deferred events of {e.intervention_type}", e.deferred)
     dur_by_type = {t.name: t.duration_days for t in intervention_types}
 
     # Total well-available production-days over life across all wells.

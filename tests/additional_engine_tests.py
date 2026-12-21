@@ -5,72 +5,20 @@ This module provides targeted tests to cover the missing lines identified
 in the coverage analysis, focusing on edge cases and conditional paths.
 """
 
-import sys
 import os
 import tempfile
-from pathlib import Path
 from unittest.mock import patch, MagicMock
+
+import pytest
 import yaml
 
-# Mock all problematic imports
-mock_modules = {
-    'tabulate': MagicMock(),
-    'assetutilities.common.ApplicationManager': MagicMock(),
-    'assetutilities.common.data': MagicMock(),
-    'assetutilities.common.file_management': MagicMock(),
-    'assetutilities.common.update_deep': MagicMock(),
-    'assetutilities.common.yml_utilities': MagicMock(),
-    'digitalmodel.aqwa': MagicMock(),
-    'digitalmodel.hydrodynamics.aqwa.mes_files': MagicMock(),
-    'digitalmodel.infrastructure.common.cathodic_protection': MagicMock(),
-    'digitalmodel.infrastructure.common.code_dnvrph103_hydrodynamics_circular': MagicMock(),
-    'digitalmodel.infrastructure.common.code_dnvrph103_hydrodynamics_rectangular': MagicMock(),
-    'digitalmodel.signal_processing.signal_analysis.fatigue': MagicMock(),
-    'digitalmodel.infrastructure.common.ship_design': MagicMock(),
-    # New canonical paths (Phase 2D)
-    'digitalmodel.infrastructure.base_solvers.hydrodynamics.cathodic_protection': MagicMock(),
-    'digitalmodel.infrastructure.base_solvers.hydrodynamics.code_dnvrph103_hydrodynamics_circular': MagicMock(),
-    'digitalmodel.infrastructure.base_solvers.hydrodynamics.code_dnvrph103_hydrodynamics_rectangular': MagicMock(),
-    'digitalmodel.infrastructure.base_solvers.marine.ship.ship_design': MagicMock(),
-    'digitalmodel.infrastructure.base_solvers.structural.plate_buckling': MagicMock(),
-    'digitalmodel.modules.mooring.mooring': MagicMock(),
-    'digitalmodel.solvers.orcaflex.orcaflex': MagicMock(),
-    'digitalmodel.solvers.orcaflex.orcaflex_file_management': MagicMock(),
-    'digitalmodel.solvers.orcaflex.orcaflex_installation': MagicMock(),
-    'digitalmodel.solvers.orcaflex.orcaflex_modal_analysis': MagicMock(),
-    'digitalmodel.solvers.orcaflex.umbilical_analysis_components': MagicMock(),
-    'digitalmodel.structural.pipe_capacity.pipe_capacity': MagicMock(),
-    'digitalmodel.subsea.pipeline.pipeline': MagicMock(),
-    'digitalmodel.hydrodynamics.rao_analysis.rao_analysis': MagicMock(),
-    'digitalmodel.signal_processing.time_series.time_series_analysis': MagicMock(),
-    'digitalmodel.infrastructure.transformation.transformation': MagicMock(),
-    'digitalmodel.subsea.vertical_riser.vertical_riser': MagicMock(),
-    'digitalmodel.subsea.viv_analysis.viv_analysis': MagicMock(),
-    'digitalmodel.infrastructure.common.plate_buckling': MagicMock(),
-    'digitalmodel.infrastructure.base_solvers.marine.pipe_properties': MagicMock(),
-    'loguru': MagicMock(),
-    'digitalmodel.solvers.orcaflex.output_control': MagicMock(),
-    # Lazily-imported routing targets (engine imports these inside the
-    # basename dispatch, not at module level)
-    'digitalmodel.specialized.rigging.rigging': MagicMock(),
-    'digitalmodel.subsea.catenary_riser.legacy.catenary': MagicMock(),
-}
+from tests.engine_test_support import MockAttributeDict, engine
+from tests.engine_test_support import mocked_engine as mocked_engine
 
-for module_name, mock_obj in mock_modules.items():
-    sys.modules[module_name] = mock_obj
 
-# Mock AttributeDict
-class MockAttributeDict(dict):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.__dict__ = self
-
-sys.modules['assetutilities.common.update_deep'].AttributeDict = MockAttributeDict
-
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-
-from digitalmodel.engine import engine
+# The engine doubles last for one test. This module used to replace entries of
+# sys.modules at import, which broke tests/test_aqwa.py in the same process.
+pytestmark = pytest.mark.usefixtures("mocked_engine")
 
 
 def test_engine_configuration_paths():
@@ -343,44 +291,3 @@ def test_copy_and_paste_module():
         mock_instance.iterate_all_cfgs.assert_called_once()
 
     print("✓ copy_and_paste module tested")
-
-
-def run_all_additional_tests():
-    """Run all additional tests for better coverage."""
-    print("🧪 Running Additional Engine Tests for Better Coverage\n")
-
-    test_functions = [
-        test_engine_configuration_paths,
-        test_yaml_input_path,
-        test_output_control_levels,
-        test_basename_extraction_meta,
-        test_config_path_preservation,
-        test_rigging_dynamic_import,
-        test_catenary_dynamic_import,
-        test_app_manager_save_cfg,
-        test_installation_structure_flag_false,
-        test_orcaflex_variations,
-        test_copy_and_paste_module,
-    ]
-
-    passed = 0
-    failed = 0
-
-    for test_func in test_functions:
-        try:
-            test_func()
-            passed += 1
-        except Exception as e:
-            print(f"❌ {test_func.__name__} failed: {e}")
-            failed += 1
-
-    print(f"\n📊 Additional Tests Summary:")
-    print(f"Passed: {passed}")
-    print(f"Failed: {failed}")
-    print(f"Total: {len(test_functions)}")
-
-    return passed, failed
-
-
-if __name__ == "__main__":
-    run_all_additional_tests()

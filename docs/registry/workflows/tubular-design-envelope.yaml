@@ -1,0 +1,11 @@
+order: 99
+id: tubular-design-envelope
+basename: tubular_design
+title: 7 inch L80 casing API/VME tubular design envelope
+input: examples/workflows/tubular-design-envelope/input.yml
+outputs:
+  - examples/workflows/tubular-design-envelope/results/input.yml
+  - examples/workflows/tubular-design-envelope/results/tubular_design/tubular_design_summary.json
+  - examples/workflows/tubular-design-envelope/results/tubular_design/tubular_design_envelope.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[tubular-design-envelope]
+runtime: offline

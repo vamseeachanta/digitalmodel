@@ -313,7 +313,7 @@ Evidence confidence is independent of target-standard verification and model qua
 No automatic gate release follows a confirmed observation. Licensed editions, extraction
 rights, applicability and engineering-owner qualification remain required.
 
-Evidence review: [Cathodic-protection criteria evidence crosswalk](wikis/engineering-standards/wiki/standards/cathodic-protection-criteria-evidence.md).
+Evidence review: Cathodic-protection criteria evidence crosswalk (`wikis/engineering-standards/wiki/standards/cathodic-protection-criteria-evidence.md` in the separate standards wiki).
 Class `none` means the crosswalk did not independently verify the original attribution;
 it does not erase the original literature source. Page-unverified locators are explicit gaps.
 

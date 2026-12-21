@@ -63,6 +63,12 @@ def wavenumber(omega: float, depth: float, gravity: float = 9.80665) -> float:
 
 def dynamic_amplification(omega: float, natural_frequency: float) -> float:
     """Quasi-static dynamic amplification 1/|1 - (w/wn)^2| of an undamped oscillator."""
+    if not (math.isfinite(omega) and omega >= 0.0):
+        raise ValueError(f"omega must be finite and >= 0 rad/s, got {omega!r}")
+    if not (math.isfinite(natural_frequency) and natural_frequency > 0.0):
+        raise ValueError(
+            f"natural_frequency must be finite and > 0 rad/s, got {natural_frequency!r}"
+        )
     r2 = (omega / natural_frequency) ** 2
     if abs(1.0 - r2) < 1e-12:
         raise ValueError("frequency equals the natural frequency; amplification is unbounded")

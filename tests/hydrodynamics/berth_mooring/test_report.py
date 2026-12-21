@@ -46,6 +46,7 @@ def _stored_manifest(spec, manifest):
     }
     manifest["response"] = evaluate_results(spec, stored)
     manifest["solver_version"] = stored["solver_version"]
+    manifest["input_sha256"] = stored["input_sha256"]
     return stored
 
 
@@ -274,7 +275,37 @@ def test_worked_arithmetic_preserves_small_input_factors(report_data):
     spec["wind"]["area_m2"] = 1000.0
     spec["wind"]["coefficient"] = 0.04
     spec["wind"]["application_m"] = [0.04, 0.04]
+    manifest["input_sha256"] = input_digest(spec)
     report = build_report(spec, manifest)
     answer = next(s for s in report.sections if s.key == "answer").blocks[1].markdown
     assert "wind: |F| = 0.5 x 1.2 x 1000.0 x 0.04 x 10.0 squared = 2.40 kN" in answer
     assert "Mz = 0.04 x 2.40 - 0.04 x 0.00 = 0.0960 kN m" in answer
+
+
+@pytest.mark.parametrize(
+    "field, value, message",
+    [
+        ("status", "PASS", "recomputed FAIL"),
+        ("utilisation", 0.5, "utilisation"),
+        ("allowable_kn", 1000, "criterion"),
+        ("criterion_source", "another source", "criterion"),
+        ("peak_kn", float("nan"), "peak_kn"),
+    ],
+)
+def test_report_refuses_an_edited_response_row(report_data, field, value, message):
+    """HY-22: 20 kN against a 10 kN allowable is a FAIL whatever the row says."""
+    spec, manifest = report_data
+    spec["criteria"] = {"line_a": {"allowable_kn": 10, "source": "synthetic test criterion"}}
+    _stored_manifest(spec, manifest)
+    row = next(r for r in manifest["response"] if r["object"] == "line_a")
+    assert row["status"] == "FAIL"
+    row[field] = value
+    with pytest.raises(ValueError, match=message):
+        build_report(spec, manifest)
+
+
+def test_report_refuses_a_manifest_from_another_input(report_data):
+    spec, manifest = report_data
+    spec["wind"]["coefficient"] *= 2
+    with pytest.raises(ValueError, match="digest"):
+        build_report(spec, manifest)

@@ -66,7 +66,9 @@ def _workflow_config(settings: dict[str, Any]) -> SimpleNamespace:
         lengths_m=[float(value) for value in jumpers.get("lengths_m", [])],
         depths=[int(value) for value in sweep.get("depths_m", [])],
         hs=[float(value) for value in sweep.get("hs_m", [])],
-        daf_liftoff=_float(constants, "daf_liftoff"),
+        # one of the two is required, see calculations.lift_factor
+        daf_liftoff=_optional_float(constants, "daf_liftoff"),
+        lift_location=constants.get("lift_location"),
         daf_splash=_float(constants, "daf_splash"),
         rigging_mass_kg=_float(constants, "rigging_mass_kg"),
         cs_slamming=_float(constants, "cs_slamming"),

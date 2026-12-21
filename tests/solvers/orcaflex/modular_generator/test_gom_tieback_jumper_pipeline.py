@@ -155,3 +155,48 @@ def test_line_type_properties_traceable_to_jumper_lift():
         buoy["properties"]["CoatingMaterialDensity"]
         < coated["properties"]["CoatingMaterialDensity"]
     )
+
+
+_NO_SOLVER_SCRIPT = """
+import sys
+attempts = []
+class SolverImportBlocker:
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname in {"OrcFxAPI", "OrcFxAPIConfig"}:
+            attempts.append(fullname)
+            raise ImportError("Licensed solver import refused: " + fullname)
+sys.meta_path.insert(0, SolverImportBlocker())
+from pathlib import Path
+import yaml
+from digitalmodel.marine_ops.installation.jumper_to_modular_spec import build_modular_spec
+from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+data = build_modular_spec(sys.argv[1])
+spec_file = Path(sys.argv[2]) / "spec.yml"
+spec_file.write_text(yaml.safe_dump(data, sort_keys=False))
+ModularModelGenerator(spec_file).generate(Path(sys.argv[2]) / "model")
+assert not attempts, attempts
+assert "OrcFxAPI" not in sys.modules
+"""
+
+
+@pytest.mark.parametrize("name", GOM_TIEBACK)
+def test_spec_to_modular_generation_runs_without_orcfxapi(name, tmp_path):
+    """#4643: build_modular_spec and generation run with OrcFxAPI refused.
+
+    A fresh interpreter installs a sys.meta_path finder that refuses OrcFxAPI,
+    so an installed licensed API cannot mask a solver import. Adding
+    `import OrcFxAPI` to jumper_to_modular_spec.py makes this test fail.
+    """
+    import os
+    import subprocess
+    import sys
+
+    environment = os.environ.copy()
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"):
+        environment.pop(key, None)
+    completed = subprocess.run(
+        [sys.executable, "-c", _NO_SOLVER_SCRIPT, str(_spec_path(name)), str(tmp_path)],
+        cwd=REPO_ROOT, env=environment, capture_output=True, text=True, timeout=120,
+    )
+    assert completed.returncode == 0, completed.stderr[-2000:]
+    assert (tmp_path / "model" / "master.yml").is_file()

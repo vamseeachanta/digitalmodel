@@ -551,7 +551,8 @@ def _rom_velocity_formula(j):
         return (f"IF({x}>=INDEX(RLX,COUNT(RLX)),INDEX({y},COUNT({y})),"
                 f"INDEX({y},{i})+({x}-INDEX(RLX,{i}))/(INDEX(RLX,{i}+1)-INDEX(RLX,{i}))"
                 f"*(INDEX({y},{i}+1)-INDEX({y},{i})))")
-    return f"IF(TUGSC=1,{lin(f'RT_{j}')},{lin(f'RN_{j}')})"
+    # #N/A below the table, as rom_velocity refuses a smaller ship
+    return f"IF(LN(MC)<INDEX(RLX,1),NA(),IF(TUGSC=1,{lin(f'RT_{j}')},{lin(f'RN_{j}')}))"
 
 
 def _c(col):

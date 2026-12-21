@@ -18,7 +18,7 @@ Status: Production
 """
 
 from pathlib import Path
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Optional, Sequence, Tuple
 import re
 import numpy as np
 from loguru import logger
@@ -382,9 +382,16 @@ class AQWALISParser:
                 freq = float(match.group(2))
                 heading = float(match.group(3))
 
-                # Sanity checks
+                # Sanity checks. A rejected direction row is not skipped
+                # (D1-01): its continuation rows carry no direction and would
+                # otherwise be attributed to the previous heading.
                 if not (0.01 < freq < 100 and -180 <= heading <= 180):
-                    continue
+                    raise ValueError(
+                        "RAO direction row outside the accepted range "
+                        f"(0.01 < frequency < 100, -180 <= heading <= 180): "
+                        f"frequency={freq}, heading={heading}; "
+                        f"line: {line.strip()[:100]!r}"
+                    )
 
                 current_heading = heading  # Update current heading
 
@@ -458,21 +465,42 @@ class AQWALISParser:
 
         return rao_dict
 
-    def parse_all(self, *, expected_frequency_count: Optional[int] = None) -> Dict:
+    #: Half a unit in the last printed place of the listing columns: FREQ is
+    #: printed to 0.001 rad/s and DIRECTION to 0.01 degrees (see the shipped
+    #: ``docs/domains/aqwa/examples/03_dat/001_ship_raos/001_SHIP_RAOS.LIS``).
+    _FREQUENCY_TOLERANCE_RAD_S = 0.0005 + 1e-9
+    _HEADING_TOLERANCE_DEG = 0.005 + 1e-9
+
+    def parse_all(
+        self,
+        *,
+        expected_frequency_count: Optional[int] = None,
+        expected_frequencies_rad_s: Optional[Sequence[float]] = None,
+        expected_headings_deg: Optional[Sequence[float]] = None,
+    ) -> Dict:
         """
         Parse all hydrodynamic data from .LIS file.
 
+        Every expected_* argument is a declaration taken independently from
+        the input deck, never inferred from this listing. None checks only
+        consistency between observed tables.
+
         Args:
-            expected_frequency_count: Positive integer declared independently
-                by the input deck, never inferred from this listing. None
-                checks only consistency between observed tables.
+            expected_frequency_count: Positive integer frequency count.
+            expected_frequencies_rad_s: Declared frequencies (rad/s). Each
+                must match one listed frequency within half a unit of the
+                listing's printed 0.001 rad/s place, and the counts must agree.
+            expected_headings_deg: Declared wave directions (degrees). The
+                set of listed RAO headings must equal this set within half a
+                unit of the printed 0.01 degree place.
 
         Returns:
             Dictionary containing all parsed data
 
         Raises:
-            ValueError: If the declaration is invalid, the observed frequency
-                count differs, or the observed tables have inconsistent grids.
+            ValueError: If a declaration is invalid, the observed frequencies
+                or headings differ from it, or the observed tables have
+                inconsistent grids.
         """
         if expected_frequency_count is not None and (
             isinstance(expected_frequency_count, bool)
@@ -480,6 +508,15 @@ class AQWALISParser:
             or expected_frequency_count <= 0
         ):
             raise ValueError("expected_frequency_count declaration must be a positive integer")
+        declared_frequencies = self._declared_values(
+            "expected_frequencies_rad_s", expected_frequencies_rad_s, positive=True)
+        declared_headings = self._declared_values(
+            "expected_headings_deg", expected_headings_deg, positive=False)
+        if (declared_frequencies is not None and expected_frequency_count is not None
+                and len(declared_frequencies) != expected_frequency_count):
+            raise ValueError(
+                "expected_frequency_count and expected_frequencies_rad_s declarations "
+                f"disagree: {expected_frequency_count} against {len(declared_frequencies)}")
 
         logger.info(f"Parsing AQWA .LIS file: {self.lis_file.name}")
 
@@ -492,12 +529,20 @@ class AQWALISParser:
                     f"expected {expected_frequency_count}, observed {len(frequencies)}. "
                     "Check the independent deck declaration and listing table rows."
                 )
+            if declared_frequencies is not None:
+                self._require_declared(
+                    "frequency (rad/s)", declared_frequencies, frequencies,
+                    self._FREQUENCY_TOLERANCE_RAD_S)
             added_mass = self.parse_added_mass_table()
             damping = self.parse_damping_table()
             raos = self.parse_rao_table()
 
             # Derive headings from actual RAO data keys (more reliable than extract_headings)
             headings = sorted(set(h for f, h in raos.keys()))
+            if declared_headings is not None:
+                self._require_declared(
+                    "RAO heading (deg)", declared_headings, headings,
+                    self._HEADING_TOLERANCE_DEG)
 
             frequency_keys = set(frequencies)
             self._require_grid("added mass table", frequency_keys, set(added_mass))
@@ -529,6 +574,47 @@ class AQWALISParser:
             raise
 
     @staticmethod
+    def _declared_values(name: str, values, *, positive: bool) -> Optional[List[float]]:
+        """Validate a declared grid; reject an empty, non-numeric or duplicate one."""
+        if values is None:
+            return None
+        if isinstance(values, (str, bytes)):
+            raise ValueError(f"{name} declaration must be a sequence of numbers")
+        out: List[float] = []
+        for value in values:
+            if isinstance(value, bool) or not isinstance(value, (int, float, np.integer, np.floating)):
+                raise ValueError(f"{name} declaration must contain only numbers")
+            value = float(value)
+            if not np.isfinite(value) or (positive and value <= 0):
+                raise ValueError(
+                    f"{name} declaration values must be finite"
+                    + (" and positive" if positive else ""))
+            out.append(value)
+        if not out:
+            raise ValueError(f"{name} declaration must not be empty")
+        if len(set(out)) != len(out):
+            raise ValueError(f"{name} declaration contains duplicate values")
+        return sorted(out)
+
+    @staticmethod
+    def _require_declared(label: str, declared: List[float], observed: List[float],
+                          tolerance: float) -> None:
+        """Match each declared value to one observed value within tolerance."""
+        remaining = sorted(observed)
+        missing = []
+        for value in declared:
+            match = next((o for o in remaining if abs(o - value) <= tolerance), None)
+            if match is None:
+                missing.append(value)
+            else:
+                remaining.remove(match)
+        if missing or remaining:
+            raise ValueError(
+                f"Listing {label} grid mismatch against the deck declaration: "
+                f"declared {len(declared)}, observed {len(observed)}; "
+                f"declared but not listed {missing}; listed but not declared {remaining}.")
+
+    @staticmethod
     def _require_grid(table: str, expected: set, actual: set) -> None:
         """Reject partial or surplus membership before a result reaches a caller."""
         missing = sorted(expected - actual)
@@ -543,18 +629,35 @@ class AQWALISParser:
 
 # Standalone functions for convenience
 
-def parse_aqwa_lis_file(lis_file_path: Path) -> Dict:
+def parse_aqwa_lis_file(
+    lis_file_path: Path,
+    *,
+    dat_file: Optional[Path] = None,
+    structure: int = 1,
+) -> Dict:
     """
     Parse AQWA .LIS file and extract all hydrodynamic data.
 
     Args:
         lis_file_path: Path to .LIS file
+        dat_file: Optional AQWA .DAT input deck of the same run. When given,
+            its Deck 6 frequencies and directions for ``structure`` are the
+            declarations the listing must match; any mismatch raises.
+        structure: Deck 6 ``FDRn`` structure number read from ``dat_file``.
 
     Returns:
         Dictionary containing frequencies, headings, added_mass, damping, and RAOs
     """
     parser = AQWALISParser(lis_file_path)
-    return parser.parse_all()
+    if dat_file is None:
+        return parser.parse_all()
+    from digitalmodel.hydrodynamics.aqwa.dat_frequency import read_frequency_grid_file
+
+    frequencies, directions = read_frequency_grid_file(dat_file, structure=structure)
+    return parser.parse_all(
+        expected_frequencies_rad_s=frequencies,
+        expected_headings_deg=directions,
+    )
 
 
 def extract_aqwa_frequencies(lis_file_path: Path) -> Tuple[List[float], List[float]]:

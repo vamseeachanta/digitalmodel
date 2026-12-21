@@ -1,0 +1,89 @@
+{
+  "forces": {
+    "source": "postProcessing/forces/0/force.dat",
+    "samples": 4000,
+    "window": 400,
+    "window_start": 3601.0,
+    "window_end": 4000.0,
+    "components": {
+      "total_x": {
+        "mean": -15.872381350000001,
+        "half_range": 0.3854349999999993,
+        "half_range_pct": 2.428337572673046,
+        "drift_pct": 0.6312921658727636
+      },
+      "total_y": {
+        "mean": 1623.025555,
+        "half_range": 1.725999999999999,
+        "half_range_pct": 0.10634459788281024,
+        "drift_pct": 0.026642217595897195
+      },
+      "total_z": {
+        "mean": 3916.7714075000004,
+        "half_range": 1.4424999999998818,
+        "half_range_pct": 0.03682880234566974,
+        "drift_pct": 0.021016927319881994
+      },
+      "pressure_x": {
+        "mean": -2.9730814299999997,
+        "half_range": 0.43553750000000013,
+        "half_range_pct": 14.649363303850047,
+        "drift_pct": 4.8215897672200745
+      },
+      "pressure_y": {
+        "mean": 1623.238765,
+        "half_range": 1.7279999999999518,
+        "half_range_pct": 0.10645384014100671,
+        "drift_pct": 0.027101373469233844
+      },
+      "pressure_z": {
+        "mean": 3917.0464975,
+        "half_range": 1.44399999999996,
+        "half_range_pct": 0.036864510056788265,
+        "drift_pct": 0.021018259561767918
+      },
+      "viscous_x": {
+        "mean": -12.89929955,
+        "half_range": 0.08255000000000035,
+        "half_range_pct": 0.6399572293055272,
+        "drift_pct": 0.33450265909980476
+      },
+      "viscous_y": {
+        "mean": -0.21321275,
+        "half_range": 0.006672299999999992,
+        "half_range_pct": 3.1294094748086088,
+        "drift_pct": 3.5387602289262876
+      },
+      "viscous_z": {
+        "mean": -0.27512413825,
+        "half_range": 0.004498749999999996,
+        "half_range_pct": 1.6351709554150675,
+        "drift_pct": 0.06184462805854666
+      }
+    }
+  },
+  "yPlus": {
+    "hull": {
+      "time": 4000.0,
+      "min": 2.79208,
+      "max": 1019.595,
+      "average": 66.31337
+    }
+  },
+  "residuals": {
+    "source": "postProcessing/residuals/0/solverInfo.dat",
+    "first": {
+      "alpha.water": 6.67148e-07,
+      "k": 1.0,
+      "omega": 0.000483269,
+      "p_rgh": 1.0
+    },
+    "final": {
+      "alpha.water": 2.33445e-06,
+      "k": 0.000140881,
+      "omega": 3.0682e-05,
+      "p_rgh": 5.3313e-05
+    },
+    "iterations": 4000
+  }
+}

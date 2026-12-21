@@ -1,22 +1,20 @@
-# mooring-fatigue v2 (experimental) — conservative free-corrosion S-N basis.
-# Identical lines/loads to v1, but assessed against the DNV-RP-C203 free-corrosion
-# curve (single-slope, NO endurance limit, no cathodic-protection credit) instead
-# of the seawater-CP bilinear curve. Appropriate where effective CP cannot be
-# assured; yields shorter (more conservative) fatigue life than v1. Pin with
-# `digitalmodel:mooring-fatigue@2` to opt in; unpinned routing stays on v1.
+# mooring-fatigue v2 (experimental): API RP 2SK (2005) tension-ratio curves.
+# Identical lines and loads to v1 (DNVGL-OS-E301), with the API factor of 3 on
+# life (7.5). Chain is normalised by the ORQ breaking strength of its size, wire
+# rope by its own strength. Pin with `digitalmodel:mooring-fatigue@2` to opt in;
+# unpinned routing stays on v1. Until #5101, v2 used DNV-RP-C203 class D in free
+# corrosion, a welded-detail curve that is not valid for chain or wire rope.
 basename: mooring_fatigue
 
 mooring_fatigue:
   design_life_years: 25.0
   dff: 3.0
-  sn_curve:
-    curve: D
-    environment: free_corrosion
   output_dir: results
   lines:
     - id: chain-01
       material: CHAIN
-      area_mm2: 8000.0
+      sn_curve: {curve: "API-RP-2SK:studless_chain"}
+      diameter_mm: 71.4  # 8,000 mm2 over two bars
       tension_range_bins:
         - tension_range_kN: 220.0
           n_cycles: 150000
@@ -26,7 +24,9 @@ mooring_fatigue:
           n_cycles: 10000
     - id: wire-01
       material: STEEL-WIRE
-      area_mm2: 5200.0
+      sn_curve: {curve: "API-RP-2SK:stranded_rope"}
+      breaking_strength_kN: 8000.0  # example value
+      mean_load_ratio: 0.3
       tension_range_bins:
         - tension_range_kN: 180.0
           n_cycles: 180000

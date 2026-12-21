@@ -31,6 +31,8 @@ DEFAULT_ACTIVATION_ENERGY — 60 000 J/mol (typical for FBE/polyethylene coating
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
+
 
 R_GAS = 8.314                    # J/(mol·K)
 DEFAULT_ACTIVATION_ENERGY = 60_000.0  # J/mol
@@ -160,7 +162,7 @@ def evaluate_g42(
     if acceptance_radius_mm is None:
         passes = True
     else:
-        passes = corrected_net_r <= acceptance_radius_mm
+        passes = within_limit(corrected_net_r, acceptance_radius_mm)
 
     return G42TestResult(
         holiday_radius_mm=holiday_radius_mm,

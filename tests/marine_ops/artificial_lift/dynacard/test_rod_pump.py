@@ -1,5 +1,5 @@
 # ABOUTME: Regression tests for the API RP 11L rod-pump module.
-# ABOUTME: Two field fixtures -- Reed Goodman's well and the Rowlan validation case.
+# ABOUTME: Two field fixtures -- a forum member's well and the Rowlan validation case.
 """Tests for :mod:`...dynacard.rod_pump`.
 
 Fixture 1 is the driving case from the Collide "Dynamometer Discussions"
@@ -40,9 +40,9 @@ CARD_CSV = (
 )
 
 # ---------------------------------------------------------------------------
-# Fixture 1 -- Reed Goodman's well
+# Fixture 1 -- a forum member's well
 # ---------------------------------------------------------------------------
-REED = dict(
+FORUM_WELL = dict(
     rod_diameter_in=0.75,
     rod_length_ft=4200.0,
     surface_stroke_in=41.0,
@@ -56,72 +56,72 @@ REED = dict(
 
 
 @pytest.fixture(scope="module")
-def reed():
-    return analyse(**REED)
+def forum_well():
+    return analyse(**FORUM_WELL)
 
 
-def test_reed_natural_frequency(reed):
+def test_reed_natural_frequency(forum_well):
     """No = 245,000/4200 = 58.3 SPM, and dt = 60/No = 1.03 s."""
-    assert reed.natural_frequency_spm == pytest.approx(58.33, abs=0.05)
-    assert reed.peak_interval_s == pytest.approx(1.03, abs=0.01)
+    assert forum_well.natural_frequency_spm == pytest.approx(58.33, abs=0.05)
+    assert forum_well.peak_interval_s == pytest.approx(1.03, abs=0.01)
 
 
-def test_reed_single_diameter_string_has_unit_taper_factor(reed):
+def test_reed_single_diameter_string_has_unit_taper_factor(forum_well):
     """Fc = 1.000 for a single-diameter string, so No' == No."""
-    assert reed.taper_adjusted_frequency_spm == pytest.approx(
-        reed.natural_frequency_spm
+    assert forum_well.taper_adjusted_frequency_spm == pytest.approx(
+        forum_well.natural_frequency_spm
     )
 
 
-def test_reed_speed_ratio_and_undulations(reed):
+def test_reed_speed_ratio_and_undulations(forum_well):
     """N/No' = 0.110 gives 4.56 undulations -- 4 clear humps were observed."""
-    assert reed.speed_ratio == pytest.approx(0.110, abs=0.001)
-    assert reed.undulations_per_half_stroke == pytest.approx(4.56, abs=0.02)
+    assert forum_well.speed_ratio == pytest.approx(0.110, abs=0.001)
+    assert forum_well.undulations_per_half_stroke == pytest.approx(4.56, abs=0.02)
     # The observation is 4 clear humps plus a partial one near the top.
-    assert 4 <= reed.undulations_per_half_stroke < 5
+    assert 4 <= forum_well.undulations_per_half_stroke < 5
 
 
-def test_reed_rod_string_elastic_properties(reed):
+def test_reed_rod_string_elastic_properties(forum_well):
     """Er, Kr, Skr and Wr against the hand-computed values."""
-    string = reed.rod_string
+    string = forum_well.rod_string
     assert string.elastic_constant == pytest.approx(8.762e-7, rel=1e-3)
     assert string.spring_rate_lb_per_in == pytest.approx(271.7, abs=0.5)
     assert string.stroke_spring_product_lb == pytest.approx(11_141, abs=10)
     assert string.weight_in_air_lb == pytest.approx(6_863, abs=5)
 
 
-def test_reed_fluid_load_and_dimensionless_group(reed):
+def test_reed_fluid_load_and_dimensionless_group(forum_well):
     """Fo = 2,096 lb at SG 0.85, giving Fo/Skr = 0.188."""
-    assert reed.rod_string.fluid_load_lb == pytest.approx(2_096, abs=5)
-    assert reed.rod_string.fo_over_skr == pytest.approx(0.188, abs=0.002)
+    assert forum_well.rod_string.fluid_load_lb == pytest.approx(2_096, abs=5)
+    assert forum_well.rod_string.fo_over_skr == pytest.approx(0.188, abs=0.002)
 
 
-def test_reed_plunger_stroke_is_shorter_than_surface_stroke(reed):
+def test_reed_plunger_stroke_is_shorter_than_surface_stroke(forum_well):
     """Rod stretch of 7.7 in shortens the 41 in surface stroke to ~33.3 in."""
-    assert reed.rod_stretch_in == pytest.approx(7.7, abs=0.1)
-    assert reed.plunger_stroke_in == pytest.approx(33.3, abs=0.1)
-    assert reed.plunger_stroke_in < REED["surface_stroke_in"]
+    assert forum_well.rod_stretch_in == pytest.approx(7.7, abs=0.1)
+    assert forum_well.plunger_stroke_in == pytest.approx(33.3, abs=0.1)
+    assert forum_well.plunger_stroke_in < FORUM_WELL["surface_stroke_in"]
 
 
-def test_reed_pump_displacement_uses_plunger_stroke(reed):
+def test_reed_pump_displacement_uses_plunger_stroke(forum_well):
     """PD = 38.8 bfpd on plunger stroke, not the ~48 bfpd surface-stroke figure."""
-    assert reed.pump_displacement_bpd == pytest.approx(38.8, abs=0.3)
+    assert forum_well.pump_displacement_bpd == pytest.approx(38.8, abs=0.3)
     # Guard the specific error this module exists to prevent.
     surface_stroke_pd = 0.1484 * (math.pi / 4 * 1.25 ** 2) * 41.0 * 6.4
     assert surface_stroke_pd == pytest.approx(47.8, abs=0.3)
-    assert reed.pump_displacement_bpd < surface_stroke_pd
+    assert forum_well.pump_displacement_bpd < surface_stroke_pd
 
 
 def test_reed_overtravel_widens_the_displacement_range():
     """Overtravel of 2 in lifts plunger stroke to 35.3 in and PD to 41.1 bfpd."""
-    result = analyse(**REED, overtravel_in=2.0)
+    result = analyse(**FORUM_WELL, overtravel_in=2.0)
     assert result.plunger_stroke_in == pytest.approx(35.3, abs=0.1)
     assert result.pump_displacement_bpd == pytest.approx(41.1, abs=0.3)
 
 
 def test_reed_efficiency_is_undetermined_without_runtime_and_bo(reed_=None):
     """Efficiency must not be reported when runtime or Bo is unknown."""
-    result = analyse(**REED, measured_rate_bpd=23.0)
+    result = analyse(**FORUM_WELL, measured_rate_bpd=23.0)
     assert result.volumetric_efficiency is None
     assert any("volumetric efficiency" in note for note in result.undetermined)
 
@@ -129,7 +129,7 @@ def test_reed_efficiency_is_undetermined_without_runtime_and_bo(reed_=None):
 def test_reed_efficiency_computed_when_runtime_and_bo_supplied():
     """With both supplied, efficiency is reported."""
     result = analyse(
-        **REED,
+        **FORUM_WELL,
         measured_rate_bpd=23.0,
         runtime_hours_per_day=24.0,
         formation_volume_factor=1.0,
@@ -137,10 +137,10 @@ def test_reed_efficiency_computed_when_runtime_and_bo_supplied():
     assert result.volumetric_efficiency == pytest.approx(23.0 / 38.8, rel=0.02)
 
 
-def test_reed_wave_dominated_regime_is_flagged_not_faulted(reed):
+def test_reed_wave_dominated_regime_is_flagged_not_faulted(forum_well):
     """N/No' below 0.15 is expected behaviour, and must be surfaced as such."""
-    assert reed.speed_ratio < 0.15
-    assert any("wave-dominated" in note for note in reed.warnings)
+    assert forum_well.speed_ratio < 0.15
+    assert any("wave-dominated" in note for note in forum_well.warnings)
 
 
 # ---------------------------------------------------------------------------
@@ -167,7 +167,7 @@ def test_load_datum_check_passes_a_consistent_card():
 
 
 @pytest.mark.skipif(not CARD_CSV.exists(), reason="digitized card not present")
-def test_reed_card_metrics_from_digitized_card(reed):
+def test_reed_card_metrics_from_digitized_card(forum_well):
     """Card metrics against the published digitization, and the datum warning."""
     positions, up, down = [], [], []
     with CARD_CSV.open() as handle:
@@ -180,8 +180,8 @@ def test_reed_card_metrics_from_digitized_card(reed):
         position_in=positions + positions[::-1],
         load_lb=up + down[::-1],
         strokes_per_minute=6.4,
-        rod_weight_in_air_lb=reed.rod_string.weight_in_air_lb,
-        buoyant_rod_weight_lb=reed.rod_string.buoyant_weight_lb,
+        rod_weight_in_air_lb=forum_well.rod_string.weight_in_air_lb,
+        buoyant_rod_weight_lb=forum_well.rod_string.buoyant_weight_lb,
     )
     assert card.peak_load_lb == pytest.approx(12_438, abs=40)
     assert card.peak_load_position_in == pytest.approx(7.5, abs=0.5)
@@ -318,20 +318,20 @@ def test_divergence_onset_is_the_earliest_top_of_stroke():
 def test_envelope_refuses_resonant_speed_ratio():
     """N/No' above 0.35 invalidates the RP 11L correlations."""
     with pytest.raises(ValidityError, match="exceeds 0.35"):
-        analyse(**{**REED, "strokes_per_minute": 30.0})
+        analyse(**{**FORUM_WELL, "strokes_per_minute": 30.0})
 
 
 def test_envelope_refuses_tapered_string_without_taper_factor():
     """Fc = 1.000 is only valid for a single-diameter string."""
     with pytest.raises(ValidityError, match="taper factor"):
-        analyse(**REED, is_tapered=True)
+        analyse(**FORUM_WELL, is_tapered=True)
 
 
 @pytest.mark.parametrize("geometry", ["mark_ii", "rotaflex", "hydraulic"])
 def test_envelope_refuses_non_class_i_unit_geometry(geometry):
     """Long-stroke and Mark II units have different kinematics."""
     with pytest.raises(ValidityError, match="Class I"):
-        analyse(**{**REED, "unit_geometry": geometry})
+        analyse(**{**FORUM_WELL, "unit_geometry": geometry})
 
 
 def test_non_steel_sonic_velocity_trips_the_natural_frequency_cross_check():

@@ -1,0 +1,1 @@
+- Main health (#5482): the OrcaFlex model catalogue page is rebuilt for the new text reference from `tests/scripts/test_fast_gate_workflows.py`, and the drilling and SCR/SLWR worked-configuration builders round to 12 digits before 6, so a value on a 6-digit half-point (82.01025 N/m, 54.76875 m) no longer flips its last digit with floating-point noise between runners.

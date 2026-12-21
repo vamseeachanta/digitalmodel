@@ -1,0 +1,53 @@
+"""Shared helpers of the heat-transfer runs: dictionary writer, lattice mesh, grid uncertainty."""
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import pytest
+
+COMMON = Path(__file__).resolve().parents[2] / "docs/domains/cfd/runs/common"
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(f"ht_common_{name}", COMMON / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_second_order_sequence_is_recovered():
+    u = load("study").uncertainty([4, 2, 1], [1.16, 1.04, 1.01])
+    assert u["state"] == "monotonic"
+    assert u["order"] == pytest.approx(2.0)
+    assert u["extrapolated"] == pytest.approx(1.0)
+    assert u["U_fine_pct"] == pytest.approx(100 * 1.25 * 0.01 / 1.01)
+
+
+def test_high_observed_order_is_capped():
+    u = load("study").uncertainty([4, 2, 1], [1.64, 1.04, 1.01])
+    assert u["order"] > 4 and u["order_used"] == 2.0
+    assert u["U_fine_pct"] == pytest.approx(100 * 1.25 * 0.01 / 1.01)
+
+
+@pytest.mark.parametrize("f, state", [([1.0, 1.1, 1.05], "oscillatory"), ([1.0, 1.1, 1.3], "divergent"),
+                                      ([1.0, 1.1, 0.9], "divergent")])
+def test_other_triplets_are_not_called_converged(f, state):
+    u = load("study").uncertainty([4, 2, 1], f)
+    assert u["state"] == state
+    assert (u["U_fine_pct"] is None) == (state == "divergent")
+
+
+def test_patterns_are_quoted_and_lattice_has_every_outer_face(tmp_path):
+    of = load("ofcase")
+    of.write(tmp_path / "T", {"boundaryField": {"duct.*": {"type": "zeroGradient"}}})
+    assert '"duct.*"' in (tmp_path / "T").read_text(encoding="utf-8")
+    lat = of.Lattice(([0, 1, 2], [0, 1], [0, 1]), ([(2, 1), (3, 1)], [(4, 1)], [(5, 1)]),
+                     lambda i, j, k: "ab"[i], lambda i, j, k, side: "wall" + side[1], {"wallx": "wall"})
+    assert lat.counts() == {"a": 40, "b": 60}
+    lat.write(tmp_path / "blockMeshDict")
+    txt = (tmp_path / "blockMeshDict").read_text(encoding="utf-8")
+    assert txt.count("hex (") == 2
+    faces = txt[txt.index("boundary"):].count("(") - 1 - 3        # list brackets
+    assert faces == 10                                             # 2 x 6 less the shared face twice

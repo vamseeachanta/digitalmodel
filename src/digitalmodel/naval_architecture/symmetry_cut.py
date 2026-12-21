@@ -277,8 +277,10 @@ class SymmetryCutReport:
 
     @property
     def ok(self) -> bool:
-        return self.location_outside_all and all(
-            section.clean for section in self.sections.values()
+        return (
+            bool(self.sections)
+            and self.location_outside_all
+            and all(section.clean for section in self.sections.values())
         )
 
     def failures(self) -> List[str]:
@@ -321,7 +323,12 @@ def check_symmetry_cut(
     centreplane_y: float = 0.0,
     tolerance: float = DEFAULT_TOLERANCE_M,
 ) -> SymmetryCutReport:
-    """Both halves of the half-domain premise, measured on real triangles."""
+    """Both halves of the half-domain premise, measured on real triangles.
+
+    Raises ValueError when there is no region to check.
+    """
+    if not regions:
+        raise ValueError("check_symmetry_cut needs at least one region")
     # Imported lazily so the section arithmetic stays usable without the
     # containment index, which is the expensive half of this module's imports.
     from digitalmodel.naval_architecture.solid_occlusion import (  # noqa: PLC0415

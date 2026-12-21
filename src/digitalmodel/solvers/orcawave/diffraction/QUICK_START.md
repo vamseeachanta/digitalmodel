@@ -11,13 +11,13 @@ specs/modules/orcawave/diffraction-analysis/inputs/geometry/
 
 ### 1. List Available Vessels
 ```bash
-python src/modules/orcawave/diffraction/orchestrator.py --list-vessels
+python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --list-vessels
 ```
 
 ### 2. Validate Geometry Files
 ```bash
 # Validate tug_30m_1 geometry
-python src/modules/orcawave/diffraction/scripts/validate_geometry.py \
+python src/digitalmodel/solvers/orcawave/diffraction/scripts/validate_geometry.py \
     --path specs/modules/orcawave/diffraction-analysis/inputs/geometry \
     --vessel tug_30m_1
 ```
@@ -25,16 +25,16 @@ python src/modules/orcawave/diffraction/scripts/validate_geometry.py \
 ### 3. Run Complete Analysis
 ```bash
 # Run full workflow for tug_30m_1
-python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1
+python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1
 
 # Dry run (validation only)
-python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --dry-run
+python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --dry-run
 ```
 
 ### 4. Run Specific Phase
 ```bash
 # Setup and validation only
-python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --phase setup
+python src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --phase setup
 
 # Available phases: setup, execute, process, qa, package
 ```
@@ -42,7 +42,7 @@ python src/modules/orcawave/diffraction/orchestrator.py --vessel tug_30m_1 --pha
 ## Directory Structure
 
 ```
-src/modules/orcawave/diffraction/
+src/digitalmodel/solvers/orcawave/diffraction/
 ├── orchestrator.py              # Main workflow controller
 ├── configs/
 │   ├── base_diffraction_config.yml

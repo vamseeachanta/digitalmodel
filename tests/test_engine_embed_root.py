@@ -21,6 +21,7 @@ drives a hermetic, offline run.
 
 from __future__ import annotations
 
+import copy
 import inspect
 import shutil
 import sys
@@ -31,7 +32,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from digitalmodel.engine import engine  # noqa: E402
+from digitalmodel.engine import _with_overwrite_default, engine  # noqa: E402
 
 CACHE_FIXTURE = (
     REPO_ROOT
@@ -221,6 +222,20 @@ def test_embed_skips_config_dir_recopy(tmp_path, monkeypatch):
 # --------------------------------------------------------------------------- #
 # Backward compatibility (default/file path unchanged)
 # --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("given, expected", [
+    ({}, False),
+    ({"default": None}, False),
+    ({"default": {"log_level": "INFO", "config": {"overwrite": {"output": True}}}}, True),
+])
+def test_missing_overwrite_option_means_no_overwrite(given, expected):
+    before = copy.deepcopy(given)
+    result = _with_overwrite_default(given)
+    assert result["default"]["config"]["overwrite"]["output"] is expected
+    assert given == before  # the caller's cfg is left alone
+    if given.get("default"):
+        assert result["default"]["log_level"] == "INFO"
 
 
 def test_default_path_unchanged_golden(tmp_path, monkeypatch):

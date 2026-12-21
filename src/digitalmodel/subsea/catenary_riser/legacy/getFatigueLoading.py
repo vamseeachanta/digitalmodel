@@ -26,7 +26,7 @@ def configuration_inputs(arguments):
 
 
 def getFatigueData(data):
-    SeasDF = pd.read_excel(data["WorkBook"])
+    SeasDF = pd.read_excel(data["WorkBook"], sheet_name=data["WorkSheet"], index_col=0)
     return SeasDF
 
 

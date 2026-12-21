@@ -33,6 +33,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional
 
+from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
 from digitalmodel.marine_ops.installation.go_no_go import (
     CriterionState,
     DecisionState,
@@ -59,7 +60,8 @@ def screen_fleet(
     lift_te: float,
     radius_m: float,
     *,
-    daf: float = 1.30,
+    daf: Optional[float] = None,
+    lift_location: Optional[str] = None,
     static_uc_limit: float = 0.70,
     base: Optional[Path] = None,
 ) -> list[VesselVerdict]:
@@ -68,8 +70,9 @@ def screen_fleet(
     Returns one ``VesselVerdict`` per vessel, sorted best (lowest dynamic UC)
     first. A vessel whose published curve cannot carry the lift at the radius
     (dynamic UC > 1) is NO_GO; static UC over its limit but dynamic within is
-    MARGINAL.
+    MARGINAL. Give ``daf``, or ``lift_location`` for DNVGL-ST-N001 (2016) Table 16-1.
     """
+    daf, _ = lift_dynamic_factor(lift_te, daf, lift_location)
     fleet = installation_vessels(base)
     verdicts: list[VesselVerdict] = []
     for name, info in fleet.items():
@@ -120,12 +123,13 @@ def screen_fleet(
     return verdicts
 
 
-def _print_table(lift_te, radius_m, daf, verdicts) -> None:
+def _print_table(lift_te, radius_m, daf, daf_basis, verdicts) -> None:
     icon = {"GO": "[GO]      ", "MARGINAL": "[MARGINAL]", "NO_GO": "[NO_GO]   "}
     print("=" * 84)
     print("  CRANE GO/NO-GO SCREEN — real vessel-database crane curves")
     print("=" * 84)
     print(f"  Lift: {lift_te:.0f} te   Working radius: {radius_m:.0f} m   DAF: {daf:.2f}")
+    print(f"  DAF basis: {daf_basis}")
     print("-" * 84)
     print(f"  {'decision':10} {'vessel':28} {'SWL@R te':>9} {'stat UC':>8} {'dyn UC':>7}")
     print("-" * 84)
@@ -149,18 +153,25 @@ def main() -> None:
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--lift-te", type=float, default=1200.0, help="Lift weight [te]")
     p.add_argument("--radius-m", type=float, default=30.0, help="Crane working radius [m]")
-    p.add_argument("--daf", type=float, default=1.30, help="Dynamic amplification factor")
+    p.add_argument("--daf", type=float, default=None,
+                   help="Project dynamic factor, instead of --lift-location")
+    p.add_argument("--lift-location", default="offshore",
+                   choices=("onshore", "inshore", "offshore"),
+                   help="Location for DNVGL-ST-N001 (2016) Table 16-1 (default offshore)")
     p.add_argument("--json", action="store_true", help="Also write a JSON results file")
     args = p.parse_args()
 
-    verdicts = screen_fleet(args.lift_te, args.radius_m, daf=args.daf)
-    _print_table(args.lift_te, args.radius_m, args.daf, verdicts)
+    daf, daf_basis = lift_dynamic_factor(
+        args.lift_te, args.daf, None if args.daf is not None else args.lift_location
+    )
+    verdicts = screen_fleet(args.lift_te, args.radius_m, daf=daf)
+    _print_table(args.lift_te, args.radius_m, daf, daf_basis, verdicts)
 
     if args.json:
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         out = OUTPUT_DIR / "go_no_go_crane_curves.json"
         out.write_text(json.dumps({
-            "lift_te": args.lift_te, "radius_m": args.radius_m, "daf": args.daf,
+            "lift_te": args.lift_te, "radius_m": args.radius_m, "daf": daf, "daf_basis": daf_basis,
             "verdicts": [asdict(v) for v in verdicts],
         }, indent=2))
         print(f"\nWrote {out}")

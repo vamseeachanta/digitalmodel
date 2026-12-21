@@ -1,0 +1,23 @@
+order: 71
+id: fpso-mooring-full
+basename: fpso_mooring_full
+title: FPSO spread-mooring environmental load and static equilibrium workflow
+input: examples/workflows/fpso-mooring-full/input.yml
+outputs:
+  - examples/workflows/fpso-mooring-full/results/input.yml
+  - examples/workflows/fpso-mooring-full/results/fpso_mooring_full_summary.json
+  - examples/workflows/fpso-mooring-full/results/fpso_mooring_full_line_tensions.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[fpso-mooring-full]
+runtime: offline
+parametric:
+  physics: linear
+  response: max_line_tension_N
+  # reference FPSO (vessel + 8x R4 120mm chain) baked in; axes are the sea
+  # state + water depth. A project re-bakes its own vessel/mooring.
+  tolerance: {metric: max_rel_error, threshold: 0.10}
+  axes:
+    - {name: Hs, scale: linear, grid: [2.0, 3.0, 4.0, 5.0]}
+    - {name: Tp, scale: linear, grid: [9.0, 11.0, 13.0]}
+    # depth must stay below the reference 2000 m line length (catenary feasibility)
+    - {name: water_depth_m, scale: linear, grid: [500.0, 1000.0, 1500.0]}
+  atlas: atlases/fpso_mooring_full

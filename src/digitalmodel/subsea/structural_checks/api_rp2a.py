@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Literal
 
 from digitalmodel.citations.schema import Citation, CitedValue, validate_citation
+from digitalmodel.common.limits import within_limit
 
 Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 
@@ -203,7 +204,7 @@ def _check(
         raise ValueError("unity ratio is not representable")
     # The unity boundary follows the definition demand/allowable, not an
     # assumed API acceptance coefficient: demand <= supplied allowable.
-    passes = stress <= allowable.value
+    passes = within_limit(stress, allowable.value)
     return CheckResult(
         name, stress, allowable.value, ratio, passes, "PASS" if passes else "FAIL",
         f"{reference}; supplied allowable: {allowable.citation.code_id} "

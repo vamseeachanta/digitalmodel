@@ -3,12 +3,16 @@
 
 """Synthetic data-boundary regressions; no physical-method qualification."""
 
+import io
 import math
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from digitalmodel.asset_integrity.assessment.ffs_workflow import _to_grid as _yaml_to_grid
+from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
+from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
 from digitalmodel.asset_integrity.assessment.pitting import (
     assess_pitting,
     assess_pitting_level2_equivalent_lta,
@@ -175,3 +179,170 @@ def test_explicit_pitch_requires_a_positive_finite_number(pitch):
     with pytest.raises(ValueError, match="row_spacing_in"):
         characterize_pit_field(pd.DataFrame([[0.3, 0.5]]), 0.5,
                                row_spacing_in=pitch)
+
+
+# --- #3851: custom-threshold extent and axial-coordinate provenance ---------
+#
+# Synthetic grid from the issue: four axial rows whose first column reads
+# 0.460 in against a 0.500 in background, nominal wall 0.500 in, OD 24 in.
+# A population threshold of 0.95 x nominal (0.475 in) makes the 0.460 in
+# column one pit spanning all four rows; the engine's own 0.9 x nominal flaw
+# mask (0.450 in) finds no flawed row.  At an explicit 10 in pitch the
+# characterized extent is 40 in.
+
+_ISSUE_ROWS = [[0.46, 0.50]] * 4
+_OD, _WT, _PITCH = 24.0, 0.50, 10.0
+
+
+def _issue_level2(t_min_in, *, threshold=0.95, rows=_ISSUE_ROWS):
+    char = characterize_pit_field(pd.DataFrame(rows), _WT,
+                                  pit_threshold_fraction=threshold,
+                                  row_spacing_in=_PITCH)
+    return char, assess_pitting_level2_equivalent_lta(
+        char, nominal_od_in=_OD, nominal_wt_in=_WT, t_min_in=t_min_in)
+
+
+def _closed_form_lml(length_in, t_mm_in, t_c_in):
+    """The engine's documented equations, evaluated independently here.
+
+    lambda = 1.285 L / sqrt(D t_c), D = OD - 2 t_c; M_t = sqrt(1 + 0.48 lambda^2)
+    for 0.354 < lambda <= 20; R_t = t_mm / t_c; RSF = R_t / (1 - (1 - R_t) / M_t).
+    """
+    lam = 1.285 * length_in / math.sqrt((_OD - 2.0 * t_c_in) * t_c_in)
+    assert 0.354 < lam <= 20.0
+    mt = math.sqrt(1.0 + 0.48 * lam ** 2)
+    rt = t_mm_in / t_c_in
+    return lam, mt, rt / (1.0 - (1.0 - rt) / mt)
+
+
+def test_custom_threshold_extent_reaches_the_engine_unchanged():
+    char, result = _issue_level2(0.47)
+    assert char.pit_count == 1
+    assert char.pitted_region_length_in == pytest.approx(40.0)
+    assert result["equivalent_lta"]["axial_extent_in"] == pytest.approx(40.0)
+    assert result["flaw_length_in"] == pytest.approx(40.0)
+    # Required wall above the observed pit wall: Rt < 1, so the extent
+    # changes the RSF and the test cannot pass through the Rt = 1 cap.
+    assert result["rt"] < 1.0
+    lam, mt, rsf = _closed_form_lml(40.0, 0.46, 0.47)
+    assert result["lambda"] == pytest.approx(lam, rel=1e-12)
+    assert result["folias_factor"] == pytest.approx(mt, rel=1e-12)
+    assert result["rsf"] == pytest.approx(rsf, rel=1e-12)
+    # Main before #3851 used one 10 in pitch here; that RSF is larger.
+    assert result["rsf"] < _closed_form_lml(10.0, 0.46, 0.47)[2] - 1e-3
+
+
+def test_custom_threshold_extent_matches_an_engine_that_detects_the_rows():
+    """Second route: a nominal wall whose 0.9 mask detects all four rows.
+
+    The nominal wall enters the LML RSF only through the flaw mask, so the
+    engine's own extent detection gives an independent 40 in comparator.
+    """
+    _, result = _issue_level2(0.47)
+    direct = Level2Engine("LML", _OD, 0.52, 0.47).evaluate(
+        pd.DataFrame([[0.46]] * 4, index=np.arange(4) * _PITCH))
+    assert direct["flaw_length_in"] == pytest.approx(40.0)
+    assert result["rsf"] == pytest.approx(direct["rsf"], rel=1e-12)
+    assert result["folias_factor"] == pytest.approx(direct["folias_factor"], rel=1e-12)
+
+
+def test_capped_ratio_control_keeps_the_extent_without_changing_rsf():
+    char, result = _issue_level2(0.40)
+    assert result["flaw_length_in"] == pytest.approx(40.0)
+    assert result["rt"] == 1.0
+    assert result["rsf"] == 1.0
+
+
+def test_default_threshold_control_is_unchanged_by_the_extent_override():
+    rows = [[0.44, 0.50]] * 4  # below 0.9 x nominal: both masks agree
+    char, result = _issue_level2(0.47, threshold=0.90, rows=rows)
+    engine = Level2Engine("LML", _OD, _WT, 0.47, row_spacing_in=_PITCH).evaluate(
+        pd.DataFrame([[char.t_avg_pit_in]] * 4))
+    assert char.pitted_region_length_in == pytest.approx(40.0)
+    assert engine["flaw_length_in"] == pytest.approx(40.0)
+    assert result["rsf"] == pytest.approx(engine["rsf"], rel=1e-12)
+
+
+@pytest.mark.parametrize("length", [0.0, -1.0, np.nan, np.inf, True, "40"])
+def test_engine_flaw_length_override_requires_a_positive_finite_number(length):
+    with pytest.raises(ValueError, match="flaw_length_in"):
+        Level2Engine("LML", _OD, _WT, 0.47, flaw_length_in=length)
+
+
+def test_engine_flaw_length_override_suppresses_singleton_spacing_flag():
+    result = Level2Engine("LML", _OD, _WT, 0.47, flaw_length_in=12.0).evaluate(
+        pd.DataFrame([[0.40]]))
+    assert result["flaw_length_in"] == 12.0
+    assert "ffs.row_spacing_assumed" not in result["applicability"].flags
+
+
+def _csv(text, **kwargs):
+    return GridParser.from_csv(io.StringIO(text), **kwargs)
+
+
+_PIT_ROWS = [[0.30, 0.50]] * 4
+_PIT_CSV = "".join("0.30,0.50\n" for _ in range(4))
+
+
+@pytest.mark.parametrize("grid,expected_pitch,expected_source", [
+    pytest.param(pd.DataFrame(_PIT_ROWS), 1.0, "assumed_unit_spacing",
+                 id="dataframe-default-range-index"),
+    pytest.param(pd.DataFrame(_PIT_ROWS, index=pd.RangeIndex(0, 4, 1)), 1.0,
+                 "assumed_unit_spacing", id="dataframe-explicit-unit-range-index"),
+    pytest.param(pd.DataFrame(_PIT_ROWS, index=pd.RangeIndex(0, 40, 10)), 10.0,
+                 "index", id="dataframe-range-index-step-10"),
+    pytest.param(pd.DataFrame(_PIT_ROWS, index=np.arange(4) * 2.5), 2.5,
+                 "index", id="dataframe-numeric-index"),
+    pytest.param(GridParser.from_numpy(np.array(_PIT_ROWS)), 1.0,
+                 "assumed_unit_spacing", id="from-numpy"),
+    pytest.param(_csv(_PIT_CSV), 1.0, "assumed_unit_spacing",
+                 id="from-csv-without-index-column"),
+    pytest.param(_csv("".join(f"{i},0.30,0.50\n" for i in range(4)), index_col=0),
+                 1.0, "index", id="from-csv-index-column-0-1-2-3"),
+    pytest.param(_csv("".join(f"{5 * i},0.30,0.50\n" for i in range(4)), index_col=0),
+                 5.0, "index", id="from-csv-index-column-step-5"),
+    pytest.param(GridParser.from_numpy(_yaml_to_grid(_PIT_ROWS)), 1.0,
+                 "assumed_unit_spacing", id="yaml-list"),
+])
+def test_axial_spacing_source_for_each_input_route(grid, expected_pitch, expected_source):
+    char = characterize_pit_field(grid, 0.5)
+    assert char.row_spacing_in == expected_pitch
+    assert char.row_spacing_source == expected_source
+    flagged = "pitting.row_spacing_assumed" in _level2(char)["applicability"].flags
+    assert flagged is (expected_source == "assumed_unit_spacing")
+
+
+@pytest.mark.parametrize("grid", [
+    pd.DataFrame(_PIT_ROWS), GridParser.from_numpy(np.array(_PIT_ROWS)), _csv(_PIT_CSV),
+])
+def test_explicit_pitch_overrides_generated_labels(grid):
+    char = characterize_pit_field(grid, 0.5, row_spacing_in=3.0)
+    assert (char.row_spacing_in, char.row_spacing_source) == (3.0, "explicit")
+    assert char.pitted_region_length_in == pytest.approx(12.0)
+
+
+def test_generated_label_marker_survives_copy_and_renormalisation():
+    generated = GridParser.from_numpy(np.array(_PIT_ROWS))
+    for grid in (generated.copy(), GridParser.from_dataframe(generated),
+                 GridParser.from_dataframe(generated, input_units="mm") * 25.4):
+        assert GridParser.axial_coordinate_origin(grid) == "generated"
+        assert characterize_pit_field(grid, 0.5).row_spacing_source == (
+            "assumed_unit_spacing")
+
+
+def test_coordinator_escalates_pitting_grid_without_physical_pitch():
+    from digitalmodel.asset_integrity.assessment.ffs_coordinator import (
+        FFSComponent, assess_component,
+    )
+    component = FFSComponent(
+        component_id="synthetic-3851", design_code="B31.8", nominal_od_in=_OD,
+        nominal_wt_in=_WT, design_pressure_psi=500.0, smys_psi=52_000.0,
+    )
+    grid = np.array(_PIT_ROWS)
+    unpitched = assess_component(component, grid, force_type="PITTING")
+    assert "pitting.row_spacing_assumed" in unpitched.applicability.flags
+    assert unpitched.verdict == "ESCALATE"
+    pitched = assess_component(component, grid, force_type="PITTING",
+                               row_spacing_in=_PITCH)
+    assert "pitting.row_spacing_assumed" not in pitched.applicability.flags
+    assert pitched.level2["flaw_length_in"] == pytest.approx(4 * _PITCH)

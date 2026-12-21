@@ -7,6 +7,8 @@ Covers main ballast tank capacity, water density compensation,
 and submerged stability from USNA EN400 Chapter 10.
 """
 
+from digitalmodel.naval_architecture._checks import finite, positive
+
 G = 32.17  # ft/s²
 LT_TO_LB = 2240.0
 
@@ -18,6 +20,9 @@ def mbt_capacity(
 
     MBT = submerged_displacement - surface_displacement
     """
+    positive(surface_disp_lt=surface_disp_lt, submerged_disp_lt=submerged_disp_lt)
+    if submerged_disp_lt < surface_disp_lt:
+        raise ValueError("submerged_disp_lt must not be less than surface_disp_lt")
     return submerged_disp_lt - surface_disp_lt
 
 
@@ -36,6 +41,11 @@ def density_compensation(
         rho_initial: initial water density in slug/ft³
         rho_final: final water density in slug/ft³
     """
+    positive(
+        submerged_weight_lt=submerged_weight_lt,
+        rho_initial=rho_initial,
+        rho_final=rho_final,
+    )
     weight_lb = submerged_weight_lt * LT_TO_LB
     volume_ft3 = weight_lb / (rho_initial * G)
     new_buoyancy_lb = rho_final * G * volume_ft3
@@ -55,5 +65,13 @@ def submerged_bg_after_weight_shift(
     New KG = KG + w*(new_pos - old_pos) / W
     BG = KB - KG (positive = stable, B above G)
     """
+    positive(displacement_lt=displacement_lt)
+    finite(
+        kb_ft=kb_ft,
+        kg_ft=kg_ft,
+        moved_weight_lt=moved_weight_lt,
+        old_pos_ft=old_pos_ft,
+        new_pos_ft=new_pos_ft,
+    )
     new_kg = kg_ft + moved_weight_lt * (new_pos_ft - old_pos_ft) / displacement_lt
     return kb_ft - new_kg

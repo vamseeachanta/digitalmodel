@@ -62,10 +62,16 @@ class MarkdownReporter:
         passed = sum(1 for r in results if r.overall_status == ValidationStatus.PASS)
         warned = sum(1 for r in results if r.overall_status == ValidationStatus.WARN)
         failed = sum(1 for r in results if r.overall_status == ValidationStatus.FAIL)
+        # #5438: unknown, skipped and incomplete results are counted, never dropped.
+        unevaluated = total - passed - warned - failed
 
         total_issues = sum(len(r.issues) for r in results)
-        total_critical = sum(r.level_3.critical_issues if r.level_3 else 0 for r in results)
-        total_warnings = sum(r.level_3.warnings if r.level_3 else 0 for r in results)
+        total_critical = sum(
+            sum(1 for i in r.issues if i.severity == Severity.CRITICAL) for r in results
+        )
+        total_warnings = sum(
+            sum(1 for i in r.issues if i.severity == Severity.WARNING) for r in results
+        )
 
         return f"""## Executive Summary
 
@@ -75,6 +81,7 @@ class MarkdownReporter:
 | ✅ Passed | {passed} |
 | ⚠️ Warnings | {warned} |
 | ❌ Failed | {failed} |
+| Not evaluated | {unevaluated} |
 | Total Issues | {total_issues} |
 | Critical Issues | {total_critical} |
 | Warnings | {total_warnings} |
@@ -150,15 +157,19 @@ class MarkdownReporter:
 
     def _generate_level_2_section(self, level_2) -> str:
         """Generate Level 2 section."""
+        loadable = "Yes" if level_2.orcaflex_loadable else "No"
+        statics = "Passed" if level_2.static_analysis_passed else "Failed"
+        if level_2.status == ValidationStatus.SKIPPED:
+            loadable = statics = "Not run"
         output = f"""#### Level 2: OrcaFlex API
 
 | Check | Result |
 |-------|--------|
 | Software Available | {level_2.orcaflex_available.value.upper()} |
 | Version | {level_2.orcaflex_version or 'N/A'} |
-| File Loadable | {"Yes" if level_2.orcaflex_loadable else "No"} |
+| File Loadable | {loadable} |
 | Object Count | {level_2.object_count} |
-| Static Analysis | {"Passed" if level_2.static_analysis_passed else "Failed"} |
+| Static Analysis | {statics} |
 
 """
 
@@ -238,5 +249,6 @@ class MarkdownReporter:
             ValidationStatus.WARN: "⚠️",
             ValidationStatus.FAIL: "❌",
             ValidationStatus.SKIPPED: "⏭️",
-            ValidationStatus.UNKNOWN: "❔"
+            ValidationStatus.UNKNOWN: "❔",
+            ValidationStatus.INCOMPLETE: "🟠"
         }.get(status, "❔")

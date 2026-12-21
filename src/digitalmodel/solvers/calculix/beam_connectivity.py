@@ -17,13 +17,13 @@ def validate_beam_node_order(node_order: str) -> None:
 
 def beam_connectivity(connectivity: Any, element_type: str,
                       node_order: str, node_count: int) -> Any:
-    """Return B32 rows in CalculiX order without changing caller storage.
+    """Return B32 or B32R rows in CalculiX order without changing caller storage.
 
-    Only declared Gmsh B32 rows are validated here. IDs are dense zero-based
+    Only declared Gmsh quadratic beam rows are validated here. IDs are dense zero-based
     indices into the supplied nodes, independent of coordinate units. Object
     dtype preserves boolean and floating-point IDs until their rejection.
     """
-    if element_type != "B32" or node_order != "gmsh":
+    if element_type not in ("B32", "B32R") or node_order != "gmsh":
         return connectivity
     rows = np.asarray(connectivity, dtype=object)
     if rows.ndim != 2 or rows.shape[1] != 3:

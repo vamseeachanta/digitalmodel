@@ -35,7 +35,7 @@ LineTypes:
     InitialX: 0
     InitialY: 0
     InitialZ: -20
-    Mass: 500000
+    Mass: 500  # te (#5434; was 500000, a mass in kg)
     Volume: 500
     Height: 5
     Diameter: 10

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
 ABOUTME: Catenary analysis for mooring lines including geometry calculations,
-tension distribution, and horizontal/vertical stiffness per DNV-OS-E301.
+tension distribution, and horizontal/vertical stiffness from inextensible
+grounded catenary geometry with series elastic stretch (no standard clause
+is implemented; #4278 item 15).
 """
 
 import numpy as np
 from typing import Dict, Optional
-import logging
 
 from .models import (
     MooringLineProperties,
@@ -14,7 +15,22 @@ from .models import (
     StiffnessResult
 )
 
-logger = logging.getLogger(__name__)
+class LiftOffError(ValueError):
+    """The suspended arc exceeds the line: the grounded catenary does not apply."""
+
+
+def _check_line(line: MooringLineProperties) -> None:
+    """Reject nonfinite or negative line inputs (zero length means unspecified)."""
+    if not np.isfinite(line.length) or line.length < 0:
+        raise ValueError("Line length must be finite and nonnegative")
+    if not np.isfinite(line.weight_water):
+        raise ValueError("Line submerged weight must be finite")
+
+
+def _check_height(z: float) -> None:
+    """A grounded catenary needs a positive, finite vertical span."""
+    if not np.isfinite(z) or z <= 0:
+        raise ValueError("Vertical height must be positive and finite")
 
 
 def _grounded_reach_derivative(r: float) -> float:
@@ -77,10 +93,12 @@ class CatenaryAnalyzer:
             CatenaryResult with geometry and tensions
 
         Raises:
-            ValueError: If tension or weight is invalid or the suspended arc exceeds line length.
+            ValueError: If horizontal tension is too low for catenary solution
         """
-        if horizontal_tension <= 0:
-            raise ValueError("Horizontal tension must be positive")
+        if not np.isfinite(horizontal_tension) or horizontal_tension <= 0:
+            # A zero horizontal tension is a vertical line, which has no catenary.
+            raise ValueError("Horizontal tension must be positive and finite")
+        _check_line(line)
 
         # Line weight per unit length in water (kN/m)
         w = line.weight_water * self.g / 1000.0
@@ -97,6 +115,7 @@ class CatenaryAnalyzer:
 
         # Vertical height (default to water depth)
         z = vertical_height if vertical_height is not None else self.water_depth
+        _check_height(z)
 
         # General Physics I: Classical Mechanics, section 19.3, The Catenary
         # (2024 web edition), https://phys.libretexts.org/@go/page/92208:
@@ -104,6 +123,16 @@ class CatenaryAnalyzer:
         # s²=z²+2az; z is a vertical span, never the horizontal argument.
         s = np.sqrt(z * (z + 2 * a))
         x = a * np.arccosh(1 + z / a)
+
+        # The grounded model needs the suspended arc to fit on the line; a
+        # longer arc means the line lifts off the anchor (#4278 item 5).
+        # Length 0 marks a library record with the length unspecified.
+        if line.length > 0 and s > line.length * (1 + 1e-12):
+            raise LiftOffError(
+                f"Suspended arc length {s:.3f} m exceeds the available line length "
+                f"{line.length:.3f} m; the line lifts off and the grounded catenary "
+                "model does not apply"
+            )
 
         # Tension at fairlead (top of catenary)
         # T = sqrt(H² + (w*s)²)
@@ -117,9 +146,7 @@ class CatenaryAnalyzer:
         angle_fairlead = np.degrees(np.arctan2(w * s, H))
 
         # Grounded length (line lying on seabed)
-        if line.length < s:
-            raise ValueError(f"line length {line.length} m is shorter than the suspended arc {s} m")
-        grounded_length = line.length - s
+        grounded_length = max(0.0, line.length - s)
 
         return CatenaryResult(
             horizontal_tension=H,
@@ -144,50 +171,41 @@ class CatenaryAnalyzer:
         """
         Solve for horizontal tension given target fairlead tension.
 
-        Uses iterative Newton-Raphson method to find H that produces
-        the desired fairlead tension.
+        Uses the closed form H = T_top - w*z for a grounded catenary.
 
         Args:
             line: Mooring line properties
             target_fairlead_tension: Desired tension at fairlead (kN)
             vertical_height: Vertical span (m). If None, uses water_depth.
-            max_iterations: Maximum iterations for convergence
-            tolerance: Convergence tolerance (kN)
+            max_iterations: Retained for compatibility; no iteration is needed.
+            tolerance: Retained for compatibility; the solution is closed form.
 
         Returns:
             CatenaryResult with converged solution
 
         Raises:
-            RuntimeError: If solution doesn't converge
+            ValueError: If inputs do not admit a grounded catenary solution.
         """
         z = vertical_height if vertical_height is not None else self.water_depth
+        if not np.isfinite(target_fairlead_tension):
+            raise ValueError("Target fairlead tension must be finite")
+        _check_line(line)
+        _check_height(z)
         w = line.weight_water * self.g / 1000.0
-        # Start at the analytical solution (LibreTexts §19.3). An arbitrary
-        # trial tension can require more line than the actual solution.
+        if w <= 0:
+            raise ValueError("Touchdown catenary requires positive submerged weight")
+
+        # Section 19.3 cited in solve_catenary: in the grounded model
+        # T_top = H + w*z exactly, so H follows directly; any positive H is
+        # admissible (no lower clamp).
         H = target_fairlead_tension - w * z
-
-        for iteration in range(max_iterations):
-            # Calculate fairlead tension with current H
-            result = self.solve_catenary(line, H, z)
-            T_current = result.fairlead_tension
-
-            # Check convergence
-            error = T_current - target_fairlead_tension
-            if abs(error) < tolerance:
-                logger.debug(f"Converged in {iteration + 1} iterations")
-                return result
-
-            # Section 19.3 cited in solve_catenary: s²=z²+2Hz/w gives
-            # T²=H²+(ws)²=(H+wz)². At fixed z and w, dT/dH=1.
-            H -= error
-
-            # Ensure H stays positive
-            H = max(0.1, H)
-
-        raise RuntimeError(
-            f"Failed to converge after {max_iterations} iterations. "
-            f"Last error: {error:.2f} kN"
-        )
+        if H <= 0:
+            raise ValueError(
+                f"Target fairlead tension {target_fairlead_tension:.3f} kN does not "
+                f"exceed the suspended weight w*z = {w * z:.3f} kN; no positive "
+                "horizontal tension exists in the grounded model"
+            )
+        return self.solve_catenary(line, H, z)
 
     def calculate_stiffness(
         self,
@@ -219,7 +237,11 @@ class CatenaryAnalyzer:
         a = catenary_result.catenary_parameter
         s = catenary_result.arc_length
         z = catenary_result.vertical_height
-
+        if not np.all(np.isfinite([
+            w, z, a, s, line.ea, line.length,
+            catenary_result.horizontal_tension, catenary_result.fairlead_angle,
+        ])):
+            raise ValueError("Catenary stiffness inputs must be finite")
         if w <= 0:
             raise ValueError("Touchdown catenary requires positive submerged weight")
         if not (z > 0 and a > 0 and s > 0):
@@ -248,7 +270,7 @@ class CatenaryAnalyzer:
 
         # Elastic stiffness (due to material stretch)
         # k_elastic = EA / s
-        k_elastic = line.ea / s if s > 0 else 0.0
+        k_elastic = line.ea / s
 
         # Combined horizontal stiffness (series combination)
         # 1/k_total = 1/k_geom + 1/k_elastic
@@ -302,24 +324,29 @@ class CatenaryAnalyzer:
         z = self.water_depth
         L = line.length
 
-        if horizontal_distance < 0:
-            raise ValueError("Horizontal distance must be non-negative")
+        # Lift-off boundary (section 19.3 cited in solve_catenary): at lift-off
+        # the whole line is suspended, s = L, so s^2 = z^2 + 2*a*z gives
+        # a = (L^2 - z^2) / (2z), and the reach is x = a*acosh(1 + z/a). Any
+        # smaller reach leaves grounded length, so the line touches down.
+        # Evaluated as x = a*asinh(L/a) (#4349). Derivation: cosh(x/a) = 1 + z/a
+        # gives sinh(x/a) = sqrt((z/a)*(z/a + 2)) = sqrt(z^2 + 2*a*z)/a = L/a,
+        # the suspended-length relation s = a*sinh(x/a) at s = L. The acosh form
+        # loses precision as z/a -> 0: for L 2000 m, z 0.001 m it gave
+        # 2000.0889 m, beyond the line length.
+        _check_line(line)
+        _check_height(z)
         if w <= 0:
             raise ValueError("Touchdown catenary requires positive submerged weight")
-        if not z > 0:
-            raise ValueError("Touchdown check requires a positive water depth")
-        if not L > z:
+        if not np.isfinite(horizontal_distance) or horizontal_distance < 0:
+            raise ValueError("Horizontal distance must be finite and non-negative")
+        if L <= z:
             raise ValueError(
-                f"Line length {L:.3f} m does not exceed the vertical span "
-                f"{z:.3f} m; no grounded configuration exists"
+                f"Line length {L:.3f} m does not exceed the vertical span {z:.3f} m; "
+                "no grounded configuration exists"
             )
-
-        # Section 19.3 cited in solve_catenary: s² = z² + 2az. At lift-off
-        # s = L, so a = (L² - z²)/(2z) and the reach is x = a*acosh(1 + z/a).
-        # Any smaller reach leaves line on the seabed.
         a_critical = (L**2 - z**2) / (2 * z)
         H_liftoff = a_critical * w
-        x_max = a_critical * np.arccosh(1 + z / a_critical)
+        x_max = a_critical * np.arcsinh(L / a_critical)
 
         has_touchdown = bool(horizontal_distance <= x_max)
 

@@ -12,6 +12,8 @@
 | QM role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The implemented main path solves AC load flow with Newton–Raphson iterations and returns bus voltages, angles, injections and branch flows. [src/digitalmodel/power/analysis/load_flow.py:L219-L238] [src/digitalmodel/power/analysis/load_flow.py:L391-L440]
@@ -87,7 +89,7 @@ AQG r0, section 10, Python calculations supplies G0 inputs/units/citations, G1 i
 | G4 | NOT_APPLICABLE | Network supplies buses/branches to solve_power_flow; test_independently_derived_solved_network asserts its bus_results; diffraction is outside this API | [src/digitalmodel/power/analysis/load_flow.py:L130-L146] |
 | G5 | C7 | For solve_power_flow output used in a report, require PowerFlowResult.converged is True, len(bus_results) equals the number of input buses and len(branch_results) equals the number of input branches (0 missing records, count); every bus record contains v_pu, angle_deg, p_net_pu and q_net_pu, and every branch record contains p_loss_pu (0 missing keys, count). Record the supplied tol (pu mismatch) and returned iterations (count) with the result and code pin; second-provider clearance is required before use as cleared guidance | tests/power/analysis/test_load_flow.py::TestResultFormat::test_bus_result_keys; tests/power/analysis/test_load_flow.py::TestResultFormat::test_branch_result_keys; tests/power/analysis/test_load_flow.py::TestResultFormat::test_result_bus_count; tests/power/analysis/test_load_flow.py::TestFiveBusSystem::test_5bus_branch_results_count; convergence is checked by C6 [tests/power/analysis/test_load_flow.py:L291-L307] [tests/power/analysis/test_load_flow.py:L361-L386] |
 
-C5/C6 retain their existing assertions as G1 regression/structural checks. They do not independently establish a solved state: power balance can hold at incorrect voltages, and fixed slack/PV magnitudes are inputs. See [issue 2734](https://github.com/vamseeachanta/digitalmodel/issues/2734).
+C5/C6 retain their existing assertions as G1 regression/structural checks. They do not independently establish a solved state: power balance can hold at incorrect voltages, and fixed slack/PV magnitudes are inputs. See [issue 2734](https://github.com/vamseeachanta/digitalmodel/issues/2734) (closed); the independent G2 checks C8 and C9 exist in `tests/power/analysis/test_reference_cases.py`. [tests/power/analysis/test_reference_cases.py:L14-L73] (main 205ab782a)
 
 | Gate | Check ID | Executable check and numerical pass criterion | Evidence |
 | --- | --- | --- | --- |
@@ -129,7 +131,7 @@ rg -n 'default|zeros|base_mva|tol|max_iter|v_min|v_max|tap' src/digitalmodel/pow
 | zero accumulators and lists | Y-bus, injection arrays, Jacobian and result lists start empty/zero and are populated explicitly; these are not exception fallbacks. [src/digitalmodel/power/analysis/load_flow.py:L198-L214] [src/digitalmodel/power/analysis/load_flow.py:L279-L292] [src/digitalmodel/power/analysis/load_flow.py:L305-L309] [src/digitalmodel/power/analysis/load_flow.py:L376-L403] | C4, C5; result-count tests [tests/power/analysis/test_load_flow.py:L304-L307] [tests/power/analysis/test_load_flow.py:L383-L386] | Documented construction |
 | unconverged result return | Recomputed bus/branch outputs are returned even when converged=False; consumers must check that flag. [src/digitalmodel/power/analysis/load_flow.py:L275-L303] [src/digitalmodel/power/analysis/load_flow.py:L376-L440] | C6 | Documented return contract |
 
-The tap/charging inconsistency is tracked by [issue 2733](https://github.com/vamseeachanta/digitalmodel/issues/2733); C9 supplies its regression criterion. Other confirmed gaps retain the drafts below. [src/digitalmodel/power/analysis/load_flow.py:L71-L89] [src/digitalmodel/power/analysis/load_flow.py:L148-L158] [src/digitalmodel/power/analysis/load_flow.py:L301-L303]
+The tap/charging inconsistency was tracked by [issue 2733](https://github.com/vamseeachanta/digitalmodel/issues/2733) (closed); on main `build_ybus` applies the ideal tap to the series and charging terms together and the branch current uses the same convention. [src/digitalmodel/power/analysis/load_flow.py:L207-L215] [src/digitalmodel/power/analysis/load_flow.py:L410-L421] (main 205ab782a) C9 supplies its regression criterion. Other confirmed gaps retain the drafts below. [src/digitalmodel/power/analysis/load_flow.py:L71-L89] [src/digitalmodel/power/analysis/load_flow.py:L148-L158] [src/digitalmodel/power/analysis/load_flow.py:L301-L303]
 No exception handler, record-skipping continue, return None, error-path empty return, external-text numeric parser, epoch fallback or cache writer was found in the inspected implementation. [src/digitalmodel/power/analysis/load_flow.py:L13-L440]
 Corrected tap convention: sending charging scales by 1/t² in build_ybus and solve_power_flow; C9 establishes terminal consistency for the stated cases, [issue 2733](https://github.com/vamseeachanta/digitalmodel/issues/2733). [src/digitalmodel/power/analysis/load_flow.py:L210-L214] [src/digitalmodel/power/analysis/load_flow.py:L415-L421] [tests/power/analysis/test_load_flow.py:L197-L212]
 

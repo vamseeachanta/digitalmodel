@@ -7,6 +7,8 @@ import numpy as np
 from typing import Dict, Any, List, Tuple
 import logging
 
+from digitalmodel.common.limits import within_limit
+
 from ..base import StructuralSolver
 
 logger = logging.getLogger(__name__)
@@ -265,7 +267,7 @@ class VonMisesSolver(StructuralSolver):
         self.critical_elements = []
 
         for elem_id, sf in self.safety_factors.items():
-            if sf < 1.0:
+            if not within_limit(1.0, sf):
                 self.critical_elements.append({
                     'element_id': elem_id,
                     'safety_factor': sf,

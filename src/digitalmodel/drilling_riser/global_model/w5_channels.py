@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import math
 from typing import Any, Iterable, Sequence
+from digitalmodel.common import validate as _v
 
 SCHEMA = "riser-w5-channels/1"
 SIG = 6
@@ -48,8 +49,15 @@ def _main(model, spec):
 # --------------------------------------------------------------------------- pure helpers
 
 
+def _finite_all(name, values) -> None:
+    """Refuse a NaN or infinite sample (#5364); signed samples are valid."""
+    for i, value in enumerate(values):
+        _v.finite(f"{name}[{i}]", value)
+
+
 def stats(values: Iterable[float]) -> dict[str, float]:
     v = [float(x) for x in values]
+    _finite_all("values", v)
     m = sum(v) / len(v)
     return {"min": min(v), "max": max(v), "mean": m, "std": math.sqrt(sum((x - m) ** 2 for x in v) / len(v)),
             "n": len(v)}
@@ -81,6 +89,9 @@ def _row(t: Sequence[float], series: dict[str, Sequence[float]], i: int) -> dict
 def extreme_rows(t: Sequence[float], series: dict[str, Sequence[float]],
                  drivers: Iterable[str] = DRIVERS) -> list[dict[str, Any]]:
     """For each driver channel present, the rows (all channels, same sample) at its maximum and minimum."""
+    _finite_all("t", t)
+    for name, values in series.items():
+        _finite_all(f"series.{name}", values)
     rows = []
     for d in drivers:
         if d not in series:
@@ -93,6 +104,8 @@ def extreme_rows(t: Sequence[float], series: dict[str, Sequence[float]],
 
 def convex_hull_indices(points: Sequence[tuple[float, float]]) -> list[int]:
     """Indices of the convex-hull vertices (Andrew's monotone chain; collinear points dropped)."""
+    for i, point in enumerate(points):
+        _finite_all(f"points[{i}]", point)
     idx = sorted(range(len(points)), key=lambda i: (points[i][0], points[i][1]))
     if len(idx) <= 2:
         return idx

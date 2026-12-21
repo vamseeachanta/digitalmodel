@@ -96,18 +96,20 @@ class AQWAInputParser:
         decks = self._read_decks(dat_path)
 
         metadata = self._parse_deck0(decks.get(0, []))
-        environment = self._parse_environment(decks.get(5, []))
         frequencies = self._parse_frequencies(decks.get(6, []))
+        environment = self._parse_environment(decks.get(5, []))
         headings = self._parse_headings(decks.get(6, []))
         mass = self._parse_mass(decks.get(3, []))
         inertia_tensor = self._parse_inertia(decks.get(4, []))
         vessel_name = self._parse_vessel_name(decks.get(0, []), metadata)
         solver_options = self._parse_solver_options(decks)
 
+        centre_of_gravity = self._parse_cog(decks.get(1, []))
+
         # Build the vessel spec
         vessel_inertia = VesselInertia(
             mass=mass,
-            centre_of_gravity=[0.0, 0.0, 0.0],
+            centre_of_gravity=centre_of_gravity,
             inertia_tensor=inertia_tensor,
         )
 
@@ -213,8 +215,11 @@ class AQWAInputParser:
     # -----------------------------------------------------------------
 
     def _parse_environment(self, lines: list[str]) -> EnvironmentSpec:
-        """Extract water depth, density, and gravity from deck 5 GLOB cards."""
-        water_depth: float | str = 100.0
+        """Extract water depth, density, and gravity from deck 5 GLOB cards.
+
+        A missing DPTH card raises ValueError (D2-11): no depth is assumed.
+        """
+        water_depth: float | str | None = None
         water_density: float = 1025.0
         gravity: float = 9.80665
 
@@ -236,6 +241,12 @@ class AQWAInputParser:
                 floats = _FLOAT_PATTERN.findall(line)
                 if floats:
                     gravity = float(floats[-1])
+
+        if water_depth is None:
+            raise ValueError(
+                "AQWA input requires a DPTH card in deck 5; the water depth "
+                "is not assumed."
+            )
 
         return EnvironmentSpec(
             water_depth=water_depth,
@@ -301,7 +312,10 @@ class AQWAInputParser:
                     raw_headings.append(heading_deg)
 
         if not raw_headings:
-            return WaveHeadingSpec(values=[0.0])
+            raise ValueError(
+                "AQWA input requires at least one DIRN card in deck 6; the "
+                "wave heading is not assumed."
+            )
 
         # Detect symmetric expansion: if headings span negative values,
         # AQWA has mirrored the [0, 180] spec to [-180, 180].
@@ -362,7 +376,35 @@ class AQWAInputParser:
                 except ValueError:
                     continue
 
-        return total_mass if total_mass > 0 else 1.0
+        if total_mass <= 0:
+            raise ValueError(
+                "AQWA input requires a positive structure mass in deck 3 "
+                "(MATE); the mass is not assumed."
+            )
+        return total_mass
+
+    # -----------------------------------------------------------------
+    # Deck 1 — CoG node
+    # -----------------------------------------------------------------
+
+    def _parse_cog(self, lines: list[str]) -> list[float]:
+        """Return the coordinates of the AQWA CoG node 98000 from deck 1.
+
+        Node cards use fixed columns: I6 structure, I5 node, 9 blank
+        columns, then 3 x F10 coordinates. When no node 98000 is present
+        the CoG is not established and ValueError is raised (D2-11).
+        """
+        for line in lines:
+            if len(line) < 50 or line[6:11].strip() != "98000":
+                continue
+            try:
+                return [float(line[c:c + 10]) for c in (20, 30, 40)]
+            except ValueError:
+                continue
+        raise ValueError(
+            "AQWA input has no CoG node 98000 in deck 1; the centre of "
+            "gravity is not assumed."
+        )
 
     # -----------------------------------------------------------------
     # Deck 4 — Inertia (GEOM / PMAS)
@@ -380,6 +422,7 @@ class AQWAInputParser:
         iyy = 0.0
         iyz = 0.0
         izz = 0.0
+        found = False
 
         for line in lines:
             upper = line.upper()
@@ -389,12 +432,20 @@ class AQWAInputParser:
                 # We need the last 6 floats
                 if len(floats) >= 6:
                     vals = [float(v) for v in floats[-6:]]
+                    found = True
                     ixx += vals[0]
                     ixy += vals[1]
                     ixz += vals[2]
                     iyy += vals[3]
                     iyz += vals[4]
                     izz += vals[5]
+
+        if not found or min(ixx, iyy, izz) <= 0:
+            raise ValueError(
+                "AQWA input requires a PMAS card in deck 4 with positive "
+                f"Ixx, Iyy and Izz (got Ixx={ixx}, Iyy={iyy}, Izz={izz}); "
+                "the inertia tensor is not assumed."
+            )
 
         return {
             "Ixx": ixx,
@@ -497,7 +548,12 @@ class OrcaWaveInputParser:
 
     def _parse_environment(self, data: dict[str, Any]) -> EnvironmentSpec:
         """Extract environment from OrcaWave YAML data."""
-        water_depth_raw = data.get("WaterDepth", 100.0)
+        if "WaterDepth" not in data:
+            raise ValueError(
+                "OrcaWave YAML has no WaterDepth; the water depth is not "
+                "assumed."
+            )
+        water_depth_raw = data["WaterDepth"]
 
         if isinstance(water_depth_raw, str) and water_depth_raw.lower() in (
             "infinity",
@@ -535,9 +591,13 @@ class OrcaWaveInputParser:
 
         if "period" in referred_by.lower():
             # Convert periods (s) to frequencies (rad/s)
-            freq_rad_s = [
-                period_s_to_rad_per_s(float(t)) for t in values if float(t) > 0
-            ]
+            bad = [t for t in values if not float(t) > 0]
+            if bad:
+                raise ValueError(
+                    f"OrcaWave YAML PeriodOrFrequency holds non-positive "
+                    f"periods {bad}; they are not dropped silently."
+                )
+            freq_rad_s = [period_s_to_rad_per_s(float(t)) for t in values]
             return FrequencySpec(
                 input_type=FrequencyInputType.FREQUENCY,
                 values=freq_rad_s,
@@ -555,7 +615,12 @@ class OrcaWaveInputParser:
 
     def _parse_headings(self, data: dict[str, Any]) -> WaveHeadingSpec:
         """Extract wave headings from OrcaWave YAML data."""
-        headings = data.get("WaveHeading", [0.0])
+        if not data.get("WaveHeading"):
+            raise ValueError(
+                "OrcaWave YAML has no WaveHeading; the wave heading is not "
+                "assumed."
+            )
+        headings = data["WaveHeading"]
         return WaveHeadingSpec(
             values=[float(h) for h in headings],
         )
@@ -635,6 +700,12 @@ class OrcaWaveInputParser:
                 "cog_z": cog_z,
             }
         else:
+            for key in ("BodyMass", "BodyCentreOfMass"):
+                if key not in body_data:
+                    raise ValueError(
+                        f"OrcaWave body {name!r} has no {key}; it is not "
+                        "assumed."
+                    )
             # OrcaWave SI uses tonnes -> spec uses kg
             mass_tonnes = float(body_data.get("BodyMass", 0.0))
             mass_kg = tonnes_to_kg(mass_tonnes)
@@ -754,16 +825,11 @@ class OrcaWaveInputParser:
                     "Iyz": iyz,
                 }
 
-        # Fallback: use mass with unit radii of gyration
-        mass_kg = tonnes_to_kg(mass_tonnes)
-        return {
-            "Ixx": mass_kg,
-            "Iyy": mass_kg,
-            "Izz": mass_kg,
-            "Ixy": 0.0,
-            "Ixz": 0.0,
-            "Iyz": 0.0,
-        }
+        # D2-11: no unit-radius fallback; an absent tensor is not assumed.
+        raise ValueError(
+            f"OrcaWave body has no 3x3 '{inertia_key}' inertia tensor; it "
+            "is not assumed."
+        )
 
     def _parse_6x6_matrix(
         self, body_data: dict[str, Any], matrix_type: str

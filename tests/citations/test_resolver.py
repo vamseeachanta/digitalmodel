@@ -22,7 +22,7 @@ import pytest
 
 from digitalmodel.citations import CitationResolutionError
 from digitalmodel.citations.resolver import (
-    ROUTING_RULE_URL,
+    ROUTING_RULE_REFERENCE,
     resolve_wiki_base,
     resolve_wiki_path,
     _validate_clone,
@@ -265,8 +265,32 @@ def test_resolver_fail_closed_message_is_actionable(tmp_path, monkeypatch, isola
     assert "LLM_WIKI_PATH" in msg
     assert configured_remote not in msg
     assert 'git clone "$DIGITALMODEL_WIKI_URL"' in msg
-    assert "codes-standards-data-routing" in msg or ROUTING_RULE_URL in msg
+    assert ROUTING_RULE_REFERENCE in msg
     assert "export LLM_WIKI_PATH=" in msg
+
+
+def test_routing_rule_is_a_reference_without_a_link():
+    """The rule lives in a private repository, so no link to it may be shown."""
+    import digitalmodel.citations as citations
+
+    assert "codes-standards-data-routing" in ROUTING_RULE_REFERENCE
+    assert "://" not in ROUTING_RULE_REFERENCE
+    assert citations.ROUTING_RULE_REFERENCE is ROUTING_RULE_REFERENCE
+    assert not hasattr(citations, "ROUTING_RULE_URL")
+
+
+def test_unconfigured_message_has_no_web_link(tmp_path, monkeypatch):
+    """The setup message must not send a reader to a page that is not public."""
+    from digitalmodel.citations import resolver
+
+    monkeypatch.delenv("LLM_WIKI_PATH", raising=False)
+    monkeypatch.delenv("DIGITALMODEL_REPO_ROOT", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(resolver, "_KNOWN_LOCAL_CLONES", ())
+    monkeypatch.setattr(resolver, "__file__", str(tmp_path / "resolver.py"))
+    with pytest.raises(CitationResolutionError) as exc:
+        resolve_wiki_base()
+    assert "://" not in str(exc.value)
 
 
 # ---------------------------------------------------------------------------

@@ -25,7 +25,8 @@ _SOLVER_READY_EXTENSIONS: dict[str, set[str]] = {
     "orcawave": {".gdf"},
     "aqwa": {".dat"},
 }
-# Solver-native auxiliary formats with no panel-mesh handler (copied as-is)
+# Solver-native auxiliary formats with no panel-mesh handler: copied as-is,
+# then structurally checked by the quality gate (#4641)
 _PASSTHROUGH_EXTENSIONS = {".fdf"}
 # WAMIT control-surface format — solver-native for OrcaWave control surfaces
 # only (BodyControlSurfaceMeshFormat 'Wamit csf'; the L00_validation_wamit
@@ -120,28 +121,6 @@ def resolve_mesh_path(mesh_file: str, spec_dir: Path | None) -> Path:
     return (spec_dir / mesh_path).resolve()
 
 
-def copy_spec_meshes(
-    spec: DiffractionSpec,
-    output_dir: Path,
-    spec_dir: Path | None = None,
-) -> list[Path]:
-    """Copy every existing referenced mesh into *output_dir*.
-
-    Missing files are skipped (pre-flight validation is responsible for
-    failing on those); already-copied identical files are not re-copied.
-    Returns the destination paths.
-    """
-    copied: list[Path] = []
-    for reference in iter_mesh_references(spec):
-        source = resolve_mesh_path(reference.mesh_file, spec_dir)
-        if source.exists():
-            dest = output_dir / source.name
-            if not dest.exists() or not dest.samefile(source):
-                shutil.copy2(source, dest)
-            copied.append(dest)
-    return copied
-
-
 def _check_supported_formats(spec: DiffractionSpec, solver: str) -> None:
     """Raise ValueError listing every unsupported mesh format, before any write."""
     ready = _SOLVER_READY_EXTENSIONS[solver]
@@ -225,14 +204,14 @@ def package_spec_meshes(
     churn. Convertible formats (``.dat``, ``.stl``) are converted to the
     solver target via ``MeshPipeline.prepare_for_solver``. Unsupported
     formats raise ``ValueError`` with the supported-format list before
-    anything is written. Missing files are skipped — existence is the
-    pre-flight's responsibility (#500). Distinct sources that would package
+    anything is written, and a missing file raises ``FileNotFoundError`` that
+    names every missing mesh (D2-24). Distinct sources that would package
     to the same filename get deterministic ``_2``/``_3`` suffixes (and their
     spec references rewritten accordingly) instead of silently overwriting
     each other.
 
     With *quality_gates* enabled (#608), every packaged panel mesh runs the
-    geometry quality checks: a FAIL verdict raises ``MeshQualityError`` and
+    geometry quality checks and every ``.fdf`` zone a structural check: a FAIL verdict raises ``MeshQualityError`` and
     a machine-readable ``mesh_quality_report.json`` is written next to the
     packaged meshes. Non-blocking warnings are returned for the caller to
     surface.
@@ -260,6 +239,13 @@ def package_spec_meshes(
 
     if spec_dir is None:
         spec_dir = spec._source_dir
+    missing = [
+        f"{slot.label}: '{slot.mesh_file}'"
+        for slot in _iter_mesh_slots(spec)
+        if not resolve_mesh_path(slot.mesh_file, spec_dir).is_file()
+    ]
+    if missing:
+        raise FileNotFoundError("Mesh file(s) not found:\n  " + "\n  ".join(missing))
     packaged_spec = spec.model_copy(deep=True)
     output_dir = Path(output_dir)
     # Rewritten basenames belong to the packaged directory, including when
@@ -277,8 +263,6 @@ def package_spec_meshes(
     try:
         for slot in _iter_mesh_slots(packaged_spec):
             source = resolve_mesh_path(slot.mesh_file, spec_dir)
-            if not source.exists():
-                continue
             extension = source.suffix.lower()
             source_resolved = source.resolve()
             if extension in ready or extension in _slot_passthrough_extensions(

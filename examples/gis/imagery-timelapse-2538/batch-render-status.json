@@ -3,7 +3,7 @@
   "stage": "render_preview_artifacts",
   "addresses": [
     {
-      "slug": "11511-piping-rock",
+      "slug": "example-site",
       "status": "complete",
       "frames": 6,
       "years": [
@@ -15,12 +15,12 @@
         "2022"
       ],
       "artifacts": {
-        "gif": "/mnt/local-analysis/ace2-gis-timelapse/outputs/11511-piping-rock/media/11511-piping-rock-naip-neighborhood-preview.gif",
-        "mp4": "/mnt/local-analysis/ace2-gis-timelapse/outputs/11511-piping-rock/media/11511-piping-rock-naip-neighborhood-preview.mp4",
-        "contact_sheet": "/mnt/local-analysis/ace2-gis-timelapse/outputs/11511-piping-rock/reports/11511-piping-rock-naip-contact-sheet.png"
+        "gif": "outputs/example-site/media/example-site-naip-neighborhood-preview.gif",
+        "mp4": "outputs/example-site/media/example-site-naip-neighborhood-preview.mp4",
+        "contact_sheet": "outputs/example-site/reports/example-site-naip-contact-sheet.png"
       },
-      "frame_manifest": "/mnt/local-analysis/ace2-gis-timelapse/outputs/11511-piping-rock/manifests/11511-piping-rock-frame-manifest.json",
-      "report": "/mnt/local-analysis/ace2-gis-timelapse/outputs/11511-piping-rock/reports/11511-piping-rock-review-report.md"
+      "frame_manifest": "outputs/example-site/manifests/example-site-frame-manifest.json",
+      "report": "outputs/example-site/reports/example-site-review-report.md"
     }
   ]
 }

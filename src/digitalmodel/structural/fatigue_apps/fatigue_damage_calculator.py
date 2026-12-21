@@ -21,7 +21,10 @@ import logging
 from math import log10
 from pathlib import Path
 
+from digitalmodel.common.validate import non_negative, non_negative_values, positive
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.common.limits import within_limit
 
 logger = logging.getLogger(__name__)
 
@@ -80,6 +83,20 @@ _ABS_CURVES = {
     'ABS_F_CP': _abs_curve("ABS F in Seawater with CP", 2.52e11, 9.97e14, 1.01e6),
 }
 
+def _dnv_curve(name, curve_class, *, cathodic_protection):
+    """DNV-RP-C203 (October 2011) Table 2-1 (air) or 2-2 (seawater with CP)."""
+    p = _c203.BILINEAR[curve_class]
+    return SNCurveParameters(
+        name,
+        p.log_a1_cp if cathodic_protection else p.log_a1_air,
+        p.m1,
+        p.log_a2,
+        p.m2,
+        _c203.N_KNEE_SEAWATER_CP if cathodic_protection else _c203.N_KNEE_AIR,
+        "MPa",
+    )
+
+
 class FatigueDamageCalculator:
     """
     Calculates fatigue damage using S-N curves and Miner's rule
@@ -103,21 +120,10 @@ class FatigueDamageCalculator:
 
     CURVES = {
         **_ABS_CURVES,
-        'DNV_D_AIR': SNCurveParameters(
-            name="DNV D in Air",
-            log_a1=12.164,
-            m1=3.0,
-            log_a2=15.606,
-            m2=5.0,
-            threshold=1e7,
-            stress_units="MPa"
-        ),
-        'DNV_C_SEAWATER': SNCurveParameters(
-            name="DNV C in Seawater with CP",
-            log_a1=11.972,
-            m1=3.0,
-            stress_units="MPa"
-        )
+        # DNV-RP-C203 (October 2011) Tables 2-1 and 2-2, from the shared
+        # table module (#4265 item 3).
+        'DNV_D_AIR': _dnv_curve("DNV D in Air", "D", cathodic_protection=False),
+        'DNV_C_SEAWATER': _dnv_curve("DNV C in Seawater with CP", "C", cathodic_protection=True),
     }
     
     def __init__(self, sn_curve: Optional[SNCurveParameters] = None,
@@ -184,6 +190,9 @@ class FatigueDamageCalculator:
         """
         if len(stress_ranges) == 0:
             return 0.0
+        non_negative_values("stress_ranges", stress_ranges)
+        non_negative_values("cycle_counts", cycle_counts)
+        non_negative("time_duration", time_duration)
         
         total_damage = 0.0
         damage_contributions = []
@@ -236,6 +245,8 @@ class FatigueDamageCalculator:
         Returns:
             Dictionary with fatigue life results
         """
+        positive("time_duration", time_duration)
+        non_negative("occurrence_weight", occurrence_weight)
         # Calculate damage
         damage = self.calculate_damage(stress_ranges, cycle_counts, time_duration)
         
@@ -262,7 +273,7 @@ class FatigueDamageCalculator:
             'fatigue_life_years': fatigue_life,
             'design_life_years': self.design_life_years,
             'design_factor': design_factor,
-            'passes_check': design_factor >= 1.0
+            'passes_check': within_limit(1.0, design_factor)
         }
         
         return results
@@ -381,7 +392,8 @@ def calculate_combined_damage(configurations: Dict[str, Dict[str, float]],
     total_annual_damage = 0.0
     
     for config, results in configurations.items():
-        weight = weights.get(config, 1.0)
+        weight = non_negative(f"weight of {config}", weights.get(config, 1.0))
+        non_negative(f"annual_damage of {config}", results['annual_damage'])
         total_annual_damage += results['annual_damage'] * weight
     
     # Calculate combined fatigue life

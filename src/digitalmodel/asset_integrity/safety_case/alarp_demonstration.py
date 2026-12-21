@@ -51,8 +51,19 @@ residual risk; common values range from ~1 (broadly acceptable end) up to ~10
 
 from __future__ import annotations
 
+import math
+import numbers
 from dataclasses import dataclass, field
 from enum import Enum
+
+
+def _require_finite(**values: float) -> None:
+    """Raise ValueError unless every value is a finite real number (issue 3279)."""
+    for name, value in values.items():
+        if isinstance(value, bool) or not isinstance(value, numbers.Real):
+            raise TypeError(f"{name} must be a real number, got {value!r}.")
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value!r}.")
 
 
 class ALARPRegion(str, Enum):
@@ -86,6 +97,10 @@ class ALARPThresholds:
     lower_broadly_acceptable: float = 1e-6
 
     def __post_init__(self) -> None:
+        _require_finite(
+            upper_intolerable=self.upper_intolerable,
+            lower_broadly_acceptable=self.lower_broadly_acceptable,
+        )
         if self.upper_intolerable <= 0 or self.lower_broadly_acceptable <= 0:
             raise ValueError("Threshold risks must be positive (per-annum probabilities).")
         if self.lower_broadly_acceptable >= self.upper_intolerable:
@@ -167,6 +182,7 @@ def classify_risk(
     """
     if thresholds is None:
         thresholds = ALARPThresholds()
+    _require_finite(risk=risk)
     if risk < 0:
         raise ValueError("risk must be non-negative.")
 
@@ -221,6 +237,7 @@ def risk_from_likelihood_consequence(likelihood: float, consequence: float) -> f
     float
         ``likelihood * consequence``.
     """
+    _require_finite(likelihood=likelihood, consequence=consequence)
     if likelihood < 0 or consequence < 0:
         raise ValueError("likelihood and consequence must be non-negative.")
     return likelihood * consequence
@@ -261,6 +278,8 @@ def gross_disproportion_check(
     Raise cost to ``4.0e6`` and the measure becomes grossly disproportionate
     (ratio 4.0 >= 3) -- it may be ruled out.
     """
+    # Undefined economics (NaN/inf) cannot receive an ordinary disposition.
+    _require_finite(cost=cost, benefit=benefit, gdf=gdf)
     if gdf < 1:
         raise ValueError("gdf (gross-disproportion factor) must be >= 1.")
     if cost < 0 or benefit < 0:

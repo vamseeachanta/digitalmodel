@@ -1,0 +1,109 @@
+{
+  "jurisdiction": "norway",
+  "location": "not established",
+  "assessment_date": "not established",
+  "numerical_result": "not established",
+  "records": [
+    {
+      "id": "facilities-57",
+      "source_url": "https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/X/57/",
+      "supporting_urls": [
+        "https://www.havtil.no/en/regulations/all-acts/?forskrift=634",
+        "https://www.havtil.no/regelverk/alle-forskrifter/?forskrift=634"
+      ],
+      "provision": "Facilities Regulations §§ 57 and 82.",
+      "authority": "Norwegian Ocean Industry Authority (Havtil, formerly PSA)",
+      "asset_scope": "Offshore petroleum pipeline systems on the Norwegian continental shelf, subject to the existing facility provisions in § 82.",
+      "cited_code": "not established",
+      "edition": "not established",
+      "effective_date": "2011-01-01",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "in_force",
+      "status": "unresolved",
+      "rationale": "Section 57 covers internal maintenance, opening of tool chambers under pressure and the safety level for flexible and non-steel systems. The named standards appear in guidance.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "steel",
+      "source_url": "https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/III/11/?expandGuideline=true&hideParagraph=true",
+      "supporting_urls": [
+        "https://www.havtil.no/en/regulations/all-acts/?forskrift=634",
+        "https://www.havtil.no/regelverk/alle-forskrifter/?forskrift=634",
+        "https://www.havtil.no/en/regulations/all-acts/the-framework-regulations3/V/24/",
+        "https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/X/57/"
+      ],
+      "provision": "Facilities Regulations, guidance to §§ 11 and 57, reference list. Framework Regulations § 24.",
+      "authority": "Norwegian Ocean Industry Authority (Havtil, formerly PSA)",
+      "asset_scope": "Norwegian offshore petroleum facilities. Steel pipeline loads and resistance, and the safety comparison for flexible and non-steel systems.",
+      "cited_code": "DNV-ST-F101",
+      "edition": "August 2021, amended December 2021",
+      "effective_date": "not established",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "guidance",
+      "status": "unresolved",
+      "rationale": "The § 11 guidance points to sections 3–5. The § 57 guidance uses this reference in the safety comparison. The reference list identifies the amendment. Check applicability to the facility vintage.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "risers",
+      "source_url": "https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/III/11/?expandGuideline=true&hideParagraph=true",
+      "supporting_urls": [
+        "https://www.havtil.no/en/regulations/all-acts/?forskrift=634",
+        "https://www.havtil.no/regelverk/alle-forskrifter/?forskrift=634",
+        "https://www.havtil.no/en/regulations/all-acts/the-framework-regulations3/V/24/",
+        "https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/X/57/"
+      ],
+      "provision": "Facilities Regulations, guidance to §§ 11 and 57, reference list. Framework Regulations § 24.",
+      "authority": "Norwegian Ocean Industry Authority (Havtil, formerly PSA)",
+      "asset_scope": "Norwegian offshore petroleum facilities. Catenary metallic risers and the safety comparison for flexible and non-steel systems.",
+      "cited_code": "DNV-ST-F201",
+      "edition": "January 2020, amended October 2021",
+      "effective_date": "not established",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "guidance",
+      "status": "unresolved",
+      "rationale": "Section 11 guidance points to sections 3–5 for this riser type. Section 57 guidance also names the standard in the safety comparison.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "transport",
+      "source_url": "https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/III/11/?expandGuideline=true&hideParagraph=true",
+      "supporting_urls": [
+        "https://www.havtil.no/en/regulations/all-acts/?forskrift=634",
+        "https://www.havtil.no/regelverk/alle-forskrifter/?forskrift=634",
+        "https://www.havtil.no/en/regulations/all-acts/the-framework-regulations3/V/24/"
+      ],
+      "provision": "Facilities Regulations, guidance to § 11, reference list. Framework Regulations § 24.",
+      "authority": "Norwegian Ocean Industry Authority (Havtil, formerly PSA)",
+      "asset_scope": "Steel pipelines in offshore petroleum facilities on the Norwegian continental shelf.",
+      "cited_code": "ISO 13623",
+      "edition": "3rd edition, 2017",
+      "effective_date": "not established",
+      "retrieved_at": "2026-12-21T05:01:07Z",
+      "source_status": "guidance",
+      "status": "unresolved",
+      "rationale": "The Norwegian reference list gives ISO 13623:2017. The English list uses NS-EN ISO 13623:2017. The § 11 guidance cites chapter 6 alongside DNV-ST-F101. The Norwegian text governs.",
+      "reviewer": "not established"
+    },
+    {
+      "id": "flexible",
+      "source_url": "https://www.havtil.no/en/regulations/all-acts/the-facilities-regulations3/III/11/?expandGuideline=true&hideParagraph=true",
+      "supporting_urls": [
+        "https://www.havtil.no/en/regulations/all-acts/?forskrift=634",
+        "https://www.havtil.no/regelverk/alle-forskrifter/?forskrift=634",
+        "https://www.havtil.no/en/regulations/all-acts/the-framework-regulations3/V/24/"
+      ],
+      "provision": "Facilities Regulations, guidance to § 11, reference list. Framework Regulations § 24.",
+      "authority": "Norwegian Ocean Industry Authority (Havtil, formerly PSA)",
+      "asset_scope": "Flexible pipeline systems in Norwegian offshore petroleum facilities.",
+      "cited_code": "API Spec 17J",
+      "edition": "5th edition, May 2024",
+      "effective_date": "not established",
+      "retrieved_at": "2026-12-21T04:58:11Z",
+      "source_status": "guidance",
+      "status": "unresolved",
+      "rationale": "The guidance points to API 17J chapter 5 for loads and resistance. Confirm pipe construction and document how any alternative meets the regulation under Framework Regulations § 24.",
+      "reviewer": "not established"
+    }
+  ]
+}

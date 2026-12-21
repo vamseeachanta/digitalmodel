@@ -1,10 +1,12 @@
 import logging
 import math
 import yaml
+from digitalmodel.common.yaml_dump import NoAliasDumper
 from collections import OrderedDict
 
 from digitalmodel.units import Q_
 from assetutilities.common.data import SaveData
+from digitalmodel.common.units import KPA_PER_PSI
 
 
 class OrcaflexModelComponents:
@@ -254,19 +256,24 @@ class OrcaflexModelComponents:
                 ]["Wave"]["WaveTrains"][0]["WaveType"]
                 == "Dean Stream"
             ):
+                train = self.riser_model.cfg["EnvironmentLoad"][self.fea_type][
+                    self.loading_index
+                ]["Wave"]["WaveTrains"][0]
                 model.update({"SimulationTimeOrigin": 0})
                 model.update(
                     {
                         "WaveTrains": [
                             {
-                                "Name": "Wave1",
+                                "Name": train.get("Name", "Wave1"),
                                 "WaveType": "Dean Stream",
-                                "WaveDirection": 180,
-                                "WaveHeight": 7,
-                                "WavePeriod": 8,
-                                "WaveOrigin": [0, 0],
-                                "WaveTimeOrigin": 0,
-                                "WaveStreamFunctionOrder": 5,
+                                "WaveDirection": train["WaveDirection"],
+                                "WaveHeight": train["WaveHeight"],
+                                "WavePeriod": train["WavePeriod"],
+                                "WaveOrigin": train.get("WaveOrigin", [0, 0]),
+                                "WaveTimeOrigin": train.get("WaveTimeOrigin", 0),
+                                "WaveStreamFunctionOrder": train.get(
+                                    "WaveStreamFunctionOrder", 5
+                                ),
                             }
                         ]
                     }
@@ -645,7 +652,7 @@ class OrcaflexModelComponents:
                 "ContentsPressure": self.riser_model.cfg["FEASettings"][
                     "DesignPressure"
                 ]["Surface"]
-                * 6.894745
+                * KPA_PER_PSI
             }
         )
         model.update({"ContentsFlowRate": 0})
@@ -861,6 +868,11 @@ class OrcaflexModelComponents:
             "No.of Tensioners"
         ].iloc[0]
         if type == "tensioner":
+            if self.riser_model.no_of_tensioners != 6:
+                raise NotImplementedError(
+                    "Hang-off positions are defined for 6 tensioners only, got "
+                    f"{self.riser_model.no_of_tensioners}"
+                )
             if self.riser_model.no_of_tensioners == 6:
                 self.tensioner_vessel_hang_off_locations.append(
                     [
@@ -921,6 +933,19 @@ class OrcaflexModelComponents:
             tensioner_stroke_range = (
                 Q_(self.riser_model.project_tensioners["stroke_range"].iloc[0], 'ft').to('m').magnitude
             )
+            # #4966: a down-stroke fraction outside 0..1 put the initial
+            # position outside the stroke, so the extended length fell below
+            # the initial one and the spring table lost its order.
+            down_stroke = self.riser_model.initial_down_stroke
+            if not (math.isfinite(down_stroke) and 0 <= down_stroke <= 1):
+                raise ValueError(
+                    "initial_down_stroke is a fraction of the stroke range, "
+                    f"0 to 1; got {down_stroke!r}"
+                )
+            if not (math.isfinite(tensioner_stroke_range) and tensioner_stroke_range > 0):
+                raise ValueError(
+                    f"stroke_range must be finite and positive, got {tensioner_stroke_range!r}"
+                )
             tensioner_initial_stroke_from_collapsed_length = (
                 tensioner_stroke_range * self.riser_model.initial_down_stroke
             )
@@ -1037,13 +1062,56 @@ class OrcaflexModelComponents:
                     ]
                 )
 
+            # A down-stroke of exactly 0 or 1 puts the initial point on the
+            # collapsed or extended point (the stroke offset is 0, so length
+            # and tension are identical); one point is kept, as a repeated
+            # length is not a valid table row.
+            table = self.tensioner_spring_properties
+            self.tensioner_spring_properties = [
+                point for i, point in enumerate(table) if i == 0 or point != table[i - 1]
+            ]
+            self._check_spring_table(self.tensioner_spring_properties)
+
         elif type == "support_spring":
+            # #4966: a NaN or infinite support tension was written to the
+            # link table without notice; the tensioner table refuses it.
+            support_tension = float(self.riser_model.total_support_tension)
+            if not math.isfinite(support_tension):
+                raise ValueError(
+                    "total_support_tension must be finite, got "
+                    f"{self.riser_model.total_support_tension!r}"
+                )
             self.tensioner_spring_properties.append(
                 [0, self.riser_model.total_support_tension]
             )
             self.tensioner_spring_properties.append(
                 [50, self.riser_model.total_support_tension]
             )
+
+    @staticmethod
+    def _check_spring_table(table):
+        """Refuse a tensioner spring table that is not finite and in order.
+
+        A spring/damper link table gives tension against length; tension
+        rises with extension, so lengths must increase strictly and the
+        tension must not fall (#4966). Before this check, a NaN tension or
+        stiffness, or a stiffness times stroke above the initial tension (a
+        negative fully collapsed force, falling tension in the stroke-in
+        limit rows), was written to the model without notice.
+        """
+        for length, tension in table:
+            if not (math.isfinite(length) and math.isfinite(tension)):
+                raise ValueError(f"tensioner spring table has a non-finite point {[length, tension]}")
+        for (l0, t0), (l1, t1) in zip(table, table[1:]):
+            if not l1 > l0:
+                raise ValueError(
+                    f"tensioner spring lengths must increase: {l0} then {l1}"
+                )
+            if t1 < t0:
+                raise ValueError(
+                    f"tensioner spring tension falls from {t0} to {t1} as the "
+                    f"length grows from {l0} to {l1}"
+                )
 
     def get_connection_definitions(self):
         connection_definitions = []
@@ -1237,7 +1305,7 @@ class OrcaflexModelComponents:
                     with open(file, "r") as infile:
                         f.write(infile.read())
                 else:
-                    yaml.dump(file, f)
+                    yaml.dump(file, f, Dumper=NoAliasDumper)
         print(
             'Successfully write file: "{0}"'.format(
                 self.riser_model.cfg["Analysis"]["fe_filename"]

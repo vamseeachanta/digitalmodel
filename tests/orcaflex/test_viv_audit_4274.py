@@ -14,6 +14,22 @@ from digitalmodel.orcaflex.viv_screening import (
 from digitalmodel.orcaflex.viv_screening_workflow import VIVParametricScreeningWorkflow
 
 
+# Explicit case data equal to the illustrative model defaults: the adapter
+# requires every physical input to be declared (#3283 V09).
+DECLARED_INPUT = {"outer_diameter": 0.273, "current_speed": 0.8,
+                  "kinematic_viscosity": 1.19e-6, "mass_ratio": 1.5, "damping_ratio": 0.01}
+DECLARED_BEAM = {"length": 100.0, "outer_diameter": 0.273, "inner_diameter": 0.203,
+                 "youngs_modulus": 207e9, "mass_per_length": 120.0,
+                 "effective_tension": 0.0, "boundary": "pinned_pinned"}
+
+
+def declared(params):
+    """Fill undeclared physical inputs with explicit values for the adapter."""
+    return {**params,
+            "input": {**DECLARED_INPUT, **(params.get("input") or {})},
+            "beam": {**DECLARED_BEAM, **(params.get("beam") or {})}}
+
+
 @pytest.mark.parametrize("load_ratio", [1.0, 1.01, 4.0])
 def test_euler_load_cannot_pass_screen(load_ratio):
     # y=sin(pi*x/L): EI*y''''+P*y''=0 gives Pcr=pi^2*EI/L^2.
@@ -48,7 +64,7 @@ def test_publication_replay_matches_workflow(tmp_path, name):
     spec.loader.exec_module(pilot)
     case = pilot.CASES[name]
     cfg = {"basename": "viv_parametric_screening", "Analysis": {"result_folder": str(tmp_path)},
-           "viv_parametric_screening": {**case, "n_modes": pilot.N_MODES}}
+           "viv_parametric_screening": declared({**case, "n_modes": pilot.N_MODES})}
     out = VIVParametricScreeningWorkflow().router(cfg)["viv_parametric_screening"]
     _, a_d, fatigue_proxy, _ = pilot.compute_case(case)
     assert (out["a_d_ratio"], out["fatigue_proxy"]) == (a_d, fatigue_proxy)
@@ -92,19 +108,19 @@ def test_nonpinned_axial_correction_is_unqualified(boundary, tension):
 
 
 def test_every_mode_drives_response_summary(tmp_path):
-    # Independently set U so pinned modes have Vr=72/n^2.
+    # Independently set U so pinned modes have Vr=72/n^2: 72 and 18 are above the 3 to 16 band.
     ei = 207e9 * math.pi * (.273**4 - .203**4) / 64
     f1 = math.pi / (2 * 100**2) * math.sqrt(ei / 120)
     vin = VIVScreeningInput(current_speed=72 * f1 * .273)
     result = viv_screening(vin, BeamProperties(), n_modes=4)
     assert [r['reduced_velocity'] for r in result.details] == [72, 18, 8, 4.5]
     assert result.critical_mode == 4
-    # Inherited response law: exp(-.15*Ks)*(1-((Vr-6)/2)^2).
-    amplitude = round(math.exp(-.15 * 2 * 1.5 * .01) * (1 - ((4.5-6)/2)**2), 4)
+    # Inherited response law: exp(-.15*Ks)*(1-((Vr-6)/2)^2), Ks = pi^2 m* zeta.
+    amplitude = round(math.exp(-.15 * math.pi**2 * 1.5 * .01) * (1 - ((4.5-6)/2)**2), 4)
     assert result.details[3]['a_d_ratio'] == amplitude
     cfg = {'basename': 'viv_parametric_screening',
            'Analysis': {'result_folder': str(tmp_path)},
-           'viv_parametric_screening': {'input': {'current_speed': vin.current_speed}, 'n_modes': 4}}
+           'viv_parametric_screening': declared({'input': {'current_speed': vin.current_speed}, 'n_modes': 4})}
     out = VIVParametricScreeningWorkflow().router(cfg)['viv_parametric_screening']
     assert out['critical_mode'] == 4
     assert out['a_d_ratio'] == amplitude
@@ -117,8 +133,8 @@ def test_every_mode_drives_response_summary(tmp_path):
 def test_unstable_workflow_has_no_response_proxy(tmp_path):
     ei = 207e9 * math.pi * (.5**4 - .4**4) / 64
     cfg = {'basename': 'viv_parametric_screening', 'Analysis': {'result_folder': str(tmp_path)},
-           'viv_parametric_screening': {'beam': {'outer_diameter': .5, 'inner_diameter': .4,
-                                    'effective_tension': -1.01 * math.pi**2 * ei / 100**2}}}
+           'viv_parametric_screening': declared({'beam': {'outer_diameter': .5, 'inner_diameter': .4,
+                                    'effective_tension': -1.01 * math.pi**2 * ei / 100**2}})}
     out = VIVParametricScreeningWorkflow().router(cfg)['viv_parametric_screening']
     assert out['screening_pass'] is False
     assert out['disposition'] == 'unstable'
@@ -236,7 +252,7 @@ def test_higher_mode_satisfies_characteristic_equation(boundary, mode):
 @pytest.mark.parametrize('speed', [0, 100 * 1.19e-6 / .273])
 def test_workflow_retains_unqualified_current_with_disposition(tmp_path, speed):
     cfg = {'basename': 'viv_parametric_screening', 'Analysis': {'result_folder': str(tmp_path)},
-           'viv_parametric_screening': {'input': {'current_speed': speed}}}
+           'viv_parametric_screening': declared({'input': {'current_speed': speed}})}
     result = VIVParametricScreeningWorkflow().router(cfg)['viv_parametric_screening']
     assert result['screening_pass'] is True
     assert result['fatigue_proxy'] == (0. if speed == 0 else None)
@@ -263,7 +279,8 @@ def test_engine_route_matches_updated_snapshot():
 
 
 def test_zero_current_screen_preserves_base_pass():
-    result = viv_screening(VIVScreeningInput(current_speed=0), BeamProperties(), n_modes=3)
+    vin = VIVScreeningInput(**{**DECLARED_INPUT, "current_speed": 0})
+    result = viv_screening(vin, BeamProperties(**DECLARED_BEAM), n_modes=3)
     assert result.screening_pass is True
     assert result.critical_mode is None
     for row in result.details:
@@ -279,9 +296,9 @@ def test_zero_current_bypasses_strouhal_lookup(monkeypatch):
     def unavailable(*args):
         pytest.fail('zero current must not request Strouhal')
     monkeypatch.setattr(module, 'strouhal_number', unavailable)
-    vin = VIVScreeningInput(current_speed=0, lock_in_vr_range=(0, 8))
+    vin = VIVScreeningInput(**{**DECLARED_INPUT, "current_speed": 0}, lock_in_vr_range=(0, 8))
     assert vin.vortex_shedding_frequency == 0.
-    assert viv_screening(vin, BeamProperties(), n_modes=3).screening_pass is True
+    assert viv_screening(vin, BeamProperties(**DECLARED_BEAM), n_modes=3).screening_pass is True
 
 
 @pytest.mark.parametrize('speed', [.001, 100 * 1.19e-6 / .273])
@@ -308,7 +325,7 @@ def test_low_re_preserves_vr_lock_in_with_flagged_null(speed):
 @pytest.mark.parametrize('speed', [0, .001])
 def test_zero_or_low_re_workflow_serializes_disposition(tmp_path, speed):
     cfg = {'basename': 'viv_parametric_screening', 'Analysis': {'result_folder': str(tmp_path)},
-           'viv_parametric_screening': {'input': {'current_speed': speed}, 'n_modes': 3}}
+           'viv_parametric_screening': declared({'input': {'current_speed': speed}, 'n_modes': 3})}
     summary = VIVParametricScreeningWorkflow().router(cfg)['viv_parametric_screening']
     payload = json.loads((tmp_path/'results.json').read_text())
     expected = 0. if speed == 0 else None
@@ -333,8 +350,8 @@ def test_instability_precedes_zero_or_low_re_screen(tmp_path, speed):
     assert result.screening_pass is False
     assert result.details == []
     cfg = {'basename': 'viv_parametric_screening', 'Analysis': {'result_folder': str(tmp_path)},
-           'viv_parametric_screening': {'input': {'current_speed': speed},
-                                        'beam': {'effective_tension': -1e9}, 'n_modes': 3}}
+           'viv_parametric_screening': declared({'input': {'current_speed': speed},
+                                        'beam': {'effective_tension': -1e9}, 'n_modes': 3})}
     summary = VIVParametricScreeningWorkflow().router(cfg)['viv_parametric_screening']
     assert summary['disposition'] == 'unstable'
     assert summary['a_d_ratio'] is None

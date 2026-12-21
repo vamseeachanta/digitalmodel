@@ -1,17 +1,10 @@
 # viv_analysis
 
-> Part of `digitalmodel.subsea`
+> `digitalmodel.subsea.viv_analysis`
 
-## Overview
+VIV Analysis Module - Vortex-Induced Vibration analysis for risers and tubular members with natural frequency, vortex shedding, susceptibility screening, and fatigue assessment per DNV-RP-C205 and DNV-RP-F105.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.subsea.viv_analysis import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/subsea/viv_analysis](../../../../src/digitalmodel/subsea/viv_analysis/)
+- [Package README](../../../../src/digitalmodel/subsea/viv_analysis/README.md)
+- [Knowledge pack](../../../../src/digitalmodel/subsea/viv_analysis/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/subsea/viv_analysis](../../../../tests/subsea/viv_analysis/)

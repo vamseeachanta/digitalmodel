@@ -15,6 +15,8 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from digitalmodel.common.limits import within_limit_each
+
 from .models import (
     PassingShipSweepConfig,
     PassingShipSweepEntry,
@@ -42,14 +44,25 @@ def hull_profile_to_vessel_config(profile: object) -> object:
     -------
     VesselConfig
         Passing ship vessel configuration.
+
+    Raises
+    ------
+    ValueError
+        If the profile has no block coefficient. The passing-ship forces scale
+        with Cb, so no value is assumed (HL-20).
     """
+    if profile.block_coefficient is None:
+        raise ValueError(
+            f"hull profile {profile.name!r} has no block_coefficient; "
+            "the passing-ship forces depend on it"
+        )
     from digitalmodel.hydrodynamics.passing_ship.configuration import VesselConfig
 
     return VesselConfig(
         length=profile.length_bp,
         beam=profile.beam,
         draft=profile.draft,
-        block_coefficient=profile.block_coefficient or 0.80,
+        block_coefficient=profile.block_coefficient,
         name=profile.name,
     )
 
@@ -68,6 +81,8 @@ def run_passing_ship_sweep(
 
     For each hull variant and each (separation, speed, water_depth) triple,
     computes peak surge, sway, and yaw forces from a time history sweep.
+    A finite water depth is not evaluated and gives NaN peaks, with the reason
+    logged, unless ``config.accept_placeholder_depth_factor`` is set (PS-04).
 
     Parameters
     ----------
@@ -87,6 +102,7 @@ def run_passing_ship_sweep(
         PassingShipCalculator,
     )
     from digitalmodel.hydrodynamics.passing_ship.configuration import (
+        CalculationConfig,
         EnvironmentalConfig,
     )
     from digitalmodel.hydrodynamics.passing_ship.force_time_history import (
@@ -119,6 +135,9 @@ def run_passing_ship_sweep(
                 moored_vessel=moored,
                 passing_vessel=passing_vessel,
                 environment=env,
+                calculation_config=CalculationConfig(
+                    accept_placeholder_depth_factor=config.accept_placeholder_depth_factor,
+                ),
             )
 
             # Generate time history for peak extraction
@@ -250,8 +269,8 @@ def pianc_operability_check(
     """
     df = passing_ship_to_dataframe(results)
     df["acceptable"] = (
-        (df["peak_sway_N"].abs() <= max_sway_N)
-        & (df["peak_yaw_Nm"].abs() <= max_yaw_Nm)
+        within_limit_each(df["peak_sway_N"].abs(), max_sway_N)
+        & within_limit_each(df["peak_yaw_Nm"].abs(), max_yaw_Nm)
     )
     return df
 

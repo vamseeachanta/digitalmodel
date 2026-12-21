@@ -15,6 +15,37 @@ from datetime import datetime
 import pandas as pd
 
 
+# Accepted names per component: PassingShipCalculator.calculate_forces key first,
+# then the long name used by hand-built rows.
+_COMPONENT_KEYS = {
+    'surge': ('surge', 'surge_force'),
+    'sway': ('sway', 'sway_force'),
+    'yaw': ('yaw', 'yaw_moment'),
+}
+
+
+def _component(result: Dict[str, Any], name: str) -> float:
+    """
+    Read one force component, or raise. A missing load is never written as zero.
+
+    Raises:
+        KeyError: The result holds neither accepted key.
+        ValueError: The value is not finite, or the two keys disagree.
+    """
+    keys = _COMPONENT_KEYS[name]
+    values = [float(result[key]) for key in keys if key in result]
+    if not values:
+        raise KeyError(
+            f"result has no {name} value: expected '{keys[0]}' or '{keys[1]}', "
+            f"found {sorted(map(str, result))}"
+        )
+    if not all(np.isfinite(values)):
+        raise ValueError(f"{name} must be finite, found {values}")
+    if len(set(values)) > 1:
+        raise ValueError(f"'{keys[0]}' and '{keys[1]}' disagree: {values}")
+    return values[0]
+
+
 class ResultExporter:
     """Handle export of calculation results to various formats."""
     
@@ -164,10 +195,16 @@ class ResultExporter:
     def to_aqwa_format(self, filepath: Union[str, Path]) -> None:
         """
         Export results in AQWA-compatible format.
+
+        Values keep this module's axes (+y starboard, yaw clockwise). AQWA uses the
+        opposite sway and yaw signs, so negate both before use (see CONVENTIONS.md).
+        Heave, roll and pitch are 0 unless the result carries 'heave_force',
+        'roll_moment' or 'pitch_moment'; the calculator does not compute them.
         
         Args:
             filepath: Output file path
         """
+        forces = self._forces()
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
         
@@ -177,19 +214,16 @@ class ResultExporter:
             f.write(f"* Generated: {self.timestamp}\n")
             f.write("*\n")
             
-            if isinstance(self.results, dict):
-                results_list = [self.results]
-            else:
-                results_list = self.results
+            f.write("* Axes: +Y starboard, yaw clockwise. Negate FY and MZ for AQWA.\n")
+            f.write("* Heave, roll and pitch are 0 where the source has no value.\n")
+            f.write("*\n")
             
-            for i, result in enumerate(results_list, 1):
+            for i, (result, force) in enumerate(zip(self._result_list(), forces), 1):
                 f.write(f"* Load Case {i}\n")
-                f.write(f"FORC {result.get('surge_force', 0):.6E} ")
-                f.write(f"{result.get('sway_force', 0):.6E} ")
+                f.write(f"FORC {force['surge']:.6E} {force['sway']:.6E} ")
                 f.write(f"{result.get('heave_force', 0):.6E}\n")
                 f.write(f"MOMT {result.get('roll_moment', 0):.6E} ")
-                f.write(f"{result.get('pitch_moment', 0):.6E} ")
-                f.write(f"{result.get('yaw_moment', 0):.6E}\n")
+                f.write(f"{result.get('pitch_moment', 0):.6E} {force['yaw']:.6E}\n")
                 f.write("*\n")
     
     def to_summary_report(self, filepath: Union[str, Path]) -> None:
@@ -199,6 +233,7 @@ class ResultExporter:
         Args:
             filepath: Output file path
         """
+        forces = self._forces()
         filepath = Path(filepath)
         filepath.parent.mkdir(parents=True, exist_ok=True)
         
@@ -214,9 +249,9 @@ class ResultExporter:
                 f.write(f"## Summary of {len(self.results)} Calculations\n\n")
                 
                 # Statistics
-                surge_forces = [r.get('surge_force', 0) for r in self.results]
-                sway_forces = [r.get('sway_force', 0) for r in self.results]
-                yaw_moments = [r.get('yaw_moment', 0) for r in self.results]
+                surge_forces = [r['surge'] for r in forces]
+                sway_forces = [r['sway'] for r in forces]
+                yaw_moments = [r['yaw'] for r in forces]
                 
                 f.write("### Force Statistics\n\n")
                 f.write("| Force Component | Min | Max | Mean | Std Dev |\n")
@@ -261,6 +296,21 @@ class ResultExporter:
         
         return dict(items)
     
+    def _result_list(self) -> List[Dict[str, Any]]:
+        """Return the results as a list."""
+        if isinstance(self.results, dict):
+            return [self.results]
+        if isinstance(self.results, list):
+            return self.results
+        raise ValueError("Results must be dict or list of dicts")
+
+    def _forces(self) -> List[Dict[str, float]]:
+        """Return surge, sway and yaw for every result; raise if one is missing."""
+        return [
+            {name: _component(result, name) for name in _COMPONENT_KEYS}
+            for result in self._result_list()
+        ]
+
     def _create_time_histories(self) -> Dict[str, List[float]]:
         """
         Create time history data from results.
@@ -268,26 +318,20 @@ class ResultExporter:
         Returns:
             Time history dictionary
         """
+        forces = self._forces()
         if isinstance(self.results, dict):
             # Single point - create constant time history
             time = [0.0, 1.0]
-            surge = [self.results.get('surge_force', 0)] * 2
-            sway = [self.results.get('sway_force', 0)] * 2
-            yaw = [self.results.get('yaw_moment', 0)] * 2
-        elif isinstance(self.results, list):
-            # Multiple points - use as time series
-            time = list(range(len(self.results)))
-            surge = [r.get('surge_force', 0) for r in self.results]
-            sway = [r.get('sway_force', 0) for r in self.results]
-            yaw = [r.get('yaw_moment', 0) for r in self.results]
+            forces = forces * 2
         else:
-            time = surge = sway = yaw = []
-        
+            # Multiple points - use as time series
+            time = list(range(len(forces)))
+
         return {
             'Time': time,
-            'SurgeForce': surge,
-            'SwayForce': sway,
-            'YawMoment': yaw
+            'SurgeForce': [f['surge'] for f in forces],
+            'SwayForce': [f['sway'] for f in forces],
+            'YawMoment': [f['yaw'] for f in forces]
         }
     
     def _write_single_result(self, f, result: Dict[str, Any]) -> None:
@@ -299,9 +343,9 @@ class ResultExporter:
             result: Result dictionary
         """
         f.write("\n**Forces and Moments:**\n\n")
-        f.write(f"- Surge Force: {result.get('surge_force', 0):.2f} N\n")
-        f.write(f"- Sway Force: {result.get('sway_force', 0):.2f} N\n")
-        f.write(f"- Yaw Moment: {result.get('yaw_moment', 0):.2f} N·m\n")
+        f.write(f"- Surge Force: {_component(result, 'surge'):.2f} N\n")
+        f.write(f"- Sway Force: {_component(result, 'sway'):.2f} N\n")
+        f.write(f"- Yaw Moment: {_component(result, 'yaw'):.2f} N·m\n")
         
         if 'metadata' in result:
             f.write("\n**Configuration:**\n\n")

@@ -15,7 +15,7 @@ Implements the three-state circuit breaker pattern (CLOSED, OPEN, HALF-OPEN) for
 - Three-state transitions (CLOSED → OPEN → HALF-OPEN → CLOSED)
 - Fallback agent selection with capability matching
 - Metrics tracking (success rate, recovery time, failure count)
-- Thread-safe concurrent access
+- Concurrent access from several threads
 - State persistence across sessions
 
 **Configuration:**
@@ -184,13 +184,13 @@ All state transitions logged to `.claude-flow/circuit-breaker.log`:
 
 ```bash
 # Run all automation tests
-uv run python -m pytest tests/domains/automation/ -v
+uv run python -m pytest tests/workflows/automation/ -v
 
 # Run circuit breaker tests only
-uv run python -m pytest tests/domains/automation/test_circuit_breaker.py -v
+uv run python -m pytest tests/workflows/automation/test_circuit_breaker.py -v
 
 # Run rollback manager tests only
-uv run python -m pytest tests/domains/automation/test_rollback_manager.py -v
+uv run python -m pytest tests/workflows/automation/test_rollback_manager.py -v
 ```
 
 ## Integration Example
@@ -348,10 +348,10 @@ CircuitBreakerConfig(
 ## References
 
 - **Agent Definition**: `.claude/agents/fault-tolerance/circuit-breaker.md`
-- **Implementation**: `src/digitalmodel/modules/automation/circuit_breaker.py`
-- **Rollback Manager**: `src/digitalmodel/modules/automation/rollback_manager.py`
-- **Tests**: `tests/domains/automation/test_circuit_breaker.py`
-- **Tests**: `tests/domains/automation/test_rollback_manager.py`
+- **Implementation**: `src/digitalmodel/workflows/automation/circuit_breaker.py`
+- **Rollback Manager**: `src/digitalmodel/workflows/automation/rollback_manager.py`
+- **Tests**: `tests/workflows/automation/test_circuit_breaker.py`
+- **Tests**: `tests/workflows/automation/test_rollback_manager.py`
 
 ## Version History
 

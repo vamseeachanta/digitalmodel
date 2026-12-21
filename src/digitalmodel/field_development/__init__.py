@@ -8,6 +8,7 @@ Modules:
 - concept_selection:   Host facility ranking (TLP/Spar/Semi/FPSO) — #1843
 - capex_estimator:     GoM-benchmark CAPEX estimation — #1843
 - opex_estimator:      Annual OPEX estimation — #1843
+- production_profile:  Staggered well forecasts, type curves and reserves — #1743
 - economics:           Economics facade over worldenergydata backends — #1858
 - benchmarks:          SubseaIQ concept-selection and architecture benchmarks — #1861/#2053
 - timeline:            Milestone-based schedule benchmark analytics — #2060
@@ -29,7 +30,21 @@ from .concept_selection import (
 )
 from .capex_estimator import CAPEXEstimate, estimate_capex
 from .opex_estimator import OPEXEstimate, estimate_opex
+from .production_profile import (
+    GasCap,
+    ProductionPeriod,
+    Reserves,
+    classify_reserves,
+    generate_production_profile,
+    generate_type_curve,
+)
+from .production_schedule import (
+    WellSchedule,
+    estimated_ultimate_recovery,
+    optimize_plateau,
+)
 from .economics import (
+    AnnualPrices,
     EconomicsInput,
     EconomicsResult,
     FiscalRegime,
@@ -157,7 +172,18 @@ __all__ = [
     # OPEX estimation (#1843)
     "OPEXEstimate",
     "estimate_opex",
+    # Production forecasts (#1743)
+    "GasCap",
+    "ProductionPeriod",
+    "Reserves",
+    "WellSchedule",
+    "classify_reserves",
+    "estimated_ultimate_recovery",
+    "generate_production_profile",
+    "generate_type_curve",
+    "optimize_plateau",
     # Economics facade (#1858)
+    "AnnualPrices",
     "EconomicsInput",
     "EconomicsResult",
     "FiscalRegime",

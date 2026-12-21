@@ -6,6 +6,7 @@ import csv
 import hashlib
 import importlib.util
 import json
+from functools import lru_cache
 from pathlib import Path
 import re
 import sys
@@ -51,6 +52,8 @@ INPUTS = (
     ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "NPS_OD_IN", "NPS outside-diameter entries"),
     ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "SCHEDULE_WT_IN",
      "NPS-schedule wall-thickness entries"),
+    ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "UNSCHEDULED_WT_IN",
+     "NPS and wall pairs without a schedule"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "BILINEAR", "S-N classes (air, seawater with CP)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
@@ -70,6 +73,10 @@ CODE_ROOTS = ("src/digitalmodel/fatigue/", "src/digitalmodel/materials/line_pipe
 NON_CATALOGUE = {
     "src/digitalmodel/fatigue/c203_editions.py": ("DNV_RP_C203_SN_TABLES",),
     "src/digitalmodel/fatigue/counting_contract.py": ("CONTRACT_EXACT", "CONTRACT_SIGNALS", "COUNTING_SCAN_PACKAGES"),
+    "src/digitalmodel/fatigue/crack_growth.py": ("BS7910_LAWS",),
+    "src/digitalmodel/fatigue/fatlas_benchmark.py": (
+        "DATASET_CITATIONS", "EXCLUDED_DATASETS", "GUSSET_CHECK_LENGTH_MM", "WELD_GROUPS"),
+    "src/digitalmodel/fatigue/fatlas_growth_multiaxial.py": ("DATASETS", "GROWTH_CASES", "STEEL_FAMILIES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
 }
 DEFERRED = ("src/digitalmodel/fatigue/ (function-built S-N, SCF and DFF catalogues)",)
@@ -84,6 +91,12 @@ def input_file(root: Path, relative: str) -> Path:
     if not path.is_file():
         raise ValueError(f"{relative}: required input is missing")
     return path
+
+
+@lru_cache(maxsize=32)
+def _parse_yaml(text: str) -> dict:
+    """Read-only documents. Key by contents so edits and copied inputs work."""
+    return yaml.safe_load(text)
 
 
 def read_json(root: Path, relative: str) -> dict:
@@ -128,7 +141,7 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = array(read_json(root, relative)["records"], selector)
         count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
-        sources = yaml.safe_load(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = schema["properties"]["records"]["items"]["properties"]
         if "citation_id" in fields and "citations" in sources:
             provenance = "citation_id per row resolved in sources.yml"
@@ -154,7 +167,7 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if any(entry.get("sources") for entry in manifest["entries"]):
             provenance = "sources in rao_database.manifest.json entries"
     else:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = _parse_yaml(path.read_text(encoding="utf-8"))
         if selector == "curves":
             count = sum(len(s.get("curves", {})) for s in data["standards"].values())
             count += len(data["standards"]["DNV"]["multislope"])
@@ -172,21 +185,29 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
     return count, provenance, status
 
 
-def literal_tables(root: Path, relative: str) -> dict[str, ast.expr]:
+@lru_cache(maxsize=64)
+def _parse_source(text: str) -> tuple[dict[str, ast.expr], str]:
     """Public module-level dict, list, tuple and set literals; the code is never imported."""
     tables = {}
-    for node in ast.parse(input_file(root, relative).read_text(encoding="utf-8")).body:
+    tree = ast.parse(text)
+    for node in tree.body:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
         for target in targets:
             if (isinstance(target, ast.Name) and not target.id.startswith("_")
                     and isinstance(node.value, (ast.Dict, ast.List, ast.Tuple, ast.Set))):
                 tables[target.id] = node.value
-    return tables
+    return tables, ast.get_docstring(tree) or ""
+
+
+def _source(root: Path, relative: str) -> tuple[dict[str, ast.expr], str]:
+    # Resolve the path on every call, even on a cache hit.
+    return _parse_source(input_file(root, relative).read_text(encoding="utf-8"))
 
 
 def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
     """Count one literal table; a mapping of mappings counts its inner entries."""
-    table = literal_tables(root, relative).get(name)
+    tables, docstring = _source(root, relative)
+    table = tables.get(name)
     if table is None:
         raise ValueError(f"{relative}: {name} is not a module-level literal table")
     for node in ast.walk(table):
@@ -199,11 +220,14 @@ def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
                     raise ValueError(f"{relative}: {name} duplicate dictionary key")
                 keys.add(key.value)
     items = table.values if isinstance(table, ast.Dict) else table.elts
+    if name == "UNSCHEDULED_WT_IN":
+        if not isinstance(table, ast.Dict) or not all(isinstance(item, ast.Tuple) for item in items):
+            raise ValueError(f"{relative}: {name} requires a tuple of walls per NPS")
+        return sum(len(item.elts) for item in items), "ENIPROM and Southwest Pipe Services (line-pipe-walls.md)"
     if isinstance(table, ast.Dict) and items and all(isinstance(item, ast.Dict) for item in items):
         count = sum(len(item.keys) for item in items)
     else:
         count = len(items)
-    docstring = ast.get_docstring(ast.parse(input_file(root, relative).read_text(encoding="utf-8"))) or ""
     cited = sorted(set(STANDARD.findall(docstring)))
     return count, "module docstring cites " + ", ".join(cited) if cited else "none"
 
@@ -229,11 +253,12 @@ def check_roots(root: Path) -> None:
             raise ValueError(f"{code_root}: required source directory is missing")
         for member in members:
             name = member.relative_to(root).as_posix()
-            if member.is_dir() and member.name in ("docs", "__pycache__"):
+            if member.is_dir() and member.name in ("docs", "basis", "__pycache__"):
                 continue
             if member.suffix != ".py" or not member.is_file():
                 raise ValueError(f"{name}: unclassified member of {code_root}")
-            for table in literal_tables(root, name):
+            tables, _ = _source(root, name)
+            for table in tables:
                 if (name, table) not in declared and table not in NON_CATALOGUE.get(name, ()):
                     raise ValueError(f"{name}: unclassified literal table {table}")
 
@@ -287,7 +312,7 @@ def build_register(root: Path = ROOT) -> dict:
                          selector=selector, count=count, unit=unit, provenance=provenance, status=status, issue=None))
     rows.extend(library_rows(root))
     source = input_file(root, "data/riser_capability/riser_types.yml")
-    for absent in yaml.safe_load(source.read_text(encoding="utf-8"))["absent_database_categories"]:
+    for absent in _parse_yaml(source.read_text(encoding="utf-8"))["absent_database_categories"]:
         rows.append(dict(category=absent["category"], path=None, format=None, selector=None,
                          count=None, unit=None, provenance="none", status="absent", issue=absent["issue"]))
     return {"not_yet_counted": sorted(DEFERRED), "rows": rows}
@@ -308,15 +333,16 @@ def render(register: dict) -> dict[str, bytes]:
              "importing the module; a mapping of mappings counts its inner entries. Schedule counts include",
              "designation keys, including STD/XS/XXS designation keys; these can alias numbered schedules.",
              "The pipe configuration directory has one aggregate row; member filenames are omitted.",
-             "The provenance mechanism is",
-             "the standard designations named in the module docstring. S-N curves, SCFs and DFFs that the",
+             "Walls without a schedule count once per NPS and thickness in the [supplier comparison](../materials/line-pipe-walls.md).",
+             "Other code tables cite the standards named in the module docstring. S-N curves, SCFs and DFFs that the",
              "fatigue package constructs in functions are not counted; counting them requires executing the code.", "",
              "## Revision history", "",
              "| Revision | Date | What changed and why |", "| --- | --- | --- |",
              "| 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |",
              "| 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |",
              "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |",
-             "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |", "",
+             "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |",
+             "| 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -329,7 +355,7 @@ def render(register: dict) -> dict[str, bytes]:
     lines += ["", "Table 2. Computed counts and detected provenance mechanisms for the covered inputs.", "",
               "`data/drilling_rigs/README.md` is excluded as metadata.",
               "Documentation under `data/vessels/` is excluded: " + ", ".join(f"`{p}`" for p in VESSEL_METADATA) + ".",
-              "Launch scripts in `config/pipe/` (`.bat`) and the `docs/` folder of `src/digitalmodel/fatigue/` are excluded.",
+              "Launch scripts in `config/pipe/` (`.bat`) and the `docs/` and `basis/` folders of `src/digitalmodel/fatigue/` (documentation pages) are excluded.",
               "Code tables that are not S-N, SCF or DFF records are excluded: "
               + "; ".join(f"`{p}` " + ", ".join(f"`{n}`" for n in names) for p, names in NON_CATALOGUE.items()) + ".",
               "Any other file or literal table under a covered root stops generation.", "",

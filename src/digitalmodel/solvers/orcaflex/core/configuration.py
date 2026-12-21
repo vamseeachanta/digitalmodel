@@ -528,11 +528,14 @@ class ConfigurationManager(LoggerMixin):
             converted['analysis'] = {
                 'static': {
                     'enabled': analysis.get('static', False),
-                    'tolerance': analysis.get('convergence', {}).get('tolerance', 1e-6)
+                    # A value the file does not give is not set (#4957)
+                    **({'tolerance': analysis['convergence']['tolerance']}
+                       if 'tolerance' in (analysis.get('convergence') or {}) else {})
                 },
                 'dynamic': {
                     'enabled': analysis.get('simulation', False) or analysis.get('dynamic', False),
-                    'duration': analysis.get('simulation_duration', 3600.0)
+                    **({'duration': analysis['simulation_duration']}
+                       if 'simulation_duration' in analysis else {})
                 }
             }
             

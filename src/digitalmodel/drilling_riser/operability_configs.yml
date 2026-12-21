@@ -30,10 +30,17 @@ criteria:
 # Continuous sweep axes (banded knots). offset % of water depth; surface current m/s.
 axes:
   offset_pct: [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
-  current_speed_mps: [0.0, 0.5, 1.0, 1.5, 2.0]
+  current_speed_mps: [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
 
 # Generic banded stack-ups. section = nominal riser OD/wt (m); water_depth/length (m);
-# tension (N); rig limits (m). If a moonpool_half_min_m is given it must be > 0.5 (DEFAULT_MOONPOOL_CLEARANCE_MARGIN_M); omitted here (see operability_atlas.governing_utilisation).
+# tension (N) at the upper flex joint; apparent weight (N/m) is the submerged
+# weight of riser and contents per metre, so the lower flex-joint tension is
+# tension_n - apparent_weight_n_per_m * length_m (#4860). The generic value is
+# the weight for which tension_n is 1.25 times the string weight in water
+# (stackup.SAFETY_FACTOR_TENSION), i.e. a partly buoyed riser: a bare 21 in x
+# 1 in steel tube alone weighs about 2,700 N/m in water and could not be held
+# by these band tensions. Drag stays on the steel OD (no foam diameter is
+# declared). rig limits (m). If a moonpool_half_min_m is given it must be > 0.5 (DEFAULT_MOONPOOL_CLEARANCE_MARGIN_M); omitted here (see operability_atlas.governing_utilisation).
 stackups:
   rsu_a:
     outer_diameter_m: 0.5334      # nominal 21 in
@@ -41,6 +48,7 @@ stackups:
     water_depth_m: 1500.0         # 500 m band
     length_m: 1500.0
     tension_n: 3000000.0        # 0.5 MN band
+    apparent_weight_n_per_m: 1600.0   # 100 N/m band; lower flex-joint tension 0.6 MN
     tj_stroke_m: 12.0
   rsu_b:
     outer_diameter_m: 0.5334
@@ -48,6 +56,7 @@ stackups:
     water_depth_m: 2000.0
     length_m: 2000.0
     tension_n: 4000000.0        # 0.5 MN band
+    apparent_weight_n_per_m: 1600.0   # 100 N/m band; lower flex-joint tension 0.8 MN
     tj_stroke_m: 15.0
 
 # The (stackup x mode) product forms the categorical config tokens "{stackup}__{mode}".

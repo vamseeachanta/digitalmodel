@@ -10,6 +10,28 @@ from digitalmodel.structural.pipe_capacity.custom.PipeSizing import PipeSizing
 # Reader imports
 
 
+def _grade_from_explicit(pipe_material: dict, material: str, material_grade: str) -> dict:
+    """Grade-table entry for a grade the table does not hold (#4277 item 25).
+
+    The strengths the caller gave for this pipe are kept. Without them the
+    grade is refused: properties of an unrelated default grade (formerly
+    ASTM A106 Grade C, 35/70 ksi) must not stand in for an unknown grade.
+    """
+    smys = pipe_material.get("SMYS", pipe_material.get("YieldStrength"))
+    smts = pipe_material.get("SMTS", pipe_material.get("TensileStrength",
+                                                       pipe_material.get("SMUS")))
+    if smys is None or smts is None:
+        raise ValueError(
+            f"grade {material_grade!r} of {material!r} is not in the material table and the "
+            "pipe gives no SMYS and SMTS; add the grade or state its strengths"
+        )
+    entry = {"YieldStrength": smys, "TensileStrength": smts,
+             "SMYS": smys, "SMUS": smts, "SMTS": smts}
+    if "Manufacturing" in pipe_material:
+        entry["Manufacturing"] = pipe_material["Manufacturing"]
+    return entry
+
+
 class PipeComponents:
     def __init__(self):
         pass
@@ -68,14 +90,9 @@ class PipeComponents:
                 cfg["Material"][material]["Grades"] = {}
                 
             if material_grade not in cfg["Material"][material]["Grades"]:
-                cfg["Material"][material]["Grades"][material_grade] = {
-                    "YieldStrength": 35000,  # psi default for ASTM A106 Grade C
-                    "TensileStrength": 70000,
-                    "SMYS": 35000,
-                    "SMUS": 70000,  # Same as TensileStrength
-                    "SMTS": 70000,  # Same as TensileStrength
-                    "Manufacturing": "Seamless"  # Default manufacturing method
-                }
+                cfg["Material"][material]["Grades"][material_grade] = _grade_from_explicit(
+                    cfg[pipe_flag]["Material"], material, material_grade
+                )
             
             cfg[pipe_flag]["Material"].update(cfg["Material"][material])
             cfg[pipe_flag]["Material"].update(
@@ -113,14 +130,9 @@ class PipeComponents:
                 cfg["Material"][material]["Grades"] = {}
                 
             if material_grade not in cfg["Material"][material]["Grades"]:
-                cfg["Material"][material]["Grades"][material_grade] = {
-                    "YieldStrength": 35000,  # psi default for ASTM A106 Grade C
-                    "TensileStrength": 70000,
-                    "SMYS": 35000,
-                    "SMUS": 70000,  # Same as TensileStrength
-                    "SMTS": 70000,  # Same as TensileStrength
-                    "Manufacturing": "Seamless"  # Default manufacturing method
-                }
+                cfg["Material"][material]["Grades"][material_grade] = _grade_from_explicit(
+                    cfg[pipe_flag]["Material"], material, material_grade
+                )
             
             cfg[pipe_flag]["Material"].update(cfg["Material"][material])
             cfg[pipe_flag]["Material"].update(

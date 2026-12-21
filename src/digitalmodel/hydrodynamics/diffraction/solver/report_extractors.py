@@ -35,10 +35,17 @@ If you introduce a mass conversion here you MUST convert the hydrostatic
 inertia and restoring matrices with it. A half-conversion is not a mislabel -
 it is a numerically wrong natural period with no other symptom. Enforced by
 ``tests/hydrodynamics/diffraction/test_native_units_invariant.py``.
+
+GM is the one exception (#2550): ``GM = C / (rho * g * V)`` divides the
+native kN restoring terms by an input environment in kg/m3 and m/s2, so
+``_owr_stability`` scales a copy of the restoring matrix kN -> N for that
+division only. The stored hydrostatics stay native. GM is reported only
+when the caller passes the input water density and gravity.
 """
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -52,10 +59,22 @@ import numpy as np
 # Make the import lazy so the module is importable without the DLL; we
 # raise a clear error at call time below if extract_report_data_from_owr
 # is invoked without OrcFxAPI. See workspace-hub #2614 (Cat A).
-try:  # pragma: no cover - exercised only when OrcFxAPI is installed
-    import OrcFxAPI  # type: ignore[import-not-found]
-except ImportError:
-    OrcFxAPI = None  # type: ignore[assignment]
+# The import is attempted on the first call, not at module import
+# (issue #2526). Tests may bind ``OrcFxAPI`` to a fake or to ``None``.
+_UNRESOLVED = object()
+OrcFxAPI: Any = _UNRESOLVED
+
+
+def _orcfxapi() -> Any:
+    """Return the OrcFxAPI module, ``None`` when absent; import on first use."""
+    global OrcFxAPI
+    if OrcFxAPI is _UNRESOLVED:
+        try:  # pragma: no cover - exercised only when OrcFxAPI is installed
+            import OrcFxAPI as _api  # type: ignore[import-not-found]
+        except ImportError:
+            _api = None
+        OrcFxAPI = _api
+    return OrcFxAPI
 
 from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
     complex_phase_degrees,
@@ -86,11 +105,67 @@ def _round_2d(arr: np.ndarray, decimals: int = 6) -> List[List[float]]:
     return [[round(float(v), decimals) for v in row] for row in arr]
 
 
-def extract_report_data_from_owr(owr_path: Path) -> DiffractionReportData:
+GM_NOT_EVALUATED_WARNING = (
+    "GM NOT_EVALUATED: the input water density (kg/m3) and gravity (m/s2) "
+    "are required, finite and positive, and the displaced volume must be "
+    "positive."
+)
+
+
+def _is_finite_positive(value: Optional[float]) -> bool:
+    return value is not None and math.isfinite(value) and value > 0
+
+
+def _owr_stability(
+    hydrostatics: HydrostaticData,
+    water_density: Optional[float],
+    gravity: Optional[float],
+) -> Dict[str, Optional[float]]:
+    """Stability terms for native OrcaWave hydrostatics in the input environment.
+
+    OrcaWave WebHelp, Data: Model, Units and Results: Hydrostatics (online
+    edition accessed 2026-10-25): native SI results use tonnes and kN, and
+    C44 = rho*g*V*GM_T, C55 = rho*g*V*GM_L for a free-floating displacement
+    body. Every restoring term carries one force factor, so kN -> N scales
+    the matrix by 1000 before division by rho [kg/m3] * g [m/s2] * V [m3]
+    (same conversion as ``OrcaWaveRunner._extract_hydrostatics``).
+
+    BM (Lxx/V, Lyy/V) and KB carry no force or environment term and are
+    always returned. GM is ``None`` unless density, gravity and volume are
+    all finite and positive; no default environment is assumed (#2550).
+    """
+    stability = compute_stability(hydrostatics)
+    stability["gm_transverse"] = None
+    stability["gm_longitudinal"] = None
+    if not (
+        _is_finite_positive(water_density)
+        and _is_finite_positive(gravity)
+        and _is_finite_positive(hydrostatics.volume)
+    ):
+        return stability
+    restoring_n = (np.asarray(hydrostatics.restoring_matrix, dtype=float) * 1000.0).tolist()
+    si = hydrostatics.model_copy(update={"restoring_matrix": restoring_n})
+    gm = compute_stability(si, rho=float(water_density), g=float(gravity))
+    stability["gm_transverse"] = gm["gm_transverse"]
+    stability["gm_longitudinal"] = gm["gm_longitudinal"]
+    return stability
+
+
+def extract_report_data_from_owr(
+    owr_path: Path,
+    *,
+    water_density: Optional[float] = None,
+    gravity: Optional[float] = None,
+) -> DiffractionReportData:
     """Extract all report data from an OrcaWave results file (.owr).
 
     Args:
         owr_path: Path to .owr file.
+        water_density: Water density of the diffraction input (kg/m3).
+        gravity: Gravitational acceleration of the diffraction input (m/s2).
+            GM is reported only when both are given (finite, positive);
+            otherwise GM is ``None`` and an executive warning says it was
+            not evaluated. No default environment is assumed (#2550).
 
     Returns:
         DiffractionReportData populated from the results.
@@ -101,7 +176,8 @@ def extract_report_data_from_owr(owr_path: Path) -> DiffractionReportData:
             ``OrcFxAPI.Diffraction()``); see workspace-hub #2614 for why
             we defer the failure to call time instead of import time.
     """
-    if OrcFxAPI is None:
+    api = _orcfxapi()
+    if api is None:
         raise ModuleNotFoundError(
             "extract_report_data_from_owr requires OrcFxAPI, but it is not "
             "installed on this host. Install OrcaFlex/OrcaWave and the "
@@ -109,7 +185,7 @@ def extract_report_data_from_owr(owr_path: Path) -> DiffractionReportData:
             "in this module instead (e.g. build_report_data_from_solver_results "
             "without an owr_path argument)."
         )
-    d = OrcFxAPI.Diffraction()
+    d = api.Diffraction()
     d.LoadResults(str(Path(owr_path).resolve()))
 
     # --- Frequency/heading grids ---
@@ -218,7 +294,7 @@ def extract_report_data_from_owr(owr_path: Path) -> DiffractionReportData:
         damping_diag[dof] = damping[:, i, i].tolist()
 
     # --- Stability ---
-    stability = compute_stability(hydrostatics)
+    stability = _owr_stability(hydrostatics, water_density, gravity)
     rog = compute_radii_of_gyration(hydrostatics)
 
     # --- Natural periods ---
@@ -265,6 +341,8 @@ def extract_report_data_from_owr(owr_path: Path) -> DiffractionReportData:
         coupling_significance=coupling,
     )
     data.executive_warnings = generate_executive_warnings(data)
+    if stability["gm_transverse"] is None:
+        data.executive_warnings.append(GM_NOT_EVALUATED_WARNING)
     return data
 
 
@@ -272,6 +350,9 @@ def build_report_data_from_solver_results(
     solver_results: Dict[str, Any],
     owr_path: Optional[Path] = None,
     vessel_name: Optional[str] = None,
+    *,
+    water_density: Optional[float] = None,
+    gravity: Optional[float] = None,
 ) -> DiffractionReportData:
     """Build a DiffractionReportData from multi-solver results.
 
@@ -284,12 +365,16 @@ def build_report_data_from_solver_results(
         solver_results: Mapping of solver name to DiffractionResults.
         owr_path: Optional path to OrcaWave .owr file for full extraction.
         vessel_name: Override vessel name (falls back to first solver's).
+        water_density: Input water density (kg/m3), passed to the .owr path.
+        gravity: Input gravity (m/s2), passed to the .owr path.
 
     Returns:
         Populated DiffractionReportData.
     """
     if owr_path is not None:
-        data = extract_report_data_from_owr(Path(owr_path))
+        data = extract_report_data_from_owr(
+            Path(owr_path), water_density=water_density, gravity=gravity,
+        )
         data.solver_names = list(solver_results.keys())
         if vessel_name:
             data.vessel_name = vessel_name

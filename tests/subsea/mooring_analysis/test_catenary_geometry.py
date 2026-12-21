@@ -10,7 +10,7 @@ from math import atan, degrees, log, sqrt
 
 import pytest
 
-from digitalmodel.subsea.mooring_analysis.catenary import CatenaryAnalyzer
+from digitalmodel.subsea.mooring_analysis.catenary import CatenaryAnalyzer, LiftOffError
 from digitalmodel.subsea.mooring_analysis.models import LineType, MooringLineProperties
 
 
@@ -108,7 +108,10 @@ def test_line_must_cover_suspended_arc(line):
     analyzer = CatenaryAnalyzer(50)
     line.length = 150
     assert analyzer.solve_catenary(line, 1962).grounded_length == 0
-    for length in (149.99999999999997, 140):  # below arc, then below chord
+    # One floating-point step below the arc is within the length tolerance.
+    line.length = 149.99999999999997
+    assert analyzer.solve_catenary(line, 1962).grounded_length == 0
+    for length in (149.99, 140):  # below arc, then below chord
         line.length = length
-        with pytest.raises(ValueError, match="shorter"):
+        with pytest.raises(LiftOffError):
             analyzer.solve_catenary(line, 1962)

@@ -4,8 +4,8 @@ parametric_query:
   atlas: mooring_fatigue
   point:
     area_mm2: 8000.0
-    sn_curve: D
-    dff: 3.0
+    sn_curve: "DNVGL-OS-E301:studless_chain"
+    dff: 5.0
     design_life_years: 25.0
     tension_range_bins:
       - {tension_range_kN: 275.0, n_cycles: 120000}

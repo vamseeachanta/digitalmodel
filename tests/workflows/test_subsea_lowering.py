@@ -178,7 +178,8 @@ def test_minimum_bound_equality_and_failure(basis):
 
 
 def test_weather_window_and_standard_report(basis):
-    """[0.5,1,2,0.5] at 1 h gives 75% calm and 50% workable for 2 h (MCP weather_window)."""
+    """[0.5,1,2,0.5] at 1 h gives spells 2 h and 1 h: 75 % calm hours and,
+    for a 2 h operation, 50 % workability (hours in the 2 h spell only)."""
     weather = {
         "hs_timeseries_m": [0.5, 1, 2, 0.5],
         "time_step_hours": 1,

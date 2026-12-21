@@ -59,6 +59,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Iterable, Mapping, Sequence
 
+from digitalmodel.common.limits import within_limit
+from digitalmodel.common import validate as _v
+
 
 @dataclass(frozen=True)
 class SeaStateResult:
@@ -122,7 +125,7 @@ def seastate_operability(
     hs_oplim = alpha * hs_limit                  # eq. (4)
     utilisation = hs / hs_oplim                   # eq. (2)
     margin = hs_oplim - hs                        # eq. (3)
-    operable = hs <= hs_oplim                     # eq. (1)
+    operable = within_limit(hs, hs_oplim)                     # eq. (1)
 
     return SeaStateResult(
         hs=hs,
@@ -183,6 +186,9 @@ def scatter_operability(
         On non-positive ``hs_limit``, ``alpha`` outside (0, 1], an empty diagram,
         a negative ``hs`` or ``probability``, or a zero total probability.
     """
+    _v.non_negative("hs_limit", hs_limit)
+    for _i, _cell in enumerate(scatter_diagram):
+        _v.non_negative(f"scatter_diagram[{_i}].hs", _cell["hs"])
     if hs_limit <= 0.0:
         raise ValueError(f"hs_limit must be > 0, got {hs_limit!r}")
     if not (0.0 < alpha <= 1.0):
@@ -314,5 +320,5 @@ def rao_based_operability(
         v_oplim=v_oplim,
         utilisation=v_significant / v_oplim,
         margin=v_oplim - v_significant,
-        operable=v_significant <= v_oplim,
+        operable=within_limit(v_significant, v_oplim),
     )

@@ -2,11 +2,15 @@
 # ABOUTME: Persistence of an Hs series vs an operational limit + window-fit verdict.
 """Durable workflow: weather-window (workability) screening.
 
-A marine operation can run only while the sea state is at or below its operational
-limit (Hs limit). This workflow screens a metocean Hs time series against that
-limit using persistence analysis:
+A marine operation can run only while the sea state is at or below its
+operational limit (Hs limit). This workflow screens a metocean Hs time series
+against that limit using persistence analysis:
 
-- **workability** — the fraction of record hours in windows long enough for the operation;
+- **workability** (``workability_pct``) — the percentage of record hours that
+  lie in continuous windows at least as long as the operation's required
+  duration (usable windows only);
+- **calm hours** (``calm_hours_pct``) — the percentage of record hours with
+  Hs at or below the limit, regardless of window length;
 - **weather-window durations** — the continuous spells at or below the limit
   (mean / median / p10 / p90 / max), reused from the tested
   ``digitalmodel.orcaflex.weather_window.analyse_persistence``;
@@ -14,7 +18,8 @@ limit using persistence analysis:
   operation's required duration, and how many such viable windows occur.
 
 The screen passes when at least one weather window is long enough for the
-operation (and, if specified, the workability meets a required threshold).
+operation (and, if specified, ``workability_pct`` meets the required
+threshold). Window fit and both percentages use unrounded window durations.
 
 References: DNV-OS-H101 / DNV-ST-N001 (Marine Operations); DNV-RP-H103;
 Noble Denton 0027/ND; API RP 2MET.
@@ -23,41 +28,87 @@ Noble Denton 0027/ND; API RP 2MET.
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
+
+from digitalmodel.common.limits import within_limit
+
+
+def _positive(**values: float) -> None:
+    for name, value in values.items():
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive")
+
+
+def _validate_windows(windows: list[float], record_hours: float) -> None:
+    _positive(record_hours=record_hours)
+    if any(not math.isfinite(hours) or hours < 0 for hours in windows):
+        raise ValueError("windows must contain finite durations >= 0")
+
+
+def window_spans(
+    hs_timeseries: list[float], hs_limit: float, time_step_hours: float
+) -> list[dict[str, float]]:
+    """Each window in time order: ``start_hours`` from the start of the record
+    and ``duration_hours`` (consecutive samples at or below the limit times the
+    step), from one pass over the series.
+
+    Short runs and runs that touch either end of the record are included; the
+    list is empty when no sample qualifies. A missing reading (negative, such
+    as -99, or NaN) ends a window and stays in the record (#5369).
+    """
+    _positive(hs_limit=hs_limit, time_step_hours=time_step_hours)
+    windows: list[dict[str, float]] = []
+    run, start = 0, 0
+    for index, hs in enumerate(hs_timeseries):
+        if hs >= 0 and within_limit(hs, hs_limit):
+            if run == 0:
+                start = index
+            run += 1
+        else:
+            if run > 0:
+                windows.append({"start_hours": start * time_step_hours,
+                                "duration_hours": run * time_step_hours})
+            run = 0
+    if run > 0:
+        windows.append({"start_hours": start * time_step_hours,
+                        "duration_hours": run * time_step_hours})
+    return windows
 
 
 def window_lengths_hours(
     hs_timeseries: list[float], hs_limit: float, time_step_hours: float
 ) -> list[float]:
-    """Durations (hours) of each continuous spell with Hs <= hs_limit."""
-    windows: list[float] = []
-    run = 0
-    for hs in hs_timeseries:
-        if hs <= hs_limit:
-            run += 1
-        else:
-            if run > 0:
-                windows.append(run * time_step_hours)
-            run = 0
-    if run > 0:
-        windows.append(run * time_step_hours)
-    return windows
+    """Durations in hours. Missing readings break a spell and stay in the record."""
+    return [w["duration_hours"] for w in window_spans(hs_timeseries, hs_limit, time_step_hours)]
 
 
-def calm_hours_pct(hs_timeseries: list[float], hs_limit: float) -> float:
-    """Percentage at or below the limit regardless of operation duration."""
-    if not hs_timeseries:
-        raise ValueError("hs_timeseries must be a non-empty list")
-    return 100.0 * sum(hs <= hs_limit for hs in hs_timeseries) / len(hs_timeseries)
+WORKABILITY_BASIS = (
+    "workability_pct = 100 x hours in continuous windows at least the required "
+    "duration / record hours; calm_hours_pct = 100 x hours with Hs at or below "
+    "the limit / record hours; required_workability_pct is judged on workability_pct"
+)
+
+
+def calm_hours_pct(windows: list[float], record_hours: float) -> float:
+    """Percentage of record hours at or below the limit, any window length."""
+    _validate_windows(windows, record_hours)
+    return 100.0 * sum(windows) / record_hours
 
 
 def window_workability(
     windows: list[float], required_duration_hours: float, record_hours: float
 ) -> tuple[int, float]:
-    """Return qualifying window count and percentage of hours in those windows."""
-    viable = [hours for hours in windows if hours >= required_duration_hours]
-    return len(viable), 100.0 * sum(viable) / record_hours
+    """Count of usable windows and percentage of record hours inside them.
+
+    A window is usable when its unrounded duration is at least
+    ``required_duration_hours``.
+    """
+    _validate_windows(windows, record_hours)
+    _positive(required_duration_hours=required_duration_hours)
+    usable = [hours for hours in windows if within_limit(required_duration_hours, hours)]
+    return len(usable), 100.0 * sum(usable) / record_hours
 
 
 def assess_weather_window(
@@ -67,29 +118,39 @@ def assess_weather_window(
     time_step_hours: float = 3.0,
     required_workability_pct: float | None = None,
 ) -> dict[str, Any]:
-    """Workability, persistence stats and the window-fit verdict."""
+    """Usable-window workability, calm hours, persistence stats and window fit.
+
+    ``workability_pct`` counts only hours inside windows at least
+    ``required_duration_hours`` long; ``calm_hours_pct`` counts every hour at or
+    below ``hs_limit``. The optional ``required_workability_pct`` target is
+    judged on ``workability_pct``. Decisions use unrounded durations; the
+    mean/p10/p90 statistics are the persistence helper's rounded values.
+    """
     import numpy as np
 
     from digitalmodel.orcaflex.weather_window import analyse_persistence
 
     if not hs_timeseries:
         raise ValueError("hs_timeseries must be a non-empty list")
-    if hs_limit <= 0.0:
-        raise ValueError("hs_limit must be positive")
-    if required_duration_hours <= 0.0:
-        raise ValueError("required_duration_hours must be positive")
-    if time_step_hours <= 0.0:
-        raise ValueError("time_step_hours must be positive")
+    if required_workability_pct is not None and not 0 <= required_workability_pct <= 100:
+        raise ValueError("required_workability_pct must be in [0, 100]")
 
+    spans = window_spans(hs_timeseries, hs_limit, time_step_hours)
+    windows = [span["duration_hours"] for span in spans]
+    # The persistence helper counts anything below the limit, including -99.
+    heights = np.asarray(hs_timeseries, dtype=float)
     persistence = analyse_persistence(
-        np.asarray(hs_timeseries, dtype=float), hs_limit, time_step_hours
+        np.where(heights < 0, np.nan, heights), hs_limit, time_step_hours
     )
-    windows = window_lengths_hours(hs_timeseries, hs_limit, time_step_hours)
     total_hours = len(hs_timeseries) * time_step_hours
-    count, workability_pct = window_workability(windows, required_duration_hours, total_hours)
-    has_window = count > 0
+    num_viable, workability_pct = window_workability(
+        windows, required_duration_hours, total_hours
+    )
+    calm_pct = calm_hours_pct(windows, total_hours)
+    has_window = num_viable > 0
     workability_ok = (
-        required_workability_pct is None or workability_pct >= required_workability_pct
+        required_workability_pct is None
+        or within_limit(required_workability_pct, workability_pct)
     )
     status = "pass" if has_window and workability_ok else "fail"
 
@@ -100,13 +161,16 @@ def assess_weather_window(
         "time_step_hours": time_step_hours,
         "record_hours": total_hours,
         "workability_pct": workability_pct,
+        "calm_hours_pct": calm_pct,
+        "workability_basis": WORKABILITY_BASIS,
         "required_workability_pct": required_workability_pct,
-        "longest_window_hours": persistence.max_window_hours,
+        "longest_window_hours": max(windows, default=0.0),
+        "windows": spans,
         "mean_window_hours": persistence.mean_window_hours,
         "p10_window_hours": persistence.p10_window_hours,
         "p90_window_hours": persistence.p90_window_hours,
         "num_windows": persistence.num_windows,
-        "num_viable_windows": count,
+        "num_viable_windows": num_viable,
         "operation_fits_window": has_window,
         "screening_status": status,
     }

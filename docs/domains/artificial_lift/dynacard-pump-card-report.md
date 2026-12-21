@@ -127,7 +127,7 @@ Table 4. Card comparisons aligned by traversal and sample origin; each reference
 
 The measured surface card and the two computed pump cards are shown below with the pump card stored in the well record. The stored card comes from the source system's own finite-difference calculation, with damping coefficients close to those of the default solver, so its agreement with the default solver is a regression check; only the frequency-domain solver is a different method. The reference shapes are displayed independently on normalised axes.
 
-![Surface card and computed pump card, public example well](../../../examples/report-evals/dynacard-pump-card/figure-1-surface-and-pump-card.png)
+![Surface card and computed pump card, public example well](https://github.com/vamseeachanta/digitalmodel/blob/7d02ae07248b038dcdec5e7097565c02fcd152f8/examples/report-evals/dynacard-pump-card/figure-1-surface-and-pump-card.png?raw=true)
 
 Figure 1. Measured and computed physical cards with annotated travel and mean phase fluid load; nearest public shapes are hypotheses.
 
@@ -206,7 +206,7 @@ Table A1. Output changes (%) and central sensitivity factors (% output per % inp
 
 ## Appendix B Reusable prompt
 
-The [reusable prompt](../../../examples/report-evals/dynacard-pump-card/PROMPT.md) specifies the public-case rebuild, the reader input layout, missing-data questions and the comparison output. The [reader template](../../../examples/report-evals/dynacard-pump-card/reader-card-template.json) contains the same public example well in the simple layout.
+The [reusable prompt](https://github.com/vamseeachanta/digitalmodel/blob/7d02ae07248b038dcdec5e7097565c02fcd152f8/examples/report-evals/dynacard-pump-card/PROMPT.md) specifies the public-case rebuild, the reader input layout, missing-data questions and the comparison output. The [reader template](https://github.com/vamseeachanta/digitalmodel/blob/7d02ae07248b038dcdec5e7097565c02fcd152f8/examples/report-evals/dynacard-pump-card/reader-card-template.json) contains the same public example well in the simple layout.
 
 | Data | Source | Licence | Version or date | Link |
 | --- | --- | --- | --- | --- |
@@ -223,7 +223,7 @@ PYTHONPATH=src uv run --no-sync python examples/report-evals/dynacard-pump-card/
 PYTHONPATH=src uv run --no-sync python examples/report-evals/dynacard-pump-card/eval.py
 ```
 
-The [last-run record](../../../examples/report-evals/dynacard-pump-card/last-run.json) grades **PASS** against the printed results and their half-last-digit tolerances. This grade checks numerical reconstruction; ASSUMED inputs and HYPOTHESIS labels retain their separate statuses.
+The [last-run record](https://github.com/vamseeachanta/digitalmodel/blob/7d02ae07248b038dcdec5e7097565c02fcd152f8/examples/report-evals/dynacard-pump-card/last-run.json) grades **PASS** against the printed results and their half-last-digit tolerances. This grade checks numerical reconstruction; ASSUMED inputs and HYPOTHESIS labels retain their separate statuses.
 
 The manifest rounds numeric calculation metadata to 12 decimal places to bound insignificant variation between numeric libraries. Identifiers, source digests and labels remain exact; graded result values retain their separately declared display tolerances.
 

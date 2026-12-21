@@ -6,7 +6,8 @@ digitalmodel.field_development.capex_estimator
 
 Estimates capital expenditure (CAPEX) for offshore host facilities using
 screening assumptions, not sourced benchmarks. Returns a low/base/high USD
-range scaled by production capacity and water depth; no escalation is applied.
+range scaled by production capacity and water depth. Amounts are on a 2024
+basis and are escalated only when ``money_year`` is given (see ``_money_year``).
 
 GoM Benchmark Data (2024 basis):
 - TLP:            $2-6B (Mars 896 m, Ursa 1067 m)
@@ -29,6 +30,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from ._money_year import restatement
 from .concept_selection import HostType
 
 
@@ -147,6 +149,8 @@ def estimate_capex(
     production_capacity_bopd: float,
     water_depth: float,
     tieback_distance_km: Optional[float] = None,
+    *,
+    money_year: Optional[int] = None,
 ) -> CAPEXEstimate:
     """Estimate CAPEX using unsourced screening assumptions (2024 basis).
 
@@ -161,6 +165,10 @@ def estimate_capex(
     tieback_distance_km : float, optional
         For Subsea_Tieback only — distance to host in km (must be >= 0).
         Required when host_type is HostType.SUBSEA_TIEBACK.
+    money_year : int, optional
+        Keyword only. Restate the 2024-basis amounts to this money year with
+        the worldenergydata public cost index when it is importable; otherwise
+        the 2024 amounts are returned and ``basis`` says they are not escalated.
 
     Returns
     -------
@@ -171,7 +179,10 @@ def estimate_capex(
     ------
     ValueError
         If production_capacity_bopd <= 0, water_depth <= 0,
-        or tieback_distance_km is missing/negative for tieback type.
+        or tieback_distance_km is missing/negative for tieback type,
+        or money_year is not an integer or not covered by the held index.
+    FileNotFoundError
+        If worldenergydata is importable but its index file is absent.
 
     Examples
     --------
@@ -201,34 +212,38 @@ def estimate_capex(
                 f"tieback_distance_km must be >= 0, got {tieback_distance_km!r}."
             )
 
+    money = restatement(money_year)
+
     # --- Estimation ---
     if host_type is HostType.SUBSEA_TIEBACK:
         low, base, high = _tieback_capex(tieback_distance_km)  # type: ignore[arg-type]
         # Scale by production rate (smaller effect for tiebacks)
         cap_factor = (production_capacity_bopd / _REF_CAPACITY_BOPD) ** 0.4
-        low  = round(low  * cap_factor, 3)
-        base = round(base * cap_factor, 3)
-        high = round(high * cap_factor, 3)
+        low  = round(low  * cap_factor * money.factor, 3)
+        base = round(base * cap_factor * money.factor, 3)
+        high = round(high * cap_factor * money.factor, 3)
         basis = (
-            "screening assumption, not sourced; 2024 basis, not escalated; "
+            "screening assumption, not sourced; " + money.clause +
             f"GoM subsea tieback; distance={tieback_distance_km:.1f} km, "
             f"capacity={production_capacity_bopd:,.0f} bopd, depth={water_depth:.0f} m."
+            + money.index_note
         )
     else:
         ref_low, ref_base, ref_high = _BASE_CAPEX[host_type]
         cap_factor = _capacity_scale(production_capacity_bopd)
         dep_factor = _depth_scale(water_depth, host_type)
-        low  = round(ref_low  * cap_factor * dep_factor, 3)
-        base = round(ref_base * cap_factor * dep_factor, 3)
-        high = round(ref_high * cap_factor * dep_factor, 3)
+        low  = round(ref_low  * cap_factor * dep_factor * money.factor, 3)
+        base = round(ref_base * cap_factor * dep_factor * money.factor, 3)
+        high = round(ref_high * cap_factor * dep_factor * money.factor, 3)
         basis = (
-            "screening assumption, not sourced; 2024 basis, not escalated; "
+            "screening assumption, not sourced; " + money.clause +
             f"GoM {host_type.value}; "
             f"ref 100k bopd / 1500 m; capacity_factor={cap_factor:.3f}, "
             f"depth_factor={dep_factor:.3f}. "
             "[unsourced] "
             f"Analogues: GoM-UD-Spar Spar $3-7B, Thunder Horse Semi $4-10B, "
             f"Mars TLP $2-6B."
+            + money.index_note
         )
 
     return CAPEXEstimate(

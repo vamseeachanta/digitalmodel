@@ -11,8 +11,8 @@ Design basis (clause-traced)
 - **Primary structure design load** ``FL = 2.5 · R · g`` (§4.2.3.1); the internal
   (floor) load is ``Fi = (2.5·R − T)·g``.
 - **Pad eyes** carry a total vertical ``Fp = 3 · R · g`` (§4.2.3.1), distributed
-  over ``(n − 1)`` pad eyes with ``n`` capped to [2, 4]; single pad eye
-  ``Fp = 5 · R · g``. The resulting sling load per pad eye accounts for the sling
+  over ``(n − 1)`` pad eyes with ``n`` capped at 4; a single pad eye takes
+  ``Fp = 5 · R · g`` on a vertical lift line. The resulting sling load per pad eye accounts for the sling
   angle ``v`` to the **vertical** (45° default unless a smaller angle is specified).
 - **Allowable stress** (§4.2.1): Von Mises ``σe ≤ 0.85 · C``; for steel ``C = Re``
   (yield) → allowable = ``0.85 · Re`` (usage factor 0.85, no separate material factor).
@@ -35,6 +35,7 @@ import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+from digitalmodel.common.inputs import require_inputs
 
 G = 9.80665  # m/s^2, standard gravity
 
@@ -55,6 +56,20 @@ class DesignFactors:
     default_sling_angle_to_vertical_deg: float = 45.0  # v (§4.2.3.1)
     tare_fraction: float = 0.25           # T / R (for internal load Fi)
 
+    def __post_init__(self) -> None:
+        # #5364: a NaN or negative factor gave a utilisation.
+        require_inputs(
+            structure_load_factor=(self.structure_load_factor, "positive"),
+            padeye_load_factor=(self.padeye_load_factor, "positive"),
+            single_padeye_load_factor=(self.single_padeye_load_factor, "positive"),
+            usage_factor=(self.usage_factor, "fraction"),
+            tare_fraction=(self.tare_fraction, "nonnegative"),
+        )
+        angle = self.default_sling_angle_to_vertical_deg
+        if not math.isfinite(angle) or not 0 <= angle < 90:
+            raise ValueError(
+                f"default_sling_angle_to_vertical_deg must be in [0, 90), got {angle}")
+
 
 @dataclass(frozen=True)
 class SHS:
@@ -62,6 +77,11 @@ class SHS:
 
     b: float  # outer width [m]
     t: float  # wall thickness [m]
+
+    def __post_init__(self) -> None:
+        require_inputs(b=(self.b, "positive"), t=(self.t, "positive"))
+        if self.t >= self.b / 2:
+            raise ValueError(f"SHS wall t must be below b/2, got t={self.t}, b={self.b}")
 
     @property
     def area(self) -> float:
@@ -93,12 +113,18 @@ def sling_angle_to_vertical(length: float, width: float, lift_height: float) -> 
     45° unless a smaller angle is specified; a taller ``lift_height`` reduces the
     angle (and the inward horizontal pull).
     """
+    require_inputs(  # #5364
+        length=(length, 'positive'),
+        width=(width, 'positive'),
+        lift_height=(lift_height, 'positive'),
+    )
     half_diag = 0.5 * math.hypot(length, width)
     return math.atan2(half_diag, lift_height)
 
 
 def allowable_stress(fy: float, factors: DesignFactors) -> float:
     """Allowable Von Mises stress [Pa] = usage_factor * fy  (§4.2.1: 0.85*Re)."""
+    require_inputs(fy=(fy, 'positive'))  # #5364
     return factors.usage_factor * fy
 
 
@@ -126,17 +152,32 @@ def utilization(length: float, width: float, lift_height: float,
     rating_kg : gross mass R [kg] (excludes lifting set, §1.6).
     section : SHS used for the peripheral frame members.
     fy : yield strength Re [Pa] (default S355).
-    n_padeyes : number of pad eyes; clamped to [2, 4] per §4.2.3.1.
+    n_padeyes : number of pad eyes. One pad eye takes ``Fp = 5 R g`` on a
+        vertical lift line; two or more share ``Fp = 3 R g`` over ``(n - 1)``
+        pad eyes, with ``n`` capped at 4 (§4.2.3.1).
     padeye_area_m2 : representative pad-eye main-plate net area [m^2].
     """
+    require_inputs(  # #5364
+        rating_kg=(rating_kg, 'positive'),
+        fy=(fy, 'positive'),
+        n_padeyes=(n_padeyes, 'count'),
+        padeye_area_m2=(padeye_area_m2, 'positive'),
+    )
     factors = factors or DesignFactors()
     v = sling_angle_to_vertical(length, width, lift_height)
     sigma_allow = allowable_stress(fy, factors)
 
     # Pad-eye load: Fp = 3 R g over (n-1) pad eyes; resolve by sling angle v.
-    n = max(2, min(4, n_padeyes))
-    fp_total = factors.padeye_load_factor * rating_kg * G
-    fp_per = fp_total / (n - 1)
+    # #3325: a single pad eye was clamped to n = 2, which applied 3 R g instead
+    # of the module's single pad eye factor (5 R g). With one pad eye the lift
+    # line is vertical through it, so there is no inward sling component.
+    if n_padeyes == 1:
+        v = 0.0
+        fp_per = factors.single_padeye_load_factor * rating_kg * G
+    else:
+        n = min(4, n_padeyes)
+        fp_total = factors.padeye_load_factor * rating_kg * G
+        fp_per = fp_total / (n - 1)
     rsl = fp_per / math.cos(v)                 # resulting sling load per pad eye
     horizontal_per = fp_per * math.tan(v)      # inward pull into top frame
 

@@ -251,6 +251,22 @@ class TestMooringChain:
         result = mooring_chain()
         assert result.name == "Mooring Chain Link"
 
+    def test_curve_is_the_e301_studless_design_curve(self):
+        # a_D = 6.0e10 (log 10.778), as quoted by Lone et al., engrXiv 2377.
+        curve = mooring_chain().sn_curve
+        assert curve.m == 3.0
+        assert math.log10(curve.A) == pytest.approx(10.778, abs=5e-4)
+        assert curve.get_allowable_cycles(100.0) == pytest.approx(6.0e4)
+
+    def test_damage_matches_hand_sum(self):
+        # Single slope: D = sum(n S^3) / a_D over the histogram.
+        result = mooring_chain()
+        hist = result.histogram
+        hand = float((hist["count"] * hist["range"] ** 3).sum()) / 6.0e10
+        assert result.damage == pytest.approx(hand, rel=1e-9)
+        assert result.damage == pytest.approx(138.335, abs=1e-3)
+        assert not result.passes
+
     def test_default_design_life_25_years(self):
         result = mooring_chain()
         assert result.design_life_years == pytest.approx(25.0)

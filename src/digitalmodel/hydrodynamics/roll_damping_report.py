@@ -164,8 +164,13 @@ def deviation_chart(rows: Sequence[tuple], title: str, green: float, amber: floa
     out.append(f'<line class="sv-axis" x1="{X(0):.1f}" y1="{top}" x2="{X(0):.1f}" y2="{bottom}"/>')
     for i, (label, dev, colour) in enumerate(rows):
         yc = top + i * row_h + row_h / 2
-        shown = max(xr[0], min(xr[1], dev))
         out.append(f'<text class="sv-ink" x="{left - 8}" y="{yc + 4:.1f}" text-anchor="end">{esc(label)}</text>')
+        # #5438: a missing or non-finite deviation, or no verdict colour, is not evaluated:
+        # no bar and no colour word, whatever colour was passed.
+        if colour not in VCLS or not isinstance(dev, (int, float)) or not math.isfinite(dev):
+            out.append(f'<text class="sv-muted" x="{X(0) + 6:.1f}" y="{yc + 4:.1f}">not evaluated</text>')
+            continue
+        shown = max(xr[0], min(xr[1], dev))
         x1, x2 = sorted((X(0), X(shown)))
         out.append(f'<rect class="{VCLS[colour]}" x="{x1:.1f}" y="{yc - bar_h / 2:.1f}" width="{max(x2 - x1, 1.5):.1f}" height="{bar_h}" rx="3"><title>{esc(label)}: {dev:+.1f} % ({colour})</title></rect>')
         clipped = " (off scale)" if shown != dev else ""
@@ -359,6 +364,21 @@ def figures_from_input(data: Mapping, results: Mapping) -> dict[str, Callable[[]
 
 def _flagged_values(results: Mapping) -> str:
     rows = []
+    period = results.get("target_roll_period", {}).get("case")
+    singles = [("Base case", results.get("base")), ("Target-period case", period)]
+    singles += [(f"Case {name}", case) for name, case in results.get("cases", {}).items()]
+    for name, case in singles:
+        if case and case["flags"]:
+            rows.append((name, case["pct_critical"], case["flags"]))
+    target = results.get("target_damping")
+    if target:
+        for name, amplitude, flags in (
+            ("Target damping", target["amplitude_deg"], target["flags"]),
+            ("Target damping at the target period", (period or {}).get("amplitude_for_target_deg"),
+             (period or {}).get("amplitude_for_target_flags")),
+        ):
+            if flags:
+                rows.append((f"{name}, {amplitude:.4g} deg", target["damping_pct"], flags))
     for name, case in (("Base sweep", results), ("Target-period sweep", results.get("target_roll_period", {}))):
         for amplitude, flags in case.get("amplitude_sweep_flags", {}).items():
             if flags:

@@ -29,6 +29,23 @@ def test_fingerprint_is_deterministic():
     assert len(a) == 64
 
 
+def test_registry_lookups_isolate_mutations_and_see_edits(tmp_path, monkeypatch):
+    registry = tmp_path / "docs/registry/workflows.yaml"
+    rows = registry.with_suffix("")
+    rows.mkdir(parents=True)
+    registry.write_text("schema_version: 2\n")
+    monkeypatch.setattr(refresh, "REGISTRY", registry)
+    row = rows / "demo.yaml"
+    prefix = "id: demo\ninput: input.yml\ntest: test_demo.py\n"
+    (tmp_path / "input.yml").touch()
+    (tmp_path / "test_demo.py").touch()
+    row.write_text(prefix + "parametric: {axes: [a]}\n")
+    refresh._row("demo")["parametric"]["axes"].append("extra")
+    assert refresh._row("demo")["parametric"]["axes"] == ["a"]
+    row.write_text(prefix + "parametric: {axes: [b]}\n")
+    assert refresh._row("demo")["parametric"]["axes"] == ["b"]
+
+
 def test_parametric_workflow_ids_discovered():
     ids = set(refresh.parametric_workflow_ids())
     assert {"mooring-fatigue", "api-rp-2rd-riser", "rao-tabulation"} <= ids
@@ -41,11 +58,15 @@ def test_committed_atlases_are_current():
         assert status["stale"] is False, f"{wid} unexpectedly stale: {status}"
 
 
-def test_committed_synthetic_rope_query_returns_screening_estimate(tmp_path):
+@pytest.mark.parametrize("workflow", [
+    "synthetic-rope-atlas-query", "mooring-fatigue-atlas-query",
+    "spectral-fatigue-atlas-query", "riser-fatigue-atlas-query",
+])
+def test_committed_fatigue_query_returns_screening_estimate(tmp_path, workflow):
     """The shipped in-range query must use a current atlas without escalation."""
     import yaml
 
-    row = refresh._row("synthetic-rope-atlas-query")
+    row = refresh._row(workflow)
     cfg = yaml.safe_load((refresh.REPO_ROOT / row["input"]).read_text())
     cfg["parametric_query"]["output_dir"] = str(tmp_path)
     result = router(cfg)["parametric_query"]["result"]
@@ -596,7 +617,7 @@ def test_cleanup_failure_preserves_build_outcome(
             "inspect before removal") in capsys.readouterr().out
 
 
-def test_parametric_tests_have_a_hosted_job():
+def test_parametric_tests_use_the_same_x64_pool_as_atlas_drift():
     import yaml
 
     workflow = yaml.safe_load(
@@ -605,12 +626,13 @@ def test_parametric_tests_have_a_hosted_job():
         )
     )
     job = workflow["jobs"]["parametric-tests"]
-    assert job["runs-on"] == "ubuntu-latest"
-    # No draft or runner condition. The one condition skips a title or description edit,
-    # for which the job reports under another name (tests/workflows/test_ci_triggers.py).
-    assert job["if"] == "${{ !(github.event.action == 'edited' && !github.event.changes.base) }}"
+    assert job["runs-on"] == workflow["jobs"]["atlas-drift"]["runs-on"]
+    assert '["self-hosted","Linux","X64"]' in job["runs-on"]
+    assert "|| 'ubuntu-latest'" in job["runs-on"]
+    # No condition: the workflow runs on main pushes and manual dispatch only.
+    assert "if" not in job
     checkout = job["steps"][0]
-    assert checkout["uses"] == "actions/checkout@v4"
+    assert checkout["uses"] == "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
     assert checkout["with"]["fetch-depth"] == 0
     assert "if" not in checkout
     drift_steps = workflow["jobs"]["atlas-drift"]["steps"]

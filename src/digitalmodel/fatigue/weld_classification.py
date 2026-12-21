@@ -20,10 +20,13 @@ References
 - BS 7608:2014+A1:2015, Table 2
 """
 
-from typing import Dict, List, Optional, Tuple
+import re
+from typing import Dict, List, Optional
+
 from pydantic import BaseModel, Field
 
 from .c203_editions import DNV_RP_C203_DETAIL_CLASSIFICATION, c203_sn_table
+from .c203_sn_tables import BILINEAR
 
 _APPENDIX_A = DNV_RP_C203_DETAIL_CLASSIFICATION
 _TUBULAR_T_CURVE = f"{c203_sn_table('tubular_joint')} (T-curve)"
@@ -52,6 +55,9 @@ class WeldDetail(BaseModel):
         Whether the weld has been NDE inspected. Default False.
     transverse_load : bool
         Whether the weld is loaded transversely. Default True.
+    attachment_length_mm : float, optional
+        Length L of a longitudinal attachment (gusset) along the stress
+        direction. Sets the C203 class when ``transverse_load`` is False.
     """
     description: str = ""
     joint_type: str = ""
@@ -59,6 +65,9 @@ class WeldDetail(BaseModel):
     full_penetration: bool = True
     inspected: bool = False
     transverse_load: bool = True
+    attachment_length_mm: Optional[float] = Field(
+        default=None, gt=0, allow_inf_nan=False
+    )
 
 
 class ClassificationResult(BaseModel):
@@ -94,15 +103,49 @@ class ClassificationResult(BaseModel):
 # appendix. Tubular joints cite the T-curve table of the implemented edition.
 # ---------------------------------------------------------------------------
 
-# Each rule: (keywords, joint_types, conditions) -> (dnv, aws, bs, table, note)
+_NON_LOAD_CARRYING_NOTE = "Non-load-carrying attachment fillet weld"
+
+# Words that show the detail is not plain base material.
+_JOINT_WORDS = (
+    "weld", "fillet", "butt", "joint", "bracket", "attachment", "stiffener",
+    "gusset", "cruciform", "hole", "scallop", "tube", "tubular", "backing",
+)
+_NO_WELD = re.compile(r"\b(?:no|without)\s+weld(?:s|ing|ed)?\b|\bunwelded\b")
+_NO_BACKING = re.compile(
+    r"\b(?:no|without)\s+(?:a\s+)?(?:permanent\s+)?backing(?:\s+(?:strip|bar))?\b"
+)
+
+
+def _has(text: str, keyword: str) -> bool:
+    """True when *keyword* starts a word in lower-case *text*."""
+    return re.search(rf"(?<![a-z0-9-]){re.escape(keyword)}", text) is not None
+
+
+def _is_base_material(d: "WeldDetail") -> bool:
+    text = _NO_WELD.sub(" ", d.description.lower())
+    return not any(word in text for word in _JOINT_WORDS)
+
+
+def _is_plated_joint(d: "WeldDetail") -> bool:
+    text = d.description.lower()
+    return d.joint_type.lower() == "cruciform" or not any(
+        _has(text, word) for word in ("tubular", "tube", "chs", "circular hollow")
+    )
+
+
+# Each rule: (keywords, joint_types, conditions) -> (dnv, aws, bs, table, note).
+# Keywords are lower case. "requires_keyword" rules never match on joint type
+# alone; an "overrides" rule wins whenever one of its keywords is present.
 _RULES: List[dict] = [
     # Base material
     {
-        "keywords": ["base metal", "base material", "rolled", "plate", "no weld"],
+        "keywords": [
+            "base metal", "base material", "parent metal", "parent material",
+            "rolled", "plain plate", "no weld", "without weld", "unwelded",
+        ],
         "joint_types": [""],
-        "conditions": lambda d: not any(
-            w in d.description.lower() for w in ["weld", "fillet", "butt"]
-        ),
+        "requires_keyword": True,
+        "conditions": _is_base_material,
         "dnv": "B1", "aws": "A", "bs": "B",
         "table": _APPENDIX_A, "note": "Base material, no welds",
     },
@@ -118,7 +161,7 @@ _RULES: List[dict] = [
     {
         "keywords": ["butt weld", "butt joint"],
         "joint_types": ["butt"],
-        "conditions": lambda d: d.ground_flush and not d.inspected,
+        "conditions": lambda d: d.ground_flush and not d.inspected and d.full_penetration,
         "dnv": "C1", "aws": "B'", "bs": "C",
         "table": _APPENDIX_A, "note": "Butt weld, ground flush, not NDE inspected",
     },
@@ -130,25 +173,41 @@ _RULES: List[dict] = [
         "dnv": "D", "aws": "C", "bs": "D",
         "table": _APPENDIX_A, "note": "Butt weld, as-welded, full penetration",
     },
+    # Butt welds, partial penetration
+    {
+        "keywords": ["butt weld", "butt joint"],
+        "joint_types": ["butt"],
+        "conditions": lambda d: not d.full_penetration,
+        "dnv": "W3", "aws": "E'", "bs": "W1",
+        "table": _APPENDIX_A, "note": "Butt weld, partial penetration, root failure",
+    },
     # Transverse butt weld with backing strip
     {
         "keywords": ["backing strip", "backing bar", "permanent backing"],
         "joint_types": ["butt"],
+        "requires_keyword": True,
+        "overrides": True,
         "conditions": lambda d: True,
         "dnv": "F", "aws": "D", "bs": "F",
         "table": _APPENDIX_A, "note": "Butt weld on permanent backing strip",
     },
     # Welded attachments — non-load-carrying fillet weld
     {
-        "keywords": ["attachment", "stiffener", "non-load carrying", "bracket"],
+        "keywords": [
+            "attachment", "stiffener", "non-load carrying", "non-load-carrying",
+            "bracket", "gusset",
+        ],
         "joint_types": ["attachment", "stiffener", "fillet"],
         "conditions": lambda d: not d.transverse_load,
         "dnv": "E", "aws": "C", "bs": "E",
-        "table": _APPENDIX_A, "note": "Non-load-carrying attachment fillet weld",
+        "table": _APPENDIX_A, "note": _NON_LOAD_CARRYING_NOTE,
     },
     # Welded attachments — load-carrying fillet weld
     {
-        "keywords": ["attachment", "stiffener", "load carrying", "load-carrying"],
+        "keywords": [
+            "attachment", "stiffener", "load carrying", "load-carrying",
+            "bracket", "gusset",
+        ],
         "joint_types": ["attachment", "stiffener", "fillet"],
         "conditions": lambda d: d.transverse_load,
         "dnv": "F1", "aws": "D", "bs": "F2",
@@ -171,16 +230,16 @@ _RULES: List[dict] = [
     },
     # Cruciform joints
     {
-        "keywords": ["cruciform", "cross joint", "T-joint"],
+        "keywords": ["cruciform", "cross joint", "t-joint", "tee joint"],
         "joint_types": ["cruciform"],
-        "conditions": lambda d: d.full_penetration,
+        "conditions": lambda d: d.full_penetration and _is_plated_joint(d),
         "dnv": "F", "aws": "D", "bs": "F",
         "table": _APPENDIX_A, "note": "Cruciform joint, full penetration",
     },
     {
-        "keywords": ["cruciform", "cross joint"],
+        "keywords": ["cruciform", "cross joint", "t-joint", "tee joint"],
         "joint_types": ["cruciform"],
-        "conditions": lambda d: not d.full_penetration,
+        "conditions": lambda d: not d.full_penetration and _is_plated_joint(d),
         "dnv": "W3", "aws": "E'", "bs": "W1",
         "table": _APPENDIX_A, "note": "Cruciform joint, partial penetration",
     },
@@ -194,7 +253,7 @@ _RULES: List[dict] = [
     },
     # Tubular joints (T-curve)
     {
-        "keywords": ["tubular", "tube", "CHS", "circular hollow"],
+        "keywords": ["tubular", "tube", "chs", "circular hollow"],
         "joint_types": ["tubular"],
         "conditions": lambda d: True,
         "dnv": "T", "aws": "ET", "bs": "S1",
@@ -203,11 +262,60 @@ _RULES: List[dict] = [
 ]
 
 
+def c203_class_for_gusset_length(length_mm: float) -> str:
+    """C203 Appendix A class of a longitudinal fillet-welded attachment.
+
+    Class by attachment length L (mm): E (L <= 50), F (50 < L <= 120),
+    F1 (120 < L <= 300), G (L > 300).
+    """
+    if not length_mm > 0:
+        raise ValueError("attachment length must be positive")
+    if length_mm <= 50.0:
+        return "E"
+    if length_mm <= 120.0:
+        return "F"
+    if length_mm <= 300.0:
+        return "F1"
+    return "G"
+
+
+def _apply_attachment_length(
+    result: ClassificationResult, length_mm: Optional[float]
+) -> ClassificationResult:
+    """Set the class of a longitudinal attachment from its length."""
+    if length_mm is None:
+        return result.model_copy(
+            update={
+                "confidence": "low",
+                "notes": result.notes
+                + "; attachment length not given: class E holds only for "
+                "L <= 50 mm (C203 App. A: F to 120 mm, F1 to 300 mm, G above)",
+            }
+        )
+    dnv = c203_class_for_gusset_length(length_mm)
+    update = {
+        "dnv_class": dnv,
+        "notes": f"{result.notes}, L = {length_mm:g} mm -> {dnv}",
+    }
+    if dnv != result.dnv_class:
+        # The AWS and BS classes of the rule apply to the short attachment only.
+        update.update(aws_category="", bs_class="")
+        update["notes"] += "; AWS and BS classes not established for this length"
+    return result.model_copy(update=update)
+
+
 def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     """Classify a weld detail and return the appropriate S-N curve class.
 
-    The classification is performed by matching keywords in the description
-    and evaluating geometry conditions against the DNV-RP-C203 tables.
+    Keywords in the description and the joint type select the rules whose
+    geometry conditions hold. The rule with the most evidence wins; on a tie
+    the class with the lower S-N curve is returned. A permanent backing strip
+    in the description always governs, and "partial penetration" in the
+    description overrides ``full_penetration``.
+
+    Without any keyword or joint-type match the result is class D with
+    ``confidence="low"`` and an empty ``dnv_table``: a placeholder that needs
+    manual review, not a conservative bound.
 
     Parameters
     ----------
@@ -229,40 +337,29 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
     >>> result.dnv_class
     'C'
     """
-    desc_lower = detail.description.lower()
+    desc_lower = _NO_BACKING.sub(" ", detail.description.lower())
     jt = detail.joint_type.lower()
+    if _has(desc_lower, "partial pen") and detail.full_penetration:
+        detail = detail.model_copy(update={"full_penetration": False})
 
     best_match = None
-    best_score = -1
-
+    best_rank = None
+    best_score = 0
     for rule in _RULES:
-        score = 0
+        hits = sum(_has(desc_lower, kw) for kw in rule["keywords"])
+        joint_match = bool(jt) and jt in rule["joint_types"]
+        if not hits and (rule.get("requires_keyword") or not joint_match):
+            continue
+        if not rule["conditions"](detail):
+            continue
+        score = 2 * hits + (3 if joint_match else 0) + 1
+        # The T-curve has the class D coefficients.
+        curve = BILINEAR["D" if rule["dnv"] == "T" else rule["dnv"]]
+        rank = (bool(rule.get("overrides")), score, -curve.log_a1_air)
+        if best_rank is None or rank > best_rank:
+            best_match, best_rank, best_score = rule, rank, score
 
-        # Keyword matching
-        for kw in rule["keywords"]:
-            if kw in desc_lower:
-                score += 2
-
-        # Joint type matching
-        if jt and jt in rule["joint_types"]:
-            score += 3
-        elif "" in rule["joint_types"] and not jt:
-            score += 1
-
-        # Condition check
-        try:
-            if rule["conditions"](detail):
-                score += 1
-            else:
-                score -= 5  # strong negative for failing conditions
-        except Exception:
-            pass
-
-        if score > best_score:
-            best_score = score
-            best_match = rule
-
-    if best_match is None or best_score < 0:
+    if best_match is None:
         return ClassificationResult(
             dnv_class="D",
             aws_category="C",
@@ -274,7 +371,7 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
 
     confidence = "high" if best_score >= 5 else "medium" if best_score >= 2 else "low"
 
-    return ClassificationResult(
+    result = ClassificationResult(
         dnv_class=best_match["dnv"],
         aws_category=best_match["aws"],
         bs_class=best_match["bs"],
@@ -282,6 +379,9 @@ def classify_weld_detail(detail: WeldDetail) -> ClassificationResult:
         dnv_table=best_match["table"],
         notes=best_match["note"],
     )
+    if best_match["note"] == _NON_LOAD_CARRYING_NOTE:
+        return _apply_attachment_length(result, detail.attachment_length_mm)
+    return result
 
 
 # ---------------------------------------------------------------------------

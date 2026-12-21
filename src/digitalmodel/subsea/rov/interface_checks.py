@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from enum import Enum
 from math import dist, isfinite
 
+from digitalmodel.common.limits import within_limit
+
 
 class InterfaceKind(str, Enum):
     """Interface families; these labels impose no geometry or capacity."""
@@ -112,11 +114,11 @@ def check_interface(
         reasons.append("kind")
     if tool.class_id != target.class_id:
         reasons.append("class")
-    if any(needed > available for needed, available in
+    if any(not within_limit(needed, available) for needed, available in
            zip(tool.envelope_m, target.envelope_m)):
         reasons.append("envelope")
-    if tool.required_approach_m > target.approach_clearance_m:
+    if not within_limit(tool.required_approach_m, target.approach_clearance_m):
         reasons.append("approach")
-    if dist(target.location_m, (0, 0, 0)) > manipulator_reach_m:
+    if not within_limit(dist(target.location_m, (0, 0, 0)), manipulator_reach_m):
         reasons.append("reach")
     return InterfaceResult(not reasons, tuple(reasons))

@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import sys
 import types
-import warnings
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -253,20 +252,16 @@ class TestExtractAddedMassAtFrequency:
         # Off-diagonal should be 0
         assert matrix[0, 1] == pytest.approx(0.0)
 
-    def test_returns_zero_matrix_with_warning_if_not_found(self):
+    def test_raises_if_not_found(self):
         from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
             OrcaWaveDataExtractor,
         )
         vessel = _build_vessel([10.0], [0.0])
         extractor = OrcaWaveDataExtractor(vessel)
 
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            matrix = extractor.extract_added_mass_at_frequency(999.0)
-            assert len(w) == 1
-            assert "No added mass data" in str(w[0].message)
-
-        np.testing.assert_array_equal(matrix, np.zeros((6, 6)))
+        # D2-13: a missing period raises instead of returning zeros.
+        with pytest.raises(ValueError, match="No added mass data"):
+            extractor.extract_added_mass_at_frequency(999.0)
 
 
 class TestExtractDampingAtFrequency:
@@ -286,19 +281,16 @@ class TestExtractDampingAtFrequency:
         for i in range(6):
             assert matrix[i, i] == pytest.approx(10.0)
 
-    def test_returns_zero_matrix_with_warning_if_not_found(self):
+    def test_raises_if_not_found(self):
         from digitalmodel.hydrodynamics.diffraction.solver.orcawave_data_extraction import (
             OrcaWaveDataExtractor,
         )
         vessel = _build_vessel([10.0], [0.0])
         extractor = OrcaWaveDataExtractor(vessel)
 
-        with warnings.catch_warnings(record=True) as w:
-            warnings.simplefilter("always")
-            matrix = extractor.extract_damping_at_frequency(999.0)
-            assert len(w) == 1
-
-        np.testing.assert_array_equal(matrix, np.zeros((6, 6)))
+        # D2-13: a missing period raises instead of returning zeros.
+        with pytest.raises(ValueError, match="No damping data"):
+            extractor.extract_damping_at_frequency(999.0)
 
 
 # ---------------------------------------------------------------------------

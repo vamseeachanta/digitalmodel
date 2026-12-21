@@ -70,7 +70,8 @@ def test_capacity_does_not_imply_compatible_geometry(example):
 @pytest.mark.parametrize(
     "reach_m,compatible,reasons",
     [
-        (nextafter(5.0, -inf), False, ["reach"]),
+        (5.0 * (1 - 1e-6), False, ["reach"]),
+        (nextafter(5.0, -inf), True, []),
         (5.0, True, []),
         (nextafter(5.0, inf), True, []),
     ],

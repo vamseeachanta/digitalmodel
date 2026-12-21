@@ -1,111 +1,64 @@
-# Cathodic Protection Test Configuration
-# Test 1.2: Poor Coating Quality - Sensitivity Analysis
-# Purpose: Validate 150% increase in current demand vs "good" coating baseline
-# Category: coating_quality_variation
-# Reference: DNV RP-F103 Table 5-2
+# Cathodic protection coating-breakdown sensitivity, case 1.2: poor coating
+# Solver: DNV_RP_F103_2010 (infrastructure.base_solvers.hydrodynamics.cathodic_protection).
+# The four cases (excellent, good, average, poor) differ only in the coating
+# breakdown constants a and b. Results below are from a run on main b0534d932
+# (20 Dec 2026, #4276); tests/cathodic_protection/test_coating_input_files_4276.py
+# repeats the run.
 
 test_metadata:
   test_name: "cp-poor-coating-24in"
-  test_purpose: "Poor coating quality sensitivity analysis"
-  test_category: "coating_quality_variation"
-  base_configuration: "contractor"
-  comparison_baseline: "contractor-standard-24in"
-  reference_standard: "DNV RP-F103:2010 Table 5-2"
-
-modifications:
-  - parameter: "coating_quality"
-    old_value: "good"
-    new_value: "poor"
-    expected_impact: "150% increase in current demand"
-
-  - parameter: "coating_initial_breakdown_pct"
-    old_value: 0.005
-    new_value: 0.015
-    rationale: "Poor coating has higher initial breakdown"
-
-  - parameter: "coating_yearly_breakdown_pct"
-    old_value: 0.002
-    new_value: 0.006
-    rationale: "Poor coating degrades faster"
+  test_purpose: "Coating breakdown sensitivity: poor against good (a = 0.005, b = 0.002)"
+  test_category: "coating_breakdown_variation"
+  coating_label: "poor"
 
 inputs:
   pipeline:
-    # Geometry (same as Contractor baseline)
+    # Geometry (24-inch, 10 km)
     outer_diameter_m: 0.610
     wall_thickness_m: 0.025
     length_m: 10000.0
-
-    # Coating parameters (POOR QUALITY)
-    coating_quality: "poor"
-    coating_initial_breakdown_pct: 0.015  # 1.5% (vs 0.5% good)
-    coating_yearly_breakdown_pct: 0.006   # 0.6%/year (vs 0.2% good)
+    # Coating breakdown constants of DNV-RP-F103 (2010) Annex 1, Eq. 2 and Eq. 4:
+    # f_ci = a, f_cm = a + 0.5 b t, f_cf = a + b t. These values are illustrative
+    # sensitivity inputs; they are not rows of Table A.1 and no source for them is
+    # held in this repository.
+    coating_breakdown_a: 0.015
+    coating_breakdown_b: 0.006
     wet_storage_years: 2.0
-
-    # Electrical
-    resistivity_ohm_m: 2.0e-7
-
-  coating:
-    # Poor coating resistance
-    resistance_ohm_m2: 0.1  # Very low resistance (vs 1.0 for good)
-
+    resistivity_ohm_m: 2.0e-7    # steel
+  # No coating resistance is given: the repository holds no source for one, and an
+  # area-specific resistance needs a coating thickness (#4276, #5393). The solver
+  # then reports its default coating resistivity basis; the attenuation length is
+  # the same in all four cases.
   environment:
-    # Same as Contractor baseline
     seawater_resistivity_ohm_cm: 25.0
     seawater_temperature_C: 10.0
     free_corrosion_potential_V: -0.630
     anode_potential_V: -0.950
-
   design_data:
     design_life: 25.0
-
   design:
     design_margin: 1.15
-
   anode:
     material: "aluminium"
     individual_anode_mass_kg: 400.0
     utilization_factor: 0.85
     contingency_factor: 1.10
 
-expected_results:
-  # Based on DNV RP-F103 current densities for poor coating
-  current_demand_initial_A: "~3125 A (vs ~1250 A good coating)"
-  current_demand_mean_A: "~4673 A (vs ~1869 A good coating)"
-  current_demand_final_A: "~6220 A (vs ~2488 A good coating)"
+results_on_main:
+  coating_breakdown_factors: {initial: 0.015, mean: 0.09, final: 0.165}
+  current_demand_A: {initial: 5.749, mean: 34.495, final: 63.24}
+  anode_count: 19
+  total_anode_mass_kg: 6813.715
+  attenuation_length_m: 472.118
 
-  anode_count: "~1905 (vs ~762 good coating)"
-  total_mass_kg: "~692,000 kg (vs ~276,883 kg good coating)"
-  attenuation_length_m: "~83 m (vs ~131 m good coating)"
+good_coating_reference_on_main:   # a = 0.005, b = 0.002, otherwise the same inputs
+  current_demand_A: {initial: 1.916, mean: 11.498, final: 21.08}
+  anode_count: 7
+  total_anode_mass_kg: 2271.238
+  attenuation_length_m: 472.118
 
-  increase_percentages:
-    current_demand: "150%"
-    anode_count: "150%"
-    total_mass: "150%"
-
-validation_criteria:
-  - metric: "current_demand_mean_increase"
-    operator: ">="
-    value: 1.40  # 140% increase minimum
-
-  - metric: "anode_count_increase"
-    operator: ">="
-    value: 1.40  # 140% increase minimum
-
-  - metric: "cost_increase"
-    operator: ">="
-    value: 1.40  # 140% cost increase (material)
-
-  - metric: "protection_adequate"
-    operator: "=="
-    value: true
-
-  - metric: "attenuation_length_decrease"
-    operator: ">="
-    value: 0.30  # 30% decrease in spacing
-
-comparison_baseline:
-  name: "Contractor 24-inch Good Coating"
-  mean_current_demand_A: 1869.30
-  anode_count: 762
-  total_mass_kg: 276883.46
-  attenuation_length_m: 131.26
+change_against_good_percent:
+  mean_current_demand: 200.0
+  anode_count: 171.4
+  total_anode_mass: 200.0
+  attenuation_length: 0.0

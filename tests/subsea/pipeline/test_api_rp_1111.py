@@ -127,6 +127,44 @@ def test_combined_external_rejects_unknown_selector(field, value):
         )
 
 
+PSI = 0.006894757  # MPa
+
+
+@pytest.mark.parametrize(("outside_diameter_in", "wall_in", "smys_psi", "collapse_psi"), [
+    (8.625, 0.875, 70_000, 13_889),
+    (12.75, 0.562, 60_000, 3798),
+    (8.625, 1.000, 65_000, 14_901),
+])
+def test_collapse_pressure_matches_annex_d(outside_diameter_in, wall_in, smys_psi, collapse_psi):
+    """API RP 1111 (2009) Annex D, Table D.2, with the annex value E = 29e6 psi.
+
+    The annex rounds Py and Pe to 1 psi before it combines them.
+    """
+    collapse = api_collapse_pressure(
+        outside_diameter_in, wall_in, smys_psi * PSI, E=29.0e6 * PSI)
+    assert collapse / PSI == pytest.approx(collapse_psi, rel=2e-4)
+
+
+@pytest.mark.parametrize(("outside_diameter_in", "wall_in", "smys_psi", "net_psi", "limit_strain"), [
+    (8.625, 0.875, 70_000, 1778, 0.0368),  # line 2 flowline
+    (8.625, 1.000, 65_000, 1333, 0.0453),  # line 2 riser
+])
+def test_combined_external_matches_annex_d(outside_diameter_in, wall_in, smys_psi, net_psi, limit_strain):
+    """API RP 1111 (2009) Annex D, Table D.4: strain at the Eq. (13) limit, ovality 0.5 %.
+
+    The annex uses E = 29e6 psi and the function 207 GPa. That changes the result by
+    less than 0.1 % for these thick pipes. The thin jacket pipes of the table are
+    sensitive to E and are covered by the collapse pressure test above.
+    """
+    result = api_combined_loading_external_check(
+        epsilon=limit_strain / 2.0, p_e=net_psi * PSI, p_i=0.0,
+        D=outside_diameter_in * 0.0254, t=wall_in * 0.0254, SMYS=smys_psi * PSI,
+        ovality=0.005, condition="in-place",
+    )
+    # The in-place factor 2.0 times half the limit strain puts the pipe on the limit.
+    assert result["utilization"] == pytest.approx(1.0, abs=0.003)
+
+
 def test_api_combined_loading_internal():
     mat = PipeMaterial(name="X65", SMYS=448.16, SMTS=530.9)
     D = 0.32385

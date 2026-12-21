@@ -33,7 +33,7 @@ ELEMENT_TYPE_MAP = {
 }
 
 # CalculiX beam element types
-BEAM_ELEMENT_TYPES = {"B31", "B32"}
+BEAM_ELEMENT_TYPES = {"B31", "B32", "B32R"}
 SHELL_ELEMENT_TYPES = {"S4", "S8R"}
 
 
@@ -58,13 +58,19 @@ class INPWriter:
     Mesh data uses 0-based indexing (gmsh convention). This writer converts
     all IDs to 1-based when writing the INP file (CalculiX convention).
     ``beam_node_order`` defaults to "calculix" (start, midpoint, end). With
-    "gmsh", B32 rows (start, end, midpoint) are validated and reordered only
-    during serialization; caller arrays and other element types are unchanged.
+    "gmsh", B32 and B32R rows (start, end, midpoint) are validated and reordered
+    only during serialization; caller arrays and other element types are unchanged.
+    ``quadratic_beam_type`` names the CalculiX element written for "Line 3":
+    "B32" (default) or the reduced-integration "B32R" that PIPE sections need.
     """
 
     def __init__(self, nodes: np.ndarray, elements: dict, *,
-                 beam_node_order: str = "calculix"):
+                 beam_node_order: str = "calculix",
+                 quadratic_beam_type: str = "B32"):
         validate_beam_node_order(beam_node_order)
+        if quadratic_beam_type not in ("B32", "B32R"):
+            raise ValueError("quadratic_beam_type must be 'B32' or 'B32R'")
+        self._element_types = {**ELEMENT_TYPE_MAP, "Line 3": quadratic_beam_type}
         self.beam_node_order = beam_node_order
         self.nodes = nodes
         self.elements = elements
@@ -221,8 +227,9 @@ class INPWriter:
         CIRC takes a diameter, not a radius; values are serialized unchanged.
         PIPE retains outer radius and wall thickness. Issue #1676's approved
         review cites CalculiX 2.22 sections 6.2 and 7.3 for these dimensions.
-        At write time, CIRC requires B32 under the issue's recorded v2.21
-        compatibility policy. PIPE requires B32R, currently unsupported here.
+        At write time, CIRC requires B32 or B32R under the issue's recorded v2.21
+        compatibility policy. PIPE requires B32R: construct the writer with
+        quadratic_beam_type="B32R" and quadratic beam elements.
         """
         self._beam_sections.append({
             "elset": elset,
@@ -278,7 +285,7 @@ class INPWriter:
         filepath = Path(filepath)
         validate_beam_sections(
             self.elements, self._element_sets, self._beam_sections,
-            element_type_map=ELEMENT_TYPE_MAP, beam_types=BEAM_ELEMENT_TYPES,
+            element_type_map=self._element_types, beam_types=BEAM_ELEMENT_TYPES,
             shell_types=SHELL_ELEMENT_TYPES,
         )
         self._validate_shell_sections()
@@ -314,7 +321,7 @@ class INPWriter:
     def _write_elements(self, lines: list[str]):
         elem_id = 1
         for gmsh_name, data in self.elements.items():
-            ccx_type = ELEMENT_TYPE_MAP.get(gmsh_name)
+            ccx_type = self._element_types.get(gmsh_name)
             if ccx_type is None:
                 continue
             if ccx_type in BEAM_ELEMENT_TYPES:
@@ -357,9 +364,9 @@ class INPWriter:
 
     def _write_solid_sections(self, lines: list[str]):
         has_solid = any(
-            ELEMENT_TYPE_MAP.get(name) not in BEAM_ELEMENT_TYPES | SHELL_ELEMENT_TYPES
+            self._element_types.get(name) not in BEAM_ELEMENT_TYPES | SHELL_ELEMENT_TYPES
             for name in self.elements
-            if ELEMENT_TYPE_MAP.get(name) is not None
+            if self._element_types.get(name) is not None
         )
         if self._materials and has_solid:
             mat_name = self._materials[0]["name"]
@@ -383,7 +390,7 @@ class INPWriter:
         """Require exactly one shell section per shell element; reject mixed sets."""
         groups, shell_ids, kinds, eid = {}, set(), {}, 0
         for name, data in self.elements.items():
-            kind = ELEMENT_TYPE_MAP.get(name)
+            kind = self._element_types.get(name)
             if kind is None:
                 continue
             ids = set(range(eid, eid + len(data["connectivity"])))

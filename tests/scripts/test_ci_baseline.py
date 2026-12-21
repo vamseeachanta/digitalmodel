@@ -48,7 +48,7 @@ def evidence_metadata(monkeypatch):
 
 def run_health_writer(body, *, active=True, existing=True):
     """Execute the shipped health script with isolated GitHub and file doubles."""
-    workflow = yaml.safe_load((ROOT / '.github/workflows/full-matrix-sweep.yml').read_text())
+    workflow = yaml.safe_load((ROOT / '.github/workflows/full-matrix-sweep.yml').read_text(encoding="utf-8"))
     step = next(s for s in workflow['jobs']['sweep-result']['steps']
                 if s.get('name') == 'Update main health')
     harness = r'''
@@ -120,7 +120,7 @@ def test_health_preserves_close_and_create_rules(active, existing, kinds):
 
 
 def test_health_workflow_names_and_soft_failure_are_preserved():
-    workflow = yaml.safe_load((ROOT / '.github/workflows/full-matrix-sweep.yml').read_text())
+    workflow = yaml.safe_load((ROOT / '.github/workflows/full-matrix-sweep.yml').read_text(encoding="utf-8"))
     assert {key: job['name'] for key, job in workflow['jobs'].items()} == {
         'full-matrix': 'Build full shard matrix',
         'sweep-tests': 'sweep-tests-${{ matrix.domain }}',
@@ -132,7 +132,7 @@ def test_health_workflow_names_and_soft_failure_are_preserved():
         'Summarize shard results', 'Checkout baseline tools', 'Set up Python',
         'Download sweep results',
         'Publish main baseline', 'Upload main baseline', 'Update main health',
-        'Enforce full sweep result',
+        'Measure individual test times', 'Publish the test budget', 'Enforce full sweep result',
     ]
     step = next(s for s in steps if s['name'] == 'Update main health')
     assert step['continue-on-error'] is True
@@ -170,7 +170,7 @@ def compare(tmp_path, base, rows):
     directory = write_results(tmp_path, *rows)
     summary, verdict = tmp_path / "summary.md", tmp_path / "verdict.json"
     status = ci.compare_results(base, directory, 24, summary, verdict, now=NOW)
-    return status, summary.read_text(), json.loads(verdict.read_text())
+    return status, summary.read_text(encoding="utf-8"), json.loads(verdict.read_text(encoding="utf-8"))
 
 
 def test_all_preexisting_names_main_run(tmp_path):
@@ -221,7 +221,7 @@ def extract(tmp_path, text, kind="extract", conclusion="failure", exit_code=1):
                     "--run", "123", "--attempt", "1", "--conclusion", conclusion,
                     "--exit-code", str(exit_code),
                     "--completed-at", NOW.isoformat(), "--out", str(output)]) == 0
-    return json.loads(output.read_text())
+    return json.loads(output.read_text(encoding="utf-8"))
 
 
 @pytest.mark.parametrize("content", ["", "<broken>"])
@@ -234,7 +234,7 @@ def test_missing_junit_is_unparsed(tmp_path):
     ci.main(["extract", "--junit", str(tmp_path / "absent"), "--shard", "example",
              "--sha", "abc", "--run", "1", "--attempt", "1", "--conclusion", "failure",
              "--out", str(output)])
-    assert json.loads(output.read_text())["parsed"] is False
+    assert json.loads(output.read_text(encoding="utf-8"))["parsed"] is False
 
 
 def test_junit_and_log_scr_id_agree(tmp_path):
@@ -267,7 +267,7 @@ def test_publish_carries_cancelled_shard_timestamp(tmp_path):
     directory = write_results(tmp_path, result(conclusion="cancelled", parsed=False))
     output = tmp_path / "next.json"
     ci.main(["publish", "--results", str(directory), "--previous", str(base), "--out", str(output)])
-    assert json.loads(output.read_text()) == json.loads(base.read_text())
+    assert json.loads(output.read_text(encoding="utf-8")) == json.loads(base.read_text(encoding="utf-8"))
 
 
 def test_publish_success_clears_old_failures(tmp_path):
@@ -275,7 +275,7 @@ def test_publish_success_clears_old_failures(tmp_path):
     directory = write_results(tmp_path, result(ids=(), conclusion="success"))
     output = tmp_path / "next.json"
     ci.main(["publish", "--results", str(directory), "--previous", str(base), "--out", str(output)])
-    assert json.loads(output.read_text())["tests"] == {}
+    assert json.loads(output.read_text(encoding="utf-8"))["tests"] == {}
 
 
 def test_missing_or_invalid_results_fail_closed(tmp_path):
@@ -288,10 +288,9 @@ def test_missing_or_invalid_results_fail_closed(tmp_path):
 
 
 def test_workflow_keeps_required_name_and_infrastructure_failures():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8"))
     job = workflow["jobs"]["domain-tests-required"]
-    # The name is an expression: this name for every event but a title or description edit.
-    assert job["name"].endswith("|| 'Domain test aggregate' }}")
+    assert job["name"] == "Domain test aggregate"
     step = next(s for s in job["steps"] if s["name"] == "Enforce required domain result")
     assert step["env"]["CI_BASELINE_MODE"] == "report"
     for variable in ("DETECT_RESULT", "HARNESS_RESULT"):
@@ -304,7 +303,7 @@ def test_workflow_keeps_required_name_and_infrastructure_failures():
 
 def test_sweep_bare_python_steps_follow_setup_python():
     """Self-hosted runners lack a `python` executable; setup-python provides it."""
-    workflow = yaml.safe_load((ROOT / ".github/workflows/full-matrix-sweep.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/full-matrix-sweep.yml").read_text(encoding="utf-8"))
     for job_id, job in workflow["jobs"].items():
         provided = False
         for step in job["steps"]:
@@ -326,7 +325,7 @@ def test_same_id_in_different_shard_is_new(tmp_path):
 
 def test_test_metadata_must_match_shard_observation(tmp_path):
     base = baseline(tmp_path)
-    value = json.loads(base.read_text())
+    value = json.loads(base.read_text(encoding="utf-8"))
     value["tests"][SCR]["run_id"] = "older"
     base.write_text(json.dumps(value))
     assert compare(tmp_path, base, [result()])[0] == 1
@@ -334,12 +333,12 @@ def test_test_metadata_must_match_shard_observation(tmp_path):
 
 def test_publish_absent_shard_carries_forward(tmp_path):
     base = baseline(tmp_path)
-    before = json.loads(base.read_text())
+    before = json.loads(base.read_text(encoding="utf-8"))
     empty = tmp_path / "empty"
     empty.mkdir()
     output = tmp_path / "next.json"
     ci.main(["publish", "--results", str(empty), "--previous", str(base), "--out", str(output)])
-    assert json.loads(output.read_text()) == before
+    assert json.loads(output.read_text(encoding="utf-8")) == before
 
 
 def test_publish_new_unparsed_observation_replaces_old_red(tmp_path):
@@ -376,7 +375,7 @@ def test_unparsed_main_does_not_resolve_prior_failure(tmp_path):
     directory = write_results(tmp_path, result(parsed=False, ids=(), run_id="456"))
     output = tmp_path / "next.json"
     ci.main(["publish", "--results", str(directory), "--previous", str(base), "--out", str(output)])
-    value = json.loads(output.read_text())
+    value = json.loads(output.read_text(encoding="utf-8"))
     assert SCR in value["tests"]
     assert value["shards"]["example"]["parsed"] is False
     assert compare(tmp_path, output, [result()])[0] == 1
@@ -516,7 +515,7 @@ def test_extraction_does_not_invent_execution_count(tmp_path):
 def test_workflows_capture_exit_and_preserve_gate_conclusion():
     for path, job_id in (("full-matrix-sweep.yml", "sweep-tests"),
                          ("quality-gates-by-domain.yml", "domain-tests")):
-        workflow = yaml.safe_load((ROOT / ".github/workflows" / path).read_text())
+        workflow = yaml.safe_load((ROOT / ".github/workflows" / path).read_text(encoding="utf-8"))
         steps = workflow["jobs"][job_id]["steps"]
         gate = next(s for s in steps if s["name"] == "Run domain gate")
         assert "set +e" in gate["run"] and 'exit "$code"' in gate["run"]
@@ -553,7 +552,7 @@ def test_reader_downloads_verified_own_main(tmp_path, monkeypatch, event):
     run = sweep(event=event)
     mock_download(monkeypatch, [run], [artifact()], verified=dict(run, extra="detail"))
     assert ci.download_baseline("example/repository", tmp_path / "baseline.json", True, NOW)
-    assert json.loads((tmp_path / "baseline.json").read_text()) == {"tests": {}, "shards": {}}
+    assert json.loads((tmp_path / "baseline.json").read_text(encoding="utf-8")) == {"tests": {}, "shards": {}}
 
 
 def test_reader_rejects_changed_provenance(tmp_path, monkeypatch):
@@ -605,13 +604,13 @@ def test_publish_recovered_main_failure_is_not_open(tmp_path):
     row = result(conclusion="success", exit_code=0, recovered=[SCR],
                  first_attempt_exit_code=1, first_attempt_failed={SCR: "assertion"})
     base = baseline(tmp_path, row)
-    assert json.loads(base.read_text())["tests"] == {}
+    assert json.loads(base.read_text(encoding="utf-8"))["tests"] == {}
 
 
 def test_workflows_pilot_only_orcaflex_in_report_mode():
     for name, job in (("quality-gates-by-domain.yml", "domain-tests"),
                       ("full-matrix-sweep.yml", "sweep-tests")):
-        workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
+        workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
         gate = next(step for step in workflow["jobs"][job]["steps"]
                     if step["name"] == "Run domain gate")
         run = gate["run"]
@@ -628,7 +627,7 @@ def test_workflows_pilot_only_orcaflex_in_report_mode():
 
 
 def test_aggregate_compares_successful_shards_too():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8"))
     steps = workflow["jobs"]["domain-tests-required"]["steps"]
     for name in ("Checkout baseline tools", "Download domain results"):
         step = next(step for step in steps if step["name"] == name)
@@ -650,7 +649,7 @@ def test_comparison_requires_recovery_and_register_evidence(tmp_path, recovered,
     status = ci.compare_results(base, write_results(tmp_path, row), 24,
                                 tmp_path / "summary.md", verdict, NOW, path)
     assert status == (0 if recovered and evidence else 1)
-    assert json.loads(verdict.read_text())["shards"][0]["ids"][node] == (
+    assert json.loads(verdict.read_text(encoding="utf-8"))["shards"][0]["ids"][node] == (
         "FLAKY" if recovered and evidence else "NEW")
 
 
@@ -718,9 +717,9 @@ def test_pr_register_comes_from_fetched_base(tmp_path, monkeypatch, content):
     monkeypatch.setattr(ci.subprocess, "check_output", git_output)
     output = tmp_path / "selected.yml"
     assert ci.main(["register", "--out", str(output)]) == 0
-    assert output.read_text() == (content if content is not None else "[]\n")
+    assert output.read_text(encoding="utf-8") == (content if content is not None else "[]\n")
     assert calls[0] == ["git", "fetch", "--no-tags", "origin", "refs/heads/main"]
-    assert local.read_text() == '[{"id": "self-certified"}]'
+    assert local.read_text(encoding="utf-8") == '[{"id": "self-certified"}]'
 
 
 def test_non_pr_register_uses_checkout(tmp_path, monkeypatch):
@@ -737,7 +736,7 @@ def test_non_pr_register_uses_checkout(tmp_path, monkeypatch):
 def test_workflow_register_is_selected_before_retry_and_comparison():
     for name, job in (("quality-gates-by-domain.yml", "domain-tests"),
                       ("full-matrix-sweep.yml", "sweep-tests")):
-        workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text())
+        workflow = yaml.safe_load((ROOT / ".github/workflows" / name).read_text(encoding="utf-8"))
         steps = workflow["jobs"][job]["steps"]
         select = next(s for s in steps if s["name"] == "Select trusted register")
         gate = next(s for s in steps if s["name"] == "Run domain gate")
@@ -745,7 +744,7 @@ def test_workflow_register_is_selected_before_retry_and_comparison():
         assert "ci_baseline.py register" in select["run"]
         assert select["env"]["GITHUB_BASE_REF"] == "${{ github.base_ref }}"
         assert '--register "$RUNNER_TEMP/flaky-register.yml"' in gate["run"]
-    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8"))
     steps = workflow["jobs"]["domain-tests-required"]["steps"]
     enforce = next(s for s in steps if s["name"] == "Enforce required domain result")
     assert "ci_baseline.py register" in enforce["run"]
@@ -777,7 +776,7 @@ def test_register_transport_failure_never_falls_back(tmp_path, monkeypatch, fail
     ("enforce", "success", 1), ("enforce", "failure", 1),
 ])
 def test_baseline_transport_failure_obeys_mode(tmp_path, mode, domain, expected, failure):
-    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["domain-tests-required"]["steps"]
                 if s["name"] == "Enforce required domain result")
     # Fail the runtime boundary, without network access or project synchronization.
@@ -798,7 +797,7 @@ def test_baseline_transport_failure_obeys_mode(tmp_path, mode, domain, expected,
 
 
 def test_comparison_runtime_is_isolated_and_pinned():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["domain-tests-required"]["steps"]
                 if s["name"] == "Enforce required domain result")
     assert "--no-sources" not in step["run"]
@@ -806,7 +805,7 @@ def test_comparison_runtime_is_isolated_and_pinned():
 
 
 def test_enforce_applies_comparison_to_successful_domains():
-    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["domain-tests-required"]["steps"]
                 if s["name"] == "Enforce required domain result")
     assert 'elif [ "$CI_BASELINE_MODE" = "enforce" ]; then' in step["run"]
@@ -826,7 +825,7 @@ def test_pr_or_untrusted_run_evidence_is_new(tmp_path, monkeypatch, change):
     verdict = tmp_path / "verdict.json"
     assert ci.compare_results(baseline(tmp_path), write_results(tmp_path, row), 24,
                               tmp_path / "s", verdict, NOW, path) == 1
-    assert json.loads(verdict.read_text())["shards"][0]["ids"][node] == "NEW"
+    assert json.loads(verdict.read_text(encoding="utf-8"))["shards"][0]["ids"][node] == "NEW"
 
 
 def test_pr_added_register_cannot_certify_comparison(tmp_path, monkeypatch):
@@ -947,6 +946,9 @@ def test_evidence_download_accepts_captured_escape_sequences(tmp_path, kind, num
         "    assert '--allow-escape-sequences' not in args\n"
         "    print(json.dumps(responses[endpoint]))\n")
     executable.chmod(0o755)
+    if os.name == "nt":
+        executable.with_suffix(".cmd").write_text(
+            f'@"{sys.executable}" "{executable}" %*\n', encoding="utf-8")
     url = f"https://github.com/example/repository/actions/{kind}/{number}"
     completed = subprocess.run(
         [sys.executable, "-c", "from scripts.ci.ci_baseline import verified_evidence; "
@@ -1058,7 +1060,7 @@ def test_success_without_complete_execution_stays_red(tmp_path, changes):
 
 @pytest.mark.parametrize("comparison", [0, 1])
 def test_enforce_returns_verdict_for_green_domains(tmp_path, comparison):
-    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
+    workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8"))
     step = next(s for s in workflow["jobs"]["domain-tests-required"]["steps"]
                 if s["name"] == "Enforce required domain result")
     python = tmp_path / "python"
@@ -1080,6 +1082,6 @@ def test_enforce_returns_verdict_for_green_domains(tmp_path, comparison):
 
 @pytest.mark.parametrize("name", ["quality-gates-by-domain.yml", "full-matrix-sweep.yml"])
 def test_register_runtime_dependency_is_pinned(name):
-    workflow = (ROOT / ".github/workflows" / name).read_text()
+    workflow = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
     assert "--with pyyaml " not in workflow
     assert "--with pyyaml==6.0.2 " in workflow

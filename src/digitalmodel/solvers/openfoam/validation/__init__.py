@@ -217,7 +217,7 @@ CYLINDER_CASE = ValidationCase(
     },
     tolerance=CYLINDER_TOLERANCE,
     domain="external-aero (bluff body) / marine VIV",
-    metadata={"issue": "#1166", "reference": "Williamson (1996); Henderson (1997)"},
+    metadata={"issue": "#1166", "reference": "Williamson (1996); Henderson (1995); Qu et al. (2013)"},
 )
 
 DAM_BREAK_CASE = ValidationCase(

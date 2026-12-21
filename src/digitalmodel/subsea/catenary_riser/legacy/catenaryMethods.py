@@ -8,6 +8,7 @@ import pandas as pd
 import warnings
 
 from ..models import _range
+from digitalmodel.common import validate as _v
 
 
 def catenaryEquation(data):
@@ -57,6 +58,9 @@ def catenaryForces(data):
     For backward compatibility, use:
         from digitalmodel.marine_ops.marine_analysis.catenary import catenaryForces
     """
+    for _key in ("S", "q", "weightPerUnitLength"):
+        if data.get(_key) is not None:
+            _v.positive(f"data.{_key}", data[_key])
     warnings.warn(
         "catenaryForces is deprecated. "
         "Use marine_engineering.catenary.catenaryForces for backward compatibility.",
@@ -350,7 +354,6 @@ def genericPlot(data):
     plt.grid()
     if data["SaveAndShow"]:
         # plt.savefig(data["fileName"].replace(".", ""), dpi=800)
-        plt.savefig(data["fileName"], dpi=800)
         plt.legend(
             loc="upper center",
             bbox_to_anchor=(0.5, -0.05),
@@ -358,6 +361,7 @@ def genericPlot(data):
             shadow=True,
             ncol=5,
         )
+        plt.savefig(data["fileName"], dpi=800)
 
 
 def buoyancyProperties(cfg, WeightPerUnitLengthWithOutBuoyancy):

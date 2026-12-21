@@ -26,13 +26,13 @@ privately.
 - `alpha_u`, `alpha_fab`: strength and fabrication factors
 - `T_derate`: temperature derating factor
 
-Code references use file paths and function names under `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`.
+Code references use file paths and function names under `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`.
 
 ---
 
 ## ASME B31.* (Modified Barlow)
 
-**Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
+**Code reference:** `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`  
 Functions: `evaluate_burst_pressure_modified_burlow_equation`, `evaluate_burst_minimum_thickness_modified_burlow_equation`
 
 **Steps (burst pressure):**
@@ -79,7 +79,7 @@ t_{min} = \frac{(P_i - P_o) D}{2 \, \sigma_{allow} + (P_i - P_o)} \quad \text{if
 
 ## API STD 2RD-2013 (Internal Pressure, Collapse)
 
-**Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
+**Code reference:** `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`  
 Functions: `evaluate_burst_pressure_API_STD_2RD`, `evaluate_burst_minimum_thickness_API_STD_2RD`,  
 `evaluate_collapse_pressure_API_STD_2RD`, `evaluate_collapse_minimum_thickness_API_STD_2RD`
 
@@ -168,7 +168,7 @@ open.
 
 ## API RP 1111-2009 (Internal Pressure, Propagation)
 
-**Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
+**Code reference:** `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`  
 Functions: `evaluate_burst_pressure_API_RP_1111`, `evaluate_burst_minimum_thickness_API_RP_1111`,  
 `evaluate_collapse_propagation_pressure_API_RP_1111`, `evaluate_collapse_propagation_minimum_thickness_API_RP_1111`
 
@@ -241,7 +241,7 @@ t_{min} = D \left(\frac{P_p}{24 \cdot SMYS}\right)^{1/2.4}
 
 ## API RP 16Q-2017 (Von Mises Iteration)
 
-**Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
+**Code reference:** `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`  
 Classes: `API_RP_16Q`, `VonMises_Pipe`
 
 **Steps (stress evaluation):**
@@ -294,26 +294,34 @@ sigma_{vm} = \sqrt{\frac{1}{2}\max\left(
 
 ---
 
-## API TR 5C3-2018 (Collapse)
+## API TR 5C3 (Collapse)
 
-**Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
+**Edition:** the formulas follow the first edition (2008). The second edition
+(2018) has not been compared with them. Configuration files still select this
+check with the key `API TR 5C3-2018`.
+
+**Citation:** `get_collapse_pressure_cited` and
+`get_collapse_minimum_thickness_cited` return the same numbers with a `Citation`.
+
+**Code reference:** `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`  
 Class: `API_TR_5C3`
 
 **Steps (collapse pressure):**
 1. Compute `D/t`.
-2. Use the API TR 5C3 closed form.
+2. Select the yield, plastic, transition or elastic regime by `D/t` and `SMYS`
+   (`digitalmodel.well.tubulars.casing.collapse_pressure`).
 
-**Equation:**
+**Equation (elastic regime only):**
 ```tex
 P_e = \frac{46.95 \times 10^6}{(D/t) (D/t - 1)^2}
 ```
 
 **Steps (minimum thickness):**
 1. Sample `D/t` ratios to build a curve of `P_e` vs `D/t`.
-2. Interpolate to match `P_o`.
+2. Solve for the `D/t` that matches `P_o` by bisection between trials.
 3. Convert `D/t` back to `t`.
 
-**Variables (API TR 5C3-2018):**
+**Variables (API TR 5C3):**
 
 | Symbol | Meaning | Code Source |
 | --- | --- | --- |
@@ -325,7 +333,7 @@ P_e = \frac{46.95 \times 10^6}{(D/t) (D/t - 1)^2}
 
 ## 30 CFR Part 250 (Internal Pressure)
 
-**Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
+**Code reference:** `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`  
 Class: `CFR_30_Part_250`
 
 **Steps:**
@@ -360,7 +368,7 @@ P = \frac{2 t \, \sigma_{allow}}{D} + P_o
 
 ## DNV F101 / F201 (Burst, Collapse, Propagation)
 
-**Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
+**Code reference:** `src/digitalmodel/structural/pipe_capacity/custom/PipeCapacity.py`  
 Class: `DNVWallThickness`
 
 The propagation inverse supports a finite, non-Boolean fabrication factor with

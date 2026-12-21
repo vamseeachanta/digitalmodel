@@ -13,6 +13,7 @@ Tolerances:
 import math
 import json
 import pytest
+from dataclasses import asdict
 
 
 
@@ -33,6 +34,7 @@ from digitalmodel.marine_ops.installation.jumper_lift import (
     compute_buoyancy,
     compute_connector_buoy_totals,
     compute_crane_configs,
+    compute_crane_dynamic_utilisation,
     compute_crane_utilisation,
     compute_estimated_pipe_weight,
     compute_orcaflex_sections,
@@ -344,9 +346,11 @@ class TestCraneConfig:
         """Crane Configuration!C3 = 70 + 30/4 = 77.5"""
         assert self.cranes["SZ"].swl_te == pytest.approx(77.5, abs=1e-2)
 
-    def test_sz_dynamic_capacity(self) -> None:
-        """Crane Configuration!C5 = SWL * DDF = 77.5 * 1.3 = 100.75"""
-        assert self.cranes["SZ"].dynamic_capacity_te == pytest.approx(100.75, abs=1e-2)
+    def test_dynamic_capacity_is_retired(self) -> None:
+        """SWL x DDF overstated the crane; the property refuses (#5226)."""
+        with pytest.raises(AttributeError, match="applies to the load"):
+            self.cranes["SZ"].dynamic_capacity_te
+        assert "dynamic_capacity_te" not in asdict(self.cranes["SZ"])
 
     def test_dz_radius(self) -> None:
         """Crane Configuration!D2 = 12"""
@@ -356,10 +360,6 @@ class TestCraneConfig:
         """Crane Configuration!D3 = 100"""
         assert self.cranes["DZ"].swl_te == pytest.approx(100.0, abs=1e-2)
 
-    def test_dz_dynamic_capacity(self) -> None:
-        """Crane Configuration!D5 = 100 * 1.3 = 130"""
-        assert self.cranes["DZ"].dynamic_capacity_te == pytest.approx(130.0, abs=1e-2)
-
     def test_dz_ddf(self) -> None:
         """Crane Configuration!D4 = 1.3"""
         assert self.cranes["DZ"].ddf == pytest.approx(1.3, abs=1e-2)
@@ -368,6 +368,44 @@ class TestCraneConfig:
         """Generic utilisation check: 64 / 77.5 ≈ 0.825806"""
         uc = compute_crane_utilisation(self.cranes["SZ"], 64.0)
         assert uc == pytest.approx(64.0 / 77.5, abs=1e-4)
+
+    def test_dynamic_utilisation_hand_calculation(self) -> None:
+        """Factor on the load (API Spec 2C 3.1.2(a), #5226).
+
+        Hand calculation: 50 t x 1.3 / 77.5 t = 65 / 77.5 = 0.83871.
+        The retired form 50 / (77.5 x 1.3) = 0.49628 understated it 1.69 times.
+        """
+        uc = compute_crane_dynamic_utilisation(self.cranes["SZ"], 50.0)
+        assert uc == pytest.approx(0.839, abs=5e-4)
+        assert uc == pytest.approx(0.838710, abs=1e-6)
+        assert compute_crane_dynamic_utilisation(
+            self.cranes["SZ"], 50.0, dynamic_factor=1.3) == pytest.approx(uc)
+
+    def test_dynamic_utilisation_dz_and_explicit_factor(self) -> None:
+        """DZ: 90 t x 1.3 / 100 t = 1.170; explicit factor 1.1: 0.990."""
+        assert compute_crane_dynamic_utilisation(
+            self.cranes["DZ"], 90.0) == pytest.approx(1.170, abs=1e-9)
+        assert compute_crane_dynamic_utilisation(
+            self.cranes["DZ"], 90.0, dynamic_factor=1.1) == pytest.approx(0.990, abs=1e-9)
+
+    @pytest.mark.parametrize("kwargs", [
+        dict(lift_weight_te=0.0), dict(lift_weight_te=-1.0),
+        dict(lift_weight_te=50.0, dynamic_factor=0.0),
+    ])
+    def test_dynamic_utilisation_refuses_invalid_input(self, kwargs) -> None:
+        with pytest.raises(ValueError):
+            compute_crane_dynamic_utilisation(self.cranes["SZ"], **kwargs)
+
+    def test_dynamic_utilisation_refuses_a_lift_without_a_factor(self) -> None:
+        """#5200: neither dynamic_factor nor crane.ddf given, so no factor is assumed."""
+        crane = CraneConfig(name="X", swl_te=100.0)
+        with pytest.raises(ValueError, match="no factor is assumed"):
+            compute_crane_dynamic_utilisation(crane, 50.0)
+        assert compute_crane_dynamic_utilisation(crane, 50.0, 1.354) == pytest.approx(0.677)
+
+    def test_dynamic_utilisation_refuses_zero_swl(self) -> None:
+        with pytest.raises(ValueError, match="SWL"):
+            compute_crane_dynamic_utilisation(CraneConfig(name="X", swl_te=0.0, ddf=1.3), 10.0)
 
 
 # ──────────────────────────────────────────────────────────────────────

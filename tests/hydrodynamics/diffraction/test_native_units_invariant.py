@@ -116,10 +116,9 @@ class TestMixedBasisIsDetected:
             FREQ_RAD_S,
         )
 
-        # The sweep collapses to the lowest grid frequency: omega_n_est falls
-        # ~30x, so the nearest grid point is 0.5 rad/s rather than 1.0.
-        assert mixed["heave"] == pytest.approx(2.0 * math.pi / 0.5, rel=1e-9)
-        assert mixed["heave"] != pytest.approx(EXPECTED_T_HEAVE, rel=1e-6)
+        # omega_n falls ~30x, below the solved grid; the bracketed solve
+        # (D2-07) reports no natural period instead of clamping to 0.5 rad/s.
+        assert mixed["heave"] is None
 
     def test_inertia_in_kg_against_added_mass_in_te_changes_the_period(
         self,

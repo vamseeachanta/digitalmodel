@@ -18,7 +18,16 @@ axial pitch in inches and a rectangular grid of remaining wall. Grid units
 default to inches. Set `input_units: mm` on a row for millimetre readings.
 A zero rate must be explicit. The example covers general and local metal
 loss with zero future corrosion allowance. Supply the operating conditions
-and expected wall penetration in `repair_context` for any REPAIR case.
+and expected wall penetration in `repair_context` for any REPAIR case:
+`active_leak`, `through_wall_now`, `through_wall_within_repair_life`,
+`service`, `pressure_psi`, `temperature_f`, `axial_load` and
+`repair_life_yr`. A missing field leaves the repair classes not evaluated.
+
+`active_leak` and `through_wall_now` are read for every verdict: if either is
+true, an ACCEPT, MONITOR or RE_RATE screen becomes REPAIR and no re-rated
+pressure is given. The other fields are read only for a REPAIR verdict; on any
+other verdict the result names each one in `inputs_not_used`. PIPE-04 reaches
+the repair route; PIPE-03 re-rates on wall loss alone.
 
 Read the field actions before using the ranked inspection plan. Zero
 means action now. A repair follow-up only applies after an engineered

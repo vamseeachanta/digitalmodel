@@ -20,13 +20,20 @@ References:
 """
 
 import math
+from collections.abc import Mapping
+from numbers import Real
 from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
-from .wave_spectra import WaveSpectra
+from digitalmodel.common.limits import within_limit
+
+from .wave_spectra import SpectrumBandCoverageError, WaveSpectra
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
+SPECTRUM_STEP_PER_PEAK = 0.01
+"""Largest spectrum grid step in an operability check, as a fraction of the peak frequency."""
 
 
 def compute_response_spectrum(
@@ -39,20 +46,32 @@ def compute_response_spectrum(
 
     Args:
         rao_amplitudes: RAO amplitude array (dimensionless or m/m, deg/m).
+            Complex transfer values are accepted; their magnitude is used.
         wave_spectrum: Wave spectral density array (m^2*s).
 
     Returns:
         Response spectral density array, same length as inputs.
 
     Raises:
-        ValueError: If arrays have different lengths.
+        ValueError: If arrays have different lengths, an RAO value is not
+            finite, or a spectral ordinate is negative or not finite.
     """
     if len(rao_amplitudes) != len(wave_spectrum):
         raise ValueError(
             f"RAO and wave spectrum arrays must have same length "
             f"(got {len(rao_amplitudes)} and {len(wave_spectrum)})"
         )
-    return rao_amplitudes ** 2 * wave_spectrum
+    # RAO amplitudes are signed or complex transfer values (magnitude used);
+    # a spectral density is nonnegative (#5364).
+    if not np.all(np.isfinite(rao_amplitudes)):
+        raise ValueError(
+            "rao_amplitudes must be finite; a non-finite RAO gives a "
+            "non-finite response moment"
+        )
+    wave = np.asarray(wave_spectrum, dtype=float)
+    if not np.all(np.isfinite(wave)) or np.any(wave < 0.0):
+        raise ValueError("wave_spectrum must be finite and >= 0 at every frequency")
+    return np.abs(rao_amplitudes) ** 2 * wave_spectrum
 
 
 def spectral_moments(
@@ -120,10 +139,13 @@ def motion_exceedance(m0: float, threshold: float) -> float:
         Probability of exceeding threshold (0 to 1).
 
     Raises:
-        ValueError: If m0 is not positive.
+        ValueError: If m0 is not finite and positive, or threshold is
+            negative or not finite.
     """
-    if m0 <= 0:
-        raise ValueError("m0 must be positive for exceedance calculation")
+    if not (math.isfinite(m0) and m0 > 0):
+        raise ValueError(f"m0 must be finite and positive for exceedance calculation, got {m0!r}")
+    if not (math.isfinite(threshold) and threshold >= 0):
+        raise ValueError(f"threshold must be a finite amplitude >= 0, got {threshold!r}")
     return math.exp(-(threshold ** 2) / (2.0 * m0))
 
 
@@ -142,24 +164,47 @@ def operability_analysis(
     and checks against the criteria.
 
     Args:
-        rao_freqs: Frequency array for the RAO (rad/s).
+        rao_freqs: Strictly increasing frequency array for the RAO (rad/s).
+            Spacing may be nonuniform: the wave spectrum is built on a uniform
+            grid over the same band, fine enough for the spectral peak, and the response is integrated on the
+            union of that grid and the RAO frequencies, with the RAO and the
+            spectrum linearly interpolated by frequency.
         rao_amplitudes: RAO amplitude array at those frequencies.
         scatter_diagram: List of dicts, each with keys:
             - ``hs``: significant wave height (m)
             - ``tp``: peak period (s)
             - ``probability``: occurrence probability (0-1)
-        criteria: Dict mapping DOF name to maximum allowable significant
-            amplitude. Currently a single DOF is applied (first key).
+        criteria: Dict mapping the DOF of ``rao_amplitudes`` to its maximum
+            allowable significant amplitude. Exactly one entry is required:
+            the single RAO array cannot be checked against several DOF limits.
         spectrum_type: Wave spectrum type ('jonswap', 'pm', 'bretschneider').
         gamma: JONSWAP peakedness parameter.
 
     Returns:
         Dictionary with:
-            - ``operability_pct``: weighted percentage of operable sea states
-            - ``sea_state_results``: per-sea-state breakdown
+            - ``operability_pct``: probability-weighted percentage of sea
+              states evaluated as operable. Sea states that are not evaluated
+              count as not operable, so this is a lower bound.
+            - ``operability_upper_pct``: the same with every not-evaluated
+              sea state counted as operable (upper bound).
+            - ``not_evaluated_probability``: summed probability of the sea
+              states that were not evaluated, and ``not_evaluated_pct`` as a
+              percentage of the total probability.
+            - ``sea_state_results``: per-sea-state breakdown; a sea state the
+              RAO band cannot support has ``operable``, ``m0`` and
+              ``significant_amplitude`` set to None and a
+              ``not_evaluated_reason``.
+
+    A sea state whose spectrum the RAO frequency band cannot support (the
+    band misses the spectral peak or holds less than
+    ``wave_spectra.MIN_BAND_ENERGY_FRACTION`` of its energy) is not rescaled
+    and is not evaluated; the other sea states are still evaluated (review
+    finding 5 on HY-02).
 
     Raises:
-        ValueError: If any probability is negative.
+        ValueError: If any probability is negative, or if the RAO frequencies
+            are not strictly increasing, do not match the amplitudes, or
+            contain masked or nonfinite samples.
     """
     # Validate probabilities
     for entry in scatter_diagram:
@@ -169,11 +214,38 @@ def operability_analysis(
                 f"got {entry['probability']}"
             )
 
-    ws = WaveSpectra()
+    if np.ma.is_masked(rao_freqs) or np.ma.is_masked(rao_amplitudes):
+        raise ValueError("RAO frequencies and amplitudes must not contain masked samples")
+    rao_freqs = np.asarray(rao_freqs, dtype=float)
+    rao_amplitudes = np.asarray(rao_amplitudes)
+    if rao_freqs.ndim != 1 or rao_freqs.shape != rao_amplitudes.shape:
+        raise ValueError("RAO frequencies and amplitudes must be 1-D and equal length")
+    if not np.all(np.isfinite(rao_freqs)) or not np.all(np.isfinite(rao_amplitudes)):
+        raise ValueError("RAO frequencies and amplitudes must be finite")
+    if rao_freqs.size < 2 or np.any(np.diff(rao_freqs) <= 0):
+        raise ValueError("RAO frequencies must be strictly increasing")
+
+    # HY-04: one RAO array is evaluated against exactly one criterion. Using
+    # only the first of several criteria would drop the others silently.
+    if not isinstance(criteria, Mapping) or len(criteria) != 1:
+        raise ValueError(
+            "criteria must hold exactly one DOF limit matching the supplied RAO; "
+            f"got {criteria!r}. Evaluate each DOF with its own RAO."
+        )
     criterion_value = next(iter(criteria.values()))
+    if isinstance(criterion_value, bool) or not (
+        isinstance(criterion_value, Real) and math.isfinite(criterion_value)
+        and criterion_value > 0
+    ):
+        raise ValueError(
+            f"criterion value must be a finite positive number, got {criterion_value!r}"
+        )
+
+    ws = WaveSpectra()
 
     operable_weight = 0.0
     total_weight = 0.0
+    not_evaluated_weight = 0.0
     sea_state_results = []
 
     for entry in scatter_diagram:
@@ -185,33 +257,62 @@ def operability_analysis(
         # Generate wave spectrum on the RAO frequency grid
         freq_min = float(rao_freqs[0])
         freq_max = float(rao_freqs[-1])
-        n_points = len(rao_freqs)
+        # The sea state sets the resolution: a step of at most 1% of the peak
+        # frequency resolves the spectrum whatever the number of RAO samples.
+        step = SPECTRUM_STEP_PER_PEAK * 2.0 * math.pi / tp
+        n_points = max(len(rao_freqs), math.ceil((freq_max - freq_min) / step) + 1)
 
-        if spectrum_type == "jonswap":
-            omega, S_wave = ws.jonswap(
-                hs=hs, tp=tp, gamma=gamma,
-                freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-            )
-        elif spectrum_type == "pm":
-            omega, S_wave = ws.pierson_moskowitz(
-                hs=hs, tp=tp,
-                freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-            )
-        elif spectrum_type == "bretschneider":
-            omega, S_wave = ws.bretschneider(
-                hs=hs, tp=tp,
-                freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-            )
-        else:
-            raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+        try:
+            if spectrum_type == "jonswap":
+                omega, S_wave = ws.jonswap(
+                    hs=hs, tp=tp, gamma=gamma,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            elif spectrum_type == "pm":
+                omega, S_wave = ws.pierson_moskowitz(
+                    hs=hs, tp=tp,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            elif spectrum_type == "bretschneider":
+                omega, S_wave = ws.bretschneider(
+                    hs=hs, tp=tp,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            else:
+                raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+        except SpectrumBandCoverageError as exc:
+            not_evaluated_weight += prob
+            sea_state_results.append({
+                "hs": hs,
+                "tp": tp,
+                "probability": prob,
+                "m0": None,
+                "significant_amplitude": None,
+                "operable": None,
+                "not_evaluated_reason": str(exc),
+            })
+            continue
 
-        # Response spectrum and m0
-        S_resp = compute_response_spectrum(rao_amplitudes, S_wave)
-        moments = spectral_moments(omega, S_resp, orders=[0])
-        m0 = moments[0]
+        # The spectrum grid is uniform over the RAO band; the RAO may be
+        # nonuniform. Integrate on the union of both grids so every supplied
+        # RAO node is kept, with both factors of |H(w)|^2 * S(w) linearly
+        # interpolated to the same w.
+        grid = np.union1d(omega, rao_freqs)
+        rao_on_grid = np.interp(grid, rao_freqs, rao_amplitudes)
+        S_on_grid = np.interp(grid, omega, S_wave)
+        rao_mid = (rao_on_grid[:-1] + rao_on_grid[1:]) / 2.0
+        S_mid = (S_on_grid[:-1] + S_on_grid[1:]) / 2.0
+
+        # |H(w)|^2 * S(w) is cubic between nodes, so Simpson's rule on each
+        # interval integrates it exactly. The trapezoid rule overestimates m0
+        # for a narrow resonance.
+        S_resp = compute_response_spectrum(rao_on_grid, S_on_grid)
+        S_resp_mid = compute_response_spectrum(rao_mid, S_mid)
+        m0 = float(np.sum(
+            np.diff(grid) / 6.0 * (S_resp[:-1] + 4.0 * S_resp_mid + S_resp[1:])))
         sig_amp = significant_amplitude(m0)
 
-        is_operable = sig_amp <= criterion_value
+        is_operable = within_limit(sig_amp, criterion_value)
         if is_operable:
             operable_weight += prob
 
@@ -224,9 +325,19 @@ def operability_analysis(
             "operable": is_operable,
         })
 
-    operability_pct = (operable_weight / total_weight * 100.0) if total_weight > 0 else 0.0
+    if total_weight > 0:
+        operability_pct = operable_weight / total_weight * 100.0
+        operability_upper_pct = (
+            (operable_weight + not_evaluated_weight) / total_weight * 100.0
+        )
+        not_evaluated_pct = not_evaluated_weight / total_weight * 100.0
+    else:
+        operability_pct = operability_upper_pct = not_evaluated_pct = 0.0
 
     return {
         "operability_pct": operability_pct,
+        "operability_upper_pct": operability_upper_pct,
+        "not_evaluated_probability": not_evaluated_weight,
+        "not_evaluated_pct": not_evaluated_pct,
         "sea_state_results": sea_state_results,
     }

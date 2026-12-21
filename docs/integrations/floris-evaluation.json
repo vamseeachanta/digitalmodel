@@ -1,0 +1,128 @@
+{
+  "floris_version": "4.7",
+  "turbine": "IEA-15-240-RWT",
+  "wind_speed_ms": 8.0,
+  "turbulence_intensity": 0.06,
+  "cases": [
+    {
+      "spacing_d": 5,
+      "wind_from_deg": 270.0,
+      "native_gaussian_kw": 12228.801,
+      "no_wake_kw": 19017.662,
+      "baseline_turbine_kw": [
+        6339.221,
+        1538.867,
+        1883.81
+      ],
+      "baseline_kw": 9761.898,
+      "wake_loss_pct": 48.669,
+      "yaw_deg": [
+        25.0,
+        21.875,
+        0.0
+      ],
+      "steered_rotor_speed_ms": [
+        8.0,
+        6.382,
+        6.813
+      ],
+      "steered_turbine_kw": [
+        5267.544,
+        2736.561,
+        3904.423
+      ],
+      "steered_kw": 11908.528,
+      "yaw_gain_pct": 21.99
+    },
+    {
+      "spacing_d": 5,
+      "wind_from_deg": 0.0,
+      "native_gaussian_kw": 19017.662,
+      "no_wake_kw": 19017.662,
+      "baseline_turbine_kw": [
+        6339.221,
+        6339.221,
+        6339.221
+      ],
+      "baseline_kw": 19017.662,
+      "wake_loss_pct": 0.0,
+      "yaw_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steered_rotor_speed_ms": [
+        8.0,
+        8.0,
+        8.0
+      ],
+      "steered_turbine_kw": [
+        6339.221,
+        6339.221,
+        6339.221
+      ],
+      "steered_kw": 19017.662,
+      "yaw_gain_pct": 0.0
+    },
+    {
+      "spacing_d": 7,
+      "wind_from_deg": 270.0,
+      "native_gaussian_kw": 13756.781,
+      "no_wake_kw": 19017.662,
+      "baseline_turbine_kw": [
+        6339.221,
+        2415.495,
+        2817.337
+      ],
+      "baseline_kw": 11572.052,
+      "wake_loss_pct": 39.151,
+      "yaw_deg": [
+        25.0,
+        15.625,
+        0.0
+      ],
+      "steered_rotor_speed_ms": [
+        8.0,
+        6.891,
+        7.068
+      ],
+      "steered_turbine_kw": [
+        5267.544,
+        3756.222,
+        4372.07
+      ],
+      "steered_kw": 13395.836,
+      "yaw_gain_pct": 15.76
+    },
+    {
+      "spacing_d": 7,
+      "wind_from_deg": 0.0,
+      "native_gaussian_kw": 19017.662,
+      "no_wake_kw": 19017.662,
+      "baseline_turbine_kw": [
+        6339.221,
+        6339.221,
+        6339.221
+      ],
+      "baseline_kw": 19017.662,
+      "wake_loss_pct": 0.0,
+      "yaw_deg": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "steered_rotor_speed_ms": [
+        8.0,
+        8.0,
+        8.0
+      ],
+      "steered_turbine_kw": [
+        6339.221,
+        6339.221,
+        6339.221
+      ],
+      "steered_kw": 19017.662,
+      "yaw_gain_pct": 0.0
+    }
+  ]
+}

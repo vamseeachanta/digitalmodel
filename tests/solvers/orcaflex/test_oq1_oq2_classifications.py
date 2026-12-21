@@ -9,7 +9,8 @@ OQ-1 — ``VerticalWindVariationFactor`` is classified **conditional C3**:
         under ``Constant`` and ``Full field`` is C3, not C6.
 
 OQ-2 — ``Groups`` emission is classified **builder-track-conditional C3**:
-        generic-track models suppress the section entirely. Pipeline /
+        generic models skip derived groups. Explicit groups pass through
+        GenericModelBuilder, as checked in the C03 proof. Pipeline /
         riser tracks emit a derived Groups section from spec-context
         entity names; residual differences vs user-authored monolithic
         Groups land in ``MODEL_CLAIM_REGISTRY.yaml::known_diffs`` per
@@ -73,14 +74,13 @@ class TestOQ1WindFactorClassification:
 class TestOQ2GroupsPolicy:
     """``Groups`` emission must follow the taxonomy §C3 sub-policy table."""
 
-    def test_generic_track_suppresses_groups(self) -> None:
-        """Generic-track models suppress Groups entirely — C3 intentional."""
+    def test_generic_track_skips_derived_groups(self) -> None:
+        """Generic models skip context-based group generation."""
         spec = _FakeSpec(is_generic=True, is_pipeline=False, is_riser=False)
         builder = GroupsBuilder.__new__(GroupsBuilder)
         builder.spec = spec  # type: ignore[attr-defined]
         assert builder.should_generate() is False, (
-            "Generic-track spec should not generate Groups; contradicts OQ-2 "
-            "taxonomy classification"
+            "Generic models must skip GroupsBuilder per OQ-2"
         )
 
     def test_pipeline_track_emits_groups(self) -> None:

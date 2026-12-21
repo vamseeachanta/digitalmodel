@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Tuple
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Enumerations
@@ -111,7 +113,7 @@ class MinimumFacilityPlatform:
     @property
     def crane_installable(self) -> bool:
         """True when total weight does not exceed available crane capacity."""
-        return self.total_weight_tonnes <= self.max_crane_capacity_tonnes
+        return within_limit(self.total_weight_tonnes, self.max_crane_capacity_tonnes)
 
     @property
     def water_depth_midpoint_ft(self) -> float:

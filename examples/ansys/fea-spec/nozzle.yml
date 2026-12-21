@@ -1,0 +1,62 @@
+# FEASpec example: vessel with one nozzle, pressure case and nozzle load case.
+# All values are synthetic and illustrative (NozzleConfig defaults).
+version: "1.0"
+title: Vessel nozzle example
+units: MPA
+geometry:
+  kind: pressure_vessel
+  vessel:
+    inner_diameter_mm: 1500.0
+    shell_length_mm: 5000.0
+    wall_thickness_mm: 60.0
+    nozzle_locations:
+      - nozzle_id: N1
+        outer_diameter_mm: 168.3
+        wall_thickness_mm: 10.97
+        projection_mm: 200.0
+        elevation_mm: 2500.0
+materials:
+  - mat_id: 1
+    name: Carbon_steel_example
+element_types:
+  - type_id: 1
+    element_name: SOLID187
+mesh:
+  element_size_mm: 40.0
+  mesh_shape: TET
+load_cases:
+  - name: pressure
+    boundary_conditions:
+      - bc_type: displacement   # placeholder support on node 1
+        target: NODE
+        target_id: 1
+        dof: ALL
+        value: 0.0
+      - bc_type: pressure       # placeholder inner area id
+        target: AREA
+        target_id: 1
+        value: 10.0
+  - name: nozzle_load
+    boundary_conditions:
+      - bc_type: displacement
+        target: NODE
+        target_id: 1
+        dof: ALL
+        value: 0.0
+    nozzle_loads:
+      - nozzle_id: N1
+        axial_force_n: 5000.0
+        shear_fy_n: 2000.0
+        bending_mz_nm: 1500.0
+combinations:
+  - name: pressure_plus_nozzle
+    factors:
+      pressure: 1.0
+      nozzle_load: 1.0
+solution:
+  nonlinear: false
+  large_deflection: false
+postprocess:
+  vessel_scls: true
+output:
+  basename: nozzle_example

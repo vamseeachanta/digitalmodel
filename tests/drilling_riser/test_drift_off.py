@@ -57,7 +57,7 @@ def _cond(current=0.3, hs=3.0, wind=15.0):
 def _screen(dp, cond, *, config=None, x0=5.0, v0=0.0):
     return drift_off_screen(
         dp, cond, section=_SECTION, water_depth_m=_WD, length_m=_LEN,
-        tension_n=_TEN, criteria=_CRIT, config=config, x0_m=x0, v0_mps=v0,
+        tension_n=_TEN, criteria=_CRIT, config=config, x0_m=x0, v0_mps=v0, constant_tension=True
     )
 
 
@@ -68,7 +68,7 @@ def test_watch_circle_limit_is_the_envelope_boundary():
     cond = _cond(current=0.3)
     r_watch, gov = watch_circle_limit(
         cond, section=_SECTION, water_depth_m=_WD, length_m=_LEN,
-        tension_n=_TEN, criteria=_CRIT,
+        tension_n=_TEN, criteria=_CRIT, constant_tension=True
     )
     assert 0.0 < r_watch < _WD  # interior boundary (not degenerate)
     off_pct = 100.0 * r_watch / _WD
@@ -77,7 +77,7 @@ def test_watch_circle_limit_is_the_envelope_boundary():
         section=_SECTION, water_depth_m=_WD, length_m=_LEN, tension_n=_TEN,
         criteria=_CRIT, offsets_pct=[off_pct, off_pct + 0.25],
         current_speeds_mps=[cond.current_speed],
-        seastates=[do.SeaState(hs_m=cond.wave_hs, tp_s=cond.wave_tp)],
+        seastates=[do.SeaState(hs_m=cond.wave_hs, tp_s=cond.wave_tp)], constant_tension=True
     )
     assert bool(res.allowable_mask[0, 0, 0]) and not bool(res.allowable_mask[1, 0, 0])
     assert gov  # a governing limit name is reported
@@ -93,6 +93,19 @@ def test_environmental_force_is_newtons_not_kilonewtons():
     # equals the reused kN model * 1000 exactly
     assert f_env_n == pytest.approx(
         (comps["wave_drift_kn"] + comps["current_kn"] + comps["wind_kn"]) * 1000.0)
+
+
+def test_wave_drift_uses_full_reflection_bound_and_config_reflection_4864():
+    cfg = load_config()
+    _, comps = environmental_force_n(_cond(hs=3.0), cfg)
+    beam = float(cfg["vessel"]["beam_m"])
+    # rho g Hs² B R² / 16 with R = 1 (kN)
+    assert comps["wave_drift_kn"] == pytest.approx(
+        1025 * 9.81 * 3.0**2 * beam / 16 / 1000, rel=1e-12)
+    cfg_half = {**cfg, "vessel": {**cfg["vessel"], "wave_drift_reflection": 0.5}}
+    _, half = environmental_force_n(_cond(hs=3.0), cfg_half)
+    assert half["wave_drift_kn"] == pytest.approx(
+        0.25 * comps["wave_drift_kn"], rel=1e-12)
 
 
 def test_blackout_case_is_not_reported_station_held():
@@ -259,3 +272,13 @@ def test_drift_off_stub_library_is_licensed_false_and_registered():
     assert ok.in_range and ok.value >= 1.0
     bad = atlas.predict({"mode": "drilling", "current_speed_mps": 9.9, "hs_m": 3.0})
     assert not bad.in_range
+
+
+def test_missing_thrust_gets_zero_credit_not_an_error():
+    # PRO-87 (review note on #5392): DPState declares total_available_thrust_n
+    # optional; with no thruster online, None means no thrust credit, the same
+    # result as 0 N.
+    none = _screen(DPState(thrusters_online=0), _cond())
+    zero = _screen(DPState(thrusters_online=0, total_available_thrust_n=0.0), _cond())
+    assert none.status == zero.status
+    assert none.time_to_limit_s == zero.time_to_limit_s

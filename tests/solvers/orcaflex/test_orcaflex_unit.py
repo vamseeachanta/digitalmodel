@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import Mock, patch, MagicMock
 
-from digitalmodel.orcaflex import (
+from digitalmodel.solvers.orcaflex import (
     __version__,
     get_version,
     check_availability,
@@ -57,7 +57,10 @@ class TestModuleInfo:
         assert isinstance(commands, dict)
         assert 'orcaflex-universal' in commands
         assert 'run-to-sim' in commands
-        assert len(commands) == 2
+        # template-generator joined the registry after this test was written;
+        # the test sat in collect_ignore and never saw it (#1923).
+        assert set(commands) == {'orcaflex-universal', 'run-to-sim', 'template-generator'}
+        assert commands == CLI_COMMANDS
 
         # Should be a copy, not the original
         assert commands is not CLI_COMMANDS
@@ -92,25 +95,52 @@ class TestImportStructure:
 
     def test_all_exports_defined(self):
         """Test that __all__ contains expected exports"""
-        from digitalmodel.orcaflex import __all__
+        from digitalmodel.solvers.orcaflex import __all__
 
         expected_exports = [
             '__version__',
             'UniversalOrcaFlexRunner',
             'StatusReporter',
             'UNIVERSAL_RUNNER_AVAILABLE',
-            'OrcaFlexPostProcessor',
             'POST_PROCESSING_AVAILABLE',
             'run_models',
             'ORCAFLEX_AVAILABLE',
-            'BaseAnalysisEngine',
             'ModelInterface',
-            'AnalysisConfiguration',
             'CORE_AVAILABLE',
         ]
 
         for export in expected_exports:
             assert export in __all__, f"{export} should be in __all__"
+
+    def test_no_export_resolves_to_none(self):
+        """#4964: every name in __all__ resolves to an object, not None.
+
+        BaseAnalysisEngine, AnalysisConfiguration and OrcaFlexPostProcessor
+        were listed but never defined, so they always resolved to None.
+        """
+        import digitalmodel.solvers.orcaflex as orcaflex
+
+        for name in ('BaseAnalysisEngine', 'AnalysisConfiguration',
+                     'OrcaFlexPostProcessor'):
+            assert name not in orcaflex.__all__
+        if orcaflex.CORE_AVAILABLE:
+            assert orcaflex.ModelInterface is not None
+
+    @pytest.mark.parametrize('name', ['BaseAnalysisEngine', 'AnalysisConfiguration',
+                                      'OrcaFlexPostProcessor'])
+    def test_removed_export_names_its_removal(self, name):
+        """#4964: a removed export raises ImportError naming the issue, not None."""
+        import digitalmodel.solvers.orcaflex as orcaflex
+
+        with pytest.raises(ImportError, match=f"{name} was removed in #4964"):
+            getattr(orcaflex, name)
+
+    @pytest.mark.parametrize('name', ['ComponentRegistry', 'register_component',
+                                      'get_component'])
+    def test_removed_core_registry_names_its_removal(self, name):
+        """#4964: the core registry exports went with core/registry.py."""
+        with pytest.raises(ImportError, match="core/registry.py in #4964"):
+            exec(f"from digitalmodel.solvers.orcaflex.core import {name}", {})
 
     def test_cli_commands_dictionary(self):
         """Test CLI commands dictionary structure"""
@@ -125,12 +155,12 @@ class TestUniversalRunner:
 
     def test_universal_runner_import(self):
         """Test UniversalOrcaFlexRunner can be imported"""
-        from digitalmodel.orcaflex import UniversalOrcaFlexRunner
+        from digitalmodel.solvers.orcaflex import UniversalOrcaFlexRunner
         assert UniversalOrcaFlexRunner is not None
 
     def test_status_reporter_import(self):
         """Test StatusReporter can be imported"""
-        from digitalmodel.orcaflex import StatusReporter
+        from digitalmodel.solvers.orcaflex import StatusReporter
         assert StatusReporter is not None
 
 
@@ -139,9 +169,9 @@ class TestPostProcessing:
     """Test post-processing functionality (when available)"""
 
     def test_post_processor_import(self):
-        """Test OrcaFlexPostProcessor can be imported"""
-        from digitalmodel.orcaflex import OrcaFlexPostProcessor
-        assert OrcaFlexPostProcessor is not None
+        """Test the post-processing class can be imported"""
+        from digitalmodel.solvers.orcaflex.opp import OrcaFlexPostProcess
+        assert OrcaFlexPostProcess is not None
 
 
 class TestRunToSim:
@@ -149,7 +179,7 @@ class TestRunToSim:
 
     def test_run_models_import(self):
         """Test run_models function can be imported"""
-        from digitalmodel.orcaflex import run_models
+        from digitalmodel.solvers.orcaflex import run_models
         # May be None if import failed, but should exist in namespace
         assert 'run_models' in dir()
 
@@ -159,14 +189,14 @@ class TestModuleDocumentation:
 
     def test_module_docstring(self):
         """Test module has docstring"""
-        import digitalmodel.orcaflex as orcaflex
+        import digitalmodel.solvers.orcaflex as orcaflex
         assert orcaflex.__doc__ is not None
         assert len(orcaflex.__doc__) > 50
         assert 'OrcaFlex' in orcaflex.__doc__
 
     def test_key_features_documented(self):
         """Test key features are mentioned in docstring"""
-        import digitalmodel.orcaflex as orcaflex
+        import digitalmodel.solvers.orcaflex as orcaflex
         docstring = orcaflex.__doc__.lower()
 
         assert 'model' in docstring or 'runner' in docstring
@@ -179,7 +209,7 @@ class TestModuleIntegration:
     def test_graceful_import_failure(self):
         """Test that module handles import failures gracefully"""
         # Module should import even if some components fail
-        import digitalmodel.orcaflex as orcaflex
+        import digitalmodel.solvers.orcaflex as orcaflex
         assert orcaflex is not None
         assert hasattr(orcaflex, '__version__')
 

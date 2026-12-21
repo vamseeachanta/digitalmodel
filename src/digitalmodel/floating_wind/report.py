@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import html
 import math
+import re
 from pathlib import Path
 from typing import Any
 
@@ -156,6 +157,31 @@ def _num(x: float, fmt: str = ".2f") -> str:
     return format(x, fmt)
 
 
+def _value_beside_limit(value: float, limit: float, passed: bool, fmt: str) -> str:
+    """Format a check value; a NaN reads "not evaluated" and a failing value
+    that formats the same as its limit gains digits until it differs (#5438)."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return "not evaluated"
+    shown = _num(value, fmt)
+    if passed or value == limit or shown != _num(limit, fmt):
+        return shown
+    m = re.fullmatch(r"([+]?)\.(\d+)([fg])", fmt)
+    if m is None:
+        return repr(float(value))
+    sign, digits, kind = m.group(1), int(m.group(2)), m.group(3)
+    for n in range(digits + 1, digits + 10):
+        shown = format(value, f"{sign}.{n}{kind}")
+        if shown != format(limit, f"{sign}.{n}{kind}"):
+            return shown
+    return repr(float(value))
+
+
+def _margin_text(margin: float) -> str:
+    if margin is None or (isinstance(margin, float) and math.isnan(margin)):
+        return "not evaluated"
+    return _num(margin, "+.3f")
+
+
 def _verdict_badge(passed: bool, feasible: bool) -> str:
     if not feasible:
         text, color = "INFEASIBLE", "#7f8c8d"
@@ -190,7 +216,7 @@ def _sec_header(data: ConceptDataSheetData, **_: Any) -> str:
         f'<div class="meta">Verdict: {badge}'
         f" &nbsp;·&nbsp; governing check: "
         f"<strong>{html.escape(v.governing_check)}</strong> "
-        f"(margin {_num(v.governing_margin, '+.3f')}){rank}</div>"
+        f"(margin {_margin_text(v.governing_margin)}){rank}</div>"
         "</div>"
     )
 
@@ -260,17 +286,23 @@ def _sec_verdict(data: ConceptDataSheetData, **_: Any) -> str:
     v = data.variant
     rows = []
     for chk in v.checks:
-        status = (
-            '<span style="color:#27ae60;font-weight:700">PASS</span>'
-            if chk.passed
-            else '<span style="color:#c0392b;font-weight:700">FAIL</span>'
-        )
+        if not v.feasible:
+            # The hull does not float at draft: no check result stands (#5438).
+            status = (
+                '<span style="color:#7f8c8d;font-weight:700">'
+                "NOT EVALUATED (infeasible)</span>"
+            )
+        elif chk.passed:
+            status = '<span style="color:#27ae60;font-weight:700">PASS</span>'
+        else:
+            status = '<span style="color:#c0392b;font-weight:700">FAIL</span>'
+        value_txt = _value_beside_limit(chk.value, chk.limit, chk.passed, ".3g")
         governing = " ★" if chk.name == v.governing_check else ""
         rows.append(
             f"<tr><td>{html.escape(chk.name)}{governing}</td>"
-            f"<td>{_num(chk.value, '.3g')}</td>"
+            f"<td>{value_txt}</td>"
             f"<td>{_num(chk.limit, '.3g')}</td>"
-            f"<td>{_num(chk.margin, '+.3f')}</td>"
+            f"<td>{_margin_text(chk.margin)}</td>"
             f"<td>{status}</td>"
             f"<td>{html.escape(chk.basis)}</td></tr>"
         )

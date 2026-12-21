@@ -124,11 +124,13 @@ class ComparisonReport:
 
 ResultInput = Mapping[ResultKey, ResultValue] | Iterable[tuple[ResultKey, ResultValue]]
 
+_FORCE_UNITS = ("N", "kN", "MN", "lbf", "kip")
+_LENGTH_UNITS = ("m", "mm", "cm", "in", "ft")
 # Unit symbols carry dimensions only; spelling and scale must match exactly.
 _UNITS = {
-    "force": frozenset({"N", "kN", "MN", "lbf", "kip"}),
-    "moment": frozenset({"N*m", "kN*m", "MN*m", "lbf*ft", "kip*ft"}),
-    "translation": frozenset({"m", "mm", "cm", "in", "ft"}),
+    "force": frozenset(_FORCE_UNITS),
+    "moment": frozenset(f"{f}*{length}" for f in _FORCE_UNITS for length in _LENGTH_UNITS),
+    "translation": frozenset(_LENGTH_UNITS),
     "rotation": frozenset({"rad", "deg"}),
 }
 _QUANTITIES = {

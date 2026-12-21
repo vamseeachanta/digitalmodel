@@ -151,7 +151,7 @@ Context: this query is for [mooring screening / detailed mooring design / academ
 
 ## Related
 - [`ocimf_coefficient_explorer.html`](ocimf_coefficient_explorer.html) — interactive visualization of the same corpus
-- [`ocimf_module_readme.md`](../../mooring/ocimf_module_readme.md) — digitalmodel OCIMF module user guide
+- [`ocimf_module_readme.md`](../../../mooring/ocimf_module_readme.md) — digitalmodel OCIMF module user guide
 - [workspace-hub#2284](https://github.com/vamseeachanta/workspace-hub/issues/2284) — wiki promotion of MEG3/MEG4 (citation wiki targets)
 - [digitalmodel#556](https://github.com/vamseeachanta/digitalmodel/issues/556) — interpolation fix
 - [digitalmodel#563](https://github.com/vamseeachanta/digitalmodel/issues/563) — OCIMFExcelAdapter scope

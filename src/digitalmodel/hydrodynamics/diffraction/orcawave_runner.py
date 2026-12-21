@@ -64,7 +64,6 @@ from digitalmodel.hydrodynamics.diffraction.export_contract import (
 )
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
-    copy_spec_meshes,
     iter_mesh_references,
     package_spec_meshes,
 )
@@ -83,6 +82,7 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     HydrostaticResults,
     RAOComponent,
     RAOSet,
+    require_water_depth,
 )
 from digitalmodel.hydrodynamics.diffraction.validation_runner import run_validation
 
@@ -235,6 +235,7 @@ class RunResult:
     duration_seconds: float | None = None
     error_message: str | None = None
     spec_name: str | None = None
+    water_depth: float | None = None  # m, inf for deep water; None if unknown
     # --- #611 output contract ---
     owr_path: Path | None = None
     data_file: Path | None = None
@@ -267,6 +268,8 @@ THREAD_CORE_FRACTION = 0.9
 
 def default_thread_count(cpu_count: int | None = None) -> int:
     """~90% of host cores, floored, never below 1 (dm#1555)."""
+    if cpu_count is not None and not cpu_count >= 1:
+        raise ValueError(f"cpu_count must be >= 1, got {cpu_count!r}")
     cores = cpu_count if cpu_count is not None else (os.cpu_count() or 1)
     return max(1, int(THREAD_CORE_FRACTION * cores))
 
@@ -275,6 +278,8 @@ def resolve_thread_count(explicit: int | None) -> int:
     """Explicit input.yml value wins; unset resolves to the host-aware default."""
     if explicit is None:
         return default_thread_count()
+    if not float(explicit) >= 1:
+        raise ValueError(f"explicit thread count must be >= 1, got {explicit!r}")
     return int(explicit)
 
 
@@ -361,7 +366,7 @@ class OrcaWaveRunner:
         self._result: RunResult | None = None
         # Retained from the spec during prepare() so the post-Calculate()
         # adapter can stamp DiffractionResults sub-schemas with water_depth.
-        self._water_depth: float = 0.0
+        self._water_depth: float | None = None
 
     @property
     def result(self) -> RunResult | None:
@@ -441,6 +446,7 @@ class OrcaWaveRunner:
             status=RunStatus.PREPARING,
             output_dir=output_dir,
             spec_name=spec_name,
+            water_depth=self._water_depth,
         )
 
         # Package meshes first (copy ready formats, convert others via
@@ -738,7 +744,7 @@ class OrcaWaveRunner:
     ) -> DiffractionResults:
         """Translate populated OrcFxAPI result arrays into DiffractionResults."""
         vessel_name = self._result.spec_name or "OrcaWave_Vessel"
-        water_depth = float(self._water_depth)
+        water_depth = require_water_depth(self._water_depth)
         created = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         # Frequencies (Hz, descending) -> rad/s ascending.
@@ -905,14 +911,12 @@ class OrcaWaveRunner:
 
     @staticmethod
     def _spec_water_depth(spec: DiffractionSpec) -> float:
-        """Resolve a numeric water depth from the spec (0.0 for 'infinite')."""
-        try:
-            wd = spec.environment.water_depth
-        except AttributeError:
-            return 0.0
-        if isinstance(wd, (int, float)):
-            return float(wd)
-        return 0.0  # "infinite" -> sentinel 0.0
+        """Return the spec's water depth in m; ``math.inf`` for 'infinite'.
+
+        Raises ValueError when the spec states no usable depth.
+        """
+        environment = getattr(spec, "environment", None)
+        return require_water_depth(getattr(environment, "water_depth", None))
 
     def _mark_validation_skipped(self, reason: str) -> None:
         """Record a SKIPPED validation verdict with an explanatory reason.
@@ -982,23 +986,6 @@ class OrcaWaveRunner:
 
         return single_file, modular_files
 
-    def _copy_mesh_files(
-        self,
-        spec: DiffractionSpec,
-        output_dir: Path,
-        spec_dir: Path | None = None,
-    ) -> list[Path]:
-        """Copy mesh files referenced in the spec to the output directory.
-
-        Delegates to :func:`mesh_packaging.copy_spec_meshes`, the shared
-        implementation also used by ``SpecConverter`` (#605). Relative mesh
-        paths resolve against *spec_dir* (the directory containing the spec
-        YAML file).
-
-        Returns list of destination paths.
-        """
-        return copy_spec_meshes(spec, output_dir, spec_dir=spec_dir)
-
     def _validate_mesh_references(
         self, spec: DiffractionSpec, output_dir: Path
     ) -> list[str]:
@@ -1007,9 +994,8 @@ class OrcaWaveRunner:
         Covers ALL mesh references — body meshes plus the damping lid,
         control surface, and free-surface zone meshes — via the shared
         :func:`mesh_packaging.iter_mesh_references` enumeration. Packaging
-        silently skips missing source files (existence is this pre-flight's
-        responsibility, #500), so restricting the check to body meshes let a
-        package ship with dangling auxiliary mesh references (#605).
+        raises on a missing source file; this check confirms the packaged
+        references, including the auxiliary ones (#605).
 
         Returns a list of warning messages (empty if all OK).
         """

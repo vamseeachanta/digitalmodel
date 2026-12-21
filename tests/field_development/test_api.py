@@ -687,10 +687,12 @@ class TestVisualize:
 class TestAnalogs:
     CRITERIA = {"water_depth_m": 1450.0, "host_kind": "fpso"}
 
-    def test_unavailable_returns_structured_response(self):
+    def test_unavailable_returns_structured_response(self, monkeypatch):
         # worldenergydata is NOT a dependency of this repo; the adapter must
-        # degrade to a structured response, never raise.
-        assert "worldenergydata" not in sys.modules
+        # degrade to a structured response, never raise. The import is blocked
+        # here, so the result does not depend on a neighbouring checkout or on
+        # which tests ran before in the same process (PRO-163, #5484).
+        monkeypatch.setitem(sys.modules, api.ANALOGS_MODULE, None)
         result = api.analogs(self.CRITERIA)
         assert result["available"] is False
         assert "worldenergydata" in result["reason"]

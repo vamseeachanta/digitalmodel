@@ -607,6 +607,8 @@ def fit_stress_strain_data(strains: List[float], stresses: List[float],
     Returns:
         Dictionary of fitted parameters
     """
+    if not all(math.isfinite(value) for value in (*strains, *stresses)):
+        raise ValueError("strains and stresses must be finite")  # #5364
     curve = StressStrainCurve(strains=strains, stresses=stresses)
     analyzer = StressStrainAnalyzer()
 

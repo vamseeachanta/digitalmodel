@@ -1,0 +1,13 @@
+// Benchmark B, forced roll, water, coarse: grid (DIVEMesh)
+// Written for digitalmodel issue 4811 from the REEF3D 26.12 and DIVEMesh 26.12 command references.
+// Not run yet.
+C 11 21                                      // x min: wall with Sensor 1
+C 12 3                                       // symmetry, 2D
+C 13 3                                       // symmetry, 2D
+C 14 21                                      // x max: wall
+C 15 21                                      // floor: wall
+C 16 21                                      // roof: wall
+
+B 2 90 1 51                                  // cells in x, y, z
+B 10 0.0 0.9 0.0 0.01 0.0 0.508              // SPHERIC Test 10 tank, one cell wide
+M 10 4                                       // MPI ranks

@@ -12,7 +12,7 @@ Successfully implemented comprehensive skill versioning and dependency managemen
 
 ### 1. Core Module: Skill Resolver ✅
 
-**File**: `src/digitalmodel/modules/skills/skill_resolver.py`
+**File**: `src/digitalmodel/workflows/skills/skill_resolver.py`
 
 **Features Implemented**:
 - ✅ Semantic versioning (MAJOR.MINOR.PATCH)
@@ -171,8 +171,8 @@ Each skill now includes:
 ### 8. Documentation ✅
 
 **Files Created**:
-1. `docs/SKILL_VERSIONING.md` (comprehensive guide)
-2. `docs/SKILL_VERSIONING_IMPLEMENTATION.md` (this file)
+1. `docs/domains/infrastructure/SKILL_VERSIONING.md` (comprehensive guide)
+2. `docs/domains/infrastructure/SKILL_VERSIONING_IMPLEMENTATION.md` (this file)
 
 **Documentation Sections**:
 - ✅ Overview and features
@@ -370,13 +370,13 @@ tests/test_skill_resolver.py::TestIntegration::test_export_and_reload_catalog PA
 ## File Statistics
 
 ```
-src/digitalmodel/modules/skills/skill_resolver.py    443 lines
+src/digitalmodel/workflows/skills/skill_resolver.py    443 lines
 scripts/update_skill_versions.py                     392 lines
 scripts/initialize_skill_metadata.py                 214 lines
 scripts/demo_skill_resolver.py                       267 lines
 tests/test_skill_resolver.py                         319 lines
-docs/SKILL_VERSIONING.md                             542 lines
-docs/SKILL_VERSIONING_IMPLEMENTATION.md              This file
+docs/domains/infrastructure/SKILL_VERSIONING.md                             542 lines
+docs/domains/infrastructure/SKILL_VERSIONING_IMPLEMENTATION.md              This file
 .claude/skills/skills-catalog.json                   284 lines
 
 Total Implementation                                 2461+ lines

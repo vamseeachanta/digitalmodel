@@ -58,7 +58,7 @@ Dynamic external callers and aliases outside that search are not qualified.
 | `assessment/level2_engine.py`, `_evaluate_gml` | Uses the same required-wall reference in the mean-wall ratio; no FCA input. | General loss has no distinct outside-flaw population in this calculation. | Inventory context only; do not apply the pitting population mask to GML. General-loss qualification is separate. |
 | `assessment/pitting.py`, `assess_pitting_level2_equivalent_lta` → `Level2Engine` | Supplies `t_min_in` unchanged; synthetic LTA uses mean pit wall. No FCA input. | Characterization has background median, but no minimum or explicit background count; the engine sees only the LTA grid. | Passing local RSF cannot establish missing or thin background. |
 | `assessment/pitting.py`, `assess_pitting` → equivalent-LTA helper | FCA reaches Level 1 only; Level 2 receives the original characterization. | Original grid is available but no reference-wall gate is applied. | Returns stage results without a qualified component disposition. |
-| `assessment/ffs_coordinator.py`, `assess_component`, GML/LML → `Level2Engine` | Computes required wall from the design-code screener. Raw grid goes to both levels; FCA is retained as metadata. | Original grid is available; no background-after-FCA gate is applied. | Existing Level 1 failure can prevent acceptance, but positive FCA can leave a passing disposition without net-wall evidence. |
+| `assessment/ffs_coordinator.py`, `assess_component`, GML/LML → `Level2Engine` | Computes required wall from the design-code screener. Since #3279 (A09) FCA is deducted from the grid before both levels; a consumed ligament is not evaluated. | Original grid is available; no background-after-FCA gate is applied. | Net-wall Level 1 and local RSF now see FCA; the reference-wall prerequisite is still not established. |
 | `assessment/ffs_coordinator.py`, `assess_component`, PITTING → equivalent-LTA helper | Required wall comes from the screener. FCA reaches the pitting Level 1 screen only; Level 2 receives the original characterization. | No background-after-FCA gate is applied; characterization and raw grid are both available. | The synthetic counterexample ends in `REPAIR` because Level 1 fails, despite local Level 2 `ACCEPT` and all-clear applicability. |
 | `assessment/pitting_workflow.py`, `_levels` → equivalent-LTA helper; `_assess` → `_applicability` | Required wall is explicit input; FCA is deducted once from the LTA characterization before Level 2. | `_applicability` selects non-pitted grid readings and compares their minimum minus FCA with required wall. Missing background raises `pitting.no_background`; thin background raises `pitting.background_below_tmin`. | Either flag overrides local RSF with `ESCALATE`; equality at the reference wall does not raise these flags. Synthetic formula qualification only. |
 
@@ -122,6 +122,11 @@ wall. Raw pit wall exceeds required wall, so raw Level 1 passes; unadjusted
 all-clear applicability. This reproduces omitted FCA handling; it is not a
 qualified fitness verdict. The new regression documents the gap without
 changing production behavior.
+
+Update (#3279, A09): the coordinator now deducts FCA before the Level 1 wall
+screen and the LML engine. The same case gives net Level 1 wall 0.340 in
+against 0.400 in (`FAIL_LEVEL_1`) and `Rt` = 0.340/0.400 < 1, so no passing
+disposition is issued. The regression is renamed accordingly.
 
 ## Verification and interpretation
 

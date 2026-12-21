@@ -3,7 +3,7 @@
 Issue: digitalmodel #1085 (EPIC #1080, Workstream A, Phase 3).
 Module: `src/digitalmodel/structural/structural_analysis/corrugated_bulkhead.py`
 Tests: `tests/structural/structural_analysis/test_corrugated_bulkhead.py` (11 tests).
-Code reference carried on results: `DNV-RP-C201 / IACS CSR`.
+Code reference carried on results: `DNV-RP-C201 (2010) / IACS CSR`.
 
 ## What this models
 
@@ -69,7 +69,7 @@ Per-unit-width values divide by the half pitch `s`.
 | I (half-pitch) | `t·d²(3a+c)/12 = 10·10⁴·1100/12` | 9 166 666.67 mm⁴ |
 | Z (half-pitch) | `t·d(3a+c)/6 = 10·100·1100/6` | 183 333.33 mm³ |
 | Z per unit width | `Z/s` | 387.43 mm³/mm |
-| I per unit width | `I/s` | 19 371.6 mm⁴/mm |
+| `I` per unit width | `I/s` | 19 371.6 mm⁴/mm |
 
 ### Golden 2 — unequal thickness (general IACS form): t_f=12, t_w=8, a=300, c=200, phi=30°
 `d = 100 mm`.
@@ -119,5 +119,5 @@ modulus reproduced). The **buckling screens** reuse the validated DNV-RP-C201
 plate/column solvers, but no in-repo CSR worked example anchors the combined
 overall-buckling path, so the combined check is flagged preliminary. It is a
 screening tool: section-property accuracy is production-grade; the
-mode-governing utilisation is a conservative screen pending a CSR worked-example
-anchor.
+mode-governing utilisation is a screening value, not yet checked against a CSR
+worked example.

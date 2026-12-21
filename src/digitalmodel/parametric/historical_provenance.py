@@ -19,6 +19,9 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path, PurePosixPath
 from typing import Callable
@@ -26,10 +29,11 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from digitalmodel.common import fast_yaml
 from digitalmodel import legacy_evidence
+from digitalmodel.workflow_registry import REGISTRY as REGISTRY, snapshot_row
 
 ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = "docs/registry/workflows.yaml"
 REFRESH = "src/digitalmodel/parametric/refresh.py"
 WRAPPER = "src/digitalmodel/parametric/generate.py"
 INDEX = "atlases/historical-provenance.json"
@@ -51,7 +55,8 @@ def sha256(data: bytes) -> str:
 
 def _relative(name: str) -> str:
     path = PurePosixPath(name)
-    if (not name or path.is_absolute() or "\\" in name
+    # NUL is rejected here; subprocess and open() raise a bare ValueError for it.
+    if (not name or "\x00" in name or path.is_absolute() or "\\" in name
             or ".." in path.parts or path.as_posix() != name):
         raise EvidenceError("Evidence path must be a normalized relative path")
     return name
@@ -82,7 +87,105 @@ def archive_reader(root: Path) -> Reader:
     return read
 
 
+# Git answers shared by one ``repository_snapshot``; None outside it.
+_SNAPSHOT: ContextVar[dict | None] = ContextVar("historical_provenance_snapshot", default=None)
+
+
+@contextmanager
+def repository_snapshot() -> Iterator[None]:
+    """Verify many records against one state of the repository.
+
+    Inside the block each distinct read-only Git question is asked once and its
+    answer, or its failure, is reused. Every digest, ancestry and drift check
+    still runs for every record. Files of the working tree are always read again.
+    The repository must not change inside the block.
+    """
+    answers: dict = {}
+    token = _SNAPSHOT.set(answers)
+    try:
+        yield
+    finally:
+        _SNAPSHOT.reset(token)
+        for answer in answers.values():
+            if isinstance(answer, _BlobReader):
+                answer.close()
+
+
+class _BlobReader:
+    """One ``git cat-file --batch`` process that returns blobs by object ID."""
+
+    def __init__(self, root: Path):
+        self._process = subprocess.Popen(
+            ["git", "-C", str(root), "cat-file", "--batch"], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=_git_env(),
+        )
+
+    def read(self, blob: str) -> bytes:
+        self._process.stdin.write(blob.encode("ascii") + b"\n")
+        self._process.stdin.flush()
+        # "<id> <type> <size>", the bytes and a newline; "<id> missing" without bytes.
+        header = self._process.stdout.readline().split()
+        if len(header) != 3:
+            raise OSError(f"Unavailable Git object: {blob}")
+        data = self._process.stdout.read(int(header[2]) + 1)
+        if len(data) != int(header[2]) + 1 or header[1] != b"blob":
+            raise OSError(f"Unavailable Git blob: {blob}")
+        return data[:-1]
+
+    def close(self) -> None:
+        self._process.stdout.close()
+        try:
+            self._process.stdin.close()
+        except OSError:  # the process ended early; its reads already failed
+            pass
+        self._process.wait()
+
+
 def _git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
+    answers = _SNAPSHOT.get()
+    if answers is None or input_bytes is not None:
+        return _run_git(root, *args, input_bytes=input_bytes)
+    key = (str(root), args)
+    if key not in answers:
+        try:
+            answers[key] = _run_git(root, *args)
+        except EvidenceError as error:
+            answers[key] = error
+    answer = answers[key]
+    if isinstance(answer, EvidenceError):
+        raise EvidenceError(*answer.args)
+    return answer
+
+
+def _blob(root: Path, blob: str) -> bytes:
+    """The bytes of one blob; OSError or EvidenceError when it is unavailable."""
+    answers = _SNAPSHOT.get()
+    if answers is None:
+        return _git(root, "cat-file", "blob", blob)
+    key = (str(root), "blob", blob)
+    if key not in answers:
+        reader = (str(root), "blob reader")
+        if reader not in answers:
+            answers[reader] = _BlobReader(root)
+        answers[key] = answers[reader].read(blob)
+    return answers[key]
+
+
+def _tree_entry(root: Path, revision: str, name: str) -> bytes:
+    """The ``ls-tree`` line of one path, or no bytes when the path is absent."""
+    answers = _SNAPSHOT.get()
+    if answers is None:
+        return _git(root, "ls-tree", revision, "--", name)
+    # One listing per revision replaces one process per path. Blobs, links and
+    # submodules keep their entries; a directory has none, and is refused as before.
+    key = (str(root), "tree", revision)
+    if key not in answers:
+        listing = _git(root, "ls-tree", "-r", "-z", "--full-tree", revision)
+        answers[key] = {line.partition(b"\t")[2]: line for line in listing.split(b"\0") if line}
+    return answers[key].get(name.encode(), b"")
+
+
+def _git_env() -> dict[str, str]:
     env = {key: value for key, value in os.environ.items()
            if key not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
                           "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"}}
@@ -90,10 +193,14 @@ def _git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
     # A missing legacy commit in a partial clone is resolved locally, offline.
     env["GIT_NO_LAZY_FETCH"] = "1"
     env["GIT_ALLOW_PROTOCOL"] = ""
+    return env
+
+
+def _run_git(root: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
     try:
         return subprocess.check_output(
             ["git", "-C", str(root), *args], input=input_bytes, stderr=subprocess.DEVNULL,
-            env=env,
+            env=_git_env(),
         )
     except (OSError, subprocess.CalledProcessError):
         raise EvidenceError("Unavailable Git evidence or retained history") from None
@@ -127,14 +234,21 @@ def git_reader(root: Path, revision: str) -> Reader:
         name = _relative(name)
         if legacy:
             try:
-                return legacy_evidence.read_legacy(root, revision, name, require_main=True)
+                return legacy_evidence.read_legacy(
+                    root, revision, name, require_main=True,
+                    read_blob=None if _SNAPSHOT.get() is None else lambda blob: _blob(root, blob),
+                )
             except ValueError as error:
                 raise EvidenceError(str(error)) from error
         # git show on a symlink returns the target text, not source bytes.
-        entry = _git(root, "ls-tree", revision, "--", name)
+        entry = _tree_entry(root, revision, name)
         if not entry.startswith(b"100644 ") and not entry.startswith(b"100755 "):
             raise EvidenceError(f"Unavailable regular source blob: {name}")
-        return _git(root, "show", f"{revision}:{name}")
+        # The same blob serves every revision that kept the file unchanged.
+        try:
+            return _blob(root, entry.split(None, 3)[2].decode("ascii"))
+        except OSError:
+            raise EvidenceError("Unavailable Git evidence or retained history") from None
 
     return read
 
@@ -164,8 +278,7 @@ def _basis(workflow_id: str, read: Reader) -> tuple[dict, list[str]]:
                     and isinstance(node.target, ast.Name)
                     and node.target.id in {"SOURCE_FILES", "STANDARDS"}):
                 constants[node.target.id] = ast.literal_eval(node.value)
-        rows = yaml.safe_load(read(REGISTRY))["workflows"]
-        row = next(r for r in rows if r["id"] == workflow_id)
+        row, registry_files = snapshot_row(workflow_id, read)
         block = row["parametric"]
         basename = row["basename"]
         basis = {
@@ -177,7 +290,7 @@ def _basis(workflow_id: str, read: Reader) -> tuple[dict, list[str]]:
         }
     except (KeyError, StopIteration, SyntaxError, TypeError, ValueError, yaml.YAMLError):
         raise EvidenceError("Historical registry or literal source basis unavailable") from None
-    paths = [REGISTRY, REFRESH, WRAPPER, basis["input"], *basis["response_sources"]]
+    paths = [*registry_files, REFRESH, WRAPPER, basis["input"], *basis["response_sources"]]
     return basis, list(dict.fromkeys(paths))
 
 
@@ -237,12 +350,115 @@ def verify_artifacts(record: dict, root: Path, *, revision: str | None = None) -
     for name, expected in record["artifacts"].items():
         if sha256(read(name)) != expected:
             raise EvidenceError(f"Artifact digest mismatch: {name}")
-    manifest_data = yaml.safe_load(read(record["manifest"]))
+    manifest_data = fast_yaml.safe_load(read(record["manifest"]))
     provenance = manifest_data["provenance"]
     if (provenance["content_fingerprint"] != record["content_fingerprint"]
             or provenance["workflow_id"] != record["workflow_id"]
             or provenance["code_version"] != record["recorded_code_version"]):
         raise EvidenceError("Manifest provenance mismatch")
+
+
+ARTIFACT_NAMES = ("manifest.yaml", "grid.parquet", "surrogate.json", "validation.json")
+REGENERATION = "first-matching-artifact-publication"
+
+
+def inventory_gaps(root: Path = ROOT, index: dict | None = None) -> dict[str, list[str]]:
+    """Computed atlas manifests without an index entry, and entries without a manifest.
+
+    A computed manifest records both a code version and a content fingerprint.
+    #5377 rebuilt an atlas without its entry and turned main red (#5385).
+    """
+    root = Path(root)
+    if index is None:
+        index = json.loads((root / INDEX).read_text(encoding="utf-8"))
+    computed = set()
+    for path in sorted((root / "atlases").glob("*/*/manifest.yaml")):
+        provenance = yaml.safe_load(path.read_text(encoding="utf-8"))["provenance"]
+        if provenance.get("code_version") and provenance.get("content_fingerprint"):
+            computed.add(path.relative_to(root).as_posix())
+    listed = {row["manifest"] for row in index["atlases"]}
+    return {"missing": sorted(computed - listed), "unlisted": sorted(listed - computed)}
+
+
+def regeneration_record(workflow_id: str, manifest: str, root: Path = ROOT) -> dict:
+    """Index entry for an atlas just built from the working tree (#5385).
+
+    The entry binds the artifact and source digests; the publication commit is
+    found later as the first commit that holds those bytes. The source bytes
+    must reconstruct the manifest's fingerprint, or no entry is produced.
+    """
+    manifest = _relative(manifest)
+    read = archive_reader(root)
+    provenance = fast_yaml.safe_load(read(manifest))["provenance"]
+    if provenance.get("workflow_id") != workflow_id:
+        raise EvidenceError(f"Manifest workflow is not {workflow_id}: {manifest}")
+    folder = PurePosixPath(manifest).parent
+    record = {
+        "manifest": manifest,
+        "workflow_id": workflow_id,
+        "recorded_code_version": provenance["code_version"],
+        "source_publication": REGENERATION,
+        "algorithm": "legacy-raw-v1",
+        "content_fingerprint": provenance["content_fingerprint"],
+        "status": "VERIFIED",
+        **source_record(workflow_id, read),
+        "artifacts": {
+            str(folder / name): sha256(read(str(folder / name))) for name in ARTIFACT_NAMES
+        },
+    }
+    verify_artifacts(record, root)
+    verify_sources(record, read)
+    return record
+
+
+def base_index(root: Path = ROOT) -> dict | None:
+    """The provenance index of the base this checkout is measured against (#5404).
+
+    The pull-request gate checks out the merge of the branch into main, a
+    commit with two parents whose first parent is the base tip. Elsewhere the
+    base is the merge base with ``origin/main``. None when neither is known.
+    """
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+
+    parents = git("rev-list", "--parents", "-n", "1", "HEAD").stdout.split()
+    if len(parents) == 3:
+        base = parents[1]
+    else:
+        merge_base = git("merge-base", "HEAD", "origin/main")
+        if merge_base.returncode:
+            return None
+        base = merge_base.stdout.strip()
+    shown = git("show", f"{base}:{INDEX}")
+    if shown.returncode:
+        return None
+    return json.loads(shown.stdout)
+
+
+def unpublished_entries(index: dict, base: dict) -> list[dict]:
+    """Regeneration entries of ``index`` that the base does not hold unchanged."""
+    known = {json.dumps(row, sort_keys=True) for row in base["atlases"]}
+    return [row for row in index["atlases"]
+            if "source_publication" in row and json.dumps(row, sort_keys=True) not in known]
+
+
+def verify_checkout(record: dict, root: Path = ROOT) -> str:
+    """Check an entry against the checked-out bytes: artifacts, sources, fingerprint.
+
+    In the pull-request gate the checkout is the merge result, so an entry whose
+    sources main changed before the merge fails here instead of on main (#5404).
+    """
+    verify_artifacts(record, root)
+    return verify_sources(record, archive_reader(root))
+
+
+def write_record(record: dict, root: Path = ROOT) -> None:
+    """Add ``record`` to the index, replacing an entry for the same manifest."""
+    path = Path(root) / INDEX
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["atlases"] = [row for row in data["atlases"] if row["manifest"] != record["manifest"]]
+    data["atlases"].append(record)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def _working_tree_drift(record: dict, root: Path, revision: str) -> list[str]:
@@ -252,8 +468,8 @@ def _working_tree_drift(record: dict, root: Path, revision: str) -> list[str]:
         try:
             # Hash validated bytes without writing objects or re-opening a path.
             actual = _git(root, "hash-object", f"--path={name}", "--stdin", input_bytes=read(name))
-            expected = _git(root, "rev-parse", f"{revision}:{name}")
-            unchanged = actual == expected
+            entry = _tree_entry(root, revision, name)
+            unchanged = bool(entry) and actual.strip() == entry.split(None, 3)[2]
         except EvidenceError:
             unchanged = False
         if not unchanged:
@@ -263,6 +479,17 @@ def _working_tree_drift(record: dict, root: Path, revision: str) -> list[str]:
 
 def _commit(root: Path, ref: str) -> str:
     return _git(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").decode().strip()
+
+
+def _default_branch(root: Path, retained_ref: str) -> str | None:
+    """Return refs/heads/<name> for the retained ref, or None for a bare commit."""
+    try:
+        full = _git(root, "rev-parse", "--verify", "--symbolic-full-name",
+                    "--end-of-options", retained_ref).decode().strip().splitlines()
+    except EvidenceError:
+        return None
+    match = re.fullmatch(r"refs/(?:heads|remotes/[^/]+)/(.+)", full[-1]) if full else None
+    return "refs/heads/" + match[1] if match and match[1] != "HEAD" else None
 
 
 def _ancestor(root: Path, revision: str, head: str) -> bool:
@@ -372,21 +599,30 @@ def _integration_policy(root: Path, retained_ref: str) -> dict:
     return policy
 
 
-def _ci_event_base(root: Path, retained_ref: str, revision: str) -> str:
+def _ci_event_base(root: Path, retained_ref: str, revision: str) -> tuple[str, str]:
+    """Return the destination's retained default and the PR comparison base."""
     try:
         _integration_repository(root)
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
         base = event["pull_request"]["base"]
         value = base["sha"]
-        if (base["ref"] != retained_ref.rsplit("/", 1)[-1]
-                or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value)):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value):
             raise ValueError("Invalid destination base")
-        retained = _commit(root, value)
-        if not _ancestor(root, retained, revision):
+        destination = _commit(root, value)
+        if not _ancestor(root, destination, revision):
             raise ValueError("Destination base outside checkout")
+        default = retained_ref.rsplit("/", 1)[-1]
+        if base["ref"] == default:
+            return destination, destination
+
+        # A stack's parent is valid for computing the PR delta only. Its
+        # history cannot establish retention, nor can a fork's origin/main.
+        if (not base["ref"] or base["ref"] != os.environ.get("GITHUB_BASE_REF")
+                or base["repo"]["default_branch"] != default):
+            raise ValueError("Unconfirmed stacked destination")
+        return _commit(root, "refs/ci/retained-default"), destination
     except (OSError, ValueError, KeyError, TypeError):
         raise EvidenceError("Unavailable or invalid CI destination base or retained branch in event payload") from None
-    return retained
 
 
 def _check_ci_base(root: Path, ci_ref: str, retained: str, revision: str) -> None:
@@ -402,12 +638,15 @@ def _check_ci_base(root: Path, ci_ref: str, retained: str, revision: str) -> Non
 
 
 def _retention_context(root: Path, retained_ref: str, revision: str,
-                       pr_head: str | None) -> tuple[str, str | None]:
+                       pr_head: str | None) -> tuple[str, str | None, str]:
     ci_ref = re.fullmatch(r"refs/pull/([0-9]+)/(?:head|merge)", os.environ.get("GITHUB_REF", ""))
     event = ci_ref is not None and bool(os.environ.get("GITHUB_EVENT_PATH"))
-    retained = _ci_event_base(root, retained_ref, revision) if event else _commit(root, retained_ref)
+    if event:
+        retained, destination = _ci_event_base(root, retained_ref, revision)
+    else:
+        retained = destination = _commit(root, retained_ref)
     if not ci_ref:
-        return retained, None
+        return retained, None, destination
     head = _ci_head(root, ci_ref[0], retained, revision)
     if pr_head and _commit(root, pr_head) != head:
         raise EvidenceError("Explicit head does not match the CI pull request head")
@@ -415,16 +654,18 @@ def _retention_context(root: Path, retained_ref: str, revision: str,
         raise EvidenceError("Pull request head is outside the current checkout ancestry")
     if not event:
         _check_ci_base(root, ci_ref[0], retained, revision)
-    return retained, head
+    return retained, head, destination
 
 
 def _verify_retention(record: dict, root: Path, retained_ref: str,
                       revision: str, pr_head: str | None) -> None:
-    retained, head = _retention_context(root, retained_ref, revision, pr_head)
+    retained, head, destination = _retention_context(root, retained_ref, revision, pr_head)
     source = record["source_revision"]
     migrated = _uses_legacy_snapshot(root, source)
     on_default = migrated or _ancestor(root, source, retained)
-    retained_label = "CI destination base" if head and os.environ.get("GITHUB_EVENT_PATH") else retained_ref
+    retained_label = retained_ref
+    if head and os.environ.get("GITHUB_EVENT_PATH"):
+        retained_label = "CI destination base" if retained == destination else "CI default branch"
     remedy = "refresh trusted destination event evidence." if retained_label != retained_ref else (
         "or the retained ref is stale; fetch it.")
     retention_hint = f" Retained ref {retained_label} ({retained}) does not retain source {source}; {remedy}"
@@ -432,7 +673,8 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
         branch = _git(root, "symbolic-ref", "--quiet", "HEAD").decode().strip()
     except EvidenceError:
         branch = ""
-    default_branch = "refs/heads/" + retained_ref.rsplit("/", 1)[-1]
+    default_branch = (_default_branch(root, retained_ref)
+                      or "refs/heads/" + retained_ref.rsplit("/", 1)[-1])
     if (_ancestor(root, revision, retained)
             or branch == default_branch or os.environ.get("GITHUB_REF") == default_branch):
         if not on_default:
@@ -447,7 +689,7 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
         head = _commit(root, pr_head or "HEAD")
         if not _ancestor(root, head, revision):
             raise EvidenceError("Pull request head is outside the current checkout ancestry")
-    base = _git(root, "merge-base", retained, head).decode().strip()
+    base = _git(root, "merge-base", destination, head).decode().strip()
     before = _inventory_at(root, base)
     current = _inventory_at(root, head).get(record["manifest"])
     changed = current is not None and current != before.get(record["manifest"])
@@ -471,17 +713,22 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
                             + retention_hint)
 
 
-def _regeneration_revision(record: dict, root: Path, retained: str = "origin/main") -> str:
+def _regeneration_revision(record: dict, root: Path, retained: str = "origin/main",
+                           *, pr_head: str | None = None) -> str:
     """Find the first reachable publication matching every recorded byte.
 
     Regenerations cannot pin their own commit ID inside that commit. Bind the
-    artifact and source digests instead. New publications must be reachable
-    from HEAD and retained main. Migrated ones use their exact archived commit.
+    artifact and source digests instead. Prefer publications reachable from
+    HEAD and retained main, then ancestry unique to the authenticated PR head.
+    Migrated publications use their exact archived commit.
     """
     if "source_revision" in record:
         raise EvidenceError("Ambiguous source publication")
     if record["source_publication"] != "first-matching-artifact-publication":
         raise EvidenceError("Unsupported source publication selection")
+    artifacts = record.get("artifacts")
+    if not isinstance(artifacts, Mapping):
+        raise EvidenceError("Atlas artifact inventory must be a mapping")
     manifest = _relative(record["manifest"])
     try:
         published = legacy_evidence.publication_revision(root, record)
@@ -494,17 +741,31 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
             raise EvidenceError("Recorded publication is outside retained history")
         candidates = [published]
     else:
-        paths = [manifest, *(_relative(name) for name in record["sources"])]
-        commits = _git(root, "log", "--reverse", "--format=%H", "HEAD", "--", *paths)
-        candidates = (sha for sha in commits.decode("ascii").splitlines()
-                      if _ancestor(root, sha, retained))
-    for revision in candidates:
-        try:
-            verify_artifacts(record, root, revision=revision)
-            verify_sources(record, git_reader(root, revision))
-        except EvidenceError:
-            continue
-        return revision
+        # A new grid, surrogate or validation file can be the only change.
+        paths = [_relative(name) for name in (*artifacts, *record["sources"])]
+        # Path filtering alone can drop retained commits behind a merge.
+        commits = _git(root, "log", "--full-history", "--reverse", "--format=%H",
+                       "HEAD", "--", *paths)
+        candidates = [sha for sha in commits.decode("ascii").splitlines()
+                      if _ancestor(root, sha, retained)]
+    for publication in ("retained", "pr-head"):
+        if publication == "pr-head":
+            if published or pr_head is None:
+                break
+            if _inventory_at(root, pr_head).get(manifest) != record:
+                raise EvidenceError(
+                    "No committed publication matches regeneration evidence: "
+                    "entry does not match the committed inventory at the pull request head"
+                )
+            commits = _git(root, "rev-list", "--reverse", pr_head, "--not", retained)
+            candidates = commits.decode("ascii").splitlines()
+        for revision in candidates:
+            try:
+                verify_artifacts(record, root, revision=revision)
+                verify_sources(record, git_reader(root, revision))
+            except EvidenceError:
+                continue
+            return revision
     raise EvidenceError("No committed publication matches regeneration evidence")
 
 
@@ -514,18 +775,41 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
 
     Changed, committed entries may use pull-request ancestry under merge-only policy.
     Default-branch checks require pinned sources in the retained default ref.
-    Regeneration records resolve the first digest-matched committed publication.
+    Regeneration records prefer retained publications, then the authenticated
+    pull-request head's ancestry, regardless of merge policy.
     """
     regeneration = "source_publication" in record
     revision = _git(root, "rev-parse", "HEAD").decode("ascii").strip()
     if regeneration:
-        retained, _ = _retention_context(root, retained_ref, revision, pr_head)
-        source_revision = _regeneration_revision(record, root, retained)
+        retained, head, _ = _retention_context(root, retained_ref, revision, pr_head)
+        if head is None:
+            try:
+                branch = _git(root, "symbolic-ref", "--quiet", "HEAD").decode().strip()
+            except EvidenceError:
+                branch = ""
+            default_branch = _default_branch(root, retained_ref)
+            ci_ref = os.environ.get("GITHUB_REF")
+            local_feature = branch.startswith("refs/heads/") and not any(
+                os.environ.get(key) for key in
+                ("CI", "GITHUB_ACTIONS", "GITHUB_REF", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH")
+            )
+            # Without a known default branch, HEAD may be that branch: require --pr-head.
+            implicit = local_feature and default_branch is not None
+            if branch != default_branch and ci_ref != default_branch and (pr_head or implicit):
+                head = _commit(root, pr_head or "HEAD")
+                if not _ancestor(root, head, revision):
+                    raise EvidenceError("Pull request head is outside the current checkout ancestry")
+        source_revision = _regeneration_revision(record, root, retained, pr_head=head)
     else:
         source_revision = record["source_revision"]
         _verify_retention(record, root, retained_ref, revision, pr_head)
     read = git_reader(root, source_revision)
     verify_artifacts(record, root, revision=revision)
+    if regeneration and not (
+        _uses_legacy_snapshot(root, source_revision)
+        or _ancestor(root, source_revision, retained)
+    ):
+        read = git_reader(root, revision)
     try:
         fingerprint = verify_sources(record, read)
     except FingerprintMismatch:
@@ -539,6 +823,9 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
     result["working_tree_drift"] = _working_tree_drift(record, root, revision)
     if regeneration:
         result["source_revision"] = source_revision
+        result["publication"] = "retained" if (
+            _uses_legacy_snapshot(root, source_revision) or _ancestor(root, source_revision, retained)
+        ) else "pr-head"
     return result
 
 
@@ -550,14 +837,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     inventory = json.loads(args.index.read_text(encoding="utf-8"))
     incomplete = False
-    for record in inventory["atlases"]:
-        try:
-            options = {"pr_head": args.pr_head} if args.pr_head else {}
-            result = verify_git(record, retained_ref=args.retained_ref, **options)
-        except EvidenceError as error:
-            result = {"status": "REJECTED", "reason": str(error)}
-        print(json.dumps({"manifest": record["manifest"], **result}, sort_keys=True))
-        incomplete |= result["status"] != "VERIFIED" or bool(result.get("working_tree_drift"))
+    with repository_snapshot():
+        for record in inventory["atlases"]:
+            try:
+                options = {"pr_head": args.pr_head} if args.pr_head else {}
+                result = verify_git(record, retained_ref=args.retained_ref, **options)
+            except EvidenceError as error:
+                result = {"status": "REJECTED", "reason": str(error)}
+            print(json.dumps({"manifest": record["manifest"], **result}, sort_keys=True))
+            incomplete |= result["status"] != "VERIFIED" or bool(result.get("working_tree_drift"))
     return int(incomplete)
 
 

@@ -127,7 +127,7 @@ HS_VALUES = [1.0, 1.5, 2.0, 2.5, 3.0]               # m
 REFERENCE_HS = 2.0                                     # m — for heatmap
 
 # Phase-specific constants
-DAF_LIFT = 1.10               # Dynamic amplification factor for lift-off
+LIFT_LOCATION = "offshore"    # Lift DAF per jumper from DNVGL-ST-N001 (2016) Table 16-1
 DAF_SPLASH = 1.30             # Dynamic amplification factor for splash zone
 RIGGING_MASS_KG = 5000.0      # Rigging mass (5 te)
 CS_PIPE = math.pi             # Slamming coefficient for circular cross-section
@@ -253,123 +253,20 @@ def governing_phase(phase_utils: Dict[str, float]) -> str:
 # Phase calculations
 # ---------------------------------------------------------------------------
 
-def calc_phase_1_liftoff(
-    jumper: Dict[str, Any],
-    common: Dict[str, Any],
-    vessel: Dict[str, Any],
-    config: Optional[Any] = None,
-) -> Dict[str, Any]:
-    """Phase 1: Lift-off — hook load vs crane SWL.
-
-    hook_load = mass_total × g × DAF_lift
-    mass_total = mass_per_m × length + rigging_mass
-    """
-    g = _cfg(config, "gravity_m_s2", GRAVITY)
-    daf_lift = _cfg(config, "daf_liftoff", DAF_LIFT)
-    rigging_kg = _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG)
-
-    mass_per_m = common["mass_per_meter"]["total_air_kg_per_m"]
-    length = jumper["length_m"]
-    mass_total = mass_per_m * length + rigging_kg
-
-    hook_load_n = mass_total * g * daf_lift
-    hook_load_te = hook_load_n / (g * 1000.0)  # convert to tonnes
-
-    crane_swl_te = vessel["crane_main"]["swl_max_te"]
-    utilisation = hook_load_te / crane_swl_te
-
-    return {
-        "phase": "lift_off",
-        "mass_total_kg": round(mass_total, 1),
-        "hook_load_te": round(hook_load_te, 2),
-        "crane_swl_te": crane_swl_te,
-        "daf": daf_lift,
-        "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
-    }
-
-
-def calc_phase_2_inair_bending(
-    jumper: Dict[str, Any],
-    common: Dict[str, Any],
-    config: Optional[Any] = None,
-) -> Dict[str, Any]:
-    """Phase 2: In-air lift bending stress over an explicit, length-scaling lift span (FIX).
-
-    DEFECT 1 (original): the jumper was modelled as ONE simply-supported straight beam of the
-    FULL ``length_m`` with M = w·length²/8 → σ ≈ 2120 MPa (~4.7× SMYS) at L=100 m, FAILED for
-    L ≥ 40 m. A rigid jumper is rigged on a spreader bar with MULTIPLE sling picks; the governing
-    bending span is the longest UNSUPPORTED run between picks, a fraction of the jumper.
-
-    DEFECT 2 (first fix, non-discriminating): deriving lift_span = horizontal_span_m / (n_picks−1)
-    with n_picks tied to number_of_bends gave a NEARLY CONSTANT span (15 m for every L≥40, because
-    bends grow in lock-step with horizontal_span), so utilisation barely moved with jumper length.
-
-    MODEL (USER-RATIFIED fix — EXPLICIT length-scaling span, conservative BC):
-      lift_span = lift_span_m              IF set (> 0)  [absolute override wins],
-                = lift_span_fraction · horizontal_span_m   otherwise (scales with the jumper).
-      w_eff     = air_n_per_m · daf_liftoff                (self-weight, amplified by lift DAF).
-      M         = w_eff · lift_span² / moment_coeff        (moment_coeff = 8 simply-supported =
-                                                            CONSERVATIVE default; 12 fixed-fixed).
-      σ         = M · (OD/2) / I.
-      Check: σ ≤ bending_allowable · SMYS  (baseline 0.6 × 448 MPa = 268.8 MPa).
-
-    lift_span_fraction, the absolute override, moment_coeff and the lift DAF are all YAML params
-    so the model is reviewable/editable without code changes. lift_span_fraction = 0.5 is a
-    CONSERVATIVE screening JUDGMENT (single mid-pick → one unsupported bay = half the run);
-    flagged for domain re-review.
-
-    HAND-CHECK (L=100 m, baseline): horizontal_span_m = 75, lift_span_fraction = 0.5 →
-      lift_span = 0.5 · 75 = 37.5 m
-      w_eff = 906.49 · 1.10 = 997.14 N/m ; M = 997.14 · 37.5² / 8 = 175.25 kN·m
-      σ = 175.25e3 · (0.2191/2) / 5.857e-5 = 327.8 MPa → util = 327.8 / 268.8 = 1.220.
-      In-air bending NO_GOes the 100 m jumper and GOVERNS all cases: with the ratified current-only
-      tie-in basis the lateral tie-in deflection collapses (util ~0.14 at L=100 m) and never governs.
-      For the 20 m jumper (horizontal_span 15): lift_span = 7.5 m, σ ≈ 13.1 MPa, util 0.049 → GO.
-    """
-    w_air = common["weight_per_meter"]["air_n_per_m"]  # N/m
-    od = common["od_m"]
-    i_steel = common["i_steel_m4"]
-    smys = common["smys_pa"]
-
-    daf_lift = _cfg(config, "daf_liftoff", DAF_LIFT)
-    bending_allow = _cfg(config, "bending_allowable", BENDING_ALLOWABLE)
-    span_fraction = _cfg(config, "lift_span_fraction", LIFT_SPAN_FRACTION)
-    span_override = _cfg(config, "lift_span_m", LIFT_SPAN_M)
-    moment_coeff = _cfg(config, "lift_moment_coeff", LIFT_MOMENT_COEFF)
-
-    # Explicit, length-scaling lift span: absolute override wins, else fraction of the run.
-    cfgn = jumper["configuration"]
-    horizontal_span = cfgn["horizontal_span_m"]
-    if span_override is not None and span_override > 0:
-        lift_span = float(span_override)
-    else:
-        lift_span = span_fraction * horizontal_span
-
-    # Effective uniform lift load = self-weight × lift DAF (the dominant load, not current).
-    w_eff = w_air * daf_lift
-
-    # Governing bending moment over the unsupported span (boundary condition via moment_coeff).
-    m_max = w_eff * lift_span**2 / moment_coeff
-
-    # Bending stress at the extreme fibre.
-    sigma = m_max * (od / 2.0) / i_steel
-
-    allowable = bending_allow * smys
-    utilisation = sigma / allowable
-
-    return {
-        "phase": "in_air_bending",
-        "weight_per_m_n": round(w_air, 2),
-        "lift_daf": daf_lift,
-        "lift_span_m": round(lift_span, 3),
-        "w_eff_n_per_m": round(w_eff, 2),
-        "bending_moment_knm": round(m_max / 1000.0, 2),
-        "bending_stress_mpa": round(sigma / 1e6, 2),
-        "allowable_stress_mpa": round(allowable / 1e6, 2),
-        "utilisation": round(utilisation, 4),
-        "status": "PASS" if utilisation <= 1.0 else "FAIL",
-    }
+# Phases 1 and 2 are calculated by digitalmodel.installation.jumper_installation
+# (bound below). The Phase 2 model, for review:
+#
+#   A rigid jumper is rigged on a spreader bar with several sling picks, so the bending
+#   span is the longest unsupported run between picks, not the whole jumper.
+#     lift_span = lift_span_m if set (> 0), else lift_span_fraction x horizontal_span_m
+#     w_eff     = air_n_per_m x lift DAF
+#     M         = w_eff x lift_span^2 / moment_coeff   (8 = simply supported)
+#     sigma     = M x (OD/2) / I, against bending_allowable x SMYS (0.6 x 448 = 268.8 MPa)
+#   lift_span_fraction = 0.5 is a screening judgement, flagged for domain re-review.
+#
+#   Hand check, L = 100 m, offshore: static hook load 92.43 x 100 + 5000 = 14.243 t;
+#   DAF = 1 + 0.25 sqrt(100 / 14.243) = 1.6624; lift_span = 0.5 x 75 = 37.5 m;
+#   w_eff = 906.49 x 1.6624 = 1506.98 N/m; M = 264.9 kN m; sigma = 495.5 MPa; util 1.843.
 
 
 def calc_phase_3_splash(
@@ -552,7 +449,7 @@ def calc_phase_5_tiein(
       w_current = 0.5·1025·1.2·0.2191·0.5² = 33.69 N/m ; w_res = w_current = 33.69 N/m
       δ = 33.69 · 21.0⁴ / (76.8 · 207e9 · 5.857e-5) = 0.00704 m = 7.04 mm → util = 7.04/50 ≈ 0.14
       → GO. The lateral tie-in deflection collapses and NEVER governs; in-air lift bending
-      (util 1.22) is the NO_GO driver for the 100 m jumper. For the 20 m jumper (horizontal_span 15,
+      (util 1.84) is the NO_GO driver for the 100 m jumper. For the 20 m jumper (horizontal_span 15,
       span 4.2 m): δ ≈ 0.011 mm, util ~0.0002 → GO.
       (If include_self_weight=true: w_res = sqrt(506.41² + 33.69²) = 507.53 N/m, δ = 106.0 mm,
       util 2.120 → tie-in would then govern — the conservative-magnitude alternative.)
@@ -1220,7 +1117,9 @@ def build_report(
     print("\n[Report] Building HTML report...")
 
     ref_hs = _cfg(config, "reference_hs", REFERENCE_HS)
-    daf_lift = _cfg(config, "daf_liftoff", DAF_LIFT)
+    daf_lift = _shared_jumper_calcs.daf_range_text(
+        [r["phases"]["lift_off"] for r in all_results if r.get("phases")]
+    )
     daf_splash = _cfg(config, "daf_splash", DAF_SPLASH)
     bending_allow = _cfg(config, "bending_allowable", BENDING_ALLOWABLE)
     wire_factor = _cfg(config, "wire_allowable_factor", WIRE_ALLOWABLE_FACTOR)
@@ -1270,7 +1169,7 @@ def build_report(
         case_count=total_cases,
         code_refs=[
             "DNV-RP-H103 (2011) — Modelling and Analysis of Marine Operations",
-            "DNV-ST-N001 (2021) — Marine Operations and Marine Warranty",
+            "DNVGL-ST-N001 (2016) — Marine Operations and Marine Warranty",
             "DNV-OS-F101 (2021) — Submarine Pipeline Systems (pipe stress limits)",
             "API 17R (2015) — Subsea Production System Connectors (tie-in tolerance basis)",
             "API 5L (2018) — Line Pipe (X65 material properties)",
@@ -1492,7 +1391,8 @@ def build_metadata(
         "smys_mpa": common["smys_mpa"],
         "reference_hs_m": ref_hs,
         "constants": {
-            "daf_liftoff": _cfg(config, "daf_liftoff", DAF_LIFT),
+            "daf_liftoff": _cfg(config, "daf_liftoff", None),
+            "lift_location": _cfg(config, "lift_location", LIFT_LOCATION),
             "daf_splash": _cfg(config, "daf_splash", DAF_SPLASH),
             "rigging_mass_kg": _cfg(config, "rigging_mass_kg", RIGGING_MASS_KG),
             "cs_slamming": _cfg(config, "cs_slamming", CS_PIPE),
@@ -1520,7 +1420,7 @@ def build_metadata(
         },
         "codes": [
             "DNV-RP-H103 (2011)",
-            "DNV-ST-N001 (2021)",
+            "DNVGL-ST-N001 (2016)",
             "DNV-OS-F101 (2021)",
             "API 17R (2015)",
         ],

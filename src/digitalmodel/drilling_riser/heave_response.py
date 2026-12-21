@@ -18,6 +18,9 @@ Formula blocks, one function each:
 * ``stop_margin``: up stop - net upstroke; negative means travel past the stop.
 * ``buoyancy_stretch``: F = K_w*z; stretch = F/(n*k); a dynamic factor scales
   the stretch and the load per riser, D*F/n.
+* ``riser_travel`` (PRO-137): set-down L - sqrt(L^2 - X^2) from steady plus
+  dynamic offset, static stretch (T L - w L^2/2)/EA, heave, tide and draft
+  change summed into up and down travel, and the margin to each stop.
 
 Existing helpers are reused: ``floating_body.heave_stiffness`` (rho*g*A, with
 rho = gamma/g so g cancels), and ``floating_body.hydrostatic_heave_period``.
@@ -36,6 +39,7 @@ multiplier, dynamic factor, allowances, weight density) is a required input.
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
+import math
 from math import isfinite, pi
 
 from digitalmodel.solvers.openfoam.validation.floating_body import (
@@ -267,4 +271,219 @@ def buoyancy_stretch(data: BuoyancyStretchInput) -> BuoyancyStretchResult:
     return BuoyancyStretchResult(
         force, total, stretch, _check(stretch * factor, "dynamic_stretch_m"),
         _check(force * factor / count, "dynamic_load_per_riser_n"),
+    )
+
+
+@dataclass(frozen=True)
+class StrokeAmplificationInput:
+    """Entire supplied stroke magnitude m and explicit dimensionless factor.
+
+    A complete directional budget can include static terms. Choosing to amplify
+    those terms is a caller-supplied assumption, not the wave-only method.
+    """
+
+    stroke_m: float
+    amplification_ratio: float
+
+
+def amplified_stroke(data: StrokeAmplificationInput) -> float:
+    """Return stroke times the supplied whole-budget amplification factor.
+
+    No factor or peak probability is inferred from this multiplication.
+    """
+    stroke = _check(data.stroke_m, "stroke_m")
+    factor = _check(data.amplification_ratio, "amplification_ratio", positive=True)
+    return _check(stroke * factor, "amplified_stroke_m")
+
+
+@dataclass(frozen=True)
+class WavelengthInput:
+    """Period in s and caller-qualified coefficient in m/s2 for lambda = c*T**2."""
+
+    period_s: float
+    coefficient_m_s2: float
+
+
+def period_squared_wavelength_m(data: WavelengthInput) -> float:
+    """Evaluate the supplied period-squared approximation; no depth correction.
+
+    For deep water c = g/(2*pi). When depth is known, use the dispersion
+    function in ``digitalmodel.solvers.openfoam.validation.wave_tank``.
+    The coefficient requires caller qualification; no value is supplied here.
+    """
+    period = _check(data.period_s, "period_s", positive=True)
+    coefficient = _check(data.coefficient_m_s2, "coefficient_m_s2", positive=True)
+    try:
+        result = coefficient * period ** 2
+    except OverflowError as exc:
+        raise ValueError("Wavelength exceeds the numeric range") from exc
+    return _check(result, "wavelength_m", positive=True)
+
+
+# ---------------------------------------------------------------------------
+# Riser travel at the tensioner (PRO-137, #5466)
+# ---------------------------------------------------------------------------
+
+#: How the neutral (mid-travel) tensioner position was set. ``tensioned``: with the riser at
+#: the stated top tension, so its static stretch takes no travel. ``untensioned``: with the
+#: riser unstretched, so its static stretch takes up-travel (the riser top rises relative to
+#: the deck by the stretch).
+NEUTRAL_POSITION_BASES = ("tensioned", "untensioned")
+
+RISER_TRAVEL_METHOD = {
+    "set_down": (
+        "geometric set-down of the top of a straight riser of fixed length L under platform "
+        "offset X, the vertical drop L - sqrt(L^2 - X^2), evaluated as "
+        "X (X/L) / (1 + sqrt(((L-X)/L)(1+X/L))); Pythagoras"
+    ),
+    "stretch": (
+        "static elastic stretch of a riser whose effective tension falls linearly from T_top "
+        "by its weight in water w: delta = (T_top L - w L^2 / 2) / EA; Hooke's law"
+    ),
+    "combination": (
+        "steady and dynamic offsets add to one peak offset before set-down, because set-down "
+        "is not linear in offset; heave, tide and draft change are amplitudes applied in both "
+        "directions; all parts add arithmetically, which assumes their peaks coincide (an "
+        "upper bound, not a time history)"
+    ),
+    "directions": (
+        "down-travel: the riser moves down relative to the deck (set-down, deck heave up, tide "
+        "up, draft decrease); up-travel: the riser moves up relative to the deck (deck heave "
+        "down, tide down, draft increase, and stretch when the neutral position is untensioned)"
+    ),
+    "source": "first principles; the budget follows stroke_budget and stop_margin in this module",
+    "limits": (
+        "straight riser, constant tensioner tension (stretch does not change with offset or "
+        "heave), linear elasticity, no riser bending, no tensioner stiffness, no time phasing; "
+        "feasibility screening only"
+    ),
+}
+
+_RISER_TRAVEL_FIELDS = (
+    "riser_length_m", "top_tension_n", "weight_in_water_n_m", "axial_stiffness_n",
+    "steady_offset_m", "dynamic_offset_m", "heave_amplitude_m", "tide_amplitude_m",
+    "draft_change_m", "up_travel_available_m", "down_travel_available_m", "neutral_position_basis",
+)
+
+
+@dataclass(frozen=True)
+class RiserTravelInput:
+    """Riser and platform inputs for the travel budget at the tensioner, SI units.
+
+    ``axial_stiffness_n`` is EA in N. Offsets are horizontal distances of the riser top from
+    above the well, in m. Heave, tide and draft change are amplitudes (each applied up and
+    down), in m. ``neutral_position_basis`` is one of :data:`NEUTRAL_POSITION_BASES`.
+    """
+
+    riser_length_m: float
+    top_tension_n: float
+    weight_in_water_n_m: float
+    axial_stiffness_n: float
+    steady_offset_m: float
+    dynamic_offset_m: float
+    heave_amplitude_m: float
+    tide_amplitude_m: float
+    draft_change_m: float
+    up_travel_available_m: float
+    down_travel_available_m: float
+    neutral_position_basis: str
+
+    @classmethod
+    def from_mapping(cls, values: dict) -> "RiserTravelInput":
+        """Build from a mapping; a missing or unknown input is refused by name."""
+        if not isinstance(values, dict):
+            raise ValueError("riser_travel inputs must be a mapping")
+        missing = [name for name in _RISER_TRAVEL_FIELDS if values.get(name) is None]
+        if missing:
+            raise ValueError(f"riser_travel: missing input {', '.join(missing)}")
+        unknown = sorted(map(str, set(values) - set(_RISER_TRAVEL_FIELDS)))
+        if unknown:
+            raise ValueError(f"riser_travel: unknown input {', '.join(unknown)}")
+        return cls(**{name: values[name] for name in _RISER_TRAVEL_FIELDS})
+
+
+@dataclass(frozen=True)
+class RiserTravelResult:
+    """Travel components, totals and margins in m, with the verdict in words."""
+
+    set_down_steady_m: float
+    set_down_total_m: float
+    stretch_m: float
+    stretch_in_up_travel_m: float
+    bottom_tension_n: float
+    up_parts_m: dict
+    down_parts_m: dict
+    up_travel_m: float
+    down_travel_m: float
+    up_margin_m: float
+    down_margin_m: float
+    verdict: str
+    method: dict
+
+
+def _set_down(length: float, offset: float) -> float:
+    """Vertical drop of the top of a straight riser of fixed length under offset."""
+    # Factor L²-X² near full offset and scale before multiplying to avoid overflow.
+    ratio = offset / length
+    height_ratio = math.sqrt((length - offset) / length * (1 + ratio))
+    return offset * ratio / (1 + height_ratio)
+
+
+def _travel_text(distance: float) -> str:
+    """Keep the direction of a sub-millimetre margin visible in the verdict."""
+    return f"{distance:.3g}" if 0 < distance < 0.0005 else f"{distance:.3f}"
+
+
+def riser_travel(data: RiserTravelInput) -> RiserTravelResult:
+    """Set-down, stretch, up and down travel and the margin to each stop.
+
+    ``down_travel = set_down(X_steady + X_dynamic) + heave + tide + draft``, with
+    ``set_down(X) = L - sqrt(L^2 - X^2)``;
+    ``up_travel = heave + tide + draft (+ stretch when the neutral position is untensioned)``;
+    margin = available - demand, and a negative margin is a FAIL, stated in words.
+    """
+    length = _check(data.riser_length_m, "riser_length_m", positive=True)
+    tension = _check(data.top_tension_n, "top_tension_n", positive=True)
+    weight = _check(data.weight_in_water_n_m, "weight_in_water_n_m")
+    stiffness = _check(data.axial_stiffness_n, "axial_stiffness_n", positive=True)
+    steady = _check(data.steady_offset_m, "steady_offset_m")
+    dynamic = _check(data.dynamic_offset_m, "dynamic_offset_m")
+    heave = _check(data.heave_amplitude_m, "heave_amplitude_m")
+    tide = _check(data.tide_amplitude_m, "tide_amplitude_m")
+    draft = _check(data.draft_change_m, "draft_change_m")
+    up_available = _check(data.up_travel_available_m, "up_travel_available_m")
+    down_available = _check(data.down_travel_available_m, "down_travel_available_m")
+    basis = data.neutral_position_basis
+    if basis not in NEUTRAL_POSITION_BASES:
+        raise ValueError(f"neutral_position_basis must be one of {NEUTRAL_POSITION_BASES}")
+    bottom = tension - weight * length
+    if bottom <= 0:
+        raise ValueError(
+            f"top_tension_n {tension:g} N does not carry the riser's weight in water "
+            f"({weight * length:g} N over {length:g} m); the bottom tension would be {bottom:g} N"
+        )
+    if steady + dynamic >= length:
+        raise ValueError("steady_offset_m + dynamic_offset_m must be less than riser_length_m")
+    set_down_steady = _set_down(length, steady)
+    set_down_total = _set_down(length, steady + dynamic)
+    mean_tension = tension - weight * length / 2
+    stretch = _check(mean_tension / stiffness * length, "stretch_m")
+    stretch_up = stretch if basis == "untensioned" else 0.0
+    down_parts = {"set_down_m": set_down_total, "heave_m": heave, "tide_m": tide, "draft_change_m": draft}
+    up_parts = {"heave_m": heave, "tide_m": tide, "draft_change_m": draft, "stretch_m": stretch_up}
+    up = _check(sum(up_parts.values()), "up_travel_m")
+    down = _check(sum(down_parts.values()), "down_travel_m")
+    up_margin = up_available - up
+    down_margin = down_available - down
+    failures = []
+    if up_margin < 0:
+        failures.append(f"travel past the up stop by {_travel_text(-up_margin)} m")
+    if down_margin < 0:
+        failures.append(f"travel past the down stop by {_travel_text(-down_margin)} m")
+    verdict = "FAIL: " + "; ".join(failures) if failures else (
+        f"PASS: margin {_travel_text(up_margin)} m to the up stop and {_travel_text(down_margin)} m to the down stop"
+    )
+    return RiserTravelResult(
+        set_down_steady, set_down_total, stretch, stretch_up, bottom, up_parts, down_parts,
+        up, down, up_margin, down_margin, verdict, dict(RISER_TRAVEL_METHOD),
     )

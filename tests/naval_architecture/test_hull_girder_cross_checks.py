@@ -117,7 +117,10 @@ def test_still_water_case(section, condition, sign, limit, status):
         x_m=(0, 60, 120), positive=(5000, 15000, 5000), negative=(5000, 10000, 5000)
     )
     (mid,) = screening.utilization_at_frames(
-        case, [("midship", 60.0)], allowable_bm=permissible
+        case,
+        [("midship", 60.0)],
+        allowable_sf=screening.AllowableCurve((0, 120), (1000, 1000), (1000, 1000)),
+        allowable_bm=permissible,
     )
     assert mid.bending_allowable_t_m == limit
     assert mid.bending_utilization == pytest.approx(12000 / limit)

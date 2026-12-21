@@ -24,7 +24,7 @@ The CLI Testing Framework Phase 2 is complete with **165 comprehensive integrati
 
 #### Task 1.1: Fix structural_analysis CLI Tests (6 failures)
 
-**Files:** `tests/cli/test_structural_analysis_cli.py`
+**Files:** `tests/specialized/cli/test_structural_analysis_cli.py`
 
 **Failing Tests:**
 1. `test_full_stress_analysis_workflow` - Integration scenario
@@ -39,7 +39,7 @@ The CLI Testing Framework Phase 2 is complete with **165 comprehensive integrati
 **Action Steps:**
 ```bash
 # 1. Run tests to see exact failure messages
-pytest tests/cli/test_structural_analysis_cli.py::TestBucklingPlateCommand -v
+pytest tests/specialized/cli/test_structural_analysis_cli.py::TestBucklingPlateCommand -v
 
 # 2. Update mock responses to match current BucklingAnalyzer API
 # 3. Verify JSON output structure matches actual implementation
@@ -61,7 +61,7 @@ mock_result.safety_factor = 1.85
 
 #### Task 1.2: Fix diffraction CLI Tests (6 failures)
 
-**Files:** `tests/cli/test_diffraction_cli.py`
+**Files:** `tests/specialized/cli/test_diffraction_cli.py`
 
 **Failing Tests:**
 1. `test_convert_aqwa_with_formats` - Directory handling
@@ -74,7 +74,7 @@ mock_result.safety_factor = 1.85
 **Action Steps:**
 ```bash
 # 1. Run tests to see exact failures
-pytest tests/cli/test_diffraction_cli.py::TestConvertAQWACommand -v
+pytest tests/specialized/cli/test_diffraction_cli.py::TestConvertAQWACommand -v
 
 # 2. Fix directory path handling (likely temp_output_dir usage)
 # 3. Update converter mock responses
@@ -97,7 +97,7 @@ def test_basic_aqwa_conversion(self, cli_runner, temp_output_dir):
 
 #### Task 1.3: Fix mooring_analysis CLI Tests (6 failures)
 
-**Files:** `tests/cli/test_mooring_analysis_cli.py`
+**Files:** `tests/specialized/cli/test_mooring_analysis_cli.py`
 
 **Failing Tests:**
 1. `test_design_with_different_system_types` - Mock response
@@ -111,7 +111,7 @@ def test_basic_aqwa_conversion(self, cli_runner, temp_output_dir):
 ```bash
 # 1. Check current MooringDesigner API
 # 2. Update mock responses to match
-pytest tests/cli/test_mooring_analysis_cli.py::TestDesignCommand -v
+pytest tests/specialized/cli/test_mooring_analysis_cli.py::TestDesignCommand -v
 ```
 
 **Expected Fix:**
@@ -128,14 +128,14 @@ mock_result.safety_factor = 1.95
 
 #### Task 1.4: Fix signal_analysis CLI Test (1 failure)
 
-**Files:** `tests/cli/test_signal_analysis_cli.py`
+**Files:** `tests/specialized/cli/test_signal_analysis_cli.py`
 
 **Failing Test:**
 1. `test_lowpass_filter` - Filter output validation
 
 **Action Steps:**
 ```bash
-pytest tests/cli/test_signal_analysis_cli.py::TestFilterCommand::test_lowpass_filter -v
+pytest tests/specialized/cli/test_signal_analysis_cli.py::TestFilterCommand::test_lowpass_filter -v
 ```
 
 ---
@@ -570,9 +570,9 @@ Cross-platform:        ✅ Windows, Linux, macOS
 ## 🔗 Related Documents
 
 - [CLI Testing Framework Complete](CLI_TESTING_FRAMEWORK_COMPLETE.md) - Full documentation
-- [CLI Testing Best Practices](CLI_TESTING_BEST_PRACTICES.md) - Guidelines (to be created)
-- [Troubleshooting Guide](CLI_TESTING_TROUBLESHOOTING.md) - Common issues (to be created)
-- [Mock Strategy Guide](MOCK_STRATEGY_GUIDE.md) - Mocking patterns (to be created)
+- CLI Testing Best Practices - Guidelines (to be created)
+- Troubleshooting Guide - Common issues (to be created)
+- Mock Strategy Guide - Mocking patterns (to be created)
 
 ---
 

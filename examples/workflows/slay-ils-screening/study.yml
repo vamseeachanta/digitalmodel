@@ -1,0 +1,22 @@
+basename: pipelay
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+
+# Regenerates the raw study behind the surrogate and refits it. About 5,000
+# cases at a few seconds each: set workers to the cores you can spare.
+pipelay:
+  method: S-Lay-ILS
+  mode: study
+  study:
+    directory: results/study       # raw tables; keep them out of version control
+    train: {count: 4000, seed: 20261218}
+    held_out: {count: 1000, seed: 5878}
+    workers: 8
+    fit: true
+  outputs:
+    directory: results
+    summary_json: slay_ils_study_summary.json

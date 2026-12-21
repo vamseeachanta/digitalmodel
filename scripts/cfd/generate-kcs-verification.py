@@ -253,9 +253,35 @@ code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.88em;
 """
 
 
-def verdict_cell(passed: bool) -> str:
-    return ('<span class="pass">PASS</span>' if passed
+def verdict_cell(passed: bool | None) -> str:
+    """PASS only for an explicit True; an absent verdict is not a FAIL either (#5438)."""
+    if passed is None:
+        return '<span class="fail">NOT EVALUATED</span>'
+    return ('<span class="pass">PASS</span>' if passed is True
             else '<span class="fail">FAIL</span>')
+
+
+def _missing(value) -> bool:
+    return value is None or value != value
+
+
+def number_cell(value, spec: str) -> str:
+    """A missing number reads 'not evaluated', never 'nan', 'None' or a crash."""
+    return "not evaluated" if _missing(value) else format(value, spec)
+
+
+def percent_beside_verdict(value, spec: str, failed: bool, crosses) -> str:
+    """Percentage beside a verdict: a failed check gains digits until the shown
+    value visibly crosses its limit, so +3.004 % never reads +3.00 % beside a FAIL."""
+    if _missing(value):
+        return "not evaluated"
+    sign = "+" if spec.startswith("+") else ""
+    places = int(spec.lstrip("+").lstrip(".").rstrip("%"))
+    for extra in range(4):
+        text = format(value, f"{sign}.{places + extra}%")
+        if not failed or crosses(float(text.rstrip("%")) / 100):
+            break
+    return text
 
 
 def build_html(m: dict) -> str:
@@ -269,26 +295,31 @@ def build_html(m: dict) -> str:
         c = crit[name]
         if name == "V2a":
             tol = f"{c['tolerance_low']:+.0%} / {c['tolerance_high']:+.0%}"
+            crosses = lambda e, c=c: e < c["tolerance_low"] or e > c["tolerance_high"]  # noqa: E731
         else:
             tol = f"±{c['tolerance']:.1%}"
+            crosses = lambda e, c=c: abs(e) > c["tolerance"]  # noqa: E731
+        passed = c.get("passed")
+        error = percent_beside_verdict(c.get("relative_error"), "+.2%",
+                                       passed is False, crosses)
         rows.append(
             f"<tr><td><b>{name}</b></td><td>{c['quantity']}</td>"
-            f"<td class='num'>{c['computed']:.5e}</td>"
-            f"<td class='num'>{c['reference']:.5e}</td>"
-            f"<td class='num'>{c['relative_error']:+.2%}</td>"
+            f"<td class='num'>{number_cell(c.get('computed'), '.5e')}</td>"
+            f"<td class='num'>{number_cell(c.get('reference'), '.5e')}</td>"
+            f"<td class='num'>{error}</td>"
             f"<td class='num'>{tol}</td>"
-            f"<td>{verdict_cell(c['passed'])}</td></tr>"
+            f"<td>{verdict_cell(passed)}</td></tr>"
         )
     if "V3" in crit:
         c = crit["V3"]
         extra = " (escalated)" if c.get("escalated") else ""
         rows.append(
             f"<tr><td><b>V3</b></td><td>two-level Ct</td>"
-            f"<td class='num'>{c['ct_fine']:.5e}</td>"
-            f"<td class='num'>{c['ct_coarse']:.5e}</td>"
-            f"<td class='num'>{c['epsilon']:.2%}</td>"
+            f"<td class='num'>{number_cell(c.get('ct_fine'), '.5e')}</td>"
+            f"<td class='num'>{number_cell(c.get('ct_coarse'), '.5e')}</td>"
+            f"<td class='num'>{percent_beside_verdict(c.get('epsilon'), '.2%', c.get('passed') is False, lambda e, c=c: e > c['threshold'])}</td>"
             f"<td class='num'>≤{c['threshold']:.1%}</td>"
-            f"<td>{verdict_cell(c['passed'])}{extra}</td></tr>"
+            f"<td>{verdict_cell(c.get('passed'))}{extra}</td></tr>"
         )
 
     dev_rows = "".join(
@@ -301,12 +332,12 @@ def build_html(m: dict) -> str:
         d = d or {"available": False, "reason": "level not run"}
         if not d.get("available"):
             return (f"<tr><td>{label}</td><td class='num'>not collected</td>"
-                    f"<td class='num'>—</td><td class='num'>—</td>"
+                    f"<td class='num'>not collected</td><td class='num'>not collected</td>"
                     f"<td>{html.escape(str(d.get('reason', 'unavailable')))}</td></tr>")
         h = d.get("hull")
         if not h:
             return (f"<tr><td>{label}</td><td class='num'>no hull patch</td>"
-                    f"<td class='num'>—</td><td class='num'>—</td>"
+                    f"<td class='num'>no hull patch</td><td class='num'>no hull patch</td>"
                     f"<td>{html.escape(str(d.get('reason', '')))}</td></tr>")
         return (f"<tr><td>{label}</td>"
                 f"<td class='num'>{h['min']:.3f}</td>"
@@ -321,10 +352,16 @@ def build_html(m: dict) -> str:
                   + _yplus_row("companion", wr.get("companion")))
 
     mq = m.get("mesh_quality", {}).get("production") or {}
+    # checkMesh verdict as recorded: a failed mesh reads FAIL, an absent log not evaluated (#5438).
+    if mq.get("passed") is True:
+        mesh_verdict = "PASS"
+    elif mq.get("available") is False or "passed" not in mq:
+        mesh_verdict = "not evaluated"
+    else:
+        mesh_verdict = f"FAIL ({mq.get('failed_checks', 'unknown')} failed checks)"
     mesh_line = (
-        f"{meas.get('mesh_cells'):,} cells; checkMesh "
-        f"{'PASS' if mq.get('passed') else 'see manifest'}"
-        if meas.get("mesh_cells") else "n/a"
+        f"{meas.get('mesh_cells'):,} cells; checkMesh {mesh_verdict}"
+        if meas.get("mesh_cells") else f"cell count not available; checkMesh {mesh_verdict}"
     )
 
     return f"""<title>KCS calm-water resistance — verification (#1173)</title>

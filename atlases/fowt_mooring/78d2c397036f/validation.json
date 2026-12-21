@@ -1,0 +1,102 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.0731150683780593,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 7,
+  "worst_samples": [
+    {
+      "point": {
+        "watch_circle_radius": 17.5,
+        "mbr_limit_m": 5.0
+      },
+      "predicted": 1.1813243817459922,
+      "actual": 1.1008366358432409,
+      "rel_error": 0.0731150683780593,
+      "in_range": true
+    },
+    {
+      "point": {
+        "watch_circle_radius": 23.75,
+        "mbr_limit_m": 5.0
+      },
+      "predicted": 3.144633306017429,
+      "actual": 2.956830277942046,
+      "rel_error": 0.06351498409509455,
+      "in_range": true
+    },
+    {
+      "point": {
+        "watch_circle_radius": 12.5,
+        "mbr_limit_m": 5.0
+      },
+      "predicted": 0.6750175125925935,
+      "actual": 0.6489292667099286,
+      "rel_error": 0.04020198690518661,
+      "in_range": true
+    },
+    {
+      "point": {
+        "watch_circle_radius": 21.25,
+        "mbr_limit_m": 5.0
+      },
+      "predicted": 1.9167096754178896,
+      "actual": 1.853911753800519,
+      "rel_error": 0.03387319892040972,
+      "in_range": true
+    },
+    {
+      "point": {
+        "watch_circle_radius": 7.5,
+        "mbr_limit_m": 5.0
+      },
+      "predicted": 0.4334724996983267,
+      "actual": 0.42215467747382646,
+      "rel_error": 0.02680965728539614,
+      "in_range": true
+    },
+    {
+      "point": {
+        "watch_circle_radius": 20.0,
+        "mbr_limit_m": 4.5
+      },
+      "predicted": 1.3782542113323122,
+      "actual": 1.3782542113323124,
+      "rel_error": 1.6110569668449493e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "watch_circle_radius": 20.0,
+        "mbr_limit_m": 5.5
+      },
+      "predicted": 1.6845329249617151,
+      "actual": 1.6845329249617151,
+      "rel_error": 0.0,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "watch_circle_radius": [
+        0.02680965728539614,
+        0.04020198690518661,
+        0.0731150683780593,
+        0.03387319892040972,
+        0.06351498409509455
+      ],
+      "mbr_limit_m": [
+        1.6110569668449493e-16,
+        0.0
+      ]
+    }
+  },
+  "densification_log": [
+    {
+      "round": 1,
+      "axis": "watch_circle_radius",
+      "added_knot": 22.5,
+      "max_rel_error_before": 0.1986473911355029
+    }
+  ]
+}

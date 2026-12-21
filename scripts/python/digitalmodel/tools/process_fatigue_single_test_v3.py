@@ -17,7 +17,7 @@ sys.path.insert(
     0, os.path.join(os.path.dirname(os.path.abspath(__file__)), *[os.pardir] * 4, "src")
 )
 
-from digitalmodel.modules.signal_analysis.orcaflex import TimeSeriesAnalyzer
+from digitalmodel.signal_processing.signal_analysis.orcaflex import TimeSeriesAnalyzer
 
 # Setup logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(message)s')

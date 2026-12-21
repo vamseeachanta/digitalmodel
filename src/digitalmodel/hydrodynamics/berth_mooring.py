@@ -30,6 +30,7 @@ from typing import Callable
 import yaml
 
 from digitalmodel.hydrodynamics.wang_passing_ship import WangVessel, wang_passing_forces
+from digitalmodel.common.limits import within_limit
 
 
 SOURCE_URLS = {
@@ -447,7 +448,7 @@ def evaluate_results(spec: dict, stored: dict | None) -> list[dict]:
                 "NOT_EVALUATED"
                 if peak is None or allowable is None
                 else "PASS"
-                if peak <= allowable
+                if within_limit(peak, allowable)
                 else "FAIL"
             )
             records.append(

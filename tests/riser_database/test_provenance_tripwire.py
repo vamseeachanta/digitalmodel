@@ -157,6 +157,17 @@ _STOPWORDS = {
     "detailed",
     "general",
     "running",
+    # -- folder labels and generic words in the registry's source paths; each one
+    # also occurs in public prose or code ("the phase angle", "csr_matrix", "two
+    # others", "all five folders", "deep_water" after normalization). The names
+    # beside them on the same path stay enforced:
+    # test_ordinary_words_are_not_names_but_the_name_beside_them_is.
+    "deepwater",
+    "folder",
+    "folders",
+    "matrix",
+    "others",
+    "phase",
 }
 
 #: Round band-edge numerals used by the public ``water_depth_band`` scheme.
@@ -299,6 +310,30 @@ def test_no_provenance_tokens_in_public_artifacts():
         "provenance tokens leaked into public artifacts (tokens not echoed): "
         f"{violations}"
     )
+
+
+def test_ordinary_words_are_not_names_but_the_name_beside_them_is(
+    tmp_path, monkeypatch
+):
+    """Generic path words are dropped; an invented name on the same path is kept.
+
+    The registry here is synthetic, so this also runs without the knowledge base."""
+    slug = "zzinventedfield-deepwater-phase-2-riser-study"
+    registry = tmp_path / REGISTRY_REL
+    registry.parent.mkdir(parents=True)
+    registry.write_text(f"[source](../sources/{slug}.md)\n")
+    page = registry.parents[1] / "sources" / f"{slug}.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        "---\nsources:\n  - ace-share:Folders/Matrix Buoyancy Folder/OTHERS/"
+        "Zzinventedrig Phase 2/98761-CAL.xls\n---\nbody\n"
+    )
+    monkeypatch.setattr(f"{__name__}._wiki_base", lambda: tmp_path)
+    names, numbers = _provenance_tokens()
+    assert names == {"zzinventedfield", "zzinventedrig"}
+    assert numbers == {"98761"}
+    # The kept name is still found when separators split it.
+    assert "zzinventedfield" in _normalize("the Zz-Invented_Field job in deep_water")
 
 
 def test_new_analytical_code_is_gated():

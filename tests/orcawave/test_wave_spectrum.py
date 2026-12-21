@@ -252,3 +252,83 @@ class TestGenerateSpectrum:
         params = SpectrumParameters(spectrum_type="INVALID", hs=1.0, tp=5.0)
         with pytest.raises(ValueError, match="Unknown spectrum type"):
             generate_spectrum(params)
+
+
+class TestJonswapWorkedCase5055:
+    """Worked case and input contract for the MCP candidate in #5055.
+
+    Spectrum: DNV-RP-C205 Sec. 3.5.5 JONSWAP with the analytic normaliser
+    A_gamma = 1 - 0.287 ln(gamma) and sigma 0.07 / 0.09 (as implemented in
+    ``jonswap``). Moments are trapezoidal on the stated grid. The m1..m4 and
+    period values are regression pins at main, checked against the moment
+    definitions Tz = 2 pi sqrt(m0/m2) and T01 = 2 pi m0/m1; only m0 and Hm0
+    are quoted in the issue.
+    """
+
+    OMEGA = np.linspace(0.05, 4.0, 4000)
+
+    def _moments(self):
+        s = jonswap(self.OMEGA, hs=4.0, tp=10.0, gamma=3.3)
+        return compute_spectral_moments(self.OMEGA, s)
+
+    def test_worked_case_m0_and_hm0(self):
+        m = self._moments()
+        hm0 = 4.0 * math.sqrt(m.m0)
+        assert m.m0 == pytest.approx(1.0019, abs=5e-5)
+        assert hm0 == pytest.approx(4.004, abs=5e-4)
+        # Issue criterion: Hm0 within 0.1 % of the input Hs.
+        assert abs(hm0 - 4.0) / 4.0 < 1e-3
+
+    def test_worked_case_higher_moments_and_periods(self):
+        m = self._moments()
+        assert m.m1 == pytest.approx(0.75224, rel=1e-4)
+        assert m.m2 == pytest.approx(0.63881, rel=1e-4)
+        assert m.m4 == pytest.approx(0.90406, rel=1e-4)
+        periods = spectral_periods(m)
+        assert periods["Tz"] == pytest.approx(2 * math.pi * math.sqrt(m.m0 / m.m2))
+        assert periods["T01"] == pytest.approx(2 * math.pi * m.m0 / m.m1)
+        assert periods["Tz"] == pytest.approx(7.8688, abs=5e-4)
+        assert periods["T01"] == pytest.approx(8.3687, abs=5e-4)
+
+    @pytest.mark.parametrize(
+        ("kwargs", "name"),
+        [
+            ({"hs": 0.0}, "hs"),
+            ({"hs": -1.0}, "hs"),
+            ({"hs": float("nan")}, "hs"),
+            ({"hs": float("inf")}, "hs"),
+            ({"tp": 0.0}, "tp"),
+            ({"tp": -10.0}, "tp"),
+            ({"tp": float("nan")}, "tp"),
+            ({"gamma": 0.0}, "gamma"),
+            ({"gamma": float("nan")}, "gamma"),
+            ({"gamma": 40.0}, "gamma"),
+        ],
+    )
+    def test_out_of_range_scalar_names_input(self, kwargs, name):
+        args = {"hs": 4.0, "tp": 10.0, "gamma": 3.3, **kwargs}
+        with pytest.raises(ValueError, match=name):
+            jonswap(self.OMEGA, **args)
+
+    @pytest.mark.parametrize(
+        "omega",
+        [
+            np.array([-0.1, 0.5, 1.0]),
+            np.array([0.5, np.nan, 1.0]),
+            np.array([0.5, np.inf]),
+        ],
+    )
+    def test_out_of_range_frequency_names_omega(self, omega):
+        with pytest.raises(ValueError, match="omega"):
+            jonswap(omega, hs=4.0, tp=10.0)
+
+    def test_zero_frequency_still_returns_zero_density(self):
+        s = jonswap(np.array([0.0, 0.6]), hs=4.0, tp=10.0)
+        assert s[0] == 0.0 and s[1] > 0.0
+
+    def test_signature_is_stable(self):
+        import inspect
+
+        params = list(inspect.signature(jonswap).parameters.values())
+        assert [p.name for p in params] == ["omega", "hs", "tp", "gamma"]
+        assert params[3].default == 3.3

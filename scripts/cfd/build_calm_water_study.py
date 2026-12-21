@@ -356,7 +356,9 @@ def report_table(headers: list[str], rows: list[list[str]], caption: str, identi
 
 def report_number(value: float | None, *, percent: bool = False) -> str:
     """Apply four-significant-figure precision without inventing missing data."""
-    return "not established" if value is None else format(value, ".1f" if percent else ".4g")
+    if value is None or not math.isfinite(value):  # NaN/inf is absent evidence, not "nan" (#5438)
+        return "not established"
+    return format(value, ".1f" if percent else ".4g")
 
 
 def model_schematic(basis: dict) -> str:

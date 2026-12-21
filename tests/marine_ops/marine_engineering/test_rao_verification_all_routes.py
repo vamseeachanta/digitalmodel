@@ -49,9 +49,8 @@ class RAOVerification:
 
         # Primary test file (ship RAOs)
         ship_rao_files = [
-            repo_root / 'specs' / 'modules' / 'aqwa' / 'ship-analysis' / 'go-by-ship-raos' / '001_SHIP_RAOS_REV3.LIS',
-            repo_root / 'docs' / 'modules' / 'aqwa' / 'examples' / '03_dat' / '001_ship_raos' / '001_SHIP_RAOS.LIS',
-            repo_root / 'docs' / 'modules' / 'orcawave' / 'L01_aqwa_benchmark' / '001_SHIP_RAOS_REV2.LIS'
+            repo_root / 'docs' / 'domains' / 'aqwa' / 'examples' / '03_dat' / '001_ship_raos' / '001_SHIP_RAOS.LIS',
+            repo_root / 'docs' / 'domains' / 'orcawave' / 'L01_aqwa_benchmark' / '001_SHIP_RAOS_REV2.LIS'
         ]
 
         for f in ship_rao_files:

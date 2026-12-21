@@ -13,24 +13,28 @@ Case SYNTHETIC-DENT: OD 24 in, WT 0.500 in, dent depth 1.2 in, axial length
 gouge/metal loss are explicitly false. The inputs are synthetic, not transcribed
 from a licensed example or measured asset.
 
+Revised 2026-12-19 (#5058). The combined strain before that date used
+sqrt(x² − xy + y²), the form for stresses, and gave 0.040288 for this case.
+
 The hand recomputation uses eps1 = 0.25 × (1/12 + 8 × 1.2/10²),
 eps2 = 0.25 × 8 × 1.2/12², eps3 = 0.5 × (1.2/12)²;
-eps_inside = sqrt(eps1² − eps1(eps2+eps3) + (eps2+eps3)²), and
-eps_outside = sqrt(eps1² + eps1(eps3−eps2) + (eps3−eps2)²).
-The greater value governs. Source of the anchor relations:
-`dent_assessment.py` methodology and `test_dent_assessment.py` derivation anchor;
-this record does not establish independent primary-source qualification.
+eps = (2/√3) × sqrt(x² + xy + y²), with x = eps1, y = eps2+eps3 inside and
+x = −eps1, y = eps3−eps2 outside. The greater value governs. Sources that print
+the ASME B31.8-2018 Appendix R relations: PRCI PR-214-203806-R01, Eq. (4.1) to
+(4.4) (PHMSA research report), and Yu et al., Latin American Journal of Solids
+and Structures 22(9), 2025, e8183, Eq. (19) to (22). The ASME text itself was not
+checked.
 
 | Case / quantity | Hand recomputation | Workflow value | Absolute difference | Criterion |
 |---|---:|---:|---:|---|
-| SYNTHETIC-DENT, maximum strain (1) | 0.04028750840314319 | 0.04028750840314319 | < 1e-12 | Absolute tolerance 1e-9 |
+| SYNTHETIC-DENT, maximum strain (1) | 0.06783176356360013 | 0.06783176356360013 | < 1e-12 | Absolute tolerance 1e-9 |
 | Dent depth / OD (1) | 0.050000 | 0.050000 | < 1e-12 | Below existing 0.07 plain-dent depth screen |
 
 Table 1. Regenerated synthetic formula checks, not published worked examples.
 
-The calculated strain is below the existing 0.06 strain criterion. Both depth
-and strain screens pass under the explicitly entered plain-dent conditions;
-the shared screening verdict is ACCEPT. This disposition does not establish
+The calculated strain exceeds the 0.06 strain criterion. The depth screen passes,
+the strain screen does not, and the shared screening verdict is ESCALATE (it was
+ACCEPT before the revision). This disposition does not establish
 fatigue life, pressure-cycle suitability or a pressure rating.
 
 ## Published cases and applicability

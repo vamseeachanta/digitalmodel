@@ -1,0 +1,1 @@
+- `drilling_riser.operability_atlas.content_fingerprint` hashes its text inputs with line endings normalized to LF, so LF and CRLF checkouts produce the same fingerprint; the operability atlas is rebuilt as `f73ddf45c883` with byte-identical grid and validation (#2761).

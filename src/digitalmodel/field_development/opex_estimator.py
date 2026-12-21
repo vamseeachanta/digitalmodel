@@ -5,7 +5,8 @@ digitalmodel.field_development.opex_estimator
 =============================================
 
 Estimates annual operating expenditure (OPEX) for offshore host facilities
-using screening assumptions, not sourced benchmarks; no escalation is applied.
+using screening assumptions, not sourced benchmarks. Amounts are on a 2024
+basis and are escalated only when ``money_year`` is given (see ``_money_year``).
 
 GoM OPEX Benchmarks (2024 basis):
 - Deepwater GoM OPEX/bbl: $15-50/bbl depending on host type and field age
@@ -29,7 +30,9 @@ Usage
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
+from ._money_year import restatement
 from .concept_selection import HostType
 
 
@@ -124,6 +127,8 @@ def estimate_opex(
     host_type: HostType,
     production_capacity_bopd: float,
     field_age_years: int,
+    *,
+    money_year: Optional[int] = None,
 ) -> OPEXEstimate:
     """Estimate annual OPEX using unsourced screening assumptions (2024 basis).
 
@@ -136,6 +141,10 @@ def estimate_opex(
     field_age_years : int
         Age of the field/facility in years (must be >= 0).
         Year 0 = greenfield startup.
+    money_year : int, optional
+        Keyword only. Restate the 2024-basis amounts to this money year with
+        the worldenergydata public cost index when it is importable; otherwise
+        the 2024 amounts are returned and ``basis`` says they are not escalated.
 
     Returns
     -------
@@ -145,7 +154,10 @@ def estimate_opex(
     Raises
     ------
     ValueError
-        If production_capacity_bopd <= 0 or field_age_years < 0.
+        If production_capacity_bopd <= 0 or field_age_years < 0,
+        or money_year is not an integer or not covered by the held index.
+    FileNotFoundError
+        If worldenergydata is importable but its index file is absent.
 
     Examples
     --------
@@ -165,23 +177,26 @@ def estimate_opex(
             "Use 0 for a new greenfield development."
         )
 
+    money = restatement(money_year)
+
     # --- Estimation ---
     ref_low, ref_base, ref_high = _BASE_OPEX_MM_YR[host_type]
     cap_factor = _capacity_opex_scale(production_capacity_bopd)
     age_fac    = _age_factor(field_age_years)
 
-    low  = round(ref_low  * cap_factor * age_fac, 2)
-    base = round(ref_base * cap_factor * age_fac, 2)
-    high = round(ref_high * cap_factor * age_fac, 2)
+    low  = round(ref_low  * cap_factor * age_fac * money.factor, 2)
+    base = round(ref_base * cap_factor * age_fac * money.factor, 2)
+    high = round(ref_high * cap_factor * age_fac * money.factor, 2)
 
     per_bbl = round(_opex_per_bbl(base, production_capacity_bopd), 2)
 
     basis = (
-        "screening assumption, not sourced; 2024 basis, not escalated; "
+        "screening assumption, not sourced; " + money.clause +
         f"GoM {host_type.value} OPEX; "
         f"ref 100k bopd, age {_AGING_REFERENCE_AGE} yr; "
         f"capacity_factor={cap_factor:.3f}, age_factor={age_fac:.3f}. "
         "GoM deepwater OPEX: assumed $15-50/bbl, not a sourced range."
+        + money.index_note
     )
 
     return OPEXEstimate(

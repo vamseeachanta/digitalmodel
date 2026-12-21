@@ -13,7 +13,7 @@ cd /path/to/digitalmodel
 uv pip install -r examples/requirements.txt
 
 # Launch Jupyter
-jupyter notebook examples/tutorials/
+jupyter notebook examples/domains/tutorials/
 ```
 
 ### Option 2: Standard pip
@@ -22,7 +22,7 @@ jupyter notebook examples/tutorials/
 pip install -r examples/requirements.txt
 
 # Launch Jupyter
-jupyter notebook examples/tutorials/
+jupyter notebook examples/domains/tutorials/
 ```
 
 ### Option 3: Google Colab (No Installation)
@@ -35,7 +35,7 @@ Upload notebooks to Google Colab and add this at the top:
 
 1. **Open Tutorial 1**
    ```bash
-   jupyter notebook examples/tutorials/01_getting_started.ipynb
+   jupyter notebook examples/domains/tutorials/01_getting_started.ipynb
    ```
 
 2. **Run All Cells**
@@ -216,7 +216,7 @@ After completing tutorials:
 
 **Open your first tutorial now:**
 ```bash
-jupyter notebook examples/tutorials/01_getting_started.ipynb
+jupyter notebook examples/domains/tutorials/01_getting_started.ipynb
 ```
 
 **Time to complete:** 15 minutes

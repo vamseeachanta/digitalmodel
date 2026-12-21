@@ -26,6 +26,7 @@ from digitalmodel.geotechnical.pile_capacity import (
     alpha_method_capacity,
     alpha_method_capacity_multilayer,
 )
+from digitalmodel.common.limits import within_limit
 
 
 def _resolve_dir(cfg: dict[str, Any], value: str | Path) -> Path:
@@ -67,6 +68,8 @@ class GeotechnicalWorkflow:
         pile = params["pile"]
         design = params.get("design", {})
         nc = float(pile.get("Nc", 9.0))
+        # one of the two is required; the capacity function refuses neither or both
+        tip = {key: pile.get(key) for key in ("wall_thickness_m", "tip_condition")}
 
         layers = params.get("soil_layers")
         if layers:
@@ -75,7 +78,7 @@ class GeotechnicalWorkflow:
                 for layer in layers
             ]
             result = alpha_method_capacity_multilayer(
-                D=float(pile["diameter_m"]), layers=tuple_layers, Nc=nc
+                D=float(pile["diameter_m"]), layers=tuple_layers, Nc=nc, **tip
             )
         else:
             soil = params["soil"]
@@ -85,6 +88,7 @@ class GeotechnicalWorkflow:
                 Su=float(soil["Su_kpa"]),
                 sigma_v=float(soil["sigma_v_kpa"]),
                 Nc=nc,
+                **tip,
             )
 
         fos = float(design.get("factor_of_safety", 2.0))
@@ -103,7 +107,7 @@ class GeotechnicalWorkflow:
             applied = float(applied_load_kn)
             summary["design"]["applied_load_kn"] = applied
             summary["design"]["utilization"] = applied / allowable_kn
-            summary["design"]["status"] = "PASS" if applied <= allowable_kn else "FAIL"
+            summary["design"]["status"] = "PASS" if within_limit(applied, allowable_kn) else "FAIL"
 
         summary["summary_json"] = str(
             _write_summary(cfg, params.get("outputs", {}), summary)
@@ -141,7 +145,7 @@ class GeotechnicalWorkflow:
             req = float(required)
             summary["design"]["required_holding_kn"] = req
             summary["design"]["utilization"] = req / allowable_kn
-            summary["design"]["status"] = "PASS" if req <= allowable_kn else "FAIL"
+            summary["design"]["status"] = "PASS" if within_limit(req, allowable_kn) else "FAIL"
 
         summary["summary_json"] = str(
             _write_summary(cfg, params.get("outputs", {}), summary)

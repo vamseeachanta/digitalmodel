@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import subprocess
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,17 @@ SPEC = importlib.util.spec_from_file_location(
 )
 checker = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(checker)
+
+
+@pytest.fixture(autouse=True)
+def pinned_ruff():
+    """The checker refuses any other Ruff; text-encoding.yml installs the pin."""
+    try:
+        installed = version("ruff")
+    except PackageNotFoundError:
+        installed = None
+    if installed != checker.RUFF_VERSION and not os.environ.get("CI"):
+        pytest.skip(f"needs ruff {checker.RUFF_VERSION}, found {installed}")
 
 
 def check_source(tmp_path, source, lines=None, filename="example.py"):

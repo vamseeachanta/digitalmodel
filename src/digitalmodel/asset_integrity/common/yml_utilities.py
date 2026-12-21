@@ -33,18 +33,24 @@ def ymlInput(defaultYml, updateYml=None):
         except yaml.composer.ComposerError:
             cfg = yml_read_stream(defaultYml)
 
-    if updateYml != None:
-        #  Update values file
+    if updateYml is not None:
+        # A requested overlay that cannot be applied raises; it used to be
+        # logged and the base values returned as if it had been applied
+        # (#3279 A87). updateYml=None is the only intentionally absent overlay.
         try:
             with open(updateYml, 'r') as ymlfile:
                 cfgUpdateValues = yaml.safe_load(ymlfile)
-    #  Convert to logs
-    # print(cfgUpdateValues)
-            cfg = update_deep(cfg, cfgUpdateValues)
-        except:
-            logger.warning(
-                "Update Input file could not be loaded successfully. Running program default values"
+        except (OSError, yaml.YAMLError) as exc:
+            raise ValueError(
+                f"Requested update overlay {updateYml} could not be loaded: {exc}"
+            ) from exc
+        if not isinstance(cfgUpdateValues, Mapping):
+            raise ValueError(
+                f"Requested update overlay {updateYml} must be a non-empty "
+                f"mapping, got {type(cfgUpdateValues).__name__}"
             )
+        cfg = update_deep(cfg, cfgUpdateValues)
+        logger.info("Applied update overlay %s", updateYml)
 
     return cfg
 

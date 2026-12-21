@@ -1,75 +1,34 @@
 # References
 
-> Standards, specifications, APIs, and reference materials
->
-> Total Files: 1 | Documents: 1 | Subcategories: 5
+> General engineering reference notes
 
 ## Overview
 
-Reference materials including industry standards, API documentation, specifications, and glossaries for quick lookup and compliance verification.
-
-**Key Areas:**
-- **Standards**: API, DNV, ABS, and other industry specifications
-- **APIs**: Software interface documentation
-- **Glossary**: Technical terms and definitions
-- **Specifications**: Technical requirements and guidelines
+Reference notes on field development, manufacturing, process and engineering drawings. Standards inventories sit in `docs/standards/`.
 
 ## Available Content
 
-### Subcategories
+### Folders
 
-#### [Codes](codes/)
-- **Files**: 0 documents
-- **Location**: `references\codes/`
-- **Quick Access**: Browse [all codes content](codes/)
+- [field_development](field_development/)
+- [manufacturing](manufacturing/)
+- [misc](misc/)
+- [process](process/)
 
-#### [Data](data/)
-- **Files**: 0 documents
-- **Location**: `references\data/`
-- **Quick Access**: Browse [all data content](data/)
+### Documents
 
-#### [Manuals](manuals/)
-- **Files**: 0 documents
-- **Location**: `references\manuals/`
-- **Quick Access**: Browse [all manuals content](manuals/)
-
-#### [Papers](papers/)
-- **Files**: 0 documents
-- **Location**: `references\papers/`
-- **Quick Access**: Browse [all papers content](papers/)
-
-#### [Standards](standards/)
-- **Files**: 0 documents
-- **Location**: `references\standards/`
-- **Quick Access**: Browse [all standards content](standards/)
+- [ag_drones.md](ag_drones.md)
+- [emmisions.md](emmisions.md)
+- [engineering_analysis.md](engineering_analysis.md)
+- [engineering_data.md](engineering_data.md)
+- [engineering_drawings software_comparison.md](engineering_drawings%20software_comparison.md)
+- [engineering_drawings.md](engineering_drawings.md)
+- [engineering_general.md](engineering_general.md)
+- [fuels.md](fuels.md)
+- [geotechnical.md](geotechnical.md)
+- [paraview.md](paraview.md)
 
 ## Navigation
 
-### Quick Links
-- [📁 Browse all references content](./)
-- [🏠 Return to documentation home](../README.md)
-- [🔍 Search across categories](../README.md#navigation-guide)
-
-### For AI Assistants
-
-This category contains 1 documented topics in 5 subcategories. All files include structured metadata for content discovery.
-
-**Content Discovery Pattern:**
-```
-references/
-├── codes/
-│   ├── topic-1.md (with YAML frontmatter)
-│   └── topic-2.md (with cross-references)
-└── _index.md (this file)
-```
-
-**Metadata Schema:**
-- `category`: "references"
-- `subcategory`: specific area within references
-- `tags`: searchable keywords
-- `complexity`: difficulty level
-- `related`: cross-references to other topics
-
----
-
-*Last updated: 2025-07-26 | Part of AI-Friendly Documentation System*
+- [Documentation home](../../README.md)
+- [Domain documentation layout](../README.md)

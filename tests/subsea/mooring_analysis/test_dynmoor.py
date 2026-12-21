@@ -640,6 +640,15 @@ class TestTablesAndStatics:
         assert v == pytest.approx(0.0, abs=1e-9)
         assert 0.0 < s < CASE_A_TYPE.segment1.length_ft
 
+    def test_anchor_pull_rejects_tension_beyond_the_table(self):
+        # #4278 item 39: the table has no row above its last horizontal
+        # tension; interp_table and qinter_table already refuse that range.
+        table = build_line_table(CASE_A_TYPE)
+        anchor_pull(table, table.h[-1])  # last row stays admissible
+        for horizontal in (2.0 * table.h[-1], -1.0, math.nan):
+            with pytest.raises(ValueError, match="horizontal tension"):
+                anchor_pull(table, horizontal)
+
     def test_symmetric_pattern_equilibrium(self):
         table = build_line_table(CASE_A_TYPE)
         tables = [table]

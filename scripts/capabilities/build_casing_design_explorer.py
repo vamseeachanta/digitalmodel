@@ -416,6 +416,16 @@ _PAGE = """<!DOCTYPE html>
       return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch];
     });
   }
+  // PRO-122: a design factor that rounds onto its minimum carries the digits that
+  // separate the two (common.limits.display_round); a missing one reads "not evaluated".
+  function fmtDF(v, req, digits){
+    if(v === null || v === undefined || !isFinite(v)) return "not evaluated";
+    var d = digits, s = v.toFixed(d);
+    if(Math.abs(v - req) > 1e-9 * Math.max(Math.abs(v), Math.abs(req))){
+      while(Number(s) === Number(req.toFixed(d)) && d < 12){ d++; s = v.toFixed(d); }
+    }
+    return s;
+  }
   function verdictHtml(ok){
     return ok ? '<span class="pass">PASS</span>' : '<span class="fail">FAIL</span>';
   }
@@ -473,7 +483,7 @@ _PAGE = """<!DOCTYPE html>
         '<td class="num">' + fmt(c.rating) + (m === "tension" ? " lbf" :
           m === "triaxial" ? " psi" : " psi") + "</td>" +
         '<td class="num">' + fmt(c.max_load) + "</td>" +
-        '<td class="num">' + c.min_design_factor.toFixed(3) + "</td>" +
+        '<td class="num">' + fmtDF(c.min_design_factor, c.required_design_factor, 3) + "</td>" +
         '<td class="num">' + fmt(c.governing_depth_ft) + " ft</td>" +
         '<td class="num">' + c.required_design_factor.toFixed(2) + "</td>" +
         "<td>" + verdictHtml(c.passes) + "</td></tr>";
@@ -531,7 +541,7 @@ _PAGE = """<!DOCTYPE html>
       MODES.map(function(m){
         var c = p.checks[m];
         return '<td class="num ' + (c.passes ? "pass" : "fail") + '">' +
-               c.min_design_factor.toFixed(2) + "</td>";
+               fmtDF(c.min_design_factor, c.required_design_factor, 2) + "</td>";
       }).join("") +
       '<td class="num">' + fmt(p.max_frac_surface_pressure_psi) + " psi</td>";
     tr.querySelector("a").addEventListener("click", function(ev){

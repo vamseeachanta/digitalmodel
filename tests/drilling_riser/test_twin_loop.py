@@ -106,7 +106,24 @@ def test_loop_covers_the_track(loop):
         assert "lead_time_s" in p
 
 
-def test_rolling_transition_caution_to_nogo_and_back(loop):
+def test_half_knot_current_alone_exceeds_the_angle_limit(loop):
+    # #4860: with tension falling from 3.0 MN at the top to 0.6 MN at the lower
+    # flex joint (1,600 N/m apparent weight of the generic rsu_a stack-up), a
+    # 0.5 m/s current alone gives a lower flex-joint angle above the 2 deg mean
+    # limit: the watch circle is zero and every step of the committed metocean
+    # track is NO-GO. At constant tension the calm steps were CAUTION.
+    assert [p["go_no_go"] for p in loop] == ["NO-GO"] * len(loop)
+    assert all(p["r_watch_m"] == 0.0 and p["flexjoint_uc"] > 2.0 for p in loop)
+
+
+@pytest.fixture(scope="module")
+def still_water_loop():
+    """The committed track with no current: the rolling transition stays observable (#4860)."""
+    return run_twin_loop([{**m, "current_speed_mps": 0.0} for m in _MET], _TRACK)
+
+
+def test_rolling_transition_caution_to_nogo_and_back(still_water_loop):
+    loop = still_water_loop
     # NOTE: under the twin-C zero-thrust-credit screen (drift_off_config.yml
     # ``thrust_efficiency: 0.0`` — a scalar DPState cannot be shown to OPPOSE the
     # drift, so surviving thrust is reported as a margin, never credited), the

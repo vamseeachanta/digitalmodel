@@ -6,8 +6,8 @@ Oil and water volumes must share the same stated volume conditions. Watercut
 is water divided by total liquid volume: q_water = q_oil * f / (1 - f).
 Times are days, cumulative oil is bbl, and all rates are bbl/day. The curve
 is piecewise linear in cumulative oil; it is neither clamped nor extrapolated.
-No calibration, water-volume integration, recovery or reserves qualification
-is supplied, and no facility or economic limit is inferred.
+Water volumes integrate the water/oil ratio against cumulative oil.
+The caller supplies the curve and any terminal oil rates.
 """
 
 import math
@@ -109,3 +109,38 @@ def water_rates_at_time(
     if not math.isfinite(water_rate) or not math.isfinite(liquid_rate):
         raise ValueError("Water and liquid rates must be finite")
     return WaterProductionRates(cumulative, oil_rate, fraction, water_rate, liquid_rate)
+
+
+def water_volume(
+    start_oil_bbl: float,
+    end_oil_bbl: float,
+    watercut_knots: Sequence[tuple[float, float]],
+) -> float:
+    """Integrate f/(1-f) dN over a cumulative oil interval, in bbl.
+
+    Within each segment f is linear in N. The mean liquid/oil ratio
+    is the change in -log(1-f) divided by the change in f. Use log1p
+    with the larger fraction in the denominator for either slope.
+    """
+    curve = _validated_curve(watercut_knots)
+    start = _finite_number(start_oil_bbl)
+    end = _finite_number(end_oil_bbl)
+    if not curve[0][0] <= start <= end <= curve[-1][0]:
+        raise ValueError("Oil interval must lie within the supplied curve range")
+
+    total = 0.0
+    for (x0, f0), (x1, f1) in zip(curve, curve[1:]):
+        left, right = max(start, x0), min(end, x1)
+        if right <= left:
+            continue
+        a = f0 + (f1 - f0) * ((left - x0) / (x1 - x0))
+        b = f1 + (f0 - f1) * ((x1 - right) / (x1 - x0))
+        delta = abs(b - a)
+        if delta == 0:
+            ratio = a / (1 - a)
+        else:
+            ratio = math.log1p(delta / (1 - max(a, b))) / delta - 1
+        total += (right - left) * ratio
+    if not math.isfinite(total):
+        raise ValueError("Water volume must be finite")
+    return total

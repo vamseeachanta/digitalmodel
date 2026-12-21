@@ -452,4 +452,4 @@ echo "📊 Check reports in: reports/propagation/"
 4. **Review** propagation reports
 5. **Merge** propagation branches in target repos
 
-For full documentation, see [CROSS_REPO_PROPAGATION.md](../CROSS_REPO_PROPAGATION.md).
+For full documentation, see [CROSS_REPO_PROPAGATION.md](../project-docs/CROSS_REPO_PROPAGATION.md).

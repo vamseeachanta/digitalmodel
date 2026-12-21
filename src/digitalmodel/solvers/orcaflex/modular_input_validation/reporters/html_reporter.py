@@ -6,6 +6,7 @@ ABOUTME: Generates HTML reports with Plotly charts and filterable tables
 from pathlib import Path
 from typing import List
 from datetime import datetime
+import html
 import json
 
 from ..models import ValidationResult, ValidationStatus, Severity
@@ -240,6 +241,8 @@ class HTMLReporter:
         passed = sum(1 for r in results if r.overall_status == ValidationStatus.PASS)
         warned = sum(1 for r in results if r.overall_status == ValidationStatus.WARN)
         failed = sum(1 for r in results if r.overall_status == ValidationStatus.FAIL)
+        # #5438: unknown, skipped and incomplete results are counted, never dropped.
+        unevaluated = total - passed - warned - failed
         total_issues = sum(len(r.issues) for r in results)
 
         return f"""
@@ -260,6 +263,10 @@ class HTMLReporter:
             <p class="value fail">{failed}</p>
         </div>
         <div class="summary-card">
+            <h3>Not evaluated</h3>
+            <p class="value">{unevaluated}</p>
+        </div>
+        <div class="summary-card">
             <h3>Total Issues</h3>
             <p class="value">{total_issues}</p>
         </div>
@@ -272,16 +279,16 @@ class HTMLReporter:
             status_class = f"status-{result.overall_status.value}"
             status_badge = f'<span class="status-badge {status_class}">{result.overall_status.value.upper()}</span>'
 
-            level_1_status = result.level_1.status.value if result.level_1 else 'N/A'
-            level_2_status = result.level_2.status.value if result.level_2 else 'N/A'
-            level_3_status = result.level_3.status.value if result.level_3 else 'N/A'
+            level_1_status = result.level_1.status.value if result.level_1 else 'not evaluated'
+            level_2_status = result.level_2.status.value if result.level_2 else 'not evaluated'
+            level_3_status = result.level_3.status.value if result.level_3 else 'not evaluated'
 
             issues_count = len(result.issues)
-            critical_count = result.level_3.critical_issues if result.level_3 else 0
+            critical_count = sum(1 for i in result.issues if i.severity == Severity.CRITICAL)
 
             rows += f"""
             <tr>
-                <td>{result.file_path.name}</td>
+                <td>{html.escape(result.file_path.name)}</td>
                 <td>{status_badge}</td>
                 <td>{level_1_status}</td>
                 <td>{level_2_status}</td>
@@ -322,10 +329,13 @@ class HTMLReporter:
             'Skipped': sum(1 for r in results if r.overall_status == ValidationStatus.SKIPPED)
         }
 
-        # Issues by file
+        # Issues by file; '<' in a name must not open a tag in the script block
         files = [r.file_path.name for r in results]
         issues_counts = [len(r.issues) for r in results]
-        critical_counts = [r.level_3.critical_issues if r.level_3 else 0 for r in results]
+        critical_counts = [
+            sum(1 for i in r.issues if i.severity == Severity.CRITICAL)
+            for r in results
+        ]
 
         return {
             'status': status_counts,
@@ -336,6 +346,7 @@ class HTMLReporter:
 
     def _generate_javascript(self, chart_data: dict) -> str:
         """Generate JavaScript for interactive charts."""
+        files_json = json.dumps(chart_data['files']).replace("<", "\\u003c")
         return f"""
         // Status pie chart
         var statusData = [{{
@@ -357,14 +368,14 @@ class HTMLReporter:
         // Issues bar chart
         var issuesData = [
             {{
-                x: {json.dumps(chart_data['files'])},
+                x: {files_json},
                 y: {json.dumps(chart_data['issues'])},
                 name: 'Total Issues',
                 type: 'bar',
                 marker: {{color: '#f59e0b'}}
             }},
             {{
-                x: {json.dumps(chart_data['files'])},
+                x: {files_json},
                 y: {json.dumps(chart_data['critical'])},
                 name: 'Critical Issues',
                 type: 'bar',

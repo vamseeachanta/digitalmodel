@@ -7,8 +7,7 @@ from .models import (
     AnalysisResults,
     IndividualSummary,
     GroupSummary,
-    OverallSummary,
-    GroupStatistics
+    OverallSummary
 )
 
 logger = logging.getLogger(__name__)
@@ -36,37 +35,21 @@ class ComprehensiveSummarizer:
         )
 
     def summarize_group(self, group_name: str, results: List[AnalysisResults]) -> GroupSummary:
-        """Generate group summary.
-        
+        """Withhold the group summary until its contents are calculated.
+
         Args:
-            group_name: Name of the group
-            results: List of analysis results in the group
-            
-        Returns:
-            Group summary
+            group_name: Name of the group.
+            results: Analysis results for the group.
+
+        Raises:
+            NotImplementedError: Trends, ranking and recommendations are not
+                calculated, so any returned text would be invented.
         """
-        # Calculate group statistics
-        stats = GroupStatistics(
-            group_name=group_name,
-            num_runs=len(results),
-            metrics={},  # To be calculated
-            best_run=results[0].run_id if results else "",
-            worst_run=results[-1].run_id if results else "",
-            trends=[],
-            outliers=[]
+        raise NotImplementedError(
+            "Group summary is unavailable: trends, best practices, ranking and "
+            "recommendations are not calculated from the results."
         )
-        
-        return GroupSummary(
-            group_name=group_name,
-            num_runs=len(results),
-            statistical_summary=stats,
-            comparative_table=None,  # To be implemented
-            trends_identified=["Placeholder trend"],
-            best_practices=["Maintain current configuration"],
-            group_recommendations=["Continue monitoring"],
-            performance_ranking=[(r.run_id, 0.0) for r in results]
-        )
-    
+
     def summarize_overall(self, all_results: Dict[str, List[AnalysisResults]]) -> OverallSummary:
         """Withhold the overall summary until compliance can be assessed.
 

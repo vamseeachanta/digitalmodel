@@ -1,0 +1,10 @@
+order: 56
+id: pipeline-lateral-buckling
+basename: lateral_buckling
+title: HP/HT subsea pipeline lateral buckling screening
+input: examples/workflows/pipeline-lateral-buckling/input.yml
+outputs:
+  - examples/workflows/pipeline-lateral-buckling/results/input.yml
+  - examples/workflows/pipeline-lateral-buckling/results/input_lateral_buckling.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[pipeline-lateral-buckling]
+runtime: offline

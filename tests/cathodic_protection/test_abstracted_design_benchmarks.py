@@ -95,12 +95,27 @@ def expected_design(inputs: dict[str, Any]) -> dict[str, Any]:
     mass /= utilization * capacity.value
     rho = inputs["environment"]["seawater_resistivity_ohm_m"]
     length, radius = anode["length_m"], anode["radius_m"]
-    final_radius = radius * math.sqrt(1 - utilization)
+    # End of life, DNV-RP-B401 (2010, amended 2011) 7.9.3-7.9.5: remaining
+    # volume (1 - u) m / density, length 0.9 L unless a final length is given.
+    volume = (1 - utilization) * anode["individual_anode_mass_kg"] / anode.get(
+        "density_kg_m3", constants.ANODE_DENSITY_ALZNI
+    )
+    final_length = anode.get("final_length_m", 0.9 * length)
     if anode["type"] == "stand_off":
-        resistances = [rho / (2 * math.pi * length) * (math.log(4 * length / r) - 1)
-                       for r in (radius, final_radius)]
+        # 7.9.4: cylinder of the remaining volume at the reduced length.
+        final_radius = math.sqrt(volume / (math.pi * final_length))
+        resistances = [rho / (2 * math.pi * size) * (math.log(4 * size / r) - 1)
+                       for size, r in ((length, radius), (final_length, final_radius))]
     else:
-        resistances = [rho / (length + 2 * r) for r in (radius, final_radius)]
+        # Long flush anode: R = rho / (L + W). Record 010 supplies its depleted
+        # length and width. Without them 7.9.5 gives a semi-cylinder of the
+        # remaining volume, width 2 r = 2 sqrt(2 V / (pi L_f)).
+        width = anode["width_m"]
+        assert length >= 4 * max(width, anode["thickness_m"])
+        final_width = anode.get(
+            "final_width_m", 2 * math.sqrt(2 * volume / (math.pi * final_length))
+        )
+        resistances = [rho / (length + width), rho / (final_length + final_width)]
     counts = (math.ceil(mass / anode["individual_anode_mass_kg"]),
               math.ceil(demand["initial"] * resistances[0] / voltage),
               math.ceil(demand["final"] * resistances[1] / voltage))

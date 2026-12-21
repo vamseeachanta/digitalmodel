@@ -125,8 +125,8 @@ class TestDefaultTemplatesDir:
 
     def test_default_templates_dir_exists(self):
         """DEFAULT_TEMPLATES_DIR must point at the real in-repo templates
-        location (docs/domains/orcaflex/templates), not the stale
-        docs/modules path."""
+        location (docs/domains/orcaflex/templates), not the
+        retired modules tree."""
         from digitalmodel.solvers.orcaflex.template_generator import DEFAULT_TEMPLATES_DIR
 
         assert DEFAULT_TEMPLATES_DIR.exists(), (
