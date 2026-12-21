@@ -1,0 +1,1 @@
+- `well.drilling.rig_calcs` adds field and SI calculations for pump delivery, well volumes, circulation times, hydrostatics, mud motor output and forward and inverse slides, with a worked example (#4705).
