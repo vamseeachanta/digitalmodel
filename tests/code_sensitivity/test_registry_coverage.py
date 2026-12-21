@@ -11,6 +11,8 @@ import ast
 import re
 from pathlib import Path
 
+import pytest
+
 from digitalmodel.code_sensitivity import PENDING, REGISTRY
 
 SRC = Path(__file__).resolve().parents[2] / "src"
@@ -19,6 +21,7 @@ STUDY_MODULES = {"pressure_containment", "collapse", "sn_fatigue", "mooring_stre
                  "on_bottom_stability", "viv_screening", "tubular_joints"}
 
 
+@pytest.fixture(scope="module")
 def multi_code_modules() -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
     for path in sorted((SRC / "digitalmodel").rglob("*.py")):
@@ -38,9 +41,9 @@ def multi_code_modules() -> dict[str, list[str]]:
     return found
 
 
-def test_every_multi_code_module_has_an_entry_or_a_pending_reason():
+def test_every_multi_code_module_has_an_entry_or_a_pending_reason(multi_code_modules):
     covered = {m for e in REGISTRY.values() for m in e.source_modules} | set(PENDING)
-    missing = sorted(m for m in multi_code_modules() if m not in covered and not any(m.startswith(c + ".") for c in covered))
+    missing = sorted(m for m in multi_code_modules if m not in covered and not any(m.startswith(c + ".") for c in covered))
     assert not missing, f"modules with two or more codes and no code_sensitivity registry entry: {missing}"
 
 
@@ -49,9 +52,9 @@ def test_the_study_modules_are_registered():
     assert not missing, f"code-variation study modules still missing from the registry: {missing}"
 
 
-def test_pending_reasons_are_stated_and_the_scan_finds_the_known_enums():
+def test_pending_reasons_are_stated_and_the_scan_finds_the_known_enums(multi_code_modules):
     assert all(len(reason) > 20 for reason in PENDING.values())
-    assert "digitalmodel.structural.analysis.wall_thickness" in multi_code_modules()
+    assert "digitalmodel.structural.analysis.wall_thickness" in multi_code_modules
 
 
 def test_each_entry_states_its_codes_inputs_and_what_is_not_comparable():

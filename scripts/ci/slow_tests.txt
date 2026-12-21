@@ -2,6 +2,7 @@
 # slow; the pull request gate deselects them and the nightly full run keeps them.
 # One pytest node ID per line. Refresh from a full run's JUnit XML; see
 # scripts/ci/fast_gate.py.
+# On 21 Dec the riser provenance rebuild took 106 s in the four-worker full run.
 # Measured 19 Dec 2026: the 175 test files over 5 s in scripts/ci/test_durations.json,
 # Python 3.12, 4 workers. Security, secret, legal and privacy checks are never listed
 # (left out: test_published_documentation_has_no_internal_host, 15.6 s;
@@ -29,6 +30,7 @@ tests/marine_ops/artificial_lift/dynacard/test_plate_scoring.py::test_shape_infe
 tests/marine_ops/artificial_lift/dynacard/test_plate_scoring.py::test_shape_trainer_exports_current_labels_and_reproducible_metadata[shape.json.gz]
 tests/marine_ops/artificial_lift/dynacard/test_plate_scoring.py::test_shape_trainer_exports_current_labels_and_reproducible_metadata[shape.json]
 tests/scripts/test_check_include_targets.py::test_real_tree_matches_baseline
+tests/riser_capability/test_orcaflex_riser_provenance_evidence.py::test_repository_rows_matches_and_input_bytes_are_reproducible
 tests/scripts/test_coverage_gate.py::test_collect
 tests/scripts/test_coverage_gate.py::test_collect_native_phase_evidence[error-False]
 tests/scripts/test_coverage_gate.py::test_collect_native_phase_evidence[error-True]
