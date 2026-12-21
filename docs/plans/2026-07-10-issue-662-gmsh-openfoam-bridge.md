@@ -270,7 +270,7 @@ execute_smoke(plan):
 `schema_version: 1` will carry generic execution class; solve/report status; UTC
 timestamps; clean-worktree proof, commit and canonical tracked-source digest; lockfile,
 input YAML, source MSH, case-dictionary tree,
-`polyMesh` tree, and log digests; exact safe argv; solver/Gmsh/MPI versions; patch,
+`polyMesh` tree, and log digests; exact argument vectors for the approved commands; solver/Gmsh/MPI versions; patch,
 cellZone, quality, rank, load, step, motion, wall-time, and seconds/step evidence.
 Paths will be case-relative. A temporary manifest will atomically replace the final
 path only when every required stage and digest validates. Execution will require a clean
@@ -295,7 +295,7 @@ refusal path before any SSH solve.
 | Modify | `scripts/cfd/run_sloshing_3d_benchmark.py` | consume writer after independent golden lands; retain benchmark behavior |
 | Create | `scripts/cfd/run_synthetic_tank_3d_smoke.py` | tested rank/core/load state machine and live entry point |
 | Create | `examples/cfd/synthetic_l_tank/input.yml` | de-identified public fixture |
-| Modify | `pyproject.toml`, `uv.lock` | add Linux-safe `cfd` extra without proprietary packages |
+| Modify | `pyproject.toml`, `uv.lock` | add a Linux-compatible `cfd` extra without proprietary packages |
 | Modify | `scripts/setup/provision-cfd-box.sh`, `scripts/setup/verify-cfd-box.sh` | verify installer SHA, install/hold exact OpenFOAM/OpenMPI packages, use frozen `cfd` extra, and require a clean source tree |
 | Modify | `.github/workflows/gmsh-meshing-tests.yml` | replace stale path filters/commands and run current plus new tests |
 | Create/modify | test and golden paths in the Artifact Map | TDD, characterization, security, and workflow coverage |
