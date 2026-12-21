@@ -268,8 +268,12 @@ class INPWriter:
     def add_step(self, step_type: str = "static", description: str = "", *,
                  nlgeom: bool = False, increments: tuple | None = None,
                  modes: int | None = None, max_increments: int | None = None,
-                 perturbation: bool = False):
+                 perturbation: bool = False, output_2d: bool = False,
+                 dat_stress_set: str | None = None):
         """Start a step; subsequent BCs and loads belong to this step only.
+
+        output_2d requests original shell nodes in FRD. dat_stress_set requests
+        global integration-point tensors separately in DAT.
 
         Pending BCs/loads before the first step move into that step. CalculiX
         itself retains static loads/BCs between steps (2.22 sections 7.5, 7.122,
@@ -297,6 +301,8 @@ class INPWriter:
             if len(increments) != 4 or not 0 < increments[2] <= increments[0] <= increments[3] <= increments[1]:
                 raise ValueError("Require 0 < minimum <= initial <= maximum <= period")
         self._steps.append({"type": kind, "description": description,
+                            "output_2d": output_2d,
+                            "dat_stress_set": None if dat_stress_set is None else _name(dat_stress_set),
                             "nlgeom": nlgeom, "increments": increments, "modes": modes,
                             "max_increments": max_increments, "perturbation": perturbation,
                             "bcs": self._boundary_conditions, "loads": self._loads})
@@ -483,6 +489,10 @@ class INPWriter:
         if assigned != shell_ids:
             raise ValueError("Every shell element requires a shell section")
         solid_sections = self._validate_solid_sections(groups, solid_ids)
+        for step in self._steps:
+            target = step["dat_stress_set"]
+            if target is not None and not groups.get(target):
+                raise ValueError("DAT stress output requires a nonempty element set")
         self._validate_pressures(groups, shell_ids, kinds)
         return solid_sections
 
@@ -529,9 +539,12 @@ class INPWriter:
                 lines.append(", ".join(map(str, step["increments"])))
             self._write_boundary_conditions(lines, step["bcs"])
             self._write_loads(lines, step["loads"])
-            lines.append("*NODE FILE")
+            if step["dat_stress_set"] is not None:
+                lines.extend([f"*EL PRINT, ELSET={step['dat_stress_set']}, GLOBAL=YES", "S"])
+            output = ", OUTPUT=2D" if step["output_2d"] else ""
+            lines.append("*NODE FILE" + output)
             lines.append("U")
-            lines.append("*EL FILE")
+            lines.append("*EL FILE" + output)
             lines.append("S, E, PEEQ" if step["type"] == "static" else "S")
             lines.append("*END STEP")
 
