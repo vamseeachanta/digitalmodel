@@ -608,6 +608,29 @@ def test_pushes_on_the_same_ref_have_independent_runs(filename: str) -> None:
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
 
 
+def test_only_main_pushes_queue_for_domain_setup() -> None:
+    """Successive merges share a setup queue without replacing pending jobs."""
+    jobs = load_workflow("quality-gates-by-domain.yml")["jobs"]
+    concurrency = jobs["detect-domains"]["concurrency"]
+    assert concurrency["queue"] == "max"
+    assert concurrency.get("cancel-in-progress", False) is False
+    assert jobs["domain-tests"]["needs"] == "detect-domains"
+
+    def groups(event: str, ref: str) -> list[str]:
+        return [
+            rendered(
+                concurrency["group"],
+                {"github.event_name": event, "github.ref": ref, "github.run_id": run_id},
+            )
+            for run_id in (101, 102)
+        ]
+
+    assert groups("push", "refs/heads/main") == ["domain-setup-main"] * 2
+    independent = ["domain-setup-101", "domain-setup-102"]
+    assert groups("push", "refs/heads/develop") == independent
+    assert groups("workflow_dispatch", "refs/heads/main") == independent
+
+
 @pytest.mark.parametrize("filename", PUSH_ISOLATED)
 def test_scheduled_runs_are_never_cancelled(filename: str) -> None:
     """Scheduled runs keep separate groups identified by run ID."""
