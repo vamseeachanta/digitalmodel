@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radial nozzle on a closed cylinder | CalculiX verification</title>
+<link rel="stylesheet" href="../../api/_assets/brand.css">
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.45 Arial, sans-serif }
+article { max-width: 900px; margin: 24px auto; padding: 4%; background: var(--panel); box-shadow: var(--shadow) }
+header { display: flex; justify-content: space-between; border-bottom: 2px solid var(--brand);
+  padding-bottom: 6px; font-weight: bold; font-size: .78em; letter-spacing: .08em; text-transform: uppercase }
+h1, h2, h3, header, a { color: var(--brand) }
+h1, h2 { font-size: 1.85em; line-height: 1.12; margin: .55em 0 .4em }
+h3 { font-size: 1.12em; margin: 1em 0 .3em }
+p { margin: .45em 0 }
+.lead { font-size: 1.12em }
+.governs { border-left: 4px solid var(--brand); background: var(--panel-2); padding: .65em .9em; margin: .85em 0 }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4em }
+figure { margin: .8em 0 0 }
+img { display: block; width: 100% }
+figcaption, caption { color: var(--muted); font-size: .92em; text-align: left; margin-top: .45em }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: .95em }
+caption { caption-side: bottom }
+th, td { text-align: right; border-bottom: 1px solid var(--edge); padding: .32em .45em }
+th { background: var(--panel-2) }
+th:first-child, td:first-child { text-align: left }
+.scroll { overflow-x: auto }
+footer { margin-top: 1.2em; padding-top: .7em; border-top: 1px solid var(--edge); font-size: .9em }
+code { overflow-wrap: anywhere }
+@media screen and (max-width: 650px) {
+  .pair { grid-template-columns: 1fr; gap: 0 }
+  article { margin: 0 0 1em }
+  header { font-size: .7em }
+}
+@page { size: A4; margin: 12mm }
+@media print {
+  body { background: white; font-size: 9pt; line-height: 1.2 }
+  article { margin: 0; padding: 0; box-shadow: none }
+  article + article { break-before: page }
+  h1, h2 { margin: .35em 0 .25em }
+  h3 { margin-top: .55em }
+  p { margin: .3em 0 }
+  .scroll { overflow: visible }
+  th, td { padding-block: .2em }
+  sub { line-height: 0 }
+  figure { margin-top: .45em; break-inside: avoid }
+  img { object-fit: contain }
+  .component img { max-height: 60mm }
+  #appendix img { max-height: 78mm }
+  footer { margin-top: .6em; padding-top: .4em }
+}
+</style>
+</head>
+<body>
+<main>
+<article>
+<header><span>Calculation report &nbsp; / &nbsp; CalculiX</span><span>Verification only</span></header>
+<h1>Radial nozzle on a closed cylinder</h1>
+<p class="lead"><strong>At 2 MPa, the junction membrane and membrane plus bending stresses
+meet the 1% mesh convergence target.</strong> The sharp corner is singular. Its peak cannot serve as a design stress.</p>
+<p class="governs"><strong>Governs &nbsp;·&nbsp; Offset crown under pressure.</strong>
+Local membrane plus bending uses <strong>79.8%</strong> of the illustrative limit
+(143.557 / 180 MPa), the highest of the four elastic checks. The mesh study uses a separate line at the junction.</p>
+
+<figure class="component">
+<img src="nozzle-component.svg" alt="Dimensioned longitudinal section and plan of the shell and centred nozzle, with internal pressure and separate torque about the nozzle axis.">
+<figcaption>Figure 1. Component geometry from the model inputs. Full component shown; the analysis uses a quarter.</figcaption>
+</figure>
+<h3>Sensitivity to mesh</h3>
+<p>At the nozzle outside radius, membrane plus bending has the larger grid convergence index
+(GCI). The edge maximum rose another 28.2% on the last refinement.</p>
+<div class="scroll">
+<table>
+<caption>Table 1. Final refinement from 0.6250 to 0.3125 mm. The 1% target applies to both |change| and GCI.</caption>
+<thead><tr><th>Pressure result</th><th>Fine mesh (MPa)</th><th>Change</th><th>GCI</th></tr></thead>
+<tbody>
+<tr><td>Membrane (M)</td><td>145.414</td><td>−0.164%</td><td>0.453%</td></tr>
+<tr><td>Membrane plus bending (M + B)</td><td>193.403</td><td>+0.304%</td><td>0.908%</td></tr>
+<tr><td>Edge maximum</td><td>278.531</td><td>+28.2%</td><td>not established</td></tr>
+</tbody>
+</table>
+</div>
+<div class="pair">
+<figure>
+<img src="nozzle-pressure.svg" alt="As spacing falls from 2.5 to 0.3125 mm, the edge maximum rises from 146.677 to 278.531 MPa while both wall stresses level off.">
+<figcaption>Figure 2. The edge peak keeps rising. The wall average and first moment remain finite.</figcaption>
+</figure>
+<figure>
+<img src="nozzle-torsion.svg" alt="Ring shear approaches the 6.366 MPa nominal value. Local shear stays lower on all four meshes.">
+<figcaption>Figure 3. The ring integrates shear around the nozzle. The local mean samples one azimuth.</figcaption>
+</figure>
+</div>
+<h3>Torque transfer</h3>
+<p>Under 1 kN·m alone, the local shear magnitude is <strong>5.587 MPa, 12.23% below</strong>
+the WRC 537 §4.3.4 nominal 6.366 MPa. Of the 0.779 MPa gap, 0.689 MPa separates
+one azimuth from the ring average. The remaining 0.090 MPa is the shortfall in ring shear recovered from nodal stresses.
+One wall thickness away, the shell cut recovers 100.25% of the applied torque.</p>
+<div class="pair">
+<section>
+<h3>Still to check</h3>
+<p>Local shear GCI is 2.724%, above 1%. A physical peak, fatigue life and code compliance
+are not established. Weld geometry, service cycles and material allowables are missing.</p>
+</section>
+<section>
+<h3>Way forward</h3>
+<p>Keep the applied torque. Refine around the circumference and through the wall,
+then repeat both cut balances. Model the measured weld profile before assessing fatigue.</p>
+</section>
+</div>
+<footer><a href="#appendix">Appendix A · Model, hand checks and stress recovery</a></footer>
+</article>
+
+<article id="appendix">
+<header><span>Appendix A &nbsp; / &nbsp; Calculation basis</span><span>Radial nozzle</span></header>
+<h2>Model and independent checks</h2>
+<p>The synthetic shell has a 1,000 mm bore and 2,400 mm length. The centred radial nozzle
+has an 80 mm bore and projects 100 mm. Both walls are 10.000 mm thick. The quarter model
+uses C3D20R bricks, E = 200,000 MPa and ν = 0.30, with no pad or weld fillet.
+The shell axis is x and the nozzle axis is z.</p>
+<h3>Closed ends and free expansion</h3>
+<p>Pressure acts on both bores. End tractions replace the caps. With bore radius
+a and outside radius b, cap thrust divided by metal area gives p a²/(b² − a²).
+At 2 MPa this gives 49.505 MPa for the shell (500, 510 mm) and 3.556 MPa
+for the neck (40, 50 mm). Two symmetry cuts and one remote z restraint permit expansion.</p>
+<p>Opposite the nozzle, mean hoop and axial stresses of 100.35058 and 49.50298 MPa are within 2% of Lamé’s
+100 MPa (p a/t) and 49.505 MPa (+0.351% and −0.004%). CalculiX matches free growth of 12 × 10⁻⁶/K × 60 K × 1,200 mm = 0.864 mm.</p>
+
+<h3>Stress classification lines</h3>
+<p>Both lines span z = 500 to 510 mm at y = 0. The crown at <strong>x = 60 mm</strong> uses six membrane and two tangential normal bending terms.
+The range combines pressure and thermal stresses at one face (60 K rise inside, 40 K outside). Torque acts separately.</p>
+<div class="scroll">
+<table>
+<caption>Table A1. Illustrative ASME VIII-2, Annex 5-A, §§5.2.2 and 5.5.6. S = 120 MPa and S<sub>PS</sub> = 360 MPa are example inputs.</caption>
+<thead><tr><th>Location and category</th><th>von Mises (MPa)</th><th>Limit (MPa)</th><th>Utilisation</th></tr></thead>
+<tbody>
+<tr><td>Remote · P<sub>m</sub></td><td>88.069</td><td>120</td><td>73.4%</td></tr>
+<tr><td>Crown · P<sub>L</sub></td><td>129.670</td><td>180</td><td>72.0%</td></tr>
+<tr><td><strong>Crown · P<sub>L</sub> + P<sub>b</sub></strong></td><td>143.557</td><td>180</td><td><strong>79.8%</strong></td></tr>
+<tr><td>Crown · P<sub>L</sub> + P<sub>b</sub> + Q</td><td>158.687</td><td>360</td><td>44.1%</td></tr>
+</tbody>
+</table>
+</div>
+<p>At <strong>x = 50 mm</strong>, the junction study retains all six first moments before selecting the higher
+face von Mises stress. Code classification of this line is not established.</p>
+
+<h3>Local refinement</h3>
+<!-- saved-mesh:start -->
+<figure>
+<img src="nozzle-mesh.svg" alt="Regenerated wrapped quarter C3D20R mesh with four junction section zooms at equal scale, from 2.5 to 0.3125 mm corner spacing.">
+<figcaption>Figure A1. Regenerated quarter meshes. The oblique view shows all boundary edges through their midside nodes.</figcaption>
+</figure>
+<!-- saved-mesh:end -->
+<p>The study starts with four layers and holds angular and remote in-plane divisions fixed. For the last three meshes,
+p = log₂(Δprevious / Δlast). For p &gt; 0, the <a href="https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html">fine GCI</a>
+is 1.25 |Δlast| / [(2ᵖ − 1) |fine stress|] as a percentage, covering only the refined directions.
+Orders are 0.540 for M, 0.503 for M + B and −0.530 for the edge, where a finite limit is not established.
+The fixed outer point rises from 135.006 to 246.590 MPa.</p>
+
+<h3>Signed shear and moment balance</h3>
+<p>The ends are clamped and both cuts antisymmetric. With T = 1,000,000 N·mm and R = 50 mm,
+uniform shear is T / (2πR²t) = 20/π MPa. Local mean τ<sub>xy</sub> is −5.587 MPa.</p>
+<p>For c = cos θ and s = sin θ, the resisting moment is
+−R² ∫∫ [(σ<sub>yy</sub> − σ<sub>xx</sub>)sc + τ<sub>xy</sub>(c² − s²)] dz dθ.
+Integrate over the actual wall height at 17 rays and reflect the quarter. Nodal stresses recover 98.58% of T
+at 50 mm (6.276 MPa) and 100.25% at 60 mm. Percentages and GCI come from the saved study.
+Rounding stresses before division can change the last digit.</p>
+<footer>
+<a href="calculix-nozzle-vessel.md">Saved results and solver commands</a> ·
+<a href="https://github.com/vamseeachanta/digitalmodel/pull/5505">#5505</a> ·
+<a href="https://github.com/vamseeachanta/digitalmodel/pull/5519">#5519</a> ·
+<a href="calculix-nozzle-vessel.md#pressure-at-the-sharp-edge">Deck locations and figure commands</a>
+</footer>
+</article>
+</main>
+</body>
+</html>

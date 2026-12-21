@@ -8,6 +8,7 @@ import pytest
 from examples.calculix.nozzle_vessel import (
     ODD,
     Vessel,
+    deck,
     mesh,
     near,
     nominal_shear,
@@ -141,3 +142,36 @@ def test_external_load_does_positive_work(tmp_path, component):
     if component == "MT":
         # Positive torque acts along +y on the -x face at the crown.
         assert scl(v, xyz, result, "junction").membrane[3] < 0
+
+
+@pytest.mark.skipif(not shutil.which("gmsh"), reason="Requires Gmsh")
+def test_corner_bisection_preserves_bores_and_refines_both_legs(tmp_path):
+    xyz, cells = mesh(tmp_path, Vessel(), 2, splits=2)
+    # Bisect the adjacent 5 mm interval twice on both sides of the OD.
+    # Check brick vertices separately from quadratic midside nodes.
+    x, y, z = xyz[np.unique(cells[:, :8])].T
+    at_od = near(x, 50) & near(y, 0) & (z >= 500) & (z <= 520)
+    offsets = np.array([-10, -5, -2.5, -1.25, 0, 1.25, 2.5, 5, 10])
+    np.testing.assert_allclose(np.sort(z[at_od]), 510 + offsets)
+    at_roof = near(z, 510) & near(y, 0) & (x <= 60 + 1e-6)
+    np.testing.assert_allclose(np.sort(x[at_roof]), 50 + offsets)
+    # Interior angular midsides of the first annulus lie on the new
+    # circle, even when the input mesh put them on straight chords.
+    r = np.hypot(*xyz[:, :2].T)
+    assert np.count_nonzero(near(r, 51.25) & near(np.hypot(*xyz[:, 1:].T), 510)) == 17
+
+
+def test_torque_variants_change_only_the_requested_inputs():
+    xyz = np.array([[40, 0, 610], [30, 40, 610], [0, 50, 610], [1200, 100, 500]], float)
+    v = Vessel()
+    ids, loads = tip_forces(v, xyz, "MT", 1000, rim=True)
+    # Both loaded radii are 50. A quarter of 1000 N mm needs 5 N total
+    # tangential load, split 2:1 by the symmetry-plane half weight.
+    np.testing.assert_array_equal(ids, [1, 2])
+    np.testing.assert_allclose(loads, [[-8 / 3, 2, 0], [-5 / 3, 0, 0]])
+    cells = np.empty((0, 20), int)
+    base = list(deck(v, xyz, cells, external=("MT", 1000)))
+    sliding = list(deck(v, xyz, cells, external=("MT", 1000), slide=True))
+    assert set(base) - set(sliding) == {"4,1,1"}
+    assert {"4,2,2", "4,3,3", "1,1,1", "1,3,3", "3,2,2", "3,3,3"} <= set(sliding)
+    assert "1,2,2" not in sliding and "3,1,1" not in sliding
