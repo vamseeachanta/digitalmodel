@@ -21,13 +21,14 @@ class SquareMesh:
     edge: list[int]
     center: int
     roller: int
+    edge_midpoint: int  # (0, a/2), outward normal -x
 
     @property
     def h_mm(self) -> float:
         return self.case.length.mm / self.divisions
 
     def write_deck(self, path: Path) -> Path:
-        """Fix w around the perimeter and remove just three in-plane rigid modes."""
+        """Restrain perimeter bending rotations only for the clamped case."""
         writer = INPWriter(
             self.nodes, {"Quadrilateral 8": {"connectivity": self.elements}}
         )
@@ -40,6 +41,10 @@ class SquareMesh:
         writer.add_node_set("CENTER", [self.center])
         writer.add_step(output_2d=True, dat_stress_set=SHELL)
         writer.add_boundary_condition("EDGE", 3)
+        if case.support == "clamped":
+            # Hold the shell normal fixed. Leave drilling about z free.
+            writer.add_boundary_condition("EDGE", 4)
+            writer.add_boundary_condition("EDGE", 5)
         writer.add_boundary_condition("ORIGIN", 1)
         writer.add_boundary_condition("ORIGIN", 2)
         writer.add_boundary_condition("ROLLER", 2)
@@ -49,8 +54,11 @@ class SquareMesh:
 
 def square_mesh(case: PlateCase, divisions: int) -> SquareMesh:
     """Build shared corner and midside nodes with counterclockwise corners (+z)."""
-    if case.length.mm != case.width.mm or case.support != "simply_supported":
-        raise ValueError("requires a simply supported square")
+    if case.length.mm != case.width.mm or case.support not in (
+        "simply_supported",
+        "clamped",
+    ):
+        raise ValueError("requires a simply supported or clamped square")
     if type(divisions) is not int or divisions <= 0 or divisions % 2:
         raise ValueError("positive even divisions required for a center node")
     end = 2 * divisions
@@ -70,5 +78,12 @@ def square_mesh(case: PlateCase, divisions: int) -> SquareMesh:
         ]
     )
     return SquareMesh(
-        case, divisions, nodes, elements, edge, ids[divisions, divisions], ids[end, 0]
+        case,
+        divisions,
+        nodes,
+        elements,
+        edge,
+        ids[divisions, divisions],
+        ids[end, 0],
+        ids[0, divisions],
     )

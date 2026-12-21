@@ -91,6 +91,82 @@ quantity the absolute reference error allowance defines the near-zero
 scale. The absolute change limit there is the same percentage of that scale.
 These are project screening criteria from the plan.
 
+## Clamped square and plate comparison
+
+Clamping reduces the analytic center deflection from **0.221676 mm** to
+**0.068796 mm**. The largest of the two clamped moment magnitudes is at
+the edge midpoint. Native agreement is **not established** because no
+CalculiX 2.22 results are available for this comparison.
+
+| Quantity | Simply supported analytic | Supported FE 32×32 | Clamped analytic | Clamped FE 32×32 |
+|---|---:|---:|---:|---:|
+| Center w (mm) | 0.221676 | not established | 0.068796 | not established |
+| Center Mx (N mm/mm) | 47.9 | not established | 23.1 | not established |
+| Center My (N mm/mm) | 47.9 | not established | 23.1 | not established |
+| Center σx (MPa) | 2.874 | not established | 1.386 | not established |
+| Center σy (MPa) | 2.874 | not established | 1.386 | not established |
+| Reaction (N) | -1000 | not established | -1000 | not established |
+| Edge Mx (N mm/mm) | — | — | -51.3 | not established |
+| Edge σx (MPa) | — | — | -3.078 | not established |
+
+Square plate analytic and FE results. Bending stresses refer to the +z face. The edge midpoint (0, a/2) applies only to the clamped comparison.
+
+### Hand check and sampling
+
+Use the same square, pressure, thickness, modulus and Poisson's ratio as
+above. The rounded coefficients come from [the plan, sections 1 and 3,
+step 6](mesh-machine-plan.md), which cites ADINA Verification Manual A.25.
+
+- Center w = 0.00126 × 10⁹ / 18,315,018.315 = 0.068796 mm.
+  The ratio w/t is 0.0068796.
+- Center Mx = My = 0.0231 × 1000 = 23.1 N mm/mm, sagging.
+  At (0, 500) mm, Mx = −0.0513 × 1000 = −51.3 N mm/mm, hogging.
+- On the +z face, 6M/t² gives 6 × 23.1 / 100 = 1.386 MPa at center
+  and 6 × (−51.3) / 100 = −3.078 MPa at the edge. These are bending
+  components recovered from section moments. The −z face reverses both signs.
+- The applied force remains +1000 N. Symmetry gives zero net moment about
+  the centroid and equilibrium requires a total reaction of −1000 N.
+
+Keep the same perimeter nodes, transverse restraint and three in-plane
+restraints. Fix rotations about x and y on every edge node, including
+midsides, and leave rotation about z free. See the [CalculiX 2.22 shell
+description](https://www.dhondt.de/ccx_2.22.pdf#page=108) and
+[boundary conditions](https://www.dhondt.de/ccx_2.22.pdf#page=213).
+
+At each refinement, use the same signed integration and extrapolation as
+at the center. Average the two cells sharing the midpoint of the x = 0
+edge for the moment normal to that edge. A corner maximum cannot enter
+either sample. Require opposite signs at center and edge on each mesh.
+Apply the same 1% equilibrium limits at every level, the 2% deflection
+and 5% moment limits for both successive changes and the finest reference
+comparison. The constant factor 6/t² gives identical relative tolerances
+for the surface bending stresses.
+
+### Proposed Python API
+
+Keep `simply_supported_square(case)` and add `clamped_square(case)` for
+callers that require a specific restraint. Use `square_bending(case)`
+for dispatch by support. The optional `edge_mx_n_mm_per_mm` and
+`edge_sigma_x_mpa` fields identify the clamped midpoint. Buckling
+formulas and interfaces stay unchanged.
+
+Run the following after the case definition above to reproduce the table.
+
+```python
+from digitalmodel.fea.mesh_machine.plate_comparison import comparison_table
+from digitalmodel.structural.plate_capacity.elastic_bending import clamped_square
+
+fixed = case.model_copy(update={"support": "clamped"})
+print(clamped_square(fixed))
+print(comparison_table(case))
+```
+
+For completed runs, pass `simply_supported=` and `clamped=` lists of
+`PlateResult` from `read_plate_result` in 8, 16, 32 order. The table checks
+the full ladders before displaying the finest values and convergence status.
+Run `python -m pytest -rs tests/structural/mesh_machine/test_supported_square.py`
+for both benchmarks. The native tests skip when the required solver is absent.
+
 ## Ideal center support and beam-strip limit
 
 A rigid center support divides the predicted midspan deflection by 16 and
