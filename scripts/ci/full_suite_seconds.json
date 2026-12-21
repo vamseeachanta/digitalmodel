@@ -103,7 +103,6 @@
 "tests/scripts/test_domain_mass_balance.py": 0.5,
 "tests/scripts/test_gen_native_batches.py": 0.8,
 "tests/scripts/test_no_conflict_markers.py": 1.3,
-"tests/scripts/test_plan_claude_skills.py": 1.0,
 "tests/scripts/test_publish_atlas_explorer.py": 0.3,
 "tests/scripts/test_verify_solver_evidence.py": 0.5,
 "tests/simple_engine_test.py": 0.3,

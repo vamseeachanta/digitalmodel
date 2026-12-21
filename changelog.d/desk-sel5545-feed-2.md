@@ -1,0 +1,1 @@
+- The pull request gate keeps tests that reach a changed module through imports inside functions in the same source unit.

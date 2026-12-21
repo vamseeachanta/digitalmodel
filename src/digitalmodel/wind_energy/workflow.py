@@ -32,6 +32,7 @@ import numpy as np
 import yaml
 
 from . import atmosphere, resource
+from .evidence import input_evidence
 from .costing import (
     capital_cost,
     crew_costs,
@@ -325,6 +326,11 @@ def run(config: dict | None = None, cost_basis: str | None = None,
                            operation_days={c["operation"]: c["elapsed_days"] for c in campaign})
         q["crew_lines"] = crews
     cost = capital_cost(q, rates)
+    cost["input_evidence"] = input_evidence(cfg, q)
+    cost["bottom_up_share_note"] = (
+        "Share classified by calculation method; evidence completeness and site applicability "
+        "are not established by this share. See input_evidence."
+    )
     fin = cfg["finance"]
     net_mwh_per_mw = net_mwh / cap_mw
     lcoe = lcoe_fcr(cost["total_usd_per_kw"], fin["opex_usd_per_kw_yr"], net_mwh_per_mw, fin["fcr_real"])

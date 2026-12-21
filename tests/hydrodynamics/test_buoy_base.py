@@ -16,6 +16,7 @@ now live once in ``buoy_base.DNVRPH103BuoyBase``. These tests pin that move:
 import copy
 import hashlib
 import inspect
+import math
 from pathlib import Path
 
 import pytest
@@ -187,3 +188,54 @@ def test_structure_workflow_digest_covers_the_base_module():
     base_bytes = Path(inspect.getfile(DNVRPH103BuoyBase)).read_bytes()
     assert digest == hashlib.sha256(shape_bytes + base_bytes).hexdigest()
     assert digest != hashlib.sha256(shape_bytes).hexdigest()
+
+
+@pytest.mark.parametrize("shape, half_x, half_y", [
+    (DNVRPH103_hydrodynamics_circular, 2, 2),
+    (DNVRPH103_hydrodynamics_rectangular, 4, 3),
+])
+def test_template_keeps_base_file_and_vertex_order(shape, half_x, half_y):
+    """Half spans of an 8 by 6 box or a diameter 4 cylinder, both 2 high."""
+    calculator = shape()
+    cfg = make_cfg(l=8, w=6, r=4, h=2, BaseFile="parent.yml")
+    properties = calculator.get_properties(cfg)
+    template = {"BaseFile": "old.yml", "6DBuoys": {"New": ["structure"], "structure": {}}}
+    model = calculator.update_6d_buoy(template, properties, "splash")
+
+    assert template["BaseFile"] == "old.yml"
+    assert model["BaseFile"] == "parent.yml"
+    assert model["6DBuoys"] is template["6DBuoys"]
+    assert model["6DBuoys"]["New"] == ["buoy"]
+    assert "structure" not in model["6DBuoys"]
+    assert model["6DBuoys"]["buoy"]["VertexX, VertexY, VertexZ"] == [
+        [half_x, half_y, 1], [-half_x, half_y, 1],
+        [-half_x, -half_y, 1], [half_x, -half_y, 1],
+        [half_x, half_y, -1], [-half_x, half_y, -1],
+        [-half_x, -half_y, -1], [half_x, -half_y, -1],
+    ]
+
+
+def test_circular_axis_inputs_and_drag_tables():
+    """Diameter 4, height 2, displaced volume (2500 - 500) / 1000 = 2.
+
+    Side area 8 with 0 and 1/4 removed gives 8 and 6. The end area
+    with half removed is 2 pi. Synthetic linear tables give 1 at side
+    ratio 2 and 2 at axial ratio 1/2. Splash multiplies both by three.
+    """
+    calculator = DNVRPH103_hydrodynamics_circular()
+    calculator.cfg = make_cfg(
+        r=4, h=2, m_air=2500, m_water=500,
+        perforation_ratio={"x": 0, "y": 0.25, "z": 0.5},
+    )
+    calculator.cfg["rho_water"] = 1000
+    calculator.cfg["look_up"]["cylinder"]["drag"] = {
+        "normal": {"ratio": [1, 3], "value": [0, 2]},
+        "axial": {"ratio": [0, 1], "value": [1, 3]},
+    }
+    side = {"a": 2, "b": 4, "c": 4, "volume": 2}
+    assert calculator.get_x_dimensions() == side
+    assert calculator.get_y_dimensions() == side
+    assert calculator.get_z_dimensions() == {"a": 4, "b": 4, "c": 2, "volume": 2}
+    assert calculator.get_translational_x_cd() == (8, {"deep": 1, "splash": 3})
+    assert calculator.get_translational_y_cd() == (6, {"deep": 1, "splash": 3})
+    assert calculator.get_translational_z_cd() == (2 * math.pi, {"deep": 2, "splash": 6})

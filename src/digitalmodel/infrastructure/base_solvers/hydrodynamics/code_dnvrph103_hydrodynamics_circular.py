@@ -1,5 +1,4 @@
 import math
-from scipy import interpolate
 
 from digitalmodel.infrastructure.base_solvers.hydrodynamics.buoy_base import (
     DNVRPH103BuoyBase,
@@ -15,65 +14,23 @@ class DNVRPH103_hydrodynamics_circular(DNVRPH103BuoyBase):
         else:
             buoy_6d.pop("BaseFile")
 
-        structure = self.cfg["inputs"]["name"]
-        buoy_6d["6DBuoys"]["New"][0] = structure
-        buoy_6d["6DBuoys"][structure] = buoy_6d["6DBuoys"].pop("structure")
-
-        buoy_data = buoy_6d["6DBuoys"][structure]
-
-        self.update_6d_buoy_translational(properties, zone, buoy_data)
-
-        self.update_6d_buoy_inertia(properties, buoy_data)
-
-        self.update_6d_buoy_rotational(properties, zone, buoy_data)
-
-        shape_coordinates = properties["shape_coordinates"]
-        buoy_data.update({"VertexX, VertexY, VertexZ": shape_coordinates})
-
-        return buoy_6d
+        return self._populate_buoy(buoy_6d, properties, zone)
 
     def get_translational_x_ca(self):
-        dimensions = self.get_x_dimensions()
-
-        perforation_ratio = self.cfg["inputs"]["perforation_ratio"]["x"]
-        added_mass, ca = self.get_translational_ca(
-            dimensions, perforation_ratio, direction="x"
-        )
-
-        return added_mass, ca
+        return self.get_translational_ca(*self._x_inputs(), direction="x")
 
     def get_translational_y_ca(self):
-        dimensions = self.get_y_dimensions()
-
-        perforation_ratio = self.cfg["inputs"]["perforation_ratio"]["y"]
-        added_mass, ca = self.get_translational_ca(
-            dimensions, perforation_ratio, direction="y"
-        )
-
-        return added_mass, ca
+        return self.get_translational_ca(*self._y_inputs(), direction="y")
 
     def get_translational_z_ca(self):
-        dimensions = self.get_z_dimensions()
-
-        perforation_ratio = self.cfg["inputs"]["perforation_ratio"]["z"]
-        added_mass, ca = self.get_translational_ca(
-            dimensions, perforation_ratio, direction="z"
-        )
-
-        return added_mass, ca
+        return self.get_translational_ca(*self._z_inputs(), direction="z")
 
     def get_translational_ca(self, dimensions, perforation_ratio, direction):
         b_over_a = dimensions["b"] / dimensions["a"]
 
-        if direction in ["x", "y"]:
-            ratio = self.cfg["look_up"]["cylinder"]["added_mass"]["ratio"]
-            value = self.cfg["look_up"]["cylinder"]["added_mass"]["value"]
-        else:
-            ratio = self.cfg["look_up"]["plate"]["added_mass"]["ratio"]
-            value = self.cfg["look_up"]["plate"]["added_mass"]["value"]
-
-        f = interpolate.interp1d(ratio, value)
-        c = float(f(b_over_a))
+        body = "cylinder" if direction in ["x", "y"] else "plate"
+        table = self.cfg["look_up"][body]["added_mass"]
+        c = float(self._interpolate(table, b_over_a))
 
         if direction in ["x", "y"]:
             mass_added = (
@@ -101,117 +58,44 @@ class DNVRPH103_hydrodynamics_circular(DNVRPH103BuoyBase):
             term_2 = 1 + math.sqrt((1 - lambda_0**2) / (2 * (1 + lambda_0**2)))
             mass_added = term_1 * term_2
 
-        mass_added_with_perforation = self.get_mass_added_with_perforation(
-            mass_added, perforation_ratio
-        )
-        ca = mass_added_with_perforation / dimensions["volume"] / self.cfg["rho_water"]
-
-        return mass_added_with_perforation, ca
+        return self._added_mass_and_ca(mass_added, perforation_ratio, dimensions)
 
     def get_translational_x_cd(self):
-
-        dimensions = self.get_x_dimensions()
-        perforation_ratio = self.cfg["inputs"]["perforation_ratio"]["x"]
-
-        return self.get_translational_cd(dimensions, perforation_ratio, direction="x")
+        return self.get_translational_cd(*self._x_inputs(), direction="x")
 
     def get_translational_y_cd(self):
-
-        dimensions = self.get_y_dimensions()
-        perforation_ratio = self.cfg["inputs"]["perforation_ratio"]["y"]
-
-        return self.get_translational_cd(dimensions, perforation_ratio, direction="y")
+        return self.get_translational_cd(*self._y_inputs(), direction="y")
 
     def get_translational_z_cd(self):
-
-        dimensions = self.get_z_dimensions()
-        perforation_ratio = self.cfg["inputs"]["perforation_ratio"]["z"]
-
-        return self.get_translational_cd(dimensions, perforation_ratio, direction="z")
+        return self.get_translational_cd(*self._z_inputs(), direction="z")
 
     def get_translational_cd(self, dimensions, perforation_ratio, direction):
-
         if direction in ["x", "y"]:
             drag_area = dimensions["a"] * dimensions["b"] * (1 - perforation_ratio)
-
-            b_over_a = dimensions["b"] / dimensions["a"]
-
-            ratio = self.cfg["look_up"]["cylinder"]["drag"]["normal"]["ratio"]
-            value = self.cfg["look_up"]["cylinder"]["drag"]["normal"]["value"]
-
-            f = interpolate.interp1d(ratio, value)
-            deep = f(b_over_a)
-
+            ratio = dimensions["b"] / dimensions["a"]
+            table = self.cfg["look_up"]["cylinder"]["drag"]["normal"]
         else:
-
             drag_area = math.pi * dimensions["a"] ** 2 / 4 * (1 - perforation_ratio)
+            ratio = dimensions["c"] / dimensions["a"]
+            table = self.cfg["look_up"]["cylinder"]["drag"]["axial"]
 
-            c_over_a = dimensions["c"] / dimensions["a"]
-
-            ratio = self.cfg["look_up"]["cylinder"]["drag"]["axial"]["ratio"]
-            value = self.cfg["look_up"]["cylinder"]["drag"]["axial"]["value"]
-
-            f = interpolate.interp1d(ratio, value)
-            deep = f(c_over_a)
-
-        deep = deep.tolist()
-        splash = self.get_splash_from_deep_drag(deep)
-
-        cd = {"deep": deep, "splash": splash}
-
-        return drag_area, cd
+        return drag_area, self._drag_coefficients(table, ratio)
 
     def get_x_dimensions(self):
-        a = min(self.cfg["inputs"]["r"], self.cfg["inputs"]["h"])
-        b = max(self.cfg["inputs"]["r"], self.cfg["inputs"]["h"])
-        c = self.cfg["inputs"]["r"]
-        volume = (
-            self.cfg["inputs"]["m_air"] - self.cfg["inputs"]["m_water"]
-        ) / self.cfg["rho_water"]
-
-        dimensions = {"a": a, "b": b, "c": c, "volume": volume}
-
-        return dimensions
+        return self._axis_dimensions("r", "h", "r")
 
     def get_y_dimensions(self):
-        a = min(self.cfg["inputs"]["r"], self.cfg["inputs"]["h"])
-        b = max(self.cfg["inputs"]["r"], self.cfg["inputs"]["h"])
-        c = self.cfg["inputs"]["r"]
-        volume = (
-            self.cfg["inputs"]["m_air"] - self.cfg["inputs"]["m_water"]
-        ) / self.cfg["rho_water"]
-
-        dimensions = {"a": a, "b": b, "c": c, "volume": volume}
-
-        return dimensions
+        return self._axis_dimensions("r", "h", "r")
 
     def get_z_dimensions(self):
-        a = b = self.cfg["inputs"]["r"]
-        c = self.cfg["inputs"]["h"]
-        volume = (
-            self.cfg["inputs"]["m_air"] - self.cfg["inputs"]["m_water"]
-        ) / self.cfg["rho_water"]
-
-        dimensions = {"a": a, "b": b, "c": c, "volume": volume}
-
-        return dimensions
+        return self._axis_dimensions("r", "r", "h")
 
     def get_shape_coordinates(self):
         x_half = self.cfg["inputs"]["r"] / 2
         y_half = self.cfg["inputs"]["r"] / 2
         z_half = self.cfg["inputs"]["h"] / 2
 
-        shape_coordinates = []
-        shape_coordinates.append([x_half, y_half, z_half])
-        shape_coordinates.append([-x_half, y_half, z_half])
-        shape_coordinates.append([-x_half, -y_half, z_half])
-        shape_coordinates.append([x_half, -y_half, z_half])
-        shape_coordinates.append([x_half, y_half, -z_half])
-        shape_coordinates.append([-x_half, y_half, -z_half])
-        shape_coordinates.append([-x_half, -y_half, -z_half])
-        shape_coordinates.append([x_half, -y_half, -z_half])
-
-        return shape_coordinates
+        return self._vertices(x_half, y_half, z_half)
 
     def get_mass_moment_of_inertia(self):
         """Estimate uniform-cylinder inertia through CoM in kg.m^2.
@@ -271,13 +155,4 @@ class DNVRPH103_hydrodynamics_circular(DNVRPH103BuoyBase):
 
     def get_added_inertia_coefficient(self):
         inputs = self.cfg["inputs"]
-        r = inputs["r"]
-        h = inputs["h"]
-
-        ca_x = self.get_ca_intertial_x(r, r, h)
-        ca_y = self.get_ca_intertial_y(r, r, h)
-        ca_z = self.get_ca_intertial_z(r, r, h)
-
-        ca = {"x": ca_x, "y": ca_y, "z": ca_z}
-
-        return ca
+        return self._added_inertia_coefficients(inputs["r"], inputs["r"], inputs["h"])

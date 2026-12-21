@@ -69,7 +69,8 @@ def test_coordinator_single_sources_rerated_pressure():
     # generous uniform wall with one wide 35%-loss patch
     grid = np.full((60, 24), 0.875)
     grid[20:40, 6:18] = 0.875 * 0.65
-    result = assess_component(component, grid)
+    # A 1 in grid pitch is stated: NumPy row labels are not a pitch (#3851).
+    result = assess_component(component, grid, row_spacing_in=1.0)
     d = result.decision
     assert d["rerated_mawp_psi"] is not None
     assert result.rerated_pressure_psi == pytest.approx(d["rerated_mawp_psi"])

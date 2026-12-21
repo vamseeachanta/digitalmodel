@@ -78,7 +78,7 @@ Successfully implemented the **zero-storage streaming data procurement framework
    - Rate limit: Fair use (unlimited)
 
 2. **NOAA NDBC** (`noaa_client.py`, 250+ lines)
-   - Real buoy measurements (US coastal)
+   - Buoy measurements along the United States coast
    - Historical (1970-present) + real-time
    - ~200 buoy stations
    - Authentication: None (public)
@@ -196,7 +196,7 @@ Successfully implemented the **zero-storage streaming data procurement framework
 | API Provider | Authentication | Rate Limit | Temporal Coverage | Spatial Coverage |
 |--------------|----------------|------------|-------------------|------------------|
 | ERA5 Copernicus | FREE API Key | Fair use (unlimited) | 1940-present | Global, 0.25° |
-| NOAA NDBC | None (public) | 1000 req/day | 1970-present | US coastal |
+| NOAA NDBC | None (public) | 1000 req/day | 1970-present | United States coast |
 | Open-Meteo | None (public) | Unlimited | 16-day forecast | Global, 0.05° |
 | GEBCO | None (public) | Fair use | Static | Global, 15 arc-sec |
 

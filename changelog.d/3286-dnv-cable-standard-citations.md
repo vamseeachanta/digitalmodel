@@ -5,3 +5,7 @@
   in shallow water. The FOWT atlas is regenerated with the corrected
   standard (grid values unchanged) and the in-repo standards wiki gains the
   `dnv-st-0359.md` resolver page. The MBR limit remains a caller input.
+  The provenance index links six archived FOWT manifests to citation
+  corrections. Verification against held editions remains pending.
+  Mooring screening R11 records the corrected module description and
+  source digest. Static line results are unchanged.

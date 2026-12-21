@@ -25,6 +25,8 @@ def test_retrieval_conduct_discloses_both_delays_and_observed_spacing():
             datetime.fromisoformat(source["retrieved_utc"])
             for source in manifest["sources"]
             if urlsplit(source["source_url"]).netloc == domain
+            # The disclosed intervals describe only the November collection.
+            and source["retrieved_utc"].startswith("2026-11-14T")
         ]
         assert len(instants) == 3
         intervals = ", ".join(

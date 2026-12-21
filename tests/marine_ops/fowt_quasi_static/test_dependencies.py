@@ -55,7 +55,8 @@ def test_ci_domain_enrols_the_suite_and_installs_the_solver_extra():
     assert path in gate["test_roots"]
     command = shlex.split(gate["command"])
     assert path in command
-    assert command[command.index("--with-editable") + 1] == ".[test,fowt]"
+    assert command[:3] == ["uv", "run", "--locked"]
+    assert {command[i + 1] for i, arg in enumerate(command) if arg == "--extra"} == {"test", "fowt"}
 
 
 def test_workflow_import_and_non_solver_functions_with_solvers_absent():

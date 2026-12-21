@@ -10,8 +10,10 @@ Run `python3.12 scripts/ci/main_health.py` with GitHub CLI access. The command p
 
 `pr-fast.yml` runs the required PR check. For a changed Python module the
 selector keeps the tests that read the module directly or through helpers,
-package imports and fixtures. Tests of sibling modules in the same domain
-stay in the full runs unless another changed path selects them.
+package imports and fixtures. Within the changed source unit it also follows
+imports inside functions. Limiting that search to the unit keeps dispatchers
+from pulling in unrelated domains. Tests of unrelated sibling modules stay
+in the full runs unless another changed path selects them.
 Tests that mention source paths can audit whole folders and stay eligible.
 Deleted files, package initializers and modules without a known reader retain
 the broader unit selection. The static graph cannot see every dynamic import.
