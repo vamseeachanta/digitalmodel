@@ -147,7 +147,7 @@ def test_cathodic_protection_matches_the_study_and_states_the_iso_scope():
     assert row(pipeline, "ISO 15589-2")["comparable"]
 
 
-@pytest.mark.parametrize("module", ["on_bottom_stability", "viv_screening", "tubular_joints"])
+@pytest.mark.parametrize("module", ["on_bottom_stability", "tubular_joints"])
 def test_a_module_with_fewer_than_two_codes_refuses_and_names_the_missing_ones(module):
     with pytest.raises(ValueError, match="no spread to show") as info:
         code_sensitivity(module, {}, "any")

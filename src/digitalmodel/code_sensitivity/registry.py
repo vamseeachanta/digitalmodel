@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from . import runners as r
+from .viv import VIV_SCREENING
 from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
 
 LRFD = "partial factors (LRFD)"
@@ -126,6 +127,60 @@ SN_FATIGUE = ModuleEntry(
     check_inputs=_check_sn,
 )
 
+def _check_sn_knee(inputs: Mapping[str, Any]) -> None:
+    if inputs["environment"] not in ("air", "seawater_cp", "free_corrosion"):
+        raise ValueError("environment must be 'air', 'seawater_cp' or 'free_corrosion'")
+
+
+def _check_sn_damage(inputs: Mapping[str, Any]) -> None:
+    _check_sn_knee(inputs)
+    if not inputs["block_cycles"] > 0:
+        raise ValueError("block_cycles must be positive")
+
+
+_SN_CLASSES = {"dnv_class": "D", "api_class": "WJ", "bs_class": "D"}
+_SN_OTHER = (OtherCode("DNV-RP-C203 class T", "no library curve; class D holds the same constants"),
+             OtherCode("BS 7608 class TJ", "no library curve in fatigue/sn_library.py"))
+
+
+def _sn_codes(runner) -> tuple[CodeEntry, ...]:
+    return (CodeEntry("DNV-RP-C203", "digitalmodel.fatigue.sn_library.get_library_curve",
+                      runner("DNV-RP-C203", "dnv_class"), TABLE),
+            CodeEntry("API RP 2A-WSD", "digitalmodel.fatigue.sn_library.get_library_curve",
+                      runner("API-RP-2A", "api_class"), TABLE),
+            CodeEntry("BS 7608", "digitalmodel.fatigue.sn_library.get_library_curve",
+                      runner("BS7608", "bs_class"), TABLE))
+
+
+SN_FATIGUE_DAMAGE = ModuleEntry(
+    module="sn_fatigue_damage",
+    title="Miner damage of one stress range block on a welded detail",
+    quantity="damage of the block (cycles over allowable cycles), without fatigue factor", unit="-",
+    higher_is_more_onerous=True,
+    source_modules=("digitalmodel.fatigue.sn_library", "digitalmodel.fatigue.damage"),
+    shared_inputs={"stress_range_mpa": REQUIRED, "thickness_mm": REQUIRED, "block_cycles": REQUIRED,
+                   "environment": "air", **_SN_CLASSES},
+    input_units={"stress_range_mpa": "MPa", "thickness_mm": "mm", "block_cycles": "cycles"},
+    codes=_sn_codes(r.sn_damage), other_codes=_SN_OTHER,
+    note="One block of constant-range cycles; a history is the sum of its blocks, each run here. The class of each "
+         "code is an input. The slope applied (m1 above the knee, m2 below), the knee, the thickness correction "
+         "and the environment are each code's own; the verdict is damage at most 1.0 with no fatigue factor.",
+    check_inputs=_check_sn_damage,
+)
+
+SN_FATIGUE_KNEE = ModuleEntry(
+    module="sn_fatigue_knee",
+    title="Knee of the S-N curve of a welded detail: stress range and endurance at the slope change",
+    quantity="stress range at the slope change of the curve", unit="MPa", higher_is_more_onerous=False,
+    source_modules=("digitalmodel.fatigue.sn_library",),
+    shared_inputs={"environment": "air", **_SN_CLASSES}, input_units={"environment": "-"},
+    codes=_sn_codes(r.sn_knee), other_codes=_SN_OTHER,
+    note="The knee as read on the curve, before thickness correction. A lower knee stress means the shallow slope "
+         "starts at a lower stress range; the endurance there is the code's transition count (1e7 cycles for "
+         "DNV-RP-C203 in air and API RP 2A-WSD, 5e7 for BS 7608).",
+    check_inputs=_check_sn_knee,
+)
+
 # ---------------------------------------------------------------- mooring line strength
 
 
@@ -194,6 +249,75 @@ CATHODIC_PROTECTION = ModuleEntry(
     check_inputs=_check_cp,
 )
 
+# ---------------------------------------------------------------- lifting: padeye and dynamic factor
+
+_LIFT_INPUTS: dict[str, Any] = {"gross_mass_t": REQUIRED, "location": "offshore", "operational_class": "R60",
+                                "num_slings": 1, "skew_load_factor": 1.0, "most_loaded_share": None,
+                                "sling_angle_deg": None}
+_LIFT_UNITS = {"gross_mass_t": "t", "skew_load_factor": "-", "most_loaded_share": "-", "sling_angle_deg": "deg"}
+_LIFT_SOURCE = ("digitalmodel.lifting_lug.code_checks",)
+_N001 = "DNVGL-ST-N001 (2016-06)"
+_D273 = "DNV 2.7-3 (2011-05)"
+
+
+def _check_lift(inputs: Mapping[str, Any]) -> None:
+    if inputs["location"] not in ("onshore", "inshore", "offshore"):
+        raise ValueError("location must be 'onshore', 'inshore' or 'offshore'")
+    if inputs["operational_class"] not in ("R60", "R45", "R30"):
+        raise ValueError("operational_class must be 'R60', 'R45' or 'R30'")
+    if inputs["num_slings"] not in (1, 2, 3, 4):
+        raise ValueError("num_slings must be 1, 2, 3 or 4")
+
+
+def _check_padeye(inputs: Mapping[str, Any]) -> None:
+    _check_lift(inputs)
+    if inputs["padeye_use"] not in ("single_lift", "multiple_lifts", "pin_rotates"):
+        raise ValueError("padeye_use must be 'single_lift', 'multiple_lifts' or 'pin_rotates'")
+
+
+LIFTING_PADEYE = ModuleEntry(
+    module="lifting_padeye",
+    title="Lifting padeye: governing utilisation of bearing and tear-out for one lift",
+    quantity="governing utilisation of the padeye checks", unit="-", higher_is_more_onerous=True,
+    source_modules=_LIFT_SOURCE,
+    shared_inputs={**_LIFT_INPUTS, "plate_thickness_mm": REQUIRED, "pin_diameter_mm": REQUIRED,
+                   "hole_diameter_mm": REQUIRED, "outer_radius_mm": REQUIRED, "yield_strength_mpa": REQUIRED,
+                   "padeye_use": "single_lift"},
+    input_units={**_LIFT_UNITS, "plate_thickness_mm": "mm", "pin_diameter_mm": "mm", "hole_diameter_mm": "mm",
+                 "outer_radius_mm": "mm", "yield_strength_mpa": "MPa"},
+    codes=(
+        CodeEntry(_N001, "digitalmodel.lifting_lug.code_checks.n001_checks", r.lifting_padeye_n001, LRFD),
+        CodeEntry(_D273, "digitalmodel.lifting_lug.code_checks.dnv_273_checks", r.lifting_padeye_273, WSD),
+    ),
+    other_codes=(OtherCode("AISC ASD", "lifting_lug.workflow takes the load factors as inputs and holds none, "
+                                       "so it does not answer the same question from the same mass"),),
+    note="Each code runs its own load factors, stress limit and bearing and tear-out formulas, from the lift mass. "
+         "N001 divides yield by 1.15 and multiplies the load by the Table 16-1 dynamic factor, 1.30 consequence "
+         "and 1.30 load factor; 2.7-3 uses 0.85 of yield with the Table 3-4 design factor and 1.4 for a lift point. "
+         "No cheek plates. Skew factor, share and sling angle are shared inputs.",
+    check_inputs=_check_padeye,
+)
+
+LIFT_DYNAMIC_FACTOR = ModuleEntry(
+    module="lift_dynamic_factor",
+    title="Dynamic factor of a lift in air on the static load",
+    quantity="dynamic factor on the static load", unit="-", higher_is_more_onerous=True,
+    source_modules=_LIFT_SOURCE,
+    shared_inputs=_LIFT_INPUTS, input_units=_LIFT_UNITS,
+    codes=(
+        CodeEntry(_N001, "digitalmodel.lifting_lug.code_checks.n001_dynamic_factor", r.lift_factor_n001, LRFD),
+        CodeEntry(_D273, "digitalmodel.lifting_lug.code_checks.dnv_273_load_factors", r.lift_factor_273, WSD),
+        CodeEntry("API RP 2A-WSD (21st edition)", "digitalmodel.lifting_lug.code_checks.api_rp_2a_wsd_lift_load_factor",
+                  r.lift_factor_api_2a, WSD),
+    ),
+    note="Only the dynamic part is compared. The other factors each code multiplies on (N001 consequence and load, "
+         "2.7-3 lift point 1.4) show as 'other load factors', and the allowable stress differs too (yield/1.15, "
+         "0.85 yield, 0.6 yield), so a larger dynamic factor does not mean a larger design load. N001 and 2.7-3 "
+         "take the mass; API RP 2A-WSD takes the site only (onshore is land, inshore is sheltered). 2.7-3 takes "
+         "its class (R60, R45, R30) as input.",
+    check_inputs=_check_lift,
+)
+
 # ---------------------------------------------------------------- modules with fewer than two runnable codes
 
 ON_BOTTOM_STABILITY = ModuleEntry(
@@ -204,15 +328,6 @@ ON_BOTTOM_STABILITY = ModuleEntry(
                  OtherCode("BS 8010-3 (1993)", "no function: the study applied the static rule by hand")),
 )
 
-VIV_SCREENING = ModuleEntry(
-    module="viv_screening", title="Free-span VIV onset screening",
-    quantity="largest current that passes the onset screen", unit="m/s", higher_is_more_onerous=False,
-    source_modules=("digitalmodel.subsea.pipeline.free_span", "digitalmodel.wind.vortex"),
-    shared_inputs={}, input_units={},
-    other_codes=(OtherCode("DNV-RP-F105", "the only pipeline VIV code the module holds"),
-                 OtherCode("EN 1991-1-4 (wind.vortex)", "not comparable: a wind code for cross-flow vortex shedding, "
-                                                        "not in-line VIV of a pipe span in current")),
-)
 
 TUBULAR_JOINTS = ModuleEntry(
     module="tubular_joints", title="Tubular joint strength",
@@ -241,8 +356,9 @@ WIND_BASIS = ModuleEntry(
 )
 
 REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
-    PRESSURE_CONTAINMENT, COLLAPSE, SN_FATIGUE, MOORING_STRENGTH, CATHODIC_PROTECTION,
+    PRESSURE_CONTAINMENT, COLLAPSE, SN_FATIGUE, SN_FATIGUE_DAMAGE, SN_FATIGUE_KNEE, MOORING_STRENGTH, CATHODIC_PROTECTION,
     ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS, WIND_BASIS,
+    LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR,
 )}
 
 # Multi-code source modules without an entry yet, and why. The list may only shrink.

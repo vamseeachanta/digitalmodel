@@ -1,0 +1,1 @@
+- Check explicit CalculiX DAT step and increment labels against the converged STA frame before returning integration-point stress evidence; retain separate FRD display data and headerless table support.
