@@ -1,0 +1,1 @@
+- Mesh machine plate cases now require explicit units, report the signed pressure resultant in N and retain classification and allowable provenance. Code acceptance is not established.
