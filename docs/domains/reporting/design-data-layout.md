@@ -11,6 +11,7 @@ clipping.
 | Revision | Date | What changed and why |
 |---|---|---|
 | A | 2026-10-19 | Document the existing width policy and add synthetic inputs for repeatable layout review. |
+| B | 2026-12-20 | Record the rendered review of issue #2024; the revision table was clipped and now wraps and scrolls. |
 
 ## Width policy and sources
 
@@ -99,3 +100,28 @@ Until that review is recorded, A4 and narrow-screen containment remain
 `NOT_EVALUATED`. If print clips an input, preserve the floor decision separately
 from any subsequent print-layout fix; text-preservation tests alone cannot close
 that finding.
+
+## Rendered review, 20 December 2026
+
+Browser: Chromium 158.0.8127.88 (headless, Playwright 1.63.0), on Linux.
+Input: the example above, generated on main `d28bf023`. Method: for every table
+cell, the position of its last character is compared with the right edge of
+`.doc`, or with the scroll extent of the cell's container when that container
+has `overflow-x:auto`. Print is measured with print media at the printable
+width of the page: A4 210 mm less 2 × 12 mm = 703 px, Letter 8.5 in less
+2 × 12 mm = 778 px. The A4 PDF was printed with the CSS page size overridden.
+
+| Check | Design-data tables | Revision table, main `d28bf023` | Revision table, this revision |
+|---|---|---|---|
+| Screen 320, 360 and 390 px | No document-level overflow; each group scrolls locally; every last character is reachable, including the end of the identifier | 599 px table in a 304 to 374 px section; description cut and By column hidden, with no scroll | Table at the 440 px floor scrolls inside its section; every last character is reachable |
+| Screen 768 and 1280 px, 200-character description | Not affected | 1,645 px table; 682 px hidden at 1280 px | Description wraps; table fills the 952 px column |
+| A4 print, 703 px | Table 685 px in a 687 px container; final phrase and all 216 identifier characters printed (PDF text) | Long description: 1,645 px table, clipped | Fits, 687 px |
+| Letter print, 778 px | Fits, 760 px | Long description: clipped | Fits, 762 px |
+
+The 200-character description is a synthetic revision row added to the example
+for this check only. Result: the design-data floor and scroll policy keeps every
+input reachable at the widths above. The revision table clipped content and is
+corrected by the revision-table rules in the packaged stylesheet. Firefox,
+Safari and printing from a desktop print dialog are not checked. The rules use
+`:has()`; a browser without it keeps the old clipping on a narrow screen but still wraps
+the description.

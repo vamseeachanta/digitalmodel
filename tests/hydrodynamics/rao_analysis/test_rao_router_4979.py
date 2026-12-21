@@ -31,8 +31,9 @@ def test_missing_rao_file_is_refused(tmp_path):
         "check_units",
     ],
 )
-def test_rao_check_stubs_do_not_pass_silently(name):
+def test_rao_checks_do_not_pass_without_data(name):
+    """The checks now run (#36); without RAO data they still refuse instead of passing."""
     from digitalmodel.hydrodynamics.rao_analysis import RAOAnalysis
 
-    with pytest.raises(NotImplementedError):
-        getattr(RAOAnalysis(), name)()
+    with pytest.raises((TypeError, ValueError)):
+        getattr(RAOAnalysis(), name)({})

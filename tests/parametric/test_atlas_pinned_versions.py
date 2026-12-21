@@ -18,4 +18,4 @@ def test_drilling_riser_operability_versions_load(atlas_id):
 
 def test_default_points_at_current_version():
     atlas = Atlas.load(ROOT, "drilling_riser_operability")
-    assert atlas.atlas_id == "982c2e1c718a"  # rebuilt for the plastic moment in #5456; grid unchanged
+    assert atlas.atlas_id == "f73ddf45c883"  # rebuilt for LF-normalized fingerprint in #2761; grid unchanged

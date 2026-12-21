@@ -64,9 +64,8 @@ def shard_steps(job, domain, monkeypatch, capsys):
 
 @pytest.mark.parametrize("domain", [d.name for d in parse_domains(ROOT / "tests/DOMAINS.md")])
 def test_sweep_includes_pr_shard_steps(domain, monkeypatch, capsys):
-    # runs-on differs on purpose: the nightly sweep uses GitHub-hosted runners
-    # (owner decision, 17 Dec 2026), while push runs keep our own runners.
-    assert SWEEP["runs-on"] == "${{ matrix.runner }}"
+    # The caller event differs. The shard labels and fallback image must agree.
+    assert SWEEP["runs-on"].replace("'schedule'", "'push'") == PR["runs-on"]
     for field in ("env", "defaults"):
         assert PR.get(field) == SWEEP.get(field)
     pr = shard_steps(PR, domain, monkeypatch, capsys)

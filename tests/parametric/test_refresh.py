@@ -610,7 +610,7 @@ def test_cleanup_failure_preserves_build_outcome(
             "inspect before removal") in capsys.readouterr().out
 
 
-def test_parametric_tests_have_a_hosted_job():
+def test_parametric_tests_use_the_same_x64_pool_as_atlas_drift():
     import yaml
 
     workflow = yaml.safe_load(
@@ -619,7 +619,9 @@ def test_parametric_tests_have_a_hosted_job():
         )
     )
     job = workflow["jobs"]["parametric-tests"]
-    assert job["runs-on"] == "ubuntu-latest"
+    assert job["runs-on"] == workflow["jobs"]["atlas-drift"]["runs-on"]
+    assert '["self-hosted","Linux","X64"]' in job["runs-on"]
+    assert "|| 'ubuntu-latest'" in job["runs-on"]
     # Run both jobs whenever the caller selects the atlas workflow.
     assert "if" not in job
     checkout = job["steps"][0]

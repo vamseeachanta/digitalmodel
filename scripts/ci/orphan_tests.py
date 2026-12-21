@@ -25,12 +25,13 @@ OPAQUE_STEPS = {
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
     "docs": "21422580722acd91e85c",
-    "full-matrix-sweep": "ecba2456c4eaea406800",
+    # Order all nightly domains by duration. The shard commands are unchanged.
+    "full-matrix-sweep": "a455d114b7e0b6680841",
     "gmsh-meshing-tests": "3b5587cc7e9465f2e31d",
     # Calls docs.yml for validation before the strict build and deployment.
     "pages": "2d0edd785ce9382860c3",
-    # Both jobs run on pushes, nightly and on PRs selected by pr-docs-atlas.
-    "parametric-atlas-drift": "49fdf7a74e0d41775e7a",
+    # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
+    "parametric-atlas-drift": "92fc90942212d8f4b4f6",
     # Reads the PR diff and calls docs and atlas workflows, audited separately.
     "pr-docs-atlas": "cf05d64e6968494eec23",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
@@ -39,7 +40,8 @@ OPAQUE_STEPS = {
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "467c7b8df18de3809817",
     "publish": "b40937cfdd7c3fa2f5fd",
-    "quality-gates-by-domain": "f85bf9376c44c216b473",
+    # Run every domain on main and scope develop. Same commands, longest first.
+    "quality-gates-by-domain": "cbb4798e7311ce02eb09",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     "quality-gates": "4b368a9f0d57d11e7997",
     # Builds and caches the PR test environment on main; runs no test.
