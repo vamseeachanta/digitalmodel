@@ -46,7 +46,7 @@ Table 3. Offshore and subsea: what digitalmodel reads, writes or checks independ
 
 | Tool | What digitalmodel does | Module | Test |
 |---|---|---|---|
-| ETAP, PowerFactory, SKM | Independent: Newton-Raphson load flow and IEEE C37.112 relay coordination as our own calculations; no file exchange with those tools | [`src/digitalmodel/power/analysis/load_flow.py`](../../../src/digitalmodel/power/analysis/load_flow.py) | [`tests/power/analysis/test_load_flow.py`](../../../tests/power/analysis/test_load_flow.py) |
+| ETAP, PowerFactory, SKM | Independent: Newton-Raphson load flow and IEEE C37.112 relay coordination as calculations in this repository; no file exchange with those tools | [`src/digitalmodel/power/analysis/load_flow.py`](../../../src/digitalmodel/power/analysis/load_flow.py) | [`tests/power/analysis/test_load_flow.py`](../../../tests/power/analysis/test_load_flow.py) |
 | EPLAN, Cadmatic, AVEVA | Nothing yet: no reader or writer found | - | - |
 
 Table 4. Electrical: what digitalmodel reads, writes or checks independently.
@@ -116,7 +116,7 @@ Table 7. Generated from `tests/contracts/mcp_ported_functions.yaml`, pinned by `
 
 These feed the roadmap. Each is a statement of what was not found in `src/`, not a decision to build.
 
-- **Electrical design tools (EPLAN, Cadmatic, AVEVA):** no file formats handled. Our power module is calculation only. A reader for one neutral exchange format would be the first step; whether it is worth building depends on demand.
+- **Electrical design tools (EPLAN, Cadmatic, AVEVA):** no file formats handled. The power module is calculation only. A reader for one neutral exchange format would be the first step; whether it is worth building depends on demand.
 - **Class rule tools (Nauticus Hull, NAPA Steel, Sesam):** only hull girder screening with user-supplied allowables. Rule scantling checks are not covered, and rule text is licensed.
 - **SACS and MOSES formats:** no readers or writers. Candidate only if a user brings such models.
 - **Femap, STAR-CCM+, Fluent, FINE/Marine, HELYX, and Abaqus results:** none handled (Abaqus-format decks are only written for CalculiX). Open solvers (CalculiX, MYSTRAN, OpenFOAM) cover the same disciplines.

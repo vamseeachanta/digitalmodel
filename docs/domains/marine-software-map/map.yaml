@@ -1,6 +1,6 @@
 # Where digitalmodel sits on the marine software map (#5654).
 # Curated rows for the tools in the public "Which marine software goes where?" post, parts 1 and 2.
-# relation: reads, writes, reads and writes, independent (our own calculation of the same question, no file
+# relation: reads, writes, reads and writes, independent (a calculation in this repository of the same question, no file
 # exchange), none (nothing found in src/). Every evidence path must exist: tests/docs/test_marine_software_map.py.
 # The page is built from this file, the code-spread registry and tests/contracts/mcp_ported_functions.yaml by
 # scripts/docs/build_marine_software_map.py. No product ranking.
@@ -95,7 +95,7 @@ categories:
     tools:
       - tool: ETAP, PowerFactory, SKM
         relation: independent
-        what: Newton-Raphson load flow and IEEE C37.112 relay coordination as our own calculations; no file exchange with those tools
+        what: Newton-Raphson load flow and IEEE C37.112 relay coordination as calculations in this repository; no file exchange with those tools
         module: src/digitalmodel/power/analysis/load_flow.py
         test: tests/power/analysis/test_load_flow.py
       - tool: EPLAN, Cadmatic, AVEVA
@@ -118,7 +118,7 @@ independent_checks:
 
 gaps:
   - gap: Electrical design tools (EPLAN, Cadmatic, AVEVA)
-    note: no file formats handled. Our power module is calculation only. A reader for one neutral exchange format would be the first step; whether it is worth building depends on demand.
+    note: no file formats handled. The power module is calculation only. A reader for one neutral exchange format would be the first step; whether it is worth building depends on demand.
   - gap: Class rule tools (Nauticus Hull, NAPA Steel, Sesam)
     note: only hull girder screening with user-supplied allowables. Rule scantling checks are not covered, and rule text is licensed.
   - gap: SACS and MOSES formats
