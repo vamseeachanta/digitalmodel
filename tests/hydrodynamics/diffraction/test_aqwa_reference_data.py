@@ -14,7 +14,7 @@ def rows(name):
         return list(csv.DictReader(stream))
 
 
-@pytest.mark.parametrize("kind,count", [("rope", 230), ("wire", 16), ("chain", 49)])
+@pytest.mark.parametrize("kind,count", [("rope", 257), ("wire", 16), ("chain", 49)])
 def test_line_properties(kind, count):
     records = rows(kind)
     assert (
