@@ -1,0 +1,1 @@
+- Compare design codes for one size, or sizes under one code, in the wall thickness demo's lifecycle chart; add interval decisions that keep display rounding separate (`reporting.result_precision`) and the page for citation version 1.
