@@ -1,0 +1,1 @@
+- S-lay (#5530) now carries assumed retained touchdown tension and curvature into lateral buckling, upheaval and free-span fatigue screens. The worked example includes hand checks and local pressure comparisons.
