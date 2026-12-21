@@ -67,6 +67,10 @@ _REFERENCES = {
     "wind_basis": {k: InputReference(v, "tests/code_sensitivity/test_wind_basis.py", interval=len(v) == 2)
                    for k, v in {"speed_m_s": (30.0, 60 * 0.514444), "period_s": (30, 600),
                                 "rho": (1.225,), "area_m2": (1.0, 3.0), "cf": (1.0, 2.0)}.items()},
+    "berth_line_limit": {k: InputReference(v, "tests/code_sensitivity/test_berth_line_codes.py", interval=k == "tension_kn")
+                         for k, v in {"tension_kn": (0.0, 784.5), "line_mbl_kn": (784.5,),
+                                      "ship_design_mbl_kn": (640.0,), "material": ("synthetic", "wire"),
+                                      "wet_nylon": (False, True), "pretension_percent_mbl": (7.5,)}.items()},
 }
 
 

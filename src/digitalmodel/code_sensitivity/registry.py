@@ -319,6 +319,59 @@ LIFT_DYNAMIC_FACTOR = ModuleEntry(
     check_inputs=_check_lift,
 )
 
+# ---------------------------------------------------------------- berth mooring: working limit of one line
+
+
+def _check_berth_line(inputs: Mapping[str, Any]) -> None:
+    if inputs["material"] not in ("synthetic", "wire"):
+        raise ValueError("material must be 'synthetic' or 'wire'")
+    if not isinstance(inputs["wet_nylon"], bool):
+        raise ValueError("wet_nylon must be True or False")
+    if inputs["wet_nylon"] and inputs["material"] != "synthetic":
+        raise ValueError("wet_nylon applies to a synthetic line only")
+    for name in ("tension_kn", "line_mbl_kn", "ship_design_mbl_kn"):
+        v = inputs[name]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not v >= 0 or v == float("inf"):
+            raise ValueError(f"{name} must be a finite number, not negative")
+    if not inputs["line_mbl_kn"] > 0 or not inputs["ship_design_mbl_kn"] > 0:
+        raise ValueError("line_mbl_kn and ship_design_mbl_kn must be positive")
+    p = inputs["pretension_percent_mbl"]
+    if p is not None and (isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p < 100):
+        raise ValueError("pretension_percent_mbl must be from 0 to below 100, or None")
+
+
+_BERTH_LIMITS = "digitalmodel.subsea.mooring_analysis.berth_limits"
+_PIANC_153B = "PIANC MarCom WG 153B (2022)"
+BERTH_LINE_LIMIT = ModuleEntry(
+    module="berth_line_limit",
+    title="Berth mooring line: highest steady tension allowed in one line",
+    quantity="allowed steady line tension", unit="kN", higher_is_more_onerous=False,
+    source_modules=(_BERTH_LIMITS,),
+    shared_inputs={"tension_kn": REQUIRED, "line_mbl_kn": REQUIRED, "ship_design_mbl_kn": REQUIRED,
+                   "material": "synthetic", "wet_nylon": False, "pretension_percent_mbl": None},
+    input_units={"tension_kn": "kN", "line_mbl_kn": "kN", "ship_design_mbl_kn": "kN", "material": "-",
+                 "wet_nylon": "-", "pretension_percent_mbl": "% MBL"},
+    codes=(
+        CodeEntry("OCIMF MEG4 (2018)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_meg4,
+                  "working limit as a share of line MBL"),
+        CodeEntry("UFC 4-159-03 (2020)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_ufc,
+                  "minimum quasi-static factor of safety on new break strength"),
+        CodeEntry(_PIANC_153B, f"{_BERTH_LIMITS}.PIANC_WG153B_LIMITS", r.berth_line_pianc,
+                  "winch brake setting as a share of ship design MBL",
+                  not_comparable=lambda inputs: "gives the winch brake setting (7.5, p. 7-171) and a typical "
+                  "pretension (p. 7-166); a working limit of the line itself is not established from the clauses "
+                  "held"),
+    ),
+    other_codes=(OtherCode("BS 6349-4:2014", "not established: its clauses on mooring line loads and pretension "
+                                             "are not held in a public source the repository can cite"),),
+    note="The same line and tension go through each code. MEG4 allows 50 % of MBL for a synthetic line and 55 % for "
+         "wire; UFC 4-159-03 asks for a factor of safety of 3.0 on new break strength for both, so 33.3 %, and takes "
+         "15 % off wet nylon. The spread is one safety factor on the same breaking load, not a different physics. "
+         "MEG4 and PIANC also set the winch brake at 60 % of the ship design MBL; it renders below the MEG4 line "
+         "limit when the ship design MBL is under 0.83 of the line MBL. On pretension only PIANC gives a number (5 to 10 % of MBL); MEG4 and UFC give none.",
+    check_inputs=_check_berth_line,
+)
+
 # ---------------------------------------------------------------- modules with fewer than two runnable codes
 
 ON_BOTTOM_STABILITY = ModuleEntry(
@@ -359,7 +412,7 @@ WIND_BASIS = ModuleEntry(
 REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
     PRESSURE_CONTAINMENT, COLLAPSE, SN_FATIGUE, SN_FATIGUE_DAMAGE, SN_FATIGUE_KNEE, MOORING_STRENGTH, CATHODIC_PROTECTION,
     ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS, WIND_BASIS,
-    LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR, MORISON_MEMBER,
+    LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR, MORISON_MEMBER, BERTH_LINE_LIMIT,
 )}
 
 # Multi-code source modules without an entry yet, and why. The list may only shrink.
