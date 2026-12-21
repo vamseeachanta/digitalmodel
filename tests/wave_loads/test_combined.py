@@ -96,7 +96,11 @@ def test_published_tables_match():
         assert len(saved) == len(rows)
         for got, want in zip(saved, rows):
             for key, value in want.items():
-                if isinstance(value, (float, int)):
+                if key.endswith('_phase_rad'):
+                    # The load is flat at its peak, so the peak's phase is only located to
+                    # about sqrt(machine epsilon), 1e-8 rad, and differs between platforms.
+                    assert float(got[key]) == pytest.approx(value, abs=1e-6)
+                elif isinstance(value, (float, int)):
                     assert float(got[key]) == pytest.approx(value, rel=1e-12, abs=1e-10)
                 else:
                     assert got[key] == value
