@@ -1,0 +1,173 @@
+{
+  "auxiliary_bore_area_m2": 0.012414333237888693,
+  "inputs": {
+    "aux_lines_present": 1,
+    "fea_type": "Fatigue",
+    "joint_columns": [
+      "Component",
+      "Joint Type",
+      "Weight Method",
+      "Pipe OD",
+      "Pipe WT",
+      "Length",
+      "Dry wt.",
+      "Wet wt.",
+      "Drag Diameter",
+      "Lateral Drag Coefficient, Fatigue, Cd",
+      "Axial Drag Coefficient, Fatigue, Cd",
+      "Lateral Added mass, Ca",
+      "Axial Added mass, Ca"
+    ],
+    "joints": [
+      [
+        "Bare joint",
+        "riser_joint",
+        "calculated",
+        21.0,
+        0.875,
+        75.0,
+        null,
+        null,
+        null,
+        1.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        "Buoyancy joint",
+        "riser_joint",
+        "measured",
+        21.0,
+        0.875,
+        75.0,
+        30.0,
+        5.0,
+        54.0,
+        1.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        "Choke line",
+        "auxiliary_line",
+        "calculated",
+        4.5,
+        0.5,
+        75.0,
+        null,
+        null,
+        null,
+        1.0,
+        0.0,
+        1.0,
+        0.0
+      ],
+      [
+        "Kill line",
+        "auxiliary_line",
+        "calculated",
+        4.5,
+        0.5,
+        75.0,
+        null,
+        null,
+        null,
+        1.0,
+        0.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "material": {
+      "Fluid": {
+        "Rho": 1025.0
+      },
+      "SeaWater": {
+        "Rho": 1025.0
+      },
+      "Steel": {
+        "E": 30000000.0,
+        "Grades": {
+          "API 5L X80": {
+            "SMUS": 95000,
+            "SMYS": 80000
+          }
+        },
+        "Poissionsratio": 0.3,
+        "Rho": 0.2817929
+      }
+    }
+  },
+  "joints": [
+    {
+      "A": 0.03569120805892999,
+      "Ai": 0.1877667902230665,
+      "E": 206842718.7950509,
+      "EA": 7382466.511988908,
+      "EI": 241585.52403105,
+      "I": 0.0011679672624610197,
+      "ID": 0.48895,
+      "MassPerUnitLength": 278.39612788645417,
+      "Name": "Bare joint",
+      "OD": 0.5334,
+      "SMYS": 551580.5834534689,
+      "buoyancy_diameter": 0.5334,
+      "drag_diameter": 0.5334,
+      "internal_fluid_ID": 0.5048549519416443,
+      "wet_weight_per_unit_length": 241.81263962605092
+    },
+    {
+      "A": 0.03569120805892999,
+      "Ai": 0.1877667902230665,
+      "E": 206842718.7950509,
+      "EA": 7382466.511988908,
+      "EI": 241585.52403105,
+      "I": 0.0011679672624610197,
+      "ID": 0.48895,
+      "MassPerUnitLength": 595.2755905511812,
+      "Name": "Buoyancy joint",
+      "OD": 0.924810289480352,
+      "SMYS": 551580.5834534689,
+      "buoyancy_diameter": 0.924810289480352,
+      "drag_diameter": 1.3716,
+      "internal_fluid_ID": 0.5048549519416443,
+      "wet_weight_per_unit_length": 99.21259842519687
+    },
+    {
+      "A": 0.0040536598327799815,
+      "Ai": 0.006207166618944346,
+      "E": 206842718.7950509,
+      "EA": 838470.0208825025,
+      "EI": 1098.799241053628,
+      "I": 5.312245204736302e-06,
+      "ID": 0.08889999999999999,
+      "MassPerUnitLength": 31.619081073173152,
+      "Name": "Choke line",
+      "OD": 0.1143,
+      "SMYS": 551580.5834534689,
+      "buoyancy_diameter": 0.1143,
+      "drag_diameter": 0.1143,
+      "internal_fluid_ID": 0.1539793167928732,
+      "wet_weight_per_unit_length": 27.46407974457367
+    },
+    {
+      "A": 0.0040536598327799815,
+      "Ai": 0.006207166618944346,
+      "E": 206842718.7950509,
+      "EA": 838470.0208825025,
+      "EI": 1098.799241053628,
+      "I": 5.312245204736302e-06,
+      "ID": 0.08889999999999999,
+      "MassPerUnitLength": 31.619081073173152,
+      "Name": "Kill line",
+      "OD": 0.1143,
+      "SMYS": 551580.5834534689,
+      "buoyancy_diameter": 0.1143,
+      "drag_diameter": 0.1143,
+      "internal_fluid_ID": 0.1539793167928732,
+      "wet_weight_per_unit_length": 27.46407974457367
+    }
+  ]
+}
