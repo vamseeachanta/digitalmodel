@@ -78,7 +78,10 @@ def test_declared_source_files_exist():
 
 
 @pytest.mark.parametrize("workflow_id", _traced_ids())
-def test_response_runs_only_declared_or_excused_modules(workflow_id):
+def test_response_runs_only_declared_or_excused_modules(workflow_id, monkeypatch):
+    # Match CI so the mooring response validates the tracked citation even
+    # when a locally configured wiki lacks the page.
+    monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT))
     row = refresh._row(workflow_id)
     block = row["parametric"]
     basename = row["basename"]
