@@ -20,7 +20,7 @@ The range is an input with no default. A project may set a narrower range than P
 
 ## Method
 
-1. Put the ship at its design position. Take each line from the point where it leaves the hull to its hook or bitt.
+1. Put the ship at its design position. Take each line from its chock to its hook or bitt. If a line lies against an upright hull side on the way, use the distance along the line; its slope stays the same.
 2. Find the pretensions inside the range that give zero net force along the berth and zero moment about the middle of the fenders. Of all such sets, use the one closest to the target.
 3. Report the pull toward the berth. The fenders carry it; check their compression.
 4. If no set exists, the ship will not stay there within that range. Change the line plan or the range.
@@ -45,6 +45,20 @@ A made-up ship with six line pairs of 700 kN MBL. The lines are listed in `examp
 | **Pull toward the berth (kN)** | **360** | **357** |
 
 Table 2. With equal pretension the ship would slide 3.1 m aft before the lines balanced.
+
+## Line load limits, as a share of line strength
+
+| Share of ship design MBL | What it is | Source |
+|---:|---|---|
+| 5 to 10 % | Typical pretension in a mooring analysis at jetties | PIANC MarCom WG 153B (2022), p. 7-166 |
+| 50 % | Working limit of a synthetic line, and the most a winch may pull before it renders | OCIMF MEG4 (2018), pp. 97 and 153 |
+| 55 % | Working limit of a steel wire line | MEG4, p. 97 |
+| 60 % | Winch brake setting. The brake holds up to here and then slips, with one layer of line on the drum | MEG4 6.3.4.1, p. 157; PIANC WG 153B 7.5, p. 7-171 |
+| 80 % | Load a new brake must be able to hold under ISO 3730, before it is turned down to 60 % | MEG4 6.3.4.1, p. 157 |
+
+Table 3. Paraphrased. Check the source before citing it. ISO 3730 itself was not checked.
+
+A second layer of line on the drum makes the brake slip at 11 % less, about 53 % of MBL. A fourth layer makes it slip at 25 % less, about 45 %. A spring-applied brake tested to 60 % can end up holding 70 to 80 %. PIANC does not treat brake slip as fully reliable, so do not design on it. The function on this page does not model the brake.
 
 ## Next improvements
 

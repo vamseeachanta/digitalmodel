@@ -506,7 +506,8 @@ def atlas_basis(root: Path = ROOT) -> set[str]:
     tree = ast.parse((root / ATLAS_REFRESH).read_text(encoding="utf-8"))
     (table,) = [node.value for node in tree.body
                 if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "SOURCE_FILES"]
-    rows = load_registry(root / ATLAS_REGISTRY)["workflows"]
+    # Only the recorded paths are needed, so a sparse checkout is enough.
+    rows = load_registry(root / ATLAS_REGISTRY, check_files=False)["workflows"]
     return {ATLAS_REGISTRY, REGISTRY_LOADER, ATLAS_REFRESH,
             *(path for paths in ast.literal_eval(table).values() for path in paths),
             *(row["input"] for row in rows if row.get("parametric"))}
