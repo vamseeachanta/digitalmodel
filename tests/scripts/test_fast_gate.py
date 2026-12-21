@@ -610,19 +610,20 @@ def test_budget_never_filters_explicit_nodes_or_contracts(tmp_path, monkeypatch,
     assert "--budget-marker" not in calls[0]
 
 
-def test_pr_uses_domains_that_read_the_changed_module(tmp_path, monkeypatch):
-    # Two files share a source unit. Only the first has a reader in the marine domain.
+def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, monkeypatch):
     package = tmp_path / "src/digitalmodel/subsea"
     package.mkdir(parents=True)
     for filename, code in {
         "__init__.py": "", "joint.py": "LENGTH = 2", "other.py": "HEIGHT = 3",
-        "adapter.py": "from .joint import LENGTH",
+        "adapter.py": "from .joint import LENGTH", "unread.py": "WIDTH = 4",
     }.items():
         (package / filename).write_text(code)
     files = {
         "tests/subsea/test_joint.py": "from digitalmodel.subsea.joint import LENGTH",
         "tests/subsea/test_other.py": "from digitalmodel.subsea.other import HEIGHT",
         "tests/marine/test_adapter.py": "from digitalmodel.subsea import adapter",
+        "tests/subsea/test_indirect.py": "from tests.helpers import LENGTH",
+        "tests/marine/local/test_fixture.py": "def test_fixture(): pass",
         "tests/audit/test_paths.py": 'REVIEWED = "src/digitalmodel/subsea/other.py"',
         "tests/extra/test_other.py": "from digitalmodel.subsea import other",
     }
@@ -630,6 +631,8 @@ def test_pr_uses_domains_that_read_the_changed_module(tmp_path, monkeypatch):
         path = tmp_path / name
         path.parent.mkdir(exist_ok=True, parents=True)
         path.write_text(code)
+    (tmp_path / "tests/helpers.py").write_text("from digitalmodel.subsea.joint import LENGTH")
+    (tmp_path / "tests/marine/local/conftest.py").write_text("from digitalmodel.subsea import joint")
     shards = {name: ([f for f in files if f.startswith(f"tests/{name}/")], ["test"])
               for name in ("subsea", "marine", "extra", "audit")}
     monkeypatch.setattr(generate_owners, "shard_tests", lambda root: shards)
@@ -637,12 +640,22 @@ def test_pr_uses_domains_that_read_the_changed_module(tmp_path, monkeypatch):
     other = "src/digitalmodel/subsea/other.py"
     unknown = "src/digitalmodel/subsea/new.py"
     init = "src/digitalmodel/subsea/__init__.py"
-    owners, _ = fast_gate.read_owners(tmp_path, [joint, other, unknown, init])
+    unread = "src/digitalmodel/subsea/unread.py"
+    owners, _ = fast_gate.read_owners(tmp_path, [joint, other, unknown, init, unread])
     result = fast_gate.select([joint], owners, [], tmp_path, pr=True)
     assert result["shards"] == ["audit", "marine", "subsea"]
-    assert result["selected"] == sorted(set(files) - {"tests/extra/test_other.py"})
+    assert result["selected"] == [
+        "tests/audit/test_paths.py",
+        "tests/marine/local/test_fixture.py",
+        "tests/marine/test_adapter.py",
+        "tests/subsea/test_indirect.py",
+        "tests/subsea/test_joint.py",
+    ]
     assert fast_gate.select([other], owners, [], tmp_path, pr=True)["shards"] == ["audit", "extra", "subsea"]
-    for changed in ([joint, other], [joint, "tests/extra/test_other.py"], [unknown], [init]):
+    for test in ("tests/subsea/test_other.py", "tests/extra/test_other.py"):
+        assert fast_gate.select([joint, test], owners, [], tmp_path, pr=True)["selected"] == sorted(
+            [*result["selected"], test])
+    for changed in ([joint, other], [unknown], [init], [unread]):
         assert fast_gate.select(changed, owners, [], tmp_path, pr=True)["selected"] == sorted(files)
     assert fast_gate.select([joint], owners, [], tmp_path)["selected"] == sorted(files)
 
