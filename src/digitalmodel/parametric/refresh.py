@@ -17,6 +17,8 @@ just because an unrelated commit landed — only when its own basis moves.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from copy import deepcopy
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -228,8 +230,15 @@ LIBRARY_EXPECTATIONS: dict[str, dict[str, Any]] = {
 }
 
 
+@lru_cache(maxsize=1)
+def _parse_registry(text: str) -> list[dict[str, Any]]:
+    return yaml.safe_load(text)["workflows"]
+
+
 def _registry_rows() -> list[dict[str, Any]]:
-    return yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))["workflows"]
+    # An atlas sweep reads the same registry for each fingerprint. Key by
+    # content so edits are visible immediately and keep caller mutations local.
+    return deepcopy(_parse_registry(REGISTRY.read_text(encoding="utf-8")))
 
 
 def _row(workflow_id: str) -> dict[str, Any]:

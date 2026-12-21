@@ -8,7 +8,7 @@ escalation, the all-NaN-node guard, and the screening consumer.
 from __future__ import annotations
 
 import platform
-from pathlib import Path
+from functools import cache
 from unittest import mock
 
 import numpy as np
@@ -16,6 +16,7 @@ import pandas as pd
 import pytest
 
 from digitalmodel.drilling_riser import operability_atlas as oa
+from digitalmodel.drilling_riser import operability_screening as screening
 from digitalmodel.drilling_riser.operability_screening import (
     ESCALATE,
     INOPERABLE,
@@ -138,7 +139,6 @@ def test_out_of_range_escalates_never_clamps():
 def test_boundary_point_escalates_within_local_error_band():
     """A point whose interpolated UC band straddles 1.0 escalates (never a smooth
     interpolated operable/inoperable call)."""
-    atlas = _atlas()
     cfg = oa.load_config()
     # find an off-node point (an offset midpoint) whose true UC is nearest to 1.0
     best = None
@@ -164,10 +164,14 @@ def test_consumer_grades_operable_to_inoperable():
     assert "solver" not in lo.provenance
 
 
-def test_interpolated_verdict_is_never_operable_where_the_exact_run_fails():
+def test_interpolated_verdict_is_never_operable_where_the_exact_run_fails(monkeypatch):
     """#4860: with tension varying along the riser the drilling surface is steep
     near the 1.0 verdict. On a grid four times finer than the knots, no point
     that the exact envelope fails is screened OPERABLE."""
+    # The files stay fixed throughout this sweep. Load the real atlas once
+    # and the configuration once per token, then evaluate every grid point.
+    monkeypatch.setattr(screening, "_atlas", cache(screening._atlas))
+    monkeypatch.setattr(screening, "atlas_configuration", cache(screening.atlas_configuration))
     cfg = oa.load_config()
     unsafe = []
     for token in ("rsu_a__drilling", "rsu_b__drilling"):

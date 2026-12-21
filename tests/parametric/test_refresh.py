@@ -29,6 +29,16 @@ def test_fingerprint_is_deterministic():
     assert len(a) == 64
 
 
+def test_registry_lookups_isolate_mutations_and_see_edits(tmp_path, monkeypatch):
+    registry = tmp_path / "registry.yaml"
+    monkeypatch.setattr(refresh, "REGISTRY", registry)
+    registry.write_text("workflows: [{id: demo, parametric: {axes: [a]}}]\n")
+    refresh._row("demo")["parametric"]["axes"].append("extra")
+    assert refresh._row("demo")["parametric"]["axes"] == ["a"]
+    registry.write_text("workflows: [{id: demo, parametric: {axes: [b]}}]\n")
+    assert refresh._row("demo")["parametric"]["axes"] == ["b"]
+
+
 def test_parametric_workflow_ids_discovered():
     ids = set(refresh.parametric_workflow_ids())
     assert {"mooring-fatigue", "api-rp-2rd-riser", "rao-tabulation"} <= ids

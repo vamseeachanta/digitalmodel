@@ -82,54 +82,67 @@ def _argument_name(node: ast.AST) -> str | None:
     return None
 
 
+def _arguments(call: ast.Call):
+    """Keep positions until a starred argument, and explicit keywords throughout."""
+    for index, argument in enumerate(call.args):
+        if isinstance(argument, ast.Starred):
+            break
+        yield index, _argument_name(argument)
+    for keyword in call.keywords:
+        if keyword.arg:
+            yield keyword.arg, _argument_name(keyword.value)
+
+
 def scan(package: Path = PACKAGE) -> list[Border]:
     """Return every call border whose argument and parameter units differ."""
-    trees, definitions = {}, defaultdict(list)
+    # Resolve calls after seeing all definitions, including duplicates in later
+    # files. Keep only argument names and locations so each tree can be released.
+    arguments, definitions = [], defaultdict(list)
     for path in sorted(package.rglob("*.py")):
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
         except (SyntaxError, UnicodeDecodeError):
             continue
-        trees[path] = tree
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 params = [a.arg for a in node.args.posonlyargs + node.args.args]
                 if params and params[0] in {"self", "cls"}:
                     params = params[1:]
                 definitions[node.name].append((path, node.lineno, params))
+            elif isinstance(node, ast.Call):
+                func = node.func
+                name = func.id if isinstance(func, ast.Name) else (
+                    func.attr if isinstance(func, ast.Attribute) else None)
+                if name:
+                    for slot, argument in _arguments(node):
+                        if argument:
+                            arguments.append((path, node.lineno, name, slot, argument))
+
     root = package.parents[1]
     found = []
-    for path, tree in trees.items():
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Call):
+    for path, line, name, slot, argument in arguments:
+        candidates = definitions.get(name, ())
+        if len(candidates) != 1:
+            continue
+        def_path, def_line, params = candidates[0]
+        if isinstance(slot, int):
+            if slot >= len(params):
                 continue
-            func = node.func
-            name = func.id if isinstance(func, ast.Name) else (
-                func.attr if isinstance(func, ast.Attribute) else None)
-            candidates = definitions.get(name or "", [])
-            if len(candidates) != 1:
-                continue
-            def_path, def_line, params = candidates[0]
-            pairs = []
-            for index, argument in enumerate(node.args):
-                if isinstance(argument, ast.Starred) or index >= len(params):
-                    break
-                pairs.append((params[index], argument))
-            pairs += [(kw.arg, kw.value) for kw in node.keywords if kw.arg]
-            for parameter, argument in pairs:
-                argument_name = _argument_name(argument)
-                a_unit, p_unit = unit_of(argument_name), unit_of(parameter)
-                if not (a_unit and p_unit) or a_unit == p_unit:
-                    continue
-                (a_dim, a_si), (p_dim, p_si) = UNITS[a_unit], UNITS[p_unit]
-                factor = a_si / p_si if a_dim == p_dim else None
-                if factor is not None and abs(factor - 1) < 1e-6:
-                    continue
-                found.append(Border(
-                    f"{path.relative_to(root).as_posix()}:{node.lineno}",
-                    f"{def_path.relative_to(root).as_posix()}:{def_line} {name}",
-                    parameter, argument_name, p_unit, a_unit, factor,
-                ))
+            parameter = params[slot]
+        else:
+            parameter = slot
+        a_unit, p_unit = unit_of(argument), unit_of(parameter)
+        if not (a_unit and p_unit) or a_unit == p_unit:
+            continue
+        (a_dim, a_si), (p_dim, p_si) = UNITS[a_unit], UNITS[p_unit]
+        factor = a_si / p_si if a_dim == p_dim else None
+        if factor is not None and abs(factor - 1) < 1e-6:
+            continue
+        found.append(Border(
+            f"{path.relative_to(root).as_posix()}:{line}",
+            f"{def_path.relative_to(root).as_posix()}:{def_line} {name}",
+            parameter, argument, p_unit, a_unit, factor,
+        ))
     return found
 
 
