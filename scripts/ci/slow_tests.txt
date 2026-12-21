@@ -58,3 +58,8 @@ tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaig
 tests/solvers/orcaflex/modular_generator/test_campaign_generator.py::TestCampaignGeneratorGenerate::test_campaign_generator_generate_returns_result
 tests/solvers/orcaflex/test_model_catalogue.py::test_committed_page_is_fresh
 tests/solvers/orcaflex/test_yaml_validator_timestep.py::test_production_validator_accepts_campaign_objects
+# Native FEM checks measured on 21 Dec 2026 with Python 3.12 and CalculiX 2.21.
+tests/solvers/calculix/test_fem_chain.py::TestFEMChain::test_solve_returns_success
+tests/visualization/design_tools/test_design_table_fem.py::TestDesignTableFEMMode::test_batch_fem_runs
+tests/visualization/design_tools/test_design_table_fem.py::TestDesignTableFEMMode::test_export_results_yaml
+tests/visualization/design_tools/test_design_table_fem.py::TestDesignTableFEMMode::test_kt_monotonic_with_hole_ratio

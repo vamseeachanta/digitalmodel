@@ -1,1 +1,1 @@
-- Add the simply supported square plate bending reference, three structured shell decks and a native CalculiX comparison for center deflection, moments and reaction balance. Native agreement is not established.
+- Add the simply supported square plate bending reference, three structured shell decks and a native CalculiX comparison for center deflection, moments and reaction balance. Full mesh convergence is not established.
