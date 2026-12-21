@@ -3,7 +3,8 @@
 The single index of every engineering standard implemented in digitalmodel:
 standard → edition → module(s) → tests. The reference strings are defined once in
 `src/digitalmodel/codes.py` (`CodeReference` constants + `REGISTER`), which the
-strength/FFS results carry as `code_reference` (issue #1092). This register is
+strength/FFS results carry as `code_reference` (issue #1092). Screening citations
+identify the method used at that step. This register is
 kept in sync with `codes.REGISTER` by
 `tests/asset_integrity/test_codes_register.py`.
 
@@ -15,9 +16,20 @@ kept in sync with `codes.REGISTER` by
 | Standard | Edition | Module(s) | Tests |
 |---|---|---|---|
 | ASME B31G | 2012 | `asset_integrity/corroded_pipe.py` | `test_corroded_pipe`, `test_code_provenance` |
-| DNV-RP-F101 | 2021 | `asset_integrity/dnv_rp_f101.py` | `test_dnv_rp_f101` |
+| DNV-RP-F101 | January 2015 | `asset_integrity/dnv_rp_f101.py` | `test_dnv_rp_f101` |
 | API 579-1/ASME FFS-1 | 2021 | `asset_integrity/assessment/*`, `structural_analysis/plate_metal_loss_ffs.py` | `test_ffs_*`, `test_code_provenance` |
 | BS 7910 | 2019 | `asset_integrity/common/fad.py` | `test_ffs_assessment` |
+| ASME B31.8 | 2022 | `asset_integrity/assessment/level1_screener.py` (`ASME_B31_8_SCREENING`) | `test_pipeline_ffs_assessment` |
+
+The pipeline workflow cites January 2015 for single-defect capacity. The module
+mentions 2015 and 2017 together. Its Part B pressure factors and worked checks
+cite October 2010. Qualification against a single edition is not established.
+Part A reports the selected factor basis separately. The June 2026 provenance
+record retains the earlier 2021 label as history.
+
+Level 1 screening cites ASME B31.8 (2022). Wall design and dent checks retain
+the 2020 reference. The active Level 2 engine cites API 579-1/ASME FFS-1
+(2021). The 2016 citations belong to legacy helpers.
 
 ## Buckling / plated structures
 

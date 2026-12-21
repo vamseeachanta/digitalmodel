@@ -1,8 +1,10 @@
 # ABOUTME: Verifies every strength/capacity result carries its governing
 # ABOUTME: code_reference (issue #1092) and that it surfaces in the lookup JSON.
 import pandas as pd
+import pytest
 
 from digitalmodel import codes
+from digitalmodel.asset_integrity.circumferential_defect import dnv_f101_combined_loading
 from digitalmodel.asset_integrity.corroded_pipe import (
     b31g_original,
     modified_b31g,
@@ -190,3 +192,23 @@ def test_cn_30_1_edition_is_marked_unconfirmed():
 
     assert girder_web_frame.DNV_CN_30_1.label == "DNV CN 30.1 (edition to confirm)"
     assert girder_web_frame.DNV_CN_30_1.label in girder_web_frame.CODE_REFERENCE
+
+
+def test_citation_only_consumers_preserve_design_labels():
+    result = dnv_f101_single_defect(30.0, 0.375, 0.15, 8.0, 66_700.0)
+    assert result.code_reference == "DNV-RP-F101 (January 2015)"
+    assert "October 2010" in result.details["part_b_basis"]
+    with pytest.raises(NotImplementedError) as exc:
+        dnv_f101_combined_loading(
+            D=30.0, t=0.375, d=0.15, L=8.0, c=2.0, smts_psi=66_700.0, sigma_L_psi=-1000.0
+        )
+    assert result.code_reference in str(exc.value)
+
+    design = WallThicknessAnalyzer(
+        PipeGeometry(outer_diameter=0.3239, wall_thickness=0.0127,
+                     corrosion_allowance=0.003),
+        PipeMaterial(grade="X65", smys=448e6, smts=531e6),
+        DesignLoads(internal_pressure=20e6, external_pressure=5e6),
+        DesignFactors(), DesignCode.ASME_B31_8,
+    ).perform_analysis()
+    assert design.code_reference == "ASME B31.8 (2020)"
