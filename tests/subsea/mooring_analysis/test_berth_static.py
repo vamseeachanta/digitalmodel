@@ -114,7 +114,7 @@ def test_small_loads_match_the_linearised_stiffness():
     load = ExternalLoad(fx_kn=1.0, fy_kn=-0.5, mz_knm=20.0)
     got = solve_berth(lines, [fender], load, ship_side_y_m=0.0)
     base = solve_berth(lines, [fender], ExternalLoad(), ship_side_y_m=0.0)
-    k = berth_stiffness(stiff, [Fender(5.0, 800.0, compression_m=0.2)]).matrix
+    k = berth_stiffness(stiff, [Fender(5.0, 800.0, compression_m=0.2)], ship_side_y_m=0.0).matrix
     # The design position is not balanced for this plan, so compare the change from the zero-load state.
     delta = np.array(
         [got.surge_m - base.surge_m, got.sway_m - base.sway_m, np.radians(got.yaw_deg - base.yaw_deg)]
@@ -154,3 +154,61 @@ def test_mbl_flag_and_inputs_and_non_convergence():
         SolverFender("f", 0.0, ((0, 0), (1, 5), (1, 6)))
     with pytest.raises(ValueError, match="unique"):
         solve_berth(surge_pair() + surge_pair(), [], ExternalLoad(), ship_side_y_m=0.0)
+
+
+def _numerical_stiffness(lines, fenders, side_y, h=(0.5, 0.5, 5.0)):
+    """Stiffness from the solver: invert the compliance found by central differences of small loads."""
+    compliance = np.zeros((3, 3))
+    for j in range(3):
+        load = np.zeros(3)
+        load[j] = h[j]
+        out = []
+        for sign in (1.0, -1.0):
+            r = solve_berth(lines, fenders, ExternalLoad(*(sign * load)), ship_side_y_m=side_y)
+            out.append(np.array([r.surge_m, r.sway_m, np.radians(r.yaw_deg)]))
+        compliance[:, j] = (out[0] - out[1]) / (2 * h[j])
+    return np.linalg.inv(compliance)
+
+
+def balanced_plan():
+    """Surge pair and breast pair (pull 2 x 50 kN toward the berth) held off by two fenders of 1000 kN/m at
+    x = +-15 m, each 0.05 m in (50 kN): the design position is in balance. Ship side at y = 3 m."""
+    fenders = [SolverFender(f"f{x:+.0f}", x, ((0, 0), (1, 1000)), initial_deflection_m=0.05) for x in (-15.0, 15.0)]
+    return surge_pair() + breast_pair(), fenders, 3.0
+
+
+def test_solver_obeys_reciprocity_and_fender_preload_couples_surge_and_yaw():
+    # Lines and frictionless fenders store energy, so the stiffness must be symmetric (Maxwell-Betti: the surge from
+    # a unit yaw moment equals the yaw from a unit surge force). Every line has its fairlead at y = 0 and pulls along
+    # x or y, so the only surge-yaw term is the fender preload: K_xpsi = K_psix = -(50 + 50) = -100 kN m/m.
+    lines, fenders, side = balanced_plan()
+    assert max(map(abs, solve_berth(lines, fenders, ExternalLoad(), ship_side_y_m=side).initial_imbalance)) < 1e-9
+    k = _numerical_stiffness(lines, fenders, side)
+    assert k[0, 2] == pytest.approx(-100.0, rel=1e-5)
+    assert k[2, 0] == pytest.approx(-100.0, rel=1e-5)
+
+
+def test_balanced_plan_matches_berth_stiffness_closely():
+    # Same plan in berth_stiffness: line stiffness EA / L0 (tangent of the solver's law), fender preload 50 kN each.
+    lines, fenders, side = balanced_plan()
+    stiff = [
+        StiffLine(ln.name, ln.fairlead, ln.bitt, EA / (np.linalg.norm(np.subtract(ln.bitt, ln.fairlead)) / (1 + T0 / EA)),
+                  T0)
+        for ln in lines
+    ]
+    k = berth_stiffness(stiff, [Fender(f.x_m, 1000.0, 0.05) for f in fenders], ship_side_y_m=side).matrix
+    np.testing.assert_allclose(_numerical_stiffness(lines, fenders, side), k, rtol=1e-5, atol=1e-3)
+
+
+def test_fender_reaction_is_normal_to_the_yawed_side():
+    # Under a yaw moment the ship turns; a frictionless fender pushes normal to the side, so its force on the berth
+    # has an along-berth part R tan(psi). Overall balance: the berth carries the whole external load.
+    lines, fenders, side = balanced_plan()
+    r = solve_berth(lines, fenders, ExternalLoad(0.0, 0.0, 400.0), ship_side_y_m=side)
+    assert abs(r.yaw_deg) > 0.01
+    assert r.berth_load_total_kn == pytest.approx((0.0, 0.0), abs=1e-6)
+    lines_x = sum(ln.count * r.berth_load_on_bitts_kn[ln.name][0] for ln in lines)
+    tan = np.tan(np.radians(r.yaw_deg))
+    fenders_x = -sum(r.fender_reaction_kn[f.name] for f in fenders) * tan
+    assert lines_x + fenders_x == pytest.approx(0.0, abs=1e-6)
+    assert fenders_x != pytest.approx(0.0, abs=1e-3)

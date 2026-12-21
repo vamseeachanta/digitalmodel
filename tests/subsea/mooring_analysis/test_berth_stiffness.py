@@ -181,14 +181,16 @@ def test_elevation_cuts_the_horizontal_stiffness():
 
 
 def test_fender_is_a_one_sided_spring():
-    # A fender of 500 kN/m at x = 10 adds 500 to sway, 5000 to sway-yaw and 50000 to yaw, only while in contact.
+    # A fender of 500 kN/m at x = 10 adds 500 to sway, 5000 to sway-yaw and 50000 to yaw, only while in contact
+    # (ship side at the reference y, so the preload adds nothing to yaw; see the preload test below).
     base = berth_stiffness(four_lines())
-    on = berth_stiffness(four_lines(), fenders=[Fender(10.0, 500.0, compression_m=0.05)])
+    on = berth_stiffness(four_lines(), fenders=[Fender(10.0, 500.0, compression_m=0.05)], ship_side_y_m=0.0)
     off = berth_stiffness(four_lines(), fenders=[Fender(10.0, 500.0, compression_m=0.0)])
     assert on.sway - base.sway == pytest.approx(500.0)
     assert on.matrix[1, 2] - base.matrix[1, 2] == pytest.approx(5000.0)
     assert on.yaw - base.yaw == pytest.approx(50000.0)
     assert on.surge == pytest.approx(base.surge)
+    assert on.matrix[0, 2] - base.matrix[0, 2] == pytest.approx(-25.0)  # preload 500 x 0.05
     assert on.fenders_engaged == (True,)
     assert off.sway == pytest.approx(base.sway)
     assert off.fenders_engaged == (False,)
@@ -311,3 +313,68 @@ def test_mass_is_checked():
         natural_periods(stiff, ShipMass(0.0, 0.0, 0.0, 1.0, 0.0))
     with pytest.raises(ValueError, match="added"):
         natural_periods(stiff, ShipMass(1.0, -1.0, 0.0, 1.0, 0.0))
+
+
+# ---------------------------------------------------------------- tangent stiffness at the pretension, fender preload
+
+
+def test_line_measured_at_its_pretension_has_tangent_stiffness_ea_over_unstretched_length():
+    # The catalogue EA is tension over strain on the unstretched length: T = EA (L - L0) / L0, so dT/dL = EA / L0.
+    # A 60 m fairlead-to-bitt line at 7 % MBL: T0 = 0.07 x 900.24588 = 63.017212 kN, strain 63.017212 / 2846.50062
+    # = 0.0221385, L0 = 60 / 1.0221385 = 58.700461 m, k = 2846.50062 / 58.700461 = (2846.50062 + 63.017212) / 60
+    # = 48.491964 kN/m, 2.2 % above EA / L = 47.441677.
+    rope = load_rope("nuflex", 68)
+    got = line_stiffness(rope, 60.0, pretension_kn=0.07 * rope.mbl_kn)
+    assert got.k_kn_per_m == pytest.approx(48.491964, abs=1e-5)
+    assert got.unstretched_length_m == pytest.approx(58.700461, abs=1e-5)
+    assert got.equivalent_ea_kn == pytest.approx(2846.50062, rel=1e-8)  # one rope: the rope's own EA
+    assert got.at_pretension_kn == pytest.approx(63.017212, abs=1e-6)
+    # Without a pretension the lengths are unstretched lengths and k = EA / L as before.
+    assert line_stiffness(rope, 60.0).unstretched_length_m == 60.0
+
+
+def test_line_with_tail_at_its_pretension():
+    # HMPE 34 mm 60 m + megaflex 72 mm 11 m at T0 = 57.6045 kN:
+    # 1/k = 60 / (37776.4693 + 57.6045) + 11 / (3160.9847 + 57.6045), k = 199.85936 kN/m (197.30799 at T0 = 0).
+    # L0 = 60 / (1 + 57.6045 / 37776.4693) + 11 / (1 + 57.6045 / 3160.9847) = 70.711775 m, so EA_eq = k L0 = 14132.410.
+    got = line_stiffness(load_rope("hyper_xii", 34), 60.0, load_rope("megaflex", 72), 11.0, pretension_kn=57.6045)
+    assert got.k_kn_per_m == pytest.approx(199.85936, abs=1e-4)
+    assert got.unstretched_length_m == pytest.approx(70.711775, abs=1e-5)
+    assert got.equivalent_ea_kn == pytest.approx(14132.410, abs=1e-2)
+    # A single linear law of EA_eq on L0 has the same tension at the design length: EA_eq (71 - L0) / L0 = T0.
+    assert got.equivalent_ea_kn * (71.0 - got.unstretched_length_m) / got.unstretched_length_m == pytest.approx(
+        57.6045, rel=1e-9
+    )
+
+
+@pytest.mark.parametrize("pretension", [-1.0, math.nan, math.inf])
+def test_bad_pretension_is_refused(pretension):
+    with pytest.raises(ValueError, match="pretension"):
+        line_stiffness(load_rope("nuflex", 68), 60.0, pretension_kn=pretension)
+
+
+def test_fender_preload_couples_surge_and_yaw_and_stiffens_yaw():
+    # Frictionless fender: its reaction R0 = 500 x 0.05 = 25 kN is normal to the ship's side. At x = 10, side at
+    # y = 16 from the reference: surge-yaw -R0 = -25 (both ways), yaw + k x^2 + R0 y_side = 50000 + 400 = 50400.
+    base = berth_stiffness(four_lines())
+    on = berth_stiffness(four_lines(), fenders=[Fender(10.0, 500.0, compression_m=0.05)], ship_side_y_m=16.0)
+    d = on.matrix - base.matrix
+    assert d[0, 2] == pytest.approx(-25.0) and d[2, 0] == pytest.approx(-25.0)
+    assert d[2, 2] == pytest.approx(50400.0)
+    assert d[1, 1] == pytest.approx(500.0) and d[1, 2] == pytest.approx(5000.0)
+    assert d[0, 0] == pytest.approx(0.0) and d[0, 1] == pytest.approx(0.0)
+    # A reaction given by the caller (non-linear fender: tangent 500 kN/m, reaction 40 kN) replaces k x compression.
+    given = berth_stiffness(
+        four_lines(), fenders=[Fender(10.0, 500.0, compression_m=0.05, reaction_kn=40.0)], ship_side_y_m=16.0
+    )
+    assert (given.matrix - base.matrix)[2, 0] == pytest.approx(-40.0)
+    assert (given.matrix - base.matrix)[2, 2] == pytest.approx(50000.0 + 40.0 * 16.0)
+
+
+def test_preloaded_fender_needs_the_ship_side():
+    with pytest.raises(ValueError, match="ship_side_y_m"):
+        berth_stiffness(four_lines(), fenders=[Fender(10.0, 500.0, compression_m=0.05)])
+    # An open fender carries no preload, so the side is not needed.
+    berth_stiffness(four_lines(), fenders=[Fender(10.0, 500.0, compression_m=0.0)])
+    with pytest.raises(ValueError, match="reaction"):
+        Fender(10.0, 500.0, compression_m=0.05, reaction_kn=-1.0)

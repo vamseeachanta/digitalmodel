@@ -1,15 +1,15 @@
 # Berth stiffness and natural periods for different ropes
 
-**On a generic Supramax-size bulk carrier, HMPE lines of the strength of 80 t PP/PET lines give 16 to 17 times the surge, sway and yaw stiffness without a tail, and 4 to 5 times with an 11 m tail, and shorten the natural periods by a factor of 2 to 4.** This page shows how to see that before a time-domain run.
+**On a generic Supramax-size bulk carrier, HMPE lines of the strength of 80 t PP/PET lines give about 16 times the surge, sway and yaw stiffness without a tail, and 4 to 5 times with an 11 m tail, and shorten the natural periods by a factor of 2 to 4.** This page shows how to see that before a time-domain run.
 
 The calculation is `digitalmodel.subsea.mooring_analysis.berth_stiffness`. It builds on `line_strength.py` (design breaking load), `berth_pretension.py` (pretension per line) and the rope catalogue `src/digitalmodel/data/marine_engineering/aqwa/rope.csv`. Tests: `tests/subsea/mooring_analysis/test_berth_stiffness.py` and `test_berth_stiffness_example.py`.
 
 ## Method
 
-1. **One line.** k = EA / L. A main line and a tail in series give 1/k = L1/EA1 + L2/EA2. EA is the catalogue modulus times area, one secant value per rope. It does not change with load, so 7 % pretension sets the line tension and not EA.
+1. **One line.** k = EA / L0, the tangent of T = EA (L − L0) / L0 at the pretension, where L0 is the unstretched length. EA is the catalogue modulus times area, one secant value per rope, and is tension over strain on the unstretched length (as in `berth_static`). Given the fairlead-to-bitt length L at pretension T0 (`pretension_kn=`), L0 = L / (1 + T0/EA) and k = (EA + T0) / L: 2 to 2.5 % above EA / L for the PP/PET ropes here at 7 % MBL, 0.15 % for HMPE. A main line and a tail in series give 1/k = L1/(EA1 + T0) + L2/(EA2 + T0). With no pretension the lengths are unstretched lengths and k = EA / L. EA does not change with load, so the pretension changes k only through L0.
 2. **Estimates are flagged.** The Hyper XII sheet gives no stretch. The catalogue carries the 55 GPa modulus that it uses for the other HMPE series, and the result carries `ea_is_estimate = True` with a note. `load_rope(..., modulus_gpa=)` replaces the modulus and flags it the same way. Every catalogue row has status `estimate`; the flag marks the rows that have no stretch data at all.
 3. **The berth.** Each line is straight and weightless, from fairlead to bitt. For a small ship motion d of the fairlead, the force on the ship changes by −[k u uᵀ + (T/L)(I − u uᵀ)] d. u is the unit vector from fairlead to bitt, which includes the elevation angle, and T is the pretension. The second term is the geometric stiffness of the pretension. For yaw, each line adds r·F₀ (r is the fairlead position from the yaw reference, F₀ = T u) because the pretension turns with the fairlead. With no pretension and flat lines in a symmetric layout, sway stiffness is the sum of k cos² of the plan angles from the sway axis. The tests check the matrix against a numerical derivative of the nonlinear line forces.
-4. **Fenders.** A fender is a one-sided spring in sway at a position along the berth. It adds stiffness only when it is in contact (compression above zero at the design position). Fender friction and the shift of the contact point with yaw are not modelled.
+4. **Fenders.** A fender is a one-sided spring in sway at a position along the berth, frictionless on the ship's straight side. It adds stiffness only when it is in contact (compression above zero at the design position): kf in sway, kf a in sway-yaw and kf a² in yaw (a is the fender position from the yaw reference). Because there is no friction the reaction is normal to the ship's side, as in `berth_static`, so the preload R0 also adds −R0 to surge-yaw, both ways, and R0 b to yaw (b is the ship side y from the yaw reference: a yawed side pushes its ends into the fender). `berth_stiffness(..., ship_side_y_m=)` gives b and is required when an engaged fender carries a preload. A fender with a non-linear curve takes its tangent stiffness and `reaction_kn=`. The matrix is symmetric. Fender friction is not modelled. The tests check the matrix against offsets from `berth_static` for small loads to 1 part in 10⁵, and on the berth worked example to 1 part in 10⁶.
 5. **Periods.** T = 2π√(M/K) for each motion, with mass and added mass given by the caller. The function also returns the three periods of the coupled 3 × 3 system. A motion with no restoring stiffness has an infinite period.
 
 Heave, roll, pitch, line weight and sag and friction at the fairlead are not modelled. Units: m, kN, tonne (1 t = 1 kN s²/m), s. Axes: x along the berth, y toward the berth, z up.
@@ -36,27 +36,27 @@ The catalogue has no PP/PET rope of exactly 65 t or 80 t, so the nearest breakin
 
 | Option | Rope | Tail | MBL (t) | Surge (kN/m) | Sway (kN/m) | Yaw (MN m/rad) | T surge (s) | T sway (s) | T yaw (s) |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| PP/PET 65 t | nuflex 56 mm | none | 63.2 | 205 | 286 | 1,850 | 121.8 | 131.8 | 71.1 |
-| PP/PET 80 t | megaflex 60 mm | none | 81.1 | 240 | 335 | 2,164 | 112.5 | 121.9 | 65.7 |
-| HMPE 80 t with tail | hyper_xii 34 mm | megaflex 72 mm | 83.9 | 1,176 | 1,471 | 9,326 | 50.8 | 58.2 | 31.7 |
-| HMPE 80 t, no tail | hyper_xii 34 mm | none | 83.9 | 3,897 | 5,530 | 35,615 | 27.9 | 30.0 | 16.2 |
+| PP/PET 65 t | nuflex 56 mm | none | 63.2 | 209 | 293 | 1,891 | 120.5 | 130.4 | 70.3 |
+| PP/PET 80 t | megaflex 60 mm | none | 81.1 | 246 | 343 | 2,217 | 111.2 | 120.4 | 65.0 |
+| HMPE 80 t with tail | hyper_xii 34 mm | megaflex 72 mm | 83.9 | 1,193 | 1,492 | 9,464 | 50.5 | 57.7 | 31.4 |
+| HMPE 80 t, no tail | hyper_xii 34 mm | none | 83.9 | 3,903 | 5,539 | 35,669 | 27.9 | 30.0 | 16.2 |
 
 Table 2. Stiffness and natural periods of the lines alone. HMPE rows use an estimated EA (55 GPa assumed, the Hyper XII sheet gives no stretch).
 
-With the two fenders in contact (net pull toward the berth 592 kN, 0.15 m compression), sway and yaw change as follows. Surge is unchanged.
+With the two fenders in contact (net pull toward the berth 592 kN, 0.15 m compression), sway and yaw change as follows. Surge is unchanged; the fender preload couples surge with yaw.
 
 | Option | Sway (kN/m) | T sway (s) | T yaw (s) |
 |---|---:|---:|---:|
-| PP/PET 65 t | 4,286 | 34.1 | 41.4 |
-| PP/PET 80 t | 4,335 | 33.9 | 40.3 |
-| HMPE 80 t with tail | 5,471 | 30.2 | 26.9 |
-| HMPE 80 t, no tail | 9,530 | 22.8 | 15.4 |
+| PP/PET 65 t | 4,293 | 34.0 | 41.2 |
+| PP/PET 80 t | 4,343 | 33.8 | 40.1 |
+| HMPE 80 t with tail | 5,492 | 30.1 | 26.8 |
+| HMPE 80 t, no tail | 9,539 | 22.8 | 15.4 |
 
 Table 3. The same options with fenders in contact.
 
 ### What changes
 
-Going from 65 t to 80 t PP/PET raises line stiffness by 17 % (surge 205 to 240 kN/m) and shortens the periods by 7 to 8 %, because the thicker rope has more area. Changing to HMPE of the same strength with an 11 m tail raises surge stiffness 4.9 times (240 to 1,176 kN/m) and halves the surge period (112.5 to 50.8 s). The tail carries most of the elongation: the same HMPE lines without it are 3.3 times stiffer again, so the tail length and tail rope are as important as the main rope. With the fenders in contact, sway is dominated by the fenders and the HMPE lines with a tail move the sway period by about 4 s; surge and yaw have no fender spring, so they show the full effect. The result is a screening comparison. The catalogue EA is one secant value, real ropes stiffen with load and age, and the HMPE EA is an estimate, so a rope test or the maker's load-extension curve is needed before the periods are used in a design; this is `not established` here.
+Going from 65 t to 80 t PP/PET raises line stiffness by 17 % (surge 209 to 246 kN/m) and shortens the periods by 7 to 8 %, because the thicker rope has more area. Changing to HMPE of the same strength with an 11 m tail raises surge stiffness 4.9 times (246 to 1,193 kN/m) and halves the surge period (111.2 to 50.5 s). The tail carries most of the elongation: the same HMPE lines without it are 3.3 times stiffer again, so the tail length and tail rope are as important as the main rope. With the fenders in contact, sway is dominated by the fenders and the HMPE lines with a tail move the sway period by about 4 s; surge and yaw have no fender spring, so they show the full effect. The result is a screening comparison. The catalogue EA is one secant value, real ropes stiffen with load and age, and the HMPE EA is an estimate, so a rope test or the maker's load-extension curve is needed before the periods are used in a design; this is `not established` here.
 
 ## Catalogue note
 

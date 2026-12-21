@@ -236,8 +236,9 @@ def build_case(rope_name: str, water_level: str, draft: str) -> CaseModel:
     for ln in lines:
         length = math.dist(ln.fairlead, ln.receiver)
         tail_len = TAIL_LENGTH_M if tail else 0.0
-        k = line_stiffness(rope, length - tail_len, tail, tail_len)
         t0 = balance.tension_kn[ln.name]
+        # Lengths are fairlead to bitt at the pretension, so the tangent stiffness is EA / L0 (as in the solver).
+        k = line_stiffness(rope, length - tail_len, tail, tail_len, pretension_kn=t0)
         solver_lines.append(SolverLine(ln.name, ln.fairlead, ln.receiver, LoadStrain.linear(k.equivalent_ea_kn), t0,
                                        ln.mbl_kn, ln.count))
         stiff_lines.append(StiffLine(ln.name, ln.fairlead, ln.receiver, k.k_kn_per_m, t0, ln.count))
@@ -252,7 +253,7 @@ def run_case(rope_name: str, water_level: str, draft: str) -> CaseResult:
     static = solve_berth(m.solver_lines, m.solver_fenders, load, ship_side_y_m=SIDE_Y_M, reference=(0.0, 0.0),
                          load_steps=20)
     checks = tuple(check_lines(m.lines, static.line_tension_kn, LIMITS))
-    stiff = berth_stiffness(m.stiff_lines, m.stiff_fenders)
+    stiff = berth_stiffness(m.stiff_lines, m.stiff_fenders, ship_side_y_m=SIDE_Y_M)
     mass = ShipMass(DISPLACEMENT_T, ADDED["surge"] * DISPLACEMENT_T, ADDED["sway"] * DISPLACEMENT_T,
                     DISPLACEMENT_T * GYRADIUS_M**2, ADDED["yaw"] * DISPLACEMENT_T * GYRADIUS_M**2)
     return CaseResult(rope_name, f"{draft}, {water_level}", m.balance, static, checks, m.initial_deflection_m, stiff,

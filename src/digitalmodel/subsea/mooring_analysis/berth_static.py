@@ -19,7 +19,10 @@ Model:
   slope continues; ``line_over_mbl`` reports any line above its MBL.
 * Fender: acts at its position along the berth on the ship's straight side. Its deflection is the initial
   deflection plus the outward movement of the side line there (surge, sway and yaw included); no reaction
-  below zero deflection. The reaction pushes the ship away from the berth. No friction.
+  below zero deflection. No friction, so the force on the ship is normal to its side: R along -y and
+  R tan(yaw) along x, where R is the curve reaction at the deflection. This is the force that does work on
+  the fender's deflection, so lines and fenders together store energy and the stiffness about any balance is
+  symmetric (the surge from a unit yaw moment equals the yaw from a unit surge force).
 * External load: fixed in the world frame (it does not turn with yaw) and applied at ``reference``.
 * Equilibrium is found by stepping the external load up from zero in ``load_steps`` steps and solving each
   with a trust-region least-squares solver. A solution that leaves a residual above the tolerance raises
@@ -208,10 +211,12 @@ class _Model:
             f = ln.count * t * d[:2]
             arm = pos - centre
             total += (f[0], f[1], arm[0] * f[1] - arm[1] * f[0])
+        tan = math.tan(q[2])
         for f in self.fenders:
             r, _, y_side = self.fender_state(f, q)
             arm = np.array([f.x_m, y_side]) - centre
-            total += (0.0, -r, -arm[0] * r)
+            fx, fy = r * tan, -r  # normal to the yawed side
+            total += (fx, fy, arm[0] * fy - arm[1] * fx)
         return total
 
 
@@ -247,10 +252,19 @@ def solve_berth(
     q = zero.copy()
     for k in range(load_steps + 1):
         target = ext * (k / load_steps)
+        # Solve for the increment from the last step, starting at zero: the trust region of the solver starts at
+        # the size of its start point, so a start a round-off away from zero would never move.
+        start = q.copy()
         fit = least_squares(
-            lambda x: model.force(x) + target, q, method="trf", xtol=1e-14, ftol=1e-14, gtol=1e-14, max_nfev=2000
+            lambda d: model.force(start + d) + target,
+            np.zeros(3),
+            method="trf",
+            xtol=1e-14,
+            ftol=1e-14,
+            gtol=1e-14,
+            max_nfev=2000,
         )
-        q = fit.x
+        q = start + fit.x
     residual = model.force(q) + ext
     scale = max(1.0, float(np.abs(ext).max()), float(np.abs(initial).max()))
     if not np.all(np.isfinite(q)) or float(np.abs(residual).max()) > max(tolerance_kn, 1e-9 * scale):
@@ -273,7 +287,7 @@ def solve_berth(
     for f in fenders:
         r, dflt, _ = model.fender_state(f, q)
         deflection[f.name], reaction[f.name] = float(dflt), float(r)
-        total += (0.0, r)
+        total += (-r * math.tan(q[2]), r)
     return StaticResult(
         surge_m=float(q[0]),
         sway_m=float(q[1]),
