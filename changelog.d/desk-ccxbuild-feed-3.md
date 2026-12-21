@@ -1,0 +1,1 @@
+- Report center deflections, successive changes and hand errors for both square plate mesh ladders when CalculiX 2.22 results are available.

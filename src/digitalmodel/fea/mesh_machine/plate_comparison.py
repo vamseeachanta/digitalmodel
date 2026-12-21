@@ -28,6 +28,7 @@ def comparison_table(
     ]
     columns = [metrics]
     screens = []
+    deflections = []
     for support, results in (
         ("simply_supported", simply_supported),
         ("clamped", clamped),
@@ -53,6 +54,21 @@ def comparison_table(
         screens.append(
             f"FE convergence for {label} edges is {screen.status} ({screen.stop_reason})."
         )
+        for result, observation in zip(
+            results, screen.quantities["w"].history, strict=True
+        ):
+            w = observation.value
+            delta = observation.change_pct
+            change = "—" if delta is None else f"{delta:.4f}"
+            value = "not established" if w is None else f"{w:.9g}"
+            error = (
+                "not established"
+                if w is None
+                else f"{100 * abs((w - ref.w_mm) / ref.w_mm):.4f}"
+            )
+            deflections.append(
+                f"| {label} | {result.divisions} | {value} | {change} | {error} |"
+            )
         row = results[-1]
         factor = 6 / plate.design_thickness.mm**2
         edge = row.edge_mx if support == "clamped" else None
@@ -67,6 +83,18 @@ def comparison_table(
             None if edge is None else factor * edge,
         ]
         columns.append(["—" if x is None else f"{x:.6g}" for x in values])
+    if deflections:
+        screens.extend(
+            [
+                "",
+                "| Support | Divisions per side | Center w (mm) | Change (%) | Hand error (%) |",
+                "|---|---:|---:|---:|---:|",
+                *deflections,
+                "",
+                "Center deflection by mesh. Both successive changes and the finest "
+                "absolute percentage error against the hand value must be at most 2%.",
+            ]
+        )
     return "\n".join(
         [
             "| Quantity | Simply supported analytic | Supported FE 32×32 | Clamped analytic | Clamped FE 32×32 |",
