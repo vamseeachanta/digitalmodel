@@ -554,7 +554,7 @@ values:
 
   mooring.dnv.period:
     document: dnv-rp-c205
-    locator: "2.1.1 p14; 5.2.1 p47"
+    locator: "2.1.1 p14; 5.1 p47"
     locator_status: confirmed
     note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
     unit: "s"
@@ -568,7 +568,16 @@ values:
     note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
     unit: "-"
     meaning: "2016 reading; equivalence to registered 2020 edition not established"
-    value: {hour_over_30_non_hurricane: 0.753, hour_over_30_hurricane: 0.706, three_over_30_non_hurricane: 1.145, three_over_30_hurricane: 1.175}
+    value: {hour_over_30_non_hurricane: 0.753, hour_over_30_hurricane: 0.706, three_over_30_non_hurricane: 1.145, three_over_30_hurricane: 1.175, sixty_over_30_non_hurricane: 0.938, sixty_over_30_hurricane: 0.932}
+
+  gust.api2sk.older_api:
+    document: api-2sk
+    locator: "B.3.1, Eq. B.11 to B.13, p60"
+    locator_status: confirmed
+    note: "Read in the held copy, 2026-12-21. Gust factor of the older API spectrum: 1 + g I, g = g3 + n ln(3/t), t up to 60 s, I = i0 (z/zs)^exponent for z up to zs."
+    unit: "-"
+    meaning: "older API gust factor, independent of wind speed"
+    value: {g3: 3.0, n: 0.6, i0: 0.15, zs: 20.0, exponent: -0.125, t_max: 60.0}
 
   spectrum.npd.constants:
     document: orcina-spectra

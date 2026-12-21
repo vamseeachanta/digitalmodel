@@ -142,3 +142,9 @@ lookup table, and that the phase 3 pages match the code.
 [mooring-wind-basis.md](mooring-wind-basis.md) adds confirmed mooring periods,
 ISO 2005 conversion at 10 m, force-step charts, a seeded NPD spectrum study,
 a site input command and the `wind_basis` code-sensitivity entry.
+
+It also sets out what each code asks for, by clause: reference speed, what is held steady,
+gust spectrum, dynamic analysis and squalls. The records are in
+`src/digitalmodel/wind/data/mooring_code_methods.yml`. The same command writes the
+[HTML edition](mooring-wind-basis.html), which shows the code summary on each code name.
+Run `python -m digitalmodel.wind.mooring_report --write` after any change.
