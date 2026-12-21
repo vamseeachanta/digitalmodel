@@ -48,7 +48,7 @@ Run from the linked repository root with Python 3.12 and the existing dependenci
 
 | Study and source | What varied | Result for this case | Reproduce | Run status |
 |---|---|---|---|---|
-| Free-span vibration | Pipe or jumper, span, current and clearance | Of 680 cases, 122 pass, 70 fail in-line and 488 fail cross-flow. Duplicate [notebook](../notebooks/freespan-viv-demo.ipynb) also ran. | [`demo_01_dnv_freespan_viv.py`](../../examples/demos/gtm/demo_01_dnv_freespan_viv.py) | Ran |
+| Free-span vibration | Pipe or jumper, span, current and clearance | Of 680 cases, 122 pass, 70 fail in-line and 488 fail cross-flow. The [notebook](pipelines/freespan/freespan-viv-demo.ipynb) also ran. | [`demo_01_dnv_freespan_viv.py`](../../examples/demos/gtm/demo_01_dnv_freespan_viv.py) | Ran |
 | [Vibration pilot](../reports/viv-parametric-screening/index.html) | Tubular dimensions and current | The 60 m base span locks in at cross-flow mode 2. Its exact replay matched. | [`run_viv_pilot.py`](../../scripts/pilots/run_viv_pilot.py) | Ran |
 | Span and wall | Length and design wall | Doubling span from 40 to 80 ft at the first wall reduces the empty, simply supported first-mode in-line factor from 3.84 to 0.96. | [`viv-parametric/input.yml`](../../examples/workflows/viv-parametric/input.yml) | Ran |
 | Stack-up | Depth, mud weight and submerged weight | Top effective tension rises from 5.34 to 9.92 MN between the first and last rows. Wall is a label only. | [`riser-stackup-parametric/input.yml`](../../examples/workflows/riser-stackup-parametric/input.yml) | Ran |
