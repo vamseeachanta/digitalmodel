@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="450" height="300" viewBox="0 0 450 300">
+<title>Buoy and tether at 2200 m, schematic only</title>
+<g stroke="currentColor" fill="none" stroke-width="2">
+<path d="M10 30H430 M10 266H430 M119.51754726048316 86L190 266 M119.51754726048316 75Q105 266 20 266 M119.51754726048316 75Q280 190 380 30"/>
+<rect x="99.51754726048316" y="65" width="40" height="21"/><rect x="350" y="12" width="60" height="18"/>
+</g><g fill="currentColor" font-size="14" font-family="sans-serif">
+<text x="15" y="57">Buoy 250 m below surface</text>
+<text x="30" y="173">8 SCRs</text><text x="296" y="144">8 jumpers</text>
+<text x="202" y="219">1950 m tether</text><text x="148" y="288">Foundation</text></g></svg>
