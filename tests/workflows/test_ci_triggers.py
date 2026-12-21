@@ -20,8 +20,8 @@ import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # Workflows that gate pull requests and also run on main and develop pushes.
-# Owner decision, 17 Dec 2026 (PR checks in 2 to 3 minutes): the domain matrix,
-# atlas drift and meshing workflows left pull requests; pr-fast.yml now gives
+# Owner decision, 17 Dec 2026 (PR checks in 2 to 3 minutes): the domain matrix
+# and meshing workflows left pull requests. pr-fast.yml now gives
 # the "Domain test aggregate" check.
 GATES = ("quality-gates.yml",)
 # Workflows whose checkouts still build and guard a local merge of the live tip.
@@ -251,6 +251,7 @@ NOT_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.d
 # Jobs that start each pull-request workflow. Jobs that need them are skipped
 # with them, and the aggregates carry the same condition under always().
 DRAFT_GATED = {
+    "pr-docs-atlas.yml": {"paths": "${{ !github.event.pull_request.draft }}"},
     "pr-fast.yml": {
         "pr-tests": "${{ !github.event.pull_request.draft }}",
         "domain-test-aggregate": "${{ always() && !github.event.pull_request.draft }}",
@@ -258,7 +259,6 @@ DRAFT_GATED = {
     "quality-gates.yml": {
         "quality-gates": f"${{{{ {NOT_DRAFT} }}}}",
     },
-    "repo-structure.yml": {"repo-structure": f"${{{{ {NOT_DRAFT} }}}}"},
     "store-data-tests.yml": {"content-store": f"${{{{ {NOT_DRAFT} }}}}"},
 }
 
@@ -1202,8 +1202,8 @@ def test_manifest_history_requirement_matches_domain_mapping() -> None:
 
 @pytest.mark.parametrize("run_id", ("101", "102"))
 @pytest.mark.parametrize("event,ref,number,expected", (
-    ("pull_request", "refs/pull/1/merge", "1", "Repository Structure-1"),
-    ("pull_request", "refs/pull/2/merge", "2", "Repository Structure-2"),
+    ("pull_request", "refs/pull/1/merge", "1", "Quality Gates-pr-1"),
+    ("pull_request", "refs/pull/2/merge", "2", "Quality Gates-pr-2"),
     ("push", "refs/heads/main", None, "Repository Structure-run-{run_id}"),
     ("push", "refs/heads/topic", None, "Repository Structure-run-{run_id}"),
     ("push", "refs/heads/1", None, "Repository Structure-run-{run_id}"),
@@ -1222,7 +1222,7 @@ def test_repo_structure_cancels_superseded_runs(
 
     PR numbers group updates. Run IDs isolate pushes and manual runs.
     """
-    workflow = load_workflow("repo-structure.yml")
+    workflow = load_workflow("quality-gates.yml" if event == "pull_request" else "repo-structure.yml")
     concurrency = workflow["concurrency"]
     context = {
         "github.workflow": workflow["name"],
@@ -1238,7 +1238,10 @@ def test_repo_structure_cancels_superseded_runs(
     )
     assert group == expected.format(run_id=run_id)
     cancel = concurrency["cancel-in-progress"]
-    assert evaluate_expression(cancel[3:-2], context) is (event == "pull_request")
+    if event == "pull_request":
+        assert evaluate_expression(cancel[3:-2], context) is True
+    else:
+        assert cancel is False
 
 
 def test_lockfile_change_runs_every_shard() -> None:
@@ -1315,7 +1318,10 @@ def test_every_pull_request_workflow_runs_hosted_only() -> None:
         for job_id, job in workflow["jobs"].items():
             if "uses" in job:
                 called = load_workflow(Path(job["uses"]).name)["jobs"]
-                assert all("self-hosted" not in str(j["runs-on"]) for j in called.values()), (path.name, job_id)
+                assert all(
+                    rendered(str(j["runs-on"]), event_context("code update")) == "ubuntu-latest"
+                    for j in called.values()
+                ), (path.name, job_id)
                 continue
             runs_on = str(job["runs-on"])
             if path.name == "workflow-automation-tests.yml" and job_id == "test":
@@ -1398,3 +1404,74 @@ def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
         marker = runner / "slow-tests.txt"
         assert marker.exists() == (command == stub)
     assert marker.read_bytes() == (tmp_path / publish["with"]["path"]).read_bytes()
+
+
+def test_docs_and_atlas_use_independent_pr_filters_and_run_nightly():
+    caller = load_workflow("pr-docs-atlas.yml")
+    assert caller[True]["pull_request"] == {
+        "types": ["opened", "synchronize", "reopened", "ready_for_review"]
+    }
+    selector = caller["jobs"]["paths"]
+    assert selector["if"] == "${{ !github.event.pull_request.draft }}"
+    assert selector["steps"][0]["with"]["fetch-depth"] == 2
+    assert "pr_workflows.py" in selector["steps"][-1]["run"]
+    groups = {caller["concurrency"]["group"]}
+    for key, filename in (("docs", "docs.yml"), ("atlas", "parametric-atlas-drift.yml")):
+        job = caller["jobs"][key]
+        assert job["uses"] == f"./.github/workflows/{filename}"
+        assert job["needs"] == "paths"
+        assert job["if"] == f"needs.paths.outputs.{key} == 'true'"
+        assert selector["outputs"][key] == "${{ steps.select.outputs." + key + " }}"
+        workflow = load_workflow(filename)
+        events = workflow[True]
+        assert {"workflow_call", "workflow_dispatch", "schedule"} <= events.keys()
+        assert "pull_request" not in events
+        assert re.fullmatch(r"\d+ \d+ \* \* \*", events["schedule"][0]["cron"])
+        for name, check in workflow["jobs"].items():
+            assert check.get("name", name) not in REQUIRED_CHECKS
+        groups.add(workflow["concurrency"]["group"])
+    assert len(groups) == 3  # Called workflows share the caller's github.workflow.
+    assert load_workflow("parametric-atlas-drift.yml")[True]["push"] == {"branches": ["main", "develop"]}
+    assert load_workflow("pages.yml")[True]["push"] == {"branches": ["main"]}
+
+
+def test_docs_build_once_and_only_pages_publishes(tmp_path):
+    docs = load_workflow("docs.yml")
+    pages = load_workflow("pages.yml")
+    assert set(pages[True]) == {"push", "workflow_dispatch"}
+    assert docs[True]["workflow_call"]["inputs"]["pages_build"]["default"] is False
+    assert pages["jobs"]["validate"]["with"]["pages_build"] is True
+    (build,) = [step for step in docs["jobs"]["docs"]["steps"]
+                if "mkdocs build --strict" in step.get("run", "")]
+    assert build["if"] == "${{ !inputs.pages_build }}"
+    job = pages["jobs"]["build"]
+    assert job["outputs"]["publish"] == "${{ steps.paths.outputs.publish }}"
+    assert pages["jobs"]["deploy"]["if"] == "needs.build.outputs.publish == 'true'"
+    (upload,) = [s for s in job["steps"] if "upload-pages-artifact@" in s.get("uses", "")]
+    assert upload["if"] == "steps.paths.outputs.publish == 'true'"
+    (paths,) = [s for s in job["steps"] if s.get("id") == "paths"]
+    assert paths["env"]["BEFORE"] == "${{ github.event.before }}"
+
+    # Exercise the actual publication condition across a multi-commit push.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*args):
+        return subprocess.check_output(
+            ["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+            cwd=tmp_path, env=env, text=True,
+        ).strip()
+
+    git("init", "-q")
+    for path in ("README.md", "docs/domains/guide.md", "changelog.d/entry.md"):
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.touch()
+        git("add", path)
+        git("commit", "-qm", "add file")
+    output = tmp_path / "output"
+    for before, expected in (("", "true"), (git("rev-parse", "HEAD^"), "false"),
+                             (git("rev-parse", "HEAD^^"), "true")):
+        output.write_text("")
+        subprocess.run(["bash", "-e", "-c", paths["run"]], cwd=tmp_path, check=True,
+                       env={**env, "BEFORE": before, "GITHUB_OUTPUT": str(output)})
+        assert output.read_text().strip() == f"publish={expected}"

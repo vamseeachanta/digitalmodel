@@ -228,7 +228,18 @@ def generate(root: Path = ROOT) -> str:
     return generate_with_readers(root, set())[0]
 
 
-def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str, set[str]]]:
+def shard_header(gates: dict[str, tuple[list[str], list[str]]]) -> str:
+    """The complete shard table, before any source ownership rows."""
+    lines = [HEADER, "version = 1", ""]
+    for domain, (tests, extras) in sorted(gates.items()):
+        lines.extend([f'[shards.{domain}]', array("tests", tests), array("extras", extras), ""])
+    return "\n".join(lines)
+
+
+def generate_with_readers(
+    root: Path, changed: set[str], *,
+    gates: dict[str, tuple[list[str], list[str]]] | None = None,
+) -> tuple[str, dict[str, set[str]]]:
     """Collect exact PR readers in the same pass as the folder-level ownership table.
 
     The extra index is local to this checkout. A deleted file or a package
@@ -279,7 +290,8 @@ def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str,
             pending.extend(edges.get(module, ()))
         return seen
 
-    gates = shard_tests(root)
+    if gates is None:
+        gates = shard_tests(root)
     shards = {domain: tests for domain, (tests, _) in gates.items()}
     tests_root = root / "tests"
     helper_cache: dict[tuple[Path, bool], tuple[set[str], set[str]]] = {}
@@ -349,12 +361,7 @@ def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str,
         tests.update(local_readers[path])
         tests.update(unit_readers.get(unit_of(path), ()))
 
-    lines = [HEADER, "version = 1", ""]
-    for domain in sorted(shards):
-        lines.append(f'[shards.{domain}]')
-        lines.append(array("tests", shards[domain]))
-        lines.append(array("extras", gates[domain][1]))
-        lines.append("")
+    lines = [shard_header(gates)]
     universe = {test for tests in shards.values() for test in tests}
     folders = folder_members(universe)
     for unit in sorted(owners):

@@ -647,7 +647,8 @@ def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, mon
     unknown = "src/digitalmodel/subsea/new.py"
     init = "src/digitalmodel/subsea/__init__.py"
     unread = "src/digitalmodel/subsea/unread.py"
-    owners, _ = fast_gate.read_owners(tmp_path, [joint, other, unknown, init, unread])
+    changed = ["README.md", "./" + joint, other, unknown, init, unread]
+    owners, _ = fast_gate.read_owners(tmp_path, changed)
     result = fast_gate.select([joint], owners, [], tmp_path, pr=True)
     assert result["shards"] == ["audit", "marine", "subsea"]
     assert result["selected"] == [
@@ -745,3 +746,31 @@ def test_pr_runners_partition_the_final_selection_and_preserve_group_rules(selec
         assert part["all_selected"] == full["selected"]
         assert part["whole"] == sorted(set(full["whole"]) & set(part["selected"]))
         assert rules(part) == {test: rules(full)[test] for test in part["selected"]}
+
+
+def test_non_source_pr_uses_live_shards_without_parsing_an_unused_graph(tmp_path, monkeypatch):
+    test = "tests/subsea/test_new.py"
+    gates = {"subsea": ([test], ["test", "cfd"])}
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: gates)
+    monkeypatch.setattr(generate_owners, "module_files", lambda root: pytest.fail("unused graph"))
+    snapshot = tmp_path / "tests/OWNERS.toml"
+    snapshot.parent.mkdir()
+    snapshot.write_text('version = 1\n[shards.old]\ntests = []\n', encoding="utf-8")
+    changed = [test, "scripts/ci/fast_gate.py"]
+    owners, current = fast_gate.read_owners(tmp_path, changed)
+    assert current is False
+    result = fast_gate.select(changed, owners, [], tmp_path, pr=True)
+    assert result["selected"] == [test]
+    assert result["shards"] == ["subsea"]
+    assert result["extras"] == ["cfd", "test"]
+
+
+def test_matching_shards_still_check_the_source_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: {"alpha": ([], [])})
+    snapshot = tmp_path / "tests/OWNERS.toml"
+    snapshot.parent.mkdir()
+    header = generate_owners.HEADER + '\nversion = 1\n\n[shards.alpha]\ntests = []\nextras = []\n'
+    snapshot.write_text(header, encoding="utf-8")
+    assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is True
+    snapshot.write_text(header + '\n[sources."src/digitalmodel/old/"]\ntests = []\n', encoding="utf-8")
+    assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is False
