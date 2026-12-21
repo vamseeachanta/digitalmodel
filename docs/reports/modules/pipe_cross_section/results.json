@@ -1,0 +1,435 @@
+{
+  "concrete_sweep": [
+    {
+      "displaced_mass_kg_m": 34.16238537348246,
+      "displaced_volume_m3_m": 0.03332915646193411,
+      "dry_mass_kg_m": 48.28031005963335,
+      "inner_diameter_mm": 180.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.005969026041820614,
+          "mass_kg_m": 46.558403126200794,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        }
+      ],
+      "outer_diameter_mm": 206.0,
+      "shape_factor": 1.3377839163447873,
+      "steel_area_m2": 0.005969026041820614,
+      "steel_elastic_section_modulus_m3": 0.00027009842839238263,
+      "steel_plastic_section_modulus_m3": 0.00036133333333333373,
+      "steel_polar_moment_m4": 5.4019685678476534e-05,
+      "steel_radius_of_gyration_m": 0.06726812023536853,
+      "steel_second_moment_m4": 2.7009842839238267e-05,
+      "submerged_mass_kg_m": 14.117924686150893,
+      "submerged_weight_kN_m": 0.13849684117114025
+    },
+    {
+      "displaced_mass_kg_m": 48.717384137563975,
+      "displaced_volume_m3_m": 0.04752915525615998,
+      "dry_mass_kg_m": 82.36030716577544,
+      "inner_diameter_mm": 180.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.005969026041820614,
+          "mass_kg_m": 46.558403126200794,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.01419999879422587,
+          "mass_kg_m": 34.07999710614209,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 246.0,
+      "shape_factor": 1.3377839163447873,
+      "steel_area_m2": 0.005969026041820614,
+      "steel_elastic_section_modulus_m3": 0.00027009842839238263,
+      "steel_plastic_section_modulus_m3": 0.00036133333333333373,
+      "steel_polar_moment_m4": 5.4019685678476534e-05,
+      "steel_radius_of_gyration_m": 0.06726812023536853,
+      "steel_second_moment_m4": 2.7009842839238267e-05,
+      "submerged_mass_kg_m": 33.64292302821146,
+      "submerged_weight_kN_m": 0.3300370749067545
+    },
+    {
+      "displaced_mass_kg_m": 65.8484888775891,
+      "displaced_volume_m3_m": 0.06424242817325766,
+      "dry_mass_kg_m": 122.47216216680988,
+      "inner_diameter_mm": 180.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.005969026041820614,
+          "mass_kg_m": 46.558403126200794,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.03091327171132355,
+          "mass_kg_m": 74.19185210717653,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 286.0,
+      "shape_factor": 1.3377839163447873,
+      "steel_area_m2": 0.005969026041820614,
+      "steel_elastic_section_modulus_m3": 0.00027009842839238263,
+      "steel_plastic_section_modulus_m3": 0.00036133333333333373,
+      "steel_polar_moment_m4": 5.4019685678476534e-05,
+      "steel_radius_of_gyration_m": 0.06726812023536853,
+      "steel_second_moment_m4": 2.7009842839238267e-05,
+      "submerged_mass_kg_m": 56.623673289220775,
+      "submerged_weight_kN_m": 0.5554782349672558
+    },
+    {
+      "displaced_mass_kg_m": 85.55569959355789,
+      "displaced_volume_m3_m": 0.08346897521322721,
+      "dry_mass_kg_m": 168.6158750627368,
+      "inner_diameter_mm": 180.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.005969026041820614,
+          "mass_kg_m": 46.558403126200794,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.05013981875129311,
+          "mass_kg_m": 120.33556500310345,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 326.0,
+      "shape_factor": 1.3377839163447873,
+      "steel_area_m2": 0.005969026041820614,
+      "steel_elastic_section_modulus_m3": 0.00027009842839238263,
+      "steel_plastic_section_modulus_m3": 0.00036133333333333373,
+      "steel_polar_moment_m4": 5.4019685678476534e-05,
+      "steel_radius_of_gyration_m": 0.06726812023536853,
+      "steel_second_moment_m4": 2.7009842839238267e-05,
+      "submerged_mass_kg_m": 83.0601754691789,
+      "submerged_weight_kN_m": 0.814820321352645
+    },
+    {
+      "displaced_mass_kg_m": 107.8390162854703,
+      "displaced_volume_m3_m": 0.10520879637606857,
+      "dry_mass_kg_m": 220.79144585355604,
+      "inner_diameter_mm": 180.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.005969026041820614,
+          "mass_kg_m": 46.558403126200794,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.07187963991413446,
+          "mass_kg_m": 172.5111357939227,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 366.0,
+      "shape_factor": 1.3377839163447873,
+      "steel_area_m2": 0.005969026041820614,
+      "steel_elastic_section_modulus_m3": 0.00027009842839238263,
+      "steel_plastic_section_modulus_m3": 0.00036133333333333373,
+      "steel_polar_moment_m4": 5.4019685678476534e-05,
+      "steel_radius_of_gyration_m": 0.06726812023536853,
+      "steel_second_moment_m4": 2.7009842839238267e-05,
+      "submerged_mass_kg_m": 112.95242956808575,
+      "submerged_weight_kN_m": 1.1080633340629213
+    }
+  ],
+  "inputs": {
+    "concrete_density": 2400.0,
+    "concrete_thickness_mm": 40.0,
+    "internal_fluid_density": 0.0,
+    "lpp_density": 900.0,
+    "lpp_thickness_mm": 3.0,
+    "seawater_density": 1025.0,
+    "steel_density": 7800.0,
+    "steel_od_mm": 200.0,
+    "steel_wt_mm": 10.0,
+    "sweep_concrete_mm": [
+      0.0,
+      20.0,
+      40.0,
+      60.0,
+      80.0
+    ],
+    "sweep_wall_mm": [
+      2.0,
+      5.0,
+      10.0,
+      20.0,
+      50.0,
+      100.0
+    ]
+  },
+  "wall_sweep": [
+    {
+      "displaced_mass_kg_m": 65.8484888775891,
+      "displaced_volume_m3_m": 0.06424242817325766,
+      "dry_mass_kg_m": 85.61751042901726,
+      "inner_diameter_mm": 196.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.0012440706908215598,
+          "mass_kg_m": 9.703751388408167,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.03091327171132355,
+          "mass_kg_m": 74.19185210717653,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 286.0,
+      "shape_factor": 1.286013078255615,
+      "steel_area_m2": 0.0012440706908215598,
+      "steel_elastic_section_modulus_m3": 6.097190455716464e-05,
+      "steel_plastic_section_modulus_m3": 7.841066666666686e-05,
+      "steel_polar_moment_m4": 1.2194380911432928e-05,
+      "steel_radius_of_gyration_m": 0.07000714249274856,
+      "steel_second_moment_m4": 6.097190455716464e-06,
+      "submerged_mass_kg_m": 19.769021551428153,
+      "submerged_weight_kN_m": 0.1939341014195102
+    },
+    {
+      "displaced_mass_kg_m": 65.8484888775891,
+      "displaced_volume_m3_m": 0.06424242817325766,
+      "dry_mass_kg_m": 99.80557117115951,
+      "inner_diameter_mm": 190.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.003063052837250054,
+          "mass_kg_m": 23.891812130550424,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.03091327171132355,
+          "mass_kg_m": 74.19185210717653,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 286.0,
+      "shape_factor": 1.3053147078565728,
+      "steel_area_m2": 0.003063052837250054,
+      "steel_elastic_section_modulus_m3": 0.00014568645057170558,
+      "steel_plastic_section_modulus_m3": 0.0001901666666666669,
+      "steel_polar_moment_m4": 2.913729011434112e-05,
+      "steel_radius_of_gyration_m": 0.06896557112066859,
+      "steel_second_moment_m4": 1.456864505717056e-05,
+      "submerged_mass_kg_m": 33.95708229357041,
+      "submerged_weight_kN_m": 0.33311897729992573
+    },
+    {
+      "displaced_mass_kg_m": 65.8484888775891,
+      "displaced_volume_m3_m": 0.06424242817325766,
+      "dry_mass_kg_m": 122.47216216680988,
+      "inner_diameter_mm": 180.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.005969026041820614,
+          "mass_kg_m": 46.558403126200794,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.03091327171132355,
+          "mass_kg_m": 74.19185210717653,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 286.0,
+      "shape_factor": 1.3377839163447873,
+      "steel_area_m2": 0.005969026041820614,
+      "steel_elastic_section_modulus_m3": 0.00027009842839238263,
+      "steel_plastic_section_modulus_m3": 0.00036133333333333373,
+      "steel_polar_moment_m4": 5.4019685678476534e-05,
+      "steel_radius_of_gyration_m": 0.06726812023536853,
+      "steel_second_moment_m4": 2.7009842839238267e-05,
+      "submerged_mass_kg_m": 56.623673289220775,
+      "submerged_weight_kN_m": 0.5554782349672558
+    },
+    {
+      "displaced_mass_kg_m": 65.8484888775891,
+      "displaced_volume_m3_m": 0.06424242817325766,
+      "dry_mass_kg_m": 164.12968075341053,
+      "inner_diameter_mm": 160.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.01130973355292326,
+          "mass_kg_m": 88.21592171280143,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.03091327171132355,
+          "mass_kg_m": 74.19185210717653,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 286.0,
+      "shape_factor": 1.4032088930233955,
+      "steel_area_m2": 0.01130973355292326,
+      "steel_elastic_section_modulus_m3": 0.00046369907566985356,
+      "steel_plastic_section_modulus_m3": 0.0006506666666666669,
+      "steel_polar_moment_m4": 9.273981513397072e-05,
+      "steel_radius_of_gyration_m": 0.06403124237432849,
+      "steel_second_moment_m4": 4.636990756698536e-05,
+      "submerged_mass_kg_m": 98.28119187582142,
+      "submerged_weight_kN_m": 0.9641384923018081
+    },
+    {
+      "displaced_mass_kg_m": 65.8484888775891,
+      "displaced_volume_m3_m": 0.06424242817325766,
+      "dry_mass_kg_m": 259.69692927561204,
+      "inner_diameter_mm": 100.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.023561944901923454,
+          "mass_kg_m": 183.78317023500293,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.03091327171132355,
+          "mass_kg_m": 74.19185210717653,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 286.0,
+      "shape_factor": 1.5844758778926473,
+      "steel_area_m2": 0.023561944901923454,
+      "steel_elastic_section_modulus_m3": 0.0007363107781851078,
+      "steel_plastic_section_modulus_m3": 0.001166666666666667,
+      "steel_polar_moment_m4": 0.00014726215563702158,
+      "steel_radius_of_gyration_m": 0.05590169943749474,
+      "steel_second_moment_m4": 7.363107781851079e-05,
+      "submerged_mass_kg_m": 193.84844039802294,
+      "submerged_weight_kN_m": 1.9016532003046052
+    },
+    {
+      "displaced_mass_kg_m": 65.8484888775891,
+      "displaced_volume_m3_m": 0.06424242817325766,
+      "dry_mass_kg_m": 320.95798602061296,
+      "inner_diameter_mm": 0.0,
+      "is_buoyant": false,
+      "layers": [
+        {
+          "area_m2": 0.031415926535897934,
+          "mass_kg_m": 245.04422698000388,
+          "name": "Steel Pipe"
+        },
+        {
+          "area_m2": 0.0019132299260361735,
+          "mass_kg_m": 1.721906933432556,
+          "name": "3LPP Coating"
+        },
+        {
+          "area_m2": 0.03091327171132355,
+          "mass_kg_m": 74.19185210717653,
+          "name": "Concrete Coating"
+        }
+      ],
+      "outer_diameter_mm": 286.0,
+      "shape_factor": 1.6976527263135508,
+      "steel_area_m2": 0.031415926535897934,
+      "steel_elastic_section_modulus_m3": 0.0007853981633974483,
+      "steel_plastic_section_modulus_m3": 0.0013333333333333337,
+      "steel_polar_moment_m4": 0.00015707963267948968,
+      "steel_radius_of_gyration_m": 0.05,
+      "steel_second_moment_m4": 7.853981633974484e-05,
+      "submerged_mass_kg_m": 255.10949714302387,
+      "submerged_weight_kN_m": 2.5026241669730642
+    }
+  ],
+  "worked": {
+    "displaced_mass_kg_m": 65.8484888775891,
+    "displaced_volume_m3_m": 0.06424242817325766,
+    "dry_mass_kg_m": 122.47216216680988,
+    "inner_diameter_mm": 180.0,
+    "is_buoyant": false,
+    "layers": [
+      {
+        "area_m2": 0.005969026041820614,
+        "mass_kg_m": 46.558403126200794,
+        "name": "Steel Pipe"
+      },
+      {
+        "area_m2": 0.0019132299260361735,
+        "mass_kg_m": 1.721906933432556,
+        "name": "3LPP Coating"
+      },
+      {
+        "area_m2": 0.03091327171132355,
+        "mass_kg_m": 74.19185210717653,
+        "name": "Concrete Coating"
+      }
+    ],
+    "outer_diameter_mm": 286.0,
+    "shape_factor": 1.3377839163447873,
+    "steel_area_m2": 0.005969026041820614,
+    "steel_elastic_section_modulus_m3": 0.00027009842839238263,
+    "steel_plastic_section_modulus_m3": 0.00036133333333333373,
+    "steel_polar_moment_m4": 5.4019685678476534e-05,
+    "steel_radius_of_gyration_m": 0.06726812023536853,
+    "steel_second_moment_m4": 2.7009842839238267e-05,
+    "submerged_mass_kg_m": 56.623673289220775,
+    "submerged_weight_kN_m": 0.5554782349672558
+  }
+}
