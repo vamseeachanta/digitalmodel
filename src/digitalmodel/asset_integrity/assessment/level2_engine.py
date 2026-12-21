@@ -274,8 +274,20 @@ class Level2Engine:
         if t_rd is not None and t_rd - self._fca > 0.0:
             bases["t_rd - FCA"] = t_rd - self._fca
 
-        spacing_assumed = (self._row_spacing is None and self._flaw_length is None
-                           and len(grid_df) == 1)
+        # Where the flaw length came from (#3851): an explicit pitch or
+        # override, the grid's numeric coordinates, or a 1 in reference pitch
+        # because there is one row or the labels are counts rather than axial
+        # coordinates (NumPy, YAML list, CSV without an index column, default
+        # RangeIndex).
+        single_row = len(grid_df) == 1
+        if self._flaw_length is not None:
+            spacing_source = "flaw_length_in"
+        elif self._row_spacing is not None:
+            spacing_source = "explicit"
+        elif single_row or GridParser.axial_labels_generated(grid_df):
+            spacing_source = "assumed_unit_spacing"
+        else:
+            spacing_source = "index"
         l_a, lam, mt = self._lml_geometry(grid_df, allow_assumed_spacing=True)
 
         def _rsf(t_c: float) -> tuple[float, float]:
@@ -312,10 +324,19 @@ class Level2Engine:
                 "evaluated); the longitudinal RSF alone does not clear the "
                 "component when t_mm < t_c."
             )
+        # A single row is always flagged (#3279 A07).  For generated labels on
+        # a multi-row grid the assumed length is flagged where it enters the
+        # RSF (Rt < 1); at Rt = 1 the RSF is 1.0 for any length, as for the
+        # Folias flag above, and the source is still reported.
+        spacing_assumed = (spacing_source == "assumed_unit_spacing"
+                           and (single_row or rt < 1.0))
         if spacing_assumed:
             applicability = merge(applicability, flagged(
                 "ffs.row_spacing_assumed",
-                "A single axial index does not establish physical pitch; supply row_spacing_in.",
+                ("A single axial index does not establish physical pitch; supply row_spacing_in."
+                 if single_row else
+                 "Generated row labels are counts, not axial coordinates; the flaw "
+                 "length uses a 1 in reference pitch. Supply row_spacing_in."),
             ))
 
         # RSF per API 579 Part 5 Level 2 Eq. (5.13), on the governing basis.
@@ -332,6 +353,7 @@ class Level2Engine:
             "assessment_type": "LML",
             "folias_factor": mt,
             "flaw_length_in": l_a,
+            "row_spacing_source": spacing_source,
             "rt": rt,
             "t_c_in": t_c,
             "t_c_basis": t_c_basis,
@@ -363,7 +385,8 @@ class Level2Engine:
             (grid_df < self._nominal_wt * _FLAW_THRESHOLD_RATIO).any(axis=1).to_numpy())
         if self._row_spacing is not None:
             spacing = self._row_spacing
-        elif len(grid_df) == 1 and allow_assumed_spacing:
+        elif allow_assumed_spacing and (
+                len(grid_df) == 1 or GridParser.axial_labels_generated(grid_df)):
             spacing = 1.0  # reference only; flagged ffs.row_spacing_assumed
         else:
             spacing = self._infer_spacing(grid_df.index)

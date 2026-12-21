@@ -23,16 +23,18 @@ from digitalmodel.asset_integrity.assessment.grid_parser import GridParser
 from digitalmodel.asset_integrity.assessment.level2_engine import Level2Engine
 
 # 16 in OD, 0.500 in nominal, B31.8 at 1000 psi and SMYS 52 ksi:
-# t_min = 1000*16/(2*52000*0.72) = 0.213675214 in.  A 0.40 in local loss
-# (below 0.9*0.5 = 0.45 in, so flawed) gives Rt = 1 and RSF = 1 on any
-# length, so the numeric verdict is ACCEPT and only the pitch flag can
-# withhold it.
+# t_min = 1000*16/(2*52000*0.72) = 0.213675214 in (ASME B31.8 §841.1.1).
+# One column of 0.44 in local loss (below 0.9*0.5 = 0.45 in, so flawed) on a
+# 0.50 in remote wall: the governing basis is t_rd, Rt = 0.88.  On three
+# rows, a 1 in pitch gives L_a = 3 in and RSF above RSFa = 0.9 (ACCEPT); a
+# 10 in pitch gives L_a = 30 in and RSF below 0.9 (FAIL_LEVEL_2).  The
+# assumed pitch therefore decides the verdict, which is why it is flagged.
 _COMPONENT = FFSComponent("PIPE", "B31.8", 16.0, 0.5, 1000.0, smys_psi=52000)
 
 
 def _grid(rows: int = 3) -> np.ndarray:
     grid = np.full((rows, 3), 0.5)
-    grid[:, 1] = 0.40
+    grid[:, 1] = 0.44
     return grid
 
 
@@ -48,7 +50,7 @@ def test_multi_row_numpy_lml_without_pitch_is_flagged(rows):
 
 def test_multi_row_csv_without_index_column_is_flagged(tmp_path):
     path = tmp_path / "grid.csv"
-    pd.DataFrame(_grid(3)).to_csv(path, index=False)
+    pd.DataFrame(_grid(3)).to_csv(path, index=False, header=False)
     result = assess_component(_COMPONENT, str(path), force_type="LML")
     assert "ffs.row_spacing_assumed" in result.applicability.flags
     assert result.verdict == "ESCALATE"
@@ -77,18 +79,28 @@ def test_explicit_pitch_clears_the_flag_and_keeps_the_numbers(rows):
         _COMPONENT, _grid(rows), force_type="LML", row_spacing_in=10.0)
     assert "ffs.row_spacing_assumed" not in result.applicability.flags
     assert result.level2["flaw_length_in"] == pytest.approx(rows * 10.0)
-    assert result.level2["verdict"] == "ACCEPT"
+
+
+def test_assumed_pitch_would_have_accepted_a_grid_that_fails_at_real_pitch():
+    assumed = assess_component(_COMPONENT, _grid(3), force_type="LML")
+    real = assess_component(_COMPONENT, _grid(3), force_type="LML", row_spacing_in=10.0)
+    unit = assess_component(_COMPONENT, _grid(3), force_type="LML", row_spacing_in=1.0)
+    assert assumed.level2["numeric_verdict"] == "ACCEPT"
+    assert assumed.verdict == "ESCALATE"
+    assert unit.level2["verdict"] == "ACCEPT"
+    assert unit.rsf == pytest.approx(assumed.rsf)
+    assert real.level2["verdict"] == "FAIL_LEVEL_2"
 
 
 def test_supplied_coordinate_column_establishes_pitch(tmp_path):
     path = tmp_path / "grid.csv"
     frame = pd.DataFrame(_grid(3), index=[0.0, 12.0, 24.0])
-    frame.index.name = "axial_in"
-    frame.to_csv(path)
+    frame.to_csv(path, header=False)
     df = GridParser.from_csv(str(path), index_col=0)
     result = assess_component(_COMPONENT, df, force_type="LML")
     assert "ffs.row_spacing_assumed" not in result.applicability.flags
     assert result.level2["flaw_length_in"] == pytest.approx(36.0)
+    assert result.level2["verdict"] == "FAIL_LEVEL_2"
 
 
 def test_caller_dataframe_with_physical_index_establishes_pitch():
