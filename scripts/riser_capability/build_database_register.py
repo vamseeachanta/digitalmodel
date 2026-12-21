@@ -6,6 +6,7 @@ import csv
 import hashlib
 import importlib.util
 import json
+from functools import lru_cache
 from pathlib import Path
 import re
 import sys
@@ -90,6 +91,12 @@ def input_file(root: Path, relative: str) -> Path:
     return path
 
 
+@lru_cache(maxsize=32)
+def _parse_yaml(text: str) -> dict:
+    """Read-only documents. Key by contents so edits and copied inputs work."""
+    return yaml.safe_load(text)
+
+
 def read_json(root: Path, relative: str) -> dict:
     return json.loads(input_file(root, relative).read_text(encoding="utf-8"))
 
@@ -132,7 +139,7 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         records = array(read_json(root, relative)["records"], selector)
         count = inventory.record_count(path)
         schema = read_json(root, str(Path(relative).with_name("schema.json")))
-        sources = yaml.safe_load(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
+        sources = _parse_yaml(input_file(root, str(Path(relative).with_name("sources.yml"))).read_text(encoding="utf-8"))
         fields = schema["properties"]["records"]["items"]["properties"]
         if "citation_id" in fields and "citations" in sources:
             provenance = "citation_id per row resolved in sources.yml"
@@ -158,7 +165,7 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         if any(entry.get("sources") for entry in manifest["entries"]):
             provenance = "sources in rao_database.manifest.json entries"
     else:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = _parse_yaml(path.read_text(encoding="utf-8"))
         if selector == "curves":
             count = sum(len(s.get("curves", {})) for s in data["standards"].values())
             count += len(data["standards"]["DNV"]["multislope"])
@@ -176,21 +183,29 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
     return count, provenance, status
 
 
-def literal_tables(root: Path, relative: str) -> dict[str, ast.expr]:
+@lru_cache(maxsize=64)
+def _parse_source(text: str) -> tuple[dict[str, ast.expr], str]:
     """Public module-level dict, list, tuple and set literals; the code is never imported."""
     tables = {}
-    for node in ast.parse(input_file(root, relative).read_text(encoding="utf-8")).body:
+    tree = ast.parse(text)
+    for node in tree.body:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
         for target in targets:
             if (isinstance(target, ast.Name) and not target.id.startswith("_")
                     and isinstance(node.value, (ast.Dict, ast.List, ast.Tuple, ast.Set))):
                 tables[target.id] = node.value
-    return tables
+    return tables, ast.get_docstring(tree) or ""
+
+
+def _source(root: Path, relative: str) -> tuple[dict[str, ast.expr], str]:
+    # Resolve the path on every call, even on a cache hit.
+    return _parse_source(input_file(root, relative).read_text(encoding="utf-8"))
 
 
 def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
     """Count one literal table; a mapping of mappings counts its inner entries."""
-    table = literal_tables(root, relative).get(name)
+    tables, docstring = _source(root, relative)
+    table = tables.get(name)
     if table is None:
         raise ValueError(f"{relative}: {name} is not a module-level literal table")
     for node in ast.walk(table):
@@ -207,7 +222,6 @@ def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
         count = sum(len(item.keys) for item in items)
     else:
         count = len(items)
-    docstring = ast.get_docstring(ast.parse(input_file(root, relative).read_text(encoding="utf-8"))) or ""
     cited = sorted(set(STANDARD.findall(docstring)))
     return count, "module docstring cites " + ", ".join(cited) if cited else "none"
 
@@ -237,7 +251,8 @@ def check_roots(root: Path) -> None:
                 continue
             if member.suffix != ".py" or not member.is_file():
                 raise ValueError(f"{name}: unclassified member of {code_root}")
-            for table in literal_tables(root, name):
+            tables, _ = _source(root, name)
+            for table in tables:
                 if (name, table) not in declared and table not in NON_CATALOGUE.get(name, ()):
                     raise ValueError(f"{name}: unclassified literal table {table}")
 
@@ -291,7 +306,7 @@ def build_register(root: Path = ROOT) -> dict:
                          selector=selector, count=count, unit=unit, provenance=provenance, status=status, issue=None))
     rows.extend(library_rows(root))
     source = input_file(root, "data/riser_capability/riser_types.yml")
-    for absent in yaml.safe_load(source.read_text(encoding="utf-8"))["absent_database_categories"]:
+    for absent in _parse_yaml(source.read_text(encoding="utf-8"))["absent_database_categories"]:
         rows.append(dict(category=absent["category"], path=None, format=None, selector=None,
                          count=None, unit=None, provenance="none", status="absent", issue=absent["issue"]))
     return {"not_yet_counted": sorted(DEFERRED), "rows": rows}

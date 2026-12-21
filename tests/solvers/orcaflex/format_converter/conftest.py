@@ -62,7 +62,7 @@ def a01_master_file(a01_modular_dir: Path) -> Path:
     return require_path(a01_modular_dir / A01_MASTER_FILE.name)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def spec_file() -> Path:
     """Path to 30in pipeline spec file."""
     return require_path(SPEC_FILE)
