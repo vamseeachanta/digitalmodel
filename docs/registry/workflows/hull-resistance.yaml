@@ -1,0 +1,10 @@
+order: 108
+id: hull-resistance
+basename: naval_arch
+title: Series 60 hull-form coefficients and Holtrop-Mennen resistance screen
+input: examples/workflows/hull-resistance/input.yml
+outputs:
+  - examples/workflows/hull-resistance/results/input.yml
+  - examples/workflows/hull-resistance/results/hull_resistance/hull_resistance_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[hull-resistance]
+runtime: offline

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Structural FE module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } svg { max-width: 100%; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Structural FE module report</h1>
+<p>Beam finite-element model builder, linear static stress workflow and elastic buckling workflow; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Findings</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic 2.0 m steel cantilever (solid 60 × 100 mm, E = 200 GPa) under a 1.000 kN tip force, the static workflow returns a root bending stress of 20.000 MPa and a tip deflection of 2.6667 mm. Both equal the closed-form values P L c / I = 20.000 MPa and P L³ / (3 E I) = 2.6667 mm to a relative tolerance of 1e-9 [H, T]. The yield ratio 355 / 20 = 17.750 is a stress ratio, not a code utilization.</p>
+<p>The buckling workflow returns the Euler load of the fixed-free column within 0.0002 % with eight elements and of the pinned-pinned column within 0.0033 % [H, T].</p>
+<p>The code review found three defects in the static path, now fixed (F1 to F3). Before the fix the same workflow reported 3,375 MPa where the hand value is 100 MPa, applied a load labelled <code>y</code> as a moment, and returned a wrong deflection for an inclined member [P]. Five findings remain open (section 8).</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-21</td><td>Initial module report. Bending stress now comes from the element end moments, and the spurious axial term is removed: a 2 m cantilever under a 1 kN tip force had reported 3,375 MPa against the hand value of 100 MPa. Load direction &#x27;y&#x27; is now a transverse force and &#x27;moment&#x27; a nodal moment (&#x27;y&#x27; had acted as a moment); inclined or reversed elements and ignored boundary-condition keys are refused.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/structural/fe</code> turns a YAML workflow block into a 2-node Euler-Bernoulli beam model and runs either the linear static solver (<code>von_mises</code>) or the elastic buckling eigen-solver (<code>elastic_buckling</code>) from <code>digitalmodel.infrastructure.base_solvers.structural</code> [S]. Each node carries a transverse displacement and a rotation; there is no axial degree of freedom. The scope is straight, prismatic beams on the x axis under nodal loads. Frames, distributed loads, shear deformation and code checks are outside it.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for clean hand arithmetic [H]. They are not a product, a catalogue section or a design case.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Young's modulus E</td><td>200</td><td>GPa</td><td>[H]</td></tr>
+<tr><td>Solid rectangle b × h</td><td>60 × 100</td><td>mm</td><td>[H]</td></tr>
+<tr><td>Second moment I = b h³ / 12</td><td>5.0000e-06</td><td>m⁴</td><td>[H]</td></tr>
+<tr><td>Area A = b h</td><td>6.0000e-03</td><td>m²</td><td>[H]</td></tr>
+<tr><td>Extreme fibre c = h / 2</td><td>50</td><td>mm</td><td>[H]; the element takes 0.5 √(12 I / A), exact for a solid rectangle</td></tr>
+<tr><td>Length L</td><td>2.0</td><td>m</td><td>[H]</td></tr>
+<tr><td>Tip force P</td><td>1,000</td><td>N</td><td>[H]</td></tr>
+<tr><td>Tip moment M0</td><td>500</td><td>N·m</td><td>[H]</td></tr>
+<tr><td>Yield strength σy</td><td>355</td><td>MPa</td><td>[H]</td></tr>
+<tr><td>Elements in the worked example</td><td>4</td><td>-</td><td>[H]</td></tr>
+</tbody></table>
+<p class="caption">Table 2. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public function inventory</h2>
+<p>Element stiffness: the 4 × 4 Euler-Bernoulli matrix in (v1, θ1, v2, θ2) with entries 12 EI / L³, 6 EI / L², 4 EI / L and 2 EI / L [S, R]. Static solve: K u = F with clamped <code>fixed_nodes</code>. Stress: the end moments of each element are the rotation entries of K u; the bending stress is M c / I at the larger end moment. For nodal loads these end moments are exact, so the peak stress does not depend on the mesh. Buckling: (K − λ K_G) φ = 0 with the consistent geometric stiffness for the reference axial force; the critical load is λ times that force [S, R].</p>
+<table><thead><tr><th>Public function</th><th>Inputs and units</th><th>Output</th></tr></thead><tbody><tr><td><code>model_builder.py: build_beam_model</code></td><td>Workflow block: nodes [m], elements (node1, node2, I [m⁴], A [m²], optional E [Pa]), boundary conditions, loads, material (E, nu, sigma_y [Pa]).</td><td>BeamModel with BeamElement objects; refuses elements not along +x, unknown load directions and unread boundary-condition keys. [S]</td></tr><tr><td><code>model_builder.py: results_csv_path</code></td><td>Engine config and workflow block.</td><td>Path of the per-workflow CSV next to the input file. [S]</td></tr><tr><td><code>model_builder.py: display_path</code></td><td>Path.</td><td>Repository-relative path when inside the repository, else absolute. [S]</td></tr><tr><td><code>von_mises_workflow.py: router</code></td><td>cfg[&#x27;von_mises&#x27;]: beam model; loads &#x27;y&#x27; (transverse force [N]) or &#x27;moment&#x27; [N·m]; fixed_nodes only.</td><td>Linear static solve; max bending stress [Pa], min yield ratio sigma_y / stress [-], overstressed count, max nodal coordinate, element CSV. [S]</td></tr><tr><td><code>elastic_buckling_workflow.py: router</code></td><td>cfg[&#x27;elastic_buckling&#x27;]: beam model; axial_force [N] on every element; num_modes; reference (length, effective_length_factor, euler_tolerance).</td><td>Load factors, critical loads [N], Euler reference π² E I / (K L)² [N] and its relative error; mode CSV. [S]</td></tr></tbody></table>
+<p class="caption">Table 3. Public functions of <code>src/digitalmodel/structural/fe</code>.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>E I = 2.0e11 × 5.0e-6 = 1.0e6 N·m² [H].</p>
+<p>Tip force: δ = P L³ / (3 E I) = 1,000 × 8 / 3.0e6 = 2.6667 mm. Root moment P L = 2,000 N·m; σ = 2,000 × 0.05 / 5.0e-6 = 20.000 MPa. Workflow: 2.6667 mm and 20.000 MPa [H, T].</p>
+<p>Tip moment: the moment is M0 = 500 N·m along the whole span; σ = 500 × 0.05 / 5.0e-6 = 5.000 MPa; δ = M0 L² / (2 E I) = 1.000 mm and θ = M0 L / (E I) = 1.000e-3 rad. Workflow: 5.000 MPa and largest nodal coordinate 1.0000 (mm or mrad) [H, T].</p>
+<p>Euler column: fixed-free, P_cr = π² E I / (2 L)² = 616.85 kN; pinned-pinned, P_cr = π² E I / L² = 2467.40 kN [H, R].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/structural/fe/test_fe_hand_calculations.py</code> asserts the worked values from closed-form expressions written out with numbers, the mesh independence of the root stress, the fixed-free Euler load and the refusals of F2 and F3. <code>tests/reporting/test_structural_fe_module_report.py</code> repeats the oracle on the committed <a href="results.json">results.json</a>, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form for every value; no other solver was run.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Elements</th><th>Root stress [MPa]</th><th>Tip deflection [mm]</th></tr></thead><tbody><tr><td>1</td><td>20.000</td><td>2.6667</td></tr><tr><td>2</td><td>20.000</td><td>2.6667</td></tr><tr><td>4</td><td>20.000</td><td>2.6667</td></tr><tr><td>8</td><td>20.000</td><td>2.6667</td></tr></tbody></table>
+<p class="caption">Table 4. Cantilever under the 1 kN tip force against mesh. Hand values 20.000 MPa and 2.6667 mm.</p>
+<table><thead><tr><th>Elements</th><th>Fixed-free P_cr [kN]</th><th>Error [%]</th><th>Pinned-pinned P_cr [kN]</th><th>Error [%]</th></tr></thead><tbody><tr><td>1</td><td>621.49</td><td>0.7522</td><td>3000.00</td><td>21.5854</td></tr><tr><td>2</td><td>617.17</td><td>0.0512</td><td>2485.96</td><td>0.7522</td></tr><tr><td>4</td><td>616.87</td><td>0.0033</td><td>2468.66</td><td>0.0512</td></tr><tr><td>8</td><td>616.85</td><td>0.0002</td><td>2467.48</td><td>0.0033</td></tr></tbody></table>
+<p class="caption">Table 5. First critical load against mesh; error relative to the Euler load with K = 2 and K = 1.</p>
+<figure><svg viewBox="0 0 720 200" role="img" aria-label="Pinned-pinned buckling error against mesh"><polyline points="80,26.6 240,75.0 400,113.7 560,153.4" fill="none" stroke="var(--brand)" stroke-width="2"/><circle cx="80" cy="26.6" r="4" fill="var(--brand)"/><text x="70" y="190">n = 1</text><text x="88" y="22.6">21.6 %</text><circle cx="240" cy="75.0" r="4" fill="var(--brand)"/><text x="230" y="190">n = 2</text><text x="248" y="71.0">0.752 %</text><circle cx="400" cy="113.7" r="4" fill="var(--brand)"/><text x="390" y="190">n = 4</text><text x="408" y="109.7">0.0512 %</text><circle cx="560" cy="153.4" r="4" fill="var(--brand)"/><text x="550" y="190">n = 8</text><text x="568" y="149.4">0.00328 %</text></svg><figcaption>Figure 1. Pinned-pinned first critical load: relative error to the Euler load against element count (logarithmic vertical scale) [H, S].</figcaption></figure>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps the workflow outputs to 10 significant figures.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>BeamElement.compute_element_stresses</code> took an "axial stress" as E v1 / L, a transverse displacement divided by length, and bending from the element-mean curvature. On main f45d6ff4 a 2 m cantilever (I = 1e-6 m⁴, A = 1.2e-3 m²) under 1 kN reported 3,375 MPa; the hand value is 100 MPa [P]. Axial stress is now zero and bending uses the end moments.</li>
+<li><b>F2, fixed.</b> The solver's per-node coordinates are transverse displacement and rotation, but they were addressed as <code>x</code> and <code>y</code>. A <code>y</code> load acted as a moment: tip deflection 10.00 mm where a force gives 13.33 mm [P]. The workflow now takes <code>y</code> as a transverse force and <code>moment</code> as a nodal moment, and refuses <code>x</code>. Inputs that used <code>x</code> for a transverse force are refused rather than reinterpreted.</li>
+<li><b>F3, fixed.</b> The coordinate change rotates (v, θ) as if they were (ux, uy), so an inclined member was wrong: a vertical cantilever returned 4.09 mm against 13.33 mm [P]. Elements must now run along +x. <code>pinned_nodes</code> and <code>fixed_dofs</code>, which the static solver ignored, are refused by the static workflow.</li>
+<li><b>F4, open.</b> The extreme fibre 0.5 √(12 I / A) is exact only for a solid rectangle. For a tube or an I-section it is wrong; the input has no field for c or the section modulus [S].</li>
+<li><b>F5, open.</b> The Euler reference defaults to K = 1 whatever the boundary conditions; a fixed-free column with <code>euler_tolerance</code> set and no <code>effective_length_factor</code> is refused although the solver is right [S].</li>
+<li><b>F6, open.</b> The static workflow labels its result "von Mises" and "safety factor". With no axial or shear stress it is the bending stress and the ratio σy / σ; it is not a code utilization and carries no load or material factor [S].</li>
+<li><b>F7, open.</b> <code>max_displacement</code> is the largest nodal coordinate, so it mixes metres and radians [S].</li>
+<li><b>F8, open.</b> Only nodal loads are applied; there is no distributed load, self weight (rho is not read) or axial load path. Repeated buckling modes of a symmetric model are refused by the distinct-mode check [S].</li>
+<li>NOT_EVALUATED: frames and inclined members, shear deformation, plastic or nonlinear behaviour, lateral-torsional and local buckling, and any code check (for example API RP 2A, AISC 360 or Eurocode 3).</li>
+</ul>
+<p>Probe for the [P] values: check out f45d6ff4 and run the cantilever of F1 with 4 elements, <code>fixed_nodes: [0]</code> and a tip load in <code>x</code> (stress), in <code>y</code> (deflection), and on nodes along the y axis (inclined member).</p>
+<h2 id="s9">9. Way forward</h2>
+<p>An extreme-fibre or section-modulus input (F4) is recommended before the stress output is used for anything other than a solid rectangle. A 3-DOF frame element would remove the +x restriction of F3. F5 and F7 are small changes that need a decision on the output names.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report. Bending stress now comes from the element end moments, and the spurious axial term is removed: a 2 m cantilever under a 1 kN tip force had reported 3,375 MPa against the hand value of 100 MPa. Load direction &#x27;y&#x27; is now a transverse force and &#x27;moment&#x27; a nodal moment (&#x27;y&#x27; had acted as a moment); inclined or reversed elements and ignored boundary-condition keys are refused.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the hand derivations in section 5.</li>
+<li>[R] S. P. Timoshenko and J. M. Gere, <i>Theory of Elastic Stability</i>, 2nd ed., McGraw-Hill, 1961, §2.1 to §2.2 (Euler column, effective length); the Euler-Bernoulli beam stiffness and cantilever deflections are standard strength-of-materials results.</li>
+<li>[P] Observation on <code>origin/main</code> f45d6ff4 before this change, by the probe stated in section 8.</li>
+<li>[S] Module and solver source; digests below.</li>
+<li>[T] The two test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/structural/fe/__init__.py</code>; SHA-256: <code>83be03ebcb18171ca2a0b1906ddf62af2da1c18e15e64cc155341153a4bb5ae0</code></li><li><code>src/digitalmodel/structural/fe/model_builder.py</code>; SHA-256: <code>1a95a44bd29d08da99a3e9cf1728e8ba1569fd2624f7e9fefa99230fc4b948dc</code></li><li><code>src/digitalmodel/structural/fe/von_mises_workflow.py</code>; SHA-256: <code>ad7bb63f2add3c2c58fcf570fbcb3f959f8eab3895db77facf7f93fd6babcdb4</code></li><li><code>src/digitalmodel/structural/fe/elastic_buckling_workflow.py</code>; SHA-256: <code>3ac4a2c53d23cc2c9397f91f0fc53683531fd2651c072b50f85d4bd4b1905af3</code></li><li><code>src/digitalmodel/infrastructure/base_solvers/structural/elements/beam_element.py</code>; SHA-256: <code>1bf5080363a1486428b711c0ff52c8f5868e4e02f8140cb47754f8357c296168</code></li><li><code>src/digitalmodel/infrastructure/base_solvers/structural/stress/von_mises.py</code>; SHA-256: <code>a20d1e1984a98e21ec7a47803a8454ac019529e0b5338749b558c90bb5f887ed</code></li><li><code>src/digitalmodel/infrastructure/base_solvers/structural/buckling/elastic_buckling.py</code>; SHA-256: <code>2f1b536f334add195c8a640362bfddb6bd0df821d907ce735d1191a86e6f0479</code></li><li><code>scripts/reports/build_structural_fe_module_report.py</code>; SHA-256: <code>410beba1a39d07cc0b51c4b1d6caf84a3fc899611df2df2e0b11886d11b04d2a</code></li><li><code>tests/reporting/test_structural_fe_module_report.py</code>; SHA-256: <code>4a5c5e70987527aaacf229015c1bdbd55d5c694d11af2a8fc117294b44835a9f</code></li><li><code>tests/structural/fe/test_fe_hand_calculations.py</code>; SHA-256: <code>eda2db64b2a45000fdd31b9591a85720c384d8ae9c0736ad1f7012fb2a5f2b34</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"before_fix": {"stress_hand_pa": 100000000.0, "stress_x_load_pa": 3375000000.0, "tip_hand_m": 0.013333, "tip_y_load_m": 0.01, "vertical_tip_m": 0.004092}, "fixed_free": [{"euler_reference_load": 616850.2751, "euler_relative_error": 0.007522327377, "first_critical_load": 621490.4248, "num_elements": 1}, {"euler_reference_load": 616850.2751, "euler_relative_error": 0.0005121405425, "first_critical_load": 617166.1891, "num_elements": 2}, {"euler_reference_load": 616850.2751, "euler_relative_error": 3.276608563e-05, "first_critical_load": 616870.4868, "num_elements": 4}, {"euler_reference_load": 616850.2751, "euler_relative_error": 2.060211918e-06, "first_critical_load": 616851.5459, "num_elements": 8}], "inputs": {"E_pa": 200000000000.0, "b_m": 0.06, "buckling_mesh": [1, 2, 4, 8], "h_m": 0.1, "length_m": 2.0, "n_elements": 4, "sigma_y_pa": 355000000.0, "stress_mesh": [1, 2, 4, 8], "tip_force_n": 1000.0, "tip_moment_nm": 500.0}, "pinned_pinned": [{"euler_reference_load": 2467401.1, "euler_relative_error": 0.2158542037, "first_critical_load": 3000000.0, "num_elements": 1}, {"euler_reference_load": 2467401.1, "euler_relative_error": 0.007522327377, "first_critical_load": 2485961.699, "num_elements": 2}, {"euler_reference_load": 2467401.1, "euler_relative_error": 0.0005121405425, "first_critical_load": 2468664.756, "num_elements": 4}, {"euler_reference_load": 2467401.1, "euler_relative_error": 3.276608541e-05, "first_critical_load": 2467481.947, "num_elements": 8}], "section": {"A_m2": 0.006, "I_m4": 5e-06}, "stress_mesh": [{"max_displacement": 0.002666666667, "max_stress": 20000000.0, "min_safety_factor": 17.75, "n_critical": 0, "num_elements": 1}, {"max_displacement": 0.002666666667, "max_stress": 20000000.0, "min_safety_factor": 17.75, "n_critical": 0, "num_elements": 2}, {"max_displacement": 0.002666666667, "max_stress": 20000000.0, "min_safety_factor": 17.75, "n_critical": 0, "num_elements": 4}, {"max_displacement": 0.002666666667, "max_stress": 20000000.0, "min_safety_factor": 17.75, "n_critical": 0, "num_elements": 8}], "tip_force": {"max_displacement": 0.002666666667, "max_stress": 20000000.0, "min_safety_factor": 17.75, "n_critical": 0, "num_elements": 4}, "tip_moment": {"max_displacement": 0.001, "max_stress": 5000000.0, "min_safety_factor": 71.0, "n_critical": 0, "num_elements": 4}}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report. Bending stress now comes from the element end moments, and the spurious axial term is removed: a 2 m cantilever under a 1 kN tip force had reported 3,375 MPa against the hand value of 100 MPa. Load direction 'y' is now a transverse force and 'moment' a nodal moment ('y' had acted as a moment); inclined or reversed elements and ignored boundary-condition keys are refused.", "date": "2026-12-21", "revision": "A"}]</script></body></html>

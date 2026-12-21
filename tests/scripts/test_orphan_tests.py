@@ -46,6 +46,22 @@ def inventory_cli(root, out):
     return result.returncode, json.loads((out / "list.json").read_text())
 
 
+def test_selector_matches_directory_boundaries_and_explicit_ignored_files(tmp_path):
+    files = {"tests/a/test_x.py", "tests/a/test_y.py", "tests/ab/test_x.py", "tests/ab/test_y.py"}
+    for name in files:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    assert audit.selected_paths("pytest tests/a", files, set(), tmp_path) == {
+        "tests/a/test_x.py", "tests/a/test_y.py"}
+    assert audit.selected_paths("pytest . --ignore=tests/a", files, set(), tmp_path) == {
+        "tests/ab/test_x.py", "tests/ab/test_y.py"}
+    assert audit.selected_paths("pytest tests/a/test_x.py tests/ab --ignore=tests/ab/test_y.py",
+                                files, {"tests/a"}, tmp_path) == {"tests/a/test_x.py", "tests/ab/test_x.py"}
+    assert audit.selected_paths("pytest", files, set(), tmp_path) == files
+    assert audit.selected_paths("pytest . --ignore=.", files, set(), tmp_path) == set()
+
+
 def test_file_selection_across_triggers(selection_tree):
     code, data = inventory_cli(*selection_tree)
     assert code == 1 and data["unknown"] == ["test root has no Git revision"]
@@ -499,3 +515,23 @@ def test_a_called_workflow_counts_as_automatic(trigger, manual):
 def test_unknown_triggers_stay_unresolved():
     with pytest.raises(ValueError, match="unresolved workflow triggers"):
         audit.manual_only("on:\n  workflow_run:\njobs: {}\n")
+
+
+def test_measurement_lock_excludes_other_process_and_releases(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    import orphan_measure
+
+    path = tmp_path / "measurement.lock"
+    code = (
+        "import sys; sys.path.insert(0, sys.argv[1]); "
+        "from pathlib import Path; from orphan_measure import measurement_lock; "
+        "lock = measurement_lock(Path(sys.argv[2])); lock.__enter__(); lock.__exit__(None, None, None)"
+    )
+    def probe():
+        return subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent), str(path)],
+                              capture_output=True).returncode
+    with pytest.raises(RuntimeError):
+        with orphan_measure.measurement_lock(path):
+            assert probe() != 0
+            raise RuntimeError("exercise release after failure")
+    assert probe() == 0

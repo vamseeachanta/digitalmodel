@@ -19,6 +19,7 @@ import yaml
 from pydantic import ValidationError
 
 from digitalmodel._jonswap import zero_crossing_to_peak_period
+from digitalmodel.common import fast_yaml
 from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
 from digitalmodel.solvers.orcaflex.modular_generator.builders.context import BuilderContext
 from digitalmodel.solvers.orcaflex.modular_generator.builders.environment_builder import (
@@ -232,7 +233,7 @@ def _committed_spectral_specs():
 )
 def test_committed_spec_period_key_matches_its_raw_export(path):
     """Where a raw wave train is stored, the typed key is the raw key (model unchanged)."""
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data = fast_yaml.safe_load(path.read_text(encoding="utf-8"))
     environment = data["environment"]
     waves = environment["waves"]
     trains = waves.get("trains") or [waves]

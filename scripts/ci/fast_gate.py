@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Fast gate in shadow: select the test files a change needs, run them, compare verdicts.
+"""Select and run the tests for a pull request or compare gate verdicts.
 
-Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job:
+The required PR check uses ``select --pr`` followed by ``run --enforce``.
 
 ``select``  lists the changed paths (fork point to head, as the detector does
             for a pull request) and maps each one to test files through
@@ -9,7 +9,8 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
 
             * a changed test file selects itself;
             * a change under a source unit selects the test files that import
-              the unit;
+              the unit. On a PR, keep the tests that read the changed module
+              and the unit's path audits. With no exact match keep the whole unit;
             * any other path, and a source path with no unit in the file, falls
               back to every test file of the domains the detector gives it
               (``scripts/ci/detect_touched_domains.py``), which for source is the
@@ -53,17 +54,16 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               (``scripts/ci/repo_contract_tests.txt``) are always added. The
               contracts read the whole tree, so any change can break them and
               no import points from the change to the test. Their tests marked
-              ``slow`` run as well (``whole`` in the selection). When every
-              changed path is a document or data file that no source or test
-              file names (``skip_tests``), only the repository contract tests
-              run; the smoke set is left out.
+              ``slow`` run as well (``whole`` in the selection).
 
 ``run``     runs the selected files and records the outcome and the time it
             took. Files are grouped by the extras their nightly shard installs,
-            so a test sees the packages it sees at night, and each group is one
-            pytest process (``--workers`` spreads whole files over pytest-xdist
-            workers). Files in ``scripts/ci/serial_tests.txt`` watch folders
-            that other tests write to; they run alone after the others.
+            with one pytest invocation per group. On PRs, groups and files
+            start in descending order of recorded runtime. With ``--workers``,
+            pytest-xdist spreads repository contracts and workflow nodes by
+            test and other groups by file.
+            Files in ``scripts/ci/serial_tests.txt`` watch folders that other tests
+            write to and run alone.
 
 ``agree``   records the fast gate's verdict beside the domain matrix's verdict
             for the same head, as JSON and as a job summary.
@@ -73,10 +73,12 @@ from __future__ import annotations
 
 import argparse
 import ast
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
 import re
+from statistics import median
 import subprocess
 import sys
 import time
@@ -84,8 +86,12 @@ import tomllib
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
+DURATIONS = ROOT / "scripts/ci/test_durations.json"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts/ci"))
 
+from digitalmodel.workflow_registry import REGISTRY as ATLAS_REGISTRY, load_registry  # noqa: E402
 import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
@@ -97,20 +103,15 @@ BROWSER_TESTS = "tests/report_pack/"
 SERIAL_MAX_FILES = 8  # run up to this many selected files in one process
 CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
-# Paths a pull request may change without running the test job: documents and
-# images under docs/ and data files under data/. Routing tables and the operator
-# map are read by contract tests, so they always run the gate.
-SKIPPABLE_ROOTS = ("docs/", "data/")
-SKIPPABLE_DOC_SUFFIXES = {".md", ".rst", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf"}
-NEVER_SKIPPABLE = ("docs/registry/", "docs/maps/")
-PR_MARKERS = "not slow"  # tests over 5 s run nightly only
+PR_MARKERS = "not slow"  # existing slow marks remain independent of the nightly budget
 PR_TIMEOUT_SECONDS = 60  # per test; a hung test fails instead of holding the runner
 NAMED_MAX = 5  # a file name more test files share is too common to select by
 
 # An atlas stores a fingerprint of its basis: the registry's parametric block, the
 # input template and the source files refresh.py lists. A basis change without a
 # rebuild makes the atlas stale, and these tests fail on it.
-ATLAS_REGISTRY = "docs/registry/workflows.yaml"
+ATLAS_ROWS = ATLAS_REGISTRY.removesuffix(".yaml") + "/"
+REGISTRY_LOADER = "src/digitalmodel/workflow_registry.py"
 ATLAS_REFRESH = "src/digitalmodel/parametric/refresh.py"
 # test_atlas_provenance_entries.py: a new atlas needs its provenance entry (#5385).
 # test_fast_gate_workflows.py: a registry change needs its workflow_sources.json entry (#5451).
@@ -119,6 +120,7 @@ ATLAS_TESTS = (
     "tests/parametric/test_atlas_provenance_entries.py",
     "tests/scripts/test_fast_gate_workflows.py",
     "tests/workflows/test_durable_workflows.py",
+    "tests/workflows/test_registry_versioning.py",
 )
 
 
@@ -142,8 +144,22 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
 
     path = root / WORKFLOW_SOURCES
     if not path.is_file():
+        if root == ROOT:
+            raise FileNotFoundError(path)
         return {"nodes": [], "pages": [], "reasons": {}, "sampled": None}
     record = json.loads(path.read_text(encoding="utf-8"))
+    # Traces capture imported source. The registry also owns non-Python
+    # inputs, prerequisites, explicit command arguments and published files.
+    from scripts.check_generated_html import GENERATORS
+
+    dependencies = {key: set(files) for key, files in record.get("pages", {}).items()}
+    for entry in GENERATORS:
+        dependencies.setdefault(entry.script, set()).update((
+            *entry.inputs, *entry.outputs, *entry.prerequisites, *entry.arguments,
+            WORKFLOW_SOURCES, "scripts/check_generated_html.py", "scripts/generated_html_ownership.py",
+        ))
+    directories = {script: tuple(path for path in files if path.endswith("/"))
+                   for script, files in dependencies.items()}
     workflows: set[str] = set()
     atlases: set[str] = set()
     pages: set[str] = set()
@@ -152,8 +168,14 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
         changed_path = detector.normalize_root(raw)
         hit_w = sorted(wid for wid, files in record.get("workflows", {}).items() if changed_path in files)
         hit_a = sorted(wid for wid, files in record.get("atlases", {}).items() if changed_path in files)
-        hit_p = sorted(script for script, files in record.get("pages", {}).items()
-                       if changed_path in files or changed_path == script)
+        hit_p = {script for script, files in dependencies.items()
+                 if changed_path in files or changed_path == script
+                 or changed_path.startswith(directories[script])}
+        for entry in GENERATORS:
+            if entry.output_glob and Path(changed_path).match(entry.output_glob):
+                hit_p.add(entry.script)
+        if not hit_p and changed_path.startswith(("scripts/capabilities/", "assets/logo/")):
+            hit_p.update(entry.script for entry in GENERATORS)
         if hit_w or hit_a or hit_p:
             workflows.update(hit_w)
             atlases.update(hit_a)
@@ -204,6 +226,20 @@ def _literal_assignment(path: Path, name: str):
     return None
 
 
+@lru_cache(maxsize=1)
+def _family_pins(text: str, members: frozenset[str]) -> tuple[tuple[str, str], ...]:
+    """Share the selected paths across gate cases using the same implementation map."""
+    import yaml
+
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    document = yaml.load(text, Loader=loader) or {}
+    return tuple(
+        (entry["path"], FAMILY_NODE.format(family["id"]))
+        for family in document.get("families", []) if family.get("id") in members
+        for entry in family.get("implementations", []) if "path" in entry
+    )
+
+
 def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
     """Test nodes of the committed records that pin a changed path (see the table above).
 
@@ -213,15 +249,9 @@ def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
     members = _literal_assignment(root / FAMILY_TEST, "MEMBERS") or {}
     map_path = root / IMPLEMENTATION_MAP
     if members and map_path.is_file():
-        import yaml
-
-        document = yaml.safe_load(map_path.read_text(encoding="utf-8")) or {}
-        for family in document.get("families", []):
-            if family.get("id") not in members:
-                continue
-            for entry in family.get("implementations", []):
-                if entry.get("path") in paths:
-                    hits.setdefault(entry["path"], set()).add(FAMILY_NODE.format(family["id"]))
+        for path, node in _family_pins(map_path.read_text(encoding="utf-8"), frozenset(members)):
+            if path in paths:
+                hits.setdefault(path, set()).add(node)
     packs = _literal_assignment(root / PACK_TEST, "PACKAGES") or ()
     for path in paths:
         for package in packs:
@@ -308,9 +338,18 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
             if unit is None:
                 domain_fallback(path, "source path with no unit in OWNERS.toml")
             else:
-                found = expand(sources[unit]["tests"], universe)
+                readers = owners.get("module_readers", {}).get(path) if pr else None
+                if readers:
+                    # The fresh index already includes indirect imports and
+                    # folder audits. Sibling modules share a domain but need
+                    # their own readers only when they also change.
+                    found = readers
+                    reason = f"module readers and path audits in {unit}"
+                else:
+                    found = expand(sources[unit]["tests"], universe)
+                    reason = f"source unit {unit}"
                 selected.update(found)
-                reasons[path] = f"source unit {unit}: {len(found)} test files"
+                reasons[path] = f"{reason}: {len(found)} test files"
         else:
             domain_fallback(path, "path with no OWNERS.toml row")
 
@@ -338,12 +377,34 @@ def needs(selected: set[str], owners: dict) -> dict:
     }
 
 
-def run_groups(selected: list[str], owners: dict, serial: list[str],
-               whole: list[str] = ()) -> list[dict]:
-    """Split the selection into pytest processes: one per set of extras, then the serial files.
+def split_tests(selected: list[str], durations: dict[str, float]) -> tuple[set[str], set[str]]:
+    """Assign longest files first, keeping all node IDs of a file on one runner."""
+    by_file: dict[str, set[str]] = {}
+    for test in selected:
+        by_file.setdefault(test.partition("::")[0], set()).add(test)
 
-    A file in two shards takes the larger set, where fewer of its tests skip. Files
-    in ``whole`` run in their own process with their slow tests."""
+    # Estimate untimed files from this selection. With no measurements, balance by count.
+    known = [durations[path] for path in by_file if durations.get(path, 0) > 0]
+    fallback = median(known) if known else 0
+    costs = {path: durations.get(path, fallback) for path in by_file}
+    runners = (set(), set())
+    seconds = [0.0, 0.0]
+    counts = [0, 0]
+    for path in sorted(by_file, key=lambda path: (-costs[path], path)):
+        index = min(range(2), key=lambda i: (seconds[i], counts[i]))
+        runners[index].update(by_file[path])
+        seconds[index] += costs[path]
+        counts[index] += 1
+    return runners
+
+
+def run_groups(selected: list[str], owners: dict, serial: list[str],
+               whole: list[str] = (), durations: dict[str, float] | None = None) -> list[dict]:
+    """Group the selected files by extras and isolation, longest first.
+
+    A file in two shards takes the larger set, where fewer of its tests skip.
+    Each serial file gets a separate invocation. Files in ``whole`` run in
+    their own group with their slow tests."""
     extras_of: dict[str, tuple[str, ...]] = {}
     for entry in owners["shards"].values():
         extras = tuple(sorted({"test", *entry.get("extras", [])}))
@@ -355,10 +416,26 @@ def run_groups(selected: list[str], owners: dict, serial: list[str],
         # A node id (file::test[param]) runs in a group of nodes, spread test by test.
         file, node = path.partition("::")[0], "::" in path
         extras = extras_of.get(file, ("test",))
-        groups.setdefault((len(extras), extras, path in serial, path in whole, node), []).append(path)
-    return [{"extras": list(extras), "serial": alone, "tests": tests,
-             **({"whole": True} if entire else {}), **({"nodes": True} if node else {})}
-            for (_, extras, alone, entire, node), tests in sorted(groups.items())]
+        isolated = path if path in serial else ""
+        groups.setdefault((len(extras), extras, isolated, path in whole, node), []).append(path)
+    ordered = [
+        {"extras": list(extras), "serial": bool(alone), "tests": tests,
+         **({"whole": True} if entire else {}), **({"nodes": True} if node else {})}
+        for (_, extras, alone, entire, node), tests in sorted(groups.items())
+    ]
+    if durations:
+        def cost(test: str) -> float:
+            return durations.get(test.partition("::")[0], 0.0)
+
+        def total(group: dict) -> float:
+            # Count a file once even when several nodes are selected.
+            files = dict.fromkeys(test.partition("::")[0] for test in group["tests"])
+            return sum(durations.get(path, 0.0) for path in files)
+
+        for group in ordered:
+            group["tests"].sort(key=cost, reverse=True)
+        ordered.sort(key=total, reverse=True)
+    return ordered
 
 
 def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[str, float],
@@ -373,45 +450,21 @@ def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[
     return {**result, **needs(selected, owners), "deferred_slow": deferred}
 
 
-def skip_tests(changed: list[str], root: Path = ROOT) -> bool:
-    """True when every changed path is a document or data file no code reads.
-
-    A path qualifies when it lies under ``docs/`` (document or image suffix) or
-    ``data/``, outside ``NEVER_SKIPPABLE``, and its file name appears in no file
-    under ``src/`` or ``tests/``. A name match is enough to run the gate, so a
-    test that reads the file still runs."""
-    paths = [detector.normalize_root(path) for path in changed]
-    if not paths:
-        return False
-    for path in paths:
-        if not path.startswith(SKIPPABLE_ROOTS) or path.startswith(NEVER_SKIPPABLE):
-            return False
-        if path.startswith("docs/") and Path(path).suffix.lower() not in SKIPPABLE_DOC_SUFFIXES:
-            return False
-    names = sorted({Path(path).name for path in paths})
-    command = ["git", "grep", "-l", "-F", "-I"]
-    for name in names:
-        command += ["-e", name]
-    found = subprocess.run([*command, "--", "src", "tests"], cwd=root, capture_output=True, text=True)
-    if found.returncode not in (0, 1):
-        return False  # git grep failed: run the gate
-    return found.returncode == 1  # 1: no file names any of them
-
-
-def _grep_tests(needles: list[str], root: Path, where: str = "tests") -> set[str]:
-    """Tracked files under ``where`` whose text holds any of ``needles``."""
+def _grep_tests(needles: list[str], root: Path, *, manifests: bool = False) -> set[str]:
+    """Search only the tracked files that can contribute to selection."""
     if not needles:
         return set()
     command = ["git", "grep", "-l", "-F", "-I"]
     for needle in needles:
         command += ["-e", needle]
-    try:
-        found = subprocess.run([*command, "--", where], cwd=root, capture_output=True, text=True)
-    except OSError:
+    paths = ([":(glob)**/manifest.json"] if manifests else
+             [":(glob)tests/**/test_*.py", ":(glob)tests/**/*_test.py"])
+    if not root.is_dir():
         return set()
-    if found.returncode != 0:
-        return set()  # 1: no match; anything else: no repository, select nothing more
-    return set(found.stdout.splitlines())
+    found = subprocess.run([*command, "-z", "--", *paths], cwd=root, capture_output=True, text=True)
+    if found.returncode != 1:  # 1 is the normal no-match result
+        found.check_returncode()
+    return set(found.stdout.rstrip("\0").split("\0")) if found.stdout else set()
 
 
 def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
@@ -435,9 +488,9 @@ def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
     for path in (path for path in paths if "/" in path):
         # A manifest holds the path as a JSON string, so "a/README.md" does not match "x/a/README.md".
         # A root file is left out: manifests name their own artifacts by bare file name.
-        manifests = {name for name in _grep_tests([f'"{path}"'], root, ".")
-                     if Path(name).name == "manifest.json" and not name.startswith("tests/")}
-        folders = sorted({str(Path(name).parent) for name in manifests})
+        manifests = {name for name in _grep_tests([f'"{path}"'], root, manifests=True)
+                     if not name.startswith("tests/")}
+        folders = sorted({Path(name).parent.as_posix() for name in manifests})
         tests = {test for test in _grep_tests(folders, root) if TEST_NAME.search(test)}
         if tests:
             found.setdefault(path, set()).update(tests)
@@ -447,15 +500,12 @@ def named_tests(changed: list[str], root: Path = ROOT) -> dict[str, list[str]]:
 def atlas_basis(root: Path = ROOT) -> set[str]:
     """Files whose change can make a committed atlas stale.
 
-    ``SOURCE_FILES`` is read from refresh.py without importing the package, which is
-    not installed when the gate selects."""
-    import yaml
-
+    Read ``SOURCE_FILES`` from refresh.py without importing the atlas dependencies."""
     tree = ast.parse((root / ATLAS_REFRESH).read_text(encoding="utf-8"))
     (table,) = [node.value for node in tree.body
                 if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "SOURCE_FILES"]
-    rows = yaml.safe_load((root / ATLAS_REGISTRY).read_text(encoding="utf-8"))["workflows"]
-    return {ATLAS_REGISTRY, ATLAS_REFRESH,
+    rows = load_registry(root / ATLAS_REGISTRY)["workflows"]
+    return {ATLAS_REGISTRY, REGISTRY_LOADER, ATLAS_REFRESH,
             *(path for paths in ast.literal_eval(table).values() for path in paths),
             *(row["input"] for row in rows if row.get("parametric"))}
 
@@ -464,8 +514,9 @@ def needs_history(selected: list[str], root: Path = ROOT) -> bool:
     """True when a selected test reads evidence at an earlier commit of main.
 
     The pull request checkout holds two commits; those tests need the history."""
+    files = {test.partition("::")[0] for test in selected}
     return any("legacy_evidence" in (root / path).read_text(encoding="utf-8", errors="replace")
-               for path in selected if (root / path).is_file())
+               for path in files if (root / path).is_file())
 
 
 def read_list(path: Path) -> list[str]:
@@ -483,17 +534,14 @@ def changed_files(base: str, head: str) -> list[str]:
     return [path for path in git("diff", "--name-only", "--no-renames", "-z", start, head).split("\0") if path]
 
 
-def owners_text(root: Path) -> tuple[str, bool]:
-    """The committed OWNERS.toml, or a fresh generation when it is stale.
+def read_owners(root: Path, changed: list[str]) -> tuple[dict, bool]:
+    """Read fresh ownership and module readers without persisting PR-specific data."""
+    from generate_owners import generate_with_readers
 
-    The shadow measures the gate as it would run if required, when the
-    generator's --check would keep the file current."""
-    from generate_owners import generate
-
-    fresh = generate(root)
+    fresh, readers = generate_with_readers(root, set(changed))
     committed = root / OWNERS_PATH
     current = committed.is_file() and committed.read_text(encoding="utf-8") == fresh
-    return fresh, current
+    return {**load_owners(fresh), "module_readers": readers}, current
 
 
 def write_outputs(values: dict) -> None:
@@ -505,14 +553,34 @@ def write_outputs(values: dict) -> None:
             handle.write(f"{key}={value}\n")
 
 
+def publication_tests(changed: list[str], pages: list[str]) -> set[str]:
+    """These checks read inputs outside their own package or test directory."""
+    routes = {
+        # pinned_nodes handles the records' individual source files.
+        FAMILY_TEST: ("docs/registry/implementation-map", "scripts/generate_implementation_map.py"),
+        "tests/riser_capability/test_database_register.py": (
+            REGISTER_RECORD, "config/pipe/", "docs/domains/orcaflex/library/", "scripts/riser_capability/"),
+        "tests/riser_capability/test_drilling_riser_worked_configurations.py": (
+            "data/riser", "examples/workflows/riser-worked-configurations/", "scripts/riser_capability/",
+            "src/digitalmodel/drilling_riser/", "docs/domains/risers/", "docs/domains/orcaflex/library/"),
+        "tests/common/test_exact_limit_risers_moorings.py": (
+            "docs/domains/orcaflex/templates/", "src/digitalmodel/solvers/orcaflex/calm",
+            "tests/solvers/orcaflex/fixtures/"),
+        "tests/asset_integrity/test_pipeline_ffs_assessment.py": (
+            "scripts/reporting/build_pipeline_ffs_report.py",),
+        "tests/capabilities/test_onepager_html.py": ("scripts/capabilities/build_onepagers.py",
+                                                   "docs/capability-map/capability-cards.json"),
+    }
+    return {test for test, prefixes in routes.items()
+            if any(path.startswith(prefixes) for path in changed + pages)}
+
+
 def command_select(args: argparse.Namespace) -> int:
-    text, current = owners_text(ROOT)
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
     changed = changed_files(args.base, args.head)
-    owners = load_owners(text)
+    owners, current = read_owners(ROOT, changed if args.pr else [])
+    durations = {}
     result = select(changed, owners, domains, pr=args.pr)
-    named: dict[str, list[str]] = {}
-    nodes: list[str] = []
     if args.pr:
         durations = json.loads(args.durations.read_text(encoding="utf-8")) if args.durations.is_file() else {}
         always = [*read_list(args.smoke), *read_list(args.contracts)]
@@ -521,7 +589,7 @@ def command_select(args: argparse.Namespace) -> int:
                        if durations.get(path, 0.0) <= args.harness_slow_seconds]
         basis = atlas_basis()
         for path in map(detector.normalize_root, changed):
-            if path in basis or path.startswith("atlases/"):
+            if path in basis or path.startswith(("atlases/", ATLAS_ROWS)):
                 always += ATLAS_TESTS
                 result["reasons"][path] = f"{result['reasons'][path]}; atlas basis: {len(ATLAS_TESTS)} atlas tests"
         named = named_tests(changed)
@@ -530,8 +598,10 @@ def command_select(args: argparse.Namespace) -> int:
             reason = f"named by {len(tests)} test files"
             result["reasons"][path] = (f"{result['reasons'][path]}; {reason}"
                                        if path in result["reasons"] else reason)
-        result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
         runs = recorded_runs(changed)
+        publications = publication_tests(changed, runs["pages"])
+        always.extend(sorted(publications))
+        result = trim_for_pr(result, changed, owners, durations, always, args.slow_seconds)
         pinned = pinned_nodes(changed)
         nodes = [node for node in [*runs["nodes"], *pinned["nodes"]]
                  if node.partition("::")[0] not in result["selected"]]
@@ -541,20 +611,24 @@ def command_select(args: argparse.Namespace) -> int:
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
                   "generated_pages": runs["pages"]}
-    # A data file no code names can still be pinned by a manifest a test reads.
-    # A workflow or pinned-record node also keeps the selection: a data file a record pins
-    # (the riser register's vessel tables) is named by no test, yet its check must run (#5487).
-    skip = bool(args.pr and not named and not nodes and skip_tests(changed))
-    if skip:
-        # The repository-wide contracts still run: they read the whole tree (#4793).
-        contracts = {path for path in read_list(args.contracts) if (ROOT / path).is_file()}
-        result = {**result, **needs(contracts, owners)}
-        result["reasons"] = {path: "document or data file that no source or test file names"
-                             for path in result["changed"]}
+        # Supplemental PR timings affect scheduling only. Keep the nightly data
+        # as the sole input to the slow-file cutoffs above.
+        priority = DURATIONS.with_name("pr_durations.json")
+        if args.durations == DURATIONS and priority.is_file():
+            durations.update(json.loads(priority.read_text(encoding="utf-8")))
+        if args.runner:
+            selected = split_tests(result["selected"], durations)[args.runner - 1]
+            result.update(all_selected=result["selected"], **needs(selected, owners))
+            result["workflow_nodes"] = [node for node in nodes if node in selected]
+            # Page comparisons are independent of pytest and run once per pull request.
+            if args.runner == 2:
+                result["generated_pages"] = []
+    elif args.runner:
+        raise ValueError("--runner requires --pr")
     # The contracts run with their slow tests: every pull request runs them (#5109).
     whole = sorted(set(read_list(args.contracts)) & set(result["selected"])) if args.pr else []
-    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=skip, whole=whole,
-                  groups=run_groups(result["selected"], owners, read_list(args.serial), whole))
+    result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
+                  groups=run_groups(result["selected"], owners, read_list(args.serial), whole, durations))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     write_outputs({
@@ -565,9 +639,6 @@ def command_select(args: argparse.Namespace) -> int:
         "history": str(needs_history(result["selected"])).lower(),
         "skip": str(not result["selected"]).lower(),
     })
-    if skip:
-        print("documents or data only, and no source or test file names them: only the "
-              "repository contract tests run")
     print(f"{len(changed)} changed paths -> {len(result['selected'])} test files "
           f"in {len(result['shards'])} shards ({', '.join(result['shards']) or 'none'})")
     for path, reason in sorted(result["reasons"].items()):
@@ -626,6 +697,11 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
         command += ["-m", markers]  # a node named for its sources runs even when marked slow
     if timeout:
         command += [f"--timeout={timeout}"]
+    # The registry must run apart from files that write to examples/. Its
+    # cases use independent tmp_path inputs, just like selected workflow nodes.
+    if workers and group["serial"] and group["tests"] == [WORKFLOW_TEST.partition("::")[0]]:
+        command += ["-n", workers, "--dist", "worksteal"]
+        return command
     if group.get("nodes"):
         # Workflow and atlas nodes share two files; spread them test by test.
         if workers and len(group["tests"]) > 1:
@@ -633,8 +709,14 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
         return command
     # Worker start-up (a few seconds) costs more than it saves on a small selection.
     if workers and not group["serial"] and len(group["tests"]) > SERIAL_MAX_FILES:
-        # loadfile keeps a file's tests in one worker and in order, as in a nightly shard.
-        command += ["-n", workers, "--dist", "loadfile"]
+        if group.get("whole"):
+            # The independent repository contracts include several long checks
+            # in one file. Let idle workers take the next check as soon as possible.
+            command += ["-n", workers, "--dist", "load", "--maxschedchunk=1"]
+        else:
+            # Keep each module's fixtures and test order together as in a nightly shard.
+            # xdist otherwise reorders files by test count, undoing the timing order.
+            command += ["--no-loadscope-reorder", "-n", workers, "--dist", "loadfile"]
     return command
 
 
@@ -658,10 +740,24 @@ def command_run(args: argparse.Namespace) -> int:
     counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
     for number, group in enumerate(groups):
         junit = args.junit.with_name(f"{args.junit.stem}-{number}{args.junit.suffix}") if number else args.junit
-        label = f"{', '.join(group['extras'])}{' (serial)' if group['serial'] else ''}"
+        label = f"{', '.join(group['extras'])}{' (isolated)' if group['serial'] else ''}"
         print(f"fast gate: {len(group['tests'])} test files with extras {label}", flush=True)
         began = time.monotonic()
-        code = subprocess.run(pytest_command(group, junit, args.workers, args.uv_with, args.markers, args.timeout), cwd=ROOT).returncode
+        command = pytest_command(group, junit, args.workers, args.uv_with, args.markers, args.timeout)
+        note = junit.with_suffix(".nightly.txt")
+        use_budget = (args.markers == PR_MARKERS and not group.get("whole") and not group.get("nodes")
+                      and args.budget_marker.is_file())
+        if use_budget:
+            note.unlink(missing_ok=True)
+            command += ["-p", "scripts.ci.budget_plugin", "--budget-marker", str(args.budget_marker.resolve()),
+                        "--budget-note", str(note.resolve())]
+        code = subprocess.run(command, cwd=ROOT).returncode
+        if use_budget and note.exists():
+            message = "Moved to the nightly run for exceeding the test budget\n\n" + note.read_text(encoding="utf-8")
+            print(message, flush=True)
+            if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                with open(summary, "a", encoding="utf-8") as stream:
+                    stream.write(message + "\n")
         runs.append({"extras": group["extras"], "serial": group["serial"], "selected_count": len(group["tests"]),
                      "exit_code": code, "duration_seconds": round(time.monotonic() - began, 1)})
         for key, value in junit_counts(junit).items():
@@ -788,7 +884,8 @@ def main(argv: list[str] | None = None) -> int:
     chooser.add_argument("--head", required=True)
     chooser.add_argument("--out", type=Path, required=True)
     chooser.add_argument("--pr", action="store_true", help="pull request gate: small selection plus smoke set")
-    chooser.add_argument("--durations", type=Path, default=ROOT / "scripts/ci/test_durations.json")
+    chooser.add_argument("--runner", type=int, choices=(1, 2), help="select one half of the PR tests")
+    chooser.add_argument("--durations", type=Path, default=DURATIONS)
     chooser.add_argument("--smoke", type=Path, default=ROOT / "scripts/ci/smoke_tests.txt")
     chooser.add_argument("--harness", type=Path, default=ROOT / "scripts/ci/ci_harness_tests.txt")
     chooser.add_argument("--contracts", type=Path, default=ROOT / "scripts/ci/repo_contract_tests.txt")
@@ -800,6 +897,8 @@ def main(argv: list[str] | None = None) -> int:
     runner.add_argument("--selection", type=Path, required=True)
     runner.add_argument("--junit", type=Path, required=True)
     runner.add_argument("--out", type=Path, required=True)
+    runner.add_argument("--budget-marker", type=Path, default=ROOT / "tests/.slow-tests.txt",
+                        help="exact node IDs from the latest nightly measurements")
     runner.add_argument("--workers", default="", help="pytest-xdist worker count, e.g. logical")
     runner.add_argument("--uv-with", default="",
                         help="run each group through uv with its extras and this extra requirement")

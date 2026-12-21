@@ -1,0 +1,61 @@
+{
+  "openfoam_time_dir": "6000",
+  "cells": 196592,
+  "ambient_C": 35.0,
+  "volume_mean_rise_K": 4.590884723183062,
+  "volume_mean_rise_last20pct_drift_K": 0.17716000000001486,
+  "max_rise_K": 62.313800000000015,
+  "max_rise_location_m": [
+    16.35,
+    -1.35,
+    0.15
+  ],
+  "lower_level_mean_rise_K": 4.484982239465152,
+  "lower_level_max_rise_K": 62.313800000000015,
+  "upper_level_mean_rise_K": 4.614830803571452,
+  "upper_level_max_rise_K": 11.38680000000005,
+  "volume_fraction_above_12p5K": 0.003168999755839505,
+  "p95_rise_K": 5.671090000000023,
+  "mean_speed_m_s": 0.6453345469674787,
+  "exhaust": {
+    "mass_flow_kg_s": {
+      "supply": -44.9723,
+      "exhaust": 20.105415,
+      "meIntake": 20.7,
+      "gs1Intake": 2.08333,
+      "gs2Intake": 2.08333
+    },
+    "outflow_T_flux_weighted_K": {
+      "exhaust": 312.87982,
+      "meIntake": 313.42825,
+      "gs1Intake": 321.2722,
+      "gs2Intake": 320.71416
+    },
+    "exhaust_rise_K": 4.729820000000018,
+    "heat_leaving_by_outflows_W": 259673.0088875794
+  },
+  "hand": {
+    "heat_kw": 253.83333333333343,
+    "q_total_m3s": 39.798475422763524,
+    "q_heat_m3s": 17.792575717748772,
+    "q_combustion_m3s": 22.005899705014752,
+    "design_rise_K": 12.5,
+    "mixed_rise_room_air_combustion_K": 5.604983045384496,
+    "rise_if_combustion_air_ducted_K": 12.500000000000002
+  },
+  "hot_spots_by_source": {
+    "mainEngine": {
+      "cells_above_design": 115,
+      "max_rise_within_1m_K": 62.313800000000015
+    },
+    "genset1": {
+      "cells_above_design": 272,
+      "max_rise_within_1m_K": 31.41980000000001
+    },
+    "genset2": {
+      "cells_above_design": 236,
+      "max_rise_within_1m_K": 45.433400000000006
+    }
+  },
+  "hot_cells_not_near_sources": 0
+}

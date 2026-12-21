@@ -1,0 +1,1 @@
+- Render YAML calculation reports and load demo intake files locally. Remove shared checkout hooks and skill links.

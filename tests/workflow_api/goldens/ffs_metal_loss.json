@@ -10,17 +10,17 @@
       "level_reached": 1,
       "passes": false,
       "remaining_life_yr": 25.945512820512818,
-      "rerated_pressure_psi": 1000.0,
-      "rsf": 1.0,
+      "rerated_pressure_psi": 892.412595893486,
+      "rsf": 0.8031713363041374,
       "rsf_a": 0.9,
       "sufficiency_status": "TAKE_MORE",
-      "t_measured_avg_in": 0.4894444444444444,
+      "t_measured_avg_in": 0.48944444444444446,
       "t_measured_min_in": 0.3,
       "t_min_in": 0.1702724358974359,
       "t_nominal_in": 0.5,
-      "verdict": "ACCEPT"
+      "verdict": "RE_RATE"
     }
   },
-  "result_hash": "6e4cd62678aedf127b27f7f561560609b702814c3b8a5a78747adb8e783da1cf",
+  "result_hash": "b25ff43bac976e00e7f84d409175002bbec255d26ecc5c3c06abc87b540aaf2b",
   "standard_revisions": []
 }

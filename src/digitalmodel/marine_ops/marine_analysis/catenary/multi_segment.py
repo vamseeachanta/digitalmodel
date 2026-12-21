@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 import numpy as np
 from scipy.optimize import brentq
@@ -90,14 +91,19 @@ class MultiSegmentResult:
     profile_z: np.ndarray = field(repr=False)  # above the anchor [m]
 
 
-def _suspended(h: float, v_bot: float, seg: LineSegment, n: int = 0):
-    """Span and rise of one fully suspended segment with forces (h, v_bot) at its lower end."""
-    w, length, ea = seg.weight_per_length, seg.length, seg.ea
-    v_top = v_bot + w * length
-    x = h / w * (math.asinh(v_top / h) - math.asinh(v_bot / h)) + h * length / ea
-    z = h / w * (math.hypot(1.0, v_top / h) - math.hypot(1.0, v_bot / h)) + (
+def _rise(h: float, v_bot: float, v_top: float, w: float, ea: float) -> float:
+    """Vertical displacement of the suspended part of one segment."""
+    return h / w * (math.hypot(1.0, v_top / h) - math.hypot(1.0, v_bot / h)) + (
         v_top**2 - v_bot**2
     ) / (2.0 * w * ea)
+
+
+def _suspended(h: float, v_bot: float, seg: LineSegment, length: float, n: int = 0):
+    """Integrate the suspended length using the original segment's material properties."""
+    w, ea = seg.weight_per_length, seg.ea
+    v_top = v_bot + w * length
+    x = h / w * (math.asinh(v_top / h) - math.asinh(v_bot / h)) + h * length / ea
+    z = _rise(h, v_bot, v_top, w, ea)
     if not n:
         return x, z
     s = np.linspace(0.0, length, n)
@@ -109,13 +115,8 @@ def _suspended(h: float, v_bot: float, seg: LineSegment, n: int = 0):
     return x, z, xs, zs
 
 
-def forward(segments: list[LineSegment], h: float, v_fairlead: float, profile_points: int = 0):
-    """Fairlead position relative to the anchor for forces (h, v_fairlead) at the fairlead.
-
-    Returns (x, z, anchor_vertical_force, per-segment states as tuples, profile).
-    The line is walked from the fairlead down; once the vertical force is used
-    up, the rest lies on the bed.
-    """
+def _pieces(segments, v_fairlead):
+    """Split the line at touchdown, walking down from the fairlead."""
     v_top = v_fairlead
     pieces = []  # from fairlead down: (seg, v_bot, suspended_len, grounded_len)
     for seg in reversed(segments):
@@ -132,6 +133,17 @@ def forward(segments: list[LineSegment], h: float, v_fairlead: float, profile_po
             pieces.append((seg, 0.0, suspended, seg.length - suspended))
             v_top = 0.0
     anchor_v = v_top if pieces and pieces[-1][3] == 0.0 else 0.0
+    return pieces, anchor_v
+
+
+def forward(segments: list[LineSegment], h: float, v_fairlead: float, profile_points: int = 0):
+    """Fairlead position relative to the anchor for forces (h, v_fairlead) at the fairlead.
+
+    Returns (x, z, anchor_vertical_force, per-segment states as tuples, profile).
+    The line is walked from the fairlead down; once the vertical force is used
+    up, the rest lies on the bed.
+    """
+    pieces, anchor_v = _pieces(segments, v_fairlead)
     # integrate from the anchor up
     x = z = 0.0
     px: list[np.ndarray] = []
@@ -145,19 +157,46 @@ def forward(segments: list[LineSegment], h: float, v_fairlead: float, profile_po
                 pz.append(np.array([z, z]))
             x += dx
         if s_len > 0.0:
-            part = LineSegment(seg.name, s_len, seg.weight_per_length, seg.ea, seg.mbl)
             if profile_points:
-                dx, dz, xs, zs = _suspended(h, v_bot, part, profile_points)
+                dx, dz, xs, zs = _suspended(h, v_bot, seg, s_len, profile_points)
                 px.append(x + xs)
                 pz.append(z + zs)
             else:
-                dx, dz = _suspended(h, v_bot, part)
+                dx, dz = _suspended(h, v_bot, seg, s_len)
             x += dx
             z += dz
         v_top_seg = v_bot + seg.weight_per_length * s_len
         states.append((seg, math.hypot(h, v_top_seg), math.hypot(h, v_bot), g_len))
     profile = (np.concatenate(px), np.concatenate(pz)) if profile_points else None
     return x, z, anchor_v, states, profile
+
+
+@lru_cache(maxsize=256)
+def _vertical_force(segments: tuple[LineSegment, ...], h: float, vertical_span: float,
+                    total_w: float, tolerance: float) -> float:
+    """Solve the rise constraint, shared by spans with the same line and force.
+
+    The outer solves revisit bracket ends and trial forces across offsets. Only
+    the scalar force is cached. Profiles and segment states belong to each call.
+    """
+    def rise_error(v: float) -> float:
+        # Sum from the anchor up in the same order as forward(). The vertical
+        # solve needs neither horizontal displacement nor end tensions.
+        pieces, _ = _pieces(segments, v)
+        z = 0.0
+        for seg, v_bot, length, _ in reversed(pieces):
+            if length > 0.0:
+                w = seg.weight_per_length
+                z += _rise(h, v_bot, v_bot + w * length, w, seg.ea)
+        return z - vertical_span
+
+    hi = total_w
+    while rise_error(hi) < 0.0:
+        hi *= 2.0
+        if hi > 1e6 * total_w:
+            raise ValueError("no vertical force reaches the fairlead height")
+    # At zero vertical force the whole line is grounded and the rise is zero.
+    return brentq(rise_error, 0.0, hi, xtol=tolerance * total_w, rtol=1e-14, maxiter=500)
 
 
 def solve_line(
@@ -189,18 +228,10 @@ def solve_line(
     if math.hypot(horizontal_span, vertical_span) >= total_len * 3.0:
         raise ValueError("line far too short for the span: more than 3x stretch would be needed")
 
-    def v_for_rise(h: float) -> float:
-        def rise_error(v: float) -> float:
-            return forward(segments, h, v)[1] - vertical_span
+    line = tuple(segments)
 
-        lo, hi = 0.0, total_w
-        while rise_error(hi) < 0.0:
-            hi *= 2.0
-            if hi > 1e6 * total_w:
-                raise ValueError("no vertical force reaches the fairlead height")
-        if rise_error(lo) >= 0.0:
-            return lo
-        return brentq(rise_error, lo, hi, xtol=tolerance * total_w, rtol=1e-14, maxiter=500)
+    def v_for_rise(h: float) -> float:
+        return _vertical_force(line, h, vertical_span, total_w, tolerance)
 
     def span_error(h: float) -> float:
         return forward(segments, h, v_for_rise(h))[0] - horizontal_span

@@ -16,6 +16,8 @@ import sys
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
+
 ROOT = Path(__file__).resolve().parents[2]
 MODULE = "digitalmodel.asset_integrity.mooring_chain_cli"
 EXAMPLE = Path("examples/workflows/mooring-chain-degradation-screen/input.yml")
@@ -139,9 +141,7 @@ def test_report_bytes_with_windows_newline_translation(tmp_path, monkeypatch, su
 
 
 def test_workflow_cli_and_registry(tmp_path):
-    registry = yaml.safe_load(
-        (ROOT / "docs/registry/workflows.yaml").read_text(encoding="utf-8")
-    )
+    registry = load_registry()
     rows = [
         r
         for r in registry["workflows"]

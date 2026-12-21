@@ -204,16 +204,27 @@ def _boundary_error_map(atlas: Atlas, axes: list[Axis], cfg: dict[str, Any]) -> 
     return out
 
 
+def _lf_text(path: Path) -> str:
+    """UTF-8 text of ``path`` with universal newlines folded to LF.
+
+    LF and CRLF checkouts of the same file return the same string, so the
+    fingerprint does not depend on ``core.autocrlf`` (#2761). An LF file returns
+    exactly its raw decoded bytes, so fingerprints from LF checkouts are unchanged.
+    """
+    return Path(path).read_text(encoding="utf-8")
+
+
 def content_fingerprint(cfg_path: Path = CONFIG_PATH, repo_root: Path = REPO_ROOT) -> str:
     """Hash of everything the atlas depends on: config YAML + response source +
     standard editions. A change to any flips the fingerprint (a determinism test
-    asserts the committed atlas matches)."""
+    asserts the committed atlas matches). Text inputs are hashed with line
+    endings normalized to LF, so LF and CRLF checkouts agree (#2761)."""
     cfg = load_config(cfg_path)
     basis = {
-        "config_yaml": Path(cfg_path).read_bytes().decode(),
+        "config_yaml": _lf_text(cfg_path),
         "standards": cfg["provenance"]["standards"],
         "source_sha256": {
-            rel: hashlib.sha256((repo_root / rel).read_bytes()).hexdigest()
+            rel: hashlib.sha256(_lf_text(repo_root / rel).encode("utf-8")).hexdigest()
             for rel in SOURCE_FILES
         },
         "spec": {"basename": BASENAME, "response": RESPONSE, "physics": PHYSICS},

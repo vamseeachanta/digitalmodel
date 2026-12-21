@@ -33,6 +33,7 @@ import ast
 import re
 import sys
 import tomllib
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -176,11 +177,11 @@ def _import_names(node: ast.AST) -> set[str]:
     return set()
 
 
-def hard_imports() -> set[str]:
-    """Distributions imported at MODULE level, outside try/except and outside any
-    function or class body, by code that ships in the wheel.
+@cache
+def _runtime_imports() -> tuple[frozenset[str], frozenset[str]]:
+    """Parse each shipped module once for the hard and deferred import checks.
 
-    Only ``tree.body`` is examined, and that is sufficient: a module-level
+    For hard imports only ``tree.body`` is examined: a module-level
     ``try: import x`` is an ``ast.Try`` node whose children are NOT direct
     children of ``tree.body``, and a lazy import inside a function is inside an
     ``ast.FunctionDef``. Both are therefore already excluded.
@@ -193,7 +194,8 @@ def hard_imports() -> set[str]:
     (``structural/pipe_capacity/common/PipeCapacity.py``, 1192 LOC, whose test
     carries a ``sys.path`` hack to work around the broken import).
     """
-    out: set[str] = set()
+    hard: set[str] = set()
+    deferred: set[str] = set()
     stdlib = set(sys.stdlib_module_names)
     for path in sorted(SRC.rglob("*.py")):
         try:
@@ -206,23 +208,20 @@ def hard_imports() -> set[str]:
         for mod in top:
             if mod in stdlib or mod in NOT_A_DEPENDENCY or mod.startswith("_"):
                 continue
-            out.add(_dist(mod))
-    return out
-
-
-def deferred_imports() -> set[str]:
-    """Distributions imported inside a function body by code that ships."""
-    out: set[str] = set()
-    for path in sorted(SRC.rglob("*.py")):
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
-        except SyntaxError:  # pragma: no cover - reported by its own guard
-            continue
+            hard.add(_dist(mod))
         for func in ast.walk(tree):
             if isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 for node in ast.walk(func):
-                    out |= {_dist(mod) for mod in _import_names(node)}
-    return out
+                    deferred.update(_dist(mod) for mod in _import_names(node))
+    return frozenset(hard), frozenset(deferred)
+
+
+def hard_imports() -> frozenset[str]:
+    return _runtime_imports()[0]
+
+
+def deferred_imports() -> frozenset[str]:
+    return _runtime_imports()[1]
 
 
 def declared_runtime() -> set[str]:

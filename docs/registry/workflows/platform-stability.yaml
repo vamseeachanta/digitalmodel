@@ -1,0 +1,10 @@
+order: 107
+id: platform-stability
+basename: naval_arch
+title: FPSO intact stability and wind-heel screen
+input: examples/workflows/platform-stability/input.yml
+outputs:
+  - examples/workflows/platform-stability/results/input.yml
+  - examples/workflows/platform-stability/results/platform_stability/platform_stability_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[platform-stability]
+runtime: offline

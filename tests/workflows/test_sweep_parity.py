@@ -1,12 +1,13 @@
 """The daily sweep must run each PR shard's gates and their prerequisites."""
 
 import re
+import shlex
 from pathlib import Path
 
 import pytest
 
 from scripts.ci.detect_touched_domains import parse_domains
-from tests.workflows.test_ci_triggers import evaluate_expression, load_workflow
+from tests.workflows.test_ci_triggers import evaluate_expression, load_workflow, rendered
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -54,6 +55,11 @@ def shard_steps(job, domain, monkeypatch, capsys):
             exec(compile(code, "<domain gate reader>", "exec"), {})
             command = capsys.readouterr().out.strip()
             assert command, f"empty gate command for {domain}"
+            # An overlay can disappear from the shared cache while a shard is running.
+            args = shlex.split(command)
+            assert args[:3] == ["uv", "run", "--locked"]
+            assert not {"--with", "--with-editable", "--no-sources"}.intersection(args)
+            assert "test" in [args[i + 1] for i, arg in enumerate(args) if arg == "--extra"]
             step["run"] = (before, command, after)
         if name == "Upload domain artifacts":
             step["with"] = {k: v for k, v in step["with"].items() if k != "name"}
@@ -64,9 +70,8 @@ def shard_steps(job, domain, monkeypatch, capsys):
 
 @pytest.mark.parametrize("domain", [d.name for d in parse_domains(ROOT / "tests/DOMAINS.md")])
 def test_sweep_includes_pr_shard_steps(domain, monkeypatch, capsys):
-    # runs-on differs on purpose: the nightly sweep uses GitHub-hosted runners
-    # (owner decision, 17 Dec 2026), while push runs keep our own runners.
-    assert SWEEP["runs-on"] == "${{ matrix.runner }}"
+    # The caller event differs. The shard labels and fallback image must agree.
+    assert SWEEP["runs-on"].replace("'schedule'", "'push'") == PR["runs-on"]
     for field in ("env", "defaults"):
         assert PR.get(field) == SWEEP.get(field)
     pr = shard_steps(PR, domain, monkeypatch, capsys)
@@ -74,3 +79,19 @@ def test_sweep_includes_pr_shard_steps(domain, monkeypatch, capsys):
     assert [name for name in sweep if name in pr] == list(pr)
     for name in pr:
         assert sweep[name] == pr[name], f"{domain}: {name}"
+
+
+@pytest.mark.parametrize("domain", [d.name for d in parse_domains(ROOT / "tests/DOMAINS.md")])
+def test_only_pushes_defer_two_wall_clock_benchmarks(domain):
+    """The nightly sweep and manual runs must still enforce both timing limits."""
+    benchmarks = {
+        "infrastructure-other": "tests/infrastructure/performance/test_benchmarks.py"
+        "::TestMathematicalOperationsBenchmarks::test_matrix_operations_benchmark",
+        "marine-engineering": "tests/marine_ops/marine_engineering/integration/test_marine_eng_performance.py"
+        "::TestPerformanceBenchmarks::test_ocimf_database_performance",
+    }
+    for job, event in ((PR, "push"), (PR, "workflow_dispatch"), (SWEEP, "schedule"), (SWEEP, "workflow_dispatch")):
+        gate = next(step for step in job["steps"] if step.get("id") == "domain-gate")
+        node = rendered(gate["env"]["NIGHTLY_BENCHMARK"], {"github.event_name": event, "matrix.domain": domain})
+        expected = benchmarks.get(domain, "") if event == "push" else ""
+        assert node == expected

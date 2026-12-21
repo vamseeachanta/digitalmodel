@@ -40,6 +40,13 @@ def inputs(builder, tmp_path):
     return tmp_path
 
 
+def test_yaml_counts_follow_edits_to_the_same_file(builder, tmp_path):
+    path = tmp_path / "fleet.yml"
+    for count in (1, 2):
+        path.write_text("rigs:\n" + "  - {}\n" * count, encoding="utf-8")
+        assert builder.count_input(tmp_path, path.name, "rigs")[0] == count
+
+
 def test_counts_and_provenance_match_independent_sources(builder):
     rows = builder.build_register()["rows"]
     by_path = {r["path"]: r for r in rows if r["path"]}
@@ -300,6 +307,8 @@ def test_code_tables_match_runtime_values(builder, monkeypatch):
         ("src/digitalmodel/materials/line_pipe.py", "NPS_OD_IN"): (len(line_pipe.NPS_OD_IN), 44),
         ("src/digitalmodel/materials/line_pipe.py", "SCHEDULE_WT_IN"):
             (sum(len(v) for v in line_pipe.SCHEDULE_WT_IN.values()), 229),
+        ("src/digitalmodel/materials/line_pipe.py", "UNSCHEDULED_WT_IN"):
+            (sum(len(v) for v in line_pipe.UNSCHEDULED_WT_IN.values()), 147),
         ("src/digitalmodel/fatigue/c203_sn_tables.py", "BILINEAR"): (len(tables.BILINEAR), 14),
         ("src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION"): (len(tables.FREE_CORROSION), 14),
         ("src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES"): (len(fatg.FATG_SN_CURVES), 3),

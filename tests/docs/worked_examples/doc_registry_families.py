@@ -43,6 +43,7 @@ def cases():
         "sloshing": 8,
         "geotechnics": 22,
         "scour": 6,
+        "pipelay-screening": 9,
     }
     for k, n in stated.items():
         out.append(
@@ -55,8 +56,8 @@ def cases():
         )
     out.append(
         {
-            "label": "total members six families",
-            "stated": 60,
+            "label": "total members seven families",
+            "stated": 69,
             "computed": sum(len(fam[k]["implementations"]) for k in stated if k in fam),
             "tolerance": 0,
         }

@@ -9,14 +9,11 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-import yaml
-
 from digitalmodel.parametric import refresh
 from digitalmodel.parametric.atlas import Atlas, Axis
 from digitalmodel.parametric.generate import generate_atlas_adaptive
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
 
 
 def _git_sha(repo_root: Path) -> str:
@@ -28,19 +25,12 @@ def _git_sha(repo_root: Path) -> str:
         return "unknown"
 
 
-def _row(workflow_id: str) -> dict:
-    for row in yaml.safe_load(REGISTRY.read_text())["workflows"]:
-        if row["id"] == workflow_id:
-            return row
-    raise KeyError(f"workflow id not in registry: {workflow_id}")
-
-
 def build_atlas_from_registry(
     workflow_id: str,
     repo_root: Path = REPO_ROOT,
     atlas_root: Path | None = None,
 ) -> Atlas:
-    row = _row(workflow_id)
+    row = refresh._row(workflow_id)
     block = row.get("parametric")
     if not block:
         raise ValueError(f"{workflow_id} has no parametric: block")

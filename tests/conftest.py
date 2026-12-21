@@ -48,6 +48,17 @@ def pytest_unconfigure(config):
 
 
 @pytest.fixture
+def freeze_before_yaml_scan():
+    """Keep full collections during large YAML scans off earlier tests' objects.
+
+    As at collection time, pytest_sessionfinish unfreezes the objects. The
+    parser's own allocations remain subject to normal garbage collection.
+    """
+    gc.collect()
+    gc.freeze()
+
+
+@pytest.fixture
 def store_file():
     """Return a fetch helper that skips only when store data is unavailable."""
     root = Path(__file__).resolve().parent.parent
@@ -167,6 +178,11 @@ SLOW_TESTS = frozenset(
 def pytest_itemcollected(item):
     if item.nodeid in SLOW_TESTS:
         item.add_marker(pytest.mark.slow)
+    # JUnit normally omits pytest marks. Carry the category across shard jobs.
+    if item.get_closest_marker("security") or item.get_closest_marker("slow"):
+        item.user_properties.append(("test_budget_kind", "keep"))
+    elif item.get_closest_marker("integration"):
+        item.user_properties.append(("test_budget_kind", "integration"))
 
 
 def pytest_runtest_setup(item):

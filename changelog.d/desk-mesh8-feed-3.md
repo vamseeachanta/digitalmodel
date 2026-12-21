@@ -1,0 +1,1 @@
+- Add the pressure-only quarter-nozzle and plate-with-hole benchmarks with remote stress, equilibrium, stress classification line convergence and domain sensitivity checks (#5585).

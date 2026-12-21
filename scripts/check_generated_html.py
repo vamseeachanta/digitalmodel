@@ -94,6 +94,8 @@ GENERATORS = (
             "docs/domains/circumferential-defect-validation-2026-06-29.md",
             "docs/domains/rstreng-2d-validation-2026-06-29.md",
             "docs/registry/workflows.yaml",
+            "docs/registry/workflows/",
+            "src/digitalmodel/workflow_registry.py",
             "examples/workflows/api579-coverage-screen/input.yml",
             "examples/workflows/api579-dent-screen/input.yml",
             "examples/workflows/api579-pipe-ffs-b314/input.yml",
@@ -157,6 +159,11 @@ GENERATORS = (
             "examples/workflows/pipeline-corroded-defect-screen/synthetic.yml",
             "examples/workflows/ffs-metal-loss/input.yml",
         ),
+    ),
+    Generator(
+        "scripts/capabilities/build_inspection_uncertainty.py",
+        ("docs/api/installation/inspection-uncertainty.html",),
+        inputs=("scripts/capabilities/inspection_uncertainty.html.template",),
     ),
     Generator(
         "scripts/capabilities/build_installation_heading_explorer.py",
@@ -445,7 +452,9 @@ def prepare_shadow(repo: Path, shadow: Path) -> None:
     for entry in GENERATORS:
         for relative in (*entry.inputs, *entry.outputs):
             source, target = repo / relative, shadow / relative
-            if source.is_file():
+            if source.is_dir():
+                shutil.copytree(source, target, dirs_exist_ok=True)
+            elif source.is_file():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
 

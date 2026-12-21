@@ -1,0 +1,10 @@
+order: 21
+id: time-series
+basename: time_series
+title: FFT spectrum from a deterministic synthetic signal
+input: examples/workflows/time-series/input.yml
+outputs:
+  - examples/workflows/time-series/results/input.yml
+  - examples/workflows/time-series/results/input_signal_fft.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[time-series]
+runtime: offline

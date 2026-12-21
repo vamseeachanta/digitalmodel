@@ -1,0 +1,1 @@
+- PR tests reuse parsed inputs and model conversions. The nightly suite retains full model scans, isolated imports, platform sensitivities and wind calculations.

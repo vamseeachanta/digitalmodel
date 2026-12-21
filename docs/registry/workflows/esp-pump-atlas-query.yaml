@@ -1,0 +1,9 @@
+order: 116
+id: esp-pump-atlas-query
+basename: parametric_query
+title: Instant interpolated ESP screening utilisation from the pre-computed atlas
+input: examples/workflows/esp-pump-atlas-query/input.yml
+outputs:
+  - examples/workflows/esp-pump-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[esp-pump-atlas-query]
+runtime: offline

@@ -1,0 +1,9 @@
+order: 7
+id: pipe-capacity
+basename: pipe_capacity
+title: API STD 2RD internal-pressure capacity for an X65 pipeline
+input: examples/workflows/pipe-capacity/input.yml
+outputs:
+  - examples/workflows/pipe-capacity/results/input.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[pipe-capacity]
+runtime: offline

@@ -1,4 +1,4 @@
-# Test files the pull request gate runs alone, after the parallel ones
+# Test files the pull request gate runs in separate processes
 # (scripts/ci/fast_gate.py run). Each takes a snapshot of a folder under
 # examples/ and fails when anything in it changes; other test files run those
 # examples in place and write their logs and results there.

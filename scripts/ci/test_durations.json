@@ -1483,7 +1483,6 @@
 "tests/scripts/test_orcina_section_boundaries.py": 0.01,
 "tests/scripts/test_orphan_tests.py": 30.78,
 "tests/scripts/test_package_openfoam_case.py": 0.06,
-"tests/scripts/test_plan_claude_skills.py": 1.56,
 "tests/scripts/test_public_surface_snapshot.py": 17.79,
 "tests/scripts/test_publish_atlas_explorer.py": 0.35,
 "tests/scripts/test_pytest_selection_calibration.py": 10.77,

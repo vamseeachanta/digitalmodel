@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report: code review, hand-calculated worked example of the joint properties. The auxiliary-line bore area is now summed from the auxiliary-line rows; it had always been zero, so the effective internal diameter left out the auxiliary-line contents. A joint whose Weight Method is neither measured nor calculated is now refused with its name; it had failed later on an unbound variable.",
+    "date": "2026-12-21",
+    "revision": "A"
+  }
+]

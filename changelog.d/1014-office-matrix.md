@@ -1,0 +1,1 @@
+- Documented readers, OCR needs and structured outputs for Office documents and PDFs accompanying CAD files (#1014).

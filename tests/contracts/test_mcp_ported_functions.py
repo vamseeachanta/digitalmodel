@@ -211,6 +211,19 @@ def _api_arrestor_limit(fn):
     return fn(_X65["D"], _X65["t"], 448.16)
 
 
+def _drift_to_hazard(fn):
+    from digitalmodel.data_systems.drift_trajectory import ConstantDriftCase
+
+    # Constant velocity is independent of the origin, epoch and step duration.
+    flow = ConstantDriftCase(
+        longitude_deg=0, latitude_deg=0, release_time=datetime(2000, 1, 1),
+        duration_s=1, time_step_s=1,
+        current_east_m_s=0.5, current_north_m_s=0,
+        wind_east_m_s=15, wind_north_m_s=0, wind_drift_factor=0.02,
+    )
+    return fn(flow, wave_east_m_s=0.2, wave_north_m_s=0, hazard_distance_m=1800)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())

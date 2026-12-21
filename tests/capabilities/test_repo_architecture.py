@@ -296,7 +296,11 @@ def test_registered_inputs_remain_visible_before_page_generation(inventory):
                 continue
             assert set(row["inputs"]) == expected
             for index, path in enumerate(row["inputs"]):
-                assert (ROOT / path).is_file()
+                if path == "docs/registry/workflows/":
+                    assert (ROOT / path).is_dir(), path
+                    assert any(row.is_file() for row in (ROOT / path).glob("*.yaml")), path
+                else:
+                    assert (ROOT / path).is_file(), path
                 assert path in drawing
                 assert f"i{row['node']}_{index} --> s{row['node']}" in drawing
 

@@ -1,0 +1,1 @@
+- Add unit river, tidal, wind-generated and loop-current profile comparisons and a synthetic combined wind-wave-current report, reusing the existing engines with independent arithmetic checks, CSV lookups and monochrome charts; distinguish unverified combination clauses and synthetic profile gaps.

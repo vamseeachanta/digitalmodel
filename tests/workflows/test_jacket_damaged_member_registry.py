@@ -10,7 +10,8 @@ import subprocess
 import sys
 
 import pytest
-import yaml
+
+from digitalmodel.workflow_registry import load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = "jacket-damaged-member-screen"
@@ -20,9 +21,7 @@ TEST = "tests/workflows/test_jacket_damaged_member_registry.py"
 
 
 def _registered_screen():
-    registry = yaml.safe_load(
-        (ROOT / "docs/registry/workflows.yaml").read_text(encoding="utf-8")
-    )
+    registry = load_registry()
     rows = [row for row in registry["workflows"] if row["id"] == WORKFLOW]
     assert len(rows) == 1, "expected exactly one experimental jacket screen"
     return rows[0]

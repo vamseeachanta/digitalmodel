@@ -1,6 +1,6 @@
 {
   "template": "examples/demos/gtm/report_template.py",
-  "template_sha256": "4fa814b9576543a362e2f2550ccaa5a0b0247cf561fff156ba6b574b0113ffa1",
+  "template_sha256": "970c6f02fda7393a7bb694caf272f9b62b500ae20f0e7e79f4a2df8e7b62e891",
   "evidence_markers": [
     "--clr-primary:",
     ".report-header .case-badge",
@@ -26,7 +26,7 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_02_wall_thickness_report.html",
-      "sha256": "78ae98dff922810dc2a54027bbbcf1d0db3723f2780f56924f95c51b76184529",
+      "sha256": "6b444cf1ee3ca5a1cecd6219749e879d343dd4ffcf760854983ce5db3c96b984",
       "page_classification": "not_classified_as_manual"
     },
     {

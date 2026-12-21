@@ -41,6 +41,29 @@ policy, synthetic review example and the limits of stylesheet-only checks.
 
 Section keys and figure ids must be unique across sections and appendices.
 
+## Calculation sign-off
+
+Set these fields on `DocumentMeta` or in `report_pack.document`. The standalone
+calculation YAML generator reads the same sign-off fields from `metadata`.
+
+```yaml
+status: draft
+ai_assistance: Tool X drafted the input table
+independent_check:
+  method: Hand calculation
+  result: Load ratio confirmed
+```
+
+Omitted AI assistance reads `not stated`; write `none` only when none was used.
+Approval requires both the independent
+method and its result. The checker and approver still have their own fields.
+A draft without a check reads `not established`.
+
+For standard reports, map each dotted input echo key to a public URL in
+`DocumentMeta.input_sources`. For calculation YAML, use each input's `source`.
+The sign-off lists every input and marks missing public links `not established`.
+Rendering does not fetch the links or verify their contents.
+
 ## Registering a domain adapter (`digitalmodel.reporting.adapters`)
 
 ```python
@@ -99,7 +122,7 @@ report:
 | Design basis | design data + zones table (areas, coating category, depth band, climate, a, b) | pipeline geometry, coating, exposure, temperature band, anode data | the route's design data and coating factors |
 | Current demand | per-zone initial/mean/final densities and demands + `I(t) = A x i_mean x (a + b t)` line figure (`fig-cp-demand-vs-time`) | coating breakdown (linepipe + field joints) and mean/final demand | densities and demand by surface / phase |
 | Anode requirements | mass, N_mass / N_initial / N_final / recommended + bar figure (`fig-cp-anode-counts`) | mass, N_mass / N_final / N, spacing, protected length + bar figure | mass and count |
-| Adequacy | use status line, status (governing case + reason + use status), fresh vs depleted R / I table, checks | use status line, route status + `spacing <= 2 x protected length` status, R / I table | use status line, status (+ fresh vs depleted R / I for ships) |
+| Adequacy | use status line, status (governing case + reason + use status), fresh vs depleted resistance and current table, checks | use status line, route status + `spacing <= 2 x protected length` status, resistance and current table | use status line, status (+ fresh vs depleted resistance and current for ships) |
 | References | where each cited table was used; citation records go to *References cited* | same | note that the legacy solver carries no cited tables |
 
 Standards chips come from the route's `standard` / `edition` / `provenance`;

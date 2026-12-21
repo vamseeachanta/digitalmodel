@@ -1,0 +1,1 @@
+- [CAD and finite element tool review](docs/cad-inventory/cad-fea-tool-review-4812.md) (#4812) records licence, maintenance and trial eligibility for four projects.

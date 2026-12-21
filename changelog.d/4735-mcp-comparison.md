@@ -1,0 +1,1 @@
+- [Public MCP comparison](docs/qa/2026-12-21-mcp-4735.md) (#4735) records which prototype checks still add coverage to the website server.

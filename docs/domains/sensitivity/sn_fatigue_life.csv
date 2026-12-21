@@ -1,0 +1,271 @@
+case,input,input_base,input_change_pct,input_value,metric,baseline,result,result_change_pct,response,baseline_state,state
+library,thickness_mm,32,-10,28.8,Life factor,0.481646824755,0.528830684904,9.79636067848,nonlinear,FAIL,FAIL
+library,thickness_mm,32,-4,30.72,Life factor,0.481646824755,0.499439633553,3.69416092518,nonlinear,FAIL,FAIL
+library,thickness_mm,32,-3,31.04,Life factor,0.481646824755,0.494865476622,2.74446984543,nonlinear,FAIL,FAIL
+library,thickness_mm,32,-2,31.36,Life factor,0.481646824755,0.490376894898,1.81254597648,nonlinear,FAIL,FAIL
+library,thickness_mm,32,-1,31.68,Life factor,0.481646824755,0.485971457192,0.897884552408,nonlinear,FAIL,FAIL
+library,thickness_mm,32,1,32.32,Life factor,0.481646824755,0.477400746891,-0.881574972724,nonlinear,FAIL,FAIL
+library,thickness_mm,32,2,32.64,Life factor,0.481646824755,0.473231056813,-1.74729023618,nonlinear,FAIL,FAIL
+library,thickness_mm,32,3,32.96,Life factor,0.481646824755,0.469135667738,-2.59757905055,nonlinear,FAIL,FAIL
+library,thickness_mm,32,4,33.28,Life factor,0.481646824755,0.465112569193,-3.43285883193,nonlinear,FAIL,FAIL
+library,thickness_mm,32,10,35.2,Life factor,0.481646824755,0.442388268067,-8.15090117288,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,-10,112.5,Life factor,0.481646824755,0.539416472888,11.9941926663,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,-4,120,Life factor,0.481646824755,0.504633490618,4.77251477256,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,-3,121.25,Life factor,0.481646824755,0.498862974818,3.57443445647,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,-2,122.5,Life factor,0.481646824755,0.493106798603,2.37933133959,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,-1,123.75,Life factor,0.481646824755,0.487367320985,1.18769520238,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,1,126.25,Life factor,0.481646824755,0.475947515127,-1.1832964187,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,2,127.5,Life factor,0.481646824755,0.470271518641,-2.3617525393,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,3,128.75,Life factor,0.481646824755,0.46462088231,-3.53494335885,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,4,130,Life factor,0.481646824755,0.458997573006,-4.70246051358,nonlinear,FAIL,FAIL
+library,stress_histogram[0].stress_range_mpa,125,10,137.5,Life factor,0.481646824755,0.425931577857,-11.567655808,nonlinear,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,-10,9000,Life factor,0.481646824755,0.5014642013,4.11450372489,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,-4,9600,Life factor,0.481646824755,0.489382797247,1.60615041868,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,-3,9700,Life factor,0.481646824755,0.487425600168,1.19979518516,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,-2,9800,Life factor,0.481646824755,0.485483995633,0.796677291511,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,-1,9900,Life factor,0.481646824755,0.483557798049,0.396758204497,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,1,10100,Life factor,0.481646824755,0.479750895967,-0.393634648966,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,2,10200,Life factor,0.481646824755,0.477869834721,-0.784182483964,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,3,10300,Life factor,0.481646824755,0.476003466816,-1.17167967257,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,4,10400,Life factor,0.481646824755,0.474151620763,-1.55616181952,hyperbolic,FAIL,FAIL
+library,stress_histogram[0].cycles,10000,10,11000,Life factor,0.481646824755,0.463336228537,-3.80166447226,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,-10,83.7,Life factor,0.481646824755,0.528243917898,9.67453552025,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,-4,89.28,Life factor,0.481646824755,0.500422049882,3.89813119522,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,-3,90.21,Life factor,0.481646824755,0.495738285998,2.92568340914,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,-2,91.14,Life factor,0.481646824755,0.491046526684,1.95157560386,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,-1,92.07,Life factor,0.481646824755,0.486348730152,0.976214345398,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,1,93.93,Life factor,0.481646824755,0.476942706808,-0.976673717212,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,2,94.86,Life factor,0.481646824755,0.472238238558,-1.95342016455,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,3,95.79,Life factor,0.481646824755,0.467535246292,-2.92986016671,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,4,96.72,Life factor,0.481646824755,0.462835518583,-3.90562237824,nonlinear,FAIL,FAIL
+library,stress_histogram[1].stress_range_mpa,93,10,102.3,Life factor,0.481646824755,0.434800740262,-9.72623135576,nonlinear,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,-10,18000,Life factor,0.481646824755,0.497852059899,3.36454728047,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,-4,19200,Life factor,0.481646824755,0.488000652294,1.31918808802,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,-3,19400,Life factor,0.481646824755,0.486396531019,0.986138809591,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,-2,19600,Life factor,0.481646824755,0.484802921101,0.655271909525,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,-1,19800,Life factor,0.481646824755,0.483219719559,0.326566007107,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,1,20200,Life factor,0.481646824755,0.480084136369,-0.324446940271,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,2,20400,Life factor,0.481646824755,0.47853155538,-0.646795372745,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,3,20600,Life factor,0.481646824755,0.476988984041,-0.96706559137,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,4,20800,Life factor,0.481646824755,0.475456325864,-1.28527762926,hyperbolic,FAIL,FAIL
+library,stress_histogram[1].cycles,20000,10,22000,Life factor,0.481646824755,0.466463303139,-3.15241808647,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,-10,31.5,Life factor,0.481646824755,0.543852017608,12.9151049391,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,-4,33.6,Life factor,0.481646824755,0.507834663052,5.43714542502,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,-3,33.95,Life factor,0.481646824755,0.50143157785,4.10773041118,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,-2,34.3,Life factor,0.481646824755,0.494928512072,2.75755732917,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,-1,34.65,Life factor,0.481646824755,0.488331501124,1.38787925613,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,1,35.35,Life factor,0.481646824755,0.474880981806,-1.40473114357,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,2,35.7,Life factor,0.481646824755,0.468040663713,-2.82492489161,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,3,36.05,Life factor,0.481646824755,0.461132727005,-4.25915768468,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,4,36.4,Life factor,0.481646824755,0.45416416502,-5.70597755914,nonlinear,FAIL,FAIL
+library,stress_histogram[2].stress_range_mpa,35,10,38.5,Life factor,0.481646824755,0.411481231951,-14.5678512132,nonlinear,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,-10,360000,Life factor,0.481646824755,0.495486084069,2.8733209901,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,-4,384000,Life factor,0.481646824755,0.487088710769,1.12984986799,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,-3,388000,Life factor,0.481646824755,0.485716743273,0.845000591478,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,-2,392000,Life factor,0.481646824755,0.484352482825,0.561751459932,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,-1,396000,Life factor,0.481646824755,0.482995864664,0.280089027865,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,1,404000,Life factor,0.481646824755,0.480305299774,-0.278528770812,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,2,408000,Life factor,0.481646824755,0.478971227103,-0.555510285653,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,3,412000,Life factor,0.481646824755,0.477644544815,-0.830957401562,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,4,416000,Life factor,0.481646824755,0.47632519167,-1.10488283352,hyperbolic,FAIL,FAIL
+library,stress_histogram[2].cycles,400000,10,440000,Life factor,0.481646824755,0.468559639144,-2.71717468876,hyperbolic,FAIL,FAIL
+library,histogram_period_years,1,-10,0.9,Life factor,0.481646824755,0.43348214228,-10,linear,FAIL,FAIL
+library,histogram_period_years,1,-4,0.96,Life factor,0.481646824755,0.462380951765,-4,linear,FAIL,FAIL
+library,histogram_period_years,1,-3,0.97,Life factor,0.481646824755,0.467197420012,-3,linear,FAIL,FAIL
+library,histogram_period_years,1,-2,0.98,Life factor,0.481646824755,0.47201388826,-2,linear,FAIL,FAIL
+library,histogram_period_years,1,-1,0.99,Life factor,0.481646824755,0.476830356507,-1,linear,FAIL,FAIL
+library,histogram_period_years,1,1,1.01,Life factor,0.481646824755,0.486463293003,1,linear,FAIL,FAIL
+library,histogram_period_years,1,2,1.02,Life factor,0.481646824755,0.49127976125,2,linear,FAIL,FAIL
+library,histogram_period_years,1,3,1.03,Life factor,0.481646824755,0.496096229498,3,linear,FAIL,FAIL
+library,histogram_period_years,1,4,1.04,Life factor,0.481646824755,0.500912697745,4,linear,FAIL,FAIL
+library,histogram_period_years,1,10,1.1,Life factor,0.481646824755,0.529811507231,10,linear,FAIL,FAIL
+library,design_life_years,20,-10,18,Life factor,0.481646824755,0.535163138617,11.1111111111,hyperbolic,FAIL,FAIL
+library,design_life_years,20,-4,19.2,Life factor,0.481646824755,0.501715442453,4.16666666667,hyperbolic,FAIL,FAIL
+library,design_life_years,20,-3,19.4,Life factor,0.481646824755,0.496543118304,3.09278350515,hyperbolic,FAIL,FAIL
+library,design_life_years,20,-2,19.6,Life factor,0.481646824755,0.491476351791,2.04081632653,hyperbolic,FAIL,FAIL
+library,design_life_years,20,-1,19.8,Life factor,0.481646824755,0.486511944197,1.0101010101,hyperbolic,FAIL,FAIL
+library,design_life_years,20,1,20.2,Life factor,0.481646824755,0.476878044312,-0.990099009901,hyperbolic,FAIL,FAIL
+library,design_life_years,20,2,20.4,Life factor,0.481646824755,0.472202769368,-1.96078431373,hyperbolic,FAIL,FAIL
+library,design_life_years,20,3,20.6,Life factor,0.481646824755,0.467618276461,-2.91262135922,hyperbolic,FAIL,FAIL
+library,design_life_years,20,4,20.8,Life factor,0.481646824755,0.46312194688,-3.84615384615,hyperbolic,FAIL,FAIL
+library,design_life_years,20,10,22,Life factor,0.481646824755,0.437860749777,-9.09090909091,hyperbolic,FAIL,FAIL
+library,allowable_damage,0.8,-10,0.72,Life factor,0.481646824755,0.43348214228,-10,linear,FAIL,FAIL
+library,allowable_damage,0.8,-4,0.768,Life factor,0.481646824755,0.462380951765,-4,linear,FAIL,FAIL
+library,allowable_damage,0.8,-3,0.776,Life factor,0.481646824755,0.467197420012,-3,linear,FAIL,FAIL
+library,allowable_damage,0.8,-2,0.784,Life factor,0.481646824755,0.47201388826,-2,linear,FAIL,FAIL
+library,allowable_damage,0.8,-1,0.792,Life factor,0.481646824755,0.476830356507,-1,linear,FAIL,FAIL
+library,allowable_damage,0.8,1,0.808,Life factor,0.481646824755,0.486463293003,1,linear,FAIL,FAIL
+library,allowable_damage,0.8,2,0.816,Life factor,0.481646824755,0.49127976125,2,linear,FAIL,FAIL
+library,allowable_damage,0.8,3,0.824,Life factor,0.481646824755,0.496096229498,3,linear,FAIL,FAIL
+library,allowable_damage,0.8,4,0.832,Life factor,0.481646824755,0.500912697745,4,linear,FAIL,FAIL
+library,allowable_damage,0.8,10,0.88,Life factor,0.481646824755,0.529811507231,10,linear,FAIL,FAIL
+synthetic curve,thickness_mm,32,-10,28.8,Life factor,0.88285711693,0.979644126158,10.9629301698,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,-4,30.72,Life factor,0.88285711693,0.919242932578,4.1213708255,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,-3,31.04,Life factor,0.88285711693,0.909875611489,3.06034737001,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,-2,31.36,Life factor,0.88285711693,0.90069242193,2.02018023737,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,-1,31.68,Life factor,0.88285711693,0.891687981659,1.0002597884,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,1,32.32,Life factor,0.88285711693,0.874194852458,-0.98116267129,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,2,32.64,Life factor,0.88285711693,0.865696401965,-1.94377036053,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,3,32.96,Life factor,0.88285711693,0.857357159259,-2.88834480479,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,4,33.28,Life factor,0.88285711693,0.849172689814,-3.8153882967,nonlinear,FAIL,FAIL
+synthetic curve,thickness_mm,32,10,35.2,Life factor,0.88285711693,0.811997268063,-8.02619670925,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,-10,112.5,Life factor,0.88285711693,1.02727615407,16.358143846,nonlinear,FAIL,PASS
+synthetic curve,stress_histogram[0].stress_range_mpa,125,-4,120,Life factor,0.88285711693,0.93900447088,6.35973283482,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,-3,121.25,Life factor,0.88285711693,0.924750058451,4.7451553279,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,-2,122.5,Life factor,0.88285711693,0.910638269169,3.14673254665,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,-1,123.75,Life factor,0.88285711693,0.896672821096,1.5648856311,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,1,126.25,Life factor,0.88285711693,0.869194252639,-1.54757367066,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,2,127.5,Life factor,0.88285711693,0.855687026511,-3.07751842258,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,3,128.75,Life factor,0.88285711693,0.842337948552,-4.58954995106,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,4,130,Life factor,0.88285711693,0.829149250156,-6.08341550903,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].stress_range_mpa,125,10,137.5,Life factor,0.88285711693,0.753477406377,-14.6546602017,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,-10,9000,Life factor,0.88285711693,0.931162252987,5.47145570117,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,-4,9600,Life factor,0.88285711693,0.901565014748,2.11901761442,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,-3,9700,Life factor,0.88285711693,0.896814102547,1.58088838498,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,-2,9800,Life factor,0.88285711693,0.892112998953,1.04840090726,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,-1,9900,Life factor,0.88285711693,0.88746092476,0.521466921663,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,1,10100,Life factor,0.88285711693,0.878300828177,-0.516084501735,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,2,10200,Life factor,0.88285711693,0.873791326563,-1.02686948918,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,3,10300,Life factor,0.88285711693,0.869327895105,-1.53243617402,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,4,10400,Life factor,0.88285711693,0.864909831395,-2.03286411699,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[0].cycles,10000,10,11000,Life factor,0.88285711693,0.839316582932,-4.93177584039,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,-10,83.7,Life factor,0.88285711693,1.06524787047,20.659147448,nonlinear,FAIL,PASS
+synthetic curve,stress_histogram[1].stress_range_mpa,93,-4,89.28,Life factor,0.88285711693,0.956709339402,8.36513871343,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,-3,90.21,Life factor,0.88285711693,0.938275734151,6.27718983723,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,-2,91.14,Life factor,0.88285711693,0.919807059052,4.18526864812,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,-1,92.07,Life factor,0.88285711693,0.901326571325,2.092009459,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,1,93.93,Life factor,0.88285711693,0.864421031731,-2.08822977644,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,2,94.86,Life factor,0.88285711693,0.852730047043,-3.4124513819,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,3,95.79,Life factor,0.88285711693,0.841780175677,-4.65272811029,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,4,96.72,Life factor,0.88285711693,0.83090140438,-5.88495143248,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].stress_range_mpa,93,10,102.3,Life factor,0.88285711693,0.767296191937,-13.0894255454,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,-10,18000,Life factor,0.88285711693,0.921380706336,4.36351349128,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,-4,19200,Life factor,0.88285711693,0.89787340991,1.70087465937,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,-3,19400,Life factor,0.88285711693,0.894071650376,1.27025463473,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,-2,19600,Life factor,0.88285711693,0.890301949782,0.843265881839,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,-1,19800,Life factor,0.88285711693,0.886563904319,0.419862661631,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,1,20200,Life factor,0.88285711693,0.879181197169,-0.416366328137,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,2,20400,Life factor,0.88285711693,0.875535761069,-0.82927981436,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,3,20600,Life factor,0.88285711693,0.871920431004,-1.2387832319,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,4,20800,Life factor,0.88285711693,0.868334835557,-1.64491865039,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[1].cycles,20000,10,22000,Life factor,0.88285711693,0.847425641909,-4.01327398751,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,-10,31.5,Life factor,0.88285711693,0.906287179811,2.6538906956,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,-4,33.6,Life factor,0.88285711693,0.893268806206,1.17931759016,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,-3,33.95,Life factor,0.88285711693,0.890801526535,0.899852247131,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,-2,34.3,Life factor,0.88285711693,0.888244839093,0.610259809838,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,-1,34.65,Life factor,0.88285711693,0.885597199189,0.310365313543,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,1,35.35,Life factor,0.88285711693,0.88002316187,-0.320998155321,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,2,35.7,Life factor,0.88285711693,0.877093967699,-0.652783912574,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,3,36.05,Life factor,0.88285711693,0.87406823694,-0.995504235216,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,4,36.4,Life factor,0.88285711693,0.870944745646,-1.34929775788,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].stress_range_mpa,35,10,38.5,Life factor,0.88285711693,0.85009271953,-3.71117780802,nonlinear,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,-10,360000,Life factor,0.88285711693,0.888466097903,0.635321488084,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,-4,384000,Life factor,0.88285711693,0.885092189381,0.253163553759,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,-3,388000,Life factor,0.88285711693,0.884532360992,0.189752569233,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,-2,392000,Life factor,0.88285711693,0.883973240347,0.126421749982,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,-1,396000,Life factor,0.88285711693,0.883414826105,0.0631709440846,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,1,404000,Life factor,0.88285711693,0.882300111485,-0.063091233429,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,2,408000,Life factor,0.88285711693,0.881743808441,-0.126102906979,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,3,412000,Life factor,0.88285711693,0.881188206469,-0.189035171045,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,4,416000,Life factor,0.88285711693,0.880633304244,-0.251888175645,hyperbolic,FAIL,FAIL
+synthetic curve,stress_histogram[2].cycles,400000,10,440000,Life factor,0.88285711693,0.877318511853,-0.627350108,hyperbolic,FAIL,FAIL
+synthetic curve,histogram_period_years,1,-10,0.9,Life factor,0.88285711693,0.794571405237,-10,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,-4,0.96,Life factor,0.88285711693,0.847542832252,-4,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,-3,0.97,Life factor,0.88285711693,0.856371403422,-3,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,-2,0.98,Life factor,0.88285711693,0.865199974591,-2,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,-1,0.99,Life factor,0.88285711693,0.87402854576,-1,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,1,1.01,Life factor,0.88285711693,0.891685688099,1,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,2,1.02,Life factor,0.88285711693,0.900514259268,2,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,3,1.03,Life factor,0.88285711693,0.909342830438,3,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,4,1.04,Life factor,0.88285711693,0.918171401607,4,linear,FAIL,FAIL
+synthetic curve,histogram_period_years,1,10,1.1,Life factor,0.88285711693,0.971142828623,10,linear,FAIL,FAIL
+synthetic curve,design_life_years,20,-10,18,Life factor,0.88285711693,0.980952352144,11.1111111111,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,-4,19.2,Life factor,0.88285711693,0.919642830135,4.16666666667,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,-3,19.4,Life factor,0.88285711693,0.910161976216,3.09278350515,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,-2,19.6,Life factor,0.88285711693,0.900874609112,2.04081632653,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,-1,19.8,Life factor,0.88285711693,0.891774865586,1.0101010101,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,1,20.2,Life factor,0.88285711693,0.874115957356,-0.990099009901,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,2,20.4,Life factor,0.88285711693,0.865546193068,-1.96078431373,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,3,20.6,Life factor,0.88285711693,0.857142831971,-2.91262135922,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,4,20.8,Life factor,0.88285711693,0.848901073971,-3.84615384615,hyperbolic,FAIL,FAIL
+synthetic curve,design_life_years,20,10,22,Life factor,0.88285711693,0.802597379027,-9.09090909091,hyperbolic,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,-10,0.72,Life factor,0.88285711693,0.794571405237,-10,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,-4,0.768,Life factor,0.88285711693,0.847542832252,-4,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,-3,0.776,Life factor,0.88285711693,0.856371403422,-3,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,-2,0.784,Life factor,0.88285711693,0.865199974591,-2,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,-1,0.792,Life factor,0.88285711693,0.87402854576,-1,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,1,0.808,Life factor,0.88285711693,0.891685688099,1,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,2,0.816,Life factor,0.88285711693,0.900514259268,2,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,3,0.824,Life factor,0.88285711693,0.909342830438,3,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,4,0.832,Life factor,0.88285711693,0.918171401607,4,linear,FAIL,FAIL
+synthetic curve,allowable_damage,0.8,10,0.88,Life factor,0.88285711693,0.971142828623,10,linear,FAIL,FAIL
+synthetic curve,code_values.values.m1,3,-10,2.7,Life factor,0.88285711693,0.631384261101,-28.4839812701,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m1,3,-4,2.88,Life factor,0.88285711693,1.14698070984,29.9169126968,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.m1,3,-3,2.91,Life factor,0.88285711693,1.08285444484,22.6534196847,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.m1,3,-2,2.94,Life factor,0.88285711693,1.01701038595,15.1953545426,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.m1,3,-1,2.97,Life factor,0.88285711693,0.950109546367,7.61758931857,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m1,3,1,3.03,Life factor,0.88285711693,0.76484920047,-13.3665928718,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m1,3,2,3.06,Life factor,0.88285711693,0.667978807322,-24.3389678225,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m1,3,3,3.09,Life factor,0.88285711693,0.58282554665,-33.984159444,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m1,3,4,3.12,Life factor,0.88285711693,0.508103820241,-42.4477856612,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m1,3,10,3.3,Life factor,0.88285711693,0.220266768249,-75.0506889478,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a1,12,-10,10.8,Life factor,0.88285711693,0.0586345346518,-93.3585476599,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a1,12,-4,11.52,Life factor,0.88285711693,0.302333427492,-65.7551123852,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a1,12,-3,11.64,Life factor,0.88285711693,0.395829594754,-55.1649313164,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a1,12,-2,11.76,Life factor,0.88285711693,0.517146466085,-41.42353772,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a1,12,-1,11.88,Life factor,0.88285711693,0.673801762459,-23.6794097779,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a1,12,1,12.12,Life factor,0.88285711693,1.00925721734,14.3171638969,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.log10_a1,12,2,12.24,Life factor,0.88285711693,1.13222449009,28.2454961711,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.log10_a1,12,3,12.36,Life factor,0.88285711693,1.24752666941,41.3056139535,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.log10_a1,12,4,12.48,Life factor,0.88285711693,0.631384261101,-28.4839812701,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a1,12,10,13.2,Life factor,0.88285711693,0.631384261101,-28.4839812701,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m2,5,-10,4.5,Life factor,0.88285711693,1.545761979,75.0863134432,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.m2,5,-4,4.8,Life factor,0.88285711693,1.23269719811,39.6259003267,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.m2,5,-3,4.85,Life factor,0.88285711693,1.15353577542,30.6593958746,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.m2,5,-2,4.9,Life factor,0.88285711693,1.06776645723,20.9444242733,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.m2,5,-1,4.95,Life factor,0.88285711693,0.976889645515,10.6509339713,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m2,5,1,5.05,Life factor,0.88285711693,0.787921972586,-10.7531720052,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m2,5,2,5.1,Life factor,0.88285711693,0.69443029159,-21.3428449209,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m2,5,3,5.15,Life factor,0.88285711693,0.604593580131,-31.5185245113,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m2,5,4,5.2,Life factor,0.88285711693,0.520287583879,-41.0677476681,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.m2,5,10,5.5,Life factor,0.88285711693,0.174395184222,-80.2464995889,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a2,16,-10,14.4,Life factor,0.88285711693,0.0448670058924,-94.9179765296,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a2,16,-4,15.36,Life factor,0.88285711693,0.337040031325,-61.8239435508,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a2,16,-3,15.52,Life factor,0.88285711693,0.447678592686,-49.2920673004,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a2,16,-2,15.68,Life factor,0.88285711693,0.57922239007,-34.3922839876,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a2,16,-1,15.84,Life factor,0.88285711693,0.727012736256,-17.6522766465,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.log10_a2,16,1,16.16,Life factor,0.88285711693,1.03658558251,17.4126098813,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.log10_a2,16,2,16.32,Life factor,0.88285711693,1.17856203376,33.4940854145,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.log10_a2,16,3,16.48,Life factor,0.88285711693,1.30192886457,47.4676750753,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.log10_a2,16,4,16.64,Life factor,0.88285711693,1.40357265703,58.9807263392,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.log10_a2,16,10,17.6,Life factor,0.88285711693,1.66310119288,88.3771633022,nonlinear,FAIL,PASS
+synthetic curve,code_values.values.slope_change_cycles,1000000,-10,900000,Life factor,0.88285711693,0.88285711693,0,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,-4,960000,Life factor,0.88285711693,0.88285711693,0,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,-3,970000,Life factor,0.88285711693,0.88285711693,0,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,-2,980000,Life factor,0.88285711693,0.88285711693,0,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,-1,990000,Life factor,0.88285711693,0.88285711693,0,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,1,1010000,Life factor,0.88285711693,0.88285711693,0,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,2,1020000,Life factor,0.88285711693,0.88285711693,0,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,3,1030000,Life factor,0.88285711693,0.88285711693,0,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,4,1040000,Life factor,0.88285711693,0.874828872422,-0.909348110057,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.slope_change_cycles,1000000,10,1100000,Life factor,0.88285711693,0.874828872422,-0.909348110057,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,-10,0.225,Life factor,0.88285711693,0.904695831676,2.47364090155,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,-4,0.24,Life factor,0.88285711693,0.891532687254,0.982669806727,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,-3,0.2425,Life factor,0.88285711693,0.889356342151,0.736158218231,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,-2,0.245,Life factor,0.88285711693,0.887184972402,0.490210181173,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,-1,0.2475,Life factor,0.88285711693,0.885018567493,0.244824504633,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,1,0.2525,Life factor,0.88285711693,0.880700610239,-0.244264519034,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,2,0.255,Life factor,0.88285711693,0.878549036968,-0.487970236473,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,3,0.2575,Life factor,0.88285711693,0.876402386685,-0.731118334027,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,4,0.26,Life factor,0.88285711693,0.874260648975,-0.973709991112,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.thickness_exponent_k,0.25,10,0.275,Life factor,0.88285711693,0.861512806215,-2.4176404432,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,-10,22.5,Life factor,0.88285711693,0.805634166373,-8.74693640408,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,-4,24,Life factor,0.88285711693,0.84782335677,-3.96822537737,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,-3,24.25,Life factor,0.88285711693,0.856591328146,-2.97508943183,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,-2,24.5,Life factor,0.88285711693,0.865352938868,-1.98267394876,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,-1,24.75,Life factor,0.88285711693,0.874108198439,-0.99097785172,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,1,25.25,Life factor,0.88285711693,0.891599704947,0.99026080774,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,2,25.5,Life factor,0.88285711693,0.900335973601,1.97980582995,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,3,25.75,Life factor,0.88285711693,0.909065934477,2.9686363789,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,4,26,Life factor,0.88285711693,0.917789599607,3.95675381752,nonlinear,FAIL,FAIL
+synthetic curve,code_values.values.reference_thickness_mm,25,10,27.5,Life factor,0.88285711693,0.970000103603,9.87056512346,nonlinear,FAIL,FAIL

@@ -23,9 +23,11 @@ Free Span Length Calculation for Subsea Pipelines:
 The maximum allowable free span length (Lmax) is calculated based on structural integrity, fatigue life, and vortex-induced vibration (VIV) effects.
 The governing equations are derived from DNV-ST-F105 and DNV-RP-F105.
 
+The [free-span VIV notebook](freespan-viv-demo.ipynb) shows how pipe size,
+current speed and seabed clearance affect the span limits for current-only screening.
+
 Step 1: Define Input Parameters
 
-Before performing calculations, we need:
 D = Pipeline outer diameter (m)
 t = Pipe wall thickness (m)
 ρw = Seawater density (kg/m³)

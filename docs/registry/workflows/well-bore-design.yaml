@@ -1,0 +1,10 @@
+order: 95
+id: well-bore-design
+basename: well_bore_design
+title: Standard offshore wellbore casing/cost/risk screen
+input: examples/workflows/well-bore-design/input.yml
+outputs:
+  - examples/workflows/well-bore-design/results/input.yml
+  - examples/workflows/well-bore-design/results/well_bore_design/well_bore_design_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[well-bore-design]
+runtime: offline

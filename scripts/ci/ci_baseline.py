@@ -11,6 +11,7 @@ import json
 import os
 import re
 import subprocess
+import shutil
 import tempfile
 import zipfile
 from datetime import datetime, timezone
@@ -378,11 +379,11 @@ def compare_results(baseline_path: Path, results: Path, max_age: float, summary:
 
 def gh_text(endpoint: str) -> str:
     """Read authenticated GitHub metadata or job logs through the hosted CLI."""
-    command = ["gh", "api"]
+    command = [shutil.which("gh") or "gh", "api"]
     if re.search(r"/actions/jobs/[0-9]+/logs$", endpoint):
         command.append("--allow-escape-sequences")
     command.append(endpoint)
-    return subprocess.check_output(command, text=True)
+    return subprocess.check_output(command, text=True, encoding="utf-8")
 
 
 def gh_json(endpoint: str) -> dict[str, Any]:
