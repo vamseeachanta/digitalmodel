@@ -1,8 +1,13 @@
 DONE #3315 | PR #5159 reproduces BEMRosetta report bytes.
-DONE #3280 | PR #4984 fails utilisation 1.00004 despite rounding.
+
+DONE #3280 | PRs #4984, #5136 reject utilisation 1.00004 despite rounding.
+
 DONE #2047 | PR #5110 gates severe faces before snappyHexMesh.
+
 DONE #2043 | PR #5010 guards absorption at kh ≥ π/10.
+
 DONE #4974 | PR #5029 compares Frøya and Durst winds.
+
 DONE #3764 | PR #3858 tests truncation and mutation.
 
 |Partly done|Remaining work|
@@ -15,7 +20,7 @@ DONE #3764 | PR #3858 tests truncation and mutation.
 |#4275|Bandwidth and spectrum sources|
 |#3961|Schedule escalation, abandonment basis|
 |#4274|Cylinder force validation|
-|#2041|Drift reporting integration|
+|#2041|Drift reporting|
 |#5003|Combined loads, worked comparisons|
 |#3322, #3321|Reports, builders, rebuild tests|
 |#2331|Stress labels and method-specific footers|

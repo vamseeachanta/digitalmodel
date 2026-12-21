@@ -27,9 +27,9 @@ cite October 2010. Qualification against a single edition is not established.
 Part A reports the selected factor basis separately. The June 2026 provenance
 record retains the earlier 2021 label as history.
 
-Level 1 screening cites ASME B31.8 (2022). Wall design and dent checks retain
-the 2020 reference. The active Level 2 engine cites API 579-1/ASME FFS-1
-(2021). The 2016 citations belong to legacy helpers.
+Level 1 uses the 2022 screening reference above. Wall design and dent checks
+retain the 2020 design reference. The active Level 2 engine cites the 2021
+fitness-for-service edition. The 2016 citations belong to legacy helpers.
 
 ## Buckling / plated structures
 
