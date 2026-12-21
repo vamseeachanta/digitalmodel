@@ -104,6 +104,9 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # Domain records bind retained inputs and outputs checked by contracts tests.
     ("docs/domains/", ("contracts",)),
     ("docs/registry/", ("contracts", "workflows", "subsea", "asset-integrity")),
+    # The FFS readiness page and its architecture map use both registry inputs.
+    ("docs/registry/workflows.yaml", ("contracts", "workflows", "subsea", "asset-integrity", "capabilities")),
+    ("docs/registry/workflows/", ("contracts", "workflows", "subsea", "asset-integrity", "capabilities")),
     ("docs/maps/", ("contracts",)),
     ("docs/development/example-test-policy.md", ("workflows",)),
     ("config/repo_structure.yml", ("contracts",)),
