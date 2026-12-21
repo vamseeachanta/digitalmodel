@@ -1,0 +1,1 @@
+- Added a jackup wet-tow comparison for one or two tugs with pull, towline failure, drift to a hazard and forecast window checks (#4702).

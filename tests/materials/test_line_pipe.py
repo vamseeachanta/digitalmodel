@@ -6,7 +6,10 @@ import pytest
 
 from digitalmodel.materials import (
     LinePipe,
+    SCHEDULE_WT_IN,
+    UNSCHEDULED_WT_IN,
     available_schedules,
+    available_walls,
     line_pipe,
     list_nps,
     od_for_nps,
@@ -114,6 +117,52 @@ def test_std_equals_sch40_for_small_sizes():
 def test_available_schedules_nonempty():
     scheds = available_schedules(12.0)
     assert "STD" in scheds and "SCH 80" in scheds
+
+
+def test_nps_12_walls_without_a_schedule():
+    # Blank designations in the two distributor charts, read 2026-12-20.
+    # See docs/domains/materials/line-pipe-walls.md for the addresses.
+    eniprom = {0.281, 0.312, 0.344, 0.438, 0.625, 0.750, 0.812, 0.875,
+               0.938, 1.062, 1.250}
+    southwest = {0.141, 0.156, 0.172, 0.188, 0.203, 0.219, 0.237, 0.281,
+                 0.312, 0.344, 0.438, 0.625, 0.750}
+    assert UNSCHEDULED_WT_IN[12] == tuple(sorted(eniprom & southwest))
+    assert available_walls(12) == [
+        0.250, 0.281, 0.312, 0.330, 0.344, 0.375, 0.406, 0.438, 0.500,
+        0.562, 0.625, 0.688, 0.750, 0.844, 1.000, 1.125, 1.312,
+    ]
+    pipe = line_pipe("X65", nps=12, wt_in=0.750)
+    assert pipe.schedule is None
+    assert pipe.wt_mm == pytest.approx(19.050)  # 3/4 of 25.4
+    assert pipe.id_in == 11.250  # 12.750 minus two 0.750 walls
+
+
+@pytest.mark.parametrize("nps, included, excluded", [
+    # First and last NPS, fractional sizes and conflicting schedule labels.
+    (2, 0.172, 0.250),      # ENIPROM only
+    (2.5, 0.216, 0.188),    # ENIPROM SCH 30
+    (3.5, 0.281, 0.188),    # ENIPROM SCH 30
+    (4, 0.312, 0.281),      # Southwest SCH 60
+    (18, 0.625, 0.688),     # Southwest SCH 60
+    (22, 0.812, 1.250),     # Southwest SCH 100
+    (34, 0.406, 0.344),     # Southwest SCH 10
+    (36, 1.000, 0.656),     # Southwest only
+])
+def test_only_agreed_unnamed_walls_added(nps, included, excluded):
+    assert included in available_walls(nps)
+    assert excluded not in available_walls(nps)
+
+
+def test_named_walls_remain_separate_and_aliases_share_one_wall():
+    assert set(UNSCHEDULED_WT_IN) == {2, 2.5, 3, 3.5, 4, 5, 6, *range(8, 37, 2)}
+    for nps, walls in UNSCHEDULED_WT_IN.items():
+        assert walls == tuple(sorted(set(walls)))
+        assert set(walls).isdisjoint(SCHEDULE_WT_IN[nps].values())
+        assert all(0 < wall < od_for_nps(nps) / 2 for wall in walls)
+    assert available_schedules(2) == ["SCH 40", "STD", "SCH 80", "XS", "SCH 160", "XXS"]
+    assert available_walls(2) == [0.154, 0.172, 0.188, 0.218, 0.281, 0.344, 0.436]
+    assert available_walls(42) == [0.375, 0.500]
+    assert available_walls(7) == []
 
 
 # --- Explicit OD/WT path ------------------------------------------------------

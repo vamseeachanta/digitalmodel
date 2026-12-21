@@ -1,1 +1,1 @@
-"""Steady thermal hand checks for comparison with CFD results."""
+"""Steady thermal hand checks and hand calculations for heat-transfer CFD cases."""

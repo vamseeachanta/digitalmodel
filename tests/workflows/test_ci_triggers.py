@@ -1341,3 +1341,52 @@ def test_docs_build_once_and_only_pages_publishes(tmp_path):
         subprocess.run(["bash", "-e", "-c", paths["run"]], cwd=tmp_path, check=True,
                        env={**env, "BEFORE": before, "GITHUB_OUTPUT": str(output)})
         assert output.read_text().strip() == f"publish={expected}"
+
+
+def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
+    sweep = load_workflow("full-matrix-sweep.yml")["jobs"]
+    steps = {s["name"]: s for s in sweep["sweep-result"]["steps"]}
+    measure = steps["Measure individual test times"]
+    publish = steps["Publish the test budget"]
+    assert measure["if"] == publish["if"] == "github.ref == 'refs/heads/main' && needs.sweep-tests.result == 'success'"
+    assert publish["with"]["name"] == "test-budget"
+    assert "budget_plugin" not in str(sweep["sweep-tests"])
+    # Execute the real aggregation step on the nested artifact layout.
+    root = WORKFLOWS.parents[1]
+    (tmp_path / "scripts").symlink_to(root / "scripts", target_is_directory=True)
+    reports = tmp_path / "baseline-results/full-sweep-example/reports"
+    reports.mkdir(parents=True)
+    (reports / "junit-example.xml").write_text(
+        '<testsuite><testcase classname="tests.test_a" name="test_run" time="3"/></testsuite>', encoding="utf-8")
+    (reports / "junit-example-retry.xml").write_text("not a shard", encoding="utf-8")
+    command = ["bash", "-eo", "pipefail", "-c", measure["run"]]
+    assert subprocess.run(command, cwd=tmp_path, env={**os.environ, "TOTAL": "2"}).returncode != 0
+    subprocess.run(command, cwd=tmp_path, env={**os.environ, "TOTAL": "1"}, check=True)
+    assert (tmp_path / publish["with"]["path"]).read_text(encoding="utf-8").endswith("tests/test_a.py::test_run\n")
+
+    pr = load_workflow("pr-fast.yml")
+    assert pr["permissions"]["actions"] == "read"
+    steps = {s["name"]: s for s in pr["jobs"]["pr-tests"]["steps"]}
+    fetch = steps["Read the nightly test budget"]["run"]
+    assert "branch=main&event=schedule&status=completed" in fetch
+    assert 'select(.conclusion == "success")' in fetch
+    assert "--name test-budget" in fetch
+    assert '--budget-marker "$RUNNER_TEMP/slow-tests.txt"' in steps["Run the selected tests"]["run"]
+
+    # Replay both outcomes without a network request.
+    runner = tmp_path / "runner"
+    runner.mkdir()
+    env = {**os.environ, "RUNNER_TEMP": str(runner), "GITHUB_REPOSITORY": "example/repo"}
+    stub = """
+    gh() {
+        if [ "$1" = api ]; then echo 77; return; fi
+        [ "$1 $2 $3" = "run download 77" ] || return 1
+        mkdir -p "$RUNNER_TEMP/test-budget"
+        cp slow-tests.txt "$RUNNER_TEMP/test-budget/"
+    }
+    """
+    for command in ["gh() { return 1; }\n", stub]:
+        subprocess.run(["bash", "-e", "-c", command + fetch], cwd=tmp_path, env=env, check=True)
+        marker = runner / "slow-tests.txt"
+        assert marker.exists() == (command == stub)
+    assert marker.read_bytes() == (tmp_path / publish["with"]["path"]).read_bytes()

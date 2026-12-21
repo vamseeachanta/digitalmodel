@@ -167,6 +167,11 @@ SLOW_TESTS = frozenset(
 def pytest_itemcollected(item):
     if item.nodeid in SLOW_TESTS:
         item.add_marker(pytest.mark.slow)
+    # JUnit normally omits pytest marks. Carry the category across shard jobs.
+    if item.get_closest_marker("security") or item.get_closest_marker("slow"):
+        item.user_properties.append(("test_budget_kind", "keep"))
+    elif item.get_closest_marker("integration"):
+        item.user_properties.append(("test_budget_kind", "integration"))
 
 
 def pytest_runtest_setup(item):
