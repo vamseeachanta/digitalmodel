@@ -1,14 +1,36 @@
 {
-  "cost_basis": "quantities",
+  "cost_basis": "components",
   "reference_bottom_up_share": 0.28942975652472086,
-  "bottom_up_share": 0.3161611711148823,
-  "increase_percentage_points": 2.6731414590161426,
+  "quantities_bottom_up_share": 0.3161611711148823,
+  "bottom_up_share": 0.7790920969740396,
+  "increase_percentage_points": 48.96623404493187,
+  "increase_over_quantities_percentage_points": 46.29309258591573,
+  "capital_change_from_quantities_pct": 0.026354927907967785,
+  "quantities_allowance_shares": {
+    "Turbine": 0.36421750437614164,
+    "Substation topside design": 0.0643404759314739,
+    "Development and lease": 0.059674054389311344,
+    "Scour protection": 0.005144315033561323,
+    "Substation ancillary systems": 0.0025220343921439478,
+    "Substation land assembly": 0.0008824819952308388
+  },
+  "component_quantities": {
+    "rna_t": 40680.0,
+    "tower_t": 34400.0,
+    "topside_design_hours": 475874.6208291203,
+    "lease_area_km2": 112.896
+  },
   "criterion": "bottom_up_share > 0.29",
   "meets_share_criterion": true,
   "qualification": "Share classified by calculation method; evidence completeness and site applicability are not established by this share. See input_evidence.",
-  "evidence_counts": {
+  "scope": "Quantities case with turbine supply by component mass, offshore topside design by engineering hours and lease by grid area. The benchmark rates are screening proxies. Farm-specific rates and equivalent design scope are not established.",
+  "quantities_evidence_counts": {
     "public source cited": 140,
     "not established": 53
+  },
+  "evidence_counts": {
+    "public source cited": 149,
+    "not established": 59
   },
   "input_evidence": [
     {
@@ -919,6 +941,68 @@
       "locator": "Line 38, topside_assembly_factor"
     },
     {
+      "input": "rates.component_benchmarks.turbine_kw",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 64, fixed-bottom turbine rating in kW. Used only to derive unit rates."
+    },
+    {
+      "input": "rates.component_benchmarks.rna_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/turbines/12MW_generic.yaml",
+      "locator": "Lines 5 and 10, nacelle plus three blades (604 + 3 \u00d7 54 t). Separate hub mass is not established."
+    },
+    {
+      "input": "rates.component_benchmarks.tower_t",
+      "status": "public source cited",
+      "source": "https://github.com/NLRWindSystems/ORBIT/blob/ed8f76cb6c68901ca4f52bae8fb6e10b3b165cd3/library/turbines/12MW_generic.yaml",
+      "locator": "Line 19, complete tower mass for the generic 12 MW turbine"
+    },
+    {
+      "input": "rates.component_benchmarks.tower_fraction",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
+      "locator": "Slide 65, fixed-bottom tower divided by total turbine cost"
+    },
+    {
+      "input": "rates.component_benchmarks.design_hours_per_t",
+      "status": "public source cited",
+      "source": "https://www.havtil.no/contentassets/0d56852bea5d41089a17321c2828e5d6/final---english-translation.pdf",
+      "locator": "Section 5.1, after Figure 5-11, DG4 topside engineering hours divided by dry mass (2,400,000 h / 14,835 t). Transfer to a wind substation is not established."
+    },
+    {
+      "input": "rates.component_benchmarks.professional_to_construction",
+      "status": "public source cited",
+      "source": "https://www.bls.gov/news.release/archives/ecec_03132024.htm",
+      "locator": "December 2023 ECEC Table 4, hourly compensation in professional, scientific and technical services divided by construction"
+    },
+    {
+      "input": "rates.component_benchmarks.lease_density_mw_per_km2",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy24osti/86933.pdf",
+      "locator": "Section 5, assumed capacity density for unspecified lease areas"
+    },
+    {
+      "input": "rates.rna_usd_per_t",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "rates.tower_usd_per_t",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "rates.design_usd_per_hour",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
+      "input": "rates.lease_usd_per_km2",
+      "status": "not established",
+      "gap": "An exact-value public citation and case applicability are not established."
+    },
+    {
       "input": "finance.fcr_real",
       "status": "public source cited",
       "source": "https://docs.nlr.gov/docs/fy25osti/91775.pdf",
@@ -1113,6 +1197,28 @@
     },
     {
       "input": "quantities.crew_lines[2].usd",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.rna_t",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, 1,017 t per rotor-nacelle assembly \u00d7 40 turbines"
+    },
+    {
+      "input": "quantities.tower_t",
+      "status": "public source cited",
+      "source": "https://docs.nlr.gov/docs/fy20osti/75698.pdf",
+      "locator": "Table ES-1, 860 t per tower \u00d7 40 turbines"
+    },
+    {
+      "input": "quantities.topside_design_hours",
+      "status": "not established",
+      "gap": "Upstream assumptions and case validation are not established."
+    },
+    {
+      "input": "quantities.lease_area_km2",
       "status": "not established",
       "gap": "Upstream assumptions and case validation are not established."
     }
