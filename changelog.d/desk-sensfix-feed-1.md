@@ -1,0 +1,1 @@
+- Restored seven [sensitivity study runs](docs/domains/sensitivity-index.md), documented the BSEE and coating differences, and made the pilot script report failed cases through its exit status.
