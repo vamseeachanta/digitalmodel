@@ -269,11 +269,14 @@ class INPWriter:
                  nlgeom: bool = False, increments: tuple | None = None,
                  modes: int | None = None, max_increments: int | None = None,
                  perturbation: bool = False, output_2d: bool = False,
-                 dat_stress_set: str | None = None):
+                 dat_stress_set: str | None = None,
+                 dat_force_sets: tuple[str, ...] = ()):
         """Start a step; subsequent BCs and loads belong to this step only.
 
         output_2d requests original shell nodes in FRD. dat_stress_set requests
-        global integration-point tensors separately in DAT.
+        global integration-point tensors separately in DAT. dat_force_sets
+        requests total nodal forces for each named set. These include applied
+        loads, so use unloaded constrained sets for reactions.
 
         Pending BCs/loads before the first step move into that step. CalculiX
         itself retains static loads/BCs between steps (2.22 sections 7.5, 7.122,
@@ -300,7 +303,11 @@ class INPWriter:
             increments = tuple(map(_finite, increments))
             if len(increments) != 4 or not 0 < increments[2] <= increments[0] <= increments[3] <= increments[1]:
                 raise ValueError("Require 0 < minimum <= initial <= maximum <= period")
+        if isinstance(dat_force_sets, str):
+            raise ValueError("DAT force output requires a collection of node sets")
+        force_sets = tuple(_name(name) for name in dat_force_sets)
         self._steps.append({"type": kind, "description": description,
+                            "dat_force_sets": force_sets,
                             "output_2d": output_2d,
                             "dat_stress_set": None if dat_stress_set is None else _name(dat_stress_set),
                             "nlgeom": nlgeom, "increments": increments, "modes": modes,
@@ -539,6 +546,10 @@ class INPWriter:
                 lines.append(", ".join(map(str, step["increments"])))
             self._write_boundary_conditions(lines, step["bcs"])
             self._write_loads(lines, step["loads"])
+            for name in step["dat_force_sets"]:
+                if not any(ns["name"] == name and len(ns["ids"]) for ns in self._node_sets):
+                    raise ValueError("DAT force output requires a nonempty node set")
+                lines.extend([f"*NODE PRINT, NSET={name}, TOTALS=ONLY", "RF"])
             if step["dat_stress_set"] is not None:
                 lines.extend([f"*EL PRINT, ELSET={step['dat_stress_set']}, GLOBAL=YES", "S"])
             output = ", OUTPUT=2D" if step["output_2d"] else ""
