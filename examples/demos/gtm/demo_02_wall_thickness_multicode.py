@@ -434,7 +434,7 @@ def build_chart_1_lifecycle(
     cached_lifecycle: Optional[Dict] = None,
     config: Optional[Any] = None,
 ) -> Tuple[go.Figure, Dict]:
-    """Build lifecycle utilisation grouped bar chart with pipe size dropdown.
+    """Compare codes for one size or sizes under one code at each lifecycle phase.
 
     Returns (figure, lifecycle_data) so intermediate results can be cached.
     When *cached_lifecycle* is provided, skip engineering calculations.
@@ -532,30 +532,24 @@ def build_chart_1_lifecycle(
     for pipe_name, pdata in all_pipe_data.items():
         lifecycle_data[pipe_name] = pdata["phase_data"]
 
-    # Build figure with dropdown
+    # One trace per (size, code). The menu only restyles these traces, so
+    # switching comparisons keeps the original phase order, values and gaps.
     fig = go.Figure()
-
-    # Get phase names from first pipe
-    first_pipe = list(all_pipe_data.values())[0]
-    phase_names = first_pipe["phases"]
-    code_colors = {
-        cn: CHART_PALETTE[idx % len(CHART_PALETTE)]
-        for idx, cn in enumerate(code_names_list)
-    }
-
-    # Add traces for ALL pipe sizes (hide non-default ones)
-    traces_per_pipe = len(code_names_list)
-    default_idx = min(2, len(sizes) - 1)  # default to 10" (index 2) for the baseline 6-size sweep
+    phase_names = next(iter(all_pipe_data.values()))["phases"]
+    default_idx = min(2, len(sizes) - 1)  # 10" in the baseline sweep
     default_pipe = sizes[default_idx]["name"]
+    trace_sizes = []
+    trace_codes = []
 
     for ps in sizes:
         pipe_name = ps["name"]
-        pipe_data = all_pipe_data.get(pipe_name, {})
-        pd_data = pipe_data.get("phase_data", {})
-        visible = (pipe_name == default_pipe)
+        code_map = lifecycle_data.get(pipe_name, {})
+        visible = pipe_name == default_pipe
 
-        for code_name in code_names_list:
-            utils = pd_data.get(code_name, {})
+        for idx, code_name in enumerate(code_names_list):
+            trace_sizes.append(pipe_name)
+            trace_codes.append(code_name)
+            utils = code_map.get(code_name, {})
             # A phase without a result is a gap. Zero would read as a passed check.
             y_vals = [utils.get(pn) for pn in phase_names]
 
@@ -563,12 +557,11 @@ def build_chart_1_lifecycle(
                 x=phase_names,
                 y=y_vals,
                 name=code_name,
-                marker_color=code_colors.get(code_name, CHART_PALETTE[0]),
+                marker_color=CHART_PALETTE[idx % len(CHART_PALETTE)],
                 visible=visible,
-                legendgroup=code_name,
                 showlegend=visible,
                 hovertemplate=(
-                    f"<b>{code_name}</b><br>"
+                    f"<b>{pipe_name} · {code_name}</b><br>"
                     "Phase: %{x}<br>"
                     "Utilisation: %{y:.3f}<extra></extra>"
                 ),
@@ -576,36 +569,37 @@ def build_chart_1_lifecycle(
 
     # Add unity line
     fig.add_hline(y=1.0, line_dash="dash", line_color="red", line_width=2,
-                  annotation_text="Unity (1.0)")
+                  annotation_text="Unity (1.0)", annotation_bgcolor="white")
 
-    # Build dropdown buttons
-    buttons = []
-    for i, ps in enumerate(sizes):
-        pipe_name = ps["name"]
-        visibility = []
-        for j, ps2 in enumerate(sizes):
-            for _ in code_names_list:
-                visibility.append(ps2["name"] == pipe_name)
+    def comparison(label: str, fixed: List[str], selected: str, series: List[str]) -> dict:
+        visible = [value == selected for value in fixed]
+        colors = {
+            name: CHART_PALETTE[i % len(CHART_PALETTE)]
+            for i, name in enumerate(dict.fromkeys(series))
+        }
+        return dict(
+            label=label,
+            method="restyle",
+            args=[{
+                "visible": visible,
+                "showlegend": visible,
+                "name": series,
+                "marker.color": [colors[name] for name in series],
+            }],
+        )
 
-        # Update showlegend too
-        showlegend = []
-        for j, ps2 in enumerate(sizes):
-            for _ in code_names_list:
-                showlegend.append(ps2["name"] == pipe_name)
-
-        buttons.append(dict(
-            label=f"{pipe_name} ({ps['od_mm']}mm)",
-            method="update",
-            args=[
-                {"visible": visibility, "showlegend": showlegend},
-            ],
-        ))
+    buttons = [
+        comparison(
+            f"Compare codes for {ps['name']} ({ps['od_mm']} mm OD)",
+            trace_sizes, ps["name"], trace_codes,
+        )
+        for ps in sizes
+    ] + [
+        comparison(f"Compare sizes under {code}", trace_codes, code, trace_sizes)
+        for code in code_names_list
+    ]
 
     fig.update_layout(
-        title=dict(
-            text="Lifecycle Utilisation by Design Code",
-            font=dict(size=18),
-        ),
         xaxis_title="Lifecycle Phase",
         yaxis_title="Max Utilisation Ratio",
         barmode="group",
@@ -614,22 +608,13 @@ def build_chart_1_lifecycle(
             dict(
                 type="dropdown",
                 direction="down",
-                x=0.98,
-                xanchor="right",
-                y=1.15,
-                yanchor="top",
+                x=0,
+                xanchor="left",
+                y=1.04,
+                yanchor="bottom",
                 buttons=buttons,
                 showactive=True,
-                active=default_idx,  # default to 10" (index 2) for the baseline 6-size sweep
-            ),
-        ],
-        annotations=[
-            dict(
-                text="Pipe Size:",
-                x=0.82, y=1.15,
-                xref="paper", yref="paper",
-                showarrow=False,
-                font=dict(size=13),
+                active=default_idx,
             ),
         ],
     )
@@ -1502,8 +1487,13 @@ def build_report(
     report.add_chart(
         "lifecycle_utilisation",
         fig1,
-        title="Chart 1: Lifecycle Utilisation by Design Code",
-        subtitle="Max utilisation across limit states for each lifecycle phase. Use dropdown to select pipe size.",
+        title="Chart 1: Lifecycle Utilisation by Design Code or Pipe Size",
+        subtitle=(
+            "Choose a pipe size to compare codes or a code to compare sizes. "
+            "Each bar shows the highest utilisation among the checks run for that phase. "
+            "A gap means the result is not established. "
+            "The demo's API RP 1111 and PD 8010-2 checks omit bending and effective tension."
+        ),
     )
 
     report.add_chart(
