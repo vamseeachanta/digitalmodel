@@ -214,12 +214,10 @@ jobs:
   ci-harness-tests:
     name: CI harness and compliance tests
     needs: detect-domains
-    # Pushes and same-repository pull requests run on our own runners; hosted runners are
-    # capped at about 20 concurrent jobs for the account. Fork pull requests always use a
-    # GitHub-hosted runner. Setting the repository variable DM_PR_RUNNER to hosted sends
-    # same-repository pull requests back to GitHub-hosted runners.
     timeout-minutes: 30
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    runs-on: >-
+      ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -341,16 +339,14 @@ jobs:
     name: tests-${{ matrix.domain }}
     needs: detect-domains
     if: needs.detect-domains.outputs.has-domains == 'true'
-    # Shards run on our own runners (forks: the shard's hosted runner). capabilities stays
-    # on its hosted runner: Playwright installs Chromium system packages with root. workflows
-    # stays hosted too: its tests exercise hosted execution (sealed memfd launches) and need a
-    # work root outside every Git checkout. marine-engineering stays hosted: capytaine 3.0.0
-    # has no Linux aarch64 wheel, and its source build needs a Fortran compiler the ARM64
-    # self-hosted runners lack (#4588).
-    # solver-smoke and specialized need libglu1-mesa (installed only with sudo when absent),
-    # which is present on the X64 runners, so they go to X64.
+    # Capabilities installs browser packages as root. Workflows tests require
+    # a hosted workspace. Marine needs an x64 wheel and the solver jobs need GLU.
+    runs-on: >-
+      ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)
+          && fromJSON(contains(fromJSON('["marine-engineering","solver-smoke","specialized"]'), matrix.domain)
+             && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     timeout-minutes: 45
-    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","marine-engineering","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect-domains.outputs.matrix) }}

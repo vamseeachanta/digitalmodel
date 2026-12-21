@@ -51,10 +51,10 @@ jobs:
     name: Atlas staleness check
     # Draft pull requests wait: the gates start when the pull request is marked ready.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    # GitHub-hosted: one job per main push, no local data or licence (licensed-solver drift is
-    # only reported). On the busy self-hosted pool it queued for hours behind the domain shards.
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: &atlas-runner >-
+      ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && fromJSON('["self-hosted","Linux","X64"]') || 'ubuntu-latest' }}
     steps:
       - &atlas-checkout
         name: Checkout code
@@ -139,9 +139,10 @@ jobs:
           python-version: '3.12'
 
       - name: Install uv
-        run: |
-          curl -LsSf https://astral.sh/uv/install.sh | sh
-          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with: &atlas-cache
+          enable-cache: ${{ runner.environment != 'self-hosted' }}
+          cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
       - name: Create virtual environment and install
         run: |
@@ -156,7 +157,7 @@ jobs:
   parametric-tests:
     name: Parametric package tests
     timeout-minutes: 15
-    runs-on: ubuntu-latest
+    runs-on: *atlas-runner
     steps:
       - name: Checkout code with full history
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -181,6 +182,7 @@ jobs:
         with:
           python-version: '3.12'
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+        with: *atlas-cache
       - name: Test parametric package
         run: |
           uv run --no-sources --extra test \
