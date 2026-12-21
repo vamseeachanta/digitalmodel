@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import math
 
+from digitalmodel.common.limits import within_limit
+
 
 def _number(value):
     return type(value) in (int, float) and math.isfinite(value)
@@ -90,8 +92,11 @@ def _channel_check(channel, values, check, limit):
         result.update(static_tension_kN=static, minimum_static_ratio=ratio, required_ratio=limit)
     if utilization is not None and not math.isfinite(utilization):
         return _unknown(check['id'], f'Nonfinite calculated utilization: {channel}')
-    result.update(status='PASS' if utilization is not None and utilization <= 1 else 'FAIL',
-                  utilization=utilization, reason='Conditional project-assumption screen')
+    result.update(
+        status="PASS" if utilization is not None and within_limit(utilization, 1) else "FAIL",
+        utilization=utilization,
+        reason="Conditional project-assumption screen",
+    )
     return result
 
 

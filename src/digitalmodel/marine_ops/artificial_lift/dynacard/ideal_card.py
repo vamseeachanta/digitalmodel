@@ -3,6 +3,7 @@
 
 from typing import Optional, Tuple
 import numpy as np
+from digitalmodel.marine_ops._checks import non_negative, positive
 
 from .models import (
     DynacardAnalysisContext,
@@ -743,6 +744,8 @@ def calculate_ideal_fluid_load(
     Returns:
         Fluid load in lbs.
     """
+    positive(pump_diameter=pump_diameter, fluid_density=fluid_density)
+    non_negative(pump_depth=pump_depth)
     pump_area = np.pi * (pump_diameter / 2) ** 2  # in^2
     fluid_gradient = fluid_density / 144.0  # psi/ft
     pressure = fluid_gradient * pump_depth  # psi
@@ -769,6 +772,7 @@ def generate_rectangular_pump_card(
     Returns:
         Tuple of (positions, loads) arrays.
     """
+    non_negative(stroke_length=stroke_length, fluid_load=fluid_load)
     half_points = num_points // 2
 
     # Upstroke: bottom to top at full load

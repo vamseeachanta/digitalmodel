@@ -10,8 +10,51 @@ from typing import Dict, Optional, Union, Tuple
 import logging
 
 from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.fatigue.sn_library import get_library_curve
 
 logger = logging.getLogger(__name__)
+_bs_c = get_library_curve("BS7608:C:air")
+_BS_C_PARAMS = {
+    "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
+    "A": 10**_bs_c.log_a1, "m": _bs_c.m1,
+    "A1": 10**_bs_c.log_a1, "m1": _bs_c.m1,
+    "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2,
+    "N_transition": _bs_c.n_transition, "fatigue_limit": _bs_c.endurance_limit,
+    "a2_mode": "tabulated", "cutoff": False,
+}
+
+
+def _bs_catalogue_params(curve_id: str) -> Dict:
+    """Bilinear parameters of a BS 7608 catalogue record (tabulated A2)."""
+    rec = get_library_curve(curve_id)
+    return {
+        "curve_id": rec.curve_id, "standard_edition": rec.standard_edition,
+        "A": 10**rec.log_a1, "m": rec.m1, "A1": 10**rec.log_a1, "m1": rec.m1,
+        "A2": 10**rec.log_a2, "m2": rec.m2,
+        "N_transition": rec.n_transition, "fatigue_limit": rec.endurance_limit,
+        "a2_mode": "tabulated", "cutoff": False,
+    }
+
+
+def resolve_bilinear_parameters(params: Dict, expected: Optional[Dict] = None) -> Dict:
+    """Bind a Class C catalogue reference to its published parameters."""
+    if params.get("curve_id") != _bs_c.curve_id:
+        return params
+    expected = _BS_C_PARAMS if expected is None else expected
+    for key, value in expected.items():
+        if key not in params:
+            continue
+        supplied = params[key]
+        if isinstance(value, (float, int)) and not isinstance(value, bool):
+            try:
+                matches = np.isclose(float(supplied), value, rtol=1e-12, atol=0)
+            except (TypeError, ValueError, OverflowError):
+                matches = False
+        else:
+            matches = supplied == value
+        if not matches:
+            raise ValueError(f"Conflicting parameter {key!r} for {_bs_c.curve_id}")
+    return {**params, **expected}
 
 
 class SNCurve:
@@ -52,16 +95,18 @@ class SNCurve:
         'WJ': {'A': 4.24e11, 'm': 3.17, 'fatigue_limit': 0},  # Welded joints
     }
 
-    # BS 7608 curves
+    # BS 7608:2014 (+A1:2015) clause 16.2, Table 18 design curves in air, both
+    # segments (clause 16.4 slope m + 2 below the knee, no cut-off), from the
+    # shared catalogue with the edition in each entry (#5434, PRO-118). The
+    # former rows matched the wrong StandardSNCurves rows: class B used m = 3
+    # for the m = 4 of Table 18 (life 1.56x long at 400 MPa). W is class W1.
     BS_CURVES = {
-        'B': {'A': 3.9e12, 'm': 3.0, 'fatigue_limit': 100.0},
-        'C': {'A': 1.0e12, 'm': 3.0, 'fatigue_limit': 63.0},
-        'D': {'A': 3.9e11, 'm': 3.0, 'fatigue_limit': 50.0},
-        'E': {'A': 1.6e11, 'm': 3.0, 'fatigue_limit': 40.0},
-        'F': {'A': 6.3e10, 'm': 3.0, 'fatigue_limit': 32.0},
-        'F2': {'A': 2.5e10, 'm': 3.0, 'fatigue_limit': 25.0},
-        'G': {'A': 1.0e10, 'm': 3.0, 'fatigue_limit': 20.0},
-        'W': {'A': 3.9e9, 'm': 3.0, 'fatigue_limit': 16.0},
+        "C": _BS_C_PARAMS.copy(),
+        **{
+            name: _bs_catalogue_params(f"BS7608:{cls}:air")
+            for name, cls in (("B", "B"), ("D", "D"), ("E", "E"), ("F", "F"),
+                              ("F2", "F2"), ("G", "G"), ("W", "W1"))
+        },
     }
 
     def __init__(self, curve_type: str = 'power_law', **params):
@@ -99,6 +144,15 @@ class SNCurve:
         # Load standard curve if specified
         if curve_type == 'standard':
             self._load_standard_curve()
+        self._resolve_class_c_parameters()
+
+    def _resolve_class_c_parameters(self):
+        """Keep named Class C coefficients consistent at every consumer."""
+        if self.params.get("curve_id") != _bs_c.curve_id:
+            return
+        if self.curve_type != "bilinear":
+            raise ValueError("BS7608:C:air requires a bilinear curve")
+        self.params = resolve_bilinear_parameters(self.params, self.BS_CURVES["C"])
 
     def _load_standard_curve(self):
         """Load parameters for standard curve"""
@@ -122,7 +176,7 @@ class SNCurve:
         elif standard.upper() == 'BS':
             if curve_class in self.BS_CURVES:
                 self.params.update(self.BS_CURVES[curve_class])
-                self.curve_type = 'power_law'
+                self.curve_type = 'bilinear'
             else:
                 raise ValueError(f"Unknown BS curve class: {curve_class}")
         else:
@@ -144,6 +198,7 @@ class SNCurve:
         float or array
             Allowable number of cycles
         """
+        self._resolve_class_c_parameters()
         stress_range = np.asarray(stress_range)
 
         if self.curve_type == 'power_law':
@@ -200,6 +255,10 @@ class SNCurve:
         np.ndarray
             Allowable cycles
         """
+        if self.params.get('curve_id') == _bs_c.curve_id:
+            self._resolve_class_c_parameters()
+            return np.asarray(_bs_c.cycles(S))
+
         A = self.params.get('A', 1e12)
         m = self.params.get('m', 3.0)
         fatigue_limit = self.params.get('fatigue_limit', 0)
@@ -291,7 +350,8 @@ class SNCurve:
         float or array
             Stress range in MPa
         """
-        n_cycles = np.asarray(n_cycles)
+        self._resolve_class_c_parameters()
+        n_cycles = np.asarray(n_cycles, dtype=float)
 
         if self.curve_type == 'power_law':
             A = self.params.get('A', 1e12)
@@ -306,7 +366,7 @@ class SNCurve:
 
             S_transition = (A / N_transition) ** (1 / m)
 
-            S = np.zeros_like(n_cycles, dtype=float)
+            S = np.full_like(n_cycles, np.nan, dtype=float)
 
             # Low cycle regime
             low_cycle = n_cycles <= N_transition

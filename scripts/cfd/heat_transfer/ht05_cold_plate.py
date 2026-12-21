@@ -1,0 +1,376 @@
+"""HT-05: conjugate heat transfer in a 700 W GPU cold plate, three grids.
+
+Builds the case from ``docs/domains/cfd/runs/ht-05-gpu-cold-plate/case.yaml``,
+runs it with OpenFOAM v2606 and compares the pressure drop with Shah and
+London and the junction-to-inlet resistance with a hand-calculated network.
+The model is half the plate; heat flows and forces below are for the half.
+
+usage: ht05_cold_plate.py run [--grid coarse ...] [--root DIR]
+       ht05_cold_plate.py reduce [--root DIR]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+
+import htlib as ht
+import yaml
+
+DOC = ht.RUNS_DOC / "ht-05-gpu-cold-plate"
+SOLIDS = ("die", "tim", "copper")
+REGIONS = ("water", *SOLIDS)
+MM = 1e-3
+
+
+def load() -> dict:
+    return yaml.safe_load((DOC / "case.yaml").read_text(encoding="utf-8"))
+
+
+def friction(cfg: dict) -> dict:
+    """Channel pressure drop: Shah and London f Re and K(inf) for a rectangular duct."""
+    g, w = cfg["geometry_mm"], cfg["water"]
+    a = g["channel_width"] / g["fin_height"]
+    area = g["channel_width"] * g["fin_height"] * MM**2
+    dh = 2 * area / ((g["channel_width"] + g["fin_height"]) * MM)
+    v = cfg["flow_l_min"] / 60000 / (g["channels"] * area)
+    re = w["rho"] * v * dh / w["mu"]
+    f_re = 24 * (1 - 1.3553 * a + 1.9467 * a**2 - 1.7012 * a**3 + 0.9564 * a**4 - 0.2537 * a**5)
+    k_inf = 0.6796 + 1.2197 * a + 3.3089 * a**2 - 9.5921 * a**3 + 8.9089 * a**4 - 2.9959 * a**5
+    head = 0.5 * w["rho"] * v**2
+    developed = 4 * f_re / re * g["length"] * MM / dh * head
+    return {"velocity_m_s": v, "reynolds": re, "dh_m": dh, "f_re": f_re, "k_inf": k_inf,
+            "dp_developed_pa": developed, "dp_with_entrance_pa": developed + k_inf * head}
+
+
+def strips(cfg: dict, n: dict) -> list[tuple[float, float, str, int]]:
+    """(y0, y1, kind, cells) in mm across the half plate, from the middle of a fin outwards."""
+    g = cfg["geometry_mm"]
+    pitch, half = g["channel_width"] + g["fin_thickness"], g["fin_thickness"] / 2
+    count = g["channels"] // 2
+    out = [(0.0, half, "fin", n["half_fin"])]
+    for i in range(count):
+        y0 = i * pitch + half
+        y1 = y0 + g["channel_width"]
+        last = i == count - 1
+        out.append((y0, y1, "channel", n["channel"]))
+        out.append((y1, y1 + (half if last else 2 * half), "fin", n["half_fin"] if last else n["fin"]))
+    return out
+
+
+def layers(cfg: dict, n: dict) -> list[tuple[str, float, int]]:
+    g = cfg["geometry_mm"]
+    return [("die", g["die"][2], n["die"]), ("tim", g["tim"], n["tim"]), ("base", g["base"], n["base"]),
+            ("height", g["fin_height"], n["height"])]
+
+
+def grade(parts: list[tuple[float, int]]) -> str:
+    return "(" + " ".join(f"({size:.10g} {cells} 1)" for size, cells in parts) + ")"
+
+
+def box(*corners: float) -> str:
+    """boxToCell bounds in metres, opened by a hair so that cell centres decide."""
+    lo, hi = corners[:3], corners[3:]
+    return "(" + " ".join(f"{v * MM - 1e-7:.10g}" for v in lo) + ") (" + " ".join(f"{v * MM + 1e-7:.10g}" for v in hi) + ")"
+
+
+def topo(actions: list[tuple[str, str, str, str]], kind: str = "cellSet") -> str:
+    return "(" + " ".join(f"{{name {n}; type {kind}; action {a}; source {s}; {rest}}}" for n, a, s, rest in actions) + ")"
+
+
+def write_mesh(case: Path, cfg: dict, n: dict) -> None:
+    g, sysd = cfg["geometry_mm"], case / "system"
+    ys, zs = strips(cfg, n), layers(cfg, n)
+    length, width, height = g["length"], ys[-1][1], sum(t for _, t, _ in zs)
+    cells = [n["x"], sum(s[3] for s in ys), sum(z[2] for z in zs)]
+    corner = [f"({x} {y:.10g} {z:.10g})" for z in (0, height) for x, y in ((0, 0), (length, 0), (length, width), (0, width))]
+    ht.write_dict(sysd / "blockMeshDict", {
+        "scale": MM, "vertices": f"({' '.join(corner)})",
+        "blocks": f"(hex (0 1 2 3 4 5 6 7) {ht._value(cells, '')} simpleGrading "
+                  f"(1 {grade([(y1 - y0, c) for y0, y1, _, c in ys])} {grade([(t, c) for _, t, c in zs])}))",
+        "boundary": "(front {type patch; faces ((0 4 7 3));} back {type patch; faces ((1 2 6 5));} "
+                    "sym {type symmetryPlane; faces ((0 1 5 4));} side {type wall; faces ((3 7 6 2));} "
+                    "bottom {type wall; faces ((0 3 2 1));} lid {type wall; faces ((4 5 6 7));} "
+                    "adiabatic {type wall; faces ();})"})
+    z_die, z_tim = g["die"][2], g["die"][2] + g["tim"]
+    z_base = z_tim + g["base"]
+    x0, x1, yd = (length - g["die"][0]) / 2, (length + g["die"][0]) / 2, g["die"][1] / 2
+    ht.write_dict(sysd / "topoSetDict.void", {"actions": topo([
+        ("low", "new", "boxToCell", f"box {box(0, 0, 0, length, width, z_tim)};"),
+        ("low", "subtract", "boxToCell", f"box {box(x0, 0, 0, x1, yd, z_tim)};"),
+        ("keep", "new", "cellToCell", "set low;"), ("keep", "invert", "cellToCell", "set low;")])})
+    channels = " ".join(box(0, y0, z_base, length, y1, height) for y0, y1, kind, _ in ys if kind == "channel")
+    sets = topo([("die", "new", "boxToCell", f"box {box(0, 0, 0, length, width, z_die)};"),
+                 ("tim", "new", "boxToCell", f"box {box(0, 0, z_die, length, width, z_tim)};"),
+                 ("water", "new", "boxToCell", f"boxes ({channels});"),
+                 ("copper", "new", "boxToCell", f"box {box(0, 0, z_tim, length, width, height)};"),
+                 ("copper", "subtract", "cellToCell", "set water;")])
+    zones = topo([(r, "new", "setToCellZone", f"set {r};") for r in ("die", "tim", "copper", "water")], "cellZoneSet")
+    ht.write_dict(sysd / "topoSetDict.zones", {"actions": sets[:-1] + " " + zones[1:]})
+
+
+def functions(cfg: dict) -> dict:
+    every = {"executeControl": "timeStep", "executeInterval": 10, "writeControl": "timeStep", "writeInterval": 10}
+
+    def patch(region: str, name: str, operation: str, fields: str, **extra) -> dict:
+        return {"type": "surfaceFieldValue", "libs": "(fieldFunctionObjects)", "region": region, "regionType": "patch",
+                "name": name, "operation": operation, "fields": f"({fields})", "writeFields": False, **extra, **every}
+
+    out = {
+        "pIn": patch("water", "front", "areaAverage", "p_rgh"), "pOut": patch("water", "back", "areaAverage", "p_rgh"),
+        "tOut": patch("water", "back", "weightedAverage", "T", weightField="phi"),
+        "massOut": patch("water", "back", "sum", "phi"),
+        "dieBottom": patch("die", "bottom", "areaAverage", "T"), "dieTop": patch("die", "die_to_tim", "areaAverage", "T"),
+        "timTop": patch("copper", "copper_to_tim", "areaAverage", "T"),
+        "wetted": patch("copper", "copper_to_water", "areaAverage", "T"),
+        "dieMax": {"type": "volFieldValue", "libs": "(fieldFunctionObjects)", "region": "die", "regionType": "all",
+                   "operation": "max", "fields": "(T)", "writeFields": False, **every}}
+    for wall in ("water_to_copper", "lid"):
+        out[f"drag_{wall}"] = {"type": "forces", "libs": "(forces)", "region": "water", "patches": f"({wall})",
+                               "rho": "rho", "CofR": "(0 0 0)", **every}
+    for region in REGIONS:
+        out[f"heat_{region}"] = {"type": "wallHeatFlux", "libs": "(fieldFunctionObjects)", "region": region, **every}
+    return out
+
+
+def write_numerics(case: Path, cfg: dict) -> None:
+    sysd, relax = case / "system", cfg["relaxation"]
+    end = cfg["iterations"]
+    ht.write_dict(sysd / "controlDict", {
+        "application": cfg["solver"], "startFrom": "latestTime", "startTime": 0, "stopAt": "endTime", "endTime": end,
+        "deltaT": 1, "writeControl": "timeStep", "writeInterval": end, "purgeWrite": 1, "writeFormat": "ascii",
+        "writePrecision": 8, "timePrecision": 8, "runTimeModifiable": False, "functions": functions(cfg)})
+    ht.write_dict(sysd / "fvSchemes", {
+        "ddtSchemes": {"default": "steadyState"}, "gradSchemes": {"default": "Gauss linear"},
+        "divSchemes": {"default": "none"}, "laplacianSchemes": {"default": "Gauss linear corrected"},
+        "interpolationSchemes": {"default": "linear"}, "snGradSchemes": {"default": "corrected"}})
+    ht.write_dict(sysd / "fvSolution", {"PIMPLE": {"nOuterCorrectors": 1}})
+    split = ht.decompose_dict(cfg["decomposition"])
+    ht.write_dict(sysd / "decomposeParDict", split)
+    base = {"ddtSchemes": {"default": "steadyState"}, "gradSchemes": {"default": "Gauss linear"}}
+    tail = {"laplacianSchemes": {"default": "Gauss linear corrected"}, "interpolationSchemes": {"default": "linear"},
+            "snGradSchemes": {"default": "corrected"}}
+    ht.write_dict(sysd / "water/fvSchemes", base | {"divSchemes": {
+        "default": "none", "div(phi,U)": "bounded Gauss linearUpwind grad(U)",
+        "div(phi,h)": "bounded Gauss linearUpwind grad(h)", "div(phi,K)": "bounded Gauss linear",
+        "div(((rho*nuEff)*dev2(T(grad(U)))))": "Gauss linear"}} | tail)
+    ht.write_dict(sysd / "water/fvSolution", {
+        "solvers": {"p_rgh": {"solver": "GAMG", "smoother": "GaussSeidel", "tolerance": 1e-9, "relTol": 0.01},
+                    '"(U|h)"': {"solver": "PBiCGStab", "preconditioner": "DILU", "tolerance": 1e-10, "relTol": 0.1}},
+        "SIMPLE": {"momentumPredictor": "yes", "nNonOrthogonalCorrectors": 0, "rhoMin": 900, "rhoMax": 1100},
+        "relaxationFactors": {"fields": {"rho": 1, "p_rgh": relax["p_rgh"]},
+                              "equations": {"U": relax["U"], "h": relax["h"]}}})
+    for region in SOLIDS:
+        ht.write_dict(sysd / region / "fvSchemes", base | {"divSchemes": {"default": "none"}} | tail)
+        ht.write_dict(sysd / region / "fvSolution", {
+            "solvers": {"h": {"solver": "PCG", "preconditioner": "DIC", "tolerance": 1e-10, "relTol": 0.01}},
+            "SIMPLE": {"nNonOrthogonalCorrectors": 0}, "relaxationFactors": {"equations": {"h": 1}}})
+    for region in REGIONS:
+        ht.write_dict(sysd / region / "decomposeParDict", split)
+
+
+def write_physics(case: Path, cfg: dict) -> None:
+    con, zero, water = case / "constant", case / "0.orig", cfg["water"]
+    ht.write_dict(con / "regionProperties", {"regions": f"(fluid (water) solid ({' '.join(SOLIDS)}))"})
+    for folder in (con, con / "water"):
+        ht.write_dict(folder / "g", {"dimensions": "[0 1 -2 0 0 0 0]", "value": "(0 0 -9.81)"},
+                      "uniformDimensionedVectorField")
+    ht.write_dict(con / "water/thermophysicalProperties", {
+        "thermoType": {"type": "heRhoThermo", "mixture": "pureMixture", "transport": "const", "thermo": "hConst",
+                       "equationOfState": "rhoConst", "specie": "specie", "energy": "sensibleEnthalpy"},
+        "mixture": {"specie": {"molWeight": 18}, "equationOfState": {"rho": water["rho"]},
+                    "thermodynamics": {"Cp": water["cp"], "Hf": 0},
+                    "transport": {"mu": water["mu"], "Pr": water["mu"] * water["cp"] / water["k"]}}})
+    ht.write_dict(con / "water/turbulenceProperties", {"simulationType": "laminar"})
+    for region in REGIONS:
+        ht.write_dict(con / region / "radiationProperties", {"radiation": "off", "radiationModel": "none"})
+    for region, (k, rho, cp) in cfg["solids"].items():
+        ht.write_dict(con / region / "thermophysicalProperties", {
+            "thermoType": {"type": "heSolidThermo", "mixture": "pureMixture", "transport": "constIso",
+                           "thermo": "hConst", "equationOfState": "rhoConst", "specie": "specie",
+                           "energy": "sensibleEnthalpy"},
+            "mixture": {"specie": {"molWeight": 50}, "transport": {"kappa": k}, "thermodynamics": {"Hf": 0, "Cp": cp},
+                        "equationOfState": {"rho": rho}}})
+    t0, p0 = f"uniform {cfg['inlet_c'] + 273.15}", "uniform 1e5"
+    sym = {"sym": {"type": "symmetryPlane"}}
+    flat, calc = {"type": "zeroGradient"}, {"type": "calculated", "value": p0}
+
+    def coupled(side: str) -> dict:
+        return {"type": "compressible::turbulentTemperatureCoupledBaffleMixed", "Tnbr": "T", "kappaMethod": side,
+                "value": t0}
+
+    solid_walls = '"(lid|side|adiabatic|water_to_.*)"'
+    v = friction(cfg)["velocity_m_s"]
+    ht.write_field(zero / "water/U", "vector", "[0 1 -1 0 0 0 0]", "uniform (0 0 0)", sym | {
+        "front": {"type": "fixedValue", "value": f"uniform ({v:.8g} 0 0)"},
+        "back": {"type": "inletOutlet", "inletValue": "uniform (0 0 0)", "value": "uniform (0 0 0)"},
+        solid_walls: {"type": "noSlip"}})
+    ht.write_field(zero / "water/T", "scalar", "[0 0 0 1 0 0 0]", t0, sym | {
+        "front": {"type": "fixedValue", "value": t0}, "back": {"type": "inletOutlet", "inletValue": t0, "value": t0},
+        '"(lid|side|adiabatic)"': flat, '"water_to_.*"': coupled("fluidThermo")})
+    ht.write_field(zero / "water/p_rgh", "scalar", "[1 -1 -2 0 0 0 0]", p0, sym | {
+        "back": {"type": "fixedValue", "value": p0},
+        '"(front|lid|side|adiabatic|water_to_.*)"': {"type": "fixedFluxPressure", "value": p0}})
+    ht.write_field(zero / "water/p", "scalar", "[1 -1 -2 0 0 0 0]", p0,
+                   sym | {'"(front|back|lid|side|adiabatic|water_to_.*)"': calc})
+    for region in SOLIDS:
+        patches = sym | {'"(front|back|side|lid|adiabatic|bottom)"': flat, f'"{region}_to_.*"': coupled("solidThermo")}
+        if region == "die":
+            patches["bottom"] = {"type": "externalWallHeatFluxTemperature", "mode": "power",
+                                 "Q": f"constant {cfg['power_w'] / 2}", "kappaMethod": "solidThermo", "qr": "none",
+                                 "value": t0}
+        ht.write_field(zero / region / "T", "scalar", "[0 0 0 1 0 0 0]", t0, patches)
+        ht.write_field(zero / region / "p", "scalar", "[1 -1 -2 0 0 0 0]", p0, sym | {'".*"': calc})
+
+
+def build(case: Path, cfg: dict, grid: str) -> None:
+    write_mesh(case, cfg, cfg["grids"][grid])
+    write_numerics(case, cfg)
+    write_physics(case, cfg)
+    (case / "case_setup.json").write_text(json.dumps({"grid": grid, "config": cfg}, indent=1) + "\n")
+
+
+def run(root: Path, grid: str) -> None:
+    cfg, env = load(), ht.foam_env()
+    case = root / "ht-05" / grid
+    ht.fresh(case)
+    build(case, cfg, grid)
+    split = cfg["decomposition"]
+    ht.sh(case, env, "blockMesh", ["blockMesh"])
+    ht.sh(case, env, "topoSet.void", ["topoSet", "-dict", "system/topoSetDict.void"])
+    ht.sh(case, env, "subsetMesh", ["subsetMesh", "keep", "-patch", "adiabatic", "-overwrite"])
+    ht.sh(case, env, "topoSet.zones", ["topoSet", "-dict", "system/topoSetDict.zones"])
+    ht.sh(case, env, "splitMeshRegions", ["splitMeshRegions", "-cellZonesOnly", "-overwrite"])
+    (case / "0.orig").rename(case / "0.ready")
+    ht.sh(case, env, "fields", ["cp", "-rT", "0.ready", "0"])
+    for region in REGIONS:
+        ht.sh(case, env, f"checkMesh.{region}", ["checkMesh", "-region", region])
+    ht.sh(case, env, "decomposePar", ["decomposePar", "-allRegions", "-force"])
+    seconds = ht.solve(case, env, cfg["solver"], math.prod(split))
+    cells = sum(ht.mesh_cells(case / f"log.checkMesh.{r}") for r in REGIONS)
+    rec = ht.manifest(case, env, cfg["solver"], math.prod(split), split, seconds, cfg["iterations"], cells)
+    print(grid, json.dumps(rec), flush=True)
+
+
+def monitor(case: Path, region: str, name: str, window: int, pattern: str = "*.dat") -> dict:
+    files = sorted((case / "postProcessing" / region / name).glob(f"*/{pattern}"))
+    if not files:
+        raise FileNotFoundError(f"{case.name}: no output of {name}")
+    return ht.settled([(r[0], r[1]) for r in ht.read_table(files[-1])], window)
+
+
+def heat(case: Path, region: str, window: int) -> dict[str, dict]:
+    """Settled heat flow in W through each wall of a region (positive into the region)."""
+    out: dict[str, list] = {}
+    path = sorted((case / "postProcessing" / region / f"heat_{region}").glob("*/wallHeatFlux.dat"))[-1]
+    for line in path.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            t, patch, _, _, total = line.split()[:5]
+            out.setdefault(patch, []).append((float(t), float(total)))
+    return {p: ht.settled(h, window) for p, h in out.items() if abs(h[-1][1]) > 1e-9}
+
+
+def reduce_case(case: Path, cfg: dict) -> dict:
+    win, half = cfg["monitor_window"], cfg["power_w"] / 2
+    theory, g = friction(cfg), cfg["geometry_mm"]
+    m = {n: monitor(case, r, n, win) for r, n in (
+        ("water", "pIn"), ("water", "pOut"), ("water", "tOut"), ("water", "massOut"), ("die", "dieBottom"),
+        ("die", "dieTop"), ("die", "dieMax"), ("copper", "timTop"), ("copper", "wetted"))}
+    drag = {w: monitor(case, "water", f"drag_{w}", win, "force.dat") for w in ("water_to_copper", "lid")}
+    flows = {r: heat(case, r, win) for r in REGIONS}
+    value = {k: v["mean"] for k, v in m.items()}
+    tin = cfg["inlet_c"] + 273.15
+    power = cfg["power_w"]
+    dp = value["pIn"] - value["pOut"]
+    carried = value["massOut"] * cfg["water"]["cp"] * (value["tOut"] - tin)
+    area = g["channels"] / 2 * g["channel_width"] * g["fin_height"] * MM**2
+    parts = {"die": (value["dieBottom"] - value["dieTop"]) / power, "interface_layer": (value["dieTop"] - value["timTop"]) / power,
+             "copper_base_and_fins": (value["timTop"] - value["wetted"]) / power, "wetted_wall_to_inlet": (value["wetted"] - tin) / power}
+    total = (value["dieBottom"] - tin) / power
+    return {"manifest": json.loads((case / "manifest.json").read_text()),
+            "mesh": {r: ht.mesh_quality(case / f"log.checkMesh.{r}") for r in REGIONS},
+            "pressure_drop_pa": dp, "pressure_drop_error_pct": 100 * (dp / theory["dp_with_entrance_pa"] - 1),
+            "wall_friction_pa": sum(d["mean"] for d in drag.values()) / area,
+            "junction_mean_c": value["dieBottom"] - 273.15, "junction_max_c": value["dieMax"] - 273.15,
+            "case_mean_c": value["dieTop"] - 273.15, "water_out_c": value["tOut"] - 273.15,
+            "r_junction_to_inlet_k_w": total, "r_junction_max_to_inlet_k_w": (value["dieMax"] - tin) / power,
+            "r_error_against_network_pct": 100 * (total / cfg["reference"]["r_junction_to_inlet_k_w"] - 1),
+            "resistance_parts_k_w": parts, "heat_carried_by_water_w_half": carried,
+            "heat_balance_pct": 100 * abs(carried - half) / half,
+            "heat_flow_w_half": {r: {p: v["mean"] for p, v in f.items()} for r, f in flows.items()},
+            "largest_drift_pct": max(v["drift_pct"] for v in [*m.values(), *drag.values()])}
+
+
+def reduce(root: Path) -> None:
+    cfg = load()
+    runs = {g: reduce_case(root / "ht-05" / g, cfg) for g in cfg["grids"] if (root / "ht-05" / g / "manifest.json").is_file()}
+    out = {"case": cfg["id"], "theory": friction(cfg), "grids": runs}
+    if len(runs) == 3:
+        cells = [r["manifest"]["cells"] for r in runs.values()]
+        picks = {"r_junction_to_inlet": lambda r: r["r_junction_to_inlet_k_w"], "pressure_drop": lambda r: r["pressure_drop_pa"],
+                 "junction_max_rise": lambda r: r["r_junction_max_to_inlet_k_w"],
+                 "r_wetted_wall_to_inlet": lambda r: r["resistance_parts_k_w"]["wetted_wall_to_inlet"],
+                 "r_copper": lambda r: r["resistance_parts_k_w"]["copper_base_and_fins"]}
+        study = {n: ht.gci(cells, [f(r) for r in runs.values()]) for n, f in picks.items()}
+        fine, lim = runs["fine"], cfg["pass"]
+        unc = study["r_junction_to_inlet"]["uncertainty_pct"]
+        out |= {"grid_study": study, "checks_on_fine_grid": {
+            "grid_uncertainty_resistance": unc is not None and unc <= lim["grid_uncertainty_resistance_pct"],
+            "pressure_drop": abs(fine["pressure_drop_error_pct"]) <= lim["pressure_drop_pct"],
+            "heat_balance": fine["heat_balance_pct"] <= lim["heat_balance_pct"]}}
+    ht.write_json(DOC / "results.json", out)
+    ht.write_csv(DOC / "summary.csv", ["grid", "cells", "wall_s", "dp_pa", "dp_error_pct", "r_ja_k_w", "junction_max_c", "heat_balance_pct"],
+                 [[g, r["manifest"]["cells"], r["manifest"]["solver_wall_s"], r["pressure_drop_pa"], r["pressure_drop_error_pct"],
+                   r["r_junction_to_inlet_k_w"], r["junction_max_c"], r["heat_balance_pct"]] for g, r in runs.items()])
+    plot(cfg, out)
+    print(json.dumps(out, indent=1))
+
+
+def plot(cfg: dict, out: dict) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    runs = out["grids"]
+    names, spots = list(runs), range(len(runs))
+    fig, (left, right) = plt.subplots(1, 2, figsize=(11, 4.4), constrained_layout=True)
+    left.plot(spots, [r["pressure_drop_pa"] for r in runs.values()], "o-", color=ht.SERIES[0], label="CFD")
+    left.axhline(out["theory"]["dp_with_entrance_pa"], color=ht.TEXT, ls="--", lw=1.2, label="Shah and London")
+    left.set_ylabel("Channel pressure drop (Pa)")
+    left.set_ylim(0, None)
+    left.legend(frameon=False, loc="lower right")
+    labels = {"die": "Die", "interface_layer": "Interface layer", "copper_base_and_fins": "Copper base and fins",
+              "wetted_wall_to_inlet": "Wetted wall to inlet water"}
+    floor = [0.0] * len(names)
+    for color, (key, label) in zip(ht.SERIES, labels.items()):
+        part = [r["resistance_parts_k_w"][key] for r in runs.values()]
+        right.bar(spots, part, 0.55, floor, color=color, label=label, edgecolor="white")
+        floor = [a + b for a, b in zip(floor, part)]
+    right.axhline(cfg["reference"]["r_junction_to_inlet_k_w"], color=ht.TEXT, ls="--", lw=1.2, label="Hand network, total")
+    right.set_ylabel("Resistance, junction to inlet (K/W)")
+    right.set_ylim(0, 0.12)
+    right.legend(frameon=False, fontsize=8, loc="upper left", ncols=2)
+    for ax in (left, right):
+        ax.set_xticks(spots, [f"{n}\n{runs[n]['manifest']['cells'] / 1e6:.2f} M cells" for n in names])
+        ax.grid(axis="y", alpha=0.25)
+    fig.savefig(DOC / "grid_study.png", dpi=110)
+    plt.close(fig)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("action", choices=("run", "reduce"))
+    ap.add_argument("--grid", nargs="+", default=None)
+    ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT)
+    a = ap.parse_args()
+    if a.action == "reduce":
+        reduce(a.root)
+        return
+    for grid in a.grid or list(load()["grids"]):
+        run(a.root, grid)
+
+
+if __name__ == "__main__":
+    main()

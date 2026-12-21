@@ -43,7 +43,7 @@
 #   Phase 2 lift span (longest unsupported run between spreader-bar picks):
 #       lift_span = lift_span_m   IF set (absolute override wins),
 #                 = lift_span_fraction * horizontal_span_m   otherwise.
-#       w_eff = air_n_per_m * daf_liftoff       (self-weight is the dominant lift load).
+#       w_eff = air_n_per_m * lift DAF       (self-weight is the dominant lift load).
 #       M = w_eff * lift_span^2 / moment_coeff  (moment_coeff = 8 simply-supported = CONSERVATIVE
 #                                                default; 12 fixed-fixed selectable).
 #       sigma = M * (OD/2) / I ;  allow = bending_allowable * SMYS.
@@ -62,8 +62,8 @@
 #
 # DISCRIMINATION (acceptance): with the ratified defaults below (current-only lateral tie-in)
 # the in-air lift bending phase governs ALL cases; it scales as span^2 (~ length^2) and drives
-# the longest jumper (L=100 m, horizontal_span 75 m) to NO_GO (lift bending util ~1.22), while
-# L<=80 m stay GO. With current-only loading the tie-in lateral deflection collapses (util ~0.14
+# the two longest jumpers to NO_GO (lift bending util ~1.21 at L=80 m, ~1.84 at L=100 m), while
+# L<=60 m stay GO. With current-only loading the tie-in lateral deflection collapses (util ~0.14
 # at L=100 m) and never governs. (Setting include_self_weight true would instead let the tie-in
 # util^4-scaling deflection govern the longest jumpers — a deliberate conservative-magnitude
 # stance that mixes the vertical DOF into the lateral check.) The
@@ -87,7 +87,7 @@
 
 meta:
   demo_id: demo_05
-  code_ref: "DNV-RP-H103 (2011) / DNV-ST-N001 (2021) / DNV-OS-F101 (2021) / API 17R (2015) / API 5L (2018)"
+  code_ref: "DNV-RP-H103 (2011) / DNVGL-ST-N001 (2016) / DNV-OS-F101 (2021) / API 17R (2015) / API 5L (2018)"
 
 sweep:
   # The 2 vessels, identified by the catalog "name" label the demo loop uses.
@@ -101,7 +101,7 @@ sweep:
 
 # Engineering constants — frozen at today's Baseline values.
 constants:
-  daf_liftoff: 1.10              # DAF lift-off per DNV-ST-N001 / DNV-RP-H103
+  lift_location: offshore        # lift DAF per jumper, DNVGL-ST-N001 (2016) Table 16-1
   daf_splash: 1.30               # DAF splash zone
   rigging_mass_kg: 5000.0        # rigging mass (slings, shackles, spreader bar) — 5 te
   cs_slamming: 3.141592653589793 # Cs = pi for circular cross-section (DNV-RP-H103 Table 8-2)
@@ -132,7 +132,7 @@ physical_constants:
 # grows with the jumper), with an absolute override:
 #   lift_span = lift_span_m  IF lift_span_m is set (> 0)  [absolute override wins],
 #             = lift_span_fraction * horizontal_span_m  otherwise.
-# w_eff = air_n_per_m * daf_liftoff. M = w_eff * lift_span^2 / moment_coeff.
+# w_eff = air_n_per_m * lift DAF. M = w_eff * lift_span^2 / moment_coeff.
 #   moment_coeff = 8.0  -> simply-supported (pin-pin) span, CONSERVATIVE midspan M = w s^2/8.
 #   moment_coeff = 12.0 -> fixed-fixed span, M = w s^2/12 at the supports (less conservative).
 lift_span_model:

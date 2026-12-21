@@ -544,3 +544,120 @@ def test_enforced_factor_rejects_other_values(case, settings, snapshot, run, con
     settings.update(load_condition=condition, design_case_factor=factor)
     with pytest.raises(ValueError, match="screening basis"):
         build_documents(snapshot, case, settings, run)
+
+
+def _static(settings, snapshot):
+    settings.update(analysis_type="static", load_condition="functional", design_case_factor=1)
+    settings.pop("sea_state")
+    snapshot.update(touchdown_arc_length=[20], earlier_contacts=[[10]])
+
+
+@pytest.mark.parametrize("mutation, message", [
+    (lambda d: d["effective_tension_kN"].__setitem__(0, True), "expected a number"),
+    (lambda d: d["software"].__setitem__("version", " "), "nonempty text"),
+    (lambda d: d.__setitem__("arc_length_m", []), "nonempty array"),
+    (lambda d: d.__setitem__("note", [float("inf")]), "nonfinite JSON number"),
+    (lambda d: d["run"].__setitem__("result_file", "folder/synthetic.sim"), "basename"),
+    (lambda d: d["utilisation_method"].__setitem__("allowable_MPa", 0), "must be positive"),
+    (lambda d: d["max_utilisation"].__setitem__("arc_length_m", 0), "inconsistent station"),
+    (lambda d: d["touchdown"].__setitem__("utilisation", 0.1), "touchdown: inconsistent"),
+    (lambda d: d["touchdown"].__setitem__("stress_range_MPa", None), "missing dynamic value"),
+    (lambda d: d["top_angle_deg"].update(dynamic_min=15, dynamic_max=5), "inverted dynamic range"),
+    (lambda d: d.__setitem__("envelopes", []), "invalid document structure"),
+])
+def test_strength_rules_name_the_defect(case, settings, snapshot, run, mutation, message):
+    strength, _ = build_documents(snapshot, case, settings, run)
+    mutation(strength)
+    with pytest.raises(ValueError, match=message):
+        validate_document(strength, "strength")
+
+
+@pytest.mark.parametrize("mutation, message", [
+    (lambda d: d["envelopes"]["effective_tension_kN"].__setitem__("min", [1, 1, 1, 1]),
+     "static envelope"),
+    (lambda d: d["hang_off_tension_kN"].__setitem__("dynamic_max", 3), "static result"),
+])
+def test_static_documents_carry_no_dynamic_values(case, settings, snapshot, run, mutation, message):
+    _static(settings, snapshot)
+    strength, _ = build_documents(snapshot, case, settings, run)
+    mutation(strength)
+    with pytest.raises(ValueError, match=message):
+        validate_document(strength, "strength")
+
+
+@pytest.mark.parametrize("mutation, message", [
+    (lambda d: d["sea_state"].__setitem__("Tp_s", 0), "Tp_s"),
+    (lambda d: d["sn_curve"].__setitem__("m", 0), "slope"),
+    (lambda d: d["sn_curve"].__setitem__("log_a", -400), "S-N intercept"),
+    (lambda d: d["sn_curve"].__setitem__("thickness_correction", 0), "thickness correction"),
+    (lambda d: d["hot_spots"][0].__setitem__("name", "sag"), "unexpected name"),
+    (lambda d: d["hot_spots"][0].__setitem__("range_histogram", {}), "expected array"),
+    (lambda d: d.__setitem__("hot_spots", [h for h in d["hot_spots"] if h["name"] == "touchdown"]),
+     "both regions"),
+])
+def test_fatigue_rules_name_the_defect(case, settings, snapshot, run, mutation, message):
+    _, fatigue = build_documents(snapshot, case, settings, run)
+    mutation(fatigue)
+    with pytest.raises(ValueError, match=message):
+        validate_document(fatigue, "fatigue")
+
+
+def test_zero_damage_rejects_a_recorded_life(case, settings, snapshot, run):
+    for history in snapshot["stress_histories"]:
+        history["stress"] = [7, 7, 7]
+    _, fatigue = build_documents(snapshot, case, settings, run)
+    fatigue["life_years"] = 1e9
+    with pytest.raises(ValueError, match="zero damage requires null"):
+        validate_document(fatigue, "fatigue")
+
+
+def test_unknown_kind_and_non_object_json_are_rejected(tmp_path, case, settings, snapshot, run):
+    strength, _ = build_documents(snapshot, case, settings, run)
+    with pytest.raises(ValueError, match="unknown document kind"):
+        validate_document(strength, "motion")
+    path = tmp_path / "array.json"
+    path.write_text("[1, 2]")
+    with pytest.raises(ValueError, match="expected a JSON object"):
+        read_document(path)
+
+
+@pytest.mark.parametrize("edit, message", [
+    (lambda c, o, s: c.update(wall_thickness_mm="15.0"), "nominal or checked section"),
+    (lambda c, o, s: c.update(fatigue_seas="F04;F05"), "absent from the frozen case row"),
+    (lambda c, o, s: c.update(fatigue_stationary_seconds="7200"), "shorter than frozen"),
+    (lambda c, o, s: o.update(scf=0), "scf: must be positive"),
+    (lambda c, o, s: o.update(fibres_deg=[0, 360]), "unique angles"),
+    (lambda c, o, s: o["sea_state"].update(occurrence=1.5), "annual fraction"),
+    (lambda c, o, s: o.update(analysis_type="modal"), "static or dynamic"),
+    (lambda c, o, s: o.update(analysis_type="static"), "requires dynamic histories"),
+    (lambda c, o, s: o.update(design_case_factor=1.0), "versioned screening basis"),
+    (lambda c, o, s: o.pop("fibres_deg"), "incomplete or invalid"),
+    (lambda c, o, s: s["profiles"]["bending_moment"]["min"].__setitem__(1, 9000), "inverted"),
+    (lambda c, o, s: s["profiles"]["von_mises_stress"]["min"].__setitem__(0, -1), "negative"),
+    (lambda c, o, s: s["times_s"].__setitem__(1, 150), "time samples must increase"),
+    (lambda c, o, s: s.update(touchdown_arc_length=[20, 20, 25]), "extracted material station"),
+    (lambda c, o, s: s["stress_histories"].append(s["stress_histories"][0]), "duplicate material"),
+])
+def test_exporter_rules_name_the_defect(case, settings, snapshot, run, edit, message):
+    edit(case, settings, snapshot)
+    with pytest.raises(ValueError, match=message):
+        build_documents(snapshot, case, settings, run)
+
+
+def test_export_refuses_unsafe_names_and_partial_output(tmp_path, case, settings, snapshot):
+    sim, inp, out = tmp_path / "synthetic.sim", tmp_path / "synthetic.dat", tmp_path / "results"
+    sim.write_bytes(b"synthetic")
+    inp.write_bytes(b"synthetic input")
+
+    class FakeAdapter:
+        def read(self, *args):
+            raise AssertionError("nothing may be read before these checks")
+
+    unsafe = {**settings, "sea_state": {**settings["sea_state"], "id": "../F03"}}
+    with pytest.raises(ValueError, match="invalid sea state identifier"):
+        export_results(sim, inp, case, unsafe, out, FakeAdapter())
+    out.mkdir()
+    (out / "strength.json").write_text("{}")
+    with pytest.raises(FileExistsError, match="partial output"):
+        export_results(sim, inp, case, settings, out, FakeAdapter())
+    assert not (out / "fatigue-F03.json").exists()

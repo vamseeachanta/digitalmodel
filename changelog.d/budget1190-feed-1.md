@@ -1,0 +1,1 @@
+- The pull request gate reports individual tests over their time budget and leaves them to the nightly full run.

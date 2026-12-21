@@ -120,7 +120,7 @@
 <table>
   <thead><tr><th>Component (exists)</th><th>Role</th><th>Status</th></tr></thead>
   <tbody>
-    <tr><td><code>parametric_spec_generator.estimate_mass / estimate_cog / estimate_radii_of_gyration</code></td><td>Engineering estimators with <code>X_override or estimate_X(...)</code> pattern</td><td class="part">Exists, but tied to <code>HullProfile</code>; silent; no ledger</td></tr>
+    <tr><td><code>parametric_spec_generator.estimate_mass / estimate_cog / estimate_radii_of_gyration</code></td><td>Engineering estimators with <code>X_override or estimate_X(...)</code> pattern</td><td class="part">Exists, but tied to <code>HullProfile</code>; opt-in, estimates tagged uncited (#4645); no ledger</td></tr>
     <tr><td><code>hull_library</code> (catalog, profile_schema), <code>rao_database.py</code></td><td>Maintained reference data to look up assumptions</td><td class="part">Exist; not consulted by a resolver</td></tr>
     <tr><td>Interactive Q&amp;A / detect-missing layer</td><td>Ask user for outcome-critical gaps before assuming</td><td class="miss">Missing</td></tr>
     <tr><td><strong>AssumptionLedger</strong></td><td>Record value + source + basis per field; surface in report</td><td class="miss">Missing — the key new component</td></tr>

@@ -155,8 +155,14 @@ class LineType:
             self.cfg["cfg"].__contains__("Material")
             and self.cfg["cfg"]["Material"] == "steel"
         ):
+            # Equivalent diameter of the steel volume: 0.13/1025 is about
+            # 1/7885 m^3/kg (1025/7850 = 0.1306), so the expression needs the
+            # mass in kg/m. OrcaFlex MassPerUnitLength is in te/m; it was used
+            # directly and the diameter came out sqrt(1000) = 31.6 times too
+            # small (#5432). The constant 0.13 itself has no stated source.
+            mass_kg_per_m = self.cfg["cfg"]["MassPerUnitLength"] * 1000
             HydrodynamicOD = (
-                ((self.cfg["cfg"]["MassPerUnitLength"] * 0.13) * 4 / math.pi / 1025)
+                ((mass_kg_per_m * 0.13) * 4 / math.pi / 1025)
                 ** 0.5
                 + 2 * MarineGrowthThickness
             ).__round__(3)
@@ -236,6 +242,13 @@ class LineType:
                     property_group[key_item] = cfg[key_item]
                 else:
                     calculate_function = getattr(
-                        self, calculate_function_prefix + key_item
+                        self, calculate_function_prefix + key_item, None
                     )
+                    # "Calculated" EA or EI reached a get_structure_* method
+                    # that does not exist and raised AttributeError (#5432).
+                    if calculate_function is None:
+                        raise ValueError(
+                            f"{key_item}: 'Calculated' is not available for this "
+                            "property; give its value"
+                        )
                     property_group[key_item] = calculate_function(cfg)

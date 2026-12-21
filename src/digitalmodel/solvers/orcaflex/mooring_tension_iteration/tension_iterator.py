@@ -13,7 +13,7 @@ from loguru import logger
 from pathlib import Path
 import time
 
-from .config import IterationConfig
+from .config import IterationConfig, VALID_METHODS
 from .orcaflex_interface import OrcaFlexModelInterface
 from .tension_analyzer import TensionAnalyzer
 from .line_manager import LinePropertyManager
@@ -73,6 +73,9 @@ class MooringTensionIterator:
         # Set up configuration
         self.line_manager.set_line_properties(config.lines)
         self.tension_analyzer.set_target_tensions(config.get_target_tensions_dict())
+        self.tension_analyzer.set_tolerance(
+            config.convergence.tolerance, config.convergence.min_tolerance
+        )
         
         # Iteration state
         self.iteration_count = 0
@@ -127,8 +130,13 @@ class MooringTensionIterator:
             result = self._iterate_scipy()
         elif self.config.method == "newton_raphson":
             result = self._iterate_newton_raphson()
+        elif self.config.method == "ea_based":
+            result = self._iterate_ea_based()
         else:
-            result = self._iterate_ea_based()  # Fallback to EA-based method
+            raise ValueError(
+                f"Unknown iteration method {self.config.method!r}; "
+                f"expected one of {sorted(VALID_METHODS)}"
+            )
         
         # Add execution time
         result.execution_time = time.time() - self.start_time
@@ -490,6 +498,11 @@ class MooringTensionIterator:
             
             # Restore original lengths
             self.line_manager.adjust_line_lengths(baseline_lengths)
+
+        # #4952: the last perturbed solve overwrote current_tensions. The
+        # lengths are back at baseline, so the baseline tensions apply to the
+        # residuals computed after this call.
+        self.tension_analyzer.current_tensions = baseline_tensions
         
         # Cache result
         self._jacobian_cache = jacobian

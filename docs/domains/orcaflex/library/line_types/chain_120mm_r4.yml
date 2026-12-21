@@ -1,5 +1,6 @@
 # Chain 120mm R4 Studless - Library Component
 # Category: line_types
+# MassPerUnitLength: not confirmed (#5434). No source for 0.180 te/m is held in this repository; 0.0199 d^2 studless gives 0.287 te/m.
 # NOTE: No section header - properties only for IncludeFile
 # Typical application: VLCC/ULCC mooring, permanent installations
 OD: 0.120

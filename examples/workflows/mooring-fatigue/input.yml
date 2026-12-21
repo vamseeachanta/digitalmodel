@@ -2,14 +2,14 @@ basename: mooring_fatigue
 
 mooring_fatigue:
   design_life_years: 25.0
-  dff: 3.0
-  sn_curve:
-    curve: D
-    environment: seawater_cp
+  # DNVGL-OS-E301 (July 2018) Ch.2 Sec.2 [6.4.2]: 5 for a line not regularly
+  # inspected ashore when the adjacent line has at most 0.8 of its damage.
+  dff: 5.0
   output_dir: results
   lines:
     - id: chain-01
       material: CHAIN
+      sn_curve: {curve: "DNVGL-OS-E301:studless_chain"}
       area_mm2: 8000.0
       tension_range_bins:
         - tension_range_kN: 220.0
@@ -20,6 +20,7 @@ mooring_fatigue:
           n_cycles: 10000
     - id: wire-01
       material: STEEL-WIRE
+      sn_curve: {curve: "DNVGL-OS-E301:stranded_rope"}
       area_mm2: 5200.0
       tension_range_bins:
         - tension_range_kN: 180.0

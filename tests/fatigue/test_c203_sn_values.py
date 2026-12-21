@@ -249,21 +249,31 @@ def test_sn_curves_free_corrosion_single_slope_m3(cls):
 def test_sn_curves_seawater_cp_knee_at_1e6(cls):
     m1, _, log_a1_cp, log_a2, _, _ = TABLE_2_1_2_2[cls]
     wc = sn_curves.get_sn_curve(cls, "seawater_cp")
-    assert wc.ND == 1e6
-    assert wc.SD == pytest.approx(10 ** ((log_a1_cp - 6.0) / m1), rel=1e-9)
+    sd = 10 ** ((log_a1_cp - 6.0) / m1)
+    assert wc.SD == pytest.approx(sd, rel=1e-9)
     assert wc.k_2 == 5.0
-    # below the knee the curve follows the tabulated m2 segment
+    # The knee stays at 1e6 cycles unless the rounded log a2 lies below the
+    # value rebuilt from the knee; then ND drops to the m2 segment at SD (#5433).
+    assert wc.ND == pytest.approx(min(1e6, 10 ** (log_a2 - 5.0 * math.log10(sd))), rel=1e-9)
+    assert 0.998 < wc.ND / 1e6 <= 1.0
+    # below the knee the curve follows the tabulated m2 segment, or lies under it
     s = 0.8 * wc.SD
-    assert float(wc.cycles(s)) == pytest.approx(10**log_a2 * s**-5.0, rel=2e-3)
+    tabulated = 10**log_a2 * s**-5.0
+    assert float(wc.cycles(s)) <= tabulated * (1.0 + 1e-12)
+    assert float(wc.cycles(s)) == pytest.approx(tabulated, rel=1e-3)
 
 
 def test_sn_curves_d_cp_hand_calc():
-    """D (CP) at 60 MPa. pyLife anchors the m2 segment at the knee stress from
-    log a1 (SD = 83.432 MPa at ND = 1e6): N = 1e6 * (60 / 83.432)^-5 = 5.199e6,
-    within 0.2 % of the tabulated m2 segment (5.191e6; table rounding)."""
+    """D (CP) at 60 MPa, below the knee (SD = 83.432 MPa).
+
+    Table 2-2: N = 10^(15.606 - 5 log10(60)) = 5.191e6. Anchoring the m2
+    segment at (SD, 1e6) gave 1e6 * (60 / 83.432)^-5 = 5.199e6, 0.1536 % longer
+    (unsafe side); the knee cycles are now lowered to 0.998466e6 so the curve
+    follows the tabulated segment (#5433)."""
     wc = sn_curves.get_sn_curve("D", "seawater_cp")
-    assert float(wc.cycles(60.0)) == pytest.approx(5.199e6, rel=1e-3)
-    assert float(wc.cycles(60.0)) == pytest.approx(5.191e6, rel=2e-3)
+    assert float(wc.cycles(60.0)) == pytest.approx(10 ** (15.606 - 5.0 * math.log10(60.0)), rel=1e-9)
+    assert float(wc.cycles(60.0)) == pytest.approx(5.1909e6, rel=1e-4)
+    assert wc.ND == pytest.approx(0.998466e6, rel=1e-6)
 
 
 def test_sn_curves_w2_log_a2():
@@ -284,15 +294,17 @@ def test_notes_state_2011_verification_through_c203_editions():
         assert "not verified" not in r.note
 
 
-def test_edition_label_unchanged():
-    """The label question is out of scope for #2165: values are verified against
-    2011 and the records keep the implemented-edition label."""
+def test_edition_label_names_the_verified_edition():
+    """#1588: values are verified against 2011 (#2165), so the records name 2011
+    and say that the 2021 edition was not checked."""
     records = [r for r in get_catalog().curves if r.standard == "DNV-RP-C203"]
-    assert {r.standard_edition for r in records} == {ce.DNV_RP_C203_IMPLEMENTED_EDITION}
+    assert {r.standard_edition for r in records} == {ce.DNV_RP_C203_VERIFIED_EDITION}
+    assert all("the 2021 edition was not checked" in r.note for r in records)
 
 
 def test_catalog_count_unchanged():
-    assert get_catalog().total_count == 221
+    # 222 since API RP 2A WJ was added (#4265).
+    assert get_catalog().total_count == 222
 
 
 def _non_dnv_bilinear():
@@ -304,9 +316,10 @@ def _non_dnv_bilinear():
 
 
 def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
-    """70 non-DNV bilinear records (BS 7608 10, IIW 14, Eurocode 3 14,
-    NORSOK N-004 14, EN 13445 8, ISO 19902 16), every one with a stated
-    endurance limit, so the switch test below covers each standard."""
+    """71 non-DNV bilinear records (BS 7608 10, IIW 14, Eurocode 3 14,
+    NORSOK N-004 14, EN 13445 8, ISO 19902 16, API RP 2A 1), every one with a
+    stated endurance limit except API WJ, which states none and switches at
+    its 1e7-cycle knee (#4265), so the switch test below covers each standard."""
     recs = _non_dnv_bilinear()
     counts = {}
     for r in recs:
@@ -318,14 +331,22 @@ def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
         "NORSOK N-004": 14,
         "EN 13445": 8,
         "ISO 19902": 16,
+        "API RP 2A": 1,
     }
-    assert all(r.endurance_limit is not None for r in recs)
+    assert all(
+        r.endurance_limit is not None for r in recs if r.curve_id != "API-RP-2A:WJ:air"
+    )
 
 
 @pytest.mark.parametrize("r", _non_dnv_bilinear(), ids=lambda r: r.curve_id)
 def test_non_dnv_bilinear_switch(r):
     """Check both APIs immediately below, at and above the governing switch."""
-    knee_cycles = {"BS7608:W1:air": 5e7, "BS7608:S1:air": 1e8}
+    # BS 7608:2014 clause 16.4: Nov = 5e7 for B to W1, 1e8 for S1 (#5230).
+    knee_cycles = {
+        **{f"BS7608:{c}:air": 5e7 for c in ("B", "C", "D", "E", "F", "F2", "G", "G2", "W1")},
+        "BS7608:S1:air": 1e8,
+        "API-RP-2A:WJ:air": 1e7,
+    }
     switch = r.endurance_limit
     if r.curve_id in knee_cycles:
         switch = 10 ** ((r.log_a1 - math.log10(knee_cycles[r.curve_id])) / r.m1)

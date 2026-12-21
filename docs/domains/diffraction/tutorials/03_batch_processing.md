@@ -467,10 +467,8 @@ summarize_validation(Path("./output"))
 
 ## Next Steps
 
-- **Tutorial 04**: [Comparing AQWA vs OrcaWave](04_comparison_example.md)
 - **CLI Guide**: [Complete CLI Documentation](../CLI_GUIDE.md)
 
 ---
 
 **Previous**: [AQWA Conversion Example](02_aqwa_conversion_example.md)
-**Next**: [Comparison Example](04_comparison_example.md)

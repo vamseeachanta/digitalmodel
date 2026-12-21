@@ -111,6 +111,11 @@ def test_issue_documentation_census_is_complete():
     assert len(ISSUE_DOCUMENTATION) == len(set(ISSUE_DOCUMENTATION)) == 10
 
 
+@pytest.mark.parametrize("relative", ISSUE_DOCUMENTATION)
+def test_issue_documentation_has_no_internal_host(relative):
+    assert_no_internal_host(require_listed_file(ROOT / relative), DOCUMENTATION_HOSTS)
+
+
 def test_listed_file_rejects_a_directory(tmp_path):
     path = tmp_path / ISSUE_DOCUMENTATION[0]
     path.mkdir(parents=True)

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 import yaml
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -62,6 +62,8 @@ class HullStation(BaseModel):
     - **y** is the half-breadth (distance from centreline) at that z.
     """
 
+    model_config = ConfigDict(allow_inf_nan=False)
+
     x_position: float = Field(
         ...,
         description="Longitudinal position in meters (from aft perpendicular)",
@@ -103,7 +105,10 @@ class HullProfile(BaseModel):
 
     Captures the hull geometry as a set of cross-sectional stations, together
     with principal dimensions and optional hydrostatic properties.
+    Every number must be finite (HL-12).
     """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     name: str = Field(..., description="Hull profile identifier")
     hull_type: HullType = Field(..., description="Hull form classification")
@@ -151,6 +156,7 @@ class HullProfile(BaseModel):
     )
     displacement: Optional[float] = Field(
         None,
+        gt=0,
         description="Displacement in tonnes",
     )
 
@@ -184,7 +190,25 @@ class HullProfile(BaseModel):
         - Station x_positions are within [0, length_bp] (1% tolerance)
         - Station half-breadths do not exceed beam/2 (5% tolerance)
         - Station z values do not exceed depth (5% tolerance)
+        - The design draft does not exceed the depth
+        - Every station has offsets up to the design draft (HL-22)
         """
+        if self.draft > self.depth * (1.0 + 1e-9):
+            raise ValueError(
+                f"draft {self.draft} exceeds the moulded depth {self.depth}"
+            )
+        # The mesh and surface builders hold the top half-breadth constant above
+        # the last offset, so a short station gives an invented hull side.
+        short = [
+            station.x_position
+            for station in self.stations
+            if max(z for z, _ in station.waterline_offsets) < self.draft * (1.0 - 1e-9)
+        ]
+        if short:
+            raise ValueError(
+                f"draft {self.draft} is above the highest offset of the station(s) "
+                f"at x={short}; offsets must reach the design draft"
+            )
         length_tol = 0.01 * self.length_bp
         half_beam = self.beam / 2.0
         beam_tol = 0.05 * half_beam

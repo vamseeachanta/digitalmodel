@@ -5,6 +5,7 @@ Status Reporting System
 Real-time status reporting in terminal/bash window with progress tracking.
 """
 
+import ctypes
 import os
 import sys
 import time
@@ -15,6 +16,22 @@ from typing import List, Dict, Optional, Union
 from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
+
+
+def _set_terminal_title(title: str) -> None:
+    """Set the console title without passing *title* through a shell.
+
+    The title contains model file names, which may hold shell characters.
+    """
+    title = "".join(ch for ch in title if ch.isprintable())
+    try:
+        if sys.platform == "win32":
+            ctypes.windll.kernel32.SetConsoleTitleW(title)
+        else:
+            sys.stdout.write(f"\033]0;{title}\007")
+            sys.stdout.flush()
+    except Exception:
+        logger.debug("Terminal does not support title updates", exc_info=True)
 
 
 class StatusReporter:
@@ -42,6 +59,7 @@ class StatusReporter:
         self.failed = 0
         self.current_model = ""
         self.failed_list = []
+        self.excluded_models = []  # found but not run, each with the reason
         self.sim_files_created = []
         self.start_time = None
         self.enable_colors = enable_colors and self._supports_colors()
@@ -102,18 +120,7 @@ class StatusReporter:
         else:
             status_str = f"OrcaFlex: Initializing..."
         
-        # Update terminal title based on platform
-        try:
-            if sys.platform == "win32":
-                # Windows command prompt/PowerShell
-                os.system(f"title {status_str}")
-            else:
-                # Unix/Linux/Mac terminals
-                sys.stdout.write(f"\033]0;{status_str}\007")
-                sys.stdout.flush()
-        except:
-            # Silently ignore if terminal doesn't support title updates
-            pass
+        _set_terminal_title(status_str)
     
     def display_progress(self, force: bool = False):
         """
@@ -274,6 +281,13 @@ class StatusReporter:
             if len(self.failed_list) > 5:
                 print(f"  ... and {len(self.failed_list) - 5} more failures")
         
+        if self.excluded_models:
+            print(f"\n{self.BOLD}Not Run: {len(self.excluded_models)} file(s) found and excluded{self.RESET}")
+            for entry in self.excluded_models[:5]:
+                print(f"  {Path(entry['model']).name}: {entry['reason']}")
+            if len(self.excluded_models) > 5:
+                print(f"  ... and {len(self.excluded_models) - 5} more")
+        
         print("=" * 80)
     
     def generate_report(self) -> Dict:
@@ -306,6 +320,7 @@ class StatusReporter:
                 "files": self.sim_files_created
             },
             "failed_models": self.failed_list,
+            "excluded_models": self.excluded_models,
         }
         
         return report
@@ -348,6 +363,7 @@ class StatusReporter:
         self.failed = 0
         self.current_model = ""
         self.failed_list = []
+        self.excluded_models = []  # found but not run, each with the reason
         self.sim_files_created = []
         self.start_time = None
         self.model_times = []
@@ -364,11 +380,4 @@ class StatusReporter:
         else:
             final_status = "OrcaFlex: No models processed"
         
-        try:
-            if sys.platform == "win32":
-                os.system(f"title {final_status}")
-            else:
-                sys.stdout.write(f"\033]0;{final_status}\007")
-                sys.stdout.flush()
-        except:
-            pass
+        _set_terminal_title(final_status)

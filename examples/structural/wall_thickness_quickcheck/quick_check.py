@@ -263,13 +263,20 @@ def select_standard_wall(
     raise RuntimeError("No passing standard wall found")
 
 
+# DNV propagation buckling, Sec. 5 D501, Eqs. 5.15 and 5.16 (DNV-OS-F101, 2013),
+# as in the engine: f_y = alpha_U * SMYS with alpha_U = 0.96 (Table 5-4),
+# gamma_SC = 1.14 (Table 5-3, medium class, row "Other") and gamma_m = 1.15.
+DNV_ALPHA_U = 0.96
+DNV_PROPAGATION_RESISTANCE = 1.14 * 1.15
+
+
 def design_propagation_pressure_dnv(wall_mm: float) -> float:
     d = CASE["geometry"]["outer_diameter"]
     ca = CASE["geometry"]["corrosion_allowance"]
     t2 = wall_mm / 1000.0 - ca
     smys = CASE["material"]["smys"]
-    p_pr = 35.0 * smys * (t2 / d) ** 2.5
-    return p_pr / (1.138 * 1.15)
+    p_pr = 35.0 * DNV_ALPHA_U * smys * (t2 / d) ** 2.5
+    return p_pr / DNV_PROPAGATION_RESISTANCE
 
 
 def design_propagation_pressure_api(wall_mm: float) -> float:
@@ -290,7 +297,9 @@ def buckle_arrestor_sizing(payload: dict[str, Any]) -> dict[str, Any]:
     # propagation-pressure relations, p_pr = C*SMYS*(t/D)^n. For this screening
     # integral arrestor, treat crossover as achieved when the thickened section's
     # design propagation pressure is at least the external design pressure.
-    dnv_wall_m = d * ((pe * 1.138 * 1.15) / (35.0 * smys)) ** (1.0 / 2.5) + ca
+    dnv_wall_m = (
+        d * (pe * DNV_PROPAGATION_RESISTANCE / (35.0 * DNV_ALPHA_U * smys)) ** (1.0 / 2.5) + ca
+    )
     api_wall_m = d * (pe / (0.80 * 24.0 * smys)) ** (1.0 / 2.4)
     arrestor_wall_mm = math.ceil(max(dnv_wall_m, api_wall_m) * 1000.0 * 10.0) / 10.0
     crossover_mpa = min(

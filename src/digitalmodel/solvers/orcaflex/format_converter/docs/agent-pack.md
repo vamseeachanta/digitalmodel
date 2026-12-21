@@ -13,6 +13,8 @@
 
 The code revision is the evidence pin for repository citations, including the implementation map in section 9.
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The package exposes six directed conversions between specification YAML, modular YAML and single model YAML, plus format detection and CLI dispatch. [src/digitalmodel/solvers/orcaflex/format_converter/__init__.py:L1-L29] [src/digitalmodel/solvers/orcaflex/format_converter/cli.py:L184-L243]
@@ -87,7 +89,7 @@ No engineering formula or licensed-standard criterion is used in the conversion 
 
 | Definition / algorithm | Implemented rule and boundary | Evidence |
 | --- | --- | --- |
-| `detect_format` | Directory structure first; YAML list with any includefile means modular; metadata plus pipeline or environment means spec; recognized section keys mean single | [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L30-L91] |
+| `detect_format` | Directory structure first; YAML list with any includefile means modular; metadata plus pipeline or environment means spec; recognized section keys mean single; on main the file is read through `load_yaml_document` (UTF-8 with optional BOM, cp1252 fallback with a logged warning) rather than a bare `yaml.safe_load` [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L64-L64] [src/digitalmodel/solvers/orcaflex/yaml_utils.py:L20-L33] (main 205ab782a) | [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L30-L91] |
 | `SingleToModularConverter.convert`, `_group_by_filename` | Group sections using canonical and extra mappings; unknown sections go to 99_unmapped.yml; sorted filenames determine includes | [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L114-L139] [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L191-L215] |
 | `SingleToModularConverter._extract_input_parameters` | Copy configured keys, omit None / tilde; only the first WaveTrains entry feeds parameter comments and parameters.yml | [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L159-L189] [src/digitalmodel/solvers/orcaflex/format_converter/section_mapping.py:L44-L61] |
 | `SingleToModularConverter._write_include_file`, `_write_master_file`, `_write_parameters_file` | Serialize grouped data, source headers and include directives; include and parameter comments contain the current time | [src/digitalmodel/solvers/orcaflex/format_converter/single_to_modular.py:L217-L277] |
@@ -258,9 +260,9 @@ Escalate disputed implementation classifications, tolerances or interpretation t
 
 | Dependency / consumer | Boundary | Evidence |
 | --- | --- | --- |
-| PyYAML | Detect and load mappings, serialize extracted specs | [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L65-L86] [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py:L176-L181] [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_spec.py:L194-L208] |
+| PyYAML | Detect and load mappings (detection now goes through the parent `load_yaml_document` wrapper, which still calls `yaml.safe_load` [src/digitalmodel/solvers/orcaflex/yaml_utils.py:L20-L33] (main 205ab782a)), serialize extracted specs (written as UTF-8 on main [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_spec.py:L208-L208] (main 205ab782a)) | [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L65-L86] [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py:L176-L181] [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_spec.py:L194-L208] |
 | Parent YAML utilities | Native null / Boolean spellings and master headers; fragment loading uses a different loader | [src/digitalmodel/solvers/orcaflex/yaml_utils.py:L17-L59] [src/digitalmodel/solvers/orcaflex/yaml_utils.py:L88-L115] [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py:L167-L181] |
-| Modular generator and ProjectInputSpec | Forward spec validation / writing delegated upstream; upstream subpackage has a separate pack | [src/digitalmodel/solvers/orcaflex/format_converter/spec_to_modular.py:L42-L55] [src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py:L163-L178] [docs/registry/module-routing.yaml:L317-L319] |
+| Modular generator and ProjectInputSpec | Forward spec validation / writing delegated upstream; on main `ModularModelGenerator.generate` builds in staging and raises on validation errors unless `allow_validation_errors=True`, which the converter does not pass, so such errors surface as a failed `ConversionReport` [src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py:L237-L249] [src/digitalmodel/solvers/orcaflex/format_converter/spec_to_modular.py:L42-L55] (main 205ab782a); upstream subpackage has a separate pack | [src/digitalmodel/solvers/orcaflex/format_converter/spec_to_modular.py:L42-L55] [src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py:L163-L178] [docs/registry/module-routing.yaml:L317-L319] |
 | CLI and legacy script wrapper | Main entry dispatches conversions; legacy wrapper delegates and returns only target_path | [src/digitalmodel/solvers/orcaflex/format_converter/__main__.py:L1-L7] [src/digitalmodel/solvers/orcaflex/format_converter/cli.py:L248-L257] [scripts/conversion/yaml_to_include.py:L27-L43] |
 | OrcaFlex | Target text format; native load / statics proof remains separate, with no native execution in this pack | [docs/plans/2026-05-05-issue-280-orcaflex-format-converter-license-validation.md:L15-L49] |
 
@@ -790,7 +792,7 @@ The repository-wide search included scripts and source, using `rg -l 'class .*Co
 | --- | --- | --- |
 | Legacy conversion script | Wrapper around the listed SingleToModularConverter; not another algorithm | [scripts/conversion/yaml_to_include.py:L27-L43] |
 | Physical validator merge | Own include loading and deep merge, including list concatenation; outside this package | [src/digitalmodel/solvers/orcaflex/modular_input_validation/level_3_physical.py:L192-L265] |
-| Validation utility merge | Own dictionary recursion and override behavior; outside this package | [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L201-L220] |
+| Validation utility merge | Own dictionary recursion and override behavior; outside this package | [src/digitalmodel/solvers/orcaflex/modular_input_validation/utils.py:L210-L229] |
 | MonolithicExtractor | Own native-YAML-to-spec algorithm, with generic model output and multidocument loading; outside this package | [src/digitalmodel/solvers/orcaflex/modular_generator/extractor.py:L109-L165] |
 
 Map follow-up: reconcile writer/detector/helper classifications and cross-package merge/extraction variants, issue pending (3). No additional unmapped method family is asserted from keyword similarity alone; the package's own section-3 methods are explicitly named above. A further repository search finding is a map follow-up, not an extra in-package miss.

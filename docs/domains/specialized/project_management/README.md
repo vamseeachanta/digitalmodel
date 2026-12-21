@@ -1,17 +1,5 @@
 # project_management
 
-> Part of `digitalmodel.specialized`
+> `digitalmodel.specialized.project_management`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.specialized.project_management import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/specialized/project_management](../../../../src/digitalmodel/specialized/project_management/)

@@ -43,8 +43,7 @@ FULL_MATRIX_PATHS = {
     "conftest.py",
     "pytest.ini",
     PYPROJECT_PATH,
-    # Every shard installs from the lockfile. The full sweep no longer runs on a
-    # merge, so a dependency update selects the full matrix here.
+    # Every shard installs from the lockfile, including on scoped develop pushes.
     "uv.lock",
     # The engine dispatches every analysis. The shard closure requires the full
     # matrix for it, whatever a read trace reports (tests/scripts/test_closure_selection.py).
@@ -66,6 +65,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/bha_standards/", ("subsea",)),
     ("scripts/bha_database/", ("subsea",)),
     ("data/riser_capability/", ("subsea",)),
+    ("data/riser_fleet_study/", ("subsea",)),
     ("scripts/riser_capability/", ("subsea",)),
     # Inputs read by the inventory generator and its checks: the database files
     # named in riser_types.yml (directories where they are dedicated, exact files
@@ -114,11 +114,13 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "src/digitalmodel/infrastructure/base_solvers/hydrodynamics/cathodic_protection.py",
         ("cathodic-protection",),
     ),
-    ("src/digitalmodel/orcaflex/", ("orcaflex",)),
+    # The OrcaFlex package is also exercised by the solver shard (#703).
+    ("src/digitalmodel/orcaflex/", ("orcaflex", "orcaflex-solver")),
     ("src/digitalmodel/orcaflex/installation_analysis.py",
-     ("orcaflex", "marine-ops-other", "workflows")),
+     ("orcaflex", "orcaflex-solver", "marine-ops-other", "workflows")),
     ("src/digitalmodel/visualization/agent_dashboard.py", ("workflows",)),
     ("src/digitalmodel/workflows/", ("workflows",)),
+    ("src/digitalmodel/workflows/agents/orcaflex/", ("workflows", "orcaflex")),
     # The capabilities census SSOT and its builder live outside src/ and tests/,
     # so without these two entries an edit to the census would trigger no shard
     # at all -- the gap that let #1637 sit red for 15 days.
@@ -132,12 +134,6 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ),
     ("tests/orcaflex/test_mooring_design_citations.py", ("citations",)),
     ("tests/specialized/cathodic_protection/", ("cathodic-protection",)),
-)
-PACKAGE_DATA_DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("process_piping/", ("asset-integrity",)),
-    ("orcaflex/", ("orcaflex",)),
-    ("subsea/", ("subsea",)),
-    ("naval_architecture/", ("naval-architecture",)),
 )
 NO_DOMAIN_PATHS = (
     # Issue #1992, option 2: example demonstrations are explicitly non-gating.
@@ -415,14 +411,72 @@ def src_route_names(path: str, routes: SrcRoutes, known: set[str]) -> set[str] |
     return None
 
 
-def package_data_domains_for_item(item: str) -> set[str]:
-    """Find owners of a package-data entry."""
-    names: set[str] = set()
+def package_data_source_path(item: str) -> str | None:
+    """Translate a package-data entry into the source path it ships from.
+
+    A glob keeps its literal leading folders and becomes a folder path
+    (``orcaflex/data/*.yml`` -> ``src/digitalmodel/orcaflex/data/``); a literal
+    entry becomes a file path. ``None`` means the entry cannot be placed: it is
+    empty, absolute, escapes the package, uses a backslash or has no literal
+    folder, so the caller keeps the full matrix.
+    """
     normalized = item[2:] if item.startswith("./") else item
-    for package_path, domain_names in PACKAGE_DATA_DOMAIN_PATHS:
-        if normalized.startswith(package_path):
-            names.update(domain_names)
-    return names
+    if not normalized or "\\" in normalized or normalized.startswith("/"):
+        return None
+    normalized = posixpath.normpath(normalized)
+    if normalized in (".", "..") or normalized.startswith("../"):
+        return None
+    parts = normalized.split("/")
+    literal: list[str] = []
+    for part in parts:
+        if any(char in part for char in "*?["):
+            break
+        literal.append(part)
+    if not literal:
+        return None
+    prefix = FULL_MATRIX_PREFIXES[0]
+    if len(literal) == len(parts):
+        return prefix + normalized
+    return prefix + "/".join(literal) + "/"
+
+
+def package_data_item_names(
+    item: str, src_routes: SrcRoutes | None, known: set[str] | frozenset[str]
+) -> set[str] | None:
+    """Resolve a package-data entry like a changed source path, or return ``None``.
+
+    Hand-written rows that contain the translated path decide first, as for a
+    source file. Rows below a translated folder are unioned with whatever
+    decides the folder itself, because the glob may match files under them.
+    Without a containing row, the measured route of the folder and of every
+    measured unit below it are unioned; any unrouted or unknown unit keeps the
+    full matrix.
+    """
+    path = package_data_source_path(item)
+    if path is None:
+        return None
+    is_folder = path.endswith("/")
+    below: set[str] = set()
+    if is_folder:
+        for root, names in DOMAIN_PATHS:
+            if root != path and root.startswith(path):
+                below.update(names)
+    containing = mapped_domain_names(path)
+    if containing:
+        return containing | below
+    if is_exact_full_matrix_path(path) or not src_routes:
+        return None
+    routed = src_route_names(path, src_routes, set(known))
+    if routed is None:
+        return None
+    if is_folder:
+        for key in src_routes:
+            if key != path and key.startswith(path):
+                key_names = src_route_names(key, src_routes, set(known))
+                if key_names is None:
+                    return None
+                routed |= key_names
+    return routed | below
 
 
 def without_setuptools_package_data(payload: dict) -> dict:
@@ -434,7 +488,11 @@ def without_setuptools_package_data(payload: dict) -> dict:
 
     setuptools_config = tool_config.get("setuptools")
     if isinstance(setuptools_config, dict):
-        setuptools_config.pop("package-data", None)
+        package_data = setuptools_config.get("package-data")
+        # Only the digitalmodel entries are routed; any other key stays in the
+        # comparison, so a change to it keeps the full matrix.
+        if isinstance(package_data, dict):
+            package_data.pop("digitalmodel", None)
     return comparable
 
 
@@ -458,10 +516,24 @@ def digitalmodel_package_data(payload: dict) -> set[str]:
     return {str(entry) for entry in entries}
 
 
-def scoped_pyproject_domains(base: str, head: str) -> set[str] | None:
-    """Resolve package-data-only changes or request the full matrix."""
-    base_payload = tomllib.loads(git_file_text(base, PYPROJECT_PATH))
-    head_payload = tomllib.loads(git_file_text(head, PYPROJECT_PATH))
+def scoped_pyproject_domains(
+    base: str,
+    head: str,
+    *,
+    src_routes: SrcRoutes | None = None,
+    known: set[str] | frozenset[str] = frozenset(),
+) -> set[str] | None:
+    """Resolve package-data-only changes or request the full matrix.
+
+    An unreadable or invalid file at either revision, a change outside the
+    digitalmodel package-data entries, an edit that changes no entry (a comment
+    or reorder) and an entry that cannot be routed all return ``None``.
+    """
+    try:
+        base_payload = tomllib.loads(git_file_text(base, PYPROJECT_PATH))
+        head_payload = tomllib.loads(git_file_text(head, PYPROJECT_PATH))
+    except (subprocess.CalledProcessError, UnicodeError, tomllib.TOMLDecodeError):
+        return None
 
     if without_setuptools_package_data(base_payload) != without_setuptools_package_data(
         head_payload
@@ -471,23 +543,30 @@ def scoped_pyproject_domains(base: str, head: str) -> set[str] | None:
     changed_items = digitalmodel_package_data(base_payload) ^ digitalmodel_package_data(
         head_payload
     )
+    if not changed_items:
+        return None
     domain_names: set[str] = set()
     for item in changed_items:
-        item_domain_names = package_data_domains_for_item(item)
-        if not item_domain_names:
+        item_domain_names = package_data_item_names(item, src_routes, known)
+        if item_domain_names is None:
             return None
         domain_names.update(item_domain_names)
     return domain_names
 
 
 def mapped_config_domain_names(
-    path: str, base: str | None, head: str | None
+    path: str,
+    base: str | None,
+    head: str | None,
+    *,
+    src_routes: SrcRoutes | None = None,
+    known: set[str] | frozenset[str] = frozenset(),
 ) -> set[str] | None:
     """Resolve configuration changes with revision-aware routing."""
     normalized = path[2:] if path.startswith("./") else path
     if normalized != PYPROJECT_PATH or not base or not head:
         return None
-    return scoped_pyproject_domains(base, head)
+    return scoped_pyproject_domains(base, head, src_routes=src_routes, known=known)
 
 
 def mapped_domain_names(path: str) -> set[str]:
@@ -599,7 +678,9 @@ def touched_domains(
             selected_names.update(documentation_names)
             continue
 
-        config_domain_names = mapped_config_domain_names(path, base, head)
+        config_domain_names = mapped_config_domain_names(
+            path, base, head, src_routes=src_routes, known=known_names
+        )
         if config_domain_names is not None:
             selected_names.update(config_domain_names)
             continue
@@ -627,6 +708,20 @@ def touched_domains(
     return [domain for domain in domains if domain.name in selected_names]
 
 
+def longest_first(domains: list[Domain], owners: Path, timings: Path) -> list[Domain]:
+    """Use recorded JUnit seconds for priority only. Never infer coverage from timings."""
+    if not owners.is_file() or not timings.is_file():
+        return domains
+    shards = tomllib.loads(owners.read_text(encoding="utf-8"))["shards"]
+    seconds = json.loads(timings.read_text(encoding="utf-8"))
+
+    def estimate(domain: Domain) -> float:
+        files = shards.get(domain.name, {}).get("tests", [])
+        return sum(seconds.get(path, 0.0) for path in files)
+
+    return sorted(domains, key=estimate, reverse=True)
+
+
 def matrix_for(domains: list[Domain]) -> dict[str, list[dict[str, str]]]:
     """Build the hosted matrix payload."""
     return {
@@ -641,6 +736,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--domains-file", type=Path, default=Path("tests/DOMAINS.md"))
     parser.add_argument("--mode", choices=("full", "touched"), required=True)
+    parser.add_argument("--longest-first", action="store_true",
+                        help="order the matrix by recorded test seconds per domain")
     parser.add_argument("--base")
     parser.add_argument("--head")
     parser.add_argument(
@@ -731,6 +828,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.output_format == "json-matrix":
+        if args.longest_first:
+            selected = longest_first(selected, args.domains_file.with_name("OWNERS.toml"),
+                                     Path(__file__).with_name("test_durations.json"))
         print(json.dumps(matrix_for(selected), separators=(",", ":")))
     else:
         for domain in selected:

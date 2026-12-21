@@ -40,7 +40,7 @@ def _make_section(geom, mesh_size=10):
 class TestRectangularSection:
     """Rectangular section: A = b*h, Ixx = b*h^3/12, Iyy = h*b^3/12."""
 
-    @pytest.fixture()
+    @pytest.fixture(scope="class")
     def rect_section(self):
         b, h = 200.0, 400.0  # mm
         geom = rectangular_section(d=h, b=b)
@@ -101,7 +101,7 @@ class TestIBeamSection:
         "Sx": 143 * IN3_TO_MM3,       # mm^3 (elastic)
     }
 
-    @pytest.fixture()
+    @pytest.fixture(scope="class")
     def w14x90_section(self):
         geom = i_section(
             d=356.0,    # depth, mm
@@ -158,7 +158,7 @@ class TestCircularHollowSection:
     OD = 609.6   # mm (24 inches)
     WT = 25.4    # mm (1 inch)
 
-    @pytest.fixture()
+    @pytest.fixture(scope="class")
     def chs_section(self):
         geom = circular_hollow_section(d=self.OD, t=self.WT, n=64)
         return _make_section(geom, mesh_size=15)

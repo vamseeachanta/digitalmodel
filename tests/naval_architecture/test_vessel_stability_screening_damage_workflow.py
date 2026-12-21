@@ -118,16 +118,20 @@ def _damage_section(**overrides):
 
 def _settings(**overrides):
     settings = {
-        "vessel": {"name": "synthetic box barge", "lbp_m": 100.0},
+        "vessel": {"name": "synthetic box barge", "lbp_m": 100.0,
+                   "downflooding_angle_deg": 40.0},
         "hydrostatics": {"table": _hydro_rows()},
         "loading_condition": {
             "name": "departure",
             "items": [
-                {"name": "lightship", "weight_t": 4000.0, "vcg_m": 5.0, "lcg_m": 50.0},
-                {"name": "cargo", "weight_t": 3000.0, "vcg_m": 6.0, "lcg_m": 52.0},
+                {"name": "lightship", "weight_t": 4000.0, "vcg_m": 5.0, "lcg_m": 50.0,
+                 "contents": "solid"},
+                {"name": "cargo", "weight_t": 3000.0, "vcg_m": 6.0, "lcg_m": 52.0,
+                 "contents": "solid"},
                 {"name": "fuel", "weight_t": 1000.0, "vcg_m": 2.0, "lcg_m": 40.0,
                  "fsm_t_m": 410.0},
-                {"name": "ballast", "weight_t": 200.0, "vcg_m": 1.0, "lcg_m": 50.0},
+                {"name": "ballast", "weight_t": 200.0, "vcg_m": 1.0, "lcg_m": 50.0,
+                 "contents": "pressed_full"},
             ],
         },
         "gz": {"heel_deg": list(HEELS), "kn_m": _kn(HEELS, KM_4, BMT_4)},
@@ -226,10 +230,15 @@ def test_router_writes_damage_csvs_and_summary(tmp_path):
 
 
 def test_router_damage_only_run_without_intact_criteria(tmp_path):
-    cfg = router(_cfg(tmp_path, gz=None, max_kg=None))
+    reason = "intact criteria are screened in a separate run"
+    cfg = router(_cfg(
+        tmp_path, gz=None, max_kg=None,
+        criteria={"imo_intact": {"enabled": False, "reason": reason}},
+    ))
     result = cfg["vessel_stability_screening"]
     assert result["criteria_results"] == []
     assert result["damage_cases_evaluated"] == 2
+    assert result["excluded_checks"] == {"criteria.imo_intact": reason}
     assert cfg["screening_status"] == "pass"
 
 
@@ -237,13 +246,6 @@ def test_router_negative_post_damage_gm_fails_screening(tmp_path):
     damage = _damage_section()
     case = damage["cases"][0]
     case["compartments"][0]["fsm_t_m"] = 90000.0
-    del case["gz"]  # unstable case screened on heel/GM/margin only
-    case["criteria"] = {
-        "max_equilibrium_heel_deg": 15.0,
-        "min_gm_m": 0.05,
-        "min_downflooding_margin_deg": 7.0,
-        "citation": dict(CITATION),
-    }
     cfg = router(_cfg(tmp_path, damage_cases=damage))
     result = cfg["vessel_stability_screening"]
     rows = result["damage_case_results"]
@@ -311,8 +313,9 @@ def test_router_wind_heeling_moment_area_ratio(tmp_path):
     }
     cfg = router(_cfg(tmp_path, damage_cases=damage))
     row = cfg["vessel_stability_screening"]["damage_case_results"][1]
-    # Constant-arm equilibrium hand value: 2.0750 deg
-    assert row["heel_deg"] == pytest.approx(2.0750, abs=5e-3)
+    # The wind arm alone crosses the curve at 2.0750 deg (hand value). The
+    # supplied damaged heel is larger, so it is kept.
+    assert row["heel_deg"] == pytest.approx(2.0835)
     assert row["area_ratio"] > 1.0
     assert row["status"] == "pass"
 

@@ -1,17 +1,7 @@
 # mcp_server
 
-> Part of `digitalmodel.workflows`
+> `digitalmodel.workflows.mcp_server`
 
-## Overview
+MCP (Model Context Protocol) Server Implementations Similar structure to agents/ directory for consistency.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.workflows.mcp_server import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/workflows/mcp_server](../../../../src/digitalmodel/workflows/mcp_server/)

@@ -219,12 +219,12 @@ def thrust_at(data: dict, wind_speed: float) -> float:
 def _sea_state(hs: float, tp: float, gamma: float, direction: float = 0.0) -> dict:
     """JONSWAP train given by Hs, Tp and gamma.
 
-    Tp and gamma go through the raw wave-train layer so that the environment
-    builder emits ``WaveTp`` (not ``WaveTz``) and keeps gamma = 1.0, which the
+    The environment builder writes ``tp`` as ``WaveTp``. Gamma goes through
+    the raw wave-train layer so that gamma = 1.0 is kept, which the
     spec-level gamma field (gamma > 1) does not accept.
     """
     return {
-        "waves": {"type": "jonswap", "height": hs, "period": tp, "direction": direction},
+        "waves": {"type": "jonswap", "height": hs, "tp": tp, "direction": direction},
         "raw_properties": {"WaveTrains": [{
             "Name": "Wave 1", "WaveJONSWAPParameters": "Partially specified",
             "WaveTp": tp, "WaveGamma": gamma}]},

@@ -69,6 +69,8 @@ class MystranResultParser:
 
     def parse_f06_text(self, text: str) -> dict:
         """Parse F06 content given as a string (used by tests)."""
+        # A parse that raises leaves no results that a getter would accept.
+        self._parsed = False
         self._displacements.clear()
         self._spc_forces.clear()
         self._stresses.clear()
@@ -129,6 +131,9 @@ class MystranResultParser:
         """Maximum absolute displacement component (or ``"mag"``) over grids."""
         self._ensure_parsed()
         component = component.lower()
+        if not self._displacements:
+            # A missing block is not a zero displacement.
+            raise ValueError("F06 has no displacement rows; displacement is unknown")
         if component == "mag":
             return max(
                 (math.sqrt(d["t1"] ** 2 + d["t2"] ** 2 + d["t3"] ** 2)
@@ -143,8 +148,14 @@ class MystranResultParser:
         )
 
     def get_reaction_sum(self) -> dict[str, float]:
-        """Sum of SPC forces over all constrained grids."""
+        """Sum of SPC forces over all constrained grids.
+
+        Raises ValueError when the F06 has no SPC force rows: six zeros would
+        look like equilibrium.
+        """
         self._ensure_parsed()
+        if not self._spc_forces:
+            raise ValueError("F06 has no SPC force rows; reactions are unknown")
         total = {k: 0.0 for k in _VEC_KEYS}
         for f in self._spc_forces.values():
             for k in _VEC_KEYS:
@@ -152,9 +163,13 @@ class MystranResultParser:
         return total
 
     def get_max_von_mises(self, element_type: Optional[str] = None) -> float:
-        """Max von Mises over parsed solid/shell stress rows (center + grid)."""
+        """Max von Mises over parsed solid/shell stress rows (center + grid).
+
+        Raises ValueError when no parsed row (of *element_type*, if given)
+        carries a von Mises value: a missing result is not a zero stress.
+        """
         self._ensure_parsed()
-        best = 0.0
+        best: Optional[float] = None
         for etype, elems in self._stresses.items():
             if element_type and etype != element_type:
                 continue
@@ -164,7 +179,10 @@ class MystranResultParser:
                 for row in rows:
                     vm = row.get("von_mises")
                     if vm is not None:
-                        best = max(best, abs(vm))
+                        best = abs(vm) if best is None else max(best, abs(vm))
+        if best is None:
+            which = f" for element type {element_type}" if element_type else ""
+            raise ValueError(f"F06 has no von Mises stress rows{which}")
         return best
 
     def read_op2(self):
@@ -207,9 +225,20 @@ class MystranResultParser:
                 try:
                     vals = [float(v) for v in tok[2:8]]
                 except ValueError:
-                    is_row = False
-            if is_row:
-                target[int(tok[0])] = dict(zip(_VEC_KEYS, vals))
+                    # Ending the block here would drop this grid and the rest.
+                    raise ValueError(
+                        f"F06 vector row for grid {tok[0]} has a non-numeric value"
+                    ) from None
+                if not all(math.isfinite(v) for v in vals):
+                    raise ValueError(f"F06 vector row for grid {tok[0]} is not finite")
+                row = dict(zip(_VEC_KEYS, vals))
+                if target.get(int(tok[0]), row) != row:
+                    # A later subcase would overwrite, and hide, an earlier value.
+                    raise ValueError(
+                        f"F06 grid {tok[0]} listed twice with different values; "
+                        "subcase identity unknown"
+                    )
+                target[int(tok[0])] = row
                 started = True
             elif started:
                 return i
@@ -256,17 +285,30 @@ class MystranResultParser:
                 return i + 1
             if len(tok) >= 3 and tok[0].isdigit() and tok[1] == "CENTER":
                 current_eid = int(tok[0])
-                vals = _floats(tok[2:])
-                block[current_eid] = {
-                    "center": dict(zip(headers, vals)),
-                    "grid": {},
-                }
+                center = dict(zip(headers, _row_values(tok[2:], headers)))
+                if current_eid in block:
+                    # The same rows listed again are harmless; different rows
+                    # (a later subcase) would overwrite, and hide, an earlier peak.
+                    if block[current_eid]["center"] != center:
+                        raise ValueError(
+                            f"F06 {etype} element {current_eid} listed twice with "
+                            "different values; subcase identity unknown"
+                        )
+                else:
+                    block[current_eid] = {"center": center, "grid": {}}
             elif (
                 len(tok) >= 3 and tok[0] == "GRD" and tok[1].isdigit()
                 and current_eid is not None
             ):
-                vals = _floats(tok[2:])
-                block[current_eid]["grid"][int(tok[1])] = dict(zip(headers, vals))
+                grid = int(tok[1])
+                values = dict(zip(headers, _row_values(tok[2:], headers)))
+                grids = block[current_eid]["grid"]
+                if grids.get(grid, values) != values:
+                    raise ValueError(
+                        f"F06 {etype} element {current_eid} grid {grid} listed twice "
+                        "with different values"
+                    )
+                grids[grid] = values
             i += 1
         return i
 
@@ -283,11 +325,24 @@ def _norm(h: str) -> str:
     return h.strip().lower().replace("-", "_")
 
 
-def _floats(tokens: list[str]) -> list[float]:
-    out = []
-    for t in tokens:
+def _row_values(tokens: list[str], headers: list[str]) -> list[float]:
+    """One finite value per header column, or ValueError.
+
+    Stopping at the first unreadable token (an overflow such as ``*****`` or a
+    value whose exponent letter was dropped) would drop the later columns,
+    including von Mises, and the row's peak with them.
+    """
+    if len(tokens) != len(headers):
+        raise ValueError(
+            f"F06 stress row has {len(tokens)} values for {len(headers)} columns"
+        )
+    values = []
+    for token in tokens:
         try:
-            out.append(float(t))
+            value = float(token)
         except ValueError:
-            break
-    return out
+            raise ValueError(f"F06 stress value {token!r} is not a number") from None
+        if not math.isfinite(value):
+            raise ValueError(f"F06 stress value {token!r} is not finite")
+        values.append(value)
+    return values

@@ -25,6 +25,7 @@ from digitalmodel.subsea.mining_riser import (
     free_hanging_screen,
     string_weight_inventory,
 )
+from digitalmodel.common.limits import within_limit
 
 
 def finite_number(value: float) -> bool:
@@ -267,7 +268,7 @@ def screen_case(basis: LiftDesignBasis, name: str) -> CaseScreen:
     elif basis.top_tension_limit is not None:
         status = (
             "PASS"
-            if static.effective_tension_n[0] <= basis.top_tension_limit.value
+            if within_limit(static.effective_tension_n[0], basis.top_tension_limit.value)
             else "FAIL"
         )
     return CaseScreen(

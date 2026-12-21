@@ -24,6 +24,9 @@ MESH_FIXTURE = (
     Path(__file__).parents[1] / "bemrosetta" / "fixtures" / "sample_box.gdf"
 )
 
+# Minimal structurally valid free-surface zone: one 8-value panel record.
+VALID_FDF = "zone\n3.0\n1 0\n0 0.0 0 0\n1 1 2 2 0 1 1 0\n"
+
 AUX_SECTIONS = """
 damping_lid:
   mesh_file: "lid.gdf"
@@ -60,6 +63,8 @@ def _spec_with_aux(tmp_path: Path, missing: str | None = None) -> Path:
     for key, name in names.items():
         if key != missing:
             shutil.copy2(MESH_FIXTURE, tmp_path / name)
+    if missing != "zone":
+        (tmp_path / "zone.fdf").write_text(VALID_FDF)
     return spec_path
 
 

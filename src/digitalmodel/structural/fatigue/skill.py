@@ -132,6 +132,11 @@ def _validate_input(inp: FatigueAssessmentInput) -> None:
     """Raise ValueError for invalid input before any computation."""
     if not inp.stress_ranges:
         raise ValueError("stress_ranges must not be empty")
+    # #5364: a NaN or negative range or count gave zero damage.
+    for name, values in (("stress_ranges", inp.stress_ranges), ("cycle_counts", inp.cycle_counts)):
+        for value in values:
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(f"{name} must be finite and >= 0, got {value}")
 
     if len(inp.stress_ranges) != len(inp.cycle_counts):
         raise ValueError(

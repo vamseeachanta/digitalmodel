@@ -115,7 +115,9 @@ def configured_analysis(module, model):
             },
         },
     }
-    module.OrcFxAPI.Model = lambda: model
+    # The module reaches the binding through the orcaflex_api gate's lazy
+    # proxy (#5219), so the stub is bound on this throwaway module copy.
+    module.OrcFxAPI = types.SimpleNamespace(Model=lambda: model)
     return analysis
 
 
@@ -191,19 +193,20 @@ def test_workflow_failure_stops_before_dynamics_and_final_saves(module, failure,
     analysis = configured_analysis(module, model)
     analysis.cfg["file_management"]["input_files"]["yml"].append("later.yml")
     analysis.cfg["orcaflex"]["analysis"]["iterate"] = {
-        "flag": True, "to_target_value": True
+        "flag": True, "to_target_value": True,
+        "column": {"ObjectName": "Umbilical", "Variable": "Effective Tension"},
     }
     analysis.iterate_to_target_value = lambda *args: pytest.fail("iteration after failure")
     analysis.save_data = lambda: pytest.fail("aggregate save after failure")
-    # An earlier test can leave the root logger at INFO; count errors only.
-    with caplog.at_level(logging.ERROR):
+    # An earlier test can change the root level, so fix it here and count the failures.
+    with caplog.at_level(logging.INFO):
         with pytest.raises(RuntimeError, match="Static analysis failed.*case.yml"):
             analysis.perform_simulations()
     assert model.events == [
         ("load", "case.yml"), "statics", ("positions", {}),
         ("save_data", "case_calculated_all.yml"), "statics"
     ]
-    assert len(caplog.records) == 1
+    assert len([record for record in caplog.records if record.levelno >= logging.WARNING]) == 1
     assert "Run statics  ....  SUCCESS" not in caplog.text
 
 
@@ -268,3 +271,29 @@ with pytest.MonkeyPatch.context() as patch:
     assert result.returncode != 0
     assert "second solve failed" in result.stderr
     assert "Static analysis failed for case.yml" in result.stderr
+
+
+def test_iteration_refuses_before_solving_or_saving(module):
+    """Issue #1629: no measured output means no solve and no replaced .sim file."""
+    model = SolverStub([])
+    with pytest.raises(ValueError, match="cannot be read from the model"):
+        module.OrcaFlexCustomAnalysis().iterate_to_target_value(model, {})
+    assert model.events == []
+
+
+def test_summary_measurement_refuses_instead_of_returning_zero(module):
+    """A constant 0.0 would be read by the caller as a measured value."""
+    with pytest.raises(ValueError, match="cannot be read from the model"):
+        module.OrcaFlexCustomAnalysis().process_summary_by_model_and_cfg(None, {})
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_rao_save_refuses_only_when_requested(module, flag):
+    """Asking for RAOs must not end in silence; leaving them off is unaffected."""
+    analysis = module.OrcaFlexCustomAnalysis()
+    analysis.cfg = {"default": {"Analysis": {"RAOs": {"flag": flag}}}}
+    if flag:
+        with pytest.raises(NotImplementedError, match="RAOs is not implemented"):
+            analysis.save_data()
+    else:
+        analysis.save_data()

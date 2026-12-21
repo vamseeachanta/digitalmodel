@@ -25,7 +25,7 @@ This module provides a complete production-ready toolkit for handling diffractio
 ## Module Structure
 
 ```
-src/digitalmodel/modules/diffraction/
+src/digitalmodel/hydrodynamics/diffraction/
 ├── __init__.py                    # Module exports
 ├── output_schemas.py              # Unified data schemas (Phase 1)
 ├── aqwa_converter.py              # AQWA converter (Phase 2/4)
@@ -51,6 +51,19 @@ docs/domains/diffraction/
     ├── batch_config_example.json  # Batch config template ✨
     └── complete_conversion_example.py
 ```
+
+### Licensed interface boundary
+
+Importing `digitalmodel.hydrodynamics.diffraction`, its `solver` subpackage or
+any offline numerical, parsing or mesh module attempts no `import OrcFxAPI`
+(issue #2526). The OrcFxAPI-dependent names (`OrcaWaveConverter`,
+`convert_orcawave_results`, `OrcaWaveDataExtractor`, `extract_all_*`,
+`solver.OrcFxAPI`) and the `ORCAWAVE_AVAILABLE` flag resolve on first
+attribute access. On a host without the interface the names resolve to `None`
+and `ORCAWAVE_AVAILABLE` to `False`. The regression is
+`tests/hydrodynamics/diffraction/test_licensed_import_boundary.py`: it
+records import attempts in a fresh interpreter, without stubbing the
+interface.
 
 ---
 

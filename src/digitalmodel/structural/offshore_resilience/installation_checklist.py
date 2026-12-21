@@ -23,6 +23,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Optional
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Enumerations
@@ -88,7 +90,7 @@ class ChecklistItem:
     def set_value(self, value: float) -> None:
         """Evaluate the parameter and set pass/fail status."""
         self.actual_value = value
-        if self.min_value <= value <= self.max_value:
+        if within_limit(self.min_value, value) and within_limit(value, self.max_value):
             self.status = ChecklistStatus.PASS
         else:
             self.status = ChecklistStatus.FAIL

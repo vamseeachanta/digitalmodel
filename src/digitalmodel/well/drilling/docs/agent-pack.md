@@ -11,10 +11,12 @@
 | Quality manager role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 `WellboreHydraulics` calculates steady Bingham-plastic annular velocity, frictional pressure loss, equivalent circulating density (ECD) and a capped cuttings-transport indicator for one pipe-in-hole section. [src/digitalmodel/well/drilling/hydraulics.py:L8-L24]
-`SwabSurge` adds steady tripping pressures and speed inversion; it excludes transient acoustic propagation. [src/digitalmodel/well/drilling/swab_surge.py:L14-L37]
+`SwabSurge` adds steady tripping pressures and speed inversion; it excludes transient acoustic propagation. On main a separate `transient_pressure` method returns a Joukowsky-type acoustic pressure-change magnitude (psi) from explicit signed trip speeds, wave speed and column length; it does not solve wave propagation and does not change the steady pressure, equivalent mud weight or safe-speed results [src/digitalmodel/well/drilling/swab_surge.py:L187-L231] (main 205ab782a). [src/digitalmodel/well/drilling/swab_surge.py:L14-L37]
 The package also provides ROP prediction and fitting, time-series dysfunction flags, bore-design lookups, pore-pressure ensembles and dual-gradient window/casing screening. [src/digitalmodel/well/drilling/rop_models.py:L8-L14] [src/digitalmodel/well/drilling/dysfunction_detector.py:L8-L25] [src/digitalmodel/well/drilling/well_bore_design.py:L8-L17] [src/digitalmodel/well/drilling/pore_pressure.py:L17-L59] [src/digitalmodel/well/drilling/dual_gradient.py:L20-L63]
 The registry classifies the parent `well` domain as stable; this classification does not establish engineering validation of every calculation. [docs/registry/module-routing.yaml:L376-L382]
 Scope includes all eight Python files in the package; tubulars, wellpath and the parent workflow adapter are interface context only. [src/digitalmodel/well/drilling/__init__.py:L1-L29] [src/digitalmodel/well/workflow.py:L13-L20]

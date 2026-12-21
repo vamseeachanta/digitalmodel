@@ -39,9 +39,11 @@ from digitalmodel.asset_integrity.applicability import (
     B31G_RELATIVE_DEPTH_FLAG,
     Applicability,
     check_upper_limit,
+    merge,
 )
 from digitalmodel.codes import ASME_B31G
 from digitalmodel.materials import legacy_smys_psi_dict
+from digitalmodel.common.limits import within_limit
 
 # Flow-stress adder for Modified B31G / RSTRENG: SMYS + 10 ksi (= 68.95 MPa).
 _FLOW_ADDER_PSI = 10_000.0
@@ -123,6 +125,7 @@ def _failure_pressure(flow: float, t: float, D: float, ar: float, M: float) -> f
 
 def _finalise(method, pf, intact, flow, M, ar, *, maop_psi, safety_factor, details,
               d_over_t=None):
+    _validate_demand(maop_psi, safety_factor)
     safe = pf / safety_factor
     applicability = Applicability()
     if d_over_t is not None:
@@ -137,6 +140,18 @@ def _finalise(method, pf, intact, flow, M, ar, *, maop_psi, safety_factor, detai
                    _SAFETY_FACTOR_BASIS
                    if safety_factor == ASME_B318_CLASS1_SAFETY_FACTOR
                    else "caller-supplied")}
+    # #3279 A41: acceptance is gated by the applicability record.  Outside the
+    # qualified range a numeric pass is not established (acceptable=None); a
+    # numeric failure is preserved (acceptable=False).
+    if maop_psi is None:
+        acceptable, status = None, "not_evaluated_no_maop"
+    elif not applicability.ok:
+        acceptable = False if not within_limit(maop_psi, safe) else None
+        status = "not_evaluated_outside_applicability"
+    else:
+        acceptable = bool(within_limit(maop_psi, safe))
+        status = "evaluated"
+    details["acceptance_status"] = status
     return CorrodedPipeResult(
         method=method,
         failure_pressure_psi=pf,
@@ -146,7 +161,7 @@ def _finalise(method, pf, intact, flow, M, ar, *, maop_psi, safety_factor, detai
         area_ratio=ar,
         rsf=(pf / intact) if intact > 0 else float("nan"),
         safe_pressure_psi=safe,
-        acceptable=(None if maop_psi is None else bool(safe >= maop_psi)),
+        acceptable=acceptable,
         details=details,
         code_reference=ASME_B31G.label,
         applicability=applicability,
@@ -186,6 +201,8 @@ def b31g_original(
         safety_factor: applied to failure pressure for the safe pressure.
     """
     _validate(D, t, d, L)
+    _validate_flaw_length(d, L)
+    _validate_strength(smys_psi)
     flow = 1.1 * smys_psi
     intact = 2.0 * flow * t / D
     z = L * L / (D * t)
@@ -212,6 +229,8 @@ def modified_b31g(
 ) -> CorrodedPipeResult:
     """Modified B31G (0.85 dL) remaining-strength failure pressure."""
     _validate(D, t, d, L)
+    _validate_flaw_length(d, L)
+    _validate_strength(smys_psi)
     flow = smys_psi + _FLOW_ADDER_PSI
     intact = 2.0 * flow * t / D
     z = L * L / (D * t)
@@ -243,10 +262,18 @@ def rstreng_effective_area(
     d = np.asarray(depths_in, dtype=float)
     if x.shape != d.shape or x.size < 2:
         raise ValueError("positions_in and depths_in must be equal-length (>=2).")
+    # #3279 A42: every coordinate and depth must be finite; a NaN window would
+    # otherwise never win the worst-capacity comparison and be dropped silently.
+    if not (np.all(np.isfinite(x)) and np.all(np.isfinite(d))):
+        raise ValueError(
+            "positions_in and depths_in must all be finite (complete measured "
+            "profile required).")
     if np.any(np.diff(x) <= 0):
         raise ValueError("positions_in must be strictly increasing.")
     if np.any(d < 0) or np.any(d > t):
         raise ValueError("depths must be within [0, t].")
+    _validate_strength(smys_psi)
+    _validate_demand(maop_psi, safety_factor)
 
     flow = smys_psi + _FLOW_ADDER_PSI
     intact = 2.0 * flow * t / D
@@ -283,30 +310,78 @@ def rstreng_effective_area(
     )
 
 
+def allowable_flaw_length_checked(
+    D: float, t: float, d: float, smys_psi: float, design_pressure_psi: float,
+    *, method: str = "modified", safety_factor: float = _DEFAULT_SAFETY_FACTOR,
+    max_length_in: float = 1000.0,
+) -> dict:
+    """:func:`allowable_flaw_length` with its status and applicability record.
+
+    Returns:
+        dict with ``length_in`` (float, or ``None`` when not evaluated),
+        ``status`` (``"EVALUATED"`` or ``"NOT_EVALUATED_OUTSIDE_APPLICABILITY"``)
+        and ``applicability`` (the merged :class:`Applicability` of every
+        evaluated length) -- the cell pattern of
+        :func:`~digitalmodel.asset_integrity.ffs_acceptance_curves.pipe_acceptance_curve`
+        (#3279 A48).
+
+    Raises:
+        ValueError: ``design_pressure_psi`` or ``max_length_in`` is not finite
+            and positive, or the geometry/strength inputs are invalid.
+    """
+    if not _is_finite_number(design_pressure_psi) or design_pressure_psi <= 0:
+        raise ValueError(
+            f"design_pressure_psi={design_pressure_psi!r} must be finite and > 0; "
+            "a missing demand is not a zero demand.")
+    if not _is_finite_number(max_length_in) or max_length_in <= 0:
+        raise ValueError(f"max_length_in={max_length_in!r} must be finite and > 0.")
+    fn = modified_b31g if method.lower().startswith("mod") else b31g_original
+    records = []
+
+    def safe(L: float) -> float:
+        r = fn(D, t, d, L, smys_psi, safety_factor=safety_factor)
+        records.append(r.applicability)
+        return r.safe_pressure_psi
+
+    # Acceptable at L=0; find the length where safe pressure drops to design.
+    lo, hi = 1.0e-6, max_length_in
+    if safe(hi) >= design_pressure_psi:
+        length = max_length_in
+    else:
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            if safe(mid) >= design_pressure_psi:
+                lo = mid
+            else:
+                hi = mid
+        length = lo
+    applicability = merge(*records)
+    if not applicability.ok:
+        return {"length_in": None, "status": "NOT_EVALUATED_OUTSIDE_APPLICABILITY",
+                "applicability": applicability}
+    return {"length_in": length, "status": "EVALUATED",
+            "applicability": applicability}
+
+
 def allowable_flaw_length(
     D: float, t: float, d: float, smys_psi: float, design_pressure_psi: float,
     *, method: str = "modified", safety_factor: float = _DEFAULT_SAFETY_FACTOR,
     max_length_in: float = 1000.0,
-) -> float:
+) -> Optional[float]:
     """Maximum axial flaw length (in) acceptable at the design pressure.
 
     Reconstructs the ASME B31G "allowable defect length" relationship by
     bisecting the failure-pressure curve for the chosen method.
+
+    Returns ``None`` (not evaluated) when the flaw depth is outside the
+    method's applicability range, never an extrapolated positive length; use
+    :func:`allowable_flaw_length_checked` for the status and flags
+    (#3279 A48). ``design_pressure_psi`` must be finite and positive.
     """
-    fn = modified_b31g if method.lower().startswith("mod") else b31g_original
-    # Acceptable at L=0; find the length where safe pressure drops to design.
-    lo, hi = 1.0e-6, max_length_in
-    if fn(D, t, d, hi, smys_psi, safety_factor=safety_factor).safe_pressure_psi \
-            >= design_pressure_psi:
-        return max_length_in
-    for _ in range(80):
-        mid = 0.5 * (lo + hi)
-        safe = fn(D, t, d, mid, smys_psi, safety_factor=safety_factor).safe_pressure_psi
-        if safe >= design_pressure_psi:
-            lo = mid
-        else:
-            hi = mid
-    return lo
+    return allowable_flaw_length_checked(
+        D, t, d, smys_psi, design_pressure_psi, method=method,
+        safety_factor=safety_factor, max_length_in=max_length_in,
+    )["length_in"]
 
 
 def b31g_original_allowable_length(D: float, t: float, d: float) -> float:
@@ -339,14 +414,44 @@ def b31g_original_allowable_length(D: float, t: float, d: float) -> float:
 
 
 # ---------------------------------------------------------------------------
+def _is_finite_number(value) -> bool:
+    return (not isinstance(value, bool) and isinstance(value, (int, float, np.number))
+            and math.isfinite(value))
+
+
+def _validate_strength(smys_psi: float) -> None:
+    """#3279 A39: material strength must be finite and positive."""
+    if not _is_finite_number(smys_psi) or smys_psi <= 0:
+        raise ValueError(f"smys_psi={smys_psi!r} must be finite and > 0.")
+
+
+def _validate_demand(maop_psi: Optional[float], safety_factor: float) -> None:
+    """#3279 A39: safety factor finite and >= 1; MAOP (if given) finite and > 0."""
+    if not _is_finite_number(safety_factor) or safety_factor < 1.0:
+        raise ValueError(
+            f"safety_factor={safety_factor!r} must be finite and >= 1.0.")
+    if maop_psi is not None and (not _is_finite_number(maop_psi) or maop_psi <= 0):
+        raise ValueError(f"maop_psi={maop_psi!r} must be finite and > 0 when given.")
+
+
+def _validate_flaw_length(d: float, L: float) -> None:
+    """#3279 A40: a nonzero-depth flaw needs a positive measured length."""
+    if d > 0 and L <= 0:
+        raise ValueError(
+            f"defect length L={L} must be > 0 for a nonzero-depth flaw (d={d}); "
+            "an unmeasured length is not a no-defect condition.")
+
+
 def _validate_geometry(D: float, t: float) -> None:
+    if not (_is_finite_number(D) and _is_finite_number(t)):
+        raise ValueError(f"Invalid geometry: D={D}, t={t} must be finite.")
     if D <= 0 or t <= 0 or t >= D:
         raise ValueError(f"Invalid geometry: D={D}, t={t}.")
 
 
 def _validate(D: float, t: float, d: float, L: float) -> None:
     _validate_geometry(D, t)
-    if not (0.0 <= d <= t):
+    if not (_is_finite_number(d) and 0.0 <= d <= t):
         raise ValueError(f"defect depth d={d} must be in [0, t={t}].")
-    if L < 0:
+    if not _is_finite_number(L) or L < 0:
         raise ValueError(f"defect length L={L} must be >= 0.")

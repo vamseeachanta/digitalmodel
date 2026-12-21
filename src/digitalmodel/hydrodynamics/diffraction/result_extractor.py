@@ -10,17 +10,31 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.hydrodynamics.diffraction.orcawave_runner import RunResult, RunStatus
-from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+from digitalmodel.hydrodynamics.diffraction.output_schemas import (
+    DiffractionResults,
+    require_water_depth,
+)
 
-try:
-    from digitalmodel.hydrodynamics.diffraction.solver import (
-        OrcaWaveConverter,
-    )
+# The converter imports OrcFxAPI, so it is resolved on first use rather
+# than at module import (issue #2526). Tests may bind it to a fake.
+_UNRESOLVED = object()
+OrcaWaveConverter: Any = _UNRESOLVED
 
-    CONVERTER_AVAILABLE = True
-except ImportError:  # pragma: no cover
-    OrcaWaveConverter = None  # type: ignore[assignment,misc]
-    CONVERTER_AVAILABLE = False
+
+def _converter_class() -> Any:
+    """Return the OrcaWave converter class, or ``None`` without OrcFxAPI."""
+    global OrcaWaveConverter
+    if OrcaWaveConverter is _UNRESOLVED:
+        from digitalmodel.hydrodynamics.diffraction import solver
+
+        OrcaWaveConverter = solver.OrcaWaveConverter
+    return OrcaWaveConverter
+
+
+def __getattr__(name: str) -> Any:
+    if name == "CONVERTER_AVAILABLE":
+        return _converter_class() is not None
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 MODEL_FILE_PATTERNS = ["*.sim", "*.dat"]
 
@@ -71,10 +85,26 @@ class ResultExtractor:
                 error_message=f"No model file found in {run_result.output_dir}",
             )
 
-        water_depth = self._extract_water_depth(run_result)
+        try:
+            water_depth = self._extract_water_depth(run_result)
+        except ValueError as exc:
+            return ExtractionResult(
+                success=False, model_file=model_file, error_message=str(exc)
+            )
+
+        converter_class = _converter_class()
+        if converter_class is None:
+            return ExtractionResult(
+                success=False,
+                model_file=model_file,
+                error_message=(
+                    "OrcaWaveConverter requires OrcFxAPI, which is not "
+                    "installed on this host"
+                ),
+            )
 
         try:
-            converter = OrcaWaveConverter(
+            converter = converter_class(
                 model_file=model_file,
                 vessel_name=self._vessel_name,
             )
@@ -104,7 +134,11 @@ class ResultExtractor:
         return None
 
     def _extract_water_depth(self, run_result: RunResult) -> float:
-        """Determine water depth from constructor arg or a sensible default."""
-        if self._water_depth is not None:
-            return self._water_depth
-        return 0.0
+        """Return the depth given here, else the depth the runner recorded.
+
+        Raises ValueError when neither is known; no default is assumed.
+        """
+        depth = self._water_depth
+        if depth is None:
+            depth = run_result.water_depth
+        return require_water_depth(depth)

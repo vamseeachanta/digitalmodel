@@ -9,6 +9,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
+from digitalmodel.common.workflow_inputs import refuse_unknown_keys
 from digitalmodel.marine_ops.artificial_lift.dynacard.card_generators import (
     get_generator,
 )
@@ -38,6 +39,7 @@ STATUS_RANK = {"normal": 0, "warning": 1, "critical": 2, "failure": 3}
 def router(cfg: dict) -> dict:
     """Run the durable field-health workflow and update the engine config."""
     settings = cfg.get("artificial_lift_field_health") or {}
+    refuse_unknown_keys("artificial_lift_field_health", settings, SETTINGS_KEYS)
     rows = run_field_troubleshooter(settings)
     output_dir = _output_dir(cfg, settings)
     file_base = _input_stem(cfg)
@@ -56,6 +58,7 @@ def router(cfg: dict) -> dict:
         "worst_wells": summary["worst_wells"],
         "wells": rows,
         "summary": summary,
+        "inputs_not_used": _inputs_not_used(settings),
     }
     cfg.setdefault("outputs", {})["well_status_csv"] = _display_path(wells_csv)
     cfg["outputs"]["summary_json"] = _display_path(summary_json)
@@ -247,6 +250,44 @@ def _print_self_check(
         )
     print(f"  field status counts: {summary['field_status_counts']}")
     print(f"  screening_status: {summary['screening_status']}")
+
+
+SETTINGS_KEYS = (
+    "solver_method", "output_dir", "worst_wells_limit", "fail_health_states",
+    "well_defaults", "wells",
+)
+# The row holds the diagnosis, fillage and production from the card. The
+# stroke comes from the card positions and gearbox loading is not reported.
+# A synthetic downhole card is forward-modelled up the rod string and solved
+# back down the same string, so the string and pump depth cancel (#5415).
+_NOT_IN_ROW = (
+    "not used by the field-health result: the stroke is taken from the card and "
+    "gearbox loading is not reported"
+)
+_SYNTHETIC_ROUND_TRIP = (
+    "no effect on a synthetic card: it is forward-modelled up the rod string and "
+    "solved back down the same string; used for a supplied surface_card"
+)
+
+
+def _inputs_not_used(settings: dict[str, Any]) -> list[dict[str, str]]:
+    defaults = settings.get("well_defaults") or {}
+    not_used = []
+    for well in settings.get("wells") or []:
+        well_cfg = _merge_well(defaults, well)
+        where = f"wells[{well_cfg.get('api14')}]"
+        unit = well_cfg.get("surface_unit") or {}
+        for key in ("stroke_length", "gear_box_rating"):
+            if key in unit:
+                not_used.append({"input": f"{where}.surface_unit.{key}", "reason": _NOT_IN_ROW})
+        if "surface_card" in well_cfg:
+            continue
+        for key in ("diameter", "length"):
+            if key in (well_cfg.get("rod") or {}):
+                not_used.append({"input": f"{where}.rod.{key}", "reason": _SYNTHETIC_ROUND_TRIP})
+        if "depth" in (well_cfg.get("pump") or {}):
+            not_used.append({"input": f"{where}.pump.depth", "reason": _SYNTHETIC_ROUND_TRIP})
+    return not_used
 
 
 def _merge_well(

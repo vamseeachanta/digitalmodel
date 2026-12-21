@@ -88,14 +88,20 @@ def test_sea_state_emits_peak_period_not_zero_crossing(sources, tmp_path):
     assert train["WaveGamma"] == pytest.approx(2.75)
     assert train["WaveHs"] == pytest.approx(10.7)
 
-def test_run_packages_written(tmp_path):
-    import importlib.util
+@pytest.fixture(scope="module")
+def written_packages(tmp_path_factory):
+    """One first write of the run packages, shared by two tests (PRO-133).
 
-    script = ROOT / "scripts" / "fowt" / "write_iea15_run_packages.py"
-    spec = importlib.util.spec_from_file_location("packages", script)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert module.main(["x", str(tmp_path)]) == 0
+    The rerun test regenerates over a copy of it, so it still starts from the
+    files a first write leaves.
+    """
+    out = tmp_path_factory.mktemp("iea15-packages") / "first"
+    assert _packages_module().main(["x", str(out)]) == 0
+    return out
+
+
+def test_run_packages_written(written_packages):
+    tmp_path = written_packages
     index = json.loads((tmp_path / "index.json").read_text())
     assert len(index["cases"]) == 8
     for case in index["cases"]:
@@ -165,10 +171,11 @@ def _packages_module():
     return module
 
 
-def test_run_package_rerun_keeps_saved_results(tmp_path):
+def test_run_package_rerun_keeps_saved_results(tmp_path, written_packages):
     """A rerun must never delete files the generator did not write (e.g. .sim results)."""
     module = _packages_module()
-    assert module.main(["x", str(tmp_path)]) == 0
+    tmp_path = tmp_path / "packages"
+    shutil.copytree(written_packages, tmp_path)  # the folders a first write leaves
     first = (tmp_path / "LC0_statics" / "model" / "master.yml").read_bytes()
     # An untouched package regenerates in place.
     assert module.main(["x", str(tmp_path)]) == 0

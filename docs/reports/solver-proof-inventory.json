@@ -93,8 +93,8 @@
     },
     {
       "path": "src/digitalmodel/solvers/orcaflex/modular_generator/input_manifest.py",
-      "source_role": "write_input_manifest:181 fingerprints explicit seeds plus YAML composition closure; verify_input_manifest:201 recomputes the bundle.",
-      "required_inputs": "_input_path:55 rejects missing/escaping dependencies; _capture:119 requires seeds, reads bytes or raises, discovers repeated includes and BaseFile references, detects cycles and records exact path/digest pairs.",
+      "source_role": "write_input_manifest:183 fingerprints explicit seeds plus YAML composition closure; verify_input_manifest:203 recomputes the bundle.",
+      "required_inputs": "_input_path:57 rejects missing/escaping dependencies; _capture:121 requires seeds, reads bytes or raises, discovers repeated includes and BaseFile references, detects cycles and records exact path/digest pairs.",
       "optional_outputs": "The manifest is the output, excluded from its own inputs. Opaque dependency graphs and unresolved external references give NOT_EVALUATED rather than complete coverage.",
       "consumer": "verify_input_manifest compares file-set union, aggregate and metadata fingerprints plus full recomputed evidence; callers inspect revision status separately.",
       "child_success": "Not applicable: offline fingerprints do not execute a solver or accept child success.",
@@ -107,13 +107,13 @@
       ],
       "test_execution": "Inspected only; generator and manifest tests were not executed.",
       "limitations": [
-        "Seed completeness is the caller's obligation (:184); recomputation cannot discover an omitted unreferenced seed independently.",
-        "Revisions remain NOT_EVALUATED (:171-176); integrity is not solver attestation.",
-        "Traversal continues at :88, :139, :144 and :152 skip empty/seen nodes, graph exits, already-hashed paths and opaque parsing respectively; unresolved coverage remains explicit.",
-        "verify_input_manifest:251-258 converts read/parse errors into FAIL findings, not an empty success record."
+        "Seed completeness is the caller's obligation (:186); recomputation cannot discover an omitted unreferenced seed independently.",
+        "Revisions remain NOT_EVALUATED (:173-178); integrity is not solver attestation.",
+        "Traversal continues at :90, :141, :146 and :154 skip empty/seen nodes, graph exits, already-hashed paths and opaque parsing respectively; unresolved coverage remains explicit.",
+        "verify_input_manifest:253-260 converts read/parse errors into FAIL findings, not an empty success record."
       ],
       "status": "reviewed-with-evidence",
-      "sha256": "7757c389a7375a777bc12cf59981e60cf31dc1b1769afc15afd0b81cd3572f0a"
+      "sha256": "a181815e667c26a5539fe97a7d00f8fa8e382732a16c3e724344a44ced8d5dec"
     }
   ]
 }

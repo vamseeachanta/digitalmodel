@@ -23,7 +23,7 @@ The [OCIMF chart module](https://github.com/vamseeachanta/digitalmodel/blob/90b3
 accepts `csv_file` in `load_data` and `main`, and `output_dir` in `main`, report
 creation and each plotting function. A library call without `output_dir` writes
 to `ocimf_charts` below the working directory at call time. The command-line
-entry retains the repository-relative `docs/charts/phase2/ocimf` destination.
+entry retains the repository-relative `docs/domains/charts/phase2/ocimf` destination.
 Importing the chart module creates neither destination.
 
 The [visualization initializer](https://github.com/vamseeachanta/digitalmodel/blob/90b3e40a5638da4e0a13ba76657a9937e1def452/src/digitalmodel/marine_ops/marine_analysis/visualization/__init__.py)

@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-import pytest
 import yaml
 
 from digitalmodel.solvers.orcaflex.format_converter.single_to_modular import (
@@ -11,6 +10,7 @@ from digitalmodel.solvers.orcaflex.format_converter.single_to_modular import (
 from digitalmodel.solvers.orcaflex.format_converter.modular_to_single import (
     ModularToSingleConverter,
 )
+from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader
 
 
 class TestRoundTrip:
@@ -54,11 +54,16 @@ class TestRoundTrip:
             )
 
     def test_roundtrip_real_a01(self, a01_single_file: Path, tmp_path: Path):
-        """Real A01 file round-trips correctly (semantic equality)."""
+        """Real A01 file round-trips correctly (semantic equality).
+
+        The single-file reader interprets native blank scripts as empty text.
+        The emitted YAML must express that distinction to a standard reader.
+        """
         # Load original
         with open(a01_single_file, encoding="utf-8-sig") as f:
             content = f.read()
-        original = yaml.safe_load(content)
+        original = yaml.load(content, Loader=OrcaFlexLoader)
+        assert original["General"]["RestartStateRecordingTest"] == ""
 
         # single -> modular
         modular_dir = tmp_path / "a01_modular"
@@ -75,8 +80,11 @@ class TestRoundTrip:
         assert report2.success
 
         # Load roundtrip
-        with open(roundtrip_file) as f:
+        with open(roundtrip_file, encoding="utf-8-sig") as f:
             roundtrip = yaml.safe_load(f)
+
+        assert roundtrip["General"]["RestartStateRecordingTest"] == ""
+        assert roundtrip["General"]["LogStartTime"] is None
 
         # Check all top-level sections present
         for key in original:

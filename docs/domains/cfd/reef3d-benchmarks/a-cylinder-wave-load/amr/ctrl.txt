@@ -1,0 +1,44 @@
+// Benchmark A, coarse grid plus one refined level: solver (REEF3D)
+// Written for digitalmodel issue 4811 from the REEF3D 26.12 and DIVEMesh 26.12 command references.
+// Not run yet.
+A 10 6                                       // module: CFD
+
+B 90 1                                       // numerical wave tank on
+B 92 4                                       // second-order Stokes wave
+B 93 0.07 1.22                               // wave height m, period s
+B 96 2.11 4.22                               // generation zone and beach: one and two wavelengths
+B 98 2                                       // generation by relaxation
+B 99 2                                       // beach by relaxation
+
+D 10 4                                       // convection: fifth-order WENO, flux form
+D 20 2                                       // implicit diffusion
+D 30 1                                       // projection method
+
+F 30 3                                       // level set, third-order Runge-Kutta
+F 40 3                                       // level set reinitialisation
+F 42 1.0                                     // length for the first reinitialisation, m
+F 60 0.505                                   // still water level, m
+I 12 1                                       // hydrostatic start
+
+G 1 1                                        // one refined level: cell size halved in x, y, z
+G 15 0.5 9.5 0.0 3.0 0.365 0.645             // free-surface band, clear of inlet and beach end
+G 15 7.0 8.0 1.0 2.0 0.0 0.645               // column that holds the whole wetted cylinder
+G 40 1                                       // place the patches for an even load on the ranks
+
+N 40 3                                       // momentum, third-order Runge-Kutta
+N 41 22.0                                    // end time, s
+N 47 0.1                                     // CFL factor, the same in all three runs
+T 10 0                                       // no turbulence model, as in the OpenFOAM cases
+
+W 1 998.2                                    // water density, kg/m3
+W 22 -9.81                                   // gravity, m/s2
+M 10 16                                      // MPI ranks
+
+P 10 0                                       // no 3D fields
+P 81 7.30 7.70 1.30 1.70 0.0 1.01            // force box around the cylinder
+P 50 5.00 0.60                               // theory at the gauge x = 5 m
+P 51 3.80 0.60                               // wave gauge for the incident/reflected split
+P 51 4.20 0.60                               // wave gauge for the incident/reflected split
+P 51 4.60 0.60                               // wave gauge for the incident/reflected split
+P 51 5.00 0.60                               // wave gauge for the incident/reflected split
+P 51 5.00 1.50                               // gauge on the centre line, as in the measured file

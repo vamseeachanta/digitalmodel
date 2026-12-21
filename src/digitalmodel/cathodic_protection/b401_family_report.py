@@ -47,6 +47,37 @@ def _design_basis(results: Mapping[str, Any]) -> Section:
     )
 
 
+def _input_sources(results: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Return the source records retained by the calculation route."""
+    sources = results.get("input_sources")
+    return (
+        [record for record in sources if isinstance(record, Mapping)]
+        if isinstance(sources, list)
+        else []
+    )
+
+
+def _source_text(record: Mapping[str, Any]) -> str:
+    """Identify a supplied input with its title, locator, address and read date."""
+    return "; ".join(
+        str(record[key])
+        for key in ("title", "locator", "url", "read_on")
+        if record.get(key)
+    )
+
+
+def _connected_by_family(results: Mapping[str, Any]) -> dict[str, float]:
+    """Connected-item allowance (count x current each) per receiving anode family."""
+    totals: dict[str, float] = {}
+    for record in _input_sources(results):
+        if "current_A_each" not in record:
+            continue
+        family = str(record.get("anode_family", "-"))
+        load = float(record["count"]) * float(record["current_A_each"])
+        totals[family] = totals.get(family, 0.0) + load
+    return totals
+
+
 def _demand_series(
     results: Mapping[str, Any], design_life: float
 ) -> dict[str, list[float]]:
@@ -72,11 +103,33 @@ def _demand_series(
                 )
                 for year in (0.0, design_life)
             ]
+    labels = _allowance_labels(results)
+    for family, load in _connected_by_family(results).items():
+        series[labels[family]] = [load, load]
     return series
+
+
+def _allowance_labels(results: Mapping[str, Any]) -> dict[str, str]:
+    """Figure and table label per family's connected allowance, unique among zones."""
+    connected = _connected_by_family(results)
+    taken = set(_zone_names(results))
+    labels: dict[str, str] = {}
+    for family in connected:
+        base = "Connected allowances"
+        if len(connected) > 1:
+            base = f"{base} ({family})"
+        label, n = base, 1
+        while label in taken:
+            label = f"{base} (connected items)" if n == 1 else f"{base} (connected items {n})"
+            n += 1
+        taken.add(label)
+        labels[family] = label
+    return labels
 
 
 def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
     demand = _mapping(results.get("current_demand_A"))
+    sources = _input_sources(results)
     rows: list[list[Any]] = []
     for name in _zone_names(results):
         row = _mapping(demand.get(name))
@@ -89,8 +142,21 @@ def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
                 row.get("I_initial_A", ""),
                 row.get("I_mean_A", ""),
                 row.get("I_final_A", ""),
+                "; ".join(
+                    _source_text(record)
+                    for record in sources
+                    if record.get("zone") == name
+                ),
             ]
         )
+    labels = _allowance_labels(results)
+    for family, load in _connected_by_family(results).items():
+        source = "; ".join(
+            _source_text(record)
+            for record in sources
+            if "current_A_each" in record and record.get("anode_family") == family
+        )
+        rows.append([labels[family], "-", family, "-", load, load, load, source])
     rows.append(
         [
             "Total",
@@ -100,6 +166,7 @@ def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
             demand.get("total_initial_A", ""),
             demand.get("total_mean_A", ""),
             demand.get("total_final_A", ""),
+            "-",
         ]
     )
     return rows
@@ -122,14 +189,21 @@ def _current_demand(results: Mapping[str, Any]) -> Section:
                     "Initial",
                     "Mean",
                     "Final",
+                    "Source",
                 ],
-                units=["-", "-", "-", "m2", "A", "A", "A"],
+                units=["-", "-", "-", "m2", "A", "A", "A", "-"],
                 rows=rows,
                 source="cfg[results][current_demand_A]",
             ),
             FigureBlock(
                 title="Maintenance current demand over the design life",
-                caption="Concrete reinforcement demand is constant because Table x-3 is mean-only.",
+                caption=(
+                    "Maintenance demand uses mean density over the design life, "
+                    "with connected-item allowances by anode family. Concrete "
+                    "reinforcement maintenance demand is constant. The table "
+                    "retains separate initial and final design checks, including "
+                    "supplied effective phase densities where provided."
+                ),
                 figure_id="fig-cp-demand-vs-time",
                 plotly=figure_from_columns(
                     "line",
@@ -315,6 +389,12 @@ def _adequacy(results: Mapping[str, Any]) -> Section:
 
 
 def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
+    from digitalmodel.cathodic_protection.report_adapters import (
+        _coating_citations,
+        _input_source_usage,
+        _published_density_zones,
+    )
+
     families = _mapping(results.get("anode_families"))
     usage: list[tuple[str, list[Any]]] = [
         (f"{name}: electrochemistry and utilization", row.get("citations") or [])
@@ -322,19 +402,17 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
     ]
     densities = _mapping(results.get("current_densities_A_m2"))
     breakdown = _mapping(results.get("coating_breakdown"))
+    published = _published_density_zones(results)
     for name in _zone_names(results):
-        usage.append(
-            (
-                f"{name}: design current density",
-                _mapping(densities.get(name)).get("citations") or [],
+        if name not in published:  # a published density replaces the tabulated one
+            usage.append(
+                (
+                    f"{name}: design current density",
+                    _mapping(densities.get(name)).get("citations") or [],
+                )
             )
-        )
-        usage.append(
-            (
-                f"{name}: coating breakdown",
-                _mapping(breakdown.get(name)).get("citations") or [],
-            )
-        )
+        usage.append((f"{name}: coating breakdown", _coating_citations(name, breakdown, published)))
+    usage.extend(_input_source_usage(results))
     return usage
 
 

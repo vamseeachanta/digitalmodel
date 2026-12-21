@@ -83,7 +83,7 @@ Multiple structures validated
 **Generated**: 2025-10-03
 **File**: `tests/marine_engineering/plots/rao_qa/rao_amplitude_all_dof.png`
 
-![RAO Plot](../tests/marine_engineering/plots/rao_qa/rao_amplitude_all_dof.png)
+![RAO Plot](../../../tests/marine_ops/marine_engineering/plots/rao_qa/rao_amplitude_all_dof.png)
 
 **Plot Features**:
 - ✓ All 5 headings displayed with distinct colors

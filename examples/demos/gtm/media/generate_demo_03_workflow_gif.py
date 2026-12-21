@@ -24,6 +24,8 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
+from media_sources import record
+
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPORT_HTML = SCRIPT_DIR.parent / "output" / "demo_03_mudmat_installation_report.html"
 OUTPUT_GIF = SCRIPT_DIR / "demo_03_mudmat_installation_workflow.gif"
@@ -127,7 +129,7 @@ def scene_prompt() -> str:
         The agent resolves it to the correct demo and parameters.
     </div>
     <div class="terminal">
-        <span class="prompt">user@ace-linux ~/digitalmodel $</span><br>
+        <span class="prompt">engineer@host ~/digitalmodel $</span><br>
         <span class="comment"># Ask the AI agent for a deepwater installation analysis</span><br><br>
         <span class="accent">&#9654;</span>
         <span class="cmd"> "Screen mudmat installation feasibility for</span><br>
@@ -351,6 +353,7 @@ def main():
 
     print(f"Total frames: {len(all_frames)}")
     frames_to_gif(all_frames, OUTPUT_GIF)
+    record(OUTPUT_GIF.name, ["demo_03_mudmat_installation_results.json"])
     size_kb = OUTPUT_GIF.stat().st_size / 1024
     print(f"Saved: {OUTPUT_GIF} ({size_kb:.0f} KB, {len(all_frames)} frames)")
 

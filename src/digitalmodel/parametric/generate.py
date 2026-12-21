@@ -2,7 +2,7 @@
 validate against held-out interior points, and stamp provenance.
 
 Decision 1 of the spec. For the pilot the response is computed by the workflow's
-own math (``get_sn_curve`` + ``miner_damage``), so the atlas is identical to a
+own math (the same curve objects + ``miner_damage``), so the atlas is identical to a
 live ``mooring_fatigue`` run rather than a re-derivation.
 """
 
@@ -25,13 +25,19 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 # response functions keyed by workflow basename -----------------------------
 
 
-def _mooring_fatigue_damage(point: dict[str, Any], environment: str) -> float:
+def _mooring_fatigue_damage(point: dict[str, Any], environment: str | None = None) -> float:
     """Miner damage for a single (tension_range, n_cycles) cell — exactly the
     per-bin quantity the mooring_fatigue workflow sums."""
     from digitalmodel.fatigue.damage import miner_damage
     from digitalmodel.fatigue.sn_curves import get_sn_curve
+    from digitalmodel.mooring_fatigue.curves import MOORING_CURVES, STRESS_RANGE
 
-    sn_curve = get_sn_curve(str(point["sn_curve"]), environment)
+    name = str(point["sn_curve"])
+    sn_curve = MOORING_CURVES.get(name)
+    if sn_curve is None:
+        sn_curve = get_sn_curve(name, environment)
+    elif sn_curve.load_variable != STRESS_RANGE:
+        raise ValueError(f"{name} takes a tension ratio, not a stress range")
     # the atlas may grid directly on the derived stress axis (#830), else derive
     # stress from the raw tension/area pair.
     if "stress_MPa" in point:
@@ -166,7 +172,7 @@ def _free_span_utilisation(point: dict[str, Any]) -> float:
         sn_curve_class="F",
         environment=EnvironmentType("seawater_cp"),
         gamma_on_IL=1.1,
-        gamma_on_CF=1.3,
+        gamma_on_CF=1.2,
         gamma_k=1.15,
     )
     result = FreespanVIVFatigue(
@@ -175,9 +181,12 @@ def _free_span_utilisation(point: dict[str, Any]) -> float:
     return float(result.span_utilization)
 
 
-def _pile_capacity_kn(point: dict[str, Any]) -> float:
+def _pile_capacity_kn(
+    point: dict[str, Any], tip_condition: str = "open_lower_bound"
+) -> float:
     """API RP 2GEO alpha-method axial pile capacity (kN) — geometry/soil only;
-    the load case is applied at query time."""
+    the load case is applied at query time. The atlas has no wall axis, so the
+    tip resistance is the lower bound for an open-ended pile of any wall."""
     from digitalmodel.geotechnical.pile_capacity import alpha_method_capacity
 
     result = alpha_method_capacity(
@@ -186,6 +195,7 @@ def _pile_capacity_kn(point: dict[str, Any]) -> float:
         Su=float(point["Su_kpa"]),
         sigma_v=float(point["sigma_v_kpa"]),
         Nc=float(point.get("Nc", 9.0)),
+        tip_condition=tip_condition,
     )
     return float(result.total_capacity_kn)
 
@@ -229,7 +239,12 @@ def _spectral_fatigue_annual_damage(
         LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
     )
 
-    # Response-grid follow-up #4094 (from #2613): preserve the legacy fatigue basis.
+    # No grid converges for a constant gain (#4094, PRO-93): the stress PSD keeps
+    # the omega^-5 wave tail, m4 grows with ln(cutoff) and Dirlik damage rises
+    # by 1-2.5 % per doubling of cutoff and points for Tp 4-20 s. A constant gain
+    # at high frequency is not physical (a real stress RAO rolls off), so the
+    # legacy 2.0 rad/s band is kept as a stated truncation of this quasi-static
+    # screening model, not as a converged grid.
     omega, s_omega = WaveSpectra().jonswap(
         hs=float(point["Hs"]), tp=float(point["Tp"]), gamma=gamma,
         freq_max=LEGACY_FREQ_MAX, n_points=LEGACY_N_POINTS,
@@ -248,9 +263,11 @@ _FPSO_REF_VESSEL = {"loa": 330.0, "beam": 60.0, "draft": 22.0,
                     "freeboard": 25.0, "displacement": 320000.0}
 _FPSO_REF_ENV = {"gamma": 3.3, "wave_heading": 45.0, "wind_speed": 20.0,
                  "wind_heading": 45.0, "current_speed": 1.5, "current_heading": 30.0}
+# chain_source: the public chain table has no records, so the reference case
+# names its formula chain as empirical screening input (#4278 item 21).
 _FPSO_REF_MOORING = {"n_lines": 8, "chain_diameter": 120.0, "chain_grade": "R4",
                      "chain_link_type": "Studless", "line_length": 2000.0,
-                     "pretension": 1500000.0}
+                     "pretension": 1500000.0, "chain_source": "empirical_screening"}
 
 
 def _fpso_max_line_tension_N(point: dict[str, Any]) -> float:
@@ -362,7 +379,7 @@ def _span_rectification_utilisation(point: dict[str, Any]) -> float:
         sn_curve_class="F",
         environment=EnvironmentType("seawater_cp"),
         gamma_on_IL=1.1,
-        gamma_on_CF=1.3,
+        gamma_on_CF=1.2,
         gamma_k=1.15,
     )
     allowable = SpanAllowableLength(inp, submerged_weight_N_m=850.0).max_span_m()
@@ -372,7 +389,9 @@ def _span_rectification_utilisation(point: dict[str, Any]) -> float:
 def _fowt_mbr_utilisation(point: dict[str, Any]) -> float:
     """FOWT watch-circle vs dynamic-cable MBR utilisation (mbr_limit / governing
     bend radius) for one (watch_circle_radius, mbr_limit_m) point, at a fixed
-    reference cable geometry. UC <= 1 passes (governing radius >= MBR limit)."""
+    reference cable geometry. UC <= 1 passes (governing radius >= MBR limit).
+    The radius of this cable falls to zero at a 30 m offset (span = L - h),
+    where the utilisation is infinite; the registered axis ends at 25 m."""
     from digitalmodel.orcaflex.mooring_design_fowt import (
         DynamicCableConfig,
         check_watch_circle_vs_cable,
@@ -385,6 +404,8 @@ def _fowt_mbr_utilisation(point: dict[str, Any]) -> float:
         mbr_limit_m=float(point["mbr_limit_m"]),
     )
     result = check_watch_circle_vs_cable(float(point["watch_circle_radius"]), cable)
+    if result.governing_bend_radius_m <= 0.0:
+        return math.inf
     return float(result.mbr_limit_m / result.governing_bend_radius_m)
 
 

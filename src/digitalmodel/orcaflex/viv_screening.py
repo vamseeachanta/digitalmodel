@@ -10,17 +10,26 @@ pass/fail assessment.
 Does NOT require OrcFxAPI — all calculations are analytical.
 
 References:
-    - DNV-RP-C205 (2019): Environmental Conditions and Environmental Loads, Section 9
+    - DNV-RP-C205 (2019): Environmental Conditions and Environmental Loads, Section 9.
+      The lock-in band and the stability parameter follow the October 2010 edition,
+      Sec. 9.1.7 and 9.1.8; the 2019 edition is not held.
     - DNV-RP-F105 (2017): Free Spanning Pipelines (VIV of pipeline spans)
     - Blevins (1990): Flow-Induced Vibrations
 """
 
 import math
 from enum import Enum
+from numbers import Integral
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from digitalmodel.viv_lock_in_bands import (  # noqa: F401  (re-exported names)
+    CF_LOCK_IN_VR_HIGH_MASS_RATIO,
+    CF_LOCK_IN_VR_LOW_MASS_RATIO,
+    IL_LOCK_IN_VR,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -89,6 +98,10 @@ def strouhal_number(reynolds: float) -> float:
 # estimate_response_amplitude; these endpoints are not a verified standard limit.
 CF_RESPONSE_VR_RANGE = (4.0, 8.0)
 
+# Cross-flow lock-in bands of DNV-RP-C205 (October 2010) Sec. 9.1.7, defined once in
+# ``digitalmodel.viv_lock_in_bands`` (#5287). This module screens risers and pipelines in
+# water, which the clause names as low mass ratio.
+
 
 class VIVScreeningInput(BaseModel):
     """Input for VIV screening assessment.
@@ -105,8 +118,8 @@ class VIVScreeningInput(BaseModel):
                                description="Mass ratio m* = (m + m_a) / (rho * pi/4 * D^2)")
     damping_ratio: float = Field(0.01, ge=0.0, description="Structural damping ratio zeta")
     lock_in_vr_range: Tuple[float, float] = Field(
-        CF_RESPONSE_VR_RANGE,
-        description="Reduced velocity range for cross-flow lock-in",
+        CF_LOCK_IN_VR_LOW_MASS_RATIO,
+        description="Reduced velocity range for cross-flow lock-in, DNV-RP-C205 (2010) 9.1.7",
     )
 
     @field_validator("lock_in_vr_range", mode="before")
@@ -171,18 +184,19 @@ class VIVScreeningInput(BaseModel):
 
     @property
     def stability_parameter(self) -> float:
-        """Stability parameter Ks = 2 * m* * zeta.
+        """Stability parameter Ks = 2 m_e delta / (rho D^2), with delta = 2 pi zeta.
 
-        High Ks (>16) means VIV suppressed.
-        Reference: DNV-RP-C205 Section 9.1.3.
+        With m* = m_e / (rho pi D^2 / 4), added mass included, this is pi^2 m* zeta.
+        Reference: DNV-RP-C205 (October 2010) Sec. 9.1.8; the same equation as
+        DNV-RP-F105 (February 2006) Sec. 4.1.8.
         """
-        return 2.0 * self.mass_ratio * self.damping_ratio
+        return math.pi**2 * self.mass_ratio * self.damping_ratio
 
     def check_reduced_velocity(self, natural_freq: float) -> Dict:
         """Check if reduced velocity falls in lock-in range.
 
         Vr = V / (fn * D)
-        Cross-flow lock-in typically: 4 < Vr < 8.
+        Cross-flow lock-in: 3 < Vr < 16 for risers and pipelines (``lock_in_vr_range``).
         In-line lock-in typically: 1 < Vr < 3.5.
 
         Args:
@@ -196,7 +210,7 @@ class VIVScreeningInput(BaseModel):
         _finite_argument("reduced_velocity", vr)
 
         cf_lock_in = self.current_speed > 0 and self.lock_in_vr_range[0] <= vr <= self.lock_in_vr_range[1]
-        il_lock_in = 1.0 <= vr <= 3.5
+        il_lock_in = IL_LOCK_IN_VR[0] <= vr <= IL_LOCK_IN_VR[1]
 
         shedding = self.shedding_details
         result = {
@@ -375,7 +389,35 @@ class VIVScreeningResult(BaseModel):
     critical_mode: Optional[int] = Field(None, description="Mode number at risk of lock-in")
     critical_vr: Optional[float] = Field(None, description="Reduced velocity of critical mode")
     details: List[Dict] = Field(default_factory=list, description="Per-mode check details")
-    disposition: str = Field("screened", description="screened or unstable")
+    disposition: str = Field(
+        "screened",
+        description="screened, unstable, or undeclared_inputs (no pass on model defaults)",
+    )
+    undeclared_inputs: List[str] = Field(
+        default_factory=list,
+        description="Physical inputs taken from illustrative model defaults, not case data",
+    )
+
+
+# Physical inputs that a case shall declare; model defaults are illustrative only.
+DECLARED_SCREENING_INPUTS = (
+    "outer_diameter", "current_speed", "kinematic_viscosity", "mass_ratio", "damping_ratio",
+)
+DECLARED_BEAM_INPUTS = (
+    "length", "outer_diameter", "inner_diameter", "youngs_modulus",
+    "mass_per_length", "effective_tension", "boundary",
+)
+
+
+def _undeclared_inputs(viv_input: "VIVScreeningInput", beam: "BeamProperties") -> List[str]:
+    """Physical fields left at illustrative model defaults (#3283 V09)."""
+    return [
+        f"input.{name}" for name in DECLARED_SCREENING_INPUTS
+        if name not in viv_input.model_fields_set
+    ] + [
+        f"beam.{name}" for name in DECLARED_BEAM_INPUTS
+        if name not in beam.model_fields_set
+    ]
 
 
 def viv_screening(
@@ -401,8 +443,10 @@ def viv_screening(
     Reference: DNV-RP-C205 Section 9, DNV-RP-F105 Section 5.
     """
     _validate_n_modes(n_modes)
+    undeclared = _undeclared_inputs(viv_input, beam)
     if beam.is_unstable:
-        return VIVScreeningResult(screening_pass=False, modes_checked=0, disposition="unstable")
+        return VIVScreeningResult(screening_pass=False, modes_checked=0, disposition="unstable",
+                                  undeclared_inputs=undeclared)
     details = []
     critical_mode = None
     critical_vr = None
@@ -413,35 +457,68 @@ def viv_screening(
         fn = beam.natural_frequency(mode_n)
         check = viv_input.check_reduced_velocity(fn)
         check["mode"] = mode_n
-        check["a_d_ratio"] = estimate_response_amplitude(
-            viv_input.current_speed / (fn * viv_input.outer_diameter),
-            viv_input.outer_diameter, viv_input.stability_parameter,
-        )
-
-        if check["cross_flow_lock_in"] or check["in_line_lock_in"]:
+        # Between the two bands DNV-RP-F105 (2006) still gives an in-line response
+        # (4.3.5, to V_R = 4.5) and a cross-flow one (Figure 4-5, from V_R = 2).
+        vr = viv_input.current_speed / (fn * viv_input.outer_diameter)
+        # The response curve covers 4 to 8 only. In the rest of the lock-in band the
+        # response is not established, which is not the same as zero.
+        modelled = CF_RESPONSE_VR_RANGE[0] <= vr <= CF_RESPONSE_VR_RANGE[1]
+        amplitude = None if check["cross_flow_lock_in"] and not modelled else (
+            estimate_response_amplitude(
+                vr, viv_input.outer_diameter, viv_input.stability_parameter, decimals=None))
+        if check["cross_flow_lock_in"] and amplitude is not None and not amplitude > 0:
+            # Inclusive band edge or suppressed response: a locked mode with zero
+            # modelled A/D is indeterminate, not zero response (#3283 V02).
+            amplitude = None
+        check["a_d_ratio"] = None if amplitude is None else round_positive(amplitude, 4)
+        between_bands = 3.5 < vr < min(viv_input.lock_in_vr_range[0], 4.5)
+        if check["cross_flow_lock_in"] or check["in_line_lock_in"] or between_bands:
             overall_pass = False
-            if check["a_d_ratio"] > largest_response:
+            # A flagged mode without an established response ranks above a zero one.
+            response = 1e-9 if check["a_d_ratio"] is None else check["a_d_ratio"]
+            if response > largest_response:
                 critical_mode = mode_n
                 critical_vr = check["reduced_velocity"]
-                largest_response = check["a_d_ratio"]
+                largest_response = response
 
         details.append(check)
 
+    # A verdict on illustrative defaults is not a screening of the case (#3283 V09).
+    disposition = "undeclared_inputs" if undeclared else "screened"
     return VIVScreeningResult(
-        screening_pass=overall_pass,
+        screening_pass=overall_pass and not undeclared,
         modes_checked=n_modes,
         critical_mode=critical_mode,
         critical_vr=critical_vr,
         details=details,
+        disposition=disposition,
+        undeclared_inputs=undeclared,
     )
+
+
+def round_positive(value: float, decimals: int) -> float:
+    """Round for presentation without turning a positive value into zero.
+
+    A value that would round to zero keeps four significant figures instead
+    (#3283 V03: rounding zeroed a positive near-boundary response).
+    """
+    rounded = round(value, decimals)
+    if rounded == 0 and value > 0:
+        return float(f"{value:.4g}")
+    return rounded
 
 
 def estimate_response_amplitude(
     reduced_velocity: float,
     outer_diameter: float,
     stability_parameter: float,
+    decimals: Optional[int] = 4,
 ) -> float:
     """Estimate cross-flow VIV response amplitude A/D.
+
+    The default rounds to four decimals for presentation. Damage and verdict
+    calculations shall pass ``decimals=None``: rounding converts a positive
+    near-boundary response to zero (issue #3283, V03).
 
     Simplified empirical relation from DNV-RP-C205 Figure 9-3:
     A/D ≈ f(Vr, Ks)
@@ -457,11 +534,18 @@ def estimate_response_amplitude(
     Returns:
         Estimated A/D ratio (amplitude / diameter).
 
+    ``outer_diameter`` is validated but does not enter the dimensionless
+    ratio; dimensional amplitude is A = (A/D) * D at the caller.
+
     Reference: DNV-RP-C205 Figure 9-3.
     """
     _finite_argument("reduced_velocity", reduced_velocity)
     _finite_argument("outer_diameter", outer_diameter, positive=True)
     _finite_argument("stability_parameter", stability_parameter)
+    if decimals is not None and (
+        isinstance(decimals, bool) or not isinstance(decimals, Integral) or decimals < 0
+    ):
+        raise ValueError(f"decimals must be None or an integer >= 0, got {decimals!r}")
     # Check if in lock-in range (cross-flow: 4-8)
     lower, upper = CF_RESPONSE_VR_RANGE
     if reduced_velocity < lower or reduced_velocity > upper:
@@ -478,4 +562,5 @@ def estimate_response_amplitude(
     vr_width = (upper - lower) / 2.0
     shape = max(0, 1.0 - ((reduced_velocity - vr_center) / vr_width) ** 2)
 
-    return round(a_d_peak * shape, 4)
+    amplitude = a_d_peak * shape
+    return amplitude if decimals is None else round(amplitude, decimals)

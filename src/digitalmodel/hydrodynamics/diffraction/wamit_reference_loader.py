@@ -18,6 +18,7 @@ References:
 
 from __future__ import annotations
 
+import contextlib
 import logging
 from datetime import datetime
 from pathlib import Path
@@ -36,6 +37,7 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     HydrodynamicMatrix,
     RAOComponent,
     RAOSet,
+    require_water_depth,
 )
 
 logger = logging.getLogger(__name__)
@@ -243,12 +245,24 @@ class WamitReferenceLoader:
             raise ValueError("Missing required field: raos")
 
         # Parse water depth
-        water_depth_raw = data.get("water_depth", "infinite")
-        water_depth = _parse_water_depth(water_depth_raw)
+        if data.get("water_depth") is None:
+            raise ValueError(
+                "Missing required field: water_depth (use 'infinite' for deep water)"
+            )
+        water_depth = _parse_water_depth(data["water_depth"])
 
         # Validate RAO data structure
         frequencies_rad_s = [float(f) for f in frequencies_raw]
         headings_deg = [float(h) for h in headings_raw]
+        if not all(np.isfinite(frequencies_rad_s)) or not (
+            frequencies_rad_s[0] > 0 and np.all(np.diff(frequencies_rad_s) > 0)
+        ):
+            raise ValueError(
+                "frequencies_rad_s must be finite, positive and strictly "
+                f"increasing, got {frequencies_rad_s}"
+            )
+        if not all(np.isfinite(headings_deg)):
+            raise ValueError(f"headings_deg must be finite, got {headings_deg}")
         nfreq = len(frequencies_rad_s)
         nhead = len(headings_deg)
 
@@ -427,7 +441,10 @@ class WamitReferenceLoader:
 
         Constructs the full schema-compliant result object with RAOSet,
         AddedMassSet, and DampingSet. DOFs not present in rao_data are
-        filled with zero arrays.
+        filled with NaN arrays (D2-05) and listed in ``RAOSet.notes``, so
+        consumers that check finiteness refuse them instead of reading a
+        zero response. Absent matrix sets are zero matrices marked
+        ``source="placeholder"``.
 
         Args:
             vessel_name: Vessel identifier.
@@ -470,9 +487,9 @@ class WamitReferenceLoader:
                 mag = np.array(rao_data[dof_name]["magnitude"], dtype=np.float64)
                 phase = np.array(rao_data[dof_name]["phase"], dtype=np.float64)
             else:
-                # Fill missing DOFs with zeros
-                mag = np.zeros((nfreq, nhead), dtype=np.float64)
-                phase = np.zeros((nfreq, nhead), dtype=np.float64)
+                # Absent DOF: NaN marks missing data, not a zero response.
+                mag = np.full((nfreq, nhead), np.nan, dtype=np.float64)
+                phase = np.full((nfreq, nhead), np.nan, dtype=np.float64)
 
             components[dof_name] = RAOComponent(
                 dof=dof_enum,
@@ -507,6 +524,12 @@ class WamitReferenceLoader:
             created_date=now,
             source_file=source,
         )
+        absent_dofs = [name for name in _DOF_NAMES if name not in rao_data]
+        if absent_dofs:
+            rao_set.notes = (
+                "absent RAO DOFs (NaN-filled, not reference data): "
+                + ", ".join(absent_dofs)
+            )
 
         # Build added mass matrices
         am_matrices = _build_matrix_list(added_mass_data, "added_mass", freq_arr)
@@ -566,25 +589,18 @@ class WamitReferenceLoader:
 def _parse_water_depth(raw: Any) -> float:
     """Parse water depth from YAML value.
 
-    Accepts numeric values or string 'infinite'/'inf'.
+    Accepts positive numeric values or string 'infinite'/'inf'.
 
     Returns:
         Water depth in metres, or float('inf') for deep water.
     """
-    if isinstance(raw, (int, float)):
-        return float(raw)
     if isinstance(raw, str):
-        normalized = raw.strip().lower()
-        if normalized in ("infinite", "inf", "deep"):
-            return float("inf")
-        try:
-            return float(normalized)
-        except ValueError:
-            raise ValueError(
-                f"Cannot parse water_depth '{raw}'. "
-                "Use a numeric value or 'infinite'."
-            )
-    raise ValueError(f"Unexpected water_depth type: {type(raw).__name__}")
+        with contextlib.suppress(ValueError):
+            raw = float(raw)
+    try:
+        return require_water_depth(raw)
+    except ValueError as exc:
+        raise ValueError(f"Cannot use water_depth: {exc}") from exc
 
 
 def _validate_matrix_entries(entries: list, label: str) -> None:

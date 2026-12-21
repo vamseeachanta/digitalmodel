@@ -243,6 +243,11 @@ class PipeStressAnalyzer:
         """
         Calculate pressure-induced stresses in pipe
 
+        Thin-wall hoop stress on the inner radius,
+        sigma_h = (p_i - p_o) * r_i / t; radial stress -p_i (inner surface);
+        closed-end axial stress (p_i - p_o) * r_i^2 / (r_o^2 - r_i^2).
+        No standard is stated in source for this variant.
+
         Args:
             internal_pressure: Internal pressure (Pa)
             external_pressure: External pressure (Pa)

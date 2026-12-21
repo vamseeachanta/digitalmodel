@@ -34,10 +34,14 @@ small) and common UT practice; they are configurable, not code mandates.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
+from numbers import Integral, Real
 from typing import Optional
 
 import numpy as np
 import pandas as pd
+
+from digitalmodel.common.limits import within_limit
 
 # RSF below which the component is in repair/replace territory — more field
 # readings will not change the need for an engineering (Level 3) assessment.
@@ -95,10 +99,12 @@ class MeasurementSufficiency:
         ut_tolerance_in: float = 0.020,
         min_lml_profile_cells: int = 5,
     ) -> None:
-        self.min_readings = min_readings
-        self.max_cov_gml = max_cov_gml
-        self.ut_tolerance_in = ut_tolerance_in
-        self.min_lml_profile_cells = min_lml_profile_cells
+        # Thresholds must support their comparisons: a NaN tolerance would
+        # silently suppress the sensitivity action (#3279 A17).
+        self.min_readings = _positive_int(min_readings, "min_readings")
+        self.max_cov_gml = _positive_real(max_cov_gml, "max_cov_gml")
+        self.ut_tolerance_in = _positive_real(ut_tolerance_in, "ut_tolerance_in")
+        self.min_lml_profile_cells = _positive_int(min_lml_profile_cells, "min_lml_profile_cells")
 
     # ------------------------------------------------------------------
     def evaluate(
@@ -120,16 +126,61 @@ class MeasurementSufficiency:
                 ``verdict``, ``t_min_in``, ``margin_in``).
             level2_result: dict from ``Level2Engine.evaluate`` (needs ``rsf``,
                 ``rsf_a``, ``t_mm_in``).
+
+        Raises:
+            ValueError: if a measured reading is infinite or negative,
+                ``nominal_wt_in`` is not finite and positive, the Level 1
+                ``margin_in`` is missing or non-finite while strength was
+                evaluated, a Level 1 ``ACCEPT`` carries a negative
+                ``margin_in``, or ``rsf_a`` is not finite and positive
+                (#3279 A17).  A NaN ``rsf`` (strength not evaluated) returns
+                ``ESCALATE`` before the margin is required.
         """
         atype = assessment_type.upper().strip()
+        arr = grid_df.to_numpy(dtype=float)
+        readings = arr[~np.isnan(arr)]
+        if not np.isfinite(readings).all() or (readings < 0).any():
+            raise ValueError("Thickness readings must be finite and nonnegative.")
+        # A NaN nominal wall disables the degraded-cell count (#3279 A17).
+        nominal_wt_in = _positive_real(nominal_wt_in, "nominal_wt_in")
+        rsf_a = _positive_real(level2_result.get("rsf_a"), "level2_result['rsf_a']")
+        rsf_value = level2_result.get("rsf")
+        if isinstance(rsf_value, bool) or not isinstance(rsf_value, Real):
+            raise ValueError("level2_result['rsf'] must be a number (NaN when not evaluated)")
         metrics = self._metrics(grid_df, nominal_wt_in, level1_result, level2_result)
 
-        rsf = float(level2_result["rsf"])
-        rsf_a = float(level2_result["rsf_a"])
+        rsf = float(rsf_value)
         l1_pass = level1_result.get("verdict") == "ACCEPT"
 
         reasons: list = []
         actions: list = []
+
+        if math.isnan(rsf) or rsf == math.inf:
+            reasons.append(
+                "Level 2 strength was not evaluated (RSF is not finite); field "
+                "measurements cannot be judged sufficient for a verdict."
+            )
+            actions.append(SufficiencyAction(
+                action="escalate_level_3",
+                location="office / engineering review",
+                rationale="strength result not evaluated",
+            ))
+            return SufficiencyResult(
+                status="ESCALATE", confidence="low",
+                reasons=reasons, actions=actions, metrics=metrics,
+            )
+        # A sufficiency verdict needs the Level 1 thickness margin (#3279 A17).
+        margin_in = _real(level1_result.get("margin_in"), "level1_result['margin_in']")
+        # margin_in = t_mm - t_min; a Level 1 ACCEPT with a negative margin
+        # is contradictory and cannot support sufficiency (#3279 A17).
+        # Rounding of a wall exactly at t_min is not a contradiction.
+        t_mm, t_min = level1_result.get("t_mm_in"), level1_result.get("t_min_in")
+        at_limit = None not in (t_mm, t_min) and within_limit(t_min, t_mm)
+        if l1_pass and margin_in < 0.0 and not at_limit:
+            raise ValueError(
+                "level1_result verdict ACCEPT contradicts margin_in="
+                f"{margin_in!r} < 0 (t_mm below t_min)"
+            )
 
         # --- Precedence 1: severe loss → escalate (data won't change need) ---
         if rsf < _SEVERE_RSF_FLOOR:
@@ -181,7 +232,8 @@ class MeasurementSufficiency:
                 rationale="high scatter — possible localised metal loss",
             ))
 
-        if atype == "LML" and metrics["profile_cells"] < self.min_lml_profile_cells:
+        # Only an observed local flaw has a profile to resolve.
+        if atype == "LML" and 0 < metrics["profile_cells"] < self.min_lml_profile_cells:
             reasons.append(
                 f"Local flaw is resolved by only {metrics['profile_cells']} grid cells; "
                 "the critical (river-bottom) thickness profile is under-sampled."
@@ -226,9 +278,8 @@ class MeasurementSufficiency:
             )
 
         # --- Precedence 3: data adequate → sufficient or escalate by verdict ---
-        if l1_pass and rsf >= rsf_a:
-            comfortable = (metrics["t_margin_in"] is None
-                           or metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in)
+        if l1_pass and within_limit(rsf_a, rsf):
+            comfortable = metrics["t_margin_in"] >= 2.0 * self.ut_tolerance_in
             reasons.append(
                 "Grid coverage and scatter are adequate and Level 1 passes with margin "
                 "— the field measurements are sufficient to support the verdict."
@@ -240,7 +291,7 @@ class MeasurementSufficiency:
             )
 
         # Data adequate but Level 1 fails or Level 2 below RSFa → office escalation.
-        if not l1_pass and rsf >= rsf_a:
+        if not l1_pass and within_limit(rsf_a, rsf):
             reasons.append(
                 "Level 1 fails (t_mm < t_min) but Level 2 RSF passes — a formal "
                 "Level 2 re-rating in the office is warranted; field data is adequate."
@@ -319,3 +370,22 @@ class MeasurementSufficiency:
             "rsf": float(level2_result.get("rsf", 0.0)),
             "rsf_a": float(level2_result.get("rsf_a", 0.0)),
         }
+
+
+def _real(value, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number; got {value!r}")
+    return float(value)
+
+
+def _positive_real(value, name: str) -> float:
+    value = _real(value, name)
+    if value <= 0.0:
+        raise ValueError(f"{name} must be positive; got {value!r}")
+    return value
+
+
+def _positive_int(value, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, Integral) or value < 1:
+        raise ValueError(f"{name} must be a positive integer; got {value!r}")
+    return int(value)

@@ -1,0 +1,316 @@
+{
+ "coarse": {
+  "setup": {
+   "case": "VS-01 laminar cylinder Re 100",
+   "grid": "coarse",
+   "domain": "standard",
+   "Re": 100.0,
+   "D": 1.0,
+   "U": 1.0,
+   "nu": 0.01,
+   "dt": 0.012,
+   "end_time": 220.0,
+   "upstream_downstream_half_height": [
+    20.0,
+    50.0,
+    20.0
+   ],
+   "blockage": 0.025,
+   "counts": {
+    "q": 32,
+    "r": 32,
+    "up": 24,
+    "down": 160,
+    "side": 24
+   },
+   "cells_expected": 20352,
+   "cells_round_cylinder": 128,
+   "first_cell_on_side_axis": 0.010431011796181817,
+   "outer_gradings": {
+    "up": 17.8375,
+    "down": 4.7196,
+    "side": 17.8375
+   },
+   "schemes": "backward; Gauss linearUpwind grad(U); Gauss linear corrected",
+   "pimple": "nOuterCorrectors 1, nCorrectors 2, nNonOrthogonalCorrectors 0",
+   "p_tolerance": 1e-06,
+   "start": "potential flow + Lamb-Oseen vortex at (2, 0.3), circulation 0.5, core 0.5"
+  },
+  "manifest": {
+   "solver": "pimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "0xd87",
+   "ranks": 2,
+   "partition": "hierarchical",
+   "partition_md5": "1798dee824e6e4c4b9ce41d4f1ce30a7",
+   "cells": 20352,
+   "mesh_ok": true,
+   "max_non_orthogonality": 43.50218061,
+   "max_skewness": 0.504565912,
+   "max_aspect_ratio": 17.83753116,
+   "steps": 18333,
+   "max_courant": 0.9812489387,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 0.7,
+    "decomposePar": 0.7,
+    "solver": 1275.0,
+    "reconstructPar": 0.6
+   },
+   "us_per_cell_step": 3.417,
+   "machine_state": "shared with other work during the run; rates are upper bounds",
+   "date": "2026-12-18"
+  }
+ },
+ "medium": {
+  "setup": {
+   "case": "VS-01 laminar cylinder Re 100",
+   "grid": "medium",
+   "domain": "standard",
+   "Re": 100.0,
+   "D": 1.0,
+   "U": 1.0,
+   "nu": 0.01,
+   "dt": 0.008,
+   "end_time": 220.0,
+   "upstream_downstream_half_height": [
+    20.0,
+    50.0,
+    20.0
+   ],
+   "blockage": 0.025,
+   "counts": {
+    "q": 48,
+    "r": 48,
+    "up": 36,
+    "down": 240,
+    "side": 36
+   },
+   "cells_expected": 45792,
+   "cells_round_cylinder": 192,
+   "first_cell_on_side_axis": 0.006989599597447331,
+   "outer_gradings": {
+    "up": 17.8375,
+    "down": 4.7196,
+    "side": 17.8375
+   },
+   "schemes": "backward; Gauss linearUpwind grad(U); Gauss linear corrected",
+   "pimple": "nOuterCorrectors 1, nCorrectors 2, nNonOrthogonalCorrectors 0",
+   "p_tolerance": 1e-06,
+   "start": "potential flow + Lamb-Oseen vortex at (2, 0.3), circulation 0.5, core 0.5"
+  },
+  "manifest": {
+   "solver": "pimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "0xd87",
+   "ranks": 2,
+   "partition": "hierarchical",
+   "partition_md5": "0df014d74eb2c71724119f8a525d31f4",
+   "cells": 45792,
+   "mesh_ok": true,
+   "max_non_orthogonality": 44.01010303,
+   "max_skewness": 0.5145749923,
+   "max_aspect_ratio": 17.99882242,
+   "steps": 27500,
+   "max_courant": 0.9885933073,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 1.0,
+    "decomposePar": 0.7,
+    "solver": 2917.2,
+    "reconstructPar": 0.7
+   },
+   "us_per_cell_step": 2.317,
+   "machine_state": "shared with other work during the run; rates are upper bounds",
+   "date": "2026-12-18"
+  }
+ },
+ "fine": {
+  "setup": {
+   "case": "VS-01 laminar cylinder Re 100",
+   "grid": "fine",
+   "domain": "standard",
+   "Re": 100.0,
+   "D": 1.0,
+   "U": 1.0,
+   "nu": 0.01,
+   "dt": 0.005333333333333333,
+   "end_time": 220.0,
+   "upstream_downstream_half_height": [
+    20.0,
+    50.0,
+    20.0
+   ],
+   "blockage": 0.025,
+   "counts": {
+    "q": 72,
+    "r": 72,
+    "up": 54,
+    "down": 360,
+    "side": 54
+   },
+   "cells_expected": 103032,
+   "cells_round_cylinder": 288,
+   "first_cell_on_side_axis": 0.004675379043371057,
+   "outer_gradings": {
+    "up": 17.8375,
+    "down": 4.7196,
+    "side": 17.8375
+   },
+   "schemes": "backward; Gauss linearUpwind grad(U); Gauss linear corrected",
+   "pimple": "nOuterCorrectors 1, nCorrectors 2, nNonOrthogonalCorrectors 0",
+   "p_tolerance": 1e-06,
+   "start": "potential flow + Lamb-Oseen vortex at (2, 0.3), circulation 0.5, core 0.5"
+  },
+  "manifest": {
+   "solver": "pimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "0xd87",
+   "ranks": 3,
+   "partition": "hierarchical",
+   "partition_md5": "329f738e344e9ec1db556dbad84fb7a0",
+   "cells": 103032,
+   "mesh_ok": true,
+   "max_non_orthogonality": 44.34387129,
+   "max_skewness": 0.521269818,
+   "max_aspect_ratio": 18.10507984,
+   "steps": 41250,
+   "max_courant": 0.9936183573,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 1.8,
+    "decomposePar": 1.2,
+    "solver": 6030.9,
+    "reconstructPar": 0.8
+   },
+   "us_per_cell_step": 1.419,
+   "machine_state": "shared with other work during the run; rates are upper bounds",
+   "date": "2026-12-18"
+  }
+ },
+ "medium_wide": {
+  "setup": {
+   "case": "VS-01 laminar cylinder Re 100",
+   "grid": "medium",
+   "domain": "wide",
+   "Re": 100.0,
+   "D": 1.0,
+   "U": 1.0,
+   "nu": 0.01,
+   "dt": 0.008,
+   "end_time": 220.0,
+   "upstream_downstream_half_height": [
+    40.0,
+    50.0,
+    40.0
+   ],
+   "blockage": 0.0125,
+   "counts": {
+    "q": 48,
+    "r": 48,
+    "up": 36,
+    "down": 240,
+    "side": 36
+   },
+   "cells_expected": 60264,
+   "cells_round_cylinder": 192,
+   "first_cell_on_side_axis": 0.006989599597447331,
+   "outer_gradings": {
+    "up": 28.7151,
+    "down": 4.7196,
+    "side": 28.7151
+   },
+   "schemes": "backward; Gauss linearUpwind grad(U); Gauss linear corrected",
+   "pimple": "nOuterCorrectors 1, nCorrectors 2, nNonOrthogonalCorrectors 0",
+   "p_tolerance": 1e-06,
+   "start": "potential flow + Lamb-Oseen vortex at (2, 0.3), circulation 0.5, core 0.5"
+  },
+  "manifest": {
+   "solver": "pimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "0xd87",
+   "ranks": 2,
+   "partition": "hierarchical",
+   "partition_md5": "6f816e117e3795e7071e2eea9e9748ea",
+   "cells": 60264,
+   "mesh_ok": true,
+   "max_non_orthogonality": 44.01010303,
+   "max_skewness": 0.5142205377,
+   "max_aspect_ratio": 28.93644507,
+   "steps": 27500,
+   "max_courant": 0.9885933073,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 1.0,
+    "decomposePar": 0.9,
+    "solver": 3596.5,
+    "reconstructPar": 0.7
+   },
+   "us_per_cell_step": 2.17,
+   "machine_state": "shared with other work during the run; rates are upper bounds",
+   "date": "2026-12-18"
+  }
+ },
+ "coarse_tight": {
+  "setup": {
+   "case": "VS-01 laminar cylinder Re 100",
+   "grid": "coarse",
+   "domain": "standard",
+   "Re": 100.0,
+   "D": 1.0,
+   "U": 1.0,
+   "nu": 0.01,
+   "dt": 0.012,
+   "end_time": 300.0,
+   "upstream_downstream_half_height": [
+    20.0,
+    50.0,
+    20.0
+   ],
+   "blockage": 0.025,
+   "counts": {
+    "q": 32,
+    "r": 32,
+    "up": 24,
+    "down": 160,
+    "side": 24
+   },
+   "cells_expected": 20352,
+   "cells_round_cylinder": 128,
+   "first_cell_on_side_axis": 0.010431011796181817,
+   "outer_gradings": {
+    "up": 17.8375,
+    "down": 4.7196,
+    "side": 17.8375
+   },
+   "schemes": "backward; Gauss linearUpwind grad(U); Gauss linear corrected",
+   "pimple": "nOuterCorrectors 1, nCorrectors 2, nNonOrthogonalCorrectors 1",
+   "start": "potential flow + Lamb-Oseen vortex at (2, 0.3), circulation 0.5, core 0.5"
+  },
+  "manifest": {
+   "solver": "pimpleFoam",
+   "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+   "cpu": "0xd87",
+   "ranks": 2,
+   "partition": "hierarchical",
+   "partition_md5": "1798dee824e6e4c4b9ce41d4f1ce30a7",
+   "cells": 20352,
+   "mesh_ok": true,
+   "max_non_orthogonality": 43.50218061,
+   "max_skewness": 0.504565912,
+   "max_aspect_ratio": 17.83753116,
+   "steps": 25000,
+   "max_courant": 0.9812489387,
+   "finished": true,
+   "wall_s": {
+    "blockMesh": 0.7,
+    "decomposePar": 0.6,
+    "solver": 1451.5,
+    "reconstructPar": 1.0
+   },
+   "us_per_cell_step": 2.853,
+   "machine_state": "shared with other work during the run; rates are upper bounds",
+   "date": "2026-12-18"
+  }
+ }
+}

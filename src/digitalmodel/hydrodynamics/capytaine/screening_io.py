@@ -52,7 +52,7 @@ def read_reference(root: Path = Path('.')) -> dict[str, Any]:
     if response.directions.shape != (9,) or not np.allclose(response.directions, np.arange(0, 181, 22.5)):
         raise ValueError('The held heading grid differs from the analysis basis')
     deck_path = root / 'docs/domains/orcawave/examples/L02 OC4 Semi-sub/L02 OC4 Semi-sub.yml'
-    deck = yaml.safe_load(deck_path.read_text())
+    deck = yaml.safe_load(deck_path.read_text(encoding='utf-8-sig'))
     properties = _reference_properties(deck['Bodies'][0])
     return dict(properties, periods_s=periods, headings_deg=response.directions,
                 amplitude=response.amplitudes, phase_deg=response.phases,

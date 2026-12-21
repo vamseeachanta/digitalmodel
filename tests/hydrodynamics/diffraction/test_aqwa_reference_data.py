@@ -84,3 +84,43 @@ def test_generator_curves():
                 assert len(values) == 20 and all(
                     math.isfinite(float(v)) for v in values
                 )
+
+
+def test_generator_curves_mirror_about_the_centreline():
+    curves = {(r["loading"], r["bow"], int(r["heading_deg"])): r for r in rows("ocimf_aqwa")}
+    for (loading, bow, heading), row in curves.items():
+        mirror = curves[loading, bow, -heading]
+        for column in list(row)[3:]:
+            sign = 1 if column.startswith(("WIFX", "CUFX")) else -1
+            # -180 and 180 are one heading; odd components are zero there.
+            assert float(row[column]) == sign * float(mirror[column]), (loading, bow, heading, column)
+
+
+def test_generator_surge_current_agrees_with_the_digitized_figures():
+    """Independent digitization of the same OCIMF figures.
+
+    The widest reading difference is 0.034 (cylindrical bow, 75 degrees, WD/T 3).
+    A misplaced decimal point is larger than that.
+    """
+    digitized = {
+        (r["variant"], r["depth_draft"], int(float(r["heading_deg"]))): float(r["coefficient"])
+        for r in rows("meg_current")
+        if (r["vessel"], r["component"]) == ("tanker_loaded", "Cxc")
+    }
+    compared = 0
+    for row in rows("ocimf_aqwa"):
+        heading = int(row["heading_deg"])
+        for ratio in ("1.1", "1.2", "1.5", "3.0"):
+            reference = digitized.get((row["bow"], ratio, abs(heading)))
+            if row["loading"] == "full" and reference is not None:
+                compared += 1
+                assert float(row[f"CUFX_{ratio}"]) == pytest.approx(reference, abs=0.035), (
+                    row["bow"], heading, ratio)
+    assert compared == 2 * 4 * 25
+
+
+def test_q12_stiffness_reproduces_the_published_elongation():
+    # Samson Q-12 Defender: 0.65 % elastic elongation at 10 % of break strength.
+    for row in rows("rope"):
+        if row["series"] == "q12_defender":
+            assert 0.1 * float(row["mbl_kN"]) / float(row["ea_kN"]) == pytest.approx(0.0065)

@@ -102,6 +102,7 @@ def test_signature_has_no_unaccounted_inputs_or_silent_defaults():
     assert case["module_argument_sources"] == {
         "length_m": "riser_length", "tension_n": "top_tension",
         "condition.current_speed": "surface_current_speed",
+        "section.drag_diameter_m": "hydrodynamic_diameter",
     }
     for entry in case["inputs_not_recorded_in_note"]:
         assert entry["caveat"].strip() and entry["note_section"].strip()

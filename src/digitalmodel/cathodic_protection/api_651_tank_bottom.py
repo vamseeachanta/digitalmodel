@@ -33,6 +33,7 @@ from digitalmodel.cathodic_protection._kernels import (
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
+from digitalmodel.common.limits import within_limit
 
 
 class _FiniteModel(BaseModel):
@@ -175,7 +176,9 @@ def assess_tank_bottom(inputs: TankBottomInput) -> TankBottomResult:
         "obtain IR-corrected local measurements and verify current distribution.",
         "Nominal pitch does not establish curved-edge coverage; review the installed layout.",
     ]
-    if inputs.foundation_resistivity_ohm_m > inputs.max_foundation_resistivity_ohm_m:
+    if not within_limit(
+        inputs.foundation_resistivity_ohm_m, inputs.max_foundation_resistivity_ohm_m
+    ):
         warnings.append("Foundation resistivity exceeds the supplied project threshold.")
     for condition, message in (
         (inputs.dry_sand, "Dry sand can interrupt the electrolyte current path."),
@@ -189,8 +192,8 @@ def assess_tank_bottom(inputs: TankBottomInput) -> TankBottomResult:
     return TankBottomResult(
         area_m2=area, current_demand_A=demand, minimum_ribbon_length_m=demand / inputs.ribbon_output_A_m,
         grid=grid, installed_ribbon_length_m=length,
-        ribbon_capacity_meets_demand=length * inputs.ribbon_output_A_m >= demand,
-        spacing_within_input_limit=grid.nominal_spacing_m <= inputs.max_spacing_m,
+        ribbon_capacity_meets_demand=within_limit(demand, length * inputs.ribbon_output_A_m),
+        spacing_within_input_limit=within_limit(grid.nominal_spacing_m, inputs.max_spacing_m),
         ribbon_voltage_drop_V=conductor_voltage_drop(
             demand / length * inputs.ribbon_feed_span_m, inputs.ribbon_feed_span_m,
             inputs.ribbon_resistance_ohm_m, loading=inputs.ribbon_loading,
@@ -248,8 +251,8 @@ def check_center_edge_polarization(
     for value in (center_potential_V, edge_potential_V):
         if value is not None and not math.isfinite(value):
             raise ValueError("local potentials must be finite volts or None")
-    center_ok = None if center_potential_V is None else center_potential_V <= criterion
-    edge_ok = None if edge_potential_V is None else edge_potential_V <= criterion
+    center_ok = None if center_potential_V is None else within_limit(center_potential_V, criterion)
+    edge_ok = None if edge_potential_V is None else within_limit(edge_potential_V, criterion)
     return CenterEdgeResult(
         reference_electrode=reference_electrode, criterion_V=criterion,
         center_potential_V=center_potential_V, edge_potential_V=edge_potential_V,

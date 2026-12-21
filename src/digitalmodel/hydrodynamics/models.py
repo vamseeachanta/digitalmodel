@@ -4,10 +4,27 @@ ABOUTME: Data models for hydrodynamic analysis including coefficient matrices,
 vessel properties, wave parameters, and environmental conditions.
 """
 
+import math
 import numpy as np
 from dataclasses import dataclass, field
 from typing import Optional, List, Dict, Tuple
 from enum import Enum
+
+
+def _check_number(label: str, value: float, *, positive: bool = False) -> None:
+    """Refuse NaN, infinite and out-of-domain values (HY-14).
+
+    ``value <= 0`` is False for NaN, so a plain comparison lets NaN through.
+    """
+    if math.isfinite(value) and (value > 0 if positive else value >= 0):
+        return
+    domain = "positive" if positive else "non-negative"
+    raise ValueError(f"{label} must be {domain} and finite, got {value!r}")
+
+
+def _check_finite(label: str, value: float) -> None:
+    if not math.isfinite(value):
+        raise ValueError(f"{label} must be finite, got {value!r}")
 
 
 class WaveSpectrumType(Enum):
@@ -47,8 +64,9 @@ class HydrodynamicMatrix:
         if self.matrix.shape != (6, 6):
             raise ValueError(f"Matrix must be 6×6, got {self.matrix.shape}")
 
-        if self.frequency < 0:
-            raise ValueError(f"Frequency must be non-negative, got {self.frequency}")
+        _check_number("Frequency", self.frequency)
+        if not np.all(np.isfinite(self.matrix)):
+            raise ValueError("Matrix entries must be finite")
 
     @property
     def is_symmetric(self) -> bool:
@@ -107,14 +125,15 @@ class VesselProperties:
 
     def __post_init__(self):
         """Validate vessel properties"""
-        if self.length_overall <= 0:
-            raise ValueError("Length must be positive")
-        if self.beam <= 0:
-            raise ValueError("Beam must be positive")
-        if self.draft <= 0:
-            raise ValueError("Draft must be positive")
-        if self.displacement <= 0:
-            raise ValueError("Displacement must be positive")
+        _check_number("Length", self.length_overall, positive=True)
+        _check_number("Beam", self.beam, positive=True)
+        _check_number("Draft", self.draft, positive=True)
+        _check_number("Displacement", self.displacement, positive=True)
+        for name in ("freeboard", "depth", "block_coefficient", "waterplane_area",
+                     "frontal_wind_area", "lateral_wind_area"):
+            value = getattr(self, name)
+            if value is not None:
+                _check_number(name, value)
 
     @property
     def length_to_beam_ratio(self) -> float:
@@ -173,14 +192,19 @@ class WaveParameters:
 
     def __post_init__(self):
         """Validate wave parameters"""
-        if self.significant_height <= 0:
-            raise ValueError("Significant height must be positive")
-        if self.peak_period <= 0:
-            raise ValueError("Peak period must be positive")
-        if self.gamma <= 0:
-            raise ValueError("Gamma must be positive")
-        from .wave_spectra import default_frequency_grid
+        from .wave_spectra import default_frequency_grid, _require_jonswap_gamma
 
+        _check_number("Significant height", self.significant_height, positive=True)
+        _check_number("Peak period", self.peak_period, positive=True)
+        if self.spectrum_type == WaveSpectrumType.JONSWAP:
+            _require_jonswap_gamma(self.gamma)
+        else:  # gamma is not used by the other shapes
+            _check_number("Gamma", self.gamma, positive=True)
+        _check_number("freq_min", self.freq_min)
+        for name in ("freq_max", "hs_swell", "tp_swell"):
+            value = getattr(self, name)
+            if value is not None:
+                _check_number(name, value, positive=True)
         self.freq_max, self.n_frequencies = default_frequency_grid(
             self.peak_period, self.freq_max, self.n_frequencies
         )
@@ -194,9 +218,27 @@ class WaveParameters:
 
     @property
     def zero_crossing_period(self) -> float:
-        """Approximate zero-crossing period (s)"""
-        # For JONSWAP: Tz ≈ 0.711 * Tp
-        return 0.711 * self.peak_period
+        """Zero-crossing period Tz = 2*pi*sqrt(m0/m2) of the selected shape (s).
+
+        JONSWAP integrates its full shape (digitalmodel._jonswap); PM and
+        Bretschneider use the closed form Tp*(5*pi/4)**(-1/4). ISSC follows
+        WaveSpectra.issc, S(f) ~ f**-5*exp(-0.44*(T1*f)**-4) with T1 = 0.772*Tp,
+        giving Tz = T1*(0.44*pi)**(-1/4). Ochi-Hubble and custom spectra are
+        not determined by Tp and gamma, so they raise ``ValueError``.
+        """
+        from digitalmodel._jonswap import PM_TZ_TO_TP, zero_crossing_to_peak_period
+
+        kind = self.spectrum_type
+        if kind == WaveSpectrumType.JONSWAP:
+            return self.peak_period * zero_crossing_to_peak_period(self.gamma)
+        if kind in (WaveSpectrumType.PIERSON_MOSKOWITZ, WaveSpectrumType.BRETSCHNEIDER):
+            return self.peak_period * PM_TZ_TO_TP
+        if kind == WaveSpectrumType.ISSC:
+            return 0.772 * self.peak_period * (0.44 * np.pi) ** -0.25
+        raise ValueError(
+            f"The zero-crossing period of a {kind.value} spectrum is not "
+            "determined by the peak period and gamma"
+        )
 
     def frequency_array(self) -> np.ndarray:
         """Generate frequency array for spectrum"""
@@ -208,7 +250,8 @@ class WaveParameters:
             'spectrum_type': self.spectrum_type.value,
             'Hs_m': self.significant_height,
             'Tp_s': self.peak_period,
-            'Tz_s': self.zero_crossing_period,
+            'Tz_s': (self.zero_crossing_period if self.spectrum_type not in
+                     (WaveSpectrumType.OCHI_HUBBLE, WaveSpectrumType.CUSTOM) else None),
             'gamma': self.gamma,
             'peak_frequency_rad_s': self.peak_frequency,
             'frequency_range': {
@@ -245,14 +288,13 @@ class EnvironmentalConditions:
 
     def __post_init__(self):
         """Validate environmental conditions"""
-        if self.wind_speed < 0:
-            raise ValueError("Wind speed must be non-negative")
-        if self.current_speed < 0:
-            raise ValueError("Current speed must be non-negative")
-        if self.water_density <= 0:
-            raise ValueError("Water density must be positive")
-        if self.air_density <= 0:
-            raise ValueError("Air density must be positive")
+        _check_number("Wind speed", self.wind_speed)
+        _check_number("Current speed", self.current_speed)
+        _check_number("Water density", self.water_density, positive=True)
+        _check_number("Air density", self.air_density, positive=True)
+        _check_finite("Wave direction", self.wave_direction)
+        _check_finite("Wind direction", self.wind_direction)
+        _check_finite("Current direction", self.current_direction)
 
     def to_dict(self) -> dict:
         """Convert to dictionary"""
@@ -291,6 +333,9 @@ class RAOData:
 
     vessel_name: str = "Vessel"
 
+    # Absent for legacy inputs. Only a declared deg/m basis requires conversion.
+    rotation_unit: Optional[str] = field(default=None, init=False)
+
     def __post_init__(self):
         """Validate RAO data structure"""
         n_freq = len(self.frequencies)
@@ -310,18 +355,36 @@ class RAOData:
                 f"expected {expected_shape}"
             )
 
+    def direction_distances(self, direction: float) -> np.ndarray:
+        """Return the shortest angular distance in degrees to each RAO heading."""
+        delta = np.asarray(self.directions, dtype=float) - direction
+        return np.abs((delta + 180.0) % 360.0 - 180.0)
+
     def get_rao(self, frequency: float, direction: float, dof: MatrixDOF) -> Tuple[float, float]:
         """
-        Get RAO amplitude and phase for specific conditions
+        Get RAO amplitude and phase at the nearest tabulated frequency and heading
 
         Returns:
             (amplitude, phase_deg)
+
+        Raises:
+            ValueError: If the frequency is outside the tabulated range. The
+                edge value is not a substitute for the response there (HY-14).
         """
+        low, high = float(np.min(self.frequencies)), float(np.max(self.frequencies))
+        slack = 1e-9 * max(abs(low), abs(high))  # float round-off only
+        if not low - slack <= frequency <= high + slack:
+            raise ValueError(
+                f"Frequency {frequency!r} rad/s is outside the tabulated RAO range "
+                f"[{low:g}, {high:g}] rad/s"
+            )
+        _check_finite("Direction", direction)
+
         # Find nearest frequency
         freq_idx = np.argmin(np.abs(self.frequencies - frequency))
 
         # Find nearest direction
-        dir_idx = np.argmin(np.abs(self.directions - direction))
+        dir_idx = np.argmin(self.direction_distances(direction))
 
         amplitude = self.amplitudes[freq_idx, dir_idx, dof.value]
         phase = self.phases[freq_idx, dir_idx, dof.value]

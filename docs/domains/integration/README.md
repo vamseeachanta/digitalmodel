@@ -38,7 +38,7 @@ This directory contains complete integration documentation for all 6 core compon
 
 **Run**:
 ```bash
-uv run python -m pytest tests/integration/test_all_components.py -v
+uv run python -m pytest tests/workflows/integration/test_all_components.py -v
 ```
 
 ### 2. Migration Guide
@@ -51,7 +51,7 @@ uv run python -m pytest tests/integration/test_all_components.py -v
 
 **View**:
 ```bash
-cat docs/integration/MIGRATION_GUIDE.md
+cat docs/domains/integration/MIGRATION_GUIDE.md
 ```
 
 ### 3. Interactive HTML Report
@@ -109,19 +109,19 @@ start ../../reports/integration_report.html  # Windows
 ### 1. Review Documentation
 ```bash
 # Migration guide with examples
-cat docs/integration/MIGRATION_GUIDE.md
+cat docs/domains/integration/MIGRATION_GUIDE.md
 
 # Integration status
-cat docs/integration/INTEGRATION_COMPLETE.md
+cat docs/domains/integration/INTEGRATION_COMPLETE.md
 ```
 
 ### 2. Run Integration Tests
 ```bash
 # All tests
-uv run python -m pytest tests/integration/test_all_components.py -v
+uv run python -m pytest tests/workflows/integration/test_all_components.py -v
 
 # Specific workflow
-uv run python -m pytest tests/integration/test_all_components.py::test_end_to_end_workflow -v
+uv run python -m pytest tests/workflows/integration/test_all_components.py::test_end_to_end_workflow -v
 ```
 
 ### 3. View HTML Report
@@ -150,7 +150,7 @@ with manager.get_connection() as conn:
 
 **Example 2: Load and Validate**
 ```python
-from digitalmodel.data.catalog import DataCatalog
+from digitalmodel.data_systems.data.catalog import DataCatalog
 from digitalmodel.validation.pipeline import ValidationPipeline, RangeValidator
 
 catalog = DataCatalog.load_catalog("data/catalog.yml")
@@ -163,7 +163,7 @@ results = pipeline.execute({"force": df["force"].values})
 
 **Example 3: Excel Migration**
 ```python
-from digitalmodel.data.migration import convert_excel_to_parquet
+from digitalmodel.data_systems.data.migration import convert_excel_to_parquet
 
 report = convert_excel_to_parquet(
     source_dir="data/excel",

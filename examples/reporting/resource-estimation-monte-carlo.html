@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -239,7 +240,37 @@ estimates per SPE PRMS convention.</p>
   </div>
 </div>
 
-
+<div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Convert the point inputs to stock-tank oil volume</h3>
+    <div class="calc-detail">Oil saturation = 1 − 0.275 = 0.725.
+OOIP = 7758 × 640 × 50 × 0.20 × 0.725 / 1.2 = 29997600 STB.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Apply the point recovery factor</h3>
+    <div class="calc-detail">Deterministic EUR = 29997600 × 0.15 = 4499640 STB.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Repeat the volumetric calculation for independent samples</h3>
+    <div class="calc-detail">Initialize NumPy default_rng(42). Draw 10000 values from each listed distribution
+in input order, completing one variable before starting the next.
+Pair samples by index. The first draw gives OOIP ≈ 18275435 STB and
+RF ≈ 0.146678, yielding EUR ≈ 2680598 STB before rounding the inputs.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Summarize recovery by exceedance probability</h3>
+    <div class="calc-detail">Sort the 10000 EUR values. Linear interpolation at the 10th, 50th and 90th
+percentiles gives P90 = 2995627, P50 = 4721133 and P10 = 7200315 STB.
+The sum of all recoveries divided by 10000 gives a mean of 4945061 STB.
+The median exceeds the point estimate by 4721133 − 4499640 = 221493 STB.
+</div>
+    <div class="calc-clause"><em>Ref: SPE PRMS (2018), probabilistic estimates</em></div>
+  </div>
+</div>
 
 <div class="card">
   <h2>Outputs</h2>
@@ -281,7 +312,7 @@ estimates per SPE PRMS convention.</p>
       <tr>
         <td><strong>Deterministic EUR</strong></td>
         <td class="katex-inline">$EUR_{det}$</td>
-        <td>4654800</td>
+        <td>4499640</td>
         <td>STB</td>
         <td>—</td>
         <td>—</td>
@@ -325,7 +356,7 @@ estimates per SPE PRMS convention.</p>
 
 <div class="card">
   <h2>Conclusions</h2>
-  <p><strong>Adequacy:</strong> P50 EUR of 4.72 MMSTB supports commercial development at current oil price</p>
+  <p><strong>Adequacy:</strong> P50 recovery is 4.72 MMSTB. Commercial viability remains unassessed because costs and prices are outside the scope.</p>
   <p><strong>Governing Check:</strong> Recovery factor is the dominant uncertainty parameter</p>
   <h3>Recommendations</h3>
   <ul>
@@ -352,7 +383,7 @@ estimates per SPE PRMS convention.</p>
       <tr><td>P50 (Best)</td><td>4721133</td></tr>
       <tr><td>P10 (High)</td><td>7200315</td></tr>
       <tr><td>Mean</td><td>4945061</td></tr>
-      <tr><td>Deterministic</td><td>4654800</td></tr>
+      <tr><td>Deterministic</td><td>4499640</td></tr>
     </tbody>
   </table>
 </div>
@@ -407,7 +438,7 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-new Chart(document.getElementById("chart-eur_histogram"), {"type":"bar","data":{"labels":[2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000, 9000000, 10000000],"datasets":[{"label":"EUR Histogram","data":[150, 950, 2800, 2900, 1800, 900, 350, 100, 50],"backgroundColor":"#0f766ecc","borderColor":"#0f766e","borderWidth":1}]},"options":{"responsive":true,"scales":{"x":{"title":{"display":true,"text":"EUR"}},"y":{"title":{"display":true,"text":"Frequency"}}}}}});
+new Chart(document.getElementById("chart-eur_histogram"), {"type":"bar","data":{"labels":[500000, 1500000, 2500000, 3500000, 4500000, 5500000, 6500000, 7500000, 8500000, 9500000, 10500000, 11500000, 12500000, 13500000],"datasets":[{"label":"EUR Histogram","data":[1, 100, 911, 2153, 2502, 1942, 1191, 664, 322, 135, 60, 12, 6, 1],"backgroundColor":"#0f766ecc","borderColor":"#0f766e","borderWidth":1}]},"options":{"responsive":true,"scales":{"x":{"title":{"display":true,"text":"EUR (midpoint of 1 million STB interval)"}},"y":{"title":{"display":true,"text":"Frequency"}}}}});
 });
 </script>
 </body>

@@ -11,6 +11,7 @@ not establish a self-propulsion point or agreement with experimental scatter.
 | --- | --- | --- |
 | 0 | 2026-10-23 | Add a reproducible case, controller, reference readback and startup evidence before validation. |
 | 1 | 2026-10-23 | Initialize submerged inlet faces, reject changed reference data before startup or resume, and state the transport and controller assumptions. |
+| 2 | 2026-12-20 | The fixed-step controlDict no longer writes the inactive `maxCo` and `maxDeltaT` (#2132); `maxAlphaCo` is kept. The v2312 smoke above predates this change and has not been repeated. |
 
 ## Reproduce
 

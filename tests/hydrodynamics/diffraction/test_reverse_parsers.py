@@ -203,6 +203,20 @@ class TestAQWAInputParserEnvironment:
         assert result.environment.water_depth == "infinite"
 
 
+# D2-11: the parser no longer assumes CoG, mass, inertia or depth, so
+# synthetic decks that test other cards supply them explicitly.
+_AQWA_REQUIRED_CARDS = (
+    "* DECK 1\n"
+    f"{1:>6d}{98000:>5d}         {0.0:10.4f}{0.0:10.4f}{0.0:10.4f}\n"
+    "* DECK 3\n"
+    "     1         98000  1.0E+06\n"
+    "* DECK 4\n"
+    "     1PMAS     98000 1.0E+08 0.0 0.0 1.0E+08 0.0 1.0E+08\n"
+    "* DECK 5\n"
+    "      DPTH  100.0\n"
+)
+
+
 class TestAQWAInputParserFrequencies:
     """Test frequency extraction from AQWA .dat HRTZ cards."""
 
@@ -257,7 +271,9 @@ class TestAQWAInputParserFrequencies:
 
         dat_path = tmp_path / "frequency_units.dat"
         dat_path.write_text(
-            "* DECK 6\n"
+            _AQWA_REQUIRED_CARDS
+            + "* DECK 6\n"
+            "1DIRN 0.0\n"
             "1HRTZ 0.5\n"
             "2HRTZ 1.25E-1\n"
             "3HRTZ 1.0\n"
@@ -430,7 +446,9 @@ class TestAQWAInputParserIndentedTitle:
             "   TITLE My Ship\n"
             "* DECK 5\n"
             "      DPTH  100.0\n"
-            "* DECK 6\n"
+            + _AQWA_REQUIRED_CARDS
+            + "* DECK 6\n"
+            "      DIRN  0.0\n"
             "      HRTZ  0.5\n"
         )
 

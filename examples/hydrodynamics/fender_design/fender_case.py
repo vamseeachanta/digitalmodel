@@ -305,7 +305,7 @@ def compute(case: dict, catalogue_path: str | Path | None = None, citations: str
     if mode not in ("strict", "record"):
         raise ValueError(f"case citation mode must be strict or record, not {mode!r}")
     ckw = dict(citations=mode, citation_root=_resolve(base_dir, cit.get("wiki_root")))
-    methods = fd.compare_methods(fcase, methods=d.get("methods"), **kw, **ckw)
+    methods = fd.compare_methods(fcase, methods=d.get("methods"), allow_skip=True, **kw, **ckw)
     skipped = fd.compare_methods_skipped(fcase, methods=d.get("methods"), **kw, citations="off")
     # the selected method uses its own velocity and factor unless the case overrides them
     selected = fd.energy_by_method(fcase, method=d["method"], **kw, **ckw)

@@ -131,6 +131,35 @@ def download_all_examples(skip_large: bool = False):
     return successful_downloads > 0
 
 
+def download_smallest_example() -> bool:
+    """Download and extract only the smallest example ZIP (``--test`` mode).
+
+    ``--test`` used to import ``test_single_download`` from the tests tree,
+    which is not on the path of an installed package (#4962).
+    """
+    downloader = EnhancedOrcaflexDownloader()
+    zip_files = downloader.parse_examples_page()
+    if not zip_files:
+        logger.error("No ZIP files found on the examples page!")
+        return False
+
+    sized = [zf for zf in zip_files if zf.get('size_mb', 0) > 0]
+    smallest = min(sized or zip_files, key=lambda zf: zf.get('size_mb', 0))
+    logger.info(
+        f"Test download: {smallest['category_code']} - "
+        f"{smallest['description']} ({smallest['size_mb']}MB)"
+    )
+    zip_path = downloader.download_zip_file(smallest)
+    if not zip_path:
+        logger.error("Download failed!")
+        return False
+    extracted = downloader.extract_zip_file(zip_path, smallest)
+    if not extracted:
+        logger.warning("No OrcaFlex files extracted (ZIP might contain only docs)")
+    downloader.generate_catalog()
+    return True
+
+
 def main():
     """Main entry point."""
     import argparse
@@ -151,9 +180,7 @@ def main():
     
     if args.test:
         logger.info("Running in TEST mode - will download only the smallest file")
-        # Use the test script instead
-        from test_single_download import test_single_download
-        success = test_single_download()
+        success = download_smallest_example()
     else:
         success = download_all_examples(skip_large=args.skip_large)
     

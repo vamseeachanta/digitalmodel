@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -123,6 +124,32 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Forecast oil rate and cumulative production for a single well with stretched exponential decline.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>One-year and five-year forecasts and recovery at the 100-year cutoff</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Refitting production history, interventions and economic abandonment</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>The exponent and characteristic time remain fixed throughout the extrapolation.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>Valko and Lee (2010), SPE 134231, stretched exponential production decline</li>
+  </ul>
+  <p><strong>Design Life:</strong> 100-year forecast using 365 days per year</p>
+  <p><strong>Environment:</strong> Single-phase oil production at constant bottomhole pressure</p>
+</div>
+
 <div class="card">
   <h2>Inputs</h2>
   <table>
@@ -183,6 +210,36 @@ history and extrapolated for long-term forecasting.</p>
 <li><span class="var-sym">$\Gamma$</span> — Complete gamma function [-]</li>
 <li><span class="var-sym">$P(a,x)$</span> — Lower regularised incomplete gamma function [-]</li>
 </ul>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Express elapsed time in units of the decline constant</h3>
+    <div class="calc-detail">With n = 0.5 and τ = 365 days, x = (t / 365)^0.5.
+At 365 days x = 1. At 1825 days x = √5 ≈ 2.23607.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Evaluate the declining production rate</h3>
+    <div class="calc-detail">q(365) = 1000 × exp(−1) ≈ 367.88 bbl/day.
+q(1825) = 1000 × exp(−√5) ≈ 106.88 bbl/day.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Integrate the rate over the forecast interval</h3>
+    <div class="calc-detail">Since 1/n = 2, Γ(2) = 1 and P(2,x) = 1 − (1 + x) × exp(−x).
+The volume multiplier is 1000 × 365 / 0.5 = 730000 bbl.
+Q(365) = 730000 × (1 − 2 × exp(−1)) ≈ 192896 bbl.
+Q(1825) = 730000 × (1 − (1 + √5) × exp(−√5)) ≈ 477519 bbl.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Evaluate the recovery cutoff</h3>
+    <div class="calc-detail">At 36500 days x = 10. Q = 730000 × (1 − 11 × exp(−10)) ≈ 729635 bbl.
+The remaining volume to the infinite-time limit is about 365 bbl.
+</div>
   </div>
 </div>
 
@@ -255,10 +312,10 @@ history and extrapolated for long-term forecasting.</p>
     <tbody>
       <tr><td>0</td><td>1000.0</td><td>0</td></tr>
       <tr><td>365</td><td>367.88</td><td>192896</td></tr>
-      <tr><td>730</td><td>221.14</td><td>328368</td></tr>
-      <tr><td>1095</td><td>157.43</td><td>408812</td></tr>
+      <tr><td>730</td><td>243.12</td><td>301537</td></tr>
+      <tr><td>1095</td><td>176.92</td><td>377149</td></tr>
       <tr><td>1825</td><td>106.88</td><td>477519</td></tr>
-      <tr><td>3650</td><td>63.4</td><td>606244</td></tr>
+      <tr><td>3650</td><td>42.33</td><td>601384</td></tr>
     </tbody>
   </table>
 </div>
@@ -313,8 +370,8 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-new Chart(document.getElementById("chart-rate_forecast"), {"type":"line","data":{"datasets":[{"label":"SEPD (n=0.5)","data":[{"x": 0, "y": 1000}, {"x": 30, "y": 811}, {"x": 90, "y": 636}, {"x": 180, "y": 492}, {"x": 365, "y": 368}, {"x": 730, "y": 221}, {"x": 1095, "y": 157}, {"x": 1460, "y": 124}, {"x": 1825, "y": 107}, {"x": 2555, "y": 84}, {"x": 3650, "y": 63}],"borderColor":"#0f766e","fill":false,"tension":0.1}]},"options":{"responsive":true,"scales":{"x":{"type":"linear","title":{"display":true,"text":"Time"}},"y":{"type":"linear","title":{"display":true,"text":"Production Rate"}}}}});
-new Chart(document.getElementById("chart-cumulative_forecast"), {"type":"line","data":{"datasets":[{"label":"Cumulative","data":[{"x": 0, "y": 0}, {"x": 365, "y": 192896}, {"x": 730, "y": 328368}, {"x": 1095, "y": 408812}, {"x": 1825, "y": 477519}, {"x": 3650, "y": 606244}, {"x": 7300, "y": 680693}],"borderColor":"#1e40af","fill":false,"tension":0.1}]},"options":{"responsive":true,"scales":{"x":{"type":"linear","title":{"display":true,"text":"Time"}},"y":{"type":"linear","title":{"display":true,"text":"Cumulative Production"}}}}});
+new Chart(document.getElementById("chart-rate_forecast"), {"type":"line","data":{"datasets":[{"label":"SEPD (n=0.5)","data":[{"x": 0, "y": 1000}, {"x": 30, "y": 751}, {"x": 90, "y": 609}, {"x": 180, "y": 495}, {"x": 365, "y": 368}, {"x": 730, "y": 243}, {"x": 1095, "y": 177}, {"x": 1460, "y": 135}, {"x": 1825, "y": 107}, {"x": 2555, "y": 71}, {"x": 3650, "y": 42}],"borderColor":"#0f766e","fill":false,"tension":0.1}]},"options":{"responsive":true,"scales":{"x":{"type":"linear","title":{"display":true,"text":"Time"}},"y":{"type":"linear","title":{"display":true,"text":"Production Rate"}}}}});
+new Chart(document.getElementById("chart-cumulative_forecast"), {"type":"line","data":{"datasets":[{"label":"Cumulative","data":[{"x": 0, "y": 0}, {"x": 365, "y": 192896}, {"x": 730, "y": 301537}, {"x": 1095, "y": 377149}, {"x": 1825, "y": 477519}, {"x": 3650, "y": 601384}, {"x": 7300, "y": 684369}],"borderColor":"#1e40af","fill":false,"tension":0.1}]},"options":{"responsive":true,"scales":{"x":{"type":"linear","title":{"display":true,"text":"Time"}},"y":{"type":"linear","title":{"display":true,"text":"Cumulative Production"}}}}});
 });
 </script>
 </body>

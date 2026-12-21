@@ -1,0 +1,477 @@
+# Register of code values for digitalmodel.wind (issue #4974, phase 1).
+#
+# Rule: no number is entered here from memory. A value is entered only after it
+# has been read from the named document, with locator_status set to
+# "confirmed" and the clause, table or equation number written in "locator".
+#
+# State: the phase 1 session (19 Dec 2026) could not retrieve the documents and
+# entered no value. Phase 2 read the public copies listed under "documents" and
+# entered the values below against the page image of each clause. An entry whose
+# document is still not held stays null and raises MissingCodeValue.
+#
+# Editions: the public copies are not all the current edition (see "access").
+# Check the edition a project calls for before using a value in design.
+#
+# To fill an entry: read the document, set value, set locator to the exact
+# clause / equation / table, set locator_status: confirmed, and add a test that
+# reproduces a worked example or a hand calculation from that clause.
+
+documents:
+  dnv-rp-c205:
+    title: DNV-RP-C205 Environmental conditions and environmental loads
+    edition: "October 2010"
+    access: "public: rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C205.pdf. The current edition (2025-04, amended 2026-03) sits behind a DNV sign-in and was not checked"
+  iso-19901-1:
+    title: ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations
+    edition: "edition in use to be recorded when transcribed"
+    access: purchase
+  api-rp-2met:
+    title: API RP 2MET Derivation of Metocean Design and Operating Conditions
+    edition: "edition in use to be recorded when transcribed"
+    access: purchase
+  durst-1960:
+    title: Durst, C.S. (1960) Wind speeds over short periods of time, Meteorological Magazine 89
+    edition: "1960"
+    access: journal article; the curve is also reproduced in onshore load-code commentaries
+  asce-7:
+    title: ASCE/SEI 7 Minimum Design Loads and Associated Criteria for Buildings and Other Structures
+    edition: "7-02 (2002)"
+    access: "public: law.resource.org/pub/us/cfr/ibr/003/asce.7.2002.pdf (incorporated by reference in US federal regulations). Later editions change several of these numbers"
+  en-1991-1-4:
+    title: EN 1991-1-4 Eurocode 1 Actions on structures - Part 1-4 General actions - Wind actions
+    edition: "EN 1991-1-4:2005+A1:2010, recommended values"
+    access: "public copy: structuraldynamics.ulb.be/DOS/en.1991.1.4.2005.pdf. National Annexes are not applied"
+  api-2int-met:
+    title: API Bulletin 2INT-MET Interim Guidance on Hurricane Conditions in the Gulf of Mexico
+    edition: "2007"
+    access: "public: law.resource.org/pub/us/cfr/ibr/002/api.2int-met.2007.pdf"
+  api-rp-2a-wsd:
+    title: API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design
+    edition: "21st edition with Errata and Supplements 1-3 (2000-2007)"
+    access: "public: archive.org/details/pub.cfr.api.rp-2a-wsd.2000 (incorporated by reference in 30 CFR 250)"
+  ufc-4-159-03:
+    title: UFC 4-159-03 Design - Moorings
+    edition: "12 March 2020"
+    access: "public: www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf"
+  boemre-tar-677:
+    title: DNV report EP034373-2011-01 for BOEMRE TA&R 677, Comparison of API, ISO and NORSOK Offshore Structural Standards
+    edition: "Revision 1, 12 January 2012"
+    access: "public: www.bsee.gov/sites/bsee.gov/files/research-reports/677aa.pdf"
+
+values:
+  # ----- Averaging-period conversion: Froya-type offshore model -----------------
+  # Functional form implemented in averaging.FroyaTypeModel; the coefficient
+  # names below are the symbols of that implementation.
+  froya.dnv.z_ref:
+    document: dnv-rp-c205
+    locator: "2.3.2.12, p. 16-17"
+    locator_status: confirmed
+    unit: m
+    meaning: reference height of the profile
+    value: 10.0
+  froya.dnv.t_ref:
+    document: dnv-rp-c205
+    locator: "2.3.2.12, p. 16-17"
+    locator_status: confirmed
+    unit: s
+    meaning: reference averaging period of U0
+    value: 3600.0
+  froya.dnv.coefficients:
+    document: dnv-rp-c205
+    locator: "2.3.2.12, p. 16-17"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "mapping z_ref, t_ref, a, c0, c1, c2, i0, i1, i2 of averaging.FroyaTypeModel"
+    note: "Calibrated on winter storms in the Norwegian Sea; not above about 100 m (2.3.2.15)."
+    value: {z_ref: 10.0, t_ref: 3600.0, a: 0.41, c0: 0.0573, c1: 0.148, c2: 0.5, i0: 0.06, i1: 0.043, i2: 0.22}
+  froya.iso.coefficients:
+    document: iso-19901-1
+    locator: "Wind clause, offshore wind profile and gust factor (clause number to be read)"
+    unit: "-"
+    meaning: "mapping z_ref, t_ref, a, c0, c1, c2, i0, i1, i2 of averaging.FroyaTypeModel"
+    value: null
+  froya.api.coefficients:
+    document: api-rp-2met
+    locator: "Wind section, wind profile and gust factor (clause number to be read)"
+    unit: "-"
+    meaning: "mapping z_ref, t_ref, a, c0, c1, c2, i0, i1, i2 of averaging.FroyaTypeModel"
+    value: null
+
+  # ----- Averaging-period conversion: Durst-type onshore curve -------------------
+  durst.curve:
+    document: durst-1960
+    locator: "Gust factor curve U_t / U_3600 against averaging time t (figure number to be read)"
+    unit: "-"
+    meaning: "list of [t_seconds, U_t/U_3600] points for averaging.GustCurveModel"
+    value: null
+  durst.asce7.curve:
+    document: asce-7
+    locator: "Commentary Figure C6-2, p. 298"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "list of [t_seconds, U_t/U_3600] points for averaging.GustCurveModel"
+    note: "Read from the printed curve by pixel position on a 300 dpi scan; reading error about 0.005."
+    value: [[3.0, 1.521], [5.0, 1.491], [10.0, 1.435], [20.0, 1.370], [30.0, 1.328], [60.0, 1.248], [100.0, 1.191], [200.0, 1.128], [300.0, 1.102], [600.0, 1.065], [1000.0, 1.043], [2000.0, 1.012], [3600.0, 1.0]]
+
+  # ----- Height profiles -------------------------------------------------------
+  profile.dnv.power_exponent:
+    document: dnv-rp-c205
+    locator: "Section 'Wind profile and atmospheric stability', power-law profile exponent table (table number to be read)"
+    unit: "-"
+    meaning: "mapping terrain description -> power-law exponent"
+    value: null
+  profile.dnv.roughness_z0:
+    document: dnv-rp-c205
+    locator: "Section 'Wind profile and atmospheric stability', terrain roughness parameter table (table number to be read)"
+    unit: m
+    meaning: "mapping terrain description -> roughness length z0"
+    value: null
+  profile.api.power_exponent:
+    document: api-rp-2met
+    locator: "Wind profile clause (clause number to be read)"
+    unit: "-"
+    meaning: "mapping averaging period -> power-law exponent"
+    value: null
+  profile.en1991.roughness_z0:
+    document: en-1991-1-4
+    locator: "Table 4.1, p. 20"
+    locator_status: confirmed
+    unit: m
+    meaning: "mapping terrain category -> roughness length z0"
+    value: {'0': 0.003, I: 0.01, II: 0.05, III: 0.3, IV: 1.0}
+
+  # ----- Pressure, force and vortex shedding -----------------------------------
+  loads.dnv.air_density:
+    document: dnv-rp-c205
+    locator: "5.2.1, p. 47 (dry air at 15 degC)"
+    locator_status: confirmed
+    unit: kg/m3
+    meaning: mass density of air used in the basic wind pressure
+    value: 1.226
+  vortex.dnv.strouhal:
+    document: dnv-rp-c205
+    locator: "9.5.4.6 guidance note, p. 93"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "Strouhal number for a smooth circular cylinder"
+    note: "Circular sections in wind. Figure 9-1 gives the Reynolds-number dependence."
+    value: 0.2
+  vortex.dnv.lock_in_band:
+    document: dnv-rp-c205
+    locator: "9.5.3.1, p. 92: 0.8/St < VR < 1.6/St, with St = 0.2"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "[Vr_low, Vr_high] reduced-velocity range U/(f_n D) for cross-flow lock-in"
+    value: [4.0, 8.0]
+  vortex.en1991.strouhal:
+    document: en-1991-1-4
+    locator: "Table E.1, p. 116"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "Strouhal number for a circular cylinder"
+    value: 0.18
+  vortex.en1991.scruton_limit:
+    document: en-1991-1-4
+    locator: "Clause on criteria for vortex shedding, Scruton number limit (clause number to be read)"
+    unit: "-"
+    meaning: "Scruton number above which vortex-induced vibration need not be checked"
+    value: null
+
+  # ----- Phase 2: offshore profile, API --------------------------------------------
+  froya.api2int.coefficients:
+    document: api-2int-met
+    locator: "4.1.1, p. 4 (SI units)"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "mapping z_ref, t_ref, a, c0, c1, c2, i0, i1, i2 of averaging.FroyaTypeModel"
+    note: "API RP 2A-WSD 2.3.2.b.1, p. 19, gives the same profile in US units."
+    value: {z_ref: 10.0, t_ref: 3600.0, a: 0.41, c0: 0.0573, c1: 0.15, c2: 0.5, i0: 0.06, i1: 0.043, i2: 0.22}
+  loads.api.air_density:
+    document: api-rp-2a-wsd
+    locator: "2.3.2.c, p. 20: 0.0023668 slug/ft3, converted at 515.379 kg/m3 per slug/ft3"
+    locator_status: confirmed
+    unit: "kg/m3"
+    meaning: "mass density of air at standard temperature and pressure"
+    value: 1.2198
+  loads.api.shape:
+    document: api-rp-2a-wsd
+    locator: "2.3.2.e, p. 20"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "shape coefficient Cs by object"
+    value: {beams: 1.5, sides_of_buildings: 1.5, cylindrical_sections: 0.5, overall_projected_area: 1.0}
+  loads.api.gust_period:
+    document: api-rp-2a-wsd
+    locator: "2.3.2.b.3, p. 19"
+    locator_status: confirmed
+    unit: "s"
+    meaning: "averaging period by load type"
+    value: {member: 3.0, total_under_50_m: 5.0, total_over_50_m: 15.0, with_wave_dynamic: 60.0, with_wave_static: 3600.0}
+
+  # ----- Phase 2: EN 1991-1-4 ------------------------------------------------------
+  loads.en1991.air_density:
+    document: en-1991-1-4
+    locator: "4.5(1) Note 2, p. 23"
+    locator_status: confirmed
+    unit: "kg/m3"
+    meaning: "recommended air density"
+    value: 1.25
+  profile.en1991.z_min:
+    document: en-1991-1-4
+    locator: "Table 4.1, p. 20"
+    locator_status: confirmed
+    unit: "m"
+    meaning: "mapping terrain category -> zmin"
+    value: {'0': 1.0, I: 1.0, II: 2.0, III: 5.0, IV: 10.0}
+  profile.en1991.kr:
+    document: en-1991-1-4
+    locator: "Expression (4.5), p. 20: kr = 0.19 (z0 / 0.05)^0.07"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "[factor, z0_II in m, exponent]"
+    value: [0.19, 0.05, 0.07]
+  gust.en1991.peak:
+    document: en-1991-1-4
+    locator: "Expression (4.8) and Note 3, p. 22-23: qp = (1 + 7 Iv) qm"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "factor on Iv in the peak velocity pressure"
+    value: 7.0
+  gust.en1991.annex_b:
+    document: en-1991-1-4
+    locator: "Annex B, Expressions (B.1) to (B.8), p. 102-105"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "constants of structural-factor Procedure 1"
+    value: {L_t: 300.0, z_t: 200.0, alpha0: 0.67, alpha1: 0.05, s_num: 6.8, s_den: 10.2, b_coef: 0.9, b_exp: 0.63, adm: 4.6, T: 600.0, kp_min: 3.0, nu_min: 0.08, zs_over_h: 0.6}
+  cylinder.en1991.cf0:
+    document: en-1991-1-4
+    locator: "Figure 7.28, p. 72"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "constants of the printed curves: subcritical value, 0.11/(Re/1e6)^1.4, 1.2 + 0.18 log(10 k/b)/(1 + 0.4 log(Re/1e6)), minimum 0.4 and minimum k/b 1e-5"
+    value: {sub: 1.2, crit: 0.11, crit_exp: 1.4, base: 1.2, rough: 0.18, re: 0.4, floor: 0.4, kb_min: 1.0e-5}
+  cylinder.en1991.roughness_mm:
+    document: en-1991-1-4
+    locator: "Table 7.13, p. 73"
+    locator_status: confirmed
+    unit: "mm"
+    meaning: "equivalent surface roughness k"
+    value: {spray_paint: 0.02, bright_steel: 0.05, galvanised_steel: 0.2, rust: 2.0}
+  cylinder.en1991.end_effect:
+    document: en-1991-1-4
+    locator: "Figure 7.36, p. 81, curve for solidity 1.0"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "list of [slenderness, psi], interpolated in ln(slenderness)"
+    note: "Read from the printed curve; reading error about 0.005."
+    value: [[1.0, 0.600], [10.0, 0.697], [70.0, 0.913]]
+  viscosity.en1991:
+    document: en-1991-1-4
+    locator: "E.1.3.4, p. 118"
+    locator_status: confirmed
+    unit: "m2/s"
+    meaning: "kinematic viscosity of air"
+    value: 15.0e-6
+  loads.en1991.sharp_edged_cf0:
+    document: en-1991-1-4
+    locator: "7.7(1) Note 1, p. 67"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "recommended force coefficient of sharp-edged sections without free-end flow"
+    note: "The standard calls it a safe value."
+    value: 2.0
+  stack.en1991.eps1:
+    document: en-1991-1-4
+    locator: "Expression (F.3), p. 137"
+    locator_status: confirmed
+    unit: "m/s"
+    meaning: "frequency constant: n1 = eps1 b / h^2 sqrt(Ws/Wt)"
+    value: {steel: 1000.0, concrete: 700.0}
+  stack.en1991.log_decrement:
+    document: en-1991-1-4
+    locator: "Table F.2, p. 145"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "structural logarithmic decrement"
+    value: {unlined_welded_no_insulation: 0.012, unlined_welded_insulated: 0.020}
+  vortex.en1991.investigate_ratio:
+    document: en-1991-1-4
+    locator: "E.1.2(2), Expression (E.1), p. 114"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "vortex shedding need not be investigated when Vcrit exceeds this ratio times vm"
+    value: 1.25
+  vortex.en1991.clat0:
+    document: en-1991-1-4
+    locator: "Figure E.2, p. 121"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "list of [Re, clat0], interpolated in ln(Re)"
+    value: [[1.0e+4, 0.7], [3.0e+5, 0.7], [5.0e+5, 0.2], [5.0e+6, 0.2], [1.0e+7, 0.3], [3.0e+7, 0.3]]
+  vortex.en1991.approach1:
+    document: en-1991-1-4
+    locator: "Expression (E.7), p. 119; Tables E.4 and E.5, p. 122-124"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "cantilever mode factor K, Kw limit, and the correlation length table"
+    value: {K: 0.13, Kw_max: 0.6, L_low: 6.0, L_0: 4.8, L_1: 12.0, L_high: 12.0, y_low: 0.1, y_high: 0.6}
+  vortex.en1991.approach2:
+    document: en-1991-1-4
+    locator: "Table E.6, p. 128"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "aL, and lists of [Re, Cc] and [Re, Ka,max], linear in ln(Re)"
+    value: {a_L: 0.4, Cc: [[1.0e+5, 0.02], [5.0e+5, 0.005], [1.0e+6, 0.01]], Ka: [[1.0e+5, 2.0], [5.0e+5, 0.5], [1.0e+6, 1.0]]}
+
+  # ----- Phase 2: ASCE 7-02 --------------------------------------------------------
+  loads.asce7.q_constant:
+    document: asce-7
+    locator: "Eq. 6-15, p. 31 (SI form)"
+    locator_status: confirmed
+    unit: "kg/m3"
+    meaning: "qz = 0.613 Kz Kzt Kd V^2 I; 0.613 is half the air density"
+    value: 0.613
+  profile.asce7.kz_c:
+    document: asce-7
+    locator: "Tables 6-2 and 6-3 (Note 2), p. 74-75, Exposure C: Kz = 2.01 (z/zg)^(2/alpha)"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "constants of Kz, heights in ft"
+    value: {factor: 2.01, alpha: 9.5, zg_ft: 900.0, z_floor_ft: 15.0}
+  gust.asce7.exposure_c:
+    document: asce-7
+    locator: "Table 6-2, p. 74, Exposure C"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "gust-effect constants, lengths in ft"
+    value: {alpha_bar: 0.153846, b_bar: 0.65, c: 0.20, l_ft: 500.0, eps_bar: 0.2, z_min_ft: 15.0}
+  gust.asce7.rigid:
+    document: asce-7
+    locator: "6.5.8.1, p. 30"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "gust effect factor of a rigid structure"
+    value: 0.85
+  loads.asce7.chimney_cf:
+    document: asce-7
+    locator: "Figure 6-19, p. 69, round, moderately smooth, D sqrt(qz) > 5.3 (m, N/m2)"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "list of [h/D, Cf], linear"
+    value: [[1.0, 0.5], [7.0, 0.6], [25.0, 0.7]]
+  loads.asce7.lattice_cf:
+    document: asce-7
+    locator: "Figure 6-21, p. 71"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "Cf by solidity band (under 0.1, 0.1 to 0.29, 0.3 to 0.7)"
+    value: {flat: [2.0, 1.8, 1.6], round_subcritical: [1.2, 1.3, 1.5], round_supercritical: [0.8, 0.9, 1.1], d_sqrt_q_limit: 5.3}
+
+  # ----- Phase 2: DNV-RP-C205 ------------------------------------------------------
+  cylinder.dnv.cds:
+    document: dnv-rp-c205
+    locator: "6.7.1.5, p. 56 (Re > 1e6)"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "drag coefficient: smooth below k/D 1e-4, (29 + 4 log10(k/D))/20 to 1e-2, rough above"
+    note: "5.4.1 refers shape coefficients of cylinders in wind to Figure 6-6, the same drag data."
+    value: {smooth: 0.65, a: 29.0, b: 4.0, div: 20.0, rough: 1.05}
+  cylinder.dnv.kappa:
+    document: dnv-rp-c205
+    locator: "Table 6-2 row B (supercritical), p. 57; 5.4.3, p. 48"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "list of [l/d, kappa]"
+    value: [[2.0, 0.80], [5.0, 0.80], [10.0, 0.82], [20.0, 0.90], [40.0, 0.98], [50.0, 0.99], [100.0, 1.0]]
+  cylinder.dnv.roughness_m:
+    document: dnv-rp-c205
+    locator: "Table 6-1, p. 56"
+    locator_status: confirmed
+    unit: "m"
+    meaning: "surface roughness k"
+    value: {new_uncoated: 5.0e-5, painted: 5.0e-6, highly_corroded: 3.0e-3}
+  viscosity.dnv:
+    document: dnv-rp-c205
+    locator: "5.4.1, p. 48"
+    locator_status: confirmed
+    unit: "m2/s"
+    meaning: "kinematic viscosity of air at 15 degC"
+    value: 1.45e-5
+  frame.dnv.ce:
+    document: dnv-rp-c205
+    locator: "Table 5-4, p. 49"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "effective shape coefficient of single frames against solidity; circular sections change at Re 4.2e5"
+    value: {phi: [0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1.0], flat: [1.9, 1.8, 1.7, 1.7, 1.6, 1.6, 2.0], round_low: [1.2, 1.2, 1.2, 1.1, 1.1, 1.5, 2.0], round_high: [0.7, 0.8, 0.8, 0.8, 0.8, 1.4, 2.0], re_limit: 4.2e+5}
+  frame.dnv.shielding:
+    document: dnv-rp-c205
+    locator: "Table 5-1 and 5.3.3, p. 47-48"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "shielding factor eta by spacing ratio (rows) and aerodynamic solidity beta = a phi (columns); a = 1.6 flat-sided, 1.2 circular subcritical, 0.6 circular supercritical"
+    value: {beta: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], alpha: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0], eta: [[1.0, 0.96, 0.90, 0.80, 0.68, 0.54, 0.44, 0.37], [1.0, 0.97, 0.91, 0.82, 0.71, 0.58, 0.49, 0.43], [1.0, 0.97, 0.92, 0.84, 0.74, 0.63, 0.54, 0.48], [1.0, 0.98, 0.93, 0.86, 0.77, 0.67, 0.59, 0.54], [1.0, 0.98, 0.94, 0.88, 0.80, 0.71, 0.64, 0.60], [1.0, 0.99, 0.95, 0.90, 0.83, 0.75, 0.69, 0.66]], a: {flat: 1.6, round_low: 1.2, round_high: 0.6}}
+  block.dnv.shape:
+    document: dnv-rp-c205
+    locator: "Table 5-5, p. 50, wind on the long side, h/b up to 1"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "list of [b/d, C], linear"
+    note: "The b/d = 1 row is printed for h/b up to 0.5. The table is for bodies on a surface; a deck has an air gap below it."
+    value: [[1.0, 0.9], [1.5, 0.95], [2.0, 1.0], [3.0, 1.1], [4.0, 1.2]]
+  vortex.dnv.scruton_limit:
+    document: dnv-rp-c205
+    locator: "9.5.4.8, p. 93, for Re above 5e5"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "stability parameter Ks at or above which a member is without risk of wind-induced VIV"
+    value: 15.0
+  vortex.dnv.scruton_limit_min_re:
+    document: dnv-rp-c205
+    locator: "9.5.4.8, p. 93, for Re above 5e5"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "Reynolds number at the onset of lock-in (0.8 Vcrit) at or above which vortex.dnv.scruton_limit applies"
+    note: "Taken from the locator of vortex.dnv.scruton_limit. The clause's criterion at lower Reynolds numbers is not transcribed, so below this value no Scruton exemption is taken."
+    value: 5.0e+5
+
+  # ----- Phase 2: moored ship, UFC 4-159-03 ----------------------------------------
+  loads.ufc.air_density:
+    document: ufc-4-159-03
+    locator: "Table 4-1, p. 53"
+    locator_status: confirmed
+    unit: "kg/m3"
+    meaning: "mass density of air"
+    value: 1.221
+  ship.ufc.c:
+    document: ufc-4-159-03
+    locator: "Table 4-2, p. 55"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "empirical coefficient C of the transverse drag formula (Equation 4-2)"
+    value: {hull_dominated: 0.82, typical: 0.92, extensive_superstructure: 1.02}
+  ship.ufc.cyw_form:
+    document: ufc-4-159-03
+    locator: "Equation 4-2, p. 55"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "constants of Cyw = C [(0.5 (hs+hh)/hr)^(2/7) As + (0.5 hh/hr)^(2/7) Ah] / Ay"
+    value: {half: 0.5, hr: 10.0, exponent: 0.285714}
+  ship.ufc.period:
+    document: ufc-4-159-03
+    locator: "3-6, p. 36, and Table 3-9, p. 27"
+    locator_status: confirmed
+    unit: "s"
+    meaning: "averaging period of the quasi-static design wind at 10 m"
+    value: 30.0
+
+  # ----- Phase 2: what ISO and NORSOK share with API -------------------------------
+  compare.tar677.global_period:
+    document: boemre-tar-677
+    locator: "2.5, p. 25-26"
+    locator_status: confirmed
+    unit: "s"
+    meaning: "averaging period for global wind with waves: NORSOK 1 min; API and ISO 1 h static or 1 min dynamic"
+    note: "The report states that wind profiles and gusts are the same in the three codes and that the wind force calculation is equivalent. ISO 19901-1, ISO 19902 and NORSOK N-003 themselves were not read."
+    value: {norsok: 60.0, api_iso_static: 3600.0, api_iso_dynamic: 60.0}

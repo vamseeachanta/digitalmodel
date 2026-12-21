@@ -30,7 +30,7 @@ def _make_campaign_data() -> dict:
                 "waves": {
                     "type": "jonswap",
                     "height": 1.5,
-                    "period": 6,
+                    "tz": 6,
                     "direction": 180,
                 },
                 "current": {"speed": 0.5, "direction": 270},
@@ -83,7 +83,7 @@ def _make_campaign_data() -> dict:
                     "waves": {
                         "type": "jonswap",
                         "height": 3.0,
-                        "period": 8,
+                        "tz": 8,
                         "direction": 180,
                     },
                     "current": {"speed": 1.0, "direction": 270},
@@ -473,7 +473,7 @@ class TestCampaignE2E:
                     "alias": "wave_h",
                 },
                 {
-                    "parameter": "environment.waves.trains.0.period",
+                    "parameter": "environment.waves.trains.0.tz",
                     "values": [6, 8, 10],
                     "alias": "wave_p",
                 },

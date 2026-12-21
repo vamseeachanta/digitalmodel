@@ -122,7 +122,8 @@ def test_achieved_extent_provenance(hull, domain, boxes):
     assert p["achieved"]["aft_extent_m"] == pytest.approx(4.95)
     assert p["achieved"]["lateral_half_width_m"] == pytest.approx(10.0)
     assert p["achieved"]["wake_wavelengths"] == pytest.approx(3.35)
-    assert p["domain"]["aft_extent_m"] == pytest.approx(26.95)
+    # Outlet -0.05 - 4.5 x 6.0 = -27.05 m behind a stern at -0.05 m (#2033).
+    assert p["domain"]["aft_extent_m"] == pytest.approx(27.0)
     assert p["domain"]["lateral_half_width_m"] == pytest.approx(18.0)
     assert len(p["boxes"]) == 2
     assert p["boxes"][0]["aft_extent_m"] == pytest.approx(5.95)

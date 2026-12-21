@@ -5,7 +5,7 @@ DNV-RP-C203 S-N curves with pyLife WoehlerCurve backend,
 Miner's rule damage accumulation, and thickness correction.
 
 Extended with 8 additional modules (v2.0):
-- sn_library: 221 S-N curves from 17 international standards
+- sn_library: 222 S-N curves from 17 international standards
 - scf_library: Stress concentration factor equations
 - hotspot_stress: Hotspot stress extrapolation
 - spectral_fatigue: Frequency-domain fatigue (Dirlik, etc.)
@@ -22,7 +22,10 @@ from .design_fatigue_factor import (
     required_calculated_life,
     select_design_fatigue_factor,
 )
-from .crack_growth import paris_law_life, stress_intensity_factor, inspection_interval
+from .crack_growth import (
+    BS7910_LAWS, Bs7910Law,
+    paris_law_life, stress_intensity_factor, inspection_interval,
+)
 from .woehler_fitting import fit_woehler_curve, design_curve
 from .rainflow import rainflow_count, stress_histogram, fatigue_life
 

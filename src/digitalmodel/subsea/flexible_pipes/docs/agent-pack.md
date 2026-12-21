@@ -11,13 +11,24 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
+### Armour utilisation factors, 2026-12-19 (#5203)
+
+Rows below that describe the default factors, `UTILISATION_FACTORS` or omitted curvature describe the code pin. The current code differs:
+
+- The factors are the tensile armour row of Table 6, read from API Spec 17J 1st edition (1996) and 3rd edition (2008). The 2014 edition could not be read, so it is refused.
+- `edition` or `utilisation_factor` is required. The result field `basis` names the edition and the table column.
+- Survival and accidental cases use 0.85. Only the hydrostatic test uses 0.91.
+- `applied_radius` without `minimum_bend_radius`, or the reverse, is refused. Without both, `not_evaluated` lists the curvature and wire bending checks.
+
 ## 1. Purpose and scope
 
 The package provides deterministic layered-section properties, tensile-armour stress/utilisation checks and a bend-stiffener radius screen for unbonded flexible pipes. [src/digitalmodel/subsea/flexible_pipes/__init__.py:L1-L12]
 
 EA and EI are indicative smeared-property estimates, rather than a full layer-interaction solution; the bend-stiffener calculation is a first-order screening estimate rather than a nonlinear taper design. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L34-L49] [src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py:L31-L40]
 
-Fatigue, carcass collapse, pressure-armour capacity and catenary/lazy-wave integration are explicitly deferred. [src/digitalmodel/subsea/flexible_pipes/__init__.py:L10-L12]
+Fatigue, carcass collapse, pressure-armour capacity and catenary/lazy-wave integration are explicitly deferred. [src/digitalmodel/subsea/flexible_pipes/__init__.py:L10-L12] Three modules exist on main that the pin and `__init__.py` do not cover (none is re-exported): `static_configuration.py` (free-hanging static shape screen on an inextensible cable, bending stiffness neglected; lazy-wave and lazy-S forms, dynamic hang-off curvature, stiffener sizing, armour stresses and fatigue not established) [src/digitalmodel/subsea/flexible_pipes/static_configuration.py:L3-L18] (main 205ab782a); `hose_properties.py` (hose equivalent diameter, mass balance, property transfer and buoyancy sizing; no clause compliance computed) [src/digitalmodel/subsea/flexible_pipes/hose_properties.py:L1-L41] (main 205ab782a); and `configuration_comparison.py` (solver-free flexible-riser configuration comparison and report; PASS only means a supplied scalar meets its supplied criterion) [src/digitalmodel/subsea/flexible_pipes/configuration_comparison.py:L3-L12] (main 205ab782a). This pack's sections below describe only `cross_section.py`, `design_checks_17J.py` and `bend_stiffener.py`.
 
 The routing registry assigns `stable` to the containing `subsea` domain; this is a domain classification, not evidence of independent qualification of these calculations. [docs/registry/module-routing.yaml:L419-L424]
 
@@ -110,7 +121,7 @@ The remaining cases are regression examples: their expectations document impleme
 | R5 / regression | Empty-bore weight > 0 N/m; content increases it by > 0 N/m. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L90-L97] | `tests/subsea/flexible_pipes/test_flexible_pipes.py::test_submerged_weight_sign` | PASS |
 | R6 / regression | 2 invalid layer geometries raise ValueError. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L100-L104] | `tests/subsea/flexible_pipes/test_flexible_pipes.py::test_layer_validation` | PASS |
 | R7 / regression | Wire tension stress 288.68e6 Pa; relative 1e-4, inline hand expression. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L121-L125] | `tests/subsea/flexible_pipes/test_flexible_pipes.py::test_armour_tension_stress_hand_verified` | PASS |
-| R8 / regression | Default and override allowables match code expectations; 1 invalid factor rejected; no standard table values reproduced. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L128-L133] | `tests/subsea/flexible_pipes/test_flexible_pipes.py::test_allowable_wire_stress_factors` | PASS |
+| R8 / regression | Allowable equals the API Spec 17J Table 6 tensile-armour factor times the 1400e6 Pa strength, for each load case of the 1996 and 2008 editions. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L130-L144] | `tests/subsea/flexible_pipes/test_flexible_pipes.py::test_table_6_values_by_edition` | PASS |
 | R9 / regression | Wire bending stress 124.2e6 Pa; relative 1e-4, inline hand expression. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L136-L139] | `tests/subsea/flexible_pipes/test_flexible_pipes.py::test_armour_bending_stress_hand_verified` | PASS |
 | R10 / regression | Pass true; curvature 0.8 dimensionless governs; stress ratios within relative 1e-3. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L142-L156] | `tests/subsea/flexible_pipes/test_flexible_pipes.py::test_verify_within_limit_passes` | PASS |
 | R11 / regression | Pass false; combined utilisation > 1 dimensionless governs. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L159-L170] | `tests/subsea/flexible_pipes/test_flexible_pipes.py::test_verify_over_tension_fails` | PASS |
@@ -171,7 +182,7 @@ No exception handler, record-skipping continue, external-text numeric conversion
 | S05 | Omitted lay angle is axial; both stiffness projections use that default. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L119-L119] [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L159-L173] | no detection check exists | issue pending (2); 2026-10-18 |
 | S06 | Nonpositive modulus returns exactly zero axial stiffness, including invalid negative modulus. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L155-L160] | FP-I4 checks omitted modulus only; no detection check exists for negative modulus | issue pending (1); 2026-10-18 |
 | S07 | Nonpositive modulus returns exactly zero bending stiffness, including invalid negative modulus. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L162-L165] | FP-I4 checks omitted modulus only; no detection check exists for negative modulus | issue pending (1); 2026-10-18 |
-| S08 | Dry mass uses a full shell regardless of metallic fill area or helical wire length. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L151-L153] | FP-H1 checks shell arithmetic only; no detection check exists for physical fill applicability | #1793; 2026-10-18 |
+| S08 | Dry mass uses a full shell regardless of metallic fill area or helical wire length. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L151-L153] | FP-H1 checks shell arithmetic only; no detection check exists for physical fill applicability | #1793 (closed as completed 2026-11-16; the full-shell mass is unchanged on main [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L151-L153] (main 205ab782a)); 2026-10-18 |
 | S09 | Default continuity tolerance is a diametral 1e-6 m; negative tolerances are unchecked. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L186-L200] | FP-I2 detects the illustrated gap; no detection check exists for invalid tolerance | issue pending (1); 2026-10-18 |
 | S10 | Displacement defaults to the seawater constant and the entire outer envelope. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L216-L219] | no detection check exists | issue pending (3); 2026-10-18 |
 | S11 | Content mass defaults to zero density, equivalent to empty contents. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L221-L224] | no detection check exists | issue pending (2); 2026-10-18 |
@@ -191,7 +202,7 @@ No exception handler, record-skipping continue, external-text numeric conversion
 | S25 | Armour inputs assume SI and degrees; mean radius is validated but wire bending uses thickness instead. [src/digitalmodel/subsea/flexible_pipes/design_checks_17J.py:L108-L127] [src/digitalmodel/subsea/flexible_pipes/design_checks_17J.py:L160-L175] | FP-H2 checks positive-input arithmetic; no detection check exists for unit mistakes/non-finite inputs | issue pending (1); 2026-10-18 |
 | S26 | Stiffener inputs assume N, N·m², metres and radians; positivity guards do not explicitly reject NaN/infinity. [src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py:L38-L40] [src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py:L64-L106] [src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py:L121-L130] | FP-I3 checks zero inputs only; no detection check exists for non-finite/unit errors | issue pending (1); 2026-10-18 |
 
-The issue search found enhancement and integrity-screen scopes, rather than a recorded incident in this package: #494 tracks flexible-pipe capability, #1793 deeper cross-section mechanics and #2200 integrity-screen research. None is treated as evidence that an incident was reproduced; no detection check exists for the deferred fatigue/collapse/integrity calculations. [src/digitalmodel/subsea/flexible_pipes/__init__.py:L10-L12] [docs/plans/2026-05-05-issue-494-flexible-pipe-modeling.md:L18-L33] [docs/research/ffs-unbonded-flexible-pipe-integrity-screen.md:L3-L9]
+The issue search found enhancement and integrity-screen scopes, rather than a recorded incident in this package: #494 tracks flexible-pipe capability, #1793 deeper cross-section mechanics (now closed as completed, 2026-11-16; the deferred fatigue and collapse items above are still listed as deferred in `__init__.py`) and #2200 integrity-screen research. None is treated as evidence that an incident was reproduced; no detection check exists for the deferred fatigue/collapse/integrity calculations. [src/digitalmodel/subsea/flexible_pipes/__init__.py:L10-L12] [docs/plans/2026-05-05-issue-494-flexible-pipe-modeling.md:L18-L33] [docs/research/ffs-unbonded-flexible-pipe-integrity-screen.md:L3-L9]
 
 ## 7. Lessons log
 
@@ -209,7 +220,7 @@ UNVERIFIED: a named deputy assignment and a clearance record are not established
 
 The implementation depends on Python `math`, dataclasses, enums and typing; its package initializer re-exports the local section/check/screen definitions. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L62-L67] [src/digitalmodel/subsea/flexible_pipes/design_checks_17J.py:L83-L88] [src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py:L48-L51] [src/digitalmodel/subsea/flexible_pipes/__init__.py:L15-L37]
 
-The tests consume this package directly; the proposed catenary adapter remains deferred, rather than an established downstream integration. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L11-L25] [src/digitalmodel/subsea/flexible_pipes/__init__.py:L10-L12] [docs/plans/2026-05-05-issue-494-flexible-pipe-modeling.md:L24-L33]
+The tests consume this package directly; the proposed catenary adapter remains deferred (a separate static shape screen now exists in `static_configuration.py`, see section 1), rather than an established downstream integration. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L11-L25] [src/digitalmodel/subsea/flexible_pipes/__init__.py:L10-L12] [docs/plans/2026-05-05-issue-494-flexible-pipe-modeling.md:L24-L33]
 
 The neighbouring generic cross-section report explicitly excludes flexible-pipe mechanics; its fixtures are not validation data for this package. [docs/subsea/cross_sections/offshore_cross_section_report.md:L71-L78]
 
@@ -289,7 +300,7 @@ The calculation citation contract was read; the package result objects lack its 
 | UNVERIFIED: named deputy assignment and clearance record | Maintainer | issue pending (3); draft review routing only |
 | Add result Citation sidecars, input/code fingerprints and persistent QA evidence; independently qualify mechanical reference cases | Calculation maintainer | issue pending (3); only shell mass has an independent closed-form reference in this pack. [src/digitalmodel/subsea/flexible_pipes/design_checks_17J.py:L130-L145] [src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py:L54-L61] [tests/subsea/flexible_pipes/test_flexible_pipes.py:L30-L36] |
 | Reconcile broad-family map inventory and missing method families | Map maintainer | issue pending (4); see section 9. [src/digitalmodel/subsea/flexible_pipes/cross_section.py:L129-L174] [src/digitalmodel/subsea/flexible_pipes/design_checks_17J.py:L148-L175] |
-| Fatigue, collapse, pressure capacity, nonlinear taper design and catenary integration remain outside implemented main path | Calculation maintainer | #494, #1793; no detection check exists for unimplemented results. [src/digitalmodel/subsea/flexible_pipes/__init__.py:L10-L12] [src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py:L31-L37] |
+| Fatigue, collapse, pressure capacity, nonlinear taper design and catenary integration remain outside implemented main path | Calculation maintainer | #494, #1793 (closed 2026-11-16); no detection check exists for unimplemented results. [src/digitalmodel/subsea/flexible_pipes/__init__.py:L10-L12] [src/digitalmodel/subsea/flexible_pipes/bend_stiffener.py:L31-L37] |
 | Integrity-screen research is not an implemented remaining-life method in this package | Calculation maintainer | #2200; no detection check exists here. [docs/research/ffs-unbonded-flexible-pipe-integrity-screen.md:L3-L15] |
 
 No client-derived values or private sidecar entry are required for the inline synthetic tests used by this pack. [tests/subsea/flexible_pipes/test_flexible_pipes.py:L30-L104] [tests/subsea/flexible_pipes/test_flexible_pipes.py:L110-L248]

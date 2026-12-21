@@ -35,7 +35,7 @@ brief = Brief(
     brief_id="AE-AL-2026-DR-01",
     title="Data request — supporting wells",
     discipline="Artificial Lift",
-    prepared_for="Reed Goodman",
+    prepared_for="the well operator",
     lede=("Cards from <strong>additional wells</strong> to calibrate rod-pump "
           "diagnostics, and the smaller set of items still outstanding on the well "
           "already analysed. Ordered by how much each changes the answer, not by how "

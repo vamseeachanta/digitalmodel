@@ -31,13 +31,25 @@ class ConsoleReporter:
         self.enable_color = enable_color
         self._setup_logger()
 
-    def _setup_logger(self) -> None:
-        """Configure loguru logger."""
-        # Remove default handler
-        logger.remove()
+    # Handler added by this class, shared by all instances so that creating
+    # several reporters does not add duplicate handlers.
+    _handler_id = None
 
-        # Add custom handler with colors
-        logger.add(
+    def _setup_logger(self) -> None:
+        """Add this reporter's stdout handler.
+
+        The host program's loguru handlers are left in place (#4955: this
+        used to call ``logger.remove()``, which deleted every handler the
+        host had configured).  Only the handler this class added earlier is
+        replaced.
+        """
+        cls = type(self)
+        if cls._handler_id is not None:
+            try:
+                logger.remove(cls._handler_id)
+            except ValueError:
+                pass  # already removed by the host
+        cls._handler_id = logger.add(
             sys.stdout,
             colorize=self.enable_color,
             format="<green>{time:HH:mm:ss}</green> | <level>{level: <8}</level> | <level>{message}</level>",
@@ -74,6 +86,8 @@ class ConsoleReporter:
         status_emoji = self._get_status_emoji(result.overall_status)
         logger.info(f"{status_emoji} File {idx}: {result.file_path.name}")
         logger.info(f"   Status: {result.overall_status.value.upper()}")
+        if result.verdict:
+            logger.info(f"   Verdict: {result.verdict}")
         logger.info(f"   Validation time: {result.validation_time_seconds:.2f}s")
 
         # Level 1: YAML
@@ -174,6 +188,7 @@ class ConsoleReporter:
         warned = sum(1 for r in results if r.overall_status == ValidationStatus.WARN)
         failed = sum(1 for r in results if r.overall_status == ValidationStatus.FAIL)
         skipped = sum(1 for r in results if r.overall_status == ValidationStatus.SKIPPED)
+        incomplete = sum(1 for r in results if r.overall_status == ValidationStatus.INCOMPLETE)
 
         logger.info(f"Total files: {total}")
         logger.success(f"Passed: {passed}")
@@ -181,12 +196,18 @@ class ConsoleReporter:
         logger.error(f"Failed: {failed}")
         if skipped > 0:
             logger.info(f"Skipped: {skipped}")
+        if incomplete > 0:
+            logger.warning(f"Incomplete (some levels not checked): {incomplete}")
 
         # Overall result
         if failed > 0:
             logger.error("\n🔴 VALIDATION FAILED")
+        elif incomplete > 0:
+            logger.warning("\n🟠 VALIDATION INCOMPLETE: some levels were not checked")
         elif warned > 0:
             logger.warning("\n🟡 VALIDATION PASSED WITH WARNINGS")
+        elif passed == 0:
+            logger.error("\n🔴 NOTHING WAS VALIDATED")
         else:
             logger.success("\n🟢 VALIDATION PASSED")
 
@@ -197,7 +218,8 @@ class ConsoleReporter:
             ValidationStatus.WARN: "🟡",
             ValidationStatus.FAIL: "🔴",
             ValidationStatus.UNKNOWN: "⚪",
-            ValidationStatus.SKIPPED: "⏭️"
+            ValidationStatus.SKIPPED: "⏭️",
+            ValidationStatus.INCOMPLETE: "🟠",
         }.get(status, "⚪")
 
     def _get_severity_emoji(self, severity: Severity) -> str:

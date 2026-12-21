@@ -68,10 +68,6 @@ hex baseline.
 - Open: 3-D curved geometry with prism layers, turbulence models and scheme
   sensitivity.
 
-This section and the Meshing row depend on branch `desk/cfdheat1` (draft
-PR #4745), which adds this road map. The meshing branch is stacked on it and
-should merge after it.
-
 ## OpenFOAM version policy
 
 - The newest installed OpenCFD (openfoam.com) release is used. It is

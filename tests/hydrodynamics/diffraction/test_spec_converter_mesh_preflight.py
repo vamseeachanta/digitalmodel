@@ -25,7 +25,7 @@ def _spec_in_tmp(tmp_path: Path, mesh_file: str, with_mesh: bool = False) -> Pat
     text = (FIXTURES_DIR / "spec_ship_raos.yml").read_text()
     text = text.replace(
         'mesh_file: "../../bemrosetta/fixtures/sample_box.gdf"',
-        f'mesh_file: "{mesh_file}"',
+        f"mesh_file: '{mesh_file}'",  # single quotes keep Windows backslashes literal
     )
     spec_path = tmp_path / "spec.yml"
     spec_path.write_text(text)

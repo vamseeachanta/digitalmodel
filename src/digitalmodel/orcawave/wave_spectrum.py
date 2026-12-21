@@ -91,7 +91,10 @@ class SpectrumResult(BaseModel):
     hs_computed: float = Field(..., description="Hs from spectral integration")
     tp_computed: float = Field(..., description="Tp from peak of spectrum")
     tz: float = Field(..., description="Zero-crossing period T02")
-    t01: float = Field(..., description="Mean period T01 = m0/m1")
+    t01: float = Field(
+        ...,
+        description="Mean period T01 = 2*pi*m0/m1 (s), angular-frequency moments",
+    )
 
 
 class SpectralMoments(BaseModel):
@@ -139,10 +142,11 @@ def spectral_periods(moments: SpectralMoments) -> Dict[str, float]:
     """Derive characteristic periods from spectral moments.
 
     Args:
-        moments: Spectral moments.
+        moments: Spectral moments of S(omega) in angular frequency (rad/s).
 
     Returns:
-        Dict with Tz (T02), T01, T_mean, bandwidth parameter epsilon.
+        Dict with Tz = 2*pi*sqrt(m0/m2) (T02), T01 = 2*pi*m0/m1 and
+        bandwidth parameter epsilon.
     """
     m0, m1, m2, m4 = moments.m0, moments.m1, moments.m2, moments.m4
     if min(m0, m1, m2, m4) <= 0:
@@ -163,6 +167,29 @@ def spectral_periods(moments: SpectralMoments) -> Dict[str, float]:
 # ---------------------------------------------------------------------------
 
 
+def _require_positive_finite(name: str, value: float) -> None:
+    """Raise ValueError naming ``name`` unless ``value`` is a positive finite scalar."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"{name} must be a positive finite number, got {value!r}"
+        ) from None
+    if not np.isfinite(number) or number <= 0:
+        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
+
+
+def _require_frequency_grid(omega: np.ndarray) -> None:
+    """Raise ValueError naming ``omega`` for nonfinite or negative frequencies.
+
+    A zero frequency is allowed; spectra return zero density there.
+    """
+    if not np.all(np.isfinite(omega)):
+        raise ValueError("omega must contain only finite frequencies (rad/s)")
+    if np.any(omega < 0):
+        raise ValueError("omega must not contain negative frequencies (rad/s)")
+
+
 def pierson_moskowitz(
     omega: np.ndarray,
     hs: float,
@@ -180,8 +207,14 @@ def pierson_moskowitz(
 
     Returns:
         Spectral density array.
+
+    Raises:
+        ValueError: naming ``hs``, ``tp`` or ``omega`` when it is out of range.
     """
+    _require_positive_finite("hs", hs)
+    _require_positive_finite("tp", tp)
     omega = np.asanyarray(omega, dtype=float)
+    _require_frequency_grid(omega)
     omega_p = 2.0 * np.pi / tp
     s = np.zeros_like(omega)
     mask = omega > 0
@@ -215,11 +248,25 @@ def jonswap(
 
     Returns:
         Spectral density array.
+
+    Raises:
+        ValueError: naming ``hs``, ``tp``, ``gamma`` or ``omega`` when it is
+            out of range; ``gamma`` above exp(1/0.287) (about 32.6) is outside
+            the positive domain of the analytic normaliser.
+
+    Worked case (pinned in ``tests/orcawave/test_wave_spectrum.py``): Hs 4.0 m,
+    Tp 10.0 s, gamma 3.3, 4,000 points from 0.05 to 4.0 rad/s, trapezoidal
+    m0 = 1.0019 m^2 and Hm0 = 4.004 m (#5055).
     """
-    if not np.isfinite(gamma) or gamma <= 0:
-        raise ValueError("gamma must be positive and finite")
+    try:
+        gamma_value = float(gamma)
+    except (TypeError, ValueError):
+        raise ValueError(f"gamma must be positive and finite, got {gamma!r}") from None
+    if not np.isfinite(gamma_value) or gamma_value <= 0:
+        raise ValueError(f"gamma must be positive and finite, got {gamma!r}")
+    omega = np.asanyarray(omega, dtype=float)
+    s_pm = pierson_moskowitz(omega, hs, tp)  # validates hs, tp and omega
     omega_p = 2.0 * np.pi / tp
-    s_pm = pierson_moskowitz(omega, hs, tp)
 
     sigma = np.where(omega <= omega_p, 0.07, 0.09)
     exponent = np.where(
@@ -235,7 +282,8 @@ def jonswap(
 
     if c_gamma <= 0:
         raise ValueError(
-            "gamma exceeds the positive domain of the analytic JONSWAP normalizer"
+            f"gamma {gamma!r} exceeds the positive domain of the analytic "
+            "JONSWAP normalizer (gamma < exp(1/0.287))"
         )
     s_j = c_gamma * s_pm * enhancement
 
@@ -279,8 +327,14 @@ def issc_spectrum(
 
     Returns:
         Spectral density array.
+
+    Raises:
+        ValueError: naming ``hs``, ``tz`` or ``omega`` when it is out of range.
     """
+    _require_positive_finite("hs", hs)
+    _require_positive_finite("tz", tz)
     omega = np.asanyarray(omega, dtype=float)
+    _require_frequency_grid(omega)
     omega_z = 2.0 * np.pi / tz
     s = np.zeros_like(omega)
     mask = omega > 0
@@ -305,7 +359,7 @@ def ochi_hubble(
     Each component is a modified Bretschneider::
 
         S_j(omega) = ((4*lam_j+1)/4 * omega_pj^4)^lam_j / (Gamma(lam_j))
-                     * Hs_j^2 / omega^(4*lam_j+1)
+                     * Hs_j^2 / 4 / omega^(4*lam_j+1)
                      * exp(-(4*lam_j+1)/4 * (omega_pj/omega)^4)
 
     where lam_j = gamma_j.
@@ -321,10 +375,21 @@ def ochi_hubble(
 
     Returns:
         Total spectral density (sum of both components).
+
+    Raises:
+        ValueError: naming the input when a height is negative, a period or
+            shape factor is not positive, or ``omega`` is out of range. A zero
+            height turns that component off.
     """
     from scipy.special import gamma as gamma_func
 
+    for name, value in (("hs1", hs1), ("hs2", hs2)):
+        if not np.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0, got {value!r}")
+    for name, value in (("tp1", tp1), ("gamma1", gamma1), ("tp2", tp2), ("gamma2", gamma2)):
+        _require_positive_finite(name, value)
     omega = np.asanyarray(omega, dtype=float)
+    _require_frequency_grid(omega)
 
     def _component(hs: float, tp: float, lam: float) -> np.ndarray:
         omega_p = 2.0 * np.pi / tp

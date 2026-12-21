@@ -50,6 +50,46 @@ def kt_from_poly(J: float, coeffs: tuple) -> float:
     return sum(c * J**i for i, c in enumerate(coeffs))
 
 
+def _validate_ahead_inputs(
+    V_s: float, n: float, delta_deg: float,
+    vessel: VesselPropulsion, rudder: RudderGeometry,
+) -> None:
+    """Raise ValueError unless the inputs are finite and in the ahead quadrant."""
+    for name, value in (
+        ("V_s", V_s), ("n", n), ("delta_deg", delta_deg),
+        ("vessel.D", vessel.D), ("vessel.rho", vessel.rho), ("vessel.w", vessel.w),
+        ("rudder.area", rudder.area), ("rudder.aspect_ratio", rudder.aspect_ratio),
+        ("rudder.x_R", rudder.x_R), ("rudder.gamma_deg", rudder.gamma_deg),
+    ):
+        try:
+            finite = math.isfinite(value)
+        except (TypeError, ValueError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"{name} must be a finite scalar")
+    for name, value in (
+        ("V_s", V_s), ("n", n), ("rudder.area", rudder.area), ("rudder.x_R", rudder.x_R),
+    ):
+        if value < 0.0:
+            raise ValueError(f"{name} must be nonnegative")
+    for name, value in (
+        ("vessel.D", vessel.D), ("vessel.rho", vessel.rho),
+        ("rudder.aspect_ratio", rudder.aspect_ratio),
+    ):
+        if value <= 0.0:
+            raise ValueError(f"{name} must be positive")
+    if vessel.w > 1.0:
+        raise ValueError("vessel.w must be at most 1")
+    try:
+        valid_coeffs = len(vessel.kt_coeffs) > 0 and all(
+            math.isfinite(c) for c in vessel.kt_coeffs
+        )
+    except (TypeError, ValueError, OverflowError):
+        valid_coeffs = False
+    if not valid_coeffs:
+        raise ValueError("vessel.kt_coeffs must be nonempty and finite")
+
+
 # ---------------------------------------------------------------------------
 # Primary method: Söding/Brix
 # ---------------------------------------------------------------------------
@@ -71,13 +111,40 @@ def soding_forces(
         rudder: rudder geometry
 
     Returns:
-        RudderForces in ship-fixed axes.
+        RudderForces in ship-fixed axes: the increment due to the propeller,
+        which is zero for a stopped shaft.
+
+    Raises:
+        ValueError: an input is non-finite or outside the supported domain, the
+            ship or shaft runs astern, or the thrust loading C_th is at or below
+            -1, where the model is not defined (HY-11).
     """
+    _validate_ahead_inputs(V_s, n, delta_deg, vessel, rudder)
+    for name, value in (("vessel.t", vessel.t), ("vessel.C_rp", vessel.C_rp)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+    if vessel.C_rp < 0.0:
+        raise ValueError(f"vessel.C_rp must be finite and >= 0, got {vessel.C_rp!r}")
+    forces = _soding_increment(V_s, n, delta_deg, vessel, rudder)
+    if forces is None:
+        raise ValueError(
+            "thrust loading C_th <= -1 (braking propeller): the Söding/Brix "
+            "rudder force is not defined there and is not evaluated; "
+            "four-quadrant propeller data are required"
+        )
+    return forces
+
+
+def _soding_increment(
+    V_s: float, n: float, delta_deg: float,
+    vessel: VesselPropulsion, rudder: RudderGeometry,
+) -> RudderForces | None:
+    """Söding/Brix increment for validated inputs; None where C_th <= -1."""
     delta = math.radians(delta_deg)
     gamma = math.radians(rudder.gamma_deg)
     V_A = V_s * (1.0 - vessel.w)
 
-    # Guard: engine-off (n ≈ 0) → zero propeller-augmented force
+    # Engine off: no propeller-augmented force
     if abs(n) < 1e-12:
         return RudderForces(0.0, 0.0, 0.0, method="soding")
 
@@ -91,9 +158,9 @@ def soding_forces(
     V_A_sq = V_A**2 if abs(V_A) > 1e-12 else 1e-12
     C_th = F_prop / (0.5 * vessel.rho * V_A_sq * A_disc)
 
-    # Guard: braking quadrant (C_th < -1) → sqrt undefined
-    if 1.0 + C_th < 0.0:
-        return RudderForces(0.0, 0.0, 0.0, method="soding")
+    # Braking quadrant: the square root below is undefined
+    if 1.0 + C_th <= 0.0:
+        return None
 
     interaction = 1.0 + 1.0 / math.sqrt(1.0 + C_th)
 
@@ -102,7 +169,7 @@ def soding_forces(
 
     F_surge = F_drag
     F_sway = -F_lift * math.cos(gamma)
-    F_yaw = -F_lift * math.cos(gamma) * rudder.x_R
+    F_yaw = -rudder.x_R * F_sway  # rudder is aft of CG: N = x * Y with x = -x_R
 
     return RudderForces(F_surge, F_sway, F_yaw, method="soding")
 
@@ -128,6 +195,14 @@ def actuator_disk_velocity(
     Returns:
         Va_R: axial slipstream velocity at rudder [m/s]
     """
+    for name, value in (("V_A", V_A), ("C_T", C_T), ("x", x), ("R", R)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value!r}")
+    # Astern inflow is outside the model, as in _validate_ahead_inputs (#5364).
+    if V_A < 0.0:
+        raise ValueError(f"V_A must be finite and >= 0 m/s (ahead inflow), got {V_A!r}")
+    if R <= 0.0:
+        raise ValueError(f"R must be finite and > 0 m, got {R!r}")
     if C_T < 0.0:
         # No acceleration in braking — return freestream
         return V_A
@@ -142,6 +217,10 @@ def flat_plate_rudder_cl(alpha_deg: float, aspect_ratio: float) -> float:
     Uses lifting-line correction: dCL/dalpha = 2*pi*AR / (AR + 2).
     Clamps at stall angle (±35°).
     """
+    if not math.isfinite(alpha_deg):
+        raise ValueError(f"alpha_deg must be finite, got {alpha_deg!r}")
+    if not (math.isfinite(aspect_ratio) and aspect_ratio > 0.0):
+        raise ValueError(f"aspect_ratio must be finite and > 0, got {aspect_ratio!r}")
     stall = 35.0
     alpha_clamped = max(-stall, min(stall, alpha_deg))
     alpha_rad = math.radians(alpha_clamped)
@@ -159,7 +238,13 @@ def ad_flat_plate_forces(
     """Actuator-disk + flat-plate rudder forces.
 
     Computes slipstream velocity via actuator-disk theory, then applies
-    flat-plate lift/drag to the rudder in that inflow.
+    flat-plate lift/drag to the rudder in that inflow. Positive thrust retains
+    finite induced flow at zero advance. Nonpositive thrust uses freestream
+    without acceleration, as in actuator_disk_velocity.
+
+    Astern ship/shaft speeds are unsupported. Inputs must be finite, D, rho
+    and aspect_ratio positive, area and x_R nonnegative, and w <= 1.
+    The thrust polynomial must be nonempty with finite coefficients.
 
     Args:
         V_s: ship speed [m/s]
@@ -170,26 +255,36 @@ def ad_flat_plate_forces(
 
     Returns:
         RudderForces in ship-fixed axes.
+
+    Raises:
+        ValueError: an input is empty, non-finite or outside the supported domain.
     """
+    _validate_ahead_inputs(V_s, n, delta_deg, vessel, rudder)
+
     gamma = math.radians(rudder.gamma_deg)
     V_A = V_s * (1.0 - vessel.w)
     R = vessel.D / 2.0
     # Rudder located ~0.5D behind propeller disc (typical)
     x_prop_rudder = 0.5 * vessel.D
 
-    if abs(n) < 1e-12 or abs(V_A) < 1e-12:
+    if n == 0.0:
         # Engine-off: rudder sees ship-speed inflow only
-        V_R = max(abs(V_s * (1.0 - vessel.w)), 1e-12)
+        V_R = V_A
     else:
         J = V_A / (n * vessel.D)
         K_T = kt_from_poly(J, vessel.kt_coeffs)
         T = vessel.rho * n**2 * vessel.D**4 * K_T
 
-        A_disc = math.pi / 4.0 * vessel.D**2
-        V_A_sq = V_A**2 if abs(V_A) > 1e-12 else 1e-12
-        C_T = T / (0.5 * vessel.rho * V_A_sq * A_disc)
-
-        V_R = actuator_disk_velocity(V_A, C_T, x_prop_rudder, R)
+        if T <= 0.0:
+            V_R = V_A
+        elif V_A == 0.0:
+            V_R = _bollard_slipstream_velocity(T, vessel.rho, vessel.D, x_prop_rudder)
+        else:
+            # Far-wake speed from momentum balance, without division by V_A^2.
+            A_disc = math.pi / 4.0 * vessel.D**2
+            far_wake_speed = math.hypot(V_A, math.sqrt(2.0 * T / (vessel.rho * A_disc)))
+            contraction = 1.0 + x_prop_rudder / math.hypot(x_prop_rudder, R)
+            V_R = V_A + 0.5 * (far_wake_speed - V_A) * contraction
 
     C_L = flat_plate_rudder_cl(delta_deg, rudder.aspect_ratio)
     # Small-angle drag: C_D ≈ C_L * sin(alpha) (induced drag)
@@ -202,7 +297,7 @@ def ad_flat_plate_forces(
 
     F_surge = -F_drag  # drag opposes forward motion
     F_sway = -F_lift * math.cos(gamma)
-    F_yaw = -F_lift * math.cos(gamma) * rudder.x_R
+    F_yaw = -rudder.x_R * F_sway  # rudder is aft of CG: N = x * Y with x = -x_R
 
     return RudderForces(F_surge, F_sway, F_yaw, method="actuator_disk_flat_plate")
 
@@ -263,8 +358,12 @@ def _driveoff_point(
             slipstream = actuator_disk_velocity(
                 V_A, C_T_fallback, 0.5 * vessel.D, vessel.D / 2.0,
             )
-    clamped = regime in ("ahead", "braking") and 1.0 + C_th_primary < 0.0
-    primary = soding_forces(V_s, n, delta_deg, vessel, rudder)
+    clamped = regime in ("ahead", "braking") and 1.0 + C_th_primary <= 0.0
+    # A clamped point keeps zeros; primary_clamped marks them as not evaluated.
+    primary = (
+        RudderForces(0.0, 0.0, 0.0, method="soding") if clamped
+        else soding_forces(V_s, n, delta_deg, vessel, rudder)
+    )
     fallback = (
         None if regime == "bollard"
         else ad_flat_plate_forces(V_s, n, delta_deg, vessel, rudder)
@@ -284,7 +383,9 @@ def driveoff_sweep(
     Astern quadrants are excluded. Engine-off omits propeller drag/windmilling;
     braking reports the primary increment as computed. At bollard the fallback
     force is not evaluated and the axial velocity uses its finite thrust limit.
-    Bollard uses abs(V_A) < 1e-12, matching the fallback's inflow guard.
+    For a turning shaft the sweep reports bollard when abs(V_A) < 1e-12 m/s.
+    The direct actuator-disk force model uses its bollard limit only at
+    V_A == 0 with positive thrust.
     """
     if not math.isfinite(V_s) or V_s < 0.0:
         raise ValueError("V_s must be finite and nonnegative")

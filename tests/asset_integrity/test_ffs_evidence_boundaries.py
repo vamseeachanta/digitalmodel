@@ -114,7 +114,9 @@ def test_legacy_wall_comparison_requires_two_finite_operands(
         design_pressure_psi=1000.0,
     )
     criterion = decision["governing_criterion"]
-    assert decision["verdict"] == "ESCALATE"
+    # An RSF below the 0.50 de-rating floor is a known rejection that the
+    # wall flag does not replace (#3279 A15); otherwise the flag escalates.
+    assert decision["verdict"] == ("REPLACE" if strength < 0.5 else "ESCALATE")
     assert math.isnan(decision["remaining_life_yr"])
     assert decision["rerated_mawp_psi"] is None
     assert "Measured wall comparison: Not evaluated" in criterion

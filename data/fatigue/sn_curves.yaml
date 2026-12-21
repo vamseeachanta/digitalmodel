@@ -56,71 +56,27 @@ standards:
         A: 124000000000.0
         m: 3.0
         fatigue_limit: 0.0
+  # BS 7608:2014+A1:2015, clause 16.2, Table 18 design curves in air and
+  # AWS D1.1 (2020) Table 2.5. Parameters and edition live in
+  # digitalmodel.fatigue.sn_library; each class names its record (#5434).
+  # BS W is W1 of the 2014 edition; AWS B1 and E1 are categories B' and E'.
+  # AWS C1 (C') has no catalogue record and is not listed.
   BS:
     curves:
-      B:
-        A: 3900000000000.0
-        m: 3.0
-        fatigue_limit: 100.0
-      C:
-        A: 1000000000000.0
-        m: 3.0
-        fatigue_limit: 63.0
-      D:
-        A: 390000000000.0
-        m: 3.0
-        fatigue_limit: 50.0
-      E:
-        A: 160000000000.0
-        m: 3.0
-        fatigue_limit: 40.0
-      F:
-        A: 63000000000.0
-        m: 3.0
-        fatigue_limit: 32.0
-      F2:
-        A: 25000000000.0
-        m: 3.0
-        fatigue_limit: 25.0
-      G:
-        A: 10000000000.0
-        m: 3.0
-        fatigue_limit: 20.0
-      W:
-        A: 3900000000.0
-        m: 3.0
-        fatigue_limit: 16.0
+      B: {curve_id: "BS7608:B:air"}
+      C: {curve_id: "BS7608:C:air"}
+      D: {curve_id: "BS7608:D:air"}
+      E: {curve_id: "BS7608:E:air"}
+      F: {curve_id: "BS7608:F:air"}
+      F2: {curve_id: "BS7608:F2:air"}
+      G: {curve_id: "BS7608:G:air"}
+      W: {curve_id: "BS7608:W1:air"}
   AWS:
     curves:
-      A:
-        A: 811000000000.0
-        m: 3.0
-        fatigue_limit: 165.0
-      B:
-        A: 391000000000.0
-        m: 3.0
-        fatigue_limit: 110.0
-      B1:
-        A: 263000000000.0
-        m: 3.0
-        fatigue_limit: 83.0
-      C:
-        A: 137000000000.0
-        m: 3.0
-        fatigue_limit: 69.0
-      C1:
-        A: 101000000000.0
-        m: 3.0
-        fatigue_limit: 55.0
-      D:
-        A: 72100000000.0
-        m: 3.0
-        fatigue_limit: 48.0
-      E:
-        A: 36100000000.0
-        m: 3.0
-        fatigue_limit: 31.0
-      E1:
-        A: 18100000000.0
-        m: 3.0
-        fatigue_limit: 18.0
+      A: {curve_id: "AWS-D1.1:A:air"}
+      B: {curve_id: "AWS-D1.1:B:air"}
+      B1: {curve_id: "AWS-D1.1:B':air"}
+      C: {curve_id: "AWS-D1.1:C:air"}
+      D: {curve_id: "AWS-D1.1:D:air"}
+      E: {curve_id: "AWS-D1.1:E:air"}
+      E1: {curve_id: "AWS-D1.1:E':air"}

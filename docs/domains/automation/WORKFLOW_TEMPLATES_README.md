@@ -546,7 +546,7 @@ metrics = {
 
 ## Support
 
-- **Documentation**: See `docs/examples/workflow_examples.md`
+- **Documentation**: See `docs/domains/examples/workflow_examples.md`
 - **Issues**: Report to project maintainers
 - **Examples**: Check `docs/examples/` directory
 

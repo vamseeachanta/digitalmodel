@@ -132,7 +132,7 @@ def test_health_workflow_names_and_soft_failure_are_preserved():
         'Summarize shard results', 'Checkout baseline tools', 'Set up Python',
         'Download sweep results',
         'Publish main baseline', 'Upload main baseline', 'Update main health',
-        'Enforce full sweep result',
+        'Measure individual test times', 'Publish the test budget', 'Enforce full sweep result',
     ]
     step = next(s for s in steps if s['name'] == 'Update main health')
     assert step['continue-on-error'] is True
@@ -290,8 +290,7 @@ def test_missing_or_invalid_results_fail_closed(tmp_path):
 def test_workflow_keeps_required_name_and_infrastructure_failures():
     workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
     job = workflow["jobs"]["domain-tests-required"]
-    # The name is an expression: this name for every event but a title or description edit.
-    assert job["name"].endswith("|| 'Domain test aggregate' }}")
+    assert job["name"] == "Domain test aggregate"
     step = next(s for s in job["steps"] if s["name"] == "Enforce required domain result")
     assert step["env"]["CI_BASELINE_MODE"] == "report"
     for variable in ("DETECT_RESULT", "HARNESS_RESULT"):

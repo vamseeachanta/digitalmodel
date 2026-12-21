@@ -26,7 +26,7 @@ The mud's effective annular velocity from pipe motion uses Burkhardt's mud
 ``V_e`` is fed into the same Bingham-Plastic annular friction model as
 :class:`digitalmodel.well.drilling.hydraulics.WellboreHydraulics`::
 
-    dp = [ PV * V_e / (239400 * D_eq^2) + YP / (200 * D_eq) ] * TVD     [psi]
+    dp = [ PV * V_e / (59850 * D_eq^2) + YP / (200 * D_eq) ] * TVD      [psi]
 
 and converted to an equivalent mud-weight swing ``dEMW = dp / (0.052 * TVD)``.
 
@@ -46,7 +46,7 @@ import math
 __all__ = ["SwabSurgeResult", "TripSpeedLimit", "SwabSurge"]
 
 # Friction constants (identical to WellboreHydraulics; SI-derived field units).
-_K_VISCOUS = 239400.0
+_K_VISCOUS = 59850.0  # gap D_eq/2 in 12*mu*v/h^2 (#5434); was 239400
 _K_YIELD = 200.0
 _PSI_PER_PPG_FT = 0.052
 

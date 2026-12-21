@@ -67,6 +67,7 @@ RIG_COLUMNS = [
     "n_tensioners",
     "tensioner_type",
     "tensioner_capacity_kips",
+    "tensioner_capacity_basis",
     "tensioner_stroke_ft",
     "tj_stroke_ft",
     "n_tension_wires",

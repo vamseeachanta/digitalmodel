@@ -169,6 +169,7 @@ class VesselGeometry(BaseModel):
     )
     waterline_z: float = Field(
         default=0.0,
+        allow_inf_nan=False,
         description="Z-coordinate of waterline in meters",
     )
     length_units: str = Field(
@@ -184,7 +185,18 @@ class VesselGeometry(BaseModel):
             raise ValueError(
                 "reference_point must have exactly 3 values [x, y, z]"
             )
-        return v
+        return _require_finite(v, "reference_point")
+
+
+def _require_finite(values: list[float], name: str) -> list[float]:
+    """Return ``values``, or raise when one of them is NaN or infinite."""
+    if not all(math.isfinite(x) for x in values):
+        raise ValueError(f"{name} must hold finite values, got {values}")
+    return values
+
+
+_INERTIA_PRINCIPAL_KEYS = ("Ixx", "Iyy", "Izz")
+_INERTIA_TENSOR_KEYS = _INERTIA_PRINCIPAL_KEYS + ("Ixy", "Ixz", "Iyz")
 
 
 class VesselInertia(BaseModel):
@@ -206,7 +218,9 @@ class VesselInertia(BaseModel):
             "from displaced volume by the solver)"
         ),
     )
-    mass: float = Field(..., gt=0, description="Vessel mass in kg")
+    mass: float = Field(
+        ..., gt=0, allow_inf_nan=False, description="Vessel mass in kg"
+    )
     centre_of_gravity: list[float] = Field(
         ...,
         description="Centre of gravity [x, y, z] in meters",
@@ -224,6 +238,7 @@ class VesselInertia(BaseModel):
     )
     cog_z: Optional[float] = Field(
         None,
+        allow_inf_nan=False,
         description=(
             "Centre of gravity z-position relative to free surface (m). "
             "Only used in free_floating mode. Defaults to 0.0."
@@ -245,6 +260,40 @@ class VesselInertia(BaseModel):
             raise ValueError(
                 "centre_of_gravity must have exactly 3 values [x, y, z]"
             )
+        return _require_finite(v, "centre_of_gravity")
+
+    @field_validator("inertia_tensor")
+    @classmethod
+    def validate_inertia_tensor(
+        cls, v: Optional[dict[str, float]]
+    ) -> Optional[dict[str, float]]:
+        """Require known component names, finite values and positive moments.
+
+        D1-10: a misspelled or missing principal moment would otherwise be
+        written to the solver deck as zero. Products of inertia (Ixy, Ixz,
+        Iyz) are optional and default to zero.
+        """
+        if v is None:
+            return v
+        unknown = sorted(set(v) - set(_INERTIA_TENSOR_KEYS))
+        if unknown:
+            raise ValueError(
+                f"inertia_tensor has unknown component(s) {unknown}; "
+                f"allowed: {list(_INERTIA_TENSOR_KEYS)}"
+            )
+        missing = [k for k in _INERTIA_PRINCIPAL_KEYS if k not in v]
+        if missing:
+            raise ValueError(
+                f"inertia_tensor is missing principal moment(s) {missing}"
+            )
+        for key, value in v.items():
+            if not math.isfinite(value):
+                raise ValueError(f"inertia_tensor[{key!r}] must be finite")
+        for key in _INERTIA_PRINCIPAL_KEYS:
+            if v[key] <= 0:
+                raise ValueError(
+                    f"inertia_tensor[{key!r}] must be > 0; got {v[key]}"
+                )
         return v
 
     @field_validator("radii_of_gyration")
@@ -256,6 +305,10 @@ class VesselInertia(BaseModel):
         if v is not None and len(v) != 3:
             raise ValueError(
                 "radii_of_gyration must have exactly 3 values [kxx, kyy, kzz]"
+            )
+        if v is not None and not all(math.isfinite(k) and k > 0 for k in v):
+            raise ValueError(
+                f"radii_of_gyration must be finite and positive, got {v}"
             )
         return v
 
@@ -367,7 +420,9 @@ class EnvironmentSpec(BaseModel):
                 "Use 'infinite' for deep water."
             )
         if isinstance(v, (int, float)):
-            if v <= 0:
+            if v == math.inf:
+                return "infinite"
+            if not v > 0:  # also refuses NaN
                 raise ValueError(
                     "water_depth must be positive or 'infinite'"
                 )
@@ -473,9 +528,18 @@ class FrequencySpec(BaseModel):
 class HeadingRangeSpec(BaseModel):
     """Heading range specification."""
 
-    start: float = Field(default=0.0)
-    end: float = Field(default=180.0)
-    increment: float = Field(default=15.0, gt=0)
+    start: float = Field(default=0.0, allow_inf_nan=False)
+    end: float = Field(default=180.0, allow_inf_nan=False)
+    increment: float = Field(default=15.0, gt=0, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def check_order(self) -> HeadingRangeSpec:
+        """Refuse a range that holds no heading."""
+        if self.end < self.start:
+            raise ValueError(
+                f"heading range end {self.end} is below its start {self.start}"
+            )
+        return self
 
 
 class WaveHeadingSpec(BaseModel):
@@ -508,6 +572,10 @@ class WaveHeadingSpec(BaseModel):
             raise ValueError(
                 "Specify either 'values' or 'range', not both"
             )
+        if self.values is not None:
+            if not self.values:
+                raise ValueError("wave heading values must not be empty")
+            _require_finite(self.values, "wave heading values")
         return self
 
     def to_heading_list(self) -> list[float]:
@@ -561,6 +629,21 @@ class QTFOptions(BaseModel):
     # OrcaWave User Manual, "QTF calculation method" (Direct / Indirect /
     # Both); no translation layer (plan r2, L1 fix).
     load_calculation_method: Literal["Direct", "Indirect", "Both"] = "Both"
+    frequency_types: Literal["sum", "difference", "both"] = Field(
+        "sum",
+        description=(
+            "Second-order frequencies of a full QTF run: 'sum' (springing), "
+            "'difference' (slow drift) or 'both'. The default keeps the "
+            "sum-frequency output of earlier versions."
+        ),
+    )
+    include_mean_drift: bool = Field(
+        False,
+        description=(
+            "Add the mean drift QTFs to a full QTF run whose frequency types "
+            "or period range would leave them out"
+        ),
+    )
 
 
 class SolverOptions(BaseModel):
@@ -882,12 +965,44 @@ class DampingLidSpec(BaseModel):
     )
 
 
-class FreeSurfaceZoneSpec(BaseModel):
-    """Free surface zone specification for QTF calculations."""
+class FreeSurfaceQuadratureSpec(BaseModel):
+    """Free surface quadrature zone: annuli of Gauss nodes outside the panels.
 
-    type: str = Field(
+    The zone runs from the panelled zone inner radius outwards, so the outer
+    circle radius is ``inner_radius + number_of_annuli * radius_step``.
+    Bounds are those of the OrcaWave data items.
+    """
+
+    number_of_annuli: int = Field(ge=1, le=1000, description="Concentric annuli")
+    radius_step: float = Field(
+        gt=0, allow_inf_nan=False, description="Width of each annulus (m)"
+    )
+    radial_nodes: int = Field(
+        default=12, ge=1, le=100, description="Gauss nodes across each annulus"
+    )
+    azimuthal_nodes: int = Field(
+        ge=1, le=1000,
+        description=(
+            "Nodes around each radius, per half plane or quadrant when the "
+            "global mesh has one or two symmetry planes"
+        ),
+    )
+
+
+class FreeSurfaceZoneSpec(BaseModel):
+    """Free surface data for the potential load of a full QTF calculation.
+
+    Three zones surround the body: panels out to ``inner_radius``, an optional
+    quadrature zone out to the outer circle, and an asymptotic series beyond.
+    ``qtf_free_surface.suggested_free_surface_zone`` computes starting values.
+    """
+
+    type: Literal["mesh", "auto", "none"] = Field(
         default="mesh",
-        description="'mesh' for explicit mesh file, 'auto' for automatic",
+        description=(
+            "'mesh' for an explicit mesh file, 'auto' for panels generated by "
+            "OrcaWave, 'none' to leave the surface forcing out of the run"
+        ),
     )
     mesh_file: Optional[str] = Field(
         None,
@@ -901,20 +1016,83 @@ class FreeSurfaceZoneSpec(BaseModel):
         default="m",
         description="Length units of the zone mesh",
     )
+    panel_size: Optional[float] = Field(
+        None, gt=0, allow_inf_nan=False,
+        description="Target panel size (m) when type='auto'; match the body mesh",
+    )
     inner_radius: Optional[float] = Field(
         None,
-        description="Inner radius of panelled zone",
+        description="Radius of the circle that bounds the panelled zone (m)",
     )
+    quadrature: Optional[FreeSurfaceQuadratureSpec] = Field(
+        None,
+        description="Quadrature zone outside the panels; None for no such zone",
+    )
+    outer_circle_segments: Optional[int] = Field(
+        None, ge=1, le=1000,
+        description="Line segments on the outer circle (same symmetry rule as nodes)",
+    )
+    expansion_order: Optional[int] = Field(
+        None, ge=1, le=32,
+        description="Terms of the asymptotic series beyond the outer circle",
+    )
+
+    @property
+    def outer_radius(self) -> Optional[float]:
+        """Radius of the outer circle (m), or None without an inner radius."""
+        if self.inner_radius is None:
+            return None
+        if self.quadrature is None:
+            return self.inner_radius
+        return (
+            self.inner_radius
+            + self.quadrature.number_of_annuli * self.quadrature.radius_step
+        )
+
+    @model_validator(mode="after")
+    def check_zone_is_complete(self) -> "FreeSurfaceZoneSpec":
+        """Reject zone data that the backend could not write in full."""
+        outer_data = [
+            name
+            for name in ("quadrature", "outer_circle_segments", "expansion_order")
+            if getattr(self, name) is not None
+        ]
+        if self.type == "auto":
+            if self.mesh_file:
+                raise ValueError("free_surface_zone type='auto' takes no mesh_file")
+            if self.panel_size is None or self.inner_radius is None:
+                raise ValueError(
+                    "free_surface_zone type='auto' requires panel_size and "
+                    "inner_radius"
+                )
+        elif self.panel_size is not None:
+            raise ValueError("panel_size applies only to type='auto'")
+        if self.type == "none" and (
+            self.mesh_file or self.inner_radius is not None or outer_data
+        ):
+            raise ValueError(
+                "free_surface_zone type='none' leaves the surface forcing out; "
+                "remove the mesh, radius, quadrature, outer circle and "
+                "expansion data"
+            )
+        if self.type == "mesh" and outer_data and not self.mesh_file:
+            raise ValueError(
+                f"{', '.join(outer_data)} need a panelled zone: give mesh_file "
+                "or use type='auto'"
+            )
+        if self.quadrature is not None and self.inner_radius is None:
+            raise ValueError("quadrature requires inner_radius")
+        return self
 
 
 class ControlSurfaceSpec(BaseModel):
     """Control surface for irregular frequency removal."""
 
-    type: str = Field(
+    type: Literal["auto", "mesh"] = Field(
         default="auto",
         description=(
             "'auto' for automatic generation, or 'mesh' for explicit "
-            "mesh file"
+            "mesh file. 'auto' with a mesh_file resolves to 'mesh'."
         ),
     )
     mesh_file: Optional[str] = Field(
@@ -941,6 +1119,14 @@ class ControlSurfaceSpec(BaseModel):
         None,
         description="Separation distance from body surface",
     )
+    include_free_surface: Optional[bool] = Field(
+        None,
+        description=(
+            "Include the free surface in an automatically generated control "
+            "surface (BodyControlSurfaceIncludeFreeSurface). type='auto' "
+            "without mesh_file only. None emits Yes."
+        ),
+    )
 
     @model_validator(mode="after")
     def check_control_surface_defined(self) -> "ControlSurfaceSpec":
@@ -950,7 +1136,25 @@ class ControlSurfaceSpec(BaseModel):
         (or type='mesh' without mesh_file) validated cleanly and was then
         silently dropped from the generated body section while
         QuadraticLoadControlSurface stayed enabled (#324).
+
+        ``type='auto'`` with a ``mesh_file`` is resolved to ``'mesh'``, with a
+        warning when ``'auto'`` was stated; ``include_free_surface`` on a mesh
+        surface would be dropped, so it is refused (#4640).
         """
+        if self.mesh_file is not None and self.type == "auto":
+            if "type" in self.model_fields_set:
+                warnings.warn(
+                    "control_surface type='auto' with mesh_file is resolved "
+                    "to type='mesh' (#4640)",
+                    UserWarning,
+                    stacklevel=2,
+                )
+            self.type = "mesh"
+        if self.type == "mesh" and self.include_free_surface is not None:
+            raise ValueError(
+                "control_surface include_free_surface applies only to "
+                "type='auto' without mesh_file"
+            )
         if self.mesh_file is None:
             if self.type == "mesh":
                 raise ValueError(
@@ -1006,6 +1210,22 @@ class BodySpec(BaseModel):
             "Parent body name for constraints, or None for free"
         ),
     )
+
+    @model_validator(mode="after")
+    def _warn_control_surface_override(self) -> "BodySpec":
+        """Surface a body-over-vessel control surface conflict (#4640)."""
+        if (
+            self.control_surface is not None
+            and self.vessel.control_surface is not None
+            and self.control_surface != self.vessel.control_surface
+        ):
+            warnings.warn(
+                f"Body {self.vessel.name!r}: body-level control_surface "
+                "overrides the vessel-level control_surface (#609)",
+                UserWarning,
+                stacklevel=2,
+            )
+        return self
 
     def resolve_control_surface(self) -> Optional["ControlSurfaceSpec"]:
         """Resolve this body's control surface (#609).

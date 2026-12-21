@@ -297,6 +297,8 @@ from digitalmodel.cathodic_protection.anode_sizing import (
     calculate_anode_mass as sizing_anode_mass,
     calculate_anode_resistance as sizing_anode_resistance,
     depleted_equivalent_radius as sizing_depleted_equivalent_radius,
+    FinalAnodeGeometry,
+    final_anode_geometry,
     design_cp_system,
 )
 
@@ -552,6 +554,8 @@ __all__ = [
     "sizing_anode_mass",
     "sizing_anode_resistance",
     "sizing_depleted_equivalent_radius",
+    "FinalAnodeGeometry",
+    "final_anode_geometry",
     "design_cp_system",
     # marine_cp
     "MarineZoneType",

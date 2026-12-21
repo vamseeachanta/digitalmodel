@@ -294,8 +294,8 @@ Workflows handle this automatically:
 ./scripts/workflow-cli.sh status --help
 
 # Documentation
-cat docs/WORKFLOW_TEMPLATES_README.md
-cat docs/examples/workflow_examples.md
+cat docs/domains/automation/WORKFLOW_TEMPLATES_README.md
+cat docs/domains/examples/workflow_examples.md
 ```
 
 ## Performance Limits
@@ -324,8 +324,8 @@ $ open reports/workflow_report.html  # or xdg-open on Linux
 
 ---
 
-**For complete documentation**: See `docs/WORKFLOW_TEMPLATES_README.md`
+**For complete documentation**: See `docs/domains/automation/WORKFLOW_TEMPLATES_README.md`
 
-**For detailed examples**: See `docs/examples/workflow_examples.md`
+**For detailed examples**: See `docs/domains/examples/workflow_examples.md`
 
-**For implementation details**: See `docs/WORKFLOW_IMPLEMENTATION_SUMMARY.md`
+**For implementation details**: See `docs/domains/automation/WORKFLOW_IMPLEMENTATION_SUMMARY.md`

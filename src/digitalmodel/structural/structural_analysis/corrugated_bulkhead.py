@@ -50,10 +50,15 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.codes import DNV_RP_C201, IACS_CSR
+from digitalmodel.common.limits import within_limit
+
 from .buckling import ColumnBucklingAnalyzer, PlateBucklingAnalyzer
 from .models import MaterialProperties, PlateGeometry
 
-CODE_REFERENCE = "DNV-RP-C201 / IACS CSR"
+# The module does not state which CSR edition its forms were checked against, so
+# only the CSR designation is carried.
+CODE_REFERENCE = f"{DNV_RP_C201.label} / {IACS_CSR.standard}"
 
 # The per-corrugation section properties (Z, I) are rigorously validated closed
 # forms (IACS CSR Pt 1 Ch 3). The buckling *screens* reuse the validated
@@ -83,6 +88,11 @@ class CorrugatedBulkheadGeometry:
     web_thickness_mm: float = 0.0  # t_w — defaults to flange thickness if <= 0
 
     def __post_init__(self) -> None:
+        # #5364: min() skips a NaN that is not first, so check each dimension.
+        dims = (self.flange_width_mm, self.web_width_mm, self.thickness_mm, self.span_mm,
+                self.web_thickness_mm, self.corrugation_angle_deg)
+        if not all(math.isfinite(value) for value in dims):
+            raise ValueError("corrugation dimensions and angle must be finite")
         if (
             min(
                 self.flange_width_mm, self.web_width_mm, self.thickness_mm, self.span_mm
@@ -223,7 +233,17 @@ def check_corrugated_bulkhead(
     Returns the governing (highest-utilisation) mode among local flange plate
     buckling, local web plate buckling, overall column buckling and web shear
     buckling.
+
+    Stresses must be finite and ``gamma_m`` finite and > 0. Shear buckling
+    depends on the magnitude of the shear, so a negative shear is checked as
+    its absolute value.
     """
+    for name, value in (("axial_stress_mpa", axial_stress_mpa),
+                        ("shear_stress_mpa", shear_stress_mpa)):
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+    if not math.isfinite(gamma_m) or gamma_m <= 0:
+        raise ValueError(f"gamma_m must be finite and > 0, got {gamma_m}")
     plate = PlateBucklingAnalyzer(material)
     column = ColumnBucklingAnalyzer(material)
 
@@ -256,7 +276,7 @@ def check_corrugated_bulkhead(
     # --- web shear buckling -----------------------------------------------
     tau_cr = _web_shear_buckling_stress(geom, material)
     tau_cap = tau_cr / gamma_m
-    shear_util = shear_stress_mpa / tau_cap if tau_cap > 0 else float("inf")
+    shear_util = abs(shear_stress_mpa) / tau_cap if tau_cap > 0 else float("inf")
 
     modes = {
         "flange_plate_buckling": float(flange_res.utilization),
@@ -270,7 +290,7 @@ def check_corrugated_bulkhead(
     return CorrugatedBulkheadResult(
         governing_mode=governing_mode,
         utilization=governing_util,
-        passes=bool(governing_util <= 1.0),
+        passes=bool(within_limit(governing_util, 1.0)),
         flange_buckling_util=modes["flange_plate_buckling"],
         web_buckling_util=modes["web_plate_buckling"],
         column_buckling_util=modes["column_buckling"],

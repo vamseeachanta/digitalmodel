@@ -49,6 +49,7 @@ import math
 import statistics as st
 from dataclasses import dataclass
 from typing import Iterable, Mapping, Sequence
+from digitalmodel.common import validate as _v
 
 __all__ = [
     "GaugeEstimate",
@@ -290,6 +291,8 @@ def reference_set_size(
     :raises ValueError: non-positive scatter or tolerance, or a requirement
         that cannot be met within ``max_articles``.
     """
+    if max_articles is not None:
+        _v.positive("max_articles", max_articles)
     if not math.isfinite(difference_sd) or difference_sd <= 0.0:
         raise ValueError("difference_sd must be positive and finite")
     if not math.isfinite(tolerance) or tolerance <= 0.0:

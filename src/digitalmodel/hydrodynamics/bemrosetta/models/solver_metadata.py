@@ -32,7 +32,8 @@ class BEMSolverMetadata:
         analysis_date: Date/time of the analysis.
         project_name: Name of the project or analysis.
         description: Optional description of the analysis.
-        water_depth: Water depth in meters (positive, inf for deep water).
+        water_depth: Water depth in meters (positive, inf for deep water), or
+            None when the source does not state it.
         water_density: Water density in kg/m^3.
         gravity: Gravitational acceleration in m/s^2.
         frequency_count: Number of wave frequencies analyzed.
@@ -53,7 +54,7 @@ class BEMSolverMetadata:
     description: str = ""
 
     # Physical parameters
-    water_depth: float = float("inf")
+    water_depth: float | None = None
     water_density: float = 1025.0
     gravity: float = 9.80665
 
@@ -76,6 +77,10 @@ class BEMSolverMetadata:
 
     def __post_init__(self):
         """Validate and normalize data after initialization."""
+        if self.water_depth is not None and not self.water_depth > 0:
+            raise ValueError(
+                f"water_depth must be positive, infinite or None, got {self.water_depth!r}"
+            )
         # Set default units if not provided
         if not self.units:
             self.units = {
@@ -89,8 +94,10 @@ class BEMSolverMetadata:
             }
 
     @property
-    def is_deep_water(self) -> bool:
-        """Check if analysis uses deep water approximation."""
+    def is_deep_water(self) -> bool | None:
+        """Check if analysis uses deep water approximation; None if depth is unknown."""
+        if self.water_depth is None:
+            return None
         return self.water_depth == float("inf") or self.water_depth > 500
 
     @property
@@ -114,7 +121,7 @@ class BEMSolverMetadata:
             "analysis_date": self.analysis_date.isoformat() if self.analysis_date else None,
             "project_name": self.project_name,
             "description": self.description,
-            "water_depth": self.water_depth if not self.is_deep_water else "infinite",
+            "water_depth": "infinite" if self.water_depth == float("inf") else self.water_depth,
             "water_density": self.water_density,
             "gravity": self.gravity,
             "frequency_count": self.frequency_count,
@@ -152,7 +159,7 @@ class BEMSolverMetadata:
             analysis_date = datetime.fromisoformat(analysis_date)
 
         # Handle water depth
-        water_depth = data.get("water_depth", float("inf"))
+        water_depth = data.get("water_depth")
         if water_depth == "infinite":
             water_depth = float("inf")
 

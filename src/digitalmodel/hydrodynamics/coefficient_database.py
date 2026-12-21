@@ -116,7 +116,8 @@ class CoefficientDatabase:
 
         Raises:
             KeyError: If vessel not in database
-            ValueError: If no data for interpolation
+            ValueError: If no data for interpolation, or the frequency is
+                negative, not finite or outside the stored range (HY-15)
         """
         if vessel_name not in self.data:
             raise KeyError(f"Vessel '{vessel_name}' not in database")
@@ -126,6 +127,9 @@ class CoefficientDatabase:
 
         if not available_freqs:
             raise ValueError(f"No frequency data for vessel '{vessel_name}'")
+
+        if not np.isfinite(frequency) or frequency < 0:
+            raise ValueError(f"frequency must be finite and not negative, got {frequency}")
 
         # Exact match
         freq_key = f"{frequency:.6f}"
@@ -166,15 +170,12 @@ class CoefficientDatabase:
         # Find bounding frequencies
         available_freqs = np.array(available_freqs)
 
-        if frequency <= available_freqs[0]:
-            # Use first frequency
-            freq_key = f"{available_freqs[0]:.6f}"
-            return np.array(vessel_data[matrix_type][freq_key])
-
-        if frequency >= available_freqs[-1]:
-            # Use last frequency
-            freq_key = f"{available_freqs[-1]:.6f}"
-            return np.array(vessel_data[matrix_type][freq_key])
+        if not available_freqs[0] <= frequency <= available_freqs[-1]:
+            # The edge matrix would be read as a stored coefficient (HY-15)
+            raise ValueError(
+                f"frequency {frequency} rad/s is outside the stored range "
+                f"{available_freqs[0]} to {available_freqs[-1]} rad/s for '{vessel_name}'"
+            )
 
         # Linear interpolation between two nearest frequencies
         idx_upper = np.searchsorted(available_freqs, frequency)
@@ -244,15 +245,16 @@ class CoefficientDatabase:
         vessel_name: str
     ) -> np.ndarray:
         """
-        Get infinite frequency added mass (A_inf)
+        Get the added mass at the highest stored frequency
 
-        Uses highest frequency as approximation to infinite frequency.
+        This stands in for A_inf only if the stored range reaches the frequency
+        where the added mass is constant; that is not checked here (HY-15).
 
         Args:
             vessel_name: Vessel identifier
 
         Returns:
-            6×6 added mass matrix at infinite frequency
+            6×6 added mass matrix at the highest stored frequency
         """
         freqs = self.get_frequencies(vessel_name)
 

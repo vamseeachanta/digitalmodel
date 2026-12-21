@@ -32,4 +32,6 @@ def test_design_check_html_conflict_badge():
     
     html_out = _build_design_checks_html(report)
     assert "⚠️ CONFLICT" in html_out
-    assert "badge-pass" in html_out # pass_fail governs
+    # #4960 decision: a utilisation above 1.0 is never shown as passed
+    assert "badge-pass" not in html_out
+    assert "badge-fail" in html_out

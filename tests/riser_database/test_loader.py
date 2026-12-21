@@ -6,6 +6,7 @@ reason — never a fuzzy match, never a silent default.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import shutil
 from pathlib import Path
@@ -183,3 +184,40 @@ def test_iter_public_rows_covers_all_tables():
     assert n_rows == len(db.configs) + len(db.crosswalk_rows) + len(db.materials) + len(
         db.stackups
     ) + len(db.rigs)
+
+
+def test_non_numeric_config_value_fail_closed(tmp_path):
+    """A text water depth is an error, never a silent blank."""
+    root = _copy_db(tmp_path)
+    path = root / "config_catalog.csv"
+    with path.open(encoding="utf-8", newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    rows[0]["water_depth_m"] = "deep"
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    _repair_manifest(root, "config_catalog")
+    with pytest.raises(RiserDatabaseError, match="non-numeric water_depth_m: 'deep'") as caught:
+        RiserDatabase.load(root)
+    assert caught.value.table == "config_catalog"
+
+
+def test_ragged_row_fail_closed(tmp_path):
+    root = _copy_db(tmp_path)
+    path = root / "config_catalog.csv"
+    path.write_bytes(path.read_bytes() + b"only-one-cell\n")
+    _repair_manifest(root, "config_catalog")
+    with pytest.raises(RiserDatabaseError, match="ragged csv row"):
+        RiserDatabase.load(root)
+
+
+@pytest.mark.parametrize("text, reason", [
+    ("- a list\n", "malformed manifest"),
+    ("tables: {config_catalog: {sha256: '0'}}\n", "table set mismatch"),
+])
+def test_malformed_manifest_fail_closed(tmp_path, text, reason):
+    root = _copy_db(tmp_path)
+    (root / "manifest.yaml").write_text(text, encoding="utf-8")
+    with pytest.raises(RiserDatabaseError, match=reason):
+        RiserDatabase.load(root)

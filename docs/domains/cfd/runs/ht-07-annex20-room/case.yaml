@@ -1,0 +1,34 @@
+# HT-07 of docs/domains/cfd/cfd-programme-2026-12.md. Read by scripts/cfd/heat_transfer/ht07_annex20_room.py.
+id: HT-07
+name: Annex 20 ventilated room, two-dimensional isothermal case 2D1 (Nielsen)
+solver: buoyantSimpleFoam
+geometry_m: {length: 9.0, height: 3.0, inlet_slot: 0.168, outlet_slot: 0.48}
+inlet: {velocity_m_s: 0.455, turbulence_intensity: 0.04, length_scale_over_slot: 0.1, temperature_k: 293.15}
+air: {rho: 1.2, nu: 1.53e-5, cp: 1005.0, pr: 0.71, mol_weight: 28.96, pressure_pa: 0}   # gauge: density is constant, and a 1e5 Pa level drowns the flow pressure in round-off
+# Sections run from the inlet wall to the outlet wall (x) and from floor to ceiling (y):
+# [length, cells on the coarse grid, last cell over first cell]. A single-cell section keeps one cell on every grid.
+meshes:
+  wall_function:          # first cell centre 20 mm from the wall on every grid
+    x: [[0.04, 1, 1], [8.92, 360, 1], [0.04, 1, 1]]
+    y: [[0.04, 1, 1], [0.44, 22, 1], [2.352, 100, 1], [0.128, 8, 1], [0.04, 1, 1]]
+  wall_resolved:
+    x: [[0.5, 40, 10], [8.0, 240, 1], [0.5, 40, 0.1]]
+    y: [[0.48, 56, 16], [2.352, 98, 1], [0.168, 28, 0.09]]
+refinement: {coarse: 1.0, medium: 1.5, fine: 2.25}
+models:
+  k-epsilon: {ras: kEpsilon, mesh: wall_function}
+  realizable: {ras: realizableKE, mesh: wall_function, start_from: k-epsilon}
+  k-omega-SST: {ras: kOmegaSST, mesh: wall_resolved}
+  Reynolds-stress: {ras: SSG, mesh: wall_function, start_from: k-epsilon,
+                    relaxation: {p_rgh: 0.1, U: 0.7, turbulence: 0.5, R: 0.5}}
+iterations: 8000
+relaxation: {p_rgh: 0.1, U: 0.9, turbulence: 0.9, R: 0.4}
+heavy_relaxation: {p_rgh: 0.3, U: 0.7, turbulence: 0.5, R: 0.4}   # last 8 000 iterations of the two fine k-epsilon runs
+decomposition: [6, 1, 1]
+monitor_window: 1000
+reference:
+  report: Nielsen, P. V. (1990), Specification of a two-dimensional test case, R9040, ISSN 0902-7513
+  page: https://www.en.build.aau.dk/web/cfd-benchmarks/two-dimensional-benchmark-test
+  url: https://www.aaudxp-cms.aau.dk/media/udffy5eg/592302_2d_-benchmark_test_measurements_new.xls
+  sha256: e6dc80485371e3d076cf0677202958df07d07e9207b787053ea68313bc745a8e
+pass: {band_of_supply_velocity_pct: 10.0, share_of_points_pct: 80.0, mass_balance_pct: 0.5}

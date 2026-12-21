@@ -106,7 +106,8 @@ class TestMathCADValidation:
         calc = calculator.PassingShipCalculator(
             moored_vessel=VesselConfig(**case['moored_vessel']),
             passing_vessel=VesselConfig(**case['passing_vessel']),
-            environment=EnvironmentalConfig(**case['environment'])
+            environment=EnvironmentalConfig(**case['environment']),
+            calculation_config=CalculationConfig(accept_placeholder_depth_factor=True),
         )
         
         # Calculate forces
@@ -133,7 +134,8 @@ class TestMathCADValidation:
         calc = calculator.PassingShipCalculator(
             moored_vessel=VesselConfig(**case['moored_vessel']),
             passing_vessel=VesselConfig(**case['passing_vessel']),
-            environment=EnvironmentalConfig(**case['environment'])
+            environment=EnvironmentalConfig(**case['environment']),
+            calculation_config=CalculationConfig(accept_placeholder_depth_factor=True),
         )
         
         forces = calc.calculate_forces(
@@ -166,7 +168,9 @@ class TestCalculatorCore:
         )
         env = EnvironmentalConfig(water_depth=50.0, water_density=1025.0)
         
-        return calculator.PassingShipCalculator(moored, passing, env)
+        return calculator.PassingShipCalculator(
+            moored, passing, env, CalculationConfig(accept_placeholder_depth_factor=True)
+        )
     
     def test_calculator_initialization(self, basic_calculator):
         """Test calculator initializes with correct parameters."""
@@ -237,7 +241,9 @@ class TestResultCaching:
         passing = VesselConfig(length=250.0, beam=40.0, draft=15.0, block_coefficient=0.8)
         env = EnvironmentalConfig()
         
-        calc = calculator.PassingShipCalculator(moored, passing, env)
+        calc = calculator.PassingShipCalculator(
+            moored, passing, env, CalculationConfig(accept_placeholder_depth_factor=True)
+        )
         
         result1 = calc.calculate_forces(100.0, 0.0, 5.0)
         
@@ -399,7 +405,8 @@ class TestConfigurationIntegration:
             'calculation': {
                 'separation_distance': 75.0,
                 'stagger_distance': 0.0,
-                'integration_tolerance': 1e-6
+                'integration_tolerance': 1e-6,
+                'accept_placeholder_depth_factor': True,
             }
         }
         

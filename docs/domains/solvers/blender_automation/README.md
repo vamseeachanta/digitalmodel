@@ -1,17 +1,10 @@
 # blender_automation
 
-> Part of `digitalmodel.solvers`
+> `digitalmodel.solvers.blender_automation`
 
-## Overview
+Blender Automation Module - Core initialization and exports Provides Python API wrappers for Blender automation, batch processing, and CAD integration.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.solvers.blender_automation import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/solvers/blender_automation](../../../../src/digitalmodel/solvers/blender_automation/)
+- [Package README](../../../../src/digitalmodel/solvers/blender_automation/README.md)
+- [Knowledge pack](../../../../src/digitalmodel/solvers/blender_automation/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/solvers/blender_automation](../../../../tests/solvers/blender_automation/)

@@ -65,15 +65,15 @@ base:
       properties:
         loa: 130
         beam: 28
-        depth: 9.5
+        # depth: 9.5  (#4954: not written by the generator)
         draft: 4.0
-        gmt: 14.7
+        # gmt: 14.7  (#4954: not written by the generator)
         cog: [68.6, 0.0, 9.6]
         gyration_radii: [10.3, 37.8, 37.8]
-        rao_reference: "TBD"
-      mooring:
-        drums: 8
-        winch_capacity: 735.75
+        # rao_reference: "TBD"  (#4954: not written by the generator)
+      # mooring:  (#4954: not written by the generator)
+        # drums: 8  (#4954: not written by the generator)
+        # winch_capacity: 735.75  (#4954: not written by the generator)
       position: [0, 0, 0]
     stinger:
       radius: 150

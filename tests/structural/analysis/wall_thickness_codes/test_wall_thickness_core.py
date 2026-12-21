@@ -34,7 +34,7 @@ class TestPipeGeometry:
             corrosion_allowance=0.003,
             fabrication_tolerance=0.125,
         )
-        expected_t1 = (0.0127 - 0.003) * (1 - 0.125)
+        expected_t1 = 0.0127 * (1 - 0.125) - 0.003  # t (1 - f) - c
         assert g.t1 == pytest.approx(expected_t1, rel=1e-6)
 
     def test_t2_property(self):
@@ -83,11 +83,11 @@ class TestPipeMaterial:
 
     def test_alpha_fab_uoe(self):
         m = PipeMaterial(grade="X65", smys=448e6, smts=531e6, fabrication_type=FabricationType.UOE)
-        assert m.alpha_fab == pytest.approx(0.93, abs=1e-4)
+        assert m.alpha_fab == pytest.approx(0.85, abs=1e-4)
 
     def test_alpha_fab_uo(self):
         m = PipeMaterial(grade="X65", smys=448e6, smts=531e6, fabrication_type=FabricationType.UO)
-        assert m.alpha_fab == pytest.approx(0.85, abs=1e-4)
+        assert m.alpha_fab == pytest.approx(0.93, abs=1e-4)
 
     def test_smts_lt_smys_raises(self):
         with pytest.raises(ValueError, match="SMTS must be >= SMYS"):

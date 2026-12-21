@@ -14,13 +14,15 @@ from typing import Optional, Tuple
 
 from digitalmodel.citations.registry import get_en400_reference
 from digitalmodel.citations.schema import CitationResolutionError
+from digitalmodel.naval_architecture._checks import finite, non_negative, positive
+from digitalmodel.naval_architecture.reference_constants import (
+    GRAVITY_FT_S2 as G,
+    LT_TO_LB,
+)
 
 # One-shot guard so standalone mode warns once, not per call (mirrors the
 # DNV-OS-E301 mooring pilot's degradation behavior).
 _EN400_STANDALONE_WARNED = False
-
-G = 32.17  # ft/s²
-LT_TO_LB = 2240.0
 
 
 def gz_from_cross_curves(
@@ -35,6 +37,7 @@ def gz_from_cross_curves(
         kn_ft: KN value from cross curves at this displacement/heel
         kg_ft: height of center of gravity above keel
     """
+    finite(heel_deg=heel_deg, kn_ft=kn_ft, kg_ft=kg_ft)
     return kn_ft - kg_ft * math.sin(math.radians(heel_deg))
 
 
@@ -88,6 +91,7 @@ def gz_with_tcg_correction(
 
     GZ_corrected = GZ - TCG * cos(heel)
     """
+    finite(gz_ft=gz_ft, tcg_ft=tcg_ft, heel_deg=heel_deg)
     return gz_ft - tcg_ft * math.cos(math.radians(heel_deg))
 
 
@@ -115,8 +119,35 @@ def free_surface_correction(
     Returns:
         (free_surface_correction_ft, effective_gm_ft)
     """
+    positive(displacement_lt=displacement_lt, rho_fluid=rho_fluid)
+    non_negative(tank_length_ft=tank_length_ft, tank_breadth_ft=tank_breadth_ft)
+    finite(kg_ft=kg_ft, km_ft=km_ft)
     gm_solid = km_ft - kg_ft
     i_tank = tank_length_ft * tank_breadth_ft**3 / 12.0
     fsc = rho_fluid * G * i_tank / (displacement_lt * LT_TO_LB)
     gm_effective = gm_solid - fsc
     return fsc, gm_effective
+
+
+def gz_after_cg_shift(
+    heel_deg: float, gz_ft: float, delta_kg_ft: float, tcg_ft: float = 0.0
+) -> float:
+    """Correct a centreline GZ at constant displacement (EN400 §4.8.5).
+
+    A positive change in KG raises G, including a virtual rise due to a free
+    surface. Positive TCG is toward the heeled side. The result is in feet.
+    """
+    finite(delta_kg_ft=delta_kg_ft, heel_deg=heel_deg)
+    centred = gz_ft - delta_kg_ft * math.sin(math.radians(heel_deg))
+    return gz_with_tcg_correction(centred, tcg_ft, heel_deg)
+
+
+def list_angle_deg(tcg_ft: float, gm_ft: float) -> float:
+    """Signed small-angle list in degrees (EN400 §§3.4, 4.8.5).
+
+    Use free-surface-corrected GM. Positive TCG and list are to starboard.
+    Assumes a fixed transverse metacentre (Attwood, 1899, p. 116, Fig. 58).
+    """
+    finite(tcg_ft=tcg_ft)
+    positive(gm_ft=gm_ft)
+    return math.degrees(math.atan2(tcg_ft, gm_ft))

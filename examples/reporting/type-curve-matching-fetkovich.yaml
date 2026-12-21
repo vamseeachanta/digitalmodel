@@ -12,6 +12,23 @@ metadata:
       date: "2026-03-14"
       description: "Initial calculation"
 
+scope:
+  objective: "Recover the decline exponent and initial decline rate from a synthetic 24-month production history."
+  inclusions:
+    - "Fetkovich normalization, an Arps hyperbolic fit and a material balance time check"
+  exclusions:
+    - "Transient flow interpretation, pressure normalization and economic forecasting"
+  limitations:
+    - "The synthetic rates follow the fitted model exactly. The fit does not establish predictive accuracy on field data."
+
+design_basis:
+  codes:
+    - "Fetkovich (1980), SPE 4629, dimensionless decline curves"
+    - "Blasingame et al. (1991), SPE 21513, material balance time"
+    - "Arps (1945), hyperbolic decline"
+  design_life: "24 monthly samples over two 365-day years"
+  environment: "Boundary-dominated flow at constant flowing pressure"
+
 inputs:
   - name: "Initial Production Rate"
     symbol: "q_i"
@@ -33,12 +50,12 @@ inputs:
     symbol: "T"
     value: 24
     unit: "months"
-    source: "Field data"
+    source: "Synthetic monthly history"
   - name: "Number of Data Points"
     symbol: "N"
     value: 24
     unit: "-"
-    source: "Monthly production records"
+    source: "One rate per month"
 
 methodology:
   description: |
@@ -105,6 +122,32 @@ methodology:
           description: "Cumulative production"
           unit: "bbl"
 
+calculations:
+  - step: 1
+    description: "Normalize the monthly times"
+    detail: |
+      For month j = 1 to 24, t = j / 12 years and tDd = 1.0 × t.
+      Months 12 and 24 correspond to tDd = 1 and 2.
+  - step: 2
+    description: "Construct the synthetic decline curve"
+    detail: |
+      With b = 0.5, qDd = (1 + 0.5 × tDd)^(−2).
+      At month 12, qDd = 1 / 1.5² ≈ 0.44444 and q ≈ 444.44 bbl/day.
+      At month 24, qDd = 1 / 2² = 0.25 and q = 250 bbl/day.
+    code_clause: "Fetkovich (1980), SPE 4629"
+  - step: 3
+    description: "Check material balance time at month 24"
+    detail: |
+      Integrating the rate to two years gives Np = 1000 × 365 × 2 × (1 − 1/2)
+      = 365000 bbl. Material balance time = 365000 / 250 = 1460 days.
+    code_clause: "Blasingame et al. (1991), SPE 21513"
+  - step: 4
+    description: "Check the fitted parameters against all 24 rates"
+    detail: |
+      At q_i = 1000 bbl/day, D_i = 1.0/year and b = 0.5, each fitted rate equals
+      the unrounded synthetic rate. The residual sum of squares reaches its minimum of zero.
+      R² = 1 − 0 / total sum of squares = 1.0, above the example minimum of 0.95.
+
 outputs:
   - name: "Identified b-factor"
     symbol: "b"
@@ -152,17 +195,22 @@ charts:
                [2.0, 0.135], [5.0, 0.007]]
         color: "#94a3b8"
       - label: "b = 0.5 (Matched)"
-        data: [[0.01, 0.995], [0.1, 0.953], [0.5, 0.816], [1.0, 0.667],
-               [2.0, 0.444], [5.0, 0.198]]
+        data: [[0.01, 0.99], [0.1, 0.907], [0.5, 0.64],
+               [1.0, 0.444], [2.0, 0.25], [5.0, 0.082]]
         color: "#0f766e"
       - label: "b = 1.0 (Harmonic)"
         data: [[0.01, 0.990], [0.1, 0.909], [0.5, 0.667], [1.0, 0.500],
                [2.0, 0.333], [5.0, 0.167]]
         color: "#94a3b8"
-      - label: "Production Data"
-        data: [[0.082, 0.955], [0.164, 0.912], [0.247, 0.872], [0.329, 0.833],
-               [0.411, 0.797], [0.493, 0.763], [0.575, 0.730], [0.658, 0.699],
-               [0.822, 0.642], [0.986, 0.590], [1.151, 0.543], [1.315, 0.500]]
+      - label: "Synthetic monthly rates"
+        data: [[0.083333, 0.9216], [0.166667, 0.852071], [0.25, 0.790123],
+               [0.333333, 0.734694], [0.416667, 0.684899], [0.5, 0.64],
+               [0.583333, 0.599376], [0.666667, 0.5625], [0.75, 0.528926],
+               [0.833333, 0.49827], [0.916667, 0.470204], [1.0, 0.444444],
+               [1.083333, 0.420745], [1.166667, 0.398892], [1.25, 0.378698],
+               [1.333333, 0.36], [1.416667, 0.342653], [1.5, 0.326531],
+               [1.583333, 0.31152], [1.666667, 0.297521], [1.75, 0.284444],
+               [1.833333, 0.272212], [1.916667, 0.260751], [2.0, 0.25]]
         color: "#b91c1c"
 
 data_tables:

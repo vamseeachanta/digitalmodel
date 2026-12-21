@@ -74,7 +74,8 @@ def test_basic_usage_example():
 
     calculation_config = CalculationConfig(
         num_points=50,
-        depth_modes=10
+        depth_modes=10,
+        accept_placeholder_depth_factor=True,
     )
 
     # Initialize calculator with configuration objects
@@ -236,7 +237,8 @@ def test_api_reference_examples():
     fx, fy, mz = calculate_forces_with_depth(
         vessel_params=vessel_params,
         passing_params=passing_params,
-        water_depth=50.0
+        water_depth=50.0,
+        accept_placeholder=True,
     )
     assert isinstance(fx, (int, float))
     assert isinstance(fy, (int, float))

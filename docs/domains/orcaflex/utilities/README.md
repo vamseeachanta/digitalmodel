@@ -4,7 +4,7 @@ This module contains documentation, utilities, and best practices for working wi
 
 ## Contents
 
-- **[FILE_REQUIREMENTS.md](FILE_REQUIREMENTS.md)** - Critical file format requirements and encoding specifications for OrcaFlex YAML files
+- **[FILE_REQUIREMENTS.md](../FILE_REQUIREMENTS.md)** - Critical file format requirements and encoding specifications for OrcaFlex YAML files
 - **utils/** - Utility scripts for OrcaFlex file operations
 - **examples/** - Example files and templates
 
@@ -12,7 +12,7 @@ This module contains documentation, utilities, and best practices for working wi
 
 ### Before Creating Any OrcaFlex Files
 
-**READ THIS FIRST:** [FILE_REQUIREMENTS.md](FILE_REQUIREMENTS.md)
+**READ THIS FIRST:** [FILE_REQUIREMENTS.md](../FILE_REQUIREMENTS.md)
 
 OrcaFlex is extremely picky about file encoding. All YAML files must:
 - Use UTF-8 encoding with BOM (Byte Order Mark)
@@ -43,7 +43,7 @@ file -i filename.yml
 
 ## Support
 
-For issues or questions about OrcaFlex file requirements, refer to [FILE_REQUIREMENTS.md](FILE_REQUIREMENTS.md) which includes:
+For issues or questions about OrcaFlex file requirements, refer to [FILE_REQUIREMENTS.md](../FILE_REQUIREMENTS.md) which includes:
 - Troubleshooting guide
 - Error message reference
 - Fix scripts

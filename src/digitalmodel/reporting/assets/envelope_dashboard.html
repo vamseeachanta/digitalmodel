@@ -147,6 +147,11 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 const band = u => u == null || isNaN(u) ? "na" : u > 1 ? "red" : u >= st.amber ? "amber" : "green";
 const bandLabel = { green: "Within margin", amber: "Approaching limit", red: "Exceeds limit", na: "Not evaluated" };
 const fmt = (x, d = 2) => x == null ? "–" : x.toFixed(d);
+// utilisation for the reader: missing reads "not evaluated"; a U beyond 1 that would
+// round to 1.00 gets more digits so it never reads as the limit (#5438)
+const fmtU = (u, d = 2) => { if (u == null || isNaN(u)) return "not evaluated"; let n = d; while (n < 12 && u > 1 && Number(u.toFixed(n)) <= 1) n++; return u.toFixed(n); };
+// a non-zero margin never reads as 0
+const fmtNZ = (x, d = 2) => { let n = d; while (n < 12 && x > 0 && Number(x.toFixed(n)) === 0) n++; return x.toFixed(n); };
 const vmax = a => { let m = null; for (const x of a) if (x != null && (m == null || x > m)) m = x; return m; };
 const argmax = a => { let m = -1; a.forEach((x, k) => { if (x != null && (m < 0 || x > a[m])) m = k; }); return m; };
 const viewOf = us => us == null ? null : st.view === "gov" ? vmax(us) : us[+st.view];
@@ -258,13 +263,13 @@ function drawChart() {
     for (const c of D.cells) {
       const u = viewOf(c.u);
       el("circle", { cx: sx(c.tp), cy: sy(c.hs), r: 2.2, fill: css("--contour"), opacity: .55 }, svg);
-      if (st.vals) { const t = el("text", { x: sx(c.tp), y: sy(c.hs) - 5, "text-anchor": "middle", "font-size": 10, opacity: .8 }, svg); t.textContent = fmt(u); }
+      if (st.vals) { const t = el("text", { x: sx(c.tp), y: sy(c.hs) - 5, "text-anchor": "middle", "font-size": 10, opacity: .8 }, svg); t.textContent = fmtU(u); }
     }
   } else {
     for (let i = 0; i < NH; i++) for (let j = 0; j < NT; j++) {
       const u = viewOf(G[i][j]), b = band(u);
       el("rect", { class: "cell" + (st.pin && st.pin.i === i && st.pin.j === j ? " pinned" : ""), x: sx(EX[j]) + .5, y: sy(EY[i + 1]) + .5, width: sx(EX[j + 1]) - sx(EX[j]) - 1, height: sy(EY[i]) - sy(EY[i + 1]) - 1, fill: css("--" + b), "fill-opacity": .88, rx: 2 }, cg);
-      if (st.vals && u != null) { const t = el("text", { x: sx(TP[j]), y: sy(HS[i]) + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: b === "amber" ? css("--on-amber") : css("--on-band"), "pointer-events": "none" }, cg); t.textContent = fmt(u); }
+      if (st.vals && u != null) { const t = el("text", { x: sx(TP[j]), y: sy(HS[i]) + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 600, fill: b === "amber" ? css("--on-amber") : css("--on-band"), "pointer-events": "none" }, cg); t.textContent = fmtU(u); }
     }
   }
   if (st.cont) {
@@ -314,16 +319,16 @@ function detailHTML(p) {
   const rows = D.checks.map((c, k) => ({ c, k, u: p.us[k] })).sort((a, z) => (z.u ?? -1) - (a.u ?? -1));
   let h = `<div class="dh"><b>Hs ${p.hs.toFixed(2)} m · Tp ${p.tp.toFixed(p.interp ? 1 : 2)} s</b><span class="chip ${b}">${bandLabel[b]}</span></div>`;
   h += `<div class="note" style="margin:0 0 6px">${p.interp ? "Interpolated (bilinear between the four surrounding sampled cells); indicative, not a sampled result." : "Sampled cell."}</div>`;
-  const margin = gc.limit != null ? fmt(Math.abs(1 - gov) * gc.limit, 2) + unitsOf(gc) : "ΔU " + fmt(Math.abs(1 - gov), 3);
-  h += `<div style="margin-bottom:6px">Governing: <b>${esc(gc.id)}</b> at U = <b>${fmt(gov, 3)}</b>; ${gov > 1 ? "exceeds its limit by " : "margin to its limit "}${margin}.</div>`;
+  const margin = gc.limit != null ? fmtNZ(Math.abs(1 - gov) * gc.limit, 2) + unitsOf(gc) : "ΔU " + fmtNZ(Math.abs(1 - gov), 3);
+  h += `<div style="margin-bottom:6px">Governing: <b>${esc(gc.id)}</b> at U = <b>${fmtU(gov, 3)}</b>; ${gov > 1 ? "exceeds its limit by " : "margin to its limit "}${margin}.</div>`;
   const dem = !p.interp && p.cell && p.cell.demand;
   const demandLabel = p.interp || !p.cell.demand_supplied.some(Boolean) ? "Demand (derived: U x limit)" : "Demand";
   h += `<table class="crit"><tr style="color:var(--muted);font-size:11px"><td>Check</td><td>Utilisation</td><td class="n">U</td><td class="n">${demandLabel} / limit</td></tr>`;
   for (const r of rows) {
     const d = r.u == null ? null : dem && dem[r.k] != null ? dem[r.k] : r.c.limit != null ? r.u * r.c.limit : null;
     const derived = p.interp || !p.cell.demand_supplied[r.k];
-    const dl = r.c.limit != null ? `${derived && d != null ? "Demand (derived: U x limit): " : ""}${fmt(d, 2)} / ${fmt(r.c.limit, 2)}${unitsOf(r.c)}` : "–";
-    h += `<tr class="${r.k === lim ? "lim" : ""}"><td>${esc(r.c.id)}${r.k === lim ? '<span class="tag">GOVERNING</span>' : ""}</td><td>${bullet(r.u)}</td><td class="n"><span class="chip ${band(r.u)}">${fmt(r.u, 3)}</span></td><td class="n">${dl}</td></tr>`;
+    const dl = r.c.limit != null ? `${derived && d != null ? "Demand (derived: U x limit): " : ""}${d == null ? "not evaluated" : fmt(d, 2)} / ${fmt(r.c.limit, 2)}${unitsOf(r.c)}` : "–";
+    h += `<tr class="${r.k === lim ? "lim" : ""}"><td>${esc(r.c.id)}${r.k === lim ? '<span class="tag">GOVERNING</span>' : ""}</td><td>${bullet(r.u)}</td><td class="n"><span class="chip ${band(r.u)}">${fmtU(r.u, 3)}</span></td><td class="n">${dl}</td></tr>`;
   }
   h += `</table><div class="note">Bar: utilisation U = demand / limit; dashed tick = amber threshold ${st.amber.toFixed(2)}; solid tick = U 1.00.</div>`;
   return h;
@@ -352,7 +357,7 @@ function kpis() {
     card("green", n.green, `Within margin (U &lt; ${st.amber.toFixed(2)}) of ${tot}`) +
     card("amber", n.amber, `Approaching (${st.amber.toFixed(2)} ≤ U ≤ 1.00)`) +
     card("red", n.red, "Exceeds limit (U &gt; 1.00)") +
-    card("info", fmt(mx, 3), `Peak U${at ? ", " + at : ""}`) +
+    card("info", fmtU(mx, 3), `Peak U${at ? ", " + at : ""}`) +
     card("info", `${gov[top]}/${tot}`, `Cells governed by ${esc(D.checks[top].id)}`) +
     (n.na ? card("", n.na, "Not evaluated") : "");
 }
@@ -372,7 +377,7 @@ function mults() {
     st.view = sv;
     const c = v === "gov" ? null : D.checks[+v];
     const lim = c && c.limit != null ? ` · limit ${c.limit}${unitsOf(c)}` : "";
-    d.innerHTML = `<div class="t">${esc(name)}</div><div class="s">peak U ${fmt(mx, 3)}${lim}</div>`;
+    d.innerHTML = `<div class="t">${esc(name)}</div><div class="s">peak U ${fmtU(mx, 3)}${lim}</div>`;
     d.appendChild(s);
     const leg = document.createElement("div"); leg.className = "s";
     leg.innerHTML = `<span class="chip green">${cnt.green}</span> <span class="chip amber">${cnt.amber}</span> <span class="chip red">${cnt.red}</span>`;

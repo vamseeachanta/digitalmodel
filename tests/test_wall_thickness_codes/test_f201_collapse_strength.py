@@ -54,7 +54,8 @@ def test_external_collapse_uses_same_characteristic_yield_as_other_resistances(
         gamma_sc=details["gamma_sc"], gamma_m=details["gamma_m"],
     )
     assert utilisation == pytest.approx(expected.utilisation, rel=1e-7)
-    # F201's adaptation shall not change the shared F101 strategy or caller.
+    # The standalone F101 check uses the minimum wall t1 and alpha_U = 0.96.
     _, shared = DnvStF101Strategy()._check_collapse(
         geometry, material, loads, DesignFactors())
-    assert shared["p_p"] == material.smys * material.alpha_fab * 2 * t2 / diameter
+    assert shared["p_p"] == pytest.approx(
+        0.96 * material.smys * material.alpha_fab * 2 * geometry.t1 / diameter)

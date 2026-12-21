@@ -12,7 +12,7 @@ This guide explains how to use the cross-repository standards enforcement system
 ## System Components
 
 ### 1. Standards Index
-**Location:** `docs/standards/STANDARDS_INDEX.md`
+**Location:** `docs/domains/standards/STANDARDS_INDEX.md`
 
 Comprehensive catalog of all mandatory and recommended standards:
 - **STD-ORG-001**: Repository Organization Pattern (MANDATORY)
@@ -119,7 +119,7 @@ bash scripts/repository_sync_enhanced.sh --no-validate
 **What Gets Synced:**
 - `.agent-os/` directory structure
 - `.claude/settings.json` hooks configuration
-- `docs/standards/STANDARDS_INDEX.md`
+- `docs/domains/standards/STANDARDS_INDEX.md`
 - `scripts/validate_cross_repo_standards.sh`
 
 ---

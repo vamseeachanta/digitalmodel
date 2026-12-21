@@ -24,6 +24,9 @@ class ValidationStatus(Enum):
     FAIL = "fail"
     UNKNOWN = "unknown"
     SKIPPED = "skipped"
+    # Some levels passed but at least one level did not run or produced no
+    # verdict (#4955).  Never counted as a pass.
+    INCOMPLETE = "incomplete"
 
 
 class Severity(Enum):
@@ -143,6 +146,11 @@ class Level3Result:
     parameters_validated: int = 0
     critical_issues: int = 0
 
+    # Checks that could not run, each with the reason (#4955): a missing or
+    # unparseable include, or a parameter that does not match the reference
+    # quantity (e.g. WaveTz against a Tp range).
+    not_checked: List[str] = field(default_factory=list)
+
 
 @dataclass
 class ValidationResult:
@@ -163,6 +171,12 @@ class ValidationResult:
 
     # Performance metrics
     validation_time_seconds: float = 0.0
+
+    # Which levels produced a verdict and which did not (#4955).  The
+    # verdict names every level that was not checked and why.
+    levels_checked: List[int] = field(default_factory=list)
+    levels_not_checked: List[int] = field(default_factory=list)
+    verdict: str = ""
 
     def add_issue(self,
                   level: ValidationLevel,
@@ -203,6 +217,9 @@ class ValidationResult:
             'file_path': str(self.file_path),
             'timestamp': self.timestamp.isoformat(),
             'overall_status': self.overall_status.value,
+            'verdict': self.verdict,
+            'levels_checked': list(self.levels_checked),
+            'levels_not_checked': list(self.levels_not_checked),
             'validation_time_seconds': self.validation_time_seconds,
             'level_1': {
                 'yaml_valid': self.level_1.yaml_valid if self.level_1 else None,
@@ -221,6 +238,7 @@ class ValidationResult:
                 'checks_performed': self.level_3.checks_performed if self.level_3 else 0,
                 'checks_passed': self.level_3.checks_passed if self.level_3 else 0,
                 'warnings': self.level_3.warnings if self.level_3 else 0,
+                'not_checked': list(self.level_3.not_checked) if self.level_3 else [],
                 'status': self.level_3.status.value if self.level_3 else 'unknown'
             },
             'issues': [issue.to_dict() for issue in self.issues],

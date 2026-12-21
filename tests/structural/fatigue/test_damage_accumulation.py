@@ -303,15 +303,14 @@ class TestLinearDamageAccumulation:
         result = calc.calculate_damage(df, simple_curve)
         assert result["n_stress_levels"] == 1
 
-    def test_negative_stress_range_skipped(self, simple_curve):
+    def test_negative_stress_range_refused(self, simple_curve):
         df = pd.DataFrame({
             "range": [-50.0, 100.0],
             "mean": [0.0, 0.0],
             "count": [1000.0, 1000.0],
         })
-        calc = LinearDamageAccumulation()
-        result = calc.calculate_damage(df, simple_curve)
-        assert result["n_stress_levels"] == 1
+        with pytest.raises(ValueError, match="cycle range"):
+            LinearDamageAccumulation().calculate_damage(df, simple_curve)
 
     def test_zero_count_skipped(self, simple_curve):
         df = pd.DataFrame({
@@ -337,7 +336,7 @@ class TestLinearDamageAccumulation:
 
     def test_no_valid_cycles_zero_damage(self, simple_curve):
         df = pd.DataFrame({
-            "range": [0.0, -10.0],
+            "range": [0.0, 0.0],
             "mean": [0.0, 0.0],
             "count": [100.0, 200.0],
         })
@@ -583,9 +582,9 @@ class TestNonlinearDamageMarcoStarkey:
         # (1e-4)^0.9 > 1e-4 since exponent < 1 and base < 1
         assert result_nl["total_damage"] > result_lin["total_damage"]
 
-    def test_zero_and_negative_stress_skipped(self, simple_curve):
+    def test_zero_stress_skipped(self, simple_curve):
         df = pd.DataFrame({
-            "range": [0.0, -10.0, 100.0],
+            "range": [0.0, 0.0, 100.0],
             "mean": [0.0, 0.0, 0.0],
             "count": [100.0, 100.0, 100.0],
         })

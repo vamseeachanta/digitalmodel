@@ -17,6 +17,7 @@ from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection.reference_electrodes import (
     ReferenceElectrode, convert_potential,
 )
+from digitalmodel.common.limits import within_limit
 
 # ---------------------------------------------------------------------------
 # Protection potentials vs Ag/AgCl (§5.2)
@@ -256,7 +257,9 @@ def check_protection_potential(
     )
     if not math.isfinite(measured_V_AgAgCl):
         raise ValueError("measured potential must be finite volts")
-    is_protected = criterion_max <= measured_V_AgAgCl <= criterion_min
+    is_protected = within_limit(criterion_max, measured_V_AgAgCl) and within_limit(
+        measured_V_AgAgCl, criterion_min
+    )
     return {
         "pass": is_protected,
         "potential": measured_V_AgAgCl,

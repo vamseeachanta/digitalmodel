@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from digitalmodel.lifting_lug.mechanics import PlateDemands, plate_demands_mpa
+from digitalmodel.common.limits import within_limit
 
 Status = Literal["PASS", "FAIL", "NOT_EVALUATED"]
 NORMAL_SOURCE = "MIT, Stress-Strain Curves (2001), equation (1): sigma=P/A"
@@ -169,7 +170,7 @@ def _compare(name: str, demand: float | None, limit: StressLimit | None,
     # Unity is the definition of demand/allowable, not a rule-derived factor.
     return CheckResult(
         name, demand, limit.allowable_mpa, utilization,
-        "PASS" if utilization <= 1 else "FAIL", method, limit.source,
+        "PASS" if within_limit(utilization, 1) else "FAIL", method, limit.source,
         "Comparison uses the supplied allowable; rule applicability is unresolved.",
     )
 

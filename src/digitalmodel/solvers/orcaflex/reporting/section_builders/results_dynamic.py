@@ -50,7 +50,7 @@ def _build_dynamic_results_html(report: OrcaFlexAnalysisReport, include_plotlyjs
         
         fig.update_layout(
             title=f"{escaped_label} Envelope",
-            xaxis_title="Arc Length [m]",
+            xaxis_title=f"Arc Length [{_escape(env.length_units or 'm')}]",
             yaxis_title=f"{escaped_label} [{escaped_units}]",
             height=400,
             template="plotly_white"

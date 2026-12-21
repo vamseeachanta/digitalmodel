@@ -16,6 +16,16 @@ from digitalmodel.infrastructure.base_solvers.structural.elements.beam_element i
 REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
+# Keys of a beam-model workflow block (#5415).
+BEAM_MODEL_KEYS = (
+    "nodes", "elements", "boundary_conditions", "loads", "material", "output_dir",
+)
+# No load case of these static workflows applies self weight (#5415).
+MATERIAL_NOT_USED = {
+    "rho": "not used: no gravity or inertia load is applied",
+}
+
+
 @dataclass(frozen=True)
 class BeamModel:
     nodes: dict[int, np.ndarray]

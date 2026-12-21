@@ -82,17 +82,18 @@ def _dnv_records():
     return [c for c in get_catalog().curves if c.standard == "DNV-RP-C203"]
 
 
-def test_sn_library_dnv_records_state_implemented_edition():
+def test_sn_library_dnv_records_state_verified_edition():
+    """#1588: records name the edition the values were checked against."""
     records = _dnv_records()
     assert records
-    assert {r.standard_edition for r in records} == {"2021"}
+    assert {r.standard_edition for r in records} == {"2011"}
 
 
 @pytest.mark.parametrize("environment", ["air", "seawater_cp", "free_corrosion"])
 def test_sn_library_notes_cite_edition_table(environment):
     records = [r for r in _dnv_records() if r.environment == environment]
     assert len(records) == 14
-    expected = ce.c203_sn_table(environment)
+    expected = ce.c203_sn_table(environment, ce.DNV_RP_C203_RESULT_EDITION)
     for r in records:
         assert f"DNV-RP-C203 {expected}" in r.note, r.note
 
@@ -103,9 +104,11 @@ def test_sn_library_free_corrosion_not_cited_as_table_2_2():
             assert "Table 2-2" not in r.note
 
 
-def test_sn_curves_docstring_cites_table_2_4_for_free_corrosion():
+def test_sn_curves_docstring_cites_2011_table_for_free_corrosion():
+    """#1588: the docstring names the checked 2011 layout (Table 2-3)."""
     doc = sn_curves.__doc__
-    assert "Table 2-4" in doc
+    assert "free corrosion (Table 2-3)" in doc
+    assert "DNV-RP-C203 (2011)" in doc
     assert "free corrosion per Table 2-2" not in doc
 
 
@@ -146,9 +149,10 @@ def test_design_code_report_cites_edition_tables():
     refs = " | ".join(_SUPPORTED_STANDARDS["DNV-RP-C203"]["references"])
     assert "2016" not in refs
     assert (
-        "Table 2-1 / Table 2-2 / Table 2-4 (air / seawater+CP / free corrosion)" in refs
+        "DNV-RP-C203 (2011) Table 2-1 / Table 2-2 / Table 2-3 "
+        "(air / seawater+CP / free corrosion)" in refs
     )
-    assert "Table 2-1 to Table 2-3" not in refs
+    assert "C203 (2021)" not in refs
 
 
 # -- source-level scans --------------------------------------------------------

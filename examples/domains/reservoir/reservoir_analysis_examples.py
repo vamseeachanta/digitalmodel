@@ -26,17 +26,16 @@ from digitalmodel.marine_ops.reservoir import (
     RockProperties, 
     FluidProperties,
     PVTProperties,
-    create_sandstone_reservoir,
-    create_carbonate_reservoir,
     ReservoirModel,
     ReservoirAnalysis,
     LogAnalysis,
     StratigraphicAnalysis,
-    WellData,
-    ProductionData,
-    LogCurve,
-    StratigraphicLayer
 )
+from digitalmodel.marine_ops.reservoir.properties import (
+    create_sandstone_reservoir, create_carbonate_reservoir,
+)
+from digitalmodel.marine_ops.reservoir.modeling import WellData, ProductionData
+from digitalmodel.marine_ops.reservoir.analysis import LogCurve, StratigraphicLayer
 
 
 def example_basic_reservoir_properties():

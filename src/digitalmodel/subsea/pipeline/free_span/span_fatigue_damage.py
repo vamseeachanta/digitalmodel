@@ -55,6 +55,8 @@ class SpanFatigueDamage:
         fn: float,
         stress_mpa: float,
     ) -> None:
+        if not math.isfinite(fn) or fn < 0.0:
+            raise ValueError("frequency must be finite and nonnegative")
         self._inp = inp
         self._fn = fn
         self._stress_mpa = stress_mpa
@@ -77,18 +79,58 @@ class SpanFatigueDamage:
     # ------------------------------------------------------------------
 
     def _load_sn_curve(self):
-        """Load the DNV-RP-C203 S-N curve of the selected environment."""
-        from ._bilinear_sn import get_sn_curve
+        """Load the DNV-RP-C203 S-N curve of the selected environment.
 
-        env_str = (
-            "seawater_cp"
-            if self._inp.environment == EnvironmentType.SEAWATER_CP
-            else "air"
-        )
-        return get_sn_curve(
+        With ``sn_detail_thickness_mm`` set, the curve carries the DNV-RP-C203
+        (2011) Eq. (2.4.3) thickness effect S*(t/t_ref)**k for t > t_ref
+        (#4274 item 30).
+        """
+        from ._bilinear_sn import _class_thickness_exponent, get_sn_curve
+        from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
+
+        thickness = getattr(self._inp, "sn_detail_thickness_mm", None)
+        exponent = getattr(self._inp, "sn_thickness_exponent", None)
+        if thickness is not None and (
+            isinstance(thickness, bool)
+            or not isinstance(thickness, (int, float))
+            or not math.isfinite(thickness)
+            or thickness <= 0.0
+        ):
+            raise ValueError("sn_detail_thickness_mm must be finite and positive")
+        if exponent is not None and (
+            isinstance(exponent, bool)
+            or not isinstance(exponent, (int, float))
+            or not math.isfinite(exponent)
+            or exponent < 0.0
+        ):
+            raise ValueError("sn_thickness_exponent must be finite and nonnegative")
+
+        env = self._inp.environment
+        curve = get_sn_curve(
             curve_class=self._inp.sn_curve_class,
-            environment=env_str,
+            environment=env.value if isinstance(env, EnvironmentType) else env,
+            thickness_mm=thickness,
+            thickness_ref_mm=T_REF_WELDED_MM,
+            thickness_exponent=exponent,
         )
+        self._thickness_factor = 1.0
+        if thickness is not None and thickness > T_REF_WELDED_MM:
+            k = exponent if exponent is not None else _class_thickness_exponent(
+                self._inp.sn_curve_class.upper()
+            )
+            self._thickness_factor = (thickness / T_REF_WELDED_MM) ** k
+        self._thickness_correction_applied = thickness is not None
+        return curve
+
+    @property
+    def thickness_factor(self) -> float:
+        """Stress multiplier (t/t_ref)**k of Eq. (2.4.3); 1.0 when not applied."""
+        return self._thickness_factor
+
+    @property
+    def thickness_correction_applied(self) -> bool:
+        """True when a detail thickness was supplied and Eq. (2.4.3) evaluated."""
+        return self._thickness_correction_applied
 
     # ------------------------------------------------------------------
     # Allowable cycles N(S)
@@ -103,12 +145,9 @@ class SpanFatigueDamage:
         Returns ``math.inf`` when *stress_mpa* is at or below the screening
         cut-off of the selected curve (in air only).
         """
-        if abs(stress_mpa) <= self._fatigue_limit_mpa:
-            return math.inf
-        N = self._curve.get_allowable_cycles(stress_mpa)
-        if math.isinf(N):
-            return math.inf
-        return N
+        if not math.isfinite(stress_mpa) or stress_mpa < 0.0:
+            raise ValueError("stress range must be finite and nonnegative")
+        return self._curve.get_allowable_cycles(stress_mpa)
 
     # ------------------------------------------------------------------
     # Annual damage and life

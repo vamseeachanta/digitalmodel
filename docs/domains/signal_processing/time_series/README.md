@@ -1,17 +1,7 @@
 # time_series
 
-> Part of `digitalmodel.signal_processing`
+> `digitalmodel.signal_processing.time_series`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.signal_processing.time_series import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/signal_processing/time_series](../../../../src/digitalmodel/signal_processing/time_series/)
+- [Knowledge pack](../../../../src/digitalmodel/signal_processing/time_series/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/signal_processing/time_series](../../../../tests/signal_processing/time_series/)

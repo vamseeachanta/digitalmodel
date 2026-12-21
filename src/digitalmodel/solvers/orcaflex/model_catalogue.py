@@ -146,11 +146,32 @@ def header(path: Path) -> str:
     return "".join(lines)
 
 
+def template_owners(root: Path, folder: str) -> list[Path]:
+    """List owner folders: template categories hold one template per child."""
+    owners = []
+    for child in sorted(p for p in root.iterdir() if p.is_dir()):
+        if folder != "templates" or child.name == "include_structure":
+            owners.append(child)
+            continue
+        templates = [
+            p
+            for p in sorted(child.iterdir())
+            if p.is_dir() and p.name not in STRUCTURAL_FOLDERS
+        ]
+        owners += templates or [child]
+    return owners
+
+
 def source_groups(domain: Path) -> list[tuple[Path, list[Path]]]:
     """Walk the three catalogue roots in a stable order."""
     groups: dict[Path, list[Path]] = {}
     for folder in ROOTS:
         root = domain / folder
+        try:
+            root.stat()
+        except FileNotFoundError:
+            groups.setdefault(root, [])
+            continue
         for path in sorted(root.rglob("*")):
             if path.is_file() and path.suffix.lower() in (".yml", ".yaml"):
                 relative = path.relative_to(root)
@@ -159,10 +180,9 @@ def source_groups(domain: Path) -> list[tuple[Path, list[Path]]]:
                 if deep and relative.parts[0] != "include_structure":
                     group /= relative.parts[1]
                 groups.setdefault(group, []).append(path)
-        for child in sorted(root.iterdir()):
-            populated = any(child == g or child in g.parents for g in groups)
-            if child.is_dir() and not populated:
-                groups.setdefault(child, [])
+        for owner in template_owners(root, folder):
+            if not any(owner == g or owner in g.parents for g in groups):
+                groups.setdefault(owner, [])
     return sorted(groups.items())
 
 
@@ -175,11 +195,13 @@ def catalogue_entries(root: Path, groups: list, omissions: list) -> Iterable:
         provenance = classify_provenance(group.name, readme, "\n".join(headers))
         if provenance.startswith("project-derived") or not paths:
             reason = "excluded: project-derived" if paths else "no YAML files"
+            if not group.is_dir():
+                reason = "source root absent"
             omissions.append(group.relative_to(root).as_posix() + ": " + reason)
             continue
         for path, source_header in zip(paths, headers):
             relative = path.relative_to(root).as_posix()
-            if path.name in ("catalog.yaml", "audit_results.yaml"):
+            if path.name in ("catalog.yaml", "audit_results.yaml", "semantic_diff.yml"):
                 omissions.append(relative + ": catalogue/audit metadata, not a model")
                 continue
             origin = classify_provenance(model_name(relative), readme, source_header)
@@ -195,13 +217,10 @@ def find_usage(root: Path, groups: list) -> dict[str, list[str]]:
             for p in paths
         }
     )
+    names = {owner: "/".join(owner.split("/")[-2:]) for owner in owners}
     patterns = {
-        owner: re.compile(
-            r"(?<![\w.-])"
-            + re.escape("/".join(owner.split("/")[-2:]))
-            + r"(?![\w.-])"
-        )
-        for owner in owners
+        owner: re.compile(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])")
+        for owner, name in names.items()
     }
     usage: dict[str, list[str]] = {owner: [] for owner in owners}
     candidates = [root / "docs/registry/workflows.yaml"]
@@ -211,7 +230,8 @@ def find_usage(root: Path, groups: list) -> dict[str, list[str]]:
         if path.is_file() and path.suffix in (".py", ".yaml", ".yml", ".md", ".json"):
             text = read_text(path).replace("\\", "/")
             for owner, pattern in patterns.items():
-                if pattern.search(text):
+                # The plain substring test rules out almost every file cheaply.
+                if names[owner] in text and pattern.search(text):
                     usage[owner].append(path.relative_to(root).as_posix())
     return usage
 

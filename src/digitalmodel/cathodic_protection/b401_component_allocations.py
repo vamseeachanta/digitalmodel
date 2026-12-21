@@ -9,6 +9,7 @@ from typing import Any
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection.b401_anode_families import AnodeFamily
 from digitalmodel.cathodic_protection.b401_family_route import _family
+from digitalmodel.common.limits import within_limit
 
 FRACTION_TOLERANCE = 1.0e-9
 CASES = ("mass", "initial", "final")
@@ -142,7 +143,7 @@ def allocation_check(
         "allocated_initial_output_A": capacities["initial"],
         "allocated_final_output_A": capacities["final"],
         "adequacy_ratios": ratios,
-        "checks": {case: ratio <= 1.0 for case, ratio in ratios.items()},
+        "checks": {case: within_limit(ratio, 1.0) for case, ratio in ratios.items()},
         "governing_case": governing,
         "governing_ratio": ratios[governing],
     }

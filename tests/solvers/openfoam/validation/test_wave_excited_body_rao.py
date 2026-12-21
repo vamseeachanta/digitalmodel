@@ -206,8 +206,12 @@ def test_sweep_point_solves_within_band(tmp_path) -> None:
     )
 
     T = 1.0  # well-resolved flank point (reference RAO ~ 1.5, clearly != 1)
-    cfg = build_sweep_config(T)
-    root = build_wave_excited_body_case(cfg, tmp_path)
+    # Historical #1324 sweep: outlet absorber outside kh < pi/10 (#2043).
+    from dataclasses import replace
+
+    cfg = replace(build_sweep_config(T), accept_absorption_outside_shallow_water=True)
+    with pytest.warns(UserWarning):
+        root = build_wave_excited_body_case(cfg, tmp_path)
 
     OpenFOAMRunner(OpenFOAMRunConfig(
         run_solver=False, subset_mesh_set="c0",

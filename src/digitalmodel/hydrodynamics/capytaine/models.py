@@ -175,6 +175,12 @@ class SolverConfig:
     n_jobs: int = 1  # joblib parallelism for fill_dataset
     # Method
     method: str = "indirect"  # "indirect" or "direct"
+    # Mean drift (Capytaine >= 3.1). keep_details stores the hull sources and
+    # pressures the near-field formulation needs; kochin_theta (rad) adds the
+    # Kochin functions the far-field formulation needs. The theta range must
+    # strictly contain [0, 2 pi] and the wave headings.
+    keep_details: bool = False
+    kochin_theta: Optional[np.ndarray] = None
 
 
 @dataclass

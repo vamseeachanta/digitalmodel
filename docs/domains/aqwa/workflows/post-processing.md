@@ -12,7 +12,7 @@ TBA
 
 ### Stability Analysis
 
-![alt text](S_structure_position.png)
+![alt text](../assets/S_structure_position.png)
 
 ### Time Domain Analysis
 

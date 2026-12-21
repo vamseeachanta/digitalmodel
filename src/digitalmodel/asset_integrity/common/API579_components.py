@@ -1,5 +1,7 @@
 """Component helpers for API 579 fitness-for-service calculations."""
 
+import math
+
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -40,12 +42,65 @@ class API579_components():
     def _inline_grid_to_dataframe(self, data):
         grid = data["grid"]
         values = grid["values"]
-        index = grid.get("index", list(range(len(values))))
-        columns = grid.get("columns", list(range(len(values[0]))))
+        index = grid.get("index")
+        if index is None:
+            index = list(range(len(values)))
+        columns = grid.get("columns")
+        if columns is None:
+            columns = list(range(len(values[0]))) if len(values) else []
         return pd.DataFrame(values, index=index, columns=columns)
 
+    def _allowable_fca(self, design_pressure, fca, mawp):
+        """Return (allowable FCA or None, status record) for one demand.
+
+        Samples must be finite, FCA strictly increasing and MAWP non-increasing
+        with FCA. A value is reported only when the smallest sampled FCA meets
+        the design pressure: BRACKETED interpolates between a passing and a
+        failing sample; LOWER_BOUND means every sample passes, so the largest
+        sampled FCA is a lower bound. NOT_ACCEPTABLE means no sample passes.
+        """
+        fca = np.asarray(fca, dtype=float)
+        mawp = np.asarray(mawp, dtype=float)
+        pressure = float(design_pressure)
+        if fca.size == 0 or fca.shape != mawp.shape:
+            raise ValueError(
+                "Allowable FCA requires non-empty, aligned FCA and MAWP samples")
+        if not (np.isfinite(fca).all() and np.isfinite(mawp).all()
+                and math.isfinite(pressure)):
+            raise ValueError(
+                "Allowable FCA requires finite FCA, MAWP and design pressure; "
+                "got FCA={0}, MAWP={1}, pressure={2}".format(
+                    fca.tolist(), mawp.tolist(), pressure))
+        if np.any(np.diff(fca) <= 0):
+            raise ValueError("FCA samples must be strictly increasing; got {0}".format(
+                fca.tolist()))
+        if np.any(np.diff(mawp) > 0):
+            raise ValueError(
+                "MAWP must not increase with FCA; got MAWP={0} for FCA={1}".format(
+                    mawp.tolist(), fca.tolist()))
+        if pressure > mawp[0]:
+            return None, {
+                "status": "NOT_ACCEPTABLE",
+                "reason": ("design pressure {0} exceeds MAWP {1} at the smallest "
+                           "sampled FCA {2}; no sampled FCA meets the demand").format(
+                               pressure, mawp[0], fca[0]),
+            }
+        if pressure <= mawp[-1]:
+            return float(fca[-1]), {
+                "status": "LOWER_BOUND",
+                "reason": ("design pressure {0} is met at every sampled FCA; the "
+                           "allowable FCA is at least the largest sample {1}").format(
+                               pressure, fca[-1]),
+            }
+        value = float(np.interp(pressure, mawp[::-1], fca[::-1]))
+        return value, {
+            "status": "BRACKETED",
+            "reason": ("design pressure {0} lies between sampled MAWP {1} and {2}; "
+                       "linear interpolation between passing and failing samples"
+                       ).format(pressure, mawp[0], mawp[-1]),
+        }
+
     def gml(self):
-        import numpy as np
         import pandas as pd
 
         # Refuse unsupported design codes before any plot, file or folder write.
@@ -54,6 +109,7 @@ class API579_components():
         self.cfg['Result']['Circumference'] = []
         self.cfg['Result']['GML_MAWP'] = []
         self.cfg['Result']['GML_Acceptable_FCA'] = []
+        self.cfg['Result']['GML_Acceptable_FCA_Status'] = []
 
         self.read_gml_grids()
 
@@ -72,15 +128,28 @@ class API579_components():
             FileName = self.cfg['Analysis']['result_folder'] + self.cfg[
                 'Analysis']['file_name'] + 'Summary_GML_' + str(fileIndex)
             print(FileName)
-            Acceptable_FCA = np.interp(
-                self.cfg['Design'][0]['InternalPressure']['Outer_Pipe'],
-                GMLMAWPResultsDF['MAWP'].iloc[::-1].values,
-                GMLMAWPResultsDF['FCA'].iloc[::-1].values)
+            if GMLMAWPResults:
+                Acceptable_FCA, fca_status = self._allowable_fca(
+                    self.cfg['Design'][0]['InternalPressure']['Outer_Pipe'],
+                    GMLMAWPResultsDF['FCA'].values,
+                    GMLMAWPResultsDF['MAWP'].values)
+                if summary["FCA Withheld"]:
+                    fca_status["reason"] += "; " + summary["WT Acceptability Reason"]
+            else:
+                # The local wall criterion failed; the envelope is withheld.
+                Acceptable_FCA = None
+                fca_status = {
+                    "status": "NOT_EVALUATED",
+                    "reason": summary.get("WT Acceptability Reason",
+                                          "GML pressure envelope withheld"),
+                }
             self.cfg['Result']['GML_Acceptable_FCA'].append(
                 self._to_builtin(Acceptable_FCA)
             )
-            print("Acceptable GML FCA for design condition 1 is : {0}".format(
-                Acceptable_FCA))
+            self.cfg['Result']['GML_Acceptable_FCA_Status'].append(
+                self._to_builtin(fca_status))
+            print("Acceptable GML FCA for design condition 1 is : {0} ({1}: {2})".format(
+                Acceptable_FCA, fca_status['status'], fca_status['reason']))
 
             if self._generate_plots():
                 self.plot_and_save_gml_results(Acceptable_FCA, GMLMAWPResultsDF,
@@ -98,7 +167,26 @@ class API579_components():
         file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
             'Analysis']['file_name'] + '_' + custom_data['Label'].replace(
                 ' ', '_') + '_summary_GML_PLT'
+        if Acceptable_FCA is not None and len(GMLMAWPResultsDF) > 0:
+            self._plot_gml_mawp(Acceptable_FCA, GMLMAWPResultsDF, custom_data,
+                                file_name)
+        file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
+            'Analysis']['file_name'] + '_' + custom_data['Label'].replace(
+                ' ', '_') + '_summary_GML_TBL'
+        saveDataYaml(self.cfg, file_name)
+        GMLSummaryDF = pd.DataFrame.from_dict(
+            self.cfg['Result']['Circumference'])
+        GMLSummaryDF = GMLSummaryDF.round(3)
+        cols = [
+            'Description', "Len (inch)", "Min WT (inch)", "Avg. WT (inch)",
+            'Corr. Rate (inch/year)', 'Rem. Life (yrs)', "Max WT (inch)"
+        ]
+        GMLSummaryDF = GMLSummaryDF[cols]
+        DataFrame_To_Image(GMLSummaryDF, file_name + '.png')
+        GMLSummaryDF.to_csv(file_name + '.csv')
 
+    def _plot_gml_mawp(self, Acceptable_FCA, GMLMAWPResultsDF, custom_data,
+                       file_name):
         custom_plot_data = {
             "PltSupTitle":
                 self.cfg['PlotSettings']['GML']['PltSupTitle'],
@@ -138,20 +226,6 @@ class API579_components():
         }
 
         plotCustom(GMLMAWPResultsDF, custom_plot_data)
-        file_name = self.cfg['Analysis']['result_folder'] + self.cfg[
-            'Analysis']['file_name'] + '_' + custom_data['Label'].replace(
-                ' ', '_') + '_summary_GML_TBL'
-        saveDataYaml(self.cfg, file_name)
-        GMLSummaryDF = pd.DataFrame.from_dict(
-            self.cfg['Result']['Circumference'])
-        GMLSummaryDF = GMLSummaryDF.round(3)
-        cols = [
-            'Description', "Len (inch)", "Min WT (inch)", "Avg. WT (inch)",
-            'Corr. Rate (inch/year)', 'Rem. Life (yrs)', "Max WT (inch)"
-        ]
-        GMLSummaryDF = GMLSummaryDF[cols]
-        DataFrame_To_Image(GMLSummaryDF, file_name + '.png')
-        GMLSummaryDF.to_csv(file_name + '.csv')
 
     def prepare_contour_plot_gml(self, df, fileIndex):
         # TODO Move contour plot to vizualization library
@@ -230,7 +304,6 @@ class API579_components():
         plotContourf(df.T, custom_plot_data)
 
     def lml(self):
-        import numpy as np
         import pandas as pd
 
         # Refuse unsupported design codes before any plot, file or folder write.
@@ -239,6 +312,7 @@ class API579_components():
         LMLFileNameArray = []
         self.cfg.setdefault('Result', {})
         self.cfg['Result']['LML'] = []
+        self.cfg['Result']['LML_Acceptable_FCA'] = []
         for fileIndex in range(0, len(self.cfg['LML']['LTA'])):
             customdata = {
                 "io": self.cfg['LML']['LTA'][fileIndex]['io'],
@@ -264,7 +338,9 @@ class API579_components():
                 [2, 2, 0, 0, 0, 0, 3, 3, 3, 3, 3, 1, 1, 3, 3, 3],
                 index=LMLSummaryDF.columns.drop(
                     ["Level 2 qualification", "Level 2 limitation",
-                     "Level 2 governing interval"]))
+                     "Level 2 governing interval",
+                     "Circumferential extent check", "Overall disposition",
+                     "Disposition reason"]))
             LMLSummaryDF = LMLSummaryDF.round(decimalArray)
             LMLSummaryDFArray.append(LMLSummaryDF)
             if self._generate_plots():
@@ -274,14 +350,35 @@ class API579_components():
             # LMLSummaryDF.to_csv(FileName + '_TBL' +'.csv')
             # DataFrame_To_xlsx(LMLSummaryDF, customdata)
             no_of_design_conditions = len(self.cfg['Design'])
+            fca_records = []
+            self.cfg['Result']['LML_Acceptable_FCA'].append(fca_records)
+            qualifications = {
+                result["Level 2 qualification"] for result in LMLResults}
             for design_condition_index in range(0, no_of_design_conditions):
                 print(FileName)
-                Acceptable_FCA = np.interp(
-                    self.cfg['Design'][design_condition_index]
-                    ['InternalPressure']['Outer_Pipe'],
-                    LMLSummaryDF['MAWPr, L2'].iloc[::-1].values,
-                    LMLSummaryDF['FCA'].iloc[::-1].values)
-                print("Acceptable LML FCA is : {0}".format(Acceptable_FCA))
+                design_pressure = self.cfg['Design'][design_condition_index][
+                    'InternalPressure']['Outer_Pipe']
+                if qualifications != {"QUALIFIED"}:
+                    # Unqualified Level 2 pressures cannot set an allowance.
+                    fca_record = {
+                        "value": None,
+                        "status": "NOT_EVALUATED",
+                        "reason": ("Level 2 MAWPr qualification is {0}; no "
+                                   "allowable LML FCA is derived").format(
+                                       sorted(qualifications)),
+                    }
+                else:
+                    # Unrounded results; the summary table is display-rounded.
+                    value, fca_record = self._allowable_fca(
+                        design_pressure,
+                        [result["FCA"] for result in LMLResults],
+                        [result["MAWPr, L2"] for result in LMLResults])
+                    fca_record = dict(fca_record, value=value)
+                fca_record["design_condition"] = design_condition_index
+                fca_records.append(self._to_builtin(fca_record))
+                print("Acceptable LML FCA is : {0} ({1}: {2})".format(
+                    fca_record["value"], fca_record["status"],
+                    fca_record["reason"]))
 
                 customdata = {
                     "PltSupTitle":
@@ -500,28 +597,45 @@ class API579_components():
         return self.cfg
 
     def read_gml_grids(self):
-        if self.cfg.default['Analysis']['GML']['data_source'] == 'xlsx':
-            self.read_gml_grids_from_excel()
-        elif self.cfg.default['Analysis']['GML']['data_source'] == 'simulated':
-            self.read_gml_grids_from_simulations()
-        elif self.cfg.default['Analysis']['GML']['data_source'] == 'inline':
-            self.read_gml_grids_from_inline()
+        readers = {
+            'xlsx': self.read_gml_grids_from_excel,
+            'simulated': self.read_gml_grids_from_simulations,
+            'inline': self.read_gml_grids_from_inline,
+        }
+        data_source = self.cfg.default['Analysis']['GML']['data_source']
+        if data_source not in readers:
+            raise ValueError(
+                "Unsupported GML data_source {0!r}; expected one of {1}".format(
+                    data_source, sorted(readers)))
+        readers[data_source]()
+        if not self.gml_wt_grids:
+            raise ValueError(
+                "GML requires at least one reading set; none were supplied "
+                "for data_source {0!r}".format(data_source))
+
+    def _append_gml_grid(self, df, sets_key, fileIndex):
+        # Rejecting (not skipping) keeps grids aligned with their metadata.
+        if len(df) == 0 or len(df.columns) == 0:
+            label = self.cfg[sets_key][fileIndex].get('Label')
+            raise ValueError(
+                "GML reading set {0} index {1} ({2!r}) has no wall readings "
+                "(shape {3}); it cannot be assessed".format(
+                    sets_key, fileIndex, label, df.shape))
+        self.gml_wt_grids.append(df)
 
     def read_gml_grids_from_inline(self):
         self.gml_wt_grids = []
         for fileIndex in range(0, len(self.cfg['ReadingSets'])):
             df = self._inline_grid_to_dataframe(self.cfg['ReadingSets'][fileIndex])
             df = df * self.cfg['ReadingSets'][fileIndex]['DataCorrectionFactor']
-            if len(df) > 0:
-                self.gml_wt_grids.append(df)
+            self._append_gml_grid(df, 'ReadingSets', fileIndex)
 
     def read_gml_grids_from_simulations(self):
         self.gml_wt_grids = []
         for fileIndex in range(0, len(self.cfg['gml_simulated_grid'])):
             custom_data = self.cfg['gml_simulated_grid'][fileIndex]
             df = self.simulate_wt_grid(custom_data)
-            if len(df) > 0:
-                self.gml_wt_grids.append(df)
+            self._append_gml_grid(df, 'gml_simulated_grid', fileIndex)
 
     def simulate_wt_grid(self, data):
         import math
@@ -561,8 +675,7 @@ class API579_components():
             }
             df = ExcelRead(customdata)
             df = df * self.cfg['ReadingSets'][fileIndex]['DataCorrectionFactor']
-            if len(df) > 0:
-                self.gml_wt_grids.append(df)
+            self._append_gml_grid(df, 'ReadingSets', fileIndex)
 
     def API579GML(self, df, fileIndex):
         import math
@@ -614,6 +727,7 @@ class API579_components():
                 data['AveragingLength'] = df.columns[AveragingIndexRange]
             else:
                 data['AveragingLength'] = df.columns[-1]
+            wt_acceptability_ratios = []
             # Construct thickness profile array
             for MarchingLengthIndex in range(0, len(df)):
                 for MarchingCircumIndex in range(0, len(df.columns)):
@@ -685,6 +799,8 @@ class API579_components():
                     customdata.update(data)
                     data = self.GMLAcceptability(customdata)
                     customdata.update(data)
+                    wt_acceptability_ratios.append(
+                        customdata['WTAcceptabilityRatio'])
 
                     RemainingLife_df.iloc[
                         MarchingLengthIndex,
@@ -751,20 +867,60 @@ class API579_components():
                     Tmax_df.max(axis=0, skipna=True).max(),
                 "Avg. WT (inch)":
                     Tmean_df.min(axis=0, skipna=True).min(),
-            #  "Min WT Acceptability Ratio": WTAcceptabilityRatio_df.min(axis=0, skipna=True).min(),
                 "Len (inch)":
                     AveragingLength_df.min(axis=0, skipna=True).min()
             }
 
+            # Thickness-based life assumes the average wall thins down to tmin, an
+            # allowance of tam - tmin, so the local minimum must still satisfy
+            # Table 4.4 with that allowance (tmm - FCAml) in every window.
+            ratios = np.asarray(wt_acceptability_ratios, dtype=float)
+            min_ratio = float(ratios.min()) if ratios.size else math.nan
+            summary["Min WT Acceptability Ratio"] = min_ratio
+            if ratios.size and np.isfinite(ratios).all() and min_ratio >= 1.0:
+                summary["Rem. Life Reason"] = (
+                    "min WTAcceptabilityRatio {0} >= 1.0".format(min_ratio))
+            else:
+                summary["Rem. Life (yrs)"] = None
+                summary["Rem. Life Reason"] = (
+                    "min WTAcceptabilityRatio {0} is below 1.0 or not finite; "
+                    "remaining life withheld".format(min_ratio))
+
+            # API 579-1/ASME FFS-1 2007 Table 4.4, minimum measured thickness:
+            # (tmm - FCA) >= max(0.5 tmin, max(0.2 tnom, 0.10 inch)), with FCA
+            # the allowance being assessed. A row that fails has no MAWP.
+            tmm = Tmin_df.min(axis=0, skipna=True).min()
+            limit = self._local_thickness_limit(customdata)
             GMLMAWPResults = []
-            for FCAIndex in range(
-                    0, len(self.cfg.default['Analysis']['GML']['FCA'])):
-                FCA = self.cfg.default['Analysis']['GML']['FCA'][FCAIndex]
+            withheld = []
+            for FCA in self.cfg.default['Analysis']['GML']['FCA']:
+                local_ratio = float((tmm - FCA) / limit)
+                if not local_ratio >= 1.0:
+                    withheld.append(FCA)
+                    continue
                 t = Tmean_df.min(axis=0, skipna=True).min() - FCA
 
                 MAWP = self.getMAWP(t, cfg)
-                GMLResult = {"FCA": FCA, "t": t, "MAWP": MAWP}
+                GMLResult = {"FCA": FCA, "t": t, "MAWP": MAWP,
+                             "Local WT Ratio": local_ratio}
                 GMLMAWPResults.append(GMLResult)
+
+            summary["FCA Withheld"] = withheld
+            criterion = "(tmm - FCA) >= {0} with tmm {1}".format(limit, tmm)
+            if not withheld:
+                summary["WT Acceptability Status"] = "ACCEPTABLE"
+                summary["WT Acceptability Reason"] = (
+                    "{0} holds at every sampled FCA".format(criterion))
+            elif GMLMAWPResults:
+                summary["WT Acceptability Status"] = "LIMITED_FCA"
+                summary["WT Acceptability Reason"] = (
+                    "{0} fails at FCA {1}; MAWP withheld there".format(
+                        criterion, withheld))
+            else:
+                summary["WT Acceptability Status"] = "NOT_ACCEPTABLE"
+                summary["WT Acceptability Reason"] = (
+                    "{0} fails at every sampled FCA; GML pressure envelope "
+                    "withheld".format(criterion))
 
         return summary, GMLMAWPResults
 
@@ -773,8 +929,24 @@ class API579_components():
 
         import numpy as np
 
+        try:
+            values = np.asarray(DataArray, dtype=float)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("GML thickness profile must be numeric") from exc
+        if values.size == 0:
+            raise ValueError("GML thickness profile is empty; no assessment length")
+        if not np.isfinite(values).all():
+            raise ValueError(
+                "GML thickness profile requires finite readings; got {0}".format(
+                    values.tolist()))
+        for key in ('tmin', 'NominalID', 'RSFa'):
+            if not math.isfinite(float(data[key])):
+                raise ValueError(
+                    "GML assessment length requires finite {0}; got {1}".format(
+                        key, data[key]))
+
         tmm = min(DataArray)
-        tam = np.nanmean(DataArray)
+        tam = np.mean(values)
         tmax = max(DataArray)
 
         FCAml = tam - data['tmin']
@@ -800,9 +972,14 @@ class API579_components():
         }
         return AssessmentLengthResult
 
+    @staticmethod
+    def _local_thickness_limit(data):
+        """Table 4.4 limit on tmm - FCA for piping and vessels (inch)."""
+        return max(0.5 * data['tmin'], max(0.2 * data['NominalWT'], 0.1))
+
     def GMLAcceptability(self, data):
         LHS = data['tmm'] - data['FCAml']
-        RHS = max(0.5 * data['tmin'], max(0.2 * data['NominalWT'], 0.1))
+        RHS = self._local_thickness_limit(data)
         WTAcceptabilityRatio = LHS / RHS
         # >1 acceptable else unacceptable
 
@@ -1016,7 +1193,13 @@ class API579_components():
                     "table coverage and source values require qualification."
                 ),
                 "Mt, L2": min(MtL2),
-                "tavg": trd
+                "tavg": trd,
+                "Circumferential extent check": "NOT_EVALUATED",
+                "Overall disposition": "NOT_EVALUATED",
+                "Disposition reason": (
+                    "Circumferential extent c={0} is reported but not checked "
+                    "against a circumferential acceptance criterion; no overall "
+                    "LML disposition is issued.".format(c)),
             }
             LMLResults.append(LMLResult)
 

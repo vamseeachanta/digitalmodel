@@ -31,7 +31,7 @@ General:
 Environment:
   WaterDepth: 200
   WaterSurfaceZ: 0
-  Density: 1025
+  Density: 1.025  # te/m^3, OrcaFlex SI (#5434; was 1025)
   KinematicViscosity: 1.35e-6
   # Seabed
   SeabedType: Flat

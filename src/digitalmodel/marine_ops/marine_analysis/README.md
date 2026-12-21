@@ -303,14 +303,14 @@ pytest tests/test_module_reorganization.py --cov=digitalmodel.marine_ops.marine_
 
 ## Migration from Old Structure
 
-If you're migrating from the old `scripts/` based structure, see the [Migration Guide](../../../../docs/MIGRATION_GUIDE.md) for detailed instructions.
+If you're migrating from the old `scripts/` based structure, see the [Migration Guide](../../../../docs/domains/project-docs/MIGRATION_GUIDE.md) for detailed instructions.
 
 ### Quick Migration Reference
 
 **Old (Deprecated):**
 ```python
 # Old script execution
-python scripts/profile_marine_modules.py --module wave_spectra
+python scripts/python/digitalmodel/legacy/profile_marine_modules.py --module wave_spectra
 
 # Old imports
 import sys
@@ -330,9 +330,9 @@ profiler = profile_modules.ProfilerTool()
 
 ## Documentation
 
-- **Migration Guide**: [docs/MIGRATION_GUIDE.md](../../../../docs/MIGRATION_GUIDE.md)
-- **Reorganization Summary**: [docs/REORGANIZATION_SUMMARY.md](../../../../docs/REORGANIZATION_SUMMARY.md)
-- **Directory Structure**: [docs/DIRECTORY_STRUCTURE.txt](../../../../docs/DIRECTORY_STRUCTURE.txt)
+- **Migration Guide**: [docs/domains/project-docs/MIGRATION_GUIDE.md](../../../../docs/domains/project-docs/MIGRATION_GUIDE.md)
+- **Reorganization Summary**: [docs/domains/project-docs/REORGANIZATION_SUMMARY.md](../../../../docs/domains/project-docs/REORGANIZATION_SUMMARY.md)
+- **Directory Structure**: [docs/domains/project-docs/DIRECTORY_STRUCTURE.txt](../../../../docs/domains/project-docs/DIRECTORY_STRUCTURE.txt)
 - **API Documentation**: See module docstrings
 - **Examples**: See `analysis/hydro_usage_example.py`
 
@@ -355,8 +355,8 @@ profiler = profile_modules.ProfilerTool()
 
 For issues, questions, or contributions:
 
-1. Check the [Migration Guide](../../../../docs/MIGRATION_GUIDE.md)
-2. Review the [Reorganization Summary](../../../../docs/REORGANIZATION_SUMMARY.md)
+1. Check the [Migration Guide](../../../../docs/domains/project-docs/MIGRATION_GUIDE.md)
+2. Review the [Reorganization Summary](../../../../docs/domains/project-docs/REORGANIZATION_SUMMARY.md)
 3. Run the test suite: `pytest tests/test_module_reorganization.py`
 4. Contact the development team
 

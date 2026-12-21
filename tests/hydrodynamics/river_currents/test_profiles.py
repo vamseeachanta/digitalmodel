@@ -56,10 +56,12 @@ def test_power_law_depth_averaged_matches_analytical_integral():
     assert numeric == pytest.approx(analytic, rel=1e-4)
 
 
-def test_power_law_clamps_outside_range():
-    """Heights above the surface clamp to the surface velocity."""
-    u = power_law_profile(15.0, total_depth=10.0, surface_velocity=2.0)
-    assert u == pytest.approx(2.0)
+def test_power_law_rejects_heights_outside_range():
+    """Heights above the surface or below the bed raise (PS-16)."""
+    with pytest.raises(ValueError, match="height_above_bed"):
+        power_law_profile(15.0, total_depth=10.0, surface_velocity=2.0)
+    with pytest.raises(ValueError, match="height_above_bed"):
+        power_law_profile(-1.0, total_depth=10.0, surface_velocity=2.0)
 
 
 def test_power_law_invalid_inputs():

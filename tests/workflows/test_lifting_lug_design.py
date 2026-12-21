@@ -20,10 +20,10 @@ def test_lifting_lug_example_workflow(tmp_path):
     assert "3.5.5" in load["skew_load_factor_source"]
     cfg["lifting_lug"]["outputs"]["directory"] = str(tmp_path)
     result = router(cfg)["lifting_lug"]
-    # P = 420 kN (already the most-loaded leg's static tension) * 2 * 1.1.
-    assert result["design_load_kN"] == pytest.approx(924)
+    # P = 420 kN (already the most-loaded leg's static tension) * 2 * 1.1 * 1.3.
+    assert result["design_load_kN"] == pytest.approx(1201.2)
     assert result["governing_check"] == "shear_tearout"
-    assert result["governing_utilization"] == pytest.approx(1.16197183)
+    assert result["governing_utilization"] == pytest.approx(1.51056338)
     assert result["screening_status"] == "fail"
     summary = json.loads(Path(result["summary_json"]).read_text())
     assert summary["load"] == load
@@ -59,7 +59,7 @@ def test_leg_count_floor_blocks_even_a_strong_lug(tmp_path, legs, minimum):
     cfg = _example_config(tmp_path)
     load = cfg["lifting_lug"]["load"]
     load.update(num_slings=legs, skew_load_factor=1.1 if legs == 4 else 1.0,
-                static_load_kN=1.0)
+                static_load_kN=1.0, consequence_factor=1.0)
     result = router(cfg)["lifting_lug"]
     # DNVGL-ST-E273, April 2016, §3.5.5: P = P_static * DAF * SKL.
     assert result["design_load_kN"] == pytest.approx(2 * minimum)

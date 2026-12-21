@@ -1,0 +1,16 @@
+// Benchmark A, coarse grid plus one refined level: grid (DIVEMesh)
+// Written for digitalmodel issue 4811 from the REEF3D 26.12 and DIVEMesh 26.12 command references.
+// Not run yet.
+C 11 6                                       // x min: wave generation
+C 12 21                                      // y max: wall
+C 13 21                                      // y min: wall
+C 14 7                                       // x max: numerical beach
+C 15 21                                      // bed: wall
+C 16 3                                       // top: symmetry plane
+
+B 2 280 60 40                                // cells in x, y, z
+B 10 0.0 14.0 0.0 3.0 0.0 1.01               // domain in m; 1.01 m puts still water on a cell face
+S 33 7.50 1.50 0.125                         // vertical cylinder: centre x, y and radius in m
+
+M 10 16                                      // MPI ranks; must equal M 10 in ctrl.txt
+M 20 2                                       // decomposition method

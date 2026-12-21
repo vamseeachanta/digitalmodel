@@ -191,19 +191,24 @@ class TestIdentifyFileType:
         assert parser.identify_file_type(fp) == FileType.DM_INPUTS
 
     def test_time_trace_by_name(self, tmp_path):
+        # #4958: a name alone does not make a time trace; a time column does.
         fp = _write_csv(tmp_path, "trace_results.csv", "a,b\n1,2\n")
         parser = _make_parser()
+        assert parser.identify_file_type(fp) == FileType.UNKNOWN
+        fp = _write_csv(tmp_path, "trace_results2.csv", "time,b\n0,2\n")
         assert parser.identify_file_type(fp) == FileType.TIME_TRACE
 
     def test_ts_prefix_is_time_trace(self, tmp_path):
+        # #4958: "ts_" in a name (also inside "results_") is not enough.
         fp = _write_csv(tmp_path, "ts_output.csv", "a,b\n1,2\n")
         parser = _make_parser()
-        assert parser.identify_file_type(fp) == FileType.TIME_TRACE
+        assert parser.identify_file_type(fp) == FileType.UNKNOWN
 
     def test_time_keyword_is_time_trace(self, tmp_path):
+        # #4958: "time" in the file name without a time column is unknown.
         fp = _write_csv(tmp_path, "output_time.csv", "a,b\n1,2\n")
         parser = _make_parser()
-        assert parser.identify_file_type(fp) == FileType.TIME_TRACE
+        assert parser.identify_file_type(fp) == FileType.UNKNOWN
 
     def test_unknown_file_falls_to_structure(self, tmp_path):
         fp = _write_csv(tmp_path, "random.csv", "a,b\n1,2\n")
@@ -260,11 +265,10 @@ class TestParseColumnMetadata:
         assert pc.unit == "deg"
 
     def test_velocity_string_matches_displacement_unit_first(self):
-        # UNIT_PATTERNS iterates force->moment->displacement->angle->velocity.
-        # "m/s" contains "m" which matches displacement's \bm\b before velocity.
+        # #4958: the unit is read whole; "m/s" is not "m".
         parser = _make_parser()
         pc = parser.parse_column_metadata("Velocity m/s")
-        assert pc.unit == "m"
+        assert pc.unit == "m/s"
 
     def test_no_unit_found(self):
         parser = _make_parser()
@@ -359,10 +363,10 @@ class TestParseColumnMetadata:
         assert pc.unit == "kNm"
 
     def test_acceleration_string_matches_displacement_unit_first(self):
-        # Same precedence issue: "m/s2" contains "m" matching displacement first.
+        # #4958: the unit is read whole; "m/s2" is not "m".
         parser = _make_parser()
         pc = parser.parse_column_metadata("accel m/s2")
-        assert pc.unit == "m"
+        assert pc.unit == "m/s2"
 
     def test_velocity_unit_standalone_knots(self):
         # "knots" does not contain a displacement match, so velocity matches.

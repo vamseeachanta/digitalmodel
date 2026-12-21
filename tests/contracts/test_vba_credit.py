@@ -100,6 +100,7 @@ def _credit_violations(root, retired_digest):
         ".txt", ".toml", ".rst", ".xml", ".js", ".css", ".sh", ".ini", ".cfg",
     }
     violations = []
+    clean_words, clean_parts = set(), set()  # already hashed in an earlier file
     for relative_path in paths:
         path = root / relative_path
         if path.suffix.lower() not in suffixes or path.is_symlink():
@@ -110,15 +111,18 @@ def _credit_violations(root, retired_digest):
         if path.stat().st_size > 1024 * 1024:
             continue
         text = path.read_text(encoding="utf-8", errors="replace").casefold()
-        # Numeric plot arrays need no hashing; deduplicate repeated words per file.
-        words = set(re.findall(r"[a-z]{7,}", text))
-        if any(
-            hashlib.sha256(word[index:index + 7].encode()).hexdigest()
-            == retired_digest
+        # Numeric plot arrays need no hashing; hash each 7-letter part once.
+        words = set(re.findall(r"[a-z]{7,}", text)) - clean_words
+        parts = {
+            word[index:index + 7]
             for word in words
             for index in range(len(word) - 7 + 1)
-        ):
+        } - clean_parts
+        if any(hashlib.sha256(part.encode()).hexdigest() == retired_digest for part in parts):
             violations.append(f"Personal VBA credit returned in {relative_path}")
+        else:
+            clean_words |= words
+            clean_parts |= parts
     return violations
 
 

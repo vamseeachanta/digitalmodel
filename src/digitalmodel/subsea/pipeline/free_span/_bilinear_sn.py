@@ -183,7 +183,7 @@ def get_sn_curve(
     curve_class : str
         DNV weld class, e.g. ``"F"``, ``"D"``, ``"C2"``.
     environment : str
-        ``"air"`` or ``"seawater_cp"``.
+        ``"air"`` (also ``"in_air"``) or ``"seawater_cp"``.
     thickness_mm : float, optional
         Actual plate/wall thickness [mm].  If provided and greater than
         *thickness_ref_mm*, a thickness correction is applied.
@@ -201,9 +201,15 @@ def get_sn_curve(
     ------
     KeyError
         If *curve_class* is not in the DNV-RP-C203 table.
+    ValueError
+        If *environment* has no supported curve.
     """
     key = curve_class.upper()
-    env_key = "seawater_cp" if "seawater" in environment.lower() or "cp" in environment.lower() else "air"
+    env_key = environment.lower() if isinstance(environment, str) else None
+    if env_key == "in_air":
+        env_key = "air"
+    if env_key not in ("air", "seawater_cp"):
+        raise ValueError(f"Unknown environment {environment!r}. Use air, in_air or seawater_cp.")
 
     available = _available_classes()
     if key not in available:

@@ -345,19 +345,19 @@ Future integration:
 
 ```bash
 # All tests
-uv run python -m pytest tests/domains/automation/test_agent_selector.py -v
+uv run python -m pytest tests/workflows/automation/test_agent_selector.py -v
 
 # Specific test class
-uv run python -m pytest tests/domains/automation/test_agent_selector.py::TestIntelligentAgentSelector -v
+uv run python -m pytest tests/workflows/automation/test_agent_selector.py::TestIntelligentAgentSelector -v
 
 # With coverage
-uv run python -m pytest tests/domains/automation/test_agent_selector.py --cov=src/digitalmodel/modules/automation
+uv run python -m pytest tests/workflows/automation/test_agent_selector.py --cov=src/digitalmodel/workflows/automation
 ```
 
 ### Run Demo
 
 ```bash
-uv run python examples/agent_selection_demo.py
+uv run python examples/domains/core/agent_selection_demo.py
 ```
 
 ## Troubleshooting
@@ -434,8 +434,8 @@ cost:
 - **Agent Registry**: `modules/config/ai-agents-registry.json`
 - **Weights Config**: `config/agent-selection-weights.yaml`
 - **Orchestrator**: `modules/automation/agent_orchestrator.sh`
-- **Tests**: `tests/domains/automation/test_agent_selector.py`
-- **Demo**: `examples/agent_selection_demo.py`
+- **Tests**: `tests/workflows/automation/test_agent_selector.py`
+- **Demo**: `examples/domains/core/agent_selection_demo.py`
 
 ## Support
 

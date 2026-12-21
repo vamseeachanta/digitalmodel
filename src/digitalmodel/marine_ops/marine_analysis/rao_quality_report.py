@@ -13,6 +13,7 @@ from pathlib import Path
 from datetime import datetime
 import json
 import csv
+import math
 
 from .rao_validators import (
     DisplacementRAOQualityReport,
@@ -23,6 +24,44 @@ from .rao_validators import (
     LONG_PERIOD_EXPECTATIONS,
 )
 
+
+NOT_EVALUATED = "not evaluated"
+
+
+def _num(value: Any, spec: str, suffix: str = "") -> str:
+    """Format a check value; None or NaN reads "not evaluated" (#5438)."""
+    if value is None or (isinstance(value, float) and math.isnan(value)):
+        return NOT_EVALUATED
+    return format(value, spec) + suffix
+
+
+def _status_text(status: str) -> str:
+    """Overall status for a reader: no evaluated check reads "NOT EVALUATED"."""
+    return "NOT EVALUATED" if status == "UNKNOWN" else status
+
+
+def _pass_rate_text(report: Any) -> str:
+    """Pass rate in %; with no checks it is not evaluated, never 0.0 % (#5438)."""
+    if not report.total_checks:
+        return NOT_EVALUATED
+    return f"{report.pass_rate:.1f}%"
+
+
+def _peak_period_text(check: Any) -> str:
+    """Peak period to 0.01 s; outside the expected range it never reads as the
+    range bound it lies beyond -- digits are added until it differs (#5438)."""
+    period = check.peak_period
+    if period is None or (isinstance(period, float) and math.isnan(period)):
+        return NOT_EVALUATED
+    text = f"{period:.2f}"
+    if check.is_within_expected_range:
+        return text
+    digits = 2
+    bounds = [b for b in check.expected_range if b != period]
+    while digits < 12 and any(float(text) == round(b, 1) for b in bounds):
+        digits += 1
+        text = f"{period:.{digits}f}"
+    return text
 
 class RAOQualityReportGenerator:
     """Generator for interactive HTML reports of RAO quality checks."""
@@ -104,8 +143,8 @@ class RAOQualityReportGenerator:
             writer.writerow(['Source File', quality_report.source_file])
             writer.writerow(['Vessel Type', quality_report.vessel_type.value])
             writer.writerow(['Confidence', f"{quality_report.vessel_type_confidence:.1%}"])
-            writer.writerow(['Overall Status', quality_report.overall_status])
-            writer.writerow(['Pass Rate', f"{quality_report.pass_rate:.1f}%"])
+            writer.writerow(['Overall Status', _status_text(quality_report.overall_status)])
+            writer.writerow(['Pass Rate', _pass_rate_text(quality_report)])
             writer.writerow([])
 
             # Phase Check Results
@@ -120,14 +159,14 @@ class RAOQualityReportGenerator:
             for check in quality_report.phase_checks:
                 writer.writerow([
                     check.dof.upper(),
-                    f"{check.heading:.1f}",
-                    f"{check.period:.1f}",
-                    f"{check.actual_amplitude:.4f}",
-                    f"{check.expected_amplitude:.4f}",
-                    f"{check.amplitude_error:.2f}",
-                    f"{check.actual_phase:.1f}",
-                    f"{check.expected_phase:.1f}",
-                    f"{check.phase_error:.1f}",
+                    _num(check.heading, ".1f"),
+                    _num(check.period, ".1f"),
+                    _num(check.actual_amplitude, ".4f"),
+                    _num(check.expected_amplitude, ".4f"),
+                    _num(check.amplitude_error, ".2f"),
+                    _num(check.actual_phase, ".1f"),
+                    _num(check.expected_phase, ".1f"),
+                    _num(check.phase_error, ".1f"),
                     check.status,
                     check.message
                 ])
@@ -145,12 +184,12 @@ class RAOQualityReportGenerator:
             for check in quality_report.peak_checks:
                 writer.writerow([
                     check.dof.upper(),
-                    f"{check.heading:.1f}",
-                    f"{check.peak_period:.2f}",
-                    f"{check.peak_amplitude:.4f}",
+                    _num(check.heading, ".1f"),
+                    _peak_period_text(check),
+                    _num(check.peak_amplitude, ".4f"),
                     f"({check.expected_range[0]:.1f}, {check.expected_range[1]:.1f})",
                     'Yes' if check.is_within_expected_range else 'No',
-                    f"{check.amplification_factor:.2f}",
+                    _num(check.amplification_factor, ".2f"),
                     check.status,
                     check.message
                 ])
@@ -343,11 +382,11 @@ class RAOQualityReportGenerator:
         <div class="summary-cards">
             <div class="card">
                 <div class="card-title">Overall Status</div>
-                <div class="card-value" style="color: {overall_color};">{report.overall_status}</div>
+                <div class="card-value" style="color: {overall_color};">{_status_text(report.overall_status)}</div>
             </div>
             <div class="card">
                 <div class="card-title">Pass Rate</div>
-                <div class="card-value">{report.pass_rate:.1f}%</div>
+                <div class="card-value">{_pass_rate_text(report)}</div>
             </div>
             <div class="card">
                 <div class="card-title">Total Checks</div>
@@ -630,13 +669,13 @@ class RAOQualityReportGenerator:
             <tr>
                 <td>{check.dof.upper()}</td>
                 <td>{check.heading:.0f}°</td>
-                <td>{check.period:.1f}</td>
-                <td>{check.actual_amplitude:.4f}</td>
-                <td>{check.expected_amplitude:.4f}</td>
-                <td>{check.amplitude_error:.1f}%</td>
-                <td>{check.actual_phase:.1f}°</td>
-                <td>{check.expected_phase:.1f}°</td>
-                <td>{check.phase_error:.1f}°</td>
+                <td>{_num(check.period, ".1f")}</td>
+                <td>{_num(check.actual_amplitude, ".4f")}</td>
+                <td>{_num(check.expected_amplitude, ".4f")}</td>
+                <td>{_num(check.amplitude_error, ".1f", "%")}</td>
+                <td>{_num(check.actual_phase, ".1f", "°")}</td>
+                <td>{_num(check.expected_phase, ".1f", "°")}</td>
+                <td>{_num(check.phase_error, ".1f", "°")}</td>
                 <td><span class="badge {badge_class}">{check.status}</span></td>
             </tr>
             """
@@ -676,11 +715,11 @@ class RAOQualityReportGenerator:
             <tr>
                 <td>{check.dof.upper()}</td>
                 <td>{check.heading:.0f}°</td>
-                <td>{check.peak_period:.2f}</td>
-                <td>{check.peak_amplitude:.4f}</td>
+                <td>{_peak_period_text(check)}</td>
+                <td>{_num(check.peak_amplitude, ".4f")}</td>
                 <td>({check.expected_range[0]:.1f}, {check.expected_range[1]:.1f})</td>
                 <td>{in_range}</td>
-                <td>{check.amplification_factor:.2f}x</td>
+                <td>{_num(check.amplification_factor, ".2f", "x")}</td>
                 <td><span class="badge {badge_class}">{check.status}</span></td>
             </tr>
             """

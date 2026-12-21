@@ -11,6 +11,8 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The package supplies bed-referenced vertical profiles, assumed bank and bend corrections, probability-plot extreme fits, steady draft-integrated loads and synthetic analysis generation. [src/digitalmodel/hydrodynamics/river_currents/__init__.py:L4-L22]
@@ -208,7 +210,7 @@ git grep -n -E 'power_law_profile|log_law_profile|fit_weibull|fit_gumbel|bend_su
 | `subsea/pipeline/free_span/weibull_current.py` | Further piecewise tail fit using supplied exceedance probabilities; not the package's observation-rank fit; map follow-up at the selected revision, #2620. [src/digitalmodel/subsea/pipeline/free_span/weibull_current.py:L51-L115] |
 | `orcaflex/environment.py` | Further depth-below-surface profile generator; keep its coordinate convention separate from the bed-referenced API; map follow-up, issue pending (3). [src/digitalmodel/orcaflex/environment.py:L63-L120] |
 | `hydrodynamics/ocimf_loading.py` | Listed upstream force route, delegated to by this package; helper relationship at the package boundary. [src/digitalmodel/hydrodynamics/ocimf_loading.py:L109-L186] [src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py:L65-L82] |
-| Both marine-operations environmental-loading packages | Further current-force methods outside the package; implementations require separate map reconciliation, issue pending (3). [src/digitalmodel/marine_ops/marine_analysis/environmental_loading/ocimf.py:L595-L655] [src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py:L609-L669] |
+| Both marine-operations environmental-loading packages | Further current-force methods outside the package; implementations require separate map reconciliation, issue pending (3). On main the `marine_analysis` path is a deprecated alias that returns the canonical `marine_engineering` module ([src/digitalmodel/marine_ops/marine_analysis/environmental_loading/ocimf.py:L1-L26] (main 205ab782a), #1823); the current-force method is `calculate_current_forces` in the canonical module ([src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py:L646-L680] (main 205ab782a)). [src/digitalmodel/marine_ops/marine_analysis/environmental_loading/ocimf.py:L595-L655] [src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py:L609-L669] |
 | Package re-exports, `corrected_profile`, sampled generator and example orchestration | Helpers delegating to section-3 implementations, not additional unlisted implementations. [src/digitalmodel/hydrodynamics/river_currents/__init__.py:L25-L55] [src/digitalmodel/hydrodynamics/river_currents/bank_effects.py:L108-L120] [src/digitalmodel/hydrodynamics/river_currents/profiles.py:L247-L262] [src/digitalmodel/hydrodynamics/river_currents/examples.py:L29-L76] |
 
 ## 10. Coverage and open items

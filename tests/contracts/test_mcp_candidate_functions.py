@@ -1,0 +1,95 @@
+"""Contract for digitalmodel functions prepared for the aceengineer.com MCP server.
+
+The table is ``tests/contracts/mcp_candidate_functions.yaml``. For each
+candidate the test checks that the function imports, that its parameter names
+are unchanged, and that the worked case returns the pinned value. A rename, a
+reordered parameter or a changed result fails here, in the pull request gate,
+before a website port is written against it.
+"""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+from collections import defaultdict
+from pathlib import Path
+
+import pytest
+import yaml
+
+TABLE = Path(__file__).with_name("mcp_candidate_functions.yaml")
+ENTRIES = yaml.safe_load(TABLE.read_text(encoding="utf-8"))["functions"]
+REQUIRED = {
+    "path", "issue", "tool", "standard", "parameters", "units", "limits",
+    "inputs", "output", "expected", "source",
+}
+
+
+def resolve(path: str):
+    module, _, name = path.rpartition(".")
+    return getattr(importlib.import_module(module), name)
+
+
+def _rainflow_count(result):
+    totals: dict[float, float] = defaultdict(float)
+    for rng, cyc in zip(result["stress_range"], result["cycles"]):
+        totals[float(rng)] += float(cyc)
+    return dict(totals)
+
+
+def _dirlik_damage(result):
+    return result.damage_rate
+
+
+def _dirlik_inputs(inputs):
+    from digitalmodel.fatigue.spectral_fatigue import SpectralMoments
+
+    return {**inputs, "moments": SpectralMoments(**inputs["moments"])}
+
+
+# Conversion of the table's plain inputs to the call's types, keyed by name.
+PREPARE = {
+    "dirlik_damage": _dirlik_inputs,
+}
+
+# Reduction of each function's result to the table's ``output``, keyed by name.
+REDUCE = {
+    "rainflow_count": _rainflow_count,
+    "dirlik_damage": _dirlik_damage,
+}
+
+
+def _id(entry):
+    return f"{entry['issue']}-{entry['path'].rsplit('.', 1)[-1]}"
+
+
+def test_table_is_not_empty_and_unique():
+    paths = [e["path"] for e in ENTRIES]
+    assert paths
+    assert len(paths) == len(set(paths))
+
+
+@pytest.mark.parametrize("entry", ENTRIES, ids=_id)
+def test_entry_has_every_field(entry):
+    assert REQUIRED <= set(entry), REQUIRED - set(entry)
+
+
+@pytest.mark.parametrize("entry", ENTRIES, ids=_id)
+def test_signature_is_stable(entry):
+    fn = resolve(entry["path"])
+    assert list(inspect.signature(fn).parameters) == entry["parameters"]
+
+
+@pytest.mark.parametrize("entry", ENTRIES, ids=_id)
+def test_worked_case(entry):
+    fn = resolve(entry["path"])
+    name = entry["path"].rsplit(".", 1)[-1]
+    inputs = PREPARE.get(name, dict)(entry["inputs"])
+    got = REDUCE[name](fn(**inputs))
+    expected = entry["expected"]
+    if isinstance(expected, dict):
+        assert set(got) == {float(k) for k in expected}
+        for key, value in expected.items():
+            assert got[float(key)] == pytest.approx(value, rel=1e-9)
+    else:
+        assert got == pytest.approx(expected, rel=1e-9)

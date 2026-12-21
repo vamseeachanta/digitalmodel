@@ -1,17 +1,7 @@
 # vertical_riser
 
-> Part of `digitalmodel.subsea`
+> `digitalmodel.subsea.vertical_riser`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.subsea.vertical_riser import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/subsea/vertical_riser](../../../../src/digitalmodel/subsea/vertical_riser/)
+- [Knowledge pack](../../../../src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/subsea/vertical_riser](../../../../tests/subsea/vertical_riser/)

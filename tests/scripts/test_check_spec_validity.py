@@ -113,10 +113,10 @@ def test_validates_real_spec_and_reports_count(staged_repo):
 def alternative_specs():
     passing = {
         "name": "test", "moored_vessel": {"hull": {
-            "loa": 200, "beam": 32, "draft": 12,
+            "loa": 200, "beam": 32, "draft": 12, "block_coefficient": 0.75,
         }},
         "passing_ship": {"vessel_type": "tanker", "dimensions": {
-            "loa": 250, "beam": 40, "draft": 14,
+            "loa": 250, "beam": 40, "draft": 14, "block_coefficient": 0.75,
         }, "track": {"speed_knots": 5, "separation_m": 100}},
         "environment": {},
     }

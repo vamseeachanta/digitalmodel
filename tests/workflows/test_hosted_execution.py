@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import types
 
 import pytest
 
@@ -493,6 +494,43 @@ def test_nonzero_exit_is_preserved():
     digest = hashlib.sha256(binary.read_bytes()).hexdigest()
     with guards.witnessed_argv([str(binary)], {0: digest}) as plan:
         # coreutils false(1): unsuccessful exit status, independent of this code.
+        assert guards.run_witnessed(plan, timeout=2).returncode != 0
+
+
+def test_linux_seal_fallbacks_match_runtime_constants():
+    # Linux include/uapi/linux/fcntl.h: F_LINUX_SPECIFIC_BASE 1024, F_ADD_SEALS
+    # base + 9, F_GET_SEALS base + 10, F_SEAL_SEAL/SHRINK/GROW/WRITE 1/2/4/8.
+    assert guards._LINUX_SEAL_CONSTANTS == {
+        "F_ADD_SEALS": 1033,
+        "F_GET_SEALS": 1034,
+        "F_SEAL_SEAL": 1,
+        "F_SEAL_SHRINK": 2,
+        "F_SEAL_GROW": 4,
+        "F_SEAL_WRITE": 8,
+    }
+    fcntl = pytest.importorskip("fcntl")
+    for name, value in guards._LINUX_SEAL_CONSTANTS.items():
+        if hasattr(fcntl, name):
+            assert getattr(fcntl, name) == value
+
+
+@requires_sealed_launch
+def test_snapshot_is_sealed_when_runtime_lacks_seal_constants(monkeypatch):
+    # python-build-standalone CPython exposes os.memfd_create but not the
+    # fcntl F_ADD_SEALS / F_SEAL_* names; model that runtime with a module
+    # that only forwards fcntl.fcntl to the real system call.
+    import fcntl as real_fcntl
+
+    stub = types.ModuleType("fcntl")
+    stub.fcntl = real_fcntl.fcntl
+    monkeypatch.setitem(sys.modules, "fcntl", stub)
+    binary = Path(shutil.which("false")).resolve()
+    digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+    with guards.witnessed_argv([str(binary)], {0: digest}) as plan:
+        seals = real_fcntl.fcntl(plan.fds[0], 1034)  # F_GET_SEALS
+        assert seals & 0xF == 0xF  # SEAL | SHRINK | GROW | WRITE
+        with pytest.raises(PermissionError):
+            os.pwrite(plan.fds[0], b"\0", 0)
         assert guards.run_witnessed(plan, timeout=2).returncode != 0
 
 

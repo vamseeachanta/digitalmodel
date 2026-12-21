@@ -1,0 +1,601 @@
+group,formula,member,case,value,reference_member,rel_diff
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,0,447950806.5764582,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,1,810492404.09444,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,2,379580310.11342233,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,3,640050135.655133,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,4,687045983.2452439,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,5,343783387.6383404,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,6,584661178.6893218,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,7,633830777.5873272,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,8,582758946.4194185,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,9,301636338.4233491,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,10,266584615.2296984,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,11,436328966.07120365,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,12,600997017.3412157,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,13,382703436.7169179,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,14,383619913.4768277,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,15,448517682.98808044,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,16,670393414.1538466,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,17,560025910.0334649,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,18,554884814.617723,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,19,334312741.21419114,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,20,368851349.18981236,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,21,705284032.4921187,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,22,335959426.5454154,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,23,677288437.2837757,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,24,354483425.6837847,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,25,297449020.9041899,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,26,337513603.44015324,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,27,641188254.3558434,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,28,668941097.7194504,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,29,474624043.6477182,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,30,641071068.0908622,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,31,300968921.5332872,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,32,467511172.29028195,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,33,514922815.9370129,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,34,324227180.3454416,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,35,474481418.411237,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,36,376184201.5532105,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,37,442166387.2094852,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,38,607601891.0427655,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,39,666865927.4154967,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,40,386613809.2401071,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,41,450433286.05972064,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,42,502257429.42622626,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,43,565056623.6808288,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,44,468645644.8126141,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,45,289908247.0857003,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,46,542576187.9702272,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,47,467684241.1228943,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,48,291190934.80983627,,
+von_mises,3D full tensor,stress.vm_stress:calculate_vm_stress,49,326078800.7954956,,
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,0,447950806.5764582,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,1,810492404.09444,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,2,379580310.11342233,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,3,640050135.655133,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,4,687045983.2452439,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,5,343783387.6383404,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,6,584661178.6893218,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,7,633830777.5873272,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,8,582758946.4194185,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,9,301636338.4233491,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,10,266584615.2296984,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,11,436328966.07120365,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,12,600997017.3412157,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,13,382703436.7169179,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,14,383619913.4768277,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,15,448517682.98808044,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,16,670393414.1538466,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,17,560025910.0334649,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,18,554884814.617723,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,19,334312741.21419114,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,20,368851349.18981236,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,21,705284032.4921187,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,22,335959426.5454154,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,23,677288437.2837757,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,24,354483425.6837847,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,25,297449020.9041899,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,26,337513603.44015324,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,27,641188254.3558434,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,28,668941097.7194504,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,29,474624043.6477182,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,30,641071068.0908622,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,31,300968921.5332872,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,32,467511172.29028195,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,33,514922815.9370129,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,34,324227180.3454416,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,35,474481418.411237,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,36,376184201.5532105,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,37,442166387.2094852,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,38,607601891.0427655,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,39,666865927.4154967,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,40,386613809.2401071,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,41,450433286.05972064,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,42,502257429.42622626,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,43,565056623.6808288,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,44,468645644.8126141,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,45,289908247.0857003,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,46,542576187.9702272,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,47,467684241.1228943,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,48,291190934.80983627,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,structural_analysis.models:StressState.von_mises,49,326078800.7954956,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,0,447950806.5764582,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,1,810492404.09444,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,2,379580310.11342233,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,3,640050135.655133,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,4,687045983.2452439,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,5,343783387.6383404,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,6,584661178.6893218,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,7,633830777.5873272,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,8,582758946.4194185,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,9,301636338.4233491,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,10,266584615.2296984,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,11,436328966.07120365,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,12,600997017.3412157,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,13,382703436.7169179,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,14,383619913.4768277,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,15,448517682.98808044,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,16,670393414.1538466,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,17,560025910.0334649,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,18,554884814.617723,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,19,334312741.21419114,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,20,368851349.18981236,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,21,705284032.4921187,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,22,335959426.5454154,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,23,677288437.2837757,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,24,354483425.6837847,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,25,297449020.9041899,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,26,337513603.44015324,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,27,641188254.3558434,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,28,668941097.7194504,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,29,474624043.6477182,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,30,641071068.0908622,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,31,300968921.5332872,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,32,467511172.29028195,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,33,514922815.9370129,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,34,324227180.3454416,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,35,474481418.411237,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,36,376184201.5532105,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,37,442166387.2094852,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,38,607601891.0427655,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,39,666865927.4154967,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,40,386613809.2401071,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,41,450433286.05972064,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,42,502257429.42622626,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,43,565056623.6808288,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,44,468645644.8126141,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,45,289908247.0857003,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,46,542576187.9702272,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,47,467684241.1228943,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,48,291190934.80983627,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,base_solvers.structural.utils.post_processing:compute_von_mises,49,326078800.7954956,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,0,447950806.5764582,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,1,810492404.09444,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,2,379580310.11342233,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,3,640050135.655133,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,4,687045983.2452439,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,5,343783387.6383404,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,6,584661178.6893218,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,7,633830777.5873272,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,8,582758946.4194185,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,9,301636338.4233491,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,10,266584615.2296984,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,11,436328966.07120365,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,12,600997017.3412157,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,13,382703436.7169179,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,14,383619913.4768277,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,15,448517682.98808044,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,16,670393414.1538466,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,17,560025910.0334649,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,18,554884814.617723,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,19,334312741.21419114,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,20,368851349.18981236,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,21,705284032.4921187,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,22,335959426.5454154,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,23,677288437.2837757,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,24,354483425.6837847,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,25,297449020.9041899,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,26,337513603.44015324,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,27,641188254.3558434,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,28,668941097.7194504,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,29,474624043.6477182,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,30,641071068.0908622,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,31,300968921.5332872,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,32,467511172.29028195,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,33,514922815.9370129,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,34,324227180.3454416,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,35,474481418.411237,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,36,376184201.5532105,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,37,442166387.2094852,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,38,607601891.0427655,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,39,666865927.4154967,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,40,386613809.2401071,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,41,450433286.05972064,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,42,502257429.42622626,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,43,565056623.6808288,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,44,468645644.8126141,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,45,289908247.0857003,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,46,542576187.9702272,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,47,467684241.1228943,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,48,291190934.80983627,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,solvers.calculix.result_parser:_von_mises,49,326078800.7954956,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,0,447951000.0,stress.vm_stress:calculate_vm_stress,4.3179639130919156e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,1,810492000.0,stress.vm_stress:calculate_vm_stress,-4.985789353595393e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,2,379580000.0,stress.vm_stress:calculate_vm_stress,-8.169902759869174e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,3,640050000.0,stress.vm_stress:calculate_vm_stress,-2.119445422499311e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,4,687046000.0,stress.vm_stress:calculate_vm_stress,2.4386658914465897e-08
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,5,343783000.0,stress.vm_stress:calculate_vm_stress,-1.1275656542908408e-06
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,6,584661000.0,stress.vm_stress:calculate_vm_stress,-3.0562884667517665e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,7,633831000.0,stress.vm_stress:calculate_vm_stress,3.509022923342542e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,8,582759000.0,stress.vm_stress:calculate_vm_stress,9.194295835790456e-08
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,9,301636000.0,stress.vm_stress:calculate_vm_stress,-1.1219581528276734e-06
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,10,266584999.99999997,stress.vm_stress:calculate_vm_stress,1.4433327342189273e-06
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,11,436329000.0,stress.vm_stress:calculate_vm_stress,7.775966981427018e-08
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,12,600997000.0,stress.vm_stress:calculate_vm_stress,-2.8854079570095337e-08
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,13,382703000.0,stress.vm_stress:calculate_vm_stress,-1.1411366503955023e-06
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,14,383620000.0,stress.vm_stress:calculate_vm_stress,2.2554400658236773e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,15,448518000.0,stress.vm_stress:calculate_vm_stress,7.06799155425486e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,16,670393000.0,stress.vm_stress:calculate_vm_stress,-6.177773198556835e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,17,560026000.0,stress.vm_stress:calculate_vm_stress,1.6064709407181965e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,18,554885000.0,stress.vm_stress:calculate_vm_stress,3.340914584981647e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,19,334313000.0,stress.vm_stress:calculate_vm_stress,7.740829977009867e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,20,368851000.0,stress.vm_stress:calculate_vm_stress,-9.466952286540931e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,21,705284000.0,stress.vm_stress:calculate_vm_stress,-4.606955106289945e-08
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,22,335959000.0,stress.vm_stress:calculate_vm_stress,-1.2696337167161786e-06
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,23,677288000.0,stress.vm_stress:calculate_vm_stress,-6.456389207709634e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,24,354483000.0,stress.vm_stress:calculate_vm_stress,-1.2008566659948983e-06
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,25,297449000.0,stress.vm_stress:calculate_vm_stress,-7.027822723770782e-08
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,26,337514000.0,stress.vm_stress:calculate_vm_stress,1.1749447805797786e-06
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,27,641188000.0,stress.vm_stress:calculate_vm_stress,-3.966944835953612e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,28,668941000.0,stress.vm_stress:calculate_vm_stress,-1.4608079945688246e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,29,474624000.0,stress.vm_stress:calculate_vm_stress,-9.196272032774289e-08
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,30,641071000.0,stress.vm_stress:calculate_vm_stress,-1.0621421797640807e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,31,300969000.0,stress.vm_stress:calculate_vm_stress,2.607136722065917e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,32,467511000.0,stress.vm_stress:calculate_vm_stress,-3.6852655538321955e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,33,514923000.0,stress.vm_stress:calculate_vm_stress,3.574574312104062e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,34,324227000.0,stress.vm_stress:calculate_vm_stress,-5.56231718129574e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,35,474481000.0,stress.vm_stress:calculate_vm_stress,-8.818284989997593e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,36,376184000.0,stress.vm_stress:calculate_vm_stress,-5.357832936203621e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,37,442166000.0,stress.vm_stress:calculate_vm_stress,-8.757099054790274e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,38,607602000.0,stress.vm_stress:calculate_vm_stress,1.7932339591020252e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,39,666866000.0,stress.vm_stress:calculate_vm_stress,1.0884422230184043e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,40,386614000.0,stress.vm_stress:calculate_vm_stress,4.934120001465203e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,41,450433000.0,stress.vm_stress:calculate_vm_stress,-6.350767793872336e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,42,502257000.0,stress.vm_stress:calculate_vm_stress,-8.54992283083611e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,43,565057000.0,stress.vm_stress:calculate_vm_stress,6.659848861279016e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,44,468646000.0,stress.vm_stress:calculate_vm_stress,7.579018173053953e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,45,289908000.0,stress.vm_stress:calculate_vm_stress,-8.522893113482866e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,46,542576000.0,stress.vm_stress:calculate_vm_stress,-3.464402444919301e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,47,467684000.0,stress.vm_stress:calculate_vm_stress,-5.155677123003244e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,48,291191000.0,stress.vm_stress:calculate_vm_stress,2.238742897731072e-07
+von_mises,3D full tensor,fatigue.multiaxial_fatigue:von_mises_equivalent,49,326079000.0,stress.vm_stress:calculate_vm_stress,6.10909092868539e-07
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,0,446933091.8630537,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,1,757895420.9142971,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,2,297549183.35423344,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,3,609680505.6093742,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,4,629186364.1034611,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,5,208461188.90426123,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,6,547818031.3939537,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,7,610323370.8948901,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,8,499859207.3491118,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,9,271534031.17753106,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,10,165744423.5646645,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,11,368776268.5676646,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,12,546218505.265068,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,13,315125371.72123945,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,14,317947917.1071892,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,15,354155709.67432094,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,16,669536370.2483816,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,17,488892123.8110329,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,18,488628534.6362572,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,19,300142688.8762804,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,20,337350308.1039344,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,21,667373108.9400008,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,22,238714858.71729958,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,23,600608082.4624577,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,24,350580784.28888094,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,25,293193340.3795473,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,26,331316700.86924934,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,27,614357448.729342,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,28,664365112.3451719,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,29,386789352.85986924,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,30,635816354.3874755,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,31,228856579.33353359,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,32,324160569.34624934,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,33,514439918.3121891,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,34,206834582.5840226,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,35,452348775.1542035,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,36,359025199.6317226,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,37,383273341.1900403,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,38,537804956.147032,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,39,636693417.0070943,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,40,291418607.8530085,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,41,424506480.5667763,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,42,426936790.0113505,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,43,526249338.67068607,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,44,465960986.291469,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,45,252120691.12597075,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,46,490626479.0915132,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,47,397856782.27565974,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,48,286634035.1710089,,
+von_mises,3D one shear (txy),stress.vm_stress:calculate_vm_stress,49,275976124.6689901,,
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,0,446933091.8630536,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,1,757895420.914297,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,2,297549183.35423344,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,3,609680505.6093742,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,4,629186364.1034611,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,5,208461188.90426123,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,6,547818031.3939538,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,7,610323370.89489,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,8,499859207.34911186,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,9,271534031.17753106,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,10,165744423.56466448,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,11,368776268.5676647,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,12,546218505.2650679,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,13,315125371.7212395,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,14,317947917.1071892,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,15,354155709.67432094,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,16,669536370.2483816,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,17,488892123.8110329,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,18,488628534.6362572,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,19,300142688.8762804,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,20,337350308.10393435,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,21,667373108.9400008,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,22,238714858.71729958,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,23,600608082.4624577,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,24,350580784.28888094,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,25,293193340.3795473,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,26,331316700.8692493,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,27,614357448.729342,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,28,664365112.3451719,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,29,386789352.8598692,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,30,635816354.3874756,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,31,228856579.3335336,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,32,324160569.34624934,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,33,514439918.3121891,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,34,206834582.58402264,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,35,452348775.15420353,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,36,359025199.6317226,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,37,383273341.19004035,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,38,537804956.147032,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,39,636693417.0070944,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,40,291418607.8530085,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,41,424506480.5667763,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,42,426936790.0113505,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,43,526249338.6706861,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,44,465960986.2914689,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,45,252120691.12597075,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,46,490626479.0915132,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,47,397856782.27565974,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,48,286634035.17100894,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,3D one shear (txy),ansys.cylinder_results:von_mises,49,275976124.66899014,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,0,447024776.90524775,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,1,408662483.13910794,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,2,371630732.14208204,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,3,293553311.1447912,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,4,390153871.39551556,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,5,402522204.7845575,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,6,499837802.77603203,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,7,336271249.2864669,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,8,256093362.72343025,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,9,211204573.20690462,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,10,186482062.57270843,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,11,395575956.71339196,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,12,530569528.0300453,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,13,191534884.587293,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,14,252035500.56182572,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,15,323766434.82146037,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,16,664966203.1263471,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,17,270887884.0898522,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,18,408381459.0540024,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,19,207210034.71185333,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,20,263489845.85843083,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,21,383080494.1412353,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,22,234469292.4304813,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,23,557934527.9568723,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,24,281669544.18543065,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,25,279047046.2309348,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,26,190495577.5481079,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,27,555730107.9811873,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,28,375638257.90079087,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,29,251318969.8986913,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,30,312144438.9362475,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,31,94377440.55173266,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,32,334313520.3627674,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,33,442512600.0871362,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,34,328611672.4003474,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,35,471466973.45859593,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,36,179996144.99916315,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,37,383746019.1981882,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,38,238100439.29828453,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,39,316497198.74605906,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,40,193080546.57950667,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,41,425472107.9314748,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,42,393671424.1492225,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,43,425488208.5295645,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,44,391678725.34840935,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,45,221322644.03262043,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,46,473411038.39215577,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,47,310289379.2179268,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,48,248380989.51213828,,
+von_mises,"plane stress (sx,sy,txy)",stress.vm_stress:calculate_vm_stress,49,279976986.5231109,,
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,0,447024776.90524775,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,1,408662483.13910794,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,2,371630732.14208204,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,3,293553311.1447912,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,4,390153871.39551556,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,5,402522204.7845575,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,6,499837802.77603203,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,7,336271249.2864669,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,8,256093362.72343025,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,9,211204573.20690462,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,10,186482062.57270846,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,11,395575956.71339196,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,12,530569528.0300452,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,13,191534884.587293,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,14,252035500.56182572,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,15,323766434.8214604,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,16,664966203.1263471,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,17,270887884.0898522,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,18,408381459.0540024,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,19,207210034.71185333,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,20,263489845.85843086,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,21,383080494.1412353,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,22,234469292.4304813,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,23,557934527.9568723,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,24,281669544.18543065,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,25,279047046.2309348,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,26,190495577.5481079,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,27,555730107.9811873,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,28,375638257.90079087,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,29,251318969.8986913,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,30,312144438.9362475,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,31,94377440.55173266,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,32,334313520.3627674,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,33,442512600.08713627,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,34,328611672.4003474,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,35,471466973.45859593,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,36,179996144.99916315,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,37,383746019.1981882,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,38,238100439.29828453,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,39,316497198.74605906,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,40,193080546.57950667,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,41,425472107.9314748,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,42,393671424.1492225,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,43,425488208.52956444,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,44,391678725.34840935,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,45,221322644.03262043,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,46,473411038.39215577,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,47,310289379.21792686,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,48,248380989.51213828,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer._von_mises,49,279976986.5231109,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,0,447024776.90524775,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,1,408662483.13910794,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,2,371630732.14208204,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,3,293553311.1447912,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,4,390153871.3955155,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,5,402522204.7845576,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,6,499837802.77603203,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,7,336271249.28646696,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,8,256093362.72343022,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,9,211204573.20690462,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,10,186482062.57270843,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,11,395575956.71339196,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,12,530569528.0300453,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,13,191534884.587293,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,14,252035500.5618257,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,15,323766434.82146037,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,16,664966203.1263471,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,17,270887884.0898522,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,18,408381459.0540024,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,19,207210034.71185333,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,20,263489845.85843083,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,21,383080494.14123535,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,22,234469292.4304813,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,23,557934527.9568722,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,24,281669544.18543065,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,25,279047046.2309348,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,26,190495577.5481079,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,27,555730107.9811873,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,28,375638257.90079087,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,29,251318969.8986913,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,30,312144438.93624747,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,31,94377440.55173266,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,32,334313520.3627674,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,33,442512600.08713627,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,34,328611672.4003474,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,35,471466973.45859593,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,36,179996144.99916315,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,37,383746019.1981882,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,38,238100439.2982846,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,39,316497198.74605906,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,40,193080546.57950667,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,41,425472107.93147475,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,42,393671424.14922255,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,43,425488208.52956444,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,44,391678725.34840935,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,45,221322644.03262043,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,46,473411038.3921558,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,47,310289379.2179268,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,48,248380989.51213828,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"plane stress (sx,sy,txy)",well.tubulars.design_envelope:compute_vme_stress,49,279976986.5231109,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,0,251931891.9341594,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,1,438346006.9228197,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,2,90457572.08231989,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,3,320639373.0238858,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,4,383255322.91298723,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,5,395925498.9716896,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,6,324096435.8303657,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,7,272470026.65506667,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,8,91462405.36842902,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,9,235248300.050354,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,10,134694119.49994645,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,11,404770090.72347057,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,12,292708990.2705136,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,13,194413839.4246864,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,14,241413827.7222211,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,15,131938982.39430833,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,16,396788024.49285007,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,17,251417335.47526515,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,18,115460931.10555618,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,19,127507729.60961899,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,20,280181809.21189773,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,21,388779874.7861094,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,22,216172257.35042366,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,23,366604595.81158936,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,24,259710205.01072785,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,25,289125268.5357622,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,26,187134470.18609846,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,27,325650650.4850637,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,28,404665570.8626948,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,29,183061992.75044605,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,30,357007652.14312017,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,31,67689779.6574303,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,32,338667105.3065736,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,33,284281581.0225332,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,34,314932705.0893429,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,35,397879639.97095215,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,36,125737546.93622366,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,37,144108106.5544946,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,38,272043718.35081285,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,39,357472247.6516727,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,40,182643730.99169314,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,41,286800170.85426235,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,42,355725143.06632036,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,43,395236926.2242514,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,44,406713316.0118809,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,45,232689858.93072498,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,46,349861205.08846897,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,47,264249340.17043397,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,48,249441902.4096949,,
+von_mises,"uniaxial+shear (sx,txy)",stress.vm_stress:calculate_vm_stress,49,227117721.37059775,,
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,0,251931891.93415943,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,1,438346006.9228197,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,2,90457572.08231989,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,3,320639373.0238858,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,4,383255322.91298723,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,5,395925498.97168964,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,6,324096435.8303657,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,7,272470026.65506667,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,8,91462405.368429,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,9,235248300.050354,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,10,134694119.49994645,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,11,404770090.72347057,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,12,292708990.2705136,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,13,194413839.4246864,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,14,241413827.72222108,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,15,131938982.39430833,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,16,396788024.49285,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,17,251417335.47526512,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,18,115460931.10555618,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,19,127507729.60961899,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,20,280181809.21189773,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,21,388779874.7861094,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,22,216172257.35042366,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,23,366604595.8115894,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,24,259710205.0107279,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,25,289125268.5357622,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,26,187134470.18609846,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,27,325650650.4850637,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,28,404665570.86269486,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,29,183061992.75044605,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,30,357007652.14312017,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,31,67689779.65743032,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,32,338667105.30657357,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,33,284281581.0225332,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,34,314932705.08934295,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,35,397879639.9709522,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,36,125737546.93622364,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,37,144108106.5544946,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,38,272043718.3508129,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,39,357472247.65167266,stress.vm_stress:calculate_vm_stress,-2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,40,182643730.99169317,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,41,286800170.85426235,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,42,355725143.06632036,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,43,395236926.2242514,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,44,406713316.01188093,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,45,232689858.930725,stress.vm_stress:calculate_vm_stress,2.220446049250313e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,46,349861205.08846897,stress.vm_stress:calculate_vm_stress,0.0
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,47,264249340.17043394,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,48,249441902.40969488,stress.vm_stress:calculate_vm_stress,-1.1102230246251565e-16
+von_mises,"uniaxial+shear (sx,txy)",parachute.member_check:von_mises_tube,49,227117721.37059775,stress.vm_stress:calculate_vm_stress,0.0

@@ -6,6 +6,7 @@ import subprocess
 import pytest
 
 from digitalmodel.ansys.runner import ANSYSRunner, ANSYSRunStatus, run_ansys
+from tests.ansys.mapdl_log_fixture import NORMAL_END
 
 
 def test_relative_paths_resolve_before_solver_changes_directory(tmp_path, monkeypatch):
@@ -18,7 +19,7 @@ def test_relative_paths_resolve_before_solver_changes_directory(tmp_path, monkey
         source = cwd / argv[argv.index('-i') + 1]
         target = cwd / argv[argv.index('-o') + 1]
         assert source.is_file()
-        target.write_text('completed')
+        target.write_text(NORMAL_END)
         return SimpleNamespace(returncode=0, stdout='', stderr='')
 
     monkeypatch.setattr('digitalmodel.ansys.runner._run_solver_process', simulate)
@@ -70,7 +71,7 @@ def test_longest_error_marker_with_minimal_cross_boundary_tail(tmp_path, monkeyp
             return super().read(size)
 
     monkeypatch.setattr(Path, 'open', lambda *a, **k: BoundedStream(text))
-    assert marker in ANSYSRunner()._detect_error(0, tmp_path / 'model.out')
+    assert marker in ANSYSRunner()._detect_error(0, tmp_path / 'model.out')[1]
 
 
 def test_configured_relative_executable_resolves_before_chdir(tmp_path, monkeypatch):

@@ -20,12 +20,14 @@ import csv
 
 from .calculator import PipeCrossSection
 from .models import PipeLayer
+from digitalmodel.common.inputs import require_inputs
 
 
 def create_circle_points(
     radius: float, center: Tuple[float, float] = (0, 0), num_points: int = 100
 ) -> Tuple[List[float], List[float]]:
     """Generate x, y coordinates for a circle."""
+    require_inputs(radius=(radius, 'positive'))  # #5364
     angles = [2 * math.pi * i / num_points for i in range(num_points + 1)]
     x = [center[0] + radius * math.cos(a) for a in angles]
     y = [center[1] + radius * math.sin(a) for a in angles]

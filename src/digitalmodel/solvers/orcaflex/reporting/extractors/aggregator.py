@@ -5,10 +5,13 @@ These functions are used by the CLI ``--html-report`` flag to aggregate data
 from all Line objects in a loaded simulation file into a single
 ``OrcaFlexAnalysisReport``.
 """
-try:
-    import OrcFxAPI as ofx
-except ImportError:
-    ofx = None
+import logging
+
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
 
 import numpy as np
 
@@ -19,10 +22,19 @@ from ..models.mesh import MeshData, SegmentData, MeshQualityData
 
 from .geometry_extractor import extract_geometry
 from .mesh_extractor import extract_mesh
-from .results_extractor import extract_static_results, extract_dynamic_results
+from .results_extractor import (
+    extract_dynamic_results,
+    extract_static_results,
+    range_graph_envelope,
+)
 from .materials_extractor import extract_materials_for_lines
 from .boundary_conditions_extractor import extract_boundary_conditions
 from .loads_extractor import extract_loads
+from .model_units import model_units
+
+ofx = _orcfxapi_lazy_api() if _orcfxapi_available() else None
+
+logger = logging.getLogger(__name__)
 
 
 def build_report_from_model(
@@ -59,16 +71,18 @@ def build_report_from_model(
     primary_line = _select_primary_line(lines)
 
     # Geometry from primary line
-    geometry = _safe_extract(extract_geometry, primary_line, "geometry")
+    geometry = _safe_extract(extract_geometry, primary_line, label="geometry")
 
     # Materials deduplicated across all lines
-    materials = _safe_extract(extract_materials_for_lines, lines, "materials")
+    materials = _safe_extract(extract_materials_for_lines, lines, label="materials")
 
     # Boundary conditions from primary line
-    bc = _safe_extract(extract_boundary_conditions, primary_line, "boundary_conditions")
+    bc = _safe_extract(
+        extract_boundary_conditions, primary_line, label="boundary_conditions"
+    )
 
     # Mesh aggregated across all lines
-    mesh = _safe_extract(extract_mesh_all_lines, lines, "mesh")
+    mesh = _safe_extract(extract_mesh_all_lines, lines, label="mesh")
 
     # Static results: per-line tensions
     static_results = _extract_static_results_all(lines, primary_line)
@@ -77,7 +91,7 @@ def build_report_from_model(
     dynamic_results = _extract_dynamic_results_all(lines, model)
 
     # Loads from model environment
-    loads = _safe_extract(extract_loads, model, "loads")
+    loads = _safe_extract(extract_loads, model, label="loads")
 
     orcaflex_version = _safe_attr(model, "version") or _safe_attr(model, "OrcaFlexVersion")
 
@@ -105,25 +119,34 @@ def extract_mesh_all_lines(lines: list) -> MeshData:
     """Aggregate mesh segments from all lines into a single MeshData."""
     all_segments = []
     all_ratios = []
+    ratio_arcs = []  # arc length of the segment ahead of each ratio
     offset = 0.0
 
     for line in lines:
         try:
             md = extract_mesh(line)
-            for seg in md.segments:
-                all_segments.append(
-                    SegmentData(arc_length_m=seg.arc_length_m + offset, length_m=seg.length_m)
-                )
+            line_segments = [
+                SegmentData(arc_length_m=seg.arc_length_m + offset, length_m=seg.length_m)
+                for seg in md.segments
+            ]
+            ratios = md.quality.adjacent_ratios or []
+            all_segments.extend(line_segments)
+            all_ratios.extend(ratios)
+            # A line has one ratio fewer than segments.
+            ratio_arcs.extend(seg.arc_length_m for seg, _ in zip(line_segments, ratios))
             offset += sum(s.length_m for s in md.segments)
-            all_ratios.extend(md.quality.adjacent_ratios or [])
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "Mesh of line %s left out of the report: %s",
+                _safe_attr(line, "Name") or "unknown", exc,
+            )
             continue
 
     if not all_segments:
         return MeshData(total_segment_count=0)
 
     worst = max(all_ratios) if all_ratios else 1.0
-    worst_arc = all_segments[all_ratios.index(worst)].arc_length_m if all_ratios else 0.0
+    worst_arc = ratio_arcs[all_ratios.index(worst)] if all_ratios else 0.0
 
     return MeshData(
         total_segment_count=len(all_segments),
@@ -235,7 +258,7 @@ def _select_primary_line(lines: list) -> object:
 
 def _extract_static_results_all(lines: list, primary_line: object) -> StaticResultsData:
     """Build StaticResultsData from primary line profile + per-line tensions."""
-    base = _safe_extract(extract_static_results, primary_line, "static_results")
+    base = _safe_extract(extract_static_results, primary_line, label="static_results")
     if base is None:
         base = StaticResultsData(end_tensions_kn={})
 
@@ -247,11 +270,16 @@ def _extract_static_results_all(lines: list, primary_line: object) -> StaticResu
             te_a = line.StaticResult("Effective Tension", ofx.oeArcLength(arc_lengths[0]))
             te_b = line.StaticResult("Effective Tension", ofx.oeArcLength(arc_lengths[-1]))
             per_line[name] = {"End A": te_a, "End B": te_b}
-        except Exception:
+        except Exception as exc:
+            logger.warning("End tensions of line %s left out of the report: %s", name, exc)
             continue
 
     if per_line:
         base.per_line_tensions = per_line
+    if base.force_units is None:
+        units = model_units(_safe_attr(primary_line, "model"))
+        base.force_units = units["force"]
+        base.length_units = units["length"]
 
     return base
 
@@ -260,22 +288,29 @@ def _extract_dynamic_results_all(lines: list, model: object) -> DynamicResultsDa
     """Build DynamicResultsData aggregating envelopes from all lines."""
     envelopes = []
     ramp = _safe_attr(_safe_attr(model, "general"), "RampDuration") or 0.0
+    units = model_units(model)
 
     for line in lines:
         line_name = _safe_attr(line, "Name") or "Line"
         try:
             period = ofx.pnDynamic
             rg_te = line.RangeGraph("Effective Tension", period)
-            arc_lengths = list(line.NodeArclengths)
+            arc_lengths, te_max, te_min = range_graph_envelope(
+                rg_te, list(line.NodeArclengths), f"Effective Tension of line {line_name}"
+            )
             envelopes.append(EnvelopeData(
                 id=f"te_{line_name}",
                 label=f"Effective Tension — {line_name}",
                 arc_length=arc_lengths,
-                max_values=list(rg_te.Max),
-                min_values=list(rg_te.Min),
-                units="kN",
+                max_values=te_max,
+                min_values=te_min,
+                units=units["force"],
+                length_units=units["length"],
             ))
-        except Exception:
+        except Exception as exc:
+            logger.warning(
+                "Tension envelope of line %s left out of the report: %s", line_name, exc
+            )
             continue
 
     return DynamicResultsData(
@@ -285,10 +320,11 @@ def _extract_dynamic_results_all(lines: list, model: object) -> DynamicResultsDa
 
 
 def _safe_extract(fn, *args, label: str = ""):
-    """Call fn(*args); return None and swallow exceptions."""
+    """Call ``fn(*args)``; log a failure and return ``None``."""
     try:
         return fn(*args)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Could not extract %s: %s", label or fn.__name__, exc)
         return None
 
 

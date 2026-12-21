@@ -274,7 +274,7 @@ class TestCoefficientValidator:
         assert any("nan" in e.lower() or "inf" in e.lower() for e in report.errors)
 
     def test_validate_detects_negative_rao_magnitude(self, valid_diffraction_results):
-        """Test that negative RAO magnitude is flagged as warning."""
+        """Test that negative RAO magnitude is flagged as error."""
         from digitalmodel.hydrodynamics.bemrosetta.validators import CoefficientValidator
 
         # Set negative magnitude
@@ -283,7 +283,9 @@ class TestCoefficientValidator:
         validator = CoefficientValidator()
         report = validator.validate(valid_diffraction_results)
 
-        assert any("negative" in w.lower() for w in report.warnings)
+        # AQ-02: a negative RAO amplitude is an error.
+        assert report.is_valid is False
+        assert any("negative" in e.lower() for e in report.errors)
 
     def test_validate_handles_missing_added_mass(self, valid_diffraction_results):
         """Test validation handles missing added mass gracefully."""
@@ -295,7 +297,9 @@ class TestCoefficientValidator:
         report = validator.validate(valid_diffraction_results)
 
         # Should have warning but not fail
-        assert any("added mass" in w.lower() for w in report.warnings)
+        # AQ-02: missing added mass is reported as not evaluated (error).
+        assert report.is_valid is False
+        assert any("added mass" in e.lower() for e in report.errors)
 
     def test_validate_handles_missing_damping(self, valid_diffraction_results):
         """Test validation handles missing damping gracefully."""
@@ -307,7 +311,9 @@ class TestCoefficientValidator:
         report = validator.validate(valid_diffraction_results)
 
         # Should have warning but not fail
-        assert any("damping" in w.lower() for w in report.warnings)
+        # AQ-02: missing damping is reported as not evaluated (error).
+        assert report.is_valid is False
+        assert any("damping" in e.lower() for e in report.errors)
 
 
 class TestCoefficientValidatorConvenienceFunction:
@@ -638,8 +644,9 @@ class TestCausalityChecker:
         checker = CausalityChecker()
         report = checker.validate(causal_diffraction_results)
 
-        # Should have warning but not crash
-        assert any("added mass" in w.lower() or "damping" in w.lower() for w in report.warnings)
+        # AQ-01: a causality check that cannot run is reported as an error.
+        assert report.is_valid is False
+        assert any("added mass" in e.lower() or "damping" in e.lower() for e in report.errors)
 
     def test_validate_handles_missing_damping(self, causal_diffraction_results):
         """Test validation handles missing damping gracefully."""
@@ -650,8 +657,9 @@ class TestCausalityChecker:
         checker = CausalityChecker()
         report = checker.validate(causal_diffraction_results)
 
-        # Should have warning but not crash
-        assert any("added mass" in w.lower() or "damping" in w.lower() for w in report.warnings)
+        # AQ-01: a causality check that cannot run is reported as an error.
+        assert report.is_valid is False
+        assert any("added mass" in e.lower() or "damping" in e.lower() for e in report.errors)
 
     def test_validate_provides_kk_error_metrics(self, causal_diffraction_results):
         """Test validation provides Kramers-Kronig error metrics."""
@@ -687,6 +695,103 @@ class TestCausalityChecker:
         has_kk_warning = any("kramers" in w.lower() for w in report.warnings)
 
         assert has_high_kk_error or has_kk_warning
+
+
+def _analytic_causal_pair(frequencies, a_inf=5.0):
+    """Exact causal pair for K(t) = exp(-0.3t) (cos 0.6t + 0.5 sin 0.6t).
+
+    F(iw) = int_0^inf K(t) exp(-iwt) dt = (iw + a + c b) / ((iw + a)^2 + b^2),
+    B(w) = Re F and A(w) - A_inf = -(1/w) int_0^inf K sin(wt) dt = Im F / w.
+    """
+    a, b, c = 0.3, 0.6, 0.5
+    s = 1j * np.asarray(frequencies, dtype=float)
+    f = (s + a + c * b) / ((s + a) ** 2 + b**2)
+    return a_inf + f.imag / np.asarray(frequencies, dtype=float), f.real
+
+
+def _analytic_damping(u):
+    """B(u) = Re F(iu) of the analytic pair, defined at u = 0."""
+    s = 1j * u
+    return ((s + 0.6) / ((s + 0.3) ** 2 + 0.36)).real
+
+
+def _pair_results(frequencies, a_values, b_values):
+    from types import SimpleNamespace as NS
+
+    def matrices(values):
+        return NS(
+            matrices=[
+                NS(frequency=float(w), matrix=np.eye(6) * v)
+                for w, v in zip(frequencies, values)
+            ]
+        )
+
+    return NS(added_mass=matrices(a_values), damping=matrices(b_values))
+
+
+class TestCausalityCheckerAnalyticPair:
+    """Kramers-Kronig check against a closed-form causal radiation pair."""
+
+    W60 = np.linspace(0.05, 3.0, 60)
+
+    def test_analytic_pair_satisfies_relation_by_quadrature(self):
+        """Sign convention: A - A_inf = (2/pi) PV int B(u)/(u^2-w^2) du."""
+        from scipy import integrate
+
+        for w in (0.2, 0.6, 1.0, 2.0):
+            a_w, _ = _analytic_causal_pair([w], a_inf=0.0)
+            pv, _ = integrate.quad(
+                lambda u: _analytic_damping(u) / (u + w),
+                0.0,
+                200.0,
+                weight="cauchy",
+                wvar=w,
+                limit=500,
+            )
+            assert 2.0 / np.pi * pv == pytest.approx(a_w[0], rel=1e-6)
+
+    def test_analytic_causal_pair_passes(self):
+        from digitalmodel.hydrodynamics.bemrosetta.validators import CausalityChecker
+        from digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker import (
+            kramers_kronig_error,
+        )
+
+        a_values, b_values = _analytic_causal_pair(self.W60)
+        error = kramers_kronig_error(self.W60, a_values, b_values)
+        assert error < 0.02  # measured 0.7 %
+
+        report = CausalityChecker().validate(
+            _pair_results(self.W60, a_values, b_values)
+        )
+        assert report.errors == []
+        assert report.warnings == []
+        assert report.is_valid is True
+
+    def test_analytic_causal_pair_coarse_grid_stays_below_tolerance(self):
+        from digitalmodel.hydrodynamics.bemrosetta.validators.causality_checker import (
+            kramers_kronig_error,
+        )
+
+        w20 = np.linspace(0.1, 2.0, 20)
+        a_values, b_values = _analytic_causal_pair(w20)
+        assert kramers_kronig_error(w20, a_values, b_values) < 0.1
+
+    @pytest.mark.parametrize("flip", ["added_mass", "damping"])
+    def test_sign_reversed_pair_warns(self, flip):
+        from digitalmodel.hydrodynamics.bemrosetta.validators import CausalityChecker
+
+        a_values, b_values = _analytic_causal_pair(self.W60)
+        if flip == "added_mass":
+            a_values = 10.0 - a_values  # A - A_inf with reversed sign
+        else:
+            b_values = -b_values
+        report = CausalityChecker().validate(
+            _pair_results(self.W60, a_values, b_values)
+        )
+        assert report.metrics["kk_error_heave-heave"] > 1.0
+        assert any("Kramers-Kronig" in w for w in report.warnings)
+        # Non-blocking: K-K residuals on a finite grid are diagnostics.
+        assert report.errors == []
 
 
 class TestCausalityCheckerConvenienceFunction:

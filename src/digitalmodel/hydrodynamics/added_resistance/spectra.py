@@ -92,8 +92,8 @@ def integrate_regular_table(
 ) -> float:
     """Linearly interpolate R/a² on wave frequency; reject gaps and extrapolation.
 
-    All rows must be evaluated. The caller is responsible for providing one
-    method, speed, heading and applicability context, and enough resolution.
+    All rows must be evaluated and come from one method, speed and heading.
+    The caller is responsible for the applicability context and resolution.
     """
     if len(rows) < 2:
         raise ValueError("at least two regular-wave rows are required")
@@ -101,6 +101,13 @@ def integrate_regular_table(
         raise ValueError("NOT_EVALUATED rows cannot enter a spectral mean")
     if len({row.method for row in rows}) != 1:
         raise ValueError("one method is required per integration")
+    points = {(row.speed_m_s, row.heading_deg) for row in rows}
+    if any(None in point for point in points):
+        raise ValueError("every row must state its speed and heading")
+    if len(points) != 1:
+        raise ValueError(
+            f"one speed and heading is required per integration, got {sorted(points)}"
+        )
     ordered = sorted(rows, key=lambda row: row.omega_rad_s)
     source_omega = frequency_grid([row.omega_rad_s for row in ordered])
     for row in ordered:

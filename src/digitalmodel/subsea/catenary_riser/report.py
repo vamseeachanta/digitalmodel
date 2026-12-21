@@ -57,6 +57,7 @@ from pathlib import Path
 from typing import Any, Optional, Union
 
 from digitalmodel._output_paths import validate_output_paths
+from digitalmodel.common.limits import display_round, within_limit
 
 
 # ---------------------------------------------------------------------------
@@ -74,14 +75,14 @@ def _status_of(util: Optional[float], allowable: float = 1.0,
                marginal_frac: float = 0.9) -> str:
     """Classify a utilisation ratio as PASS / MARGINAL / FAIL.
 
-    Zero is treated as unqualified and displayed as N/A, matching the report
-    input convention; it does not establish a completed zero-load check.
+    Zero is treated as unqualified (status N/A, shown as NOT EVALUATED), matching
+    the report input convention; it does not establish a completed zero-load check.
     """
     if (util is None or not math.isfinite(util) or util <= 0
             or not math.isfinite(allowable) or allowable <= 0
             or not math.isfinite(marginal_frac) or not 0 < marginal_frac <= 1):
         return "N/A"
-    if util > allowable:
+    if not within_limit(util, allowable):
         return "FAIL"
     if util > marginal_frac * allowable:
         return "MARGINAL"
@@ -155,7 +156,11 @@ class FatigueResult:
             return "N/A"
         # DNVGL-RP-C203 (April 2016) §2.2, eq. (2.2.1): D <= 1/DFF.
         # No inferred safety class or uncited fixed headroom; see basis E5.
-        return "FAIL" if self.damage_per_year * self.design_life_years * factor > 1 else "PASS"
+        return (
+            "FAIL"
+            if not within_limit(self.damage_per_year * self.design_life_years * factor, 1)
+            else "PASS"
+        )
 
 
 @dataclass
@@ -245,7 +250,7 @@ class RiserReportData:
                 issues.append(name)
             for index, row in enumerate(rows):
                 if row.status == "N/A":
-                    issues.append(f"{name}[{index}] ({row.location}: N/A)")
+                    issues.append(f"{name}[{index}] ({row.location}: not evaluated)")
         if not self.revision_history:
             issues.append("revision_history")
         return issues
@@ -446,20 +451,57 @@ def _try_import_builder():
 def _positive_text(value: Optional[float], precision: int, scientific: bool = False) -> str:
     """Render positive finite inputs without rounding small damage to zero."""
     if value is None or not math.isfinite(value) or value <= 0:
-        return "N/A"
+        return "not evaluated"
     notation = "e" if scientific else "f"
     return format(value, f".{precision}{notation}")
 
 
-def _ratio_text(value: Optional[float]) -> str:
+def _beyond_text(value: float, places: int, limit: float, beyond: bool) -> str:
+    """``value`` to ``places`` decimals; beyond its limit it never reads as the
+    limit -- digits are added until the shown value differs (#5438)."""
+    if not beyond or value == limit:
+        return format(value, f".{places}f")
+    shown = display_round(value, places, limit)
+    while places < 12 and round(value, places) != shown:
+        places += 1
+    return format(shown, f".{places}f")
+
+
+def _ratio_text(value: Optional[float], allowable: float = 1.0) -> str:
     """Render absent or invalid ratios without implying an engineering value."""
-    return _positive_text(value, 2)
+    text = _positive_text(value, 2)
+    if text == "not evaluated" or not math.isfinite(allowable) or allowable <= 0:
+        return text
+    return _beyond_text(value, 2, allowable, not within_limit(value, allowable))
+
+
+def _life_text(r: "FatigueResult") -> str:
+    """Fatigue life to 0.1 yr; a failing life never reads as the required life."""
+    life = r.fatigue_life_years
+    text = _positive_text(life, 1)
+    if text == "not evaluated" or r.status != "FAIL":
+        return text
+    required = r.design_life_years * r.design_fatigue_factor
+    return _beyond_text(life, 1, required, True)
 
 
 def _strength_kpi_text(data: RiserReportData) -> str:
     if data.strength_results and data.max_strength_utilisation is None:
-        return "N/A (incomplete)"
-    return _ratio_text(data.max_strength_utilisation)
+        return "not evaluated (incomplete)"
+    if not data.strength_results:
+        return _ratio_text(None)
+    top = max(data.strength_results, key=lambda r: r.utilisation)
+    return _ratio_text(top.utilisation, top.allowable)
+
+
+def _min_life_text(data: RiserReportData) -> str:
+    """Minimum fatigue life; with no life established it reads "not evaluated"."""
+    life = data.min_fatigue_life_years
+    if life is None:
+        return "not evaluated"
+    governing = min((r for r in data.fatigue_results if r.fatigue_life_years is not None),
+                    key=lambda r: r.fatigue_life_years)
+    return f"{_life_text(governing)} yr"
 
 
 def _esc(text: Any) -> str:
@@ -493,7 +535,7 @@ def _strength_table_html(rows: list[StrengthResult]) -> str:
         body += (
             f"<tr><td>{_esc(r.location)}</td><td>{r.arc_length_m:.1f}</td>"
             f"<td>{r.effective_tension_kN:.1f}</td><td>{r.bending_moment_kNm:.1f}</td>"
-            f"<td>{r.von_mises_stress_MPa:.1f}</td><td>{_ratio_text(r.utilisation)}</td>"
+            f"<td>{r.von_mises_stress_MPa:.1f}</td><td>{_ratio_text(r.utilisation, r.allowable)}</td>"
             f"<td>{_status_span(r.status)}</td></tr>"
         )
     return f'<table class="data-table"><thead>{head}</thead><tbody>{body}</tbody></table>'
@@ -509,8 +551,7 @@ def _fatigue_table_html(rows: list[FatigueResult]) -> str:
     )
     body = ""
     for r in rows:
-        life = r.fatigue_life_years
-        life_s = _positive_text(life, 1)
+        life_s = _life_text(r)
         body += (
             f"<tr><td>{_esc(r.location)}</td><td>{r.arc_length_m:.1f}</td>"
             f"<td>{_esc(r.sn_curve)}</td><td>{r.scf:.2f}</td>"
@@ -534,7 +575,7 @@ def _code_check_table_html(rows: list[CodeCheck]) -> str:
         body += (
             f"<tr><td>{_esc(c.name)}</td><td>{_esc(c.standard)}</td>"
             f"<td>{_esc(c.method)}</td><td>{_esc(c.location)}</td>"
-            f"<td>{_ratio_text(c.utilisation)}</td><td>{_status_span(c.status)}</td></tr>"
+            f"<td>{_ratio_text(c.utilisation, c.allowable)}</td><td>{_status_span(c.status)}</td></tr>"
         )
     return f'<table class="data-table"><thead>{head}</thead><tbody>{body}</tbody></table>'
 
@@ -545,7 +586,7 @@ def _status_span(status: str) -> str:
         "FAIL": "status-fail",
         "MARGINAL": "status-marginal",
     }.get(status, "")
-    return f'<span class="{cls}">{status}</span>' if cls else status
+    return f'<span class="{cls}">{status}</span>' if cls else _status_text(status)
 
 
 def _workflow_text(p: Provenance) -> str:
@@ -589,12 +630,9 @@ def _build_sections(d: RiserReportData) -> list[tuple[str, str]]:
         "Riser": d.riser_name,
         "Type": d.riser_type,
         "Water depth": f"{d.water_depth_m:.0f} m",
-        "Overall status": d.overall_status,
+        "Overall status": _status_text(d.overall_status),
         "Max strength utilisation": _strength_kpi_text(d),
-        "Min fatigue life": (
-            f"{d.min_fatigue_life_years:.1f} yr"
-            if d.min_fatigue_life_years is not None else "—"
-        ),
+        "Min fatigue life": _min_life_text(d),
         "Classification": d.provenance.mode_label,
         "Evidence": d.evidence_label,
         "Evidence gaps": ", ".join(d.evidence_issues) or "None identified by the data contract",
@@ -762,10 +800,9 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
     lines.append(f"- **Project:** {d.project}")
     lines.append(f"- **Riser:** {d.riser_name} ({d.riser_type})")
     lines.append(f"- **Water depth:** {d.water_depth_m:.0f} m")
-    lines.append(f"- **Overall status:** {d.overall_status}")
+    lines.append(f"- **Overall status:** {_status_text(d.overall_status)}")
     lines.append(f"- **Max strength utilisation:** {_strength_kpi_text(d)}")
-    if d.min_fatigue_life_years is not None:
-        lines.append(f"- **Min fatigue life:** {d.min_fatigue_life_years:.1f} yr")
+    lines.append(f"- **Min fatigue life:** {_min_life_text(d)}")
     lines.append(f"- **Classification:** {d.provenance.mode_label}")
     lines.append(f"- **Evidence:** {d.evidence_label}")
     lines.append(f"- **Evidence gaps:** {', '.join(d.evidence_issues) or 'None identified by the data contract'}")
@@ -815,7 +852,7 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
             lines.append(
                 f"| {r.location} | {r.arc_length_m:.1f} | {r.effective_tension_kN:.1f} "
                 f"| {r.bending_moment_kNm:.1f} | {r.von_mises_stress_MPa:.1f} "
-                f"| {_ratio_text(r.utilisation)} | {r.status} |"
+                f"| {_ratio_text(r.utilisation, r.allowable)} | {_status_text(r.status)} |"
             )
     else:
         lines.append("_No strength results provided._")
@@ -828,13 +865,12 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
                      "Fatigue life (yr) | Design life (yr) | DFF | DFF basis | Status |")
         lines.append("|---|---|---|---|---|---|---|---|---|---|")
         for r in d.fatigue_results:
-            life = r.fatigue_life_years
-            life_s = _positive_text(life, 1)
+            life_s = _life_text(r)
             lines.append(
                 f"| {r.location} | {r.arc_length_m:.1f} | {r.sn_curve} | {r.scf:.2f} "
                 f"| {_positive_text(r.damage_per_year, 3, scientific=True)} | {life_s} | {_positive_text(r.design_life_years, 0)} "
                 f"| {_positive_text(r.design_fatigue_factor, 2)} | {r.design_fatigue_factor_basis} "
-                f"| {r.status} |"
+                f"| {_status_text(r.status)} |"
             )
     else:
         lines.append("_No fatigue results provided._")
@@ -848,7 +884,7 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
         for c in d.code_checks:
             lines.append(
                 f"| {c.name} | {c.standard} | {c.method} | {c.location} "
-                f"| {_ratio_text(c.utilisation)} | {c.status} |"
+                f"| {_ratio_text(c.utilisation, c.allowable)} | {_status_text(c.status)} |"
             )
     else:
         lines.append("_No code checks provided._")
@@ -877,6 +913,11 @@ def render_markdown(data: Union[RiserReportData, dict[str, Any]]) -> str:
     lines.append("")
 
     return "\n".join(lines)
+
+
+def _status_text(status: str) -> str:
+    """Displayed status: an unqualified row (status ``N/A``) reads NOT EVALUATED (PRO-122)."""
+    return "NOT EVALUATED" if status == "N/A" else status
 
 
 def generate_riser_report(

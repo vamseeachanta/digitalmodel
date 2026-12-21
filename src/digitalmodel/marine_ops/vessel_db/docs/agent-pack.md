@@ -11,6 +11,8 @@
 | Quality role | EC engineering Python calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The package loads curated JSON records, normalises dimension aliases, builds installation crane curves, estimates gyradii, and converts particulars into mass properties for diffraction preparation. [src/digitalmodel/marine_ops/vessel_db/__init__.py:L1-L6] [src/digitalmodel/marine_ops/vessel_db/loader.py:L27-L45] [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L69-L123]
@@ -195,7 +197,7 @@ sweep: 101 found
 | [src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L175-L176] | Absent library returns an empty dataset mapping | C19; issue pending (3) |
 | [src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L180-L182] | Failed and single-frequency workbooks are omitted; equal dataset keys overwrite | no detection check exists; issue pending (3) |
 | [src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L187-L191] | Unset library summary reports zero; configured but all-rejected library also counts zero | no detection check exists; issue pending (3) |
-| [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L44-L56] | Fixed local discovery fallback remains environment-dependent | no detection check exists for fallback removal; #1002; issue pending (5) |
+| [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L44-L56] | Local discovery fallback remains environment-dependent: the fixed absolute-path candidate was removed on main, leaving a home-directory `workspace-hub/worldenergydata` candidate and a sibling-of-repo candidate [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L45-L55] (main 205ab782a) | no detection check exists for fallback removal; #1002; issue pending (5) |
 | [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L95-L102] | Missing record collection resolution warns then returns None | C04; #1297; issue pending (5) |
 | [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L111-L132] | Missing source metadata is blanket-cited; empty CSV cells are omitted | no detection check exists; issue pending (5) |
 | [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L137-L140] | Absent construction dataset returns empty list | C18; issue pending (5) |
@@ -239,7 +241,7 @@ sweep: 101 found
 
 All exception handlers, skip-record branches and empty error/sentinel returns are included above; no year-epoch fallback or empty-result cache writer was found in the package inspection. The zero-valued dataclass counts and accumulators initialise bookkeeping rather than replacing failed engineering quantities. [src/digitalmodel/marine_ops/vessel_db/audit.py:L51-L58] [src/digitalmodel/marine_ops/vessel_db/confidence.py:L103-L125] [src/digitalmodel/marine_ops/vessel_db/confidence.py:L157-L181]
 Issue #1297 describes absent record collection discovery; the current resolver includes both layouts and warning tests C04, while exception swallowing remains separate. [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L35-L102] [tests/marine_ops/vessel_db/test_wed_adapter.py:L62-L110]
-Issue #1002 concerns a fixed local discovery fallback; the source still has that fallback with an explicit allowlist comment, so this pack does not claim the underlying portability concern is removed; no detection check exists for removal of the fixed fallback (issue pending (5)). [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L44-L56]
+Issue #1002 concerns a fixed local discovery fallback; at the pin the source had a fixed absolute-path fallback with an explicit allowlist comment; on main that entry is gone, but home-directory and repo-sibling candidates remain [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L45-L55] (main 205ab782a), so this pack does not claim the underlying portability concern is removed; no detection check exists for removal of the fixed fallback (issue pending (5)). [src/digitalmodel/marine_ops/vessel_db/wed_adapter.py:L44-L56]
 The map attaches #2107 as not checked to these package rows; this parser handles workbook rows, not fixed-byte LIS windows, so no package occurrence of that exact truncation mechanism was identified. [src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L52-L72] [src/digitalmodel/marine_ops/vessel_db/hulls_adapter.py:L92-L152] [docs/registry/implementation-map.yaml:L12478-L12515]
 
 ## 7. Lessons log
@@ -265,7 +267,7 @@ Review roles: EC engineering Python calculations quality manager; deputy: EC dep
 | OrcaWave / AQWA mention 1 | Re-export comment names the intended diffraction consumer, not a version-qualified interface | [src/digitalmodel/marine_ops/vessel_db/__init__.py:L98-L101] |
 | OrcaWave / AQWA mention 2 | Mass-property module docstring describes intended consumers | [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L2-L10] |
 | OrcaWave mention 3 | `orcawave_body_block` docstring and emitted dictionary | [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L37-L55] |
-| Downstream diffraction builder | Full native OrcaWave deck and mesh assembly; separate package | [src/digitalmodel/hydrodynamics/diffraction/vessel_deck_builder.py:L324-L374] |
+| Downstream diffraction builder | Full native OrcaWave deck and mesh assembly; separate package; for a placeholder mesh it now writes no native deck, returns the intended path, notes `native deck not generated` and records a `NOT_EVALUATED` preflight entry [src/digitalmodel/hydrodynamics/diffraction/vessel_deck_builder.py:L365-L398] (main 205ab782a) | [src/digitalmodel/hydrodynamics/diffraction/vessel_deck_builder.py:L324-L374] |
 
 These are all case-sensitive OrcaWave/AQWA source mentions in the package; no solver version is pinned in those mentions. [src/digitalmodel/marine_ops/vessel_db/__init__.py:L98-L101] [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L2-L10] [src/digitalmodel/marine_ops/vessel_db/mass_properties.py:L37-L55]
 

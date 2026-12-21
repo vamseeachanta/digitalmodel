@@ -35,8 +35,8 @@ def validate_excel_reference_case():
     196,200 N, 809,000 N) are superseded there: 196,200 N is w times the rise,
     not V_anchor + wL. Tolerance: 1% per tension component.
 
-    Elongation is printed but not compared: the solver reports H*L/EA
-    (0.0105 m) where the fixture gives 0.0135918 m (issue 4278 item 1).
+    Elongation is printed but not compared here; the solver integrates T/EA
+    and reports 0.0135918 m, the fixture value (issue 4278 items 1 and 52).
 
     Returns True when all three tensions are within 1% of the targets.
     """
@@ -126,10 +126,11 @@ def demonstrate_usage():
     print("CATENARY SOLVER USAGE DEMONSTRATION")
     print("=" * 70)
 
-    # Example: Moderate mooring line
+    # Example: moderate mooring line with the anchor on the seabed. The span
+    # exceeds length - rise (1080 m), the reach of a slack line (#4278 item 3).
     params = CatenaryInput(
         length=1200,
-        horizontal_span=1000,
+        horizontal_span=1100,
         vertical_span=120,
         weight_per_length=2000,
         ea_stiffness=80e9,
