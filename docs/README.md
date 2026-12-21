@@ -83,3 +83,5 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 | [Vertical riser module report](reports/modules/vertical_riser/index.html) | `subsea/vertical_riser` joint-property methods: synthetic riser, buoyancy and auxiliary-line joints worked by hand, auxiliary-line bore area fix (F1), unknown Weight Method refused (F2), open findings F3 to F8 and `NOT_EVALUATED` stack-up and solver-builder limits |
 
 [Combined environmental loads](domains/environmental-loads/combined-loads.md) composes the `wave_loads`, `current_loads` and `wind` engines; tests live in `tests/wave_loads/test_combined.py`.
+
+[Dynamic unit check](domains/environmental-loads/dynamic-check.md) applies seeded wind and wave-current forces through the existing seismic SDOF solver, with period and damping lookups; tests live in `tests/wave_loads/test_dynamic.py`.
