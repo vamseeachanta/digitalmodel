@@ -23,8 +23,8 @@ documents:
     access: "public: rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C205.pdf. The current edition (2025-04, amended 2026-03) sits behind a DNV sign-in and was not checked"
   iso-19901-1:
     title: ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations
-    edition: "edition in use to be recorded when transcribed"
-    access: purchase
+    edition: "2005"
+    access: "Held copy; desk confirmation supplied 19 December 2026"
   api-rp-2met:
     title: API RP 2MET Derivation of Metocean Design and Operating Conditions
     edition: "edition in use to be recorded when transcribed"
@@ -58,6 +58,26 @@ documents:
     edition: "Revision 1, 12 January 2012"
     access: "public: www.bsee.gov/sites/bsee.gov/files/research-reports/677aa.pdf"
 
+  ocimf-meg4:
+    title: OCIMF Mooring Equipment Guidelines
+    edition: "4 (2018)"
+  pianc-153b:
+    title: PIANC WG 153B
+    edition: "2022"
+  bs-6349-1:
+    title: BS 6349-1
+    edition: "2000"
+  api-2sk:
+    title: API RP 2SK
+    edition: "2005"
+  ufc-2016:
+    title: UFC 4-159-03
+    edition: "2016 change"
+  orcina-spectra:
+    title: OrcaFlex documentation, Wind spectra
+    edition: "web documentation accessed 2026-12-21"
+    access: "https://www.orcina.com/webhelp/OrcaFlex/Content/html/Windspectra.htm"
+
 values:
   # ----- Averaging-period conversion: Froya-type offshore model -----------------
   # Functional form implemented in averaging.FroyaTypeModel; the coefficient
@@ -86,10 +106,12 @@ values:
     value: {z_ref: 10.0, t_ref: 3600.0, a: 0.41, c0: 0.0573, c1: 0.148, c2: 0.5, i0: 0.06, i1: 0.043, i2: 0.22}
   froya.iso.coefficients:
     document: iso-19901-1
-    locator: "Wind clause, offshore wind profile and gust factor (clause number to be read)"
+    locator: "A.3 and A.4, p38; 7.2 p18 and A.7.2 p37"
+    locator_status: confirmed
     unit: "-"
-    meaning: "mapping z_ref, t_ref, a, c0, c1, c2, i0, i1, i2 of averaging.FroyaTypeModel"
-    value: null
+    meaning: "10 m averaging conversion only; height coefficients deliberately disabled"
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19. Height profile not transcribed; use only at 10 m."
+    value: {z_ref: 10.0, t_ref: 3600.0, a: 0.41, c0: 0.0, c1: 0.0, c2: 0.0, i0: 0.06, i1: 0.043, i2: 0.0, restricted_height: 10.0}
   froya.api.coefficients:
     document: api-rp-2met
     locator: "Wind section, wind profile and gust factor (clause number to be read)"
@@ -475,3 +497,83 @@ values:
     meaning: "averaging period for global wind with waves: NORSOK 1 min; API and ISO 1 h static or 1 min dynamic"
     note: "The report states that wind profiles and gusts are the same in the three codes and that the wind force calculation is equivalent. ISO 19901-1, ISO 19902 and NORSOK N-003 themselves were not read."
     value: {norsok: 60.0, api_iso_static: 3600.0, api_iso_dynamic: 60.0}
+
+  mooring.meg4.period:
+    document: ocimf-meg4
+    locator: "3.2.2 p49-50; 9.3.4.1 p208"
+    locator_status: confirmed
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    unit: "s"
+    meaning: "Steady wind at 10 m; no intrinsic conversion"
+    value: 30.0
+
+  mooring.meg4.density:
+    document: ocimf-meg4
+    locator: "Appendix A p234"
+    locator_status: confirmed
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    unit: "kg/m3"
+    meaning: "Native density; comparison uses 1.225"
+    value: 1.28
+
+  mooring.pianc.period:
+    document: pianc-153b
+    locator: "7.3 p7-152"
+    locator_status: confirmed
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    unit: "s"
+    meaning: "Range of averaging periods"
+    value: [30.0, 60.0]
+
+  mooring.bs.factor:
+    document: bs-6349-1
+    locator: "34 p100"
+    locator_status: confirmed
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    unit: "-"
+    meaning: "One-minute speed divided by 3 s gust speed"
+    value: 0.85
+
+  mooring.api2sk.period:
+    document: api-2sk
+    locator: "3.3 p15; Appendix B B.2.1 p59"
+    locator_status: confirmed
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    unit: "s"
+    meaning: "Method 1 steady; Method 2 mean plus spectrum"
+    value: {steady: 60.0, spectrum_mean: 3600.0}
+
+  mooring.iso.period:
+    document: iso-19901-1
+    locator: "7.2 p18; A.7.2 p37"
+    locator_status: confirmed
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    unit: "s"
+    meaning: "Local and global actions"
+    value: {local: 3.0, global_minute: 60.0, global_hour: 3600.0}
+
+  mooring.dnv.period:
+    document: dnv-rp-c205
+    locator: "2.1.1 p14; 5.2.1 p47"
+    locator_status: confirmed
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    unit: "s"
+    meaning: "Sustained global wind; distinct from existing member assumption"
+    value: 60.0
+
+  mooring.ufc.ratios:
+    document: ufc-2016
+    locator: "Figure 3-5"
+    locator_status: confirmed
+    note: "Confirmed on supplied desk reading of held copy, 2026-12-19."
+    unit: "-"
+    meaning: "2016 reading; equivalence to registered 2020 edition not established"
+    value: {hour_over_30_non_hurricane: 0.753, hour_over_30_hurricane: 0.706, three_over_30_non_hurricane: 1.145, three_over_30_hurricane: 1.175}
+
+  spectrum.npd.constants:
+    document: orcina-spectra
+    locator: "NPD spectrum, first 2 displayed equations (unnumbered)"
+    locator_status: confirmed
+    unit: "SI"
+    note: "Checked public documentation 2026-12-21; NPD formulation, not the distinct API RP 2A (1993) spectrum."
+    value: {amplitude: 320.0, frequency: 172.0, n: 0.468, speed_scale: 10.0, speed_exponent: -0.75}
