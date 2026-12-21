@@ -161,6 +161,12 @@ modules:
     owner_wiki: docs/domains/fatigue/
     key_tests: [tests/fatigue/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#fatigue
+  - module: fea
+    entry_point: src/digitalmodel/fea/
+    maturity: development
+    owner_wiki: docs/domains/fea/straight-scl.md
+    key_tests: [tests/solvers/fea/, tests/structural/mesh_machine/, tests/solvers/calculix/test_strip_native.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#fea
   - module: field_development
     entry_point: src/digitalmodel/field_development/
     submodules:
@@ -203,6 +209,7 @@ modules:
     entry_point: src/digitalmodel/wave_loads/
     maturity: development
     owner_wiki: docs/domains/wave/README.md
+    report_navigation: [docs/domains/environmental-loads/combined-loads.md, docs/domains/environmental-loads/dynamic-check.md]
     key_tests: [tests/wave_loads/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#wave_loads
   - module: hydrodynamics
@@ -759,6 +766,12 @@ modules:
     owner_wiki: docs/domains/README.md
     key_tests: [tests/code_checks/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#code_checks
+  - module: code_sensitivity
+    entry_point: src/digitalmodel/code_sensitivity/
+    maturity: beta
+    owner_wiki: examples/workflows/code-sensitivity/README.md
+    key_tests: [tests/code_sensitivity/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#code_sensitivity
   - module: compare_tool
     entry_point: src/digitalmodel/compare_tool/
     maturity: development

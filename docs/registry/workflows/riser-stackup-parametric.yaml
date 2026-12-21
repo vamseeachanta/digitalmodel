@@ -1,0 +1,10 @@
+order: 46
+id: riser-stackup-parametric
+basename: parametric_run
+title: Legacy-derived drilling riser stack-up parametric sweep
+input: examples/workflows/riser-stackup-parametric/input.yml
+outputs:
+  - examples/workflows/riser-stackup-parametric/results/cases.csv
+  - examples/workflows/riser-stackup-parametric/results/case_0.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[riser-stackup-parametric]
+runtime: offline

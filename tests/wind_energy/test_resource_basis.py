@@ -102,6 +102,7 @@ def pair():
     return run(cfg), run(cfg, resource_basis=BASIS)
 
 
+@pytest.mark.slow
 def test_default_output_is_unchanged(pair):
     ref, _ = pair
     assert "resource_basis" not in ref
@@ -109,6 +110,7 @@ def test_default_output_is_unchanged(pair):
                                                        default=float)
 
 
+@pytest.mark.slow
 def test_multiyear_basis_matches_stored_result(pair):
     _, multi = pair
     gold = json.loads(STORED.read_text())
@@ -121,8 +123,21 @@ def test_multiyear_basis_matches_stored_result(pair):
         assert a == pytest.approx(b, rel=1e-6), path
 
 
+@pytest.mark.slow
 def test_multiyear_values(pair):
     ref, multi = pair
+    _check_multiyear_values(multi)
+    # only the wind of the energy calculation changes
+    assert multi["cost"] == ref["cost"]
+    assert multi["foundation"] == ref["foundation"]
+    assert multi["installation"] == ref["installation"]
+
+
+def test_stored_multiyear_values():
+    _check_multiyear_values(json.loads(STORED.read_text(encoding="utf-8")))
+
+
+def _check_multiyear_values(multi):
     rb = multi["resource_basis"]
     assert rb["years_used"] == len(YEARS) == 18
     assert [y["year"] for y in rb["years"]] == YEARS
@@ -134,7 +149,3 @@ def test_multiyear_values(pair):
     assert rb["lcoe_fcr_spread_usd_per_mwh"]["std"] == pytest.approx(8.6, abs=0.05)
     assert (rb["lcoe_fcr_spread_usd_per_mwh"]["min"], rb["lcoe_fcr_spread_usd_per_mwh"]["max"]) == pytest.approx(
         (93.2, 118.4), abs=0.05)
-    # only the wind of the energy calculation changes
-    assert multi["cost"] == ref["cost"]
-    assert multi["foundation"] == ref["foundation"]
-    assert multi["installation"] == ref["installation"]

@@ -69,6 +69,60 @@ python3.12 examples/demos/gtm/media/generate_demo_04_workflow_gif.py
 python3.12 examples/demos/gtm/media/generate_demo_05_workflow_gif.py
 ```
 
+## Weather-limited installation sequence
+
+The [synthetic lift chart](installation_sequence.png) gives **8 h at 10 m radius**.
+The 64 t dynamic load exceeds the 60 t rating at 20 m, so the lift cannot
+proceed there, even in calm water.
+
+![Installation work, standby, wave limits and crane ratings](installation_sequence.png)
+
+The [wave fixture](../../../../tests/marine_ops/installation/conftest.py)
+and [crane test](../../../../tests/marine_ops/installation/test_operability.py)
+in #5541 supply the illustrative inputs.
+
+| Significant wave height Hs (m) | Count at peak period 6 s | Count at peak period 8 s |
+|---|---:|---:|
+| 1.0 | 2 | 0 |
+| 1.5 | 1 | 0 |
+| 2.0 | 0 | 1 |
+
+The Hs limit is 1 m at 6 s and 2 m at 8 s. Both observations at 1 m and
+the one at 2 m count. The 1.5 m observation exceeds its limit by 0.5 m.
+Weighted weather availability is (2 + 1) / 4 = 75%. Green covers the wave
+screen alone. At the limit the separate lift decision is marginal.
+
+The crane rating falls linearly from 100 t at 10 m to 60 t at 20 m.
+The dynamic demand is 40 t × 1.6 = 64 t. The margin falls from +36 t to
+zero at 19 m and then to −4 t at 20 m. An overload reduces usable
+availability to 0% and leaves no finite completion estimate.
+
+| Phase | Assumed work (h) | Standby (h) | Elapsed (h) |
+|---|---:|---:|---:|
+| Approach | 1.5 | 0.5 | 2 |
+| Crane deployment | 0.75 | 0.25 | 1 |
+| Lowering | 3 | 1 | 4 |
+| Touchdown | 0.75 | 0.25 | 1 |
+| Total | 6 | 2 | 8 |
+
+The [proportional estimate](../../../marine_ops/wow1_weather_downtime/README.md)
+divides each phase's work by 0.75 and subtracts the work to find standby.
+It assumes the same limits and divisible work throughout. The scatter table
+has no time order. An uninterrupted window, actual durations, site conditions
+and vessel limits are **not established**.
+
+Run from the repository root. The first command rebuilds the chart with
+Matplotlib. The second also writes local GIF and MP4 previews with FFmpeg.
+One second represents one estimated hour. Each preview shows the same
+three qualifying observations out of four.
+
+```bash
+python3.12 -m examples.demos.gtm.media.installation_sequence
+python3.12 -m examples.demos.gtm.media.installation_sequence --previews reports/installation_sequence
+ffplay reports/installation_sequence/installation_sequence.mp4
+ffplay reports/installation_sequence/installation_sequence.gif
+```
+
 ## Related
 
 - Issue [#1809](https://github.com/vamseeachanta/digitalmodel/issues/1809) -- GTM GIF screencasts

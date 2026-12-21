@@ -1,0 +1,1 @@
+- The installation chart shows 6 h of work and 2 h of estimated standby at 75% weather availability. A crane overload blocks the sequence.

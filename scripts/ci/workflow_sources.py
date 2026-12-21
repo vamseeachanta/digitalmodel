@@ -6,7 +6,7 @@ The fast gate (``scripts/ci/fast_gate.py``) reads the committed record,
 runs that workflow's reference test, and a changed file in the record of an atlas
 runs that atlas's status check. Nothing in the record is written by hand.
 
-``generate`` runs, for every row of ``docs/registry/workflows.yaml``, the
+``generate`` runs, for every row in ``docs/registry/workflows/``, the
 reference test ``tests/workflows/test_durable_workflows.py::test_workflow_registry[<id>]``
 and, for every row with a ``parametric:`` block, the status check
 ``tests/parametric/test_atlas_status.py::test_atlas_matches_its_sources[<id>]``.
@@ -41,10 +41,11 @@ import subprocess
 import sys
 import tempfile
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[2]
-REGISTRY = ROOT / "docs" / "registry" / "workflows.yaml"
+sys.path.insert(0, str(ROOT / "src"))
+
+from digitalmodel.workflow_registry import load_registry, registry_path  # noqa: E402
+
 RECORD = ROOT / "scripts" / "ci" / "workflow_sources.json"
 WORKFLOW_TEST = "tests/workflows/test_durable_workflows.py::test_workflow_registry"
 ATLAS_TEST = "tests/parametric/test_atlas_status.py::test_atlas_matches_its_sources"
@@ -52,7 +53,7 @@ SOURCE_ROOT = "src/digitalmodel/"
 
 
 def registry_rows(root: Path = ROOT) -> list[dict]:
-    return yaml.safe_load((root / "docs/registry/workflows.yaml").read_text(encoding="utf-8"))["workflows"]
+    return load_registry(registry_path(root))["workflows"]
 
 
 def param_ids(ids: list[str]) -> list[str]:

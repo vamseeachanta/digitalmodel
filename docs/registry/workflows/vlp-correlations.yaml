@@ -1,0 +1,10 @@
+order: 105
+id: vlp-correlations
+basename: vlp_correlations
+title: Simplified homogeneous VLP curve for a vertical oil well
+input: examples/workflows/vlp-correlations/input.yml
+outputs:
+  - examples/workflows/vlp-correlations/results/input.yml
+  - examples/workflows/vlp-correlations/results/vlp_correlations/vlp_correlations_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[vlp-correlations]
+runtime: offline

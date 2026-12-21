@@ -1,4 +1,4 @@
-"""A main-push domain run compares from the last main run that finished (PRO-154)."""
+"""A scoped push compares from the last run that finished (PRO-154)."""
 
 from pathlib import Path
 import sys
@@ -40,10 +40,10 @@ def test_the_domain_workflow_uses_the_base_on_push():
     workflow = yaml.safe_load((ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text())
     steps = workflow["jobs"]["detect-domains"]["steps"]
     names = [step["name"] for step in steps]
-    covered = steps[names.index("Find the last finished main run")]
+    covered = steps[names.index("Find the last finished develop run")]
     detect = steps[names.index("Detect matrix")]
-    assert names.index("Find the last finished main run") < names.index("Detect matrix")
-    assert covered["if"] == "github.event_name == 'push'"
+    assert names.index("Find the last finished develop run") < names.index("Detect matrix")
+    assert covered["if"] == "github.event_name == 'push' && github.ref_name == 'develop'"
     assert "scripts/ci/push_coverage_base.py" in covered["run"]
     assert detect["env"]["PUSH_BEFORE_SHA"] == "${{ steps.covered.outputs.base || github.event.before }}"
     assert workflow["permissions"]["actions"] == "read"

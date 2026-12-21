@@ -36,6 +36,7 @@ import sys
 import time
 import warnings
 from collections import defaultdict
+from html import escape
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -1309,6 +1310,121 @@ def build_summary_table(
 # Build HTML report
 # ---------------------------------------------------------------------------
 
+def _flat_propagation_sweep(cases: List[Dict]) -> bool:
+    """Compare pressures within one pipe size and design code."""
+    utilisation = cases[0]["max_utilisation"]
+    return (
+        isinstance(utilisation, (int, float))
+        and math.isfinite(utilisation)
+        and len({r["internal_pressure_mpa"] for r in cases}) > 1
+        and all(
+            r["governing_check"] in ("propagation_buckling", "propagation")
+            and r["max_utilisation"] == utilisation
+            for r in cases
+        )
+    )
+
+
+def _pressure_sweep_notes(results: List[Dict], depth: str, design_pressure: str) -> str:
+    """Explain Chart 3 only where the sweep supports a conclusion for that size."""
+    def join_labels(labels: List[str]) -> str:
+        if len(labels) == 1:
+            return labels[0]
+        return ", ".join(labels[:-1]) + " and " + labels[-1]
+
+    by_size = defaultdict(list)
+    for row in results:
+        by_size[row["pipe_size"]].append(row)
+
+    flat_sizes = []
+    undersized = []
+    individual_failures = []
+    for size, cases in by_size.items():
+        label = escape(size, quote=False)
+        by_code = defaultdict(list)
+        for row in cases:
+            by_code[row["code"]].append(row)
+        if all(_flat_propagation_sweep(group) for group in by_code.values()):
+            flat_sizes.append(label)
+
+        # A missing analysis has is_safe=None and cannot establish a failure.
+        if all(row["is_safe"] is False for row in cases):
+            undersized.append(label)
+        else:
+            for code, group in by_code.items():
+                failed = [
+                    escape(str(r["internal_pressure_mpa"])) for r in group if r["is_safe"] is False
+                ]
+                if failed:
+                    individual_failures.append(
+                        f"{label} under {escape(code)} at {join_labels(failed)} MPa"
+                    )
+
+    notes = []
+    if undersized:
+        notes.append(
+            f"At {depth} m, the selected wall is undersized in every case "
+            f"for {join_labels(undersized)} pipe."
+        )
+    if individual_failures:
+        notes.append(f"The selected wall fails for {join_labels(individual_failures)}.")
+    if notes:
+        notes[-1] += (
+            ' See <a href="#chart-min_wt_vs_pipe_size">Chart 2</a> for the minimum '
+            f"wall thickness at {design_pressure} MPa internal pressure."
+        )
+    if flat_sizes:
+        notes.append(
+            f"Propagation buckling governs at every tested pressure for {join_labels(flat_sizes)} pipe. "
+            "For each size and code, utilisation stays constant because external pressure "
+            "and the diameter-to-wall-thickness ratio (D/t) stay fixed."
+        )
+    return "".join(f"<p>{note}</p>" for note in notes)
+
+
+def _add_screening_sheet(report, results, smys, smts, corrosion, safety_class):
+    """Compare codes at the same wall, depth and pressure as the peak case."""
+    from digitalmodel.common.calculation_sheet import Decision, UNKNOWN, numeric
+
+    evaluated = [r for r in results if numeric(r["max_utilisation"])]
+    if not evaluated:
+        report.add_calculation_sheet(Decision(), [], "No evaluated wall checks.")
+        return
+    failures = [r for r in evaluated if r["is_safe"] is False]
+    peak = max(failures or evaluated, key=lambda r: r["max_utilisation"])
+    verdict = UNKNOWN
+    if failures:
+        verdict = "FAIL"
+    elif len(evaluated) == len(results) and all(r["is_safe"] is True for r in results):
+        verdict = "PASS"
+
+    keys = ("od_m", "wt_m", "grade", "internal_pressure_mpa", "external_pressure_mpa",
+            "water_depth_m")
+    ratios = {r["code"]: r["max_utilisation"] for r in results
+              if all(r[key] == peak[key] for key in keys)}
+    check = (peak["governing_check"] or UNKNOWN).replace("_", " ")
+    decision = Decision(verdict, peak["max_utilisation"], f'{peak["code"]} · {check}', ratios)
+    inputs = [
+        {"name": name, "value": value, "unit": unit, "source": source}
+        for name, value, unit, source in (
+            ("Outside diameter", peak["od_mm"], "mm", "Pipe size table"),
+            ("Wall thickness", peak["wt_mm"], "mm", "Selected catalogue wall"),
+            ("Steel grade", peak["grade"], "-", "Sweep settings"),
+            ("Water depth", peak["water_depth_m"], "m", "Sweep settings"),
+            ("Internal pressure", peak["internal_pressure_mpa"], "MPa", "Pressure sweep"),
+            ("External pressure", peak["external_pressure_mpa"], "MPa", "Hydrostatic head"),
+            ("SMYS", smys, "MPa", "Sweep settings"),
+            ("SMTS", smts, "MPa", "Sweep settings"),
+            ("Corrosion allowance", corrosion, "mm", "Sweep settings"),
+            ("Safety class", safety_class, "-", "Sweep settings"),
+        )
+    ]
+    report.add_calculation_sheet(
+        decision, inputs, "Internal screening · Highest reported utilisation for the selected "
+        f"catalogue walls ({len(evaluated)} of {len(results)} cases evaluated).",
+    )
+
+
 def build_report(
     fig1: go.Figure,
     fig2: go.Figure,
@@ -1382,6 +1498,11 @@ def build_report(
         ],
     )
 
+    _add_screening_sheet(
+        report, all_results, rpt_smys_mpa, rpt_smts_mpa, rpt_corrosion_mm,
+        config.safety_class_label if config is not None else "MEDIUM",
+    )
+
     # Methodology section
     methodology_html = """
     <p>This analysis compares minimum wall thickness requirements across three widely-used
@@ -1444,7 +1565,11 @@ def build_report(
         "utilisation_heatmap",
         fig3,
         title="Chart 3: Utilisation Heatmap — Pipe Size × Internal Pressure",
-        subtitle="Each cell uses the minimum standard WT from the pipe catalog. Green = safe, Red = overstressed.",
+        subtitle=(
+            "Each column uses a fixed catalogue wall thickness. Hover over a cell "
+            "to see the thickness and governing check."
+            + _pressure_sweep_notes(all_results, water_depth_str, design_pressure_str)
+        ),
     )
 
     report.add_chart(

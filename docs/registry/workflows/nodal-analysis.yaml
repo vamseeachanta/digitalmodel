@@ -1,0 +1,10 @@
+order: 104
+id: nodal-analysis
+basename: nodal_analysis
+title: Well operating point from Vogel IPR / simplified homogeneous VLP intersection
+input: examples/workflows/nodal-analysis/input.yml
+outputs:
+  - examples/workflows/nodal-analysis/results/input.yml
+  - examples/workflows/nodal-analysis/results/nodal_analysis/nodal_analysis_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[nodal-analysis]
+runtime: offline

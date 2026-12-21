@@ -161,3 +161,75 @@ def test_overlapping_ring_cross_pontoons_are_refused():
     with pytest.raises(ValueError, match="cross pontoons would overlap"):
         _example(column_spacing_long_m=20.0, pontoon_width_m=30.0, column_width_m=12.0,
                  column_length_m=12.0)
+
+
+def _trimmed_by_hand(lcg, kg):
+    """Ring semi of the example, no tanks, weight equal to the level displacement, G moved
+    ``lcg`` forward. Pontoons stay submerged; each 12 x 12 m column is a vertical prism cut
+    by the plane z = d + t x, so its volume and moments are closed-form:
+    V = A h, int x dV = A x h + t I, int z dV = [A (d + t x)^2 + t^2 I - A hp^2] / 2,
+    with h = d + t x - hp and I = 12 * 12**3 / 12. Equilibrium: V equals the level volume
+    and B - G is parallel to the plane normal (-t, 0, 1)."""
+    a, i_own, hp, xs = 144.0, 12 * 12**3 / 12, 8.0, (-30.0, 30.0)
+    v_pontoon, z_pontoon = 2 * 72 * 12 * 8 + 2 * 12 * 48 * 8, 4.0
+    target = v_pontoon + 4 * a * (20.0 - hp)
+
+    def state(d, t):
+        v, mx, mz = v_pontoon, 0.0, v_pontoon * z_pontoon
+        for x in xs:  # two columns at each x
+            h = d + t * x - hp
+            v += 2 * a * h
+            mx += 2 * (a * x * h + t * i_own)
+            mz += 2 * 0.5 * (a * (d + t * x) ** 2 + t * t * i_own - a * hp * hp)
+        bx, bz = mx / v, mz / v
+        return v, bx, bz, (v - target, (bx - lcg) + t * (bz - kg))
+
+    d, t = 20.0, 0.0
+    for _ in range(50):  # Newton on (d, t) with central differences
+        f = state(d, t)[3]
+        e = 1e-7
+        j = [[(state(d + e, t)[3][r] - state(d - e, t)[3][r]) / (2 * e),
+              (state(d, t + e)[3][r] - state(d, t - e)[3][r]) / (2 * e)] for r in (0, 1)]
+        det = j[0][0] * j[1][1] - j[0][1] * j[1][0]
+        d -= (f[0] * j[1][1] - f[1] * j[0][1]) / det
+        t -= (j[0][0] * f[1] - j[1][0] * f[0]) / det
+    v, bx, bz, _ = state(d, t)
+    root = math.sqrt(1 + t * t)
+    s = (-t * (bx - lcg) + (bz - kg)) / root  # n . (B - G)
+    # Waterplane: each column section is stretched by sqrt(1 + t^2) along x.
+    i_t = root * 4 * (12 * 12**3 / 12 + a * 30.0**2)
+    i_l = root**3 * 4 * (12 * 12**3 / 12 + a * 30.0**2)
+    return {"v": v, "t": t, "s": s, "bz_minus_kg": bz - kg,
+            "gm_t": i_t / v + s, "gm_l": i_l / v + s, "i_t": i_t, "i_l": i_l}
+
+
+def test_trimmed_intact_gm_uses_the_solved_waterplane():
+    """Review note on website #455 (PRO-166): with G off the column centre the intact float
+    trims, and GM is I / V + n . (B - G) at that trim, not the level-trim KB - KG."""
+    lcg, kg = 1.5, 18.0
+    semi = _example(tanks=[], compartments=[], weight_t=RHO * 29_952.0, kg_m=kg, lcg_m=lcg)
+    r = semisub_stability(semi)
+    hand = _trimmed_by_hand(lcg, kg)
+    assert math.degrees(math.atan(hand["t"])) == pytest.approx(13.316, abs=1e-3)  # by the head
+    assert r.volume_m3 == pytest.approx(hand["v"], rel=1e-9)
+    assert r.free_surface_correction_m == 0.0
+    assert r.gm_trans_m == pytest.approx(hand["gm_t"], rel=1e-7)
+    assert r.gm_long_m == pytest.approx(hand["gm_l"], rel=1e-7)
+    # The old figure used the hull-frame KB - KG = s cos(trim): with B below G (s < 0)
+    # it lay above the solved value, on the unsafe side, by |s| (1 - cos trim).
+    old_gm_t = hand["i_t"] / hand["v"] + hand["bz_minus_kg"]
+    assert hand["s"] < 0.0
+    assert old_gm_t - r.gm_trans_m == pytest.approx(
+        -hand["s"] * (1 - 1 / math.sqrt(1 + hand["t"] ** 2)), rel=1e-6)
+    assert old_gm_t > r.gm_trans_m
+    assert any("trimmed 17.042 m by the head (13.32 deg)" in n for n in r.notes)
+
+
+def test_level_trim_gm_is_unchanged():
+    r = semisub_stability(_example(tanks=[], compartments=[], weight_t=RHO * 29_952.0,
+                                   kg_m=18.0, lcg_m=0.0))
+    v = 29_952.0
+    kb = (23_040 * 4.0 + 6_912 * 14.0) / v
+    i = 4 * (12 * 12**3 / 12 + 144 * 30**2)
+    assert r.gm_trans_m == pytest.approx(kb + i / v - 18.0, rel=1e-12)
+    assert r.gm_long_m == pytest.approx(kb + i / v - 18.0, rel=1e-12)

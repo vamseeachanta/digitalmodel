@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Offline, opt-in audit: registry workflow inputs that change nothing (#5415).
 
-For each offline row of docs/registry/workflows.yaml the example input is run
+For each offline row under docs/registry/workflows/ the example input is run
 through the in-process workflow runner. Then a misspelled key is added (at the
 top level and inside each top-level section), and each numeric or Boolean leaf
 is changed in turn. The result is everything the engine derives: the leaves
@@ -246,7 +246,9 @@ def main():
     parser.add_argument("--workflow", action="append", help="limit to these ids")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "src"))
-    registry = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text())
+    from digitalmodel.workflow_registry import load_registry
+
+    registry = load_registry()
     rows = [
         r for r in registry["workflows"]
         if r.get("runtime", "offline") == "offline" and "invocation" not in r

@@ -177,5 +177,9 @@ class TestAlternateParents:
         modular_dir.mkdir()
         if fixture == 'a01_master_file':
             (modular_dir / 'A01' / 'A01 Catenary riser').mkdir(parents=True)
-        monkeypatch.setattr(conftest, 'SPEC_FILE', tmp_path / 'absent.yml')
-        assert_fails_not_skips(request.getfixturevalue, fixture)
+        if fixture == 'spec_file':
+            # The positive case can already have cached this module-scoped fixture.
+            monkeypatch.setattr(conftest, 'SPEC_FILE', tmp_path / 'absent.yml')
+            assert_fails_not_skips(conftest.spec_file.__wrapped__)
+        else:
+            assert_fails_not_skips(request.getfixturevalue, fixture)

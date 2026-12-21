@@ -1,0 +1,1 @@
+- Add scalar drilling riser, array, tensioner, VIV, catenary fatigue and simplified pipeline screens from assetutilities #347, retaining their original units and decision boundaries.

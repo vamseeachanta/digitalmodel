@@ -4,34 +4,20 @@
 # job workspace, not --with-editable: that cached a full ~2 GB environment per
 # checkout in the runner's uv cache and filled runner disks. Wheels stay cached.
 #
-# This workflow is the touched-domain-gated lane for pushes: a push dispatches
-# only the shards its diff touches. That scoping is deliberate, but it
-# means a green result here says "the shards we ran passed", not "all shards
-# passed" (issue #1863). Two things keep that honest:
-#
-#   1. Every run reports its own scope -- how many shards ran, how many did not,
-#      and which -- in the "Detect touched test domains" and "Domain test
-#      aggregate" job summaries.
-#   2. `.github/workflows/full-matrix-sweep.yml` runs EVERY shard nightly and
-#      on manual dispatch, under its own distinct check names. A push to `main`
-#      runs the touched domains here. The nightly
-#      cron formerly lived here; it moved there so that a full-sweep failure is
-#      never posted under the same check names as the gated pull-request lane.
+# Main and manual runs cover every domain. Develop runs cover changes since
+# the last completed run. The job summaries report the scope of each run.
+# The nightly full sweep has its own check names in full-matrix-sweep.yml.
+# Pull requests use pr-fast.yml with the same required aggregate check.
 name: Quality Gates by Domain
 
-# Pull requests no longer run this workflow (owner decision, 17 Dec 2026: PR
-# checks in 2 to 3 minutes). They run .github/workflows/pr-fast.yml, which
-# tests only the files a change needs plus a smoke set, under the same required
-# check name "Domain test aggregate". This workflow still runs the touched
-# shards after each push to main, and every shard on manual dispatch.
 "on":
   push:
     branches: [main, develop]
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   actions: read
@@ -40,11 +26,17 @@ permissions:
 # Citation lookups read the knowledge pages committed in this checkout, never a runner-local wiki
 # (a runner LLM_WIKI_PATH or private config pointing at an incomplete wiki failed F106 and ASME VIII lookups on ace1).
 env:
+  UV_PYTHON: "3.12"
   LLM_WIKI_PATH: ${{ github.workspace }}
 
 jobs:
   detect-domains:
     name: Detect touched test domains
+    # Stagger full matrices during merge bursts. Queue the short setup job
+    # only, so the next push need not wait for every shard to finish.
+    concurrency:
+      group: domain-setup-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
+      queue: max
     # Draft pull requests wait: detection is skipped, so every job that needs it is
     # skipped too, and the gates start when the pull request is marked ready.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
@@ -61,8 +53,9 @@ jobs:
       scope-line: ${{ steps.scope.outputs.scope-line }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
@@ -136,21 +129,20 @@ jobs:
           printf 'tip=%s\n' "$tip" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           enable-cache: true
 
-      - name: Find the last finished main run
+      - name: Find the last finished develop run
         id: covered
-        # A newer push cancels this workflow's running push run, and each push run tests
-        # only the domains its commits touched. Compare from the last main run that
-        # finished, so the domains of a cancelled run are tested by the next one (PRO-154).
-        if: github.event_name == 'push'
+        # Each push runs independently. Include changes since the last finished
+        # run as a fallback for manual cancellations or interrupted runners.
+        if: github.event_name == 'push' && github.ref_name == 'develop'
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_BEFORE_SHA: ${{ github.event.before }}
@@ -181,9 +173,9 @@ jobs:
               --base "$PR_BASE_SHA" \
               --head "$PR_HEAD_SHA" \
               --domains-file tests/DOMAINS.md \
-              --output-format json-matrix)
-          elif [ "$EVENT_NAME" = "push" ]; then
-            # Route push like PR: touched-domain-only. github.event.before is the
+              --longest-first --output-format json-matrix)
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" = "develop" ]; then
+            # Scope develop to its changes. github.event.before is the
             # all-zero SHA on branch-create and may be pruned after a force-push;
             # --on-missing-base full makes the detector fail SAFE to the full sweep
             # rather than silently skipping every leg.
@@ -193,14 +185,13 @@ jobs:
               --head "$PUSH_AFTER_SHA" \
               --on-missing-base full \
               --domains-file tests/DOMAINS.md \
-              --output-format json-matrix)
+              --longest-first --output-format json-matrix)
           else
-            # workflow_dispatch runs the full sweep on demand. The nightly cron
-            # now lives in full-matrix-sweep.yml.
+            # A main push or manual run always covers the entire matrix.
             matrix=$(uv run --no-sources python scripts/ci/detect_touched_domains.py \
               --mode full \
               --domains-file tests/DOMAINS.md \
-              --output-format json-matrix)
+              --longest-first --output-format json-matrix)
           fi
 
           has_domains=$(uv run --no-sources python -c 'import json,sys; print("true" if json.loads(sys.argv[1])["include"] else "false")' "$matrix")
@@ -228,16 +219,15 @@ jobs:
   ci-harness-tests:
     name: CI harness and compliance tests
     needs: detect-domains
-    # Pushes and same-repository pull requests run on our own runners; hosted runners are
-    # capped at about 20 concurrent jobs for the account. Fork pull requests always use a
-    # GitHub-hosted runner. Setting the repository variable DM_PR_RUNNER to hosted sends
-    # same-repository pull requests back to GitHub-hosted runners.
     timeout-minutes: 30
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    runs-on: >-
+      ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
@@ -310,12 +300,12 @@ jobs:
           printf 'tip=%s\n' "$tip" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
           enable-cache: ${{ runner.environment != 'self-hosted' }}
@@ -354,16 +344,14 @@ jobs:
     name: tests-${{ matrix.domain }}
     needs: detect-domains
     if: needs.detect-domains.outputs.has-domains == 'true'
-    # Shards run on our own runners (forks: the shard's hosted runner). capabilities stays
-    # on its hosted runner: Playwright installs Chromium system packages with root. workflows
-    # stays hosted too: its tests exercise hosted execution (sealed memfd launches) and need a
-    # work root outside every Git checkout. marine-engineering stays hosted: capytaine 3.0.0
-    # has no Linux aarch64 wheel, and its source build needs a Fortran compiler the ARM64
-    # self-hosted runners lack (#4588).
-    # solver-smoke and specialized need libglu1-mesa (installed only with sudo when absent),
-    # which is present on the X64 runners, so they go to X64.
+    # Capabilities installs browser packages as root. Workflows tests require
+    # a hosted workspace. Marine needs an x64 wheel and the solver jobs need GLU.
+    runs-on: >-
+      ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+          && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)
+          && fromJSON(contains(fromJSON('["marine-engineering","solver-smoke","specialized"]'), matrix.domain)
+             && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     timeout-minutes: 45
-    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","marine-engineering","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect-domains.outputs.matrix) }}
@@ -385,8 +373,9 @@ jobs:
           esac
 
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           # Citation checks read source and map revisions recorded in packs;
           # subsea also verifies a manifest pinned to an older commit.
           fetch-depth: 0
@@ -466,12 +455,12 @@ jobs:
           printf 'tip=%s\n' "$tip" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
           enable-cache: ${{ runner.environment != 'self-hosted' }}
@@ -479,7 +468,7 @@ jobs:
 
       - name: Set up Node for source locator formatter
         if: matrix.domain == 'contracts'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
@@ -503,7 +492,7 @@ jobs:
         env:
           GATE_NAME: tests-${{ matrix.domain }}
         run: |
-          command=$(uv run --no-sources --with pyyaml==6.0.2 python - <<'PY'
+          command=$(uv run --no-project --with pyyaml==6.0.2 python - <<'PY'
           import os
           import yaml
 
@@ -556,12 +545,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # The capabilities shard installs Chromium above; its layout tests must not skip.
           BROWSER_LAYOUT_REQUIRED: ${{ matrix.domain == 'capabilities' && '1' || '' }}
+          # Merge bursts distort wall-clock benchmarks. The full sweep and manual runs keep both.
+          NIGHTLY_BENCHMARK: >-
+            ${{ github.event_name == 'push' && matrix.domain == 'infrastructure-other' && 'tests/infrastructure/performance/test_benchmarks.py::TestMathematicalOperationsBenchmarks::test_matrix_operations_benchmark'
+                || github.event_name == 'push' && matrix.domain == 'marine-engineering' && 'tests/marine_ops/marine_engineering/integration/test_marine_eng_performance.py::TestPerformanceBenchmarks::test_ocimf_database_performance'
+                || '' }}
         run: |
           set +e
           if [ "${{ matrix.domain }}" = "orcaflex" ]; then
-            uv run --no-sources --with pyyaml==6.0.2 python scripts/ci/run_shard.py --register "$RUNNER_TEMP/flaky-register.yml" --mode report --shard ${{ matrix.domain }} --junit reports/junit-${{ matrix.domain }}.xml --max-retry-ids 20 -- ${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
+            uv run --no-project --with pyyaml==6.0.2 python scripts/ci/run_shard.py --register "$RUNNER_TEMP/flaky-register.yml" --mode report --shard ${{ matrix.domain }} --junit reports/junit-${{ matrix.domain }}.xml --max-retry-ids 20 -- ${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
           else
-            ${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
+            ${{ steps.gate.outputs.command }} ${NIGHTLY_BENCHMARK:+"--deselect=$NIGHTLY_BENCHMARK"} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
           fi
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -587,7 +581,7 @@ jobs:
 
       - name: Upload domain artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: quality-gate-${{ matrix.domain }}
           path: |
@@ -645,8 +639,9 @@ jobs:
           fi
 
       - name: Checkout baseline tools
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
@@ -720,14 +715,18 @@ jobs:
 
       - name: Download domain results
         if: needs.detect-domains.outputs.has-domains == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: quality-gate-*
           path: baseline-results
 
+      - name: Set up Python for the domain result
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
       - name: Set up comparison runtime
         if: needs.detect-domains.outputs.has-domains == 'true'
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
 
       - name: Enforce required domain result
         if: always()
@@ -802,7 +801,7 @@ jobs:
 
       - name: Upload baseline comparison
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: baseline-comparison
           path: |

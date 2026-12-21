@@ -64,6 +64,26 @@ def test_chain_polyester_chain_profile_closes_and_tensions_rise_toward_the_fairl
     assert result.min_safety_factor == pytest.approx(8.0e6 / 1.5e6, rel=1e-9)
 
 
+def test_repeated_span_at_different_rises_preserves_touchdown_and_tension():
+    # Regression values from solve_line at d28bf0239 for this synthetic line.
+    segments = [
+        LineSegment("bottom", 300.0, 1400.0, 7.5e8, 8.0e6),
+        LineSegment("polyester", 1500.0, 50.0, 1.5e8, 9.0e6),
+        LineSegment("top", 100.0, 1400.0, 7.5e8, 8.0e6),
+    ]
+    grounded = solve_line(segments, 1300.0, 980.0, profile_points=0)
+    suspended = solve_line(segments, 1300.0, 1410.0)
+    repeat = solve_line(segments, 1300.0, 980.0, profile_points=31)
+
+    assert grounded.grounded_length == pytest.approx(636.1162685931056, rel=1e-9)
+    assert grounded.fairlead_tension == pytest.approx(198873.3852122711, rel=1e-9)
+    assert suspended.grounded_length == 0.0
+    assert suspended.anchor_vertical_force == pytest.approx(938458.8861136578, rel=1e-9)
+    assert repeat.fairlead_tension == grounded.fairlead_tension
+    assert grounded.profile_z.size == 0
+    assert repeat.profile_z[-1] == pytest.approx(980.0, rel=1e-9)
+
+
 def test_inputs_are_refused_by_name():
     with pytest.raises(ValueError, match="weight_per_length"):
         LineSegment("polyester", 100.0, -5.0, 1e8, 1e6)  # buoyant segment

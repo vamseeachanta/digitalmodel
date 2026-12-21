@@ -27,6 +27,8 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts/ci/detect_touched_domain
         ("tests/process_piping/test_pressure.py", {"asset-integrity"}),
         ("src/digitalmodel/infrastructure/utils/pipe_friction.py", {"asset-integrity", "field-development"}),
         ("docs/registry/module-routing.yaml", {"asset-integrity", "contracts", "workflows", "subsea"}),
+        ("docs/registry/workflows.yaml", {"asset-integrity", "capabilities", "contracts", "workflows", "subsea"}),
+        ("docs/registry/workflows/example.yaml", {"asset-integrity", "capabilities", "contracts", "workflows", "subsea"}),
         ("docs/maps/example.md", {"contracts"}),
         ("docs/api/hydro/short-horizon-motion-forecast.html", {"capabilities"}),
         ("src/digitalmodel/solvers/orcaflex/docs/agent-pack.md",
@@ -751,7 +753,7 @@ def test_quality_gate_workflows_parse() -> None:
         Path(".github/workflows/quality-gates.yml"),
         Path(".github/workflows/quality-gates-by-domain.yml"),
     ):
-        assert yaml.safe_load(workflow.read_text())
+        assert yaml.safe_load(workflow.read_text(encoding="utf-8"))
 
 
 BOGUS_SHA = "0123456789abcdef0123456789abcdef01234567"
@@ -893,11 +895,10 @@ def test_push_like_pr_scopes_single_domain(tmp_path: Path) -> None:
 
 
 def test_workflow_routes_push_to_touched_mode() -> None:
-    """Structural guard: the workflow routes push -> touched (--on-missing-base full),
-    and --mode full is reachable only from the schedule/dispatch (else) arm."""
+    """A develop push keeps its diff. Main and dispatch take the full branch."""
     workflow_text = Path(
         ".github/workflows/quality-gates-by-domain.yml"
-    ).read_text()
+    ).read_text(encoding="utf-8")
 
     # push routes to touched mode with the fail-safe flag
     assert 'EVENT_NAME" = "push"' in workflow_text
@@ -907,9 +908,8 @@ def test_workflow_routes_push_to_touched_mode() -> None:
     assert "github.event.before" in workflow_text
     assert "github.event.after" in workflow_text
 
-    # the --mode full arm must not be reached from the push branch: it lives in the
-    # final else (schedule + workflow_dispatch). Assert the push arm precedes full.
-    push_idx = workflow_text.index('EVENT_NAME" = "push"')
+    # Only develop pushes use the diff.
+    push_idx = workflow_text.index('EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" = "develop"')
     full_idx = workflow_text.index("--mode full")
     assert push_idx < full_idx, "push arm must precede the --mode full (else) arm"
 
@@ -974,14 +974,14 @@ def test_package_document_without_pyyaml_selects_full_matrix(tmp_path: Path) -> 
 def registry_reader_shards(root: Path, detector, pytestconfig) -> dict[str, set[str]]:
     """Resolve registry references that are covered by actual gate commands."""
     domains = detector.parse_domains(root / "tests/DOMAINS.md")
-    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text())["gates"]
+    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
     commands = [
         gate["command"]
         for gate in gates.values()
         if "pytest" in shlex.split(gate.get("command", ""))
     ]
     references = re.compile(
-        r"""docs/registry|module-routing|workflows\.yaml|['"]docs['"]\s*/\s*['"]registry['"]"""
+        r"""docs/registry|digitalmodel\.workflow_registry|module-routing|workflows\.yaml|['"]docs['"]\s*/\s*['"]registry['"]"""
     )
     readers = {}
     for path in (root / "tests").rglob("*.py"):
@@ -1020,6 +1020,7 @@ def test_registry_route_covers_gate_readers(pytestconfig) -> None:
     'ROOT / "docs/registry/extra.yaml"',
     'ROOT / "docs" / "registry" / "extra.yaml"',
     'ROOT / "workflows.yaml"',
+    "from digitalmodel.workflow_registry import load_registry",
     'ROOT / "module-routing.yaml"',
 ])
 def test_registry_reader_guard_detects_missing_shard(
@@ -1098,7 +1099,7 @@ def test_replay_pr_2481_changed_paths() -> None:
     """Replay the committed 15-path diff with and without record routing."""
     detector = load_detector_module()
     domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
-    paths = json.loads((Path(__file__).parent / "fixtures/pr_2481_changed_paths.json").read_text())
+    paths = json.loads((Path(__file__).parent / "fixtures/pr_2481_changed_paths.json").read_text(encoding="utf-8"))
     assert len(paths) == 15
     # The legacy-evidence manifest pins mooring_design_fowt.py and has no test reader, so every shard runs.
     assert {d.name for d in detector.touched_domains(
@@ -1280,7 +1281,7 @@ def test_real_manifest_pins_exist_and_select_contracts(monkeypatch: pytest.Monke
     for path in tracked:
         if Path(path).name.lower() in {"manifest.json", "basis.json"} or path.lower().endswith(".manifest.json"):
             pins = detector.extract_manifest_pins(
-                json.loads((root / path).read_text()), path, tracked,
+                json.loads((root / path).read_text(encoding="utf-8")), path, tracked,
             )
             working_pins.update(pins)
             if pins:
@@ -1550,7 +1551,7 @@ def test_bha_database_owned_and_executed_by_subsea(pytestconfig):
     assert "subsea" in {domain.name for domain in selected}
     subsea = next(domain for domain in domains if domain.name == "subsea")
     assert "tests/bha_database/" in subsea.roots
-    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text())["gates"]
+    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
     target = "tests/bha_database/"
     assert pytest_selects_target(
         pytestconfig, gates["tests-subsea"]["command"], target,
@@ -1740,7 +1741,7 @@ def test_workflow_pull_request_arm_diffs_from_the_merge_base() -> None:
     A push compares before and after on one line of history and keeps the default."""
     text = Path(".github/workflows/quality-gates-by-domain.yml").read_text(encoding="utf-8")
     start = text.index('if [ "$EVENT_NAME" = "pull_request" ]; then')
-    push = text.index('elif [ "$EVENT_NAME" = "push" ]; then')
+    push = text.index('elif [ "$EVENT_NAME" = "push" ]')
     end = text.index("has_domains=", push)
     assert "--diff-from merge-base" in text[start:push]
     assert "--diff-from" not in text[push:end]
@@ -1986,3 +1987,15 @@ def test_pyproject_added_at_head_selects_full_matrix(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines() == ORCAFLEX_FAMILY_FULL
+
+
+def test_matrix_orders_only_selected_domains_by_recorded_seconds(tmp_path):
+    detector = load_detector_module()
+    domains = [detector.Domain(name, (f"tests/{name}/",)) for name in ("new", "small", "large")]
+    owners = tmp_path / "OWNERS.toml"
+    owners.write_text('[shards.small]\ntests = ["a"]\n[shards.large]\ntests = ["b", "c"]\n'
+                      '[shards.untouched]\ntests = ["d"]\n')
+    timings = tmp_path / "times.json"
+    assert detector.longest_first(domains, owners, timings) == domains
+    timings.write_text(json.dumps({"a": 4, "b": 3, "c": 3, "d": 90}))
+    assert detector.longest_first(domains, owners, timings) == [domains[2], domains[1], domains[0]]

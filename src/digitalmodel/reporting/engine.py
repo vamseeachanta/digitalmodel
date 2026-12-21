@@ -27,6 +27,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from digitalmodel._output_paths import validate_output_paths
+from digitalmodel._report_signoff import sign_off
 from digitalmodel.reporting.calc_report import _DEFAULT_TEMPLATE, _template_parts
 from digitalmodel.reporting.figures import inline_plotlyjs, plotly_div
 from digitalmodel.reporting.display import NOT_EVALUATED, is_missing
@@ -224,6 +225,12 @@ def render_html(spec: ReportSpec, *, pdf_status: str = PDF_STATUS_PLACEHOLDER,
     if assessment_presentation:
         template_name = "assessment_report.html.j2"
     template = _environment().get_template(template_name)
+    inputs = _flatten_echo(spec.input_echo)
+    document = spec.document
+    signoff = sign_off(
+        document.model_dump(),
+        ((key, document.input_sources.get(key)) for key, _ in inputs),
+    )
     return template.render(
         brand=BRAND,
         doc=spec.document,
@@ -233,7 +240,8 @@ def render_html(spec: ReportSpec, *, pdf_status: str = PDF_STATUS_PLACEHOLDER,
         appendices=spec.appendices,
         letters=APPENDIX_LETTERS,
         provenance=spec.provenance,
-        input_echo=_flatten_echo(spec.input_echo),
+        input_echo=inputs,
+        signoff=signoff,
         figure_html=_figure_html(spec.figure_blocks()),
         plotlyjs=inline_plotlyjs() if spec.has_plotly() else "",
         house_css=house_css,

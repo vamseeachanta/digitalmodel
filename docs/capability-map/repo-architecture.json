@@ -906,7 +906,9 @@
         "tests/workflows/test_durable_workflows.py",
         "tests/workflows/test_synthetic_rope_numeric_validation.py",
         "docs/domains/asset-integrity/hull-wastage-validation-2026-12-14.md",
-        "examples/workflows/hull-wastage-screen/input.yml"
+        "examples/workflows/hull-wastage-screen/input.yml",
+        "docs/registry/workflows/",
+        "src/digitalmodel/workflow_registry.py"
       ],
       "calculations": [
         "src/digitalmodel/asset_integrity/__init__.py"

@@ -62,3 +62,21 @@ def test_a_mpa_value_passed_as_kpa_is_reported(tmp_path):
         "def caller(pressure_mpa):\n    return load(pressure_mpa)\n", encoding="utf-8")
     [found] = borders.scan(package)
     assert (found.argument_unit, found.parameter_unit, found.factor) == ("mpa", "kpa", 1000.0)
+
+
+def test_later_definitions_resolve_named_and_positional_arguments(tmp_path):
+    package = tmp_path / "src" / "pkg"
+    package.mkdir(parents=True)
+    (package / "a.py").write_text(
+        "def caller(obj, data, more):\n"
+        "    obj.load(0, obj.force_kn, *more, length_mm=data['length_m'])\n"
+        "    ambiguous(obj.force_kn)\n"
+        "def ambiguous(force_mn): pass\n", encoding="utf-8")
+    (package / "b.py").write_text(
+        "class Loader:\n"
+        "    def load(self, label, force_mn, /, *, length_mm): pass\n"
+        "def ambiguous(force_mn): pass\n", encoding="utf-8")
+    assert [(b.argument, b.parameter, b.factor) for b in borders.scan(package)] == [
+        ("force_kn", "force_mn", 0.001),
+        ("length_m", "length_mm", 1000.0),
+    ]

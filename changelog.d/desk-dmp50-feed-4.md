@@ -1,0 +1,1 @@
+- Pull requests run the tests that read each changed Python module and the folder audits. Main and nightly still run every domain.

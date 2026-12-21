@@ -1,0 +1,9 @@
+order: 120
+id: platform-screen
+basename: platform_screen
+title: Semisubmersible feasibility screen — mooring, stability, heave and riser travel in one pass, one table with the governing check
+input: examples/workflows/platform-screen/input.yml
+outputs:
+  - examples/workflows/platform-screen/results/platform_screen/platform_screen_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[platform-screen]
+runtime: offline

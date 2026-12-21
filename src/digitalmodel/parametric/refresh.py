@@ -27,10 +27,10 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any
 
-import yaml
+from digitalmodel.workflow_registry import load_registry, registry_path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
+REGISTRY = registry_path(REPO_ROOT)
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 
 # Cited standard editions per basename — the documentary source of the curves
@@ -49,7 +49,10 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
     "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"},
                          {"id": "DNV-RP-C205", "edition": "2021-09"}],
-    "fpso_mooring_full": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
+    # The response is the peak static catenary line tension under OCIMF wind and
+    # current loads plus a mean wave-drift force; it applies no DNV-OS-E301
+    # clause, factor or curve, so no standard edition is cited (#4253).
+    "fpso_mooring_full": [],
     "viv_analysis": [{"id": "DNV-RP-F105", "edition": "2017-06"},
                      {"id": "DNV-RP-C205", "edition": "2010-10"}],
     "weather_window": [{"id": "DNV-OS-H101", "edition": "2011-10"},
@@ -229,7 +232,7 @@ LIBRARY_EXPECTATIONS: dict[str, dict[str, Any]] = {
 
 
 def _registry_rows() -> list[dict[str, Any]]:
-    return yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))["workflows"]
+    return load_registry(REGISTRY)["workflows"]
 
 
 def _row(workflow_id: str) -> dict[str, Any]:

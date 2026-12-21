@@ -1,0 +1,9 @@
+order: 33
+id: pipe-ovality
+basename: pipe_ovality
+title: DNV-OS-F101 pipe out-of-roundness geometry check
+input: examples/workflows/pipe-ovality/input.yml
+outputs:
+  - examples/workflows/pipe-ovality/results/input_ovality.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[pipe-ovality]
+runtime: offline

@@ -224,19 +224,6 @@ class CommandInjectionTarget:
     """Mock system interface for testing command injection."""
 
     @staticmethod
-    def vulnerable_file_processor(filename: str) -> str:
-        """Vulnerable function that executes shell commands."""
-        # VULNERABLE: Direct command execution
-        command = f"wc -l {filename}"
-        try:
-            result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=5)
-            return result.stdout
-        except subprocess.TimeoutExpired:
-            return "Command timed out"
-        except Exception as e:
-            return f"Error: {str(e)}"
-
-    @staticmethod
     def secure_file_processor(filename: str) -> str:
         """Secure function with proper input validation and safe execution."""
         # SECURE: Input validation and safe execution
@@ -537,13 +524,8 @@ class TestCommandInjectionVulnerabilities:
             ]
 
             for payload in injection_payloads:
-                # Vulnerable function might execute additional commands
-                try:
-                    vulnerable_result = CommandInjectionTarget.vulnerable_file_processor(payload)
-                    # This is dangerous - the function might execute injected commands
-                except Exception:
-                    pass  # Expected for malicious payloads
-
+                # These strings are data only. No test may pass them to a shell: until 20 Dec 2026 one did,
+                # and left "ping evil.com" processes on the test machines.
                 # Secure function should reject invalid filenames
                 secure_result = CommandInjectionTarget.secure_file_processor(payload)
                 assert secure_result == "Invalid filename" or "Error" in secure_result

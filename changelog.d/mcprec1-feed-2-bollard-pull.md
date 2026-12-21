@@ -1,0 +1,1 @@
+- `required_bollard_pull` now uses local gravity for wave drift and exactly 9.80665 kN per tonne-force for all loads. At 9.7 m/s² the example with 36.5425 kN tow force and 80% efficiency needs 4.657872 tf, down from 4.709085 tf. Default gravity results are unchanged.

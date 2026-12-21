@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel.well.workflow import run_swab_surge
 
 
@@ -15,7 +16,7 @@ SUMMARY = Path("results/swab_surge/swab_surge_summary.json")
 
 
 def test_swab_surge_registry_row():
-    registry = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text("utf-8"))
+    registry = load_registry()
     (row,) = (item for item in registry["workflows"] if item["id"] == "swab-surge")
 
     assert row["runtime"] == "offline"

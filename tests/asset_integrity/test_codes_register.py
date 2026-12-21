@@ -34,3 +34,23 @@ def test_session_codes_present():
     for name in ("API_5CT", "API_5C3", "API_11B", "IACS_S11", "IACS_S11A",
                  "DNV_RU_SHIP", "IACS_CSR"):
         assert name in codes.REGISTER, f"{name} not registered"
+
+
+def test_ffs_citation_register_and_rows():
+    assert codes.DNV_RP_F101.edition == "January 2015"
+    assert codes.API_579.edition == "2021"
+    assert codes.ASME_B31_8.edition == "2020"
+    screening = codes.REGISTER["ASME_B31_8_SCREENING"]
+    assert screening.label == "ASME B31.8 (2022)"
+
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in _REGISTER_DOC.read_text(encoding="utf-8").splitlines()
+        if line.startswith("| ")
+    ]
+    assert [screening.standard, screening.edition,
+            "`asset_integrity/assessment/level1_screener.py` (`ASME_B31_8_SCREENING`)",
+            "`test_pipeline_ffs_assessment`"] in rows
+    assert any(row[:2] == ["ASME B31.8", "2020"] and "asme_b31_8.py" in row[2]
+               for row in rows)
+    assert any(row[:2] == ["DNV-RP-F101", "January 2015"] for row in rows)

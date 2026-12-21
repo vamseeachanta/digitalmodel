@@ -1,0 +1,1 @@
+- Isolate campaign logs and wheel builds, refresh report and registry references, and correct the metal-loss workflow test to require re-rating and more readings.

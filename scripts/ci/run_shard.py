@@ -124,7 +124,7 @@ def retry_command(command: list[str], ids: list[str], report: Path) -> list[str]
             continue
         else:
             raise ValueError("ambiguous positional pytest argument")
-    return prefix + ids + flags + [f"--junitxml={report}"]
+    return prefix + ids + flags + [f"--junitxml={report.as_posix()}"]
 
 
 def execute(command: list[str]) -> int:

@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel.engine import engine
 from digitalmodel.citations import CitationResolutionError
 from digitalmodel.marine_ops.artificial_lift.field_health import STATUS_RANK
@@ -25,7 +26,6 @@ from tests.workflows.field_dev_production_assertions import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-REGISTRY_PATH = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
 
 # Paths are relative to the registry input. Preserve their layout for the real loaders.
 _INSPECTION_DATA = "../../../tests/asset_integrity/test_data/real_inspection"
@@ -89,9 +89,7 @@ def _copy_workflow_input(registry_input, output_root, companions=()):
 
 
 def _load_registry():
-    with REGISTRY_PATH.open(encoding="utf-8") as stream:
-        registry = yaml.safe_load(stream)
-    return registry["workflows"]
+    return load_registry()["workflows"]
 
 
 def test_copy_absolute_workflow_input_returns_staged_file(tmp_path):
@@ -2166,6 +2164,16 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert stab["ballast_required_t"] == pytest.approx(stab["displacement_t"] - stab["loads"]["total_t"])
         assert result["governing_check"] == "ballast needed within the tanks, largest tank unavailable"
         assert result["sensitivity"]["moves_governing_margin_most"] == "draft_m"
+    elif workflow["id"] == "code-sensitivity":
+        result = cfg["code_sensitivity"]["result"]
+        summary = json.loads((output_root / workflow["outputs"][0]).read_text(encoding="utf-8"))
+        assert summary["result"] == json.loads(json.dumps(result))
+        assert result["chosen_code"] == "API RP 1111"
+        rows = {row["code"]: row for row in result["codes"]}
+        # API RP 1111 line pipe at 10 MPa: 29.05 MPa allowed (code-variation study, pressure containment).
+        assert 10.0 / rows["API RP 1111"]["value"] == pytest.approx(29.05, abs=0.005)
+        assert result["highest"]["code"] == "ISO 13623" and not result["verdict_changes"]
+        assert {c["code"] for c in result["not_comparable"]} >= {"DNV-ST-F201", "API RP 2RD", "API STD 2RD"}
     elif workflow["id"] == "pipeline-corroded-defect-screen":
         result = cfg["pipeline_defect_screen"]
         assert len(result["methods"]) == 6
@@ -2812,6 +2820,16 @@ def test_weather_window_persistence_and_fit_closed_form():
     )
     assert res2["operation_fits_window"] is False
     assert res2["screening_status"] == "fail"
+
+
+def test_weather_window_workability_target_excludes_short_runs():
+    """MCP weather_window reference case, 6 h and 12 h runs in a 24 h record."""
+    from digitalmodel.weather_window.workflow import assess_weather_window
+
+    hs = [1, 1, 2.5, 1, 1.5, 1, 1, 3]
+    result = assess_weather_window(hs, 1.5, 12, 3, required_workability_pct=60)
+    assert result["workability_pct"] == 50
+    assert result["screening_status"] == "fail"
 
 
 def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
