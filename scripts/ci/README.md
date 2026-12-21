@@ -20,6 +20,16 @@ the broader unit selection. The static graph cannot see every dynamic import.
 Changed tests, smoke, contracts, data pins and workflow checks keep their own
 routes. Main and nightly run every domain. Develop uses its push diff.
 
+The two PR runners read the same merge commit. Each uses the final selection
+and assigns files in descending order of recorded seconds to the runner with
+less work. Ties use file path, then runner file count and runner number.
+Files without timings use the median positive time in the selection. Without
+timings the split balances file counts. All selected nodes of a file stay
+together. Only runner 1 checks generated pages. Each runner provisions its
+own prerequisites. The required `Domain test aggregate` verifies both verdicts
+and compares the combined lists with the original selection. For local replay,
+add `--runner 1` or `--runner 2` to `select --pr`. Omit it for the full list.
+
 The selector sums per-file seconds within each group and starts the longest
 groups and files first. Multiple nodes in a file count once. Ordering preserves
 extras, isolated processes and the existing slow-test rules. The selector

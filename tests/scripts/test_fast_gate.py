@@ -242,6 +242,7 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     (tmp_path / "test_cited.py").write_text("from digitalmodel.legacy_evidence import read_evidence\n")
     assert fast_gate.needs_history(["test_plain.py", "test_gone.py"], tmp_path) is False
     assert fast_gate.needs_history(["test_plain.py", "test_cited.py"], tmp_path) is True
+    assert fast_gate.needs_history(["test_cited.py::test_case"], tmp_path) is True
 
 
 @pytest.mark.parametrize("changed", [
@@ -710,3 +711,37 @@ def test_worker_order_respects_duration_over_test_count():
     command = fast_gate.pytest_command(groups[0], Path("j.xml"), "4", "")
     assert command[3] == tests[-1]
     assert "--no-loadscope-reorder" in command
+
+
+def test_runner_split_counts_each_file_once_and_breaks_ties_by_path():
+    # 9 + 3 on the first runner, 6 + 6 on the second. Both nodes cost 9 together.
+    times = {"a": 9, "b": 6, "c": 6, "d": 3}
+    tests = ["b", "a::two", "c", "d", "a::one"]
+    expected = ({"a::one", "a::two", "d"}, {"b", "c"})
+    assert fast_gate.split_tests(tests, times) == expected
+    assert fast_gate.split_tests(tests[::-1], times) == expected
+    assert fast_gate.split_tests(["c", "b", "a"], {}) == ({"a", "c"}, {"b"})
+    assert fast_gate.split_tests(["a"], {}) == ({"a"}, set())
+
+
+def test_pr_runners_partition_the_final_selection_and_preserve_group_rules(select_for, monkeypatch):
+    monkeypatch.setattr(fast_gate, "recorded_runs", lambda changed: {
+        "nodes": ["example.py::one", "example.py::two"], "sampled": None,
+        "pages": ["generate.py"], "reasons": {},
+    })
+    changed = [".github/workflows/pr-fast.yml", "tests/docs/test_source_locators.py"]
+    full = select_for(changed)
+    parts = [select_for(changed, "--runner", str(i)) for i in (1, 2)]
+    assert sorted(path for part in parts for path in part["selected"]) == full["selected"]
+    assert [part["generated_pages"] for part in parts] == [["generate.py"], []]
+    assert sum(part["node"] for part in parts) == 1
+    assert sorted(len(part["workflow_nodes"]) for part in parts) == [0, 2]
+
+    def rules(plan):
+        return {test: {k: v for k, v in group.items() if k != "tests"}
+                for group in plan["groups"] for test in group["tests"]}
+
+    for part in parts:
+        assert part["all_selected"] == full["selected"]
+        assert part["whole"] == sorted(set(full["whole"]) & set(part["selected"]))
+        assert rules(part) == {test: rules(full)[test] for test in part["selected"]}
