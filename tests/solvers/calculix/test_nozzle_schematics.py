@@ -97,11 +97,18 @@ def test_appendix_mesh_matches_quarter_block_counts():
     assert report.index('id="appendix"') < report.index('src="nozzle-mesh.svg"')
     svg = ET.parse(schematics.DOCS / "nozzle-mesh.svg")
     labels = [t.text for t in svg.iter("{http://www.w3.org/2000/svg}text")]
-    for split in range(4):
+    overview, *sections = svg.findall(".//{*}g[@stroke]")
+    assert len(overview) > 0
+    assert len(sections) == 4
+    for split, section in enumerate(sections):
         k = 4 + split
+        # Three k by k grids share two interfaces, each k edges long.
+        lines = section.findall("{*}polyline")
+        assert len(lines) == 3 * 2 * k * (k + 1) - 2 * k
+        assert all(len(line.attrib["points"].split()) == 3 for line in lines)
         # Count the plan quads and boundary edges in nozzle_vessel.geo.
-        faces = 16 * (2*k + 12) + 28*8 + 28*40 + 8*40
-        perimeter = 16 + 2 * (2*k + 12) + 28 + 48 + 36 + 40
+        faces = 16 * (2 * k + 12) + 28 * 8 + 28 * 40 + 8 * 40
+        perimeter = 16 + 2 * (2 * k + 12) + 28 + 48 + 36 + 40
         edges = 2 * faces + perimeter // 2
         corners = edges - faces + 1  # Euler, simply connected quarter
         # Each plane has corners and edge midsides. Each extrusion adds

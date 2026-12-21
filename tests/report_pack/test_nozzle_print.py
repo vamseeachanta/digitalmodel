@@ -17,8 +17,9 @@ def test_nozzle_summary_and_appendix_each_fit_one_page(tmp_path):
         pytest.skip(status.message)
     pages = PdfReader(pdf).pages
     assert len(pages) == 2
-    summary, appendix = (" ".join(page.extract_text().split()) for page in pages)
-    assert "Way forward" in summary
-    assert "Model and independent checks" in appendix
-    assert "Figure A1." in appendix
-    assert "Signed shear and moment balance" in appendix
+    # PDF extraction may insert spaces between individually positioned glyphs.
+    summary, appendix = ("".join(page.extract_text().split()) for page in pages)
+    assert "Wayforward" in summary
+    assert "Modelandindependentchecks" in appendix
+    assert "FigureA1." in appendix
+    assert "Signedshearandmomentbalance" in appendix
