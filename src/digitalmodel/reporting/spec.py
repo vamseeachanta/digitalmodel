@@ -91,7 +91,7 @@ class DocumentMeta(_Strict):
     checked_by: str = ""
     approved_by: str = ""
     status: str = ""
-    ai_assistance: str = "none"
+    ai_assistance: str = "not stated"
     independent_check: dict[str, str] | None = None
     input_sources: dict[str, str] = Field(default_factory=dict)
     revision_history: list[RevisionRow] = Field(default_factory=list)

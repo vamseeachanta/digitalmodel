@@ -841,7 +841,7 @@
     ]
   },
   "assumptions_sha256_lf": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
-  "builder_sha256_lf": "d890588e92919bab4a0e581bdde36eda5b71c367a243ad0275b33b044a000b73",
+  "builder_sha256_lf": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
   "calculation_sources_sha256_lf": {
     "src/digitalmodel/asset_integrity/applicability.py": "9455ec29d26ab267b2899c5e22bed026a0bea53c7e82a0316956f86fba598399",
     "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "8974f1afa6661fffde9efee78cbb40a876ac4ddc90d58a407c524315333264a1",
@@ -859,9 +859,9 @@
     "src/digitalmodel/asset_integrity/pipeline_defect_screen.py": "c665ffd9f57e88567ee3a8597673457453c39f6a797e9c8894fe6a3079d32b32",
     "src/digitalmodel/asset_integrity/pipeline_defect_screen_inputs.py": "875626eb053a5333f082ee5c83486a048dee77dcc102e6bdbeed4e5e86aa7f1c",
     "src/digitalmodel/asset_integrity/rstreng_2d.py": "8e361406979de5095e2412fb7ffed0c4a5c0e433a26ecf5b2361f18b93293064",
-    "src/digitalmodel/codes.py": "dd70c12966531003e3dee8f2df670ade65764135f2134adbabdb52ef5a0617c9",
+    "src/digitalmodel/codes.py": "f490bcfa2da04acb09d78b32faab3193e1dde0aa02bb41cc0d2e5cb0fa062391",
     "src/digitalmodel/materials/grades.py": "4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90",
-    "src/digitalmodel/reporting/assets/assessment_report.html.j2": "6ca3b435cf7104e4a8500fa97c514ceff8723f4a0e255adef08b484ea5740fb0",
+    "src/digitalmodel/reporting/assets/assessment_report.html.j2": "c55c427c92b102a8c7a510a640077640e356a63e81ed1dfc502dbf87bb3b2d69",
     "src/digitalmodel/reporting/engine.py": "d25c4ffa105578bb6fea311d20213b304e4458cac1a080213c8b3154832acad9",
     "src/digitalmodel/units.py": "3e4a1cfdd4c1032f30526e9866d65d3e09728acbf28b3e86c470c566af153c90"
   },
@@ -873,6 +873,6 @@
   ],
   "figures": "inline vector figures; 680-unit width; no raster or external dependencies",
   "intended_use": "worked example; no actual operating asset qualification",
-  "report_sha256": "488443a7431139d95447519d18199a6feaa8dd832f52cc56cdcf10bdf623a59f",
+  "report_sha256": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
   "schema_version": 1
 }

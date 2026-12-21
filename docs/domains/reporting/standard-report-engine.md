@@ -54,7 +54,8 @@ independent_check:
   result: Load ratio confirmed
 ```
 
-Omitted AI assistance reads `none`. Approval requires both the independent
+Omitted AI assistance reads `not stated`; write `none` only when none was used.
+Approval requires both the independent
 method and its result. The checker and approver still have their own fields.
 A draft without a check reads `not established`.
 

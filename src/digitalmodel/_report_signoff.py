@@ -89,7 +89,7 @@ def sign_off(
             raise ValueError("Independent check requires a method and result")
         description = f"{method} — {result}"
     return SignOff(
-        _line(assistance) or "none",
+        _line(assistance) or "not stated",
         [(_line(name), _public_url(source)) for name, source in inputs],
         description,
     )

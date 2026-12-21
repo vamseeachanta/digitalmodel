@@ -30,6 +30,8 @@ class DatStressFrame:
 
 
 # CalculiX 2.22 printout.f format 106 and printoutint.f global S records.
+# Native 2.21 S8R and C3D8 runs use the same header, precision and shear order.
+DAT_STRESS_VERSIONS = ("2.21", "2.22")
 _STRESS_HEADER = re.compile(
     r"stresses \(elem, integ\.pnt\.,sxx,syy,szz,sxy,sxz,syz\) "
     r"for set (\S+) and time\s+(\d\.\d{7}[ED][+-]\d{2})"
@@ -113,14 +115,14 @@ class CalculiXResultParser:
     def parse_dat_stresses(
         self, *, solver_version: str, expected_points: set[tuple[int, int]]
     ) -> DatStressFrame:
-        """Read one CalculiX 2.22 *EL PRINT, GLOBAL=YES stress table.
+        """Read one CalculiX 2.21 or 2.22 *EL PRINT, GLOBAL=YES stress table.
 
         Supply the run's version and expected (element, integration point) pairs
         from the mesh. DAT contains neither a version nor a record count. A
         matching STA file is required. FRD display fields remain independent.
         """
-        if solver_version != "2.22":
-            raise ValueError("DAT stress parsing requires CalculiX 2.22")
+        if solver_version not in DAT_STRESS_VERSIONS:
+            raise ValueError("DAT stress parsing requires CalculiX 2.21 or 2.22")
         lines = (self.work_dir / f"{self.job_name}.dat").read_text().splitlines()
         headers = [i for i, line in enumerate(lines) if line.lstrip().startswith("stresses")]
         if not headers:

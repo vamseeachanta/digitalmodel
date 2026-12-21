@@ -161,6 +161,11 @@ GENERATORS = (
         ),
     ),
     Generator(
+        "scripts/capabilities/build_inspection_uncertainty.py",
+        ("docs/api/installation/inspection-uncertainty.html",),
+        inputs=("scripts/capabilities/inspection_uncertainty.html.template",),
+    ),
+    Generator(
         "scripts/capabilities/build_installation_heading_explorer.py",
         ("docs/api/installation/installation-heading-explorer.html",),
         inputs=(

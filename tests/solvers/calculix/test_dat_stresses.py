@@ -108,9 +108,20 @@ def test_dat_has_one_more_significant_digit_than_sta(tmp_path):
     assert (frame.step, frame.increment, frame.total_time) == (2, 1, 1.500004)
 
 
-def test_reject_unpinned_release(tmp_path):
+def test_221_global_stress_keeps_version_and_checks_coverage(tmp_path):
+    # 2.21 writes the step and increment before the same global S columns.
+    parser = parser_for(tmp_path, "  S T E P  2\n\n  INCREMENT  1\n\n" + DAT)
+    frame = parser.parse_dat_stresses(solver_version="2.21", expected_points={(7, 1), (7, 2)})
+    assert (frame.solver_version, frame.step, frame.increment) == ("2.21", 2, 1)
+    assert frame.stresses[7, 1] == (100, 0, 0, 0, 0, 0)
+    with pytest.raises(ValueError, match="coverage"):
+        parser.parse_dat_stresses(solver_version="2.21", expected_points={(7, 1)})
+
+
+@pytest.mark.parametrize("version", ["2.23", "2.210", "2.21-beta", "2.22.1"])
+def test_reject_unpinned_release(tmp_path, version):
     with pytest.raises(ValueError, match="2.22"):
-        parser_for(tmp_path).parse_dat_stresses(solver_version="2.23", expected_points={(7, 1)})
+        parser_for(tmp_path).parse_dat_stresses(solver_version=version, expected_points={(7, 1)})
 
 
 def test_dat_time_at_decade_boundary_does_not_match_previous_increment(tmp_path):

@@ -733,7 +733,7 @@ def test_legacy_draft_signoff_is_explicit(source):
     data["inputs"][0]["source"] = source
     markdown, html = _render_both(data)
     for label, value in [
-        ("AI assistance", "none"),
+        ("AI assistance", "not stated"),
         ("Sources", "Load — not established"),
         ("Independent check", "not established"),
     ]:

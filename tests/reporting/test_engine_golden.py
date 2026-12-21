@@ -340,7 +340,7 @@ def test_signoff_links_inputs_and_escapes_evidence(assessment):
 def test_assessment_signoff_defaults_are_explicit():
     spec = fixture_spec()
     html = render_html(spec, assessment_presentation=True)
-    assert '<td>AI assistance</td><td>none</td>' in html
+    assert '<td>AI assistance</td><td>not stated</td>' in html
     assert '<td>Independent check</td><td>not established</td>' in html
     assert 'environment.depth_m — not established' in html
     assert 'environment.temp_c — not established' in html

@@ -1,4 +1,4 @@
-"""Simply supported pressure benchmark, PR #5585, sections 1 and 3, step 5."""
+"""Square plate pressure benchmarks, PR #5585, sections 1 and 3, steps 5–6."""
 
 from dataclasses import dataclass
 from itertools import product
@@ -21,7 +21,7 @@ from digitalmodel.fea.mesh_machine.convergence import (
 from digitalmodel.fea.mesh_machine.schema import PlateCase
 from digitalmodel.solvers.calculix import CalculiXResultParser
 from digitalmodel.structural.plate_capacity.elastic_bending import (
-    simply_supported_square,
+    square_bending,
 )
 
 # CalculiX gauss.f, gauss3d2. S8R expands to one C3D20R, xi varies fastest.
@@ -41,18 +41,25 @@ class PlateResult:
     reaction_my_n_mm: float
     strain_energy_n_mm: float
     load_work_n_mm: float
+    edge_mx: float | None = None  # N mm/mm at (0, a/2) for the clamp
 
 
 def _center_moments(mesh: SquareMesh, stress: np.ndarray) -> tuple[float, float]:
-    """Integrate z*sigma in each column, extrapolate to the shared center corner.
+    return _node_moments(mesh, stress, mesh.center)
 
-    Both Gauss weights are one. Average the four signed corner estimates in
-    the common global frame of this homogeneous, continuous square.
+
+def _node_moments(
+    mesh: SquareMesh, stress: np.ndarray, node: int
+) -> tuple[float, float]:
+    """Integrate z*sigma and extrapolate to a specified element corner.
+
+    Both Gauss weights are one. Average signed estimates in the global
+    frame from four adjacent cells at center or two at the edge midpoint.
     """
     t = mesh.case.design_thickness.mm
-    ids = np.flatnonzero((mesh.elements[:, :4] == mesh.center).any(axis=1))
+    ids = np.flatnonzero((mesh.elements[:, :4] == node).any(axis=1))
     origins = mesh.nodes[mesh.elements[ids, 0], :2]
-    corner = np.sign(mesh.nodes[mesh.center, :2] - origins - mesh.h_mm / 2)
+    corner = np.sign(mesh.nodes[node, :2] - origins - mesh.h_mm / 2)
     weights = (
         (1 + corner[:, 0:1] * sqrt(3) * _SIGNS[:, 0])
         * (1 + corner[:, 1:2] * sqrt(3) * _SIGNS[:, 1])
@@ -127,6 +134,11 @@ def read_plate_result(mesh: SquareMesh, deck: Path, solver_version: str) -> Plat
         *_reactions(mesh, stress),
         energy,
         work,
+        edge_mx=(
+            _node_moments(mesh, stress, mesh.edge_midpoint)[0]
+            if mesh.case.support == "clamped"
+            else None
+        ),
     )
 
 
@@ -150,7 +162,7 @@ def _energies(
 
 def check_ladder(case: PlateCase, results: list[PlateResult]) -> ConvergenceResult:
     """Require balance at each mesh, finest-grid agreement and two successive changes."""
-    ref = simply_supported_square(case)
+    ref = square_bending(case)
     force = case.resultant_n
     if not force or tuple(r.divisions for r in results) != MESH_LADDER:
         raise ValueError("requires nonzero pressure and the complete 8/16/32 ladder")
@@ -167,17 +179,22 @@ def check_ladder(case: PlateCase, results: list[PlateResult]) -> ConvergenceResu
             raise ValueError(f"moment imbalance at {r.divisions}")
         if not (0 < r.strain_energy_n_mm < np.inf and 0 < r.load_work_n_mm < np.inf):
             raise ValueError(f"invalid energy at {r.divisions}")
-        levels.append(
-            MeshLevel(
-                case.length.mm / r.divisions, {"w": r.w_mm, "mx": r.mx, "my": r.my}
-            )
-        )
+        values = {"w": r.w_mm, "mx": r.mx, "my": r.my}
+        if ref.edge_mx_n_mm_per_mm is not None:
+            if r.edge_mx is None or not (r.mx * r.edge_mx < 0 and r.my * r.edge_mx < 0):
+                raise ValueError(
+                    f"expected opposite center and edge moments at {r.divisions}"
+                )
+            values["edge_mx"] = r.edge_mx
+        levels.append(MeshLevel(case.length.mm / r.divisions, values))
 
     targets = {
         "w": (ref.w_mm, "mm", 2),
         "mx": (ref.mx_n_mm_per_mm, "N mm/mm", 5),
         "my": (ref.my_n_mm_per_mm, "N mm/mm", 5),
     }
+    if ref.edge_mx_n_mm_per_mm is not None:
+        targets["edge_mx"] = (ref.edge_mx_n_mm_per_mm, "N mm/mm", 5)
     tolerances = {}
     for key, (target, unit, pct) in targets.items():
         # Use the reference error allowance as the near-zero scale.

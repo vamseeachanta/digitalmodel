@@ -645,7 +645,7 @@ def build_report_spec(pack: ReportPack) -> ReportSpec:
         checked_by=str(document.get("checked_by") or ""),
         approved_by=str(document.get("approved_by") or ""),
         status=document.get("status", ""),
-        ai_assistance=document.get("ai_assistance", "none"),
+        ai_assistance=document.get("ai_assistance", "not stated"),
         independent_check=document.get("independent_check"),
         input_sources=document.get("input_sources", {}),
         revision_history=[

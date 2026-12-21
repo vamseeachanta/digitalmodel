@@ -24,7 +24,7 @@ required_fields:
       project: str
     notes:
       ai_assistance: >
-        Name the tool or agent and the parts it drafted or reviewed. Defaults to "none".
+        Name the tool or agent and the parts it drafted or reviewed. Write "none" only when none was used. Omission prints "not stated".
       independent_check: >
         Supply both method and result as text. Required for approved reports
         and approved verification records. Omission otherwise prints "not established".
