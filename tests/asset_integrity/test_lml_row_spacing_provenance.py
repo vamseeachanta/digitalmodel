@@ -117,3 +117,27 @@ def test_engine_flags_generated_labels_directly():
     assert result["verdict"] == "NOT_EVALUATED"
     # The 1 in reference pitch is kept for reference, never as a measurement.
     assert result["flaw_length_in"] == pytest.approx(3.0)
+
+
+def test_tied_basis_does_not_hide_a_length_dependent_rsf():
+    # Codex review on #5564: 48 in OD, 1.000 in nominal, t_min 0.500 in, one
+    # 0.800 in centre cell.  With the assumed 1 in pitch M_t = 1, so both t_c
+    # bases give RSF = 1 and the tie selects t_min (Rt = 1), while the
+    # t_rd basis has Rt = 0.8.  A 10 in pitch gives FAIL_LEVEL_2.
+    grid = np.full((3, 3), 1.0)
+    grid[1, 1] = 0.8
+    assumed = Level2Engine("LML", 48.0, 1.0, 0.5).evaluate(GridParser.from_numpy(grid))
+    real = Level2Engine("LML", 48.0, 1.0, 0.5, row_spacing_in=10.0).evaluate(
+        GridParser.from_numpy(grid))
+    assert real["verdict"] == "FAIL_LEVEL_2"
+    assert "ffs.row_spacing_assumed" in assumed["applicability"].flags
+    assert assumed["verdict"] == "NOT_EVALUATED"
+
+
+def test_length_independent_rsf_on_every_basis_reports_without_flag():
+    # Sound 0.50 in wall above t_min on both bases: Rt = 1 on each, so the
+    # RSF is 1.0 for any length; the source is reported, not flagged.
+    result = Level2Engine("LML", 16.0, 0.5, 0.213675214).evaluate(
+        GridParser.from_numpy(np.full((3, 3), 0.5)))
+    assert "ffs.row_spacing_assumed" not in result["applicability"].flags
+    assert result["row_spacing_source"] == "assumed_unit_spacing"

@@ -325,11 +325,16 @@ class Level2Engine:
                 "component when t_mm < t_c."
             )
         # A single row is always flagged (#3279 A07).  For generated labels on
-        # a multi-row grid the assumed length is flagged where it enters the
-        # RSF (Rt < 1); at Rt = 1 the RSF is 1.0 for any length, as for the
-        # Folias flag above, and the source is still reported.
+        # a multi-row grid the assumed length is flagged unless the RSF is
+        # length-independent on every t_c basis (Rt = 1 on each); the selected
+        # basis alone is not enough, because an assumed length with M_t = 1
+        # can tie a basis with Rt < 1 at RSF = 1 (Codex review on #5564).
+        # Rt = 1 within round-off: the mean of equal readings can exceed them
+        # by one ulp, which would otherwise read as a length-dependent RSF.
+        length_enters_rsf = any(ratio < 1.0 and not math.isclose(ratio, 1.0, rel_tol=1e-12)
+                                for ratio, _ in by_basis.values())
         spacing_assumed = (spacing_source == "assumed_unit_spacing"
-                           and (single_row or rt < 1.0))
+                           and (single_row or length_enters_rsf))
         if spacing_assumed:
             applicability = merge(applicability, flagged(
                 "ffs.row_spacing_assumed",
