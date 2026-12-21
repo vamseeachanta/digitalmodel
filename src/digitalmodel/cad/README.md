@@ -182,7 +182,7 @@ schematic and comment controls are included in the accompanying HTML guide.
   [published distribution](https://pypi.org/project/meshio/5.3.5/).
 - [Commentable HTML guide](../../../docs/cad-reader/guide.html) and
   [change panel data](../../../docs/cad-reader/changes.json).
-- Synthetic validation: `tests/cad/`.
+- Synthetic validation in `tests/cad/` and `tests/integration/test_cad_exchange.py`.
 
 # 10. Further development
 
