@@ -197,7 +197,7 @@ def git_changed_files(base: str, head: str) -> list[str]:
     result = subprocess.run(
         ["git", "diff", "--name-only", "--no-renames", "-z", base, head],
         check=True,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
     )
     return [path for path in result.stdout.split("\0") if path]
@@ -208,7 +208,7 @@ def git_merge_base(base: str, head: str) -> str:
     result = subprocess.run(
         ["git", "merge-base", base, head],
         check=True,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
     )
     return result.stdout.strip()
@@ -219,7 +219,7 @@ def git_file_text(ref: str, path: str) -> str:
     result = subprocess.run(
         ["git", "show", f"{ref}:{path}"],
         check=True,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
     )
     return result.stdout
@@ -269,7 +269,7 @@ def git_record_pins(ref: str) -> dict[str, set[str]]:
     result = subprocess.run(
         ["git", "ls-tree", "-r", "--name-only", "-z", ref],
         check=True,
-        text=True,
+        text=True, encoding="utf-8",
         capture_output=True,
     )
     tracked = set(result.stdout.split("\0")) - {""}
@@ -281,7 +281,7 @@ def git_record_pins(ref: str) -> dict[str, set[str]]:
             continue
         size = subprocess.run(
             ["git", "cat-file", "-s", f"{ref}:{path}"],
-            check=True, text=True, capture_output=True,
+            check=True, text=True, encoding="utf-8", capture_output=True,
         )
         if int(size.stdout) > MAX_MANIFEST_BYTES:
             print(f"Skipping record manifest {path!r}: exceeds 5 MB", file=sys.stderr)
@@ -320,7 +320,7 @@ def git_pinned_domains(ref: str, domains: list[Domain]) -> dict[str, set[str]]:
         folder = posixpath.dirname(manifest) or manifest
         result = subprocess.run(
             ["git", "grep", "-l", "-z", "-F", "-e", folder, ref, "--", "tests/"],
-            check=False, text=True, capture_output=True,
+            check=False, text=True, encoding="utf-8", capture_output=True,
         )
         if result.returncode not in (0, 1):
             raise subprocess.CalledProcessError(result.returncode, result.args)
