@@ -21,6 +21,7 @@ from digitalmodel.fea.mesh_machine.plate_benchmark import (
 )
 from digitalmodel.fea.mesh_machine.plate_comparison import comparison_table
 from digitalmodel.fea.mesh_machine.schema import PlateCase
+from digitalmodel.solvers.calculix.result_parser import DAT_STRESS_VERSIONS
 from digitalmodel.structural.plate_capacity.elastic_bending import (
     clamped_square,
     simply_supported_square,
@@ -243,10 +244,12 @@ def _check_native_square(case, tmp_path):
         [ccx, "-v"], cwd=tmp_path, capture_output=True, text=True, timeout=10
     )
     assert version.returncode in (0, 201)
-    if not re.search(
-        r"\bVersion 2\.22[ \t\r]*$", version.stdout + version.stderr, re.MULTILINE
-    ):
-        pytest.skip("native plate not established: DAT stresses require CalculiX 2.22")
+    match = re.search(
+        r"\bVersion (\S+)[ \t\r]*$", version.stdout + version.stderr, re.MULTILINE
+    )
+    if not match or match[1] not in DAT_STRESS_VERSIONS:
+        pytest.skip("native plate not established: unsupported CalculiX DAT version")
+    solver_version = match[1]
     results = []
     for n in MESH_LADDER:
         mesh = square_mesh(case, n)
@@ -263,12 +266,25 @@ def _check_native_square(case, tmp_path):
         assert run.returncode == 0 and "Job finished" in log and "*ERROR" not in log, (
             log
         )
-        results.append(read_plate_result(mesh, deck, "2.22"))
+        assert f"CalculiX Version {solver_version}," in log
+        results.append(read_plate_result(mesh, deck, solver_version))
     screen = check_ladder(case, results)
     table = comparison_table(case, **{case.support: results})
-    print(table)
-    assert screen.status == "NUMERICALLY_CONVERGED", (results, screen)
+    print(f"CalculiX {solver_version}\n{table}")
     assert screen.status in table
+    # Independently check the deflection screen against the hand solution.
+    hand = 0.221676 if case.support == "simply_supported" else 0.068796
+    w = np.array([row.w_mm for row in results])
+    assert w[-1] == pytest.approx(hand, rel=0.02)
+    changes = np.abs(np.diff(w) / w[1:]) * 100
+    history = screen.quantities["w"].history
+    assert [row.change_pct for row in history[1:]] == pytest.approx(changes)
+    assert [row.within_tolerance for row in history[1:]] == list(changes <= 2)
+    if solver_version == "2.22":
+        # Retain the original 2.22 qualification criterion.
+        assert screen.status == "NUMERICALLY_CONVERGED", (results, screen)
+    if np.diff(w).prod() < 0 or max(changes) > 2:
+        assert screen.status == "NOT_ESTABLISHED"
 
 
 @pytest.fixture
@@ -340,6 +356,12 @@ def test_clamp_screen_and_table_arithmetic(clamp):
     assert "| Edge σx (MPa) | — | — | -3.078 | -3.075 |" in table
     # 100 × 0.0002 / 0.0688 change and 100 × 0.000004 / 0.068796 hand error.
     assert "| clamped | 32 | 0.0688 | 0.2907 | 0.0058 |" in table
+    # 0.0036 / 0.0686 > 2% and the edge reverses from -52 to -51 to -51.25.
+    missed = [replace(rows[0], w_mm=0.065, edge_mx=-52), *rows[1:]]
+    report = comparison_table(clamp, clamped=missed)
+    assert "NOT_ESTABLISHED" in report
+    assert "w (tolerance_exceeded)" in report
+    assert "edge_mx (oscillation)" in report
     for change in ({"edge_mx": -48}, {"mx": 21}, {"my": 21}, {"w_mm": 0.067}):
         assert (
             check_ladder(clamp, [replace(rows[0], **change), *rows[1:]]).status

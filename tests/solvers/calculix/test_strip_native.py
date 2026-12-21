@@ -1,4 +1,4 @@
-"""Independent solid comparison for #5585 step 7. Requires CalculiX 2.22."""
+"""Independent solid comparison for #5585 step 7 with CalculiX 2.21 or 2.22."""
 
 import os
 import re
@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.solvers.calculix import CalculiXResultParser, INPWriter
+from digitalmodel.solvers.calculix.result_parser import DAT_STRESS_VERSIONS
 
 # A 1 mm slice of the infinite plate, nu=0. Use 1 mm along x to limit
 # shear locking, with four equal C3D8 layers through the 10.000 mm wall.
@@ -51,9 +52,8 @@ def write_strip(path, bays, clamped):
     writer.add_boundary_condition("SUPPORT", 3)
     writer.add_boundary_condition("ANCHOR", 1)
     writer.add_pressure("BASE", 0.001, face="P1")
+    writer.add_step(dat_force_sets=("SUPPORT",), dat_stress_set="EALL")
     writer.write(path)
-    requests = "*NODE PRINT, NSET=SUPPORT, TOTALS=ONLY\nRF\n*EL PRINT, ELSET=EALL, GLOBAL=YES\nS\n"
-    path.write_text(path.read_text().replace("*END STEP", requests + "*END STEP"))
     return ids, cells
 
 
@@ -81,6 +81,7 @@ def test_independent_support_deck(tmp_path, clamped):
     text = path.read_text()
     assert "*ELEMENT, TYPE=C3D8, ELSET=EALL" in text
     assert "*DLOAD\nBASE, P1, 0.001" in text
+    assert "*NODE PRINT, NSET=SUPPORT, TOTALS=ONLY\nRF" in text
     assert "*EL PRINT, ELSET=EALL, GLOBAL=YES\nS" in text
     assert len(cells) == 4000
     assert cells[0].tolist() == [0, 10, 11, 1, 2, 12, 13, 3]
@@ -115,8 +116,8 @@ def test_native_strip(tmp_path, bays, clamped):
     )
     log = run.stdout + run.stderr
     assert run.returncode == 0 and "*ERROR" not in log.upper(), log[-2000:]
-    version = re.search(r"\bVersion (\S+)", log)
-    assert version and version[1] == "2.22", "DAT stress fixture requires CalculiX 2.22"
+    version = re.search(r"\bCalculiX Version ([^,\s]+)", log)
+    assert version and version[1] in DAT_STRESS_VERSIONS, "Unsupported DAT stress format"
     parser = CalculiXResultParser(path.stem, tmp_path)
     frame = parser.parse_dat_stresses(
         solver_version=version[1],

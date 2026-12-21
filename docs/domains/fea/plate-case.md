@@ -70,8 +70,8 @@ Only the origin is fixed in x and y. The other end of the bottom edge is
 fixed in y. Rotations remain free. Positive pressure follows the +z normal.
 
 Run `python -m pytest -rs tests/structural/mesh_machine/test_supported_square.py`.
-Native agreement is **not established** without a completed CalculiX 2.22
-ladder. The [CalculiX manual](https://www.dhondt.de/ccx_2.22.pdf#page=111)
+The [native results below](#native-results) use CalculiX 2.21.
+The [CalculiX 2.22 manual](https://www.dhondt.de/ccx_2.22.pdf#page=111)
 describes shell expansion and output. Use original-node displacements and
 integrate signed global DAT stresses at both thickness points. Extrapolate
 each of the four adjacent cell moments bilinearly to the center before
@@ -95,21 +95,56 @@ These are project screening criteria from the plan.
 
 Clamping reduces the analytic center deflection from **0.221676 mm** to
 **0.068796 mm**. The largest of the two clamped moment magnitudes is at
-the edge midpoint. Native agreement is **not established** because no
-CalculiX 2.22 results are available for this comparison.
+the edge midpoint.
+
+### Native results
+
+**Both 32×32 deflections meet the 2% hand comparison. Mesh convergence
+is not established for either support.** The simply supported result is
+0.8774% above the hand value. The clamped result is 0.7447% below it.
+
+| Support | Divisions per side | Center w (mm) | Change (%) | Hand error (%) |
+|---|---:|---:|---:|---:|
+| simply supported | 8 | 0.224023 | — | 1.0588 |
+| simply supported | 16 | 0.223619 | 0.1807 | 0.8765 |
+| simply supported | 32 | 0.223621 | 0.0009 | 0.8774 |
+| clamped | 8 | 0.0651333 | — | 5.3240 |
+| clamped | 16 | 0.0673694 | 3.3192 | 2.0737 |
+| clamped | 32 | 0.0682837 | 1.3390 | 0.7447 |
+
+Center displacement along +z from the original shell nodes, CalculiX 2.21,
+21 December 2026. Center node IDs are 113, 417 and 1601 in mesh order.
+Change is 100 × |w_new − w_old| / |w_new| for these
+nonzero deflections. Hand error is absolute and uses the fixed reference
+for each support. The first mesh has no previous value.
+
+- **Simply supported.** Both changes are within 2%. The last step increases
+  by 0.000002 mm after the first decrease. The convergence check flags a
+  reversal at the reported precision.
+- **Clamped.** The 8×8 and 16×16 hand errors exceed 2%. The first change
+  also exceeds 2%, leaving only one qualifying refinement. The edge moment
+  changes from −51.0190 to −51.7120 to −51.6050 N mm/mm.
+  This accounts for the oscillation in the combined check.
 
 | Quantity | Simply supported analytic | Supported FE 32×32 | Clamped analytic | Clamped FE 32×32 |
 |---|---:|---:|---:|---:|
-| Center w (mm) | 0.221676 | not established | 0.068796 | not established |
-| Center Mx (N mm/mm) | 47.9 | not established | 23.1 | not established |
-| Center My (N mm/mm) | 47.9 | not established | 23.1 | not established |
-| Center σx (MPa) | 2.874 | not established | 1.386 | not established |
-| Center σy (MPa) | 2.874 | not established | 1.386 | not established |
-| Reaction (N) | -1000 | not established | -1000 | not established |
-| Edge Mx (N mm/mm) | — | — | -51.3 | not established |
-| Edge σx (MPa) | — | — | -3.078 | not established |
+| Center w (mm) | 0.221676 | 0.223621 | 0.068796 | 0.0682837 |
+| Center Mx (N mm/mm) | 47.9 | 48.2224 | 23.1 | 22.8131 |
+| Center My (N mm/mm) | 47.9 | 48.2224 | 23.1 | 22.8131 |
+| Center σx (MPa) | 2.874 | 2.89335 | 1.386 | 1.36879 |
+| Center σy (MPa) | 2.874 | 2.89335 | 1.386 | 1.36879 |
+| Reaction (N) | -1000 | -1000 | -1000 | -1000 |
+| Edge Mx (N mm/mm) | — | — | -51.3 | -51.605 |
+| Edge σx (MPa) | — | — | -3.078 | -3.0963 |
 
 Square plate analytic and FE results. Bending stresses refer to the +z face. The edge midpoint (0, a/2) applies only to the clamped comparison.
+
+All six S8R jobs finished at full load in one increment. Each met the
+1% force and moment balance checks. The finest moments met the 5% hand
+comparisons. CalculiX warned about the request for plastic strain (PEEQ)
+in a linear elastic analysis. These comparisons use displacement and
+stress only. Agreement with CalculiX 2.22 is **not established** because
+that version was unavailable.
 
 ### Hand check and sampling
 
@@ -142,15 +177,15 @@ and 5% moment limits for both successive changes and the finest reference
 comparison. The constant factor 6/t² gives identical relative tolerances
 for the surface bending stresses.
 
-### Proposed Python API
+### Repeat the comparison
 
-Keep `simply_supported_square(case)` and add `clamped_square(case)` for
+Use `simply_supported_square(case)` and `clamped_square(case)` for
 callers that require a specific restraint. Use `square_bending(case)`
 for dispatch by support. The optional `edge_mx_n_mm_per_mm` and
 `edge_sigma_x_mpa` fields identify the clamped midpoint. Buckling
 formulas and interfaces stay unchanged.
 
-Run the following after the case definition above to reproduce the table.
+Run the following after the case definition above to reproduce the analytic columns.
 
 ```python
 from digitalmodel.fea.mesh_machine.plate_comparison import comparison_table
@@ -164,9 +199,17 @@ print(comparison_table(case))
 For completed runs, pass `simply_supported=` and `clamped=` lists of
 `PlateResult` from `read_plate_result` in 8, 16, 32 order. The table checks
 the full ladders before displaying the finest values and convergence status.
-Run `python -m pytest -s -rs tests/structural/mesh_machine/test_supported_square.py -k native`
-to print both ladders with CalculiX 2.22 on the search path. A skipped test
-leaves the native deflection, convergence and discrepancy **not established**.
+To repeat the six solves with Python 3.12, run these commands from the
+repository root with CalculiX 2.21 or 2.22 on the search path.
+
+```sh
+ccx -v  # Version 2.21 returns status 201 for this probe.
+PYTHONPATH=src python3.12 -m pytest -s -rs tests/structural/mesh_machine/test_supported_square.py -k native
+```
+
+The tests print the solver version, both ladders and any quantity that
+misses the convergence criteria. A skipped test leaves the native results
+for that run **not established**.
 
 The hand error is 100 × |w − w_hand| / |w_hand|. Multiplying each hand
 value by 0.98 and 1.02 gives the inclusive 32×32 limits in millimetres.
@@ -227,14 +270,15 @@ has its own end rotations. At the simple center support the left and right
 slopes are −0.0003125 and +0.0003125 rad from qL³/(24EI) at L = 500 mm.
 The fixed comparison clamps each bay separately, including its center-line end.
 
-The independent CalculiX 2.22 fixture uses four C3D8 layers, 1 mm cells
+The independent CalculiX 2.21 and 2.22 fixture uses four C3D8 layers, 1 mm cells
 along the span and separate nodes on coincident ends. The width direction
 is restrained for cylindrical bending. The test integrates signed DAT
 stress as ∫zσₓ dz with the [CalculiX Gauss point order](https://github.com/Dhondtguido/CalculiX/blob/master/src/gauss.f).
 It checks both cells adjacent to midspan and the end cells for clamped
 bays. The project comparisons allow 2% for displacement, 5% for nonzero
-moments and 1% for total reaction. Native agreement is **not established**
-without a solver run. These comparisons do not establish mesh convergence.
+moments and 1% for total reaction. All four cases met those limits with
+CalculiX 2.21. Mesh convergence for the strip is **not established**
+because the fixture uses one resolution.
 
 Run the hand, deck and native tests with Python 3.12. Missing `ccx` produces
 explicit skips for the four native comparisons.

@@ -1,1 +1,1 @@
-- Compare simply supported and clamped square plates under uniform pressure. The clamped benchmark checks signed center and edge-midpoint bending, deflection and reaction balance. Native agreement is not established.
+- Compare simply supported and clamped square plates under uniform pressure. The clamped benchmark checks signed center and edge-midpoint bending, deflection and reaction balance. Full mesh convergence is not established.

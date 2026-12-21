@@ -54,6 +54,13 @@ def comparison_table(
         screens.append(
             f"FE convergence for {label} edges is {screen.status} ({screen.stop_reason})."
         )
+        failures = [
+            f"{name} ({quantity.reason})"
+            for name, quantity in screen.quantities.items()
+            if quantity.reason != "converged"
+        ]
+        if failures:
+            screens.append("Unresolved quantities include " + ", ".join(failures) + ".")
         for result, observation in zip(
             results, screen.quantities["w"].history, strict=True
         ):
