@@ -1,0 +1,1 @@
+- `code_sensitivity` registers `propagating_buckle` (DNV-ST-F101, API RP 1111, ASME B31.4 and B31.8, ISO 13623, PD 8010-2) and `required_wall_thickness` (nominal wall at a containment utilisation of 1 under the same codes plus the riser codes by zone); no existing engineering number changes.
