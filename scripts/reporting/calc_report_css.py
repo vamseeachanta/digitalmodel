@@ -127,8 +127,11 @@ FOOTER_CSS = """\
 PRINT_CSS = """\
 @media print{
   body{background:#fff;}
-  .card{box-shadow:none;border:1px solid #ccc;break-inside:avoid;}
-  .hero{background:#f8f8f8;border-bottom:2px solid #333;}
+  .content{padding:0;}
+  .card{box-shadow:none;border:0;padding:8pt 0;break-inside:auto;}
+  .card td,.card th{padding:4pt;overflow-wrap:anywhere;}
+  .equation-block,.chart-container{break-inside:avoid;}
+  .hero{padding:6pt 0;background:#f8f8f8;border-bottom:2px solid #333;}
   .chart-container canvas{max-height:300px;}
 }
 """
