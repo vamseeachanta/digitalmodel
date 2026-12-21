@@ -64,6 +64,12 @@ def test_ring_integrates_signed_traction_with_the_actual_cut_height():
     result = {"stresses": stresses}
     torque = ring_torque(Vessel(), np.array(xyz), result, radius=50, sectors=2)
     assert torque == pytest.approx(20 * 2 * np.pi * 50**2)
+    # Reverse every tensor: equilibrium must reverse, not take absolute shear.
+    reverse = {"stresses": {i: {k: -s for k, s in row.items()}
+                            for i, row in stresses.items()}}
+    assert ring_torque(Vessel(), np.array(xyz), reverse, 50, 2) == pytest.approx(-torque)
+    # Full moment = circumference * wall resultant * radius = 100000*pi N mm.
+    assert torque == pytest.approx(100000 * np.pi)
     with pytest.raises(ValueError, match="cut"):
         ring_torque(Vessel(), np.array(xyz[:-1]), result, radius=50, sectors=2)
 

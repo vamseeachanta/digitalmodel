@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 320" role="img">
+<title>Shell, radial nozzle and separate load cases</title>
+<defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto-start-reverse"><path d="M0 0L6 3L0 6" fill="none" stroke="#ae481b"/></marker></defs>
+<rect width="840" height="320" fill="white"/>
+<g font-family="Arial, sans-serif" font-size="13" fill="#344863">
+<text x="12" y="20" font-size="13">SECTION · y = 0; x →, z ↑</text>
+<text x="455" y="20" font-size="13">PLAN · view from +z; x →, y ↑</text>
+<path d="M41 237.5L389 237.5" fill="none" stroke="#225b9c"/>
+<path d="M41 238.95L389 238.95" fill="none" stroke="#225b9c"/>
+<path d="M209.2 92.5L209.2 76.55" fill="none" stroke="#225b9c"/>
+<path d="M207.75 91.05L207.75 76.55" fill="none" stroke="#225b9c"/>
+<path d="M209.2 76.55L207.75 76.55" fill="none" stroke="#225b9c"/>
+<path d="M41 92.5L209.2 92.5" fill="none" stroke="#225b9c"/>
+<path d="M220.8 92.5L389 92.5" fill="none" stroke="#225b9c"/>
+<path d="M41 91.05L207.75 91.05" fill="none" stroke="#225b9c"/>
+<path d="M222.25 91.05L389 91.05" fill="none" stroke="#225b9c"/>
+<path d="M220.8 92.5L220.8 76.55" fill="none" stroke="#225b9c"/>
+<path d="M222.25 91.05L222.25 76.55" fill="none" stroke="#225b9c"/>
+<path d="M220.8 76.55L222.25 76.55" fill="none" stroke="#225b9c"/>
+<path d="M41 260L389 260" fill="none" stroke="#225b9c" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<text x="133" y="278" font-size="13">Shell length 2400 mm</text>
+<path d="M25 237.5L25 92.5" fill="none" stroke="#225b9c" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<text x="40" y="180" font-size="13">Bore Ø1000 mm</text>
+<path d="M280 76.55L280 91.05" fill="none" stroke="#225b9c" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<text x="290" y="70" font-size="13">100 mm</text>
+<text x="12" y="42" font-size="13">Shell wall 10.000 mm</text>
+<text x="12" y="58" font-size="13">Neck wall 10.000 mm</text>
+<path d="M273 136L273 92.5" stroke="#ae481b" marker-end="url(#arrow)"/>
+<text x="250" y="140" font-size="13">p = 2 MPa</text>
+<text x="40" y="206" font-size="13">Pressure on both bores; caps replaced</text>
+<text x="40" y="222" font-size="13">by tensile end tractions (see calculation text).</text>
+<path d="M467 226.4L803 226.4" fill="none" stroke="#225b9c"/>
+<path d="M467 83.6L803 83.6" fill="none" stroke="#225b9c"/>
+<path d="M467 83.6L467 226.4" fill="none" stroke="#225b9c"/>
+<path d="M803 83.6L803 226.4" fill="none" stroke="#225b9c"/>
+<circle cx="635" cy="155" r="5.6000000000000005" fill="none" stroke="#225b9c"/>
+<circle cx="635" cy="155" r="7.000000000000001" fill="none" stroke="#225b9c"/>
+<path d="M635 90L635 224" fill="none" stroke="#a9b8c8"/>
+<path d="M470 155L800 155" fill="none" stroke="#a9b8c8"/>
+<text x="478" y="245" font-size="13">Centred nozzle: bore Ø80; OD Ø100 mm</text>
+<path d="M657 174 A30 30 0 1 0 610 170" fill="none" stroke="#ae481b" marker-end="url(#arrow)"/>
+<text x="480" y="59" font-size="13">Separate torque MT = 1 kN·m about +z</text>
+<text x="480" y="76" font-size="13">Positive torque: counterclockwise in this view</text>
+<text x="12" y="305" font-size="12">Dimensions in mm · full component shown; FE model is one quarter · no pad or weld fillet</text>
+</g></svg>
