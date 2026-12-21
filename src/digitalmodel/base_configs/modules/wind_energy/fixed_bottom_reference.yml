@@ -5,6 +5,15 @@
 # 304.702 / 313.689 = 0.97135 (BLS series CUUR0000SA0, annual averages).
 name: "600 MW fixed-bottom farm, NDBC 44008 wind and waves, IEA 15 MW turbine"
 
+# Exact-value citations for the machine-readable evidence register. All other
+# numeric inputs remain explicitly 'not established' in that register until
+# their precise source and applicability have been reviewed.
+input_evidence:
+  installation.crews.port.hours_per_year:
+    value: 2080
+    url: https://www.bls.gov/oes/2023/may/oes499081.htm
+    locator: "May 2023 OEWS, footnote (2): full-time year; scheduling convention only"
+
 sources:
   metocean: "NOAA NDBC station 44008 (Nantucket, 3 m discus buoy), stdmet 2023, https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz, US Government public domain, fetched 17 Dec 2026"
   turbine: "IEA Wind TCP Task 37, IEA-15-240-RWT, Documentation/IEA-15-240-RWT_tabular.xlsx at commit 28ae083, Apache-2.0; NREL/TP-5000-75698 (Gaertner et al. 2020)"
