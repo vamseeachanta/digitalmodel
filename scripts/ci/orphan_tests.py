@@ -35,9 +35,11 @@ OPAQUE_STEPS = {
     "parametric-atlas-drift": "92fc90942212d8f4b4f6",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
-    # Both runners apply the nightly budget to ordinary groups. The aggregate checks
+    # All four runners apply the nightly budget to ordinary groups. The aggregate checks
     # their results and exact coverage of the selection without invoking pytest.
-    "pr-fast": "cc3c4d2514b450abc5bc",
+    # 21 Dec 2026 (#5655): four runners (--runner-count 4); the aggregate check is an
+    # inline Python heredoc that reads the four JSON reports. No test command added.
+    "pr-fast": "f13d63a01ed011338e4b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
     "pr-base-change": "467c7b8df18de3809817",
     "publish": "b40937cfdd7c3fa2f5fd",
