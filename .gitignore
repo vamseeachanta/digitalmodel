@@ -747,3 +747,12 @@ docs/reports/abstracted-hulls/*
 
 # make fast-check output
 .fast-gate/
+
+# pipe_cross_section module report (#3310)
+!/docs/reports/modules/pipe_cross_section/
+/docs/reports/modules/pipe_cross_section/*
+!/docs/reports/modules/pipe_cross_section/README.md
+!/docs/reports/modules/pipe_cross_section/index.html
+!/docs/reports/modules/pipe_cross_section/changes.json
+!/docs/reports/modules/pipe_cross_section/results.json
+!/docs/reports/modules/pipe_cross_section/manifest.json
