@@ -34,4 +34,4 @@ Hand calculations are in `src/digitalmodel/thermal/`: `iso8861.py`,
 
 The newest installed OpenCFD release is resolved at run time and recorded
 in each `run_manifest.json`, together with the CPU, MPI ranks, mesh size and
-wall time. See the [CFD road map](../../../../domains/openfoam/cfd-roadmap.md).
+wall time. See the [CFD road map](https://github.com/vamseeachanta/digitalmodel/blob/main/docs/domains/openfoam/cfd-roadmap.md).
