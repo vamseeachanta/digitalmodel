@@ -27,7 +27,7 @@ documents. Phase 2 entered values from the public copies of DNV-RP-C205 (October
 2010), EN 1991-1-4:2005+A1:2010, ASCE 7-02, API Bulletin 2INT-MET (2007), API RP
 2A-WSD (21st edition) and UFC 4-159-03 (2020). Each entry gives its clause or table
 and page. These are not all current editions; the register names the copy that was
-read. Entries for ISO 19901-1, API RP 2MET and the original Durst paper stay `null`,
+read. Entries for API RP 2MET and the original Durst paper stay `null`,
 because the documents are not held.
 
 ### Method
@@ -132,7 +132,13 @@ lookup table, and that the phase 3 pages match the code.
 
 ### Next steps
 
-1. Add ISO 19901-1, API RP 2MET and the current ASCE/SEI 7 and DNV-RP-C205
+1. Complete the ISO 19901-1 height profile, API RP 2MET and the current ASCE/SEI 7 and DNV-RP-C205
    editions from licensed copies.
 2. Add a turbine tower (IEC 61400-1) as the fifth benchmark structure.
 3. Record the wind basis of each job and check each against the 1 m² lookup table.
+
+### Mooring extension (#5003)
+
+[mooring-wind-basis.md](mooring-wind-basis.md) adds confirmed mooring periods,
+ISO 2005 conversion at 10 m, force-step charts, a seeded NPD spectrum study,
+a site input command and the `wind_basis` code-sensitivity entry.
