@@ -127,7 +127,7 @@ Table 2. Editions and locators; value-only transcription.
 
 ## What each code asks for
 
-Each entry is written in our own words, with the clause and page. The codes are licensed
+Each entry is paraphrased, with the clause and page. The codes are licensed
 documents, so their text is not reproduced here; open your own copy at the page given.
 
 <!-- generated:methods-mooring -->
@@ -138,7 +138,7 @@ documents, so their text is not reproduced here; open your own copy at the page 
 | OCIMF MEG4 | Steady 60 kn check of the ship's lines for a standard berth (3.2.2, p49-50) | 60 kn from any direction, as a 30 s mean at 10 m (3.2.2, p49-50) | The 30 s speed is held constant. Shorter gusts are left out because a moored ship does not follow them (9.3.4.1, p208) |
 | PIANC WG 153B | Static check early, dynamic mooring analysis before the design is final (p7-152 and p7-163) | Site wind. 30 s to 60 s mean where no other guidance applies (7.3, p7-152) | Constant speed for the static check, wind time series for the dynamic one (7.3, p7-152) |
 | BS 6349-1 | Steady one-minute wind on the ship (34, p100) | One-minute speed for ships, taken as 0.85 of the 3 s gust (34, p100) | The one-minute speed is held constant (34, p100) |
-| UFC 4-159-03 | Steady 30 s wind for service types I and II, dynamic analysis considered above them (3-3.1 and 3-3.2, p28-29) | 30 s mean at 10 m for ships of about 1000 tons displacement and above. Smaller craft follow shorter gusts (3-8.1, p38) | The 30 s speed is held constant for mooring service types I and II (3-3.1, p28) |
+| UFC 4-159-03 | Steady 30 s wind for service types 1 and 2, dynamic analysis considered above them (3-3.1 and 3-3.2, p28-29) | 30 s mean at 10 m for ships of about 1000 tons displacement and above. Smaller craft follow shorter gusts (3-8.1, p38) | The 30 s speed is held constant for mooring service types 1 and 2 (3-3.1, p28) |
 | DNV-RP-C205 | Slow wind force on an anchored floater comes from a wind spectrum (5.6.1.2, p51) | Climate given as a ten-minute mean at 10 m. Names the one-minute mean as the usual meaning of sustained wind (2.1.1 and 2.1.2.1, p14) | Sustained speed for the load on the whole structure, a shorter mean for one component (5.1, p47) |
 | ISO 19901-1 | Floating structures: wind in detail, with the gust spectrum about the hourly mean (7.2, p18; A.7.2, p36-37) | One-hour mean at 10 m. Defines sustained wind as a mean over ten minutes or longer (3.37, p7; A.7.3, p37) | Local load: 3 s gust. Whole structure: 5 s below 50 m wide, 15 s above. With extreme waves: one minute, or one hour if the structure hardly responds (A.7.2, p37) |
 | API RP 2A-WSD | Written for fixed platforms; no mooring rule in the wind clause (2.3.2, p18-20) | One-hour mean at 32.8 ft (10 m). A speed needs its height and duration to mean anything (2.3.2.a and b, p18-19) | 3 s for a member, 5 s for a structure below 50 m wide, 15 s above. With extreme waves: one minute, or one hour if it hardly responds (2.3.2.b.3, p19) |
@@ -157,10 +157,10 @@ Table 3. Mooring requirement, reference speed and what is held steady.
 | OCIMF MEG4 | None of its own (9.3.4.1, p208) | none; the standard criteria are steady (3.2.2, p49-50) | Not needed for the standard criteria (3.2.2, p49-50; 9.3.4.1, p208) | not established |
 | PIANC WG 153B | Refers to other documents (7.3, p7-152) | Time series asked for; the spectrum is not established (7.3, p7-152) | Recommended in the later design phases unless the site is benign (p7-163) | not established |
 | BS 6349-1 | One factor, 0.85, from 3 s to one minute (34, p100) | not established | not established | not established |
-| UFC 4-159-03 | Ratios to the 30 s speed, separate for hurricane and other winds, independent of speed (Figure 3-5, p39) | not established | Discussed for service types III and IV and for extreme events (3-3.2, p29) | Short-lived events such as gust fronts are treated as non-stationary, outside the 30 s method (3-8.1, p38) |
+| UFC 4-159-03 | Ratios to the 30 s speed, separate for hurricane and other winds, independent of speed (Figure 3-5, p39) | not established | Discussed for service types 3 and 4 and for extreme events (3-3.2, p29) | Short-lived events such as gust fronts are treated as non-stationary, outside the 30 s method (3-8.1, p38) |
 | DNV-RP-C205 | Froya model from the hourly mean, which keeps the return period. A second formula from the ten-minute mean does not. Suggests adding a margin for conversion uncertainty (2.3.2.11 and 2.3.2.12, p16; 2.3.2.21, p17) | Froya spectrum over water when slow response matters, down to a period of 40 minutes (2.3.4.12, p20) | When the wind has energy near a natural frequency. Notes slow surge, sway and yaw of anchored floaters (5.1, p47; 5.6.1.2, p51) | The conversions do not apply (2.3.2.18, p17) |
 | ISO 19901-1 | Shorter means from the hourly mean, falling with the logarithm of the period. Turbulence grows with speed (A.7.3, Eq. A.3 and A.4, p38) | One-point spectrum stated for periods of 2 s to 600 s (A.7.4, p38-39) | Considered when the structure responds strongly at periods above 20 s. Floating structures need the wind studied in detail (7.2, p18; A.7.2, p37) | Needs a time series; neither the conversion nor a spectrum applies (7.4, p19; A.7.3 Note 3, p38) |
-| API RP 2A-WSD | Same form as ISO, in US units (2.3.2.b.1, Eq. 2.3.2-1 to -3, p19) | Same form as NPD, in US units. API RP 2SK reports errors in this printing (2.3.2.b.2, p19; API RP 2SK Appendix B, p59) | When the wind has energy near the platform's natural frequencies (2.3.2.a, p18) | not established |
+| API RP 2A-WSD | Same form as ISO, in foot units (2.3.2.b.1, Eq. 2.3.2-1 to -3, p19) | Same form as NPD, in foot units. API RP 2SK reports errors in this printing (2.3.2.b.2, p19; API RP 2SK Appendix B, p59) | When the wind has energy near the platform's natural frequencies (2.3.2.a, p18) | not established |
 | API RP 2MET | Depends on the storm: Froya for winter storms, a separate gust and turbulence model for tropical cyclones, a fixed step from one minute to 3 s for squalls (A.7.3.1 to A.7.3.4, p49-52) | Not applicable to squalls (7.4, p22) | Considered above a 20 s period of excitation (A.7.2, p48-49) | Time series, on a one-minute reference speed (7.4, p22; A.7.3.4, p51) |
 | ASCE 7 | Curve of short means over the hourly mean, independent of speed (Commentary Figure C6-2, p298) | not established | not established | not established |
 | EN 1991-1-4 | Through turbulence intensity, not through an averaging period (4.5, p22-23) | Used inside the structural-factor procedure (Annex B, p102-105) | not established | not established |
@@ -192,7 +192,7 @@ Three differences matter most:
 - **"Sustained" has two meanings.** DNV-RP-C205 uses it for one minute (2.1.1, p14). ISO
   19901-1 defines it as ten minutes or longer (3.37, p7). At this storm the two differ by
   a factor of 1.23 on force. Quote the period, not the word.
-- **Steady gust or mean plus spectrum.** MEG4, BS 6349-1 and UFC service types I and II hold
+- **Steady gust or mean plus spectrum.** MEG4, BS 6349-1 and UFC service types 1 and 2 hold
   one short mean constant. DNV-OS-E301 defines the load as mean plus spectrum. API RP 2SK
   accepts a steady minute for a permanent mooring only if it is shown to be more severe.
 - **Slow response is where the spectrum is weakest.** ISO and DNV-OS-E301 state the spectrum
@@ -343,7 +343,7 @@ are not evaluated.
 
 | Analysis | Wind to use | Basis | Watch for |
 | --- | --- | --- | --- |
-| Ship at a standard berth, steady check | 30 s mean, constant | OCIMF MEG4 3.2.2; UFC types I and II | Convert the site speed to 30 s first |
+| Ship at a standard berth, steady check | 30 s mean, constant | OCIMF MEG4 3.2.2; UFC types 1 and 2 | Convert the site speed to 30 s first |
 | Mobile offshore mooring, steady check | One-minute mean, constant | API RP 2SK 3.3, Method 1 | Not for final design of a permanent mooring by default |
 | Permanent mooring, dynamic analysis | One-hour mean plus NPD/ISO spectrum | API RP 2SK 3.3, Method 2; DNV-OS-E301 B302 to B304 | Low-frequency damping strongly affects the result; use ten or more records |
 | Berth in the later design phase | Wind time series | PIANC WG 153B p7-163 | The spectrum to use is not established there |

@@ -96,12 +96,12 @@ codes:
     evidence: notes
     rows: ["UFC (2016), non hurricane", "UFC (2016), hurricane", "UFC (2016) Figure 3-5, 3 s speed step"]
     speed: {text: "30 s mean at 10 m for ships of about 1000 tons displacement and above. Smaller craft follow shorter gusts", clause: "3-8.1, p38"}
-    steady: {text: "The 30 s speed is held constant for mooring service types I and II", clause: "3-3.1, p28"}
+    steady: {text: "The 30 s speed is held constant for mooring service types 1 and 2", clause: "3-3.1, p28"}
     conversion: {text: "Ratios to the 30 s speed, separate for hurricane and other winds, independent of speed", clause: "Figure 3-5, p39"}
     spectrum: {text: "not established", clause: ""}
-    dynamic: {text: "Discussed for service types III and IV and for extreme events", clause: "3-3.2, p29"}
+    dynamic: {text: "Discussed for service types 3 and 4 and for extreme events", clause: "3-3.2, p29"}
     squalls: {text: "Short-lived events such as gust fronts are treated as non-stationary, outside the 30 s method", clause: "3-8.1, p38"}
-    mooring: {text: "Steady 30 s wind for service types I and II, dynamic analysis considered above them", clause: "3-3.1 and 3-3.2, p28-29"}
+    mooring: {text: "Steady 30 s wind for service types 1 and 2, dynamic analysis considered above them", clause: "3-3.1 and 3-3.2, p28-29"}
 
   - id: dnv-rp-c205
     code: DNV-RP-C205
@@ -139,8 +139,8 @@ codes:
     rows: ["API RP 2A-WSD, component"]
     speed: {text: "One-hour mean at 32.8 ft (10 m). A speed needs its height and duration to mean anything", clause: "2.3.2.a and b, p18-19"}
     steady: {text: "3 s for a member, 5 s for a structure below 50 m wide, 15 s above. With extreme waves: one minute, or one hour if it hardly responds", clause: "2.3.2.b.3, p19"}
-    conversion: {text: "Same form as ISO, in US units", clause: "2.3.2.b.1, Eq. 2.3.2-1 to -3, p19"}
-    spectrum: {text: "Same form as NPD, in US units. API RP 2SK reports errors in this printing", clause: "2.3.2.b.2, p19; API RP 2SK Appendix B, p59"}
+    conversion: {text: "Same form as ISO, in foot units", clause: "2.3.2.b.1, Eq. 2.3.2-1 to -3, p19"}
+    spectrum: {text: "Same form as NPD, in foot units. API RP 2SK reports errors in this printing", clause: "2.3.2.b.2, p19; API RP 2SK Appendix B, p59"}
     dynamic: {text: "When the wind has energy near the platform's natural frequencies", clause: "2.3.2.a, p18"}
     squalls: {text: "not established", clause: ""}
     mooring: {text: "Written for fixed platforms; no mooring rule in the wind clause", clause: "2.3.2, p18-20"}
