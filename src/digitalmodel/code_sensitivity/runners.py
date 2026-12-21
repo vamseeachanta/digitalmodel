@@ -437,21 +437,23 @@ def berth_line_meg4(inputs: Mapping[str, Any]) -> CodeRun:
 
 
 def berth_line_ufc(inputs: Mapping[str, Any]) -> CodeRun:
-    from digitalmodel.subsea.mooring_analysis.berth_limits import UFC_4_159_03_2020_LIMITS as ufc
+    from digitalmodel.subsea.mooring_analysis.berth_limits import UFC_4_159_03_LIMITS as ufc
     from digitalmodel.subsea.mooring_analysis.berth_limits import line_working_limit_kn
 
     fraction = ufc[f"line_fraction_{inputs['material']}"]
     wet = ufc["wet_nylon_strength_factor"] if inputs["wet_nylon"] else None
     allowed = line_working_limit_kn(inputs["line_mbl_kn"], fraction, wet)
     notes = (
-        "quasi-static design with all lines intact on new break strength; with any one member missing the factor "
-        "may fall to 75 % of the intact value (3-2.7, p. 22)",
-        "heavy weather moorings: lines should give a factor of safety of 2.5 against breaking (11-4.2, p. 181)",
+        "quasi-static design with all lines intact on new break strength; with any one member missing the remaining "
+        "members keep at least 75 % of the intact factors of safety (3-2.7)",
+        "factors of safety unchanged from the superseded 12 March 2020 PDF (3-2.8, Table 3-7, p. 23)",
+        "heavy weather moorings: the 2026 UFC refers to UFS 4-159-03 (11-1), which is not on WBDG on 21 Dec 2026; "
+        "the 2020 edition gave a factor of safety of 2.5 against breaking (11-4.2, p. 181), so the current value is "
+        "not established",
         "no winch brake setting found in a text search of the document",
-        "vertical angle: Table 3-18, p. 51 asks to limit the vertical angles of lines from ship to pier and gives "
-        "no number",
+        "vertical angle: no rule in the 2026 UFC (3-11 refers to UFS 4-159-03); the 2020 edition, Table 3-18, "
+        "p. 51, asked to limit the vertical angles of lines from ship to pier and gave no number",
         _pretension_note(inputs, None, None, "no percentage of MBL found for ships at piers in a text search"),
-        "the public copy is stamped SUPERSEDED; the edition that replaces it is not checked",
     ) + ((wet.source,) if wet else ())
     steps = {"line working fraction of MBL": Step(fraction.value, LOAD_FACTOR, "-"),
              "wet strength factor": Step(wet.value if wet else 1.0, MATERIAL_FACTOR, "-")}

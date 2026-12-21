@@ -4,8 +4,9 @@ Hand values: an 80 t line, MBL 80 x 9.80665 = 784.532 kN, synthetic, dry; ship d
 (IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1 at 2900 m2 side area); steady tension 300 kN; pretension 7.5 % MBL.
 
 OCIMF MEG4 (2018), pp. 97 and 153 (paraphrased in berth_limits): 0.50 x 784.532 = 392.266 kN, passes.
-UFC 4-159-03 (12 March 2020), 3-2.8, Table 3-7, p. 23: factor of safety 3.0, 784.532 / 3 = 261.511 kN, fails.
-  Wet nylon (Table 3-7 note b): 0.85 x 261.511 = 222.284 kN. Wire: MEG4 0.55 x 784.532 = 431.493 kN; UFC 261.511 kN.
+UFC 4-159-03, Moorings, Digital UFC version 12/04/2026 (published 4 Dec 2026), 3-2.8, Table 3-4: factor of safety
+  3.0 on new line, 784.532 / 3 = 261.511 kN, fails (unchanged from the 12 March 2020 PDF, Table 3-7, p. 23).
+  Wet nylon (Table 3-4 note b): 0.85 x 261.511 = 222.284 kN. Wire: MEG4 0.55 x 784.532 = 431.493 kN; UFC 261.511 kN.
 PIANC MarCom WG 153B (2022), 7.5, p. 7-171: brake at 0.60 x 640 = 384.0 kN, not a working limit of the line, so not
   comparable; 7.5 % is inside its typical 5 to 10 % (p. 7-166).
 """
@@ -16,7 +17,7 @@ import pytest
 from digitalmodel.code_sensitivity import REGISTRY, code_sensitivity
 from digitalmodel.code_sensitivity.report import input_assessments, render_report
 
-MEG4, UFC, PIANC = "OCIMF MEG4 (2018)", "UFC 4-159-03 (2020)", "PIANC MarCom WG 153B (2022)"
+MEG4, UFC, PIANC = "OCIMF MEG4 (2018)", "UFC 4-159-03 (2026)", "PIANC MarCom WG 153B (2022)"
 MBL = 80 * 9.80665
 CASE = dict(tension_kn=300.0, line_mbl_kn=784.5, ship_design_mbl_kn=640.0, pretension_percent_mbl=7.5)
 
@@ -82,7 +83,11 @@ def test_brake_note_and_sources_carry_clause_and_page():
     m, u = row(res, MEG4), row(res, UFC)
     assert m["steps"]["brake holding load"]["value"] == pytest.approx(384.0)
     assert any("0.489 of the line MBL" in n for n in m["notes"])
-    assert "Table 3-7, p. 23" in u["basis"] and "SUPERSEDED" in " ".join(u["notes"])
+    assert "3-2.8, Table 3-4" in u["basis"] and "version 12/04/2026" in u["basis"]
+    notes = " ".join(u["notes"])
+    assert "Table 3-7, p. 23" in notes and "unchanged" in notes and "SUPERSEDED" not in notes
+    # Guidance the 2026 UFC moved to UFS 4-159-03, which is not public: kept as 2020 values and marked so.
+    assert any("11-4.2, p. 181" in n and "not established" in n for n in u["notes"])
     assert "7.5, p. 7-171" in row(res, PIANC)["basis"]
 
 

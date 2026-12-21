@@ -53,17 +53,15 @@ MEG4_EXAMPLE_LIMITS = {
 }
 
 
-#: UFC 4-159-03, Moorings (12 March 2020). The public copy on wbdg.org is stamped SUPERSEDED; the edition that
-#: replaces it is not checked here. Table 3-7 gives minimum quasi-static factors of safety on new break strength.
-UFC_4_159_03_2020_LIMITS = {
-    "line_fraction_synthetic": Limit(
-        1 / 3.0, "UFC 4-159-03 (12 March 2020), 3-2.8, Table 3-7, p. 23: factor of safety 3.0 on new synthetic line"
-    ),
-    "line_fraction_wire": Limit(
-        1 / 3.0, "UFC 4-159-03 (12 March 2020), 3-2.8, Table 3-7, p. 23: factor of safety 3.0 on new wire rope"
-    ),
+#: UFC 4-159-03, Moorings, Digital UFC version 12/04/2026 (published 4 December 2026 on digital.wbdg.org; it
+#: supersedes the PDF of 12 March 2020). 3-2.8, Table 3-4 gives minimum quasi-static factors of safety on new break
+#: strength; the values are those of the 2020 edition, Table 3-7, p. 23. The digital edition has no page numbers.
+_UFC_2026 = "UFC 4-159-03 (Digital UFC, version 12/04/2026)"
+UFC_4_159_03_LIMITS = {
+    "line_fraction_synthetic": Limit(1 / 3.0, f"{_UFC_2026}, 3-2.8, Table 3-4: factor of safety 3.0 on new synthetic line"),
+    "line_fraction_wire": Limit(1 / 3.0, f"{_UFC_2026}, 3-2.8, Table 3-4: factor of safety 3.0 on new wire rope"),
     "wet_nylon_strength_factor": Limit(
-        0.85, "UFC 4-159-03 (12 March 2020), Table 3-7, note b, p. 23: effective strength of wet nylon less 15 %"
+        0.85, f"{_UFC_2026}, Table 3-4, note b: effective strength of wet nylon less 15 %"
     ),
 }
 
