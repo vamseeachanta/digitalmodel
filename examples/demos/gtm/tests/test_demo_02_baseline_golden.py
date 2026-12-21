@@ -314,6 +314,52 @@ def _code_name_map():
     return {display: code for code, display in demo.CODE_NAMES.items()}
 
 
+def test_lifecycle_comparison_preserves_each_phase_and_gap(tmp_path, _code_name_map):
+    config = _edited_config(tmp_path, _code_name_map, **{"sweep.sizes": ['16"', '20"']})
+    # Synthetic demands (operation, shutdown) are (6, 4) and (7, 5).
+    # Divide by capacities 10, 8 and 5 respectively. One shutdown result is missing.
+    lifecycle = {
+        '16"': {
+            "DNV-ST-F101": {"Operation": 6 / 10, "Shutdown": 4 / 10},
+            "API RP 1111": {"Operation": 6 / 8, "Shutdown": 4 / 8},
+            "PD 8010-2": {"Operation": 6 / 5, "Shutdown": 4 / 5},
+        },
+        '20"': {
+            "DNV-ST-F101": {"Operation": 7 / 10, "Shutdown": 5 / 10},
+            "API RP 1111": {"Operation": 7 / 8, "Shutdown": 5 / 8},
+            "PD 8010-2": {"Operation": 7 / 5},
+        },
+    }
+    figure, returned = demo.build_chart_1_lifecycle(cached_lifecycle=lifecycle, config=config)
+    assert returned == lifecycle
+    menu, = figure.layout.updatemenus
+    assert len(menu.buttons) == 5
+    assert all(trace.x == ("Operation", "Shutdown") for trace in figure.data)
+    assert [trace.name for trace in figure.data if trace.visible] == _VALID_CODE_DISPLAY
+    assert '20"' in menu.buttons[menu.active].label
+
+    # A view selects existing bars and changes their legend, never the phase data.
+    def view(label):
+        button, = [b for b in menu.buttons if b.label.startswith(label)]
+        assert button.method == "restyle"
+        update, = button.args
+        assert "x" not in update and "y" not in update
+        assert update["visible"] == update["showlegend"]
+        indices = [i for i, visible in enumerate(update["visible"]) if visible]
+        assert len({update["marker.color"][i] for i in indices}) == len(indices)
+        return [(update["name"][i], figure.data[i].y) for i in indices]
+
+    assert view('Compare codes for 16"') == [
+        ("DNV-ST-F101", (0.6, 0.4)), ("API RP 1111", (0.75, 0.5)), ("PD 8010-2", (1.2, 0.8)),
+    ]
+    assert view("Compare sizes under DNV-ST-F101") == [('16"', (0.6, 0.4)), ('20"', (0.7, 0.5))]
+    assert view("Compare sizes under API RP 1111") == [('16"', (0.75, 0.5)), ('20"', (0.875, 0.625))]
+    assert view("Compare sizes under PD 8010-2") == [('16"', (1.2, 0.8)), ('20"', (1.4, None))]
+    assert view('Compare codes for 20"') == [
+        ("DNV-ST-F101", (0.7, 0.5)), ("API RP 1111", (0.875, 0.625)), ("PD 8010-2", (1.4, None)),
+    ]
+
+
 def test_pressure_sweep_report_uses_selected_catalogue_walls(tmp_path, _code_name_map):
     import pandas as pd
     import plotly.graph_objects as go

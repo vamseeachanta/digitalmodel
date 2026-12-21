@@ -19,11 +19,20 @@ from digitalmodel.solvers.orcaflex.format_converter.single_to_spec import (
 )
 
 
+from tests.solvers.orcaflex.format_converter import conftest
+
+
 @pytest.fixture(scope="module")
-def modular_conversion(spec_file, tmp_path_factory):
+def conversion_spec() -> Path:
+    """Share the checked input only for read-only conversion assertions."""
+    return conftest.require_path(conftest.SPEC_FILE)
+
+
+@pytest.fixture(scope="module")
+def modular_conversion(conversion_spec, tmp_path_factory):
     """Share the read-only conversion output and report across assertions."""
     output = tmp_path_factory.mktemp("spec_to_modular") / "modular_output"
-    return output, SpecToModularConverter().convert(source=spec_file, target=output)
+    return output, SpecToModularConverter().convert(source=conversion_spec, target=output)
 
 
 class TestSpecToModularConverter:
@@ -84,10 +93,10 @@ class TestSpecToModularConverter:
 
 
 @pytest.fixture(scope="module")
-def single_conversion(spec_file, tmp_path_factory):
+def single_conversion(conversion_spec, tmp_path_factory):
     """Share the read-only conversion output and report across assertions."""
     output = tmp_path_factory.mktemp("spec_to_single") / "output.yml"
-    return output, SpecToSingleConverter().convert(source=spec_file, target=output)
+    return output, SpecToSingleConverter().convert(source=conversion_spec, target=output)
 
 
 class TestSpecToSingleConverter:
