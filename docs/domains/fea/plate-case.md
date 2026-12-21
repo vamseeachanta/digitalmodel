@@ -126,6 +126,25 @@ for each support. The first mesh has no previous value.
   changes from −51.0190 to −51.7120 to −51.6050 N mm/mm.
   This accounts for the oscillation in the combined check.
 
+**What explains the difference from the hand value.** For the simply
+supported plate, the finest mesh is 0.001945 mm above the hand value. Two
+known effects cover about 12.5% of that gap:
+
+| Effect | Size (mm) | Share of the gap (%) |
+|---|---:|---:|
+| Rounding of the hand coefficient, 0.221804 against 0.221676 | 0.000128 | 6.6 |
+| Shear flexibility, which thin-plate theory leaves out | 0.000115 | 5.9 |
+| Not explained | 0.001702 | 87.5 |
+
+The shear estimate is the [Navier solution for a Mindlin
+plate](https://sigmaepsilonsolidfourier.readthedocs.io/en/latest/theory_guide/mindlin_plates_navier.html)
+with an assumed shear correction factor of 5/6. It is a diagnostic. The hand
+value and its limits stay as they are, and the cause of the remaining
+0.001702 mm is **not established**. The estimate does not apply to the clamped
+plate: shear flexibility raises deflection, and that result is below the hand
+value. The clamped result still moved 1.339% at the last step. It needs a
+finer mesh before its difference can be explained.
+
 | Quantity | Simply supported analytic | Supported FE 32×32 | Clamped analytic | Clamped FE 32×32 |
 |---|---:|---:|---:|---:|
 | Center w (mm) | 0.221676 | 0.223621 | 0.068796 | 0.0682837 |
