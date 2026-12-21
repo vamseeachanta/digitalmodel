@@ -1,10 +1,9 @@
 # Deckhand MCP sensitivity map
 
-**Use full input sweeps for 12 of the 39 calculations.** The other 27 support a qualitative
-class statement while the operating assumptions and governing mechanism hold.
-These are planning recommendations. No sweeps were run.
-
-The following groups need full sweeps.
+**The 27 class calculations now have [two-point results](sensitivity-map.yaml).**
+Of 185 numeric inputs varied separately, 170 changed at least one result, 3 left every
+tracked result unchanged and 12 lacked a supported comparison. The [ten-step sweeps](sensitivity/README.md)
+cover the other 12 calculations in the following groups.
 
 - pipeline stability and protection — `stability_weight`, `cathodic_protection_anode_design`
 - fatigue, floating response and foundations — `sn_fatigue_life`, `semisub_heave`, `semisub_stability`, `mudmat_bearing_capacity`
@@ -18,7 +17,8 @@ The following groups need full sweeps.
 
 - **Class** permits “sensitivity based on past experience for this class” when a reviewer
   can identify comparable cases with the same geometry, service, method and load regime.
-  Past-case evidence here is **not established**. Without it, state the physical trend only.
+  Past-case evidence here is **not established**. Report the measured response for the
+  stated example. Attribution to experience requires comparable records.
   Escalate to a sweep if credible variation could change the decision, governing branch or validity.
 - **Sweep** means varying all material uncertain inputs over justified project ranges and valid
   categorical choices. Preserve dependencies such as coincident loads and compatible soil properties.
@@ -27,6 +27,46 @@ The following groups need full sweeps.
 - Check code and edition separately for each applicable service. Hold physical inputs fixed when
   comparing methods and identify changes in factors, limits and outputs. Do not rank unlike
   limit states or average verdicts. A failed validity check calls for a different model.
+
+## Two-point results
+
+The 20 December 2026 run used synthetic cases. The local replay on 21 December
+includes the corrected tonne-force conversion from #5497. In each class entry, `two_point.case`
+gives the inputs and `baseline` names the outputs and units. Each `change_pct` pair
+gives the signed result changes for **−10% then +10%** on the named input. All other
+inputs stay fixed. Dotted names select one field within a block. A percentage input
+moves by a tenth of its value. For example, a 10% tolerance becomes 9% and 11%.
+
+- Reducing the example wall by 10% raised collapse utilisation by 26.039096%.
+  Increasing it by 10% lowered utilisation by 17.348471%. The same wall changes
+  moved the buckle arrestor pressure limit by −22.342747% and +25.702074%.
+- A 10% decrease and increase in current speed changed drag by −19% and +21%.
+  The same pair applies to berthing energy versus approach speed.
+- Tensile strength did not govern containment or required wall at these points.
+  Defect capacity stayed fixed when temperature changed with a fixed strength reduction.
+- The ten calendar-year inputs left the index coverage at both ends. The riser
+  count and operating quote lacked reference ranges. Those results are **not established**.
+  For three other quotes only the converted index was available. The scope tool rounds
+  the unit values before the sweep computes percentages.
+
+These examples describe local responses. The steps do not define project ranges,
+approved factors or the response to simultaneous changes.
+
+### Reproduce the run
+
+The YAML `class_sweep` block pins both source revisions. In the Python 3.12 test
+environment, the [script](../../scripts/sensitivity/class_sweep.py) checks the
+25 digitalmodel cases with the first command. For all 27, set `WED` to the
+[worldenergydata checkout](https://github.com/vamseeachanta/worldenergydata/tree/db0787dad0b769fb30ffe77b70ea690d7067702e)
+with its public cost data and run the second command.
+
+```sh
+PYTHONPATH=src python scripts/sensitivity/class_sweep.py --digitalmodel-only
+PYTHONPATH="src:$WED/packages/worldenergydata-core/src:$WED/packages/worldenergydata-cost/src" python scripts/sensitivity/class_sweep.py
+```
+
+Append `--write` to the full run to update the results and run date. Check the
+source revisions and summary when refreshing the examples.
 
 ## Calculation index
 
