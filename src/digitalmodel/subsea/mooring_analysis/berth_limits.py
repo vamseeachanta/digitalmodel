@@ -53,6 +53,34 @@ MEG4_EXAMPLE_LIMITS = {
 }
 
 
+#: UFC 4-159-03, Moorings (12 March 2020). The public copy on wbdg.org is stamped SUPERSEDED; the edition that
+#: replaces it is not checked here. Table 3-7 gives minimum quasi-static factors of safety on new break strength.
+UFC_4_159_03_2020_LIMITS = {
+    "line_fraction_synthetic": Limit(
+        1 / 3.0, "UFC 4-159-03 (12 March 2020), 3-2.8, Table 3-7, p. 23: factor of safety 3.0 on new synthetic line"
+    ),
+    "line_fraction_wire": Limit(
+        1 / 3.0, "UFC 4-159-03 (12 March 2020), 3-2.8, Table 3-7, p. 23: factor of safety 3.0 on new wire rope"
+    ),
+    "wet_nylon_strength_factor": Limit(
+        0.85, "UFC 4-159-03 (12 March 2020), Table 3-7, note b, p. 23: effective strength of wet nylon less 15 %"
+    ),
+}
+
+#: PIANC MarCom WG 153B (2022). Paraphrased, see docs/domains/mooring/berth-pretension.md table 3. It gives the winch
+#: brake setting; a working limit of the line itself is not established from the clauses held in this repository.
+PIANC_WG153B_LIMITS = {
+    "brake_fraction_of_ship_mbl": Limit(0.60, "PIANC MarCom WG 153B (2022), 7.5, p. 7-171, winch brake setting"),
+}
+
+
+def line_working_limit_kn(mbl_kn: float, fraction: Limit, strength_factor: Limit | None = None) -> float:
+    """Highest steady tension a code allows in one line: fraction x MBL, times a strength reduction if given."""
+    if isinstance(mbl_kn, bool) or not math.isfinite(mbl_kn) or mbl_kn <= 0:
+        raise ValueError("the line MBL must be a finite positive number")
+    return fraction.value * mbl_kn * (strength_factor.value if strength_factor else 1.0)
+
+
 @dataclass(frozen=True)
 class Limits:
     """The limits of one berth plan. Leave out any that the project has not set."""
