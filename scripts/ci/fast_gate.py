@@ -61,9 +61,10 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
 ``run``     runs the selected files and records the outcome and the time it
             took. Files are grouped by the extras their nightly shard installs,
             so a test sees the packages it sees at night, and each group is one
-            pytest process (``--workers`` spreads whole files over pytest-xdist
-            workers). Files in ``scripts/ci/serial_tests.txt`` watch folders
-            that other tests write to; they run alone after the others.
+            pytest invocation. With ``--workers``, pytest-xdist spreads repository
+            contracts and workflow nodes by test and other groups by file.
+            Files in ``scripts/ci/serial_tests.txt`` watch folders that other tests
+            write to and run alone.
 
 ``agree``   records the fast gate's verdict beside the domain matrix's verdict
             for the same head, as JSON and as a job summary.
@@ -73,6 +74,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -222,6 +224,20 @@ def _literal_assignment(path: Path, name: str):
     return None
 
 
+@lru_cache(maxsize=1)
+def _family_pins(text: str, members: frozenset[str]) -> tuple[tuple[str, str], ...]:
+    """Share the selected paths across gate cases using the same implementation map."""
+    import yaml
+
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    document = yaml.load(text, Loader=loader) or {}
+    return tuple(
+        (entry["path"], FAMILY_NODE.format(family["id"]))
+        for family in document.get("families", []) if family.get("id") in members
+        for entry in family.get("implementations", []) if "path" in entry
+    )
+
+
 def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
     """Test nodes of the committed records that pin a changed path (see the table above).
 
@@ -231,18 +247,9 @@ def pinned_nodes(changed: list[str], root: Path = ROOT) -> dict:
     members = _literal_assignment(root / FAMILY_TEST, "MEMBERS") or {}
     map_path = root / IMPLEMENTATION_MAP
     if members and map_path.is_file():
-        import yaml
-
-        # The implementation map is several megabytes. Prefer PyYAML's native
-        # safe loader when available and keep the same constructors otherwise.
-        loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
-        document = yaml.load(map_path.read_text(encoding="utf-8"), Loader=loader) or {}
-        for family in document.get("families", []):
-            if family.get("id") not in members:
-                continue
-            for entry in family.get("implementations", []):
-                if entry.get("path") in paths:
-                    hits.setdefault(entry["path"], set()).add(FAMILY_NODE.format(family["id"]))
+        for path, node in _family_pins(map_path.read_text(encoding="utf-8"), frozenset(members)):
+            if path in paths:
+                hits.setdefault(path, set()).add(node)
     packs = _literal_assignment(root / PACK_TEST, "PACKAGES") or ()
     for path in paths:
         for package in packs:
@@ -679,8 +686,13 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
         return command
     # Worker start-up (a few seconds) costs more than it saves on a small selection.
     if workers and not group["serial"] and len(group["tests"]) > SERIAL_MAX_FILES:
-        # loadfile keeps a file's tests in one worker and in order, as in a nightly shard.
-        command += ["-n", workers, "--dist", "loadfile"]
+        if group.get("whole"):
+            # The independent repository contracts include several long checks
+            # in one file. Let idle workers take the next check as soon as possible.
+            command += ["-n", workers, "--dist", "load", "--maxschedchunk=1"]
+        else:
+            # Keep each module's fixtures and test order together as in a nightly shard.
+            command += ["-n", workers, "--dist", "loadfile"]
     return command
 
 

@@ -84,12 +84,11 @@ def test_an_entry_whose_atlas_is_gone_is_reported(tmp_path):
     ]
 
 
-def test_refresh_writes_the_entry_that_was_written_by_hand():
-    """For each current atlas with a regeneration entry, the generated entry equals
-    the committed one. Only the digests of the registry, refresh.py and generate.py
-    may differ: they are checked but do not enter the content fingerprint."""
+@pytest.fixture(scope="module")
+def current_regenerations():
+    """Pair each current atlas entry with the record rebuilt from this checkout."""
     committed = {row["manifest"]: row for row in _index()["atlases"]}
-    compared = 0
+    entries = []
     for workflow in refresh.parametric_workflow_ids():
         status = refresh.refresh_status(workflow)
         manifest = (
@@ -99,6 +98,17 @@ def test_refresh_writes_the_entry_that_was_written_by_hand():
         if status["stale"] or row is None or "source_publication" not in row:
             continue
         record = history.regeneration_record(workflow, manifest, ROOT)
+        entries.append((row, record))
+    assert entries, "no current atlas has a regeneration entry to compare"
+    return entries
+
+
+def test_refresh_writes_the_entry_that_was_written_by_hand(current_regenerations):
+    """For each current atlas with a regeneration entry, the generated entry equals
+    the committed one. Only the digests of the registry, refresh.py and generate.py
+    may differ: they are checked but do not enter the content fingerprint."""
+    for row, record in current_regenerations:
+        manifest = row["manifest"]
         assert set(record) == set(row), manifest
         assert {k: v for k, v in record.items() if k != "sources"} == {
             k: v for k, v in row.items() if k != "sources"
@@ -107,8 +117,6 @@ def test_refresh_writes_the_entry_that_was_written_by_hand():
         unhashed = {history.REGISTRY, history.REFRESH, history.WRAPPER}
         for name in set(row["sources"]) - unhashed:
             assert record["sources"][name] == row["sources"][name], (manifest, name)
-        compared += 1
-    assert compared, "no current atlas has a regeneration entry to compare"
 
 
 def test_a_record_whose_sources_do_not_rebuild_its_fingerprint_is_refused(
@@ -181,41 +189,18 @@ def test_new_entries_match_the_merge_result():
         history.verify_checkout(record, ROOT)
 
 
-def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused():
-    row = next(
-        r
-        for r in _index()["atlases"]
-        if "source_publication" in r
-        and history.REGISTRY in r["sources"]
-        and _verifies(_with_current_registry(r))
-    )
+def test_an_entry_whose_recorded_source_differs_from_the_merge_result_is_refused(
+    current_regenerations,
+):
+    # The registry and refresh code can change without changing a fingerprint.
+    # Start from a verified checkout so that only the registry digest is stale.
+    _, row = current_regenerations[0]
+    assert history.verify_checkout(row, ROOT) == row["content_fingerprint"]
     stale = json.loads(json.dumps(row))
-    stale["sources"][history.REGISTRY] = (
-        "0" * 64
-    )  # main moved the registry before the merge
-    base = {"atlases": [r for r in _index()["atlases"] if r is not row]}
+    stale["sources"][history.REGISTRY] = "0" * 64
+    base = {"atlases": [row]}
     assert history.unpublished_entries({"atlases": [stale]}, base) == [stale]
-    with pytest.raises(history.EvidenceError, match="Source digest mismatch"):
+    with pytest.raises(history.EvidenceError, match=f"Source digest mismatch: {history.REGISTRY}"):
         history.verify_checkout(stale, ROOT)
     # The same entry already on the base is not re-checked against the tree.
-    assert history.unpublished_entries({"atlases": [row]}, {"atlases": [row]}) == []
-
-
-def _with_current_registry(record) -> dict:
-    """The entry with the registry digest of this checkout.
-
-    A branch that adds a registry row changes the registry bytes without
-    rebuilding any atlas, so no committed entry verifies as it stands; every
-    other recorded source and the fingerprint must still verify.
-    """
-    current = json.loads(json.dumps(record))
-    current["sources"][history.REGISTRY] = history.sha256((ROOT / history.REGISTRY).read_bytes())
-    return current
-
-
-def _verifies(record) -> bool:
-    try:
-        history.verify_checkout(record, ROOT)
-    except history.EvidenceError:
-        return False
-    return True
+    assert history.unpublished_entries({"atlases": [row]}, base) == []

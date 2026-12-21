@@ -502,6 +502,16 @@ def test_pr_contracts_run_with_their_slow_tests(monkeypatch, tmp_path):
         assert (fast_gate.PR_MARKERS in command) is not bool(group.get("whole"))
 
 
+def test_contracts_share_workers_without_splitting_serial_groups():
+    tests = fast_gate.read_list(ROOT / "scripts/ci/repo_contract_tests.txt")
+    group = {"extras": ["test"], "serial": False, "whole": True, "tests": tests}
+    cmd = fast_gate.pytest_command(group, Path("j.xml"), "4", "", markers=fast_gate.PR_MARKERS)
+    assert cmd[-5:] == ["-n", "4", "--dist", "load", "--maxschedchunk=1"]
+    assert fast_gate.PR_MARKERS not in cmd
+    serial = fast_gate.pytest_command({**group, "serial": True}, Path("j.xml"), "4", "")
+    assert "-n" not in serial
+
+
 def test_a_data_file_a_manifest_pins_is_not_skipped(monkeypatch, tmp_path):
     """No code names the file, but a manifest pins it, so its tests run (Codex review on #5298)."""
     monkeypatch.setattr(fast_gate, "skip_tests", lambda changed: True)
