@@ -35,6 +35,12 @@ GENERATED_COORDINATES = "generated"
 SUPPLIED_COORDINATES = "supplied"
 
 
+def is_default_unit_range(index: pd.Index) -> bool:
+    """True for ``RangeIndex(0, n, 1)``: indistinguishable from generated labels."""
+    return (isinstance(index, pd.RangeIndex) and index.start == 0
+            and index.step == 1)
+
+
 class GridParser:
     """Static helpers for normalising wall-thickness grid data."""
 
@@ -104,6 +110,22 @@ class GridParser:
     def axial_coordinate_origin(df: pd.DataFrame) -> Optional[str]:
         """Return ``"generated"``, ``"supplied"`` or None (caller-built frame)."""
         return df.attrs.get(AXIAL_COORDINATES_ATTR)
+
+    @staticmethod
+    def axial_labels_generated(df: pd.DataFrame) -> bool:
+        """True when the row labels carry no physical axial coordinate (#3851).
+
+        Labels the parser generated (NumPy array, YAML list, CSV without an
+        index column) are counts, not coordinates.  A caller-built frame with
+        a default ``RangeIndex(0, n, 1)`` is indistinguishable from them and
+        is treated the same way; a real 1 in pitch must be passed as
+        ``row_spacing_in=1.0``.  A supplied coordinate column is never
+        generated, whatever its values.
+        """
+        origin = df.attrs.get(AXIAL_COORDINATES_ATTR)
+        if origin == GENERATED_COORDINATES:
+            return True
+        return origin != SUPPLIED_COORDINATES and is_default_unit_range(df.index)
 
     @staticmethod
     def validate_readings(df: pd.DataFrame, *, require_measured: bool = True) -> int:
