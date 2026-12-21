@@ -43,8 +43,7 @@ FULL_MATRIX_PATHS = {
     "conftest.py",
     "pytest.ini",
     PYPROJECT_PATH,
-    # Every shard installs from the lockfile. The full sweep no longer runs on a
-    # merge, so a dependency update selects the full matrix here.
+    # Every shard installs from the lockfile, including on scoped develop pushes.
     "uv.lock",
     # The engine dispatches every analysis. The shard closure requires the full
     # matrix for it, whatever a read trace reports (tests/scripts/test_closure_selection.py).
@@ -709,6 +708,20 @@ def touched_domains(
     return [domain for domain in domains if domain.name in selected_names]
 
 
+def longest_first(domains: list[Domain], owners: Path, timings: Path) -> list[Domain]:
+    """Use recorded JUnit seconds for priority only. Never infer coverage from timings."""
+    if not owners.is_file() or not timings.is_file():
+        return domains
+    shards = tomllib.loads(owners.read_text(encoding="utf-8"))["shards"]
+    seconds = json.loads(timings.read_text(encoding="utf-8"))
+
+    def estimate(domain: Domain) -> float:
+        files = shards.get(domain.name, {}).get("tests", [])
+        return sum(seconds.get(path, 0.0) for path in files)
+
+    return sorted(domains, key=estimate, reverse=True)
+
+
 def matrix_for(domains: list[Domain]) -> dict[str, list[dict[str, str]]]:
     """Build the hosted matrix payload."""
     return {
@@ -723,6 +736,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--domains-file", type=Path, default=Path("tests/DOMAINS.md"))
     parser.add_argument("--mode", choices=("full", "touched"), required=True)
+    parser.add_argument("--longest-first", action="store_true",
+                        help="order the matrix by recorded test seconds per domain")
     parser.add_argument("--base")
     parser.add_argument("--head")
     parser.add_argument(
@@ -813,6 +828,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.output_format == "json-matrix":
+        if args.longest_first:
+            selected = longest_first(selected, args.domains_file.with_name("OWNERS.toml"),
+                                     Path(__file__).with_name("test_durations.json"))
         print(json.dumps(matrix_for(selected), separators=(",", ":")))
     else:
         for domain in selected:

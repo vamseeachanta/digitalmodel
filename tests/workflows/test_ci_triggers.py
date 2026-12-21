@@ -779,15 +779,28 @@ def merge_fixture(root: Path, case: str) -> tuple[Path, Path, Path, str, str, st
     return runner, origin, head_origin, event_base, tip, head
 
 
+@pytest.fixture(scope="module")
+def shallow_merge(tmp_path_factory):
+    """Share the read-only remote for cases with the same one-commit divergence."""
+    return merge_fixture(tmp_path_factory.mktemp("merge-template"), "stale-event")
+
+
 @pytest.mark.parametrize("filename", MERGE_GUARDED)
 @pytest.mark.parametrize("case", (
     "stale-event", "conflict", "shallow", "fork-shallow", "full-history",
     "descendant", "no-api", "missing-parent", "wrong-base-parent",
     "wrong-head-parent", "extra-parent",
 ))
-def test_local_merge_behavior(filename: str, case: str, tmp_path: Path) -> None:
+def test_local_merge_behavior(filename: str, case: str, tmp_path: Path, shallow_merge) -> None:
     """Run the shipped script against real shallow repositories and conflicts."""
-    runner, origin, head_origin, event_base, tip, head = merge_fixture(tmp_path, case)
+    if case in {"stale-event", "no-api", "missing-parent", "wrong-base-parent",
+                "wrong-head-parent", "extra-parent"}:
+        template, origin, head_origin, event_base, tip, head = shallow_merge
+        # Fetches and malformed merges change the runner's objects, refs and
+        # shallow boundary. Give each case its own index and object store.
+        runner = shutil.copytree(template, tmp_path / "runner")
+    else:
+        runner, origin, head_origin, event_base, tip, head = merge_fixture(tmp_path, case)
     job, index = repository_checkouts(filename)[0]
     merge = job["steps"][index + 1]
     assert merge.get("id") == "build_merge"
@@ -892,22 +905,51 @@ def test_full_sweep_keeps_nightly_schedule() -> None:
     workflow = load_workflow("full-matrix-sweep.yml")
     triggers = workflow["on"] if "on" in workflow else workflow[True]
     assert triggers["schedule"] == [{"cron": "17 7 * * *"}]
+    command = next(s["run"] for job in workflow["jobs"].values() for s in job["steps"]
+                   if s.get("id") == "matrix")
+    assert "--mode full" in command and "--longest-first" in command
     assert "push" not in triggers
     assert "pull_request" not in triggers
     assert "workflow_dispatch" in triggers
 
 
 def test_push_to_main_still_runs_the_touched_domains() -> None:
-    """A merge is covered by the touched-domain run; the full sweep is the nightly tier.
-    A change to shared source or dependencies still selects every shard on that push."""
+    """Main covers all domains, including any skipped by a scoped PR."""
     workflow = load_workflow("quality-gates-by-domain.yml")
-    triggers = workflow["on"] if "on" in workflow else workflow[True]
-    assert "main" in triggers["push"]["branches"]
-    text = (WORKFLOWS / "quality-gates-by-domain.yml").read_text(encoding="utf-8")
-    push_arm = text[text.index('elif [ "$EVENT_NAME" = "push" ]; then'):]
-    push_arm = push_arm[:push_arm.index("else")]
-    assert "--mode touched" in push_arm
-    assert "--on-missing-base full" in push_arm
+    assert set(workflow["on"]["push"]["branches"]) == {"main", "develop"}
+    assert "pull_request" not in workflow["on"]
+
+
+@pytest.mark.parametrize(("event", "ref", "mode"), [
+    ("push", "main", "full"), ("push", "develop", "touched"),
+    ("workflow_dispatch", "develop", "full"),
+])
+def test_domain_matrix_scope(event, ref, mode, tmp_path):
+    """Execute the workflow branch with a fake detector, without a checkout or uv sync."""
+    workflow = load_workflow("quality-gates-by-domain.yml")
+    step = next(s for s in workflow["jobs"]["detect-domains"]["steps"] if s.get("id") == "detect")
+    script = """
+    uv() {
+        if [[ "$*" == *detect_touched_domains.py* ]]; then
+            echo "$*" > command
+            echo '{"include":[{"domain":"sample"}]}'
+        else
+            shift 2
+            "$@"
+        fi
+    }
+    """
+    env = dict(os.environ, EVENT_NAME=event, GITHUB_REF_NAME=ref, GITHUB_OUTPUT=str(tmp_path / "out"),
+               PUSH_BEFORE_SHA="old", PUSH_AFTER_SHA="new")
+    subprocess.run(["bash", "-eu", "-c", script + step["run"]], cwd=tmp_path, check=True, env=env)
+    command = (tmp_path / "command").read_text().split()
+    assert "--longest-first" in command
+    assert command[command.index("--mode") + 1] == mode
+    if mode == "touched":
+        assert command[command.index("--base") + 1] == "old"
+        assert command[command.index("--head") + 1] == "new"
+        assert command[command.index("--on-missing-base") + 1] == "full"
+    assert "has_domains=true" in (tmp_path / "out").read_text()
 
 
 def test_no_workflow_reads_the_pull_request_title_or_description() -> None:
@@ -1115,7 +1157,7 @@ def test_repo_structure_cancels_superseded_runs(
 
 
 def test_lockfile_change_runs_every_shard() -> None:
-    """With no full sweep on a merge, a dependency update must select the full matrix itself."""
+    """Even a scoped develop push must select the full matrix for dependency updates."""
     import importlib.util
 
     script = WORKFLOWS.parents[1] / "scripts" / "ci" / "detect_touched_domains.py"
