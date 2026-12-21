@@ -1,0 +1,177 @@
+# Synthetic test conditions. Field provenance and project bounds are not established.
+# Each calculation has one or more named cases. The first is the reference case.
+stability_weight:
+  lateral:
+    submerged_weight_n_per_m: 1600
+    horizontal_peak_n_per_m: 500
+    lift_peak_n_per_m: 300
+    mu_soil: 0.5
+    gamma_sc: 1.2
+    passive_resistance_n_per_m: 80
+    passive_resistance_basis: initial_penetration
+
+cathodic_protection_anode_design:
+  stand-off: &anode
+    b401_edition: "2010"
+    surface_area_m2: 12000
+    initial_current_density_ma_m2: 180
+    mean_current_density_ma_m2: 90
+    final_current_density_ma_m2: 130
+    initial_coating_breakdown_factor: 0.05
+    mean_coating_breakdown_factor: 0.12
+    final_coating_breakdown_factor: 0.18
+    design_life_years: 10
+    seawater_resistivity_ohm_m: 0.32
+    anode_type: stand_off
+    anode_net_mass_kg: 160
+    anode_length_m: 2
+    anode_utilisation_factor: 0.82
+    anode_equivalent_radius_m: 0.11
+    code_values:
+      values: {anode_capacity_ah_per_kg: 1900, design_driving_voltage_v: 0.24}
+  flush:
+    <<: *anode
+    anode_type: flush_mount
+    anode_equivalent_radius_m: null
+    anode_width_m: 0.24
+    anode_thickness_m: 0.15
+
+sn_fatigue_life:
+  library: &weld
+    detail_class: F
+    environment: air
+    thickness_mm: 32.000
+    stress_histogram:
+      - {stress_range_mpa: 125, cycles: 10000}
+      - {stress_range_mpa: 93, cycles: 20000}
+      - {stress_range_mpa: 35, cycles: 400000}
+    histogram_period_years: 1
+    design_life_years: 20
+    allowable_damage: 0.8
+  synthetic curve:
+    <<: *weld
+    # Invented two-slope example. Both branches meet at 100 MPa and 1e6 cycles.
+    code_values:
+      values:
+        m1: 3
+        log10_a1: 12
+        m2: 5
+        log10_a2: 16
+        slope_change_cycles: 1000000
+        thickness_exponent_k: 0.25
+        reference_thickness_mm: 25.000
+
+semisub_heave:
+  damped:
+    members:
+      - {name: port, x_m: -16, y_m: -13, z_bottom_m: -11, z_top_m: 10, diameter_m: 10}
+      - {name: starboard, x_m: 16, y_m: 13, z_bottom_m: -11, z_top_m: 10, diameter_m: 10}
+      - {name: lower, x_m: 2, y_m: 1, z_bottom_m: -18, z_top_m: -12.5, length_m: 52, width_m: 38}
+    mass_t: 12500
+    added_mass_t: 9000
+    damping_kn_s_m: 900
+    water_depth_m: 90
+    heading_deg: 30
+
+semisub_stability:
+  flooded:
+    pontoon: twin
+    columns_m: {length: 10, width: 8, spacing_long: 36, spacing_trans: 30, top: 26}
+    pontoon_m: {width: 13, height: 7}
+    draft_m: 14
+    weight_t: 9600
+    kg_m: 9
+    lcg_m: 0.25
+    # Box limits in x, y, z order from the hull origin.
+    tanks:
+      - {name: port, box_m: [[-19, 19], [-19, -11], [0.3, 5.7]], usable_fraction: 0.86}
+      - {name: starboard, box_m: [[-19, 19], [11, 19], [0.3, 5.7]], usable_fraction: 0.86}
+    compartments:
+      - {name: forward, box_m: [[16, 20], [13, 17], [8, 13]], permeability: 0.85}
+
+mudmat_bearing_capacity:
+  drained:
+    width_b_m: 5
+    length_l_m: 8
+    embedment_depth_m: 0.7
+    condition: drained
+    submerged_unit_weight_kn_m3: 9
+    vertical_load_kn: 2500
+    horizontal_load_kn: 300
+    moment_knm: 1000
+    eccentricity_axis: B
+    friction_angle_deg: 30
+    effective_cohesion_kpa: 4
+    interface_friction_angle_deg: 20
+  undrained:
+    width_b_m: 5
+    length_l_m: 8
+    embedment_depth_m: 0.7
+    condition: undrained
+    submerged_unit_weight_kn_m3: 9
+    vertical_load_kn: 2500
+    horizontal_load_kn: 300
+    moment_knm: 1000
+    eccentricity_axis: B
+    undrained_shear_strength_kpa: 35
+
+jtube_pull_in:
+  installation:
+    path:
+      - {kind: straight, length_m: 20, inclination_deg: 12}
+      - {kind: arc, radius_m: 15, start_inclination_deg: previous, end_inclination_deg: 85}
+    line:
+      - {name: product, length_m: 32, submerged_weight_kn_m: 0.65,
+         outer_diameter_m: 0.15, inner_diameter_m: 0.10, bending_stiffness_kn_m2: 850}
+      - {name: wire, length_m: 18, submerged_weight_kn_m: 0.14}
+    friction_coefficient: 0.22
+    back_tension_kn: 40
+    radial_clearance_m: 0.07
+    allowable_bending_stress_mpa: 235
+
+scatter_workability:
+  interpolated:
+    Hs: [1.2, 1.8, 2.4]
+    Tp: [7, 10]
+    counts: [[400, 200], [300, 500], [100, 200]]
+    limits: {Tp: [6, 11], Hs: [1.6, 2.5]}
+
+weather_window:
+  persistence:
+    hs_series_m: [1.1, 1.48, 1.2, 1.8, 1.05, 1.4, 1.1, 1.53, 1.35, 1.9]
+    time_step_hours: 3
+    hs_limit_m: 1.5
+    required_duration_hours: 9
+    required_workability_pct: 58
+
+casing_kick_tolerance:
+  vertical:
+    shoe_depth_ft: 5000
+    section_bottom_depth_ft: 10000
+    pore_emw_at_bottom_ppg: 12
+    fracture_emw_at_shoe_ppg: 15
+    trip_margin_ppg: 0.5
+    kick_margin_ppg: 1.1
+    kick_intensity_ppg: 0.6
+    influx_density_ppg: 2.5
+    hole_diameter_in: 12
+    pipe_diameter_in: 5
+    minimum_volume_bbl: 72
+
+decline_and_eur:
+  exponential: &production
+    first_month: "2024-01"
+    monthly_oil_rate_bopd: [1000, 965, 942, 912, 884, 859, 833, 806]
+    model: exponential
+    economic_limit_bopd: 40
+    max_forecast_months: 100
+  harmonic:
+    <<: *production
+    model: harmonic
+
+cash_flow_value:
+  annual:
+    # Dimensionless index. The first flow occurs at time zero.
+    cash_flows: [-100, 44, 48.4, 53.24]
+    discount_rate_percent: 10
+    period: annual

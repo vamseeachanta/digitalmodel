@@ -12,7 +12,7 @@ limitations: Historical cases and universal input ranges are not established. Th
 class_sweep:
   run_date: '2026-12-20'
   script: scripts/sensitivity/class_sweep.py
-  digitalmodel_revision: 1940584885f0b75e9b1e5f75c2363ca530f1b529
+  digitalmodel_revision: 24d653026976d76336e6a0759953286f28e1a8ca
   worldenergydata_revision: db0787dad0b769fb30ffe77b70ea690d7067702e
   past_case_evidence: not established
   basis: Synthetic inputs in two_point.case use the units in their names. All monetary inputs and

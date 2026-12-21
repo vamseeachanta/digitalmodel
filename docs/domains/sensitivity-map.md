@@ -2,10 +2,8 @@
 
 **The 27 class calculations now have [two-point results](sensitivity-map.yaml).**
 Of 185 numeric inputs varied separately, 170 changed at least one result, 3 left every
-tracked result unchanged and 12 lacked a supported comparison. The other 12 calculations
-still need full sweeps.
-
-The following groups need full sweeps.
+tracked result unchanged and 12 lacked a supported comparison. The [ten-step sweeps](sensitivity/README.md)
+cover the other 12 calculations in the following groups.
 
 - pipeline stability and protection — `stability_weight`, `cathodic_protection_anode_design`
 - fatigue, floating response and foundations — `sn_fatigue_life`, `semisub_heave`, `semisub_stability`, `mudmat_bearing_capacity`
@@ -32,7 +30,8 @@ The following groups need full sweeps.
 
 ## Two-point results
 
-The 20 December 2026 run used synthetic cases. In each class entry, `two_point.case`
+The 20 December 2026 run used synthetic cases. The local replay on 21 December
+includes the corrected tonne-force conversion from #5497. In each class entry, `two_point.case`
 gives the inputs and `baseline` names the outputs and units. Each `change_pct` pair
 gives the signed result changes for **−10% then +10%** on the named input. All other
 inputs stay fixed. Dotted names select one field within a block. A percentage input
