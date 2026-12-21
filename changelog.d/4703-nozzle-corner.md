@@ -1,0 +1,1 @@
+- CalculiX (#4703) separates the singular nozzle edge stress from the linearised wall stresses and checks torsional shear against the torque carried around the shell.

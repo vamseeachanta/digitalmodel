@@ -36,7 +36,37 @@ class Vessel:
         return self.nozzle_diameter / 2
 
 
-def mesh(directory: Path, v: Vessel, n: int):
+def _grade_corner(x, u, w, cells, v, n, splits):
+    """Bisect the strip next to the sharp edge, keeping the angular mesh."""
+    k = n + splits
+    # Distances from the corner, in fractions of each adjoining block.
+    edges = np.r_[0, 0.5 ** np.arange(splits, 0, -1), 1 : n + 1] / n
+
+    def grade(offset, below, above):
+        span = np.where(offset < 0, below, above)
+        return (
+            np.sign(offset)
+            * span
+            * np.interp(np.abs(offset) / span, np.linspace(0, 1, k + 1), edges)
+        )
+
+    r0 = v.b + v.tn
+    radius = np.hypot(x, u)
+    # Interior angular midsides can lie on chords. Restore their radii
+    # from the endpoints before grading so thin bricks do not invert.
+    rings = cells[np.all(radius[cells[:, :4]] <= r0 + v.t + 1e-6, axis=1)]
+    for mid, end in [(9, 1), (11, 3), (13, 5), (15, 7)]:
+        radius[rings[:, mid]] = radius[rings[:, end]]
+    mask = radius <= r0 + v.t + 1e-6
+    target = r0 + grade(radius[mask] - r0, v.tn, v.t)
+    scale = target / np.hypot(x[mask], u[mask])
+    x[mask] *= scale
+    u[mask] *= scale
+    mask = w <= v.t + 0.1 * v.projection + 1e-6
+    w[mask] = v.t + grade(w[mask] - v.t, v.t, 0.1 * v.projection)
+
+
+def mesh(directory: Path, v: Vessel, n: int, *, splits: int = 0):
     """Mesh in x,u,w then wrap u around the vessel axis, w through the wall."""
     params = dict(
         a=v.a, t=v.t, b=v.b, tn=v.tn, L=v.half_length, projection=v.projection, n=n
@@ -50,6 +80,9 @@ def mesh(directory: Path, v: Vessel, n: int):
         raise ValueError(
             "Need positive dimensions, a fitting nozzle patch and integer n"
         )
+    if type(splits) is not int or splits < 0:
+        raise ValueError("Corner splits must be a nonnegative integer")
+    params["splits"] = splits
     args = [s for key, val in params.items() for s in ("-setnumber", key, str(val))]
     directory.mkdir(parents=True, exist_ok=True)
     subprocess.run(
@@ -87,6 +120,8 @@ def mesh(directory: Path, v: Vessel, n: int):
         - 1
     )
     x, u, w = nodes[:, 1:].T
+    if splits:
+        _grade_corner(x, u, w, conn, v, n, splits)
     r = v.a + np.minimum(w, v.t)
     # Keep projected y=u within the patch so the bore is cylindrical even
     # through the shell. Outside it, complete the half circumference.
@@ -135,9 +170,15 @@ def pressure_cards(v, xyz, cells, pressure):
 ODD = {"P": (), "Vc": (1,), "VL": (0,), "Mc": (0,), "ML": (1,), "MT": (0, 1)}
 
 
-def tip_forces(v, xyz, component, magnitude):
+def tip_forces(v, xyz, component, magnitude, *, rim=False):
     """Tip loads about the end centre. L=x, c=y, nozzle axis=z."""
     ids = np.flatnonzero(near(xyz[:, 2], v.a + v.t + v.projection))
+    if rim:
+        if component != "MT":
+            raise ValueError("The rim loading comparison requires torsion")
+        ids = ids[near(np.hypot(*xyz[ids, :2].T), v.b + v.tn)]
+        if not len(ids):
+            raise ValueError("Missing nozzle tip rim")
     x, y = xyz[ids, :2].T
     # Each axis node is shared by two quadrants. Normalize the first
     # moments on the discrete tip so the reflected load has exact resultants.
@@ -156,10 +197,23 @@ def tip_forces(v, xyz, component, magnitude):
     return ids, f * (magnitude * w[:, None] / 4)
 
 
-def deck(v, xyz, cells, *, pressure=0, delta_t=0, gradient=0, external=None):
+def deck(
+    v,
+    xyz,
+    cells,
+    *,
+    pressure=0,
+    delta_t=0,
+    gradient=0,
+    external=None,
+    slide=False,
+    rim=False,
+):
     """Single static case. Gradient is the specified outer minus inner rise."""
     if not np.isfinite([pressure, delta_t, gradient]).all() or pressure < 0:
         raise ValueError("Expected finite loads with nonnegative internal pressure")
+    if (slide or rim) and (external is None or external[0] != "MT"):
+        raise ValueError("End restraint and tip variants require torsion")
     odd = ()
     if external is not None:
         component, magnitude = external
@@ -193,7 +247,8 @@ def deck(v, xyz, cells, *, pressure=0, delta_t=0, gradient=0, external=None):
         anchor = np.flatnonzero(near(x, v.half_length) & near(y, 0) & near(z, -v.a))
         fixed[anchor.item(), 2] = True
     else:
-        fixed[near(x, v.half_length)] = True
+        # In the sliding-end comparison retain both transverse restraints.
+        fixed[near(x, v.half_length), 1 if slide else 0 :] = True
     for i, dof in np.argwhere(fixed):
         yield f"{i + 1},{dof + 1},{dof + 1}"
     yield "*STEP\n*STATIC"
@@ -201,7 +256,7 @@ def deck(v, xyz, cells, *, pressure=0, delta_t=0, gradient=0, external=None):
         yield from pressure_cards(v, xyz, cells, pressure)
     if external is not None:
         yield "*CLOAD"
-        ids, forces = tip_forces(v, xyz, component, magnitude)
+        ids, forces = tip_forces(v, xyz, component, magnitude, rim=rim)
         for i, dof in np.argwhere(forces != 0):
             yield f"{ids[i] + 1},{dof + 1},{forces[i, dof]:.12g}"
     if delta_t or gradient:
@@ -240,6 +295,12 @@ def solve(directory, v, xyz, cells, **loads):
     return parser.parse_frd_file()
 
 
+def stress_tensors(results, ids):
+    """Select FRD tensors by zero-based mesh node indices."""
+    components = ("sxx", "syy", "szz", "sxy", "syz", "szx")
+    return np.array([[results["stresses"][i + 1][k] for k in components] for i in ids])
+
+
 def scl(v, xyz, results, station):
     """Through-wall line in the axial symmetry plane, from ID to OD."""
     x, y, z = xyz.T
@@ -255,11 +316,7 @@ def scl(v, xyz, results, station):
     distance = radius[ids] - v.a
     if len(ids) < 2 or not near(distance[0], 0) or not near(distance[-1], v.t):
         raise ValueError("Incomplete SCL")
-    components = ("sxx", "syy", "szz", "sxy", "syz", "szx")
-    stress = np.array(
-        [[results["stresses"][i + 1][k] for k in components] for i in ids]
-    )
-    return linearize(distance, stress)
+    return linearize(distance, stress_tensors(results, ids))
 
 
 @dataclass(frozen=True)

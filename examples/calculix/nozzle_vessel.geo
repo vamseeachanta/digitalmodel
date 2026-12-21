@@ -1,7 +1,8 @@
 // Quarter vessel in developed coordinates x, u, w. The driver wraps the
 // surface around x and keeps the bore straight along z. All dimensions in mm.
 DefineConstant[ a = 500, t = 10, b = 40, tn = 10, projection = 100,
-                L = 1200, n = 2 ];
+                L = 1200, n = 2, splits = 0 ];
+strips = n + splits; // Extra strips graded towards the corner in the driver.
 s = 2*(b+tn+t);
 Point(1) = {0,0,0};
 r[] = {b, b+tn, b+tn+t};
@@ -35,18 +36,18 @@ Curve Loop(41) = {52,53,-54,-55}; Plane Surface(41) = {41};
 Curve Loop(42) = {-41,55,-57,-56}; Plane Surface(42) = {42};
 
 Transfinite Curve {10,11,20,21,30,31,40,41,51,57} = 2*n+1;
-Transfinite Curve {12:14,22:24} = n+1;
+Transfinite Curve {12:14,22:24} = strips+1;
 Transfinite Curve {32:34} = 3*n+1 Using Progression 2^(1/n);
 Transfinite Curve {50,52,54} = 7*n+1 Using Progression 1.45^(1/n);
 Transfinite Curve {53,55,56} = 10*n+1 Using Progression 1.18^(1/n);
 Transfinite Surface "*";
 Recombine Surface "*";
 wall[] = Extrude {0,0,t} {
-  Surface{10,11,20,21,30,31,40,41,42}; Layers{n}; Recombine;
+  Surface{10,11,20,21,30,31,40,41,42}; Layers{strips}; Recombine;
 };
 // Each extrusion returns the roof, the volume, then four sides.
 neck[] = Extrude {0,0,projection} {
-  Surface{wall[0],wall[6]}; Layers{{n,3*n},{0.1,1}}; Recombine;
+  Surface{wall[0],wall[6]}; Layers{{strips,3*n},{0.1,1}}; Recombine;
 };
 Physical Volume(1) = Volume{:};
 Mesh.ElementOrder = 2;
