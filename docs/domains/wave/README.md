@@ -194,3 +194,5 @@ hand calculations in the tests and the comparison with
 `wind_energy.waves.morison_pile_load` check the table.
 
 See [combined environmental loads](../environmental-loads/combined-loads.md) for unit flow profiles and the seven wind-wave-current combinations.
+
+See [code spread](code-spread.md) for the same member run through the `code_sensitivity` framework (DNV-RP-C205, API RP 2A-WSD and ISO 19902), with Cd and Cm by KC, the kinematics factor and current blockage separated into physics and convention.
