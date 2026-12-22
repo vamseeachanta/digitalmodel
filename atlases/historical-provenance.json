@@ -11035,7 +11035,7 @@
         "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py": "66c95ef69829cc99109e3c1a961ff4e694e7e693de141a8c856be6038ae6f62a"
       },
       "artifacts": {
-        "atlases/fpso_mooring_full/7839b8b80f49/manifest.yaml": "3582e33d7c0f09b3a4d319d90f2fa06b714851fac6b5a61b702d33649f15fff5",
+        "atlases/fpso_mooring_full/7839b8b80f49/manifest.yaml": "1c4efa021812516ddf5bb21216b69b9d20ab2989d27d103fd65e73fda43fa774",
         "atlases/fpso_mooring_full/7839b8b80f49/grid.parquet": "d60a675a7e791ffd4f6897c80713e421cd14b1811b6a794aecfd0ecdd93bf0c8",
         "atlases/fpso_mooring_full/7839b8b80f49/surrogate.json": "864aca0c5876290b8c68e7e47ada8a733349f2755f3e4ebd2cfc20ee5c985117",
         "atlases/fpso_mooring_full/7839b8b80f49/validation.json": "691ee9ffb014b5ca08f5bfc4293f7cf8d1e66e3a232de26d6b3962b96e34b828"

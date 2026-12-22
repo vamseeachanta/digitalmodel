@@ -37,7 +37,7 @@ def test_default_pointer_names_an_atlas_built_from_the_current_basis():
 def test_exact_ocimf_lookup_preserves_the_published_atlas():
     """The #5614 lookup optimisation retains the #4363 grid and validation."""
     source = ATLAS_DIR / "16554ca09c6b"
-    updated = ATLAS_DIR / "71a821aef7de"
+    updated = ATLAS_DIR / "7839b8b80f49"
     manifest = yaml.safe_load((updated / "manifest.yaml").read_text())
     assert manifest["provenance"]["grid_and_validation_from"] == source.name
     assert (updated / "grid.parquet").read_bytes() == (source / "grid.parquet").read_bytes()

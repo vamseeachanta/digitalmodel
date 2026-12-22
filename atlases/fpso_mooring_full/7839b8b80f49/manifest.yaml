@@ -35,3 +35,4 @@ provenance:
   workflow_id: fpso-mooring-full
   content_fingerprint: 7839b8b80f49ea6d34a3396b5fa2ff536fab651b17d1ee57ba3e27cd9e082eda
   input_template_sha256: ceea81634767e673c67557e4f904d0b999990d1216b630c2ec71af2e1529024a
+  grid_and_validation_from: 16554ca09c6b
