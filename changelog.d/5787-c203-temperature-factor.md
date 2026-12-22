@@ -1,0 +1,1 @@
+- `temperature_derating_factor(standard="DNV")` and the air and seawater-CP temperature factor now use DNV-RP-C203 (October 2011) Sec. 1.2.2: 0.93492 at 200 °C and 0.84242 at 300 °C, against 0.930 and 0.860 before (#5787).

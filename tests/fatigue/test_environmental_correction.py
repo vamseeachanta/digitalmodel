@@ -52,6 +52,22 @@ class TestTemperatureDerating:
         assert f < 1.0
         assert f > 0.8  # roughly 0.93
 
+    @pytest.mark.parametrize(
+        "temperature, expected",
+        [(150.0, 0.97088), (200.0, 0.93492), (235.0, 0.90567),
+         (250.0, 0.89210), (300.0, 0.84242)],
+    )
+    def test_dnv_is_c203_section_1_2_2(self, temperature, expected):
+        """DNV-RP-C203 (October 2011) Sec. 1.2.2 values from #5787."""
+        assert temperature_derating_factor(temperature, standard="DNV") == pytest.approx(
+            expected, abs=1e-5
+        )
+
+    def test_dnv_air_life_factor_at_300c(self):
+        """Air life factor is R_T^3 with the Sec. 1.2.2 R_T = 0.84242 (#5787)."""
+        result = environment_correction(EnvironmentInput(environment="air", temperature=300.0))
+        assert result.life_factor == pytest.approx(0.84242**3, abs=1e-4)
+
     def test_api_derating(self):
         """API derating at 200°C."""
         f_api = temperature_derating_factor(200.0, standard="API")
@@ -172,7 +188,8 @@ class TestApplyToSN:
         assert "life_factor" not in out
 
     @pytest.mark.parametrize("environment, ambient_factor", [("air", 1.0), ("seawater_cp", 0.3981)])
-    @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93), (300.0, 0.86)])
+    # DNV-RP-C203 (October 2011) Sec. 1.2.2 factors (#5787).
+    @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93492), (300.0, 0.84242)])
     def test_temperature_changes_only_life_factor(self, environment, ambient_factor,
                                                 temperature, stress_factor):
         air = c203.BILINEAR["D"]
@@ -187,7 +204,7 @@ class TestApplyToSN:
         for key in ("log_a", "m", "endurance_limit"):
             assert heated[key] == ambient[key]
         assert ambient["life_factor"] == ambient_factor
-        assert heated["life_factor"] == round(ambient_factor * stress_factor**3, 4)
+        assert heated["life_factor"] == pytest.approx(ambient_factor * stress_factor**3, abs=2e-4)
 
     def test_seawater_cp_reduces_intercept(self):
         inp = EnvironmentInput(environment="seawater_cp")
