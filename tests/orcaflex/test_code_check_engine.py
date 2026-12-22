@@ -201,6 +201,23 @@ class TestAPIRP2SK:
         with pytest.raises(ValidationError, match="mbl_kN"):
             APIRP2SKInput()
 
+    def test_temporary_condition_factor_not_established(self):
+        """#5703: API RP 2SK (2005) Sec. 7.2, Table 5 has no temporary row.
+
+        On main before #5703 this condition returned an uncited 1.05.
+        """
+        inp = APIRP2SKInput(mbl_kN=7000.0, condition=LoadCondition.TEMPORARY)
+        with pytest.raises(ValueError, match="not established"):
+            inp.required_safety_factor()
+        with pytest.raises(ValueError, match="Table 5"):
+            check_mooring_api_2sk("ML1", 3000.0, 7000.0, LoadCondition.TEMPORARY)
+
+    def test_citation_names_2005_table_5(self):
+        """#5703: the factors are in Sec. 7.2, Table 5, not Sec. 6.2, Table 1."""
+        for doc in (APIRP2SKInput.__doc__, check_mooring_api_2sk.__doc__):
+            assert "Sec. 7.2, Table 5" in doc
+            assert "6.2" not in doc
+
     def test_mooring_check_passes(self):
         """Low tension relative to MBL should pass."""
         result = check_mooring_api_2sk(
