@@ -1,13 +1,17 @@
 source_type: standard
 source_description: "ISO 15589-2 offshore pipeline cathodic protection calculations with temperature-dependent current density"
 extracted_date: "2026-03-16"
-revised_date: "2026-09-25"
+revised_date: "2026-12-22"
 revision_note: >-
   #2213: the anode-resistance example (0.4785 ohm) was produced by the earlier
   ln(2L/r) - 0.5 expression, which is in neither ISO 15589-2 Annex A nor
   DNV-RP-B401 Table 10-7 (review 2026-09-24, #2211). It is re-derived from the
   long slender stand-off formula; the anode-output example that took that
   resistance as input is updated to match.
+  #4276: the references no longer cite Table 1 for current densities, section
+  5.2 for potentials or section 7.3 for temperature interpolation. Potentials
+  are cited to ISO 15589-2:2004 Table 1 / 6.2.2; the 150/200 mA/m2 densities
+  and their interpolation are the module basis. No expected value changes.
 legal_scan_passed: true
 category: "cathodic_protection"
 subcategory: "offshore_pipeline"
@@ -51,21 +55,21 @@ outputs:
     test_expected: 22.90
     tolerance: 0.1
 worked_examples:
-  - description: "Warm water initial current density (T=20 degC, above 15 degC threshold)"
+  - description: "Warm water initial current density, module basis (T=20 degC, above 15 degC threshold)"
     inputs:
       T_seawater_C: 20.0
     outputs:
       current_density_mA_m2: 150.0
     tolerance: 0.0
     use_as_test: true
-  - description: "Cold water initial current density (T=0 degC, below 7 degC threshold)"
+  - description: "Cold water initial current density, module basis (T=0 degC, below 7 degC threshold)"
     inputs:
       T_seawater_C: 0.0
     outputs:
       current_density_mA_m2: 200.0
     tolerance: 0.0
     use_as_test: true
-  - description: "Interpolated current density at 11 degC (150 + 50*(15-11)/(15-7) = 175)"
+  - description: "Interpolated current density at 11 degC, module basis (150 + 50*(15-11)/(15-7) = 175)"
     inputs:
       T_seawater_C: 11.0
     outputs:
@@ -140,11 +144,10 @@ assumptions:
   - "Protection potential -0.800 V vs Ag/AgCl"
   - "Maximum protection potential -1.100 V (hydrogen embrittlement limit)"
   - "The mass example passes 2000 A-h/kg explicitly; the module default is 2500 A-h/kg (ISO 15589-2:2004 Table 4, #4276), utilization factor 0.90 (7.4, sled anode)"
-  - "Temperature interpolation between 7 degC and 15 degC boundaries"
+  - "Temperature interpolation between 7 degC and 15 degC boundaries (module basis, no ISO 15589-2:2004 clause, #4276)"
 references:
-  - "ISO 15589-2 (2004), Section 5.2 (protection potentials)"
-  - "ISO 15589-2, Table 1 (current densities)"
-  - "ISO 15589-2, Section 7.3 (temperature dependence)"
+  - "ISO 15589-2:2004, Table 1 and 6.2.2 (protection potential criteria)"
+  - "Initial current densities 150/200 mA/m2 and their 7-15 degC interpolation: module basis (iso_15589_2.IC_WARM, IC_COLD), not ISO 15589-2:2004 values or clauses (#4276)"
   - "ISO 15589-2, Section 8.2 (coating breakdown)"
   - "ISO 15589-2, Section 8.3 (pipeline current demand)"
   - "ISO 15589-2, Section 8.4, Annex A (anode resistance)"
