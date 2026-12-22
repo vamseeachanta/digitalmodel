@@ -7,8 +7,10 @@
 #   dm-ci/python    the uv-managed CPython 3.12
 #   dm-ci/venv      the PR test environment (--extra test, as the gate's first
 #                   `uv run` builds it), bytecode compiled
-#   dm-ci/cache     the uv cache: every extra the gate installs (tests/OWNERS.toml),
-#                   assetutilities from its tag, the Quality Gates tools and pyyaml
+#   dm-ci/cache     the uv cache: the test extra, the cached `--with assetutilities`
+#                   environment, the Quality Gates tools and pyyaml. Groups with other
+#                   extras (fowt, cfd) download those wheels, as without the image.
+#                   Every byte here is downloaded by every job (about 100 MB/s).
 #   dm-ci/parse-cache.json  generate_owners.py parse results by file content
 #   repo            a blob-less depth-1 clone of the snapshot commit with the full
 #                   tree written out and an index that matches it
@@ -47,16 +49,6 @@ uv_env() {
   export UV_LINK_MODE=hardlink
 }
 
-# Extras the PR gate installs, from the committed shard table.
-gate_extras() {
-  python3 - "$WORKSPACE/tests/OWNERS.toml" <<'PY'
-import sys, tomllib
-with open(sys.argv[1], "rb") as handle:
-    shards = tomllib.load(handle).get("shards", {})
-print(" ".join(sorted({extra for shard in shards.values() for extra in shard.get("extras", [])} - {"test"})))
-PY
-}
-
 snapshot_repo() {
   local target=$1 sha
   sha=$(git -C "$WORKSPACE" rev-parse HEAD)
@@ -71,7 +63,14 @@ snapshot_repo() {
   git -C "$target" config core.checkStat minimal
   git -C "$target" config core.trustctime false
   git -C "$target" fetch -q --no-tags --depth=1 --filter=blob:none origin "+$sha:refs/remotes/origin/main"
-  git -C "$WORKSPACE" archive --format=tar "$sha" | tar -xf - -C "$target"
+  # The checked-out files with their mtimes: the editable install built from them
+  # above stays current, so uv does not rebuild digitalmodel in every job.
+  # A uv newer than the lock's writer may rewrite uv.lock; the snapshot keeps the commit's bytes.
+  if [ -n "$(git -C "$WORKSPACE" status --porcelain --untracked-files=no)" ]; then
+    log "restoring tracked files the build changed: $(git -C "$WORKSPACE" diff --name-only | tr '\n' ' ')"
+    git -C "$WORKSPACE" checkout -q -- .
+  fi
+  git -C "$WORKSPACE" ls-files -z | tar -C "$WORKSPACE" --null -T - -cf - | tar -xf - -C "$target"
   git -C "$target" update-ref --no-deref HEAD "$sha"
   git -C "$target" read-tree "$sha"
   git -C "$target" update-index -q --really-refresh
@@ -93,11 +92,6 @@ build() {
   uv_env
   cd "$WORKSPACE"
   uv python install 3.12
-  # Wheels for the extras later groups add (uv run syncs inexactly into the same venv).
-  for extra in $(gate_extras); do
-    log "caching extra $extra"
-    UV_PROJECT_ENVIRONMENT="$scratch/$extra" uv sync -q --no-sources --extra test --extra "$extra"
-  done
   rm -rf "$scratch"
   # The environment exactly as the gate's first `uv run` leaves it.
   UV_COMPILE_BYTECODE=1 uv run -q --no-sources --extra test --with "$ASSETUTILITIES" \
@@ -113,7 +107,8 @@ build() {
     uv run -q --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
     --base HEAD --head HEAD --out "$scratch-selection.json" >/dev/null
   rm -f "$scratch-selection.json"
-  uv cache prune -q || true  # drops temporary build directories only
+  # No `uv cache prune`: it deletes the cached `--with assetutilities` environment, and
+  # every gate group would then install 145 packages (13 s on the overlay).
   snapshot_repo "$scratch-repo"
   log "environment $(du -sh "$ENV_DIR" | cut -f1), repository $(du -sh "$scratch-repo" | cut -f1)"
   # Sources keep their basenames: dm-ci/ and repo/.
@@ -146,6 +141,7 @@ unmount_image() {
 checkout_merge() {
   local merge=$1 ref=$2 snapshot oids changed deleted
   cd "$WORKSPACE"
+  SECONDS=0
   snapshot=$(git rev-parse HEAD)
   # The snapshot's ref lets the server leave out every object the snapshot holds.
   git fetch -q --no-tags --prune --no-recurse-submodules --depth=2 --filter=blob:none origin "+$merge:$ref"
@@ -159,10 +155,12 @@ checkout_merge() {
     fi
   } | tr '\0' '\n' | awk '/^:/ { if ($1 !~ /^:160000/) print $3; if ($2 != "160000") print $4 }' |
     grep -v '^0\{40\}$' | sort -u > "$oids"
+  log "fetched the merge commit and trees in ${SECONDS} s"
   if [ -s "$oids" ]; then
     git -c fetch.negotiationAlgorithm=noop fetch -q origin --no-tags --no-write-fetch-head \
       --recurse-submodules=no --filter=blob:none --stdin < "$oids"
   fi
+  log "fetched $(wc -l < "$oids") blobs by ${SECONDS} s"
   git diff --no-renames --name-only -z --diff-filter=D "$snapshot" "$merge" > "$deleted"
   git diff --no-renames --name-only -z --diff-filter=d "$snapshot" "$merge" > "$changed"
   if [ -s "$deleted" ]; then
@@ -177,10 +175,11 @@ checkout_merge() {
     git --literal-pathspecs checkout -q "$merge" --pathspec-from-file="$changed" --pathspec-file-nul
   fi
   git update-ref --no-deref HEAD "$merge"
+  log "wrote the changed files by ${SECONDS} s"
   rm -f "$oids" "$changed" "$deleted"
   test "$(git rev-parse HEAD)" = "$merge"
   test -z "$(git status --porcelain --untracked-files=no)"
-  log "checked out $merge from snapshot $snapshot ($(git diff --name-only "$snapshot" "$merge" | wc -l) files differ)"
+  log "checked out $merge from snapshot $snapshot ($(git diff --name-only "$snapshot" "$merge" | wc -l) files differ) in ${SECONDS} s"
 }
 
 export_env() {
@@ -195,8 +194,12 @@ export_env() {
 }
 
 prepare() {
-  local image=$1 merge=$2 ref=$3
-  mount_image "$image"
+  local image=$1 merge=$2 ref=$3 started=$SECONDS
+  if ! mount_image "$image"; then
+    unmount_image
+    return 1
+  fi
+  log "mounted in $((SECONDS - started)) s"
   if ! (checkout_merge "$merge" "$ref"); then
     log "the image checkout failed; unmounting"
     cd /
