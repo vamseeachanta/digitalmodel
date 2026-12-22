@@ -108,6 +108,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_jacket_topside_module_report.py": (
+        "renders the jacket_topside analysis under docs/reports/modules/jacket_topside, "
+        "not docs/api; tests/reporting/test_jacket_topside_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_river_currents_module_report.py": (
         "renders the river-currents analysis under docs/reports/modules/river_currents, "
         "not docs/api; tests/reporting/test_river_currents_module_report.py verifies "
