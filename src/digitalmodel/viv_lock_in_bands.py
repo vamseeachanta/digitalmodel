@@ -23,10 +23,13 @@ IL_LOCK_IN_VR: Band = (1.0, 4.5)
 # pure in-line lock-in may occur for 1.0 <= V_R <= 4.5 when K_S <= 1.8 (#5718).
 # The three modules screen current, so the steady-current band governs. The earlier
 # upper bound 3.5 is the wave-induced value of Sec. 9.7.3.3, p. 97 (KC > 40), kept
-# below for a caller that screens wave-induced in-line VIV.
+# below for a caller that screens wave-induced in-line VIV. That clause's limits are
+# STRICT: 1 < V_R < 3.5 with K_S < 1.8. No caller uses this tuple yet; a wave screen
+# must not reuse the inclusive steady-current comparisons with it.
 IL_LOCK_IN_VR_WAVE_KC_GT_40: Band = (1.0, 3.5)
 #: Stability-parameter limit of Sec. 9.6.3.2: in-line lock-in in steady current is
-#: screened only for K_S <= 1.8. Above it the clause gives no in-line lock-in band.
+#: screened only for K_S <= 1.8, with K_S = pi^2 m* zeta (Sec. 9.1.8). Above it the
+#: clause gives no pure in-line lock-in band. Compare only that K_S definition with it.
 IL_LOCK_IN_KS_MAX: float = 1.8
 
 __all__ = [

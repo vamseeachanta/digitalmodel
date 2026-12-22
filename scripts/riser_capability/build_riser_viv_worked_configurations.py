@@ -177,7 +177,7 @@ def change(value, base):
 
 def build_results():
     data = {"tier": "SCREEN", "criteria": {
-        "lock_in": f"Vr envelope intersects CF [3, 16] or IL [1, 4.5] inclusive with Ks <= 1.8, {BANDS}:19,21,30, {WORKFLOW}:29,120-126,150-167",
+        "lock_in": f"Vr envelope intersects CF [3, 16] or IL [1, 4.5] inclusive with Ks <= 1.8, {BANDS}:19,21,33, {WORKFLOW}:29,120-126,150-167",
         "escalation": f"{WORKFLOW}:232-270, per run, shared by all its modes",
         "pinned_beam": f"Frequencies and Vr agree within {REL_TOL:g} relative (assumed CSV allowance), flags exact",
         "string": f"Assumed EI(nπ/L)²/T ≤ {BENDING_LIMIT:.2f} and absolute frequency difference ≤ 5% relative to string",

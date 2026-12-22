@@ -78,9 +78,9 @@ The following are implemented screening criteria, not independently qualified st
 
 | Criterion | Implemented condition / calculation | Pinned evidence |
 | --- | --- | --- |
-| CF lock-in | Reduced-velocity envelope intersects inclusive [4, 8]; governing velocity is clamped to the intersection nearest peak 6.0 | [src/digitalmodel/viv_screening/workflow.py:L60-L81] |
+| CF lock-in | Reduced-velocity envelope intersects inclusive [3, 16] (DNV-RP-C205, October 2010, Sec. 9.1.7 low mass ratio band; the clause gives typical open-ended ranges, and inclusive endpoints are this screen's convention); governing velocity is clamped to the intersection nearest peak 6.0 | [src/digitalmodel/viv_screening/workflow.py:L150-L167] |
 | IL lock-in | Reduced-velocity envelope intersects inclusive [1, 4.5] and Ks <= 1.8 (DNV-RP-C205, October 2010, Sec. 9.6.3.2, steady current, #5718); governing velocity is clamped to the intersection nearest peak 2.25 | [src/digitalmodel/viv_screening/workflow.py:L150-L167] |
-| Stability and CF amplitude | Ks = 2·mass_ratio·damping_ratio; A/D = exp(-0.15·Ks)·max(0, 1 - ((Vr - 6.0)/2.0)²) at full precision in the damage path (`decimals=None`, #3283 V03); the default rounds to 4 decimals for presentation; zero outside [4, 8] | [src/digitalmodel/orcaflex/viv_screening.py:L106-L109] [src/digitalmodel/orcaflex/viv_screening.py:L315-L332] |
+| Stability and CF amplitude | Ks = π²·mass_ratio·damping_ratio (DNV-RP-C205, October 2010, Sec. 9.1.8: Ks = 2 m_e (2π ζ)/(ρ D²) with m* = 4 m_e/(π ρ D²)); A/D = exp(-0.15·Ks)·max(0, 1 - ((Vr - 6.0)/2.0)²) at full precision in the damage path (`decimals=None`, #3283 V03); the default rounds to 4 decimals for presentation; zero outside [4, 8] | [src/digitalmodel/orcaflex/viv_screening.py:L106-L109] [src/digitalmodel/orcaflex/viv_screening.py:L315-L332] |
 | T1 | Any locked mode with absent `unit_modal_stress_MPa` escalates | [src/digitalmodel/viv_screening/workflow.py:L110-L114] |
 | T2 | Any CF-locked mode with A/D > 0.8 escalates | [src/digitalmodel/viv_screening/workflow.py:L115-L116] |
 | T3 | Three or more unique locked modes, counting CF and IL together, escalate; a mode locked in both directions counts once | [src/digitalmodel/viv_screening/workflow.py:L111-L118] |

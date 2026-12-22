@@ -710,7 +710,9 @@ class TestConstants:
         # members), 4 to 8 for wind exposed structures (#5287).
         assert LOCK_IN_RANGES['cross_flow'] == (3.0, 16.0)
         assert LOCK_IN_RANGES['cross_flow_high_mass_ratio'] == (4.0, 8.0)
-        # Sec. 9.6.3.2, p. 94: steady current, 1.0 to 4.5 with Ks <= 1.8 (#5718).
+        # Sec. 9.6.3.2, p. 94: steady current, 1.0 to 4.5 (#5718). This module screens
+        # reduced velocity only; its Skop-Griffin Ks is a different parameter and is not
+        # compared with the clause's K_S <= 1.8 cutoff.
         assert LOCK_IN_RANGES['in_line'] == (1.0, 4.5)
 
     def test_one_shared_band_definition(self):
