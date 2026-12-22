@@ -186,7 +186,7 @@ def _quiet_stdout():
     except OSError:  # pragma: no cover - no real descriptor (some test runners)
         yield
         return
-    with open(os.devnull, "w") as null:
+    with open(os.devnull, "w", encoding="utf-8") as null:
         os.dup2(null.fileno(), 1)
         try:
             yield
@@ -214,7 +214,7 @@ def run_moordyn_line(case: LineCase, segments: int = 40, dt: float = 2.0e-4,
     x0 = [case.span_x, 0.0, anchor_z + case.rise]
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "pilot.txt"
-        path.write_text(_input_file(case, segments, dt))
+        path.write_text(_input_file(case, segments, dt), encoding="utf-8")
         t0 = time.perf_counter()
         with _quiet_stdout():
             out = _simulate(moordyn, case, path, x0, dt, cycles, hold)
@@ -311,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"{m['T']:.1f} N ({100 * r['dT_rel']:+.3f} %); time ours "
                   f"{1e3 * o['seconds']:.2f} ms, MoorDyn {m['seconds']:.2f} s")
     if args.json:
-        args.json.write_text(json.dumps(rows, indent=2))
+        args.json.write_text(json.dumps(rows, indent=2), encoding="utf-8")
     return 0
 
 
