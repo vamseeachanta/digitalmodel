@@ -244,14 +244,15 @@ def write_csv(path: Path, header: list[str], rows: list[list]) -> None:
     path.write_text("\n".join(body) + "\n", encoding="utf-8")
 
 
-def write_json(path: Path, data: dict) -> None:
+def tidy(v, digits: int = 6):
+    """Floats rounded to ``digits`` significant digits, through dicts, lists and tuples."""
+    if isinstance(v, float):
+        return float(f"{v:.{digits}g}")
+    if isinstance(v, dict):
+        return {k: tidy(x, digits) for k, x in v.items()}
+    return [tidy(x, digits) for x in v] if isinstance(v, (list, tuple)) else v
+
+
+def write_json(path: Path, data: dict, digits: int = 6) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-
-    def tidy(v):
-        if isinstance(v, float):
-            return float(f"{v:.6g}")
-        if isinstance(v, dict):
-            return {k: tidy(x) for k, x in v.items()}
-        return [tidy(x) for x in v] if isinstance(v, (list, tuple)) else v
-
-    path.write_text(json.dumps(tidy(data), indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(tidy(data, digits), indent=2) + "\n", encoding="utf-8")

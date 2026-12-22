@@ -22,7 +22,11 @@ grids: {coarse: 40, medium: 80, fine: 160}
 max_iterations: 30000
 residual_control: {p_rgh: 1.0e-7, U: 1.0e-8, T: 1.0e-8}
 relaxation: {p_rgh: 0.7, U: 0.7, T: 0.7}
-time_limit_s: 900        # each run stops at 15 minutes
+# At time_limit_s the driver asks the solver to write and stop (stop-and-write
+# signal); a solver still running stop_grace_s later is killed. A run is thus
+# bounded by 900 + 60 s, and a stopped or killed run never enters the comparison.
+time_limit_s: 900
+stop_grace_s: 60
 reference:
   source: >-
     G. de Vahl Davis, Natural convection of air in a square cavity: a bench mark

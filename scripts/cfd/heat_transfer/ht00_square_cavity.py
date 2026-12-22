@@ -8,9 +8,12 @@ values come from ``docs/domains/cfd/runs/ht-00-square-cavity/case.yaml``.
 usage: ht00_square_cavity.py all    [--ra 1e3 ...] [--grid coarse ...] [--jobs 4] [--root DIR]
        ht00_square_cavity.py run    [same options]
        ht00_square_cavity.py reduce [--root DIR]
+       ht00_square_cavity.py recompare
 
-``run`` builds, meshes and solves each case; ``reduce`` reads the final fields
-and writes results.json and results.md beside case.yaml. Raw fields stay in
+``run`` builds, meshes and solves each case (only the Ra and grids of
+case.yaml, each once); ``reduce`` reads the final fields and writes
+results.json and results.md beside case.yaml; ``recompare`` rebuilds the
+comparison and tables from the runs already stored in results.json. Raw fields stay in
 ``--root`` (default ~/ws/_runs/cfd/ht-00) and are not in git.
 
 Post-processing works on the cell values of the final iteration only (C, V,
@@ -47,6 +50,10 @@ DOC = ht.RUNS_DOC / "ht-00-square-cavity"
 SOLVER = "buoyantBoussinesqSimpleFoam"
 WALLS = ("hot", "cold", "floor", "ceiling")
 QUANTITIES = ("Nu_0", "u_max", "y_umax", "v_max", "x_vmax")
+# Significant digits written to results.json. The 12 stored runs were written with 6.
+DIGITS = 12
+# OpenFOAM's stop-and-write signal. SIGUSR1 is 10 on Linux; native Windows has no SIGUSR1.
+STOP_SIGNAL = int(getattr(signal, "SIGUSR1", 10))
 
 
 def load() -> dict:
@@ -59,7 +66,29 @@ def load() -> dict:
 
 
 def ra_key(ra: float) -> str:
-    return f"1e{round(math.log10(ra))}"
+    """``1e5`` for 1e5. Only exact powers of ten have a key, so two Rayleigh numbers never share a case."""
+    if not ra > 0:
+        raise ValueError(f"Ra = {ra}: not a positive number")
+    exp = round(math.log10(ra))
+    if not math.isclose(ra, 10.0**exp, rel_tol=1e-12):
+        raise ValueError(f"Ra = {ra:g} is not a power of ten; HT-00 runs only Ra = 1e3, 1e4, 1e5 and 1e6")
+    return f"1e{exp}"
+
+
+def plan_jobs(cfg: dict, ras: list[float] | None, grids: list[str] | None) -> list[tuple[float, str]]:
+    """The (Ra, grid) jobs to run, checked against case.yaml before any case directory is touched."""
+    ras = list(ras or cfg["rayleigh"])
+    grids = list(grids or cfg["grids"])
+    bad_ra = [r for r in ras if not any(math.isclose(r, c, rel_tol=1e-12) for c in cfg["rayleigh"])]
+    bad_grid = [g for g in grids if g not in cfg["grids"]]
+    if bad_ra or bad_grid:
+        raise ValueError(f"not in case.yaml: Ra {bad_ra}, grids {bad_grid}; "
+                         f"allowed Ra {cfg['rayleigh']}, grids {list(cfg['grids'])}")
+    jobs = [(ra, g) for ra in ras for g in grids]
+    names = [f"{ra_key(ra)}_{g}" for ra, g in jobs]
+    if len(set(names)) != len(names):
+        raise ValueError(f"duplicate jobs: {sorted({n for n in names if names.count(n) > 1})}")
+    return jobs
 
 
 def physics(cfg: dict, ra: float) -> dict:
@@ -123,7 +152,7 @@ def build(case: Path, cfg: dict, ra: float, n: int) -> dict:
             "cellVolumes": {"type": "writeCellVolumes", "libs": "(fieldFunctionObjects)", "writeControl": "writeTime"},
         },
         # run_one sends this signal at the time limit: the solver writes the fields and stops.
-        "OptimisationSwitches": {"stopAtWriteNowSignal": int(signal.SIGUSR1)}})
+        "OptimisationSwitches": {"stopAtWriteNowSignal": STOP_SIGNAL}})
     ht.write_dict(sysd / "fvSchemes", {
         "ddtSchemes": {"default": "steadyState"}, "gradSchemes": {"default": "Gauss linear"},
         "divSchemes": {"default": "none", "div(phi,U)": "bounded Gauss linearUpwind grad(U)",
@@ -156,24 +185,49 @@ def run_one(root: Path, cfg: dict, env: dict, ra: float, grid: str) -> dict:
     ht.sh(case, env, "blockMesh", ["blockMesh"])
     ht.sh(case, env, "checkMesh", ["checkMesh"])
     start = time.monotonic()
-    stopped = False
     with open(case / f"log.{SOLVER}", "w", encoding="utf-8") as log:
         proc = subprocess.Popen([SOLVER], cwd=case, env=env, stdout=log, stderr=subprocess.STDOUT)
-        try:
-            proc.wait(timeout=cfg["time_limit_s"])
-        except subprocess.TimeoutExpired:
-            stopped = True
-            proc.send_signal(signal.SIGUSR1)
-            proc.wait(timeout=300)
+        ended = wait_with_deadline(proc, cfg["time_limit_s"], cfg["stop_grace_s"])
     seconds = time.monotonic() - start
-    if proc.returncode and not stopped:
-        raise RuntimeError(f"{SOLVER} failed in {case.name}")
+    if ended["exit_code"] and not ended["stopped_at_time_limit"]:
+        raise RuntimeError(f"{SOLVER} failed in {case.name} (exit code {ended['exit_code']})")
     it = iterations(case / f"log.{SOLVER}")
     record = ht.manifest(case, env, SOLVER, 1, [1, 1, 1], seconds, it["iterations"], n * n)
-    record |= it | {"stopped_at_time_limit": stopped, "mesh": ht.mesh_quality(case / "log.checkMesh")}
+    record |= it | ended | {"mesh": ht.mesh_quality(case / "log.checkMesh")}
     (case / "manifest.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print(f"{case.name}: {it['iterations']} iterations, converged={it['converged']}, {seconds:.1f} s", flush=True)
     return record
+
+
+def wait_with_deadline(proc: subprocess.Popen, limit_s: float, grace_s: float) -> dict:
+    """Wait for ``proc``; at ``limit_s`` ask it to write and stop, at ``limit_s + grace_s`` kill it.
+
+    The process never outlives ``limit_s + grace_s`` (plus the time the kernel takes to reap it).
+    """
+    stopped = killed = False
+    try:
+        proc.wait(timeout=limit_s)
+    except subprocess.TimeoutExpired:
+        stopped = True
+        proc.send_signal(STOP_SIGNAL)
+        try:
+            proc.wait(timeout=grace_s)
+        except subprocess.TimeoutExpired:
+            killed = True
+            proc.kill()
+            proc.wait()
+    return {"stopped_at_time_limit": stopped, "killed_after_grace": killed, "exit_code": proc.returncode}
+
+
+def usable(manifest: dict) -> bool:
+    """A run that may enter the comparison: converged, not stopped or killed, clean exit, mesh OK.
+
+    Runs written before ``exit_code`` was recorded had exit code 0: ``run_one`` raised on a nonzero
+    exit of a run that was not stopped, so no manifest was written for it.
+    """
+    return (manifest.get("converged") is True and not manifest.get("stopped_at_time_limit", True)
+            and not manifest.get("killed_after_grace", False) and manifest.get("exit_code", 0) == 0
+            and manifest.get("mesh", {}).get("mesh_ok") is True)
 
 
 def iterations(log: Path) -> dict:
@@ -263,9 +317,13 @@ def reduce_fields(f: dict[str, np.ndarray], length: float, delta_t: float, alpha
             "first_cell_from_wall": float(f["x"][0, 0] / length)}
 
 
-def reduce_case(case: Path, cfg: dict) -> dict:
+def reduce_case(case: Path, cfg: dict, ra: float | None = None, cells: int | None = None) -> dict:
     setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
     n = setup["cells_per_side"]
+    if ra is not None and not math.isclose(setup["ra"], ra, rel_tol=1e-9):
+        raise ValueError(f"{case.name}: saved Ra = {setup['ra']:g}, expected {ra:g}")
+    if cells is not None and n != cells:
+        raise ValueError(f"{case.name}: saved {n} cells per side, expected {cells}")
     out = reduce_fields(load_fields(latest_time(case), n), cfg["length_m"], cfg["delta_t_k"], setup["alpha"],
                         setup["t_hot"], setup["t_cold"])
     return {"cells_per_side": n, **out}
@@ -277,21 +335,27 @@ def pct(value: float, ref: float) -> float:
 
 
 def compare(cfg: dict, results: dict) -> dict:
-    """Fine-grid values against Table V, the grid uncertainty and the ASME V&V 20 test.
+    """Fine-grid values against Table V, the grid uncertainty and this project's verification criterion.
 
-    Values: E = S - D (simulation minus reference), u_num from the three grids
-    (``htlib.gci``: GCI with factor 1.25 and order capped at 2 when monotone,
-    otherwise three times the spread), u_D the paper's own error estimate
-    (Table VII), u_val = sqrt(u_num^2 + u_D^2). |E| <= u_val means the
-    difference is within the combined uncertainty. Positions are compared in
-    units of L; their u_D is the larger of the Table VII error times the value
-    and half the last printed digit.
+    Both sides are numerical solutions, so this is a verification check, not an
+    ASME V&V 20 validation (which compares with an experiment and estimates model
+    error). Values: E = S - D (simulation minus reference); u_num from the three
+    grids (``htlib.gci``: GCI with factor 1.25 and order capped at 2 when
+    monotone, otherwise three times the spread); u_D the paper's estimated
+    error (Table VII), used as a bound, not as a statistical standard
+    uncertainty; allowance = sqrt(u_num^2 + u_D^2). The criterion is
+    |E| <= allowance. Positions are compared in units of L; their u_D is the
+    larger of the Table VII percentage of the value and half the last printed
+    digit, the rounding bound of a value printed to that many decimals.
+
+    A Rayleigh number enters only when all three grids are present and every
+    one is ``usable``: a failed, stopped, unconverged or bad-mesh run removes it.
     """
     out = {}
     grids = list(cfg["grids"])
     for key, ref in cfg["reference"]["values"].items():
         runs = results.get(key, {})
-        if set(grids) - set(runs):
+        if set(grids) - set(runs) or not all(usable(runs[g]["manifest"]) for g in grids):
             continue
         u_d = cfg["reference"]["stated_error_pct"][key]
         cells = [runs[g]["cells_per_side"] ** 2 for g in grids]
@@ -309,18 +373,18 @@ def compare(cfg: dict, results: dict) -> dict:
                 dec = cfg["reference"]["position_decimals"][key]
                 dec = dec[q] if isinstance(dec, dict) else dec
                 r["u_ref_abs"] = max(u_d / 100 * ref[q], 0.5 * 10.0**-dec)
-                r["u_val_abs"] = math.hypot(r["u_num_abs"], r["u_ref_abs"])
-                r["within_u_val"] = abs(r["diff_abs"]) <= r["u_val_abs"]
+                r["allowance_abs"] = math.hypot(r["u_num_abs"], r["u_ref_abs"])
+                r["within_criterion"] = abs(r["diff_abs"]) <= r["allowance_abs"]
             else:
                 r["u_num_pct"] = study["uncertainty_pct"]
                 r["u_ref_pct"] = u_d
-                r["u_val_pct"] = math.hypot(r["u_num_pct"], u_d)
-                r["within_u_val"] = abs(r["diff_fine_pct"]) <= r["u_val_pct"]
+                r["allowance_pct"] = math.hypot(r["u_num_pct"], u_d)
+                r["within_criterion"] = abs(r["diff_fine_pct"]) <= r["allowance_pct"]
             row[q] = r
         nu = row["Nu_0"]
         row["Nu_bar"] = {"reference": ref["Nu_bar"], "fine": nu["fine"], "diff_fine_pct": pct(nu["fine"], ref["Nu_bar"]),
-                         "u_val_pct": nu["u_val_pct"],
-                         "within_u_val": abs(pct(nu["fine"], ref["Nu_bar"])) <= nu["u_val_pct"]}
+                         "allowance_pct": nu["allowance_pct"],
+                         "within_criterion": abs(pct(nu["fine"], ref["Nu_bar"])) <= nu["allowance_pct"]}
         second = cfg.get("second_source", {}).get("Nu", {})
         if key in second:
             g = nu["gci"]
@@ -341,35 +405,38 @@ def _gci_text(g: dict) -> str:
         return f"monotone, p = {g['observed_order']:.2f}, GCI {g['gci_fine_pct']:.3f} %"
     if g.get("status") == "oscillatory":
         return f"oscillatory (p = {g['observed_order']:.2f} not used)"
-    return "no order (differences change sign or vanish)"
+    return "observed order not positive (the increments grow or vanish); u_num = 3 x spread"
 
 
 def markdown(cfg: dict, results: dict, table: dict) -> str:
     grids = list(cfg["grids"])
     yes = {True: "yes", False: "**no**"}
-    lines = ["# HT-00 results (generated by `ht00_square_cavity.py reduce`)", "",
+    lines = ["# HT-00 results (generated by `ht00_square_cavity.py reduce` or `recompare`)", "",
              "| Ra | Quantity | de Vahl Davis (1983) | This work, fine grid | E | Three-grid result "
-             "| u_num | u_D | u_val | abs(E) <= u_val |",
+             "| u_num | u_D | Allowance | abs(E) <= allowance |",
              "|---|---|---:|---:|---:|---|---:|---:|---:|---|"]
     for key, row in table.items():
         for q in ("Nu_0", "Nu_bar", "u_max", "y_umax", "v_max", "x_vmax"):
             r = row[q]
             if q == "Nu_bar":
-                lines.append(f"| {key} | {LABEL[q]} | {r['reference']:g} | {r['fine']:.4f} | {r['diff_fine_pct']:+.2f} % "
-                             f"| as above | | | {r['u_val_pct']:.3f} % | {yes[r['within_u_val']]} |")
+                lines.append(f"| {key} | {LABEL[q]} | {r['reference']:g} | {r['fine']:.6g} | {r['diff_fine_pct']:+.2f} % "
+                             f"| as above | | | {r['allowance_pct']:.3f} % | {yes[r['within_criterion']]} |")
             elif "diff_abs" in r:
-                lines.append(f"| {key} | {LABEL[q]} | {r['reference']:g} | {r['fine']:.4f} | {r['diff_abs']:+.4f} "
+                lines.append(f"| {key} | {LABEL[q]} | {r['reference']:g} | {r['fine']:.6g} | {r['diff_abs']:+.4f} "
                              f"| {_gci_text(r['gci'])} | {r['u_num_abs']:.4f} | {r['u_ref_abs']:.4f} "
-                             f"| {r['u_val_abs']:.4f} | {yes[r['within_u_val']]} |")
+                             f"| {r['allowance_abs']:.4f} | {yes[r['within_criterion']]} |")
             else:
-                lines.append(f"| {key} | {LABEL[q]} | {r['reference']:g} | {r['fine']:.4f} | {r['diff_fine_pct']:+.2f} % "
+                lines.append(f"| {key} | {LABEL[q]} | {r['reference']:g} | {r['fine']:.6g} | {r['diff_fine_pct']:+.2f} % "
                              f"| {_gci_text(r['gci'])} | {r['u_num_pct']:.3f} % | {r['u_ref_pct']:.1f} % "
-                             f"| {r['u_val_pct']:.3f} % | {yes[r['within_u_val']]} |")
+                             f"| {r['allowance_pct']:.3f} % | {yes[r['within_criterion']]} |")
     lines += ["", "Table A. Fine grid (160 x 160) against Table V of the paper. E = this work minus reference, "
               "in % for values and in units of L for positions. u_num: three-grid numerical uncertainty "
               "(GCI, factor 1.25, order capped at 2; three times the spread when no order is observed). "
               "u_D: the paper's estimated error (Table VII); for positions the larger of that share of the value "
-              "and half the last printed digit. u_val = sqrt(u_num^2 + u_D^2) (ASME V&V 20).", "",
+              "and half the last printed digit (the rounding bound of the printed value). "
+              "Allowance = sqrt(u_num^2 + u_D^2), a project verification criterion: both sides are numerical "
+              "solutions, so this is not an ASME V&V 20 validation, and u_D is the paper's error bound, "
+              "not a statistical uncertainty. Only converged runs that were not stopped enter.", "",
               "| Ra | Hortmann et al. (1990) Nu | This work, fine grid | Difference | This work, extrapolated "
               "| Difference |", "|---|---:|---:|---:|---:|---:|"]
     for key, row in table.items():
@@ -377,7 +444,7 @@ def markdown(cfg: dict, results: dict, table: dict) -> str:
         if r:
             ext = row["Nu_0"]["gci"].get("extrapolated")
             ext_txt = f"{ext:.4f} | {r['diff_extrapolated_pct']:+.2f} %" if "diff_extrapolated_pct" in r else "n/a | n/a"
-            lines.append(f"| {key} | {r['reference']:g} | {r['fine']:.4f} | {r['diff_fine_pct']:+.2f} % | {ext_txt} |")
+            lines.append(f"| {key} | {r['reference']:g} | {r['fine']:.6g} | {r['diff_fine_pct']:+.2f} % | {ext_txt} |")
     lines += ["", "Table B. Mean Nusselt number against the second source (Hortmann et al. 1990, as tabulated "
               "by Gjesdal et al. 2003, Table 1).", "",
               "| Ra | Grid | Cells | Iterations | Converged | Solver wall time (s) | Nu_0 | Nu cold wall | "
@@ -403,7 +470,7 @@ def collect(root: Path, cfg: dict) -> dict:
             case = case_dir(root, ra, grid)
             if not (case / "manifest.json").is_file():
                 continue
-            row = reduce_case(case, cfg)
+            row = reduce_case(case, cfg, ra, cfg["grids"][grid])
             row["manifest"] = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
             results.setdefault(ra_key(ra), {})[grid] = row
     return results
@@ -412,15 +479,27 @@ def collect(root: Path, cfg: dict) -> dict:
 def reduce(root: Path, cfg: dict) -> dict:
     results = collect(root, cfg)
     table = compare(cfg, results)
+    write(cfg, results, table)
+    return table
+
+
+def write(cfg: dict, results: dict, table: dict) -> None:
     ht.write_json(DOC / "results.json", {"case": cfg["id"], "reference": cfg["reference"]["source"].strip(),
-                                         "comparison": table, "runs": results})
+                                         "comparison": table, "runs": results}, digits=DIGITS)
     (DOC / "results.md").write_text(markdown(cfg, results, table), encoding="utf-8")
+
+
+def recompare(cfg: dict) -> dict:
+    """Comparison and tables again from the runs stored in results.json (no raw fields needed)."""
+    results = json.loads((DOC / "results.json").read_text(encoding="utf-8"))["runs"]
+    table = compare(cfg, results)
+    write(cfg, results, table)
     return table
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("action", choices=["run", "reduce", "all"])
+    ap.add_argument("action", choices=["run", "reduce", "all", "recompare"])
     ap.add_argument("--ra", nargs="*", type=float)
     ap.add_argument("--grid", nargs="*")
     ap.add_argument("--jobs", type=int, default=4, help="cases solved at the same time, one core each")
@@ -428,17 +507,17 @@ def main() -> None:
     a = ap.parse_args()
     cfg = load()
     if a.action in ("run", "all"):
+        todo = plan_jobs(cfg, a.ra, a.grid)  # rejects unknown or duplicate jobs before any clean-up
         env = ht.foam_env()
-        todo = [(ra, g) for ra in (a.ra or cfg["rayleigh"]) for g in (a.grid or cfg["grids"])]
         a.root.mkdir(parents=True, exist_ok=True)
         # Largest cases first so that the pool finishes together.
         todo.sort(key=lambda t: (-cfg["grids"][t[1]], -t[0]))
         with ThreadPoolExecutor(max_workers=max(1, min(a.jobs, ht.MAX_RANKS))) as pool:
             for job in [pool.submit(run_one, a.root, cfg, env, ra, g) for ra, g in todo]:
                 job.result()
-    if a.action in ("reduce", "all"):
-        table = reduce(a.root, cfg)
-        print(json.dumps({k: {q: [round(v[q]["diff_fine_pct"], 3), v[q]["within_u_val"]] for q in QUANTITIES}
+    if a.action in ("reduce", "all", "recompare"):
+        table = recompare(cfg) if a.action == "recompare" else reduce(a.root, cfg)
+        print(json.dumps({k: {q: [round(v[q]["diff_fine_pct"], 3), v[q]["within_criterion"]] for q in QUANTITIES}
                           for k, v in table.items()},
                          indent=1))
 
