@@ -45,13 +45,19 @@ def default_workers(cpu_count: int | None = None) -> int:
 
 
 def resolve_workers(run_settings: dict) -> int:
+    """Return the requested worker count, or the 0.9-of-cores default when absent.
+
+    No coercion (#3039): ``int(2.7)`` would silently run 2 workers, ``int(True)``
+    one and ``int("3")`` would accept text. Only a plain integer >= 1 is a request.
+    """
     explicit = run_settings.get("workers")
     if explicit is None:
         return default_workers()
-    workers = int(explicit)
-    if workers < 1:
+    if isinstance(explicit, bool) or not isinstance(explicit, int):
+        raise TypeError(f"run_batch.workers must be an integer, got {explicit!r}")
+    if explicit < 1:
         raise ValueError(f"run_batch.workers must be >= 1, got {explicit}")
-    return workers
+    return explicit
 
 
 def validate_workers(requested: object, *, visible_rank_count: int,

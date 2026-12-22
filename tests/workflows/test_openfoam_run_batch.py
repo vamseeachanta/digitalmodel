@@ -133,6 +133,19 @@ def test_workers_default_is_ninety_percent_of_cores(monkeypatch):
     assert ofb.resolve_workers({"workers": 4}) == 4
 
 
+@pytest.mark.parametrize("value", [2.7, 2.0, True, False, "3", [2]])
+def test_workers_request_is_not_coerced(value):
+    """#3039: int(2.7) = 2, int(True) = 1 and int("3") = 3 were silently accepted."""
+    with pytest.raises(TypeError, match="must be an integer"):
+        ofb.resolve_workers({"workers": value})
+
+
+@pytest.mark.parametrize("value", [0, -1])
+def test_workers_request_below_one_is_refused(value):
+    with pytest.raises(ValueError, match=">= 1"):
+        ofb.resolve_workers({"workers": value})
+
+
 def test_workers_default_never_below_one(monkeypatch):
     monkeypatch.setattr(ofb.os, "cpu_count", lambda: 1)
     assert ofb.resolve_workers({}) == 1
