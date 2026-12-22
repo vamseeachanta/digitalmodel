@@ -113,10 +113,12 @@ class TestApiRp1111Burst:
     def test_propagation_hand_value(self, edition):
         """Absolute pin, independent of EDITION_FACTORS (#5713).
 
-        12.75 in x 0.5 in (0.32385 m x 0.0127 m), SMYS 448.16 MPa:
-        p_p = 24 x 448.16 x (0.5/12.75)^2.4 = 4.528432516 MPa; p_e = 3 MPa;
-        utilisation = 3 / (0.80 x 4.528432516) = 0.828101. With the former
-        1999 f_p of 0.72 it was 0.920112.
+        12.75 in x 0.5 in (0.32385 m x 0.0127 m). The strategy works in Pa;
+        divide by 1e6 for MPa: SMYS 448.16e6 Pa / 1e6 = 448.16 MPa and
+        p_e = 3e6 Pa / 1e6 = 3 MPa.
+        p_p = 24 x 448.16 x (0.5/12.75)^2.4 = 4.528432516 MPa, returned as
+        details["p_pr"] = 4.528432516e6 Pa; utilisation = 3 / (0.80 x 4.528432516)
+        = 0.828101 (dimensionless). With the former 1999 f_p of 0.72 it was 0.920112.
         """
         from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import ApiRp1111Strategy
         s = ApiRp1111Strategy(edition=edition)

@@ -911,6 +911,11 @@ def api_arrestor_limit(
     Returns:
         Dict with ``design_factor`` f_p, ``pressure`` f_p p_p [MPa] and
         ``water_depth`` [m], the depth at which an empty pipe reaches it.
+
+    The helper takes no pressure. To test a case, compare the net pressure
+    ``p_o - p_i`` [MPa] with ``pressure``: the condition is met (arrestors come
+    into question) when ``p_o - p_i >= pressure``, equality included. Positive
+    internal pressure delays the trigger; contents alone do not establish p_i.
     """
     _v.positive("D", D)
     _v.positive("t", t)
@@ -950,8 +955,12 @@ def api_propagating_buckle_check(
     1.3, a divisor with no source in either edition.
 
     Internal pressure is taken as zero (empty pipe, as during installation),
-    so p_o - p_i = p_water. A pipe with contents meets the condition at a
-    greater depth; use :func:`api_arrestor_limit` with the net pressure.
+    so p_o - p_i = p_water. For a pipe with a known internal pressure, form
+    the net pressure ``p_o - p_i`` [MPa] yourself and compare it with
+    ``api_arrestor_limit(D, t, SMYS)["pressure"]`` [MPa]; that helper takes
+    no pressure argument. Positive internal pressure delays the trigger to a
+    greater depth. Contents alone do not establish p_i: use a pressure that is
+    actually maintained, or take p_i = 0.
 
     ``arrestors_required`` is this module's decision rule, not a requirement
     of the standard: the 2009 clause permits arrestors ("may be used") once

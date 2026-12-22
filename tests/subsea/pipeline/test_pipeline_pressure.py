@@ -800,7 +800,12 @@ class TestApiPropagatingBucklePressure:
 # ---------------------------------------------------------------------------
 
 class TestApiPropagatingBuckleCheck:
-    """p_water <= f_p p_p with f_p = 0.80; if fails, arrestors required."""
+    """Passes only for p_water < f_p p_p with f_p = 0.80 (empty pipe).
+
+    API RP 1111 (2009) Eq. (18) includes equality in the arrestor condition
+    p_o - p_i >= f_p p_p, so a utilisation within 1e-9 relative of 1.0
+    (``common.limits.within_limit``) is at the limit and is flagged.
+    """
 
     def test_arrestor_limit_hand_value(self):
         """API RP 1111 (2009) Eq. (18): 0.80 x 4.52843 = 3.62275 MPa, 360.28 m of water."""
@@ -868,15 +873,34 @@ class TestApiPropagatingBuckleCheck:
         assert result["p_p_allowable"] == pytest.approx(limit["pressure"], rel=1e-12)
 
     def test_pass_flag_consistent_with_utilization(self, x65):
+        """Known outcome, then the strict rule with the 1e-9 tolerance (#5713).
+
+        p_p = 24 x 448 x (19.05/323.9)^2.4 = 11.974322 MPa; limit 0.80 p_p
+        = 9.579458 MPa; p_water = 1025 x 9.81 x 500 / 1e6 = 5.027625 MPa;
+        utilisation 0.524834, a pass.
+        """
+        from digitalmodel.common.limits import within_limit
+
         result = api_propagating_buckle_check(
             depth=500.0, D=0.3239, t=0.01905, SMYS=x65.SMYS
         )
-        if result["utilization"] <= 1.0:
-            assert result["pass"] is True
-            assert result["arrestors_required"] is False
-        else:
-            assert result["pass"] is False
-            assert result["arrestors_required"] is True
+        assert result["utilization"] == pytest.approx(0.524834, abs=1e-6)
+        assert result["pass"] is True
+        assert result["arrestors_required"] is False
+        strictly_below = not within_limit(1.0, result["utilization"])
+        assert result["pass"] is strictly_below
+        assert result["arrestors_required"] is (not strictly_below)
+
+    def test_decision_change_at_350m(self):
+        """350 m, 12.75 in x 0.5 in, SMYS 448.16 MPa: was 1.0103 (flag), now 0.9715 (pass).
+
+        p_water = 1025 x 9.81 x 350 / 1e6 = 3.5193375 MPa; limit 0.80 x 4.528433
+        = 3.622746 MPa. The old check used p_water x 1.3 / p_p = 1.0103.
+        """
+        result = api_propagating_buckle_check(depth=350.0, D=0.32385, t=0.0127, SMYS=448.16)
+        assert result["utilization"] == pytest.approx(0.971456, abs=1e-6)
+        assert result["pass"] is True
+        assert result["arrestors_required"] is False
 
 
 # ---------------------------------------------------------------------------
