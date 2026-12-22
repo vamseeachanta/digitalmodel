@@ -137,8 +137,7 @@ PERIOD_OF = {3600.0: "1 h", 60.0: "1 min", 30.0: "30 s", 3.0: "3 s"}
 #: gives the value used. "fallback": this comparison assumes 1.225 kg/m3 (ISA sea-level air at 15 degC)
 #: because no single value was taken from the code: PIANC's and API RP 2SK's density clauses were not
 #: read here, and BS 6349-1 (2000) 42.2 (p92 of the July 2000 print) gives a temperature-dependent
-#: range for ship wind forces over 0 to 30 degC, not one value. 1.225 is the study's choice, not a
-#: value any of these codes prescribes. "borrowed": the hourly row takes DNV's
+#: range for ship wind forces over 0 to 30 degC, not one value. "borrowed": the hourly row takes DNV's
 #: 1.226 kg/m3, which is the code value for OS-E301 but an assumption for API RP 2SK and ISO 19901-1.
 RHO_CODE, RHO_FALLBACK, RHO_BORROWED = "code", "fallback", "borrowed"
 RHO_BORROWED_ROWS = {"1 h mean: 2SK M2, OS-E301, ISO"}

@@ -140,9 +140,8 @@ every code.
 
 Figure 3. Steps 1 to 4: wind pressure at 10 m by code. The bar colour gives the averaging period, as on
 the mooring wind basis page. Numbers: [Table 4](#table-4). An asterisk marks the four rows where this
-comparison assumes 1.225 kg/m3 (PIANC 30 s and 60 s, BS 6349-1, API RP 2SK Method 1). That is the
-study's choice, not a value these codes prescribe. The PIANC and API RP 2SK density clauses were not
-read here. BS 6349-1 gives a temperature-dependent air density range for ship wind forces from 0 to
+comparison assumes 1.225 kg/m3 (PIANC 30 s and 60 s, BS 6349-1, API RP 2SK Method 1). The PIANC and
+API RP 2SK density clauses were not read here. BS 6349-1 gives a temperature-dependent air density range for ship wind forces from 0 to
 30 degC (42.2, p92 of the July 2000 print), not one value; 1.225 kg/m3 is ISA sea-level air at 15 degC,
 a temperature inside that span. A † marks
 the hourly row: DNV's 1.226 kg/m3 is the OS-E301 value and an assumption for API RP 2SK Method 2 and

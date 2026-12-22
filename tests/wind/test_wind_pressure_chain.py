@@ -411,3 +411,6 @@ def test_fallback_density_is_qualified_per_code():
     assert "An asterisk marks the four rows where this comparison assumes 1.225 kg/m3" in caption
     assert "42.2, p92 of the July 2000 print" in caption
     assert "whose code gives no air density" not in caption
+    # Round 4: the caption discloses the unread clauses and does not claim what the codes prescribe.
+    assert "The PIANC and API RP 2SK density clauses were not read here." in caption
+    assert "prescribe" not in caption and "study's choice" not in caption
