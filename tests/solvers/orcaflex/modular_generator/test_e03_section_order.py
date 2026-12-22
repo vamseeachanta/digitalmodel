@@ -7,9 +7,10 @@ in the file. #4255 asked whether OrcaFlex loads that forward reference.
 
 The raw E03 file in this repository was written by OrcaFlex 11.6b itself
 (``# Program: OrcaFlex 11.6b``). It also puts ``6DBuoys`` before ``Lines``
-with the same buoy-on-line connections. OrcaFlex writes the
-file it reads, so the generator order matches the native order. These tests
-build the E03 spec and check that it keeps the native section order.
+with the same buoy-on-line connections, so the generator order is the
+native order. These tests build the E03 spec and check that it keeps the
+native section order. They do not load the generated file in OrcaFlex; that
+the generated file loads is not established here (no OrcaFlex load test).
 """
 
 from pathlib import Path
