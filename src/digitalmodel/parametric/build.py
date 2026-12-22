@@ -49,5 +49,23 @@ def build_atlas_from_registry(
         content_fingerprint=refresh.content_fingerprint(workflow_id, repo_root),
     )
     atlas.provenance["content_fingerprint_scheme"] = refresh.FINGERPRINT_SCHEME
-    atlas.save(atlas_root or (repo_root / "atlases"))
+    _save_gated(atlas, Path(atlas_root or (repo_root / "atlases")))
     return atlas
+
+
+def _save_gated(atlas: Atlas, root: Path) -> None:
+    """Save the build; only a build that passes validation becomes the default.
+
+    A failed build stays on disk under its atlas id as evidence, but the
+    ``default.txt`` pointer queries resolve is restored to the previous atlas
+    (or removed when there was none), so a failed manual build never serves.
+    """
+    pointer = root / atlas.basename / "default.txt"
+    previous = pointer.read_text() if pointer.exists() else None
+    atlas.save(root)
+    if atlas.validation.get("passes") is True:
+        return
+    if previous is None:
+        pointer.unlink()
+    else:
+        pointer.write_text(previous)

@@ -101,3 +101,128 @@ def test_undefined_interval_has_unbounded_local_error(monkeypatch):
     atlas = _atlas(monkeypatch, lambda x: abs(x - 1.5), [0.0, 1.0, 2.0])
     assert atlas.local_error({"x": 1.6}) == float("inf")
     assert atlas.local_error({"x": 0.4}) == 0.0
+
+
+# -- review round 3 ----------------------------------------------------------
+
+
+def _missed_zero(monkeypatch):
+    # y = (x - 0.5)^2 on knots 0, 1: both knots give 0.25, truth at 0.5 is 0,
+    # so the only hold-out is a missed zero and its interval error is undefined.
+    return _atlas(monkeypatch, lambda x: (x - 0.5) ** 2, [0.0, 1.0])
+
+
+def test_undefined_local_error_escalates_capacity_query(monkeypatch):
+    # r3 point 1: capacity 0.25, utilisation 0.125 x 1 / 0.25 = 0.5, but the
+    # band was [0.0, -0.0] (e = inf) and the verdict PASS.
+    from digitalmodel.parametric import query
+
+    a = _missed_zero(monkeypatch)
+    assert a.local_error({"x": 0.5}) == float("inf")
+    r = query._handle_capacity_demand(a, {"x": 0.5, "demand_kN": 0.125})
+    assert r["in_range"] is False and r["action"] == "escalate"
+    assert "screening_status" not in r
+    assert "undefined" in r["reason"]
+
+
+@pytest.mark.parametrize("handler", ["_handle_utilisation", "_handle_value"])
+def test_undefined_local_error_escalates_direct_handlers(monkeypatch, handler):
+    from digitalmodel.parametric import query
+
+    r = getattr(query, handler)(_missed_zero(monkeypatch), {"x": 0.5})
+    assert r["in_range"] is False and r["action"] == "escalate"
+
+
+@pytest.mark.parametrize("e", [1.0, 1.5])
+def test_inverse_band_with_error_of_one_or_more_escalates(monkeypatch, e):
+    # capacity x (1 - e) <= 0: e = 1 divided by zero, e = 1.5 gave a negative
+    # upper bound, so the band never straddled 1 and the verdict was issued.
+    from digitalmodel.parametric import query
+
+    a = _atlas(monkeypatch, lambda x: 2.0, [0.0, 1.0])
+    monkeypatch.setattr(type(a), "local_error", lambda self, point: e)
+    r = query._handle_capacity_demand(a, {"x": 0.5, "demand_kN": 1.0})
+    assert r["in_range"] is False and r["action"] == "escalate"
+
+
+def test_router_escalates_undefined_local_error(monkeypatch, tmp_path):
+    pytest.importorskip("pyarrow")
+    from digitalmodel.parametric import query
+
+    a = _missed_zero(monkeypatch)
+    a.save(tmp_path / "atlases")
+    monkeypatch.setitem(query._HANDLERS, "signed_fake", query._handle_capacity_demand)
+    cfg = {"parametric_query": {"atlas": "signed_fake", "atlas_root": str(tmp_path / "atlases"),
+                                "point": {"x": 0.5, "demand_kN": 0.125},
+                                "output_dir": str(tmp_path / "out")}}
+    r = query.router(cfg)["parametric_query"]["result"]
+    assert r["in_range"] is False and r["action"] == "escalate"
+
+
+def test_failed_manual_build_does_not_become_default(monkeypatch, tmp_path):
+    pytest.importorskip("pyarrow")
+    from digitalmodel.parametric.build import _save_gated
+
+    root = tmp_path / "atlases"
+    failed = _missed_zero(monkeypatch)
+    _save_gated(failed, root)
+    pointer = root / "signed_fake" / "default.txt"
+    assert not pointer.exists()  # no previous default: none is created
+    assert (root / "signed_fake" / failed.atlas_id / "validation.json").exists()
+
+    good = _atlas(monkeypatch, lambda x: 0.0, [0.0, 1.0, 2.0])
+    assert good.validation["passes"] is True
+    _save_gated(good, root)
+    assert pointer.read_text() == good.atlas_id
+    _save_gated(failed, root)
+    assert pointer.read_text() == good.atlas_id  # previous default kept
+
+
+def test_catalog_unavailable_when_no_sample_scored(monkeypatch):
+    # r3 point 2: the only hold-out is undefined, so max_rel_error 0 is unmeasured.
+    from digitalmodel.parametric import catalog
+
+    a = _missed_zero(monkeypatch)
+    assert a.validation_available is False
+    assert "no held-out sample has a defined error" in a.validation_unavailable_reason
+    row = catalog._summarize(a)
+    assert row["validation_available"] is False and row["max_err"] == "unavailable"
+
+
+def test_catalog_exact_zero_against_zero_is_measured(monkeypatch):
+    from digitalmodel.parametric import catalog
+
+    row = catalog._summarize(_atlas(monkeypatch, lambda x: 0.0, [0.0, 1.0, 2.0]))
+    assert row["validation_available"] is True and row["max_err"] == "0.000"
+
+
+def test_catalog_flags_undefined_alongside_scored(monkeypatch):
+    # |x - 1.5| on 0, 1, 2: x = 0.5 scores 0, x = 1.5 is a missed zero.
+    from digitalmodel.parametric import catalog
+
+    row = catalog._summarize(_atlas(monkeypatch, lambda x: abs(x - 1.5), [0.0, 1.0, 2.0]))
+    assert row["validation_available"] is True
+    assert row["max_err"] == "0.000 (+1 undefined)"
+
+
+def test_empty_holdout_set_fails_the_gate(monkeypatch):
+    # r3 point 3: one knot gives 1 - 1 = 0 intervals and no hold-out.
+    a = _atlas(monkeypatch, lambda x: 1.0, [0.0])
+    v = a.validation
+    assert v["n_holdout"] == 0 and v["passes"] is False
+    adaptive = gen.generate_atlas_adaptive(
+        basename="signed_fake", physics="test", response="y",
+        axes=[Axis(name="x", scale="linear", grid=[0.0])], tolerance=0.10)
+    assert adaptive.validation["passes"] is False
+    assert adaptive.validation["densification_log"] == []
+
+
+def test_undefined_samples_serialise_as_strict_json(monkeypatch):
+    # r3 note: raw inf/NaN wrote non-standard JSON tokens (RFC 8259 §6).
+    import json
+
+    v = _atlas(monkeypatch, lambda x: float("inf") if x == 0.5 else 1.0, [0.0, 1.0]).validation
+    json.dumps(v, allow_nan=False)
+    s = v["worst_samples"][0]
+    assert s["actual"] is None and s["predicted"] == 1.0
+    assert s["undefined"] == "reference not finite: inf"

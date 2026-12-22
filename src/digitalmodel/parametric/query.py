@@ -125,6 +125,22 @@ def _escalation(atlas: Atlas, reason: str) -> dict[str, Any]:
     }
 
 
+def _error_escalation(atlas: Atlas, e: float, *, inverse: bool) -> dict[str, Any] | None:
+    """Escalate when the local error gives no usable band (review r3, #2122).
+
+    An undefined hold-out interval stores an infinite local error; the band and
+    the verdict are then not decidable. For an inverse band (life from damage,
+    utilisation from capacity) an error of 1 or more makes the upper bound
+    x / (1 - e) infinite or negative, so it escalates as well.
+    """
+    if not math.isfinite(e) or e < 0:
+        return _escalation(atlas, f"local interpolation error undefined ({e!r})")
+    if inverse and e >= 1:
+        return _escalation(
+            atlas, f"local interpolation error {e:.4f} >= 1 leaves the band unbounded")
+    return None
+
+
 # -- per-workflow handlers ---------------------------------------------------
 
 
@@ -160,6 +176,8 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     # local error of the worst bin (#828) — tighter than the global figure
     e = max((atlas.local_error({**shared, **b}) for b in bins),
             default=atlas.max_rel_error)
+    if (bad := _error_escalation(atlas, e, inverse=not math.isinf(life))) is not None:
+        return bad
     if math.isinf(life):
         band = [math.inf, math.inf]
     else:
@@ -208,6 +226,8 @@ def _handle_utilisation(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         return _escalation(atlas, prediction.reason)
     u = prediction.value
     e = atlas.local_error(point)
+    if (bad := _error_escalation(atlas, e, inverse=False)) is not None:
+        return bad
     return _utilisation_result(atlas, u, [u * (1 - e), u * (1 + e)], e)
 
 
@@ -225,6 +245,8 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     demand = float(point["demand_kN"])
     fos = float(point.get("factor_of_safety", 1.0))
     e = atlas.local_error(point)
+    if (bad := _error_escalation(atlas, e, inverse=True)) is not None:
+        return bad
     u = demand * fos / capacity
     # capacity carries +/- e error, so utilisation carries -/+ e (inverse)
     band = [demand * fos / (capacity * (1 + e)), demand * fos / (capacity * (1 - e))]
@@ -242,6 +264,8 @@ def _handle_value(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         return _escalation(atlas, prediction.reason)
     v = prediction.value
     e = atlas.local_error(point)
+    if (bad := _error_escalation(atlas, e, inverse=False)) is not None:
+        return bad
     return {
         "response": atlas.response,
         "value": v,
@@ -275,6 +299,8 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     life = math.inf if annual <= 0 else 1.0 / annual
     dff_margin = math.inf if math.isinf(life) else life / (design_life * dff)
     e = atlas.local_error(point)
+    if (bad := _error_escalation(atlas, e, inverse=not math.isinf(life))) is not None:
+        return bad
     band = ([math.inf, math.inf] if math.isinf(life)
             else [1.0 / (annual * (1 + e)), 1.0 / (annual * (1 - e))])
     return {

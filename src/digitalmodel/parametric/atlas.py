@@ -301,8 +301,8 @@ class Atlas:
         """Why held-out validation evidence is unavailable, or None if present.
 
         Evidence is present only with the generator's ``max_rel_error`` metric,
-        a finite non-negative real error and a positive integer ``n_holdout``
-        (booleans rejected). An explicit ``status: unavailable`` overrides the
+        a finite non-negative real error, a positive integer ``n_holdout``
+        (booleans rejected) and at least one hold-out with a defined error. An explicit ``status: unavailable`` overrides the
         numeric fields. Present evidence does not mean validation passed.
         """
         import numbers  # local: a module import would move line anchors
@@ -329,6 +329,14 @@ class Atlas:
         if (isinstance(n, (bool, np.timedelta64, np.datetime64))
                 or not isinstance(n, numbers.Integral) or n <= 0):
             return f"no positive held-out sample count (n_holdout={n!r})"
+        # #2122 r3: max_rel_error covers only scored samples; with none scored
+        # its initial 0 is not a measurement.
+        undefined = v.get("undefined_errors", 0)
+        if (isinstance(undefined, bool) or not isinstance(undefined, numbers.Integral)
+                or not 0 <= undefined <= n):
+            return f"undefined_errors is not a count within n_holdout ({undefined!r})"
+        if n - undefined == 0:
+            return f"no held-out sample has a defined error ({undefined} of {n} undefined)"
         return None
 
     @property

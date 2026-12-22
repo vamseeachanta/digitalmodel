@@ -670,6 +670,16 @@ def _holdout_error(predicted, actual) -> tuple[float | None, str | None]:
     return rel, None
 
 
+def _json_number(x) -> float | None:
+    """A float for JSON, or None for NaN/infinity (RFC 8259 §6); the sample's
+    ``undefined`` reason keeps the original value's repr."""
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
 def generate_atlas(
     basename: str,
     physics: str,
@@ -747,7 +757,8 @@ def generate_atlas(
         # finite, or a zero reference was mispredicted; such a sample fails the
         # gate and is recorded with rel_error None and the reason.
         rel, reason = _holdout_error(predicted, actual)
-        sample = {"point": point, "predicted": predicted.value, "actual": actual,
+        sample = {"point": point, "predicted": _json_number(predicted.value),
+                  "actual": _json_number(actual),
                   "rel_error": rel, "in_range": predicted.in_range}
         if reason is None:
             worst = max(worst, rel)
@@ -769,7 +780,8 @@ def generate_atlas(
         # over the samples with a defined error; undefined_errors counts the rest
         "max_rel_error": worst,
         "threshold": tolerance,
-        "passes": worst <= tolerance and not undefined,
+        # an empty hold-out set (one knot per axis) is no evidence (r3)
+        "passes": bool(samples) and worst <= tolerance and not undefined,
         "n_holdout": len(samples),
         "undefined_errors": undefined,
         "zero_reference_misses": zero_reference_misses,
@@ -816,6 +828,8 @@ def generate_atlas_adaptive(
     atlas = generate_atlas(basename, physics, response, axes, **kwargs)
     rounds = 0
     while not atlas.validation["passes"] and rounds < max_rounds:
+        if not atlas.validation["worst_samples"]:
+            break  # no hold-out to refine toward (single-knot grid)
         name, knot, axes = _refine_axis(axes, atlas.validation["worst_samples"][0]["point"])
         if name is None:
             break  # nothing left to refine (e.g. categorical-only error)
