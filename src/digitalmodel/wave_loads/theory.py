@@ -145,7 +145,7 @@ class TheoryChoice:
 
 
 def select_theory(height: float, period: float, depth: float) -> TheoryChoice:
-    """Selection-chart rule (DNV-RP-C205 Fig. 3-3 / API RP 2A-WSD Fig. 2.3.1-3).
+    """Selection-chart rule (DNV-RP-C205 Fig. 3-2 / API RP 2A-WSD Fig. 2.3.1-3).
 
     Enter with the apparent period when a current acts. The chart boundaries
     are approximated by register entries ``module.chart.*`` and

@@ -57,7 +57,7 @@ def run(method):
             design_ks = ks
             passed = not within_limit(threshold, vr)
             basis = ("DNV-RP-C205 (October 2010), Sec. 9.1.7 (CF), 9.1.8 (Ks); "
-                     "IL onset 1.0: inherited implementation, clause not established")
+                     "IL onset 1.0: Sec. 9.6.3.2, p. 94 (steady current)")
         steps = {
             "natural frequency": Step(fn, RESULT, "Hz"),
             "effective mass": Step(freq.m_effective_kgm, RESULT, "kg/m"),
@@ -104,6 +104,6 @@ VIV_SCREENING = ModuleEntry(
     note="Physics: F105 IL onset depends on stability and CF onset on seabed proximity; "
          "C205-based boundaries are fixed. Convention: F105 applies onset and stability factors. "
          "Frequency, mode and added mass are held common. These are implementation comparisons, "
-         "not certification of editions or complete code checks. C205 IL clause is not established.",
+         "not certification of editions or complete code checks. C205 IL onset is Sec. 9.6.3.2 (steady current).",
     check_inputs=check_inputs,
 )
