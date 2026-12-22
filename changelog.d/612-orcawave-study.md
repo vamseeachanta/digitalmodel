@@ -1,0 +1,1 @@
+- OrcaWave can prepare mesh and grid studies offline and compare exported responses, hydrostatics and warnings against caller limits (#612).

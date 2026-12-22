@@ -729,6 +729,38 @@ def _resolve_partial_spec(template, mass, cog, radii):
     return data
 
 
+@cli.command("plan-study")
+@click.argument("study", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.argument("spec", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--output", "-o", type=click.Path(path_type=Path), required=True)
+@click.option("--max-cases", required=True, type=click.IntRange(min=1))
+def plan_study(study, spec, output, max_cases):
+    """Dry-run an OrcaWave mesh and grid study into a new output directory."""
+    from .orcawave_convergence import prepare_study
+
+    try:
+        manifest = prepare_study(study, spec, output, max_cases=max_cases)
+    except (OSError, ValueError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    for case in manifest["cases"]:
+        click.echo(f"{case['directory']} {case['deck']}")
+        for warning in case["warnings"]:
+            click.echo(f"  {warning}")
+    click.echo(f"[DRY_RUN] {output / 'study.json'}")
+
+
+@cli.command("compare-study")
+@click.argument("directory", type=click.Path(exists=True, file_okay=False, path_type=Path))
+def compare_study_cmd(directory):
+    """Compare exported results.json files for a planned study and print JSON."""
+    from .orcawave_convergence import compare_study
+
+    try:
+        click.echo(json.dumps(compare_study(directory), indent=2, allow_nan=False))
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
 @cli.command("resolve")
 @click.option(
     "--outcome",
