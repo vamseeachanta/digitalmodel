@@ -59,7 +59,7 @@ class Outcome:
 
 
 def load_cases(path: Path = CASES_PATH) -> list[dict[str, Any]]:
-    data = yaml.load(path.read_text(), Loader=_Loader)
+    data = yaml.load(path.read_text(encoding="utf-8"), Loader=_Loader)
     cases = data["cases"]
     ids = [c["id"] for c in cases]
     duplicates = {i for i in ids if ids.count(i) > 1}
