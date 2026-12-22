@@ -55,7 +55,7 @@ OPAQUE_STEPS = {
     "quality-gates-by-domain": "53da1e58c2dcfd9502f1",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
-    "quality-gates": "96c53029e735309eb0d1",
+    "quality-gates": "23ae8c0ceb6248d5f54c",
     # Builds and caches the PR test environment on main; runs no test.
     # c131: also refreshes the CI image every six hours and prunes superseded images.
     "uv-cache-warm": "ebfce916f630a72c4df3",

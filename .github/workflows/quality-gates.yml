@@ -104,7 +104,11 @@ jobs:
       - name: Install dependencies
         run: |
           # The image points uv at its test environment for `uv run`; this job builds its own.
-          unset UV_PROJECT_ENVIRONMENT
+          # Its cache sits on a read-only image: link to it instead of copying out of it.
+          if [ -n "${UV_PROJECT_ENVIRONMENT:-}" ]; then
+            unset UV_PROJECT_ENVIRONMENT
+            export UV_LINK_MODE=symlink
+          fi
           uv venv
           echo "$PWD/.venv/bin" >> $GITHUB_PATH
           UV_NO_SOURCES=true uv pip install -e .
