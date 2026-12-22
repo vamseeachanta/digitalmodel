@@ -45,6 +45,12 @@ from .patch_test import (
 from .s44 import S44_EDITION, maximum_tvu
 
 STANDARD_ORDER = ("latency", "pitch", "roll", "yaw")
+# Smallest change [m] of the rms profile difference across the shift search
+# that counts as information about the shift (a numerical floor, not a survey
+# tolerance; it separates exact flat or offset-only cases from real relief).
+IDENTIFIABLE_RMS_M = 1e-6
+# Largest distance [m] of the selected beam from nadir for pitch lines.
+NADIR_TOLERANCE_M = 1e-9
 
 
 class PatchTestPrecheckError(ValueError):
@@ -237,11 +243,20 @@ def _add(a: PatchBiases, b: PatchBiases) -> PatchBiases:
                        angle(a.yaw_deg, b.yaw_deg), a.latency_s + b.latency_s)
 
 
+def nearest_beam(line: SwathLine, beam_m: float) -> float:
+    """The line's beam nearest beam_m; a tie takes the smaller beam coordinate.
+
+    Selection is over the sorted distinct beams, so it does not depend on the
+    acquisition order. Every estimator uses this one selection for both the
+    profile and the beam's lever arm.
+    """
+    beams = np.unique(line.beam_m)
+    return float(beams[np.argmin(np.abs(beams - _finite(beam_m, "beam_m")))])
+
+
 def beam_profile(line: SwathLine, beam_m: float) -> tuple[np.ndarray, np.ndarray]:
     """Along-track profile (reported x ascending, depth) of the beam nearest beam_m."""
-    beams = np.unique(line.beam_m)
-    chosen = beams[np.argmin(np.abs(beams - _finite(beam_m, "beam_m")))]
-    mask = line.beam_m == chosen
+    mask = line.beam_m == nearest_beam(line, beam_m)
     order = np.argsort(line.x_m[mask], kind="stable")
     return line.x_m[mask][order], line.depth_m[mask][order]
 
@@ -260,6 +275,12 @@ def match_shift(
     inside the second profile for every trial shift, so the comparison set does
     not change with dx. A coarse scan over +/-max_shift_m precedes a bounded
     scalar refinement. The matched profiles need relief (see require_relief).
+
+    Refused, rather than returned: a shift that is not identifiable (the root
+    mean square depth difference changes by less than IDENTIFIABLE_RMS_M over
+    the whole search, after removing the mean when fit_offset; e.g. a flat bed,
+    or a plane slope with a free vertical offset), and an optimum on the search
+    boundary (the true shift may lie outside +/-max_shift_m).
     """
     xa, za = first
     xb, zb = second
@@ -278,7 +299,18 @@ def match_shift(
     spacing = float(np.min(np.diff(xb))) if len(xb) > 1 else limit
     step = max(spacing / 4.0, limit / 4000.0)
     grid = np.arange(-limit, limit + step / 2, step)
-    best = grid[int(np.argmin([cost(dx) for dx in grid]))]
+    costs = np.array([cost(dx) for dx in grid])
+    if np.sqrt(costs.max()) - np.sqrt(costs.min()) < IDENTIFIABLE_RMS_M:
+        raise ValueError(
+            "shift is not identifiable: the profiles' rms depth difference changes by "
+            f"less than {IDENTIFIABLE_RMS_M:g} m over +/-{limit:g} m"
+            + (" after removing the vertical offset" if fit_offset else "")
+            + " (seabed lacks along-track relief for this test)")
+    index = int(np.argmin(costs))
+    if index in (0, len(grid) - 1):
+        raise ValueError(f"shift optimum lies on the search boundary +/-{limit:g} m; "
+                         "widen max_shift_m")
+    best = grid[index]
     lo, hi = max(-limit, best - step), min(limit, best + step)
     result = minimize_scalar(cost, bounds=(lo, hi), method="bounded",
                              options={"xatol": 1e-9})
@@ -369,6 +401,12 @@ def check_metadata(meta: SurveyMetadata, lines: Sequence[SwathLine]) -> None:
             problems.append("navigation time stamps must be finite and strictly increasing")
             nav = None
     for index, line in enumerate(lines):
+        # A ping is a run of equal time stamps; one ping holds each beam once.
+        starts = np.flatnonzero(np.r_[True, np.diff(line.time_s) != 0, True])
+        if any(len(np.unique(line.beam_m[a:b])) != b - a
+               for a, b in zip(starts[:-1], starts[1:])):
+            problems.append(f"line {index}: ping time stamps repeat a beam within one time "
+                            "stamp (pings collapsed onto one time)")
         pings = np.unique(line.time_s)
         ordered = line.time_s[np.r_[True, np.diff(line.time_s) != 0]]
         if len(ordered) != len(pings) or np.any(np.diff(ordered) <= 0):
@@ -415,6 +453,15 @@ def estimate_pitch_from_lines(first: SwathLine, second: SwathLine, *, max_shift_
         raise ValueError("pitch lines must have reciprocal headings")
     if first.speed_m_s != second.speed_m_s:
         raise ValueError("pitch lines must run at the same speed")
+    if first.line_offset_m != second.line_offset_m:
+        raise ValueError("pitch lines must run along the same line offset")
+    # The reciprocal relation assumes both profiles follow the common nadir
+    # track; an off-nadir beam lies on opposite sides of the track on the two
+    # lines and brings yaw and roll into the shift.
+    for line in (first, second):
+        if abs(nearest_beam(line, 0.0)) > NADIR_TOLERANCE_M:
+            raise ValueError("pitch lines need a nadir beam (w = 0) so both profiles share "
+                             "the nadir track")
     a, b = beam_profile(first, 0.0), beam_profile(second, 0.0)
     shift = match_shift(a, b, max_shift_m=max_shift_m, fit_offset=False)
     depth = float(np.mean(a[1]))
@@ -427,6 +474,8 @@ def estimate_latency_from_lines(first: SwathLine, second: SwathLine, *, max_shif
         raise ValueError("latency lines must share a heading")
     if first.line_offset_m != second.line_offset_m:
         raise ValueError("latency lines must run along the same line offset")
+    if nearest_beam(first, 0.0) != nearest_beam(second, 0.0):
+        raise ValueError("latency lines must profile the same beam")
     shift = match_shift(beam_profile(first, 0.0), beam_profile(second, 0.0),
                         max_shift_m=max_shift_m, fit_offset=False)
     return estimate_latency(first.heading_sign * shift, first_speed_m_s=first.speed_m_s,
@@ -455,12 +504,11 @@ def estimate_yaw_from_lines(
         raise ValueError("yaw lines must be offset across track")
     target = _finite(feature_y_m, "feature_y_m")
     s = first.heading_sign
-    w1 = s * (target - first.line_offset_m)
-    w2 = s * (target - second.line_offset_m)
+    # One selection per line, reused for the profile, the gap and the lever arm.
+    w1 = nearest_beam(first, s * (target - first.line_offset_m))
+    w2 = nearest_beam(second, s * (target - second.line_offset_m))
     xa, za = beam_profile(first, w1)
     xb, zb = beam_profile(second, w2)
-    w1 = float(first.beam_m[np.argmin(np.abs(first.beam_m - w1))])
-    w2 = float(second.beam_m[np.argmin(np.abs(second.beam_m - w2))])
     gap = abs((first.line_offset_m + s * w1) - (second.line_offset_m + s * w2))
     if gap > _finite(y_tolerance_m, "y_tolerance_m"):
         raise ValueError(f"matched beams are {gap:.4g} m apart across track; "

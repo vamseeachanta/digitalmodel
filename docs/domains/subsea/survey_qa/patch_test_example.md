@@ -163,7 +163,13 @@ Plan view (x along track, y across track)
 `match_shift` finds `dx` by minimising the mean squared depth difference
 between one profile and the other shifted by `dx` (linear interpolation), over
 a fixed set of points, with a coarse scan then a bounded scalar search. `d` is
-the mean nadir depth of the first pitch line.
+the mean nadir depth of the first pitch line. `match_shift` refuses a shift it
+cannot identify (the rms difference changes by less than 1e-6 m across the
+search, after removing the vertical offset for yaw; a flat bed, or a plane
+slope in the yaw fit) and an optimum on the search boundary, where the true
+shift may lie outside `max_shift_m`. Pitch lines must share the line offset and
+each have a nadir beam; every estimator selects each line's beam once, from the
+sorted beams, and uses it for both the profile and the lever arm.
 
 **Order.** `run_patch_test` estimates in the standard order latency, pitch,
 roll, yaw and corrects every line before the next estimate. Reciprocal pitch
@@ -177,7 +183,8 @@ defaulted:
 - `check_metadata`: lever arms for the transducer, motion sensor and position
   antenna (three finite values each); a sound-velocity profile of at least two
   pairs with strictly increasing depth and positive speed; navigation times
-  strictly increasing; ping times monotonic and inside the navigation record.
+  strictly increasing; ping times monotonic, no beam repeated within one time
+  stamp (collapsed pings), and inside the navigation record.
 - `require_relief(line, minimum_relief_m=...)` for pitch and latency lines and
   `require_flat(first, second, maximum_relief_m=...)` for roll lines. The
   thresholds are caller inputs; the package holds no recommended value.
@@ -268,8 +275,12 @@ Hand check of the wrong order: the reciprocal pitch lines at 4 m/s add
 standard-order pitch differs from 1.0 deg by 0.002 deg because the
 displacement `z*tan(p)` varies along the slope (20 to 25 m) while the inverse
 uses the mean depth. On the pitch lines the Special Order overlap screen fails
-before correction (maximum difference 0.424 m against a 0.292 m limit) and
-passes after it (0.013 m).
+before correction: 744 of the 4,081 shared 1 m cells exceed their own limit.
+The largest difference, 0.424 m, occurs in 33 tied cells with limits of 0.305
+to 0.312 m; in cell (99, -20), for example, the mean depths are 24.732 m and
+25.156 m, and the limit at their mean of 24.944 m is
+`sqrt(0.25**2 + (0.0075*24.944)**2) = 0.312 m`. After correction the screen
+passes: the largest difference is 0.013 m and the smallest cell limit is 0.292 m.
 
 ## Limits and way forward
 

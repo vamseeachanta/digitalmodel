@@ -6,6 +6,7 @@ Injected offsets are the issue's worked values: roll 0.5 deg, pitch 1.0 deg,
 yaw 1.5 deg, latency 0.08 s, all present on every line. Geometry is synthetic.
 """
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -19,6 +20,7 @@ from digitalmodel.subsea.survey_qa import (
     SyntheticSeabed,
     check_metadata,
     correct_line,
+    estimate_pitch_from_lines,
     estimate_yaw_from_lines,
     maximum_tvu,
     overlap_check,
@@ -37,11 +39,11 @@ FEATURE = SyntheticSeabed(depth_m=20.0, feature_x_m=50.0, feature_y_m=0.0,
 SEARCH = dict(max_shift_m=3.0, yaw_feature_y_m=0.0, yaw_y_tolerance_m=1e-9)
 
 
-def line(seabed, heading, speed, offset, biases=INJECTED):
+def line(seabed, heading, speed, offset, biases=INJECTED, beams=BEAMS):
     start, end = (0.0, 100.0) if heading > 0 else (100.0, 0.0)
     return synthetic_line(seabed, biases, heading_sign=heading, speed_m_s=speed,
                           line_offset_m=offset, x_start_m=start, x_end_m=end,
-                          ping_spacing_m=0.25, beams_m=BEAMS)
+                          ping_spacing_m=0.25, beams_m=beams)
 
 
 @pytest.fixture(scope="module")
@@ -57,7 +59,8 @@ def lines():
 def test_generator_matches_hand_sounding():
     # One ping at x = 10 m, beam w = 5 m, heading +1, v = 4 m/s on the slope:
     # z = 20 + 0.05*10 = 20.5; x = 10 + 20.5 tan1 + 4*0.08 - 5 tan1.5;
-    # depth = 20.5 + 5 tan0.5; y = 0 + 5; t = 10/4.
+    # depth = 20.5 + 5 tan0.5; y = 0 + 5; t = 0 (the run starts at x = 10 m).
+    # Values: x = 10.546899223 m, depth = 20.543634339 m.
     one = synthetic_line(SLOPE, INJECTED, heading_sign=1, speed_m_s=4.0, line_offset_m=0.0,
                          x_start_m=10.0, x_end_m=10.0 + 1e-9, ping_spacing_m=1.0,
                          beams_m=[5.0])
@@ -183,3 +186,83 @@ def test_wrong_line_geometry_is_refused(lines):
         estimate_pitch_from_lines(*lines.latency, max_shift_m=3.0)
     with pytest.raises(ValueError, match="share a heading"):
         estimate_latency_from_lines(*lines.pitch, max_shift_m=3.0)
+
+
+# Review round 2 (Codex Acma, 22 Dec 2026): findings 1 to 4 and the boundary note.
+
+def test_unidentifiable_pitch_shift_is_refused():
+    # Flat bed, no biases: the cost is zero at every shift.
+    a, b = (line(FLAT, s, 4.0, 0.0, PatchBiases()) for s in (1, -1))
+    with pytest.raises(ValueError, match="not identifiable"):
+        estimate_pitch_from_lines(a, b, max_shift_m=3.0)
+
+
+def test_unidentifiable_yaw_shift_is_refused():
+    a, b = (line(FLAT, 1, 4.0, y, PatchBiases()) for y in (-10.0, 10.0))
+    with pytest.raises(ValueError, match="not identifiable"):
+        estimate_yaw_from_lines(a, b, feature_y_m=0.0, max_shift_m=3.0, y_tolerance_m=0.0)
+    # A plane slope changes depth by a constant under an along-track shift; with
+    # the free vertical offset of the yaw fit no shift is identifiable either.
+    a, b = (line(SLOPE, 1, 4.0, y) for y in (-10.0, 10.0))
+    with pytest.raises(ValueError, match="not identifiable"):
+        estimate_yaw_from_lines(a, b, feature_y_m=0.0, max_shift_m=3.0, y_tolerance_m=0.0)
+
+
+def test_run_patch_test_refuses_an_unidentifiable_pair(lines):
+    flat_pitch = (line(FLAT, 1, 4.0, 0.0), line(FLAT, -1, 4.0, 0.0))
+    bad = PatchTestLines(latency=lines.latency, pitch=flat_pitch, roll=lines.roll, yaw=lines.yaw)
+    with pytest.raises(ValueError, match="not identifiable"):
+        run_patch_test(bad, **SEARCH)
+
+
+def test_optimum_on_the_search_boundary_is_refused():
+    # 1 deg pitch alone on the slope needs a 0.784 m shift; a 0.25 m search clips it.
+    a, b = (line(SLOPE, s, 4.0, 0.0, PatchBiases(pitch_deg=1.0)) for s in (1, -1))
+    assert estimate_pitch_from_lines(a, b, max_shift_m=3.0) == pytest.approx(0.998334, abs=1e-6)
+    with pytest.raises(ValueError, match="search boundary"):
+        estimate_pitch_from_lines(a, b, max_shift_m=0.25)
+
+
+@pytest.mark.parametrize("first_beams", [BEAMS, BEAMS[::-1].copy()],
+                         ids=["ascending", "descending"])
+def test_yaw_does_not_depend_on_beam_order(first_beams):
+    # Offsets -10.5 and +10.5 m put feature_y = 0 halfway between two beams of
+    # each line. The tie resolves to beams +10 and -11 m (both at y = -0.5 m),
+    # 21 m apart, whatever the acquisition order. Before the fix, the descending
+    # first line took lever arm +11 m from acquisition order but profiled +10 m,
+    # giving atan(21 tan(1.5 deg)/22) = 1.431847 deg.
+    yaw = PatchBiases(yaw_deg=1.5)
+    a = line(FEATURE, 1, 4.0, -10.5, yaw, beams=first_beams)
+    b = line(FEATURE, 1, 4.0, 10.5, yaw)
+    found = estimate_yaw_from_lines(a, b, feature_y_m=0.0, max_shift_m=3.0, y_tolerance_m=1.0)
+    assert found == pytest.approx(1.5, abs=1e-4)
+
+
+def test_pitch_refuses_lines_without_a_common_nadir_track():
+    # Beams at -1 and +1 m only: the beam nearest nadir is -1 m on both lines,
+    # on opposite sides in world y, so yaw would leak into the pitch shift.
+    beams = np.array([-1.0, 1.0])
+    a, b = (line(SLOPE, s, 4.0, 0.0, PatchBiases(yaw_deg=1.5), beams=beams) for s in (1, -1))
+    require_relief(a, minimum_relief_m=1.0)
+    require_relief(b, minimum_relief_m=1.0)
+    with pytest.raises(ValueError, match="nadir"):
+        estimate_pitch_from_lines(a, b, max_shift_m=3.0)
+    # Different line offsets are refused even with a nadir beam on each line.
+    with pytest.raises(ValueError, match="line offset"):
+        estimate_pitch_from_lines(line(SLOPE, 1, 4.0, 0.0), line(SLOPE, -1, 4.0, 2.0),
+                                  max_shift_m=3.0)
+
+
+def test_collapsed_ping_times_are_refused(lines):
+    a = lines.pitch[0]
+    meta = SurveyMetadata(**GOOD_META)
+    with pytest.raises(PatchTestPrecheckError, match="repeat a beam"):
+        check_metadata(meta, [replace(a, time_s=np.zeros_like(a.time_s))])
+    # Second ping (0.0625 s) stamped with the first ping's time 0.
+    times = a.time_s.copy()
+    times[times == 0.0625] = 0.0
+    with pytest.raises(PatchTestPrecheckError, match="repeat a beam"):
+        check_metadata(meta, [replace(a, time_s=times)])
+    # Distinct beams of one ping share one time stamp: the fixture is accepted.
+    assert len(np.unique(a.time_s)) == 401
+    check_metadata(meta, [a])
