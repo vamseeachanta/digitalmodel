@@ -214,6 +214,28 @@ class TestDesignGroundBed:
         assert gb.ground_bed_resistance_ohm > 0
         assert gb.anode_count >= 1
 
+    def test_three_anodes_use_sunde_multiple_rod_resistance(self):
+        """#5790: Sunde, N rods in a line (Peabody 2001, Ch. 9).
+        5 A, rho 30 ohm m, L 1.5 m, d 0.075 m: N = 3, S = 4.5 m.
+        rho/(2 pi N L) = 1.06103; ln(8L/d) - 1 = ln(160) - 1 = 4.07517;
+        (2L/S) ln(0.656 N) = 0.66667 x 0.67702 = 0.45135.
+        R = 1.06103 x 4.52652 = 4.80279 ohm (the 0.8 divisor gave 5.405)."""
+        gb = design_ground_bed(5.0, soil_resistivity_ohm_m=30.0)
+        assert (gb.anode_count, gb.anode_spacing_m) == (3, 4.5)
+        assert gb.ground_bed_resistance_ohm == pytest.approx(4.802786, rel=1e-6)
+
+    def test_single_anode_is_the_dwight_rod(self):
+        """N = 1: Dwight, 30/(2 pi 1.5) x 4.07517 = 12.97168 ohm."""
+        gb = design_ground_bed(1.0, soil_resistivity_ohm_m=30.0)
+        assert gb.anode_count == 1
+        assert gb.ground_bed_resistance_ohm == pytest.approx(12.97168, rel=1e-6)
+
+    def test_resistance_falls_with_anode_count_and_interference_grows(self):
+        """The mutual term grows with N, so R x N rises with N (no fixed 0.8)."""
+        r = [design_ground_bed(2.0 * n, 30.0).ground_bed_resistance_ohm for n in (2, 3, 4)]
+        assert r[0] > r[1] > r[2]
+        assert r[0] * 2 < r[1] * 3 < r[2] * 4
+
 
 # ---- Rectifier design ----
 

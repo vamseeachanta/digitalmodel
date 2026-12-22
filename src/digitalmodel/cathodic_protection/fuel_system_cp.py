@@ -128,9 +128,16 @@ def design_ground_bed(
 ) -> ImpressedCurrentGroundBed:
     """Size an impressed current ground bed using high-silicon cast iron anodes.
 
-    Uses Dwight equation (via api_rp_1632) for single-anode resistance and
-    parallel combination for the ground bed. Anode count is determined by
-    keeping individual anode current output below 2 A (manufacturer limit).
+    A single anode uses the Dwight vertical-rod resistance (via api_rp_1632),
+    R = rho/(2 pi L) [ln(8L/d) - 1]. N > 1 anodes in a line at spacing S use
+    Sunde's multiple-rod expression (Peabody, *Control of Pipeline
+    Corrosion*, 2nd ed., NACE 2001, Ch. 9):
+
+        R = rho/(2 pi N L) [ln(8L/d) - 1 + (2L/S) ln(0.656 N)]
+
+    The interference term replaces an unsourced 0.8 utilisation divisor
+    (#5790). Anode count keeps each anode's output at or below 2 A
+    (manufacturer limit); spacing is max(3 m, 3L).
     """
     _v.positive("soil_resistivity_ohm_m", soil_resistivity_ohm_m)
     _v.non_negative("total_current_a", total_current_a)
@@ -142,11 +149,18 @@ def design_ground_bed(
         soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
     )
 
-    # Parallel resistance with utilisation factor (anodes not fully remote)
-    utilisation = 0.8 if n_anodes > 1 else 1.0
-    r_ground_bed = r_single / (n_anodes * utilisation)
-
     anode_spacing = max(3.0, anode_length_m * 3.0)
+
+    if n_anodes == 1:
+        r_ground_bed = r_single
+    else:
+        # Sunde, N vertical rods in a line (Peabody 2001, Ch. 9). r_single is
+        # rho/(2 pi L) [ln(8L/d) - 1], so divide by N and add the mutual term.
+        mutual = (
+            soil_resistivity_ohm_m / (2.0 * math.pi * n_anodes * anode_length_m)
+            * (2.0 * anode_length_m / anode_spacing) * math.log(0.656 * n_anodes)
+        )
+        r_ground_bed = r_single / n_anodes + mutual
 
     return ImpressedCurrentGroundBed(
         anode_type="high_silicon_cast_iron",
