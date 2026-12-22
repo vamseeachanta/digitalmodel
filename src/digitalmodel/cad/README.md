@@ -255,8 +255,9 @@ These results do not establish the conversion rate or runtime for legacy files.
 `digitalmodel.cad.export` writes the triangle and polygon faces of a
 `CadGeometry` as binary STL (metres, no units in the file) and as glTF 2.0
 (metres, CAD Z-up mapped to glTF Y-up by (x, y, z) -> (x, z, -y)), without
-extra dependencies. Polygons are fan-triangulated, so only convex planar
-polygons are exact; zero-area faces refuse the export. The exports are not yet
+extra dependencies. Polygons are fan-triangulated from their first vertex;
+concave, self-intersecting and non-planar polygons refuse the export, as does a
+face with zero area in the float32 coordinates written. The exports are not yet
 part of the DXF pilot report.
 
 The remaining issue scope is open: real DWG conversion through LibreDWG,
