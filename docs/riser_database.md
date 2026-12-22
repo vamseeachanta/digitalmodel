@@ -75,8 +75,8 @@ the riser literals (`touchdown.py` `dff=10.0`, `scf=1.0`; `stackup.py`
 parity. `riser_fatigue/workflow.py` resolves DFF through `resolve_dff()`:
 an explicit `dff` in settings wins; an absent `dff` resolves the cited
 DNV-OS-F201 value in-context, by `safety_class` (low 3.0, normal 6.0, high 10.0)
-when given and otherwise the High-class 10.0, which is conservative for a Normal
-or Low class riser (#2742), and **raises** standalone (never a silent
+when given and otherwise the High-class 10.0, the largest of the three, so its
+allowable damage 1/DFF is the smallest (#2742), and **raises** standalone (never a silent
 default on a pass/fail input).
 
 Getter provenance discipline: a getter only cites a standard the code actually
