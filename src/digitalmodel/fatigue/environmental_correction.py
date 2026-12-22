@@ -82,9 +82,11 @@ class EnvironmentResult(BaseModel):
     life_factor : float
         Multiplier on fatigue life. < 1.0 means reduced life.
     log_a_adjustment : float
-        Additive correction to log10(a) of the S-N curve.
+        Additive correction to log10(a) of the S-N curve. Above 100 °C it
+        includes the temperature shift m log10(R_T) of Eq. (1.2.2).
     endurance_limit_factor : float
-        Factor on the endurance limit (0 = no limit, 1 = full limit).
+        Factor on the endurance limit (0 = no limit, 1 = full limit). Above
+        100 °C it includes R_T.
     slope_change : bool
         Whether the SN curve changes to single-slope.
     description : str
@@ -92,6 +94,9 @@ class EnvironmentResult(BaseModel):
     assumptions : list[str]
         Factors in this result whose value has no held source (#4949). A
         PASS must not rest on them alone.
+
+    All fields keep full precision: round only for display, after any
+    utilisation or verdict is calculated (#5787 review round 2).
     """
     life_factor: float = 1.0
     log_a_adjustment: float = 0.0
@@ -247,8 +252,11 @@ def environment_correction(
     positive, defined equation result is required.
     This check does not establish applicability at high temperatures.
 
-    Above 100°C the life factor includes R_T^m, the life ratio at fixed
-    stress of Eq. (1.2.2). Free corrosion uses its single slope m = 3. For
+    Above 100°C the temperature correction of Eq. (1.2.2) is in every
+    field: the life factor includes R_T^m, the life ratio at fixed stress;
+    ``log_a_adjustment`` includes m log10(R_T); ``endurance_limit_factor``
+    includes R_T. Apply the result to an ambient curve once and do not
+    derate it again. Free corrosion uses its single slope m = 3. For
     air and seawater-CP, give the slope of the S-N segment in use; without
     it the factor is R_T^3 and the result lists that slope as an assumption,
     so a PASS cannot rest on it (#5787).
@@ -264,13 +272,6 @@ def environment_correction(
     -------
     EnvironmentResult
     """
-    return _environment_correction(inp, m)[0]
-
-
-def _environment_correction(
-    inp: EnvironmentInput, m: Optional[float]
-) -> tuple[EnvironmentResult, float]:
-    """Body of :func:`environment_correction`; also returns the unrounded life factor."""
     env = inp.environment.lower()
     zone = inp.zone.lower()
     assumptions: list[str] = []
@@ -340,17 +341,22 @@ def _environment_correction(
         else:
             slope = float(m)
         life_f *= t_factor ** slope
+        log_a_adj += slope * math.log10(t_factor)
+        el_factor *= t_factor
         desc += (f"; temperature derating at {inp.temperature}°C "
-                 f"(stress ×{t_factor:.4f}, life ×R_T^{slope:g})")
+                 f"(stress ×{t_factor:.4f}, life ×R_T^{slope:g}; "
+                 "already in log_a_adjustment and endurance_limit_factor)")
 
+    # Full precision: rounding here could turn a utilisation above 1 into a
+    # PASS (#5787 review round 2). Round only for display.
     return EnvironmentResult(
-        life_factor=round(life_f, 4),
-        log_a_adjustment=round(log_a_adj, 3),
-        endurance_limit_factor=round(el_factor, 3),
+        life_factor=life_f,
+        log_a_adjustment=log_a_adj,
+        endurance_limit_factor=el_factor,
         slope_change=slope_chg,
         description=desc,
         assumptions=assumptions,
-    ), life_f
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -398,6 +404,10 @@ def apply_environment_to_sn(
     1.2.2 equation. Every environment applies it to the returned curve once,
     by Eq. (1.2.2): ``log_a`` falls by m log10(1/R_T) with the slope of the
     returned segment, and the endurance limit is multiplied by R_T (#5787).
+    For air and seawater-CP these are the ``log_a_adjustment`` and
+    ``endurance_limit_factor`` of :func:`environment_correction` with the
+    same slope, consumed here once. Returned values keep full precision;
+    round them only for display.
     For air and seawater-CP, ``life_factor`` includes the temperature life
     ratio R_T^m at a fixed stress on the segment, besides the environment and
     zone factors. The temperature ratio and the tabulated CP shift are already
@@ -409,7 +419,8 @@ def apply_environment_to_sn(
     """
     free_corrosion = inp.environment.lower() == "free_corrosion"
     # The segment slope sets the temperature life ratio R_T^m (Eq. (1.2.2)).
-    result, life_factor = _environment_correction(inp, None if free_corrosion else m)
+    result = environment_correction(inp, None if free_corrosion else m)
+    life_factor = result.life_factor
     factor_key = "life_factor"
     assumptions = list(result.assumptions)
     t_factor = _environment_temperature_factor(inp)
@@ -430,7 +441,6 @@ def apply_environment_to_sn(
         # Eq. (1.2.2) uses the slope of the free-corrosion curve.
         new_log_a += m * math.log10(t_factor)
         factor_key = "legacy_life_factor_estimate"
-        life_factor = result.life_factor
     else:
         adjustment = result.log_a_adjustment
         shift = _CP_LOG_A_SHIFT.get(float(m))
@@ -438,16 +448,14 @@ def apply_environment_to_sn(
             adjustment += shift - _CP_LOG_A_ESTIMATE
             life_factor = life_factor / _CP_LIFE_ESTIMATE * 10**shift
             assumptions.remove(_CP_ESTIMATE_ASSUMPTION)
-        # Eq. (1.2.2) on the segment in use, applied to the curve once.
-        adjustment += m * math.log10(t_factor)
-        new_log_a = round(log_a + adjustment, 4)
-        life_factor = round(life_factor, 4)
+        # The result already holds Eq. (1.2.2) for this segment slope.
+        new_log_a = log_a + adjustment
         if t_factor < 1.0:
             description += "; R_T^m is in log_a: do not apply it again"
 
     if endurance_limit is not None:
-        # The curve stress falls by R_T at every life, so does the limit.
-        new_el = endurance_limit * result.endurance_limit_factor * t_factor
+        # The factor includes R_T: the curve stress falls by R_T at every life.
+        new_el = endurance_limit * result.endurance_limit_factor
         if result.endurance_limit_factor <= 0:
             new_el = None
     else:
@@ -458,7 +466,7 @@ def apply_environment_to_sn(
     curve = {
         "log_a": new_log_a,
         "m": m,
-        "endurance_limit": round(new_el, 2) if new_el is not None else None,
+        "endurance_limit": new_el,
         "environment": inp.environment,
         factor_key: life_factor,
         "description": description,

@@ -101,12 +101,12 @@ def test_free_corrosion_temperature_uses_the_dnv_equation_without_assumption():
 
 def test_apply_to_sn_reports_only_the_assumptions_it_uses():
     """Seawater CP, m = 3: the tabulated -0.4 shift replaces the estimate, and
-    the 0.9 endurance factor is still applied to the limit (52.63 -> 47.37)."""
+    the 0.9 endurance factor is still applied to the limit (52.63 -> 47.367)."""
     curve = apply_environment_to_sn(
         12.164, 3.0, 52.63, EnvironmentInput(environment="seawater_cp")
     )
     assert curve["log_a"] == pytest.approx(11.764)
-    assert curve["endurance_limit"] == pytest.approx(47.37)
+    assert curve["endurance_limit"] == pytest.approx(52.63 * 0.9)  # 47.367, unrounded
     assert len(_named(curve["assumptions"], "endurance", "0.9")) == 1
     assert _named(curve["assumptions"], "class-independent") == []
 
