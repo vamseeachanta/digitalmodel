@@ -68,7 +68,7 @@ class TestTemperatureDerating:
         result = environment_correction(EnvironmentInput(environment="air", temperature=300.0))
         assert result.life_factor == pytest.approx(0.84242**3, abs=1e-4)
 
-    @pytest.mark.parametrize("slope, expected", [(4.0, 0.76400782), (5.0, 0.71428617)])
+    @pytest.mark.parametrize("slope, expected", [(4.0, 0.76400782), (5.0, 0.71428619)])
     def test_dnv_air_life_factor_uses_given_slope(self, slope, expected):
         """0.93492^4 and 0.93492^5 at 200 C, without the slope assumption."""
         result = environment_correction(
@@ -246,7 +246,7 @@ class TestApplyToSN:
     def test_temperature_life_ratio_uses_the_segment_slope(self, environment, slope):
         """Eq. (1.2.2): life ratio R_T^m at 200 C for each Table 2-1 / 2-2 slope.
 
-        0.93492^3 = 0.81719058, ^4 = 0.76400782, ^5 = 0.71428617. CP ambient
+        0.93492^3 = 0.81719058, ^4 = 0.76400782, ^5 = 0.71428619. CP ambient
         shifts are 10^-0.4, 10^-0.2 and 10^0.
         """
         r_t = 0.93492
