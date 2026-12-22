@@ -748,9 +748,9 @@ class OrcaflexUtilities:
     ):
         # TODO CLean up, unused
         filename = self.simulation_filenames[fileIndex]
-        filename_components = filename.split(".")
-        filename_without_extension = filename.replace("." + filename_components[-1], "")
-        if len(filename_components) > 1:
+        # Suffix-aware split (#2315), as in get_filename_without_extension.
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
             if self.cfg["orcaflex"]["analysis"]["simulation"]:
