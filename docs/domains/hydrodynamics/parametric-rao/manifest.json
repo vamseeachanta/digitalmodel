@@ -10,20 +10,20 @@
   "inputs": {
     "basis.json": {
       "record_count": 16,
-      "retrieved_on": "2026-10-15",
+      "retrieved_on": "2026-12-22",
       "sha256": "ccb077ab1ebfb59e0c9031cbb11b5e31b6dd86d431759c50c0212ae837d81c6c",
       "source_url": "basis.json"
     },
     "criteria.json": {
       "record_count": 1,
-      "retrieved_on": "2026-10-15",
+      "retrieved_on": "2026-12-22",
       "sha256": "283f494cc5a0d8c645463c7a422863c287f22ee36b59b0834e785ec5b9c06d28",
       "source_url": "criteria.json"
     },
     "revisions.json": {
-      "record_count": 3,
-      "retrieved_on": "2026-10-15",
-      "sha256": "142232f18dfdd5873996b288cd93db08958efa732bf997365c4fa11128b586bd",
+      "record_count": 4,
+      "retrieved_on": "2026-12-22",
+      "sha256": "73a381508b16ce682aa613c38e89e3fbceacdf9beae30fd47606d463608a01a2",
       "source_url": "revisions.json"
     }
   },
@@ -34,8 +34,8 @@
       "sha256": "1ccf0fe91d3c19316085ff2e304de67489b309f60fca0df8cb64bd0f68eeaed2"
     },
     "lookup.html": {
-      "bytes": 91223,
-      "sha256": "b93025ab27097841fcc6d3efd4ed2735f41eaedad5d1c7b93d772fc0abf4cb13"
+      "bytes": 91484,
+      "sha256": "92a34bc3d6df728c6d07bdb6f2abe04a2435d3d652116bca282635fcd4582c59"
     },
     "pilot.parquet": {
       "bytes": 39124,
@@ -43,12 +43,12 @@
     },
     "results.json": {
       "bytes": 503945,
-      "sha256": "5b7cdc62f626486324bd3cecdf353e030a28162e44393f01f095b35ade159d90"
+      "sha256": "8c0d7073f8d90eb77d73674f171f4f81a4065b18055323bb098033374232401b"
     }
   },
   "qualification": "Open-source reproduction and head-sea heave panel sensitivity only",
   "record_count": 16,
-  "revisions_sha256": "142232f18dfdd5873996b288cd93db08958efa732bf997365c4fa11128b586bd",
+  "revisions_sha256": "73a381508b16ce682aa613c38e89e3fbceacdf9beae30fd47606d463608a01a2",
   "schema_version": 1,
   "solver_version": "3.0.0",
   "sources": [

@@ -19599,7 +19599,7 @@
       "started_at": "2026-12-22T00:02:46.618237+00:00"
     }
   ],
-  "revision": 2,
+  "revision": 3,
   "solver_version": "3.0.0",
   "summary": "16 discrete hull variants are solved with Capytaine. Six motion amplitudes and phases are stored for each unmasked frequency and heading; the lookup is read from the database. Data readiness is partial; design use remains unverified."
 }
