@@ -910,6 +910,8 @@ class ThicknessCorrection:
         """
         Apply thickness correction to S-N curve
 
+        A thickness at or below the reference leaves the curve unchanged.
+
         Parameters
         ----------
         base_curve : PowerLawSNCurve
@@ -932,9 +934,14 @@ class ThicknessCorrection:
         class_exponent = base_curve._dnv_thickness_exponent
         if thickness_exponent is _DEFAULT_THICKNESS_EXPONENT and class_exponent is not None:
             thickness_exponent = class_exponent
-        thickness_factor = (actual_thickness / reference_thickness) ** thickness_exponent
-        if class_exponent is not None:
-            thickness_factor = max(thickness_factor, 1.0)
+        # No credit below the reference thickness, for any curve: a thinner
+        # detail uses t_ref (DNV-RP-C203 (October 2011) Sec. 2.4.3). The other
+        # members of this family (fatigue.damage.thickness_correction, the
+        # ANSYS post-processor and the free-span engine) already do this; a
+        # non-DNV curve used to get up to 2x the life at 10 mm (#5433 D3).
+        thickness_factor = max(
+            (actual_thickness / reference_thickness) ** thickness_exponent, 1.0
+        )
 
         # Apply to fatigue strength coefficient
         corrected_A = base_curve.A / (thickness_factor ** base_curve.m)
