@@ -1,0 +1,1 @@
+- Verify the mooring comparison input digests and full strict difference report across Git checkout policies (#3888).
