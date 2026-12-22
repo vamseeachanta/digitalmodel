@@ -76,6 +76,7 @@ from digitalmodel.asset_integrity.applicability import (
     DNV_F101_SIZING_STD_FLAG,
     Applicability,
     check_upper_limit,
+    flagged,
     merge,
 )
 from digitalmodel.asset_integrity.corroded_pipe import (
@@ -122,6 +123,9 @@ PSF_TABLE_EDITIONS = {
     ),
 }
 _CHECKED_EDITIONS = frozenset({"2010"})
+
+DNV_F101_FACTORED_DEPTH_FLAG = "DNV_F101_FACTORED_DEPTH_GE_1"
+"""Part A PSF: gamma_d*(d/t)* >= 1, no pressure capacity (allowable 0)."""
 
 # ---------------------------------------------------------------------------
 # DNV-RP-F101 Part-A partial-safety-factor (LRFD) tables.
@@ -561,12 +565,25 @@ def dnv_f101_psf(
     dt_star = min(dt_star, 0.999)
     Q = length_correction_factor(D, t, L)
     intact = _intact_pressure(t, f_u, D)
-    p_corr = (
-        gamma_m * intact * (1.0 - gamma_d * dt_star) / (1.0 - gamma_d * dt_star / Q)
-    )
-    p_corr = max(p_corr, 0.0)
+    # #1146 follow-up: guard the factored depth before the division.  At
+    # gamma_d (d/t)* >= 1 the numerator is <= 0; at gamma_d (d/t)* >= Q the
+    # denominator is also <= 0, which used to give a positive (false) capacity
+    # or a ZeroDivisionError.  Excessive factored depth leaves no capacity
+    # (BSEE TAP 265AH Sec. 3.3).
+    factored_depth = gamma_d * dt_star
+    depth_limit = factored_depth >= 1.0
+    if depth_limit:
+        p_corr = 0.0
+    else:
+        p_corr = gamma_m * intact * (1.0 - factored_depth) / (1.0 - factored_depth / Q)
+        p_corr = max(p_corr, 0.0)
     p_cap = _capacity(t, f_u, D, dt, Q)  # un-factored mean capacity, for reference
     applicability = merge(
+        flagged(
+            DNV_F101_FACTORED_DEPTH_FLAG,
+            f"gamma_d*(d/t)* = {factored_depth:.6g} >= 1: no Part A pressure "
+            "capacity (allowable set to 0)",
+        ) if depth_limit else None,
         _depth_applicability(dt),
         _grade_applicability(smts_psi),
         check_upper_limit(
@@ -602,6 +619,7 @@ def dnv_f101_psf(
             "epsilon_d": epsilon_d,
             "std_rel_depth": std_rel_depth,
             "d_over_t_star": dt_star,
+            "factored_depth": factored_depth,
             "safety_class": (
                 _normalise_safety_class(safety_class, edition)
                 if {"gamma_m", "gamma_d"} & set(from_table) else None

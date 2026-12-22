@@ -326,6 +326,21 @@ def test_riser_touchdown_is_fixed_at_the_global_seabed_depth() -> None:
     assert end_b.position[2] == -1500.0
 
 
+def test_generated_riser_line_end_b_is_fixed_at_the_seabed(tmp_path: Path) -> None:
+    """The generated OrcaFlex line, not only the spec, has End B Fixed at z = -1500 (#3988)."""
+    import yaml
+
+    spec, _ = resolve(Outcome.RISER_STATIC, RiserResolverInputs(water_depth=1500))
+    out = tmp_path / "riser_model"
+    ModularModelGenerator.from_spec(spec).generate(out)
+    data = yaml.safe_load((out / "includes" / "07_riser_lines.yml").read_text(encoding="utf-8"))
+    line = data["Lines"][0]
+    key = next(k for k in line if str(k).startswith("Connection, ConnectionX"))
+    end_a, end_b = line[key]
+    assert end_b[:4] == ["Fixed", 1525.0, 0.0, -1500.0]
+    assert end_a[0] == "vessel_1"
+
+
 def test_partial_spec_riser_is_used_verbatim() -> None:
     partial = {
         "riser": {
