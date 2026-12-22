@@ -51,6 +51,9 @@ CASES = {
                                         scantling_draft_m=21.0, draft_m=21.0, design_speed_kn=15.5, x_m=272.0,
                                         offset_starboard_m=20.0, sea="head"),
                                    "ABS SVR (2014) 5C-1-3/5.7"),
+    "corroded_pipe_pressure": (dict(outside_diameter_mm=508.0, wall_thickness_mm=12.7, defect_depth_mm=5.08,
+                                    defect_length_mm=254.0, smys_mpa=360.0, smts_mpa=460.0, maop_mpa=11.45),
+                               "ASME B31G (2012), original"),
 }
 
 
