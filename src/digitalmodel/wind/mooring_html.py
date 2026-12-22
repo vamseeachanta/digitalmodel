@@ -11,6 +11,7 @@ from html import escape
 from pathlib import Path
 
 from digitalmodel.wind.mooring_codes import EVIDENCE, cell
+from digitalmodel.wind.mooring_figures import CHOOSER_CSS, CHOOSER_JS
 
 CSS = """
 :root{--ink:#1b1b1b;--line:#b8b8b8;--soft:#f3f3f3}
@@ -27,6 +28,7 @@ figure{margin:1.2em 0;overflow-x:auto}svg{max-width:100%;height:auto}
 .tip:focus-visible{outline:3px solid #0b4f8a;outline-offset:2px}
 #tip{position:fixed;z-index:9;max-width:min(440px,92vw);background:#fff;border:1px solid var(--ink);box-shadow:0 4px 18px #0004;padding:10px 14px;font-size:.88rem}
 #tip[hidden]{display:none}#tip dl{margin:.4em 0 0}#tip dt{font-weight:600;margin-top:.4em}#tip dd{margin:0}
+figcaption,.cap{font-size:.95rem}
 @media print{main{max-width:none;padding:0}body{font-size:10pt}.wide,figure{overflow:visible}table{font-size:7.5pt}tr,figure{break-inside:avoid}.tip{border:0}#tip{display:none}}
 """
 
@@ -42,6 +44,9 @@ b.addEventListener('focus',function(){show(b)});b.addEventListener('mouseleave',
 b.addEventListener('click',function(){show(b)});});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});addEventListener('scroll',function(){if(now)hide();},true);})();
 """
+
+CSS += CHOOSER_CSS
+JS += CHOOSER_JS
 
 
 def _inline(text: str) -> str:
@@ -61,7 +66,7 @@ def _inline(text: str) -> str:
     return "".join(out)
 
 
-def _table(lines: list[str], tips: dict[str, str]) -> str:
+def _table(lines: list[str], tips: dict[str, str], anchor: str = "") -> str:
     split = lambda line: [c.strip() for c in line.strip().strip("|").split("|")]
     head, align, *body = map(split, lines)
     number = [a.endswith(":") for a in align]
@@ -75,14 +80,28 @@ def _table(lines: list[str], tips: dict[str, str]) -> str:
             out.append(f'<{tag}{" class=n" if number[i] else ""}>{html}</{tag}>')
         return "<tr>" + "".join(out) + "</tr>"
 
-    return ('<div class="wide"><table><thead>' + row(head, "th") + "</thead><tbody>"
+    return (f'<div class="wide"{anchor}><table><thead>' + row(head, "th") + "</thead><tbody>"
             + "\n".join(row(r, "td") for r in body) + "</tbody></table></div>")
 
 
-def _blocks(text: str, base: Path, tips: dict[str, str]) -> list[str]:
+def _caption_id(lines: list[str], i: int, kind: str) -> str:
+    """Anchor from the caption that follows a table or figure ("Table 3." gives table-3)."""
+    while i < len(lines) and (not lines[i].strip() or lines[i].startswith("<!--")):
+        i += 1
+    found = re.match(rf"{kind} (\d+)\.", lines[i]) if i < len(lines) else None
+    return f' id="{kind.lower()}-{found[1]}"' if found else ""
+
+
+def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str] | None = None) -> list[str]:
     out, lines, i = [], text.splitlines(), 0
+    widgets = widgets or {}
     while i < len(lines):
         line = lines[i]
+        widget = re.fullmatch(r"<!-- widget:([a-z-]+) -->", line.strip())
+        if widget and widget[1] in widgets:
+            out.append(widgets[widget[1]])
+            i += 1
+            continue
         if not line.strip() or line.startswith("<!--"):
             i += 1
             continue
@@ -106,12 +125,12 @@ def _blocks(text: str, base: Path, tips: dict[str, str]) -> list[str]:
             svg = svg.replace("<svg ", f'<svg id="{name}" viewBox="0 0 {size[1]} {size[2]}" ', 1)
             svg = re.sub(r"<style>(.*?)</style>", lambda m: "<style>" + re.sub(
                 r"([^{}]+)\{", lambda r: ",".join(f"#{name} {x.strip()}" for x in r[1].split(",")) + "{", m[1]) + "</style>", svg)
-            out.append(f'<figure aria-label="{escape(image[1])}">{svg}</figure>')
             i += 1
+            out.append(f'<figure{_caption_id(lines, i, "Figure")} aria-label="{escape(image[1])}">{svg}</figure>')
         elif line.startswith("|"):
             while i < len(lines) and lines[i].startswith("|"):
                 i += 1
-            out.append(_table(lines[start:i], tips))
+            out.append(_table(lines[start:i], tips, _caption_id(lines, i, "Table")))
         elif marker := re.match(r"(- |\d+\. )", line):
             ordered, items = marker[1] != "- ", []
             while i < len(lines) and lines[i].strip():
@@ -135,7 +154,7 @@ def tip_targets(methods: dict) -> dict[str, str]:
     return {label: r["id"] for r in methods["codes"] for label in [r["code"], *r["rows"]]}
 
 
-def render_html(markdown: str, methods: dict, base: Path, footer: str = "") -> str:
+def render_html(markdown: str, methods: dict, base: Path, footer: str = "", widgets: dict[str, str] | None = None) -> str:
     """Render the page. Links stay relative to the Markdown file's folder."""
     title = re.search(r"^# (.*)$", markdown, re.M)[1]
     tips = "\n".join(
@@ -143,7 +162,7 @@ def render_html(markdown: str, methods: dict, base: Path, footer: str = "") -> s
         + "".join(f"<dt>{escape(methods['fields'][k])}</dt><dd>{escape(cell(r, k))}</dd>"
                   for k in ("mooring", "speed", "steady", "dynamic"))
         + f"</dl><p>How it is known: {escape(EVIDENCE[r['evidence']])}.</p></div>" for r in methods["codes"])
-    body = "\n".join(_blocks(markdown, base, tip_targets(methods)))
+    body = "\n".join(_blocks(markdown, base, tip_targets(methods), widgets))
     return (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title>'
             f"<style>{CSS}</style></head><body><main>\n{body}\n{footer}\n</main>\n"

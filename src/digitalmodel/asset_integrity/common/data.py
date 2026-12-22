@@ -936,7 +936,8 @@ class PandasChainedAssignent:
 
     def __init__(self, chained=None):
         acceptable = [None, 'warn', 'raise']
-        assert chained in acceptable, "chained must be in " + str(acceptable)
+        if chained not in acceptable:
+            raise ValueError("chained must be in " + str(acceptable))
         self.swcw = chained
 
     def __enter__(self):

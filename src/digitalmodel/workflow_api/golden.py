@@ -162,7 +162,11 @@ def golden_workflow_test(
     """
     runner = runner or run_workflow
     env = runner(workflow_id, params=params, cfg=cfg)
-    assert env.status == "ok", f"{workflow_id} errored: {env.warnings}"
+    # Explicit raises, not ``assert``: these are the harness's load-bearing gates
+    # and must still refuse under ``python -O`` (#2127). AssertionError keeps the
+    # pytest failure contract.
+    if env.status != "ok":
+        raise AssertionError(f"{workflow_id} errored: {env.warnings}")
 
     golden_path = Path(golden_path)
     if os.environ.get("REGEN_GOLDENS") == "1":
@@ -177,12 +181,17 @@ def golden_workflow_test(
     golden = json.loads(golden_path.read_text())
     expected_hash = _golden_result_hash(golden)
     actual_hash = env.determinism["result_hash"]
-    assert actual_hash == expected_hash, diff_results(
-        _golden_result_payload(golden), env.result
-    )
+    if actual_hash != expected_hash:
+        raise AssertionError(
+            diff_results(_golden_result_payload(golden), env.result)
+        )
 
     if pin_structural:
         volatile = GOLDEN_VOLATILE_KEYS | frozenset(extra_volatile_keys)
-        assert _prune_volatile(env.to_dict(), volatile) == golden["envelope_pruned"]
+        if _prune_volatile(env.to_dict(), volatile) != golden["envelope_pruned"]:
+            raise AssertionError(
+                f"{workflow_id}: volatile-pruned envelope differs from "
+                f"{golden_path} envelope_pruned"
+            )
 
     return env

@@ -1,5 +1,9 @@
 # Code-spread report
 
+This builder is the calculation-report template for every `code_sensitivity` module; see
+[Calculation report template](../reporting/calculation-report-template.md) for the layout,
+the FEA capacity section and the r2 padeye case.
+
 `digitalmodel.code_sensitivity.report.render_report(result)` returns one self-contained
 HTML string; `write_report(result, path)` writes only that file as UTF-8 with LF.
 It consumes the existing result without rerunning or changing calculations.
@@ -25,14 +29,16 @@ result = code_sensitivity("lifting_padeye", {
     "pin_diameter_mm": 80.0, "hole_diameter_mm": 82.0,
     "outer_radius_mm": 100.0, "yield_strength_mpa": 355.0,
 }, "DNVGL-ST-N001 (2016-06)")
-write_report(result, "docs/domains/lifting/code-spread-40t.html")
+write_report(result, "docs/domains/lifting/code-spread-40t.html", revision="r2")
 ```
 
 The [example HTML](code-spread-40t.html) accompanies the [worked calculation](code-spread.md).
-Print A4 at 100% with browser headers and footers disabled. The summary and sign-off
-are on page 1; the appendix starts on page 2. Headless Edge print checks covered the
-padeye, dynamic factor, wind basis and pressure containment cases. Arbitrarily long
-caller-supplied catalogue descriptions or future module layouts need a new print check.
+Print A4 at 100% with browser headers and footers disabled. The answer, summary and
+sign-off are on page 1; capacity by codes and FEA is on page 2; the appendix follows.
+Headless Edge print checks of the r2 template covered the padeye, berth line and
+free-span VIV examples (r1 checks covered the dynamic factor, wind basis and pressure
+containment cases). Arbitrarily long caller-supplied catalogue descriptions or future
+module layouts need a new print check.
 
 ## Explicit unusual-input rule
 

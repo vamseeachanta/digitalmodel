@@ -1,0 +1,1 @@
+- Importing `marine_analysis` no longer closes stdout on Windows: the example and runner scripts reconfigure the streams only when run as scripts, and the package no longer star-imports them (#5680).
