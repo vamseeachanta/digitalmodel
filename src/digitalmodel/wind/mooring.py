@@ -196,3 +196,52 @@ def spectrum_study(seeds=range(10), dt=0.5):
                          max_30s_m_s=maximum(30), max_3s_m_s=maximum(3),
                          mean_force_N=float(wind_force(1.225, 1.0, 1, 1).force*(speed**2).mean()), peak_N=peak, peak_over_steady=peak/steady))
     return rows
+
+
+def _largest_mean(speed, seconds, dt):
+    """Largest complete running mean and its window, in seconds from the record start."""
+    import numpy as np
+
+    count = int(round(seconds/dt))
+    means = np.convolve(speed, np.ones(count)/count, mode="valid")
+    i = int(means.argmax())
+    return float(means[i]), i*dt, (i+count)*dt
+
+
+def averaging_trace(seed=0, dt=0.5):
+    """One simulated hour of the reference storm and the largest mean on each period.
+
+    The record is seed ``seed`` of :func:`spectrum_study`. Rows run from one hour
+    down to 3 s and give the conversion formula beside the record's own value.
+    """
+    model = _froya()
+    u0 = comparison()[0]["U_m_s"]
+    speed = spectrum_series(u0, seed, dt)
+    rows = []
+    for label, seconds in reversed(PERIODS.items()):
+        value, start, end = _largest_mean(speed, seconds, dt)
+        formula = model.speed(u0, seconds, 10)
+        rows.append(dict(period=label, seconds=seconds, formula_m_s=formula,
+                         formula_N=wind_force(1.225, formula, 1, 1).force,
+                         record_m_s=value, start_s=start, end_s=end))
+    return speed, rows
+
+
+def mixup_trace(speed_m_s=60 * KNOT, seed=0, dt=0.5):
+    """The same number read as a 30 s mean and as a one-hour mean: two storms.
+
+    Each case keeps the record of seed ``seed`` for its own hourly mean, so the
+    two records have the same phases. Force uses the conversion formula.
+    """
+    model = _froya()
+    cases = []
+    for label, seconds in (("30 s", 30.0), ("1 h", 3600.0)):
+        u0 = model.convert(speed_m_s, seconds, 3600, 10)
+        speed = spectrum_series(u0, seed, dt)
+        value, start, end = _largest_mean(speed, 30, dt)
+        u30 = model.speed(u0, 30, 10)
+        cases.append(dict(quoted_as=label, U0_m_s=u0, U30_m_s=u30, F30_N=wind_force(1.225, u30, 1, 1).force,
+                          record_30s_m_s=value, start_s=start, end_s=end, series=speed))
+    for case in cases:
+        case["ratio"] = case["F30_N"]/cases[0]["F30_N"]
+    return cases
