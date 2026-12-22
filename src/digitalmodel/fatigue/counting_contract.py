@@ -53,6 +53,7 @@ __all__ = [
     "CycleCount",
     "CountingPath",
     "COUNTING_PATHS",
+    "CROSS_CHECK_PATHS",
     "COUNTING_SCAN_PACKAGES",
     "CONTRACT_SIGNALS",
     "CONTRACT_EXACT",
@@ -489,6 +490,38 @@ def _adapt_struct_fatigue(signal: Any) -> CycleCount:
     return CycleCount(ranges=result["ranges"], counts=result["counts"])
 
 
+def _adapt_fatpack_core(signal: Any) -> CycleCount:
+    """fatpack's rainflow core on exact turning points, residue as half cycles.
+
+    fatpack (ISC, PyPI ``fatpack``) is optional and imported lazily; an
+    ``ImportError`` reaches the caller when it is absent (#5772). Its default
+    ``find_rainflow_ranges`` classifies loads into 64 classes and closes the
+    residue as full cycles; neither is used here, so the convention matches
+    the ``RETAIN`` paths of :data:`COUNTING_PATHS`.
+    """
+    import fatpack
+
+    rev = reversals_with_endpoints(signal)
+    if rev.size < 2:
+        empty = np.array([], dtype=float)
+        return CycleCount(ranges=empty, counts=empty.copy(), means=empty.copy())
+    cycles, residue = fatpack.find_rainflow_cycles(rev)
+    cycles = np.asarray(cycles, dtype=float).reshape(-1, 2)
+    residue = np.asarray(residue, dtype=float)
+    half = (
+        np.column_stack((residue[:-1], residue[1:]))
+        if residue.size > 1
+        else np.empty((0, 2))
+    )
+    pairs = np.vstack((cycles, half))
+    counts = np.concatenate((np.ones(len(cycles)), np.full(len(half), 0.5)))
+    return CycleCount(
+        ranges=np.abs(pairs[:, 1] - pairs[:, 0]),
+        counts=counts,
+        means=pairs.mean(axis=1),
+    )
+
+
 # ---------------------------------------------------------------------------
 # The registry
 # ---------------------------------------------------------------------------
@@ -663,6 +696,27 @@ _PATHS: tuple[CountingPath, ...] = (
 
 #: Every counting path in the repository, keyed by its stable identifier.
 COUNTING_PATHS: Mapping[str, CountingPath] = {p.key: p for p in _PATHS}
+
+#: Independent third-party counters used only to cross-check the paths above
+#: (#5772). They are optional dependencies, never a production damage path, and
+#: are not part of :data:`COUNTING_PATHS`; callers skip a path whose package is
+#: not installed (its adapter raises ``ImportError``).
+CROSS_CHECK_PATHS: Mapping[str, CountingPath] = {
+    "fatpack_core": CountingPath(
+        key="fatpack_core",
+        module="fatpack",
+        entry_point="find_rainflow_cycles",
+        residual_policy=ResidualPolicy.RETAIN,
+        contract_status="cross-check only",
+        adapter=_adapt_fatpack_core,
+        note=(
+            "fatpack (ISC, https://github.com/Gunnstein/fatpack) rainflow core on "
+            "exact turning points; first-pass residue counted as half cycles. "
+            "Tested with fatpack 0.8.3. Not a damage path: its bilinear S-N curve "
+            "cannot hold both tabulated DNV-RP-C203 intercepts (#5433)."
+        ),
+    ),
+}
 
 
 # ---------------------------------------------------------------------------
