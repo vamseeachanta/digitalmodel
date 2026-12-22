@@ -1,0 +1,841 @@
+"""DC-07: air-cooled data centre (Kuzay et al. 2022), rack-rear temperatures on three grids.
+
+Rung 7 of the thermal-enclosure validation ladder. The authors' OpenFOAM 8 case
+(Zenodo 7035829) holds a snappyHexMesh grid whose generator is not published, so
+this script reads their mesh once, keeps its geometry (fluid region, server and
+door zones, wall surfaces) and rebuilds it on three uniform Cartesian grids that
+form a refinement family. Each grid runs buoyantSimpleFoam (OpenFOAM v2606,
+k-omega SST, the authors' boundary conditions) and is compared with the 2-hour
+means of the twelve rack-3 rear sensors.
+
+usage: dc07_data_centre.py fetch    --root DIR
+       dc07_data_centre.py geometry --root DIR          (reads the authors' mesh)
+       dc07_data_centre.py mesh     --root DIR --grid coarse|medium|fine
+       dc07_data_centre.py run      --root DIR --grid G [--variant table1|authors_file]
+       dc07_data_centre.py reduce   --root DIR
+
+The raw downloads, meshes and fields stay under ``--root``; only the reduced
+results in ``docs/domains/cfd/runs/dc-07-data-centre`` are kept in git.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import math
+import re
+import shutil
+import tarfile
+import urllib.request
+from pathlib import Path
+
+import htlib as ht
+import numpy as np
+import yaml
+
+DOC = ht.RUNS_DOC / "dc-07-data-centre"
+CASE_REL = "experimental/retrofittedDesign/case"
+SENSOR_FILE = "data/retrofittedDesign/netbotz_sensor_values_door_closed_temperature.txt"
+COOLER_LOG = "data/retrofittedDesign/inrow_cooler_sensor_door_closed.txt"
+PUBLISHED = "data/Plots/exhaust_temp.csv"
+AUTHORS_LINE = "data/Plots/retrofittedDesign/data.csv"
+WALLS = ".*"          # every patch but the two cooler openings, which are named explicitly
+ZONE_TRIM = 0.002     # m
+LINE_N = 198          # probes along the measurement line, 10 mm apart from z0
+
+
+def load() -> dict:
+    return yaml.safe_load((DOC / "case.yaml").read_text(encoding="utf-8"))
+
+
+# ------------------------------------------------------------------ data ---
+def fetch(root: Path, cfg: dict) -> None:
+    ref = root / "ref"
+    ref.mkdir(parents=True, exist_ok=True)
+    for name, spec in cfg["reference"]["files"].items():
+        path = ref / name
+        if not path.is_file():
+            urllib.request.urlretrieve(spec["url"], path)  # noqa: S310 - fixed https address from case.yaml
+        digest = hashlib.md5(path.read_bytes()).hexdigest()  # noqa: S324 - Zenodo publishes md5
+        if digest != spec["md5"]:
+            raise RuntimeError(f"{name}: md5 {digest}, expected {spec['md5']}")
+        with tarfile.open(path) as tar:
+            tar.extractall(ref, filter="data")
+
+
+def sensor_log(path: Path) -> dict:
+    """2-hour record of the rack-3 rear sensors: unit -> mean, standard deviation, samples."""
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("{"):
+            (stamp, values), = ast.literal_eval(line).items()
+            rows.append((stamp, {int(re.search(r"(\d+)U", k).group(1)): v
+                                 for item in values for k, v in item.items() if "Cabin" in k}))
+    units = sorted(rows[0][1])
+    data = np.array([[r[1][u] for u in units] for r in rows])
+    return {"start": rows[0][0], "end": rows[-1][0], "samples": len(rows),
+            "unit": units, "mean_c": data.mean(0).tolist(), "std_c": data.std(0, ddof=1).tolist()}
+
+
+def cooler_log(path: Path) -> dict:
+    keys = {"supply_c": "SupplyAirTemp", "return_c": "ReturnAirTemp", "flow_metric": "GroupStatusAirFlowMetric",
+            "cool_output": "CoolOutput"}
+    acc: dict[str, list[float]] = {k: [] for k in keys}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("{"):
+            (_, values), = ast.literal_eval(line).items()
+            flat = {k: v for item in values for k, v in item.items()}
+            for out, tag in keys.items():
+                acc[out] += [v for k, v in flat.items() if tag in k]
+    return {k: float(np.mean(v)) for k, v in acc.items() if v}
+
+
+# -------------------------------------------------------------- geometry ---
+def _internal(path: Path, vector: bool) -> np.ndarray:
+    text = path.read_text()
+    m = re.search(r"internalField\s+nonuniform List<\w+>\s*\n(\d+)\n\(", text)
+    body = text[m.end(): text.index("\n)\n", m.end())]
+    arr = np.array(re.sub(r"[()]", " ", body).split(), dtype=float)
+    return arr.reshape(-1, 3) if vector else arr
+
+
+def _boundary(mesh: Path) -> list[tuple[str, str, int, int]]:
+    text = (mesh / "boundary").read_text()
+    return [(n, t, int(a), int(b)) for n, t, a, b in re.findall(
+        r"\n    (\w+)\n    \{[^}]*?type\s+(\w+);[^}]*?nFaces\s+(\d+);\s*startFace\s+(\d+);", text)]
+
+
+def boundary_faces(mesh: Path) -> dict:
+    """Centre, area vector and patch index of every boundary face of an ASCII polyMesh."""
+    patches = _boundary(mesh)
+    start = min(p[3] for p in patches)
+    end = max(p[3] + p[2] for p in patches)
+    text = (mesh / "points").read_text()
+    m = re.search(r"\n(\d+)\n\(", text)
+    pts = np.array(re.sub(r"[()]", " ", text[m.end(): text.index("\n)\n", m.end())]).split(), dtype=float)
+    pts = pts.reshape(-1, 3)
+    cen, area = [], []
+    with open(mesh / "faces", encoding="utf-8") as fh:
+        k = -1
+        for line in fh:
+            if k < 0:
+                k = 0 if line.strip() == "(" else -1
+                continue
+            if k >= end:
+                break
+            if k >= start:
+                q = pts[np.array(line[line.index("(") + 1: line.index(")")].split(), dtype=np.int64)]
+                c = q.mean(0)
+                s = sum(np.cross(q[j] - c, q[(j + 1) % len(q)] - c) for j in range(len(q)))
+                cen.append(c)
+                area.append(0.5 * s)
+            k += 1
+    pid = np.zeros(end - start, dtype=np.int64)
+    for j, (_, _, n, s0) in enumerate(patches):
+        pid[s0 - start: s0 - start + n] = j
+    return {"cen": np.array(cen), "area": np.array(area), "pid": pid,
+            "names": np.array([p[0] for p in patches])}
+
+
+def cell_zones(mesh: Path) -> dict[str, np.ndarray]:
+    text = (mesh / "cellZones").read_text()
+    out = {}
+    for m in re.finditer(r"\n(\w+)\n\{\n\s*type cellZone;\ncellLabels\s+List<label>\s*\n(\d+)\n\(", text):
+        lab = np.array(text[m.end(): text.index(")", m.end())].split(), dtype=np.int64)
+        if len(lab) != int(m.group(2)):
+            raise ValueError(m.group(1))
+        out[m.group(1)] = lab
+    return out
+
+
+def fv_options(path: Path) -> dict:
+    """Zone -> porosity (d, f), heat (W/m3, specific) and fixed velocity from the authors' fvOptionsInclude."""
+    out: dict[str, dict] = {}
+    for m in re.finditer(r"\n(\w+)\n\{(.*?)\n\}", path.read_text(), re.S):
+        body = m.group(2)
+        rec = out.setdefault(re.search(r"cellZone\s+(\w+);", body).group(1), {})
+        if "explicitPorositySource" in body:
+            rec["d"] = [float(x) for x in re.search(r"\bd\s+\(([^)]*)\)", body).group(1).split()]
+            rec["f"] = [float(x) for x in re.search(r"\bf\s+\(([^)]*)\)", body).group(1).split()]
+        elif "semiImplicitSource" in body:
+            rec["heat_w_m3"] = float(re.search(r"explicit\s+([-\d.eE+]+)", body).group(1))
+        elif "FixedValueConstraint" in body:
+            rec["u"] = [float(x) for x in re.search(r"U\s+\(([^)]*)\)", body).group(1).split()]
+    return out
+
+
+def geometry(root: Path, cfg: dict) -> None:
+    """Read the authors' mesh once: cell centres and volumes, wall faces, zones -> root/geometry.npz."""
+    src = root / "ref" / CASE_REL
+    case = root / "authors-mesh"
+    case.mkdir(parents=True, exist_ok=True)
+    (case / "constant").mkdir(exist_ok=True)
+    link = case / "constant/polyMesh"
+    if not link.exists():
+        link.symlink_to((src / "constant/polyMesh").resolve())
+    ht.write_dict(case / "system/controlDict", {"application": "buoyantSimpleFoam", "startFrom": "startTime",
+                                                 "startTime": 0, "stopAt": "endTime", "endTime": 1,
+                                                 "deltaT": 1, "writeControl": "timeStep", "writeInterval": 1})
+    for name in ("fvSchemes", "fvSolution"):
+        shutil.copy(src / "system" / name, case / "system" / name)
+    env = ht.foam_env()
+    ht.sh(case, env, "checkMesh", ["checkMesh", "-constant"])
+    ht.sh(case, env, "centres", ["postProcess", "-constant", "-func", "writeCellCentres"])
+    ht.sh(case, env, "volumes", ["postProcess", "-constant", "-func", "writeCellVolumes"])
+    C = _internal(case / "constant/C", True)
+    V = _internal(case / "constant/V", False)
+    bf = boundary_faces(link)
+    zones = cell_zones(link)
+    np.savez(root / "geometry.npz", C=C, V=V, **{f"bf_{k}": v for k, v in bf.items()},
+             zone_names=np.array(list(zones)), **{f"zone_{k}": v for k, v in zones.items()})
+    h = np.cbrt(V)
+    summary = {"cells": len(V), "fluid_volume_m3": float(V.sum()),
+               "bbox_m": [bf["cen"].min(0).round(4).tolist(), bf["cen"].max(0).round(4).tolist()],
+               "boundary_faces": len(bf["pid"]), "zones": {}}
+    for name, lab in zones.items():
+        c, hh = C[lab], h[lab][:, None] / 2
+        summary["zones"][name] = {"cells": len(lab), "volume_m3": float(V[lab].sum()),
+                                  "lo": (c - hh).min(0).round(4).tolist(), "hi": (c + hh).max(0).round(4).tolist()}
+    summary["checkMesh"] = ht.mesh_quality(case / "log.checkMesh")
+    ht.write_json(DOC / "authors_mesh.json", summary)
+
+
+# ------------------------------------------------------------------ grid ---
+def spacing(cfg: dict, grid: str) -> tuple[float, float]:
+    hz = cfg["grid"]["rack_unit_m"] / cfg["grid"]["levels"][grid]
+    return cfg["grid"]["aspect_xy"] * hz, hz
+
+
+def lattice(cfg: dict, grid: str, lo: np.ndarray, hi: np.ndarray) -> tuple[np.ndarray, list[int], np.ndarray]:
+    """Origin, cell counts and spacing of the Cartesian grid that covers [lo, hi]."""
+    hxy, hz = spacing(cfg, grid)
+    nx, ny = (max(1, round((hi[a] - lo[a]) / hxy)) for a in (0, 1))
+    za = cfg["grid"]["z_anchor_m"]
+    z0 = za - math.ceil((za - lo[2]) / hz - 1e-9) * hz
+    nz = math.ceil((hi[2] - z0) / hz - 1e-9)
+    origin = np.array([lo[0], lo[1], z0])
+    h = np.array([(hi[0] - lo[0]) / nx, (hi[1] - lo[1]) / ny, hz])
+    return origin, [nx, ny, nz], h
+
+
+def inside(points: np.ndarray, C: np.ndarray, V: np.ndarray, k: int = 64, chunk: int = 100_000) -> np.ndarray:
+    """True where a point lies inside one of the authors' cells (snappyHexMesh cells are near-cubic hexes).
+
+    The containing cell can be large next to refined small cells, so many neighbours are tested.
+    """
+    from scipy.spatial import cKDTree
+
+    half = 0.5 * np.cbrt(V) * 1.25      # snapped cells are not cubes: allow 25 %
+    tree = cKDTree(C)
+    out = np.zeros(len(points), bool)
+    for s in range(0, len(points), chunk):
+        p = points[s: s + chunk]
+        _, idx = tree.query(p, k=k, workers=-1)
+        gap = np.abs(p[:, None, :] - C[idx]).max(2)
+        out[s: s + chunk] = (gap <= half[idx]).any(1)
+    return out
+
+
+def zone_cells(centres: np.ndarray, fluid: np.ndarray, boxes: dict[str, tuple]) -> dict[str, np.ndarray]:
+    """Cells whose centre is in a zone box; a cell in two boxes goes to the box it is deepest in."""
+    depth = np.full((len(centres), len(boxes)), -np.inf)
+    names = list(boxes)
+    for j, name in enumerate(names):
+        lo, hi = (np.array(b) for b in boxes[name])
+        d = np.minimum(centres - lo, hi - centres).min(1)
+        depth[:, j] = np.where((d >= 0) & fluid, d, -np.inf)
+    best = depth.argmax(1)
+    has = np.isfinite(depth.max(1))
+    out = {name: np.flatnonzero(has & (best == j)) for j, name in enumerate(names)}
+    for j, name in enumerate(names):                  # a zone thinner than one cell keeps its nearest layer
+        if len(out[name]):
+            continue
+        lo, hi = (np.array(b) for b in boxes[name])
+        mid = 0.5 * (lo + hi)
+        gap = np.abs(centres - mid) - 0.5 * (hi - lo)
+        score = np.where(fluid, np.clip(gap, 0, None).max(1), np.inf)
+        out[name] = np.flatnonzero(score <= score.min() + 1e-9)
+        for other in names:
+            if other != name:
+                out[other] = np.setdiff1d(out[other], out[name])
+    return out
+
+
+def write_set(path: Path, kind: str, labels: np.ndarray) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    head = f'FoamFile\n{{\n    version 2.0;\n    format ascii;\n    class {kind};\n    object {path.name};\n}}\n\n'
+    path.write_text(head + f"{len(labels)}\n(\n" + "\n".join(map(str, labels)) + "\n)\n", encoding="utf-8")
+
+
+def read_labels(path: Path) -> np.ndarray:
+    text = path.read_text()
+    m = re.search(r"\n(\d+)\s*\n\(", text)
+    return np.array(text[m.end(): text.index(")", m.end())].split(), dtype=np.int64)
+
+
+def mark_baffles(geo: dict, origin: np.ndarray, n: list[int], h: np.ndarray) -> list[np.ndarray]:
+    """Per axis a, a boolean array over grid planes 1..n_a-1: True where the authors' walls cover the face."""
+    names = geo["bf_names"]
+    keep = ~np.isin(names[geo["bf_pid"]], ["inrowInlet", "inrowOutlet"])
+    cen, area = geo["bf_cen"][keep], geo["bf_area"][keep]
+    mag = np.linalg.norm(area, axis=1)
+    out = []
+    for a in range(3):
+        b, c = [x for x in range(3) if x != a]
+        sel = np.abs(area[:, a]) > 0.95 * mag
+        plane = np.rint((cen[sel, a] - origin[a]) / h[a]).astype(int)
+        ib = np.floor((cen[sel, b] - origin[b]) / h[b]).astype(int)
+        ic = np.floor((cen[sel, c] - origin[c]) / h[c]).astype(int)
+        ok = (plane >= 1) & (plane <= n[a] - 1) & (ib >= 0) & (ib < n[b]) & (ic >= 0) & (ic < n[c])
+        sign = area[sel, a][ok] > 0
+        cover = np.zeros((2, n[a] + 1, n[b], n[c]))
+        np.add.at(cover, (sign.astype(int), plane[ok], ib[ok], ic[ok]), mag[sel][ok])
+        out.append(cover.max(0) >= 0.5 * h[b] * h[c])
+    return out
+
+
+def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
+    geo = dict(np.load(root / "geometry.npz"))
+    summary = json.loads((DOC / "authors_mesh.json").read_text())
+    lo, hi = (np.array(v) for v in summary["bbox_m"])
+    origin, n, h = lattice(cfg, grid, lo, hi)
+    case = root / f"mesh-{grid}"
+    if case.exists():
+        shutil.rmtree(case)
+    (case / "system").mkdir(parents=True)
+    top = origin + h * n
+    verts = [[origin[0] if i in (0, 3, 4, 7) else top[0], origin[1] if i in (0, 1, 4, 5) else top[1],
+              origin[2] if i < 4 else top[2]] for i in range(8)]
+    hexes = "(\n    hex (0 1 2 3 4 5 6 7) (%d %d %d) simpleGrading (1 1 1)\n)" % tuple(n)
+    walls = "((0 4 7 3) (1 2 6 5) (0 1 5 4) (3 7 6 2) (0 3 2 1) (4 5 6 7))"
+    text = ("FoamFile { version 2.0; format ascii; class dictionary; object blockMeshDict; }\n"
+            "scale 1;\nvertices (" + " ".join("(%.6f %.6f %.6f)" % tuple(v) for v in verts) + ");\n"
+            f"blocks {hexes};\nedges ();\nboundary\n(\n    walls {{ type wall; faces {walls}; }}\n"
+            "    solids { type wall; faces (); }\n);\n")
+    (case / "system/blockMeshDict").write_text(text)
+    ht.write_dict(case / "system/controlDict", {"application": "buoyantSimpleFoam", "startFrom": "startTime",
+                                                 "startTime": 0, "stopAt": "endTime", "endTime": 1, "deltaT": 1,
+                                                 "writeControl": "timeStep", "writeInterval": 1})
+    ht.write_dict(case / "system/fvSchemes", {"ddtSchemes": {"default": "steadyState"},
+                                               "gradSchemes": {"default": "Gauss linear"},
+                                               "divSchemes": {"default": "none"},
+                                               "laplacianSchemes": {"default": "Gauss linear corrected"},
+                                               "interpolationSchemes": {"default": "linear"},
+                                               "snGradSchemes": {"default": "corrected"}})
+    ht.write_dict(case / "system/fvSolution", {})
+    env = ht.foam_env()
+    ht.sh(case, env, "blockMesh", ["blockMesh"])
+    nx, ny, nz = n
+    ii, jj, kk = np.meshgrid(np.arange(nx), np.arange(ny), np.arange(nz), indexing="ij")
+    ijk = np.stack([ii.ravel("F"), jj.ravel("F"), kk.ravel("F")], 1)        # label = i + nx (j + ny k)
+    centres = origin + (ijk + 0.5) * h
+    fluid = inside(centres, geo["C"], geo["V"])
+    # baffles on internal faces between two fluid cells
+    mesh = case / "constant/polyMesh"
+    nb = read_labels(mesh / "neighbour")
+    own = read_labels(mesh / "owner")[: len(nb)]
+    step = nb - own
+    axis = np.select([step == 1, step == nx, step == nx * ny], [0, 1, 2], -1)
+    if (axis < 0).any():
+        raise RuntimeError("blockMesh cell numbering is not i + nx (j + ny k)")
+    cover = mark_baffles(geo, origin, n, h)
+    q = ijk[nb]
+    hit = np.zeros(len(nb), bool)
+    for a in range(3):
+        m = axis == a
+        b, c = [x for x in range(3) if x != a]
+        hit[m] = cover[a][q[m, a], q[m, b], q[m, c]]
+    hit &= fluid[own] & fluid[nb]
+    # keep the fluid region connected to the cooler; pockets sealed by the walls would leave p_rgh singular
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+
+    link = fluid[own] & fluid[nb] & ~hit
+    graph = coo_matrix((np.ones(link.sum()), (own[link], nb[link])), shape=(len(fluid), len(fluid)))
+    _, comp = connected_components(graph, directed=False)
+    main = np.bincount(comp[fluid]).argmax()
+    sealed = fluid & (comp != main)
+    fluid &= comp == main
+    hit &= fluid[own] & fluid[nb]
+    auth = summary["zones"]
+    # the box from cell centres +- half a cell overshoots the zone by up to a millimetre or two
+    boxes = {z: (np.array(auth[z]["lo"]) + ZONE_TRIM, np.array(auth[z]["hi"]) - ZONE_TRIM) for z in auth}
+    zones = zone_cells(centres, fluid, boxes)
+    sets = mesh / "sets"
+    write_set(sets / "baffleFaces", "faceSet", np.flatnonzero(hit))
+    actions = []
+    for z, lab in zones.items():
+        write_set(sets / f"{z}Set", "cellSet", lab)
+        actions.append({"name": z, "type": "cellZoneSet", "action": "new", "source": "setToCellZone",
+                        "set": f"{z}Set"})
+    actions.append({"name": "baffleZone", "type": "faceZoneSet", "action": "new", "source": "setToFaceZone",
+                    "faceSet": "baffleFaces"})
+    _topo(case, env, actions, "zones")
+    ht.write_dict(case / "system/createBafflesDict", {"internalFacesOnly": True, "baffles": {"walls": {
+        "type": "faceZone", "zoneName": "baffleZone",
+        "patches": {"owner": {"name": "baffles", "type": "wall"}, "neighbour": {"name": "baffles", "type": "wall"}}}}})
+    ht.sh(case, env, "createBaffles", ["createBaffles", "-overwrite"])
+    write_set(sets / "fluid", "cellSet", np.flatnonzero(fluid))     # createBaffles clears the sets; cells keep labels
+    ht.sh(case, env, "subsetMesh", ["subsetMesh", "fluid", "-patch", "solids", "-overwrite"])
+    # cooler return (inrowInlet, outward normal +y) and supply (inrowOutlet, outward normal -y)
+    faces = []
+    for patch, normal in (("inrowInlet", "(0 1 0)"), ("inrowOutlet", "(0 -1 0)")):
+        sel = geo["bf_pid"] == list(geo["bf_names"]).index(patch)
+        plo, phi = geo["bf_cen"][sel].min(0), geo["bf_cen"][sel].max(0)
+        y = origin[1] + h[1] * round((plo[1] - origin[1]) / h[1])
+        box = f"({plo[0] - h[0] / 2:.5f} {y - h[1] / 2:.5f} {plo[2] - h[2] / 2:.5f}) " \
+              f"({phi[0] + h[0] / 2:.5f} {y + h[1] / 2:.5f} {phi[2] + h[2] / 2:.5f})"
+        faces += [{"name": f"{patch}Faces", "type": "faceSet", "action": "new", "source": "patchToFace",
+                   "patch": "solids"},
+                  {"name": f"{patch}Faces", "type": "faceSet", "action": "subset", "source": "boxToFace",
+                   "box": box},
+                  {"name": f"{patch}Faces", "type": "faceSet", "action": "subset", "source": "normalToFace",
+                   "normal": normal, "cos": 0.9}]
+    _topo(case, env, faces, "cooler")
+    patches = "\n".join(f"    {{ name {p}; patchInfo {{ type patch; }} constructFrom set; set {p}Faces; }}"
+                        for p in ("inrowInlet", "inrowOutlet"))
+    (case / "system/createPatchDict").write_text(
+        "FoamFile { version 2.0; format ascii; class dictionary; object createPatchDict; }\n"
+        f"pointSync false;\npatches\n(\n{patches}\n);\n")
+    ht.sh(case, env, "createPatch", ["createPatch", "-overwrite"])
+    ht.sh(case, env, "checkMesh", ["checkMesh", "-constant"])
+    vol = np.prod(h)
+    record = {"grid": grid, "spacing_m": h.round(6).tolist(), "lattice": n, "lattice_cells": int(np.prod(n)),
+              "cells": ht.mesh_cells(case / "log.checkMesh"), "fluid_volume_m3": float(fluid.sum() * vol),
+              "baffle_faces": int(hit.sum()), "sealed_cells_removed": int(sealed.sum()), "quality": ht.mesh_quality(case / "log.checkMesh"),
+              "patches": _patch_faces(case / "log.checkMesh"),
+              "zones": {z: {"cells": len(lab), "volume_m3": len(lab) * vol,
+                            "depth_m": float(h[1] * len(np.unique(ijk[lab, 1]))) if len(lab) else 0.0}
+                        for z, lab in zones.items()}}
+    ht.write_json(case / "mesh.json", record)
+    return record
+
+
+def _topo(case: Path, env: dict, actions: list[dict], tag: str) -> None:
+    lines = ["FoamFile { version 2.0; format ascii; class dictionary; object topoSetDict; }", "actions", "("]
+    for act in actions:
+        lines.append("    { " + " ".join(f"{k} {v};" for k, v in act.items()) + " }")
+    lines += [");", ""]
+    (case / "system/topoSetDict").write_text("\n".join(lines))
+    ht.sh(case, env, f"topoSet.{tag}", ["topoSet"])
+
+
+def _patch_faces(log: Path) -> dict:
+    """Patch -> face count from the patch-topology table of checkMesh."""
+    table = log.read_text().split("Checking patch topology", 1)[1].split("\n\n", 1)[0]
+    return {n: int(f) for n, f in re.findall(r"^\s+(\w+)\s+(\d+)\s+\d+\s", table, re.M)}
+
+
+# ------------------------------------------------------------------ case ---
+def sources(cfg: dict, variant: str, mesh: dict, auth: dict, opts: dict) -> tuple[dict, list[dict]]:
+    """fvOptions body and the per-server record (zone, W, m3/s, fixed velocity)."""
+    zones = mesh["zones"]
+    auth_zones = auth["zones"]
+    active: dict[str, tuple[float, float]] = {}
+    if variant == "table1":
+        for rack, row, _, watts, flow in cfg["table1"]:
+            active[f"rack{rack}fr{row}CellZone"] = (float(watts), float(flow))
+    else:
+        for z, o in opts.items():
+            if "heat_w_m3" in o:
+                v = auth_zones[z]["volume_m3"]
+                area = v / (auth_zones[z]["hi"][1] - auth_zones[z]["lo"][1])
+                active[z] = (o["heat_w_m3"] * v, -o["u"][1] * area)
+    template = opts["rack3fr37CellZone"]          # an idle 2U Dell server of rack 3 in the authors' file
+    body: dict = {}
+    record = []
+    for z, o in opts.items():
+        if z in active:
+            continue
+        # idle servers and rack doors keep the authors' coefficients; a server the authors ran but this
+        # variant leaves idle takes the 2U template. Scaling by the volume ratio keeps the total drag.
+        coeffs = o if "d" in o else template
+        scale = auth_zones[z]["volume_m3"] / zones[z]["volume_m3"]
+        body[z.replace("CellZone", "") + "Porosity"] = _porosity(z, coeffs, scale)
+    for z, (watts, flow) in active.items():
+        if not zones[z]["cells"]:
+            raise RuntimeError(f"{z} has no cells")
+        area = zones[z]["volume_m3"] / zones[z]["depth_m"]
+        u = flow / area
+        key = z.replace("CellZone", "")
+        body[key + "Heat"] = {"type": "scalarSemiImplicitSource", "selectionMode": "cellZone", "cellZone": z,
+                              "volumeMode": "absolute", "sources": {"h": {"explicit": watts, "implicit": 0.0}}}
+        body[key + "Fan"] = {"type": "vectorFixedValueConstraint", "selectionMode": "cellZone", "cellZone": z,
+                             "fieldValues": {"U": f"(0 {-u:.6g} 0)"}}
+        record.append({"zone": z, "power_w": watts, "flow_m3_s": flow, "u_m_s": u,
+                       "cells": zones[z]["cells"], "volume_m3": zones[z]["volume_m3"]})
+    return body, record
+
+
+def _porosity(zone: str, o: dict, scale: float) -> dict:
+    d = " ".join(f"{x * scale:.8g}" for x in o["d"])
+    f = " ".join(f"{x * scale:.8g}" for x in o["f"])
+    return {"type": "explicitPorositySource", "explicitPorositySourceCoeffs": {
+        "selectionMode": "cellZone", "cellZone": zone, "type": "DarcyForchheimer",
+        "d": f"({d})", "f": f"({f})", "coordinateSystem": {"origin": "(0 0 0)", "rotation": "none"}}}
+
+
+def probe_points(cfg: dict) -> list[str]:
+    s = cfg["sensors"]
+    pts = [f"({s['x_m']} {s['y_m']} {s['z0_m'] + z:.4f})" for z in s["Z_m"]]
+    pts += [f"({s['x_m']} {s['y_m']} {s['z0_m'] + 0.01 * (i + 0.5):.4f})" for i in range(LINE_N)]
+    return pts
+
+
+def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
+    auth = json.loads((DOC / "authors_mesh.json").read_text())
+    if grid == "authors":          # port check: the authors' own snappyHexMesh grid and zones
+        mesh_case = root / "ref" / CASE_REL
+        mesh = {"cells": auth["cells"], "zones": {z: {"cells": v["cells"], "volume_m3": v["volume_m3"],
+                                                      "depth_m": v["hi"][1] - v["lo"][1]}
+                                                  for z, v in auth["zones"].items()}}
+    else:
+        mesh_case = root / f"mesh-{grid}"
+        mesh = json.loads((mesh_case / "mesh.json").read_text())
+    opts = fv_options(root / "ref" / CASE_REL / "constant/fvOptionsInclude")
+    case = root / f"{variant}-{grid}"
+    if case.exists():
+        if not (case / "case_setup.json").is_file():
+            raise RuntimeError(f"{case} exists and was not written by this script")
+        shutil.rmtree(case)
+    (case / "constant").mkdir(parents=True)
+    shutil.copytree(mesh_case / "constant/polyMesh", case / "constant/polyMesh",
+                    ignore=shutil.ignore_patterns("sets"))
+    air, cool, turb = cfg["air"], cfg["cooler"], cfg["turbulence"]
+    ht.write_dict(case / "constant/thermophysicalProperties", {
+        "thermoType": {"type": "heRhoThermo", "mixture": "pureMixture", "transport": "sutherland",
+                       "thermo": "hConst", "equationOfState": "perfectGas", "specie": "specie",
+                       "energy": "sensibleEnthalpy"},
+        "mixture": {"specie": {"molWeight": air["mol_weight"]},
+                    "thermodynamics": {"Cp": air["cp"], "Hf": 0.0},
+                    "transport": {"As": air["sutherland_as"], "Ts": air["sutherland_ts"]}}})
+    ht.write_dict(case / "constant/turbulenceProperties", {"simulationType": "RAS", "RAS": {
+        "RASModel": "kOmegaSST", "turbulence": "on", "printCoeffs": "on"}})
+    ht.write_dict(case / "constant/g", {"dimensions": "[0 1 -2 0 0 0 0]", "value": "(0 0 -9.81)"},
+                  "uniformDimensionedVectorField")
+    body, servers = sources(cfg, variant, mesh, auth, opts)
+    ht.write_dict(case / "constant/fvOptions", body)
+    p0, t0 = air["p_abs"], air["t0"]
+    fields = {
+        "U": ("vector", "[0 1 -1 0 0 0 0]", "uniform (0 0 0)", {
+            WALLS: {"type": "noSlip"},
+            "inrowInlet": {"type": "pressureInletOutletVelocity", "value": "uniform (0 0 0)"},
+            "inrowOutlet": {"type": "flowRateInletVelocity", "volumetricFlowRate": cool["flow_m3_s"],
+                            "value": "uniform (0 0 0)"}}),
+        "T": ("scalar", "[0 0 0 1 0 0 0]", f"uniform {t0}", {
+            WALLS: {"type": "zeroGradient"}, "inrowInlet": {"type": "zeroGradient"},
+            "inrowOutlet": {"type": "fixedValue", "value": f"uniform {cool['supply_k']}"}}),
+        "p_rgh": ("scalar", "[1 -1 -2 0 0 0 0]", f"uniform {p0}", {
+            WALLS: {"type": "fixedFluxPressure", "value": f"uniform {p0}"},
+            "inrowInlet": {"type": "fixedValue", "value": f"uniform {p0}"},
+            "inrowOutlet": {"type": "fixedFluxPressure", "value": f"uniform {p0}"}}),
+        "p": ("scalar", "[1 -1 -2 0 0 0 0]", f"uniform {p0}", {
+            ".*": {"type": "calculated", "value": f"uniform {p0}"}}),
+        "k": ("scalar", "[0 2 -2 0 0 0 0]", f"uniform {turb['k']}", {
+            WALLS: {"type": "kqRWallFunction", "value": f"uniform {turb['k']}"},
+            "inrowInlet": {"type": "inletOutlet", "inletValue": f"uniform {turb['k']}",
+                           "value": f"uniform {turb['k']}"},
+            "inrowOutlet": {"type": "turbulentIntensityKineticEnergyInlet",
+                            "intensity": turb["supply_intensity"], "value": f"uniform {turb['k']}"}}),
+        "omega": ("scalar", "[0 0 -1 0 0 0 0]", f"uniform {turb['omega']}", {
+            WALLS: {"type": "omegaWallFunction", "value": f"uniform {turb['omega']}"},
+            "inrowInlet": {"type": "zeroGradient"},
+            "inrowOutlet": {"type": "turbulentMixingLengthFrequencyInlet",
+                            "mixingLength": turb["supply_mixing_length_m"], "value": f"uniform {turb['omega']}"}}),
+        "nut": ("scalar", "[0 2 -1 0 0 0 0]", "uniform 0", {
+            WALLS: {"type": "nutUWallFunction", "value": "uniform 0"},
+            "(inrowInlet|inrowOutlet)": {"type": "calculated", "value": "uniform 0"}}),
+        "alphat": ("scalar", "[1 -1 -1 0 0 0 0]", "uniform 0", {
+            WALLS: {"type": "compressible::alphatJayatillekeWallFunction", "Prt": air["prt"], "value": "uniform 0"},
+            "(inrowInlet|inrowOutlet)": {"type": "calculated", "value": "uniform 0"}}),
+    }
+    for name, (kind, dims, internal, patches) in fields.items():
+        ht.write_field(case / "0" / name, kind, dims, internal, {f'"{k}"': v for k, v in patches.items()})
+    rel = cfg["relaxation"]
+    ht.write_dict(case / "system/fvSolution", {
+        "solvers": {"p_rgh": {"solver": "GAMG", "smoother": "GaussSeidel", "tolerance": 1e-8, "relTol": 0.01},
+                    '"(U|h|k|omega)"': {"solver": "PBiCGStab", "preconditioner": "DILU", "tolerance": 1e-8,
+                                        "relTol": 0.1}},
+        "SIMPLE": {"momentumPredictor": "yes", "nNonOrthogonalCorrectors": 0},
+        "relaxationFactors": {"fields": {"p_rgh": rel["p_rgh"]},
+                              "equations": {"U": rel["U"], "h": rel["h"], '"(k|omega)"': rel["turbulence"]}}})
+    up = "bounded Gauss upwind"
+    ht.write_dict(case / "system/fvSchemes", {
+        "ddtSchemes": {"default": "steadyState"}, "gradSchemes": {"default": "Gauss linear"},
+        "divSchemes": {"default": "none", "div(phi,U)": up, "div(phi,h)": up, "div(phi,k)": up,
+                       "div(phi,omega)": up, "div(phi,K)": up,
+                       "div(((rho*nuEff)*dev2(T(grad(U)))))": "Gauss linear"},
+        "laplacianSchemes": {"default": "Gauss linear corrected"},
+        "interpolationSchemes": {"default": "linear"}, "snGradSchemes": {"default": "corrected"},
+        "wallDist": {"method": "meshWave"}})
+    ht.write_dict(case / "system/decomposeParDict", ht.decompose_dict(cfg["decomposition"]))
+    iters = cfg["iterations"][grid]
+    funcs = {"sensors": {"type": "probes", "libs": "(sampling)", "writeControl": "timeStep",
+                         "writeInterval": 10, "fields": "(T U)",
+                         "probeLocations": "(\n" + "\n".join(probe_points(cfg)) + "\n)"}}
+    for patch in ("inrowInlet", "inrowOutlet"):
+        funcs[patch + "Flow"] = {"type": "surfaceFieldValue", "libs": "(fieldFunctionObjects)",
+                                 "writeControl": "timeStep", "writeInterval": 10, "writeFields": False,
+                                 "regionType": "patch", "name": patch, "operation": "sum", "fields": "(phi)"}
+        funcs[patch + "T"] = {"type": "surfaceFieldValue", "libs": "(fieldFunctionObjects)",
+                              "writeControl": "timeStep", "writeInterval": 10, "writeFields": False,
+                              "regionType": "patch", "name": patch, "operation": "weightedAverage",
+                              "weightField": "phi", "fields": "(T)"}
+    ht.write_dict(case / "system/controlDict", {
+        "application": "buoyantSimpleFoam", "startFrom": "startTime", "startTime": 0, "stopAt": "endTime",
+        "endTime": iters, "deltaT": 1, "writeControl": "timeStep", "writeInterval": iters,
+        "purgeWrite": 0, "writeFormat": "binary", "writePrecision": 8, "timeFormat": "general",
+        "runTimeModifiable": "true", "functions": funcs})
+    record = {"grid": grid, "variant": variant, "iterations": iters, "servers": servers,
+              "total_power_w": sum(s["power_w"] for s in servers), "mesh": mesh}
+    (case / "case_setup.json").write_text(json.dumps(record, indent=2))
+    return case
+
+
+def run(root: Path, cfg: dict, grid: str, variant: str) -> dict:
+    case = setup(root, cfg, grid, variant)
+    env = ht.foam_env()
+    split = cfg["decomposition"]
+    ranks = split[0] * split[1] * split[2]
+    ht.sh(case, env, "decomposePar", ["decomposePar", "-force"])
+    seconds = ht.solve(case, env, "buoyantSimpleFoam", ranks)
+    ht.sh(case, env, "reconstructPar", ["reconstructPar", "-latestTime"])
+    cells = json.loads((case / "case_setup.json").read_text())["mesh"]["cells"]
+    return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, seconds, cfg["iterations"][grid], cells)
+
+
+# ---------------------------------------------------------------- reduce ---
+def probe_history(case: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Iterations and temperatures (deg C) at every probe from the probes output."""
+    rows = []
+    for path in sorted((case / "postProcessing/sensors").glob("*/T"), key=lambda p: float(p.parent.name)):
+        rows += [[float(w) for w in line.split()] for line in path.read_text().splitlines()
+                 if line.strip() and not line.startswith("#")]
+    arr = np.array(rows)
+    return arr[:, 0], arr[:, 1:] - 273.15
+
+
+def window_stats(it: np.ndarray, temps: np.ndarray, window: int) -> dict:
+    """Mean over the last window, half its range, and the change from the window before."""
+    end = it[-1]
+    last = temps[it > end - window]
+    prev = temps[(it > end - 2 * window) & (it <= end - window)]
+    if not len(last) or not len(prev):
+        raise ValueError("history shorter than two windows")
+    return {"mean": last.mean(0), "half_range": 0.5 * (last.max(0) - last.min(0)),
+            "drift": last.mean(0) - prev.mean(0)}
+
+
+def patch_value(case: Path, function: str, rows: int = 100) -> float:
+    """Mean of the last ``rows`` entries of a surfaceFieldValue output."""
+    table = ht.read_table(ht.latest(case, function, "surfaceFieldValue.dat"))
+    return float(np.mean([r[1] for r in table[-rows:]]))
+
+
+def interval_check(error: float, u_num: float, u_d: float, tol: float, k: float) -> dict:
+    """Ladder rule: pass only if |E| + k u_val <= tol; unresolved when k u_val alone exceeds tol."""
+    u_val = math.hypot(u_num, u_d)
+    if k * u_val > tol:
+        verdict = "unresolved"
+    elif abs(error) + k * u_val <= tol:
+        verdict = "pass"
+    else:
+        verdict = "fail"
+    return {"E": error, "u_num": u_num, "u_D": u_d, "u_val": u_val, "k_u_val": k * u_val, "tolerance": tol,
+            "verdict": verdict}
+
+
+def numerical_uncertainty(cells: list[int], rise: list[float]) -> dict:
+    """Three-grid uncertainty of a temperature rise (K), coarse-to-fine lists.
+
+    ``htlib.gci`` gives a percentage of the fine value (GCI with factor 1.25 and order capped at 2 when
+    monotone, otherwise 3 x the spread). The standard uncertainty is taken as half of it.
+    """
+    rec = ht.gci(cells, rise)
+    expanded = rec["uncertainty_pct"] / 100 * abs(rec["values_fine_to_coarse"][0])
+    return rec | {"U_num_k": expanded, "u_num_k": expanded / 2}
+
+
+def run_record(case: Path, cfg: dict) -> dict:
+    it, temps = probe_history(case)
+    st = window_stats(it, temps, min(cfg["average_window"], int(it[-1]) // 3))
+    setup_rec = json.loads((case / "case_setup.json").read_text())
+    m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
+    t_ret = patch_value(case, "inrowInletT")
+    mesh = setup_rec["mesh"]
+    return {"variant": setup_rec["variant"], "grid": setup_rec["grid"], "cells": mesh["cells"],
+            "sensor_c": st["mean"][:12].tolist(), "sensor_half_range_k": st["half_range"][:12].tolist(),
+            "sensor_drift_k": st["drift"][:12].tolist(), "line_c": st["mean"][12:].tolist(),
+            "return_c": t_ret - 273.15, "power_w": setup_rec["total_power_w"],
+            "cooler_heat_w": m_out * cfg["air"]["cp"] * (t_ret - cfg["cooler"]["supply_k"]),
+            "return_mass_flow_kg_s": m_out, "servers": setup_rec["servers"],
+            "manifest": json.loads((case / "manifest.json").read_text()),
+            "final_residuals": ht.final_residuals(case / "log.buoyantSimpleFoam"),
+            "mesh": {k: mesh[k] for k in ("spacing_m", "lattice", "cells", "fluid_volume_m3", "baffle_faces",
+                                          "sealed_cells_removed", "patches") if k in mesh}}
+
+
+def reduce(root: Path, cfg: dict) -> dict:
+    ref = root / "ref"
+    meas = sensor_log(ref / SENSOR_FILE)
+    pub = np.genfromtxt(ref / PUBLISHED, delimiter=",", skip_header=1)
+    line = np.genfromtxt(ref / AUTHORS_LINE, delimiter=",", skip_header=1)
+    units = cfg["sensors"]["rack_unit"]
+    if meas["unit"] != units or [int(u) for u in pub[:, 0]] != units:
+        raise RuntimeError("sensor order differs from case.yaml")
+    z_rel = np.array(cfg["sensors"]["Z_m"])
+    runs = {}
+    for variant, grids in (("table1", list(cfg["grid"]["levels"])), ("authors_file", ["medium", "authors"])):
+        for g in grids:
+            case = root / f"{variant}-{g}"
+            if (case / "manifest.json").is_file():
+                runs[f"{variant}-{g}"] = run_record(case, cfg)
+    out = {"measured": meas, "published_file": {"retrofitted_column_c": pub[:, 3].tolist(),
+                                                "previous_column_c": pub[:, 2].tolist()},
+           "authors_cfd_c": np.interp(z_rel, line[:, 1], line[:, 0]).tolist(),
+           "authors_cfd_line": {"z_rel_m": line[::10, 1].tolist(), "t_c": line[::10, 0].tolist()},
+           "cooler_log": cooler_log(ref / COOLER_LOG), "runs": runs}
+    if all(f"table1-{g}" in runs for g in cfg["grid"]["levels"]):
+        out["comparison"] = compare(cfg, out)
+    ht.write_json(DOC / "results.json", out)
+    write_tables(cfg, out)
+    plot(cfg, out)
+    return out
+
+
+def compare(cfg: dict, out: dict) -> dict:
+    band, meas, runs = cfg["band"], out["measured"], out["runs"]
+    grids = list(cfg["grid"]["levels"])
+    t_sup = cfg["cooler"]["supply_k"] - 273.15
+    cells = [runs[f"table1-{g}"]["cells"] for g in grids]
+    k = band["coverage_k"]
+    rows = []
+    for i, unit in enumerate(meas["unit"]):
+        vals = [runs[f"table1-{g}"]["sensor_c"][i] for g in grids]
+        num = numerical_uncertainty(cells, [v - t_sup for v in vals])
+        u_num = math.hypot(num["u_num_k"], runs[f"table1-{grids[-1]}"]["sensor_half_range_k"][i])
+        u_d = math.hypot(band["sensor_accuracy_k"] / math.sqrt(3), meas["std_c"][i] / math.sqrt(meas["samples"]))
+        u_d_alt = math.hypot(band["sensor_accuracy_alt_k"] / math.sqrt(3),
+                             meas["std_c"][i] / math.sqrt(meas["samples"]))
+        err = vals[-1] - meas["mean_c"][i]
+        rows.append({"unit": unit, "measured_c": meas["mean_c"][i], "measured_std_k": meas["std_c"][i],
+                     "cfd_c": vals, "E_k": err, "numerical": num,
+                     "check": interval_check(err, u_num, u_d, band["per_sensor_k"], k),
+                     "check_alt_accuracy": interval_check(err, u_num, u_d_alt, band["per_sensor_k"], k)})
+    errors = np.array([r["E_k"] for r in rows])
+    u_num_mean = float(np.mean([r["check"]["u_num"] for r in rows]))
+    bias = interval_check(float(errors.mean()), u_num_mean, band["sensor_accuracy_k"] / math.sqrt(3),
+                          band["mean_bias_k"], k)
+    verdicts = [r["check"]["verdict"] for r in rows]
+    return {"rows": rows, "mean_bias": bias, "mean_abs_error_k": float(np.abs(errors).mean()),
+            "max_abs_error_k": float(np.abs(errors).max()), "rms_error_k": float(np.sqrt((errors ** 2).mean())),
+            "verdict_counts": {v: verdicts.count(v) for v in ("pass", "fail", "unresolved")},
+            "rung": "pass" if all(v == "pass" for v in verdicts) and bias["verdict"] == "pass" else
+                    ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved")}
+
+
+def _f(x: float, n: int = 2) -> str:
+    return f"{x:.{n}f}"
+
+
+def write_tables(cfg: dict, out: dict) -> None:
+    runs, meas = out["runs"], out["measured"]
+    lines = ["# DC-07 results (generated by `dc07_data_centre.py reduce`; do not edit)", ""]
+    lines += ["| Run | Cells | Spacing x, y, z (mm) | Power (W) | Cooler heat (W) | Balance (%) | Return (degC) | "
+              "Max probe drift over the last 1000 iterations (K) | Solver wall time (s) |",
+              "|---|---:|---|---:|---:|---:|---:|---:|---:|"]
+    for name, r in runs.items():
+        sp = r["mesh"].get("spacing_m")
+        spacing_txt = ", ".join(f"{1000 * v:.1f}" for v in sp) if sp else "snappyHexMesh (authors)"
+        bal = 100 * (r["cooler_heat_w"] - r["power_w"]) / r["power_w"]
+        lines.append(f"| {name} | {r['cells']} | {spacing_txt} | {_f(r['power_w'], 1)} | {_f(r['cooler_heat_w'], 1)} | "
+                     f"{_f(bal, 2)} | {_f(r['return_c'])} | {_f(max(abs(x) for x in r['sensor_drift_k']), 3)} | "
+                     f"{_f(r['manifest']['solver_wall_s'], 0)} |")
+    lines += ["", "Table 1. Runs. Balance is the heat the cooler removes (return mass flow x cp x (return - supply)) "
+              "against the heat put into the servers; the walls are adiabatic.", ""]
+    head = ["U", "Measured mean (degC)", "Std (K)", "Published file (degC)", "Authors' CFD (degC)"]
+    cols = [k for k in ("table1-coarse", "table1-medium", "table1-fine", "authors_file-medium",
+                        "authors_file-authors") if k in runs]
+    head += cols
+    lines += ["| " + " | ".join(head) + " |", "|" + "---:|" * len(head)]
+    for i, unit in enumerate(meas["unit"]):
+        row = [str(unit), _f(meas["mean_c"][i]), _f(meas["std_c"][i]),
+               _f(out["published_file"]["retrofitted_column_c"][i], 1), _f(out["authors_cfd_c"][i])]
+        row += [_f(runs[c]["sensor_c"][i]) for c in cols]
+        lines.append("| " + " | ".join(row) + " |")
+    lines += ["", "Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log "
+              "(721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: "
+              "their data.csv line at the same heights.", ""]
+    if "comparison" in out:
+        c = out["comparison"]
+        lines += ["| U | E fine (K) | Grid status | U_num (K) | u_val (K) | k u_val (K) | |E| + k u_val (K) | "
+                  "Verdict (1 K sensor) | Verdict (2 K sensor) |", "|---:|---:|---|---:|---:|---:|---:|---|---|"]
+        for r in c["rows"]:
+            ch = r["check"]
+            lines.append(f"| {r['unit']} | {_f(r['E_k'])} | {r['numerical']['status'].split(':')[0]} | "
+                         f"{_f(r['numerical']['U_num_k'])} | {_f(ch['u_val'])} | {_f(ch['k_u_val'])} | "
+                         f"{_f(abs(ch['E']) + ch['k_u_val'])} | {ch['verdict']} | {r['check_alt_accuracy']['verdict']} |")
+        b = c["mean_bias"]
+        lines += ["", f"Table 3. Fine-grid error against the 1.5 K band, k = {cfg['band']['coverage_k']}. "
+                  f"Mean bias {_f(b['E'])} K against 0.5 K: k u_val = {_f(b['k_u_val'])} K, {b['verdict']}. "
+                  f"Mean |E| {_f(c['mean_abs_error_k'])} K, RMS {_f(c['rms_error_k'])} K, "
+                  f"max |E| {_f(c['max_abs_error_k'])} K. Rung: {c['rung']}.", ""]
+    (DOC / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def plot(cfg: dict, out: dict) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    z0 = cfg["sensors"]["z0_m"]
+    fig, ax = plt.subplots(figsize=(6.0, 5.0))
+    zs = np.array(cfg["sensors"]["Z_m"]) + z0
+    ax.errorbar(out["measured"]["mean_c"], zs, xerr=cfg["band"]["sensor_accuracy_k"], fmt="ks", ms=4,
+                label="measured, 2 h mean (bar: 1 K accuracy)")
+    ax.plot(out["published_file"]["retrofitted_column_c"], zs, "k^", mfc="none", ms=5, label="published file")
+    al = out["authors_cfd_line"]
+    ax.plot(al["t_c"], np.array(al["z_rel_m"]) + z0, color="#8b5cf6", lw=1.2, label="authors' CFD (OpenFOAM 8)")
+    zl = z0 + 0.01 * (np.arange(LINE_N) + 0.5)
+    for (name, colour) in zip(("table1-coarse", "table1-medium", "table1-fine", "authors_file-authors"),
+                              ht.SERIES):
+        if name in out["runs"]:
+            ax.plot(out["runs"][name]["line_c"], zl, color=colour, lw=1.2, label=name)
+    ax.set_xlabel("Temperature (degC)")
+    ax.set_ylabel("z (m), line x = -10.81 m, y = 9.80 m")
+    ax.set_ylim(0.9, 2.35)
+    ax.grid(alpha=0.3)
+    ax.legend(fontsize=7, loc="lower right")
+    fig.tight_layout()
+    fig.savefig(DOC / "profiles.png", dpi=110)
+    plt.close(fig)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", choices=["fetch", "geometry", "mesh", "run", "reduce"])
+    ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "dc-07")
+    ap.add_argument("--grid", choices=["coarse", "medium", "fine", "authors"])
+    ap.add_argument("--variant", choices=["table1", "authors_file"], default="table1")
+    ap.add_argument("--iterations", type=int, help="override case.yaml (smoke runs)")
+    a = ap.parse_args()
+    cfg = load()
+    if a.iterations:
+        cfg["iterations"] = {g: a.iterations for g in cfg["iterations"]}
+    if a.command == "fetch":
+        fetch(a.root, cfg)
+    elif a.command == "geometry":
+        geometry(a.root, cfg)
+    elif a.command == "mesh":
+        print(json.dumps(build_mesh(a.root, cfg, a.grid), indent=1)[:3000])
+    elif a.command == "run":
+        print(json.dumps(run(a.root, cfg, a.grid, a.variant), indent=1))
+    else:
+        reduce(a.root, cfg)
+
+
+if __name__ == "__main__":
+    main()
