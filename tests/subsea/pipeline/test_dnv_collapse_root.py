@@ -117,13 +117,14 @@ def test_direct_consumers_share_corrected_root(ovality, synthetic_material):
     )
     if ovality == 0.005:
         assert external["p_c"] == pytest.approx(28.0, rel=1e-10)
+    # The external check raises ovality below 0.005 to 0.005 (#5803).
     assert external["p_c"] == dnv_collapse_pressure(
         D=1.0,
         t=0.05,
         mat=synthetic_material,
         E=144000.0,
         nu=0.0,
-        f_0=ovality,
+        f_0=max(ovality, 0.005),
     )
     combined = dnv_combined_loading_check(
         D=1.0,

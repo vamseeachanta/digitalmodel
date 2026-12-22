@@ -18,10 +18,13 @@ N.mm and forces in N when areas are mm^2). No internal unit conversion is done.
 
 References
 ----------
-- DNV-OS-F101 (2013), Sec.5 D — Local buckling:
-    * Load-controlled (Sec.5 D404/D405) combined-loading criteria.
+- DNV-OS-F101 (October 2013), Sec.5 D — Local buckling:
+    * Load-controlled combined-loading criteria (Sec.5 D602, Eq. 5.20,
+      internal overpressure; D605, Eq. 5.28, external overpressure).
     * External-pressure collapse Pc (Sec.5 D401, the collapse cubic).
     * Propagation buckling Pprop (Sec.5 D501).
+  Clause and equation numbers are assumed pending verification against the
+  licensed 2013 text; only the edition is confirmed.
 """
 
 from __future__ import annotations
@@ -79,8 +82,10 @@ def pressure_containment_resistance(
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
 #        + [ gamma_m*gamma_SC*(pe - pmin)/Pc ]^2
 #
-# gamma_m*gamma_SC multiplies the internal-pressure term only in Eq. 5.28, not
-# in Eq. 5.20; before #5793 it was applied in both regimes. The strain-hardening
+# gamma_m*gamma_SC multiplies the pressure term only in Eq. 5.28 (external
+# overpressure, pe - pmin), not in Eq. 5.20 (internal overpressure, pi - pe);
+# before #5793 it was applied in both regimes. Clause and equation numbers
+# are assumed pending verification against the licensed 2013 text. The strain-hardening
 # and pressure factors alpha_c and alpha_p (Eqs. 5.21 to 5.24) are not
 # computed: Mp, Sp and Pb above are the caller's capacities alpha_c*Mp,
 # alpha_c*Sp and alpha_c*Pb/alpha_p.
@@ -122,7 +127,8 @@ def local_buckling_lcc(
     """DNV-OS-F101 local-buckling, load-controlled combined-loading utilisation.
 
     DNV-OS-F101 (October 2013) Sec. 5 D602, Eq. 5.20 (internal net
-    overpressure) and Eq. 5.28 (external net overpressure). gamma_m*gamma_SC
+    overpressure) and D605, Eq. 5.28 (external net overpressure); clause and
+    equation numbers assumed pending verification. gamma_m*gamma_SC
     multiplies the moment and tension group in both regimes and the pressure
     term in the external regime only (#5793).
 

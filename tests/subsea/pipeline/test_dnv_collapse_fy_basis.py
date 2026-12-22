@@ -47,3 +47,93 @@ def test_external_collapse_gamma_sc_row(safety_class, gamma_sc):
         depth=1500.0, D=D, t=T, mat=MAT, safety_class=safety_class
     )
     assert result["p_allowable"] == pytest.approx(P_C / (1.15 * gamma_sc), rel=2e-6)
+
+
+# ---------------------------------------------------------------------------
+# Second read, round 1 (#5803): minimum wall and ovality floor for the pass flag
+# ---------------------------------------------------------------------------
+
+from digitalmodel.subsea.pipeline.pipeline_pressure import MATERIAL_LIBRARY  # noqa: E402
+from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (  # noqa: E402
+    WallThicknessSizingWorkflow,
+)
+
+SIZING = {
+    "outer_diameter_m": 0.3239,
+    "design_pressure_MPa": 15,
+    "depth_m": 500,
+    "material": "X65",
+    "safety_class": "normal",
+    "corrosion_allowance_m": 0,
+    "fab_tol_pct": 12.5,
+}
+
+
+def test_sizing_workflow_checks_collapse_on_minimum_wall_t1():
+    # X65 library SMYS 448 MPa, f_y = 430.08 MPa. Nominal wall 8.267317 mm;
+    # t1 = 8.267317 x (1 - 0.125) - 0 = 7.233903 mm, D/t1 = 44.7753.
+    # p_el = 2 x 207000 / 44.7753^3 / 0.91 = 5.0682, p_p = 2 x 430.08 / 44.7753
+    # = 19.2106; cubic root p_c = 4.76799 MPa. Allowable 4.76799 / (1.15 x 1.14)
+    # = 3.63691 MPa; p_e = 1025 x 9.81 x 500 / 1e6 = 5.027625 MPa; U = 1.38239.
+    # On the nominal wall the check gave U = 0.93680, a false pass.
+    result = WallThicknessSizingWorkflow({"pipeline": SIZING}).run()
+    collapse = result["dnv_external_collapse"]
+    assert result["t_min_m"] == pytest.approx(8.267317e-3, abs=5e-10)
+    assert result["t_dnv_collapse_m"] == pytest.approx(7.233903e-3, abs=5e-10)
+    assert collapse["p_water"] == pytest.approx(5.027625, abs=1e-9)
+    assert collapse["p_c"] == pytest.approx(4.76799, abs=5e-6)
+    assert collapse["p_allowable"] == pytest.approx(3.63691, abs=5e-6)
+    assert collapse["utilization"] == pytest.approx(1.38239, abs=5e-6)
+    assert collapse["pass"] is False
+
+
+def test_sizing_workflow_t1_deducts_corrosion_allowance():
+    # t1 = t (1 - f) - c, the basis of dnv_wall_thickness.
+    cfg = dict(SIZING, corrosion_allowance_m=0.001)
+    result = WallThicknessSizingWorkflow({"pipeline": cfg}).run()
+    assert result["t_dnv_collapse_m"] == pytest.approx(
+        result["t_min_m"] * 0.875 - 0.001, rel=1e-12
+    )
+
+
+def test_direct_check_keeps_supplied_thickness():
+    # The direct check uses t as given: the nominal 8.267317 mm wall gives
+    # p_c = 7.03591 MPa, allowable 5.36683 MPa and U = 0.93680.
+    result = dnv_external_collapse_check(
+        depth=500.0, D=0.3239, t=8.267317205e-3, mat=MATERIAL_LIBRARY["X65"]
+    )
+    assert result["p_c"] == pytest.approx(7.03591, abs=5e-6)
+    assert result["utilization"] == pytest.approx(0.93680, abs=5e-6)
+
+
+def test_external_check_applies_minimum_ovality():
+    # f_0 = 0.003 is raised to 0.005: p_c = 36.29466 MPa (f_y 432 MPa),
+    # allowable 36.29466 / 1.311 = 27.68471 MPa, p_e = 1025 x 9.81 x 2850 / 1e6
+    # = 28.6574625 MPa, U = 1.03514, fail. Unfloored f_0 = 0.003 gave
+    # p_c = 38.18523 MPa and U = 0.98389, a false pass.
+    result = dnv_external_collapse_check(
+        depth=2850.0, D=D, t=T, mat=MAT, f_0=0.003
+    )
+    assert result["f_0"] == 0.005
+    assert result["p_c"] == pytest.approx(36.29466, abs=5e-6)
+    assert result["p_allowable"] == pytest.approx(27.68471, abs=5e-6)
+    assert result["utilization"] == pytest.approx(1.03514, abs=5e-6)
+    assert result["pass"] is False
+
+
+def test_external_check_matches_code_checks_floor_below_minimum():
+    shared = collapse_pressure(D, T, 432.0, 207000.0, ovality=0.003, poisson_ratio=0.3)
+    result = dnv_external_collapse_check(depth=0.0, D=D, t=T, mat=MAT, f_0=0.003)
+    assert result["p_c"] == pytest.approx(shared, rel=1e-9)
+
+
+def test_raw_solver_keeps_zero_ovality():
+    # The solver is not floored: f_0 = 0 returns min(p_el, p_p).
+    # p_p = 432 x 2 x 0.0159 / 0.3239 = 42.41309 MPa < p_el = 53.81675 MPa.
+    assert dnv_collapse_pressure(D, T, MAT, f_0=0.0) == pytest.approx(42.41309, abs=5e-6)
+
+
+@pytest.mark.parametrize("f_0", [-0.001, float("nan")])
+def test_external_check_rejects_invalid_ovality(f_0):
+    with pytest.raises(ValueError):
+        dnv_external_collapse_check(depth=100.0, D=D, t=T, mat=MAT, f_0=f_0)
