@@ -128,9 +128,11 @@ class PlateBucklingAnalyzer:
         Johnson-Ostenfeld correction for an elastic *shear* buckling stress.
 
         The reference is the shear yield stress ``tau_y = fy / sqrt(3)``
-        (von Mises), not ``fy``: DNV CN 30.1 (1995) Sec. 3 and ABS Rules
-        3-2-A4/5.3 (``tau_0 = sigma_0 / sqrt(3)``). The result never exceeds
-        ``tau_y``. Every shear-buckling path uses this one helper (#5788).
+        (von Mises), not ``fy``: ABS Rules for Building and Classing Steel
+        Vessels (2013), Part 3, 3-2-A4/5.3 (``tau_F = sigma_F / sqrt(3)``,
+        both branches). DNV CN 30.1 (July 1995) Sec. 3 is assumed to give the
+        same form; not confirmed against the publisher's text. The result never
+        exceeds ``tau_y``. Every shear-buckling path uses this one helper (#5788).
 
         Args:
             tau_e: Elastic shear buckling stress

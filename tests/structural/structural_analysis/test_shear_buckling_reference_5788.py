@@ -72,13 +72,24 @@ def test_plate_combined_compression_shear():
 
 def test_corrugated_web_shear_uses_shear_yield():
     # Web 200 x 10 mm, span 3000 mm: k_tau = 5.34 + 4 (200/3000)^2,
-    # tau_e = 869.4 MPa >> 0.5 tau_y, so tau_cr = tau_y (1 - tau_y / (4 tau_e)).
+    # k_tau = 5.35778, tau_e = 5.35778 pi^2 206000 / 10.92 * (10/200)^2
+    # = 2493.84 MPa >> 0.5 tau_y, so tau_cr = tau_y (1 - tau_y / (4 tau_e)).
     geom = CorrugatedBulkheadGeometry(
         flange_width_mm=300.0, web_width_mm=200.0, thickness_mm=10.0,
         corrugation_angle_deg=30.0, span_mm=3000.0)
     k = 5.34 + 4.0 * (200.0 / 3000.0) ** 2
     tau_e = k * math.pi ** 2 * 206000.0 / (12.0 * (1 - 0.3 ** 2)) * (10.0 / 200.0) ** 2
+    assert k == pytest.approx(5.35778, abs=5e-6)
+    assert tau_e == pytest.approx(2493.84, abs=0.005)  # review round 1, point 1
     tau_cr = _web_shear_buckling_stress(geom, STEEL_AH36)
     assert tau_cr == pytest.approx(TAU_Y * (1 - TAU_Y / (4 * tau_e)), rel=1e-12)
     assert tau_cr == pytest.approx(200.75, abs=0.005)
     assert tau_cr <= TAU_Y
+
+
+def test_shear_helper_cites_confirmed_edition():
+    # Review round 1, point 2: cite the confirmed ABS edition and clause, and
+    # label the unconfirmed DNV CN 30.1 attribution as assumed.
+    doc = " ".join(PlateBucklingAnalyzer.johnson_ostenfeld_shear.__doc__.split())
+    assert "Steel Vessels (2013), Part 3, 3-2-A4/5.3" in doc
+    assert "DNV CN 30.1 (July 1995) Sec. 3 is assumed" in doc
