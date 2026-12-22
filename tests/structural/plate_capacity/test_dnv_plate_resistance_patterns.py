@@ -166,7 +166,7 @@ def test_transverse_stocky_limit(illustrative_plate):
 
 @pytest.mark.parametrize("target_slenderness", [1, 3])
 def test_transverse_resistance_against_stated_method(illustrative_plate, target_slenderness):
-    """Expose the existing extra multiplier and omitted high-slenderness branch."""
+    """Supplied kappa enters Eq. (6.6) once, with no extra multiplier (#5721)."""
     p = illustrative_plate
     fy, e, b, length, gamma = (p[k] for k in ("yield_strength_pa", "youngs_modulus_pa", "breadth_m", "length_m", "material_factor"))
     t = 1.1 * b * math.sqrt(fy / e) / target_slenderness

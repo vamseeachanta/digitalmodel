@@ -72,7 +72,7 @@ dimensions and negative web slenderness.
 The transverse design-resistance API applies DNV-RP-C201 Eq. (6.6) with kappa
 from Eq. (6.7), including the lambda_c >= 2.0 branch (October 2002 edition,
 amended October 2008, p. 11). It used to multiply the whole expression by its
-column reduction and omit that branch; the three strict expected-failure tests
+column reduction and omit that branch; the six strict expected-failure cases
 that recorded this now pass as ordinary tests.
 
 The older `PlateBuckling` class also rounds intermediate values, fixes the

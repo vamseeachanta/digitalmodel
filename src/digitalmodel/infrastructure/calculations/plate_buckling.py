@@ -473,7 +473,11 @@ class UltimateStrengthCalculator:
             length: Plate length
             k4_factor: kappa of DNV-RP-C201 Eq. (6.6). None (default) computes it
                 from lambda_c by Eq. (6.7), all three branches (dnv_c201_kappa);
-                a value overrides it.
+                a value replaces kappa, so 1.0 gives fy/gamma_M times the
+                pressure factor with no slenderness reduction. Before #5721 a
+                value set only the interpolation and an internal reduction was
+                still applied; callers who want Eq. (6.7) should omit the
+                argument or pass None.
             pressure: Applied pressure
             material_factor: Material safety factor
 
