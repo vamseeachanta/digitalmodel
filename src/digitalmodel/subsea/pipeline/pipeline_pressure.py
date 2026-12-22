@@ -529,6 +529,18 @@ def api_elastic_collapse_pressure(
 # API RP 1111: collapse pressure (interaction equation Eq. 4.3.3)
 # ---------------------------------------------------------------------------
 
+def _require_pipe_wall(D: float, t: float) -> None:
+    """Require a finite positive D and t with t < D/2 (a hollow pipe).
+
+    A wall of D/2 or more is a solid bar or no geometry at all; t/D then
+    inflates the collapse and propagation pressures and turns a FAIL into a PASS.
+    """
+    _v.positive("D", D)
+    _v.positive("t", t)
+    if 2.0 * t >= D:
+        raise ValueError(f"t must be less than D/2, got t={t}, D={D}")
+
+
 def api_collapse_pressure(
     D: float,
     t: float,
@@ -556,8 +568,7 @@ def api_collapse_pressure(
     Returns:
         Characteristic collapse pressure p_c [MPa].
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
+    _require_pipe_wall(D, t)
     _v.positive("SMYS", SMYS)
     _v.positive("E", E)
     _v.in_range("nu", nu, -1.0, 0.5, low_inclusive=False)
@@ -847,6 +858,7 @@ def api_propagating_buckle_pressure(
     Returns:
         Propagating buckle pressure p_p [MPa].
     """
+    _require_pipe_wall(D, t)
     _v.positive("SMYS", SMYS)
     return 24.0 * SMYS * (t / D) ** 2.4
 
