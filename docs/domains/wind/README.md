@@ -25,7 +25,9 @@ value entered against an unconfirmed locator.
 **State.** Phase 1 entered no value, because its session could not reach the
 documents. Phase 2 entered values from the public copies of DNV-RP-C205 (October
 2010), EN 1991-1-4:2005+A1:2010, ASCE 7-02, API Bulletin 2INT-MET (2007), API RP
-2A-WSD (21st edition) and UFC 4-159-03 (2020). Each entry gives its clause or table
+2A-WSD (21st edition) and UFC 4-159-03 (12 March 2020; the 30 s period is re-cited to the Digital
+UFC of 12/04/2026, 3-7.1, and the chapter 4 force values are not established in that edition, which
+moved them to UFS 4-159-03, not public). Each entry gives its clause or table
 and page. These are not all current editions; the register names the copy that was
 read. Entries for API RP 2MET and the original Durst paper stay `null`,
 because the documents are not held.

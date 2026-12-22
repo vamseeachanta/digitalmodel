@@ -50,9 +50,13 @@ documents:
     edition: "21st edition with Errata and Supplements 1-3 (2000-2007)"
     access: "public: archive.org/details/pub.cfr.api.rp-2a-wsd.2000 (incorporated by reference in 30 CFR 250)"
   ufc-4-159-03:
+    title: UFC 4-159-03 Moorings
+    edition: "Digital UFC, version 12/04/2026"
+    access: "public: published 4 December 2026 on digital.wbdg.org, linked from wbdg.org/dod/ufc/ufc-4-159-03; no page numbers. It keeps the requirements and refers to UFS 4-159-03 (not public on 21 December 2026) for the design methods"
+  ufc-4-159-03-2020:
     title: UFC 4-159-03 Design - Moorings
-    edition: "12 March 2020"
-    access: "public: www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf"
+    edition: "12 March 2020, superseded by the Digital UFC of 12/04/2026"
+    access: "public: www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf (stamped SUPERSEDED)"
   boemre-tar-677:
     title: DNV report EP034373-2011-01 for BOEMRE TA&R 677, Comparison of API, ISO and NORSOK Offshore Structural Standards
     edition: "Revision 1, 12 January 2012"
@@ -460,30 +464,34 @@ values:
 
   # ----- Phase 2: moored ship, UFC 4-159-03 ----------------------------------------
   loads.ufc.air_density:
-    document: ufc-4-159-03
+    document: ufc-4-159-03-2020
     locator: "Table 4-1, p. 53"
     locator_status: confirmed
+    note: "Not established in the current edition: the Digital UFC 4-159-03 (version 12/04/2026) moved the chapter 4 wind and current force methods to UFS 4-159-03, which is not public. The value is that of the superseded 12 March 2020 PDF."
     unit: "kg/m3"
     meaning: "mass density of air"
     value: 1.221
   ship.ufc.c:
-    document: ufc-4-159-03
+    document: ufc-4-159-03-2020
     locator: "Table 4-2, p. 55"
     locator_status: confirmed
+    note: "Not established in the current edition: the Digital UFC 4-159-03 (version 12/04/2026) moved the chapter 4 wind and current force methods to UFS 4-159-03, which is not public. The value is that of the superseded 12 March 2020 PDF."
     unit: "-"
     meaning: "empirical coefficient C of the transverse drag formula (Equation 4-2)"
     value: {hull_dominated: 0.82, typical: 0.92, extensive_superstructure: 1.02}
   ship.ufc.cyw_form:
-    document: ufc-4-159-03
+    document: ufc-4-159-03-2020
     locator: "Equation 4-2, p. 55"
     locator_status: confirmed
+    note: "Not established in the current edition: the Digital UFC 4-159-03 (version 12/04/2026) moved the chapter 4 wind and current force methods to UFS 4-159-03, which is not public. The value is that of the superseded 12 March 2020 PDF."
     unit: "-"
     meaning: "constants of Cyw = C [(0.5 (hs+hh)/hr)^(2/7) As + (0.5 hh/hr)^(2/7) Ah] / Ay"
     value: {half: 0.5, hr: 10.0, exponent: 0.285714}
   ship.ufc.period:
     document: ufc-4-159-03
-    locator: "3-6, p. 36, and Table 3-9, p. 27"
+    locator: "3-7.1 (3-6, p. 36, and Table 3-9, p. 27 of the 12 March 2020 PDF)"
     locator_status: confirmed
+    note: "Unchanged from the 12 March 2020 PDF."
     unit: "s"
     meaning: "averaging period of the quasi-static design wind at 10 m"
     value: 30.0
