@@ -13,6 +13,9 @@ PACKAGES = (
     "subsea/trees",
     "subsea/connectors",
     "subsea/rov",
+    "tug",
+    "passing_ship_forces",
+    "vessel_seakeeping",
 )
 
 
@@ -34,3 +37,28 @@ def test_registered_functions_and_sections(routes, package):
         str(i) for i in range(1, 11)
     ]
     assert check_pack(pack, ROOT) == []
+
+
+def test_passage_scaling(tmp_path):
+    """Synthetic SI case from section 4. Wang's common factor is density times speed squared."""
+    from digitalmodel.passing_ship_forces import router
+
+    def passage(speed, **geometry):
+        vessel = {"length": 100, "midship_area": 80, **geometry}
+        settings = {
+            "moored_vessel": vessel,
+            "passing_vessel": vessel,
+            "water_density": 1025,
+            "passing_velocity": speed,
+            "separation_distance": 40,
+            "stagger": {"values": [0]},
+            "output_dir": str(tmp_path / f"{speed}-{len(geometry)}"),
+        }
+        return router({"passing_ship_forces": settings})["passing_ship_forces"]
+
+    slow = passage(2, beam=12)
+    fast = passage(4, beam=12)
+    assert slow["hull_overlap_check"] == "clear"
+    assert slow["peak_sway_force"] > 0
+    assert fast["peak_sway_force"] == pytest.approx(4 * slow["peak_sway_force"])
+    assert passage(2)["hull_overlap_check"] == "not_evaluated"
