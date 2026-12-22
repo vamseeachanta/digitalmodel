@@ -257,7 +257,7 @@ class TestRAOSet:
 class TestHydrodynamicMatrix:
 
     def test_validates_6x6_shape(self):
-        with pytest.raises(AssertionError, match="6x6"):
+        with pytest.raises(ValueError, match="6x6"):
             HydrodynamicMatrix(
                 matrix=np.zeros((3, 3)),
                 frequency=1.0,
