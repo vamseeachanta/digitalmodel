@@ -239,8 +239,9 @@ def test_fatigue_bins_handler_shared_by_both_ropes(tmp_path):
     assert result["in_range"] is True
     assert result["response"] == "fatigue_life_years"
     # Hand result (#2744 item 6): D = 6e5 / (0.259 x 0.05^-13.46) + 2.5e5 / (0.259 x 0.1^-13.46)
-    # = 3.3475e-8; life = 25 / D = 7.468e8 yr; dff margin = life / (25 x 60) = 4.98e5.
-    assert result["total_damage"] == pytest.approx(3.3475e-8, rel=1e-3)
+    # = 3.34759363e-8 (3.3476e-8 to five significant figures); life = 25 / D = 7.468e8 yr;
+    # dff margin = life / (25 x 60) = 4.979e5.
+    assert result["total_damage"] == pytest.approx(3.34759363e-8, rel=1e-8)
     assert result["value"] == pytest.approx(7.468e8, rel=1e-3)
     assert result["dff_margin"] == pytest.approx(4.979e5, rel=1e-3)
     assert result["screening_status"] == "pass"

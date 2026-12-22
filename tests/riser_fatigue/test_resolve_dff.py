@@ -70,3 +70,58 @@ def test_explicit_dff_wins_over_safety_class_and_is_listed_unused():
     assert resolve_dff(settings, repo_root=_fixture_repo_root()) == 3.0
     not_used = refuse_and_list({"riser_fatigue": settings})
     assert [entry["input"] for entry in not_used] == ["riser_fatigue.safety_class"]
+
+
+# -- #5740 review: the routed result reports the DFF and its basis ------------------
+
+
+def _routed(tmp_path, monkeypatch, **dff_settings):
+    from digitalmodel.riser_database import getters
+    from digitalmodel.riser_fatigue import workflow
+
+    real = getters.get_riser_dff
+    monkeypatch.setattr(
+        workflow, "get_riser_dff",
+        lambda **kw: real(**{**kw, "repo_root": _fixture_repo_root()}))
+    cfg = {
+        "basename": "riser_fatigue",
+        "_config_dir_path": str(tmp_path),
+        "riser_fatigue": {
+            "design_life_years": 25.0,
+            **dff_settings,
+            "sn_curve": {"curve": "F1", "environment": "seawater_cp",
+                         "basis": "Synthetic F1 detail with specified protection"},
+            "output_dir": "_riser_fatigue_unit_results",
+            "segments": [{
+                "id": "viv-only",
+                "outer_diameter_mm": 273.1,
+                "wall_thickness_mm": 22.2,
+                "wave_exclusion": {"reason": "DFF routing test",
+                                   "evidence": "Synthetic VIV-only fixture"},
+                "viv_cases": [{"stress_range_MPa": 15.0, "frequency_hz": 0.5,
+                               "exposure_fraction": 0.05}],
+            }],
+        },
+    }
+    return workflow.router(cfg)["riser_fatigue"]
+
+
+@pytest.mark.parametrize(
+    ("dff_settings", "dff", "basis"),
+    [
+        ({}, 10.0, "resolved cited default: DNV-OS-F201, High safety class "
+                   "(no safety_class given; Normal 6.0, Low 3.0)"),
+        ({"safety_class": "normal"}, 6.0,
+         "resolved cited value: DNV-OS-F201, safety class Normal"),
+        ({"safety_class": "LOW"}, 3.0, "resolved cited value: DNV-OS-F201, safety class Low"),
+        ({"dff": 4.0, "safety_class": "high"}, 4.0, "explicit input"),
+    ],
+    ids=["no-class", "normal", "low", "explicit-wins"],
+)
+def test_routed_result_reports_dff_basis(tmp_path, monkeypatch, dff_settings, dff, basis):
+    out = _routed(tmp_path, monkeypatch, **dff_settings)
+    assert out["dff"] == dff
+    assert out["dff_basis"] == basis
+    # The margin uses the resolved DFF: life / (design life x DFF).
+    seg = out["segments"][0]
+    assert seg["dff_margin"] == pytest.approx(seg["fatigue_life_years"] / (25.0 * dff), rel=1e-12)

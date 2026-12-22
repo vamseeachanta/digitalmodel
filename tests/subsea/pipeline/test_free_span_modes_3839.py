@@ -130,10 +130,87 @@ def test_scf_and_gamma_s_reach_the_modal_sum(inp):
     from dataclasses import replace
 
     mode = SpanMode(0.5, "CF", 50.0)
-    result = modal_fatigue(replace(inp, stress_concentration_factor=1.2, gamma_s=1.3),
-                           [mode], [0.2], gamma_s=1.2 * 1.3)
+    factored = replace(inp, stress_concentration_factor=1.2, gamma_s=1.3)
+    # The direct call resolves both factors from the input, as assess_modes() does.
+    result = modal_fatigue(factored, [mode], [0.2])
     assert result.modes[0].stress_range_mpa == pytest.approx(31.2, rel=1e-12)
     assert result.modes[0].allowable_cycles == pytest.approx(10**15.091 / 31.2**5, rel=1e-9)
+    assert result.damage_per_year == pytest.approx(0.3783092, rel=1e-6)
+    assert (result.gamma_s, result.scf) == (1.3, 1.2)
+    # An explicit gamma_s replaces the input's gamma_s only; the SCF still applies.
+    override = modal_fatigue(factored, [mode], [0.2], gamma_s=1.0)
+    assert override.modes[0].stress_range_mpa == pytest.approx(24.0, rel=1e-12)
+    # Unfactored input: 20 MPa, the issue's hand case.
+    assert modal_fatigue(inp, [mode], [0.2]).modes[0].stress_range_mpa == pytest.approx(20.0)
+
+
+# Factor paths through the facade with nonzero IL and CF (#5740 review item 3).
+# The modes of test_mode_table_from_csv_and_yaml at 0.35 m/s: A_y/D 0.110891, A_z/D 0.238348.
+# "none" is the pre-change result (S_IL 13.63962, S_CF 27.648376 MPa, D 0.17046525/yr);
+# the other rows scale both stresses by SCF x gamma_s.
+CSV_MODES = (SpanMode(0.42, "IL", 61.5, "IL1"), SpanMode(0.40, "CF", 58.0, "CF1"))
+
+
+@pytest.mark.parametrize(
+    ("factors", "gamma_arg", "multiplier", "damage"),
+    [
+        ({}, None, 1.0, 0.1704652516139148),
+        ({"stress_concentration_factor": 1.2}, None, 1.2, 0.42417209489593627),
+        ({"gamma_s": 1.3}, None, 1.3, 0.6329255466748527),
+        ({"stress_concentration_factor": 1.2, "gamma_s": 1.3}, None, 1.56, 1.5749212963019696),
+        ({"stress_concentration_factor": 1.2, "gamma_s": 1.3}, 1.5, 1.8, 3.221056845616017),
+    ],
+    ids=["none", "scf-only", "gamma-only", "both", "gamma-override"],
+)
+def test_factor_paths_through_assess_modes(inp, factors, gamma_arg, multiplier, damage):
+    from dataclasses import replace
+
+    span = replace(inp, current_velocity_ms=0.35, **factors)
+    result = FreespanVIVFatigue(span).assess_modes(CSV_MODES, gamma_s=gamma_arg)
+    il, cf = result.modes
+    assert il.stress_range_mpa == pytest.approx(13.63962 * multiplier, rel=1e-6)
+    assert cf.stress_range_mpa == pytest.approx(27.648376 * multiplier, rel=1e-6)
+    assert result.damage_per_year == pytest.approx(damage, rel=1e-9)
+    # The facade and the direct call give the same result for the same input.
+    direct = modal_fatigue(span, CSV_MODES, [il.A_over_D, cf.A_over_D], gamma_s=gamma_arg)
+    assert direct.damage_per_year == pytest.approx(result.damage_per_year, rel=1e-12)
+
+
+def test_beam_factors_with_nonzero_inline_stress(inp):
+    """assess() at 0.35 m/s has IL and CF stress, so each multiplier is exercised on both."""
+    from dataclasses import replace
+
+    span = replace(inp, current_velocity_ms=0.35)
+    base = FreespanVIVFatigue(span).assess()
+    assert base.il_stress_mpa > 0.0 and base.cf_stress_mpa > 0.0
+    for factors, multiplier in (({"stress_concentration_factor": 1.2}, 1.2),
+                                ({"gamma_s": 1.3}, 1.3),
+                                ({"stress_concentration_factor": 1.2, "gamma_s": 1.3}, 1.56)):
+        scaled = FreespanVIVFatigue(replace(span, **factors)).assess()
+        assert scaled.il_stress_mpa == pytest.approx(base.il_stress_mpa * multiplier, rel=1e-12)
+        assert scaled.cf_stress_mpa == pytest.approx(base.cf_stress_mpa * multiplier, rel=1e-12)
+        assert scaled.damage_per_year > base.damage_per_year
+
+
+def test_two_active_modes_are_summed_independently(inp):
+    """CF 0.5 Hz, 50 MPa, A/D 0.2 -> 20 MPa, D 0.04094718/yr; IL 0.8 Hz, 40 MPa, A/D 0.1 ->
+    8 MPa, N = 10^15.091 / 8^5, D = 0.8 x 31,557,600 / N = 6.708785e-4/yr.
+
+    The total is the independent sum, labelled as an approximation (no F105 Appendix A
+    coincidence, weak-mode reduction or combined IL/CF stress).
+    """
+    result = modal_fatigue(inp, [SpanMode(0.5, "CF", 50.0, "CF1"), SpanMode(0.8, "IL", 40.0, "IL1")],
+                           [0.2, 0.1])
+    cf, il = result.modes
+    assert cf.damage_per_year == pytest.approx(0.04094718, rel=1e-6)
+    assert il.stress_range_mpa == pytest.approx(8.0, rel=1e-12)
+    assert il.damage_per_year == pytest.approx(0.8 * 31_557_600 * 8.0**5 / 10**15.091, rel=1e-9)
+    assert result.damage_per_year == pytest.approx(cf.damage_per_year + il.damage_per_year,
+                                                   rel=1e-12)
+    assert result.active_modes == 2
+    assert result.governing_mode == "CF1"
+    assert "Independent-mode approximation" in result.method
+    assert "Appendix A" in result.method
 
 
 @pytest.mark.parametrize("name", ["stress_concentration_factor", "gamma_s"])

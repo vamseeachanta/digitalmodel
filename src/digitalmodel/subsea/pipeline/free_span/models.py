@@ -85,8 +85,9 @@ class PipeSpanInput:
     Stress range (F105, February 2006, Sec. 4; #1732)
     -------------------------------------------------
     stress_concentration_factor  SCF on the VIV stress range at the detail (default 1.0)
-    gamma_s       stress-range safety factor (default 1.0 = not applied; F105 Table 2-3
-                  sets it by safety class, so supply it for a design check)
+    gamma_s       stress-range safety factor. Default 1.0 is a neutral software default
+                  (factor not applied), not a code value; F105 (2006) Table 2-2 gives one
+                  value, 1.3, for all safety classes, so supply it for a design check
     Both multiply the stress range before the S-N lookup: S_eff = S x SCF x gamma_s.
     """
     # --- geometry ---
@@ -144,8 +145,8 @@ class PipeSpanInput:
     gamma_CF: float = 1.4
 
     # Stress-range multipliers (#1732), appended likewise. Both default to 1.0 so existing
-    # results are unchanged; F105 (2006) Sec. 4 gives S = 2 A (A/D) ... gamma_s, and its
-    # Table 2-3 sets gamma_s by safety class, so the caller supplies it.
+    # results are unchanged (1.0 is a neutral software default, not a code value); F105
+    # (2006) Sec. 4 gives S = 2 A (A/D) ... gamma_s and Table 2-2 gives gamma_s = 1.3.
     stress_concentration_factor: float = 1.0
     gamma_s: float = 1.0
 

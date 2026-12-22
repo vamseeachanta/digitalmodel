@@ -15,7 +15,20 @@ deflection equal to one outer diameter (A/D = 1). Stress range per DNV-RP-F105 (
 The response amplitudes A_y/D and A_z/D come from the facade's F105 response models, which
 already apply the damping reduction R_k to the cross-flow amplitude; the facade therefore
 passes ``R_k = 1`` here. Damage per mode is f_n x T_year / N(S) on the DNV-RP-C203 curve of
-``PipeSpanInput`` (:class:`SpanFatigueDamage`), and the modes are summed by Palmgren-Miner.
+``PipeSpanInput`` (:class:`SpanFatigueDamage`).
+
+**The multi-mode total is an approximation, not the F105 combination.** Each mode's damage
+is a full year of cycles at that mode's own maximum stress range, and the modal damages are
+added as if independent. F105 (2006) Sec. 4 supports the individual stress-range equations
+only. Its Appendix A combination is not implemented: the spatial coincidence of the modal
+stress maxima, the reduction of weak (non-dominant) modes, the combined IL and CF stress and
+the cycle frequency of the combined response are all left out. With one active mode the sum
+is that mode's damage; with two or more it is the independent-mode sum.
+
+Stress-range factors: ``gamma_s`` (F105 2006 Table 2-2 gives 1.3) and the detail SCF are
+taken from ``PipeSpanInput`` (``gamma_s``, ``stress_concentration_factor``) unless passed
+explicitly, so :func:`modal_fatigue` and ``FreespanVIVFatigue.assess_modes`` apply the same
+factors to the same input.
 
 Limits of this slice: one current at a time (``assess_multi_current`` is not modal yet); no
 wave scatter, no direct wave loading (Morison) and no F105 Sec. 2 fatigue screening criterion.
@@ -32,6 +45,14 @@ from .models import PipeSpanInput
 from .span_fatigue_damage import _SECONDS_PER_YEAR, SpanFatigueDamage
 
 DIRECTIONS = ("IL", "CF")
+
+MODAL_METHOD = (
+    "S_IL = 2 A_IL (A_y/D) psi_alpha,IL gamma_s SCF; S_CF = 2 A_CF (A_z/D) R_k gamma_s SCF "
+    "(DNV-RP-F105 2006 Sec. 4, per mode); D = sum over modes of f_n T_year / N(S), "
+    "DNV-RP-C203 S-N curve. Independent-mode approximation: each mode's full-year damage at "
+    "its own maximum stress range is added; F105 Appendix A spatial coincidence, weak-mode "
+    "reduction, combined IL/CF stress and combined cycle frequency are not applied"
+)
 _TABLE_COLUMNS = ("frequency_hz", "direction", "unit_stress_mpa")
 
 
@@ -126,15 +147,19 @@ def modal_stress_range(
     R_k: float = 1.0,
     psi_alpha_IL: float = 1.0,
     gamma_s: float = 1.0,
+    scf: float = 1.0,
 ) -> float:
-    """Stress range [MPa] of one mode, DNV-RP-F105 (2006) Sec. 4.
+    """Stress range [MPa] of one mode, DNV-RP-F105 (2006) Sec. 4, times a detail SCF.
 
-    IL: ``2 A (A_y/D) psi_alpha,IL gamma_s``; CF: ``2 A (A_z/D) R_k gamma_s``.
+    IL: ``2 A (A_y/D) psi_alpha,IL gamma_s SCF``; CF: ``2 A (A_z/D) R_k gamma_s SCF``.
+    This low-level function has no input record: ``gamma_s`` and ``scf`` are applied only
+    as passed (default 1.0 each).
     """
     a = _finite("A_over_D", A_over_D, nonnegative=True)
     factor = (_finite("R_k", R_k, nonnegative=True) if mode.direction == "CF"
               else _finite("psi_alpha_IL", psi_alpha_IL, nonnegative=True))
-    return 2.0 * mode.unit_stress_mpa * a * factor * _finite("gamma_s", gamma_s, positive=True)
+    return (2.0 * mode.unit_stress_mpa * a * factor * _finite("gamma_s", gamma_s, positive=True)
+            * _finite("scf", scf, positive=True))
 
 
 @dataclass(frozen=True)
@@ -157,8 +182,10 @@ class ModalFatigueResult:
     damage_per_year: float
     fatigue_life_years: float
     governing_mode: str
-    method: str = ("S_IL = 2 A_IL (A_y/D) psi_alpha,IL gamma_s; S_CF = 2 A_CF (A_z/D) R_k gamma_s "
-                   "(DNV-RP-F105 2006 Sec. 4); D = sum f_n T_year / N(S), DNV-RP-C203 S-N curve")
+    gamma_s: float = 1.0
+    scf: float = 1.0
+    active_modes: int = 0
+    method: str = MODAL_METHOD
 
 
 def modal_fatigue(
@@ -168,12 +195,18 @@ def modal_fatigue(
     *,
     R_k: float = 1.0,
     psi_alpha_IL: float = 1.0,
-    gamma_s: float = 1.0,
+    gamma_s: float | None = None,
+    scf: float | None = None,
 ) -> ModalFatigueResult:
-    """Annual damage of each mode at its response amplitude, and their sum.
+    """Annual damage of each mode at its response amplitude, and their independent sum.
 
     ``amplitudes_over_D[i]`` is the response amplitude A/D of ``modes[i]`` in its direction.
+    ``gamma_s`` and ``scf`` default to ``inp.gamma_s`` and ``inp.stress_concentration_factor``;
+    a value passed here replaces the input's value for that factor only. The total is the
+    independent-mode approximation described in the module docstring, not F105 Appendix A.
     """
+    gamma_s = inp.gamma_s if gamma_s is None else gamma_s
+    scf = inp.stress_concentration_factor if scf is None else scf
     modes = tuple(modes)
     if not modes:
         raise ValueError("at least one span mode is required")
@@ -182,7 +215,7 @@ def modal_fatigue(
     rows = []
     for mode, a in zip(modes, amplitudes_over_D):
         stress = modal_stress_range(mode, a, R_k=R_k, psi_alpha_IL=psi_alpha_IL,
-                                    gamma_s=gamma_s)
+                                    gamma_s=gamma_s, scf=scf)
         fatigue = SpanFatigueDamage(inp, mode.frequency_hz, stress)
         rows.append(ModeFatigue(
             mode=mode, A_over_D=float(a), stress_range_mpa=stress,
@@ -194,4 +227,6 @@ def modal_fatigue(
     return ModalFatigueResult(
         modes=tuple(rows), damage_per_year=total,
         fatigue_life_years=1.0 / total if total > 0.0 else math.inf,
-        governing_mode=governing.mode.label or governing.mode.direction)
+        governing_mode=governing.mode.label or governing.mode.direction,
+        gamma_s=float(gamma_s), scf=float(scf),
+        active_modes=sum(1 for r in rows if r.damage_per_year > 0.0))

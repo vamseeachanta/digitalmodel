@@ -115,11 +115,14 @@ def _evaluate_line(
     dff: float,
     creep_safety_factor: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    line_id, material, mbl, lm, min_tension_kn, temperature = _line_inputs(line)
+    line_id, material, mbl, mean_tension, min_tension_kn, temperature = _line_inputs(line)
+    lm = mean_tension / mbl
     tn = _tn_curve(line.get("tn_curve") or config_tn, f"{line_id} tn_curve")
     creep = _creep(line.get("creep") or config_creep, f"{line_id} creep")
     bins = _tension_bins(line, line_id)
-    _check_bins(line_id, bins, mbl, lm * mbl, min_tension_kn)
+    # The stated mean, not (mean / MBL) * MBL: the round trip can move an exact
+    # boundary (MBL 22, mean 15 -> 14.999999999999998) and refuse a valid bin.
+    _check_bins(line_id, bins, mbl, mean_tension, min_tension_kn)
     rows, total_damage = _fatigue_rows(
         line_id,
         material,
@@ -166,7 +169,7 @@ def _line_inputs(
     if temperature is not None:
         temperature = _finite_float(line, "temperature_C", f"{line_id} temperature_C")
     _check_tension_order(line_id, mbl, mean_tension, min_tension_kn)
-    return line_id, material, mbl, mean_tension / mbl, min_tension_kn, temperature
+    return line_id, material, mbl, mean_tension, min_tension_kn, temperature
 
 
 def _check_tension_order(
@@ -191,7 +194,12 @@ def _check_bins(
     mean_tension: float,
     min_tension_kn: float,
 ) -> None:
-    """Refuse a tension range above MBL, or one whose trough lies below the minimum tension."""
+    """Refuse a bin whose range, trough or peak cannot belong to the line.
+
+    Each bin is taken as symmetric about the mean tension: trough
+    ``mean - range/2`` and peak ``mean + range/2``.  A range above MBL, a trough
+    below the stated minimum tension, or a peak above MBL is refused.
+    """
     for index, item in enumerate(bins):
         rng = item["tension_range_kN"]
         if rng > mbl:
@@ -203,6 +211,12 @@ def _check_bins(
                 f"{line_id} tension_range_kN bin {index} ({rng:g}): half the range exceeds "
                 f"mean_tension_kN - min_tension_kN ({mean_tension - min_tension_kn:g}); "
                 "the trough would lie below the stated minimum tension"
+            )
+        if mean_tension + 0.5 * rng > mbl:
+            raise ValueError(
+                f"{line_id} tension_range_kN bin {index} ({rng:g}): the peak "
+                f"mean_tension_kN + range/2 ({mean_tension + 0.5 * rng:g}) exceeds "
+                f"MBL_kN ({mbl:g})"
             )
 
 

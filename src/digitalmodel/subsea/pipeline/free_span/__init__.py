@@ -222,9 +222,12 @@ class FreespanVIVFatigue:
         F105 response model at that mode's own frequency (reduced velocity); the cross-flow
         model already includes R_k, so R_k = 1 in the stress range. The stress range is
         F105 Sec. 4: ``2 A (A/D) psi_alpha,IL gamma_s`` (IL) or ``2 A (A/D) R_k gamma_s`` (CF).
-        ``gamma_s`` defaults to ``PipeSpanInput.gamma_s``. The input's
-        ``stress_concentration_factor`` multiplies each stress range, as in :meth:`assess`;
-        leave it at 1.0 when the FE unit stresses already include the detail SCF.
+        ``gamma_s`` defaults to ``PipeSpanInput.gamma_s``; a value passed here replaces it.
+        The input's ``stress_concentration_factor`` multiplies each stress range, as in
+        :meth:`assess`; leave it at 1.0 when the FE unit stresses already include the detail
+        SCF. Both are resolved once, by :func:`span_modes.modal_fatigue`. The multi-mode total
+        is the independent-mode approximation (see ``ModalFatigueResult.method``), not the
+        F105 Appendix A combination.
         One current speed; wave scatter and direct wave loading are not included.
         """
         from .span_modes import modal_fatigue, span_modes
@@ -239,9 +242,8 @@ class FreespanVIVFatigue:
             amp = SpanVIVAmplitude(inp, Ks, f, f, freq.EI_Nm2, freq.m_effective_kgm)
             amplitudes.append(amp.il_amplitude_over_D() if mode.direction == "IL"
                               else amp.cf_amplitude_over_D(alpha=alpha, KC=KC))
-        factor = inp.gamma_s if gamma_s is None else gamma_s
         return modal_fatigue(inp, modes, amplitudes, R_k=1.0, psi_alpha_IL=psi_alpha_IL,
-                             gamma_s=factor * inp.stress_concentration_factor)
+                             gamma_s=gamma_s)
 
     def resolved_input(self) -> PipeSpanInput:
         """Input copy with the wave induced velocity resolved from the sea state."""
