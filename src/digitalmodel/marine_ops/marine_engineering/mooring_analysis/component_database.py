@@ -16,6 +16,8 @@ import numpy as np
 from digitalmodel.data.mooring_component_schema import load_tables, find_provenance
 from digitalmodel.data_systems.data_procurement.mooring.database_clients.chain_db_client import (
     CHAIN_EA_COEFFICIENT,
+    CHAIN_SUBMERGED_FACTOR,
+    chain_mass_kg_per_m,
     chain_mbl_kn,
 )
 
@@ -112,6 +114,12 @@ class ChainProperties:
           (#5434). The former 64,000,000 / 54,400,000 "kN" of the "Chain
           Data" sheet are moduli (kN/m^2 for 64 / 54.4 GPa), not stiffnesses:
           44x the 1,229,760 kN of R4 120 mm.
+        - Mass in air [kg/m] = 0.0219 d^2 (stud link) or 0.0199 d^2
+          (studless), d in mm (``chain_db_client.chain_mass_kg_per_m``,
+          Orcina "Chain" line type data from Scana Ramnas catalogues; #4363),
+          submerged mass = mass x (1 - 1025/7850). The former volume
+          pi/4 d^2 x link factor 5.0 / 4.5 x 7850 kg/m^3 (0.0308 / 0.0277 d^2)
+          had no source and was 41 % / 39 % above these values.
 
         Parameters
         ----------
@@ -137,24 +145,16 @@ class ChainProperties:
         if not np.isfinite(diameter) or diameter <= 0:
             raise ValueError(f"Chain diameter must be finite and positive, got {diameter} mm")
 
-        # Base MBL calculation (diameter in mm)
-        if link_type == LinkType.STUD_LINK:
-            link_factor = 5.0  # Volume factor for weight calc
-        else:
-            link_factor = 4.5
+        stud_type = "studlink" if link_type == LinkType.STUD_LINK else "studless"
         # Axial stiffness EA (kN), not a modulus (#5434, PRO-118).
         ea = CHAIN_EA_COEFFICIENT * diameter**2
 
         # Grade formula of #5426 (#5432): 21.9 d^2 is a mass coefficient.
         mbl = chain_mbl_kn(ChainGrade(grade).value, diameter)
 
-        # Weight calculations (steel density = 7850 kg/m³)
-        # Approximate volume per meter based on link geometry
-        volume_per_meter = np.pi * (diameter/1000)**2 / 4 * link_factor
-        weight_air = volume_per_meter * 7850  # kg/m
-
-        # Submerged weight (seawater density = 1025 kg/m³)
-        weight_water = weight_air * (1 - 1025/7850)  # kg/m
+        # Mass per metre in air and submerged (#4363), kg/m
+        weight_air = chain_mass_kg_per_m(diameter, stud_type)
+        weight_water = weight_air * CHAIN_SUBMERGED_FACTOR
 
         # Minimum bend radius (typically 4-6× diameter)
         bend_radius = 5.0 * diameter / 1000  # m
@@ -172,7 +172,7 @@ class ChainProperties:
             certification="not specified",
             manufacturer="Generic",
             part_number=f"{diameter}mm-{grade.value}-{link_type.value.replace(' ', '')}",
-            notes="MBL from the grade formula c d^2 (44 - 0.08 d); EA = 85.4 d^2 kN; weight from the historical sheet"
+            notes="MBL from the grade formula c d^2 (44 - 0.08 d); EA = 85.4 d^2 kN; mass 0.0219 / 0.0199 d^2 kg/m (stud link / studless)"
         )
 
     @property
