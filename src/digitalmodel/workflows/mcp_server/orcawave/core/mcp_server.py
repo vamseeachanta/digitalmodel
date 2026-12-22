@@ -7,7 +7,8 @@ Based on FastMCP framework with domain-specific enhancements
 import asyncio
 import os
 from pathlib import Path
-from typing import Dict, List, Optional, Any
+from contextlib import asynccontextmanager
+from typing import Any, AsyncIterator, Dict, List, Optional
 from datetime import datetime
 import json
 import hashlib
@@ -98,10 +99,13 @@ class OrcaWaveMCPServer:
         self.config = self._load_config(config_path)
         
         # Initialize FastMCP server
+        # fastmcp 2.x: the description is ``instructions`` and start/stop
+        # hooks are one ``lifespan`` context manager (#4980).
         self.mcp = FastMCP(
             name=self.config.server.name,
+            instructions=self.config.server.description,
             version=self.config.server.version,
-            description=self.config.server.description
+            lifespan=self._lifespan,
         )
         
         # Initialize OrcaWave API
@@ -116,9 +120,6 @@ class OrcaWaveMCPServer:
         self._register_tools()
         self._register_prompts()
         
-        # Setup lifecycle hooks
-        self._setup_lifecycle()
-        
         logger.info("orcawave_mcp_server_initialized", 
                    config=self.config.server.name)
     
@@ -130,27 +131,24 @@ class OrcaWaveMCPServer:
             return AppConfig(**config_data)
         return AppConfig()
     
-    def _setup_lifecycle(self):
-        """Setup server lifecycle hooks"""
-        
-        @self.mcp.on_startup
-        async def startup():
-            """Initialize on server start"""
-            if self.config.orcawave.auto_connect:
-                try:
-                    self.orcawave_api.connect()
-                    self.is_connected = True
-                    logger.info("orcawave_auto_connected")
-                except Exception as e:
-                    logger.warning("auto_connect_failed", error=str(e))
-        
-        @self.mcp.on_shutdown
-        async def shutdown():
-            """Cleanup on server stop"""
+    @asynccontextmanager
+    async def _lifespan(self, server: FastMCP) -> AsyncIterator[None]:
+        """Connect on server start when configured; disconnect on stop."""
+        if self.config.orcawave.auto_connect:
+            try:
+                self.orcawave_api.connect()
+                self.is_connected = True
+                logger.info("orcawave_auto_connected")
+            except Exception as e:
+                logger.warning("auto_connect_failed", error=str(e))
+        try:
+            yield
+        finally:
             if self.is_connected:
                 self.orcawave_api.disconnect()
+                self.is_connected = False
                 logger.info("orcawave_disconnected_on_shutdown")
-    
+
     # ========== Resources ==========
     
     def _register_resources(self):

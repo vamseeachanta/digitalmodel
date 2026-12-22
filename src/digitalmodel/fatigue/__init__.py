@@ -38,7 +38,7 @@ from .scf_library import (
     short_chord_factor_f1, short_chord_factor_f2, short_chord_factor_f3,
     efthymiou_ty_axial, efthymiou_ty_ipb, efthymiou_ty_opb,
     efthymiou_k_axial, scf_butt_weld_misalignment,
-    scf_cruciform_joint, scf_fillet_weld_toe,
+    scf_cruciform_joint, scf_cruciform_joint_c203, scf_fillet_weld_toe,
     scf_shoulder_fillet, scf_circumferential_groove,
     TubularJointGeometry, SCFResult, PlateGeometry,
 )
@@ -148,6 +148,7 @@ __all__ = [
     "efthymiou_k_axial",
     "scf_butt_weld_misalignment",
     "scf_cruciform_joint",
+    "scf_cruciform_joint_c203",
     "scf_fillet_weld_toe",
     "scf_shoulder_fillet",
     "scf_circumferential_groove",

@@ -1,0 +1,1 @@
+- Atlas refresh now warns on standard error when it runs outside the package checkout, whose atlases it reads and writes (#1350).

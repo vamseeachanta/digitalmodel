@@ -1,0 +1,1 @@
+- Low-GM warning, report stability reference and floating-wind screening basis cite Noble Denton 0030/ND (Rev 6.1) 10.2.4 for the 1.0 m GM floor; DNV-OS-C301 (April 2011) states no GM minimum. The threshold is unchanged.
