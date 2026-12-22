@@ -1,0 +1,3448 @@
+{
+  "case": "HT-00c",
+  "plates": {
+    "comparison": {
+      "rows": {
+        "2": {
+          "ra_star": 2,
+          "Nu_fine": 0.0843886,
+          "Nu_by_grid": {
+            "coarse": 0.0857369,
+            "medium": 0.0848634,
+            "fine": 0.0843886
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              0.0843886,
+              0.0848634,
+              0.0857369
+            ],
+            "spread_pct": 1.59763,
+            "observed_order": 0.879453,
+            "extrapolated": 0.0838232,
+            "gci_fine_pct": 0.83754,
+            "status": "monotone",
+            "uncertainty_pct": 0.83754,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 0.0833333,
+          "diff_elenbaas_pct": 1.26637,
+          "bar_cohen_rohsenow": 0.0827517,
+          "diff_bcr_pct": 1.97819,
+          "u_num_pct": 0.83754,
+          "u_val_pct": 10.035,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -1.58677,
+          "Nu_extrapolated": 0.0838232
+        },
+        "5": {
+          "ra_star": 5,
+          "Nu_fine": 0.194845,
+          "Nu_by_grid": {
+            "coarse": 0.197381,
+            "medium": 0.195709,
+            "fine": 0.194845
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              0.194845,
+              0.195709,
+              0.197381
+            ],
+            "spread_pct": 1.30164,
+            "observed_order": 0.952064,
+            "extrapolated": 0.19392,
+            "gci_fine_pct": 0.593203,
+            "status": "monotone",
+            "uncertainty_pct": 0.593203,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 0.208191,
+          "diff_elenbaas_pct": -6.41035,
+          "bar_cohen_rohsenow": 0.202757,
+          "diff_bcr_pct": -3.90197,
+          "u_num_pct": 0.593203,
+          "u_val_pct": 10.0176,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.836563,
+          "Nu_extrapolated": 0.19392
+        },
+        "10": {
+          "ra_star": 10,
+          "Nu_fine": 0.35971,
+          "Nu_by_grid": {
+            "coarse": 0.363495,
+            "medium": 0.360952,
+            "fine": 0.35971
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              0.35971,
+              0.360952,
+              0.363495
+            ],
+            "spread_pct": 1.05221,
+            "observed_order": 1.03261,
+            "extrapolated": 0.358521,
+            "gci_fine_pct": 0.412958,
+            "status": "monotone",
+            "uncertainty_pct": 0.412958,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 0.407194,
+          "diff_elenbaas_pct": -11.6613,
+          "bar_cohen_rohsenow": 0.387244,
+          "diff_bcr_pct": -7.11045,
+          "u_num_pct": 0.412958,
+          "u_val_pct": 10.0085,
+          "within_u_val_elenbaas": false,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.614259,
+          "Nu_extrapolated": 0.358521
+        },
+        "20": {
+          "ra_star": 20,
+          "Nu_fine": 0.633305,
+          "Nu_by_grid": {
+            "coarse": 0.638512,
+            "medium": 0.634974,
+            "fine": 0.633305
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              0.633305,
+              0.634974,
+              0.638512
+            ],
+            "spread_pct": 0.822137,
+            "observed_order": 1.0836,
+            "extrapolated": 0.631814,
+            "gci_fine_pct": 0.294335,
+            "status": "monotone",
+            "uncertainty_pct": 0.294335,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 0.722176,
+          "diff_elenbaas_pct": -12.306,
+          "bar_cohen_rohsenow": 0.692972,
+          "diff_bcr_pct": -8.61028,
+          "u_num_pct": 0.294335,
+          "u_val_pct": 10.0043,
+          "within_u_val_elenbaas": false,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.448454,
+          "Nu_extrapolated": 0.631814
+        },
+        "30": {
+          "ra_star": 30.0,
+          "Nu_fine": 0.851437,
+          "Nu_by_grid": {
+            "coarse": 0.857334,
+            "medium": 0.853339,
+            "fine": 0.851437
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              0.851437,
+              0.853339,
+              0.857334
+            ],
+            "spread_pct": 0.692594,
+            "observed_order": 1.0712,
+            "extrapolated": 0.84971,
+            "gci_fine_pct": 0.253513,
+            "status": "monotone",
+            "uncertainty_pct": 0.253513,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 0.944895,
+          "diff_elenbaas_pct": -9.89087,
+          "bar_cohen_rohsenow": 0.926667,
+          "diff_bcr_pct": -8.11831,
+          "u_num_pct": 0.253513,
+          "u_val_pct": 10.0032,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.382658,
+          "Nu_extrapolated": 0.84971
+        },
+        "50": {
+          "ra_star": 50,
+          "Nu_fine": 1.17776,
+          "Nu_by_grid": {
+            "coarse": 1.18418,
+            "medium": 1.1799,
+            "fine": 1.17776
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              1.17776,
+              1.1799,
+              1.18418
+            ],
+            "spread_pct": 0.545737,
+            "observed_order": 0.996801,
+            "extrapolated": 1.1756,
+            "gci_fine_pct": 0.22874,
+            "status": "monotone",
+            "uncertainty_pct": 0.22874,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 1.2451,
+          "diff_elenbaas_pct": -5.40853,
+          "bar_cohen_rohsenow": 1.25323,
+          "diff_bcr_pct": -6.02252,
+          "u_num_pct": 0.22874,
+          "u_val_pct": 10.0026,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.326812,
+          "Nu_extrapolated": 1.1756
+        },
+        "70": {
+          "ra_star": 70.0,
+          "Nu_fine": 1.41393,
+          "Nu_by_grid": {
+            "coarse": 1.42058,
+            "medium": 1.41623,
+            "fine": 1.41393
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              1.41393,
+              1.41623,
+              1.42058
+            ],
+            "spread_pct": 0.470744,
+            "observed_order": 0.919723,
+            "extrapolated": 1.41135,
+            "gci_fine_pct": 0.228186,
+            "status": "monotone",
+            "uncertainty_pct": 0.228186,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 1.44901,
+          "diff_elenbaas_pct": -2.42072,
+          "bar_cohen_rohsenow": 1.47292,
+          "diff_bcr_pct": -4.00472,
+          "u_num_pct": 0.228186,
+          "u_val_pct": 10.0026,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.302914,
+          "Nu_extrapolated": 1.41135
+        },
+        "100": {
+          "ra_star": 100,
+          "Nu_fine": 1.67432,
+          "Nu_by_grid": {
+            "coarse": 1.68129,
+            "medium": 1.67683,
+            "fine": 1.67432
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              1.67432,
+              1.67683,
+              1.68129
+            ],
+            "spread_pct": 0.416036,
+            "observed_order": 0.831103,
+            "extrapolated": 1.67111,
+            "gci_fine_pct": 0.240206,
+            "status": "monotone",
+            "uncertainty_pct": 0.240206,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 1.66917,
+          "diff_elenbaas_pct": 0.309063,
+          "bar_cohen_rohsenow": 1.70276,
+          "diff_bcr_pct": -1.66995,
+          "u_num_pct": 0.240206,
+          "u_val_pct": 10.0029,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.285949,
+          "Nu_extrapolated": 1.67111
+        },
+        "150": {
+          "ra_star": 150.0,
+          "Nu_fine": 1.97632,
+          "Nu_by_grid": {
+            "coarse": 1.98395,
+            "medium": 1.97917,
+            "fine": 1.97632
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              1.97632,
+              1.97917,
+              1.98395
+            ],
+            "spread_pct": 0.385816,
+            "observed_order": 0.749006,
+            "extrapolated": 1.97214,
+            "gci_fine_pct": 0.264325,
+            "status": "monotone",
+            "uncertainty_pct": 0.264325,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 1.92575,
+          "diff_elenbaas_pct": 2.62605,
+          "bar_cohen_rohsenow": 1.96048,
+          "diff_bcr_pct": 0.807892,
+          "u_num_pct": 0.264325,
+          "u_val_pct": 10.0035,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.274676,
+          "Nu_extrapolated": 1.97214
+        },
+        "200": {
+          "ra_star": 200,
+          "Nu_fine": 2.19243,
+          "Nu_by_grid": {
+            "coarse": 2.20084,
+            "medium": 2.19561,
+            "fine": 2.19243
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              2.19243,
+              2.19561,
+              2.20084
+            ],
+            "spread_pct": 0.3838,
+            "observed_order": 0.71642,
+            "extrapolated": 2.18748,
+            "gci_fine_pct": 0.282243,
+            "status": "monotone",
+            "uncertainty_pct": 0.282243,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 2.11355,
+          "diff_elenbaas_pct": 3.73213,
+          "bar_cohen_rohsenow": 2.14397,
+          "diff_bcr_pct": 2.26025,
+          "u_num_pct": 0.282243,
+          "u_val_pct": 10.004,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.270712,
+          "Nu_extrapolated": 2.18748
+        },
+        "500": {
+          "ra_star": 500,
+          "Nu_fine": 2.8949,
+          "Nu_by_grid": {
+            "coarse": 2.90839,
+            "medium": 2.89992,
+            "fine": 2.8949
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              2.8949,
+              2.89992,
+              2.90839
+            ],
+            "spread_pct": 0.466148,
+            "observed_order": 0.753407,
+            "extrapolated": 2.88757,
+            "gci_fine_pct": 0.316364,
+            "status": "monotone",
+            "uncertainty_pct": 0.316364,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 2.76216,
+          "diff_elenbaas_pct": 4.80564,
+          "bar_cohen_rohsenow": 2.76513,
+          "diff_bcr_pct": 4.69307,
+          "u_num_pct": 0.316364,
+          "u_val_pct": 10.005,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.273922,
+          "Nu_extrapolated": 2.88757
+        },
+        "1000": {
+          "ra_star": 1000,
+          "Nu_fine": 3.46499,
+          "Nu_by_grid": {
+            "coarse": 3.48547,
+            "medium": 3.47234,
+            "fine": 3.46499
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              3.46499,
+              3.47234,
+              3.48547
+            ],
+            "spread_pct": 0.591062,
+            "observed_order": 0.83522,
+            "extrapolated": 3.45561,
+            "gci_fine_pct": 0.338428,
+            "status": "monotone",
+            "uncertainty_pct": 0.338428,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 3.32779,
+          "diff_elenbaas_pct": 4.12266,
+          "bar_cohen_rohsenow": 3.3072,
+          "diff_bcr_pct": 4.77116,
+          "u_num_pct": 0.338428,
+          "u_val_pct": 10.0057,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.287605,
+          "Nu_extrapolated": 3.45561
+        },
+        "2000": {
+          "ra_star": 2000,
+          "Nu_fine": 4.10187,
+          "Nu_by_grid": {
+            "coarse": 4.13239,
+            "medium": 4.11248,
+            "fine": 4.10187
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              4.10187,
+              4.11248,
+              4.13239
+            ],
+            "spread_pct": 0.744146,
+            "observed_order": 0.907771,
+            "extrapolated": 4.08976,
+            "gci_fine_pct": 0.369132,
+            "status": "monotone",
+            "uncertainty_pct": 0.369132,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 3.98338,
+          "diff_elenbaas_pct": 2.97468,
+          "bar_cohen_rohsenow": 3.94097,
+          "diff_bcr_pct": 4.08265,
+          "u_num_pct": 0.369132,
+          "u_val_pct": 10.0068,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.307377,
+          "Nu_extrapolated": 4.08976
+        },
+        "5000": {
+          "ra_star": 5000,
+          "Nu_fine": 5.08692,
+          "Nu_by_grid": {
+            "coarse": 5.13693,
+            "medium": 5.10355,
+            "fine": 5.08692
+          },
+          "gci": {
+            "values_fine_to_coarse": [
+              5.08692,
+              5.10355,
+              5.13693
+            ],
+            "spread_pct": 0.983064,
+            "observed_order": 1.00483,
+            "extrapolated": 5.0704,
+            "gci_fine_pct": 0.40597,
+            "status": "monotone",
+            "uncertainty_pct": 0.40597,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "elenbaas": 5.02855,
+          "diff_elenbaas_pct": 1.1607,
+          "bar_cohen_rohsenow": 4.95966,
+          "diff_bcr_pct": 2.56595,
+          "u_num_pct": 0.40597,
+          "u_val_pct": 10.0082,
+          "within_u_val_elenbaas": true,
+          "within_u_val_bcr": true,
+          "heat_balance_pct": -0.337332,
+          "Nu_extrapolated": 5.0704
+        }
+      },
+      "optimum": {
+        "correlations": {
+          "bar_cohen_rohsenow": {
+            "ra_star": 54.3751,
+            "b_p14": 2.7155,
+            "nu": 1.30808
+          },
+          "elenbaas": {
+            "ra_star": 45.8881,
+            "b_p14": 2.60271,
+            "nu": 1.19373
+          }
+        },
+        "cfd": {
+          "ra_star": 73.4143,
+          "b_p14": 2.92715,
+          "nu": 1.44833
+        },
+        "diff_b_opt_pct": {
+          "bar_cohen_rohsenow": 7.79413,
+          "elenbaas": 12.4657
+        },
+        "diff_nu_opt_pct": {
+          "bar_cohen_rohsenow": 10.7217,
+          "elenbaas": 21.3283
+        },
+        "heat_at_reference_optimum_pct": {
+          "bar_cohen_rohsenow": -1.10482,
+          "elenbaas": -2.56837
+        }
+      }
+    },
+    "runs": {
+      "2": {
+        "coarse": {
+          "ra_star": 2,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 0.0857369,
+          "Nu_local_inlet": 3.51893,
+          "Nu_local_outlet": -0.0,
+          "T_centre_outlet_rise": 1.0,
+          "Nu_b_outlet": 0.0834643,
+          "heat_balance_pct": -2.65063,
+          "flow_over_alpha": 0.834643,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 1197,
+            "solver_wall_s": 2.1,
+            "us_per_cell_iteration": 1.9657,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 1.82754e-09,
+              "Uy": 4.6707e-09,
+              "T": 9.96098e-10,
+              "p_rgh": 2.48841e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 2,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 0.0848634,
+          "Nu_local_inlet": 4.97763,
+          "Nu_local_outlet": -0.0,
+          "T_centre_outlet_rise": 1.0,
+          "Nu_b_outlet": 0.0831372,
+          "heat_balance_pct": -2.03416,
+          "flow_over_alpha": 0.831372,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 4235,
+            "solver_wall_s": 25.3,
+            "us_per_cell_iteration": 1.6609,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.50413e-10,
+              "Uy": 2.44428e-09,
+              "T": 9.98245e-10,
+              "p_rgh": 1.12332e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 2,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 0.0843886,
+          "Nu_local_inlet": 7.04637,
+          "Nu_local_outlet": -0.0,
+          "T_centre_outlet_rise": 1.0,
+          "Nu_b_outlet": 0.0830496,
+          "heat_balance_pct": -1.58677,
+          "flow_over_alpha": 0.830496,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 14705,
+            "solver_wall_s": 391.1,
+            "us_per_cell_iteration": 1.8468,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 5.85355e-10,
+              "Uy": 1.80885e-09,
+              "T": 9.99854e-10,
+              "p_rgh": 5.28741e-10
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "5": {
+        "coarse": {
+          "ra_star": 5,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 0.197381,
+          "Nu_local_inlet": 6.22702,
+          "Nu_local_outlet": 8.86908e-07,
+          "T_centre_outlet_rise": 1.0,
+          "Nu_b_outlet": 0.194143,
+          "heat_balance_pct": -1.64065,
+          "flow_over_alpha": 1.94143,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 987,
+            "solver_wall_s": 1.8,
+            "us_per_cell_iteration": 1.9889,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 5.44582e-09,
+              "Uy": 9.97436e-09,
+              "T": 6.22594e-10,
+              "p_rgh": 6.19534e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 5,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 0.195709,
+          "Nu_local_inlet": 8.73138,
+          "Nu_local_outlet": 8.34902e-07,
+          "T_centre_outlet_rise": 1.0,
+          "Nu_b_outlet": 0.193411,
+          "heat_balance_pct": -1.17455,
+          "flow_over_alpha": 1.93411,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 2927,
+            "solver_wall_s": 16.2,
+            "us_per_cell_iteration": 1.5421,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 5.05774e-09,
+              "Uy": 9.96777e-09,
+              "T": 8.51377e-10,
+              "p_rgh": 4.19392e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 5,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 0.194845,
+          "Nu_local_inlet": 12.304,
+          "Nu_local_outlet": 8.37798e-07,
+          "T_centre_outlet_rise": 1.0,
+          "Nu_b_outlet": 0.193215,
+          "heat_balance_pct": -0.836563,
+          "flow_over_alpha": 1.93215,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 9459,
+            "solver_wall_s": 230.0,
+            "us_per_cell_iteration": 1.6889,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 4.32719e-09,
+              "Uy": 8.99881e-09,
+              "T": 9.99313e-10,
+              "p_rgh": 2.43506e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "10": {
+        "coarse": {
+          "ra_star": 10,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 0.363495,
+          "Nu_local_inlet": 8.55653,
+          "Nu_local_outlet": 0.000231529,
+          "T_centre_outlet_rise": 0.999922,
+          "Nu_b_outlet": 0.359012,
+          "heat_balance_pct": -1.23311,
+          "flow_over_alpha": 3.59034,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 944,
+            "solver_wall_s": 1.6,
+            "us_per_cell_iteration": 1.9066,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 6.34542e-09,
+              "Uy": 9.99278e-09,
+              "T": 5.52157e-10,
+              "p_rgh": 7.14697e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 10,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 0.360952,
+          "Nu_local_inlet": 11.8951,
+          "Nu_local_outlet": 0.000219127,
+          "T_centre_outlet_rise": 0.999926,
+          "Nu_b_outlet": 0.357817,
+          "heat_balance_pct": -0.868579,
+          "flow_over_alpha": 3.57837,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 2798,
+            "solver_wall_s": 14.4,
+            "us_per_cell_iteration": 1.4248,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 5.80436e-09,
+              "Uy": 9.99794e-09,
+              "T": 6.52656e-10,
+              "p_rgh": 5.04115e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 10,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 0.35971,
+          "Nu_local_inlet": 16.6854,
+          "Nu_local_outlet": 0.00021591,
+          "T_centre_outlet_rise": 0.999927,
+          "Nu_b_outlet": 0.3575,
+          "heat_balance_pct": -0.614259,
+          "flow_over_alpha": 3.5752,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 8985,
+            "solver_wall_s": 207.3,
+            "us_per_cell_iteration": 1.6019,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 5.42884e-09,
+              "Uy": 9.99984e-09,
+              "T": 7.26741e-10,
+              "p_rgh": 3.32306e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "20": {
+        "coarse": {
+          "ra_star": 20,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 0.638512,
+          "Nu_local_inlet": 11.1087,
+          "Nu_local_outlet": 0.0104213,
+          "T_centre_outlet_rise": 0.99642,
+          "Nu_b_outlet": 0.632502,
+          "heat_balance_pct": -0.941142,
+          "flow_over_alpha": 6.3424,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 855,
+            "solver_wall_s": 1.5,
+            "us_per_cell_iteration": 1.972,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.83984e-09,
+              "Uy": 9.97898e-09,
+              "T": 6.98663e-10,
+              "p_rgh": 7.54689e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 20,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 0.634974,
+          "Nu_local_inlet": 15.3036,
+          "Nu_local_outlet": 0.0100704,
+          "T_centre_outlet_rise": 0.996555,
+          "Nu_b_outlet": 0.630889,
+          "heat_balance_pct": -0.643299,
+          "flow_over_alpha": 6.3255,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 2505,
+            "solver_wall_s": 12.7,
+            "us_per_cell_iteration": 1.4069,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.10641e-09,
+              "Uy": 9.96471e-09,
+              "T": 8.31157e-10,
+              "p_rgh": 5.98773e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 20,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 0.633305,
+          "Nu_local_inlet": 21.3451,
+          "Nu_local_outlet": 0.00998706,
+          "T_centre_outlet_rise": 0.996592,
+          "Nu_b_outlet": 0.630465,
+          "heat_balance_pct": -0.448454,
+          "flow_over_alpha": 6.32106,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 7979,
+            "solver_wall_s": 173.9,
+            "us_per_cell_iteration": 1.5135,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 6.65265e-09,
+              "Uy": 9.98519e-09,
+              "T": 9.39117e-10,
+              "p_rgh": 4.42368e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "30": {
+        "coarse": {
+          "ra_star": 30.0,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 0.857334,
+          "Nu_local_inlet": 12.7946,
+          "Nu_local_outlet": 0.0440668,
+          "T_centre_outlet_rise": 0.984783,
+          "Nu_b_outlet": 0.850206,
+          "heat_balance_pct": -0.831463,
+          "flow_over_alpha": 8.6021,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 792,
+            "solver_wall_s": 1.4,
+            "us_per_cell_iteration": 1.9169,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.76151e-09,
+              "Uy": 9.87081e-09,
+              "T": 7.81846e-10,
+              "p_rgh": 7.08608e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 30.0,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 0.853339,
+          "Nu_local_inlet": 17.5382,
+          "Nu_local_outlet": 0.0430628,
+          "T_centre_outlet_rise": 0.985172,
+          "Nu_b_outlet": 0.848599,
+          "heat_balance_pct": -0.555437,
+          "flow_over_alpha": 8.58283,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 2298,
+            "solver_wall_s": 12.4,
+            "us_per_cell_iteration": 1.4972,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.04363e-09,
+              "Uy": 9.99145e-09,
+              "T": 9.52514e-10,
+              "p_rgh": 6.0809e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 30.0,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 0.851437,
+          "Nu_local_inlet": 24.3656,
+          "Nu_local_outlet": 0.0428355,
+          "T_centre_outlet_rise": 0.98528,
+          "Nu_b_outlet": 0.848179,
+          "heat_balance_pct": -0.382658,
+          "flow_over_alpha": 8.57779,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 7327,
+            "solver_wall_s": 150.3,
+            "us_per_cell_iteration": 1.4249,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 6.91494e-09,
+              "Uy": 9.19154e-09,
+              "T": 9.98674e-10,
+              "p_rgh": 4.36228e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "50": {
+        "coarse": {
+          "ra_star": 50,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 1.18418,
+          "Nu_local_inlet": 15.1531,
+          "Nu_local_outlet": 0.153153,
+          "T_centre_outlet_rise": 0.946905,
+          "Nu_b_outlet": 1.17533,
+          "heat_balance_pct": -0.747241,
+          "flow_over_alpha": 12.2496,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 712,
+            "solver_wall_s": 1.2,
+            "us_per_cell_iteration": 1.8986,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.94317e-09,
+              "Uy": 9.87883e-09,
+              "T": 8.5628e-10,
+              "p_rgh": 6.32785e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 50,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 1.1799,
+          "Nu_local_inlet": 20.6554,
+          "Nu_local_outlet": 0.151139,
+          "T_centre_outlet_rise": 0.947689,
+          "Nu_b_outlet": 1.1742,
+          "heat_balance_pct": -0.483047,
+          "flow_over_alpha": 12.2278,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 2050,
+            "solver_wall_s": 9.9,
+            "us_per_cell_iteration": 1.3457,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.61466e-09,
+              "Uy": 9.47191e-09,
+              "T": 9.94394e-10,
+              "p_rgh": 5.45563e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 50,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 1.17776,
+          "Nu_local_inlet": 28.5402,
+          "Nu_local_outlet": 0.150715,
+          "T_centre_outlet_rise": 0.947909,
+          "Nu_b_outlet": 1.17391,
+          "heat_balance_pct": -0.326812,
+          "flow_over_alpha": 12.2221,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 6512,
+            "solver_wall_s": 142.3,
+            "us_per_cell_iteration": 1.5171,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.02519e-09,
+              "Uy": 8.25956e-09,
+              "T": 9.99793e-10,
+              "p_rgh": 4.07637e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "70": {
+        "coarse": {
+          "ra_star": 70.0,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 1.42058,
+          "Nu_local_inlet": 16.853,
+          "Nu_local_outlet": 0.273808,
+          "T_centre_outlet_rise": 0.904953,
+          "Nu_b_outlet": 1.41038,
+          "heat_balance_pct": -0.71858,
+          "flow_over_alpha": 15.2047,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 666,
+            "solver_wall_s": 1.2,
+            "us_per_cell_iteration": 2.03,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.92713e-09,
+              "Uy": 9.38177e-09,
+              "T": 8.30654e-10,
+              "p_rgh": 5.58192e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 70.0,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 1.41623,
+          "Nu_local_inlet": 22.901,
+          "Nu_local_outlet": 0.271368,
+          "T_centre_outlet_rise": 0.905896,
+          "Nu_b_outlet": 1.4098,
+          "heat_balance_pct": -0.454054,
+          "flow_over_alpha": 15.1814,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 1898,
+            "solver_wall_s": 10.0,
+            "us_per_cell_iteration": 1.4609,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.94128e-09,
+              "Uy": 9.306e-09,
+              "T": 9.96338e-10,
+              "p_rgh": 5.04417e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 70.0,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 1.41393,
+          "Nu_local_inlet": 31.5258,
+          "Nu_local_outlet": 0.270885,
+          "T_centre_outlet_rise": 0.906165,
+          "Nu_b_outlet": 1.40965,
+          "heat_balance_pct": -0.302914,
+          "flow_over_alpha": 15.1752,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 5999,
+            "solver_wall_s": 125.1,
+            "us_per_cell_iteration": 1.4487,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.23688e-09,
+              "Uy": 8.04322e-09,
+              "T": 9.9834e-10,
+              "p_rgh": 3.86934e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "100": {
+        "coarse": {
+          "ra_star": 100,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 1.68129,
+          "Nu_local_inlet": 18.7883,
+          "Nu_local_outlet": 0.439702,
+          "T_centre_outlet_rise": 0.847304,
+          "Nu_b_outlet": 1.66941,
+          "heat_balance_pct": -0.706667,
+          "flow_over_alpha": 18.8861,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 622,
+            "solver_wall_s": 1.1,
+            "us_per_cell_iteration": 1.9075,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.73124e-09,
+              "Uy": 8.8727e-09,
+              "T": 7.84642e-10,
+              "p_rgh": 4.83174e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 100,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 1.67683,
+          "Nu_local_inlet": 25.4596,
+          "Nu_local_outlet": 0.437188,
+          "T_centre_outlet_rise": 0.848254,
+          "Nu_b_outlet": 1.66952,
+          "heat_balance_pct": -0.435784,
+          "flow_over_alpha": 18.8608,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 1749,
+            "solver_wall_s": 8.7,
+            "us_per_cell_iteration": 1.3864,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.3987e-09,
+              "Uy": 9.42543e-09,
+              "T": 9.99911e-10,
+              "p_rgh": 4.78532e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 100,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 1.67432,
+          "Nu_local_inlet": 34.9126,
+          "Nu_local_outlet": 0.436732,
+          "T_centre_outlet_rise": 0.848531,
+          "Nu_b_outlet": 1.66954,
+          "heat_balance_pct": -0.285949,
+          "flow_over_alpha": 18.8539,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 5495,
+            "solver_wall_s": 119.3,
+            "us_per_cell_iteration": 1.5073,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.55559e-09,
+              "Uy": 8.0885e-09,
+              "T": 9.98748e-10,
+              "p_rgh": 3.7908e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "150": {
+        "coarse": {
+          "ra_star": 150.0,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 1.98395,
+          "Nu_local_inlet": 21.1678,
+          "Nu_local_outlet": 0.663466,
+          "T_centre_outlet_rise": 0.769756,
+          "Nu_b_outlet": 1.96983,
+          "heat_balance_pct": -0.711863,
+          "flow_over_alpha": 23.8589,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 576,
+            "solver_wall_s": 1.1,
+            "us_per_cell_iteration": 2.0592,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.81492e-09,
+              "Uy": 8.77749e-09,
+              "T": 7.60932e-10,
+              "p_rgh": 4.3134e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 150.0,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 1.97917,
+          "Nu_local_inlet": 28.6105,
+          "Nu_local_outlet": 0.661325,
+          "T_centre_outlet_rise": 0.770511,
+          "Nu_b_outlet": 1.97071,
+          "heat_balance_pct": -0.427378,
+          "flow_over_alpha": 23.8305,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 1598,
+            "solver_wall_s": 7.8,
+            "us_per_cell_iteration": 1.3608,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.98339e-09,
+              "Uy": 9.74079e-09,
+              "T": 9.95352e-10,
+              "p_rgh": 4.77983e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 150.0,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 1.97632,
+          "Nu_local_inlet": 39.0705,
+          "Nu_local_outlet": 0.661,
+          "T_centre_outlet_rise": 0.770742,
+          "Nu_b_outlet": 1.97089,
+          "heat_balance_pct": -0.274676,
+          "flow_over_alpha": 23.8225,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 4979,
+            "solver_wall_s": 101.3,
+            "us_per_cell_iteration": 1.4134,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.98277e-09,
+              "Uy": 8.38318e-09,
+              "T": 9.99407e-10,
+              "p_rgh": 3.7938e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "200": {
+        "coarse": {
+          "ra_star": 200,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 2.20084,
+          "Nu_local_inlet": 22.982,
+          "Nu_local_outlet": 0.83667,
+          "T_centre_outlet_rise": 0.710018,
+          "Nu_b_outlet": 2.18487,
+          "heat_balance_pct": -0.725598,
+          "flow_over_alpha": 27.9714,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 547,
+            "solver_wall_s": 1.0,
+            "us_per_cell_iteration": 1.9656,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.78731e-09,
+              "Uy": 8.73885e-09,
+              "T": 7.42058e-10,
+              "p_rgh": 4.1158e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 200,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 2.19561,
+          "Nu_local_inlet": 31.0174,
+          "Nu_local_outlet": 0.835011,
+          "T_centre_outlet_rise": 0.710532,
+          "Nu_b_outlet": 2.18622,
+          "heat_balance_pct": -0.427835,
+          "flow_over_alpha": 27.9401,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 1504,
+            "solver_wall_s": 7.3,
+            "us_per_cell_iteration": 1.344,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.83406e-09,
+              "Uy": 9.88983e-09,
+              "T": 9.72108e-10,
+              "p_rgh": 4.5417e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 200,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 2.19243,
+          "Nu_local_inlet": 42.242,
+          "Nu_local_outlet": 0.834821,
+          "T_centre_outlet_rise": 0.710702,
+          "Nu_b_outlet": 2.18649,
+          "heat_balance_pct": -0.270712,
+          "flow_over_alpha": 27.931,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 4649,
+            "solver_wall_s": 100.5,
+            "us_per_cell_iteration": 1.5016,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.30399e-09,
+              "Uy": 8.70997e-09,
+              "T": 9.99416e-10,
+              "p_rgh": 3.84332e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "500": {
+        "coarse": {
+          "ra_star": 500,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 2.90839,
+          "Nu_local_inlet": 29.5544,
+          "Nu_local_outlet": 1.41604,
+          "T_centre_outlet_rise": 0.51421,
+          "Nu_b_outlet": 2.88476,
+          "heat_balance_pct": -0.812472,
+          "flow_over_alpha": 45.1154,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 472,
+            "solver_wall_s": 0.8,
+            "us_per_cell_iteration": 1.9214,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.70257e-09,
+              "Uy": 9.32534e-09,
+              "T": 7.20131e-10,
+              "p_rgh": 3.84325e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 500,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 2.89992,
+          "Nu_local_inlet": 39.7762,
+          "Nu_local_outlet": 1.4162,
+          "T_centre_outlet_rise": 0.513684,
+          "Nu_b_outlet": 2.88669,
+          "heat_balance_pct": -0.456259,
+          "flow_over_alpha": 45.0692,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 1265,
+            "solver_wall_s": 6.2,
+            "us_per_cell_iteration": 1.3566,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 9.53193e-09,
+              "Uy": 9.99786e-09,
+              "T": 8.37924e-10,
+              "p_rgh": 4.22139e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 500,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 2.8949,
+          "Nu_local_inlet": 53.7866,
+          "Nu_local_outlet": 1.41647,
+          "T_centre_outlet_rise": 0.513585,
+          "Nu_b_outlet": 2.88697,
+          "heat_balance_pct": -0.273922,
+          "flow_over_alpha": 45.0545,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 3783,
+            "solver_wall_s": 78.1,
+            "us_per_cell_iteration": 1.433,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.97766e-09,
+              "Uy": 9.99403e-09,
+              "T": 9.75203e-10,
+              "p_rgh": 4.18409e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "1000": {
+        "coarse": {
+          "ra_star": 1000,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 3.48547,
+          "Nu_local_inlet": 35.4277,
+          "Nu_local_outlet": 1.85815,
+          "T_centre_outlet_rise": 0.375599,
+          "Nu_b_outlet": 3.45371,
+          "heat_balance_pct": -0.911076,
+          "flow_over_alpha": 63.3402,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 435,
+            "solver_wall_s": 0.8,
+            "us_per_cell_iteration": 1.9544,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.85791e-09,
+              "Uy": 9.79199e-09,
+              "T": 6.80282e-10,
+              "p_rgh": 3.6357e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 1000,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 3.47234,
+          "Nu_local_inlet": 47.6706,
+          "Nu_local_outlet": 1.85903,
+          "T_centre_outlet_rise": 0.374256,
+          "Nu_b_outlet": 3.45506,
+          "heat_balance_pct": -0.497603,
+          "flow_over_alpha": 63.2797,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 1135,
+            "solver_wall_s": 5.5,
+            "us_per_cell_iteration": 1.3543,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.65215e-09,
+              "Uy": 9.8904e-09,
+              "T": 7.20215e-10,
+              "p_rgh": 3.97047e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 1000,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 3.46499,
+          "Nu_local_inlet": 64.2243,
+          "Nu_local_outlet": 1.85947,
+          "T_centre_outlet_rise": 0.373943,
+          "Nu_b_outlet": 3.45502,
+          "heat_balance_pct": -0.287605,
+          "flow_over_alpha": 63.2589,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 3310,
+            "solver_wall_s": 69.3,
+            "us_per_cell_iteration": 1.4546,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 8.30358e-09,
+              "Uy": 9.98201e-09,
+              "T": 8.44726e-10,
+              "p_rgh": 4.09511e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "2000": {
+        "coarse": {
+          "ra_star": 2000,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 4.13239,
+          "Nu_local_inlet": 42.0798,
+          "Nu_local_outlet": 2.32064,
+          "T_centre_outlet_rise": 0.254762,
+          "Nu_b_outlet": 4.08993,
+          "heat_balance_pct": -1.02762,
+          "flow_over_alpha": 87.3003,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 417,
+            "solver_wall_s": 0.7,
+            "us_per_cell_iteration": 1.9068,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.34244e-09,
+              "Uy": 9.80816e-09,
+              "T": 5.77782e-10,
+              "p_rgh": 3.07711e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 2000,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 4.11248,
+          "Nu_local_inlet": 56.7235,
+          "Nu_local_outlet": 2.32115,
+          "T_centre_outlet_rise": 0.252707,
+          "Nu_b_outlet": 4.08989,
+          "heat_balance_pct": -0.5494,
+          "flow_over_alpha": 87.2331,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 1042,
+            "solver_wall_s": 4.6,
+            "us_per_cell_iteration": 1.2347,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.26822e-09,
+              "Uy": 9.92172e-09,
+              "T": 6.08011e-10,
+              "p_rgh": 3.56726e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 2000,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 4.10187,
+          "Nu_local_inlet": 76.2492,
+          "Nu_local_outlet": 2.3215,
+          "T_centre_outlet_rise": 0.252206,
+          "Nu_b_outlet": 4.08926,
+          "heat_balance_pct": -0.307377,
+          "flow_over_alpha": 87.2065,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 2936,
+            "solver_wall_s": 58.1,
+            "us_per_cell_iteration": 1.3736,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 7.49378e-09,
+              "Uy": 9.95608e-09,
+              "T": 7.13679e-10,
+              "p_rgh": 3.8876e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      },
+      "5000": {
+        "coarse": {
+          "ra_star": 5000,
+          "grid": "coarse",
+          "cells": 900,
+          "Nu_b": 5.13693,
+          "Nu_local_inlet": 51.7294,
+          "Nu_local_outlet": 3.03393,
+          "T_centre_outlet_rise": 0.133239,
+          "Nu_b_outlet": 5.07562,
+          "heat_balance_pct": -1.19342,
+          "flow_over_alpha": 128.634,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 900,
+            "iterations": 427,
+            "solver_wall_s": 0.7,
+            "us_per_cell_iteration": 1.8604,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 5.65942e-09,
+              "Uy": 9.81861e-09,
+              "T": 4.06888e-10,
+              "p_rgh": 2.15299e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 3.0409e-14,
+              "max_aspect_ratio": 21.2468,
+              "mesh_ok": true
+            }
+          }
+        },
+        "medium": {
+          "ra_star": 5000,
+          "grid": "medium",
+          "cells": 3600,
+          "Nu_b": 5.10355,
+          "Nu_local_inlet": 70.1506,
+          "Nu_local_outlet": 3.03257,
+          "T_centre_outlet_rise": 0.13063,
+          "Nu_b_outlet": 5.07176,
+          "heat_balance_pct": -0.622964,
+          "flow_over_alpha": 128.563,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 3600,
+            "iterations": 991,
+            "solver_wall_s": 4.4,
+            "us_per_cell_iteration": 1.2256,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 5.6832e-09,
+              "Uy": 9.88576e-09,
+              "T": 4.36328e-10,
+              "p_rgh": 2.75608e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 7.91484e-14,
+              "max_aspect_ratio": 21.3424,
+              "mesh_ok": true
+            }
+          }
+        },
+        "fine": {
+          "ra_star": 5000,
+          "grid": "fine",
+          "cells": 14400,
+          "Nu_b": 5.08692,
+          "Nu_local_inlet": 94.2209,
+          "Nu_local_outlet": 3.03233,
+          "T_centre_outlet_rise": 0.129979,
+          "Nu_b_outlet": 5.06976,
+          "heat_balance_pct": -0.337332,
+          "flow_over_alpha": 128.528,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "buoyantBoussinesqSimpleFoam",
+            "ranks": 1,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                1,
+                1
+              ]
+            },
+            "cells": 14400,
+            "iterations": 2606,
+            "solver_wall_s": 51.4,
+            "us_per_cell_iteration": 1.3697,
+            "converged": true,
+            "final_residuals": {
+              "Ux": 6.52218e-09,
+              "Uy": 9.98129e-09,
+              "T": 5.27348e-10,
+              "p_rgh": 3.25023e-09
+            },
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "max_non_orthogonality_deg": 0.0,
+              "max_skewness": 1.51769e-13,
+              "max_aspect_ratio": 21.3911,
+              "mesh_ok": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "sink": {
+    "comparison": {
+      "sweep": {
+        "3.5": {
+          "spacing_mm": 3.5,
+          "grid": "medium",
+          "Q_fin_W": 0.0128437,
+          "Q_base_W": 0.000210947,
+          "Q_total_W": 0.0130546,
+          "Q_carried_W": 0.0125008,
+          "heat_balance_pct": -4.24265,
+          "drift_pct": 0.0216236,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.978,
+          "T_fin_min_K": 309.919,
+          "fin_efficiency": 0.997777,
+          "Ra_star_fin": 2.60569,
+          "Ra_star_base": 2.61121,
+          "Nu_b_fin": 0.165511,
+          "q_per_width_W_m": 5.80205,
+          "q_fins_per_width_W_m": 5.70829,
+          "unit_width_m": 0.00225,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 277.3,
+            "us_per_cell_iteration": 3.0088,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 5.04429e-13,
+                "max_aspect_ratio": 51.2284,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040,
+          "elenbaas": 0.10857,
+          "bar_cohen_rohsenow": 0.107449,
+          "P_per_m4": 17400800000.0,
+          "q_fins_per_width_elenbaas": 3.63359,
+          "q_fins_per_width_bar_cohen_rohsenow": 3.59595,
+          "diff_elenbaas_pct": 52.4458,
+          "diff_bcr_pct": 54.0365,
+          "diff_q_fins_bcr_pct": 58.7423
+        },
+        "5": {
+          "spacing_mm": 5.0,
+          "grid": "medium",
+          "Q_fin_W": 0.0242513,
+          "Q_base_W": 0.000730355,
+          "Q_total_W": 0.0249817,
+          "Q_carried_W": 0.0246491,
+          "heat_balance_pct": -1.33131,
+          "drift_pct": 0.00718703,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.959,
+          "T_fin_min_K": 309.869,
+          "fin_efficiency": 0.995861,
+          "Ra_star_fin": 10.8327,
+          "Ra_star_base": 10.8755,
+          "Nu_b_fin": 0.447312,
+          "q_per_width_W_m": 8.32723,
+          "q_fins_per_width_W_m": 8.08378,
+          "unit_width_m": 0.003,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 353.4,
+            "us_per_cell_iteration": 3.8347,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 3.53458e-13,
+                "max_aspect_ratio": 35.8599,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040,
+          "elenbaas": 0.437918,
+          "bar_cohen_rohsenow": 0.415895,
+          "P_per_m4": 17400800000.0,
+          "q_fins_per_width_elenbaas": 7.70545,
+          "q_fins_per_width_bar_cohen_rohsenow": 7.31757,
+          "diff_elenbaas_pct": 2.14534,
+          "diff_bcr_pct": 7.55417,
+          "diff_q_fins_bcr_pct": 10.4709
+        },
+        "7.5": {
+          "spacing_mm": 7.5,
+          "grid": "medium",
+          "Q_fin_W": 0.0423143,
+          "Q_base_W": 0.00242261,
+          "Q_total_W": 0.0447369,
+          "Q_carried_W": 0.0445918,
+          "heat_balance_pct": -0.324406,
+          "drift_pct": 0.000761317,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.929,
+          "T_fin_min_K": 309.824,
+          "fin_efficiency": 0.992881,
+          "Ra_star_fin": 54.6845,
+          "Ra_star_base": 55.0574,
+          "Nu_b_fin": 1.17424,
+          "q_per_width_W_m": 10.5263,
+          "q_fins_per_width_W_m": 9.95631,
+          "unit_width_m": 0.00425,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 103.0,
+            "us_per_cell_iteration": 1.1176,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.37268e-13,
+                "max_aspect_ratio": 23.9066,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040,
+          "elenbaas": 1.299,
+          "bar_cohen_rohsenow": 1.31179,
+          "P_per_m4": 17400800000.0,
+          "q_fins_per_width_elenbaas": 10.7519,
+          "q_fins_per_width_bar_cohen_rohsenow": 10.8602,
+          "diff_elenbaas_pct": -9.60486,
+          "diff_bcr_pct": -10.486,
+          "diff_q_fins_bcr_pct": -8.32316
+        },
+        "10": {
+          "spacing_mm": 10.0,
+          "grid": "medium",
+          "Q_fin_W": 0.0504703,
+          "Q_base_W": 0.00499609,
+          "Q_total_W": 0.0554664,
+          "Q_carried_W": 0.05532,
+          "heat_balance_pct": -0.263855,
+          "drift_pct": 2.2445e-05,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.917,
+          "T_fin_min_K": 309.813,
+          "fin_efficiency": 0.991652,
+          "Ra_star_fin": 172.627,
+          "Ra_star_base": 174.008,
+          "Nu_b_fin": 1.86974,
+          "q_per_width_W_m": 10.0848,
+          "q_fins_per_width_W_m": 9.17641,
+          "unit_width_m": 0.0055,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 69.0,
+            "us_per_cell_iteration": 0.7488,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.08689e-13,
+                "max_aspect_ratio": 18.8753,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040,
+          "elenbaas": 2.01676,
+          "bar_cohen_rohsenow": 2.04982,
+          "P_per_m4": 17400800000.0,
+          "q_fins_per_width_elenbaas": 9.66867,
+          "q_fins_per_width_bar_cohen_rohsenow": 9.82617,
+          "diff_elenbaas_pct": -7.29022,
+          "diff_bcr_pct": -8.78545,
+          "diff_q_fins_bcr_pct": -6.61256
+        },
+        "14": {
+          "spacing_mm": 14.0,
+          "grid": "medium",
+          "Q_fin_W": 0.0538853,
+          "Q_base_W": 0.0100398,
+          "Q_total_W": 0.0639251,
+          "Q_carried_W": 0.0637469,
+          "heat_balance_pct": -0.278758,
+          "drift_pct": 9.25271e-07,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.912,
+          "T_fin_min_K": 309.81,
+          "fin_efficiency": 0.991205,
+          "Ra_star_fin": 662.878,
+          "Ra_star_base": 668.471,
+          "Nu_b_fin": 2.79601,
+          "q_per_width_W_m": 8.52334,
+          "q_fins_per_width_W_m": 7.18471,
+          "unit_width_m": 0.0075,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 67.0,
+            "us_per_cell_iteration": 0.7268,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.08689e-13,
+                "max_aspect_ratio": 18.8753,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040,
+          "elenbaas": 2.98289,
+          "bar_cohen_rohsenow": 2.97615,
+          "P_per_m4": 17400800000.0,
+          "q_fins_per_width_elenbaas": 7.48836,
+          "q_fins_per_width_bar_cohen_rohsenow": 7.47076,
+          "diff_elenbaas_pct": -6.26503,
+          "diff_bcr_pct": -6.05275,
+          "diff_q_fins_bcr_pct": -3.82897
+        }
+      },
+      "optimum": {
+        "reference_mm": {
+          "bar_cohen_rohsenow_thin": 7.47252,
+          "bar_cohen_rohsenow_with_t": 7.70163,
+          "elenbaas_with_t": 7.43117
+        },
+        "cfd_total": {
+          "spacing_mm": 8.02291,
+          "q_per_width_W_m": 10.5719,
+          "diff_pct": {
+            "bar_cohen_rohsenow_thin": 7.36544,
+            "bar_cohen_rohsenow_with_t": 4.17161,
+            "elenbaas_with_t": 7.96285
+          }
+        },
+        "cfd_fins": {
+          "spacing_mm": 7.61829,
+          "q_per_width_W_m": 9.95889,
+          "diff_pct": {
+            "bar_cohen_rohsenow_thin": 1.95064,
+            "bar_cohen_rohsenow_with_t": -1.08212,
+            "elenbaas_with_t": 2.51793
+          }
+        }
+      },
+      "grid_study": {
+        "spacing_mm": 7.5,
+        "by_grid": {
+          "coarse": {
+            "spacing_mm": 7.5,
+            "grid": "coarse",
+            "Q_fin_W": 0.042462,
+            "Q_base_W": 0.00245382,
+            "Q_total_W": 0.0449158,
+            "Q_carried_W": 0.0447691,
+            "heat_balance_pct": -0.326668,
+            "drift_pct": 2.24915e-07,
+            "fin_area_m2": 0.001035,
+            "T_fin_mean_K": 309.929,
+            "T_fin_min_K": 309.825,
+            "fin_efficiency": 0.992861,
+            "Ra_star_fin": 54.6835,
+            "Ra_star_base": 55.0574,
+            "Nu_b_fin": 1.17836,
+            "q_per_width_W_m": 10.5684,
+            "q_fins_per_width_W_m": 9.99105,
+            "unit_width_m": 0.00425,
+            "manifest": {
+              "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+              "openfoam": "v2606",
+              "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+              "solver": "chtMultiRegionSimpleFoam",
+              "ranks": 3,
+              "decomposition": {
+                "method": "hierarchical",
+                "n": [
+                  1,
+                  3,
+                  1
+                ]
+              },
+              "cells": 8470,
+              "iterations": 4000,
+              "solver_wall_s": 28.8,
+              "us_per_cell_iteration": 0.8499,
+              "stopped_at_time_limit": false,
+              "mesh": {
+                "air": {
+                  "max_non_orthogonality_deg": 0.0,
+                  "max_skewness": 1.83702e-13,
+                  "max_aspect_ratio": 20.3009,
+                  "mesh_ok": true
+                },
+                "fin": {
+                  "max_non_orthogonality_deg": 0.0,
+                  "max_skewness": 1.38812e-13,
+                  "max_aspect_ratio": 11.728,
+                  "mesh_ok": true
+                }
+              },
+              "cells_by_region": {
+                "air": 7574,
+                "fin": 896
+              }
+            },
+            "cells": 8470
+          },
+          "fine": {
+            "spacing_mm": 7.5,
+            "grid": "fine",
+            "Q_fin_W": 0.042263,
+            "Q_base_W": 0.00240794,
+            "Q_total_W": 0.0446709,
+            "Q_carried_W": 0.044541,
+            "heat_balance_pct": -0.290953,
+            "drift_pct": 0.0141833,
+            "fin_area_m2": 0.001035,
+            "T_fin_mean_K": 309.929,
+            "T_fin_min_K": 309.824,
+            "fin_efficiency": 0.992885,
+            "Ra_star_fin": 54.6847,
+            "Ra_star_base": 55.0574,
+            "Nu_b_fin": 1.17281,
+            "q_per_width_W_m": 10.5108,
+            "q_fins_per_width_W_m": 9.94424,
+            "unit_width_m": 0.00425,
+            "manifest": {
+              "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+              "openfoam": "v2606",
+              "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+              "solver": "chtMultiRegionSimpleFoam",
+              "ranks": 3,
+              "decomposition": {
+                "method": "hierarchical",
+                "n": [
+                  1,
+                  3,
+                  1
+                ]
+              },
+              "cells": 64328,
+              "iterations": 4000,
+              "solver_wall_s": 642.0,
+              "us_per_cell_iteration": 2.4952,
+              "stopped_at_time_limit": false,
+              "mesh": {
+                "air": {
+                  "max_non_orthogonality_deg": 0.0,
+                  "max_skewness": 3.66582e-13,
+                  "max_aspect_ratio": 22.7764,
+                  "mesh_ok": true
+                },
+                "fin": {
+                  "max_non_orthogonality_deg": 0.0,
+                  "max_skewness": 2.78433e-13,
+                  "max_aspect_ratio": 11.963,
+                  "mesh_ok": true
+                }
+              },
+              "cells_by_region": {
+                "air": 57508,
+                "fin": 6820
+              }
+            },
+            "cells": 64328
+          },
+          "medium": {
+            "spacing_mm": 7.5,
+            "grid": "medium",
+            "Q_fin_W": 0.0423143,
+            "Q_base_W": 0.00242261,
+            "Q_total_W": 0.0447369,
+            "Q_carried_W": 0.0445918,
+            "heat_balance_pct": -0.324406,
+            "drift_pct": 0.000761317,
+            "fin_area_m2": 0.001035,
+            "T_fin_mean_K": 309.929,
+            "T_fin_min_K": 309.824,
+            "fin_efficiency": 0.992881,
+            "Ra_star_fin": 54.6845,
+            "Ra_star_base": 55.0574,
+            "Nu_b_fin": 1.17424,
+            "q_per_width_W_m": 10.5263,
+            "q_fins_per_width_W_m": 9.95631,
+            "unit_width_m": 0.00425,
+            "manifest": {
+              "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+              "openfoam": "v2606",
+              "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+              "solver": "chtMultiRegionSimpleFoam",
+              "ranks": 3,
+              "decomposition": {
+                "method": "hierarchical",
+                "n": [
+                  1,
+                  3,
+                  1
+                ]
+              },
+              "cells": 23040,
+              "iterations": 4000,
+              "solver_wall_s": 103.0,
+              "us_per_cell_iteration": 1.1176,
+              "stopped_at_time_limit": false,
+              "mesh": {
+                "air": {
+                  "max_non_orthogonality_deg": 0.0,
+                  "max_skewness": 2.37268e-13,
+                  "max_aspect_ratio": 23.9066,
+                  "mesh_ok": true
+                },
+                "fin": {
+                  "max_non_orthogonality_deg": 0.0,
+                  "max_skewness": 2.0833e-13,
+                  "max_aspect_ratio": 12.6435,
+                  "mesh_ok": true
+                }
+              },
+              "cells_by_region": {
+                "air": 20466,
+                "fin": 2574
+              }
+            },
+            "cells": 23040
+          }
+        },
+        "gci": {
+          "Nu_b_fin": {
+            "values_fine_to_coarse": [
+              1.17281,
+              1.17424,
+              1.17836
+            ],
+            "spread_pct": 0.473133,
+            "observed_order": 3.21876,
+            "extrapolated": 1.1721,
+            "gci_fine_pct": 0.0757751,
+            "status": "monotone",
+            "uncertainty_pct": 0.154903,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "Q_total_W": {
+            "values_fine_to_coarse": [
+              0.0446709,
+              0.0447369,
+              0.0449158
+            ],
+            "spread_pct": 0.548083,
+            "observed_order": 3.03497,
+            "extrapolated": 0.0446348,
+            "gci_fine_pct": 0.101101,
+            "status": "monotone",
+            "uncertainty_pct": 0.187804,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          },
+          "fin_efficiency": {
+            "values_fine_to_coarse": [
+              0.992885,
+              0.992881,
+              0.992861
+            ],
+            "spread_pct": 0.00236845,
+            "observed_order": 4.54296,
+            "extrapolated": 0.992886,
+            "gci_fine_pct": 0.000144088,
+            "status": "monotone",
+            "uncertainty_pct": 0.000547497,
+            "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+          }
+        },
+        "Nu_fine": 1.17281,
+        "Ra_star_fin": 54.6847,
+        "elenbaas": 1.29901,
+        "bar_cohen_rohsenow": 1.31179,
+        "diff_elenbaas_pct": -9.71499,
+        "diff_bcr_pct": -10.595,
+        "u_val_pct": 10.0012,
+        "within_u_val_elenbaas": true,
+        "within_u_val_bcr": false
+      }
+    },
+    "runs": {
+      "10": {
+        "medium": {
+          "spacing_mm": 10.0,
+          "grid": "medium",
+          "Q_fin_W": 0.0504703,
+          "Q_base_W": 0.00499609,
+          "Q_total_W": 0.0554664,
+          "Q_carried_W": 0.05532,
+          "heat_balance_pct": -0.263855,
+          "drift_pct": 2.2445e-05,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.917,
+          "T_fin_min_K": 309.813,
+          "fin_efficiency": 0.991652,
+          "Ra_star_fin": 172.627,
+          "Ra_star_base": 174.008,
+          "Nu_b_fin": 1.86974,
+          "q_per_width_W_m": 10.0848,
+          "q_fins_per_width_W_m": 9.17641,
+          "unit_width_m": 0.0055,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 69.0,
+            "us_per_cell_iteration": 0.7488,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.08689e-13,
+                "max_aspect_ratio": 18.8753,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040
+        }
+      },
+      "14": {
+        "medium": {
+          "spacing_mm": 14.0,
+          "grid": "medium",
+          "Q_fin_W": 0.0538853,
+          "Q_base_W": 0.0100398,
+          "Q_total_W": 0.0639251,
+          "Q_carried_W": 0.0637469,
+          "heat_balance_pct": -0.278758,
+          "drift_pct": 9.25271e-07,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.912,
+          "T_fin_min_K": 309.81,
+          "fin_efficiency": 0.991205,
+          "Ra_star_fin": 662.878,
+          "Ra_star_base": 668.471,
+          "Nu_b_fin": 2.79601,
+          "q_per_width_W_m": 8.52334,
+          "q_fins_per_width_W_m": 7.18471,
+          "unit_width_m": 0.0075,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 67.0,
+            "us_per_cell_iteration": 0.7268,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.08689e-13,
+                "max_aspect_ratio": 18.8753,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040
+        }
+      },
+      "3.5": {
+        "medium": {
+          "spacing_mm": 3.5,
+          "grid": "medium",
+          "Q_fin_W": 0.0128437,
+          "Q_base_W": 0.000210947,
+          "Q_total_W": 0.0130546,
+          "Q_carried_W": 0.0125008,
+          "heat_balance_pct": -4.24265,
+          "drift_pct": 0.0216236,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.978,
+          "T_fin_min_K": 309.919,
+          "fin_efficiency": 0.997777,
+          "Ra_star_fin": 2.60569,
+          "Ra_star_base": 2.61121,
+          "Nu_b_fin": 0.165511,
+          "q_per_width_W_m": 5.80205,
+          "q_fins_per_width_W_m": 5.70829,
+          "unit_width_m": 0.00225,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 277.3,
+            "us_per_cell_iteration": 3.0088,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 5.04429e-13,
+                "max_aspect_ratio": 51.2284,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040
+        }
+      },
+      "5": {
+        "medium": {
+          "spacing_mm": 5.0,
+          "grid": "medium",
+          "Q_fin_W": 0.0242513,
+          "Q_base_W": 0.000730355,
+          "Q_total_W": 0.0249817,
+          "Q_carried_W": 0.0246491,
+          "heat_balance_pct": -1.33131,
+          "drift_pct": 0.00718703,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.959,
+          "T_fin_min_K": 309.869,
+          "fin_efficiency": 0.995861,
+          "Ra_star_fin": 10.8327,
+          "Ra_star_base": 10.8755,
+          "Nu_b_fin": 0.447312,
+          "q_per_width_W_m": 8.32723,
+          "q_fins_per_width_W_m": 8.08378,
+          "unit_width_m": 0.003,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 353.4,
+            "us_per_cell_iteration": 3.8347,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 3.53458e-13,
+                "max_aspect_ratio": 35.8599,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040
+        }
+      },
+      "7.5": {
+        "coarse": {
+          "spacing_mm": 7.5,
+          "grid": "coarse",
+          "Q_fin_W": 0.042462,
+          "Q_base_W": 0.00245382,
+          "Q_total_W": 0.0449158,
+          "Q_carried_W": 0.0447691,
+          "heat_balance_pct": -0.326668,
+          "drift_pct": 2.24915e-07,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.929,
+          "T_fin_min_K": 309.825,
+          "fin_efficiency": 0.992861,
+          "Ra_star_fin": 54.6835,
+          "Ra_star_base": 55.0574,
+          "Nu_b_fin": 1.17836,
+          "q_per_width_W_m": 10.5684,
+          "q_fins_per_width_W_m": 9.99105,
+          "unit_width_m": 0.00425,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 8470,
+            "iterations": 4000,
+            "solver_wall_s": 28.8,
+            "us_per_cell_iteration": 0.8499,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 1.83702e-13,
+                "max_aspect_ratio": 20.3009,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 1.38812e-13,
+                "max_aspect_ratio": 11.728,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 7574,
+              "fin": 896
+            }
+          },
+          "cells": 8470
+        },
+        "fine": {
+          "spacing_mm": 7.5,
+          "grid": "fine",
+          "Q_fin_W": 0.042263,
+          "Q_base_W": 0.00240794,
+          "Q_total_W": 0.0446709,
+          "Q_carried_W": 0.044541,
+          "heat_balance_pct": -0.290953,
+          "drift_pct": 0.0141833,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.929,
+          "T_fin_min_K": 309.824,
+          "fin_efficiency": 0.992885,
+          "Ra_star_fin": 54.6847,
+          "Ra_star_base": 55.0574,
+          "Nu_b_fin": 1.17281,
+          "q_per_width_W_m": 10.5108,
+          "q_fins_per_width_W_m": 9.94424,
+          "unit_width_m": 0.00425,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 64328,
+            "iterations": 4000,
+            "solver_wall_s": 642.0,
+            "us_per_cell_iteration": 2.4952,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 3.66582e-13,
+                "max_aspect_ratio": 22.7764,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.78433e-13,
+                "max_aspect_ratio": 11.963,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 57508,
+              "fin": 6820
+            }
+          },
+          "cells": 64328
+        },
+        "medium": {
+          "spacing_mm": 7.5,
+          "grid": "medium",
+          "Q_fin_W": 0.0423143,
+          "Q_base_W": 0.00242261,
+          "Q_total_W": 0.0447369,
+          "Q_carried_W": 0.0445918,
+          "heat_balance_pct": -0.324406,
+          "drift_pct": 0.000761317,
+          "fin_area_m2": 0.001035,
+          "T_fin_mean_K": 309.929,
+          "T_fin_min_K": 309.824,
+          "fin_efficiency": 0.992881,
+          "Ra_star_fin": 54.6845,
+          "Ra_star_base": 55.0574,
+          "Nu_b_fin": 1.17424,
+          "q_per_width_W_m": 10.5263,
+          "q_fins_per_width_W_m": 9.95631,
+          "unit_width_m": 0.00425,
+          "manifest": {
+            "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+            "openfoam": "v2606",
+            "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+            "solver": "chtMultiRegionSimpleFoam",
+            "ranks": 3,
+            "decomposition": {
+              "method": "hierarchical",
+              "n": [
+                1,
+                3,
+                1
+              ]
+            },
+            "cells": 23040,
+            "iterations": 4000,
+            "solver_wall_s": 103.0,
+            "us_per_cell_iteration": 1.1176,
+            "stopped_at_time_limit": false,
+            "mesh": {
+              "air": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.37268e-13,
+                "max_aspect_ratio": 23.9066,
+                "mesh_ok": true
+              },
+              "fin": {
+                "max_non_orthogonality_deg": 0.0,
+                "max_skewness": 2.0833e-13,
+                "max_aspect_ratio": 12.6435,
+                "mesh_ok": true
+              }
+            },
+            "cells_by_region": {
+              "air": 20466,
+              "fin": 2574
+            }
+          },
+          "cells": 23040
+        }
+      }
+    }
+  }
+}
