@@ -19,8 +19,14 @@ Thruster models:
 
 - azimuth: the thrust vector lies in a disc of radius ``max_thrust_kN``. The disc
   is replaced by the inscribed regular polygon with ``n_sides`` sides and a
-  vertex at 0 deg, so the result is never above the disc result and is at least
-  cos(pi / n_sides) of it (0.99905 for 72 sides). Forbidden azimuth sectors are
+  vertex at 0 deg. The polygon contains the disc of radius
+  c * ``max_thrust_kN``, c = cos(pi / n_sides) (0.99905 for 72 sides), so the
+  level lies between the disc result with every azimuth limit scaled by c and
+  the disc result with the full limits. With no fixed load this is
+  c * q_disc <= q <= q_disc. With a fixed load the lower bound is not
+  c * q_disc: the level can fall by more, and a fixed load the disc holds
+  can be infeasible on the polygon (one azimuth, fixed load off a vertex
+  between c and 1 times its limit). Forbidden azimuth sectors are
   handled by sector splitting: the allowed arc is cut into convex wedges of at
   most 180 deg, and one linear program is solved per wedge combination.
 - fixed (tunnel or fixed-pitch): thrust along ``direction_deg`` between
@@ -132,10 +138,13 @@ class Thruster:
 class CapabilityPoint:
     """Result at one heading.
 
-    ``level`` is the largest q held (0 when the fixed load alone cannot be
-    held or no thrust can oppose the scaled load; ``inf`` when the scaled
-    load is zero). ``thrust_kN`` maps each thruster to its (Fx, Fy) at that
-    level, or is empty when no allocation exists.
+    ``level`` is the largest q held. When the fixed load alone cannot be
+    held, ``feasible`` is False and ``level`` is 0. When the fixed load is
+    held but no thrust can oppose the scaled load, ``feasible`` is True and
+    ``level`` is 0. When the scaled load is zero and the fixed load is held,
+    ``level`` is ``inf``. ``thrust_kN`` maps each thruster to its (Fx, Fy)
+    at that level (at q = 0 for ``inf``), or is empty when no allocation
+    exists.
     """
 
     heading_deg: float
@@ -154,8 +163,11 @@ def _load(fn: Load | None, heading: float) -> np.ndarray:
 
 
 def _solve(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] | None],
-           fixed: np.ndarray, scaled: np.ndarray, n_sides: int):
-    """One LP. Variables: (fx_i, fy_i) per thruster, then q. Maximise q."""
+           fixed: np.ndarray, scaled: np.ndarray, n_sides: int, pin_level: bool = False):
+    """One LP. Variables: (fx_i, fy_i) per thruster, then q. Maximise q.
+
+    ``pin_level`` fixes q = 0: a feasibility check of the fixed load alone.
+    """
     n = len(thrusters)
     nv = 2 * n + 1
     a_eq = np.zeros((3, nv))
@@ -204,7 +216,7 @@ def _solve(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] |
     a_eq[:3, -1] = scaled
     b_eq = np.zeros(a_eq.shape[0])
     b_eq[:3] = -fixed
-    bounds.append((0.0, None))
+    bounds.append((0.0, 0.0) if pin_level else (0.0, None))
     cost = np.zeros(nv)
     cost[-1] = -1.0
     return linprog(cost, A_ub=np.array(a_ub) if a_ub else None, b_ub=b_ub or None,
@@ -244,20 +256,24 @@ def capability_polar(
             raise ValueError("headings must be finite")
         fixed = _load(fixed_load, heading)
         scaled = _load(scaled_load, heading)
-        if not np.any(scaled):
-            points.append(CapabilityPoint(heading, math.inf, True, {}))
-            continue
+        # With no scaled load q is free, so only the fixed load decides: it
+        # is held (level inf) or not (level 0, infeasible). q is pinned to 0
+        # for that check so the program stays bounded (#3929 review).
+        unlimited = not np.any(scaled)
         best = None
         for wedges in product(*options):
-            res = _solve(thrusters, wedges, fixed, scaled, n_sides)
+            res = _solve(thrusters, wedges, fixed, scaled, n_sides, pin_level=unlimited)
             if res.status == 0 and (best is None or res.x[-1] > best.x[-1]):
                 best = res
+            if unlimited and best is not None:
+                break
         if best is None:
             points.append(CapabilityPoint(heading, 0.0, False, {}))
             continue
         thrust = {t.name: (float(best.x[2 * i]), float(best.x[2 * i + 1]))
                   for i, t in enumerate(thrusters)}
-        points.append(CapabilityPoint(heading, float(best.x[-1]), True, thrust))
+        level = math.inf if unlimited else max(0.0, float(best.x[-1]))
+        points.append(CapabilityPoint(heading, level, True, thrust))
     return points
 
 
@@ -288,7 +304,8 @@ def worst_case_failure_polar(
     """Minimum capability over the named failure groups, with the governing group.
 
     Each group lists the thrusters lost together (for example one switchboard
-    or engine room). The group definitions are the caller's redundancy
+    or engine room). The lowest level governs; at equal levels an infeasible
+    case (fixed load not held) governs a feasible one. The group definitions are the caller's redundancy
     analysis; none is assumed.
     """
     if not failure_groups:
@@ -308,6 +325,8 @@ def worst_case_failure_polar(
         if worst is None:
             worst = [(p, group) for p in polar]
         else:
-            worst = [(p, group) if p.level < w.level else (w, g)
+            # Lower level governs; on a tie an infeasible case governs a
+            # feasible one, so group order cannot hide it (#3832/#3929).
+            worst = [(p, group) if (p.level, p.feasible) < (w.level, w.feasible) else (w, g)
                      for p, (w, g) in zip(polar, worst)]
     return worst

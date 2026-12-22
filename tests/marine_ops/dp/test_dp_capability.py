@@ -106,9 +106,11 @@ def test_allowed_wedges(zones, expected):
 
 def test_worst_case_failure_group():
     # Diagonal loss (T1, T4): T2 and T3 push in surge with opposite lever arms, q = 200.
-    # Port loss (T1, T3): T2 and T4 both sit at y = -10 m, so surge thrust makes yaw
-    # 10 q, cancelled by sway fy2 = -q/6, fy4 = +q/6. Each unit: (q/2)^2 + (q/6)^2 <= 100^2,
-    # q = 600 / sqrt(10) = 189.737 on the disc, at least 189.737 cos(pi/72) on the polygon.
+    # Port loss (T1, T3): the load points along +x, so T2 (30, -10) and T4 (-30, -10)
+    # each give Fx = -q/2. Mz = x Fy - y Fx: the surge thrust gives -10 q in total,
+    # cancelled by sway Fy2 = +q/6, Fy4 = -q/6 (30 q/6 + 30 q/6 = 10 q, sum Fy = 0).
+    # Each unit: (q/2)^2 + (q/6)^2 <= 100^2, q = 600 / sqrt(10) = 189.737 on the
+    # disc, at least 189.737 cos(pi/72) on the polygon (no fixed load).
     thrusters = _four_azimuths()
     (diag,) = capability_polar([t for t in thrusters if t.name in ("T2", "T3")], [0.0], _directional())
     assert diag.level == pytest.approx(200.0, rel=1e-9)
@@ -118,6 +120,10 @@ def test_worst_case_failure_group():
     assert group == "port"
     disc = 600.0 / math.sqrt(10.0)
     assert disc * math.cos(math.pi / 72) - 1e-6 <= point.level <= disc + 1e-9
+    q = point.level
+    (fx2, fy2), (fx4, fy4) = point.thrust_kN["T2"], point.thrust_kN["T4"]
+    assert fx2 == pytest.approx(-q / 2, abs=1e-6) and fx4 == pytest.approx(-q / 2, abs=1e-6)
+    assert fy2 == pytest.approx(q / 6, abs=1e-6) and fy4 == pytest.approx(-q / 6, abs=1e-6)
 
 
 @pytest.mark.parametrize("bad", [
@@ -140,3 +146,56 @@ def test_invalid_calls():
         capability_polar(_four_azimuths(), [0.0], _directional(), n_sides=30)
     with pytest.raises(ValueError):
         worst_case_failure_polar(_four_azimuths(), {"x": ["T9"]}, [0.0], _directional())
+
+
+# --- Second-reader repros (#3929 / #3832 review on PR #5786) -----------------
+
+def _surge(value):
+    return lambda h: (value, 0.0, 0.0)
+
+
+@pytest.mark.parametrize("fixed_kN, feasible", [(99.0, True), (101.0, False)])
+def test_zero_scaled_load_checks_the_fixed_load_first(fixed_kN, feasible):
+    # One centred 100 kN azimuth, zero scaled load. 0 deg is a polygon vertex,
+    # so 100 kN surge is held exactly. 99 kN: held, level unlimited.
+    # 101 kN: not held, so not feasible and level 0 (was feasible, level inf).
+    (p,) = capability_polar([Thruster("A", 0.0, 0.0, 100.0)], [0.0], _surge(0.0), _surge(fixed_kN))
+    assert p.feasible is feasible
+    if feasible:
+        assert p.level == math.inf
+        assert p.thrust_kN["A"][0] == pytest.approx(-fixed_kN, abs=1e-6)
+    else:
+        assert p.level == 0.0 and p.thrust_kN == {}
+
+
+def test_zero_scaled_and_zero_fixed_load_is_unlimited():
+    (p,) = capability_polar(_four_azimuths(), [0.0], _surge(0.0))
+    assert p.feasible and p.level == math.inf
+
+
+@pytest.mark.parametrize("order", [("lose50", "lose100"), ("lose100", "lose50")])
+def test_infeasible_failure_governs_a_zero_headroom_tie(order):
+    # Centred 100 and 50 kN units, 100 kN fixed surge, unit scaled surge.
+    # Losing the 50: the 100 holds the fixed load exactly, level 0, feasible.
+    # Losing the 100: the 50 cannot hold the fixed load, level 0, infeasible.
+    # The infeasible case governs in either group order.
+    thrusters = [Thruster("B100", 0.0, 0.0, 100.0), Thruster("B50", 0.0, 0.0, 50.0)]
+    lost = {"lose50": ["B50"], "lose100": ["B100"]}
+    groups = {name: lost[name] for name in order}
+    (point, group), = worst_case_failure_polar(thrusters, groups, [0.0], _surge(1.0), _surge(100.0))
+    assert group == "lose100"
+    assert not point.feasible and point.level == 0.0
+
+
+def test_polygon_bound_with_a_fixed_load():
+    # One centred 100 kN azimuth, load at 2.5 deg (mid-face), c = cos(pi/72).
+    # Fixed 50 kN: disc q = 50; polygon q = 100 c - 50 = 49.9048, which is the
+    # disc result with the limit scaled by c and is below c x 50 = 49.9524.
+    c = math.cos(math.pi / 72)
+    along = lambda k: (lambda h: (k * math.cos(math.radians(2.5)), k * math.sin(math.radians(2.5)), 0.0))
+    (p,) = capability_polar([Thruster("A", 0.0, 0.0, 100.0)], [2.5], along(1.0), along(50.0))
+    assert p.level == pytest.approx(100.0 * c - 50.0, abs=1e-6)
+    assert p.level < c * 50.0
+    # Fixed 99.95 kN: the disc holds it (q = 0.05), the polygon does not.
+    (q,) = capability_polar([Thruster("A", 0.0, 0.0, 100.0)], [2.5], along(1.0), along(99.95))
+    assert not q.feasible and q.level == 0.0
