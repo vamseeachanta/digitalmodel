@@ -74,7 +74,8 @@ def elastic_response_spectrum(
     time = np.asarray(time_s, dtype=float)
     if time.ndim == 1 and time.size >= 2:
         dt = float(time[1] - time[0])
-        if dt > periods.min() / 10.0:
+        # Allow roundoff at equality: 1.1 - 1.0 evaluates above 0.1.
+        if dt > periods.min() / 10.0 * (1.0 + 1e-9):
             raise ValueError(
                 f"time step {dt:g} s exceeds T/10 for the shortest period "
                 f"{periods.min():g} s; resample the record or drop that period"
@@ -97,6 +98,23 @@ def elastic_response_spectrum(
         psa_m_s2=omega * omega * sd,
         sa_m_s2=sa,
     )
+
+
+def _first_crossing(fraction: np.ndarray, time: np.ndarray, level: float) -> float:
+    """Time at which the normalised Husid curve first reaches ``level``.
+
+    The curve is flat wherever the acceleration is zero, so a level can be
+    met on a plateau; the first sample within roundoff of the level counts
+    as reaching it, whatever the record's amplitude. The time is then
+    interpolated on the rising interval that ends at that sample only.
+    """
+    tolerance = 4.0 * fraction.size * np.finfo(float).eps
+    i = int(np.argmax(fraction >= level - tolerance))
+    if i == 0:
+        return float(time[0])
+    lo, hi = fraction[i - 1], fraction[i]
+    share = min(max((level - lo) / (hi - lo), 0.0), 1.0)
+    return float(time[i - 1] + share * (time[i] - time[i - 1]))
 
 
 @dataclass(frozen=True)
@@ -134,8 +152,8 @@ def intensity_measures(
     absolute = np.abs(acc)
     cav = float(np.sum(0.5 * (absolute[1:] + absolute[:-1]) * dt))
     if total > 0.0:
-        t5, t95 = np.interp([0.05 * total, 0.95 * total], husid, time)
-        duration = float(t95 - t5)
+        fraction = husid / total
+        duration = _first_crossing(fraction, time, 0.95) - _first_crossing(fraction, time, 0.05)
     else:
         duration = 0.0
     return IntensityMeasures(

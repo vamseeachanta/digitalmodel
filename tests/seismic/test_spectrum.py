@@ -87,6 +87,25 @@ def test_intensity_measures_of_a_sine_match_closed_form():
     assert im.significant_duration_5_95_s == pytest.approx(0.9 * duration, abs=0.25)
 
 
+@pytest.mark.parametrize("scale", [1.0, 0.3, 1e-3, 7.0])
+def test_significant_duration_is_scale_invariant_on_a_plateau(scale):
+    # Squared trapezoid increments 4.5, 4.5, 4.5, 4.5, 0.5, 0.5, 0, 0, 0, 0.5,
+    # 0.5 sum to 20. 5% = 1 is reached at 1/4.5 s; 95% = 19 is first reached
+    # at 6 s and the curve stays there to 9 s. D5-95 = 6 - 2/9 = 52/9 s.
+    t = np.arange(12.0)
+    a = np.array([0, 3, 0, 3, 0, 1, 0, 0, 0, 0, 1, 0], dtype=float)
+    im = intensity_measures(t, scale * a)
+    assert im.significant_duration_5_95_s == pytest.approx(52.0 / 9.0, rel=1e-12)
+
+
+def test_time_step_equal_to_tenth_period_is_accepted():
+    # dt = 1.1 - 1.0 evaluates to 0.10000000000000009 > 0.1 in floating point.
+    t = 1.0 + 0.1 * np.arange(21)
+    ag = np.sin(t)
+    spectrum = elastic_response_spectrum(t, ag, [1.0])
+    assert spectrum.sd_m.shape == (1,)
+
+
 def test_zero_record_has_zero_measures():
     t = np.linspace(0.0, 1.0, 101)
     im = intensity_measures(t, np.zeros_like(t))
