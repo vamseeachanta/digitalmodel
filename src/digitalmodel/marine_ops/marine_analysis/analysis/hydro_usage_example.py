@@ -9,15 +9,6 @@ Date: 2025-10-03
 """
 
 import sys
-import os
-
-# Set UTF-8 encoding for Windows only when running as main, not during testing
-if sys.platform == 'win32' and 'pytest' not in sys.modules:
-    import io
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
-
-# Add scripts to path
-sys.path.insert(0, os.path.dirname(__file__))
 
 from digitalmodel.marine_ops.marine_analysis.extraction.extract_hydro import HydrodynamicCoefficientExtractor
 import numpy as np
@@ -279,4 +270,9 @@ def main():
 
 
 if __name__ == '__main__':
+    # Only when run as a script: reconfigure (never replace) the streams, so an
+    # import of this module cannot close the interpreter's stdout (#5680).
+    for _stream in (sys.stdout, sys.stderr):
+        if hasattr(_stream, "reconfigure"):
+            _stream.reconfigure(encoding="utf-8", errors="replace")
     main()

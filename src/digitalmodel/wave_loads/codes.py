@@ -70,7 +70,7 @@ def reference_bases(psi_high_kc: float = 1.0) -> list[WaveBasis]:
     if psi_high_kc is not None and (not math.isfinite(psi_high_kc) or psi_high_kc <= 0):
         raise ValueError(f"psi_high_kc must be finite and > 0, got {psi_high_kc}")
     dnv_keys = ("dnv.kinematics_factor", "dnv.current.combination", "dnv.current.profile", "dnv.theory.chart",
-                "dnv.acceleration")
+                "dnv.acceleration", "module.current.doppler_dnv_rows")
     api_keys = ("api2a.kinematics_factor", "api2a.current.doppler", "api2a.current.stretching",
                 "api2a.current.blockage", "api2a.current.combination", "api2a.theory.chart", "api2a.acceleration",
                 "iso19901.kinematics_factor", "iso19902.current.rule", "iso19902.cd_cm")

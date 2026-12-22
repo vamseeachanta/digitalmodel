@@ -15,6 +15,7 @@ from digitalmodel.fea.mesh_machine.tension_patch import (
     write_global,
 )
 from digitalmodel.solvers.calculix import CalculiXResultParser
+from digitalmodel.solvers.calculix.result_parser import DAT_STRESS_VERSIONS
 
 
 # 100/200000 = 0.0005, -0.3 times that = -0.00015.
@@ -113,7 +114,7 @@ def test_load_transfer_and_output_requests(tmp_path):
         assert volumes.sum() == pytest.approx(100 * np.ptp(mesh.nodes[:, 0]))
 
 
-def _solve(ccx, deck, mesh, expected_forces):
+def _solve(ccx, deck, mesh, expected_forces, solver_version):
     run = subprocess.run(
         [ccx, "-i", deck.stem],
         cwd=deck.parent,
@@ -127,7 +128,7 @@ def _solve(ccx, deck, mesh, expected_forces):
     parser = CalculiXResultParser(deck.stem, deck.parent)
     points = [(e, i) for e in range(1, len(mesh.elements) + 1) for i in range(1, 9)]
     frame = parser.parse_dat_stresses(
-        solver_version="2.22", expected_points=set(points)
+        solver_version=solver_version, expected_points=set(points)
     )
     sta = parser.parse_sta_file()
     assert len(sta["increments"]) == 1 and not sta["has_unconverged_attempts"]
@@ -155,6 +156,12 @@ def _solve(ccx, deck, mesh, expected_forces):
     assert disp.keys() == set(ids)
     u = np.array([[disp[i][k] for k in ("dx", "dy", "dz")] for i in ids])
     np.testing.assert_allclose(u, mesh.nodes * STRAIN, rtol=0.01, atol=1e-9)
+    ux = u[mesh.nodes[:, 0] == mesh.nodes[:, 0].max(), 0]
+    print(
+        f"native patch: u_x(x max) {ux.min():.6f}..{ux.max():.6f} mm, "
+        f"sxx {stress[..., 0].min():.4f}..{stress[..., 0].max():.4f} MPa, "
+        f"reactions {[(r['set'], round(r['fx'], 3)) for r in forces]}"
+    )
     return u, stress
 
 
@@ -167,18 +174,20 @@ def test_native_transfer_and_moved_cuts(tmp_path):
         [ccx, "-v"], cwd=tmp_path, timeout=10, capture_output=True, text=True
     )
     assert version.returncode in (0, 201)
-    if not re.search(
-        r"\bVersion 2\.22[ \t\r]*$", version.stdout + version.stderr, re.M
-    ):
-        pytest.skip("native tension patch not established: DAT requires CalculiX 2.22")
+    match = re.search(
+        r"\bVersion (\S+)[ \t\r]*$", version.stdout + version.stderr, re.M
+    )
+    if not match or match[1] not in DAT_STRESS_VERSIONS:
+        pytest.skip("native tension patch not established: unsupported DAT version")
+    solver_version = match[1]
 
-    u, _ = _solve(ccx, write_global(tmp_path / "global.inp"), GLOBAL, {"LEFT": -10000})
+    u, _ = _solve(ccx, write_global(tmp_path / "global.inp"), GLOBAL, {"LEFT": -10000}, solver_version)
     overlap = []
     for cuts in (CUTS, WIDER):
         transfer = map_cuts(u, cuts)
         deck = transfer.write_deck(tmp_path / f"local{cuts[0]}.inp")
         mesh = transfer.mesh
-        _, stress = _solve(ccx, deck, mesh, {"LEFT": -10000, "RIGHT": 10000})
+        _, stress = _solve(ccx, deck, mesh, {"LEFT": -10000, "RIGHT": 10000}, solver_version)
         # Identical brick origins and integration-point ordering in the overlap.
         origins = mesh.nodes[mesh.elements[:, 0]]
         inside = (origins[:, 0] >= 100) & (origins[:, 0] < 200)

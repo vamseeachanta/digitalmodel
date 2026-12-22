@@ -1,0 +1,1 @@
+- Exercise every installed console script with `--help` outside the checkout in the specialized CLI tests (#1927).

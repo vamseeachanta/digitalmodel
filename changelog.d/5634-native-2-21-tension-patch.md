@@ -1,0 +1,1 @@
+- Run the native tension patch test on CalculiX 2.21 as well as 2.22 (the DAT parser supports both) and print native strip and patch values; add the native results record under docs/domains/fea.

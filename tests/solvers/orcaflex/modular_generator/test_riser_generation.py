@@ -9,6 +9,7 @@ These tests verify that:
 
 import pytest
 import yaml
+from pydantic import ValidationError
 from pathlib import Path
 
 from digitalmodel.solvers.orcaflex.modular_generator.schema import (
@@ -76,10 +77,26 @@ class TestRiserSchemaValidation:
         """Test that anchor connections don't require name."""
         conn = EndConnection(
             type=ConnectionType.ANCHOR,
-            position=[10, 0, -100],
+            position=[10, 0, 0],
         )
         assert conn.type == ConnectionType.ANCHOR
         assert conn.name is None
+
+    def test_end_connection_anchor_below_seabed_refused(self):
+        """A riser anchor z is height above the seabed; -100 is a global z (#3988)."""
+        with pytest.raises(ValidationError, match="below the seabed"):
+            EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, -100])
+
+    def test_end_connection_anchor_at_seabed_boundary(self):
+        """z = 0 (on the seabed) is accepted; just below it is refused (#3988)."""
+        assert EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, 0]).position[2] == 0
+        with pytest.raises(ValidationError, match="below the seabed"):
+            EndConnection(type=ConnectionType.ANCHOR, position=[10, 0, -1e-6])
+
+    def test_end_connection_fixed_keeps_global_z(self):
+        """A fixed end takes a global position, so a negative z is accepted (#3988)."""
+        conn = EndConnection(type=ConnectionType.FIXED, position=[10, 0, -100])
+        assert conn.position[2] == -100
 
     def test_riser_section(self):
         """Test RiserSection creation."""
@@ -102,7 +119,7 @@ class TestRiserSchemaValidation:
             ),
             end_b=EndConnection(
                 type=ConnectionType.ANCHOR,
-                position=[100, 0, -200],
+                position=[100, 0, 0],
             ),
             sections=[
                 RiserSection(line_type="pipe", length=100, segment_length=5),
@@ -136,7 +153,7 @@ class TestRiserSchemaValidation:
                         ),
                         end_b=EndConnection(
                             type=ConnectionType.ANCHOR,
-                            position=[0, 0, -100],
+                            position=[0, 0, 0],
                         ),
                         sections=[
                             RiserSection(

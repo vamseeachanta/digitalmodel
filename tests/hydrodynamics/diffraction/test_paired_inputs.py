@@ -3,6 +3,7 @@
 import json
 import math
 import shutil
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +17,9 @@ from digitalmodel.hydrodynamics.diffraction.aqwa_deck_basis import read_aqwa_bas
 from digitalmodel.hydrodynamics.diffraction.input_consistency import compare_models
 from digitalmodel.hydrodynamics.diffraction.mesh_orientation import orientation_report
 from digitalmodel.hydrodynamics.diffraction.paired_inputs import (
+    DEFAULT_BUOYANCY_RELATIVE_TOLERANCE,
     BenchmarkInput,
+    BuoyancyMismatchWarning,
     write_pair,
 )
 
@@ -74,10 +77,17 @@ def test_published_barge_inputs(row, tmp_path):
     # The reference displacement is tabulated to the nearest cubic metre.
     assert round(orientation_report(barge).volume) == 73752
     export_gdf(barge, tmp_path / row["mesh_file"])
-    paths = generate(tmp_path, row)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", BuoyancyMismatchWarning)
+        paths = generate(tmp_path, row)
     report = json.loads(paths["report"].read_text())
     assert report["consistent"], report
     assert not report["differences"]
+    # Mass is 73752 m3 x 1025 kg/m3, so the barge floats at its published draft.
+    buoyancy = report["buoyancy"]
+    assert buoyancy["status"] == "PASS"
+    assert round(buoyancy["volume_m3"]) == 73752
+    assert abs(buoyancy["relative_residual"]) < 1e-4
     basis = read_aqwa_basis(paths["aqwa"])
     assert basis.displaced_volume_if_balanced == pytest.approx(73752)
     assert basis.frequencies_rad_s[1] == pytest.approx(0.836, rel=5e-6)
@@ -178,6 +188,9 @@ def test_report_reads_both_files_and_packaged_mesh(row, tmp_path):
         ("headings_deg", list(range(25))),
         ("mesh_file", "boat.stl"),
         ("damping_lid", {"mesh_file": "lid.gdf", "damping_factor": 0.02}),
+        ("buoyancy_relative_tolerance", -0.01),
+        ("buoyancy_relative_tolerance", 1),
+        ("buoyancy_relative_tolerance", float("nan")),
     ],
 )
 def test_invalid_inputs(row, key, bad):
@@ -216,3 +229,73 @@ def test_missing_lid_fails_before_writing_either_model(with_lid, tmp_path):
     with pytest.raises(FileNotFoundError, match="absent.gdf"):
         generate(tmp_path, with_lid)
     assert not (tmp_path / "out").exists()
+
+
+@pytest.fixture
+def unit_box(row):
+    """sample_box.gdf: 1 m x 1 m x 1 m, open at z=0, so V = 1 m3.
+
+    In seawater at 1025 kg/m3 the displaced mass is 1 x 1025 = 1025 kg.
+    """
+    return {**row, "mass_kg": 1025.0, "centre_of_gravity_m": [0.5, 0.5, -0.5],
+            "radii_of_gyration_m": [0.4, 0.4, 0.4]}
+
+
+def test_buoyancy_passes_when_mass_equals_displacement(unit_box, tmp_path):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", BuoyancyMismatchWarning)
+        paths = generate(tmp_path, unit_box)
+    buoyancy = json.loads(paths["report"].read_text())["buoyancy"]
+    assert buoyancy["status"] == "PASS"
+    assert buoyancy["volume_m3"] == pytest.approx(1.0, rel=1e-12)
+    assert buoyancy["displaced_mass_kg"] == pytest.approx(1025.0, rel=1e-12)
+    assert buoyancy["residual_kg"] == pytest.approx(0.0, abs=1e-9)
+    assert buoyancy["relative_tolerance"] == DEFAULT_BUOYANCY_RELATIVE_TOLERANCE == 0.01
+
+
+def test_buoyancy_warns_beyond_tolerance_and_still_writes(unit_box, tmp_path):
+    """2 % heavy: 1045.5 kg against 1025 kg, residual 20.5 kg > 0.01 x 1025 = 10.25 kg."""
+    unit_box["mass_kg"] = 1045.5
+    with pytest.warns(BuoyancyMismatchWarning, match="1045.5 kg differs from displaced mass 1025 kg"):
+        paths = generate(tmp_path, unit_box)
+    assert paths["aqwa"].is_file() and paths["orcawave"].is_file()
+    report = json.loads(paths["report"].read_text())
+    assert report["consistent"], report
+    buoyancy = report["buoyancy"]
+    assert buoyancy["status"] == "WARN"
+    assert buoyancy["residual_kg"] == pytest.approx(20.5, rel=1e-9)
+    assert buoyancy["relative_residual"] == pytest.approx(0.02, rel=1e-9)
+
+
+def test_buoyancy_tolerance_is_an_input(unit_box, tmp_path):
+    """The same 2 % residual passes a 3 % tolerance: 20.5 kg <= 30.75 kg."""
+    unit_box["mass_kg"] = 1045.5
+    unit_box["buoyancy_relative_tolerance"] = 0.03
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", BuoyancyMismatchWarning)
+        paths = generate(tmp_path, unit_box)
+    buoyancy = json.loads(paths["report"].read_text())["buoyancy"]
+    assert buoyancy["status"] == "PASS"
+    assert buoyancy["relative_tolerance"] == 0.03
+
+
+def test_buoyancy_light_body_warns_too(unit_box, tmp_path):
+    """The limit is relative to displaced mass, so 2 % light also fails 1 %."""
+    unit_box["mass_kg"] = 1004.5
+    with pytest.warns(BuoyancyMismatchWarning):
+        paths = generate(tmp_path, unit_box)
+    buoyancy = json.loads(paths["report"].read_text())["buoyancy"]
+    assert buoyancy["status"] == "WARN"
+    assert buoyancy["residual_kg"] == pytest.approx(-20.5, rel=1e-9)
+
+
+def test_buoyancy_not_evaluated_for_an_open_hull(unit_box, tmp_path):
+    """A missing side panel leaves a hole, so integral(z n_z dA) is not V."""
+    mesh = tmp_path / unit_box["mesh_file"]
+    lines = mesh.read_text().splitlines()
+    mesh.write_text("\n".join(lines[:3] + ["4"] + lines[4:-4]) + "\n")
+    with pytest.warns(BuoyancyMismatchWarning, match="NOT_EVALUATED"):
+        paths = generate(tmp_path, unit_box)
+    buoyancy = json.loads(paths["report"].read_text())["buoyancy"]
+    assert buoyancy["status"] == "NOT_EVALUATED"
+    assert "volume_m3" not in buoyancy

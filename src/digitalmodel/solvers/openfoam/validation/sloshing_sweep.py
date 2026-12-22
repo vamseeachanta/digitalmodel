@@ -340,6 +340,11 @@ def _write_manifest(
         "n_skipped": len(skipped),
         "skipped": skipped,
         "points": rows,
+        "runs": {
+            path.parent.name: json.loads(path.read_text())
+            for case in SloshingSweep(config).case_configs()
+            if (path := parent / case.name / "run_manifest.json").is_file()
+        },
     }
     (parent / "sweep_manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n"

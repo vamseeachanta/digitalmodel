@@ -1,0 +1,1 @@
+- `naval_architecture.abs_tank_accelerations`: ABS Steel Vessel Rules 2014 5C-1-3/5.7 pitch and roll, accelerations at a point, and the downward acceleration g cos(phi_e) cos(theta_e) + 0.71 C_dp w_v a_v for the Table 1A load cases; the pitch term carries no cos(roll) factor, as in the rule.

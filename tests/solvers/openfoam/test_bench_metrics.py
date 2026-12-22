@@ -240,7 +240,7 @@ def _stub(bindir: Path, name: str, body: str) -> None:
 
 
 @pytest.mark.parametrize("complete", [True, False])
-def test_benchmark_runner_uses_reducer(tmp_path, complete):
+def test_benchmark_runner_uses_reducer(tmp_path, complete, foam_install):
     """Hand calculation: CPU total 14/4=3.5, 100 cells => 35000 us.
     Short windows span all four steps => 3.5 each; last-quarter Cd=0.4.
     Final pressure=30 and viscous=70 with total=100 => shares 30%,70%.
@@ -274,7 +274,6 @@ def test_benchmark_runner_uses_reducer(tmp_path, complete):
     env = dict(
         os.environ,
         PATH=f"{bindir}:{os.environ['PATH']}",
-        WM_BASHRC="/dev/null",
         SYNTHETIC_LOG=str(log),
     )
     result = subprocess.run(

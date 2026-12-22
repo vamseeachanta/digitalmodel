@@ -35,7 +35,7 @@ _CRUCIFORM_ASSUMPTION = (
     "cruciform SCF (1 + 6 e/t) x (1 + 0.5 sqrt(t/a - 1)): source not established; "
     "DNV-RP-C203 (October 2011) Eq. (3.1.3) uses both plate thicknesses and lengths "
     "and deducts the 0.3 t misalignment in the S-N data; the 2021 Table D-3 cited "
-    "is not held"
+    "is not held; scf_cruciform_joint_c203 implements Eq. (3.1.3)"
 )
 _FILLET_TOE_ASSUMPTION = (
     "fillet weld toe SCF 1 + 0.27 theta^0.37 (t/r)^0.25: source not established; "
@@ -73,6 +73,7 @@ def scf_butt_weld_misalignment(
     t1: float,
     t2: float,
     e: float = 0.0,
+    delta_0: float = 0.0,
 ) -> float:
     """SCF for butt weld with thickness transition and/or misalignment.
 
@@ -82,24 +83,30 @@ def scf_butt_weld_misalignment(
 
     with ``t`` the thinner plate, ``T`` the thicker plate and
     ``e_t = (T - t) / 2`` the eccentricity from the change in thickness. For
-    equal plates it reduces to ``1 + 3 * e / t`` (Eq. 3.1.1). The standard's
-    allowance ``0.1 * t`` for misalignment already in the butt-weld S-N data
-    is not deducted, which is conservative.
+    equal plates it reduces to ``1 + 3 * e / t`` (Eq. 3.1.1). The standard
+    deducts ``delta_0``, the misalignment already in the butt-weld S-N data,
+    given there as 0.1 t (Sec. 3.1.2; checked on the page image of the April
+    2010 edition, p. 21). By default it is not deducted (``delta_0 = 0``),
+    which gives the higher SCF; pass ``delta_0 = 0.1 * t`` to apply the
+    standard's deduction. The eccentricity is not taken below zero.
 
     Parameters
     ----------
     t1, t2 : float  — Plate thicknesses on either side (mm), in any order.
     e : float        — Linear misalignment (mm).
+    delta_0 : float  — Misalignment inherent in the S-N data (mm), deducted.
 
     Returns
     -------
     float : SCF (≥ 1.0)
     """
     require_inputs(t1=(t1, 'finite'), t2=(t2, 'finite'), e=(e, 'finite'))  # #5364
+    if not math.isfinite(delta_0) or delta_0 < 0:
+        raise ValueError(f"delta_0 must be finite and >= 0, got {delta_0}")
     t, thick = min(t1, t2), max(t1, t2)
     if t <= 0:
         raise ValueError("Plate thickness must be positive")
-    eccentricity = abs(e) + (thick - t) / 2.0
+    eccentricity = max(abs(e) + (thick - t) / 2.0 - delta_0, 0.0)
     return round(1.0 + 6.0 * eccentricity / (t * (1.0 + (thick / t) ** 1.5)), 4)
 
 
@@ -130,6 +137,51 @@ def scf_cruciform_joint(
     # Weld geometry correction
     kw = 1.0 + 0.5 * (t / a_weld - 1.0) ** 0.5 if a_weld < t else 1.0
     return AssumedSCF(round(max(km * kw, 1.0), 4), (_CRUCIFORM_ASSUMPTION,))
+
+
+def scf_cruciform_joint_c203(
+    thicknesses: tuple[float, float, float, float],
+    lengths: tuple[float, float, float, float],
+    plate: int,
+    delta: float,
+    delta_0: float = 0.0,
+) -> float:
+    """SCF at plate ``plate`` of a cruciform joint, DNV-RP-C203 Eq. (3.1.3).
+
+    Checked on the page image of DNV-RP-C203 (April 2010), Sec. 3.1.3, p. 21,
+    with the plate numbering of its Figure 3-1::
+
+        SCF = 1 + 6 t_i (delta - delta_0) / (l_i (t1^3/l1 + t2^3/l2 + t3^3/l3 + t4^3/l4))
+
+    ``delta`` is the total eccentricity (maximum misalignment plus any
+    eccentricity from a thickness change). ``delta_0`` is the misalignment
+    embedded in the S-N data, given in Sec. 3.1.3 as 0.3 t_i. By default it is
+    not deducted (``delta_0 = 0``), which gives the higher SCF; pass
+    ``delta_0 = 0.3 * t_i`` to apply the standard's deduction. The SCF is not
+    taken below 1.0.
+
+    Parameters
+    ----------
+    thicknesses : (t1, t2, t3, t4) — plate thicknesses (mm)
+    lengths : (l1, l2, l3, l4)     — plate lengths to the supports (mm)
+    plate : int                    — the considered plate i, 1 to 4
+    delta : float                  — total eccentricity (mm)
+    delta_0 : float                — misalignment in the S-N data (mm), deducted
+    """
+    if len(thicknesses) != 4 or len(lengths) != 4:
+        raise ValueError("thicknesses and lengths need four values each (plates 1 to 4)")
+    if plate not in (1, 2, 3, 4):
+        raise ValueError(f"plate must be 1, 2, 3 or 4, got {plate}")
+    for name, value in (("delta", delta), ("delta_0", delta_0)):
+        if not math.isfinite(value) or value < 0:
+            raise ValueError(f"{name} must be finite and >= 0, got {value}")
+    for value in (*thicknesses, *lengths):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError("plate thicknesses and lengths must be finite and > 0")
+    stiffness = sum(t ** 3 / length for t, length in zip(thicknesses, lengths))
+    t_i, l_i = thicknesses[plate - 1], lengths[plate - 1]
+    scf = 1.0 + 6.0 * t_i * max(delta - delta_0, 0.0) / (l_i * stiffness)
+    return round(scf, 4)
 
 
 def scf_fillet_weld_toe(

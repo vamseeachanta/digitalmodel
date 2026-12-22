@@ -12,12 +12,17 @@ on drift, ``--apply``).
 
 The fingerprint deliberately excludes the repo git sha: an atlas is not stale
 just because an unrelated commit landed — only when its own basis moves.
+
+Python sources are fingerprinted by their code (scheme ``ast-v2`` in
+``fingerprint.py``): a docstring, comment or formatting edit is not a basis
+change. Atlases recorded under the earlier raw-byte scheme (``legacy-raw-v1``)
+stay readable through ``atlases/fingerprint-equivalence.json``, which pairs each
+such record with the ``ast-v2`` fingerprint of the same source bytes.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-import hashlib
 import json
 import os
 import shutil
@@ -27,11 +32,16 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any
 
+from digitalmodel.parametric import fingerprint as schemes
 from digitalmodel.workflow_registry import load_registry, registry_path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 REGISTRY = registry_path(REPO_ROOT)
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
+# The scheme new builds record (manifest provenance ``content_fingerprint_scheme``).
+# A manifest without that key was recorded under ``legacy-raw-v1``.
+FINGERPRINT_SCHEME = schemes.AST
+LEGACY_EQUIVALENCE = "atlases/fingerprint-equivalence.json"
 
 # Cited standard editions per basename — the documentary source of the curves
 # / formulae an atlas encodes. Bumping an edition invalidates the atlas.
@@ -247,34 +257,52 @@ def parametric_workflow_ids() -> list[str]:
     return [row["id"] for row in _registry_rows() if row.get("parametric")]
 
 
-def _sha_files(paths: list[str], repo_root: Path) -> str:
-    h = hashlib.sha256()
-    for rel in paths:
-        h.update(rel.encode())
-        h.update((repo_root / rel).read_bytes())
-    return h.hexdigest()
-
-
-def content_fingerprint(workflow_id: str, repo_root: Path = REPO_ROOT) -> str:
+def content_fingerprint(
+    workflow_id: str, repo_root: Path = REPO_ROOT, scheme: str = FINGERPRINT_SCHEME
+) -> str:
     """Hash of everything an atlas's correctness depends on. Stable across
-    unrelated commits; changes iff spec / template / source / standard move."""
+    unrelated commits; changes iff spec / template / source code / standard move.
+    Under ``ast-v2`` a docstring, comment or formatting edit is not a change."""
     row = _row(workflow_id)
     block = row["parametric"]
     basename = row["basename"]
-    basis = {
-        "spec": {
-            "physics": block["physics"],
-            "response": block["response"],
-            "axes": block["axes"],
-        },
-        "response_kwargs": block.get("response_kwargs", {}),
-        "standards": STANDARDS.get(basename, []),
-        "input_sha256": hashlib.sha256(
-            (repo_root / row["input"]).read_bytes()
-        ).hexdigest(),
-        "source_sha256": _sha_files(SOURCE_FILES.get(basename, []), repo_root),
-    }
-    return hashlib.sha256(json.dumps(basis, sort_keys=True).encode()).hexdigest()
+    return schemes.fingerprint(
+        scheme,
+        {"physics": block["physics"], "response": block["response"], "axes": block["axes"]},
+        block.get("response_kwargs", {}),
+        STANDARDS.get(basename, []),
+        (repo_root / row["input"]).read_bytes(),
+        [(rel, (repo_root / rel).read_bytes()) for rel in SOURCE_FILES.get(basename, [])],
+    )
+
+
+def legacy_equivalence(repo_root: Path = REPO_ROOT) -> dict[str, dict[str, str]]:
+    """Legacy fingerprint -> ``{"workflow_id", "ast-v2"}`` for the same source bytes."""
+    path = repo_root / LEGACY_EQUIVALENCE
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))["records"]
+
+
+def basis_status(
+    workflow_id: str, provenance: Mapping[str, Any], current: str | None = None
+) -> tuple[bool, str]:
+    """``(stale, reason)`` for an atlas's stored fingerprint against the live basis.
+
+    A ``legacy-raw-v1`` record is current when the equivalence table pairs it
+    with today's ``ast-v2`` fingerprint: its code has not changed since the build.
+    """
+    stored = provenance.get("content_fingerprint")
+    if current is None:
+        current = content_fingerprint(workflow_id)
+    if stored == current:
+        return False, "current"
+    scheme = provenance.get("content_fingerprint_scheme", schemes.LEGACY)
+    if scheme == schemes.LEGACY:
+        pair = legacy_equivalence().get(str(stored))
+        if pair and pair["workflow_id"] == workflow_id and pair[schemes.AST] == current:
+            return False, "current (legacy record; code unchanged since build)"
+    return True, "basis changed since build"
 
 
 def refresh_status(
@@ -292,12 +320,12 @@ def refresh_status(
         return {"workflow_id": workflow_id, "stale": True, "reason": "no atlas built",
                 "current": current, "stored": None}
     stored = atlas.provenance.get("content_fingerprint")
-    stale = stored != current
+    stale, reason = basis_status(workflow_id, atlas.provenance, current)
     return {
         "workflow_id": workflow_id,
         "basename": basename,
         "stale": stale,
-        "reason": "basis changed since build" if stale else "current",
+        "reason": reason,
         "current": current,
         "stored": stored,
         "atlas_id": atlas.atlas_id,
@@ -354,6 +382,25 @@ def _git_sha(repo_root: Path) -> str:
         ).strip()
     except Exception:  # pragma: no cover
         return "unknown"
+
+
+def checkout_mismatch(cwd: Path | None, repo_root: Path) -> str | None:
+    """Return a warning when the working directory is outside the package checkout.
+
+    ``REPO_ROOT`` follows the imported module, so a shell in one checkout can
+    read and write another checkout's atlases (a possible cause of the silent
+    no-op in #1350). ``None`` means the working directory is unavailable.
+    """
+    root = repo_root.resolve()
+    if cwd is None:
+        return (f"package checkout is {root} but the working directory is unavailable; "
+                "refresh reads and writes atlases under the package checkout")
+    here = cwd.resolve()
+    if here.is_relative_to(root):
+        return None
+    return (f"package checkout is {root} but working directory is {here}; "
+            "refresh reads and writes atlases under the package checkout, "
+            "not the working directory")
 
 
 def _swap_atlas(staged: Path, destination: Path, temporary: Path) -> None:
@@ -424,6 +471,109 @@ def _record_provenance(workflow_id: str, status: Mapping[str, Any]) -> None:
     print(f"  recorded {relative} in {history.INDEX}")
 
 
+def _indexed_root() -> bool:
+    """True when refresh writes the repository's own indexed atlases."""
+    from digitalmodel.parametric import historical_provenance as history
+
+    index = REPO_ROOT / history.INDEX
+    return index.is_file() and Path(DEFAULT_ATLAS_ROOT).resolve() == index.parent.resolve()
+
+
+def _default_id(basename: str) -> str | None:
+    default = DEFAULT_ATLAS_ROOT / basename / "default.txt"
+    return default.read_text().strip() if default.is_file() else None
+
+
+def prune_intermediate(basename: str, atlas_id: str | None, live_id: str | None) -> str | None:
+    """Remove an atlas built earlier on this branch and superseded by ``live_id``.
+
+    Only a folder absent from the base commit (the first parent of a pull-request
+    merge, else the merge base with ``origin/main``) is removed, with its index
+    entry. A folder that exists on the base, or any folder when the base is
+    unknown, is kept. Returns the removed folder, relative to the repository.
+    """
+    from digitalmodel.parametric import historical_provenance as history
+
+    if not (basename and atlas_id and live_id) or atlas_id == live_id or not _indexed_root():
+        return None
+    folder = DEFAULT_ATLAS_ROOT / basename / atlas_id
+    if not folder.is_dir():
+        return None
+    base = history.base_revision(REPO_ROOT)
+    relative = folder.relative_to(REPO_ROOT).as_posix()
+    if base is None or history.on_revision(REPO_ROOT, base, relative) is not False:
+        return None
+    shutil.rmtree(folder)
+    history.remove_record(f"{relative}/manifest.yaml", REPO_ROOT)
+    return relative
+
+
+def rerecord_unpublished(workflow_id: str) -> str | None:
+    """Rewrite this branch's index entry for a current atlas after a code-neutral edit.
+
+    Under ``ast-v2`` a docstring or comment edit leaves the atlas current, but the
+    entry's raw source digests no longer match the tree. Only an entry that the
+    base does not hold is rewritten, and only when the rebuilt entry verifies.
+    """
+    from digitalmodel.parametric import historical_provenance as history
+
+    if not _indexed_root():
+        return None
+    base = history.base_index(REPO_ROOT)
+    basename = _row(workflow_id)["basename"]
+    atlas_id = _default_id(basename)
+    if base is None or atlas_id is None:
+        return None
+    index = json.loads((REPO_ROOT / history.INDEX).read_text(encoding="utf-8"))
+    relative = f"{DEFAULT_ATLAS_ROOT.relative_to(REPO_ROOT).as_posix()}/{basename}/{atlas_id}/manifest.yaml"
+    for row in history.unpublished_entries(index, base):
+        if row["manifest"] != relative:
+            continue
+        try:
+            history.verify_checkout(row, REPO_ROOT)
+            return None
+        except history.EvidenceError:
+            history.write_record(history.regeneration_record(workflow_id, relative, REPO_ROOT),
+                                 REPO_ROOT)
+            return relative
+    return None
+
+
+def record_legacy_equivalence(repo_root: Path = REPO_ROOT) -> list[str]:
+    """Pair each live ``legacy-raw-v1`` record whose raw basis is unchanged with
+    the ``ast-v2`` fingerprint of the same bytes. Adds pairs; never removes one."""
+    from digitalmodel.parametric.atlas import Atlas
+
+    path = repo_root / LEGACY_EQUIVALENCE
+    records = legacy_equivalence(repo_root)
+    added = []
+    for wid in parametric_workflow_ids():
+        basename = _row(wid)["basename"]
+        try:
+            atlas = Atlas.load(repo_root / "atlases", basename)
+        except FileNotFoundError:
+            continue
+        provenance = atlas.provenance
+        stored = provenance.get("content_fingerprint")
+        if (not stored or stored in records
+                or provenance.get("content_fingerprint_scheme", schemes.LEGACY) != schemes.LEGACY
+                or stored != content_fingerprint(wid, repo_root, schemes.LEGACY)):
+            continue
+        records[stored] = {"workflow_id": wid, "manifest": f"atlases/{basename}/{atlas.atlas_id}/manifest.yaml",
+                           schemes.AST: content_fingerprint(wid, repo_root, schemes.AST)}
+        added.append(wid)
+    payload = {
+        "schema": "atlas-fingerprint-equivalence-v1",
+        "note": ("Each key is a legacy-raw-v1 content_fingerprint stored in an atlas manifest. "
+                 "The ast-v2 value is the fingerprint of the same source bytes, recorded while "
+                 "the raw basis was unchanged; refresh.basis_status reads the record as "
+                 "current while the code is unchanged."),
+        "records": dict(sorted(records.items())),
+    }
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return added
+
+
 def main(argv: list[str]) -> int:
     """CI drift gate (#833). Exit non-zero when a COMPUTED atlas is stale — a
     code/standard/template change that wasn't regenerated. Libraries (#801) are
@@ -431,21 +581,35 @@ def main(argv: list[str]) -> int:
     --strict-libraries is given. --apply regenerates stale computed atlases and
     writes each rebuilt atlas's entry into atlases/historical-provenance.json.
     Exit 2 when a rebuilt computed atlas fails validation; otherwise exit 1
-    for enforced staleness or 0 for success."""
+    for enforced staleness or 0 for success. A working directory outside the
+    package checkout is reported on standard error and does not change the
+    exit status."""
     apply = "--apply" in argv
+    if "--record-legacy-equivalence" in argv:
+        added = record_legacy_equivalence()
+        print(f"recorded {len(added)} legacy fingerprint pair(s) in {LEGACY_EQUIVALENCE}")
+        return 0
     strict_libraries = "--strict-libraries" in argv
     validation_failures = []
+
+    try:
+        cwd: Path | None = Path.cwd()
+    except OSError:
+        cwd = None
+    mismatch = checkout_mismatch(cwd, REPO_ROOT)
+    if mismatch:
+        print(f"WARNING: {mismatch}", file=sys.stderr)
 
     for leftover in sorted(DEFAULT_ATLAS_ROOT.glob(".refresh-*")):
         if leftover.is_dir():
             print(f"WARNING: leftover refresh directory: {leftover.name}")
 
     stale_ids = []
+    current_ids = []
     for wid in parametric_workflow_ids():
         status = refresh_status(wid)
         print(f"[{'STALE' if status['stale'] else 'ok':5}] {wid}  ({status['reason']})")
-        if status["stale"]:
-            stale_ids.append(wid)
+        (stale_ids if status["stale"] else current_ids).append(wid)
 
     stale_libs = []
     for basename in LIBRARY_EXPECTATIONS:
@@ -458,11 +622,21 @@ def main(argv: list[str]) -> int:
         print(f"\n{len(stale_libs)} stale library(ies) — need a licensed run "
               f"(operator); not auto-regenerated: {stale_libs}")
 
+    if apply:
+        for wid in current_ids:
+            rewritten = rerecord_unpublished(wid)
+            if rewritten:
+                print(f"  re-recorded {rewritten}: code unchanged, source bytes changed")
+
     if apply and stale_ids:
         remaining_stale = []
         try:
             for wid in stale_ids:
                 print(f"refreshing {wid} ...")
+                try:
+                    previous_id = _default_id(_row(wid)["basename"])
+                except KeyError:
+                    previous_id = None
                 reason = _rebuild_atlas(wid)
                 if reason is not None:
                     validation_failures.append((wid, reason))
@@ -470,6 +644,11 @@ def main(argv: list[str]) -> int:
                     status = refresh_status(wid)
                     if not status["stale"]:
                         _record_provenance(wid, status)
+                        # Only the final build of a branch is kept; main is never pruned.
+                        pruned = prune_intermediate(status.get("basename", ""), previous_id,
+                                                    status.get("atlas_id"))
+                        if pruned:
+                            print(f"  removed {pruned}: built on this branch, now superseded")
                     if status["stale"]:
                         remaining_stale.append(wid)
                         location = Path(os.path.relpath(DEFAULT_ATLAS_ROOT, REPO_ROOT))

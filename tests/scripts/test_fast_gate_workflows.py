@@ -194,3 +194,14 @@ def test_optional_pr_workflows_follow_their_inputs(paths, docs, atlas):
     from pr_workflows import select
 
     assert select(paths) == {"docs": docs, "atlas": atlas}
+
+
+def test_atlas_inputs_are_read_from_a_sparse_checkout(tmp_path):
+    """The pull request path check has the registry, but not the workflow inputs."""
+    import shutil
+
+    shutil.copytree(ROOT / "docs/registry", tmp_path / "docs/registry")
+    refresh = tmp_path / fast_gate.ATLAS_REFRESH
+    refresh.parent.mkdir(parents=True)
+    shutil.copy(ROOT / fast_gate.ATLAS_REFRESH, refresh)
+    assert fast_gate.atlas_basis(tmp_path) == fast_gate.atlas_basis()
