@@ -38,6 +38,37 @@ from .models import BoundaryCondition, canonical_boundary_condition
 
 _SINUSOIDAL_MODES = (BoundaryCondition.PINNED_PINNED, BoundaryCondition.TENSION_CONTROLLED)
 
+# A mode counts as seen by the sensors only if some sensor samples at least this
+# fraction of its antinode value (|sin(n pi x / L)| = 1). Below it the reading is
+# rounding noise around a node (sin(pi) evaluates to about 1.2e-16), not signal.
+_MIN_MODE_VISIBILITY = 1.0e-6
+
+
+def _as_strain(eps: object, n_sensors: int) -> np.ndarray:
+    arr = np.asarray(eps, dtype=float)
+    if arr.ndim not in (1, 2) or arr.shape[0] != n_sensors:
+        raise ValueError(
+            f"measured_strain must have shape (n_sensors,) or (n_sensors, n_times) with n_sensors={n_sensors}, "
+            f"got {arr.shape}"
+        )
+    if arr.ndim == 2 and arr.shape[1] == 0:
+        raise ValueError("measured_strain has an empty time axis")
+    if not np.all(np.isfinite(arr)):
+        raise ValueError("measured_strain must be finite")
+    return arr
+
+
+def _as_indices(held_out: object, n_sensors: int) -> np.ndarray:
+    arr = np.atleast_1d(np.asarray(held_out))
+    if arr.ndim != 1 or arr.size == 0:
+        raise ValueError("held_out must name at least one sensor index")
+    if arr.dtype.kind not in "iu":
+        raise ValueError(f"held_out must hold integer sensor indices, got {arr.tolist()}")
+    idx = np.unique(arr.astype(int))
+    if idx.min() < 0 or idx.max() >= n_sensors:
+        raise ValueError(f"held_out indices must lie in 0..{n_sensors - 1}, got {arr.tolist()}")
+    return idx
+
 
 def _as_positions(name: str, x: object, length: float) -> np.ndarray:
     arr = np.atleast_1d(np.asarray(x, dtype=float))
@@ -146,6 +177,9 @@ def reconstruct_strain(
         boundary: End conditions; see :func:`modal_curvature`.
         max_condition: Refuse the fit when the sensor-to-mode matrix condition
             number exceeds this (sensors on mode nodes, repeated positions).
+            Independently of this limit, the fit is refused when a mode is not
+            seen by any sensor (largest sampled ``|phi_n|`` below 1e-6 of its
+            antinode value) or when the sensor-to-mode matrix loses rank.
 
     Returns:
         :class:`ModalReconstruction`.
@@ -156,17 +190,25 @@ def reconstruct_strain(
         raise ValueError(f"strain_radius must be positive and finite, got {strain_radius!r}")
     xs = _as_positions("sensor_x", sensor_x, length)
     ns = _as_modes(modes)
-    eps = np.asarray(measured_strain, dtype=float)
-    if eps.ndim not in (1, 2) or eps.shape[0] != xs.size:
-        raise ValueError(
-            f"measured_strain must have shape (n_sensors,) or (n_sensors, n_times) with n_sensors={xs.size}"
-        )
-    if not np.all(np.isfinite(eps)):
-        raise ValueError("measured_strain must be finite")
+    eps = _as_strain(measured_strain, xs.size)
     if ns.size > xs.size:
         raise ValueError(f"{ns.size} modes cannot be fitted to {xs.size} sensors; use at most {xs.size} modes")
 
     a = r * modal_curvature(xs, length, ns, boundary)
+    # Mode shapes sampled at the sensors, scaled to 1 at the antinode.
+    shapes = a / (-r * (ns * np.pi / length) ** 2)
+    visibility = np.max(np.abs(shapes), axis=0)
+    unseen = ns[visibility < _MIN_MODE_VISIBILITY]
+    if unseen.size:
+        raise ValueError(
+            f"modes {unseen.tolist()} are not seen by any sensor (every sensor on a node); "
+            "move sensors off mode nodes or drop those modes"
+        )
+    if np.linalg.matrix_rank(shapes) < ns.size:
+        raise ValueError(
+            f"sensor layout cannot separate modes {ns.tolist()} (rank-deficient sensor-to-mode matrix); "
+            "move sensors off mode nodes or fit fewer modes"
+        )
     singular = np.linalg.svd(a, compute_uv=False)
     cond = float(singular[0] / singular[-1]) if singular[-1] > 0.0 else float("inf")
     if not cond <= max_condition:
@@ -200,17 +242,19 @@ def held_out_strain_error(
     """Reconstruction error at sensors left out of the fit.
 
     Fits on every sensor except the indices in ``held_out``, predicts strain at
-    the held-out positions and compares with what they measured.
+    the held-out positions and compares with what they measured. The complete
+    ``measured_strain`` array is checked against ``sensor_x`` (shape, non-empty
+    time axis, finite values) and ``held_out`` must hold integer indices,
+    before the split.
 
     Returns:
         dict with ``rms_error`` [-], ``rms_measured`` [-] (RMS of the held-out
         measurements) and ``relative_rms_error`` [-] (their ratio).
     """
-    xs = np.atleast_1d(np.asarray(sensor_x, dtype=float))
-    eps = np.asarray(measured_strain, dtype=float)
-    idx = np.unique(np.asarray(held_out, dtype=int))
-    if idx.size == 0 or idx.min() < 0 or idx.max() >= xs.size:
-        raise ValueError("held_out must name at least one valid sensor index")
+    length = _check_length(length)
+    xs = _as_positions("sensor_x", sensor_x, length)
+    eps = _as_strain(measured_strain, xs.size)
+    idx = _as_indices(held_out, xs.size)
     keep = np.setdiff1d(np.arange(xs.size), idx)
     fit = reconstruct_strain(
         xs[keep], eps[keep], length, strain_radius, modes, output_x=xs[idx], boundary=boundary

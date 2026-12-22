@@ -29,3 +29,24 @@ def test_download_allowed_only_under_a_named_open_licence():
             assert d["terms_page"].startswith("https://"), d["id"]
         else:
             assert d.get("reason"), f"{d['id']} is not downloaded but gives no reason"
+
+
+def test_terms_quotes_are_verbatim_text_not_references():
+    # A quote is an extract of the publisher's page; summaries and shared terms
+    # go in terms_note / terms_quote_from instead.
+    data = _load()
+    ids = {d["id"]: d for d in data["datasets"]}
+    for d in data["datasets"]:
+        assert "each file" not in d.get("terms_quote", ""), d["id"]
+        assert not d.get("terms_quote", "").startswith("same "), d["id"]
+        ref = d.get("terms_quote_from")
+        if ref:
+            assert "terms_quote" not in d, d["id"]
+            assert ids[ref].get("terms_quote") and ids[ref]["terms_page"] == d["terms_page"], d["id"]
+    assert ids["gla-1412"]["terms_quote"] == "Visible to: Anyone File size: 3GB License: CC BY 4.0"
+
+
+def test_no_internal_workflow_text_in_the_public_registry():
+    text = REGISTRY.read_text(encoding="utf-8").lower()
+    for word in ("harness", "owner", "desk"):
+        assert word not in text, word

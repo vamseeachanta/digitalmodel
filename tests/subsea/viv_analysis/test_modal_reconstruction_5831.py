@@ -98,7 +98,7 @@ def test_too_few_sensors_is_refused():
 def test_sensors_on_mode_nodes_are_refused():
     # Every sensor at a node of mode 2 (x = L/2) and the ends: mode 2 is unseen.
     x = [0.0, LENGTH / 2, LENGTH, LENGTH / 2]
-    with pytest.raises(ValueError, match="cannot separate"):
+    with pytest.raises(ValueError, match="node"):
         reconstruct_strain(x, [0.0, 1e-4, 0.0, 1e-4], LENGTH, RADIUS, [1, 2])
 
 
@@ -111,3 +111,48 @@ def test_unsupported_boundary_and_bad_inputs():
         reconstruct_strain([1.0, 5.0], [0.0, 0.0, 0.0], LENGTH, RADIUS, [1])
     with pytest.raises(ValueError, match="repeat"):
         reconstruct_strain([1.0, 5.0], [0.0, 0.0], LENGTH, RADIUS, [1, 1])
+
+
+def test_single_mode_with_every_sensor_on_its_node_is_refused():
+    # Mode 2 has a node at L/2: sin(2 pi * 50 / 100) evaluates to about -3.2e-16,
+    # so the one-column matrix has condition number 1 but sees nothing.
+    with pytest.raises(ValueError, match="node"):
+        reconstruct_strain([LENGTH / 2], [1e-4], LENGTH, RADIUS, [2], output_x=[25.0])
+
+
+def test_unseen_mode_is_refused_even_without_a_condition_limit():
+    # x = 0 is a node of every mode: an exactly zero matrix.
+    with pytest.raises(ValueError, match="node"):
+        reconstruct_strain([0.0], [1e-4], LENGTH, RADIUS, [1], max_condition=np.inf)
+
+
+def test_rank_loss_is_refused_independently_of_the_condition_limit():
+    # Two sensors at the same position see modes 1 and 3 identically: rank 1.
+    with pytest.raises(ValueError, match="cannot separate"):
+        reconstruct_strain([30.0, 30.0], [1e-4, 1e-4], LENGTH, RADIUS, [1, 3], max_condition=np.inf)
+
+
+def test_empty_time_axis_is_refused():
+    with pytest.raises(ValueError, match="time"):
+        reconstruct_strain([10.0, 20.0], np.zeros((2, 0)), LENGTH, RADIUS, [1])
+
+
+@pytest.mark.parametrize(
+    "sensor_x, measured, held_out, match",
+    [
+        # Three readings for two sensors: the third must not be dropped silently.
+        ([25.0, 75.0], [1e-4, 1e-4, 1e-3], [1], "shape"),
+        # A fractional index must not be truncated to sensor 0.
+        ([25.0, 75.0], [1e-4, 1e-4], [-0.5], "integer"),
+        ([25.0, 75.0], [1e-4, 1e-4], [0.5], "integer"),
+        # A NaN on the held-out row must not bypass the finite check.
+        ([25.0, 75.0], [1e-4, np.nan], [1], "finite"),
+        # Empty time axis.
+        ([25.0, 75.0], np.zeros((2, 0)), [1], "time"),
+        # Sensor outside the span.
+        ([25.0, 175.0], [1e-4, 1e-4], [1], "within"),
+    ],
+)
+def test_held_out_validates_the_complete_input(sensor_x, measured, held_out, match):
+    with pytest.raises(ValueError, match=match):
+        held_out_strain_error(sensor_x, measured, held_out, LENGTH, RADIUS, [1])

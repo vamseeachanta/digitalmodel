@@ -3,7 +3,9 @@
 # Read by tests/subsea/viv_analysis/test_measured_viv_registry_5831.py.
 #
 # Rule: `download: allowed` only when the publisher's own page names an open licence. Everything else is
-# `not downloaded`, with the reason. `terms_quote` is copied from the publisher's page on `terms_read`.
+# `not downloaded`, with the reason. `terms_quote` is an exact extract of the publisher's page on `terms_read`
+# (tags stripped, whitespace collapsed); `terms_note` is our summary; `terms_quote_from` names another entry
+# whose quote, from the same terms page, applies.
 # No file from any dataset is in this repository.
 schema_version: 1
 title: Measured-VIV dataset registry
@@ -20,7 +22,9 @@ datasets:
     terms_page: https://researchdata.gla.ac.uk/1412/
     terms_read: '2026-12-22'
     licence: CC BY 4.0
-    terms_quote: 'License: CC BY 4.0 (each file); Visible to: Anyone'
+    terms_quote: 'Visible to: Anyone File size: 3GB License: CC BY 4.0'
+    terms_note: the extract is the data ZIP's entry; the page lists each of the four files with Visible to Anyone
+      and License CC BY 4.0
     access: open, no login
     measured: Three accelerometers; eight strain gauges, four at the riser entrance and four at the exit; raw DAQ
       voltages (CSV). Collection 25-29 April 2022, EPSRC EP/P033148/1.
@@ -44,8 +48,8 @@ datasets:
       (source DHL03 notes, 9 March 2022)
     fit_for_modal_reconstruction: good; distributed curvature along the full length
     download: not downloaded
-    reason: no licence named; the acknowledgment text and reuse conditions are behind the signed acknowledgment.
-      Signing an acknowledgment in the owner's name is an owner decision (harness rule 4).
+    reason: no licence named; the reuse conditions are behind a signed electronic acknowledgment, which has not
+      been signed.
 
   - id: mit-viv-miami-ii
     title: Second Gulf Stream (Miami II) VIV experiments, October 2006, MIT-DEEPSTAR
@@ -54,7 +58,7 @@ datasets:
     terms_page: https://mit-viv-database.mit.edu/about
     terms_read: '2026-12-22'
     licence: none named
-    terms_quote: same site acknowledgment as mit-viv-dhl03
+    terms_quote_from: mit-viv-dhl03
     access: password-protected download page after a signed electronic acknowledgment
     measured: 152.524 m fibre-glass composite pipe, OD 0.0363 m, towed in the Gulf Stream; eight fibre-optic strain
       fibres of 35 gauges each; processed curvature data (.mat), ADCP current profiles, benchmark cases, bare and
