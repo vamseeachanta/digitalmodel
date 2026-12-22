@@ -572,6 +572,62 @@ def build_summary_table(
 
 
 # ---------------------------------------------------------------------------
+# Chart helpers: plotted axes and missing cases
+# ---------------------------------------------------------------------------
+
+#: Text shown for a case that is not in the results or raised an error. Such a
+#: case is plotted as a gap (None), never as zero (#5744 round 4).
+UNAVAILABLE = "not available"
+
+
+def _axes(axes: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """The sweep axes to plot: those saved with a cache, else this script's."""
+    return axes or demo_inputs()
+
+
+def _find_case(all_results: List[Dict[str, Any]], structure: str, climate: str,
+               life: float, coating: str) -> Optional[Dict[str, Any]]:
+    """The successful result for one case, or None when it is missing or errored."""
+    for r in all_results:
+        if ("error" not in r and r["structure"] == structure
+                and r["climate_region"] == climate
+                and float(r["design_life_years"]) == float(life)
+                and r["coating_profile"] == coating):
+            return r
+    return None
+
+
+def _note_unavailable(fig: go.Figure, missing: List[str]) -> None:
+    """Name the cases a chart could not plot, below the plot area."""
+    if missing:
+        fig.add_annotation(
+            text=f"{UNAVAILABLE.capitalize()} (case missing or errored): " + "; ".join(missing),
+            xref="paper", yref="paper", x=0, y=-0.25, showarrow=False, align="left",
+            font=dict(size=11),
+        )
+
+
+def chart_1_structure(axes: Optional[Dict[str, Any]] = None) -> str:
+    """Structure for the Chart 1 heatmap: the 4-leg jacket when on the axes."""
+    structures = list(_axes(axes)["structures"])
+    return "4-leg jacket" if "4-leg jacket" in structures else structures[0]
+
+
+def _zone_order(structures: List[str], cases: List[Optional[Dict[str, Any]]]) -> List[str]:
+    """Zone names from the script's structure specs, then any others the cases hold."""
+    order: List[str] = []
+    for key in structures:
+        for zone_name, _, _ in STRUCTURES.get(key, {}).get("zones", []):
+            if zone_name not in order:
+                order.append(zone_name)
+    for case in cases:
+        for zone_name in (case or {}).get("anode_distribution", {}):
+            if zone_name not in order:
+                order.append(zone_name)
+    return order
+
+
+# ---------------------------------------------------------------------------
 # Chart 1 (HERO): per-zone current-demand heatmap
 # ---------------------------------------------------------------------------
 
@@ -579,41 +635,34 @@ def build_chart_1_zone_heatmap(
     all_results: List[Dict[str, Any]],
     ref_life: float = REFERENCE_DESIGN_LIFE,
     ref_coating: str = REFERENCE_COATING,
+    axes: Optional[Dict[str, Any]] = None,
 ) -> go.Figure:
     """Heatmap: zones (Y) x climate region (X), cell = final current demand [A].
 
     Uses the reference structure (4-leg jacket) at reference life + coating so
-    the per-zone grid is well-defined.
+    the per-zone grid is well-defined. Climates come from ``axes``; a missing
+    case leaves its cells blank and is named below the chart.
     """
     print("\n[Chart 1] Building per-zone current-demand heatmap...")
-    ref_structure = "4-leg jacket"
-    climates = [c.value for c in CLIMATE_REGIONS]
+    axes = _axes(axes)
+    ref_structure = chart_1_structure(axes)
+    climates = list(axes["climate_regions"])
+    cases = [_find_case(all_results, ref_structure, c, ref_life, ref_coating) for c in climates]
+    zone_order = _zone_order([ref_structure], cases)
+    missing = [f"{ref_structure}, {c}" for c, case in zip(climates, cases) if case is None]
 
-    # Collect zone names in a fixed order from the structure spec.
-    zone_order = [z[0] for z in STRUCTURES[ref_structure]["zones"]]
-
-    z_matrix: List[List[float]] = []
+    z_matrix: List[List[Optional[float]]] = []
     text_matrix: List[List[str]] = []
     for zone_name in zone_order:
-        z_row: List[float] = []
+        z_row: List[Optional[float]] = []
         t_row: List[str] = []
-        for climate in climates:
-            match = [
-                r for r in all_results
-                if "error" not in r
-                and r["structure"] == ref_structure
-                and r["climate_region"] == climate
-                and r["design_life_years"] == ref_life
-                and r["coating_profile"] == ref_coating
-            ]
-            val = 0.0
-            if match:
-                for zd in match[0]["zone_details"]:
-                    if zd["zone_name"] == zone_name:
-                        val = zd["final_current_A"]
-                        break
-            z_row.append(round(val, 3))
-            t_row.append(f"{val:.2f} A")
+        for case in cases:
+            val = None
+            if case is not None:
+                val = next((zd["final_current_A"] for zd in case["zone_details"]
+                            if zd["zone_name"] == zone_name), None)
+            z_row.append(None if val is None else round(val, 3))
+            t_row.append(UNAVAILABLE if val is None else f"{val:.2f} A")
         z_matrix.append(z_row)
         text_matrix.append(t_row)
 
@@ -640,6 +689,7 @@ def build_chart_1_zone_heatmap(
         yaxis_title="Exposure Zone",
         height=450,
     )
+    _note_unavailable(fig, missing)
     print("  Done")
     return fig
 
@@ -652,30 +702,28 @@ def build_chart_2_mass_vs_life(
     all_results: List[Dict[str, Any]],
     ref_life: float = REFERENCE_DESIGN_LIFE,
     ref_coating: str = REFERENCE_COATING,
+    axes: Optional[Dict[str, Any]] = None,
 ) -> go.Figure:
     """X: design life (yr), Y: total anode mass (kg). One line per structure type.
 
-    Reference coating + temperate climate.
+    Reference coating + temperate climate. Structures and lives come from
+    ``axes``; a missing case is a gap in its line and is named below the chart.
     """
     print("\n[Chart 2] Building anode mass vs design life...")
     ref_climate = ClimateRegion.TEMPERATE.value
+    axes = _axes(axes)
+    missing: List[str] = []
 
     fig = go.Figure()
-    for idx, structure_key in enumerate(STRUCTURES):
+    for idx, structure_key in enumerate(axes["structures"]):
         lives = []
         masses = []
-        for life in DESIGN_LIVES:
-            match = [
-                r for r in all_results
-                if "error" not in r
-                and r["structure"] == structure_key
-                and r["climate_region"] == ref_climate
-                and r["design_life_years"] == life
-                and r["coating_profile"] == ref_coating
-            ]
-            if match:
-                lives.append(life)
-                masses.append(match[0]["total_anode_mass_kg"])
+        for life in axes["design_lives_years"]:
+            case = _find_case(all_results, structure_key, ref_climate, life, ref_coating)
+            lives.append(float(life))
+            masses.append(None if case is None else case["total_anode_mass_kg"])
+            if case is None:
+                missing.append(f"{structure_key}, {float(life):g} yr")
         fig.add_trace(go.Scatter(
             x=lives,
             y=masses,
@@ -695,6 +743,7 @@ def build_chart_2_mass_vs_life(
         yaxis_title="Total Anode Mass (kg)",
         height=500,
     )
+    _note_unavailable(fig, missing)
     print("  Done")
     return fig
 
@@ -707,27 +756,26 @@ def build_chart_3_climate_sensitivity(
     all_results: List[Dict[str, Any]],
     ref_life: float = REFERENCE_DESIGN_LIFE,
     ref_coating: str = REFERENCE_COATING,
+    axes: Optional[Dict[str, Any]] = None,
 ) -> go.Figure:
     """X: climate, Y: total mean current demand (A). Grouped bars per structure.
 
-    Reference life + coating.
+    Reference life + coating. Structures and climates come from ``axes``; a
+    missing case has no bar and is named below the chart.
     """
     print("\n[Chart 3] Building climate-region sensitivity...")
-    climates = [c.value for c in CLIMATE_REGIONS]
+    axes = _axes(axes)
+    climates = list(axes["climate_regions"])
+    missing: List[str] = []
 
     fig = go.Figure()
-    for idx, structure_key in enumerate(STRUCTURES):
+    for idx, structure_key in enumerate(axes["structures"]):
         currents = []
         for climate in climates:
-            match = [
-                r for r in all_results
-                if "error" not in r
-                and r["structure"] == structure_key
-                and r["climate_region"] == climate
-                and r["design_life_years"] == ref_life
-                and r["coating_profile"] == ref_coating
-            ]
-            currents.append(match[0]["total_mean_current_A"] if match else 0.0)
+            case = _find_case(all_results, structure_key, climate, ref_life, ref_coating)
+            currents.append(None if case is None else case["total_mean_current_A"])
+            if case is None:
+                missing.append(f"{structure_key}, {climate}")
         fig.add_trace(go.Bar(
             x=[c.capitalize() for c in climates],
             y=currents,
@@ -747,6 +795,7 @@ def build_chart_3_climate_sensitivity(
         barmode="group",
         height=500,
     )
+    _note_unavailable(fig, missing)
     print("  Done")
     return fig
 
@@ -759,28 +808,27 @@ def build_chart_4_coating_impact(
     all_results: List[Dict[str, Any]],
     ref_life: float = REFERENCE_DESIGN_LIFE,
     ref_coating: str = REFERENCE_COATING,
+    axes: Optional[Dict[str, Any]] = None,
 ) -> go.Figure:
     """X: coating profile, Y: total anode mass (kg). Grouped bars per structure.
 
-    Reference life + temperate climate.
+    Reference life + temperate climate. Structures and coatings come from
+    ``axes``; a missing case has no bar and is named below the chart.
     """
     print("\n[Chart 4] Building coating-breakdown impact...")
     ref_climate = ClimateRegion.TEMPERATE.value
-    coatings = list(COATING_PROFILES.keys())
+    axes = _axes(axes)
+    coatings = list(axes["coating_profiles"])
+    missing: List[str] = []
 
     fig = go.Figure()
-    for idx, structure_key in enumerate(STRUCTURES):
+    for idx, structure_key in enumerate(axes["structures"]):
         masses = []
         for coating in coatings:
-            match = [
-                r for r in all_results
-                if "error" not in r
-                and r["structure"] == structure_key
-                and r["climate_region"] == ref_climate
-                and r["design_life_years"] == ref_life
-                and r["coating_profile"] == coating
-            ]
-            masses.append(match[0]["total_anode_mass_kg"] if match else 0.0)
+            case = _find_case(all_results, structure_key, ref_climate, ref_life, coating)
+            masses.append(None if case is None else case["total_anode_mass_kg"])
+            if case is None:
+                missing.append(f"{structure_key}, {coating}")
         fig.add_trace(go.Bar(
             x=[c.replace("-", " ").title() for c in coatings],
             y=masses,
@@ -800,6 +848,7 @@ def build_chart_4_coating_impact(
         barmode="group",
         height=500,
     )
+    _note_unavailable(fig, missing)
     print("  Done")
     return fig
 
@@ -812,37 +861,29 @@ def build_chart_5_anode_distribution(
     all_results: List[Dict[str, Any]],
     ref_life: float = REFERENCE_DESIGN_LIFE,
     ref_coating: str = REFERENCE_COATING,
+    axes: Optional[Dict[str, Any]] = None,
 ) -> go.Figure:
     """X: structure, Y: anode count, stacked by exposure zone.
 
     Reference life + coating, temperate climate. Counts are the backing
-    module's ``anode_distribution`` for each case.
+    module's ``anode_distribution`` for each case, zeros included. Structures
+    come from ``axes``; a missing case, or a zone its distribution does not
+    hold, is plotted as a gap (None), and a missing case is named below the chart.
     """
     print("\n[Chart 5] Building per-zone anode distribution...")
     ref_climate = ClimateRegion.TEMPERATE.value
-    zone_order: List[str] = []
-    for spec in STRUCTURES.values():
-        for zone_name, _, _ in spec["zones"]:
-            if zone_name not in zone_order:
-                zone_order.append(zone_name)
-
-    cases = {}
-    for structure_key in STRUCTURES:
-        match = [
-            r for r in all_results
-            if "error" not in r
-            and r["structure"] == structure_key
-            and r["climate_region"] == ref_climate
-            and r["design_life_years"] == ref_life
-            and r["coating_profile"] == ref_coating
-        ]
-        cases[structure_key] = match[0]["anode_distribution"] if match else {}
+    structures = list(_axes(axes)["structures"])
+    found = [_find_case(all_results, k, ref_climate, ref_life, ref_coating) for k in structures]
+    zone_order = _zone_order(structures, found)
+    cases = {k: (None if case is None else case["anode_distribution"])
+             for k, case in zip(structures, found)}
+    missing = [k for k in structures if cases[k] is None]
 
     fig = go.Figure()
     for idx, zone_name in enumerate(zone_order):
         fig.add_trace(go.Bar(
-            x=list(STRUCTURES),
-            y=[cases[k].get(zone_name, 0) for k in STRUCTURES],
+            x=structures,
+            y=[None if cases[k] is None else cases[k].get(zone_name) for k in structures],
             name=zone_name.replace("_", " ").title(),
             marker_color=CHART_PALETTE[idx % len(CHART_PALETTE)],
             hovertemplate=f"{zone_name}<br>%{{x}}<br>Anodes: %{{y}}<extra></extra>",
@@ -858,6 +899,7 @@ def build_chart_5_anode_distribution(
         barmode="stack",
         height=500,
     )
+    _note_unavailable(fig, missing)
     print("  Done")
     return fig
 
@@ -881,9 +923,12 @@ def build_report(
     """Build the branded HTML report mirroring the GTM demo style.
 
     The summary heading names ``provenance["reference"]`` (the reference life
-    and coating the summary and charts were built at), else the script's.
+    and coating the summary and charts were built at), else the script's. The
+    subtitle counts the axes in ``provenance["inputs"]`` (the axes a cache was
+    saved with, which also drive the charts), else the script's.
     """
     reference = (provenance or {}).get("reference") or demo_reference()
+    axes = (provenance or {}).get("inputs") or demo_inputs()
     ref_life = float(reference["reference_design_life_years"])
     ref_coating = reference["reference_coating"]
     print("\n[Report] Building HTML report...")
@@ -891,7 +936,8 @@ def build_report(
     standard = governing_standard(all_results)
     refs = b401_references(all_results)
     if fig5 is None:
-        fig5 = build_chart_5_anode_distribution(all_results)
+        fig5 = build_chart_5_anode_distribution(
+            all_results, ref_life=ref_life, ref_coating=ref_coating, axes=axes)
     provenance = provenance or {}
     constants = (provenance.get("inputs") or demo_inputs())["anode_constants"]
     anode_mass = float(constants["anode_net_mass_kg"])
@@ -901,8 +947,11 @@ def build_report(
     report = GTMReportBuilder(
         title="Sacrificial-Anode Cathodic Protection — Offshore Structures",
         subtitle=(
-            f"{total_cases} parametric CP-design cases across 3 structure types, "
-            "4 climate regions, 3 design lives, and 4 coating profiles"
+            f"{total_cases} parametric CP-design cases across "
+            f"{len(axes['structures'])} structure types, "
+            f"{len(axes['climate_regions'])} climate regions, "
+            f"{len(axes['design_lives_years'])} design lives, and "
+            f"{len(axes['coating_profiles'])} coating profiles"
         ),
         demo_id=DEMO_ID,
         case_count=total_cases,
@@ -968,7 +1017,7 @@ def build_report(
         fig1,
         title="Chart 1: Per-Zone Final Current Demand",
         subtitle=(
-            "4-leg jacket at the reference coating and design life. Cells show "
+            f"{chart_1_structure(axes)} at the reference coating and design life. Cells show "
             "the DNV-RP-B401 final current demand per exposure zone by climate region."
         ),
     )
@@ -1202,8 +1251,9 @@ def run_pipeline(
 
     print("\n[3/5] Building charts...")
     ref = provenance["reference"]
+    # #5744 round 4: plot the axes the results were saved with, not the script's.
     ref_args = dict(ref_life=float(ref["reference_design_life_years"]),
-                    ref_coating=ref["reference_coating"])
+                    ref_coating=ref["reference_coating"], axes=provenance["inputs"])
     fig1 = build_chart_1_zone_heatmap(all_results, **ref_args)
     fig2 = build_chart_2_mass_vs_life(all_results, **ref_args)
     fig3 = build_chart_3_climate_sensitivity(all_results, **ref_args)

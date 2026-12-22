@@ -363,3 +363,83 @@ def test_cached_build_at_the_script_reference_reports_no_mismatch(tmp_path):
     body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
     assert "Summary: CP Design at 25-yr Life, good-coating" in body
     assert "no difference from this script" in body and "Input mismatch" not in body
+
+
+def _reduced_cache(tmp_path, drop_structure="subsea PLET frame"):
+    """A cache with one structure removed from the axes, results and summary."""
+    data = json.loads((demo.RESULTS_DIR / demo.RESULTS_NAME).read_text(encoding="utf-8"))
+    data["metadata"]["structures"] = [s for s in data["metadata"]["structures"] if s != drop_structure]
+    data["results"] = [r for r in data["results"] if r["structure"] != drop_structure]
+    data["summary"] = [r for r in data["summary"] if r["Structure"] != drop_structure]
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path, data
+
+
+def _capture_figures(monkeypatch):
+    captured = {}
+    original = demo.build_report
+
+    def spy(fig1, fig2, fig3, fig4, *args, **kwargs):
+        captured.update(fig1=fig1, fig2=fig2, fig3=fig3, fig4=fig4, fig5=kwargs.get("fig5"))
+        return original(fig1, fig2, fig3, fig4, *args, **kwargs)
+
+    monkeypatch.setattr(demo, "build_report", spy)
+    return captured
+
+
+def test_cached_build_plots_only_the_cached_axes(tmp_path, monkeypatch):
+    """#5744 round 4: a cache without the PLET is not counted or plotted as three structures."""
+    results_path, data = _reduced_cache(tmp_path)
+    figs = _capture_figures(monkeypatch)
+    report_path = tmp_path / "report.html"
+    demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    assert len(data["results"]) == 96
+    assert "96 parametric CP-design cases across 2 structure types" in body
+    assert "across 3 structure types" not in body
+    kept = ["4-leg jacket", "monopile"]
+    assert [t.name for t in figs["fig2"].data] == kept
+    assert [t.name for t in figs["fig3"].data] == kept
+    assert [t.name for t in figs["fig4"].data] == kept
+    for trace in figs["fig5"].data:
+        assert list(trace.x) == kept, trace.name
+    # Every plotted case exists, so no value is a stand-in and nothing is flagged unavailable.
+    for name in ("fig1", "fig2", "fig3", "fig4", "fig5"):
+        assert not figs[name].layout.annotations, name
+    assert all(v is not None for t in figs["fig3"].data for v in t.y)
+    # Chart 5 keeps the jacket's real splash zero and totals the cached distribution.
+    jacket = next(r for r in data["results"] if r["structure"] == "4-leg jacket"
+                  and r["climate_region"] == "temperate" and r["design_life_years"] == 25.0
+                  and r["coating_profile"] == "good-coating")
+    by_zone = {t.name: t.y[0] for t in figs["fig5"].data}
+    assert jacket["anode_distribution"]["splash"] == 0 and by_zone["Splash"] == 0
+    assert sum(v for v in by_zone.values() if v is not None) == sum(jacket["anode_distribution"].values())
+
+
+def test_missing_case_is_unavailable_not_zero():
+    """A case on the axes but absent from the results is a gap and is named, never a zero."""
+    data = json.loads((demo.RESULTS_DIR / demo.RESULTS_NAME).read_text(encoding="utf-8"))
+    axes = demo.cached_inputs(data["metadata"])[0]
+    drop = ("4-leg jacket", "temperate", 25.0, "good-coating")
+    results = [r for r in data["results"] if (r["structure"], r["climate_region"],
+               r["design_life_years"], r["coating_profile"]) != drop]
+    assert len(results) == len(data["results"]) - 1
+    fig1 = demo.build_chart_1_zone_heatmap(results, axes=axes)
+    temperate = axes["climate_regions"].index("temperate")
+    assert all(row[temperate] is None for row in fig1.data[0].z)
+    assert all(row[temperate] == demo.UNAVAILABLE for row in fig1.data[0].text)
+    fig2 = demo.build_chart_2_mass_vs_life(results, axes=axes)
+    jacket2 = next(t for t in fig2.data if t.name == "4-leg jacket")
+    assert jacket2.y[list(jacket2.x).index(25.0)] is None
+    fig3 = demo.build_chart_3_climate_sensitivity(results, axes=axes)
+    assert next(t for t in fig3.data if t.name == "4-leg jacket").y[temperate] is None
+    fig4 = demo.build_chart_4_coating_impact(results, axes=axes)
+    coating = axes["coating_profiles"].index("good-coating")
+    assert next(t for t in fig4.data if t.name == "4-leg jacket").y[coating] is None
+    fig5 = demo.build_chart_5_anode_distribution(results, axes=axes)
+    for trace in fig5.data:
+        assert trace.y[list(trace.x).index("4-leg jacket")] is None, trace.name
+    for fig in (fig1, fig2, fig3, fig4, fig5):
+        notes = [a.text for a in fig.layout.annotations]
+        assert len(notes) == 1 and "4-leg jacket" in notes[0] and "case missing or errored" in notes[0]
