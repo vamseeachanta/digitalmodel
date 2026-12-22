@@ -29,6 +29,8 @@ plane of motion per call (fit cross-flow and in-line separately).
 
 from __future__ import annotations
 
+import numbers
+from collections import abc
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
@@ -70,33 +72,57 @@ def _layout_rank_tolerance(shapes: np.ndarray, args: np.ndarray) -> float:
     return max(sine_error, s_max * max(m, n) * eps)
 
 
-def _has_missing(obj: object) -> bool:
-    """True if ``obj`` or any nested list/tuple item holds a masked value."""
+def _check_inspectable(name: str, obj: object) -> None:
+    """Refuse masks anywhere in ``obj`` and containers that cannot be walked.
+
+    Accepted: NumPy arrays (a masked array may not have a masked sample),
+    scalars, and any ``collections.abc.Sequence`` (list, tuple, deque,
+    UserList, ...), walked item by item so a masked row inside one is found
+    before ``np.asarray`` drops its mask. Anything else (sets, iterators,
+    generators, other array-likes) is refused: pass a list, tuple or array.
+    """
     if obj is np.ma.masked:
-        return True
+        raise ValueError(f"{name} has masked (missing) values")
     if isinstance(obj, np.ma.MaskedArray):
-        return bool(np.ma.getmaskarray(obj).any())
-    if isinstance(obj, (list, tuple)):
-        return any(_has_missing(v) for v in obj)
-    return False
+        if np.ma.getmaskarray(obj).any():
+            raise ValueError(f"{name} has masked (missing) values")
+        return
+    if isinstance(obj, (np.ndarray, np.generic, numbers.Number, str, bytes)):
+        return  # str/bytes are leaves; the dtype check refuses them
+    if isinstance(obj, abc.Sequence):
+        for v in obj:
+            _check_inspectable(name, v)
+        return
+    raise ValueError(f"{name} must be a list, tuple, sequence or NumPy array, got {type(obj).__name__}")
 
 
 def _real_array(name: str, obj: object, kinds: str = "iuf") -> np.ndarray:
     """``obj`` as an array, refusing anything a conversion would silently lose.
 
-    Checked before conversion: masks anywhere (also inside a list of masked
-    rows). Checked after: the dtype must be one of ``kinds``, so complex values
-    (any type, NumPy scalars included) and object arrays are refused instead of
-    having an imaginary part or a mask dropped.
+    Checked before conversion: masks anywhere (also inside a sequence of masked
+    rows) and containers that cannot be walked. Checked after: the dtype must
+    be one of ``kinds``, so complex values (any type, NumPy scalars included)
+    and object arrays are refused instead of having an imaginary part or a
+    mask dropped.
     """
-    if _has_missing(obj):
-        raise ValueError(f"{name} has masked (missing) values")
+    _check_inspectable(name, obj)
     arr = np.asarray(np.ma.getdata(obj) if isinstance(obj, np.ma.MaskedArray) else obj)
     if arr.dtype.kind not in kinds:
         what = "complex" if arr.dtype.kind == "c" else f"dtype {arr.dtype}"
         need = "integer" if kinds == "iu" else "real"
         raise ValueError(f"{name} must hold {need} numbers, got {what} values")
     return arr
+
+
+def _positive_scalar(name: str, value: object) -> float:
+    """A real, unmasked, finite, positive scalar; complex is refused before ``float``."""
+    arr = _real_array(name, value)
+    if arr.ndim != 0:
+        raise ValueError(f"{name} must be a single number, got shape {arr.shape}")
+    v = float(arr)
+    if not np.isfinite(v) or v <= 0.0:
+        raise ValueError(f"{name} must be positive and finite, got {v!r}")
+    return v
 
 
 def _as_strain(eps: object, n_sensors: int) -> np.ndarray:
@@ -136,8 +162,7 @@ def _as_positions(name: str, x: object, length: float) -> np.ndarray:
 
 
 def _as_modes(modes: Sequence[int]) -> np.ndarray:
-    if _has_missing(modes):
-        raise ValueError("mode numbers have masked (missing) values")
+    _check_inspectable("mode numbers", modes)
     # dtype=object keeps each given scalar as it is: no common-dtype promotion
     # (uint64 with int64 would become float64 and round 2**53 + 3 up).
     items = np.atleast_1d(np.asarray(modes, dtype=object))
@@ -158,13 +183,6 @@ def _as_modes(modes: Sequence[int]) -> np.ndarray:
     return np.array(ints, dtype=np.int64)
 
 
-def _check_length(length: float) -> float:
-    length = float(length)
-    if not np.isfinite(length) or length <= 0.0:
-        raise ValueError(f"length must be positive and finite, got {length!r}")
-    return length
-
-
 def modal_curvature(
     x: Sequence[float],
     length: float,
@@ -183,7 +201,7 @@ def modal_curvature(
     Returns:
         Array of shape ``(len(x), len(modes))``.
     """
-    length = _check_length(length)
+    length = _positive_scalar("length", length)
     xs = _as_positions("x", x, length)
     ns = _as_modes(modes)
     bc = canonical_boundary_condition(boundary)
@@ -253,10 +271,8 @@ def reconstruct_strain(
     Returns:
         :class:`ModalReconstruction`.
     """
-    length = _check_length(length)
-    r = float(strain_radius)
-    if not np.isfinite(r) or r <= 0.0:
-        raise ValueError(f"strain_radius must be positive and finite, got {strain_radius!r}")
+    length = _positive_scalar("length", length)
+    r = _positive_scalar("strain_radius", strain_radius)
     xs = _as_positions("sensor_x", sensor_x, length)
     ns = _as_modes(modes)
     eps = _as_strain(measured_strain, xs.size)
@@ -321,14 +337,15 @@ def held_out_strain_error(
     ``measured_strain`` array is checked against ``sensor_x`` (shape, non-empty
     time axis, no masked samples, real and finite values) and ``held_out`` must
     hold integer indices within range, checked before any cast, before the split.
-    Masks are looked for before conversion, also inside a list of masked rows;
-    complex and object-dtype inputs (strain, positions, indices) are refused.
+    Masks are looked for before conversion, also inside any sequence of masked
+    rows; other containers (sets, iterators) are refused, as are complex and
+    object-dtype inputs (strain, positions, indices, length, radius).
 
     Returns:
         dict with ``rms_error`` [-], ``rms_measured`` [-] (RMS of the held-out
         measurements) and ``relative_rms_error`` [-] (their ratio).
     """
-    length = _check_length(length)
+    length = _positive_scalar("length", length)
     xs = _as_positions("sensor_x", sensor_x, length)
     eps = _as_strain(measured_strain, xs.size)
     idx = _as_indices(held_out, xs.size)

@@ -5,6 +5,8 @@ at sensor positions, noise is added, the strain is reconstructed, and the error
 is checked at positions that were not in the fit.
 """
 
+from collections import UserList, deque
+
 import numpy as np
 import pytest
 
@@ -282,3 +284,52 @@ def test_mode_at_the_cap_is_accurate():
     n = MAX_MODE - 3  # 9997 = 1 mod 4
     assert got[0, 0] == pytest.approx(-((n * np.pi / LENGTH) ** 2), rel=1e-10)
     assert abs(got[0, 1]) < 1e-10 * (MAX_MODE * np.pi / LENGTH) ** 2
+
+
+# Round 6 review, point 1: masked rows inside a deque or UserList must not lose
+# their mask. Any other container the check cannot walk (set, iterator) is
+# refused rather than converted.
+_ROWS = np.ma.array([[1e-4], [1e-4]], mask=[[False], [True]])
+
+
+@pytest.mark.parametrize(
+    "measured",
+    [deque(_ROWS), UserList(_ROWS), iter([1e-4, 1e-4])],
+    ids=["deque-masked-rows", "userlist-masked-rows", "iterator"],
+)
+def test_masked_rows_in_any_sequence_are_refused(measured):
+    with pytest.raises(ValueError, match="measured_strain"):
+        held_out_strain_error([25, 75], measured, [1], LENGTH, RADIUS, [1])
+
+
+@pytest.mark.parametrize("make", [deque, UserList], ids=["deque", "userlist"])
+def test_masked_rows_in_any_sequence_are_refused_by_the_fit(make):
+    with pytest.raises(ValueError, match="measured_strain"):
+        reconstruct_strain([25, 75], make(_ROWS), LENGTH, RADIUS, [1])
+
+
+def test_plain_deque_is_accepted():
+    plain = held_out_strain_error([25, 75], deque([1e-4, 1e-4]), [1], LENGTH, RADIUS, [1])
+    assert plain == held_out_strain_error([25, 75], [1e-4, 1e-4], [1], LENGTH, RADIUS, [1])
+
+
+# Round 6 review, point 2: a complex length or radius (NaN imaginary part) must
+# raise, not be cut to its real part by float().
+_NAN_J = complex(0.0, np.nan)
+
+
+@pytest.mark.parametrize(
+    "length, radius, match",
+    [
+        (np.complex128(LENGTH + _NAN_J), RADIUS, "length"),
+        (LENGTH, np.complex128(RADIUS + _NAN_J), "strain_radius"),
+        (complex(LENGTH, 0.0), RADIUS, "length"),
+        (np.ma.masked_array(LENGTH, mask=True), RADIUS, "length"),
+    ],
+    ids=["complex-length", "complex-radius", "python-complex-length", "masked-length"],
+)
+def test_length_and_radius_must_be_real_scalars(length, radius, match):
+    with pytest.raises(ValueError, match=match):
+        held_out_strain_error([25, 75], [1e-4, 1e-4], [1], length, radius, [1])
+    with pytest.raises(ValueError, match=match):
+        reconstruct_strain([50], [1e-4], length, radius, [1])
