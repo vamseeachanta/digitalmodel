@@ -129,8 +129,19 @@ WIND_BASES = (
 PERIOD_OF = {3600.0: "1 h", 60.0: "1 min", 30.0: "30 s", 3.0: "3 s"}
 
 
+#: How each row's air density is known, for the Figure 3 markers. "code": the code gives it.
+#: "fallback": the code gives none, so 1.225 kg/m3 is used. "borrowed": the hourly row takes DNV's
+#: 1.226 kg/m3, which is the code value for OS-E301 but an assumption for API RP 2SK and ISO 19901-1.
+RHO_CODE, RHO_FALLBACK, RHO_BORROWED = "code", "fallback", "borrowed"
+RHO_BORROWED_ROWS = {"1 h mean: 2SK M2, OS-E301, ISO"}
+
+
 def wind_pressure_rows(speed_m_s=60 * KNOT, period_s=30.0):
-    """Pressure step at 10 m for each code: speed on its period, its density, q."""
+    """Pressure step at 10 m for each code: speed on its period, its density, q.
+
+    ``rho_fallback`` is True only where the code gives no density and 1.225 kg/m3 is used;
+    ``rho_basis`` is one of RHO_CODE, RHO_FALLBACK and RHO_BORROWED.
+    """
     reg = load_register()
     by_code = {r["code"]: r for r in comparison(speed_m_s, period_s)}
     rows = []
@@ -139,8 +150,11 @@ def wind_pressure_rows(speed_m_s=60 * KNOT, period_s=30.0):
         rho = reg[density_key].require() if density_key else COMMON_AIR
         speed = r["U_m_s"]
         period = 60.0 if row.startswith("BS ") else r["period_s"]
+        fallback = density_key is None
+        basis = RHO_FALLBACK if fallback else RHO_BORROWED if label in RHO_BORROWED_ROWS else RHO_CODE
         rows.append(dict(code=label, period=PERIOD_OF.get(period, f"{period:g} s"), U10_m_s=speed, rho=rho,
                          rho_source=density_source or "not established; 1.225 assumed",
+                         rho_fallback=fallback, rho_basis=basis,
                          q10_Pa=pressure(rho, speed), q10_common_Pa=pressure(COMMON_AIR, speed),
                          height=height, clause=clause))
     return rows

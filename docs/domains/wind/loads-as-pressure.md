@@ -138,7 +138,10 @@ every code.
 ![Wind pressure by code](figures/pressure-by-code.svg)
 
 Figure 3. Steps 1 to 4: wind pressure at 10 m by code. The bar colour gives the averaging period, as on
-the mooring wind basis page. Numbers: [Table 4](#table-4).
+the mooring wind basis page. Numbers: [Table 4](#table-4). A * after a value marks the four rows whose code
+gives no air density (PIANC 30 s and 60 s, BS 6349-1, API RP 2SK Method 1); 1.225 kg/m3 is used there.
+A † marks the hourly row: DNV's 1.226 kg/m3 is the OS-E301 value and an assumption for API RP 2SK
+Method 2 and ISO 19901-1. Unmarked rows use the code's own density.
 
 - The averaging period sets the speed. The density then moves the pressure by up to 4.9 %: MEG4's
   1.28 kg/m3 (Appendix A2, p235) against API RP 2A-WSD's 1.2198 kg/m3 (2.3.2.c, p20). MEG4's density

@@ -125,6 +125,10 @@ def pressure_curves(rho_air, rho_water, wind_m_s, current_m_s, knot, equal_m_s=N
 # ------------------------------------------------------------------ 3. speed and pressure by code
 
 
+#: Figure 3 label marker by density basis (pressure_chain.RHO_*): none where the code gives the density.
+BAR_MARKS = {"code": "", "fallback": " *", "borrowed": " \u2020"}
+
+
 def pressure_bars(rows):
     """Steps 1 to 4 for wind: speed at 10 m on each code's period, its density and q."""
     top, row_h = 78, 34
@@ -142,7 +146,7 @@ def pressure_bars(rows):
         out.append(_text(290, y + 19, f'{r["U10_m_s"]:.2f} m/s, {r["period"]}, {r["rho"]:g}', "s"))
         out.append(_rect(x0, y + 5, r["q10_Pa"]*scale, 20, colour,
                          f'{r["code"]}: {r["U10_m_s"]:.3f} m/s on {r["period"]}, rho {r["rho"]:g}, q {r["q10_Pa"]:.1f} Pa'))
-        star = "" if r["rho_source"] == "code" else " *"
+        star = BAR_MARKS[r["rho_basis"]]
         out.append(_text(x0 + r["q10_Pa"]*scale + 8, y + 20, f'{r["q10_Pa"]:.1f}{star}', "b"))
     y = top + row_h*len(rows) + 46
     x = 15
@@ -150,7 +154,10 @@ def pressure_bars(rows):
         out.append(_rect(x, y - 11, 14, 14, PERIOD_COLOURS[period], period))
         out.append(_text(x + 20, y, f"{period} mean"))
         x += 120
-    out.append(_text(x + 10, y, "* density not established for this code; 1.225 kg/m3 used", "s"))
+    if any(r["rho_basis"] == "fallback" for r in rows):
+        out.append(_text(x + 10, y - 8, "* density not established for this code; 1.225 kg/m3 used", "s"))
+    if any(r["rho_basis"] == "borrowed" for r in rows):
+        out.append(_text(x + 10, y + 8, "\u2020 DNV 1.226 kg/m3: the OS-E301 value, assumed for API RP 2SK M2 and ISO 19901-1", "s"))
     return _close(out)
 
 

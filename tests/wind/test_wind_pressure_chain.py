@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from digitalmodel.wind import pressure_chain as pc
+from digitalmodel.wind import pressure_figures as pf
 from digitalmodel.wind import pressure_report as pr
 from digitalmodel.wind.benchmark_report import render
 from digitalmodel.wind.sources import load_register
@@ -245,6 +246,45 @@ def test_density_choices_name_their_source():
     for code, (rho, source) in expected.items():
         assert rows[code]["rho"] == rho and source in rows[code]["rho_source"], code
         assert rows[code]["rho_source"] != "code"
+
+
+#: Figure 3 density basis by row, as the review of #5732 round 2 lists it.
+FIGURE3_BASIS = {"OCIMF MEG4": "code", "UFC 2016 C2 ratio, non hurricane": "code",
+                 "UFC 2016 C2 ratio, hurricane": "code", "DNV-RP-C205, 1 min": "code",
+                 "PIANC WG 153B, 30 s": "fallback", "PIANC WG 153B, 60 s": "fallback",
+                 "BS 6349-1": "fallback", "API RP 2SK Method 1": "fallback",
+                 "1 h mean: 2SK M2, OS-E301, ISO": "borrowed"}
+
+
+def test_density_fallback_flag_is_explicit_by_row():
+    rows = {r["code"]: r for r in pc.wind_pressure_rows()}
+    assert {c: r["rho_basis"] for c, r in rows.items()} == FIGURE3_BASIS
+    for code, r in rows.items():
+        assert r["rho_fallback"] is (FIGURE3_BASIS[code] == "fallback"), code
+        if r["rho_fallback"]:
+            assert r["rho"] == pc.COMMON_AIR, code
+    assert rows["1 h mean: 2SK M2, OS-E301, ISO"]["rho"] == 1.226
+
+
+def test_figure3_markers_and_legend_by_row():
+    import re
+    rows = pc.wind_pressure_rows()
+    svg = pf.pressure_bars(rows)
+    labels = re.findall(r">(\d+\.\d)( \*| \u2020)?</text>", svg)
+    assert len(labels) == len(rows)
+    marks = {"code": "", "fallback": " *", "borrowed": " \u2020"}
+    for r, (value, mark) in zip(rows, labels):
+        assert value == f'{r["q10_Pa"]:.1f}', r["code"]
+        assert mark == marks[r["rho_basis"]], r["code"]
+    # MEG4 keeps its own 1.28 kg/m3 at 609.8 Pa, unmarked; 1.225 would give 583.6 Pa.
+    meg4 = next(r for r in rows if r["code"] == "OCIMF MEG4")
+    assert (meg4["rho"], round(meg4["q10_Pa"], 1), round(meg4["q10_common_Pa"], 1)) == (1.28, 609.8, 583.6)
+    assert "* density not established for this code; 1.225 kg/m3 used" in svg
+    assert "\u2020 DNV 1.226 kg/m3: the OS-E301 value, assumed for API RP 2SK M2 and ISO 19901-1" in svg
+    # Each legend line appears only when a row uses it.
+    code_only = [r for r in rows if r["rho_basis"] == "code"]
+    plain = pf.pressure_bars(code_only)
+    assert "density not established" not in plain and "\u2020" not in plain and " *<" not in plain
 
 
 def test_ufc_gust_ratios_are_the_2016_change_2_reading():
