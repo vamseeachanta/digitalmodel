@@ -11,6 +11,8 @@ from html import escape
 from pathlib import Path
 
 from digitalmodel.wind.mooring_codes import EVIDENCE, cell
+from digitalmodel.wind.mathml import EQ_CSS
+from digitalmodel.wind.mooring_animation import ANIMATION_CSS, ANIMATION_JS
 from digitalmodel.wind.mooring_figures import CHOOSER_CSS, CHOOSER_JS
 
 CSS = """
@@ -92,9 +94,10 @@ def _caption_id(lines: list[str], i: int, kind: str) -> str:
     return f' id="{kind.lower()}-{found[1]}"' if found else ""
 
 
-def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str] | None = None) -> list[str]:
+def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str] | None = None,
+            maths: dict[str, str] | None = None) -> list[str]:
     out, lines, i = [], text.splitlines(), 0
-    widgets = widgets or {}
+    widgets, maths = widgets or {}, maths or {}
     while i < len(lines):
         line = lines[i]
         widget = re.fullmatch(r"<!-- widget:([a-z-]+) -->", line.strip())
@@ -110,7 +113,11 @@ def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str]
             i += 1
             while not lines[i].startswith("```"):
                 i += 1
-            out.append("<pre><code>" + escape("\n".join(lines[start+1:i])) + "</code></pre>")
+            body = "\n".join(lines[start+1:i])
+            if line.strip() == "```math" and body in maths:
+                out.append(maths[body])  # MathML from the same formula as the LaTeX fence
+            else:
+                out.append("<pre><code>" + escape(body) + "</code></pre>")
             i += 1
         elif heading := re.match(r"(#+) (.*)", line):
             level = len(heading[1])
@@ -133,7 +140,7 @@ def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str]
             out.append(_table(lines[start:i], tips, _caption_id(lines, i, "Table")))
         elif marker := re.match(r"(- |\d+\. )", line):
             ordered, items = marker[1] != "- ", []
-            while i < len(lines) and lines[i].strip():
+            while i < len(lines) and lines[i].strip() and not lines[i].startswith("<!--"):
                 item = re.match(r"(- |\d+\. )(.*)", lines[i])
                 if item:
                     items.append(item[2])
@@ -154,16 +161,24 @@ def tip_targets(methods: dict) -> dict[str, str]:
     return {label: r["id"] for r in methods["codes"] for label in [r["code"], *r["rows"]]}
 
 
-def render_html(markdown: str, methods: dict, base: Path, footer: str = "", widgets: dict[str, str] | None = None) -> str:
-    """Render the page. Links stay relative to the Markdown file's folder."""
+def render_html(markdown: str, methods: dict, base: Path, footer: str = "", widgets: dict[str, str] | None = None,
+                maths: dict[str, str] | None = None) -> str:
+    """Render the page. Links stay relative to the Markdown file's folder.
+
+    ``maths`` maps the LaTeX of a ``math`` fence to its MathML; other fences print as code.
+    """
     title = re.search(r"^# (.*)$", markdown, re.M)[1]
     tips = "\n".join(
         f'<div id="tip-{r["id"]}"><strong>{escape(r["code"])}</strong>, {escape(r["edition"])}<dl>'
         + "".join(f"<dt>{escape(methods['fields'][k])}</dt><dd>{escape(cell(r, k))}</dd>"
                   for k in ("mooring", "speed", "steady", "dynamic"))
         + f"</dl><p>How it is known: {escape(EVIDENCE[r['evidence']])}.</p></div>" for r in methods["codes"])
-    body = "\n".join(_blocks(markdown, base, tip_targets(methods), widgets))
+    body = "\n".join(_blocks(markdown, base, tip_targets(methods), widgets, maths))
+    # Styles and script for the animation and formulas only where the page carries them.
+    animated = "wind-animation" in (widgets or {})
+    css = CSS + (ANIMATION_CSS if animated else "") + (EQ_CSS if maths else "")
+    js = JS + (ANIMATION_JS if animated else "")
     return (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title>'
-            f"<style>{CSS}</style></head><body><main>\n{body}\n{footer}\n</main>\n"
-            f'<div hidden>\n{tips}\n</div><div id="tip" role="tooltip" hidden></div><script>{JS}</script></body></html>\n')
+            f"<style>{css}</style></head><body><main>\n{body}\n{footer}\n</main>\n"
+            f'<div hidden>\n{tips}\n</div><div id="tip" role="tooltip" hidden></div><script>{js}</script></body></html>\n')

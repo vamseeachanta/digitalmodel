@@ -90,7 +90,7 @@ def test_report_preserves_scope_and_values():
     from digitalmodel.code_sensitivity.report import render_report
     result = code_sensitivity("viv_screening", CASE, F105)
     html = render_report(result)
-    assert "IL onset 1.0: inherited implementation, clause not established" in html
+    assert "IL onset 1.0: Sec. 9.6.3.2, p. 94 (steady current)" in html
     assert "no recovery above the finite lock-in band" in html
     assert "Shear7" in html
     assert "coverage not established" in html

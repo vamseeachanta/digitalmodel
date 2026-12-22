@@ -37,6 +37,8 @@ _WALL_STEPS: dict[str, tuple[str, str, float, str]] = {
     "t": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
     "t_min": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
     "t_eff": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "t_collapse": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "collapse_divisor": ("system collapse divisor", LOAD_FACTOR, 1.0, ""),
     "p_b_design": ("design resistance", RESULT, 1 / MPA, "MPa"),
     "p_c_design": ("design resistance", RESULT, 1 / MPA, "MPa"),
     "p_d": ("design resistance", RESULT, 1 / MPA, "MPa"),
@@ -50,8 +52,16 @@ CONTAINMENT_CHECK = {
 }
 
 
+def _code_and_edition(code_name: str) -> tuple[str, int | None]:
+    """Split a wall code key such as ``DNV_ST_F101@2005`` into the code and its edition key."""
+    name, _, edition = code_name.partition("@")
+    return name, (int(edition) if edition else None)
+
+
 def _wall_analysis(code_name: str, inputs: Mapping[str, Any], internal: bool):
     from digitalmodel.structural.analysis import wall_thickness as wt
+
+    code_name, edition = _code_and_edition(code_name)
 
     geometry = wt.PipeGeometry(inputs["outside_diameter_m"], inputs["wall_thickness_m"],
                                inputs["corrosion_allowance_m"], inputs["fabrication_tolerance"])
@@ -61,7 +71,7 @@ def _wall_analysis(code_name: str, inputs: Mapping[str, Any], internal: bool):
     loads = wt.DesignLoads(internal_pressure=inputs["internal_pressure_mpa"] * MPA if internal else 0.0,
                            external_pressure=inputs["external_pressure_mpa"] * MPA)
     analyser = wt.WallThicknessAnalyzer(geometry, material, loads, wt.DesignFactors(wt.SafetyClass(inputs["safety_class"])),
-                                        wt.DesignCode[code_name], None, zone=inputs["zone"])
+                                        wt.DesignCode[code_name], edition, zone=inputs["zone"])
     return analyser.perform_analysis()
 
 
@@ -83,7 +93,7 @@ def _unevaluated(result) -> tuple[str, ...]:
 def wall_containment(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
     def run(inputs: Mapping[str, Any]) -> CodeRun:
         result = _wall_analysis(code_name, inputs, internal=True)
-        check = CONTAINMENT_CHECK.get(code_name, "burst")
+        check = CONTAINMENT_CHECK.get(_code_and_edition(code_name)[0], "burst")
         utilisation = result.checks[check]
         return CodeRun(utilisation, within_limit(utilisation, 1.0), _wall_steps(result.details[check]),
                        f"{result.code_reference}, {check} check", _unevaluated(result))
@@ -113,7 +123,7 @@ def wall_propagation(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
     def run(inputs: Mapping[str, Any]) -> CodeRun:
         full = {**inputs, "internal_pressure_mpa": 0.0, "zone": "pipeline"}
         result = _wall_analysis(code_name, full, internal=False)
-        check = PROPAGATION_CHECK[code_name]
+        check = PROPAGATION_CHECK[_code_and_edition(code_name)[0]]
         details = result.details[check]
         # DNV-ST-F101 and ISO 13623 report the corroded wall; API RP 1111 and ASME B31.4 and B31.8 use the nominal wall.
         wall = details.get("t2", details.get("t", inputs["wall_thickness_m"]))
@@ -145,7 +155,7 @@ def _overall_factor(details: Mapping[str, Any]) -> float | None:
 def wall_required(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
     """Nominal wall at which the containment check of the code reaches a utilisation of 1, by bisection."""
     def run(inputs: Mapping[str, Any]) -> CodeRun:
-        check = CONTAINMENT_CHECK.get(code_name, "burst")
+        check = CONTAINMENT_CHECK.get(_code_and_edition(code_name)[0], "burst")
 
         def evaluate(wall_m: float):
             result = _wall_analysis(code_name, {**inputs, "wall_thickness_m": wall_m}, internal=True)
