@@ -1,0 +1,1 @@
+- structural.fatigue_apps (#3322): module report in `docs/reports/modules/fatigue_apps/` with its builder and rebuild test. `TensionStressConverter` refuses a missing, column-less, single-row or non-finite lookup table; it invented a Stress = Tension / 4 table and wrote it to disk.

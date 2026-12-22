@@ -447,6 +447,15 @@ docs/reports/*
 !/docs/reports/modules/fatigue/manifest.json
 !/docs/reports/modules/fatigue/README.md
 
+# Retain the deterministic fatigue_apps module report deliverables (#3322).
+!/docs/reports/modules/fatigue_apps/
+/docs/reports/modules/fatigue_apps/*
+!/docs/reports/modules/fatigue_apps/index.html
+!/docs/reports/modules/fatigue_apps/changes.json
+!/docs/reports/modules/fatigue_apps/results.json
+!/docs/reports/modules/fatigue_apps/manifest.json
+!/docs/reports/modules/fatigue_apps/README.md
+
 # Retain the deterministic HIPPS module report deliverables (#3340).
 !/docs/reports/modules/hipps/
 /docs/reports/modules/hipps/*
@@ -814,6 +823,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/build_fatigue_apps_module_report.py
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py
 !/docs/reports/

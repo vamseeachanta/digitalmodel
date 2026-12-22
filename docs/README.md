@@ -84,6 +84,7 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 | [Subsea trees and connectors](reports/modules/subsea_trees_connectors/index.html) | Compare a synthetic tree flow and connector bending stress with explicit limits, hand calculations and outstanding qualification checks |
 | [Vertical riser module report](reports/modules/vertical_riser/index.html) | `subsea/vertical_riser` joint-property methods: synthetic riser, buoyancy and auxiliary-line joints worked by hand, auxiliary-line bore area fix (F1), unknown Weight Method refused (F2), open findings F3 to F8 and `NOT_EVALUATED` stack-up and solver-builder limits |
 | [Structural fatigue module analysis](reports/modules/fatigue/index.html) | Public `structural/fatigue` S-N, rainflow, damage and spectral API inventory, a synthetic S-N, ASTM E1049 rainflow, Miner and narrow-band worked example against hand calculations, open finding F1 (single-slope cycle cap) and `NOT_EVALUATED` standard-curve limits |
+| [Fatigue applications module analysis](reports/modules/fatigue_apps/index.html) | Public `structural/fatigue_apps` load-scaling, tension-stress, rainflow and damage API inventory, a synthetic reference-to-damage chain against hand calculations, fix F1 (no invented tension-stress table), open findings F2 and F3 and `NOT_EVALUATED` validation limits |
 
 [Combined environmental loads](domains/environmental-loads/combined-loads.md) composes the `wave_loads`, `current_loads` and `wind` engines; tests live in `tests/wave_loads/test_combined.py`.
 
