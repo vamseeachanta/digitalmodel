@@ -61,6 +61,8 @@ CASES = {
                              water_depth_m=13.2, contact_x_from_bow_m=43.75, fender_rated_energy_knm=700.0),
                         "PIANC WG33 (2002)"),
     "lift_point_tension": (dict(gross_mass_t=40.0, net_area_mm2=4000.0, yield_strength_mpa=355.0), N001),
+    "towline_mbl": (dict(bollard_pull_t=60.0, selected_mbl_t=140.0), "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)"),
+    "splash_corrosion_allowance": (dict(design_life_yr=25.0, provided_allowance_mm=10.0), "NORSOK M-001 Rev. 4 (2004)"),
     "bracelet_anode_mass": (dict(outer_diameter_m=0.3239, wall_thickness_m=0.0159, length_m=10_000.0,
                                  field_joint_area_fraction=0.04, fluid_temperature_c=60.0, design_life_years=25.0,
                                  bracelet_net_mass_kg=100.0, bracelet_length_m=0.5, bracelet_thickness_m=0.05,
