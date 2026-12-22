@@ -53,6 +53,15 @@ GAMMA_SC_BUCKLING: dict[str, float] = {
 #: times the local incidental pressure.
 ALPHA_SPT_LOW: float = 1.03
 
+#: System pressure test factor alpha_spt by safety class (DNV-OS-F101, October
+#: 2013, Sec. 5 B200 and Table 5-9): 1.03 for low, 1.05 for medium (normal)
+#: and high (#5791).
+ALPHA_SPT: dict[str, float] = {
+    "low": ALPHA_SPT_LOW,
+    "normal": 1.05,
+    "high": 1.05,
+}
+
 #: Material resistance factor (DNV-ST-F101 Section 5.3)
 GAMMA_M: float = 1.15
 
@@ -418,25 +427,39 @@ def dnv_pressure_containment_check(
 # DNV-ST-F101: system pressure test
 # ---------------------------------------------------------------------------
 
-def dnv_system_pressure_test(p_d: float, factor: float = 1.25) -> float:
-    """Minimum system pressure test requirement per DNV-ST-F101 Eq. (5.16).
+def dnv_system_pressure_test(
+    p_d: float,
+    factor: float | None = None,
+    safety_class: str = "normal",
+) -> float:
+    """Minimum local system test pressure, DNV-OS-F101 (October 2013) Sec. 5 B200.
 
-    p_test >= factor * p_d   (minimum factor = 1.25 for offshore pipelines)
+    p_lt = alpha_spt * p_li, with alpha_spt from Table 5-9 (1.03 for safety
+    class low, 1.05 for medium and high) and p_li = gamma_inc * p_d
+    (Table 3-1, gamma_inc = 1.10) at the reference point (#5791). Medium
+    (normal) class gives 1.05 x 1.10 = 1.155 p_d. Static head between the
+    reference point and the local point is not included; add it to p_d for
+    a local point below the reference.
 
     Args:
-        p_d:     Design pressure [MPa]. Must be > 0.
-        factor:  Test-to-design pressure ratio. Default 1.25.
+        p_d:          Design pressure [MPa]. Must be > 0.
+        factor:       Optional explicit test-to-design pressure ratio. When
+                      given, p_test = factor * p_d and safety_class is not used.
+        safety_class: "low", "normal" or "high". Default "normal".
 
     Returns:
         Minimum required test pressure p_test [MPa].
 
     Raises:
-        ValueError: If p_d is not positive.
+        ValueError: If p_d is not positive or safety_class is invalid.
     """
-    _v.positive("factor", factor)
     if p_d <= 0.0:
         raise ValueError(f"p_d must be > 0, got {p_d}")
-    return factor * p_d
+    if factor is not None:
+        _v.positive("factor", factor)
+        return factor * p_d
+    _validate_safety_class(safety_class)
+    return ALPHA_SPT[safety_class] * GAMMA_INC * p_d
 
 
 # ---------------------------------------------------------------------------
@@ -1070,7 +1093,7 @@ def __getattr__(name: str):
 
 __all__ = [
     # Constants
-    "GAMMA_SC", "GAMMA_SC_BUCKLING", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
+    "GAMMA_SC", "GAMMA_SC_BUCKLING", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW", "ALPHA_SPT",
     "DF_COLLAPSE", "FP_ARRESTOR", "DF_BURST",
     # Data classes
     "PipeGeometry", "PipeMaterial",
