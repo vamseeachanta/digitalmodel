@@ -107,3 +107,39 @@ def test_empty_table_and_amplitude_count_are_refused(inp):
         span_modes([])
     with pytest.raises(ValueError, match="one response amplitude"):
         modal_fatigue(inp, [SpanMode(0.5, "CF", 50.0)], [0.1, 0.2])
+
+
+# -- #1732: SCF and gamma_s on the stress range --------------------------------------------
+
+
+def test_scf_and_gamma_s_scale_the_stress_range(inp):
+    """S_eff = S x SCF x gamma_s; defaults 1.0 leave assess() unchanged."""
+    from dataclasses import replace
+
+    base = FreespanVIVFatigue(inp).assess()
+    scaled = FreespanVIVFatigue(
+        replace(inp, stress_concentration_factor=1.2, gamma_s=1.3)).assess()
+    assert base.cf_stress_mpa > 0.0
+    assert scaled.cf_stress_mpa == pytest.approx(base.cf_stress_mpa * 1.56, rel=1e-12)
+    assert scaled.il_stress_mpa == pytest.approx(base.il_stress_mpa * 1.56, rel=1e-12)
+    assert scaled.damage_per_year > base.damage_per_year
+
+
+def test_scf_and_gamma_s_reach_the_modal_sum(inp):
+    """Hand case: 20 MPa x 1.2 x 1.3 = 31.2 MPa, still on the m = 5 segment (< 65.8 MPa)."""
+    from dataclasses import replace
+
+    mode = SpanMode(0.5, "CF", 50.0)
+    result = modal_fatigue(replace(inp, stress_concentration_factor=1.2, gamma_s=1.3),
+                           [mode], [0.2], gamma_s=1.2 * 1.3)
+    assert result.modes[0].stress_range_mpa == pytest.approx(31.2, rel=1e-12)
+    assert result.modes[0].allowable_cycles == pytest.approx(10**15.091 / 31.2**5, rel=1e-9)
+
+
+@pytest.mark.parametrize("name", ["stress_concentration_factor", "gamma_s"])
+@pytest.mark.parametrize("value", [0.0, -1.0, math.nan, math.inf])
+def test_scf_and_gamma_s_must_be_finite_and_positive(inp, name, value):
+    from dataclasses import replace
+
+    with pytest.raises(ValueError, match=name):
+        FreespanVIVFatigue(replace(inp, **{name: value})).assess()

@@ -81,6 +81,13 @@ class PipeSpanInput:
     --------------------------------------------------
     gamma_IL      in-line screening factor on fn (default 1.4)
     gamma_CF      cross-flow screening factor on fn (default 1.4)
+
+    Stress range (F105, February 2006, Sec. 4; #1732)
+    -------------------------------------------------
+    stress_concentration_factor  SCF on the VIV stress range at the detail (default 1.0)
+    gamma_s       stress-range safety factor (default 1.0 = not applied; F105 Table 2-3
+                  sets it by safety class, so supply it for a design check)
+    Both multiply the stress range before the S-N lookup: S_eff = S x SCF x gamma_s.
     """
     # --- geometry ---
     od_m: float
@@ -135,6 +142,12 @@ class PipeSpanInput:
     # Screening factors of the allowable span length (#5167), appended likewise.
     gamma_IL: float = 1.4
     gamma_CF: float = 1.4
+
+    # Stress-range multipliers (#1732), appended likewise. Both default to 1.0 so existing
+    # results are unchanged; F105 (2006) Sec. 4 gives S = 2 A (A/D) ... gamma_s, and its
+    # Table 2-3 sets gamma_s by safety class, so the caller supplies it.
+    stress_concentration_factor: float = 1.0
+    gamma_s: float = 1.0
 
 
 @dataclass
