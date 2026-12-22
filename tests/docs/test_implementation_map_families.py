@@ -127,8 +127,8 @@ def test_supplement_has_current_evidence_and_bounded_claims(document, family_id)
 
 
 def test_scour_lookup_worked_example(document):
-    """Hand count from scour.py and cfg_workflows.py: five calculations
-    plus one configuration delegate gives six callable members. Result
+    """Hand count from scour.py and cfg_workflows.py: six calculations
+    plus one configuration delegate gives seven callable members. Result
     records are data models and do not add independent calculations.
     """
     family = next(f for f in document["families"] if f["id"] == "scour")
@@ -139,6 +139,7 @@ def test_scour_lookup_worked_example(document):
     assert calculations == {
         "critical_sediment_motion", "pipeline_scour_depth",
         "monopile_scour_depth", "monopile_scour_depth_hec18", "rock_armour_thickness",
+        "post_scour_vertical_stress_kpa",
     }
     assert delegates == {"ScourWorkflow.router"}
 
