@@ -1,0 +1,1 @@
+- benchmarks/structural (new): scored benchmark of 96 cases for tubular members, plate and panel buckling, tubular joints and padeyes, run by `benchmarks/structural/run.py` and `tests/benchmarks/test_bench_structural.py`; 93 pass, 3 are known gaps in shear buckling (#5788).
