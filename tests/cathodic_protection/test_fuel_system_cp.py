@@ -214,13 +214,17 @@ class TestDesignGroundBed:
         assert gb.ground_bed_resistance_ohm > 0
         assert gb.anode_count >= 1
 
-    def test_multiple_anodes_match_sunde_published_case(self):
+    def test_multiple_anodes_match_sunde_equation_benchmark_inputs(self):
         """#5790: Sunde, N = 3 rods in line, rho 30, L 1.5, d 0.075, S 4.5 m.
 
         rho/(2 pi N L) = 1.06103; ln(8L/d) - 1 = 4.07517;
-        (2L/S) ln(0.656 N) = 0.66667 x 0.67702 -> R = 4.803 ohm
-        (Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 9).
-        The old 0.8 utilisation divisor gave 5.405 ohm.
+        (2L/S) ln(0.656 N) = 0.66667 x 0.67702 -> R = 4.803 ohm.
+        Equation: Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 7,
+        p. 134, Eq. (2); SI natural-log form per SRNL-STI-2026-00371 Rev. 0,
+        p. 10, Eq. R2. The 5 A input comes from the fatigue-cp benchmark
+        case and the other inputs are the function defaults; this is not
+        a published worked example. The old 0.8 utilisation divisor gave
+        5.405 ohm.
         """
         gb = design_ground_bed(5.0, soil_resistivity_ohm_m=30.0)
         assert gb.anode_count == 3

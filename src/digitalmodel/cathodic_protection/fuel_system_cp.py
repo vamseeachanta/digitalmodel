@@ -132,10 +132,16 @@ def design_ground_bed(
     limit). The anodes stand vertically in a line at spacing
     S = max(3 m, 3 L). One anode uses the Dwight single-rod equation (via
     api_rp_1632). Two or more use Sunde's equation for N vertical rods in a
-    line, which accounts for mutual interference through the spacing
-    (Peabody, *Control of Pipeline Corrosion*, 2nd ed., NACE 2001, Ch. 9)::
+    line, which accounts for mutual interference through the spacing::
 
         R = rho / (2 pi N L) * [ln(8 L / d) - 1 + (2 L / S) ln(0.656 N)]
+
+    Source: Peabody, *Control of Pipeline Corrosion*, 2nd ed., NACE 2001,
+    Ch. 7 (Ground Bed Design), p. 134, Eq. (2), where it is written in feet,
+    ohm-cm and common logs. The SI natural-log form above, and the use of the
+    single-rod equation for one anode, follow SRNL-STI-2026-00371 Rev. 0,
+    p. 10, Eq. R2. At N = 1 the multi-rod form would fall below the single
+    rod, since ln(0.656) < 0.
 
     Issue #5790: this replaces an unsourced 0.8 utilisation divisor on the
     parallel Dwight resistance.
