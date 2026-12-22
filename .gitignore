@@ -469,6 +469,15 @@ docs/reports/*
 !/docs/reports/modules/flexible_pipes/cpython-3.12/changes.json
 !/docs/reports/modules/flexible_pipes/cpython-3.12/source_register.json
 
+# Planing hull hydrostatic module report and its rebuild inputs, excluding scratch (#3329).
+!/docs/reports/modules/planing_hull/
+/docs/reports/modules/planing_hull/*
+!/docs/reports/modules/planing_hull/README.md
+!/docs/reports/modules/planing_hull/build_report.py
+!/docs/reports/modules/planing_hull/changes.json
+!/docs/reports/modules/planing_hull/index.html
+!/docs/reports/modules/planing_hull/source_register.json
+
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
