@@ -34,6 +34,16 @@ def test_default_pointer_names_an_atlas_built_from_the_current_basis():
     )
 
 
+def test_exact_ocimf_lookup_preserves_the_published_atlas():
+    """The #5614 lookup optimisation retains the #4363 grid and validation."""
+    source = ATLAS_DIR / "16554ca09c6b"
+    updated = ATLAS_DIR / "71a821aef7de"
+    manifest = yaml.safe_load((updated / "manifest.yaml").read_text())
+    assert manifest["provenance"]["grid_and_validation_from"] == source.name
+    assert (updated / "grid.parquet").read_bytes() == (source / "grid.parquet").read_bytes()
+    assert (updated / "validation.json").read_text() == (source / "validation.json").read_text()
+
+
 def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
     cfg = yaml.safe_load(QUERY_INPUT.read_text())
     assert cfg["parametric_query"]["point"] == {

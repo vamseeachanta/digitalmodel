@@ -23,10 +23,20 @@ values, acceptance limits or report snapshots changed in this repair.
 
 Table 1. Failures grouped by prior repair, recurring source changes and new fixes.
 
+## Reproduction checks
+
 The nightly log did not include the differing riser bytes. Local runs with the
 Nehalem and Sandybridge kernels differed from the reference by 0.00000001 in
 one or two relative differences. All stored periods, verdicts and Markdown
 matched. The Haswell run reproduced both files byte for byte. CPUs without
 AVX2 and FMA keep their native kernel and can still show the rounding difference.
+
+All 738 OCIMF comparisons matched exactly, including off-grid points. The
+FPSO mooring atlas includes the lookup source in its fingerprint. Local
+builds before and after the change produced identical grids and validation
+files. Both builds differed from the published tensions by at most
+3.88 × 10⁻¹² relative, below the atlas status check's 10⁻⁹ limit.
+Atlas `71a821aef7de` retains the published grid and validation values from
+`16554ca09c6b` and records the updated source fingerprint.
 
 [pr]: https://github.com/vamseeachanta/digitalmodel/pulls?q=is%3Apr+head%3Adesk%2Fnightly-feed-2
