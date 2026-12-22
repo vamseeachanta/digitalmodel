@@ -18,9 +18,11 @@
 #
 # Existing data: each mesh is built in a staging folder $RUN_ROOT/.<mesh>.building and
 # replaces $RUN_ROOT/<mesh> only after `postprocess.py --check` finds the staged run
-# complete: profiles at every measured height at the last sampled time (after 0), wall
-# heat flow and y+ rows at that same time, and the solver log ending there. A zero exit
-# from postProcess is not enough, since it can warn on a read error and still return 0.
+# complete: a checkMesh cell count matching the mesh; at the last sampled time (after 0),
+# a finite profile of nx + 1 points from wall to wall at every measured height; wall heat
+# flow and y+ rows at that same time; the solver log ending there; and a full reduction of
+# the staged case (so the earlier write used for drift is read too). A zero exit from
+# postProcess is not enough, since it can warn on a read error and still return 0.
 # So a failed, timed-out or incompletely sampled run keeps the previous result. Folders
 # this script made carry the file .cav02-run; the script refuses to replace a folder without it.
 set -euo pipefail
@@ -67,6 +69,8 @@ command -v buoyantSimpleFoam >/dev/null || { echo "buoyantSimpleFoam not found" 
 mkdir -p "$RUN_ROOT" "$RESULTS"
 TIMES="$RESULTS/run_times.csv"
 [ -f "$TIMES" ] || echo "mesh,cells,ranks,iterations,mesh_s,solver_s,total_s,host_cpu,date" > "$TIMES"
+expt=()
+[ -n "${CAV02_EXPT_DIR:-}" ] && expt=(--expt-dir "$CAV02_EXPT_DIR")
 cpu="$(lscpu | awk -F: '/Model name/{gsub(/^ +/,"",$2); print $2; exit}' | tr ',' ' ')"
 
 for m in "${meshes[@]}"; do
@@ -106,7 +110,7 @@ for m in "${meshes[@]}"; do
     (cd "$build" && reconstructPar > log.reconstructPar 2>&1 \
         && postProcess -func sample > log.sample 2>&1)
     t3=$(date +%s.%N)
-    "$PY" "$HERE/postprocess.py" --check "$build" \
+    "$PY" "$HERE/postprocess.py" --check "$build" "${expt[@]}" \
         || { echo "staged run incomplete: previous result kept in $dir, this attempt in $build" >&2; exit 1; }
 
     # Success: swap the new run in, then drop the old one (both carry the marker).
@@ -121,6 +125,4 @@ for m in "${meshes[@]}"; do
     tail -1 "$TIMES"
 done
 
-expt=()
-[ -n "${CAV02_EXPT_DIR:-}" ] && expt=(--expt-dir "$CAV02_EXPT_DIR")
 "$PY" "$HERE/postprocess.py" --run-root "$RUN_ROOT" --out "$RESULTS" "${expt[@]}"

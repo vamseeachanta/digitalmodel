@@ -1,7 +1,7 @@
 """Reduce the cav-02 tall-cavity runs and compare them with Betts and Bokhari (2000).
 
 usage: python postprocess.py --run-root DIR [--expt-dir DIR] [--out DIR]
-       python postprocess.py --check CASE      (is one finished case complete? exit 1 if not)
+       python postprocess.py --check CASE [--expt-dir DIR]   (does one finished case reduce? exit 1 if not)
 
 Reads, for each mesh folder under the run root:
   postProcessing/sample/<time>/y0.<i>_T_U.xy   (x, T, Ux, Uy, Uz on z = 0)
@@ -11,7 +11,8 @@ Reads, for each mesh folder under the run root:
 and the measured profiles mt_z0_<i>0_lo.dat (T, degC) and mv_z0_<i>0_lo.dat
 (V, m/s), x in mm, shipped with the OpenFOAM buoyantCavity tutorial (ERCOFTAC
 case 79). Writes results/comparison.csv, results/mesh_summary.csv,
-results/profiles_cfd.csv, results/results.md and profiles.png (if matplotlib).
+results/profiles_cfd.csv, results/results.md and profiles.png (if matplotlib; next to
+this script with the default --out, inside --out otherwise).
 
 numpy and digitalmodel.verification (three-grid GCI with unequal ratios) are needed
 for the numbers.
@@ -178,6 +179,44 @@ def nusselt(q_w: float) -> float:
     return abs(q_w) / (HEIGHT_M * DEPTH_M) * WIDTH_M / (K_AIR * DT_K)
 
 
+def mesh_cells(case: Path) -> tuple[int, int, int]:
+    """Cells across, up and deep, from the case's system/blockMeshDict."""
+    f = case / "system/blockMeshDict"
+    m = re.search(r"\((\d+) (\d+) (\d+)\) simpleGrading", f.read_text()) if f.is_file() else None
+    if not m:
+        raise IncompleteCase(f"{f}: no '(nx ny nz) simpleGrading' block")
+    return tuple(int(g) for g in m.groups())
+
+
+def cell_count(case: Path) -> int:
+    """Cell count from log.checkMesh; it must equal nx ny nz of the blockMeshDict."""
+    f = case / "log.checkMesh"
+    m = re.search(r"cells:\s+(\d+)", f.read_text(errors="replace")) if f.is_file() else None
+    if not m:
+        raise IncompleteCase(f"{f}: no cell count")
+    nx, ny, nz = mesh_cells(case)
+    if int(m.group(1)) != nx * ny * nz:
+        raise IncompleteCase(f"{f}: {m.group(1)} cells, blockMeshDict gives {nx * ny * nz}")
+    return int(m.group(1))
+
+
+def read_profile(path: Path, nx: int) -> np.ndarray:
+    """read_sample, checked: nx + 1 finite points from the cold wall (x = 0) to the hot wall (x = W)."""
+    if not path.is_file():
+        raise IncompleteCase(f"{path}: missing")
+    try:
+        s = read_sample(path)
+    except ValueError as exc:
+        raise IncompleteCase(str(exc)) from exc
+    if s.shape[0] != nx + 1:
+        raise IncompleteCase(f"{path}: {s.shape[0]} points, expected {nx + 1} across {nx} cells")
+    if not np.all(np.isfinite(s)):
+        raise IncompleteCase(f"{path}: non-finite values")
+    if abs(s[0, 0]) > 1e-6 or abs(s[-1, 0] - WIDTH_M) > 1e-6:
+        raise IncompleteCase(f"{path}: x runs {s[0, 0]:g} to {s[-1, 0]:g} m, not 0 to {WIDTH_M:g} m")
+    return s
+
+
 def times(sample_root: Path) -> list[str]:
     return sorted((p.name for p in sample_root.iterdir() if p.is_dir()), key=float)
 
@@ -185,10 +224,13 @@ def times(sample_root: Path) -> list[str]:
 def check_case(case: Path, solver_log: bool = False) -> str:
     """Raise IncompleteCase unless `case` holds one complete final iteration; return its time.
 
-    Complete: a sampled time after 0; at it, a profile with 5 columns and at least two
-    points at every measured height; wall heat flow and y+ rows for both walls at that
-    same time; with `solver_log`, the solver log ending at that time too. run_all.sh runs
-    this on the staging folder before it replaces a previous result.
+    Complete: a cell count in log.checkMesh equal to the blockMeshDict's nx ny nz; a
+    sampled time after 0; at it, a finite profile of nx + 1 points from wall to wall
+    (36, 50, 71 on the three meshes) at every measured height; wall heat flow and y+ rows
+    for both walls at that same time; with `solver_log`, the solver log ending at that
+    time too. `--check` then runs the whole reduction (reduce_mesh), so every file the
+    reduction reads, including the earlier write used for drift, is read before
+    run_all.sh replaces a previous result.
     """
     sample_root = case / "postProcessing/sample"
     if not sample_root.is_dir() or not times(sample_root):
@@ -196,16 +238,10 @@ def check_case(case: Path, solver_log: bool = False) -> str:
     last = times(sample_root)[-1]
     if float(last) <= 0:
         raise IncompleteCase(f"{case}: only the initial field (time {last}) was sampled")
+    cell_count(case)
+    nx = mesh_cells(case)[0]
     for i in HEIGHTS:
-        f = sample_root / last / f"y0.{i}_T_U.xy"
-        if not f.is_file():
-            raise IncompleteCase(f"{f}: missing")
-        try:
-            n = read_sample(f).shape[0]
-        except ValueError as exc:
-            raise IncompleteCase(str(exc)) from exc
-        if n < 2:
-            raise IncompleteCase(f"{f}: {n} point(s)")
+        read_profile(sample_root / last / f"y0.{i}_T_U.xy", nx)
     for rel, reader in (("wallHeatFlux/0/wallHeatFlux.dat", read_wall_heat_flux), ("yPlus/0/yPlus.dat", read_yplus)):
         f = case / "postProcessing" / rel
         if not f.is_file():
@@ -228,15 +264,16 @@ def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list
     tlist = times(sample_root)
     # Profile drift needs an earlier written solution; time 0 is the initial field.
     prev = tlist[-2] if len(tlist) > 1 and float(tlist[-2]) > 0 else None
+    nx = mesh_cells(case)[0]
     rows, profiles = [], []
     drift_t = drift_v = 0.0 if prev is not None else None
     for i in HEIGHTS:
-        s = read_sample(sample_root / last / f"y0.{i}_T_U.xy")
+        s = read_profile(sample_root / last / f"y0.{i}_T_U.xy", nx)
         t_exp, v_exp = (read_expt(p) for p in expt_files(expt_dir, i))
         rows.append({"height": i / 10, **compare_height(s, t_exp, v_exp)})
         profiles += [[case.name, i / 10, *r[[0, 1, 3]]] for r in s]
         if prev is not None:
-            p = read_sample(sample_root / prev / f"y0.{i}_T_U.xy")
+            p = read_profile(sample_root / prev / f"y0.{i}_T_U.xy", nx)
             drift_t = max(drift_t, float(np.max(np.abs(s[:, 1] - p[:, 1]))))
             drift_v = max(drift_v, float(np.max(np.abs(s[:, 3] - p[:, 3]))))
     q_log = case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat"
@@ -244,7 +281,7 @@ def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list
     q_drift = heat_flow_drift(q_log, end=float(last))
     yp = read_yplus(case / "postProcessing/yPlus/0/yPlus.dat", float(last))
     nu_hot, nu_cold = nusselt(q["hot"]), nusselt(q["cold"])
-    cells = int(re.search(r"cells:\s+(\d+)", (case / "log.checkMesh").read_text()).group(1))
+    cells = cell_count(case)
     summary = {
         "mesh": case.name, "cells": cells, "iterations": int(float(last)),
         "drift_window": f"{prev}-{last}" if prev else "",
@@ -402,9 +439,11 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     if a.check:
         try:
-            print(f"{a.check}: complete at time {check_case(a.check, solver_log=True)}")
-        except IncompleteCase as exc:
+            last = check_case(a.check, solver_log=True)
+            reduce_mesh(a.check, a.expt_dir)       # every file the reduction reads must reduce
+        except (IncompleteCase, ValueError, IndexError, OSError) as exc:
             raise SystemExit(f"incomplete: {exc}")
+        print(f"{a.check}: complete at time {last}, reduces")
         return
     if a.run_root is None:
         ap.error("--run-root is needed")
@@ -440,7 +479,10 @@ def main(argv: list[str] | None = None) -> None:
     md = summary_markdown(summaries, by_mesh, gci)
     (a.out / "results.md").write_text(md, encoding="utf-8")
     print(md)
-    plot(profiles, a.expt_dir, a.out.parent / "profiles.png")   # default out: next to this script
+    # Default --out (results/ here): the committed figure next to this script. Any other
+    # --out keeps the figure inside it, so a trial never overwrites the published one.
+    fig = HERE / "profiles.png" if a.out.resolve() == (HERE / "results").resolve() else a.out / "profiles.png"
+    plot(profiles, a.expt_dir, fig)
 
 
 if __name__ == "__main__":

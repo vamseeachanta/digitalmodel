@@ -192,6 +192,8 @@ def _fake_case(root: Path, sample_times: list[str], heat_times: list[str] | None
     (case / "postProcessing/yPlus/0/yPlus.dat").write_text(
         "".join(f"{t} hot 0.1 2.8 2.3\n{t} cold 0.1 5.1 2.4\n" for t in yplus_times))
     (case / "log.checkMesh").write_text("    cells:            78750\n")
+    (case / "system").mkdir()
+    (case / "system/blockMeshDict").write_text("    hex (0 1 2 3 4 5 6 7) (35 150 15) simpleGrading (1 1 1)\n")
     return case, expt
 
 
@@ -232,8 +234,16 @@ def test_logs_running_past_the_last_sample_use_the_sample_row(tmp_path):
     # heat log every iteration to 2001, samples to 2000: the 2000 rows are used, not 2001
     case, expt = _fake_case(tmp_path, ["1000", "2000"], heat_times=["1000", "2000", "2001"],
                             yplus_times=["2000", "2001"])
+    # give 2001 other values (round 3 note), so taking it would show
+    for rel, row in (("wallHeatFlux/0/wallHeatFlux.dat", "2001 hot 0 1 40.0\n2001 cold -1 0 -39.0\n"),
+                     ("yPlus/0/yPlus.dat", "2001 hot 0.1 9.0 8.0\n2001 cold 0.1 9.9 8.5\n")):
+        f = case / "postProcessing" / rel
+        f.write_text("".join(l for l in f.read_text().splitlines(keepends=True) if not l.startswith("2001"))
+                     + row)
     s, _, _ = pp.reduce_mesh(case, expt)
     assert s["iterations"] == 2000 and s["drift_q_window"] == "1000-2000"
+    assert s["nu_hot"] == pytest.approx(pp.nusselt(35.9)) and s["nu_cold"] == pytest.approx(pp.nusselt(-35.5))
+    assert s["yplus_cold_max"] == pytest.approx(5.1) and s["yplus_hot_avg"] == pytest.approx(2.3)
 
 
 def test_main_writes_no_tables_from_an_incomplete_case(tmp_path):
@@ -268,25 +278,108 @@ def test_three_spread_fallback_is_the_ht01_convention():
     assert "htlib.py" in doc and "does not prescribe" in doc
 
 
+# ---------------------------------------------------------------- review round 3 (Codex), 22 Dec 2026
+def _damage(path: Path, how: str) -> None:
+    """Break a stored 36-point profile the ways the round 3 review found accepted."""
+    lines = path.read_text().splitlines(keepends=True)
+    if how == "two-rows":           # x 0 to 2.17143 mm of the 76 mm gap
+        path.write_text("".join(lines[:2]))
+    elif how == "nan-peak":         # the up peak 0.180199 m/s replaced by nan
+        path.write_text(path.read_text().replace("0.180199", "nan"))
+    elif how == "short-of-hot-wall":  # 36 points, x scaled to 0 to 38 mm
+        a = np.loadtxt(path)
+        a[:, 0] *= 0.5
+        np.savetxt(path, a)
+    elif how == "remove":
+        path.unlink()
+
+
+@pytest.mark.parametrize("how", ["two-rows", "nan-peak", "short-of-hot-wall", "remove"])
+def test_check_rejects_damaged_final_profiles(tmp_path, how):
+    # round 3 point 1: two rows passed the check and reduced to an up peak of 0 instead of 0.180199
+    case, expt = _fake_case(tmp_path, ["2000"])
+    (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n")
+    mid = case / "postProcessing/sample/2000/y0.5_T_U.xy"
+    assert "0.180199" in mid.read_text()
+    _damage(mid, how)
+    with pytest.raises(pp.IncompleteCase):
+        pp.check_case(case)
+    with pytest.raises(SystemExit, match="incomplete"):
+        pp.main(["--check", str(case), "--expt-dir", str(expt)])
+
+
+def test_profile_must_have_nx_plus_one_points_from_wall_to_wall(sample, tmp_path):
+    # 35 cells across: 36 points, x = 0 at the cold wall to 0.076 m at the hot wall
+    f = tmp_path / "p.xy"
+    f.write_text((FIX / "coarse_3000_y0.5_T_U.xy").read_text())
+    assert pp.read_profile(f, 35).shape == (36, 5)
+    with pytest.raises(pp.IncompleteCase, match="expected 50"):
+        pp.read_profile(f, 49)
+
+
+@pytest.mark.parametrize("damage", ["earlier-write", "checkMesh"])
+def test_check_reads_every_file_the_reduction_reads(tmp_path, damage):
+    # round 3 point 2: a missing 1000 profile (FileNotFoundError) and "No mesh data"
+    # (AttributeError) both passed the check and failed only in the reduction
+    case, expt = _fake_case(tmp_path, ["1000", "2000"])
+    (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n")
+    pp.main(["--check", str(case), "--expt-dir", str(expt)])     # intact: passes
+    if damage == "earlier-write":
+        (case / "postProcessing/sample/1000/y0.5_T_U.xy").unlink()
+    else:
+        (case / "log.checkMesh").write_text("No mesh data\n")
+    with pytest.raises(SystemExit, match="incomplete"):
+        pp.main(["--check", str(case), "--expt-dir", str(expt)])
+
+
+def test_check_mesh_cells_must_match_the_block_mesh(tmp_path):
+    case, _ = _fake_case(tmp_path, ["2000"])
+    (case / "log.checkMesh").write_text("    cells:            216090\n")
+    with pytest.raises(pp.IncompleteCase, match="blockMeshDict gives 78750"):
+        pp.check_case(case)
+
+
+def test_figure_stays_inside_a_custom_out_dir(tmp_path, monkeypatch):
+    # round 3 point 3: --out results/ and --out trial/ both wrote <script dir>/profiles.png
+    doc = tmp_path / "doc"
+    doc.mkdir()
+    run_root = tmp_path / "runs"
+    run_root.mkdir()
+    _, expt = _fake_case(run_root, ["1000", "2000"])
+    monkeypatch.setattr(pp, "HERE", doc)
+    seen = []
+    monkeypatch.setattr(pp, "plot", lambda rows, expt_dir, path: seen.append(path))
+    base = ["--run-root", str(run_root), "--expt-dir", str(expt)]
+    pp.main(base)                                              # default --out: published figure
+    pp.main(base + ["--out", str(doc / "results")])            # the same folder, spelled out
+    pp.main(base + ["--out", str(doc / "trial")])
+    pp.main(base + ["--out", str(tmp_path / "elsewhere")])
+    assert seen == [doc / "profiles.png", doc / "profiles.png",
+                    doc / "trial/profiles.png", tmp_path / "elsewhere/profiles.png"]
+
+
 # ---------------------------------------------------------------- run_all.sh: existing data
 _STUBS = ("blockMesh", "checkMesh", "decomposePar", "mapFields", "reconstructPar", "postProcess",
           "buoyantSimpleFoam")
 
 
 def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coarse",
-             samples: bool = True, heat_last: str = "3000"):
+             samples: bool = True, heat_last: str = "3000", damage: str | None = None,
+             cells_text: str = "cells: 78750"):
     """run_all.sh with stub OpenFOAM and the real postprocess.py.
 
     The solver stub ends at 3000 and writes the stored heat-flow (2999, 3000) and y+ logs;
     `heat_last` other than 3000 renames the 3000 heat rows. postProcess exits 0 and writes
-    the stored profile at every height for time 3000 only if `samples`.
+    the stored profile at every height for time 3000 only if `samples`, and 2000 too;
+    `damage` breaks the 3000 mid-height profile (see _damage) or, as "earlier-write",
+    leaves 2000 without it. checkMesh prints `cells_text`.
     """
     import subprocess
     import sys
     stub = tmp_path / "bin"
     stub.mkdir(exist_ok=True)
     for name in _STUBS:
-        (stub / name).write_text("#!/usr/bin/env bash\necho 'cells: 78750'\n")
+        (stub / name).write_text(f"#!/usr/bin/env bash\necho '{cells_text if name == 'checkMesh' else 'ok'}'\n")
     heat = (FIX / "wallHeatFlux.dat").read_text().replace("\n3000 ", f"\n{heat_last} ")
     (tmp_path / "heat.dat").write_text(heat)
     (stub / "mpirun").write_text(
@@ -295,9 +388,20 @@ def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coars
         f"cp '{tmp_path / 'heat.dat'}' postProcessing/wallHeatFlux/0/wallHeatFlux.dat\n"
         f"cp '{FIX / 'yPlus.dat'}' postProcessing/yPlus/0/yPlus.dat\n"
         + ("exit 0\n" if solver_ok else "exit 1\n"))
-    sample = ("mkdir -p postProcessing/sample/3000\n"
-              f"for i in {' '.join(map(str, pp.HEIGHTS))}; do "
-              f"cp '{FIX / 'coarse_3000_y0.5_T_U.xy'}' postProcessing/sample/3000/y0.${{i}}_T_U.xy; done\n")
+    prof = FIX / "coarse_3000_y0.5_T_U.xy"
+    if damage and damage != "earlier-write":
+        prof = tmp_path / f"{damage}.xy"
+        prof.write_text((FIX / "coarse_3000_y0.5_T_U.xy").read_text())
+        _damage(prof, damage)
+    sample = ""
+    for t in ("2000", "3000"):
+        sample += (f"mkdir -p postProcessing/sample/{t}\n"
+                   f"for i in {' '.join(map(str, pp.HEIGHTS))}; do "
+                   f"cp '{FIX / 'coarse_3000_y0.5_T_U.xy'}' postProcessing/sample/{t}/y0.${{i}}_T_U.xy; done\n")
+    if damage == "earlier-write":
+        sample += "rm postProcessing/sample/2000/y0.5_T_U.xy\n"
+    elif damage:
+        sample += f"cp '{prof}' postProcessing/sample/3000/y0.5_T_U.xy\n"
     (stub / "postProcess").write_text("#!/usr/bin/env bash\necho 'warning: read error'\n"
                                       + (sample if samples else "") + "exit 0\n")
     for p in stub.iterdir():
@@ -360,4 +464,20 @@ def test_run_all_keeps_the_previous_result_when_the_new_run_is_incomplete(tmp_pa
     assert "staged run incomplete" in r.stderr
     assert (run_root / "coarse/previous.txt").read_text() == "old result"
     assert len(list((run_root / "coarse/postProcessing/sample/3000").iterdir())) == len(pp.HEIGHTS)
+    assert (run_root / ".coarse.building").is_dir()
+
+
+@pytest.mark.parametrize("kw", [{"damage": "two-rows"}, {"damage": "nan-peak"}, {"damage": "short-of-hot-wall"},
+                                {"damage": "earlier-write"}, {"cells_text": "No mesh data"}],
+                         ids=["truncated-profile", "nan-profile", "profile-short-of-wall",
+                              "earlier-write-missing", "no-cell-count"])
+def test_run_all_keeps_the_previous_result_when_the_new_run_does_not_reduce(tmp_path, kw):
+    # review round 3, points 1 and 2: the check passed these, then the old run was deleted
+    run_root = tmp_path / "runs"
+    assert _run_all(tmp_path, run_root, solver_ok=True).returncode == 0
+    (run_root / "coarse/previous.txt").write_text("old result")
+    r = _run_all(tmp_path, run_root, solver_ok=True, **kw)
+    assert r.returncode != 0
+    assert "staged run incomplete" in r.stderr
+    assert (run_root / "coarse/previous.txt").read_text() == "old result"
     assert (run_root / ".coarse.building").is_dir()
