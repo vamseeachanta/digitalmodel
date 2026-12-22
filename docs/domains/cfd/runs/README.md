@@ -4,6 +4,8 @@ One folder per case of the [December 2026 programme](../cfd-programme-2026-12.md
 
 `common/` holds the dictionary writer, the block-lattice mesher, the run driver, the grid-uncertainty routine and the figure style shared by these cases. OpenFOAM v2606 must be installed; set `FOAM_BASHRC` if it is not in the default place. The partition is geometric (`hierarchical`), so the same mesh always gets the same partition; `manifest.json` stores its checksum.
 
+`cav-02-tall-cavity/` is the second rung of the closed-enclosure thermal ladder: the OpenFOAM `buoyantCavity` tutorial itself against Betts and Bokhari at all seven measured heights, on three uniform meshes. It repeats HT-01 with an independent mesh family.
+
 `vs-01-cylinder-re100/` is outside the programme table: it is the foundational vortex-shedding validation (laminar cylinder at Re = 100, issue 1166) for the wind and VIV work.
 
 For a quantity run on four or more grids, and for a validation statement, use the method in [numerical and validation uncertainty](../numerical-uncertainty.md).

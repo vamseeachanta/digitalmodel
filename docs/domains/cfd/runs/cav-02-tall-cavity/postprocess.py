@@ -1,0 +1,315 @@
+"""Reduce the cav-02 tall-cavity runs and compare them with Betts and Bokhari (2000).
+
+usage: python postprocess.py --run-root DIR [--expt-dir DIR] [--out DIR]
+
+Reads, for each mesh folder under the run root:
+  postProcessing/sample/<time>/y0.<i>_T_U.xy   (x, T, Ux, Uy, Uz on z = 0)
+  postProcessing/wallHeatFlux/0/wallHeatFlux.dat
+  postProcessing/yPlus/0/yPlus.dat
+  log.buoyantSimpleFoam
+and the measured profiles mt_z0_<i>0_lo.dat (T, degC) and mv_z0_<i>0_lo.dat
+(V, m/s), x in mm, shipped with the OpenFOAM buoyantCavity tutorial (ERCOFTAC
+case 79). Writes results/comparison.csv, results/mesh_summary.csv,
+results/profiles_cfd.csv, results/results.md and profiles.png (if matplotlib).
+
+Only numpy is needed for the numbers.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import math
+import re
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+EXPT_DIR = Path("/usr/lib/openfoam/openfoam2606/tutorials/heatTransfer/"
+                "buoyantSimpleFoam/buoyantCavity/validation/exptData")
+
+# Geometry and air, as in case/ (tutorial values).
+WIDTH_M = 0.076
+HEIGHT_M = 2.18
+DEPTH_M = 0.52
+T_COLD_K = 288.15
+T_HOT_K = 307.75
+DT_K = T_HOT_K - T_COLD_K                    # 19.6 K
+MU, CP, PR = 1.831e-5, 1004.4, 0.705
+K_AIR = MU * CP / PR                         # W/(m K), 0.02609
+NU_REF = 5.85                                # mean Nusselt number, ERCOFTAC UFR 4-10 (see README)
+
+HEIGHTS = (1, 3, 4, 5, 6, 7, 9)              # tenths of the height with measured profiles
+MESHES = ("coarse", "medium", "fine")
+
+
+# ---------------------------------------------------------------- readers
+def read_sample(path: Path) -> np.ndarray:
+    """OpenFOAM raw set file -> array (n, 5): x [m], T [K], Ux, Uy, Uz [m/s], sorted by x."""
+    data = np.loadtxt(path, comments="#", ndmin=2)
+    if data.shape[1] != 5:
+        raise ValueError(f"{path}: expected 5 columns (x T Ux Uy Uz), got {data.shape[1]}")
+    return data[np.argsort(data[:, 0])]
+
+
+def read_expt(path: Path) -> np.ndarray:
+    """Measured profile -> array (n, 2): x [m], value (T in K, V in m/s)."""
+    data = np.loadtxt(path, comments="#", ndmin=2)[:, :2].copy()
+    data[:, 0] /= 1000.0
+    if Path(path).name.startswith("mt_"):
+        data[:, 1] += 273.15
+    return data
+
+
+def expt_files(expt_dir: Path, tenth: int) -> tuple[Path, Path]:
+    return expt_dir / f"mt_z0_{tenth}0_lo.dat", expt_dir / f"mv_z0_{tenth}0_lo.dat"
+
+
+def read_wall_heat_flux_history(path: Path) -> dict[float, dict[str, float]]:
+    """wallHeatFlux.dat -> {time: {patch: integral [W]}}; the sign follows OpenFOAM's convention."""
+    hist: dict[float, dict[str, float]] = {}
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split()
+        hist.setdefault(float(parts[0]), {})[parts[1]] = float(parts[4])
+    return hist
+
+
+def read_wall_heat_flux(path: Path) -> dict[str, float]:
+    """Last time in wallHeatFlux.dat -> {patch: integral [W]}."""
+    hist = read_wall_heat_flux_history(path)
+    return hist[max(hist)]
+
+
+def heat_flow_drift_pct(path: Path, window: float = 500.0) -> float:
+    """Change of the hot-wall heat flow over the last `window` iterations, in %."""
+    hist = read_wall_heat_flux_history(path)
+    last = max(hist)
+    earlier = min(hist, key=lambda t: abs(t - (last - window)))
+    return pct(hist[last]["hot"], hist[earlier]["hot"])
+
+
+def read_yplus(path: Path) -> dict[str, tuple[float, float, float]]:
+    """Last time in yPlus.dat -> {patch: (min, max, average)}."""
+    rows: dict[str, tuple[float, float, float]] = {}
+    last_time = None
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        parts = line.split()
+        if parts[0] != last_time:
+            rows, last_time = {}, parts[0]
+        rows[parts[1]] = (float(parts[2]), float(parts[3]), float(parts[4]))
+    return rows
+
+
+# ---------------------------------------------------------------- reduction
+def pct(cfd: float, ref: float) -> float:
+    return 100.0 * (cfd - ref) / abs(ref)
+
+
+def compare_height(sample: np.ndarray, t_exp: np.ndarray, v_exp: np.ndarray) -> dict[str, float]:
+    """Compare one CFD profile with the measured T and V profiles at the same height.
+
+    Temperature errors are in % of the plate difference (19.6 K), because a
+    percentage of an absolute temperature means nothing. Velocity errors are in
+    % of the measured value (peaks) or of the largest measured |V| (RMS).
+    """
+    x, t, v = sample[:, 0], sample[:, 1], sample[:, 3]
+    dt = np.interp(t_exp[:, 0], x, t) - t_exp[:, 1]
+    dv = np.interp(v_exp[:, 0], x, v) - v_exp[:, 1]
+    v_scale = float(np.max(np.abs(v_exp[:, 1])))
+    # Core temperature: measured points in the middle half of the gap.
+    core = (t_exp[:, 0] > 0.25 * WIDTH_M) & (t_exp[:, 0] < 0.75 * WIDTH_M)
+    out = {
+        "t_core_exp_K": float(np.mean(t_exp[core, 1])),
+        "t_core_cfd_K": float(np.mean(np.interp(t_exp[core, 0], x, t))),
+        "t_rms_pct_dT": 100.0 * float(np.sqrt(np.mean(dt ** 2))) / DT_K,
+        "t_max_pct_dT": 100.0 * float(np.max(np.abs(dt))) / DT_K,
+        "v_down_exp": float(np.min(v_exp[:, 1])),
+        "v_down_cfd": float(np.min(v)),
+        "v_up_exp": float(np.max(v_exp[:, 1])),
+        "v_up_cfd": float(np.max(v)),
+        "v_rms_pct_peak": 100.0 * float(np.sqrt(np.mean(dv ** 2))) / v_scale,
+    }
+    out["t_core_diff_pct_dT"] = 100.0 * (out["t_core_cfd_K"] - out["t_core_exp_K"]) / DT_K
+    # Peak differences are on magnitude: + means the CFD jet is faster than measured.
+    out["v_down_diff_pct"] = pct(abs(out["v_down_cfd"]), abs(out["v_down_exp"]))
+    out["v_up_diff_pct"] = pct(out["v_up_cfd"], out["v_up_exp"])
+    return out
+
+
+def nusselt(q_w: float) -> float:
+    """Mean Nusselt number from a wall heat flow [W]: Nu = q W / (k dT)."""
+    return abs(q_w) / (HEIGHT_M * DEPTH_M) * WIDTH_M / (K_AIR * DT_K)
+
+
+def times(sample_root: Path) -> list[str]:
+    return sorted((p.name for p in sample_root.iterdir() if p.is_dir()), key=float)
+
+
+def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list]]:
+    sample_root = case / "postProcessing/sample"
+    tlist = times(sample_root)
+    last, prev = tlist[-1], tlist[-2] if len(tlist) > 1 else None
+    rows, profiles = [], []
+    drift_t = drift_v = 0.0
+    for i in HEIGHTS:
+        s = read_sample(sample_root / last / f"y0.{i}_T_U.xy")
+        t_exp, v_exp = (read_expt(p) for p in expt_files(expt_dir, i))
+        rows.append({"height": i / 10, **compare_height(s, t_exp, v_exp)})
+        profiles += [[case.name, i / 10, *r[[0, 1, 3]]] for r in s]
+        if prev is not None and float(prev) > 0:
+            p = read_sample(sample_root / prev / f"y0.{i}_T_U.xy")
+            drift_t = max(drift_t, float(np.max(np.abs(s[:, 1] - p[:, 1]))))
+            drift_v = max(drift_v, float(np.max(np.abs(s[:, 3] - p[:, 3]))))
+    q = read_wall_heat_flux(case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat")
+    yp = read_yplus(case / "postProcessing/yPlus/0/yPlus.dat")
+    nu_hot, nu_cold = nusselt(q["hot"]), nusselt(q["cold"])
+    cells = int(re.search(r"cells:\s+(\d+)", (case / "log.checkMesh").read_text()).group(1))
+    summary = {
+        "mesh": case.name, "cells": cells, "iterations": int(float(last)),
+        "drift_window": f"{prev}-{last}" if prev else "",
+        "drift_T_K": drift_t, "drift_V_mps": drift_v,
+        "drift_q_last500_pct": heat_flow_drift_pct(case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat"),
+        "nu_hot": nu_hot, "nu_cold": nu_cold, "nu_mean": 0.5 * (nu_hot + nu_cold),
+        "nu_diff_pct": pct(0.5 * (nu_hot + nu_cold), NU_REF),
+        "heat_balance_pct": 100.0 * abs(q["hot"] + q["cold"]) / abs(q["hot"]),
+        "yplus_hot_avg": yp["hot"][2], "yplus_hot_max": yp["hot"][1],
+        "yplus_cold_avg": yp["cold"][2], "yplus_cold_max": yp["cold"][1],
+        "t_rms_pct_dT_all": float(np.sqrt(np.mean([r["t_rms_pct_dT"] ** 2 for r in rows]))),
+        "v_rms_pct_peak_all": float(np.sqrt(np.mean([r["v_rms_pct_peak"] ** 2 for r in rows]))),
+    }
+    mid = next(r for r in rows if r["height"] == 0.5)
+    summary.update(v_down_mid=mid["v_down_cfd"], v_up_mid=mid["v_up_cfd"])
+    return summary, rows, profiles
+
+
+def grid_uncertainty(f1: float, f2: float, f3: float, r: float = 1.42) -> dict[str, float | str]:
+    """Roache GCI on the fine value (f1 fine, f3 coarse), safety factor 1.25.
+
+    Monotone convergence only; otherwise the spread of the three values times 3
+    is returned, as in the repo's numerical-uncertainty note.
+    """
+    e21, e32 = f2 - f1, f3 - f2
+    if e21 == 0:
+        return {"kind": "converged", "u_pct": 0.0}
+    ratio = e32 / e21
+    if ratio > 1.0:  # monotone and converging
+        p = math.log(ratio) / math.log(r)
+        return {"kind": f"GCI, p = {p:.2f}", "u_pct": 100.0 * 1.25 * abs(e21) / (r ** p - 1) / abs(f1)}
+    spread = max(f1, f2, f3) - min(f1, f2, f3)
+    return {"kind": "3 x spread (differences do not shrink)", "u_pct": 100.0 * 3 * spread / abs(f1)}
+
+
+# ---------------------------------------------------------------- outputs
+def write_csv(path: Path, rows: list[dict] | list[list], header: list[str] | None = None) -> None:
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        if rows and isinstance(rows[0], dict):
+            keys = list(rows[0])
+            w.writerow(keys)
+            for r in rows:
+                w.writerow([f"{v:.6g}" if isinstance(v, float) else v for v in r.values()])
+        else:
+            w.writerow(header)
+            for r in rows:
+                w.writerow([f"{v:.6g}" if isinstance(v, float) else v for v in r])
+
+
+def summary_markdown(summaries: list[dict], by_mesh: dict[str, list[dict]], gci: dict) -> str:
+    best = summaries[-1]["mesh"]
+    lines = [f"# cav-02 results ({best} mesh unless stated)", "",
+             "| y/H | Peak down, expt (m/s) | CFD | Diff | Peak up, expt (m/s) | CFD | Diff "
+             "| Core T, expt (degC) | CFD | Diff (% of dT) | T RMS (% of dT) | V RMS (% of peak) |",
+             "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in by_mesh[best]:
+        lines.append(
+            f"| {r['height']:.1f} | {r['v_down_exp']:.3f} | {r['v_down_cfd']:.3f} | {r['v_down_diff_pct']:+.1f} % "
+            f"| {r['v_up_exp']:.3f} | {r['v_up_cfd']:.3f} | {r['v_up_diff_pct']:+.1f} % "
+            f"| {r['t_core_exp_K'] - 273.15:.2f} | {r['t_core_cfd_K'] - 273.15:.2f} | {r['t_core_diff_pct_dT']:+.1f} % "
+            f"| {r['t_rms_pct_dT']:.1f} % | {r['v_rms_pct_peak']:.1f} % |")
+    lines += ["", "| Mesh | Cells | Nu (hot/cold) | Nu diff vs 5.85 | Peak down / up at y/H 0.5 (m/s) "
+              "| T RMS all heights | V RMS all heights | Heat balance | y+ avg hot/cold | Drift T / V | Drift q, last 500 |",
+              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for s in summaries:
+        lines.append(
+            f"| {s['mesh']} | {s['cells']:,} | {s['nu_hot']:.2f} / {s['nu_cold']:.2f} | {s['nu_diff_pct']:+.1f} % "
+            f"| {s['v_down_mid']:.3f} / {s['v_up_mid']:.3f} | {s['t_rms_pct_dT_all']:.1f} % "
+            f"| {s['v_rms_pct_peak_all']:.1f} % | {s['heat_balance_pct']:.2f} % "
+            f"| {s['yplus_hot_avg']:.2f} / {s['yplus_cold_avg']:.2f} "
+            f"| {s['drift_T_K']:.3f} K / {s['drift_V_mps'] * 1000:.1f} mm/s | {s['drift_q_last500_pct']:+.2f} % |")
+    if gci:
+        lines += ["", "| Quantity (fine mesh) | Uncertainty | Method |", "|---|---:|---|"]
+        lines += [f"| {k} | {v['u_pct']:.2f} % | {v['kind']} |" for k, v in gci.items()]
+    return "\n".join(lines) + "\n"
+
+
+def plot(by_mesh_profiles: list[list], expt_dir: Path, out: Path) -> None:
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        print("matplotlib not available: no figure")
+        return
+    prof = np.array([[MESHES.index(r[0]), r[1], r[2], r[3], r[4]] for r in by_mesh_profiles])
+    fig, ax = plt.subplots(2, len(HEIGHTS), figsize=(3 * len(HEIGHTS), 7), sharey="row")
+    styles = {0: ":", 1: "--", 2: "-"}
+    for j, i in enumerate(HEIGHTS):
+        t_exp, v_exp = (read_expt(p) for p in expt_files(expt_dir, i))
+        for m in sorted(set(prof[:, 0].astype(int))):
+            sel = (prof[:, 0] == m) & np.isclose(prof[:, 1], i / 10)
+            ax[0, j].plot(prof[sel, 2] * 1000, prof[sel, 3] - 273.15, "k" + styles[m], lw=1, label=MESHES[m])
+            ax[1, j].plot(prof[sel, 2] * 1000, prof[sel, 4], "k" + styles[m], lw=1, label=MESHES[m])
+        ax[0, j].plot(t_exp[:, 0] * 1000, t_exp[:, 1] - 273.15, "o", mfc="none", color="tab:red", ms=4, label="expt")
+        ax[1, j].plot(v_exp[:, 0] * 1000, v_exp[:, 1], "o", mfc="none", color="tab:red", ms=4, label="expt")
+        ax[0, j].set_title(f"y/H = 0.{i}")
+        ax[1, j].set_xlabel("x (mm)")
+        for a in ax[:, j]:
+            a.grid(alpha=0.3)
+    ax[0, 0].set_ylabel("T (degC)")
+    ax[1, 0].set_ylabel("V (m/s)")
+    ax[0, 0].legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out, dpi=110)
+    print(f"wrote {out}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--run-root", type=Path, required=True)
+    ap.add_argument("--expt-dir", type=Path, default=EXPT_DIR)
+    ap.add_argument("--out", type=Path, default=HERE / "results")
+    a = ap.parse_args(argv)
+    a.out.mkdir(parents=True, exist_ok=True)
+    summaries, by_mesh, profiles, comparison = [], {}, [], []
+    for m in MESHES:
+        case = a.run_root / m
+        if not (case / "postProcessing/sample").is_dir():
+            continue
+        s, rows, prof = reduce_mesh(case, a.expt_dir)
+        summaries.append(s)
+        by_mesh[m] = rows
+        profiles += prof
+        comparison += [{"mesh": m, **r} for r in rows]
+    if not summaries:
+        raise SystemExit(f"no reduced runs under {a.run_root}")
+    gci = {}
+    if len(summaries) == 3:
+        for key, label in [("nu_mean", "Mean Nusselt number"), ("v_down_mid", "Peak down velocity, y/H 0.5"),
+                           ("v_up_mid", "Peak up velocity, y/H 0.5")]:
+            f3, f2, f1 = (s[key] for s in summaries)
+            gci[label] = grid_uncertainty(f1, f2, f3)
+    write_csv(a.out / "comparison.csv", comparison)
+    write_csv(a.out / "mesh_summary.csv", summaries)
+    write_csv(a.out / "profiles_cfd.csv", profiles, ["mesh", "y_over_H", "x_m", "T_K", "Uy_mps"])
+    md = summary_markdown(summaries, by_mesh, gci)
+    (a.out / "results.md").write_text(md, encoding="utf-8")
+    print(md)
+    plot(profiles, a.expt_dir, HERE / "profiles.png")
+
+
+if __name__ == "__main__":
+    main()
