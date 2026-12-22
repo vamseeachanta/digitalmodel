@@ -2,9 +2,26 @@
 
 Of 30 domain runs, 23 were cancelled and the remaining seven failed. Each push selected changes since its own predecessor, so a later run could not recover a cancelled range. Separate run IDs keep pending and running checks independent. Develop looks back to the last finished run to cover interruptions. Every main push runs the full matrix. The fast gate now follows generator inputs, command arguments, prerequisites, published files and sidecars as well as the source trace. A base change reruns selection. Pages waits for freshness checks before its single strict build.
 
-A local five-path selection benchmark found the same nine matches in 0.26 seconds, down from 8.90 seconds by searching only test modules and manifests. This measures the path lookup alone. The PR target is about two minutes. Broad changes and regeneration can take longer. A separate nightly sweep runs every domain. The changes for #5482 are tracked separately.
+A local five-path selection benchmark found the same nine matches in 0.26 seconds, down from 8.90 seconds by searching only test modules and manifests. This measures the path lookup alone. The PR target is under a minute. Broad changes and regeneration can take longer. A separate nightly sweep runs every domain. The changes for #5482 are tracked separately.
 
 Run `python3.12 scripts/ci/main_health.py` with GitHub CLI access. The command prints one JSON record. Exit 0 requires successful push workflows at the current main commit and a successful scheduled run started within 36 hours. This allows 12 hours for scheduling delays. Exit 1 includes incomplete checks and lookup errors. Both normal and `--dry-run` modes are read-only. The log lists test identifiers found in failed job logs, which can be incomplete after a timeout or log expiry. The nightly commit may differ from the current commit.
+
+## CI image for pull request jobs
+
+`pr-fast.yml` and `quality-gates.yml` restore one squashfs file from the Actions
+cache instead of checking out 1.7 GB and unpacking the 725 MB uv cache.
+`scripts/ci/ci_image.sh build` writes it: the uv-managed Python 3.12, the
+bytecode-compiled test environment, the uv cache (with the cached
+`--with assetutilities` environment), `generate_owners.py` parse results by file
+content, and a blob-less depth-1 snapshot of main with its files written out.
+`ci_image.sh prepare` mounts it under writable overlays, fetches the merge commit
+at depth 2 without blobs, fetches the blobs that differ in one request and writes
+those files. `tests/workflows/test_ci_image.py` compares the result with an
+ordinary depth-2 checkout. `uv-cache-warm.yml` refreshes the image on main every
+six hours and on lockfile changes; `pr-fast.yml` builds one only for a pull
+request whose `uv.lock` or image script has no image. The key prefix is
+`ci-image-v1-` plus a hash of `uv.lock` and `ci_image.sh`. Any failure in the
+mount step unmounts it and the previous checkout path runs.
 
 ## Test selection on pull requests
 
