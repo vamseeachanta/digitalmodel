@@ -1,0 +1,120 @@
+"""Subprocess worker for the GPL geotechnical libraries (openpile, groundhog).
+
+openpile and groundhog are GPL-3.0. digitalmodel is MIT and never imports
+them in its own process (#5773). ``digitalmodel.geotechnical.crosscheck``
+starts this script in a separate interpreter that has the libraries, sends
+one JSON request on stdin and reads one JSON reply on stdout:
+
+    request: {"op": "<name>", "args": {...}}
+    reply:   {"ok": true, "result": {...}} or {"ok": false, "error": "..."}
+
+This file does not import digitalmodel, so the interpreter needs only the
+libraries. Default command (set ``DIGITALMODEL_GPL_PYTHON`` to override)::
+
+    uv run --no-project --python 3.11 --with openpile==1.0.3 \
+        --with groundhog==0.15.0 --with "numba<0.60" --with "pandas<3" python
+
+Operations:
+
+- ``probe``: library versions.
+- ``openpile_lateral_head``: Winkler model with ``API_clay`` p-y curves.
+- ``matlock_1970``: openpile's static Matlock (1970) curve.
+- ``groundhog_clay``: API alpha per depth and plugged unit end bearing.
+- ``groundhog_sand``: API RP 2GEO unit shaft friction per depth and end bearing.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+
+
+def probe(args: dict) -> dict:
+    from importlib.metadata import PackageNotFoundError, version
+
+    found = {}
+    for name in args.get("packages", ["openpile", "groundhog"]):
+        try:
+            found[name] = version(name)
+        except PackageNotFoundError:
+            found[name] = None
+    return found
+
+
+def openpile_lateral_head(a: dict) -> dict:
+    from openpile.construct import CircularPileSection, Layer, Model, Pile, SoilProfile
+    from openpile.materials import PileMaterial
+    from openpile.soilmodels import API_clay
+
+    d, wall = a["diameter_m"], a["wall_m"]
+    inertia = math.pi * (d**4 - (d - 2 * wall) ** 4) / 64
+    top, bottom = a["top_m"], a["bottom_m"]
+    material = PileMaterial.custom(unitweight=24.0, young_modulus=a["ei_kn_m2"] / inertia,
+                                   poisson_ratio=0.2, name="crosscheck")
+    pile = Pile(name="crosscheck", material=material,
+                sections=[CircularPileSection(top=top, bottom=bottom, diameter=d, thickness=wall)])
+    soil = SoilProfile(name="clay", top_elevation=0, water_line=0, layers=[
+        Layer(name="clay", top=0, bottom=bottom, weight=a["total_unit_weight_kn_m3"],
+              lateral_model=API_clay(Su=a["su_kpa"], eps50=a["eps50"], J=a["j"], kind="static"))])
+    model = Model(name="crosscheck", pile=pile, soil=soil, coarseness=a["coarseness"])
+    model.set_support(elevation=bottom, Tz=True)
+    model.set_pointload(elevation=top, Py=a["lateral_load_kn"])
+    result = model.solve()
+    disp, forces = result.displacements, result.forces
+    return {
+        "elevation_m": [float(v) for v in disp["Elevation [m]"]],
+        "deflection_m": [float(v) for v in disp["Deflection [m]"]],
+        "moment_elevation_m": [float(v) for v in forces["Elevation [m]"]],
+        "moment_kn_m": [float(v) for v in forces["M [kNm]"]],
+    }
+
+
+def matlock_1970(a: dict) -> dict:
+    from openpile.utils.py_curves import matlock_1970 as curve
+
+    y, p = curve(sig=a["sig"], X=a["X"], Su=a["Su"], eps50=a["eps50"], D=a["D"], J=a["J"],
+                 kind="static", output_length=a["output_length"])
+    return {"y_m": [float(v) for v in y], "p_kn_m": [float(v) for v in p]}
+
+
+def groundhog_clay(a: dict) -> dict:
+    from groundhog.deepfoundations.axialcapacity.endbearing import API_unit_end_bearing_clay
+    from groundhog.deepfoundations.axialcapacity.skinfriction import API_unit_shaft_friction_clay
+
+    su = a["su_kpa"]
+    alphas = [float(API_unit_shaft_friction_clay(undrained_shear_strength=su, sigma_vo_eff=s)["alpha [-]"])
+              for s in a["sigma_vo_eff_kpa"]]
+    base = float(API_unit_end_bearing_clay(undrained_shear_strength=su)["q_b_plugged [kPa]"])
+    return {"alpha": alphas, "q_b_plugged_kpa": base}
+
+
+def groundhog_sand(a: dict) -> dict:
+    from groundhog.deepfoundations.axialcapacity.endbearing import API_unit_end_bearing_sand_rp2geo
+    from groundhog.deepfoundations.axialcapacity.skinfriction import API_unit_shaft_friction_sand_rp2geo
+
+    cls = a["rp2geo_class"]
+    unit = [float(API_unit_shaft_friction_sand_rp2geo(cls, "Sand", sigma_vo_eff=s, fs_limit=True)
+                  ["f_s_comp_out [kPa]"]) for s in a["sigma_vo_eff_kpa"]]
+    base = float(API_unit_end_bearing_sand_rp2geo(cls, "Sand", sigma_vo_eff=a["sigma_vo_eff_base_kpa"],
+                                                  qb_limit=True)["q_b_plugged [kPa]"])
+    return {"f_s_comp_kpa": unit, "q_b_plugged_kpa": base}
+
+
+OPERATIONS = {f.__name__: f for f in (probe, openpile_lateral_head, matlock_1970,
+                                      groundhog_clay, groundhog_sand)}
+
+
+def main() -> int:
+    try:
+        request = json.loads(sys.stdin.read())
+        result = OPERATIONS[request["op"]](request.get("args", {}))
+        reply = {"ok": True, "result": result}
+    except Exception as exc:  # reported to the caller, which raises
+        reply = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+    sys.stdout.write(json.dumps(reply))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

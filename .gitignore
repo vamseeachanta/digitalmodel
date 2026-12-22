@@ -486,6 +486,14 @@ docs/reports/*
 !/docs/reports/modules/offshore_resilience/changes.json
 !/docs/reports/modules/offshore_resilience/manifest.json
 
+# Subsea trees and connectors worked example (#3342)
+!/docs/reports/modules/subsea_trees_connectors/
+/docs/reports/modules/subsea_trees_connectors/*
+!/docs/reports/modules/subsea_trees_connectors/README.md
+!/docs/reports/modules/subsea_trees_connectors/index.html
+!/docs/reports/modules/subsea_trees_connectors/changes.json
+!/docs/reports/modules/subsea_trees_connectors/results.json
+!/docs/reports/modules/subsea_trees_connectors/manifest.json
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -824,6 +832,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_river_currents_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
+!/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
 !/scripts/reports/build_offshore_resilience_module_report.py

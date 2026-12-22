@@ -178,8 +178,22 @@ def spectrum_series(u0, seed, dt=0.5, duration=3600):
     return u0 + np.fft.irfft(coefficients, n=n)
 
 
+_STUDY: dict = {}
+
+
 def spectrum_study(seeds=range(10), dt=0.5):
-    """Reference case statistics; peak force is sampled quasi-static force."""
+    """Reference case statistics; peak force is sampled quasi-static force.
+
+    The rows depend only on the register, the seeds and dt, so they are computed
+    once per process and each call returns fresh copies.
+    """
+    key = (tuple(seeds), dt)
+    if key not in _STUDY:
+        _STUDY[key] = _spectrum_study(key[0], dt)
+    return [dict(r) for r in _STUDY[key]]
+
+
+def _spectrum_study(seeds, dt):
     import numpy as np
 
     reference = comparison()

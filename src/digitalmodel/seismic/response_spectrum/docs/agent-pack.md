@@ -25,6 +25,17 @@ Scope is the four Python files in the header package; the sibling reader, baseli
 
 ## 2. Inputs and outputs
 
+The inventory below tracks the current package. Historical evidence retains its original revision.
+
+| Public symbol | Inputs and result | Source |
+| --- | --- | --- |
+| `KinematicResult` | Record, time series, summary and processing chain | [src/digitalmodel/seismic/response_spectrum/calculations.py:L25-L32] |
+| `compute_kinematics` | Record and processing choices to corrected motion history | [src/digitalmodel/seismic/response_spectrum/calculations.py:L35-L64] |
+| `render_report` | Kinematics and provenance to HTML or output path | [src/digitalmodel/seismic/response_spectrum/render.py:L30-L59] |
+| `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
+
+Table 1. Public definitions and their implementation.
+
 ### Inputs
 
 | Input | Unit | Range or behaviour | Default | Evidence |
