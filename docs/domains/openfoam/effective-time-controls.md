@@ -3,7 +3,7 @@
 Diagnostic edits need evidence that the selected solver consumes the changed
 setting. The standalone `effective_time_controls` module preserves supplied
 dictionary evidence and checks active readbacks before classifying a trial.
-It supports OpenCFD OpenFOAM v2312 `interFoam` with default `localEuler` or `Euler`.
+It supports the recorded four-digit OpenCFD release of `interFoam` with default `localEuler` or `Euler`.
 
 ## Revision history
 

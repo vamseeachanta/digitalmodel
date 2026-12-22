@@ -35,6 +35,7 @@ from . import atmosphere, resource
 from .evidence import input_evidence
 from .costing import (
     capital_cost,
+    component_rates,
     crew_costs,
     installation_comparison,
     lcoe_discounted,
@@ -325,7 +326,25 @@ def run(config: dict | None = None, cost_basis: str | None = None,
                            export_circuits=export_circuits,
                            operation_days={c["operation"]: c["elapsed_days"] for c in campaign})
         q["crew_lines"] = crews
+    benchmarks = rates.get("component_benchmarks")
+    if benchmarks is not None:
+        if substation is None:
+            raise ValueError("component benchmarks require a substation design")
+        rates = {**rates, **component_rates(rates, cfg["installation"]["crews"]["labour_usd_per_hour"])}
+        # One rectangular cell per turbine includes half a spacing at each boundary.
+        cell_km2 = farm["spacing_x_d"] * farm["spacing_y_d"] * (D / 1000) ** 2
+        topside_t = substation["topside_mass_t"] * substation["substations"]
+        component_quantities = {
+            "rna_t": n * fd["structure"]["rna_mass_t"],
+            "tower_t": n * fd["structure"]["tower_mass_t"],
+            "topside_design_hours": topside_t * benchmarks["design_hours_per_t"],
+            "lease_area_km2": n * cell_km2,
+        }
+        q.update(component_quantities)
+        cfg = {**cfg, "rates": rates}
     cost = capital_cost(q, rates)
+    if benchmarks is not None:
+        cost["component_quantities"] = component_quantities
     cost["input_evidence"] = input_evidence(cfg, q)
     cost["bottom_up_share_note"] = (
         "Share classified by calculation method; evidence completeness and site applicability "

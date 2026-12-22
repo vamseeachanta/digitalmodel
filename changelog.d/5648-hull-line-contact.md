@@ -1,0 +1,1 @@
+- Add `hull_contact.line_hull_contact`: where a straight line from a chock runs inside a closed plan hull outline, where it leaves, the clearance of the rest, and the lead angle from the chock axis and from the exit point (#5648).

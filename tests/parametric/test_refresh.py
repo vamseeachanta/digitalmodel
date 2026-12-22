@@ -189,7 +189,11 @@ def test_riser_fatigue_fingerprint_tracks_touchdown(tmp_path):
     assert before == refresh.content_fingerprint("riser-fatigue")
 
     touchdown = tmp_path / rel
-    touchdown.write_bytes(touchdown.read_bytes() + b"\n# edited\n")
+    original = touchdown.read_bytes()
+    # A comment is not code (scheme ast-v2): the fingerprint holds.
+    touchdown.write_bytes(original + b"\n# edited\n")
+    assert refresh.content_fingerprint("riser-fatigue", repo_root=tmp_path) == before
+    touchdown.write_bytes(original + b"\n_EDITED = 1\n")
     after = refresh.content_fingerprint("riser-fatigue", repo_root=tmp_path)
     assert after != before
 
@@ -629,7 +633,7 @@ def test_parametric_tests_use_the_same_x64_pool_as_atlas_drift():
     assert job["runs-on"] == workflow["jobs"]["atlas-drift"]["runs-on"]
     assert '["self-hosted","Linux","X64"]' in job["runs-on"]
     assert "|| 'ubuntu-latest'" in job["runs-on"]
-    # No condition: the workflow runs on main pushes and manual dispatch only.
+    # Run both jobs whenever the caller selects the atlas workflow.
     assert "if" not in job
     checkout = job["steps"][0]
     assert checkout["uses"] == "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"

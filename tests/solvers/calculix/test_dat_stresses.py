@@ -108,9 +108,20 @@ def test_dat_has_one_more_significant_digit_than_sta(tmp_path):
     assert (frame.step, frame.increment, frame.total_time) == (2, 1, 1.500004)
 
 
-def test_reject_unpinned_release(tmp_path):
+def test_221_global_stress_keeps_version_and_checks_coverage(tmp_path):
+    # 2.21 writes the step and increment before the same global S columns.
+    parser = parser_for(tmp_path, "  S T E P  2\n\n  INCREMENT  1\n\n" + DAT)
+    frame = parser.parse_dat_stresses(solver_version="2.21", expected_points={(7, 1), (7, 2)})
+    assert (frame.solver_version, frame.step, frame.increment) == ("2.21", 2, 1)
+    assert frame.stresses[7, 1] == (100, 0, 0, 0, 0, 0)
+    with pytest.raises(ValueError, match="coverage"):
+        parser.parse_dat_stresses(solver_version="2.21", expected_points={(7, 1)})
+
+
+@pytest.mark.parametrize("version", ["2.23", "2.210", "2.21-beta", "2.22.1"])
+def test_reject_unpinned_release(tmp_path, version):
     with pytest.raises(ValueError, match="2.22"):
-        parser_for(tmp_path).parse_dat_stresses(solver_version="2.23", expected_points={(7, 1)})
+        parser_for(tmp_path).parse_dat_stresses(solver_version=version, expected_points={(7, 1)})
 
 
 def test_dat_time_at_decade_boundary_does_not_match_previous_increment(tmp_path):
@@ -129,3 +140,29 @@ def test_rounding_tie_cannot_choose_between_adjacent_increments(tmp_path):
 def test_invalid_sta_identity(tmp_path):
     with pytest.raises(ValueError, match="Invalid STA"):
         read(parser_for(tmp_path, sta=STA.replace("2 1 1 3", "2 0 1 3")))
+
+
+@pytest.mark.parametrize("labels", [
+    " S T E P  1\n INCREMENT  1\n",  # time matches step 2, not step 1
+    " S T E P  2\n INCREMENT  2\n",  # time matches increment 1
+    " S T E P  2\n",  # incomplete explicit identity
+    " INCREMENT  1\n",
+    " S T E P  2\n INCREMENT  0\n",
+    " S T E P  2\n INCREMENT  1\n S T E P  3\n",
+])
+def test_explicit_dat_identity_cannot_contradict_sta(tmp_path, labels):
+    # The hand tensors stay unchanged: VM = 100 and 0 MPa. They cannot
+    # establish evidence at a different or incomplete load frame.
+    with pytest.raises(ValueError, match="DAT.*identity"):
+        read(parser_for(tmp_path, labels + DAT))
+
+
+def test_explicit_dat_identity_uses_current_step_and_increment(tmp_path):
+    labels = (
+        " S T E P  1\n INCREMENT  1\n"
+        " S T E P  2\n INCREMENT  1\n"
+    )
+    frame = read(parser_for(tmp_path, labels + DAT))
+    assert (frame.step, frame.increment) == (2, 1)
+    assert equivalent(frame.stresses[7, 1])[0] == 100
+    assert equivalent(frame.stresses[7, 2])[0] == 0

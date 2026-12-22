@@ -540,3 +540,31 @@ def test_internal_revisions_alone_still_render_the_section():
 def test_internal_revisions_default_to_empty():
     """No existing report changes shape by upgrading."""
     assert minimal_report().internal_revisions == []
+
+
+def test_mcp_berthing_result_keeps_the_failed_side_of_the_limit():
+    """Saved limit case. By hand, 257.23692288 / 257.2 rounds to 1.0001."""
+    import json
+    from pathlib import Path
+
+    from digitalmodel.reporting import Decision
+
+    capture = Path(__file__).resolve().parents[2] / "benchmarks/mcp_independent_check/observations.json"
+    case = json.loads(capture.read_text(encoding="utf-8"))["berthing_energy"]["limit"]
+    result = case["result"]
+    report = minimal_report(
+        decision=Decision("PASS" if result["adequate"] else "FAIL",
+                          result["utilisation"], "Fender energy"),
+        design_data=[DesignDataGroup(caption="Berthing", rows=[
+            DataRow(label="Rated energy", value=case["args"]["fender_rated_energy_kj"],
+                    unit="kJ", source="Saved MCP reply"),
+            DataRow(label="Mass coefficient", value=case["args"]["mass_coefficient"]),
+        ])],
+    )
+    sheet, appendix = report.render_html().split('<h2 class="sheet-appendix">')
+    assert "Verdict</span><strong>FAIL" in sheet
+    assert "Utilisation</span><strong>1.0001" in sheet
+    assert "Governing check</span><strong>Fender energy" in sheet
+    assert "257.2</td><td>kJ</td><td>Saved MCP reply" in sheet
+    assert "1.40</td><td>—</td><td>not established" in sheet
+    assert "Analysis methodology" in appendix

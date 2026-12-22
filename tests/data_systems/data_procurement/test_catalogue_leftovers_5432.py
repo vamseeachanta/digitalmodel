@@ -38,6 +38,18 @@ def test_aqwa_rope_decimal_slips_are_corrected(series, diameter, mbl, below, abo
     assert float(rows[below]["mbl_kN"]) < mbl < float(rows[above]["mbl_kN"])
 
 
+def test_hyper_xii_rows_convert_the_maker_sheet():
+    """34 mm: 45.0 lb per 100 ft and 185,000 lb spliced strength (83.9 t)."""
+    rows = _rope("hyper_xii")
+    assert len(rows) == 27
+    row = rows[34]
+    assert float(row["mbl_kN"]) == pytest.approx(185_000 * 4.4482216 / 1000, rel=1e-5)
+    assert float(row["mbl_kN"]) / 9.80665 == pytest.approx(83.9, abs=0.05)
+    assert float(row["mass_kg_km"]) == pytest.approx(45.0 * 0.45359237 / 30.48 * 1000, rel=1e-5)
+    strengths = [float(rows[d]["mbl_kN"]) for d in sorted(rows)]
+    assert strengths == sorted(strengths)
+
+
 def test_plate_buckling_212_shear_coefficient_uses_the_aspect_ratio():
     """k = 5.34 + 4 (b/l)^2: b = 27.6 in, l = 104.04 in gives 5.621 (was 5.732)."""
     from digitalmodel.infrastructure.calculations.plate_buckling import (

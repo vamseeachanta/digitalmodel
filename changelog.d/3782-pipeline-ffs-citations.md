@@ -1,0 +1,1 @@
+- Align pipeline fitness-for-service citations with the calculation methods and distinguish the ASME B31.8 screening and design editions. Numerical results are unchanged.

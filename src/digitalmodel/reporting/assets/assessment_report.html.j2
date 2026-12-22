@@ -21,6 +21,8 @@ th{background:var(--ink);color:white;text-align:left;padding:11px 9px}td{padding
 tbody tr:nth-child(even){background:#f2f7f8}caption{caption-side:bottom;text-align:left;color:var(--muted);padding:9px 0;font-size:13px}
 figure{margin:26px 0}svg,img{display:block;max-width:100%;height:auto}figcaption{color:var(--muted);font:13px/1.6 sans-serif;margin-top:10px}
 .source{font:13px/1.5 sans-serif;color:var(--muted)}
+header .kv{max-width:1100px;margin-top:24px}header .cap{font-weight:bold}
+header .kv tr{background:transparent}header .kv a{color:inherit}
 @media(max-width:900px){.layout{display:block}nav{border-bottom:1px solid var(--line);border-right:0}nav ol{columns:2}main{padding:16px 20px}}
 @media print{body{background:white;font-size:10pt}header{padding:24px;background:white;color:var(--ink)}h1{font-size:25pt}.layout{display:block}nav{display:none}main{padding:0}figure{break-inside:avoid}h2,h3{break-after:avoid}table{font-size:8pt}th,td{padding:5px}thead{display:table-header-group}}
 </style>
@@ -30,6 +32,14 @@ figure{margin:26px 0}svg,img{display:block;max-width:100%;height:auto}figcaption
 <p>Document {{ doc.number }} | Revision {{ doc.revision }}{% if doc.date %} | {{ doc.date }}{% endif %}</p>
 {% if doc.assessment_label or doc.prepared_by or doc.checked_by or doc.approved_by %}<div id="document-control">{% if doc.assessment_label %}<p>{{ doc.assessment_label }}</p>{% endif %}
 {% if doc.prepared_by or doc.checked_by or doc.approved_by %}<p>{% if doc.prepared_by %}Prepared: {{ doc.prepared_by }}{% endif %}{% if doc.checked_by %}{% if doc.prepared_by %} | {% endif %}Checked: {{ doc.checked_by }}{% endif %}{% if doc.approved_by %}{% if doc.prepared_by or doc.checked_by %} | {% endif %}Approved: {{ doc.approved_by }}{% endif %}</p>{% endif %}</div>{% endif %}
+<div class="kv">
+<div class="cap">Sign-off</div>
+<table>
+          <tr><td>AI assistance</td><td>{{ signoff.assistance }}</td></tr>
+          <tr><td>Sources</td><td>{% for key, url in signoff.sources %}{% if url %}<a href="{{ url }}">{{ key }}</a>{% else %}{{ key }} — not established{% endif %}{% if not loop.last %} · {% endif %}{% else %}not established{% endfor %}</td></tr>
+          <tr><td>Independent check</td><td>{{ signoff.check }}</td></tr>
+</table>
+</div>
 </header>
 <div class="layout">
 <nav aria-label="Contents"><ol>

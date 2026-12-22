@@ -180,7 +180,10 @@ def finish_b401_assessment(
         status["checks"],
     )
     result_status = results["status"]
-    assert isinstance(result_status, dict)
+    if not isinstance(result_status, dict):
+        raise TypeError(
+            "results['status'] must be a dict, got " + type(result_status).__name__
+        )
     result_status.update(
         governing_family=status["governing_family"],
         governing_case=status["governing_case"],

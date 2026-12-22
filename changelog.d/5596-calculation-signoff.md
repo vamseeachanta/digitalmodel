@@ -1,0 +1,1 @@
+- Calculation reports identify AI assistance, link public input sources and require an independent check method and result for approval.

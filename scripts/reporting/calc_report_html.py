@@ -9,9 +9,19 @@ from datetime import date, datetime
 from html import escape as html_escape
 from pathlib import Path
 
+# The YAML generator also runs directly from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from digitalmodel._report_signoff import sign_off  # noqa: E402
+
 from script_json import script_json  # noqa: E402
+
+# Standalone checkout, including the PyYAML-only CLI.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
+from digitalmodel.common.calculation_sheet import (  # noqa: E402
+    Decision, UNKNOWN, display_unit, display_value, input_cells, inputs_table, numeric,
+)
 
 # ── Supported-claim guardrails ───────────────────────────────────────────────
 ILLUSTRATIVE_EXAMPLE_LINE = (
@@ -280,6 +290,7 @@ def status_badge_class(status):
 
 def pass_fail_badge(pf):
     """Return HTML badge for pass/fail."""
+    pf = str(pf).lower()
     if pf == "pass":
         return '<span class="badge badge-pass">PASS</span>'
     elif pf == "fail":
@@ -287,7 +298,15 @@ def pass_fail_badge(pf):
     return "—"
 
 
-def build_hero(meta, standard, show_notice=True):
+def report_signoff(meta, inputs, verification):
+    status = printable_verification_status(verification or {})
+    return sign_off(
+        meta, ((item["name"], item.get("source")) for item in inputs),
+        approved=str(status).strip().casefold() == "approved",
+    )
+
+
+def build_hero(meta, standard, show_notice=True, *, inputs=(), verification=None):
     """Build the hero header HTML."""
     status = printable_status(meta)
     status_html = ""
@@ -313,6 +332,20 @@ def build_hero(meta, standard, show_notice=True):
                 f'\n        <div class="meta-chip"><strong>{label}</strong>'
                 f'{html_escape(role["name"])} ({html_escape(role["date"])})</div>'
             )
+    signoff = report_signoff(meta, inputs, verification)
+    sources = " · ".join(
+        f'<a href="{html_escape(url)}">{html_escape(name)}</a>' if url
+        else f"{html_escape(name)} — not established"
+        for name, url in signoff.sources
+    )
+    for label, value in (
+        ("AI assistance", html_escape(signoff.assistance)),
+        ("Sources", sources or "not established"),
+        ("Independent check", html_escape(signoff.check)),
+    ):
+        role_html += (
+            f'\n        <div class="meta-chip"><strong>{label}</strong>{value}</div>'
+        )
     project_html = ""
     if meta.get("project"):
         project_html = (
@@ -346,28 +379,48 @@ def build_computed_hero(meta, standard):
 
 
 def build_inputs_card(inputs):
-    """Build inputs table card."""
-    rows = ""
-    for inp in inputs:
-        src = html_escape(str(inp.get("source", "—")))
-        rows += (
-            f'      <tr>\n'
-            f'        <td><strong>{html_escape(inp["name"])}</strong></td>\n'
-            f'        <td class="katex-inline">${html_escape(inp["symbol"])}$</td>\n'
-            f'        <td>{inp["value"]}</td>\n'
-            f'        <td>{html_escape(inp["unit"])}</td>\n'
-            f'        <td>{src}</td>\n'
-            f'      </tr>\n'
-        )
-    return f"""\
-<div class="card">
-  <h2>Inputs</h2>
-  <table>
-    <thead><tr><th>Name</th><th>Symbol</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead>
-    <tbody>
-{rows}    </tbody>
-  </table>
-</div>"""
+    return inputs_table(inputs)
+
+
+def report_decision(data):
+    """Use reported statuses only. Never infer adequacy from a rounded ratio."""
+    outputs = data["outputs"]
+    checks = [row for row in outputs if "pass_fail" in row or "limit" in row]
+    failed = [row for row in checks if str(row.get("pass_fail")).upper() == "FAIL"]
+    verdict = UNKNOWN
+    if failed:
+        verdict = "FAIL"
+    elif checks and all(
+        str(row.get("pass_fail")).upper() == "PASS" and numeric(row["value"])
+        for row in checks
+    ):
+        verdict = "PASS"
+
+    def is_ratio(row):
+        name = row["name"].casefold().replace("utilization", "utilisation")
+        return (row["unit"] in ("-", "—", "", "1") and numeric(row["value"])
+                and ("utilisation" in name or name == "unity check"
+                     or (name == "factored damage" and row.get("limit") == 1)))
+
+    ratios = [row for row in failed or checks or outputs if is_ratio(row)]
+    governing = max(ratios, key=lambda row: row["value"], default=None)
+    conclusions = data.get("conclusions") or {}
+    check = conclusions.get("governing_check")
+    if not check and governing:
+        check = governing["name"]
+    if not check and len(failed or checks) == 1:
+        check = (failed or checks)[0]["name"]
+    return Decision(verdict, conclusions.get("utilisation", governing and governing["value"]),
+                    check or UNKNOWN, conclusions.get("code_utilisations", {}))
+
+
+def output_cells(out):
+    unit, name = out["unit"], out["name"]
+    limit = out.get("limit")
+    value = display_value(out["value"], unit, name, limit)
+    # Limits include both minimum lives and maximum demands.
+    bound = display_value(limit, unit, name, out["value"]) if limit is not None else "—"
+    return value, display_unit(unit), bound
 
 
 def build_methodology_card(meth):
@@ -409,14 +462,13 @@ def build_outputs_card(outputs):
     rows = ""
     for out in outputs:
         pf = pass_fail_badge(out.get("pass_fail"))
-        limit = out.get("limit", "")
-        limit_str = f"≤ {limit}" if limit else "—"
+        value, unit, limit_str = map(html_escape, output_cells(out))
         rows += (
             f'      <tr>\n'
             f'        <td><strong>{html_escape(out["name"])}</strong></td>\n'
             f'        <td class="katex-inline">${html_escape(out["symbol"])}$</td>\n'
-            f'        <td>{out["value"]}</td>\n'
-            f'        <td>{html_escape(out["unit"])}</td>\n'
+            f'        <td>{value}</td>\n'
+            f'        <td>{unit}</td>\n'
             f'        <td>{pf}</td>\n'
             f'        <td>{limit_str}</td>\n'
             f'      </tr>\n'
@@ -661,14 +713,14 @@ def build_materials_card(materials):
     """Build materials table card."""
     rows = ""
     for mat in materials:
-        src = html_escape(str(mat.get("source", "—")))
+        value, unit, src = map(html_escape, input_cells(mat)[2:])
         pf = mat.get("partial_factor", "—")
         rows += (
             f'      <tr>\n'
             f'        <td>{html_escape(mat["name"])}</td>\n'
             f'        <td>{html_escape(str(mat["grade"]))}</td>\n'
-            f'        <td>{mat["value"]}</td>\n'
-            f'        <td>{html_escape(mat["unit"])}</td>\n'
+            f'        <td>{value}</td>\n'
+            f'        <td>{unit}</td>\n'
             f'        <td>{src}</td>\n'
             f'        <td>{pf}</td>\n'
             f'      </tr>\n'

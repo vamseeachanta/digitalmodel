@@ -18,5 +18,10 @@
     "change": "A safety factor in Table 7.2 now carries the digits that separate it from the factor beside it, so 1.66996 against 1.67 reads 1.66996, not 1.6700, beside a failed screen (PRO-122). No tension, factor or pass result changed, and every value of this example reads as in revision C.",
     "date": "2026-12-20",
     "revision": "D"
+  },
+  {
+    "change": "The inventoried OrcaFlex writer (orcaflex_generator.py) dumps with the no-alias OrcaFlexDumper, so an object used twice is written in full rather than as a YAML anchor and alias (assetutilities#250). The worked example does not use the writer; no tension, factor or pass result changed.",
+    "date": "2026-12-21",
+    "revision": "E"
   }
 ]

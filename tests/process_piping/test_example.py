@@ -24,3 +24,19 @@ def test_worked_example():
     assert result["selected_water_line"]["nps"] == 4
     assert result["gas_nps4"]["method"] == "isothermal"
     assert result["mixture_nps4"]["pressure_drop_pa"] is None
+
+
+def test_flange_rating_example():
+    """500 psig at 250 F selects Class 300 (500 / 667.5 = 0.749);
+    shell test 1.5 x 740 = 1110 -> 1125 psig. Test values typed from memory,
+    not a licensed table; confirm against the cited edition."""
+    path = (
+        Path(__file__).resolve().parents[2]
+        / "examples/workflows/process-piping/flange_rating_example.py"
+    )
+    spec = importlib.util.spec_from_file_location("flange_rating_example", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    result = module.run_example()
+    assert result["selection"]["lowest_passing_class"] == 300
+    assert result["shell_test"]["shell_test_psig"] == 1125.0

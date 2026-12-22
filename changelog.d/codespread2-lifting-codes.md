@@ -1,0 +1,1 @@
+- `code_sensitivity` registers two lifting modules: `lifting_padeye` (governing padeye utilisation, DNVGL-ST-N001 against DNV 2.7-3) and `lift_dynamic_factor` (N001 Table 16-1, 2.7-3 Table 3-4, API RP 2A-WSD 2.4.2.c); no existing engineering number changes.

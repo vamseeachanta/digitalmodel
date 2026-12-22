@@ -170,7 +170,7 @@ class ConfigureApplicationInputs():
                 self.ApplicationInputFile = 'tests/test_data/' + self.basename + "/" + self.basename + '.yml'
                 data = pkgutil.get_data(__name__.rsplit('.', 2)[0],
                                         self.ApplicationInputFile)
-            except:
+            except Exception:
                 self.ApplicationInputFile = 'tests/test_data/' + self.basename + '.yml'
                 data = pkgutil.get_data(__name__.rsplit('.', 2)[0],
                                         self.ApplicationInputFile)
@@ -188,7 +188,7 @@ class ConfigureApplicationInputs():
                 print(
                     "Updating default values with contents in file {0}".format(
                         self.customYaml))
-        except:
+        except Exception:
             self.customYaml = None
             print(
                 "No update values file is provided. Running program default values "
@@ -308,7 +308,7 @@ class ConfigureApplicationInputs():
             if self.cfg['Analysis']['fe_folder'] == None:
                 self.cfg['Analysis']['fe_folder'] = self.cfg['Analysis'][
                     'result_folder']
-        except:
+        except Exception:
             pass
 
     def convert_cfg_to_attribute_dictionary(self):
@@ -368,7 +368,7 @@ class SaveApplicationResults():
                             CustomInputs = json.dumps(yaml.safe_load(
                                 ymlfile),
                                                       default=str)
-                        except:
+                        except Exception:
                             CustomInputs = None
                 else:
                     CustomInputs = None
@@ -403,5 +403,5 @@ class SaveApplicationResults():
             }
 
             dbe.executeNoDataQuery(ApplicationRunQuery, params=ApplicationRunParams)
-        except:
+        except Exception:
             print("Encountered error while saving application result to db")

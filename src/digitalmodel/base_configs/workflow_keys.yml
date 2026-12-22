@@ -141,6 +141,7 @@ _read_by_code:
 - ct_hydraulics
 - current_profiles
 - custom_parameters
+- damping_ratios
 - data
 - dataFrame
 - data_byte
@@ -170,6 +171,7 @@ _read_by_code:
 - download_to
 - drill_floor_height_m
 - dual_gradient
+- duration_s
 - dynmoor_mooring
 - elastic_buckling
 - electrical
@@ -211,6 +213,7 @@ _read_by_code:
 - fpso_mooring
 - fpso_mooring_full
 - free_span
+- gamma
 - geometry
 - geotechnical
 - gml_simulated_grid
@@ -223,6 +226,7 @@ _read_by_code:
 - hipps_setpoint_MPa
 - histogram
 - hole_diameter_mm
+- hs_m
 - hull_girder_screening
 - hull_wastage_screen
 - hydro_coefficients
@@ -263,9 +267,11 @@ _read_by_code:
 - lower_flex_joint_height_m
 - map_list
 - marker
+- mass_kg
 - master_settings
 - masterlink
 - material
+- max_dt_s
 - mbr_limit_m
 - mes
 - modal_plots
@@ -313,6 +319,7 @@ _read_by_code:
 - passing_ship_forces
 - pattern
 - period
+- periods_s
 - pile_capacity
 - pipe_cross_section
 - pipe_data
@@ -326,6 +333,7 @@ _read_by_code:
 - plotSettings
 - plot_multiple
 - plot_settings
+- point
 - pore_pressure
 - pre_conditions
 - preprocess
@@ -340,6 +348,7 @@ _read_by_code:
 - rao_plot
 - rao_spectral_fatigue
 - rao_tabulation
+- raos
 - rates
 - reactance_ohm_per_m
 - reference_elevation_file
@@ -373,8 +382,10 @@ _read_by_code:
 - screening_reason
 - screening_status
 - seawater_density_kg_m3
+- seeds
 - sets
 - settings_master
+- settling_efolds
 - sheet_name
 - shift
 - ship_design
@@ -419,6 +430,7 @@ _read_by_code:
 - time_series
 - time_series_settings
 - time_series_settings_master
+- tp_s
 - transform
 - transform_character
 - transformation_groups

@@ -161,10 +161,6 @@ class TestINPWriter:
         content = out.read_text()
         assert "*NODE" in content
         lines = content.split("\n")
-        node_lines = [
-            l for l in lines
-            if l.strip() and not l.startswith("*") and l.split(",")[0].strip().isdigit()
-        ]
         # Filter to lines in the NODE section
         in_node = False
         node_ids = []
@@ -177,7 +173,7 @@ class TestINPWriter:
             if in_node and line.strip():
                 node_ids.append(int(line.split(",")[0].strip()))
         assert node_ids[0] == 1, "First node ID must be 1 (1-based)"
-        assert len(node_ids) == 4
+        assert node_ids == [1, 2, 3, 4]
 
     def test_element_section_c3d4(self, simple_mesh, tmp_dir):
         """Tetrahedron 4 maps to C3D4 element type."""
@@ -591,16 +587,16 @@ class TestCantileverAnalytical:
         L, b, h = 1.0, 0.1, 0.1
         E = 210e9  # Pa
         P = 1000.0  # N
-        I = b * h**3 / 12.0  # 8.3333e-6 m^4
-        delta = P * L**3 / (3.0 * E * I)
+        inertia = b * h**3 / 12.0  # 8.3333e-6 m^4
+        delta = P * L**3 / (3.0 * E * inertia)
         # Hand calc: 1000 / (3 * 210e9 * 8.3333e-6) = 1.9048e-4 m
         assert abs(delta - 1.9048e-4) / 1.9048e-4 < 0.001
 
     def test_cantilever_deflection_scales_with_length_cubed(self):
         """δ scales as L³ — doubling length gives 8× deflection."""
-        E, P, I = 210e9, 1000.0, 8.3333e-6
-        delta_1 = P * 1.0**3 / (3.0 * E * I)
-        delta_2 = P * 2.0**3 / (3.0 * E * I)
+        E, P, inertia = 210e9, 1000.0, 8.3333e-6
+        delta_1 = P * 1.0**3 / (3.0 * E * inertia)
+        delta_2 = P * 2.0**3 / (3.0 * E * inertia)
         assert abs(delta_2 / delta_1 - 8.0) < 1e-10
 
     def test_cantilever_deflection_scales_with_inertia(self):
@@ -632,11 +628,17 @@ class TestFEMChain:
         not (GMSH_AVAILABLE and is_calculix_available()),
         reason="Requires gmsh and CalculiX (ccx)",
     )
-    def test_plate_with_hole_kt(self):
-        """AC: Plate with hole Kt within 5% of 3.0 (infinite plate theory)."""
-        chain = FEMChain()
-        result = chain.run_plate_validation(sigma_applied=100.0)
-        kt = result["kt"]
+    @pytest.mark.slow
+    def test_plate_with_hole_kt(self, tmp_path):
+        """Establish domain sensitivity before the original Kirsch check."""
+        from digitalmodel.fea.mesh_machine.components.plate_with_hole import run_hole_study
+
+        study = run_hole_study(tmp_path)
+        assert study.sides_mm == (200, 400, 800)
+        assert max(study.changes_pct) <= 5
+        assert study.reference_error_pct <= 5
+        assert study.status == "REFERENCE_MATCH"
+        kt = study.kt[0]  # retain the original 200 mm square regression
         assert abs(kt - 3.0) / 3.0 < 0.05, (
             f"Kt = {kt:.3f}, expected ~3.0 (within 5%)"
         )
@@ -671,8 +673,8 @@ class TestFEMChain:
         b, h = 0.1, 0.1
         E = 210000e6  # Pa
         P = 1000.0  # N
-        I = b * h**3 / 12.0  # Second moment of area
-        delta_exact = P * L**3 / (3.0 * E * I)
+        inertia = b * h**3 / 12.0  # Second moment of area
+        delta_exact = P * L**3 / (3.0 * E * inertia)
 
         n_elems = 10
         dx = L / n_elems
@@ -701,10 +703,11 @@ class TestFEMChain:
         writer.add_load("TIP", "cload", P, direction=(0, 1, 0))
         writer.add_step()
 
-        inp_path = writer.write(tmp_dir / "cantilever.inp")
+        writer.write(tmp_dir / "cantilever.inp")
 
         # Run ccx
-        import subprocess, os
+        import os
+        import subprocess
         result = subprocess.run(
             ["ccx", "-i", "cantilever"],
             cwd=str(tmp_dir),

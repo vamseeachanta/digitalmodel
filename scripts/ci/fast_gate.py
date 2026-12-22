@@ -78,6 +78,7 @@ import json
 import os
 from pathlib import Path
 import re
+from statistics import median
 import subprocess
 import sys
 import time
@@ -137,7 +138,8 @@ WORKFLOW_MAX = 24
 def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_MAX) -> dict:
     """Reference test nodes of the workflows and atlases whose recorded sources changed.
 
-    Returns ``nodes`` (pytest node ids), ``reasons`` (per changed path) and
+    Returns ``nodes`` (pytest node ids), ``atlases`` (ids), ``pages`` (generators),
+    ``reasons`` (per changed path) and
     ``sampled`` (None, or the affected and run counts when above ``limit``)."""
     import hashlib
 
@@ -145,7 +147,7 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
     if not path.is_file():
         if root == ROOT:
             raise FileNotFoundError(path)
-        return {"nodes": [], "pages": [], "reasons": {}, "sampled": None}
+        return {"nodes": [], "pages": [], "atlases": [], "reasons": {}, "sampled": None}
     record = json.loads(path.read_text(encoding="utf-8"))
     # Traces capture imported source. The registry also owns non-Python
     # inputs, prerequisites, explicit command arguments and published files.
@@ -188,7 +190,8 @@ def recorded_runs(changed: list[str], root: Path = ROOT, limit: int = WORKFLOW_M
         sampled = {"affected": len(workflows), "run": limit}
     nodes = [f"{WORKFLOW_TEST}[{wid}]" for wid in run]
     nodes += [f"{ATLAS_STATUS_TEST}[{wid}]" for wid in sorted(atlases)]
-    return {"nodes": nodes, "pages": sorted(pages), "reasons": reasons, "sampled": sampled}
+    return {"nodes": nodes, "pages": sorted(pages), "atlases": sorted(atlases),
+            "reasons": reasons, "sampled": sampled}
 
 
 # Committed records that pin source or data files by path, read by a test without an import
@@ -376,6 +379,29 @@ def needs(selected: set[str], owners: dict) -> dict:
     }
 
 
+def split_tests(selected: list[str], durations: dict[str, float], runner_count: int = 2) -> tuple[set[str], ...]:
+    """Assign longest files first, keeping all node IDs of a file on one runner."""
+    if runner_count < 1:
+        raise ValueError("runner_count must be positive")
+    by_file: dict[str, set[str]] = {}
+    for test in selected:
+        by_file.setdefault(test.partition("::")[0], set()).add(test)
+
+    # Estimate untimed files from this selection. With no measurements, balance by count.
+    known = [durations[path] for path in by_file if durations.get(path, 0) > 0]
+    fallback = median(known) if known else 0
+    costs = {path: durations.get(path, fallback) for path in by_file}
+    runners = tuple(set() for _ in range(runner_count))
+    seconds = [0.0] * runner_count
+    counts = [0] * runner_count
+    for path in sorted(by_file, key=lambda path: (-costs[path], path)):
+        index = min(range(runner_count), key=lambda i: (seconds[i], counts[i]))
+        runners[index].update(by_file[path])
+        seconds[index] += costs[path]
+        counts[index] += 1
+    return runners
+
+
 def run_groups(selected: list[str], owners: dict, serial: list[str],
                whole: list[str] = (), durations: dict[str, float] | None = None) -> list[dict]:
     """Group the selected files by extras and isolation, longest first.
@@ -482,18 +508,27 @@ def atlas_basis(root: Path = ROOT) -> set[str]:
     tree = ast.parse((root / ATLAS_REFRESH).read_text(encoding="utf-8"))
     (table,) = [node.value for node in tree.body
                 if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "SOURCE_FILES"]
-    rows = load_registry(root / ATLAS_REGISTRY)["workflows"]
+    # Only the recorded paths are needed, so a sparse checkout is enough.
+    rows = load_registry(root / ATLAS_REGISTRY, check_files=False)["workflows"]
     return {ATLAS_REGISTRY, REGISTRY_LOADER, ATLAS_REFRESH,
             *(path for paths in ast.literal_eval(table).values() for path in paths),
             *(row["input"] for row in rows if row.get("parametric"))}
 
 
+# Modules whose tests read blobs or commits older than the two-commit PR checkout.
+HISTORY_READERS = ("legacy_evidence", "historical_provenance")
+
+
 def needs_history(selected: list[str], root: Path = ROOT) -> bool:
     """True when a selected test reads evidence at an earlier commit of main.
 
-    The pull request checkout holds two commits; those tests need the history."""
-    return any("legacy_evidence" in (root / path).read_text(encoding="utf-8", errors="replace")
-               for path in selected if (root / path).is_file())
+    The pull request checkout holds two commits; those tests need the history.
+    Both evidence readers count: ``legacy_evidence`` and ``historical_provenance``,
+    whose check of atlases/historical-provenance.json reads retained blobs."""
+    files = {test.partition("::")[0] for test in selected}
+    return any(any(reader in (root / path).read_text(encoding="utf-8", errors="replace")
+                   for reader in HISTORY_READERS)
+               for path in files if (root / path).is_file())
 
 
 def read_list(path: Path) -> list[str]:
@@ -513,11 +548,22 @@ def changed_files(base: str, head: str) -> list[str]:
 
 def read_owners(root: Path, changed: list[str]) -> tuple[dict, bool]:
     """Read fresh ownership and module readers without persisting PR-specific data."""
-    from generate_owners import generate_with_readers
+    from generate_owners import generate_with_readers, shard_header, shard_tests
 
-    fresh, readers = generate_with_readers(root, set(changed))
     committed = root / OWNERS_PATH
-    current = committed.is_file() and committed.read_text(encoding="utf-8") == fresh
+    saved = committed.read_text(encoding="utf-8") if committed.is_file() else ""
+    paths = set(map(detector.normalize_root, changed))
+    gates = None
+    if paths and not any(path.startswith("src/digitalmodel/") for path in paths):
+        # Only source changes consult the import graph. A different shard
+        # table already proves the snapshot stale. If it matches, still check
+        # the source rows before reporting that the snapshot is current.
+        gates = shard_tests(root)
+        header = shard_header(gates)
+        if not saved.startswith(header):
+            return load_owners(header), False
+    fresh, readers = generate_with_readers(root, paths, gates=gates)
+    current = saved == fresh
     return {**load_owners(fresh), "module_readers": readers}, current
 
 
@@ -588,11 +634,22 @@ def command_select(args: argparse.Namespace) -> int:
         result = {**result, **needs(set(result["selected"]) | set(nodes), owners),
                   "workflow_nodes": nodes, "workflow_sample": runs["sampled"],
                   "generated_pages": runs["pages"]}
-        # Supplemental PR timings affect order only. Keep the nightly data
+        # Supplemental PR timings affect scheduling only. Keep the nightly data
         # as the sole input to the slow-file cutoffs above.
         priority = DURATIONS.with_name("pr_durations.json")
         if args.durations == DURATIONS and priority.is_file():
             durations.update(json.loads(priority.read_text(encoding="utf-8")))
+        if args.runner is not None:
+            if not 1 <= args.runner <= args.runner_count:
+                raise ValueError("--runner must be between 1 and --runner-count")
+            selected = split_tests(result["selected"], durations, args.runner_count)[args.runner - 1]
+            result.update(all_selected=result["selected"], **needs(selected, owners))
+            result["workflow_nodes"] = [node for node in nodes if node in selected]
+            # Page comparisons are independent of pytest and run once per pull request.
+            if args.runner != 1:
+                result["generated_pages"] = []
+    elif args.runner is not None:
+        raise ValueError("--runner requires --pr")
     # The contracts run with their slow tests: every pull request runs them (#5109).
     whole = sorted(set(read_list(args.contracts)) & set(result["selected"])) if args.pr else []
     result.update(base=args.base, head=args.head, owners_current=current, skip_tests=not result["selected"], whole=whole,
@@ -732,8 +789,8 @@ def command_run(args: argparse.Namespace) -> int:
             counts[key] += value
     pages = selection.get("generated_pages") or []
     if pages:
-        # Pull requests do not build the docs; rebuild only the pages whose generators
-        # read a changed file and compare them with the committed bytes (#5451, #5453).
+        # The required gate rebuilds only the pages whose generators
+        # read a changed file and compares them with the committed bytes (#5451, #5453).
         print(f"fast gate: rebuilding {len(pages)} generated pages", flush=True)
         began = time.monotonic()
         code = subprocess.run(page_check_command(pages, args.uv_with), cwd=ROOT).returncode
@@ -852,6 +909,8 @@ def main(argv: list[str] | None = None) -> int:
     chooser.add_argument("--head", required=True)
     chooser.add_argument("--out", type=Path, required=True)
     chooser.add_argument("--pr", action="store_true", help="pull request gate: small selection plus smoke set")
+    chooser.add_argument("--runner", type=int, help="select one numbered PR test partition")
+    chooser.add_argument("--runner-count", type=int, default=2, help="number of PR test partitions")
     chooser.add_argument("--durations", type=Path, default=DURATIONS)
     chooser.add_argument("--smoke", type=Path, default=ROOT / "scripts/ci/smoke_tests.txt")
     chooser.add_argument("--harness", type=Path, default=ROOT / "scripts/ci/ci_harness_tests.txt")

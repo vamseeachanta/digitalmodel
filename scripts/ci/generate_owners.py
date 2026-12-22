@@ -36,6 +36,8 @@ import ast
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 import difflib
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -120,9 +122,62 @@ def _parse_task(task: tuple[Path, str | None, bool]) -> tuple[set[str], set[str]
     return _imported_names(*task)
 
 
+# Optional content-addressed store of parse results (PARSE_CACHE_ENV names a JSON file).
+# A result depends only on the file bytes, the anchor package and load_only, so the key
+# is exactly those three: an edited file gets a new key and is parsed again. The PR CI
+# image (scripts/ci/ci_image.sh) carries a store built on main; a PR then parses only
+# the files it changed. The store is written only when PARSE_CACHE_WRITE_ENV is set.
+PARSE_CACHE_ENV = "FAST_GATE_PARSE_CACHE"
+PARSE_CACHE_WRITE_ENV = "FAST_GATE_PARSE_CACHE_WRITE"
+PARSE_CACHE_VERSION = 1
+
+
+def _content_key(path: Path, package: str | None, load_only: bool) -> str | None:
+    try:
+        digest = hashlib.blake2b(path.read_bytes(), digest_size=20).hexdigest()
+    except OSError:
+        return None
+    return f"{digest}|{package or ''}|{int(load_only)}"
+
+
+def _read_parse_cache(store: Path) -> dict[str, list[list[str]]]:
+    try:
+        data = json.loads(store.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict) or data.get("version") != PARSE_CACHE_VERSION:
+        return {}
+    entries = data.get("entries")
+    return entries if isinstance(entries, dict) else {}
+
+
 def prefetch(tasks: list[tuple[Path, str | None, bool]]) -> None:
     """Parse many files at once over the available cores; results go to _PARSED."""
     tasks = [task for task in dict.fromkeys(tasks) if task not in _PARSED]
+    store = Path(os.environ[PARSE_CACHE_ENV]) if os.environ.get(PARSE_CACHE_ENV) else None
+    keys: dict[tuple[Path, str | None, bool], str | None] = {}
+    if store is not None:
+        cached = _read_parse_cache(store)
+        keys = {task: _content_key(*task) for task in tasks}
+        missing = []
+        for task in tasks:
+            entry = cached.get(keys[task]) if keys[task] else None
+            if entry is None:
+                missing.append(task)
+            else:
+                _PARSED[task] = (set(entry[0]), set(entry[1]))
+        tasks = missing
+    _parse_all(tasks)
+    if store is not None and tasks and os.environ.get(PARSE_CACHE_WRITE_ENV):
+        for task in tasks:
+            if keys.get(task):
+                names, strings = imported_names(*task)
+                cached[keys[task]] = [sorted(names), sorted(strings)]
+        store.parent.mkdir(parents=True, exist_ok=True)
+        store.write_text(json.dumps({"version": PARSE_CACHE_VERSION, "entries": cached}), encoding="utf-8")
+
+
+def _parse_all(tasks: list[tuple[Path, str | None, bool]]) -> None:
     workers = min(len(tasks) // 200 + 1, os.cpu_count() or 1)
     if workers > 1:
         try:
@@ -228,7 +283,18 @@ def generate(root: Path = ROOT) -> str:
     return generate_with_readers(root, set())[0]
 
 
-def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str, set[str]]]:
+def shard_header(gates: dict[str, tuple[list[str], list[str]]]) -> str:
+    """The complete shard table, before any source ownership rows."""
+    lines = [HEADER, "version = 1", ""]
+    for domain, (tests, extras) in sorted(gates.items()):
+        lines.extend([f'[shards.{domain}]', array("tests", tests), array("extras", extras), ""])
+    return "\n".join(lines)
+
+
+def generate_with_readers(
+    root: Path, changed: set[str], *,
+    gates: dict[str, tuple[list[str], list[str]]] | None = None,
+) -> tuple[str, dict[str, set[str]]]:
     """Collect exact PR readers in the same pass as the folder-level ownership table.
 
     The extra index is local to this checkout. A deleted file or a package
@@ -279,7 +345,8 @@ def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str,
             pending.extend(edges.get(module, ()))
         return seen
 
-    gates = shard_tests(root)
+    if gates is None:
+        gates = shard_tests(root)
     shards = {domain: tests for domain, (tests, _) in gates.items()}
     tests_root = root / "tests"
     helper_cache: dict[tuple[Path, bool], tuple[set[str], set[str]]] = {}
@@ -349,12 +416,7 @@ def generate_with_readers(root: Path, changed: set[str]) -> tuple[str, dict[str,
         tests.update(local_readers[path])
         tests.update(unit_readers.get(unit_of(path), ()))
 
-    lines = [HEADER, "version = 1", ""]
-    for domain in sorted(shards):
-        lines.append(f'[shards.{domain}]')
-        lines.append(array("tests", shards[domain]))
-        lines.append(array("extras", gates[domain][1]))
-        lines.append("")
+    lines = [shard_header(gates)]
     universe = {test for tests in shards.values() for test in tests}
     folders = folder_members(universe)
     for unit in sorted(owners):

@@ -497,7 +497,7 @@ def test_from_cache_baseline_report_byte_identical_no_crash(tmp_path):
     """
     import shutil
 
-    repo_root = _GTM_DIR.parents[3]
+    repo_root = _GTM_DIR.parents[2]
     paths = load_demo03_paths(_BASELINE_CONFIG_PATH)
     results_path = paths.results_root / "demo_03_mudmat_installation_results.json"
     report_path = paths.output_root / "demo_03_mudmat_installation_report.html"
@@ -538,7 +538,7 @@ def test_from_cache_refuses_non_default_config_including_hs_excluding_reference(
     import shutil
     import yaml as _yaml
 
-    repo_root = _GTM_DIR.parents[3]
+    repo_root = _GTM_DIR.parents[2]
     raw = _yaml.safe_load(_BASELINE_CONFIG_PATH.read_text(encoding="utf-8"))
     results_root = tmp_path / "results"
     output_root = tmp_path / "output"
@@ -570,7 +570,7 @@ def test_schema_invalid_config_clean_exit_2(tmp_path):
     SweepConfigError traceback nor a misleading 'using committed defaults' warning."""
     import yaml as _yaml
 
-    repo_root = _GTM_DIR.parents[3]
+    repo_root = _GTM_DIR.parents[2]
     raw = _yaml.safe_load(_BASELINE_CONFIG_PATH.read_text(encoding="utf-8"))
     raw["sweep"]["bogus_axis"] = [1, 2, 3]           # additionalProperties: False -> invalid
     cfg = tmp_path / "bad.yml"
@@ -590,7 +590,7 @@ def test_cli_config_smoke(tmp_path):
     import shutil
     import subprocess
 
-    repo_root = _GTM_DIR.parents[3]  # .../dm-gtm-demo03
+    repo_root = _GTM_DIR.parents[2]
     # Build a tmp config pointing artifacts at tmp dirs (so we don't touch the demo's tree).
     import yaml as _yaml
 

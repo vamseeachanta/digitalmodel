@@ -1,0 +1,7 @@
+{
+  "hull": {"length_m": 180, "beam_m": 30, "draft_m": 5, "depth_m": 10, "mass_kg": 22140000},
+  "stiffness_kN_m": 1000,
+  "amplitude_m": 1.0,
+  "cd": 1.0,
+  "current_m_s": 0.0
+}

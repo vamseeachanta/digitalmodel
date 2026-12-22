@@ -177,6 +177,9 @@ def v2_data(minimal_valid, v2_scope, v2_design_basis, v2_materials,
     data["sensitivity"] = v2_sensitivity
     data["validation"] = v2_validation
     data["verification"] = v2_verification
+    data["metadata"]["independent_check"] = {
+        "method": v2_verification["method"], "result": v2_verification["findings"],
+    }
     data["conclusions"] = v2_conclusions
     return data
 
@@ -252,6 +255,9 @@ class TestSchemaV2Validation:
     def test_v2_with_verification_validates(self, minimal_valid, v2_verification):
         from generate_calc_report import load_and_validate
         minimal_valid["verification"] = v2_verification
+        minimal_valid["metadata"]["independent_check"] = {
+            "method": v2_verification["method"], "result": v2_verification["findings"],
+        }
         result = load_and_validate(minimal_valid)
         assert result["verification"]["checker"] == "J. Smith, PE"
 

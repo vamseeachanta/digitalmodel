@@ -26,7 +26,6 @@ Reuses the validated framework (do not rebuild):
 
 Run inside an OpenFOAM environment, e.g.::
 
-    source /usr/lib/openfoam/openfoam2312/etc/bashrc
     uv run python scripts/cfd/run_sloshing_benchmark.py all \
         --work-dir $HOME/sloshing_cfd_work
 """
@@ -99,6 +98,7 @@ def run_free_decay(work_dir: Path) -> Dict[str, Any]:
             "fill_depth_m": round(config.fill_depth, 5),
             "case": config.name,
             "mesh": [config.nx, config.ny, 1],
+            **result.metadata,
             "solver_status": result.status.value,
             "runtime_s": round(result.duration_seconds, 1),
         }
@@ -172,6 +172,7 @@ def run_forced_roll(work_dir: Path) -> Dict[str, Any]:
             "drive_period_s": drive_period,
             "drive_freq_hz": round(1.0 / drive_period, 5),
             "case": config.name,
+            **result.metadata,
             "solver_status": result.status.value,
             "runtime_s": round(result.duration_seconds, 1),
         }
@@ -244,7 +245,7 @@ def _load_manifest() -> Dict[str, Any]:
     return {
         "meta": {
             "generated_by": "scripts/cfd/run_sloshing_benchmark.py",
-            "solver": "interFoam (VOF), OpenFOAM ESI v2312",
+            "solver": "interFoam (VOF), OpenCFD OpenFOAM",
             "epic": "#1429",
             "g": G,
             "analytical_relation": "omega1 = sqrt(pi*tanh(pi*h/L))",
@@ -268,6 +269,7 @@ def main(argv: List[str] | None = None) -> int:
     args.work_dir.mkdir(parents=True, exist_ok=True)
 
     manifest = _load_manifest()
+    manifest["meta"]["solver"] = "interFoam (VOF), OpenCFD OpenFOAM"
     if args.mode in ("free-decay", "all"):
         manifest["free_decay"] = run_free_decay(args.work_dir)
         _write_manifest(manifest)

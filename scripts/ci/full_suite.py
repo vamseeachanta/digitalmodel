@@ -3,7 +3,8 @@
 
     python scripts/ci/full_suite.py run               # all tests but the nightly-only ones
     python scripts/ci/full_suite.py run --all         # every test, as the nightly run
-    python scripts/ci/full_suite.py refresh JUNIT...  # rewrite the two lists below
+    python scripts/ci/full_suite.py refresh JUNIT...  # refresh default timings and nightly-only tests
+    python scripts/ci/full_suite.py refresh --all JUNIT...  # refresh full run timings only
 
 ``run`` starts one pytest process per worker. Each process collects only its
 own files; pytest-xdist would collect the whole suite in every worker. Files in
@@ -12,8 +13,8 @@ own files; pytest-xdist would collect the whole suite in every worker. Files in
 ``nightly_only_tests.txt`` lists the tests left to the nightly run. Only this
 script reads it: plain ``pytest``, the nightly shards, the pull request gate and
 the release workflow run the same tests as before.
-``full_suite_seconds.json`` holds the measured seconds of the longer test files
-and balances the processes.
+``full_suite_seconds.json`` balances the default run. ``nightly_seconds.json``
+includes the slow cases, so the longest files can start on separate workers.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CI = ROOT / "scripts/ci"
 NIGHTLY_ONLY = CI / "nightly_only_tests.txt"
 SECONDS = CI / "full_suite_seconds.json"
+ALL_SECONDS = CI / "nightly_seconds.json"
 SERIAL = CI / "serial_tests.txt"
 REPORTS = ROOT / "reports/full-suite"
 HEADER = """\
@@ -101,13 +103,18 @@ def report(label: str, code: int) -> None:
     print(f"{label}: exit {code}; {result[-1].strip('= ') if result else 'no result line, see the log'}")
 
 
+def file_seconds(*, include_nightly: bool) -> dict[str, float]:
+    path = ALL_SECONDS if include_nightly else SECONDS
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
 def command_run(args: argparse.Namespace) -> int:
     began = time.monotonic()
     REPORTS.mkdir(parents=True, exist_ok=True)
     for old in REPORTS.glob("*.xml"):
         old.unlink()
     nightly_only = [] if args.all else read_list(NIGHTLY_ONLY)
-    seconds = json.loads(SECONDS.read_text(encoding="utf-8")) if SECONDS.is_file() else {}
+    seconds = file_seconds(include_nightly=args.all)
     serial = [name for name in read_list(SERIAL) if (ROOT / name).is_file()]
     skipped = {*serial, *nightly_only}  # a file listed whole need not be collected
     shares = split([name for name in test_files() if name not in skipped], seconds, args.workers)
@@ -148,6 +155,11 @@ def measure(paths: list[Path]) -> tuple[dict[str, list[float]], dict[str, str]]:
     return times, files
 
 
+def write_seconds(path: Path, times: Counter[str], minimum: float) -> None:
+    weights = {name: round(value, 1) for name, value in sorted(times.items()) if value > minimum}
+    path.write_text(json.dumps(weights, indent=0) + "\n", encoding="utf-8")
+
+
 def command_refresh(args: argparse.Namespace) -> int:
     """A function is nightly-only when its tests take longer than the limit on average.
 
@@ -157,6 +169,14 @@ def command_refresh(args: argparse.Namespace) -> int:
     """
     paths = [found for path in args.junit for found in (sorted(path.rglob("*.xml")) if path.is_dir() else [path])]
     times, files = measure(paths)
+    if getattr(args, "all", False):
+        # The nightly sweep alone can take as long as a full share of other files.
+        # Keep its weight out of the default run, which deselects those cases.
+        totals: Counter[str] = Counter()
+        for nodeid, values in times.items():
+            totals[files[nodeid]] += sum(values)
+        write_seconds(ALL_SECONDS, totals, minimum=1.0)
+        return 0
     keep = set(read_list(NIGHTLY_ONLY)) if args.add else set()
     listed = keep | {nodeid for nodeid, values in times.items() if sum(values) / len(values) > args.limit}
     partly = {entry.split("::", 1)[0] for entry in keep}
@@ -168,8 +188,7 @@ def command_refresh(args: argparse.Namespace) -> int:
     for nodeid, values in times.items():
         if nodeid not in listed and files[nodeid] not in listed:
             rest[files[nodeid]] += sum(values)
-    SECONDS.write_text(json.dumps({name: round(value, 1) for name, value in sorted(rest.items()) if value > 0.3},
-                                  indent=0) + "\n", encoding="utf-8")
+    write_seconds(SECONDS, rest, minimum=0.3)
     print(f"{len(listed)} nightly-only entries; {sum(rest.values()):.0f} s left in {len(rest)} files")
     return 0
 
@@ -184,7 +203,9 @@ def main(argv: list[str] | None = None) -> int:
     refresh = commands.add_parser("refresh", help="rewrite the nightly-only list and the file times")
     refresh.add_argument("junit", nargs="+", type=Path)
     refresh.add_argument("--limit", type=float, default=0.05, help="seconds per test")
-    refresh.add_argument("--add", action="store_true", help="keep the entries already listed")
+    mode = refresh.add_mutually_exclusive_group()
+    mode.add_argument("--all", action="store_true", help="update only the file weights for run --all")
+    mode.add_argument("--add", action="store_true", help="keep the entries already listed")
     args = parser.parse_args(argv)
     return {"run": command_run, "refresh": command_refresh}[args.command](args)
 

@@ -242,6 +242,17 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     (tmp_path / "test_cited.py").write_text("from digitalmodel.legacy_evidence import read_evidence\n")
     assert fast_gate.needs_history(["test_plain.py", "test_gone.py"], tmp_path) is False
     assert fast_gate.needs_history(["test_plain.py", "test_cited.py"], tmp_path) is True
+    assert fast_gate.needs_history(["test_cited.py::test_case"], tmp_path) is True
+
+
+def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
+    # #5682: test_historical_provenance_retention.py reads retained blobs through
+    # historical_provenance and does not name legacy_evidence.
+    (tmp_path / "test_retained.py").write_text(
+        "from digitalmodel.parametric import historical_provenance as history\n")
+    assert fast_gate.needs_history(["test_retained.py"], tmp_path) is True
+    real = "tests/parametric/test_historical_provenance_retention.py"
+    assert fast_gate.needs_history([real], ROOT) is True
 
 
 @pytest.mark.parametrize("changed", [
@@ -646,7 +657,8 @@ def test_pr_keeps_module_readers_and_audits_within_the_same_domain(tmp_path, mon
     unknown = "src/digitalmodel/subsea/new.py"
     init = "src/digitalmodel/subsea/__init__.py"
     unread = "src/digitalmodel/subsea/unread.py"
-    owners, _ = fast_gate.read_owners(tmp_path, [joint, other, unknown, init, unread])
+    changed = ["README.md", "./" + joint, other, unknown, init, unread]
+    owners, _ = fast_gate.read_owners(tmp_path, changed)
     result = fast_gate.select([joint], owners, [], tmp_path, pr=True)
     assert result["shards"] == ["audit", "marine", "subsea"]
     assert result["selected"] == [
@@ -710,3 +722,116 @@ def test_worker_order_respects_duration_over_test_count():
     command = fast_gate.pytest_command(groups[0], Path("j.xml"), "4", "")
     assert command[3] == tests[-1]
     assert "--no-loadscope-reorder" in command
+
+
+def test_runner_split_counts_each_file_once_and_breaks_ties_by_path():
+    # 9 + 3 on the first runner, 6 + 6 on the second. Both nodes cost 9 together.
+    times = {"a": 9, "b": 6, "c": 6, "d": 3}
+    tests = ["b", "a::two", "c", "d", "a::one"]
+    expected = ({"a::one", "a::two", "d"}, {"b", "c"})
+    assert fast_gate.split_tests(tests, times) == expected
+    assert fast_gate.split_tests(tests[::-1], times) == expected
+    assert fast_gate.split_tests(["c", "b", "a"], {}) == ({"a", "c"}, {"b"})
+    assert fast_gate.split_tests(["a"], {}) == ({"a"}, set())
+
+
+@pytest.mark.parametrize("runner_count", [2, 4])
+def test_pr_runners_partition_the_final_selection_and_preserve_group_rules(select_for, monkeypatch, runner_count):
+    monkeypatch.setattr(fast_gate, "recorded_runs", lambda changed: {
+        "nodes": ["example.py::one", "example.py::two"], "sampled": None,
+        "pages": ["generate.py"], "reasons": {},
+    })
+    changed = [".github/workflows/pr-fast.yml", "tests/docs/test_source_locators.py"]
+    full = select_for(changed)
+    parts = [select_for(changed, "--runner", str(i), "--runner-count", str(runner_count))
+             for i in range(1, runner_count + 1)]
+    assert sorted(path for part in parts for path in part["selected"]) == full["selected"]
+    assert [part["generated_pages"] for part in parts] == [["generate.py"], *([[]] * (runner_count - 1))]
+    assert sum(part["node"] for part in parts) == 1
+    assert sorted(len(part["workflow_nodes"]) for part in parts) == [*([0] * (runner_count - 1)), 2]
+
+    def rules(plan):
+        return {test: {k: v for k, v in group.items() if k != "tests"}
+                for group in plan["groups"] for test in group["tests"]}
+
+    for part in parts:
+        assert part["all_selected"] == full["selected"]
+        assert part["whole"] == sorted(set(full["whole"]) & set(part["selected"]))
+        assert rules(part) == {test: rules(full)[test] for test in part["selected"]}
+
+
+def test_non_source_pr_uses_live_shards_without_parsing_an_unused_graph(tmp_path, monkeypatch):
+    test = "tests/subsea/test_new.py"
+    gates = {"subsea": ([test], ["test", "cfd"])}
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: gates)
+    monkeypatch.setattr(generate_owners, "module_files", lambda root: pytest.fail("unused graph"))
+    snapshot = tmp_path / "tests/OWNERS.toml"
+    snapshot.parent.mkdir()
+    snapshot.write_text('version = 1\n[shards.old]\ntests = []\n', encoding="utf-8")
+    changed = [test, "scripts/ci/fast_gate.py"]
+    owners, current = fast_gate.read_owners(tmp_path, changed)
+    assert current is False
+    result = fast_gate.select(changed, owners, [], tmp_path, pr=True)
+    assert result["selected"] == [test]
+    assert result["shards"] == ["subsea"]
+    assert result["extras"] == ["cfd", "test"]
+
+
+def test_matching_shards_still_check_the_source_rows(tmp_path, monkeypatch):
+    monkeypatch.setattr(generate_owners, "shard_tests", lambda root: {"alpha": ([], [])})
+    snapshot = tmp_path / "tests/OWNERS.toml"
+    snapshot.parent.mkdir()
+    header = generate_owners.HEADER + '\nversion = 1\n\n[shards.alpha]\ntests = []\nextras = []\n'
+    snapshot.write_text(header, encoding="utf-8")
+    assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is True
+    snapshot.write_text(header + '\n[sources."src/digitalmodel/old/"]\ntests = []\n', encoding="utf-8")
+    assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is False
+
+
+@pytest.mark.parametrize("runner,count", [(0, 4), (-1, 4), (5, 4), (1, 0)])
+def test_pr_runner_rejects_invalid_partition(select_for, runner, count):
+    with pytest.raises(ValueError, match="--runner"):
+        select_for(["README.md"], "--runner", str(runner), "--runner-count", str(count))
+
+
+def test_four_runner_split_keeps_nodes_and_empty_shards():
+    assert fast_gate.split_tests(["a::one", "a::two", "b"], {}, 4) == (
+        {"a::one", "a::two"}, {"b"}, set(), set())
+    with pytest.raises(ValueError, match="positive"):
+        fast_gate.split_tests([], {}, 0)
+
+
+def test_parse_cache_gives_the_same_imports_and_ignores_edited_files(tmp_path, monkeypatch):
+    """The CI image stores parse results by file content (c131): a stored entry is
+    used only for identical bytes, anchor package and load_only flag.
+
+    Hand-worked: m.py imports digitalmodel.a at module level and digitalmodel.b in a
+    function. load_only=True gives {digitalmodel.a}; False adds digitalmodel.b. After
+    the edit to `import digitalmodel.c`, the stored entry no longer matches the bytes."""
+    source = tmp_path / "m.py"
+    source.write_text("import digitalmodel.a\n\ndef f():\n    import digitalmodel.b\n", encoding="utf-8")
+    store = tmp_path / "parse-cache.json"
+    monkeypatch.setenv(generate_owners.PARSE_CACHE_ENV, str(store))
+    monkeypatch.setenv(generate_owners.PARSE_CACHE_WRITE_ENV, "1")
+    tasks = [(source, "digitalmodel", True), (source, "digitalmodel", False)]
+    monkeypatch.setattr(generate_owners, "_PARSED", {})
+    generate_owners.prefetch(tasks)
+    assert generate_owners._PARSED[tasks[0]][0] == {"digitalmodel.a"}
+    assert generate_owners._PARSED[tasks[1]][0] == {"digitalmodel.a", "digitalmodel.b"}
+    assert len(json.loads(store.read_text(encoding="utf-8"))["entries"]) == 2
+
+    # Read back without parsing: the stored result is used as is.
+    monkeypatch.delenv(generate_owners.PARSE_CACHE_WRITE_ENV)
+    monkeypatch.setattr(generate_owners, "_PARSED", {})
+    monkeypatch.setattr(generate_owners, "_parse_all", lambda tasks: (_ for _ in ()).throw(AssertionError(tasks))
+                        if tasks else None)
+    generate_owners.prefetch(tasks)
+    assert generate_owners._PARSED[tasks[1]][0] == {"digitalmodel.a", "digitalmodel.b"}
+
+    # An edited file misses the store and is parsed again.
+    source.write_text("import digitalmodel.c\n", encoding="utf-8")
+    monkeypatch.undo()
+    monkeypatch.setenv(generate_owners.PARSE_CACHE_ENV, str(store))
+    monkeypatch.setattr(generate_owners, "_PARSED", {})
+    generate_owners.prefetch(tasks)
+    assert generate_owners.imported_names(*tasks[0])[0] == {"digitalmodel.c"}

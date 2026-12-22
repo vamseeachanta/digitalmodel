@@ -165,7 +165,7 @@ modules:
     entry_point: src/digitalmodel/fea/
     maturity: development
     owner_wiki: docs/domains/fea/straight-scl.md
-    key_tests: [tests/solvers/fea/test_straight_scl.py]
+    key_tests: [tests/solvers/fea/, tests/structural/mesh_machine/, tests/solvers/calculix/test_strip_native.py]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#fea
   - module: field_development
     entry_point: src/digitalmodel/field_development/
@@ -205,10 +205,17 @@ modules:
     owner_wiki: docs/domains/current/README.md
     key_tests: [tests/current_loads/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#current_loads
+  - module: lookup
+    entry_point: src/digitalmodel/lookup/
+    maturity: development
+    owner_wiki: docs/lookup/f101/README.md
+    key_tests: [tests/lookup/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#lookup
   - module: wave_loads
     entry_point: src/digitalmodel/wave_loads/
     maturity: development
     owner_wiki: docs/domains/wave/README.md
+    report_navigation: [docs/domains/environmental-loads/combined-loads.md, docs/domains/environmental-loads/dynamic-check.md]
     key_tests: [tests/wave_loads/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#wave_loads
   - module: hydrodynamics
@@ -520,6 +527,9 @@ modules:
   - module: seismic
     entry_point: src/digitalmodel/seismic/
     submodules:
+      seismic:
+        agent_pack: src/digitalmodel/seismic/docs/agent-pack.md
+        qa_family: EC
       readers:
         agent_pack: src/digitalmodel/seismic/readers/docs/agent-pack.md
         qa_family: EC
@@ -666,6 +676,9 @@ modules:
     key_tests: [tests/subsea/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#subsea
     submodules:
+      trees:
+        agent_pack: src/digitalmodel/subsea/trees/docs/agent-pack.md
+        qa_family: EC
       connectors:
         agent_pack: src/digitalmodel/subsea/connectors/docs/agent-pack.md
         qa_family: EC
@@ -801,6 +814,10 @@ modules:
     operator_map_row: docs/maps/digitalmodel-operator-map.md#fatg_spectral_fatigue
   - module: passing_ship_forces
     entry_point: src/digitalmodel/passing_ship_forces/
+    submodules:
+      passing_ship_forces:
+        agent_pack: src/digitalmodel/passing_ship_forces/docs/agent-pack.md
+        qa_family: EC
     maturity: development
     owner_wiki: docs/domains/hydrodynamics/wang-passing-ship-forces.md
     key_tests: [tests/hydrodynamics/test_wang_passing_ship.py, tests/hydrodynamics/test_passing_ship_forces_workflow.py]
@@ -960,6 +977,10 @@ modules:
     operator_map_row: docs/maps/digitalmodel-operator-map.md#usecase_registry
   - module: vessel_seakeeping
     entry_point: src/digitalmodel/vessel_seakeeping/
+    submodules:
+      vessel_seakeeping:
+        agent_pack: src/digitalmodel/vessel_seakeeping/docs/agent-pack.md
+        qa_family: EC
     maturity: development
     owner_wiki: docs/domains/README.md
     key_tests: [tests/]
@@ -1038,6 +1059,10 @@ modules:
     operator_map_row: docs/maps/digitalmodel-operator-map.md#tug
   - module: uncertainty
     entry_point: src/digitalmodel/uncertainty/
+    submodules:
+      uncertainty:
+        agent_pack: src/digitalmodel/uncertainty/docs/agent-pack.md
+        qa_family: EC
     maturity: development
     owner_wiki: docs/domains/README.md
     key_tests: [tests/uncertainty/]
@@ -1072,3 +1097,9 @@ modules:
     owner_wiki: src/digitalmodel/marine_operations/towing/README.md
     key_tests: [tests/marine_ops/marine_engineering/test_towing.py]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#marine_operations
+  - module: water_pipelines
+    entry_point: src/digitalmodel/water_pipelines/
+    maturity: development
+    owner_wiki: docs/domains/pipelines/water/scope.md
+    key_tests: [tests/water_pipelines/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#water_pipelines

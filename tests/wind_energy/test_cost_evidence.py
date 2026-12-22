@@ -93,8 +93,9 @@ def test_stored_quantity_share_matches_rerun_with_evidence():
             assert set(row) == {"input", "status", "gap"}
 
     summary = json.loads(path.with_name("fixed_bottom_cost_share_evidence.json").read_text())
-    assert summary["input_evidence"] == rows
-    assert summary["evidence_counts"] == {
+    previous_inputs = {row["input"] for row in rows}
+    assert [row for row in summary["input_evidence"] if row["input"] in previous_inputs] == rows
+    assert summary["quantities_evidence_counts"] == {
         "public source cited": len(cited),
         "not established": len(rows) - len(cited),
     }
@@ -102,8 +103,9 @@ def test_stored_quantity_share_matches_rerun_with_evidence():
     original = reference["cost"]["bottom_up_share"]
     expanded = stored["cost"]["bottom_up_share"]
     assert summary["reference_bottom_up_share"] == pytest.approx(original)
-    assert summary["bottom_up_share"] == pytest.approx(expanded)
-    assert summary["increase_percentage_points"] == pytest.approx(100 * (expanded - original))
+    assert summary["quantities_bottom_up_share"] == pytest.approx(expanded)
+    assert (summary["increase_percentage_points"] - summary["increase_over_quantities_percentage_points"]
+            == pytest.approx(100 * (expanded - original)))
     assert summary["meets_share_criterion"] is True
 
 

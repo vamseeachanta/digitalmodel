@@ -41,7 +41,7 @@ def finite_number(value, key, lower=0.0, upper=math.inf, inclusive=False):
 
 def validate_settings(settings, method):
     """Reject unknown fields before missing-field checks; return applied defaults."""
-    check_keys(settings, {'method', 'case', 'pipe', 'config', 'operability', 'outputs'}, 'pipelay')
+    check_keys(settings, {'method', 'case', 'pipe', 'config', 'operability', 'outputs', 'vessel_motion'}, 'pipelay')
     required = ({'water_depth_m', 'tower_angle_deg', 'top_tension_kN'}
                 if method == 'J-Lay' else {'reel_core_radius_m'})
     defaults = JLAY_DEFAULTS if method == 'J-Lay' else REEL_DEFAULTS
