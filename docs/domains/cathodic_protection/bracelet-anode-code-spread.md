@@ -22,7 +22,7 @@ Table 1. The same pipeline through the tables of each edition; the verdict is th
 
 ## Where the spread comes from
 
-- **Mean current density.** It is the only differing table value for this coating. The 2019 table splits the 2010 band of 50 °C and below at 25 °C and raises every band above 25 °C: at 20 °C both editions give 0.050 A/m² (130.226 kg each), at 60 °C the ratio is 1.25.
+- **Mean current density.** It is the only differing table value for this coating. The 2019 table splits the 2010 band of 50 °C and below at 25 °C and gives higher densities at the 30, 60 and 100 °C checked (non-buried 0.06, 0.075 and 0.10 against 0.05, 0.06 and 0.07 A/m²): at 20 °C both editions give 0.050 A/m² (130.226 kg each), at 60 °C the ratio is 1.25.
 - **Buried pipe.** Buried, the densities are 0.025 and 0.040 A/m² at 60 °C, with 1500 Ah/kg in sediment in both editions: 86.817 and 138.907 kg, a spread of 1.60.
 - **Coating and field joints.** The three-layer FBE/PP constants and the FBE + PP sleeve field-joint constants are the same in both editions, so they cause no difference here. Other coatings or field-joint systems can differ; the field-joint id is an input per edition, because the two editions number the systems differently.
 
