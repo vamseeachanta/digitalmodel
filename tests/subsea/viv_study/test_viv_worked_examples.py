@@ -58,14 +58,15 @@ def test_cf_onset_includes_safety_factor(case):
 
 def test_cf_amplitude_decay_branch_hand_calculation(case):
     # Ks = 0.39658; Rk = 1 - 0.15 Ks; A1 = 0.9 Rk; A2 = 0.3 Rk
-    # Vr_peak = onset + 2.5; linear A1 -> A2 over [Vr_peak, 16]
+    # Vr_peak = V_R,1 = 7 - (7 - onset)/1.15 (1.3 - 0.9), F105 (2006) Sec. 4.4.4 (#5794);
+    # linear A1 -> A2 over [Vr_peak, 16]
     _, r = case
     rk = 1 - 0.15 * r.Ks
     a1, a2 = 0.9 * rk, 0.3 * rk
-    vp = 3.0 / 1.2 + 2.5
+    vp = 7.0 - (7.0 - 3.0 / 1.2) / 1.15 * (1.3 - 0.9)
     expected = a1 + (a2 - a1) * (r.Ur_CF - vp) / (16.0 - vp)
     assert r.cf_A_over_D == pytest.approx(expected, rel=1e-9)
-    assert r.cf_A_over_D == pytest.approx(0.71774, rel=1e-4)
+    assert r.cf_A_over_D == pytest.approx(0.73566, rel=1e-4)
 
 
 def test_in_line_response_zero_above_end_of_range(case):
@@ -86,7 +87,7 @@ def test_fatigue_life_is_reciprocal_of_damage(case):
     _, r = case
     assert r.fatigue_life_years == pytest.approx(1.0 / r.damage_per_year, rel=1e-9)
     # Regression pin for this repository's F-class S-N implementation
-    assert r.damage_per_year == pytest.approx(2.8671, rel=1e-3)
+    assert r.damage_per_year == pytest.approx(3.2434, rel=1e-3)
 
 
 def test_allowable_length_quoted_in_the_method_document(case):

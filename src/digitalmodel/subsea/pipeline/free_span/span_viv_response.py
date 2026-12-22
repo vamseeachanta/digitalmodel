@@ -11,7 +11,8 @@ Cross-flow amplitude (F105 Sec 4.4.4, Fig 4-5):
     Rk = max(1 − 0.15 Ks, 0)                             damping reduction
     A1_CF: 0.9 (current-dominated, α > 0.8)
            wave-dominated: 0.7 (KC<10) / 0.9 (KC>30) / interpolated
-    Piecewise from Vr_onset → Vr_peak → Vr_end=16
+    Vr_1 = 7 − (7 − Vr_onset)/1.15 × (1.3 − A1_CF)        peak (Feb 2006 edition)
+    Piecewise from Vr_onset → Vr_1 → Vr_end=16
 
 Stress (simplified beam approximation):
     σ_peak = A/D × (π/L)² × EI × (D/2) / I_section   [MPa]
@@ -117,9 +118,12 @@ class SpanVIVAmplitude:
         if Ur < Vr_onset:
             return 0.0
         Rk = max(1.0 - 0.15 * Ks, 0.0)
-        A1 = self._cf_peak_amplitude(alpha, KC) * Rk
+        A1_unreduced = self._cf_peak_amplitude(alpha, KC)
+        A1 = A1_unreduced * Rk
         A2 = 0.3 * Rk
-        Vr_peak = Vr_onset + 2.5
+        # Peak reduced velocity V_R,1 (DNV-RP-F105 Feb 2006 Sec 4.4.4, #5794),
+        # taken with the undamped A_Z,1/D; R_k scales the amplitude only.
+        Vr_peak = _cf_peak_Vr(Vr_onset, A1_unreduced)
         Vr_end = 16.0
         return _piecewise_cf(Ur, Vr_onset, Vr_peak, Vr_end, A1, A2)
 
@@ -202,6 +206,14 @@ def _piecewise_il(
         dV = max(Vr_end - Vr2, 1.0e-9)
         return A2 * (Vr_end - Ur) / dV
     return 0.0
+
+
+def _cf_peak_Vr(Vr_onset: float, A1_over_D: float) -> float:
+    """Cross-flow peak reduced velocity V_R,1 (F105 Feb 2006 Sec 4.4.4).
+
+    V_R,1 = 7 − (7 − V_R,onset)/1.15 × (1.3 − A_Z,1/D)
+    """
+    return 7.0 - (7.0 - Vr_onset) / 1.15 * (1.3 - A1_over_D)
 
 
 def _piecewise_cf(
