@@ -212,6 +212,27 @@ def test_pump_duty_point_accepts_exact_root_at_the_step():
     assert h_d == h
 
 
+def test_pump_duty_point_exact_last_point_on_the_system_curve():
+    # Review round 4, point 3. Hazen-Williams C = 120: H(0.12) =
+    # 60.442225328485875 m. Interpolating the end point recomputes it as
+    # 100 + (H - 100) * 0.12 / 0.12 = 60.44222532848588 m (+7.11e-15 m),
+    # which rejected an exact duty point as "curves do not cross".
+    s = SystemCurve(50, 0.3, 1000, method="hazen_williams", c_factor=120)
+    q = 0.12
+    h = s.head(q)
+    assert h == 60.442225328485875
+    assert pump_duty_point(s, [(0.0, 100.0), (q, h)]) == (q, h)
+    # Step case: H = 10.10319345875427 m at the Re = 2300 switch Q;
+    # 39 + (H - 39) * Q / Q is 3.55e-15 m higher.
+    s = SystemCurve(10, 0.05, 1000, roughness_m=0.00001)
+    q = 2300 * 1.004e-6 * math.pi * 0.05 / 4
+    h = s.head(q)
+    assert pump_duty_point(s, [(0.0, 39.0), (q, h)]) == (q, h)
+    # The interior jump is still rejected (see the 10.08 m case above).
+    with pytest.raises(ValueError, match="do not meet"):
+        pump_duty_point(s, [(0.0, 10.08), (0.0002, 10.08)])
+
+
 def test_velocity_screen():
     assert velocity_screen(1.2, 0.75, 2.5)[0]
     assert not velocity_screen(0.5, 0.75, 2.5)[0]
@@ -348,8 +369,9 @@ def test_surge_screen_rejects_non_bool_closure_verified(flag):
                 allowable_head_m=95.0, friction_head_m=0.0, closure_verified=flag)
 
 
-def _moc_line_packing_peak(wave_speed, cells):
-    """Valve head [m] at 1.5 L/a for the review round 3 case (3 km main).
+def _moc_line_packing_sample(wave_speed, cells, steps=None):
+    """Valve head [m] after ``steps`` time steps (default 1.5 L/a) for the
+    review round 3 case (3 km main). A single sample, not a peak.
 
     Courant-one method of characteristics with quasi-steady Darcy friction:
     fixed upstream reservoir at 160 m, crown falling uniformly 10 m to 0 m,
@@ -362,7 +384,7 @@ def _moc_line_packing_peak(wave_speed, cells):
     h = [160 - 10 * i / n for i in range(n + 1)]
     v = [1.0] * n + [0.0]
     h[-1] += j
-    for _ in range(3 * n // 2):
+    for _ in range(3 * n // 2 if steps is None else steps):
         c = [j * x - (10 / n) * x * abs(x) for x in v]
         p = [a + b for a, b in zip(h, c)]
         m = [a - b for a, b in zip(h, c)]
@@ -376,20 +398,95 @@ def test_surge_screen_flags_line_packing_that_consumes_the_margin():
     # 275.639587 m, margin to 280 m = 4.360413 m. Friction 10 m is below 10%
     # of dH (12.563959 m) but above the margin. MOC with friction gives
     # 283.137 m at the valve at 1.5 L/a: the frictionless screen cleared it.
+    # Bound with friction: 275.639587 + 10 = 285.639587 m > 280 m.
     r = _screen(velocity_change_m_s=1.0, steady_head_m=150.0, allowable_head_m=280.0,
                 friction_head_m=10.0)
     assert r.max_head_m == pytest.approx(275.639587, abs=1e-6)
     assert r.transient_analysis_needed
-    assert any("remaining up-surge margin 4.4 m" in x for x in r.reasons)
-    peak = _moc_line_packing_peak(r.wave_speed_m_s, 100)
-    assert peak == pytest.approx(283.137317, abs=1e-5)
-    assert peak > 280.0 > r.max_head_m
-    # Allowable 290 m: margin 14.360413 m > 10 m friction, and the MOC peak
-    # 283.137 m stays below 290 m, so the screen may clear it.
+    assert any("up-surge bound 285.6 m" in x and "line packing" in x for x in r.reasons)
+    sample = _moc_line_packing_sample(r.wave_speed_m_s, 100)
+    assert sample == pytest.approx(283.137317, abs=1e-5)
+    assert sample > 280.0 > r.max_head_m
+    # Just before the reflection returns (2n - 1 steps) the valve head is
+    # 285.534394 m at 100 cells (285.609335 m at 400), still below the
+    # 285.639587 m bound and below 290 m, so the screen may clear 290 m.
+    late = _moc_line_packing_sample(r.wave_speed_m_s, 100, steps=199)
+    assert late == pytest.approx(285.534394, abs=1e-5)
+    assert late < r.max_head_m + 10.0 < 290.0
     r = _screen(velocity_change_m_s=1.0, steady_head_m=150.0, allowable_head_m=290.0,
                 friction_head_m=10.0)
     assert not r.transient_analysis_needed
-    assert peak < 290.0
+
+
+def _moc_review_r4_sample(upstream, wave_speed, cells):
+    """Head [m] at 1.5 L/a for the review round 4 cases (3 km main, 1 m/s,
+    10 m Darcy loss, crown falling with the grade so the steady head above
+    crown is uniform). Same Courant-one scheme as above.
+
+    upstream=True: sudden upstream stop (V = 0 at the inlet) with the
+    outlet head fixed at 115 m; crown 0 to -10 m; returns the inlet head.
+    upstream=False: upstream head fixed at 160 m, crown 10 to 0 m; outlet
+    valve V = b sqrt(H / 150) with b falling to 0.01 in 1 s, then to 0 over
+    59 s (an unverified two-stage stroke); returns the outlet head.
+    """
+    n = cells
+    j = wave_speed / GRAVITY
+    h = [(125 if upstream else 160) - 10 * i / n for i in range(n + 1)]
+    v = [1.0] * (n + 1)
+    if upstream:
+        h[0] -= j
+        v[0] = 0.0
+    for k in range(1, 3 * n // 2 + 1):
+        c = [j * x - (10 / n) * x * abs(x) for x in v]
+        p = [a + b for a, b in zip(h, c)]
+        m = [a - b for a, b in zip(h, c)]
+        if upstream:
+            left, vl, right, vr = m[1], 0.0, 115.0, (p[-2] - 115) / j
+        else:
+            left, vl = 160.0, (160 - m[1]) / j
+            t = k * 3000 / (n * wave_speed)
+            b = 1 - 0.99 * t if t <= 1 else 0.01 * (60 - t) / 59
+            d = b * b / 150
+            vr = math.sqrt((j * d) ** 2 + 4 * d * p[-2]) / 2 - j * d / 2
+            right = p[-2] - j * vr
+        h = [left] + [(a + b) / 2 for a, b in zip(p, m[2:])] + [right]
+        v = [vl] + [(a - b) / (2 * j) for a, b in zip(p, m[2:])] + [vr]
+    return h[0] if upstream else h[-1]
+
+
+def test_surge_screen_friction_bounds_the_down_surge():
+    # Review round 4, point 1. 125 - 125.639587 = -0.639587 m, 4.360413 m
+    # above the -5 m limit; friction 10 m < 12.563959 m (10%). A sudden
+    # upstream stop gives -8.137317 m at 100 cells (-8.137351 m at 400).
+    # Bound: -0.639587 - 10 = -10.639587 m < -5 m, so the screen flags.
+    r = _screen(velocity_change_m_s=1.0, steady_head_m=125.0, allowable_head_m=280.0,
+                friction_head_m=10.0)
+    assert r.min_head_m == pytest.approx(-0.639587, abs=1e-6)
+    assert r.transient_analysis_needed
+    assert any("down-surge bound -10.6 m" in x and "line packing" in x for x in r.reasons)
+    sample = _moc_review_r4_sample(True, r.wave_speed_m_s, 100)
+    assert sample == pytest.approx(-8.137317, abs=1e-5)
+    assert r.min_head_m - 10.0 < sample < -5.0 < r.min_head_m
+
+
+def test_surge_screen_unverified_slow_closure_bounds_with_friction():
+    # Review round 4, point 2. 60 s, unverified: estimate 150 + 10.197162 =
+    # 160.197162 m is reported, but the bound uses the full rise:
+    # 150 + 125.639587 + 10 = 285.639587 m > 280 m. A two-stage stroke
+    # gives 280.608236 m at 100 cells (280.646103 m at 400).
+    kw = dict(velocity_change_m_s=1.0, steady_head_m=150.0, allowable_head_m=280.0,
+              friction_head_m=10.0, closure_time_s=60.0)
+    r = _screen(**kw)
+    assert r.max_head_m == pytest.approx(160.197162, abs=1e-6)
+    assert r.transient_analysis_needed
+    assert any("up-surge bound 285.6 m" in x and "slow closure not verified" in x
+               for x in r.reasons)
+    sample = _moc_review_r4_sample(False, r.wave_speed_m_s, 100)
+    assert sample == pytest.approx(280.608236, abs=1e-5)
+    assert 280.0 < sample < 285.639587
+    # Verified closure: the estimate governs, 160.197 + 10 < 280 m and
+    # 150 - 10.197 - 10 > -5 m, so the main clears.
+    assert not _screen(closure_verified=True, **kw).transient_analysis_needed
 
 
 def test_surge_screen_checks_up_surge_at_every_point():

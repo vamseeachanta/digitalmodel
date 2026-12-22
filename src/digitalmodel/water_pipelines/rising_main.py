@@ -26,7 +26,8 @@ a = 1037 m/s) and closed-form asymptotes of Colebrook-White. See
 
 Limits
 ------
-Screening only. No friction in the surge estimate, no column separation
+Screening only. The surge estimate is frictionless; the limit checks add
+the steady friction head as a line-packing bound. No column separation
 model, no pump inertia, no air valves. A positive screen result does not
 replace a transient analysis where ``SurgeScreen.transient_analysis_needed``
 is True. Material moduli in ``MATERIALS`` are typical public values marked
@@ -300,6 +301,8 @@ def _interp(points: Sequence[tuple[float, float]], q: float) -> float:
     qs = [p[0] for p in points]
     i = min(max(bisect_left(qs, q), 1), len(points) - 1)
     (q0, h0), (q1, h1) = points[i - 1], points[i]
+    if q == q1:  # a supplied point: its own head, not a rounded recomputation
+        return h1
     return h0 + (h1 - h0) * (q - q0) / (q1 - q0)
 
 
@@ -315,7 +318,14 @@ def pump_duty_point(
             non-increasing. Linear interpolation between points.
 
     Returns:
-        (Q, H) at the duty point.
+        (Q, H) at the duty point. H is the system head at the returned Q;
+        the two curves agree there within 1e-6 x max(1 m, H) (about 1e-5 m
+        at 10 m), so a pump curve that lies inside a system-curve step by
+        less than that is accepted at the step edge (an approximation).
+        Q is the bracket end with the smaller residual; when bisection
+        reaches adjacent floats it is within one float step of the crossing.
+        A supplied pump point is used with its own head, so an exact end
+        point is not lost to rounding.
 
     Raises:
         ValueError: if the curves do not cross inside the pump-curve range,
@@ -488,19 +498,22 @@ def surge_screen(
     the estimate. A transient analysis is therefore flagged when the
     estimate exceeds half the Joukowsky value, and, unless
     ``closure_verified`` is True, when the full Joukowsky rise would breach
-    either head limit at any point.
+    either head limit at any point (with friction, see below).
 
     Up-surge and down-surge are checked at every point given, each against
     its own limit: the lowest steady head governs down-surge, the least
     margin (allowable - steady) governs up-surge.
 
     A full transient analysis is flagged when any check cannot be made or
-    fails: missing steady head, allowable head or friction head, down-surge
-    below ``min_allowed_head_m``, up-surge above the allowable head, a
-    large or unverified slow closure, or friction above 10% of the
-    Joukowsky head or above the least remaining up-surge margin (line
-    packing raises the head after the initial jump, so frictionless
-    Joukowsky is then not bounding).
+    fails: missing steady head, allowable head or friction head, a slow
+    closure estimate above half the Joukowsky value, friction above 10% of
+    the Joukowsky head, or a head limit breached by the estimate or by the
+    bound. The bound is the full Joukowsky rise (or the estimate, when the
+    closure is rapid or ``closure_verified`` is True) plus the steady
+    friction head, applied to both limits: line packing raises the head
+    after a downstream closure and lowers it at the inlet after an upstream
+    stop, and the event direction is not an input. ``max_head_m`` and
+    ``min_head_m`` report the estimate without friction.
 
     A pump trip is a rapid event for almost every rising main: pass
     ``closure_time_s`` equal to the pump run-down time, or 0 if unknown.
@@ -581,12 +594,20 @@ def surge_screen(
             triggers.append(
                 f"friction head {friction_head_m:.1f} m > 10% of Joukowsky head: "
                 "line packing can raise the surge above the Joukowsky value")
-        elif friction_head_m > 0:
-            margins = [ah - sh - dh for sh, ah in points if ah is not None]
-            if margins and 0 <= min(margins) < friction_head_m:
-                triggers.append(
-                    f"friction head {friction_head_m:.1f} m > remaining up-surge margin "
-                    f"{min(margins):.1f} m: line packing can consume the margin")
+
+    # Bounding rise for the limit checks: the full Joukowsky value unless the
+    # closure is rapid or its time is verified, plus the steady friction head
+    # (line packing after the initial jump; also the down-surge at the inlet
+    # after an upstream stop, as the event direction is not an input).
+    # The reported max/min heads keep the estimate.
+    unverified = closure_class == "slow" and not closure_verified
+    fric = friction_head_m or 0.0
+    bound = (dh_j if unverified else dh) + fric
+    why = "; ".join(
+        ([f"slow closure not verified: full Joukowsky rise {dh_j:.1f} m used, establish "
+          "the effective closure time for the valve law or pump run-down"]
+         if unverified else [])
+        + ([f"friction {fric:.1f} m added for line packing"] if fric > 0 else []))
 
     max_head = min_head = None
     if not points:
@@ -599,6 +620,10 @@ def surge_screen(
             triggers.append(
                 f"down-surge head {min_head:.1f} m at point {lowest} below "
                 f"{min_allowed_head_m:.1f} m: column separation risk")
+        elif points[lowest][0] - bound < min_allowed_head_m:
+            triggers.append(
+                f"down-surge bound {points[lowest][0] - bound:.1f} m at point {lowest} "
+                f"below {min_allowed_head_m:.1f} m ({why})")
         if any(ah is None for _, ah in points):
             triggers.append("allowable head not given at every point: up-surge not checked")
         checked = [(i, sh, ah) for i, (sh, ah) in enumerate(points) if ah is not None]
@@ -607,14 +632,10 @@ def surge_screen(
             if sh + dh > ah:
                 triggers.append(
                     f"up-surge head {sh + dh:.1f} m at point {i} above allowable {ah:.1f} m")
-        if closure_class == "slow" and closure_verified is not True:
-            up_j = any(sh + dh_j > ah for _, sh, ah in checked)
-            down_j = points[lowest][0] - dh_j < min_allowed_head_m
-            if up_j or down_j:
+            elif sh + bound > ah:
                 triggers.append(
-                    f"slow closure not verified: the full Joukowsky rise {dh_j:.1f} m would "
-                    "breach a head limit; establish the effective closure time for the "
-                    "valve law or pump run-down")
+                    f"up-surge bound {sh + bound:.1f} m at point {i} above allowable "
+                    f"{ah:.1f} m ({why})")
 
     needed = bool(triggers)
     reasons = tuple(triggers + notes)
