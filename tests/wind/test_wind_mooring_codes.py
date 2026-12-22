@@ -168,10 +168,11 @@ class _Page(HTMLParser):
 def test_html_is_self_contained_and_tips_repeat_the_tables():
     page = _Page()
     page.feed((DOCS/"mooring-wind-basis.html").read_text(encoding="utf-8"))
-    assert page.external == [None]  # one inline script, nothing fetched
+    assert page.external == [None, None]  # the animation's record (JSON) and one inline script, nothing fetched
     assert len(page.ids) == len(set(page.ids))
     assert page.described and set(page.described) <= set(page.ids)
-    assert page.tags.count("svg") == len(mooring_report.figures(mooring.comparison(), mooring.spectrum_study()))
+    # Every figure, plus the animation.
+    assert page.tags.count("svg") == len(mooring_report.figures(mooring.comparison(), mooring.spectrum_study())) + 1
     # Each figure links to its table, and each link lands on an anchor of the page.
     assert page.links and set(page.links) <= set(page.ids)
     for n in range(1, 11):
