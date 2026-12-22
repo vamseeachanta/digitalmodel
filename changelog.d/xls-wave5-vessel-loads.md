@@ -1,0 +1,1 @@
+- Add quadratic wind and current load coefficients (OCIMF-style dimensionalisation, heading components, lever and yaw moments) and radius-of-gyration estimates for moored vessels.
