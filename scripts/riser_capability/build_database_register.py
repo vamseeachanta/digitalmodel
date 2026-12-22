@@ -57,7 +57,17 @@ INPUTS = (
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "BILINEAR", "S-N classes (air, seawater with CP)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
     ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
+    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/sn_library.py", "get_catalog()",
+     "S-N curve records built by functions"),
+    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/scf_library.py", "public functions",
+     "SCF equation and short-chord correction functions"),
+    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/_scf_details.py", "public functions",
+     "SCF equation functions"),
+    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/design_fatigue_factor.py", "DFFCategory",
+     "factor records held (the caller supplies factor and citation per category)"),
 )
+# Selectors of INPUTS rows whose entries are built by functions, not literal tables.
+FUNCTION_BUILT = ("get_catalog()", "public functions", "DFFCategory")
 # Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
     ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
@@ -79,7 +89,7 @@ NON_CATALOGUE = {
     "src/digitalmodel/fatigue/fatlas_growth_multiaxial.py": ("DATASETS", "GROWTH_CASES", "STEEL_FAMILIES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
 }
-DEFERRED = ("src/digitalmodel/fatigue/ (function-built S-N, SCF and DFF catalogues)",)
+DEFERRED = ()
 OUTPUT = "docs/domains/risers/riser-input-database-register"
 STANDARD = re.compile(r"\b(?:API|ASME|DNV|ISO|BS|ABS)[- ](?:(?:RP|Spec|TR|STD) +)?[A-Z0-9][\w.-]*\w")
 
@@ -119,6 +129,9 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
             fields = next(csv.reader(stream))
         provenance = ", ".join(k for k in ("source_path", "wiki_path", "code_id", "n_citations", "registry_revision",
                                            "primary_url") if k in fields) or "none"
+    elif path.suffix == ".py" and selector in FUNCTION_BUILT:
+        count, provenance, status = function_built(root, relative, selector)
+        return count, provenance, status
     elif path.suffix == ".py":
         count, provenance = literal_table(root, relative, selector)
     elif selector in ("records", "sources") and path.name != "data.json":
@@ -232,6 +245,40 @@ def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
     return count, "module docstring cites " + ", ".join(cited) if cited else "none"
 
 
+def function_built(root: Path, relative: str, selector: str) -> tuple[int, str, str]:
+    """Count catalogues that the fatigue package builds in functions.
+
+    The S-N library is built by executing the installed package, the one way
+    to count it. SCF functions are counted with ``ast``. Design fatigue
+    factors are caller inputs: the module holds categories, no factor values.
+    """
+    text = input_file(root, relative).read_text(encoding="utf-8")
+    tree = ast.parse(text)
+    cited = sorted(set(STANDARD.findall(ast.get_docstring(tree) or "")))
+    docstring = "module docstring cites " + ", ".join(cited) if cited else "none"
+    if selector == "get_catalog()":
+        from digitalmodel.fatigue.sn_library import get_catalog
+
+        curves = get_catalog().curves
+        count = len(curves)
+        sourced = sum(1 for curve in curves if curve.source)
+        unconfirmed = sum(1 for curve in curves if curve.unconfirmed)
+        return (count, f"source on {sourced} of {count} records; {unconfirmed} marked unconfirmed",
+                inventory.population(count).split(" ", 1)[0])
+    if selector == "public functions":
+        count = sum(1 for node in tree.body if isinstance(node, ast.FunctionDef) and not node.name.startswith("_"))
+        return count, docstring, inventory.population(count).split(" ", 1)[0]
+    if selector == "DFFCategory":
+        enum = next((node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == selector), None)
+        if enum is None:
+            raise ValueError(f"{relative}: {selector} class is missing")
+        categories = sum(1 for node in enum.body if isinstance(node, ast.Assign))
+        if not categories:
+            raise ValueError(f"{relative}: {selector} has no categories")
+        return 0, f"Citation required per call for each of {categories} categories", "empty"
+    raise ValueError(f"{relative}: unknown function-built selector {selector}")
+
+
 def check_roots(root: Path) -> None:
     """Stop when a file or code table under a covered root has no counting rule."""
     counted = {relative for _, relative, _, _ in INPUTS}
@@ -334,15 +381,18 @@ def render(register: dict) -> dict[str, bytes]:
              "designation keys, including STD/XS/XXS designation keys; these can alias numbered schedules.",
              "The pipe configuration directory has one aggregate row; member filenames are omitted.",
              "Walls without a schedule count once per NPS and thickness in the [supplier comparison](../materials/line-pipe-walls.md).",
-             "Other code tables cite the standards named in the module docstring. S-N curves, SCFs and DFFs that the",
-             "fatigue package constructs in functions are not counted; counting them requires executing the code.", "",
+             "Other code tables cite the standards named in the module docstring. The S-N library that the fatigue",
+             "package builds in functions is counted by executing the installed package (`get_catalog()`). SCF rows",
+             "count public functions with `ast`. The DFF row holds no factor records: the caller supplies each factor",
+             "and its citation, so it is reported empty.", "",
              "## Revision history", "",
              "| Revision | Date | What changed and why |", "| --- | --- | --- |",
              "| 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |",
              "| 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |",
              "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |",
              "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |",
-             "| 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |", "",
+             "| 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |",
+             "| 6 | 2026-12-22 | Count the function-built S-N, SCF and DFF catalogues to close the deferred scope. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

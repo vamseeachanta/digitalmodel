@@ -17,8 +17,10 @@ importing the module; a mapping of mappings counts its inner entries. Schedule c
 designation keys, including STD/XS/XXS designation keys; these can alias numbered schedules.
 The pipe configuration directory has one aggregate row; member filenames are omitted.
 Walls without a schedule count once per NPS and thickness in the [supplier comparison](../materials/line-pipe-walls.md).
-Other code tables cite the standards named in the module docstring. S-N curves, SCFs and DFFs that the
-fatigue package constructs in functions are not counted; counting them requires executing the code.
+Other code tables cite the standards named in the module docstring. The S-N library that the fatigue
+package builds in functions is counted by executing the installed package (`get_catalog()`). SCF rows
+count public functions with `ast`. The DFF row holds no factor records: the caller supplies each factor
+and its citation, so it is reported empty.
 
 ## Revision history
 
@@ -29,6 +31,7 @@ fatigue package constructs in functions are not counted; counting them requires 
 | 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |
 | 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |
 | 5 | 2026-12-20 | Count line-pipe walls without a schedule separately from named schedules. |
+| 6 | 2026-12-22 | Count the function-built S-N, SCF and DFF catalogues to close the deferred scope. |
 
 Table 1. Register revision history.
 
@@ -76,6 +79,10 @@ Table 1. Register revision history.
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/c203_sn_tables.py` | py | 14 | S-N classes (air, seawater with CP) | populated | module docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/c203_sn_tables.py` | py | 14 | S-N classes (free corrosion) | populated | module docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/fatg.py` | py | 3 | S-N curves | populated | none | none |
+| S-N, SCF, DFF | `src/digitalmodel/fatigue/sn_library.py` | py | 222 | S-N curve records built by functions | populated | source on 222 of 222 records; 7 marked unconfirmed | none |
+| S-N, SCF, DFF | `src/digitalmodel/fatigue/scf_library.py` | py | 7 | SCF equation and short-chord correction functions | populated | module docstring cites DNV-RP-C203, ISO 19902 | none |
+| S-N, SCF, DFF | `src/digitalmodel/fatigue/_scf_details.py` | py | 6 | SCF equation functions | populated | none | none |
+| S-N, SCF, DFF | `src/digitalmodel/fatigue/design_fatigue_factor.py` | py | 0 | factor records held (the caller supplies factor and citation per category) | empty | Citation required per call for each of 4 categories | none |
 | Line pipe and tubulars | `config/pipe/` | yml | 35 | pipe configuration files | populated | none | none |
 | OrcaFlex line types | `docs/domains/orcaflex/library/line_types/chain_120mm_r4.yml` | yml | 1 | type-definition files | populated | none | none |
 | OrcaFlex line types | `docs/domains/orcaflex/library/line_types/chain_120mm_r4_stud.yml` | yml | 1 | type-definition files | populated | none | none |
@@ -142,7 +149,7 @@ Any other file or literal table under a covered root stops generation.
 
 ## Not yet counted (remaining scope of #3954)
 
-- `src/digitalmodel/fatigue/ (function-built S-N, SCF and DFF catalogues)`
+None.
 
 ## Reproduce
 

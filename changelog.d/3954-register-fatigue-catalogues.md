@@ -1,0 +1,1 @@
+- Riser input register: count the S-N library built by functions, the SCF functions and the DFF categories, which closes the deferred scope of #3954.
