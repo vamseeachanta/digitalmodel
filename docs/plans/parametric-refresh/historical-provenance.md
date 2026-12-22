@@ -57,7 +57,8 @@ unchanged even where they are unavailable or do not reconstruct the fingerprint.
 
 The implemented `legacy-raw-v1` contract is the algorithm in
 `src/digitalmodel/parametric/refresh.py::content_fingerprint` and `_sha_files`
-at each indexed source revision. It uses the historical registry and literal
+at each indexed source revision (from 22 Dec 2026 it lives in
+`src/digitalmodel/parametric/fingerprint.py::legacy_fingerprint`). It uses the historical registry and literal
 `SOURCE_FILES` and `STANDARDS` tables, not the current module's defaults.
 The response sources are read as bytes; historical Python is parsed with AST
 literal extraction and is never executed or imported.
@@ -77,6 +78,38 @@ without claiming that the older hash originally authenticated them. The older
 VIV basis retains its single recorded standards edition rather than acquiring
 the newer VIV standards list. Downstream dependency coverage is the historical
 declared source list, not a claim of transitive runtime dependency closure.
+
+
+### Code-only fingerprints (`ast-v2`)
+
+Atlases built from 22 Dec 2026 record `content_fingerprint_scheme: ast-v2` in
+their manifest provenance, and their index entries record `algorithm: ast-v2`.
+The basis is the legacy basis with one change: each Python response source is
+hashed as its syntax tree with module, class and function docstrings removed
+(`fingerprint.py::code_text`). Comments and layout are not in a syntax tree, so
+a docstring, comment or formatting edit no longer marks an atlas stale. A code
+edit, including a changed constant, still does. The input template is still
+hashed as raw bytes. Index entries keep raw `sources` digests, because the
+publication commit is found by those bytes.
+
+The 144 existing entries and their manifests are unchanged and keep
+`legacy-raw-v1`; `verify_sources` reconstructs them exactly as before.
+`atlases/fingerprint-equivalence.json` pairs each live legacy fingerprint with
+the `ast-v2` fingerprint of the same source bytes, recorded while the raw basis
+was unchanged (`python -m digitalmodel.parametric.refresh
+--record-legacy-equivalence`). The drift check reads a legacy record as current
+while that pair matches, so the first docstring edit after this change does not
+force a rebuild either. A legacy record that is not in the table reads stale.
+
+### Branch builds
+
+`refresh --apply` keeps only the final build of a branch. When it rebuilds an
+atlas whose previous default folder is absent from the base commit (the first
+parent of a pull-request merge, else the merge base with `origin/main`), it
+removes that folder and its index entry. A folder on the base is never removed,
+and nothing is removed when the base is unknown. After a docstring or comment
+edit it rewrites this branch's index entry for a current atlas, so
+`test_new_entries_match_the_merge_result` matches the merge result again.
 
 ## Worked example: reconstruct a retained basis
 
