@@ -81,6 +81,13 @@ _REFERENCES = {
                                             "defect_depth_mm": (5.08, 10.414), "defect_length_mm": (254.0,),
                                             "smys_mpa": (360.0,), "smts_mpa": (460.0,),
                                             "design_factor": (0.5, 0.72), "maop_mpa": (1.0, 11.45)}.items()},
+    "tubular_column_compression": {k: InputReference(v, "tests/code_sensitivity/test_tubular_column_codes.py",
+                                                     interval=len(v) == 2 and not isinstance(v[0], str))
+                                   for k, v in {"outside_diameter_mm": (508.0,), "wall_thickness_mm": (8.0, 12.7),
+                                                "effective_length_m": (15.0, 30.0), "yield_strength_mpa": (345.0,),
+                                                "youngs_modulus_mpa": (210_000.0,), "axial_force_kn": (2500.0,),
+                                                "ec3_load_factor": (1.35, 1.5), "ec3_buckling_curve": ("a", "c"),
+                                                "ec3_gamma_m1": (1.0, 1.1)}.items()},
 }
 
 
