@@ -1,0 +1,1 @@
+- Added an OpenFOAM frontier landscape (docs/oss-landscape/openfoam-frontier.md) and an optional pyGCS cross-check pilot for three-grid convergence guards (scripts/oss_pilots/openfoam_pygcs_crosscheck.py); no engineering number changes (#5769).
