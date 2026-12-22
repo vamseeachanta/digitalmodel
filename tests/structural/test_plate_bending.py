@@ -26,3 +26,8 @@ def test_deflection_limit():
     assert PB.deflection_limit(1000.0) == 5.0
     assert PB.deflection_limit(2000.0) == 6.0
     assert PB.deflection_limit(2000.0, 200.0, None) == 10.0
+    # the cap is a length in mm: a 2 m span is passed as 2000 mm and capped at 6 mm
+    assert PB.deflection_limit(span_mm=2000.0, cap_mm=6.0) == 6.0
+    assert PB.deflection_limit(2000.0, 250.0, cap_mm=12.0) == 8.0
+    with pytest.raises(ValueError):
+        PB.deflection_limit(2000.0, 200.0, 0.0)

@@ -95,6 +95,10 @@ def fit_up_ovality_eccentricity(
         procedure 3: delta = 0.5 * diameter_tolerance   (seamless pipe only)
         procedure 4: delta = hi_lo                       (maximum hi-lo specified
                                                            and checked at fit-up)
+
+    ``diameter_tolerance`` is the plus-or-minus tolerance on diameter, half the
+    total range ``(D_max - D_min) / 2``, in mm; the 2, 1 and 0.5 multipliers
+    apply to that half-range, not to the full range.
     """
     if procedure == 4:
         require_inputs(hi_lo=(hi_lo, "nonnegative"))

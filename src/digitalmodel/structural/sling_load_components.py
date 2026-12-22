@@ -8,10 +8,13 @@ Resultant sling load per pad eye for a lift on ``n`` sling legs, DNV 2.7-1
 where ``W`` is the design weight (``R g``), ``v`` the sling angle from
 vertical and ``n`` the number of legs (2 to 4; more legs are counted as 4,
 because a statically indeterminate set may share load unevenly). One pad eye
-is a different case (5 R g) and is not handled here.
+is a different case (5 R g) and is not handled here. DNV 2.7-1 covers sling
+angles up to 45 degrees from vertical, so ``resultant_sling_load`` rejects
+larger angles.
 
 The sling angle follows from the horizontal offsets ``dx`` and ``dz`` of the
-pad eye from the hook and the sling length ``L``:
+pad eye from the hook and the sling length ``L``. These two functions are
+plain geometry and accept any angle below 90 degrees:
 ``sin v = sqrt(dx**2 + dz**2) / L``. The force on the pad eye then has a
 vertical component ``RSL cos v`` and a horizontal component ``RSL sin v``
 split along ``dx`` and ``dz`` in proportion to the offsets.
@@ -22,6 +25,9 @@ Any consistent units may be used. Angles are in radians.
 from __future__ import annotations
 
 import math
+
+MAX_SLING_ANGLE = math.radians(45.0)
+"""Largest sling angle from vertical covered by DNV 2.7-1 (June 2013), radians."""
 
 
 def sling_angle_from_vertical(dx: float, dz: float, sling_length: float) -> float:
@@ -35,11 +41,14 @@ def sling_angle_from_vertical(dx: float, dz: float, sling_length: float) -> floa
 
 
 def resultant_sling_load(weight: float, n_legs: int, angle: float) -> float:
-    """DNV 2.7-1 (2013) Section 4.2.3 resultant sling load per pad eye."""
+    """DNV 2.7-1 (2013) Section 4.2.3 resultant sling load per pad eye.
+
+    ``angle`` is from vertical, in radians, and must lie in 0 to 45 degrees.
+    """
     if n_legs < 2:
         raise ValueError("n_legs must be at least 2 (one pad eye uses 5 R g)")
-    if not 0.0 <= angle < math.pi / 2.0:
-        raise ValueError("angle must lie in [0, pi/2)")
+    if not (math.isfinite(angle) and 0.0 <= angle <= MAX_SLING_ANGLE + 1e-12):
+        raise ValueError("angle must lie in [0, 45] degrees from vertical (DNV 2.7-1)")
     n = min(n_legs, 4)
     return 3.0 * weight / ((n - 1) * math.cos(angle))
 

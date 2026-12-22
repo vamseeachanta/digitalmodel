@@ -1,1 +1,1 @@
-- Add tests for equal-strain sling length adjustment, fibre sling stiffness/creep and stay-cable vibration screens.
+- Add equal-strain sling length adjustment (`marine_ops.installation.sling_equal_strain`), fibre and wire sling stiffness, elongation and creep (`marine_ops.installation.fibre_sling`), stay-cable vibration screens (`wind.cable_vibration`) and tubular vortex-shedding screens (`wind.tubular_vortex`), with tests.

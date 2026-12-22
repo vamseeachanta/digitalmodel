@@ -81,10 +81,14 @@ def cable_scruton_number(mass_per_length: float, damping_ratio: float, air_densi
 
 
 def fhwa_mass_damping_category(scruton: float, upper: float = 10.0, lower: float = 5.0) -> str:
-    """Classify a cable Scruton number against the FHWA guide.
+    """Screening label for a cable Scruton number (a heuristic, not an FHWA category).
 
     Returns ``"unlikely"`` above ``upper``, ``"possible"`` above ``lower`` and
     ``"probable"`` otherwise (large-amplitude vibration of inclined cables).
+    The FHWA guide states ``Sc > 10`` as the general criterion and ``Sc > 5``
+    where effective vibration control is provided; the three labels between
+    and beyond those values are a workbook screening convention, not
+    probability classes from the guide.
     """
     sc = _non_negative("scruton", scruton)
     if sc > upper:

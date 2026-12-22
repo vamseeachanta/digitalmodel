@@ -48,3 +48,37 @@ def test_pipe_mass_per_length():
     m = TB.pipe_mass_per_length(1.0, 0.8, 7850.0, 1000.0, 1025.0, 1.0)
     q = math.pi / 4
     assert m == pytest.approx(q * 0.36 * 7850 + q * 0.64 * 1000 + q * 1.0 * 1025)
+
+
+@pytest.mark.parametrize("ends", ["clamped", "free"])
+def test_zero_ei_string_limit_is_pinned_only(ends):
+    # the beam phase 1.5 pi would turn the 0.50 Hz string into 0.75 Hz
+    with pytest.raises(ValueError):
+        TB.tensioned_beam_natural_frequency(1, 100.0, 0.0, 1.0e6, 100.0, ends)
+    with pytest.raises(ValueError):
+        TB.wkb_natural_circular_frequency(1, [50.0, 50.0], [1.0e6, 1.0e6], [0.0, 1.0e3], 100.0, ends)
+    # with bending stiffness the beam phase is still available
+    f = TB.tensioned_beam_natural_frequency(1, 10.0, 1.0e6, 0.0, 100.0, ends)
+    assert f == pytest.approx((1.5 * math.pi / 10.0) ** 2 * math.sqrt(1.0e4) / (2 * math.pi))
+
+
+def test_tension_dominated_root_keeps_its_precision():
+    # omega = 1 rad/s, T = 1e8 N, EI = 0.1 N m2, m = 1 kg/m: the subtractive form returns 0
+    w, t, ei, m = 1.0, 1.0e8, 0.1, 1.0
+    k = TB.wkb_local_wavenumber(w, t, ei, m)
+    k2_ref = 2 * m * w**2 / (t + math.sqrt(t**2 + 4 * ei * m * w**2))
+    assert k == pytest.approx(math.sqrt(k2_ref), rel=1e-14)
+    assert k == pytest.approx(1.0e-4, rel=1e-9)
+    # the root satisfies the dispersion relation, and compression uses the direct form
+    assert ei * k**4 + t * k**2 == pytest.approx(m * w**2, rel=1e-12)
+    kc = TB.wkb_local_wavenumber(2.0, -50.0, 10.0, 3.0)
+    assert 10.0 * kc**4 - 50.0 * kc**2 == pytest.approx(3.0 * 4.0, rel=1e-12)
+    assert TB.wkb_local_wavenumber(0.0, 1.0e3, 1.0, 1.0) == 0.0
+
+
+def test_wkb_with_varying_tension_matches_string_phase_sum():
+    # pinned string of four segments with different tensions: omega = n pi / sum(dx sqrt(m / T))
+    dx, tensions, m = [25.0] * 4, [937.5, 812.5, 687.5, 562.5], 2.0
+    w_ref = 2 * math.pi / math.fsum(d * math.sqrt(m / t) for d, t in zip(dx, tensions))
+    w = TB.wkb_natural_circular_frequency(2, dx, tensions, 0.0, m)
+    assert w == pytest.approx(w_ref, rel=1e-11)

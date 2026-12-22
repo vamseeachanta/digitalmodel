@@ -22,6 +22,9 @@ def test_tension_terms():
     assert ty == pytest.approx(450e6 * area)
     assert A.api_longitudinal_load_ratio(0.5 * ty, 0.4, 0.01, 450.0) == pytest.approx(0.5)
     assert A.api_combined_load_root(30.0, 0.0, 50.0, 0.8 * ty, ty) == pytest.approx(1.0)
+    # a non-unit norm separates the root from the sum of squares: sqrt(0.3^2 + 0.4^2) = 0.5, not 0.25
+    assert A.api_combined_load_root(15.0, 0.0, 50.0, 0.4 * ty, ty) == pytest.approx(0.5)
+    assert A.api_combined_load_root(25.0, 10.0, 50.0, 0.4 * ty, ty) == pytest.approx(0.5)
 
 
 def test_bending_terms():

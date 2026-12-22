@@ -17,12 +17,37 @@ def test_hoop_stress_forms():
 
 def test_required_wall():
     thin = 2000 * 12 / (2 * 30000)
-    assert A.wall_for_allowable_hoop_stress(2000.0, 0.0, 12.0, 30000.0, d_over_t=40.0) == pytest.approx(thin)
-    assert A.wall_for_allowable_hoop_stress(2000.0, 0.0, 12.0, 30000.0, d_over_t=20.0) == pytest.approx(2000 * 12 / 62000)
-    # without d_over_t: thin-wall result gives D/t = 30 -> thin wall used
-    assert A.wall_for_allowable_hoop_stress(2000.0, 0.0, 12.0, 30000.0) == pytest.approx(thin)
+    # thin-wall result gives D/t = 30 exactly: thin wall governs and gives 30,000 psi
+    t = A.wall_for_allowable_hoop_stress(2000.0, 0.0, 12.0, 30000.0)
+    assert t == pytest.approx(thin)
+    assert A.offshore_hoop_stress(2000.0, 0.0, 12.0, t) == pytest.approx(30000.0)
+    # D - t side: 2000 psi, 12 in, 20,000 psi -> t = 24000 / 42000, D/t = 21
+    t = A.wall_for_allowable_hoop_stress(2000.0, 0.0, 12.0, 20000.0)
+    assert t == pytest.approx(24000 / 42000)
+    assert 12.0 / t < 30.0
+    assert A.offshore_hoop_stress(2000.0, 0.0, 12.0, t) == pytest.approx(20000.0)
+    # thin side: 40,000 psi -> t = 0.3, D/t = 40
+    t = A.wall_for_allowable_hoop_stress(2000.0, 0.0, 12.0, 40000.0)
+    assert t == pytest.approx(0.3)
+    assert A.offshore_hoop_stress(2000.0, 0.0, 12.0, t) == pytest.approx(40000.0)
     with pytest.raises(ValueError):
         A.wall_for_allowable_hoop_stress(0.0, 10.0, 12.0, 30000.0)
+
+
+def test_required_wall_inside_the_d_over_t_jump():
+    # 29,500 psi lies between 14.5 dP = 29,000 and 15 dP = 30,000 psi. The old
+    # D - t inverse gave 0.393443 in, D/t = 30.5, and 30,500 psi on the forward check.
+    t = A.wall_for_allowable_hoop_stress(2000.0, 0.0, 12.0, 29500.0)
+    assert t > 12.0 / 30.0
+    assert A.offshore_hoop_stress(2000.0, 0.0, 12.0, t) <= 29500.0
+    assert A.offshore_hoop_stress(2000.0, 0.0, 12.0, 0.393443) == pytest.approx(30500.0, rel=1e-5)
+
+
+@pytest.mark.parametrize("allowable", [5000.0, 14000.0, 28000.0, 28999.0, 29000.0, 29001.0,
+                                       29500.0, 29999.0, 30000.0, 30001.0, 45000.0, 80000.0])
+def test_required_wall_passes_forward_check_both_sides_of_30(allowable):
+    t = A.wall_for_allowable_hoop_stress(2000.0, 0.0, 12.0, allowable)
+    assert A.offshore_hoop_stress(2000.0, 0.0, 12.0, t) <= allowable * (1 + 1e-12)
 
 
 def test_longitudinal_and_combined():
@@ -36,6 +61,14 @@ def test_longitudinal_and_combined():
     assert A.torsional_shear_stress(1000.0, 50.0) == pytest.approx(10.0)
     assert A.tresca_combined_stress(-12300.0, 24000.0) == pytest.approx(36300.0)
     assert A.tresca_combined_stress(0.0, 0.0, 10.0) == pytest.approx(20.0)
+    # equal biaxial tension: the zero radial principal governs
+    assert A.tresca_combined_stress(100.0, 100.0) == pytest.approx(100.0)
+    assert A.tresca_combined_stress(100.0, 100.0, in_plane_only=True) == pytest.approx(0.0)
+    assert A.tresca_combined_stress(50.0, 100.0) == pytest.approx(100.0)
+    assert A.tresca_combined_stress(-60.0, -100.0) == pytest.approx(100.0)
+    # s1, s2 = 15 +- sqrt(25 + 144) = 28, 2: Tresca 28; in-plane form 26
+    assert A.tresca_combined_stress(10.0, 20.0, 12.0) == pytest.approx(28.0)
+    assert A.tresca_combined_stress(10.0, 20.0, 12.0, in_plane_only=True) == pytest.approx(26.0)
     assert A.von_mises_combined_stress(100.0, 100.0) == pytest.approx(100.0)
     assert A.von_mises_combined_stress(0.0, 0.0, 10.0) == pytest.approx(10 * math.sqrt(3))
     with pytest.raises(ValueError):

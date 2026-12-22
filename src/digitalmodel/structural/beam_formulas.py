@@ -46,6 +46,14 @@ __all__ = [
 ]
 
 
+#: Exact propped-cantilever (and two-span) uniform-load coefficient: the
+#: maximum deflection is ``w l^4 / (PROPPED_UNIFORM_DMAX_DIVISOR * E I)`` at
+#: ``x / l = (1 + sqrt(33)) / 16`` from the pinned end. The tables round the
+#: divisor to 185, which is 0.2 % low.
+_XI = (1.0 + math.sqrt(33.0)) / 16.0
+PROPPED_UNIFORM_DMAX_DIVISOR = 48.0 / (_XI * (1.0 - 3.0 * _XI**2 + 2.0 * _XI**3))
+
+
 def _pos(**values: float) -> None:
     for name, value in values.items():
         if not (math.isfinite(value) and value > 0.0):
@@ -78,12 +86,17 @@ def simple_center_load(p: float, l: float, x: float, ei: float) -> dict[str, flo
 
 
 def simple_point_load(p: float, a: float, b: float, x: float, ei: float) -> dict[str, float]:
-    """Case 8 (``a >= b`` for dmax). Keys: R1, R2, Mmax, Mx (x <= a), dmax, da, dx (x <= a), dx_beyond (x >= a)."""
+    """Case 8. Keys: R1, R2, Mmax, Mx (x <= a), dmax, da, dx (x <= a), dx_beyond (x >= a).
+
+    ``dmax`` is taken with the longer segment as ``a`` in the tabulated
+    expression, so it is the same for a load at ``a`` or at ``b``.
+    """
     _pos(a=a, b=b, ei=ei)
     l = a + b
     _within(x, l)
+    big, small = max(a, b), min(a, b)
     return {"R1": p * b / l, "R2": p * a / l, "Mmax": p * a * b / l, "Mx": p * b * x / l,
-            "dmax": p * a * b * (a + 2 * b) * math.sqrt(3 * a * (a + 2 * b)) / (27 * ei * l),
+            "dmax": p * big * small * (big + 2 * small) * math.sqrt(3 * big * (big + 2 * small)) / (27 * ei * l),
             "da": p * a**2 * b**2 / (3 * ei * l), "dx": p * b * x / (6 * ei * l) * (l**2 - b**2 - x**2),
             "dx_beyond": p * a * (l - x) / (6 * ei * l) * (2 * l * x - x**2 - a**2)}
 
@@ -127,7 +140,7 @@ def propped_uniform(w: float, l: float, x: float, ei: float) -> dict[str, float]
     _pos(l=l, ei=ei); _within(x, l)
     r1 = 3 * w * l / 8
     return {"R1": r1, "R2": 5 * w * l / 8, "Vx": r1 - w * x, "Mmax": w * l**2 / 8, "M1": 9 * w * l**2 / 128,
-            "Mx": r1 * x - w * x**2 / 2, "dmax": w * l**4 / (185 * ei),
+            "Mx": r1 * x - w * x**2 / 2, "dmax": w * l**4 / (PROPPED_UNIFORM_DMAX_DIVISOR * ei),
             "dx": w * x / (48 * ei) * (l**3 - 3 * l * x**2 + 2 * x**3)}
 
 
@@ -156,15 +169,20 @@ def fixed_center_load(p: float, l: float, x: float, ei: float) -> dict[str, floa
 
 
 def fixed_point_load(p: float, a: float, b: float, x: float, ei: float) -> dict[str, float]:
-    """Case 25 (``x <= a``; dmax for ``a > b``). Keys: R1, R2, M1, M2, Ma, Mx, dmax, da, dx."""
+    """Case 25 (``x <= a``). Keys: R1, R2, M1, M2, Ma, Mx, dmax, da, dx.
+
+    ``dmax`` uses the longer segment as ``a`` in the tabulated expression, so
+    it is the same for a load at ``a`` or at ``b``.
+    """
     _pos(a=a, b=b, ei=ei)
     l = a + b
     _within(x, a)
+    big, small = max(a, b), min(a, b)
     r1 = p * b**2 / l**3 * (3 * a + b)
     m1 = p * a * b**2 / l**2
     return {"R1": r1, "R2": p * a**2 / l**3 * (a + 3 * b), "M1": m1, "M2": p * a**2 * b / l**2,
             "Ma": 2 * p * a**2 * b**2 / l**3, "Mx": r1 * x - m1,
-            "dmax": 2 * p * a**3 * b**2 / (3 * ei * (3 * a + b) ** 2), "da": p * a**3 * b**3 / (3 * ei * l**3),
+            "dmax": 2 * p * big**3 * small**2 / (3 * ei * (3 * big + small) ** 2), "da": p * a**3 * b**3 / (3 * ei * l**3),
             "dx": p * b**2 * x**2 / (6 * ei * l**3) * (3 * a * l - 3 * a * x - b * x)}
 
 
@@ -172,4 +190,4 @@ def two_span_uniform(w: float, l: float, ei: float) -> dict[str, float]:
     """Case 29, each span ``l``. Keys: R1, R2, V2, M1 (centre support), M2 (span), dmax."""
     _pos(l=l, ei=ei)
     return {"R1": 3 * w * l / 8, "R2": 10 * w * l / 8, "V2": 5 * w * l / 8, "M1": w * l**2 / 8,
-            "M2": 9 * w * l**2 / 128, "dmax": w * l**4 / (185 * ei)}
+            "M2": 9 * w * l**2 / 128, "dmax": w * l**4 / (PROPPED_UNIFORM_DMAX_DIVISOR * ei)}

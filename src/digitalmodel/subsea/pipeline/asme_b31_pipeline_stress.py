@@ -6,15 +6,21 @@ reproduced; the clause named is where the term appears):
 * hoop stress by the Barlow formula, ``S_H = (P_i - P_e) D / (2 t)``
   (B31.4 403.2.1, B31.8 841.1.1), and the offshore form that uses
   ``D - t`` for ``D/t < 30`` (B31.8 A842.2.2(a), B31.4 A402.3.5);
-* wall thickness for an allowable hoop stress, the inverse of both forms;
+* wall thickness for an allowable hoop stress, the inverse of the offshore
+  form; the returned wall always passes the forward check, including next to
+  the jump at ``D/t = 30``;
 * thermal expansion stress of a restrained pipe, ``E alpha (T_1 - T_2)``;
 * longitudinal stress of a restrained pipe,
   ``S_L = E alpha (T_1 - T_2) + nu S_H + M/Z + F_a/A`` (restrained pipe, B31.4;
   tension positive, ``T_1`` the installation and ``T_2`` the operating
   temperature, so heating gives compression);
 * torsional shear stress ``S_t = M_t / (2 Z)``;
-* combined stress by Tresca, ``2 sqrt(((S_L - S_H)/2)^2 + S_t^2)``, and by von
-  Mises, ``sqrt(S_L^2 - S_L S_H + S_H^2 + 3 S_t^2)`` (B31.8 A842.2.2(c));
+* combined stress by Tresca and by von Mises,
+  ``sqrt(S_L^2 - S_L S_H + S_H^2 + 3 S_t^2)`` (B31.8 A842.2.2(c)). The Tresca
+  result is the plane-stress envelope ``max(|s1 - s2|, |s1|, |s2|)``, which
+  counts the zero radial principal stress. The in-plane expression
+  ``2 sqrt(((S_L - S_H)/2)^2 + S_t^2)`` written in the offshore clause is
+  available as an option; it reads zero for equal biaxial tension;
 * section modulus of the pipe, ``pi (D^4 - d^4) / (32 D)``.
 
 Any consistent units (e.g. psi, in, lbf, degF with alpha per degF).
@@ -76,14 +82,19 @@ def allowable_hoop_stress(smys: float, design_factor: float, joint_factor: float
     return smys * design_factor * joint_factor * temperature_factor
 
 
-def wall_for_allowable_hoop_stress(p_i: float, p_e: float, D: float, allowable: float,
-                                   d_over_t: float | None = None) -> float:
-    """Wall thickness at which the offshore hoop stress equals the allowable.
+def wall_for_allowable_hoop_stress(p_i: float, p_e: float, D: float, allowable: float) -> float:
+    """Least wall for which :func:`offshore_hoop_stress` does not exceed ``allowable``.
 
-    ``t = dP D / (2 S)`` for the thin-wall form and ``t = dP D / (2 S + dP)``
-    for the ``D - t`` form. ``d_over_t`` selects the form (the D/t of the pipe
-    being checked); without it the thin-wall result is used when it gives
-    D/t >= 30, and the ``D - t`` form otherwise.
+    The forward stress falls with wall thickness but jumps down where D/t
+    passes below 30 (the ``D - t`` form takes over). So:
+
+    * if ``t = dP D / (2 S)`` gives ``D/t >= 30``, the thin-wall form governs
+      and that wall is returned;
+    * else if ``t = dP D / (2 S + dP)`` gives ``D/t < 30``, the ``D - t``
+      form governs and that wall is returned;
+    * otherwise the allowable lies inside the jump (``14.5 dP <= S < 15 dP``):
+      no wall gives exactly ``S``, any wall just thicker than ``D/30`` passes,
+      and the thin-wall value (which is thicker than ``D/30``) is returned.
     """
     _v.positive("D", D)
     _v.positive("allowable", allowable)
@@ -93,12 +104,14 @@ def wall_for_allowable_hoop_stress(p_i: float, p_e: float, D: float, allowable: 
     if dp <= 0.0:
         raise ValueError("p_i must exceed p_e for a hoop-stress wall")
     thin = dp * D / (2.0 * allowable)
-    if d_over_t is None:
-        d_over_t = D / thin
-    _v.positive("d_over_t", d_over_t)
-    if d_over_t >= THIN_WALL_D_OVER_T:
+    if D / thin >= THIN_WALL_D_OVER_T:
         return thin
-    return dp * D / (2.0 * allowable + dp)
+    thick = dp * D / (2.0 * allowable + dp)
+    if 2.0 * thick >= D:
+        raise ValueError("allowable is too low for any wall below D/2")
+    if D / thick < THIN_WALL_D_OVER_T:
+        return thick
+    return thin
 
 
 def restrained_thermal_stress(E: float, alpha: float, t_install: float,
@@ -147,11 +160,24 @@ def torsional_shear_stress(torque: float, section_modulus: float) -> float:
     return torque / (2.0 * section_modulus)
 
 
-def tresca_combined_stress(s_l: float, s_h: float, s_t: float = 0.0) -> float:
-    """Combined stress by Tresca, ``2 sqrt(((S_L - S_H)/2)^2 + S_t^2)``."""
+def tresca_combined_stress(s_l: float, s_h: float, s_t: float = 0.0, *,
+                           in_plane_only: bool = False) -> float:
+    """Combined stress by Tresca for plane stress (radial stress zero).
+
+    With principal stresses ``s1, s2 = (S_L + S_H)/2 +- sqrt(((S_L - S_H)/2)^2 + S_t^2)``
+    the result is ``max(|s1 - s2|, |s1|, |s2|)``. With ``in_plane_only`` it is
+    ``|s1 - s2| = 2 sqrt(((S_L - S_H)/2)^2 + S_t^2)``, the expression written in
+    the offshore combined-stress clause; that form is lower whenever ``S_L``
+    and ``S_H`` have the same sign.
+    """
     for name, value in (("s_l", s_l), ("s_h", s_h), ("s_t", s_t)):
         _v.finite(name, value)
-    return 2.0 * math.sqrt(((s_l - s_h) / 2.0) ** 2 + s_t ** 2)
+    radius = math.sqrt(((s_l - s_h) / 2.0) ** 2 + s_t ** 2)
+    if in_plane_only:
+        return 2.0 * radius
+    centre = (s_l + s_h) / 2.0
+    s1, s2 = centre + radius, centre - radius
+    return max(s1 - s2, abs(s1), abs(s2))
 
 
 def von_mises_combined_stress(s_l: float, s_h: float, s_t: float = 0.0) -> float:

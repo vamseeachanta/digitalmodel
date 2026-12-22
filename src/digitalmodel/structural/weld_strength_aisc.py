@@ -21,9 +21,13 @@ Available strength per unit length, ASD (AISC 360-10, Section J2.4):
 * base metal ``F_nBM t / Omega`` (Eq. J2-2), with ``F_nBM`` and ``Omega``
   supplied by the user from the applicable limit state (Section J4).
 
-Effective throat of a flare-bevel-groove weld flush to the surface of a round
-bar or HSS corner: ``5/16 R`` for SMAW/FCAW-S/FCAW-G (Table J2.2), with the
-coefficient an input for other processes.
+Flare-bevel-groove welds (AISC 360-10 Table J2.2): the effective throat is a
+fraction of the bend or bar radius ``R`` that depends on the welding process,
+``5/16 R`` for SMAW and self-shielded FCAW and ``5/8 R`` for GMAW and
+gas-shielded FCAW, for a weld filled level with the round surface. The table
+gives no groove throat when ``R`` is under 3/8 in. (10 mm); there only a
+reinforcing fillet over the filled joint counts. Pass ``unit`` to apply that
+limit.
 
 Any consistent units may be used.
 """
@@ -36,6 +40,13 @@ from typing import Iterable, Sequence
 
 ASD_OMEGA_WELD = 2.0
 FLARE_BEVEL_SMAW_COEFFICIENT = 5.0 / 16.0
+FLARE_BEVEL_COEFFICIENTS = {
+    "SMAW": 5.0 / 16.0,
+    "FCAW-S": 5.0 / 16.0,
+    "GMAW": 5.0 / 8.0,
+    "FCAW-G": 5.0 / 8.0,
+}
+FLARE_BEVEL_MIN_RADIUS = {"in": 0.375, "mm": 10.0}
 
 
 def _positive(**values: float) -> None:
@@ -44,9 +55,29 @@ def _positive(**values: float) -> None:
             raise ValueError(f"{name} must be finite and positive")
 
 
-def flare_bevel_groove_throat(radius: float, coefficient: float = FLARE_BEVEL_SMAW_COEFFICIENT) -> float:
-    """Effective throat ``coefficient * R`` of a flare-bevel-groove weld (Table J2.2)."""
+def flare_bevel_groove_throat(radius: float, process: str = "SMAW", *,
+                              coefficient: float | None = None,
+                              unit: str | None = None) -> float:
+    """Effective throat ``k * R`` of a flare-bevel-groove weld (AISC 360-10 Table J2.2).
+
+    ``k`` is 5/16 for ``"SMAW"`` and ``"FCAW-S"`` and 5/8 for ``"GMAW"`` and
+    ``"FCAW-G"``; pass ``coefficient`` to override it for another process.
+    With ``unit`` set to ``"in"`` or ``"mm"``, a radius under 3/8 in. (10 mm)
+    raises ``ValueError``, because the table credits no groove throat there.
+    """
+    if coefficient is None:
+        try:
+            coefficient = FLARE_BEVEL_COEFFICIENTS[process.upper()]
+        except KeyError:
+            raise ValueError(
+                f"process must be one of {sorted(FLARE_BEVEL_COEFFICIENTS)} or give coefficient"
+            ) from None
     _positive(radius=radius, coefficient=coefficient)
+    if unit is not None:
+        if unit not in FLARE_BEVEL_MIN_RADIUS:
+            raise ValueError("unit must be 'in' or 'mm'")
+        if radius < FLARE_BEVEL_MIN_RADIUS[unit]:
+            raise ValueError("radius below 3/8 in. (10 mm): only a reinforcing fillet weld counts")
     return coefficient * radius
 
 

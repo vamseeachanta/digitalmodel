@@ -65,3 +65,24 @@ def test_invalid_inputs():
         weibull_quantile(1.0, 1.0, 1.0)
     with pytest.raises(ValueError):
         solve_weibull_shape(1.0, 0.0)
+
+
+def test_scale_must_be_positive():
+    # scale -10, shape 2, location 3 would give a median of -5.32555, below the support
+    for fn in (weibull_median, weibull_mean):
+        with pytest.raises(ValueError):
+            fn(-10.0, 2.0, 3.0)
+        with pytest.raises(ValueError):
+            fn(0.0, 2.0, 3.0)
+    with pytest.raises(ValueError):
+        weibull_quantile(0.5, -10.0, 2.0, 3.0)
+    with pytest.raises(ValueError):
+        weibull_scale_from_mean(-1.0, 2.0)
+
+
+def test_fit_rejects_values_below_the_location():
+    with pytest.raises(ValueError):
+        fit_weibull_moments_over_threshold([9.0, 12.0, 15.0], 10.0)
+    # a value exactly at the threshold is an exceedance of zero and is accepted
+    fit = fit_weibull_moments_over_threshold([10.0, 12.0, 15.0], 10.0)
+    assert fit.shape > 0 and fit.scale > 0

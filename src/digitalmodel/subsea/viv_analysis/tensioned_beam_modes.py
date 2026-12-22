@@ -19,13 +19,22 @@ also DNV-RP-F105 (2017) Sec. 6.7 for the tension-corrected pipe span). For
 both ends clamped or both ends free the beam wavenumbers are close to
 ``(2n + 1) pi / (2 L)`` (the asymptote of ``cos(beta L) cosh(beta L) = 1``,
 first root 4.730 against 4.712); the same phase is used here for the
-tensioned case, which is approximate. ``T = 0`` gives the untensioned beam,
-``EI = 0`` the taut string ``f = n / (2 L) sqrt(T / m)``.
+tensioned case, which is approximate. ``T = 0`` gives the untensioned beam.
+``EI = 0`` gives the taut string ``f = n / (2 L) sqrt(T / m)`` for pinned
+ends only. The clamped and free phase is the bending-dominated limit: as
+tension comes to dominate, the true phase of a clamped member falls towards
+``n pi``, so these ends overestimate a tension-dominated frequency by up to a
+factor ``(2n + 1) / (2n)`` (1.5 for mode 1). They are therefore rejected when
+any ``EI`` is zero; use pinned ends for a string.
 
 Varying properties (WKB): solving the dispersion relation for the local
 wavenumber
 
-    k(x) = sqrt(-T / (2 EI) + 0.5 sqrt((T / EI)**2 + 4 m omega**2 / EI))
+    k(x)**2 = (sqrt(T**2 + 4 EI m omega**2) - T) / (2 EI)
+            = 2 m omega**2 / (T + sqrt(T**2 + 4 EI m omega**2))
+
+(the second form is used for ``T >= 0``; it avoids the cancellation of the
+first when tension dominates and tends to the string value as ``EI -> 0``),
 
 the n-th natural frequency is the ``omega`` at which the phase integral
 ``integral k(x) dx`` over the length equals the mode phase (``n pi`` for
@@ -128,6 +137,14 @@ def tensioned_beam_circular_frequency(
     return k * math.sqrt(inner)
 
 
+def _check_ends_for_string(ends: str, stiffnesses: Sequence[float]) -> None:
+    if ends != PINNED and any(float(ei) == 0.0 for ei in stiffnesses):
+        raise ValueError(
+            f"ends={ends!r} uses the bending-dominated beam phase and has no zero-EI "
+            "(string) limit; use pinned ends for a string"
+        )
+
+
 def tensioned_beam_natural_frequency(
     n: int,
     length: float,
@@ -136,7 +153,12 @@ def tensioned_beam_natural_frequency(
     mass_per_length: float,
     ends: str = PINNED,
 ) -> float:
-    """Natural frequency [Hz] of a uniform tensioned beam (exact for pinned ends)."""
+    """Natural frequency [Hz] of a uniform tensioned beam.
+
+    Exact for pinned ends. Clamped and free ends use the beam phase
+    ``(2n + 1) pi / 2``, approximate under tension and rejected for ``EI = 0``.
+    """
+    _check_ends_for_string(ends, [bending_stiffness])
     k = mode_phase(n, ends) / _positive("length", length)
     return tensioned_beam_circular_frequency(k, bending_stiffness, tension, mass_per_length) / (2.0 * math.pi)
 
@@ -193,7 +215,9 @@ def wkb_local_wavenumber(
 ) -> float:
     """Local wavenumber from ``EI k**4 + T k**2 = m omega**2`` (positive real root).
 
-    ``EI = 0`` gives the string value ``omega sqrt(m / T)``.
+    ``EI = 0`` gives the string value ``omega sqrt(m / T)``. For ``T >= 0``
+    the rationalised root ``k**2 = 2 m omega**2 / (T + sqrt(T**2 + 4 EI m omega**2))``
+    is used, which keeps its precision when ``T**2`` dwarfs ``4 EI m omega**2``.
     """
     w = _non_negative("circular_frequency", circular_frequency)
     t = _finite("tension", tension)
@@ -201,7 +225,12 @@ def wkb_local_wavenumber(
     m = _positive("mass_per_length", mass_per_length)
     if ei == 0.0:
         return w * math.sqrt(m / _positive("tension", t))
-    return math.sqrt(-0.5 * t / ei + 0.5 * math.sqrt((t / ei) ** 2 + 4.0 * m * w * w / ei))
+    if w == 0.0:
+        return 0.0
+    disc = math.sqrt(t * t + 4.0 * ei * m * w * w)
+    if t >= 0.0:
+        return math.sqrt(2.0 * m * w * w / (t + disc))
+    return math.sqrt((disc - t) / (2.0 * ei))
 
 
 def wkb_phase_integral(
@@ -237,9 +266,13 @@ def wkb_natural_circular_frequency(
     """WKB natural circular frequency [rad/s] of mode ``n`` of a non-uniform tensioned member.
 
     Solves ``wkb_phase_integral(omega) = mode_phase(n, ends)`` by bisection;
-    the phase integral increases monotonically with ``omega``.
+    the phase integral increases monotonically with ``omega``. Clamped and
+    free ends are rejected if any segment has ``EI = 0`` (see module notes).
     """
     target = mode_phase(n, ends)
+    stiff = ([bending_stiffnesses] if isinstance(bending_stiffnesses, (int, float))
+             else list(bending_stiffnesses))
+    _check_ends_for_string(ends, stiff)
 
     def residual(w: float) -> float:
         return wkb_phase_integral(w, segment_lengths, tensions, bending_stiffnesses, masses_per_length) - target

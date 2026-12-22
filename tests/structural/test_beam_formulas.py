@@ -63,3 +63,29 @@ def test_two_span_equilibrium():
     assert t["M1"] == pytest.approx(6.25) and t["M2"] == pytest.approx(9 * 50 / 128)
     with pytest.raises(ValueError):
         BF.simple_uniform(1.0, 10.0, 11.0, EI)
+
+
+@pytest.mark.parametrize("a, b", [(8.0, 2.0), (2.0, 8.0), (6.5, 3.5), (3.5, 6.5)])
+def test_point_load_dmax_is_the_curve_maximum_for_either_orientation(a, b):
+    # P = 8 kN, l = 10 m, EI = 20,000 kN m2: an independent beam-element mesh gives
+    # 4.82676 mm (simple) and 0.80775 mm (fixed) for a load 2 m from either end.
+    l = a + b
+    xs = [l * i / 4000 for i in range(4001)]
+    simple = [BF.simple_point_load(8.0, a, b, x, EI)["dx" if x <= a else "dx_beyond"] for x in xs]
+    assert BF.simple_point_load(8.0, a, b, 0.0, EI)["dmax"] == pytest.approx(max(simple), rel=1e-6)
+    # fixed-fixed dx is given for x <= a; mirror the beam to sample the other side
+    left = [BF.fixed_point_load(8.0, a, b, x, EI)["dx"] for x in xs if x <= a]
+    right = [BF.fixed_point_load(8.0, b, a, x, EI)["dx"] for x in xs if x <= b]
+    assert BF.fixed_point_load(8.0, a, b, 0.0, EI)["dmax"] == pytest.approx(max(left + right), rel=1e-6)
+    if {a, b} == {8.0, 2.0}:
+        assert BF.simple_point_load(8.0, a, b, 0.0, EI)["dmax"] * 1e3 == pytest.approx(4.82676, rel=2e-3)
+        assert BF.fixed_point_load(8.0, a, b, 0.0, EI)["dmax"] * 1e3 == pytest.approx(0.80775, rel=2e-3)
+
+
+def test_propped_uniform_dmax_is_the_exact_extremum():
+    # x / l = (1 + sqrt 33) / 16 gives w l^4 / (184.634 EI); the table's 1/185 is 0.198 % low
+    assert BF.PROPPED_UNIFORM_DMAX_DIVISOR == pytest.approx(184.634, abs=1e-3)
+    xs = [8.0 * i / 8000 for i in range(8001)]
+    curve = max(BF.propped_uniform(1.0, 8.0, x, EI)["dx"] for x in xs)
+    assert BF.propped_uniform(1.0, 8.0, 0.0, EI)["dmax"] == pytest.approx(curve, rel=1e-7)
+    assert BF.two_span_uniform(1.0, 8.0, EI)["dmax"] == pytest.approx(curve, rel=1e-7)
