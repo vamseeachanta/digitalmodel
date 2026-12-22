@@ -354,3 +354,33 @@ def test_report_claims_no_concurrency(tmp_path, monkeypatch):
     ht00.reduce(tmp_path / "runs", cfg, tmp_path / "partial")
     text = (tmp_path / "partial/results.md").read_text(encoding="utf-8")
     assert "at a time" not in text and "one solver process per run" in text
+
+
+def test_grid_key_order_does_not_change_the_comparison():
+    # YAML mappings are unordered: the fine grid is the largest, not the last key (r4 B1).
+    cfg = ht00.load()
+    expected = ht00.compare(cfg, _stored_runs())
+    cfg["grids"] = dict(sorted(cfg["grids"].items()))  # coarse, fine, medium
+    table = ht00.compare(cfg, _stored_runs())
+    assert table == expected
+    r = table["1e5"]["Nu_0"]
+    assert r["fine"] == r["gci"]["values_fine_to_coarse"][0] == _stored_runs()["1e5"]["fine"]["Nu_0"]
+    assert "Fine grid (160 x 160)" in ht00.markdown(cfg, _stored_runs(), table)
+
+
+@pytest.mark.parametrize("link", ["hardlink_to", "symlink_to"])
+def test_reports_linked_to_the_record_are_replaced_not_written_through(tmp_path, monkeypatch, link):
+    # A folder whose report files are links to the record must not overwrite the record (r4 B2).
+    doc, before = _record_copy(tmp_path, monkeypatch)
+    cfg = ht00.load()
+    cfg["grids"] = {"coarse": 16}
+    _stored_case(tmp_path / "runs", cfg, "1e5", "coarse")
+    dest = tmp_path / "partial"
+    dest.mkdir()
+    for f in before:
+        getattr(dest / f, link)(doc / f)
+    assert not ht00.is_record(dest)
+    ht00.reduce(tmp_path / "runs", cfg, dest)
+    assert {f: (doc / f).read_bytes() for f in before} == before
+    assert len(json.loads((dest / "results.json").read_text())["runs"]) == 1
+    assert not (dest / "results.json").is_symlink()

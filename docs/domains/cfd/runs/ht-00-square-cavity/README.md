@@ -73,7 +73,7 @@ The grid convergence index (GCI) follows Roache, with the procedure of Celik et 
 
 Table 4. Observed order p and fine-grid GCI. The observed orders, 1.60 to 2.75, bracket the formal order 2 of the schemes. The two triplets without a usable order, one oscillatory and one monotone with a negative order, change by less than 0.06 % across all three grids, at the level of the peak fit. At Ra = 1e4, u_max rises monotonically, 16.1811, 16.1821, 16.1837 from coarse to fine, but the increment grows from 0.0010 to 0.0016, so p = log2(0.0010/0.0016) = -0.678 and no positive order exists.
 
-The coarse grid (40 x 40) is already within 1.9 % of the paper on every value at every Rayleigh number. The largest coarse-grid difference is Nu_0 at Ra = 1e6, at +1.84 %; the medium grid (80 x 80) is within 0.74 % (largest 0.733 %, v_max at Ra = 1e6).
+The coarse grid (40 x 40) is already within 1.9 % of the paper for Nu_0, both speeds and both positions at every Rayleigh number (largest +1.84 %, Nu_0 at Ra = 1e6). Against the paper's cavity mean Nu-bar the same coarse value is +2.04 % (8.97919 against 8.800), so across all six comparisons the coarse bound is 2.04 %. The medium grid (80 x 80) is within 0.74 % on all six (largest 0.733 %, v_max at Ra = 1e6).
 
 ## 4. Run times
 
