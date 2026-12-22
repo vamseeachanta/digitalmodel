@@ -15,7 +15,7 @@
 
 The module classifies date-indexed observations by reporting lag and removes incomplete periods before a caller computes a trend; it does not fit the trend itself. [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L204-L289] [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L292-L370]
 
-The public API exports configuration, report and warning types, two source presets, `classify_completeness` and `guard_trend`; the containing domain is marked beta. [src/digitalmodel/data_systems/data_quality/__init__.py:L10-L30] [docs/registry/module-routing.yaml:L113-L127]
+The public API exports configuration, report and warning types, two source presets, `classify_completeness` and `guard_trend`; the containing domain is marked beta. [src/digitalmodel/data_systems/data_quality/__init__.py:L10-L36] [docs/registry/module-routing.yaml:L113-L127]
 
 Classification uses timestamps rather than observation magnitudes; a COMPLETE flag therefore does not establish record-count adequacy or source finalisation. [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L241-L281]
 
@@ -187,10 +187,20 @@ The inventory's approximate test count is replaced by 14 collected module tests,
 
 | Open item / coverage limit | Responsible role | Issue |
 | --- | --- | --- |
-| UNVERIFIED claim from section 3: preset cutoff adequacy; live count-magnitude and downstream integration checks absent | Data maintainer | #903; context #890. [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L1-L1] [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L137-L156] |
+| UNVERIFIED claim from section 3: preset cutoff adequacy and downstream integration checks absent; a count-magnitude check exists from section 11, but no live pull has been run through it | Data maintainer | #903; context #890. [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L1-L1] [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L137-L156] |
 | Input contracts, defaults, calendar boundaries, gaps, duplicates, missing timestamps, timezone policy and report-docstring corrections in section 6 | Calculation maintainer | issue pending (1). [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L113-L132] [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L165-L172] [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L194-L370] |
 | No independently sourced durable worked example; hand boundary probe is supplemental, not a section-4 validated case | Calculation maintainer | issue pending (2). [tests/data_systems/data_quality/test_completeness_guardrail.py:L1-L5] [tests/data_systems/data_quality/test_completeness_guardrail.py:L23-L195] |
 | UNVERIFIED assignment claim from section 8: deputy and shared-log registration; independent clearance remains pending | Maintainer | issue pending (2); review contract: AQG r0, section 11. |
 | Missing map families for period completeness and trend filtering | Map maintainer | issue pending (3). [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L194-L370] |
 
 The calculation-output citation contract was read; these methods provide code-defined calendar criteria and presets rather than a named standards-derived formula, so no licensed clause or standard value is asserted here. [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L97-L156] [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L194-L289]
+
+## 11. Addendum: tail-magnitude check (#903, task 3)
+
+`check_tail_magnitude` reads the counts instead of assuming a lag. It looks for the newest trailing run whose every count is below `min_ratio` times the median of the `baseline_periods` counts before the run, skipping starts whose baseline lies inside a low plateau, extends that run backwards while the condition holds, and reports the longest such run, the baseline median, the ratios and the last period before the run. With a `SourceConfig`, it also lists suspect periods that the fixed lag calls COMPLETE, which means the configured `lag_days` is shorter than the lag in that pull. `min_ratio` and `baseline_periods` have no default because no published basis for a default exists. Non-finite, negative, too-short and zero-baseline inputs raise `ValueError` rather than pass. [src/digitalmodel/data_systems/data_quality/completeness_guardrail.py:L373-L568]
+
+The check cannot tell reporting lag from a real decline steeper than `min_ratio`. The evidence in #903 that the WAR tail is a filing artifact is that every activity type collapses together. That cross-type comparison is not implemented.
+
+Sourced worked example: the WAR workover/intervention counts in #903 (2015: 352, 2019: 162, 2023: 20, 2024: 4, 2025: 0) with `min_ratio=0.25` and `baseline_periods=1` flag 2023 to 2025 against the 2019 baseline, because 20 < 0.25 x 162 = 40.5 and 162 < 0.25 x 352 = 88 is false. An annual config with the 548-day WAR lag, as of 2026-06-20, calls 2023 COMPLETE, so 2023 is reported in `beyond_config`. The total-record counts flag nothing at `min_ratio=0.25` and flag 2024 and 2025 at 0.5, which shows that the result depends on the caller's parameter. The comparator class is the issue's hand count, not an independent pull. [tests/data_systems/data_quality/test_tail_magnitude_903.py:L1-L82] [tests/data_systems/data_quality/test_tail_magnitude_903.py:L137-L147]
+
+Not done under #903: the intervention dashboards that show the caveat are in worldenergydata, not this package.

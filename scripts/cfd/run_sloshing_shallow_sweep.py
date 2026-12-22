@@ -24,7 +24,6 @@ Runs with an in-process thread pool (each thread blocks on its own
 interFoam subprocess — no per-case timeout; the 590 s agent cap kills
 violent near-resonance cases).
 
-    source /usr/lib/openfoam/openfoam2312/etc/bashrc
     uv run python scripts/cfd/run_sloshing_shallow_sweep.py --work-dir $HOME/sloshing_cfd_work --workers 14
 """
 from __future__ import annotations
@@ -35,6 +34,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from digitalmodel.solvers.openfoam_runtime import recorded_run
 from digitalmodel.solvers.openfoam.runner import OpenFOAMRunConfig, OpenFOAMRunner
 from digitalmodel.solvers.openfoam.validation.sloshing_2d import (
     _CASE_DEPTH,
@@ -101,7 +101,7 @@ def _run_case(work_dir: Path, deg: float, ratio: float) -> Dict[str, Any]:
     _patch_wall_probe(case)
     res = OpenFOAMRunner(OpenFOAMRunConfig(run_set_fields=True, to_vtk=False)).run(case)
     row: Dict[str, Any] = {"roll_deg": deg, "ratio": ratio,
-                           "drive_period_s": drive, "status": res.status.value,
+                           "drive_period_s": drive, **res.metadata, "status": res.status.value,
                            "runtime_s": round(res.duration_seconds, 1)}
     if res.status.value == "completed":
         try:
@@ -174,14 +174,14 @@ def collect(work_dir: Path, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             "peak_runup_m": round(max(runups), 5) if runups else None,
             "peak_runup_over_h": round(max(rohs), 4) if rohs else None,
             "peak_asymmetry": round(max(asyms), 4) if asyms else None,
-            "points": [{"ratio": p["ratio"], "drive_period_s": p["drive_period_s"],
+            "points": [{**recorded_run(p), "ratio": p["ratio"], "drive_period_s": p["drive_period_s"],
                         "runup_amp_m": p.get("runup_amp_m"), "quad_coeff": p.get("quad_coeff"),
                         "asymmetry": p.get("asymmetry"), "runup_over_h": p.get("runup_over_h"),
                         "status": p["status"]} for p in pts],
         })
     manifest = {
         "meta": {"generated_by": "scripts/cfd/run_sloshing_shallow_sweep.py",
-                 "solver": "interFoam (VOF), OpenFOAM ESI v2312",
+                 "solver": "interFoam (VOF), OpenCFD OpenFOAM",
                  "epic": "#1429", "issue": "#1433", "g": G,
                  "critical_depth_h_over_L": CRITICAL_DEPTH,
                  "resonance_locator": "quadrature (damping) coefficient peak — phase-based, per Bäuerlein & Avila (2021)",

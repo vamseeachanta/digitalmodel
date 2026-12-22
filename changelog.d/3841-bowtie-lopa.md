@@ -1,0 +1,1 @@
+- Added a bow-tie model with LOPA barrier credit (shared-element, initiating-cause and cited BPCS limits), top-event and consequence frequencies, the required SIL of a new SIF and a hand-off to the MAH register (#3841).

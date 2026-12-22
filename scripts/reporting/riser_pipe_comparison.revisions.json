@@ -1,5 +1,5 @@
 {
-  "revision": "9",
+  "revision": "10",
   "history": [
     {
       "revision": "0",
@@ -50,8 +50,13 @@
       "revision": "9",
       "date": "2026-12-20",
       "change": "A utilisation that rounds to the 100.0 percent limit is shown with the digits that separate the two, so 100.04 no longer reads 100.0 beside a result above the module unity criterion (PRO-122). Comparison values unchanged."
+    },
+    {
+      "revision": "10",
+      "date": "2026-12-22",
+      "change": "API RP 1111 module: the 3rd edition (1999) propagation factor f_p is 0.80 by 4.3.2.3.2 Eq. (9), not 0.72 (#5704). The comparison runs the 2015 entry, which already held 0.80; comparison values unchanged."
     }
   ],
-  "criteria_sha256": "df14c91b0fe308661de5515332e949eae72c6fd6c2a25772c11addcc271c5f65",
+  "criteria_sha256": "6baa5214ec98a0493cd6b58276cd879b7c95c00fe33f0e2f1fb80b49a511e023",
   "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }

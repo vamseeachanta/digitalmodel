@@ -11,6 +11,9 @@ from html import escape
 from pathlib import Path
 
 from digitalmodel.wind.mooring_codes import EVIDENCE, cell
+from digitalmodel.wind.mathml import EQ_CSS
+from digitalmodel.wind.mooring_animation import ANIMATION_CSS, ANIMATION_JS
+from digitalmodel.wind.mooring_figures import CHOOSER_CSS, CHOOSER_JS
 
 CSS = """
 :root{--ink:#1b1b1b;--line:#b8b8b8;--soft:#f3f3f3}
@@ -27,6 +30,7 @@ figure{margin:1.2em 0;overflow-x:auto}svg{max-width:100%;height:auto}
 .tip:focus-visible{outline:3px solid #0b4f8a;outline-offset:2px}
 #tip{position:fixed;z-index:9;max-width:min(440px,92vw);background:#fff;border:1px solid var(--ink);box-shadow:0 4px 18px #0004;padding:10px 14px;font-size:.88rem}
 #tip[hidden]{display:none}#tip dl{margin:.4em 0 0}#tip dt{font-weight:600;margin-top:.4em}#tip dd{margin:0}
+figcaption,.cap{font-size:.95rem}
 @media print{main{max-width:none;padding:0}body{font-size:10pt}.wide,figure{overflow:visible}table{font-size:7.5pt}tr,figure{break-inside:avoid}.tip{border:0}#tip{display:none}}
 """
 
@@ -42,6 +46,9 @@ b.addEventListener('focus',function(){show(b)});b.addEventListener('mouseleave',
 b.addEventListener('click',function(){show(b)});});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});addEventListener('scroll',function(){if(now)hide();},true);})();
 """
+
+CSS += CHOOSER_CSS
+JS += CHOOSER_JS
 
 
 def _inline(text: str) -> str:
@@ -61,10 +68,27 @@ def _inline(text: str) -> str:
     return "".join(out)
 
 
-def _table(lines: list[str], tips: dict[str, str]) -> str:
+STACK_CSS = """
+table.stack td:first-child{white-space:normal}table.stack td{overflow-wrap:anywhere}
+@media (max-width:700px){table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:auto}
+table.stack{min-width:0;border:0}table.stack thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+table.stack tr{border:1px solid var(--line);margin:0 0 10px}table.stack td{border:0;border-top:1px solid var(--soft)}
+table.stack td:first-child{font-weight:600;background:var(--soft);border-top:0}
+table.stack td:not(:first-child)::before{content:attr(data-label) ": ";font-weight:600}}
+"""
+
+
+def _table(lines: list[str], tips: dict[str, str], anchor: str = "", stack: bool = False) -> str:
+    """A Markdown table as HTML.
+
+    With ``stack``, a table of text columns wraps every cell and, on a narrow
+    screen, shows each row as one block with its column names, so a basis and its
+    source are read together without scrolling sideways.
+    """
     split = lambda line: [c.strip() for c in line.strip().strip("|").split("|")]
     head, align, *body = map(split, lines)
     number = [a.endswith(":") for a in align]
+    stack = stack and not any(number)
 
     def row(cells, tag):
         out = []
@@ -72,17 +96,34 @@ def _table(lines: list[str], tips: dict[str, str]) -> str:
             html = _inline(text)
             if tag == "td" and i == 0 and text in tips:
                 html = f'<button type="button" class="tip" aria-describedby="tip-{tips[text]}">{html}</button>'
-            out.append(f'<{tag}{" class=n" if number[i] else ""}>{html}</{tag}>')
+            label = f' data-label="{escape(head[i])}"' if stack and tag == "td" else ""
+            out.append(f'<{tag}{" class=n" if number[i] else ""}{label}>{html}</{tag}>')
         return "<tr>" + "".join(out) + "</tr>"
 
-    return ('<div class="wide"><table><thead>' + row(head, "th") + "</thead><tbody>"
+    cls = ' class="stack"' if stack else ""
+    return (f'<div class="wide"{anchor}><table{cls}><thead>' + row(head, "th") + "</thead><tbody>"
             + "\n".join(row(r, "td") for r in body) + "</tbody></table></div>")
 
 
-def _blocks(text: str, base: Path, tips: dict[str, str]) -> list[str]:
+def _caption_id(lines: list[str], i: int, kind: str) -> str:
+    """Anchor from the caption that follows a table or figure ("Table 3." gives table-3)."""
+    while i < len(lines) and (not lines[i].strip() or lines[i].startswith("<!--")):
+        i += 1
+    found = re.match(rf"{kind} (\d+)\.", lines[i]) if i < len(lines) else None
+    return f' id="{kind.lower()}-{found[1]}"' if found else ""
+
+
+def _blocks(text: str, base: Path, tips: dict[str, str], widgets: dict[str, str] | None = None,
+            maths: dict[str, str] | None = None, stack: bool = False) -> list[str]:
     out, lines, i = [], text.splitlines(), 0
+    widgets, maths = widgets or {}, maths or {}
     while i < len(lines):
         line = lines[i]
+        widget = re.fullmatch(r"<!-- widget:([a-z-]+) -->", line.strip())
+        if widget and widget[1] in widgets:
+            out.append(widgets[widget[1]])
+            i += 1
+            continue
         if not line.strip() or line.startswith("<!--"):
             i += 1
             continue
@@ -91,7 +132,11 @@ def _blocks(text: str, base: Path, tips: dict[str, str]) -> list[str]:
             i += 1
             while not lines[i].startswith("```"):
                 i += 1
-            out.append("<pre><code>" + escape("\n".join(lines[start+1:i])) + "</code></pre>")
+            body = "\n".join(lines[start+1:i])
+            if line.strip() == "```math" and body in maths:
+                out.append(maths[body])  # MathML from the same formula as the LaTeX fence
+            else:
+                out.append("<pre><code>" + escape(body) + "</code></pre>")
             i += 1
         elif heading := re.match(r"(#+) (.*)", line):
             level = len(heading[1])
@@ -106,15 +151,15 @@ def _blocks(text: str, base: Path, tips: dict[str, str]) -> list[str]:
             svg = svg.replace("<svg ", f'<svg id="{name}" viewBox="0 0 {size[1]} {size[2]}" ', 1)
             svg = re.sub(r"<style>(.*?)</style>", lambda m: "<style>" + re.sub(
                 r"([^{}]+)\{", lambda r: ",".join(f"#{name} {x.strip()}" for x in r[1].split(",")) + "{", m[1]) + "</style>", svg)
-            out.append(f'<figure aria-label="{escape(image[1])}">{svg}</figure>')
             i += 1
+            out.append(f'<figure{_caption_id(lines, i, "Figure")} aria-label="{escape(image[1])}">{svg}</figure>')
         elif line.startswith("|"):
             while i < len(lines) and lines[i].startswith("|"):
                 i += 1
-            out.append(_table(lines[start:i], tips))
+            out.append(_table(lines[start:i], tips, _caption_id(lines, i, "Table"), stack))
         elif marker := re.match(r"(- |\d+\. )", line):
             ordered, items = marker[1] != "- ", []
-            while i < len(lines) and lines[i].strip():
+            while i < len(lines) and lines[i].strip() and not lines[i].startswith("<!--"):
                 item = re.match(r"(- |\d+\. )(.*)", lines[i])
                 if item:
                     items.append(item[2])
@@ -135,16 +180,25 @@ def tip_targets(methods: dict) -> dict[str, str]:
     return {label: r["id"] for r in methods["codes"] for label in [r["code"], *r["rows"]]}
 
 
-def render_html(markdown: str, methods: dict, base: Path, footer: str = "") -> str:
-    """Render the page. Links stay relative to the Markdown file's folder."""
+def render_html(markdown: str, methods: dict, base: Path, footer: str = "", widgets: dict[str, str] | None = None,
+                maths: dict[str, str] | None = None, stack: bool = False) -> str:
+    """Render the page. Links stay relative to the Markdown file's folder.
+
+    ``maths`` maps the LaTeX of a ``math`` fence to its MathML; other fences print as code.
+    ``stack`` wraps text-only tables and stacks their rows on a narrow screen.
+    """
     title = re.search(r"^# (.*)$", markdown, re.M)[1]
     tips = "\n".join(
         f'<div id="tip-{r["id"]}"><strong>{escape(r["code"])}</strong>, {escape(r["edition"])}<dl>'
         + "".join(f"<dt>{escape(methods['fields'][k])}</dt><dd>{escape(cell(r, k))}</dd>"
                   for k in ("mooring", "speed", "steady", "dynamic"))
         + f"</dl><p>How it is known: {escape(EVIDENCE[r['evidence']])}.</p></div>" for r in methods["codes"])
-    body = "\n".join(_blocks(markdown, base, tip_targets(methods)))
+    body = "\n".join(_blocks(markdown, base, tip_targets(methods), widgets, maths, stack))
+    # Styles and script for the animation and formulas only where the page carries them.
+    animated = "wind-animation" in (widgets or {})
+    css = CSS + (ANIMATION_CSS if animated else "") + (EQ_CSS if maths else "") + (STACK_CSS if stack else "")
+    js = JS + (ANIMATION_JS if animated else "")
     return (f'<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{escape(title)}</title>'
-            f"<style>{CSS}</style></head><body><main>\n{body}\n{footer}\n</main>\n"
-            f'<div hidden>\n{tips}\n</div><div id="tip" role="tooltip" hidden></div><script>{JS}</script></body></html>\n')
+            f"<style>{css}</style></head><body><main>\n{body}\n{footer}\n</main>\n"
+            f'<div hidden>\n{tips}\n</div><div id="tip" role="tooltip" hidden></div><script>{js}</script></body></html>\n')

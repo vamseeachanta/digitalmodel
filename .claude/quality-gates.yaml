@@ -27,6 +27,8 @@ gates:
         "tests/engineering_validation/",
         "tests/materials/",
         "tests/process_piping/",
+        "tests/water_pipelines/",
+        "tests/lookup/",
         "tests/test_wall_thickness.py",
         "tests/test_wall_thickness_api_rp_2rd.py",
         "tests/test_wall_thickness_api_std_2rd.py",
@@ -41,7 +43,7 @@ gates:
         "tests/test_wall_thickness_parametric.py",
         "tests/test_wall_thickness_phases.py",
       ]
-    command: "uv run --locked --extra test python -m pytest tests/asset_integrity/ tests/corrosion_allowance/ tests/engineering_validation/ tests/materials/ tests/process_piping/ tests/test_wall_thickness.py tests/test_wall_thickness_api_rp_2rd.py tests/test_wall_thickness_api_std_2rd.py tests/test_wall_thickness_codes/ tests/test_wall_thickness_comparison.py tests/test_wall_thickness_dnv_editions.py tests/test_wall_thickness_editions.py tests/test_wall_thickness_interactive_report.py tests/test_wall_thickness_lookup.py tests/test_wall_thickness_mt_report.py tests/test_wall_thickness_mt_report_envelope_4277.py tests/test_wall_thickness_parametric.py tests/test_wall_thickness_phases.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --locked --extra test python -m pytest tests/asset_integrity/ tests/corrosion_allowance/ tests/engineering_validation/ tests/materials/ tests/process_piping/ tests/water_pipelines/ tests/lookup/ tests/test_wall_thickness.py tests/test_wall_thickness_api_rp_2rd.py tests/test_wall_thickness_api_std_2rd.py tests/test_wall_thickness_codes/ tests/test_wall_thickness_comparison.py tests/test_wall_thickness_dnv_editions.py tests/test_wall_thickness_editions.py tests/test_wall_thickness_interactive_report.py tests/test_wall_thickness_lookup.py tests/test_wall_thickness_mt_report.py tests/test_wall_thickness_mt_report_envelope_4277.py tests/test_wall_thickness_parametric.py tests/test_wall_thickness_phases.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 
@@ -399,6 +401,7 @@ gates:
         "tests/solvers/calculix/",
         "tests/solvers/fea/",
         "tests/solvers/gmsh_meshing/",
+        "tests/cfd/test_mesh_topology_study.py",
         "tests/solvers/openfoam/",
         "tests/solvers/smoke/",
         "tests/solvers/test_base_solvers.py",
@@ -409,7 +412,7 @@ gates:
         "tests/test_sectionproperties_integration.py",
         "tests/test_solver_benchmarks.py",
       ]
-    command: "uv run --locked --extra cfd --extra test python -m pytest tests/solver/__init__.py tests/solver/conftest.py tests/solver/smoke_test.py tests/solver/test_parametric_spec_generator.py tests/solvers/__init__.py tests/solvers/blender_automation/ tests/solvers/calculix/ tests/solvers/fea/ tests/solvers/gmsh_meshing/ tests/solvers/openfoam/ tests/solvers/smoke/ tests/solvers/test_base_solvers.py tests/solvers/test_config_migration.py tests/solvers/test_integration_solvers.py tests/test_meshio_integration.py tests/test_parametric_coordinator.py tests/test_sectionproperties_integration.py tests/test_solver_benchmarks.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --locked --extra cfd --extra test python -m pytest tests/solver/__init__.py tests/solver/conftest.py tests/solver/smoke_test.py tests/solver/test_parametric_spec_generator.py tests/solvers/__init__.py tests/solvers/blender_automation/ tests/solvers/calculix/ tests/solvers/fea/ tests/solvers/gmsh_meshing/ tests/cfd/test_mesh_topology_study.py tests/solvers/openfoam/ tests/solvers/smoke/ tests/solvers/test_base_solvers.py tests/solvers/test_config_migration.py tests/solvers/test_integration_solvers.py tests/test_meshio_integration.py tests/test_parametric_coordinator.py tests/test_sectionproperties_integration.py tests/test_solver_benchmarks.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 

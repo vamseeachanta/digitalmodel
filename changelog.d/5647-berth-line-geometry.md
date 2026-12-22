@@ -1,0 +1,1 @@
+- Add `berth_geometry`: line length, plan angle and vertical angle from the chock for floating and fixed bodies at any heading, swept over tide and draft with the steepest case per line, feeding `BerthLine` directly (#5647).

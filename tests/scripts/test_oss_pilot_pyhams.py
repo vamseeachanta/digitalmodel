@@ -1,0 +1,64 @@
+"""pyHAMS OSS pilot (scripts/oss_pilots/pyhams_cylinder_pilot.py, #5779).
+
+Comparator: the repository eigenfunction solution for a truncated floating
+cylinder (``hydrodynamics.diffraction.analytical_cylinder``), radius 1 m,
+draft 0.5 m, depth 10 m, density 1000 kg/m3. Mesh checks need no solver:
+the wetted area of the 384-panel mesh is the inscribed-polygon area,
+n_z*n_theta wall quads of width 2 r sin(pi/n) plus the polygon base,
+n/2 r^2 sin(2 pi/n). The solver test skips when pyhams is absent.
+"""
+
+import importlib.util
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+PILOT = Path(__file__).resolve().parents[2] / "scripts/oss_pilots/pyhams_cylinder_pilot.py"
+
+
+@pytest.fixture(scope="module")
+def pilot():
+    spec = importlib.util.spec_from_file_location("_pyhams_pilot", PILOT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    yield module
+    sys.modules.pop(spec.name, None)
+
+
+def test_mesh_area_and_outward_normals(pilot):
+    nodes, panels = pilot.cylinder_panels(1.0, 0.5, 32, 6, 6)
+    assert len(panels) == 32 * 6 + 32 * 5 + 32
+    geometry = pilot.panel_normals_and_areas(nodes, panels)
+    wall = 32 * 2 * math.sin(math.pi / 32) * 0.5
+    base = 32 / 2 * math.sin(2 * math.pi / 32)
+    assert sum(a for _, a in geometry) == pytest.approx(wall + base, rel=1e-9)
+    for p, (n, _) in zip(panels, geometry):
+        centre = [sum(nodes[v - 1][i] for v in p) / len(p) for i in range(3)]
+        if all(abs(nodes[v - 1][2] + 0.5) < 1e-12 for v in p):
+            assert n[2] == pytest.approx(-1.0)  # base faces down, into the water
+        else:
+            assert n[0] * centre[0] + n[1] * centre[1] > 0  # wall faces outward
+
+
+def test_pnl_header_counts(pilot, tmp_path):
+    nodes, panels = pilot.cylinder_panels(1.0, 0.5, 8, 2, 2)
+    pilot.write_pnl(tmp_path / "HullMesh.pnl", nodes, panels)
+    lines = (tmp_path / "HullMesh.pnl").read_text().splitlines()
+    assert lines[3].split() == [str(len(panels)), str(len(nodes)), "0", "0"]
+
+
+def test_missing_pyhams_raises_import_error(pilot, monkeypatch):
+    monkeypatch.setitem(sys.modules, "pyhams", None)
+    with pytest.raises(ImportError):
+        pilot.run_pyhams(10.0, (1.0,), (8, 2, 2))
+
+
+def test_heave_matches_analytical_finite_depth(pilot):
+    pytest.importorskip("pyhams")
+    # 192 panels (about 10 s). Recorded: A33 +1.7 %, B33 -2.7 % and -3.0 %.
+    out = pilot.compare(10.0, (0.5, 1.0), (24, 4, 4))
+    assert max(abs(v) for v in out["A33_rel"]) < 0.04
+    assert max(abs(v) for v in out["B33_rel"]) < 0.04

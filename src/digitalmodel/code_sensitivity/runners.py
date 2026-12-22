@@ -37,6 +37,8 @@ _WALL_STEPS: dict[str, tuple[str, str, float, str]] = {
     "t": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
     "t_min": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
     "t_eff": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "t_collapse": ("wall used", DEFAULT_VALUE, 1000.0, "mm"),
+    "collapse_divisor": ("system collapse divisor", LOAD_FACTOR, 1.0, ""),
     "p_b_design": ("design resistance", RESULT, 1 / MPA, "MPa"),
     "p_c_design": ("design resistance", RESULT, 1 / MPA, "MPa"),
     "p_d": ("design resistance", RESULT, 1 / MPA, "MPa"),
@@ -50,8 +52,16 @@ CONTAINMENT_CHECK = {
 }
 
 
+def _code_and_edition(code_name: str) -> tuple[str, int | None]:
+    """Split a wall code key such as ``DNV_ST_F101@2005`` into the code and its edition key."""
+    name, _, edition = code_name.partition("@")
+    return name, (int(edition) if edition else None)
+
+
 def _wall_analysis(code_name: str, inputs: Mapping[str, Any], internal: bool):
     from digitalmodel.structural.analysis import wall_thickness as wt
+
+    code_name, edition = _code_and_edition(code_name)
 
     geometry = wt.PipeGeometry(inputs["outside_diameter_m"], inputs["wall_thickness_m"],
                                inputs["corrosion_allowance_m"], inputs["fabrication_tolerance"])
@@ -61,7 +71,7 @@ def _wall_analysis(code_name: str, inputs: Mapping[str, Any], internal: bool):
     loads = wt.DesignLoads(internal_pressure=inputs["internal_pressure_mpa"] * MPA if internal else 0.0,
                            external_pressure=inputs["external_pressure_mpa"] * MPA)
     analyser = wt.WallThicknessAnalyzer(geometry, material, loads, wt.DesignFactors(wt.SafetyClass(inputs["safety_class"])),
-                                        wt.DesignCode[code_name], None, zone=inputs["zone"])
+                                        wt.DesignCode[code_name], edition, zone=inputs["zone"])
     return analyser.perform_analysis()
 
 
@@ -83,7 +93,7 @@ def _unevaluated(result) -> tuple[str, ...]:
 def wall_containment(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
     def run(inputs: Mapping[str, Any]) -> CodeRun:
         result = _wall_analysis(code_name, inputs, internal=True)
-        check = CONTAINMENT_CHECK.get(code_name, "burst")
+        check = CONTAINMENT_CHECK.get(_code_and_edition(code_name)[0], "burst")
         utilisation = result.checks[check]
         return CodeRun(utilisation, within_limit(utilisation, 1.0), _wall_steps(result.details[check]),
                        f"{result.code_reference}, {check} check", _unevaluated(result))
@@ -98,6 +108,77 @@ def wall_collapse(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
         utilisation = result.checks["collapse"]
         return CodeRun(utilisation, within_limit(utilisation, 1.0), _wall_steps(result.details["collapse"]),
                        f"{result.code_reference}, collapse check", _unevaluated(result))
+    return run
+
+
+# ---------------------------------------------------------------- pipe wall: propagating buckle and required wall
+
+# Propagation check of each wall-thickness code, by the name the analyser gives it; the riser codes hold none.
+PROPAGATION_CHECK = {"DNV_ST_F101": "propagation_buckling", "API_RP_1111": "propagation", "ASME_B31_4": "propagation",
+                     "ASME_B31_8": "propagation", "ISO_13623": "propagation", "PD_8010_2": "propagation"}
+
+
+def wall_propagation(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Utilisation of the propagating buckle check at the external pressure, on the code's own wall."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        full = {**inputs, "internal_pressure_mpa": 0.0, "zone": "pipeline"}
+        result = _wall_analysis(code_name, full, internal=False)
+        check = PROPAGATION_CHECK[_code_and_edition(code_name)[0]]
+        details = result.details[check]
+        # DNV-ST-F101 and ISO 13623 report the corroded wall; API RP 1111 and ASME B31.4 and B31.8 use the nominal wall.
+        wall = details.get("t2", details.get("t", inputs["wall_thickness_m"]))
+        steps = {"wall used": Step(wall * 1000.0, DEFAULT_VALUE, "mm"),
+                 "propagation pressure": Step(details["p_pr"] / MPA, RESISTANCE, "MPa"),
+                 "design resistance": Step(details["p_pr_design"] / MPA, RESULT, "MPa")}
+        for key, label in (("f_p", "design factor"), ("gamma_sc", "safety class factor"),
+                           ("gamma_m", "material resistance factor")):
+            if key in details:
+                steps[label] = Step(details[key], MATERIAL_FACTOR if key == "gamma_m" else LOAD_FACTOR)
+        utilisation = result.checks[check]
+        return CodeRun(utilisation, within_limit(utilisation, 1.0), steps,
+                       f"{result.code_reference}, {check} check", _unevaluated(result))
+    return run
+
+
+def _overall_factor(details: Mapping[str, Any]) -> float | None:
+    """Factor on the characteristic resistance that the code's own factors give (usage factor)."""
+    if "gamma_sc" in details and "gamma_m" in details:
+        return 1.0 / (details["gamma_sc"] * details["gamma_m"] * details.get("gamma_inc", 1.0))
+    if "gamma_s" in details:
+        return 1.0 / details["gamma_s"]
+    for key in ("f_d", "F"):
+        if key in details:
+            return float(details[key])
+    return None
+
+
+def wall_required(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Nominal wall at which the containment check of the code reaches a utilisation of 1, by bisection."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        check = CONTAINMENT_CHECK.get(_code_and_edition(code_name)[0], "burst")
+
+        def evaluate(wall_m: float):
+            result = _wall_analysis(code_name, {**inputs, "wall_thickness_m": wall_m}, internal=True)
+            return result.checks[check], result
+
+        tolerance = inputs["fabrication_tolerance"]
+        low = (inputs["corrosion_allowance_m"] + 1e-9) / (1.0 - tolerance)
+        high = 0.499 * inputs["outside_diameter_m"]
+        if evaluate(high)[0] > 1.0:
+            raise NotAvailable(f"no wall below D/2 meets the pressure under {code_name}")
+        for _ in range(200):
+            mid = 0.5 * (low + high)
+            if evaluate(mid)[0] > 1.0:
+                low = mid
+            else:
+                high = mid
+            if high - low < 1e-10:
+                break
+        utilisation, result = evaluate(high)
+        factor = _overall_factor(result.details[check])
+        steps = {} if factor is None else {"overall resistance factor": Step(factor, LOAD_FACTOR)}
+        return CodeRun(high * 1000.0, None, steps, f"{result.code_reference}, {check} check at a utilisation of 1",
+                       _unevaluated(result))
     return run
 
 
@@ -133,6 +214,71 @@ def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Cod
         basis = (f"fatigue.sn_library {curve_id}: {curve.standard} ({curve.standard_edition}); reference thickness "
                  f"{curve.thickness_ref:g} mm, exponent {curve.thickness_exponent:g}; {curve.source}").rstrip("; ")
         return CodeRun(cycles, verdict, steps, basis)
+    return run
+
+
+def _library_curve(prefix: str, class_input: str, inputs: Mapping[str, Any]):
+    """The confirmed library curve of one code, or NotAvailable with the reason."""
+    from digitalmodel.fatigue.sn_library import UnconfirmedSNCurveError, get_library_curve
+
+    curve_id = f"{prefix}:{inputs[class_input]}:{inputs['environment']}"
+    try:
+        curve = get_library_curve(curve_id)
+        curve.require_confirmed()
+    except KeyError as exc:
+        raise NotAvailable(f"the S-N library holds no curve {curve_id}") from exc
+    except UnconfirmedSNCurveError as exc:
+        raise NotAvailable(f"{curve_id} is not confirmed by a held source: {exc}") from exc
+    return curve_id, curve
+
+
+def _curve_basis(curve_id: str, curve) -> str:
+    return (f"fatigue.sn_library {curve_id}: {curve.standard} ({curve.standard_edition}); reference thickness "
+            f"{curve.thickness_ref:g} mm, exponent {curve.thickness_exponent:g}; {curve.source}").rstrip("; ")
+
+
+def sn_damage(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Miner damage of one block of constant-range cycles: n / N on the thickness-corrected curve."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        import numpy as np
+
+        from digitalmodel.fatigue.damage import thickness_correction
+
+        curve_id, curve = _library_curve(prefix, class_input, inputs)
+        stress = float(thickness_correction(np.array([inputs["stress_range_mpa"]]), inputs["thickness_mm"],
+                                            curve.thickness_ref, curve.thickness_exponent)[0])
+        allowable = float(curve.cycles(stress))
+        damage = inputs["block_cycles"] / allowable
+        knee = curve.switch_stress
+        below = knee is not None and stress < knee
+        steps = {
+            "thickness correction factor": Step(stress / inputs["stress_range_mpa"], DEFAULT_VALUE),
+            "corrected stress range": Step(stress, RESULT, "MPa"),
+            "allowable cycles": Step(allowable, RESULT, "cycles"),
+            "slope applied": Step(curve.m2 if below else curve.m1, RESISTANCE),
+        }
+        if knee is not None:
+            steps["knee stress range"] = Step(knee, RESISTANCE, "MPa")
+        return CodeRun(damage, within_limit(damage, 1.0), steps, _curve_basis(curve_id, curve),
+                       ("damage is the block count over the allowable count on the curve; no fatigue factor",))
+    return run
+
+
+def sn_knee(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Stress range at the slope change of the library curve, with the endurance there."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        curve_id, curve = _library_curve(prefix, class_input, inputs)
+        knee = curve.switch_stress
+        if knee is None:
+            raise NotAvailable(f"{curve_id} has a single slope and no knee")
+        endurance = 10 ** curve.log_a1 * knee ** (-curve.m1)  # first segment at the knee
+        steps = {
+            "endurance at the knee": Step(endurance, RESULT, "cycles"),
+            "slope above the knee": Step(curve.m1, RESISTANCE),
+            "slope below the knee": Step(curve.m2, RESISTANCE),
+            "log10 of curve intercept a1": Step(curve.log_a1, RESISTANCE),
+        }
+        return CodeRun(knee, None, steps, _curve_basis(curve_id, curve))
     return run
 
 
@@ -242,3 +388,172 @@ def wind_basis(label):
                        {key: Step(row[key], LOAD_FACTOR, "-") for key in
                         ("averaging_factor", "code_factor")}, row["source"])
     return run
+
+
+# ---------------------------------------------------------------- lifting: padeye and lift dynamic factor
+
+_API_SITE = {"onshore": "land", "inshore": "sheltered", "offshore": "offshore"}
+
+
+def _lift_factors(code: str, inputs: Mapping[str, Any]):
+    """Load factors of one code from its own function: (factors, dynamic factor name)."""
+    from digitalmodel.lifting_lug import code_checks as cc
+
+    mass = inputs["gross_mass_t"]
+    if code == "n001":
+        return cc.n001_load_factors(mass, inputs["location"], inputs["skew_load_factor"]), "dynamic"
+    legs = inputs["num_slings"]
+    return cc.dnv_273_load_factors(
+        mass, inputs["operational_class"], legs,
+        inputs["skew_load_factor"] if legs > 1 else None,
+        inputs["most_loaded_share"], inputs["sling_angle_deg"]), "design"
+
+
+def _split_factors(code: str, inputs: Mapping[str, Any]) -> tuple[float, float, list]:
+    import math
+
+    factors, dynamic_name = _lift_factors(code, inputs)
+    dynamic = next(f.value for f in factors if f.name == dynamic_name)
+    others = math.prod(f.value for f in factors if f.name != dynamic_name)
+    return dynamic, others, factors
+
+
+def _padeye(inputs: Mapping[str, Any]):
+    from digitalmodel.lifting_lug.code_checks import Padeye
+
+    return Padeye(plate_thickness_mm=inputs["plate_thickness_mm"], pin_diameter_mm=inputs["pin_diameter_mm"],
+                  hole_diameter_mm=inputs["hole_diameter_mm"], outer_radius_mm=inputs["outer_radius_mm"],
+                  yield_strength_mpa=inputs["yield_strength_mpa"])
+
+
+def _padeye_run(code: str, inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.lifting_lug import code_checks as cc
+
+    dynamic, others, factors = _split_factors(code, inputs)
+    design_load = inputs["gross_mass_t"] * cc.G_M_S2 * dynamic * others
+    padeye = _padeye(inputs)
+    if code == "n001":
+        checks = cc.n001_checks(padeye, design_load, inputs["padeye_use"])
+    else:
+        checks = cc.dnv_273_checks(padeye, design_load)
+    governing = max(checks, key=lambda c: c["utilization"])
+    steps = {"dynamic factor": Step(dynamic, LOAD_FACTOR),
+             "other load factors": Step(others, LOAD_FACTOR),
+             "design load": Step(design_load, RESULT, "kN"),
+             "allowable stress": Step(governing["allowable_mpa"], MATERIAL_FACTOR, "MPa")}
+    notes = (f"governing check {governing['name']}",)
+    return CodeRun(governing["utilization"], all(c["passes"] for c in checks), steps, governing["clause"], notes)
+
+
+def lifting_padeye_n001(inputs: Mapping[str, Any]) -> CodeRun:
+    return _padeye_run("n001", inputs)
+
+
+def lifting_padeye_273(inputs: Mapping[str, Any]) -> CodeRun:
+    return _padeye_run("273", inputs)
+
+
+def lift_factor_n001(inputs: Mapping[str, Any]) -> CodeRun:
+    dynamic, others, factors = _split_factors("n001", inputs)
+    return CodeRun(dynamic, None, {"other load factors": Step(others, LOAD_FACTOR)},
+                   next(f.source for f in factors if f.name == "dynamic") + f", {inputs['location']}")
+
+
+def lift_factor_273(inputs: Mapping[str, Any]) -> CodeRun:
+    dynamic, others, factors = _split_factors("273", inputs)
+    return CodeRun(dynamic, None, {"other load factors": Step(others, LOAD_FACTOR)},
+                   next(f.source for f in factors if f.name == "design"))
+
+
+def lift_factor_api_2a(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.lifting_lug.code_checks import _API_2A_WSD_LIFT_EDITIONS, api_rp_2a_wsd_lift_load_factor
+
+    out = api_rp_2a_wsd_lift_load_factor(_API_SITE[inputs["location"]], "lift_point", _API_2A_WSD_LIFT_EDITIONS[0])
+    return CodeRun(out["load_factor"], None, {"other load factors": Step(1.0, LOAD_FACTOR)}, out["clause"],
+                   ("a minimum factor on the static load that includes the dynamic effect; the check is at "
+                    "0.6 x yield in tension, with no one-third increase",))
+
+
+# ---------------------------------------------------------------- berth mooring: working limit of one line
+
+_BERTH = "digitalmodel.subsea.mooring_analysis.berth_limits"
+
+
+def _brake_hold_kn(inputs: Mapping[str, Any], fraction) -> float:
+    return fraction.value * inputs["ship_design_mbl_kn"]
+
+
+def _pretension_note(inputs: Mapping[str, Any], low: float | None, high: float | None, says: str) -> str:
+    p = inputs["pretension_percent_mbl"]
+    if low is None:
+        return f"pretension: {says}"
+    if p is None:
+        return f"pretension: {says}; no pretension given"
+    inside = "inside" if low <= p <= high else "outside"
+    return f"pretension: {says}; {p:g} % of MBL is {inside} {low:g} to {high:g} %"
+
+
+def berth_line_meg4(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.berth_limits import MEG4_EXAMPLE_LIMITS, line_working_limit_kn
+
+    fraction = MEG4_EXAMPLE_LIMITS[f"line_fraction_{inputs['material']}"]
+    allowed = line_working_limit_kn(inputs["line_mbl_kn"], fraction)
+    brake = MEG4_EXAMPLE_LIMITS["brake_fraction_of_ship_mbl"]
+    hold = _brake_hold_kn(inputs, brake)
+    notes = [
+        f"brake holding load {hold:.1f} kN ({brake.source}); it is {hold / inputs['line_mbl_kn']:.3f} of the line "
+        "MBL and must stay below 1.0 so the brake renders before the line parts",
+        f"vertical angle: {MEG4_EXAMPLE_LIMITS['vertical_angle_deg'].value:g} deg "
+        f"({MEG4_EXAMPLE_LIMITS['vertical_angle_deg'].source})",
+        _pretension_note(inputs, None, None, "no percentage of MBL (OCIMF MEG4 (2018), 1.4.3, p. 11 and 1.7.1, p. 19)"),
+        "paraphrased values held in berth_limits; the clause for the line limit by material is not confirmed from "
+        "the book",
+    ]
+    if inputs["wet_nylon"]:
+        notes.append("the MEG4 values held here carry no wet-strength reduction for nylon: not established")
+    return CodeRun(allowed, within_limit(inputs["tension_kn"], allowed),
+                   {"line working fraction of MBL": Step(fraction.value, LOAD_FACTOR, "-"),
+                    "brake holding load": Step(hold, RESULT, "kN")},
+                   fraction.source, tuple(notes))
+
+
+def berth_line_ufc(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.berth_limits import UFC_4_159_03_LIMITS as ufc
+    from digitalmodel.subsea.mooring_analysis.berth_limits import line_working_limit_kn
+
+    fraction = ufc[f"line_fraction_{inputs['material']}"]
+    wet = ufc["wet_nylon_strength_factor"] if inputs["wet_nylon"] else None
+    allowed = line_working_limit_kn(inputs["line_mbl_kn"], fraction, wet)
+    notes = (
+        "quasi-static design with all lines intact on new break strength; with any one member missing the remaining "
+        "members keep at least 75 % of the intact factors of safety (3-2.7)",
+        "factors of safety unchanged from the superseded 12 March 2020 PDF (3-2.8, Table 3-7, p. 23)",
+        "heavy weather moorings: the 2026 UFC refers to UFS 4-159-03 (11-1), which is not on WBDG on 21 Dec 2026; "
+        "the 2020 edition gave a factor of safety of 2.5 against breaking (11-4.2, p. 181), so the current value is "
+        "not established",
+        "no winch brake setting found in a text search of the document",
+        "vertical angle: no rule in the 2026 UFC (3-11 refers to UFS 4-159-03); the 2020 edition, Table 3-18, "
+        "p. 51, asked to limit the vertical angles of lines from ship to pier and gave no number",
+        _pretension_note(inputs, None, None, "no percentage of MBL found for ships at piers in a text search"),
+    ) + ((wet.source,) if wet else ())
+    steps = {"line working fraction of MBL": Step(fraction.value, LOAD_FACTOR, "-"),
+             "wet strength factor": Step(wet.value if wet else 1.0, MATERIAL_FACTOR, "-")}
+    return CodeRun(allowed, within_limit(inputs["tension_kn"], allowed), steps, fraction.source, notes)
+
+
+def berth_line_pianc(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.berth_limits import PIANC_WG153B_LIMITS
+    from digitalmodel.subsea.mooring_analysis.berth_pretension import GUIDANCE
+
+    brake = PIANC_WG153B_LIMITS["brake_fraction_of_ship_mbl"]
+    hold = _brake_hold_kn(inputs, brake)
+    guide = next(g for g in GUIDANCE if g["source"].startswith("PIANC"))
+    low, high = guide["range_percent_mbl"]
+    notes = (_pretension_note(inputs, low, high, f"{low:g} to {high:g} % of MBL is typical ({guide['locator']})"),
+             "the value is the brake holding load, the tension at which the brake should render, not a working "
+             "limit of the line")
+    return CodeRun(hold, within_limit(inputs["tension_kn"], hold),
+                   {"brake holding load": Step(hold, RESULT, "kN"),
+                    "pretension, low end of the typical range": Step(low, DEFAULT_VALUE, "% MBL"),
+                    "pretension, high end of the typical range": Step(high, DEFAULT_VALUE, "% MBL")},
+                   brake.source, notes)

@@ -32,3 +32,19 @@ editions:
           edition: Rev. 2 (1996)
           clause: "11.3, step 3"
           note: Historical regression input from issue #3821; unverified; tests only.
+      move_off_distance:
+        value: 150.0
+        unit: m
+        citation:
+          standard: NORSOK S-DP-001
+          edition: Rev. 2 (1996)
+          clause: "12.7; 12.5 item 6"
+          note: Historical regression input from issue #3821; unverified; tests only.
+      move_off_time:
+        value: 600.0
+        unit: s
+        citation:
+          standard: NORSOK S-DP-001
+          edition: Rev. 2 (1996)
+          clause: "12.7; 12.5 item 6"
+          note: Historical regression input (10 min) from issue #3821; unverified; tests only.

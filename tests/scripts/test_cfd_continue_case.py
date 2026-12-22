@@ -11,6 +11,7 @@ Success requires exit zero AND numeric last logged time >= requested time.
 Polling deadlines are test infrastructure limits, not acceptance tolerances.
 """
 
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -60,11 +61,12 @@ exit "$TEST_RC"
         path = bindir / name
         path.write_text(content)
         path.chmod(0o755)
-    bashrc = tmp_path / "bashrc"
-    bashrc.write_text(":\n")
+    bashrc = tmp_path / "openfoam2606/etc/bashrc"
+    bashrc.parent.mkdir(parents=True)
+    bashrc.write_text('export WM_PROJECT_DIR="$OPENFOAM_ROOT/openfoam2606" WM_PROJECT_VERSION=v2606\n')
     env = {key: value for key, value in os.environ.items()
            if key not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"}}
-    env.update(PATH=f"{bindir}:{env['PATH']}", WM_BASHRC=str(bashrc),
+    env.update(PATH=f"{bindir}:{env['PATH']}", OPENFOAM_ROOT=str(tmp_path), OPENFOAM_VERSION="2606",
                DM_CFD_ROOT=str(tmp_path), DM_CFD_CAMPAIGN="test",
                DM_CFD_MPIRUN_FLAGS="")
 
@@ -95,6 +97,11 @@ def test_resume_restores_time_controls_before_launch(continuation, pause):
     assert "startFrom latestTime;" in controls
     assert "stopAt endTime;" in controls
     assert "endTime 3;" in controls
+    record = json.loads(next(case.glob("continuation.*.json")).read_text())
+    assert record["openfoam_version"] == "v2606"
+    assert record["openfoam_path"] == str(case.parent / "openfoam2606")
+    assert record["runtime_s"] >= 0
+    assert record["ranks"] == 1
     assert not (case / "PAUSED").exists()
     assert (case / "CONT_DONE").exists()
     assert not (case / "CONT_FAILED").exists()
@@ -137,6 +144,8 @@ def test_worker_rejects_escaped_time_values(tmp_path, last, end):
            if key not in {"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"}}
     env.update(PATH=f"{bindir}:{env['PATH']}", TEST_LAST=last,
                DM_CFD_MPIRUN_FLAGS="")
+    env.update(CFD_OPENFOAM_RUNTIME=str(SCRIPT.parents[2] / "src/digitalmodel/solvers/openfoam_runtime.py"),
+               WM_PROJECT_DIR=str(tmp_path / "openfoam2606"))
     worker = SCRIPT.parent / "lib/cfd_continue_worker.sh"
     result = subprocess.run(
         ["bash", str(worker), "fakeSolver", "1", end, "ledger", "case"],

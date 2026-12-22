@@ -3,8 +3,10 @@
 """Pile axial capacity, API RP 2GEO main text method.
 
 Clauses are those of API Spec 2GEO / ISO 19901-4, 1st edition, page proof 1
-(January 2011). API RP 2A-WSD, 21st edition, Supplement 3 (October 2007),
-Sec. 6.4.1 to 6.4.3 gives the same values.
+(January 2011). The values were verified against API RP 2A-WSD, 21st edition
+(December 2000) with Supplement 3 (October 2007), Sec. 6.4.1 to 6.4.3 (Eq.
+6.4.2-2, Eq. 6.4.2-3 and Table 6.4.3-1), which give the same values
+(``citations/edition_evidence.yaml``, ``api-rp-2a-wsd-2000-pile-soil``).
 
 Implements:
 - skin_friction_clay: alpha method for cohesive soils (Sec. 8.1.3, Eq. 17 and 18)

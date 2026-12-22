@@ -1,0 +1,242 @@
+{
+  "run_id": "cp-b401-2021-published-jacket-84m-case-a",
+  "case": "A",
+  "case_basis": "Published per-zone effective current densities as input; the engine result is unchanged by this output.",
+  "standard": {
+    "name": "DNV-RP-B401",
+    "edition": "2021",
+    "label": "DNV-RP-B401 (May 2021)"
+  },
+  "base_input": "published_jacket_84m.yml",
+  "inputs": [
+    {
+      "name": "design_life",
+      "value": 25.0,
+      "unit": "yr"
+    },
+    {
+      "name": "seawater_temperature",
+      "value": 10.0,
+      "unit": "degC"
+    },
+    {
+      "name": "seawater_resistivity",
+      "value": 0.22,
+      "unit": "ohm.m"
+    },
+    {
+      "name": "anode_material",
+      "value": "aluminium",
+      "unit": "-"
+    },
+    {
+      "name": "anode_type",
+      "value": "stand_off",
+      "unit": "-"
+    },
+    {
+      "name": "anode_net_mass",
+      "value": 323.4,
+      "unit": "kg"
+    },
+    {
+      "name": "anode_length",
+      "value": 2.02,
+      "unit": "m"
+    },
+    {
+      "name": "installed_anode_count",
+      "value": 569,
+      "unit": "-"
+    },
+    {
+      "name": "driving_voltage",
+      "value": 0.25,
+      "unit": "V"
+    },
+    {
+      "name": "connected_current_allowance",
+      "value": 18.0,
+      "unit": "A"
+    },
+    {
+      "name": "area:coated-seawater",
+      "value": 652.9,
+      "unit": "m2"
+    },
+    {
+      "name": "current_density_initial:coated-seawater",
+      "value": 0.01,
+      "unit": "A/m2"
+    },
+    {
+      "name": "current_density_mean:coated-seawater",
+      "value": 0.02,
+      "unit": "A/m2"
+    },
+    {
+      "name": "current_density_final:coated-seawater",
+      "value": 0.04,
+      "unit": "A/m2"
+    },
+    {
+      "name": "area:upper-bare-seawater",
+      "value": 3726.8,
+      "unit": "m2"
+    },
+    {
+      "name": "current_density_initial:upper-bare-seawater",
+      "value": 0.15,
+      "unit": "A/m2"
+    },
+    {
+      "name": "current_density_mean:upper-bare-seawater",
+      "value": 0.07,
+      "unit": "A/m2"
+    },
+    {
+      "name": "current_density_final:upper-bare-seawater",
+      "value": 0.1,
+      "unit": "A/m2"
+    },
+    {
+      "name": "area:lower-bare-seawater",
+      "value": 15737,
+      "unit": "m2"
+    },
+    {
+      "name": "current_density_initial:lower-bare-seawater",
+      "value": 0.12,
+      "unit": "A/m2"
+    },
+    {
+      "name": "current_density_mean:lower-bare-seawater",
+      "value": 0.06,
+      "unit": "A/m2"
+    },
+    {
+      "name": "current_density_final:lower-bare-seawater",
+      "value": 0.08,
+      "unit": "A/m2"
+    },
+    {
+      "name": "area:buried-steel",
+      "value": 10814.8,
+      "unit": "m2"
+    },
+    {
+      "name": "current_density_initial:buried-steel",
+      "value": 0.02,
+      "unit": "A/m2"
+    },
+    {
+      "name": "current_density_mean:buried-steel",
+      "value": 0.02,
+      "unit": "A/m2"
+    },
+    {
+      "name": "current_density_final:buried-steel",
+      "value": 0.02,
+      "unit": "A/m2"
+    }
+  ],
+  "outputs": [
+    {
+      "quantity": "initial_demand",
+      "value": 2688.285,
+      "unit": "A",
+      "published": 2688.3,
+      "published_locator": "p. 242, Section 2",
+      "difference": -0.015,
+      "difference_percent": -0.001,
+      "criterion": "|computed - published| <= 0.05 A, half the printed resolution; demand = sum(area x density) + connected allowance, DNV-RP-B401 (2021) [4.4.1], Eq. (4.1)",
+      "check_status": "PASS"
+    },
+    {
+      "quantity": "mean_demand",
+      "value": 1452.45,
+      "unit": "A",
+      "published": 1452.5,
+      "published_locator": "p. 242, Section 2",
+      "difference": -0.05,
+      "difference_percent": -0.003,
+      "criterion": "|computed - published| <= 0.05 A, half the printed resolution; demand = sum(area x density) + connected allowance, DNV-RP-B401 (2021) [4.4.1], Eq. (4.1)",
+      "check_status": "PASS"
+    },
+    {
+      "quantity": "final_demand",
+      "value": 1892.052,
+      "unit": "A",
+      "published": 1892.1,
+      "published_locator": "p. 242, Section 2",
+      "difference": -0.048,
+      "difference_percent": -0.003,
+      "criterion": "|computed - published| <= 0.05 A, half the printed resolution; demand = sum(area x density) + connected allowance, DNV-RP-B401 (2021) [4.4.1], Eq. (4.1)",
+      "check_status": "PASS"
+    },
+    {
+      "quantity": "count_by_initial_current",
+      "value": 575,
+      "unit": "-",
+      "published": 569,
+      "published_locator": "p. 242, Section 2",
+      "difference": 6,
+      "difference_percent": 1.054,
+      "criterion": "installed count 569 >= count by initial current output, DNV-RP-B401 (2021) [4.8.4], Eqs. (4.5)-(4.7)",
+      "check_status": "FAIL"
+    },
+    {
+      "quantity": "required_net_mass",
+      "unit": "kg",
+      "value": 176714.75
+    },
+    {
+      "quantity": "anode_current_output_initial",
+      "unit": "A",
+      "value": 4.6773
+    }
+  ],
+  "potentials": [
+    {
+      "elevation_m": -84.1,
+      "elapsed_days": 518,
+      "potential_V": -0.65,
+      "unit": "V vs Ag/AgCl",
+      "approximate": true,
+      "criterion_V": -0.8,
+      "criterion": "potential <= -0.800 V vs Ag/AgCl; based on previous project experience",
+      "margin_V": 0.15,
+      "check_status": "FAIL"
+    },
+    {
+      "elevation_m": -70.5,
+      "elapsed_days": 518,
+      "potential_V": -0.7,
+      "unit": "V vs Ag/AgCl",
+      "approximate": true,
+      "criterion_V": -0.8,
+      "criterion": "potential <= -0.800 V vs Ag/AgCl; based on previous project experience",
+      "margin_V": 0.1,
+      "check_status": "FAIL"
+    }
+  ],
+  "engine_status": {
+    "result": "FAIL",
+    "governing_case": "final",
+    "checks": {
+      "mass": true,
+      "initial_current_output": false,
+      "final_current_output": false
+    },
+    "recommended_anode_count": 595
+  },
+  "assumptions": "Design life 25 years, seawater temperature 10 °C, nominal mass interpreted as net alloy, the equivalent-cylinder resistance model at published length 2.020 m, and alloy density 2750 kg/m³ are based on previous project experience. Equivalent radius is sqrt(m / (π L ρ)). Capacity 2000 Ah/kg, utilisation 0.90 and protective and closed-circuit potentials -0.800 and -1.050 V are based on previous project experience. The paper prints driving voltage 0.25 V and resistivity 0.22 ohm.m [1], p. 242, Section 2. Effective phase densities use unity multipliers without a separate coating deterioration law. The unsplit nine-well allowance is applied at all phases. The printed cross-section does not establish net volume or core dimensions.",
+  "source": {
+    "title": "Dezhu Xu, Study on Implementation and Optimization of Cathodic Protection for Offshore Oil Platform Jacket, Engineering Advances, 2023, pp. 241–245, DOI 10.26855/ea.2023.06.017",
+    "url": "https://www.hillpublisher.com/UpFile/202308/20230803150221.pdf",
+    "locator": "p. 242, Tables 1–2",
+    "read_on": "2026-10-13"
+  },
+  "producing_tool": "digitalmodel.cathodic_protection.reference_data",
+  "producing_commit": "a7905c7d17e0de5d6d1d3f72bb610211304109d3"
+}

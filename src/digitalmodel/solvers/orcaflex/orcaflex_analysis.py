@@ -33,7 +33,11 @@ class OrcaflexAnalysis:
 
         if static_flag or simulation_flag or iterate_flag:
             orcaflex_license_flag = ou.is_orcaflex_available()
-            assert orcaflex_license_flag
+            if not orcaflex_license_flag:
+                raise RuntimeError(
+                    "OrcaFlex is not available (no OrcFxAPI or no licence); "
+                    "static, simulation and iterative runs cannot start"
+                )
 
         if static_flag or simulation_flag:
             # Use OrcaFlexCustomAnalysis which has the perform_simulations method

@@ -14,6 +14,12 @@
 # Entries under "module.*" are rules this module adopts to approximate a chart
 # or to fill a gap; they cite the chart they approximate and stay "to verify"
 # until the chart is read.
+#
+# Issue #5705 (22 Dec 2026): every DNV-RP-C205 clause below was checked against
+# the public October 2010 copy (rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C205.pdf,
+# text layer). Clause numbers and printed pages now follow that copy. An entry is
+# "confirmed" only where its value is printed in the cited clause; entries that
+# the clause gives as a method or a range stay "to verify" and name that clause.
 
 documents:
   dnv-rp-c205:
@@ -41,14 +47,14 @@ values:
     value: 1.86
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 3.5.11 Maximum wave height in a stationary sea state, Hmax about 1.86 Hs for about 1000 waves"
+    clause: "Sec. 3.5.11.5, p. 36 gives Hmax for a stationary sea state as a function of the band width parameter and the number of waves; it states no single ratio. 1.86 is derived: the narrow-band (Rayleigh) limit sqrt(ln N / 2) with N = 1000. Sec. 3.7.3.5, p. 40 gives 1.9 Hs for the 100-year 3-hour case, a different quantity"
     clause_status: to verify
     meaning: "ratio of the design (maximum) wave height to Hs; the reference case uses 18.6 / 10"
   dnv.design_wave.thmax_over_tp:
     value: 0.9
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 3.5.11 / 3.6 period of the maximum wave, T_Hmax about 0.9 Tp (range given in the document)"
+    clause: "Sec. 3.7.4.1-3.7.4.2, pp. 40-41 relate T_Hmax to Hmax (or H100), not to Tp, and give a range to vary over; no T_Hmax / Tp ratio is stated. 0.9 is a module choice to be checked against that range for each case"
     clause_status: to verify
     meaning: "period of the maximum wave over the spectral peak period; the reference case uses 12.6 / 14"
   # ----------------------------------------------------------- wave theory
@@ -56,15 +62,15 @@ values:
     value: 30.0
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 3.2.2 Applicability of wave theories, Ursell number U_R = H lambda^2 / d^3; Stokes theory for U_R < 30, cnoidal / stream function above"
-    clause_status: to verify
+    clause: "Sec. 3.2.3.6, p. 27: Stokes 5th order for U_R < 30; cnoidal or stream function theory for U_R > 30 (Ursell number defined in 3.2.1, p. 24)"
+    clause_status: confirmed
     meaning: "Ursell number above which Stokes expansions are not used (shallow-water range)"
   dnv.theory.chart:
     value: "ranges of validity in H/(g T^2) and d/(g T^2): linear, Stokes 5th, cnoidal, stream function, breaking"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 3.2.2, Figure 3-3 Ranges of validity for various wave theories (figure number to verify)"
-    clause_status: to verify
+    clause: "Sec. 3.2.1, p. 24 and Figure 3-2, p. 25 Ranges of validity for various wave theories (Figure 3-3 is wave length and phase velocity). The chart curves are not transcribed; module.chart.* approximates them"
+    clause_status: confirmed
     meaning: "wave-theory selection chart"
   api2a.theory.chart:
     value: "regions of applicability of stream function, Stokes V and linear theory in H/(g T_app^2) and d/(g T_app^2)"
@@ -77,7 +83,7 @@ values:
     value: 0.001
     unit: "-"
     document: module
-    clause: "approximates the linear-theory boundary of DNV-RP-C205 Fig. 3-3 / API RP 2A-WSD Fig. 2.3.1-3: H/(g T^2) below this value is linear"
+    clause: "approximates the linear-theory boundary of DNV-RP-C205 Fig. 3-2 / API RP 2A-WSD Fig. 2.3.1-3: H/(g T^2) below this value is linear"
     clause_status: to verify
     meaning: "steepness H/(g T^2) below which linear (Airy) theory is selected"
   module.chart.stokes5_relative_height:
@@ -117,17 +123,17 @@ values:
     clause_status: to verify
     meaning: "wave kinematics factor ranges (directional spreading and irregularity)"
   iso19901.kinematics_factor:
-    value: {tropical: [0.85, 0.95], extratropical: [0.95, 1.0]}
+    value: null
     unit: "-"
     document: iso-19901-1
-    clause: "Clause 8 / Annex A wave kinematics factor (clause to verify); ISO 19902 Clause 9 applies it"
-    clause_status: to verify
-    meaning: "wave kinematics factor ranges"
+    clause: "Annex A, A.8.7.2, Table A.2 directional spreading factor by storm type and latitude (2005 edition, p. 56); ISO 19902 Clause 9 applies it"
+    clause_status: confirmed
+    meaning: "directional spreading (kinematics) factor for the ISO basis; Table A.2 values are not held, so the caller supplies the factor. The tropical 0.85-0.95 and extratropical 0.95-1.0 ranges held here before are the API RP 2A-WSD 2.3.1b(3) ranges, not Table A.2 values"
   dnv.kinematics_factor:
     value: 1.0
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 3.2 regular design wave kinematics, long-crested; spreading reduction for short-crested sea in Sec. 3.5 (clause to verify)"
+    clause: "Sec. 3.3.4, p. 29 Wave kinematics factor: given as a function of the directional spreading (cos^n spreading of 3.5.8.4); no single value is stated. 1.0 is the unidirectional (long-crested) limit of that definition"
     clause_status: to verify
     meaning: "factor on regular-wave kinematics for a long-crested design wave"
   # --------------------------------------------------------- coefficients
@@ -135,35 +141,35 @@ values:
     value: 0.65
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 C_DS(Delta) for Delta < 1e-4"
-    clause_status: to verify
+    clause: "Sec. 6.7.1.5, p. 56, C_DS(Delta) for Delta < 1e-4 (Re > 1e6); the same value as current_loads dnv.cd.steady_smooth"
+    clause_status: confirmed
     meaning: "steady-flow drag coefficient, smooth"
   dnv.cd.steady_rough:
     value: 1.05
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 C_DS(Delta) for Delta > 1e-2"
-    clause_status: to verify
+    clause: "Sec. 6.7.1.5, p. 56, C_DS(Delta) for Delta > 1e-2 (Re > 1e6); the same value as current_loads dnv.cd.steady_rough"
+    clause_status: confirmed
     meaning: "steady-flow drag coefficient, rough"
   dnv.cd.wake_amplification:
     value: "C_D = C_DS psi(KC); psi = C_pi + 0.10 (KC - 12) for 2 <= KC < 12; C_pi - 1.0 for 0.75 <= KC < 2; C_pi - 1.0 - 2.0 (KC - 0.75) for KC < 0.75; C_pi = 1.50 - 0.024 (12/C_DS - 10)"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2 wake amplification factor psi(KC)"
+    clause: "Sec. 6.7.2.1-6.7.2.2, p. 56 wake amplification factor psi(KC) for KC < 12 (equations not checked against the page image)"
     clause_status: to verify
     meaning: "KC dependence of the drag coefficient below KC = 12"
   dnv.cd.wake_amplification_high_kc:
     value: null
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.2, Figure for psi(KC) at KC >= 12 (curve not transcribed)"
+    clause: "Sec. 6.7.2.1, Figure 6-5, p. 55 psi(KC) at KC >= 12 (curve not transcribed)"
     clause_status: to verify
     meaning: "psi for KC >= 12 is read from a figure; not held, so the caller supplies it"
   dnv.cm.kc:
     value: "C_M = 2.0 for KC < 3; C_M = max(2.0 - 0.044 (KC - 3), 1.6 - (C_DS - 0.65)) for KC > 3"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.7.3 Added mass / inertia coefficient of a circular cylinder as a function of KC"
+    clause: "Sec. 6.9.1.1-6.9.1.2 and Figure 6-8, p. 57: added mass coefficient C_A against KC (C_A = 1.0 for KC < 3); C_M = 1 + C_A (6.1.3, p. 52). Sec. 6.7.3 is wall interaction"
     clause_status: to verify
     meaning: "inertia coefficient by KC and roughness"
   api2a.cd.smooth:
@@ -252,31 +258,38 @@ values:
     clause_status: to verify
     meaning: "wave plus current rule"
   dnv.current.combination:
-    value: "current velocity added vectorially to wave particle velocity in the Morison drag term; Doppler shift of the wave period by the current; current profile stretched to the wave surface"
+    value: "current velocity added vectorially to wave particle velocity in the Morison drag term; current profile stretched to the wave surface"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 3.3 wave-current interaction and Sec. 6.2 Morison load formula with current (clauses to verify)"
+    clause: "Sec. 6.1.2.3, p. 52: wave and current particle velocities added as vectors; more exact wave/current interaction theories are preferred where available. Sec. 4.1.5, p. 45: current stretched to the wave surface. C205 states no Doppler rule: the Doppler shift in the DNV rows is the module rule module.current.doppler_dnv_rows"
     clause_status: to verify
     meaning: "wave plus current rule"
   dnv.current.profile:
     value: "tidal current, power law exponent 1/7"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 4.1.4 current profile (see current_loads register)"
+    clause: "Sec. 4.1.4.1, p. 44 tidal current power-law profile (see current_loads register)"
     clause_status: to verify
     meaning: "current profile used in the DNV rows"
   dnv.acceleration:
     value: "local acceleration du/dt of the undisturbed flow"
     unit: "-"
     document: dnv-rp-c205
-    clause: "Sec. 6.2 Morison load formula (total or local acceleration: to verify)"
+    clause: "Sec. 6.2.1, p. 52 Morison load formula, fixed structure in waves and current (total or local acceleration: to verify)"
     clause_status: to verify
     meaning: "acceleration used in the inertia term"
   # ------------------------------------------------------------- fluid
+  module.current.doppler_dnv_rows:
+    value: "apparent period from the API RP 2A-WSD Doppler rule (api2a.current.doppler) also applied in the DNV rows"
+    unit: "-"
+    document: module
+    clause: "module rule, not a DNV-RP-C205 clause. C205 Sec. 6.1.2.3, p. 52 prefers more exact wave/current interaction where available and Sec. 8.2.7, p. 77 asks for wave-current interaction in strong currents; the rule adopted is API RP 2A-WSD Sec. 2.3.1b(1)"
+    clause_status: to verify
+    meaning: "Doppler shift of the wave period by an in-line current, in the DNV rows"
   fluid.seawater_density:
     value: 1025.0
     unit: kg/m3
-    document: dnv-rp-c205
-    clause: "Appendix, density of sea water (table to verify)"
+    document: module
+    clause: "design value used by this module, not a tabulated value. DNV-RP-C205 App. F, Table F-1, p. 123 tabulates sea water density by temperature (salinity 35 per mille); 1025.0 lies between its 15 degC and 20 degC rows. A project supplies its own value for its water temperature"
     clause_status: to verify
     meaning: "sea water density"

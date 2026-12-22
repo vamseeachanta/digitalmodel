@@ -1,0 +1,1 @@
+- OrcaWave MCP server: runs on fastmcp 2.x (`instructions` and a lifespan in place of `description` and `on_startup`), the screen-capture module imports without the optional vision packages, and the hybrid coordinator accepts its default verification settings (#4980).

@@ -1,0 +1,1 @@
+- Add a docs page placing digitalmodel and the Deckhand MCP tools on the marine software map, generated from `map.yaml`, the code-spread registry and the MCP function table, with a test that every link exists and the page is current (#5654).
