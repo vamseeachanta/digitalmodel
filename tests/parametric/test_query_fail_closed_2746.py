@@ -146,6 +146,11 @@ _MALFORMED_LOADS = {
     "bin-nan-cycles": {"tension_range_bins": [{"tension_range_kN": 300.0, "n_cycles": math.nan}]},
     "bin-missing-range": {"tension_range_bins": [{"n_cycles": 1.0e5}]},
     "bin-bad-range": {"tension_range_bins": [{"tension_range_kN": "x", "n_cycles": 1.0e5}]},
+    # Review round 3, item 2: a YAML integer of 401 digits overflows float().
+    "scalar-overflow-range": {"tension_range_kN": 10**400, "n_cycles": 1.0e5},
+    "scalar-overflow-cycles": {"tension_range_kN": 300.0, "n_cycles": 10**400},
+    "bin-overflow-range": {"tension_range_bins": [{"tension_range_kN": 10**400, "n_cycles": 1.0e5}]},
+    "bin-overflow-cycles": {"tension_range_bins": [{"tension_range_kN": 300.0, "n_cycles": 10**400}]},
 }
 
 
@@ -190,6 +195,94 @@ def test_valid_scalar_query_is_preserved(rope_atlas, mooring_atlas, basename):
         assert scalar["total_damage"] == pytest.approx(3.3468808e-8, rel=1e-7, abs=0.0)
 
 
+# -- review round 3, item 1: a direct or bin-level field must not override the load --
+
+
+@pytest.fixture(scope="module", params=["published", "registry-built"])
+def chain_atlas(request, tmp_path_factory):
+    """The mooring atlas as served (``atlases/mooring_fatigue`` default) and as rebuilt
+    from the registry: stress is a derived axis, tension x 1,000 / area."""
+    if request.param == "published":
+        from digitalmodel.parametric.atlas import Atlas
+        from digitalmodel.parametric.query import DEFAULT_ATLAS_ROOT
+
+        return Atlas.load(DEFAULT_ATLAS_ROOT, "mooring_fatigue")
+    from digitalmodel.parametric.build import build_atlas_from_registry
+
+    return build_atlas_from_registry(
+        "mooring-fatigue", atlas_root=tmp_path_factory.mktemp("mooring"))
+
+
+# Hand values, repository curve DNVGL-OS-E301:studless_chain (m 3, intercept 6.0e10):
+# stress = 320 x 1,000 / 8,000 = 40 MPa; D = 1e6 x 40^3 / 6e10 = 1.0666667;
+# life = 25 / D = 23.4375 yr; margin = 23.4375 / (25 x 5) = 0.1875, a fail.
+# A direct 11 MPa would give D = 1e6 x 11^3 / 6e10 = 0.0221833 and margin 9.01578, a pass.
+_CHAIN = {"area_mm2": 8000.0, "sn_curve": "DNVGL-OS-E301:studless_chain",
+          "dff": 5.0, "design_life_years": 25.0}
+_CHAIN_LOAD = {"tension_range_kN": 320.0, "n_cycles": 1.0e6}
+_CHAIN_D = 1.0e6 * 40.0**3 / 6.0e10
+
+
+@pytest.mark.parametrize("form", ["scalar", "list"])
+def test_chain_counterexample_fails_on_the_validated_load(chain_atlas, form):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    point = ({**_CHAIN, **_CHAIN_LOAD} if form == "scalar"
+             else {**_CHAIN, "tension_range_bins": [dict(_CHAIN_LOAD)]})
+    result = _HANDLERS["mooring_fatigue"](chain_atlas, point)
+    assert result["in_range"] is True
+    assert result["total_damage"] == pytest.approx(_CHAIN_D, rel=1e-9, abs=0.0)
+    assert result["dff_margin"] == pytest.approx(0.1875, rel=1e-9, abs=0.0)
+    assert result["screening_status"] == "fail"
+
+
+_CONFLICTS = {
+    "point-stress-scalar": {**_CHAIN, **_CHAIN_LOAD, "stress_MPa": 11.0},
+    "point-stress-list": {**_CHAIN, "stress_MPa": 11.0,
+                          "tension_range_bins": [dict(_CHAIN_LOAD)]},
+    "bin-stress": {**_CHAIN, "tension_range_bins": [{**_CHAIN_LOAD, "stress_MPa": 11.0}]},
+    # 320 x 1,000 / 29,090.9 = 11.0 MPa: a bin-level area would also turn the fail into a pass.
+    "bin-area": {**_CHAIN, "tension_range_bins": [{**_CHAIN_LOAD, "area_mm2": 29090.9}]},
+    "bin-curve": {**_CHAIN, "tension_range_bins": [
+        {**_CHAIN_LOAD, "sn_curve": "DNVGL-OS-E301:stud_chain"}]},
+}
+
+
+@pytest.mark.parametrize("point", list(_CONFLICTS.values()), ids=list(_CONFLICTS))
+def test_conflicting_load_fields_escalate(chain_atlas, point):
+    """Before this fix a direct ``stress_MPa: 11`` won over the derived 40 MPa and
+    returned margin 9.01578 and a pass. Now the query escalates with no status."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["mooring_fatigue"](chain_atlas, point)
+    assert result["in_range"] is False
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "screening_status" not in result
+
+
+def test_rope_bin_level_mbl_escalates(rope_atlas):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["synthetic_rope_mooring_fatigue"](rope_atlas, {**_ROPE, "tension_range_bins": [
+        {"tension_range_kN": 1800.0, "n_cycles": 250000, "MBL_kN": 30000.0}]})
+    assert result["in_range"] is False
+    assert "MBL_kN" in result["reason"]
+    assert "screening_status" not in result
+    assert "screening_scope" not in result
+
+
+def test_non_atlas_bin_field_is_ignored(chain_atlas):
+    """A label is not an atlas input, so it neither escalates nor changes the result."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["mooring_fatigue"](chain_atlas, {**_CHAIN, "tension_range_bins": [
+        {**_CHAIN_LOAD, "label": "storm"}]})
+    assert result["in_range"] is True
+    assert result["total_damage"] == pytest.approx(_CHAIN_D, rel=1e-9, abs=0.0)
+    assert result["screening_status"] == "fail"
+
+
 # -- item 5: capacity-demand factor of safety ------------------------------
 
 
@@ -226,7 +319,9 @@ def _capacity_case(request, basename):
     (-1.5, "positive finite number"),
     (math.nan, "positive finite number"),
     (math.inf, "positive finite number"),
-], ids=["missing", "null", "true", "false", "text", "list", "zero", "negative", "nan", "inf"])
+    (10**400, "positive finite number"),
+], ids=["missing", "null", "true", "false", "text", "list", "zero", "negative", "nan", "inf",
+        "overflow"])
 def test_capacity_demand_factor_guard(request, basename, fos, match):
     """A Boolean is refused before conversion: YAML ``true`` would read as 1.0."""
     from digitalmodel.parametric.query import _HANDLERS

@@ -139,7 +139,8 @@ def _load_number(value: Any) -> float | None:
         return None
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
+        # OverflowError: a YAML integer such as 10**400 cannot become a float.
         return None
     return number if math.isfinite(number) else None
 
@@ -172,6 +173,34 @@ def _load_bins(point: dict[str, Any]) -> tuple[list[dict[str, Any]], str | None]
     return bins, None
 
 
+_BIN_LOAD_KEYS = ("tension_range_kN", "n_cycles")
+
+
+def _load_conflict(atlas: Atlas, point: dict[str, Any],
+                   bins: list[dict[str, Any]]) -> str | None:
+    """The reason to escalate when a field could override the validated load, else None.
+
+    A derived axis (mooring stress from tension and area) given directly would win over
+    the value derived from the validated range in ``Atlas.predict``, and a bin-level atlas
+    field would replace the point's slice. Either can turn a fail into a pass, so the query
+    escalates instead of choosing one value.
+    """
+    derived = {ax.name: list(ax.derived.get("inputs", []))
+               for ax in atlas.axes if ax.derived is not None}
+    for name, inputs in derived.items():
+        if name in point:
+            return (f"{name} is derived from {' and '.join(inputs)}; a direct {name} "
+                    f"(got {point[name]!r}) conflicts with the validated load")
+    atlas_fields = {ax.name for ax in atlas.axes}
+    atlas_fields.update(k for inputs in derived.values() for k in inputs)
+    for index, b in enumerate(bins):
+        extra = sorted(k for k in b if k in atlas_fields and k not in _BIN_LOAD_KEYS)
+        if extra:
+            return (f"tension range bin {index} sets {', '.join(extra)}; a bin holds only "
+                    "tension_range_kN and n_cycles, and slice inputs belong on the point")
+    return None
+
+
 def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Per-cell damage atlas, Miner-summed over the queried bins, with fatigue
     life derived analytically. Shared by mooring_fatigue (area/sn_curve slice)
@@ -182,12 +211,16 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     # it must never read as an infinite life and a pass. Both forms (a bin
     # list or one scalar bin) escalate with no screening_status.
     bins, problem = _load_bins(point)
+    if problem is None:
+        problem = _load_conflict(atlas, point, bins)
     if problem is not None:
         return _escalation(atlas, problem)
+    # Each lookup uses the slice and the validated load only (review round 3, item 1).
+    queries = [{**shared, **{k: b[k] for k in _BIN_LOAD_KEYS}} for b in bins]
 
     total_damage = 0.0
-    for b in bins:
-        prediction = atlas.predict({**shared, **b})
+    for query in queries:
+        prediction = atlas.predict(query)
         if not prediction.in_range:
             return _escalation(atlas, prediction.reason)
         total_damage += prediction.value
@@ -199,7 +232,7 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     dff_margin = math.inf if math.isinf(life) else life / required_life
 
     # local error of the worst bin (#828) — tighter than the global figure
-    e = max((atlas.local_error({**shared, **b}) for b in bins),
+    e = max((atlas.local_error(query) for query in queries),
             default=atlas.max_rel_error)
     if math.isinf(life):
         band = [math.inf, math.inf]
@@ -297,7 +330,7 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
         raise ValueError(f"{atlas.atlas_id}: factor_of_safety must be a positive finite number")
     try:
         fos = float(raw_fos)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError(
             f"{atlas.atlas_id}: factor_of_safety must be a positive finite number") from None
     if not math.isfinite(fos) or fos <= 0.0:
