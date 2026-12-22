@@ -209,12 +209,15 @@ def test_wrong_roll_correction_increases_mismatch():
 
 
 def test_worked_example_runs_as_written():
-    """Execute the documentation's Python block; independent oracle tests are above."""
+    """Execute every Python block of the page; independent oracle tests are above."""
     from pathlib import Path
 
     document = (
         Path(__file__).resolve().parents[3]
         / "docs/domains/subsea/survey_qa/patch_test_example.md"
     )
-    code = document.read_text().split("```python\n", 1)[1].split("```", 1)[0]
-    exec(compile(code, "patch_test_example", "exec"), {})
+    blocks = [part.split("```", 1)[0]
+              for part in document.read_text().split("```python\n")[1:]]
+    assert len(blocks) == 2  # isolated example and coupled example (#2955)
+    for code in blocks:
+        exec(compile(code, "patch_test_example", "exec"), {})

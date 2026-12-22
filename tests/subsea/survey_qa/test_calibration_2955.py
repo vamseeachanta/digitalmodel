@@ -1,0 +1,185 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+"""Coupled synthetic patch test (#2955): recovery, order, pre-checks and S-44.
+
+Injected offsets are the issue's worked values: roll 0.5 deg, pitch 1.0 deg,
+yaw 1.5 deg, latency 0.08 s, all present on every line. Geometry is synthetic.
+"""
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.subsea.survey_qa import (
+    PatchBiases,
+    PatchTestLines,
+    PatchTestPrecheckError,
+    STANDARD_ORDER,
+    SurveyMetadata,
+    SyntheticSeabed,
+    check_metadata,
+    correct_line,
+    estimate_yaw_from_lines,
+    maximum_tvu,
+    overlap_check,
+    require_flat,
+    require_relief,
+    run_patch_test,
+    synthetic_line,
+)
+
+INJECTED = PatchBiases(roll_deg=0.5, pitch_deg=1.0, yaw_deg=1.5, latency_s=0.08)
+BEAMS = np.arange(-20.0, 20.01, 1.0)
+SLOPE = SyntheticSeabed(depth_m=20.0, along_slope=0.05)
+FLAT = SyntheticSeabed(depth_m=20.0)
+FEATURE = SyntheticSeabed(depth_m=20.0, feature_x_m=50.0, feature_y_m=0.0,
+                          feature_height_m=2.0, feature_radius_m=3.0)
+SEARCH = dict(max_shift_m=3.0, yaw_feature_y_m=0.0, yaw_y_tolerance_m=1e-9)
+
+
+def line(seabed, heading, speed, offset, biases=INJECTED):
+    start, end = (0.0, 100.0) if heading > 0 else (100.0, 0.0)
+    return synthetic_line(seabed, biases, heading_sign=heading, speed_m_s=speed,
+                          line_offset_m=offset, x_start_m=start, x_end_m=end,
+                          ping_spacing_m=0.25, beams_m=BEAMS)
+
+
+@pytest.fixture(scope="module")
+def lines():
+    return PatchTestLines(
+        latency=(line(SLOPE, 1, 6.0, 0.0), line(SLOPE, 1, 2.0, 0.0)),
+        pitch=(line(SLOPE, 1, 4.0, 0.0), line(SLOPE, -1, 4.0, 0.0)),
+        roll=(line(FLAT, 1, 4.0, 0.0), line(FLAT, -1, 4.0, 0.0)),
+        yaw=(line(FEATURE, 1, 4.0, -10.0), line(FEATURE, 1, 4.0, 10.0)),
+    )
+
+
+def test_generator_matches_hand_sounding():
+    # One ping at x = 10 m, beam w = 5 m, heading +1, v = 4 m/s on the slope:
+    # z = 20 + 0.05*10 = 20.5; x = 10 + 20.5 tan1 + 4*0.08 - 5 tan1.5;
+    # depth = 20.5 + 5 tan0.5; y = 0 + 5; t = 10/4.
+    one = synthetic_line(SLOPE, INJECTED, heading_sign=1, speed_m_s=4.0, line_offset_m=0.0,
+                         x_start_m=10.0, x_end_m=10.0 + 1e-9, ping_spacing_m=1.0,
+                         beams_m=[5.0])
+    t = math.tan
+    r = math.radians
+    assert one.x_m[0] == pytest.approx(10 + 20.5 * t(r(1.0)) + 0.32 - 5 * t(r(1.5)), rel=1e-14)
+    assert one.depth_m[0] == pytest.approx(20.5 + 5 * t(r(0.5)), rel=1e-14)
+    assert one.y_m[0] == 5.0 and one.time_s[0] == 0.0
+
+
+def test_correction_inverts_the_error_model():
+    a = line(FEATURE, -1, 3.0, 4.0)
+    truth = line(FEATURE, -1, 3.0, 4.0, biases=PatchBiases())
+    fixed = correct_line(a, INJECTED)
+    np.testing.assert_allclose(fixed.depth_m, truth.depth_m, rtol=0, atol=1e-12)
+    np.testing.assert_allclose(fixed.x_m, truth.x_m, rtol=0, atol=1e-12)
+
+
+def test_standard_order_recovers_each_injected_offset(lines):
+    found = run_patch_test(lines, **SEARCH).biases
+    # Latency, roll and yaw: exact in the model, matched to optimiser precision.
+    assert found.latency_s == pytest.approx(0.08, abs=1e-6)
+    assert found.roll_deg == pytest.approx(0.5, abs=1e-9)
+    assert found.yaw_deg == pytest.approx(1.5, abs=1e-4)
+    # Pitch: the displacement z*tan(p) varies along the 5 % slope (20 to 25 m) and
+    # the estimate uses the mean nadir depth; that model error is under 0.005 deg.
+    assert found.pitch_deg == pytest.approx(1.0, abs=0.005)
+
+
+def test_wrong_order_gives_a_larger_pitch_error(lines):
+    right = run_patch_test(lines, **SEARCH).biases
+    wrong = run_patch_test(lines, **SEARCH, order=("pitch", "latency", "roll", "yaw")).biases
+    # Hand value: reciprocal lines at 4 m/s add 2*v*latency = 0.64 m to the
+    # 2*d*tan(p) shift, so tan(p') = tan(1 deg) + 4*0.08/d with d = 22.5 m mean depth.
+    expected = math.degrees(math.atan(math.tan(math.radians(1.0)) + 0.32 / 22.5))
+    assert wrong.pitch_deg == pytest.approx(expected, abs=0.01)
+    assert abs(wrong.pitch_deg - 1.0) > 100 * abs(right.pitch_deg - 1.0)
+
+
+def test_order_must_be_a_permutation(lines):
+    with pytest.raises(ValueError, match="permutation"):
+        run_patch_test(lines, **SEARCH, order=("latency", "pitch", "roll"))
+    assert STANDARD_ORDER == ("latency", "pitch", "roll", "yaw")
+
+
+def test_s44_tvu_values():
+    # IHO S-44 Ed. 6.1.0 Table 1: special a = 0.25 m, b = 0.0075; order 2 a = 1.0, b = 0.023.
+    assert maximum_tvu(20.0, "special") == pytest.approx(math.sqrt(0.25**2 + 0.15**2), rel=1e-15)
+    assert maximum_tvu(100.0, "order_2") == pytest.approx(math.sqrt(1.0 + 2.3**2), rel=1e-15)
+    assert maximum_tvu(0.0, "exclusive") == pytest.approx(0.15, rel=1e-15)
+    with pytest.raises(ValueError, match="order"):
+        maximum_tvu(20.0, "order_3")
+    with pytest.raises(ValueError, match="depth_m"):
+        maximum_tvu(-1.0, "special")
+
+
+def test_overlap_check_fails_before_and_passes_after_correction(lines):
+    found = run_patch_test(lines, **SEARCH).biases
+    for a, b in (lines.pitch, lines.yaw):
+        assert overlap_check(a, b, cell_size_m=1.0, order="special").all_within is False
+        after = overlap_check(correct_line(a, found), correct_line(b, found),
+                              cell_size_m=1.0, order="special")
+        assert after.all_within is True and after.max_abs_difference_m < 0.02
+
+
+GOOD_META = dict(
+    sensor_offsets_m={"transducer": (1.0, 0.0, 2.0), "motion_sensor": (0.0, 0.0, 0.0),
+                      "position_antenna": (-3.0, 0.5, -12.0)},
+    sound_velocity_profile=((0.0, 1520.0), (30.0, 1515.0)),
+    navigation_time_s=(-1.0, 100.0),
+)
+
+
+def test_metadata_precheck_accepts_complete_inputs(lines):
+    check_metadata(SurveyMetadata(**GOOD_META), lines.pitch)
+
+
+@pytest.mark.parametrize("change,message", [
+    (dict(sensor_offsets_m=None), "sensor offsets missing"),
+    (dict(sensor_offsets_m={"transducer": (1.0, 0.0, 2.0)}), "motion_sensor"),
+    (dict(sensor_offsets_m={**GOOD_META["sensor_offsets_m"], "transducer": (1.0, math.nan, 2.0)}),
+     "three finite"),
+    (dict(sound_velocity_profile=None), "sound-velocity profile missing"),
+    (dict(sound_velocity_profile=((10.0, 1520.0), (5.0, 1515.0))), "increase strictly"),
+    (dict(sound_velocity_profile=((0.0, 1520.0), (5.0, -1.0))), "positive speeds"),
+    (dict(navigation_time_s=None), "navigation time stamps missing"),
+    (dict(navigation_time_s=(0.0, 10.0)), "not synchronised"),
+])
+def test_metadata_precheck_refuses(lines, change, message):
+    with pytest.raises(PatchTestPrecheckError, match=message):
+        check_metadata(SurveyMetadata(**{**GOOD_META, **change}), lines.pitch)
+
+
+def test_non_monotonic_ping_times_are_refused(lines):
+    a = lines.pitch[0]
+    shuffled = type(a)(a.heading_sign, a.speed_m_s, a.line_offset_m, a.time_s[::-1],
+                       a.beam_m, a.x_m, a.y_m, a.depth_m)
+    with pytest.raises(PatchTestPrecheckError, match="not monotonic"):
+        check_metadata(SurveyMetadata(**GOOD_META), [shuffled])
+
+
+def test_seabed_suitability(lines):
+    require_relief(lines.pitch[0], minimum_relief_m=1.0)  # 5 m of relief on the slope
+    with pytest.raises(PatchTestPrecheckError, match="relief"):
+        require_relief(lines.roll[0], minimum_relief_m=1.0)  # flat
+    require_flat(*lines.roll, maximum_relief_m=0.01)
+    sloped = (line(SLOPE, 1, 4.0, 0.0), line(SLOPE, -1, 4.0, 0.0))
+    with pytest.raises(PatchTestPrecheckError, match="flat"):
+        require_flat(*sloped, maximum_relief_m=0.01)
+
+
+def test_yaw_refuses_beams_that_miss_each_other(lines):
+    # Second line offset 10.5 m: its beams sit at half-metre y, 0.5 m from the first's.
+    shifted = line(FEATURE, 1, 4.0, 10.5)
+    with pytest.raises(ValueError, match="apart across track"):
+        estimate_yaw_from_lines(lines.yaw[0], shifted, feature_y_m=0.0, max_shift_m=3.0,
+                                y_tolerance_m=0.1)
+
+
+def test_wrong_line_geometry_is_refused(lines):
+    from digitalmodel.subsea.survey_qa import estimate_pitch_from_lines, estimate_latency_from_lines
+    with pytest.raises(ValueError, match="reciprocal"):
+        estimate_pitch_from_lines(*lines.latency, max_shift_m=3.0)
+    with pytest.raises(ValueError, match="share a heading"):
+        estimate_latency_from_lines(*lines.pitch, max_shift_m=3.0)
