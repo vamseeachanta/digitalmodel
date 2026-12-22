@@ -16,7 +16,7 @@ Pipeline: outer diameter 323.9 mm, wall 15.900 mm, length 10 km, three-layer FBE
 | Mean current density, >50 to 80 °C, non-buried | 0.060 A/m² (Table 5-1) | 0.075 A/m² (Table 6-2) |
 | Mean current demand | 0.060 × 19.028 = 1.142 A | 0.075 × 19.028 = 1.427 A |
 | Capacity and utilisation | 2000 Ah/kg, 0.80 (B401 Tables 10-6 and 10-8) | 2000 Ah/kg, 0.80 (Table 6-3, [6.4.2]) |
-| **Net anode mass** I t 8760 / (ε u) | **156.271 kg, PASS** | **195.338 kg, FAIL** |
+| **Net anode mass** I_cm × t × 8760 / (ε u) | **156.271 kg, PASS** | **195.338 kg, FAIL** |
 
 Table 1. The same pipeline through the tables of each edition; the verdict is the 180 kg provided against the required net mass.
 
