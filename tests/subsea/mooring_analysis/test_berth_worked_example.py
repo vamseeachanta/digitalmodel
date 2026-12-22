@@ -46,8 +46,10 @@ def test_80_t_ropes_from_the_catalogue(res):
     assert (pp.label, round(pp.mbl_kn, 1)) == ("megaflex 60 mm", 795.3)
     assert (hm.label, round(hm.mbl_kn, 1)) == ("force_8 36 mm", 784.5)
     assert tail.mbl_kn >= 1.25 * hm.mbl_kn and tail.material == "pp_pet"
-    # Same strength, about 18 times the axial stiffness per unit length.
-    assert hm.ea_kn / pp.ea_kn == pytest.approx(39734.6939 / 2249.38986, rel=1e-6)
+    # Same strength, about 5 times the axial stiffness per unit length: force_8 EA = 0.10 x 784.52 / 0.0070
+    # = 11207.4286 kN (Samson, 0.70 % at 10 % of break), megaflex 60 mm 2249.38986 kN.
+    assert hm.ea_kn == pytest.approx(0.10 * 784.52 / 0.0070, rel=1e-8)
+    assert hm.ea_kn / pp.ea_kn == pytest.approx(11207.4286 / 2249.38986, rel=1e-6)
 
 
 def test_wind_load_by_hand(res):
@@ -114,9 +116,9 @@ def test_key_results(res):
     assert worst.brake_utilisation == pytest.approx(worst.tension_kn / 384.0, rel=1e-12)
     assert all(k.passes for c in res["cases"] for k in c.checks)
     assert pp.static.sway_m == pytest.approx(-3.91, abs=0.02)
-    assert hm.static.sway_m == pytest.approx(-1.23, abs=0.02)
+    assert hm.static.sway_m == pytest.approx(-1.67, abs=0.02)
     # The stiffer rope moves the ship less but carries the same order of peak tension.
-    assert max(k.line_utilisation for k in hm.checks) == pytest.approx(0.793, abs=0.002)
+    assert max(k.line_utilisation for k in hm.checks) == pytest.approx(0.820, abs=0.002)
 
 
 def test_spud_stiffness_by_hand(res):

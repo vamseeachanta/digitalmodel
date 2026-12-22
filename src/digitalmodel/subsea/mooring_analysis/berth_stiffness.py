@@ -4,11 +4,12 @@ Use it to see what a change of line material does before any time-domain run. Th
 
 1. ``line_stiffness``: axial stiffness k = EA / L0 of a line of one rope, or of a main line and a tail in
    series, 1/k = L01/EA1 + L02/EA2, where L0 is the unstretched length. EA comes from ``aqwa/rope.csv``
-   (modulus x area, one secant value per rope, no load dependence) and is tension over strain on the unstretched
-   length, T = EA (L - L0) / L0, so the tangent stiffness of the line is dT/dL = EA / L0. Give the lengths at the
+   (modulus x area, one secant value per rope, no load dependence): the secant at 10 % of the breaking load,
+   EA = 0.10 MBL / e10, with e10 the maker's elastic elongation at that load (``aqwa/rope_stretch.csv``). EA is
+   tension over strain on the unstretched length, T = EA (L - L0) / L0, so the tangent stiffness of the line is dT/dL = EA / L0. Give the lengths at the
    pretension (fairlead to bitt) with ``pretension_kn``: then L0 = L / (1 + T0 / EA) and k = (EA + T0) / L, which
-   for PP/PET at 7 to 10 % MBL is 2 to 4 % above EA / L. With no pretension the lengths are unstretched lengths. Where the maker gives no stretch the catalogue carries a modulus assumption; the result
-   is then flagged ``ea_is_estimate``. ``load_rope(..., modulus_gpa=)`` replaces the modulus and flags it too.
+   for PP/PET at 7 to 10 % MBL is 2 to 4 % above EA / L. With no pretension the lengths are unstretched lengths. Where the maker gives no stretch at 10 % of the breaking load the catalogue carries a
+   same-fibre surrogate or an unchecked value; the result is then flagged ``ea_is_estimate``. ``load_rope(..., modulus_gpa=)`` replaces the modulus and flags it too.
 2. ``berth_stiffness``: surge, sway and yaw stiffness of the line set, linearised about the pretensioned
    position, with optional fenders as one-sided springs.
 3. ``natural_periods``: periods from the stiffness and a mass and added mass that the caller supplies.
@@ -95,16 +96,27 @@ def _sources_without_stretch() -> frozenset[str]:
         return frozenset(r["source"] for r in csv.DictReader(handle) if _NO_STRETCH_PHRASE in r["scope"])
 
 
+@lru_cache(maxsize=1)
+def _stretch_basis() -> dict[str, str]:
+    """Series -> ``maker``, ``surrogate`` or ``not_established`` for the EA at 10 % of the breaking load."""
+    with open(_DATA / "rope_stretch.csv", newline="", encoding="utf-8") as handle:
+        return {r["series"]: r["basis"] for r in csv.DictReader(handle)}
+
+
 def _rope_from_row(row: dict[str, str], modulus_gpa: float | None) -> Rope:
     area = float(row["area_mm2"])
     modulus = float(row["modulus_GPa"])
     no_stretch = row["source"] in _sources_without_stretch()
+    basis = _stretch_basis().get(row["series"], "not_established")
     if modulus_gpa is not None:
         modulus = _finite_positive("modulus_gpa", modulus_gpa)
         estimate, note = True, f"modulus assumption {modulus:g} GPa set by the caller"
-    elif no_stretch:
+    elif no_stretch or basis == "surrogate":
         estimate = True
-        note = f"maker gives no stretch; catalogue modulus assumption {modulus:g} GPa"
+        note = f"maker gives no stretch; same-fibre surrogate modulus {modulus:g} GPa"
+    elif basis != "maker":
+        estimate = True
+        note = f"stretch at 10 % of the breaking load not established; catalogue modulus {modulus:g} GPa"
     else:
         estimate, note = False, f"catalogue modulus {modulus:g} GPa x area"
     return Rope(

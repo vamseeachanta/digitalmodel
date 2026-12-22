@@ -1,9 +1,9 @@
 source,publication,locator,scope
-samson,Samson Rope,Product specifications by series,Nominal fibre rope sizes and breaking strengths; Q-12 Defender secant modulus from 0.65 % elastic elongation at 10 % of break strength
-gwp,General Work Products,Hyper XII technical specifications (made by Bexco),Nominal sizes; weight per 100 ft; minimum breaking strength of spliced rope. Modulus is the 55 GPa estimate of the other HMPE series because the sheet gives no stretch
-survitec,Survitec Group,Mooring ropes brochure,Nominal fibre rope sizes and breaking strengths
-katradis,Katradis,Double braid rope series,Series attribution only
-marlow,Marlow Ropes,Marlow 12 series,Series attribution only
+samson,Samson Rope,Product specifications by series,Nominal fibre rope sizes and breaking strengths; secant EA from the elastic elongation at 10 % of break strength of each series (rope_stretch.csv)
+gwp,General Work Products,Hyper XII technical specifications (made by Bexco),Nominal sizes; weight per 100 ft; minimum breaking strength of spliced rope. EA takes the Samson AmSteel-Blue elongation because the sheet gives no stretch
+survitec,Survitec Group,Mooring ropes brochure (fact file v14) pp. 4-9,Nominal fibre rope sizes and breaking strengths; Nuflex elongation at 25/50/100 % MBL only; no stretch at 10 % MBL for any series
+katradis,Katradis,Synthetic Ropes catalogue (2024) pp. 34-35,Double braid series attribution; elongation at break 15 % to 18 % only
+marlow,Marlow Ropes,12 Strand Nylon datasheet MA-DA-009 issue 2 p. 2,Sizes; mass; minimum strength; working elongation of a bedded-in rope at 10 % and 20 % of break load
 lankhorst,Lankhorst Ropes,6x36 Warrington Seale wire ropes,Steel wire sizes and breaking strengths
 certex,Certex,Extension properties of steel wire ropes,Wire modulus estimates
 washington,Washington Chain and Supply,Stud link and studless chain,Nominal chain sizes and breaking strengths

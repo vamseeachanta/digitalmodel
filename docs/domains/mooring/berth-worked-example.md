@@ -1,6 +1,6 @@
 # Berth mooring: one worked example through every berth module
 
-**A generic Supramax-size bulk carrier (about 58,000 t deadweight) moored port side to two breasting dolphins and two spudded barges holds a 1523 kN off-berth wind with every line inside the OCIMF MEG4 (2018) example limits, in PP/PET and in HMPE 80 t lines.** The highest line utilisation is 0.784 (forward breast, PP/PET, ballast at high water) against 50 % of line MBL; the steepest line is the aft breast at 24.66 degrees against the 25 degree guideline. HMPE moves the ship about a third as far for nearly the same peak tension.
+**A generic Supramax-size bulk carrier (about 58,000 t deadweight) moored port side to two breasting dolphins and two spudded barges holds a 1523 kN off-berth wind with every line inside the OCIMF MEG4 (2018) example limits, in PP/PET and in HMPE 80 t lines.** The highest line utilisation is 0.784 (forward breast, PP/PET, ballast at high water) against 50 % of line MBL; the steepest line is the aft breast at 24.66 degrees against the 25 degree guideline. HMPE moves the ship less than half as far (sway 1.67 m against 3.91 m) for a peak tension 5 % higher (321.6 kN against 307.5 kN).
 
 The script is `examples/mooring/berth_worked_example.py`. It prints the key numbers and, with `--write`, writes the calculation report [berth-worked-example.html](berth-worked-example.html): one summary page with an empty sign-off block, then the full working in an appendix, in the layout of the `code_sensitivity` report. Every number on this page comes from that script; `tests/subsea/mooring_analysis/test_berth_worked_example.py` checks the key ones, most by hand.
 
@@ -33,10 +33,10 @@ The IMO rule (3.3.1) asks for 6.4 head, stern and breast lines; the plan has 10 
 3. **`hull_contact`**: no line touches the deck-edge outline. Led from the forward breast chock instead, the forward spring would run 25.28 m inside the bow shoulder, so it is led from the parallel body.
 4. **`chock_schematic`**: the angle construction of the aft breast, drop 9.93 m over 21.63 m of plan length, beside the same line from a roller fairlead.
 5. **`berth_pretension`**: the balance holds the ship in place with a pull toward the berth of 330.3 kN at ballast (high water). The target of 7.5 % is not reachable for the springs: the forward springs go to 10 % and the aft springs to 5 % of MBL, the ends of the range.
-6. **`berth_static`**: with the fenders preloaded to that pull, the wind pushes the ship off both fenders. PP/PET: sway −3.91 m, surge +1.17 m. HMPE: sway −1.22 m, surge +0.35 m. The lines and fenders hand the full external load to the berth (100 kN along, −1523 kN across).
+6. **`berth_static`**: with the fenders preloaded to that pull, the wind pushes the ship off both fenders. PP/PET: sway −3.91 m, surge +1.17 m. HMPE: sway −1.67 m, surge +0.57 m. The lines and fenders hand the full external load to the berth (100 kN along, −1523 kN across).
 7. **`berth_limits`**: line, brake and angle utilisation per line (table 2).
-8. **`spud_pile`**: the forward barge's lines put 510 to 573 kN on each spud; with 5 m to fixity (ILLUSTRATIVE) the 1.2 m × 40.000 mm spud moves 0.35 to 0.49 m at the guide. The spud stress (228 to 315 MPa) is compared with no allowable: acceptance is not established.
-9. **`berth_stiffness`**: surge stiffness 372 kN/m in PP/PET and 1842 kN/m in HMPE with tail; surge natural period 59.2 s against 26.6 s (illustrative mass). Both modules use the same line and fender model: the line's tangent stiffness at its pretension, EA/L0 = (EA + T0)/L (the catalogue EA is tension over strain on the unstretched length), and a frictionless fender whose reaction is normal to the ship's side, so its preload couples surge and yaw both ways (−R0) and adds R0 times the side offset to yaw. A test checks that ±1 kN loads in the static solver move the ship by the inverse of the stiffness matrix within 1 part in a million.
+8. **`spud_pile`**: the forward barge's lines put 510 to 556 kN on each spud; with 5 m to fixity (ILLUSTRATIVE) the 1.2 m × 40.000 mm spud moves 0.35 to 0.48 m at the guide. The spud stress (228 to 306 MPa) is compared with no allowable: acceptance is not established.
+9. **`berth_stiffness`**: surge stiffness 372 kN/m in PP/PET and 1141 kN/m in HMPE with tail; surge natural period 59.2 s against 33.8 s (illustrative mass). Both modules use the same line and fender model: the line's tangent stiffness at its pretension, EA/L0 = (EA + T0)/L (the catalogue EA is tension over strain on the unstretched length), and a frictionless fender whose reaction is normal to the ship's side, so its preload couples surge and yaw both ways (−R0) and adds R0 times the side offset to yaw. A test checks that ±1 kN loads in the static solver move the ship by the inverse of the stiffness matrix within 1 part in a million.
 
 ## Results
 
@@ -44,8 +44,8 @@ The IMO rule (3.3.1) asks for 6.4 head, stern and breast lines; the plan has 10 
 |---|---|---:|---:|---:|---:|---|
 | PP/PET 80 t | ballast, high water | 0.784 (forward breast) | 0.801 | 24.66 (aft breast) | −3.91 / +1.17 | pass |
 | PP/PET 80 t | laden, low water | 0.785 (forward breast) | 0.802 | 10.97 (aft breast) | −3.45 / +1.17 | pass |
-| HMPE 80 t + tail | ballast, high water | 0.794 (forward breast) | 0.811 | 24.66 (aft breast) | −1.22 / +0.35 | pass |
-| HMPE 80 t + tail | laden, low water | 0.783 (forward breast) | 0.800 | 10.97 (aft breast) | −1.11 / +0.35 | pass |
+| HMPE 80 t + tail | ballast, high water | 0.820 (forward breast) | 0.838 | 24.66 (aft breast) | −1.67 / +0.57 | pass |
+| HMPE 80 t + tail | laden, low water | 0.812 (forward breast) | 0.829 | 10.97 (aft breast) | −1.49 / +0.56 | pass |
 
 Table 2. Utilisation is demand over limit: line tension over 0.50 × 784.5 kN, and over the 384 kN brake holding load. Negative sway is away from the berth.
 
