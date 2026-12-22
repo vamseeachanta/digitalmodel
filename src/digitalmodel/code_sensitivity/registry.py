@@ -29,6 +29,7 @@ RISER_ONLY = {"DNV_ST_F201", "API_RP_2RD", "API_STD_2RD"}
 PIPELINE_ONLY = {"ASME_B31_8", "ASME_B31_4", "ISO_13623", "PD_8010_2"}
 WALL_CODES = (
     ("DNV_ST_F101", "DNV-ST-F101 (factors of DNV-OS-F101, 2013)", LRFD),
+    ("DNV_ST_F101@2005", "DNV-OS-F101 (January 2000, amended October 2005)", LRFD),
     ("API_RP_1111", "API RP 1111", WSD),
     ("ASME_B31_8", "ASME B31.8", WSD),
     ("ASME_B31_4", "ASME B31.4", WSD),
@@ -98,11 +99,13 @@ COLLAPSE = ModuleEntry(
                 for name, label, fmt in WALL_CODES if name != "DNV_ST_F201"),
     other_codes=(OtherCode("DNV-ST-F201", "the module's F201 strategy has no collapse check"),
                  OtherCode("BS 8010-3 (1993) Annex C", "no function: the module holds the PD 8010-2 strategy only")),
-    note="Ovality enters only where the code's collapse formula uses it (the 'ovality' step).",
+    note="Ovality enters only where the code's collapse formula uses it (the 'ovality' step). "
+         "DNV-OS-F101 (2000, amended 2005) Sec. 5 D504 takes the collapse resistance on t2 and divides it by a "
+         "further 1.1; the 2013 row takes it on t1 without that divisor.",
     check_inputs=_check_wall,
 )
 
-PROPAGATION_CODES = ("DNV_ST_F101", "API_RP_1111", "ASME_B31_4", "ASME_B31_8", "ISO_13623", "PD_8010_2")
+PROPAGATION_CODES = ("DNV_ST_F101", "DNV_ST_F101@2005", "API_RP_1111", "ASME_B31_4", "ASME_B31_8", "ISO_13623", "PD_8010_2")
 _NO_PROPAGATION = "the module's strategy for this riser code has no propagating buckle check"
 
 PROPAGATING_BUCKLE = ModuleEntry(

@@ -18,6 +18,7 @@ The case is invented: a 508 × 22.2 mm X65 UOE line pipe with a 1.0 mm mill tole
 | Code | Safety format | Utilisation | Pressure at utilisation 1 (MPa) | Ratio to chosen | Verdict | Main cause of the difference |
 |---|---|---:|---:|---:|---|---|
 | DNV-ST-F101 (factors of DNV-OS-F101, 2013) | partial factors (LRFD) | 0.3012 | 33.20 | 0.875 | passes | characteristic burst resistance |
+| DNV-OS-F101 (January 2000, amended October 2005) | partial factors (LRFD) | 0.3012 | 33.20 | 0.875 | passes | characteristic burst resistance |
 | API RP 1111 | one design or usage factor (WSD) | 0.3442 | 29.05 | 1.000 (chosen) | passes | - |
 | ASME B31.8 | one design or usage factor (WSD) | 0.3531 | 28.32 | 1.026 | passes | not separable: the function reports the design value only |
 | ASME B31.4 | one design or usage factor (WSD) | 0.3531 | 28.32 | 1.026 | passes | not separable: the function reports the design value only |
