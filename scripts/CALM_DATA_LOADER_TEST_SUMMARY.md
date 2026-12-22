@@ -232,7 +232,7 @@ These are enhancement opportunities, not issues with current implementation.
 
 Run the test script:
 ```bash
-cd digitalmodel
+cd D:/workspace-hub/digitalmodel
 python scripts/test_calm_data_loader.py
 ```
 

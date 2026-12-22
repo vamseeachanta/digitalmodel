@@ -13,16 +13,14 @@ outputs / reports) is synced to a cloud remote** (see §5).
 
 ## 1. Provision (on the new box)
 ```bash
-# copy this repo's provisioner over, or clone first then run it:
-curl -fsSL https://raw.githubusercontent.com/vamseeachanta/digitalmodel/main/scripts/setup/provision-cfd-box.sh -o provision-cfd-box.sh
-REPO_DIR=$HOME/digitalmodel WORK_DIR=$HOME/cfd_work bash provision-cfd-box.sh
+# Run from the root of a clean checkout.
+REPO_DIR="$PWD" WORK_DIR="$HOME/cfd_work" bash scripts/setup/provision-cfd-box.sh
 ```
-Installs OpenFOAM ESI **v2312** (`dl.openfoam.com`), OpenMPI 4.1.x, uv, gh, git,
-clones `digitalmodel`, installs its Python deps. Idempotent — can be re-run.
+Installs the newest available OpenCFD package (`dl.openfoam.com`), OpenMPI 4.1.x, uv, gh, git,
+and the Python dependencies for this checkout. The provisioner can be rerun.
 
 ## 2. Verify
 ```bash
-source /usr/lib/openfoam/openfoam2312/etc/bashrc
 cd $HOME/digitalmodel
 scripts/setup/verify-cfd-box.sh                 # toolchain + tiny serial/2-rank MPI smoke
 ```
@@ -59,7 +57,7 @@ uv run python scripts/setup/dispatch-cfd-run.py --ranks 8 --dry-run -- \
 ```
 
 Remove `--dry-run` to execute the command on the selected host. The remote
-command runs with OpenFOAM v2312 sourced, from `~/digitalmodel`, and receives:
+command loads OpenFOAM on the execution host at run time, from `~/digitalmodel`, and receives:
 `CFD_DISPATCH_HOST`, `CFD_DISPATCH_RANKS`, and `CFD_DISPATCH_S_PER_STEP`.
 Host defaults:
 - `dedicated-cfd`: SSH role alias `dedicated-cfd`; manifest
@@ -104,7 +102,9 @@ Syncs the **small durable set** — input configs, result manifests, reports/HTM
   free the shared workstation for interactive work.
 
 ## Reproducibility notes
-- The benchmark is only comparable at the **same OpenFOAM build** (v2312 2312.260127-2)
-  and the **same mesh size**; the provisioner pins v2312 for exactly this reason.
+- Follow the [CFD rerun rules](../cfd/README.md#cfd-rerun-rules). Keep the
+  newest OpenCFD release installed. Each run records its release and path.
+  Compare timings on the same build and mesh. An explicit `OPENFOAM_VERSION`
+  must refer to an available release.
 - Run the benchmark on an **idle** box for clean high-core numbers (that was the
   shared-workstation failure mode).

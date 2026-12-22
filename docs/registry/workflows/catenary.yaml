@@ -1,0 +1,9 @@
+order: 6
+id: catenary
+basename: catenary
+title: Angle-based catenary geometry
+input: examples/workflows/catenary/input.yml
+outputs:
+  - examples/workflows/catenary/results/input_equation.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[catenary]
+runtime: offline

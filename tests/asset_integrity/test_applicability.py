@@ -236,13 +236,15 @@ def test_dnv_safety_class_factors_are_explicit_inputs():
 # --- findings 5 / 11: Level 2 Folias lambda cap is flagged, not silent ------
 def _lml_grid(n_rows: int) -> pd.DataFrame:
     # Uniform 0.42 in against a 0.50 in nominal: every row is a "flaw" row
-    # (below 0.9 t_nom), so L_a = n_rows (unit row spacing).
+    # (below 0.9 t_nom), so L_a = n_rows at the 1 in row pitch the callers
+    # pass explicitly (generated labels are not a pitch, #3851).
     return pd.DataFrame(np.full((n_rows, 4), 0.42))
 
 
 def test_level2_lml_flags_lambda_beyond_table_range():
     # t_min 0.45 > t_mm 0.42 -> Rt = 0.933 < 1, so M_t participates in the RSF.
-    engine = Level2Engine("LML", nominal_od_in=12.75, nominal_wt_in=0.5, t_min_in=0.45)
+    engine = Level2Engine("LML", nominal_od_in=12.75, nominal_wt_in=0.5, t_min_in=0.45,
+                          row_spacing_in=1.0)
     long_flaw = engine.evaluate(_lml_grid(60))
     assert long_flaw["rt"] < 1.0
     assert long_flaw["lambda"] > _LAMBDA_UPPER
@@ -349,7 +351,8 @@ _INDEXED_KEYS = {
 def test_assess_component_escalates_on_flag_and_exposes_applicability():
     # 2650 psi -> B31.8 t_min = 0.453 in > t_mm = 0.42 in, so Rt < 1 and the
     # 60-row flaw (lambda ~ 33) exercises the frozen Folias factor.
-    res = assess_component(_pipe(2650.0), _lml_grid(60), force_type="LML")
+    res = assess_component(_pipe(2650.0), _lml_grid(60), force_type="LML",
+                           row_spacing_in=1.0)
     assert res.t_min_in > res.t_measured_min_in
     assert res.applicability.ok is False
     assert res.applicability.flags == [API579_FOLIAS_LAMBDA_FLAG]

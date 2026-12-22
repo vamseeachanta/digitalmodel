@@ -1,0 +1,10 @@
+order: 67
+id: dynacard-diagnostics
+basename: artificial_lift
+title: Synthetic sucker-rod pump dynacard diagnostic with HTML report
+input: examples/workflows/dynacard-diagnostics/input.yml
+outputs:
+  - examples/workflows/dynacard-diagnostics/results/input.yml
+  - examples/workflows/dynacard-diagnostics/results/input_diagnostic_report.html
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[dynacard-diagnostics]
+runtime: offline

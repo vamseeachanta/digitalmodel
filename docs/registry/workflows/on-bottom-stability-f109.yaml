@@ -1,0 +1,9 @@
+order: 51
+id: on-bottom-stability-f109
+basename: on_bottom_stability
+title: DNV-RP-F109 on-bottom stability for a concrete-coated GOM pipeline
+input: examples/workflows/on-bottom-stability-f109/input.yml
+outputs:
+  - examples/workflows/on-bottom-stability-f109/results/input.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[on-bottom-stability-f109]
+runtime: offline

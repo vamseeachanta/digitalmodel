@@ -26,6 +26,7 @@ import statistics as st
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from digitalmodel.solvers.openfoam_runtime import recorded_run
 from digitalmodel.solvers.openfoam.lane_config import load_lanes
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -45,7 +46,7 @@ def _lane_metadata() -> Dict[str, Any]:
         "physical_cores": lane.get("physical_cores"),
         "ranks_used": lane.get("ranks_used"),
         "us_per_cell_iteration": lane.get("us_per_cell_iteration"),
-        "solver": "interFoam (VOF), OpenFOAM ESI v2312 — single-threaded per case",
+        "solver": "interFoam (VOF), OpenCFD OpenFOAM — single-threaded per case",
     }
 
 
@@ -120,7 +121,7 @@ def main(argv: List[str] | None = None) -> int:
             continue
         end, dt, adj = _control(case)
         buckets.setdefault(cls, []).append({
-            "runtime_s": d["runtime_s"], "cells": _cells(case),
+            **recorded_run(d), "cells": _cells(case), "case": case.name,
             "sim_time_s": end, "dt": dt, "adjust": adj,
             "timesteps": _timesteps(case),
             "ctime": os.path.getctime(case), "mtime": os.path.getmtime(rp),
@@ -142,6 +143,7 @@ def main(argv: List[str] | None = None) -> int:
         classes.append({
             "class": cls,
             "n_cases": len(rows),
+            "runs": {r["case"]: recorded_run(r) for r in rows},
             "cells": int(cells),
             "sim_time_s": round(sim, 2) if sim else None,
             "dt_mode": ("fixed dt=%.3g" % rows[0]["dt"]) if rows[0]["adjust"] == "no" else "adaptive (maxCo)",

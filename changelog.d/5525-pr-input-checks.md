@@ -1,0 +1,1 @@
+- Check docs and atlases on pull requests that change their inputs, run both nightly, and validate the repository structure inside the required quality gate.

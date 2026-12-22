@@ -44,16 +44,15 @@ _CURATED_RELS = (_CURATED_REL, _CURATED_REL_PACKAGE)
 
 def _local_wed_roots() -> list[Path]:
     """Candidate local worldenergydata checkouts (used when no env var is set)."""
-    # No fixed machine path: a checkout elsewhere is named by WORLDENERGYDATA_ROOT
-    # or WED_VESSEL_FLEET_PATH.
-    roots: list[Path] = []
-    # Sibling of the digitalmodel repo (…/<parent>/worldenergydata).
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "digitalmodel").is_dir() or parent.name == "digitalmodel":
-            roots.append(parent.parent / "worldenergydata")
-            break
-    return roots
+    # An editable checkout has src/digitalmodel beneath its project root.
+    # Installed packages use the explicit fleet path or repository override.
+    for source in Path(__file__).resolve().parents:
+        if source.name != "src":
+            continue
+        checkout = source.parent
+        if (checkout / "pyproject.toml").is_file():
+            return [checkout.parent / "worldenergydata"]
+    return []
 
 
 def resolve_wed_curated_dir(require: bool = False) -> Optional[Path]:

@@ -8,7 +8,11 @@ import pytest
 from scripts.hf import republish_capability_datasets as rp
 
 
-def test_folder_matches_main():
+def test_folder_matches_main(monkeypatch):
+    # Replay the published build's inputs, including its recorded platform.
+    # The byte comparison still includes every provenance field and digest.
+    monkeypatch.setattr(rp.capability_bundle.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(rp.capability_bundle.platform, "machine", lambda: "x86_64")
     assert rp.check() == []
 
 
@@ -140,3 +144,11 @@ def test_stale_atlas_is_refused(monkeypatch):
     monkeypatch.setattr(refresh, "refresh_status", stale)
     with pytest.raises(ValueError, match="atlas basis is not current"):
         rp.expected_files(rp.ATLAS_REPO, "0" * 40, "2026-12-20")
+
+
+def test_check_rejects_changed_build_platform(monkeypatch):
+    monkeypatch.setattr(rp.capability_bundle.platform, "system", lambda: "DifferentOS")
+    monkeypatch.setattr(rp.capability_bundle.platform, "machine", lambda: "different-machine")
+    problems = rp.check()
+    assert any("manifest.json differs from main" in problem for problem in problems)
+    assert any("build_record.json differs from main" in problem for problem in problems)

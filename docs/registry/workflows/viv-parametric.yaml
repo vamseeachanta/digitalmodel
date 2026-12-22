@@ -1,0 +1,10 @@
+order: 24
+id: viv-parametric
+basename: parametric_run
+title: Six-case VIV parametric sweep over span length and wall thickness
+input: examples/workflows/viv-parametric/input.yml
+outputs:
+  - examples/workflows/viv-parametric/results/cases.csv
+  - examples/workflows/viv-parametric/results/case_0.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[viv-parametric]
+runtime: offline

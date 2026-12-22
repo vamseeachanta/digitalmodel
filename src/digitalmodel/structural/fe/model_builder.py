@@ -24,6 +24,10 @@ BEAM_MODEL_KEYS = (
 MATERIAL_NOT_USED = {
     "rho": "not used: no gravity or inertia load is applied",
 }
+# The 2-node element carries transverse displacement and rotation at each node
+# and has no axial degree of freedom. Its coordinate change is exact only for
+# an element along +x, so inclined or reversed elements are refused (#3324).
+AXIS_TOLERANCE = 1e-9
 
 
 @dataclass(frozen=True)
@@ -35,15 +39,28 @@ class BeamModel:
     material: dict[str, Any]
 
 
-def build_beam_model(settings: dict[str, Any], workflow_name: str) -> BeamModel:
-    """Build solver-ready beam model data from a workflow config section."""
+def build_beam_model(
+    settings: dict[str, Any],
+    workflow_name: str,
+    *,
+    load_directions: tuple[str, ...] = ("x", "y"),
+    boundary_condition_keys: tuple[str, ...] = (
+        "fixed_nodes", "pinned_nodes", "fixed_dofs",
+    ),
+) -> BeamModel:
+    """Build solver-ready beam model data from a workflow config section.
+
+    ``load_directions`` and ``boundary_condition_keys`` name what the calling
+    workflow's solver reads; anything else is refused rather than ignored.
+    """
     material = _material(settings.get("material") or {}, workflow_name)
     nodes = _nodes(settings.get("nodes"), workflow_name)
     elements = _elements(settings.get("elements"), nodes, material, workflow_name)
     boundary_conditions = _boundary_conditions(
-        settings.get("boundary_conditions"), nodes, workflow_name
+        settings.get("boundary_conditions"), nodes, workflow_name,
+        boundary_condition_keys,
     )
-    loads = _loads(settings.get("loads"), nodes, workflow_name)
+    loads = _loads(settings.get("loads"), nodes, workflow_name, load_directions)
     return BeamModel(
         nodes=nodes,
         elements=elements,
@@ -138,6 +155,7 @@ def _elements(
         node2 = int(item["node2"])
         _require_node(node1, nodes, workflow_name)
         _require_node(node2, nodes, workflow_name)
+        _require_along_x(elem_id, nodes[node1], nodes[node2], workflow_name)
         elements.append(
             BeamElement(
                 elem_id=elem_id,
@@ -157,18 +175,28 @@ def _boundary_conditions(
     raw_bcs: Any,
     nodes: dict[int, np.ndarray],
     workflow_name: str,
+    allowed_keys: tuple[str, ...],
 ) -> dict[str, Any]:
     if not isinstance(raw_bcs, dict) or not raw_bcs:
         raise ValueError(
             f"{workflow_name} boundary_conditions must be a non-empty mapping"
         )
+    unknown = sorted(set(raw_bcs) - set(allowed_keys))
+    if unknown:
+        raise ValueError(
+            f"{workflow_name} boundary_conditions {unknown} are not read by this "
+            f"solver; supported: {list(allowed_keys)}"
+        )
 
     bcs = dict(raw_bcs)
-    fixed_nodes = [int(node) for node in bcs.get("fixed_nodes", [])]
-    for node in fixed_nodes:
-        _require_node(node, nodes, workflow_name)
-    if fixed_nodes:
-        bcs["fixed_nodes"] = fixed_nodes
+    for key in ("fixed_nodes", "pinned_nodes"):
+        node_ids = [int(node) for node in bcs.get(key, [])]
+        for node in node_ids:
+            _require_node(node, nodes, workflow_name)
+        if node_ids:
+            bcs[key] = node_ids
+    for item in bcs.get("fixed_dofs", []):
+        _require_node(int(item["node"]), nodes, workflow_name)
     return bcs
 
 
@@ -176,6 +204,7 @@ def _loads(
     raw_loads: Any,
     nodes: dict[int, np.ndarray],
     workflow_name: str,
+    allowed_directions: tuple[str, ...],
 ) -> list[dict[str, Any]]:
     if not isinstance(raw_loads, list) or not raw_loads:
         raise ValueError(f"{workflow_name} loads must be a non-empty list")
@@ -187,8 +216,11 @@ def _loads(
         node = int(item["node"])
         _require_node(node, nodes, workflow_name)
         direction = str(item["direction"]).lower()
-        if direction not in {"x", "y"}:
-            raise ValueError(f"{workflow_name} load direction must be 'x' or 'y'")
+        if direction not in allowed_directions:
+            raise ValueError(
+                f"{workflow_name} load direction must be one of "
+                f"{list(allowed_directions)}, got {direction!r}"
+            )
         loads.append(
             {
                 "node": node,
@@ -213,6 +245,19 @@ def _required_float(source: dict[str, Any], name: str, workflow_name: str) -> fl
     if source.get(name) is None:
         raise ValueError(f"{workflow_name} material.{name} is required")
     return float(source[name])
+
+
+def _require_along_x(
+    elem_id: int, coord1: np.ndarray, coord2: np.ndarray, workflow_name: str
+) -> None:
+    dx = float(coord2[0] - coord1[0])
+    dy = float(coord2[1] - coord1[1])
+    if dx <= 0.0 or abs(dy) > AXIS_TOLERANCE * dx:
+        raise ValueError(
+            f"{workflow_name} element {elem_id} must run along +x from node1 to "
+            "node2: the beam element has no axial degree of freedom and its "
+            "coordinate change is exact only for a straight beam on the x axis"
+        )
 
 
 def _require_node(

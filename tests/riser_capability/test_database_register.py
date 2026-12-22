@@ -40,6 +40,13 @@ def inputs(builder, tmp_path):
     return tmp_path
 
 
+def test_yaml_counts_follow_edits_to_the_same_file(builder, tmp_path):
+    path = tmp_path / "fleet.yml"
+    for count in (1, 2):
+        path.write_text("rigs:\n" + "  - {}\n" * count, encoding="utf-8")
+        assert builder.count_input(tmp_path, path.name, "rigs")[0] == count
+
+
 def test_counts_and_provenance_match_independent_sources(builder):
     rows = builder.build_register()["rows"]
     by_path = {r["path"]: r for r in rows if r["path"]}

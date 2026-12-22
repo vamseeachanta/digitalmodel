@@ -12,7 +12,6 @@ CASE=$1
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/lib/cfd_chain.sh"
 ROOT="$(cfd_campaign_root)"
-source /usr/lib/openfoam/openfoam2312/etc/bashrc >/dev/null 2>&1
 cd "$ROOT/${DM_CFD_CASES_DIR:-cases}/$CASE" || { echo "no case $CASE"; exit 2; }
 echo "=== $CASE on $(hostname -s) $(date -u +%FT%TZ) ==="
 fail=0
@@ -42,6 +41,7 @@ else
   if [ "$R" -lt 800 ]; then
     echo "  SETTLING GATE       : FAIL (fewer than 800 rows)"; fail=1
   else
+    cfd_load_openfoam
     U=$(foamDictionary -entry functions/forceCoeffs/magUInf -value system/controlDict)
     A=$(foamDictionary -entry functions/forceCoeffs/Aref    -value system/controlDict)
     L=$(foamDictionary -entry functions/forceCoeffs/lRef    -value system/controlDict)

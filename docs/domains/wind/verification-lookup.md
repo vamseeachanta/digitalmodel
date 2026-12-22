@@ -80,7 +80,44 @@ similar structure should be checked.
   small, stiff element.
 - Onshore rows are for open country (EN category II, ASCE exposure C). EN category 0 is the sea or coastal
   area exposed to the open sea. ASCE exposure D is not in the register, so there is no ASCE offshore row.
-- ISO 19901-1, API RP 2MET and NORSOK N-003 values are not transcribed; for global platform loads the API rows
+- API RP 2MET and NORSOK N-003 values are not transcribed; for global platform loads the API rows
   stand in for API / ISO (BOEMRE TA&R 677).
 - The table is a check on a design answer, not a design value. Older editions apply: ASCE 7-02, DNV-RP-C205
   October 2010, API RP 2A-WSD 21st edition.
+
+## Mooring comparison at a common one-hour mean
+
+The [mooring wind basis report](mooring-wind-basis.md) extends the lookup with
+held-copy evidence supplied on 19 December 2026. It holds rho = 1.225 kg/m3
+and Cf = 1, unlike Table 1's native densities and factors. The reference is
+60 kn at 30 s, converted by Froya to 48.251678 kn at one hour.
+
+<!-- generated:mooring -->
+| Basis | Speed (m/s) | Hour base (N) | Averaging step (N) | Code factor step (N) | Force (N) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One-hour mean | 24.823 | 377.4 | 0.0 | 0.0 | 377.4 |
+| BS 6349-1 (2000) | 28.707 | 377.4 | 321.2 | -193.9 | 504.8 |
+| API RP 2SK (2005) Method 1 | 29.992 | 377.4 | 173.5 | 0.0 | 550.9 |
+| PIANC WG 153B (2022), 60 s | 29.992 | 377.4 | 173.5 | 0.0 | 550.9 |
+| PIANC WG 153B (2022), 30 s | 30.867 | 377.4 | 206.2 | 0.0 | 583.6 |
+| OCIMF MEG4 (2018) | 30.867 | 377.4 | 206.2 | 0.0 | 583.6 |
+| UFC (2016), non hurricane | 32.965 | 377.4 | 288.2 | 0.0 | 665.6 |
+| UFC (2016), hurricane | 35.160 | 377.4 | 379.8 | 0.0 | 757.2 |
+| DNV-RP-C205 (2010), global | 29.992 | 377.4 | 173.5 | 0.0 | 550.9 |
+| ISO 19901-1 (2005), local | 33.773 | 377.4 | 321.2 | 0.0 | 698.6 |
+| ISO 19901-1 (2005), global minute | 29.992 | 377.4 | 173.5 | 0.0 | 550.9 |
+| ISO 19901-1 (2005), global hour | 24.823 | 377.4 | 0.0 | 0.0 | 377.4 |
+| API RP 2A-WSD, component | 33.773 | 377.4 | 321.2 | 0.0 | 698.6 |
+| UFC (2016) Figure 3-5, 3 s speed step | 37.745 | 377.4 | 495.2 | 0.0 | 872.6 |
+<!-- /generated:mooring -->
+
+Table 4. Normalized reference forces and additive steps, N. The expanded CSV
+includes rows labelled `normalized mooring` at 30 m/s, with the stated period
+explicit. These K values use Froya for the common hour mean and each code's
+own subsequent step; they are not Table 1 model ranges.
+
+DNV global 60 s is now confirmed; Table 2's 3 s member assumption remains
+an API-derived assumption. ISO 2005 conversion is confirmed at 10 m only.
+UFC 2016 ratios are distinct from the retained 2020 entry. The UFC
+3 s row is an onshore speed step only and agrees with the ASCE 7-02 curve within 0.1%.
+See the report for both values, sources, spectrum limits and source gaps.

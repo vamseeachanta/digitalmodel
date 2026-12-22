@@ -91,3 +91,19 @@ def test_refresh_lists_slow_functions_then_files_with_a_costly_fixture(tmp_path,
     full_suite.command_refresh(argparse.Namespace(junit=[second], limit=0.5, add=True))
     assert full_suite.read_list(full_suite.NIGHTLY_ONLY) == ["tests/test_a.py", "tests/test_b.py::test_p"]
     assert json.loads(full_suite.SECONDS.read_text(encoding="utf-8")) == {"tests/test_c.py": 0.4}
+
+
+def test_nightly_times_balance_all_cases_without_changing_default_selection(tmp_path, monkeypatch):
+    monkeypatch.setattr(full_suite, "SECONDS", tmp_path / "default.json")
+    monkeypatch.setattr(full_suite, "ALL_SECONDS", tmp_path / "all.json")
+    monkeypatch.setattr(full_suite, "NIGHTLY_ONLY", tmp_path / "list.txt")
+    full_suite.SECONDS.write_text('{"tests/test_b.py": 2.0}')
+    full_suite.NIGHTLY_ONLY.write_text("tests/test_a.py::test_first\n")
+    report = junit(tmp_path / "all.xml", {
+        "test_a.py:test_first": 8.0, "test_a.py:test_second": 3.5,
+        "test_b.py:test_other": 0.01,
+    })
+    assert full_suite.main(["refresh", "--all", str(report)]) == 0
+    assert full_suite.file_seconds(include_nightly=True) == {"tests/test_a.py": 11.5}
+    assert full_suite.file_seconds(include_nightly=False) == {"tests/test_b.py": 2.0}
+    assert full_suite.read_list(full_suite.NIGHTLY_ONLY) == ["tests/test_a.py::test_first"]

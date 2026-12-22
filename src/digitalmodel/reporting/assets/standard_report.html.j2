@@ -51,6 +51,12 @@
           <tr><td>Prepared by</td><td>{{ doc.prepared_by or '&mdash;'|safe }}</td></tr>
           <tr><td>Checked by</td><td>{{ doc.checked_by or '&mdash;'|safe }}</td></tr>
           <tr><td>Approved by</td><td>{{ doc.approved_by or '&mdash;'|safe }}</td></tr>
+{%- if doc.status %}
+          <tr><td>Status</td><td>{{ doc.status }}</td></tr>
+{%- endif %}
+          <tr><td>AI assistance</td><td>{{ signoff.assistance }}</td></tr>
+          <tr><td>Sources</td><td>{% for key, url in signoff.sources %}{% if url %}<a href="{{ url }}">{{ key }}</a>{% else %}{{ key }} — not established{% endif %}{% if not loop.last %} · {% endif %}{% else %}not established{% endfor %}</td></tr>
+          <tr><td>Independent check</td><td>{{ signoff.check }}</td></tr>
           <tr><td>Standards</td><td>{% for std in standards %}{{ std.code_id }} ({{ std.edition }}){% if not loop.last %}; {% endif %}{% else %}&mdash;{% endfor %}</td></tr>
         </table>
       </div>

@@ -3,15 +3,16 @@
 # (optionally) run the 3D scaling benchmark labelled by workstation capacity for
 # comparison with the shared-workstation reference (digitalmodel #1495).
 #
-# Run AFTER provisioning, with OpenFOAM sourced:
-#   source /usr/lib/openfoam/openfoam2312/etc/bashrc
+# Run after provisioning:
 #   scripts/setup/verify-cfd-box.sh                        # smoke + 2-rank MPI
 #   scripts/setup/verify-cfd-box.sh --benchmark WORKDIR    # + full scaling sweep
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
-OPENFOAM_PACKAGE_VERSION="2312.260127-2"
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
+package="${WM_PROJECT_DIR##*/}-default"
 OPENMPI_PACKAGE_VERSION="4.1.6-7ubuntu2"
 ASSETUTILITIES_URL="https://github.com/vamseeachanta/assetutilities.git"
 ASSETUTILITIES_COMMIT="993f1b5ddc90b56ecf531bedb1b84f5efe096700"
@@ -30,17 +31,15 @@ echo "== toolchain =="
 for t in blockMesh interFoam decomposePar reconstructParMesh reconstructPar mpirun; do
   if command -v "$t" >/dev/null 2>&1; then ok "$t ($(command -v "$t"))"; else bad "$t NOT on PATH — did you 'source .../etc/bashrc'?"; fi
 done
-[[ "$(package_version openfoam2312-default)" == "$OPENFOAM_PACKAGE_VERSION" ]] \
-  && ok "openfoam2312-default $OPENFOAM_PACKAGE_VERSION" \
-  || bad "openfoam2312-default must equal $OPENFOAM_PACKAGE_VERSION"
+[[ -n "$(package_version "$package")" ]] \
+  && ok "$package $(package_version "$package") at $WM_PROJECT_DIR" \
+  || bad "$package is missing"
 [[ "$(package_version openmpi-bin)" == "$OPENMPI_PACKAGE_VERSION" ]] \
   && ok "openmpi-bin $OPENMPI_PACKAGE_VERSION" \
   || bad "openmpi-bin must equal $OPENMPI_PACKAGE_VERSION"
 [[ "$(package_version libopenmpi-dev)" == "$OPENMPI_PACKAGE_VERSION" ]] \
   && ok "libopenmpi-dev $OPENMPI_PACKAGE_VERSION" \
   || bad "libopenmpi-dev must equal $OPENMPI_PACKAGE_VERSION"
-package_is_held "openfoam2312-default" \
-  && ok "openfoam2312-default is held" || bad "openfoam2312-default is not held"
 package_is_held "openmpi-bin" \
   && ok "openmpi-bin is held" || bad "openmpi-bin is not held"
 package_is_held "libopenmpi-dev" \

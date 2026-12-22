@@ -14,7 +14,7 @@ References:
 """
 
 import math
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 from pydantic import BaseModel, Field, model_validator
@@ -312,33 +312,67 @@ class SeasonalOperability(BaseModel):
 class WoWEstimate(BaseModel):
     """Waiting-on-Weather estimate for operation planning.
 
-    Reference: Noble Denton 0027/ND Section 4, DNV-OS-H101.
+    Use estimate_wow_hours for operability screening or replay_wow_hours
+    for a fixed-duration operation in a regularly sampled Hs record.
+
+    References: Noble Denton 0027/ND Section 4, DNV-OS-H101.
     """
     operation_duration_hours: float = Field(72.0, gt=0.0, description="Reference operation duration (hours)")
     operability_pct: float = Field(70.0, gt=0.0, le=100.0, description="Operability (%)")
     contingency_factor: float = Field(1.5, ge=1.0, description="Contingency factor on WoW")
 
     def estimate_wow_hours(self) -> Dict[str, float]:
-        """Estimate waiting-on-weather hours.
+        """Screen using the operability fraction, ignoring storm clustering.
 
-        Simple model: WoW = (1/operability - 1) * duration * contingency
-        Better: use persistence analysis for access probability.
-
-        Returns:
-            Dict with WoW estimates.
+        Return the historical estimates rounded to one decimal place.
         """
         op_frac = self.operability_pct / 100.0
-        if op_frac >= 1.0:
-            wow_base = 0.0
-        else:
-            wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
+        wow_base = (1.0 / op_frac - 1.0) * self.operation_duration_hours
+        return {k: round(v, 1) for k, v in self._duration_summary(wow_base).items()}
 
+    def screening_wow_hours(self) -> Dict[str, float]:
+        """Alias for the operability screening estimate."""
+        return self.estimate_wow_hours()
+
+    def replay_wow_hours(
+        self, hs_timeseries: Sequence[float], hs_limit: float, time_step_hours: float = 1.0
+    ) -> Dict[str, float]:
+        """Replay a fixed operation as in metocean-stats WeatherWindow 1.3.
+
+        Each sample covers one time step. A full window requires consecutive
+        samples at or below the inclusive Hs maximum. NaN breaks a window.
+        HourlyCampaign retains its separate strict stop threshold (Hs < limit).
+
+        Average waits to the next feasible start, including zero waits.
+        Starts after the last feasible start are right-censored and excluded.
+        Raise ValueError if no complete window exists. The conditional mean
+        ignores operability_pct. Only the design wait includes contingency.
+        """
+        if not math.isfinite(time_step_hours) or time_step_hours <= 0:
+            raise ValueError("time_step_hours must be finite and positive")
+        hs = np.asarray(hs_timeseries, dtype=float)
+        if hs.ndim != 1 or np.isinf(hs).any() or (hs < 0).any():
+            raise ValueError("expected a series of nonnegative Hs values or NaN")
+        if not math.isfinite(hs_limit) or hs_limit <= 0:
+            raise ValueError("hs_limit must be finite and positive")
+
+        steps = math.ceil(self.operation_duration_hours / time_step_hours)
+        bad = np.r_[0, np.cumsum(~(hs <= hs_limit))]
+        starts = np.flatnonzero(bad[steps:] == bad[:-steps])
+        if not starts.size:
+            raise ValueError("no complete weather window for the operation")
+
+        # Between feasible starts d steps apart the waits are d-1, ..., 0.
+        gaps = np.diff(starts, prepend=-1).astype(float)
+        mean_steps = np.sum(gaps * (gaps - 1) / 2) / (starts[-1] + 1)
+        return self._duration_summary(float(mean_steps * time_step_hours))
+
+    def _duration_summary(self, wow_base: float) -> Dict[str, float]:
         wow_design = wow_base * self.contingency_factor
         total_duration = self.operation_duration_hours + wow_design
-
         return {
-            "base_wow_hours": round(wow_base, 1),
-            "design_wow_hours": round(wow_design, 1),
-            "total_operation_hours": round(total_duration, 1),
-            "total_operation_days": round(total_duration / 24.0, 1),
+            "base_wow_hours": wow_base,
+            "design_wow_hours": wow_design,
+            "total_operation_hours": total_duration,
+            "total_operation_days": total_duration / 24.0,
         }

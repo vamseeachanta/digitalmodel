@@ -269,7 +269,15 @@ class OrcaFlexModelGenerator:
         output_file.parent.mkdir(parents=True, exist_ok=True)
 
         with open(output_file, 'w') as f:
-            yaml.dump(model, f, default_flow_style=False, sort_keys=False)
+            # Imported here so the line numbers cited in docs/agent-pack.md hold.
+            from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexDumper
+
+            # OrcaFlexDumper writes a repeated object in full: no anchors or
+            # aliases, which the OrcaFlex reader rejects (assetutilities#250).
+            yaml.dump(
+                model, f, Dumper=OrcaFlexDumper,
+                default_flow_style=False, sort_keys=False,
+            )
 
         logger.info(f"Generated OrcaFlex model: {output_file}")
         logger.info(f"  - {len(line_types)} line types")

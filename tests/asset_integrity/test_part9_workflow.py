@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from digitalmodel.workflow_registry import load_registry
 from digitalmodel.asset_integrity.part9_workflow import router
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -62,8 +63,7 @@ def test_router_rejects_missing_or_malformed_inspection(value):
 def test_registry_row_and_engine_route(tmp_path):
     from digitalmodel.engine import engine
 
-    rows = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text(
-        encoding="utf-8"))["workflows"]
+    rows = load_registry()["workflows"]
     row, = [row for row in rows if row["id"] == WORKFLOW_ID]
     assert row["basename"] == "api579_part9_crack_fad"
     assert row["result"] == {"kind": "in_memory", "key": row["basename"]}

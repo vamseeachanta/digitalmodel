@@ -110,7 +110,17 @@ def test_invalid_review_date_and_permanent_justification():
 
 def test_current_inventory_has_no_generated_exception_to_grandfather():
     assert config()["durable_exceptions"] == []
-    assert config()["allowed_tracked_notebooks"] == ['docs/domains/wind/uswtdbApiMapVizExamples.ipynb', 'docs/notebooks/fatigue-sn-library-demo.ipynb', 'docs/notebooks/freespan-viv-demo.ipynb', 'examples/domains/fpso/fpso_mooring_analysis.ipynb', 'examples/domains/hydrodynamics/hydro_coefficients_example.ipynb', 'examples/domains/ocimf/ocimf_visualization_example.ipynb', 'examples/domains/tutorials/01_getting_started.ipynb', 'examples/domains/tutorials/02_catenary_deep_dive.ipynb', 'notebooks/gis/GIS_2013-12-16-UTM_conv.ipynb']
+    assert config()["allowed_tracked_notebooks"] == [
+        "docs/domains/pipelines/freespan/freespan-viv-demo.ipynb",
+        "docs/domains/wind/uswtdbApiMapVizExamples.ipynb",
+        "docs/notebooks/fatigue-sn-library-demo.ipynb",
+        "examples/domains/fpso/fpso_mooring_analysis.ipynb",
+        "examples/domains/hydrodynamics/hydro_coefficients_example.ipynb",
+        "examples/domains/ocimf/ocimf_visualization_example.ipynb",
+        "examples/domains/tutorials/01_getting_started.ipynb",
+        "examples/domains/tutorials/02_catenary_deep_dive.ipynb",
+        "notebooks/gis/GIS_2013-12-16-UTM_conv.ipynb",
+    ]
 
 
 def test_cli_clean_and_violation(tmp_path):

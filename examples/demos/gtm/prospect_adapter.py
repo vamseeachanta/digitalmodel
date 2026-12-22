@@ -761,7 +761,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "intake_path",
         type=Path,
-        help="Path to a filled prospect intake YAML (see docs/gtm/intake/prospect-template.yaml).",
+        help="Path to a filled prospect intake YAML (see examples/demos/gtm/intake/prospect-template.yaml).",
     )
     parser.add_argument(
         "--demo",

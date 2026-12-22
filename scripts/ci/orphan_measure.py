@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 import xml.etree.ElementTree as ET
+from contextlib import contextmanager
 from collections import Counter
 from pathlib import Path
 
@@ -68,13 +69,33 @@ def _pytest(root, stem, args, limit):
     env = _env()
     paths = [str(Path(__file__).resolve().parent), env.get("PYTHONPATH", "")]
     env.update(ORPHAN_EVENTS=str(events), PYTHONPATH=os.pathsep.join(paths))
-    cmd = ["timeout", "--kill-after=2s", f"{max(0.001, limit):.3f}s", sys.executable,
-           "-m", "pytest", "-q", "-p", "orphan_measure", *args]
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "orphan_measure", *args]
+    if os.name != "nt":
+        cmd = ["timeout", "--kill-after=2s", f"{max(0.001, limit):.3f}s", *cmd]
     start = time.monotonic()
     with stem.with_suffix(".log").open("wb") as log:
-        rc = subprocess.run(cmd, cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT).returncode
+        with subprocess.Popen(
+            cmd, cwd=root, env=env, stdout=log, stderr=subprocess.STDOUT,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        ) as process:
+            try:
+                rc = process.wait(timeout=max(0.001, limit) if os.name == "nt" else None)
+            except subprocess.TimeoutExpired:
+                # Kill the complete pytest process tree, including spawned workers.
+                import psutil
+                parent = psutil.Process(process.pid)
+                children = parent.children(recursive=True)
+                for child in reversed(children):
+                    try:
+                        child.kill()
+                    except psutil.NoSuchProcess:
+                        pass
+                process.kill()
+                process.wait()
+                psutil.wait_procs(children, timeout=2)
+                rc = 124
     return rc, round(time.monotonic() - start, 3), [
-        json.loads(line) for line in events.read_text().splitlines() if line.endswith("]")]
+        json.loads(line) for line in events.read_text(encoding="utf-8").splitlines() if line.endswith("]")]
 
 
 def _collect(root, out, selected, deadline):
@@ -146,7 +167,7 @@ def _run_file(root, out, index, nodes, limit):
 
 def _run(root, out, collected, binding):
     path = out / "run.json"
-    report = json.loads(path.read_text()) if path.exists() else {**binding, "files": {}}
+    report = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {**binding, "files": {}}
     if any(report[k] != v for k, v in binding.items()):
         raise ValueError("Stored run belongs to a different collection")
     (out / "junit").mkdir(exist_ok=True)
@@ -185,9 +206,22 @@ def _run(root, out, collected, binding):
                for r in rows) or report["outcomes"]["fail"] or report["outcomes"]["error"]
 
 
-def measure(root, out, mode):
-    import fcntl  # GNU timeout and advisory locking are used on the Linux runner.
+@contextmanager
+def measurement_lock(path):
+    """Acquire a nonblocking exclusive lock, released even after exceptions."""
+    with path.open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+            # Lock the same byte in every process; closing releases ownership.
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
 
+
+def measure(root, out, mode):
     root, out = Path(root).resolve(), Path(out).resolve()
     manifest = (out / "list.json").read_bytes()
     inventory = json.loads(manifest)
@@ -199,8 +233,7 @@ def measure(root, out, mode):
     selected = inventory["automatic_orphans"]
     if any(not (root / p).resolve().is_relative_to(root) or p.startswith("-") for p in selected):
         raise ValueError("Orphan file outside repository or option in inventory")
-    with (out / "measurement.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with measurement_lock(out / "measurement.lock"):
         path = out / "collect.json"
         if mode == "collect" and not path.exists():
             deadline = time.time() + 90 * 60
@@ -208,7 +241,7 @@ def measure(root, out, mode):
             if changes := tree_changes(root):
                 result["unknown"].append(f"Checkout changed during collection: {changes}")
             _save(path, {**binding, "deadline": deadline, **result})
-        collected = json.loads(path.read_text())
+        collected = json.loads(path.read_text(encoding="utf-8"))
         if any(collected[k] != v for k, v in binding.items()):
             raise ValueError("Stored collection belongs to a different inventory")
         failed = (inventory["unknown"] or collected["unknown"] or collected["returncode"] not in (0, 5)

@@ -1,0 +1,9 @@
+order: 28
+id: code-check-atlas-query
+basename: parametric_query
+title: Instant interpolated API RP 2RD utilisation from the pre-computed atlas
+input: examples/workflows/code-check-atlas-query/input.yml
+outputs:
+  - examples/workflows/code-check-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[code-check-atlas-query]
+runtime: offline

@@ -259,6 +259,13 @@
   .kv td:last-child{width:99%;white-space:normal;overflow-wrap:break-word}
   .kv td:last-child{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:13px}
   .kv td .un{color:var(--ink-muted);font-weight:400;font-size:11px}
+  /* The revision table keeps the 440px floor. Its description wraps, and on a
+     screen narrower than the table the table scrolls inside its own section;
+     .doc{overflow-x:hidden} otherwise clipped the description and By column
+     with no cue (issue #2024 render review). */
+  .revhist th:nth-child(3),.revhist td:nth-child(3){text-align:left}
+  .revhist td:nth-child(3){white-space:normal;overflow-wrap:break-word}
+  @media screen{section:has(> table.revhist),.l2:has(> table.revhist){overflow-x:auto}}
 
   /* equation cards */
   .eq{display:grid;grid-template-columns:1fr auto;align-items:center;gap:18px;background:var(--surface);
@@ -694,15 +701,15 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
               <tr><td>material.design_mpa</td><td>150</td></tr>
               <tr><td>material.test_mpa</td><td>160</td></tr>
               <tr><td>material.source</td><td>assumed, based on previous experience; illustrative input, not a code-table value</td></tr>
-              <tr><td>material.citation</td><td></td></tr>
+              <tr><td>material.citation</td><td>not evaluated</td></tr>
               <tr><td>basis.coefficient</td><td>4.9</td></tr>
               <tr><td>basis.head_offset_m</td><td>0.3</td></tr>
               <tr><td>basis.diameter_limit_m</td><td>60</td></tr>
               <tr><td>basis.minimum_nominal_mm</td><td>6</td></tr>
               <tr><td>basis.source</td><td>Public issue 2958 equation; limits and floor assumed, based on previous experience; illustrative input, not a code-table value</td></tr>
-              <tr><td>basis.citation</td><td></td></tr>
-              <tr><td>basis.diameter_limit_citation</td><td></td></tr>
-              <tr><td>basis.minimum_nominal_citation</td><td></td></tr>
+              <tr><td>basis.citation</td><td>not evaluated</td></tr>
+              <tr><td>basis.diameter_limit_citation</td><td>not evaluated</td></tr>
+              <tr><td>basis.minimum_nominal_citation</td><td>not evaluated</td></tr>
               <tr><td>water_unit_weight_kn_m3</td><td>9.8</td></tr>
               <tr><td>pressure_source</td><td>assumed, based on previous experience; illustrative input, not a code-table value</td></tr>
             </tbody>

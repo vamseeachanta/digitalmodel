@@ -262,6 +262,21 @@ class TestScreenDemoConfigs:
         # Downstream accumulation uses the explicit value too.
         assert rates["PL-1"] == 1234.0
 
+    def test_selected_kinds_limit_upstream_rate_resolution(self):
+        # Excluding jumpers leaves the manifold without any incoming flow.
+        result = api.screen(
+            OFFSHORE_CONFIG,
+            inlet_pressure_kpa=25000.0,
+            target_arrival_pressure_kpa=5000.0,
+            fluid=ANCHOR_FLUID,
+            connection_kinds=("flowline",),
+        )
+        assert result["flowlines"] == []
+        assert result["passes"] is False
+        (skipped,) = result["skipped_connections"]
+        assert skipped["id"] == "FL-1"
+        assert "no resolvable rate" in skipped["reason"]
+
     def test_missing_inputs_raise(self):
         with pytest.raises(ValueError, match="target_arrival_pressure_kpa"):
             api.screen(OFFSHORE_CONFIG, inlet_pressure_kpa=25000.0, fluid=ANCHOR_FLUID)

@@ -506,3 +506,28 @@ def test_example_pack_end_to_end(tmp_path):
         assert "PDF not rendered" in status
     else:
         assert (out / "input_report.pdf").stat().st_size > 0
+
+
+def test_signoff_in_both_report_pack_formats(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["document"].update(
+        status="Approved",
+        ai_assistance="Tool X reviewed inputs",
+        input_sources={"results.tables": "https://example.org/tables"},
+        independent_check={"method": "Second code", "result": "Damage agrees"},
+    )
+    router(_cfg(tmp_path, settings))
+    for ext in ("md", "html"):
+        report = (tmp_path / "results" / f"case_report.{ext}").read_text()
+        assert "Tool X reviewed inputs" in report
+        assert "https://example.org/tables" in report
+        assert "results.figures — not established" in report
+        assert "Second code — Damage agrees" in report
+
+
+def test_report_pack_refuses_approval_before_writing(tmp_path):
+    settings = _base_settings(tmp_path)
+    settings["document"]["status"] = "Approved"
+    with pytest.raises(ValueError, match="Independent check"):
+        router(_cfg(tmp_path, settings))
+    assert not list((tmp_path / "results").glob("case_report.*"))

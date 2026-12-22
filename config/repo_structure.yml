@@ -52,9 +52,9 @@ root_allowlist:
     - src
     - tests
 allowed_tracked_notebooks:
+  - docs/domains/pipelines/freespan/freespan-viv-demo.ipynb
   - docs/domains/wind/uswtdbApiMapVizExamples.ipynb
   - docs/notebooks/fatigue-sn-library-demo.ipynb
-  - docs/notebooks/freespan-viv-demo.ipynb
   - examples/domains/fpso/fpso_mooring_analysis.ipynb
   - examples/domains/hydrodynamics/hydro_coefficients_example.ipynb
   - examples/domains/ocimf/ocimf_visualization_example.ipynb

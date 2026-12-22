@@ -285,6 +285,10 @@ def assess_lifts(
         hook_load_te = te * req.daf
         res = vs.assess_named(vessel_name, req)
         swl = getattr(res, "swl_at_radius_te", None)
+        if swl is None or not math.isfinite(swl) or swl <= 0:
+            swl = None
+        # Both the verdict and the governing lift use this ratio before display rounding.
+        utilization_pct = 100 * hook_load_te / swl if swl is not None else None
         rows.append(
             {
                 "item": it["item"],
@@ -294,8 +298,8 @@ def assess_lifts(
                 "daf_basis": req.daf_basis,
                 "hook_load_te": round(hook_load_te, 1),
                 "swl_at_radius_te": swl,
-                "utilization_pct": round(100 * hook_load_te / swl, 1) if swl else None,
-                "defensible": getattr(res, "defensible", None),
+                "utilization_pct": utilization_pct,
+                "defensible": getattr(res, "defensible", None) if swl is not None else None,
                 "score": getattr(res, "score", None),
                 "limiting": list(getattr(res, "limiting_factors", []) or []),
             }

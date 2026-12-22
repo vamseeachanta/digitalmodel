@@ -1,0 +1,9 @@
+order: 23
+id: viv-atlas-query
+basename: parametric_query
+title: Instant interpolated in-line VIV safety factor from the pre-computed atlas
+input: examples/workflows/viv-atlas-query/input.yml
+outputs:
+  - examples/workflows/viv-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[viv-atlas-query]
+runtime: offline

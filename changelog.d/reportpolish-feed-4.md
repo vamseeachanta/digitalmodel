@@ -1,0 +1,1 @@
+- Calculation reports and the wall thickness and mudmat demos show the reported verdict, utilisation, governing check and input sources on a printable summary. Same-case code results appear together above the detailed appendix.

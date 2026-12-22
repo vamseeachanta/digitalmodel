@@ -219,6 +219,7 @@ def result(case):
     return run(case, cost_basis="foundation")
 
 
+@pytest.mark.slow
 def test_foundation_basis_matches_stored_result(result):
     stored = json.loads(GOLDEN.read_text(encoding="utf-8"))
     for key in ("diameter_m", "mass_t", "wall_mm", "wall_min_mm", "embedment_m", "f1_hz"):
@@ -229,7 +230,16 @@ def test_foundation_basis_matches_stored_result(result):
         assert result["cost"][key] == pytest.approx(stored["cost"][key], rel=1e-4)
 
 
+def test_stored_pile_satisfies_its_checks():
+    _check_pile(json.loads(GOLDEN.read_text(encoding="utf-8")))
+
+
+@pytest.mark.slow
 def test_sized_pile_satisfies_its_checks(result):
+    _check_pile(result)
+
+
+def _check_pile(result):
     f = result["foundation"]
     assert 0.0 < f["lateral"]["utilisation"] <= 1.0
     assert 0.0 < f["axial"]["utilisation"] <= 1.0

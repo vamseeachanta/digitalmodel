@@ -296,9 +296,14 @@ else
             "$CASE/system/controlDict")"
   [ -n "$SOLVER" ] || cfd_die "no application entry in $CASE/system/controlDict"
   mark "SOLVER: $SOLVER (read from controlDict)"
+  mesh_cells=$(cfd_mesh_cells "$CASE" || true)
   cat > "$CASE/detached_run.json" <<JSON
 {
   "case": "$CASE_NAME",
+  "architecture": "$(uname -m)",
+  "mesh_cells": ${mesh_cells:-null},
+  "openfoam_version": "$WM_PROJECT_VERSION",
+  "openfoam_path": "$WM_PROJECT_DIR",
   "pid": $$,
   "pgid": $SOLVE_PGID,
   "argv": ["$SOLVER", "-parallel"],
@@ -310,8 +315,10 @@ else
 JSON
 
   tbegin "$SOLVER"
+  started=$(date +%s.%N)
   mpirun -np "$RANKS" "$SOLVER" -parallel > "$CASE/log.$SOLVER" 2>&1 < /dev/null
   SOLVE_RC=$?
+  python3 "$CFD_OPENFOAM_RUNTIME" --record "$CASE/run_manifest.json" "$SOLVER" "$RANKS" "$started" "$SOLVE_RC" || cfd_die "cannot record solve"
   # "SOLVER END" is the token the mesh stage greps for when deciding whether a
   # silent Stage 1 died or merely finished. Keep it whatever tend does next.
   mark "SOLVER END rc=$SOLVE_RC"

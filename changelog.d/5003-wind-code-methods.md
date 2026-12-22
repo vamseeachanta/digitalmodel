@@ -1,0 +1,1 @@
+- Set out what twelve wind codes ask for by clause, add averaging-period mix-up, gust-ratio and mean-to-peak comparisons, and write an HTML edition of the mooring wind basis page from the same command; correct the DNV-RP-C205 global-load clause to 5.1.

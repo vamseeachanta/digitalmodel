@@ -1,0 +1,1 @@
+- The CalculiX 2.22 result parser now reads one global DAT stress table by element and integration point, checks coverage and identifies the converged increment separately from FRD nodal stresses.

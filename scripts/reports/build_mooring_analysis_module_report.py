@@ -46,6 +46,14 @@ CHANGES = [{
         "failed screen (PRO-122). No tension, factor or pass result changed, and every "
         "value of this example reads as in revision C."
     ),
+}, {
+    "revision": "E", "date": "2026-12-21",
+    "change": (
+        "The inventoried OrcaFlex writer (orcaflex_generator.py) dumps with the "
+        "no-alias OrcaFlexDumper, so an object used twice is written in full rather "
+        "than as a YAML anchor and alias (assetutilities#250). The worked example "
+        "does not use the writer; no tension, factor or pass result changed."
+    ),
 }]
 REVIEWED_FILES = ("catenary.py", "designer.py", "models.py", "cli.py")
 INVENTORIED_ONLY = (
