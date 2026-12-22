@@ -579,6 +579,67 @@ def convert_spec(spec_path, solver, fmt, output, quality_gates):
         sys.exit(1)
 
 
+@cli.command("spec-info")
+@click.argument("spec_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+def spec_info(spec_path):
+    """List bodies, mesh references and grids without generating a deck."""
+    from digitalmodel.hydrodynamics.diffraction.spec_converter import SpecConverter
+
+    try:
+        spec = SpecConverter(spec_path).spec
+        for body in spec.get_bodies():
+            click.echo(f"{body.vessel.name}: {body.vessel.geometry.mesh_file}")
+        click.echo(f"Frequencies: {len(spec.frequencies.to_frequencies_rad_s())}")
+        click.echo(f"Headings: {len(spec.wave_headings.to_heading_list())}")
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@cli.command("mesh-validate")
+@click.argument("mesh_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--report", is_flag=True, help="Show the full mesh quality report as JSON.")
+def mesh_validate(mesh_path, report):
+    """Check one GDF, DAT or STL panel mesh offline."""
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+
+    pipeline = MeshPipeline()
+    try:
+        quality = pipeline.validate(pipeline.load(mesh_path))
+        if report:
+            click.echo(json.dumps(quality.to_dict(), indent=2, allow_nan=False))
+        else:
+            click.echo(f"{quality.n_panels} panels, {quality.n_vertices} vertices")
+            for warning in quality.warnings:
+                click.echo(f"Warning: {warning}")
+            for error in quality.errors:
+                click.echo(f"Error: {error}")
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+    if not quality.is_valid:
+        raise click.exceptions.Exit(1)
+
+
+@cli.command("mesh-convert")
+@click.argument("source", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.argument("destination", type=click.Path(dir_okay=False, path_type=Path))
+def mesh_convert(source, destination):
+    """Convert a panel mesh using the destination extension (GDF, DAT or STL)."""
+    from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
+
+    if destination.exists() or destination.is_symlink():
+        raise click.ClickException(f"Destination already exists: {destination}")
+    pipeline = MeshPipeline()
+    try:
+        target = pipeline.detect_format(destination)
+        mesh = pipeline.load(source)
+        quality = pipeline.validate(mesh)
+        if not quality.is_valid:
+            raise ValueError("Invalid mesh: " + ", ".join(quality.errors))
+        click.echo(pipeline.convert(mesh, target, destination))
+    except Exception as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
 @cli.command("validate-spec")
 @click.argument("spec_path", type=click.Path(exists=True))
 def validate_spec(spec_path):

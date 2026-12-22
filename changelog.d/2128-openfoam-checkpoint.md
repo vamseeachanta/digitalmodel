@@ -1,0 +1,1 @@
+- Preserve the OpenFOAM batch outcome and original error when writing a pool or MPI checkpoint fails (#2128).
