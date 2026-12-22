@@ -33,7 +33,7 @@ inputs:  # D = 3 m case
   not_reported:
   - p-y initial subgrade modulus (an ABAQUS model has none)
   - response without scour for D = 3 m
-  - numerical values of the curves; all published values below are digitised
+  - numerical values of the curves; all published values below are digitised except Table 5
 published_with_local_scour:
   digitisation: 'Figures rendered at 300 dpi from the article PDF and read by pixel colour against the
     axis frame. Read uncertainty: head travel +/-0.003 m, shear +/-0.2 MN, rotation +/-5 %.'
@@ -61,7 +61,10 @@ published_with_local_scour:
   - {head_displacement_m: 0.0207, head_force_mn: 1.383}
   - {head_displacement_m: 0.0346, head_force_mn: 2.130}
   # Table 5, D = 3 m: soil resistance P at z/L_scour, z from the post-scour surface,
-  # L_scour = 24 - 4.5 = 19.5 m. Table values, not digitised. The load step is not stated.
+  # L_scour = 24 - 4.5 = 19.5 m. Table values, not digitised. Sec. 3.4, paragraph before
+  # Table 5: P is derived at a head displacement of 0.2D (0.600 m, the fifth nominal step).
+  # The Fig. 6 reading of that step, 0.538 m, is a separate estimate, not the stated basis.
+  table5_head_displacement_m: 0.60
   table5:
   - {z_over_l_scour: 0.16, fe_p_mn_m: 5.53, lin_p_mn_m: 3.23}
   - {z_over_l_scour: 0.35, fe_p_mn_m: 2.90, lin_p_mn_m: 6.75}

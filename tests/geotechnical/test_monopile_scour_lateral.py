@@ -112,6 +112,16 @@ def test_nominal_and_read_head_travel_are_kept_apart():
     assert not _force_in_band(first.head_force_kn, STEPS[0]["head_force_mn"])
 
 
+def test_first_three_nominal_steps_fall_outside_the_force_band():
+    """Table 4 caption: rows 1-3 exceed +10 %; at 0.36 m the limit is 1.10 * 13.38 = 14.718 MN."""
+    targets = tuple(s["nominal_head_displacement_m"] for s in STEPS)
+    runs = response_at_head_displacements(LOCAL, targets)
+    assert [_force_in_band(r.head_force_kn, s["head_force_mn"])
+            for r, s in zip(runs, STEPS, strict=True)] == [False, False, False, True, True]
+    assert runs[2].head_force_kn == pytest.approx(14739.5, abs=1.0)
+    assert runs[2].head_force_kn - 1.10 * 13380.0 == pytest.approx(21.5, abs=1.0)
+
+
 def test_scour_base_depth_matches_yaml():
     note = DATA["published_with_local_scour"]["scour_base_depth_below_head_m"]
     assert note == pytest.approx(3.0 + 4.5) == pytest.approx(LOCAL.soil_top_m)
@@ -138,14 +148,22 @@ def test_requested_targets_must_increase(targets):
         response_at_head_displacements(SHEN_D3, targets)
 
 
-def test_table5_comparison_holds_at_035_but_not_at_016():
+def test_table5_load_basis_is_the_last_nominal_step():
+    """Shen Sec. 3.4 derives Table 5 P at a head displacement of 0.2D = 0.600 m."""
+    basis = DATA["published_with_local_scour"]["table5_head_displacement_m"]
+    assert basis == pytest.approx(0.2 * 3.0) == pytest.approx(STEPS[-1]["nominal_head_displacement_m"])
+
+
+@pytest.mark.parametrize("key", ["head_displacement_m", "nominal_head_displacement_m"])
+def test_table5_comparison_holds_at_035_but_not_at_016(key):
     """Shen Table 5 (z/L_scour, L_scour = 24 - 4.5 = 19.5 m, z from the scour base).
 
-    At 0.35 (14.325 m below the head) the chain's reaction exceeds the FE 2.90 MN/m;
-    at 0.16 (10.62 m) it is below the FE 5.53 MN/m.
+    Table 5 is stated at 0.2D = 0.600 m head travel (Sec. 3.4); the Fig. 6 reading
+    of that step is 0.538 m. At both, the chain's reaction at 0.35 (14.325 m below
+    the head) exceeds the FE 2.90 MN/m and at 0.16 (10.62 m) it is below the FE 5.53 MN/m.
     """
     np = pytest.importorskip("numpy")
-    run = response_at_head_displacements(LOCAL, (STEPS[-1]["head_displacement_m"],))[0]
+    run = response_at_head_displacements(LOCAL, (STEPS[-1][key],))[0]
     depths, curves = build_curves(LOCAL)
     p = solve_lateral_pile(
         depths_m=depths, ei_kn_m2=LOCAL.ei_kn_m2, curves=curves, head_shear_kn=run.head_force_kn,
