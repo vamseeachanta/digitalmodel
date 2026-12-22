@@ -1,11 +1,10 @@
 # Fatigue and corrosion protection benchmark (fatigue-cp)
 
-**186 of 188 cases pass.** The 2 failures are 2 confirmed discrepancies, each with an open issue (label `benchmark-gap`):
+**187 of 188 cases pass.** The failure is a confirmed discrepancy with an open issue (label `benchmark-gap`):
 
 | Case | Expected | Computed | Issue |
 |---|---|---|---|
 | `corr-norsok-m506-20c-1bar-ph4-6` | 4.79 mm/y (NORSOK M-506 K_t table) | 0.826 mm/y (unconservative) | [#5789](https://github.com/vamseeachanta/digitalmodel/issues/5789) |
-| `cp-fuel-ground-bed-resistance` | 4.803 ohm (Sunde, multiple rods) | 5.405 ohm (over-predicts resistance) | [#5790](https://github.com/vamseeachanta/digitalmodel/issues/5790) |
 
 ```sh
 python benchmarks/fatigue-cp/run.py            # every case, then the score

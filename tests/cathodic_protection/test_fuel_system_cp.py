@@ -208,6 +208,22 @@ class TestDesignGroundBed:
         gb_high = design_ground_bed(2.0, soil_resistivity_ohm_m=50.0)
         assert gb_high.anode_count >= gb_low.anode_count
 
+    def test_multiple_anode_resistance_matches_sunde(self):
+        """#5790: N = 3, L 1.5 m, d 0.075 m, S 4.5 m, rho 30 ohm m.
+
+        R = rho/(2 pi N L)[ln(8L/d) - 1 + (2L/S) ln(0.656 N)]
+          = 1.06103 x (4.07517 + 0.66667 x 0.67702) = 4.803 ohm.
+        """
+        gb = design_ground_bed(5.0, soil_resistivity_ohm_m=30.0)
+        assert (gb.anode_count, gb.anode_spacing_m) == (3, 4.5)
+        assert gb.ground_bed_resistance_ohm == pytest.approx(4.802786, rel=1e-5)
+
+    def test_single_anode_is_dwight(self):
+        gb = design_ground_bed(1.0, soil_resistivity_ohm_m=30.0)
+        expected = 30.0 / (2 * math.pi * 1.5) * (math.log(8 * 1.5 / 0.075) - 1)
+        assert gb.anode_count == 1
+        assert gb.ground_bed_resistance_ohm == pytest.approx(expected, rel=1e-9)
+
     def test_high_soil_resistivity(self):
         """Very high resistivity should increase anode count and resistance."""
         gb = design_ground_bed(0.5, soil_resistivity_ohm_m=500.0)

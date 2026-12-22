@@ -1808,7 +1808,6 @@ cases:
   source: {kind: textbook, ref: "as cp-fuel-current-demand-segment-bare", calc: "2 x 0.6763 = 1.3526 A"}
 
 - id: cp-fuel-ground-bed-resistance
-  known_gap: "#5790"
   module: digitalmodel.cathodic_protection
   function: design_ground_bed
   inputs: {total_current_a: {value: 5.0, unit: A}, soil_resistivity_ohm_m: {value: 30.0, unit: ohm m}}

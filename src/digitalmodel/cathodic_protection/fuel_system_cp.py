@@ -24,6 +24,9 @@ from digitalmodel.cathodic_protection.api_rp_1632 import (
     CURRENT_DENSITY_BARE,
     anode_resistance_vertical_rod,
 )
+from digitalmodel.cathodic_protection.iccp_design import (
+    multiple_vertical_anode_resistance,
+)
 from digitalmodel.common import validate as _v
 
 
@@ -128,9 +131,13 @@ def design_ground_bed(
 ) -> ImpressedCurrentGroundBed:
     """Size an impressed current ground bed using high-silicon cast iron anodes.
 
-    Uses Dwight equation (via api_rp_1632) for single-anode resistance and
-    parallel combination for the ground bed. Anode count is determined by
-    keeping individual anode current output below 2 A (manufacturer limit).
+    Uses the Dwight equation (via api_rp_1632) for a single anode and the
+    multiple vertical anode expression for N anodes in a line at spacing S
+    (#5790): R = rho/(2 pi N L) [ln(8L/d) - 1 + (2L/S) ln(0.656 N)]
+    (Sunde; Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 9; see
+    :func:`~digitalmodel.cathodic_protection.iccp_design.multiple_vertical_anode_resistance`).
+    Anode count is determined by keeping individual anode current output
+    below 2 A (manufacturer limit).
     """
     _v.positive("soil_resistivity_ohm_m", soil_resistivity_ohm_m)
     _v.non_negative("total_current_a", total_current_a)
@@ -138,15 +145,19 @@ def design_ground_bed(
     max_current_per_anode = 2.0
     n_anodes = max(1, math.ceil(total_current_a / max_current_per_anode))
 
-    r_single = anode_resistance_vertical_rod(
-        soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
-    )
-
-    # Parallel resistance with utilisation factor (anodes not fully remote)
-    utilisation = 0.8 if n_anodes > 1 else 1.0
-    r_ground_bed = r_single / (n_anodes * utilisation)
-
     anode_spacing = max(3.0, anode_length_m * 3.0)
+
+    if n_anodes == 1:
+        r_ground_bed = anode_resistance_vertical_rod(
+            soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
+        )
+    else:
+        # Mutual interference of N anodes in a line at the design spacing
+        # (#5790); replaces an unsourced 0.8 utilisation divisor.
+        r_ground_bed = multiple_vertical_anode_resistance(
+            soil_resistivity_ohm_m, anode_length_m, anode_diameter_m,
+            n_anodes, anode_spacing,
+        )
 
     return ImpressedCurrentGroundBed(
         anode_type="high_silicon_cast_iron",
