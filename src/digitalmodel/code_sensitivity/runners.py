@@ -207,6 +207,71 @@ def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], Cod
     return run
 
 
+def _library_curve(prefix: str, class_input: str, inputs: Mapping[str, Any]):
+    """The confirmed library curve of one code, or NotAvailable with the reason."""
+    from digitalmodel.fatigue.sn_library import UnconfirmedSNCurveError, get_library_curve
+
+    curve_id = f"{prefix}:{inputs[class_input]}:{inputs['environment']}"
+    try:
+        curve = get_library_curve(curve_id)
+        curve.require_confirmed()
+    except KeyError as exc:
+        raise NotAvailable(f"the S-N library holds no curve {curve_id}") from exc
+    except UnconfirmedSNCurveError as exc:
+        raise NotAvailable(f"{curve_id} is not confirmed by a held source: {exc}") from exc
+    return curve_id, curve
+
+
+def _curve_basis(curve_id: str, curve) -> str:
+    return (f"fatigue.sn_library {curve_id}: {curve.standard} ({curve.standard_edition}); reference thickness "
+            f"{curve.thickness_ref:g} mm, exponent {curve.thickness_exponent:g}; {curve.source}").rstrip("; ")
+
+
+def sn_damage(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Miner damage of one block of constant-range cycles: n / N on the thickness-corrected curve."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        import numpy as np
+
+        from digitalmodel.fatigue.damage import thickness_correction
+
+        curve_id, curve = _library_curve(prefix, class_input, inputs)
+        stress = float(thickness_correction(np.array([inputs["stress_range_mpa"]]), inputs["thickness_mm"],
+                                            curve.thickness_ref, curve.thickness_exponent)[0])
+        allowable = float(curve.cycles(stress))
+        damage = inputs["block_cycles"] / allowable
+        knee = curve.switch_stress
+        below = knee is not None and stress < knee
+        steps = {
+            "thickness correction factor": Step(stress / inputs["stress_range_mpa"], DEFAULT_VALUE),
+            "corrected stress range": Step(stress, RESULT, "MPa"),
+            "allowable cycles": Step(allowable, RESULT, "cycles"),
+            "slope applied": Step(curve.m2 if below else curve.m1, RESISTANCE),
+        }
+        if knee is not None:
+            steps["knee stress range"] = Step(knee, RESISTANCE, "MPa")
+        return CodeRun(damage, within_limit(damage, 1.0), steps, _curve_basis(curve_id, curve),
+                       ("damage is the block count over the allowable count on the curve; no fatigue factor",))
+    return run
+
+
+def sn_knee(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Stress range at the slope change of the library curve, with the endurance there."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        curve_id, curve = _library_curve(prefix, class_input, inputs)
+        knee = curve.switch_stress
+        if knee is None:
+            raise NotAvailable(f"{curve_id} has a single slope and no knee")
+        endurance = 10 ** curve.log_a1 * knee ** (-curve.m1)  # first segment at the knee
+        steps = {
+            "endurance at the knee": Step(endurance, RESULT, "cycles"),
+            "slope above the knee": Step(curve.m1, RESISTANCE),
+            "slope below the knee": Step(curve.m2, RESISTANCE),
+            "log10 of curve intercept a1": Step(curve.log_a1, RESISTANCE),
+        }
+        return CodeRun(knee, None, steps, _curve_basis(curve_id, curve))
+    return run
+
+
 # ---------------------------------------------------------------- mooring line strength
 
 def _strength_steps(screen, inputs: Mapping[str, Any], on_capacity: bool) -> dict[str, Step]:
@@ -397,3 +462,88 @@ def lift_factor_api_2a(inputs: Mapping[str, Any]) -> CodeRun:
     return CodeRun(out["load_factor"], None, {"other load factors": Step(1.0, LOAD_FACTOR)}, out["clause"],
                    ("a minimum factor on the static load that includes the dynamic effect; the check is at "
                     "0.6 x yield in tension, with no one-third increase",))
+
+
+# ---------------------------------------------------------------- berth mooring: working limit of one line
+
+_BERTH = "digitalmodel.subsea.mooring_analysis.berth_limits"
+
+
+def _brake_hold_kn(inputs: Mapping[str, Any], fraction) -> float:
+    return fraction.value * inputs["ship_design_mbl_kn"]
+
+
+def _pretension_note(inputs: Mapping[str, Any], low: float | None, high: float | None, says: str) -> str:
+    p = inputs["pretension_percent_mbl"]
+    if low is None:
+        return f"pretension: {says}"
+    if p is None:
+        return f"pretension: {says}; no pretension given"
+    inside = "inside" if low <= p <= high else "outside"
+    return f"pretension: {says}; {p:g} % of MBL is {inside} {low:g} to {high:g} %"
+
+
+def berth_line_meg4(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.berth_limits import MEG4_EXAMPLE_LIMITS, line_working_limit_kn
+
+    fraction = MEG4_EXAMPLE_LIMITS[f"line_fraction_{inputs['material']}"]
+    allowed = line_working_limit_kn(inputs["line_mbl_kn"], fraction)
+    brake = MEG4_EXAMPLE_LIMITS["brake_fraction_of_ship_mbl"]
+    hold = _brake_hold_kn(inputs, brake)
+    notes = [
+        f"brake holding load {hold:.1f} kN ({brake.source}); it is {hold / inputs['line_mbl_kn']:.3f} of the line "
+        "MBL and must stay below 1.0 so the brake renders before the line parts",
+        f"vertical angle: {MEG4_EXAMPLE_LIMITS['vertical_angle_deg'].value:g} deg "
+        f"({MEG4_EXAMPLE_LIMITS['vertical_angle_deg'].source})",
+        _pretension_note(inputs, None, None, "no percentage of MBL (OCIMF MEG4 (2018), 1.4.3, p. 11 and 1.7.1, p. 19)"),
+        "paraphrased values held in berth_limits; the clause for the line limit by material is not confirmed from "
+        "the book",
+    ]
+    if inputs["wet_nylon"]:
+        notes.append("the MEG4 values held here carry no wet-strength reduction for nylon: not established")
+    return CodeRun(allowed, within_limit(inputs["tension_kn"], allowed),
+                   {"line working fraction of MBL": Step(fraction.value, LOAD_FACTOR, "-"),
+                    "brake holding load": Step(hold, RESULT, "kN")},
+                   fraction.source, tuple(notes))
+
+
+def berth_line_ufc(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.berth_limits import UFC_4_159_03_LIMITS as ufc
+    from digitalmodel.subsea.mooring_analysis.berth_limits import line_working_limit_kn
+
+    fraction = ufc[f"line_fraction_{inputs['material']}"]
+    wet = ufc["wet_nylon_strength_factor"] if inputs["wet_nylon"] else None
+    allowed = line_working_limit_kn(inputs["line_mbl_kn"], fraction, wet)
+    notes = (
+        "quasi-static design with all lines intact on new break strength; with any one member missing the remaining "
+        "members keep at least 75 % of the intact factors of safety (3-2.7)",
+        "factors of safety unchanged from the superseded 12 March 2020 PDF (3-2.8, Table 3-7, p. 23)",
+        "heavy weather moorings: the 2026 UFC refers to UFS 4-159-03 (11-1), which is not on WBDG on 21 Dec 2026; "
+        "the 2020 edition gave a factor of safety of 2.5 against breaking (11-4.2, p. 181), so the current value is "
+        "not established",
+        "no winch brake setting found in a text search of the document",
+        "vertical angle: no rule in the 2026 UFC (3-11 refers to UFS 4-159-03); the 2020 edition, Table 3-18, "
+        "p. 51, asked to limit the vertical angles of lines from ship to pier and gave no number",
+        _pretension_note(inputs, None, None, "no percentage of MBL found for ships at piers in a text search"),
+    ) + ((wet.source,) if wet else ())
+    steps = {"line working fraction of MBL": Step(fraction.value, LOAD_FACTOR, "-"),
+             "wet strength factor": Step(wet.value if wet else 1.0, MATERIAL_FACTOR, "-")}
+    return CodeRun(allowed, within_limit(inputs["tension_kn"], allowed), steps, fraction.source, notes)
+
+
+def berth_line_pianc(inputs: Mapping[str, Any]) -> CodeRun:
+    from digitalmodel.subsea.mooring_analysis.berth_limits import PIANC_WG153B_LIMITS
+    from digitalmodel.subsea.mooring_analysis.berth_pretension import GUIDANCE
+
+    brake = PIANC_WG153B_LIMITS["brake_fraction_of_ship_mbl"]
+    hold = _brake_hold_kn(inputs, brake)
+    guide = next(g for g in GUIDANCE if g["source"].startswith("PIANC"))
+    low, high = guide["range_percent_mbl"]
+    notes = (_pretension_note(inputs, low, high, f"{low:g} to {high:g} % of MBL is typical ({guide['locator']})"),
+             "the value is the brake holding load, the tension at which the brake should render, not a working "
+             "limit of the line")
+    return CodeRun(hold, within_limit(inputs["tension_kn"], hold),
+                   {"brake holding load": Step(hold, RESULT, "kN"),
+                    "pretension, low end of the typical range": Step(low, DEFAULT_VALUE, "% MBL"),
+                    "pretension, high end of the typical range": Step(high, DEFAULT_VALUE, "% MBL")},
+                   brake.source, notes)

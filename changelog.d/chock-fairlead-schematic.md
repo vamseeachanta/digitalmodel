@@ -1,0 +1,1 @@
+- `subsea.mooring_analysis.chock_schematic`: generic elevation of a closed chock and a roller fairlead, with the vertical line angle measured from where the line leaves the ship (`docs/domains/mooring/chock-and-fairlead.md`).

@@ -1,0 +1,1 @@
+- Berth stiffness and natural periods for different ropes (new `berth_stiffness` module) compare PP/PET and HMPE lines, with and without a tail, before any time-domain run.

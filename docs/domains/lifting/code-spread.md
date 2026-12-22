@@ -30,3 +30,7 @@ Not compared: AISC ASD (the lifting factors are inputs there), out-of-plane load
 ## Mooring and wind, not registered
 
 Candidate IMO MSC.1/Circ.1175 against OCIMF MEG4 line strength is not registered. `subsea/mooring_analysis/line_strength.py` holds the IMO rule only. No function on main holds a MEG4 line strength rule (`berth_pretension.py` quotes MEG4 guidance with no number), and MEG4 text is licensed. The module cannot show a spread until a MEG4 value with clause and page is supplied.
+
+## Calculation report
+
+The [40 t HTML example](code-spread-40t.html) places the inputs, chosen result, code comparison and blank sign-off on page 1, with full working in the appendix. See [report usage and input-coverage rules](code-spread-report.md) to reproduce it or supply a sourced size catalogue.
