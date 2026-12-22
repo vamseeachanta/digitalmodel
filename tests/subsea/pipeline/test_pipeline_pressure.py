@@ -23,6 +23,7 @@ import yaml
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     # Constants
     GAMMA_SC,
+    GAMMA_SC_BUCKLING,
     GAMMA_M,
     GAMMA_INC,
     ALPHA_U,
@@ -117,6 +118,10 @@ class TestModuleConstants:
 
     def test_gamma_sc_high(self):
         assert GAMMA_SC["high"] == pytest.approx(1.308, abs=1e-6)
+
+    def test_gamma_sc_buckling_row(self):
+        """DNV-OS-F101 (2000/2005) Table 5-5, row "Other": 1.04, 1.14, 1.26 (#5713)."""
+        assert GAMMA_SC_BUCKLING == {"low": 1.04, "normal": 1.14, "high": 1.26}
 
     def test_gamma_m(self):
         """Material resistance factor per DNV-ST-F101."""
@@ -804,6 +809,30 @@ class TestApiPropagatingBuckleCheck:
         assert limit["pressure"] == pytest.approx(3.62275, abs=1e-5)
         assert limit["water_depth"] == pytest.approx(360.284, abs=1e-3)
 
+    # Threshold for 12.75 in x 0.5 in, SMYS 448.16 MPa, empty pipe:
+    # p_p = 24 x 448.16 x (0.5/12.75)^2.4 = 4.528432516 MPa;
+    # depth = 0.80 p_p x 1e6 / (1025 x 9.81) = 360.284032 m (hand value).
+    _THRESHOLD_DEPTH = 360.2840320061
+
+    @pytest.mark.parametrize(
+        "depth, passes",
+        [
+            (_THRESHOLD_DEPTH * (1.0 - 1e-6), True),   # just below
+            (_THRESHOLD_DEPTH, False),                  # at: Eq. (18) includes equality
+            (_THRESHOLD_DEPTH * (1.0 + 1e-6), False),  # just above
+        ],
+        ids=["below", "at", "above"],
+    )
+    def test_equality_at_arrestor_threshold_is_flagged(self, depth, passes):
+        """API RP 1111 (2009) Eq. (18): arrestors come into question at p_o - p_i >= 0.80 p_p (#5713)."""
+        result = api_propagating_buckle_check(depth=depth, D=0.32385, t=0.0127, SMYS=448.16)
+        assert result["pass"] is passes
+        assert result["arrestors_required"] is (not passes)
+
+    def test_threshold_depth_matches_arrestor_limit(self):
+        limit = api_arrestor_limit(0.32385, 0.0127, 448.16)
+        assert limit["water_depth"] == pytest.approx(self._THRESHOLD_DEPTH, rel=1e-12)
+
     def test_pass_and_no_arrestors_at_shallow_depth(self, x65):
         result = api_propagating_buckle_check(
             depth=100.0, D=0.3239, t=0.01905, SMYS=x65.SMYS
@@ -971,9 +1000,39 @@ class TestDnvCollapseChecks:
         result = dnv_propagating_buckle_check(
             depth=500.0, D=0.3239, t=0.01905, mat=x65, safety_class="normal"
         )
-        gsc = GAMMA_SC["normal"]
+        gsc = GAMMA_SC_BUCKLING["normal"]
         expected_allowable = result["p_pr"] / (GAMMA_M * gsc)
         assert result["p_pr_allowable"] == pytest.approx(expected_allowable, rel=1e-6)
+
+    @pytest.mark.parametrize(
+        "safety_class, expected",
+        [("low", 0.476175), ("normal", 0.521961), ("high", 0.576904)],
+    )
+    def test_dnv_propagating_hand_values(self, x65, safety_class, expected):
+        """Independent of production constants (#5713).
+
+        D = 323.9 mm, t = 19.05 mm, SMYS 448 MPa, alpha_U 0.96, alpha_fab 1.0, no
+        temperature de-rating: p_pr = 35 x 448 x 0.96 x (19.05/323.9)^2.5 = 12.627791 MPa.
+        p_water = 1025 x 9.81 x 500 / 1e6 = 5.027625 MPa. Utilisation
+        = p_water x 1.15 x gamma_SC / p_pr with gamma_SC from DNV-OS-F101 (2000/2005)
+        Table 5-5, row "Other": 1.04, 1.14, 1.26. The containment row gave 0.521045
+        for normal.
+        """
+        result = dnv_propagating_buckle_check(
+            depth=500.0, D=0.3239, t=0.01905, mat=x65, safety_class=safety_class
+        )
+        assert result["p_pr"] == pytest.approx(12.627791, abs=1e-6)
+        assert result["p_water"] == pytest.approx(5.027625, abs=1e-9)
+        assert result["utilization"] == pytest.approx(expected, abs=1e-6)
+
+    def test_dnv_propagating_959m_decision(self, x65):
+        """At 959 m the buckling row (1.14) fails at 1.00112; the containment row (1.138) gave 0.99937."""
+        result = dnv_propagating_buckle_check(
+            depth=959.0, D=0.3239, t=0.01905, mat=x65, safety_class="normal"
+        )
+        assert result["utilization"] == pytest.approx(1.001122, abs=1e-6)
+        assert result["pass"] is False
+        assert result["arrestors_required"] is True
 
     def test_dnv_collapse_invalid_safety_class_raises(self, x65):
         with pytest.raises(ValueError):

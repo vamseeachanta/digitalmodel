@@ -38,6 +38,16 @@ GAMMA_SC: dict[str, float] = {
     "high": 1.308,
 }
 
+#: Safety class resistance factors for the other limit states, the buckling row
+#: ("Other") of DNV-OS-F101 (January 2000, amended October 2005) Table 5-5; the
+#: October 2013 edition keeps the same row in Table 5-3. The propagating-buckle
+#: check uses this row, not the pressure containment row ``GAMMA_SC`` (#5713).
+GAMMA_SC_BUCKLING: dict[str, float] = {
+    "low": 1.04,
+    "normal": 1.14,
+    "high": 1.26,
+}
+
 #: System pressure test factor alpha_spt for safety class low (DNV-OS-F101,
 #: October 2013, Table 5-9). The local test pressure is at least this factor
 #: times the local incidental pressure.
@@ -62,7 +72,9 @@ DF_COLLAPSE: float = 0.7
 _MANUFACTURING_FACTORS = {"seamless": 0.7, "erw": 0.7, "dsaw": 0.6}
 _BENDING_FACTORS = {"installation": 3.33, "in-place": 2.00}
 
-
+# DF_PROPAGATION (1.3, no source in API RP 1111 1999 or 2009) was removed in
+# #5704: ``from ... import DF_PROPAGATION`` now raises ImportError. Use
+# FP_ARRESTOR, a factor on p_p, not a divisor.
 
 #: Propagating buckle design factor f_p, API RP 1111 (2009) 4.3.2.3.2, Eq. (18)
 FP_ARRESTOR: float = 0.80
@@ -928,14 +940,23 @@ def api_propagating_buckle_check(
 
     Criterion used here::
 
-        p_water <= f_p * p_p,  f_p = FP_ARRESTOR = 0.80
+        p_water < f_p * p_p,  f_p = FP_ARRESTOR = 0.80
 
-    API RP 1111 (2009) 4.3.2.3.2, Eq. (18); the 3rd edition (1999) gives the
-    same factor in Eq. (9). Before #5704 this check divided p_p by 1.3, a
-    divisor with no source in either edition.
+    API RP 1111 (2009) 4.3.2.3.2, Eq. (18) and the 3rd edition (1999) Eq. (9)
+    both state the arrestor condition as ``p_o - p_i >= f_p p_p``, equality
+    included. The check therefore passes only strictly below the limit; a
+    utilisation within 1e-9 relative of 1.0 (``common.limits.within_limit``)
+    counts as at the limit and fails. Before #5704 the check divided p_p by
+    1.3, a divisor with no source in either edition.
 
-    If this check fails, buckle arrestors are required at intervals along
-    the pipeline to limit propagation length.
+    Internal pressure is taken as zero (empty pipe, as during installation),
+    so p_o - p_i = p_water. A pipe with contents meets the condition at a
+    greater depth; use :func:`api_arrestor_limit` with the net pressure.
+
+    ``arrestors_required`` is this module's decision rule, not a requirement
+    of the standard: the 2009 clause permits arrestors ("may be used") once
+    the condition is met. True means the pipe is flagged for an arrestor
+    assessment: arrestor spacing, or a heavier wall that clears the limit.
 
     Args:
         depth:   Water depth [m].
@@ -951,7 +972,8 @@ def api_propagating_buckle_check(
         - ``p_water`` (float): Hydrostatic pressure at depth [MPa].
         - ``p_p`` (float): Propagating buckle pressure [MPa].
         - ``p_p_allowable`` (float): FP_ARRESTOR * p_p [MPa].
-        - ``arrestors_required`` (bool): True when check fails.
+        - ``arrestors_required`` (bool): True when the check fails, that is
+          when p_water >= f_p p_p; the pipe is flagged for arrestor assessment.
     """
     _require_api_inputs({}, {"D": D, "t": t, "SMYS": SMYS, "rho_sw": rho_sw})
     # api_water_pressure returns 0 for a depth <= 0, which would pass any pipe.
@@ -961,7 +983,8 @@ def api_propagating_buckle_check(
     p_p = api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
     p_p_allowable = FP_ARRESTOR * p_p
     utilization = p_water / p_p_allowable if p_p_allowable > 0.0 else float("inf")
-    check_passes = within_limit(utilization, 1.0)
+    # Strictly below: Eq. (18) includes equality in the arrestor condition.
+    check_passes = not within_limit(1.0, utilization)
 
     return {
         "pass": check_passes,
@@ -1022,7 +1045,7 @@ def __getattr__(name: str):
 
 __all__ = [
     # Constants
-    "GAMMA_SC", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
+    "GAMMA_SC", "GAMMA_SC_BUCKLING", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
     "DF_COLLAPSE", "FP_ARRESTOR", "DF_BURST",
     # Data classes
     "PipeGeometry", "PipeMaterial",

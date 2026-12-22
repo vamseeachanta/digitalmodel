@@ -109,6 +109,23 @@ class TestApiRp1111Burst:
         r2015 = s2015.run_checks(_geo(), _mat(), _loads(external_pressure=3e6), DesignFactors())
         assert r1999["propagation"][0] == pytest.approx(r2015["propagation"][0], rel=1e-12)
 
+    @pytest.mark.parametrize("edition", [1999, 2015])
+    def test_propagation_hand_value(self, edition):
+        """Absolute pin, independent of EDITION_FACTORS (#5713).
+
+        12.75 in x 0.5 in (0.32385 m x 0.0127 m), SMYS 448.16 MPa:
+        p_p = 24 x 448.16 x (0.5/12.75)^2.4 = 4.528432516 MPa; p_e = 3 MPa;
+        utilisation = 3 / (0.80 x 4.528432516) = 0.828101. With the former
+        1999 f_p of 0.72 it was 0.920112.
+        """
+        from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import ApiRp1111Strategy
+        s = ApiRp1111Strategy(edition=edition)
+        geo = PipeGeometry(outer_diameter=0.32385, wall_thickness=0.0127)
+        mat = PipeMaterial(grade="X65", smys=448.16e6, smts=531.0e6)
+        util, details = s.run_checks(geo, mat, _loads(external_pressure=3e6), DesignFactors())["propagation"]
+        assert details["p_pr"] == pytest.approx(4.528432516e6, rel=1e-9)
+        assert util == pytest.approx(0.828101, abs=1e-6)
+
 
 class TestApiRp1111Collapse:
     def _strategy(self):

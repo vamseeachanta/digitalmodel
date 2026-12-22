@@ -18,6 +18,7 @@ from digitalmodel.code_checks.dnv_os_f101 import propagation_pressure
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     ALPHA_U,
     GAMMA_SC,
+    GAMMA_SC_BUCKLING,
     GAMMA_M,
     GAMMA_INC,
     MATERIAL_LIBRARY,
@@ -238,6 +239,11 @@ def dnv_propagating_buckle_check(
     incidental-pressure factor; before #5704 this check also divided by
     GAMMA_INC (1.1).
 
+    gamma_sc is the buckling row ("Other") of the 2000/2005 Table 5-5,
+    ``GAMMA_SC_BUCKLING``: 1.04, 1.14 and 1.26 for low, normal and high. Before
+    #5713 the pressure containment row (1.046, 1.138, 1.308) was used.
+    Internal pressure is taken as zero (empty pipe).
+
     Args:
         depth:         Water depth [m].
         D:             Outside diameter [m].
@@ -251,7 +257,7 @@ def dnv_propagating_buckle_check(
         ``p_pr_allowable``, ``arrestors_required``.
     """
     _validate_safety_class(safety_class)
-    gsc = GAMMA_SC[safety_class]
+    gsc = GAMMA_SC_BUCKLING[safety_class]
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_pr = dnv_propagating_buckle_pressure(D=D, t=t, mat=mat)
