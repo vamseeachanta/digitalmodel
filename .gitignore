@@ -478,6 +478,14 @@ docs/reports/*
 !/docs/reports/modules/planing_hull/index.html
 !/docs/reports/modules/planing_hull/source_register.json
 
+# Offshore resilience module report deliverables (#3308).
+!/docs/reports/modules/offshore_resilience/
+/docs/reports/modules/offshore_resilience/*
+!/docs/reports/modules/offshore_resilience/README.md
+!/docs/reports/modules/offshore_resilience/index.html
+!/docs/reports/modules/offshore_resilience/changes.json
+!/docs/reports/modules/offshore_resilience/manifest.json
+
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -818,6 +826,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/build_offshore_resilience_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
