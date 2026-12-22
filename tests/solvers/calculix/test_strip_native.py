@@ -140,6 +140,11 @@ def test_native_strip(tmp_path, bays, clamped):
     w = (0.15625 if clamped else 0.78125) / bays**4
     mid = (1000 / 24 if clamped else 125) / bays**2
     for bay, stress in zip(ids, stresses, strict=True):
+        print(
+            f"native strip bays={bays} clamped={clamped}: hand w {w}, native "
+            f"{u[bay[nx // 2, LAYERS // 2][0] + 1]['dz']:.6f}; hand M {mid:.4f}, native "
+            f"{section_moment(stress[nx // 2]):.4f}"
+        )
         for node in bay[nx // 2, LAYERS // 2]:
             assert u[node + 1]["dz"] == pytest.approx(w, rel=0.02)
         for cell in (stress[nx // 2 - 1], stress[nx // 2]):

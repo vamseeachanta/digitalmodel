@@ -107,6 +107,18 @@ ordered panel corners at AQWA coordinate precision. To check later edits,
 call `input_consistency.compare_models(dat_path, yml_path)` from the diffraction
 package. The CLI exits with status 1 on a mismatch.
 
+The report's `buoyancy` block compares `mass_kg` with the displaced water mass
+rho*V of the wetted mesh, where V = integral(z n_z dA) over the full body
+(declared GDF symmetry sectors are expanded first). The criterion is
+`equilibrium_checks.check_mass_displacement`: abs(m - rho*V) <= tolerance *
+rho*V. `buoyancy_relative_tolerance` defaults to 0.01, a stated screening value
+and not a class-rule criterion; set it from the mass budget and mesh
+resolution. Status `WARN` (outside the tolerance) or `NOT_EVALUATED` (the mesh
+is not a closed, outward wetted surface) raises `BuoyancyMismatchWarning`. Both
+models are still written, because a moored or deliberately trimmed benchmark
+need not float freely at its mesh draft. For the example above, V = 1 m3 and
+rho*V = 1025 kg, so the status is `PASS`.
+
 Lid panels must face upwards on the exterior free surface. The shared numeric
 factor sets AQWA DAMP and OrcaWave epsilon. AQWA alone uses the gap length,
 so matching inputs do not establish equal physical damping. See the

@@ -253,6 +253,7 @@ def test_legacy_index_is_discoverable_but_not_promoted(registry, inputs):
     assert _attempt_rao_lookup(inputs["hull_id"], inputs["draft_m"], directory) == (
         True,
         reopened.load_rao_data(fresh),
+        None,
     )
 
 
@@ -262,10 +263,11 @@ def test_caller_uses_newest_retained_revision(registry, inputs):
         **(inputs | {"amplitudes": inputs["amplitudes"] * 2})
     )
     assert registry.get_raos(inputs["hull_id"]) == [second, first]
-    available, data = _attempt_rao_lookup(
+    available, data, error = _attempt_rao_lookup(
         inputs["hull_id"], inputs["draft_m"], registry.index_path.parent
     )
     assert available
+    assert error is None
     np.testing.assert_array_equal(data["amplitudes"], inputs["amplitudes"] * 2)
 
 

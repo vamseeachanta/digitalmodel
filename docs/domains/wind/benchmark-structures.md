@@ -163,8 +163,10 @@ Table 6: the same bay with one shielding rule forced on all bases. "Windward pla
 
 Input: waterline length 230 m, hull wind area 2300 m2, superstructure 600 m2 up to 30 m. Wind on the beam,
 60 kn as a 30 s mean at 10 m. This is the OCIMF MEG4 criterion (section 3.2.2). MEG4 is not public, so the value is an
-input here. UFC 4-159-03 (3-6) sets the same 30 s period at 10 m. The force coefficient is UFC
-4-159-03 Equation 4-2 for a typical ship in every row, so only the averaging period changes.
+input here. UFC 4-159-03 (Digital UFC, version 12/04/2026, 3-7.1) sets the same 30 s period at 10 m. The force
+coefficient is Equation 4-2 of the superseded 12 March 2020 UFC 4-159-03 (p. 55) for a typical ship in every row, so
+only the averaging period changes. The current UFC moved its chapter 4 force methods to UFS 4-159-03, which is not
+public, so the coefficient, the air density (Table 4-1) and C (Table 4-2) are not established in the current edition.
 
 <!-- generated:ship -->
 | Basis | Averaging period | Force (kN) | Force / lowest | Averaging and gust |
@@ -263,7 +265,7 @@ or table, and page. Each was read from the page image of a public copy. The regi
 | EN 1991-1-4 Figure D.5, steel chimney with liner, 67 m by 10 m | 1.00 | 1.00 |
 | EN 1991-1-4 Figure D.5, 89 m by 10 m | 1.10 | 1.10 |
 | EN 1991-1-4 Figure D.4, concrete chimney, 59.5 m by 10 m | 0.95 | 0.95 |
-| UFC 4-159-03 section 4-4.1, destroyer example, Cyw / C | 0.940 | 0.940 |
+| UFC 4-159-03 (12 March 2020) section 4-4.1, destroyer example, Cyw / C | 0.940 | 0.940 |
 
 Table 10: printed examples reproduced by the module (`tests/wind/test_wind_benchmarks.py`). The EN values are read from contour charts.
 

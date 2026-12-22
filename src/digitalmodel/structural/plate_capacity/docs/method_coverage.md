@@ -156,10 +156,11 @@ does not establish an alternative governing method.
 
 Strict expected-failure tests expose existing behavior without changing it:
 
-- The transverse method multiplies its internal column reduction into the whole
-  resistance after the supplied coefficient has entered the interpolation. The
-  source expression has no extra multiplier. The internal reduction also lacks
-  the source upper-slenderness branch.
+- Resolved: the transverse method used to multiply its internal column
+  reduction into the whole resistance and lacked the upper-slenderness branch.
+  It now applies DNV-RP-C201 Eq. (6.6) once, with kappa from Eq. (6.7), all three
+  branches (`dnv_c201_kappa`); the six strict expected-failure cases that
+  recorded this now pass as ordinary tests.
 - The older combined routine substitutes longitudinal stress into the transverse
   term. Unequal normal stresses expose the discrepancy.
 - The older combined routine fixes its shear reduction at unity. The source uses

@@ -103,9 +103,19 @@ DISCOVERY_FALSE_POSITIVES = {
         "tests/reporting/test_vertical_riser_module_report.py verifies "
         "byte reproduction, digest bindings and hand arithmetic"
     ),
+    "scripts/reports/build_subsea_trees_connectors_module_report.py": (
+        "renders docs/reports/modules/subsea_trees_connectors. "
+        "tests/reporting/test_subsea_trees_connectors_module_report.py checks "
+        "rebuilds, source digests and independent calculations"
+    ),
     "scripts/reports/build_hipps_module_report.py": (
         "renders the HIPPS analysis under docs/reports/modules/hipps, "
         "not docs/api; tests/reporting/test_hipps_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
+    "scripts/reports/build_jacket_topside_module_report.py": (
+        "renders the jacket_topside analysis under docs/reports/modules/jacket_topside, "
+        "not docs/api; tests/reporting/test_jacket_topside_module_report.py verifies "
         "byte reproduction, digest bindings and hand calculations"
     ),
     "scripts/reports/build_river_currents_module_report.py": (

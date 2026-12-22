@@ -295,13 +295,20 @@ def _checkpoint(item: dict[str, Any], layout: WorkLayout | None) -> dict[str, An
 
 def _save(item: dict[str, Any], result: dict[str, Any],
           layout: WorkLayout | None) -> dict[str, Any]:
-    if layout is None:
-        write_checkpoint(item["work_dir"], result)
-        return result
-    safe = redact_rows([result], layout.operator_root)[0]
-    write_checkpoint(item["work_dir"], safe, identity_sha256=layout.identity_sha256,
-                     owner_token=layout.owner_token, case=item["name"],
-                     run_identity=layout.run_identity)
+    safe = result if layout is None else redact_rows([result], layout.operator_root)[0]
+    try:
+        if layout is None:
+            write_checkpoint(item["work_dir"], safe)
+        else:
+            write_checkpoint(item["work_dir"], safe, identity_sha256=layout.identity_sha256,
+                             owner_token=layout.owner_token, case=item["name"],
+                             run_identity=layout.run_identity)
+    except Exception as exc:
+        # A recording failure must not erase the attempt or expose storage paths.
+        reason = f"execution {safe['status']}, checkpoint failed ({type(exc).__name__})"
+        if safe["error"]:
+            reason = f"{safe['error']} ({reason})"
+        return {**safe, "status": "failed", "error": reason}
     return safe
 
 

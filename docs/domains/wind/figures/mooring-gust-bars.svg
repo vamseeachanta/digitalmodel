@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="440" role="img">
+<title>Force on a short mean over the force on the hourly mean, at 10 m</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Force on a short mean over the force on the hourly mean, at 10 m</text>
+<rect x="260" y="56" width="14" height="14" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"/>
+<text x="280.0" y="68.0" class="b">1 min mean</text>
+<line x1="260.0" x2="260.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="260.0" y="390.0" class="s" text-anchor="middle">0</text>
+<line x1="350.0" x2="350.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="350.0" y="390.0" class="s" text-anchor="middle">1</text>
+<line x1="440.0" x2="440.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="440.0" y="390.0" class="s" text-anchor="middle">2</text>
+<line x1="530.0" x2="530.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="530.0" y="390.0" class="s" text-anchor="middle">3</text>
+<line x1="350.0" x2="350.0" y1="86.0" y2="374.0" stroke="#1b1b1b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="260.0" y="92.0" width="118.1" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 20 kn, 1 min: force ratio 1.31 (speed 1.145)</title></rect>
+<text x="384.1" y="106.0" class="b">1.31</text>
+<rect x="260.0" y="124.0" width="127.4" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 40 kn, 1 min: force ratio 1.42 (speed 1.190)</title></rect>
+<text x="393.4" y="138.0" class="b">1.42</text>
+<rect x="260.0" y="156.0" width="137.1" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 60 kn, 1 min: force ratio 1.52 (speed 1.234)</title></rect>
+<text x="403.1" y="170.0" class="b">1.52</text>
+<rect x="260.0" y="188.0" width="147.2" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 80 kn, 1 min: force ratio 1.64 (speed 1.279)</title></rect>
+<text x="413.2" y="202.0" class="b">1.64</text>
+<rect x="260.0" y="220.0" width="157.7" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 100 kn, 1 min: force ratio 1.75 (speed 1.324)</title></rect>
+<text x="423.7" y="234.0" class="b">1.75</text>
+<rect x="260.0" y="252.0" width="139.7" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), non hurricane, 1 min: force ratio 1.55 (speed 1.246)</title></rect>
+<text x="405.7" y="266.0" class="b">1.55</text>
+<rect x="260.0" y="284.0" width="156.8" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane, 1 min: force ratio 1.74 (speed 1.320)</title></rect>
+<text x="422.8" y="298.0" class="b">1.74</text>
+<rect x="260.0" y="316.0" width="140.2" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>ASCE 7-02 curve, 1 min: force ratio 1.56 (speed 1.248)</title></rect>
+<text x="406.2" y="330.0" class="b">1.56</text>
+<rect x="260.0" y="348.0" width="128.9" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Older API gust factor, 1 min: force ratio 1.43 (speed 1.197)</title></rect>
+<text x="394.9" y="362.0" class="b">1.43</text>
+<rect x="560" y="56" width="14" height="14" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"/>
+<text x="580.0" y="68.0" class="b">30 s mean</text>
+<line x1="560.0" x2="560.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="560.0" y="390.0" class="s" text-anchor="middle">0</text>
+<line x1="650.0" x2="650.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="650.0" y="390.0" class="s" text-anchor="middle">1</text>
+<line x1="740.0" x2="740.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="740.0" y="390.0" class="s" text-anchor="middle">2</text>
+<line x1="830.0" x2="830.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="830.0" y="390.0" class="s" text-anchor="middle">3</text>
+<line x1="650.0" x2="650.0" y1="86.0" y2="374.0" stroke="#1b1b1b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="560.0" y="92.0" width="123.2" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 20 kn, 30 s: force ratio 1.37 (speed 1.170)</title></rect>
+<text x="689.2" y="106.0" class="b">1.37</text>
+<rect x="560.0" y="124.0" width="134.4" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 40 kn, 30 s: force ratio 1.49 (speed 1.222)</title></rect>
+<text x="700.4" y="138.0" class="b">1.49</text>
+<rect x="560.0" y="156.0" width="146.1" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 60 kn, 30 s: force ratio 1.62 (speed 1.274)</title></rect>
+<text x="712.1" y="170.0" class="b">1.62</text>
+<rect x="560.0" y="188.0" width="158.3" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 80 kn, 30 s: force ratio 1.76 (speed 1.326)</title></rect>
+<text x="724.3" y="202.0" class="b">1.76</text>
+<rect x="560.0" y="220.0" width="171.0" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 100 kn, 30 s: force ratio 1.90 (speed 1.378)</title></rect>
+<text x="737.0" y="234.0" class="b">1.90</text>
+<rect x="560.0" y="252.0" width="158.7" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), non hurricane, 30 s: force ratio 1.76 (speed 1.328)</title></rect>
+<text x="724.7" y="266.0" class="b">1.76</text>
+<rect x="560.0" y="284.0" width="180.6" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane, 30 s: force ratio 2.01 (speed 1.416)</title></rect>
+<text x="746.6" y="298.0" class="b">2.01</text>
+<rect x="560.0" y="316.0" width="158.7" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>ASCE 7-02 curve, 30 s: force ratio 1.76 (speed 1.328)</title></rect>
+<text x="724.7" y="330.0" class="b">1.76</text>
+<rect x="560.0" y="348.0" width="144.0" height="18.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>Older API gust factor, 30 s: force ratio 1.60 (speed 1.265)</title></rect>
+<text x="710.0" y="362.0" class="b">1.60</text>
+<rect x="860" y="56" width="14" height="14" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"/>
+<text x="880.0" y="68.0" class="b">3 s mean</text>
+<line x1="860.0" x2="860.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="860.0" y="390.0" class="s" text-anchor="middle">0</text>
+<line x1="950.0" x2="950.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="950.0" y="390.0" class="s" text-anchor="middle">1</text>
+<line x1="1040.0" x2="1040.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="1040.0" y="390.0" class="s" text-anchor="middle">2</text>
+<line x1="1130.0" x2="1130.0" y1="86.0" y2="374.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="1130.0" y="390.0" class="s" text-anchor="middle">3</text>
+<line x1="950.0" x2="950.0" y1="86.0" y2="374.0" stroke="#1b1b1b" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="860.0" y="92.0" width="141.0" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 20 kn, 3 s: force ratio 1.57 (speed 1.252)</title></rect>
+<text x="1007.0" y="106.0" class="b">1.57</text>
+<rect x="860.0" y="124.0" width="158.9" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 40 kn, 3 s: force ratio 1.77 (speed 1.329)</title></rect>
+<text x="1024.9" y="138.0" class="b">1.77</text>
+<rect x="860.0" y="156.0" width="177.9" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 60 kn, 3 s: force ratio 1.98 (speed 1.406)</title></rect>
+<text x="1043.9" y="170.0" class="b">1.98</text>
+<rect x="860.0" y="188.0" width="198.0" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 80 kn, 3 s: force ratio 2.20 (speed 1.483)</title></rect>
+<text x="1064.0" y="202.0" class="b">2.20</text>
+<rect x="860.0" y="220.0" width="219.1" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Offshore formula, 100 kn, 3 s: force ratio 2.43 (speed 1.560)</title></rect>
+<text x="1085.1" y="234.0" class="b">2.43</text>
+<rect x="860.0" y="252.0" width="208.1" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), non hurricane, 3 s: force ratio 2.31 (speed 1.521)</title></rect>
+<text x="1074.1" y="266.0" class="b">2.31</text>
+<rect x="860.0" y="284.0" width="249.3" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane, 3 s: force ratio 2.77 (speed 1.664)</title></rect>
+<text x="1115.3" y="298.0" class="b">2.77</text>
+<rect x="860.0" y="316.0" width="208.2" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>ASCE 7-02 curve, 3 s: force ratio 2.31 (speed 1.521)</title></rect>
+<text x="1074.2" y="330.0" class="b">2.31</text>
+<rect x="860.0" y="348.0" width="200.0" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Older API gust factor, 3 s: force ratio 2.22 (speed 1.491)</title></rect>
+<text x="1066.0" y="362.0" class="b">2.22</text>
+<text x="248.0" y="106.0" text-anchor="end">Offshore formula, 20 kn</text>
+<text x="248.0" y="138.0" text-anchor="end">Offshore formula, 40 kn</text>
+<text x="248.0" y="170.0" text-anchor="end">Offshore formula, 60 kn</text>
+<text x="248.0" y="202.0" text-anchor="end">Offshore formula, 80 kn</text>
+<text x="248.0" y="234.0" text-anchor="end">Offshore formula, 100 kn</text>
+<text x="248.0" y="266.0" text-anchor="end">UFC (2016), non hurricane</text>
+<text x="248.0" y="298.0" text-anchor="end">UFC (2016), hurricane</text>
+<text x="248.0" y="330.0" text-anchor="end">ASCE 7-02 curve</text>
+<text x="248.0" y="362.0" text-anchor="end">Older API gust factor</text>
+<text x="260.0" y="414.0" class="s">Dashed line at 1: the hourly force. Bar: force on the largest short mean in the hour, divided by the hourly force (speed ratio squared).</text>
+<text x="260.0" y="430.0" class="s">Offshore formula rows grow with the hourly mean; tabulated curves do not.</text>
+</svg>

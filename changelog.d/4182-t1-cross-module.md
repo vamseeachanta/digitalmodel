@@ -1,0 +1,1 @@
+- Tests pin that the structural and subsea DNV burst routes share t1 = t (1 - f) - c (20 mm, 12.5 %, 3 mm: 14.500 mm, p_b 46.755 MPa) and that survival burst (0.8933) governs the F201 riser example over combined (0.8746); `dnv_burst_resistance` cites DNV-OS-F101 (2013) Table 5-6 p.71 and Eq. 13.1 p.209 (#4182).

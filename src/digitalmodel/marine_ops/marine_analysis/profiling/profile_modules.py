@@ -17,7 +17,6 @@ Generates:
 - HTML dashboard
 """
 
-import sys
 import time
 import cProfile
 import pstats
@@ -49,8 +48,6 @@ except ImportError:
         mem_after = process.memory_info().rss / 1024 / 1024  # MB
         return max(mem_after, mem_before)
 
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
