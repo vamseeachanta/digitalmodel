@@ -110,8 +110,26 @@ def _clean(outcome: dict, variant) -> dict:
     return kept
 
 
+def _fresh_dir(root: Path, name: str) -> Path:
+    """Create and return a work folder no earlier run owns (#2124).
+
+    A shared work root can already hold a folder of the same name, for example
+    the retained evidence of an earlier failed run. Reusing it would let this
+    run's clean-up delete that evidence, so a collision takes the next free
+    suffix (``name.2``, ``name.3`` ...) instead.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    candidate, n = root / name, 1
+    while True:
+        try:
+            candidate.mkdir()
+            return candidate
+        except FileExistsError:
+            n += 1
+            candidate = root / f"{name}.{n}"
+
+
 def _run_once(case: Case, work_dir: Path, variant: int) -> dict:
-    work_dir.mkdir(parents=True, exist_ok=True)
     try:
         return _clean(case.run(work_dir, variant), variant)
     except Exception as exc:
@@ -227,7 +245,7 @@ def _run_variant(case, variant, root, repeats, warmup, load_sampler, allow_busy,
             break
         if reason:
             entry["busy_allowed"] = True
-        work = root / f"{case.name}-{variant}-{i}"
+        work = _fresh_dir(root, f"{case.name}-{variant}-{i}")
         outcome = _run_once(case, work, variant)
         if not outcome.get("ok"):
             # #2124: a failed repeat keeps its inputs and partial outputs as
