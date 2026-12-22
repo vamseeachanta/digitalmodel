@@ -133,3 +133,15 @@ def test_config_requires_datetime_index():
     # Without a config an ordered integer index is accepted.
     r = check_tail_magnitude(s, min_ratio=0.5, baseline_periods=1, on_suspect="ignore")
     assert r.suspect == [2021] and r.reliable_through == 2020
+
+
+def test_sustained_low_plateau_is_found_past_contaminated_baseline():
+    # PR #5757 review: the newest baseline [100, 10, 10] has median 10, so the
+    # newest start fails. Start 4 (baseline [100, 100, 10], median 100) holds
+    # for [10, 10] < 50; start 3 (baseline [100, 100, 100]) holds for
+    # [10, 10, 10] < 50. The run is the last three periods.
+    s = _monthly([100.0, 100.0, 100.0, 10.0, 10.0, 10.0])
+    r = check_tail_magnitude(s, min_ratio=0.5, baseline_periods=3, on_suspect="ignore")
+    assert len(r.suspect) == 3
+    assert r.baseline_median == 100.0
+    assert r.reliable_through == s.index[2]

@@ -432,9 +432,11 @@ def check_tail_magnitude(
 
     The fixed ``lag_days`` of a :class:`SourceConfig` is an assumption about the
     source. This check reads the counts themselves: starting from the newest
-    period it extends a trailing run backwards while every count in the run is
-    below ``min_ratio`` times the median of the ``baseline_periods`` counts that
-    precede the run. The longest such run is reported as suspect.
+    period it looks for the newest trailing run whose every count is below
+    ``min_ratio`` times the median of the ``baseline_periods`` counts that
+    precede the run. Starts whose baseline lies inside a low plateau are
+    skipped, so a sustained collapse is still found. The run is then extended
+    backwards while the condition keeps holding and is reported as suspect.
 
     ``min_ratio`` and ``baseline_periods`` are screening parameters chosen by the
     caller; no default is supplied because no published basis for one exists.
@@ -494,22 +496,32 @@ def check_tail_magnitude(
     def _baseline(start: int) -> float:
         return float(values.iloc[start - baseline_periods : start].median())
 
+    def _holds(start: int) -> Optional[bool]:
+        base = _baseline(start)
+        if base <= 0.0:
+            return None  # cannot assess against an empty baseline
+        return bool((values.iloc[start:] < min_ratio * base).all())
+
+    # Find the newest start whose tail collapses against its own baseline,
+    # skipping starts whose baseline is itself inside a low plateau, then
+    # extend the run backwards while the condition keeps holding.
     run_start = None
+    assessable = False
     s = n - 1
     while s >= baseline_periods:
-        base = _baseline(s)
-        if base <= 0.0:
-            if run_start is None:
-                raise ValueError(
-                    "baseline median is zero; the tail cannot be assessed"
-                )
+        held = _holds(s)
+        assessable = assessable or held is not None
+        if held:
+            run_start = s
             break
-        tail = values.iloc[s:]
-        if (tail < min_ratio * base).all():
+        s -= 1
+    if run_start is None and not assessable:
+        raise ValueError("baseline median is zero; the tail cannot be assessed")
+    if run_start is not None:
+        s = run_start - 1
+        while s >= baseline_periods and _holds(s):
             run_start = s
             s -= 1
-        else:
-            break
 
     if run_start is None:
         base = _baseline(n - 1)
