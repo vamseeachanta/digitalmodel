@@ -715,6 +715,23 @@ class TestConstants:
         # compared with the clause's K_S <= 1.8 cutoff.
         assert LOCK_IN_RANGES['in_line'] == (1.0, 4.5)
 
+    def test_in_line_band_is_a_velocity_only_screen(self, seawater):
+        """The subsea in-line check takes no K_S, so the 1.8 cutoff cannot apply (#5718).
+
+        ``check_lock_in`` compares V_R with the band alone. At V_R = 2 it flags
+        in-line lock-in whatever the damping; the C205 Sec. 9.6.3.2 cutoff belongs to
+        the orcaflex and workflow screens, which compute K_S = pi^2 m* zeta.
+        """
+        import inspect
+
+        screening = VIVScreening(fluid=seawater)
+        params = set(inspect.signature(screening.check_lock_in).parameters)
+        assert params == {"reduced_velocity", "vr_min", "vr_max"}
+        lo, hi = LOCK_IN_RANGES['in_line']
+        assert screening.check_lock_in(2.0, lo, hi)[0] is True
+        assert screening.check_lock_in(4.5, lo, hi)[0] is True
+        assert screening.check_lock_in(math.nextafter(4.5, 5.0), lo, hi)[0] is False
+
     def test_one_shared_band_definition(self):
         """Every VIV screening module reads the same band objects (#5287)."""
         import importlib
