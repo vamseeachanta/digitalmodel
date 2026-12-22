@@ -64,3 +64,21 @@ def test_postprocess_split_keeps_dotted_directory(tmp_path):
     assert without_ext == [str(folder / "case")]
     assert with_ext == [str(folder / "case.sim")]
     assert analysis_type == ["simulation"]
+
+
+def test_postprocess_extensionless_input_returns_the_sim_found(tmp_path):
+    # Review round 2, point 5: only set.sim/case.sim exists; the extensionless
+    # branch returned set.sim/case.yml, a file that was never there.
+    folder = tmp_path / "set.sim"
+    folder.mkdir()
+    (folder / "case.sim").write_bytes(b"")
+    host = SimpleNamespace(
+        simulation_filenames=[str(folder / "case")],
+        cfg={"orcaflex": {"analysis": {"simulation": True, "static": False}}},
+    )
+    analysis_type, with_ext, without_ext = [], [], []
+    OrcaflexUtilities.get_files_for_postprocess(host, analysis_type, 0, with_ext, without_ext)
+    assert without_ext == [str(folder / "case")]
+    assert with_ext == [str(folder / "case.sim")]
+    assert (folder / "case.sim").is_file()
+    assert analysis_type == ["simulation"]

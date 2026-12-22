@@ -758,10 +758,10 @@ class OrcaflexUtilities:
             if self.cfg["orcaflex"]["analysis"]["static"]:
                 analysis_type.append("statics")
         elif os.path.isfile(filename_without_extension + ".sim"):
+            # Postprocessing reads the simulation file that was found, not a
+            # model data (.yml) file that may not exist (#2315).
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(
-                input_files_without_extension[fileIndex] + ".yml"
-            )
+            input_files_with_extension.append(filename_without_extension + ".sim")
             if self.cfg["orcaflex"]["analysis"]["simulation"]:
                 analysis_type.append("simulation")
             if self.cfg["orcaflex"]["analysis"]["static"]:
