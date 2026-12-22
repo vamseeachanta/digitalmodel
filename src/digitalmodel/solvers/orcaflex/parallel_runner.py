@@ -13,7 +13,9 @@ worker:
    simulation that reached its stop time) - plan Section 8 "reopen-and-verify";
 4. extracts the required channels from the *reopened* result (``adapter.extract``) to a compact
    JSON results file with its SHA-256;
-5. records timings per step, CPU time, the OrcaFlex DLL version and the digests.
+5. records timings per step, CPU time, the OrcaFlex DLL version and the digests, the load route
+   with every warning message raised while loading, and for dynamics the wall time per simulated
+   second (``dynamics_evidence``).
 
 The ``.sim`` file is kept locally (referenced by its digest) or deleted after verification.
 
@@ -38,6 +40,7 @@ import os
 import re
 import shutil
 import time
+import warnings
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
@@ -245,6 +248,35 @@ def _verify(ofx, model, analysis: str) -> None:
         raise RuntimeError(f"simulation ended at {ts.CurrentTime} s before its stop time {ts.StopTime} s")
 
 
+LOAD_ROUTE = "OrcFxAPI.Model(<master path>)"  # the only load route run_one uses
+
+
+def dynamics_rate(model, wall_s: float) -> dict:
+    """Wall-clock seconds per simulated second for a completed simulation (#2520).
+
+    Simulated duration = ``StopTime - StartTime`` of ``model.simulationTimeStatus``
+    (OrcaFlex time starts at the negative build-up start, so the build-up
+    stage is included). Example: 120 s wall for -10 s to 590 s is
+    120 / 600 = 0.2 s/s. A missing, non-finite or non-positive duration gives
+    ``None`` with the reason; no duration is assumed.
+    """
+    ts = getattr(model, "simulationTimeStatus", None)
+    start, stop = getattr(ts, "StartTime", None), getattr(ts, "StopTime", None)
+    rec = {"wall_s": round(wall_s, 3), "simulated_start_s": start, "simulated_stop_s": stop,
+           "simulated_duration_s": None, "wall_s_per_simulated_s": None, "reason": None}
+    try:
+        duration = float(stop) - float(start)
+    except (TypeError, ValueError):
+        rec["reason"] = "simulation start or stop time not reported"
+        return rec
+    if not math.isfinite(duration) or duration <= 0:
+        rec["reason"] = f"simulated duration {duration!r} s is not positive and finite"
+        return rec
+    rec["simulated_duration_s"] = duration
+    rec["wall_s_per_simulated_s"] = wall_s / duration
+    return rec
+
+
 def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: str = "11.6",
             expected_dll: str = "11.6c", threads: int = 1, keep_sim: bool = False,
             admitted_input_sha256: str | None = None, qa_evidence_sha256: str | None = None) -> dict:
@@ -259,7 +291,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
     rec: dict[str, Any] = {"case_id": cid, "attempt": attempt, "analysis": case["analysis"],
                            "started_utc": _utc(), "worker_pid": os.getpid(), "threads": threads,
                            "input_sha256": None, "orcaflex_dll": None, "sim_sha256": None, "sim_bytes": None,
-                           "sim_kept": None, "results_path": None, "results_sha256": None, "message": ""}
+                           "sim_kept": None, "results_path": None, "results_sha256": None, "message": "",
+                           "load_evidence": None, "dynamics_evidence": None}
     rec["qa_evidence_sha256"] = qa_evidence_sha256
     timings: dict[str, float] = {}
     t_all, cpu0 = time.perf_counter(), time.process_time()
@@ -291,9 +324,13 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             rec.update(status="version_drift", retry=False, message=f"DLL {dll} != pinned {expected_dll}")
             return rec
         t = time.perf_counter()
-        model = ofx.Model(str(master))
-        model.threadCount = threads
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            model = ofx.Model(str(master))
         timings["load"] = time.perf_counter() - t
+        rec["load_evidence"] = {"route": LOAD_ROUTE, "pin": pin, "orcaflex_dll": dll,
+                                "messages": [f"{w.category.__name__}: {w.message}" for w in caught]}
+        model.threadCount = threads
         phase = "prepare"
         if hasattr(ad, "prepare"):
             ad.prepare(model, case)
@@ -310,6 +347,7 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             t = time.perf_counter()
             model.RunSimulation()
             timings["dynamics"] = time.perf_counter() - t
+            rec["dynamics_evidence"] = dynamics_rate(model, timings["dynamics"])
             if model.state == ofx.ModelState.SimulationStoppedUnstable:
                 raise RuntimeError("simulation stopped unstable")
 

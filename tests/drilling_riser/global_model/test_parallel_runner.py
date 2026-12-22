@@ -550,3 +550,104 @@ def test_shared_qa_controls_select_both_consumer_shards():
     domains = detector["parse_domains"](root / "tests/DOMAINS.md")
     selected = detector["touched_domains"](["tests/solvers/orcaflex/qa_fixtures.py"], domains)
     assert {domain.name for domain in selected} == {"orcaflex-solver", "subsea"}
+
+
+# --------------------------------------------------------------------------- run evidence (#2520)
+
+
+def test_dynamics_rate_is_wall_time_per_simulated_second():
+    """Hand value: build-up from -10 s to stop 590 s is 600 s; 120 s wall / 600 s = 0.2 s/s."""
+    model = SimpleNamespace(simulationTimeStatus=SimpleNamespace(StartTime=-10.0, StopTime=590.0))
+    rec = pr.dynamics_rate(model, 120.0)
+    assert rec["simulated_duration_s"] == 600.0
+    assert rec["wall_s_per_simulated_s"] == pytest.approx(0.2, rel=1e-12)
+    assert rec["reason"] is None
+
+
+@pytest.mark.parametrize(("start", "stop"), [(None, 10.0), (0.0, 0.0), (5.0, 1.0), (0.0, float("nan"))])
+def test_dynamics_rate_refuses_to_assume_a_duration(start, stop):
+    model = SimpleNamespace(simulationTimeStatus=SimpleNamespace(StartTime=start, StopTime=stop))
+    rec = pr.dynamics_rate(model, 12.0)
+    assert rec["wall_s_per_simulated_s"] is None and rec["simulated_duration_s"] is None
+    assert rec["reason"]
+
+
+def test_run_one_records_load_route_messages_and_dynamics_rate(monkeypatch, tmp_path):
+    import warnings as _warnings
+
+    class Model:
+        def __init__(self, path):
+            if str(path).endswith(".yml"):
+                _warnings.warn("synthetic load message", UserWarning)
+            self.state = "stopped"
+            self.threadCount = 1
+            self.simulationTimeStatus = SimpleNamespace(StartTime=-8.0, StopTime=92.0, CurrentTime=92.0)
+
+        def CalculateStatics(self):  # noqa: N802
+            pass
+
+        def RunSimulation(self):  # noqa: N802
+            pass
+
+        def SaveSimulation(self, path):  # noqa: N802
+            Path(path).write_bytes(b"sim")
+
+    ofx = SimpleNamespace(Model=Model, ModelState=SimpleNamespace(
+        SimulationStopped="stopped", SimulationStoppedUnstable="unstable"))
+
+    class Adapter:
+        def build(self, case, model_dir):
+            model_dir.mkdir(parents=True)
+            (model_dir / "master.yml").write_text("a: 1\n", encoding="utf-8")
+            return model_dir / "master.yml"
+
+        def extract(self, model, case):
+            return {"x": 1.0}
+
+    monkeypatch.setattr(pr, "_api", lambda pin, dll: (ofx, "11.6c"))
+    monkeypatch.setattr(pr, "_adapter", lambda path: Adapter())
+    case = {"case_id": "D9", "analysis": "dynamics"}
+    prepared = Adapter().build(case, tmp_path / "prepared")
+    rec = pr.run_one(case, adapter="x:y", out_dir=str(tmp_path),
+                     admitted_input_sha256=control_fingerprint(prepared, case),
+                     qa_evidence_sha256="synthetic-approved-record")
+    assert rec["status"] == "ok", rec["message"]
+    assert rec["load_evidence"] == {"route": pr.LOAD_ROUTE, "pin": "11.6", "orcaflex_dll": "11.6c",
+                                    "messages": ["UserWarning: synthetic load message"]}
+    dyn = rec["dynamics_evidence"]
+    assert dyn["simulated_duration_s"] == 100.0  # 92 - (-8)
+    assert dyn["wall_s_per_simulated_s"] == pytest.approx(dyn["wall_s"] / 100.0, abs=1e-5)
+
+
+def test_statics_run_records_no_dynamics_rate(monkeypatch, tmp_path):
+    class Model:
+        def __init__(self, path):
+            self.state = "static"
+            self.threadCount = 1
+
+        def CalculateStatics(self):  # noqa: N802
+            pass
+
+        def SaveSimulation(self, path):  # noqa: N802
+            Path(path).write_bytes(b"sim")
+
+    ofx = SimpleNamespace(Model=Model, ModelState=SimpleNamespace(InStaticState="static"))
+
+    class Adapter:
+        def build(self, case, model_dir):
+            model_dir.mkdir(parents=True)
+            (model_dir / "master.yml").write_text("a: 1\n", encoding="utf-8")
+            return model_dir / "master.yml"
+
+        def extract(self, model, case):
+            return {}
+
+    monkeypatch.setattr(pr, "_api", lambda pin, dll: (ofx, "11.6c"))
+    monkeypatch.setattr(pr, "_adapter", lambda path: Adapter())
+    case = {"case_id": "S9", "analysis": "statics"}
+    prepared = Adapter().build(case, tmp_path / "prepared")
+    rec = pr.run_one(case, adapter="x:y", out_dir=str(tmp_path),
+                     admitted_input_sha256=control_fingerprint(prepared, case),
+                     qa_evidence_sha256="synthetic-approved-record")
+    assert rec["status"] == "ok", rec["message"]
+    assert rec["load_evidence"]["messages"] == [] and rec["dynamics_evidence"] is None
