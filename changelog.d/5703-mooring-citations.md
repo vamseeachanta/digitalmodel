@@ -1,0 +1,1 @@
+- Mooring code checks cite the API RP 2SK (2005) and DNV-OS-E302 clauses that hold their values (#5703).
