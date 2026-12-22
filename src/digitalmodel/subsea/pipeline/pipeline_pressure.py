@@ -62,9 +62,7 @@ DF_COLLAPSE: float = 0.7
 _MANUFACTURING_FACTORS = {"seamless": 0.7, "erw": 0.7, "dsaw": 0.6}
 _BENDING_FACTORS = {"installation": 3.33, "in-place": 2.00}
 
-#: Divisor on p_p used by ``api_propagating_buckle_check``. API RP 1111 (2009)
-#: gives the factor 0.80 instead (``FP_ARRESTOR``); 1 / 1.3 = 0.77 is below it.
-DF_PROPAGATION: float = 1.3
+
 
 #: Propagating buckle design factor f_p, API RP 1111 (2009) 4.3.2.3.2, Eq. (18)
 FP_ARRESTOR: float = 0.80
@@ -930,11 +928,11 @@ def api_propagating_buckle_check(
 
     Criterion used here::
 
-        p_water <= p_p / DF_PROPAGATION
+        p_water <= f_p * p_p,  f_p = FP_ARRESTOR = 0.80
 
-    The divisor 1.3 is not the factor of API RP 1111 (2009) Equation (18),
-    which is 0.80 on p_p; it gives a limit 4 % lower. For the limit of the
-    equation use :func:`api_arrestor_limit`.
+    API RP 1111 (2009) 4.3.2.3.2, Eq. (18); the 3rd edition (1999) gives the
+    same factor in Eq. (9). Before #5704 this check divided p_p by 1.3, a
+    divisor with no source in either edition.
 
     If this check fails, buckle arrestors are required at intervals along
     the pipeline to limit propagation length.
@@ -952,7 +950,7 @@ def api_propagating_buckle_check(
         - ``utilization`` (float): p_water / p_p_allowable.
         - ``p_water`` (float): Hydrostatic pressure at depth [MPa].
         - ``p_p`` (float): Propagating buckle pressure [MPa].
-        - ``p_p_allowable`` (float): p_p / DF_PROPAGATION [MPa].
+        - ``p_p_allowable`` (float): FP_ARRESTOR * p_p [MPa].
         - ``arrestors_required`` (bool): True when check fails.
     """
     _require_api_inputs({}, {"D": D, "t": t, "SMYS": SMYS, "rho_sw": rho_sw})
@@ -961,7 +959,7 @@ def api_propagating_buckle_check(
         raise ValueError(f"depth must be finite and >= 0 m, got {depth}")
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_p = api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
-    p_p_allowable = p_p / DF_PROPAGATION
+    p_p_allowable = FP_ARRESTOR * p_p
     utilization = p_water / p_p_allowable if p_p_allowable > 0.0 else float("inf")
     check_passes = within_limit(utilization, 1.0)
 
@@ -1025,7 +1023,7 @@ def __getattr__(name: str):
 __all__ = [
     # Constants
     "GAMMA_SC", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
-    "DF_COLLAPSE", "DF_PROPAGATION", "FP_ARRESTOR", "DF_BURST",
+    "DF_COLLAPSE", "FP_ARRESTOR", "DF_BURST",
     # Data classes
     "PipeGeometry", "PipeMaterial",
     # Material library

@@ -27,7 +27,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     GAMMA_INC,
     ALPHA_U,
     DF_COLLAPSE,
-    DF_PROPAGATION,
+    FP_ARRESTOR,
     MATERIAL_LIBRARY,
     # Data classes
     PipeGeometry,
@@ -134,9 +134,11 @@ class TestModuleConstants:
         """API RP 1111 collapse design factor."""
         assert DF_COLLAPSE == pytest.approx(0.7, abs=1e-9)
 
-    def test_df_propagation(self):
-        """API RP 1111 propagating buckle safety factor."""
-        assert DF_PROPAGATION == pytest.approx(1.3, abs=1e-9)
+    def test_propagation_design_factor(self):
+        """API RP 1111 f_p: 0.80 (2009 Eq. (18); 1999 Eq. (9)). The unsourced 1.3 divisor is gone (#5704)."""
+        assert FP_ARRESTOR == pytest.approx(0.80, abs=1e-9)
+        import digitalmodel.subsea.pipeline.pipeline_pressure as pp
+        assert not hasattr(pp, "DF_PROPAGATION")
 
 
 # ---------------------------------------------------------------------------
@@ -793,7 +795,7 @@ class TestApiPropagatingBucklePressure:
 # ---------------------------------------------------------------------------
 
 class TestApiPropagatingBuckleCheck:
-    """p_water <= p_p / DF_PROPAGATION; if fails, arrestors required."""
+    """p_water <= f_p p_p with f_p = 0.80; if fails, arrestors required."""
 
     def test_arrestor_limit_hand_value(self):
         """API RP 1111 (2009) Eq. (18): 0.80 x 4.52843 = 3.62275 MPa, 360.28 m of water."""
@@ -824,13 +826,17 @@ class TestApiPropagatingBuckleCheck:
                     "arrestors_required"):
             assert key in result
 
-    def test_p_p_allowable_equals_pp_over_df(self, x65):
+    def test_p_p_allowable_equals_fp_times_pp(self, x65):
         result = api_propagating_buckle_check(
             depth=500.0, D=0.3239, t=0.01905, SMYS=x65.SMYS
         )
-        assert result["p_p_allowable"] == pytest.approx(
-            result["p_p"] / DF_PROPAGATION, rel=1e-6
-        )
+        assert result["p_p_allowable"] == pytest.approx(0.80 * result["p_p"], rel=1e-12)
+
+    def test_check_matches_arrestor_limit(self):
+        """Same hand case as test_arrestor_limit_hand_value: the check and Eq. (18) agree."""
+        limit = api_arrestor_limit(0.32385, 0.0127, 448.16)
+        result = api_propagating_buckle_check(depth=100.0, D=0.32385, t=0.0127, SMYS=448.16)
+        assert result["p_p_allowable"] == pytest.approx(limit["pressure"], rel=1e-12)
 
     def test_pass_flag_consistent_with_utilization(self, x65):
         result = api_propagating_buckle_check(
@@ -961,12 +967,12 @@ class TestDnvCollapseChecks:
             assert key in result
 
     def test_dnv_propagating_allowable_formula(self, x65):
-        """p_pr_allowable = p_pr / (gamma_inc * gamma_m * gamma_sc)."""
+        """p_pr_allowable = p_pr / (gamma_m * gamma_sc): DNV-OS-F101 (2000/2005) D510; no gamma_inc (#5704)."""
         result = dnv_propagating_buckle_check(
             depth=500.0, D=0.3239, t=0.01905, mat=x65, safety_class="normal"
         )
         gsc = GAMMA_SC["normal"]
-        expected_allowable = result["p_pr"] / (GAMMA_INC * GAMMA_M * gsc)
+        expected_allowable = result["p_pr"] / (GAMMA_M * gsc)
         assert result["p_pr_allowable"] == pytest.approx(expected_allowable, rel=1e-6)
 
     def test_dnv_collapse_invalid_safety_class_raises(self, x65):

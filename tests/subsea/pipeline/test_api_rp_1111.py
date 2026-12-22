@@ -212,14 +212,19 @@ def test_api_transition_water_depth():
 
 
 def test_api_propagating_buckle_check_pass():
-    """At 200 m depth: p_water < p_p_allow -> no arrestors needed."""
+    """At 200 m depth: p_water < p_p_allow -> no arrestors needed.
+
+    Limit 0.80 x p_p = 0.80 x 4.52843 = 3.62275 MPa (API RP 1111 (2009) Eq. (18));
+    p_water = 1025 x 9.81 x 200 = 2.01105 MPa; utilisation 0.5551. Before #5704 the
+    check divided p_p by 1.3 and gave 0.577.
+    """
     D = 12.75 * 0.0254
     t = 0.5 * 0.0254
     smys = 448.16
     res = api_propagating_buckle_check(depth=200.0, D=D, t=t, SMYS=smys)
     assert res["pass"] is True
     assert res["arrestors_required"] is False
-    assert res["utilization"] == pytest.approx(0.577, rel=2e-2)
+    assert res["utilization"] == pytest.approx(0.5551, abs=2e-4)
 
 
 def test_api_propagating_buckle_check_fail():

@@ -58,7 +58,7 @@ class TestApiRp1111Registration:
         strategy = ApiRp1111Strategy(edition=1999)
         assert strategy.edition_year == 1999
         factors = strategy.get_edition_factors()
-        assert factors["f_p"] == pytest.approx(0.72, abs=1e-4)
+        assert factors["f_p"] == pytest.approx(0.80, abs=1e-4)  # 4.3.2.3.2, Eq. (9), p. 10 (#5704)
 
     def test_invalid_edition_raises(self):
         from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import ApiRp1111Strategy
@@ -103,14 +103,11 @@ class TestApiRp1111Burst:
         from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import ApiRp1111Strategy
         s1999 = ApiRp1111Strategy(edition=1999)
         s2015 = ApiRp1111Strategy(edition=2015)
-        # 2015 has f_p=0.80 (more relaxed), 1999 has f_p=0.72 (more conservative)
-        f1999 = s1999.get_edition_factors()
-        f2015 = s2015.get_edition_factors()
-        assert f1999["f_p"] < f2015["f_p"]
-        # More conservative factors -> higher utilisation for same demand
+        # Both editions give f_p = 0.80 (1999: 4.3.2.3.2, Eq. (9); #5704)
+        assert s1999.get_edition_factors()["f_p"] == s2015.get_edition_factors()["f_p"] == 0.80
         r1999 = s1999.run_checks(_geo(), _mat(), _loads(external_pressure=3e6), DesignFactors())
         r2015 = s2015.run_checks(_geo(), _mat(), _loads(external_pressure=3e6), DesignFactors())
-        assert r1999["propagation"][0] > r2015["propagation"][0]
+        assert r1999["propagation"][0] == pytest.approx(r2015["propagation"][0], rel=1e-12)
 
 
 class TestApiRp1111Collapse:

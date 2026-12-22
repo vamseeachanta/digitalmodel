@@ -231,7 +231,12 @@ def dnv_propagating_buckle_check(
 
     Criterion::
 
-        p_water <= p_pr / (gamma_inc * gamma_m * gamma_sc)
+        p_water <= p_pr / (gamma_m * gamma_sc)
+
+    DNV-OS-F101 (January 2000, amended October 2005) Sec. 5 D510, p. 39, and the
+    2013 edition (Sec. 5 D501, Eqs. 5.15-5.16) state the criterion without the
+    incidental-pressure factor; before #5704 this check also divided by
+    GAMMA_INC (1.1).
 
     Args:
         depth:         Water depth [m].
@@ -250,7 +255,7 @@ def dnv_propagating_buckle_check(
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_pr = dnv_propagating_buckle_pressure(D=D, t=t, mat=mat)
-    p_pr_allowable = p_pr / (GAMMA_INC * GAMMA_M * gsc)
+    p_pr_allowable = p_pr / (GAMMA_M * gsc)
     utilization = p_water / p_pr_allowable if p_pr_allowable > 0.0 else float("inf")
     check_passes = within_limit(utilization, 1.0)
 
