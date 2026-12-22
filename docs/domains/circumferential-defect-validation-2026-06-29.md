@@ -155,9 +155,14 @@ Before the factored-depth guard, the PSF ratio
 `(1 - gamma_d (d/t)*) / (1 - gamma_d (d/t)* / Q)` failed in two ways. At
 `gamma_d (d/t)* = Q` the denominator is zero (ZeroDivisionError). Strictly
 above `Q` both terms are negative and the ratio is a positive, false
-capacity. Sesam geometry with `d = 0.80 t`, `L = 60 mm`, `sigma_L = -10 MPa`
-(factored depth 1.115625, above Q = 1.0353195) gave 4,380.47 psi and a pass
-at 4,000 psi; the unfactored intact capacity of that pipe is 3,457.17 psi.
+capacity. The old `DEEP` test fixture gave 4,380.47 psi and a pass at
+4,000 psi (factored depth 1.115625, above Q = 1.0353195); the unfactored
+intact capacity of that pipe is 3,457.17 psi. That fixture is the Sesam
+geometry (D 812.8 mm, t 19.1 mm) with `d = 0.80 t`, `L = 60 mm`,
+`sigma_L = -10 MPa` and further overrides: `c = 0.02 pi D`, f_u 495.26 MPa
+(the displayed value), StD 0.075 and epsilon_d 1.0. The three changes
+`d = 0.80 t`, `L = 60 mm` and `sigma_L = -10 MPa` alone, on the published
+Sesam inputs, gave 4,376.44 psi and the same pass.
 BSEE TAP 265AH Sec. 3.3 gives zero capacity for excessive factored depth.
 The guard is in `dnv_f101_psf`, so the pressure-only Part A result no longer
 gives that false pass either.
@@ -167,6 +172,14 @@ clip used to run first, so with `gamma_d = 1` and `(d/t)* >= 1` (for example
 d/t 0.80, StD 0.10, epsilon_d 2.0) the guard saw 0.999 and returned
 1,884.90 psi with no depth flag (#5749 review). That case now gives 0 and
 `DNV_F101_FACTORED_DEPTH_GE_1`; combined loading uses the same value.
+
+A decimal adjusted depth of 1 can round below 1 in binary: D 20, t 0.4,
+d 0.3 in, StD 0.125, epsilon_d 2.0, gamma_d 1 gives
+`(d/t)* = 0.9999999999999999`, and a strict `>= 1` test returned
+2,428.57 psi with no depth flag and a pass at 1,000 psi (#5749 round 3).
+Both functions now take the boundary decision from one helper,
+`factored_depth_at_limit`: a factored depth within 1e-9 of 1, or above it,
+is at the limit (allowable 0, depth flag, acceptance False).
 
 Compression limit `xi f_u A_r` for the Sesam inputs, with
 `A_r = 1 - (4.78 / 19.1) x 50.00 / (pi x 812.8) = 0.99509961` from the

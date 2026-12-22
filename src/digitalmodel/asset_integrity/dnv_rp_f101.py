@@ -127,6 +127,25 @@ _CHECKED_EDITIONS = frozenset({"2010"})
 DNV_F101_FACTORED_DEPTH_FLAG = "DNV_F101_FACTORED_DEPTH_GE_1"
 """Part A PSF: gamma_d*(d/t)* >= 1, no pressure capacity (allowable 0)."""
 
+FACTORED_DEPTH_LIMIT_TOL = 1e-9
+"""Absolute tolerance on gamma_d*(d/t)* at the limit of 1 (#5749 round 3).
+
+A decimal adjusted depth of exactly 1 can evaluate to 0.9999999999999999
+(e.g. 0.3/0.4 + 2*0.125).  A factored depth within this tolerance of 1 is
+treated as at the limit, so the boundary decision falls on the side of no
+capacity.
+"""
+
+
+def factored_depth_at_limit(factored_depth: float) -> bool:
+    """True when gamma_d*(d/t)* is at or above 1, within FACTORED_DEPTH_LIMIT_TOL.
+
+    The single boundary decision for DNV-RP-F101 Part A: ``dnv_f101_psf`` and
+    ``dnv_f101_combined_loading`` both use it.  At the limit the allowable
+    pressure is zero, the depth flag is set and acceptance is False.
+    """
+    return factored_depth >= 1.0 - FACTORED_DEPTH_LIMIT_TOL
+
 # ---------------------------------------------------------------------------
 # DNV-RP-F101 Part-A partial-safety-factor (LRFD) tables.
 #
@@ -574,7 +593,7 @@ def dnv_f101_psf(
     # negative and the ratio was a positive (false) capacity.  Excessive
     # factored depth leaves no capacity (BSEE TAP 265AH Sec. 3.3).
     factored_depth = gamma_d * dt_star
-    depth_limit = factored_depth >= 1.0
+    depth_limit = factored_depth_at_limit(factored_depth)
     if depth_limit:
         p_corr = 0.0
     else:
@@ -584,7 +603,8 @@ def dnv_f101_psf(
     applicability = merge(
         flagged(
             DNV_F101_FACTORED_DEPTH_FLAG,
-            f"gamma_d*(d/t)* = {factored_depth:.6g} >= 1: no Part A pressure "
+            f"gamma_d*(d/t)* = {factored_depth!r} >= 1 (within "
+            f"{FACTORED_DEPTH_LIMIT_TOL:g}): no Part A pressure "
             "capacity (allowable set to 0)",
         ) if depth_limit else None,
         _depth_applicability(dt),

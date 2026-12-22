@@ -64,6 +64,7 @@ from digitalmodel.asset_integrity.applicability import Applicability, flagged, m
 from digitalmodel.asset_integrity.dnv_rp_f101 import (  # noqa: F401 - re-exported
     dnv_f101_psf,
     dnv_f101_single_defect,
+    factored_depth_at_limit,
     length_correction_factor,
 )
 from digitalmodel.codes import API_579, DNV_RP_F101
@@ -551,7 +552,7 @@ def dnv_f101_combined_loading(
     )
     numerator = denominator = None
     governing = None
-    if factored_depth >= 1.0:
+    if factored_depth_at_limit(factored_depth):
         # dnv_f101_psf has already returned 0 and raised its flag; the H1
         # ratio below would divide through the same singularity.
         H1 = 0.0
@@ -561,7 +562,8 @@ def dnv_f101_combined_loading(
         H1 = 1.0
         h1_basis = "tensile or zero longitudinal stress: no Sec. 3.7.4 reduction"
     else:
-        # Q >= 1 > factored_depth, so this ratio's denominator is positive.
+        # Q >= 1 > factored_depth (below the limit tolerance), so this
+        # ratio's denominator is positive.
         ratio = (1.0 - factored_depth) / (1.0 - factored_depth / Q)
         numerator = 1.0 + sigma_L_psi / (xi * f_u * A_r)
         denominator = 1.0 - g_m / (2.0 * xi * A_r) * ratio

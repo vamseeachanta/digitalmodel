@@ -17,7 +17,12 @@ from digitalmodel.asset_integrity.circumferential_defect import (
     part5_folias_mt,
     part5_shell_parameter,
 )
-from digitalmodel.asset_integrity.dnv_rp_f101 import DNV_F101_FACTORED_DEPTH_FLAG, dnv_f101_psf
+from digitalmodel.asset_integrity.dnv_rp_f101 import (
+    DNV_F101_FACTORED_DEPTH_FLAG,
+    FACTORED_DEPTH_LIMIT_TOL,
+    dnv_f101_psf,
+    factored_depth_at_limit,
+)
 
 
 # ===========================================================================
@@ -488,6 +493,44 @@ def test_unit_depth_factor_just_below_full_depth_keeps_a_capacity():
     assert psf.allowable_pressure_psi == pytest.approx(expected, rel=1e-12)
     assert psf.allowable_pressure_psi > 0.0
     assert DNV_F101_FACTORED_DEPTH_FLAG not in psf.applicability.flags
+
+
+# #5749 round 3: a decimal adjusted depth of 1 rounds below 1 in binary.
+# 0.3/0.4 + 2 x 0.125 evaluates to 0.9999999999999999, so a strict ">= 1"
+# test returned 2,428.57 psi with no depth flag and a pass at 1,000 psi.
+# Both paths now share factored_depth_at_limit (tolerance 1e-9).
+ROUNDOFF_AT_ONE = dict(D=20.0, t=0.4, d=0.3, L=1e-9, smts_psi=70_000.0,
+                       maop_psi=1000.0, std_rel_depth=0.125, gamma_m=0.85,
+                       gamma_d=1.0, epsilon_d=2.0)
+
+
+def test_adjusted_depth_rounding_below_one_is_no_capacity():
+    psf = dnv_f101_psf(**ROUNDOFF_AT_ONE)
+    assert psf.details["factored_depth"] < 1.0  # the roundoff this guards
+    assert psf.details["factored_depth"] == pytest.approx(1.0, abs=1e-15)
+    assert psf.allowable_pressure_psi == 0.0
+    assert DNV_F101_FACTORED_DEPTH_FLAG in psf.applicability.flags
+    assert psf.acceptable is False
+
+
+def test_adjusted_depth_rounding_below_one_is_no_capacity_combined():
+    r = dnv_f101_combined_loading(
+        **ROUNDOFF_AT_ONE, c=5e-10, sigma_L_psi=-1000.0, xi=0.85)
+    assert r.details["factored_depth"] < 1.0
+    assert r.p_corr_psi == 0.0
+    assert r.allowable_pressure_psi == 0.0
+    assert r.H1 == 0.0
+    assert r.governing == "factored_depth_limit"
+    assert DNV_F101_FACTORED_DEPTH_FLAG in r.applicability.flags
+    assert r.acceptable is False
+
+
+def test_factored_depth_limit_tolerance_is_one_shared_decision():
+    assert factored_depth_at_limit(1.0)
+    assert factored_depth_at_limit(1.0 - FACTORED_DEPTH_LIMIT_TOL)
+    assert factored_depth_at_limit(0.9999999999999999)
+    assert not factored_depth_at_limit(1.0 - 1e-6)
+    assert not factored_depth_at_limit(0.9995)
 
 
 def test_factored_depth_at_the_singularity_does_not_divide():
