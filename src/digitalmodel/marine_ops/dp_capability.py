@@ -1,0 +1,296 @@
+"""DP capability polar by linear programming (first slice of #3929).
+
+For each environment heading the routine finds the largest environment level
+``q`` that the thrusters can hold in steady state:
+
+    sum_i (Fx_i, Fy_i, Mz_i) + tau_fixed(heading) + q * tau_scaled(heading) = 0
+
+with each thruster inside its thrust limit. ``tau_scaled`` is the load per unit
+level: give wind load per (m/s)^2 and ``q`` is the squared wind speed, so the
+capability wind speed is ``sqrt(q)``. ``tau_fixed`` holds the loads kept constant
+on the polar (current and wave drift at a stated sea state). Both are supplied
+by the caller as body-frame forces (kN) and yaw moment (kN m); no load
+coefficient is assumed here.
+
+Body frame: x forward, y to port, angles counter-clockwise from x. A thruster at
+(x, y) with thrust (Fx, Fy) gives yaw moment Mz = x Fy - y Fx.
+
+Thruster models:
+
+- azimuth: the thrust vector lies in a disc of radius ``max_thrust_kN``. The disc
+  is replaced by the inscribed regular polygon with ``n_sides`` sides and a
+  vertex at 0 deg, so the result is never above the disc result and is at least
+  cos(pi / n_sides) of it (0.99905 for 72 sides). Forbidden azimuth sectors are
+  handled by sector splitting: the allowed arc is cut into convex wedges of at
+  most 180 deg, and one linear program is solved per wedge combination.
+- fixed (tunnel or fixed-pitch): thrust along ``direction_deg`` between
+  ``-reverse_fraction * max_thrust_kN`` and ``max_thrust_kN``.
+
+The polar is the force and moment balance with thrust limits only. Thruster
+interaction losses, power limits, rate limits, dynamic allowances and the
+DNV-ST-0111 level definitions are not modelled in this slice; worst-case
+failure is the minimum over caller-named groups of failed thrusters.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from itertools import product
+
+import numpy as np
+from scipy.optimize import linprog
+
+__all__ = [
+    "CapabilityPoint",
+    "Thruster",
+    "capability_polar",
+    "worst_case_failure_polar",
+]
+
+Load = Callable[[float], Sequence[float]]
+
+_MAX_COMBINATIONS = 4096
+
+
+@dataclass(frozen=True)
+class Thruster:
+    """One thruster in the body frame (m, kN, deg)."""
+
+    name: str
+    x_m: float
+    y_m: float
+    max_thrust_kN: float
+    azimuth: bool = True
+    direction_deg: float = 0.0
+    reverse_fraction: float = 1.0
+    forbidden_zones_deg: tuple[tuple[float, float], ...] = ()
+
+    def __post_init__(self) -> None:
+        for name in ("x_m", "y_m", "max_thrust_kN", "direction_deg", "reverse_fraction"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not math.isfinite(value):
+                raise ValueError(f"{self.name}: {name} must be finite")
+        if self.max_thrust_kN <= 0.0:
+            raise ValueError(f"{self.name}: max_thrust_kN must be > 0")
+        if not 0.0 <= self.reverse_fraction <= 1.0:
+            raise ValueError(f"{self.name}: reverse_fraction must be in [0, 1]")
+        if self.forbidden_zones_deg and not self.azimuth:
+            raise ValueError(f"{self.name}: forbidden zones apply to azimuth thrusters only")
+        for zone in self.forbidden_zones_deg:
+            start, end = zone
+            if not (math.isfinite(start) and math.isfinite(end)):
+                raise ValueError(f"{self.name}: forbidden zone bounds must be finite")
+            if not 0.0 < (end - start) % 360.0 < 360.0:
+                raise ValueError(f"{self.name}: forbidden zone {zone} has no width")
+
+    def allowed_wedges(self) -> list[tuple[float, float] | None]:
+        """Convex allowed sectors (start, end) in degrees, CCW, each <= 180 deg.
+
+        ``[None]`` means the whole disc. An empty list means every direction is
+        forbidden.
+        """
+        if not self.forbidden_zones_deg:
+            return [None]
+        # Forbidden arcs as intervals on [0, 360), split at 0 deg, then merged.
+        intervals: list[tuple[float, float]] = []
+        for s, e in self.forbidden_zones_deg:
+            s, w = s % 360.0, (e - s) % 360.0
+            if s + w <= 360.0:
+                intervals.append((s, s + w))
+            else:
+                intervals += [(s, 360.0), (0.0, s + w - 360.0)]
+        merged: list[list[float]] = []
+        for s, e in sorted(intervals):
+            if merged and s <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], e)
+            else:
+                merged.append([s, e])
+        # Allowed arcs are the gaps; a gap through 0 deg is joined across it.
+        allowed: list[tuple[float, float]] = []
+        cursor = 0.0
+        for s, e in merged:
+            if s > cursor:
+                allowed.append((cursor, s))
+            cursor = e
+        if cursor < 360.0:
+            allowed.append((cursor, 360.0))
+        if len(allowed) > 1 and allowed[0][0] == 0.0 and allowed[-1][1] == 360.0:
+            allowed = [(allowed[-1][0], allowed[0][1] + 360.0)] + allowed[1:-1]
+        wedges: list[tuple[float, float] | None] = []
+        for start, end in allowed:
+            pieces = max(1, math.ceil((end - start) / 180.0 - 1e-12))
+            step = (end - start) / pieces
+            wedges.extend((start + k * step, start + (k + 1) * step) for k in range(pieces))
+        return wedges
+
+
+@dataclass(frozen=True)
+class CapabilityPoint:
+    """Result at one heading.
+
+    ``level`` is the largest q held (0 when the fixed load alone cannot be
+    held or no thrust can oppose the scaled load; ``inf`` when the scaled
+    load is zero). ``thrust_kN`` maps each thruster to its (Fx, Fy) at that
+    level, or is empty when no allocation exists.
+    """
+
+    heading_deg: float
+    level: float
+    feasible: bool
+    thrust_kN: Mapping[str, tuple[float, float]]
+
+
+def _load(fn: Load | None, heading: float) -> np.ndarray:
+    if fn is None:
+        return np.zeros(3)
+    value = np.asarray(fn(heading), dtype=float)
+    if value.shape != (3,) or not np.all(np.isfinite(value)):
+        raise ValueError("a load function must return finite (Fx_kN, Fy_kN, Mz_kNm)")
+    return value
+
+
+def _solve(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] | None],
+           fixed: np.ndarray, scaled: np.ndarray, n_sides: int):
+    """One LP. Variables: (fx_i, fy_i) per thruster, then q. Maximise q."""
+    n = len(thrusters)
+    nv = 2 * n + 1
+    a_eq = np.zeros((3, nv))
+    a_ub: list[np.ndarray] = []
+    b_ub: list[float] = []
+    bounds: list[tuple[float | None, float | None]] = []
+    normals = [(k + 0.5) * 2.0 * math.pi / n_sides for k in range(n_sides)]
+    apothem = math.cos(math.pi / n_sides)
+    for i, (t, wedge) in enumerate(zip(thrusters, wedges)):
+        ix, iy = 2 * i, 2 * i + 1
+        a_eq[0, ix] = 1.0
+        a_eq[1, iy] = 1.0
+        a_eq[2, ix] = -t.y_m
+        a_eq[2, iy] = t.x_m
+        if t.azimuth:
+            bounds += [(None, None), (None, None)]
+            for phi in normals:
+                row = np.zeros(nv)
+                row[ix], row[iy] = math.cos(phi), math.sin(phi)
+                a_ub.append(row)
+                b_ub.append(t.max_thrust_kN * apothem)
+            if wedge is not None:
+                a, b = (math.radians(v) for v in wedge)
+                row = np.zeros(nv)  # CCW of ray a: sin(a) fx - cos(a) fy <= 0
+                row[ix], row[iy] = math.sin(a), -math.cos(a)
+                a_ub.append(row)
+                b_ub.append(0.0)
+                row = np.zeros(nv)  # CW of ray b: -sin(b) fx + cos(b) fy <= 0
+                row[ix], row[iy] = -math.sin(b), math.cos(b)
+                a_ub.append(row)
+                b_ub.append(0.0)
+        else:
+            # Thrust along a fixed line: (fx, fy) = s (cos d, sin d).
+            d = math.radians(t.direction_deg)
+            c, s = math.cos(d), math.sin(d)
+            row = np.zeros(nv)  # perpendicular component zero
+            row[ix], row[iy] = -s, c
+            a_eq = np.vstack([a_eq, row])
+            bounds += [(None, None), (None, None)]
+            row = np.zeros(nv)
+            row[ix], row[iy] = c, s
+            a_ub.append(row)
+            b_ub.append(t.max_thrust_kN)
+            a_ub.append(-row)
+            b_ub.append(t.reverse_fraction * t.max_thrust_kN)
+    a_eq[:3, -1] = scaled
+    b_eq = np.zeros(a_eq.shape[0])
+    b_eq[:3] = -fixed
+    bounds.append((0.0, None))
+    cost = np.zeros(nv)
+    cost[-1] = -1.0
+    return linprog(cost, A_ub=np.array(a_ub) if a_ub else None, b_ub=b_ub or None,
+                   A_eq=a_eq, b_eq=b_eq, bounds=bounds, method="highs")
+
+
+def capability_polar(
+    thrusters: Sequence[Thruster],
+    headings_deg: Iterable[float],
+    scaled_load: Load,
+    fixed_load: Load | None = None,
+    *,
+    n_sides: int = 72,
+) -> list[CapabilityPoint]:
+    """Largest held environment level at each heading.
+
+    ``scaled_load(heading)`` and ``fixed_load(heading)`` return body-frame
+    (Fx kN, Fy kN, Mz kN m) for that environment heading; the scaled load is
+    per unit level. ``n_sides`` must be a multiple of 4 and at least 8.
+    """
+    if not thrusters:
+        raise ValueError("at least one thruster is required")
+    names = [t.name for t in thrusters]
+    if len(set(names)) != len(names):
+        raise ValueError("thruster names must be unique")
+    if isinstance(n_sides, bool) or n_sides < 8 or n_sides % 4:
+        raise ValueError("n_sides must be a multiple of 4 and >= 8")
+    options = [t.allowed_wedges() for t in thrusters]
+    if any(not o for o in options):
+        raise ValueError("a thruster has every azimuth forbidden")
+    if math.prod(len(o) for o in options) > _MAX_COMBINATIONS:
+        raise ValueError("too many forbidden-zone sector combinations")
+    points: list[CapabilityPoint] = []
+    for heading in headings_deg:
+        heading = float(heading)
+        if not math.isfinite(heading):
+            raise ValueError("headings must be finite")
+        fixed = _load(fixed_load, heading)
+        scaled = _load(scaled_load, heading)
+        if not np.any(scaled):
+            points.append(CapabilityPoint(heading, math.inf, True, {}))
+            continue
+        best = None
+        for wedges in product(*options):
+            res = _solve(thrusters, wedges, fixed, scaled, n_sides)
+            if res.status == 0 and (best is None or res.x[-1] > best.x[-1]):
+                best = res
+        if best is None:
+            points.append(CapabilityPoint(heading, 0.0, False, {}))
+            continue
+        thrust = {t.name: (float(best.x[2 * i]), float(best.x[2 * i + 1]))
+                  for i, t in enumerate(thrusters)}
+        points.append(CapabilityPoint(heading, float(best.x[-1]), True, thrust))
+    return points
+
+
+def worst_case_failure_polar(
+    thrusters: Sequence[Thruster],
+    failure_groups: Mapping[str, Iterable[str]],
+    headings_deg: Iterable[float],
+    scaled_load: Load,
+    fixed_load: Load | None = None,
+    *,
+    n_sides: int = 72,
+) -> list[tuple[CapabilityPoint, str]]:
+    """Minimum capability over the named failure groups, with the governing group.
+
+    Each group lists the thrusters lost together (for example one switchboard
+    or engine room). The group definitions are the caller's redundancy
+    analysis; none is assumed.
+    """
+    if not failure_groups:
+        raise ValueError("at least one failure group is required")
+    known = {t.name for t in thrusters}
+    headings = [float(h) for h in headings_deg]
+    worst: list[tuple[CapabilityPoint, str]] | None = None
+    for group, lost in failure_groups.items():
+        lost = set(lost)
+        if not lost <= known:
+            raise ValueError(f"failure group {group!r} names unknown thrusters {sorted(lost - known)}")
+        remaining = [t for t in thrusters if t.name not in lost]
+        if remaining:
+            polar = capability_polar(remaining, headings, scaled_load, fixed_load, n_sides=n_sides)
+        else:
+            polar = [CapabilityPoint(h, 0.0, False, {}) for h in headings]
+        if worst is None:
+            worst = [(p, group) for p in polar]
+        else:
+            worst = [(p, group) if p.level < w.level else (w, g)
+                     for p, (w, g) in zip(polar, worst)]
+    return worst
