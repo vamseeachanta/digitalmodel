@@ -49,7 +49,8 @@ def test_ratio_at_small_angles():
 
 
 def test_small_angle_domain_is_bounded_in_both_directions():
-    # below the documented bounds the ratio would be subnormal: refuse, do not return 0
+    # below the documented bounds (a safety margin; the ratio stays normal binary64 down to
+    # about 6.7e-308 rad) refuse, do not return 0
     assert ct.SMALLEST_TOP_ANGLE == 1e-300 and ct.SMALLEST_LENGTH_RATIO == 1e-300
     with pytest.raises(ValueError, match="at least"):
         ct.length_minus_span_ratio(1e-301)
@@ -62,6 +63,8 @@ def test_small_angle_domain_is_bounded_in_both_directions():
 def test_inverting_a_tiny_ratio():
     # the ratio tends to alpha / 3, so 1e-8 inverts to 3e-8 rad (was ~1e-6 rad before the fix)
     assert ct.top_angle_from_length_ratio(1e-8) == pytest.approx(3e-8, rel=1e-12, abs=0)
+    # the ratio tends to alpha / 3, so 1e-150 inverts to 3e-150 rad (first head: 1.0000000028e-6 rad)
+    assert ct.top_angle_from_length_ratio(1e-150) == pytest.approx(3e-150, rel=1e-14, abs=0)
     # 50-digit root of ratio(alpha) = 1e-5: 2.99999999964000002e-5 rad
     assert ct.top_angle_from_length_ratio(1e-5) == pytest.approx(2.99999999964000002e-5, rel=1e-14, abs=0)
     # the geometry stays finite at a 1e-8 rad top angle: S and x_TDP ~ 2 y_A / alpha.

@@ -167,7 +167,10 @@ def length_minus_span_ratio(top_angle: float) -> float:
 
     Supported domain: ``SMALLEST_TOP_ANGLE`` (1e-300 rad) to ``pi/2``, where
     the result keeps relative precision near round-off. Smaller angles
-    raise ``ValueError``: their ratio would be subnormal.
+    raise ``ValueError``. The bound is a safety margin, not the point where
+    precision is lost: at 1e-301 rad the ratio, about 3.33e-302, is still a
+    normal binary64 number, and results become subnormal only below about
+    6.7e-308 rad.
     """
     _check_angle(top_angle)
     if top_angle < SMALLEST_TOP_ANGLE:
