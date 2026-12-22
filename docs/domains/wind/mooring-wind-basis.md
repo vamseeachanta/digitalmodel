@@ -24,6 +24,9 @@ gust-ratio plots (Figures 6 and 7), a decision tree for the choice of code (Figu
 about the governing code (Figure 10, Table 13). No value of revision 2 changes.
 [HTML edition](mooring-wind-basis.html), with the code summary shown on each code name.
 
+The sibling page [Environmental loads as pressure](loads-as-pressure.md) follows wind and current from
+speed to pressure to force code by code, and finds which step moves the force most.
+
 ## Basis and method
 
 The input is exactly 60 kn as a 30 s mean at 10 m, the published OCIMF

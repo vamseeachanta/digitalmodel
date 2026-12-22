@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="470" role="img">
+<title>Step 2: how the pressure changes with height above the water</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Step 2: how the pressure changes with height above the water</text>
+<line x1="90.0" x2="90.0" y1="70.0" y2="400.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="90.0" y="416.0" class="s" text-anchor="middle">0.5</text>
+<line x1="257.5" x2="257.5" y1="70.0" y2="400.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="257.5" y="416.0" class="s" text-anchor="middle">0.75</text>
+<line x1="425.0" x2="425.0" y1="70.0" y2="400.0" stroke="#1b1b1b" stroke-width="1.2"/>
+<text x="425.0" y="416.0" class="s" text-anchor="middle">1</text>
+<line x1="592.5" x2="592.5" y1="70.0" y2="400.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="592.5" y="416.0" class="s" text-anchor="middle">1.25</text>
+<line x1="760.0" x2="760.0" y1="70.0" y2="400.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="760.0" y="416.0" class="s" text-anchor="middle">1.5</text>
+<line x1="90.0" x2="760.0" y1="400.0" y2="400.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="404.0" class="s" text-anchor="end">0</text>
+<line x1="90.0" x2="760.0" y1="358.8" y2="358.8" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="362.8" class="s" text-anchor="end">5</text>
+<line x1="90.0" x2="760.0" y1="317.5" y2="317.5" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="321.5" class="s" text-anchor="end">10</text>
+<line x1="90.0" x2="760.0" y1="276.2" y2="276.2" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="280.2" class="s" text-anchor="end">15</text>
+<line x1="90.0" x2="760.0" y1="235.0" y2="235.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="239.0" class="s" text-anchor="end">20</text>
+<line x1="90.0" x2="760.0" y1="193.8" y2="193.8" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="197.8" class="s" text-anchor="end">25</text>
+<line x1="90.0" x2="760.0" y1="152.5" y2="152.5" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="156.5" class="s" text-anchor="end">30</text>
+<line x1="90.0" x2="760.0" y1="111.2" y2="111.2" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="115.2" class="s" text-anchor="end">35</text>
+<line x1="90.0" x2="760.0" y1="70.0" y2="70.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="74.0" class="s" text-anchor="end">40</text>
+<text x="425.0" y="440.0" class="b" text-anchor="middle">q(z) / q(10 m)</text>
+<text x="15.0" y="58.0" class="s b">height above water (m)</text>
+<polyline points="102.0,391.8 144.6,387.6 178.0,383.5 205.9,379.4 230.0,375.2 251.4,371.1 270.7,367.0 288.3,362.9 304.6,358.8 319.8,354.6 334.0,350.5 347.4,346.4 360.1,342.2 372.1,338.1 383.6,334.0 394.6,329.9 405.1,325.8 415.3,321.6 425.0,317.5 434.4,313.4 443.5,309.2 452.3,305.1 460.8,301.0 469.1,296.9 477.2,292.8 485.0,288.6 492.6,284.5 500.0,280.4 507.3,276.2 514.4,272.1 521.3,268.0 528.1,263.9 534.7,259.8 541.2,255.6 547.5,251.5 553.7,247.4 559.9,243.2 565.9,239.1 571.7,235.0 577.5,230.9 583.2,226.8 588.8,222.6 594.3,218.5 599.7,214.4 605.0,210.2 610.3,206.1 615.4,202.0 620.5,197.9 625.5,193.8 630.4,189.6 635.3,185.5 640.1,181.4 644.9,177.2 649.5,173.1 654.2,169.0 658.7,164.9 663.2,160.8 667.7,156.6 672.1,152.5 676.4,148.4 680.7,144.2 684.9,140.1 689.1,136.0 693.3,131.9 697.4,127.8 701.4,123.6 705.4,119.5 709.4,115.4 713.3,111.2 717.2,107.1 721.1,103.0 724.9,98.9 728.7,94.8 732.4,90.6 736.1,86.5 739.8,82.4 743.4,78.2 747.0,74.1 750.6,70.0" fill="none" stroke="#0072B2" stroke-width="3"><title>UFC Eq. 4-2: 1/7 power on speed</title></polyline>
+<polyline points="800.0,80.0 836.0,80.0" fill="none" stroke="#0072B2" stroke-width="3"><title>UFC Eq. 4-2: 1/7 power on speed</title></polyline>
+<text x="844.0" y="84.0" class="b">UFC Eq. 4-2: 1/7 power on speed</text>
+<polyline points="191.4,391.8 230.7,387.6 258.9,383.5 281.1,379.4 299.4,375.2 315.0,371.1 328.6,367.0 340.7,362.9 351.6,358.8 361.5,354.6 370.6,350.5 379.0,346.4 386.8,342.2 394.1,338.1 401.0,334.0 407.5,329.9 413.6,325.8 419.5,321.6 425.0,317.5 430.3,313.4 435.4,309.2 440.2,305.1 444.9,301.0 449.3,296.9 453.7,292.8 457.8,288.6 461.8,284.5 465.7,280.4 469.5,276.2 473.2,272.1 476.7,268.0 480.1,263.9 483.5,259.8 486.8,255.6 489.9,251.5 493.0,247.4 496.0,243.2 499.0,239.1 501.8,235.0 504.7,230.9 507.4,226.8 510.1,222.6 512.7,218.5 515.3,214.4 517.8,210.2 520.3,206.1 522.7,202.0 525.1,197.9 527.4,193.8 529.7,189.6 531.9,185.5 534.1,181.4 536.3,177.2 538.4,173.1 540.5,169.0 542.6,164.9 544.6,160.8 546.6,156.6 548.6,152.5 550.5,148.4 552.4,144.2 554.3,140.1 556.2,136.0 558.0,131.9 559.8,127.8 561.6,123.6 563.3,119.5 565.0,115.4 566.7,111.2 568.4,107.1 570.1,103.0 571.7,98.9 573.3,94.8 574.9,90.6 576.5,86.5 578.1,82.4 579.6,78.2 581.1,74.1 582.6,70.0" fill="none" stroke="#D55E00" stroke-width="3"><title>Froya, 30 s</title></polyline>
+<polyline points="800.0,102.0 836.0,102.0" fill="none" stroke="#D55E00" stroke-width="3"><title>Froya, 30 s</title></polyline>
+<text x="844.0" y="106.0" class="b">Froya, 30 s</text>
+<polyline points="97.3,391.8 147.1,387.6 184.5,383.5 214.6,379.4 240.1,375.2 262.1,371.1 281.5,367.0 299.0,362.9 314.9,358.8 329.4,354.6 342.9,350.5 355.4,346.4 367.1,342.2 378.1,338.1 388.5,334.0 398.3,329.9 407.6,325.8 416.5,321.6 425.0,317.5 433.1,313.4 440.9,309.2 448.4,305.1 455.6,301.0 462.6,296.9 469.3,292.8 475.7,288.6 482.0,284.5 488.1,280.4 494.0,276.2 499.7,272.1 505.3,268.0 510.7,263.9 516.0,259.8 521.1,255.6 526.1,251.5 531.0,247.4 535.8,243.2 540.4,239.1 545.0,235.0 549.5,230.9 553.8,226.8 558.1,222.6 562.3,218.5 566.4,214.4 570.4,210.2 574.3,206.1 578.2,202.0 582.0,197.9 585.7,193.8 589.4,189.6 593.0,185.5 596.5,181.4 600.0,177.2 603.4,173.1 606.8,169.0 610.1,164.9 613.4,160.8 616.6,156.6 619.8,152.5 622.9,148.4 626.0,144.2 629.0,140.1 632.0,136.0 634.9,131.9 637.8,127.8 640.7,123.6 643.5,119.5 646.3,115.4 649.1,111.2 651.8,107.1 654.5,103.0 657.2,98.9 659.8,94.8 662.4,90.6 664.9,86.5 667.5,82.4 670.0,78.2 672.4,74.1 674.9,70.0" fill="none" stroke="#009E73" stroke-width="3" stroke-dasharray="6 4"><title>Froya, 1 h</title></polyline>
+<polyline points="800.0,124.0 836.0,124.0" fill="none" stroke="#009E73" stroke-width="3" stroke-dasharray="6 4"><title>Froya, 1 h</title></polyline>
+<text x="844.0" y="128.0" class="b">Froya, 1 h</text>
+<line x1="90.0" x2="760.0" y1="358.8" y2="358.8" stroke="#CC79A7" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="96.0" y="353.8" class="s h">hull centroid, 5.0 m, 2300 m2</text>
+<line x1="90.0" x2="760.0" y1="235.0" y2="235.0" stroke="#CC79A7" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="96.0" y="230.0" class="s h">superstructure centroid, 20.0 m, 600 m2</text>
+<text x="800.0" y="150.0" class="s">UFC carries the height inside Cyw</text>
+<text x="800.0" y="170.0" class="s">(Eq. 4-2, p55): speed at 10 m,</text>
+<text x="800.0" y="190.0" class="s">then (h/10)^(2/7) on pressure.</text>
+<text x="800.0" y="210.0" class="s"></text>
+<text x="800.0" y="230.0" class="s">DNV, ISO and API take the speed at</text>
+<text x="800.0" y="250.0" class="s">the height of each area (DNV-RP-C205</text>
+<text x="800.0" y="270.0" class="s">5.2.1, p47) from the Froya profile</text>
+<text x="800.0" y="290.0" class="s">(2.3.2.12, p16-17). The gustier the</text>
+<text x="800.0" y="310.0" class="s">period, the flatter the profile.</text>
+<text x="800.0" y="330.0" class="s"></text>
+<text x="800.0" y="350.0" class="s">MEG4, PIANC and BS 6349-1 quote the</text>
+<text x="800.0" y="370.0" class="s">speed at 10 m; their height rule is</text>
+<text x="800.0" y="390.0" class="s">not established here.</text>
+<text x="15.0" y="455.0" class="s">Ratio 1 at 10 m. Below 10 m every treatment lowers the pressure, above 10 m it raises it.</text>
+</svg>

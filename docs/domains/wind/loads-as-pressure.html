@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Environmental loads as pressure: wind and current, code by code</title><style>
+:root{--ink:#1b1b1b;--line:#b8b8b8;--soft:#f3f3f3}
+body{font:16px/1.5 system-ui,"Segoe UI",Arial,sans-serif;color:var(--ink);background:#fff;margin:0}
+main{max-width:1240px;margin:0 auto;padding:24px 20px 64px}
+h1{font-size:1.8rem;line-height:1.2;margin:.2em 0 .6em}h2{font-size:1.3rem;margin:2em 0 .5em;border-bottom:2px solid var(--ink)}
+p,li{max-width:80ch}a{color:#0b4f8a}
+.wide{overflow-x:auto;margin:1em 0}table{border-collapse:collapse;font-size:.9rem;min-width:50%}
+th,td{border:1px solid var(--line);padding:6px 9px;vertical-align:top;text-align:left}th{background:var(--soft)}
+td:first-child{white-space:nowrap}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+pre{background:var(--soft);padding:12px;overflow-x:auto}code{font-size:.92em;overflow-wrap:anywhere}
+figure{margin:1.2em 0;overflow-x:auto}svg{max-width:100%;height:auto}
+.tip{border:0;border-bottom:1px dotted var(--ink);background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:help}
+.tip:focus-visible{outline:3px solid #0b4f8a;outline-offset:2px}
+#tip{position:fixed;z-index:9;max-width:min(440px,92vw);background:#fff;border:1px solid var(--ink);box-shadow:0 4px 18px #0004;padding:10px 14px;font-size:.88rem}
+#tip[hidden]{display:none}#tip dl{margin:.4em 0 0}#tip dt{font-weight:600;margin-top:.4em}#tip dd{margin:0}
+figcaption,.cap{font-size:.95rem}
+@media print{main{max-width:none;padding:0}body{font-size:10pt}.wide,figure{overflow:visible}table{font-size:7.5pt}tr,figure{break-inside:avoid}.tip{border:0}#tip{display:none}}
+
+.chooser{border:1px solid var(--line);background:#f6f9fc;padding:12px 16px;margin:1em 0;max-width:1120px}
+.chooser .q{margin:.4em 0}.opts{display:flex;flex-wrap:wrap;gap:8px}
+.pick,.reset{font:inherit;font-size:.92rem;border:1px solid #5a5a5a;background:#fff;border-radius:4px;padding:5px 10px;cursor:pointer}
+.pick[aria-pressed="true"]{background:#dbe9f6;border-color:#0b4f8a;font-weight:600}
+.pick:focus-visible,.reset:focus-visible,svg .leaf:focus-visible{outline:3px solid #0b4f8a;outline-offset:2px}
+.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1px solid #1b1b1b}
+.answer{margin:.8em 0;padding:10px 12px;background:#fff;border-left:4px solid #0072B2;min-height:2.5em}
+.answer .code{font-weight:700;font-size:1.05rem;margin:0}.answer dl{margin:.3em 0;display:grid;grid-template-columns:max-content 1fr;gap:2px 12px}
+.answer dt{font-weight:600}.answer dd{margin:0}
+svg .leaf{cursor:pointer}svg .leaf.off{opacity:.35}svg .leaf.on rect{stroke-width:3}
+@media print{.chooser{display:none}}
+</style></head><body><main>
+<h1 id="environmental-loads-as-pressure-wind-and-current-code-by-code">Environmental loads as pressure: wind and current, code by code</h1>
+<p><strong>Every wind and current load in these codes is a pressure on an area: F = q C A, with q = 0.5 rho V^2. The codes agree on that formula and differ in four inputs: the speed (its averaging period and height), the density, the coefficient and the area.</strong> On a generic ship at a berth, the inputs move the beam force by these factors:</p>
+<ul><li><strong>Wind: the averaging period moves the force most.</strong> The steady mooring codes differ by a factor of 1.50 (BS 6349-1 one-minute to UFC hurricane 30 s), and by 2.01 against the hourly mean that the spectrum codes start from. Next come the area (1.40, laden against ballast windage, a project input) and the coefficient model (1.30). The height treatment gives 1.11, the air density 1.05 and the direction near the beam 1.003.</li><li><strong>Current: the coefficient moves the force most.</strong> UFC&#x27;s coefficient grows by a factor of 3.51 from deep water to a keel at 80 % of the water depth. It moves by 1.54 more with the choice of exponent K. Next come the draft (1.71), the speed profile over the draft (1.18) and fresh against salt water (1.03). No code read here converts a current between averaging periods: a design current is a mean over ten minutes or more (DNV-RP-C205 4.1.7.2, p45).</li><li><strong>The pressures are of the same size.</strong> 60 kn of wind as a 30 s mean gives 584 Pa at 1.225 kg/m3. A current of 1.07 m/s (2.07 kn) in sea water gives the same pressure, because water is about 840 times denser than air. On a laden ship with little water under the keel, 1 m/s of current exceeds the 60 kn wind (Table 10).</li></ul>
+<p>The clauses read for this page settle density, pressure and the speed basis for every code. They settle the coefficient only for UFC 4-159-03, DNV-RP-C205 and API RP 2A-WSD. MEG4, PIANC WG 153B, BS 6349-1, API RP 2SK and ISO 19901-1 give their own coefficients, and those clauses were not read here (Tables 1 and 2). Those codes&#x27; coefficients are not established on this page.</p>
+<p>Reference study, 22 December 2026, issue #5003. This page is a sibling of <a href="mooring-wind-basis.md">Mooring wind basis</a>, which covers the averaging periods in depth. It uses the same storm: 60 kn as a 30 s mean at 10 m. <a href="loads-as-pressure.html">HTML edition</a>.</p>
+<p>These are nominal loads before any load or safety factor, on generic systems that describe no project. Capacity, allowable load and governing jurisdiction are not established.</p>
+<h2 id="the-chain-from-speed-to-force">The chain from speed to force</h2>
+<figure id="figure-1" aria-label="From a speed to a force"><svg id="pressure-chain" viewBox="0 0 1160 300" xmlns="http://www.w3.org/2000/svg" width="1160" height="300" role="img">
+<title>From a speed to a force: the eight steps every code takes</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>#pressure-chain text{font:13px sans-serif;fill:#1b1b1b}#pressure-chain .t{font-size:15px;font-weight:600}#pressure-chain .s{font-size:11.5px;fill:#5a5a5a}#pressure-chain .b{font-weight:600}#pressure-chain .h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">From a speed to a force: the eight steps every code takes</text>
+<rect x="15.0" y="70.0" width="128.0" height="92.0" fill="#c4ddeb" stroke="#0072B2" stroke-width="0.6"><title>Step 1, Speed: averaging period. Codes choose: 1 h, 10 min, 1 min; 30 s, 3 s</title></rect>
+<rect x="15.0" y="70" width="128" height="8" fill="#0072B2"/>
+<text x="79.0" y="102.0" class="b" text-anchor="middle">1. Speed</text>
+<text x="79.0" y="124.0" class="s" text-anchor="middle">averaging period</text>
+<path d="M144.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="79.0" y="188.0" class="s" text-anchor="middle">1 h, 10 min, 1 min</text>
+<text x="79.0" y="204.0" class="s" text-anchor="middle">30 s, 3 s</text>
+<rect x="156.0" y="70.0" width="128.0" height="92.0" fill="#d7ebf7" stroke="#56B4E9" stroke-width="0.6"><title>Step 2, Height: profile to the area. Codes choose: 10 m flat, 1/7 power, Froya</title></rect>
+<rect x="156.0" y="70" width="128" height="8" fill="#56B4E9"/>
+<text x="220.0" y="102.0" class="b" text-anchor="middle">2. Height</text>
+<text x="220.0" y="124.0" class="s" text-anchor="middle">profile to the area</text>
+<path d="M285.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="220.0" y="188.0" class="s" text-anchor="middle">10 m flat, 1/7 power, Froya</text>
+<rect x="297.0" y="70.0" width="128.0" height="92.0" fill="#c4e7dd" stroke="#009E73" stroke-width="0.6"><title>Step 3, Density: rho of air or water. Codes choose: air 1.22 to 1.28; water 999 to 1026</title></rect>
+<rect x="297.0" y="70" width="128" height="8" fill="#009E73"/>
+<text x="361.0" y="102.0" class="b" text-anchor="middle">3. Density</text>
+<text x="361.0" y="124.0" class="s" text-anchor="middle">rho of air or water</text>
+<path d="M426.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="361.0" y="188.0" class="s" text-anchor="middle">air 1.22 to 1.28</text>
+<text x="361.0" y="204.0" class="s" text-anchor="middle">water 999 to 1026</text>
+<rect x="438.0" y="70.0" width="128.0" height="92.0" fill="#c4ddeb" stroke="#0072B2" stroke-width="0.6"><title>Step 4, Pressure: q = 0.5 rho V^2. Codes choose: Pa; follows the square of V</title></rect>
+<rect x="438.0" y="70" width="128" height="8" fill="#0072B2"/>
+<text x="502.0" y="102.0" class="b" text-anchor="middle">4. Pressure</text>
+<text x="502.0" y="124.0" class="s" text-anchor="middle">q = 0.5 rho V^2</text>
+<path d="M567.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="502.0" y="188.0" class="s" text-anchor="middle">Pa</text>
+<text x="502.0" y="204.0" class="s" text-anchor="middle">follows the square of V</text>
+<rect x="579.0" y="70.0" width="128.0" height="92.0" fill="#f6e7c4" stroke="#E69F00" stroke-width="0.6"><title>Step 5, Coefficient: shape, drag, blockage. Codes choose: C, Cyw, Cyc, Cd</title></rect>
+<rect x="579.0" y="70" width="128" height="8" fill="#E69F00"/>
+<text x="643.0" y="102.0" class="b" text-anchor="middle">5. Coefficient</text>
+<text x="643.0" y="124.0" class="s" text-anchor="middle">shape, drag, blockage</text>
+<path d="M708.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="643.0" y="188.0" class="s" text-anchor="middle">C, Cyw, Cyc, Cd</text>
+<rect x="720.0" y="70.0" width="128.0" height="92.0" fill="#f1dee9" stroke="#CC79A7" stroke-width="0.6"><title>Step 6, Area: projected, normal to flow. Codes choose: laden or ballast; L x T</title></rect>
+<rect x="720.0" y="70" width="128" height="8" fill="#CC79A7"/>
+<text x="784.0" y="102.0" class="b" text-anchor="middle">6. Area</text>
+<text x="784.0" y="124.0" class="s" text-anchor="middle">projected, normal to flow</text>
+<path d="M849.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="784.0" y="188.0" class="s" text-anchor="middle">laden or ballast</text>
+<text x="784.0" y="204.0" class="s" text-anchor="middle">L x T</text>
+<rect x="861.0" y="70.0" width="128.0" height="92.0" fill="#d8d8d8" stroke="#5a5a5a" stroke-width="0.6"><title>Step 7, Direction: f(theta), shielding. Codes choose: beam sector; frames, wharf</title></rect>
+<rect x="861.0" y="70" width="128" height="8" fill="#5a5a5a"/>
+<text x="925.0" y="102.0" class="b" text-anchor="middle">7. Direction</text>
+<text x="925.0" y="124.0" class="s" text-anchor="middle">f(theta), shielding</text>
+<path d="M990.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="925.0" y="188.0" class="s" text-anchor="middle">beam sector</text>
+<text x="925.0" y="204.0" class="s" text-anchor="middle">frames, wharf</text>
+<rect x="1002.0" y="70.0" width="128.0" height="92.0" fill="#f3d8c4" stroke="#D55E00" stroke-width="0.6"><title>Step 8, Force: F = q C A f eta. Codes choose: N, per load case</title></rect>
+<rect x="1002.0" y="70" width="128" height="8" fill="#D55E00"/>
+<text x="1066.0" y="102.0" class="b" text-anchor="middle">8. Force</text>
+<text x="1066.0" y="124.0" class="s" text-anchor="middle">F = q C A f eta</text>
+<text x="1066.0" y="188.0" class="s" text-anchor="middle">N, per load case</text>
+<text x="15.0" y="240.0" class="s">Wind and current follow the same chain. Only wind has steps 1 and 2 of any size: a current is a mean over ten minutes or more (DNV-RP-C205 4.1.7.2, p45).</text>
+<text x="15.0" y="260.0" class="s">Colour gives the kind of step: blue speed and pressure, sky blue height, green density, orange coefficient, purple area, grey direction, vermillion force.</text>
+</svg></figure>
+<p>Figure 1. The eight steps every code takes from a speed to a force. Each step is a factor on the force: speed enters squared, the rest enter once. The codes&#x27; choices at each step are in <a href="#table-1">Table 1</a> for wind and <a href="#table-2">Table 2</a> for current.</p>
+<div class="wide" id="table-1"><table><thead><tr><th>Code</th><th>Wind speed basis</th><th>Height</th><th>Air density</th><th>Wind coefficient and area</th><th>Direction and shielding</th></tr></thead><tbody><tr><td><button type="button" class="tip" aria-describedby="tip-ocimf-meg4">OCIMF MEG4</button></td><td>30 s mean at 10 m, held steady (3.2.2, p49-50; 9.3.4.1, p208)</td><td>Speed quoted at 10 m; how the coefficient carries height is not established (3.2.2, p49-50)</td><td>1.28 kg/m3 (Appendix A, p234)</td><td>not established</td><td>Wind from any direction (3.2.2, p49-50)</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-pianc-153b">PIANC WG 153B</button></td><td>Site wind; 30 s to 60 s mean where no other guidance applies (7.3, p7-152)</td><td>not established</td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-bs-6349-1">BS 6349-1</button></td><td>One-minute speed for ships, 0.85 of the 3 s gust (34, p100)</td><td>not established</td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-ufc-4-159-03">UFC 4-159-03</button></td><td>30 s mean at 10 m for ships of about 1000 tons and above (3-7.1; 3-8.1, p38)</td><td>Speed at 10 m; Cyw weights hull and superstructure areas by (h/10)^(2/7) at their mid heights (Eq. 4-2, p55)</td><td>1.221 kg/m3 at 20 degC (Table 4-1, p53)</td><td>Fyw = q Ay Cyw fyw; Cyw = C x height part, C 0.82 hull dominated, 0.92 typical, 1.02 extensive superstructure; Ay the longitudinal projected area (Eq. 4-1, p54; Eq. 4-2 and Table 4-2, p55)</td><td>Shape function fyw(theta), peak 1.003 near 75 to 80 deg; a wharf next to the ship may reduce the hull area for wind from land (Eq. 4-3, p55; Figure 4-4, p59; p60)</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-api-2sk">API RP 2SK</button></td><td>One-minute mean (Method 1) or hourly mean plus gust spectrum (Method 2), at 10 m (3.3, p15)</td><td>not established</td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td>DNV-RP-C205 / DNV-OS-E301</td><td>Global load on a sustained speed, usually the one-minute mean; OS-E301 moorings on the hourly mean plus NPD/ISO spectrum (RP 2.1.1, p14, and 5.1, p47; OS Ch.2 Sec.1 B301 to B303, p23-24)</td><td>Speed at the height of each area, U(T, z); Froya profile offshore (5.1 and 5.2.1, p47; 2.3.2.12, p16-17)</td><td>1.226 kg/m3, dry air at 15 degC (5.2.1, p47; Table F-1, p123)</td><td>F = C q S sin(alpha): shape coefficient by body (blocks Table 5-5, cylinders via Figure 6-6, frames Table 5-4); for ships the RP points to Isherwood (1972) (5.3.1, p47; 5.4.1 to 5.4.7, p48-50)</td><td>sin(alpha) on the angle to the member axis; shielding factor for frames behind frames (5.3.1 and 5.3.3, p47-48; Table 5-1, p48)</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-iso-19901-1">ISO 19901-1</button></td><td>Hourly mean at 10 m; 3 s for a member, 5 s or 15 s for a structure, one minute or one hour with waves (7.2, p18; A.7.2, p37)</td><td>Conversion confirmed at 10 m only; the height profile is not transcribed (A.3 and A.4, p38)</td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-api-2a">API RP 2A-WSD</button></td><td>Hourly mean at 10 m; 3 s for a member, 5 s or 15 s for the structure (2.3.2.b, p19)</td><td>Same profile form as API 2INT-MET 4.1.1 (2.3.2.b.1, p19)</td><td>0.0023668 slug/ft3 (1.2198 kg/m3) (2.3.2.c, p20)</td><td>Shape coefficient Cs on the projected area: 1.5 beams and building sides, 0.5 cylinders, 1.0 overall projected area (2.3.2.e, p20)</td><td>not established</td></tr></tbody></table></div>
+<p>Table 1. How each code builds a wind force from a pressure. Paraphrase with clause and page; open your own copy for the wording.</p>
+<div class="wide" id="table-2"><table><thead><tr><th>Code</th><th>Current speed basis</th><th>Water density</th><th>Current coefficient and area</th></tr></thead><tbody><tr><td><button type="button" class="tip" aria-describedby="tip-ocimf-meg4">OCIMF MEG4</button></td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-pianc-153b">PIANC WG 153B</button></td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-bs-6349-1">BS 6349-1</button></td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-ufc-4-159-03">UFC 4-159-03</button></td><td>One current velocity, no profile or averaging period stated; method for 1.5 m/s or less in wide harbours (Eq. 4-9, p68; p71-72)</td><td>1026 kg/m3 salt, 999.0 fresh, at 15 degC (Table 4-1, p53)</td><td>Fyc = q LwL T Cyc sin(theta); Cyc = C0 + (C1 - C0)(T/d)^K, C0 = 0.22 sqrt(chi), C1 = 3.2, K = 2 (Eq. 4-9 to 4-13, p68-71)</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-api-2sk">API RP 2SK</button></td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td>DNV-RP-C205 / DNV-OS-E301</td><td>Mean current over ten minutes or longer; tidal profile a power law, typically 1/7; wind-driven part linear or slab to 50 m (4.1.7.2, p45; 4.1.4.1 to 4.1.4.3, p44-45)</td><td>1025.9 kg/m3 sea water, 999.1 fresh, at 15 degC (Table F-1, p123)</td><td>Slender members: drag term of Morison&#x27;s equation, CD from roughness; a ship hull in current is not covered in the clauses read (6.2.1, p52; 6.7.1.5, p56)</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-iso-19901-1">ISO 19901-1</button></td><td>not established</td><td>not established</td><td>not established</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-api-2a">API RP 2A-WSD</button></td><td>not established</td><td>not established</td><td>not established</td></tr></tbody></table></div>
+<p>Table 2. How each code builds a current force from a pressure.</p>
+<div class="wide" id="table-3"><table><thead><tr><th>Code</th><th>Edition</th><th>How it is known</th><th class=n>Fields established</th></tr></thead><tbody><tr><td><button type="button" class="tip" aria-describedby="tip-ocimf-meg4">OCIMF MEG4</button></td><td>4th edition, 2018</td><td>from the mooring method records or confirmed register entries</td><td class=n>4 of 8</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-pianc-153b">PIANC WG 153B</button></td><td>2022</td><td>from the mooring method records or confirmed register entries</td><td class=n>1 of 8</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-bs-6349-1">BS 6349-1</button></td><td>2000</td><td>from the mooring method records or confirmed register entries</td><td class=n>1 of 8</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-ufc-4-159-03">UFC 4-159-03</button></td><td>12 March 2020 PDF (superseded by the Digital UFC of 12/04/2026, whose methods moved to UFS 4-159-03)</td><td>read in the public copy, 22 December 2026</td><td class=n>8 of 8</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-api-2sk">API RP 2SK</button></td><td>3rd edition, October 2005</td><td>from the mooring method records or confirmed register entries</td><td class=n>1 of 8</td></tr>
+<tr><td>DNV-RP-C205 / DNV-OS-E301</td><td>October 2010</td><td>read in the public copy, 22 December 2026</td><td class=n>8 of 8</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-iso-19901-1">ISO 19901-1</button></td><td>2005</td><td>from the mooring method records or confirmed register entries</td><td class=n>2 of 8</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-api-2a">API RP 2A-WSD</button></td><td>21st edition with supplements</td><td>from the mooring method records or confirmed register entries</td><td class=n>4 of 8</td></tr></tbody></table></div>
+<p>Table 3. Edition behind each record and how many of its eight fields (Tables 1 and 2) are established.</p>
+<ul><li>The UFC records come from the 12 March 2020 PDF, which is public. The Digital UFC of 12/04/2026 moved the force methods to UFS 4-159-03, which was not public on 21 December 2026. Whether the methods changed is not established.</li><li>DNV-RP-C205 is read in its public October 2010 edition. The current edition sits behind a sign-in.</li></ul>
+<h2 id="steps-1-to-4-speed-density-and-pressure">Steps 1 to 4: speed, density and pressure</h2>
+<p>Pressure follows the square of the speed, so a 10 % error in speed is a 21 % error in force. Figure 2 puts air and water on the same pressure scale.</p>
+<figure id="figure-2" aria-label="Pressure of air and water"><svg id="pressure-air-water" viewBox="0 0 1160 420" xmlns="http://www.w3.org/2000/svg" width="1160" height="420" role="img">
+<title>Step 4: the same pressure from 60 kn of wind and about 2 kn of current</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>#pressure-air-water text{font:13px sans-serif;fill:#1b1b1b}#pressure-air-water .t{font-size:15px;font-weight:600}#pressure-air-water .s{font-size:11.5px;fill:#5a5a5a}#pressure-air-water .b{font-weight:600}#pressure-air-water .h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Step 4: the same pressure from 60 kn of wind and about 2 kn of current</text>
+<line x1="60.0" x2="540.0" y1="340.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="54.0" y="344.0" class="s" text-anchor="end">0</text>
+<line x1="60.0" x2="540.0" y1="295.0" y2="295.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="54.0" y="299.0" class="s" text-anchor="end">200</text>
+<line x1="60.0" x2="540.0" y1="250.0" y2="250.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="54.0" y="254.0" class="s" text-anchor="end">400</text>
+<line x1="60.0" x2="540.0" y1="205.0" y2="205.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="54.0" y="209.0" class="s" text-anchor="end">600</text>
+<line x1="60.0" x2="540.0" y1="160.0" y2="160.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="54.0" y="164.0" class="s" text-anchor="end">800</text>
+<line x1="60.0" x2="540.0" y1="115.0" y2="115.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="54.0" y="119.0" class="s" text-anchor="end">1000</text>
+<line x1="60.0" x2="540.0" y1="70.0" y2="70.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="54.0" y="74.0" class="s" text-anchor="end">1200</text>
+<line x1="60.0" x2="60.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="60.0" y="356.0" class="s" text-anchor="middle">0</text>
+<line x1="120.0" x2="120.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="120.0" y="356.0" class="s" text-anchor="middle">10</text>
+<line x1="180.0" x2="180.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="180.0" y="356.0" class="s" text-anchor="middle">20</text>
+<line x1="240.0" x2="240.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="240.0" y="356.0" class="s" text-anchor="middle">30</text>
+<line x1="300.0" x2="300.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="300.0" y="356.0" class="s" text-anchor="middle">40</text>
+<line x1="360.0" x2="360.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="360.0" y="356.0" class="s" text-anchor="middle">50</text>
+<line x1="420.0" x2="420.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="420.0" y="356.0" class="s" text-anchor="middle">60</text>
+<line x1="480.0" x2="480.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="480.0" y="356.0" class="s" text-anchor="middle">70</text>
+<line x1="540.0" x2="540.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="540.0" y="356.0" class="s" text-anchor="middle">80</text>
+<polyline points="60.0,340.0 66.0,340.0 72.0,339.9 78.0,339.7 84.0,339.4 90.0,339.1 96.0,338.7 102.0,338.2 108.0,337.7 114.0,337.0 120.0,336.4 126.0,335.6 132.0,334.7 138.0,333.8 144.0,332.9 150.0,331.8 156.0,330.7 162.0,329.5 168.0,328.2 174.0,326.8 180.0,325.4 186.0,323.9 192.0,322.3 198.0,320.7 204.0,319.0 210.0,317.2 216.0,315.3 222.0,313.4 228.0,311.4 234.0,309.3 240.0,307.2 246.0,304.9 252.0,302.7 258.0,300.3 264.0,297.8 270.0,295.3 276.0,292.7 282.0,290.1 288.0,287.3 294.0,284.5 300.0,281.6 306.0,278.7 312.0,275.7 318.0,272.6 324.0,269.4 330.0,266.1 336.0,262.8 342.0,259.4 348.0,256.0 354.0,252.4 360.0,248.8 366.0,245.1 372.0,241.4 378.0,237.5 384.0,233.6 390.0,229.7 396.0,225.6 402.0,221.5 408.0,217.3 414.0,213.0 420.0,208.7 426.0,204.3 432.0,199.8 438.0,195.2 444.0,190.6 450.0,185.9 456.0,181.1 462.0,176.3 468.0,171.4 474.0,166.4 480.0,161.3 486.0,156.1 492.0,150.9 498.0,145.6 504.0,140.3 510.0,134.8 516.0,129.3 522.0,123.8 528.0,118.1 534.0,112.4 540.0,106.6" fill="none" stroke="#0072B2" stroke-width="3"><title>q = 0.5 x 1.225 x V^2</title></polyline>
+<line x1="60.0" x2="420.0" y1="208.7" y2="208.7" stroke="#1b1b1b" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="420.0" x2="420.0" y1="208.7" y2="340.0" stroke="#1b1b1b" stroke-width="1" stroke-dasharray="4 3"/>
+<circle cx="420.0" cy="208.7" r="5.5" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.8"><title>air: 60.00 kn = 30.867 m/s gives 583.6 Pa</title></circle>
+<text x="412.0" y="196.7" class="b h" text-anchor="end">60.00 kn: 584 Pa</text>
+<text x="300.0" y="380.0" class="b" text-anchor="middle">Air, wind speed (kn)</text>
+<text x="68.0" y="86.0" class="b h">rho = 1.225 kg/m3</text>
+<line x1="640.0" x2="1120.0" y1="340.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="634.0" y="344.0" class="s" text-anchor="end">0</text>
+<line x1="640.0" x2="1120.0" y1="295.0" y2="295.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="634.0" y="299.0" class="s" text-anchor="end">200</text>
+<line x1="640.0" x2="1120.0" y1="250.0" y2="250.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="634.0" y="254.0" class="s" text-anchor="end">400</text>
+<line x1="640.0" x2="1120.0" y1="205.0" y2="205.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="634.0" y="209.0" class="s" text-anchor="end">600</text>
+<line x1="640.0" x2="1120.0" y1="160.0" y2="160.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="634.0" y="164.0" class="s" text-anchor="end">800</text>
+<line x1="640.0" x2="1120.0" y1="115.0" y2="115.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="634.0" y="119.0" class="s" text-anchor="end">1000</text>
+<line x1="640.0" x2="1120.0" y1="70.0" y2="70.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="634.0" y="74.0" class="s" text-anchor="end">1200</text>
+<line x1="640.0" x2="640.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="640.0" y="356.0" class="s" text-anchor="middle">0</text>
+<line x1="720.0" x2="720.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="720.0" y="356.0" class="s" text-anchor="middle">0.5</text>
+<line x1="800.0" x2="800.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="800.0" y="356.0" class="s" text-anchor="middle">1</text>
+<line x1="880.0" x2="880.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="880.0" y="356.0" class="s" text-anchor="middle">1.5</text>
+<line x1="960.0" x2="960.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="960.0" y="356.0" class="s" text-anchor="middle">2</text>
+<line x1="1040.0" x2="1040.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="1040.0" y="356.0" class="s" text-anchor="middle">2.5</text>
+<line x1="1120.0" x2="1120.0" y1="70.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="1120.0" y="356.0" class="s" text-anchor="middle">3</text>
+<polyline points="640.0,340.0 646.0,340.0 652.0,339.8 658.0,339.6 664.0,339.3 670.0,338.9 676.0,338.5 682.0,337.9 688.0,337.3 694.0,336.5 700.0,335.7 706.0,334.8 712.0,333.8 718.0,332.7 724.0,331.6 730.0,330.3 736.0,329.0 742.0,327.6 748.0,326.1 754.0,324.5 760.0,322.8 766.0,321.1 772.0,319.2 778.0,317.3 784.0,315.3 790.0,313.2 796.0,311.0 802.0,308.7 808.0,306.3 814.0,303.9 820.0,301.3 826.0,298.7 832.0,296.0 838.0,293.2 844.0,290.3 850.0,287.4 856.0,284.3 862.0,281.2 868.0,278.0 874.0,274.7 880.0,271.3 886.0,267.8 892.0,264.2 898.0,260.6 904.0,256.8 910.0,253.0 916.0,249.1 922.0,245.1 928.0,241.0 934.0,236.9 940.0,232.6 946.0,228.3 952.0,223.8 958.0,219.3 964.0,214.7 970.0,210.1 976.0,205.3 982.0,200.4 988.0,195.5 994.0,190.5 1000.0,185.4 1006.0,180.2 1012.0,174.9 1018.0,169.5 1024.0,164.0 1030.0,158.5 1036.0,152.9 1042.0,147.2 1048.0,141.4 1054.0,135.5 1060.0,129.5 1066.0,123.5 1072.0,117.3 1078.0,111.1 1084.0,104.8 1090.0,98.4 1096.0,91.9 1102.0,85.3 1108.0,78.6 1114.0,71.9" fill="none" stroke="#009E73" stroke-width="3"><title>q = 0.5 x 1026 x V^2</title></polyline>
+<line x1="640.0" x2="951.0" y1="224.6" y2="224.6" stroke="#1b1b1b" stroke-width="1" stroke-dasharray="4 3"/>
+<line x1="951.0" x2="951.0" y1="224.6" y2="340.0" stroke="#1b1b1b" stroke-width="1" stroke-dasharray="4 3"/>
+<circle cx="951.0" cy="224.6" r="5.5" fill="#009E73" stroke="#1b1b1b" stroke-width="0.8"><title>sea water: 1.94 kn = 1.000 m/s gives 513.0 Pa</title></circle>
+<text x="943.0" y="212.6" class="b h" text-anchor="end">1.94 kn: 513 Pa</text>
+<text x="880.0" y="380.0" class="b" text-anchor="middle">Sea water, current speed (kn)</text>
+<text x="648.0" y="86.0" class="b h">rho = 1026 kg/m3</text>
+<text x="15.0" y="405.0" class="s">Pressure q in Pa on the vertical axis of both panels. Water is about 840 times denser than air, so 1/29 of the speed gives the same pressure.</text>
+</svg></figure>
+<p>Figure 2. Dynamic pressure against speed for air at 1.225 kg/m3 and sea water at 1026 kg/m3 (UFC Table 4-1, p53). Numbers: <a href="#table-4">Table 4</a> for wind and <a href="#table-10">Table 10</a> for current.</p>
+<div class="wide" id="table-4"><table><thead><tr><th>Code</th><th>Period</th><th class=n>Speed at 10 m (m/s)</th><th class=n>Air density (kg/m3)</th><th>Density from</th><th class=n>q at 10 m (Pa)</th><th class=n>q at 1.225 kg/m3 (Pa)</th><th>Speed basis</th></tr></thead><tbody><tr><td><button type="button" class="tip" aria-describedby="tip-ocimf-meg4">OCIMF MEG4</button></td><td>30 s</td><td class=n>30.867</td><td class=n>1.28</td><td>code</td><td class=n>609.8</td><td class=n>583.6</td><td>3.2.2, p49-50; App. A, p234</td></tr>
+<tr><td>PIANC WG 153B, 30 s</td><td>30 s</td><td class=n>30.867</td><td class=n>1.225</td><td>not established; 1.225 used</td><td class=n>583.6</td><td class=n>583.6</td><td>7.3, p7-152</td></tr>
+<tr><td>PIANC WG 153B, 60 s</td><td>1 min</td><td class=n>29.992</td><td class=n>1.225</td><td>not established; 1.225 used</td><td class=n>550.9</td><td class=n>550.9</td><td>7.3, p7-152</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-bs-6349-1">BS 6349-1</button></td><td>1 min</td><td class=n>28.707</td><td class=n>1.225</td><td>not established; 1.225 used</td><td class=n>504.8</td><td class=n>504.8</td><td>34, p100</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-ufc-4-159-03">UFC 4-159-03</button></td><td>30 s</td><td class=n>32.965</td><td class=n>1.221</td><td>code</td><td class=n>663.4</td><td class=n>665.6</td><td>3-7.1; Table 4-1, p53</td></tr>
+<tr><td>UFC 4-159-03, hurricane</td><td>30 s</td><td class=n>35.160</td><td class=n>1.221</td><td>code</td><td class=n>754.7</td><td class=n>757.2</td><td>Figure 3-5; Table 4-1, p53</td></tr>
+<tr><td>API RP 2SK Method 1</td><td>1 min</td><td class=n>29.992</td><td class=n>1.225</td><td>not established; 1.225 used</td><td class=n>550.9</td><td class=n>550.9</td><td>3.3, p15</td></tr>
+<tr><td>DNV-RP-C205, 1 min</td><td>1 min</td><td class=n>29.992</td><td class=n>1.226</td><td>code</td><td class=n>551.4</td><td class=n>550.9</td><td>2.1.1, p14; 5.2.1, p47</td></tr>
+<tr><td>1 h mean: 2SK M2, OS-E301, ISO</td><td>1 h</td><td class=n>24.823</td><td class=n>1.226</td><td>code</td><td class=n>377.7</td><td class=n>377.4</td><td>2SK 3.3, p15; E301 Ch.2 Sec.1 B301, p23; ISO 7.2, p18</td></tr></tbody></table></div>
+<p>Table 4. Wind pressure at 10 m for each code, from the same storm. Speed on the code&#x27;s own period (from <a href="mooring-wind-basis.md">Mooring wind basis</a>, Table 2), with the code&#x27;s own density where it is established. The last column of numbers uses 1.225 kg/m3 for every code.</p>
+<figure id="figure-3" aria-label="Wind pressure by code"><svg id="pressure-by-code" viewBox="0 0 1160 464" xmlns="http://www.w3.org/2000/svg" width="1160" height="464" role="img">
+<title>Steps 1 to 4: wind pressure at 10 m by code, same storm</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>#pressure-by-code text{font:13px sans-serif;fill:#1b1b1b}#pressure-by-code .t{font-size:15px;font-weight:600}#pressure-by-code .s{font-size:11.5px;fill:#5a5a5a}#pressure-by-code .b{font-weight:600}#pressure-by-code .h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Steps 1 to 4: wind pressure at 10 m by code, same storm</text>
+<line x1="470.0" x2="470.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="470.0" y="400.0" class="s" text-anchor="middle">0</text>
+<line x1="540.0" x2="540.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="540.0" y="400.0" class="s" text-anchor="middle">100</text>
+<line x1="610.0" x2="610.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="610.0" y="400.0" class="s" text-anchor="middle">200</text>
+<line x1="680.0" x2="680.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="680.0" y="400.0" class="s" text-anchor="middle">300</text>
+<line x1="750.0" x2="750.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="750.0" y="400.0" class="s" text-anchor="middle">400</text>
+<line x1="820.0" x2="820.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="820.0" y="400.0" class="s" text-anchor="middle">500</text>
+<line x1="890.0" x2="890.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="890.0" y="400.0" class="s" text-anchor="middle">600</text>
+<line x1="960.0" x2="960.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="960.0" y="400.0" class="s" text-anchor="middle">700</text>
+<line x1="1030.0" x2="1030.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="1030.0" y="400.0" class="s" text-anchor="middle">800</text>
+<text x="470.0" y="62.0" class="s b">q at 10 m (Pa)</text>
+<text x="290.0" y="62.0" class="s b">speed, period, density</text>
+<text x="15.0" y="97.0">OCIMF MEG4</text>
+<text x="290.0" y="97.0" class="s">30.87 m/s, 30 s, 1.28</text>
+<rect x="470.0" y="83.0" width="426.8" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4: 30.867 m/s on 30 s, rho 1.28, q 609.8 Pa</title></rect>
+<text x="904.8" y="98.0" class="b">609.8</text>
+<text x="15.0" y="131.0">PIANC WG 153B, 30 s</text>
+<text x="290.0" y="131.0" class="s">30.87 m/s, 30 s, 1.225</text>
+<rect x="470.0" y="117.0" width="408.5" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 30 s: 30.867 m/s on 30 s, rho 1.225, q 583.6 Pa</title></rect>
+<text x="886.5" y="132.0" class="b">583.6 *</text>
+<text x="15.0" y="165.0">PIANC WG 153B, 60 s</text>
+<text x="290.0" y="165.0" class="s">29.99 m/s, 1 min, 1.225</text>
+<rect x="470.0" y="151.0" width="385.7" height="20.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 60 s: 29.992 m/s on 1 min, rho 1.225, q 550.9 Pa</title></rect>
+<text x="863.7" y="166.0" class="b">550.9 *</text>
+<text x="15.0" y="199.0">BS 6349-1</text>
+<text x="290.0" y="199.0" class="s">28.71 m/s, 1 min, 1.225</text>
+<rect x="470.0" y="185.0" width="353.3" height="20.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1: 28.707 m/s on 1 min, rho 1.225, q 504.8 Pa</title></rect>
+<text x="831.3" y="200.0" class="b">504.8 *</text>
+<text x="15.0" y="233.0">UFC 4-159-03</text>
+<text x="290.0" y="233.0" class="s">32.97 m/s, 30 s, 1.221</text>
+<rect x="470.0" y="219.0" width="464.4" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03: 32.965 m/s on 30 s, rho 1.221, q 663.4 Pa</title></rect>
+<text x="942.4" y="234.0" class="b">663.4</text>
+<text x="15.0" y="267.0">UFC 4-159-03, hurricane</text>
+<text x="290.0" y="267.0" class="s">35.16 m/s, 30 s, 1.221</text>
+<rect x="470.0" y="253.0" width="528.3" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, hurricane: 35.160 m/s on 30 s, rho 1.221, q 754.7 Pa</title></rect>
+<text x="1006.3" y="268.0" class="b">754.7</text>
+<text x="15.0" y="301.0">API RP 2SK Method 1</text>
+<text x="290.0" y="301.0" class="s">29.99 m/s, 1 min, 1.225</text>
+<rect x="470.0" y="287.0" width="385.7" height="20.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK Method 1: 29.992 m/s on 1 min, rho 1.225, q 550.9 Pa</title></rect>
+<text x="863.7" y="302.0" class="b">550.9 *</text>
+<text x="15.0" y="335.0">DNV-RP-C205, 1 min</text>
+<text x="290.0" y="335.0" class="s">29.99 m/s, 1 min, 1.226</text>
+<rect x="470.0" y="321.0" width="386.0" height="20.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205, 1 min: 29.992 m/s on 1 min, rho 1.226, q 551.4 Pa</title></rect>
+<text x="864.0" y="336.0" class="b">551.4</text>
+<text x="15.0" y="369.0">1 h mean: 2SK M2, OS-E301, ISO</text>
+<text x="290.0" y="369.0" class="s">24.82 m/s, 1 h, 1.226</text>
+<rect x="470.0" y="355.0" width="264.4" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>1 h mean: 2SK M2, OS-E301, ISO: 24.823 m/s on 1 h, rho 1.226, q 377.7 Pa</title></rect>
+<text x="742.4" y="370.0" class="b">377.7</text>
+<rect x="15.0" y="419.0" width="14.0" height="14.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>1 h</title></rect>
+<text x="35.0" y="430.0">1 h mean</text>
+<rect x="135.0" y="419.0" width="14.0" height="14.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>1 min</title></rect>
+<text x="155.0" y="430.0">1 min mean</text>
+<rect x="255.0" y="419.0" width="14.0" height="14.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>30 s</title></rect>
+<text x="275.0" y="430.0">30 s mean</text>
+<text x="385.0" y="430.0" class="s">* density not established for this code; 1.225 kg/m3 used</text>
+</svg></figure>
+<p>Figure 3. Steps 1 to 4: wind pressure at 10 m by code. The bar colour gives the averaging period, as on the mooring wind basis page. Numbers: <a href="#table-4">Table 4</a>.</p>
+<ul><li>The averaging period sets the speed. The density then moves the pressure by up to 4.9 %: MEG4&#x27;s 1.28 kg/m3 (Appendix A, p234) against API RP 2A-WSD&#x27;s 1.2198 kg/m3 (2.3.2.c, p20). MEG4&#x27;s density raises its pressure from 583.6 Pa to 609.8 Pa.</li><li>BS 6349-1 is the lowest steady basis: its one-minute speed is 0.85 of the 3 s gust (34, p100).</li><li>The hourly mean is the base of API RP 2SK Method 2, DNV-OS-E301 and ISO 19901-1. These codes add a gust spectrum to it. Its pressure is not comparable with a steady gust on its own (see <a href="mooring-wind-basis.md">Mooring wind basis</a>, Tables 9 and 10).</li></ul>
+<h2 id="step-2-height">Step 2: height</h2>
+<p>A wind speed is quoted at 10 m. The ship&#x27;s hull sits lower and its superstructure higher.</p>
+<figure id="figure-4" aria-label="Pressure against height"><svg id="pressure-height" viewBox="0 0 1160 470" xmlns="http://www.w3.org/2000/svg" width="1160" height="470" role="img">
+<title>Step 2: how the pressure changes with height above the water</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>#pressure-height text{font:13px sans-serif;fill:#1b1b1b}#pressure-height .t{font-size:15px;font-weight:600}#pressure-height .s{font-size:11.5px;fill:#5a5a5a}#pressure-height .b{font-weight:600}#pressure-height .h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Step 2: how the pressure changes with height above the water</text>
+<line x1="90.0" x2="90.0" y1="70.0" y2="400.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="90.0" y="416.0" class="s" text-anchor="middle">0.5</text>
+<line x1="257.5" x2="257.5" y1="70.0" y2="400.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="257.5" y="416.0" class="s" text-anchor="middle">0.75</text>
+<line x1="425.0" x2="425.0" y1="70.0" y2="400.0" stroke="#1b1b1b" stroke-width="1.2"/>
+<text x="425.0" y="416.0" class="s" text-anchor="middle">1</text>
+<line x1="592.5" x2="592.5" y1="70.0" y2="400.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="592.5" y="416.0" class="s" text-anchor="middle">1.25</text>
+<line x1="760.0" x2="760.0" y1="70.0" y2="400.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="760.0" y="416.0" class="s" text-anchor="middle">1.5</text>
+<line x1="90.0" x2="760.0" y1="400.0" y2="400.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="404.0" class="s" text-anchor="end">0</text>
+<line x1="90.0" x2="760.0" y1="358.8" y2="358.8" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="362.8" class="s" text-anchor="end">5</text>
+<line x1="90.0" x2="760.0" y1="317.5" y2="317.5" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="321.5" class="s" text-anchor="end">10</text>
+<line x1="90.0" x2="760.0" y1="276.2" y2="276.2" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="280.2" class="s" text-anchor="end">15</text>
+<line x1="90.0" x2="760.0" y1="235.0" y2="235.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="239.0" class="s" text-anchor="end">20</text>
+<line x1="90.0" x2="760.0" y1="193.8" y2="193.8" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="197.8" class="s" text-anchor="end">25</text>
+<line x1="90.0" x2="760.0" y1="152.5" y2="152.5" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="156.5" class="s" text-anchor="end">30</text>
+<line x1="90.0" x2="760.0" y1="111.2" y2="111.2" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="115.2" class="s" text-anchor="end">35</text>
+<line x1="90.0" x2="760.0" y1="70.0" y2="70.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="82.0" y="74.0" class="s" text-anchor="end">40</text>
+<text x="425.0" y="440.0" class="b" text-anchor="middle">q(z) / q(10 m)</text>
+<text x="15.0" y="58.0" class="s b">height above water (m)</text>
+<polyline points="102.0,391.8 144.6,387.6 178.0,383.5 205.9,379.4 230.0,375.2 251.4,371.1 270.7,367.0 288.3,362.9 304.6,358.8 319.8,354.6 334.0,350.5 347.4,346.4 360.1,342.2 372.1,338.1 383.6,334.0 394.6,329.9 405.1,325.8 415.3,321.6 425.0,317.5 434.4,313.4 443.5,309.2 452.3,305.1 460.8,301.0 469.1,296.9 477.2,292.8 485.0,288.6 492.6,284.5 500.0,280.4 507.3,276.2 514.4,272.1 521.3,268.0 528.1,263.9 534.7,259.8 541.2,255.6 547.5,251.5 553.7,247.4 559.9,243.2 565.9,239.1 571.7,235.0 577.5,230.9 583.2,226.8 588.8,222.6 594.3,218.5 599.7,214.4 605.0,210.2 610.3,206.1 615.4,202.0 620.5,197.9 625.5,193.8 630.4,189.6 635.3,185.5 640.1,181.4 644.9,177.2 649.5,173.1 654.2,169.0 658.7,164.9 663.2,160.8 667.7,156.6 672.1,152.5 676.4,148.4 680.7,144.2 684.9,140.1 689.1,136.0 693.3,131.9 697.4,127.8 701.4,123.6 705.4,119.5 709.4,115.4 713.3,111.2 717.2,107.1 721.1,103.0 724.9,98.9 728.7,94.8 732.4,90.6 736.1,86.5 739.8,82.4 743.4,78.2 747.0,74.1 750.6,70.0" fill="none" stroke="#0072B2" stroke-width="3"><title>UFC Eq. 4-2: 1/7 power on speed</title></polyline>
+<polyline points="800.0,80.0 836.0,80.0" fill="none" stroke="#0072B2" stroke-width="3"><title>UFC Eq. 4-2: 1/7 power on speed</title></polyline>
+<text x="844.0" y="84.0" class="b">UFC Eq. 4-2: 1/7 power on speed</text>
+<polyline points="191.4,391.8 230.7,387.6 258.9,383.5 281.1,379.4 299.4,375.2 315.0,371.1 328.6,367.0 340.7,362.9 351.6,358.8 361.5,354.6 370.6,350.5 379.0,346.4 386.8,342.2 394.1,338.1 401.0,334.0 407.5,329.9 413.6,325.8 419.5,321.6 425.0,317.5 430.3,313.4 435.4,309.2 440.2,305.1 444.9,301.0 449.3,296.9 453.7,292.8 457.8,288.6 461.8,284.5 465.7,280.4 469.5,276.2 473.2,272.1 476.7,268.0 480.1,263.9 483.5,259.8 486.8,255.6 489.9,251.5 493.0,247.4 496.0,243.2 499.0,239.1 501.8,235.0 504.7,230.9 507.4,226.8 510.1,222.6 512.7,218.5 515.3,214.4 517.8,210.2 520.3,206.1 522.7,202.0 525.1,197.9 527.4,193.8 529.7,189.6 531.9,185.5 534.1,181.4 536.3,177.2 538.4,173.1 540.5,169.0 542.6,164.9 544.6,160.8 546.6,156.6 548.6,152.5 550.5,148.4 552.4,144.2 554.3,140.1 556.2,136.0 558.0,131.9 559.8,127.8 561.6,123.6 563.3,119.5 565.0,115.4 566.7,111.2 568.4,107.1 570.1,103.0 571.7,98.9 573.3,94.8 574.9,90.6 576.5,86.5 578.1,82.4 579.6,78.2 581.1,74.1 582.6,70.0" fill="none" stroke="#D55E00" stroke-width="3"><title>Froya, 30 s</title></polyline>
+<polyline points="800.0,102.0 836.0,102.0" fill="none" stroke="#D55E00" stroke-width="3"><title>Froya, 30 s</title></polyline>
+<text x="844.0" y="106.0" class="b">Froya, 30 s</text>
+<polyline points="97.3,391.8 147.1,387.6 184.5,383.5 214.6,379.4 240.1,375.2 262.1,371.1 281.5,367.0 299.0,362.9 314.9,358.8 329.4,354.6 342.9,350.5 355.4,346.4 367.1,342.2 378.1,338.1 388.5,334.0 398.3,329.9 407.6,325.8 416.5,321.6 425.0,317.5 433.1,313.4 440.9,309.2 448.4,305.1 455.6,301.0 462.6,296.9 469.3,292.8 475.7,288.6 482.0,284.5 488.1,280.4 494.0,276.2 499.7,272.1 505.3,268.0 510.7,263.9 516.0,259.8 521.1,255.6 526.1,251.5 531.0,247.4 535.8,243.2 540.4,239.1 545.0,235.0 549.5,230.9 553.8,226.8 558.1,222.6 562.3,218.5 566.4,214.4 570.4,210.2 574.3,206.1 578.2,202.0 582.0,197.9 585.7,193.8 589.4,189.6 593.0,185.5 596.5,181.4 600.0,177.2 603.4,173.1 606.8,169.0 610.1,164.9 613.4,160.8 616.6,156.6 619.8,152.5 622.9,148.4 626.0,144.2 629.0,140.1 632.0,136.0 634.9,131.9 637.8,127.8 640.7,123.6 643.5,119.5 646.3,115.4 649.1,111.2 651.8,107.1 654.5,103.0 657.2,98.9 659.8,94.8 662.4,90.6 664.9,86.5 667.5,82.4 670.0,78.2 672.4,74.1 674.9,70.0" fill="none" stroke="#009E73" stroke-width="3" stroke-dasharray="6 4"><title>Froya, 1 h</title></polyline>
+<polyline points="800.0,124.0 836.0,124.0" fill="none" stroke="#009E73" stroke-width="3" stroke-dasharray="6 4"><title>Froya, 1 h</title></polyline>
+<text x="844.0" y="128.0" class="b">Froya, 1 h</text>
+<line x1="90.0" x2="760.0" y1="358.8" y2="358.8" stroke="#CC79A7" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="96.0" y="353.8" class="s h">hull centroid, 5.0 m, 2300 m2</text>
+<line x1="90.0" x2="760.0" y1="235.0" y2="235.0" stroke="#CC79A7" stroke-width="1.5" stroke-dasharray="2 3"/>
+<text x="96.0" y="230.0" class="s h">superstructure centroid, 20.0 m, 600 m2</text>
+<text x="800.0" y="150.0" class="s">UFC carries the height inside Cyw</text>
+<text x="800.0" y="170.0" class="s">(Eq. 4-2, p55): speed at 10 m,</text>
+<text x="800.0" y="190.0" class="s">then (h/10)^(2/7) on pressure.</text>
+<text x="800.0" y="210.0" class="s"></text>
+<text x="800.0" y="230.0" class="s">DNV, ISO and API take the speed at</text>
+<text x="800.0" y="250.0" class="s">the height of each area (DNV-RP-C205</text>
+<text x="800.0" y="270.0" class="s">5.2.1, p47) from the Froya profile</text>
+<text x="800.0" y="290.0" class="s">(2.3.2.12, p16-17). The gustier the</text>
+<text x="800.0" y="310.0" class="s">period, the flatter the profile.</text>
+<text x="800.0" y="330.0" class="s"></text>
+<text x="800.0" y="350.0" class="s">MEG4, PIANC and BS 6349-1 quote the</text>
+<text x="800.0" y="370.0" class="s">speed at 10 m; their height rule is</text>
+<text x="800.0" y="390.0" class="s">not established here.</text>
+<text x="15.0" y="455.0" class="s">Ratio 1 at 10 m. Below 10 m every treatment lowers the pressure, above 10 m it raises it.</text>
+</svg></figure>
+<p>Figure 4. Pressure ratio q(z)/q(10 m) against height for the three height treatments, with the generic ship&#x27;s area centroids. Numbers: <a href="#table-5">Table 5</a>.</p>
+<div class="wide" id="table-5"><table><thead><tr><th>Height treatment</th><th class=n>Area-weighted q(z) / q(10 m)</th><th>Source</th></tr></thead><tbody><tr><td>Flat: speed and pressure taken at 10 m</td><td class=n>1.000</td><td>MEG4, PIANC, BS 6349-1 as quoted</td></tr>
+<tr><td>UFC Eq. 4-2: (h/10)^(2/7) at mid heights</td><td class=n>0.903</td><td>UFC 4-159-03, p55</td></tr>
+<tr><td>Froya profile, 30 s</td><td class=n>0.937</td><td>DNV-RP-C205 2.3.2.12, p16-17</td></tr>
+<tr><td>Froya profile, 1 h</td><td class=n>0.907</td><td>DNV-RP-C205 2.3.2.12, p16-17</td></tr></tbody></table></div>
+<p>Table 5. Area-weighted height factor on the pressure at 10 m for the generic laden ship.</p>
+<ul><li>On this ship the height step is between 0.90 and 0.94 for every treatment that has one: most of the windage is the hull, below 10 m. A taller ship, or one in ballast, moves this step.</li><li>UFC builds the profile into its coefficient (Eq. 4-2, p55). The offshore codes apply the speed at the height of each area (DNV-RP-C205 5.2.1, p47). The two should not be applied together: a UFC Cyw with a speed already raised to the superstructure height counts the height twice.</li></ul>
+<h2 id="step-5-coefficient">Step 5: coefficient</h2>
+<div class="wide" id="table-6"><table><thead><tr><th>System</th><th>Model</th><th class=n>Coefficient</th><th>Height or condition</th><th class=n>Area (m2)</th><th>Source</th></tr></thead><tbody><tr><td>Ship</td><td>UFC Eq. 4-2</td><td class=n>0.920</td><td>UFC (h/10)^(2/7)</td><td class=n>2900</td><td>UFC 2020 Eq. 4-2 and Table 4-2, p55</td></tr>
+<tr><td>Ship</td><td>API RP 2A overall</td><td class=n>1.000</td><td>Froya U(T, z)</td><td class=n>2900</td><td>API RP 2A-WSD 2.3.2.e, p20</td></tr>
+<tr><td>Ship</td><td>DNV block (bound)</td><td class=n>1.200</td><td>Froya U(T, z)</td><td class=n>2900</td><td>DNV-RP-C205 Table 5-5, p50</td></tr>
+<tr><td>Barge</td><td>UFC Eq. 4-2</td><td class=n>0.820</td><td>UFC (h/10)^(2/7)</td><td class=n>270</td><td>UFC 2020 Eq. 4-2 and Table 4-2, p55</td></tr>
+<tr><td>Barge</td><td>API RP 2A overall</td><td class=n>1.000</td><td>Froya U(T, z)</td><td class=n>270</td><td>API RP 2A-WSD 2.3.2.e, p20</td></tr>
+<tr><td>Barge</td><td>DNV block (bound)</td><td class=n>1.133</td><td>Froya U(T, z)</td><td class=n>270</td><td>DNV-RP-C205 Table 5-5, p50</td></tr>
+<tr><td>Dolphin</td><td>API RP 2A cylinder</td><td class=n>0.500</td><td>Froya U(T, z)</td><td class=n>10.8</td><td>API RP 2A-WSD 2.3.2.e, p20</td></tr>
+<tr><td>Dolphin</td><td>DNV cylinder</td><td class=n>0.524</td><td>Froya U(T, z)</td><td class=n>10.8</td><td>DNV-RP-C205 5.4.1 and 5.4.3, p48; 6.7.1.5, p56; Table 6-2, p57</td></tr>
+<tr><td>Ship</td><td>UFC Cyc, current</td><td class=n>2.282</td><td>T/d 0.80, chi 8.75</td><td class=n>2760</td><td>UFC 2020 Eq. 4-9 to 4-13, p68-71</td></tr>
+<tr><td>Dolphin</td><td>DNV CD, current</td><td class=n>0.650 to 0.894</td><td>smooth to rough (k 3 mm)</td><td class=n>21.6</td><td>DNV-RP-C205 6.7.1.5, p56; Table 6-1, p56</td></tr></tbody></table></div>
+<p>Table 6. Pressure coefficients used on this page, by system. Wind coefficients act on the pressure at 10 m, after the height factor of the model.</p>
+<figure id="figure-5" aria-label="Wind coefficient models"><svg id="pressure-coefficients" viewBox="0 0 1160 432" xmlns="http://www.w3.org/2000/svg" width="1160" height="432" role="img">
+<title>Step 5: wind coefficient models on the same system</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>#pressure-coefficients text{font:13px sans-serif;fill:#1b1b1b}#pressure-coefficients .t{font-size:15px;font-weight:600}#pressure-coefficients .s{font-size:11.5px;fill:#5a5a5a}#pressure-coefficients .b{font-weight:600}#pressure-coefficients .h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Step 5: wind coefficient models on the same system</text>
+<line x1="430.0" x2="430.0" y1="64.0" y2="364.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="430.0" y="382.0" class="s" text-anchor="middle">0</text>
+<line x1="494.3" x2="494.3" y1="64.0" y2="364.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="494.3" y="382.0" class="s" text-anchor="middle">0.2</text>
+<line x1="558.6" x2="558.6" y1="64.0" y2="364.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="558.6" y="382.0" class="s" text-anchor="middle">0.4</text>
+<line x1="622.9" x2="622.9" y1="64.0" y2="364.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="622.9" y="382.0" class="s" text-anchor="middle">0.6</text>
+<line x1="687.1" x2="687.1" y1="64.0" y2="364.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="687.1" y="382.0" class="s" text-anchor="middle">0.8</text>
+<line x1="751.4" x2="751.4" y1="64.0" y2="364.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="751.4" y="382.0" class="s" text-anchor="middle">1</text>
+<line x1="815.7" x2="815.7" y1="64.0" y2="364.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="815.7" y="382.0" class="s" text-anchor="middle">1.2</text>
+<line x1="880.0" x2="880.0" y1="64.0" y2="364.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="880.0" y="382.0" class="s" text-anchor="middle">1.4</text>
+<text x="15.0" y="90.0" class="b">Ship</text>
+<text x="170.0" y="90.0">UFC Eq. 4-2</text>
+<rect x="430.0" y="76.0" width="267.0" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>Ship, UFC Eq. 4-2: C 0.920 x height 0.903 = 0.831</title></rect>
+<rect x="697.0" y="76.0" width="28.7" height="18.0" fill="#b0d2e5" stroke="#0072B2" stroke-width="0.6"><title>Ship, UFC Eq. 4-2: C alone 0.920</title></rect>
+<text x="733.7" y="90.0" class="s">C 0.920, x height 0.903 = 0.831</text>
+<text x="170.0" y="122.0">API RP 2A overall</text>
+<rect x="430.0" y="108.0" width="301.1" height="18.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>Ship, API RP 2A overall: C 1.000 x height 0.937 = 0.937</title></rect>
+<rect x="731.1" y="108.0" width="20.3" height="18.0" fill="#b0dfd2" stroke="#009E73" stroke-width="0.6"><title>Ship, API RP 2A overall: C alone 1.000</title></rect>
+<text x="759.4" y="122.0" class="s">C 1.000, x height 0.937 = 0.937</text>
+<text x="170.0" y="154.0">DNV block (bound)</text>
+<rect x="430.0" y="140.0" width="361.3" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Ship, DNV block (bound): C 1.200 x height 0.937 = 1.124</title></rect>
+<rect x="791.3" y="140.0" width="24.4" height="18.0" fill="#f5dfb0" stroke="#E69F00" stroke-width="0.6"><title>Ship, DNV block (bound): C alone 1.200</title></rect>
+<text x="823.7" y="154.0" class="s">C 1.200, x height 0.937 = 1.124</text>
+<line x1="12.0" x2="1140.0" y1="173.0" y2="173.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="196.0" class="b">Barge</text>
+<text x="170.0" y="196.0">UFC Eq. 4-2</text>
+<rect x="430.0" y="182.0" width="153.3" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>Barge, UFC Eq. 4-2: C 0.820 x height 0.582 = 0.477</title></rect>
+<rect x="583.3" y="182.0" width="110.3" height="18.0" fill="#b0d2e5" stroke="#0072B2" stroke-width="0.6"><title>Barge, UFC Eq. 4-2: C alone 0.820</title></rect>
+<text x="701.6" y="196.0" class="s">C 0.820, x height 0.582 = 0.477</text>
+<text x="170.0" y="228.0">API RP 2A overall</text>
+<rect x="430.0" y="214.0" width="228.2" height="18.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>Barge, API RP 2A overall: C 1.000 x height 0.710 = 0.710</title></rect>
+<rect x="658.2" y="214.0" width="93.2" height="18.0" fill="#b0dfd2" stroke="#009E73" stroke-width="0.6"><title>Barge, API RP 2A overall: C alone 1.000</title></rect>
+<text x="759.4" y="228.0" class="s">C 1.000, x height 0.710 = 0.710</text>
+<text x="170.0" y="260.0">DNV block (bound)</text>
+<rect x="430.0" y="246.0" width="258.6" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Barge, DNV block (bound): C 1.133 x height 0.710 = 0.805</title></rect>
+<rect x="688.6" y="246.0" width="105.7" height="18.0" fill="#f5dfb0" stroke="#E69F00" stroke-width="0.6"><title>Barge, DNV block (bound): C alone 1.133</title></rect>
+<text x="802.3" y="260.0" class="s">C 1.133, x height 0.710 = 0.805</text>
+<line x1="12.0" x2="1140.0" y1="279.0" y2="279.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="302.0" class="b">Dolphin</text>
+<text x="170.0" y="302.0">API RP 2A cylinder</text>
+<rect x="430.0" y="288.0" width="130.6" height="18.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>Dolphin, API RP 2A cylinder: C 0.500 x height 0.812 = 0.406</title></rect>
+<rect x="560.6" y="288.0" width="30.1" height="18.0" fill="#b0dfd2" stroke="#009E73" stroke-width="0.6"><title>Dolphin, API RP 2A cylinder: C alone 0.500</title></rect>
+<text x="598.7" y="302.0" class="s">C 0.500, x height 0.812 = 0.406</text>
+<text x="170.0" y="334.0">DNV cylinder</text>
+<rect x="430.0" y="320.0" width="136.9" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Dolphin, DNV cylinder: C 0.524 x height 0.812 = 0.426</title></rect>
+<rect x="566.9" y="320.0" width="31.6" height="18.0" fill="#f5dfb0" stroke="#E69F00" stroke-width="0.6"><title>Dolphin, DNV cylinder: C alone 0.524</title></rect>
+<text x="606.5" y="334.0" class="s">C 0.524, x height 0.812 = 0.426</text>
+<text x="15.0" y="420.0" class="s">Solid bar: coefficient times the height factor of 30 s wind, which multiplies q at 10 m. Pale part: what the low height takes off the coefficient.</text>
+</svg></figure>
+<p>Figure 5. Wind coefficient times the height factor on the same system. The pale part is what the low height of the area takes off the coefficient. Numbers: <a href="#table-6">Table 6</a>.</p>
+<figure id="figure-6" aria-label="Current coefficient against draft over depth"><svg id="pressure-current-cyc" viewBox="0 0 1160 440" xmlns="http://www.w3.org/2000/svg" width="1160" height="440" role="img">
+<title>Step 5 for current: the coefficient grows as the keel nears the seabed (UFC Eq. 4-10)</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>#pressure-current-cyc text{font:13px sans-serif;fill:#1b1b1b}#pressure-current-cyc .t{font-size:15px;font-weight:600}#pressure-current-cyc .s{font-size:11.5px;fill:#5a5a5a}#pressure-current-cyc .b{font-weight:600}#pressure-current-cyc .h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Step 5 for current: the coefficient grows as the keel nears the seabed (UFC Eq. 4-10)</text>
+<line x1="80.0" x2="80.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="80.0" y="386.0" class="s" text-anchor="middle">0</text>
+<line x1="148.0" x2="148.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="148.0" y="386.0" class="s" text-anchor="middle">0.1</text>
+<line x1="216.0" x2="216.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="216.0" y="386.0" class="s" text-anchor="middle">0.2</text>
+<line x1="284.0" x2="284.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="284.0" y="386.0" class="s" text-anchor="middle">0.3</text>
+<line x1="352.0" x2="352.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="352.0" y="386.0" class="s" text-anchor="middle">0.4</text>
+<line x1="420.0" x2="420.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="420.0" y="386.0" class="s" text-anchor="middle">0.5</text>
+<line x1="488.0" x2="488.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="488.0" y="386.0" class="s" text-anchor="middle">0.6</text>
+<line x1="556.0" x2="556.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="556.0" y="386.0" class="s" text-anchor="middle">0.7</text>
+<line x1="624.0" x2="624.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="624.0" y="386.0" class="s" text-anchor="middle">0.8</text>
+<line x1="692.0" x2="692.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="692.0" y="386.0" class="s" text-anchor="middle">0.9</text>
+<line x1="760.0" x2="760.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="760.0" y="386.0" class="s" text-anchor="middle">1</text>
+<line x1="80.0" x2="760.0" y1="370.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="374.0" class="s" text-anchor="end">0</text>
+<line x1="80.0" x2="760.0" y1="325.9" y2="325.9" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="329.9" class="s" text-anchor="end">0.5</text>
+<line x1="80.0" x2="760.0" y1="281.8" y2="281.8" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="285.8" class="s" text-anchor="end">1</text>
+<line x1="80.0" x2="760.0" y1="237.6" y2="237.6" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="241.6" class="s" text-anchor="end">1.5</text>
+<line x1="80.0" x2="760.0" y1="193.5" y2="193.5" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="197.5" class="s" text-anchor="end">2</text>
+<line x1="80.0" x2="760.0" y1="149.4" y2="149.4" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="153.4" class="s" text-anchor="end">2.5</text>
+<line x1="80.0" x2="760.0" y1="105.3" y2="105.3" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="109.3" class="s" text-anchor="end">3</text>
+<text x="420.0" y="410.0" class="b" text-anchor="middle">draft over water depth, T/d</text>
+<text x="15.0" y="58.0" class="s b">Cyc</text>
+<polyline points="80.0,312.6 93.6,312.5 107.2,312.2 120.8,311.8 134.4,311.1 148.0,310.3 161.6,309.3 175.2,308.2 188.8,306.8 202.4,305.3 216.0,303.6 229.6,301.7 243.2,299.6 256.8,297.4 270.4,294.9 284.0,292.3 297.6,289.5 311.2,286.6 324.8,283.4 338.4,280.1 352.0,276.6 365.6,272.9 379.2,269.0 392.8,265.0 406.4,260.8 420.0,256.3 433.6,251.8 447.2,247.0 460.8,242.0 474.4,236.9 488.0,231.6 501.6,226.1 515.2,220.4 528.8,214.6 542.4,208.6 556.0,202.4 569.6,196.0 583.2,189.4 596.8,182.7 610.4,175.7 624.0,168.6 637.6,161.3 651.2,153.9 664.8,146.2 678.4,138.4 692.0,130.4 705.6,122.2 719.2,113.8 732.8,105.3 746.4,96.6 760.0,87.6" fill="none" stroke="#0072B2" stroke-width="3"><title>K = 2</title></polyline>
+<polyline points="800.0,80.0 836.0,80.0" fill="none" stroke="#0072B2" stroke-width="3"><title>K = 2</title></polyline>
+<text x="844.0" y="84.0" class="b">K = 2: most ships and barges</text>
+<polyline points="80.0,312.6 93.6,312.6 107.2,312.6 120.8,312.5 134.4,312.5 148.0,312.4 161.6,312.2 175.2,312.0 188.8,311.7 202.4,311.3 216.0,310.8 229.6,310.2 243.2,309.5 256.8,308.6 270.4,307.6 284.0,306.5 297.6,305.2 311.2,303.7 324.8,302.1 338.4,300.2 352.0,298.2 365.6,295.9 379.2,293.4 392.8,290.7 406.4,287.7 420.0,284.5 433.6,281.0 447.2,277.2 460.8,273.1 474.4,268.7 488.0,264.0 501.6,259.0 515.2,253.6 528.8,247.9 542.4,241.9 556.0,235.4 569.6,228.6 583.2,221.4 596.8,213.8 610.4,205.8 624.0,197.4 637.6,188.6 651.2,179.3 664.8,169.5 678.4,159.3 692.0,148.6 705.6,137.4 719.2,125.8 732.8,113.6 746.4,100.9 760.0,87.6" fill="none" stroke="#E69F00" stroke-width="3" stroke-dasharray="6 4"><title>K = 3</title></polyline>
+<polyline points="800.0,102.0 836.0,102.0" fill="none" stroke="#E69F00" stroke-width="3" stroke-dasharray="6 4"><title>K = 3</title></polyline>
+<text x="844.0" y="106.0" class="b">K = 3: few tests</text>
+<polyline points="80.0,312.6 93.6,312.6 107.2,312.6 120.8,312.6 134.4,312.6 148.0,312.6 161.6,312.6 175.2,312.6 188.8,312.6 202.4,312.5 216.0,312.5 229.6,312.5 243.2,312.4 256.8,312.3 270.4,312.2 284.0,312.0 297.6,311.8 311.2,311.6 324.8,311.2 338.4,310.8 352.0,310.3 365.6,309.6 379.2,308.9 392.8,307.9 406.4,306.8 420.0,305.6 433.6,304.0 447.2,302.3 460.8,300.2 474.4,297.8 488.0,295.1 501.6,292.0 515.2,288.4 528.8,284.4 542.4,279.9 556.0,274.8 569.6,269.1 583.2,262.7 596.8,255.5 610.4,247.6 624.0,238.9 637.6,229.2 651.2,218.5 664.8,206.8 678.4,193.9 692.0,179.8 705.6,164.3 719.2,147.5 732.8,129.2 746.4,109.3 760.0,87.6" fill="none" stroke="#CC79A7" stroke-width="3" stroke-dasharray="6 4"><title>K = 5</title></polyline>
+<polyline points="800.0,124.0 836.0,124.0" fill="none" stroke="#CC79A7" stroke-width="3" stroke-dasharray="6 4"><title>K = 5</title></polyline>
+<text x="844.0" y="128.0" class="b">K = 5: few tests</text>
+<circle cx="624.0" cy="168.6" r="7" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.8"><title>ship laden: T/d 0.80, Cyc 2.282</title></circle>
+<text x="614.0" y="158.6" class="b h" text-anchor="end">ship laden: 2.28</text>
+<circle cx="397.3" cy="263.6" r="7" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.8"><title>ship ballast: T/d 0.47, Cyc 1.206</title></circle>
+<text x="387.3" y="253.6" class="b h" text-anchor="end">ship ballast: 1.21</text>
+<circle cx="420.0" cy="272.8" r="7" fill="#009E73" stroke="#1b1b1b" stroke-width="0.8"><title>barge: T/d 0.50, Cyc 1.101</title></circle>
+<text x="430.0" y="294.8" class="b h">barge: 1.10</text>
+<text x="800.0" y="154.0" class="s">Deep water (T/d near 0): C0 = 0.22 sqrt(chi)</text>
+<text x="800.0" y="174.0" class="s">(Eq. 4-11, p71); chi from the hull form.</text>
+<text x="800.0" y="194.0" class="s"></text>
+<text x="800.0" y="214.0" class="s">Keel on the seabed (T/d = 1): C1 = 3.2,</text>
+<text x="800.0" y="234.0" class="s">for currents up to 1.5 m/s in wide</text>
+<text x="800.0" y="254.0" class="s">harbours (p71-72).</text>
+<text x="800.0" y="274.0" class="s"></text>
+<text x="800.0" y="294.0" class="s">K: exponent of Eq. 4-10 (p71).</text>
+<text x="800.0" y="314.0" class="s"></text>
+<text x="800.0" y="334.0" class="s">The generic ship&#x27;s curve is drawn;</text>
+<text x="800.0" y="354.0" class="s">the barge has its own chi.</text>
+<text x="15.0" y="425.0" class="s">Curves: generic ship, chi from its hull form. Points: generic ship laden and in ballast, and the deck barge.</text>
+</svg></figure>
+<p>Figure 6. UFC transverse current coefficient against draft over water depth, for the generic ship&#x27;s hull form. The coefficient grows as the keel nears the seabed, because the water can no longer pass under the hull. Numbers: <a href="#table-6">Table 6</a> and <a href="#table-10">Table 10</a>.</p>
+<ul><li>For a ship in wind, DNV-RP-C205 gives no coefficient of its own and points to Isherwood (1972) (5.4.6, p49). The DNV block value of Table 5-5 (p50) is for a body standing on a surface. It is used here as an upper reference, not as a ship coefficient.</li><li>UFC states its own coefficient as 0.92 plus or minus 0.1 for a typical ship (p55). That band alone is a factor of 1.24 on the force.</li><li>For a pile, DNV and API agree within 5 %: 0.524 against 0.500. The roughness from marine growth moves the current drag of the same pile by a factor of 1.38 (0.650 to 0.894, DNV-RP-C205 6.7.1.5, p56).</li></ul>
+<h2 id="worked-generic-case">Worked generic case</h2>
+<p>Three systems at a berth and one offshore. None of them is a real structure.</p>
+<div class="wide" id="table-7"><table><thead><tr><th>System</th><th>Geometry</th><th>Wind area</th><th>Water depth</th></tr></thead><tbody><tr><td>Ship</td><td>LwL 230 m, B 32.2 m, T 12 m laden and 7 m ballast, Cb 0.8, Cm 0.98</td><td>hull 2300 m2 laden, superstructure 600 m2 to 30 m</td><td>15 m</td></tr>
+<tr><td>Barge</td><td>90 m x 27 m, depth 6 m, draft 3 m, no deck cargo</td><td>270 m2 side above water</td><td>6 m</td></tr>
+<tr><td>Dolphin</td><td>one tubular pile, D 1.8 m</td><td>6 m above water</td><td>12 m</td></tr></tbody></table></div>
+<p>Table 7. Inputs of the generic systems. The ship&#x27;s wind geometry is the moored-ship benchmark of <a href="benchmark-structures.md">Benchmark structures</a>.</p>
+<div class="wide" id="table-8"><table><thead><tr><th>System</th><th>Load</th><th>Speed</th><th class=n>q (Pa)</th><th class=n>Height x coefficient (or profile x coefficient)</th><th class=n>Area (m2)</th><th class=n>Force (kN)</th><th>Basis</th></tr></thead><tbody><tr><td>Ship at berth</td><td>Wind</td><td>30.87 m/s, 30 s, 10 m</td><td class=n>609.8</td><td class=n>0.831</td><td class=n>2900</td><td class=n>1468.7</td><td>OCIMF MEG4 pressure, UFC Eq. 4-2</td></tr>
+<tr><td>Barge</td><td>Wind</td><td>30.87 m/s, 30 s, 10 m</td><td class=n>609.8</td><td class=n>0.477</td><td class=n>270</td><td class=n>78.5</td><td>OCIMF MEG4 pressure, UFC Eq. 4-2</td></tr>
+<tr><td>Dolphin</td><td>Wind</td><td>30.87 m/s, 30 s, 10 m</td><td class=n>609.8</td><td class=n>0.426</td><td class=n>10.8</td><td class=n>2.8</td><td>OCIMF MEG4 pressure, DNV cylinder</td></tr>
+<tr><td>Ship, offshore mooring (mean)</td><td>Wind</td><td>24.82 m/s, 1 h, 10 m</td><td class=n>377.7</td><td class=n>1.088</td><td class=n>2900</td><td class=n>1191.8</td><td>1 h mean: 2SK M2, OS-E301, ISO pressure, DNV block (bound)</td></tr>
+<tr><td>Ship at berth</td><td>Current</td><td>1.00 m/s</td><td class=n>513.0</td><td class=n>2.282</td><td class=n>2760</td><td class=n>3231.4</td><td>UFC Eq. 4-9, laden, T/d 0.80</td></tr>
+<tr><td>Barge</td><td>Current</td><td>1.00 m/s</td><td class=n>513.0</td><td class=n>1.101</td><td class=n>270</td><td class=n>152.5</td><td>UFC Eq. 4-9, T/d 0.50</td></tr>
+<tr><td>Dolphin</td><td>Current</td><td>1.00 m/s</td><td class=n>513.0</td><td class=n>0.696</td><td class=n>21.6</td><td class=n>7.7</td><td>DNV cylinder, rough</td></tr></tbody></table></div>
+<p>Table 8. One line per system and load, through the whole chain. Wind uses the MEG4 pressure with a coefficient model whose clause was read; offshore uses the hourly mean, to which the spectrum codes add the gusts.</p>
+<div class="wide" id="table-9"><table><thead><tr><th>Pressure basis</th><th class=n>q at 10 m (Pa)</th><th class=n>UFC Eq. 4-2 (kN)</th><th class=n>API RP 2A overall (kN)</th><th class=n>DNV block (bound) (kN)</th></tr></thead><tbody><tr><td><button type="button" class="tip" aria-describedby="tip-ocimf-meg4">OCIMF MEG4</button></td><td class=n>609.8</td><td class=n>1468.7</td><td class=n>1656.6</td><td class=n>1987.9</td></tr>
+<tr><td>PIANC WG 153B, 30 s</td><td class=n>583.6</td><td class=n>1405.6</td><td class=n>1585.4</td><td class=n>1902.5</td></tr>
+<tr><td>PIANC WG 153B, 60 s</td><td class=n>550.9</td><td class=n>1327.1</td><td class=n>1490.9</td><td class=n>1789.1</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-bs-6349-1">BS 6349-1</button></td><td class=n>504.8</td><td class=n>1215.9</td><td class=n>1367.4</td><td class=n>1640.9</td></tr>
+<tr><td><button type="button" class="tip" aria-describedby="tip-ufc-4-159-03">UFC 4-159-03</button></td><td class=n>663.4</td><td class=n>1598.0</td><td class=n>1799.5</td><td class=n>2159.4</td></tr>
+<tr><td>UFC 4-159-03, hurricane</td><td class=n>754.7</td><td class=n>1817.9</td><td class=n>2043.7</td><td class=n>2452.5</td></tr>
+<tr><td>API RP 2SK Method 1</td><td class=n>550.9</td><td class=n>1327.1</td><td class=n>1490.9</td><td class=n>1789.1</td></tr>
+<tr><td>DNV-RP-C205, 1 min</td><td class=n>551.4</td><td class=n>1328.1</td><td class=n>1492.1</td><td class=n>1790.5</td></tr>
+<tr><td>1 h mean: 2SK M2, OS-E301, ISO</td><td class=n>377.7</td><td class=n>909.8</td><td class=n>993.2</td><td class=n>1191.8</td></tr></tbody></table></div>
+<p>Table 9. Beam wind force on the generic laden ship, every pressure basis with every coefficient model.</p>
+<figure id="figure-7" aria-label="Ship wind force matrix"><svg id="pressure-ship-matrix" viewBox="0 0 1160 618" xmlns="http://www.w3.org/2000/svg" width="1160" height="618" role="img">
+<title>Steps 6 to 8: beam wind force on the generic ship (kN), pressure basis by coefficient model</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>#pressure-ship-matrix text{font:13px sans-serif;fill:#1b1b1b}#pressure-ship-matrix .t{font-size:15px;font-weight:600}#pressure-ship-matrix .s{font-size:11.5px;fill:#5a5a5a}#pressure-ship-matrix .b{font-weight:600}#pressure-ship-matrix .h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Steps 6 to 8: beam wind force on the generic ship (kN), pressure basis by coefficient model</text>
+<line x1="400.0" x2="400.0" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="400.0" y="564.0" class="s" text-anchor="middle">0</text>
+<line x1="523.1" x2="523.1" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="523.1" y="564.0" class="s" text-anchor="middle">500</text>
+<line x1="646.2" x2="646.2" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="646.2" y="564.0" class="s" text-anchor="middle">1000</text>
+<line x1="769.2" x2="769.2" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="769.2" y="564.0" class="s" text-anchor="middle">1500</text>
+<line x1="892.3" x2="892.3" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="892.3" y="564.0" class="s" text-anchor="middle">2000</text>
+<line x1="1015.4" x2="1015.4" y1="72.0" y2="548.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="1015.4" y="564.0" class="s" text-anchor="middle">2500</text>
+<text x="15.0" y="106.0">OCIMF MEG4</text>
+<rect x="400.0" y="84.0" width="361.5" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4, UFC Eq. 4-2: q10 609.8 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1468.7 kN</title></rect>
+<text x="767.5" y="94.0" class="s">1469</text>
+<rect x="400.0" y="97.0" width="407.8" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4, API RP 2A overall: q10 609.8 Pa x height 0.937 x C 1.000 x A 2900 m2 = 1656.6 kN</title></rect>
+<text x="813.8" y="107.0" class="s">1657</text>
+<rect x="400.0" y="110.0" width="489.3" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4, DNV block (bound): q10 609.8 Pa x height 0.937 x C 1.200 x A 2900 m2 = 1987.9 kN</title></rect>
+<text x="895.3" y="120.0" class="s">1988</text>
+<text x="15.0" y="158.0">PIANC WG 153B, 30 s</text>
+<rect x="400.0" y="136.0" width="346.0" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 30 s, UFC Eq. 4-2: q10 583.6 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1405.6 kN</title></rect>
+<text x="752.0" y="146.0" class="s">1406</text>
+<rect x="400.0" y="149.0" width="390.3" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 30 s, API RP 2A overall: q10 583.6 Pa x height 0.937 x C 1.000 x A 2900 m2 = 1585.4 kN</title></rect>
+<text x="796.3" y="159.0" class="s">1585</text>
+<rect x="400.0" y="162.0" width="468.3" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 30 s, DNV block (bound): q10 583.6 Pa x height 0.937 x C 1.200 x A 2900 m2 = 1902.5 kN</title></rect>
+<text x="874.3" y="172.0" class="s">1902</text>
+<line x1="12.0" x2="1140.0" y1="132.0" y2="132.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="210.0">PIANC WG 153B, 60 s</text>
+<rect x="400.0" y="188.0" width="326.7" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 60 s, UFC Eq. 4-2: q10 550.9 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1327.1 kN</title></rect>
+<text x="732.7" y="198.0" class="s">1327</text>
+<rect x="400.0" y="201.0" width="367.0" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 60 s, API RP 2A overall: q10 550.9 Pa x height 0.933 x C 1.000 x A 2900 m2 = 1490.9 kN</title></rect>
+<text x="773.0" y="211.0" class="s">1491</text>
+<rect x="400.0" y="214.0" width="440.4" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 60 s, DNV block (bound): q10 550.9 Pa x height 0.933 x C 1.200 x A 2900 m2 = 1789.1 kN</title></rect>
+<text x="846.4" y="224.0" class="s">1789</text>
+<line x1="12.0" x2="1140.0" y1="184.0" y2="184.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="262.0">BS 6349-1</text>
+<rect x="400.0" y="240.0" width="299.3" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1, UFC Eq. 4-2: q10 504.8 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1215.9 kN</title></rect>
+<text x="705.3" y="250.0" class="s">1216</text>
+<rect x="400.0" y="253.0" width="336.6" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1, API RP 2A overall: q10 504.8 Pa x height 0.934 x C 1.000 x A 2900 m2 = 1367.4 kN</title></rect>
+<text x="742.6" y="263.0" class="s">1367</text>
+<rect x="400.0" y="266.0" width="403.9" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1, DNV block (bound): q10 504.8 Pa x height 0.934 x C 1.200 x A 2900 m2 = 1640.9 kN</title></rect>
+<text x="809.9" y="276.0" class="s">1641</text>
+<line x1="12.0" x2="1140.0" y1="236.0" y2="236.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="314.0">UFC 4-159-03</text>
+<rect x="400.0" y="292.0" width="393.4" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, UFC Eq. 4-2: q10 663.4 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1598.0 kN</title></rect>
+<text x="799.4" y="302.0" class="s">1598</text>
+<rect x="400.0" y="305.0" width="443.0" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, API RP 2A overall: q10 663.4 Pa x height 0.935 x C 1.000 x A 2900 m2 = 1799.5 kN</title></rect>
+<text x="849.0" y="315.0" class="s">1800</text>
+<rect x="400.0" y="318.0" width="531.5" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, DNV block (bound): q10 663.4 Pa x height 0.935 x C 1.200 x A 2900 m2 = 2159.4 kN</title></rect>
+<text x="937.5" y="328.0" class="s">2159</text>
+<line x1="12.0" x2="1140.0" y1="288.0" y2="288.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="366.0">UFC 4-159-03, hurricane</text>
+<rect x="400.0" y="344.0" width="447.5" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, hurricane, UFC Eq. 4-2: q10 754.7 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1817.9 kN</title></rect>
+<text x="853.5" y="354.0" class="s">1818</text>
+<rect x="400.0" y="357.0" width="503.1" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, hurricane, API RP 2A overall: q10 754.7 Pa x height 0.934 x C 1.000 x A 2900 m2 = 2043.7 kN</title></rect>
+<text x="909.1" y="367.0" class="s">2044</text>
+<rect x="400.0" y="370.0" width="603.7" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, hurricane, DNV block (bound): q10 754.7 Pa x height 0.934 x C 1.200 x A 2900 m2 = 2452.5 kN</title></rect>
+<text x="1009.7" y="380.0" class="s">2452</text>
+<line x1="12.0" x2="1140.0" y1="340.0" y2="340.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="418.0">API RP 2SK Method 1</text>
+<rect x="400.0" y="396.0" width="326.7" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK Method 1, UFC Eq. 4-2: q10 550.9 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1327.1 kN</title></rect>
+<text x="732.7" y="406.0" class="s">1327</text>
+<rect x="400.0" y="409.0" width="367.0" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK Method 1, API RP 2A overall: q10 550.9 Pa x height 0.933 x C 1.000 x A 2900 m2 = 1490.9 kN</title></rect>
+<text x="773.0" y="419.0" class="s">1491</text>
+<rect x="400.0" y="422.0" width="440.4" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK Method 1, DNV block (bound): q10 550.9 Pa x height 0.933 x C 1.200 x A 2900 m2 = 1789.1 kN</title></rect>
+<text x="846.4" y="432.0" class="s">1789</text>
+<line x1="12.0" x2="1140.0" y1="392.0" y2="392.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="470.0">DNV-RP-C205, 1 min</text>
+<rect x="400.0" y="448.0" width="326.9" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205, 1 min, UFC Eq. 4-2: q10 551.4 Pa x height 0.903 x C 0.920 x A 2900 m2 = 1328.1 kN</title></rect>
+<text x="732.9" y="458.0" class="s">1328</text>
+<rect x="400.0" y="461.0" width="367.3" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205, 1 min, API RP 2A overall: q10 551.4 Pa x height 0.933 x C 1.000 x A 2900 m2 = 1492.1 kN</title></rect>
+<text x="773.3" y="471.0" class="s">1492</text>
+<rect x="400.0" y="474.0" width="440.7" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205, 1 min, DNV block (bound): q10 551.4 Pa x height 0.933 x C 1.200 x A 2900 m2 = 1790.5 kN</title></rect>
+<text x="846.7" y="484.0" class="s">1791</text>
+<line x1="12.0" x2="1140.0" y1="444.0" y2="444.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="522.0">1 h mean: 2SK M2, OS-E301, ISO</text>
+<rect x="400.0" y="500.0" width="224.0" height="12.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>1 h mean: 2SK M2, OS-E301, ISO, UFC Eq. 4-2: q10 377.7 Pa x height 0.903 x C 0.920 x A 2900 m2 = 909.8 kN</title></rect>
+<text x="630.0" y="510.0" class="s">910</text>
+<rect x="400.0" y="513.0" width="244.5" height="12.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>1 h mean: 2SK M2, OS-E301, ISO, API RP 2A overall: q10 377.7 Pa x height 0.907 x C 1.000 x A 2900 m2 = 993.2 kN</title></rect>
+<text x="650.5" y="523.0" class="s">993</text>
+<rect x="400.0" y="526.0" width="293.4" height="12.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>1 h mean: 2SK M2, OS-E301, ISO, DNV block (bound): q10 377.7 Pa x height 0.907 x C 1.200 x A 2900 m2 = 1191.8 kN</title></rect>
+<text x="699.4" y="536.0" class="s">1192</text>
+<line x1="12.0" x2="1140.0" y1="496.0" y2="496.0" stroke="#d9dee5" stroke-width="1.0"/>
+<rect x="15.0" y="585.0" width="14.0" height="14.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC Eq. 4-2</title></rect>
+<text x="35.0" y="596.0">UFC Eq. 4-2</text>
+<rect x="147.5" y="585.0" width="14.0" height="14.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2A overall</title></rect>
+<text x="167.5" y="596.0">API RP 2A overall</text>
+<rect x="325.0" y="585.0" width="14.0" height="14.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>DNV block (bound)</title></rect>
+<text x="345.0" y="596.0">DNV block (bound)</text>
+<text x="512.5" y="596.0" class="s">Laden ship, 2900 m2, beam wind.</text>
+</svg></figure>
+<p>Figure 7. Steps 6 to 8: beam wind force on the generic ship. Each row is a pressure basis (Table 4), each colour a coefficient model (Table 6). A code is matched to its own model only where that model is established: UFC with UFC Eq. 4-2, DNV with the block value as an upper reference. Numbers: <a href="#table-9">Table 9</a>.</p>
+<div class="wide" id="table-10"><table><thead><tr><th>System</th><th>Case</th><th class=n>q (Pa)</th><th class=n>Profile factor</th><th class=n>Coefficient</th><th class=n>Area (m2)</th><th class=n>Force (kN)</th><th>Source</th></tr></thead><tbody><tr><td>Ship at berth</td><td>UFC Eq. 4-9, laden, T/d 0.80</td><td class=n>513.0</td><td class=n>1.000</td><td class=n>2.282</td><td class=n>2760</td><td class=n>3231.4</td><td>UFC 2020 Eq. 4-9 to 4-13, p68-71</td></tr>
+<tr><td>Ship at berth</td><td>UFC deep water C0, laden</td><td class=n>513.0</td><td class=n>1.000</td><td class=n>0.651</td><td class=n>2760</td><td class=n>921.4</td><td>UFC 2020 Eq. 4-11, p71</td></tr>
+<tr><td>Ship at berth</td><td>UFC Eq. 4-9, ballast, T/d 0.47</td><td class=n>513.0</td><td class=n>1.000</td><td class=n>1.206</td><td class=n>1610</td><td class=n>996.0</td><td>UFC 2020 Eq. 4-9 to 4-13, p68-71</td></tr>
+<tr><td>Ship at berth</td><td>UFC deep water C0, ballast</td><td class=n>513.0</td><td class=n>1.000</td><td class=n>0.651</td><td class=n>1610</td><td class=n>537.5</td><td>UFC 2020 Eq. 4-11, p71</td></tr>
+<tr><td>Barge</td><td>UFC Eq. 4-9, T/d 0.50</td><td class=n>513.0</td><td class=n>1.000</td><td class=n>1.101</td><td class=n>270</td><td class=n>152.5</td><td>UFC 2020 Eq. 4-9 to 4-13, p68-71</td></tr>
+<tr><td>Dolphin</td><td>DNV cylinder, smooth</td><td class=n>513.0</td><td class=n>0.778</td><td class=n>0.650</td><td class=n>21.6</td><td class=n>5.6</td><td>DNV-RP-C205 6.2.1, p52; 6.7.1.5, p56</td></tr>
+<tr><td>Dolphin</td><td>DNV cylinder, rough</td><td class=n>513.0</td><td class=n>0.778</td><td class=n>0.894</td><td class=n>21.6</td><td class=n>7.7</td><td>DNV-RP-C205 6.2.1, p52; 6.7.1.5, p56</td></tr></tbody></table></div>
+<p>Table 10. Current force at 1.0 m/s, beam on. UFC Eq. 4-9 takes one speed with no profile. The dolphin rows take 1.0 m/s at the surface and integrate the 1/7 power profile over the pile.</p>
+<ul><li>On the laden ship at T/d 0.80, 1 m/s of current gives 3231 kN, more than twice the 1469 kN of the MEG4 wind with the UFC coefficient. In deep water the same current gives 921 kN.</li><li>The barge has a small windage and a deep draft for its size: current exceeds wind on it as well.</li><li>On the dolphin, wind and current are both a few kN. Wave drag is usually larger there; see below.</li></ul>
+<h2 id="what-dominates-the-spread">What dominates the spread</h2>
+<div class="wide" id="table-11"><table><thead><tr><th>Step</th><th class=n>Max / min force</th><th class=n>As a change</th><th>Between</th></tr></thead><tbody><tr><td>Averaging period and gust ratio (steady codes)</td><td class=n>1.500</td><td class=n>+50.0 %</td><td>BS 6349-1 one minute to UFC hurricane 30 s</td></tr>
+<tr><td>Averaging, hourly mean to the largest steady</td><td class=n>2.006</td><td class=n>+100.6 %</td><td>1 h mean (spectrum codes) to UFC hurricane 30 s</td></tr>
+<tr><td>Area: laden or ballast windage</td><td class=n>1.397</td><td class=n>+39.7 %</td><td>project input, not a code choice</td></tr>
+<tr><td>Coefficient model</td><td class=n>1.304</td><td class=n>+30.4 %</td><td>UFC Eq. 4-2, API RP 2A 1.0, DNV block</td></tr>
+<tr><td>Height treatment</td><td class=n>1.108</td><td class=n>+10.8 %</td><td>flat 10 m, UFC 1/7 power, Froya profile</td></tr>
+<tr><td>Air density</td><td class=n>1.049</td><td class=n>+4.9 %</td><td>API 1.2198 to MEG4 1.28</td></tr>
+<tr><td>Direction, beam sector</td><td class=n>1.003</td><td class=n>+0.3 %</td><td>UFC Eq. 4-3 peak against 1</td></tr></tbody></table></div>
+<p>Table 11. Wind on the generic laden ship: the largest over the smallest force when one step is changed and the others are held.</p>
+<div class="wide" id="table-12"><table><thead><tr><th>Step</th><th class=n>Max / min force</th><th class=n>As a change</th><th>Between</th></tr></thead><tbody><tr><td>Coefficient: underkeel clearance (deep water to T/d)</td><td class=n>3.507</td><td class=n>+250.7 %</td><td>UFC C0 to Cyc at T/d 0.80</td></tr>
+<tr><td>Area: laden or ballast draft</td><td class=n>1.714</td><td class=n>+71.4 %</td><td>project input, not a code choice</td></tr>
+<tr><td>Coefficient: exponent K</td><td class=n>1.536</td><td class=n>+53.6 %</td><td>K = 2, 3, 5</td></tr>
+<tr><td>Speed profile over the draft</td><td class=n>1.177</td><td class=n>+17.7 %</td><td>surface speed against the mean square of a 1/7 power profile</td></tr>
+<tr><td>Water density</td><td class=n>1.027</td><td class=n>+2.7 %</td><td>fresh 999 to salt 1026</td></tr></tbody></table></div>
+<p>Table 12. Current on the generic laden ship, same form.</p>
+<figure id="figure-8" aria-label="What moves the force"><svg id="pressure-spread" viewBox="0 0 1160 602" xmlns="http://www.w3.org/2000/svg" width="1160" height="602" role="img">
+<title>What moves the force on the generic ship: max/min ratio of each step</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>#pressure-spread text{font:13px sans-serif;fill:#1b1b1b}#pressure-spread .t{font-size:15px;font-weight:600}#pressure-spread .s{font-size:11.5px;fill:#5a5a5a}#pressure-spread .b{font-weight:600}#pressure-spread .h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">What moves the force on the generic ship: max/min ratio of each step</text>
+<line x1="470.0" x2="470.0" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="470.0" y="538.0" class="s" text-anchor="middle">x1</text>
+<line x1="545.7" x2="545.7" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="545.7" y="538.0" class="s" text-anchor="middle">x1.25</text>
+<line x1="607.5" x2="607.5" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="607.5" y="538.0" class="s" text-anchor="middle">x1.5</text>
+<line x1="705.0" x2="705.0" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="705.0" y="538.0" class="s" text-anchor="middle">x2</text>
+<line x1="842.5" x2="842.5" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="842.5" y="538.0" class="s" text-anchor="middle">x3</text>
+<line x1="940.0" x2="940.0" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="940.0" y="538.0" class="s" text-anchor="middle">x4</text>
+<text x="15.0" y="76.0" class="b">Wind</text>
+<text x="15.0" y="102.0">Averaging period and gust ratio (steady codes)</text>
+<rect x="470.0" y="89.0" width="137.5" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Averaging period and gust ratio (steady codes): x1.500 (BS 6349-1 one minute to UFC hurricane 30 s)</title></rect>
+<text x="615.5" y="103.0" class="b">x1.50</text>
+<text x="15.0" y="136.0">Averaging, hourly mean to the largest steady</text>
+<rect x="470.0" y="123.0" width="236.1" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Averaging, hourly mean to the largest steady: x2.006 (1 h mean (spectrum codes) to UFC hurricane 30 s)</title></rect>
+<text x="714.1" y="137.0" class="b">x2.01</text>
+<text x="15.0" y="170.0">Area: laden or ballast windage</text>
+<rect x="470.0" y="157.0" width="113.2" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Area: laden or ballast windage: x1.397 (project input, not a code choice)</title></rect>
+<text x="591.2" y="171.0" class="b">x1.40</text>
+<text x="15.0" y="204.0">Coefficient model</text>
+<rect x="470.0" y="191.0" width="90.1" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Coefficient model: x1.304 (UFC Eq. 4-2, API RP 2A 1.0, DNV block)</title></rect>
+<text x="568.1" y="205.0" class="b">x1.30</text>
+<text x="15.0" y="238.0">Height treatment</text>
+<rect x="470.0" y="225.0" width="34.7" height="18.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Height treatment: x1.108 (flat 10 m, UFC 1/7 power, Froya profile)</title></rect>
+<text x="512.7" y="239.0" class="b">x1.11</text>
+<text x="15.0" y="272.0">Air density</text>
+<rect x="470.0" y="259.0" width="16.3" height="18.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Air density: x1.049 (API 1.2198 to MEG4 1.28)</title></rect>
+<text x="494.3" y="273.0" class="b">x1.05</text>
+<text x="15.0" y="306.0">Direction, beam sector</text>
+<rect x="470.0" y="293.0" width="1.2" height="18.0" fill="#5a5a5a" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Direction, beam sector: x1.003 (UFC Eq. 4-3 peak against 1)</title></rect>
+<text x="479.2" y="307.0" class="b">x1.00</text>
+<line x1="12.0" x2="1140.0" y1="326.0" y2="326.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="344.0" class="b">Current</text>
+<text x="15.0" y="370.0">Coefficient: underkeel clearance (deep water to T/d)</text>
+<rect x="470.0" y="357.0" width="425.4" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Coefficient: underkeel clearance (deep water to T/d): x3.507 (UFC C0 to Cyc at T/d 0.80)</title></rect>
+<text x="903.4" y="371.0" class="b">x3.51</text>
+<text x="15.0" y="404.0">Area: laden or ballast draft</text>
+<rect x="470.0" y="391.0" width="182.7" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Area: laden or ballast draft: x1.714 (project input, not a code choice)</title></rect>
+<text x="660.7" y="405.0" class="b">x1.71</text>
+<text x="15.0" y="438.0">Coefficient: exponent K</text>
+<rect x="470.0" y="425.0" width="145.5" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Coefficient: exponent K: x1.536 (K = 2, 3, 5)</title></rect>
+<text x="623.5" y="439.0" class="b">x1.54</text>
+<text x="15.0" y="472.0">Speed profile over the draft</text>
+<rect x="470.0" y="459.0" width="55.3" height="18.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Speed profile over the draft: x1.177 (surface speed against the mean square of a 1/7 power profile)</title></rect>
+<text x="533.3" y="473.0" class="b">x1.18</text>
+<text x="15.0" y="506.0">Water density</text>
+<rect x="470.0" y="493.0" width="9.0" height="18.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Water density: x1.027 (fresh 999 to salt 1026)</title></rect>
+<text x="487.0" y="507.0" class="b">x1.03</text>
+<text x="15.0" y="572.0" class="s">Log scale: equal lengths are equal factors. Colour gives the kind of step as in Figure 1. Area is a project input (loading condition), not a code choice.</text>
+</svg></figure>
+<p>Figure 8. Each step&#x27;s max/min ratio on a log scale, wind above and current below. Numbers: <a href="#table-11">Table 11</a> and <a href="#table-12">Table 12</a>.</p>
+<ul><li><strong>Wind: get the averaging period right first.</strong> It is the largest code choice. It is also where a speed quoted without its period does the most harm (<a href="mooring-wind-basis.md">Mooring wind basis</a>, Table 7).</li><li><strong>Wind: then the coefficient and the loading condition.</strong> The coefficient model and the windage area are of the same size, 1.30 and 1.40. Run the ballast condition: the larger windage is a project input that no code choice can recover.</li><li><strong>Current: the underkeel clearance is the load.</strong> Measure or state the water depth and draft. The method&#x27;s limits matter as much: UFC&#x27;s coefficient is for currents up to 1.5 m/s in wide harbours (p71-72).</li><li><strong>Density is a small step for both</strong> (5 % in air, 3 % in water). Brackish water sits between the two water values.</li><li>The steps multiply. The largest wind case on this ship, UFC hurricane pressure with the DNV block, is 2.02 times the smallest steady case, BS 6349-1 with UFC Eq. 4-2 (Table 9).</li></ul>
+<h2 id="wave-drag-is-the-same-pressure">Wave drag is the same pressure</h2>
+<p>The drag part of Morison&#x27;s equation is the same form: f = 0.5 rho CD D |u| u per unit length, with u the water particle velocity from waves and current together (DNV-RP-C205 6.2.1, p52). The drag coefficient of a cylinder depends on roughness (6.7.1.5, p56) and, in waves, on the Keulegan-Carpenter number (6.7.2, p56). The inertia part has no pressure form of this kind. Wave kinematics are outside this page.</p>
+<h2 id="checks-against-published-examples">Checks against published examples</h2>
+<div class="wide" id="table-13"><table><thead><tr><th>Quantity</th><th class=n>Printed</th><th class=n>This module</th><th class=n>Difference</th></tr></thead><tbody><tr><td>chi (Figure 4-11)</td><td class=n>14.89</td><td class=n>14.890</td><td class=n>+0.00 %</td></tr>
+<tr><td>C0 (Figure 4-11)</td><td class=n>0.8489</td><td class=n>0.8489</td><td class=n>+0.00 %</td></tr>
+<tr><td>Fyc at T/d 0.096, d 45.7 m (kN, Table 4-6)</td><td class=n>547</td><td class=n>548.5</td><td class=n>+0.27 %</td></tr>
+<tr><td>Fyc at T/d 0.288, d 15.2 m (kN, Table 4-6)</td><td class=n>658</td><td class=n>657.7</td><td class=n>-0.05 %</td></tr>
+<tr><td>Fyc at T/d 0.576, d 7.6 m (kN, Table 4-6)</td><td class=n>1028</td><td class=n>1026.3</td><td class=n>-0.17 %</td></tr>
+<tr><td>Fyc at T/d 0.72, d 6.1 m (kN, Table 4-6)</td><td class=n>1303</td><td class=n>1302.7</td><td class=n>-0.02 %</td></tr>
+<tr><td>Fyc at T/d 0.96, d 4.6 m (kN, Table 4-6)</td><td class=n>1899</td><td class=n>1899.9</td><td class=n>+0.05 %</td></tr>
+<tr><td>Cyw / C, destroyer (p59-60)</td><td class=n>0.940</td><td class=n>0.940</td><td class=n>-0.03 %</td></tr>
+<tr><td>fyw at 5 deg (Figure 4-4)</td><td class=n>0.069</td><td class=n>0.069</td><td class=n>+0.72 %</td></tr>
+<tr><td>fyw at 30 deg (Figure 4-4)</td><td class=n>0.500</td><td class=n>0.500</td><td class=n>-0.00 %</td></tr>
+<tr><td>fyw at 45 deg (Figure 4-4)</td><td class=n>0.782</td><td class=n>0.782</td><td class=n>-0.06 %</td></tr>
+<tr><td>fyw at 60 deg (Figure 4-4)</td><td class=n>0.957</td><td class=n>0.957</td><td class=n>+0.02 %</td></tr>
+<tr><td>fyw at 75 deg (Figure 4-4)</td><td class=n>1.003</td><td class=n>1.003</td><td class=n>+0.01 %</td></tr>
+<tr><td>fyw at 90 deg (Figure 4-4)</td><td class=n>1.000</td><td class=n>1.000</td><td class=n>+0.00 %</td></tr></tbody></table></div>
+<p>Table 13. UFC 4-159-03 (12 March 2020) worked examples, recomputed. The current method reproduces Table 4-6 (p73) within 0.3 %, and the wind height part and shape function reproduce p59-60 and Figure 4-4.</p>
+<h2 id="not-established-and-what-to-read-next">Not established, and what to read next</h2>
+<ul><li><strong>Wind and current coefficients of MEG4, PIANC WG 153B, BS 6349-1, API RP 2SK and ISO 19901-1.</strong> The clauses were not read for this page; open the held copies at their force sections and record each as a register entry with clause and page.</li><li><strong>Current speed basis of every code except DNV-RP-C205.</strong> UFC states no averaging period or profile for its current speed.</li><li><strong>The current edition of UFC 4-159-03.</strong> The force methods moved to UFS 4-159-03, which is not public.</li><li><strong>Shielding by a wharf or a second ship.</strong> UFC allows a reduced hull area for wind from land (p60); it is not quantified here.</li><li><strong>Yaw moment and longitudinal force.</strong> This page treats the beam force only.</li></ul>
+<h2 id="continual-improvement">Continual improvement</h2>
+<ul><li>Each new coefficient read from a held copy becomes a register entry and a column in Table 6. The spread study then updates itself.</li><li>A project that uses this page should run its own geometry through <code>pressure_chain</code> with laden and ballast windage, and its measured water depth.</li><li>Next steps: add the longitudinal and yaw terms, and a wharf-shielding case.</li></ul>
+<h2 id="method-and-regeneration">Method and regeneration</h2>
+<p>Code: <code>digitalmodel.wind.pressure_chain</code> (the chain, the systems and the spread study) and <code>digitalmodel.wind.pressure_report</code> (tables, figures, HTML edition). Run <code>python -m digitalmodel.wind.pressure_report --write</code> to regenerate this page. Code values are in <code>src/digitalmodel/wind/data/wind_basis_register.yml</code>, and the per-code records are in <code>src/digitalmodel/wind/data/pressure_chain_codes.yml</code>. Tests are in <code>tests/wind/test_wind_pressure_chain.py</code>.</p>
+<ul><li>Wind speeds come from the Froya conversion of the mooring wind basis page, at 10 m.</li><li>The Froya height factor is the area-weighted (U(T, z)/U(T, 10))^2 at each part&#x27;s centroid, using the DNV-RP-C205 2.3.2.12 coefficients (p16-17). The UFC height factor is the bracket of Eq. 4-2 divided by its area.</li><li>The current profile factor is the mean of (v/v_surface)^2 over the wetted depth, with the 1/7 power law of DNV-RP-C205 4.1.4.1 (p44).</li><li>Each spread step is the ratio of the largest to the smallest force with only that step changed.</li><li>Member current loads by profile and code are in <code>digitalmodel.current_loads</code>, which uses the same DNV drag data. Its register lists the sea-water density as 1025.0 kg/m3, still to verify. DNV-RP-C205 Table F-1 (p123) gives 1025.9 kg/m3 at 15 degC. That entry is left unchanged here.</li></ul>
+<div class="wide"><div class="section" id="provenance"><h2>Data provenance</h2><p>This report is a <strong>view</strong> over the sources below; values are read from them, not copied in.</p><p>Code edition: listed by code in Tables 1 and 2; Units: SI; Validated path: screening</p><table><thead><tr><th>Kind</th><th>Identifier</th><th>Digest</th><th>Retrieved</th><th>Description</th></tr></thead><tbody><tr><td>file</td><td>src/digitalmodel/wind/data/wind_basis_register.yml</td><td>13da9c7506ddaa14635bc133a67d77cd7d9d0fc78be5bc9855699fbc83b6ffe7</td><td></td><td>code values</td></tr><tr><td>file</td><td>src/digitalmodel/wind/data/pressure_chain_codes.yml</td><td>5db0df619af2fb935252381becc65b6c933a52d9c2bc783a8f8bbbea3c26ea90</td><td></td><td>how each code builds the force</td></tr></tbody></table></div></div>
+</main>
+<div hidden>
+<div id="tip-api-2sk"><strong>API RP 2SK</strong>, 3rd edition, October 2005<dl><dt>What it asks for on a mooring</dt><dd>Permanent mooring: Method 2. Mobile mooring: either method (3.3, p15)</dd><dt>Reference speed and averaging</dt><dd>One-minute mean for Method 1, one-hour mean for Method 2, both at 10 m above still water (3.3, p15)</dd><dt>What is steady, what is peak</dt><dd>Method 1 holds one speed constant. Method 2 holds the hourly mean constant and adds a varying part from a gust spectrum (3.3, p15)</dd><dt>When a dynamic analysis is asked for</dt><dd>Final design of a permanent mooring uses the gusting wind unless the steady minute is shown to be more severe (3.3, p15)</dd></dl><p>How it is known: clause read in the edition named, 21 December 2026.</p></div>
+<div id="tip-dnv-os-e301"><strong>DNV-OS-E301</strong>, October 2010<dl><dt>What it asks for on a mooring</dt><dd>Hourly mean plus NPD/ISO spectrum. A steady one-minute wind is accepted only in place of a missing squall record (Ch.2 Sec.1 B302 to B307, p24-25)</dd><dt>Reference speed and averaging</dt><dd>One-hour mean at 10 m, normally the 100-year value (Ch.2 Sec.1 B301, p23, and B304, p24)</dd><dt>What is steady, what is peak</dt><dd>Hourly mean plus a gust part that drives slow motion. The mean and the gust force are both included (Ch.2 Sec.1 B302, p24, and C103, p29)</dd><dt>When a dynamic analysis is asked for</dt><dd>Always for the gust part, because the load is defined as mean plus spectrum (Ch.2 Sec.1 B302, p24)</dd></dl><p>How it is known: clause read in the edition named, 21 December 2026.</p></div>
+<div id="tip-ocimf-meg4"><strong>OCIMF MEG4</strong>, 4th edition, 2018<dl><dt>What it asks for on a mooring</dt><dd>Steady 60 kn check of the ship&#x27;s lines for a standard berth (3.2.2, p49-50)</dd><dt>Reference speed and averaging</dt><dd>60 kn from any direction, as a 30 s mean at 10 m (3.2.2, p49-50)</dd><dt>What is steady, what is peak</dt><dd>The 30 s speed is held constant. Shorter gusts are left out because a moored ship does not follow them (9.3.4.1, p208)</dd><dt>When a dynamic analysis is asked for</dt><dd>Not needed for the standard criteria (3.2.2, p49-50; 9.3.4.1, p208)</dd></dl><p>How it is known: desk notes made with the document open, 19 December 2026; not read again.</p></div>
+<div id="tip-pianc-153b"><strong>PIANC WG 153B</strong>, 2022<dl><dt>What it asks for on a mooring</dt><dd>Static check early, dynamic mooring analysis before the design is final (p7-152 and p7-163)</dd><dt>Reference speed and averaging</dt><dd>Site wind. 30 s to 60 s mean where no other guidance applies (7.3, p7-152)</dd><dt>What is steady, what is peak</dt><dd>Constant speed for the static check, wind time series for the dynamic one (7.3, p7-152)</dd><dt>When a dynamic analysis is asked for</dt><dd>Recommended in the later design phases unless the site is benign (p7-163)</dd></dl><p>How it is known: desk notes made with the document open, 19 December 2026; not read again.</p></div>
+<div id="tip-bs-6349-1"><strong>BS 6349-1</strong>, 2000<dl><dt>What it asks for on a mooring</dt><dd>Steady one-minute wind on the ship (34, p100)</dd><dt>Reference speed and averaging</dt><dd>One-minute speed for ships, taken as 0.85 of the 3 s gust (34, p100)</dd><dt>What is steady, what is peak</dt><dd>The one-minute speed is held constant (34, p100)</dd><dt>When a dynamic analysis is asked for</dt><dd>not established</dd></dl><p>How it is known: desk notes made with the document open, 19 December 2026; not read again.</p></div>
+<div id="tip-ufc-4-159-03"><strong>UFC 4-159-03</strong>, 2005 with Change 2, June 2016<dl><dt>What it asks for on a mooring</dt><dd>Steady 30 s wind for service types 1 and 2, dynamic analysis considered above them (3-3.1 and 3-3.2, p28-29)</dd><dt>Reference speed and averaging</dt><dd>30 s mean at 10 m for ships of about 1000 tons displacement and above. Smaller craft follow shorter gusts (3-8.1, p38)</dd><dt>What is steady, what is peak</dt><dd>The 30 s speed is held constant for mooring service types 1 and 2 (3-3.1, p28)</dd><dt>When a dynamic analysis is asked for</dt><dd>Discussed for service types 3 and 4 and for extreme events (3-3.2, p29)</dd></dl><p>How it is known: desk notes made with the document open, 19 December 2026; not read again.</p></div>
+<div id="tip-dnv-rp-c205"><strong>DNV-RP-C205</strong>, October 2010<dl><dt>What it asks for on a mooring</dt><dd>Slow wind force on an anchored floater comes from a wind spectrum (5.6.1.2, p51)</dd><dt>Reference speed and averaging</dt><dd>Climate given as a ten-minute mean at 10 m. Names the one-minute mean as the usual meaning of sustained wind (2.1.1 and 2.1.2.1, p14)</dd><dt>What is steady, what is peak</dt><dd>Sustained speed for the load on the whole structure, a shorter mean for one component (5.1, p47)</dd><dt>When a dynamic analysis is asked for</dt><dd>When the wind has energy near a natural frequency. Notes slow surge, sway and yaw of anchored floaters (5.1, p47; 5.6.1.2, p51)</dd></dl><p>How it is known: clause read in the edition named, 21 December 2026.</p></div>
+<div id="tip-iso-19901-1"><strong>ISO 19901-1</strong>, 2005, final draft text<dl><dt>What it asks for on a mooring</dt><dd>Floating structures: wind in detail, with the gust spectrum about the hourly mean (7.2, p18; A.7.2, p36-37)</dd><dt>Reference speed and averaging</dt><dd>One-hour mean at 10 m. Defines sustained wind as a mean over ten minutes or longer (3.37, p7; A.7.3, p37)</dd><dt>What is steady, what is peak</dt><dd>Local load: 3 s gust. Whole structure: 5 s below 50 m wide, 15 s above. With extreme waves: one minute, or one hour if the structure hardly responds (A.7.2, p37)</dd><dt>When a dynamic analysis is asked for</dt><dd>Considered when the structure responds strongly at periods above 20 s. Floating structures need the wind studied in detail (7.2, p18; A.7.2, p37)</dd></dl><p>How it is known: clause read in the edition named, 21 December 2026.</p></div>
+<div id="tip-api-2a"><strong>API RP 2A-WSD</strong>, 21st edition with supplements<dl><dt>What it asks for on a mooring</dt><dd>Written for fixed platforms; no mooring rule in the wind clause (2.3.2, p18-20)</dd><dt>Reference speed and averaging</dt><dd>One-hour mean at 32.8 ft (10 m). A speed needs its height and duration to mean anything (2.3.2.a and b, p18-19)</dd><dt>What is steady, what is peak</dt><dd>3 s for a member, 5 s for a structure below 50 m wide, 15 s above. With extreme waves: one minute, or one hour if it hardly responds (2.3.2.b.3, p19)</dd><dt>When a dynamic analysis is asked for</dt><dd>When the wind has energy near the platform&#x27;s natural frequencies (2.3.2.a, p18)</dd></dl><p>How it is known: clause read in the edition named, 21 December 2026.</p></div>
+<div id="tip-api-2met"><strong>API RP 2MET</strong>, 2nd edition, January 2021<dl><dt>What it asks for on a mooring</dt><dd>not established</dd><dt>Reference speed and averaging</dt><dd>One-hour mean at 10 m. For squalls, the peak one-minute mean (A.7.3.2, p49; A.7.3.4, p51)</dd><dt>What is steady, what is peak</dt><dd>Same choice of period by use as ISO (A.7.2, p48-49)</dd><dt>When a dynamic analysis is asked for</dt><dd>Considered above a 20 s period of excitation (A.7.2, p48-49)</dd></dl><p>How it is known: desk notes made with the document open, 19 December 2026; not read again.</p></div>
+<div id="tip-asce-7"><strong>ASCE 7</strong>, 7-02 (2002)<dl><dt>What it asks for on a mooring</dt><dd>Buildings and other structures; not a mooring code</dd><dt>Reference speed and averaging</dt><dd>3 s gust; the averaging clause itself is not established (Commentary Figure C6-2, p298)</dd><dt>What is steady, what is peak</dt><dd>A gust-effect factor of 0.85 lowers the 3 s pressure on a rigid structure (6.5.8.1, p30)</dd><dt>When a dynamic analysis is asked for</dt><dd>not established</dd></dl><p>How it is known: confirmed register entries only.</p></div>
+<div id="tip-en-1991-1-4"><strong>EN 1991-1-4</strong>, 2005 with A1:2010, recommended values<dl><dt>What it asks for on a mooring</dt><dd>Buildings and other structures; not a mooring code</dd><dt>Reference speed and averaging</dt><dd>Mean wind; 600 s averaging in the structural-factor procedure (Annex B, p102-105)</dd><dt>What is steady, what is peak</dt><dd>Peak pressure is the mean pressure times 1 + 7 Iv, with Iv the turbulence intensity (4.5, Expression 4.8, p22-23)</dd><dt>When a dynamic analysis is asked for</dt><dd>not established</dd></dl><p>How it is known: confirmed register entries only.</p></div>
+</div><div id="tip" role="tooltip" hidden></div><script>
+(function(){var box=document.getElementById('tip'),now=null;
+function show(b){now=b;box.innerHTML=document.getElementById(b.getAttribute('aria-describedby')).innerHTML;box.hidden=false;
+var r=b.getBoundingClientRect(),h=box.offsetHeight,w=box.offsetWidth;
+box.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';
+box.style.top=(r.bottom+h+12<innerHeight?r.bottom+6:Math.max(8,r.top-h-6))+'px';}
+function hide(){now=null;box.hidden=true;}
+document.querySelectorAll('.tip').forEach(function(b){b.addEventListener('mouseenter',function(){show(b)});
+b.addEventListener('focus',function(){show(b)});b.addEventListener('mouseleave',hide);b.addEventListener('blur',hide);
+b.addEventListener('click',function(){show(b)});});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});addEventListener('scroll',function(){if(now)hide();},true);})();
+
+(function(){var c=document.getElementById('chooser');if(!c)return;
+var ans=document.getElementById('chooser-answer'),first=ans.innerHTML;
+function group(g){c.querySelectorAll('.pick[data-group]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-group')===g));});
+c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=!!g&&b.getAttribute('data-in')!==g;});}
+function pick(id,keep){var src=document.getElementById('choice-'+id);if(!src)return;ans.innerHTML=src.innerHTML;
+group(src.getAttribute('data-group'));
+c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-leaf')===id));});
+document.querySelectorAll('svg .leaf').forEach(function(g){var on=g.getAttribute('data-leaf')===id;g.classList.toggle('on',on);g.classList.toggle('off',!on);});}
+function reset(){ans.innerHTML=first;group(null);c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=false;b.setAttribute('aria-pressed','false');});
+document.querySelectorAll('svg .leaf').forEach(function(g){g.classList.remove('on');g.classList.remove('off');});}
+c.querySelectorAll('.pick[data-group]').forEach(function(b){b.addEventListener('click',function(){group(b.getAttribute('data-group'));});});
+c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-leaf'));});});
+document.getElementById('chooser-reset').addEventListener('click',reset);
+document.querySelectorAll('svg .leaf').forEach(function(g){var id=g.getAttribute('data-leaf');
+g.addEventListener('click',function(){pick(id);});g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(id);}});});
+c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=false;});})();
+</script></body></html>
