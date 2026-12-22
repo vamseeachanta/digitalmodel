@@ -42,8 +42,9 @@ API RP 1111) was found; the in-house modules remain the only implementation.
 - `geotechnical/`: axial pile capacity (`piles.py`, `pile_capacity.py`), p-y
   curves and a Winkler solver (`py_curves.py`), drivability, CPT, anchors,
   mudmats, scour, slope stability, spudcans.
-- `geotechnical/crosscheck.py`: lazy in-process cross-check adapters for
-  openpile 1.0.3 and groundhog 0.15.0 (tests run only with both installed).
+- `geotechnical/crosscheck.py`: cross-check adapters for openpile 1.0.3 and
+  groundhog 0.15.0, run in a separate process through
+  `scripts/oss_pilots/geotech_gpl_worker.py` (#5773).
 - Tests: `tests/fatigue/` (about 60 files, including C203 hand values and the
   counting contract), `tests/geotechnical/`, `tests/test_wall_thickness*.py`.
 - Units: `src/digitalmodel/units.py` already uses pint.
@@ -161,10 +162,9 @@ Issues: fatpack #5772, openpile #5773, pygef #5774 (label `adopt-oss`).
   default load classification differs from this repository's convention.
 - **openpile, ADD via subprocess.** Risks: GPL-3.0 (README badge says LGPL;
   PyPI says GPL; treat as GPL until the maintainer clarifies); pins
-  `numpy<2`; no tagged GitHub releases. The current
-  `geotechnical/crosscheck.py` imports openpile and groundhog in-process; the
-  repository rule for GPL code is subprocess only, so the adapter should move
-  to a subprocess boundary.
+  `numpy<2`; no tagged GitHub releases. Since #5773
+  `geotechnical/crosscheck.py` runs openpile and groundhog only in a separate
+  process (JSON over stdin and stdout); PISA cases are not yet added.
 - **pygef, ADD.** Risks: depends on polars; Dutch GEF/BRO formats dominate,
   other CPT formats (AGS4) are not covered.
 - **Pipeline checks.** Free span, on-bottom stability, wall thickness and

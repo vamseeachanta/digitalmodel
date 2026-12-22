@@ -1,0 +1,1 @@
+- OrcaFlex generator: `hmpe` and `nylon` mooring segment types; every property (MBL, EA, mass, fibre density, Cd, Ca, seabed friction) is a caller input with its basis, with no material defaults (#3977).
