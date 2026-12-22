@@ -1,0 +1,90 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Hand checks and delivery integrity of the structural/fatigue module report (#3321).
+
+Expected values are the closed forms H1 to H5 of the report, section 5,
+never builder output.
+"""
+import copy
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_fatigue_module_report.py"
+REPORT = ROOT / "docs/reports/modules/fatigue"
+EXACT = {"rel": 1e-12, "abs": 0}
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("fatigue_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def assert_hand_values(data):
+    # H1: N = A S^-m with A = 1e12 MPa^3, m = 3.
+    assert data["allowable_cycles_100_MPa"] == pytest.approx(1e6, **EXACT)
+    assert data["allowable_cycles_200_MPa"] == pytest.approx(1.25e5, **EXACT)
+    assert data["stress_range_at_1e6_cycles_MPa"] == pytest.approx(100.0, **EXACT)
+    # H2: ASTM E1049 three-point count of 0, 100, -100, 50, -50, 100, 0.
+    assert data["rainflow"] == {"100": 2.0, "200": 1.0}
+    # H3: 2/1e6 + 1/1.25e5.
+    assert data["miner_damage"] == pytest.approx(1e-5, **EXACT)
+    assert data["miner_cycles_processed"] == pytest.approx(3.0, **EXACT)
+    # H4: 50 / (1 - 100/500).
+    assert data["goodman_equivalent_amplitude_MPa"] == pytest.approx(62.5, **EXACT)
+    # H5: flat 100 MPa^2/Hz over 0.1-0.2 Hz; Rayleigh ranges of scale 2 sqrt(m0).
+    nb = data["narrow_band"]
+    m0 = 100 * 0.1
+    nu0 = math.sqrt((0.2**3 - 0.1**3) / (3 * 0.1))
+    rate = nu0 * (2 * math.sqrt(2 * m0)) ** 3 * math.gamma(2.5) / 1e12
+    assert nb["m0_MPa2"] == pytest.approx(m0, **EXACT)
+    assert nb["zero_crossing_rate_Hz"] == pytest.approx(nu0, rel=1e-6, abs=0)
+    assert nb["damage_rate_per_s"] == pytest.approx(rate, rel=1e-6, abs=0)
+    assert nb["damage_rate_per_s"] == pytest.approx(1.452980e-10, rel=1e-6, abs=0)
+    assert nb["life_s"] == pytest.approx(1 / rate, rel=1e-6, abs=0)
+    # F1 (open): default cap returns 1e7 forward while the inverse gives 10 MPa at 1e9.
+    assert data["cap_probe"]["forward_cycles"] == pytest.approx(1e7, **EXACT)
+    assert data["cap_probe"]["inverse_stress_at_A_over_S_m_MPa"] == pytest.approx(10.0, rel=1e-12)
+
+
+def test_public_functions_match_hand_values(tmp_path):
+    assert_hand_values(builder().calculate(tmp_path / "calc"))
+
+
+def test_delivered_results_match_hand_values():
+    assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
+    module = builder()
+    original = module.calculate
+
+    def wrong(scratch):
+        data = copy.deepcopy(original(scratch))
+        data["miner_damage"] = 2e-5
+        return data
+
+    monkeypatch.setattr(module, "calculate", wrong)
+    module.build(tmp_path / "scratch", tmp_path / "out")
+    with pytest.raises(AssertionError):
+        assert_hand_values(json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8")))
+
+
+def test_nonfinite_result_and_scratch_in_checkout_are_refused():
+    module = builder()
+    with pytest.raises(ValueError, match="finite"):
+        module.kit.canonical({"x": math.nan})
+    with pytest.raises(ValueError, match="outside the checkout"):
+        module.calculate(ROOT / "scratch-in-checkout")
+
+
+def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
+    module = builder()
+    module.kit.check_delivery(module.SPEC, module.build, tmp_path)

@@ -83,6 +83,7 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 | [Jacket and topside module analysis](reports/modules/jacket_topside/index.html) | Public `structural/jacket_topside` API inventory, a synthetic API RP 2A-WSD tubular member (column, bending and combined checks) and a T/Y joint (Sec. 4.3, Supplement 3) worked by hand, open findings F1 to F3 and `NOT_EVALUATED` clause verification |
 | [Subsea trees and connectors](reports/modules/subsea_trees_connectors/index.html) | Compare a synthetic tree flow and connector bending stress with explicit limits, hand calculations and outstanding qualification checks |
 | [Vertical riser module report](reports/modules/vertical_riser/index.html) | `subsea/vertical_riser` joint-property methods: synthetic riser, buoyancy and auxiliary-line joints worked by hand, auxiliary-line bore area fix (F1), unknown Weight Method refused (F2), open findings F3 to F8 and `NOT_EVALUATED` stack-up and solver-builder limits |
+| [Structural fatigue module analysis](reports/modules/fatigue/index.html) | Public `structural/fatigue` S-N, rainflow, damage and spectral API inventory, a synthetic S-N, ASTM E1049 rainflow, Miner and narrow-band worked example against hand calculations, open finding F1 (single-slope cycle cap) and `NOT_EVALUATED` standard-curve limits |
 
 [Combined environmental loads](domains/environmental-loads/combined-loads.md) composes the `wave_loads`, `current_loads` and `wind` engines; tests live in `tests/wave_loads/test_combined.py`.
 

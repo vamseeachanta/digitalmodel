@@ -438,6 +438,15 @@ docs/reports/*
 !/docs/reports/modules/jacket_topside/manifest.json
 !/docs/reports/modules/jacket_topside/README.md
 
+# Retain the deterministic fatigue module report deliverables (#3321).
+!/docs/reports/modules/fatigue/
+/docs/reports/modules/fatigue/*
+!/docs/reports/modules/fatigue/index.html
+!/docs/reports/modules/fatigue/changes.json
+!/docs/reports/modules/fatigue/results.json
+!/docs/reports/modules/fatigue/manifest.json
+!/docs/reports/modules/fatigue/README.md
+
 # Retain the deterministic HIPPS module report deliverables (#3340).
 !/docs/reports/modules/hipps/
 /docs/reports/modules/hipps/*
@@ -805,6 +814,8 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/module_report_kit.py
+!/scripts/reports/build_fatigue_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)
