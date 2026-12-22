@@ -33,6 +33,7 @@ WRITERS = [
     ("data_systems/data_procurement/mooring/client.py", "to_orcaflex_mooring"),
     ("workflows/mcp_server/orcawave/core/mcp_server.py", "export_to_orcaflex"),
     ("subsea/catenary_riser/legacy/orcaflexModel.py", "WriteOrcaflexModel"),
+    ("solvers/orcawave/diffraction/orchestrator.py", "_create_vessel_config"),
 ]
 
 NO_ALIAS = {NoAliasDumper.__name__, NoAliasSafeDumper.__name__}
