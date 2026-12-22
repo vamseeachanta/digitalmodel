@@ -62,7 +62,7 @@ The post-processing uses the cell values of the final iteration only:
 
 ## 3. Mesh study and grid convergence index
 
-The grid convergence index (GCI) follows Roache, with the procedure of Celik et al. (2008), the J. Fluids Eng. editorial policy. The order cap and the three-times-spread fallback below are this project's choices; no ASME basis is claimed for them. It uses refinement ratio r = 2, a representative size h = L/N and safety factor 1.25, through `htlib.gci` and `digitalmodel.verification.grid_convergence`. When an observed order is above the formal order 2, the uncertainty uses order 2, so that the uncertainty is not understated. When the three values do not converge monotonically (they oscillate, or the observed order is not positive because the increments grow towards the fine grid), the uncertainty is three times the spread of the three values. The orders below are computed from the six significant digits stored per run in results.json; the driver now stores 12.
+The grid convergence index (GCI) follows Roache, with the procedure of Celik et al. (2008), the J. Fluids Eng. editorial policy. The order cap and the three-times-spread fallback below are this project's choices; no ASME basis is claimed for them. It uses refinement ratio r = 2, a representative size h = L/N and safety factor 1.25, through `htlib.gci` and `digitalmodel.verification.grid_convergence`. When an observed order is above the formal order 2, the uncertainty uses order 2, so that the uncertainty is not understated. When the three values oscillate, or change monotonically but with an observed order that is not positive (the increments grow towards the fine grid), the uncertainty is three times the spread of the three values. The orders below are computed from the six significant digits stored per run in results.json; the driver now stores 12.
 
 | Ra | Nu_0: p, GCI fine | u_max: p, GCI fine | v_max: p, GCI fine |
 |---|---|---|---|
@@ -71,7 +71,7 @@ The grid convergence index (GCI) follows Roache, with the procedure of Celik et 
 | 1e5 | 2.05, 0.023 % | 1.98, 0.062 % | oscillatory, values within 0.06 %, u_num 0.161 % |
 | 1e6 | 2.20, 0.103 % | 1.60, 0.150 % | 2.51, 0.039 % |
 
-Table 4. Observed order p and fine-grid GCI. The observed orders, 1.60 to 2.75, bracket the formal order 2 of the schemes. The two non-monotone triplets change by less than 0.06 % across all three grids, at the level of the peak fit. At Ra = 1e4, u_max goes 16.1811, 16.1821, 16.1837 from coarse to fine: the increment grows, so no positive order exists.
+Table 4. Observed order p and fine-grid GCI. The observed orders, 1.60 to 2.75, bracket the formal order 2 of the schemes. The two triplets without a usable order, one oscillatory and one monotone with a negative order, change by less than 0.06 % across all three grids, at the level of the peak fit. At Ra = 1e4, u_max rises monotonically, 16.1811, 16.1821, 16.1837 from coarse to fine, but the increment grows from 0.0010 to 0.0016, so p = log2(0.0010/0.0016) = -0.678 and no positive order exists.
 
 The coarse grid (40 x 40) is already within 1.9 % of the paper on every value at every Rayleigh number. The largest coarse-grid difference is Nu_0 at Ra = 1e6, at +1.84 %; the medium grid (80 x 80) is within 0.74 % (largest 0.733 %, v_max at Ra = 1e6).
 
@@ -103,7 +103,7 @@ py scripts/cfd/heat_transfer/ht00_square_cavity.py recompare           # compari
 py scripts/cfd/heat_transfer/ht00_square_cavity.py run --ra 1e6 --grid fine
 ```
 
-`run` accepts only the Rayleigh numbers and grids of case.yaml, each once, and checks this before it touches any case directory; `reduce` checks each case's saved Ra and cells per side. OpenFOAM is taken from `DM_OPENFOAM_DIR` (default `/usr/lib/openfoam/openfoam2606`). Raw fields go to `~/ws/_runs/cfd/ht-00` (`--root` changes this) and are not in git. The post-processing test `tests/cfd/test_ht00_square_cavity.py` runs in under a second on a stored 16 x 16 result (`tests/cfd/fixtures/ht00_square_cavity_ra1e5_n16`).
+`run` accepts only the Rayleigh numbers and grids of case.yaml, each once; `--ra` or `--grid` given without a value is an error, and an omitted selector means every value. Before any job starts, `run` checks that each target directory is absent or holds the same Ra and grid (its case_setup.json), and stops untouched otherwise. `reduce` checks each case's saved Ra and cells per side, and the comparison checks each run's cells per side and manifest cell count against case.yaml. `reduce` writes nothing when it finds no run, and writes a sweep with missing runs only to a folder given with `--out`, never over the record. A run killed before it wrote a solution counts as missing. OpenFOAM is taken from `DM_OPENFOAM_DIR` (default `/usr/lib/openfoam/openfoam2606`). Raw fields go to `~/ws/_runs/cfd/ht-00` (`--root` changes this) and are not in git. The post-processing test `tests/cfd/test_ht00_square_cavity.py` runs in under a second on a stored 16 x 16 result (`tests/cfd/fixtures/ht00_square_cavity_ra1e5_n16`).
 
 ## References
 

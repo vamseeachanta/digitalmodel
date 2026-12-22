@@ -119,7 +119,9 @@ def _stored_case(tmp_path, cfg, ra_key: str, grid: str, setup_edit: dict | None 
     if setup_edit:
         setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
         (case / "case_setup.json").write_text(json.dumps(setup | setup_edit), encoding="utf-8")
-    (case / "manifest.json").write_text(json.dumps(_stored_runs()["1e5"]["coarse"]["manifest"]), encoding="utf-8")
+    n = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))["cells_per_side"]
+    manifest = _stored_runs()["1e5"]["coarse"]["manifest"] | {"cells": n * n}
+    (case / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     return case
 
 
@@ -178,11 +180,114 @@ def test_solver_is_stopped_then_killed_at_the_deadline(tmp_path, ignore, killed)
 
 def test_build_without_sigusr1_uses_the_linux_number(tmp_path, monkeypatch):
     import signal
-    monkeypatch.delattr(signal, "SIGUSR1", raising=False)
-    ht00.build(tmp_path, ht00.load(), 1e5, 8)
-    assert "stopAtWriteNowSignal 10;" in (tmp_path / "system/controlDict").read_text()
+    # Removed after import: the fallback must be looked up when the case is built (round 2, note 4).
+    monkeypatch.setattr(signal, "SIGUSR1", 30, raising=False)
+    ht00.build(tmp_path / "a", ht00.load(), 1e5, 8)
+    assert "stopAtWriteNowSignal 30;" in (tmp_path / "a/system/controlDict").read_text()
+    monkeypatch.delattr(signal, "SIGUSR1")
+    ht00.build(tmp_path / "b", ht00.load(), 1e5, 8)
+    assert "stopAtWriteNowSignal 10;" in (tmp_path / "b/system/controlDict").read_text()
 
 
 def test_json_keeps_more_than_six_digits(tmp_path):
     ht00.ht.write_json(tmp_path / "r.json", {"a": 2.2446712345678}, digits=ht00.DIGITS)
     assert json.loads((tmp_path / "r.json").read_text())["a"] == pytest.approx(2.2446712345678, rel=1e-11)
+
+
+# ------------------------------------------------ review round 2 (Codex) ---
+class _CleanUpReached(Exception):
+    pass
+
+
+def test_rerun_refuses_a_target_that_holds_another_case_before_clean_up(tmp_path, monkeypatch):
+    cfg = ht00.load()
+    _stored_case(tmp_path, cfg, "1e5", "fine", {"ra": 2e5, "cells_per_side": 160})
+
+    def no_clean_up(case):
+        raise _CleanUpReached(case)
+
+    monkeypatch.setattr(ht00.ht, "fresh", no_clean_up)
+    with pytest.raises(ValueError, match="not replaced"):
+        ht00.run_one(tmp_path, cfg, {}, 1e5, "fine")
+    with pytest.raises(ValueError, match="not replaced"):
+        ht00.check_targets(tmp_path, cfg, ht00.plan_jobs(cfg, [1e5], None))
+    # Same Ra, other grid size: also refused.
+    _stored_case(tmp_path / "n", cfg, "1e5", "fine", {"cells_per_side": 80})
+    with pytest.raises(ValueError, match="not replaced"):
+        ht00.run_one(tmp_path / "n", cfg, {}, 1e5, "fine")
+    # A matching case reaches the clean-up; an absent one passes the check.
+    _stored_case(tmp_path / "ok", cfg, "1e5", "fine", {"cells_per_side": 160})
+    with pytest.raises(_CleanUpReached):
+        ht00.run_one(tmp_path / "ok", cfg, {}, 1e5, "fine")
+    ht00.check_targets(tmp_path / "empty", cfg, ht00.plan_jobs(cfg, None, None))
+
+
+def test_empty_selector_is_rejected_and_omitted_selector_means_the_sweep():
+    cfg = ht00.load()
+    for ras, grids in (([], ["fine"]), ([1e5], []), ([], [])):
+        with pytest.raises(ValueError, match="without a value"):
+            ht00.plan_jobs(cfg, ras, grids)
+    assert ht00.plan_jobs(cfg, None, ["fine"]) == [(ra, "fine") for ra in cfg["rayleigh"]]
+    assert len(ht00.plan_jobs(cfg, None, None)) == 12
+
+
+def test_main_rejects_an_empty_ra_before_any_job(monkeypatch, tmp_path):
+    monkeypatch.setattr(ht00.ht, "foam_env", lambda: pytest.fail("reached the solver set-up"))
+    monkeypatch.setattr(sys, "argv", ["ht00", "run", "--ra", "--grid", "fine", "--root", str(tmp_path)])
+    with pytest.raises(ValueError, match="--ra"):
+        ht00.main()
+
+
+def test_two_grids_are_not_certified_as_three():
+    runs = _stored_runs()
+    runs["1e5"]["fine"] = json.loads(json.dumps(runs["1e5"]["medium"]))
+    with pytest.raises(ValueError, match="fine"):
+        ht00.compare(ht00.load(), runs)
+    # A manifest cell count that disagrees with the saved size is refused too.
+    runs = _stored_runs()
+    runs["1e5"]["fine"]["manifest"]["cells"] = 80 * 80
+    with pytest.raises(ValueError, match="fine"):
+        ht00.compare(ht00.load(), runs)
+
+
+def _record_copy(tmp_path, monkeypatch):
+    import shutil
+    doc = tmp_path / "doc"
+    shutil.copytree(ht00.DOC, doc)
+    monkeypatch.setattr(ht00, "DOC", doc)
+    return doc, {f: (doc / f).read_bytes() for f in ("results.json", "results.md")}
+
+
+def test_empty_reduction_does_not_overwrite_the_record(tmp_path, monkeypatch):
+    doc, before = _record_copy(tmp_path, monkeypatch)
+    cfg = ht00.load()
+    with pytest.raises(FileNotFoundError):
+        ht00.reduce(tmp_path / "missing", cfg)
+    assert {f: (doc / f).read_bytes() for f in before} == before
+
+
+def test_partial_reduction_goes_only_to_an_explicit_folder(tmp_path, monkeypatch):
+    doc, before = _record_copy(tmp_path, monkeypatch)
+    cfg = ht00.load()
+    cfg["grids"] = {"coarse": 16}
+    _stored_case(tmp_path / "runs", cfg, "1e5", "coarse")
+    with pytest.raises(ValueError, match="missing"):
+        ht00.reduce(tmp_path / "runs", cfg)
+    assert {f: (doc / f).read_bytes() for f in before} == before
+    ht00.reduce(tmp_path / "runs", cfg, tmp_path / "partial")
+    assert list(json.loads((tmp_path / "partial/results.json").read_text())["runs"]) == ["1e5"]
+
+
+def test_a_run_killed_before_writing_fields_is_a_missing_result(tmp_path):
+    import shutil
+    cfg = ht00.load()
+    cfg["grids"] = {"coarse": 16}
+    case = _stored_case(tmp_path, cfg, "1e5", "coarse")
+    shutil.rmtree(case / "226")
+    assert ht00.collect(tmp_path, cfg) == {}
+
+
+def test_manifest_of_a_run_with_no_iterations_has_no_rate(tmp_path):
+    (tmp_path / "log.solver").write_text("Build  : test\n", encoding="utf-8")
+    rec = ht00.ht.manifest(tmp_path, {"WM_PROJECT_VERSION": "v2606"}, "solver", 1, [1, 1, 1], 0.5, 0, 256)
+    assert rec["us_per_cell_iteration"] is None and rec["iterations"] == 0

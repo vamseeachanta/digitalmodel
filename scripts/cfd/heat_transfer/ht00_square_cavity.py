@@ -5,9 +5,9 @@ Ra = 1e3, 1e4, 1e5 and 1e6 (Pr = 0.71) on three grids with OpenFOAM v2606
 (buoyantBoussinesqSimpleFoam, steady, laminar, 2-D). Inputs and reference
 values come from ``docs/domains/cfd/runs/ht-00-square-cavity/case.yaml``.
 
-usage: ht00_square_cavity.py all    [--ra 1e3 ...] [--grid coarse ...] [--jobs 4] [--root DIR]
-       ht00_square_cavity.py run    [same options]
-       ht00_square_cavity.py reduce [--root DIR]
+usage: ht00_square_cavity.py all    [--ra 1e3 ...] [--grid coarse ...] [--jobs 4] [--root DIR] [--out DIR]
+       ht00_square_cavity.py run    [--ra 1e3 ...] [--grid coarse ...] [--jobs 4] [--root DIR]
+       ht00_square_cavity.py reduce [--root DIR] [--out DIR]
        ht00_square_cavity.py recompare
 
 ``run`` builds, meshes and solves each case (only the Ra and grids of
@@ -37,6 +37,7 @@ import math
 import re
 import signal
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -52,8 +53,14 @@ WALLS = ("hot", "cold", "floor", "ceiling")
 QUANTITIES = ("Nu_0", "u_max", "y_umax", "v_max", "x_vmax")
 # Significant digits written to results.json. The 12 stored runs were written with 6.
 DIGITS = 12
-# OpenFOAM's stop-and-write signal. SIGUSR1 is 10 on Linux; native Windows has no SIGUSR1.
-STOP_SIGNAL = int(getattr(signal, "SIGUSR1", 10))
+
+
+def stop_signal() -> int:
+    """OpenFOAM's stop-and-write signal. SIGUSR1 is 10 on Linux; native Windows has no SIGUSR1.
+
+    Looked up at each call, so the fallback is the value actually used where SIGUSR1 is absent.
+    """
+    return int(getattr(signal, "SIGUSR1", 10))
 
 
 def load() -> dict:
@@ -77,8 +84,13 @@ def ra_key(ra: float) -> str:
 
 def plan_jobs(cfg: dict, ras: list[float] | None, grids: list[str] | None) -> list[tuple[float, str]]:
     """The (Ra, grid) jobs to run, checked against case.yaml before any case directory is touched."""
-    ras = list(ras or cfg["rayleigh"])
-    grids = list(grids or cfg["grids"])
+    # An omitted selector (None) means the full sweep; a selector given without values is an error,
+    # so that ``--ra --grid fine`` does not silently run every Rayleigh number.
+    for name, given in (("--ra", ras), ("--grid", grids)):
+        if given is not None and not list(given):
+            raise ValueError(f"{name} was given without a value; omit it to run every value of case.yaml")
+    ras = list(cfg["rayleigh"] if ras is None else ras)
+    grids = list(cfg["grids"] if grids is None else grids)
     bad_ra = [r for r in ras if not any(math.isclose(r, c, rel_tol=1e-12) for c in cfg["rayleigh"])]
     bad_grid = [g for g in grids if g not in cfg["grids"]]
     if bad_ra or bad_grid:
@@ -152,7 +164,7 @@ def build(case: Path, cfg: dict, ra: float, n: int) -> dict:
             "cellVolumes": {"type": "writeCellVolumes", "libs": "(fieldFunctionObjects)", "writeControl": "writeTime"},
         },
         # run_one sends this signal at the time limit: the solver writes the fields and stops.
-        "OptimisationSwitches": {"stopAtWriteNowSignal": STOP_SIGNAL}})
+        "OptimisationSwitches": {"stopAtWriteNowSignal": stop_signal()}})
     ht.write_dict(sysd / "fvSchemes", {
         "ddtSchemes": {"default": "steadyState"}, "gradSchemes": {"default": "Gauss linear"},
         "divSchemes": {"default": "none", "div(phi,U)": "bounded Gauss linearUpwind grad(U)",
@@ -177,10 +189,34 @@ def case_dir(root: Path, ra: float, grid: str) -> Path:
     return root / f"ra{ra_key(ra)}_{grid}"
 
 
+def check_target(case: Path, ra: float, n: int) -> None:
+    """Refuse to replace ``case`` unless it is absent or a case of the same Ra and grid written by this script."""
+    if not case.exists():
+        return
+    setup_file = case / "case_setup.json"
+    if not setup_file.is_file():
+        raise ValueError(f"{case} exists and was not written by this script")
+    try:
+        setup = json.loads(setup_file.read_text(encoding="utf-8"))
+        same = math.isclose(float(setup["ra"]), ra, rel_tol=1e-9) and int(setup["cells_per_side"]) == n
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f"{case}: unreadable case_setup.json ({exc}); not replaced") from exc
+    if not same:
+        raise ValueError(f"{case} holds Ra = {setup['ra']:g} on {setup['cells_per_side']} cells per side, "
+                         f"not Ra = {ra:g} on {n}; not replaced")
+
+
+def check_targets(root: Path, cfg: dict, jobs: list[tuple[float, str]]) -> None:
+    """Every target directory, checked before any job starts, so a mismatch stops the whole run untouched."""
+    for ra, grid in jobs:
+        check_target(case_dir(root, ra, grid), ra, cfg["grids"][grid])
+
+
 def run_one(root: Path, cfg: dict, env: dict, ra: float, grid: str) -> dict:
     case = case_dir(root, ra, grid)
-    ht.fresh(case)
     n = cfg["grids"][grid]
+    check_target(case, ra, n)  # again here, right before the only deletion
+    ht.fresh(case)
     build(case, cfg, ra, n)
     ht.sh(case, env, "blockMesh", ["blockMesh"])
     ht.sh(case, env, "checkMesh", ["checkMesh"])
@@ -209,7 +245,7 @@ def wait_with_deadline(proc: subprocess.Popen, limit_s: float, grace_s: float) -
         proc.wait(timeout=limit_s)
     except subprocess.TimeoutExpired:
         stopped = True
-        proc.send_signal(STOP_SIGNAL)
+        proc.send_signal(stop_signal())
         try:
             proc.wait(timeout=grace_s)
         except subprocess.TimeoutExpired:
@@ -341,7 +377,7 @@ def compare(cfg: dict, results: dict) -> dict:
     ASME V&V 20 validation (which compares with an experiment and estimates model
     error). Values: E = S - D (simulation minus reference); u_num from the three
     grids (``htlib.gci``: GCI with factor 1.25 and order capped at 2 when
-    monotone, otherwise three times the spread); u_D the paper's estimated
+    monotone with a positive order, otherwise three times the spread); u_D the paper's estimated
     error (Table VII), used as a bound, not as a statistical standard
     uncertainty; allowance = sqrt(u_num^2 + u_D^2). The criterion is
     |E| <= allowance. Positions are compared in units of L; their u_D is the
@@ -357,6 +393,7 @@ def compare(cfg: dict, results: dict) -> dict:
         runs = results.get(key, {})
         if set(grids) - set(runs) or not all(usable(runs[g]["manifest"]) for g in grids):
             continue
+        check_sizes(cfg, key, runs)
         u_d = cfg["reference"]["stated_error_pct"][key]
         cells = [runs[g]["cells_per_side"] ** 2 for g in grids]
         row = {}
@@ -394,6 +431,19 @@ def compare(cfg: dict, results: dict) -> dict:
                 row["Nu_second_source"]["diff_extrapolated_pct"] = pct(g["extrapolated"], second[key])
         out[key] = row
     return out
+
+
+def check_sizes(cfg: dict, key: str, runs: dict) -> None:
+    """Each run is on the grid its name says: saved cells per side and manifest cell count.
+
+    Without this, a medium run stored as fine gives sizes 40, 80, 80; the GCI step finds no order,
+    falls back to three times the spread and certifies two grids as three.
+    """
+    for grid, n in cfg["grids"].items():
+        run = runs[grid]
+        got = (run.get("cells_per_side"), run["manifest"].get("cells"))
+        if got != (n, n * n):
+            raise ValueError(f"Ra {key} {grid}: cells per side and cell count {got}, case.yaml needs {(n, n * n)}")
 
 
 LABEL = {"Nu_0": "Nu_0, hot wall mean", "Nu_bar": "Nu_0 against Nu-bar", "u_max": "u_max on x = 0.5",
@@ -470,23 +520,40 @@ def collect(root: Path, cfg: dict) -> dict:
             case = case_dir(root, ra, grid)
             if not (case / "manifest.json").is_file():
                 continue
-            row = reduce_case(case, cfg, ra, cfg["grids"][grid])
+            try:
+                row = reduce_case(case, cfg, ra, cfg["grids"][grid])
+            except FileNotFoundError as exc:  # killed before it wrote a solution: a missing result
+                print(f"{case.name}: no result ({exc})", file=sys.stderr)
+                continue
             row["manifest"] = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
             results.setdefault(ra_key(ra), {})[grid] = row
     return results
 
 
-def reduce(root: Path, cfg: dict) -> dict:
+def reduce(root: Path, cfg: dict, out: Path | None = None) -> dict:
+    """Reduce the runs under ``root`` and write the reports to ``out`` (default: the record beside case.yaml).
+
+    Nothing is written when no run is found. A sweep with any of the 12 runs missing is written
+    only to an explicitly chosen ``out``, never over the record.
+    """
     results = collect(root, cfg)
+    if not results:
+        raise FileNotFoundError(f"{root}: no HT-00 run with a manifest and a solution; nothing written")
+    missing = [f"{ra_key(ra)}_{g}" for ra in cfg["rayleigh"] for g in cfg["grids"]
+               if g not in results.get(ra_key(ra), {})]
+    if missing and out is None:
+        raise ValueError(f"runs missing: {missing}; the record is not overwritten by a partial sweep. "
+                         "Pass --out DIR to write this partial reduction elsewhere.")
     table = compare(cfg, results)
-    write(cfg, results, table)
+    write(cfg, results, table, out)
     return table
 
 
-def write(cfg: dict, results: dict, table: dict) -> None:
-    ht.write_json(DOC / "results.json", {"case": cfg["id"], "reference": cfg["reference"]["source"].strip(),
+def write(cfg: dict, results: dict, table: dict, out: Path | None = None) -> None:
+    out = DOC if out is None else Path(out)
+    ht.write_json(out / "results.json", {"case": cfg["id"], "reference": cfg["reference"]["source"].strip(),
                                          "comparison": table, "runs": results}, digits=DIGITS)
-    (DOC / "results.md").write_text(markdown(cfg, results, table), encoding="utf-8")
+    (out / "results.md").write_text(markdown(cfg, results, table), encoding="utf-8")
 
 
 def recompare(cfg: dict) -> dict:
@@ -504,10 +571,13 @@ def main() -> None:
     ap.add_argument("--grid", nargs="*")
     ap.add_argument("--jobs", type=int, default=4, help="cases solved at the same time, one core each")
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "ht-00")
+    ap.add_argument("--out", type=Path, help="write the reports here instead of over the record (needed when "
+                                              "runs are missing)")
     a = ap.parse_args()
     cfg = load()
     if a.action in ("run", "all"):
-        todo = plan_jobs(cfg, a.ra, a.grid)  # rejects unknown or duplicate jobs before any clean-up
+        todo = plan_jobs(cfg, a.ra, a.grid)  # rejects unknown, duplicate or empty selections
+        check_targets(a.root, cfg, todo)  # rejects any target holding another case, before any clean-up
         env = ht.foam_env()
         a.root.mkdir(parents=True, exist_ok=True)
         # Largest cases first so that the pool finishes together.
@@ -516,7 +586,7 @@ def main() -> None:
             for job in [pool.submit(run_one, a.root, cfg, env, ra, g) for ra, g in todo]:
                 job.result()
     if a.action in ("reduce", "all", "recompare"):
-        table = recompare(cfg) if a.action == "recompare" else reduce(a.root, cfg)
+        table = recompare(cfg) if a.action == "recompare" else reduce(a.root, cfg, a.out)
         print(json.dumps({k: {q: [round(v[q]["diff_fine_pct"], 3), v[q]["within_criterion"]] for q in QUANTITIES}
                           for k, v in table.items()},
                          indent=1))

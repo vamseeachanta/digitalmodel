@@ -134,7 +134,8 @@ def manifest(case: Path, env: dict, solver: str, ranks: int, split: list[int], s
     record = {"cpu": cpu, "openfoam": env["WM_PROJECT_VERSION"], "build": build.group(1).strip() if build else None,
               "solver": solver, "ranks": ranks, "decomposition": {"method": "hierarchical", "n": split},
               "cells": cells, "iterations": iterations, "solver_wall_s": round(seconds, 1),
-              "us_per_cell_iteration": round(seconds * 1e6 / (cells * iterations), 4)}
+              # None when no iteration was logged (a run killed at start), not a division by zero.
+              "us_per_cell_iteration": round(seconds * 1e6 / (cells * iterations), 4) if cells * iterations else None}
     (case / "manifest.json").write_text(json.dumps(record, indent=2) + "\n")
     return record
 
