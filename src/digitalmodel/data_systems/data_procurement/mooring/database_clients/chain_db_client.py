@@ -71,7 +71,8 @@ CHAIN_EA_COEFFICIENT = 85.4
 # checked on the page image; the same c-factors are published in the Ramnas Bruk
 # Technical Brochure (URL above), PDF p. 8, "Proof and break loads". Before this
 # change the proof load was 2/3 of the MBL for every grade; Table C1 gives
-# proof/MBL of 0.70 to 0.79, so the old value was 5 to 16 % low.
+# proof/MBL of 0.70 to 0.79. The new proof loads are 4.5-18.4 % higher than the
+# old values.
 # Later editions may differ: check the edition in force. R6 has no value here.
 CHAIN_PROOF_COEFFICIENTS = {
     'studlink': {'R3': 0.0156, 'R3S': 0.0180, 'R4': 0.0216, 'R4S': 0.0240, 'R5': 0.0251},

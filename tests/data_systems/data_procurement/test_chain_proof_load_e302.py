@@ -33,6 +33,16 @@ def test_stud_link_proof_to_break_ratio(grade, ratio):
     assert chain_proof_load_kn(grade, 120, "studlink") / chain_mbl_kn(grade, 120) == pytest.approx(ratio, abs=5e-4)
 
 
+@pytest.mark.parametrize("grade, expected_kn", [
+    # c x 100^2 x (44 - 8) = c x 360,000 kN, with the studless c-factor
+    ("R3S", 6264.0),  # 0.0174 x 360,000
+    ("R4S", 7668.0),  # 0.0213 x 360,000
+    ("R5", 8028.0),   # 0.0223 x 360,000
+])
+def test_hand_checked_studless_100mm(grade, expected_kn):
+    assert chain_proof_load_kn(grade, 100, "studless") == pytest.approx(expected_kn, abs=1e-6)
+
+
 def test_studless_proof_not_above_stud_link():
     for grade in ("R3", "R3S", "R4", "R4S", "R5"):
         assert chain_proof_load_kn(grade, 100, "studless") <= chain_proof_load_kn(grade, 100, "studlink")
