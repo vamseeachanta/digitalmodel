@@ -7,7 +7,7 @@
 | `fat-env-temperature-derating-dnv-200c` | 0.93492 (DNV-RP-C203 Sec. 1.2.2) | 0.930 | [#5787](https://github.com/vamseeachanta/digitalmodel/issues/5787) |
 | `fat-env-temperature-derating-dnv-300c` | 0.84242 | 0.860 (unconservative) | #5787 |
 | `corr-norsok-m506-20c-1bar-ph4-6` | 4.79 mm/y (NORSOK M-506 K_t table) | 0.826 mm/y (unconservative) | [#5789](https://github.com/vamseeachanta/digitalmodel/issues/5789) |
-| `cp-fuel-ground-bed-resistance` | 4.803 ohm (Sunde, multiple rods) | 5.405 ohm (conservative) | [#5790](https://github.com/vamseeachanta/digitalmodel/issues/5790) |
+| `cp-fuel-ground-bed-resistance` | 4.803 ohm (Sunde, multiple rods) | 5.405 ohm (over-predicts resistance) | [#5790](https://github.com/vamseeachanta/digitalmodel/issues/5790) |
 
 ```sh
 python benchmarks/fatigue-cp/run.py            # every case, then the score
@@ -31,7 +31,7 @@ Cases marked `hand` with "documented form" check that the code matches its own s
 
 Tolerances are tight (1e-6 to 1e-9 relative) where the arithmetic is exact. They are wider only where a stated reason applies:
 
-* 2.3e-3 on S-N lives from `get_sn_curve`. This is one unit in the last printed digit of log a. It covers the pyLife single-knee representation, which shortens life by up to 0.153 % on the safe side (`fatigue/sn_curves.py`, #5433).
+* 2.3e-3 on S-N lives from `get_sn_curve`. This is one unit in the last printed digit of log a. It covers the pyLife single-knee representation, which shortens computed life by up to 0.153 % (`fatigue/sn_curves.py`, #5433).
 * 3e-3 on `fatigue_life`, which adds the histogram bin-centre offset.
 * Up to 5 % where a published value is read from a chart-like fit or rounded constant. The case states the reason.
 
