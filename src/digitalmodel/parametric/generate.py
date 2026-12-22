@@ -707,6 +707,7 @@ def generate_atlas(
 
     # held-out validation -------------------------------------------------
     worst = 0.0
+    zero_reference_misses = 0
     samples = []
     # local_error_map[cat_key][axis] = [rel_error per interval] (#828)
     local_error_map: dict[str, dict[str, list[float]]] = {}
@@ -714,7 +715,14 @@ def generate_atlas(
         point = entry["point"]
         predicted = atlas.predict(point)
         actual = fn(point, **response_kwargs)
-        rel = abs(predicted.value - actual) / actual if actual else 0.0
+        # #2122: the error is a magnitude. Dividing by the signed reference made
+        # every negative response score a negative error and pass. A zero
+        # reference has no relative error; a nonzero prediction there fails.
+        if actual:
+            rel = abs(predicted.value - actual) / abs(actual)
+        else:
+            rel = 0.0
+            zero_reference_misses += predicted.value != 0
         worst = max(worst, rel)
         samples.append(
             {"point": point, "predicted": predicted.value, "actual": actual,
@@ -728,8 +736,9 @@ def generate_atlas(
         "metric": "max_rel_error",
         "max_rel_error": worst,
         "threshold": tolerance,
-        "passes": worst <= tolerance,
+        "passes": worst <= tolerance and not zero_reference_misses,
         "n_holdout": len(samples),
+        "zero_reference_misses": int(zero_reference_misses),
         "worst_samples": worst_samples,
         "local_error_map": local_error_map,
     }
