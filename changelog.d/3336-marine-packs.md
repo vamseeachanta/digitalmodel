@@ -1,0 +1,1 @@
+- Marine workflows (#3336) document passing-ship loads and seakeeping bounds, with checks for public interfaces and synthetic passage loads.

@@ -1,4 +1,5 @@
 import argparse
+from pathlib import Path
 import OrcFxAPI
 
 parser = argparse.ArgumentParser()
@@ -36,4 +37,8 @@ success, messages = model.ImportVesselTypeData(
 print(messages)
 
 if success:
-    model.SaveData(args.filePath.replace(".lis", ".dat"))
+    # Suffix-aware (#2315): a ".LIS" input used to be overwritten in place.
+    outputFilePath = Path(args.filePath).with_suffix(".dat")
+    if outputFilePath.resolve() == Path(args.filePath).resolve():
+        raise SystemExit(f"output would overwrite the input: {args.filePath}")
+    model.SaveData(str(outputFilePath))
