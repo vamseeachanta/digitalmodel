@@ -11,15 +11,23 @@ Results are read from its Figure 2.3 (plots only): head deflection about
 EI is not printed in the report; this test assumes the gross 18 in square
 section (I = 8748 in^4) with E = 4415 ksi (57000 sqrt(6000 psi)), J = 0.5.
 
-Library checks are skipped when openpile or groundhog is not installed; see
-the run command in ``digitalmodel.geotechnical.crosscheck``.
+Library checks run the GPL libraries in a separate process (#5773) and are
+skipped unless ``DIGITALMODEL_GPL_PYTHON`` names the worker interpreter; see
+``digitalmodel.geotechnical.crosscheck``.
 """
 
+import json
 import math
+import os
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
+from digitalmodel.geotechnical import crosscheck
 from digitalmodel.geotechnical.crosscheck import (
+    GplWorkerUnavailable,
     LateralCase,
     axial_clay,
     RP2GEO_SAND_CLASSES,
@@ -107,11 +115,87 @@ def test_relative_difference():
         relative_difference(1, 0)
 
 
+# --- GPL process boundary (#5773) --------------------------------------------
+
+SRC = Path(crosscheck.__file__).read_text(encoding="utf-8")
+
+
+def test_adapter_source_never_imports_gpl_libraries():
+    for name in ("openpile", "groundhog"):
+        assert f"from {name}" not in SRC and f"import {name}" not in SRC
+
+
+def _fake_worker(tmp_path, monkeypatch, reply: dict) -> Path:
+    """A worker script that records the request and returns ``reply``."""
+    log = tmp_path / "request.json"
+    script = tmp_path / "fake_worker.py"
+    script.write_text(
+        "import json, sys\n"
+        f"open({str(log)!r}, 'w').write(sys.stdin.read())\n"
+        f"sys.stdout.write({json.dumps(json.dumps(reply))})\n"
+    )
+    monkeypatch.setenv("DIGITALMODEL_GPL_PYTHON", f'"{sys.executable}"')
+    monkeypatch.setenv("DIGITALMODEL_GPL_WORKER", str(script))
+    return log
+
+
+def test_groundhog_clay_goes_through_the_worker_process(tmp_path, monkeypatch):
+    # Two slices of a 10 m pile: sigma'v 2.5 x 7 and 7.5 x 7 kPa. Worker alphas
+    # 1.2 (capped to 1.0) and 0.8; Su 20 kPa; q_b 180 kPa.
+    # Shaft = pi*1*5*(1.0*20 + 0.8*20) = 180 pi kN; base = 180*pi/4 = 45 pi kN.
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": {"alpha": [1.2, 0.8],
+                                                                     "q_b_plugged_kpa": 180.0}})
+    result = axial_clay(diameter_m=1, length_m=10, su_kpa=20, effective_unit_weight_kn_m3=7,
+                        library="groundhog", slices=2)
+    request = json.loads(log.read_text())
+    assert request["op"] == "groundhog_clay"
+    assert request["args"]["sigma_vo_eff_kpa"] == pytest.approx([17.5, 52.5])
+    assert result.shaft_kn == pytest.approx(180 * math.pi)
+    assert result.base_kn == pytest.approx(45 * math.pi)
+    assert "groundhog" not in sys.modules and "openpile" not in sys.modules
+
+
+def test_openpile_lateral_reads_worker_arrays(tmp_path, monkeypatch):
+    reply = {"elevation_m": [3.0, 0.02, -5.0], "deflection_m": [0.1, 0.04, 0.0],
+             "moment_elevation_m": [3.0, 0.0, -2.0], "moment_kn_m": [0.0, 30.0, -45.0]}
+    log = _fake_worker(tmp_path, monkeypatch, {"ok": True, "result": reply})
+    case = LateralCase(1.0, 5.0, 3.0, 10.0, 1e6, 20.0, 7.0, 0.02)
+    result = crosscheck.openpile_lateral_head(case)
+    args = json.loads(log.read_text())["args"]
+    assert args["total_unit_weight_kn_m3"] == pytest.approx(17.0)
+    assert (args["top_m"], args["bottom_m"], args["wall_m"]) == (3.0, -5.0, 0.05)
+    assert (result.head_deflection_m, result.mudline_deflection_m) == (0.1, 0.04)
+    assert (result.max_moment_kn_m, result.max_moment_depth_below_head_m) == (45.0, 5.0)
+
+
+def test_worker_failures_raise(tmp_path, monkeypatch):
+    _fake_worker(tmp_path, monkeypatch, {"ok": False, "error": "ModuleNotFoundError: No module named 'openpile'"})
+    with pytest.raises(GplWorkerUnavailable):
+        crosscheck.run_gpl_worker("probe", {})
+    _fake_worker(tmp_path, monkeypatch, {"ok": False, "error": "ValueError: bad layer"})
+    with pytest.raises(RuntimeError, match="bad layer"):
+        crosscheck.run_gpl_worker("probe", {})
+    monkeypatch.setenv("DIGITALMODEL_GPL_PYTHON", "no-such-interpreter-5773")
+    with pytest.raises(GplWorkerUnavailable):
+        crosscheck.run_gpl_worker("probe", {})
+
+
+def test_worker_script_reports_unknown_operation():
+    done = subprocess.run([sys.executable, str(crosscheck.GPL_WORKER)], input='{"op": "nope"}',
+                          capture_output=True, text=True, check=True)
+    assert json.loads(done.stdout) == {"ok": False, "error": "KeyError: 'nope'"}
+
+
 # --- library cross-checks -------------------------------------------------
 
 
+def _needs_gpl_worker() -> None:
+    if not os.environ.get("DIGITALMODEL_GPL_PYTHON"):
+        pytest.skip("DIGITALMODEL_GPL_PYTHON not set; GPL libraries run only in a separate process")
+
+
 def test_openpile_lateral_matches_ours_on_example_2_3():
-    pytest.importorskip("openpile")
+    _needs_gpl_worker()
     from digitalmodel.geotechnical.crosscheck import openpile_lateral_head
 
     case = example_2_3()
@@ -122,7 +206,7 @@ def test_openpile_lateral_matches_ours_on_example_2_3():
 
 @pytest.mark.parametrize("depth_m", [0.5, 2.0, 5.0, 12.0])
 def test_matlock_curve_matches_openpile(depth_m):
-    pytest.importorskip("openpile")
+    _needs_gpl_worker()
     from digitalmodel.geotechnical.crosscheck import matlock_curve_difference
 
     gamma = 110 * PCF
@@ -132,7 +216,7 @@ def test_matlock_curve_matches_openpile(depth_m):
 
 
 def test_axial_clay_matches_groundhog():
-    pytest.importorskip("groundhog")
+    _needs_gpl_worker()
     case = dict(diameter_m=0.5821, length_m=17.282, su_kpa=400 * PSF,
                 effective_unit_weight_kn_m3=110 * PCF)
     ours, ref = axial_clay(library="digitalmodel", **case), axial_clay(library="groundhog", **case)
@@ -141,7 +225,7 @@ def test_axial_clay_matches_groundhog():
 
 
 def test_groundhog_clay_alpha_is_not_capped_at_one():
-    pytest.importorskip("groundhog")
+    _needs_gpl_worker()
     case = dict(diameter_m=0.5821, length_m=17.282, su_kpa=400 * PSF,
                 effective_unit_weight_kn_m3=110 * PCF)
     ours = axial_clay(library="digitalmodel", **case)
@@ -154,7 +238,7 @@ def test_groundhog_clay_alpha_is_not_capped_at_one():
 @pytest.mark.parametrize("length_m", [17.282, 80.0])
 @pytest.mark.parametrize("rp2geo_class", RP2GEO_SAND_CLASSES)
 def test_axial_sand_matches_groundhog_rp2geo(rp2geo_class, length_m):
-    pytest.importorskip("groundhog")
+    _needs_gpl_worker()
     case = dict(diameter_m=0.5821, length_m=length_m, effective_unit_weight_kn_m3=10.0,
                 rp2geo_class=rp2geo_class)
     ours, ref = axial_sand(library="digitalmodel", **case), axial_sand(library="groundhog", **case)
@@ -180,7 +264,7 @@ def test_api_table_is_softer_than_matlock_at_small_displacement():
 
 @pytest.mark.parametrize("load_kn", [1000, 4000])
 def test_openpile_monopile_matches_ours_with_same_curve(load_kn):
-    pytest.importorskip("openpile")
+    _needs_gpl_worker()
     from digitalmodel.geotechnical.crosscheck import openpile_lateral_head
 
     ours = ours_lateral_head(monopile(load_kn), curve="api_table")
