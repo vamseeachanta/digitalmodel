@@ -45,15 +45,31 @@ def test_animation_colours_match_the_static_figures(data):
 
 
 def test_last_frame_is_figure_1_and_table_1(data):
-    """The script's running maximum, on the embedded record, gives Table 1's windows and values."""
-    _, rows = mooring.averaging_trace()
+    """The largest means recomputed from the embedded slice give Table 1's windows and values."""
+    speed, rows = mooring.averaging_trace()
     peaks = anim.final_peaks(data)
     for r in rows:
         value, start, end = peaks[r["period"]]
         assert value == pytest.approx(r["record_m_s"], abs=5e-4)
         assert (start, end) == (r["start_s"], r["end_s"])
-    assert len(data["speed"]) == 7200 and data["dt"] == 0.5
+    # The slice is the Figure 1 zoom with one minute before it, sample for sample.
+    assert (data["t0"], data["t1"]) == (900.0, 1400.0) and data["dt"] == 0.5
+    assert data["speed"] == [round(float(v), anim.DIGITS) for v in speed[int(840/0.5):int(1400/0.5)]]
     assert data["u0"] == pytest.approx(rows[0]["formula_m_s"], abs=1e-6)
+
+
+def test_animation_runs_over_the_key_period_only(data):
+    """Every short largest mean of the hour ends inside the zoom; the hour and 10 min are fixed references."""
+    by = {p["key"]: p for p in data["periods"]}
+    for key in anim.EVENTS:
+        assert data["t0"] < by[key]["end"] <= data["t1"], key
+    for key in ("1 h", "10 min"):
+        assert key not in anim.EVENTS
+    svg = anim.svg(data)
+    assert svg.count('class="wa-peak"') == len(anim.EVENTS) and svg.count('class="wa-ratio"') == len(anim.EVENTS)
+    # Labels are placed once in the drawing; the script moves no label and redraws no trace.
+    js = anim.ANIMATION_JS
+    assert "setAttribute('y'" not in js and "points" not in js and "innerHTML" not in js
 
 
 def test_page_prose_matches_the_last_frame(data):
@@ -69,7 +85,7 @@ def test_controls_and_reduced_motion():
     js = anim.ANIMATION_JS
     assert "prefers-reduced-motion: reduce" in js
     # The last frame is drawn before anything plays; autoplay only without the reduced-motion request.
-    assert js.index("draw(N-1);\nvar calm") < js.index("if(!calm")
+    assert js.index("draw(t1);\nvar calm") < js.index("if(!calm")
     assert "beforeprint" in js
 
 
@@ -110,7 +126,8 @@ def test_every_math_fence_has_its_mathml_on_the_page():
 
 def test_animation_is_on_the_page_once_and_only_where_used():
     html = (DOCS/"mooring-wind-basis.html").read_text(encoding="utf-8")
-    assert html.count('id="wind-anim"') == 1 and html.count("prefers-reduced-motion") == 1
+    # Once in the script (no autoplay) and once in the style (no fade).
+    assert html.count('id="wind-anim"') == 1 and html.count("prefers-reduced-motion") == 2
     payload = re.search(r'<script type="application/json" id="wind-anim-data">(.*?)</script>', html)[1]
     assert json.loads(payload) == anim.animation_data()
     pressure = (DOCS/"loads-as-pressure.html").read_text(encoding="utf-8")
