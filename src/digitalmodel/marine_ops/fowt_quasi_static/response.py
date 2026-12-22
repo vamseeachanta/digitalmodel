@@ -23,7 +23,11 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 def spectrum(omega: np.ndarray, hs: float, tp: float, gamma: float) -> np.ndarray:
     """Return a normalised JONSWAP spectrum in m² per rad/s."""
-    if hs < 0 or tp <= 0 or gamma < 1 or np.any(omega <= 0):
+    # Written as "not (valid)" so NaN, which fails every comparison, is refused.
+    omega = np.asarray(omega, dtype=float)
+    if not (math.isfinite(hs) and hs >= 0 and math.isfinite(tp) and tp > 0
+            and math.isfinite(gamma) and gamma >= 1
+            and np.all(np.isfinite(omega)) and np.all(omega > 0)):
         raise ValueError("Positive frequencies/period and gamma >= 1 are required")
     peak = 2*math.pi/tp
 
@@ -40,6 +44,13 @@ def spectrum(omega: np.ndarray, hs: float, tp: float, gamma: float) -> np.ndarra
 def wave_statistics(omega: np.ndarray, rao: np.ndarray, density: np.ndarray,
                      duration: float) -> dict:
     """Return RMS, significant single amplitude and most probable maximum."""
+    omega = np.asarray(omega, dtype=float)
+    density = np.asarray(density, dtype=float)
+    if not (np.all(np.isfinite(omega)) and np.all(np.isfinite(density))
+            and np.all(density >= 0) and np.all(np.isfinite(rao))):
+        raise ValueError("Frequencies, RAO and spectral density must be finite; density >= 0")
+    if not (math.isfinite(duration) and duration > 0):
+        raise ValueError("Duration must be finite and positive")
     energy = abs(rao)**2*density
     m0 = float(_trapezoid(energy, omega))
     m2 = float(_trapezoid(omega**2*energy, omega))

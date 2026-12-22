@@ -53,6 +53,71 @@ def test_gamma_one_spectral_moments_match_closed_form():
     assert result["maximum"] == pytest.approx(expected, rel=0.001)
 
 
+NAN = float("nan")
+
+
+@pytest.mark.parametrize("hs, tp, gamma", [
+    (NAN, 8.0, 3.3), (2.0, NAN, 3.3), (2.0, 8.0, NAN),
+    (math.inf, 8.0, 3.3), (2.0, math.inf, 3.3), (2.0, 8.0, math.inf),
+    (-1.0, 8.0, 3.3), (2.0, 0.0, 3.3), (2.0, 8.0, 0.5),
+])
+def test_spectrum_refuses_non_finite_or_invalid_sea_state(hs, tp, gamma):
+    """Issue 3318 code review: NaN failed every comparison and gave a NaN spectrum."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import spectrum
+    with pytest.raises(ValueError, match="gamma >= 1"):
+        spectrum(np.array([0.5, 1.0]), hs, tp, gamma)
+
+
+@pytest.mark.parametrize("omega", [[NAN, 1.0], [0.5, math.inf], [0.0, 1.0]])
+def test_spectrum_refuses_non_finite_or_non_positive_frequency(omega):
+    from digitalmodel.marine_ops.fowt_quasi_static.response import spectrum
+    with pytest.raises(ValueError, match="Positive frequencies"):
+        spectrum(np.array(omega), 2.0, 8.0, 3.3)
+
+
+def _statistics_inputs():
+    from digitalmodel.marine_ops.fowt_quasi_static.response import spectrum
+    omega = np.linspace(0.1, 2.0, 50)
+    return omega, np.ones(len(omega)), spectrum(omega, 2.0, 8.0, 3.3)
+
+
+@pytest.mark.parametrize("duration", [NAN, math.inf, 0.0, -10800.0])
+def test_wave_statistics_refuses_invalid_duration(duration):
+    """A NaN duration previously returned a NaN most probable maximum."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+    omega, rao, density = _statistics_inputs()
+    with pytest.raises(ValueError, match="Duration"):
+        wave_statistics(omega, rao, density, duration)
+
+
+@pytest.mark.parametrize("field", ["omega", "rao", "density", "negative_density"])
+def test_wave_statistics_refuses_non_finite_or_negative_inputs(field):
+    """NaN RAO or density previously returned NaN statistics without error."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+    omega, rao, density = _statistics_inputs()
+    if field == "omega":
+        omega = omega.copy()
+        omega[3] = NAN
+    elif field == "rao":
+        rao = rao.astype(complex)
+        rao[3] = complex(NAN, 0.0)
+    elif field == "density":
+        density = density.copy()
+        density[3] = NAN
+    else:
+        density = -density
+    with pytest.raises(ValueError, match="must be finite"):
+        wave_statistics(omega, rao, density, 10800.0)
+
+
+def test_wave_statistics_zero_response_is_still_zero():
+    """A zero RAO is a genuine zero response, not an invalid input."""
+    from digitalmodel.marine_ops.fowt_quasi_static.response import wave_statistics
+    omega, rao, density = _statistics_inputs()
+    result = wave_statistics(omega, 0*rao, density, 10800.0)
+    assert result["maximum"] == 0.0 and result["m0"] == 0.0
+
+
 def test_single_cylinder_heave_added_mass_mesh_convergence():
     pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     from digitalmodel.marine_ops.fowt_quasi_static.hydrodynamics import cylinder_added_mass
