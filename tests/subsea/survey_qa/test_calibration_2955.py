@@ -189,7 +189,7 @@ def test_wrong_line_geometry_is_refused(lines):
         estimate_latency_from_lines(*lines.pitch, max_shift_m=3.0)
 
 
-# Review round 2 (Codex Acma, 22 Dec 2026): findings 1 to 4 and the boundary note.
+# Review round 2 (22 Dec 2026): findings 1 to 4 and the boundary note.
 
 def test_unidentifiable_pitch_shift_is_refused():
     # Flat bed, no biases: the cost is zero at every shift.
@@ -269,7 +269,7 @@ def test_collapsed_ping_times_are_refused(lines):
     check_metadata(meta, [a])
 
 
-# Review round 3 (Codex Acma, 22 Dec 2026): plateaus and ties; exact endpoints.
+# Review round 3 (22 Dec 2026): plateaus and ties; exact endpoints.
 
 # Zero-bias reciprocal lines over a 0.5 m mound at x = 99 m. Each full line has
 # 2 m relief, but with a 10 m search only first-line points at x = 10-90 m are
@@ -325,3 +325,53 @@ def test_optimum_just_inside_the_search_bound_is_accepted():
     assert estimate_pitch_from_lines(a, b, max_shift_m=0.79) == pytest.approx(0.998334, abs=1e-6)
     with pytest.raises(ValueError, match="search boundary"):
         estimate_pitch_from_lines(a, b, max_shift_m=0.78)
+
+
+# Review round 4 (22 Dec 2026): refine every local minimum before comparing.
+
+# With a 3.01 m limit the 98-point grid has step 6.02/97 = 0.062062 m, so the
+# exact matches at -2, 0 and +2 m all fall between grid points. Before the fix
+# only the lowest sample (about -2.017 m, rms 0.037996 m) was refined and
+# compared with unrefined samples, so no tie was seen.
+
+def periodic_profile(bump_m):
+    x = np.arange(0.0, 100.25, 0.25)
+    z = 20.0 + np.resize([0.0, 0.75, 1.0, 0.75, 0.0, -0.75, -1.0, -0.75], x.size)
+    z[200] = 20.0 + bump_m  # centre sample, x = 50 m
+    return x, z
+
+
+def periodic_pitch_pair(bump_m):
+    _, z = periodic_profile(bump_m)
+    return tuple(replace(line(FLAT, s, 4.0, 0.0, PatchBiases(), beams=np.array([0.0])),
+                         depth_m=z[::s]) for s in (1, -1))
+
+
+def test_ties_between_grid_points_are_refused():
+    # Before the fix: -2 m, i.e. degrees(atan(-2/40)) = -2.862405 deg of pitch.
+    x, z = periodic_profile(0.0)
+    with pytest.raises(ValueError, match="equally good"):
+        match_shift((x, z), (x, z), max_shift_m=3.01, fit_offset=False)
+    with pytest.raises(ValueError, match="equally good"):
+        estimate_pitch_from_lines(*periodic_pitch_pair(0.0), max_shift_m=3.01)
+    zero = PatchBiases()
+    bad = PatchTestLines(
+        latency=(line(SLOPE, 1, 6.0, 0.0, zero), line(SLOPE, 1, 2.0, 0.0, zero)),
+        pitch=periodic_pitch_pair(0.0),
+        roll=(line(FLAT, 1, 4.0, 0.0, zero), line(FLAT, -1, 4.0, 0.0, zero)),
+        yaw=(line(FEATURE, 1, 4.0, -10.0, zero), line(FEATURE, 1, 4.0, 10.0, zero)),
+    )
+    with pytest.raises(ValueError, match="equally good"):
+        run_patch_test(bad, max_shift_m=3.01, yaw_feature_y_m=0.0, yaw_y_tolerance_m=1e-9)
+
+
+@pytest.mark.parametrize("limit", [3.0, 3.01])
+def test_lowest_residual_wins_for_a_unique_fit(limit):
+    # A 0.10 m centre bump leaves one perfect match, at zero. At +/-2 m the two
+    # unmatched samples give sqrt(2 * 0.10**2 / 375) = 0.007303 m rms. Before
+    # the fix a 3.01 m search returned -2.000021 m, i.e. -2.862400 deg.
+    x, z = periodic_profile(0.10)
+    assert match_shift((x, z), (x, z), max_shift_m=limit, fit_offset=False) == pytest.approx(
+        0.0, abs=1e-6)
+    assert estimate_pitch_from_lines(*periodic_pitch_pair(0.10), max_shift_m=limit) == (
+        pytest.approx(0.0, abs=1e-6))

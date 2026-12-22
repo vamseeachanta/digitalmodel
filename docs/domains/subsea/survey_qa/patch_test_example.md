@@ -169,9 +169,11 @@ cannot identify: the compared first-profile points vary by less than 1e-6 m
 flat bed, or a plane slope in the yaw fit), the rms difference changes by less
 than 1e-6 m across the search, or a shift more than one grid step from the
 optimum matches within 1e-6 m rms (a plateau or several equally good minima,
-as on a periodic profile). It also refuses an optimum on the search boundary,
-where the true shift may lie outside `max_shift_m`; the scan includes both
-exact endpoints and refines the optimum before judging the bound. The 1e-6 m
+as on a periodic profile). Every local minimum of the scan, endpoints
+included, is refined before the minima are compared, so the lowest residual
+wins and ties that fall between scan points are seen. It also refuses an
+optimum on the search boundary, where the true shift may lie outside
+`max_shift_m`; the scan includes both exact endpoints. The 1e-6 m
 floor is numerical: a noise-level plateau in noisy data is not detected,
 since no noise level is assumed. Pitch lines must share the line offset and
 each have a nadir beam; every estimator selects each line's beam once, from the

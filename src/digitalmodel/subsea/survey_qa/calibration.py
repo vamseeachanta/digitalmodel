@@ -283,13 +283,14 @@ def match_shift(
       compared stretch, a flat bed, or a plane slope with a free offset;
     * the rms depth difference changes by less than IDENTIFIABLE_RMS_M over
       the whole search;
-    * a grid shift more than one grid step from the refined optimum matches
-      within IDENTIFIABLE_RMS_M rms of it (a plateau or several equally good
-      minima, e.g. a periodic profile);
+    * a shift more than one grid step from the optimum matches within
+      IDENTIFIABLE_RMS_M rms of it (a plateau or several equally good minima,
+      e.g. a periodic profile). Every local minimum of the grid, endpoints
+      included, is refined before the minima are compared, so the lowest
+      residual wins and ties between grid points are seen;
 
     and when the optimum lies on the search boundary (the true shift may lie
-    outside +/-max_shift_m). The grid includes both exact endpoints and the
-    optimum is refined before the bound is judged active. IDENTIFIABLE_RMS_M
+    outside +/-max_shift_m). The grid includes both exact endpoints. IDENTIFIABLE_RMS_M
     is a numerical floor: noisy data are not screened for a noise-level
     plateau, since no noise level is assumed.
     """
@@ -334,25 +335,33 @@ def match_shift(
         raise ValueError(unidentifiable.format(
             why=f"the profiles' rms depth difference changes by less than "
                 f"{IDENTIFIABLE_RMS_M:g} m"))
-    index = int(np.argmin(costs))
-    best = grid[index]
-    lo, hi = max(-limit, best - step), min(limit, best + step)
-    result = float(minimize_scalar(cost, bounds=(lo, hi), method="bounded",
+    # Refine every grid local minimum, endpoints included, before comparing:
+    # a minimum between grid points is otherwise judged by a coarse sample,
+    # and a worse minimum that happens to sit near a grid point can win.
+    padded = np.concatenate(([np.inf], costs, [np.inf]))
+    minima = np.flatnonzero((costs <= padded[:-2]) & (costs <= padded[2:]))
+    shifts, values = [], []
+    for i in minima:
+        lo, hi = max(-limit, grid[i] - step), min(limit, grid[i] + step)
+        dx = float(minimize_scalar(cost, bounds=(lo, hi), method="bounded",
                                    options={"xatol": 1e-9}).x)
-    best_rms = min(float(np.sqrt(cost(result))), float(rms[index]))
-    # A unique optimum: every shift as good as the best (rms within
-    # IDENTIFIABLE_RMS_M) lies within one grid step of it. A plateau or several
-    # equally good minima leave the shift undetermined.
-    ties = grid[rms - best_rms < IDENTIFIABLE_RMS_M]
+        # Keep the grid sample only if strictly better (e.g. an exact endpoint).
+        shifts.append(dx if cost(dx) <= costs[i] else float(grid[i]))
+        values.append(min(cost(dx), float(costs[i])))
+    best = int(np.argmin(values))
+    result, best_rms = shifts[best], float(np.sqrt(values[best]))
+    # A unique optimum: every refined minimum and every grid shift as good as
+    # the best (rms within IDENTIFIABLE_RMS_M) lies within one grid step of
+    # it. Separated ties or a plateau leave the shift undetermined.
+    all_shifts = np.concatenate((grid, shifts))
+    all_rms = np.sqrt(np.concatenate((costs, values)))
+    ties = all_shifts[all_rms - best_rms < IDENTIFIABLE_RMS_M]
     if np.any(np.abs(ties - result) > step * (1.0 + 1e-9)):
         raise ValueError(
             "shift is not identifiable: shifts from "
             f"{ties.min():.6g} to {ties.max():.6g} m match within {IDENTIFIABLE_RMS_M:g} m "
             "rms (a plateau or several equally good minima)")
-    # The bound is active only when the refined optimum sits on it, or the
-    # endpoint itself is at least as good as the refined point.
-    if limit - abs(result) <= 1e-6 * max(1.0, limit) or (
-            index in (0, len(grid) - 1) and costs[index] <= cost(result)):
+    if limit - abs(result) <= 1e-6 * max(1.0, limit):
         raise ValueError(f"shift optimum lies on the search boundary +/-{limit:g} m; "
                          "widen max_shift_m")
     return result
