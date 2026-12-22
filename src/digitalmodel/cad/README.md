@@ -252,9 +252,15 @@ Other tests exercise units, malformed or missing inputs, export failures,
 duplicate basenames, small and axis-aligned geometry, and destination retention.
 These results do not establish the conversion rate or runtime for legacy files.
 
+`digitalmodel.cad.export` writes the triangle and polygon faces of a
+`CadGeometry` as binary STL (metres, no units in the file) and as glTF 2.0
+(metres, CAD Z-up mapped to glTF Y-up by (x, y, z) -> (x, z, -y)), without
+extra dependencies. Polygons are fan-triangulated, so only convex planar
+polygons are exact; zero-area faces refuse the export. The exports are not yet
+part of the DXF pilot report.
+
 The remaining issue scope is open: real DWG conversion through LibreDWG,
-STEP validity, bounding box and volume through build123d, glTF and STL exports,
-and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
+STEP validity, bounding box and volume through build123d, and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
 installation feasibility for those tools, mixed-format success rate, and a
 one-minute complete rebuild are not established by this DXF slice.
 
