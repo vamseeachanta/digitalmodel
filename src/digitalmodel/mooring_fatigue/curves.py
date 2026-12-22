@@ -96,6 +96,10 @@ MOORING_CURVES: dict[str, MooringCurve] = {
                      intercept=1000.0, **_API_2SK),
         MooringCurve("API-RP-2SK:studless_chain", CHAIN, "seawater", 3.0,
                      intercept=316.0, **_API_2SK),
+        # Baldt and Kenter connecting link, Table 3 (p. 25); R uses the ORQ common
+        # chain of the same size, as for chain (6.2.1). E301 has no such curve (#5703).
+        MooringCurve("API-RP-2SK:connecting_link", CHAIN, "seawater", 3.0,
+                     intercept=178.0, **_API_2SK),
         MooringCurve("API-RP-2SK:stranded_rope", STEEL_WIRE, "corrosion_protected", 4.09,
                      log_k_mean_load=(3.20, 2.79), **_API_2SK),
         MooringCurve("API-RP-2SK:spiral_rope", STEEL_WIRE, "corrosion_protected", 5.05,

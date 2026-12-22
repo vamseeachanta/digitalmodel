@@ -51,6 +51,9 @@ CASES = {
                                         scantling_draft_m=21.0, draft_m=21.0, design_speed_kn=15.5, x_m=272.0,
                                         offset_starboard_m=20.0, sea="head"),
                                    "ABS SVR (2014) 5C-1-3/5.7"),
+    "mooring_line_fatigue": (dict(component="studless_chain", diameter_mm=84.0, tension_range_kn=100.0,
+                                  cycles_per_year=1.0e6, service_life_years=20.0, adjacent_damage_ratio=0.9),
+                             "API RP 2SK (2005)"),
 }
 
 

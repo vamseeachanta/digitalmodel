@@ -345,7 +345,8 @@ def check_dnv_os_f201(
 class APIRP2SKInput(BaseModel):
     """Input for API RP 2SK mooring safety factor check.
 
-    Reference: API RP 2SK Section 6.2, Table 1.
+    Reference: API RP 2SK (3rd edition, October 2005) Sec. 7.2, Table 5, p. 30
+    (public copy incorporated in 30 CFR 250: archive.org pub.cfr.api.rp-2sk.2005).
     """
     mbl_kN: float = Field(..., gt=0.0, allow_inf_nan=False, description="Minimum breaking load (kN)")
     condition: LoadCondition = LoadCondition.EXTREME
@@ -358,13 +359,14 @@ class APIRP2SKInput(BaseModel):
         return value
 
     def required_safety_factor(self) -> float:
-        """Required safety factor per API RP 2SK Table 1.
+        """Required safety factor, API RP 2SK (2005) Sec. 7.2, Table 5, p. 30.
 
         Dynamic analysis (quasi-static not used here):
-        - Intact (operating): 1.67
-        - Intact (extreme): 1.67
-        - Damaged (extreme): 1.25
-        - Transient: 1.05
+        - Intact (operating): 1.67 (Table 5, intact, dynamic)
+        - Intact (extreme): 1.67 (Table 5, intact, dynamic)
+        - Damaged (extreme): 1.25 (Table 5, damaged, dynamic)
+        - Transient: 1.05. Table 5 of the 3rd edition has no transient row; this
+          factor has no source in that edition (#5703) and is kept unchanged here.
         """
         sf_map = {
             LoadCondition.OPERATING: 1.67,
