@@ -164,7 +164,6 @@ def test_transverse_stocky_limit(illustrative_plate):
     assert actual == pytest.approx(fy / gamma, rel=1e-12)
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedMethodDifference, reason="Existing transverse method adds a reduction multiplier and omits the upper k branch")
 @pytest.mark.parametrize("target_slenderness", [1, 3])
 def test_transverse_resistance_against_stated_method(illustrative_plate, target_slenderness):
     """Expose the existing extra multiplier and omitted high-slenderness branch."""

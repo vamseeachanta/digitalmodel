@@ -1,0 +1,1 @@
+- DNV-RP-C201 transverse plate resistance applies Eq. (6.6) once with kappa from all three Eq. (6.7) branches (new `dnv_c201_kappa`); flat-bar torsional fET includes the 2 (h_w / l_T)^2 term of Eq. (7.34).
