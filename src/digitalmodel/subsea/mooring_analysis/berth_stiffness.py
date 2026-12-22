@@ -8,13 +8,17 @@ Use it to see what a change of line material does before any time-domain run. Th
    EA = 0.10 Fref / e10, with e10 the maker's elastic elongation at 10 % of the reference strength Fref
    (``aqwa/rope_stretch.csv``). Samson states elongation against average break strength, so Fref is the average
    break strength of the size (``aqwa/rope_average_break.csv``), not the catalogue MBL; Marlow states it against
-   the break load, taken as the MBL. EA is tension over strain on the unstretched length, T = EA (L - L0) / L0, so
-   the tangent stiffness of the line is dT/dL = EA / L0. Give the lengths at the
+   the break load, taken as the MBL (an assumption: Marlow does not say whether that is the minimum or the
+   average). EA is tension over strain on the unstretched length, T = EA (L - L0) / L0, so the tangent stiffness
+   of the line is dT/dL = EA / L0. Give the lengths at the
    pretension (fairlead to bitt) with ``pretension_kn``: then L0 = L / (1 + T0 / EA) and k = (EA + T0) / L, which
    for PP/PET at 7 to 10 % MBL is 2 to 4 % above EA / L. With no pretension the lengths are unstretched lengths.
    The result is flagged ``ea_is_estimate`` where the maker gives no stretch at 10 % of the reference strength (a
    fibre-based surrogate from another rope, or an unchecked catalogue value), or where the maker page does not list
-   the size at the catalogue MBL, so Fref is the MBL scaled by the maker's average-to-minimum ratio.
+   the size at the catalogue MBL, so Fref is the MBL scaled by the maker's average-to-minimum ratio, or where
+   ``rope_stretch.csv`` gives an ``estimate_reason``: the Marlow break load is not stated to be the minimum or the
+   average (marlow_12, and atlas, which borrows it), and the Turbo-75 rows take the data of the current Turbo-RC,
+   whose masses differ at five sizes. The note names the reason.
    ``load_rope(..., modulus_gpa=)`` replaces the modulus and flags it too.
 2. ``berth_stiffness``: surge, sway and yaw stiffness of the line set, linearised about the pretensioned
    position, with optional fenders as one-sided springs.
@@ -117,6 +121,13 @@ def _reference_strength() -> dict[str, str]:
 
 
 @lru_cache(maxsize=1)
+def _estimate_reason() -> dict[str, str]:
+    """Series -> why the maker's stretch data do not settle its EA (an unconfirmed reference strength or product)."""
+    with open(_DATA / "rope_stretch.csv", newline="", encoding="utf-8") as handle:
+        return {r["series"]: r["estimate_reason"] for r in csv.DictReader(handle) if r["estimate_reason"]}
+
+
+@lru_cache(maxsize=1)
 def _average_break_basis() -> dict[tuple[str, float], str]:
     """(series, diameter) -> ``maker_page`` or ``scaled_from_mbl`` for the average break strength behind EA."""
     with open(_DATA / "rope_average_break.csv", newline="", encoding="utf-8") as handle:
@@ -130,6 +141,7 @@ def _rope_from_row(row: dict[str, str], modulus_gpa: float | None) -> Rope:
     basis = _stretch_basis().get(row["series"], "not_established")
     reference = _reference_strength().get(row["series"], "")
     average = _average_break_basis().get((row["series"], float(row["diameter_mm"])))
+    reason = _estimate_reason().get(row["series"], "")
     if modulus_gpa is not None:
         modulus = _finite_positive("modulus_gpa", modulus_gpa)
         estimate, note = True, f"modulus assumption {modulus:g} GPa set by the caller"
@@ -145,6 +157,8 @@ def _rope_from_row(row: dict[str, str], modulus_gpa: float | None) -> Rope:
                 f"the maker's average-to-minimum ratio, modulus {modulus:g} GPa")
     else:
         estimate, note = False, f"maker elongation at 10 % of {reference.replace('_', ' ')}; modulus {modulus:g} GPa x area"
+    if reason and modulus_gpa is None:
+        estimate, note = True, f"{note}; estimate: {reason}"
     return Rope(
         series=row["series"],
         diameter_mm=float(row["diameter_mm"]),
