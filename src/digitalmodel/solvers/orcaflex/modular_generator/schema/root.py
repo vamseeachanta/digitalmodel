@@ -195,7 +195,9 @@ class ProjectInputSpec(BaseModel):
         return self
 
     def _check_mooring_anchors(self, mooring: MooringSystem) -> None:
-        """Check global anchor elevations against the emitted seabed plane (#3988).
+        """Check global anchor elevations against the water surface and seabed plane (#3988).
+
+        Every anchor must lie below ``WaterSurfaceZ``, whatever the seabed type.
 
         OrcaFlex measures depth at the origin and the slope direction uphill.
         https://www.orcina.com/webhelp/OrcaFlex/Content/html/Environment%2CSeabeddata.htm
@@ -204,6 +206,18 @@ class ProjectInputSpec(BaseModel):
         if not anchors:
             return
         raw = self.environment.raw_properties
+        surface = raw.get("WaterSurfaceZ", 0)
+        if type(surface) not in (int, float) or not math.isfinite(surface):
+            raise ValueError("Mooring anchor checks require a finite WaterSurfaceZ")
+        for line in anchors:
+            z = line.anchor.position[2]
+            if z >= surface:
+                raise ValueError(
+                    f"{line.name} anchor z={z:g} m is at or above the water surface "
+                    f"z={surface:g} m: a mooring anchor is written as Fixed with a "
+                    "global z at the seabed. A height above the seabed is the riser "
+                    "'anchor' convention, not the mooring one (#3988)."
+                )
         if raw.get("SeabedType", "Flat") != "Flat":
             warnings.warn(
                 "Anchor elevation relative to the seabed is not established. "
@@ -211,14 +225,13 @@ class ProjectInputSpec(BaseModel):
                 UserWarning, stacklevel=2,
             )
             return
-        surface = raw.get("WaterSurfaceZ", 0)
         origin = raw.get("SeabedOrigin", [0, 0])
         direction = raw.get("SeabedSlopeDirection", 0)
         if not isinstance(origin, (list, tuple)) or len(origin) != 2:
             raise ValueError("SeabedOrigin requires two coordinates for mooring anchors")
         if not all(
             type(v) in (int, float) and math.isfinite(v)
-            for v in (surface, *origin, direction, self.environment.water.depth)
+            for v in (*origin, direction, self.environment.water.depth)
         ):
             raise ValueError(
                 "Mooring anchor checks require finite surface, depth, origin and slope direction"

@@ -74,7 +74,7 @@ class MooringEndpoint(BaseModel):
         type: Endpoint type (anchor, fairlead, fixed).
         position: Position [x, y, z] (m). For anchors/fixed endpoints this is
             the global position (OrcaFlex ``Fixed``); an anchor z must be below
-            the water surface and at or below the local planar seabed. A riser ``anchor`` instead measures z from the
+            the water surface (``WaterSurfaceZ``) and at or below the local planar seabed. A riser ``anchor`` instead measures z from the
             seabed (#3988). Fairlead offsets are local to the host.
         vessel: Fairlead host name from ``generic.vessels``, ``generic.buoys_6d``
             or ``generic.buoys_3d``.
@@ -104,20 +104,14 @@ class MooringEndpoint(BaseModel):
 
     @model_validator(mode="after")
     def validate_anchor_datum(self) -> "MooringEndpoint":
-        """A mooring ``anchor`` z is global (OrcaFlex ``Fixed``), so it is below the surface.
+        """A mooring ``anchor`` z is global (OrcaFlex ``Fixed``), so it must be finite.
 
-        z >= 0 is the riser convention (height above the seabed, #3988); in a
-        mooring it would put the anchor at or above the mean water level.
+        Its level against the water surface and the seabed is checked by
+        ``ProjectInputSpec``, which knows ``WaterSurfaceZ`` and the seabed
+        (#3988). A height above the seabed is the riser convention instead.
         """
         if self.type == "anchor" and not all(math.isfinite(v) for v in self.position):
             raise ValueError("Mooring anchor coordinates must be finite")
-        if self.type == "anchor" and self.position[2] >= 0:
-            raise ValueError(
-                f"mooring anchor z={self.position[2]} is at or above the water "
-                "surface: a mooring anchor is written as Fixed with a global z "
-                "(negative, at the seabed). A height above the seabed is the riser "
-                "'anchor' convention, not the mooring one (#3988)."
-            )
         return self
 
 
