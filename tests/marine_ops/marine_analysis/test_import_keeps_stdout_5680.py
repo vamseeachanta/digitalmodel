@@ -1,4 +1,4 @@
-"""Importing marine_analysis must not close or replace stdout/stderr (#5680).
+"""Importing marine_analysis must not close stdout/stderr (#5680) or edit sys.path (#5695).
 
 Two example/runner modules used to re-wrap ``sys.stdout`` in a new
 ``io.TextIOWrapper`` at import time. When the first wrapper was garbage
@@ -21,6 +21,9 @@ SRC = Path(__file__).resolve().parents[3] / "src"
 
 MODULES = [
     "digitalmodel.marine_ops.marine_analysis",
+    "digitalmodel.marine_ops.marine_analysis.validation",
+    "digitalmodel.marine_ops.marine_analysis.profiling",
+    "digitalmodel.marine_ops.marine_analysis.visualization.integration_charts",
     "digitalmodel.marine_ops.marine_analysis.analysis",
     "digitalmodel.marine_ops.marine_analysis.analysis.hydro_usage_example",
     "digitalmodel.marine_ops.marine_analysis.extraction",
@@ -28,15 +31,15 @@ MODULES = [
 ]
 
 PROBE = """
-import gc, os, sys
-out, err = sys.stdout, sys.stderr
+import gc, sys
+out, err, path = sys.stdout, sys.stderr, list(sys.path)
 import {module}
 gc.collect()
 assert sys.stdout is out, "stdout was replaced on import"
 assert sys.stderr is err, "stderr was replaced on import"
-# The two scripts also put their own folder on sys.path at import.
-added = {{os.path.basename(os.path.normpath(p)) for p in sys.path}}
-assert not added & {{"analysis", "extraction"}}, "script folder put on sys.path"
+# A package folder on sys.path makes 'import parsers' or 'import models'
+# resolve to marine_analysis subpackages (#5695).
+assert sys.path == path, [p for p in sys.path if p not in path]
 print("after import")
 sys.stderr.write("stderr ok\\n")
 """
