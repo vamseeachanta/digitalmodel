@@ -144,7 +144,7 @@ def test_incomplete_runs_get_no_verdict_grid_study_or_peak():
     assert "cfd" not in cp["optimum"] and "suppressed" in cp["optimum"]
     assert "suppressed" in cs["grid_study"] and "inside_screen_elenbaas" not in cs["grid_study"]
     md = m.markdown(cfg, plates, sink, cp, cs)
-    assert "**incomplete**: 500 of 4000 iterations, stopped at time limit" in md
+    assert "**incomplete**: 500 of 4000 iterations (12.5 % of target), stopped at time limit" in md
     assert "**incomplete**: stopped at time limit" in md and "fixed count" not in md
     assert "Table E. Heat-sink grid study at s = 7.5 mm: not evaluated" in md
     # an incomplete sweep run suppresses the fitted heat-sink optimum
@@ -204,3 +204,115 @@ def test_sink_reduction_reports_the_inflow_split():
     assert out["net_flow_kg_s"]["front"] == pytest.approx(-3.4094761376e-6, rel=1e-10)
     readme = (RESULTS / "README.md").read_text()
     assert "62 %" not in readme and "64.3 %" in readme
+
+
+# ------------------------------------------------------- review round 3 (Codex Acma, 22 Dec) ---
+def test_empty_or_colliding_filters_are_refused(monkeypatch, tmp_path):
+    # point 1: an empty --spacing (an empty shell list) used to expand to the default, [(7.5, "fine")]
+    for argv in (("--spacing", "--grid", "fine"), ("--spacing", "5", "--grid"),
+                 ("--spacing", "7.500001", "--grid", "fine"),     # :g gives s7.5mm_fine, the 7.5 mm case
+                 ("--spacing", "5", "5")):
+        with pytest.raises(SystemExit):
+            _sink_main(monkeypatch, tmp_path, *argv)
+    p = m.load()["plates"]
+    for ras, grids in (([], None), ([50], []), ([50.0000001], None), ([50, 50], ["fine"]), ([50], ["huge"])):
+        with pytest.raises(SystemExit):
+            m.plate_jobs(p, ras, grids)
+    assert m.plate_jobs(p, [50], ["fine"]) == [(50, "fine")]
+    assert len(m.plate_jobs(p, None, None)) == 42
+
+
+@pytest.mark.parametrize("part", ["sink", "plates"])
+def test_rebuild_never_deletes_a_folder_holding_another_case(tmp_path, part):
+    # point 1: the shared ht.fresh deletes any folder with a case_setup.json; the job checks it first
+    cfg = m.load()
+    if part == "sink":
+        case = m.sink_case(tmp_path, 7.5, "fine")
+        saved = {"part": "sink", "spacing_mm": 7.5, "grid": "fine"}
+        run = lambda: m.run_sink(tmp_path, cfg["sink"], {}, 7.500001, "fine")  # noqa: E731
+    else:
+        case = m.plate_case(tmp_path, 50, "fine")
+        saved = {"part": "plates", "ra_star": 50, "grid": "fine"}
+        run = lambda: m.run_plate(tmp_path, cfg["plates"], {}, 50.0000001, "fine")  # noqa: E731
+    case.mkdir(parents=True)
+    (case / "case_setup.json").write_text(json.dumps(saved))
+    (case / "result").write_text("kept")
+    with pytest.raises(RuntimeError, match="holds another case"):
+        run()
+    assert (case / "result").read_text() == "kept"
+
+
+def _doc_copy(monkeypatch, tmp_path):
+    doc = tmp_path / "doc"
+    shutil.copytree(RESULTS, doc)
+    monkeypatch.setattr(m, "DOC", doc)
+    return doc, {f: (doc / f).read_bytes() for f in ("results.json", "results.md")}
+
+
+def test_empty_or_partial_reduction_leaves_the_record(monkeypatch, tmp_path):
+    # point 2: reduce() on an empty raw root replaced the 49-run results.json with 193 bytes
+    doc, before = _doc_copy(monkeypatch, tmp_path)
+    cfg = m.load()
+    empty = tmp_path / "raw_empty"
+    empty.mkdir()
+    with pytest.raises(SystemExit, match="nothing reduced"):
+        m.reduce(empty, cfg)
+    # a root with one of the 49 runs: the reduction goes beside the raw runs, not over the record
+    raw = tmp_path / "raw_one"
+    case = raw / "sink" / "s7.5mm_coarse"
+    shutil.copytree(FIX / "ht00c_sink_s7.5_coarse", case)
+    (case / "manifest.json").write_text(json.dumps(_stored()["sink"]["runs"]["7.5"]["coarse"]["manifest"]))
+    m.reduce(raw, cfg)
+    assert {f: (doc / f).read_bytes() for f in before} == before
+    part = json.loads((raw / "results.partial.json").read_text())
+    assert list(part["sink"]["runs"]) == ["7.5"] and part["plates"]["runs"] == {}
+    assert (raw / "results.partial.md").is_file()
+
+
+def test_recorded_iteration_target_is_enforced():
+    # point 3: a run recorded with a 4000 target that stopped at 500 passed once case.yaml said 500
+    cfg, res = m.load(), _stored()
+    cfg["sink"]["iterations"] = 500
+    sink = copy.deepcopy(res["sink"]["runs"])
+    sink["7.5"]["fine"]["manifest"] |= {"iterations": 500, "iterations_required": 4000,
+                                       "stopped_at_time_limit": False}
+    cs = m.compare_sink(cfg, sink)
+    assert "suppressed" in cs["grid_study"] and "inside_screen_elenbaas" not in cs["grid_study"]
+    md = m.markdown(cfg, res["plates"]["runs"], sink, m.compare_plates(cfg, res["plates"]["runs"]), cs)
+    assert "**incomplete**: 500 of 4000 iterations (12.5 % of target)" in md   # 500 / 4000 = 12.5 %
+    assert "500 of 500 iterations" not in md
+    # the seven stored runs predate iterations_required; case.yaml's 4000 applies to them
+    assert all("iterations_required" not in r["manifest"] for g in res["sink"]["runs"].values() for r in g.values())
+    assert m.sink_target(res["sink"]["runs"]["7.5"]["fine"], m.load()["sink"]) == 4000
+
+
+def test_runs_of_another_physical_case_are_rejected():
+    # point 4: t_base 310 -> 320 K turned -8.3 % into -65.19 % without a new solve
+    cfg, res = m.load(), _stored()
+    m.compare_sink(cfg, res["sink"]["runs"])                     # the stored runs are the case of case.yaml
+    for key, value in (("t_base_k", 320.0), ("fin_length_m", 0.03), ("fin_thickness_m", 0.002),
+                       ("t_ambient_k", 295.0)):
+        other = copy.deepcopy(cfg)
+        other["sink"][key] = value
+        with pytest.raises(ValueError, match="not the case of case.yaml"):
+            m.compare_sink(other, res["sink"]["runs"])
+
+
+def test_new_reductions_carry_their_reference_inputs():
+    cfg = m.load()
+    out = m.reduce_sink_case(FIX / "ht00c_sink_s7.5_coarse")
+    assert out["reference_inputs"]["t_base_k"] == 310.0 and out["reference_inputs"]["air"] == cfg["sink"]["air"]
+    runs = {"7.5": {"coarse": out}}
+    m.compare_sink(cfg, runs)
+    other = copy.deepcopy(cfg)
+    other["sink"]["air"] = {**cfg["sink"]["air"], "k": 0.03}
+    with pytest.raises(ValueError, match="differ"):
+        m.compare_sink(other, runs)
+
+
+def test_readme_states_differences_and_hypotheses_only():
+    # point 5: fins-only optimum 7.618282531 / 7.431174099 - 1 = +2.518 %, not "within 2.5 %"
+    readme = (RESULTS / "README.md").read_text()
+    assert "within 2.5 %" not in readme and "about 2.5 %" in readme
+    assert "lies between" not in readme and "at a time" not in readme
+    assert "side-inflow effect seen" not in readme

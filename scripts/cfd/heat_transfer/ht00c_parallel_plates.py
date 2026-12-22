@@ -25,6 +25,11 @@ comparisons and results.md from the runs already stored in results.json.
 
 ``sink --spacing S`` runs exactly the named spacings (on ``--grid``, default the sweep grid);
 the grid-study runs are added only when no spacing is named.
+A filter with no value is an error; a value with more than six significant digits, or a
+pair named twice, is refused (case folders are named with ``:g``). A case folder is deleted
+for a rebuild only if its case_setup.json names the same case. ``reduce`` writes the
+canonical record only when every run of case.yaml is present: none present, nothing is
+written; some missing, the output goes to ``<root>/results.partial.json`` and ``.md``.
 
 Post-processing (Part A) reads the final cell fields (C, V, T) of the single
 block, ordered x fastest, so they reshape to (rows, columns) = (y, x) with the
@@ -225,9 +230,24 @@ def plate_case(root: Path, ra: float, grid: str) -> Path:
     return root / "plates" / f"ra{ra_key(ra)}_{grid}"
 
 
+def fresh_case(case: Path, identity: dict) -> None:
+    """``ht.fresh`` only after the saved case_setup.json names the same case as the job.
+
+    Two jobs whose case names round to the same folder (``:g`` keeps six significant
+    digits) would otherwise delete each other's results.
+    """
+    setup = case / "case_setup.json"
+    if setup.is_file():
+        saved = json.loads(setup.read_text(encoding="utf-8"))
+        wrong = {k: saved.get(k) for k, v in identity.items() if saved.get(k) != v}
+        if wrong:
+            raise RuntimeError(f"{case} holds another case ({wrong}, job {identity}); not deleted")
+    ht.fresh(case)
+
+
 def run_plate(root: Path, p: dict, env: dict, ra: float, grid: str) -> dict:
     case = plate_case(root, ra, grid)
-    ht.fresh(case)
+    fresh_case(case, {"part": "plates", "ra_star": ra, "grid": grid})
     setup = build_plates(case, p, ra, grid)
     ht.sh(case, env, "blockMesh", ["blockMesh"])
     ht.sh(case, env, "checkMesh", ["checkMesh"])
@@ -516,7 +536,7 @@ def build_sink(case: Path, k: dict, spacing_mm: float, grid: str, ranks: int) ->
 
 def run_sink(root: Path, k: dict, env: dict, spacing_mm: float, grid: str) -> dict:
     case = sink_case(root, spacing_mm, grid)
-    ht.fresh(case)
+    fresh_case(case, {"part": "sink", "spacing_mm": spacing_mm, "grid": grid})
     ranks = int(k["ranks"])
     build_sink(case, k, spacing_mm, grid, ranks)
     ht.sh(case, env, "blockMesh", ["blockMesh"])
@@ -614,7 +634,7 @@ def reduce_sink_case(case: Path) -> dict:
             "fin_efficiency": d_fin / d_base, "Ra_star_fin": ra_fin, "Ra_star_base": ra_base,
             "Nu_b_fin": nu_fin,
             "q_per_width_W_m": (q_fin + q_base) / width, "q_fins_per_width_W_m": q_fin / width,
-            "unit_width_m": width}
+            "unit_width_m": width, "reference_inputs": {q: s[q] for q in REFERENCE_INPUTS}}
 
 
 # ================================================================= report ===
@@ -636,10 +656,19 @@ def plate_complete(run: dict) -> bool:
     return bool(m.get("converged")) and not m.get("stopped_at_time_limit", False)
 
 
+def sink_target(run: dict, k: dict) -> int:
+    """Iterations a sink run must reach: the larger of its own recorded target and case.yaml's.
+
+    Runs solved before ``iterations_required`` was recorded (the seven stored runs) were solved
+    with endTime = sink.iterations = 4000 of case.yaml; for them the study requirement applies.
+    """
+    return max(int(k["iterations"]), int(run.get("manifest", {}).get("iterations_required", 0)))
+
+
 def sink_complete(run: dict, k: dict) -> bool:
-    """A sink run counts only if it ran its full iteration count without the time-limit stop."""
+    """A sink run counts only if it reached its iteration target without the time-limit stop."""
     m = run.get("manifest", {})
-    return int(m.get("iterations", 0)) >= int(k["iterations"]) and not m.get("stopped_at_time_limit", False)
+    return int(m.get("iterations", 0)) >= sink_target(run, k) and not m.get("stopped_at_time_limit", False)
 
 
 def screen(nu: float, u_num_pct: float, ref: float, u_d_pct: float) -> dict:
@@ -733,20 +762,45 @@ def sink_reference(cfg: dict, spacing_mm: float, gravity: float | None = None) -
     return out
 
 
-def check_sink_gravity(cfg: dict, runs: dict) -> None:
-    """Every stored run must have been solved with the gravity of case.yaml."""
-    g = float(cfg["sink"]["gravity"])
+REFERENCE_INPUTS = ("fin_height_flow_m", "fin_length_m", "fin_thickness_m", "t_ambient_k", "t_base_k",
+                    "p_ambient_pa", "gravity", "air")
+
+
+def check_sink_inputs(cfg: dict, runs: dict) -> None:
+    """Every stored run must describe the physical case the references are computed for.
+
+    The references (Ra*, correlation heat, optimum spacing) come from case.yaml. A run is
+    compared only if (1) its gravity equals case.yaml's; (2) its saved reference inputs, where
+    recorded, equal case.yaml's; and (3) its own base Ra*, wetted fin area and unit width,
+    computed from the setup it was solved with, equal the values case.yaml gives. Check (3)
+    covers the runs reduced before the inputs were recorded; the stored values have six
+    significant digits, hence the 1e-5 relative tolerance.
+    """
+    k = cfg["sink"]
+    g = float(k["gravity"])
+    t, length, h = k["fin_thickness_m"], k["fin_height_flow_m"], k["fin_length_m"]
     for key, by_grid in runs.items():
         for grid, r in by_grid.items():
+            name = f"sink s = {key} mm {grid}"
             if "gravity" not in r:
-                raise ValueError(f"sink s = {key} mm {grid}: run does not record its gravity")
+                raise ValueError(f"{name}: run does not record its gravity")
             if not math.isclose(float(r["gravity"]), g, rel_tol=1e-9):
-                raise ValueError(f"sink s = {key} mm {grid}: run gravity {r['gravity']} differs from case.yaml {g}")
+                raise ValueError(f"{name}: run gravity {r['gravity']} differs from case.yaml {g}")
+            saved = r.get("reference_inputs", {})
+            wrong = [q for q in REFERENCE_INPUTS if q in saved and saved[q] != k[q]]
+            if wrong:
+                raise ValueError(f"{name}: run inputs {wrong} differ from case.yaml")
+            spacing = r["spacing_mm"] / 1000.0
+            expect = {"Ra_star_base": sink_reference(cfg, r["spacing_mm"], g)["Ra_star_base_reference"],
+                      "fin_area_m2": length * h + t / 2 * (length + h), "unit_width_m": (t + spacing) / 2}
+            off = {q: (r[q], v) for q, v in expect.items() if q in r and not math.isclose(r[q], v, rel_tol=1e-5)}
+            if off:
+                raise ValueError(f"{name}: run (stored, case.yaml) {off} differ; not the case of case.yaml")
 
 
 def compare_sink(cfg: dict, runs: dict) -> dict:
     k = cfg["sink"]
-    check_sink_gravity(cfg, runs)
+    check_sink_inputs(cfg, runs)
     sweep_grid, grids = k["sweep_grid"], list(k["grids"])
     t = k["fin_thickness_m"]
     u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
@@ -940,7 +994,6 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
                   f"{yes[gs['inside_screen_elenbaas']]} / {yes[gs['inside_screen_bcr']]}.", ""]
     lines += ["| Run | Grid | Cells | Ranks | Iterations | Status | Solver wall time (s) |",
               "|---|---|---:|---:|---:|---|---:|"]
-    need = int(cfg["sink"]["iterations"])
     for key, by_grid in plates.items():
         for g, r in by_grid.items():
             m = r["manifest"]
@@ -951,8 +1004,10 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
     for key, by_grid in sorted(sink.items(), key=lambda kv: float(kv[0])):
         for g, r in by_grid.items():
             m = r["manifest"]
+            need = sink_target(r, cfg["sink"])
             status = (f"{m['iterations']} of {need} iterations" if sink_complete(r, cfg["sink"]) else
-                      f"**incomplete**: {m['iterations']} of {need} iterations"
+                      f"**incomplete**: {m['iterations']} of {need} iterations "
+                      f"({100 * m['iterations'] / need:.1f} % of target)"
                       + (", stopped at time limit" if m.get("stopped_at_time_limit") else ""))
             lines.append(f"| sink s = {key} mm | {g} | {m['cells']} | {m['ranks']} | {m['iterations']} "
                          f"| {status} | {m['solver_wall_s']:.1f} |")
@@ -961,11 +1016,68 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
     return "\n".join(lines)
 
 
+def expected_runs(cfg: dict) -> tuple[set, set]:
+    """(Ra* key, grid) and (spacing key, grid) of every run the canonical record holds."""
+    p, k = cfg["plates"], cfg["sink"]
+    plates = {(ra_key(ra), g) for ra in p["rayleigh_star"] for g in p["grids"]}
+    sink = {(f"{s:g}", k["sweep_grid"]) for s in k["spacings_mm"]}
+    sink |= {(f"{k['study_spacing_mm']:g}", g) for g in k["grids"]}
+    return plates, sink
+
+
 def reduce(root: Path, cfg: dict) -> tuple[dict, dict]:
+    """results.json and results.md from the raw runs under ``root``.
+
+    The canonical record beside case.yaml is replaced only when ``root`` holds every run of
+    case.yaml. No runs at all: nothing is written. Some runs: the reduction goes to
+    ``root/results.partial.json`` and ``.md`` and the canonical record is left as it is.
+    """
     plates, sink = collect(root, cfg)
+    want_p, want_s = expected_runs(cfg)
+    have_p = {(key, g) for key, by_grid in plates.items() for g in by_grid}
+    have_s = {(key, g) for key, by_grid in sink.items() for g in by_grid}
+    if not have_p and not have_s:
+        raise SystemExit(f"no runs under {root}: nothing reduced, {DOC / 'results.json'} left as it is")
     cp, cs = compare_plates(cfg, plates), compare_sink(cfg, sink)
-    write_results(cfg, plates, sink, cp, cs)
+    missing = sorted(want_p - have_p) + sorted(want_s - have_s)
+    if missing:
+        write_results(cfg, plates, sink, cp, cs, root, "results.partial")
+        print(f"{len(missing)} of {len(want_p) + len(want_s)} runs missing under {root} (first: {missing[:3]}); "
+              f"partial reduction written to {root / 'results.partial.json'}, canonical record left as it is",
+              file=sys.stderr)
+    else:
+        write_results(cfg, plates, sink, cp, cs)
     return cp, cs
+
+
+def case_values(values: list[float], what: str) -> None:
+    """Each value must name its own case folder: ``:g`` keeps six significant digits."""
+    for v in values:
+        if float(f"{v:g}") != v:
+            raise SystemExit(f"{what} {v!r} has more digits than its case folder name {v:g}; "
+                             "it would share (and delete) that case")
+
+
+def unique_jobs(todo: list[tuple[float, str]], what: str) -> list[tuple[float, str]]:
+    names = [(f"{v:g}", g) for v, g in todo]
+    dup = sorted({n for n in names if names.count(n) > 1})
+    if dup:
+        raise SystemExit(f"{what}: the same case is asked for twice: {dup}")
+    return todo
+
+
+def plate_jobs(p: dict, ras: list[float] | None, grids: list[str] | None) -> list[tuple[float, str]]:
+    """(Ra*, grid) pairs to run: exactly the named ones, all of case.yaml when no filter is given."""
+    if ras is not None and not ras or grids is not None and not grids:
+        raise SystemExit("an empty --ra or --grid filter names no case")
+    ras = p["rayleigh_star"] if ras is None else ras
+    case_values(ras, "Ra*")
+    unknown = sorted(set(grids or []) - set(p["grids"]))
+    if unknown:
+        raise SystemExit(f"unknown plate grid(s): {unknown}")
+    todo = [(ra, g) for ra in ras for g in (grids or p["grids"])]
+    todo.sort(key=lambda t: (-p["grids"][t[1]][0], t[0]))       # fine and slow (low Ra*) first
+    return unique_jobs(todo, "plates")
 
 
 def sink_jobs(k: dict, spacings: list[float] | None, grids: list[str] | None) -> list[tuple[float, str]]:
@@ -975,7 +1087,10 @@ def sink_jobs(k: dict, spacings: list[float] | None, grids: list[str] | None) ->
     the grid-study runs at ``study_spacing_mm`` are added only to the default sweep, so a filtered
     call never rebuilds (and erases) a case it did not name.
     """
+    if spacings is not None and not spacings or grids is not None and not grids:
+        raise SystemExit("an empty --spacing or --grid filter names no case")
     if spacings:
+        case_values(spacings, "spacing")
         todo = [(s, g) for s in spacings for g in (grids or [k["sweep_grid"]])]
     else:
         todo = [(s, k["sweep_grid"]) for s in k["spacings_mm"]]
@@ -985,7 +1100,7 @@ def sink_jobs(k: dict, spacings: list[float] | None, grids: list[str] | None) ->
     unknown = sorted({g for _, g in todo} - set(k["grids"]))
     if unknown:
         raise SystemExit(f"unknown sink grid(s): {unknown}")
-    return sorted(todo, key=lambda t: -k["grids"][t[1]])
+    return unique_jobs(sorted(todo, key=lambda t: -k["grids"][t[1]]), "sink")
 
 
 def report(cfg: dict) -> tuple[dict, dict]:
@@ -997,7 +1112,8 @@ def report(cfg: dict) -> tuple[dict, dict]:
     return cp, cs
 
 
-def write_results(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> None:
+def write_results(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict, out: Path = DOC,
+                  stem: str = "results") -> None:
     # ten significant digits so that a replay from the stored runs reproduces the displayed digits
     def tidy(v):
         if isinstance(v, float):
@@ -1007,8 +1123,8 @@ def write_results(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> No
         return [tidy(x) for x in v] if isinstance(v, (list, tuple)) else v
 
     data = {"case": cfg["id"], "plates": {"comparison": cp, "runs": plates}, "sink": {"comparison": cs, "runs": sink}}
-    (DOC / "results.json").write_text(json.dumps(tidy(data), indent=2) + "\n", encoding="utf-8")
-    (DOC / "results.md").write_text(markdown(cfg, plates, sink, cp, cs), encoding="utf-8")
+    (out / f"{stem}.json").write_text(json.dumps(tidy(data), indent=2) + "\n", encoding="utf-8")
+    (out / f"{stem}.md").write_text(markdown(cfg, plates, sink, cp, cs), encoding="utf-8")
 
 
 def run_pool(jobs: list, workers: int) -> None:
@@ -1020,27 +1136,27 @@ def run_pool(jobs: list, workers: int) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("action", choices=["plates", "sink", "reduce", "report", "all"])
-    ap.add_argument("--ra", nargs="*", type=float, help="Part A channel Rayleigh numbers (default: case.yaml)")
-    ap.add_argument("--spacing", nargs="*", type=float, help="Part B fin spacings in mm (default: case.yaml)")
-    ap.add_argument("--grid", nargs="*")
+    # nargs="+": a filter given with no value (an empty shell list) is an error, not "everything"
+    ap.add_argument("--ra", nargs="+", type=float, help="Part A channel Rayleigh numbers (default: case.yaml)")
+    ap.add_argument("--spacing", nargs="+", type=float, help="Part B fin spacings in mm (default: case.yaml)")
+    ap.add_argument("--grid", nargs="+")
     ap.add_argument("--jobs", type=int, default=6, help="Part A cases at a time (one core each)")
     ap.add_argument("--sink-jobs", type=int, default=2, help="Part B cases at a time (sink.ranks cores each)")
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "ht-00c")
     a = ap.parse_args()
     cfg = load()
     a.root.mkdir(parents=True, exist_ok=True)
+    p, k = cfg["plates"], cfg["sink"]
+    # every job list is checked before any case is deleted or solved
+    plate_todo = plate_jobs(p, a.ra, a.grid) if a.action in ("plates", "all") else []
+    sink_todo = sink_jobs(k, a.spacing, a.grid) if a.action in ("sink", "all") else []
     if a.action in ("plates", "sink", "all"):
         env = ht.foam_env()
-    if a.action in ("plates", "all"):
-        p = cfg["plates"]
-        todo = [(ra, g) for ra in (a.ra or p["rayleigh_star"]) for g in (a.grid or p["grids"])]
-        todo.sort(key=lambda t: (-p["grids"][t[1]][0], t[0]))       # fine and slow (low Ra*) first
-        run_pool([(run_plate, a.root, p, env, ra, g) for ra, g in todo], min(a.jobs, ht.MAX_RANKS))
-    if a.action in ("sink", "all"):
-        k = cfg["sink"]
-        todo = sink_jobs(k, a.spacing, a.grid)
+    if plate_todo:
+        run_pool([(run_plate, a.root, p, env, ra, g) for ra, g in plate_todo], min(a.jobs, ht.MAX_RANKS))
+    if sink_todo:
         workers = max(1, min(a.sink_jobs, ht.MAX_RANKS // int(k["ranks"])))
-        run_pool([(run_sink, a.root, k, env, s, g) for s, g in todo], workers)
+        run_pool([(run_sink, a.root, k, env, s, g) for s, g in sink_todo], workers)
     if a.action in ("reduce", "all", "report"):
         cp, cs = reduce(a.root, cfg) if a.action != "report" else report(cfg)
         print(json.dumps({"plates": {k: [round(v["diff_elenbaas_pct"], 2), round(v["diff_bcr_pct"], 2)]
