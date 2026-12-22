@@ -245,6 +245,16 @@ def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
     assert fast_gate.needs_history(["test_cited.py::test_case"], tmp_path) is True
 
 
+def test_history_is_fetched_for_the_provenance_retention_tests(tmp_path):
+    # #5682: test_historical_provenance_retention.py reads retained blobs through
+    # historical_provenance and does not name legacy_evidence.
+    (tmp_path / "test_retained.py").write_text(
+        "from digitalmodel.parametric import historical_provenance as history\n")
+    assert fast_gate.needs_history(["test_retained.py"], tmp_path) is True
+    real = "tests/parametric/test_historical_provenance_retention.py"
+    assert fast_gate.needs_history([real], ROOT) is True
+
+
 @pytest.mark.parametrize("changed", [
     ["docs/domains/subsea/notes.md"],
     ["docs/domains/subsea/notes.md", "docs/img/plot.png", "data/new_table.csv"],
