@@ -5,9 +5,13 @@
 Only ``triangle`` and ``polygon`` entities are exported; points, lines and
 polylines are not surfaces and are counted as skipped. Polygons are split into
 a triangle fan from their first vertex, which is exact only for convex planar
-polygons; non-convex polygons are outside this exporter. No welding, repair or
-re-orientation is applied: winding is kept, and a zero-area triangle refuses
-the export instead of being dropped.
+polygons; a concave, self-intersecting or non-planar polygon refuses the export
+(a fan would add or reverse area). No welding, repair or re-orientation is
+applied: winding is kept, and a triangle whose stored float32 vertices have
+zero area refuses the export instead of being dropped. Areas and STL normals
+are computed from the float32 coordinates that are written, so a triangle that
+collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m, where the
+float32 spacing is 2**-4 = 0.0625 m) is refused.
 
 Formats:
 
@@ -47,10 +51,82 @@ def _cross(a: Point3D, b: Point3D, c: Point3D) -> tuple[float, float, float]:
     return (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
 
 
+def _dot(a, b) -> float:
+    return sum(x * y for x, y in zip(a, b))
+
+
+def stored_point(point: Point3D) -> tuple[float, float, float]:
+    """The point as written: each coordinate rounded to IEEE binary32."""
+    try:
+        packed = struct.pack("<3f", *point)
+    except OverflowError as exc:
+        raise CadExportError(f"coordinate {point!r} does not fit a float32") from exc
+    stored = struct.unpack("<3f", packed)
+    if not all(math.isfinite(c) for c in stored):
+        raise CadExportError(f"coordinate {point!r} is not finite")
+    return stored
+
+
+_PLANAR_TOL = 1e-9  # out-of-plane distance / polygon size
+_TURN_TOL = 1e-9  # sine of the turning angle treated as straight
+
+
+def _check_convex_planar(pts: list[Point3D]) -> list[float]:
+    """Refuse a polygon that a fan from its first vertex would not reproduce.
+
+    Normal by Newell's method; every vertex within ``_PLANAR_TOL`` x size of
+    the plane; every turn the same way about the normal (no reflex vertex);
+    turning angles summing to one full turn (2 pi), which excludes stars.
+    Checked on the input coordinates; returns the unit normal.
+    """
+    n = [0.0, 0.0, 0.0]
+    m = len(pts)
+    for i in range(m):
+        a, b = pts[i], pts[(i + 1) % m]
+        n[0] += (a[1] - b[1]) * (a[2] + b[2])
+        n[1] += (a[2] - b[2]) * (a[0] + b[0])
+        n[2] += (a[0] - b[0]) * (a[1] + b[1])
+    size = max(math.dist(p, q) for p in pts for q in pts)
+    length = math.hypot(*n)
+    if not length > 0.0 or not size > 0.0:
+        raise CadExportError("zero-area polygon; the exporter does not repair geometry")
+    unit = [c / length for c in n]
+    if any(abs(_dot(unit, [p[k] - pts[0][k] for k in range(3)])) > _PLANAR_TOL * size for p in pts):
+        raise CadExportError("non-planar polygon; a triangle fan would not reproduce it")
+    total = 0.0
+    for i in range(m):
+        prev, cur, nxt = pts[i - 1], pts[i], pts[(i + 1) % m]
+        e1 = [cur[k] - prev[k] for k in range(3)]
+        e2 = [nxt[k] - cur[k] for k in range(3)]
+        l1, l2 = math.hypot(*e1), math.hypot(*e2)
+        if l1 == 0.0 or l2 == 0.0:
+            raise CadExportError("polygon repeats a vertex; the exporter does not repair geometry")
+        cross = (e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0])
+        sin = _dot(unit, cross) / (l1 * l2)
+        if sin < -_TURN_TOL:
+            raise CadExportError("concave polygon; a triangle fan would add or reverse area")
+        total += math.atan2(max(sin, 0.0), _dot(e1, e2) / (l1 * l2))
+    if abs(total - 2.0 * math.pi) > 1e-6:
+        raise CadExportError("self-intersecting polygon; a triangle fan would not reproduce it")
+    return unit
+
+
 def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]], int]:
-    """Return (triangles as point-index triples, count of skipped non-surface entities)."""
+    """Return (triangles as point-index triples, count of skipped non-surface entities).
+
+    Polygon shape is checked on the input coordinates; every triangle's area,
+    and for a polygon its orientation against the polygon normal, on the
+    float32 coordinates that are written (``stored_point``).
+    """
     triangles: list[tuple[int, int, int]] = []
     skipped = 0
+    stored: dict[int, tuple[float, float, float]] = {}
+
+    def at(i: int) -> tuple[float, float, float]:
+        if i not in stored:
+            stored[i] = stored_point(geometry.points[i])
+        return stored[i]
+
     for entity in geometry.entities:
         if entity.kind not in _SURFACE:
             skipped += 1
@@ -60,11 +136,14 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             indices.pop()  # a closed loop repeats its first index
         if len(indices) < 3:
             raise CadExportError("a surface entity needs at least three vertices")
+        normal = _check_convex_planar([geometry.points[i] for i in indices]) if len(indices) > 3 else None
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
-            n = _cross(*(geometry.points[i] for i in tri))
-            if math.hypot(*n) == 0.0:
+            n = _cross(*(at(i) for i in tri))
+            if not math.hypot(*n) > 0.0:
                 raise CadExportError("zero-area triangle; the exporter does not repair geometry")
+            if normal is not None and not _dot(n, normal) > 0.0:
+                raise CadExportError("polygon fan triangle reversed after float32 rounding")
             triangles.append(tri)
     if not triangles:
         raise CadExportError("geometry has no triangle or polygon faces to export")
@@ -77,7 +156,7 @@ def write_stl(geometry: CadGeometry, destination: str | Path) -> dict:
     body = bytearray(b"digitalmodel cad export; units m".ljust(80, b" "))
     body += struct.pack("<I", len(triangles))
     for tri in triangles:
-        pts = [geometry.points[i] for i in tri]
+        pts = [stored_point(geometry.points[i]) for i in tri]  # normal from the stored values
         n = _cross(*pts)
         length = math.hypot(*n)
         body += struct.pack("<3f", *(c / length for c in n))

@@ -4,6 +4,7 @@
 
 import base64
 import json
+import math
 import struct
 
 import pytest
@@ -76,3 +77,62 @@ def test_refuses_geometry_it_would_have_to_change(tmp_path, writer):
     with pytest.raises(CadExportError, match="zero-area"):
         writer(collinear, tmp_path / "b")
     assert not (tmp_path / "a").exists() and not (tmp_path / "b").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_triangle_that_collapses_in_float32(tmp_path, writer):
+    """Review r1 point 1. Area in float64: 0.5 * 0.01 m * 1 m = 0.005 m^2. Near
+    x = 1e6 m (2**19 <= x < 2**20) float32 spacing is 2**(19 - 23) = 0.0625 m,
+    so 1000000.01 is stored as 1000000.0 and the stored triangle has zero area."""
+    assert struct.unpack("<f", struct.pack("<f", 1000000.01))[0] == 1000000.0
+    far = CadGeometry(((1000000.0, 0.0, 0.0), (1000000.01, 0.0, 0.0), (1000000.0, 1.0, 0.0)),
+                      (GeometryEntity("triangle", (0, 1, 2)),), M, "dxf")
+    with pytest.raises(CadExportError, match="zero-area"):
+        writer(far, tmp_path / "far")
+    assert not (tmp_path / "far").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_concave_polygon_read_from_obj(tmp_path, writer):
+    """Review r1 point 2. Shoelace area of (0,0) (3,0) (3,3) (2,1) (0,3) is
+    (0 + 9 - 3 + 6 + 0) / 2 = 6 m^2; the fan from vertex 1 gives signed areas
+    +4.5, -1.5 and +3 m^2 (9 m^2 of facets, one reversed). The turn at (2,1) is
+    (-1,-2) x (-2,2) = -6, a reflex vertex."""
+    src = tmp_path / "concave.obj"
+    src.write_text("v 0 0 0\nv 3 0 0\nv 3 3 0\nv 2 1 0\nv 0 3 0\nf 1 2 3 4 5\n", encoding="utf-8")
+    geometry = read_cad(src, units="m")
+    with pytest.raises(CadExportError, match="concave"):
+        writer(geometry, tmp_path / "out")
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_star_and_non_planar_polygons(tmp_path, writer):
+    """A pentagram turns the same way at every vertex but twice round (4 pi);
+    a 1 m square with one corner lifted 0.1 m is not planar."""
+    ring = [(math.cos(2 * math.pi * k / 5), math.sin(2 * math.pi * k / 5), 0.0) for k in range(5)]
+    star = CadGeometry(tuple(ring), (GeometryEntity("polygon", (0, 2, 4, 1, 3)),), M, "dxf")
+    with pytest.raises(CadExportError, match="self-intersecting|concave"):
+        writer(star, tmp_path / "star")
+    bent = CadGeometry(((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.1), (0.0, 1.0, 0.0)),
+                       (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "dxf")
+    with pytest.raises(CadExportError, match="non-planar"):
+        writer(bent, tmp_path / "bent")
+
+
+def test_convex_pentagon_far_from_origin_is_exported(tmp_path):
+    """Convex polygon with a straight (collinear) vertex at x = 1e6 m: fan
+    areas 1, 1 and 2 m^2 sum to the shoelace area 4 m^2 of the 2 x 2 m square."""
+    x0 = 1000000.0
+    pts = ((x0, 0.0, 0.0), (x0 + 1, 0.0, 0.0), (x0 + 2, 0.0, 0.0), (x0 + 2, 2.0, 0.0), (x0, 2.0, 0.0))
+    geometry = CadGeometry(pts, (GeometryEntity("polygon", (1, 2, 3, 4, 0)),), M, "dxf")
+    info = write_stl(geometry, tmp_path / "p.stl")
+    assert info["facets"] == 3
+    raw = (tmp_path / "p.stl").read_bytes()
+    total = 0.0
+    for f in range(3):
+        v = [struct.unpack_from("<3f", raw, 84 + 50 * f + 12 * (j + 1)) for j in range(3)]
+        u, w = [v[1][i] - v[0][i] for i in range(3)], [v[2][i] - v[0][i] for i in range(3)]
+        total += 0.5 * (u[0] * w[1] - u[1] * w[0])
+        assert struct.unpack_from("<3f", raw, 84 + 50 * f) == (0.0, 0.0, 1.0)
+    assert total == 4.0
