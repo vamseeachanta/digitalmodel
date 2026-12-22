@@ -74,11 +74,11 @@ def test_free_corrosion_estimate_is_an_assumption():
     assert len(_named(result.assumptions, "free-corrosion", "0.33")) == 1
 
 
-def test_temperature_approximation_above_100_c_is_an_assumption():
-    """Air at 150 C: factor 1 - 0.0007 x 50 = 0.965; life x0.965^3 = 0.8986."""
+def test_temperature_slope_transfer_above_100_c_is_an_assumption():
+    """Air at 150 C: DNV-RP-C203 Eq. (1.2.1) gives 0.97088; life x0.97088^3 = 0.9152 (#5787)."""
     result = environment_correction(EnvironmentInput(environment="air", temperature=150.0))
-    assert result.life_factor == pytest.approx(0.965**3, abs=1e-4)
-    assert len(_named(result.assumptions, "temperature", "0.0007")) == 1
+    assert result.life_factor == pytest.approx(0.97088**3, abs=1e-4)
+    assert len(_named(result.assumptions, "temperature", "m = 3")) == 1
 
 
 def test_free_corrosion_temperature_uses_the_dnv_equation_without_assumption():

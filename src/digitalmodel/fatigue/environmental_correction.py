@@ -17,8 +17,8 @@ or as divisors on the allowable fatigue life.
 Factors without a held source are named in ``assumptions`` of each result
 (#4949): the splash-zone life factor 0.7, the seawater-CP endurance factor 0.9,
 the marginal-potential penalty, the class-independent seawater-CP and
-free-corrosion estimates, and the modulus-ratio temperature approximation.
-DNV-RP-C203 (October 2011) gives none of them: it states no splash-zone life
+free-corrosion estimates, and the slope-3 transfer of the temperature factor to
+life. DNV-RP-C203 (October 2011) gives none of them: it states no splash-zone life
 factor (its commentary to 2.4.9 describes the seawater-CP curve with a larger
 DFF), and its Table 2-2 fatigue limit at 1e7 cycles equals the Table 2-1 value.
 A fatigue location whose result rests on one of them is not reported as PASS
@@ -124,9 +124,9 @@ _FREE_CORROSION_ASSUMPTION = (
     "not established; the curve conversion uses DNV-RP-C203 (October 2011) Table 2-3"
 )
 _TEMPERATURE_ASSUMPTION = (
-    "temperature derating above 100 C (modulus ratio 1 - 0.0007 per C beyond "
-    "100 C, life x factor^3 for m = 3): source not established; not DNV-RP-C203 "
-    "(October 2011) section 1.2.2"
+    "temperature derating above 100 C: DNV-RP-C203 (October 2011) section 1.2.2 "
+    "factor applied to life as factor^3, which assumes slope m = 3 for every "
+    "segment of the curve"
 )
 
 
@@ -173,10 +173,9 @@ def temperature_derating_factor(
 ) -> float:
     """Temperature derating factor for fatigue.
 
-    The DNV option retains a linear modulus-ratio approximation above
-    100°C, with no reduction at or below 100°C. It is not the equation in
-    DNV-RP-C203 (October 2011), section 1.2.2. Only the free-corrosion
-    conversion in :func:`apply_environment_to_sn` uses that equation.
+    The DNV option is the reduction factor of DNV-RP-C203 (October 2011),
+    section 1.2.2, Eq. (1.2.1): R_T = 1.0376 - 0.239e-3 T - 1.372e-6 T^2
+    for T above 100 °C, and 1.0 at or below 100 °C (#5787).
 
     API RP 2A Section 5.3: Similar approach, using ASME yield/UTS derating.
 
@@ -196,11 +195,12 @@ def temperature_derating_factor(
         return 1.0
 
     if standard.upper() == "DNV":
-        # Legacy approximation: linear reduction in E beyond 100°C
-        # E(T)/E(20) approximation for carbon steel
-        # At 200°C: ~0.95, at 300°C: ~0.88, at 400°C: ~0.79
-        E_ratio = 1.0 - 0.0007 * (temperature - 100.0)
-        return round(max(E_ratio, 0.5), 4)
+        t = temperature
+        # DNV-RP-C203 (October 2011), section 1.2.2, Eq. (1.2.1).
+        factor = 1.0376 - 0.239e-3 * t - 1.372e-6 * t * t
+        if not factor > 0.0:
+            raise ValueError("Temperature gives a nonpositive or undefined DNV factor")
+        return factor
 
     elif standard.upper() == "API":
         # API RP 2A: similar to DNV, slightly more conservative
@@ -229,16 +229,8 @@ _CP_LOG_A_SHIFT = {3.0: -0.4, 4.0: -0.2, 5.0: 0.0}
 # ---------------------------------------------------------------------------
 
 def _environment_temperature_factor(inp: EnvironmentInput) -> float:
-    if inp.environment.lower() != "free_corrosion":
-        return temperature_derating_factor(inp.temperature, standard="DNV")
-    t = inp.temperature
-    if t <= 100.0:
-        return 1.0
-    # DNV-RP-C203 (October 2011), Eq. (1.2.1); used here for free corrosion only.
-    factor = 1.0376 - 0.239e-3 * t - 1.372e-6 * t * t
-    if not factor > 0.0:
-        raise ValueError("Free-corrosion temperature gives a nonpositive or undefined DNV factor")
-    return factor
+    # DNV-RP-C203 (October 2011), Eq. (1.2.1), for every environment (#5787).
+    return temperature_derating_factor(inp.temperature, standard="DNV")
 
 
 def environment_correction(
@@ -247,11 +239,10 @@ def environment_correction(
     """Calculate comprehensive environmental correction factors.
 
     Combines environment type, zone, and temperature effects into
-    a single set of correction factors. Only free corrosion uses the
-    DNV-RP-C203 (October 2011), section 1.2.2 temperature equation;
-    air and seawater-CP retain :func:`temperature_derating_factor`'s
-    approximation. No upper temperature validity bound is enforced for
-    free corrosion; only a positive, defined equation result is required.
+    a single set of correction factors. Every environment uses the
+    DNV-RP-C203 (October 2011), section 1.2.2 temperature equation through
+    :func:`temperature_derating_factor`. No upper temperature validity bound
+    is enforced; only a positive, defined equation result is required.
     This check does not establish applicability at high temperatures.
 
     Parameters
@@ -324,7 +315,7 @@ def environment_correction(
     if t_factor < 1.0:
         # Temperature affects allowable stress range, hence life as S^m
         life_f *= t_factor ** 3.0  # assuming m=3
-        desc += f"; temperature derating at {inp.temperature}°C (×{t_factor})"
+        desc += f"; temperature derating at {inp.temperature}°C (×{t_factor:.4f})"
         if env != "free_corrosion":
             assumptions.append(_TEMPERATURE_ASSUMPTION)
 
@@ -379,13 +370,12 @@ def apply_environment_to_sn(
     slope: -0.4 for m = 3, -0.2 for m = 4 and 0 for m = 5. Other slopes keep
     the class-independent -0.2 estimate.
 
-    Only free corrosion uses the DNV-RP-C203 (October 2011), section 1.2.2
-    temperature equation. For air and seawater-CP the returned ``log_a``
-    has no temperature reduction; the modulus approximation is applied only
-    to ``life_factor``. Against section 1.2.2, that approximation is slightly
-    conservative from 100°C to about 235°C and unconservative above.
-    No upper temperature validity bound is enforced for
-    free corrosion; a positive equation result alone does not establish
+    Every environment uses the DNV-RP-C203 (October 2011), section 1.2.2
+    temperature equation. Free corrosion applies it to ``log_a`` through
+    Eq. (1.2.2). For air and seawater-CP the returned ``log_a`` has no
+    temperature reduction; the factor is applied only to ``life_factor``
+    as factor^3. No upper temperature validity bound is enforced; a
+    positive equation result alone does not establish
     that the standard applies at the supplied temperature.
     """
     result = environment_correction(inp)

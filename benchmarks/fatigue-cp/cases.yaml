@@ -664,7 +664,6 @@ cases:
   source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Sec. 2.4.2: in-air S-N curves for the atmospheric zone, no reduction"}
 
 - id: fat-env-temperature-derating-dnv-200c
-  known_gap: "#5787"
   module: digitalmodel.fatigue
   function: temperature_derating_factor
   inputs: {temperature: {value: 200.0, unit: degC}, standard: {value: DNV}}
@@ -674,14 +673,13 @@ cases:
            calc: "1.0376 - 0.0478 - 0.05488 = 0.93492"}
 
 - id: fat-env-temperature-derating-dnv-300c
-  known_gap: "#5787"
   module: digitalmodel.fatigue
   function: temperature_derating_factor
   inputs: {temperature: {value: 300.0, unit: degC}, standard: {value: DNV}}
   expected: {value: 0.84242, unit: "-"}
   tolerance: {rel: 1.0e-3}
   source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Sec. 1.2.2 (as cited in the module)",
-           calc: "1.0376 - 0.0717 - 0.12348 = 0.84242 (module 0.86 is 2.1 % high, unconservative)"}
+           calc: "1.0376 - 0.0717 - 0.12348 = 0.84242 (module was 0.86 before #5787)"}
 
 # ---------------------------------------------------------------------------
 # Cathodic protection: B401 / F103 / ISO 15589-2 kernels (_kernels)

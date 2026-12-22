@@ -52,6 +52,18 @@ class TestTemperatureDerating:
         assert f < 1.0
         assert f > 0.8  # roughly 0.93
 
+    @pytest.mark.parametrize("temperature, expected", [
+        (150.0, 0.97088), (200.0, 0.93492), (250.0, 0.89210), (300.0, 0.84242),
+    ])
+    def test_dnv_matches_c203_eq_1_2_1(self, temperature, expected):
+        """#5787: DNV-RP-C203 (October 2011) section 1.2.2, Eq. (1.2.1)."""
+        assert temperature_derating_factor(temperature, standard="DNV") == pytest.approx(
+            expected, abs=1e-5)
+
+    def test_dnv_nonpositive_factor_raises(self):
+        with pytest.raises(ValueError):
+            temperature_derating_factor(1000.0, standard="DNV")
+
     def test_api_derating(self):
         """API derating at 200°C."""
         f_api = temperature_derating_factor(200.0, standard="API")
@@ -172,7 +184,7 @@ class TestApplyToSN:
         assert "life_factor" not in out
 
     @pytest.mark.parametrize("environment, ambient_factor", [("air", 1.0), ("seawater_cp", 0.3981)])
-    @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93), (300.0, 0.86)])
+    @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93492), (300.0, 0.84242)])
     def test_temperature_changes_only_life_factor(self, environment, ambient_factor,
                                                 temperature, stress_factor):
         air = c203.BILINEAR["D"]
