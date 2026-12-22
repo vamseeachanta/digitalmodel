@@ -42,10 +42,11 @@ class TestDnvPublishedCase:
     (0.85 / 0.93)^1.5 = 0.913978^1.5 = 0.873784 ; x 0.87 = 0.760192
     eps_tilde = 0.0366667 * 0.760192 = 0.0278737
     p_b = 2/sqrt(3) * 2 * 28 / (600 - 28) * 384 = 1.154701 * 0.0979021 * 384
-        = 43.4104 MPa
-    alpha_p = 1 + 20/3 * (11.91 / 43.4104)^2 = 1 + 6.66667 * 0.0752764 = 1.501843
-    eps_c = 0.0278737 * 1.501843 = 0.0418620   (> 0.025, so alpha_mat = 1)
-    At design strain 4.55 % and gamma_eps 2.5: 2.5 * 0.0455 / 0.041862 = 2.7173
+        = 43.41028 MPa
+    alpha_p = 1 + 20/3 * (11.91 / 43.41028)^2 = 1 + 6.66667 * 0.0752728
+            = 1.501819
+    eps_c = 0.0278737 * 1.501819 = 0.04186125   (> 0.025, so alpha_mat = 1)
+    At design strain 4.55 % and gamma_eps 2.5: 2.5 * 0.0455 / 0.04186125 = 2.71731
     """
 
     pipe = RCPipe(od_m=0.6, wt_m=0.028, smys_pa=384e6)
@@ -57,30 +58,30 @@ class TestDnvPublishedCase:
             p_min_pa=21.97e6, p_e_pa=10.06e6)
 
     def test_strain_resistance(self):
-        assert self.crit.strain_resistance(self.pipe) == pytest.approx(0.041862, rel=1e-4)
+        assert self.crit.strain_resistance(self.pipe) == pytest.approx(0.04186125, rel=1e-6)
 
     def test_index_at_published_design_strain(self):
         idx = self.crit.index(np.array([0.0455]), self.pipe, OperatingLoads())
-        assert idx[0] == pytest.approx(2.7173, rel=1e-4)
+        assert idx[0] == pytest.approx(2.71731, rel=1e-5)
 
     def test_two_percent_factored_strain_fails(self):
-        # 2.5 * 0.02 / 0.041862 = 1.1944 > 1 (the old linear form gave 0.697)
+        # 2.5 * 0.02 / 0.04186125 = 1.19442 > 1 (the old linear form gave 0.697)
         idx = self.crit.index(np.array([0.02]), self.pipe, OperatingLoads())
-        assert idx[0] == pytest.approx(1.1944, rel=1e-3)
+        assert idx[0] == pytest.approx(1.19442, rel=1e-5)
 
 
 def test_dnv_default_pipe_hand_value():
-    # t/D - 0.01 = 0.0441494 - 0.01 = 0.0341494 ; (0.85/0.92)^1.5 = 0.888068
-    # eps_tilde = 0.0303267
-    # p_b = 1.154701 * 2 * 0.0143 / 0.3096 * 450 MPa = 48.0013 MPa
+    # t/D - 0.01 = 0.0441494 - 0.01 = 0.0341494 ; (0.85/0.92)^1.5 = 0.888069
+    # eps_tilde = 0.0341494 * 0.888069 = 0.0303270
+    # p_b = 1.154701 * 2 * 0.0143 / 0.3096 * 450 MPa = 48.00063 MPa
     #   (f_cb = min(450, 535 / 1.15 = 465.2) = 450 MPa)
-    # alpha_p = 1 + 20/3 * (14 / 48.0013)^2 = 1 + 6.66667 * 0.0850644 = 1.567096
-    # eps_c = 0.0303267 * 1.567096 = 0.0475249
-    # allowable = eps_c / (gamma_eps gamma_F gamma_c) = 0.0475249 / (2.5 * 1.1 * 1.0)
-    #           = 0.0172818
+    # alpha_p = 1 + 20/3 * (14 / 48.00063)^2 = 1 + 6.66667 * 0.0850672 = 1.567115
+    # eps_c = 0.0303270 * 1.567115 = 0.04752596
+    # allowable = eps_c / (gamma_eps gamma_F gamma_c) = 0.04752596 / (2.5 * 1.1 * 1.0)
+    #           = 0.01728217
     crit = DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=1e6, fu_pa=535e6)
-    assert crit.strain_resistance(RCPipe()) == pytest.approx(0.0475249, rel=1e-4)
-    assert crit.allowable_strain(RCPipe(), OperatingLoads()) == pytest.approx(0.0172818, rel=1e-4)
+    assert crit.strain_resistance(RCPipe()) == pytest.approx(0.04752596, rel=1e-6)
+    assert crit.allowable_strain(RCPipe(), OperatingLoads()) == pytest.approx(0.01728217, rel=1e-6)
 
 
 # --- 2. Pressure inputs and guards ---------------------------------------
@@ -132,9 +133,6 @@ def test_strain_limit_rejects_bad_allowable(allow):
         StrainLimit(allowable=allow)
 
 
-def test_operating_loads_has_no_unused_external_pressure():
-    with pytest.raises(TypeError):
-        OperatingLoads(external_pressure_pa=1e6)
 
 
 # --- 3. RC length applied equals the requested length --------------------
@@ -216,9 +214,9 @@ def test_thresholds_skip_unconverged_brackets():
 
 def test_markdown_suppresses_thresholds_of_failed_rows():
     rows = [dict(case="c", lateral_friction=1.0, axial_friction=0.6,
-                 temperature_rise_K=120.0, rc_length_m=l, rc_length_applied_m=l,
+                 temperature_rise_K=120.0, rc_length_m=ln, rc_length_applied_m=ln,
                  peak_index=i, peak_location=loc, converged=False)
-            for l, i, loc in ((20.0, 1.2, "crown"), (40.0, 0.7, "side_lobe"))]
+            for ln, i, loc in ((20.0, 1.2, "crown"), (40.0, 0.7, "side_lobe"))]
     md = table_markdown(rows)
     line = [s for s in md.splitlines() if s.startswith("| c |")][0]
     assert line.count("none") == 2
@@ -233,3 +231,109 @@ def test_study_reports_the_route_it_ran(tmp_path):
     text = (tmp_path / "rc_length_table.md").read_text()
     assert "300 m straight route" in text
     assert "1 km" not in text
+
+
+# --- Round 3, point 1: the wall strain carries p_i A_i - p_e A_o ----------
+
+
+def test_equal_internal_and_external_pressure_act_on_the_wall():
+    # Fixed straight line, 15 MPa inside and outside throughout (dp_i = 0),
+    # dT 120 K, H 50 kN, t = 7.2 mm.
+    # A_s = pi/4 (0.3239^2 - 0.3095^2) = 0.00716358 m^2 ; EA = 1.482862e9 N
+    # effective-force strain: 1.17e-5 * 120 - 50,000 / 1.482862e9
+    #   = 0.001404 - 0.0000337189 = 0.0013702811 (compression)
+    # wall: p A_i - p A_o = -p A_s -> + 15e6 / 207e9 = 0.0000724638
+    # strain = 0.0014427449
+    # eps_tilde = (0.0072/0.3239 - 0.01)(0.85/0.92)^1.5 0.6 = 0.00651617;
+    # alpha_p = 1 (net 0); alpha_mat 0.6 -> eps_c = 0.00390970 ;
+    # allowable = 0.00390970 / 2.75 = 0.00142171 ; index = 1.01480
+    # (without the wall term: 0.0013702811 / 0.00142171 = 0.96383)
+    p = RCPipe(wt_m=0.0072)
+    res = solve_rc_buckling(
+        pipe=p, layout=RCLayout(rc_length_m=0.0),
+        loads=OperatingLoads(internal_pressure_pa=0.0,
+                             as_laid_internal_pressure_pa=15e6,
+                             external_pressure_pa=15e6),
+        criterion=DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=15e6, alpha_gw=0.6))
+    assert res.converged
+    assert res.allowable_strain == pytest.approx(0.00142171, rel=1e-5)
+    assert float(res.strain.max()) == pytest.approx(0.0014427449, rel=1e-6)
+    assert res.peak_index == pytest.approx(1.01480, rel=1e-5)
+
+
+def test_external_pressure_reduces_wall_tension():
+    # Default pipe, fixed straight, dp_i 15 MPa from zero as laid, p_e 1 MPa:
+    # p_e A_o = 1e6 * pi/4 * 0.3239^2 = 82,397 N -> 82,397 / 2.879103e9
+    #   = 0.000028619 more compression than with p_e = 0.
+    kw = dict(layout=RCLayout(rc_length_m=0.0), criterion=StrainLimit(),
+              settings=SolverSettings(material="elastic"))
+    a = solve_rc_buckling(loads=OperatingLoads(), **kw)
+    b = solve_rc_buckling(loads=OperatingLoads(external_pressure_pa=1e6), **kw)
+    assert float(b.strain.max() - a.strain.max()) == pytest.approx(0.000028619, rel=1e-4)
+
+
+def test_criterion_external_pressure_must_match_loads():
+    with pytest.raises(ValueError, match="external"):
+        solve_rc_buckling(
+            layout=RCLayout(rc_length_m=0.0),
+            loads=OperatingLoads(external_pressure_pa=0.0),
+            criterion=DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=1e6))
+
+
+def test_minimum_pressure_above_operating_pressure_rejected():
+    # p_min 15 MPa but the line operates at 0 + 10 MPa.
+    with pytest.raises(ValueError, match="p_min_pa"):
+        solve_rc_buckling(
+            layout=RCLayout(rc_length_m=0.0),
+            loads=OperatingLoads(internal_pressure_pa=10e6),
+            criterion=DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=0.0))
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1.0])
+@pytest.mark.parametrize("name", ["as_laid_internal_pressure_pa", "external_pressure_pa"])
+def test_operating_loads_rejects_bad_pressures(name, bad):
+    with pytest.raises(ValueError):
+        OperatingLoads(**{name: bad})
+
+
+# --- Round 3, point 2: each state uses the pressure it can sustain --------
+
+
+def _lay_history(pmin):
+    return solve_rc_buckling(
+        pipe=RCPipe(wt_m=0.0081), layout=RCLayout(rc_radius_m=80.0),
+        settings=SolverSettings(material="elastic"),
+        criterion=DnvDisplacementControlled(p_min_pa=pmin, p_e_pa=0.0, alpha_gw=0.6),
+    ).state_peak_index
+
+
+def test_lay_state_does_not_borrow_operating_pressure():
+    # Zero as-laid and external pressure, 0 -> 15 MPa ramp.  At lay the
+    # sustained pressure is 0: eps_tilde = (0.0081/0.3239 - 0.01) 0.888069 0.6
+    # = 0.00799676 ; alpha_mat 0.6 -> eps_c 0.00479805 ; allowable
+    # 0.00174475.  Lay strain ~ 0.00197305 -> index ~ 1.13085 (0.21915 with
+    # the 15 MPa allowable 0.00900322).
+    h15, h0 = _lay_history(15e6), _lay_history(0.0)
+    assert h15[4] == pytest.approx(h0[4], rel=1e-12)
+    assert h15[4] == pytest.approx(1.13085, rel=2e-3)
+    # First pressure step (1.5 MPa): p_b = 1.154701 * 2 * 0.0081 / 0.3158 * 450
+    # = 26.6553 MPa ; alpha_p = 1 + 20/3 (1.5/26.6553)^2 = 1.021111 ;
+    # eps_c = 0.6 * 1.021111 * 0.00799676 = 0.00489934 ; allowable 0.00178158;
+    # the reviewer's 1.0562 (0.2090 with the 15 MPa allowable).
+    assert h15[5] == pytest.approx(1.0562, rel=2e-3)
+    assert h15[5] < h0[5]
+
+
+def test_external_overpressure_states_are_unavailable():
+    # p_e 1 MPa, as-laid 0:
+    # lay states (p_i 0 < p_e) are external overpressure: NaN.
+    # Pressure step 1 has p_i = 1.5 MPa >= p_e: scored.
+    res = solve_rc_buckling(
+        layout=RCLayout(rc_length_m=0.0),
+        loads=OperatingLoads(external_pressure_pa=1e6),
+        settings=SolverSettings(material="elastic"),
+        criterion=DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=1e6))
+    lay = SolverSettings().lay_steps
+    assert all(math.isnan(v) for v in res.state_peak_index[:lay])
+    assert all(math.isfinite(v) for v in res.state_peak_index[lay:])
+    assert math.isfinite(res.peak_index)

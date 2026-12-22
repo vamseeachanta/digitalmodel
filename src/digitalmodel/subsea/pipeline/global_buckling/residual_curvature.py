@@ -57,11 +57,18 @@ check:
     index   = gamma_eps gamma_F gamma_c eps / eps_c
 
 It reproduces DNV's Sesam worked example (D 600 mm, t 28 mm, f_y 384 MPa,
-11.91 MPa net: eps_c = 4.186 %).  The minimum internal and the external
-pressure are inputs of the criterion; the solver's ``internal_pressure_pa`` is
-the pressure change from as-laid and is not used for the check.  External
-overpressure (the combined branch with collapse) is not implemented and
-raises.  The standard itself was not opened; factor defaults must be checked
+11.91 MPa net: eps_c = 4.186 %).  The minimum sustained internal pressure is
+an input of the criterion; the solver screens each state with
+min(p_min, actual internal pressure of that state), so lay and pressure-ramp
+states do not borrow the operating pressure.  The solver's
+``internal_pressure_pa`` is the pressure change from as-laid; the actual
+as-laid internal and external pressures are separate inputs.  External
+overpressure (the combined branch with collapse) is not implemented: the
+final state raises and an intermediate state's index is NaN.
+
+Strain recovery: the compressive strain is ``|kappa - kappa_0| r_o - N / EA``
+with the true wall force ``N = S_eff + p_i A_i - p_e A_o`` (Orcina, strain
+reporting), using the actual pressures of the state.  The standard itself was not opened; factor defaults must be checked
 against the edition the user applies.  ``"c107"`` is the criterion named in
 the issue's source; no published definition was found, so it is a
 placeholder that raises :class:`NotImplementedError`.
@@ -256,19 +263,36 @@ class OperatingLoads:
 
     temperature_rise_K      operating minus as-laid temperature dT [K]
     internal_pressure_pa    operating minus as-laid internal pressure dp_i [Pa]
-                            (a pressure change; the DNV criterion takes its
-                            own minimum internal and external pressures)
+                            (a pressure change; it drives the effective force)
     lay_tension_N           residual lay tension H [N], tension positive
+                            (effective tension at lay)
+    as_laid_internal_pressure_pa
+                            actual internal pressure at lay p_i0 [Pa]; the
+                            actual internal pressure of a state is
+                            p_i0 + (pressure fraction) dp_i
+    external_pressure_pa    actual external pressure p_e [Pa], constant
+                            through all states
+
+    The two actual pressures do not change the effective force (a constant
+    p_e cancels from its change) but act on the wall: the true wall force is
+    S_eff + p_i A_i - p_e A_o, which sets the axial strain.
     """
 
     temperature_rise_K: float = 120.0
     internal_pressure_pa: float = 15e6
     lay_tension_N: float = 50e3
+    as_laid_internal_pressure_pa: float = 0.0
+    external_pressure_pa: float = 0.0
 
     def __post_init__(self) -> None:
         for name in ("temperature_rise_K", "internal_pressure_pa",
-                     "lay_tension_N"):
+                     "lay_tension_N", "as_laid_internal_pressure_pa",
+                     "external_pressure_pa"):
             _check_non_negative(name, getattr(self, name))
+
+    def internal_pressure_at(self, p_frac: float) -> float:
+        """Actual internal pressure at a pressure-ramp fraction [Pa]."""
+        return self.as_laid_internal_pressure_pa + p_frac * self.internal_pressure_pa
 
 
 @dataclass(frozen=True)
@@ -317,9 +341,14 @@ class DnvDisplacementControlled:
     Edition basis: DNV-ST-F101 (2017), as reproduced by DNV's Sesam worked
     example and Orcina's ST-F101 code check (module docstring).
 
-    p_min_pa    minimum internal pressure sustained with the strain [Pa];
-                required
-    p_e_pa      external pressure [Pa]; required
+    p_min_pa    minimum internal pressure sustained with the strain at
+                operation [Pa]; required.  The solver screens each earlier
+                state with min(p_min_pa, actual internal pressure of the
+                state), so a lay or pressure-ramp state does not borrow the
+                operating pressure benefit.
+    p_e_pa      external pressure [Pa]; required for the stand-alone check.
+                In the solver ``None`` takes ``OperatingLoads.external_pressure_pa``
+                and a different value raises.
     gamma_eps   resistance strain factor gamma_SC,DC [-]; 2.5 is the value of
                 DNV's medium safety class worked example, to be checked
     gamma_F     functional load effect factor [-], to be checked
@@ -386,7 +415,29 @@ class DnvDisplacementControlled:
         if a_mat is None:
             a_mat = 1.0 if base > 0.025 else (0.6 if base < 0.015
                                               else 0.6 + 40.0 * (base - 0.015))
-        return self.alpha_epsc * a_mat * base
+        eps_c = self.alpha_epsc * a_mat * base
+        if not (math.isfinite(eps_c) and eps_c > 0.0):
+            raise ValueError(f"strain resistance must be positive and finite, got {eps_c!r}")
+        return eps_c
+
+    def at_state(self, p_internal_pa: float, p_external_pa: float):
+        """Criterion for a state with actual pressures p_i, p_e [Pa].
+
+        The sustained pressure is min(p_min_pa, p_i).  Returns ``None`` when
+        it is below p_e (external overpressure; the combined collapse branch
+        is not implemented, so the index of that state is not available).
+        """
+        if self.p_min_pa is None:
+            raise ValueError("p_min_pa and p_e_pa are required for the DNV check")
+        p_e = p_external_pa if self.p_e_pa is None else self.p_e_pa
+        if abs(p_e - p_external_pa) > 1e-9 * max(1.0, p_external_pa):
+            raise ValueError(
+                f"criterion p_e_pa = {p_e!r} differs from the loads' "
+                f"external_pressure_pa = {p_external_pa!r}")
+        p_min = min(self.p_min_pa, p_internal_pa)
+        if p_min < p_e:
+            return None
+        return replace(self, p_min_pa=p_min, p_e_pa=p_e)
 
     def allowable_strain(self, pipe: RCPipe, loads: OperatingLoads) -> float:
         """Allowable compressive strain eps_c / (gamma_eps gamma_F gamma_c) [-]."""
@@ -412,6 +463,10 @@ class StrainLimit:
     def __post_init__(self) -> None:
         if self.allowable is not None:
             _check_positive("allowable", self.allowable)
+
+    def at_state(self, p_internal_pa: float, p_external_pa: float):
+        """Pressure does not enter this criterion."""
+        return self
 
     def allowable_strain(self, pipe: RCPipe, loads: OperatingLoads) -> float:
         if self.allowable is None:
@@ -548,8 +603,9 @@ class RCBuckleResult:
     mechanical curvature k - k0 [1/m], effective force S [N] (tension +),
     compressive strain [-] and index [-].  ``state_peak_index`` is the peak
     index at the end of each lay, pressure and temperature step, each state
-    screened with its own load fractions.  ``converged`` requires the hold to
-    settle laterally and the undamped residual ``static_residual_N`` on every
+    screened with its own load fractions and its own sustained pressure
+    (NaN where the DNV index is not available: external overpressure).
+    ``converged`` requires the hold to settle laterally and the undamped residual ``static_residual_N`` on every
     free DOF to fall below ``tol_force_N``.  ``rc_length_applied_m`` is the
     element length carrying the residual curvature in the first RC section.
     """
@@ -808,7 +864,8 @@ def solve_rc_buckling(
     d = np.zeros(m.ndof)
     pl_ax = np.zeros(m.nn)
     pl_lat = np.zeros(m.nn)
-    allow = criterion.allowable_strain(pipe, loads)
+    crit_final = _state_criterion(criterion, loads, 1.0, final=True)
+    allow = crit_final.allowable_strain(pipe, loads)
 
     def f_ext_for(lay_frac):
         f = np.zeros(m.ndof)
@@ -851,7 +908,9 @@ def solve_rc_buckling(
         if not converged:
             break
         prev = target
-        state_peaks.append(_screen(m, d, criterion, pipe, loads, target)[0])
+        crit_state = _state_criterion(criterion, loads, target[1])
+        state_peaks.append(math.nan if crit_state is None else
+                           _screen(m, d, crit_state, pipe, loads, target)[0])
 
     eps_final = _eps0(pipe, loads, 1.0, 1.0, 1.0, layout.end_condition)
     hold = 0
@@ -874,7 +933,7 @@ def solve_rc_buckling(
             converged = False
 
     peak, idx_node, strain, index, kap, kmech, n_node = _screen(
-        m, d, criterion, pipe, loads, (1.0, 1.0, 1.0))
+        m, d, crit_final, pipe, loads, (1.0, 1.0, 1.0))
     v = d[1::3]
     location, crown_x = _classify(m.x0, v, kap, idx_node)
     return RCBuckleResult(
@@ -890,6 +949,32 @@ def solve_rc_buckling(
         static_residual_N=residual, tol_force_N=float(m.tol_force),
         rc_length_applied_m=(m.rc_applied_m[0] if m.rc_applied_m else 0.0),
     )
+
+
+def _state_criterion(criterion, loads: OperatingLoads, p_frac: float,
+                     final: bool = False):
+    """Criterion for a state at pressure fraction ``p_frac``.
+
+    ``None`` when the state's index is not available (DNV under external
+    overpressure).  The final state raises instead, as does a minimum
+    sustained pressure above the operating internal pressure.
+    """
+    at_state = getattr(criterion, "at_state", None)
+    if at_state is None:
+        return criterion
+    p_i = loads.internal_pressure_at(p_frac)
+    p_min = getattr(criterion, "p_min_pa", None)
+    if final and p_min is not None and p_min > p_i * (1.0 + 1e-12):
+        raise ValueError(
+            f"p_min_pa = {p_min!r} exceeds the operating internal pressure "
+            f"{p_i!r} (as-laid + dp_i): a minimum sustained pressure cannot "
+            "exceed the actual pressure")
+    out = at_state(p_i, loads.external_pressure_pa)
+    if out is None and final:
+        raise NotImplementedError(
+            "external overpressure (p_min < p_e) needs the combined "
+            "collapse branch, which is not implemented")
+    return out
 
 
 def _screen(m: _Model, d, criterion, pipe, loads, fracs):
@@ -925,7 +1010,10 @@ def _screen(m: _Model, d, criterion, pipe, loads, fracs):
     s_node[:-1] += s_eff
     s_node[1:] += s_eff
     s_node /= cnt
-    n_true = s_node + p_f * loads.internal_pressure_pa * pipe.internal_area_m2
+    # True wall force N = S_eff + p_i A_i - p_e A_o with the actual pressures.
+    a_o = math.pi / 4.0 * pipe.od_m**2
+    n_true = (s_node + loads.internal_pressure_at(p_f) * pipe.internal_area_m2
+              - loads.external_pressure_pa * a_o)
     eps_ax = n_true / m.ea  # tension positive
     strain = np.maximum(0.0, km * r_o - eps_ax)
     index = criterion.index(strain, pipe, loads)

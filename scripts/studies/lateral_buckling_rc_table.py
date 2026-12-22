@@ -19,7 +19,9 @@ threshold.  The DNV-ST-F101 (2017 basis) displacement-controlled index of the
 same peak strain is written beside it, with minimum internal pressure 15 MPa
 (the operating pressure, as-laid pressure zero), external pressure 1 MPa and
 f_u 535 MPa (X65 / L450 minimum).  Both are linear in the peak strain, so the
-governing location is the same.
+governing location is the same.  The same actual pressures (as-laid internal
+0, external 1 MPa) are loads of the solver, so the strain includes the wall
+force p_i A_i - p_e A_o.
 """
 from __future__ import annotations
 
@@ -61,7 +63,9 @@ def main(argv: list[str] | None = None) -> int:
 
     lengths = (tuple(float(v) for v in args.lengths.split(","))
                if args.lengths else TABLE_RC_LENGTHS_M)
-    pipe, loads = RCPipe(), OperatingLoads()
+    pipe = RCPipe()
+    loads = OperatingLoads(as_laid_internal_pressure_pa=0.0,
+                           external_pressure_pa=1e6)
     layout = RCLayout(route_length_m=args.route, rc_spacing_m=args.route)
     settings = SolverSettings(element_length_m=args.element)
     criterion = StrainLimit()
@@ -127,7 +131,9 @@ def main(argv: list[str] | None = None) -> int:
         f"R_rc = {layout.rc_radius_m:.0f} m; pipe OD {pipe.od_m * 1000:.1f} mm, "
         f"WT {pipe.wt_m * 1000:.3f} mm, f_y {pipe.smys_pa / 1e6:.0f} MPa, "
         f"W {pipe.submerged_weight_N_m:.0f} N/m; dp_i "
-        f"{loads.internal_pressure_pa / 1e6:.0f} MPa, H "
+        f"{loads.internal_pressure_pa / 1e6:.0f} MPa from "
+        f"{loads.as_laid_internal_pressure_pa / 1e6:.0f} MPa as laid, p_e "
+        f"{loads.external_pressure_pa / 1e6:.0f} MPa, H "
         f"{loads.lay_tension_N / 1e3:.0f} kN; Ramberg-Osgood section. Generic "
         "public values, no project data.",
         "",
