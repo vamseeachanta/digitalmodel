@@ -263,7 +263,11 @@ class ColumnBucklingAnalyzer:
             "c": 0.49,
             "d": 0.76
         }
-        alpha = alpha_dict.get(buckling_curve, 0.34)
+        # #3311 F1: an unknown curve silently used curve b (alpha 0.34).
+        if buckling_curve not in alpha_dict:
+            raise ValueError(
+                f"buckling_curve must be one of {sorted(alpha_dict)}, got {buckling_curve!r}")
+        alpha = alpha_dict[buckling_curve]
 
         # Calculate reduction factor
         phi = 0.5 * (1 + alpha * (lambda_bar - 0.2) + lambda_bar**2)

@@ -1,0 +1,28 @@
+{
+  "artifacts": {
+    "README.md": "b3d85c1517a73ba54aa317cbe5d549a74a715c43cfd6b126eb341ffaafec9fc8",
+    "changes.json": "71d12cde78d936c516d6fbdc587d25f171c7ff883d31d6a2676defb2d9089305",
+    "index.html": "c35cad9a64c417e974b25d33e91613bf9daafa690e2b896f8ae5a3bc73a791da",
+    "results.json": "b52156e6c67fa1f5588081dd54fd51367f672a82f2cf08ace7da75c51aee24ef"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_structural_analysis_buckling_module_report.py",
+  "generator_sha256": "73ab7caa3009249133eb60621e248f25584266eef878d31d4d0cbc9ebe75972b",
+  "kit": "scripts/reports/module_report_kit.py",
+  "kit_sha256": "991f75b85cc79c8674063123fbeae35a313440246337b1978788aa7792dbdc50",
+  "reviewed_source_revision": "7b434eb4ded08a52c121bd37975f2119a723cb2c",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/structural/structural_analysis/README.md": "68792f4a0bb9f2fdb4e2da8f0aae097282e5016c80f874f47e29b23f53243a5f",
+    "src/digitalmodel/structural/structural_analysis/__init__.py": "ef3283fb44c2309252a92df3d7c935804d38eb1d0134b1bf16e9382b14b209c5",
+    "src/digitalmodel/structural/structural_analysis/buckling.py": "6c202d655ce98d7b22063dd4fc18ca19e6af2b184dc606c14ea6e299ac6aa228",
+    "src/digitalmodel/structural/structural_analysis/capacity.py": "dbdf0092dd0f284f67f28fe86a460a506625986c6e0ac611d439ebbbf50e20da",
+    "src/digitalmodel/structural/structural_analysis/girder_web_frame.py": "7bdbfdf5a0f16b535edfe76d02f61ed7486fd7b8be38bf525eb18a0f12df8384",
+    "src/digitalmodel/structural/structural_analysis/models.py": "cc680e5c1c2e0d26647803f25f4a8a3e126be1ef1511d993a8b6c320587a2544",
+    "src/digitalmodel/structural/structural_analysis/stress_calculator.py": "cad9d53af1e983598fe4af8fde55819f1167a8b7829c11b100c8ce9d789b5fbb",
+    "tests/reporting/test_structural_analysis_buckling_module_report.py": "da28dbcdc3b8a9c26cd6872a0c29a4be56f36b8aa6fafbf62ae13a955fb92751",
+    "tests/structural/structural_analysis/test_review_fixes_3311.py": "fd2d08bcf9094f37d47dabc8cc9fc1d984eb87c696ff206408c7993e4514e37a"
+  }
+}
