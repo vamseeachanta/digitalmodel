@@ -205,6 +205,12 @@ modules:
     owner_wiki: docs/domains/current/README.md
     key_tests: [tests/current_loads/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#current_loads
+  - module: lookup
+    entry_point: src/digitalmodel/lookup/
+    maturity: development
+    owner_wiki: docs/lookup/f101/README.md
+    key_tests: [tests/lookup/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#lookup
   - module: wave_loads
     entry_point: src/digitalmodel/wave_loads/
     maturity: development
