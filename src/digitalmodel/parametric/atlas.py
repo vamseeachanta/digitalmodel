@@ -205,31 +205,44 @@ class Atlas:
         feature. Falls back to the global error if no local map is present (an
         older atlas) or on any miss — so it is always at least as honest."""
         slice_map = (self.validation.get("local_error_map") or {})
+        fallback = self._fallback_error()
         if not slice_map:
-            return self.max_rel_error
+            return fallback
         cat = self.categorical_axis
         cat_key = str(point.get(cat.name)) if cat is not None else ""
         per_axis = slice_map.get(cat_key)
         if per_axis is None:
-            return self.max_rel_error
+            return fallback
         errs = []
         for ax in self.continuous_axes:
+            if len(ax.grid) == 1:
+                continue  # r4: a one-knot axis has no interval; queried at its knot
             if ax.name in point:
                 val = float(point[ax.name])
             elif ax.derived is not None:
                 try:
                     val = ax.derived_value(point)
                 except Exception:
-                    return self.max_rel_error
+                    return max([*errs, fallback])
             else:
-                return self.max_rel_error
+                return max([*errs, fallback])
             intervals = per_axis.get(ax.name)
             if not intervals:
-                return self.max_rel_error
+                return max([*errs, fallback])  # keep an undefined error (r4)
             idx = _interval_index([float(k) for k in ax.grid], val)
             err = intervals[min(idx, len(intervals) - 1)]
             errs.append(math.inf if err is None else err)  # undefined (#2122)
-        return max(errs) if errs else self.max_rel_error
+        return max(errs) if errs else fallback
+
+    def _fallback_error(self) -> float:
+        """The global error, or infinity when a generator record has no
+        measured error to fall back on (r4, #2122): an empty hold-out set, no
+        scored sample, or undefined samples the global maximum leaves out."""
+        v = self.validation
+        if v.get("metric") == "max_rel_error" and (
+                not self.validation_available or v.get("undefined_errors")):
+            return math.inf
+        return self.max_rel_error
 
     # -- persistence -----------------------------------------------------
     def surrogate_spec(self) -> dict[str, Any]:

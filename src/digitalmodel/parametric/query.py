@@ -125,20 +125,30 @@ def _escalation(atlas: Atlas, reason: str) -> dict[str, Any]:
     }
 
 
-def _error_escalation(atlas: Atlas, e: float, *, inverse: bool) -> dict[str, Any] | None:
-    """Escalate when the local error gives no usable band (review r3, #2122).
+def _error_escalation(atlas: Atlas, e: float) -> dict[str, Any] | None:
+    """Escalate when the local error gives no usable band (reviews r3-r4, #2122).
 
     An undefined hold-out interval stores an infinite local error; the band and
-    the verdict are then not decidable. For an inverse band (life from damage,
-    utilisation from capacity) an error of 1 or more makes the upper bound
-    x / (1 - e) infinite or negative, so it escalates as well.
+    the verdict are then not decidable. The error is |prediction - truth| /
+    |truth|, so the truth lies in prediction / (1 +/- e) (``_truth_band``); an
+    error of 1 or more leaves that band unbounded, so it escalates as well.
     """
     if not math.isfinite(e) or e < 0:
         return _escalation(atlas, f"local interpolation error undefined ({e!r})")
-    if inverse and e >= 1:
+    if e >= 1:
         return _escalation(
             atlas, f"local interpolation error {e:.4f} >= 1 leaves the band unbounded")
     return None
+
+
+def _truth_band(x: float, e: float) -> list[float]:
+    """Values t with |x - t| <= e |t| for 0 <= e < 1: the error is measured
+    relative to the reference (generate.py), not to the prediction (r4)."""
+    return sorted([x / (1 + e), x / (1 - e)])
+
+
+def _straddles(band: list[float], limit: float) -> bool:
+    return band[0] < limit < band[1]
 
 
 # -- per-workflow handlers ---------------------------------------------------
@@ -176,13 +186,12 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     # local error of the worst bin (#828) — tighter than the global figure
     e = max((atlas.local_error({**shared, **b}) for b in bins),
             default=atlas.max_rel_error)
-    if (bad := _error_escalation(atlas, e, inverse=not math.isinf(life))) is not None:
+    if (bad := _error_escalation(atlas, e)) is not None:
         return bad
-    if math.isinf(life):
-        band = [math.inf, math.inf]
-    else:
-        band = [design_life / (total_damage * (1 + e)),
-                design_life / (total_damage * (1 - e))]
+    # damage truth in D / (1 +/- e), so life truth in life * (1 -/+ e) (r4)
+    band = [math.inf, math.inf] if math.isinf(life) else [life * (1 - e), life * (1 + e)]
+    if _straddles(band, required_life):
+        return _life_straddle(atlas, life, band, required_life)
 
     return {
         "response": "fatigue_life_years",
@@ -198,10 +207,18 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _life_straddle(atlas: Atlas, life: float, band: list[float],
+                   required: float) -> dict[str, Any]:
+    # r4: the life band spans the required life, so the verdict is not decidable
+    return _escalation(
+        atlas, f"fatigue life {life:.4g} yr band [{band[0]:.4g}, {band[1]:.4g}] "
+               f"straddles required life {required:.4g} yr")
+
+
 def _utilisation_result(atlas: Atlas, u: float, band: list[float], e: float) -> dict[str, Any]:
     # straddle rule: if the confidence band crosses the limit, the verdict is
     # not decidable from the atlas -> escalate even though it is in range.
-    if band[0] < 1.0 < band[1]:
+    if _straddles(band, 1.0):
         return _escalation(
             atlas,
             f"utilisation {u:.3f} band [{band[0]:.3f}, {band[1]:.3f}] straddles 1.0",
@@ -226,9 +243,9 @@ def _handle_utilisation(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         return _escalation(atlas, prediction.reason)
     u = prediction.value
     e = atlas.local_error(point)
-    if (bad := _error_escalation(atlas, e, inverse=False)) is not None:
+    if (bad := _error_escalation(atlas, e)) is not None:
         return bad
-    return _utilisation_result(atlas, u, [u * (1 - e), u * (1 + e)], e)
+    return _utilisation_result(atlas, u, _truth_band(u, e), e)
 
 
 def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
@@ -245,11 +262,11 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     demand = float(point["demand_kN"])
     fos = float(point.get("factor_of_safety", 1.0))
     e = atlas.local_error(point)
-    if (bad := _error_escalation(atlas, e, inverse=True)) is not None:
+    if (bad := _error_escalation(atlas, e)) is not None:
         return bad
     u = demand * fos / capacity
-    # capacity carries +/- e error, so utilisation carries -/+ e (inverse)
-    band = [demand * fos / (capacity * (1 + e)), demand * fos / (capacity * (1 - e))]
+    # capacity truth in capacity / (1 +/- e), so utilisation truth in u (1 -/+ e) (r4)
+    band = [u * (1 - e), u * (1 + e)]
     result = _utilisation_result(atlas, u, band, e)
     if result["in_range"]:
         result["capacity_kN"] = capacity
@@ -264,12 +281,12 @@ def _handle_value(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         return _escalation(atlas, prediction.reason)
     v = prediction.value
     e = atlas.local_error(point)
-    if (bad := _error_escalation(atlas, e, inverse=False)) is not None:
+    if (bad := _error_escalation(atlas, e)) is not None:
         return bad
     return {
         "response": atlas.response,
         "value": v,
-        "confidence": {"band": [v * (1 - e), v * (1 + e)],
+        "confidence": {"band": _truth_band(v, e),
                        "basis": f"local interp error = {e:.4f}"},
         "in_range": True,
         "stale": False,
@@ -299,10 +316,12 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     life = math.inf if annual <= 0 else 1.0 / annual
     dff_margin = math.inf if math.isinf(life) else life / (design_life * dff)
     e = atlas.local_error(point)
-    if (bad := _error_escalation(atlas, e, inverse=not math.isinf(life))) is not None:
+    if (bad := _error_escalation(atlas, e)) is not None:
         return bad
-    band = ([math.inf, math.inf] if math.isinf(life)
-            else [1.0 / (annual * (1 + e)), 1.0 / (annual * (1 - e))])
+    # damage truth in annual / (1 +/- e), so life truth in life * (1 -/+ e) (r4)
+    band = [math.inf, math.inf] if math.isinf(life) else [life * (1 - e), life * (1 + e)]
+    if _straddles(band, design_life * dff):
+        return _life_straddle(atlas, life, band, design_life * dff)
     return {
         "response": "fatigue_life_years",
         "value": life,

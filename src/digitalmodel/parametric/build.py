@@ -53,19 +53,19 @@ def build_atlas_from_registry(
     return atlas
 
 
-def _save_gated(atlas: Atlas, root: Path) -> None:
-    """Save the build; only a build that passes validation becomes the default.
+FAILED_BUILDS = ".failed-builds"
 
-    A failed build stays on disk under its atlas id as evidence, but the
-    ``default.txt`` pointer queries resolve is restored to the previous atlas
-    (or removed when there was none), so a failed manual build never serves.
+
+def _save_gated(atlas: Atlas, root: Path) -> Path:
+    """Save the build; only a build that passes validation touches the live atlas.
+
+    A failed build is written under ``<root>/.failed-builds/`` as evidence and
+    never touches ``<root>/<basename>/`` or its ``default.txt``. The atlas id
+    hashes the generator inputs and the content fingerprint, not the generator
+    code, so a failed rebuild can share the id of the live atlas; saving it
+    there first would overwrite the live files (review r4, #2122). Returns the
+    directory written.
     """
-    pointer = root / atlas.basename / "default.txt"
-    previous = pointer.read_text() if pointer.exists() else None
-    atlas.save(root)
     if atlas.validation.get("passes") is True:
-        return
-    if previous is None:
-        pointer.unlink()
-    else:
-        pointer.write_text(previous)
+        return atlas.save(root)
+    return atlas.save(Path(root) / FAILED_BUILDS)

@@ -21,6 +21,7 @@
 # Prevent temporary files in root
 /FIX-NOTE.md
 /atlases/.refresh-*/
+/atlases/.failed-builds/
 /tmp*
 /temp*
 /*.tmp
