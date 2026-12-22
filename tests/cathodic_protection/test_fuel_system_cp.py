@@ -214,6 +214,38 @@ class TestDesignGroundBed:
         assert gb.ground_bed_resistance_ohm > 0
         assert gb.anode_count >= 1
 
+    def test_multiple_anodes_match_sunde_published_case(self):
+        """#5790: Sunde, N = 3 rods in line, rho 30, L 1.5, d 0.075, S 4.5 m.
+
+        rho/(2 pi N L) = 1.06103; ln(8L/d) - 1 = 4.07517;
+        (2L/S) ln(0.656 N) = 0.66667 x 0.67702 -> R = 4.803 ohm
+        (Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 9).
+        The old 0.8 utilisation divisor gave 5.405 ohm.
+        """
+        gb = design_ground_bed(5.0, soil_resistivity_ohm_m=30.0)
+        assert gb.anode_count == 3
+        assert gb.anode_spacing_m == pytest.approx(4.5)
+        assert gb.ground_bed_resistance_ohm == pytest.approx(4.802785841, rel=1e-6)
+
+    def test_single_anode_is_dwight_rod(self):
+        """N = 1: Dwight rho/(2 pi L)[ln(8L/d) - 1] = 3.18310 x 4.07517."""
+        gb = design_ground_bed(1.0, soil_resistivity_ohm_m=30.0)
+        assert gb.anode_count == 1
+        expected = 30.0 / (2 * math.pi * 1.5) * (math.log(8 * 1.5 / 0.075) - 1)
+        assert gb.ground_bed_resistance_ohm == pytest.approx(expected, rel=1e-12)
+        assert expected == pytest.approx(12.9717, rel=1e-4)
+
+    def test_interference_raises_resistance_above_ideal_parallel(self):
+        """Mutual interference: N rods give more than R_single / N."""
+        single = design_ground_bed(1.0, soil_resistivity_ohm_m=30.0)
+        for current in (3.0, 5.0, 9.0):
+            gb = design_ground_bed(current, soil_resistivity_ohm_m=30.0)
+            assert gb.anode_count > 1
+            assert gb.ground_bed_resistance_ohm > (
+                single.ground_bed_resistance_ohm / gb.anode_count
+            )
+            assert gb.ground_bed_resistance_ohm < single.ground_bed_resistance_ohm
+
 
 # ---- Rectifier design ----
 

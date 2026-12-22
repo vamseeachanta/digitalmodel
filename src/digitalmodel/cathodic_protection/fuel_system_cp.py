@@ -128,25 +128,41 @@ def design_ground_bed(
 ) -> ImpressedCurrentGroundBed:
     """Size an impressed current ground bed using high-silicon cast iron anodes.
 
-    Uses Dwight equation (via api_rp_1632) for single-anode resistance and
-    parallel combination for the ground bed. Anode count is determined by
-    keeping individual anode current output below 2 A (manufacturer limit).
+    Anode count keeps each anode's output at or below 2 A (manufacturer
+    limit). The anodes stand vertically in a line at spacing
+    S = max(3 m, 3 L). One anode uses the Dwight single-rod equation (via
+    api_rp_1632). Two or more use Sunde's equation for N vertical rods in a
+    line, which accounts for mutual interference through the spacing
+    (Peabody, *Control of Pipeline Corrosion*, 2nd ed., NACE 2001, Ch. 9)::
+
+        R = rho / (2 pi N L) * [ln(8 L / d) - 1 + (2 L / S) ln(0.656 N)]
+
+    Issue #5790: this replaces an unsourced 0.8 utilisation divisor on the
+    parallel Dwight resistance.
     """
     _v.positive("soil_resistivity_ohm_m", soil_resistivity_ohm_m)
     _v.non_negative("total_current_a", total_current_a)
     _v.positive("anode_length_m", anode_length_m)
+    _v.positive("anode_diameter_m", anode_diameter_m)
     max_current_per_anode = 2.0
     n_anodes = max(1, math.ceil(total_current_a / max_current_per_anode))
-
-    r_single = anode_resistance_vertical_rod(
-        soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
-    )
-
-    # Parallel resistance with utilisation factor (anodes not fully remote)
-    utilisation = 0.8 if n_anodes > 1 else 1.0
-    r_ground_bed = r_single / (n_anodes * utilisation)
-
     anode_spacing = max(3.0, anode_length_m * 3.0)
+
+    if n_anodes == 1:
+        r_ground_bed = anode_resistance_vertical_rod(
+            soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
+        )
+    else:
+        r_ground_bed = (
+            soil_resistivity_ohm_m
+            / (2.0 * math.pi * n_anodes * anode_length_m)
+            * (
+                math.log(8.0 * anode_length_m / anode_diameter_m)
+                - 1.0
+                + (2.0 * anode_length_m / anode_spacing)
+                * math.log(0.656 * n_anodes)
+            )
+        )
 
     return ImpressedCurrentGroundBed(
         anode_type="high_silicon_cast_iron",
