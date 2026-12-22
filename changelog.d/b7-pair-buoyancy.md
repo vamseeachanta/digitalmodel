@@ -1,0 +1,1 @@
+- `write_pair` checks input mass against the mesh displaced water mass (1 % default relative tolerance), records the result in `consistency.json` and warns on a mismatch.
