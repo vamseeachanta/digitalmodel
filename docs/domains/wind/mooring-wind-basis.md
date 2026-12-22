@@ -18,12 +18,14 @@ These are wind-basis comparisons, not complete mooring design loads. Capacity, a
 load, margin and governing jurisdiction are not established; project geometry, resistance
 and design criteria are missing.
 
-Reference study, revision 3, 22 December 2026, issue #5003 extending #4974. Revision 3 adds time
+Reference study, revision 5, 22 December 2026, issue #5003 extending #4974. Revision 3 adds time
 traces of the averaging periods (Figures 1 and 4), colour figures linked to their tables, two
 gust-ratio plots (Figures 6 and 7), a decision tree for the choice of code (Figure 9) and the spread
 about the governing code (Figure 10, Table 13). Revision 4 adds an animation of the averaging periods
-(Animation 1, HTML edition) and the formula behind each ratio table, in proper notation. No value of
-revision 2 or 3 changes.
+(Animation 1, HTML edition) and the formula behind each ratio table, in proper notation. Revision 5
+runs the animation over the strongest 500 s only, explains gusts, squalls and changes of direction,
+qualifies the 30 s convention by vessel dynamics, records the UFC 2020 check and adds the sources and
+status of each code provision (Table 14). No value of revision 2, 3 or 4 changes.
 [HTML edition](mooring-wind-basis.html), with the code summary shown on each code name.
 
 The sibling page [Environmental loads as pressure](loads-as-pressure.md) follows wind and current from
@@ -57,16 +59,18 @@ range, with both endpoints retained. MEG4 has no intrinsic conversion;
 Froya is the study's external bridge. The UFC ratios act on the common
 one-hour mean, so its 30 s result differs from the original 60 kn input.
 
-Animation 1 shows what the averaging periods mean. One simulated hour of the storm draws itself; the
-trailing mean on each period (1 h, 10 min, 1 min, 30 s, 3 s) sweeps along it, and the window of the
-largest mean so far on each period is marked at its level. The right panel divides each largest speed
-by the hourly mean (the gust factor) and squares it to give the force ratio: a 3 s gust 37 % above
-the hourly mean gives 88 % more force. The last frame is Figure 1 and Table 1.
+Animation 1 shows what the averaging periods mean, over the 500 s of the storm where it matters: 900 s
+to 1400 s, the zoom of Figure 1, which holds the largest 1 min, 30 s and 3 s means of the whole hour.
+The record and its running 1 min and 30 s means draw themselves at a steady pace. Each period's largest
+mean of the hour appears once, when the trace reaches the end of its window, and stays; the hourly mean
+and the largest 10 min mean, whose window spans the view, are fixed references. The right panel divides
+each largest speed by the hourly mean (the gust factor) and squares it to give the force ratio: a 3 s
+gust 37 % above the hourly mean gives 88 % more force. The last frame is the zoom of Figure 1 and Table 1.
 
 <!-- widget:wind-animation -->
 
-Animation 1 (HTML edition). One hour of wind and its averaging periods, at 10 m: play, pause or drag
-the time slider. With reduced motion set, the page opens on the last frame. Numbers:
+Animation 1 (HTML edition). The strongest gusts of the hour and their averaging periods, at 10 m: play,
+pause or drag the time slider (900 s to 1400 s). With reduced motion set, the page opens on the last frame. Numbers:
 [Table 1](#table-1); formula: [Table 8](#table-8).
 
 ## What each averaging period means
@@ -107,8 +111,42 @@ record of Figure 1. Force on 1 m2 at Cf 1 and 1.225 kg/m3.
 - In this record the largest 30 s mean lies inside the largest one-minute mean, and the largest
   3 s gust comes about four minutes later. The code's averaging period decides which of these the
   design takes.
-- A moored ship does not follow gusts shorter than about 30 s, so MEG4 takes the 30 s mean
-  (9.3.4.1, p208); a single member does follow a 3 s gust (API RP 2A-WSD 2.3.2.b.3, p19).
+- MEG4 takes the 30 s mean on the basis that a typical moored ship responds too slowly to follow
+  shorter gusts (9.3.4.1, p208); a single member does follow a 3 s gust (API RP 2A-WSD 2.3.2.b.3, p19).
+  The 30 s is a convention, not a physical cutoff. How much of a gust a moored vessel follows depends on
+  its natural periods in surge, sway and yaw (mass and added mass against the stiffness of its lines and
+  fenders), on the damping and on the line stiffness itself. UFC 4-159-03 ties the 30 s wind to ships of
+  about 1000 tons displacement and above and notes that smaller craft, with shorter natural periods,
+  respond to shorter gusts (3-8.1, p38); DNV-OS-E301 and the ABS position-mooring requirements treat the
+  gust part as a driver of low-frequency motion near the moored unit's natural period (see Sources and
+  status below). A stiff or small mooring should be checked against shorter gusts, and a soft mooring
+  against slower ones.
+
+### Gusts, squalls and changes of direction
+
+- **Gust.** A brief rise of the wind above its mean. Meteorological services report the gust as the
+  largest 3 s running mean in the observing period (WMO). In this page a gust is the largest t-second
+  mean in one hour of a stationary storm: the 3 s, 30 s and 1 min rows of Table 1. The gust factor G(t)
+  is that mean over the hourly mean.
+- **Squall.** A sudden strong rise of the wind that lasts minutes, then dies away, usually from a
+  passing convective storm. The National Weather Service (United States) threshold is a rise of at least 16 kn
+  (8 m/s) to a sustained 22 kn (11 m/s) or more for at least one minute; the ABS position-mooring
+  requirements use the same 8 m/s and 11 m/s. A squall is not a stationary storm: its mean changes
+  within the hour, so neither the period conversions nor the gust spectrum on this page apply
+  (ISO 19901-1 A.7.3 Note 3; DNV-RP-C205 2.3.2.18). It is analysed as a time history of speed and
+  direction (DNV-OS-E301 Ch.2 Sec.1 B306; ABS).
+- **Change of direction.** In a storm the direction wanders about its mean; in a squall it can swing
+  through tens of degrees within minutes. The National Weather Service calls a change of 45 degrees or
+  more in under 15 minutes, at 10 kn or more, a wind shift; a clockwise change is veering and an
+  anticlockwise one backing. A moored ship's wind force depends on the angle of the wind to the ship,
+  so a turning wind can load lines that the mean direction leaves slack, and a single-point mooring
+  yaws to follow it. DNV-OS-E301 has a squall approach from any direction unless documented otherwise;
+  MEG4 takes its 60 kn from any direction for the same reason.
+- **Wind rose.** A wind rose shows how often the wind blows from each direction, in speed bands, at one
+  site over years (National Weather Service glossary). It describes the site climate and sets the design
+  directions; it is project data, so no rose is drawn here. The storm on this page has no direction
+  record: it is a speed record about a fixed mean direction, and the codes compared here take the wind
+  from the most onerous direction or from any direction.
 
 ## Forces and steps
 
@@ -152,22 +190,22 @@ The API RP 2SK, DNV, ISO and API RP 2A clauses behind Tables 4 and 5 were read a
 21 December 2026.
 
 <!-- generated:sources -->
-| Basis | Edition and locator |
-| --- | ---: |
-| One-hour mean | DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.3.2.12, p. 16-17 |
-| BS 6349-1 (2000) | BS 6349-1 (2000), 34 p100 |
-| API RP 2SK (2005) Method 1 | API RP 2SK (2005), 3.3 p15; Appendix B B.2.1 p59 |
-| PIANC WG 153B (2022), 60 s | PIANC WG 153B (2022), 7.3 p7-152 |
-| PIANC WG 153B (2022), 30 s | PIANC WG 153B (2022), 7.3 p7-152 |
-| OCIMF MEG4 (2018) | OCIMF Mooring Equipment Guidelines (4 (2018)), 3.2.2 p49-50; 9.3.4.1 p208 |
-| UFC (2016), non hurricane | UFC 4-159-03 (2016 change), Figure 3-5 |
-| UFC (2016), hurricane | UFC 4-159-03 (2016 change), Figure 3-5 |
-| DNV-RP-C205 (2010), global | DNV-RP-C205 Environmental conditions and environmental loads (October 2010), 2.1.1 p14; 5.1 p47 |
-| ISO 19901-1 (2005), local | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37 |
-| ISO 19901-1 (2005), global minute | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37 |
-| ISO 19901-1 (2005), global hour | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005), 7.2 p18; A.7.2 p37 |
-| API RP 2A-WSD, component | API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design (21st edition with Errata and Supplements 1-3 (2000-2007)), 2.3.2.b.3, p. 19 |
-| UFC (2016) Figure 3-5, 3 s speed step | UFC 4-159-03 (2016 change), Figure 3-5 |
+| Basis | Locator | Document and edition |
+| --- | --- | --- |
+| One-hour mean | 2.3.2.12, p. 16-17 | DNV-RP-C205 Environmental conditions and environmental loads (October 2010) |
+| BS 6349-1 (2000) | 34 p100 | BS 6349-1 (2000) |
+| API RP 2SK (2005) Method 1 | 3.3 p15; Appendix B B.2.1 p59 | API RP 2SK (2005) |
+| PIANC WG 153B (2022), 60 s | 7.3 p7-152 | PIANC WG 153B (2022) |
+| PIANC WG 153B (2022), 30 s | 7.3 p7-152 | PIANC WG 153B (2022) |
+| OCIMF MEG4 (2018) | 3.2.2 p49-50; 9.3.4.1 p208 | OCIMF Mooring Equipment Guidelines (4 (2018)) |
+| UFC (2016), non hurricane | Figure 3-5 | UFC 4-159-03 (2016 change) |
+| UFC (2016), hurricane | Figure 3-5 | UFC 4-159-03 (2016 change) |
+| DNV-RP-C205 (2010), global | 2.1.1 p14; 5.1 p47 | DNV-RP-C205 Environmental conditions and environmental loads (October 2010) |
+| ISO 19901-1 (2005), local | 7.2 p18; A.7.2 p37 | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005) |
+| ISO 19901-1 (2005), global minute | 7.2 p18; A.7.2 p37 | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005) |
+| ISO 19901-1 (2005), global hour | 7.2 p18; A.7.2 p37 | ISO 19901-1 Petroleum and natural gas industries - Specific requirements for offshore structures - Part 1 Metocean design and operating considerations (2005) |
+| API RP 2A-WSD, component | 2.3.2.b.3, p. 19 | API RP 2A-WSD Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design (21st edition with Errata and Supplements 1-3 (2000-2007)) |
+| UFC (2016) Figure 3-5, 3 s speed step | Figure 3-5 | UFC 4-159-03 (2016 change) |
 <!-- /generated:sources -->
 
 Table 3. Editions and locators; value-only transcription.
@@ -182,8 +220,15 @@ Table 3. Editions and locators; value-only transcription.
 - UFC's registered 2020 period is 30 s (3-6 p36; Table 3-9 p27), agreeing with
   the supplied 2016 period. The 2016 Figure 3-5 readings are V3600/V30 =
   0.753 non-hurricane and 0.706 hurricane, V3/V30 = 1.145 and 1.175.
-  The existing register had no corresponding curve ratios. Whether those
-  ratios changed in 2020 is not established; the 2020 figure needs checking.
+  The check against the 2020 edition, 22 December 2026: the 2020 edition (12 March 2020) keeps
+  Figure 3-5 under the same title, "Ratio of Wind Speeds for Various Gusts", and the 3 s readings
+  1.145 and 1.175 are the values printed in the table of the 2005 base edition's Figure 3-5 (after
+  ASCE 7-95), according to official-domain search extracts of the archived 2005 edition on wbdg.org,
+  so the 3 s ratios are taken as unchanged from 2005 to the 2016 change. The 2020 figure's
+  own values were not read: wbdg.org, which hosts it, was not reachable from this run. The 2020
+  edition was itself superseded on 4 December 2026 by the Digital UFC, which moves the design
+  methods to UFS 4-159-03, not public on 21 December 2026. The ratios used here are therefore
+  assumed to hold in 2020 and later; the 1 h and 60 s ratios rest on the 2016 desk reading alone.
 - ISO 2005 A.3 and A.4 p38 now supply the 10 m conversion. Only the supplied
   10 m formula is confirmed; the model rejects other heights. Zero height
   terms in its adapter disable untranscribed profile coefficients.
@@ -202,7 +247,7 @@ documents, so their text is not reproduced here; open your own copy at the page 
 | --- | --- | --- | --- |
 | API RP 2SK | Permanent mooring: Method 2. Mobile mooring: either method (3.3, p15) | One-minute mean for Method 1, one-hour mean for Method 2, both at 10 m above still water (3.3, p15) | Method 1 holds one speed constant. Method 2 holds the hourly mean constant and adds a varying part from a gust spectrum (3.3, p15) |
 | DNV-OS-E301 | Hourly mean plus NPD/ISO spectrum. A steady one-minute wind is accepted only in place of a missing squall record (Ch.2 Sec.1 B302 to B307, p24-25) | One-hour mean at 10 m, normally the 100-year value (Ch.2 Sec.1 B301, p23, and B304, p24) | Hourly mean plus a gust part that drives slow motion. The mean and the gust force are both included (Ch.2 Sec.1 B302, p24, and C103, p29) |
-| OCIMF MEG4 | Steady 60 kn check of the ship's lines for a standard berth (3.2.2, p49-50) | 60 kn from any direction, as a 30 s mean at 10 m (3.2.2, p49-50) | The 30 s speed is held constant. Shorter gusts are left out because a moored ship does not follow them (9.3.4.1, p208) |
+| OCIMF MEG4 | Steady 60 kn check of the ship's lines for a standard berth (3.2.2, p49-50) | 60 kn from any direction, as a 30 s mean at 10 m (3.2.2, p49-50) | The 30 s speed is held constant. Shorter gusts are left out on the basis that a typical moored ship responds too slowly to follow them; whether a given ship follows them depends on its natural periods, damping and line stiffness (9.3.4.1, p208) |
 | PIANC WG 153B | Static check early, dynamic mooring analysis before the design is final (p7-152 and p7-163) | Site wind. 30 s to 60 s mean where no other guidance applies (7.3, p7-152) | Constant speed for the static check, wind time series for the dynamic one (7.3, p7-152) |
 | BS 6349-1 | Steady one-minute wind on the ship (34, p100) | One-minute speed for ships, taken as 0.85 of the 3 s gust (34, p100) | The one-minute speed is held constant (34, p100) |
 | UFC 4-159-03 | Steady 30 s wind for service types 1 and 2, dynamic analysis considered above them (3-3.1 and 3-3.2, p28-29) | 30 s mean at 10 m for ships of about 1000 tons displacement and above. Smaller craft follow shorter gusts (3-8.1, p38) | The 30 s speed is held constant for mooring service types 1 and 2 (3-3.1, p28) |
@@ -262,9 +307,10 @@ Three differences matter most:
 - **Steady gust or mean plus spectrum.** MEG4, BS 6349-1 and UFC service types 1 and 2 hold
   one short mean constant. DNV-OS-E301 defines the load as mean plus spectrum. API RP 2SK
   accepts a steady minute for a permanent mooring only if it is shown to be more severe.
-- **Slow response is where the spectrum is weakest.** ISO and DNV-OS-E301 state the spectrum
+- **Slow response is where the spectrum is least certain.** ISO and DNV-OS-E301 state the spectrum
   for periods up to 600 s and DNV-RP-C205 up to 40 minutes. API RP 2SK calls it uncertain
-  above about 500 s. A soft mooring can respond in that range.
+  above about 500 s. A soft mooring can respond in that range, so its slow motion rests on the part
+  of the spectrum with the least data behind it.
 
 ## What a wrong averaging period costs
 
@@ -353,8 +399,10 @@ Figure 5. Speed ratio against hourly mean speed. The offshore 3 s ratio meets th
 
 ![Gust factor against averaging period](figures/mooring-gust-periods.svg)
 
-Figure 6. Gust factor against averaging period. Every curve meets 1 at the hourly mean. The offshore
-formula rises with the hourly mean speed; the UFC and ASCE 7 curves do not. Numbers at 3 s, 30 s and
+Figure 6. Gust factor against averaging period. Every curve drawn to one hour meets 1 at the hourly
+mean; the older API gust factor is defined only up to 60 s (API RP 2SK B.3.1, p60), so its curve stops
+there and is not extended to the hour. The offshore formula rises with the hourly mean speed; the UFC
+and ASCE 7 curves do not. Numbers at 3 s, 30 s and
 one minute: [Table 8](#table-8).
 
 ![Force ratio by basis and period](figures/mooring-gust-bars.svg)
@@ -561,6 +609,41 @@ Table 13. Mooring codes against the governing code at 60 kn as a 30 s mean, 10 m
 1.225 kg/m3. A gust spectrum raises the peak to about 1.44 times the steady force (Table 9); that
 gap is physics, so the dynamic case analyses it rather than stating it.
 
+## Sources and status of each provision
+
+Each provision the page relies on, with independent official sources checked on 22 December 2026:
+publisher, standards-body, regulator, government or class-society pages only, no unofficial copy of
+a standard. **Confirmed** means the clause was read in the held copy named in Table 6 on
+21 December 2026. **Assumed** means it rests on desk notes, a draft text or a secondary source, and
+the clause itself was not read again; the sources then show agreement, not the code's own text.
+wbdg.org, dnv.com, rules.dnv.com and the ISO preview pages were not reachable from this run, so the
+sources below were checked through official-domain search extracts, not read in full.
+
+| Provision | Status | Independent sources | Editions since |
+| --- | --- | --- | --- |
+| OCIMF MEG4 3.2.2: 60 kn from any direction, 30 s mean at 10 m | assumed (desk notes, 19 Dec) | [OCIMF MEG4 page](https://www.ocimf.org/publications/books/mooring-equipment-guidelines-meg4) (standard environmental criteria); [INTERTANKO MSMP guidance, IRClass](https://www.irclass.org/media/3984/intertanko-guidance-on-mooring-system-management-plans-msmp-mooring_.pdf) (60 kn, any direction, with the current cases); [IACS Rec. 10 Rev.4, ABS](https://ww2.eagle.org/content/dam/eagle/regulatory-news/2022/IACS-Rec-10.pdf) (30 s mean at 10 m, any direction) | MEG4 (2018) current; MEG5 in preparation ([OCIMF newsletter 163](https://www.ocimf.org/news-and-events/newsletter/issue-163-september-2026)) |
+| OCIMF MEG4 9.3.4.1: shorter gusts left out because a moored ship does not follow them | assumed; not found on any OCIMF page | UFC 4-159-03 (2020) text: about 30 s gusts govern ships of about 1000 t and above, shorter natural periods follow shorter gusts; [DNV-OS-E301 (2010)](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/OS-E301.pdf): gust part drives low-frequency motion; [ABS position mooring requirements (2022)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/292-position-mooring-reqts-july22.pdf): natural period from mass and mooring stiffness. None states a hard 30 s cutoff | as above |
+| PIANC WG 153B 7.3: 30 s to 60 s mean where no other guidance applies; dynamic analysis in later phases | assumed (desk notes; report not public) | [PIANC USA report list](https://pianc.us/new-pianc-working-group-reports-available/) (title and date, October 2022); [PIANC WG 153C page](https://www.pianc.org/publication/recommendations-for-the-design-and-assessment-of-liquid-and-gas-marine-terminals-handling-fossil-based-and-clean-alternative-fuels-and-cargoes/) (successor). Neither shows the averaging period | succeeded by WG 153C (2025) |
+| BS 6349-1 (2000) 34: one-minute speed on ships is 0.85 of the 3 s gust | assumed (desk notes; clause text not public) | [BSI, BS 6349-1:2000](https://shop.bsigroup.com/ProductDetail/?pid=000000000030055558) (withdrawn 30 June 2016); [BSI, BS 6349-1-2:2016+A1:2017](https://knowledge.bsigroup.com/products/maritime-works-general-code-of-practice-for-assessment-of-actions) (actions); [BSI, BS 6349-4:2026](https://knowledge.bsigroup.com/products/maritime-works-design-of-fendering-and-mooring-systems-code-of-practice) (mooring). Where the factor sits now is not established | withdrawn; actions in BS 6349-1-2, mooring in BS 6349-4:2026 |
+| UFC 4-159-03 3-8.1: 30 s mean at 10 m for ships of about 1000 t and above | assumed (desk notes on the 2016 change) | UFC 4-159-03 (2020) and (2005) text on [WBDG](https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-4-159-03); [IACS Rec. 10 Rev.4](https://ww2.eagle.org/content/dam/eagle/regulatory-news/2022/IACS-Rec-10.pdf) (30 s at 10 m) | 2020 edition; superseded 4 Dec 2026 by the Digital UFC and UFS 4-159-03 |
+| UFC 4-159-03 Figure 3-5: V3/V30 = 1.145 and 1.175 | assumed (desk notes) | UFC 4-159-03 (2005) Figure 3-5 table on [WBDG](https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-4-159-03): same values, after ASCE 7-95; 2020 edition keeps Figure 3-5 under the same title, values not read | as above |
+| UFC 4-159-03 Figure 3-5: V3600/V30 = 0.753 and 0.706, V60/V30 = 0.938 and 0.932 | assumed (desk notes); no independent source found | none found; the 3 s step they give agrees with the ASCE 7-02 curve within 0.1 % (Source evidence) | as above |
+| API RP 2SK 3.3: Method 1 steady one-minute mean, Method 2 hourly mean plus gust spectrum | confirmed | [ABS position mooring guide (2022)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/position-mooring-guide-apr22.pdf) and [ABS SPM rules (2025)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/8-rules-for-building-and-classing-single-point-moorings-2025/8-spm-rules-jul25.pdf) (the same two wind approaches); [30 CFR 250.198](https://www.ecfr.gov/current/title-30/chapter-II/subchapter-B/part-250/subpart-A/subject-group-ECFR5497b5f3f229fb9/section-250.198) (3rd edition incorporated) | 4th edition, February 2024 ([API catalog 2025](https://www.api.org/-/media/files/publications/2025-catalog/02_exploration-and-production_2025.pdf)); 30 CFR 250 still names the 3rd |
+| API RP 2SK Appendix B: NPD spectrum recommended | confirmed | [ABS FOWT guide (2025)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/195-guide-for-building-and-classing-floating-offshore-wind-turbines-2025/195-fowt-guide-aug25.pdf) (NPD recommended by API RP 2MET); [DNV-OS-E301 (2010)](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/OS-E301.pdf) (NPD/ISO spectrum) | as above |
+| DNV-OS-E301 Ch.2 Sec.1 B301 to B307: hourly mean plus spectrum; squall as a time history, else a constant one-minute 100-year speed | confirmed (October 2010) | [DNV-OS-E301 (2008, amended 2009)](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2009-10/OS-E301.pdf) (same provisions); [ABS position mooring requirements (2022)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/292-position-mooring-reqts-july22.pdf) (same one-minute fallback, squall time series) | later editions (ULS/ALS method 2018, FLS 2024, [DNV news](https://www.dnv.com/news/2026/dnv-led-research-results-incorporated-into-international-standard-for-offshore-mooring-systems/)); retention of these clauses not checked |
+| DNV-RP-C205 2.1.1 and 2.3.2: one minute is the usual meaning of sustained; Froya conversion; not for squalls | confirmed (October 2010) | [DNV-RP-C205 (2014)](https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2014-04/RP-C205.pdf) (same wording); [DNV-OS-E406 (2009)](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2009-04/OS-E406.pdf) (one-minute sustained). The squall clause has no independent source | current edition 2025-04, amended 2026-03 ([DNV page](https://www.dnv.com/energy/standards-guidelines/dnv-rp-c205-environmental-conditions-and-environmental-loads/)) |
+| ISO 19901-1 A.7.2 and 3.37: 3 s local, 5 s or 15 s global; sustained is ten minutes or longer | assumed (read in the 2005 final draft text, not the published edition) | [ISO 29400:2015](https://www.iso.org/obp/ui/#iso:std:iso:29400:ed-1:en) (gust duration by structure size, after ISO 19901-1); [ISO 19901-1:2026](https://www.iso.org/standard/85222.html) (edition record) | 2005 and 2015 withdrawn; ISO 19901-1:2026, edition 3 |
+| API RP 2A-WSD 2.3.2.b.3: 3 s member, 5 s or 15 s structure, one minute with extreme waves | confirmed (21st edition) | [ISO 29400:2015](https://www.iso.org/obp/ui/#iso:std:iso:29400:ed-1:en) (same durations by structure size) | not checked |
+| API RP 2MET A.7.3.4 and 7.4: squall as a time series on a one-minute reference speed | assumed (desk notes) | [ABS position mooring requirements (2022)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/292-position-mooring-reqts-july22.pdf) (squall as a time series, no spectrum); [30 CFR 250](https://www.ecfr.gov/current/title-30/chapter-II/subchapter-B/part-250) (2nd edition, January 2021, incorporated) | 2nd edition (2021) current |
+| ASCE 7-02: 3 s gust basis; Durst ratio curve; gust-effect factor 0.85 for a rigid structure | assumed (register entries) | [NIST TN 1903](https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.1903.pdf) (V3/V3600 = 1.52); [FEMA ASCE 7-22 tornado guide](https://www.fema.gov/sites/default/files/documents/fema_asce-7-22-tornado-loads-design-guide_012023.pdf) (G = 0.85, 26.11.1) | ASCE 7-22; clause numbers moved from Chapter 6 to Chapter 26 |
+| EN 1991-1-4: ten-minute mean basic velocity; peak pressure (1 + 7 Iv) times the mean pressure | assumed (register entries) | [JRC Eurocodes handbook 3](https://eurocodes.jrc.ec.europa.eu/sites/default/files/2021-12/handbook3.pdf) (ten-minute mean at 10 m); [JRC second-generation workshop (2025)](https://eurocodes.jrc.ec.europa.eu/sites/default/files/2025-08/2025_2G-Eurocodes-Workshop_EN%201991_FRicciardelli_website.pdf) (peak pressure form changes). The 1 + 7 Iv form is not shown | second generation at FprEN 1991-1-4:2024 stage, publication not established |
+
+Table 14. Code provisions, status and independent official sources, checked 22 December 2026.
+Definitions of gust, squall, wind shift and wind rose: [WMO OSCAR, wind gust](https://space.oscar.wmo.int/variables/view/wind_gust),
+[NWS glossary, squall](https://forecast.weather.gov/glossary.php?word=SQUALL),
+[NWS glossary, wind shift](https://forecast.weather.gov/glossary.php?word=WIND),
+[NWS glossary, wind rose](https://forecast.weather.gov/glossary.php?word=WIND+ROSE).
+
 ## How a project uses this
 
 A project keeps its site wind, areas, coefficients and results in its own input
@@ -595,14 +678,16 @@ on the figure or in its table.
 ## Continual improvement
 
 1. Read MEG4, PIANC, BS 6349-1, UFC and API RP 2MET again with the document open, and close the
-   entries marked not established in Table 6.
-2. Read UFC Figure 3-5 in the 2020 edition and compare it with the 2016 ratios.
-3. Add the older API spectrum beside NPD, so a run that used it can be compared directly.
-4. Check spectral bandwidth and sampling against measured site wind; ten seeds illustrate
+   entries marked not established in Table 6 and the provisions marked assumed in Table 14.
+2. Read the values of UFC 2020 Figure 3-5 (wbdg.org) and, when it is public, the matching method in
+   UFS 4-159-03; record whether the 1 h and 60 s ratios changed.
+3. Move each code to its current edition (Table 14) and record what changed.
+4. Add the older API spectrum beside NPD, so a run that used it can be compared directly.
+5. Check spectral bandwidth and sampling against measured site wind; ten seeds illustrate
    scatter and do not establish design extremes.
-5. Add a squall time history case, scaled to the same one-minute speed.
-6. Add the MCP lookup tool for #5003, checked against this Python code.
-7. Draw a measured site record beside the synthetic one in Figure 1 when a project supplies one.
-8. Add the squall time history of item 5 to Figure 1, so a squall is seen against the stationary storm.
-9. Check the figures in print and in a forced-colours display; add a texture to the bars if either
+6. Add a squall time history case, scaled to the same one-minute speed.
+7. Add the MCP lookup tool for #5003, checked against this Python code.
+8. Draw a measured site record beside the synthetic one in Figure 1 when a project supplies one.
+9. Add the squall time history of item 6 to Figure 1, so a squall is seen against the stationary storm.
+10. Check the figures in print and in a forced-colours display; add a texture to the bars if either
    loses the colour.
