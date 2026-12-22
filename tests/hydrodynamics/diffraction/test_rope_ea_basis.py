@@ -4,7 +4,7 @@ The catalogue EA is the secant at the maker's load point: EA = 0.10 Fref / e10, 
 elongation at 10 % of the reference strength Fref (aqwa/rope_stretch.csv). Samson states elongation against
 AVERAGE break strength, so Fref is the average break strength of the size from the maker page
 (aqwa/rope_average_break.csv), not the catalogue minimum breaking load; Marlow states it against the break load,
-taken as the MBL. Sources are cited per series in rope_stretch.csv.
+taken as the MBL, an assumption that flags it as an estimate. Sources are cited per series in rope_stretch.csv.
 """
 
 import csv
@@ -34,7 +34,7 @@ def _ratios(series):
 EA_OVER_MBL = {
     "amsteel_blue": (24.05, 24.23),  # Samson, 0.46 % of average break
     "hyper_xii": (24.13, 24.15),  # fibre-based estimate: AmSteel-Blue 0.46 %, its average/minimum 1.11043
-    "turbo_75": (36.79, 37.14),  # Samson Turbo-RC (same rows), 0.30 % of average break
+    "turbo_75": (36.79, 37.14),  # estimate: Samson Turbo-RC data, 0.30 % of average break; masses differ at 5 sizes
     "force_8": (15.77, 15.89),  # Samson, 0.70 %
     "proton_8": (20.21, 20.38),  # Samson, 0.58 %
     "quantum_12": (17.04, 17.14),  # Samson, 0.65 %
@@ -44,7 +44,7 @@ EA_OVER_MBL = {
     "rp12_ultra_blue": (8.93, 9.04),  # Samson, 1.31 %
     "rp12_ssr1200": (7.58, 7.70),  # Samson, 1.46 %
     "ssr1200_8": (7.62, 7.63),  # fibre-based estimate: RP-12 SSR-1200 1.46 %, its average/minimum 1.11293
-    "marlow_12": (1.587, 1.588),  # Marlow MA-DA-009 issue 2, 6.30 % of break load
+    "marlow_12": (1.587, 1.588),  # estimate: Marlow MA-DA-009 issue 2, 6.30 % of break load, taken as MBL
     "atlas": (1.587, 1.588),  # fibre-based estimate: Marlow 12 Strand Nylon
     "nuflex": (3.02, 3.22),  # not established
     "megaflex": (2.72, 2.89),  # not established
@@ -141,10 +141,59 @@ def test_load_rope_flags_every_ea_not_from_the_makers_own_load_point():
     for r in _rows("rope"):
         rope = load_rope(r["series"], float(r["diameter_mm"]))
         own = (STRETCH[r["series"]]["basis"] == "maker"
+               and not STRETCH[r["series"]]["estimate_reason"]
                and AVERAGE.get((r["series"], float(r["diameter_mm"])), {"basis": "maker_page"})["basis"]
                == "maker_page")
         assert rope.ea_is_estimate is (not own), (r["series"], r["diameter_mm"], rope.ea_note)
         assert rope.ea_kn == pytest.approx(float(r["ea_kN"]), rel=1e-7)
+
+
+# Series whose maker data leave the EA unconfirmed, with a phrase the runtime note must carry.
+# marlow_12 / atlas: Marlow's "% of break load" is not stated to be of the minimum or the average break load; the
+# catalogue MBL is assumed. turbo_75: the rows take the current Turbo-RC data, whose standard table masses differ
+# from the catalogue at 40, 48, 60, 64 and 72 mm, and no source confirms Turbo-RC is the Turbo-75 product.
+ESTIMATE_REASON = {
+    "marlow_12": "minimum or the average break load",
+    "atlas": "minimum or the average break load",
+    "turbo_75": "Turbo-RC",
+}
+
+
+def test_only_the_named_series_carry_an_estimate_reason():
+    assert {s for s, r in STRETCH.items() if r["estimate_reason"]} == set(ESTIMATE_REASON)
+
+
+@pytest.mark.parametrize("series", sorted(ESTIMATE_REASON))
+def test_unconfirmed_reference_flags_every_row_and_states_the_assumption(series):
+    from digitalmodel.subsea.mooring_analysis.berth_stiffness import load_rope
+
+    rows = [r for r in _rows("rope") if r["series"] == series]
+    assert rows
+    for r in rows:
+        rope = load_rope(series, float(r["diameter_mm"]))
+        assert rope.ea_is_estimate is True, (series, r["diameter_mm"])
+        assert ESTIMATE_REASON[series] in rope.ea_note, rope.ea_note
+        # The flag changes no number: EA is the catalogue value.
+        assert rope.ea_kn == pytest.approx(float(r["ea_kN"]), rel=1e-12)
+
+
+def test_marlow_ea_assumes_the_break_load_is_the_mbl():
+    # 6.30 % at 10 % of break load with break load = MBL gives EA = 0.10 / 0.063 = 1.587 MBL at every size.
+    assert STRETCH["marlow_12"]["reference_strength"] == "break_load"
+    assert STRETCH["marlow_12"]["ref_strength_over_mbl"] == "1"
+    for r in _rows("rope"):
+        if r["series"] == "marlow_12":
+            assert float(r["ea_kN"]) / float(r["mbl_kN"]) == pytest.approx(0.10 / 0.063, rel=1e-6)
+
+
+def test_turbo_75_reference_does_not_claim_a_mass_match():
+    ref = STRETCH["turbo_75"]["reference"]
+    assert "equals that page's size, mass" not in ref
+    assert "not its mass" in ref
+    # Catalogue masses (kg/100 m) at the five sizes where the Turbo-RC standard table differs.
+    mass = {float(r["diameter_mm"]): float(r["mass_kg_km"]) / 10 for r in _rows("rope") if r["series"] == "turbo_75"}
+    assert {d: mass[d] for d in (40.0, 48.0, 60.0, 64.0, 72.0)} == {40.0: 99.7, 48.0: 147.0, 60.0: 208.0,
+                                                                     64.0: 232.0, 72.0: 321.0}
 
 
 # Published elongation at break of the rope, %: polyamide 20.5 (Marlow MA-DA-009 issue 2, p. 2), HMPE 5
