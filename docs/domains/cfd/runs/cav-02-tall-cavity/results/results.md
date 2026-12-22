@@ -10,14 +10,16 @@
 | 0.7 | -0.150 | -0.192 | +27.7 % | 0.131 | 0.156 | +18.9 % | 25.64 | 26.17 | +2.7 % | 3.2 % | 13.9 % |
 | 0.9 | -0.180 | -0.178 | -1.1 % | 0.103 | 0.108 | +4.8 % | 29.85 | 29.67 | -0.9 % | 1.7 % | 7.4 % |
 
-| Mesh | Cells | Nu (hot/cold) | Nu diff vs 5.85 | Peak down / up at y/H 0.5 (m/s) | T RMS all heights | V RMS all heights | Heat balance | y+ avg hot/cold | Drift T / V | Drift q, last 500 |
+| Mesh | Cells | Nu (hot/cold) | Nu diff vs 5.85 | Peak down / up at y/H 0.5 (m/s) | T RMS all heights | V RMS all heights | Heat balance | y+ avg hot/cold | Drift T / V (window) | Drift q (window) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| coarse | 78,750 | 4.71 / 4.66 | -19.9 % | -0.178 / 0.180 | 4.4 % | 19.3 % | 1.07 % | 2.30 / 2.39 | 0.492 K / 4.7 mm/s | +0.05 % |
-| medium | 216,090 | 4.67 / 4.63 | -20.5 % | -0.175 / 0.176 | 4.0 % | 17.1 % | 0.68 % | 1.64 / 1.70 | 0.039 K / 7.4 mm/s | -0.02 % |
-| fine | 651,000 | 4.65 / 4.62 | -20.8 % | -0.173 / 0.174 | 3.7 % | 15.8 % | 0.57 % | 1.14 / 1.19 | 0.061 K / 1.7 mm/s | -0.11 % |
+| coarse | 78,750 | 4.71 / 4.66 | -19.9 % | -0.178 / 0.180 | 4.4 % | 19.3 % | 1.07 % | 2.30 / 2.39 | 0.492 K / 4.7 mm/s (2000-3000) | +0.05 % (not recorded) |
+| medium | 216,090 | 4.67 / 4.63 | -20.5 % | -0.175 / 0.176 | 4.0 % | 17.1 % | 0.68 % | 1.64 / 1.70 | 0.039 K / 7.4 mm/s (2000-3000) | -0.02 % (not recorded) |
+| fine | 651,000 | 4.65 / 4.62 | -20.8 % | -0.173 / 0.174 | 3.7 % | 15.8 % | 0.57 % | 1.14 / 1.19 | 0.061 K / 1.7 mm/s (1000-2000) | -0.11 % (not recorded) |
 
-| Quantity (fine mesh) | Uncertainty | Method |
-|---|---:|---|
-| Mean Nusselt number | 0.27 % | GCI, p = 2.64 |
-| Peak down velocity, y/H 0.5 | 1.75 % | GCI, p = 1.73 |
-| Peak up velocity, y/H 0.5 | 1.04 % | GCI, p = 2.33 |
+| Quantity (fine mesh) | Value | Measured | Uncertainty | Method | Error / uncertainty |
+|---|---:|---:|---:|---|---:|
+| Mean Nusselt number | 4.634 | 5.85 | 0.215 % | GCI, p = 2.90 | 121.8 |
+| Peak down velocity, y/H 0.5 | -0.1726 | -0.135 | 1.357 % | GCI, p = 1.98 | 16.1 |
+| Peak up velocity, y/H 0.5 | 0.1743 | 0.14 | 0.824 % | GCI, p = 2.59 | 23.9 |
+
+Refinement ratios from cells^(1/3): fine/medium 1.4443, medium/coarse 1.4000. Error / uncertainty = |CFD - measured| / (|CFD| GCI).

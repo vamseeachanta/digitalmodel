@@ -1,6 +1,6 @@
 # cav-02: Betts and Bokhari tall cavity from the OpenFOAM tutorial
 
-**Answer.** The OpenFOAM `buoyantCavity` tutorial, with k-omega SST on three meshes, matches the measured temperatures of Betts and Bokhari (2000) to 1.7 to 5.6 % RMS of the 19.6 K plate difference. It does not match the velocities. In the middle of the cavity (y/H 0.3 to 0.7) both wall jets peak 14 to 38 % faster than measured. Near the ends (y/H 0.1 and 0.9) they agree within 7.2 %. The mean Nusselt number is 4.63 against 5.85 measured, 20.8 % low. Mesh refinement from the tutorial mesh to the fine mesh changes these figures by 3.4 % or less (fine-mesh GCI: 0.3 % on the Nusselt number and 1.0 to 1.8 % on the mid-height peaks). The turbulence model is therefore the cause, not the mesh. This repeats the HT-01 finding ([ht-01-tall-cavity](../ht-01-tall-cavity/README.md)) from an independent mesh family, the uniform tutorial mesh. In closed-enclosure CFD of this kind, SST heat flow should be quoted as about 20 % low.
+**Answer.** On the fine mesh (651 000 cells), the OpenFOAM `buoyantCavity` tutorial with k-omega SST matches the measured temperatures of Betts and Bokhari (2000) to 1.7 to 5.6 % RMS of the 19.6 K plate difference; on the tutorial (coarse) mesh the RMS reaches 6.6 %. It does not match the velocities. On the fine mesh, in the middle of the cavity (y/H 0.3 to 0.7), both wall jets peak 14 to 38 % faster than measured; near the ends (y/H 0.1 and 0.9) they agree within 7.2 %. The fine-mesh Nusselt number is 4.63 as the mean of the two walls against 5.85 measured, 20.8 % low (hot wall alone: 4.65, 20.6 % low). From the tutorial mesh to the fine mesh the mean Nusselt number and the two peaks at y/H 0.5 change by 3.3 % or less (-1.1, -3.2 and -3.3 %), but other peaks change by up to 9.4 % (down peak at y/H 0.9), and the up-peak excess at y/H 0.3 falls from 47.9 to 37.9 %. The fine-mesh GCI, with the actual refinement ratios, is 0.2 % on the Nusselt number and 0.8 to 1.4 % on the mid-height peaks; the comparison errors are 16 to 122 times these uncertainties. The discrepancy therefore persists under mesh refinement. These runs do not establish its cause: only SST was run, the end walls are adiabatic while the experiment reports that its partly conducting ends enhance turbulence, and the heat balance misses HT-01's 0.5 % limit on every mesh. They support no general correction factor for SST heat flow. The mid-height fine-mesh figures agree with HT-01's graded meshes ([ht-01-tall-cavity](../ht-01-tall-cavity/README.md)) within 3.3 %.
 
 | y/H | Peak down, expt (m/s) | CFD (m/s) | Diff | Peak up, expt (m/s) | CFD (m/s) | Diff | Core T, expt (°C) | CFD (°C) | Diff, % of ΔT | T RMS, % of ΔT | V RMS, % of peak |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -16,7 +16,7 @@ Table 1. Fine mesh (651 000 cells) against the measurements at the seven measure
 
 ![Profiles on three meshes against the measurements](profiles.png)
 
-Figure 1. Temperature (top) and vertical velocity (bottom) on the three meshes; circles are the measurements. The three meshes nearly coincide. In the middle heights the CFD jets are too fast and the core velocity gradient is too steep, which means the model gives too little turbulent mixing across the gap.
+Figure 1. Temperature (top) and vertical velocity (bottom) on the three meshes; circles are the measurements. The three meshes nearly coincide. In the middle heights the CFD jets are too fast and the core velocity gradient is too steep, which is consistent with too little turbulent mixing across the gap; these runs do not show whether the turbulence model or the end-wall treatment causes it.
 
 ## 1. Case
 
@@ -31,7 +31,7 @@ Figure 1. Temperature (top) and vertical velocity (bottom) on the three meshes; 
 
 Table 2. Set-up.
 
-**Why k-omega SST.** It is the tutorial's model, so the rung tests the shipped case as users get it. It integrates to the wall: the first cell centre on the hot and cold walls sits at y+ 1.1 to 2.4 (Table 4), which SST handles without relying on a log-law. HT-01 has already compared SST-LM, GEKO and Launder-Sharma k-epsilon on its own mesh family. All of them miss the mid-height peak velocities by 20 % or more: the SST-type models are too fast and Launder-Sharma is too slow. Another model would not have changed the outcome of this rung.
+**Why k-omega SST.** It is the tutorial's model, so the rung tests the shipped case as users get it. It integrates to the wall: the mean y+ of the first cell on the hot and cold walls is 1.1 to 2.4 (Table 4), and the largest value is 5.1 (coarse mesh, cold wall), within the range of v2606's automatic low-Re wall treatment. HT-01 has compared SST-LM, GEKO and Launder-Sharma k-epsilon on its own mesh family; all of them miss the mid-height peak velocities by 20 % or more. This rung varies no turbulence model, so it cannot attribute the discrepancy to SST (see Limits and Continual improvement).
 
 **Changes to the tutorial** (all in [case/](case), marked in the files):
 
@@ -47,28 +47,28 @@ Table 3. Changes to the tutorial input. Boundary conditions, properties, schemes
 
 ## 2. Mesh sensitivity
 
-| Mesh | Cells (x × y × z) | Nu hot / cold | Nu vs 5.85 | Peak down / up at y/H 0.5 (m/s) | T RMS, all heights | V RMS, all heights | Heat balance | y+ mean, hot / cold | Drift T / V, last 1000 it. | Drift q, last 500 it. |
+| Mesh | Cells (x × y × z) | Nu hot / cold | Nu (mean) vs 5.85 | Peak down / up at y/H 0.5 (m/s) | T RMS, all heights | V RMS, all heights | Heat balance | y+ mean, hot / cold | Drift T / V, last two writes | Drift q, interval not recorded |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | coarse (tutorial) | 78 750 (35 × 150 × 15) | 4.71 / 4.66 | -19.9 % | -0.178 / 0.180 | 4.4 % | 19.3 % | 1.07 % | 2.30 / 2.39 | 0.492 K / 4.7 mm/s | +0.05 % |
 | medium | 216 090 (49 × 210 × 21) | 4.67 / 4.63 | -20.5 % | -0.175 / 0.176 | 4.0 % | 17.1 % | 0.68 % | 1.64 / 1.70 | 0.039 K / 7.4 mm/s | -0.02 % |
 | fine | 651 000 (70 × 300 × 31) | 4.65 / 4.62 | -20.8 % | -0.173 / 0.174 | 3.7 % | 15.8 % | 0.57 % | 1.14 / 1.19 | 0.061 K / 1.7 mm/s | -0.11 % |
 | Measured | | 5.85 | | -0.135 / 0.140 | | | | | | |
 
-Table 4. Three meshes, uniform spacing as in the tutorial, refined by about 1.42 in each direction per step. The T and V RMS columns combine all seven heights. Heat balance is |q_hot + q_cold| / q_hot. Drift T / V is the largest change of any sampled point between the last two writes (iterations 2000 to 3000; fine 1000 to 2000). Source: [results/mesh_summary.csv](results/mesh_summary.csv).
+Table 4. Three meshes, uniform spacing as in the tutorial. By the effective spacing cells^(-1/3), the refinement ratio is 1.400 from coarse to medium and 1.444 from medium to fine. The T and V RMS columns combine all seven heights. Heat balance is |q_hot + q_cold| / q_hot. Drift T / V is the largest change of any sampled point between the last two writes (iterations 2000 to 3000; fine 1000 to 2000). Drift q is the change of the hot-wall heat flow reported by the first version of `postprocess.py`, which took the logged time nearest to 500 iterations before the end and did not record it; the raw logs are not on this host, so the interval is not established. `postprocess.py` now uses the latest logged time at least 500 iterations before the end, records the interval and reports no value when there is none. Source: [results/mesh_summary.csv](results/mesh_summary.csv).
 
 | Quantity, fine mesh | Value | Uncertainty | Method |
 |---|---:|---:|---|
-| Mean Nusselt number | 4.63 | 0.27 % | GCI, observed order 2.64 |
-| Peak down velocity, y/H 0.5 | -0.173 m/s | 1.75 % | GCI, observed order 1.73 |
-| Peak up velocity, y/H 0.5 | 0.174 m/s | 1.04 % | GCI, observed order 2.33 |
+| Mean Nusselt number | 4.63 | 0.215 % | GCI, observed order 2.90 |
+| Peak down velocity, y/H 0.5 | -0.173 m/s | 1.357 % | GCI, observed order 1.98 |
+| Peak up velocity, y/H 0.5 | 0.174 m/s | 0.824 % | GCI, observed order 2.59 |
 
-Table 5. Numerical uncertainty, Roache GCI with safety factor 1.25 and r = 1.42 ([numerical uncertainty](../../numerical-uncertainty.md)). All three quantities converge monotonically.
+Table 5. Numerical uncertainty, Roache GCI with safety factor 1.25 on the two actual refinement ratios: a = (651 000 / 216 090)^(1/3) = 1.444 (medium to fine) and b = (216 090 / 78 750)^(1/3) = 1.400 (coarse to medium). The order p solves (c − m)/(m − f) = (b^p − 1)/(1 − a^(−p)) for the fine, medium and coarse values f, m, c, and GCI = 1.25 |m − f| / (|f| (a^p − 1)) (`digitalmodel.verification.grid_convergence`; [numerical uncertainty](../../numerical-uncertainty.md)). All three quantities converge monotonically.
 
-The comparison errors (21 % on the Nusselt number, 25 to 28 % on the mid-height peaks) are 15 to 80 times the numerical uncertainty. The mesh is not the cause. The peaks fall slowly with refinement, towards the HT-01 values on graded meshes (-0.167 / 0.169 m/s, Nu 4.68), so the two mesh families agree within 4 % (Nusselt number 1.1 %, peaks 3.0 and 3.6 %).
+Comparison error and grid uncertainty in the same unit, |f − measured| / (|f| × GCI): 121.8 for the Nusselt number, 16.1 for the down peak and 23.9 for the up peak at y/H 0.5. This compares the error with the grid uncertainty alone; the measurement uncertainty is not stated in the shipped data. The peaks fall slowly with refinement, towards the HT-01 values on its finest graded mesh (-0.167 / 0.169 m/s, Nu 4.68; `../ht-01-tall-cavity/results.json`, `grid_study`). Relative to HT-01 the two mesh families differ by 1.0 % on the Nusselt number and 3.3 and 3.2 % on the down and up peaks, so they agree within 4 %. HT-01's Nusselt number is the hot wall's; hot wall against hot wall (4.647 against 4.683) the difference is 0.8 %.
 
-The heat balance misses HT-01's 0.5 % limit on all three meshes (1.07, 0.68 and 0.57 %). It falls with refinement, so it is a discretisation error of the uniform tutorial mesh at the walls; HT-01's wall-graded meshes give 0.20 % (coarse) and 0.04 % or less (medium, fine). The coarse mesh has a 0.49 K drift at y/H 0.9 next to the cold wall, which is unsteadiness in the top corner, not a trend: its wall heat flow changed 0.05 % over the last 500 iterations.
+The heat balance misses HT-01's 0.5 % limit on all three meshes (1.07, 0.68 and 0.57 %). It falls with refinement, which is consistent with a wall discretisation error of the uniform tutorial mesh, but these runs do not establish its cause; HT-01's wall-graded meshes give 0.20 % (coarse) and 0.04 % or less (medium, fine). The coarse mesh has a 0.49 K drift at y/H 0.9 next to the cold wall between iterations 2000 and 3000.
 
-**Iteration counts.** Coarse and medium start from rest and run 3000 iterations. The fine mesh starts from the medium solution (`mapFields`) and runs 2000. From rest, its first trial still drifted 1 % in wall heat flow per 500 iterations at iteration 3000. A second trial, started from the medium solution, reached the 900 s limit at iteration 1187 while the host was heavily loaded (Table 6).
+**Iteration counts and starts.** Coarse and medium run 3000 iterations, fine 2000. Coarse starts from rest. In the default sequence (`run_all.sh` with no mesh argument) medium starts from the coarse solution and fine from the medium solution (`mapFields`). The stored tables come from one pass of that sequence (`results/run_times.csv`: coarse finished 16:54Z, medium 16:57Z, fine 17:27Z), so medium started from the coarse solution; an earlier version of this README said it started from rest. The mapping logs were not kept; `run_all.sh` now writes `start.txt` in each run folder. From rest, a first trial of the fine mesh still drifted 1 % in wall heat flow per 500 iterations at iteration 3000. A second trial, started from the medium solution, reached the 900 s limit at iteration 1187 while the host was heavily loaded (Table 6).
 
 ## 3. Run times
 
@@ -78,7 +78,7 @@ The heat balance misses HT-01's 0.5 % limit on all three meshes (1.07, 0.68 and 
 | medium | 216 090 | 12 | 3000 | 5.0 | 169.0 | 179.2 |
 | fine | 651 000 | 16 | 2000 | 14.9 | 812.6 | 840.6 |
 
-Table 6. Wall-clock times on a 20-core Arm host (Cortex-X925), [results/run_times.csv](results/run_times.csv). Every run is under the 15 min limit, which `run_all.sh` enforces with a 900 s timeout per solver run. The host was shared with other jobs: the load average was 35 to 54 during the fine run. In the first trial, at a load average of about 30, the fine mesh ran 3000 iterations in 635 s.
+Table 6. Wall-clock times on a 20-core Arm host (Cortex-X925), [results/run_times.csv](results/run_times.csv). Every run took under 15 min in total. `run_all.sh` limits the solver alone to 900 s; meshing, mapping, reconstruction and sampling are outside that limit and took 2.0, 5.2 and 13.1 s beyond the mesh and solver times. The host was shared with other jobs: the load average was 35 to 54 during the fine run. In the first trial, at a load average of about 30, the fine mesh ran 3000 iterations in 635 s.
 
 ## 4. Reproduce
 
@@ -90,20 +90,20 @@ python docs/domains/cfd/runs/cav-02-tall-cavity/postprocess.py --run-root ~/ws/_
 python -m pytest tests/cfd/test_cav02_tall_cavity.py           # post-processing on a stored result, < 1 s
 ```
 
-Raw cases go to `$CAV02_RUN_ROOT` (default `~/ws/_runs/cfd/cav-02`), outside git. `postprocess.py` needs numpy, and matplotlib for the figure. It writes `results/comparison.csv`, `mesh_summary.csv`, `profiles_cfd.csv` (CFD profiles on the sampling lines, 41 kB), `results.md` and `profiles.png`. The test checks the readers, the comparison arithmetic, the Nusselt number and the GCI on a stored coarse-mesh profile and its wall heat flow ([tests/cfd/fixtures/cav02](../../../../../tests/cfd/fixtures/cav02)). Where the tutorial is installed, it also checks that the stored table reproduces from the measured files.
+Raw cases go to `$CAV02_RUN_ROOT` (default `~/ws/_runs/cfd/cav-02`), outside git. Each mesh is built in `.<mesh>.building` and replaces `<mesh>` only after sampling succeeds, so a failed or timed-out run keeps the previous result; `run_all.sh` refuses to replace a folder without its `.cav02-run` marker. `postprocess.py` needs numpy and `digitalmodel` (GCI), and matplotlib for the figure. It writes `results/comparison.csv`, `mesh_summary.csv`, `profiles_cfd.csv` (CFD profiles on the sampling lines, 41 kB), `results.md` and `profiles.png` (`CAV02_RESULTS` moves the tables). The test checks the readers, the comparison arithmetic, the Nusselt number, the GCI with unequal ratios, the drift pairs and the run script's handling of existing folders on stored and stub data ([tests/cfd/fixtures/cav02](../../../../../tests/cfd/fixtures/cav02)). Where the tutorial is installed, it also checks that the stored table reproduces from the measured files.
 
 ## 5. Limits
 
-- Only k-omega SST was run. The model comparison is in HT-01, Section 4.
-- The reference Nusselt number of 5.85 is the ERCOFTAC UFR 4-10 value used by HT-01 and is quoted, not re-derived. The measured temperature slopes at the walls give 6.5 to 6.9 at mid-height (HT-01, Section 3), so the low CFD value is not an artefact of the reference.
+- Only k-omega SST was run; no turbulence model was varied here. The model comparison is in HT-01, Section 4.
+- The reference Nusselt number of 5.85 is the hot-wall value for the lower Rayleigh number (Aksouh et al. 2011, Table 3, reference 4); HT-01 cites ERCOFTAC UFR 4-10 for it, which was not opened directly. The fine-mesh mean of the two walls is 20.79 % below it and the hot wall alone 20.56 %. The measured temperature slopes at the walls give 6.5 to 6.9 at mid-height (HT-01, Section 3), which also puts the CFD value low.
 - The measured data have no stated uncertainty in the shipped files, and their licence is not stated (registry entry HT-01), so they are read at run time and not copied.
-- No radiation, wall conduction or end-wall heat loss is modelled. The experiment's partly conducting end walls are taken as adiabatic, which is one candidate cause of the core temperature error at y/H 0.1 and 0.3 (5 to 7 % of ΔT low).
+- No radiation, wall conduction or end-wall heat loss is modelled. The experiment's end walls are partly conducting, and Betts and Bokhari report that they enhance turbulence; here they are adiabatic. This is a candidate cause of both the fast mid-height jets and the low core temperatures at y/H 0.1 and 0.3 (5 to 7 % of ΔT low), not tested here.
 - No buoyancy production term is used in the turbulence equations; neither is it in HT-01.
 - The sampling lines lie on mesh face planes in y on all three meshes (the tutorial heights are multiples of 1/150 of H). The sample uses the tutorial's `cellPointFace` interpolation.
 
 ## Continual improvement
 
-- Run SST with the buoyancy production term (`kOmegaSST` with the `buoyancyTurbSource` fvOption, or `buoyantKEpsilon`; both are in v2606) on the medium mesh. The missing mixing in the core is the main suspect, and this is the cheapest test of it.
+- Run SST with the buoyancy production term (`kOmegaSST` with the `buoyancyTurbSource` fvOption, or `buoyantKEpsilon`; both are in v2606) on the medium mesh, and a run with conducting end walls. Too little mixing in the core is one candidate; these two runs separate the turbulence model from the end-wall treatment.
 - Add a run timer that writes the host load next to each time in `run_times.csv`, so that times from a shared host can be compared.
 - Drive the iteration count from the drift: stop when the wall heat flow changes less than 0.05 % per 500 iterations, not at a fixed count.
 - Record a pass/fail line per HT-01 criterion in `results.md` so that both rungs report the same way, and add cav-02 to the benchmark registry once a model passes.
@@ -114,3 +114,4 @@ Raw cases go to `$CAV02_RUN_ROOT` (default `~/ws/_runs/cfd/cav-02`), outside git
 1. Betts, P. L., Bokhari, I. H. (2000). Experiments on turbulent natural convection in an enclosed tall cavity. Int. J. Heat and Fluid Flow 21(6):675-683. https://doi.org/10.1016/S0142-727X(00)00033-3
 2. ERCOFTAC classic database, case 79 (profiles shipped with the OpenFOAM v2606 tutorial `heatTransfer/buoyantSimpleFoam/buoyantCavity`).
 3. Roache, P. J. (1998). Verification and Validation in Computational Science and Engineering. Hermosa. Grid convergence index.
+4. Aksouh et al. (2011), Thermal Science, Table 3 (hot-wall Nusselt number 5.85 at the lower Rayleigh number). https://thermalscience.vinca.rs/pdfs/papers-2011/TSCI110201114A.pdf

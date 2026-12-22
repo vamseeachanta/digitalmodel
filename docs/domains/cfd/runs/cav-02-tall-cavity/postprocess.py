@@ -12,7 +12,8 @@ and the measured profiles mt_z0_<i>0_lo.dat (T, degC) and mv_z0_<i>0_lo.dat
 case 79). Writes results/comparison.csv, results/mesh_summary.csv,
 results/profiles_cfd.csv, results/results.md and profiles.png (if matplotlib).
 
-Only numpy is needed for the numbers.
+numpy and digitalmodel.verification (three-grid GCI with unequal ratios) are needed
+for the numbers.
 """
 from __future__ import annotations
 
@@ -23,6 +24,8 @@ import re
 from pathlib import Path
 
 import numpy as np
+
+from digitalmodel.verification import GridConvergenceError, grid_convergence
 
 HERE = Path(__file__).resolve().parent
 EXPT_DIR = Path("/usr/lib/openfoam/openfoam2606/tutorials/heatTransfer/"
@@ -82,12 +85,20 @@ def read_wall_heat_flux(path: Path) -> dict[str, float]:
     return hist[max(hist)]
 
 
-def heat_flow_drift_pct(path: Path, window: float = 500.0) -> float:
-    """Change of the hot-wall heat flow over the last `window` iterations, in %."""
+def heat_flow_drift(path: Path, window: float = 500.0) -> dict[str, float | str | None]:
+    """Change of the hot-wall heat flow over at least the last `window` iterations, in %.
+
+    The earlier time is the latest one at least `window` before the last. Without such
+    a time there is no drift: {"pct": None, "window": ""}. The window actually used is
+    returned as "<earlier>-<last>", so a longer interval is never labelled as `window`.
+    """
     hist = read_wall_heat_flux_history(path)
     last = max(hist)
-    earlier = min(hist, key=lambda t: abs(t - (last - window)))
-    return pct(hist[last]["hot"], hist[earlier]["hot"])
+    earlier = [t for t in hist if t <= last - window and "hot" in hist[t]]
+    if not earlier:
+        return {"pct": None, "window": ""}
+    t0 = max(earlier)
+    return {"pct": pct(hist[last]["hot"], hist[t0]["hot"]), "window": f"{t0:g}-{last:g}"}
 
 
 def read_yplus(path: Path) -> dict[str, tuple[float, float, float]]:
@@ -152,19 +163,23 @@ def times(sample_root: Path) -> list[str]:
 def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list]]:
     sample_root = case / "postProcessing/sample"
     tlist = times(sample_root)
-    last, prev = tlist[-1], tlist[-2] if len(tlist) > 1 else None
+    last = tlist[-1]
+    # Profile drift needs an earlier written solution; time 0 is the initial field.
+    prev = tlist[-2] if len(tlist) > 1 and float(tlist[-2]) > 0 else None
     rows, profiles = [], []
-    drift_t = drift_v = 0.0
+    drift_t = drift_v = 0.0 if prev is not None else None
     for i in HEIGHTS:
         s = read_sample(sample_root / last / f"y0.{i}_T_U.xy")
         t_exp, v_exp = (read_expt(p) for p in expt_files(expt_dir, i))
         rows.append({"height": i / 10, **compare_height(s, t_exp, v_exp)})
         profiles += [[case.name, i / 10, *r[[0, 1, 3]]] for r in s]
-        if prev is not None and float(prev) > 0:
+        if prev is not None:
             p = read_sample(sample_root / prev / f"y0.{i}_T_U.xy")
             drift_t = max(drift_t, float(np.max(np.abs(s[:, 1] - p[:, 1]))))
             drift_v = max(drift_v, float(np.max(np.abs(s[:, 3] - p[:, 3]))))
-    q = read_wall_heat_flux(case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat")
+    q_log = case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat"
+    q = read_wall_heat_flux(q_log)
+    q_drift = heat_flow_drift(q_log)
     yp = read_yplus(case / "postProcessing/yPlus/0/yPlus.dat")
     nu_hot, nu_cold = nusselt(q["hot"]), nusselt(q["cold"])
     cells = int(re.search(r"cells:\s+(\d+)", (case / "log.checkMesh").read_text()).group(1))
@@ -172,7 +187,7 @@ def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list
         "mesh": case.name, "cells": cells, "iterations": int(float(last)),
         "drift_window": f"{prev}-{last}" if prev else "",
         "drift_T_K": drift_t, "drift_V_mps": drift_v,
-        "drift_q_last500_pct": heat_flow_drift_pct(case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat"),
+        "drift_q_pct": q_drift["pct"], "drift_q_window": q_drift["window"],
         "nu_hot": nu_hot, "nu_cold": nu_cold, "nu_mean": 0.5 * (nu_hot + nu_cold),
         "nu_diff_pct": pct(0.5 * (nu_hot + nu_cold), NU_REF),
         "heat_balance_pct": 100.0 * abs(q["hot"] + q["cold"]) / abs(q["hot"]),
@@ -186,21 +201,31 @@ def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list
     return summary, rows, profiles
 
 
-def grid_uncertainty(f1: float, f2: float, f3: float, r: float = 1.42) -> dict[str, float | str]:
+def grid_uncertainty(f1: float, f2: float, f3: float, cells: tuple[int, int, int]) -> dict:
     """Roache GCI on the fine value (f1 fine, f3 coarse), safety factor 1.25.
 
-    Monotone convergence only; otherwise the spread of the three values times 3
-    is returned, as in the repo's numerical-uncertainty note.
+    The refinement ratios are the actual ones, from the effective spacing
+    h = cells^(-1/3): a = h2/h1 and b = h3/h2. The order p solves
+    (f3 - f2)/(f2 - f1) = (b^p - 1)/(1 - a^-p) and GCI = 1.25 |f2 - f1| / (|f1| (a^p - 1))
+    (digitalmodel.verification.grid_convergence). Monotone convergence only; otherwise
+    three times the spread of the three values, as in the repo's numerical-uncertainty note.
     """
-    e21, e32 = f2 - f1, f3 - f2
-    if e21 == 0:
-        return {"kind": "converged", "u_pct": 0.0}
-    ratio = e32 / e21
-    if ratio > 1.0:  # monotone and converging
-        p = math.log(ratio) / math.log(r)
-        return {"kind": f"GCI, p = {p:.2f}", "u_pct": 100.0 * 1.25 * abs(e21) / (r ** p - 1) / abs(f1)}
+    h = [n ** (-1.0 / 3.0) for n in cells]
+    try:
+        g = grid_convergence(h, (f1, f2, f3))
+        if g.monotone:
+            return {"kind": f"GCI, p = {g.p:.2f}", "p": g.p, "r21": g.r21, "r32": g.r32,
+                    "u_pct": g.gci_fine_pct}
+    except GridConvergenceError:
+        pass
     spread = max(f1, f2, f3) - min(f1, f2, f3)
-    return {"kind": "3 x spread (differences do not shrink)", "u_pct": 100.0 * 3 * spread / abs(f1)}
+    return {"kind": "3 x spread (no monotone convergence)", "p": None,
+            "u_pct": 100.0 * 3 * spread / abs(f1)}
+
+
+def error_to_uncertainty(f1: float, expt: float, u_pct: float) -> float:
+    """Comparison error over grid uncertainty in the same unit: |f1 - expt| / (|f1| u)."""
+    return abs(f1 - expt) / (abs(f1) * u_pct / 100.0) if u_pct > 0 else math.inf
 
 
 # ---------------------------------------------------------------- outputs
@@ -211,11 +236,17 @@ def write_csv(path: Path, rows: list[dict] | list[list], header: list[str] | Non
             keys = list(rows[0])
             w.writerow(keys)
             for r in rows:
-                w.writerow([f"{v:.6g}" if isinstance(v, float) else v for v in r.values()])
+                w.writerow([_cell(v) for v in r.values()])
         else:
             w.writerow(header)
             for r in rows:
-                w.writerow([f"{v:.6g}" if isinstance(v, float) else v for v in r])
+                w.writerow([_cell(v) for v in r])
+
+
+def _cell(v):
+    if v is None:
+        return ""
+    return f"{v:.6g}" if isinstance(v, float) else v
 
 
 def summary_markdown(summaries: list[dict], by_mesh: dict[str, list[dict]], gci: dict) -> str:
@@ -231,7 +262,8 @@ def summary_markdown(summaries: list[dict], by_mesh: dict[str, list[dict]], gci:
             f"| {r['t_core_exp_K'] - 273.15:.2f} | {r['t_core_cfd_K'] - 273.15:.2f} | {r['t_core_diff_pct_dT']:+.1f} % "
             f"| {r['t_rms_pct_dT']:.1f} % | {r['v_rms_pct_peak']:.1f} % |")
     lines += ["", "| Mesh | Cells | Nu (hot/cold) | Nu diff vs 5.85 | Peak down / up at y/H 0.5 (m/s) "
-              "| T RMS all heights | V RMS all heights | Heat balance | y+ avg hot/cold | Drift T / V | Drift q, last 500 |",
+              "| T RMS all heights | V RMS all heights | Heat balance | y+ avg hot/cold | Drift T / V (window) "
+              "| Drift q (window) |",
               "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for s in summaries:
         lines.append(
@@ -239,11 +271,29 @@ def summary_markdown(summaries: list[dict], by_mesh: dict[str, list[dict]], gci:
             f"| {s['v_down_mid']:.3f} / {s['v_up_mid']:.3f} | {s['t_rms_pct_dT_all']:.1f} % "
             f"| {s['v_rms_pct_peak_all']:.1f} % | {s['heat_balance_pct']:.2f} % "
             f"| {s['yplus_hot_avg']:.2f} / {s['yplus_cold_avg']:.2f} "
-            f"| {s['drift_T_K']:.3f} K / {s['drift_V_mps'] * 1000:.1f} mm/s | {s['drift_q_last500_pct']:+.2f} % |")
+            f"| {_drift_tv(s)} | {_drift_q(s)} |")
     if gci:
-        lines += ["", "| Quantity (fine mesh) | Uncertainty | Method |", "|---|---:|---|"]
-        lines += [f"| {k} | {v['u_pct']:.2f} % | {v['kind']} |" for k, v in gci.items()]
+        lines += ["", "| Quantity (fine mesh) | Value | Measured | Uncertainty | Method | Error / uncertainty |",
+                  "|---|---:|---:|---:|---|---:|"]
+        lines += [f"| {k} | {v['value']:.4g} | {v['expt']:.4g} | {v['u_pct']:.3f} % | {v['kind']} "
+                  f"| {v['error_to_u']:.1f} |" for k, v in gci.items()]
+        r = next(iter(gci.values()))
+        if r.get("r21"):
+            lines += ["", f"Refinement ratios from cells^(1/3): fine/medium {r['r21']:.4f}, "
+                          f"medium/coarse {r['r32']:.4f}. Error / uncertainty = |CFD - measured| / (|CFD| GCI)."]
     return "\n".join(lines) + "\n"
+
+
+def _drift_tv(s: dict) -> str:
+    if s["drift_T_K"] is None:
+        return "n/a (no earlier write)"
+    return f"{s['drift_T_K']:.3f} K / {s['drift_V_mps'] * 1000:.1f} mm/s ({s['drift_window']})"
+
+
+def _drift_q(s: dict) -> str:
+    if s["drift_q_pct"] is None:
+        return "n/a (no pair 500 apart)"
+    return f"{s['drift_q_pct']:+.2f} % ({s['drift_q_window']})"
 
 
 def plot(by_mesh_profiles: list[list], expt_dir: Path, out: Path) -> None:
@@ -297,11 +347,15 @@ def main(argv: list[str] | None = None) -> None:
     if not summaries:
         raise SystemExit(f"no reduced runs under {a.run_root}")
     gci = {}
+    mid = next(r for r in by_mesh[summaries[-1]["mesh"]] if r["height"] == 0.5)
+    expt = {"nu_mean": NU_REF, "v_down_mid": mid["v_down_exp"], "v_up_mid": mid["v_up_exp"]}
     if len(summaries) == 3:
         for key, label in [("nu_mean", "Mean Nusselt number"), ("v_down_mid", "Peak down velocity, y/H 0.5"),
                            ("v_up_mid", "Peak up velocity, y/H 0.5")]:
             f3, f2, f1 = (s[key] for s in summaries)
-            gci[label] = grid_uncertainty(f1, f2, f3)
+            g = grid_uncertainty(f1, f2, f3, tuple(s["cells"] for s in reversed(summaries)))
+            g.update(value=f1, expt=expt[key], error_to_u=error_to_uncertainty(f1, expt[key], g["u_pct"]))
+            gci[label] = g
     write_csv(a.out / "comparison.csv", comparison)
     write_csv(a.out / "mesh_summary.csv", summaries)
     write_csv(a.out / "profiles_cfd.csv", profiles, ["mesh", "y_over_H", "x_m", "T_K", "Uy_mps"])

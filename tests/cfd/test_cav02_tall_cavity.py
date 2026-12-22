@@ -106,14 +106,150 @@ def test_nusselt_and_y_plus_from_stored_logs():
     # heat in at the hot wall leaves at the cold wall within 1.1 %
     assert abs(q["hot"] + q["cold"]) / abs(q["hot"]) < 0.011
     # drift over the stored window (2999 to 3000)
-    assert abs(pp.heat_flow_drift_pct(FIX / "wallHeatFlux.dat", window=1)) < 0.01
+    assert abs(pp.heat_flow_drift(FIX / "wallHeatFlux.dat", window=1)["pct"]) < 0.01
 
 
 def test_grid_uncertainty():
     # monotone: errors 0.2 then 0.1 with r = 2 gives p = 1, GCI = 1.25 * 0.1 / 1 / f1
-    g = pp.grid_uncertainty(1.0, 1.1, 1.3, r=2.0)
+    g = pp.grid_uncertainty(1.0, 1.1, 1.3, cells=(8000, 1000, 125))
     assert g["kind"].startswith("GCI, p = 1.00")
     assert g["u_pct"] == pytest.approx(12.5)
-    # differences that do not shrink: three times the spread
-    g = pp.grid_uncertainty(1.0, 1.1, 0.95, r=2.0)
+    # differences that do not shrink (oscillating): three times the spread
+    g = pp.grid_uncertainty(1.0, 1.1, 0.95, cells=(8000, 1000, 125))
     assert g["u_pct"] == pytest.approx(45.0)
+
+
+# ---------------------------------------------------------------- review round 1 (Codex), 22 Dec 2026
+CELLS = (651000, 216090, 78750)  # fine, medium, coarse
+
+
+def test_refinement_ratios_from_cell_counts():
+    # effective spacing ~ cells^(-1/3): a = (651000/216090)^(1/3), b = (216090/78750)^(1/3)
+    a, b = ((CELLS[0] / CELLS[1]) ** (1 / 3), (CELLS[1] / CELLS[2]) ** (1 / 3))
+    assert a == pytest.approx(1.444271, abs=1e-6) and b == pytest.approx(1.400000, abs=1e-6)
+
+
+@pytest.mark.parametrize("key, p, u_pct, expt, times_u", [
+    ("nu_mean", 2.90, 0.215, 5.85, 121.8),
+    ("v_down_mid", 1.98, 1.357, -0.135, 16.1),
+    ("v_up_mid", 2.59, 0.824, 0.140, 23.9),
+])
+def test_gci_uses_the_two_actual_refinement_ratios(key, p, u_pct, expt, times_u):
+    # (c-m)/(m-f) = (b^p-1)/(1-a^-p); GCI% = 125 |m-f| / (|f| (a^p-1)); values from mesh_summary.csv
+    rows = {r["mesh"]: float(r[key]) for r in csv.DictReader((DOC / "results/mesh_summary.csv").open())}
+    f, m, c = rows["fine"], rows["medium"], rows["coarse"]
+    g = pp.grid_uncertainty(f, m, c, cells=CELLS)
+    assert g["p"] == pytest.approx(p, abs=0.005)
+    assert g["u_pct"] == pytest.approx(u_pct, abs=0.0005)
+    a = (CELLS[0] / CELLS[1]) ** (1 / 3)
+    assert g["u_pct"] == pytest.approx(125 * abs(m - f) / (abs(f) * (a ** g["p"] - 1)), rel=1e-9)
+    # comparison error and grid uncertainty in the same unit: |f - expt| / (|f| GCI)
+    assert pp.error_to_uncertainty(f, expt, g["u_pct"]) == pytest.approx(times_u, abs=0.05)
+
+
+def test_gci_equal_ratios_by_hand():
+    # cells 8000, 1000, 125 -> r = 2 per step; errors 0.1 then 0.2 -> p = 1, GCI = 1.25 * 0.1 / 1 / 1.0
+    g = pp.grid_uncertainty(1.0, 1.1, 1.3, cells=(8000, 1000, 125))
+    assert g["p"] == pytest.approx(1.0) and g["u_pct"] == pytest.approx(12.5)
+
+
+def test_heat_flow_drift_needs_a_real_pair(tmp_path):
+    # only time 1000 in the heat log: no pair, so no drift (was 0 %, comparing 1000 with itself)
+    log = tmp_path / "wallHeatFlux.dat"
+    log.write_text("# Time patch min max integral\n1000 hot 0 1 35.9\n1000 cold -1 0 -35.5\n")
+    d = pp.heat_flow_drift(log)
+    assert d["pct"] is None and d["window"] == ""
+    # the stored fixture holds 2999 and 3000: one iteration is not 500
+    d = pp.heat_flow_drift(FIX / "wallHeatFlux.dat")
+    assert d["pct"] is None
+    d = pp.heat_flow_drift(FIX / "wallHeatFlux.dat", window=1)
+    assert d["window"] == "2999-3000"
+    assert d["pct"] == pytest.approx(100 * (35.9424 - 35.94112) / 35.94112, rel=1e-6)
+
+
+def _fake_case(root: Path, sample_times: list[str]) -> tuple[Path, Path]:
+    """A run folder with the stored mid-height profile at every height and time, plus reference files."""
+    case, expt = root / "coarse", root / "expt"
+    expt.mkdir(parents=True)
+    profile = (FIX / "coarse_3000_y0.5_T_U.xy").read_text()
+    for t in sample_times:
+        (case / "postProcessing/sample" / t).mkdir(parents=True)
+        for i in pp.HEIGHTS:
+            (case / "postProcessing/sample" / t / f"y0.{i}_T_U.xy").write_text(profile)
+    for i in pp.HEIGHTS:
+        (expt / f"mt_z0_{i}0_lo.dat").write_text("2.0 18.0\n38.0 25.0\n74.0 32.0\n")
+        (expt / f"mv_z0_{i}0_lo.dat").write_text("5.0 -0.150\n38.0 0.000\n71.0 0.150\n")
+    for name in ("wallHeatFlux", "yPlus"):
+        (case / "postProcessing" / name / "0").mkdir(parents=True)
+    (case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat").write_text(
+        "1000 hot 0 1 35.9\n1000 cold -1 0 -35.5\n")
+    (case / "postProcessing/yPlus/0/yPlus.dat").write_text(
+        "1000 hot 0.1 2.8 2.3\n1000 cold 0.1 5.1 2.4\n")
+    (case / "log.checkMesh").write_text("    cells:            78750\n")
+    return case, expt
+
+
+def test_profile_drift_unavailable_without_an_earlier_write(tmp_path):
+    # sample times 0 and 1000: time 0 is the initial field, so there is no drift pair
+    case, expt = _fake_case(tmp_path, ["0", "1000"])
+    s, _, _ = pp.reduce_mesh(case, expt)
+    assert s["drift_T_K"] is None and s["drift_V_mps"] is None and s["drift_window"] == ""
+    assert s["drift_q_pct"] is None and s["drift_q_window"] == ""
+
+
+def test_profile_drift_with_two_writes(tmp_path):
+    case, expt = _fake_case(tmp_path, ["1000", "2000"])
+    s, _, _ = pp.reduce_mesh(case, expt)
+    assert s["drift_window"] == "1000-2000" and s["drift_T_K"] == 0.0
+
+
+# ---------------------------------------------------------------- run_all.sh: existing data
+_STUBS = ("blockMesh", "checkMesh", "decomposePar", "mapFields", "reconstructPar", "postProcess",
+          "buoyantSimpleFoam")
+
+
+def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coarse"):
+    import subprocess
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    for name in _STUBS:
+        (stub / name).write_text("#!/usr/bin/env bash\necho 'cells: 78750'\n")
+    (stub / "mpirun").write_text("#!/usr/bin/env bash\necho 'Time = 3000'\n" + ("exit 0\n" if solver_ok else "exit 1\n"))
+    for p in stub.iterdir():
+        p.chmod(0o755)
+    bashrc = tmp_path / "bashrc"
+    bashrc.write_text(f'export PATH="{stub}:$PATH"\n')
+    out = tmp_path / "results"
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "FOAM_BASHRC": str(bashrc),
+           "CAV02_RUN_ROOT": str(run_root), "CAV02_PYTHON": "true", "CAV02_RESULTS": str(out)}
+    return subprocess.run(["bash", str(DOC / "run_all.sh"), mesh], env=env, capture_output=True, text=True)
+
+
+def test_run_all_refuses_to_replace_an_unmarked_folder(tmp_path):
+    run_root = tmp_path / "runs"
+    (run_root / "coarse").mkdir(parents=True)
+    (run_root / "coarse/keep.txt").write_text("not a cav-02 run")
+    r = _run_all(tmp_path, run_root, solver_ok=True)
+    assert r.returncode != 0
+    assert (run_root / "coarse/keep.txt").read_text() == "not a cav-02 run"
+
+
+def test_run_all_keeps_the_previous_result_when_the_solver_fails(tmp_path):
+    run_root = tmp_path / "runs"
+    first = _run_all(tmp_path, run_root, solver_ok=True)
+    assert first.returncode == 0, first.stderr
+    (run_root / "coarse/previous.txt").write_text("old result")
+    r = _run_all(tmp_path, run_root, solver_ok=False)
+    assert r.returncode != 0
+    assert (run_root / "coarse/previous.txt").read_text() == "old result"
+
+
+def test_run_all_replaces_a_marked_run(tmp_path):
+    run_root = tmp_path / "runs"
+    assert _run_all(tmp_path, run_root, solver_ok=True).returncode == 0
+    (run_root / "coarse/previous.txt").write_text("old result")
+    r = _run_all(tmp_path, run_root, solver_ok=True)
+    assert r.returncode == 0, r.stderr
+    assert not (run_root / "coarse/previous.txt").exists()
+    assert (run_root / "coarse/system/blockMeshDict").is_file()
+    assert sorted(p.name for p in run_root.iterdir()) == ["coarse"]
