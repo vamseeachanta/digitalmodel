@@ -133,26 +133,57 @@ _FATIGUE_CONTROL_KEYS = {
 }
 
 
+def _load_number(value: Any) -> float | None:
+    """A finite float, or None for a missing, Boolean, non-numeric or non-finite value."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+def _load_bins(point: dict[str, Any]) -> tuple[list[dict[str, Any]], str | None]:
+    """The queried load bins and None, or no bins and the reason to escalate."""
+    raw = point.get("tension_range_bins")
+    if raw is None:
+        if point.get("tension_range_kN") is None and point.get("n_cycles") is None:
+            return [], "no load data: give tension_range_bins or tension_range_kN and n_cycles"
+        raw = [{"tension_range_kN": point.get("tension_range_kN"),
+                "n_cycles": point.get("n_cycles")}]
+    if not isinstance(raw, (list, tuple)):
+        return [], f"tension_range_bins must be a list of bins (got {type(raw).__name__})"
+    if not raw:
+        return [], "tension_range_bins is empty: no load data to sum"
+    bins = []
+    for index, b in enumerate(raw):
+        if not isinstance(b, dict):
+            return [], f"tension range bin {index} must be a mapping (got {b!r})"
+        rng = _load_number(b.get("tension_range_kN"))
+        if rng is None:
+            return [], (f"tension range bin {index} needs a finite numeric tension_range_kN "
+                        f"(got {b.get('tension_range_kN')!r})")
+        n_cycles = _load_number(b.get("n_cycles"))
+        if n_cycles is None or not n_cycles > 0.0:
+            return [], (f"every tension range bin needs n_cycles > 0 "
+                        f"(bin {index} got {b.get('n_cycles')!r})")
+        bins.append({**b, "tension_range_kN": rng, "n_cycles": n_cycles})
+    return bins, None
+
+
 def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Per-cell damage atlas, Miner-summed over the queried bins, with fatigue
     life derived analytically. Shared by mooring_fatigue (area/sn_curve slice)
     and synthetic_rope_mooring_fatigue (MBL slice) — the slice axes are simply
     whatever point fields are not bin-level / load-case control keys."""
     shared = {k: v for k, v in point.items() if k not in _FATIGUE_CONTROL_KEYS}
-    bins = point.get("tension_range_bins")
-    if bins is None:
-        bins = [{"tension_range_kN": point["tension_range_kN"],
-                 "n_cycles": point["n_cycles"]}]
-
-    # #2746 item 4: no bins (or a bin without positive cycles) is missing load
-    # data, not zero damage; it must never read as an infinite life and a pass.
-    if not bins:
-        return _escalation(atlas, "tension_range_bins is empty: no load data to sum")
-    for b in bins:
-        n_cycles = b.get("n_cycles") if isinstance(b, dict) else None
-        if n_cycles is None or not float(n_cycles) > 0.0:
-            return _escalation(
-                atlas, f"every tension range bin needs n_cycles > 0 (got {n_cycles!r})")
+    # #2746 item 4: missing, empty or malformed load data is not zero damage;
+    # it must never read as an infinite life and a pass. Both forms (a bin
+    # list or one scalar bin) escalate with no screening_status.
+    bins, problem = _load_bins(point)
+    if problem is not None:
+        return _escalation(atlas, problem)
 
     total_damage = 0.0
     for b in bins:
@@ -176,7 +207,7 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         band = [design_life / (total_damage * (1 + e)),
                 design_life / (total_damage * (1 - e))]
 
-    result = {
+    return {
         "response": "fatigue_life_years",
         "value": life,
         "total_damage": total_damage,
@@ -188,18 +219,24 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         "disclaimer": SCREENING_DISCLAIMER,
         "provenance": _provenance(atlas),
     }
-    if atlas.basename == "synthetic_rope_mooring_fatigue":
-        # #2744 item 5: the full workflow verdict needs fatigue, creep rupture
-        # and minimum tension; this atlas covers T-N fatigue only.
-        result["screening_status_scope"] = "fatigue only (T-N damage against dff)"
+
+
+def _handle_synthetic_rope_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
+    """T-N fatigue only: the full workflow also checks creep and minimum tension (#2744 item 5).
+
+    The atlas holds bin damage, so creep rupture and compression are not evaluated here. The
+    result says so, and its ``screening_status`` is scoped to fatigue. Same wrapper and key
+    (``screening_scope``) as #5740.
+    """
+    result = _handle_fatigue_bins(atlas, point)
+    if result.get("in_range"):
+        result["screening_scope"] = "fatigue only"
         result["mechanisms_evaluated"] = ["fatigue"]
         result["mechanisms_not_evaluated"] = {
-            "creep": "NOT_EVALUATED",
-            "compression": "NOT_EVALUATED",
-        }
+            "creep": "NOT_EVALUATED", "compression": "NOT_EVALUATED"}
         result["disclaimer"] = (
-            SCREENING_DISCLAIMER + " Fatigue only: creep rupture and minimum tension "
-            "are not evaluated; run the synthetic-rope workflow for a line verdict.")
+            SCREENING_DISCLAIMER + " Creep rupture and minimum tension are not evaluated; "
+            "the full synthetic_rope_mooring_fatigue run checks all three.")
     return result
 
 
@@ -249,11 +286,20 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     # #2746 item 5: the atlas predicts an ultimate capacity, so the factor of
     # safety is a required caller input; a silent 1.0 halves a factored
     # utilisation for a required factor of 2.0.
-    if point.get("factor_of_safety") is None:
+    raw_fos = point.get("factor_of_safety")
+    if raw_fos is None:
         raise ValueError(
             f"{atlas.atlas_id}: factor_of_safety is required (the atlas predicts an "
             "ultimate capacity; no default factor is applied)")
-    fos = float(point["factor_of_safety"])
+    # Reject a Boolean before conversion: YAML ``true`` would become 1.0 and
+    # pass a pile that fails at 2.0 (same guard as get_riser_dff).
+    if isinstance(raw_fos, bool):
+        raise ValueError(f"{atlas.atlas_id}: factor_of_safety must be a positive finite number")
+    try:
+        fos = float(raw_fos)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"{atlas.atlas_id}: factor_of_safety must be a positive finite number") from None
     if not math.isfinite(fos) or fos <= 0.0:
         raise ValueError(f"{atlas.atlas_id}: factor_of_safety must be a positive finite number")
     e = atlas.local_error(point)
@@ -326,7 +372,7 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
 
 _HANDLERS: dict[str, Callable[[Atlas, dict[str, Any]], dict[str, Any]]] = {
     "mooring_fatigue": _handle_fatigue_bins,
-    "synthetic_rope_mooring_fatigue": _handle_fatigue_bins,
+    "synthetic_rope_mooring_fatigue": _handle_synthetic_rope_bins,
     "code_check": _handle_utilisation,
     "free_span": _handle_utilisation,
     # DNV-RP-F105 free-span screening utilisation (as-surveyed / allowable span):

@@ -101,13 +101,17 @@ def _workflow_summary(
     summary_path: Path,
 ) -> dict[str, Any]:
     # Every model value used is echoed, so a reader can see which inputs set
-    # the creep and compression verdicts (#2744 item 2).
+    # the creep and compression verdicts (#2744 item 2). ``tn_curve`` and
+    # ``creep`` are the global models; a line with its own models says so in
+    # its ``tn_curve_source`` and ``creep_source`` ("line" or "global").
     return {
         "design_life_years": design_life_years,
         "dff": dff,
         "tn_curve": config_tn,
         "creep_safety_factor": creep_safety_factor,
         "creep": config_creep,
+        "models_scope": "tn_curve and creep are the global models; see each line's "
+        "tn_curve_source and creep_source",
         "min_ratio_allow": min_tension["min_ratio_allow"],
         "governing_line": governing["line_id"],
         "governing_mechanism": governing["governing_mechanism"],
@@ -130,11 +134,14 @@ def _evaluate_line(
     dff: float,
     creep_safety_factor: float,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    line_id, material, mbl, lm, min_tension_kn, temperature = _line_inputs(line)
+    line_id, material, mbl, mean_tension, min_tension_kn, temperature = _line_inputs(line)
+    lm = mean_tension / mbl
     tn = _tn_curve(line.get("tn_curve") or config_tn, f"{line_id} tn_curve")
     creep = _creep(line.get("creep") or config_creep, f"{line_id} creep")
     bins = _tension_bins(line, line_id)
-    _check_tension_consistency(line, line_id, mbl, lm * mbl, min_tension_kn, bins)
+    # The stated mean, not (mean / MBL) * MBL: the round trip turns 2,290 kN at
+    # MBL 18,000 kN into 2,289.9999999999995 and refuses an exact boundary.
+    _check_tension_consistency(line, line_id, mbl, mean_tension, min_tension_kn, bins)
     rows, total_damage = _fatigue_rows(
         line_id,
         material,
@@ -157,6 +164,10 @@ def _evaluate_line(
         dff,
         creep_safety_factor,
     )
+    # Which models this line used: its own, or the global ones echoed in the
+    # workflow summary (#5745 review item 4).
+    summary["tn_curve_source"] = "line" if line.get("tn_curve") else "global"
+    summary["creep_source"] = "line" if line.get("creep") else "global"
     return rows, summary
 
 
@@ -180,7 +191,7 @@ def _line_inputs(
     temperature = line.get("temperature_C")
     if temperature is not None:
         temperature = _finite_float(line, "temperature_C", f"{line_id} temperature_C")
-    return line_id, material, mbl, mean_tension / mbl, min_tension_kn, temperature
+    return line_id, material, mbl, mean_tension, min_tension_kn, temperature
 
 
 def _check_tension_consistency(
@@ -193,9 +204,12 @@ def _check_tension_consistency(
 ) -> None:
     """Refuse tension sets that cannot describe one line (#2744 item 3).
 
-    Required: 0 <= min_tension <= mean_tension < MBL, every tension range
-    <= MBL, and every half-range <= mean - min, so the trough of each cycle
-    does not fall below the stated minimum tension.
+    Required: 0 <= min_tension <= mean_tension < MBL, and for every bin, taken
+    as symmetric about the mean: range <= MBL, half-range <= mean - min (the
+    trough does not fall below the stated minimum tension) and mean + half-range
+    <= MBL (the peak does not exceed MBL). The bin limits are inclusive and
+    judged with ``within_limit`` (1e-9 relative), so an exact boundary given in
+    the input is accepted.
     """
     prefix = f"synthetic_rope_mooring_fatigue {line_id}"
     if not mean_tension < mbl:
@@ -207,15 +221,20 @@ def _check_tension_consistency(
             f"mean_tension_kN {mean_tension:g}")
     for index, item in enumerate(bins):
         rng = item["tension_range_kN"]
-        if rng > mbl:
+        if not within_limit(rng, mbl):
             raise ValueError(
                 f"{prefix} tension_range_bins[{index}] tension_range_kN {rng:g} "
                 f"exceeds MBL_kN {mbl:g}")
-        if rng / 2.0 > mean_tension - min_tension_kn:
+        if not within_limit(rng / 2.0, mean_tension - min_tension_kn):
             raise ValueError(
                 f"{prefix} tension_range_bins[{index}] half-range {rng / 2.0:g} kN "
                 f"exceeds mean_tension_kN - min_tension_kN = "
-                f"{mean_tension - min_tension_kn:g} kN")
+                f"{mean_tension - min_tension_kn:g} kN; the trough would lie below "
+                "the stated minimum tension")
+        if not within_limit(mean_tension + rng / 2.0, mbl):
+            raise ValueError(
+                f"{prefix} tension_range_bins[{index}] peak mean_tension_kN + "
+                f"range/2 = {mean_tension + rng / 2.0:g} kN exceeds MBL_kN {mbl:g}")
 
 
 def _fatigue_rows(

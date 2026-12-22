@@ -70,6 +70,9 @@ def test_summary_echoes_every_model_value(cfg):
     assert summary["creep"] == SETTINGS["creep"]
     assert summary["min_ratio_allow"] == 0.10
     assert summary["tn_curve"] == SETTINGS["tn_curve"]
+    assert "global models" in summary["models_scope"]
+    line = summary["lines"][0]
+    assert (line["tn_curve_source"], line["creep_source"]) == ("global", "global")
 
 
 def test_non_default_inputs_give_hand_values(cfg):
@@ -162,6 +165,56 @@ def test_half_range_equal_to_mean_minus_min_is_accepted(cfg):
     assert router(cfg)[MODULE]["lines"][0]["total_damage"] > 0.0
 
 
+def _one_bin(cfg, mbl, mean, minimum, rng):
+    cfg[MODULE]["lines"][0].update(
+        MBL_kN=mbl, mean_tension_kN=mean, min_tension_kN=minimum,
+        tension_range_bins=[{"tension_range_kN": rng, "n_cycles": 1.0e4}])
+
+
+def test_review_boundary_uses_the_stated_mean(cfg):
+    """Review case: MBL 18,000, mean 2,290, minimum 1,500, range 1,580 kN.
+
+    Half the range is 790 = 2,290 - 1,500, so the trough sits exactly on the
+    minimum and is accepted. (2,290 / 18,000) x 18,000 is 2,289.9999999999995;
+    the guard fed that value reported "790 exceeds 790".
+    """
+    assert (2290.0 / 18000.0) * 18000.0 != 2290.0
+    _one_bin(cfg, 18000.0, 2290.0, 1500.0, 1580.0)
+    line = router(cfg)[MODULE]["lines"][0]
+    # D = 1e4 x (1580/18000)^12 / (0.30 exp(-0.5 x 2290/18000))
+    import math
+    a_eff = 0.30 * math.exp(-0.5 * 2290.0 / 18000.0)
+    assert line["total_damage"] == pytest.approx(
+        1.0e4 * (1580.0 / 18000.0) ** 12 / a_eff, rel=1e-12)
+
+
+def test_review_boundary_just_beyond_is_refused(cfg):
+    _one_bin(cfg, 18000.0, 2290.0, 1500.0, 1580.0 * (1 + 1e-6))
+    with pytest.raises(ValueError, match="trough would lie below"):
+        router(cfg)
+
+
+def test_boundary_comparison_is_rounding_aware(cfg):
+    """MBL 1, mean 0.3, minimum 0.1, range 0.4 kN: 0.3 - 0.1 is 0.19999999999999998
+    in floating point, below the half-range 0.2. Equality within 1e-9 is accepted."""
+    assert 0.3 - 0.1 < 0.4 / 2.0
+    _one_bin(cfg, 1.0, 0.3, 0.1, 0.4)
+    assert router(cfg)[MODULE]["lines"][0]["total_damage"] > 0.0
+
+
+def test_peak_above_mbl_is_refused(cfg):
+    """MBL 10,000, mean 9,000, minimum 7,000, range 4,000: trough 7,000 is on the
+    minimum, but the peak 11,000 kN exceeds MBL (same rule as #5740)."""
+    _one_bin(cfg, 10000.0, 9000.0, 7000.0, 4000.0)
+    with pytest.raises(ValueError, match=r"peak .* exceeds MBL_kN"):
+        router(cfg)
+
+
+def test_peak_exactly_at_mbl_is_accepted(cfg):
+    _one_bin(cfg, 10000.0, 8000.0, 6000.0, 4000.0)
+    assert router(cfg)[MODULE]["lines"][0]["total_damage"] > 0.0
+
+
 # -- item 4: SYNTHETIC needs its own models ---------------------------------
 
 
@@ -176,12 +229,38 @@ def test_generic_synthetic_label_needs_line_models(cfg, drop):
         router(cfg)
 
 
+# Line models distinct from the global SETTINGS, so a line that fell back to the
+# global models would give other numbers.
+LINE_TN = {"intercept": 0.25, "slope": 10.0, "mean_load_knockdown": 0.2}
+LINE_CREEP = {"reference_life_years": 80.0, "load_ratio_ref": 0.35,
+              "decades_per_load_ratio": 4.0}
+
+
 def test_generic_synthetic_label_with_line_models_runs(cfg):
+    """The line's own models set its damage and creep life (hand values).
+
+    lm = 0.30; aD_eff = 0.25 exp(-0.2 x 0.30) = 0.235441
+    D = (1e5 x 0.1^10 + 1e4 x 0.2^10) / aD_eff = 4.391756e-3
+    fatigue margin = 20 / D / (20 x 40) = 5.692484
+    creep life = 80 x 10^((0.35 - 0.30) x 4) = 126.791455 yr; margin = 126.791455 / 40
+    With the global models it would be D = 1.59016e-4 and creep life 158.114 yr.
+    """
     line = cfg[MODULE]["lines"][0]
     line["material"] = "SYNTHETIC"
-    line["tn_curve"] = deepcopy(SETTINGS["tn_curve"])
-    line["creep"] = deepcopy(SETTINGS["creep"])
-    assert router(cfg)[MODULE]["lines"][0]["material"] == "SYNTHETIC"
+    line["tn_curve"] = deepcopy(LINE_TN)
+    line["creep"] = deepcopy(LINE_CREEP)
+    summary = router(cfg)[MODULE]
+    result = summary["lines"][0]
+    assert result["material"] == "SYNTHETIC"
+    assert result["total_damage"] == pytest.approx(4.391756e-3, rel=1e-6)
+    assert result["fatigue_margin"] == pytest.approx(5.692484, rel=1e-6)
+    assert result["creep_life_years"] == pytest.approx(126.791455, rel=1e-8)
+    assert result["creep_margin"] == pytest.approx(126.791455 / 40.0, rel=1e-8)
+    assert (result["tn_curve_source"], result["creep_source"]) == ("line", "line")
+    # the summary's top-level models stay the global ones, and say so
+    assert summary["tn_curve"] == SETTINGS["tn_curve"]
+    assert summary["creep"] == SETTINGS["creep"]
+    assert "global models" in summary["models_scope"]
 
 
 def test_polyester_still_uses_global_models(cfg):
@@ -193,10 +272,10 @@ def test_polyester_still_uses_global_models(cfg):
 
 def test_synthetic_rope_atlas_query_states_fatigue_only_scope(tmp_path):
     from digitalmodel.parametric.build import build_atlas_from_registry
-    from digitalmodel.parametric.query import _handle_fatigue_bins
+    from digitalmodel.parametric.query import _HANDLERS
 
     atlas = build_atlas_from_registry("synthetic-rope-mooring-fatigue", atlas_root=tmp_path)
-    result = _handle_fatigue_bins(atlas, {
+    result = _HANDLERS["synthetic_rope_mooring_fatigue"](atlas, {
         "MBL_kN": 18000.0, "dff": 60.0, "design_life_years": 25.0,
         "tension_range_bins": [{"tension_range_kN": 1080.0, "n_cycles": 450000},
                                {"tension_range_kN": 1620.0, "n_cycles": 180000},
@@ -208,5 +287,13 @@ def test_synthetic_rope_atlas_query_states_fatigue_only_scope(tmp_path):
     assert result["mechanisms_evaluated"] == ["fatigue"]
     assert result["mechanisms_not_evaluated"] == {"creep": "NOT_EVALUATED",
                                                   "compression": "NOT_EVALUATED"}
-    assert "fatigue only" in result["screening_status_scope"]
-    assert "creep rupture and minimum tension are not evaluated" in result["disclaimer"]
+    assert result["screening_scope"] == "fatigue only"
+    assert "Creep rupture and minimum tension are not evaluated" in result["disclaimer"]
+
+
+def test_mooring_fatigue_query_has_no_rope_scope(tmp_path):
+    """The scope wrapper is registered for the rope atlas only."""
+    from digitalmodel.parametric.query import _HANDLERS, _handle_fatigue_bins
+
+    assert _HANDLERS["mooring_fatigue"] is _handle_fatigue_bins
+    assert _HANDLERS["synthetic_rope_mooring_fatigue"] is not _handle_fatigue_bins
