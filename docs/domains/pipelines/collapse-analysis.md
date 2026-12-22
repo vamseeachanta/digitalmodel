@@ -11,6 +11,7 @@ basis. Combined loading also accepts explicit elastic properties. A passing
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | 0 | 2026-10-21 | Document explicit collapse inputs, assessment limits and an independent arithmetic example to distinguish numerical results from design qualification. |
+| 1 | 2026-12-22 | #5792: `pp` uses f_y = (SMYS - f_y,temp) alpha_U and alpha_fab (DNV-OS-F101, October 2013, Eqs. 5.4 and 5.12); the external check drops gamma_inc and uses the other-limit-states gamma_SC row (Eq. 5.10). The worked example sets SMYS = 350/0.96 so f_y stays 350 MPa. |
 
 ## Method and sources
 
@@ -26,7 +27,7 @@ The component definitions retained from `dnv_collapse_pressure` are:
 
 ```text
 pel = 2 E (t/D)³ / (1 - nu²)
-pp  = 2 SMYS t/D
+pp  = 2 f_y alpha_fab t/D,   f_y = (SMYS - f_y,temp) alpha_U,  alpha_U = 0.96
 ```
 
 The existing implementation cites TU Delft, *Local Buckling and Collapse of Thick
@@ -79,7 +80,7 @@ case. The tensile strength is unused by the collapse model.
 | --- | --- | --- |
 | Outside diameter | 1.0 m | Synthetic geometry |
 | Thickness | 0.05 m | Synthetic geometry |
-| Yield strength | 350.0 MPa | Synthetic material |
+| Yield strength (SMYS) | 350/0.96 = 364.583 MPa | Synthetic material; f_y = 350.0 MPa |
 | Tensile strength | 400.0 MPa | Synthetic material; unused here |
 | Elastic modulus | 144000.0 MPa | Chosen for exact component arithmetic |
 | Poisson ratio | 0.0 | Chosen for exact component arithmetic |
