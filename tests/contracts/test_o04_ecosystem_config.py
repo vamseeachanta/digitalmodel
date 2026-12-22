@@ -37,12 +37,9 @@ def test_required_quality_gate_context_fails_closed():
     (job,) = quality_gate_jobs().values()
     assert job["name"] == "Run Quality Gates"
     assert "needs" not in job
-    # Drafts are skipped until ready. A title or description edit starts no run of
+    # Drafts run as ready pull requests do. A title or description edit starts no run of
     # this workflow at all (tests/workflows/test_ci_triggers.py).
-    assert job["if"] == (
-        "${{ github.event_name != 'pull_request' || "
-        "!github.event.pull_request.draft }}"
-    )
+    assert "if" not in job
     assert "continue-on-error" not in job
     # Only the pull request comment and the image mount (below) may fail without
     # failing the check. Every checking step runs unconditionally.

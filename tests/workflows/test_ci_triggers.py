@@ -191,7 +191,7 @@ def test_the_only_edit_triggered_workflow_reports_no_required_check() -> None:
 
 @pytest.mark.parametrize(("case", "draft", "runs"), [
     ("base change", False, True),
-    ("base change", True, False),
+    ("base change", True, True),
     ("title edit", False, False),
     ("description edit", False, False),
 ])
@@ -206,11 +206,8 @@ def test_base_change_runs_the_gates_and_an_edit_runs_nothing(case: str, draft: b
 
 
 @pytest.mark.parametrize(("filename", "job_id"), gate_jobs())
-def test_draft_condition_holds_for_every_gate_job(filename: str, job_id: str) -> None:
-    drafted = {job: job_state(filename, job, "code update", draft=True)[1]
-               for job in load_workflow(filename)["jobs"]}
-    gated = DRAFT_GATED[filename]
-    assert all(drafted[job] is False for job in gated)
+def test_every_gate_job_runs_for_a_draft(filename: str, job_id: str) -> None:
+    assert job_state(filename, job_id, "code update", draft=True) == job_state(filename, job_id, "code update")
     assert job_state(filename, job_id, "push")[1] is True
     assert job_state(filename, job_id, "code update")[1] is True
     assert job_state(filename, job_id, "reopen") == job_state(filename, job_id, "code update")
@@ -248,22 +245,17 @@ def test_no_job_or_step_reads_the_edit_fields_outside_the_base_change_workflow()
         assert not pattern.search(path.read_text(encoding="utf-8")), path.name
 
 
-NOT_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.draft"
-# Jobs that start each pull-request workflow. Jobs that need them are skipped
-# with them, and the aggregates carry the same condition under always().
-DRAFT_GATED = {
-    "pr-docs-atlas.yml": {"paths": "${{ !github.event.pull_request.draft }}"},
-    "pr-fast.yml": {
-        "pr-tests": "${{ !github.event.pull_request.draft }}",
-        "domain-test-aggregate": "${{ always() && !github.event.pull_request.draft }}",
-        # Builds the CI image when none matches the pull request's uv.lock (ci-image.yml).
-        "ci-image": "${{ !github.event.pull_request.draft }}",
-    },
-    "quality-gates.yml": {
-        "quality-gates": f"${{{{ {NOT_DRAFT} }}}}",
-    },
-    "store-data-tests.yml": {"content-store": f"${{{{ {NOT_DRAFT} }}}}"},
+# Jobs that start each pull-request workflow. Until 22 Dec 2026 each skipped drafts; they now
+# run for a draft as for a ready pull request (docs/ci/rerun-rules.md, R4).
+PR_ENTRY_JOBS = {
+    "pr-base-change.yml": ("quality-gates", "tests"),
+    "pr-docs-atlas.yml": ("paths",),
+    "pr-fast.yml": ("pr-tests", "domain-test-aggregate", "ci-image"),
+    "quality-gates.yml": ("quality-gates",),
+    "store-data-tests.yml": ("content-store",),
 }
+# Called from a pull-request workflow, so a pull-request event reaches their jobs too.
+PR_CALLED = ("docs.yml", "parametric-atlas-drift.yml")
 
 
 # "Read the nightly test budget" runs in the background from the first step;
@@ -286,27 +278,37 @@ def pull_request_workflows() -> list[str]:
     return names
 
 
-@pytest.mark.parametrize("filename", sorted(DRAFT_GATED))
-def test_draft_pull_requests_wait_for_ready(filename: str) -> None:
-    """Self-hosted jobs skip drafts and start when the draft is marked ready."""
+@pytest.mark.parametrize("filename", sorted(PR_ENTRY_JOBS))
+def test_draft_pull_requests_run_the_same_checks(filename: str) -> None:
+    """A draft gets the same runs as a ready pull request; marking it ready still starts a run."""
     workflow = load_workflow(filename)
     triggers = workflow["on"] if "on" in workflow else workflow[True]
-    types = triggers["pull_request"]["types"]
-    assert {"opened", "synchronize", "reopened", "ready_for_review"} <= set(types)
-    for job_id, condition in DRAFT_GATED[filename].items():
-        assert workflow["jobs"][job_id]["if"] == condition
-    for job_id, job in workflow["jobs"].items():
-        if job_id in DRAFT_GATED[filename] or job.get("runs-on") == "ubuntu-latest":
-            continue
-        needs = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
-        assert set(needs) & set(DRAFT_GATED[filename])
-        assert "always()" not in str(job.get("if", ""))
+    case = "base change" if filename == BASE_CHANGE else "code update"
+    if filename != BASE_CHANGE:
+        assert {"opened", "synchronize", "reopened", "ready_for_review"} <= set(triggers["pull_request"]["types"])
+    for job_id in workflow["jobs"]:
+        assert job_state(filename, job_id, case, draft=True) == job_state(filename, job_id, case), job_id
+    for job_id in PR_ENTRY_JOBS[filename]:
+        assert job_state(filename, job_id, case, draft=True)[1] is True, job_id
+
+
+def test_no_pull_request_check_reads_the_draft_flag() -> None:
+    """Deploy and publish workflows listen for no pull request, so no job needs a draft condition."""
+    names = set(pull_request_workflows()) | set(PR_CALLED)
+    assert set(PR_ENTRY_JOBS) <= names
+    readers = [name for name in sorted(names)
+               if re.search(r"pull_request\s*\.\s*draft", (WORKFLOWS / name).read_text(encoding="utf-8"))]
+    assert readers == []
+    for name in ("pages.yml", "publish.yml"):
+        triggers = load_workflow(name)
+        triggers = triggers["on"] if "on" in triggers else triggers[True]
+        assert "pull_request" not in triggers and "pull_request_target" not in triggers, name
 
 
 def test_every_pull_request_workflow_cancels_superseded_runs() -> None:
     """A new push to a pull request cancels that pull request's older runs."""
     names = pull_request_workflows()
-    assert set(DRAFT_GATED) <= set(names)
+    assert set(PR_ENTRY_JOBS) <= set(names)
     for filename in names:
         concurrency = load_workflow(filename)["concurrency"]
         assert "github.event.pull_request.number" in concurrency["group"]
@@ -1438,7 +1440,7 @@ def test_docs_and_atlas_use_independent_pr_filters_and_run_nightly():
         "types": ["opened", "synchronize", "reopened", "ready_for_review"]
     }
     selector = caller["jobs"]["paths"]
-    assert selector["if"] == "${{ !github.event.pull_request.draft }}"
+    assert "if" not in selector
     assert selector["steps"][0]["with"]["fetch-depth"] == 2
     assert "pr_workflows.py" in selector["steps"][-1]["run"]
     groups = {caller["concurrency"]["group"]}

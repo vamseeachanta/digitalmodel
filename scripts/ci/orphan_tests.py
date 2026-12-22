@@ -18,14 +18,16 @@ import tomllib
 # Fingerprints of reviewed opaque setup, reporting, build and action steps.
 # Any change needs inspection for indirect test commands before repinning.
 OPAQUE_STEPS = {
-    "pr-docs-atlas": "cf05d64e6968494eec23",
+    # 22 Dec 2026: docs, parametric-atlas-drift, pr-base-change, pr-docs-atlas, pr-fast,
+    # quality-gates and store-data-tests lost only their draft conditions; no command changed.
+    "pr-docs-atlas": "5d59f79228cc101bd17b",
     # Compares the published capabilities page with the census file; runs no test.
     "capabilities-surface-monitor": "f460ea90974492a19c61",
     "capability-card-links": "b4c79fdcf50f26fadb50",
     # Nightly (#5444): runs tests/capabilities/test_hf_republish_5444.py, which the
     # capabilities domain command also selects, with the Hub comparison opted in.
     "capability-datasets-published": "27e2deb25076bb264c82",
-    "docs": "21422580722acd91e85c",
+    "docs": "0af977b47e8a9060459b",
     # Order nightly domains by duration and publish exact over-budget IDs after all shards
     # report, failures included (failed tests are not listed).
     "full-matrix-sweep": "d97789c9c6cd7e3bdfea",
@@ -34,7 +36,7 @@ OPAQUE_STEPS = {
     # Calls docs.yml for validation before the strict build and deployment.
     "pages": "2d0edd785ce9382860c3",
     # Both jobs use pinned setup-uv. The parametric pytest selector is unchanged.
-    "parametric-atlas-drift": "92fc90942212d8f4b4f6",
+    "parametric-atlas-drift": "54f615aba0fbf38b589f",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     # The browser step before tests/report_pack renders one page; it runs no test.
     # Both runners apply the nightly budget to ordinary groups. The aggregate checks
@@ -43,22 +45,22 @@ OPAQUE_STEPS = {
     # newest nightly budget of the last seven days.
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
-    "pr-fast": "4a9ff9f17b6e19fd7121",
+    "pr-fast": "fd045a7a9f4ce09a6aac",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.
-    "pr-base-change": "467c7b8df18de3809817",
+    "pr-base-change": "fe07aee797da3ca70d84",
     "publish": "b40937cfdd7c3fa2f5fd",
     # Locked project environments. Pushes defer two timing checks to the full sweep.
     "quality-gates-by-domain": "53da1e58c2dcfd9502f1",
     # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
     # c131: pull requests mount the CI image; the checks below it are unchanged.
-    "quality-gates": "63712bd7d82d895afacd",
+    "quality-gates": "96c53029e735309eb0d1",
     # Builds and caches the PR test environment on main; runs no test.
     # c131: also refreshes the CI image every six hours and prunes superseded images.
     "uv-cache-warm": "ebfce916f630a72c4df3",
     "repo-structure": "45b010c487b5fcf76039",
-    "store-data-tests": "5afe1d35d464e9cd5a55",
+    "store-data-tests": "3262b47acef18b6c2fe5",
     # c131: runs only when a Python file or this workflow changes.
     "text-encoding": "761ba83c82ebfa77f9d9",
     "workflow-automation-tests": "86b7f606943f78d31066",

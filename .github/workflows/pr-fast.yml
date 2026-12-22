@@ -52,8 +52,8 @@ jobs:
       fail-fast: false
       matrix:
         runner: [1, 2, 3, 4]
-    # Draft pull requests wait; the gate starts when the pull request is marked ready.
-    if: ${{ !github.event.pull_request.draft }}
+    # Draft pull requests run the same checks as ready ones: agents keep number-changing
+    # pull requests in draft until a second reader approves, and that review needs CI evidence.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -272,13 +272,12 @@ jobs:
   # script (a lockfile change); the runners above use the full path meanwhile.
   ci-image:
     name: CI image
-    if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/ci-image.yml
 
   domain-test-aggregate:
     name: Domain test aggregate
     needs: pr-tests
-    if: ${{ always() && !github.event.pull_request.draft }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
