@@ -160,6 +160,11 @@ def inventory():
                 callables.append(f"{node.name} [line {node.lineno}]")
                 for method in node.body:
                     if isinstance(method, ast.FunctionDef) and not method.name.startswith("_"):
+                        if any(isinstance(d, ast.Name) and d.id == "property"
+                               for d in method.decorator_list):
+                            # A property is read, not called: no parentheses.
+                            callables.append(f"{node.name}.{method.name} [line {method.lineno}]")
+                            continue
                         args = ", ".join(a.arg for a in method.args.args if a.arg != "self")
                         callables.append(f"{node.name}.{method.name}({args}) [line {method.lineno}]")
         entries = "<br>".join(html.escape(item) for item in callables)
@@ -217,7 +222,7 @@ def render(data):
 <header><h1>Subsea pipeline module analysis</h1><p>Pressure and local-buckling screening, free-span natural frequency and free thermal growth</p></header>
 <nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
 <h2 id="s1">1. Summary</h2>
-<p>The public functions in scope reproduce independent hand values for every number in this report [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is {pr["containment_utilisation"]:.3f} and the simplified local-buckling interaction is {pr["local_buckling_utilisation"]:.3f}; both are screening numbers against 1.0, not DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of {sp["fn_inline_Hz"]:.3f} Hz and a cross-flow natural frequency of {sp["fn_crossflow_Hz"]:.3f} Hz. The review found no defect that required a code change; four observations are recorded in section 8. Standard compliance is NOT_EVALUATED.</p>
+<p>The public functions in scope reproduce independent hand values for every number in this report [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is {pr["containment_utilisation"]:.3f} and the simplified local-buckling interaction is {pr["local_buckling_utilisation"]:.3f}; both are screening numbers against 1.0, not DNV-OS-F101 (2013) or DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of {sp["fn_inline_Hz"]:.3f} Hz and a cross-flow natural frequency of {sp["fn_crossflow_Hz"]:.3f} Hz. The review found no defect that required a code change; four observations are recorded in section 8. Standard compliance is NOT_EVALUATED.</p>
 <h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody>{history}</tbody></table>
 <h2 id="s2">2. Context and scope</h2>
 <p>Reviewed source revision: <code>{REVIEWED_REVISION}</code>. The manifest binds the exact source bytes. <code>subsea/pipeline</code> holds about thirty modules; this report covers the three public entry points named in the issue title for pressure, buckling and span checks that run without a configuration file: the simplified pressure-containment and local-buckling screen [C], the DNV-RP-F105 free-span natural frequency [F] and free thermal growth [X]. The DNV pressure workflow, lateral and upheaval buckling, Hobbs lateral buckling, the rest of the free-span chain (onset, response, fatigue, allowable length) and the legacy configuration classes are outside this revision; each carries its own tests. No licensed solver is run.</p>
@@ -243,7 +248,7 @@ def render(data):
 <details><summary>Canonical calculation data</summary><pre>{html.escape(json_text(data))}</pre></details>
 <h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
 <p>No defect requiring a code change was found in the functions in scope. Observations, without a change:</p>
-<ul><li>O1. The burst and combined-loading expressions of [C] are simplified forms, not the DNV-ST-F101 equations, and the default factors are not checked against the standard; the module docstring states this. A utilisation below 1.0 does not show code compliance.</li>
+<ul><li>O1. The module docstring of [C] names its source as DNV-OS-F101 (2013) Section 5, the edition before DNV renamed the standard DNV-ST-F101; clause equivalence between the two editions is not established. Its burst and combined-loading expressions are simplified forms, not that standard's equations, and the default factors are not checked against it; the docstring states this. A utilisation below 1.0 does not show code compliance.</li>
 <li>O2. <code>buckle_arrest_capacity</code> returns a force in N, not a pressure, and its coefficient 10.7 has no qualified source; it is reported here only as the value of the expression and should not be compared with a pressure.</li>
 <li>O3. [F] codes C1 = 9.87 for pinned-pinned ends where its comment reads π² (9.8696); the coded value is 0.004 % higher, and so is the frequency. The value is kept so that existing results are unchanged.</li>
 <li>O4. [F] applies the axial and sag corrections as separate square-root factors. Whether the cited DNV-RP-F105 edition combines them in one root is not established; the licensed edition was not available to this review. For this case the separate roots give an in-line frequency 0.149 % lower and a cross-flow frequency 0.075 % lower than one combined root √(1 + S/P_cr + C_e (δ/D)²).</li></ul>

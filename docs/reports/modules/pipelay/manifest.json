@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "56e0101c73db72802330043347b0afeffd7e03e7e821a53cef3c3ab0c4066424",
     "changes.json": "46b970d04a309f26c5dc7afb89fdbf4bfef870475663d945f920e5bae55ea24b",
-    "index.html": "0f91245851c3b3b068578dbd9303926276ffce4317aa18c0c808efa9ac3739ac",
+    "index.html": "ba0ee708c9e627664c57e2eb298f16b5a0c074a7f2bc88464a9b9ff710bdaf1a",
     "results.json": "e0df7f29f3081fcf191229372e51af84a906f218127915048a101079b542c92b"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -21,6 +21,6 @@
     "tests/installation/test_pipelay_integrity.py": "072c1ffe1d99afc3ad49ff59f2011bf1ff7f6f8b3f499d748cd986a06cac1564",
     "tests/installation/test_pipelay_stress_finite_inputs.py": "38ee476fb8f69432fec6dccd594e28b4bc4099ca820c0d9cf9b8f10ca7fd5466",
     "tests/installation/test_review_fixes_3312.py": "e5c3307daff93f6785e81c35d24bf2335bc48933da557833fe39da4eb6e837ba",
-    "tests/reporting/test_pipelay_module_report.py": "c5e91f190bd58b827eb1c12e1b342f5d616a4f86c77e4ebc6418cf950a00fd18"
+    "tests/reporting/test_pipelay_module_report.py": "ddba2b2f3f2ce0eb39bcbfb078c9635269e42b8ebd0840ed486714814a377926"
   }
 }
