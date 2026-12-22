@@ -1,0 +1,1 @@
+- Added closed-form Rehbock weir and Belanger hydraulic-jump references, pre-run pass limits and a three-mesh study helper for the planned OpenFOAM free-surface cases (#5619).

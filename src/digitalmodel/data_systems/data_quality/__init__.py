@@ -16,6 +16,9 @@ from digitalmodel.data_systems.data_quality.completeness_guardrail import (
     OGOR_ANNUAL_CONFIG,
     classify_completeness,
     guard_trend,
+    SuspectedLagWarning,
+    TailMagnitudeReport,
+    check_tail_magnitude,
 )
 
 __all__ = [
@@ -27,4 +30,7 @@ __all__ = [
     "OGOR_ANNUAL_CONFIG",
     "classify_completeness",
     "guard_trend",
+    "SuspectedLagWarning",
+    "TailMagnitudeReport",
+    "check_tail_magnitude",
 ]

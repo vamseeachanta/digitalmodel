@@ -105,13 +105,11 @@ class TestApiRp1111Editions:
         assert "f_c" not in factors  # set by the manufacturing route (#5141)
         assert "f_p" in factors
 
-    def test_1999_and_2015_have_different_propagation_factor(self):
-        """API RP 1111 3rd Ed (1999) had tighter propagation factor than 4th Ed."""
+    def test_1999_and_2015_have_the_same_propagation_factor(self):
+        """API RP 1111 3rd Ed (1999) 4.3.2.3.2, Eq. (9), p. 10 gives f_p = 0.80, as the 2015 entry (#5704)."""
         s_old = ApiRp1111Strategy(edition=1999)
         s_new = ApiRp1111Strategy(edition=2015)
-        assert s_old.get_edition_factors()["f_p"] != s_new.get_edition_factors()["f_p"]
-        # 3rd Ed f_p=0.72 (tighter), 4th Ed f_p=0.80 (relaxed)
-        assert s_old.get_edition_factors()["f_p"] < s_new.get_edition_factors()["f_p"]
+        assert s_old.get_edition_factors()["f_p"] == s_new.get_edition_factors()["f_p"] == 0.80
 
 
 # ===================================================================
@@ -119,8 +117,8 @@ class TestApiRp1111Editions:
 # ===================================================================
 
 class TestEditionResultDifferences:
-    def test_propagation_utilisation_differs_between_editions(self):
-        """3rd Ed has tighter propagation factor (0.72) → higher utilisation."""
+    def test_propagation_utilisation_same_between_editions(self):
+        """f_p is 0.80 in both editions (#5704), so the propagation utilisation is the same."""
         geom = make_10inch()
         mat = make_x65()
         loads = DesignLoads(external_pressure=5e6)
@@ -135,13 +133,10 @@ class TestEditionResultDifferences:
         util_1999 = results_1999["propagation"][0]
         util_2015 = results_2015["propagation"][0]
 
-        # Different editions should produce different propagation utilisation
-        assert util_1999 != util_2015
-        # 3rd Ed is more conservative (f_p=0.72 vs 0.80) → higher utilisation
-        assert util_1999 > util_2015
+        assert util_1999 == pytest.approx(util_2015, rel=1e-12)
 
     def test_burst_utilisation_same_between_editions(self):
-        """Burst factor f_d=0.72 didn't change between editions."""
+        """Burst factors (f_d 0.90 x design/test 0.80 = 0.72 for pipelines) are the same in both editions."""
         geom = make_10inch()
         mat = make_x65()
         loads = DesignLoads(internal_pressure=25e6, external_pressure=10e6)

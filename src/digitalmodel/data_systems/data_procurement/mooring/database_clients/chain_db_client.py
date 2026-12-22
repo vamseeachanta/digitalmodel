@@ -66,6 +66,24 @@ CHAIN_MASS_COEFFICIENT = CHAIN_MASS_COEFFICIENTS['studlink']
 CHAIN_SUBMERGED_FACTOR = 1 - 1.025 / 7.85
 # EA (kN) = 85.4 d^2, d in mm, as in the mooring router.
 CHAIN_EA_COEFFICIENT = 85.4
+# Proof load (kN) = c * d^2 * (44 - 0.08 d), d in mm, by construction and grade:
+# DNV-OS-E302 (October 2008, amended October 2009) Ch.2 Sec.2 Table C1, p. 22,
+# checked on the page image; the same c-factors are published in the Ramnas Bruk
+# Technical Brochure (URL above), PDF p. 8, "Proof and break loads". Before this
+# change the proof load was 2/3 of the MBL for every grade; Table C1 gives
+# proof/MBL of 0.70 to 0.79. The new proof loads are 4.5-18.4 % higher than the
+# old values.
+# Later editions may differ: check the edition in force. R6 has no value here.
+CHAIN_PROOF_COEFFICIENTS = {
+    'studlink': {'R3': 0.0156, 'R3S': 0.0180, 'R4': 0.0216, 'R4S': 0.0240, 'R5': 0.0251},
+    'studless': {'R3': 0.0156, 'R3S': 0.0174, 'R4': 0.0192, 'R4S': 0.0213, 'R5': 0.0223},
+}
+# Nominal outside link length and width as multiples of d, by construction:
+#   studless 6 d x 3.35 d: DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 B202, p. 18;
+#   stud link 6 d x 3.6 d: ISO 1704 (referred to by E302 B201); both are also
+#   stated in the Ramnas brochure, PDF p. 5 and p. 10. Before this change every
+#   record used 6.35 d x 3.18 d, which is neither construction.
+CHAIN_LINK_PROPORTIONS = {'studlink': (6.0, 3.6), 'studless': (6.0, 3.35)}
 
 
 def chain_mass_kg_per_m(diameter_mm: float, stud_type: str = 'studlink') -> float:
@@ -86,6 +104,21 @@ def chain_mbl_kn(grade: str, diameter_mm: float) -> float:
     if not np.isfinite(d) or d <= 0:
         raise ValueError("Chain diameter must be finite and positive")
     return CHAIN_MBL_COEFFICIENTS[grade] * d ** 2 * (44 - 0.08 * d)
+
+
+def chain_proof_load_kn(grade: str, diameter_mm: float, stud_type: str = 'studlink') -> float:
+    """Proof load (kN) of a chain grade and construction, DNV-OS-E302 (2008) Table C1.
+
+    ValueError for a grade or construction with no coefficient in this repository.
+    """
+    if stud_type not in CHAIN_PROOF_COEFFICIENTS:
+        raise ValueError(f"unknown chain construction {stud_type!r}; use 'studlink' or 'studless'")
+    if grade not in CHAIN_PROOF_COEFFICIENTS[stud_type]:
+        raise ValueError(f"no proof-load coefficient in this repository for chain grade {grade}")
+    d = float(diameter_mm)
+    if not np.isfinite(d) or d <= 0:
+        raise ValueError("Chain diameter must be finite and positive")
+    return CHAIN_PROOF_COEFFICIENTS[stud_type][grade] * d ** 2 * (44 - 0.08 * d)
 
 class ChainDatabaseClient(BaseAPIClient):
     """
@@ -203,9 +236,10 @@ class ChainDatabaseClient(BaseAPIClient):
         # so its strength is None and the record is not confirmed.
         confirmed = grade in CHAIN_MBL_COEFFICIENTS
         mbl = chain_mbl_kn(grade, diameter) if confirmed else None
-        # Proof load kept at 2/3 of the MBL, the ratio used before; no proof-load
-        # coefficient is held in this repository.
-        proof_load = 2.0 / 3.0 * mbl if confirmed else None
+        # Proof load from the Table C1 coefficient; stud link value while the
+        # construction is unspecified, as for the mass; get_chain applies the
+        # studless value when the caller names it.
+        proof_load = chain_proof_load_kn(grade, diameter, 'studlink') if confirmed else None
 
         # Mass per meter (kg/m), stud link value while the construction is
         # unspecified (was 7.86 d^2 / 1000, 60 % low); get_chain applies the
@@ -218,9 +252,11 @@ class ChainDatabaseClient(BaseAPIClient):
         # Axial stiffness EA (kN), router coefficient (was 0.25 fill x 200 GPa, 54 % low)
         ea = CHAIN_EA_COEFFICIENT * (diameter ** 2)
 
-        # Link dimensions (typical ratios)
-        link_length = diameter * 6.35
-        link_width = diameter * 3.18
+        # Link dimensions, stud link proportions while the construction is
+        # unspecified (CHAIN_LINK_PROPORTIONS).
+        length_ratio, width_ratio = CHAIN_LINK_PROPORTIONS['studlink']
+        link_length = diameter * length_ratio
+        link_width = diameter * width_ratio
 
         # Grade and stud construction are separate attributes: the trailing
         # "S" in R3S/R4S is part of the grade, not a studless marker. The
@@ -235,6 +271,8 @@ class ChainDatabaseClient(BaseAPIClient):
 
             # Mechanical properties
             'proof_load': None if proof_load is None else float(proof_load),  # kN
+            'proof_load_basis': ('DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1, stud link coefficient'
+                                 if confirmed else 'no proof-load source in this repository'),
             'minimum_breaking_load': None if mbl is None else float(mbl),  # kN, full value
             'confirmed': confirmed,
             'strength_basis': ('c d^2 (44 - 0.08 d), grade coefficient from mooring_router CHAIN_DATABASE'
@@ -336,10 +374,18 @@ class ChainDatabaseClient(BaseAPIClient):
                 result = chain.copy()
                 if stud_type is not None:
                     result['stud_type'] = stud_type
-                    # Mass depends on construction (#4363); MBL and EA do not here.
+                    # Mass (#4363), proof load and link proportions depend on
+                    # construction; MBL and EA do not here.
                     mass = chain_mass_kg_per_m(diameter, stud_type)
                     result['mass_per_meter'] = round(mass, 2)
                     result['submerged_mass_per_meter'] = round(mass * CHAIN_SUBMERGED_FACTOR, 2)
+                    if result['proof_load'] is not None:
+                        result['proof_load'] = float(chain_proof_load_kn(grade, chain['diameter'], stud_type))
+                        result['proof_load_basis'] = (
+                            f'DNV-OS-E302 (Oct 2008) Ch.2 Sec.2 Table C1, {stud_type} coefficient')
+                    length_ratio, width_ratio = CHAIN_LINK_PROPORTIONS[stud_type]
+                    result['link_length'] = round(chain['diameter'] * length_ratio, 1)
+                    result['link_width'] = round(chain['diameter'] * width_ratio, 1)
                 return result
 
         # If not found, check if diameter is close to standard
@@ -446,6 +492,8 @@ class ChainDatabaseClient(BaseAPIClient):
         """
         import yaml
 
+        from digitalmodel.common.yaml_dump import NoAliasDumper
+
         # Generate line type name
         if name is None:
             name = f"Chain_{chain['grade']}_{chain['diameter']}mm"
@@ -478,6 +526,7 @@ class ChainDatabaseClient(BaseAPIClient):
 
         # Convert to YAML
         return yaml.dump({'LineType': orcaflex_line},
+                        Dumper=NoAliasDumper,
                         default_flow_style=False,
                         sort_keys=False)
 

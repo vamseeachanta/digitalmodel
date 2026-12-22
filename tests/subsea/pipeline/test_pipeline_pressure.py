@@ -23,11 +23,12 @@ import yaml
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     # Constants
     GAMMA_SC,
+    GAMMA_SC_BUCKLING,
     GAMMA_M,
     GAMMA_INC,
     ALPHA_U,
     DF_COLLAPSE,
-    DF_PROPAGATION,
+    FP_ARRESTOR,
     MATERIAL_LIBRARY,
     # Data classes
     PipeGeometry,
@@ -118,6 +119,10 @@ class TestModuleConstants:
     def test_gamma_sc_high(self):
         assert GAMMA_SC["high"] == pytest.approx(1.308, abs=1e-6)
 
+    def test_gamma_sc_buckling_row(self):
+        """DNV-OS-F101 (2000/2005) Table 5-5, row "Other": 1.04, 1.14, 1.26 (#5713)."""
+        assert GAMMA_SC_BUCKLING == {"low": 1.04, "normal": 1.14, "high": 1.26}
+
     def test_gamma_m(self):
         """Material resistance factor per DNV-ST-F101."""
         assert GAMMA_M == pytest.approx(1.15, abs=1e-9)
@@ -134,9 +139,11 @@ class TestModuleConstants:
         """API RP 1111 collapse design factor."""
         assert DF_COLLAPSE == pytest.approx(0.7, abs=1e-9)
 
-    def test_df_propagation(self):
-        """API RP 1111 propagating buckle safety factor."""
-        assert DF_PROPAGATION == pytest.approx(1.3, abs=1e-9)
+    def test_propagation_design_factor(self):
+        """API RP 1111 f_p: 0.80 (2009 Eq. (18); 1999 Eq. (9)). The unsourced 1.3 divisor is gone (#5704)."""
+        assert FP_ARRESTOR == pytest.approx(0.80, abs=1e-9)
+        import digitalmodel.subsea.pipeline.pipeline_pressure as pp
+        assert not hasattr(pp, "DF_PROPAGATION")
 
 
 # ---------------------------------------------------------------------------
@@ -793,7 +800,12 @@ class TestApiPropagatingBucklePressure:
 # ---------------------------------------------------------------------------
 
 class TestApiPropagatingBuckleCheck:
-    """p_water <= p_p / DF_PROPAGATION; if fails, arrestors required."""
+    """Passes only for p_water < f_p p_p with f_p = 0.80 (empty pipe).
+
+    API RP 1111 (2009) Eq. (18) includes equality in the arrestor condition
+    p_o - p_i >= f_p p_p, so a utilisation within 1e-9 relative of 1.0
+    (``common.limits.within_limit``) is at the limit and is flagged.
+    """
 
     def test_arrestor_limit_hand_value(self):
         """API RP 1111 (2009) Eq. (18): 0.80 x 4.52843 = 3.62275 MPa, 360.28 m of water."""
@@ -801,6 +813,30 @@ class TestApiPropagatingBuckleCheck:
         assert limit["design_factor"] == 0.80
         assert limit["pressure"] == pytest.approx(3.62275, abs=1e-5)
         assert limit["water_depth"] == pytest.approx(360.284, abs=1e-3)
+
+    # Threshold for 12.75 in x 0.5 in, SMYS 448.16 MPa, empty pipe:
+    # p_p = 24 x 448.16 x (0.5/12.75)^2.4 = 4.528432516 MPa;
+    # depth = 0.80 p_p x 1e6 / (1025 x 9.81) = 360.284032 m (hand value).
+    _THRESHOLD_DEPTH = 360.2840320061
+
+    @pytest.mark.parametrize(
+        "depth, passes",
+        [
+            (_THRESHOLD_DEPTH * (1.0 - 1e-6), True),   # just below
+            (_THRESHOLD_DEPTH, False),                  # at: Eq. (18) includes equality
+            (_THRESHOLD_DEPTH * (1.0 + 1e-6), False),  # just above
+        ],
+        ids=["below", "at", "above"],
+    )
+    def test_equality_at_arrestor_threshold_is_flagged(self, depth, passes):
+        """API RP 1111 (2009) Eq. (18): arrestors come into question at p_o - p_i >= 0.80 p_p (#5713)."""
+        result = api_propagating_buckle_check(depth=depth, D=0.32385, t=0.0127, SMYS=448.16)
+        assert result["pass"] is passes
+        assert result["arrestors_required"] is (not passes)
+
+    def test_threshold_depth_matches_arrestor_limit(self):
+        limit = api_arrestor_limit(0.32385, 0.0127, 448.16)
+        assert limit["water_depth"] == pytest.approx(self._THRESHOLD_DEPTH, rel=1e-12)
 
     def test_pass_and_no_arrestors_at_shallow_depth(self, x65):
         result = api_propagating_buckle_check(
@@ -824,24 +860,47 @@ class TestApiPropagatingBuckleCheck:
                     "arrestors_required"):
             assert key in result
 
-    def test_p_p_allowable_equals_pp_over_df(self, x65):
+    def test_p_p_allowable_equals_fp_times_pp(self, x65):
         result = api_propagating_buckle_check(
             depth=500.0, D=0.3239, t=0.01905, SMYS=x65.SMYS
         )
-        assert result["p_p_allowable"] == pytest.approx(
-            result["p_p"] / DF_PROPAGATION, rel=1e-6
-        )
+        assert result["p_p_allowable"] == pytest.approx(0.80 * result["p_p"], rel=1e-12)
+
+    def test_check_matches_arrestor_limit(self):
+        """Same hand case as test_arrestor_limit_hand_value: the check and Eq. (18) agree."""
+        limit = api_arrestor_limit(0.32385, 0.0127, 448.16)
+        result = api_propagating_buckle_check(depth=100.0, D=0.32385, t=0.0127, SMYS=448.16)
+        assert result["p_p_allowable"] == pytest.approx(limit["pressure"], rel=1e-12)
 
     def test_pass_flag_consistent_with_utilization(self, x65):
+        """Known outcome, then the strict rule with the 1e-9 tolerance (#5713).
+
+        p_p = 24 x 448 x (19.05/323.9)^2.4 = 11.974322 MPa; limit 0.80 p_p
+        = 9.579458 MPa; p_water = 1025 x 9.81 x 500 / 1e6 = 5.027625 MPa;
+        utilisation 0.524834, a pass.
+        """
+        from digitalmodel.common.limits import within_limit
+
         result = api_propagating_buckle_check(
             depth=500.0, D=0.3239, t=0.01905, SMYS=x65.SMYS
         )
-        if result["utilization"] <= 1.0:
-            assert result["pass"] is True
-            assert result["arrestors_required"] is False
-        else:
-            assert result["pass"] is False
-            assert result["arrestors_required"] is True
+        assert result["utilization"] == pytest.approx(0.524834, abs=1e-6)
+        assert result["pass"] is True
+        assert result["arrestors_required"] is False
+        strictly_below = not within_limit(1.0, result["utilization"])
+        assert result["pass"] is strictly_below
+        assert result["arrestors_required"] is (not strictly_below)
+
+    def test_decision_change_at_350m(self):
+        """350 m, 12.75 in x 0.5 in, SMYS 448.16 MPa: was 1.0103 (flag), now 0.9715 (pass).
+
+        p_water = 1025 x 9.81 x 350 / 1e6 = 3.5193375 MPa; limit 0.80 x 4.528433
+        = 3.622746 MPa. The old check used p_water x 1.3 / p_p = 1.0103.
+        """
+        result = api_propagating_buckle_check(depth=350.0, D=0.32385, t=0.0127, SMYS=448.16)
+        assert result["utilization"] == pytest.approx(0.971456, abs=1e-6)
+        assert result["pass"] is True
+        assert result["arrestors_required"] is False
 
 
 # ---------------------------------------------------------------------------
@@ -961,13 +1020,43 @@ class TestDnvCollapseChecks:
             assert key in result
 
     def test_dnv_propagating_allowable_formula(self, x65):
-        """p_pr_allowable = p_pr / (gamma_inc * gamma_m * gamma_sc)."""
+        """p_pr_allowable = p_pr / (gamma_m * gamma_sc): DNV-OS-F101 (2000/2005) D510; no gamma_inc (#5704)."""
         result = dnv_propagating_buckle_check(
             depth=500.0, D=0.3239, t=0.01905, mat=x65, safety_class="normal"
         )
-        gsc = GAMMA_SC["normal"]
-        expected_allowable = result["p_pr"] / (GAMMA_INC * GAMMA_M * gsc)
+        gsc = GAMMA_SC_BUCKLING["normal"]
+        expected_allowable = result["p_pr"] / (GAMMA_M * gsc)
         assert result["p_pr_allowable"] == pytest.approx(expected_allowable, rel=1e-6)
+
+    @pytest.mark.parametrize(
+        "safety_class, expected",
+        [("low", 0.476175), ("normal", 0.521961), ("high", 0.576904)],
+    )
+    def test_dnv_propagating_hand_values(self, x65, safety_class, expected):
+        """Independent of production constants (#5713).
+
+        D = 323.9 mm, t = 19.05 mm, SMYS 448 MPa, alpha_U 0.96, alpha_fab 1.0, no
+        temperature de-rating: p_pr = 35 x 448 x 0.96 x (19.05/323.9)^2.5 = 12.627791 MPa.
+        p_water = 1025 x 9.81 x 500 / 1e6 = 5.027625 MPa. Utilisation
+        = p_water x 1.15 x gamma_SC / p_pr with gamma_SC from DNV-OS-F101 (2000/2005)
+        Table 5-5, row "Other": 1.04, 1.14, 1.26. The containment row gave 0.521045
+        for normal.
+        """
+        result = dnv_propagating_buckle_check(
+            depth=500.0, D=0.3239, t=0.01905, mat=x65, safety_class=safety_class
+        )
+        assert result["p_pr"] == pytest.approx(12.627791, abs=1e-6)
+        assert result["p_water"] == pytest.approx(5.027625, abs=1e-9)
+        assert result["utilization"] == pytest.approx(expected, abs=1e-6)
+
+    def test_dnv_propagating_959m_decision(self, x65):
+        """At 959 m the buckling row (1.14) fails at 1.00112; the containment row (1.138) gave 0.99937."""
+        result = dnv_propagating_buckle_check(
+            depth=959.0, D=0.3239, t=0.01905, mat=x65, safety_class="normal"
+        )
+        assert result["utilization"] == pytest.approx(1.001122, abs=1e-6)
+        assert result["pass"] is False
+        assert result["arrestors_required"] is True
 
     def test_dnv_collapse_invalid_safety_class_raises(self, x65):
         with pytest.raises(ValueError):
