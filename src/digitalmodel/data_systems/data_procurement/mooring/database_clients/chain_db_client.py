@@ -446,6 +446,8 @@ class ChainDatabaseClient(BaseAPIClient):
         """
         import yaml
 
+        from digitalmodel.common.yaml_dump import NoAliasDumper
+
         # Generate line type name
         if name is None:
             name = f"Chain_{chain['grade']}_{chain['diameter']}mm"
@@ -478,6 +480,7 @@ class ChainDatabaseClient(BaseAPIClient):
 
         # Convert to YAML
         return yaml.dump({'LineType': orcaflex_line},
+                        Dumper=NoAliasDumper,
                         default_flow_style=False,
                         sort_keys=False)
 
