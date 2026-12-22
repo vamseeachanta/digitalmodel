@@ -1,0 +1,286 @@
+"""Rising-main hydraulics and surge screen against public worked values.
+
+Sources (all public):
+- COMSOL Multiphysics 6.3 Application Library, Pipe Flow Module verification
+  model "Water Hammer" (water_hammer_verification): steel pipe, inner radius
+  398.5 mm, wall 8 mm, E = 210 GPa, cs = 1481 m/s, Q0 = 0.5 m3/s, quoted
+  effective wave speed 1037 m/s and Joukowsky dp = rho c u0. That model is
+  in turn verified against Tijsseling (2003), J. Fluids Struct. 18:179-196.
+- Colebrook (1939), J. ICE 11(4):133-156: the equation reduces to the
+  von Karman rough-pipe law as Re -> infinity and closely to the
+  Prandtl smooth-pipe law when k = 0.
+- Hazen-Williams SI and US customary forms (Wikipedia, "Hazen-Williams
+  equation", SI: 10.67; US: 4.73 with Q in ft3/s, D and L in ft) and the
+  worked example in Autodesk Water blog, "Hazen-Williams equation explained"
+  (18 Dec 2026): 1000 m, 0.20 m, 0.050 m3/s -> ~14.9 m at C = 120 and
+  ~11.2 m at C = 140.
+- Heinsbroek & Pothof, TU Delft OCW CT5550 guest lecture on waterhammer:
+  c = 1/sqrt(rho (1/K + c1 D/(e E))), c1 = 1 for zero axial stress, and
+  pipe period 2L/c.
+"""
+
+import math
+
+import pytest
+
+from digitalmodel.common.hydraulics import swamee_jain_friction_factor
+from digitalmodel.water_pipelines import (
+    MATERIALS,
+    WATER_20C,
+    SystemCurve,
+    colebrook_white_friction_factor,
+    darcy_weisbach_head_loss,
+    hazen_williams_head_loss,
+    joukowsky_head_rise,
+    korteweg_wave_speed,
+    pipe_period,
+    pump_duty_point,
+    restraint_factor,
+    surge_screen,
+    velocity_screen,
+)
+from digitalmodel.water_pipelines.rising_main import GRAVITY, Fluid, PipeMaterial
+
+# ---------------------------------------------------------------- Colebrook
+
+
+@pytest.mark.parametrize("re", [4e3, 1e5, 1e6, 1e8])
+@pytest.mark.parametrize("rr", [0.0, 1e-5, 1e-3, 5e-2])
+def test_colebrook_satisfies_its_own_equation(re, rr):
+    f = colebrook_white_friction_factor(re, rr)
+    rhs = -2.0 * math.log10(rr / 3.7 + 2.51 / (re * math.sqrt(f)))
+    assert 1.0 / math.sqrt(f) == pytest.approx(rhs, rel=1e-11)
+
+
+def test_colebrook_rough_asymptote_is_von_karman():
+    # Colebrook (1939): fully rough limit 1/sqrt(f) = -2 log10(k/3.7D).
+    rr = 0.01
+    f_rough = (-2.0 * math.log10(rr / 3.7)) ** -2
+    assert f_rough == pytest.approx(0.037904, abs=1e-6)  # 5.1364**-2
+    assert colebrook_white_friction_factor(1e12, rr) == pytest.approx(f_rough, rel=1e-6)
+
+
+def test_colebrook_smooth_close_to_prandtl():
+    # Prandtl smooth law 1/sqrt(f) = 2 log10(Re sqrt(f)) - 0.8; Colebrook's
+    # smooth constant is 2 log10(2.51) = 0.7993, so the two agree to ~0.1%.
+    re = 1e6
+    f = colebrook_white_friction_factor(re, 0.0)
+    x = 1.0
+    for _ in range(100):
+        x = 2.0 * math.log10(re / x) - 0.8
+    assert f == pytest.approx(x**-2, rel=2e-3)
+
+
+def test_colebrook_matches_independent_swamee_jain_within_3pct():
+    worst = max(
+        abs(swamee_jain_friction_factor(re, rr) / colebrook_white_friction_factor(re, rr) - 1)
+        for re in (5e3, 1e4, 1e5, 1e6, 1e7, 1e8)
+        for rr in (1e-6, 1e-5, 1e-4, 1e-3, 1e-2)
+    )
+    assert worst < 0.03
+
+
+def test_colebrook_laminar_and_bad_inputs():
+    assert colebrook_white_friction_factor(1000, 1e-3) == pytest.approx(0.064)
+    with pytest.raises(ValueError):
+        colebrook_white_friction_factor(0, 1e-3)
+    with pytest.raises(ValueError):
+        colebrook_white_friction_factor(1e5, -1e-3)
+
+
+def test_darcy_head_loss_hand_calc():
+    # 0.3 m bore, 0.1 m3/s, 2 km, k = 0.3 mm, minor K = 5, water at 20 degC.
+    r = darcy_weisbach_head_loss(0.1, 0.3, 2000, 0.3e-3, minor_loss_k=5.0)
+    v = 0.1 / (math.pi * 0.3**2 / 4)
+    re = v * 0.3 / WATER_20C.kinematic_viscosity
+    f = colebrook_white_friction_factor(re, 0.001)
+    assert r.velocity_m_s == pytest.approx(v)
+    assert r.reynolds == pytest.approx(re)
+    assert r.friction_head_m == pytest.approx(f * 2000 / 0.3 * v**2 / (2 * GRAVITY))
+    assert r.minor_head_m == pytest.approx(5.0 * v**2 / (2 * GRAVITY))
+    assert r.total_head_m == pytest.approx(r.friction_head_m + r.minor_head_m)
+    assert 0.019 < f < 0.021  # Moody chart region for k/D = 1e-3, Re ~ 4e5
+
+
+def test_darcy_transitional_warning_and_zero_flow():
+    assert darcy_weisbach_head_loss(0.0, 0.3, 100, 1e-4).total_head_m == 0.0
+    r = darcy_weisbach_head_loss(1e-4, 0.05, 100, 1e-5)  # Re ~ 2500
+    assert r.warnings and "transitional" in r.warnings[0]
+
+
+# ------------------------------------------------------------ Hazen-Williams
+
+
+@pytest.mark.parametrize("c, expected", [(120, 14.9), (140, 11.2)])
+def test_hazen_williams_public_worked_example(c, expected):
+    r = hazen_williams_head_loss(0.050, 0.20, 1000, c)
+    assert r.friction_head_m == pytest.approx(expected, abs=0.05)
+
+
+def test_hazen_williams_si_and_foot_second_forms_agree():
+    q, d, length, c = 0.25, 0.5, 3000.0, 110.0
+    si = hazen_williams_head_loss(q, d, length, c).friction_head_m
+    ft = 0.3048
+    q_cfs, d_ft, l_ft = q / ft**3, d / ft, length / ft
+    us_ft = 4.73 * l_ft * q_cfs**1.852 / (c**1.852 * d_ft**4.87)
+    assert si == pytest.approx(us_ft * ft, rel=5e-3)
+
+
+def test_hazen_williams_vs_colebrook_same_order():
+    # C = 130 and k = 0.1 mm describe similar new pipe; results within 15%.
+    hw = hazen_williams_head_loss(0.1, 0.3, 2000, 130).friction_head_m
+    cw = darcy_weisbach_head_loss(0.1, 0.3, 2000, 1e-4).friction_head_m
+    assert hw == pytest.approx(cw, rel=0.15)
+
+
+# ---------------------------------------------------- System curve and pump
+
+
+def test_system_curve_static_plus_losses():
+    s = SystemCurve(static_head_m=25.0, diameter_m=0.3, length_m=2000,
+                    method="hazen_williams", c_factor=120, minor_loss_k=8.0)
+    assert s.head(0.0) == pytest.approx(25.0)
+    pts = s.curve([0.0, 0.05, 0.1, 0.15])
+    heads = [h for _, h in pts]
+    assert heads == sorted(heads)
+    hw = hazen_williams_head_loss(0.1, 0.3, 2000, 120, minor_loss_k=8.0)
+    assert s.head(0.1) == pytest.approx(25.0 + hw.total_head_m)
+
+
+def test_system_curve_requires_method_input():
+    with pytest.raises(ValueError):
+        SystemCurve(static_head_m=10, diameter_m=0.3, length_m=100)
+    with pytest.raises(ValueError):
+        SystemCurve(static_head_m=10, diameter_m=0.3, length_m=100,
+                    method="hazen_williams")
+    with pytest.raises(ValueError):
+        SystemCurve(static_head_m=10, diameter_m=0.3, length_m=100,
+                    method="manning", roughness_m=1e-4)
+
+
+def test_pump_duty_point_on_both_curves():
+    s = SystemCurve(static_head_m=20.0, diameter_m=0.3, length_m=2000,
+                    method="colebrook_white", roughness_m=0.3e-3, minor_loss_k=5)
+    # Parabolic pump curve H = 60 - 2000 Q^2, tabulated finely.
+    pump = [(q / 1000, 60 - 2000 * (q / 1000) ** 2) for q in range(0, 151)]
+    q, h = pump_duty_point(s, pump)
+    assert h == pytest.approx(s.head(q), rel=1e-9)
+    assert h == pytest.approx(60 - 2000 * q**2, abs=1e-3)
+    assert 0.05 < q < 0.15
+
+
+def test_pump_duty_point_errors():
+    s = SystemCurve(static_head_m=50.0, diameter_m=0.3, length_m=1000,
+                    method="hazen_williams", c_factor=120)
+    with pytest.raises(ValueError, match="shut-off"):
+        pump_duty_point(s, [(0.0, 40.0), (0.1, 30.0)])
+    with pytest.raises(ValueError, match="do not cross"):
+        pump_duty_point(s, [(0.0, 90.0), (0.01, 89.0)])
+    with pytest.raises(ValueError):
+        pump_duty_point(s, [(0.0, 90.0)])
+
+
+def test_velocity_screen():
+    assert velocity_screen(1.2, 0.75, 2.5)[0]
+    assert not velocity_screen(0.5, 0.75, 2.5)[0]
+    assert not velocity_screen(3.0, 0.75, 2.5)[0]
+    with pytest.raises(ValueError):
+        velocity_screen(1.0, 2.0, 1.0)
+
+
+# ------------------------------------------------------------------- Surge
+
+COMSOL_WATER = Fluid(density=998.2, bulk_modulus=998.2 * 1481.0**2,
+                     kinematic_viscosity=1.0e-6)
+
+
+def test_korteweg_matches_comsol_verification():
+    a = korteweg_wave_speed(2 * 0.3985, 0.008, 210e9, c1=1.0, fluid=COMSOL_WATER)
+    assert a == pytest.approx(1037.0, abs=1.0)
+
+
+def test_joukowsky_matches_comsol_verification():
+    a = korteweg_wave_speed(2 * 0.3985, 0.008, 210e9, c1=1.0, fluid=COMSOL_WATER)
+    u0 = 0.5 / (math.pi * 0.3985**2)
+    dh = joukowsky_head_rise(a, u0)
+    # dp = rho c u0 with c = 1037 m/s: 998.2 * 1037 * 1.00222 = 1.0374 MPa
+    assert dh * COMSOL_WATER.density * GRAVITY == pytest.approx(
+        998.2 * 1037.0 * u0, rel=1e-3)
+
+
+def test_korteweg_rigid_limit_is_fluid_sound_speed():
+    a = korteweg_wave_speed(0.3, 0.01, 1e30)
+    assert a == pytest.approx(math.sqrt(WATER_20C.bulk_modulus / WATER_20C.density))
+
+
+def test_wave_speed_material_order_and_ranges():
+    # Same 300 mm bore, wall chosen per material class; plastics are far slower.
+    steel = korteweg_wave_speed(0.3, 0.008, MATERIALS["steel"].elastic_modulus)
+    di = korteweg_wave_speed(0.3, 0.008, MATERIALS["ductile_iron"].elastic_modulus)
+    pvc = korteweg_wave_speed(0.3, 0.0185, MATERIALS["pvc"].elastic_modulus)
+    pe = korteweg_wave_speed(0.3, 0.0273, MATERIALS["pe"].elastic_modulus)
+    assert steel > di > pvc > pe
+    assert 1100 < steel < 1400
+    assert 1000 < di < 1350
+    assert 250 < pe < pvc < 500
+
+
+def test_restraint_factors():
+    assert restraint_factor("expansion_joints", 0.3) == 1.0
+    assert restraint_factor("anchored_upstream", 0.3) == pytest.approx(0.85)
+    assert restraint_factor("anchored_throughout", 0.3) == pytest.approx(0.91)
+    with pytest.raises(ValueError):
+        restraint_factor("buried", 0.3)
+
+
+def test_pipe_period():
+    assert pipe_period(2000, 1000) == pytest.approx(4.0)
+
+
+def _screen(**kw):
+    base = dict(length_m=3000, diameter_m=0.3, wall_m=0.008, material="ductile_iron",
+                support="anchored_throughout", velocity_change_m_s=1.2,
+                closure_time_s=0.0, steady_head_m=40.0, allowable_head_m=250.0)
+    base.update(kw)
+    return surge_screen(**base)
+
+
+def test_surge_screen_rapid_closure_gives_joukowsky():
+    r = _screen()
+    assert r.closure_class == "rapid"
+    assert r.estimated_head_rise_m == pytest.approx(r.wave_speed_m_s * 1.2 / GRAVITY)
+    assert r.max_head_m == pytest.approx(40.0 + r.estimated_head_rise_m)
+    # ~150 m down-surge from 40 m steady head: column separation flagged.
+    assert r.transient_analysis_needed
+    assert any("column separation" in x for x in r.reasons)
+
+
+def test_surge_screen_passes_when_all_checks_met():
+    r = _screen(material="pe", wall_m=0.0273, velocity_change_m_s=0.3,
+                steady_head_m=60.0, allowable_head_m=200.0)
+    assert r.closure_class == "rapid"
+    assert not r.transient_analysis_needed
+    assert any("viscoelastic" in x for x in r.reasons)
+
+
+def test_surge_screen_slow_closure_uses_michaud():
+    r = _screen(closure_time_s=60.0, velocity_change_m_s=1.0, steady_head_m=80.0)
+    assert r.closure_class == "slow"
+    assert r.estimated_head_rise_m == pytest.approx(2 * 3000 * 1.0 / (GRAVITY * 60.0))
+    assert not r.transient_analysis_needed
+
+
+def test_surge_screen_flags_missing_inputs_and_line_packing():
+    r = _screen(steady_head_m=None, allowable_head_m=None, velocity_change_m_s=0.1)
+    assert r.transient_analysis_needed
+    assert any("not given" in x for x in r.reasons)
+    r = _screen(velocity_change_m_s=0.1, steady_head_m=60, friction_head_m=10.0)
+    assert any("line packing" in x for x in r.reasons)
+
+
+def test_surge_screen_custom_material_and_bad_support():
+    cu = PipeMaterial("copper", 120e9, 0.34, "caller value")
+    r = _screen(material=cu, wall_m=0.002, diameter_m=0.022, steady_head_m=None)
+    assert r.material_basis == "caller value"
+    with pytest.raises(ValueError):
+        _screen(support="clamped")
