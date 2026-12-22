@@ -716,8 +716,9 @@ def pytest_command(group: dict, junit: Path, workers: str, uv_with: str,
     if uv_with:
         extras = [part for extra in group["extras"] for part in ("--extra", extra)]
         launcher = ["uv", "run", "--no-sources", *extras, "--with", uv_with, "python"]
+    # No .pytest_cache: agents running the gate in one checkout share no state.
     command = [*launcher, "-m", "pytest", *group["tests"], "-rfE", "-p", "no:randomly", "-p", "no:sugar",
-               "--no-header", "-q", "--tb=line", f"--junitxml={junit}", "-o", "junit_family=xunit2"]
+               "-p", "no:cacheprovider", "--no-header", "-q", "--tb=line", f"--junitxml={junit}", "-o", "junit_family=xunit2"]
     if markers and not group.get("whole") and not group.get("nodes"):
         command += ["-m", markers]  # a node named for its sources runs even when marked slow
     if timeout:
