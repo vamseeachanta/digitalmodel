@@ -9,4 +9,4 @@ if __name__ == "__main__":
     result = code_sensitivity("viv_screening", CASE, F105)
     references = {k: InputReference((v,), "tests/code_sensitivity/test_viv_codes.py: worked case")
                   for k, v in CASE.items()}
-    write_report(result, "docs/domains/viv/code-spread-example.html", references=references)
+    write_report(result, "docs/domains/viv/code-spread-example.html", references=references, revision="r2")
