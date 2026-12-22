@@ -17,8 +17,9 @@ horizontally from the TDP, where the line is tangent to the seabed:
 With the hang-off at height ``y_A`` above the TDP and the line at angle
 ``alpha`` to the horizontal there, eliminating ``a`` gives
 
-* horizontal distance to the TDP ``x_TDP = y_A cos(alpha) asinh(tan alpha) / (1 - cos alpha)``;
-* suspended length ``S = y_A cos(alpha) tan(alpha) / (1 - cos alpha)``;
+* horizontal distance to the TDP ``x_TDP = y_A cos(alpha) asinh(tan alpha) / (1 - cos alpha)``
+  (``1 - cos alpha`` is evaluated as ``2 sin^2(alpha/2)``);
+* suspended length ``S = y_A sin(alpha) / (1 - cos alpha)``;
 * ``H = w S / tan(alpha)`` and the top tension ``T_top = H / cos(alpha)``.
 
 Seabed (Hetenyi, *Beams on Elastic Foundation*, Univ. of Michigan Press 1946):
@@ -75,6 +76,43 @@ def _positive(**values: float) -> None:
             raise ValueError(f"{name} must be finite and positive, got {value}")
 
 
+def _one_minus_cos(angle: float) -> float:
+    """``1 - cos(angle)`` as ``2 sin^2(angle/2)``: no cancellation at small angles."""
+    return 2.0 * math.sin(0.5 * angle) ** 2
+
+
+def _t_minus_asinh(t: float) -> float:
+    """``t - asinh(t)`` without cancellation for small ``t``.
+
+    For ``|t| < 0.5`` the Maclaurin series
+    ``t - asinh t = sum_{n>=1} (-1)^(n+1) (2n)! / (4^n (n!)^2 (2n+1)) t^(2n+1)``
+    (``t^3/6 - 3 t^5/40 + 5 t^7/112 - ...``) is summed to round-off.
+    """
+    if abs(t) >= 0.5:
+        return t - math.asinh(t)
+    t2 = t * t
+    power = t * t2  # t^3
+    coeff = 0.5  # (2n)! / (4^n (n!)^2) at n = 1
+    total = 0.0
+    sign = 1.0
+    for n in range(1, 80):
+        term = sign * coeff / (2 * n + 1) * power
+        total += term
+        if abs(term) <= 1e-17 * abs(total):
+            break
+        coeff *= (2 * n + 1) / (2 * n + 2)
+        power *= t2
+        sign = -sign
+    return total
+
+
+def _length_minus_span_ratio(angle: float) -> float:
+    """Unchecked ratio for ``0 <= angle < pi/2``; tends to ``angle / 3`` at small angles."""
+    if angle == 0.0:
+        return 0.0
+    return math.cos(angle) * _t_minus_asinh(math.tan(angle)) / _one_minus_cos(angle)
+
+
 def catenary_span_to_touchdown(height: float, top_angle: float) -> float:
     """Horizontal distance from the hang-off to the TDP.
 
@@ -83,19 +121,17 @@ def catenary_span_to_touchdown(height: float, top_angle: float) -> float:
     """
     _positive(height=height)
     _check_angle(top_angle)
-    c = math.cos(top_angle)
-    return height * c * math.asinh(math.tan(top_angle)) / (1.0 - c)
+    return height * math.cos(top_angle) * math.asinh(math.tan(top_angle)) / _one_minus_cos(top_angle)
 
 
 def catenary_length_to_touchdown(height: float, top_angle: float) -> float:
     """Suspended length from the hang-off to the TDP.
 
-    ``S = y_A cos(alpha) tan(alpha) / (1 - cos alpha)``.
+    ``S = y_A cos(alpha) tan(alpha) / (1 - cos alpha) = y_A sin(alpha) / (1 - cos alpha)``.
     """
     _positive(height=height)
     _check_angle(top_angle)
-    c = math.cos(top_angle)
-    return height * c * math.tan(top_angle) / (1.0 - c)
+    return height * math.sin(top_angle) / _one_minus_cos(top_angle)
 
 
 def length_minus_span_ratio(top_angle: float) -> float:
@@ -104,27 +140,39 @@ def length_minus_span_ratio(top_angle: float) -> float:
     ``cos(alpha) (tan(alpha) - asinh(tan alpha)) / (1 - cos alpha)``. It rises
     monotonically from 0 to 1 as ``alpha`` goes from 0 to pi/2, so a known
     suspended length and a horizontal vessel offset ``dx`` toward the TDP
-    (``(S - x_TDP + dx) / y_A``) give the new top angle.
+    (``(S - x_TDP + dx) / y_A``) give the new top angle. At small angles it
+    tends to ``alpha / 3``; ``1 - cos`` is evaluated as ``2 sin^2(alpha/2)``
+    and ``tan - asinh(tan)`` by its series, so the ratio keeps full relative
+    precision down to the smallest positive angle.
     """
     _check_angle(top_angle)
-    c = math.cos(top_angle)
-    t = math.tan(top_angle)
-    return c * (t - math.asinh(t)) / (1.0 - c)
+    return _length_minus_span_ratio(top_angle)
 
 
-def top_angle_from_length_ratio(ratio: float, tol: float = 1e-14) -> float:
-    """Invert :func:`length_minus_span_ratio` for the top angle [rad] by bisection."""
+def top_angle_from_length_ratio(ratio: float, tol: float = 1e-15) -> float:
+    """Invert :func:`length_minus_span_ratio` for the top angle [rad] by bisection.
+
+    ``ratio`` must lie in (0, 1). The bracket is ``[0, min(3 ratio, pi/2)]``,
+    since the ratio is never below ``alpha / 3``; it is widened if needed.
+    ``tol`` is the relative tolerance on the angle, so small angles keep full
+    relative precision (a ratio of 1e-8 gives 3e-8 rad).
+    """
     _positive(ratio=ratio)
     if ratio >= 1.0:
         raise ValueError("ratio must be below 1 for a simple catenary")
-    lo, hi = 1e-6, math.pi / 2.0 - 1e-12
+    half_pi = math.pi / 2.0
+    lo, hi = 0.0, min(3.0 * ratio, half_pi)
+    while hi < half_pi and _length_minus_span_ratio(hi) < ratio:
+        lo, hi = hi, min(2.0 * hi, half_pi)
     for _ in range(200):
         mid = 0.5 * (lo + hi)
-        if length_minus_span_ratio(mid) < ratio:
+        if mid <= lo or mid >= hi:
+            break
+        if _length_minus_span_ratio(mid) < ratio:
             lo = mid
         else:
             hi = mid
-        if hi - lo < tol:
+        if hi - lo <= tol * hi:
             break
     return 0.5 * (lo + hi)
 

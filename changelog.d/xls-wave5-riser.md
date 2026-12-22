@@ -1,1 +1,1 @@
-- Add a simple riser catenary with a Hetenyi seabed touchdown zone, and oilfield-unit riser weight build-up screens.
+- Add a simple riser catenary with a Hetenyi seabed touchdown zone (small-angle-stable geometry and top-angle inversion), and oilfield-unit riser weight build-up screens with closed-end and flooded buoyancy and separate seawater and fresh-water gradients.

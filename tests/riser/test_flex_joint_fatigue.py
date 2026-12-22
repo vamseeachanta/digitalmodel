@@ -16,6 +16,13 @@ def test_stress_joint_taper():
     k = fj.stress_joint_taper_limit(40.0, 25.0, 0.3, 2.3)
     assert k == pytest.approx(3.75)
     assert fj.stress_joint_wall_thickness(2.2999999, 40.0, 25.0, 0.3, 2.3, k) == pytest.approx(25.0, abs=1e-5)
+    # parabolic interior at k = 3.75 mm/m^2, midway (u = 1 m): 3.75 - 13.5 + 40 = 28.75 mm (linear: 32.5 mm)
+    assert fj.stress_joint_wall_thickness(1.3, 40.0, 25.0, 0.3, 2.3, k) == pytest.approx(28.75, rel=1e-12)
+
+
+def test_tube_second_moment():
+    # 0.18 m bore, 0.01 m wall: pi/64 (0.2^4 - 0.18^4) = 2.7009843e-5 m^4
+    assert fj.tube_second_moment(0.18, 0.01) == pytest.approx(2.7009842839238267e-05, rel=1e-12)
 
 
 def test_rotational_stiffness_and_share():
@@ -49,6 +56,22 @@ def test_interpolation_and_correction():
     assert kk == 80.0
 
 
+def test_correction_with_varying_stiffness():
+    # k(theta) falls from 100 to 80 to 70 over 0, 1, 2 rad; k0 = 60, K = 100, theta_0 = 1 rad
+    xs, ys = [0.0, 1.0, 2.0], [100.0, 80.0, 70.0]
+    th1, _ = fj.corrected_rotation_amplitude(1.0, 60.0, 100.0, xs, ys, iterations=1)
+    assert th1 == pytest.approx(1.6 / 1.8, rel=1e-12)  # 0.888889 after one pass
+    th4, k4 = fj.corrected_rotation_amplitude(1.0, 60.0, 100.0, xs, ys)
+    assert th4 == pytest.approx(0.876905041031653, rel=1e-12)
+    assert k4 == pytest.approx(82.46189917936694, rel=1e-12)
+    # fixed point theta = 1.6 / (1 + k(theta)/100) is 0.8768944 rad; four passes are within 1.3e-5
+    th_inf, _ = fj.corrected_rotation_amplitude(1.0, 60.0, 100.0, xs, ys, iterations=60)
+    assert th_inf == pytest.approx(0.8768943743823395, rel=1e-12)
+    assert abs(th4 - th_inf) / th_inf < 1.3e-5
+    with pytest.raises(ValueError):
+        fj.corrected_rotation_amplitude(1.0, 60.0, 100.0, xs, ys, iterations=0)
+
+
 def test_stress_range_and_damage():
     # 1e5 N / 1e-2 m^2 + 0.5 * 2e4 N m / 1e-3 m^3 = 1e7 + 1e7 Pa
     assert fj.nominal_stress_range(1e5, 1e-2, 2e4, 1e-3, 0.5) == pytest.approx(2e7)
@@ -60,3 +83,19 @@ def test_stress_range_and_damage():
     d2 = fj.two_slope_damage(1e6, 40.0, 12.164, 3, 15.606, 5, 52.63)
     assert d2 == pytest.approx(1e6 / 10 ** (15.606 - 5 * math.log10(40.0)))
     assert fj.two_slope_damage(1e6, 0.0, 12.164, 3, 15.606, 5, 52.63) == 0.0
+
+
+def test_factored_damage_crosses_the_knee():
+    # 40 MPa nominal, SCF 2, thickness factor 1.25 -> 100 MPa, above the 52.63 MPa knee (m = 3);
+    # damage multiplier 2: D = 2 * 1e6 / 10^(12.164 - 3 * 2) = 1.37097645
+    d = fj.two_slope_damage(1e6, 40.0, 12.164, 3, 15.606, 5, 52.63, scf=2.0, thickness_factor=1.25,
+                            damage_factor=2.0)
+    assert d == pytest.approx(1.370976452905324, rel=1e-12)
+
+
+def test_stress_range_in_pa_is_converted_to_the_sn_unit():
+    # nominal_stress_range gives Pa; the D-curve intercepts are in MPa, so divide by 1e6.
+    # 2e7 Pa = 20 MPa, below the knee: D = 1e6 / 10^(15.606 - 5 log10 20) = 7.92775e-4
+    s_pa = fj.nominal_stress_range(1e5, 1e-2, 2e4, 1e-3, 0.5)
+    d = fj.two_slope_damage(1e6, s_pa / 1e6, 12.164, 3, 15.606, 5, 52.63)
+    assert d == pytest.approx(0.0007927750584426521, rel=1e-12)

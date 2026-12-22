@@ -23,9 +23,23 @@ def test_heading_components():
     assert cy == pytest.approx(600.0)
 
 
-def test_moments():
+def test_lever_moment():
     assert vl.lever_moment(100.0, 12.0, 5.0) == pytest.approx(700.0)
-    assert vl.offset_yaw_moment(3.0, 4.0, 2.0) == pytest.approx(10.0)
+
+
+def test_signed_yaw_moment_is_the_cross_product():
+    # (3, 4) N at x = 2 m on the centreline: N = x Fy - y Fx = 2 * 4 = 8 N m
+    assert vl.offset_yaw_moment(3.0, 4.0, 2.0) == pytest.approx(8.0)
+    # reversing the force reverses the moment
+    assert vl.offset_yaw_moment(-3.0, -4.0, 2.0) == pytest.approx(-8.0)
+    # an offset aft of midships reverses it too
+    assert vl.offset_yaw_moment(3.0, 4.0, -2.0) == pytest.approx(-8.0)
+    # a purely axial force on the centreline gives no yaw
+    assert vl.offset_yaw_moment(3.0, 0.0, 2.0) == 0.0
+    # transverse offset: at (2, 1) m, N = 2 * 4 - 1 * 3 = 5 N m
+    assert vl.offset_yaw_moment(3.0, 4.0, 2.0, 1.0) == pytest.approx(5.0)
+    # a force whose line passes through midships gives no yaw: (2, 1) N at (4, 2) m
+    assert vl.offset_yaw_moment(2.0, 1.0, 4.0, 2.0) == pytest.approx(0.0, abs=1e-12)
 
 
 def test_radii_of_gyration_and_inertia():

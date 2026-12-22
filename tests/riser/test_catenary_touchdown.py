@@ -9,10 +9,10 @@ from digitalmodel.riser import catenary_touchdown as ct
 
 def test_touchdown_geometry_at_45_degrees():
     # alpha = 45 deg, y_A = 100: cos = 0.70711, tan = 1, asinh(1) = 0.88137
-    # x = 100 * 0.707107 * 0.881374 / 0.292893 = 212.784; S = 100 * 0.70711 / 0.29289 = 241.42
+    # S = 100 (1 + sqrt 2) = 241.421356; x = S ln(1 + sqrt 2) = 212.782407
     a = math.radians(45.0)
-    assert ct.catenary_span_to_touchdown(100.0, a) == pytest.approx(212.7838, rel=1e-5)
-    assert ct.catenary_length_to_touchdown(100.0, a) == pytest.approx(241.4214, rel=1e-6)
+    assert ct.catenary_span_to_touchdown(100.0, a) == pytest.approx(212.78240673, rel=1e-10)
+    assert ct.catenary_length_to_touchdown(100.0, a) == pytest.approx(241.421356, rel=1e-9)
 
 
 def test_geometry_is_consistent_with_the_catenary_shape():
@@ -27,11 +27,35 @@ def test_geometry_is_consistent_with_the_catenary_shape():
     assert ct.catenary_top_tension(h, a) == pytest.approx(ct.catenary_effective_tension(h, w, y_a), rel=1e-12)
 
 
-def test_top_angle_inversion_round_trip():
-    for deg in (60.0, 75.0, 82.0, 88.0):
-        a = math.radians(deg)
-        r = ct.length_minus_span_ratio(a)
-        assert ct.top_angle_from_length_ratio(r) == pytest.approx(a, abs=1e-10)
+@pytest.mark.parametrize("angle", [1e-12, 1e-8, 1e-4, 1e-2, math.radians(1.0), math.radians(10.0),
+                                   math.radians(45.0), math.radians(60.0), math.radians(75.0),
+                                   math.radians(82.0), math.radians(88.0), math.radians(89.9)])
+def test_top_angle_inversion_round_trip(angle):
+    r = ct.length_minus_span_ratio(angle)
+    assert ct.top_angle_from_length_ratio(r) == pytest.approx(angle, rel=1e-12)
+
+
+def test_ratio_at_small_angles():
+    # 50-digit reference values (mpmath) of cos a (tan a - asinh tan a) / (1 - cos a)
+    assert ct.length_minus_span_ratio(1e-8) == pytest.approx(3.3333333333333334e-9, rel=1e-14)
+    assert ct.length_minus_span_ratio(1e-4) == pytest.approx(3.3333333377777778e-5, rel=1e-14)
+    assert ct.length_minus_span_ratio(0.01) == pytest.approx(0.003333377778650814, rel=1e-13)
+    assert ct.length_minus_span_ratio(0.1) == pytest.approx(0.033377865283602564, rel=1e-13)
+    assert ct.length_minus_span_ratio(math.pi / 4) == pytest.approx(0.28638949507309099, rel=1e-13)
+
+
+def test_inverting_a_tiny_ratio():
+    # the ratio tends to alpha / 3, so 1e-8 inverts to 3e-8 rad (was ~1e-6 rad before the fix)
+    assert ct.top_angle_from_length_ratio(1e-8) == pytest.approx(3e-8, rel=1e-12)
+    # the geometry stays finite at a 1e-8 rad top angle: S ~ 2 y_A / alpha
+    assert ct.catenary_length_to_touchdown(100.0, 1e-8) == pytest.approx(2e10, rel=1e-12)
+    assert math.isfinite(ct.catenary_span_to_touchdown(100.0, 1e-8))
+
+
+def test_inversion_rejects_out_of_range_ratio():
+    for bad in (0.0, -0.1, 1.0, 1.5):
+        with pytest.raises(ValueError):
+            ct.top_angle_from_length_ratio(bad)
 
 
 def test_curvature_and_touchdown_moment():
@@ -39,6 +63,9 @@ def test_curvature_and_touchdown_moment():
     assert ct.catenary_curvature(1e5, 500.0, 0.0) == pytest.approx(5e-3)
     assert ct.touchdown_moment(1e7, 1e5, 500.0) == pytest.approx(-5e4)
     assert ct.catenary_bending_moment(1e7, 1e5, 500.0, 0.0) == pytest.approx(-5e4)
+    # away from the TDP the curvature falls as 1 / (a cosh^2(x/a)): a = 200, x = 100 -> 0.00393224
+    assert ct.catenary_curvature(1e5, 500.0, 100.0) == pytest.approx(0.003932238664829638, rel=1e-12)
+    assert ct.catenary_bending_moment(1e7, 1e5, 500.0, 100.0) == pytest.approx(-39322.38664829638, rel=1e-12)
 
 
 def test_hetenyi_terms():
@@ -52,7 +79,22 @@ def test_hetenyi_terms():
     assert ct.max_reverse_moment(-100.0) == pytest.approx(6.7020, rel=1e-4)
     # exp(-pi/4) sin(pi/4) / 2 = 0.455938 * 0.707107 / 2 = 0.161198
     z = ct.max_seabed_deflection(-100.0, 1e7, lam)
-    assert z == pytest.approx(-100.0 * 0.161198 / (1e7 * lam**2), rel=1e-5)
+    assert z == pytest.approx(-1.6119847097241723e-05, rel=1e-12)
+
+
+def test_hetenyi_terms_away_from_the_touchdown_point():
+    lam = ct.winkler_characteristic(4e5, 1e7)
+    # xi = 2 m: -100 exp(-0.632456) cos(0.632456) = -42.85235; z = -1.570287e-5
+    assert ct.seabed_moment(-100.0, lam, 2.0) == pytest.approx(-42.8523501809293, rel=1e-12)
+    assert ct.seabed_deflection(-100.0, 1e7, lam, 2.0) == pytest.approx(-1.5702866527237117e-05, rel=1e-12)
+    # the reverse extremum at 3 pi / (4 lambda) = 7.450941 m is +6.701974 N m
+    xi_r = ct.reverse_moment_distance(lam)
+    assert xi_r == pytest.approx(7.450941199347075, rel=1e-12)
+    assert ct.seabed_moment(-100.0, lam, xi_r) == pytest.approx(6.701973970827336, rel=1e-12)
+    assert ct.seabed_moment(-100.0, lam, xi_r) == pytest.approx(ct.max_reverse_moment(-100.0), rel=1e-12)
+    # xi = 10 m: past the reverse extremum, +4.232016 N m and the deflection has changed sign
+    assert ct.seabed_moment(-100.0, lam, 10.0) == pytest.approx(4.232016425513061, rel=1e-12)
+    assert ct.seabed_deflection(-100.0, 1e7, lam, 10.0) == pytest.approx(4.377588743495911e-08, rel=1e-10)
 
 
 def test_bending_stress_and_pressure():

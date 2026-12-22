@@ -12,12 +12,18 @@ OCIMF *Mooring Equipment Guidelines* coefficient sets) and fluid density
   moment ``c = 1/2 rho C L^2 T``;
 * for a single drag coefficient on a heading-dependent area, the components
   ``c_x = 1/2 rho C A cos(beta)`` and ``c_y = 1/2 rho C A sin(beta)``;
-* the moment of a force about an axis at lever ``z_c - z_g`` and the yaw
-  moment of the resultant acting at an offset from midships.
+* the moment of a force about an axis at lever ``z_c - z_g``, and the signed
+  yaw moment ``N = x F_y - y F_x`` of a horizontal force applied at
+  ``(x, y)`` from midships (axes: ``x`` forward, ``y`` to port, ``z`` up;
+  ``N`` positive bow to port, anticlockwise seen from above).
 
-Mass radii of gyration estimated from main dimensions (typical ranges for
-ship-shaped hulls: ``k_xx`` about 0.30 to 0.40 B, ``k_yy`` and ``k_zz`` about
-0.25 to 0.26 L) and the mass moment of inertia ``I = m k^2`` are included.
+Mass radii of gyration are estimated from main dimensions, with ``B`` the
+moulded beam and ``L`` the length between perpendiculars. Typical ranges for
+ship-shaped hulls are ``k_xx`` about 0.30 to 0.40 B and ``k_yy``, ``k_zz``
+about 0.22 to 0.28 L (Journee and Massie, *Offshore Hydromechanics*, TU Delft,
+2001, Ch. 6). The defaults 0.34 B, 0.25 L and 0.26 L are mid-range screening
+values, not vessel data; replace them with the vessel's mass distribution
+when it is known. The mass moment of inertia is ``I = m k^2``.
 
 Any consistent units may be used.
 """
@@ -72,9 +78,16 @@ def lever_moment(force: float, point_height: float, axis_height: float) -> float
     return force * (point_height - axis_height)
 
 
-def offset_yaw_moment(force_x: float, force_y: float, offset: float) -> float:
-    """Yaw moment of the resultant ``sqrt(F_x^2 + F_y^2)`` acting at ``offset`` from midships."""
-    return math.sqrt(force_x**2 + force_y**2) * offset
+def offset_yaw_moment(force_x: float, force_y: float, longitudinal_offset: float,
+                      transverse_offset: float = 0.0) -> float:
+    """Signed yaw moment ``N = x F_y - y F_x`` about midships.
+
+    ``(force_x, force_y)`` is the horizontal force (``x`` forward, ``y`` to
+    port) applied at ``longitudinal_offset`` ``x`` forward of midships and
+    ``transverse_offset`` ``y`` to port of the centreline. Positive ``N`` turns
+    the bow to port. A force along the line through midships gives zero.
+    """
+    return longitudinal_offset * force_y - transverse_offset * force_x
 
 
 def radii_of_gyration(beam: float, length: float, roll_ratio: float = 0.34,
