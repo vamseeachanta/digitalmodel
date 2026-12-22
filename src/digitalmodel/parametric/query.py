@@ -258,8 +258,7 @@ def _handle_synthetic_rope_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str
     """T-N fatigue only: the full workflow also checks creep and minimum tension (#2744 item 5).
 
     The atlas holds bin damage, so creep rupture and compression are not evaluated here. The
-    result says so, and its ``screening_status`` is scoped to fatigue. Same wrapper and key
-    (``screening_scope``) as #5740.
+    result says so, and its ``screening_status`` is scoped to fatigue.
     """
     result = _handle_fatigue_bins(atlas, point)
     if result.get("in_range"):
