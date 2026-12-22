@@ -151,6 +151,14 @@ def solve(inp: A01Inputs) -> A01Result:
         raise ValueError("No grounded catenary: the line is taut")
     a = brentq(residual, lo, hi, xtol=1e-12, rtol=1e-14)
     s = math.sqrt(h * (h + 2 * a))
+    if s > length:
+        # The root needs more suspended line than exists, i.e. a negative
+        # grounded length: the line lifts off the seabed before the anchor and
+        # this grounded model does not apply.
+        raise ValueError(
+            f"No touchdown: the root needs {s:.4f} m suspended but the line is "
+            f"{length:.4f} m long, so the grounded length would be negative"
+        )
     horizontal = w * a
     vertical = w * s
     return A01Result(

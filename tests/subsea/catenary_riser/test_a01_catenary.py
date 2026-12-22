@@ -74,3 +74,14 @@ def test_changed_model_requires_review(tmp_path):
                      encoding="utf-8")
     with pytest.raises(ValueError, match="A01 model changed"):
         a01_inputs(tmp_path / "model")
+
+
+def test_short_line_without_touchdown_is_rejected():
+    # Review round 2: a 110 m line passes the chord check (hypot(55, 92.3222)
+    # = 107.46 m) but the grounded root needs about 120.24 m suspended, which
+    # would report -10.24 m grounded. That root is not physical.
+    import dataclasses
+
+    short = dataclasses.replace(a01_inputs(MODEL), segment_lengths_m=(110.0,))
+    with pytest.raises(ValueError, match="grounded length would be negative"):
+        solve(short)
