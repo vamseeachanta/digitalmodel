@@ -6,7 +6,10 @@ Engineering calculations (EC) · source revision `a4f93b328` · screening
 
 Choose the quantity needed before processing a record. The response-spectrum
 workflow produces ground kinematics. Use `integrate_sdof` separately for linear
-relative oscillator motion. The elastic layer model returns a scalar amplification.
+relative oscillator motion, and `elastic_response_spectrum` for its peak over a
+set of periods (it refuses a time step above T/10). `intensity_measures` gives
+PGA, Arias intensity, CAV and D5-95. The elastic layer model returns a scalar
+amplification.
 
 ## 2. Inputs and outputs
 
@@ -29,6 +32,10 @@ relative oscillator motion. The elastic layer model returns a scalar amplificati
 | `router` | Preprocessing configuration to CSV, HTML and screening metadata | [src/digitalmodel/seismic/response_spectrum/workflow.py:L16-L47] |
 | `SDOFResult` | Time, relative motion and absolute acceleration in SI | [src/digitalmodel/seismic/sdof.py:L37-L50] |
 | `integrate_sdof` | Uniform time, ground acceleration, period and oscillator settings to motion history | [src/digitalmodel/seismic/sdof.py:L53-L162] |
+| `ResponseSpectrum` | Periods (s), damping ratio, SD (m), PSV (m/s), PSA and SA (m/s²) | [src/digitalmodel/seismic/spectrum.py:L38-L47] |
+| `elastic_response_spectrum` | Uniform record, periods and damping ratio to elastic spectrum | [src/digitalmodel/seismic/spectrum.py:L50-L99] |
+| `IntensityMeasures` | PGA (m/s²), Arias intensity and CAV (m/s), D5-95 (s) | [src/digitalmodel/seismic/spectrum.py:L102-L109] |
+| `intensity_measures` | Record and gravity to peak, cumulative and duration measures | [src/digitalmodel/seismic/spectrum.py:L112-L146] |
 
 Table 1. Public definitions and their implementation.
 
@@ -83,5 +90,6 @@ and trapezoidal integration. Neither step calls the oscillator solver.
 
 ## 10. Coverage and open items
 
-NOT_EVALUATED — nonlinear response, multilayer transfer, site calibration
-and design-spectrum compliance. The preprocessing router supplies no limit.
+NOT_EVALUATED — nonlinear (constant-ductility) response, multilayer
+transfer, site calibration and design-spectrum compliance. The elastic
+spectrum is not yet wired into the response-spectrum workflow report. The preprocessing router supplies no limit.
