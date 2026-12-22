@@ -43,26 +43,44 @@ def test_k_tau_branches():
 
 # --- web shear buckling stress (formula + JO reuse) --------------------------
 def test_web_shear_buckling_stress_elastic():
-    web = WebPanel(depth_mm=1000.0, thickness_mm=12.0, panel_length_mm=2000.0)
+    # An 8 mm web stays elastic: tau_e = 75.55 MPa <= 0.5 tau_y = 102.48 MPa.
+    web = WebPanel(depth_mm=1000.0, thickness_mm=8.0, panel_length_mm=2000.0)
     tau_cr = web_shear_buckling_stress(web, STEEL_AH36)
-    # Recompute tau_e (k_tau=6.34) and confirm it is the elastic value (<0.5 fy).
     k = 6.34
     tau_e = (k * math.pi ** 2 * 206000.0 / (12.0 * (1 - 0.3 ** 2))
-             * (12.0 / 1000.0) ** 2)
-    assert tau_e <= 0.5 * STEEL_AH36.yield_strength
+             * (8.0 / 1000.0) ** 2)
+    tau_y = STEEL_AH36.yield_strength / math.sqrt(3.0)
+    assert tau_e <= 0.5 * tau_y
     assert math.isclose(tau_cr, tau_e, rel_tol=1e-9)   # elastic: no knockdown
 
 
+def test_web_shear_buckling_stress_12mm_is_inelastic():
+    # Re-pinned for #5788. This test used to assert the 12 mm web was elastic
+    # because the knockdown was measured against 0.5 fy = 177.5 MPa. The shear
+    # reference is tau_y = fy/sqrt(3) = 204.96 MPa, so tau_e = 169.98 MPa is
+    # above 0.5 tau_y = 102.48 MPa and Johnson-Ostenfeld applies:
+    # tau_cr = tau_y (1 - tau_y / (4 tau_e)) = 143.17 MPa.
+    web = WebPanel(depth_mm=1000.0, thickness_mm=12.0, panel_length_mm=2000.0)
+    tau_cr = web_shear_buckling_stress(web, STEEL_AH36)
+    k = 6.34
+    tau_e = (k * math.pi ** 2 * 206000.0 / (12.0 * (1 - 0.3 ** 2))
+             * (12.0 / 1000.0) ** 2)
+    tau_y = STEEL_AH36.yield_strength / math.sqrt(3.0)
+    assert tau_e > 0.5 * tau_y
+    assert math.isclose(tau_cr, tau_y * (1 - tau_y / (4 * tau_e)), rel_tol=1e-12)
+    assert tau_cr == pytest.approx(143.17, abs=0.005)
+
+
 def test_web_shear_buckling_stress_inelastic_knockdown():
-    # Thick web -> tau_e > 0.5 fy -> Johnson-Ostenfeld reduces it below tau_e.
+    # Thick web -> tau_e > 0.5 tau_y -> Johnson-Ostenfeld reduces it below tau_e.
     web = WebPanel(depth_mm=1000.0, thickness_mm=25.0, panel_length_mm=2000.0)
     tau_cr = web_shear_buckling_stress(web, STEEL_AH36)
     k = 6.34
     tau_e = (k * math.pi ** 2 * 206000.0 / (12.0 * (1 - 0.3 ** 2))
              * (25.0 / 1000.0) ** 2)
-    assert tau_e > 0.5 * STEEL_AH36.yield_strength
+    assert tau_e > 0.5 * STEEL_AH36.yield_strength / math.sqrt(3.0)
     assert tau_cr < tau_e                               # knocked down
-    assert tau_cr < STEEL_AH36.yield_strength
+    assert tau_cr < STEEL_AH36.yield_strength / math.sqrt(3.0)
 
 
 # --- web frame shear check ---------------------------------------------------

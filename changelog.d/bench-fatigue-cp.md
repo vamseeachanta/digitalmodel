@@ -1,0 +1,1 @@
+- benchmarks/fatigue-cp: scored benchmark of 188 cases for fatigue (S-N, Miner, SCF, hot spot, spectral, crack growth) and corrosion protection (DNV-RP-B401, DNV-RP-F103, ISO 15589-2, API RP 1632, corrosion allowance); 184 pass. The failures are tracked in #5787, #5789 and #5790. Run it with `python benchmarks/fatigue-cp/run.py`.

@@ -386,8 +386,14 @@ def _resolve_capex_adapter() -> Callable[[EconomicsInput], tuple[float, str]]:
     then falls back to the digitalmodel GoM benchmark.
     """
 
-    def _estimate_capex(inp: EconomicsInput) -> tuple[float, str]:
-        """Estimate CAPEX trying CostPredictor, then GoM benchmark fallback."""
+    def _estimate_capex(
+        inp: EconomicsInput, money_year: Optional[int] = None
+    ) -> tuple[float, str]:
+        """Estimate CAPEX trying CostPredictor, then GoM benchmark fallback.
+
+        ``money_year`` restates only the 2024-basis GoM benchmark (#3961);
+        the CostPredictor figure is returned as the predictor gives it.
+        """
         # --- Primary: worldenergydata ML cost predictor ---
         try:
             from worldenergydata.cost import CostPredictor, CostDataPoint, load_public_dataset
@@ -460,6 +466,7 @@ def _resolve_capex_adapter() -> Callable[[EconomicsInput], tuple[float, str]]:
             production_capacity_bopd=inp.production_capacity_bopd,
             water_depth=inp.water_depth_m,
             tieback_distance_km=tieback_km,
+            money_year=money_year,
         )
         # Convert from USD billions to USD millions
         capex_mm = est.base_usd_bn * 1_000.0
@@ -628,11 +635,14 @@ def _numpy_financial_metrics(cashflows: np.ndarray, discount_rate: float) -> dic
 # ---------------------------------------------------------------------------
 
 
-def _estimate_opex_mm_per_yr(inp: EconomicsInput) -> float:
+def _estimate_opex_mm_per_yr(
+    inp: EconomicsInput, money_year: Optional[int] = None
+) -> float:
     """Estimate annual OPEX in USD MM.
 
     Uses user-provided opex_usd_per_bbl if available, otherwise falls back
-    to the digitalmodel GoM OPEX benchmark.
+    to the digitalmodel GoM OPEX benchmark. ``money_year`` restates only that
+    2024-basis benchmark (#3961); a user-provided rate is taken as given.
     """
     if inp.opex_usd_per_bbl is not None:
         annual_bbl = inp.production_capacity_bopd * 365.0
@@ -646,6 +656,7 @@ def _estimate_opex_mm_per_yr(inp: EconomicsInput) -> float:
         host_type=host,
         production_capacity_bopd=inp.production_capacity_bopd,
         field_age_years=5,  # mid-life reference
+        money_year=money_year,
     )
     return est.base_usd_mm_per_yr
 
@@ -1054,6 +1065,8 @@ def build_economics_schedule(
     capex_usd_mm: Optional[float] = None,
     opex_usd_mm_per_yr: Optional[float] = None,
     abex_usd_mm: Optional[float] = None,
+    *,
+    money_year: Optional[int] = None,
 ) -> "CashFlowSchedule":
     """Build a worldenergydata CashFlowSchedule from an EconomicsInput.
 
@@ -1067,6 +1080,14 @@ def build_economics_schedule(
     capex_usd_mm, opex_usd_mm_per_yr, abex_usd_mm : float, optional
         Pre-computed cost overrides.  When omitted, costs are estimated
         via the same adapters used in :func:`evaluate_economics`.
+    money_year : int, optional
+        Keyword only (#3961). Restates the 2024-basis digitalmodel screening
+        CAPEX and OPEX benchmarks, and the 7 % of CAPEX ABEX fallback that
+        follows the CAPEX, to this money year through
+        :func:`~digitalmodel.field_development._money_year.restatement`.
+        Costs passed in, set on ``inp`` or returned by a worldenergydata
+        estimator (CostPredictor, DecommissioningCostEstimator) are used as
+        given. ``None`` keeps the 2024 basis.
 
     Returns
     -------
@@ -1078,20 +1099,51 @@ def build_economics_schedule(
     ------
     ImportError
         If ``worldenergydata.economics.dcf`` is not available.
+        Also raised when ``money_year`` is given, a cost comes from a
+        2024-basis digitalmodel benchmark and the worldenergydata cost index
+        is not importable, so the year cannot be applied. The schedule holds
+        amounts only, so 2024 figures are never returned for another year.
+    ValueError
+        If ``money_year`` is not an integer year or, with the worldenergydata
+        cost index importable, not covered by it.
     """
     from worldenergydata.economics.dcf import CashFlowSchedule
+
+    from ._money_year import HELD_BASIS_YEAR as _HELD_BASIS_YEAR
+    from ._money_year import restatement
+
+    # Validate the year before any cost is estimated, even when every cost is
+    # supplied and nothing is restated.
+    money = restatement(money_year)
+
+    def _refuse_unrestated(cost: str) -> None:
+        # The schedule carries amounts only, no basis text, so a requested
+        # year that cannot be applied to a 2024 benchmark is an error (#3961).
+        if money.unavailable:
+            raise ImportError(
+                f"money_year={money_year} requested but the {cost} comes from "
+                f"the {_HELD_BASIS_YEAR} digitalmodel benchmark and "
+                "worldenergydata.cost.calibration.index_adjustment is not "
+                "importable; install worldenergydata-cost, supply the cost, "
+                "or omit money_year"
+            )
 
     n = inp.field_life_years
 
     # --- Resolve costs if not provided ---
+    if opex_usd_mm_per_yr is None and inp.opex_usd_per_bbl is None:
+        _refuse_unrestated("OPEX")
+
     if capex_usd_mm is None:
         if inp.capex_usd_mm is not None:
             capex_usd_mm = inp.capex_usd_mm
         else:
-            capex_usd_mm, _ = _resolve_capex_adapter()(inp)
+            capex_usd_mm, capex_source = _resolve_capex_adapter()(inp, money_year)
+            if capex_source.startswith("digitalmodel GoM benchmark"):
+                _refuse_unrestated("CAPEX")
 
     if opex_usd_mm_per_yr is None:
-        opex_usd_mm_per_yr = _estimate_opex_mm_per_yr(inp)
+        opex_usd_mm_per_yr = _estimate_opex_mm_per_yr(inp, money_year)
 
     if abex_usd_mm is None:
         if inp.abex_usd_mm is not None:

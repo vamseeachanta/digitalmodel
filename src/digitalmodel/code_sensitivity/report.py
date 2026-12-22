@@ -4,6 +4,7 @@ Every code_sensitivity module renders through this template; no calculation or a
 """
 from __future__ import annotations
 
+import base64
 from dataclasses import dataclass
 from html import escape
 import math
@@ -132,6 +133,69 @@ _REFERENCES = {
 }
 
 
+@dataclass(frozen=True)
+class Figure:
+    """A picture for the report: generated SVG markup or PNG bytes, with a caption.
+
+    ``svg`` is inserted as markup and must come from a trusted generator; ``png`` is embedded
+    as a data URI. ``link`` is the id of the table the caption links to.
+    """
+    caption: str
+    svg: str = ""
+    png: bytes = b""
+    alt: str = ""
+    link: str = ""
+
+    def __post_init__(self):
+        if bool(self.svg) == bool(self.png):
+            raise ValueError("a figure needs exactly one of svg or png")
+        if not self.caption:
+            raise ValueError("a figure needs a caption")
+
+
+@dataclass(frozen=True)
+class FeaDetail:
+    """Solved-FEA evidence for page 2: comparison, mesh convergence, contour, findings, limits.
+
+    Tables are (headers, *rows) tuples of text. ``headline`` replaces the page-1 FEA line.
+    """
+    headline: str
+    method: str
+    comparison: tuple[tuple[str, ...], ...]
+    comparison_caption: str
+    convergence: tuple[tuple[str, ...], ...]
+    convergence_caption: str
+    findings: tuple[str, ...]
+    limits: tuple[str, ...]
+    contour: Figure | None = None
+
+
+def _figure(fig, css="figure"):
+    if fig.svg:
+        body = fig.svg
+    else:
+        data = base64.b64encode(fig.png).decode("ascii")
+        body = f'<img src="data:image/png;base64,{data}" alt="{_esc(fig.alt or fig.caption)}">'
+    caption = (f'<a href="#{_esc(fig.link)}">{_esc(fig.caption)}</a>' if fig.link else _esc(fig.caption))
+    return f'<figure class="{css}">{body}<figcaption class="caption">{caption}</figcaption></figure>'
+
+
+def _detail(detail):
+    out = [f'<p>{_esc(detail.method)}</p>', '<h2>Codes and FEA, check by check</h2>',
+           _table(detail.comparison[0], detail.comparison[1:]).replace('<table>', '<table id="fea-comparison">', 1),
+           f'<p class="caption">{_esc(detail.comparison_caption)}</p>',
+           '<h2>Mesh convergence</h2>',
+           _table(detail.convergence[0], detail.convergence[1:]).replace('<table>', '<table id="fea-convergence">', 1),
+           f'<p class="caption">{_esc(detail.convergence_caption)}</p>']
+    if detail.contour:
+        out.append(_figure(detail.contour, "figure contour"))
+    out += ['<h2>What the FEA shows that the codes do not</h2>',
+            '<ul>' + ''.join(f'<li>{_esc(f)}</li>' for f in detail.findings) + '</ul>',
+            '<h2>Limits of the linear model</h2>',
+            '<ul>' + ''.join(f'<li>{_esc(f)}</li>' for f in detail.limits) + '</ul>']
+    return out
+
+
 def input_assessments(result, references=None):
     """Flag outside evidenced coverage; flag absent coverage separately as unestablished.
 
@@ -206,6 +270,16 @@ tr { break-inside: avoid; }
 """
 
 
+# Added only when a page uses a picture, FEA detail or improvements, so other pages are unchanged.
+_CSS_PARTS = """
+.front-row { display: grid; grid-template-columns: 1fr 82mm; gap: 3mm; align-items: start; }
+.figure { margin: 0; }
+.figure svg, .figure img { width: 100%; height: auto; display: block; }
+.contour { max-width: 120mm; margin: 2mm auto; }
+.improve { break-before: page; page-break-before: always; }
+"""
+
+
 def _fea_rows(result, fea):
     rows = capacity_rows(result["module"]) if fea is None else tuple(fea)
     if any(not isinstance(r, CapacityRow) for r in rows):
@@ -256,7 +330,7 @@ def _side_table(rows):
     return head + ''.join(body) + '</tbody></table>'
 
 
-def _capacity_section(result, chosen, rows, preparation):
+def _capacity_section(result, chosen, rows, preparation, detail=None):
     unit = result["unit"]
     side = [("Kind", "Basis", f"Value ({unit})", "Verdict", "Ratio to chosen", "Status / evidence")]
     side += [("Code in digitalmodel", r["code"], _num(r["value"]), r["verdict"], _num(r["ratio_to_chosen"]),
@@ -270,6 +344,8 @@ def _capacity_section(result, chosen, rows, preparation):
            f'<p>{_esc(result["quantity"][:1].upper() + result["quantity"][1:])}. Code values are those of page 1. '
            'An FEA or other value appears only with the evidence that produced it; '
            'otherwise the row names what is missing.</p>', _side_table(side)]
+    if detail:
+        out += _detail(detail)
     if any(r.kind == FEA and not r.established for r in rows):
         out.append('<p class="caption">FEA rows without a value have no solved FE model. The digitalmodel FE '
                    'chains that solve need MAPDL (licensed) or CalculiX; the table does not average or rank '
@@ -292,12 +368,14 @@ def _capacity_section(result, chosen, rows, preparation):
     if preparation:
         out.append(f'<p>FE input prepared for this case: {_esc(preparation.filename)} '
                    f'(SHA-256 {_esc(preparation.sha256)}), written by {_esc(preparation.tool)}. '
-                   'It is in the appendix. It has not been solved.</p>')
+                   + ('It is in the appendix and was solved for the values above.</p>' if detail else
+                      'It is in the appendix. It has not been solved.</p>'))
     out.append('</section>')
     return out
 
 
-def render_report(result: Mapping[str, Any], *, references=None, fea=None, revision=None) -> str:
+def render_report(result: Mapping[str, Any], *, references=None, fea=None, revision=None,
+                  picture=None, fea_detail=None, preparation=None, improvements=()) -> str:
     """Render the calculation-report template for any code_sensitivity result.
 
     Page 1: the answer, inputs, code spread, conclusion, FEA status and blank sign-off.
@@ -306,6 +384,9 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
 
     ``fea`` replaces the module's registered ``CapacityRow`` entries (``None`` keeps them,
     ``()`` lists none). ``revision`` labels the issue, for example ``"r2"``.
+    ``picture`` (a ``Figure``) goes on page 1 beside the inputs; ``fea_detail`` (a ``FeaDetail``)
+    adds the solved-FEA comparison, convergence and contour to page 2; ``preparation`` replaces
+    the module's prepared FE input; ``improvements`` adds a continual-improvement section.
     Sign-off fields are always empty; there is intentionally no author/date API.
     Print at A4, 100%, with browser headers/footers disabled.
     """
@@ -313,15 +394,16 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
     chosen = next(r for r in result["codes"] if r["code"] == result["chosen_code"])
     assessments = input_assessments(result, references)
     rows = _fea_rows(result, fea)
-    preparation = fea_preparation(result)
+    preparation = preparation or fea_preparation(result)
     conclusion = ("Comparable codes change the verdict." if result["verdict_changes"] else
                   "No comparable verdict changes." if chosen["verdict"] is not None else
                   "Capacity and acceptance verdict are not established.")
-    fea_line = _fea_line(rows)
+    fea_line = fea_detail.headline if fea_detail else _fea_line(rows)
     label = f"Calculation report {revision}" if revision else "Calculation report"
     front = ['<section class="summary">', f'<h1>{_esc(result["title"])}</h1>',
              f'<p class="meta">{_esc(label)} · code spread · module {_esc(result["module"])}</p>',
              f'<p class="answer"><b>Answer.</b> {_esc(_answer(result, chosen, conclusion, fea_line))}</p>',
+             *(['<div class="front-row"><div>'] if picture else []),
              '<h2>Inputs</h2><div class="inputs">']
     for a in assessments:
         name = a["name"]
@@ -332,6 +414,7 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
                      f'{_esc(flag + a["reason"])}</div>')
     front += ['</div><p>Flags concern evidenced coverage, not validity. Standard sizes: '
               'see input evidence in appendix; test values are not catalogue sizes.</p>',
+              *([f'</div>{_figure(picture)}</div>'] if picture else []),
               '<h2>Chosen code</h2>',
               f'<p><b>{_esc(chosen["code"])}: {_num(chosen["value"])}{_esc(_unit_text(result["unit"]))} '
               f'— {_verdict(chosen["verdict"])}</b><br>{_esc(result["quantity"])}</p>',
@@ -351,7 +434,12 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
               '<div class="signoff"><h2>Sign-off</h2>',
               _table(("Prepared", "Checked", "Approved", "Date"), [("", "", "", "")]),
               '</div></section>']
-    capacity = _capacity_section(result, chosen, rows, preparation)
+    capacity = _capacity_section(result, chosen, rows, preparation, fea_detail)
+    if improvements:
+        capacity += ['<section class="improve"><h1>Continual improvement</h1>',
+                     '<p>Long-term items for the method, the tools and the template; none changes '
+                     'the values of this issue.</p>',
+                     '<ol>' + ''.join(f'<li>{_esc(i)}</li>' for i in improvements) + '</ol></section>']
     appendix = ['<section class="appendix"><h1>Appendix — full working</h1>',
                 '<h2>Where the spread comes from</h2>', f'<p>{_esc(result["note"])}</p>',
                 '<h2>Input evidence and standard sizes</h2>',
@@ -377,19 +465,25 @@ def render_report(result: Mapping[str, Any], *, references=None, fea=None, revis
     appendix += ['<h2>Exclusions</h2>', _table(("Code", "Reason"),
                  [(r["code"], r["reason"]) for r in result["not_comparable"]])]
     if preparation:
-        appendix += ['<h2>Prepared FE input (not solved)</h2>',
+        appendix += [f'<h2>{"FE input (solved)" if fea_detail else "Prepared FE input (not solved)"}</h2>',
                      f'<p>{_esc(preparation.filename)}, SHA-256 {_esc(preparation.sha256)}, '
                      f'from {_esc(preparation.tool)}.</p>',
                      '<ul>' + ''.join(f'<li>{_esc(a)}</li>' for a in preparation.assumptions) + '</ul>',
                      f'<details><summary>Show {_esc(preparation.filename)}</summary>'
                      f'<pre>{_esc(preparation.text)}</pre></details>']
     appendix.append('</section>')
-    return ReportRenderer().render_html(front + capacity + appendix, title=_esc(result["title"]), css=_CSS)
+    css = _CSS + _CSS_PARTS if (picture or fea_detail or improvements) else _CSS
+    return ReportRenderer().render_html(front + capacity + appendix, title=_esc(result["title"]), css=css)
 
 
-def write_report(result, path, *, references=None, fea=None, revision=None) -> Path:
-    """Write one self-contained UTF-8/LF HTML file, without sidecars."""
+def write_report(result, path, *, references=None, fea=None, revision=None, **parts) -> Path:
+    """Write one self-contained UTF-8/LF HTML file, without sidecars.
+
+    ``parts`` are the optional ``render_report`` keywords (picture, fea_detail, preparation,
+    improvements).
+    """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_report(result, references=references, fea=fea, revision=revision), encoding="utf-8", newline="\n")
+    path.write_text(render_report(result, references=references, fea=fea, revision=revision, **parts),
+                    encoding="utf-8", newline="\n")
     return path

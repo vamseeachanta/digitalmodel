@@ -94,8 +94,11 @@ def chart(rows, waterfall=False):
     title = ("Force steps from the one-hour mean (N)" if waterfall else "Design basis force by code (N)")
     top, row_h, scale, x0, gap = 74, 36, 560/max(r["F_N"] for r in rows), 330, 26
     starts = [i for i, r in enumerate(rows) if i == 0 or rows[i-1]["group"] != r["group"]]
-    ys = [top + i*row_h + gap*sum(1 for k in starts if k <= i) for i in range(len(rows))]
-    bottom = ys[-1] + row_h
+    # A reduced row needs a line under its bar for the net force label.
+    extra = 18 if waterfall else 0
+    reduced = [waterfall and abs(r["code_factor_N"]) > 0.05 for r in rows]
+    ys = [top + i*row_h + gap*sum(1 for k in starts if k <= i) + extra*sum(reduced[:i]) for i in range(len(rows))]
+    bottom = ys[-1] + row_h + (extra if reduced[-1] else 0)
     height = bottom + 70
     out = _open("forces", 1160, height, title + "; density 1.225 kg/m3, A = 1 m2, Cf = 1")
     for tick in range(0, 1000, 100):
@@ -121,18 +124,21 @@ def chart(rows, waterfall=False):
             pieces = [(0, r["F_N"], GROUP_COLOURS[r["group"]], f"{r['code']}: {r['F_N']:.1f} N")]
         for a, b, colour, tip in pieces:
             out.append(_rect(x0 + min(a, b)*scale, y+5, abs(b-a)*scale, 20, colour, f"{r['code']}. {tip}"))
-        if waterfall and abs(r["code_factor_N"]) > 0.05:
-            # The reduction is drawn back over the averaging step; the line marks the final force.
+        if reduced[i]:
+            # The reduction is drawn back over the averaging step; the line marks the net force, and the
+            # net force is labelled at that line, below the bar, not at the end of the reduced step.
             a = x0 + r["F_N"]*scale
-            out.append(f'<line x1="{a:.1f}" x2="{a:.1f}" y1="{y+1}" y2="{y+29}" stroke="{INK}" stroke-width="2"/>')
+            out.append(f'<line x1="{a:.1f}" x2="{a:.1f}" y1="{y+1}" y2="{y+40}" stroke="{INK}" stroke-width="2"/>')
             out.append(_text(a + (r["F0_N"] + r["averaging_N"] - r["F_N"])*scale/2, y+19.5, f"{r['code_factor_N']:+.1f}", "b", "middle"))
-        end = max(max(a, b) for a, b, *_ in pieces)
-        out.append(_text(x0 + end*scale + 8, y+20, f"{r['F_N']:.1f}" + (" final" if end > r["F_N"] + 0.05 else ""), "b"))
+            out.append(_text(a + 6, y+41, f"{r['F_N']:.1f} net force (black line)", "b"))
+        else:
+            end = max(max(a, b) for a, b, *_ in pieces)
+            out.append(_text(x0 + end*scale + 8, y+20, f"{r['F_N']:.1f}", "b"))
     y = bottom + 44
     if waterfall:
         x = 15
         for key, label in (("base", "Hour base (one-hour mean force)"), ("averaging", "Averaging step to the code's period"),
-                           ("factor", "Code factor step (BS 6349-1: a reduction; black line = final force)")):
+                           ("factor", "Code factor step (BS 6349-1: a reduction; black line = net force)")):
             out.append(_rect(x, y-11, 14, 14, STEP_COLOURS[key], label))
             out.append(_text(x+20, y, label))
             x += 30 + 7.2*len(label)
@@ -334,7 +340,10 @@ def _ramp(i: int) -> str:
 
 
 def period_chart(model, asce_curve, ufc, older_api, speeds_kn=(20, 60, 100), knot=0.514444):
-    """Speed ratio against averaging period; all curves meet at 1 on the hourly mean."""
+    """Speed ratio against averaging period; every curve drawn to one hour meets 1 there.
+
+    The older API gust factor is defined only up to 60 s and stops there.
+    """
     out = _open("ratio-period", 1160, 520, "Gust factor: largest t-second mean over the hourly mean, against averaging period t")
     left, right, top, bottom = 300, 1000, 70, 440
     log = _scale(math.log10(3), math.log10(3600), left, right)
