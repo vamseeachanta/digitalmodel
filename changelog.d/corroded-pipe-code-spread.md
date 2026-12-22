@@ -1,0 +1,1 @@
+- `code_sensitivity` registers `corroded_pipe_pressure`: one blunt defect through ASME B31G (2012) original and modified and DNV-RP-F101 (2010) Part B at one design factor, with a hand-checked case (11.474, 11.702 and 11.430 MPa; the verdict changes at 11.45 MPa) and a calculation report in `docs/domains/asset-integrity/corroded-pipe-code-spread.md`.
