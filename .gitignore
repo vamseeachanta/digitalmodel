@@ -307,6 +307,15 @@ docs/reports/*
 !/docs/reports/modules/passing_ship/results.json
 !/docs/reports/modules/passing_ship/manifest.json
 
+# Retain the deterministic subsea pipeline module report deliverables (#3313).
+!/docs/reports/modules/subsea_pipeline/
+/docs/reports/modules/subsea_pipeline/*
+!/docs/reports/modules/subsea_pipeline/README.md
+!/docs/reports/modules/subsea_pipeline/index.html
+!/docs/reports/modules/subsea_pipeline/changes.json
+!/docs/reports/modules/subsea_pipeline/results.json
+!/docs/reports/modules/subsea_pipeline/manifest.json
+
 # Retain the deterministic pipelay module report deliverables (#3312).
 !/docs/reports/modules/pipelay/
 /docs/reports/modules/pipelay/*
@@ -810,6 +819,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_passing_ship_module_report.py
 !/scripts/reports/build_river_currents_module_report.py
 !/scripts/reports/build_pipelay_module_report.py
+!/scripts/reports/build_subsea_pipeline_module_report.py
 !/scripts/reports/build_pipe_cross_section_module_report.py
 !/scripts/reports/build_hipps_module_report.py
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
