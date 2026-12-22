@@ -97,6 +97,8 @@ screens sway, surge and yaw damping against keel clearance
 [Tubular column in compression across codes](domains/structural/tubular-column-code-spread.md) compares API RP 2A-WSD and EN 1993-1-1 on one tube; tests live in `tests/code_sensitivity/test_tubular_column_codes.py`.
 [Berthing energy across codes](domains/mooring/berthing-energy-code-spread.md) compares the fender rated energy one ship needs under PIANC 2002 and WG211, BS 6349-4, EAU, ROM and UFC; tests live in `tests/code_sensitivity/test_berthing_energy_codes.py`.
 [Lift-point member in tension across codes](domains/lifting/lift-point-tension-code-spread.md) compares DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD on one 40 t lift; tests live in `tests/code_sensitivity/test_lift_point_codes.py`.
+[Tug towline breaking load across class rules](domains/marine_ops/towline-mbl-code-spread.md) compares the required minimum breaking load of one 60 t bollard pull under DNVGL-RU-SHIP 2020, the DNV 2010 ship rules and ABS 2014; tests live in `tests/code_sensitivity/test_towline_codes.py`.
+[Splash-zone corrosion allowance across codes](domains/corrosion/splash-allowance-code-spread.md) compares the allowance one 25-year carbon-steel structure needs under NORSOK M-001 and the DNV-OS-J101 rate range; tests live in `tests/code_sensitivity/test_splash_allowance_codes.py`.
 
 [Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
 
