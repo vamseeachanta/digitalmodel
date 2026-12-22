@@ -157,3 +157,21 @@ def test_convex_pentagon_far_from_origin_is_exported(tmp_path):
         total += 0.5 * (u[0] * w[1] - u[1] * w[0])
         assert struct.unpack_from("<3f", raw, 84 + 50 * f) == (0.0, 0.0, 1.0)
     assert total == 4.0
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_line_given_as_polygon_that_float32_widens(tmp_path, writer):
+    """Review r3 point 1. Four collinear points, each step exactly
+    (1/256 + 2**-33, 1, 0) m: every input fan cross product is zero. Near 1e6 m
+    the float32 spacing is 1/16 m, so the X offsets 7/256 + k (1/256 + 2**-33)
+    store as 0, 1/16, 1/16, 1/16 m and each stored fan triangle has area
+    (1/16 x 1) / 2 = 1/32 m^2. Refused on the input area, before any file."""
+    def f32(v):
+        return struct.unpack("<f", struct.pack("<f", v))[0]
+
+    pts = tuple((1e6 + 7 / 256 + k * (1 / 256 + 2**-33), k + 2**-27, 0.0) for k in range(4))
+    assert [f32(p[0]) - 1e6 for p in pts] == [0.0, 1 / 16, 1 / 16, 1 / 16]
+    g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
+    with pytest.raises(CadExportError, match="zero-area"):
+        writer(g, tmp_path / "line")
+    assert not (tmp_path / "line").exists()

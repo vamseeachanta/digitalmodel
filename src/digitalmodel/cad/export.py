@@ -9,9 +9,10 @@ polygons; a concave, self-intersecting or non-planar polygon refuses the export
 (a fan would add or reverse area). No welding, repair or re-orientation is
 applied: winding is kept, and a triangle whose stored float32 vertices have
 zero area, in the input or as stored, refuses the export instead of being
-dropped, and so does a triangle whose stored winding is reversed. Areas and STL normals
-are computed from the float32 coordinates that are written, so a triangle that
-collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m, where the
+dropped, and so does a triangle whose stored winding is reversed. This holds
+for each fan triangle of a polygon as well as for a standalone triangle. Areas
+and STL normals are computed from the float32 coordinates that are written,
+so a triangle that collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m, where the
 float32 spacing is 2**-4 = 0.0625 m) is refused.
 
 Formats:
@@ -115,10 +116,10 @@ def _check_convex_planar(pts: list[Point3D]) -> list[float]:
 def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]], int]:
     """Return (triangles as point-index triples, count of skipped non-surface entities).
 
-    Polygon shape, and a standalone triangle's area, are checked on the input
-    coordinates; every triangle's area, and its orientation against the input
-    normal (the polygon's Newell normal or the triangle's own cross product),
-    on the float32 coordinates that are written (``stored_point``).
+    Polygon shape is checked on the input coordinates. Every output triangle
+    (standalone, or one fan triangle of a polygon) must have non-zero area both
+    in the input and in the float32 coordinates that are written
+    (``stored_point``), and the same winding in both.
     """
     triangles: list[tuple[int, int, int]] = []
     skipped = 0
@@ -139,17 +140,16 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
         if len(indices) < 3:
             raise CadExportError("a surface entity needs at least three vertices")
         if len(indices) > 3:
-            normal = _check_convex_planar([geometry.points[i] for i in indices])
-        else:
-            normal = _cross(*(geometry.points[i] for i in indices))
-            if not math.hypot(*normal) > 0.0:
-                raise CadExportError("zero-area triangle; the exporter does not repair geometry")
+            _check_convex_planar([geometry.points[i] for i in indices])
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
+            # Each output triangle, fan or standalone: non-zero area in the input,
+            # non-zero area as stored, and the stored winding that of the input.
+            n_in = _cross(*(geometry.points[i] for i in tri))
             n = _cross(*(at(i) for i in tri))
-            if not math.hypot(*n) > 0.0:
+            if not math.hypot(*n_in) > 0.0 or not math.hypot(*n) > 0.0:
                 raise CadExportError("zero-area triangle; the exporter does not repair geometry")
-            if not _dot(n, normal) > 0.0:
+            if not _dot(n, n_in) > 0.0:
                 raise CadExportError("triangle reversed after float32 rounding")
             triangles.append(tri)
     if not triangles:
