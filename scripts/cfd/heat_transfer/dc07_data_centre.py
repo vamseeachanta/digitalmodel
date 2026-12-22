@@ -769,6 +769,11 @@ def finish(root: Path, cfg: dict, out: dict) -> dict:
     return out
 
 
+def _no_verdict(check: dict) -> dict:
+    """The diagnostic interval without a verdict key: it is shown, never judged."""
+    return {key: val for key, val in check.items() if key != "verdict"}
+
+
 def compare(cfg: dict, out: dict) -> dict:
     band, meas, runs = cfg["band"], out["measured"], out["runs"]
     grids = list(cfg["grid"]["levels"])
@@ -791,7 +796,7 @@ def compare(cfg: dict, out: dict) -> dict:
                      "check": interval_check(err, u_num, u_d, band["per_sensor_k"], k),
                      "check_alt_accuracy": interval_check(err, u_num, u_d_alt, band["per_sensor_k"], k),
                      # diagnostic only: the 3 x spread fallback in place of a grid order; gives no verdict
-                     "screening_diagnostic": interval_check(err, u_scr, u_d, band["per_sensor_k"], k)})
+                     "screening_diagnostic": _no_verdict(interval_check(err, u_scr, u_d, band["per_sensor_k"], k))})
     errors = np.array([r["E_k"] for r in rows])
     u_nums = [r["check"]["u_num"] for r in rows]
     u_num_mean = None if None in u_nums else float(np.mean(u_nums))
@@ -808,10 +813,14 @@ def compare(cfg: dict, out: dict) -> dict:
         a, b = runs["authors_file-medium"], runs["authors_file-authors"]
         d = np.array(a["sensor_c"]) - np.array(b["sensor_c"])
         prev = (np.array(a["sensor_c"]) - a["sensor_drift_k"]) - (np.array(b["sensor_c"]) - b["sensor_drift_k"])
-        j = int(np.abs(d).argmax())
+        j, jp = int(np.abs(d).argmax()), int(np.abs(prev).argmax())
         mesh_check = {"max_abs_k": float(np.abs(d).max()), "mean_k": float(d.mean()), "per_sensor_k": d.tolist(),
                       "previous_window_per_sensor_k": prev.tolist(), "max_abs_unit": meas["unit"][j],
-                      "max_abs_previous_window_k": float(prev[j]),
+                      # signed previous-window difference at the sensor of the last window's largest |difference|
+                      "previous_delta_at_last_max_unit_k": float(prev[j]),
+                      # largest |difference| over all sensors in the previous window, and where it is
+                      "max_abs_previous_window_k": float(np.abs(prev).max()),
+                      "max_abs_previous_window_unit": meas["unit"][jp],
                       "note": "mesh sensitivity with the same solver set-up; not a port-fidelity check"}
     return {"rows": rows, "outside_band_beyond_uncertainty": beyond,
             "outside_band_beyond_screening_diagnostic": beyond_diag, "error_summary": error_summary(out),
@@ -920,7 +929,8 @@ def write_tables(cfg: dict, out: dict) -> None:
                       f"file inputs the medium Cartesian grid differs from the authors' own mesh by at most "
                       f"{_f(port['max_abs_k'])} K at {port['max_abs_unit']}U (mean {_f(port['mean_k'])} K); "
                       f"over the previous averaging window that sensor differs by "
-                      f"{_f(port['max_abs_previous_window_k'])} K."
+                      f"{_f(port['previous_delta_at_last_max_unit_k'])} K, and the largest difference is "
+                      f"{_f(port['max_abs_previous_window_k'])} K at {port['max_abs_previous_window_unit']}U."
                       if port else ""), ""]
     (DOC / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 

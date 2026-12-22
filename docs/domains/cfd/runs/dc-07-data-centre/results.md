@@ -55,5 +55,5 @@ Table 3. Fine-grid error against the 1.5 K band, k = 2.0 (screening rule of this
 | authors_file-medium | -2.71 | 2.80 | 9.17 | 4 of 12 |
 | authors_file-authors | -2.63 | 2.70 | 8.44 | 4 of 12 |
 
-Table 4. Every temperature set against the 2-hour measured means at the twelve sensors (error only; no uncertainty). Each set is compared on the sensors it covers (the authors' CFD line ends below 42U). Mesh sensitivity (same solver set-up, so not a port-fidelity check): with the authors' file inputs the medium Cartesian grid differs from the authors' own mesh by at most 0.73 K at 38U (mean -0.08 K); over the previous averaging window that sensor differs by -0.12 K.
+Table 4. Every temperature set against the 2-hour measured means at the twelve sensors (error only; no uncertainty). Each set is compared on the sensors it covers (the authors' CFD line ends below 42U). Mesh sensitivity (same solver set-up, so not a port-fidelity check): with the authors' file inputs the medium Cartesian grid differs from the authors' own mesh by at most 0.73 K at 38U (mean -0.08 K); over the previous averaging window that sensor differs by -0.12 K, and the largest difference is 0.44 K at 30U.
 

@@ -267,3 +267,27 @@ def test_results_tables_have_matching_cell_counts():
             continue
         counts = {len(re.split(r"(?<!\\)\|", r)) for r in rows}
         assert len(counts) == 1, block.splitlines()[0]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_previous_window_statistics_are_named_for_what_they_hold():
+    res = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    a, b = res["runs"]["authors_file-medium"], res["runs"]["authors_file-authors"]
+    units = res["measured"]["unit"]
+    prev = [(x - dx) - (y - dy) for x, dx, y, dy in
+            zip(a["sensor_c"], a["sensor_drift_k"], b["sensor_c"], b["sensor_drift_k"])]
+    m = res["comparison"]["mapping_check_medium_vs_authors_mesh"]
+    assert m["previous_window_per_sensor_k"] == pytest.approx(prev, abs=1e-6)
+    assert m["max_abs_unit"] == 38                                  # last window's largest |difference|
+    assert m["previous_delta_at_last_max_unit_k"] == pytest.approx(prev[units.index(38)], abs=1e-6)
+    assert m["previous_delta_at_last_max_unit_k"] == pytest.approx(-0.1229374, abs=1e-6)
+    assert m["max_abs_previous_window_k"] == pytest.approx(max(map(abs, prev)), abs=1e-6)
+    assert m["max_abs_previous_window_k"] == pytest.approx(0.4352182, abs=1e-6)
+    assert m["max_abs_previous_window_unit"] == 30
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_screening_diagnostic_carries_no_verdict():
+    rows = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["comparison"]["rows"]
+    assert all("verdict" not in r["screening_diagnostic"] for r in rows)
+    assert all(r["screening_diagnostic"]["k_u_val"] is not None for r in rows)

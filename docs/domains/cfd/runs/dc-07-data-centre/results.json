@@ -2264,8 +2264,7 @@
           "u_D": 0.577383,
           "u_val": 0.583483,
           "k_u_val": 1.16697,
-          "tolerance": 1.5,
-          "verdict": "fail"
+          "tolerance": 1.5
         }
       },
       {
@@ -2321,8 +2320,7 @@
           "u_D": 0.577384,
           "u_val": 0.962538,
           "k_u_val": 1.92508,
-          "tolerance": 1.5,
-          "verdict": "unresolved"
+          "tolerance": 1.5
         }
       },
       {
@@ -2378,8 +2376,7 @@
           "u_D": 0.57737,
           "u_val": 0.612703,
           "k_u_val": 1.22541,
-          "tolerance": 1.5,
-          "verdict": "fail"
+          "tolerance": 1.5
         }
       },
       {
@@ -2432,8 +2429,7 @@
           "u_D": 0.57736,
           "u_val": 0.689191,
           "k_u_val": 1.37838,
-          "tolerance": 1.5,
-          "verdict": "fail"
+          "tolerance": 1.5
         }
       },
       {
@@ -2486,8 +2482,7 @@
           "u_D": 0.577361,
           "u_val": 1.81934,
           "k_u_val": 3.63869,
-          "tolerance": 1.5,
-          "verdict": "unresolved"
+          "tolerance": 1.5
         }
       },
       {
@@ -2543,8 +2538,7 @@
           "u_D": 0.577359,
           "u_val": 1.11075,
           "k_u_val": 2.22149,
-          "tolerance": 1.5,
-          "verdict": "unresolved"
+          "tolerance": 1.5
         }
       },
       {
@@ -2600,8 +2594,7 @@
           "u_D": 0.577352,
           "u_val": 1.36135,
           "k_u_val": 2.72269,
-          "tolerance": 1.5,
-          "verdict": "unresolved"
+          "tolerance": 1.5
         }
       },
       {
@@ -2657,8 +2650,7 @@
           "u_D": 0.577355,
           "u_val": 4.68468,
           "k_u_val": 9.36935,
-          "tolerance": 1.5,
-          "verdict": "unresolved"
+          "tolerance": 1.5
         }
       },
       {
@@ -2712,8 +2704,7 @@
           "u_D": 0.577438,
           "u_val": 0.646963,
           "k_u_val": 1.29393,
-          "tolerance": 1.5,
-          "verdict": "fail"
+          "tolerance": 1.5
         }
       },
       {
@@ -2769,8 +2760,7 @@
           "u_D": 0.577355,
           "u_val": 0.82779,
           "k_u_val": 1.65558,
-          "tolerance": 1.5,
-          "verdict": "unresolved"
+          "tolerance": 1.5
         }
       },
       {
@@ -2826,8 +2816,7 @@
           "u_D": 0.577351,
           "u_val": 1.75579,
           "k_u_val": 3.51158,
-          "tolerance": 1.5,
-          "verdict": "unresolved"
+          "tolerance": 1.5
         }
       },
       {
@@ -2883,8 +2872,7 @@
           "u_D": 0.577378,
           "u_val": 1.3313,
           "k_u_val": 2.66261,
-          "tolerance": 1.5,
-          "verdict": "unresolved"
+          "tolerance": 1.5
         }
       }
     ],
@@ -2995,7 +2983,9 @@
         -0.0290061
       ],
       "max_abs_unit": 38,
-      "max_abs_previous_window_k": -0.122937,
+      "previous_delta_at_last_max_unit_k": -0.122937,
+      "max_abs_previous_window_k": 0.435218,
+      "max_abs_previous_window_unit": 30,
       "note": "mesh sensitivity with the same solver set-up; not a port-fidelity check"
     },
     "mean_bias": {
