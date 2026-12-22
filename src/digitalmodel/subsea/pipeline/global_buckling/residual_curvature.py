@@ -746,6 +746,8 @@ class _Model:
             fixed += [0, self.ndof - 3]
         self.fixed = np.array(sorted(fixed))
         self.free = np.setdiff1d(np.arange(self.ndof), self.fixed)
+        # Rotation entries of a free-DOF vector (DOF order u, v, theta).
+        self.free_rot = self.free % 3 == 2
         # Element DOF map and sparse pattern.
         e = np.arange(ne)
         self.edof = np.stack([3 * e, 3 * e + 1, 3 * e + 2,
@@ -852,7 +854,7 @@ class _Model:
             dd = spla.spsolve(kff, -rf)
             # Limit the rotation increment to keep the corotation stable.
             scale = 1.0
-            dth = np.abs(dd[2::3]).max() if dd.size else 0.0
+            dth = np.abs(dd[self.free_rot]).max() if dd.size else 0.0
             if dth > 0.2:
                 scale = 0.2 / dth
             d[self.free] += scale * dd

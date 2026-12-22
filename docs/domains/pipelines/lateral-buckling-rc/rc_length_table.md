@@ -30,10 +30,10 @@ Crossover and switch lengths per case. The crossover is linear between table poi
 | 37.5 |  |  |  | 0.745 side_lobe |
 | 40 | 0.501 side_lobe | 0.550 side_lobe | 0.677 side_lobe | 0.755 side_lobe |
 | 50 | 0.525 side_lobe | 0.573 side_lobe | 0.724 side_lobe | 0.809 side_lobe |
-| 60 | 0.553 side_lobe | 0.601 side_lobe | 0.749 side_lobe | 0.836 side_lobe |
-| 70 | 0.568 side_lobe | 0.619 side_lobe | 0.774 side_lobe | 0.954 side_lobe |
+| 60 | 0.551 side_lobe | 0.601 side_lobe | 0.744 side_lobe | 0.831 side_lobe |
+| 70 | 0.568 side_lobe | 0.615 side_lobe | 0.774 side_lobe | 0.954 side_lobe |
 | 80 | 0.588 side_lobe | 0.641 side_lobe | 1.001 side_lobe | 0.789 crown |
 
 Peak index and governing location against RC length L.
 
-Run time 22 s for 38 cases on 4 workers.
+Run time 13 s for 38 cases on 4 workers.

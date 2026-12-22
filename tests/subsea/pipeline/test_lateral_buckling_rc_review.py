@@ -408,3 +408,18 @@ def test_external_overpressure_states_are_unavailable():
     assert all(math.isnan(v) for v in res.state_peak_index[:lay])
     assert all(math.isfinite(v) for v in res.state_peak_index[lay:])
     assert math.isfinite(res.peak_index)
+
+
+# --- r3 note: the Newton step limiter must pick rotations ----------------
+
+
+@pytest.mark.parametrize("end", ["fixed", "free"])
+def test_step_limiter_selects_rotation_dofs(end):
+    # DOF order per node is (u, v, theta).  Fixed ends remove DOFs 0 and 1,
+    # so the free vector starts 2, 3, 4 and dd[2::3] (the r3 code) took the
+    # lateral DOFs 4, 7, ...; free ends remove DOF 1 and dd[2::3] took the
+    # axial DOFs 3, 6, ....  Every node's rotation stays free.
+    m = _Model(RCPipe(), Seabed(), RCLayout(rc_length_m=40.0, end_condition=end),
+               OperatingLoads(), SolverSettings())
+    np.testing.assert_array_equal(m.free[m.free_rot], np.arange(2, m.ndof, 3))
+    assert not np.array_equal(m.free[2::3], np.arange(2, m.ndof, 3))
