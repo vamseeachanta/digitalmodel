@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import math
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -20,13 +21,9 @@ from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 METALLIC_MATERIALS = {"CHAIN", "STEEL-WIRE", "STEEL_WIRE", "WIRE"}
-DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER", "SYNTHETIC"}
-ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE"}
-# A generic SYNTHETIC label can be nylon or HMPE, so it carries its own T-N
-# curve and creep model like HMPE; only POLYESTER may use the global models
-# (#2744 item 4).
-MATERIALS_REQUIRING_LINE_TN = {"NYLON", "HMPE", "SYNTHETIC"}
-MATERIALS_REQUIRING_LINE_CREEP = {"HMPE", "SYNTHETIC"}
+DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER"}
+# A rope that names no fibre may be nylon or HMPE, so it needs its own models (#2744 item 4).
+ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE", "SYNTHETIC"}
 
 
 def router(cfg: dict) -> dict:
@@ -139,9 +136,9 @@ def _evaluate_line(
     tn = _tn_curve(line.get("tn_curve") or config_tn, f"{line_id} tn_curve")
     creep = _creep(line.get("creep") or config_creep, f"{line_id} creep")
     bins = _tension_bins(line, line_id)
-    # The stated mean, not (mean / MBL) * MBL: the round trip turns 2,290 kN at
-    # MBL 18,000 kN into 2,289.9999999999995 and refuses an exact boundary.
-    _check_tension_consistency(line, line_id, mbl, mean_tension, min_tension_kn, bins)
+    # The stated mean, not (mean / MBL) * MBL: the round trip can move an exact
+    # boundary (MBL 22, mean 15 -> 14.999999999999998) and refuse a valid bin.
+    _check_bins(line_id, bins, mbl, mean_tension, min_tension_kn)
     rows, total_damage = _fatigue_rows(
         line_id,
         material,
@@ -191,50 +188,72 @@ def _line_inputs(
     temperature = line.get("temperature_C")
     if temperature is not None:
         temperature = _finite_float(line, "temperature_C", f"{line_id} temperature_C")
+    _check_tension_order(line_id, mbl, mean_tension, min_tension_kn)
     return line_id, material, mbl, mean_tension, min_tension_kn, temperature
 
 
-def _check_tension_consistency(
-    line: dict[str, Any],
+def _check_tension_order(
+    line_id: str, mbl: float, mean_tension: float, min_tension_kn: float
+) -> None:
+    """Refuse tensions that cannot belong to one line: 0 <= min <= mean < MBL (#2744 item 3)."""
+    if not mean_tension < mbl:
+        raise ValueError(
+            f"{line_id} mean_tension_kN ({mean_tension:g}) must be below MBL_kN ({mbl:g})"
+        )
+    if min_tension_kn > mean_tension:
+        raise ValueError(
+            f"{line_id} min_tension_kN ({min_tension_kn:g}) must not exceed "
+            f"mean_tension_kN ({mean_tension:g})"
+        )
+
+
+def _stated(value: float) -> Decimal:
+    """The decimal value as written in the input (shortest float repr, exact)."""
+    return Decimal(repr(float(value)))
+
+
+def _check_bins(
     line_id: str,
+    bins: list[dict[str, float]],
     mbl: float,
     mean_tension: float,
     min_tension_kn: float,
-    bins: list[dict[str, float]],
 ) -> None:
-    """Refuse tension sets that cannot describe one line (#2744 item 3).
+    """Refuse a bin whose range, trough or peak cannot belong to the line.
 
-    Required: 0 <= min_tension <= mean_tension < MBL, and for every bin, taken
-    as symmetric about the mean: range <= MBL, half-range <= mean - min (the
-    trough does not fall below the stated minimum tension) and mean + half-range
-    <= MBL (the peak does not exceed MBL). The bin limits are inclusive and
-    judged with ``within_limit`` (1e-9 relative), so an exact boundary given in
-    the input is accepted.
+    Each bin is taken as symmetric about the mean tension: trough
+    ``mean - range/2`` and peak ``mean + range/2``.  A range above MBL, a trough
+    below the stated minimum tension, or a peak above MBL is refused.
+
+    The limits are inclusive and compared in decimal arithmetic on the stated
+    values (#5740 review): in binary floating point 500.2 - 500 is
+    0.19999999999998863, below a half-range of 0.2, and 100.2 + 0.4 is
+    100.60000000000001, above an MBL of 100.6, so both exact boundaries were
+    refused.  No tolerance is applied, so a range larger by a factor of
+    1 + 1e-12 is still refused.
     """
-    prefix = f"synthetic_rope_mooring_fatigue {line_id}"
-    if not mean_tension < mbl:
-        raise ValueError(
-            f"{prefix} mean_tension_kN {mean_tension:g} must be below MBL_kN {mbl:g}")
-    if min_tension_kn > mean_tension:
-        raise ValueError(
-            f"{prefix} min_tension_kN {min_tension_kn:g} must not exceed "
-            f"mean_tension_kN {mean_tension:g}")
+    mbl_d = _stated(mbl)
+    mean_d = _stated(mean_tension)
+    min_d = _stated(min_tension_kn)
     for index, item in enumerate(bins):
         rng = item["tension_range_kN"]
-        if not within_limit(rng, mbl):
+        half_d = _stated(rng) / 2
+        if _stated(rng) > mbl_d:
             raise ValueError(
-                f"{prefix} tension_range_bins[{index}] tension_range_kN {rng:g} "
-                f"exceeds MBL_kN {mbl:g}")
-        if not within_limit(rng / 2.0, mean_tension - min_tension_kn):
+                f"{line_id} tension_range_kN bin {index} ({rng:g}) exceeds MBL_kN ({mbl:g})"
+            )
+        if half_d > mean_d - min_d:
             raise ValueError(
-                f"{prefix} tension_range_bins[{index}] half-range {rng / 2.0:g} kN "
-                f"exceeds mean_tension_kN - min_tension_kN = "
-                f"{mean_tension - min_tension_kn:g} kN; the trough would lie below "
-                "the stated minimum tension")
-        if not within_limit(mean_tension + rng / 2.0, mbl):
+                f"{line_id} tension_range_kN bin {index} ({rng:g}): half the range exceeds "
+                f"mean_tension_kN - min_tension_kN ({mean_d - min_d}); "
+                "the trough would lie below the stated minimum tension"
+            )
+        if mean_d + half_d > mbl_d:
             raise ValueError(
-                f"{prefix} tension_range_bins[{index}] peak mean_tension_kN + "
-                f"range/2 = {mean_tension + rng / 2.0:g} kN exceeds MBL_kN {mbl:g}")
+                f"{line_id} tension_range_kN bin {index} ({rng:g}): the peak "
+                f"mean_tension_kN + range/2 ({mean_d + half_d}) exceeds "
+                f"MBL_kN ({mbl:g})"
+            )
 
 
 def _fatigue_rows(
@@ -339,17 +358,19 @@ def _material(line: dict[str, Any]) -> str:
 
 
 def _validate_material_models(line: dict[str, Any], material: str) -> None:
-    if material in MATERIALS_REQUIRING_LINE_TN and not line.get("tn_curve"):
+    if material == "NYLON" and not line.get("tn_curve"):
         raise ValueError(_material_model_error(material))
-    if material in MATERIALS_REQUIRING_LINE_CREEP and not line.get("creep"):
+    if material in ("HMPE", "SYNTHETIC") and (
+        not line.get("tn_curve") or not line.get("creep")
+    ):
         raise ValueError(_material_model_error(material))
 
 
 def _material_model_error(material: str) -> str:
     return (
         f"synthetic_rope_mooring_fatigue {material} requires a material-specific "
-        "T-N curve (and creep model for HMPE and SYNTHETIC); escalate -- no "
-        "validated default"
+        "T-N curve (and creep model for HMPE or an unnamed SYNTHETIC fibre); "
+        "escalate -- no validated default"
     )
 
 

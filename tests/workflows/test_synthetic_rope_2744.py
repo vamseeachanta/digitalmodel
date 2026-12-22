@@ -141,14 +141,14 @@ def test_range_above_mbl_raises(cfg):
     line["mean_tension_kN"] = 9000.0
     line["min_tension_kN"] = 0.0
     line["tension_range_bins"][1]["tension_range_kN"] = 18000.0
-    with pytest.raises(ValueError, match=r"tension_range_bins\[1\].*exceeds MBL_kN"):
+    with pytest.raises(ValueError, match=r"tension_range_kN bin 1 .*exceeds MBL_kN"):
         router(cfg)
 
 
 def test_half_range_below_minimum_tension_raises(cfg):
     # mean - min = 1500 kN; a 3,200 kN range swings 1,600 kN below the mean.
     cfg[MODULE]["lines"][0]["tension_range_bins"][1]["tension_range_kN"] = 3200.0
-    with pytest.raises(ValueError, match=r"half-range 1600 kN exceeds"):
+    with pytest.raises(ValueError, match=r"bin 1 \(3200\): half the range exceeds"):
         router(cfg)
 
 
@@ -196,10 +196,19 @@ def test_review_boundary_just_beyond_is_refused(cfg):
 
 def test_boundary_comparison_is_rounding_aware(cfg):
     """MBL 1, mean 0.3, minimum 0.1, range 0.4 kN: 0.3 - 0.1 is 0.19999999999999998
-    in floating point, below the half-range 0.2. Equality within 1e-9 is accepted."""
+    in floating point, below the half-range 0.2. The limits are compared in decimal
+    on the stated values (the #5740 guard), so this exact boundary is accepted."""
     assert 0.3 - 0.1 < 0.4 / 2.0
     _one_bin(cfg, 1.0, 0.3, 0.1, 0.4)
     assert router(cfg)[MODULE]["lines"][0]["total_damage"] > 0.0
+
+
+def test_review_boundary_beyond_by_1e12_is_refused(cfg):
+    """No tolerance: a range larger by 1 + 1e-12 is refused (#5740 review round 2),
+    which a 1e-9 relative tolerance would have accepted."""
+    _one_bin(cfg, 18000.0, 2290.0, 1500.0, 1580.0 * (1 + 1e-12))
+    with pytest.raises(ValueError, match="trough would lie below"):
+        router(cfg)
 
 
 def test_peak_above_mbl_is_refused(cfg):
