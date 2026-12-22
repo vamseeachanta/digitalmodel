@@ -32,6 +32,7 @@ MOUNT = "Mount the CI image and check out the merge commit"
 START = "Start the full checkout in the background"
 WAIT = "Wait for the full checkout"
 SETUP = "Install uv and Python 3.12 (with cache)"
+HISTORY = "Fetch the history of main"
 
 
 def steps():
@@ -143,9 +144,40 @@ def test_background_checkout_gives_the_merge_commit_and_its_parents(origin, tmp_
         assert (workspace / path).is_file(), path
     assert git("status", "--porcelain", "--untracked-files=no", cwd=workspace) == ""
     # The later history step still works on this shallow clone.
-    git("fetch", "--quiet", "--no-tags", "--unshallow", "origin", "+refs/heads/main:refs/remotes/origin/main",
-        cwd=workspace)
+    fetched = run_step(HISTORY, workspace, runner, env)
+    assert fetched.returncode == 0, fetched.stderr
     assert git("cat-file", "-t", origin["c1"], cwd=workspace) == "commit"
+
+
+def test_history_step_gives_blobs_on_the_blob_less_image_clone(origin, tmp_path):
+    """The CI image path: a blob-less depth-2 promisor clone of the merge commit.
+
+    legacy_evidence runs git with GIT_NO_LAZY_FETCH=1. Before the fix the history
+    step only unshallowed, so `git show HEAD:src.py` (a file the PR left
+    unchanged) exited 128, as in PR #5847's runner 4 on 22 Dec 2026."""
+    workspace, runner = tmp_path / "workspace", tmp_path / "runner"
+    workspace.mkdir()
+    runner.mkdir()
+    git("init", "-q", cwd=workspace)
+    git("remote", "add", "origin", origin["url"], cwd=workspace)
+    git("config", "remote.origin.promisor", "true", cwd=workspace)
+    git("config", "remote.origin.partialclonefilter", "blob:none", cwd=workspace)
+    git("fetch", "-q", "--no-tags", "--depth=2", "--filter=blob:none", "origin",
+        f"+{origin['merge']}:refs/remotes/pull/7/merge", cwd=workspace)
+    git("update-ref", "--no-deref", "HEAD", origin["merge"], cwd=workspace)
+    no_lazy = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    no_lazy["GIT_NO_LAZY_FETCH"] = "1"
+
+    def show(revision):
+        return subprocess.run(["git", "show", revision], cwd=workspace, env=no_lazy,
+                              capture_output=True, text=True)
+
+    assert show("HEAD:src.py").returncode != 0  # the image clone holds no blobs
+    fetched = run_step(HISTORY, workspace, runner, {"REPOSITORY_URL": origin["url"]})
+    assert fetched.returncode == 0, fetched.stderr
+    assert git("rev-parse", "--is-shallow-repository", cwd=workspace) == "false"
+    assert show("HEAD:src.py").stdout == "x = 2\n"
+    assert show(f"{origin['c1']}:uv.lock").stdout == "lock\n"  # beyond the old depth
 
 
 def test_wait_fails_when_the_background_checkout_failed(origin, tmp_path):
