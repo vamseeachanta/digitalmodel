@@ -9,7 +9,7 @@ submerged weight per unit length, ``H`` the horizontal tension (constant along
 the span), ``a = H / w`` the catenary parameter and ``x`` measured
 horizontally from the TDP, where the line is tangent to the seabed:
 
-* height above the TDP ``y = a (cosh(x/a) - 1)``;
+* height above the TDP ``y = a (cosh(x/a) - 1) = 2 a sinh^2(x/(2a))``;
 * arc length from the TDP ``s = a sinh(x/a)``;
 * effective tension ``T = H + w y``;
 * curvature ``kappa = (1/a) cosh(x/a) / (1 + sinh(x/a)^2)^(3/2)``.
@@ -17,9 +17,9 @@ horizontally from the TDP, where the line is tangent to the seabed:
 With the hang-off at height ``y_A`` above the TDP and the line at angle
 ``alpha`` to the horizontal there, eliminating ``a`` gives
 
-* horizontal distance to the TDP ``x_TDP = y_A cos(alpha) asinh(tan alpha) / (1 - cos alpha)``
-  (``1 - cos alpha`` is evaluated as ``2 sin^2(alpha/2)``);
-* suspended length ``S = y_A sin(alpha) / (1 - cos alpha)``;
+* horizontal distance to the TDP ``x_TDP = y_A cos(alpha) asinh(tan alpha) / (1 - cos alpha)``,
+  evaluated as ``y_A (1 + cos alpha) asinh(t) / (t sin alpha)`` with ``t = tan alpha``;
+* suspended length ``S = y_A sin(alpha) / (1 - cos alpha) = y_A (1 + cos alpha) / sin(alpha)``;
 * ``H = w S / tan(alpha)`` and the top tension ``T_top = H / cos(alpha)``.
 
 Seabed (Hetenyi, *Beams on Elastic Foundation*, Univ. of Michigan Press 1946):
@@ -41,6 +41,8 @@ from __future__ import annotations
 import math
 
 __all__ = [
+    "SMALLEST_TOP_ANGLE",
+    "SMALLEST_LENGTH_RATIO",
     "catenary_span_to_touchdown",
     "catenary_length_to_touchdown",
     "length_minus_span_ratio",
@@ -65,6 +67,13 @@ __all__ = [
 ]
 
 
+# Supported domain of the small-angle relations (both directions). Below
+# about 6.7e-308 rad the ratio (about alpha/3) is subnormal and loses relative
+# precision, so both functions stop at a round bound well above that.
+SMALLEST_TOP_ANGLE = 1e-300  # rad, for length_minus_span_ratio
+SMALLEST_LENGTH_RATIO = 1e-300  # for top_angle_from_length_ratio (about 3e-300 rad)
+
+
 def _check_angle(top_angle: float) -> None:
     if not (0.0 < top_angle < math.pi / 2.0):
         raise ValueError("top angle to the horizontal must be in (0, pi/2) rad")
@@ -81,17 +90,16 @@ def _one_minus_cos(angle: float) -> float:
     return 2.0 * math.sin(0.5 * angle) ** 2
 
 
-def _t_minus_asinh(t: float) -> float:
-    """``t - asinh(t)`` without cancellation for small ``t``.
+def _t_minus_asinh_over_t3(t: float) -> float:
+    """``(t - asinh t) / t^3`` for ``|t| < 0.5``, scaled so nothing underflows.
 
-    For ``|t| < 0.5`` the Maclaurin series
-    ``t - asinh t = sum_{n>=1} (-1)^(n+1) (2n)! / (4^n (n!)^2 (2n+1)) t^(2n+1)``
-    (``t^3/6 - 3 t^5/40 + 5 t^7/112 - ...``) is summed to round-off.
+    Maclaurin series
+    ``(t - asinh t) / t^3 = sum_{n>=1} (-1)^(n+1) (2n)! / (4^n (n!)^2 (2n+1)) t^(2n-2)``
+    (``1/6 - 3 t^2/40 + 5 t^4/112 - ...``), summed to round-off. It tends to
+    ``1/6`` as ``t -> 0``, so the cube ``t^3`` is never formed.
     """
-    if abs(t) >= 0.5:
-        return t - math.asinh(t)
     t2 = t * t
-    power = t * t2  # t^3
+    power = 1.0  # t^(2n-2) at n = 1
     coeff = 0.5  # (2n)! / (4^n (n!)^2) at n = 1
     total = 0.0
     sign = 1.0
@@ -107,10 +115,19 @@ def _t_minus_asinh(t: float) -> float:
 
 
 def _length_minus_span_ratio(angle: float) -> float:
-    """Unchecked ratio for ``0 <= angle < pi/2``; tends to ``angle / 3`` at small angles."""
+    """Unchecked ratio for ``0 <= angle < pi/2``; tends to ``angle / 3`` at small angles.
+
+    For ``tan(alpha) < 0.5`` it uses ``1 - cos = sin^2 / (1 + cos)`` and
+    ``sin = t cos``, giving ``t ((t - asinh t) / t^3) (1 + cos) / cos``: no
+    cancellation, no cube and no vanishing denominator.
+    """
     if angle == 0.0:
         return 0.0
-    return math.cos(angle) * _t_minus_asinh(math.tan(angle)) / _one_minus_cos(angle)
+    t = math.tan(angle)
+    if t >= 0.5:
+        return math.cos(angle) * (t - math.asinh(t)) / _one_minus_cos(angle)
+    c = math.cos(angle)
+    return t * _t_minus_asinh_over_t3(t) * ((1.0 + c) / c)
 
 
 def catenary_span_to_touchdown(height: float, top_angle: float) -> float:
@@ -121,17 +138,21 @@ def catenary_span_to_touchdown(height: float, top_angle: float) -> float:
     """
     _positive(height=height)
     _check_angle(top_angle)
-    return height * math.cos(top_angle) * math.asinh(math.tan(top_angle)) / _one_minus_cos(top_angle)
+    # 1 - cos = sin^2 / (1 + cos) and sin = t cos: no vanishing denominator
+    # at small angles (S and x_TDP tend to 2 y_A / alpha).
+    t = math.tan(top_angle)
+    return height * (1.0 + math.cos(top_angle)) * (math.asinh(t) / t) / math.sin(top_angle)
 
 
 def catenary_length_to_touchdown(height: float, top_angle: float) -> float:
     """Suspended length from the hang-off to the TDP.
 
-    ``S = y_A cos(alpha) tan(alpha) / (1 - cos alpha) = y_A sin(alpha) / (1 - cos alpha)``.
+    ``S = y_A cos(alpha) tan(alpha) / (1 - cos alpha) = y_A sin(alpha) / (1 - cos alpha)``,
+    evaluated as ``y_A (1 + cos alpha) / sin(alpha)``.
     """
     _positive(height=height)
     _check_angle(top_angle)
-    return height * math.sin(top_angle) / _one_minus_cos(top_angle)
+    return height * (1.0 + math.cos(top_angle)) / math.sin(top_angle)
 
 
 def length_minus_span_ratio(top_angle: float) -> float:
@@ -141,25 +162,34 @@ def length_minus_span_ratio(top_angle: float) -> float:
     monotonically from 0 to 1 as ``alpha`` goes from 0 to pi/2, so a known
     suspended length and a horizontal vessel offset ``dx`` toward the TDP
     (``(S - x_TDP + dx) / y_A``) give the new top angle. At small angles it
-    tends to ``alpha / 3``; ``1 - cos`` is evaluated as ``2 sin^2(alpha/2)``
-    and ``tan - asinh(tan)`` by its series, so the ratio keeps full relative
-    precision down to the smallest positive angle.
+    tends to ``alpha / 3``; below ``tan(alpha) = 0.5`` it is evaluated from
+    the scaled series of ``(t - asinh t) / t^3`` without cancellation.
+
+    Supported domain: ``SMALLEST_TOP_ANGLE`` (1e-300 rad) to ``pi/2``, where
+    the result keeps relative precision near round-off. Smaller angles
+    raise ``ValueError``: their ratio would be subnormal.
     """
     _check_angle(top_angle)
+    if top_angle < SMALLEST_TOP_ANGLE:
+        raise ValueError(f"top angle must be at least {SMALLEST_TOP_ANGLE} rad")
     return _length_minus_span_ratio(top_angle)
 
 
 def top_angle_from_length_ratio(ratio: float, tol: float = 1e-15) -> float:
     """Invert :func:`length_minus_span_ratio` for the top angle [rad] by bisection.
 
-    ``ratio`` must lie in (0, 1). The bracket is ``[0, min(3 ratio, pi/2)]``,
-    since the ratio is never below ``alpha / 3``; it is widened if needed.
-    ``tol`` is the relative tolerance on the angle, so small angles keep full
-    relative precision (a ratio of 1e-8 gives 3e-8 rad).
+    Supported domain: ``SMALLEST_LENGTH_RATIO`` (1e-300, about 3e-300 rad)
+    up to, but excluding, 1. Values outside raise ``ValueError``. The
+    bracket is ``[0, min(3 ratio, pi/2)]``, since the ratio is never below
+    ``alpha / 3``; it is widened if needed. ``tol`` is the relative tolerance
+    on the angle, so small angles keep relative precision (a ratio of 1e-8
+    gives 3e-8 rad).
     """
     _positive(ratio=ratio)
     if ratio >= 1.0:
         raise ValueError("ratio must be below 1 for a simple catenary")
+    if ratio < SMALLEST_LENGTH_RATIO:
+        raise ValueError(f"ratio must be at least {SMALLEST_LENGTH_RATIO}")
     half_pi = math.pi / 2.0
     lo, hi = 0.0, min(3.0 * ratio, half_pi)
     while hi < half_pi and _length_minus_span_ratio(hi) < ratio:
@@ -191,10 +221,14 @@ def catenary_top_tension(horizontal_tension: float, top_angle: float) -> float:
 
 
 def catenary_height(horizontal_tension: float, submerged_weight: float, x: float) -> float:
-    """Height above the TDP ``y = a (cosh(x/a) - 1)``, ``a = H / w``."""
+    """Height above the TDP ``y = a (cosh(x/a) - 1) = 2 a sinh^2(x/(2a))``, ``a = H / w``.
+
+    The ``sinh^2`` form has no cancellation when ``x/a`` is small, e.g. a
+    1e-8 rad top angle, where ``cosh(x/a) - 1`` rounds to zero.
+    """
     _positive(horizontal_tension=horizontal_tension, submerged_weight=submerged_weight)
     a = horizontal_tension / submerged_weight
-    return a * (math.cosh(x / a) - 1.0)
+    return 2.0 * a * math.sinh(x / (2.0 * a)) ** 2
 
 
 def catenary_arc_length(horizontal_tension: float, submerged_weight: float, x: float) -> float:

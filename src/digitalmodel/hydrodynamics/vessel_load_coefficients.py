@@ -21,7 +21,7 @@ Mass radii of gyration are estimated from main dimensions, with ``B`` the
 moulded beam and ``L`` the length between perpendiculars. Typical ranges for
 ship-shaped hulls are ``k_xx`` about 0.30 to 0.40 B and ``k_yy``, ``k_zz``
 about 0.22 to 0.28 L (Journee and Massie, *Offshore Hydromechanics*, TU Delft,
-2001, Ch. 6). The defaults 0.34 B, 0.25 L and 0.26 L are mid-range screening
+2001, Sec. 8.2, p. 8-2). The defaults 0.34 B, 0.25 L and 0.26 L are mid-range screening
 values, not vessel data; replace them with the vessel's mass distribution
 when it is known. The mass moment of inertia is ``I = m k^2``.
 

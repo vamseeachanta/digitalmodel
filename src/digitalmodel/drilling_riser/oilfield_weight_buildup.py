@@ -83,7 +83,7 @@ def gradient_from_ppg(density_ppg: float) -> float:
 
 
 SEAWATER_PPG = ppg_from_lb_ft3(SEAWATER_DENSITY_LB_FT3)  # 8.5556 ppg
-FRESHWATER_PPG = ppg_from_lb_ft3(FRESHWATER_DENSITY_LB_FT3)  # 8.3423 ppg
+FRESHWATER_PPG = ppg_from_lb_ft3(FRESHWATER_DENSITY_LB_FT3)  # 8.3417 ppg
 SEAWATER_GRADIENT_PSI_FT = gradient_from_lb_ft3(SEAWATER_DENSITY_LB_FT3)  # 0.44444 psi/ft
 FRESHWATER_GRADIENT_PSI_FT = gradient_from_lb_ft3(FRESHWATER_DENSITY_LB_FT3)  # 0.43333 psi/ft
 

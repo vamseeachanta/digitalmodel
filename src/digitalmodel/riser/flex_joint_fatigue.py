@@ -139,10 +139,12 @@ def corrected_rotation_amplitude(amplitude: float, reference_stiffness: float, r
     ``(theta, k(theta))``; the moment amplitude is their product.
 
     ``iterations`` is the number of passes (default 4, the fixed count of the
-    source method); it is not a convergence test. For a stiffness table that
-    falls by 20 % per radian the fourth pass is within 1.3e-5 relative of the
-    fixed point, against 1.4e-2 after one pass. Raise ``iterations`` for a
-    steeper table and compare successive results.
+    source method); it is not a convergence test, and its accuracy depends on
+    the inputs. Tested example only: ``theta_0 = 1`` rad, ``k_0 = 60``,
+    ``K = 100`` and the table ``k = 100, 80, 70`` at 0, 1 and 2 rad give a
+    fourth pass within 1.3e-5 relative of the fixed point (1.4e-2 after one
+    pass). With ``K = 10`` and the same table the fourth pass is 2.18e-4 from
+    it. Compare successive results, or raise ``iterations``, for other inputs.
     """
     if iterations < 1:
         raise ValueError("iterations must be at least 1")
