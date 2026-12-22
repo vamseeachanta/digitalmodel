@@ -572,16 +572,23 @@ def test_dynamics_rate_refuses_to_assume_a_duration(start, stop):
     assert rec["reason"]
 
 
-def test_run_one_records_load_route_messages_and_dynamics_rate(monkeypatch, tmp_path):
+def _run_d9(monkeypatch, tmp_path, *, current=92.0, stop=92.0, py_warning=True, model_warnings=None,
+            load_error=None):
+    """Dynamics case D9 on a fake OrcFxAPI: start -8 s, stop 92 s unless overridden."""
     import warnings as _warnings
 
     class Model:
         def __init__(self, path):
-            if str(path).endswith(".yml"):
+            loading_input = str(path).endswith(".yml")
+            if loading_input and py_warning:
                 _warnings.warn("synthetic load message", UserWarning)
+            if loading_input and load_error is not None:
+                raise load_error
+            if loading_input and model_warnings is not None:
+                self.warnings = model_warnings
             self.state = "stopped"
             self.threadCount = 1
-            self.simulationTimeStatus = SimpleNamespace(StartTime=-8.0, StopTime=92.0, CurrentTime=92.0)
+            self.simulationTimeStatus = SimpleNamespace(StartTime=-8.0, StopTime=stop, CurrentTime=current)
 
         def CalculateStatics(self):  # noqa: N802
             pass
@@ -608,15 +615,67 @@ def test_run_one_records_load_route_messages_and_dynamics_rate(monkeypatch, tmp_
     monkeypatch.setattr(pr, "_adapter", lambda path: Adapter())
     case = {"case_id": "D9", "analysis": "dynamics"}
     prepared = Adapter().build(case, tmp_path / "prepared")
-    rec = pr.run_one(case, adapter="x:y", out_dir=str(tmp_path),
-                     admitted_input_sha256=control_fingerprint(prepared, case),
-                     qa_evidence_sha256="synthetic-approved-record")
+    return pr.run_one(case, adapter="x:y", out_dir=str(tmp_path),
+                      admitted_input_sha256=control_fingerprint(prepared, case),
+                      qa_evidence_sha256="synthetic-approved-record")
+
+
+def test_run_one_records_load_route_messages_and_dynamics_rate(monkeypatch, tmp_path):
+    rec = _run_d9(monkeypatch, tmp_path)
     assert rec["status"] == "ok", rec["message"]
     assert rec["load_evidence"] == {"route": pr.LOAD_ROUTE, "pin": "11.6", "orcaflex_dll": "11.6c",
-                                    "messages": ["UserWarning: synthetic load message"]}
+                                    "messages": ["UserWarning: synthetic load message"],
+                                    "model_warnings_reason": None}
     dyn = rec["dynamics_evidence"]
     assert dyn["simulated_duration_s"] == 100.0  # 92 - (-8)
     assert dyn["wall_s_per_simulated_s"] == pytest.approx(dyn["wall_s"] / 100.0, abs=1e-5)
+    json.dumps(rec, allow_nan=False)
+
+
+def test_run_one_records_orcaflex_model_warnings(monkeypatch, tmp_path):
+    """Review r1 point 3: OrcaFlex messages live in Model.warnings, not Python warnings."""
+    rec = _run_d9(monkeypatch, tmp_path, py_warning=False, model_warnings=("from model",))
+    assert rec["status"] == "ok", rec["message"]
+    assert rec["load_evidence"]["messages"] == ["OrcaFlex: from model"]
+
+
+def test_failed_load_keeps_route_and_warnings(monkeypatch, tmp_path):
+    """Review r1 point 3: warn, then raise RuntimeError("bad file") during load."""
+    rec = _run_d9(monkeypatch, tmp_path, load_error=RuntimeError("bad file"))
+    assert rec["status"] == "load_failed" and "bad file" in rec["message"]
+    assert rec["load_evidence"] == {"route": pr.LOAD_ROUTE, "pin": "11.6", "orcaflex_dll": "11.6c",
+                                    "messages": ["UserWarning: synthetic load message"],
+                                    "model_warnings_reason": None}
+    assert rec["dynamics_evidence"] is None
+
+
+def test_incomplete_dynamics_gets_no_rate(monkeypatch, tmp_path):
+    """Review r1 point 4: CurrentTime 2 s of -8..92 s; only 2 - (-8) = 10 s ran, so
+    wall / 100 would understate the observed rate tenfold. Wall time and reason only."""
+    rec = _run_d9(monkeypatch, tmp_path, current=2.0)
+    assert rec["status"] == "verify_failed"
+    dyn = rec["dynamics_evidence"]
+    assert dyn["wall_s"] >= 0.0 and "not verified complete" in dyn["reason"]
+    assert dyn["wall_s_per_simulated_s"] is None and dyn["simulated_duration_s"] is None
+
+
+def test_non_finite_stop_time_fails_verification_and_ledger_is_strict_json(monkeypatch, tmp_path):
+    """Review r1 point 5: NaN < x is False, so NaN StopTime passed the old check."""
+    nan = float("nan")
+    rec = _run_d9(monkeypatch, tmp_path / "a", current=nan, stop=nan)
+    assert rec["status"] == "verify_failed" and "a finite time is required" in rec["message"]
+    assert rec["dynamics_evidence"]["wall_s_per_simulated_s"] is None
+    json.dumps(rec, allow_nan=False)  # RFC 8259 section 6: no NaN
+    rec = _run_d9(monkeypatch, tmp_path / "b", current=92.0, stop=nan)
+    assert rec["status"] == "verify_failed" and "StopTime" in rec["message"]
+    json.dumps(rec, allow_nan=False)
+
+
+def test_dynamics_rate_stores_non_finite_times_as_null():
+    model = SimpleNamespace(simulationTimeStatus=SimpleNamespace(StartTime=-8.0, StopTime=float("nan")))
+    rec = pr.dynamics_rate(model, 12.0)
+    assert rec["simulated_stop_s"] is None and rec["simulated_start_s"] == -8.0
+    assert "nan" in rec["reason"] and json.loads(json.dumps(rec, allow_nan=False))["simulated_stop_s"] is None
 
 
 def test_statics_run_records_no_dynamics_rate(monkeypatch, tmp_path):

@@ -244,6 +244,10 @@ def _verify(ofx, model, analysis: str) -> None:
     if state != ofx.ModelState.SimulationStopped:
         raise RuntimeError(f"reopened result is in state {state!r}, expected a completed simulation")
     ts = model.simulationTimeStatus
+    times = {name: getattr(ts, name, None) for name in ("CurrentTime", "StopTime")}
+    for name, value in times.items():
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+            raise RuntimeError(f"reopened result reports {name} {value!r} s; a finite time is required")
     if ts.CurrentTime < ts.StopTime - 1e-6:
         raise RuntimeError(f"simulation ended at {ts.CurrentTime} s before its stop time {ts.StopTime} s")
 
@@ -251,8 +255,21 @@ def _verify(ofx, model, analysis: str) -> None:
 LOAD_ROUTE = "OrcFxAPI.Model(<master path>)"  # the only load route run_one uses
 
 
+def _finite_or_none(value) -> float | None:
+    """A JSON-safe time: a finite float, else None (RFC 8259 has no NaN or Infinity)."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
 def dynamics_rate(model, wall_s: float) -> dict:
     """Wall-clock seconds per simulated second for a completed simulation (#2520).
+
+    ``run_one`` calls this only after ``_verify`` has confirmed on the reopened
+    result that the simulation reached its stop time; an incomplete run gets
+    ``dynamics_unverified`` instead (wall time and reason, no rate).
 
     Simulated duration = ``StopTime - StartTime`` of ``model.simulationTimeStatus``
     (OrcaFlex time starts at the negative build-up start, so the build-up
@@ -261,20 +278,41 @@ def dynamics_rate(model, wall_s: float) -> dict:
     ``None`` with the reason; no duration is assumed.
     """
     ts = getattr(model, "simulationTimeStatus", None)
-    start, stop = getattr(ts, "StartTime", None), getattr(ts, "StopTime", None)
+    start = _finite_or_none(getattr(ts, "StartTime", None))
+    stop = _finite_or_none(getattr(ts, "StopTime", None))
     rec = {"wall_s": round(wall_s, 3), "simulated_start_s": start, "simulated_stop_s": stop,
            "simulated_duration_s": None, "wall_s_per_simulated_s": None, "reason": None}
-    try:
-        duration = float(stop) - float(start)
-    except (TypeError, ValueError):
-        rec["reason"] = "simulation start or stop time not reported"
+    if start is None or stop is None:
+        rec["reason"] = ("simulation start or stop time not reported as a finite number: "
+                         f"start {getattr(ts, 'StartTime', None)!r}, stop {getattr(ts, 'StopTime', None)!r}")
         return rec
+    duration = stop - start
     if not math.isfinite(duration) or duration <= 0:
         rec["reason"] = f"simulated duration {duration!r} s is not positive and finite"
         return rec
     rec["simulated_duration_s"] = duration
     rec["wall_s_per_simulated_s"] = wall_s / duration
     return rec
+
+
+def dynamics_unverified(wall_s: float, reason: str) -> dict:
+    """Dynamics wall time of a run not verified complete: no simulated duration, no rate."""
+    return {"wall_s": round(wall_s, 3), "simulated_start_s": None, "simulated_stop_s": None,
+            "simulated_duration_s": None, "wall_s_per_simulated_s": None,
+            "reason": f"no rate: the simulation was not verified complete ({reason})"}
+
+
+def model_warnings(model) -> tuple[list[str], str | None]:
+    """OrcaFlex's own load messages from ``Model.warnings`` (Orcina Python reference, Model).
+
+    Python ``warnings`` do not carry these. Returns (messages, reason when unreadable).
+    """
+    try:
+        raw = getattr(model, "warnings", ())
+        items = [raw] if isinstance(raw, str) else list(raw or ())
+    except Exception as exc:  # noqa: BLE001 - evidence, not control flow
+        return [], f"Model.warnings not readable: {type(exc).__name__}: {exc}"
+    return [f"OrcaFlex: {item}" for item in items], None
 
 
 def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: str = "11.6",
@@ -324,12 +362,21 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             rec.update(status="version_drift", retry=False, message=f"DLL {dll} != pinned {expected_dll}")
             return rec
         t = time.perf_counter()
+        # Route, pin and DLL are recorded before construction; Python warnings are
+        # kept even when construction raises; OrcaFlex's own messages are read
+        # from Model.warnings straight after a successful load.
+        load_ev: dict[str, Any] = {"route": LOAD_ROUTE, "pin": pin, "orcaflex_dll": dll,
+                                   "messages": [], "model_warnings_reason": None}
+        rec["load_evidence"] = load_ev
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            model = ofx.Model(str(master))
+            try:
+                model = ofx.Model(str(master))
+            finally:
+                load_ev["messages"] = [f"{w.category.__name__}: {w.message}" for w in caught]
         timings["load"] = time.perf_counter() - t
-        rec["load_evidence"] = {"route": LOAD_ROUTE, "pin": pin, "orcaflex_dll": dll,
-                                "messages": [f"{w.category.__name__}: {w.message}" for w in caught]}
+        from_model, load_ev["model_warnings_reason"] = model_warnings(model)
+        load_ev["messages"] += from_model
         model.threadCount = threads
         phase = "prepare"
         if hasattr(ad, "prepare"):
@@ -345,9 +392,10 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         if case["analysis"] == "dynamics":
             phase = "dynamics"
             t = time.perf_counter()
-            model.RunSimulation()
-            timings["dynamics"] = time.perf_counter() - t
-            rec["dynamics_evidence"] = dynamics_rate(model, timings["dynamics"])
+            try:
+                model.RunSimulation()
+            finally:
+                timings["dynamics"] = time.perf_counter() - t
             if model.state == ofx.ModelState.SimulationStoppedUnstable:
                 raise RuntimeError("simulation stopped unstable")
 
@@ -365,6 +413,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
         timings["reopen"] = time.perf_counter() - t
         phase = "verify"
         _verify(ofx, reopened, case["analysis"])
+        if "dynamics" in timings:  # the rate is published only for a verified complete run
+            rec["dynamics_evidence"] = dynamics_rate(reopened, timings["dynamics"])
 
         phase = "extract"
         t = time.perf_counter()
@@ -392,6 +442,8 @@ def run_one(case: dict, *, adapter: str, out_dir: str, attempt: int = 1, pin: st
             io = _is_io(ofx, exc)
             status, retry = fault_class(phase, licensing=lic, io_error=io)
         rec.update(status=status, retry=retry, phase=phase, message=f"{type(exc).__name__}: {exc}"[:2000])
+        if "dynamics" in timings and rec["dynamics_evidence"] is None:
+            rec["dynamics_evidence"] = dynamics_unverified(timings["dynamics"], f"{status} in {phase}")
     finally:
         timings["total"] = time.perf_counter() - t_all
         rec["timings_s"] = {k: round(v, 3) for k, v in timings.items()}
