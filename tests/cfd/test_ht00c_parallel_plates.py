@@ -406,3 +406,57 @@ def test_reduction_writes_where_doc_points(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "markdown", lambda *a: "redirected")
     m.report(m.load())
     assert (doc / "results.md").read_text() == "redirected" and (RESULTS / "results.md").read_text() != "redirected"
+
+
+# ------------------------------------------------------- review round 5 (Codex Acma, 22 Dec) ---
+def test_optimum_does_not_depend_on_the_order_of_the_ra_star_runs():
+    # point 1: reversed keys gave 35.30143 % for both references; in increasing ln Ra* the curve
+    # gives 98.89545 % (BCR) and 97.43191 % (Elenbaas); moving "50" to the end moved 2.927116
+    cfg, p = m.load(), _stored()["plates"]["runs"]
+    ref = m.compare_plates(cfg, p)["optimum"]
+    assert ref["cfd"]["b_p14"] == pytest.approx(2.927116, abs=1e-6)
+    at = ref["heat_at_reference_optimum_pct"]
+    assert 100 + at["bar_cohen_rohsenow"] == pytest.approx(98.89545, abs=1e-5)
+    assert 100 + at["elenbaas"] == pytest.approx(97.43191, abs=1e-5)
+    rest = {k: v for k, v in p.items() if k != "50"}
+    for order in (dict(reversed(list(p.items()))), {**rest, "50": p["50"]}):
+        assert m.compare_plates(cfg, order)["optimum"] == ref
+        assert list(m.compare_plates(cfg, order)["rows"]) == list(p)
+
+
+def test_reference_optimum_outside_the_sampled_range_is_unavailable():
+    # point 1: with Ra* 50, 70, 100 only, Elenbaas peaks at Ra* 45.88809 below the first sample;
+    # np.interp clamped it to the Ra* 50 value (98.53609 %)
+    cfg, p = m.load(), _stored()["plates"]["runs"]
+    part = {k: p[k] for k in ("50", "70", "100")}
+    cp = m.compare_plates(cfg, part)
+    assert cp["optimum"]["correlations"]["elenbaas"]["ra_star"] == pytest.approx(45.88809, abs=1e-5)
+    at = cp["optimum"]["heat_at_reference_optimum_pct"]
+    assert at["elenbaas"] is None and at["bar_cohen_rohsenow"] is not None
+    md = m.markdown(cfg, part, {}, cp, {})
+    assert "unavailable (outside sampled Ra*)" in md and "98.5 %" not in md
+
+
+@pytest.mark.parametrize("path, value", [(("fin", "k"), 20.0), (("front_gap_m",), 0.02),
+                                         (("entry_length_m",), 0.03)])
+def test_a_grid_study_with_mixed_setups_is_refused(tmp_path, path, value):
+    # point 2: fin k 200 -> 20 on the coarse grid only still gave 0.155079 % GCI and "yes"
+    case = tmp_path / "s7.5mm_coarse"
+    shutil.copytree(FIX / "ht00c_sink_s7.5_coarse", case)
+    setup = json.loads((case / "case_setup.json").read_text())
+    node = setup
+    for q in path[:-1]:
+        node = node[q]
+    node[path[-1]] = value
+    (case / "case_setup.json").write_text(json.dumps(setup))
+    stored = _stored()
+    old = stored["sink"]["runs"]["7.5"]["coarse"]
+    row = m.reduce_sink_case(case) | {"cells": old["cells"], "manifest": old["manifest"]}
+    runs = copy.deepcopy(stored["sink"]["runs"])
+    runs["7.5"]["coarse"] = row
+    with pytest.raises(ValueError, match="differ from case.yaml"):
+        m.compare_sink(m.load(), runs)
+    # the unchanged fixture with the same stored history is accepted
+    row = m.reduce_sink_case(FIX / "ht00c_sink_s7.5_coarse") | {"cells": old["cells"], "manifest": old["manifest"]}
+    runs["7.5"]["coarse"] = row
+    assert "gci" in m.compare_sink(m.load(), runs)["grid_study"]

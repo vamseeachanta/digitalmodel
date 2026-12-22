@@ -735,6 +735,9 @@ def compare_plates(cfg: dict, runs: dict) -> dict:
             if study.get("status") == "monotone":
                 row["Nu_extrapolated"] = study["extrapolated"]
         rows[key] = row
+    # the optimum fit and the interpolation below need neighbours in increasing Ra*, whatever the
+    # order the runs were reduced or listed in
+    rows = dict(sorted(rows.items(), key=lambda kv: kv[1]["ra_star"]))
     out = {"rows": rows}
     refs = {"bar_cohen_rohsenow": optimum(bar_cohen_rohsenow), "elenbaas": optimum(elenbaas)}
     opt: dict = {"correlations": refs}
@@ -751,10 +754,12 @@ def compare_plates(cfg: dict, runs: dict) -> dict:
             opt["diff_b_opt_pct"] = {k: pct(ra_opt**0.25, v["b_p14"]) for k, v in refs.items()}
             opt["diff_b_opt_paper_2_714_pct"] = pct(ra_opt**0.25, 2.714)
             opt["diff_nu_opt_pct"] = {k: pct(opt["cfd"]["nu"], v["nu"]) for k, v in refs.items()}
-            # heat per unit width of this work's curve at each correlation optimum, against its own peak
+            # heat per unit width of this work's curve at each correlation optimum, against its own peak;
+            # None (unavailable) where that optimum lies outside the sampled Ra* range
             lx = [math.log(x) for x in ras]
             opt["heat_at_reference_optimum_pct"] = {
-                k: pct(float(np.interp(math.log(v["ra_star"]), lx, score)), pk[1]) for k, v in refs.items()}
+                k: pct(float(np.interp(math.log(v["ra_star"]), lx, score)), pk[1])
+                if lx[0] <= math.log(v["ra_star"]) <= lx[-1] else None for k, v in refs.items()}
     if rows:
         out["optimum"] = opt
     return out
@@ -784,17 +789,22 @@ def sink_reference(cfg: dict, spacing_mm: float, gravity: float | None = None) -
 # YAML cannot be mistaken for the case those runs solved.
 LEGACY_SINK_INPUTS = {"fin_height_flow_m": 0.05, "fin_length_m": 0.02, "fin_thickness_m": 0.001,
                       "t_ambient_k": 300.0, "t_base_k": 310.0, "p_ambient_pa": 1.0e5, "gravity": 9.81,
-                      "air": {"molar_mass": 28.96, "cp": 1007.0, "mu": 1.846e-5, "k": 0.0263}}
+                      "air": {"molar_mass": 28.96, "cp": 1007.0, "mu": 1.846e-5, "k": 0.0263},
+                      "front_gap_m": 0.01, "entry_length_m": 0.015, "fin": {"k": 200.0, "rho": 2700.0, "cp": 900.0}}
+# Every physical input a sink run is solved with: the references use the first eight; the fin
+# material, front gap and entry length change the solution, so a run that differs in any of them
+# is a different case and cannot enter the sweep or the grid study.
 REFERENCE_INPUTS = ("fin_height_flow_m", "fin_length_m", "fin_thickness_m", "t_ambient_k", "t_base_k",
-                    "p_ambient_pa", "gravity", "air")
+                    "p_ambient_pa", "gravity", "air", "front_gap_m", "entry_length_m", "fin")
 
 
 def check_sink_inputs(cfg: dict, runs: dict) -> None:
     """Every stored run must describe the physical case the references are computed for.
 
     The references (Ra*, correlation heat, optimum spacing) come from case.yaml. A run is
-    compared only if (1) its gravity equals case.yaml's; (2) its saved reference inputs equal
-    case.yaml's (runs without them are held to LEGACY_SINK_INPUTS, the inputs they were solved
+    compared only if (1) its gravity equals case.yaml's; (2) all its saved physical inputs
+    (REFERENCE_INPUTS, including fin material, front gap and entry length) equal case.yaml's, so
+    the runs of one grid study or sweep solve one case (runs without them are held to LEGACY_SINK_INPUTS, the inputs they were solved
     with); and (3) its own base Ra*, wetted fin area and unit width,
     computed from the setup it was solved with, equal the values case.yaml gives. Check (3)
     covers the runs reduced before the inputs were recorded; the stored values have six
@@ -811,7 +821,7 @@ def check_sink_inputs(cfg: dict, runs: dict) -> None:
             if not math.isclose(float(r["gravity"]), g, rel_tol=1e-9):
                 raise ValueError(f"{name}: run gravity {r['gravity']} differs from case.yaml {g}")
             saved = r.get("reference_inputs", LEGACY_SINK_INPUTS)
-            wrong = [q for q in REFERENCE_INPUTS if q in saved and saved[q] != k[q]]
+            wrong = [q for q in REFERENCE_INPUTS if q not in saved or saved[q] != k[q]]
             if wrong:
                 raise ValueError(f"{name}: run inputs {wrong} differ from case.yaml")
             spacing = r["spacing_mm"] / 1000.0
@@ -949,6 +959,11 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
         lines += [f"Table B. Optimum spacing of thin isothermal plates: not fitted ({opt['suppressed']}).", ""]
     if "cfd" in opt:
         c, refs = opt["cfd"], opt["correlations"]
+
+        def at_ref(name):
+            v = opt["heat_at_reference_optimum_pct"][name]
+            return "unavailable (outside sampled Ra*)" if v is None else f"{100 + v:.1f} %"
+
         lines += ["| Quantity | This work (fine grid) | Bar-Cohen and Rohsenow | Diff. | From Elenbaas | Diff. |",
                   "|---|---:|---:|---:|---:|---:|",
                   f"| b_opt P^(1/4) | {c['b_p14']:.3f} | {refs['bar_cohen_rohsenow']['b_p14']:.3f} "
@@ -958,8 +973,7 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
                   f"| {opt['diff_nu_opt_pct']['bar_cohen_rohsenow']:+.1f} % | {refs['elenbaas']['nu']:.3f} "
                   f"| {opt['diff_nu_opt_pct']['elenbaas']:+.1f} % |",
                   f"| Heat per unit width at that b_opt, this work's curve | 100 % (peak) | "
-                  f"{100 + opt['heat_at_reference_optimum_pct']['bar_cohen_rohsenow']:.1f} % | | "
-                  f"{100 + opt['heat_at_reference_optimum_pct']['elenbaas']:.1f} % | |", "",
+                  f"{at_ref('bar_cohen_rohsenow')} | | {at_ref('elenbaas')} | |", "",
                   "Table B. Optimum spacing of thin isothermal plates: the largest heat per unit array width, "
                   "i.e. the peak of Nu_b / sqrt(Ra*). This work: parabola in ln Ra* through the largest fine-grid "
                   "value and its neighbours. Bar-Cohen and Rohsenow give 2.714 and 1.31 (this work against 2.714: "
