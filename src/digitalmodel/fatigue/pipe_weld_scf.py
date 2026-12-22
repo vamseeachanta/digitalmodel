@@ -256,8 +256,11 @@ def scf_girth_weld_thickness_transition(
     S-N data and may be deducted by the caller). The SCF applies to the
     nominal stress in the thinner pipe.
 
-    The same expression with ``L`` the weld cap width is used for the cap side
-    of pipeline girth welds in DNV-OS-F101 (2013), Appendix B.
+    The same expression with ``L`` the weld cap width gives the cap-side SCF
+    of pipeline girth welds in DNV-OS-F101 (2013), Appendix A, eqs. (A.2) to
+    (A.6). Restrictions stated there and not checked here: eq. (A.2) is for
+    ``T/t < 2``; the root-side scaling (A.6, :func:`scf_weld_root_from_cap`)
+    is qualified for welds made from one side with internal flaws only.
     """
     _check_walls(delta, t_min, t_max)
     require_inputs(weld_width=(weld_width, "nonnegative"))
@@ -270,7 +273,11 @@ def scf_girth_weld_thickness_transition(
 def scf_weld_root_from_cap(scf_cap: float, root_width: float, cap_width: float) -> float:
     """Root-side SCF scaled from the cap-side SCF by the weld widths.
 
-    DNV-OS-F101 (2013), Appendix B: ``SCF_root = 1 + (SCF_cap - 1) L_root / L_cap``.
+    DNV-OS-F101 (2013), Appendix A, eq. (A.6):
+    ``SCF_root = 1 + (SCF_cap - 1) L_root / L_cap``. The appendix qualifies it
+    for single-sided girth welds with internal (root) flaws; the cap SCF it
+    scales comes from eq. (A.2), which is limited to ``T/t < 2``. Neither
+    restriction is checked here.
     """
     require_inputs(scf_cap=(scf_cap, "positive"), root_width=(root_width, "nonnegative"),
                    cap_width=(cap_width, "positive"))

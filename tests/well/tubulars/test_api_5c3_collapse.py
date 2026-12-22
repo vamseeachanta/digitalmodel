@@ -8,7 +8,8 @@ from digitalmodel.well.tubulars.casing import collapse_pressure
 
 
 def test_formula_factors_match_table_for_80_ksi():
-    # API 5C3 Table 2, grade 80 000 psi: A 3.071, B 0.0667, C 1955, F 1.998, G 0.0434
+    # API Bulletin 5C3 (1994) Tables 2 and 3, grade 80 000 psi: A 3.071, B 0.0667,
+    # C 1955 (Formulas 21-23) and F 1.998, G 0.0434 (Formulas 26-27)
     a, b, c = C.formula_factors(80000.0)
     assert (a, b, c) == pytest.approx((3.071, 0.0667, 1955.0), rel=2e-3)
     f, g = C.transition_factors(80000.0, a, b)
@@ -24,6 +25,10 @@ def test_regime_pressures_and_limits():
     f, g = C.transition_factors(80000.0, a, b)
     lim = C.collapse_regime_limits(80000.0, a, b, c, f, g)
     assert lim["yield_plastic"] < lim["plastic_transition"] < lim["transition_elastic"]
+    # tabulated D/t range limits for 80 000 psi: 13.38, 22.47 and 31.02
+    assert lim["yield_plastic"] == pytest.approx(13.38, abs=0.01)
+    assert lim["plastic_transition"] == pytest.approx(22.47, abs=0.01)
+    assert lim["transition_elastic"] == pytest.approx(31.02, abs=0.01)
 
 
 @pytest.mark.parametrize("od,wt", [(9.625, 0.545), (13.375, 0.48), (20.0, 0.438), (7.0, 0.5)])
