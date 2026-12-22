@@ -1,0 +1,1 @@
+- Wind: API and NPD gust spectra side by side on the loads-as-pressure page (generic 25 m/s hourly mean, five shared seeds): spectra, records, largest 3 s to 10 min means and gust factors, and why they differ for slow surge; new `wind.gust_spectra` with the API spectrum of API RP 2SK (2005) B.3.2, Eq. B.14 to B.16.

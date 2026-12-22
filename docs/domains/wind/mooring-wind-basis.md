@@ -376,6 +376,8 @@ API RP 2SK (2005), 3.3 p15 and B.2.1 p59, separates Method 1 steady
 one-minute wind from Method 2 one-hour mean plus spectrum. This example uses
 the NPD spectrum, which Appendix B p59 recommends. The older API RP 2A (1993) spectrum is a
 different formulation; Appendix B keeps it, at its upper bound, for periods above 500 s.
+The two are run side by side on a generic 25 m/s hourly mean, with the same seeds, in
+[API and NPD gust spectra, side by side](loads-as-pressure.md#api-and-npd-gust-spectra-side-by-side).
 The equations are independently available in
 [OrcaFlex Wind spectra](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Windspectra.htm).
 At 10 m, one-sided PSD S has units (m/s)^2/Hz:
