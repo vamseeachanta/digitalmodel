@@ -208,6 +208,23 @@ class TestDesignGroundBed:
         gb_high = design_ground_bed(2.0, soil_resistivity_ohm_m=50.0)
         assert gb_high.anode_count >= gb_low.anode_count
 
+    def test_resistance_is_sunde_multiple_rod_formula(self):
+        """#5790: 5 A, 30 ohm-m, L 1.5 m, d 0.075 m -> N 3, S 4.5 m.
+
+        Sunde (Peabody 2001, Ch. 9): 1.06103 x [4.07517 + 0.66667 x 0.67702]
+        = 4.803 ohm (was 5.405 ohm with an unsourced 0.8 divisor).
+        """
+        gb = design_ground_bed(5.0, 30.0)
+        assert gb.anode_count == 3
+        assert gb.anode_spacing_m == pytest.approx(4.5)
+        assert gb.ground_bed_resistance_ohm == pytest.approx(4.803, abs=5e-4)
+
+    def test_single_anode_is_dwight(self):
+        """One anode: Dwight 30/(2 pi 1.5) x (ln(160) - 1) = 12.972 ohm."""
+        gb = design_ground_bed(1.0, 30.0)
+        assert gb.anode_count == 1
+        assert gb.ground_bed_resistance_ohm == pytest.approx(12.972, abs=5e-4)
+
     def test_high_soil_resistivity(self):
         """Very high resistivity should increase anode count and resistance."""
         gb = design_ground_bed(0.5, soil_resistivity_ohm_m=500.0)
