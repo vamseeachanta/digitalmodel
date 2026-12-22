@@ -52,7 +52,8 @@ def test_api_spectrum_integrates_to_sigma_squared():
         x = np.linspace(1e-9, 1.0, 200001)
         f = fp / 1.5 * (x ** -1.5 - 1)
         dfdx = fp / 1.5 * 1.5 * x ** -2.5
-        integral = np.trapezoid(gs.api_spectrum(f, 25.0, alpha=alpha) * dfdx, x)
+        y = gs.api_spectrum(f, 25.0, alpha=alpha) * dfdx
+        integral = float(np.sum((y[1:] + y[:-1]) * np.diff(x)) / 2)  # trapezoid rule, any numpy
         assert integral == pytest.approx(sigma2, rel=1e-4)
 
 
