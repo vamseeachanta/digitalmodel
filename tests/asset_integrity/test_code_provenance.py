@@ -198,11 +198,11 @@ def test_citation_only_consumers_preserve_design_labels():
     result = dnv_f101_single_defect(30.0, 0.375, 0.15, 8.0, 66_700.0)
     assert result.code_reference == "DNV-RP-F101 (January 2015)"
     assert "October 2010" in result.details["part_b_basis"]
-    with pytest.raises(NotImplementedError) as exc:
-        dnv_f101_combined_loading(
-            D=30.0, t=0.375, d=0.15, L=8.0, c=2.0, smts_psi=66_700.0, sigma_L_psi=-1000.0
-        )
-    assert result.code_reference in str(exc.value)
+    combined = dnv_f101_combined_loading(
+        D=30.0, t=0.375, d=0.15, L=8.0, c=2.0, smts_psi=66_700.0, sigma_L_psi=-1000.0,
+        xi=0.85, std_rel_depth=0.08, gamma_m=0.85, gamma_d=1.28, epsilon_d=1.0,
+    )
+    assert combined.code_reference == f"{result.code_reference} Sec. 3.7.4"
 
     design = WallThicknessAnalyzer(
         PipeGeometry(outer_diameter=0.3239, wall_thickness=0.0127,

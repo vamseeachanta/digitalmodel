@@ -1,5 +1,5 @@
 # ABOUTME: Tests for circumferential / combined-loading metal-loss FFS — API 579-1
-# ABOUTME: Part 5 longitudinal RSF + circumferential net-section golden values; DNV combined-loading stub.
+# ABOUTME: Part 5 longitudinal RSF + circumferential net-section golden values; DNV combined loading H1.
 import math
 from pathlib import Path
 
@@ -13,7 +13,7 @@ from digitalmodel.asset_integrity.circumferential_defect import (
     part5_folias_mt,
     part5_shell_parameter,
 )
-from digitalmodel.asset_integrity.dnv_rp_f101 import dnv_f101_single_defect
+from digitalmodel.asset_integrity.dnv_rp_f101 import dnv_f101_psf
 
 
 # ===========================================================================
@@ -226,28 +226,113 @@ def test_circumferential_validation():
 
 
 # ===========================================================================
-# 3) DNV-RP-F101 combined loading — STUB (no fabricated H1)
+# 3) DNV-RP-F101 Sec. 3.7.4 combined loading (Part A, H1)
 # ===========================================================================
-def test_combined_loading_is_not_implemented():
-    with pytest.raises(NotImplementedError):
-        dnv_f101_combined_loading(
-            D=30.0,
-            t=0.375,
-            d=0.15,
-            L=8.0,
-            c=2.0,
-            smts_psi=66_700.0,
-            sigma_L_psi=-27_557.0,
-        )
+MPA_TO_PSI = 145.0377377
+# DNV Sesam RP-F101 user manual, Part A "combined loading" example: 171.6 bar
+# pressure-only reduced to 163.31 bar at sigma_L = -190 MPa, i.e. H1 = 0.9517.
+# Geometry D 812.8 mm, t 19.1 mm, d/t 0.25, L 200 mm, theta = 0.02,
+# gamma_m 0.85, gamma_d 1.275, f_u 495.26 MPa, (d/t)* = 0.325.
+SESAM = dict(
+    D=812.8 / 25.4,
+    t=19.1 / 25.4,
+    d=0.25 * 19.1 / 25.4,
+    L=200.0 / 25.4,
+    c=0.02 * math.pi * 812.8 / 25.4,
+    smts_psi=495.26 * MPA_TO_PSI,
+    sigma_L_psi=-190.0 * MPA_TO_PSI,
+    xi=0.85,
+    std_rel_depth=0.075,
+    gamma_m=0.85,
+    gamma_d=1.275,
+    epsilon_d=1.0,
+)
 
 
-def test_combined_loading_pure_pressure_base_matches_single_defect():
-    # The stub computes (and the message embeds) the real pure-pressure base;
-    # confirm that base equals dnv_f101_single_defect before it raises.
-    D, t, d, L, smts = 30.0, 0.375, 0.15, 8.0, 66_700.0
-    base = dnv_f101_single_defect(D, t, d, L, smts).capacity_pressure_psi
-    with pytest.raises(NotImplementedError) as exc:
-        dnv_f101_combined_loading(
-            D=D, t=t, d=d, L=L, c=2.0, smts_psi=smts, sigma_L_psi=-1000.0
-        )
-    assert f"{base:.2f}" in str(exc.value)
+def test_combined_loading_h1_matches_sesam_worked_example():
+    r = dnv_f101_combined_loading(**SESAM)
+    assert r.theta == pytest.approx(0.02)
+    assert r.A_r == pytest.approx(1 - 0.25 * 0.02)
+    assert r.details["d_over_t_star"] == pytest.approx(0.325)
+    # Published: 163.31 / 171.6 = 0.95169 (both pressures rounded).
+    assert r.H1 == pytest.approx(163.31 / 171.6, abs=5e-4)
+    assert r.governing == "longitudinal_compression"
+    assert r.allowable_pressure_psi == pytest.approx(r.p_corr_psi * r.H1)
+
+
+def test_combined_loading_h1_hand_value():
+    # Hand calculation of the Sesam case:
+    # Q = sqrt(1 + 0.31 (200/sqrt(812.8*19.1))^2) = 1.341171
+    # R = (1 - 1.275*0.325)/(1 - 1.275*0.325/Q) = 0.585625/0.691035 = 0.847461
+    # num = 1 - 190/(0.85*495.26*0.995) = 0.546394
+    # den = 1 - 0.85/(2*0.85*0.995) * R = 0.574140
+    # H1 = 0.951674
+    Q = math.sqrt(1 + 0.31 * (200 / math.sqrt(812.8 * 19.1)) ** 2)
+    R = (1 - 1.275 * 0.325) / (1 - 1.275 * 0.325 / Q)
+    num = 1 - 190 / (0.85 * 495.26 * 0.995)
+    den = 1 - 0.85 / (2 * 0.85 * 0.995) * R
+    assert num / den == pytest.approx(0.951674, abs=2e-6)
+    assert dnv_f101_combined_loading(**SESAM).H1 == pytest.approx(num / den, rel=1e-9)
+
+
+def test_combined_loading_pressure_only_base_is_part_a_psf():
+    r = dnv_f101_combined_loading(**SESAM)
+    psf = dnv_f101_psf(
+        SESAM["D"], SESAM["t"], SESAM["d"], SESAM["L"], SESAM["smts_psi"],
+        std_rel_depth=0.075, gamma_m=0.85, gamma_d=1.275, epsilon_d=1.0,
+    )
+    assert r.p_corr_psi == pytest.approx(psf.allowable_pressure_psi)
+    # 171.7 bar at this geometry (the manual prints 171.6).
+    assert r.p_corr_psi / MPA_TO_PSI * 10 == pytest.approx(171.71, abs=0.01)
+
+
+def test_combined_loading_tensile_stress_has_no_reduction():
+    r = dnv_f101_combined_loading(**{**SESAM, "sigma_L_psi": 10_000.0})
+    assert r.H1 == 1.0
+    assert r.allowable_pressure_psi == pytest.approx(r.p_corr_psi)
+    assert r.governing == "pressure_only"
+
+
+def test_combined_loading_small_compression_never_raises_allowable():
+    # H1 > 1 at small compression; the pressure-only allowable still governs.
+    r = dnv_f101_combined_loading(**{**SESAM, "sigma_L_psi": -1000.0})
+    assert r.H1 > 1.0
+    assert r.allowable_pressure_psi == pytest.approx(r.p_corr_psi)
+    assert r.governing == "pressure_only"
+
+
+def test_combined_loading_compression_beyond_limit_fails_closed():
+    limit = 0.85 * SESAM["smts_psi"] * (1 - 0.25 * 0.02)
+    r = dnv_f101_combined_loading(
+        **{**SESAM, "sigma_L_psi": -1.01 * limit}, maop_psi=100.0
+    )
+    assert r.H1 == 0.0
+    assert r.allowable_pressure_psi == 0.0
+    assert r.acceptable is False
+    assert r.governing == "compression_limit"
+    assert r.applicability.flags
+
+
+@pytest.mark.parametrize(
+    "override",
+    [{"xi": 0.0}, {"xi": 1.2}, {"xi": float("nan")}, {"c": -1.0}, {"c": 1e4},
+     {"sigma_L_psi": float("inf")}],
+)
+def test_combined_loading_refuses_bad_inputs(override):
+    with pytest.raises(ValueError):
+        dnv_f101_combined_loading(**{**SESAM, **override})
+
+
+def test_combined_loading_requires_xi():
+    kwargs = {k: v for k, v in SESAM.items() if k != "xi"}
+    with pytest.raises(TypeError):
+        dnv_f101_combined_loading(**kwargs)
+
+
+def test_combined_loading_maop_verdict():
+    r = dnv_f101_combined_loading(**SESAM, maop_psi=2000.0)
+    assert r.allowable_pressure_psi > 2000.0
+    assert r.acceptable is True
+    r = dnv_f101_combined_loading(**SESAM, maop_psi=2400.0)
+    assert r.allowable_pressure_psi < 2400.0 < r.p_corr_psi
+    assert r.acceptable is False

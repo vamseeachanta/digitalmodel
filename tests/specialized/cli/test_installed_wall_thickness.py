@@ -1,6 +1,6 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Installed script inventory and offline wall-thickness help contracts."""
+"""Installed script inventory and offline console help contracts."""
 
 import os
 import shutil
@@ -111,6 +111,25 @@ def _run_help(executable, working_dir):
 def test_all_declared_scripts_are_installed(project):
     """Check every declared target and executable without loading or running it."""
     _assert_declared_scripts(project)
+
+
+def pytest_generate_tests(metafunc):
+    """Give each wrapper its own result and timeout, including future commands."""
+    if "console_command" in metafunc.fixturenames:
+        with (metafunc.config.rootpath / "pyproject.toml").open("rb") as stream:
+            scripts = tomllib.load(stream)["project"]["scripts"]
+        # The dedicated wall-thickness test below also checks subcommands.
+        metafunc.parametrize("console_command", sorted(scripts.keys() - {COMMAND}))
+
+
+def test_installed_console_help(console_command, tmp_path):
+    """Run the actual installed wrapper outside the source tree."""
+    executable = _installed_executable(Path(sysconfig.get_path("scripts")), console_command)
+    try:
+        result = _run_help(executable, tmp_path)
+    except subprocess.CalledProcessError as exc:
+        pytest.fail(f"{console_command} exited {exc.returncode}: {exc.stderr[-600:]}")
+    assert "usage:" in result.stdout.lower(), result.stdout[:500]
 
 
 def test_wall_thickness_entry_point_matches_project(project):

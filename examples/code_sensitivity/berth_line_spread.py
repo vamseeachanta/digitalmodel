@@ -7,4 +7,4 @@ CASE = dict(tension_kn=300.0, line_mbl_kn=784.5, ship_design_mbl_kn=640.0, prete
 
 if __name__ == "__main__":
     result = code_sensitivity("berth_line_limit", CASE, "OCIMF MEG4 (2018)")
-    write_report(result, "docs/domains/mooring/line-limit-code-spread.html")
+    write_report(result, "docs/domains/mooring/line-limit-code-spread.html", revision="r2")

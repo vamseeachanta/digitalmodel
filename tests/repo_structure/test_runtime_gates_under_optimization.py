@@ -159,6 +159,11 @@ def test_interpreter_flag_strips_asserts():
     ids=["golden-hash-drift", "matrix-shape", "chained-option"],
 )
 def test_gate_refuses_under_python_O(case, expected):
+    # The gates import the package's runtime dependencies. The Repository
+    # Structure workflow runs this folder in a minimal environment without
+    # them; the PR test runners have them and run these cases.
+    for module in ("numpy", "pandas", "assetutilities"):
+        pytest.importorskip(module)
     proc = _run_optimized(case)
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert expected in proc.stdout, proc.stdout + proc.stderr[-2000:]

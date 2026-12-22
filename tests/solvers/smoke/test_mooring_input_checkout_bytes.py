@@ -1,9 +1,12 @@
 """Digest-bound mooring comparison inputs keep their bytes on every checkout (#3888)."""
 
+import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,19 +24,21 @@ def _git(repo, *args):
     subprocess.run(command, cwd=repo, env=env, check=True, capture_output=True)
 
 
-def _checked_out_bytes(repo, attributes):
-    """Commit LF copies, then check them out with CRLF translation switched on."""
+def _checkout(repo, attributes, autocrlf="true"):
+    """Check out the staged files into a fresh directory using the selected policy."""
     _git(repo, "init", "-q")
     (repo / ".gitattributes").write_bytes(attributes)
     for relative in INPUTS:
         (repo / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, repo / relative)
     _git(repo, "add", ".")
-    _git(repo, "commit", "-q", "-m", "inputs")
-    for relative in INPUTS:
-        (repo / relative).unlink()
-    _git(repo, "checkout", "--", ".")
-    return [(repo / relative).read_bytes() for relative in INPUTS]
+    _git(repo, "-c", f"core.autocrlf={autocrlf}", "checkout-index", "--all", "--prefix=out/")
+    return repo / "out"
+
+
+def _checked_out_bytes(repo, attributes):
+    checkout = _checkout(repo, attributes)
+    return [(checkout / relative).read_bytes() for relative in INPUTS]
 
 
 def test_both_inputs_are_found_in_the_script():
@@ -47,3 +52,39 @@ def test_checkout_translation_preserves_input_bytes(tmp_path, protected):
     assert all(b"\r\n" not in data for data in expected)
     # Without the attributes the translation changes the bytes, so the check can fail.
     assert (_checked_out_bytes(tmp_path, attributes) == expected) is protected
+
+
+def test_checkout_reproduces_reference_report(tmp_path):
+    """Compare the entire report, including all difference classifications (#3888)."""
+    # SHA-256 of the two LF inputs at a52f0ca2f, in SOURCE, REFERENCE order.
+    expected = [
+        "1fa7c6879eca05511a330dfd042fec39cdf21ba65f0f82b1653810b464d43be6",
+        "4d389188dca4ab21ea9c9f1f8899bef35afed1affa2155329012caab0f39f036",
+    ]
+    reports = []
+    for setting in ("false", "true"):
+        repo = tmp_path / setting
+        repo.mkdir()
+        checkout = _checkout(repo, (ROOT / ".gitattributes").read_bytes(), setting)
+        inputs = [checkout / path for path in INPUTS]
+        assert [hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs] == expected
+        # The generator requires the seed at interpreter startup.
+        output = repo / "qualification"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        subprocess.run(
+            [sys.executable, "-c", """
+import sys
+from pathlib import Path
+sys.modules["OrcFxAPI"] = None
+from scripts import prepare_mooring_qualification as packaging
+packaging.SOURCE, packaging.REFERENCE, output = map(Path, sys.argv[1:])
+packaging.prepare_bundle(output)
+""", *inputs, output],
+            cwd=ROOT, env=dict(env, PYTHONHASHSEED="0"), check=True, timeout=60,
+        )
+        report = json.loads((output / "reference-differences.json").read_text(encoding="utf-8"))
+        assert [report["source_sha256"], report["reference_sha256"]] == expected
+        assert report["differences"] and report["reference_compatible"] is False
+        assert report["native_verified"] is False and report["engineering_parity"] is False
+        reports.append(report)
+    assert reports[0] == reports[1]
