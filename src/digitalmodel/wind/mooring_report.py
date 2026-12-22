@@ -20,6 +20,8 @@ from digitalmodel.wind.mooring_figures import (  # noqa: F401  (chart names are 
     chart, choose_chart, choose_widget, mixup_figure, peak_chart, period_chart, ratio_bars, ratio_chart,
     spread_chart, time_trace,
 )
+from digitalmodel.wind import mooring_formulas
+from digitalmodel.wind.mooring_animation import widget as animation_widget
 from digitalmodel.wind.mooring_codes import EVIDENCE, MISSING, PATH as METHODS_PATH, cell, load_methods
 from digitalmodel.wind.mooring_html import render_html
 from digitalmodel.wind.sources import REGISTER_PATH, load_register
@@ -154,6 +156,7 @@ def generated_parts(rows, seeds, methods):
         "ratios": ratio_table(gust_ratios()),
         "peaks": peak_table(mean_to_peak(seeds)),
         "turbulence": turbulence_table(turbulence()),
+        **mooring_formulas.parts(),
     }
 
 
@@ -166,8 +169,8 @@ def html_page(text, methods):
         provenance.add("file", f"src/digitalmodel/wind/data/{path.name}", digest=digest, description=description)
     block = provenance_block(provenance.require())
     number = re.search(r"Figure (\d+)\. How to choose", text)
-    widgets = {"choose-code": choose_widget(int(number[1]) if number else 0)}
-    return render_html(text, methods, DOCS, f'<div class="wide">{block}</div>', widgets)
+    widgets = {"choose-code": choose_widget(int(number[1]) if number else 0), "wind-animation": animation_widget()}
+    return render_html(text, methods, DOCS, f'<div class="wide">{block}</div>', widgets, mooring_formulas.mathml())
 
 
 def write():
