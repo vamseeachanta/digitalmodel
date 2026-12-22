@@ -1,0 +1,56 @@
+# demo_06 Runbook — Sacrificial-Anode Cathodic Protection Screening
+
+Operator runbook for the demo_06 parametric screening of offshore structures.
+All engineering comes from `digitalmodel.cathodic_protection.marine_structure_cp`.
+The demo is a presentation layer.
+
+All commands run from the `digitalmodel` repository root.
+
+## 1. Fresh sweep
+
+Runs 144 cases: 3 structures × 4 climate regions × 3 design lives × 4 coating
+profiles. It writes `output/demo_06_marine_structure_cp_report.html` and
+`results/demo_06_marine_structure_cp_results.json`.
+
+```bash
+PYTHONPATH=examples/demos/gtm:src uv run python \
+    examples/demos/gtm/demo_06_marine_structure_cp.py
+```
+
+The results metadata records `generated_utc`, the module's `standard` string
+and the `screening_status_counts` rollup.
+
+## 2. Rebuild the report from cache
+
+Reloads the results JSON and rebuilds the charts and report. The sweep is not
+re-run and the JSON is not rewritten. The report's provenance section states
+the run mode and the cache's `generated_utc`.
+
+```bash
+PYTHONPATH=examples/demos/gtm:src uv run python \
+    examples/demos/gtm/demo_06_marine_structure_cp.py --from-cache
+```
+
+## 3. Reading the verdict
+
+`screening_status` is `SIZED` when the anode mass is above zero, the anode
+count is at least one, and every exposure zone of the structure has a zone
+detail and an anode-distribution entry. Otherwise it is `ERROR`, with the
+reasons in `screening_reasons`. `SIZED` is a calculation-integrity check. The
+backing module defines no engineering acceptance limit, so none is applied.
+All numbers are screening estimates for review by a qualified CP engineer.
+
+## 4. Citations
+
+The DNV-RP-B401 edition in the report, the metadata `codes` list and the
+assumptions is read from the results' `standard` field. No edition year is
+hardcoded in the demo. Current densities follow Tables 10-1 and 10-2 and
+Sec. 6.3 as implemented in the backing module.
+
+## 5. Checks
+
+```bash
+PYTHONPATH=examples/demos/gtm:src .venv/bin/python -m pytest \
+    examples/demos/gtm/tests/test_demo_06_smoke.py \
+    examples/demos/gtm/tests/test_gtm_demos.py -q
+```

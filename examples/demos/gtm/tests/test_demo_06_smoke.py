@@ -145,3 +145,74 @@ def test_rebuilt_report_is_self_contained(tmp_path):
         from_cache=True, output_path=tmp_path / "report.html", results_path=results
     )
     _assert_self_contained(report.read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------------------
+# #2013: citations from the module, screening verdicts and provenance
+# ---------------------------------------------------------------------------
+
+_PLACEHOLDER = re.compile(r"\b10\.x\b|DNV-RP-B401 \(2017\)")
+
+
+def test_screening_status_sized_and_error():
+    """A complete case is SIZED; a raised case or a missing zone is ERROR."""
+    res = demo.run_single_case("monopile", ClimateRegion.TEMPERATE, 25.0, "bare")
+    assert demo.screening_status(res) == ("SIZED", [])
+    assert demo.screening_status({"error": "boom"})[0] == "ERROR"
+    broken = dict(res, anode_distribution={"tidal": 1})
+    status, reasons = demo.screening_status(broken)
+    assert status == "ERROR"
+    assert "anode distribution missing" in reasons[0]
+
+
+def test_governing_standard_has_no_hardcoded_fallback():
+    """The edition comes from results; mixed or absent editions are refused."""
+    res = demo.run_single_case("monopile", ClimateRegion.TEMPERATE, 25.0, "bare")
+    assert demo.governing_standard([res]) == res["standard"]
+    with pytest.raises(ValueError):
+        demo.governing_standard([res, dict(res, standard="DNV-RP-B401 (2010)")])
+    with pytest.raises(ValueError):
+        demo.governing_standard([{"error": "boom"}])
+
+
+@pytest.mark.parametrize("from_cache", [False, True])
+def test_report_verdict_provenance_and_citations(tmp_path, from_cache):
+    """Both fresh and cached builds carry verdicts, provenance and module editions."""
+    results_path = tmp_path / "results.json"
+    report_path = tmp_path / "report.html"
+    if from_cache:
+        committed = demo.RESULTS_DIR / demo.RESULTS_NAME
+        results_path.write_bytes(committed.read_bytes())
+    all_results, report, _ = demo.run_pipeline(
+        from_cache=from_cache, output_path=report_path, results_path=results_path
+    )
+    assert all(r["screening_status"] == "SIZED" for r in all_results)
+    html = report.read_text(encoding="utf-8")
+    body = html.split("</head>", 1)[1]
+    standard = all_results[0]["standard"]
+    assert standard in body
+    assert _PLACEHOLDER.search(body) is None
+    assert "Screening Verdict" in body and "not a design acceptance" in body
+    assert "Provenance and Inputs" in body
+    assert ("--from-cache" in body) is from_cache
+    assert body.count('<div class="chart-container">') >= 5
+    assert "chart-anode_distribution" in body
+
+    data = json.loads(results_path.read_text())
+    assert data["metadata"]["codes"][0] == standard
+    assert data["metadata"]["screening_status_counts"] == {"SIZED": 144, "ERROR": 0}
+    assert all("screening_status" in r for r in data["results"])
+
+
+def test_committed_artifacts_have_no_placeholder_citation():
+    """No 10.x clause or hardcoded 2017 edition in the script, results or report."""
+    root = Path(demo.__file__).resolve().parent
+    for path in (
+        Path(demo.__file__),
+        demo.RESULTS_DIR / demo.RESULTS_NAME,
+        root / "output" / demo.REPORT_NAME,
+    ):
+        text = path.read_text(encoding="utf-8")
+        if path.suffix == ".html":
+            text = text.split("</head>", 1)[1]
+        assert _PLACEHOLDER.search(text) is None, path.name

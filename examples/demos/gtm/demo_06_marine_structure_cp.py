@@ -28,8 +28,11 @@ For each case the backing module returns:
   - per-zone anode distribution
 
 Produces:
-  - 4 interactive Plotly charts (per-zone current heatmap, anode-mass vs design
-    life, climate-region sensitivity, coating-breakdown impact)
+  - 5 interactive Plotly charts (per-zone current heatmap, anode-mass vs design
+    life, climate-region sensitivity, coating-breakdown impact, per-zone anode
+    distribution)
+  - a per-case ``screening_status`` (SIZED / ERROR) calculation-integrity
+    verdict; it is not a design acceptance
   - Branded self-contained HTML report via GTMReportBuilder
   - JSON results file with --from-cache support
 
@@ -51,6 +54,7 @@ import json
 import logging
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -198,6 +202,14 @@ COATING_PROFILES: Dict[str, Dict[ExposureZone, float]] = {
 REFERENCE_DESIGN_LIFE = 25.0
 REFERENCE_COATING = "good-coating"
 
+# Companion references cited beside the backing module's DNV-RP-B401 edition.
+# The B401 edition is never hardcoded: it is read from each result's
+# ``standard`` field (issue #2013).
+COMPANION_CODES = ["NACE SP0176", "ISO 12473 (2006)"]
+BACKING_MODULE = "digitalmodel.cathodic_protection.marine_structure_cp"
+SCREENING_SIZED = "SIZED"
+SCREENING_ERROR = "ERROR"
+
 
 # ---------------------------------------------------------------------------
 # Build the backing-module zone list for one case
@@ -278,6 +290,67 @@ def run_single_case(
 
 
 # ---------------------------------------------------------------------------
+# Calculation-integrity verdict (not a design acceptance)
+# ---------------------------------------------------------------------------
+
+def screening_status(result: Dict[str, Any]) -> Tuple[str, List[str]]:
+    """Return ``(status, reasons)`` for one case.
+
+    ``SIZED`` means the backing module returned a complete sizing: anode mass
+    above zero, at least one anode, and a zone detail and anode-distribution
+    entry for every exposure zone of the structure. It checks that the
+    calculation completed; it applies no engineering acceptance limit, because
+    the backing module defines none.
+    """
+    if "error" in result:
+        return SCREENING_ERROR, [f"case raised: {result['error']}"]
+    reasons: List[str] = []
+    if not result.get("total_anode_mass_kg", 0) > 0:
+        reasons.append("total anode mass is not above zero")
+    if not result.get("number_of_anodes", 0) >= 1:
+        reasons.append("anode count is below one")
+    spec = STRUCTURES.get(result.get("structure"))
+    expected = {z[0] for z in spec["zones"]} if spec else set()
+    if not spec:
+        reasons.append(f"unknown structure {result.get('structure')!r}")
+    detailed = {zd.get("zone_name") for zd in result.get("zone_details", [])}
+    if expected - detailed:
+        reasons.append(f"zone details missing for {sorted(expected - detailed)}")
+    distributed = set(result.get("anode_distribution", {}))
+    if expected - distributed:
+        reasons.append(f"anode distribution missing for {sorted(expected - distributed)}")
+    return (SCREENING_ERROR if reasons else SCREENING_SIZED), reasons
+
+
+def attach_screening_status(all_results: List[Dict[str, Any]]) -> None:
+    """Set ``screening_status`` and ``screening_reasons`` on every result."""
+    for r in all_results:
+        r["screening_status"], r["screening_reasons"] = screening_status(r)
+
+
+def screening_rollup(all_results: List[Dict[str, Any]]) -> Dict[str, int]:
+    """Count results per screening status."""
+    counts = {SCREENING_SIZED: 0, SCREENING_ERROR: 0}
+    for r in all_results:
+        counts[r.get("screening_status", SCREENING_ERROR)] += 1
+    return counts
+
+
+def governing_standard(all_results: List[Dict[str, Any]]) -> str:
+    """The B401 edition string the backing module reported.
+
+    Every successful case must report the same edition; there is no hardcoded
+    fallback year, so a report cannot name an edition the module did not use.
+    """
+    standards = {r["standard"] for r in all_results if "error" not in r}
+    if len(standards) != 1:
+        raise ValueError(
+            f"expected one DNV-RP-B401 edition across results, got {sorted(standards)}"
+        )
+    return standards.pop()
+
+
+# ---------------------------------------------------------------------------
 # Parametric sweep
 # ---------------------------------------------------------------------------
 
@@ -322,6 +395,7 @@ def run_parametric_sweep() -> List[Dict[str, Any]]:
                             "error": str(exc),
                         })
 
+    attach_screening_status(all_results)
     print(f"\n  Sweep complete: {len(all_results)} results collected")
     return all_results
 
@@ -571,6 +645,60 @@ def build_chart_4_coating_impact(all_results: List[Dict[str, Any]]) -> go.Figure
 
 
 # ---------------------------------------------------------------------------
+# Chart 5: per-zone anode distribution (stacked bars, anode count)
+# ---------------------------------------------------------------------------
+
+def build_chart_5_anode_distribution(all_results: List[Dict[str, Any]]) -> go.Figure:
+    """X: structure, Y: anode count, stacked by exposure zone.
+
+    Reference life + coating, temperate climate. Counts are the backing
+    module's ``anode_distribution`` for each case.
+    """
+    print("\n[Chart 5] Building per-zone anode distribution...")
+    ref_climate = ClimateRegion.TEMPERATE.value
+    zone_order: List[str] = []
+    for spec in STRUCTURES.values():
+        for zone_name, _, _ in spec["zones"]:
+            if zone_name not in zone_order:
+                zone_order.append(zone_name)
+
+    cases = {}
+    for structure_key in STRUCTURES:
+        match = [
+            r for r in all_results
+            if "error" not in r
+            and r["structure"] == structure_key
+            and r["climate_region"] == ref_climate
+            and r["design_life_years"] == REFERENCE_DESIGN_LIFE
+            and r["coating_profile"] == REFERENCE_COATING
+        ]
+        cases[structure_key] = match[0]["anode_distribution"] if match else {}
+
+    fig = go.Figure()
+    for idx, zone_name in enumerate(zone_order):
+        fig.add_trace(go.Bar(
+            x=list(STRUCTURES),
+            y=[cases[k].get(zone_name, 0) for k in STRUCTURES],
+            name=zone_name.replace("_", " ").title(),
+            marker_color=CHART_PALETTE[idx % len(CHART_PALETTE)],
+            hovertemplate=f"{zone_name}<br>%{{x}}<br>Anodes: %{{y}}<extra></extra>",
+        ))
+    fig.update_layout(
+        title=dict(
+            text=f"Anode Distribution by Exposure Zone "
+            f"({ref_climate}, {REFERENCE_COATING}, {int(REFERENCE_DESIGN_LIFE)} yr)",
+            font=dict(size=18),
+        ),
+        xaxis_title="Structure Type",
+        yaxis_title="Number of Anodes",
+        barmode="stack",
+        height=500,
+    )
+    print("  Done")
+    return fig
+
+
+# ---------------------------------------------------------------------------
 # HTML report
 # ---------------------------------------------------------------------------
 
@@ -583,14 +711,16 @@ def build_report(
     all_results: List[Dict[str, Any]],
     total_cases: int,
     output_path: Optional[Path] = None,
+    fig5: Optional[go.Figure] = None,
+    provenance: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Build the branded HTML report mirroring the GTM demo style."""
     print("\n[Report] Building HTML report...")
 
-    standard = next(
-        (r["standard"] for r in all_results if "error" not in r),
-        "DNV-RP-B401 (2017)",
-    )
+    standard = governing_standard(all_results)
+    if fig5 is None:
+        fig5 = build_chart_5_anode_distribution(all_results)
+    provenance = provenance or {}
 
     report = GTMReportBuilder(
         title="Sacrificial-Anode Cathodic Protection — Offshore Structures",
@@ -601,13 +731,27 @@ def build_report(
         demo_id=DEMO_ID,
         case_count=total_cases,
         code_refs=[
-            "DNV-RP-B401 (2017) — Cathodic Protection Design (current densities Table 10-1, anode mass Eq. 10.x)",
+            f"{standard} — Cathodic Protection Design (design current densities "
+            "Tables 10-1 and 10-2, buried surfaces Sec. 6.3; anode mass from the "
+            "mean current demand, as implemented in the backing module)",
             "NACE SP0176 — Corrosion Control of Submerged Areas of Offshore Steel Structures",
             "ISO 12473 (2006) — General Principles of Cathodic Protection in Seawater",
         ],
         # #2013: the report must draw its charts offline; embed plotly.js.
         plotly_js="inline",
     )
+
+    rollup = screening_rollup(all_results)
+    banner_html = f"""
+    <p><strong>Screening verdict: {rollup[SCREENING_SIZED]} of {total_cases}
+    cases SIZED, {rollup[SCREENING_ERROR]} ERROR.</strong> SIZED records only
+    that the backing module returned a complete sizing for the case (anode
+    mass above zero, at least one anode, every exposure zone present). It is a
+    calculation-integrity check, <strong>not a design acceptance</strong>: no
+    engineering acceptance limit is applied, and every number below is a
+    screening estimate for review by a qualified CP engineer.</p>
+    """
+    report.add_section("Screening Verdict", banner_html)
 
     methodology_html = f"""
     <p>This analysis screens sacrificial-anode cathodic-protection (CP) designs
@@ -621,11 +765,11 @@ def build_report(
     <h3>Zone Current Demand</h3>
     <p>Each structure is decomposed into exposure zones (splash, tidal,
     submerged, buried-mudline). Per-zone current demand uses the DNV-RP-B401
-    Table 10-1 design current densities (initial / mean / final) for the
-    selected climate region, scaled by each zone's surface area and
-    coating-breakdown factor:
+    design current densities for the selected climate region (initial and
+    final from Table 10-1, mean from Table 10-2, buried surfaces from
+    Sec. 6.3), scaled by each zone's surface area and coating-breakdown factor:
     I<sub>zone</sub> = area &times; f<sub>c</sub> &times; i<sub>c</sub>.
-    The splash zone is not CP-protected (Table 10-1 density = 0).</p>
+    The splash zone carries no CP current demand in this screening.</p>
 
     <h3>Anode Mass &amp; Count</h3>
     <p>Total anode mass is sized from the mean current demand over the design
@@ -669,6 +813,16 @@ def build_report(
         subtitle="Better coatings lower the protected bare-area fraction and so the required anode mass.",
     )
 
+    report.add_chart(
+        "anode_distribution",
+        fig5,
+        title="Chart 5: Anode Distribution by Exposure Zone",
+        subtitle=(
+            "Anode count per exposure zone from the backing module's anode "
+            "distribution, temperate climate at the reference coating and life."
+        ),
+    )
+
     report.add_table(
         f"Summary: CP Design at {int(REFERENCE_DESIGN_LIFE)}-yr Life, {REFERENCE_COATING}",
         summary_df,
@@ -677,12 +831,14 @@ def build_report(
 
     report.add_live_mode_teaser(analysis_type="this CP design screening")
 
+    report.add_section("Provenance and Inputs", _provenance_html(provenance, standard))
+
     report.add_assumptions([
         f"All engineering computed by digitalmodel.cathodic_protection.marine_structure_cp "
         f"({standard}); this demo does not reimplement DNV-RP-B401 math",
-        "Per-zone design current densities from DNV-RP-B401 Table 10-1 (initial/mean/final), "
-        "selected by exposure zone and climate region",
-        "Splash zone is not CP-protected (Table 10-1 density = 0); corrosion there is managed by "
+        "Per-zone design current densities from DNV-RP-B401 Tables 10-1 (initial/final) and 10-2 "
+        "(mean), selected by exposure zone and climate region",
+        "Splash zone carries no CP current demand in this screening; corrosion there is managed by "
         "coatings + a corrosion allowance, outside the anode sizing",
         f"Single anode net mass = {ANODE_NET_MASS_KG:.0f} kg, electrochemical capacity = "
         f"{ANODE_CAPACITY_AH_KG:.0f} A-h/kg (Al-Zn-In), utilisation factor = {UTILIZATION_FACTOR:.2f}",
@@ -708,16 +864,38 @@ def build_report(
     return html
 
 
+def _provenance_html(provenance: Dict[str, Any], standard: str) -> str:
+    """Input echo: run mode, cache time, module, edition, axes and constants."""
+    rows = [
+        ("Run mode", provenance.get("run_mode", "fresh sweep")),
+        ("Results generated (UTC)", provenance.get("generated_utc", "not recorded")),
+        ("Results file", provenance.get("results_file", RESULTS_NAME)),
+        ("Backing module", BACKING_MODULE),
+        ("Edition used", standard),
+        ("Structures", ", ".join(STRUCTURES)),
+        ("Climate regions", ", ".join(c.value for c in CLIMATE_REGIONS)),
+        ("Design lives (yr)", ", ".join(f"{x:.0f}" for x in DESIGN_LIVES)),
+        ("Coating profiles", ", ".join(COATING_PROFILES)),
+        ("Anode net mass (kg)", f"{ANODE_NET_MASS_KG:.0f}"),
+        ("Anode capacity (A-h/kg)", f"{ANODE_CAPACITY_AH_KG:.0f}"),
+        ("Utilisation factor", f"{UTILIZATION_FACTOR:.2f}"),
+    ]
+    body = "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in rows)
+    return (
+        f'<table class="provenance">{body}</table>'
+        "<p>Table: run provenance and input echo for this report.</p>"
+    )
+
+
 # ---------------------------------------------------------------------------
 # JSON cache
 # ---------------------------------------------------------------------------
 
-def build_metadata(all_results: List[Dict[str, Any]]) -> Dict[str, Any]:
+def build_metadata(
+    all_results: List[Dict[str, Any]], generated_utc: Optional[str] = None
+) -> Dict[str, Any]:
     """Reviewable metadata block for the results JSON."""
-    standard = next(
-        (r["standard"] for r in all_results if "error" not in r),
-        "DNV-RP-B401 (2017)",
-    )
+    standard = governing_standard(all_results)
     return {
         "demo": "GTM Demo 6: Sacrificial-Anode Cathodic Protection for Offshore Structures",
         "total_cases": len(all_results),
@@ -733,8 +911,14 @@ def build_metadata(all_results: List[Dict[str, Any]]) -> Dict[str, Any]:
             "utilization_factor": UTILIZATION_FACTOR,
         },
         "standard": standard,
-        "backing_module": "digitalmodel.cathodic_protection.marine_structure_cp",
-        "codes": ["DNV-RP-B401 (2017)", "NACE SP0176", "ISO 12473 (2006)"],
+        "backing_module": BACKING_MODULE,
+        "codes": [standard, *COMPANION_CODES],
+        "generated_utc": generated_utc,
+        "screening_status_counts": screening_rollup(all_results),
+        "screening_status_note": (
+            "SIZED is a calculation-integrity verdict (mass > 0, anodes >= 1, "
+            "all zones present); it is not a design acceptance"
+        ),
     }
 
 
@@ -742,6 +926,7 @@ def save_json_results(
     all_results: List[Dict[str, Any]],
     summary_df: pd.DataFrame,
     results_path: Optional[Path] = None,
+    generated_utc: Optional[str] = None,
 ) -> Path:
     """Save results JSON for --from-cache reuse."""
     if results_path is None:
@@ -752,7 +937,7 @@ def save_json_results(
         results_path.parent.mkdir(parents=True, exist_ok=True)
 
     json_output = {
-        "metadata": build_metadata(all_results),
+        "metadata": build_metadata(all_results, generated_utc),
         "summary": summary_df.to_dict(orient="records"),
         "results": all_results,
     }
@@ -787,12 +972,22 @@ def run_pipeline(
         with open(results_path, "r") as f:
             data = json.load(f)
         all_results = data["results"]
+        # Older caches predate the verdict; recompute it from the cached values.
+        attach_screening_status(all_results)
         summary_df = pd.DataFrame(data["summary"])
+        generated_utc = data.get("metadata", {}).get("generated_utc")
+        provenance = {
+            "run_mode": "rebuilt from cache (--from-cache); sweep not re-run",
+            "generated_utc": generated_utc or "not recorded in cache",
+        }
         print(f"  Loaded {len(all_results)} cached results from {results_path}")
     else:
         print("\n[2/5] Running parametric sweep...")
         all_results = run_parametric_sweep()
         summary_df = build_summary_table(all_results)
+        generated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        provenance = {"run_mode": "fresh sweep", "generated_utc": generated_utc}
+    provenance["results_file"] = Path(results_path).name
 
     total_cases = len(all_results)
 
@@ -801,6 +996,7 @@ def run_pipeline(
     fig2 = build_chart_2_mass_vs_life(all_results)
     fig3 = build_chart_3_climate_sensitivity(all_results)
     fig4 = build_chart_4_coating_impact(all_results)
+    fig5 = build_chart_5_anode_distribution(all_results)
 
     print("\n[4/5] Building HTML report...")
     report_path = (
@@ -808,12 +1004,15 @@ def run_pipeline(
     )
     build_report(
         fig1, fig2, fig3, fig4, summary_df, all_results, total_cases,
-        output_path=report_path,
+        output_path=report_path, fig5=fig5, provenance=provenance,
     )
 
     if not from_cache:
         print("\n[5/5] Saving JSON results...")
-        save_json_results(all_results, summary_df, results_path=results_path)
+        save_json_results(
+            all_results, summary_df, results_path=results_path,
+            generated_utc=generated_utc,
+        )
     else:
         print("\n[5/5] Skipping JSON save (loaded from cache)")
 
