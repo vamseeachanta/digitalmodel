@@ -468,9 +468,9 @@ def report_parts(results: Mapping, result: Mapping, contour_png: bytes | None = 
         ("Peak stress in the plate", "not checked by the code", cell_fea(n, "peak"),
          "not checked by the code", cell_fea(d, "peak")),
         ("Governing utilisation", f"{codes[n]['value']:.3f}, {'PASS' if codes[n]['verdict'] else 'FAIL'}",
-         f"{util[n]['value']:.3f} ({util[n]['governing']}), {'PASS' if util[n]['value'] <= 1 else 'FAIL'}",
+         f"{util[n]['value']:.3f} ({util[n]['governing']}), {'PASS' if within_limit(util[n]['value'], 1.0) else 'FAIL'}",
          f"{codes[d]['value']:.3f}, {'PASS' if codes[d]['verdict'] else 'FAIL'}",
-         f"{util[d]['value']:.3f} ({util[d]['governing']}), {'PASS' if util[d]['value'] <= 1 else 'FAIL'}"),
+         f"{util[d]['value']:.3f} ({util[d]['governing']}), {'PASS' if within_limit(util[d]['value'], 1.0) else 'FAIL'}"),
     )
     header = ("Load model", "Mesh (mm)", "Elements", "Peak von Mises (MPa)", "Tear-out Pm+Pb (MPa)",
               "Tear-out Pm (MPa)", "Net Pm+Pb (MPa)", "Peak contact (MPa)", "Reaction error")
