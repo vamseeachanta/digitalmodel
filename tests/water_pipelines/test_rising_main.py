@@ -196,6 +196,22 @@ def test_pump_duty_point_rejects_step_in_system_curve():
         pump_duty_point(s, [(0.0, 10.08), (0.0002, 10.08)])
 
 
+def test_pump_duty_point_accepts_exact_root_at_the_step():
+    # At Q = 9.068207194586938e-5 m3/s, Re = 2300 exactly and the system
+    # head is 10.10319345875427 m (Colebrook side); the float below gives
+    # 10.06052217839935 m (64/Re side). A flat pump curve at exactly the
+    # upper head meets the system curve at Q: an exact duty point.
+    s = SystemCurve(10, 0.05, 1000, roughness_m=0.00001)
+    q = 2300 * 1.004e-6 * math.pi * 0.05 / 4
+    h = s.head(q)
+    assert s.loss(q).reynolds == 2300.0
+    assert h == pytest.approx(10.10319345875427, abs=1e-12)
+    assert s.head(math.nextafter(q, 0)) == pytest.approx(10.06052217839935, abs=1e-12)
+    q_d, h_d = pump_duty_point(s, [(0.0, h), (0.0002, h)])
+    assert q_d == q
+    assert h_d == h
+
+
 def test_velocity_screen():
     assert velocity_screen(1.2, 0.75, 2.5)[0]
     assert not velocity_screen(0.5, 0.75, 2.5)[0]
@@ -321,6 +337,59 @@ def test_surge_screen_slow_closure_matches_moc_peak_for_review_case():
     # gives h = 22.24296 m, so the peak is 102.24296 m.
     assert peak == pytest.approx(102.24296, abs=1e-4)
     assert peak > 95.0 > 80.0 + 2 * 3000 / (GRAVITY * 60)
+
+
+@pytest.mark.parametrize("flag", ["false", "true", float("nan"), 0, 1, None])
+def test_surge_screen_rejects_non_bool_closure_verified(flag):
+    # Review round 3: "false" and NaN are truthy and cleared the 102.243 m
+    # case above (estimate 90.197 m < 95 m). Only a bool is accepted.
+    with pytest.raises(TypeError, match="closure_verified"):
+        _screen(closure_time_s=60.0, velocity_change_m_s=1.0, steady_head_m=80.0,
+                allowable_head_m=95.0, friction_head_m=0.0, closure_verified=flag)
+
+
+def _moc_line_packing_peak(wave_speed, cells):
+    """Valve head [m] at 1.5 L/a for the review round 3 case (3 km main).
+
+    Courant-one method of characteristics with quasi-steady Darcy friction:
+    fixed upstream reservoir at 160 m, crown falling uniformly 10 m to 0 m,
+    steady Darcy loss 10 m at 1 m/s (f = 2 g D 10 / L = 0.0196133), so the
+    steady head above crown is 150 m everywhere. Instantaneous closure at
+    the downstream valve. H is piezometric head relative to the outlet crown.
+    """
+    n = cells
+    j = wave_speed / GRAVITY
+    h = [160 - 10 * i / n for i in range(n + 1)]
+    v = [1.0] * n + [0.0]
+    h[-1] += j
+    for _ in range(3 * n // 2):
+        c = [j * x - (10 / n) * x * abs(x) for x in v]
+        p = [a + b for a, b in zip(h, c)]
+        m = [a - b for a, b in zip(h, c)]
+        h = [160] + [(a + b) / 2 for a, b in zip(p, m[2:])] + [p[-2]]
+        v = [(160 - m[1]) / j] + [(a - b) / (2 * j) for a, b in zip(p, m[2:])] + [0]
+    return h[-1]
+
+
+def test_surge_screen_flags_line_packing_that_consumes_the_margin():
+    # dH = 1232.103459 * 1 / 9.80665 = 125.639587 m; 150 + 125.639587 =
+    # 275.639587 m, margin to 280 m = 4.360413 m. Friction 10 m is below 10%
+    # of dH (12.563959 m) but above the margin. MOC with friction gives
+    # 283.137 m at the valve at 1.5 L/a: the frictionless screen cleared it.
+    r = _screen(velocity_change_m_s=1.0, steady_head_m=150.0, allowable_head_m=280.0,
+                friction_head_m=10.0)
+    assert r.max_head_m == pytest.approx(275.639587, abs=1e-6)
+    assert r.transient_analysis_needed
+    assert any("remaining up-surge margin 4.4 m" in x for x in r.reasons)
+    peak = _moc_line_packing_peak(r.wave_speed_m_s, 100)
+    assert peak == pytest.approx(283.137317, abs=1e-5)
+    assert peak > 280.0 > r.max_head_m
+    # Allowable 290 m: margin 14.360413 m > 10 m friction, and the MOC peak
+    # 283.137 m stays below 290 m, so the screen may clear it.
+    r = _screen(velocity_change_m_s=1.0, steady_head_m=150.0, allowable_head_m=290.0,
+                friction_head_m=10.0)
+    assert not r.transient_analysis_needed
+    assert peak < 290.0
 
 
 def test_surge_screen_checks_up_surge_at_every_point():

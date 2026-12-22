@@ -349,14 +349,17 @@ def pump_duty_point(
             lo = mid
         else:
             hi = mid
-    q = 0.5 * (lo + hi)
-    h = system.head(q)
     # Bisection brackets a sign change, not a root: a step in the system
-    # curve also changes sign. Accept only a crossing where the heads meet.
-    residual = max(abs(gap(lo)), abs(gap(hi)))
-    if residual > 1e-6 * max(1.0, abs(h)):
+    # curve also changes sign. Return the bracket end where the heads meet
+    # (an exact root at either end counts, even beside the step); reject the
+    # crossing only when neither end meets.
+    g_lo, g_hi = gap(lo), gap(hi)
+    q = lo if abs(g_lo) <= abs(g_hi) else hi
+    h = system.head(q)
+    if min(abs(g_lo), abs(g_hi)) > 1e-6 * max(1.0, abs(h)):
+        step = abs(system.head(hi) - system.head(lo))
         raise ValueError(
-            f"curves do not meet: the system curve steps by {residual:.4f} m "
+            f"curves do not meet: the system curve steps by {step:.4f} m "
             f"past the pump curve near Q = {q:.6g} m3/s (laminar/turbulent switch)")
     return q, h
 
@@ -495,8 +498,9 @@ def surge_screen(
     fails: missing steady head, allowable head or friction head, down-surge
     below ``min_allowed_head_m``, up-surge above the allowable head, a
     large or unverified slow closure, or friction above 10% of the
-    Joukowsky head (line packing; frictionless Joukowsky is then not
-    bounding).
+    Joukowsky head or above the least remaining up-surge margin (line
+    packing raises the head after the initial jump, so frictionless
+    Joukowsky is then not bounding).
 
     A pump trip is a rapid event for almost every rising main: pass
     ``closure_time_s`` equal to the pump run-down time, or 0 if unknown.
@@ -525,9 +529,13 @@ def surge_screen(
             0 for a frictionless case.
         closure_verified: True when the effective closure time has been
             established for the actual valve law or pump run-down, so the
-            slow-closure estimate may be relied on.
+            slow-closure estimate may be relied on. Must be a bool; any
+            other value (a string from configuration, NaN) raises TypeError.
         fluid: Liquid properties.
     """
+    if not isinstance(closure_verified, bool):
+        raise TypeError(
+            f"closure_verified must be True or False, not {closure_verified!r}")
     mat = MATERIALS[material] if isinstance(material, str) else material
     _positive(length_m=length_m)
     _nonnegative(closure_time_s=closure_time_s)
@@ -573,6 +581,12 @@ def surge_screen(
             triggers.append(
                 f"friction head {friction_head_m:.1f} m > 10% of Joukowsky head: "
                 "line packing can raise the surge above the Joukowsky value")
+        elif friction_head_m > 0:
+            margins = [ah - sh - dh for sh, ah in points if ah is not None]
+            if margins and 0 <= min(margins) < friction_head_m:
+                triggers.append(
+                    f"friction head {friction_head_m:.1f} m > remaining up-surge margin "
+                    f"{min(margins):.1f} m: line packing can consume the margin")
 
     max_head = min_head = None
     if not points:
@@ -593,7 +607,7 @@ def surge_screen(
             if sh + dh > ah:
                 triggers.append(
                     f"up-surge head {sh + dh:.1f} m at point {i} above allowable {ah:.1f} m")
-        if closure_class == "slow" and not closure_verified:
+        if closure_class == "slow" and closure_verified is not True:
             up_j = any(sh + dh_j > ah for _, sh, ah in checked)
             down_j = points[lowest][0] - dh_j < min_allowed_head_m
             if up_j or down_j:

@@ -61,7 +61,7 @@ The module takes limits as inputs and sets no default.
 | Existing | **New:** `water_pipelines.rising_main.surge_screen`, `korteweg_wave_speed`, `joukowsky_head_rise`. These call `subsea.hipps.pressure_surge.wave_speed` and `joukowsky_rise` (offshore HIPPS work). `subsea.hipps.pressure_surge.simulate_surge` is a frictionless single-reach method-of-characteristics solver |
 | Gap | Friction, pump inertia and check-valve models, column separation, air valves and surge vessels in a transient solver |
 
-The screen flags a full transient analysis when any check fails or cannot be made: a missing steady head, allowable head or friction head (pass 0 for frictionless); down-surge below the cavitation margin at the lowest steady head; up-surge above the allowable head at the point of least margin, with the steady and allowable heads given point by point along the profile (`head_profile`); friction head above 10% of the Joukowsky head (line packing); a slow-closure estimate above half the Joukowsky value; or, for a slow closure whose effective time is not verified for the valve law, a full Joukowsky rise that would breach either limit.
+The screen flags a full transient analysis when any check fails or cannot be made: a missing steady head, allowable head or friction head (pass 0 for frictionless); down-surge below the cavitation margin at the lowest steady head; up-surge above the allowable head at the point of least margin, with the steady and allowable heads given point by point along the profile (`head_profile`); friction head above 10% of the Joukowsky head, or above the least remaining up-surge margin (line packing raises the head after the initial jump; in the 3 km ductile-iron review case, 10 m friction is below the 10% trigger of 12.564 m but the margin is only 4.360 m, and a method-of-characteristics run with friction reaches 283.137 m against a 280 m limit); a slow-closure estimate above half the Joukowsky value; or, for a slow closure whose effective time is not verified for the valve law, a full Joukowsky rise that would breach either limit. `closure_verified` accepts only `True` or `False`; any other value raises `TypeError`.
 A pump trip on a rising main is normally a rapid event; the TU Delft lecture notes advise valve manipulations slower than about five pipe periods.
 
 ### 2.3 Buried-pipe structural design
@@ -90,7 +90,7 @@ A pump trip on a rising main is normally a rapid event; the TU Delft lecture not
 
 | | |
 |---|---|
-| UK | BS EN 805 (thrust from test pressure); Water UK DCG Part D |
+| UK | BS EN 805 (thrust from test pressure); Water UK DCG v2.3 Part E: [E5.7(1), PDF p. 131](https://www.water.org.uk/sites/default/files/2023-11/SSG%20Appendix%20C%20-%20Design%20and%20Construction%20Guidance%20v2-3_0.pdf#page=131) (thrust blocks at bends and branches in rising mains, except where self-anchoring joints are used) and [E7.2(1), PDF p. 135](https://www.water.org.uk/sites/default/files/2023-11/SSG%20Appendix%20C%20-%20Design%20and%20Construction%20Guidance%20v2-3_0.pdf#page=135) (anchorage of bends, branch outlets and ends before testing) |
 | US | AWWA M11 (steel), M23, M45, M55; restrained-joint length method per AWWA M41 (**assumed**) |
 | Inputs | Design or test pressure (usually STP governs); bore; bend angle; branch and reducer sizes; allowable soil bearing; soil friction and cover |
 | Outputs | Thrust: blank end T = pA; bend T = 2pA sin(θ/2); tee T = pA_branch; reducer T = p(A1 − A2). Thrust-block bearing area or restrained length |
@@ -121,7 +121,7 @@ A pump trip on a rising main is normally a rapid event; the TU Delft lecture not
 
 ## 3. Module delivered in this change
 
-`src/digitalmodel/water_pipelines/rising_main.py`, tests in `tests/water_pipelines/test_rising_main.py` (42 tests).
+`src/digitalmodel/water_pipelines/rising_main.py`, tests in `tests/water_pipelines/test_rising_main.py` (60 tests).
 
 | Check | Public source | Value checked | Result |
 |---|---|---|---|
