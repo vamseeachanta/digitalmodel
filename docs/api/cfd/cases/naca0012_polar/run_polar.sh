@@ -1,8 +1,11 @@
 #!/bin/bash
 # NACA0012 polar: sweep AoA by rotating the freestream (|U|=26, Re~2.6e6).
-source /usr/lib/openfoam/openfoam2312/etc/bashrc 2>/dev/null
-CASE=/tmp/claude-1000/-mnt-local-analysis/86727272-c4c1-41a9-aab1-739eec70e02d/scratchpad/naca
-cd "$CASE"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$here/../../../../../scripts/cfd/lib/cfd_chain.sh" || exit 1
+cfd_load_openfoam
+cd "${1:?pass the prepared scratch case directory}" || exit 1
+[[ -d constant/polyMesh && -f system/controlDict && -d 0 ]] || exit 1
+checkMesh > log.checkMesh 2>&1 || exit 1
 UMAG=26.003
 PI=3.14159265358979
 echo "alpha,Cl,Cd" > polar.csv
@@ -50,7 +53,11 @@ EOF
 
   # fresh start from time 0
   rm -rf [1-9]* processor* postProcessing
-  simpleFoam > log.simpleFoam.$A 2>&1 || { echo "alpha $A FAILED"; continue; }
+  started=$(date +%s.%N)
+  rc=0
+  simpleFoam > log.simpleFoam.$A 2>&1 || rc=$?
+  python3 "$CFD_OPENFOAM_RUNTIME" --record "run_manifest.$A.json" simpleFoam 1 "$started" "$rc" || exit 1
+  [[ $rc == 0 ]] || { echo "alpha $A FAILED"; continue; }
 
   CF=$(find postProcessing/forceCoeffs -name 'coefficient*.dat' 2>/dev/null | head -1)
   L=$(grep -v '^#' "$CF" | tail -1)

@@ -16,7 +16,6 @@ the acceptance criterion for #1959 demands a committed log artifact rather than
 a green tick.
 """
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -99,17 +98,7 @@ class TestManifestDetectsPatching:
 # Layer 2 -- the real solver start
 # ============================================================================
 
-_HAS_INTERFOAM = shutil.which("interFoam") is not None
-_HAS_BLOCKMESH = shutil.which("blockMesh") is not None
-
-requires_openfoam = pytest.mark.skipif(
-    not (_HAS_INTERFOAM and _HAS_BLOCKMESH),
-    reason="interFoam/blockMesh not installed; Layer 2 runs on the CFD node",
-)
-
-
-@requires_openfoam
-def test_emitted_case_starts_and_advances(tmp_path):
+def test_emitted_case_starts_and_advances(tmp_path, native_foam):
     """A freshly emitted, unpatched interFoam case starts and advances.
 
     No file is modified between emission and solver start -- the manifest is
@@ -124,10 +113,11 @@ def test_emitted_case_starts_and_advances(tmp_path):
     case.solver_config.end_time = 10 * case.solver_config.delta_t
     case_dir = OpenFOAMCaseBuilder(case).build(tmp_path)
 
+    env = native_foam.environment()
     emitted = sha256_manifest(case_dir)
 
-    subprocess.run(["blockMesh"], cwd=case_dir, check=True, capture_output=True)
-    subprocess.run(["setFields"], cwd=case_dir, check=True, capture_output=True)
+    subprocess.run(["blockMesh"], cwd=case_dir, env=env, check=True, capture_output=True)
+    subprocess.run(["setFields"], cwd=case_dir, env=env, check=True, capture_output=True)
 
     # blockMesh/setFields legitimately add constant/polyMesh and rewrite 0/.
     # The dictionaries this issue is about must be untouched.
@@ -135,7 +125,7 @@ def test_emitted_case_starts_and_advances(tmp_path):
         assert sha256_manifest(case_dir)[rel] == emitted[rel]
 
     proc = subprocess.run(
-        ["interFoam"], cwd=case_dir, capture_output=True, text=True, timeout=900
+        ["interFoam"], cwd=case_dir, env=env, capture_output=True, text=True, timeout=900
     )
     log = proc.stdout + proc.stderr
     (case_dir / "log.interFoam").write_text(log)

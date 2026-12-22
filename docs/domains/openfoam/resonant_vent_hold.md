@@ -91,7 +91,7 @@ PYTHONPATH=src python scripts/cfd/run_outlet_vent_study.py \
 
 The build manifest records motion, geometry, selected matrix row, candidate
 rows, requested duration and explicit `NOT_EVALUATED` checks. Removing
-`--dry-run` requires an already available OpenFOAM v2312 environment. A real
+`--dry-run` selects the newest installed OpenCFD release at run time unless `OPENFOAM_VERSION` is set. A real
 run writes its volume series through `liquidVolume` and the manifest records
 the initialized inventory. Fatal solver markers or a nonzero solver exit are
 errors. A real resonant run returns status 2 until all case checks pass; a

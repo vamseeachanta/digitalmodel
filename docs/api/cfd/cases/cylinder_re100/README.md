@@ -15,7 +15,7 @@ circular cylinder, whose drag and shedding frequency have well-established bench
 | Strouhal `St = fD/U` | **0.1655** | 0.164 | **+0.9%** |
 | Lift amplitude `Ĉl` | 0.325 | ~0.32–0.34 | in range |
 | Mesh | 21,120 cells (O-grid) | — | non-orthogonality <0.001 |
-| Solver | OpenFOAM v2312 `pimpleFoam`, laminar | — | — |
+| Solver in archived run | OpenFOAM v2312 `pimpleFoam`, laminar | — | — |
 
 ## Conditions
 
@@ -35,9 +35,11 @@ circular cylinder, whose drag and shedding frequency have well-established bench
 
 ## Reproduce
 
-Requires a solver-capable host (`uv run openfoam doctor`; source the OpenFOAM environment first).
+Run `uv run openfoam doctor` on the solver host.
 
 ```bash
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 cd <a writable copy of this case>
 uv run python gen_blockmesh.py     # writes system/blockMeshDict (4-block annular O-grid)
 blockMesh

@@ -16,7 +16,7 @@ establish code compliance. Native gaps are identified separately.
 | 7 | PARTLY | `src/digitalmodel/fea/mesh_machine/beam_strip.py`; `tests/structural/mesh_machine/test_beam_strip.py` pins independent bays; `tests/solvers/calculix/test_strip_native.py` requires ccx. |
 | 8 | PARTLY | `src/digitalmodel/fea/mesh_machine/nozzle_study.py`, `components/plate_with_hole.py`; `tests/solvers/fea/test_nozzle_study.py` requires native remote agreement and converged SCLs. Hole domain qualification remains open. |
 | 9 | PARTLY | `src/digitalmodel/fea/mesh_machine/tension_patch.py`; `tests/solvers/fea/test_tension_patch.py` pins affine mapping; native moved-cut validation requires ccx. |
-| 10 | DONE | `src/digitalmodel/fea/mesh_machine/catalog.py`, `curves.py`; `tests/structural/mesh_machine/test_nozzle_pilot.py` pins synthetic geometry, cancellation, curves and export. Standard-size qualification is deliberately deferred. |
+| 10 | PARTLY | `catalog.py` (`PUBLIC_DIMENSIONS`), `nozzle_curves.py`; `tests/structural/mesh_machine/test_nozzle_curves.py`. Native curves for NPS 4 and 6, Sch 40 and 80, over 0.5 to 2.0 MPa ([nozzle-curves.md](nozzle-curves.md)). NPS 2 fails the junction SCL mesh screen. External loads, classification and code limits are not established. |
 
 Table 1. Source audit; no owner decisions M01-M09 are assumed approved.
 

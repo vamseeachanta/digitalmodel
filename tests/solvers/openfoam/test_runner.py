@@ -98,7 +98,7 @@ class TestFailClosed:
         case = _make_case(tmp_path)
         # Force "no OpenFOAM on PATH".
         monkeypatch.setattr(
-            "digitalmodel.solvers.openfoam.runner.shutil.which", lambda _: None
+            "digitalmodel.solvers.openfoam.runner.shutil.which", lambda _, **kwargs: None
         )
         result = OpenFOAMRunner().run(case)
         assert result.status is OpenFOAMRunStatus.DRY_RUN
@@ -122,11 +122,12 @@ def _failing_stage(result):
     return next(s for s in result.stages if not s.ok)
 
 
+@pytest.mark.usefixtures("foam_install")
 class TestStagedExecution:
     def _patch(self, monkeypatch, *, returncode=0, stdout="end\n", stderr: str = ""):
         monkeypatch.setattr(
             "digitalmodel.solvers.openfoam.runner.shutil.which",
-            lambda name: f"/usr/bin/{name}",
+            lambda name, **kwargs: f"/usr/bin/{name}",
         )
 
         def fake_run(argv, **kwargs):

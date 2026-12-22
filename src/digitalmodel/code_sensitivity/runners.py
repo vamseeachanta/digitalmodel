@@ -101,6 +101,77 @@ def wall_collapse(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
     return run
 
 
+# ---------------------------------------------------------------- pipe wall: propagating buckle and required wall
+
+# Propagation check of each wall-thickness code, by the name the analyser gives it; the riser codes hold none.
+PROPAGATION_CHECK = {"DNV_ST_F101": "propagation_buckling", "API_RP_1111": "propagation", "ASME_B31_4": "propagation",
+                     "ASME_B31_8": "propagation", "ISO_13623": "propagation", "PD_8010_2": "propagation"}
+
+
+def wall_propagation(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Utilisation of the propagating buckle check at the external pressure, on the code's own wall."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        full = {**inputs, "internal_pressure_mpa": 0.0, "zone": "pipeline"}
+        result = _wall_analysis(code_name, full, internal=False)
+        check = PROPAGATION_CHECK[code_name]
+        details = result.details[check]
+        # DNV-ST-F101 and ISO 13623 report the corroded wall; API RP 1111 and ASME B31.4 and B31.8 use the nominal wall.
+        wall = details.get("t2", details.get("t", inputs["wall_thickness_m"]))
+        steps = {"wall used": Step(wall * 1000.0, DEFAULT_VALUE, "mm"),
+                 "propagation pressure": Step(details["p_pr"] / MPA, RESISTANCE, "MPa"),
+                 "design resistance": Step(details["p_pr_design"] / MPA, RESULT, "MPa")}
+        for key, label in (("f_p", "design factor"), ("gamma_sc", "safety class factor"),
+                           ("gamma_m", "material resistance factor")):
+            if key in details:
+                steps[label] = Step(details[key], MATERIAL_FACTOR if key == "gamma_m" else LOAD_FACTOR)
+        utilisation = result.checks[check]
+        return CodeRun(utilisation, within_limit(utilisation, 1.0), steps,
+                       f"{result.code_reference}, {check} check", _unevaluated(result))
+    return run
+
+
+def _overall_factor(details: Mapping[str, Any]) -> float | None:
+    """Factor on the characteristic resistance that the code's own factors give (usage factor)."""
+    if "gamma_sc" in details and "gamma_m" in details:
+        return 1.0 / (details["gamma_sc"] * details["gamma_m"] * details.get("gamma_inc", 1.0))
+    if "gamma_s" in details:
+        return 1.0 / details["gamma_s"]
+    for key in ("f_d", "F"):
+        if key in details:
+            return float(details[key])
+    return None
+
+
+def wall_required(code_name: str) -> Callable[[Mapping[str, Any]], CodeRun]:
+    """Nominal wall at which the containment check of the code reaches a utilisation of 1, by bisection."""
+    def run(inputs: Mapping[str, Any]) -> CodeRun:
+        check = CONTAINMENT_CHECK.get(code_name, "burst")
+
+        def evaluate(wall_m: float):
+            result = _wall_analysis(code_name, {**inputs, "wall_thickness_m": wall_m}, internal=True)
+            return result.checks[check], result
+
+        tolerance = inputs["fabrication_tolerance"]
+        low = (inputs["corrosion_allowance_m"] + 1e-9) / (1.0 - tolerance)
+        high = 0.499 * inputs["outside_diameter_m"]
+        if evaluate(high)[0] > 1.0:
+            raise NotAvailable(f"no wall below D/2 meets the pressure under {code_name}")
+        for _ in range(200):
+            mid = 0.5 * (low + high)
+            if evaluate(mid)[0] > 1.0:
+                low = mid
+            else:
+                high = mid
+            if high - low < 1e-10:
+                break
+        utilisation, result = evaluate(high)
+        factor = _overall_factor(result.details[check])
+        steps = {} if factor is None else {"overall resistance factor": Step(factor, LOAD_FACTOR)}
+        return CodeRun(high * 1000.0, None, steps, f"{result.code_reference}, {check} check at a utilisation of 1",
+                       _unevaluated(result))
+    return run
+
+
 # ---------------------------------------------------------------- S-N fatigue
 
 def sn_curve(prefix: str, class_input: str) -> Callable[[Mapping[str, Any]], CodeRun]:

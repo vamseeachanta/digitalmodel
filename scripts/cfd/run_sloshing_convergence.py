@@ -20,7 +20,6 @@ of accuracy, and a GCI. Also records the run-time-estimator prediction vs actual
 Runs the cases with an in-process thread pool (uncapped per case). Reuses the
 validated free-decay framework in sloshing_2d.py.
 
-    source /usr/lib/openfoam/openfoam2312/etc/bashrc
     uv run python scripts/cfd/run_sloshing_convergence.py --work-dir $HOME/sloshing_cfd_work
 """
 from __future__ import annotations
@@ -32,6 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from digitalmodel.solvers.openfoam_runtime import recorded_run
 from digitalmodel.solvers.openfoam.runner import OpenFOAMRunConfig, OpenFOAMRunner
 from digitalmodel.solvers.openfoam.validation.sloshing_2d import (
     SloshingFreeDecayConfig,
@@ -73,7 +73,7 @@ def _case(work_dir: Path, cpb: int, dt: float, tag: str) -> Dict[str, Any]:
     row: Dict[str, Any] = {
         "tag": tag, "cells_per_breadth": cpb, "cells": cells, "dt": dt,
         "timesteps": timesteps, "cell_size": round(BREADTH / cpb, 6),
-        "status": res.status.value, "runtime_s": round(res.duration_seconds, 1),
+        **res.metadata, "status": res.status.value, "runtime_s": round(res.duration_seconds, 1),
         "predicted_runtime_s": round(STATIC_RATE_US * 1e-6 * cells * timesteps, 1),
     }
     if res.status.value == "completed":
@@ -155,13 +155,13 @@ def main(argv: List[str] | None = None) -> int:
         "meta": {"generated_by": "scripts/cfd/run_sloshing_convergence.py",
                  "epic": "#1429", "issue": "#1433",
                  "case": f"rectangular free-decay, L={BREADTH} m, h/L={FILL_LEVEL}",
-                 "solver": "interFoam (VOF), OpenFOAM ESI v2312",
+                 "solver": "interFoam (VOF), OpenCFD OpenFOAM",
                  "note": "h/L=0.30 lands exactly on a cell face for every mesh, so the analytical target is identical."},
         "analytical_freq_hz": mesh[0]["freq_analytical_hz"] if mesh else None,
-        "mesh_sweep": [{k: r[k] for k in ("cells_per_breadth", "cells", "dt", "freq_meas_hz",
-                        "rel_error_pct", "runtime_s", "predicted_runtime_s")} for r in mesh],
-        "dt_sweep": [{k: r[k] for k in ("dt", "cells_per_breadth", "timesteps", "freq_meas_hz",
-                      "rel_error_pct", "runtime_s")} for r in dt_rows],
+        "mesh_sweep": [{**recorded_run(r), **{k: r[k] for k in ("cells_per_breadth", "cells", "dt", "freq_meas_hz",
+                        "rel_error_pct", "runtime_s", "predicted_runtime_s")}} for r in mesh],
+        "dt_sweep": [{**recorded_run(r), **{k: r[k] for k in ("dt", "cells_per_breadth", "timesteps", "freq_meas_hz",
+                      "rel_error_pct", "runtime_s")}} for r in dt_rows],
         "richardson": rich,
     }
     _MANIFEST.parent.mkdir(parents=True, exist_ok=True)
