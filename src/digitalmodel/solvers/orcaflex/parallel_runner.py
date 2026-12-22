@@ -243,6 +243,11 @@ def _verify(ofx, model, analysis: str) -> None:
         return
     if state != ofx.ModelState.SimulationStopped:
         raise RuntimeError(f"reopened result is in state {state!r}, expected a completed simulation")
+    # SimulationStopped also covers a paused simulation saved and reopened
+    # (Orcina, C_GetSimulationComplete), so the completion flag is required too.
+    complete = getattr(model, "simulationComplete", None)
+    if complete is not True:
+        raise RuntimeError(f"reopened result reports simulationComplete {complete!r}; True is required")
     ts = model.simulationTimeStatus
     times = {name: getattr(ts, name, None) for name in ("CurrentTime", "StopTime")}
     for name, value in times.items():
@@ -268,8 +273,10 @@ def dynamics_rate(model, wall_s: float) -> dict:
     """Wall-clock seconds per simulated second for a completed simulation (#2520).
 
     ``run_one`` calls this only after ``_verify`` has confirmed on the reopened
-    result that the simulation reached its stop time; an incomplete run gets
-    ``dynamics_unverified`` instead (wall time and reason, no rate).
+    result that ``simulationComplete`` is True and the simulation reached its
+    stop time; a run that fails load, statics, dynamics, save, reopen or verify
+    gets ``dynamics_unverified`` instead (wall time and reason, no rate). An
+    extraction failure after verification keeps the rate.
 
     Simulated duration = ``StopTime - StartTime`` of ``model.simulationTimeStatus``
     (OrcaFlex time starts at the negative build-up start, so the build-up
@@ -308,7 +315,7 @@ def model_warnings(model) -> tuple[list[str], str | None]:
     Python ``warnings`` do not carry these. Returns (messages, reason when unreadable).
     """
     try:
-        raw = getattr(model, "warnings", ())
+        raw = model.warnings
         items = [raw] if isinstance(raw, str) else list(raw or ())
     except Exception as exc:  # noqa: BLE001 - evidence, not control flow
         return [], f"Model.warnings not readable: {type(exc).__name__}: {exc}"

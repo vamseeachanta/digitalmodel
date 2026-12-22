@@ -573,7 +573,7 @@ def test_dynamics_rate_refuses_to_assume_a_duration(start, stop):
 
 
 def _run_d9(monkeypatch, tmp_path, *, current=92.0, stop=92.0, py_warning=True, model_warnings=None,
-            load_error=None):
+            load_error=None, complete=True):
     """Dynamics case D9 on a fake OrcFxAPI: start -8 s, stop 92 s unless overridden."""
     import warnings as _warnings
 
@@ -584,8 +584,9 @@ def _run_d9(monkeypatch, tmp_path, *, current=92.0, stop=92.0, py_warning=True, 
                 _warnings.warn("synthetic load message", UserWarning)
             if loading_input and load_error is not None:
                 raise load_error
-            if loading_input and model_warnings is not None:
-                self.warnings = model_warnings
+            self.warnings = model_warnings if loading_input and model_warnings is not None else ()
+            if complete is not None:
+                self.simulationComplete = complete
             self.state = "stopped"
             self.threadCount = 1
             self.simulationTimeStatus = SimpleNamespace(StartTime=-8.0, StopTime=stop, CurrentTime=current)
@@ -669,6 +670,30 @@ def test_non_finite_stop_time_fails_verification_and_ledger_is_strict_json(monke
     rec = _run_d9(monkeypatch, tmp_path / "b", current=92.0, stop=nan)
     assert rec["status"] == "verify_failed" and "StopTime" in rec["message"]
     json.dumps(rec, allow_nan=False)
+
+
+def test_paused_simulation_inside_time_tolerance_fails_verification(monkeypatch, tmp_path):
+    """Review r2 point 2: a paused run saved and reopened is also SimulationStopped.
+    CurrentTime 91.9999995 s misses StopTime 92 s by 0.0000005 s, inside the
+    0.000001 s tolerance, so only simulationComplete can refuse it."""
+    for sub, complete in (("false", False), ("missing", None), ("truthy", 1)):
+        rec = _run_d9(monkeypatch, tmp_path / sub, current=91.9999995, complete=complete)
+        assert rec["status"] == "verify_failed" and "simulationComplete" in rec["message"], sub
+        dyn = rec["dynamics_evidence"]
+        assert dyn["wall_s"] >= 0.0 and "not verified complete" in dyn["reason"]
+        assert dyn["wall_s_per_simulated_s"] is None and dyn["simulated_duration_s"] is None
+        json.dumps(rec, allow_nan=False)
+
+
+def test_unreadable_model_warnings_keeps_the_reason():
+    """Review r2 note R1.3: a raising Model.warnings property is reported, not read as empty."""
+    class Model:
+        @property
+        def warnings(self):
+            raise AttributeError("no warnings in this binding")
+
+    assert pr.model_warnings(Model()) == (
+        [], "Model.warnings not readable: AttributeError: no warnings in this binding")
 
 
 def test_dynamics_rate_stores_non_finite_times_as_null():

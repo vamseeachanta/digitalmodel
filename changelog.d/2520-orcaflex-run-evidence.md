@@ -1,1 +1,1 @@
-- Record the OrcaFlex load route, pin, DLL and load messages (Python and `Model.warnings`) per run, and the dynamics wall time per simulated second for verified complete runs only.
+- Record the OrcaFlex load route, pin, DLL and load messages (Python and `Model.warnings`) per run, and the dynamics wall time per simulated second for verified complete runs only (`simulationComplete` True and stop time reached).
