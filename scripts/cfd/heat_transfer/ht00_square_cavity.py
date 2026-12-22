@@ -55,6 +55,9 @@ WALLS = ("hot", "cold", "floor", "ceiling")
 QUANTITIES = ("Nu_0", "u_max", "y_umax", "v_max", "x_vmax")
 # Significant digits written to results.json. The 12 stored runs were written with 6.
 DIGITS = 12
+# The record beside case.yaml holds every one of these Rayleigh numbers on three grids, whatever
+# case.yaml selects; anything less is written only to an explicit --out folder.
+RECORD_RA = ("1e3", "1e4", "1e5", "1e6")
 
 
 def stop_signal() -> int:
@@ -98,6 +101,8 @@ def plan_jobs(cfg: dict, ras: list[float] | None, grids: list[str] | None) -> li
     if bad_ra or bad_grid:
         raise ValueError(f"not in case.yaml: Ra {bad_ra}, grids {bad_grid}; "
                          f"allowed Ra {cfg['rayleigh']}, grids {list(cfg['grids'])}")
+    for g in grids:
+        size(cfg, g)  # a float, odd or non-positive size stops the run before any target is touched
     jobs = [(ra, g) for ra in ras for g in grids]
     names = [f"{ra_key(ra)}_{g}" for ra, g in jobs]
     if len(set(names)) != len(names):
@@ -215,15 +220,27 @@ def whole(n) -> int:
     return n
 
 
+def size(cfg: dict, grid: str) -> int:
+    """Cells per side of ``grid`` in case.yaml: a positive, even integer.
+
+    Even, because the centreline velocities average the two cell rows either side of the mid-plane;
+    on an odd grid both lie on one side of it. 160.0 is refused although 160 == 160.0.
+    """
+    n = cfg["grids"][grid]
+    if isinstance(n, bool) or not isinstance(n, int) or n <= 0 or n % 2:
+        raise ValueError(f"grid {grid}: {n!r} cells per side; case.yaml needs a positive even integer")
+    return n
+
+
 def check_targets(root: Path, cfg: dict, jobs: list[tuple[float, str]]) -> None:
     """Every target directory, checked before any job starts, so a mismatch stops the whole run untouched."""
     for ra, grid in jobs:
-        check_target(case_dir(root, ra, grid), ra, cfg["grids"][grid])
+        check_target(case_dir(root, ra, grid), ra, size(cfg, grid))
 
 
 def run_one(root: Path, cfg: dict, env: dict, ra: float, grid: str) -> dict:
     case = case_dir(root, ra, grid)
-    n = cfg["grids"][grid]
+    n = size(cfg, grid)
     check_target(case, ra, n)  # again here, right before the only deletion
     ht.fresh(case)
     build(case, cfg, ra, n)
@@ -340,6 +357,8 @@ def reduce_fields(f: dict[str, np.ndarray], length: float, delta_t: float, alpha
                   t_hot: float, t_cold: float) -> dict:
     """The benchmark quantities from the cell fields of one run."""
     n = f["T"].shape[1]
+    if n % 2:
+        raise ValueError(f"{n} cells per side: no cell face on the mid-planes; HT-00 needs an even count")
     # Cell heights of the wall column: every cell there has the same width and depth,
     # so the heights are the volumes scaled to sum to L.
     dy = f["V"][:, 0] * length / f["V"][:, 0].sum()
@@ -453,14 +472,16 @@ def by_size(cfg: dict) -> list[str]:
 
 
 def three_grids(cfg: dict) -> bool:
-    """case.yaml names exactly three grids of distinct, whole, positive sizes.
+    """case.yaml names exactly three grids of distinct, positive, even integer sizes (``size``).
 
     With two, GCI has no order and ``htlib.gci`` falls back to three times the spread of two values,
     which would be reported under the three-grid heading; with one, the spread is zero.
     """
-    sizes = list(cfg["grids"].values())
-    ok = all(isinstance(n, int) and not isinstance(n, bool) and n > 0 for n in sizes)
-    return ok and len(set(sizes)) == len(sizes) == 3
+    try:
+        sizes = [size(cfg, g) for g in cfg["grids"]]
+    except ValueError:
+        return False
+    return len(set(sizes)) == len(sizes) == 3
 
 
 def check_runs(cfg: dict, key: str, runs: dict) -> None:
@@ -574,17 +595,12 @@ def collect(root: Path, cfg: dict) -> dict:
 def reduce(root: Path, cfg: dict, out: Path | None = None) -> dict:
     """Reduce the runs under ``root`` and write the reports to ``out`` (default: the record beside case.yaml).
 
-    Nothing is written when no run is found. A sweep with any of the 12 runs missing is written
-    only to an explicitly chosen ``out``, never over the record.
+    Nothing is written when no run is found. Anything less than the full record (``record_gaps``)
+    is written only to an explicitly chosen ``out``, never over the record.
     """
     results = collect(root, cfg)
     if not results:
         raise FileNotFoundError(f"{root}: no HT-00 run with a manifest and a solution; nothing written")
-    missing = [f"{ra_key(ra)}_{g}" for ra in cfg["rayleigh"] for g in cfg["grids"]
-               if g not in results.get(ra_key(ra), {})]
-    if missing and is_record(out):
-        raise ValueError(f"runs missing: {missing}; the record is not overwritten by a partial sweep. "
-                         "Pass --out DIR (not the record folder) to write this partial reduction elsewhere.")
     table = compare(cfg, results)
     write(cfg, results, table, out)
     return table
@@ -595,15 +611,33 @@ def is_record(out: Path | None) -> bool:
     return out is None or Path(out).resolve() == DOC.resolve()
 
 
+def record_gaps(cfg: dict, results: dict) -> list[str]:
+    """Why ``results`` cannot replace the record: it needs Ra 1e3, 1e4, 1e5 and 1e6 (``RECORD_RA``),
+    each on three distinct grid sizes, and nothing else. Checked against the fixed set, not against
+    the Rayleigh numbers case.yaml happens to list, so a shortened list cannot drop a run from the record.
+    """
+    gaps = []
+    if not three_grids(cfg):
+        gaps.append(f"case.yaml grids {cfg['grids']} are not three distinct even sizes")
+    missing = [f"{k}_{g}" for k in RECORD_RA for g in cfg["grids"] if g not in results.get(k, {})]
+    if missing or not cfg["grids"]:
+        gaps.append(f"runs missing: {missing or 'all'}")
+    extra = sorted(set(results) - set(RECORD_RA))
+    if extra:
+        gaps.append(f"Rayleigh numbers outside the record: {extra}")
+    return gaps
+
+
 def write(cfg: dict, results: dict, table: dict, out: Path | None = None) -> None:
     """Each report goes to a fresh file in ``out`` that then replaces the entry.
 
     Writing in place would follow a hard link or symlink in ``out`` to the record and overwrite it;
     replacing the entry leaves whatever file it pointed to untouched.
     """
-    if is_record(out) and not three_grids(cfg):
-        raise ValueError(f"case.yaml grids {cfg['grids']} are not three distinct sizes; the record is not "
-                         "overwritten. Pass --out DIR (not the record folder) to write this partial report.")
+    gaps = record_gaps(cfg, results) if is_record(out) else []
+    if gaps:
+        raise ValueError("; ".join(gaps) + "; the record is not overwritten. "
+                         "Pass --out DIR (not the record folder) to write this partial report elsewhere.")
     out = DOC if out is None else Path(out)
     out.mkdir(parents=True, exist_ok=True)
     doc = {"case": cfg["id"], "reference": cfg["reference"]["source"].strip(), "comparison": table, "runs": results}

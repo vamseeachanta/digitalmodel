@@ -433,3 +433,65 @@ def test_one_grid_partial_report_lists_runs_without_comparison(tmp_path, monkeyp
     assert doc["comparison"] == {} and list(doc["runs"]["1e5"]) == ["coarse"]
     text = (tmp_path / "partial/results.md").read_text(encoding="utf-8")
     assert "no comparison" in text and "| 1e5 | coarse | 256 |" in text
+
+
+# ------------------------------------------------ review round 6 (Codex) ---
+def test_shortened_rayleigh_list_never_replaces_the_record(tmp_path, monkeypatch):
+    # Without 1e4 in case.yaml, nine runs gave no "missing" and replaced the 12-run record (r6 B1).
+    doc, before = _record_copy(tmp_path, monkeypatch)
+    cfg = ht00.load()
+    cfg["rayleigh"].remove(1e4)
+    stored = _stored_runs()
+    subset = {ht00.ra_key(a): stored[ht00.ra_key(a)] for a in cfg["rayleigh"]}
+    monkeypatch.setattr(ht00, "collect", lambda root, c: subset)
+    with pytest.raises(ValueError, match="1e4_coarse"):
+        ht00.reduce(tmp_path / "runs", cfg)
+    with pytest.raises(ValueError, match="missing"):
+        ht00.write(cfg, subset, {})
+    assert {f: (doc / f).read_bytes() for f in before} == before
+    # The partial reduction stays available in a separate folder.
+    ht00.reduce(tmp_path / "runs", cfg, tmp_path / "partial")
+    assert sum(len(v) for v in json.loads((tmp_path / "partial/results.json").read_text())["runs"].values()) == 9
+    # The full record with the same shortened list is still accepted (recompare reads all 12 runs).
+    assert ht00.record_gaps(cfg, stored) == []
+
+
+def test_float_grid_size_is_refused_before_any_clean_up(tmp_path, monkeypatch):
+    # 160 == 160.0, so the saved size matched and ht.fresh erased the case (r6 B2).
+    cfg = ht00.load()
+    cfg["grids"]["fine"] = 160.0
+    assert not ht00.three_grids(cfg)
+    case = _stored_case(tmp_path, cfg, "1e5", "fine", {"cells_per_side": 160})
+    monkeypatch.setattr(ht00.ht, "fresh", lambda case: pytest.fail("cleanup reached"))
+    with pytest.raises(ValueError, match="even integer"):
+        ht00.plan_jobs(cfg, [1e5], ["fine"])
+    with pytest.raises(ValueError, match="even integer"):
+        ht00.check_targets(tmp_path, cfg, [(1e5, "fine")])
+    with pytest.raises(ValueError, match="even integer"):
+        ht00.run_one(tmp_path, cfg, {}, 1e5, "fine")
+    with pytest.raises(ValueError, match="even integer"):  # absent directory too
+        ht00.run_one(tmp_path / "empty", cfg, {}, 1e5, "fine")
+    assert (case / "manifest.json").is_file() and not (tmp_path / "empty").exists()
+    # A single job on a valid grid still plans.
+    assert ht00.plan_jobs(cfg, [1e5], ["medium"]) == [(1e5, "medium")]
+
+
+def test_odd_grid_sizes_are_refused():
+    # On five cells the two middle columns are 0.3 and 0.5: u and v were sampled at 0.4, 20 % low (r6 B3).
+    assert not ht00.three_grids({"grids": {"a": 5, "b": 10, "c": 20}})
+    assert ht00.three_grids({"grids": {"a": 6, "b": 10, "c": 20}})
+    with pytest.raises(ValueError, match="even integer"):
+        ht00.plan_jobs({"rayleigh": [1e5], "grids": {"a": 5}}, None, None)
+    t = (np.arange(5) + 0.5) / 5
+    x, y = np.meshgrid(t, t)
+    f = dict(x=x, y=y, V=np.ones_like(x), T=300.5 - x, u=x - (y - 0.5) ** 2, v=y - (x - 0.5) ** 2)
+    with pytest.raises(ValueError, match="even"):
+        ht00.reduce_fields(f, 1., 1., 1., 300.5, 299.5)
+
+
+def test_even_grid_samples_the_mid_planes():
+    t = (np.arange(6) + 0.5) / 6
+    x, y = np.meshgrid(t, t)
+    f = dict(x=x, y=y, V=np.ones_like(x), T=300.5 - x, u=x - (y - 0.5) ** 2, v=y - (x - 0.5) ** 2)
+    r = ht00.reduce_fields(f, 1., 1., 1., 300.5, 299.5)
+    assert (r["u_max"], r["y_umax"], r["v_max"], r["x_vmax"]) == pytest.approx((0.5, 0.5, 0.5, 0.5))
