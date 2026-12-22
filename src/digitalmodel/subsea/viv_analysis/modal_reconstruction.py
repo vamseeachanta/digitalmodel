@@ -65,7 +65,14 @@ def _layout_rank_tolerance(shapes: np.ndarray, args: np.ndarray) -> float:
 
 
 def _as_strain(eps: object, n_sensors: int) -> np.ndarray:
-    arr = np.asarray(eps, dtype=float)
+    # Checked before the float conversion, which would drop a mask or an
+    # imaginary part (with only a warning) and let a bad sample score zero error.
+    if np.ma.isMaskedArray(eps) and np.ma.getmaskarray(eps).any():
+        raise ValueError("measured_strain has masked (missing) samples")
+    raw = np.asarray(np.ma.getdata(eps))
+    if raw.dtype.kind == "c" or (raw.dtype.kind == "O" and any(isinstance(v, complex) for v in raw.flat)):
+        raise ValueError("measured_strain must be real; got complex values")
+    arr = np.asarray(raw, dtype=float)
     if arr.ndim not in (1, 2) or arr.shape[0] != n_sensors:
         raise ValueError(
             f"measured_strain must have shape (n_sensors,) or (n_sensors, n_times) with n_sensors={n_sensors}, "
@@ -84,10 +91,11 @@ def _as_indices(held_out: object, n_sensors: int) -> np.ndarray:
         raise ValueError("held_out must name at least one sensor index")
     if arr.dtype.kind not in "iu":
         raise ValueError(f"held_out must hold integer sensor indices, got {arr.tolist()}")
-    idx = np.unique(arr.astype(int))
-    if idx.min() < 0 or idx.max() >= n_sensors:
+    # Bounds are checked in the given integer type; only then cast to intp
+    # (a 32-bit default int on Windows NumPy 1.x would wrap 2**32 + 1 to 1).
+    if arr.min() < 0 or arr.max() >= n_sensors:
         raise ValueError(f"held_out indices must lie in 0..{n_sensors - 1}, got {arr.tolist()}")
-    return idx
+    return np.unique(arr.astype(np.intp))
 
 
 def _as_positions(name: str, x: object, length: float) -> np.ndarray:
@@ -107,7 +115,11 @@ def _as_modes(modes: Sequence[int]) -> np.ndarray:
         raise ValueError("modes must be a non-empty sequence of mode numbers")
     if not all(float(n) == int(n) and int(n) >= 1 for n in arr):
         raise ValueError(f"mode numbers must be whole numbers >= 1, got {list(arr)}")
-    ints = arr.astype(int)
+    # Explicit int64, not the platform default int (32-bit on Windows NumPy 1.x).
+    try:
+        ints = np.array([int(n) for n in arr], dtype=np.int64)
+    except OverflowError:
+        raise ValueError(f"mode numbers must fit in a 64-bit integer, got {list(arr)}") from None
     if len(set(ints.tolist())) != ints.size:
         raise ValueError("mode numbers must not repeat")
     return ints
@@ -274,8 +286,8 @@ def held_out_strain_error(
     Fits on every sensor except the indices in ``held_out``, predicts strain at
     the held-out positions and compares with what they measured. The complete
     ``measured_strain`` array is checked against ``sensor_x`` (shape, non-empty
-    time axis, finite values) and ``held_out`` must hold integer indices,
-    before the split.
+    time axis, no masked samples, real and finite values) and ``held_out`` must
+    hold integer indices within range, checked before any cast, before the split.
 
     Returns:
         dict with ``rms_error`` [-], ``rms_measured`` [-] (RMS of the held-out

@@ -182,3 +182,53 @@ def test_solver_rank_is_checked_too(monkeypatch, sensor_x, measured, modes):
     monkeypatch.setattr(mr, "_layout_rank_tolerance", lambda shapes, args: 0.0)
     with pytest.raises(ValueError, match="solver rank"):
         reconstruct_strain(sensor_x, measured, LENGTH, RADIUS, modes, output_x=[50.0], max_condition=np.inf)
+
+
+# Round 4 review, point 1: masked or complex held-out strain must not score 0.
+# sin(pi/4) = sin(3 pi/4), so a one-mode fit on the 25 m sensor predicts the 75 m
+# reading exactly; dropping the bad sample would report a perfect score.
+@pytest.mark.parametrize(
+    "measured",
+    [
+        np.ma.array([1e-4, 1e-4], mask=[False, True]),
+        np.array([1e-4, complex(1e-4, np.nan)]),
+        np.array([1e-4, complex(1e-4, 1e-6)]),
+    ],
+    ids=["masked", "complex-nan", "complex-finite"],
+)
+def test_masked_or_complex_strain_is_refused(measured):
+    with pytest.raises(ValueError, match="masked|complex"):
+        held_out_strain_error([25, 75], measured, [1], LENGTH, RADIUS, [1])
+    with pytest.raises(ValueError, match="masked|complex"):
+        reconstruct_strain([25, 75], measured, LENGTH, RADIUS, [1])
+
+
+def test_unmasked_masked_array_is_accepted():
+    plain = held_out_strain_error([25, 75], [1e-4, 1e-4], [1], LENGTH, RADIUS, [1])
+    masked = held_out_strain_error([25, 75], np.ma.array([1e-4, 1e-4], mask=False), [1], LENGTH, RADIUS, [1])
+    assert masked == plain
+
+
+# Round 4 review, point 2: indices and modes must not be narrowed before the
+# bounds check. Windows NumPy 1.x has a 32-bit default int; the module-level
+# ``int`` patch reproduces that cast on any platform.
+def test_out_of_range_index_does_not_wrap_on_32_bit_default_int(monkeypatch):
+    import digitalmodel.subsea.viv_analysis.modal_reconstruction as mr
+
+    monkeypatch.setattr(mr, "int", np.int32, raising=False)
+    n = 2**32 + 1  # wraps to 1 in int32
+    with pytest.raises(ValueError, match="held_out indices"):
+        held_out_strain_error([25, 75], [1e-4, 1e-4], np.array([n], dtype=np.int64), LENGTH, RADIUS, [1])
+
+
+def test_large_mode_number_is_kept_exactly():
+    n = 2**32 + 1  # n = 1 mod 4, so sin(n pi / 2) = 1 and phi'' = -(n pi / L)**2
+    got = modal_curvature([50], LENGTH, np.array([n], dtype=np.int64))
+    assert got[0, 0] == pytest.approx(-((n * np.pi / LENGTH) ** 2), rel=1e-12)
+    assert got[0, 0] == pytest.approx(-1.82062067e16, rel=1e-8)
+
+
+@pytest.mark.parametrize("modes", [np.array([2**63 + 1], dtype=np.uint64), [2.0**63], [2**64]])
+def test_unrepresentable_mode_number_is_refused(modes):
+    with pytest.raises(ValueError, match="mode numbers"):
+        modal_curvature([50], LENGTH, modes)
