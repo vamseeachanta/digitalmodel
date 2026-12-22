@@ -16501,33 +16501,33 @@ families:
     body_sha256: 50de2e7bda830f8d6886153ec483b445e0a9ea1f51f4ddc6e344c1839d9a9514
   - path: &a15b46bcaab src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py
     symbol: &ac0bc803b8b OCIMFDatabase.get_coefficients
-    line: 357
+    line: 370
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
     relation: independent
     module: *aede32f5f2c
-    file_sha256: a5e8302e7d1737875e4554a394dba667ab6ef0eafcae139206e8a638d39c35dc
+    file_sha256: 66c95ef69829cc99109e3c1a961ff4e694e7e693de141a8c856be6038ae6f62a
     body_sha256: 1238b9742228bc16d212c067952a0e401ee15e6ac07c00c119eda1b64fefc3ec
   - path: *a15b46bcaab
     symbol: &a1308af30e7 EnvironmentalForces.calculate_total_forces
-    line: 679
+    line: 692
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
     relation: independent
     module: *aede32f5f2c
-    file_sha256: a5e8302e7d1737875e4554a394dba667ab6ef0eafcae139206e8a638d39c35dc
+    file_sha256: 66c95ef69829cc99109e3c1a961ff4e694e7e693de141a8c856be6038ae6f62a
     body_sha256: 9956e8413b07feac7a72e2fe4e312299e417981ffc35dfaea3b214083f68b83d
   - path: *a15b46bcaab
     symbol: create_sample_database
-    line: 912
+    line: 925
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
     relation: independent
     module: *aede32f5f2c
-    file_sha256: a5e8302e7d1737875e4554a394dba667ab6ef0eafcae139206e8a638d39c35dc
+    file_sha256: 66c95ef69829cc99109e3c1a961ff4e694e7e693de141a8c856be6038ae6f62a
     body_sha256: 7cfed66e9e3a88afed0b8449377a2417d8451a48d4445975e9f22e4a15f242f3
   - path: *a21014874bc
     symbol: FPSOMooringFullWorkflow._environmental_forces
@@ -25351,35 +25351,35 @@ families:
     body_sha256: 54b180f05ee37ad5bcf3807265e05a8b2623b027dea75b8e39c5935cb6e90a85
   - path: &aabddd2f322 src/digitalmodel/solvers/openfoam/runner.py
     symbol: OpenFOAMRunner._stage_plan
-    line: 367
+    line: 393
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: caller
     module: solvers/openfoam
-    file_sha256: 77cf82552fd281398b1fe2676d876b965e286b230263e58f5a8436453f78bf7f
+    file_sha256: 03fa5fc1f013163b3ab73455fc9f730b51719b734def5a5eb45233b4cacb0684
     delegates_to:
     - {path: *aabddd2f322, symbol: &a9f099b4d9c OpenFOAMRunner._dtchull_stage_plan}
     body_sha256: e091fc56688a47478ec2b115f47fe59a588a3a32185a9cf964e1d7347e067f73
   - path: *aabddd2f322
     symbol: *a9f099b4d9c
-    line: 415
+    line: 441
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/openfoam
-    file_sha256: 77cf82552fd281398b1fe2676d876b965e286b230263e58f5a8436453f78bf7f
+    file_sha256: 03fa5fc1f013163b3ab73455fc9f730b51719b734def5a5eb45233b4cacb0684
     body_sha256: cb1e41869f225c32f8414526f407022150c683beae4e2379e2d80f5578f0bf4f
   - path: *aabddd2f322
     symbol: OpenFOAMRunner._required_executable
-    line: 651
+    line: 678
     kind: function
     what: *a5d0238fa9b
     signals: *a89bab1ad0e
     relation: independent
     module: solvers/openfoam
-    file_sha256: 77cf82552fd281398b1fe2676d876b965e286b230263e58f5a8436453f78bf7f
+    file_sha256: 03fa5fc1f013163b3ab73455fc9f730b51719b734def5a5eb45233b4cacb0684
     body_sha256: 33dab365a35e36d6a78f60d29b6a2d01ce0a2e38b54fb02e8adaf6a2b00ecd40
   - path: *ac98a18a574
     symbol: &aa52a1ef721 OrcaFlexModelWrapper.run_static_analysis
@@ -26143,8 +26143,8 @@ families:
   - search: constants_or_keys
     matching_files: 7101
   reconciliation:
-    matched_definitions: 841
-    unresolved_definitions: 689
+    matched_definitions: 840
+    unresolved_definitions: 688
   coverage: partial
   coverage_reason: Unresolved name matches are recorded individually in rejected_candidates; classification requires inspection.
 - id: &a07dc977c19 dnv-rp-e305-on-bottom-stability
@@ -31321,37 +31321,37 @@ rejected_candidates:
   families: [*a39dabc73ba]
 - path: *a15b46bcaab
   symbol: &affeb84667d OCIMFDatabase._validate_data
-  line: 332
+  line: 345
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
   symbol: &a4c321b7122 OCIMFDatabase._setup_interpolators
-  line: 344
+  line: 357
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
   symbol: &a21a55d4f34 OCIMFDatabase.plot_coefficient_surface
-  line: 410
+  line: 423
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
   symbol: &a92633e67e7 OCIMFDatabase.plot_polar_diagram
-  line: 495
+  line: 508
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
   symbol: &a0b3cfe65b0 OCIMFDatabase.plot_interpolation_quality
-  line: 549
+  line: 562
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
   symbol: &aa6ac1b7975 EnvironmentalForces.calculate_wind_forces
-  line: 611
+  line: 624
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
   symbol: &a0b26fb4c09 EnvironmentalForces.calculate_current_forces
-  line: 646
+  line: 659
   reason: *a0957e52299
   families: *a00f36e86af
 - path: &a4c76affd10 src/digitalmodel/marine_ops/marine_engineering/hydrodynamic_coefficients/aqwa_parser.py
@@ -40723,7 +40723,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/cfd/run_outlet_vent_study.py
   symbol: _validate_args
-  line: 234
+  line: 235
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -45077,14 +45077,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a15b46bcaab
   symbol: *affeb84667d
-  line: 332
+  line: 345
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a15b46bcaab
   symbol: EnvironmentalForces.plot_validation_chart
-  line: 809
+  line: 822
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -46078,7 +46078,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aabddd2f322
   symbol: OpenFOAMRunner._validate_case
-  line: 667
+  line: 694
   families:
   - *a7fa80f5c67
   disposition: needs_review
@@ -49179,7 +49179,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a15b46bcaab
   symbol: OCIMFDatabase
-  line: 304
+  line: 317
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -51646,20 +51646,6 @@ rejected_candidates:
   line: 99
   families:
   - external-solver-batch-run-stacks
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: scripts/cfd/run_outlet_vent_study.py
-  symbol: _openfoam_version
-  line: 344
-  families:
-  - *ada1ca9f368
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: scripts/cfd/run_outlet_vent_study.py
-  symbol: _require_openfoam_environment
-  line: 348
-  families:
-  - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: scripts/ci/check_digitalmodel_imports.py
@@ -54595,13 +54581,6 @@ rejected_candidates:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/solvers/openfoam/doctor.py
-  symbol: _openfoam_version
-  line: 48
-  families:
-  - external-solver-batch-run-stacks
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/openfoam/effective_time_controls.py
   symbol: SolverIdentity
   line: 45
@@ -54639,42 +54618,42 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aabddd2f322
   symbol: OpenFOAMRunStatus
-  line: 49
+  line: 50
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aabddd2f322
   symbol: OpenFOAMRunConfig
-  line: 59
+  line: 60
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aabddd2f322
   symbol: OpenFOAMRunResult
-  line: 155
+  line: 156
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aabddd2f322
   symbol: OpenFOAMRunner
-  line: 172
+  line: 175
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aabddd2f322
   symbol: OpenFOAMRunner._read_solver
-  line: 678
+  line: 705
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aabddd2f322
   symbol: OpenFOAMRunner._openfoam_available
-  line: 693
+  line: 720
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -54724,6 +54703,20 @@ rejected_candidates:
 - path: src/digitalmodel/solvers/openfoam/workflow.py
   symbol: OpenFOAMWorkflow._resolve_output_dir
   line: 190
+  families:
+  - external-solver-batch-run-stacks
+  disposition: needs_review
+  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+- path: src/digitalmodel/solvers/openfoam_runtime.py
+  symbol: OpenFOAM
+  line: 19
+  families:
+  - external-solver-batch-run-stacks
+  disposition: needs_review
+  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
+- path: src/digitalmodel/solvers/openfoam_runtime.py
+  symbol: resolve_openfoam
+  line: 45
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -57439,35 +57432,35 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a15b46bcaab
   symbol: EnvironmentalForces
-  line: 597
+  line: 610
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a15b46bcaab
   symbol: *aa6ac1b7975
-  line: 611
+  line: 624
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a15b46bcaab
   symbol: *a0b26fb4c09
-  line: 646
+  line: 659
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a15b46bcaab
   symbol: *a1308af30e7
-  line: 679
+  line: 692
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a15b46bcaab
   symbol: EnvironmentalForces.plot_force_diagram
-  line: 730
+  line: 743
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

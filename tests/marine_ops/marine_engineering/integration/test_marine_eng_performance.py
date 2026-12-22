@@ -12,7 +12,6 @@ import pytest
 import numpy as np
 import time
 import matplotlib.pyplot as plt
-from pathlib import Path
 import tempfile
 import psutil
 import os
@@ -35,11 +34,9 @@ class TestPerformanceBenchmarks:
     """Performance and timing benchmarks for integration workflows."""
 
     @pytest.fixture
-    def output_dir(self):
-        """Create output directory."""
-        output_path = Path(__file__).parent / "charts" / "performance"
-        output_path.mkdir(parents=True, exist_ok=True)
-        return output_path
+    def output_dir(self, tmp_path):
+        """Keep machine-specific timings out of the checked-in examples."""
+        return tmp_path
 
     def test_wave_spectrum_performance(self, output_dir):
         """Benchmark wave spectrum calculation performance."""

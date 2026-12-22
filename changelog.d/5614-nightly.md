@@ -1,0 +1,1 @@
+- The nightly sweep uses a consistent OpenBLAS kernel for the drilling-riser example on compatible x64 runners. OCIMF reads exact grid points directly, and the solver audit and implementation map cover the shared OpenFOAM runtime (#5614).

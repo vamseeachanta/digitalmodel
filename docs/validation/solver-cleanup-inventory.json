@@ -175,7 +175,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/openfoam/runner.py",
-          "sha256": "77cf82552fd281398b1fe2676d876b965e286b230263e58f5a8436453f78bf7f"
+          "sha256": "03fa5fc1f013163b3ab73455fc9f730b51719b734def5a5eb45233b4cacb0684"
         }
       ],
       "observations": {
