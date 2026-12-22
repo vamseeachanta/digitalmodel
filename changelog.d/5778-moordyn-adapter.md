@@ -1,0 +1,1 @@
+- Optional MoorDyn adapter `subsea/mooring_analysis/moordyn_adapter.py`: fairlead tension history for a prescribed fairlead motion, with static-residual and segment-convergence guards; MoorDyn is not a required dependency (#5778).

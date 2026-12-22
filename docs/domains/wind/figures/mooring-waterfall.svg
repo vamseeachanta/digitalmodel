@@ -1,28 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="830" role="img">
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="848" role="img">
 <title>Force steps from the one-hour mean (N); density 1.225 kg/m3, A = 1 m2, Cf = 1</title>
 <rect width="100%" height="100%" fill="#fbfcfd"/>
 <style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
 <text class="t" x="15" y="26">Force steps from the one-hour mean (N); density 1.225 kg/m3, A = 1 m2, Cf = 1</text>
-<line x1="330.0" x2="330.0" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="330.0" y="776.0" class="s" text-anchor="middle">0</text>
-<line x1="394.2" x2="394.2" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="394.2" y="776.0" class="s" text-anchor="middle">100</text>
-<line x1="458.3" x2="458.3" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="458.3" y="776.0" class="s" text-anchor="middle">200</text>
-<line x1="522.5" x2="522.5" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="522.5" y="776.0" class="s" text-anchor="middle">300</text>
-<line x1="586.7" x2="586.7" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="586.7" y="776.0" class="s" text-anchor="middle">400</text>
-<line x1="650.9" x2="650.9" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="650.9" y="776.0" class="s" text-anchor="middle">500</text>
-<line x1="715.0" x2="715.0" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="715.0" y="776.0" class="s" text-anchor="middle">600</text>
-<line x1="779.2" x2="779.2" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="779.2" y="776.0" class="s" text-anchor="middle">700</text>
-<line x1="843.4" x2="843.4" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="843.4" y="776.0" class="s" text-anchor="middle">800</text>
-<line x1="907.6" x2="907.6" y1="92.0" y2="760.0" stroke="#d9dee5" stroke-width="1.0"/>
-<text x="907.6" y="776.0" class="s" text-anchor="middle">900</text>
+<line x1="330.0" x2="330.0" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="330.0" y="794.0" class="s" text-anchor="middle">0</text>
+<line x1="394.2" x2="394.2" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="394.2" y="794.0" class="s" text-anchor="middle">100</text>
+<line x1="458.3" x2="458.3" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="458.3" y="794.0" class="s" text-anchor="middle">200</text>
+<line x1="522.5" x2="522.5" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="522.5" y="794.0" class="s" text-anchor="middle">300</text>
+<line x1="586.7" x2="586.7" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="586.7" y="794.0" class="s" text-anchor="middle">400</text>
+<line x1="650.9" x2="650.9" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="650.9" y="794.0" class="s" text-anchor="middle">500</text>
+<line x1="715.0" x2="715.0" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="715.0" y="794.0" class="s" text-anchor="middle">600</text>
+<line x1="779.2" x2="779.2" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="779.2" y="794.0" class="s" text-anchor="middle">700</text>
+<line x1="843.4" x2="843.4" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="843.4" y="794.0" class="s" text-anchor="middle">800</text>
+<line x1="907.6" x2="907.6" y1="92.0" y2="778.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="907.6" y="794.0" class="s" text-anchor="middle">900</text>
 <rect x="12" y="80" width="5" height="16" fill="#0072B2"/>
 <text x="24.0" y="93.0" class="b">Reference: hourly mean</text>
 <text x="24.0" y="119.0">One-hour mean</text>
@@ -36,76 +36,76 @@
 <rect x="330.0" y="167.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1 (2000). Hour base 377.4 N</title></rect>
 <rect x="572.2" y="167.0" width="206.2" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1 (2000). Averaging step +321.2 N</title></rect>
 <rect x="653.9" y="167.0" width="124.4" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1 (2000). Code factor step -193.9 N</title></rect>
-<line x1="653.9" x2="653.9" y1="163" y2="191" stroke="#1b1b1b" stroke-width="2"/>
+<line x1="653.9" x2="653.9" y1="163" y2="202" stroke="#1b1b1b" stroke-width="2"/>
 <text x="716.1" y="181.5" class="b" text-anchor="middle">-193.9</text>
-<text x="786.4" y="182.0" class="b">504.8 final</text>
-<text x="24.0" y="217.0">API RP 2SK (2005) Method 1</text>
-<rect x="330.0" y="203.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK (2005) Method 1. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="203.0" width="111.4" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK (2005) Method 1. Averaging step +173.5 N</title></rect>
-<text x="691.6" y="218.0" class="b">550.9</text>
-<text x="24.0" y="253.0">PIANC WG 153B (2022), 60 s</text>
-<rect x="330.0" y="239.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 60 s. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="239.0" width="111.4" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 60 s. Averaging step +173.5 N</title></rect>
-<text x="691.6" y="254.0" class="b">550.9</text>
-<text x="24.0" y="289.0">PIANC WG 153B (2022), 30 s</text>
-<rect x="330.0" y="275.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 30 s. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="275.0" width="132.3" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 30 s. Averaging step +206.2 N</title></rect>
-<text x="712.5" y="290.0" class="b">583.6</text>
-<text x="24.0" y="325.0">OCIMF MEG4 (2018)</text>
-<rect x="330.0" y="311.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4 (2018). Hour base 377.4 N</title></rect>
-<rect x="572.2" y="311.0" width="132.3" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4 (2018). Averaging step +206.2 N</title></rect>
-<text x="712.5" y="326.0" class="b">583.6</text>
-<text x="24.0" y="361.0">UFC (2016), non hurricane</text>
-<rect x="330.0" y="347.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), non hurricane. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="347.0" width="185.0" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), non hurricane. Averaging step +288.2 N</title></rect>
-<text x="765.1" y="362.0" class="b">665.6</text>
-<text x="24.0" y="397.0">UFC (2016), hurricane</text>
-<rect x="330.0" y="383.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="383.0" width="243.7" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane. Averaging step +379.8 N</title></rect>
-<text x="823.9" y="398.0" class="b">757.2</text>
-<rect x="12" y="420" width="5" height="16" fill="#CC79A7"/>
-<text x="24.0" y="433.0" class="b">Global action</text>
-<line x1="12.0" x2="1140.0" y1="415.0" y2="415.0" stroke="#d9dee5" stroke-width="1"/>
-<text x="24.0" y="459.0">DNV-RP-C205 (2010), global</text>
-<rect x="330.0" y="445.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205 (2010), global. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="445.0" width="111.4" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205 (2010), global. Averaging step +173.5 N</title></rect>
-<text x="691.6" y="460.0" class="b">550.9</text>
-<rect x="12" y="482" width="5" height="16" fill="#E69F00"/>
-<text x="24.0" y="495.0" class="b">Component action</text>
-<line x1="12.0" x2="1140.0" y1="477.0" y2="477.0" stroke="#d9dee5" stroke-width="1"/>
-<text x="24.0" y="521.0">ISO 19901-1 (2005), local</text>
-<rect x="330.0" y="507.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), local. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="507.0" width="206.2" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), local. Averaging step +321.2 N</title></rect>
-<text x="786.4" y="522.0" class="b">698.6</text>
-<rect x="12" y="544" width="5" height="16" fill="#CC79A7"/>
-<text x="24.0" y="557.0" class="b">Global action</text>
-<line x1="12.0" x2="1140.0" y1="539.0" y2="539.0" stroke="#d9dee5" stroke-width="1"/>
-<text x="24.0" y="583.0">ISO 19901-1 (2005), global minute</text>
-<rect x="330.0" y="569.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), global minute. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="569.0" width="111.4" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), global minute. Averaging step +173.5 N</title></rect>
-<text x="691.6" y="584.0" class="b">550.9</text>
-<text x="24.0" y="619.0">ISO 19901-1 (2005), global hour</text>
-<rect x="330.0" y="605.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), global hour. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="605.0" width="0.0" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), global hour. Averaging step +0.0 N</title></rect>
-<text x="580.2" y="620.0" class="b">377.4</text>
-<rect x="12" y="642" width="5" height="16" fill="#E69F00"/>
-<text x="24.0" y="655.0" class="b">Component action</text>
-<line x1="12.0" x2="1140.0" y1="637.0" y2="637.0" stroke="#d9dee5" stroke-width="1"/>
-<text x="24.0" y="681.0">API RP 2A-WSD, component</text>
-<rect x="330.0" y="667.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2A-WSD, component. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="667.0" width="206.2" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2A-WSD, component. Averaging step +321.2 N</title></rect>
-<text x="786.4" y="682.0" class="b">698.6</text>
-<rect x="12" y="704" width="5" height="16" fill="#D55E00"/>
-<text x="24.0" y="717.0" class="b">Onshore speed step</text>
-<line x1="12.0" x2="1140.0" y1="699.0" y2="699.0" stroke="#d9dee5" stroke-width="1"/>
-<text x="24.0" y="743.0">UFC (2016) Figure 3-5, 3 s speed step</text>
-<rect x="330.0" y="729.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016) Figure 3-5, 3 s speed step. Hour base 377.4 N</title></rect>
-<rect x="572.2" y="729.0" width="317.8" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016) Figure 3-5, 3 s speed step. Averaging step +495.2 N</title></rect>
-<text x="898.0" y="744.0" class="b">872.6</text>
-<rect x="15.0" y="793.0" width="14.0" height="14.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>Hour base (one-hour mean force)</title></rect>
-<text x="35.0" y="804.0">Hour base (one-hour mean force)</text>
-<rect x="268.2" y="793.0" width="14.0" height="14.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>Averaging step to the code&#x27;s period</title></rect>
-<text x="288.2" y="804.0">Averaging step to the code&#x27;s period</text>
-<rect x="550.2" y="793.0" width="14.0" height="14.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>Code factor step (BS 6349-1: a reduction; black line = final force)</title></rect>
-<text x="570.2" y="804.0">Code factor step (BS 6349-1: a reduction; black line = final force)</text>
+<text x="659.9" y="203.0" class="b">504.8 net force (black line)</text>
+<text x="24.0" y="235.0">API RP 2SK (2005) Method 1</text>
+<rect x="330.0" y="221.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK (2005) Method 1. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="221.0" width="111.4" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK (2005) Method 1. Averaging step +173.5 N</title></rect>
+<text x="691.6" y="236.0" class="b">550.9</text>
+<text x="24.0" y="271.0">PIANC WG 153B (2022), 60 s</text>
+<rect x="330.0" y="257.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 60 s. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="257.0" width="111.4" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 60 s. Averaging step +173.5 N</title></rect>
+<text x="691.6" y="272.0" class="b">550.9</text>
+<text x="24.0" y="307.0">PIANC WG 153B (2022), 30 s</text>
+<rect x="330.0" y="293.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 30 s. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="293.0" width="132.3" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B (2022), 30 s. Averaging step +206.2 N</title></rect>
+<text x="712.5" y="308.0" class="b">583.6</text>
+<text x="24.0" y="343.0">OCIMF MEG4 (2018)</text>
+<rect x="330.0" y="329.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4 (2018). Hour base 377.4 N</title></rect>
+<rect x="572.2" y="329.0" width="132.3" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4 (2018). Averaging step +206.2 N</title></rect>
+<text x="712.5" y="344.0" class="b">583.6</text>
+<text x="24.0" y="379.0">UFC (2016), non hurricane</text>
+<rect x="330.0" y="365.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), non hurricane. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="365.0" width="185.0" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), non hurricane. Averaging step +288.2 N</title></rect>
+<text x="765.1" y="380.0" class="b">665.6</text>
+<text x="24.0" y="415.0">UFC (2016), hurricane</text>
+<rect x="330.0" y="401.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="401.0" width="243.7" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016), hurricane. Averaging step +379.8 N</title></rect>
+<text x="823.9" y="416.0" class="b">757.2</text>
+<rect x="12" y="438" width="5" height="16" fill="#CC79A7"/>
+<text x="24.0" y="451.0" class="b">Global action</text>
+<line x1="12.0" x2="1140.0" y1="433.0" y2="433.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="24.0" y="477.0">DNV-RP-C205 (2010), global</text>
+<rect x="330.0" y="463.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205 (2010), global. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="463.0" width="111.4" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205 (2010), global. Averaging step +173.5 N</title></rect>
+<text x="691.6" y="478.0" class="b">550.9</text>
+<rect x="12" y="500" width="5" height="16" fill="#E69F00"/>
+<text x="24.0" y="513.0" class="b">Component action</text>
+<line x1="12.0" x2="1140.0" y1="495.0" y2="495.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="24.0" y="539.0">ISO 19901-1 (2005), local</text>
+<rect x="330.0" y="525.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), local. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="525.0" width="206.2" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), local. Averaging step +321.2 N</title></rect>
+<text x="786.4" y="540.0" class="b">698.6</text>
+<rect x="12" y="562" width="5" height="16" fill="#CC79A7"/>
+<text x="24.0" y="575.0" class="b">Global action</text>
+<line x1="12.0" x2="1140.0" y1="557.0" y2="557.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="24.0" y="601.0">ISO 19901-1 (2005), global minute</text>
+<rect x="330.0" y="587.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), global minute. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="587.0" width="111.4" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), global minute. Averaging step +173.5 N</title></rect>
+<text x="691.6" y="602.0" class="b">550.9</text>
+<text x="24.0" y="637.0">ISO 19901-1 (2005), global hour</text>
+<rect x="330.0" y="623.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), global hour. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="623.0" width="0.0" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>ISO 19901-1 (2005), global hour. Averaging step +0.0 N</title></rect>
+<text x="580.2" y="638.0" class="b">377.4</text>
+<rect x="12" y="660" width="5" height="16" fill="#E69F00"/>
+<text x="24.0" y="673.0" class="b">Component action</text>
+<line x1="12.0" x2="1140.0" y1="655.0" y2="655.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="24.0" y="699.0">API RP 2A-WSD, component</text>
+<rect x="330.0" y="685.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2A-WSD, component. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="685.0" width="206.2" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2A-WSD, component. Averaging step +321.2 N</title></rect>
+<text x="786.4" y="700.0" class="b">698.6</text>
+<rect x="12" y="722" width="5" height="16" fill="#D55E00"/>
+<text x="24.0" y="735.0" class="b">Onshore speed step</text>
+<line x1="12.0" x2="1140.0" y1="717.0" y2="717.0" stroke="#d9dee5" stroke-width="1"/>
+<text x="24.0" y="761.0">UFC (2016) Figure 3-5, 3 s speed step</text>
+<rect x="330.0" y="747.0" width="242.2" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016) Figure 3-5, 3 s speed step. Hour base 377.4 N</title></rect>
+<rect x="572.2" y="747.0" width="317.8" height="20.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>UFC (2016) Figure 3-5, 3 s speed step. Averaging step +495.2 N</title></rect>
+<text x="898.0" y="762.0" class="b">872.6</text>
+<rect x="15.0" y="811.0" width="14.0" height="14.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>Hour base (one-hour mean force)</title></rect>
+<text x="35.0" y="822.0">Hour base (one-hour mean force)</text>
+<rect x="268.2" y="811.0" width="14.0" height="14.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>Averaging step to the code&#x27;s period</title></rect>
+<text x="288.2" y="822.0">Averaging step to the code&#x27;s period</text>
+<rect x="550.2" y="811.0" width="14.0" height="14.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>Code factor step (BS 6349-1: a reduction; black line = net force)</title></rect>
+<text x="570.2" y="822.0">Code factor step (BS 6349-1: a reduction; black line = net force)</text>
 </svg>

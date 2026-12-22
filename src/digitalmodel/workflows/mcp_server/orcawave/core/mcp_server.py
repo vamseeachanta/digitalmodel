@@ -20,6 +20,8 @@ import structlog
 from pydantic import BaseModel, Field
 import yaml
 
+from digitalmodel.common.yaml_dump import NoAliasDumper
+
 # Import OrcaWave API
 from ..api.orcawave_com import OrcaWaveAPI, AnalysisType, VesselType, MeshStatistics
 
@@ -525,7 +527,7 @@ class OrcaWaveMCPServer:
                 # Save to file
                 output_file = output_dir / f"{vessel_name}_vessel_type.yml"
                 with open(output_file, 'w') as f:
-                    yaml.dump(vessel_type, f, default_flow_style=False)
+                    yaml.dump(vessel_type, f, Dumper=NoAliasDumper, default_flow_style=False)
                 
                 logger.info("exported_to_orcaflex", file=str(output_file))
                 
