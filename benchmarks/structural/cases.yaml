@@ -1,0 +1,1678 @@
+# Structural benchmark: tubular members, plate and panel buckling, tubular
+# joints, lifting points and padeyes. Run with benchmarks/structural/run.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function or method the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard_worked_example | hand_calculation
+#                ref: the publication, by clause or equation number only
+#                (no text from paid standards); where: the in-repo file that
+#                already pins the value, when there is one
+#   hand_calculation   the arithmetic, for hand_calculation sources and for
+#                standard values evaluated by hand
+#
+# Tolerances: a value printed to n significant figures gets half a unit in the
+# last figure; a closed-form evaluation in double precision gets rel 1e-9.
+
+cases:
+
+# ===========================================================================
+# Tubular members: API RP 2A-WSD 21st edition (member_checks.py, ksi module;
+# the adapter converts at 1 ksi = 6.894757 MPa and 1 in = 25.4 mm)
+# ===========================================================================
+- id: member-tension-800x25
+  function: digitalmodel.structural.jacket_topside.member_checks:axial_tension_uc
+  adapter: api2a_member
+  inputs: {check: tension, D: 800, t: 25, Fy: 345, fa: 100}
+  expected: {Ft: 207.0, uc: 0.4830918}
+  tolerance: {rel: 1.0e-6}
+  units: {D: mm, t: mm, Fy: MPa, fa: MPa, Ft: MPa, uc: "-"}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.1, Eq. 3.2.1-1
+  hand_calculation: Ft = 0.6 Fy = 0.6 x 345 = 207.0 MPa; UC = 100 / 207 = 0.4830918.
+
+- id: member-compression-klr20
+  function: digitalmodel.structural.jacket_topside.member_checks:axial_compression_uc
+  adapter: api2a_member
+  inputs: {check: compression, D: 800, t: 25, Fy: 345, E: 200000, KL_over_r: 20}
+  expected: {Fa: 195.3, equation: "3.2.2-1"}
+  tolerance: {abs: 0.06}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, KL_over_r: "-", Fa: MPa, equation: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.2.a, Eq. 3.2.2-1 (Cc = 107)
+    where: tests/structural/jacket_topside/test_member_checks_api_rp_2a.py (issue 5139 table)
+  hand_calculation: >-
+    Cc = sqrt(2 pi^2 E / Fy) = 107.0; Fa = [1 - (KL/r)^2/(2 Cc^2)] Fy /
+    [5/3 + 3(KL/r)/(8 Cc) - (KL/r)^3/(8 Cc^3)] = 195.3 MPa.
+
+- id: member-compression-klr80
+  function: digitalmodel.structural.jacket_topside.member_checks:axial_compression_uc
+  adapter: api2a_member
+  inputs: {check: compression, D: 800, t: 25, Fy: 345, E: 200000, KL_over_r: 80}
+  expected: {Fa: 131.2, equation: "3.2.2-1"}
+  tolerance: {abs: 0.06}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, KL_over_r: "-", Fa: MPa, equation: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.2.a, Eq. 3.2.2-1
+    where: tests/structural/jacket_topside/test_member_checks_api_rp_2a.py (issue 5139 table)
+  hand_calculation: Eq. 3.2.2-1 at KL/r = 80, Cc = 107 -> Fa = 131.2 MPa.
+
+- id: member-compression-klr120-elastic
+  function: digitalmodel.structural.jacket_topside.member_checks:axial_compression_uc
+  adapter: api2a_member
+  inputs: {check: compression, D: 800, t: 25, Fy: 345, E: 200000, KL_over_r: 120}
+  expected: {Fa: 71.5, equation: "3.2.2-2"}
+  tolerance: {abs: 0.06}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, KL_over_r: "-", Fa: MPa, equation: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.2.a, Eq. 3.2.2-2
+    where: tests/structural/jacket_topside/test_member_checks_api_rp_2a.py (issue 5139 table)
+  hand_calculation: KL/r = 120 > Cc; Fa = 12 pi^2 E / (23 (KL/r)^2) = 12 x 9.8696 x 200000 / (23 x 14400) = 71.5 MPa.
+
+- id: member-compression-local-buckling-dt80
+  function: digitalmodel.structural.jacket_topside.member_checks:axial_compression_uc
+  adapter: api2a_member
+  inputs: {check: compression, D: 800, t: 10, Fy: 345, E: 200000, KL_over_r: 20}
+  expected: {Fxe: 1500.0, Fxc: 328.5, Fa: 186.3}
+  tolerance: {abs: 0.05, Fxe: {rel: 1.0e-9}}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, KL_over_r: "-", Fxe: MPa, Fxc: MPa, Fa: MPa}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.2.b, Eq. 3.2.2-3 and 3.2.2-4; Sec. 3.2.2.a
+    where: tests/structural/jacket_topside/test_member_checks_api_rp_2a.py
+  hand_calculation: >-
+    D/t = 80 > 60. Fxe = 2 x 0.3 x E t/D = 1500 MPa; Fxc = 345 [1.64 -
+    0.23 x 80^0.25] = 328.5 MPa; Fa by Eq. 3.2.2-1 with Fxc for Fy = 186.3 MPa.
+
+- id: member-bending-eq-1a
+  function: digitalmodel.structural.jacket_topside.member_checks:bending_uc
+  adapter: api2a_member
+  inputs: {check: bending, D: 800, t: 40, Fy: 345, E: 200000}
+  expected: {Fb: 258.75}
+  tolerance: {abs: 0.05}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, Fb: MPa}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.3, Eq. 3.2.3-1a
+    where: tests/structural/jacket_topside/test_member_checks_api_rp_2a.py
+  hand_calculation: D/t = 20 <= 10340/Fy = 30.0, so Fb = 0.75 Fy = 258.75 MPa.
+
+- id: member-bending-eq-1b
+  function: digitalmodel.structural.jacket_topside.member_checks:bending_uc
+  adapter: api2a_member
+  inputs: {check: bending, D: 800, t: 20, Fy: 345, E: 200000}
+  expected: {Fb: 248.379}
+  tolerance: {abs: 0.05}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, Fb: MPa}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.3, Eq. 3.2.3-1b
+    where: tests/structural/jacket_topside/test_member_checks_api_rp_2a.py
+  hand_calculation: D/t = 40; Fb = [0.84 - 1.74 x 345 x 40 / 200000] x 345 = 0.71994 x 345 = 248.379 MPa.
+
+- id: member-bending-eq-1c
+  function: digitalmodel.structural.jacket_topside.member_checks:bending_uc
+  adapter: api2a_member
+  inputs: {check: bending, D: 800, t: 10, Fy: 345, E: 200000}
+  expected: {Fb: 220.8}
+  tolerance: {abs: 0.05}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, Fb: MPa}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.3, Eq. 3.2.3-1c
+    where: tests/structural/jacket_topside/test_member_checks_api_rp_2a.py
+  hand_calculation: D/t = 80; Fb = [0.72 - 0.58 x 345 x 80 / 200000] x 345 = 220.8 MPa.
+
+- id: member-combined-800x25-kl16
+  function: digitalmodel.structural.jacket_topside.member_checks:combined_axial_bending_uc
+  adapter: api2a_member
+  inputs: {check: combined, D: 800, t: 25, Fy: 345, E: 200000, KL: 16.0, N: 7.0, M: 0.9, Cm: 0.85}
+  expected: {uc: 1.15, governing_equation: "3.3.1-1", passes: false}
+  tolerance: {abs: 0.005}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, KL: m, N: MN, M: MN m, Cm: "-", uc: "-",
+          governing_equation: "-", passes: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed., Sec. 3.3.1.a, Eq. 3.3.1-1 to 3.3.1-3
+    where: tests/structural/jacket_topside/test_member_checks_api_rp_2a.py (issue 5139 verdict example)
+  hand_calculation: >-
+    A = pi/4 (0.8^2 - 0.75^2) = 0.06086 m2, S = 0.01161 m3; fa = 115.0 MPa,
+    fb = 77.5 MPa; Eq. 3.3.1-1 fa/Fa + Cm fb / [(1 - fa/F'e) Fb] = 1.15.
+
+- id: member-hydrostatic-rings-4m
+  function: digitalmodel.structural.jacket_topside.member_checks:hydrostatic_pressure_checks
+  adapter: api2a_member
+  inputs: {check: hydrostatic, D: 2000, t: 25, Fy: 345, E: 200000, KL: 16.0, z: 150,
+           gamma_w: 0.01005, L_unstiffened: 4000, fa: 100, sf_axial_compression: 2.0}
+  expected: {M_geom: 25.298, Fhe: 149.216, fh: 60.30, uc_hoop: 0.80822,
+             uc_eq_3_3_4_1: 0.792418, uc_eq_3_3_4_3: 0.783500}
+  tolerance: {rel: 1.0e-4}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, KL: m, z: m, gamma_w: MN/m3, L_unstiffened: mm,
+          fa: MPa, sf_axial_compression: "-", M_geom: "-", Fhe: MPa, fh: MPa, uc_hoop: "-",
+          uc_eq_3_3_4_1: "-", uc_eq_3_3_4_3: "-"}
+  source:
+    type: standard_worked_example
+    ref: >-
+      API RP 2A-WSD 21st ed. Supplement 3 (2007), Sec. 3.2.5 Eq. 3.2.5-1 to 3.2.5-6,
+      Sec. 3.3.4 Eq. 3.3.4-1 and 3.3.4-3
+    where: tests/structural/jacket_topside/test_hydrostatic_collapse.py (issue 5169)
+  hand_calculation: >-
+    p = 0.01005 x 150 = 1.5075 MPa; fh = pD/2t = 60.30 MPa. M = (4000/2000)
+    sqrt(2 x 80) = 25.298; 1.5 <= M < 0.825 D/t = 66, Ch = 0.736/(M - 0.636) =
+    0.029843; Fhe = 2 Ch E t/D = 149.216 MPa < 0.55 Fy so Fhc = Fhe;
+    UC = 60.30 / (149.216/2.0) = 0.80822. Eq. 3.3.4-1 with Fxc = 328.488:
+    (100 + 30.15)/328.488 x 2.0 = 0.792418. Eq. 3.3.4-3: Fha = 74.608,
+    Faa = 750, fx = 130.15: (130.15 - 37.304)/(750 - 37.304) + (60.30/74.608)^2
+    = 0.783500.
+
+- id: member-checks-no-rings-20m
+  function: digitalmodel.structural.jacket_topside.member_checks:member_checks
+  adapter: api2a_member
+  inputs: {check: member_checks, D: 2000, t: 25, Fy: 345, E: 200000, KL: 16.0, z: 150,
+           gamma_w: 0.01005, L_unstiffened: 20000, sf_axial_compression: 2.0}
+  expected: {M_geom: 126.49, Fhe: 29.6, uc_hoop: 4.074}
+  tolerance: {M_geom: {abs: 0.01}, Fhe: {abs: 0.05}, uc_hoop: {abs: 0.0005}}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, KL: m, z: m, gamma_w: MN/m3, L_unstiffened: mm,
+          sf_axial_compression: "-", M_geom: "-", Fhe: MPa, uc_hoop: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3 (2007), Sec. 3.2.5, Eq. 3.2.5-1 to 3.2.5-6
+    where: tests/structural/jacket_topside/test_hydrostatic_collapse.py (issue 5169)
+  hand_calculation: >-
+    M = 10 x sqrt(160) = 126.49 < 1.6 D/t = 128 and >= 0.825 D/t = 66, so
+    Ch = 0.44 t/D + 0.21 (D/t)^3 / M^4 = 0.0055 + 0.0004189 = 0.005919;
+    Fhe = 2 Ch E t/D = 29.6 MPa; UC = 60.30 / (29.6/2.0) = 4.074.
+
+# ---------------------------------------------------------------------------
+# Hydrostatic helpers (hydrostatic_checks.py), module units
+# ---------------------------------------------------------------------------
+- id: hydro-design-head-no-wave
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:design_head
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:design_head
+  kwargs: {z: 150.0}
+  expected: {Hz: 150.0}
+  tolerance: {rel: 1.0e-12}
+  units: {z: m, Hz: m}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 3.2.5.a, Eq. 3.2.5-3
+  hand_calculation: With no wave (Hw = 0), Hz = z = 150 m.
+
+- id: hydro-design-head-wave
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:design_head
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:design_head
+  kwargs: {z: 20.0, wave_height: 10.0, wave_length: 150.0, water_depth: 100.0}
+  expected: {Hz: 22.165557}
+  tolerance: {rel: 1.0e-7}
+  units: {z: m, wave_height: m, wave_length: m, water_depth: m, Hz: m}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 3.2.5.a, Eq. 3.2.5-3
+  hand_calculation: >-
+    k = 2 pi / 150 = 0.0418879 /m; cosh(k(d - z)) = cosh(3.35103) = 14.283608;
+    cosh(kd) = cosh(4.18879) = 32.979065; Hz = 20 + 5 x 14.283608/32.979065 = 22.165557 m.
+
+- id: hydro-pressure-ksi-100ft
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:hydrostatic_pressure_ksi
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:hydrostatic_pressure_ksi
+  kwargs: {head_ft: 100.0}
+  expected: {p: 0.044444444}
+  tolerance: {rel: 1.0e-6}
+  units: {head_ft: ft, p: ksi}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.5.a (gamma = 64 lb/ft3)
+  hand_calculation: p = 64 lb/ft3 x 100 ft / 144 in2/ft2 / 1000 = 0.0444444 ksi.
+
+- id: hydro-geometric-parameter-m
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:geometric_parameter_m
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:geometric_parameter_m
+  kwargs: {D: 2000.0, t: 25.0, L: 4000.0}
+  expected: {M: 25.2982213}
+  tolerance: {rel: 1.0e-8}
+  units: {D: mm, t: mm, L: mm, M: "-"}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.5.b, Eq. 3.2.5-5
+  hand_calculation: M = (L/D) sqrt(2D/t) = 2 x sqrt(160) = 25.2982213.
+
+- id: hydro-hoop-coefficient-ch
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:hoop_buckling_coefficient
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:hoop_buckling_coefficient
+  kwargs: {M: 25.2982213, dt: 80.0}
+  expected: {Ch: 0.02984322}
+  tolerance: {rel: 1.0e-6}
+  units: {M: "-", dt: "-", Ch: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3 (2007), Sec. 3.2.5.b item 1
+    where: tests/structural/jacket_topside/test_hydrostatic_collapse.py (issue 5169)
+  hand_calculation: 1.5 <= M < 0.825 D/t = 66; Ch = 0.736 / (25.2982 - 0.636) = 0.02984322.
+
+- id: hydro-hoop-coefficient-lrfd-1993
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:lrfd_1993_hoop_buckling_coefficient
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:lrfd_1993_hoop_buckling_coefficient
+  kwargs: {M: 25.2982213, dt: 80.0}
+  expected: {Ch: 0.02981486}
+  tolerance: {rel: 1.0e-6}
+  units: {M: "-", dt: "-", Ch: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-LRFD 1st ed. (1993), D.2.5.2 (Ch for 1.5 <= M < 0.825 D/t)
+    where: tests/structural/jacket_topside/test_hydrostatic_collapse_lrfd_1993.py
+  hand_calculation: Ch = 0.737 / (25.2982213 - 0.579) = 0.02981486.
+
+- id: hydro-critical-hoop-inelastic
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:critical_hoop_stress
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:critical_hoop_stress
+  kwargs: {Fhe: 40.0, Fy: 50.0}
+  expected: {Fhc: 29.7}
+  tolerance: {rel: 1.0e-9}
+  units: {Fhe: ksi, Fy: ksi, Fhc: ksi}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.5.b, Eq. 3.2.5-6 (second range)
+  hand_calculation: 0.55 Fy = 27.5 < Fhe = 40 <= 1.6 Fy = 80; Fhc = 0.45 x 50 + 0.18 x 40 = 29.7 ksi.
+
+- id: hydro-hoop-stress
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:hoop_stress
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:hoop_stress
+  kwargs: {p: 1.5075, D: 2000.0, t: 25.0}
+  expected: {fh: 60.30}
+  tolerance: {rel: 1.0e-12}
+  units: {p: MPa, D: mm, t: mm, fh: MPa}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.5, Eq. 3.2.5-2
+  hand_calculation: fh = pD/2t = 1.5075 x 2000 / 50 = 60.30 MPa.
+
+- id: hydro-hoop-stresses-dict
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:hoop_buckling_stresses
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:hoop_buckling_stresses
+  kwargs: {D: 2000.0, t: 25.0, L: 4000.0, Fy: 345.0, E: 200000.0}
+  outputs: {Fhe: Fhe, Fhc: Fhc}
+  expected: {Fhe: 149.21608, Fhc: 149.21608}
+  tolerance: {rel: 1.0e-6}
+  units: {D: mm, t: mm, L: mm, Fy: MPa, E: MPa, Fhe: MPa, Fhc: MPa}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 3.2.5.b, Eq. 3.2.5-4 and 3.2.5-6
+  hand_calculation: Fhe = 2 x 0.02984322 x 200000 / 80 = 149.21608 MPa < 0.55 Fy = 189.75, so Fhc = Fhe.
+
+- id: hydro-local-buckling-dt80
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:local_buckling_stresses
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:local_buckling_stresses
+  kwargs: {D: 80.0, t: 1.0, Fy: 50.0, E: 29000.0}
+  outputs: {Fxe: Fxe, Fxc: Fxc}
+  expected: {Fxe: 217.5, Fxc: 47.606978}
+  tolerance: {rel: 1.0e-7}
+  units: {D: in, t: in, Fy: ksi, E: ksi, Fxe: ksi, Fxc: ksi}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed., Sec. 3.2.2.b, Eq. 3.2.2-3 and 3.2.2-4
+  hand_calculation: Fxe = 2 x 0.3 x 29000 / 80 = 217.5 ksi; D/t = 80 > 60, Fxc = 50 [1.64 - 0.23 x 80^0.25] = 47.606978 ksi.
+
+- id: hydro-hoop-buckling-uc-wsd
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:hoop_buckling_uc
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:hoop_buckling_uc
+  kwargs: {D: 2000.0, t: 25.0, Fy: 345.0, E: 200000.0, pressure: 1.5075, unstiffened_length: 4000.0}
+  outputs: {uc: unity_check, SFh: SFh}
+  expected: {uc: 0.808224, SFh: 2.0}
+  tolerance: {rel: 1.0e-5}
+  units: {D: mm, t: mm, Fy: MPa, E: MPa, pressure: MPa, unstiffened_length: mm, uc: "-", SFh: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3 (2007), Sec. 3.2.5, Eq. 3.2.5-1; Sec. 3.3.5 (SFh = 2.0)
+    where: tests/structural/jacket_topside/test_hydrostatic_collapse_lrfd_1993.py (report row 0.81)
+  hand_calculation: UC = 60.30 / (149.21608 / 2.0) = 0.808224.
+
+- id: hydro-hoop-buckling-uc-lrfd-1993
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:api_rp_2a_lrfd_1993_hoop_buckling_uc
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:api_rp_2a_lrfd_1993_hoop_buckling_uc
+  kwargs: {outer_diameter_mm: 2000.0, wall_thickness_mm: 25.0, unstiffened_length_mm: 4000.0,
+           yield_strength_mpa: 345.0, elastic_modulus_mpa: 200000.0,
+           hydrostatic_pressure_mpa: 1.5075, pressure_load_factor: 1.3}
+  outputs: {Fhe: Fhe_mpa, fh: fh_mpa, uc: unity_check}
+  expected: {Fhe: 149.07428, fh: 78.39, uc: 0.6573066}
+  tolerance: {rel: 1.0e-6}
+  units: {outer_diameter_mm: mm, wall_thickness_mm: mm, unstiffened_length_mm: mm,
+          yield_strength_mpa: MPa, elastic_modulus_mpa: MPa, hydrostatic_pressure_mpa: MPa,
+          pressure_load_factor: "-", Fhe: MPa, fh: MPa, uc: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-LRFD 1st ed. (1993), D.2.5.1 and D.2.5.2 (Eq. D.2.5-1 to D.2.5-5)
+    where: tests/structural/jacket_topside/test_hydrostatic_collapse_lrfd_1993.py
+  hand_calculation: >-
+    Ch = 0.737/(25.2982 - 0.579) = 0.0298149; Fhe = 2 Ch E t/D = 149.07428 MPa;
+    fh = 1.3 x 1.5075 x 2000/50 = 78.39 MPa; UC = 78.39/(0.80 x 149.07428) = 0.6573066.
+
+- id: hydro-tension-pressure-eq-3-3-3-1
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:tension_pressure_uc
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:tension_pressure_uc
+  kwargs: {fa: 20.0, fb: 5.0, fh: 8.0, Fy: 50.0, Fhc: 30.0}
+  outputs: {A: A, B: B, uc: unity_check}
+  expected: {A: 0.7014, B: 0.5333333, uc: 1.0008544}
+  tolerance: {rel: 1.0e-6}
+  units: {fa: ksi, fb: ksi, fh: ksi, Fy: ksi, Fhc: ksi, A: "-", B: "-", uc: "-"}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 3.3.3, Eq. 3.3.3-1; Sec. 3.3.5 (SFx = 1.67, SFh = 2.0)
+  hand_calculation: >-
+    A = (20 + 5 - 0.5 x 8)/50 x 1.67 = 0.7014; B = 8/30 x 2.0 = 0.533333;
+    A^2 + B^2 + 2 x 0.3 x A x B = 0.491962 + 0.284444 + 0.224448 = 1.0008544.
+
+- id: hydro-compression-pressure-eq-3-3-4
+  function: digitalmodel.structural.jacket_topside.hydrostatic_checks:compression_pressure_uc
+  call: digitalmodel.structural.jacket_topside.hydrostatic_checks:compression_pressure_uc
+  kwargs: {fa: 10.0, fb: 4.0, fh: 6.0, Fy: 50.0, Fb: 37.5, Fxe: 200.0, Fxc: 48.0, Fhe: 40.0,
+           Fhc: 29.7, sf_axial_compression: 1.67}
+  outputs: {eq1: uc_eq_3_3_4_1, eq2: uc_eq_3_3_4_2, eq3: uc_eq_3_3_4_3, uc: unity_check}
+  expected: {eq1: 0.5589583, eq2: 0.4040404, eq3: 0.1537752, uc: 0.5589583}
+  tolerance: {rel: 1.0e-6}
+  units: {fa: ksi, fb: ksi, fh: ksi, Fy: ksi, Fb: ksi, Fxe: ksi, Fxc: ksi, Fhe: ksi, Fhc: ksi,
+          sf_axial_compression: "-", eq1: "-", eq2: "-", eq3: "-", uc: "-"}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 3.3.4, Eq. 3.3.4-1 to 3.3.4-3
+  hand_calculation: >-
+    SFb = Fy/Fb = 1.3333. Eq. -1: (10 + 3)/48 x 1.67 + 4/50 x 1.3333 = 0.452292 +
+    0.106667 = 0.558958. Eq. -2: 6/29.7 x 2.0 = 0.404040. Eq. -3: Faa = 200/1.67 =
+    119.760, Fha = 20, fx = 17 > 10: (17 - 10)/(119.760 - 10) + (6/20)^2 = 0.063775
+    + 0.09 = 0.153775.
+
+# ===========================================================================
+# Damaged and dented tubular members
+# ===========================================================================
+- id: dented-cho-1987-hand
+  function: digitalmodel.structural.jacket_topside.dented_axial_screen:screen_dented_axial
+  call: digitalmodel.structural.jacket_topside.dented_axial_screen:screen_dented_axial
+  args:
+    - new: digitalmodel.structural.jacket_topside.dented_axial_screen:DentedAxialInput
+      kwargs: {midwall_diameter_to_thickness: 40.0, reduced_slenderness: 1.0, dent_depth_ratio: 0.1,
+               neutral_axis_bow_ratio: 0.005, elastic_to_yield_ratio: 600.0, axial_demand_ratio: 0.2,
+               simply_supported: true, sharp_midspan_dent: true, bow_at_plastic_neutral_axis: true,
+               has_applied_bending: false, has_hydrostatic_pressure: false}
+  outputs: {capacity_ratio: capacity_ratio, utilization: utilization}
+  expected: {capacity_ratio: 0.4081429636, utilization: 0.4900243734}
+  tolerance: {abs: 1.0e-10}
+  units: {capacity_ratio: "-", utilization: "-"}
+  source:
+    type: textbook
+    ref: Cho, S.-R. (1987), PhD thesis, Vol. I, Eq. 6.13 to 6.17, Sec. 6.3.1 (synthetic study-grid inputs)
+    where: tests/structural/jacket_topside/test_dented_axial_screen.py
+  hand_calculation: >-
+    Bow term 22.2 (0.005 x 1)^0.7 = 0.5440414; dent factor 1 + 1.26 x 0.1^1.3 x
+    40^0.6 = 1.5775725; product 0.8582648; A = [1 + 1.8582648]/2 = 1.4291324;
+    capacity = A - sqrt(A^2 - 1) = 0.4081430; demand/capacity = 0.2/0.4081430 = 0.4900244.
+
+- id: damaged-member-uniform-corrosion
+  function: digitalmodel.structural.jacket_topside.damaged_member_screen:screen_member
+  call: digitalmodel.structural.jacket_topside.damaged_member_screen:screen_member
+  args:
+    - id: member-1
+      flooded: false
+      severed: false
+      uniform_corrosion: true
+      section: {outer_diameter: 10.0, wall_thickness: 1.0, yield_strength: 50.0,
+                elastic_modulus: 30000.0, effective_length: 100.0}
+      remaining_thickness: 0.5
+      actions: {axial_force: 30.0, bending_moment: 20.0, Cm: 1.0, is_tension: false}
+  outputs: {area: corrosion.area_in2, S: corrosion.section_modulus_in3,
+            fa: corrosion.axial_stress_ksi, fb: corrosion.bending_stress_ksi,
+            kl_r: corrosion.slenderness_ratio, verdict: decision.verdict}
+  expected: {area: 14.9225651, S: 33.7623035, fa: 2.0103782, fb: 0.5923766, kl_r: 29.7317658,
+             verdict: ESCALATE}
+  tolerance: {rel: 1.0e-7}
+  units: {area: in2, S: in3, fa: ksi, fb: ksi, kl_r: "-", verdict: "-"}
+  source:
+    type: hand_calculation
+    ref: Annulus section properties (A = pi(D^2 - d^2)/4, I = pi(D^4 - d^4)/64) and P/A, M/S
+    where: tests/structural/jacket_topside/test_damaged_member_screen.py
+  hand_calculation: >-
+    OD 10 in, remaining t 0.5 in, ID 9 in. A = 19 pi/4 = 14.9225651 in2;
+    S = 3439 pi/320 = 33.7623035 in3; fa = 30/A = 2.0103782 ksi; fb = 20/S =
+    0.5923766 ksi; KL/r = 100 / sqrt(181/16) = 29.7317658. Unqualified -> ESCALATE.
+
+# ===========================================================================
+# Tubular joints: API RP 2A-WSD 21st ed. Supplement 3 (2007) Sec. 4.3
+# ===========================================================================
+- id: joint-ty-24-12
+  function: digitalmodel.structural.jacket_topside.joint_checks:joint_strength_uc
+  adapter: api2a_joint
+  inputs: {kind: T/Y, D: 24.0, T: 1.0, d: 12.0, t: 0.5, Fy: 50.0, classification: T/Y}
+  expected: {Pa: 392.64}
+  tolerance: {rel: 1.0e-4}
+  units: {kind: "-", D: in, T: in, d: in, t: in, Fy: ksi, classification: "-", Pa: kips}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 4.3.1, Eq. 4.3-1a, Table 4.3-1
+    where: tests/structural/jacket_topside/test_joint_strength.py (issue 5140)
+  hand_calculation: >-
+    beta 0.5, gamma 12; Qu = 2.8 + min(20 + 0.8 x 12, 36) x 0.5^1.6 = 2.8 + 29.6 x
+    0.329877 = 12.5644; Pa = Qu Fy T^2 / (FS sin theta) = 12.5644 x 50 / 1.6 = 392.64 kips.
+
+- id: joint-ty-40-20
+  function: digitalmodel.structural.jacket_topside.joint_checks:joint_strength_uc
+  adapter: api2a_joint
+  inputs: {kind: T/Y, D: 40.0, T: 1.0, d: 20.0, t: 0.75, Fy: 50.0, classification: T/Y}
+  expected: {Pa: 458.61}
+  tolerance: {rel: 1.0e-4}
+  units: {kind: "-", D: in, T: in, d: in, t: in, Fy: ksi, classification: "-", Pa: kips}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 4.3.1, Eq. 4.3-1a, Table 4.3-1
+    where: tests/structural/jacket_topside/test_joint_strength.py (issue 5140)
+  hand_calculation: gamma 20; Qu = 2.8 + 36 x 0.329877 = 14.6756; Pa = 14.6756 x 31.25 = 458.61 kips.
+
+- id: joint-x-40-20
+  function: digitalmodel.structural.jacket_topside.joint_checks:joint_strength_uc
+  adapter: api2a_joint
+  inputs: {kind: X, D: 40.0, T: 1.0, d: 20.0, t: 0.75, Fy: 50.0, classification: X}
+  expected: {Pa: 306.25}
+  tolerance: {rel: 1.0e-4}
+  units: {kind: "-", D: in, T: in, d: in, t: in, Fy: ksi, classification: "-", Pa: kips}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 4.3.1, Table 4.3-1 (X, compression)
+    where: tests/structural/jacket_topside/test_joint_strength.py (issue 5140)
+  hand_calculation: Qu = 2.8 + (12 + 0.1 x 20) x 0.5 = 9.8; Pa = 9.8 x 31.25 = 306.25 kips.
+
+- id: joint-k-gap-4
+  function: digitalmodel.structural.jacket_topside.joint_checks:joint_strength_uc
+  adapter: api2a_joint
+  inputs: {kind: K, D: 40.0, T: 1.0, d: 20.0, t: 0.75, gap: 4.0, Fy: 50.0, classification: K}
+  expected: {Pa: 584.71}
+  tolerance: {rel: 1.0e-4}
+  units: {kind: "-", D: in, T: in, d: in, t: in, gap: in, Fy: ksi, classification: "-", Pa: kips}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 4.3.1, Table 4.3-1 (K) and Qg
+    where: tests/structural/jacket_topside/test_joint_strength.py (issue 5140)
+  hand_calculation: >-
+    Qg = 1 + 0.2 (1 - 2.8 x 4/40)^3 = 1.0746496; Qu = 40 x 0.5^1.2 x Qg = 18.7107;
+    Pa = 18.7107 x 31.25 = 584.71 kips.
+
+- id: joint-ty-moment-interaction
+  function: digitalmodel.structural.jacket_topside.joint_checks:joint_strength_uc
+  adapter: api2a_joint
+  inputs: {kind: T/Y, D: 40.0, T: 1.0, d: 20.0, t: 0.75, Fy: 50.0, P: 100.0, M_ipb: 1000.0, M_opb: 500.0}
+  expected: {Ma_ipb: 5168.9, Ma_opb: 2438.7, uc: 0.46051}
+  tolerance: {rel: 1.0e-4}
+  units: {kind: "-", D: in, T: in, d: in, t: in, Fy: ksi, P: kips, M_ipb: kip in, M_opb: kip in,
+          Ma_ipb: kip in, Ma_opb: kip in, uc: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 4.3.1, Eq. 4.3-1b and 4.3-5, Table 4.3-1
+    where: tests/structural/jacket_topside/test_joint_strength.py
+  hand_calculation: >-
+    Ma = Qu x 31.25 x 20 = 625 Qu kip-in; in-plane Qu = 19 x 0.435275 = 8.27023
+    -> 5168.9; out-of-plane Qu = 2.5 + 8.5 x 0.164938 = 3.90198 -> 2438.7.
+    IR = 100/458.61 + (1000/5168.9)^2 + 500/2438.7 = 0.46051.
+
+- id: joint-two-brace-si-lowest-type
+  function: digitalmodel.structural.jacket_topside.joint_checks:joint_strength_uc
+  adapter: api2a_joint
+  inputs: {kind: K, D_mm: 1200.0, T_mm: 40.0, d_mm: 600.0, t_mm: 20.0, theta: 45.0, gap_mm: 100.0,
+           Fy_mpa: 345.0}
+  expected: {Pa_MN: 4.659, joint_type: X}
+  tolerance: {rel: 2.0e-4}
+  units: {kind: "-", D_mm: mm, T_mm: mm, d_mm: mm, t_mm: mm, theta: deg, gap_mm: mm, Fy_mpa: MPa,
+          Pa_MN: MN, joint_type: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 4.3.1 and 4.3.2, Table 4.3-1
+    where: tests/structural/jacket_topside/test_joint_strength.py (issue 5202)
+  hand_calculation: >-
+    No load path given, so the lowest of K, T/Y, X governs. Fyc T^2/(1.6 sin 45) =
+    487,904 N. X: Qu = 2.8 + (12 + 0.1 x 15) x 0.5 = 9.55 -> 4.659 MN (K 7.871,
+    T/Y 6.517 MN).
+
+- id: joint-classify-two-brace-opposite
+  function: digitalmodel.structural.jacket_topside.joint_checks:classify_joint
+  call: digitalmodel.structural.jacket_topside.joint_checks:classify_joint
+  args:
+    - new: digitalmodel.structural.jacket_topside.joint_checks:JointGeometry
+      args: [40.0, 1.0, [90.0, 90.0], [20.0, 20.0], [0.75, 0.75]]
+      kwargs: {braces_on_same_side: false}
+  outputs: {joint_type: ""}
+  expected: {joint_type: X}
+  units: {joint_type: "-"}
+  source:
+    type: hand_calculation
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 4.2.4 (geometric label only)
+  hand_calculation: Two braces on opposite chord faces are labelled X.
+
+- id: joint-scf-efthymiou-saddle
+  function: digitalmodel.structural.structural_analysis.connection_scf:efthymiou_chord_saddle_axial_scf
+  call: digitalmodel.structural.structural_analysis.connection_scf:efthymiou_chord_saddle_axial_scf
+  kwargs: {beta: 0.5, gamma: 12.0, tau: 0.5, theta_deg: 90.0, alpha: 5.0}
+  expected: {scf: 4.7545965}
+  tolerance: {rel: 1.0e-7}
+  units: {beta: "-", gamma: "-", tau: "-", theta_deg: deg, alpha: "-", scf: "-"}
+  source:
+    type: textbook
+    ref: >-
+      Efthymiou, M. (1988), Development of SCF formulae and generalised influence
+      functions for use in fatigue analysis, OTJ 88; tabulated in DNV-RP-C203 App. B
+      (T/Y joint, chord saddle, axial load, short-chord factor F1)
+    where: tests/structural/structural_analysis/test_connection_scf.py
+  hand_calculation: >-
+    gamma tau^1.1 (1.11 - 3(beta - 0.52)^2) sin^1.6 theta = 12 x 0.466516 x 1.1088
+    = 6.20727; F1 = 1 - (0.83 x 0.5 - 0.56 x 0.25 - 0.02) 12^0.23
+    exp(-0.21 x 12^-1.16 x 5^2.5) = 0.765971; SCF = 4.7545965.
+
+- id: joint-scf-misalignment-pinned
+  function: digitalmodel.structural.structural_analysis.connection_scf:misalignment_scf
+  call: digitalmodel.structural.structural_analysis.connection_scf:misalignment_scf
+  kwargs: {thickness_mm: 20.0, eccentricity_mm: 3.0, restrained: false}
+  expected: {scf: 1.45}
+  tolerance: {rel: 1.0e-9}
+  units: {thickness_mm: mm, eccentricity_mm: mm, restrained: "-", scf: "-"}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C203, App. D, axial misalignment of butt welds (SCF = 1 + 3 e/t)
+    where: tests/structural/structural_analysis/test_connection_scf.py
+  hand_calculation: SCF = 1 + 3 x 3/20 = 1.45.
+
+- id: joint-scf-hotspot-extrapolation
+  function: digitalmodel.structural.structural_analysis.connection_scf:junction_hotspot_stress
+  call: digitalmodel.structural.structural_analysis.connection_scf:junction_hotspot_stress
+  kwargs: {plate_thickness_mm: 20.0, stress_at_04t_mpa: 200.0, stress_at_10t_mpa: 150.0}
+  expected: {sigma_hs: 233.5}
+  tolerance: {rel: 1.0e-9}
+  units: {plate_thickness_mm: mm, stress_at_04t_mpa: MPa, stress_at_10t_mpa: MPa, sigma_hs: MPa}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C203, Sec. 4, linear hot-spot extrapolation from 0.4t and 1.0t
+    where: tests/structural/structural_analysis/test_connection_scf.py
+  hand_calculation: sigma_hs = 1.67 x 200 - 0.67 x 150 = 233.5 MPa.
+
+- id: joint-scf-hot-spot-stress
+  function: digitalmodel.structural.structural_analysis.connection_scf:hot_spot_stress
+  call: digitalmodel.structural.structural_analysis.connection_scf:hot_spot_stress
+  kwargs: {scf: 1.45, nominal_stress_mpa: 100.0}
+  expected: {sigma_hs: 145.0}
+  tolerance: {rel: 1.0e-12}
+  units: {scf: "-", nominal_stress_mpa: MPa, sigma_hs: MPa}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C203, Sec. 2.3 (hot-spot stress = SCF x nominal stress)
+  hand_calculation: 1.45 x 100 = 145.0 MPa.
+
+- id: joint-scf-bracket-toe-hard
+  function: digitalmodel.structural.structural_analysis.connection_scf:bracket_toe_scf
+  call: digitalmodel.structural.structural_analysis.connection_scf:bracket_toe_scf
+  kwargs: {thickness_mm: 20.0, soft_toe: false}
+  expected: {scf: 1.5222}
+  tolerance: {abs: 5.0e-5}
+  units: {thickness_mm: mm, soft_toe: "-", scf: "-"}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C203 App. C fillet weld toe SCF (toe angle 45 deg, toe radius 1 mm)
+    where: tests/structural/structural_analysis/test_connection_scf.py
+  hand_calculation: 1 + 0.27 (pi/4)^0.37 (20/1)^0.25 = 1 + 0.27 x 0.914499 x 2.114743 = 1.5221611; the module reports four decimals (1.5222), so the tolerance is half a unit in the fourth decimal.
+
+- id: joint-scf-assess-connection
+  function: digitalmodel.structural.structural_analysis.connection_scf:assess_connection
+  call: digitalmodel.structural.structural_analysis.connection_scf:assess_connection
+  kwargs: {detail: transverse_attachment, nominal_stress_mpa: 120.0, scf: 1.45}
+  outputs: {sigma_hs: hot_spot_stress_mpa, sn_class: sn_class}
+  expected: {sigma_hs: 174.0, sn_class: F1}
+  tolerance: {rel: 1.0e-12}
+  units: {detail: "-", nominal_stress_mpa: MPa, scf: "-", sigma_hs: MPa, sn_class: "-"}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C203 Sec. 2.3; Table 2-5 (load-carrying transverse attachment, class F1)
+    where: tests/structural/structural_analysis/test_connection_scf.py
+  hand_calculation: 1.45 x 120 = 174.0 MPa; load-carrying transverse attachment -> class F1.
+
+# ===========================================================================
+# Columns and members (buckling.py, capacity.py, stress_calculator.py,
+# beam_cases.py, beam_sections.py)
+# ===========================================================================
+- id: column-euler-pinned
+  function: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load
+  call: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer
+    args: [{new: digitalmodel.structural.structural_analysis.models:MaterialProperties,
+            kwargs: {yield_strength: 355.0, ultimate_strength: 510.0, youngs_modulus: 210000.0,
+                     poissons_ratio: 0.3, density: 7850.0}}]
+  kwargs: {I: 10000000.0, L_eff: 5000.0}
+  expected: {P_cr: 829046.769691506}
+  tolerance: {rel: 1.0e-9}
+  units: {I: mm4, L_eff: mm, P_cr: N}
+  source:
+    type: textbook
+    ref: Timoshenko and Gere (1961), Theory of Elastic Stability, 2nd ed., Ch. 2 (Euler load, K = 1)
+    where: tests/fixtures/test_vectors/structural/closed_form_textbook.yaml (tg1961_euler_1)
+  hand_calculation: P_cr = pi^2 x 210000 x 1e7 / 5000^2 = 829046.77 N.
+
+- id: column-euler-fixed-free
+  function: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load
+  call: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.euler_buckling_load
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_S355}]
+  kwargs: {I: 2000000.0, L_eff: 6000.0}
+  expected: {P_cr: 115145.38467937584}
+  tolerance: {rel: 1.0e-9}
+  units: {I: mm4, L_eff: mm, P_cr: N}
+  source:
+    type: textbook
+    ref: Timoshenko and Gere (1961), Ch. 2 (Euler load, K = 2, L = 3000 mm)
+    where: tests/fixtures/test_vectors/structural/closed_form_textbook.yaml (tg1961_euler_2)
+  hand_calculation: P_cr = pi^2 x 210000 x 2e6 / (2 x 3000)^2 = 115145.38 N.
+
+- id: column-slenderness-ratio
+  function: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.slenderness_ratio
+  call: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.slenderness_ratio
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_S355}]
+  kwargs: {L_eff: 15000.0, r: 175.17255}
+  expected: {kl_r: 85.629903}
+  tolerance: {rel: 1.0e-6}
+  units: {L_eff: mm, r: mm, kl_r: "-"}
+  source:
+    type: hand_calculation
+    ref: Definition KL/r
+  hand_calculation: 15000 / 175.17255 = 85.629903.
+
+- id: column-ec3-reduction-curve-a
+  function: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor
+  call: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.reduction_factor
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_S355}]
+  kwargs: {lambda_bar: 1.1047785, buckling_curve: a}
+  expected: {chi: 0.5927409}
+  tolerance: {rel: 1.0e-6}
+  units: {lambda_bar: "-", buckling_curve: "-", chi: "-"}
+  source:
+    type: standard_worked_example
+    ref: EN 1993-1-1 (2005), 6.3.1.2, Eq. 6.49, Table 6.1 (curve a, alpha = 0.21)
+    where: tests/code_sensitivity/test_tubular_column_codes.py (module docstring)
+  hand_calculation: phi = 0.5 (1 + 0.21 (1.10478 - 0.2) + 1.10478^2) = 1.205216; chi = 1/(phi + sqrt(phi^2 - lambda^2)) = 0.5927409.
+
+- id: column-ec3-tube-508x12.7
+  function: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.check_column_buckling
+  call: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer.check_column_buckling
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:ColumnBucklingAnalyzer
+    args: [{new: digitalmodel.structural.structural_analysis.models:MaterialProperties,
+            kwargs: {yield_strength: 345.0, ultimate_strength: 345.0, youngs_modulus: 210000.0,
+                     poissons_ratio: 0.3, density: 7850.0}}]
+  kwargs: {axial_force: 3375000.0, area: 19761.5917, I_min: 606392790.0, L_eff: 15000.0,
+           buckling_curve: a, gamma_m: 1.0}
+  outputs: {utilization: utilization, critical_stress: critical_stress}
+  expected: {utilization: 0.83516, critical_stress: 204.4956}
+  tolerance: {rel: 2.0e-5}
+  units: {axial_force: N, area: mm2, I_min: mm4, L_eff: mm, buckling_curve: "-", gamma_m: "-",
+          utilization: "-", critical_stress: MPa}
+  source:
+    type: standard_worked_example
+    ref: EN 1993-1-1 (2005), 6.3.1.1 and 6.3.1.2, Eq. 6.46 to 6.50 (tube 508 x 12.7 mm, KL 15 m, S345)
+    where: tests/code_sensitivity/test_tubular_column_codes.py (module docstring)
+  hand_calculation: >-
+    A = 19761.6 mm2, r = 175.17 mm, KL/r = 85.630, lambda_1 = pi sqrt(E/fy) = 77.511,
+    lambda_bar = 1.10478, chi = 0.59274; N_Ed = 1.35 x 2500 kN = 3375 kN;
+    UC = 3375000/(0.59274 x 19761.6 x 345) = 0.83516; chi fy = 204.4956 MPa.
+
+- id: member-ec3-tension-net-section
+  function: digitalmodel.structural.structural_analysis.capacity:MemberCapacityChecker.check_tension_member
+  call: digitalmodel.structural.structural_analysis.capacity:MemberCapacityChecker.check_tension_member
+  instance:
+    new: digitalmodel.structural.structural_analysis.capacity:MemberCapacityChecker
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_S355}]
+  kwargs: {axial_force: 1200000.0, area_gross: 5000.0, area_net: 4200.0}
+  outputs: {N_Rd: capacity, utilization: utilization, governing: governing_mode}
+  expected: {N_Rd: 1542240.0, utilization: 0.7780890, governing: net_section}
+  tolerance: {rel: 1.0e-7}
+  units: {axial_force: N, area_gross: mm2, area_net: mm2, N_Rd: N, utilization: "-", governing: "-"}
+  source:
+    type: hand_calculation
+    ref: EN 1993-1-1 (2005), 6.2.3, Eq. 6.6 and 6.7 (gamma_M0 = 1.0, gamma_M2 = 1.25)
+  hand_calculation: >-
+    N_pl = 5000 x 355 / 1.0 = 1,775,000 N; N_u = 0.9 x 4200 x 510 / 1.25 =
+    1,542,240 N governs; UC = 1.2e6 / 1,542,240 = 0.7780890.
+
+- id: member-ec3-combined-stocky-linear
+  function: digitalmodel.structural.structural_analysis.capacity:MemberCapacityChecker.check_combined_loading
+  call: digitalmodel.structural.structural_analysis.capacity:MemberCapacityChecker.check_combined_loading
+  instance:
+    new: digitalmodel.structural.structural_analysis.capacity:MemberCapacityChecker
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_S355}]
+  kwargs: {N: 1000000.0, M_y: 50000000.0, M_z: 10000000.0, area: 10000.0, W_pl_y: 400000.0,
+           W_pl_z: 200000.0, N_cr_y: 1.0e+8, N_cr_z: 1.0e+8}
+  outputs: {utilization: utilization}
+  expected: {utilization: 0.7746479}
+  tolerance: {rel: 1.0e-7}
+  units: {N: N, M_y: N mm, M_z: N mm, area: mm2, W_pl_y: mm3, W_pl_z: mm3, N_cr_y: N, N_cr_z: N,
+          utilization: "-"}
+  source:
+    type: hand_calculation
+    ref: EN 1993-1-1 (2005), 6.2.1(7), Eq. 6.2 (linear summation; stocky member, no buckling reduction)
+  hand_calculation: >-
+    N_cr >> A fy so no reduction. 1e6/(10000 x 355) + 5e7/(400000 x 355) +
+    1e7/(200000 x 355) = 0.281690 + 0.352113 + 0.140845 = 0.7746479.
+
+- id: member-thin-cylinder-membrane
+  function: digitalmodel.structural.structural_analysis.stress_calculator:StressCalculator.hoop_stress
+  call: digitalmodel.structural.structural_analysis.stress_calculator:StressCalculator.hoop_stress
+  instance:
+    new: digitalmodel.structural.structural_analysis.stress_calculator:StressCalculator
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_S355}]
+  kwargs: {pressure: 10.0, radius: 0.5, thickness: 0.02}
+  expected: {sigma_hoop: 250.0}
+  tolerance: {rel: 1.0e-9}
+  units: {pressure: MPa, radius: m, thickness: m, sigma_hoop: MPa}
+  source:
+    type: textbook
+    ref: Roark's Formulas for Stress and Strain, 7th ed., Table 13.1 (thin cylinder, internal pressure)
+    where: tests/fixtures/test_vectors/structural/closed_form_textbook.yaml (roark7_cylinder_membrane_1)
+  hand_calculation: sigma_hoop = qR/t = 10 x 0.5/0.02 = 250 MPa.
+
+- id: member-thin-cylinder-longitudinal
+  function: digitalmodel.structural.structural_analysis.stress_calculator:StressCalculator.longitudinal_stress
+  call: digitalmodel.structural.structural_analysis.stress_calculator:StressCalculator.longitudinal_stress
+  instance:
+    new: digitalmodel.structural.structural_analysis.stress_calculator:StressCalculator
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_S355}]
+  kwargs: {pressure: 2.5, radius: 0.3, thickness: 0.012}
+  expected: {sigma_long: 31.25}
+  tolerance: {rel: 1.0e-9}
+  units: {pressure: MPa, radius: m, thickness: m, sigma_long: MPa}
+  source:
+    type: textbook
+    ref: Roark's Formulas for Stress and Strain, 7th ed., Table 13.1 (closed thin cylinder)
+    where: tests/fixtures/test_vectors/structural/closed_form_textbook.yaml (roark7_cylinder_membrane_2)
+  hand_calculation: sigma_long = qR/2t = 2.5 x 0.3/0.024 = 31.25 MPa.
+
+- id: member-beam-simple-center-load
+  function: digitalmodel.structural.structural_analysis.beam_cases:beam_case
+  call: digitalmodel.structural.structural_analysis.beam_cases:beam_case
+  kwargs: {name: simple.center, length: 12.0, ei: 36000.0, magnitude: 24.0}
+  outputs: {R_left: reactions.0, M_mid: end_moments.0}
+  expected: {R_left: 12.0, M_mid: 0.0}
+  tolerance: {abs: 1.0e-9}
+  units: {name: "-", length: m, ei: kN m2, magnitude: kN, R_left: kN, M_mid: kN m}
+  source:
+    type: textbook
+    ref: Griffel (1970), Beam Formulas, simple beam with central point load; AISC Beam Diagrams case 7
+    where: tests/structural/structural_analysis/test_beam_cases.py
+  hand_calculation: R = P/2 = 12 kN; simple supports carry no end moment.
+
+- id: member-beam-simple-center-station
+  function: digitalmodel.structural.structural_analysis.beam_cases:Beam.at
+  call: digitalmodel.structural.structural_analysis.beam_cases:Beam.at
+  instance:
+    new: digitalmodel.structural.structural_analysis.beam_cases:solve_beam
+    args:
+      - new: digitalmodel.structural.structural_analysis.beam_cases:Span
+        args: [12.0, 36000.0, [{new: digitalmodel.structural.structural_analysis.beam_cases:PointLoad, args: [6.0, 24.0]}]]
+      - simple
+  kwargs: {x: 6.0}
+  outputs: {M: moment, deflection: deflection}
+  expected: {M: 72.0, deflection: 0.024}
+  tolerance: {rel: 1.0e-9}
+  units: {x: m, M: kN m, deflection: m}
+  source:
+    type: textbook
+    ref: Griffel (1970), Beam Formulas; AISC Beam Diagrams case 7 (M = PL/4, y = PL^3/48EI)
+    where: tests/structural/structural_analysis/test_beam_cases.py
+  hand_calculation: M = 24 x 12/4 = 72 kN m; y = 24 x 1728/(48 x 36000) = 0.024 m (downward positive).
+
+- id: member-beam-cantilever-tip
+  function: digitalmodel.structural.structural_analysis.beam_cases:solve_beam
+  call: digitalmodel.structural.structural_analysis.beam_cases:Beam.at
+  instance:
+    new: digitalmodel.structural.structural_analysis.beam_cases:beam_case
+    args: [cantilever.tip, 12.0, 36000.0, 24.0]
+  kwargs: {x: 12.0}
+  outputs: {deflection: deflection}
+  expected: {deflection: 0.384}
+  tolerance: {rel: 1.0e-9}
+  units: {x: m, deflection: m}
+  source:
+    type: textbook
+    ref: Griffel (1970), Beam Formulas; AISC Beam Diagrams case 22 (cantilever, tip load, y = PL^3/3EI)
+  hand_calculation: y = 24 x 1728 / (3 x 36000) = 0.384 m at the free end.
+
+- id: member-beam-continuous-two-equal-spans
+  function: digitalmodel.structural.structural_analysis.beam_cases:continuous_beam
+  call: digitalmodel.structural.structural_analysis.beam_cases:continuous_beam
+  args:
+    - - new: digitalmodel.structural.structural_analysis.beam_cases:Span
+        args: [6.0, 36000.0, [{new: digitalmodel.structural.structural_analysis.beam_cases:LineLoad, args: [0.0, 6.0, 10.0, 10.0]}]]
+      - new: digitalmodel.structural.structural_analysis.beam_cases:Span
+        args: [6.0, 36000.0, [{new: digitalmodel.structural.structural_analysis.beam_cases:LineLoad, args: [0.0, 6.0, 10.0, 10.0]}]]
+  outputs: {M_support: spans.0.end_moments.1, R_mid: reactions.1}
+  expected: {M_support: -45.0, R_mid: 75.0}
+  tolerance: {rel: 1.0e-9}
+  units: {M_support: kN m, R_mid: kN}
+  source:
+    type: textbook
+    ref: AISC Beam Diagrams case 29 (two equal spans, uniform load, M_B = -wL^2/8); three-moment equation
+  hand_calculation: Three-moment equation, M_B = -w L^2 / 8 = -10 x 36 / 8 = -45 kN m (hogging); R_B = 1.25 w L = 75 kN.
+
+- id: member-section-tube-10x1
+  function: digitalmodel.structural.structural_analysis.beam_sections:tube
+  call: digitalmodel.structural.structural_analysis.beam_sections:tube
+  kwargs: {diameter: 10.0, wall: 1.0}
+  outputs: {area: area, ix: ix}
+  expected: {area: 28.2743339, ix: 289.8119223}
+  tolerance: {rel: 1.0e-8}
+  units: {diameter: in, wall: in, area: in2, ix: in4}
+  source:
+    type: hand_calculation
+    ref: Annulus, A = pi(D^2 - d^2)/4, I = pi(D^4 - d^4)/64
+    where: tests/structural/structural_analysis/test_beam_sections.py
+  hand_calculation: A = pi (100 - 64)/4 = 28.2743339; I = pi (10000 - 4096)/64 = 289.8119223.
+
+- id: member-section-tee
+  function: digitalmodel.structural.structural_analysis.beam_sections:tee
+  call: digitalmodel.structural.structural_analysis.beam_sections:tee
+  kwargs: {width: 8.0, depth: 10.0, web: 2.0, flange: 2.0}
+  outputs: {area: area, y: y, ix: ix}
+  expected: {area: 32.0, y: 3.5, ix: 290.666667}
+  tolerance: {rel: 1.0e-6}
+  units: {width: in, depth: in, web: in, flange: in, area: in2, y: in, ix: in4}
+  source:
+    type: hand_calculation
+    ref: Parallel-axis theorem
+    where: tests/structural/structural_analysis/test_beam_sections.py
+  hand_calculation: >-
+    Flange 8 x 2 = 16 in2 with its centroid 1 in from the flange face, stem
+    2 x 8 = 16 in2 with its centroid 6 in from it; A = 32 in2, y = (16 x 1 +
+    16 x 6)/32 = 3.5 in. Ix = 8 x 2^3/12 + 16 x 2.5^2 + 2 x 8^3/12 + 16 x 2.5^2
+    = 5.333 + 100 + 85.333 + 100 = 290.667 in4.
+
+# ===========================================================================
+# Unstiffened plates (buckling.py, plate_metal_loss_ffs.py, abs_panel_buckling.py)
+# ===========================================================================
+- id: plate-elastic-ab-0.5
+  function: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.elastic_buckling_stress
+  call: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.elastic_buckling_stress
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer
+    args: [{new: digitalmodel.structural.structural_analysis.models:MaterialProperties,
+            kwargs: {yield_strength: 355.0, ultimate_strength: 510.0, youngs_modulus: 210000.0,
+                     poissons_ratio: 0.3, density: 7850.0}}]
+  args: [{new: digitalmodel.structural.structural_analysis.models:PlateGeometry,
+          kwargs: {length: 400.0, width: 800.0, thickness: 12.0}}]
+  expected: {sigma_cr: 266.9063690198444}
+  tolerance: {rel: 1.0e-9}
+  units: {sigma_cr: MPa}
+  source:
+    type: textbook
+    ref: Timoshenko and Gere (1961), Ch. 9, simply supported plate in uniaxial compression (k = 6.25 at a/b = 0.5)
+    where: tests/fixtures/test_vectors/structural/closed_form_textbook.yaml (tg1961_plate_1)
+  hand_calculation: k = (0.5 + 2)^2 = 6.25; sigma = 6.25 pi^2 x 210000/(12 x 0.91) x (12/800)^2 = 266.906 MPa.
+
+- id: plate-elastic-ab-0.8
+  function: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.elastic_buckling_stress
+  call: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.elastic_buckling_stress
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer
+    args: [{new: digitalmodel.structural.structural_analysis.models:MaterialProperties,
+            kwargs: {yield_strength: 355.0, ultimate_strength: 510.0, youngs_modulus: 210000.0,
+                     poissons_ratio: 0.3, density: 7850.0}}]
+  args: [{new: digitalmodel.structural.structural_analysis.models:PlateGeometry,
+          kwargs: {length: 640.0, width: 800.0, thickness: 12.0}}]
+  expected: {sigma_cr: 179.46784252894338}
+  tolerance: {rel: 1.0e-9}
+  units: {sigma_cr: MPa}
+  source:
+    type: textbook
+    ref: Timoshenko and Gere (1961), Ch. 9 (k = 4.2025 at a/b = 0.8)
+    where: tests/fixtures/test_vectors/structural/closed_form_textbook.yaml (tg1961_plate_2)
+  hand_calculation: k = (0.8 + 1.25)^2 = 4.2025; sigma = 179.468 MPa.
+
+- id: plate-elastic-ab-3
+  function: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.elastic_buckling_stress
+  call: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.elastic_buckling_stress
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer
+    args: [{new: digitalmodel.structural.structural_analysis.models:MaterialProperties,
+            kwargs: {yield_strength: 355.0, ultimate_strength: 510.0, youngs_modulus: 210000.0,
+                     poissons_ratio: 0.3, density: 7850.0}}]
+  args: [{new: digitalmodel.structural.structural_analysis.models:PlateGeometry,
+          kwargs: {length: 2700.0, width: 900.0, thickness: 15.0}}]
+  expected: {sigma_cr: 210.88898292925978}
+  tolerance: {rel: 1.0e-9}
+  units: {sigma_cr: MPa}
+  source:
+    type: textbook
+    ref: Timoshenko and Gere (1961), Ch. 9 (k = 4 at integer a/b = 3)
+    where: tests/fixtures/test_vectors/structural/closed_form_textbook.yaml (tg1961_plate_5)
+  hand_calculation: k = 4; sigma = 4 pi^2 x 210000/(10.92) x (15/900)^2 = 210.889 MPa.
+
+- id: plate-reduced-slenderness
+  function: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.reduced_slenderness
+  call: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.reduced_slenderness
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_AH36}]
+  args: [{new: digitalmodel.structural.structural_analysis.models:PlateGeometry,
+          kwargs: {length: 2400.0, width: 800.0, thickness: 12.0}}]
+  expected: {lambda_p: 1.4555300}
+  tolerance: {rel: 1.0e-6}
+  units: {lambda_p: "-"}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C201 (2010) plate slenderness, lambda_p = sqrt(fy / sigma_e)
+  hand_calculation: sigma_e = 4 pi^2 x 206000/(12 x 0.91) x (12/800)^2 = 167.56636 MPa; sqrt(355/167.56636) = sqrt(2.1185672) = 1.4555300.
+
+- id: plate-johnson-ostenfeld-inelastic
+  function: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld
+  call: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.johnson_ostenfeld
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_AH36}]
+  kwargs: {sigma_e: 300.0}
+  expected: {sigma_cr: 249.9791667}
+  tolerance: {rel: 1.0e-9}
+  units: {sigma_e: MPa, sigma_cr: MPa}
+  source:
+    type: textbook
+    ref: Johnson-Ostenfeld inelastic correction (e.g. DNV Classification Notes 30.1 (1995), Sec. 3)
+  hand_calculation: sigma_e = 300 > 0.5 fy = 177.5; sigma_cr = 355 (1 - 355/(4 x 300)) = 249.9791667 MPa.
+
+- id: plate-combined-compression-shear
+  function: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.check_plate_buckling
+  call: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer.check_plate_buckling
+  instance:
+    new: digitalmodel.structural.structural_analysis.buckling:PlateBucklingAnalyzer
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_AH36}]
+  args: [{new: digitalmodel.structural.structural_analysis.models:PlateGeometry,
+          kwargs: {length: 2400.0, width: 800.0, thickness: 12.0}}]
+  kwargs: {sigma_x: 100.0, tau: 30.0, gamma_m: 1.15}
+  outputs: {critical_stress: critical_stress, utilization: utilization}
+  expected: {critical_stress: 167.56636, utilization: 0.7318623}
+  tolerance: {rel: 1.0e-6}
+  units: {sigma_x: MPa, tau: MPa, gamma_m: "-", critical_stress: MPa, utilization: "-"}
+  source:
+    type: hand_calculation
+    ref: >-
+      Elastic plate buckling with k = 4 and k_tau = 5.34 + 4 (b/a)^2 (Timoshenko and
+      Gere 1961, Ch. 9); Johnson-Ostenfeld correction with the shear yield stress
+      tau_y = fy/sqrt(3) (von Mises) for shear, as in DNV Classification Notes 30.1
+      (1995) Sec. 3 and ABS Rules 3-2-A4/5.3 (tau_0 = sigma_0/sqrt(3))
+  hand_calculation: >-
+    AH36, E = 206000, fy = 355. Base pi^2 E/(12(1 - nu^2)) (t/b)^2 = 41.89159 MPa.
+    sigma_e = 4 x 41.89159 = 167.56636 <= 0.5 fy, so sigma_cr = 167.56636.
+    k_tau = 5.34 + 4 (800/2400)^2 = 5.784444; tau_e = 242.31958; tau_y = 355/sqrt(3)
+    = 204.95935; tau_e > 0.5 tau_y so tau_cr = 204.95935 (1 - 204.95935/(4 x
+    242.31958)) = 161.61954. UC = 100/(167.56636/1.15) + (30/(161.61954/1.15))^2
+    = 0.686297 + 0.045566 = 0.7318623.
+
+- id: plate-metal-loss-uniform-2mm
+  function: digitalmodel.structural.structural_analysis.plate_metal_loss_ffs:assess_plate_uniform_loss
+  call: digitalmodel.structural.structural_analysis.plate_metal_loss_ffs:assess_plate_uniform_loss
+  args:
+    - new: digitalmodel.structural.structural_analysis.models:PlateGeometry
+      kwargs: {length: 2400.0, width: 800.0, thickness: 12.0}
+    - const: digitalmodel.structural.structural_analysis.models:STEEL_AH36
+  kwargs: {metal_loss_mm: 2.0, sigma_x: 80.0}
+  outputs: {t_rem: remaining_thickness_mm, utilization: utilization,
+            utilization_original: utilization_original, retained: capacity_retained_frac}
+  expected: {t_rem: 10.0, utilization: 0.7906121, utilization_original: 0.5490362, retained: 0.6944444}
+  tolerance: {rel: 1.0e-6}
+  units: {metal_loss_mm: mm, sigma_x: MPa, t_rem: mm, utilization: "-", utilization_original: "-",
+          retained: "-"}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C201 (2010) plate buckling (k = 4, Johnson-Ostenfeld) at the remaining thickness
+  hand_calculation: >-
+    t_rem = 12 - 2 = 10 mm. sigma_e(12) = 167.56636, sigma_e(10) = 116.36553 MPa, both
+    <= 0.5 fy (elastic). UC = 80 x 1.15 / sigma_cr: 0.5490362 nominal, 0.7906121
+    corroded; retained = (10/12)^2 = 0.6944444.
+
+- id: plate-metal-loss-max-acceptable
+  function: digitalmodel.structural.structural_analysis.plate_metal_loss_ffs:max_acceptable_loss
+  call: digitalmodel.structural.structural_analysis.plate_metal_loss_ffs:max_acceptable_loss
+  args:
+    - new: digitalmodel.structural.structural_analysis.models:PlateGeometry
+      kwargs: {length: 2400.0, width: 800.0, thickness: 12.0}
+    - const: digitalmodel.structural.structural_analysis.models:STEEL_AH36
+  kwargs: {sigma_x: 80.0}
+  outputs: {loss: metal_loss_mm}
+  expected: {loss: 3.1083}
+  tolerance: {abs: 2.0e-4}
+  units: {sigma_x: MPa, loss: mm}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C201 (2010) plate buckling (k = 4, elastic range), UC = 1 crossing
+  hand_calculation: >-
+    UC = 1 when sigma_e(t)/1.15 = 80, i.e. sigma_e = 92 MPa (elastic, < 177.5).
+    sigma_e is proportional to t^2, so t = 12 sqrt(92/167.56636) = 8.8917 mm;
+    loss = 12 - 8.8917 = 3.1083 mm (bisection tolerance 1e-4 mm).
+
+- id: plate-abs-flatbar-longitudinal
+  function: digitalmodel.structural.structural_analysis.abs_panel_buckling:longitudinal_buckling
+  call: digitalmodel.structural.structural_analysis.abs_panel_buckling:longitudinal_buckling
+  args:
+    - new: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelGeometry
+      args: [3600, 6, {new: digitalmodel.structural.structural_analysis.panel_buckling:StiffenerGeometry,
+                       args: [100, 7, 0, 0, 900, flatbar]}]
+    - const: digitalmodel.structural.structural_analysis.models:STEEL_AH36
+  kwargs: {compression_mpa: 60, stress_ratio: 1}
+  outputs: {m: plate.m, kt: plate.kt, sigma_E: plate.compression.elastic,
+            tau_E: plate.shear.elastic, column_sigma_E: column.elastic,
+            column_sigma_c: column.critical, torsion_sigma_E: torsion.elastic,
+            torsion_sigma_c: torsion.critical}
+  expected: {m: 4, kt: 5.59, sigma_E: 32.96, tau_E: 46.0616, column_sigma_E: 60.9795112,
+             column_sigma_c: 60.9795112, torsion_sigma_E: 389.259585, torsion_sigma_c: 274.061081}
+  tolerance: {rel: 1.0e-7}
+  units: {compression_mpa: MPa, stress_ratio: "-", m: "-", kt: "-", sigma_E: MPa, tau_E: MPa,
+          column_sigma_E: MPa, column_sigma_c: MPa, torsion_sigma_E: MPa, torsion_sigma_c: MPa}
+  source:
+    type: standard_worked_example
+    ref: ABS Rules for Building and Classing Marine Vessels (July 2024), Part 3, 3-2-A4 (plate, column, torsion)
+    where: tests/structural/structural_analysis/test_abs_panel_buckling.py (slender-uniform-flatbar, independent worksheet)
+  hand_calculation: Values from the independent rule worksheet pinned in the test (equations of 3-2-A4, mm/MPa).
+
+- id: plate-abs-transverse-alternative
+  function: digitalmodel.structural.structural_analysis.abs_panel_buckling:plate_buckling
+  call: digitalmodel.structural.structural_analysis.abs_panel_buckling:plate_buckling
+  args:
+    - new: digitalmodel.structural.structural_analysis.models:PlateGeometry
+      args: [3000, 720, 10]
+    - const: digitalmodel.structural.structural_analysis.models:STEEL_GRADE_A
+  kwargs: {stress_ratio: 0.5, transverse_support: tee}
+  outputs: {m: m, sigma_E: compression.elastic, sigma_c: compression.critical,
+            tau_E: shear.elastic, tau_c: shear.critical}
+  expected: {m: 1.77634602, sigma_E: 63.5290416, sigma_c: 63.5290416, tau_E: 199.219167, tau_c: 112.576708}
+  tolerance: {rel: 1.0e-7}
+  units: {stress_ratio: "-", transverse_support: "-", m: "-", sigma_E: MPa, sigma_c: MPa,
+          tau_E: MPa, tau_c: MPa}
+  source:
+    type: standard_worked_example
+    ref: ABS Rules for Building and Classing Marine Vessels (July 2024), Part 3, 3-2-A4/5 (plate panels)
+    where: tests/structural/structural_analysis/test_abs_panel_buckling.py (gradient-tee, independent worksheet)
+  hand_calculation: Values from the independent rule worksheet pinned in the test (3-2-A4, mm/MPa).
+
+- id: plate-abs-flange-complies
+  function: digitalmodel.structural.structural_analysis.abs_panel_buckling:flange_complies
+  call: digitalmodel.structural.structural_analysis.abs_panel_buckling:flange_complies
+  args:
+    - new: digitalmodel.structural.structural_analysis.panel_buckling:StiffenerGeometry
+      args: [180, 9, 80, 12, 720]
+  kwargs: {as_built_thickness: 12}
+  outputs: {complies: ""}
+  expected: {complies: true}
+  units: {as_built_thickness: mm, complies: "-"}
+  source:
+    type: hand_calculation
+    ref: ABS Rules (July 2024), 3-2-A4/11 flange proportion limit b_f/t_f
+    where: tests/structural/structural_analysis/test_abs_panel_buckling.py
+  hand_calculation: Tee flange 80 x 12 mm, half breadth ratio well inside the limit -> complies.
+
+# ===========================================================================
+# Stiffened panels, grillages, girders, corrugated bulkheads (DNV-RP-C201)
+# ===========================================================================
+- id: panel-dnv-c201-section
+  function: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer.effective_section
+  call: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer.effective_section
+  instance: &legacy_panel_analyzer
+    new: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer
+    args: [{new: digitalmodel.structural.structural_analysis.models:MaterialProperties,
+            kwargs: {yield_strength: 234.6, ultimate_strength: 400.0, youngs_modulus: 210105.0,
+                     poissons_ratio: 0.30, density: 7850.0, name: legacy-A36}}]
+  args: [&legacy_panel
+    {new: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelGeometry,
+     kwargs: {plate_length: 2230.0, plate_thickness: 12.0, torsional_restraint_spacing: 3500.0,
+              stiffener: {new: digitalmodel.structural.structural_analysis.panel_buckling:StiffenerGeometry,
+                          kwargs: {web_height: 600.0, web_thickness: 10.0, flange_width: 200.0,
+                                   flange_thickness: 20.0, spacing: 700.0, section_type: tee}}}}]
+  outputs: {area: area_total, na_outer: neutral_axis_outer, I: I}
+  expected: {area: 18400.0, na_outer: 239.70, I: 1.255e+9}
+  tolerance: {rel: 2.0e-3, area: {rel: 1.0e-4}}
+  units: {area: mm2, na_outer: mm, I: mm4}
+  source:
+    type: standard_worked_example
+    ref: DNV-RP-C201 (2010), Sec. 7 (stiffener with full plate flange)
+    where: tests/structural/structural_analysis/test_panel_buckling.py (legacy worked example, golden numbers)
+  hand_calculation: >-
+    A = 700 x 12 + 600 x 10 + 200 x 20 = 18400 mm2; neutral axis 239.70 mm from the
+    plate outer face; I = 1.255e9 mm4 (legacy worksheet).
+
+- id: panel-dnv-c201-plate-elastic
+  function: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer.plate_elastic_reference
+  call: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer.plate_elastic_reference
+  instance: *legacy_panel_analyzer
+  args: [*legacy_panel]
+  outputs: {fEpx: fEpx, fEpy: fEpy, fEpt: fEpt}
+  expected: {fEpx: 223.52, fEpy: 55.57, fEpt: 308.73}
+  tolerance: {rel: 2.0e-3}
+  units: {fEpx: MPa, fEpy: MPa, fEpt: MPa}
+  source:
+    type: standard_worked_example
+    ref: DNV-RP-C201 (2010), Sec. 7.5.2 (fEpx = 3.62 E (t/s)^2, fEpy = 0.9 E (t/s)^2, fEpt = 5.0 E (t/s)^2)
+    where: tests/structural/structural_analysis/test_panel_buckling.py (legacy worked example)
+  hand_calculation: E (t/s)^2 = 210105 x (12/700)^2 = 61.746; x 3.62 = 223.52; x 0.9 = 55.57; x 5.0 = 308.73 MPa.
+
+- id: panel-dnv-c201-torsional
+  function: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer.torsional_buckling
+  call: digitalmodel.structural.structural_analysis.panel_buckling:StiffenedPanelBucklingAnalyzer.torsional_buckling
+  instance: *legacy_panel_analyzer
+  args: [*legacy_panel]
+  kwargs: {sigma_x: 15.732, sigma_y: 48.576, tau: 0.952}
+  outputs: {fET: fET, lambda_T: lambda_T, fT: fT}
+  expected: {fET: 441.66, lambda_T: 0.729, fT: 215.61}
+  tolerance: {rel: 5.0e-3}
+  units: {sigma_x: MPa, sigma_y: MPa, tau: MPa, fET: MPa, lambda_T: "-", fT: MPa}
+  source:
+    type: standard_worked_example
+    ref: DNV-RP-C201 (2010), Sec. 7.5.2, Eq. 7.32 to 7.38 (torsional buckling of stiffeners)
+    where: tests/structural/structural_analysis/test_panel_buckling.py (legacy worked example)
+  hand_calculation: Legacy worksheet values fET = 441.66 MPa, lambda_T = 0.729, fT = 215.61 MPa.
+
+- id: grillage-orthotropic-isotropic-k4
+  function: digitalmodel.structural.structural_analysis.grillage_buckling:GrillageBucklingAnalyzer.orthotropic_critical_force
+  call: digitalmodel.structural.structural_analysis.grillage_buckling:GrillageBucklingAnalyzer.orthotropic_critical_force
+  kwargs: {Dx: 33230769.23, Dy: 33230769.23, H: 33230769.23, a: 2100.0, b: 700.0}
+  outputs: {Nx_cr: Nx_cr}
+  expected: {Nx_cr: 2677.343}
+  tolerance: {rel: 1.0e-5}
+  units: {Dx: N mm, Dy: N mm, H: N mm, a: mm, b: mm, Nx_cr: N/mm}
+  source:
+    type: textbook
+    ref: Timoshenko and Gere (1961), Ch. 9 (isotropic limit k = 4 of the orthotropic plate)
+    where: tests/structural/structural_analysis/test_grillage_buckling.py
+  hand_calculation: >-
+    D = E t^3/(12(1 - nu^2)) = 210000 x 1728/10.92 = 33,230,769.23 N mm (t = 12).
+    N = 4 pi^2 D / b^2 = 4 x 9.869604 x 33230769.23 / 490000 = 2677.343 N/mm,
+    i.e. sigma = N/t = 223.11 MPa (k = 4).
+
+- id: grillage-overall-mode
+  function: digitalmodel.structural.structural_analysis.grillage_buckling:GrillageBucklingAnalyzer.overall_buckling
+  call: digitalmodel.structural.structural_analysis.grillage_buckling:GrillageBucklingAnalyzer.overall_buckling
+  instance:
+    new: digitalmodel.structural.structural_analysis.grillage_buckling:GrillageBucklingAnalyzer
+    args: [{const: digitalmodel.structural.structural_analysis.models:STEEL_AH36}]
+  args:
+    - new: digitalmodel.structural.structural_analysis.grillage_buckling:GrillageGeometry
+      kwargs:
+        length_x: 9600
+        width_y: 3600
+        plate_thickness: 10
+        longitudinal: {new: digitalmodel.structural.structural_analysis.panel_buckling:StiffenerGeometry,
+                       kwargs: {web_height: 150, web_thickness: 10, flange_width: 0, flange_thickness: 0,
+                                spacing: 600, section_type: flatbar}}
+        transverse: {new: digitalmodel.structural.structural_analysis.panel_buckling:StiffenerGeometry,
+                     kwargs: {web_height: 250, web_thickness: 12, flange_width: 0, flange_thickness: 0,
+                              spacing: 2400, section_type: flatbar}}
+  kwargs: {sigma_x: 150.0}
+  outputs: {m: m, n: n, sigma_e: sigma_e, sigma_cr: sigma_cr}
+  expected: {m: 3, n: 1, sigma_e: 927.9, sigma_cr: 321.0}
+  tolerance: {abs: 1.0}
+  units: {sigma_x: MPa, m: "-", n: "-", sigma_e: MPa, sigma_cr: MPa}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C201 (2010) Sec. 7.3 to 7.4 (orthotropic plate analogy, Johnson-Ostenfeld)
+    where: docs/domains/grillage-buckling-validation-2026-06-28.md (hand derivation)
+  hand_calculation: See the validation note; sigma_e = 927.9 MPa at (m, n) = (3, 1); sigma_cr = 321.0 MPa.
+
+- id: girder-web-k-tau-long
+  function: digitalmodel.structural.structural_analysis.girder_web_frame:web_shear_buckling_coefficient
+  call: digitalmodel.structural.structural_analysis.girder_web_frame:web_shear_buckling_coefficient
+  kwargs: {depth_mm: 1000.0, length_mm: 2000.0}
+  expected: {k_tau: 6.34}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_mm: mm, length_mm: mm, k_tau: "-"}
+  source:
+    type: textbook
+    ref: Timoshenko and Gere (1961), Ch. 9, shear buckling of a simply supported plate (k = 5.34 + 4 (d/a)^2)
+  hand_calculation: 5.34 + 4 x 0.5^2 = 6.34.
+
+- id: girder-web-k-tau-short
+  function: digitalmodel.structural.structural_analysis.girder_web_frame:web_shear_buckling_coefficient
+  call: digitalmodel.structural.structural_analysis.girder_web_frame:web_shear_buckling_coefficient
+  kwargs: {depth_mm: 1000.0, length_mm: 500.0}
+  expected: {k_tau: 25.36}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_mm: mm, length_mm: mm, k_tau: "-"}
+  source:
+    type: textbook
+    ref: Timoshenko and Gere (1961), Ch. 9 (k = 4 + 5.34 (d/a)^2 for a < d)
+  hand_calculation: 4 + 5.34 x 2^2 = 25.36.
+
+- id: girder-web-shear-stress-thick
+  function: digitalmodel.structural.structural_analysis.girder_web_frame:web_shear_buckling_stress
+  call: digitalmodel.structural.structural_analysis.girder_web_frame:web_shear_buckling_stress
+  args:
+    - new: digitalmodel.structural.structural_analysis.girder_web_frame:WebPanel
+      args: [1000.0, 25.0, 2000.0]
+    - const: digitalmodel.structural.structural_analysis.models:STEEL_AH36
+  outputs: {tau_cr: ""}
+  expected: {tau_cr: 190.72420}
+  tolerance: {rel: 1.0e-6}
+  units: {tau_cr: MPa}
+  source:
+    type: hand_calculation
+    ref: >-
+      Shear buckling (Timoshenko and Gere 1961, Ch. 9) with the Johnson-Ostenfeld
+      correction on the shear yield stress tau_y = fy/sqrt(3), as in DNV
+      Classification Notes 30.1 (1995) Sec. 3 and ABS Rules 3-2-A4/5.3
+  hand_calculation: >-
+    AH36. tau_e = 6.34 pi^2 x 206000/(12 x 0.91) x (25/1000)^2 = 737.75745 MPa;
+    tau_y = 355/sqrt(3) = 204.95935; tau_e > 0.5 tau_y so tau_cr = 204.95935 (1 -
+    204.95935/(4 x 737.75745)) = 190.72420 MPa. A critical shear stress cannot
+    exceed tau_y = 204.96 MPa.
+
+- id: girder-web-frame-shear-check
+  function: digitalmodel.structural.structural_analysis.girder_web_frame:check_web_frame_shear
+  call: digitalmodel.structural.structural_analysis.girder_web_frame:check_web_frame_shear
+  args:
+    - new: digitalmodel.structural.structural_analysis.girder_web_frame:WebPanel
+      args: [1000.0, 12.0, 2000.0]
+    - const: digitalmodel.structural.structural_analysis.models:STEEL_AH36
+  kwargs: {applied_shear_mpa: 50.0}
+  outputs: {tau_cr: critical_shear_stress_mpa, utilization: utilization}
+  expected: {tau_cr: 143.17487, utilization: 0.4016068}
+  tolerance: {rel: 1.0e-6}
+  units: {applied_shear_mpa: MPa, tau_cr: MPa, utilization: "-"}
+  source:
+    type: hand_calculation
+    ref: >-
+      Shear buckling with Johnson-Ostenfeld on tau_y = fy/sqrt(3) (DNV Classification
+      Notes 30.1 (1995) Sec. 3; ABS Rules 3-2-A4/5.3); gamma_M = 1.15
+  hand_calculation: >-
+    tau_e = 6.34 pi^2 x 206000/10.92 x (12/1000)^2 = 169.97932 MPa > 0.5 tau_y = 102.48, so tau_cr = 204.95935 (1 - 204.95935/
+    (4 x 169.97932)) = 143.17487 MPa; UC = 50/(143.17487/1.15) = 0.4016068.
+
+- id: corrugated-section-properties
+  function: digitalmodel.structural.structural_analysis.corrugated_bulkhead:CorrugatedBulkheadGeometry
+  call: digitalmodel.structural.structural_analysis.corrugated_bulkhead:CorrugatedBulkheadGeometry
+  kwargs: {flange_width_mm: 300.0, web_width_mm: 200.0, thickness_mm: 10.0,
+           corrugation_angle_deg: 30.0, span_mm: 3000.0}
+  outputs: {depth: corrugation_depth_mm, area: area_mm2, I: moment_of_inertia_mm4,
+            Z: section_modulus_mm3, Z_per_width: section_modulus_per_unit_width_mm2}
+  expected: {depth: 100.0, area: 5000.0, I: 9166666.6667, Z: 183333.33333, Z_per_width: 387.4327}
+  tolerance: {rel: 1.0e-9, Z_per_width: {rel: 1.0e-4}}
+  units: {flange_width_mm: mm, web_width_mm: mm, thickness_mm: mm, corrugation_angle_deg: deg,
+          span_mm: mm, depth: mm, area: mm2, I: mm4, Z: mm3, Z_per_width: mm3/mm}
+  source:
+    type: hand_calculation
+    ref: Thin-walled trapezoidal section by the parallel-axis theorem
+    where: tests/structural/structural_analysis/test_corrugated_bulkhead.py
+  hand_calculation: >-
+    d = 200 sin 30 = 100 mm; s = 300 + 200 cos 30 = 473.2051 mm. A = t(a + c) = 5000;
+    I = t d^2 (3a + c)/12 = 9,166,666.67; Z = t d (3a + c)/6 = 183,333.33;
+    Z/s = 387.4327 mm3/mm.
+
+- id: corrugated-check-flange-local
+  function: digitalmodel.structural.structural_analysis.corrugated_bulkhead:check_corrugated_bulkhead
+  call: digitalmodel.structural.structural_analysis.corrugated_bulkhead:check_corrugated_bulkhead
+  args:
+    - new: digitalmodel.structural.structural_analysis.corrugated_bulkhead:CorrugatedBulkheadGeometry
+      kwargs: {flange_width_mm: 300.0, web_width_mm: 200.0, thickness_mm: 10.0,
+               corrugation_angle_deg: 30.0, span_mm: 3000.0}
+    - const: digitalmodel.structural.structural_analysis.models:STEEL_AH36
+  kwargs: {axial_stress_mpa: 100.0}
+  outputs: {flange_util: flange_buckling_util}
+  expected: {flange_util: 0.3628614}
+  tolerance: {rel: 1.0e-6}
+  units: {axial_stress_mpa: MPa, flange_util: "-"}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C201 (2010) plate buckling (k = 4, Johnson-Ostenfeld) on the flange plate a x t, length = span
+  hand_calculation: >-
+    Flange plate b = 300, t = 10, a = 3000 (a/b = 10, k = 4), AH36 E = 206000:
+    sigma_e = 4 pi^2 x 206000/10.92 x (10/300)^2 = 827.48820 MPa > 0.5 fy, so
+    sigma_cr = 355 (1 - 355/(4 x 827.48820)) = 316.92544 MPa;
+    UC = 100/(316.92544/1.15) = 0.3628614.
+
+# ===========================================================================
+# Stiffened panel interaction (stiffened_panel_interaction.py), synthetic basis
+# ===========================================================================
+- id: panel-interaction-flexural-strength
+  function: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:characteristic_flexural_strength
+  call: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:characteristic_flexural_strength
+  args:
+    - new: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:FlexuralBucklingInput
+      args: [285000000.0, 190000000.0, 0.21, 0.16]
+  kwargs: {basis: {citation_basis: synthetic arithmetic basis for the benchmark}}
+  outputs: {slenderness: slenderness, imperfection: imperfection, f_k: characteristic_strength_pa}
+  expected: {slenderness: 1.2247449, imperfection: 0.4560115, f_k: 123625401.6}
+  tolerance: {rel: 1.0e-7}
+  units: {basis: "-", slenderness: "-", imperfection: "-", f_k: Pa}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C201 (2010), Sec. 7.7.1 form (mu = (0.34 + 0.08 zp/ie)(lambda - 0.2)); illustrative inputs
+    where: tests/structural/structural_analysis/test_stiffened_panel_interaction.py
+  hand_calculation: >-
+    lambda = sqrt(285/190) = 1.2247449; mu = (0.34 + 0.08 x 0.21/0.16)(1.0247449) =
+    0.4560115; phi = (1 + mu + lambda^2)/2 = 1.4780058; chi = 1/(phi + sqrt(phi^2 -
+    lambda^2)) = 0.4337733; f_k = 285e6 x chi = 123.6254 MPa.
+
+- id: panel-interaction-fixed-end-moments
+  function: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:fixed_end_moments
+  call: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:fixed_end_moments
+  args: [3200.0, 2.8]
+  kwargs: {basis: {citation_basis: synthetic arithmetic basis for the benchmark}}
+  outputs: {end: end_moment_nm, middle: midspan_moment_nm}
+  expected: {end: 2090.6666667, middle: 1045.3333333}
+  tolerance: {rel: 1.0e-9}
+  units: {basis: "-", end: N m, middle: N m}
+  source:
+    type: textbook
+    ref: "Fixed-fixed beam, uniform load (AISC Beam Diagrams case 15), M_end = wL^2/12, M_mid = wL^2/24"
+  hand_calculation: 3200 x 2.8^2/12 = 2090.667 N m; 3200 x 2.8^2/8 - 2090.667 = 1045.333 N m.
+
+- id: panel-interaction-eight-equations
+  function: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:combined_panel_utilizations
+  call: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:combined_panel_utilizations
+  args:
+    - new: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:PanelActions
+      args: [120000.0, 22000.0, 11000.0, 0.045, 13000000.0]
+    - new: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:PanelResistances
+      kwargs: {axial_yield_n: 900000.0, axial_plate_n: 650000.0, axial_stiffener_n: 550000.0,
+               moment_plate_nm: 85000.0, moment_stiffener_1_nm: 70000.0, moment_stiffener_2_nm: 60000.0,
+               moment_tension_nm: 95000.0, euler_n: 2400000.0, shear_pa: 65000000.0}
+  kwargs: {basis: {citation_basis: synthetic arithmetic basis for the benchmark}}
+  outputs: {plate_max: plate_pressure_maximum, stiffener_max: stiffener_pressure_maximum}
+  expected: {plate_max: 0.5078059, stiffener_max: 0.5639343}
+  tolerance: {rel: 1.0e-6}
+  units: {basis: "-", plate_max: "-", stiffener_max: "-"}
+  source:
+    type: hand_calculation
+    ref: DNV-RP-C201 (2010), Sec. 7.7.2, Eq. 7.50 to 7.57 form (illustrative capacities)
+    where: tests/structural/structural_analysis/test_stiffened_panel_interaction.py
+  hand_calculation: >-
+    Amplification 1 - 120000/2400000 = 0.95; shear term (13/65)^2 = 0.04;
+    eccentric moment 120000 x 0.045 = 5400 N m. Plate-side maximum
+    120000/650000 + (11000 + 5400)/(85000 x 0.95) + 0.04 = 0.5078059; stiffener-side
+    maximum 120000/650000 + (22000 + 5400)/(85000 x 0.95) + 0.04 = 0.5639343.
+
+- id: panel-interaction-shear-resistance
+  function: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:panel_shear_resistance
+  call: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:panel_shear_resistance
+  args:
+    - new: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:ShearBucklingInput
+      args: [190.0e+9, 285.0e+6, 0.85, 0.016, 2.8, 2.5e-7, 4.8e-4, 6.1, 0.8, 35.0, 1.2]
+  kwargs: {basis: {citation_basis: synthetic arithmetic basis for the benchmark}}
+  outputs: {yield_design: yield_design_pa, local_elastic: local_elastic_pa,
+            global_elastic: global_elastic_pa, design: design_pa}
+  expected: {yield_design: 137120688.9, local_elastic: 328530380.6, global_elastic: 4522541955.1,
+             design: 137120688.9}
+  tolerance: {rel: 1.0e-9}
+  units: {basis: "-", yield_design: Pa, local_elastic: Pa, global_elastic: Pa, design: Pa}
+  source:
+    type: hand_calculation
+    ref: Shear yield fy/(sqrt(3) gamma) and plate-field elastic shear forms of DNV-RP-C201 (2010) Sec. 7 (illustrative coefficients)
+    where: tests/structural/structural_analysis/test_stiffened_panel_interaction.py
+  hand_calculation: >-
+    yield 285e6/(1.2 sqrt 3) = 137.1207 MPa; local 6.1 x 0.8 x 190e9 x (0.016/0.85)^2 =
+    328.5304 MPa; global 35 x 190e9/(0.85 x 0.016 x 2.8^2) x (2.5e-7 x (4.8e-4)^3)^0.25 =
+    4522.542 MPa; design = min(137.12, 273.78, 3768.78) = 137.1207 MPa.
+
+- id: panel-interaction-design-resistances
+  function: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:design_panel_resistances
+  call: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:design_panel_resistances
+  args:
+    - new: digitalmodel.structural.structural_analysis.stiffened_panel_interaction:PanelResistanceInput
+      args: [0.018, 0.0025, 0.0018, 285.0e+6, 210.0e+6, 175.0e+6, 165.0e+6, 155.0e+6, 1.2, 2400000, 65.0e+6]
+  kwargs: {basis: {citation_basis: synthetic arithmetic basis for the benchmark}}
+  outputs: {N_yield: axial_yield_n, N_plate: axial_plate_n, M_stiffener_1: moment_stiffener_1_nm}
+  expected: {N_yield: 4275000.0, N_plate: 3150000.0, M_stiffener_1: 247500.0}
+  tolerance: {rel: 1.0e-12}
+  units: {basis: "-", N_yield: N, N_plate: N, M_stiffener_1: N m}
+  source:
+    type: hand_calculation
+    ref: Design resistance = section property x characteristic strength / gamma_M
+    where: tests/structural/structural_analysis/test_stiffened_panel_interaction.py
+  hand_calculation: 0.018 x 285e6/1.2 = 4,275,000 N; 0.018 x 210e6/1.2 = 3,150,000 N; 0.0018 x 165e6/1.2 = 247,500 N m.
+
+# ===========================================================================
+# Lifting points and padeyes (lifting_lug)
+# ===========================================================================
+- id: padeye-nominal-demands
+  function: digitalmodel.lifting_lug.mechanics:plate_demands_mpa
+  call: digitalmodel.lifting_lug.mechanics:plate_demands_mpa
+  kwargs: {load_kn: 100.0, thickness_mm: 20.0, pin_diameter_mm: 40.0, hole_diameter_mm: 50.0,
+           width_mm: 150.0, centre_to_loaded_edge_mm: 75.0}
+  outputs: {bearing: pin_bearing, tension: net_tension, tearout: shear_tearout}
+  expected: {bearing: 125.0, tension: 50.0, tearout: 50.0}
+  tolerance: {rel: 1.0e-12}
+  units: {load_kn: kN, thickness_mm: mm, pin_diameter_mm: mm, hole_diameter_mm: mm, width_mm: mm,
+          centre_to_loaded_edge_mm: mm, bearing: MPa, tension: MPa, tearout: MPa}
+  source:
+    type: hand_calculation
+    ref: Nominal P/A stresses (MIT OCW, Stress-Strain Curves (2001) Eq. 1; Shear and Torsion (2000) p. 2)
+    where: tests/lifting_lug/test_mechanics.py
+  hand_calculation: >-
+    100000 N over 40 x 20 = 800 mm2 -> 125 MPa; net (150 - 50) x 20 = 2000 mm2 -> 50 MPa;
+    two shear planes 2 x (75 - 25) x 20 = 2000 mm2 -> 50 MPa.
+
+- id: padeye-assessment-with-weld
+  function: digitalmodel.lifting_lug.assessment:assess_padeye
+  call: digitalmodel.lifting_lug.assessment:assess_padeye
+  args:
+    - new: digitalmodel.lifting_lug.assessment:PlateGeometry
+      args: [20, 40, 50, 150, 75]
+    - new: digitalmodel.lifting_lug.assessment:SlingLoad
+      args: [100, 1.5, 1.2, synthetic benchmark load factors]
+    - new: digitalmodel.lifting_lug.assessment:PadeyeAllowables
+      kwargs:
+        pin_bearing: {new: digitalmodel.lifting_lug.assessment:StressLimit, args: [300, synthetic allowable]}
+        net_tension: {new: digitalmodel.lifting_lug.assessment:StressLimit, args: [120, synthetic allowable]}
+        shear_tearout: {new: digitalmodel.lifting_lug.assessment:StressLimit, args: [100, synthetic allowable]}
+        weld_direct_shear: {new: digitalmodel.lifting_lug.assessment:StressLimit, args: [100, synthetic allowable]}
+    - new: digitalmodel.lifting_lug.assessment:DirectWeld
+      args: [200, 8]
+  outputs: {P: design_load_kn, uc_bearing: checks.name=pin_bearing.utilization,
+            uc_tearout: checks.name=shear_tearout.utilization,
+            weld_tau: checks.name=weld_direct_shear.demand_mpa, throat: required_weld_throat_mm}
+  expected: {P: 180.0, uc_bearing: 0.75, uc_tearout: 0.9, weld_tau: 112.5, throat: 9.0}
+  tolerance: {rel: 1.0e-12}
+  units: {P: kN, uc_bearing: "-", uc_tearout: "-", weld_tau: MPa, throat: mm}
+  source:
+    type: hand_calculation
+    ref: Nominal P/A stresses; weld direct shear tau = P/(L a) (MIT OCW, Shear and Torsion (2000) p. 2)
+    where: tests/lifting_lug/test_assessment.py
+  hand_calculation: >-
+    P = 100 x 1.5 x 1.2 = 180 kN. Bearing 180000/800 = 225 MPa / 300 = 0.75;
+    tear-out 180000/2000 = 90 / 100 = 0.9; weld 180000/(200 x 8) = 112.5 MPa;
+    required throat 180000/(200 x 100) = 9 mm.
+
+- id: padeye-workflow-design-load
+  function: digitalmodel.lifting_lug.workflow:design_load_kn
+  call: digitalmodel.lifting_lug.workflow:design_load_kn
+  kwargs: {static_load_kn: 420.0, dynamic_amplification: 2.0, skew_factor: 1.1, consequence_factor: 1.3}
+  outputs: {P: ""}
+  expected: {P: 1201.2}
+  tolerance: {rel: 1.0e-12}
+  units: {static_load_kn: kN, dynamic_amplification: "-", skew_factor: "-", consequence_factor: "-", P: kN}
+  source:
+    type: hand_calculation
+    ref: DNVGL-ST-E273 (April 2016) 3.5.5 form P = P_static x DAF x SKL (x consequence factor)
+    where: tests/workflows/test_lifting_lug_design.py
+  hand_calculation: 420 x 2 x 1.1 x 1.3 = 1201.2 kN.
+
+- id: padeye-workflow-lug-checks
+  function: digitalmodel.lifting_lug.workflow:lug_checks
+  call: digitalmodel.lifting_lug.workflow:lug_checks
+  kwargs: {design_load_kn: 924.0, total_thickness_mm: 40.0, pin_diameter_mm: 75.0,
+           hole_diameter_mm: 80.0, outer_radius_mm: 110.0, yield_strength_mpa: 355.0}
+  outputs: {bearing: name=pin_bearing.demand_mpa, tension: name=net_tension.demand_mpa,
+            uc_tearout: name=shear_tearout.utilization}
+  expected: {bearing: 308.0, tension: 165.0, uc_tearout: 1.1619718}
+  tolerance: {rel: 1.0e-7}
+  units: {design_load_kn: kN, total_thickness_mm: mm, pin_diameter_mm: mm, hole_diameter_mm: mm,
+          outer_radius_mm: mm, yield_strength_mpa: MPa, bearing: MPa, tension: MPa, uc_tearout: "-"}
+  source:
+    type: hand_calculation
+    ref: Nominal P/A stresses on a circular padeye (width 2R, edge distance R); shear allowable 0.4 Fy
+    where: tests/workflows/test_lifting_lug_design.py
+  hand_calculation: >-
+    924000/(75 x 40) = 308 MPa; net 924000/(2 x 40 x (110 - 40)) = 165 MPa; tear-out
+    924000/(2 x 40 x 70) = 165 MPa over 0.4 x 355 = 142 -> 1.1619718.
+
+- id: padeye-n001-dynamic-factor
+  function: digitalmodel.lifting_lug.code_checks:n001_dynamic_factor
+  call: digitalmodel.lifting_lug.code_checks:n001_dynamic_factor
+  kwargs: {static_hook_load_t: 50.0, location: offshore}
+  outputs: {DAF: ""}
+  expected: {DAF: 1.3535534}
+  tolerance: {rel: 1.0e-7}
+  units: {static_hook_load_t: t, location: "-", DAF: "-"}
+  source:
+    type: standard_worked_example
+    ref: DNVGL-ST-N001 (June 2016), Table 16-1 (offshore, below 100 t)
+    where: tests/lifting_lug/test_code_checks.py (issue 5102)
+  hand_calculation: DAF = 1 + 0.25 sqrt(100/50) = 1.3535534.
+
+- id: padeye-lift-dynamic-factor-by-location
+  function: digitalmodel.lifting_lug.code_checks:lift_dynamic_factor
+  call: digitalmodel.lifting_lug.code_checks:lift_dynamic_factor
+  kwargs: {static_hook_load_t: 25.0, lift_location: inshore}
+  outputs: {DAF: "0"}
+  expected: {DAF: 1.17}
+  tolerance: {rel: 1.0e-9}
+  units: {static_hook_load_t: t, lift_location: "-", DAF: "-"}
+  source:
+    type: standard_worked_example
+    ref: DNVGL-ST-N001 (June 2016), Table 16-1 (inshore, below 100 t)
+    where: tests/lifting_lug/test_code_checks.py
+  hand_calculation: DAF = 1.07 + 0.05 sqrt(100/25) = 1.17.
+
+- id: padeye-api-rp-2a-lift-factor
+  function: digitalmodel.lifting_lug.code_checks:api_rp_2a_wsd_lift_load_factor
+  call: digitalmodel.lifting_lug.code_checks:api_rp_2a_wsd_lift_load_factor
+  kwargs: {lift_location: offshore, member: lift_point, edition: "21st edition, Supplement 3 (2007)"}
+  outputs: {factor: load_factor, yield_ratio: required_yield_over_static_tension_stress}
+  expected: {factor: 2.0, yield_ratio: 3.3333333}
+  tolerance: {rel: 1.0e-7}
+  units: {lift_location: "-", member: "-", edition: "-", factor: "-", yield_ratio: "-"}
+  source:
+    type: standard_worked_example
+    ref: API RP 2A-WSD 21st ed. Supplement 3, Sec. 2.4.2.c and 2.4.2.d (with 3.2.1)
+    where: tests/lifting_lug/test_lift_factor_api_rp_2a_wsd.py (code variation report row 10)
+  hand_calculation: Lift point offshore factor 2.0; tension allowable 0.6 Fy; 2.0/0.6 = 3.33.
+
+- id: padeye-dnv-273-design-factor
+  function: digitalmodel.lifting_lug.code_checks:dnv_273_load_factors
+  call: digitalmodel.lifting_lug.code_checks:dnv_273_load_factors
+  args: [12.5, R45]
+  outputs: {DF: 0.value}
+  expected: {DF: 2.6}
+  tolerance: {rel: 1.0e-9}
+  units: {DF: "-"}
+  source:
+    type: standard_worked_example
+    ref: DNV Standard for Certification 2.7-3 (May 2011), Table 3-4 (R45, below 50 t)
+    where: tests/lifting_lug/test_code_checks.py
+  hand_calculation: DF = 1.4 + 0.6 sqrt(50/12.5) = 1.4 + 1.2 = 2.6.
+
+- id: padeye-dnv-273-four-leg-rsf
+  function: digitalmodel.lifting_lug.code_checks:dnv_273_load_factors
+  call: digitalmodel.lifting_lug.code_checks:dnv_273_load_factors
+  args: [20.0, R45]
+  kwargs: {legs: 4, skew_factor: 1.25, most_loaded_share: 0.25, sling_angle_deg: 45.0}
+  outputs: {DF: 0.value, lift_point: 1.value, sling_angle: 4.value}
+  expected: {DF: 2.3486833, lift_point: 1.2, sling_angle: 1.4142136}
+  tolerance: {rel: 1.0e-7}
+  units: {legs: "-", skew_factor: "-", most_loaded_share: "-", sling_angle_deg: deg, DF: "-",
+          lift_point: "-", sling_angle: "-"}
+  source:
+    type: standard_worked_example
+    ref: DNV 2.7-3 (May 2011), Table 3-4 and 3.5.4 (20 t, four legs at 45 deg)
+    where: tests/lifting_lug/test_sling_mbl_dnv_273.py (code variation report row 8)
+  hand_calculation: DF = 1.4 + 0.6 sqrt(50/20) = 2.3486833; 1/cos 45 = 1.4142136.
+
+- id: padeye-dnv-273-sling-mbl
+  function: digitalmodel.lifting_lug.code_checks:dnv_273_sling_required_mbl_kn
+  call: digitalmodel.lifting_lug.code_checks:dnv_273_sling_required_mbl_kn
+  kwargs: {resultant_sling_force_kn: 244.30, edition: "2011-05"}
+  outputs: {MBL: required_mbl_kN}
+  expected: {MBL: 488.6}
+  tolerance: {rel: 1.0e-9}
+  units: {resultant_sling_force_kn: kN, edition: "-", MBL: kN}
+  source:
+    type: standard_worked_example
+    ref: DNV 2.7-3 (May 2011), Sec. 7.3.2 (MBL >= 2.0 RSF)
+    where: tests/lifting_lug/test_sling_mbl_dnv_273.py (report row 8 gives 488.6 kN for R45)
+  hand_calculation: RSF = 1.2 x 1.25 x 0.25 x 2.34868 x 20 x 9.80665 / cos 45 = 244.30 kN; MBL = 2 x 244.30 = 488.6 kN.
+
+- id: padeye-n001-load-factors
+  function: digitalmodel.lifting_lug.code_checks:n001_load_factors
+  call: digitalmodel.lifting_lug.code_checks:n001_load_factors
+  args: [50.0, offshore, 1.0]
+  outputs: {DAF: 0.value, consequence: 2.value, load: 3.value}
+  expected: {DAF: 1.3535534, consequence: 1.30, load: 1.30}
+  tolerance: {rel: 1.0e-7}
+  units: {DAF: "-", consequence: "-", load: "-"}
+  source:
+    type: standard_worked_example
+    ref: DNVGL-ST-N001 (June 2016), Table 16-1, Table 16-5 (lift points 1.30) and 16.8.2.4 (load factor 1.3)
+    where: tests/lifting_lug/test_code_checks.py (issue 5102)
+  hand_calculation: DAF 1.35355, consequence 1.30, LRFD load factor 1.30; product x 490.5 kN = 1122 kN.
+
+- id: padeye-n001-bearing-single-lift
+  function: digitalmodel.lifting_lug.code_checks:n001_checks
+  call: digitalmodel.lifting_lug.code_checks:n001_checks
+  args:
+    - new: digitalmodel.lifting_lug.code_checks:Padeye
+      args: [40.0, 58.0, 60.0, 100.0, 345.0]
+    - 1122.1068
+    - single_lift
+  outputs: {uc_bearing: 0.utilization}
+  expected: {uc_bearing: 0.707}
+  tolerance: {abs: 0.001}
+  units: {uc_bearing: "-"}
+  source:
+    type: standard_worked_example
+    ref: DNVGL-ST-N001 (June 2016), P.2.7 (bearing, beta = 0.5 single lift), 5.9.8.4 (yield/1.15)
+    where: tests/lifting_lug/test_code_checks.py (issue 5102 hand values)
+  hand_calculation: Design load 490.5 x 1.35355 x 1.69 = 1122.107 kN on 40 mm plate, 58/60 mm pin/hole; bearing UC 0.707.
+
+- id: padeye-dnv-273-tearout
+  function: digitalmodel.lifting_lug.code_checks:dnv_273_checks
+  call: digitalmodel.lifting_lug.code_checks:dnv_273_checks
+  args:
+    - new: digitalmodel.lifting_lug.code_checks:Padeye
+      args: [40.0, 58.0, 60.0, 100.0, 345.0]
+    - 1373.4
+  outputs: {tearout_demand: 1.demand_mpa, uc_tearout: 1.utilization}
+  expected: {tearout_demand: 490.5, uc_tearout: 1.6726343}
+  tolerance: {rel: 1.0e-6}
+  units: {tearout_demand: MPa, uc_tearout: "-"}
+  source:
+    type: standard_worked_example
+    ref: DNV 2.7-3 (May 2011), App. A.4 (tear-out) and 3.4.3 (0.85 Fy)
+    where: tests/lifting_lug/test_code_checks.py (issue 5102)
+  hand_calculation: 2 x 1373.4e3/(2 x (100 - 30) x 40) = 490.5 MPa; 0.85 x 345 = 293.25; UC = 1.6726343.
+
+# ===========================================================================
+# Subsea tubular demands (subsea/structural_checks/api_rp2a.py)
+# ===========================================================================
+- id: subsea-tubular-tension-bending
+  function: digitalmodel.subsea.structural_checks.api_rp2a:elastic_tubular_demands
+  call: digitalmodel.subsea.structural_checks.api_rp2a:elastic_tubular_demands
+  args: [10, 1, 100]
+  kwargs: {axial_force: 282.7433388, bending_moment: 579.6238446, force_unit: N, moment_unit: N mm}
+  outputs: {area: area, I: second_moment, sigma_t: checks.name=axial_tension.calculated_stress,
+            sigma_b: checks.name=bending.calculated_stress}
+  expected: {area: 28.2743339, I: 289.8119223, sigma_t: 10.0, sigma_b: 10.0}
+  tolerance: {rel: 1.0e-8}
+  units: {axial_force: N, bending_moment: N mm, force_unit: "-", moment_unit: "-", area: mm2,
+          I: mm4, sigma_t: MPa, sigma_b: MPa}
+  source:
+    type: hand_calculation
+    ref: Annulus integrals and P/A, M y/I (MIT OCW, Stresses in Beams (2000) Eq. 4 and 7)
+    where: tests/subsea/structural_checks/test_api_rp2a.py
+  hand_calculation: >-
+    D 10, t 1 mm: A = 9 pi = 28.2743, I = 369 pi/4 = 289.8119, Z = 369 pi/20.
+    N = 90 pi = 282.7433 N -> 10 MPa; M = 369 pi/2 = 579.6238 N mm -> 10 MPa.

@@ -1,0 +1,1 @@
+- docs(oss-landscape): fatigue, pipeline and geotechnical open-source scout with an optional fatpack cross-check pilot (`scripts/oss_pilots/fatpack_pilot.py`); no engineering numbers change (#5772, #5773, #5774).
