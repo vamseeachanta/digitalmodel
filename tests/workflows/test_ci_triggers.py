@@ -20,10 +20,11 @@ import yaml
 
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
-# Workflows that gate pull requests and also run on main and develop pushes.
+# Workflows that gate pull requests and also run on develop pushes.
 # Owner decision, 17 Dec 2026 (PR checks in 2 to 3 minutes): the domain matrix
 # and meshing workflows left pull requests. pr-fast.yml now gives
-# the "Domain test aggregate" check.
+# the "Domain test aggregate" check. Owner pilot, 22 Dec 2026
+# (docs/ci/per-merge-matrix-pilot.md): neither runs on a push to main.
 GATES = ("quality-gates.yml",)
 # Workflows whose checkouts still build and guard a local merge of the live tip.
 # Every push has its own diff. Each must finish even when another arrives.
@@ -65,7 +66,7 @@ def test_pull_request_accepts_any_base(filename: str) -> None:
     pull_request = triggers["pull_request"] or {}
     assert "branches" not in pull_request
     assert "branches-ignore" not in pull_request
-    assert triggers["push"]["branches"] == ["main", "develop"]
+    assert triggers["push"]["branches"] == ["develop"]
 
 
 # The one workflow a pull_request "edited" event starts. It runs the gates on a base change.
@@ -1008,10 +1009,15 @@ def test_full_sweep_keeps_nightly_schedule() -> None:
     assert "workflow_dispatch" in triggers
 
 
-def test_push_to_main_still_runs_the_touched_domains() -> None:
-    """Main covers all domains, including any skipped by a scoped PR."""
+def test_push_to_main_starts_no_domain_matrix() -> None:
+    """Main is covered by the nightly sweep and manual runs, not one matrix per merge.
+
+    Owner pilot, 22 Dec 2026 (docs/ci/per-merge-matrix-pilot.md): 315 push runs
+    in 58.6 h finished none green and used 336 of about 700 self-hosted runner-hours.
+    """
     workflow = load_workflow("quality-gates-by-domain.yml")
-    assert set(workflow["on"]["push"]["branches"]) == {"main", "develop"}
+    assert workflow["on"]["push"]["branches"] == ["develop"]
+    assert "workflow_dispatch" in workflow["on"]
     assert "pull_request" not in workflow["on"]
 
 
