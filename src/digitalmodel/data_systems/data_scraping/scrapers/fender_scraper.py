@@ -26,7 +26,7 @@ class FenderScraper(EquipmentScraper):
         'reaction_force_kn',
         'energy_absorption_kj',
         'pressure_bar',
-        'foam_density',
+        'foam_density_kg_m3',
         'color',
         'applications'
     ]
@@ -70,9 +70,38 @@ class FenderScraper(EquipmentScraper):
 
         return "unknown"
 
+    # Unit factors to the SI unit of each field (#4982). A value whose unit is
+    # not stated, or not in this table, is not converted: it goes to
+    # ``unparsed`` with its text, so "1500 mm" can no longer read as 1500 m.
+    _G = 9.80665
+    _UNIT_FACTORS = {
+        'length': {'mm': 1e-3, 'cm': 1e-2, 'm': 1.0, 'in': 0.0254, 'ft': 0.3048},
+        'force': {'kn': 1.0, 'mn': 1e3, 'n': 1e-3, 't': _G, 'te': _G, 'tf': _G,
+                  'tonne': _G, 'tonnes': _G},
+        'energy': {'kj': 1.0, 'knm': 1.0, 'kn-m': 1.0, 'kn.m': 1.0, 'mj': 1e3,
+                   'tm': _G, 't-m': _G, 't.m': _G},
+        'pressure': {'bar': 1.0, 'kpa': 1e-2, 'mpa': 10.0, 'psi': 0.0689476},
+        'percent': {'%': 1.0},
+        'density': {'kg/m3': 1.0, 'kg/m³': 1.0},
+    }
+    _SPEC_FIELDS = (
+        # (key words, field, unit kind)
+        (('diameter', 'dia'), 'diameter_m', 'length'),
+        (('length', 'len'), 'length_m', 'length'),
+        (('deflection',), 'deflection_percent', 'percent'),
+        (('reaction', 'force'), 'reaction_force_kn', 'force'),
+        (('energy', 'absorption'), 'energy_absorption_kj', 'energy'),
+        (('pressure',), 'pressure_bar', 'pressure'),
+        (('density', 'foam'), 'foam_density_kg_m3', 'density'),
+    )
+
     def parse_fender_specifications(self, spec_dict: Dict[str, str]) -> Dict[str, Any]:
         """
-        Parse fender-specific specifications.
+        Parse fender-specific specifications into SI fields.
+
+        The unit is read from the value ("1500 mm") or from the key in
+        brackets ("Diameter (mm)"). A value without a known unit is not
+        converted; it is listed under ``unparsed`` with the reason.
 
         Args:
             spec_dict: Dictionary of raw specifications
@@ -80,55 +109,42 @@ class FenderScraper(EquipmentScraper):
         Returns:
             Dictionary of parsed fender specifications
         """
-        fender_specs = {}
+        fender_specs: Dict[str, Any] = {}
+        unparsed: Dict[str, str] = {}
 
-        # Extract key specifications
         for key, value in spec_dict.items():
             key_lower = key.lower()
+            for words, field, kind in self._SPEC_FIELDS:
+                if not any(w in key_lower for w in words):
+                    continue
+                number = self._extract_numeric_value(value)
+                if number is None:
+                    unparsed[key] = f"no number in {value!r}"
+                    break
+                unit = self._unit_of(value, key)
+                factor = self._UNIT_FACTORS[kind].get(unit) if unit else None
+                if factor is None:
+                    unparsed[key] = (f"unit {unit!r} not known for {kind}" if unit
+                                     else f"no unit stated in {value!r}")
+                    break
+                fender_specs[field] = number * factor
+                break
 
-            # Diameter
-            if 'diameter' in key_lower or 'dia' in key_lower:
-                diameter = self._extract_numeric_value(value)
-                if diameter:
-                    fender_specs['diameter_m'] = diameter
-
-            # Length
-            elif 'length' in key_lower or 'len' in key_lower:
-                length = self._extract_numeric_value(value)
-                if length:
-                    fender_specs['length_m'] = length
-
-            # Deflection
-            elif 'deflection' in key_lower:
-                deflection = self._extract_numeric_value(value)
-                if deflection:
-                    fender_specs['deflection_percent'] = deflection
-
-            # Reaction force
-            elif 'reaction' in key_lower or 'force' in key_lower:
-                force = self._extract_numeric_value(value)
-                if force:
-                    fender_specs['reaction_force_kn'] = force
-
-            # Energy absorption
-            elif 'energy' in key_lower or 'absorption' in key_lower:
-                energy = self._extract_numeric_value(value)
-                if energy:
-                    fender_specs['energy_absorption_kj'] = energy
-
-            # Pressure (for pneumatic fenders)
-            elif 'pressure' in key_lower:
-                pressure = self._extract_numeric_value(value)
-                if pressure:
-                    fender_specs['pressure_bar'] = pressure
-
-            # Foam density
-            elif 'density' in key_lower or 'foam' in key_lower:
-                density = self._extract_numeric_value(value)
-                if density:
-                    fender_specs['foam_density'] = density
-
+        if unparsed:
+            fender_specs['unparsed'] = unparsed
         return fender_specs
+
+    @staticmethod
+    def _unit_of(value: Any, key: str) -> Optional[str]:
+        """Unit text after the number in *value*, else in brackets in *key*."""
+        m = re.search(r'[-+]?[0-9][0-9,]*\.?[0-9]*\s*([A-Za-z%³/.\-0-9]*[A-Za-z%³])',
+                      str(value))
+        if m:
+            return m.group(1).lower().replace(' ', '')
+        m = re.search(r'[(\[]\s*([^)\]]+?)\s*[)\]]', key)
+        if m:
+            return m.group(1).lower().replace(' ', '')
+        return None
 
     def scrape_nauticexpo(self, url: Optional[str] = None) -> pd.DataFrame:
         """
@@ -407,9 +423,16 @@ class FenderScraper(EquipmentScraper):
         if pd.isna(value_str) or not value_str:
             return None
 
-        # Find first number (int or float)
-        match = re.search(r'([0-9]+\.?[0-9]*)', str(value_str))
+        # First number, with its sign; thousands separators are dropped, so
+        # "1,250 kN" reads 1250, not 1 (#4982). Any other comma ("12,5" as a
+        # decimal comma, or a list) is ambiguous and gives None.
+        match = re.search(r'([-+]?[0-9][0-9,]*\.?[0-9]*)', str(value_str))
         if match:
-            return float(match.group(1))
+            text = match.group(1)
+            if re.fullmatch(r'[-+]?[0-9]{1,3}(,[0-9]{3})+(\.[0-9]*)?', text):
+                text = text.replace(',', '')
+            elif ',' in text.rstrip(','):
+                return None
+            return float(text.rstrip(','))
 
         return None
