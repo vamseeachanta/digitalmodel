@@ -92,6 +92,29 @@ def test_get_riser_dff_emits_f201_citation():
     assert cv.units == "dimensionless"
 
 
+def test_get_riser_dff_without_class_states_high_class_basis():
+    # #2742 item 3: 10.0 is the DNV-OS-F201 High-class value; the note must say so.
+    cv = getters.get_riser_dff(repo_root=_fixture_repo_root())
+    assert "High-class value 10.0" in cv.citation.note
+    assert "Normal 6.0, Low 3.0" in cv.citation.note
+
+
+@pytest.mark.parametrize(("safety_class", "expected"),
+                         [("low", 3.0), ("normal", 6.0), ("high", 10.0)])
+def test_get_riser_dff_by_safety_class(safety_class, expected):
+    cv = getters.get_riser_dff(safety_class=safety_class, repo_root=_fixture_repo_root())
+    assert cv.value == expected
+    assert f"safety class {safety_class.capitalize()}" in cv.citation.note
+    assert cv.citation.code_id == "dnv-os-f201"
+
+
+def test_get_riser_dff_override_cites_class_value():
+    cv = getters.get_riser_dff(safety_class="normal", override=4.0,
+                               repo_root=_fixture_repo_root())
+    assert cv.value == 4.0
+    assert cv.citation.note == "user override; standard value 6.0"
+
+
 def test_get_riser_scf_emits_c203_citation():
     cv = getters.get_riser_scf(repo_root=_fixture_repo_root())
     assert cv.value == 1.0

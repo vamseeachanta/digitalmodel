@@ -42,3 +42,31 @@ def test_absent_dff_standalone_raises(tmp_path):
     with pytest.raises(CitationResolutionError) as exc:
         resolve_dff({}, repo_root=tmp_path)
     assert exc.value.code_id == "dnv-os-f201"
+
+
+# -- #2742 item 3: DNV-OS-F201 DFF by safety class ---------------------------------
+
+
+@pytest.mark.parametrize(
+    ("safety_class", "expected"),
+    [("low", 3.0), ("Normal", 6.0), ("HIGH", 10.0)],
+)
+def test_absent_dff_resolves_by_safety_class(safety_class, expected):
+    # DNV-OS-F201 (2010) Sec.5: DFF 3 / 6 / 10 for Low / Normal / High safety class,
+    # so the allowable damage is 0.333 / 0.167 / 0.100.
+    settings = {"safety_class": safety_class}
+    assert resolve_dff(settings, repo_root=_fixture_repo_root()) == expected
+
+
+def test_unknown_safety_class_is_refused():
+    with pytest.raises(ValueError, match="safety_class"):
+        resolve_dff({"safety_class": "medium"}, repo_root=_fixture_repo_root())
+
+
+def test_explicit_dff_wins_over_safety_class_and_is_listed_unused():
+    from digitalmodel.riser_fatigue.input_keys import refuse_and_list
+
+    settings = {"dff": 3.0, "safety_class": "high"}
+    assert resolve_dff(settings, repo_root=_fixture_repo_root()) == 3.0
+    not_used = refuse_and_list({"riser_fatigue": settings})
+    assert [entry["input"] for entry in not_used] == ["riser_fatigue.safety_class"]

@@ -92,6 +92,9 @@ _YAML_FENCE_RE = re.compile(r"```yaml\s*\n(.*?)\n```", re.DOTALL)
 #: Matches riser_fatigue/touchdown.py TouchdownFatigueInput.dff — the live
 #: riser literal these getters must stay in parity with (#1246 wires the calc).
 RISER_DFF_DEFAULT: Final[float] = 10.0
+#: DNV-OS-F201 (2010) design fatigue factor by safety class (#2742 item 3). The
+#: default above is the High-class value; Normal and Low allow 1/6 and 1/3.
+RISER_DFF_BY_SAFETY_CLASS: Final[dict[str, float]] = {"low": 3.0, "normal": 6.0, "high": 10.0}
 #: Matches riser_fatigue touchdown.py scf default and workflow.py wave scf
 #: default: 1.0 = no stress concentration applied (neutral default).
 RISER_SCF_DEFAULT: Final[float] = 1.0
@@ -121,18 +124,42 @@ class AmjigEnvelopeCriteria:
 
 
 def get_riser_dff(
-    *, override: Optional[float] = None, repo_root: Optional[Path] = None
+    *,
+    safety_class: Optional[str] = None,
+    override: Optional[float] = None,
+    repo_root: Optional[Path] = None,
 ) -> CitedValue:
     """Riser design fatigue factor (DNV-OS-F201): allowable damage = 1/DFF.
+
+    DNV-OS-F201 sets the DFF by safety class: Low 3.0, Normal 6.0, High 10.0.
+    ``safety_class`` selects the value. Without it the High-class value 10.0 is
+    returned, and the citation note says so, since it is conservative for a
+    Normal or Low class riser (#2742 item 3).
 
     ``override`` wins when provided (user-override-wins defense); the citation
     note then records both the override and the standard value.
     """
-    value = RISER_DFF_DEFAULT
-    note = "Design fatigue factor for riser fatigue verdicts (allowable damage = 1/DFF)"
+    if safety_class is None:
+        value = RISER_DFF_DEFAULT
+        note = (
+            "Design fatigue factor for riser fatigue verdicts (allowable damage = 1/DFF); "
+            "safety class not given: High-class value 10.0 (Normal 6.0, Low 3.0)"
+        )
+    else:
+        key = str(safety_class).strip().lower()
+        if key not in RISER_DFF_BY_SAFETY_CLASS:
+            raise ValueError(
+                f"safety_class must be one of low, normal or high, got {safety_class!r}"
+            )
+        value = RISER_DFF_BY_SAFETY_CLASS[key]
+        note = (
+            "Design fatigue factor for riser fatigue verdicts (allowable damage = 1/DFF); "
+            f"safety class {key.capitalize()}: {value}"
+        )
     if override is not None:
+        standard = value
         value = float(override)
-        note = f"user override; standard value {RISER_DFF_DEFAULT}"
+        note = f"user override; standard value {standard}"
     citation = Citation(
         section="Sec.5 (design fatigue factors)",
         note=note,
