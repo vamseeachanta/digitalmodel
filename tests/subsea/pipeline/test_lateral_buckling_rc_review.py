@@ -57,16 +57,21 @@ class TestDnvPublishedCase:
             gamma_eps=2.5, gamma_F=1.0, gamma_c=1.0, alpha_h=0.93, alpha_gw=0.87,
             p_min_pa=21.97e6, p_e_pa=10.06e6)
 
+    # Local pressure taken as sustained: 21.97 MPa inside, 10.06 MPa outside.
+    loads = OperatingLoads(internal_pressure_pa=0.0,
+                           as_laid_internal_pressure_pa=21.97e6,
+                           external_pressure_pa=10.06e6)
+
     def test_strain_resistance(self):
         assert self.crit.strain_resistance(self.pipe) == pytest.approx(0.04186125, rel=1e-6)
 
     def test_index_at_published_design_strain(self):
-        idx = self.crit.index(np.array([0.0455]), self.pipe, OperatingLoads())
+        idx = self.crit.index(np.array([0.0455]), self.pipe, self.loads)
         assert idx[0] == pytest.approx(2.71731, rel=1e-5)
 
     def test_two_percent_factored_strain_fails(self):
         # 2.5 * 0.02 / 0.04186125 = 1.19442 > 1 (the old linear form gave 0.697)
-        idx = self.crit.index(np.array([0.02]), self.pipe, OperatingLoads())
+        idx = self.crit.index(np.array([0.02]), self.pipe, self.loads)
         assert idx[0] == pytest.approx(1.19442, rel=1e-5)
 
 
@@ -81,7 +86,7 @@ def test_dnv_default_pipe_hand_value():
     #           = 0.01728217
     crit = DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=1e6, fu_pa=535e6)
     assert crit.strain_resistance(RCPipe()) == pytest.approx(0.04752596, rel=1e-6)
-    assert crit.allowable_strain(RCPipe(), OperatingLoads()) == pytest.approx(0.01728217, rel=1e-6)
+    assert crit.allowable_strain(RCPipe(), OperatingLoads(external_pressure_pa=1e6)) == pytest.approx(0.01728217, rel=1e-6)
 
 
 # --- 2. Pressure inputs and guards ---------------------------------------
@@ -103,7 +108,7 @@ def test_dnv_uses_minimum_pressure_not_pressure_change():
 def test_dnv_rejects_external_overpressure(p_e):
     crit = DnvDisplacementControlled(p_min_pa=0.0, p_e_pa=p_e)
     with pytest.raises(NotImplementedError, match="external overpressure"):
-        crit.allowable_strain(RCPipe(), OperatingLoads())
+        crit.allowable_strain(RCPipe(), OperatingLoads(external_pressure_pa=p_e))
 
 
 def test_dnv_requires_pressures():
@@ -111,11 +116,77 @@ def test_dnv_requires_pressures():
         DnvDisplacementControlled().allowable_strain(RCPipe(), OperatingLoads())
 
 
-def test_dnv_rejects_thin_wall_nonpositive_resistance():
-    # t/D = 0.003 / 0.3239 = 0.00926 < 0.01: eps_tilde < 0
+# --- r3.1 D/t range of the displacement-controlled check (15 to 45) ------
+
+OD = 0.3239
+
+
+@pytest.mark.parametrize("wt", [0.003, 0.006, 0.025, OD / 45.1, OD / 14.9])
+def test_dnv_rejects_d_over_t_outside_15_45(wt):
+    # 0.3239/0.003 = 107.97, /0.006 = 53.98, /0.025 = 12.956; 45.1 and 14.9
+    # sit just outside the bounds.  The r3 code gave indices 0.42244 (6 mm)
+    # and 0.04510 (25 mm) for 0.1 % strain.
+    crit = DnvDisplacementControlled(p_min_pa=5e6, p_e_pa=0.0)
+    loads = OperatingLoads(internal_pressure_pa=5e6)
+    pipe = RCPipe(wt_m=wt)
+    with pytest.raises(ValueError, match="D/t"):
+        crit.strain_resistance(pipe)
+    with pytest.raises(ValueError, match="D/t"):
+        crit.index([0.001], pipe, loads)
+
+
+def test_dnv_accepts_d_over_t_boundaries():
+    # D/t = 45: t/D - 0.01 = 0.0222222 - 0.01 = 0.0122222
+    #   eps_tilde = 0.0122222 * 0.888069 = 0.01085418
+    #   p_b = 1.154701 * 2/44 * 450 MPa = 23.61887 MPa
+    #   alpha_p = 1 + 20/3 * (14/23.61887)^2 = 1 + 6.66667 * 0.351348 = 3.342320
+    #   eps_c = 0.01085418 * 3.342320 = 0.03627813 (> 0.025: alpha_mat = 1)
+    # D/t = 15: t/D - 0.01 = 0.0566667 ; eps_tilde = 0.05032391
+    #   p_b = 1.154701 * 2/14 * 450 MPa = 74.23075 MPa
+    #   alpha_p = 1 + 6.66667 * (14/74.23075)^2 = 1 + 6.66667 * 0.0355704 = 1.237136
+    #   eps_c = 0.05032390 * 1.237136 = 0.06225750
     crit = DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=1e6)
-    with pytest.raises(ValueError, match="positive"):
-        crit.allowable_strain(RCPipe(wt_m=0.003), OperatingLoads())
+    assert crit.strain_resistance(RCPipe(wt_m=OD / 45)) == pytest.approx(0.03627813, rel=1e-6)
+    assert crit.strain_resistance(RCPipe(wt_m=OD / 15)) == pytest.approx(0.06225750, rel=1e-6)
+
+
+# --- r3.2 public DNV scoring checks the loads ----------------------------
+
+
+def test_dnv_index_rejects_external_pressure_not_in_loads():
+    # r3 gave allowable 0.00839658 and index 0.17183 with p_e_pa = 0 while the
+    # loads carry 15 MPa outside; both public paths must now raise.
+    pipe = RCPipe(wt_m=0.0072)
+    loads = OperatingLoads(internal_pressure_pa=0.0, as_laid_internal_pressure_pa=15e6,
+                           external_pressure_pa=15e6)
+    crit = DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=0.0, alpha_gw=0.6)
+    with pytest.raises(ValueError, match="external_pressure_pa"):
+        crit.allowable_strain(pipe, loads)
+    with pytest.raises(ValueError, match="external_pressure_pa"):
+        crit.index([0.0014427449], pipe, loads)
+
+
+def test_dnv_index_rejects_p_min_above_operating_pressure():
+    loads = OperatingLoads(internal_pressure_pa=5e6, external_pressure_pa=1e6)
+    crit = DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=1e6)
+    with pytest.raises(ValueError, match="p_min_pa"):
+        crit.allowable_strain(RCPipe(), loads)
+    with pytest.raises(ValueError, match="p_min_pa"):
+        crit.index([0.001], RCPipe(), loads)
+
+
+def test_dnv_index_takes_external_pressure_from_loads():
+    # Equal 15 MPa pressures, t 7.2 mm, alpha_gw 0.6: alpha_p = 1,
+    # eps_tilde = (0.0072/0.3239 - 0.01) 0.888069 0.6 = 0.00651617,
+    # alpha_mat 0.6: eps_c = 0.00390970 ; allowable = /2.75 = 0.00142171
+    # index at 0.0014427449 = 1.01480
+    pipe = RCPipe(wt_m=0.0072)
+    loads = OperatingLoads(internal_pressure_pa=0.0, as_laid_internal_pressure_pa=15e6,
+                           external_pressure_pa=15e6)
+    for pe in (None, 15e6):
+        crit = DnvDisplacementControlled(p_min_pa=15e6, p_e_pa=pe, alpha_gw=0.6)
+        assert crit.allowable_strain(pipe, loads) == pytest.approx(0.00142171, rel=1e-5)
+        assert crit.index([0.0014427449], pipe, loads)[0] == pytest.approx(1.01480, rel=1e-5)
 
 
 @pytest.mark.parametrize("kw", [dict(gamma_eps=0.0), dict(gamma_F=-1.0),

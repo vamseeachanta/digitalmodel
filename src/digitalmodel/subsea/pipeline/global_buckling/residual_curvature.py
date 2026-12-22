@@ -64,7 +64,9 @@ states do not borrow the operating pressure.  The solver's
 ``internal_pressure_pa`` is the pressure change from as-laid; the actual
 as-laid internal and external pressures are separate inputs.  External
 overpressure (the combined branch with collapse) is not implemented: the
-final state raises and an intermediate state's index is NaN.
+final state raises and an intermediate state's index is NaN.  The check is
+applied only for 15 <= D/t <= 45 (Selker et al. 2022; Karamanos, sec.
+8.3.5.1); other pipes raise.
 
 Strain recovery: the compressive strain is ``|kappa - kappa_0| r_o - N / EA``
 with the true wall force ``N = S_eff + p_i A_i - p_e A_o`` (Orcina, strain
@@ -334,6 +336,12 @@ class SolverSettings:
 # ---------------------------------------------------------------------------
 
 
+# D/t range of the displacement-controlled local buckling check
+# (Selker et al. 2022, IJOPE jc828; Karamanos, sec. 8.3.5.1, Eqs. 8.46-8.47).
+D_OVER_T_MIN = 15.0
+D_OVER_T_MAX = 45.0
+
+
 @dataclass(frozen=True)
 class DnvDisplacementControlled:
     """DNV-ST-F101 local buckling, displacement-controlled, p_min >= p_e.
@@ -346,9 +354,13 @@ class DnvDisplacementControlled:
                 state with min(p_min_pa, actual internal pressure of the
                 state), so a lay or pressure-ramp state does not borrow the
                 operating pressure benefit.
-    p_e_pa      external pressure [Pa]; required for the stand-alone check.
-                In the solver ``None`` takes ``OperatingLoads.external_pressure_pa``
-                and a different value raises.
+    p_e_pa      external pressure [Pa].  ``allowable_strain`` and ``index``
+                (and the solver) take ``OperatingLoads.external_pressure_pa``
+                for ``None`` and raise for a different value; they also raise
+                when p_min_pa exceeds the operating internal pressure.
+                ``strain_resistance`` is the pressure-only calculation.
+
+    Valid for 15 <= D/t <= 45; other pipes raise ``ValueError``.
     gamma_eps   resistance strain factor gamma_SC,DC [-]; 2.5 is the value of
                 DNV's medium safety class worked example, to be checked
     gamma_F     functional load effect factor [-], to be checked
@@ -396,7 +408,9 @@ class DnvDisplacementControlled:
         return 2.0 / math.sqrt(3.0) * 2.0 * t / (d - t) * f_cb
 
     def strain_resistance(self, pipe: RCPipe) -> float:
-        """Characteristic strain resistance eps_c [-]."""
+        """Characteristic strain resistance eps_c [-] from this criterion's
+        own pressures (pressure-only; ``allowable_strain`` and ``index``
+        also check them against the operating loads)."""
         if self.p_min_pa is None or self.p_e_pa is None:
             raise ValueError("p_min_pa and p_e_pa are required for the DNV check")
         if self.p_min_pa < self.p_e_pa:
@@ -404,10 +418,12 @@ class DnvDisplacementControlled:
                 "external overpressure (p_min < p_e) needs the combined "
                 "collapse branch, which is not implemented")
         d, t = pipe.od_m, pipe.wt_m
-        eps_t = (t / d - 0.01) * (0.85 / self.alpha_h) ** 1.5 * self.alpha_gw
-        if not eps_t > 0.0:
+        d_t = d / t
+        if not D_OVER_T_MIN * (1 - 1e-9) <= d_t <= D_OVER_T_MAX * (1 + 1e-9):
             raise ValueError(
-                f"strain resistance must be positive: t/D = {t / d:.5f} <= 0.01")
+                f"D/t = {d_t:.4f} is outside the {D_OVER_T_MIN:g} to "
+                f"{D_OVER_T_MAX:g} range of the displacement-controlled check")
+        eps_t = (t / d - 0.01) * (0.85 / self.alpha_h) ** 1.5 * self.alpha_gw
         ratio = (self.p_min_pa - self.p_e_pa) / self.burst_resistance(pipe)
         alpha_p = 1.0 + 20.0 / 3.0 * ratio**2
         base = alpha_p * eps_t
@@ -430,22 +446,43 @@ class DnvDisplacementControlled:
         if self.p_min_pa is None:
             raise ValueError("p_min_pa and p_e_pa are required for the DNV check")
         p_e = p_external_pa if self.p_e_pa is None else self.p_e_pa
-        if abs(p_e - p_external_pa) > 1e-9 * max(1.0, p_external_pa):
-            raise ValueError(
-                f"criterion p_e_pa = {p_e!r} differs from the loads' "
-                f"external_pressure_pa = {p_external_pa!r}")
         p_min = min(self.p_min_pa, p_internal_pa)
         if p_min < p_e:
             return None
         return replace(self, p_min_pa=p_min, p_e_pa=p_e)
 
+    def for_loads(self, loads: OperatingLoads):
+        """This criterion checked against the operating loads.
+
+        ``p_e_pa`` must equal ``loads.external_pressure_pa`` (``None`` takes
+        it) and ``p_min_pa`` must not exceed the operating internal pressure
+        (as-laid + dp_i); otherwise ``ValueError``.  A state criterion from
+        ``at_state`` passes, since its p_min is at most the state's pressure.
+        """
+        if self.p_min_pa is None:
+            raise ValueError("p_min_pa and p_e_pa are required for the DNV check")
+        p_ext = loads.external_pressure_pa
+        p_e = p_ext if self.p_e_pa is None else self.p_e_pa
+        if abs(p_e - p_ext) > 1e-9 * max(1.0, p_ext):
+            raise ValueError(
+                f"criterion p_e_pa = {p_e!r} differs from the loads' "
+                f"external_pressure_pa = {p_ext!r}")
+        p_op = loads.internal_pressure_at(1.0)
+        if self.p_min_pa > p_op * (1.0 + 1e-12):
+            raise ValueError(
+                f"p_min_pa = {self.p_min_pa!r} exceeds the operating internal "
+                f"pressure {p_op!r} (as-laid + dp_i): a minimum sustained "
+                "pressure cannot exceed the actual pressure")
+        return replace(self, p_e_pa=p_e)
+
     def allowable_strain(self, pipe: RCPipe, loads: OperatingLoads) -> float:
         """Allowable compressive strain eps_c / (gamma_eps gamma_F gamma_c) [-]."""
-        return self.strain_resistance(pipe) / (self.gamma_eps * self.gamma_F * self.gamma_c)
+        return (self.for_loads(loads).strain_resistance(pipe)
+                / (self.gamma_eps * self.gamma_F * self.gamma_c))
 
     def index(self, strain: np.ndarray, pipe: RCPipe, loads: OperatingLoads) -> np.ndarray:
         return (self.gamma_eps * self.gamma_F * self.gamma_c * np.asarray(strain)
-                / self.strain_resistance(pipe))
+                / self.for_loads(loads).strain_resistance(pipe))
 
 
 @dataclass(frozen=True)
@@ -962,14 +999,9 @@ def _state_criterion(criterion, loads: OperatingLoads, p_frac: float,
     at_state = getattr(criterion, "at_state", None)
     if at_state is None:
         return criterion
-    p_i = loads.internal_pressure_at(p_frac)
-    p_min = getattr(criterion, "p_min_pa", None)
-    if final and p_min is not None and p_min > p_i * (1.0 + 1e-12):
-        raise ValueError(
-            f"p_min_pa = {p_min!r} exceeds the operating internal pressure "
-            f"{p_i!r} (as-laid + dp_i): a minimum sustained pressure cannot "
-            "exceed the actual pressure")
-    out = at_state(p_i, loads.external_pressure_pa)
+    if final and hasattr(criterion, "for_loads"):
+        criterion.for_loads(loads)
+    out = at_state(loads.internal_pressure_at(p_frac), loads.external_pressure_pa)
     if out is None and final:
         raise NotImplementedError(
             "external overpressure (p_min < p_e) needs the combined "
