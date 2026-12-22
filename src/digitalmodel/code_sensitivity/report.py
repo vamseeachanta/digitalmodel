@@ -103,6 +103,11 @@ _REFERENCES = {
                            for k, v in {"gross_mass_t": (40.0, 300.0), "location": ("offshore", "onshore"),
                                         "operational_class": ("R60",), "net_area_mm2": (4000.0, 25_000.0),
                                         "yield_strength_mpa": (355.0,)}.items()},
+    "splash_corrosion_allowance": {k: InputReference(v, "tests/code_sensitivity/test_splash_allowance_codes.py",
+                                                     interval=k in ("design_life_yr", "coating_credit_yr"))
+                                   for k, v in {"design_life_yr": (15.0, 25.0), "coating": ("thin", "thick"),
+                                                "coating_credit_yr": (0.0, 5.0),
+                                                "provided_allowance_mm": (10.0, None)}.items()},
 }
 
 

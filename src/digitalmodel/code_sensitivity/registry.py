@@ -21,6 +21,7 @@ from .corroded_pipe import CORRODED_PIPE_PRESSURE
 from .tubular_column import TUBULAR_COLUMN
 from .berthing import BERTHING_ENERGY
 from .lift_point import LIFT_POINT_TENSION
+from .splash_allowance import SPLASH_CORROSION_ALLOWANCE
 from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
 
 LRFD = "partial factors (LRFD)"
@@ -471,6 +472,7 @@ REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
     CORRODED_PIPE_PRESSURE, TUBULAR_COLUMN,
     BERTHING_ENERGY,
     LIFT_POINT_TENSION,
+    SPLASH_CORROSION_ALLOWANCE,
 )}
 
 # Multi-code source modules without an entry yet, and why. The list may only shrink.
