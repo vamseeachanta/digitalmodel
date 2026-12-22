@@ -116,6 +116,33 @@ def _output_column(runs: pd.DataFrame, inputs: list[str], name: str, role: str) 
     return name
 
 
+def _check_output_keys(
+    outputs: Mapping[str, float], inputs: list[str], sources: dict[str, str]
+) -> None:
+    """Refuse output keys that share a run-matrix column.
+
+    ``run_matrix`` stores an output named like a prior as ``output_<name>``,
+    so ``qi`` and ``output_qi`` would land in one column and the later key
+    would win. Each column shall also come from the same evaluator key on
+    every row; ``sources`` maps column to key across the samples.
+    """
+    seen: dict[str, str] = {}
+    for key in outputs:
+        column = f"output_{key}" if key in inputs else key
+        if column in seen:
+            raise ValueError(
+                f"evaluator outputs {seen[column]!r} and {key!r} both map to "
+                f"column {column!r}; rename one of them"
+            )
+        seen[column] = key
+        first = sources.setdefault(column, key)
+        if first != key:
+            raise ValueError(
+                f"column {column!r} comes from evaluator key {first!r} on one row "
+                f"and {key!r} on another; return one key on every row"
+            )
+
+
 def run_study(study: UncertaintyStudy) -> StudyResult:
     """Sample, evaluate and summarise one study.
 
@@ -130,15 +157,20 @@ def run_study(study: UncertaintyStudy) -> StudyResult:
     if clash:
         raise ValueError(f"constants repeat prior names: {clash}")
     evaluator = resolve_evaluator(study)
+    inputs = list(samples.columns)
+    sources: dict[str, str] = {}
 
     def call(sample: dict[str, float]) -> Mapping[str, float]:
         merged = {**constants, **sample}
         if hasattr(evaluator, "run"):
-            return evaluator.run(merged)
-        return evaluator(merged)
+            outputs = evaluator.run(merged)
+        else:
+            outputs = evaluator(merged)
+        if isinstance(outputs, Mapping):
+            _check_output_keys(outputs, inputs, sources)
+        return outputs
 
     runs = run_matrix(call, samples)
-    inputs = list(samples.columns)
     primary = _output_column(runs, inputs, study.outputs.primary, "primary output")
     screening = study.outputs.screening
     fraction = None

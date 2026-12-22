@@ -154,3 +154,45 @@ def test_figures_render(tmp_path):
     fig.savefig(tmp_path / "fan.png")
     assert (tmp_path / "tornado.png").stat().st_size > 0
     assert (tmp_path / "fan.png").stat().st_size > 0
+
+
+def _qi_study(builtin):
+    return UncertaintyStudy.model_validate({
+        "priors": [{"name": "qi", "dist": "uniform", "low": 1000.0, "high": 2000.0}],
+        "doe": {"method": "lhs", "n_samples": 400, "seed": 7},
+        "evaluator": {"builtin": builtin},
+        "outputs": {
+            "primary": "cumulative",
+            "screening": {"metric": "output_qi", "operator": ">=", "threshold": 1500.0},
+        },
+    })
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_two_keys_for_one_column_are_refused(monkeypatch, reverse):
+    # Review R2.3: qi and output_qi both map to column output_qi; the last
+    # key won, so the screening share was 0% or 100% by key order.
+    def both(s):
+        q = s["qi"]
+        items = [("cumulative", q), ("qi", 2.0 * q), ("output_qi", q / 2.0)]
+        if reverse:
+            items[1], items[2] = items[2], items[1]
+        return dict(items)
+
+    monkeypatch.setitem(BUILTIN_EVALUATORS, "both", both)
+    # run_matrix reports the row: "Evaluator failed at row 0: ...".
+    with pytest.raises(RuntimeError, match="both map to column 'output_qi'"):
+        run_study(_qi_study("both"))
+
+
+def test_one_column_fed_by_different_keys_is_refused(monkeypatch):
+    # Review R2.3: qi on rows below 1500, output_qi above it; column
+    # output_qi is full, yet neither key is returned on every row.
+    def split(s):
+        q = s["qi"]
+        key = "qi" if q < 1500.0 else "output_qi"
+        return {"cumulative": q, key: q}
+
+    monkeypatch.setitem(BUILTIN_EVALUATORS, "split", split)
+    with pytest.raises(RuntimeError, match="column 'output_qi' comes from evaluator key"):
+        run_study(_qi_study("split"))
