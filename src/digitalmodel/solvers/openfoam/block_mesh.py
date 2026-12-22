@@ -39,7 +39,7 @@ def boundary_patch_types(
 # The single hex block and its six boundary patches are fixed; only the vertex
 # coordinates, cell counts and no-slip patch types vary with the case.
 _BLOCK_MESH_TEMPLATE = """
-convertToMeters 1;
+scale 1;
 
 vertices
 (

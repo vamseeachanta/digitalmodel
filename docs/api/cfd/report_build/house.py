@@ -37,6 +37,17 @@ _STYLE_EXTRA = """
 """
 
 
+def solver_label(source: Path | dict) -> str:
+    """Only attribute a release to a solve when its own evidence supplies it."""
+    if isinstance(source, Path):
+        manifest = source / "run_manifest.json"
+        source = json.loads(manifest.read_text()) if manifest.is_file() else {}
+    version = source.get("openfoam_version")
+    if isinstance(version, str) and re.fullmatch(r"v[0-9]{4}", version):
+        return f"OpenFOAM {version}"
+    return "OpenFOAM"
+
+
 def house_style(repo_root: Path) -> str:
     """The suite's existing <style> block + interactive-component additions."""
     src = (repo_root / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text()

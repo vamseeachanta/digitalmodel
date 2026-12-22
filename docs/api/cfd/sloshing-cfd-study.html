@@ -31,7 +31,7 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-si
   gravity-driven sloshing mode; tune it near a vessel's roll period and it acts as a passive tuned-liquid
   (anti-roll) damper. This page showcases the 2D VOF CFD that pins the analytical master curve to measured
   data and shows how forced roll excites the resonance.</p>
-  <p style="margin-top:14px"><span class="badge">VERIFIED &middot; real OpenFOAM v2312</span></p>
+  <p style="margin-top:14px"><span class="badge">VERIFIED &middot; real OpenCFD OpenFOAM</span></p>
   <div class="meta">
     <div><b>Solver</b><span>interFoam (VOF), OpenFOAM ESI v2312</span></div>
     <div><b>CFD cases</b><span>171 (2D)</span></div>
@@ -39,7 +39,7 @@ footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-si
     <div><b>Resonance</b><span>at natural period</span></div>
   </div>
 </header>
-<figure style="margin:16px 0;text-align:center"><img src="viz/effect-of-roll.gif" alt="The effect of forced roll — same tank, same 70% fill. LEFT: with roll, the free surface piles up and sloshes wall-to-wall. RIGHT: without roll, it stays flat and calm. Live 2D VOF (OpenFOAM v2312) free-surface fields." loading="lazy" style="max-width:820px;width:100%;border:1px solid var(--line);border-radius:8px"><figcaption class="cap">The effect of forced roll — same tank, same 70% fill. LEFT: with roll, the free surface piles up and sloshes wall-to-wall. RIGHT: without roll, it stays flat and calm. Live 2D VOF (OpenFOAM v2312) free-surface fields.</figcaption></figure>
+<figure style="margin:16px 0;text-align:center"><img src="viz/effect-of-roll.gif" alt="The effect of forced roll — same tank, same 70% fill. LEFT: with roll, the free surface piles up and sloshes wall-to-wall. RIGHT: without roll, it stays flat and calm. Live 2D VOF (OpenCFD OpenFOAM) free-surface fields." loading="lazy" style="max-width:820px;width:100%;border:1px solid var(--line);border-radius:8px"><figcaption class="cap">The effect of forced roll — same tank, same 70% fill. LEFT: with roll, the free surface piles up and sloshes wall-to-wall. RIGHT: without roll, it stays flat and calm. Live 2D VOF (OpenCFD OpenFOAM) free-surface fields.</figcaption></figure>
 
 <h2>1 &middot; Natural period — CFD vs analytical (without forced roll)</h2>
 <p>A free-decay run rings down a small first-mode perturbation in a static rectangular tank; the FFT
@@ -276,7 +276,7 @@ to read the anticipated wait for a proposed mesh / case count / fan-out.</p>
 <p class="cap">Caveats: Contention is memory-bandwidth-bound (not compute-bound): 14-16 concurrent interFoam on 32 cores / 31 GB slow each ~2.3x; the 22-28 us/cell·ts figures are batch-specific artifacts, not physics. · No large intrinsic moving-mesh premium: the raw 12→22→28 ordering conflates mesh motion with contention; use ~12-17 us intrinsic for 2D planning. · Adaptive-timestep variance: forced/backbone timesteps vary ±10-20% case-to-case with the free-surface dynamics; runtimes are medians, not guarantees. · 2D→3D is an unmeasured extrapolation (assumed 1.2× 3D cost/cell); the ~1-2.5 h MPI figure must be benchmarked on this host before it is promised. · Fan-out speedup is a ~7-10x range: the serial baseline is 247 min (measured 309 s/case) to 336 min (sim-time-scaled); sub-14 case counts finish in a single wave.</p>
 
 <h2>Method &amp; provenance</h2>
-<p>2D <code>interFoam</code> (VOF) on OpenFOAM ESI v2312. Free-decay: static slip-wall tank, first-mode cosine
+<p>2D <code>interFoam</code> (VOF) on OpenCFD OpenFOAM. Free-decay: static slip-wall tank, first-mode cosine
 perturbation, FFT of the wall free-surface. Forced roll: rigid whole-mesh roll via the ESI solidBody motion
 solver, partial fill snapped to a cell face, wall run-up + tank reaction-moment reduced to in-phase / quadrature
 coefficients. Engines and validated cases ship in <code>digitalmodel</code>
@@ -323,5 +323,5 @@ functions
 <code>digitalmodel/solvers/openfoam/validation/sloshing_2d.py</code>.</p>
 
 <footer>Built by <code>scripts/capabilities/build_sloshing_cfd_showcase.py</code> from the committed CFD
-manifests. Part of the digitalmodel OpenFOAM verification suite — computed on real OpenFOAM ESI v2312, not mocked.</footer>
+manifests. Part of the digitalmodel OpenFOAM verification suite — computed on real OpenCFD OpenFOAM, not mocked.</footer>
 </div></body></html>

@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,7 @@ from digitalmodel.solvers.openfoam.prebuilt_mesh import (
     PrebuiltMeshError,
     prepare_prebuilt_execution,
 )
+from digitalmodel.solvers.openfoam_runtime import resolve_openfoam
 from digitalmodel.solvers.openfoam.smoke import (
     SmokeError,
     SmokeResult,
@@ -51,7 +53,6 @@ from digitalmodel.solvers.openfoam.validation.sloshing_3d import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_INPUT = REPO_ROOT / "examples/cfd/synthetic_l_tank/input.yml"
 DEFAULT_EVIDENCE = REPO_ROOT / "docs/api/cfd/synthetic-l-tank-smoke.json"
-OPENFOAM_PACKAGE_VERSION = "2312.260127-2"
 OPENMPI_PACKAGE_VERSION = "4.1.6-7ubuntu2"
 ASSETUTILITIES_COMMIT = "993f1b5ddc90b56ecf531bedb1b84f5efe096700"
 ASSETUTILITIES_ROOT = (REPO_ROOT.parent / "assetutilities").resolve()
@@ -98,17 +99,19 @@ def run_pipeline(
     spec, source, case = _prepare_case(
         work_dir, input_yaml, cpb, end_time, delta_t, ranks
     )
-    bridge = prepare_gmsh_poly_mesh(case, source, toolchain=_toolchain())
-    execution = prepare_prebuilt_execution(case, bridge.manifest_path)
+    toolchain, env = _toolchain()
+    runner = partial(subprocess.run, env=env)
+    bridge = prepare_gmsh_poly_mesh(case, source, toolchain=toolchain, command_runner=runner)
+    execution = prepare_prebuilt_execution(case, bridge.manifest_path, env=env)
     return _execute_attested_smoke(
         plan, execution, bridge, spec, evidence, end_time, time_precision,
-        execution_class, dispatcher, source_before, dependency_before,
+        execution_class, dispatcher, source_before, dependency_before, runner,
     )
 
 
 def _execute_attested_smoke(
     plan, execution, bridge, spec, evidence, end_time, time_precision,
-    execution_class, dispatcher, source_before, dependency_before,
+    execution_class, dispatcher, source_before, dependency_before, runner,
 ) -> SmokeResult:
     try:
         artifacts = _capture_pre_run_artifacts(execution.case_dir)
@@ -122,6 +125,7 @@ def _execute_attested_smoke(
             length=spec.tank.length,
             rotation_radians=angle,
             origin=origin,
+            runner=runner,
         )
         execution.verify_unchanged()
         source_after = _source_provenance()
@@ -190,21 +194,29 @@ def _prepare_case(
     return spec, source, case
 
 
-def _toolchain() -> BridgeToolchain:
+def _toolchain() -> tuple[BridgeToolchain, dict[str, str]]:
     try:
         import gmsh
     except ImportError as exc:
         raise SmokeError("locked CFD environment cannot import gmsh") from exc
     if gmsh.__version__ != "4.15.1":
         raise SmokeError(f"gmsh must equal 4.15.1, received {gmsh.__version__}")
+    try:
+        foam = resolve_openfoam()
+        env = foam.environment()
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise SmokeError(str(exc)) from exc
+    package = foam.root.name + "-default"
+    build = _package_version(package)
+    if not build.startswith(foam.version[1:] + "."):
+        raise SmokeError(f"{package} does not match {foam.version}: {build}")
     return BridgeToolchain(
-        gmsh.__version__,
-        _package_version("openfoam2312-default", OPENFOAM_PACKAGE_VERSION),
-        _package_version("openmpi-bin", OPENMPI_PACKAGE_VERSION),
-    )
+        gmsh.__version__, build, _package_version("openmpi-bin", OPENMPI_PACKAGE_VERSION),
+        str(foam.root),
+    ), env
 
 
-def _package_version(package: str, expected: str) -> str:
+def _package_version(package: str, expected: str | None = None) -> str:
     try:
         process = subprocess.run(
             ["dpkg-query", "-W", "-f=${Version}", package],
@@ -217,7 +229,7 @@ def _package_version(package: str, expected: str) -> str:
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise SmokeError(f"cannot attest {package}: {exc}") from exc
     actual = process.stdout.strip()
-    if process.returncode != 0 or actual != expected:
+    if process.returncode != 0 or not actual or (expected and actual != expected):
         raise SmokeError(f"{package} must equal {expected}, received {actual or 'missing'}")
     return actual
 
