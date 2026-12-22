@@ -124,7 +124,7 @@ def _make_case(tmp_path: Path) -> Path:
 def _patch(monkeypatch, ladder_log: str, calls: list[list[str]]) -> None:
     monkeypatch.setattr(
         "digitalmodel.solvers.openfoam.runner.shutil.which",
-        lambda name: f"/usr/bin/{name}",
+        lambda name, *, path: f"/usr/bin/{name}",
     )
     checks = {"n": 0}
 
@@ -162,6 +162,7 @@ def test_plan_inserts_check_between_ladder_and_snappy() -> None:
     assert last_refine < first < names.index("snappyHexMesh")
 
 
+@pytest.mark.usefixtures("foam_install")
 def test_gate_failure_stops_before_snappy(tmp_path: Path, monkeypatch) -> None:
     case = _make_case(tmp_path)
     calls: list[list[str]] = []
@@ -178,7 +179,7 @@ def test_gate_failure_stops_before_snappy(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_gate_pass_keeps_ladder_log_and_continues(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch, foam_install
 ) -> None:
     case = _make_case(tmp_path)
     calls: list[list[str]] = []
@@ -188,10 +189,12 @@ def test_gate_pass_keeps_ladder_log_and_continues(
     )
     result = OpenFOAMRunner(cfg).run(case)
     assert result.status is OpenFOAMRunStatus.COMPLETED
+    assert result.metadata["openfoam_path"] == str(foam_install)
     assert "faces: 56." in (case / "log.checkMesh.ladder").read_text()
     assert "Max: 60" in (case / "log.checkMesh").read_text()
 
 
+@pytest.mark.usefixtures("foam_install")
 def test_unreadable_ladder_log_fails_closed(tmp_path: Path, monkeypatch) -> None:
     case = _make_case(tmp_path)
     _patch(monkeypatch, "Mesh OK.\nEnd\n", [])
