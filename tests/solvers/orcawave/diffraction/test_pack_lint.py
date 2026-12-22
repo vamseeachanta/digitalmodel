@@ -212,3 +212,64 @@ def test_citation_source_rejects_non_text_output(monkeypatch):
     monkeypatch.setattr(sys.modules[__name__], "read_evidence", lambda *args: None)
     with pytest.raises(AssertionError, match="Citation source must be bytes"):
         source_at.__wrapped__("unused", "example.py")
+
+
+# Issue 2738: a row is `fixed` only when a solver-free regression in
+# test_pack_gates.py exercises the corrected behaviour named in its reason.
+FIXED_REGRESSIONS = {
+    "S009": ("test_g5_state_refuses_incomplete_results", "test_quality_state_matches_checks"),
+    "S017": ("test_uncomputed_checks_never_pass",),
+    "S018": ("test_uncomputed_checks_never_pass",),
+    "S019": ("test_uncomputed_checks_never_pass",),
+    "S020": ("test_uncomputed_checks_never_pass",),
+    "S033": ("test_g0_components_missing_sources_rejected_before_allocation",),
+    "S034": ("test_g0_components_missing_sources_rejected_before_allocation",),
+    "S073": ("test_g0_geometry_absence_refused_before_work",),
+    "S074": ("test_geometry_results_are_transactional",),
+    "S076": ("test_g0_geometry_absence_refused_before_work",
+             "test_geometry_results_are_transactional"),
+}
+
+
+def check_fixed_rows(dispositions, gate_tests):
+    fixed = {key for key, record in dispositions.items() if record["status"] == "fixed"}
+    assert fixed == set(FIXED_REGRESSIONS), f"fixed rows without a bound regression: {fixed ^ set(FIXED_REGRESSIONS)}"
+    for key in sorted(fixed):
+        assert "Resolved on main" in dispositions[key]["reason"], f"fixed row lacks resolution: {key}"
+        for name in FIXED_REGRESSIONS[key]:
+            assert re.search(rf"^def {name}\(", gate_tests, re.MULTILINE), f"missing regression {name} for {key}"
+    for key, record in dispositions.items():
+        if record["status"] == "deferred":
+            assert "Resolved on main:" not in record["reason"], f"resolved row still deferred: {key}"
+
+
+def _gate_inputs():
+    records = json.loads((DOCS / "gate-dispositions.json").read_text(encoding="utf-8"))
+    gate_tests = (Path(__file__).parent / "test_pack_gates.py").read_text(encoding="utf-8")
+    return records, gate_tests
+
+
+def test_fixed_dispositions_are_bound_to_regressions():
+    check_fixed_rows(*_gate_inputs())
+
+
+def test_resolved_row_left_deferred_is_rejected():
+    records, gate_tests = _gate_inputs()
+    records["S009"]["status"] = "deferred"
+    with pytest.raises(AssertionError, match="fixed rows without a bound regression"):
+        check_fixed_rows(records, gate_tests)
+
+
+def test_deferred_row_claiming_resolution_is_rejected(monkeypatch):
+    records, gate_tests = _gate_inputs()
+    records["S009"]["status"] = "deferred"
+    monkeypatch.delitem(FIXED_REGRESSIONS, "S009")
+    with pytest.raises(AssertionError, match="resolved row still deferred: S009"):
+        check_fixed_rows(records, gate_tests)
+
+
+def test_fixed_row_without_regression_is_rejected():
+    records, gate_tests = _gate_inputs()
+    gate_tests = gate_tests.replace("def test_uncomputed_checks_never_pass(", "def renamed(")
+    with pytest.raises(AssertionError, match="missing regression test_uncomputed_checks_never_pass"):
+        check_fixed_rows(records, gate_tests)

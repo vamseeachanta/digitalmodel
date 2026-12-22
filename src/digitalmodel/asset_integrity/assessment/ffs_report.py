@@ -51,6 +51,9 @@ _VERDICT_COLORS = {
 }
 _DEFAULT_COLOR = "#757575"
 
+#: Default footer methodology for the API 579-1 Part 4/5 report (#2331).
+API_579_FOOTER = "API 579-1/ASME FFS-1 2021 Edition criteria are applied."
+
 
 def _fixed_beside(value: float, digits: int, limit: float, failing: bool) -> str:
     """``value`` to ``digits`` decimals; beside a fail it gains digits until it no
@@ -578,7 +581,18 @@ class FFSReport:
         )
 
     @staticmethod
-    def _html_foot(applicability: Optional[Applicability] = None) -> str:
+    def _html_foot(
+        applicability: Optional[Applicability] = None,
+        methodology: str = API_579_FOOTER,
+    ) -> str:
+        """Close the report with the flags raised and the method actually applied.
+
+        ``methodology`` states the criteria the report applied.  A report built
+        from B31G/DNV or a membrane screen names that basis instead of the
+        API 579-1 default (#2331); an empty statement is rejected.
+        """
+        if not isinstance(methodology, str) or not methodology.strip():
+            raise ValueError("methodology must name the criteria the report applied")
         flags = ""
         if applicability is not None and not applicability.ok:
             items = "".join(
@@ -601,7 +615,7 @@ class FFSReport:
             "All results are based on the data and assumptions provided. "
             "Engineering judgement is required to interpret results near acceptance limits. "
             "This report does not constitute a certified engineering assessment. "
-            "API 579-1/ASME FFS-1 2021 Edition criteria are applied."
+            f"{html.escape(methodology.strip())}"
             "</div>\n</body>\n</html>"
         )
 
