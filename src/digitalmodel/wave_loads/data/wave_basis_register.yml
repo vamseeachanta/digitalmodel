@@ -117,12 +117,12 @@ values:
     clause_status: to verify
     meaning: "wave kinematics factor ranges (directional spreading and irregularity)"
   iso19901.kinematics_factor:
-    value: {tropical: [0.85, 0.95], extratropical: [0.95, 1.0]}
+    value: null
     unit: "-"
     document: iso-19901-1
-    clause: "Clause 8 / Annex A wave kinematics factor (clause to verify); ISO 19902 Clause 9 applies it"
-    clause_status: to verify
-    meaning: "wave kinematics factor ranges"
+    clause: "Annex A, A.8.7.2, Table A.2 directional spreading factor by storm type and latitude (2005 edition, p. 56); ISO 19902 Clause 9 applies it"
+    clause_status: confirmed
+    meaning: "directional spreading (kinematics) factor for the ISO basis; Table A.2 values are not held, so the caller supplies the factor. The tropical 0.85-0.95 and extratropical 0.95-1.0 ranges held here before are the API RP 2A-WSD 2.3.1b(3) ranges, not Table A.2 values"
   dnv.kinematics_factor:
     value: 1.0
     unit: "-"
