@@ -408,3 +408,37 @@ def test_openfoam_case_counts_physical_cores():
 
     assert CASES["openfoam"]().cores_kind == "physical"
     assert CASES["orcawave"]().cores_kind == "logical"
+
+
+def _writing_case(outcomes):
+    """A fake case that leaves a partial output in its work folder."""
+    queue = list(outcomes)
+
+    def run(work_dir, variant):
+        (work_dir / "partial.log").write_text("solver output")
+        outcome = queue.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    return runner.Case(name="fake", solver="fake", variants=[1], run=run,
+                       version=lambda: "1.0", rel_tol=1e-6, abs_tol=0.0)
+
+
+def test_failed_repeat_work_is_retained_and_successful_work_cleaned(tmp_path):
+    # Issue #2124: failure must not delete the attempt's inputs and partial output.
+    case = _writing_case([_ok(10, 1.0), {"ok": False, "error": "licence"},
+                          RuntimeError("no solver")])
+    entry = _run([case], tmp_path, repeats=3)["results"][0]
+    assert entry["retained_failed_work"] == ["fake-1-1", "fake-1-2"]
+    assert not (tmp_path / "fake-1-0").exists()
+    for name in entry["retained_failed_work"]:
+        assert (tmp_path / name / "partial.log").read_text() == "solver output"
+    assert entry["errors"][0] == "licence"
+    assert entry["complete"] is False
+
+
+def test_successful_pack_retains_no_work(tmp_path):
+    entry = _run([_writing_case([_ok(10, 1.0)])], tmp_path, repeats=1)["results"][0]
+    assert entry["retained_failed_work"] == []
+    assert not (tmp_path / "fake-1-0").exists()

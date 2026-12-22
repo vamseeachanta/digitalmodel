@@ -215,7 +215,8 @@ def _run_variant(case, variant, root, repeats, warmup, load_sampler, allow_busy,
     entry = {"case": case.name, "solver": case.solver, "variant": variant,
              "variant_label": case.variant_label, "warmup": warmup,
              "solver_version": case.version(), "rel_tol": case.rel_tol,
-             "abs_tol": case.abs_tol, "load_before": [], "busy_allowed": False}
+             "abs_tol": case.abs_tol, "load_before": [], "busy_allowed": False,
+             "retained_failed_work": []}
     repeats_out, errors = [], []
     for i in range(warmup + repeats):
         load = load_sampler()
@@ -228,7 +229,12 @@ def _run_variant(case, variant, root, repeats, warmup, load_sampler, allow_busy,
             entry["busy_allowed"] = True
         work = root / f"{case.name}-{variant}-{i}"
         outcome = _run_once(case, work, variant)
-        if not keep:
+        if not outcome.get("ok"):
+            # #2124: a failed repeat keeps its inputs and partial outputs as
+            # evidence; only successful work folders are routine clean-up.
+            # The receipt names the folder by basename only (no paths).
+            entry["retained_failed_work"].append(work.name)
+        elif not keep:
             shutil.rmtree(work, ignore_errors=True)
         if i < warmup:
             continue
