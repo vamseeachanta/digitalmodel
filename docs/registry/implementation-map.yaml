@@ -43705,14 +43705,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: BenchmarkLid
-  line: 40
+  line: 59
   families:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/hydrodynamics/diffraction/paired_inputs.py
   symbol: BenchmarkInput.validate_grid
-  line: 68
+  line: 91
   families:
   - irregular-frequency-treatment
   disposition: needs_review
