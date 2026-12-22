@@ -176,7 +176,7 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         band = [design_life / (total_damage * (1 + e)),
                 design_life / (total_damage * (1 - e))]
 
-    return {
+    result = {
         "response": "fatigue_life_years",
         "value": life,
         "total_damage": total_damage,
@@ -188,6 +188,19 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         "disclaimer": SCREENING_DISCLAIMER,
         "provenance": _provenance(atlas),
     }
+    if atlas.basename == "synthetic_rope_mooring_fatigue":
+        # #2744 item 5: the full workflow verdict needs fatigue, creep rupture
+        # and minimum tension; this atlas covers T-N fatigue only.
+        result["screening_status_scope"] = "fatigue only (T-N damage against dff)"
+        result["mechanisms_evaluated"] = ["fatigue"]
+        result["mechanisms_not_evaluated"] = {
+            "creep": "NOT_EVALUATED",
+            "compression": "NOT_EVALUATED",
+        }
+        result["disclaimer"] = (
+            SCREENING_DISCLAIMER + " Fatigue only: creep rupture and minimum tension "
+            "are not evaluated; run the synthetic-rope workflow for a line verdict.")
+    return result
 
 
 def _utilisation_result(atlas: Atlas, u: float, band: list[float], e: float) -> dict[str, Any]:

@@ -1,0 +1,1 @@
+- Synthetic-rope screening requires every model value from the input (the base config holds none), refuses inconsistent tensions and an untyped SYNTHETIC line without its own models, and the atlas query states that creep and minimum tension are not evaluated (#2744).

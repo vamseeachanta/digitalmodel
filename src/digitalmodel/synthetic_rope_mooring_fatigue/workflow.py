@@ -22,6 +22,11 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 METALLIC_MATERIALS = {"CHAIN", "STEEL-WIRE", "STEEL_WIRE", "WIRE"}
 DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER", "SYNTHETIC"}
 ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE"}
+# A generic SYNTHETIC label can be nylon or HMPE, so it carries its own T-N
+# curve and creep model like HMPE; only POLYESTER may use the global models
+# (#2744 item 4).
+MATERIALS_REQUIRING_LINE_TN = {"NYLON", "HMPE", "SYNTHETIC"}
+MATERIALS_REQUIRING_LINE_CREEP = {"HMPE", "SYNTHETIC"}
 
 
 def router(cfg: dict) -> dict:
@@ -69,6 +74,9 @@ def router(cfg: dict) -> dict:
         design_life_years,
         dff,
         config_tn,
+        config_creep,
+        creep_safety_factor,
+        min_tension,
         governing,
         summaries,
         csv_path,
@@ -84,15 +92,23 @@ def _workflow_summary(
     design_life_years: float,
     dff: float,
     config_tn: dict[str, float],
+    config_creep: dict[str, float],
+    creep_safety_factor: float,
+    min_tension: dict[str, float],
     governing: dict[str, Any],
     summaries: list[dict[str, Any]],
     csv_path: Path,
     summary_path: Path,
 ) -> dict[str, Any]:
+    # Every model value used is echoed, so a reader can see which inputs set
+    # the creep and compression verdicts (#2744 item 2).
     return {
         "design_life_years": design_life_years,
         "dff": dff,
         "tn_curve": config_tn,
+        "creep_safety_factor": creep_safety_factor,
+        "creep": config_creep,
+        "min_ratio_allow": min_tension["min_ratio_allow"],
         "governing_line": governing["line_id"],
         "governing_mechanism": governing["governing_mechanism"],
         "governing_margin": governing["line_margin"],
@@ -118,6 +134,7 @@ def _evaluate_line(
     tn = _tn_curve(line.get("tn_curve") or config_tn, f"{line_id} tn_curve")
     creep = _creep(line.get("creep") or config_creep, f"{line_id} creep")
     bins = _tension_bins(line, line_id)
+    _check_tension_consistency(line, line_id, mbl, lm * mbl, min_tension_kn, bins)
     rows, total_damage = _fatigue_rows(
         line_id,
         material,
@@ -164,6 +181,41 @@ def _line_inputs(
     if temperature is not None:
         temperature = _finite_float(line, "temperature_C", f"{line_id} temperature_C")
     return line_id, material, mbl, mean_tension / mbl, min_tension_kn, temperature
+
+
+def _check_tension_consistency(
+    line: dict[str, Any],
+    line_id: str,
+    mbl: float,
+    mean_tension: float,
+    min_tension_kn: float,
+    bins: list[dict[str, float]],
+) -> None:
+    """Refuse tension sets that cannot describe one line (#2744 item 3).
+
+    Required: 0 <= min_tension <= mean_tension < MBL, every tension range
+    <= MBL, and every half-range <= mean - min, so the trough of each cycle
+    does not fall below the stated minimum tension.
+    """
+    prefix = f"synthetic_rope_mooring_fatigue {line_id}"
+    if not mean_tension < mbl:
+        raise ValueError(
+            f"{prefix} mean_tension_kN {mean_tension:g} must be below MBL_kN {mbl:g}")
+    if min_tension_kn > mean_tension:
+        raise ValueError(
+            f"{prefix} min_tension_kN {min_tension_kn:g} must not exceed "
+            f"mean_tension_kN {mean_tension:g}")
+    for index, item in enumerate(bins):
+        rng = item["tension_range_kN"]
+        if rng > mbl:
+            raise ValueError(
+                f"{prefix} tension_range_bins[{index}] tension_range_kN {rng:g} "
+                f"exceeds MBL_kN {mbl:g}")
+        if rng / 2.0 > mean_tension - min_tension_kn:
+            raise ValueError(
+                f"{prefix} tension_range_bins[{index}] half-range {rng / 2.0:g} kN "
+                f"exceeds mean_tension_kN - min_tension_kN = "
+                f"{mean_tension - min_tension_kn:g} kN")
 
 
 def _fatigue_rows(
@@ -268,16 +320,17 @@ def _material(line: dict[str, Any]) -> str:
 
 
 def _validate_material_models(line: dict[str, Any], material: str) -> None:
-    if material == "NYLON" and not line.get("tn_curve"):
+    if material in MATERIALS_REQUIRING_LINE_TN and not line.get("tn_curve"):
         raise ValueError(_material_model_error(material))
-    if material == "HMPE" and (not line.get("tn_curve") or not line.get("creep")):
+    if material in MATERIALS_REQUIRING_LINE_CREEP and not line.get("creep"):
         raise ValueError(_material_model_error(material))
 
 
 def _material_model_error(material: str) -> str:
     return (
         f"synthetic_rope_mooring_fatigue {material} requires a material-specific "
-        "T-N curve (and creep model for HMPE); escalate -- no validated default"
+        "T-N curve (and creep model for HMPE and SYNTHETIC); escalate -- no "
+        "validated default"
     )
 
 

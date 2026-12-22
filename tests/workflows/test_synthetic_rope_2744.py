@@ -1,0 +1,212 @@
+"""#2744: synthetic-rope screening fails closed on omitted model values,
+inconsistent tensions and the generic SYNTHETIC label; the atlas query states
+its fatigue-only scope; the example lines carry hand-worked values."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+import yaml
+
+from digitalmodel.synthetic_rope_mooring_fatigue.workflow import router
+
+MODULE = "synthetic_rope_mooring_fatigue"
+REPO = Path(__file__).resolve().parents[2]
+EXAMPLE = REPO / "examples/workflows/synthetic-rope-mooring-fatigue/input.yml"
+BASE_CONFIG = (REPO / "src/digitalmodel/base_configs/modules/"
+               "synthetic_rope_mooring_fatigue/synthetic_rope_mooring_fatigue.yml")
+
+# Non-default model values, so a value replaced by a packaged default is caught.
+SETTINGS = {
+    "design_life_years": 20.0,
+    "dff": 40.0,
+    "creep_safety_factor": 2.0,
+    "tn_curve": {"intercept": 0.30, "slope": 12.0, "mean_load_knockdown": 0.5},
+    "creep": {"reference_life_years": 50.0, "load_ratio_ref": 0.40,
+              "decades_per_load_ratio": 5.0},
+    "min_tension": {"min_ratio_allow": 0.10},
+}
+LINE = {
+    "id": "line-a", "material": "POLYESTER", "MBL_kN": 10000.0,
+    "mean_tension_kN": 3000.0, "min_tension_kN": 1500.0,
+    "tension_range_bins": [{"tension_range_kN": 1000.0, "n_cycles": 1.0e5},
+                           {"tension_range_kN": 2000.0, "n_cycles": 1.0e4}],
+}
+
+
+@pytest.fixture
+def cfg(tmp_path):
+    return {MODULE: {**deepcopy(SETTINGS), "output_dir": str(tmp_path / "results"),
+                     "lines": [deepcopy(LINE)]}}
+
+
+# -- item 2: no model values from the packaged base config ------------------
+
+
+def test_base_config_holds_no_model_values():
+    base = yaml.safe_load(BASE_CONFIG.read_text())[MODULE]
+    assert set(base) == {"output_dir", "lines"}
+
+
+@pytest.mark.parametrize("key", ["design_life_years", "dff", "creep_safety_factor",
+                                 "tn_curve", "creep", "min_tension"])
+def test_engine_path_omitted_model_value_raises(tmp_path, key):
+    from digitalmodel.engine import engine
+
+    data = yaml.safe_load(EXAMPLE.read_text())
+    del data[MODULE][key]
+    data[MODULE]["output_dir"] = str(tmp_path / "results")
+    path = tmp_path / "input.yml"
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="is required"):
+        engine(inputfile=str(path))
+
+
+def test_summary_echoes_every_model_value(cfg):
+    summary = router(cfg)[MODULE]
+    assert summary["creep_safety_factor"] == 2.0
+    assert summary["creep"] == SETTINGS["creep"]
+    assert summary["min_ratio_allow"] == 0.10
+    assert summary["tn_curve"] == SETTINGS["tn_curve"]
+
+
+def test_non_default_inputs_give_hand_values(cfg):
+    """Hand calculation with the non-default inputs above.
+
+    lm = 3000/10000 = 0.30; aD_eff = 0.30 exp(-0.5 x 0.30) = 0.258212
+    D = 1e5 x 0.1^12 / aD_eff + 1e4 x 0.2^12 / aD_eff = 3.87278e-7 + 1.58629e-4
+    fatigue life = 20 / D; margin = life / (20 x 40)
+    creep life = 50 x 10^((0.40 - 0.30) x 5) = 158.114 yr; margin = 158.114 / 40
+    compression margin = (1500/10000) / 0.10 = 1.5
+    """
+    import math
+
+    a_eff = 0.30 * math.exp(-0.5 * 0.30)
+    damage = (1.0e5 * 0.1 ** 12 + 1.0e4 * 0.2 ** 12) / a_eff
+    line = router(cfg)[MODULE]["lines"][0]
+    assert line["total_damage"] == pytest.approx(damage, rel=1e-12)
+    assert line["total_damage"] == pytest.approx(1.59016e-4, rel=1e-5)
+    assert line["fatigue_margin"] == pytest.approx(20.0 / damage / 800.0, rel=1e-12)
+    assert line["creep_life_years"] == pytest.approx(158.113883, rel=1e-8)
+    assert line["creep_margin"] == pytest.approx(158.113883 / 40.0, rel=1e-8)
+    assert line["compression_margin"] == pytest.approx(1.5, rel=1e-12)
+    assert line["governing_mechanism"] == "compression"
+
+
+def test_example_lines_match_hand_values(tmp_path):
+    """Example input (DNV-OS-E301 Table F3 polyester aD 0.259, m 13.46).
+
+    polyester-01: D = sum n R^m / aD = 1.9173e-6, fatigue margin 8,692.8,
+    creep life 100 x 10^((0.30 - 0.20) x 6) = 398.107 yr, margin 5.308.
+    polyester-02: creep life 100 x 10^((0.30 - 0.55) x 6) = 3.162 yr,
+    margin 3.162 / 75 = 0.0422 -> creep governs and the line fails.
+    """
+    data = yaml.safe_load(EXAMPLE.read_text())
+    data[MODULE]["output_dir"] = str(tmp_path / "results")
+    summary = router(data)[MODULE]
+    one, two = summary["lines"]
+    assert one["total_damage"] == pytest.approx(1.9172978e-6, rel=1e-6)
+    assert one["fatigue_margin"] == pytest.approx(8692.7897, rel=1e-6)
+    assert one["creep_life_years"] == pytest.approx(398.107171, rel=1e-8)
+    assert one["compression_margin"] == pytest.approx(1500.0 / 18000.0 / 0.05, rel=1e-12)
+    assert one["passes"] is True
+    assert two["creep_margin"] == pytest.approx(0.0421637, rel=1e-5)
+    assert two["governing_mechanism"] == "creep"
+    assert two["passes"] is False
+    assert summary["screening_status"] == "fail"
+
+
+# -- item 3: tension consistency --------------------------------------------
+
+
+@pytest.mark.parametrize("field, value, match", [
+    ("mean_tension_kN", 10000.0, "must be below MBL_kN"),
+    ("mean_tension_kN", 12000.0, "must be below MBL_kN"),
+    ("min_tension_kN", 3500.0, "must not exceed mean_tension_kN"),
+])
+def test_inconsistent_line_tensions_raise(cfg, field, value, match):
+    cfg[MODULE]["lines"][0][field] = value
+    with pytest.raises(ValueError, match=match) as err:
+        router(cfg)
+    assert "line-a" in str(err.value)
+
+
+def test_range_above_mbl_raises(cfg):
+    line = cfg[MODULE]["lines"][0]
+    line["mean_tension_kN"] = 9000.0
+    line["min_tension_kN"] = 0.0
+    line["tension_range_bins"][1]["tension_range_kN"] = 18000.0
+    with pytest.raises(ValueError, match=r"tension_range_bins\[1\].*exceeds MBL_kN"):
+        router(cfg)
+
+
+def test_half_range_below_minimum_tension_raises(cfg):
+    # mean - min = 1500 kN; a 3,200 kN range swings 1,600 kN below the mean.
+    cfg[MODULE]["lines"][0]["tension_range_bins"][1]["tension_range_kN"] = 3200.0
+    with pytest.raises(ValueError, match=r"half-range 1600 kN exceeds"):
+        router(cfg)
+
+
+def test_typo_min_tension_from_audit_is_refused(cfg):
+    """Audit example: 15,000 kN typed for 1,500 kN on a 3,600 kN mean line."""
+    line = cfg[MODULE]["lines"][0]
+    line.update(MBL_kN=18000.0, mean_tension_kN=3600.0, min_tension_kN=15000.0)
+    with pytest.raises(ValueError, match="must not exceed mean_tension_kN"):
+        router(cfg)
+
+
+def test_half_range_equal_to_mean_minus_min_is_accepted(cfg):
+    cfg[MODULE]["lines"][0]["tension_range_bins"][1]["tension_range_kN"] = 3000.0
+    assert router(cfg)[MODULE]["lines"][0]["total_damage"] > 0.0
+
+
+# -- item 4: SYNTHETIC needs its own models ---------------------------------
+
+
+@pytest.mark.parametrize("drop", ["tn_curve", "creep"])
+def test_generic_synthetic_label_needs_line_models(cfg, drop):
+    line = cfg[MODULE]["lines"][0]
+    line["material"] = "SYNTHETIC"
+    line["tn_curve"] = deepcopy(SETTINGS["tn_curve"])
+    line["creep"] = deepcopy(SETTINGS["creep"])
+    del line[drop]
+    with pytest.raises(ValueError, match="SYNTHETIC requires a material-specific"):
+        router(cfg)
+
+
+def test_generic_synthetic_label_with_line_models_runs(cfg):
+    line = cfg[MODULE]["lines"][0]
+    line["material"] = "SYNTHETIC"
+    line["tn_curve"] = deepcopy(SETTINGS["tn_curve"])
+    line["creep"] = deepcopy(SETTINGS["creep"])
+    assert router(cfg)[MODULE]["lines"][0]["material"] == "SYNTHETIC"
+
+
+def test_polyester_still_uses_global_models(cfg):
+    assert router(cfg)[MODULE]["lines"][0]["material"] == "POLYESTER"
+
+
+# -- item 5: atlas query scope ----------------------------------------------
+
+
+def test_synthetic_rope_atlas_query_states_fatigue_only_scope(tmp_path):
+    from digitalmodel.parametric.build import build_atlas_from_registry
+    from digitalmodel.parametric.query import _handle_fatigue_bins
+
+    atlas = build_atlas_from_registry("synthetic-rope-mooring-fatigue", atlas_root=tmp_path)
+    result = _handle_fatigue_bins(atlas, {
+        "MBL_kN": 18000.0, "dff": 60.0, "design_life_years": 25.0,
+        "tension_range_bins": [{"tension_range_kN": 1080.0, "n_cycles": 450000},
+                               {"tension_range_kN": 1620.0, "n_cycles": 180000},
+                               {"tension_range_kN": 2160.0, "n_cycles": 50000}],
+    })
+    # polyester-02 bins pass on fatigue alone (margin about 2e5) while the full
+    # workflow fails the line on creep; the query must say what it left out.
+    assert result["screening_status"] == "pass"
+    assert result["mechanisms_evaluated"] == ["fatigue"]
+    assert result["mechanisms_not_evaluated"] == {"creep": "NOT_EVALUATED",
+                                                  "compression": "NOT_EVALUATED"}
+    assert "fatigue only" in result["screening_status_scope"]
+    assert "creep rupture and minimum tension are not evaluated" in result["disclaimer"]
