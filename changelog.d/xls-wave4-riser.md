@@ -1,0 +1,1 @@
+- Add tests for the DNV-OS-F201 riser design steps, conductor axial/lateral/torsional capacity, tensioned-beam natural frequencies (WKB) and API 5C3 collapse steps.
