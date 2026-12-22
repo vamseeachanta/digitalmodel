@@ -190,7 +190,15 @@ def test_new_entries_match_the_merge_result():
     if base is None:
         pytest.skip("no base commit to compare the provenance index with")
     for record in history.unpublished_entries(_index(), base):
-        history.verify_checkout(record, ROOT)
+        try:
+            history.verify_checkout(record, ROOT)
+        except history.EvidenceError as error:
+            pytest.fail(
+                f"{record['manifest']}: {error}. Run `python -m digitalmodel.parametric.refresh "
+                "--apply`: it rewrites this branch's entry after a docstring or comment edit "
+                "and removes atlases this branch built that a later build superseded "
+                "(never a folder on main)."
+            )
 
 
 @pytest.mark.parametrize(
