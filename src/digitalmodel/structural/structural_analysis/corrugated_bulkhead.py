@@ -198,7 +198,8 @@ def _web_shear_buckling_stress(
 
     ``tau_e = k_tau * pi^2 E / (12(1-nu^2)) * (t_w/c)^2`` with the classical
     coefficient ``k_tau`` (``c`` the web slant width as the short edge, ``span``
-    the long edge), reduced by the plate solver's Johnson-Ostenfeld knockdown.
+    the long edge), reduced by the plate solver's Johnson-Ostenfeld knockdown
+    against the shear yield stress ``fy / sqrt(3)``.
     """
     c = geom.web_width_mm
     a = geom.span_mm
@@ -209,7 +210,7 @@ def _web_shear_buckling_stress(
     e = material.youngs_modulus
     nu = material.poissons_ratio
     tau_e = k_tau * math.pi**2 * e / (12.0 * (1.0 - nu**2)) * (geom.t_w / c) ** 2
-    return PlateBucklingAnalyzer(material).johnson_ostenfeld(tau_e)
+    return PlateBucklingAnalyzer(material).johnson_ostenfeld_shear(tau_e)
 
 
 def check_corrugated_bulkhead(

@@ -19,6 +19,10 @@ by number at the place the number sits:
 * Numbers inside a string value (``"Lifter 5000"``) are compared per key as a
   multiset. A digit inside a word or a path (``run3``, ``<drive>\\9999 job``)
   is not a number, which is where a redaction legitimately removes digits.
+* A content hash is not a number: a string value under a key that names a
+  hash (``file_sha256``, ``md5``, ``digest``, ``checksum``) and a string of
+  40 or 64 hexadecimal digits are skipped. A number under such a key (a count
+  keyed ``.sha256``) is still compared.
 * A file that does not parse falls back to its ordered sequence of numeric
   tokens outside comment lines, which still fails on a swap or a deletion.
 
@@ -58,6 +62,9 @@ NUM = re.compile(
     r"(?<![A-Za-z0-9_.\\/-])[-+]?(?:\d[\d_]*\.[\d_]*|\.\d[\d_]*|\d[\d_]*)"
     r"(?:[eE][-+]?\d+)?(?![A-Za-z_\\/])"
 )
+#: A key that names a content hash, and a SHA-1 or SHA-256 hex digest.
+HASH_KEY = re.compile(r"sha256|sha1|md5|hash|digest|checksum", re.IGNORECASE)
+HEX_DIGEST = re.compile(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}")
 COMMENT = re.compile(r"(?m)^\s*#.*$")
 CELL_NUM = re.compile(r"\s*[-+]?(?:\d+\.\d*|\.\d+|\d+)(?:[eE][-+]?\d+)?\s*")
 #: The C parser when PyYAML has it: solver YAML runs to megabytes. It resolves
@@ -144,6 +151,8 @@ class Numbers:
         self.sequence: list[str] | None = None
 
     def string(self, named: str, placed: str, s: str) -> None:
+        if HEX_DIGEST.fullmatch(s.strip()):
+            return
         self.named.string(named, s)
         self.placed.string(placed, s)
 
@@ -169,6 +178,8 @@ class Numbers:
                     )
                 elif isinstance(k, str):
                     self.string(f"{named}/<key {key}>", f"{placed}/<key #{i}>", key)
+                if isinstance(v, str) and HASH_KEY.search(key):
+                    continue
                 self.walk(v, f"{named}/{key}", f"{placed}/#{i}")
         elif isinstance(node, (list, tuple)):
             for i, v in enumerate(node):

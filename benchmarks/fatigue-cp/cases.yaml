@@ -1,0 +1,1931 @@
+# Scored benchmark: fatigue and corrosion protection (fatigue-cp).
+#
+# One entry per case. Every expected value comes from one of:
+#   standard  - a value printed in a standard, cited by clause or table number
+#               (values only; no text is copied from paid standards);
+#   textbook  - a published textbook, paper or public standard;
+#   hand      - an independent hand calculation, written out in `calc`.
+# Hand calculations were evaluated with plain Python arithmetic, never by
+# calling the module under test.
+#
+# Units: `unit` on each input and on `expected` is documentation; the API
+# takes the bare value. "-" means dimensionless.
+# Tolerances: rel = relative error; abs = absolute error.
+# known_gap: GitHub issue of a confirmed discrepancy (case is expected to fail).
+
+schema: 1
+domain: fatigue-cp
+cases:
+
+# ---------------------------------------------------------------------------
+# Fatigue: S-N curves (DNV-RP-C203, October 2011, Tables 2-1, 2-2, 2-3)
+# ---------------------------------------------------------------------------
+- id: fat-sn-d-air-100mpa
+  module: digitalmodel.fatigue
+  function: get_sn_curve
+  inputs: {name: {value: D, unit: "-"}, environment: {value: air, unit: "-"}}
+  output: float(r.cycles(100.0))
+  expected: {value: 1458814.26, unit: cycles}
+  tolerance: {rel: 2.3e-3}  # one unit in the last printed digit of log a (10^0.001 - 1); covers the safe-side pyLife knee of #5433 (-0.153 %)
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-1, curve D: m1 = 3, log a1 = 12.164",
+           calc: "N = 10^(12.164 - 3 log10 100) = 10^6.164 = 1.45881e+6"}
+
+- id: fat-sn-d-seawater-cp-60mpa
+  module: digitalmodel.fatigue
+  function: get_sn_curve
+  inputs: {name: {value: D, unit: "-"}, environment: {value: seawater_cp, unit: "-"}}
+  output: float(r.cycles(60.0))
+  expected: {value: 5190912.98, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-2, curve D: m2 = 5, log a2 = 15.606, knee 1e+6 cycles",
+           calc: "60 MPa is below the knee stress; N = 10^(15.606 - 5 log10 60) = 5.19091e+6"}
+
+- id: fat-sn-b1-free-corrosion-100mpa
+  module: digitalmodel.fatigue
+  function: get_sn_curve
+  inputs: {name: {value: B1, unit: "-"}, environment: {value: free_corrosion, unit: "-"}}
+  output: float(r.cycles(100.0))
+  expected: {value: 2728977.78, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-3, curve B1: m = 3, log a = 12.436",
+           calc: "N = 10^(12.436 - 6) = 2.72898e+6"}
+
+- id: fat-sn-f-air-below-knee-20mpa
+  module: digitalmodel.fatigue
+  function: get_sn_curve
+  inputs: {name: {value: F, unit: "-"}, environment: {value: air, unit: "-"}}
+  output: float(r.cycles(20.0))
+  expected: {value: 385345260.4, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-1, curve F: m2 = 5, log a2 = 15.091 (N > 1e+7)",
+           calc: "N = 10^(15.091 - 5 log10 20) = 3.85345e+8"}
+
+- id: fat-sn-library-w2-air-15mpa
+  module: digitalmodel.fatigue
+  function: get_library_curve
+  inputs: {curve_id: {value: "DNV-RP-C203:W2:air", unit: "-"}}
+  output: float(r.cycles(15.0))
+  expected: {value: 92160262.8, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-1, curve W2: log a2 = 13.845",
+           calc: "N = 10^(13.845 - 5 log10 15) = 9.21603e+7 (reused from tests/fatigue/test_c203_sn_values.py)"}
+
+- id: fat-sn-library-d-free-corrosion-20mpa
+  module: digitalmodel.fatigue
+  function: get_library_curve
+  inputs: {curve_id: {value: "DNV-RP-C203:D:free_corrosion", unit: "-"}}
+  output: float(r.cycles(20.0))
+  expected: {value: 60800900.7, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-3, curve D: log a = 11.687, m = 3",
+           calc: "N = 10^(11.687 - 3 log10 20) = 6.08009e+7"}
+
+- id: fat-sn-api-get-curve-d-air-log-a1
+  module: digitalmodel.fatigue
+  function: get_curve
+  inputs: {curve_id: {value: "DNV-RP-C203:D:air", unit: "-"}}
+  output: r.log_a1
+  expected: {value: 12.164, unit: "log10(cycles)"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-1, curve D, log a1 = 12.164"}
+
+- id: fat-sn-api-calculate-endurance-d-cp-60mpa
+  module: digitalmodel.fatigue
+  function: calculate_endurance
+  inputs:
+    curve: {value: {$call: "digitalmodel.fatigue:get_curve", kwargs: {curve_id: "DNV-RP-C203:D:seawater_cp"}}}
+    stress_range: {value: 60.0, unit: MPa}
+  output: float(r)
+  expected: {value: 5190912.98, unit: cycles}
+  tolerance: {rel: 1.0e-3}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-2, curve D, log a2 = 15.606",
+           calc: "N = 10^(15.606 - 5 log10 60) = 5.191e+6"}
+
+- id: fat-sn-api-compare-curves-d-air-100mpa
+  module: digitalmodel.fatigue
+  function: compare_curves
+  inputs:
+    names: {value: ["DNV-RP-C203:D:air"]}
+    stress_ranges: {value: {$array: [100.0]}, unit: MPa}
+  output: float(r.endurance_cycles[0][0])
+  expected: {value: 1458814.26, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-1, curve D", calc: "10^6.164 = 1.45881e+6"}
+
+- id: fat-sn-structural-get-dnv-curve-d-100mpa
+  module: digitalmodel.fatigue
+  function: get_dnv_curve
+  inputs: {curve_class: {value: D, unit: "-"}}
+  output: float(r.get_allowable_cycles(100.0))
+  expected: {value: 1458814.26, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-1, curve D", calc: "10^6.164 = 1.45881e+6"}
+
+- id: fat-thickness-correction-t50
+  module: digitalmodel.fatigue
+  function: thickness_correction
+  inputs:
+    stress_range: {value: {$array: [100.0]}, unit: MPa}
+    t_actual: {value: 50.0, unit: mm}
+    t_ref: {value: 25.0, unit: mm}
+    k: {value: 0.25, unit: "-"}
+  output: float(r[0])
+  expected: {value: 118.9207115, unit: MPa}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Sec. 2.4.3 thickness effect, (t/t_ref)^k with t_ref = 25 mm",
+           calc: "100 x (50/25)^0.25 = 118.9207"}
+
+# ---------------------------------------------------------------------------
+# Fatigue: Miner damage and life
+# ---------------------------------------------------------------------------
+- id: fat-miner-damage-d-air-two-blocks
+  module: digitalmodel.fatigue
+  function: miner_damage
+  inputs:
+    stress_histogram: {value: {$df: {stress_range: [100.0, 50.0], cycles: [1.0e+5, 1.0e+6]}}, unit: "MPa, cycles"}
+    sn_curve: {value: {$call: "digitalmodel.fatigue:get_sn_curve", kwargs: {name: D, environment: air}}}
+  output: float(r.attrs["total_damage"])
+  expected: {value: 0.1459682619, unit: "-"}
+  tolerance: {rel: 2.3e-3}  # as fat-sn-d-air-100mpa: get_sn_curve knee representation (#5433)
+  source: {kind: hand, ref: "Palmgren-Miner sum with DNV-RP-C203 (Oct 2011) Table 2-1 curve D",
+           calc: "N(100) = 10^6.164 = 1.45881e+6; N(50) = 10^(15.606 - 5 log10 50) = 1.29167e+7 (50 < 52.63 MPa fatigue limit, m2 segment); D = 1e+5/1.45881e+6 + 1e+6/1.29167e+7 = 0.145968"}
+
+- id: fat-design-life-check-years-to-failure
+  module: digitalmodel.fatigue
+  function: design_life_check
+  inputs:
+    stress_histogram: {value: {$df: {stress_range: [100.0, 50.0], cycles: [1.0e+5, 1.0e+6]}}, unit: "MPa, cycles per year"}
+    sn_curve: {value: {$call: "digitalmodel.fatigue:get_sn_curve", kwargs: {name: D, environment: air}}}
+    target_years: {value: 25.0, unit: years}
+  output: r["years_to_failure"]
+  expected: {value: 6.850804323, unit: years}
+  tolerance: {rel: 2.3e-3}  # as fat-sn-d-air-100mpa
+  source: {kind: hand, ref: "Miner sum as fat-miner-damage-d-air-two-blocks", calc: "1 / 0.145968 = 6.8508 years"}
+
+- id: fat-required-calculated-life-dff3
+  module: digitalmodel.fatigue
+  function: required_calculated_life
+  inputs: {service_life_years: {value: 25.0, unit: years}, factor: {value: 3.0, unit: "-"}}
+  expected: {value: 75.0, unit: years}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, ref: "Design fatigue factor definition: calculated life >= DFF x service life",
+           calc: "25 x 3 = 75 years"}
+
+- id: fat-rainflow-astm-e1049-fig6
+  module: digitalmodel.fatigue
+  function: rainflow_count
+  inputs: {time_series: {value: {$array: [-2, 1, -3, 5, -1, 3, -4, 4, -2]}, unit: MPa}}
+  output: "[float(r.loc[r.stress_range == s, 'cycles'].sum()) for s in (3, 4, 6, 8, 9)]"
+  expected: {value: [0.5, 1.5, 0.5, 1.0, 0.5], unit: cycles}
+  tolerance: {abs: 1.0e-12}
+  source: {kind: standard, ref: "ASTM E1049-85 (reapproved 2017) Sec. 5.4.4 and Fig. 6 rainflow example",
+           calc: "published counts: range 3: 0.5, 4: 1.5, 6: 0.5, 8: 1.0, 9: 0.5"}
+
+- id: fat-stress-histogram-explicit-bins
+  module: digitalmodel.fatigue
+  function: stress_histogram
+  inputs:
+    cycle_counts: {value: {$df: {stress_range: [10.0, 20.0, 30.0], mean_stress: [0.0, 0.0, 0.0], cycles: [1.0, 2.0, 3.0]}}}
+    bin_edges: {value: {$array: [0.0, 15.0, 35.0]}, unit: MPa}
+  output: "[float(v) for v in r['cycles']]"
+  expected: {value: [1.0, 5.0], unit: cycles}
+  tolerance: {abs: 1.0e-12}
+  source: {kind: hand, calc: "bin [0,15): range 10 -> 1 cycle; bin [15,35]: ranges 20 and 30 -> 2 + 3 = 5 cycles"}
+
+- id: fat-fatigue-life-two-cycles-d-air
+  module: digitalmodel.fatigue
+  function: fatigue_life
+  inputs:
+    time_series: {value: {$array: [0, 100, 0, 100, 0]}, unit: MPa}
+    sn_curve_name: {value: D}
+    environment: {value: air}
+  output: r["damage"]
+  expected: {value: 1.370976e-6, unit: "-"}
+  tolerance: {rel: 3.0e-3}  # histogram bin-centre offset (0.075 %) plus the get_sn_curve knee representation (0.153 %)
+  source: {kind: hand, ref: "ASTM E1049 rainflow + DNV-RP-C203 (Oct 2011) Table 2-1 curve D",
+           calc: "4 half-cycles of 100 MPa = 2 cycles; D = 2 / 10^6.164 = 1.37098e-6 (tolerance covers histogram bin-centre offset)"}
+
+- id: fat-quick-time-domain-ten-cycles-d
+  module: digitalmodel.fatigue
+  function: quick_time_domain_analysis
+  inputs:
+    stress_time_series: {value: {$array: [0, 100, 0, 100, 0, 100, 0, 100, 0, 100, 0, 100, 0, 100, 0, 100, 0, 100, 0, 100, 0]}, unit: MPa}
+    sn_standard: {value: DNV}
+    sn_curve_class: {value: D}
+  output: r["damage_results"]["total_damage"]
+  expected: {value: 6.854882e-6, unit: "-"}
+  tolerance: {rel: 1.0e-5}
+  source: {kind: hand, ref: "ASTM E1049 rainflow + DNV-RP-C203 (Oct 2011) Table 2-1 curve D",
+           calc: "20 reversals of 100 MPa = 10 cycles; D = 10 / 1.45881e+6 = 6.85488e-6"}
+
+- id: fat-design-curve-mean-minus-2sd
+  module: digitalmodel.fatigue
+  function: design_curve
+  inputs:
+    fitted_params: {value: {$series: {k_1: 3.0, k_2: 5.0, SD: 100.0, ND: 1.0e+6, TN: 10.0, TS: 2.154434690}}}
+    failure_probability: {value: 0.023, unit: "-"}
+  output: float(r["ND"])
+  expected: {value: 166530.26, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: hand, ref: "Lognormal scatter: TN = N10/N90 gives s(log N) = log10(TN) / (2 z0.9); P_f = 0.023 is mean - 2 s (DNV-RP-C203 Sec. 2.4.1 design curves)",
+           calc: "s = 1 / (2 x 1.281552) = 0.390152; z(0.023) = -1.995393; ND = 1e+6 x 10^(-1.995393 x 0.390152) = 1.66530e+5"}
+
+- id: fat-woehler-fit-exact-power-law-slope
+  module: digitalmodel.fatigue
+  function: fit_woehler_curve
+  inputs:
+    test_data: {value: {$df: {stress_range: [300.0, 300.0, 250.0, 250.0, 200.0, 200.0, 150.0, 150.0],
+                              cycles: [37037.037, 37037.037, 64000.0, 64000.0, 125000.0, 125000.0, 296296.296, 296296.296],
+                              fracture: [true, true, true, true, true, true, true, true]}}}
+    method: {value: elementary}
+  output: float(r["k_1"])
+  expected: {value: 3.0, unit: "-"}
+  tolerance: {rel: 1.0e-2}
+  source: {kind: hand, calc: "test points lie exactly on N = 1e+12 S^-3 (300 -> 37037, 250 -> 64000, 200 -> 125000, 150 -> 296296); the fitted slope is 3"}
+
+# ---------------------------------------------------------------------------
+# Fatigue: crack growth (Paris law)
+# ---------------------------------------------------------------------------
+- id: fat-sif-through-thickness
+  module: digitalmodel.fatigue
+  function: stress_intensity_factor
+  inputs: {stress_range: {value: 100.0, unit: MPa}, crack_size: {value: 0.01, unit: m}, Y: {value: 1.12, unit: "-"}}
+  expected: {value: 19.85148313, unit: "MPa m^0.5"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: textbook, ref: "dK = Y ds sqrt(pi a) (Anderson, Fracture Mechanics, 4th ed., Ch. 2)",
+           calc: "1.12 x 100 x sqrt(pi x 0.01) = 19.8515"}
+
+- id: fat-paris-life-constant-dk
+  module: digitalmodel.fatigue
+  function: paris_law_life
+  inputs: {C: {value: 1.0e-11, unit: "m/cycle/(MPa m^0.5)^m"}, m: {value: 3.0}, delta_K: {value: 20.0, unit: "MPa m^0.5"},
+           a_initial: {value: 0.001, unit: m}, a_critical: {value: 0.010, unit: m}}
+  output: float(r[0])
+  expected: {value: 112500.0, unit: cycles}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: hand, calc: "da/dN = 1e-11 x 20^3 = 8e-8 m/cycle; N = 0.009 / 8e-8 = 112 500"}
+
+- id: fat-inspection-interval-closed-form
+  module: digitalmodel.fatigue
+  function: inspection_interval
+  inputs: {C: {value: 1.0e-11}, m: {value: 3.0}, stress_range: {value: 100.0, unit: MPa},
+           a_initial: {value: 0.001, unit: m}, a_critical: {value: 0.020, unit: m},
+           a_detectable: {value: 0.005, unit: m}, safety_factor: {value: 2.0}}
+  output: r["inspection_interval"]
+  expected: {value: 90387.03, unit: cycles}
+  tolerance: {rel: 2.0e-3}
+  source: {kind: hand, ref: "Closed-form Paris integration, constant Y = 1.12",
+           calc: "N = 2 / ((m-2) C (Y ds sqrt(pi))^m) (a1^-0.5 - a2^-0.5); Y ds sqrt(pi) = 198.515; N(5 mm -> 20 mm) = 25565.4 x 7.07107 = 180774; / 2 = 90387"}
+
+# ---------------------------------------------------------------------------
+# Fatigue: SCFs (DNV-RP-C203 App. B Efthymiou equations; Sec. 3.1)
+# ---------------------------------------------------------------------------
+- id: fat-scf-short-chord-f1
+  module: digitalmodel.fatigue
+  function: short_chord_factor_f1
+  inputs: {beta: {value: 0.5}, gamma: {value: 12.0}, alpha: {value: 5.0}}
+  expected: {value: 0.7659707703, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. B Table B-1 short-chord F1 (Efthymiou 1988)",
+           calc: "1 - (0.83b - 0.56b^2 - 0.02) g^0.23 exp(-0.21 g^-1.16 a^2.5) = 0.76597"}
+
+- id: fat-scf-short-chord-f2
+  module: digitalmodel.fatigue
+  function: short_chord_factor_f2
+  inputs: {beta: {value: 0.5}, gamma: {value: 12.0}, alpha: {value: 5.0}}
+  expected: {value: 0.8649930158, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. B Table B-1 short-chord F2",
+           calc: "1 - (1.43b - 0.97b^2 - 0.03) g^0.04 exp(-0.71 g^-1.38 a^2.5) = 0.86499"}
+
+- id: fat-scf-short-chord-f3
+  module: digitalmodel.fatigue
+  function: short_chord_factor_f3
+  inputs: {beta: {value: 0.5}, gamma: {value: 12.0}, alpha: {value: 5.0}}
+  expected: {value: 0.9111116948, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. B Table B-1 short-chord F3",
+           calc: "1 - 0.55 b^1.8 g^0.16 exp(-0.49 g^-0.89 a^1.8) = 0.91111"}
+
+- id: fat-scf-efthymiou-ty-axial-brace-saddle
+  module: digitalmodel.fatigue
+  function: efthymiou_ty_axial
+  inputs:
+    geom: {value: {$obj: "digitalmodel.fatigue:TubularJointGeometry", kwargs: {D: 1000.0, T: 40.0, d: 500.0, t: 20.0, theta: 90.0, L: 10000.0}}, unit: mm}
+  output: r.scf_brace
+  expected: {value: 6.654568677, unit: "-"}
+  tolerance: {abs: 5.0e-4}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. B Table B-1 Eqn 3 (brace saddle, axial)",
+           calc: "b 0.5, g 12.5, t 0.5, a 20: 1.3 + g t^0.52 a^0.1 (0.187 - 1.25 b^1.1 (b - 0.96)) = 6.6546 (issue #5053 worked case)"}
+
+- id: fat-scf-efthymiou-ty-axial-chord-saddle-f1
+  module: digitalmodel.fatigue
+  function: efthymiou_ty_axial
+  inputs:
+    geom: {value: {$obj: "digitalmodel.fatigue:TubularJointGeometry", kwargs: {D: 1200.0, T: 50.0, d: 600.0, t: 25.0, theta: 90.0}}, unit: mm}
+  output: r.scf_chord
+  expected: {value: 4.754596488, unit: "-"}
+  tolerance: {abs: 5.0e-4}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. B Table B-1 Eqn 1 with F1 (alpha = 5)",
+           calc: "g t^1.1 (1.11 - 3(b - 0.52)^2) x F1 = 6.2070 x 0.76597 = 4.7546"}
+
+- id: fat-scf-efthymiou-ty-ipb-brace-crown
+  module: digitalmodel.fatigue
+  function: efthymiou_ty_ipb
+  inputs:
+    geom: {value: {$obj: "digitalmodel.fatigue:TubularJointGeometry", kwargs: {D: 1000.0, T: 40.0, d: 500.0, t: 20.0, theta: 90.0, L: 10000.0}}, unit: mm}
+  output: r.scf_brace
+  expected: {value: 2.461480153, unit: "-"}
+  tolerance: {abs: 5.0e-4}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. B Table B-1 Eqn 9 (brace crown, IPB)",
+           calc: "1 + 0.65 b t^0.4 g^(1.09 - 0.77b) sin^(0.06g - 1.16) = 2.4615 (chord crown Eqn 8 = 2.1302)"}
+
+- id: fat-scf-efthymiou-ty-opb-chord-saddle
+  module: digitalmodel.fatigue
+  function: efthymiou_ty_opb
+  inputs:
+    geom: {value: {$obj: "digitalmodel.fatigue:TubularJointGeometry", kwargs: {D: 1000.0, T: 40.0, d: 500.0, t: 20.0, theta: 90.0, L: 10000.0}}, unit: mm}
+  output: r.scf_chord
+  expected: {value: 4.90234375, unit: "-"}
+  tolerance: {abs: 5.0e-4}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. B Table B-1 Eqn 10 (chord saddle, OPB; alpha 20, F3 = 1)",
+           calc: "g t b (1.7 - 1.05 b^3) = 12.5 x 0.5 x 0.5 x 1.56875 = 4.90234"}
+
+- id: fat-scf-efthymiou-k-axial-chord
+  module: digitalmodel.fatigue
+  function: efthymiou_k_axial
+  inputs:
+    geom: {value: {$obj: "digitalmodel.fatigue:TubularJointGeometry", kwargs: {D: 1000.0, T: 50.0, d: 500.0, t: 25.0, theta: 60.0, g: 100.0}}, unit: mm}
+  output: r.scf_chord
+  expected: {value: 2.780547479, unit: "-"}
+  tolerance: {abs: 5.0e-4}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. B Table B-3 Eqn 20 (balanced axial, gap K, identical braces)",
+           calc: "t^0.9 g^0.5 (0.67 - b^2 + 1.16b) sin60 (1.64 + 0.29 b^-0.38 atan(8 x 0.1)) = 2.7805"}
+
+- id: fat-scf-butt-weld-equal-plates
+  module: digitalmodel.fatigue
+  function: scf_butt_weld_misalignment
+  inputs: {t1: {value: 20.0, unit: mm}, t2: {value: 20.0, unit: mm}, e: {value: 4.0, unit: mm}}
+  expected: {value: 1.6, unit: "-"}
+  tolerance: {abs: 1.0e-4}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Sec. 3.1.2 Eq. (3.1.1)", calc: "1 + 3 x 4 / 20 = 1.6"}
+
+- id: fat-scf-butt-weld-thickness-transition
+  module: digitalmodel.fatigue
+  function: scf_butt_weld_misalignment
+  inputs: {t1: {value: 20.0, unit: mm}, t2: {value: 30.0, unit: mm}, e: {value: 2.0, unit: mm}}
+  expected: {value: 1.740187935, unit: "-"}
+  tolerance: {abs: 1.0e-4}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Sec. 3.1.2 Eq. (3.1.2)",
+           calc: "e + (T - t)/2 = 2 + 5 = 7; 1 + 6 x 7 / (20 (1 + 1.5^1.5)) = 1.74019"}
+
+- id: fat-scf-cruciform-c203-eq313
+  module: digitalmodel.fatigue
+  function: scf_cruciform_joint_c203
+  inputs: {thicknesses: {value: [20.0, 20.0, 10.0, 10.0], unit: mm}, lengths: {value: [500.0, 500.0, 1000.0, 1000.0], unit: mm},
+           plate: {value: 1}, delta: {value: 6.0, unit: mm}}
+  expected: {value: 1.042352941, unit: "-"}
+  tolerance: {abs: 1.0e-4}
+  source: {kind: standard, ref: "DNV-RP-C203 (Apr 2010) Sec. 3.1.3 Eq. (3.1.3)",
+           calc: "sum t^3/l = 16 + 16 + 1 + 1 = 34; 1 + 6 x 20 x 6 / (500 x 34) = 1.04235"}
+
+- id: fat-scf-shoulder-fillet-tension
+  module: digitalmodel.fatigue
+  function: scf_shoulder_fillet
+  inputs: {D: {value: 60.0, unit: mm}, d: {value: 50.0, unit: mm}, r: {value: 5.0, unit: mm}}
+  expected: {value: 1.689847222, unit: "-"}
+  tolerance: {abs: 1.0e-4}
+  source: {kind: textbook, ref: "Young and Budynas, Roark's Formulas for Stress and Strain, 7th ed. (2002), Table 17.1, stepped round bar in tension (curve fit, 0.1 <= h/r <= 2)",
+           calc: "h = 5, h/r = 1, 2h/D = 1/6: C1 1.984, C2 -2.063, C3 1.931, C4 -0.855; Kt = 1.984 - 2.063/6 + 1.931/36 - 0.855/216 = 1.68985"}
+
+# ---------------------------------------------------------------------------
+# Fatigue: hot-spot stress (IIW-2259-15)
+# ---------------------------------------------------------------------------
+- id: fat-hotspot-linear-iiw
+  module: digitalmodel.fatigue
+  function: extrapolate_hotspot_linear
+  inputs: {plate_thickness: {value: 20.0, unit: mm}, stress_at_04t: {value: 120.0, unit: MPa}, stress_at_10t: {value: 100.0, unit: MPa}}
+  output: r.hotspot_stress
+  expected: {value: 133.4, unit: MPa}
+  tolerance: {abs: 1.0e-3}
+  source: {kind: textbook, ref: "Hobbacher, IIW-2259-15 (2016) Sec. 2.2.3.4, fine mesh linear 1.67 s(0.4t) - 0.67 s(1.0t)",
+           calc: "1.67 x 120 - 0.67 x 100 = 133.4"}
+
+- id: fat-hotspot-quadratic-iiw
+  module: digitalmodel.fatigue
+  function: extrapolate_hotspot_quadratic
+  inputs: {plate_thickness: {value: 20.0, unit: mm}, stress_at_04t: {value: 120.0, unit: MPa},
+           stress_at_09t: {value: 105.0, unit: MPa}, stress_at_14t: {value: 95.0, unit: MPa}}
+  output: r.hotspot_stress
+  expected: {value: 135.6, unit: MPa}
+  tolerance: {abs: 1.0e-3}
+  source: {kind: textbook, ref: "Hobbacher, IIW-2259-15 (2016) Sec. 2.2.3.4, fine mesh quadratic 2.52 s(0.4t) - 2.24 s(0.9t) + 0.72 s(1.4t)",
+           calc: "2.52 x 120 - 2.24 x 105 + 0.72 x 95 = 135.6"}
+
+- id: fat-hotspot-general-linear-fit
+  module: digitalmodel.fatigue
+  function: extrapolate_hotspot
+  inputs:
+    inp: {value: {$obj: "digitalmodel.fatigue:HotspotInput", kwargs: {plate_thickness: 10.0, distances: [4.0, 10.0], stresses: [120.0, 100.0], method: linear}}}
+  output: r.hotspot_stress
+  expected: {value: 133.3333333, unit: MPa}
+  tolerance: {abs: 1.0e-3}
+  source: {kind: hand, calc: "straight line through (4, 120) and (10, 100): 120 + 4 x 20/6 = 133.333 at the toe"}
+
+- id: fat-through-thickness-linearisation-bending
+  module: digitalmodel.fatigue
+  function: through_thickness_linearisation
+  inputs: {plate_thickness: {value: 20.0, unit: mm}, through_thickness_positions: {value: [0.0, 10.0, 20.0], unit: mm},
+           through_thickness_stresses: {value: [150.0, 100.0, 50.0], unit: MPa}}
+  output: r.bending_stress
+  expected: {value: 50.0, unit: MPa}
+  tolerance: {abs: 1.0e-3}
+  source: {kind: hand, ref: "Membrane = mean, bending = 6/t^2 integral s (t/2 - y) dy (IIW-2259-15 Sec. 2.2.3.2)",
+           calc: "linear 150 -> 50 over 20 mm: membrane 100, bending 50"}
+
+- id: fat-recommended-readout-quadratic
+  module: digitalmodel.fatigue
+  function: recommended_readout_distances
+  inputs: {plate_thickness: {value: 20.0, unit: mm}, method: {value: quadratic}}
+  expected: {value: [8.0, 18.0, 28.0], unit: mm}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: textbook, ref: "Hobbacher, IIW-2259-15 (2016) Sec. 2.2.3.4, read-out points 0.4t, 0.9t, 1.4t", calc: "t = 20 mm"}
+
+# ---------------------------------------------------------------------------
+# Fatigue: spectral (frequency domain)
+# ---------------------------------------------------------------------------
+- id: fat-spectral-moments-rectangular-m2
+  module: digitalmodel.fatigue
+  function: compute_spectral_moments
+  inputs:
+    frequency: {value: {$linspace: [1.0, 2.0, 10001]}, unit: Hz}
+    psd: {value: {$call: "numpy:ones", kwargs: {shape: 10001}}, unit: "MPa^2/Hz"}
+  output: r.m2
+  expected: {value: 92.11630774, unit: "MPa^2 (rad/s)^2"}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: hand, calc: "m2 = integral (2 pi f)^2 df from 1 to 2 = 4 pi^2 x 7/3 = 92.1163"}
+
+- id: fat-spectral-narrow-band-rate
+  module: digitalmodel.fatigue
+  function: narrow_band_damage
+  inputs:
+    moments: {value: {$obj: "digitalmodel.fatigue:SpectralMoments", kwargs: {m0: 100.0, m1: 60.0, m2: 40.0, m4: 20.0}}}
+    sn_slope: {value: 3.0}
+    sn_intercept: {value: 12.164, unit: "log10(a)"}
+  output: r.damage_rate
+  expected: {value: 2.075493165e-9, unit: "1/s"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: textbook, ref: "Rayleigh narrow-band damage, D/T = nu0 (2 sqrt(2 m0))^m Gamma(1 + m/2) / a (DNV-RP-C203 Sec. 5)",
+           calc: "nu0 = sqrt(0.4)/(2 pi) = 0.100658; (2 sqrt 200)^3 Gamma(2.5) = 30079.6; / 10^12.164 x nu0 = 2.07549e-9"}
+
+- id: fat-spectral-wirsching-light-rate
+  module: digitalmodel.fatigue
+  function: wirsching_light_damage
+  inputs:
+    moments: {value: {$obj: "digitalmodel.fatigue:SpectralMoments", kwargs: {m0: 100.0, m1: 60.0, m2: 40.0, m4: 20.0}}}
+    sn_slope: {value: 3.0}
+    sn_intercept: {value: 12.164}
+  output: r.damage_rate
+  expected: {value: 1.801062438e-9, unit: "1/s"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: textbook, ref: "Wirsching and Light (1980), lambda = a + (1 - a)(1 - eps)^b, a = 0.926 - 0.033m, b = 1.587m - 2.323",
+           calc: "eps = sqrt(1 - 40^2/(100 x 20)) = 0.44721; lambda = 0.86778; 2.07549e-9 x 0.86778 = 1.80106e-9"}
+
+- id: fat-spectral-dirlik-rate
+  module: digitalmodel.fatigue
+  function: dirlik_damage
+  inputs:
+    moments: {value: {$obj: "digitalmodel.fatigue:SpectralMoments", kwargs: {m0: 100.0, m1: 60.0, m2: 40.0, m4: 20.0}}}
+    sn_slope: {value: 3.0}
+    sn_intercept: {value: 12.164}
+    duration: {value: 3600.0, unit: s}
+  output: r.damage_rate
+  expected: {value: 1.890438194e-9, unit: "1/s"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: textbook, ref: "Dirlik (1985) closed form with Q = 1.25 (alpha2 - D3 - D2 R)/D1 (issue #5061 worked case)",
+           calc: "evaluated independently in tests/fatigue/test_dirlik_damage_5061.py::_hand_dirlik; 1.89044e-9"}
+
+- id: fat-spectral-benasciutti-tovo-rate
+  module: digitalmodel.fatigue
+  function: benasciutti_tovo_damage
+  inputs:
+    moments: {value: {$obj: "digitalmodel.fatigue:SpectralMoments", kwargs: {m0: 1.0, m1: 0.933256525257383, m2: 1.0, m4: 1.4628504}}}
+    sn_slope: {value: 3.0}
+    sn_intercept: {value: 0.0}
+  output: r.damage_rate
+  expected: {value: 4.240309903, unit: "1/s"}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: textbook, ref: "Benasciutti and Tovo (2005) Eqs. (11), (13) with A = 1; rectangular spectrum of tests/fatigue/test_benasciutti_tovo.py",
+           calc: "m1 = 3 sqrt(3/31), m4 = (781/5)(3/31)^2; lambda = 0.88574; D_NB = 6 sqrt(2/pi); D_BT = 4.24031"}
+
+- id: fat-fatg-significant-stress-unit-rao
+  module: digitalmodel.fatigue
+  function: fatg_significant_stress_range
+  inputs:
+    omega: {value: {$linspace: [0.05, 6.0, 4000]}, unit: rad/s}
+    stress_rao: {value: {$call: "numpy:ones", kwargs: {shape: 4000}}, unit: "stress per unit wave height"}
+    hs: {value: 4.0, unit: m}
+    tz: {value: 8.0, unit: s}
+  expected: {value: 4.0, unit: "stress"}
+  tolerance: {rel: 1.0e-3}
+  source: {kind: textbook, ref: "Bretschneider spectrum: Hs = 4 sqrt(m0); with a unit RAO the significant response range equals Hs",
+           calc: "integral 1400/(Tz^4 w^5) exp(-700/(Tz^4 w^4)) dw = 0.5, so sigma_s = Hs sqrt(2 x 0.5) = 4.0"}
+
+- id: fat-fatg-sea-state-damage
+  module: digitalmodel.fatigue
+  function: fatg_sea_state_damage
+  inputs: {significant_stress_range: {value: 100.0, unit: MPa}, tz: {value: 8.0, unit: s}, occurrence: {value: 0.1},
+           log10_a: {value: 12.164}, slope: {value: 3.0}, seconds_per_year: {value: 31557600.0, unit: s}}
+  expected: {value: 0.2797595056, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, ref: "FATG three-block Rayleigh scheme (module docstring), uniform spreading",
+           calc: "n = 31557600 x 0.1 / 8 / 3 = 131490 per block per heading; D = n x 100^3 / 10^12.164 x sum(1.271^3, 0.59^3, 0.28^3) x sum(1, 0.7071^3, 0.19509^3) = 0.27976"}
+
+- id: fat-fatg-annual-damage-one-sea-state
+  module: digitalmodel.fatigue
+  function: fatg_annual_damage
+  inputs:
+    omega: {value: {$linspace: [0.05, 6.0, 4000]}, unit: rad/s}
+    stress_rao: {value: {$call: "numpy:ones", kwargs: {shape: 4000}}}
+    sea_states: {value: [{$obj: "digitalmodel.fatigue:FatgSeaState", kwargs: {hs: 4.0, tz: 8.0, occurrence: 1.0}}]}
+    sn_curve: {value: null}
+    log10_a: {value: 12.164}
+  output: r.annual_damage
+  expected: {value: 1.789235332e-4, unit: "1/year"}
+  tolerance: {rel: 3.0e-3}
+  source: {kind: hand, calc: "sigma_s = Hs = 4 (unit RAO); n = 31536000 / 8 / 3; D = n 4^3 / 10^12.164 x 2.280557 x 1.360979 = 1.78924e-4"}
+
+# ---------------------------------------------------------------------------
+# Fatigue: multiaxial and weld classification
+# ---------------------------------------------------------------------------
+- id: fat-multiaxial-von-mises
+  module: digitalmodel.fatigue
+  function: von_mises_equivalent
+  inputs:
+    state: {value: {$obj: "digitalmodel.fatigue:StressState", kwargs: {sigma_x: 100.0, sigma_y: 50.0, tau_xy: 30.0}}, unit: MPa}
+  output: r.equivalent_stress_range
+  expected: {value: 100.9950494, unit: MPa}
+  tolerance: {abs: 1.0e-3}
+  source: {kind: textbook, calc: "sqrt(100^2 + 50^2 - 100 x 50 + 3 x 30^2) = sqrt(10200) = 100.995"}
+
+- id: fat-multiaxial-principal-range
+  module: digitalmodel.fatigue
+  function: principal_stress_range
+  inputs:
+    state: {value: {$obj: "digitalmodel.fatigue:StressState", kwargs: {sigma_x: 100.0, sigma_y: 0.0, tau_xy: 50.0}}, unit: MPa}
+  output: r.equivalent_stress_range
+  expected: {value: 120.7106781, unit: MPa}
+  tolerance: {abs: 1.0e-3}
+  source: {kind: textbook, calc: "Mohr circle: s1 = 50 + sqrt(50^2 + 50^2) = 120.711"}
+
+- id: fat-multiaxial-findley-uniaxial-normalised
+  module: digitalmodel.fatigue
+  function: findley_critical_plane
+  inputs:
+    state: {value: {$obj: "digitalmodel.fatigue:StressState", kwargs: {sigma_x: 200.0}}, unit: MPa}
+    k_findley: {value: 0.3}
+    normalise_uniaxial: {value: true}
+  output: r.equivalent_stress_range
+  expected: {value: 200.0, unit: MPa}
+  tolerance: {rel: 1.0e-3}
+  source: {kind: textbook, ref: "Findley (1959): max over planes of tau_a + k sigma_n; uniaxial maximum (k + sqrt(1 + k^2))/2 x amplitude",
+           calc: "raw = 2(15 + 50 sqrt(1.09)) = 134.403; / 0.672015 = 200.0 (1 degree search grid)"}
+
+- id: fat-multiaxial-shear-correction
+  module: digitalmodel.fatigue
+  function: shear_stress_correction
+  inputs: {delta_sigma: {value: 100.0, unit: MPa}, delta_tau: {value: 50.0, unit: MPa}}
+  expected: {value: 132.2875656, unit: MPa}
+  tolerance: {abs: 1.0e-3}
+  source: {kind: hand, calc: "documented form sqrt(ds^2 + 3 dt^2) = sqrt(17500) = 132.288"}
+
+- id: fat-multiaxial-damage-interaction
+  module: digitalmodel.fatigue
+  function: multiaxial_damage_interaction
+  inputs: {damage_normal: {value: 0.5}, damage_shear: {value: 0.5}, exponent: {value: 2.0}}
+  expected: {value: 0.5, unit: "-"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: hand, calc: "documented form D_s^e + D_t^e = 0.25 + 0.25 = 0.5"}
+
+- id: fat-weld-classify-butt-ground-flush-nde
+  module: digitalmodel.fatigue
+  function: classify_weld_detail
+  inputs:
+    detail: {value: {$obj: "digitalmodel.fatigue:WeldDetail", kwargs: {joint_type: butt, ground_flush: true, inspected: true}}}
+  output: r.dnv_class
+  expected: {value: C}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) App. A Table A-5: transverse butt weld ground flush, 100% NDE -> class C"}
+
+# ---------------------------------------------------------------------------
+# Fatigue: environment corrections
+# ---------------------------------------------------------------------------
+- id: fat-env-free-corrosion-d-log-a
+  module: digitalmodel.fatigue
+  function: apply_environment_to_sn
+  inputs:
+    log_a: {value: 12.164}
+    m: {value: 3.0}
+    endurance_limit: {value: null}
+    inp: {value: {$obj: "digitalmodel.fatigue:EnvironmentInput", kwargs: {environment: free_corrosion, detail_class: D}}}
+  output: r["log_a"]
+  expected: {value: 11.687, unit: "log10(cycles)"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-3, curve D free corrosion log a = 11.687"}
+
+- id: fat-env-seawater-cp-d-log-a
+  module: digitalmodel.fatigue
+  function: apply_environment_to_sn
+  inputs:
+    log_a: {value: 12.164}
+    m: {value: 3.0}
+    endurance_limit: {value: null}
+    inp: {value: {$obj: "digitalmodel.fatigue:EnvironmentInput", kwargs: {environment: seawater_cp}}}
+  output: r["log_a"]
+  expected: {value: 11.764, unit: "log10(cycles)"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-2, curve D seawater with CP log a1 = 11.764"}
+
+- id: fat-env-correction-air-baseline
+  module: digitalmodel.fatigue
+  function: environment_correction
+  inputs:
+    inp: {value: {$obj: "digitalmodel.fatigue:EnvironmentInput", kwargs: {environment: air, zone: atmospheric, temperature: 20.0}}}
+  output: r.life_factor
+  expected: {value: 1.0, unit: "-"}
+  tolerance: {abs: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Table 2-1: in-air curves apply unchanged at room temperature"}
+
+- id: fat-env-zone-factor-atmospheric
+  module: digitalmodel.fatigue
+  function: zone_factor
+  inputs: {zone: {value: atmospheric}}
+  expected: {value: 1.0, unit: "-"}
+  tolerance: {abs: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Sec. 2.4.2: in-air S-N curves for the atmospheric zone, no reduction"}
+
+- id: fat-env-temperature-derating-dnv-200c
+  known_gap: "#5787"
+  module: digitalmodel.fatigue
+  function: temperature_derating_factor
+  inputs: {temperature: {value: 200.0, unit: degC}, standard: {value: DNV}}
+  expected: {value: 0.93492, unit: "-"}
+  tolerance: {rel: 1.0e-3}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Sec. 1.2.2 (as cited in the module): R_T = 1.0376 - 0.239e-3 T - 1.372e-6 T^2",
+           calc: "1.0376 - 0.0478 - 0.05488 = 0.93492"}
+
+- id: fat-env-temperature-derating-dnv-300c
+  known_gap: "#5787"
+  module: digitalmodel.fatigue
+  function: temperature_derating_factor
+  inputs: {temperature: {value: 300.0, unit: degC}, standard: {value: DNV}}
+  expected: {value: 0.84242, unit: "-"}
+  tolerance: {rel: 1.0e-3}
+  source: {kind: standard, ref: "DNV-RP-C203 (Oct 2011) Sec. 1.2.2 (as cited in the module)",
+           calc: "1.0376 - 0.0717 - 0.12348 = 0.84242 (module 0.86 is 2.1 % high, unconservative)"}
+
+# ---------------------------------------------------------------------------
+# Cathodic protection: B401 / F103 / ISO 15589-2 kernels (_kernels)
+# ---------------------------------------------------------------------------
+- id: cp-kernel-current-demand
+  module: digitalmodel.cathodic_protection
+  function: kernel_current_demand
+  inputs: {area_m2: {value: 1000.0, unit: m2}, current_density_A_m2: {value: 0.1, unit: A/m2}, breakdown_factor: {value: 0.17}}
+  expected: {value: 17.0, unit: A}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.1: I_c = A_c i_c f_c", calc: "1000 x 0.1 x 0.17 = 17.0 A"}
+
+- id: cp-kernel-anode-mass
+  module: digitalmodel.cathodic_protection
+  function: kernel_anode_mass
+  inputs: {I_mean_A: {value: 24.7, unit: A}, life_years: {value: 22.0, unit: years}, capacity_Ah_kg: {value: 2000.0, unit: Ah/kg}, utilisation: {value: 0.9}}
+  expected: {value: 2644.546667, unit: kg}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.7.1: M_a = I_cm t_f 8760 / (u eps)", calc: "24.7 x 22 x 8760 / (0.9 x 2000) = 2644.55 kg"}
+
+- id: cp-kernel-mass-consumed
+  module: digitalmodel.cathodic_protection
+  function: kernel_mass_consumed
+  inputs: {I_mean_A: {value: 2.0, unit: A}, elapsed_years: {value: 5.0, unit: years}, capacity_Ah_kg: {value: 2000.0, unit: Ah/kg}}
+  expected: {value: 43.8, unit: kg}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, ref: "Faraday consumption, B401 Sec. 7.7.1 rearranged", calc: "2 x 5 x 8760 / 2000 = 43.8 kg"}
+
+- id: cp-kernel-coating-breakdown-linear
+  module: digitalmodel.cathodic_protection
+  function: kernel_coating_breakdown_linear
+  inputs: {a: {value: 0.02}, b: {value: 0.012, unit: 1/year}, t_years: {value: 10.0, unit: years}}
+  expected: {value: 0.14, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.6: f_c = a + b t", calc: "0.02 + 0.012 x 10 = 0.14"}
+
+- id: cp-kernel-coating-breakdown-mean
+  module: digitalmodel.cathodic_protection
+  function: kernel_coating_breakdown_mean
+  inputs: {a: {value: 0.02}, b: {value: 0.012}, design_life_years: {value: 25.0, unit: years}}
+  expected: {value: 0.17, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.6: f_cm = a + b t_f/2", calc: "0.02 + 0.012 x 12.5 = 0.17"}
+
+- id: cp-kernel-coating-breakdown-final
+  module: digitalmodel.cathodic_protection
+  function: kernel_coating_breakdown_final
+  inputs: {a: {value: 0.02}, b: {value: 0.012}, design_life_years: {value: 25.0, unit: years}}
+  expected: {value: 0.32, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.6: f_cf = a + b t_f", calc: "0.02 + 0.012 x 25 = 0.32"}
+
+- id: cp-kernel-anode-current-output
+  module: digitalmodel.cathodic_protection
+  function: kernel_anode_current_output
+  inputs: {delta_E: {value: 0.25, unit: V}, R_a: {value: 0.1, unit: ohm}}
+  expected: {value: 2.5, unit: A}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.8.1: I_a = dE / R_a", calc: "0.25 / 0.1 = 2.5 A"}
+
+- id: cp-kernel-anode-count-round-even
+  module: digitalmodel.cathodic_protection
+  function: kernel_anode_count
+  inputs: {total_mass_kg: {value: 1000.0, unit: kg}, anode_net_mass_kg: {value: 119.0, unit: kg}, round_to_even: {value: true}}
+  expected: {value: 10, unit: anodes}
+  tolerance: {abs: 0}
+  source: {kind: hand, calc: "ceil(1000 / 119) = ceil(8.40) = 9, rounded up to even = 10"}
+
+- id: cp-kernel-anodes-for-current
+  module: digitalmodel.cathodic_protection
+  function: kernel_anodes_for_current
+  inputs: {current_demand_A: {value: 10.0, unit: A}, anode_output_A: {value: 2.5, unit: A}}
+  expected: {value: 4, unit: anodes}
+  tolerance: {abs: 0}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.8.2: N I_a >= I_c", calc: "ceil(10 / 2.5) = 4"}
+
+- id: cp-kernel-pipeline-steel-area
+  module: digitalmodel.cathodic_protection
+  function: kernel_pipeline_steel_area
+  inputs: {outer_diameter_m: {value: 0.3239, unit: m}, wall_thickness_m: {value: 0.0127, unit: m}}
+  expected: {value: 0.01241632815, unit: m2}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "pi t (D - t) = pi x 0.0127 x 0.3112 = 0.0124163 m2"}
+
+- id: cp-kernel-longitudinal-resistance
+  module: digitalmodel.cathodic_protection
+  function: kernel_longitudinal_resistance_per_m
+  inputs: {steel_resistivity_ohm_m: {value: 2.0e-7, unit: ohm m}, outer_diameter_m: {value: 0.3239, unit: m}, wall_thickness_m: {value: 0.0127, unit: m}}
+  expected: {value: 1.61078217e-5, unit: ohm/m}
+  tolerance: {rel: 1.0e-8}
+  source: {kind: hand, calc: "rho / (pi t (D - t)) = 2e-7 / 0.0124163 = 1.61078e-5 ohm/m"}
+
+- id: cp-kernel-parallel-resistance
+  module: digitalmodel.cathodic_protection
+  function: kernel_parallel_resistance
+  inputs: {branch_resistances_ohm: {value: [0.2, 0.3], unit: ohm}}
+  expected: {value: 0.12, unit: ohm}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: textbook, calc: "1 / (1/0.2 + 1/0.3) = 0.12 ohm"}
+
+- id: cp-kernel-conservative-metallic-drop
+  module: digitalmodel.cathodic_protection
+  function: kernel_conservative_metallic_drop
+  inputs: {resistance_per_m_ohm: {value: 1.6e-5, unit: ohm/m}, demand_per_m_A: {value: 0.05, unit: A/m}, length_m: {value: 1000.0, unit: m}}
+  expected: {value: 0.8, unit: V}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, ref: "Documented conservative form R' q L^2 (F103 2019 Sec. 6.7, as cited in the module)", calc: "1.6e-5 x 0.05 x 1000^2 = 0.8 V"}
+
+- id: cp-kernel-positive-quadratic-root
+  module: digitalmodel.cathodic_protection
+  function: kernel_positive_quadratic_root
+  inputs: {a: {value: 1.0}, b: {value: -3.0}, c: {value: 2.0}}
+  expected: {value: 2.0}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, calc: "x^2 - 3x + 2 = 0 -> x = 1, 2; larger positive root 2"}
+
+- id: cp-kernel-long-slender-standoff
+  module: digitalmodel.cathodic_protection
+  function: kernel_long_slender_standoff
+  inputs: {rho: {value: 0.30, unit: ohm m}, L: {value: 1.53, unit: m}, r: {value: 0.085, unit: m}}
+  expected: {value: 0.1022544333, unit: ohm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7, long slender stand-off (L >= 4r)",
+           calc: "0.30/(2 pi 1.53) (ln(4 x 1.53 / 0.085) - 1) = 0.031207 x 3.27671 = 0.102254 ohm"}
+
+- id: cp-kernel-short-slender-standoff
+  module: digitalmodel.cathodic_protection
+  function: kernel_short_slender_standoff
+  inputs: {rho: {value: 0.30, unit: ohm m}, L: {value: 0.30, unit: m}, r: {value: 0.10, unit: m}}
+  expected: {value: 0.2617546171, unit: ohm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7, short slender stand-off (L < 4r)",
+           calc: "q = r/2L = 1/6; 0.30/(2 pi 0.3) [ln(6 (1 + sqrt(1 + q^2))) + q - sqrt(1 + q^2)] = 0.261755 ohm"}
+
+- id: cp-kernel-slender-standoff-dispatch
+  module: digitalmodel.cathodic_protection
+  function: kernel_slender_standoff
+  inputs: {rho: {value: 0.22, unit: ohm m}, L: {value: 1.53, unit: m}, r: {value: 0.0948825793, unit: m}}
+  expected: {value: 0.07246948658, unit: ohm}
+  tolerance: {rel: 1.0e-8}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7, long form selected for L >= 4r",
+           calc: "0.22/(2 pi 1.53) (ln(4 x 1.53 / 0.094883) - 1) = 0.072469 ohm"}
+
+- id: cp-kernel-long-flush
+  module: digitalmodel.cathodic_protection
+  function: kernel_long_flush
+  inputs: {rho: {value: 0.31, unit: ohm m}, length: {value: 0.6096, unit: m}, width: {value: 0.127, unit: m}, thickness: {value: 0.0635, unit: m}}
+  expected: {value: 0.4208525658, unit: ohm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7, long flush-mounted R = rho / 2S, S = (L + W)/2",
+           calc: "24 in x 5 in face: 0.31 / (0.6096 + 0.127) = 0.420853 ohm"}
+
+- id: cp-kernel-short-flush-bracelet
+  module: digitalmodel.cathodic_protection
+  function: kernel_short_flush_or_bracelet
+  inputs: {rho: {value: 0.30, unit: ohm m}, exposed_area_m2: {value: 0.3052685581, unit: m2}}
+  expected: {value: 0.1710372758, unit: ohm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7, short flush / bracelet R = 0.315 rho / sqrt(A)",
+           calc: "0.315 x 0.30 / sqrt(0.305269) = 0.171037 ohm"}
+
+- id: cp-kernel-proximity-factor-close
+  module: digitalmodel.cathodic_protection
+  function: kernel_resistance_proximity_factor
+  inputs: {distance_m: {value: 0.20, unit: m}}
+  expected: {value: 1.3, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7 note: stand-off 0.15-0.30 m -> resistance x 1.3"}
+
+- id: cp-kernel-equivalent-radius-periphery
+  module: digitalmodel.cathodic_protection
+  function: kernel_equivalent_radius_from_periphery
+  inputs: {periphery_m: {value: 0.6, unit: m}}
+  expected: {value: 0.0954929658551372, unit: m}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7 note: r = c / 2 pi", calc: "0.6 / (2 pi) = 0.095493 m"}
+
+- id: cp-kernel-equivalent-radius-mass
+  module: digitalmodel.cathodic_protection
+  function: kernel_equivalent_radius_from_mass
+  inputs: {net_mass_kg: {value: 119.0, unit: kg}, L: {value: 1.53, unit: m}, density_kg_m3: {value: 2750.0, unit: kg/m3}}
+  expected: {value: 0.09488257928, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "sqrt(119 / (pi x 1.53 x 2750)) = 0.094883 m"}
+
+# ---------------------------------------------------------------------------
+# Cathodic protection: DNV-RP-B401 module
+# ---------------------------------------------------------------------------
+- id: cp-b401-current-demand
+  module: digitalmodel.cathodic_protection
+  function: dnv_current_demand
+  inputs: {surface_area_m2: {value: 1021.0, unit: m2}, current_density_A_m2: {value: 0.22, unit: A/m2}, breakdown_factor: {value: 0.20}, edition: {value: "2010"}}
+  expected: {value: 44.924, unit: A}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.1", calc: "1021 x 0.22 x 0.20 = 44.924 A"}
+
+- id: cp-b401-anode-mass-requirement
+  module: digitalmodel.cathodic_protection
+  function: dnv_anode_mass_requirement
+  inputs: {I_mean_A: {value: 24.7, unit: A}, T_design_years: {value: 22.0, unit: years}, E_capacity: {value: 2000.0, unit: Ah/kg}, u_f: {value: 0.9}, edition: {value: "2010"}}
+  expected: {value: 2644.546667, unit: kg}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.7.1", calc: "24.7 x 22 x 8760 / 1800 = 2644.55 kg"}
+
+- id: cp-b401-coating-breakdown-factor
+  module: digitalmodel.cathodic_protection
+  function: dnv_coating_breakdown_factor
+  inputs: {a: {value: 0.02}, b: {value: 0.012}, t_years: {value: 12.5, unit: years}, edition: {value: "2010"}}
+  expected: {value: 0.17, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.6 with Table 10-4 category III, 0-30 m (a 0.02, b 0.012)", calc: "0.02 + 0.012 x 12.5 = 0.17"}
+
+- id: cp-b401-anode-resistance-slender
+  module: digitalmodel.cathodic_protection
+  function: anode_resistance_slender_standoff
+  inputs: {rho: {value: 0.22, unit: ohm m}, L_a: {value: 1.53, unit: m}, r_a: {value: 0.0948825793, unit: m}, edition: {value: "2010"}}
+  expected: {value: 0.07246948658, unit: ohm}
+  tolerance: {rel: 1.0e-8}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7 long slender stand-off", calc: "see cp-kernel-slender-standoff-dispatch: 0.072469 ohm"}
+
+- id: cp-b401-anode-current-output
+  module: digitalmodel.cathodic_protection
+  function: dnv_anode_current_output
+  inputs: {rho: {value: 0.30, unit: ohm m}, L_a: {value: 1.53, unit: m}, r_a: {value: 0.085, unit: m}, edition: {value: "2010"}}
+  expected: {value: 2.444881772, unit: A}
+  tolerance: {rel: 1.0e-8}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.8.1 and Table 10-7; dE = 0.25 V (Al-Zn-In, -1.05 V vs -0.80 V)",
+           calc: "R = 0.102254 ohm; 0.25 / 0.102254 = 2.44488 A"}
+
+- id: cp-b401-equivalent-radius-from-mass
+  module: digitalmodel.cathodic_protection
+  function: equivalent_radius_from_mass
+  inputs: {net_mass_kg: {value: 119.0, unit: kg}, L_a: {value: 1.53, unit: m}, edition: {value: "2010"}}
+  expected: {value: 0.09488257928, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "sqrt(119 / (pi x 1.53 x 2750)) = 0.094883 m (Al-Zn-In density 2750 kg/m3)"}
+
+- id: cp-b401-flush-anode-resistance-inch-inputs
+  module: digitalmodel.cathodic_protection
+  function: flush_anode_resistance
+  inputs: {rho_ohm_cm: {value: 31.0, unit: ohm cm}, L_a_in: {value: 24.0, unit: in}, W_in: {value: 5.0, unit: in}, H_in: {value: 2.5, unit: in}, r_eq_in: {value: 2.39, unit: in}, edition: {value: "2010"}}
+  expected: {value: 0.4208525658, unit: ohm}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7 long flush-mounted (L >= 4W, L >= 4H)", calc: "0.31 / ((24 + 5) x 0.0254) = 0.420853 ohm"}
+
+- id: cp-b401-number-of-anodes
+  module: digitalmodel.cathodic_protection
+  function: dnv_number_of_anodes
+  inputs: {total_mass_kg: {value: 2644.546667, unit: kg}, anode_net_mass_kg: {value: 119.0, unit: kg}, edition: {value: "2010"}}
+  expected: {value: 23, unit: anodes}
+  tolerance: {abs: 0}
+  source: {kind: hand, calc: "ceil(2644.55 / 119) = ceil(22.22) = 23"}
+
+- id: cp-b401-protected-length-wrapper
+  module: digitalmodel.cathodic_protection
+  function: protected_length
+  inputs: {delta_E_me: {value: 0.15, unit: V}, WT: {value: 0.0127, unit: m}, D: {value: 0.3239, unit: m}, rho_me: {value: 2.0e-7, unit: ohm m},
+           f_cf: {value: 0.05}, i_cm: {value: 0.05, unit: A/m2}, edition: {value: "2010"}}
+  expected: {value: 1913.272406, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Sec. 5.6 Eq. (14)",
+           calc: "sqrt(0.15 x 0.0127 x 0.3112 / (2e-7 x 0.3239 x 0.05 x 0.05)) = sqrt(3.66061e+6) = 1913.27 m"}
+
+- id: cp-f103-protected-length
+  module: digitalmodel.cathodic_protection
+  function: f103_protected_length
+  inputs: {delta_E_me: {value: 0.15, unit: V}, WT: {value: 0.0127, unit: m}, D: {value: 0.3239, unit: m}, rho_me: {value: 2.0e-7, unit: ohm m},
+           f_cf: {value: 0.05}, i_cm: {value: 0.05, unit: A/m2}, edition: {value: "2010"}}
+  expected: {value: 1913.272406, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Sec. 5.6 Eq. (14)", calc: "as cp-b401-protected-length-wrapper"}
+
+- id: cp-f103-bracelet-design-net-mass
+  module: digitalmodel.cathodic_protection
+  function: f103_design_bracelet_cp
+  inputs:
+    inp: {value: {$obj: "digitalmodel.cathodic_protection.dnv_rp_f103:BraceletDesignInput", kwargs: {
+      outer_diameter_m: 0.3239, wall_thickness_m: 0.0127, length_m: 10000.0,
+      linepipe_coating: {$enum: "digitalmodel.cathodic_protection.f103_tables:LinepipeCoating.FBE"},
+      exposure: {$enum: "digitalmodel.cathodic_protection.f103_tables:Exposure.NON_BURIED"},
+      fluid_temperature_c: 20.0, design_life_years: 25.0, seawater_resistivity_ohm_m: 0.30,
+      bracelet_net_mass_kg: 40.0, bracelet_length_m: 0.30, bracelet_thickness_m: 0.04}}}
+    edition: {value: "2010"}
+  output: r.total_net_mass_kg
+  expected: {value: 957.5416101, unit: kg}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Table 5-1 (i_cm 0.050 A/m2, non-buried <= 50 degC), Table A.1 (FBE a 0.010, b 0.0003); B401 (2010) Table 10-6/10-8 (2000 Ah/kg, u 0.80)",
+           calc: "A = pi 0.3239 x 10000 = 10175.6 m2; I_cm = A x 0.050 x 0.01375 = 6.99574 A; M = 6.99574 x 25 x 8760 / (2000 x 0.80) = 957.54 kg"}
+
+# ---------------------------------------------------------------------------
+# Cathodic protection: table lookups (values only, cited by table number)
+# ---------------------------------------------------------------------------
+- id: cp-b401-table10-1-temperate-0-30-initial
+  module: digitalmodel.cathodic_protection
+  function: b401_design_current_density
+  inputs:
+    climate: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:Climate.TEMPERATE"}}
+    depth_band: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:DepthBand.M0_30"}}
+    phase: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:DesignPhase.INITIAL"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.200, unit: A/m2}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-1, temperate, 0-30 m, initial: 0.200 A/m2"}
+
+- id: cp-b401-table10-2-temperate-0-30-mean
+  module: digitalmodel.cathodic_protection
+  function: b401_design_current_density
+  inputs:
+    climate: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:Climate.TEMPERATE"}}
+    depth_band: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:DepthBand.M0_30"}}
+    phase: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:DesignPhase.MEAN"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.100, unit: A/m2}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-2, temperate, 0-30 m, mean: 0.100 A/m2"}
+
+- id: cp-b401-table10-1-tropical-0-30-initial
+  module: digitalmodel.cathodic_protection
+  function: b401_design_current_density
+  inputs:
+    climate: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:Climate.TROPICAL"}}
+    depth_band: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:DepthBand.M0_30"}}
+    phase: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:DesignPhase.INITIAL"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.150, unit: A/m2}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-1, tropical, 0-30 m, initial: 0.150 A/m2"}
+
+- id: cp-b401-table10-6-al-capacity
+  module: digitalmodel.cathodic_protection
+  function: b401_anode_capacity
+  inputs:
+    material: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeMaterial.ALUMINIUM"}}
+    environment: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeEnvironment.SEAWATER"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 2000.0, unit: Ah/kg}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-6, Al-based, seawater, <= 30 degC: 2000 Ah/kg"}
+
+- id: cp-b401-table10-6-al-closed-circuit-potential
+  module: digitalmodel.cathodic_protection
+  function: b401_anode_closed_circuit_potential
+  inputs:
+    material: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeMaterial.ALUMINIUM"}}
+    environment: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeEnvironment.SEAWATER"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: -1.05, unit: V Ag/AgCl/seawater}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-6, Al-based, seawater: -1.05 V"}
+
+- id: cp-b401-protection-potential
+  module: digitalmodel.cathodic_protection
+  function: b401_protection_potential
+  inputs: {edition: {value: "2010"}}
+  output: r.value
+  expected: {value: -0.80, unit: V Ag/AgCl/seawater}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 5.4.1 design protective potential -0.80 V"}
+
+- id: cp-b401-design-driving-voltage-al
+  module: digitalmodel.cathodic_protection
+  function: b401_design_driving_voltage
+  inputs:
+    material: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeMaterial.ALUMINIUM"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.25, unit: V}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.8.1 with Table 10-6", calc: "-0.80 - (-1.05) = 0.25 V"}
+
+- id: cp-b401-table10-8-utilisation-long-slender
+  module: digitalmodel.cathodic_protection
+  function: b401_utilisation_factor
+  inputs:
+    shape: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeShape.LONG_SLENDER_STANDOFF"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.90, unit: "-"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-8, long slender stand-off: 0.90"}
+
+- id: cp-b401-table10-8-utilisation-bracelet
+  module: digitalmodel.cathodic_protection
+  function: b401_utilisation_factor
+  inputs:
+    shape: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeShape.SHORT_FLUSH_BRACELET"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.80, unit: "-"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-8, short flush-mounted, bracelet and other types: 0.80"}
+
+- id: cp-b401-table10-4-cat-iii-deep
+  module: digitalmodel.cathodic_protection
+  function: b401_coating_breakdown_constants
+  inputs:
+    category: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:PaintCategory.III"}}
+    depth_band: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:DepthBand.M30_100"}}
+    edition: {value: "2010"}
+  output: "[r[0].value, r[1].value]"
+  expected: {value: [0.02, 0.008], unit: "-, 1/year"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-4, category III, > 30 m: a 0.02, b 0.008"}
+
+- id: cp-b401-buried-current-density
+  module: digitalmodel.cathodic_protection
+  function: b401_buried_current_density
+  inputs: {edition: {value: "2010"}}
+  output: r.value
+  expected: {value: 0.020, unit: A/m2}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 10.2 (Table 10-1 note), buried in sediments: 0.020 A/m2"}
+
+- id: cp-b401-climate-from-temperature
+  module: digitalmodel.cathodic_protection
+  function: b401_climate_from_temperature
+  inputs: {surface_temperature_c: {value: 15.0, unit: degC}}
+  output: r.value
+  expected: {value: subtropical}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-1 header: sub-tropical 12-20 degC"}
+
+- id: cp-b401-depth-band
+  module: digitalmodel.cathodic_protection
+  function: b401_depth_band
+  inputs: {depth_m: {value: 50.0, unit: m}}
+  output: r.value
+  expected: {value: ">30-100"}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-1 depth rows: > 30-100 m"}
+
+- id: cp-f103-table5-1-non-buried
+  module: digitalmodel.cathodic_protection
+  function: f103_mean_current_density
+  inputs:
+    exposure: {value: {$enum: "digitalmodel.cathodic_protection.f103_tables:Exposure.NON_BURIED"}}
+    fluid_temp_c: {value: 40.0, unit: degC}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.050, unit: A/m2}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Table 5-1, non-buried, <= 50 degC: 0.050 A/m2"}
+
+- id: cp-f103-table5-1-buried
+  module: digitalmodel.cathodic_protection
+  function: f103_mean_current_density
+  inputs:
+    exposure: {value: {$enum: "digitalmodel.cathodic_protection.f103_tables:Exposure.BURIED"}}
+    fluid_temp_c: {value: 40.0, unit: degC}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.020, unit: A/m2}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Table 5-1, buried, <= 50 degC: 0.020 A/m2"}
+
+- id: cp-f103-bracelet-utilisation
+  module: digitalmodel.cathodic_protection
+  function: f103_bracelet_utilisation_factor
+  inputs: {edition: {value: "2010"}}
+  output: r.value
+  expected: {value: 0.80, unit: "-"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Sec. 5.5 (bracelet anodes, via B401 Table 10-8): 0.80"}
+
+- id: cp-f103-anode-capacity-al
+  module: digitalmodel.cathodic_protection
+  function: f103_anode_capacity
+  inputs:
+    material: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeMaterial.ALUMINIUM"}}
+    environment: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeEnvironment.SEAWATER"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 2000.0, unit: Ah/kg}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) refers to B401 Table 10-6: Al-based seawater 2000 Ah/kg"}
+
+- id: cp-f103-protection-potential
+  module: digitalmodel.cathodic_protection
+  function: f103_protection_potential
+  inputs: {edition: {value: "2010"}}
+  output: r.value
+  expected: {value: -0.80, unit: V Ag/AgCl/seawater}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Sec. 5.4 design protective potential -0.80 V"}
+
+- id: cp-f103-design-driving-voltage-al
+  module: digitalmodel.cathodic_protection
+  function: f103_design_driving_voltage
+  inputs:
+    material: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeMaterial.ALUMINIUM"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: 0.25, unit: V}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010)", calc: "-0.80 - (-1.05) = 0.25 V"}
+
+# ---------------------------------------------------------------------------
+# Cathodic protection: coating
+# ---------------------------------------------------------------------------
+- id: cp-coating-constants-paint-iii
+  module: digitalmodel.cathodic_protection
+  function: coating_constants
+  inputs:
+    coating_type: {value: {$enum: "digitalmodel.cathodic_protection.coating:CoatingCategory.PAINT_III"}}
+    depth_m: {value: 10.0, unit: m}
+    edition: {value: "2010"}
+  output: "[r.a, r.b]"
+  expected: {value: [0.02, 0.012], unit: "-, 1/year"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-4, category III, 0-30 m: a 0.02, b 0.012"}
+
+- id: cp-coating-breakdown-factors-mean
+  module: digitalmodel.cathodic_protection
+  function: coating_breakdown_factors
+  inputs:
+    coating_type: {value: {$enum: "digitalmodel.cathodic_protection.coating:CoatingCategory.PAINT_III"}}
+    design_life_years: {value: 25.0, unit: years}
+    depth_m: {value: 10.0, unit: m}
+    edition: {value: "2010"}
+  output: "[r.initial_factor, r.mean_factor, r.final_factor]"
+  expected: {value: [0.02, 0.17, 0.32], unit: "-"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.6 with Table 10-4 category III", calc: "0.02; 0.02 + 0.012 x 12.5; 0.02 + 0.012 x 25"}
+
+- id: cp-coating-effective-bare-area
+  module: digitalmodel.cathodic_protection
+  function: effective_bare_area_coated
+  inputs:
+    total_surface_area_m2: {value: 1000.0, unit: m2}
+    coating_type: {value: {$enum: "digitalmodel.cathodic_protection.coating:CoatingCategory.PAINT_III"}}
+    elapsed_years: {value: 10.0, unit: years}
+    depth_m: {value: 10.0, unit: m}
+    edition: {value: "2010"}
+  expected: {value: 140.0, unit: m2}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, ref: "DNV-RP-B401 (2010) Table 10-4 category III", calc: "1000 x (0.02 + 0.012 x 10) = 140 m2"}
+
+- id: cp-coating-life-estimate
+  module: digitalmodel.cathodic_protection
+  function: coating_life_estimate
+  inputs:
+    coating_type: {value: {$enum: "digitalmodel.cathodic_protection.coating:CoatingCategory.PAINT_III"}}
+    threshold_factor: {value: 0.5}
+    depth_m: {value: 10.0, unit: m}
+    edition: {value: "2010"}
+  output: r.time_to_threshold_years
+  expected: {value: 40.0, unit: years}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, ref: "DNV-RP-B401 (2010) Table 10-4 category III", calc: "(0.5 - 0.02) / 0.012 = 40 years"}
+
+# ---------------------------------------------------------------------------
+# Cathodic protection: ISO 15589-2
+# ---------------------------------------------------------------------------
+- id: cp-iso15589-2-pipeline-current-demand
+  module: digitalmodel.cathodic_protection
+  function: pipeline_current_demand
+  inputs: {D: {value: 0.3239, unit: m}, L: {value: 10000.0, unit: m}, fc: {value: 0.01375}, ic_mA_m2: {value: 50.0, unit: mA/m2}}
+  expected: {value: 6.995737791, unit: A}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "ISO 15589-2:2012 Sec. 7 (I_c = pi D L f_c i_c)", calc: "pi x 0.3239 x 10000 x 0.01375 x 0.050 = 6.99574 A"}
+
+- id: cp-iso15589-2-coating-breakdown-factor
+  module: digitalmodel.cathodic_protection
+  function: coating_breakdown_factor
+  inputs: {fc_i: {value: 0.01}, fc_f: {value: 0.05}, t_years: {value: 10.0, unit: years}, T_design_years: {value: 20.0, unit: years}}
+  expected: {value: 0.03, unit: "-"}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, calc: "linear: 0.01 + (0.05 - 0.01) x 10/20 = 0.03"}
+
+- id: cp-iso15589-2-initial-current-density-11c
+  module: digitalmodel.cathodic_protection
+  function: initial_current_density
+  inputs: {T_seawater_C: {value: 11.0, unit: degC}}
+  expected: {value: 175.0, unit: mA/m2}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, ref: "Documented interpolation 150 + 50 (15 - T)/8 between 7 and 15 degC (no published value pinned)", calc: "150 + 50 x 4/8 = 175"}
+
+- id: cp-iso15589-2-anode-resistance
+  module: digitalmodel.cathodic_protection
+  function: anode_resistance
+  inputs: {rho: {value: 0.30, unit: ohm m}, L_a: {value: 1.53, unit: m}, r_a: {value: 0.085, unit: m}}
+  expected: {value: 0.1022544333, unit: ohm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "ISO 15589-2:2012 Annex D / DNV-RP-B401 Table 10-7 long slender", calc: "0.102254 ohm"}
+
+- id: cp-iso15589-2-anode-output-current
+  module: digitalmodel.cathodic_protection
+  function: anode_output_current
+  inputs: {R_a: {value: 0.1022544333, unit: ohm}}
+  expected: {value: 2.444881772, unit: A}
+  tolerance: {rel: 1.0e-8}
+  source: {kind: hand, calc: "(-0.80 - (-1.05)) / 0.102254 = 2.44488 A"}
+
+- id: cp-iso15589-2-anode-mass
+  module: digitalmodel.cathodic_protection
+  function: anode_mass_requirement
+  inputs: {I_mean_A: {value: 6.995737791, unit: A}, T_design_years: {value: 25.0, unit: years}, E_capacity: {value: 2000.0, unit: Ah/kg}, u_f: {value: 0.80}}
+  expected: {value: 957.5416101, unit: kg}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "6.99574 x 25 x 8760 / (2000 x 0.80) = 957.54 kg"}
+
+- id: cp-iso15589-2-potential-window
+  module: digitalmodel.cathodic_protection
+  function: iso_check_protection_potential
+  inputs: {measured_V_AgAgCl: {value: -0.95, unit: V Ag/AgCl/seawater}}
+  output: "[r['pass'], r['criterion_min'], r['criterion_max']]"
+  expected: {value: [true, -0.80, -1.10]}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "ISO 15589-2:2012 Sec. 5 protection window -0.80 to -1.10 V vs Ag/AgCl/seawater for C-Mn steel"}
+
+# ---------------------------------------------------------------------------
+# Cathodic protection: API RP 1632 (buried tanks and piping)
+# ---------------------------------------------------------------------------
+- id: cp-api1632-dwight-vertical-rod
+  module: digitalmodel.cathodic_protection
+  function: anode_resistance_vertical_rod
+  inputs: {rho: {value: 30.0, unit: ohm m}, L: {value: 1.5, unit: m}, d: {value: 0.1, unit: m}}
+  expected: {value: 12.05596066, unit: ohm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: textbook, ref: "Dwight (1936) vertical rod R = rho/(2 pi L)(ln(8L/d) - 1); Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 9",
+           calc: "30 / (2 pi 1.5) (ln 120 - 1) = 3.18310 x 3.78749 = 12.0560 ohm"}
+
+- id: cp-api1632-current-demand
+  module: digitalmodel.cathodic_protection
+  function: current_demand
+  inputs: {surface_area_m2: {value: 100.0, unit: m2}, current_density_mA_m2: {value: 10.0, unit: mA/m2}}
+  expected: {value: 1.0, unit: A}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, calc: "100 x 10 / 1000 = 1.0 A"}
+
+- id: cp-api1632-driving-voltage-mg-h1
+  module: digitalmodel.cathodic_protection
+  function: anode_driving_voltage
+  inputs: {anode_type: {value: magnesium_h1}}
+  expected: {value: 0.70, unit: V}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: textbook, ref: "Mg H-1 open-circuit -1.55 V CSE; protected steel -0.85 V CSE (NACE SP0169)", calc: "|-1.55 - (-0.85)| = 0.70 V"}
+
+- id: cp-api1632-current-per-anode
+  module: digitalmodel.cathodic_protection
+  function: current_per_anode
+  inputs: {anode_type: {value: magnesium_h1}, rho: {value: 30.0, unit: ohm m}, L: {value: 1.5, unit: m}, d: {value: 0.1, unit: m}}
+  expected: {value: 0.02903128253, unit: A}
+  tolerance: {rel: 1.0e-8}
+  source: {kind: hand, ref: "Documented form I = E_drive / (2 R_a)", calc: "0.70 / (2 x 12.0560) = 0.029031 A"}
+
+- id: cp-api1632-number-of-anodes
+  module: digitalmodel.cathodic_protection
+  function: number_of_anodes
+  inputs: {surface_area_m2: {value: 100.0, unit: m2}, current_density_mA_m2: {value: 10.0, unit: mA/m2}, anode_type: {value: magnesium_h1},
+           rho: {value: 30.0, unit: ohm m}, L: {value: 1.5, unit: m}, d: {value: 0.1, unit: m}}
+  expected: {value: 35, unit: anodes}
+  tolerance: {abs: 0}
+  source: {kind: hand, calc: "ceil(1.0 / 0.029031) = ceil(34.45) = 35"}
+
+- id: cp-api1632-anode-life-mg
+  module: digitalmodel.cathodic_protection
+  function: anode_life_years
+  inputs: {W_anode_kg: {value: 7.7, unit: kg}, anode_type: {value: magnesium_h1}, I_per_anode_A: {value: 0.029, unit: A}}
+  expected: {value: 33.34120611, unit: years}
+  tolerance: {rel: 1.0e-8}
+  source: {kind: hand, ref: "Life = W eps / (I 8760) with Mg H-1 practical capacity 1100 Ah/kg", calc: "7.7 x 1100 / (0.029 x 8760) = 33.34 years"}
+
+- id: cp-api1632-potential-criterion
+  module: digitalmodel.cathodic_protection
+  function: check_protection_potential
+  inputs: {measured_potential_V_CSE: {value: -0.90, unit: V CSE}}
+  output: "[r['pass'], r['criterion']]"
+  expected: {value: [true, -0.85]}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "NACE SP0169-2013 Sec. 6.2.2.1.1: -850 mV CSE criterion"}
+
+# ---------------------------------------------------------------------------
+# Cathodic protection: anode sizing, marine, pipeline, survey, monitoring
+# ---------------------------------------------------------------------------
+- id: cp-sizing-current-demand
+  module: digitalmodel.cathodic_protection
+  function: sizing_current_demand
+  inputs: {surface_area_m2: {value: 1000.0, unit: m2}, coating_breakdown_factor: {value: 0.17}, current_density_mA_m2: {value: 100.0, unit: mA/m2}}
+  expected: {value: 17.0, unit: A}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.1", calc: "1000 x 0.17 x 0.100 = 17.0 A"}
+
+- id: cp-sizing-anode-mass
+  module: digitalmodel.cathodic_protection
+  function: sizing_anode_mass
+  inputs: {current_demand_A: {value: 17.0, unit: A}, design_life_years: {value: 25.0, unit: years}, utilization_factor: {value: 0.9}, anode_capacity_Ah_kg: {value: 2000.0, unit: Ah/kg}}
+  expected: {value: 2068.333333, unit: kg}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.7.1", calc: "17 x 25 x 8760 / 1800 = 2068.33 kg"}
+
+- id: cp-sizing-anode-resistance-standoff
+  module: digitalmodel.cathodic_protection
+  function: sizing_anode_resistance
+  inputs:
+    anode_type: {value: {$enum: "digitalmodel.cathodic_protection.anode_sizing:AnodeType.STAND_OFF"}}
+    length_m: {value: 1.53, unit: m}
+    radius_m: {value: 0.085, unit: m}
+    resistivity_ohm_m: {value: 0.30, unit: ohm m}
+  expected: {value: 0.1022544333, unit: ohm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-7 long slender stand-off", calc: "0.102254 ohm"}
+
+- id: cp-sizing-depleted-equivalent-radius
+  module: digitalmodel.cathodic_protection
+  function: sizing_depleted_equivalent_radius
+  inputs: {anode_net_mass_kg: {value: 119.0, unit: kg}, anode_length_m: {value: 1.377, unit: m}, utilization_factor: {value: 0.9}}
+  expected: {value: 0.03162752643, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "remaining (1 - 0.9) x 119 = 11.9 kg at 0.9 x 1.53 = 1.377 m: sqrt(11.9 / (pi 1.377 2750)) = 0.031628 m"}
+
+- id: cp-marine-seawater-current-density-temperate-mean
+  module: digitalmodel.cathodic_protection
+  function: get_seawater_current_density
+  inputs: {temperature_c: {value: 10.0, unit: degC}, depth_m: {value: 20.0, unit: m}, edition: {value: "2010"}}
+  expected: {value: 100.0, unit: mA/m2}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-2, temperate (7-12 degC), 0-30 m, mean: 0.100 A/m2"}
+
+- id: cp-marine-retrofit-remaining-life
+  module: digitalmodel.cathodic_protection
+  function: retrofit_assessment
+  inputs: {original_anode_mass_kg: {value: 1000.0, unit: kg}, elapsed_years: {value: 10.0, unit: years}, design_life_years: {value: 25.0, unit: years}, mean_current_A: {value: 2.0, unit: A}}
+  output: r.remaining_anode_life_years
+  expected: {value: 92.73972603, unit: years}
+  tolerance: {abs: 0.005}
+  source: {kind: hand, ref: "DNV-RP-B401 (2010) Sec. 7.7.1 rearranged, u = 0.90, 2000 Ah/kg",
+           calc: "usable 900 kg - consumed 2 x 10 x 8760 / 2000 = 87.6 kg -> 812.4 kg; 812.4 x 2000 / (2 x 8760) = 92.74 years"}
+
+- id: cp-depletion-profile-final-mass
+  module: digitalmodel.cathodic_protection
+  function: generate_depletion_profile
+  inputs: {original_mass_kg: {value: 1000.0, unit: kg}, mean_current_A: {value: 2.0, unit: A}, design_life_years: {value: 25.0, unit: years}}
+  output: r.remaining_mass_kg[-1]
+  expected: {value: 781.0, unit: kg}
+  tolerance: {abs: 0.01}
+  source: {kind: hand, calc: "1000 - 2 x 25 x 8760 / 2000 = 781.0 kg"}
+
+- id: cp-depletion-remaining-life
+  module: digitalmodel.cathodic_protection
+  function: calculate_remaining_life
+  inputs:
+    anode_status: {value: {$obj: "digitalmodel.cathodic_protection.anode_depletion:AnodeStatus", kwargs: {
+      anode_id: A1, original_mass_kg: 1000.0, current_mass_kg: 900.0, elapsed_years: 5.0, mean_current_A: 2.0}}}
+  output: r.remaining_life_years
+  expected: {value: 91.32420091, unit: years}
+  tolerance: {abs: 0.005}
+  source: {kind: hand, calc: "usable = 900 - (1 - 0.9) x 1000 = 800 kg; 800 x 2000 / (2 x 8760) = 91.32 years"}
+
+- id: cp-pipeline-anode-spacing
+  module: digitalmodel.cathodic_protection
+  function: calculate_anode_spacing
+  inputs: {pipeline_length_m: {value: 10000.0, unit: m}, total_current_demand_A: {value: 25.0, unit: A}, anode_output_A: {value: 2.0, unit: A}}
+  output: "[r[0], r[1]]"
+  expected: {value: [769.2307692, 13], unit: "m, anodes"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "n = ceil(25 / 2) = 13; spacing = 10000 / 13 = 769.23 m"}
+
+- id: cp-pipeline-anode-spacing-result
+  module: digitalmodel.cathodic_protection
+  function: pipeline_anode_spacing
+  inputs: {pipeline_length_m: {value: 10000.0, unit: m}, current_demand_A: {value: 25.0, unit: A}, anode_current_output_A: {value: 2.0, unit: A}}
+  output: r.anode_spacing_m
+  expected: {value: 769.2307692, unit: m}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "as cp-pipeline-anode-spacing"}
+
+- id: cp-pipeline-potential-criteria-aerobic
+  module: digitalmodel.cathodic_protection
+  function: check_potential_criteria
+  inputs: {measured_potential_V_CSE: {value: -0.90, unit: V CSE}}
+  output: "[r.is_protected, r.criterion_V]"
+  expected: {value: [true, -0.85]}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "NACE SP0169-2013 Sec. 6.2.2.1.1 / ISO 15589-1:2015 Table 1 aerobic: -0.85 V CSE"}
+
+- id: cp-pipeline-holiday-voltage-fbe
+  module: digitalmodel.cathodic_protection
+  function: holiday_detection_voltage
+  inputs: {coating_thickness_mm: {value: 0.4, unit: mm}, coating_type: {value: FBE}}
+  expected: {value: 2083.398949, unit: V}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "NACE SP0490-2007 Sec. 5: V = 525 sqrt(t, mils)", calc: "0.4 mm = 15.748 mil; 525 x 3.96838 = 2083.4 V"}
+
+- id: cp-f106-holiday-voltage-3lpe
+  module: digitalmodel.cathodic_protection
+  function: f106_holiday_detection_voltage
+  inputs: {coating_type: {value: 3LPE}, thickness_mm: {value: 2.0, unit: mm}}
+  expected: {value: 20000.0, unit: V}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F106 (2003) Annex 1: 10 kV/mm, max 25 kV", calc: "10 x 2.0 = 20 kV"}
+
+- id: cp-pipeline-soil-resistivity-correction
+  module: digitalmodel.cathodic_protection
+  function: soil_resistivity_correction
+  inputs: {resistivity_ohm_m: {value: 100.0, unit: ohm m}}
+  expected: {value: 0.8122523964, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, ref: "Documented form k = (50/rho)^0.3 (no published value pinned)", calc: "0.5^0.3 = 0.81225"}
+
+- id: cp-reference-convert-cse-to-sce
+  module: digitalmodel.cathodic_protection
+  function: convert_potential
+  inputs: {potential_V: {value: -0.850, unit: V CSE}, source: {value: CSE}, target: {value: SCE}}
+  expected: {value: -0.775, unit: V SCE}
+  tolerance: {abs: 5.0e-4}
+  source: {kind: standard, ref: "ASTM G215-17 Sec. 6 (25 degC): CSE +0.316 V SHE, SCE +0.241 V SHE", calc: "-0.850 + 0.316 - 0.241 = -0.775 V"}
+
+- id: cp-survey-attenuation-constant
+  module: digitalmodel.cathodic_protection
+  function: attenuation_analysis
+  inputs: {pipe_od_m: {value: 0.3239, unit: m}, pipe_wt_m: {value: 0.0127, unit: m}, pipe_resistivity_ohm_m: {value: 1.7e-7, unit: ohm m}, coating_resistance_ohm_m2: {value: 10000.0, unit: ohm m2}}
+  output: r.attenuation_constant_per_km
+  expected: {value: 0.03732572741, unit: 1/km}
+  tolerance: {abs: 1.0e-6}
+  source: {kind: textbook, ref: "Transmission-line attenuation alpha = sqrt(r_s g); Peabody, Control of Pipeline Corrosion, 2nd ed. (2001), Ch. 10",
+           calc: "r_s = 1.7e-7 / (pi 0.0127 x 0.3112) = 1.36916e-5 ohm/m; g = pi 0.3239 / 10000 = 1.01756e-4 S/m; alpha = 3.73257e-5 /m = 0.0373257 /km"}
+
+- id: cp-survey-dcvg-ir-band
+  module: digitalmodel.cathodic_protection
+  function: classify_dcvg_indication
+  inputs: {voltage_gradient_mV: {value: 20.0, unit: mV}, pipe_to_soil_shift_mV: {value: 100.0, unit: mV}}
+  output: "[r.ir_drop_percentage, r.severity]"
+  expected: {value: [20.0, moderate]}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "NACE SP0502-2010 DCVG %IR bands: 16-35 % category 2 (moderate)", calc: "20 / 100 = 20 %IR"}
+
+- id: cp-iccp-cable-min-area
+  module: digitalmodel.cathodic_protection
+  function: cable_sizing
+  inputs: {current_A: {value: 10.0, unit: A}, cable_length_m: {value: 100.0, unit: m}, max_voltage_drop_V: {value: 2.0, unit: V}, temperature_c: {value: 20.0, unit: degC}}
+  output: r["min_area_mm2"]
+  expected: {value: 17.241, unit: mm2}
+  tolerance: {rel: 2.0e-2}
+  source: {kind: standard, ref: "IEC 60028 annealed copper 1.7241e-8 ohm m at 20 degC; go-and-return conductor length",
+           calc: "A = rho (2L) I / dV = 1.7241e-8 x 200 x 10 / 2 = 17.241 mm2 (2 % band covers the 0.0175 ohm mm2/m practice value)"}
+
+- id: cp-reporting-compliance-potential
+  module: digitalmodel.cathodic_protection
+  function: compliance_check_potential
+  inputs: {measured_potential_V: {value: -0.90, unit: V CSE}}
+  output: r.status.value
+  expected: {value: compliant}
+  source: {kind: standard, ref: "NACE SP0169-2013 Sec. 6.2.2.1.1: -0.85 V CSE; -0.90 V is more negative"}
+
+- id: cp-reporting-remaining-life-summary
+  module: digitalmodel.cathodic_protection
+  function: remaining_life_summary
+  inputs: {system_id: {value: S1}, design_life_years: {value: 25.0, unit: years}, elapsed_years: {value: 10.0, unit: years}, anode_remaining_life_years: {value: 20.0, unit: years}}
+  output: r.remaining_design_life_years
+  expected: {value: 15.0, unit: years}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: hand, calc: "25 - 10 = 15 years"}
+
+- id: cp-api651-conductor-drop-one-end
+  module: digitalmodel.cathodic_protection
+  function: conductor_voltage_drop
+  inputs: {current_A: {value: 10.0, unit: A}, length_m: {value: 100.0, unit: m}, resistance_ohm_m: {value: 0.001, unit: ohm/m}, loading: {value: uniform_one_end}}
+  expected: {value: 0.5, unit: V}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, calc: "uniform discharge fed from one end: I r L / 2 = 10 x 0.001 x 100 / 2 = 0.5 V"}
+
+- id: cp-api651-conductor-drop-both-ends
+  module: digitalmodel.cathodic_protection
+  function: conductor_voltage_drop
+  inputs: {current_A: {value: 10.0, unit: A}, length_m: {value: 100.0, unit: m}, resistance_ohm_m: {value: 0.001, unit: ohm/m}, loading: {value: uniform_both_ends}}
+  expected: {value: 0.125, unit: V}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, calc: "fed from both ends: I r L / 8 = 0.125 V"}
+
+- id: cp-api651-ribbon-grid-centre-chord
+  module: digitalmodel.cathodic_protection
+  function: ribbon_grid
+  inputs: {diameter_m: {value: 30.0, unit: m}, spacing_m: {value: 1.5, unit: m}}
+  output: "[len(r.chord_lengths_m), r.chord_lengths_m[9]]"
+  expected: {value: [20, 29.96247653], unit: "-, m"}
+  tolerance: {abs: 1.0e-6}
+  source: {kind: hand, calc: "n = 30 / 1.5 = 20 ribbons, offsets +/-0.75 ... ; chord at 0.75 m = 2 sqrt(15^2 - 0.75^2) = 29.9625 m"}
+
+# ---------------------------------------------------------------------------
+# Corrosion: rates and galvanic screening
+# ---------------------------------------------------------------------------
+- id: corr-de-waard-milliams-60c-1bar
+  module: digitalmodel.cathodic_protection
+  function: de_waard_milliams_co2
+  inputs:
+    input_params: {value: {$obj: "digitalmodel.cathodic_protection.corrosion_rate:CO2CorrosionInput", kwargs: {temperature_c: 60.0, co2_partial_pressure_bar: 1.0, ph: 4.0}}}
+  output: r.corrosion_rate_mm_yr
+  expected: {value: 4.647045742, unit: mm/year}
+  tolerance: {abs: 5.0e-4}
+  source: {kind: textbook, ref: "de Waard and Milliams, Corrosion 31(5), 1975: log10 V = 5.8 - 1710/T + 0.67 log10 pCO2",
+           calc: "10^(5.8 - 1710/333.15) = 4.647 mm/y"}
+
+- id: corr-pitting-rate-mean
+  module: digitalmodel.cathodic_protection
+  function: pitting_rate_estimate
+  inputs: {general_corrosion_rate_mm_yr: {value: 0.1, unit: mm/year}, pitting_factor: {value: 3.0}}
+  expected: {value: 0.3, unit: mm/year}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, ref: "Pitting factor = pit depth / general depth (ASTM G46-94 Sec. 6.2.3)", calc: "0.1 x 3 = 0.3 mm/y"}
+
+- id: corr-galvanic-steel-vs-316
+  module: digitalmodel.corrosion.galvanic_screening
+  function: screen_couple
+  inputs: {metal_a: {value: carbon_steel}, metal_b: {value: stainless_316_passive}, environment: {value: harsh_marine}}
+  output: "[r.delta_v, r.verdict]"
+  expected: {value: [0.35, PROTECT], unit: "V, -"}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "MIL-STD-889 anodic index: carbon steel 0.85 V, 18 Cr stainless 0.50 V; harsh environment limit 0.15 V",
+           calc: "0.85 - 0.50 = 0.35 V > 0.15 + 0.05 marginal band -> PROTECT"}
+
+# ---------------------------------------------------------------------------
+# Corrosion allowance and remaining life
+# ---------------------------------------------------------------------------
+- id: ca-allowance-from-rate
+  module: digitalmodel.corrosion_allowance
+  function: allowance_from_rate
+  inputs: {rate_mm_per_yr: {value: 0.1, unit: mm/year}, design_life_yr: {value: 25.0, unit: years}}
+  expected: {value: 2.5, unit: mm}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: hand, calc: "0.1 x 25 = 2.500 mm"}
+
+- id: ca-norsok-splash-thin-coating
+  module: digitalmodel.corrosion_allowance
+  function: norsok_splash_allowance
+  inputs: {design_life_yr: {value: 25.0, unit: years}, coating: {value: thin}}
+  output: r[0]
+  expected: {value: 8.0, unit: mm}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "NORSOK M-001 (rev. 5, 2014) Sec. 4.3.4: splash zone 0.4 mm/y beyond a 5-year thin-coating life, minimum 5 mm",
+           calc: "max(5, (25 - 5) x 0.4) = 8.000 mm"}
+
+- id: ca-b314-pressure-wall
+  module: digitalmodel.corrosion_allowance
+  function: b314_pressure_wall
+  inputs: {p_internal_mpa: {value: 10.0, unit: MPa}, outer_diameter_mm: {value: 323.9, unit: mm}, smys_mpa: {value: 448.0, unit: MPa}}
+  expected: {value: 5.020771329, unit: mm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "ASME B31.4 (2019) para. 403.2.1, t = P D / (2 S), S = 0.72 E SMYS",
+           calc: "10 x 323.9 / (2 x 0.72 x 448) = 5.021 mm"}
+
+- id: ca-b314-nominal-wall
+  module: digitalmodel.corrosion_allowance
+  function: b314_nominal_wall
+  inputs: {pressure_wall_mm: {value: 5.0208, unit: mm}, allowance_mm: {value: 3.0, unit: mm}}
+  expected: {value: 8.0208, unit: mm}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "ASME B31.4 (2019) para. 403.2.1: t_n >= t + A", calc: "5.021 + 3.000 = 8.021 mm"}
+
+- id: ca-rate-from-readings
+  module: digitalmodel.corrosion_allowance
+  function: rate_from_readings
+  inputs: {t_previous_mm: {value: 12.0, unit: mm}, t_actual_mm: {value: 11.0, unit: mm}, years_between: {value: 5.0, unit: years}}
+  expected: {value: 0.2, unit: mm/year}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "API 570 (2016) Sec. 7.1.1 short-term rate (t_previous - t_actual)/years", calc: "(12 - 11) / 5 = 0.2 mm/y"}
+
+- id: ca-remaining-life-api570
+  module: digitalmodel.corrosion_allowance
+  function: remaining_life_api570
+  inputs: {t_previous_mm: {value: 12.0, unit: mm}, t_actual_mm: {value: 11.0, unit: mm}, years_between: {value: 5.0, unit: years}, t_required_mm: {value: 8.0, unit: mm}}
+  output: r.plan.remaining_life_years
+  expected: {value: 15.0, unit: years}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "API 570 (2016) Sec. 7.1.1 remaining life (t_actual - t_required)/rate", calc: "(11 - 8) / 0.2 = 15 years"}
+
+- id: ca-future-corrosion-allowance
+  module: digitalmodel.corrosion_allowance
+  function: future_corrosion_allowance
+  inputs: {rate_mm_per_yr: {value: 0.2, unit: mm/year}, years: {value: 10.0, unit: years}}
+  expected: {value: 2.0, unit: mm}
+  tolerance: {rel: 1.0e-12}
+  source: {kind: standard, ref: "API 579-1/ASME FFS-1 (2016) Part 4: FCA = rate x time", calc: "0.2 x 10 = 2.000 mm"}
+
+# ---------------------------------------------------------------------------
+# Added for coverage: unsourced SCF forms, system-level CP, ICCP, F103/F106
+# ---------------------------------------------------------------------------
+- id: fat-scf-cruciform-documented-form
+  module: digitalmodel.fatigue
+  function: scf_cruciform_joint
+  inputs: {t: {value: 20.0, unit: mm}, a_weld: {value: 8.0, unit: mm}}
+  expected: {value: 1.6124, unit: "-"}
+  tolerance: {abs: 1.0e-4}
+  source: {kind: hand, ref: "Documented form (1 + 6e/t)(1 + 0.5 sqrt(t/a - 1)); no held source (#4949), so this pins the form only",
+           calc: "e = 0: 1 + 0.5 sqrt(20/8 - 1) = 1.61237"}
+
+- id: fat-scf-fillet-toe-documented-form
+  module: digitalmodel.fatigue
+  function: scf_fillet_weld_toe
+  inputs: {t: {value: 20.0, unit: mm}, theta: {value: 45.0, unit: deg}, r: {value: 1.0, unit: mm}}
+  expected: {value: 1.5222, unit: "-"}
+  tolerance: {abs: 1.0e-4}
+  source: {kind: hand, ref: "Documented form 1 + 0.27 theta^0.37 (t/r)^0.25 (theta in rad); no held source (#4949)",
+           calc: "1 + 0.27 x 0.785398^0.37 x 20^0.25 = 1.52216"}
+
+- id: fat-scf-groove-documented-form
+  module: digitalmodel.fatigue
+  function: scf_circumferential_groove
+  inputs: {D: {value: 60.0, unit: mm}, d: {value: 50.0, unit: mm}, r: {value: 5.0, unit: mm}}
+  expected: {value: 3.0, unit: "-"}
+  tolerance: {abs: 1.0e-4}
+  source: {kind: hand, ref: "Documented form 1 + 2 sqrt(t/r), t = (D - d)/2; no held source (#4949)", calc: "1 + 2 sqrt(5/5) = 3.0"}
+
+- id: cp-sizing-final-anode-geometry
+  module: digitalmodel.cathodic_protection
+  function: final_anode_geometry
+  inputs:
+    anode_type: {value: {$enum: "digitalmodel.cathodic_protection.anode_sizing:AnodeType.STAND_OFF"}}
+    length_m: {value: 1.53, unit: m}
+    radius_m: {value: 0.0948825793, unit: m}
+    net_mass_kg: {value: 119.0, unit: kg}
+    utilization_factor: {value: 0.9}
+  output: "[r.length_m, r.radius_m]"
+  expected: {value: [1.377, 0.0316275264], unit: m}
+  tolerance: {rel: 1.0e-8}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.9.4: final length 0.9 L; radius from the remaining mass (1 - u) m_a",
+           calc: "0.9 x 1.53 = 1.377 m; sqrt(11.9 / (pi 1.377 2750)) = 0.031628 m"}
+
+- id: cp-sizing-design-cp-system-mass
+  module: digitalmodel.cathodic_protection
+  function: design_cp_system
+  inputs:
+    input_params: {value: {$obj: "digitalmodel.cathodic_protection.anode_sizing:AnodeSizingInput", kwargs: {
+      surface_area_m2: 1000.0, coating_breakdown_factor: 0.17, current_density_mA_m2: 100.0, design_life_years: 25.0,
+      anode_length_m: 1.53, anode_radius_m: 0.0948825793, anode_net_mass_kg: 119.0, utilization_factor: 0.9}}}
+    edition: {value: "2010"}
+  output: "[r.total_anode_mass_kg, r.number_of_anodes]"
+  expected: {value: [2068.333, 18], unit: "kg, anodes"}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.4.1, 7.7.1, 7.8, Table 10-7",
+           calc: "I = 1000 x 0.17 x 0.1 = 17 A; M = 17 x 25 x 8760 / 1800 = 2068.33 kg; N_mass = ceil(17.38) = 18; N_initial = ceil(17/2.5298) = 7; N_final = ceil(17/1.7332) = 10; N = 18"}
+
+- id: cp-marine-standoff-design-loop
+  module: digitalmodel.cathodic_protection
+  function: standoff_anode_design_loop
+  inputs: {total_mass_kg: {value: 2068.3333, unit: kg}, initial_current_A: {value: 30.0, unit: A}, final_current_A: {value: 25.0, unit: A},
+           anode_net_mass_kg: {value: 119.0, unit: kg}, anode_length_m: {value: 1.53, unit: m}, utilization_factor: {value: 0.9},
+           seawater_resistivity_ohm_m: {value: 0.3, unit: ohm m}}
+  output: "[r.number_of_anodes_initial, r.number_of_anodes_final, r.number_of_anodes]"
+  expected: {value: [12, 15, 18], unit: anodes}
+  tolerance: {abs: 0}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Sec. 7.8-7.9, Table 10-7",
+           calc: "fresh r 0.094883, R = 0.3/(2 pi 1.53)(ln 64.50 - 1) = 0.098822 ohm, Ia 2.5298 A -> ceil(11.86) = 12; final L 1.377, r 0.031628, R = 0.144243 ohm, Ia 1.7332 A -> ceil(14.42) = 15; mass ceil(17.38) = 18"}
+
+- id: cp-marine-structure-current-demand
+  module: digitalmodel.cathodic_protection
+  function: marine_structure_current_demand
+  inputs:
+    zones: {value: [{$obj: "digitalmodel.cathodic_protection.marine_structure_cp:StructuralZone", kwargs: {
+      zone_name: sub, exposure_zone: {$enum: "digitalmodel.cathodic_protection.marine_structure_cp:ExposureZone.SUBMERGED"},
+      surface_area_m2: 1000.0, depth_m: 20.0, coating_breakdown_factor: 0.1}}]}
+    design_life_years: {value: 25.0, unit: years}
+    anode_net_mass_kg: {value: 119.0, unit: kg}
+    edition: {value: "2010"}
+  output: "[r.total_mean_current_A, r.total_anode_mass_kg, r.number_of_anodes]"
+  expected: {value: [10.0, 1216.67, 11], unit: "A, kg, anodes"}
+  tolerance: {rel: 1.0e-5}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-2 temperate 0-30 m mean 0.100 A/m2; Sec. 7.7.1",
+           calc: "1000 x 0.1 x 0.100 = 10 A; 10 x 25 x 8760 / 1800 = 1216.67 kg; ceil(10.22) = 11"}
+
+- id: cp-marine-anode-distribution-single-zone
+  module: digitalmodel.cathodic_protection
+  function: anode_distribution
+  inputs:
+    zones: {value: [{$obj: "digitalmodel.cathodic_protection.marine_structure_cp:StructuralZone", kwargs: {
+      zone_name: sub, exposure_zone: {$enum: "digitalmodel.cathodic_protection.marine_structure_cp:ExposureZone.SUBMERGED"},
+      surface_area_m2: 1000.0, depth_m: 20.0, coating_breakdown_factor: 0.1}}]}
+    total_anodes: {value: 10}
+    edition: {value: "2010"}
+  output: r["sub"]
+  expected: {value: 10, unit: anodes}
+  tolerance: {abs: 0}
+  source: {kind: hand, calc: "one zone carries all of the final-current demand, so all 10 anodes"}
+
+- id: cp-marine-zone-demand-submerged
+  module: digitalmodel.cathodic_protection
+  function: calculate_zone_demand
+  inputs:
+    zone: {value: {$obj: "digitalmodel.cathodic_protection.marine_cp:Zone", kwargs: {name: z, zone_type: {$enum: "digitalmodel.cathodic_protection.marine_cp:ZoneType.SUBMERGED"}, surface_area_m2: 1000.0, coating_breakdown_factor: 0.1}}}
+    temperature_c: {value: 10.0, unit: degC}
+    depth_m: {value: 20.0, unit: m}
+    edition: {value: "2010"}
+  expected: {value: 10.0, unit: A}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-B401 (2010) Table 10-2 temperate 0-30 m mean 0.100 A/m2", calc: "1000 x 0.1 x 0.100 = 10 A"}
+
+- id: cp-fuel-pipe-surface-area
+  module: digitalmodel.cathodic_protection
+  function: pipe_surface_area
+  inputs:
+    segment: {value: {$obj: "digitalmodel.cathodic_protection.fuel_system_cp:FuelPipeSegment", kwargs: {segment_id: S1, length_m: 100.0, outer_diameter_m: 0.1, coating_type: {$enum: "digitalmodel.cathodic_protection.fuel_system_cp:CoatingType.BARE"}, soil_resistivity_ohm_m: 50.0}}}
+  expected: {value: 31.41592654, unit: m2}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "pi x 0.1 x 100 = 31.416 m2"}
+
+- id: cp-fuel-effective-bare-area-bare
+  module: digitalmodel.cathodic_protection
+  function: effective_bare_area
+  inputs:
+    segment: {value: {$obj: "digitalmodel.cathodic_protection.fuel_system_cp:FuelPipeSegment", kwargs: {segment_id: S1, length_m: 100.0, outer_diameter_m: 0.1, coating_type: {$enum: "digitalmodel.cathodic_protection.fuel_system_cp:CoatingType.BARE"}, soil_resistivity_ohm_m: 50.0}}}
+  expected: {value: 31.41592654, unit: m2}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, calc: "bare steel: breakdown factor 1, effective area = full area 31.416 m2"}
+
+- id: cp-fuel-current-demand-segment-bare
+  module: digitalmodel.cathodic_protection
+  function: current_demand_segment
+  inputs:
+    segment: {value: {$obj: "digitalmodel.cathodic_protection.fuel_system_cp:FuelPipeSegment", kwargs: {segment_id: S1, length_m: 100.0, outer_diameter_m: 0.1, coating_type: {$enum: "digitalmodel.cathodic_protection.fuel_system_cp:CoatingType.BARE"}, soil_resistivity_ohm_m: 50.0}}}
+  expected: {value: 0.6763164378, unit: A}
+  tolerance: {rel: 5.0e-3}
+  source: {kind: textbook, ref: "Bare steel in soil 2 mA/ft2 (API RP 1632 range 1-2 mA/ft2, upper value; Peabody Ch. 5)",
+           calc: "2 mA/ft2 = 21.528 mA/m2; 31.416 x 21.528 / 1000 = 0.6763 A (0.5 % band covers the rounded 21.5 mA/m2)"}
+
+- id: cp-fuel-total-current-demand
+  module: digitalmodel.cathodic_protection
+  function: total_current_demand
+  inputs:
+    segments: {value: [{$obj: "digitalmodel.cathodic_protection.fuel_system_cp:FuelPipeSegment", kwargs: {segment_id: S1, length_m: 100.0, outer_diameter_m: 0.1, coating_type: {$enum: "digitalmodel.cathodic_protection.fuel_system_cp:CoatingType.BARE"}, soil_resistivity_ohm_m: 50.0}},
+                       {$obj: "digitalmodel.cathodic_protection.fuel_system_cp:FuelPipeSegment", kwargs: {segment_id: S2, length_m: 100.0, outer_diameter_m: 0.1, coating_type: {$enum: "digitalmodel.cathodic_protection.fuel_system_cp:CoatingType.BARE"}, soil_resistivity_ohm_m: 50.0}}]}
+  expected: {value: 1.352632876, unit: A}
+  tolerance: {rel: 5.0e-3}
+  source: {kind: textbook, ref: "as cp-fuel-current-demand-segment-bare", calc: "2 x 0.6763 = 1.3526 A"}
+
+- id: cp-fuel-ground-bed-resistance
+  known_gap: "#5790"
+  module: digitalmodel.cathodic_protection
+  function: design_ground_bed
+  inputs: {total_current_a: {value: 5.0, unit: A}, soil_resistivity_ohm_m: {value: 30.0, unit: ohm m}}
+  output: r.ground_bed_resistance_ohm
+  expected: {value: 4.802785841, unit: ohm}
+  tolerance: {rel: 5.0e-2}
+  source: {kind: textbook, ref: "Sunde multiple vertical anodes in line: R = rho/(2 pi N L)[ln(8L/d) - 1 + (2L/S) ln(0.656 N)] (Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 9)",
+           calc: "module's N = ceil(5/2) = 3, L 1.5 m, d 0.075 m, S = 3L = 4.5 m: 1.06103 x (4.07517 + 0.66667 x 0.67702) = 4.803 ohm"}
+
+- id: cp-fuel-rectifier-voltage
+  module: digitalmodel.cathodic_protection
+  function: design_rectifier
+  inputs:
+    total_current_a: {value: 5.0, unit: A}
+    ground_bed: {value: {$obj: "digitalmodel.cathodic_protection.fuel_system_cp:ImpressedCurrentGroundBed", kwargs: {anode_type: high_silicon_cast_iron, anode_length_m: 1.5, anode_diameter_m: 0.075, anode_count: 3, anode_spacing_m: 4.5, ground_bed_resistance_ohm: 5.0}}}
+  output: r.dc_voltage_v
+  expected: {value: 34.2, unit: V}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, ref: "Ohm's law with the documented 20 % margin", calc: "5 x (5.0 + 0.5 + 0.2) x 1.2 = 34.2 V"}
+
+- id: cp-iccp-rectifier-sizing
+  module: digitalmodel.cathodic_protection
+  function: rectifier_sizing
+  inputs:
+    input_params: {value: {$obj: "digitalmodel.cathodic_protection.iccp_design:RectifierSizingInput", kwargs: {total_current_A: 10.0, ground_bed_resistance_ohm: 1.0, structure_coating_resistance_ohm: 1.0, cable_resistance_ohm: 0.5, back_emf_V: 2.0, safety_factor: 1.25}}}
+  output: r.dc_voltage_V
+  expected: {value: 33.75, unit: V}
+  tolerance: {rel: 1.0e-9}
+  source: {kind: hand, ref: "V = [I (R_gb + R_s + R_c) + back emf] x SF", calc: "(10 x 2.5 + 2) x 1.25 = 33.75 V"}
+
+- id: cp-f103-linepipe-fbe-constants
+  module: digitalmodel.cathodic_protection
+  function: f103_linepipe_coating_constants
+  inputs:
+    coating: {value: {$enum: "digitalmodel.cathodic_protection.f103_tables:LinepipeCoating.FBE"}}
+    edition: {value: "2010"}
+  output: "[r[0].value, r[1].value]"
+  expected: {value: [0.010, 0.0003], unit: "-, 1/year"}
+  tolerance: {abs: 1.0e-12}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Table A.1, FBE: a 0.010, b 0.0003 (reused from tests/cathodic_protection/test_dnv_rp_f103.py)"}
+
+- id: cp-f103-fluid-temperature-band-50c
+  module: digitalmodel.cathodic_protection
+  function: f103_fluid_temperature_band
+  inputs: {fluid_temp_c: {value: 50.0, unit: degC}, edition: {value: "2010"}}
+  output: r.name
+  expected: {value: LE_50}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) Table 5-1 column headers: <= 50, > 50-80 degC (a limit belongs to the cooler band)"}
+
+- id: cp-f103-al-closed-circuit-potential
+  module: digitalmodel.cathodic_protection
+  function: f103_anode_closed_circuit_potential
+  inputs:
+    material: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeMaterial.ALUMINIUM"}}
+    environment: {value: {$enum: "digitalmodel.cathodic_protection.b401_tables:AnodeEnvironment.SEAWATER"}}
+    edition: {value: "2010"}
+  output: r.value
+  expected: {value: -1.05, unit: V Ag/AgCl/seawater}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "DNV-RP-F103 (2010) via DNV-RP-B401 (2010) Table 10-6: Al-based, seawater -1.05 V"}
+
+- id: cp-f106-select-coating-120c
+  module: digitalmodel.cathodic_protection
+  function: f106_select_coating
+  inputs: {service_temp_c: {value: 120.0, unit: degC}, mechanical_protection_required: {value: false}, expected_life_years: {value: 25.0, unit: years}}
+  output: r.coating_type.value
+  expected: {value: three_layer_pp}
+  source: {kind: standard, ref: "DNV-RP-F106 (2003) Annex 1 data sheets: 3LPE limited to about 80 degC; 3LPP for higher service temperature"}
+
+- id: cp-api651-center-edge-polarization
+  module: digitalmodel.cathodic_protection
+  function: check_center_edge_polarization
+  inputs: {center_potential_V: {value: -0.90, unit: V CSE}, edge_potential_V: {value: -0.87, unit: V CSE}, criterion_V: {value: -0.85, unit: V CSE}}
+  output: r.both_locations_meet_criterion
+  expected: {value: true}
+  source: {kind: hand, ref: "NACE SP0169 -0.85 V CSE criterion applied at both locations", calc: "-0.90 <= -0.85 and -0.87 <= -0.85"}
+
+- id: cp-reference-electrode-sce
+  module: digitalmodel.cathodic_protection
+  function: electrode_reference
+  inputs: {electrode: {value: SCE}}
+  output: r.potential_she_V
+  expected: {value: 0.241, unit: V SHE}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: standard, ref: "ASTM G215-17 Table 1: saturated calomel electrode +0.241 V vs SHE at 25 degC"}
+
+- id: cp-depletion-inspection-interval-routine
+  module: digitalmodel.cathodic_protection
+  function: recommend_inspection_interval
+  inputs:
+    depletion_result: {value: {$call: "digitalmodel.cathodic_protection.anode_depletion:calculate_remaining_life", kwargs: {anode_status: {$obj: "digitalmodel.cathodic_protection.anode_depletion:AnodeStatus", kwargs: {anode_id: A1, original_mass_kg: 1000.0, current_mass_kg: 900.0, elapsed_years: 5.0, mean_current_A: 2.0}}}}}
+    design_life_years: {value: 25.0, unit: years}
+    elapsed_years: {value: 5.0, unit: years}
+  output: r.next_inspection_years
+  expected: {value: 5.0, unit: years}
+  tolerance: {abs: 1.0e-9}
+  source: {kind: hand, ref: "Documented band: < 50 % depleted -> routine 5-year interval (no published value pinned)", calc: "100 / 1000 = 10 % depleted -> 5 years"}
+
+- id: cp-pipeline-current-demand-buried-soil
+  module: digitalmodel.cathodic_protection
+  function: calculate_pipeline_current_demand
+  inputs:
+    input_params: {value: {$obj: "digitalmodel.cathodic_protection.pipeline_cp:PipelineCPInput", kwargs: {outer_diameter_m: 0.3239, wall_thickness_m: 0.0127, length_m: 10000.0, coating_breakdown_factor: 0.03, soil_resistivity_ohm_m: 50.0}}}
+  expected: {value: 3.052685581, unit: A}
+  tolerance: {rel: 1.0e-6}
+  source: {kind: hand, ref: "Documented I = pi D L f_c i_c k_soil with i_c 10 mA/m2 (buried soil) and k = 1 at 50 ohm m (no published value pinned)",
+           calc: "pi x 0.3239 x 10000 x 0.03 x 10 / 1000 = 3.0527 A"}
+
+- id: corr-norsok-m506-20c-1bar-ph4-6
+  known_gap: "#5789"
+  module: digitalmodel.cathodic_protection
+  function: norsok_m506_co2
+  inputs: {temperature_c: {value: 20.0, unit: degC}, co2_partial_pressure_bar: {value: 1.0, unit: bar}, ph: {value: 4.6}, wall_shear_stress_Pa: {value: 19.0, unit: Pa}}
+  output: r.corrosion_rate_mm_yr
+  expected: {value: 4.788, unit: mm/year}
+  tolerance: {rel: 5.0e-2}
+  source: {kind: standard, ref: "NORSOK M-506 rev. 2 (June 2005) Eq. (1): K_t(20 degC) = 4.762; f(pH) at 20 degC, 4.6 <= pH <= 6.5",
+           calc: "f_CO2 = 1, S = 19 Pa -> shear term 1; f(pH) = 4.342 - 1.051 x 4.6 + 0.0708 x 4.6^2 = 1.0055; CR = 4.762 x 1.0055 = 4.79 mm/y (5 % band covers fugacity at 1 bar)"}

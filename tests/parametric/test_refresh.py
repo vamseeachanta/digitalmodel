@@ -189,7 +189,11 @@ def test_riser_fatigue_fingerprint_tracks_touchdown(tmp_path):
     assert before == refresh.content_fingerprint("riser-fatigue")
 
     touchdown = tmp_path / rel
-    touchdown.write_bytes(touchdown.read_bytes() + b"\n# edited\n")
+    original = touchdown.read_bytes()
+    # A comment is not code (scheme ast-v2): the fingerprint holds.
+    touchdown.write_bytes(original + b"\n# edited\n")
+    assert refresh.content_fingerprint("riser-fatigue", repo_root=tmp_path) == before
+    touchdown.write_bytes(original + b"\n_EDITED = 1\n")
     after = refresh.content_fingerprint("riser-fatigue", repo_root=tmp_path)
     assert after != before
 

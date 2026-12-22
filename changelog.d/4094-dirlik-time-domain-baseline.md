@@ -1,0 +1,1 @@
+- Independent baseline for RAO spectral fatigue: Dirlik annual damage within 5 % of a time-domain rainflow count of synthesised stress histories (0.42061 against 0.42372 per year) (#4094).
