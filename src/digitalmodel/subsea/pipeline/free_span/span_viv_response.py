@@ -26,12 +26,19 @@ import math
 from .models import BoundaryConditionF105, PipeSpanInput
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite
 
-# DNV-RP-F105 (Feb 2006) Table 6-1, C4. FIXED_PINNED is not in the table:
-# it keeps the earlier peak-curvature factor 1.8 expressed as 1.8 π²/2.
+# Fixed-pinned C4 from Euler-Bernoulli beam theory (assumed; not in Table 6-1).
+# C4 = (L² κ_max / y_max) / 2, the definition that returns π²/2 = 4.935
+# pinned-pinned and 14.09 fixed-fixed. First mode, zero axial force, x from
+# the pin, z = qx/L: φ(z) = sin z − (sin q / sinh q) sinh z, tan q = tanh q,
+# q = 3.92660231. Peak curvature is at the fixed end, 2|sin q| q²/L²;
+# max φ = 1.06676844 at z = 1.64582418. C4 = q² |sin q| / max φ = 10.2160.
+_C4_FIXED_PINNED_BEAM = 10.21597659
+
+# DNV-RP-F105 (Feb 2006) Table 6-1, C4 (fixed-pinned: beam theory, above).
 _C4_TABLE_6_1 = {
     BoundaryConditionF105.PINNED_PINNED: 4.93,
     BoundaryConditionF105.FIXED_FIXED: 14.1,
-    BoundaryConditionF105.FIXED_PINNED: 1.8 * math.pi**2 / 2.0,
+    BoundaryConditionF105.FIXED_PINNED: _C4_FIXED_PINNED_BEAM,
 }
 
 
@@ -163,8 +170,8 @@ class SpanVIVAmplitude:
             S = 2 × A_unit × A/D
 
         C4 per Table 6-1: pinned-pinned 4.93, fixed-fixed 14.1 (#5795).
-        Table 6-1 has no fixed-pinned value; fixed-pinned keeps the module's
-        earlier curvature factor 1.8, i.e. C4 = 1.8 π²/2 = 8.88 (unsourced).
+        Table 6-1 has no fixed-pinned value; fixed-pinned uses the first-mode
+        beam-theory C4 = 10.2160 (assumed, see _C4_FIXED_PINNED_BEAM).
         E is taken as EI / I_steel so that it matches the supplied EI.
         """
         if A_over_D <= 0.0:
