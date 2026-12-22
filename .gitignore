@@ -347,6 +347,10 @@ docs/reports/*
 /docs/reports/modules/pipe_capacity/*
 !/docs/reports/modules/pipe_capacity/build_worked_example.py
 !/docs/reports/modules/pipe_capacity/README.md
+!/docs/reports/modules/pipe_capacity/index.html
+!/docs/reports/modules/pipe_capacity/changes.json
+!/docs/reports/modules/pipe_capacity/results.json
+!/docs/reports/modules/pipe_capacity/manifest.json
 
 !/docs/reports/modules/riserfatigue/
 /docs/reports/modules/riserfatigue/*
@@ -823,6 +827,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
 !/scripts/reports/module_report_kit.py
 !/scripts/reports/build_fatigue_module_report.py

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pipe capacity module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Pipe capacity module analysis</h1><p>Regime-aware burst pressure and required wall, and the collapse-wall inverse</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The regime-aware burst functions of <code>structural/pipe_capacity</code> reproduce independent hand values for a synthetic 300 mm pipe: API RP 1111 burst 41.992 MPa at 15 mm (thin form) and 72.733 MPa at 25 mm (ln form) [H1]; the required walls for 30 MPa and 60 MPa, 10.872 mm and 20.946 mm, return their design pressure [H2]; modified Barlow gives 21.600 MPa and a 9.259 mm wall [H3]. The collapse-wall inverse recovers the closed-form wall 9.574 mm of a probe model [H4]. Fix F1: both burst functions now refuse a wall outside 0 < t < OD/2. The API STD 2RD collapse formula itself, ASME and DNV routes and standard conformance are NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-22</td><td>Initial module report for #3323: API inventory, API RP 1111 and modified Barlow burst and required-wall values and the collapse-wall inverse checked by hand, fix F1 (burst functions refuse a wall outside 0 &lt; t &lt; OD/2), open findings F2 and F3.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>7b434eb4ded08a52c121bd37975f2119a723cb2c</code> with the correction of this report. The package sizes pipe walls for pressure containment, collapse and combined loading through a configuration-driven workflow (<code>pipe_capacity.py</code>, <code>common/</code> and <code>custom/</code> copies). This report exercises the shared pure functions that both copies call; the configuration routes are covered by <code>tests/structural/test_duplicate_engines_pipe_pressure.py</code>, which checks that every copy agrees with these functions. The section-geometry example of #3323 revision 0 stays in this folder (<a href="../../../../docs/reports/modules/pipe_capacity/build_worked_example.py">build_worked_example.py</a>).</p><table><thead><tr><th>Source</th><th>Public functions and classes (parameters)</th><th>Inputs → outputs and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/structural/pipe_capacity/burst_regime.py">burst_regime</a></td><td><code>required_wall_in_its_regime(od, transition, thin_wall, thick_wall, is_thin) [line 19]<br>rp1111_burst_pressure(od, strength, transition, thickness) [line 76]<br>rp1111_required_wall(od, strength, transition, net_pressure) [line 92]<br>barlow_burst_pressure(od, stress_hoop, transition, thickness, external_pressure) [line 104]<br>barlow_required_wall(od, stress_hoop, transition, net_pressure) [line 122]</code></td><td>OD and wall mm, strength MPa, transition D/t, pressure MPa → burst MPa or wall mm</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/pipe_capacity/api_std_2rd.py">api_std_2rd</a></td><td><code>is_finite_real(value) [line 7]<br>resolve_pressure_value(value) [line 17]<br>APIStd2RDCollapseInverse [line 38]<br>APIStd2RDCollapseInverse.evaluate_collapse_minimum_thickness_API_STD_2RD(pipe_flag, specification_code, load_condition_index) [line 68]</code></td><td>configuration dictionary (OD, SMYS, E, ν, Fd, external pressure) → minimum collapse wall</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/pipe_capacity/api_tr_5c3.py">api_tr_5c3</a></td><td><code>APITR5C3Citations [line 23]<br>APITR5C3Citations.get_collapse_pressure_cited(t) [line 35]<br>APITR5C3Citations.get_collapse_minimum_thickness_cited(external_pressure) [line 40]</code></td><td>citation lookups only; no numeric output</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/pipe_capacity/pipe_capacity.py">pipe_capacity</a></td><td><code>PipeCapacity [line 15]<br>PipeCapacity.router(cfg) [line 19]</code></td><td>workflow configuration → configuration with capacity results and unused inputs</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic round numbers; no grade from a product specification is claimed.</p><table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody><tr><td>Outside diameter D</td><td>300 mm</td><td>Synthetic</td></tr><tr><td>API RP 1111 terms</td><td>f_d 0.9, SMYS 450 MPa, SMUS 535 MPa, transition D/t 15; walls 15 and 25 mm; net pressures 30 and 60 MPa</td><td>Synthetic; transition 15 is the value of [B]</td></tr><tr><td>Modified Barlow terms</td><td>hoop stress 324 MPa (0.72 × 450), transition D/t 20, wall 10 mm, external 0 MPa, net pressure 20 MPa</td><td>Synthetic</td></tr><tr><td>Collapse probe</td><td>E 200 000 MPa, ν 0.3, Fd 0.7, demand 10 MPa; forward model Fd 2E/(1 − ν²) (t/D)³</td><td>Synthetic probe, not API STD 2RD</td></tr></tbody></table><p class="caption">Table 3.1. Synthetic inputs.</p>
+<h2 id="s4">4. Method</h2>
+<p>[B] API RP 1111 (4th edition, 2009), Sec. 4.3.1, Eqs. (4) and (5) as coded: P_b = 0.45 f_d (SMYS + SMUS) ln(D/(D − 2t)) for D/t ≤ 15, else 0.90 f_d (SMYS + SMUS) t/(D − t). Modified Barlow: 2tS/D for D/t ≥ transition, else 2tS/(D − t), plus external pressure. The required wall solves each form for the net pressure and keeps the solution that lies in its own regime (#5376, #5381). [I] The collapse inverse bisects the forward allowance between one OD ulp and OD/2 until the allowance is within relative 1e-10 above the demand.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] f_d (SMYS + SMUS) = 0.9 × 985 = 886.5 MPa. t = 15 mm: D/t = 20 > 15, thin form 0.9 × 886.5 × 15/285 = 41.993 MPa. t = 25 mm: D/t = 12, ln form 0.45 × 886.5 × ln(300/250) = 72.734 MPa.</p><p>[H2] 30 MPa: thin solution t = rD/(1 + r) with r = 30/(0.9 × 886.5) = 0.0376013, t = 10.871 mm, D/t = 27.6 > 15, so the thin form holds and returns 30 MPa. 60 MPa: thin solution 20.98 mm has D/t = 14.3 ≤ 15 and is outside the thin regime; the ln form gives t = (D/2)(1 − exp(−60/(0.45 × 886.5))) = 20.946 mm, D/t = 14.32 ≤ 15, returning 60 MPa.</p><p>[H3] Barlow t = 10 mm: D/t = 30 ≥ 20, 2 × 10 × 324/300 = 21.6 MPa. Required wall for 20 MPa: 20 × 300/(2 × 324) = 9.259 mm, D/t = 32.4 ≥ 20.</p><p>[H4] k = 0.7 × 2 × 200 000/(1 − 0.09) = 307 692.3 MPa; t = D (P/k)^(1/3) = 300 × (3.25 × 10⁻⁵)^(1/3) = 9.574 mm.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report test [Q] compares the delivered results and a fresh run with H1 to H4: relative 1e-12 for closed forms and 1e-9 for the bisection, whose pressure tolerance of 1e-10 maps to a wall tolerance of 3.3e-11 through the cube. A negative control regenerates a consistent report with a wrong wall and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. Fix F1 has its own tests [F], which fail on the reviewed revision.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p><table><thead><tr><th>Quantity</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody><tr><td>f_d (SMYS + SMUS)</td><td>886.500</td><td>MPa</td><td>[B, H1]</td></tr><tr><td>RP 1111 burst, t = 15 mm (D/t 20, thin form)</td><td>41.992</td><td>MPa</td><td>[B, H1]</td></tr><tr><td>RP 1111 burst, t = 25 mm (D/t 12, ln form)</td><td>72.733</td><td>MPa</td><td>[B, H1]</td></tr><tr><td>RP 1111 required wall for 30 MPa</td><td>10.872</td><td>mm</td><td>[B, H2]</td></tr><tr><td>RP 1111 burst of that wall</td><td>30.000</td><td>MPa</td><td>[B, H2]</td></tr><tr><td>RP 1111 required wall for 60 MPa</td><td>20.946</td><td>mm</td><td>[B, H2]</td></tr><tr><td>RP 1111 burst of that wall</td><td>60.000</td><td>MPa</td><td>[B, H2]</td></tr><tr><td>Modified Barlow burst, t = 10 mm</td><td>21.600</td><td>MPa</td><td>[B, H3]</td></tr><tr><td>Modified Barlow required wall for 20 MPa</td><td>9.259</td><td>mm</td><td>[B, H3]</td></tr><tr><td>Collapse inverse wall, probe model, 10 MPa</td><td>9.574</td><td>mm</td><td>[I, H4]</td></tr><tr><td>Probe allowance at that wall</td><td>10.000</td><td>MPa</td><td>[I, H4]</td></tr></tbody></table><p class="caption">Table 7.1. Numbers in this report with their sources (section 10).</p>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>F1 (corrected). <code>rp1111_burst_pressure</code> and <code>barlow_burst_pressure</code> accepted any wall: a negative wall returned a negative burst pressure, and t = OD/2 raised <code>ZeroDivisionError</code> in the ln form. The configuration routes already return 0 for a consumed wall before calling them, so no workflow result changes; a direct call now raises <code>ValueError</code> for a wall outside 0 &lt; t &lt; OD/2 or a non-finite value.</p><p>F2 (open). Three copies of the capacity class remain (<code>structural/pipe_capacity/common</code>, <code>structural/pipe_capacity/custom</code> and <code>asset_integrity/custom</code>). They now share the burst and inverse functions, but other routes are duplicated; the agreement test guards them, and consolidation is a separate change.</p><p>F3 (open). The collapse-wall inverse depends on the forward API STD 2RD allowance of each copy; this report checks the bisection with a probe model only. A worked example of the 2RD collapse formula against a published value is required before the inverse carries a design wall.</p><p>NOT_EVALUATED: API STD 2RD collapse and combined loading, ASME B31.4/B31.8 and DNV-ST-F101 routes against published worked examples; temperature de-rating (set to 1 by every routed code, #4349); material grades.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>A published 2RD collapse example should be added as the next value check (F3), followed by consolidation of the three copies (F2).</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[B] <a href="../../../../src/digitalmodel/structural/pipe_capacity/burst_regime.py">src/digitalmodel/structural/pipe_capacity/burst_regime.py</a>: regime-aware burst and required wall; API RP 1111 (2009) Sec. 4.3.1, Eqs. (4) and (5) as coded.</li><li>[I] <a href="../../../../src/digitalmodel/structural/pipe_capacity/api_std_2rd.py">src/digitalmodel/structural/pipe_capacity/api_std_2rd.py</a>: collapse-wall inverse.</li><li>[W] <a href="../../../../src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py">src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py</a>: configuration routes that call [B] and [I].</li><li>[G] <a href="../../../../docs/reports/modules/pipe_capacity/build_worked_example.py">docs/reports/modules/pipe_capacity/build_worked_example.py</a>: section-geometry worked example.</li><li>[F] <a href="../../../../tests/structural/pipe_capacity/test_review_fixes_3323.py">tests/structural/pipe_capacity/test_review_fixes_3323.py</a>: tests of fix F1.</li><li>[Q] <a href="../../../../tests/reporting/test_pipe_capacity_module_report.py">tests/reporting/test_pipe_capacity_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li><li>[H1] to [H4]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/structural/pipe_capacity/burst_regime.py">src/digitalmodel/structural/pipe_capacity/burst_regime.py</a>; SHA-256: <code>26371f541a0f088997e55002debe0654bc404744fdf2d07ef611eba0d3e33355</code></li><li><a href="../../../../src/digitalmodel/structural/pipe_capacity/api_std_2rd.py">src/digitalmodel/structural/pipe_capacity/api_std_2rd.py</a>; SHA-256: <code>5ada5b333349f00b3425467cb6226f262b100b58aaf9ef87c7d6aff5e2350fa7</code></li><li><a href="../../../../src/digitalmodel/structural/pipe_capacity/api_tr_5c3.py">src/digitalmodel/structural/pipe_capacity/api_tr_5c3.py</a>; SHA-256: <code>1237f2cdbff20f2cab2610bdf30de8efb32ca937d4d731ee202880650599b9ef</code></li><li><a href="../../../../src/digitalmodel/structural/pipe_capacity/pipe_capacity.py">src/digitalmodel/structural/pipe_capacity/pipe_capacity.py</a>; SHA-256: <code>eca64539b987cd01bd8925cda6b6eb44e83ba16fa5f1cde215c42a2604c7fa16</code></li><li><a href="../../../../src/digitalmodel/structural/pipe_capacity/PipeSizing.py">src/digitalmodel/structural/pipe_capacity/PipeSizing.py</a>; SHA-256: <code>882300426f6c32c1bc4d2505051bf151a9c8ebf87dfd91b062352a683bd01c42</code></li><li><a href="../../../../src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py">src/digitalmodel/structural/pipe_capacity/common/PipeCapacity.py</a>; SHA-256: <code>a5101323ddd70bee5e5ce7facf2d3b484f64d8d07325eec31fa04ce1efae159f</code></li><li><a href="../../../../docs/reports/modules/pipe_capacity/build_worked_example.py">docs/reports/modules/pipe_capacity/build_worked_example.py</a>; SHA-256: <code>02d83a8779feb8792ee986ebe043b789d053ac74120bb50a29f8208028a05c94</code></li><li><a href="../../../../tests/structural/pipe_capacity/test_review_fixes_3323.py">tests/structural/pipe_capacity/test_review_fixes_3323.py</a>; SHA-256: <code>02824d011738deee8769e94e8decfe42d2851b4f3e8a88b8c5f1ab0291dc2c63</code></li><li><a href="../../../../tests/reporting/test_pipe_capacity_module_report.py">tests/reporting/test_pipe_capacity_module_report.py</a>; SHA-256: <code>a2baac83e442260837b9a25aaf5dba92aa4ac4e3fad763a1cac2b1555dbd1cd6</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;barlow_burst_MPa&quot;: 21.6,
+  &quot;barlow_required_wall_mm&quot;: 9.259259259259,
+  &quot;collapse_inverse_wall_mm&quot;: 9.57375644839,
+  &quot;collapse_round_trip_MPa&quot;: 10.00000000031,
+  &quot;f1_refused_walls_mm&quot;: [
+    -10.0,
+    150.0
+  ],
+  &quot;inputs&quot;: {
+    &quot;barlow&quot;: {
+      &quot;external_MPa&quot;: 0.0,
+      &quot;hoop_stress_MPa&quot;: 324.0,
+      &quot;net_pressure_MPa&quot;: 20.0,
+      &quot;transition_D_over_t&quot;: 20.0,
+      &quot;wall_mm&quot;: 10.0
+    },
+    &quot;collapse_probe&quot;: {
+      &quot;E_MPa&quot;: 200000.0,
+      &quot;Fd&quot;: 0.7,
+      &quot;demand_MPa&quot;: 10.0,
+      &quot;forward_model&quot;: &quot;synthetic elastic ring Fd 2E/(1-nu^2) (t/D)^3&quot;,
+      &quot;poisson&quot;: 0.3
+    },
+    &quot;od_mm&quot;: 300.0,
+    &quot;rp1111&quot;: {
+      &quot;f_d&quot;: 0.9,
+      &quot;net_pressures_MPa&quot;: [
+        30.0,
+        60.0
+      ],
+      &quot;smus_MPa&quot;: 535.0,
+      &quot;smys_MPa&quot;: 450.0,
+      &quot;transition_D_over_t&quot;: 15.0,
+      &quot;walls_mm&quot;: [
+        15.0,
+        25.0
+      ]
+    }
+  },
+  &quot;rp1111_burst_MPa&quot;: {
+    &quot;15&quot;: 41.99210526316,
+    &quot;25&quot;: 72.73262704403
+  },
+  &quot;rp1111_required_wall_mm&quot;: {
+    &quot;30&quot;: 10.87153469831,
+    &quot;60&quot;: 20.94597917636
+  },
+  &quot;rp1111_round_trip_MPa&quot;: {
+    &quot;30&quot;: 30.0,
+    &quot;60&quot;: 60.0
+  },
+  &quot;rp1111_strength_MPa&quot;: 886.5
+}
+</pre></details>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3323: API inventory, API RP 1111 and modified Barlow burst and required-wall values and the collapse-wall inverse checked by hand, fix F1 (burst functions refuse a wall outside 0 &lt; t &lt; OD/2), open findings F2 and F3.&quot;,
+    &quot;date&quot;: &quot;2026-12-22&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "barlow_burst_MPa": 21.6,
+  "barlow_required_wall_mm": 9.259259259259,
+  "collapse_inverse_wall_mm": 9.57375644839,
+  "collapse_round_trip_MPa": 10.00000000031,
+  "f1_refused_walls_mm": [
+    -10.0,
+    150.0
+  ],
+  "inputs": {
+    "barlow": {
+      "external_MPa": 0.0,
+      "hoop_stress_MPa": 324.0,
+      "net_pressure_MPa": 20.0,
+      "transition_D_over_t": 20.0,
+      "wall_mm": 10.0
+    },
+    "collapse_probe": {
+      "E_MPa": 200000.0,
+      "Fd": 0.7,
+      "demand_MPa": 10.0,
+      "forward_model": "synthetic elastic ring Fd 2E/(1-nu^2) (t/D)^3",
+      "poisson": 0.3
+    },
+    "od_mm": 300.0,
+    "rp1111": {
+      "f_d": 0.9,
+      "net_pressures_MPa": [
+        30.0,
+        60.0
+      ],
+      "smus_MPa": 535.0,
+      "smys_MPa": 450.0,
+      "transition_D_over_t": 15.0,
+      "walls_mm": [
+        15.0,
+        25.0
+      ]
+    }
+  },
+  "rp1111_burst_MPa": {
+    "15": 41.99210526316,
+    "25": 72.73262704403
+  },
+  "rp1111_required_wall_mm": {
+    "30": 10.87153469831,
+    "60": 20.94597917636
+  },
+  "rp1111_round_trip_MPa": {
+    "30": 30.0,
+    "60": 60.0
+  },
+  "rp1111_strength_MPa": 886.5
+}
+</script>
+</main></body></html>

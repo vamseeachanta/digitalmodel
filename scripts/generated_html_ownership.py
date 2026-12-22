@@ -118,6 +118,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "docs/reports/modules, not docs/api; each report test verifies byte "
         "reproduction, digest bindings and hand calculations"
     ),
+    "scripts/reports/build_pipe_capacity_module_report.py": (
+        "renders the pipe_capacity analysis under docs/reports/modules/pipe_capacity, "
+        "not docs/api; tests/reporting/test_pipe_capacity_module_report.py verifies "
+        "byte reproduction, digest bindings and hand calculations"
+    ),
     "scripts/reports/build_jacket_topside_module_report.py": (
         "renders the jacket_topside analysis under docs/reports/modules/jacket_topside, "
         "not docs/api; tests/reporting/test_jacket_topside_module_report.py verifies "

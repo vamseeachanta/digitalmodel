@@ -1,72 +1,31 @@
-# Pipe section sizing worked example
+# Pipe capacity module analysis
 
-## Summary
+[index.html](index.html) inventories the public pressure-capacity API of
+`src/digitalmodel/structural/pipe_capacity`, works a synthetic pipe through the
+API RP 1111 and modified Barlow burst routes and the collapse-wall inverse
+against hand calculations and records fix F1 and open findings F2 and F3.
+All inputs are synthetic; standard conformance is `NOT_EVALUATED`.
 
-This synthetic example documents geometric sizing prerequisites through
-`PipeSizing.pipe_section_properties`. Outside diameter 4 m and inside diameter
-2 m are arithmetic probes, not a product specification. Pressure containment,
-collapse and combined loading are **NOT_EVALUATED**. The parent report issue
-remains open; no full-module qualification is claimed.
+The earlier geometry example, `build_worked_example.py` in this folder,
+writes `worked_example.html` (section area and moments of a 4 m by 2 m
+probe) to a caller-selected directory and is tested by
+`tests/structural/pipe_capacity/test_worked_example.py`.
 
-## Revision history
+## Rebuild
 
-| Revision | Date | What changed and why |
-| --- | --- | --- |
-| 0 | 2026-10-25 | Initial geometry example with independent integrals and a reproducible HTML builder. |
+From the repository root, in the project test environment:
 
-## Build and read
-
-From the repository root, with a writable temporary directory selected:
-
-```bash
-PYTHONPATH=src uv run --no-project --with pytest python docs/reports/modules/pipe_capacity/build_worked_example.py --output-dir "$TMPDIR/worked-example"
+```sh
+PYTHONPATH=src python scripts/reports/build_pipe_capacity_module_report.py --scratch <external-scratch> --output-dir docs/reports/modules/pipe_capacity
 ```
 
-Read `worked_example.html` in the selected directory. The builder creates only
-that page and its parent directory as needed; it has no import-time execution
-and updates no shared index. The page embeds its equations, inputs, results,
-units, revision history and limits, with no external resources. Rebuilding in
-the same or a different output directory produces identical page bytes.
+Scratch must be outside the checkout. Both arguments are required. The output
+directory receives `index.html`, `results.json`, `changes.json`, `README.md`
+and `manifest.json` only. [results.json](results.json) holds computed values at
+13 significant digits. [manifest.json](manifest.json) binds the delivered
+files, the builder, this kit and every source file by SHA-256; it excludes
+itself. [changes.json](changes.json) matches the revision table.
 
-The builder uses the standard library and the existing sizing class, without
-external input data, licensed software, network access or large computation.
-The documented uv command may need network access to prepare pytest if it is
-not cached; an already prepared Python interpreter can run the builder offline.
-
-## Independent basis
-
-The defined synthetic diameters give inner radius 1 m and outer radius 2 m.
-With polar area element `dA = r dr dtheta` and angle from `0` to `2*pi`,
-direct integration gives:
-
-```text
-A  = 2*pi * [r^2/2]_1^2 = 3*pi m^2
-Ix = pi   * [r^4/4]_1^2 = 15*pi/4 m^4 = Iy
-J  = 2*pi * [r^4/4]_1^2 = 15*pi/2 m^4 = Ix + Iy
-```
-
-The angular integral is `2*pi` for area and polar moment; the integral of
-`sin(theta)^2` is `pi` for the centroidal second moment. These hand integrals
-are the source of the numerical coefficients and expected test values.
-The existing method calculates `A`, `I` and `J` using a minimal geometry mapping;
-the symbol `I` denotes either centroidal diametral second moment. Lengths are interpreted
-as metres because the method itself performs no unit conversion.
-The page displays values to one decimal place; tests check unrounded method
-results and the rounded rendered values independently.
-
-## Checks and follow-up
-
-```bash
-PYTHONPATH=src uv run --no-project --with pytest python -m pytest tests/structural/pipe_capacity/test_worked_example.py -q -rA -p no:cacheprovider
-```
-
-The tests execute the builder in a temporary directory and check independent
-integrals, rendered numbers and units, scope, deterministic rebuilds, output
-confinement, import safety and Git ignore exceptions for the deliverable files.
-The broader pipe capacity test directory also requires the existing module's
-runtime dependencies; the example tests require only pytest.
-
-Full module reporting, pressure containment, collapse, combined-loading
-qualification and shared report indexes remain follow-up work. A section selected
-for service requires material properties, dimensional allowances, load cases
-and the applicable design assessments before a capacity conclusion is drawn.
+Run `tests/reporting/test_pipe_capacity_module_report.py`. Its expected values are hand calculations, not
+builder output, so a coherently regenerated wrong value fails even when every
+digest matches. A change to a bound source file requires a rebuild.

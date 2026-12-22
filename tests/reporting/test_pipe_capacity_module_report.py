@@ -1,0 +1,86 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Hand checks and delivery integrity of the pipe_capacity module report (#3323).
+
+Expected values are the hand calculations H1 to H4 of the report, section 5,
+never builder output.
+"""
+import copy
+import importlib.util
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/reports/build_pipe_capacity_module_report.py"
+REPORT = ROOT / "docs/reports/modules/pipe_capacity"
+EXACT = {"rel": 1e-12, "abs": 0}
+D = 300.0
+STRENGTH = 0.9 * (450.0 + 535.0)
+
+
+def builder():
+    spec = importlib.util.spec_from_file_location("pipe_capacity_report", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def assert_hand_values(data):
+    # H1: thin form at D/t = 20, ln form at D/t = 12.
+    assert data["rp1111_strength_MPa"] == pytest.approx(886.5, **EXACT)
+    assert data["rp1111_burst_MPa"]["15"] == pytest.approx(0.9 * STRENGTH * 15 / 285, **EXACT)
+    assert data["rp1111_burst_MPa"]["25"] == pytest.approx(0.45 * STRENGTH * math.log(300 / 250), **EXACT)
+    # H2: 30 MPa in the thin regime, 60 MPa in the ln regime; each returns its pressure.
+    r = 30 / (0.9 * STRENGTH)
+    assert data["rp1111_required_wall_mm"]["30"] == pytest.approx(r * D / (1 + r), **EXACT)
+    assert data["rp1111_required_wall_mm"]["60"] == pytest.approx(
+        D / 2 * (1 - math.exp(-60 / (0.45 * STRENGTH))), **EXACT)
+    assert data["rp1111_round_trip_MPa"]["30"] == pytest.approx(30.0, **EXACT)
+    assert data["rp1111_round_trip_MPa"]["60"] == pytest.approx(60.0, **EXACT)
+    # H3: modified Barlow, thin form at D/t = 30 and 32.4.
+    assert data["barlow_burst_MPa"] == pytest.approx(21.6, **EXACT)
+    assert data["barlow_required_wall_mm"] == pytest.approx(20 * 300 / 648, **EXACT)
+    # H4: probe k (t/D)^3 = P, k = 0.7 x 2E/(1 - nu^2); bisection tolerance 1e-10 in pressure.
+    k = 0.7 * 2 * 200000 / (1 - 0.3**2)
+    assert data["collapse_inverse_wall_mm"] == pytest.approx(D * (10 / k) ** (1 / 3), rel=1e-9, abs=0)
+    assert data["collapse_round_trip_MPa"] == pytest.approx(10.0, rel=1e-9, abs=0)
+    assert data["collapse_round_trip_MPa"] >= 10.0
+    # F1: a negative wall and a wall of OD/2 are refused.
+    assert data["f1_refused_walls_mm"] == [-10.0, 150.0]
+
+
+def test_public_functions_match_hand_values(tmp_path):
+    assert_hand_values(builder().calculate(tmp_path / "calc"))
+
+
+def test_delivered_results_match_hand_values():
+    assert_hand_values(json.loads((REPORT / "results.json").read_text(encoding="utf-8")))
+
+
+def test_regenerated_wrong_value_fails_hand_checks(tmp_path, monkeypatch):
+    module = builder()
+    original = module.calculate
+
+    def wrong(scratch):
+        data = copy.deepcopy(original(scratch))
+        data["barlow_required_wall_mm"] = 9.0
+        return data
+
+    monkeypatch.setattr(module, "calculate", wrong)
+    module.build(tmp_path / "scratch", tmp_path / "out")
+    with pytest.raises(AssertionError):
+        assert_hand_values(json.loads((tmp_path / "out/results.json").read_text(encoding="utf-8")))
+
+
+def test_scratch_inside_checkout_is_refused():
+    with pytest.raises(ValueError, match="outside the checkout"):
+        builder().calculate(ROOT / "scratch-in-checkout")
+
+
+def test_delivery_rebuilds_byte_identical_with_valid_links(tmp_path):
+    module = builder()
+    module.kit.check_delivery(module.SPEC, module.build, tmp_path)

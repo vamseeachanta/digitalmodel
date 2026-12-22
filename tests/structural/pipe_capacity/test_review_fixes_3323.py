@@ -1,0 +1,38 @@
+# Copyright (c) 2024 Digital Model Project
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Review fix F1 of the pipe_capacity module report (#3323).
+
+The regime-aware burst functions accepted any wall: a negative wall returned
+a negative burst pressure, and a wall of OD/2 raised ZeroDivisionError. Both
+now raise ValueError naming the valid range 0 < wall < OD/2.
+"""
+import math
+
+import pytest
+
+from digitalmodel.structural.pipe_capacity.burst_regime import (
+    barlow_burst_pressure,
+    rp1111_burst_pressure,
+)
+
+OD = 300.0
+
+
+@pytest.mark.parametrize("wall", [-10.0, 0.0, OD / 2, 200.0, math.nan, math.inf])
+def test_rp1111_burst_refuses_a_wall_outside_the_pipe(wall):
+    with pytest.raises(ValueError, match="0 < wall < OD/2"):
+        rp1111_burst_pressure(OD, 886.5, 15.0, wall)
+
+
+@pytest.mark.parametrize("wall", [-10.0, 0.0, OD / 2, math.nan])
+def test_barlow_burst_refuses_a_wall_outside_the_pipe(wall):
+    with pytest.raises(ValueError, match="0 < wall < OD/2"):
+        barlow_burst_pressure(OD, 324.0, 20.0, wall, 0.0)
+
+
+def test_valid_walls_keep_their_hand_values():
+    # Thin form at D/t = 20 > 15: 0.90 x 886.5 x 15 / 285.
+    assert rp1111_burst_pressure(OD, 886.5, 15.0, 15.0) == pytest.approx(0.9 * 886.5 * 15 / 285, rel=1e-12)
+    # Thin Barlow at D/t = 30 >= 20: 2 x 10 x 324 / 300 = 21.6 MPa.
+    assert barlow_burst_pressure(OD, 324.0, 20.0, 10.0, 0.0) == pytest.approx(21.6, rel=1e-12)

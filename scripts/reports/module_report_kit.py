@@ -45,6 +45,7 @@ class ReportSpec:
     changes: list
     readme_intro: str
     inventory_modules: list = field(default_factory=list)
+    extra_files: tuple = ()
 
 
 def json_text(value):
@@ -233,7 +234,7 @@ def check_delivery(spec, build_function, tmp_path):
     report = ROOT / "docs/reports/modules" / spec.slug
     build_function(tmp_path / "s1", tmp_path / "a")
     build_function(tmp_path / "s2", tmp_path / "b")
-    assert {p.name for p in report.iterdir()} == set(ARTIFACTS)
+    assert {p.name for p in report.iterdir()} == set(ARTIFACTS) | set(spec.extra_files)
     for name in ARTIFACTS:
         first = (tmp_path / "a" / name).read_bytes()
         assert first == (tmp_path / "b" / name).read_bytes(), name

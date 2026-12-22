@@ -1,0 +1,1 @@
+- structural.pipe_capacity (#3323): module report in `docs/reports/modules/pipe_capacity/` with its builder and rebuild test. `rp1111_burst_pressure` and `barlow_burst_pressure` refuse a wall outside 0 < t < OD/2; a negative wall returned a negative burst pressure.

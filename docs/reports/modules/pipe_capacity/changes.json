@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for #3323: API inventory, API RP 1111 and modified Barlow burst and required-wall values and the collapse-wall inverse checked by hand, fix F1 (burst functions refuse a wall outside 0 < t < OD/2), open findings F2 and F3.",
+    "date": "2026-12-22",
+    "revision": "A"
+  }
+]
