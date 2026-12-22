@@ -11,7 +11,15 @@ The caller supplies annular excess as a fractional increase in nominal annular
 capacity. That same effective capacity sizes cement and spacer and inverts
 slurry volume to top of cement. Excess does not increase casing bore capacity.
 Fluids are incompressible; complete displacement and no losses are assumed.
-Pressure, mixing, bond quality and barrier acceptance are not calculated.
+Mixing, bond quality and barrier acceptance are not calculated.
+
+``placement_pressures`` gives the static (no friction) pressures at the end of
+displacement for a vertical well, where measured depth equals true vertical
+depth: annulus pressure at the shoe against a caller-supplied fracture
+gradient, and the U-tube differential across the top plug when it lands on the
+float collar (#3831). Densities are lb/US gal; one lb/US gal over one foot is
+12/231 psi exactly (231 in^3 per US gallon, 12 in per ft; NIST Handbook 44
+(2026), Appendix C). Circulating friction, which adds to both, is excluded.
 """
 
 from __future__ import annotations
@@ -19,10 +27,12 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-__all__ = ["CementingVolumes", "PrimaryCementing"]
+__all__ = ["CementingVolumes", "PlacementPressures", "PrimaryCementing"]
 
 # pi * diameter^2 / 4 [in^2] * 12 [in/ft] / (42 * 231) [in^3/bbl].
 _CAPACITY_FACTOR = 3.0 * math.pi / (42.0 * 231.0)
+# psi per (lb/US gal x ft): 1 lb/gal = 1/231 lb/in^3; over 12 in that is 12/231 psi.
+PSI_PER_PPG_FT = 12.0 / 231.0
 
 
 def _nonnegative(name: str, value: float) -> None:
@@ -45,6 +55,28 @@ class CementingVolumes:
     total_slurry_bbl: float
     spacer_bbl: float
     displacement_to_bump_bbl: float
+
+
+@dataclass(frozen=True)
+class PlacementPressures:
+    """Static pressures in psi at the end of displacement (plug on the collar).
+
+    ``fracture_margin_psi`` is fracture pressure minus annulus pressure at the
+    shoe; a negative margin means the static column alone exceeds the
+    supplied fracture gradient. ``bump_differential_psi`` is annulus minus
+    casing pressure at the float collar: the static surface pressure that
+    holds the top plug on the collar. A negative value means the casing
+    column is heavier and the plug would be pushed down without pump
+    pressure. Any pressure applied above it to confirm the bump is a caller
+    choice; no value is assumed.
+    """
+
+    annulus_shoe_psi: float
+    fracture_shoe_psi: float
+    fracture_margin_psi: float
+    annulus_collar_psi: float
+    casing_collar_psi: float
+    bump_differential_psi: float
 
 
 @dataclass(frozen=True)
@@ -142,6 +174,59 @@ class PrimaryCementing:
             total_slurry_bbl=nominal + excess + self._shoe_track_bbl,
             spacer_bbl=self._effective_annular_capacity * spacer_length_ft,
             displacement_to_bump_bbl=self._bore_capacity * self.float_collar_depth_ft,
+        )
+
+    def placement_pressures(
+        self, *, target_top_of_cement_ft: float, spacer_length_ft: float,
+        mud_ppg: float, spacer_ppg: float, slurry_ppg: float,
+        displacement_ppg: float, fracture_gradient_ppg: float,
+    ) -> PlacementPressures:
+        """Static shoe and collar pressures once the top plug lands (#3831).
+
+        Vertical well only. The annulus holds mud from surface, then the
+        spacer directly above the cement top, then slurry to the shoe; the
+        casing holds displacement fluid to the float collar and slurry in the
+        shoe track. The fracture gradient is an equivalent density at the
+        shoe, for example the upper bound of the existing mud-weight window.
+        """
+        for name, value in (
+            ("target_top_of_cement_ft", target_top_of_cement_ft),
+            ("spacer_length_ft", spacer_length_ft),
+        ):
+            _nonnegative(name, value)
+            if value > self.shoe_depth_ft:
+                raise ValueError(f"{name} must be <= shoe_depth_ft")
+        if spacer_length_ft > target_top_of_cement_ft:
+            raise ValueError("spacer_length_ft must be <= target_top_of_cement_ft")
+        for name, value in (
+            ("mud_ppg", mud_ppg), ("spacer_ppg", spacer_ppg),
+            ("slurry_ppg", slurry_ppg), ("displacement_ppg", displacement_ppg),
+            ("fracture_gradient_ppg", fracture_gradient_ppg),
+        ):
+            _nonnegative(name, value)
+            if value == 0.0:
+                raise ValueError(f"{name} must be > 0")
+        toc = target_top_of_cement_ft
+        mud_ft = toc - spacer_length_ft
+
+        def annulus(depth_ft: float) -> float:
+            layers = ((0.0, mud_ft, mud_ppg), (mud_ft, toc, spacer_ppg),
+                      (toc, self.shoe_depth_ft, slurry_ppg))
+            return PSI_PER_PPG_FT * math.fsum(
+                ppg * max(0.0, min(depth_ft, bottom) - top) for top, bottom, ppg in layers
+            )
+
+        annulus_shoe = annulus(self.shoe_depth_ft)
+        fracture = PSI_PER_PPG_FT * fracture_gradient_ppg * self.shoe_depth_ft
+        annulus_collar = annulus(self.float_collar_depth_ft)
+        casing_collar = PSI_PER_PPG_FT * displacement_ppg * self.float_collar_depth_ft
+        return PlacementPressures(
+            annulus_shoe_psi=annulus_shoe,
+            fracture_shoe_psi=fracture,
+            fracture_margin_psi=fracture - annulus_shoe,
+            annulus_collar_psi=annulus_collar,
+            casing_collar_psi=casing_collar,
+            bump_differential_psi=annulus_collar - casing_collar,
         )
 
     def top_of_cement_ft(self, slurry_volume_bbl: float) -> float:

@@ -142,3 +142,62 @@ def test_smaller_bore_changes_displacement_without_changing_annulus(geometry):
     assert volumes.nominal_annular_slurry_bbl == pytest.approx(3600 * math.pi / 539)
     assert volumes.shoe_track_bbl == pytest.approx(150 * math.pi / 539)
     assert volumes.displacement_to_bump_bbl == pytest.approx(1350 * math.pi / 539)
+
+
+# ---------------------------------------------------------------------------
+# Static placement pressures (#3831)
+# ---------------------------------------------------------------------------
+
+_FLUIDS = dict(mud_ppg=10.0, spacer_ppg=11.0, slurry_ppg=15.0,
+               displacement_ppg=9.0, fracture_gradient_ppg=14.0)
+
+
+def test_psi_per_ppg_ft_is_exact():
+    # 1 lb/gal over 1 ft: 12 in / 231 in^3 = 0.051948 psi; the rounded field factor is 0.052.
+    from digitalmodel.well.drilling.cementing import PSI_PER_PPG_FT
+    from digitalmodel.well.hydrostatics import KG_M3_PER_PPG, PA_PER_PSI, STANDARD_GRAVITY_M_S2
+    from digitalmodel.hydrostatics.fluid_column import FT_TO_M
+
+    assert PSI_PER_PPG_FT == pytest.approx(0.051948052, rel=1e-9)
+    si = KG_M3_PER_PPG * STANDARD_GRAVITY_M_S2 * FT_TO_M / PA_PER_PSI
+    assert PSI_PER_PPG_FT == pytest.approx(si, rel=1e-12)
+
+
+def test_hand_checked_placement_pressures(geometry):
+    # TOC 400 ft, spacer 100 ft: annulus mud 0-300, spacer 300-400, slurry 400-1000.
+    # Shoe: 10*300 + 11*100 + 15*600 = 13100 ppg.ft x 12/231 = 680.519 psi.
+    # Fracture: 14*1000 = 14000 ppg.ft = 727.273 psi; margin 46.753 psi.
+    # Collar 900 ft: annulus 3000 + 1100 + 15*500 = 11600 -> 602.597 psi;
+    # casing 9*900 = 8100 -> 420.779 psi; bump differential 3500 -> 181.818 psi.
+    p = geometry.placement_pressures(target_top_of_cement_ft=400.0, spacer_length_ft=100.0, **_FLUIDS)
+    assert p.annulus_shoe_psi == pytest.approx(680.519, abs=1e-3)
+    assert p.fracture_shoe_psi == pytest.approx(727.273, abs=1e-3)
+    assert p.fracture_margin_psi == pytest.approx(46.753, abs=1e-3)
+    assert p.annulus_collar_psi == pytest.approx(602.597, abs=1e-3)
+    assert p.casing_collar_psi == pytest.approx(420.779, abs=1e-3)
+    assert p.bump_differential_psi == pytest.approx(181.818, abs=1e-3)
+
+
+def test_cement_to_surface_exceeds_fracture(geometry):
+    # Slurry over the full 1000 ft: 15000 ppg.ft = 779.221 psi > 727.273 psi; margin -51.948 psi.
+    p = geometry.placement_pressures(target_top_of_cement_ft=0.0, spacer_length_ft=0.0, **_FLUIDS)
+    assert p.annulus_shoe_psi == pytest.approx(779.221, abs=1e-3)
+    assert p.fracture_margin_psi == pytest.approx(-51.948, abs=1e-3)
+
+
+def test_heavier_casing_column_gives_negative_bump_differential(geometry):
+    # Slurry-weight displacement fluid: casing 15*900 = 13500 > annulus 11600 -> -98.701 psi.
+    fluids = {**_FLUIDS, "displacement_ppg": 15.0}
+    p = geometry.placement_pressures(target_top_of_cement_ft=400.0, spacer_length_ft=100.0, **fluids)
+    assert p.bump_differential_psi == pytest.approx(-98.701, abs=1e-3)
+
+
+@pytest.mark.parametrize("kwargs", [
+    dict(target_top_of_cement_ft=50.0, spacer_length_ft=100.0),
+    dict(target_top_of_cement_ft=1200.0, spacer_length_ft=0.0),
+    dict(target_top_of_cement_ft=400.0, spacer_length_ft=100.0, mud_ppg=0.0),
+    dict(target_top_of_cement_ft=400.0, spacer_length_ft=100.0, slurry_ppg=float("nan")),
+])
+def test_placement_pressures_reject_bad_inputs(geometry, kwargs):
+    with pytest.raises(ValueError):
+        geometry.placement_pressures(**{**_FLUIDS, **kwargs})
