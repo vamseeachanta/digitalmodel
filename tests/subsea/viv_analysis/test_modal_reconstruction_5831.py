@@ -11,6 +11,7 @@ import pytest
 from digitalmodel.subsea.viv_analysis.modal_reconstruction import (
     held_out_strain_error,
     modal_curvature,
+    MAX_MODE,
     reconstruct_strain,
 )
 from digitalmodel.subsea.viv_analysis.models import BoundaryCondition
@@ -221,14 +222,63 @@ def test_out_of_range_index_does_not_wrap_on_32_bit_default_int(monkeypatch):
         held_out_strain_error([25, 75], [1e-4, 1e-4], np.array([n], dtype=np.int64), LENGTH, RADIUS, [1])
 
 
-def test_large_mode_number_is_kept_exactly():
-    n = 2**32 + 1  # n = 1 mod 4, so sin(n pi / 2) = 1 and phi'' = -(n pi / L)**2
-    got = modal_curvature([50], LENGTH, np.array([n], dtype=np.int64))
-    assert got[0, 0] == pytest.approx(-((n * np.pi / LENGTH) ** 2), rel=1e-12)
-    assert got[0, 0] == pytest.approx(-1.82062067e16, rel=1e-8)
-
-
 @pytest.mark.parametrize("modes", [np.array([2**63 + 1], dtype=np.uint64), [2.0**63], [2**64]])
 def test_unrepresentable_mode_number_is_refused(modes):
     with pytest.raises(ValueError, match="mode numbers"):
         modal_curvature([50], LENGTH, modes)
+
+
+# Round 5 review, point 1: masks inside a list of rows and NumPy complex scalars
+# in an object array must not be lost before the check. Both held-out samples
+# are bad; sin(pi/4) = sin(3 pi/4), so losing the bad part would score 0.0.
+_MASKED_ROWS = list(np.ma.array([[1e-4], [1e-4]], mask=[[False], [True]]))
+_OBJECT_COMPLEX = np.array([np.float32(1e-4), np.complex64(complex(1e-4, np.nan))], dtype=object)
+
+
+@pytest.mark.parametrize("measured", [_MASKED_ROWS, _OBJECT_COMPLEX], ids=["masked-rows", "object-complex64"])
+def test_nested_mask_or_numpy_complex_strain_is_refused(measured):
+    with pytest.raises(ValueError, match="measured_strain"):
+        held_out_strain_error([25, 75], measured, [1], LENGTH, RADIUS, [1])
+    with pytest.raises(ValueError, match="measured_strain"):
+        reconstruct_strain([25, 75], measured, LENGTH, RADIUS, [1])
+
+
+# Round 5 review, point 2: a missing index, a missing position or a complex
+# position must not pick a valid hold-out.
+@pytest.mark.parametrize(
+    "sensor_x, held_out, match",
+    [
+        ([25, 75], np.ma.array([1], mask=True), "held_out"),
+        (np.ma.array([25, 75], mask=[False, True]), [1], "sensor_x"),
+        (np.array([25, complex(75, np.nan)]), [1], "sensor_x"),
+    ],
+    ids=["masked-index", "masked-position", "complex-position"],
+)
+def test_missing_index_or_bad_position_is_refused(sensor_x, held_out, match):
+    with pytest.raises(ValueError, match=match):
+        held_out_strain_error(sensor_x, [1e-4, 1e-4], held_out, LENGTH, RADIUS, [1])
+
+
+# Round 5 review, point 3: mode numbers above MAX_MODE are refused before any
+# promotion (mixed uint64 + int64 becomes float64 and rounds 2**53 + 3 up) and
+# before float64 phase loss (sin(2**52 pi) evaluates far from 0).
+@pytest.mark.parametrize(
+    "modes",
+    [[np.uint64(2**53 + 3), np.int64(1)], [2**53], [MAX_MODE + 1]],
+    ids=["mixed-uint64-int64", "two-to-53", "just-above-cap"],
+)
+def test_mode_numbers_above_the_cap_are_refused(modes):
+    with pytest.raises(ValueError, match="mode numbers"):
+        modal_curvature([50], LENGTH, modes)
+    with pytest.raises(ValueError, match="mode numbers"):
+        reconstruct_strain([50 / 2**53], [1e-4], LENGTH, RADIUS, modes[:1], output_x=[50])
+
+
+def test_mode_at_the_cap_is_accurate():
+    # MAX_MODE = 10000 = 0 mod 4: sin(n pi / 2) = 0 at midspan; n + 1 = 1 mod 4 gives 1.
+    # The phase n pi is at most 31416, so its rounding (about 2 eps x 31416 = 1.4e-11)
+    # stays far below the 1e-6 node threshold.
+    got = modal_curvature([50], LENGTH, [MAX_MODE - 3, MAX_MODE])
+    n = MAX_MODE - 3  # 9997 = 1 mod 4
+    assert got[0, 0] == pytest.approx(-((n * np.pi / LENGTH) ** 2), rel=1e-10)
+    assert abs(got[0, 1]) < 1e-10 * (MAX_MODE * np.pi / LENGTH) ** 2

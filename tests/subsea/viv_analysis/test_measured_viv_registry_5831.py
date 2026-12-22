@@ -50,3 +50,11 @@ def test_no_internal_workflow_text_in_the_public_registry():
     text = REGISTRY.read_text(encoding="utf-8").lower()
     for word in ("harness", "owner", "desk"):
         assert word not in text, word
+
+
+def test_dhl03_accelerometers_are_three_channels_at_two_locations():
+    # Round 5 review, point 4: DHL03 notes columns 69-71 give a y channel at
+    # 3.44 m and x and y channels at 5.59 m, not "two accelerometers".
+    entry = next(e for e in _load()["datasets"] if e["id"] == "mit-viv-dhl03")
+    assert "two internal accelerometers" not in entry["measured"]
+    assert "three channels at two locations" in entry["measured"]

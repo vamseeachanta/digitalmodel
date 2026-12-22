@@ -43,6 +43,12 @@ _SINUSOIDAL_MODES = (BoundaryCondition.PINNED_PINNED, BoundaryCondition.TENSION_
 # rounding noise around a node (sin(pi) evaluates to about 1.2e-16), not signal.
 _MIN_MODE_VISIBILITY = 1.0e-6
 
+# Highest mode number accepted. The phase n pi x / L is at most n pi = 31416 at
+# the cap, so its float64 rounding (about 2 eps |arg| = 1.4e-11) is far below
+# the 1e-6 node threshold. Higher modes lose the phase (sin(2**52 pi) does not
+# evaluate near 0) and are far beyond what a few strain channels can fit.
+MAX_MODE = 10_000
+
 
 def _layout_rank_tolerance(shapes: np.ndarray, args: np.ndarray) -> float:
     """Singular-value cutoff for the antinode-scaled sensor-to-mode matrix.
@@ -64,15 +70,37 @@ def _layout_rank_tolerance(shapes: np.ndarray, args: np.ndarray) -> float:
     return max(sine_error, s_max * max(m, n) * eps)
 
 
+def _has_missing(obj: object) -> bool:
+    """True if ``obj`` or any nested list/tuple item holds a masked value."""
+    if obj is np.ma.masked:
+        return True
+    if isinstance(obj, np.ma.MaskedArray):
+        return bool(np.ma.getmaskarray(obj).any())
+    if isinstance(obj, (list, tuple)):
+        return any(_has_missing(v) for v in obj)
+    return False
+
+
+def _real_array(name: str, obj: object, kinds: str = "iuf") -> np.ndarray:
+    """``obj`` as an array, refusing anything a conversion would silently lose.
+
+    Checked before conversion: masks anywhere (also inside a list of masked
+    rows). Checked after: the dtype must be one of ``kinds``, so complex values
+    (any type, NumPy scalars included) and object arrays are refused instead of
+    having an imaginary part or a mask dropped.
+    """
+    if _has_missing(obj):
+        raise ValueError(f"{name} has masked (missing) values")
+    arr = np.asarray(np.ma.getdata(obj) if isinstance(obj, np.ma.MaskedArray) else obj)
+    if arr.dtype.kind not in kinds:
+        what = "complex" if arr.dtype.kind == "c" else f"dtype {arr.dtype}"
+        need = "integer" if kinds == "iu" else "real"
+        raise ValueError(f"{name} must hold {need} numbers, got {what} values")
+    return arr
+
+
 def _as_strain(eps: object, n_sensors: int) -> np.ndarray:
-    # Checked before the float conversion, which would drop a mask or an
-    # imaginary part (with only a warning) and let a bad sample score zero error.
-    if np.ma.isMaskedArray(eps) and np.ma.getmaskarray(eps).any():
-        raise ValueError("measured_strain has masked (missing) samples")
-    raw = np.asarray(np.ma.getdata(eps))
-    if raw.dtype.kind == "c" or (raw.dtype.kind == "O" and any(isinstance(v, complex) for v in raw.flat)):
-        raise ValueError("measured_strain must be real; got complex values")
-    arr = np.asarray(raw, dtype=float)
+    arr = _real_array("measured_strain", eps).astype(float)
     if arr.ndim not in (1, 2) or arr.shape[0] != n_sensors:
         raise ValueError(
             f"measured_strain must have shape (n_sensors,) or (n_sensors, n_times) with n_sensors={n_sensors}, "
@@ -86,11 +114,9 @@ def _as_strain(eps: object, n_sensors: int) -> np.ndarray:
 
 
 def _as_indices(held_out: object, n_sensors: int) -> np.ndarray:
-    arr = np.atleast_1d(np.asarray(held_out))
+    arr = np.atleast_1d(_real_array("held_out", held_out, kinds="iu"))
     if arr.ndim != 1 or arr.size == 0:
         raise ValueError("held_out must name at least one sensor index")
-    if arr.dtype.kind not in "iu":
-        raise ValueError(f"held_out must hold integer sensor indices, got {arr.tolist()}")
     # Bounds are checked in the given integer type; only then cast to intp
     # (a 32-bit default int on Windows NumPy 1.x would wrap 2**32 + 1 to 1).
     if arr.min() < 0 or arr.max() >= n_sensors:
@@ -99,7 +125,7 @@ def _as_indices(held_out: object, n_sensors: int) -> np.ndarray:
 
 
 def _as_positions(name: str, x: object, length: float) -> np.ndarray:
-    arr = np.atleast_1d(np.asarray(x, dtype=float))
+    arr = np.atleast_1d(_real_array(name, x)).astype(float)
     if arr.ndim != 1 or arr.size == 0:
         raise ValueError(f"{name} must be a non-empty 1-D sequence of positions [m]")
     if not np.all(np.isfinite(arr)):
@@ -110,19 +136,26 @@ def _as_positions(name: str, x: object, length: float) -> np.ndarray:
 
 
 def _as_modes(modes: Sequence[int]) -> np.ndarray:
-    arr = np.atleast_1d(np.asarray(modes))
-    if arr.ndim != 1 or arr.size == 0:
+    if _has_missing(modes):
+        raise ValueError("mode numbers have masked (missing) values")
+    # dtype=object keeps each given scalar as it is: no common-dtype promotion
+    # (uint64 with int64 would become float64 and round 2**53 + 3 up).
+    items = np.atleast_1d(np.asarray(modes, dtype=object))
+    if items.ndim != 1 or items.size == 0:
         raise ValueError("modes must be a non-empty sequence of mode numbers")
-    if not all(float(n) == int(n) and int(n) >= 1 for n in arr):
-        raise ValueError(f"mode numbers must be whole numbers >= 1, got {list(arr)}")
-    # Explicit int64, not the platform default int (32-bit on Windows NumPy 1.x).
-    try:
-        ints = np.array([int(n) for n in arr], dtype=np.int64)
-    except OverflowError:
-        raise ValueError(f"mode numbers must fit in a 64-bit integer, got {list(arr)}") from None
-    if len(set(ints.tolist())) != ints.size:
+    ints = []
+    for v in items.tolist():
+        if isinstance(v, np.generic):
+            v = v.item()  # NumPy scalar to exact Python int, float or complex
+        whole = isinstance(v, int) and not isinstance(v, bool)
+        if isinstance(v, float) and np.isfinite(v) and v.is_integer():
+            whole, v = True, int(v)
+        if not whole or not 1 <= v <= MAX_MODE:
+            raise ValueError(f"mode numbers must be whole numbers from 1 to {MAX_MODE}, got {items.tolist()}")
+        ints.append(v)
+    if len(set(ints)) != len(ints):
         raise ValueError("mode numbers must not repeat")
-    return ints
+    return np.array(ints, dtype=np.int64)
 
 
 def _check_length(length: float) -> float:
@@ -143,7 +176,7 @@ def modal_curvature(
     Args:
         x: Positions along the riser [m], 0 <= x <= length.
         length: Span between the ends [m].
-        modes: Mode numbers (1 = fundamental).
+        modes: Mode numbers (1 = fundamental), at most ``MAX_MODE`` (10000).
         boundary: ``PINNED_PINNED`` or ``TENSION_CONTROLLED`` (both give
             ``phi_n = sin(n pi x / L)``). Other end conditions raise.
 
@@ -288,6 +321,8 @@ def held_out_strain_error(
     ``measured_strain`` array is checked against ``sensor_x`` (shape, non-empty
     time axis, no masked samples, real and finite values) and ``held_out`` must
     hold integer indices within range, checked before any cast, before the split.
+    Masks are looked for before conversion, also inside a list of masked rows;
+    complex and object-dtype inputs (strain, positions, indices) are refused.
 
     Returns:
         dict with ``rms_error`` [-], ``rms_measured`` [-] (RMS of the held-out

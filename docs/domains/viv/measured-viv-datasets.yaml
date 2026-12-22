@@ -44,8 +44,9 @@ datasets:
       when the acknowledgment is signed.'
     access: password-protected download page after a signed electronic acknowledgment
     measured: In-line and cross-flow curvature at 32 strain-gauge stations along the riser, 0.410 m apart starting
-      0.205 m from the bottom; two internal accelerometers; top and bottom tension; carriage speed; 16 test series
-      (source DHL03 notes, 9 March 2022)
+      0.205 m from the bottom; internal accelerometers giving three channels at two locations (y at 3.44 m; x and
+      y at 5.59 m; notes columns 69-71); top and bottom tension; carriage speed; 16 test series (source DHL03
+      notes, 9 March 2022)
     fit_for_modal_reconstruction: good; distributed curvature along the full length
     download: not downloaded
     reason: no licence named; the reuse conditions are behind a signed electronic acknowledgment, which has not
