@@ -10,6 +10,20 @@ import os
 import sys
 from pathlib import Path
 
+def intermediate_msh_path(output_file) -> Path:
+    """Return the temporary ``.msh`` path beside ``output_file`` (#2315).
+
+    The old ``output_file.replace('.dat', '.msh')`` returned the output path
+    itself for any name without a lower-case ``.dat`` (``hull``, ``hull.DAT``),
+    so the clean-up step deleted the converted file.
+    """
+    output = Path(output_file)
+    temp = output.with_suffix(".msh")
+    if temp.resolve() == output.resolve():
+        raise ValueError(f"output file must not be a .msh file: {output}")
+    return temp
+
+
 def convert_stl_to_aqwa_dat(stl_file: str, output_file: str, target_element_size: float = None):
     """
     Convert STL file to AQWA DAT format with proper mesh optimization
@@ -20,6 +34,7 @@ def convert_stl_to_aqwa_dat(stl_file: str, output_file: str, target_element_size
         target_element_size: Target element size for remeshing (optional)
     """
     
+    temp_msh = intermediate_msh_path(output_file)
     print(f"Converting {stl_file} to AQWA DAT format...")
     
     # Initialize Gmsh
@@ -71,12 +86,11 @@ def convert_stl_to_aqwa_dat(stl_file: str, output_file: str, target_element_size
             print(f"  Max aspect ratio: {element_quality['max_aspect_ratio']:.3f}")
         
         # Export to AQWA format (using MSH as intermediate)
-        temp_msh = output_file.replace('.dat', '.msh')
-        gmsh.write(temp_msh)
+        gmsh.write(str(temp_msh))
         
         # Convert MSH to AQWA DAT format
         print("Converting to AQWA DAT format...")
-        convert_msh_to_aqwa_dat(temp_msh, output_file)
+        convert_msh_to_aqwa_dat(str(temp_msh), output_file)
         
         # Clean up temporary file
         if os.path.exists(temp_msh):
