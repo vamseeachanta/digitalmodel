@@ -40,21 +40,31 @@ Model (derived here, no licensed text used)
 
 Screening criterion (switchable input)
 --------------------------------------
-``DnvDisplacementControlled`` is the DNV-ST-F101 / DNV-OS-F101 local
-buckling check for displacement-controlled conditions with internal
-overpressure:
+``StrainLimit`` (the default) divides the compressive strain by an
+allowable strain; its default is f_y / E, an elastic screening threshold (with
+the Ramberg-Osgood law the total strain at f_y is f_y / E + ro_offset, e.g.
+0.002174 + 0.005 = 0.007174 for the default pipe).
 
-    eps_c   = 0.78 (t/D - 0.01) (1 + 5 sigma_h / f_y) alpha_h^-1.5 alpha_gw
-    sigma_h = (p_min - p_e) (D - t) / (2 t),  with sigma_h / f_y <= 0.4
-    index   = gamma_F gamma_c eps_Sd / (eps_c / gamma_eps)
+``DnvDisplacementControlled`` is the DNV-ST-F101 (2017 edition basis)
+local buckling check for displacement-controlled conditions with internal
+overpressure, ``p_min >= p_e``, as published by Orcina for its ST-F101 code
+check:
 
-The form is the published one in DNV-OS-F101 (2013) Sec. 5 D600 and its
-successor DNV-ST-F101; the standard was not opened for this module.  Every
-factor is an input; the defaults are listed in the class and must be checked
-against the edition the user applies.  ``StrainLimit`` divides by an
-allowable strain the user supplies.  ``"c107"`` is the criterion named in the
-issue's source; no published definition was found, so it is a placeholder
-that raises :class:`NotImplementedError`.
+    eps_c   = alpha_epsc alpha_p alpha_mat eps_tilde
+    eps_tilde = (t/D - 0.01) (0.85 / alpha_h)^1.5 alpha_gw
+    alpha_p = 1 + 20/3 ((p_min - p_e) / p_b)^2
+    p_b     = 2/sqrt(3) * 2 t / (D - t) * f_cb,  f_cb = min(f_y, f_u / 1.15)
+    index   = gamma_eps gamma_F gamma_c eps / eps_c
+
+It reproduces DNV's Sesam worked example (D 600 mm, t 28 mm, f_y 384 MPa,
+11.91 MPa net: eps_c = 4.186 %).  The minimum internal and the external
+pressure are inputs of the criterion; the solver's ``internal_pressure_pa`` is
+the pressure change from as-laid and is not used for the check.  External
+overpressure (the combined branch with collapse) is not implemented and
+raises.  The standard itself was not opened; factor defaults must be checked
+against the edition the user applies.  ``"c107"`` is the criterion named in
+the issue's source; no published definition was found, so it is a
+placeholder that raises :class:`NotImplementedError`.
 
 Limits: planar (no vertical lift-off or seabed profile), friction without a
 breakout peak, uniform weight, no walking cycles, no residual stresses of
@@ -85,6 +95,7 @@ __all__ = [
     "solve_rc_buckling",
     "crossover_length",
     "location_switch_length",
+    "location_switch_bracket",
     "rc_length_table",
     "table_markdown",
     "TABLE_CASES",
@@ -245,19 +256,18 @@ class OperatingLoads:
 
     temperature_rise_K      operating minus as-laid temperature dT [K]
     internal_pressure_pa    operating minus as-laid internal pressure dp_i [Pa]
-    external_pressure_pa    external (hydrostatic) pressure p_e [Pa]; used by
-                            the criterion only
+                            (a pressure change; the DNV criterion takes its
+                            own minimum internal and external pressures)
     lay_tension_N           residual lay tension H [N], tension positive
     """
 
     temperature_rise_K: float = 120.0
     internal_pressure_pa: float = 15e6
-    external_pressure_pa: float = 1.0e6
     lay_tension_N: float = 50e3
 
     def __post_init__(self) -> None:
         for name in ("temperature_rise_K", "internal_pressure_pa",
-                     "external_pressure_pa", "lay_tension_N"):
+                     "lay_tension_N"):
             _check_non_negative(name, getattr(self, name))
 
 
@@ -273,7 +283,10 @@ class SolverSettings:
     stabilisation       viscous stabilisation per node, as a fraction of the
                         lateral friction spring stiffness [-]
     material            "elastic" or "ramberg_osgood"
-    tol                 force tolerance as a fraction of the nodal friction [-]
+    tol                 force tolerance as a fraction of the largest nodal
+                        lateral friction mu_l W l_e [-]; 1e-3 is 0.48 N for
+                        the default seabed and a 1 m mesh.  Newton steps and
+                        the static (undamped) residual of the hold use it.
     """
 
     element_length_m: float = 1.0
@@ -283,10 +296,11 @@ class SolverSettings:
     hold_steps_max: int = 200
     stabilisation: float = 0.05
     material: Literal["elastic", "ramberg_osgood"] = "ramberg_osgood"
-    tol: float = 1e-6
+    tol: float = 1e-3
 
     def __post_init__(self) -> None:
         _check_positive("element_length_m", self.element_length_m)
+        _check_positive("tol", self.tol)
         if self.material not in ("elastic", "ramberg_osgood"):
             raise ValueError("material must be 'elastic' or 'ramberg_osgood'")
 
@@ -298,50 +312,106 @@ class SolverSettings:
 
 @dataclass(frozen=True)
 class DnvDisplacementControlled:
-    """DNV-ST-F101 local buckling, displacement-controlled, p_i > p_e.
+    """DNV-ST-F101 local buckling, displacement-controlled, p_min >= p_e.
 
-    gamma_eps   resistance strain factor [-]; 2.5 is the medium safety class
-                value recalled from DNV-OS-F101 (2013), to be checked
-    gamma_F     functional load effect factor [-]
-    gamma_c     condition load effect factor [-]
+    Edition basis: DNV-ST-F101 (2017), as reproduced by DNV's Sesam worked
+    example and Orcina's ST-F101 code check (module docstring).
+
+    p_min_pa    minimum internal pressure sustained with the strain [Pa];
+                required
+    p_e_pa      external pressure [Pa]; required
+    gamma_eps   resistance strain factor gamma_SC,DC [-]; 2.5 is the value of
+                DNV's medium safety class worked example, to be checked
+    gamma_F     functional load effect factor [-], to be checked
+    gamma_c     condition load effect factor [-], to be checked
     alpha_h     maximum yield-to-tensile ratio R_t0.5 / R_m [-]
     alpha_gw    girth weld factor [-]
+    alpha_epsc  strain resistance factor [-]
+    alpha_mat   material (Lueders) factor [-]; ``None`` applies the plateau
+                rule 0.6 below 1.5 %, 1 above 2.5 % of alpha_p eps_tilde
     fy_pa       design yield stress [Pa]; ``None`` takes the pipe SMYS
+    fu_pa       design tensile strength [Pa]; ``None`` gives f_cb = f_y
     """
 
+    p_min_pa: float | None = None
+    p_e_pa: float | None = None
     gamma_eps: float = 2.5
     gamma_F: float = 1.1
     gamma_c: float = 1.0
     alpha_h: float = 0.92
     alpha_gw: float = 1.0
+    alpha_epsc: float = 1.0
+    alpha_mat: float | None = None
     fy_pa: float | None = None
+    fu_pa: float | None = None
     name: str = "dnv_st_f101_dcc"
 
-    def allowable_strain(self, pipe: RCPipe, loads: OperatingLoads) -> float:
-        """Allowable design compressive strain eps_c / gamma_eps [-]."""
+    def __post_init__(self) -> None:
+        for n in ("gamma_eps", "gamma_F", "gamma_c", "alpha_h", "alpha_gw",
+                  "alpha_epsc"):
+            _check_positive(n, getattr(self, n))
+        for n in ("fy_pa", "fu_pa", "alpha_mat"):
+            if getattr(self, n) is not None:
+                _check_positive(n, getattr(self, n))
+        if self.alpha_mat is not None and self.alpha_mat > 1.0:
+            raise ValueError("alpha_mat must be in (0, 1]")
+        for n in ("p_min_pa", "p_e_pa"):
+            if getattr(self, n) is not None:
+                _check_non_negative(n, getattr(self, n))
+
+    def burst_resistance(self, pipe: RCPipe) -> float:
+        """Pressure containment resistance p_b [Pa]."""
         d, t = pipe.od_m, pipe.wt_m
         fy = pipe.smys_pa if self.fy_pa is None else self.fy_pa
-        p_net = loads.internal_pressure_pa - loads.external_pressure_pa
-        sigma_h = max(0.0, p_net) * (d - t) / (2.0 * t)
-        ratio = min(sigma_h / fy, 0.4)
-        eps_c = (0.78 * (t / d - 0.01) * (1.0 + 5.0 * ratio)
-                 * self.alpha_h**-1.5 * self.alpha_gw)
-        return eps_c / self.gamma_eps
+        f_cb = fy if self.fu_pa is None else min(fy, self.fu_pa / 1.15)
+        return 2.0 / math.sqrt(3.0) * 2.0 * t / (d - t) * f_cb
+
+    def strain_resistance(self, pipe: RCPipe) -> float:
+        """Characteristic strain resistance eps_c [-]."""
+        if self.p_min_pa is None or self.p_e_pa is None:
+            raise ValueError("p_min_pa and p_e_pa are required for the DNV check")
+        if self.p_min_pa < self.p_e_pa:
+            raise NotImplementedError(
+                "external overpressure (p_min < p_e) needs the combined "
+                "collapse branch, which is not implemented")
+        d, t = pipe.od_m, pipe.wt_m
+        eps_t = (t / d - 0.01) * (0.85 / self.alpha_h) ** 1.5 * self.alpha_gw
+        if not eps_t > 0.0:
+            raise ValueError(
+                f"strain resistance must be positive: t/D = {t / d:.5f} <= 0.01")
+        ratio = (self.p_min_pa - self.p_e_pa) / self.burst_resistance(pipe)
+        alpha_p = 1.0 + 20.0 / 3.0 * ratio**2
+        base = alpha_p * eps_t
+        a_mat = self.alpha_mat
+        if a_mat is None:
+            a_mat = 1.0 if base > 0.025 else (0.6 if base < 0.015
+                                              else 0.6 + 40.0 * (base - 0.015))
+        return self.alpha_epsc * a_mat * base
+
+    def allowable_strain(self, pipe: RCPipe, loads: OperatingLoads) -> float:
+        """Allowable compressive strain eps_c / (gamma_eps gamma_F gamma_c) [-]."""
+        return self.strain_resistance(pipe) / (self.gamma_eps * self.gamma_F * self.gamma_c)
 
     def index(self, strain: np.ndarray, pipe: RCPipe, loads: OperatingLoads) -> np.ndarray:
-        return self.gamma_F * self.gamma_c * strain / self.allowable_strain(pipe, loads)
+        return (self.gamma_eps * self.gamma_F * self.gamma_c * np.asarray(strain)
+                / self.strain_resistance(pipe))
 
 
 @dataclass(frozen=True)
 class StrainLimit:
     """Index = compressive strain / allowable strain [-].
 
-    allowable   allowable compressive strain [-]; ``None`` takes the strain at
-                yield f_y / E of the pipe (a first-yield screening limit)
+    allowable   allowable compressive strain [-]; ``None`` takes f_y / E of the
+                pipe, an elastic screening threshold (not the strain at f_y of
+                the Ramberg-Osgood law)
     """
 
     allowable: float | None = None
     name: str = "strain_limit"
+
+    def __post_init__(self) -> None:
+        if self.allowable is not None:
+            _check_positive("allowable", self.allowable)
 
     def allowable_strain(self, pipe: RCPipe, loads: OperatingLoads) -> float:
         if self.allowable is None:
@@ -476,7 +546,12 @@ class RCBuckleResult:
 
     Arrays are nodal: x [m], lateral y [m], axial u [m], curvature k [1/m],
     mechanical curvature k - k0 [1/m], effective force S [N] (tension +),
-    compressive strain [-] and index [-].
+    compressive strain [-] and index [-].  ``state_peak_index`` is the peak
+    index at the end of each lay, pressure and temperature step, each state
+    screened with its own load fractions.  ``converged`` requires the hold to
+    settle laterally and the undamped residual ``static_residual_N`` on every
+    free DOF to fall below ``tol_force_N``.  ``rc_length_applied_m`` is the
+    element length carrying the residual curvature in the first RC section.
     """
 
     x_m: np.ndarray
@@ -498,6 +573,9 @@ class RCBuckleResult:
     state_peak_index: list[float] = field(default_factory=list)
     converged: bool = True
     hold_steps: int = 0
+    static_residual_N: float = math.inf
+    tol_force_N: float = 0.0
+    rc_length_applied_m: float = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -529,24 +607,40 @@ class _Model:
     def __init__(self, pipe, seabed, layout, loads, settings):
         self.pipe, self.seabed, self.layout = pipe, seabed, layout
         self.loads, self.s = loads, settings
-        ne = max(2, int(math.ceil(layout.route_length_m / settings.element_length_m)))
-        self.ne, self.nn = ne, ne + 1
-        self.x0 = np.linspace(0.0, layout.route_length_m, self.nn)
-        self.l0 = layout.route_length_m / ne
+        # Mesh: every RC end is a node; each segment between breakpoints is
+        # split into equal elements no longer than element_length_m.
+        route = layout.route_length_m
+        centres = layout.rc_centres_m() if layout.rc_length_m > 0.0 else []
+        half = 0.5 * layout.rc_length_m
+        brk = sorted({0.0, route, *(c - half for c in centres),
+                      *(c + half for c in centres)})
+        xs = [np.array([0.0])]
+        for a, b in zip(brk, brk[1:]):
+            n = max(1, int(math.ceil((b - a) / settings.element_length_m - 1e-9)))
+            if len(brk) == 2:
+                n = max(2, n)
+            xs.append(np.linspace(a, b, n + 1)[1:])
+        self.x0 = np.concatenate(xs)
+        self.nn = self.x0.size
+        self.ne = ne = self.nn - 1
+        self.l0 = np.diff(self.x0)  # element lengths [m]
         xm = 0.5 * (self.x0[1:] + self.x0[:-1])
         k0 = np.zeros(ne)
         self.rc_node = np.zeros(self.nn, dtype=bool)
-        if layout.rc_length_m > 0.0:
-            for i, c in enumerate(layout.rc_centres_m()):
-                sign = -1.0 if (layout.alternate and i % 2) else 1.0
-                inside = np.abs(xm - c) < 0.5 * layout.rc_length_m - 1e-9
-                k0[inside] = sign / layout.rc_radius_m
-                self.rc_node |= np.abs(self.x0 - c) <= 0.5 * layout.rc_length_m + 1e-9
+        applied = []
+        for i, c in enumerate(centres):
+            sign = -1.0 if (layout.alternate and i % 2) else 1.0
+            inside = np.abs(xm - c) < half
+            k0[inside] = sign / layout.rc_radius_m
+            applied.append(float(self.l0[inside].sum()))
+            self.rc_node |= np.abs(self.x0 - c) <= half + 1e-9
+        self.rc_applied_m = applied
         self.k0_full = k0
         self.ea, self.ei = pipe.ea_N, pipe.ei_Nm2
         self.section = _Section(pipe, settings.material)
-        trib = np.full(self.nn, self.l0)
-        trib[[0, -1]] *= 0.5
+        trib = np.zeros(self.nn)
+        trib[:-1] += 0.5 * self.l0
+        trib[1:] += 0.5 * self.l0
         w = pipe.submerged_weight_N_m
         self.f_lat = seabed.lateral_friction * w * trib
         self.f_ax = seabed.axial_friction * w * trib
@@ -565,13 +659,14 @@ class _Model:
                               3 * e + 3, 3 * e + 4, 3 * e + 5], axis=1)
         self.rows = np.repeat(self.edof, 6, axis=1).ravel()
         self.cols = np.tile(self.edof, (1, 6)).ravel()
-        self.tol_force = settings.tol * max(self.f_lat.max(), 1.0) * 1e3
+        self.tol_force = settings.tol * self.f_lat.max()
 
     # --- element internal forces and tangent -----------------------------
     def element(self, d, eps0, k0):
-        x = self.x0
         u, v, th = d[0::3], d[1::3], d[2::3]
-        dx = (x[1:] + u[1:]) - (x[:-1] + u[:-1])
+        # Element length plus the displacement difference: no cancellation
+        # of the large route coordinates.
+        dx = self.l0 + (u[1:] - u[:-1])
         dy = v[1:] - v[:-1]
         ln = np.hypot(dx, dy)
         c, s = dx / ln, dy / ln
@@ -603,7 +698,7 @@ class _Model:
         b_th2 = -z / ln[:, None] + np.stack([zero, zero, zero, zero, zero, one], axis=1)
         f = n_ax[:, None] * r + m1[:, None] * b_th1 + m2[:, None] * b_th2
         ea_l = self.ea / l0
-        k = (ea_l[..., None, None] if np.ndim(ea_l) else ea_l) * np.einsum("ei,ej->eij", r, r)
+        k = ea_l[:, None, None] * np.einsum("ei,ej->eij", r, r)
         k = k + k11[:, None, None] * np.einsum("ei,ej->eij", b_th1, b_th1)
         k = k + k12[:, None, None] * (np.einsum("ei,ej->eij", b_th1, b_th2)
                                       + np.einsum("ei,ej->eij", b_th2, b_th1))
@@ -629,6 +724,16 @@ class _Model:
         tangent = np.where(slip, 0.0, k)
         new_plastic = np.where(slip, disp - force / k, plastic)
         return force, tangent, new_plastic
+
+    def static_residual(self, d, pl_ax, pl_lat, eps0, k0, f_ext):
+        """Undamped residual on the free DOFs [N]."""
+        f_int, *_ = self.assemble(d, eps0, k0)
+        fa, _, _ = self.spring(d[0::3], pl_ax, self.k_ax, self.f_ax)
+        fl, _, _ = self.spring(d[1::3], pl_lat, self.k_lat, self.f_lat)
+        r = f_int - f_ext
+        r[0::3] += fa
+        r[1::3] += fl
+        return r[self.free]
 
     # --- one load step ---------------------------------------------------
     def step(self, d, pl_ax, pl_lat, eps0, k0, f_ext, max_iter=40):
@@ -690,13 +795,13 @@ def solve_rc_buckling(
     """Run lay, pressure, temperature and hold; screen the final state.
 
     Every argument has a documented default (see the dataclasses).  The
-    criterion defaults to :class:`DnvDisplacementControlled`.
+    criterion defaults to :class:`StrainLimit` (f_y / E).
     """
     pipe = pipe or RCPipe()
     seabed = seabed or Seabed()
     layout = layout or RCLayout()
     loads = loads or OperatingLoads()
-    criterion = criterion or DnvDisplacementControlled()
+    criterion = criterion or StrainLimit()
     settings = settings or SolverSettings()
     m = _Model(pipe, seabed, layout, loads, settings)
 
@@ -746,10 +851,11 @@ def solve_rc_buckling(
         if not converged:
             break
         prev = target
-        state_peaks.append(_screen(m, d, criterion, pipe, loads)[0])
+        state_peaks.append(_screen(m, d, criterion, pipe, loads, target)[0])
 
     eps_final = _eps0(pipe, loads, 1.0, 1.0, 1.0, layout.end_condition)
     hold = 0
+    residual = math.inf
     if converged:
         lat_tol = 1e-5 * max(seabed.lateral_mobilisation_m, 1e-3)
         for hold in range(1, settings.hold_steps_max + 1):
@@ -760,12 +866,15 @@ def solve_rc_buckling(
             d_new, pl_ax, pl_lat = out
             change = np.max(np.abs(d_new[1::3] - d[1::3]))
             d = d_new
-            if change < lat_tol:
+            residual = float(np.max(np.abs(m.static_residual(
+                d, pl_ax, pl_lat, eps_final, m.k0_full, f_ext_for(1.0)))))
+            if change < lat_tol and residual < m.tol_force:
                 break
         else:
             converged = False
 
-    peak, idx_node, strain, index, kap, kmech, n_node = _screen(m, d, criterion, pipe, loads)
+    peak, idx_node, strain, index, kap, kmech, n_node = _screen(
+        m, d, criterion, pipe, loads, (1.0, 1.0, 1.0))
     v = d[1::3]
     location, crown_x = _classify(m.x0, v, kap, idx_node)
     return RCBuckleResult(
@@ -778,13 +887,19 @@ def solve_rc_buckling(
         peak_location=location, crown_x_m=crown_x,
         max_lateral_m=float(np.max(np.abs(v))),
         state_peak_index=state_peaks, converged=converged, hold_steps=hold,
+        static_residual_N=residual, tol_force_N=float(m.tol_force),
+        rc_length_applied_m=(m.rc_applied_m[0] if m.rc_applied_m else 0.0),
     )
 
 
-def _screen(m: _Model, d, criterion, pipe, loads):
-    """Nodal curvature, compressive strain and index of the state ``d``."""
-    _, _, n_ax, t1, t2 = m.assemble(d, 0.0, m.k0_full)
-    # n_ax above uses eps0 = 0; recover the effective force with the state.
+def _screen(m: _Model, d, criterion, pipe, loads, fracs):
+    """Nodal curvature, compressive strain and index of the state ``d``.
+
+    ``fracs`` = (lay, pressure, temperature) fractions of the state.
+    """
+    lay_f, p_f, t_f = fracs
+    k0_state = lay_f * m.k0_full
+    _, _, n_ax, t1, t2 = m.assemble(d, 0.0, k0_state)
     l0 = m.l0
     k_start = (-4.0 * t1 - 2.0 * t2) / l0
     k_end = (2.0 * t1 + 4.0 * t2) / l0
@@ -795,26 +910,22 @@ def _screen(m: _Model, d, criterion, pipe, loads):
     cnt[:-1] += 1
     cnt[1:] += 1
     kap /= cnt
-    k0n = np.zeros(m.nn)
-    k0n[:-1] += m.k0_full
-    k0n[1:] += m.k0_full
-    k0n /= cnt
     # Mechanical curvature from element ends; nodes on an RC boundary take the
     # larger of the two sides.
     km = np.zeros(m.nn)
-    km[:-1] = np.maximum(km[:-1], np.abs(k_start - m.k0_full))
-    km[1:] = np.maximum(km[1:], np.abs(k_end - m.k0_full))
+    km[:-1] = np.maximum(km[:-1], np.abs(k_start - k0_state))
+    km[1:] = np.maximum(km[1:], np.abs(k_end - k0_state))
     r_o = pipe.od_m / 2.0
     # Effective force at the state, then the true wall force for the strain.
-    lay_t = _eps0(pipe, loads, 1.0, 1.0, 1.0, m.layout.end_condition)
+    eps0 = _eps0(pipe, loads, p_f, t_f, lay_f, m.layout.end_condition)
     u, v = d[0::3], d[1::3]
-    ln = np.hypot(np.diff(m.x0 + u), np.diff(v))
-    s_eff = m.ea * ((ln - l0) / l0 - lay_t)
+    ln = np.hypot(l0 + np.diff(u), np.diff(v))
+    s_eff = m.ea * ((ln - l0) / l0 - eps0)
     s_node = np.zeros(m.nn)
     s_node[:-1] += s_eff
     s_node[1:] += s_eff
     s_node /= cnt
-    n_true = s_node + loads.internal_pressure_pa * pipe.internal_area_m2
+    n_true = s_node + p_f * loads.internal_pressure_pa * pipe.internal_area_m2
     eps_ax = n_true / m.ea  # tension positive
     strain = np.maximum(0.0, km * r_o - eps_ax)
     index = criterion.index(strain, pipe, loads)
@@ -880,6 +991,7 @@ def _table_row(args):
         "axial_friction": mu_a,
         "temperature_rise_K": d_t,
         "rc_length_m": rc_len,
+        "rc_length_applied_m": res.rc_length_applied_m,
         "criterion": res.criterion,
         "allowable_strain": res.allowable_strain,
         "peak_strain": float(res.strain.max()),
@@ -913,7 +1025,7 @@ def rc_length_table(
     seabed = seabed or Seabed()
     layout = layout or RCLayout()
     loads = loads or OperatingLoads()
-    criterion = criterion or DnvDisplacementControlled()
+    criterion = criterion or StrainLimit()
     settings = settings or SolverSettings()
     jobs = [(c[0], c[1], c[2], c[3], float(rc), pipe, seabed, layout, loads,
              criterion, settings) for c in cases for rc in rc_lengths_m]
@@ -925,28 +1037,59 @@ def rc_length_table(
     return [_table_row(j) for j in jobs]
 
 
+def _ok_points(rc_lengths_m, values, converged):
+    if converged is None:
+        converged = [True] * len(rc_lengths_m)
+    return sorted(zip(rc_lengths_m, values, converged), key=lambda p: p[0])
+
+
 def crossover_length(rc_lengths_m: Sequence[float], index: Sequence[float],
-                     level: float = 1.0) -> float | None:
+                     level: float = 1.0,
+                     converged: Sequence[bool] | None = None) -> float | None:
     """First RC length where the index falls through ``level`` [m].
 
     Linear interpolation between the bracketing table points; ``None`` when
-    the index does not cross from above to at-or-below ``level``.
+    the index does not cross from above to at-or-below ``level``.  A bracket
+    with an unconverged end point gives no threshold, and the search stops
+    there (``converged`` flags per point; ``None`` takes all as converged).
     """
-    pts = sorted(zip(rc_lengths_m, index))
-    for (l1, i1), (l2, i2) in zip(pts, pts[1:]):
+    pts = _ok_points(rc_lengths_m, index, converged)
+    for (l1, i1, c1), (l2, i2, c2) in zip(pts, pts[1:]):
+        if not (c1 and c2):
+            return None
         if i1 > level >= i2:
             return l1 + (l2 - l1) * (i1 - level) / (i1 - i2)
     return None
 
 
-def location_switch_length(rc_lengths_m: Sequence[float],
-                           locations: Sequence[str]) -> float | None:
-    """Mid-point of the first crown -> side_lobe change in the table [m]."""
-    pts = sorted(zip(rc_lengths_m, locations))
-    for (l1, a), (l2, b) in zip(pts, pts[1:]):
+def location_switch_bracket(rc_lengths_m: Sequence[float],
+                            locations: Sequence[str],
+                            converged: Sequence[bool] | None = None,
+                            ) -> tuple[float, float] | None:
+    """Table lengths (L1, L2) bracketing the first crown -> side_lobe change.
+
+    The switch lies somewhere in (L1, L2]; ``None`` if there is no change or
+    a bracket before it has an unconverged end point.
+    """
+    pts = _ok_points(rc_lengths_m, locations, converged)
+    for (l1, a, c1), (l2, b, c2) in zip(pts, pts[1:]):
+        if not (c1 and c2):
+            return None
         if a == "crown" and b == "side_lobe":
-            return 0.5 * (l1 + l2)
+            return (l1, l2)
     return None
+
+
+def location_switch_length(rc_lengths_m: Sequence[float],
+                           locations: Sequence[str],
+                           converged: Sequence[bool] | None = None) -> float | None:
+    """Mid-point estimate of the first crown -> side_lobe change [m].
+
+    The mid-point of :func:`location_switch_bracket`; the switch itself is
+    only known to lie within the bracket.
+    """
+    br = location_switch_bracket(rc_lengths_m, locations, converged)
+    return None if br is None else 0.5 * (br[0] + br[1])
 
 
 def table_markdown(rows: list[dict]) -> str:
@@ -956,20 +1099,25 @@ def table_markdown(rows: list[dict]) -> str:
     for r in rows:
         cases.setdefault(r["case"], []).append(r)
     out.append("| Case | mu_l | mu_a | dT [K] | Crossover L (index = 1) [m] "
-               "| Crown to side lobe at L [m] |")
+               "| Crown to side lobe between L [m] |")
     out.append("|---|---|---|---|---|---|")
     for name, rs in cases.items():
         ls = [r["rc_length_m"] for r in rs]
-        xo = crossover_length(ls, [r["peak_index"] for r in rs])
-        sw = location_switch_length(ls, [r["peak_location"] for r in rs])
+        ok = [r["converged"] for r in rs]
+        xo = crossover_length(ls, [r["peak_index"] for r in rs], converged=ok)
+        br = location_switch_bracket(ls, [r["peak_location"] for r in rs], converged=ok)
+        sw = ("none" if br is None
+              else f"{br[0]:g} to {br[1]:g} (mid {0.5 * (br[0] + br[1]):.2f})")
         out.append(
             f"| {name} | {rs[0]['lateral_friction']:.2f} | {rs[0]['axial_friction']:.2f} "
             f"| {rs[0]['temperature_rise_K']:.0f} "
             f"| {'none' if xo is None else f'{xo:.1f}'} "
-            f"| {'none' if sw is None else f'{sw:.1f}'} |")
+            f"| {sw} |")
     out.append("")
-    out.append("Crossover and switch lengths per case; the crossover is linear "
-               "between table points.")
+    out.append("Crossover and switch lengths per case. The crossover is linear "
+               "between table points; the switch is the bracketing pair of table "
+               "lengths with its mid-point. A bracket with an unconverged point "
+               "gives none.")
     out.append("")
     header = "| L [m] | " + " | ".join(cases) + " |"
     out.append(header)

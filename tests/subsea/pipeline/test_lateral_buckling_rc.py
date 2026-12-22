@@ -15,7 +15,6 @@ import numpy as np
 import pytest
 
 from digitalmodel.subsea.pipeline.global_buckling.residual_curvature import (
-    DnvDisplacementControlled,
     OperatingLoads,
     RCLayout,
     RCPipe,
@@ -106,22 +105,7 @@ def test_fixed_ends_fully_restrained_force():
     assert np.allclose(res.effective_force_N, -897_634.0, rtol=5e-4)
 
 
-def test_dnv_allowable_hand_value():
-    # t/D = 0.0143 / 0.3239 = 0.044149 ; 0.78 (0.044149 - 0.01) = 0.026636
-    # sigma_h = (15 - 1) MPa * (0.3239 - 0.0143) / (2 * 0.0143) = 151.55 MPa
-    # sigma_h / f_y = 151.55 / 450 = 0.33678 -> 1 + 5 * 0.33678 = 2.6839
-    # alpha_h^-1.5 = 0.92^-1.5 = 1.13324
-    # eps_c = 0.026636 * 2.6839 * 1.13324 = 0.081013 ; / 2.5 = 0.032405
-    allow = DnvDisplacementControlled().allowable_strain(RCPipe(), OperatingLoads())
-    assert allow == pytest.approx(0.032405, rel=1e-3)
-
-
-def test_dnv_hoop_ratio_capped():
-    # 30 MPa net: sigma_h / f_y > 0.4, so the factor is 1 + 5 * 0.4 = 3
-    # eps_c / gamma = 0.026636 * 3 * 1.13324 / 2.5 = 0.036222
-    loads = OperatingLoads(internal_pressure_pa=31e6, external_pressure_pa=1e6)
-    allow = DnvDisplacementControlled().allowable_strain(RCPipe(), loads)
-    assert allow == pytest.approx(0.036222, rel=1e-3)
+# DNV-ST-F101 hand values and the published case: test_lateral_buckling_rc_review.py
 
 
 def test_strain_limit_default_is_yield_strain():
@@ -185,7 +169,7 @@ def test_table_smoke_short_route():
 def test_benchmark_trend_crown_to_side_lobe():
     """Issue #5841 measure: index above 1 at 20 m, below 1 at 40 m, and the
     governing location moves from crown to side lobe (1 km route, benchmark
-    case: mu_l 1.0, mu_a 0.6, dT 120 K, first-yield strain index)."""
+    case: mu_l 1.0, mu_a 0.6, dT 120 K, elastic screening index strain / (f_y / E))."""
     common = dict(seabed=Seabed(lateral_friction=1.0, axial_friction=0.6),
                   criterion=StrainLimit())
     r20 = solve_rc_buckling(layout=RCLayout(rc_length_m=20.0), **common)
