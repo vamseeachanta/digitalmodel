@@ -283,6 +283,175 @@ def test_non_atlas_bin_field_is_ignored(chain_atlas):
     assert result["screening_status"] == "fail"
 
 
+# -- review round 4, item 1: one load form; positive range and area ----------
+
+
+# 88 x 1,000 / 8,000 = 11 MPa: D = 1e6 x 11^3 / 6e10 = 0.02218333, margin 9.01578, a pass.
+_CHAIN_PASS_BIN = {"tension_range_kN": 88.0, "n_cycles": 1.0e6}
+
+
+def test_chain_pass_bin_alone_is_a_pass(chain_atlas):
+    """The 11 MPa bin on its own is a valid pass, so the escalations below are the guard."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["mooring_fatigue"](chain_atlas, {
+        **_CHAIN, "tension_range_bins": [dict(_CHAIN_PASS_BIN)]})
+    assert result["total_damage"] == pytest.approx(1.0e6 * 11.0**3 / 6.0e10, rel=1e-9, abs=0.0)
+    assert result["dff_margin"] == pytest.approx(25.0 / 0.0221833333 / 125.0, rel=1e-8)
+    assert result["screening_status"] == "pass"
+
+
+@pytest.mark.parametrize("basename", ["synthetic_rope_mooring_fatigue", "mooring_fatigue"])
+def test_scalar_load_and_bin_list_together_escalate(rope_atlas, chain_atlas, basename):
+    """Before this fix the list silently dropped the failing scalar 320 kN load (margin
+    0.1875) and the 88 kN bin returned margin 9.01578, a pass."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    if basename == "mooring_fatigue":
+        atlas = chain_atlas
+        point = {**_CHAIN, **_CHAIN_LOAD, "tension_range_bins": [dict(_CHAIN_PASS_BIN)]}
+    else:
+        atlas = rope_atlas
+        point = {**_ROPE, "tension_range_kN": 1800.0, "n_cycles": 250000.0,
+                 "tension_range_bins": [{"tension_range_kN": 900.0, "n_cycles": 600000.0}]}
+    result = _HANDLERS[basename](atlas, point)
+    assert result["in_range"] is False
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "one load form" in result["reason"]
+    assert "screening_status" not in result
+
+
+@pytest.mark.parametrize("form", ["scalar", "list"])
+@pytest.mark.parametrize("load, area", [
+    (-88.0, -8000.0),          # the signs cancel to +11 MPa: the review case
+    (-88.0, 8000.0),
+    (88.0, -8000.0),
+    (88.0, 0.0),
+    (88.0, math.nan),
+    (88.0, math.inf),
+    (88.0, True),
+    (0.0, 8000.0),
+], ids=["both-negative", "negative-range", "negative-area", "zero-area", "nan-area",
+        "inf-area", "bool-area", "zero-range"])
+def test_non_positive_range_or_area_escalates(chain_atlas, form, load, area):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    load_case = {"tension_range_kN": load, "n_cycles": 1.0e6}
+    slice_ = {**_CHAIN, "area_mm2": area}
+    point = ({**slice_, **load_case} if form == "scalar"
+             else {**slice_, "tension_range_bins": [load_case]})
+    result = _HANDLERS["mooring_fatigue"](chain_atlas, point)
+    assert result["in_range"] is False
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "screening_status" not in result
+
+
+@pytest.mark.parametrize("form", ["scalar", "list"])
+def test_rope_negative_range_and_mbl_escalate(rope_atlas, form):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    load_case = {"tension_range_kN": -1800.0, "n_cycles": 250000.0}
+    slice_ = {**_ROPE, "MBL_kN": -18000.0}
+    point = ({**slice_, **load_case} if form == "scalar"
+             else {**slice_, "tension_range_bins": [load_case]})
+    result = _HANDLERS["synthetic_rope_mooring_fatigue"](rope_atlas, point)
+    assert result["in_range"] is False
+    assert result["value"] is None
+    assert "screening_status" not in result
+    assert "screening_scope" not in result
+
+
+# -- review round 4, item 2: DFF and design life must be positive finite numbers --
+
+
+# Chain at 216 kN: 216 x 1,000 / 8,000 = 27 MPa; D = 1e6 x 27^3 / 6e10 = 0.32805;
+# life 25 / D = 76.2079 yr; margin 76.2079 / (25 x 5) = 0.609663, a fail. Read as 1.0,
+# YAML ``dff: true`` gave 3.048316, a pass.
+_CHAIN_27 = {**_CHAIN, "tension_range_kN": 216.0, "n_cycles": 1.0e6}
+# Rope: R = 3,000 / 10,000 = 0.3; D = 1e6 x 0.3^13.46 / 0.259 = 0.353795516;
+# margin 25 / D / (25 x 60) = 0.0471082, a fail; ``true`` gave 2.82649, a pass.
+_ROPE_30 = {**_ROPE, "MBL_kN": 10000.0, "tension_range_kN": 3000.0, "n_cycles": 1.0e6}
+
+
+def test_safety_input_cases_fail_on_valid_inputs(rope_atlas, chain_atlas):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    chain = _HANDLERS["mooring_fatigue"](chain_atlas, dict(_CHAIN_27))
+    assert chain["total_damage"] == pytest.approx(0.32805, rel=1e-9, abs=0.0)
+    assert chain["dff_margin"] == pytest.approx(0.609663, rel=1e-6)
+    assert chain["screening_status"] == "fail"
+    rope = _HANDLERS["synthetic_rope_mooring_fatigue"](rope_atlas, dict(_ROPE_30))
+    assert rope["total_damage"] == pytest.approx(0.353795516, rel=1e-7)
+    assert rope["dff_margin"] == pytest.approx(0.0471082, rel=1e-5)
+    assert rope["screening_status"] == "fail"
+
+
+_BAD_SAFETY = {"true": True, "false": False, "zero": 0.0, "negative": -5.0, "nan": math.nan,
+               "inf": math.inf, "text": "x", "null": None, "missing": "missing"}
+
+
+@pytest.mark.parametrize("key", ["dff", "design_life_years"])
+@pytest.mark.parametrize("bad", list(_BAD_SAFETY.values()), ids=list(_BAD_SAFETY))
+@pytest.mark.parametrize("basename", ["synthetic_rope_mooring_fatigue", "mooring_fatigue"])
+def test_invalid_dff_or_design_life_escalates(rope_atlas, chain_atlas, basename, key, bad):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    atlas, point = ((rope_atlas, dict(_ROPE_30)) if basename == "synthetic_rope_mooring_fatigue"
+                    else (chain_atlas, dict(_CHAIN_27)))
+    if bad == "missing":
+        del point[key]
+    else:
+        point[key] = bad
+    result = _HANDLERS[basename](atlas, point)
+    assert result["in_range"] is False
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert key in result["reason"]
+    assert "screening_status" not in result
+
+
+@pytest.mark.parametrize("bad", [True, math.inf, 0.0, None], ids=["true", "inf", "zero", "null"])
+def test_annual_damage_rejects_invalid_dff_before_lookup(bad):
+    """Same guard on the spectral-fatigue handler; it runs before any atlas lookup."""
+    from digitalmodel.parametric.query import _handle_annual_damage
+
+    result = _handle_annual_damage(SimpleNamespace(atlas_id="stub"),
+                                   {"design_life_years": 20.0, "dff": bad})
+    assert result["in_range"] is False
+    assert result["value"] is None
+    assert "screening_status" not in result
+
+
+@pytest.mark.parametrize("basename", ["pile_capacity", "anchor_capacity"])
+@pytest.mark.parametrize("demand", [-3000.0, True, False, math.nan, math.inf, "bad", 10**400,
+                                    None, "missing"],
+                         ids=["negative", "true", "false", "nan", "inf", "text", "overflow",
+                              "null", "missing"])
+def test_invalid_demand_raises(request, basename, demand):
+    """Pile at factor 2: 3,000 kN fails at 1.225821; -3,000 passed at -1.225821 and
+    ``true`` at 1 x 2 / 4,894.6797 = 0.000408607 (anchor 2 / 11,427.5433 = 0.000175016)."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    atlas, point = _capacity_case(request, basename)
+    point = {**point, "factor_of_safety": 2.0}
+    if demand == "missing":
+        del point["demand_kN"]
+    else:
+        point["demand_kN"] = demand
+    with pytest.raises(ValueError, match="demand_kN"):
+        _HANDLERS[basename](atlas, point)
+
+
+def test_zero_demand_is_a_valid_magnitude(pile_atlas):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["pile_capacity"](pile_atlas, {**_PILE, "demand_kN": 0.0,
+                                                     "factor_of_safety": 2.0})
+    assert result["value"] == 0.0 and result["screening_status"] == "pass"
+
+
 # -- item 5: capacity-demand factor of safety ------------------------------
 
 
@@ -344,7 +513,7 @@ def test_true_factor_no_longer_passes_a_failing_pile(pile_atlas):
         handler(pile_atlas, {**_PILE, "demand_kN": 3000.0, "factor_of_safety": True})
     result = handler(pile_atlas, {**_PILE, "demand_kN": 3000.0, "factor_of_safety": 2.0})
     assert result["value"] == pytest.approx(3000.0 * 2.0 / PILE_CAPACITY_KN, rel=1e-6)
-    assert result["value"] == pytest.approx(1.225820, abs=1e-6)
+    assert result["value"] == pytest.approx(1.225821, abs=1e-6)
     assert result["screening_status"] == "fail"
 
 
@@ -354,7 +523,7 @@ def test_true_factor_no_longer_passes_a_failing_pile(pile_atlas):
     ("anchor_capacity", 1.5, 5000.0 * 1.5 / ANCHOR_CAPACITY_KN, ANCHOR_CAPACITY_KN),
 ], ids=["pile-2.0", "pile-text-2.0", "anchor-1.5"])
 def test_capacity_demand_valid_factor_hand_values(request, basename, fos, expected, capacity):
-    """Pile 2,000 x 2 / 4,894.6797 = 0.817214; anchor 5,000 x 1.5 / 11,427.5433 = 0.656310."""
+    """Pile 2,000 x 2 / 4,894.6797 = 0.817214; anchor 5,000 x 1.5 / 11,427.5433 = 0.656309."""
     from digitalmodel.parametric.query import _HANDLERS
 
     atlas, point = _capacity_case(request, basename)

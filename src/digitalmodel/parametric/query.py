@@ -145,14 +145,31 @@ def _load_number(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _positive_number(value: Any) -> float | None:
+    """A finite float above zero, or None (missing, Boolean, non-numeric, non-finite, <= 0)."""
+    number = _load_number(value)
+    return number if number is not None and number > 0.0 else None
+
+
 def _load_bins(point: dict[str, Any]) -> tuple[list[dict[str, Any]], str | None]:
-    """The queried load bins and None, or no bins and the reason to escalate."""
+    """The queried load bins and None, or no bins and the reason to escalate.
+
+    The load comes in one form only: a bin list, or one scalar range and cycle count.
+    A point that gives both is ambiguous, because the list would silently drop the
+    scalar load (review round 4, item 1), so it escalates. Each range must be a
+    positive finite number: a negative range would cancel a negative area in a
+    derived stress.
+    """
     raw = point.get("tension_range_bins")
+    scalar = [k for k in _BIN_LOAD_KEYS if point.get(k) is not None]
     if raw is None:
-        if point.get("tension_range_kN") is None and point.get("n_cycles") is None:
+        if not scalar:
             return [], "no load data: give tension_range_bins or tension_range_kN and n_cycles"
         raw = [{"tension_range_kN": point.get("tension_range_kN"),
                 "n_cycles": point.get("n_cycles")}]
+    elif scalar:
+        return [], (f"the point gives both tension_range_bins and the scalar "
+                    f"{' and '.join(scalar)}; give one load form only")
     if not isinstance(raw, (list, tuple)):
         return [], f"tension_range_bins must be a list of bins (got {type(raw).__name__})"
     if not raw:
@@ -161,10 +178,10 @@ def _load_bins(point: dict[str, Any]) -> tuple[list[dict[str, Any]], str | None]
     for index, b in enumerate(raw):
         if not isinstance(b, dict):
             return [], f"tension range bin {index} must be a mapping (got {b!r})"
-        rng = _load_number(b.get("tension_range_kN"))
+        rng = _positive_number(b.get("tension_range_kN"))
         if rng is None:
-            return [], (f"tension range bin {index} needs a finite numeric tension_range_kN "
-                        f"(got {b.get('tension_range_kN')!r})")
+            return [], (f"tension range bin {index} needs a positive finite numeric "
+                        f"tension_range_kN (got {b.get('tension_range_kN')!r})")
         n_cycles = _load_number(b.get("n_cycles"))
         if n_cycles is None or not n_cycles > 0.0:
             return [], (f"every tension range bin needs n_cycles > 0 "
@@ -191,6 +208,12 @@ def _load_conflict(atlas: Atlas, point: dict[str, Any],
         if name in point:
             return (f"{name} is derived from {' and '.join(inputs)}; a direct {name} "
                     f"(got {point[name]!r}) conflicts with the validated load")
+        # Review round 4, item 1: a slice input of a derived axis (the mooring area) must
+        # be positive and finite; -88 kN over -8,000 mm2 would read as +11 MPa.
+        for key in inputs:
+            if key in point and key not in _BIN_LOAD_KEYS and _positive_number(point[key]) is None:
+                return (f"{key} must be a positive finite number to derive {name} "
+                        f"(got {point[key]!r})")
     atlas_fields = {ax.name for ax in atlas.axes}
     atlas_fields.update(k for inputs in derived.values() for k in inputs)
     for index, b in enumerate(bins):
@@ -199,6 +222,22 @@ def _load_conflict(atlas: Atlas, point: dict[str, Any],
             return (f"tension range bin {index} sets {', '.join(extra)}; a bin holds only "
                     "tension_range_kN and n_cycles, and slice inputs belong on the point")
     return None
+
+
+def _life_and_dff(point: dict[str, Any]) -> tuple[float, float, str | None]:
+    """Design life and DFF as positive finite numbers, or the reason to escalate.
+
+    Review round 4, item 2: YAML ``dff: true`` read as 1.0 and ``design_life_years: .inf``
+    gave an infinite margin; either turned a failing fatigue query into a pass.
+    """
+    values = []
+    for key in ("design_life_years", "dff"):
+        value = _positive_number(point.get(key))
+        if value is None:
+            return math.nan, math.nan, (
+                f"{key} must be a positive finite number (got {point.get(key)!r})")
+        values.append(value)
+    return values[0], values[1], None
 
 
 def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
@@ -213,6 +252,8 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     bins, problem = _load_bins(point)
     if problem is None:
         problem = _load_conflict(atlas, point, bins)
+    if problem is None:
+        design_life, dff, problem = _life_and_dff(point)
     if problem is not None:
         return _escalation(atlas, problem)
     # Each lookup uses the slice and the validated load only (review round 3, item 1).
@@ -225,8 +266,6 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
             return _escalation(atlas, prediction.reason)
         total_damage += prediction.value
 
-    design_life = float(point["design_life_years"])
-    dff = float(point["dff"])
     life = math.inf if total_damage <= 0 else design_life / total_damage
     required_life = design_life * dff
     dff_margin = math.inf if math.isinf(life) else life / required_life
@@ -314,7 +353,14 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     capacity = prediction.value
     if capacity <= 0:
         return _escalation(atlas, "non-positive capacity")
-    demand = float(point["demand_kN"])
+    # Review round 4, item 2: the demand is a magnitude. A negative demand gave a negative
+    # utilisation and YAML ``true`` read as 1 kN; both passed a pile that fails.
+    if point.get("demand_kN") is None:
+        raise ValueError(f"{atlas.atlas_id}: demand_kN is required")
+    demand = _load_number(point["demand_kN"])
+    if demand is None or demand < 0.0:
+        raise ValueError(
+            f"{atlas.atlas_id}: demand_kN must be a finite number >= 0 (a load magnitude)")
     # #2746 item 5: the atlas predicts an ultimate capacity, so the factor of
     # safety is a required caller input; a silent 1.0 halves a factored
     # utilisation for a required factor of 2.0.
@@ -377,12 +423,13 @@ def _handle_rao(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
 def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     """Single-sea-state spectral fatigue: atlas predicts annual damage; life =
     1/annual_damage, margin against design_life*dff (spectral_fatigue)."""
+    design_life, dff, problem = _life_and_dff(point)
+    if problem is not None:
+        return _escalation(atlas, problem)
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
     annual = prediction.value
-    design_life = float(point["design_life_years"])
-    dff = float(point["dff"])
     life = math.inf if annual <= 0 else 1.0 / annual
     dff_margin = math.inf if math.isinf(life) else life / (design_life * dff)
     e = atlas.local_error(point)

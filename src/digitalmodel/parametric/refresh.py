@@ -47,7 +47,8 @@ LEGACY_EQUIVALENCE = "atlases/fingerprint-equivalence.json"
 # / formulae an atlas encodes. Bumping an edition invalidates the atlas.
 STANDARDS: dict[str, list[dict[str, str]]] = {
     "mooring_fatigue": [{"id": "DNVGL-OS-E301", "edition": "2018-07"}],
-    "synthetic_rope_mooring_fatigue": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
+    # The July 2018 edition was issued as DNVGL-OS-E301 (#5745 review round 4).
+    "synthetic_rope_mooring_fatigue": [{"id": "DNVGL-OS-E301", "edition": "2018-07"}],
     "code_check": [{"id": "API-RP-2RD", "edition": "2013"}],
     "rao_tabulation": [],
     "free_span": [{"id": "DNV-RP-F105", "edition": "2006-02"}],
