@@ -386,6 +386,59 @@ class TestReviewRound2:
         assert self._verdict(518_260 / (n0 * r.life_factor), r.assumptions) == "FAIL"
 
 
+class TestReviewRound3:
+    """#5787 second read, round 3 (22 Dec 2026): a signed slope gave PASS.
+
+    Class D air, 100 MPa, 200 C, 1.5 million cycles. Ambient capacity
+    10^12.164 / 100^3 = 1,458,814.26 cycles (utilisation 1.02823, FAIL).
+    With m = 3 the life factor is 0.93492^3 = 0.81719058, capacity
+    1,192,129.27, utilisation 1.25825, FAIL. The regression slope m = -3
+    gave 0.93492^-3 = 1.22370476, capacity 1,785,157.95 and PASS at
+    0.84026; m = 0 restored ambient life. Both are now rejected.
+    """
+
+    BAD = [-3, -3.0, 0, 0.0, -0.0, float("nan"), float("inf"), float("-inf"),
+           np.float64(-3.0)]
+
+    def test_positive_exponent_fails_the_case(self):
+        from digitalmodel.fatigue.fatigue_reporting import FatigueCheckLocation
+
+        r = environment_correction(EnvironmentInput(environment="air", temperature=200), m=3)
+        n = 10**12.164 / 100**3 * r.life_factor
+        assert r.life_factor == pytest.approx(0.81719058, abs=5e-9)
+        assert n == pytest.approx(1_192_129.27, abs=0.01)
+        assert 1_500_000 / n == pytest.approx(1.25825281, abs=5e-8)
+        loc = FatigueCheckLocation(location_id="D", utilisation=1_500_000 / n,
+                                   assumptions=r.assumptions)
+        assert loc.pass_fail == "FAIL"
+
+    @pytest.mark.parametrize("environment", ["air", "seawater_cp"])
+    @pytest.mark.parametrize("temperature", [20.0, 200.0])
+    @pytest.mark.parametrize("m", BAD)
+    def test_environment_correction_rejects_bad_exponent(self, environment, temperature, m):
+        inp = EnvironmentInput(environment=environment, temperature=temperature)
+        with pytest.raises(ValueError, match="m must be finite"):
+            environment_correction(inp, m=m)
+
+    @pytest.mark.parametrize("environment", ["air", "seawater_cp"])
+    @pytest.mark.parametrize("temperature", [20.0, 200.0])
+    @pytest.mark.parametrize("m", BAD)
+    def test_apply_to_sn_rejects_bad_exponent(self, environment, temperature, m):
+        inp = EnvironmentInput(environment=environment, temperature=temperature)
+        with pytest.raises(ValueError, match="m must be finite"):
+            apply_environment_to_sn(12.164, m, 52.63, inp)
+
+    def test_omitted_slope_keeps_guarded_default(self):
+        r = environment_correction(EnvironmentInput(environment="air", temperature=200))
+        assert r.life_factor == pytest.approx(0.81719058, abs=5e-9)
+        assert r.assumptions != []
+
+    def test_free_corrosion_ignores_supplied_exponent(self):
+        inp = EnvironmentInput(environment="free_corrosion", temperature=200)
+        assert (environment_correction(inp, m=-3).life_factor
+                == environment_correction(inp).life_factor)
+
+
 class TestTemperatureCitation:
     """Temperature provenance is distinct from the curve-table gap (#4349)."""
 

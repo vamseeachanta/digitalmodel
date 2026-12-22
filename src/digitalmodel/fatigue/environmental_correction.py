@@ -42,6 +42,7 @@ import numpy as np
 from pydantic import BaseModel, Field
 
 from digitalmodel.citations import Citation
+from digitalmodel.common.validate import positive
 from . import c203_sn_tables as c203
 
 
@@ -265,8 +266,12 @@ def environment_correction(
     ----------
     inp : EnvironmentInput
     m : float, optional
-        Slope of the S-N segment for the temperature life factor (air and
-        seawater-CP). Ignored for free corrosion.
+        Positive inverse slope m of the S-N segment, N = a / S^m, for the
+        temperature life factor (air and seawater-CP); for example 3 or 5,
+        not the negative regression slope of log N on log S. A supplied
+        value must be finite and positive, or ``ValueError`` is raised: a
+        signed slope would turn the temperature penalty into a gain (#5787
+        review round 3). Ignored for free corrosion.
 
     Returns
     -------
@@ -275,6 +280,9 @@ def environment_correction(
     env = inp.environment.lower()
     zone = inp.zone.lower()
     assumptions: list[str] = []
+    if m is not None and env != "free_corrosion":
+        # N = a / S^m needs m > 0; -3 would give R_T^-3 > 1 (#5787 r3).
+        m = positive("m", m)
 
     # Base environment correction
     if env == "air":
@@ -378,7 +386,9 @@ def apply_environment_to_sn(
         intercept and slope must identify a DNV-RP-C203 (October 2011)
         Table 2-1 air segment for the supplied detail class.
     m : float
-        Slope of the S-N curve.
+        Positive inverse slope m of the S-N segment, N = a / S^m (for
+        example 3 or 5, not the negative regression slope). For air and
+        seawater-CP a nonpositive or nonfinite value raises ``ValueError``.
     endurance_limit : float or None
         CAFL in MPa (None if no limit).
     inp : EnvironmentInput
@@ -418,6 +428,9 @@ def apply_environment_to_sn(
     that the standard applies at the supplied temperature.
     """
     free_corrosion = inp.environment.lower() == "free_corrosion"
+    if not free_corrosion:
+        # Checked before any factor: a signed slope would raise life (#5787 r3).
+        m = positive("m", m)
     # The segment slope sets the temperature life ratio R_T^m (Eq. (1.2.2)).
     result = environment_correction(inp, None if free_corrosion else m)
     life_factor = result.life_factor
