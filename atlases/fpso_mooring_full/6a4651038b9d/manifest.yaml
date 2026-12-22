@@ -1,4 +1,4 @@
-atlas_id: 7839b8b80f49
+atlas_id: 6a4651038b9d
 basename: fpso_mooring_full
 physics: linear
 response: max_line_tension_N
@@ -29,10 +29,9 @@ validation:
   passes: true
 provenance:
   basename: fpso_mooring_full
-  code_version: 63336499d
+  code_version: 60c702777
   standards: []
   response_kwargs: {}
   workflow_id: fpso-mooring-full
-  content_fingerprint: 7839b8b80f49ea6d34a3396b5fa2ff536fab651b17d1ee57ba3e27cd9e082eda
+  content_fingerprint: 6a4651038b9db09395abd6a0df92ec089008c20c5728f1430a726ce874c0aa0a
   input_template_sha256: ceea81634767e673c67557e4f904d0b999990d1216b630c2ec71af2e1529024a
-  grid_and_validation_from: 16554ca09c6b
