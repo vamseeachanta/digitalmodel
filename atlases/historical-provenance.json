@@ -11115,10 +11115,10 @@
         "src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py": "1ce6237a9efe538c202ea94b6af7a10bd0ee41689dc09f5965336c77efad6de9"
       },
       "artifacts": {
-        "atlases/synthetic_rope_mooring_fatigue/93a221f03196/manifest.yaml": "29c7e1a1bdbb9689d3f4a325f74eab5d383b730ca5f623261e6461fad0de3598",
+        "atlases/synthetic_rope_mooring_fatigue/93a221f03196/manifest.yaml": "0292c0d7ca63223cefc6878129e27c2978d2e6555aaf2c3ae3f95d3a32c5141b",
         "atlases/synthetic_rope_mooring_fatigue/93a221f03196/grid.parquet": "a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9",
-        "atlases/synthetic_rope_mooring_fatigue/93a221f03196/surrogate.json": "5eb7aa7e092bc9b99e460a42298c008a84694af0bfb4e3fa18eca531a96616f1",
-        "atlases/synthetic_rope_mooring_fatigue/93a221f03196/validation.json": "81bf5552ff1f558045152071a89915a3e40c6bf24df3cfbe2b59f60333ea2347"
+        "atlases/synthetic_rope_mooring_fatigue/93a221f03196/surrogate.json": "8a86460b168b81d6725ecfae597df4247c3ecc210eebfa0a967239e5ca11809e",
+        "atlases/synthetic_rope_mooring_fatigue/93a221f03196/validation.json": "e6f51cc165129089f1f5a7793f768bf91376b6dd7a8c9f9c631de2002dfd68b6"
       }
     }
   ]
