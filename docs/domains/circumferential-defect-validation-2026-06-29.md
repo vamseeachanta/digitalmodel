@@ -151,12 +151,26 @@ Each limit is checked before any division and has its own outcome:
 | `sigma_L <= -xi f_u A_r` | allowable 0, `compression_limit` | `DNV_F101_COMPRESSION_LIMIT` |
 | `c > L` | calculated, flagged | `DNV_F101_COMBINED_WIDTH_GT_LENGTH` |
 
-Before the factored-depth guard, `gamma_d (d/t)* >= Q` made both PSF terms
-negative. Sesam geometry with `d = 0.80 t`, `L = 60 mm`, `sigma_L = -10 MPa`
-gave 4,380.47 psi and a pass at 4,000 psi; the unfactored intact capacity of
-that pipe is 3,457.17 psi. BSEE TAP 265AH Sec. 3.3 gives zero capacity for
-excessive factored depth. The guard is in `dnv_f101_psf`, so the
-pressure-only Part A result no longer gives that false pass either.
+Before the factored-depth guard, the PSF ratio
+`(1 - gamma_d (d/t)*) / (1 - gamma_d (d/t)* / Q)` failed in two ways. At
+`gamma_d (d/t)* = Q` the denominator is zero (ZeroDivisionError). Strictly
+above `Q` both terms are negative and the ratio is a positive, false
+capacity. Sesam geometry with `d = 0.80 t`, `L = 60 mm`, `sigma_L = -10 MPa`
+(factored depth 1.115625, above Q = 1.0353195) gave 4,380.47 psi and a pass
+at 4,000 psi; the unfactored intact capacity of that pipe is 3,457.17 psi.
+BSEE TAP 265AH Sec. 3.3 gives zero capacity for excessive factored depth.
+The guard is in `dnv_f101_psf`, so the pressure-only Part A result no longer
+gives that false pass either.
+
+The guard tests `gamma_d (d/t)*` with `(d/t)*` as calculated. The 0.999
+clip used to run first, so with `gamma_d = 1` and `(d/t)* >= 1` (for example
+d/t 0.80, StD 0.10, epsilon_d 2.0) the guard saw 0.999 and returned
+1,884.90 psi with no depth flag (#5749 review). That case now gives 0 and
+`DNV_F101_FACTORED_DEPTH_GE_1`; combined loading uses the same value.
+
+Compression limit `xi f_u A_r` for the Sesam inputs, with
+`A_r = 1 - (4.78 / 19.1) x 50.00 / (pi x 812.8) = 0.99509961` from the
+published dimensions: 418.91146 MPa at xi 0.85 and 147.85110 MPa at xi 0.30.
 
 ### Check against the published worked example
 

@@ -18,14 +18,31 @@ def test_screen_capture_imports_without_optional_vision_packages(monkeypatch):
     # Force the missing case: a None entry in sys.modules makes the import
     # raise ImportError, and the cached module is dropped so it re-executes.
     name = f"{PKG}.vision.screen_capture"
+    parent_name, _, attr = name.rpartition(".")
+    # Keep the prior module and the parent-package attribute and restore both
+    # explicitly: monkeypatch.delitem would put back nothing (or the stripped
+    # copy) if the module was absent before the test (#5749 review).
+    _missing = object()
+    prior_module = sys.modules.get(name, _missing)
+    parent = importlib.import_module(parent_name)
+    prior_attr = getattr(parent, attr, _missing)
     for optional in OPTIONAL_VISION:
         monkeypatch.setitem(sys.modules, optional, None)
-    monkeypatch.delitem(sys.modules, name, raising=False)
-    module = importlib.import_module(name)
-    assert module.pyautogui is None and module.cv2 is None and module.PIL is None
-    assert module.np.ndarray is not None
-    # monkeypatch restores sys.modules; drop the stripped copy as well.
-    monkeypatch.delitem(sys.modules, name, raising=False)
+    sys.modules.pop(name, None)
+    try:
+        module = importlib.import_module(name)
+        assert module.pyautogui is None and module.cv2 is None and module.PIL is None
+        assert module.np.ndarray is not None
+    finally:
+        if prior_module is _missing:
+            sys.modules.pop(name, None)
+        else:
+            sys.modules[name] = prior_module
+        if prior_attr is _missing:
+            if hasattr(parent, attr):
+                delattr(parent, attr)
+        else:
+            setattr(parent, attr, prior_attr)
 
 
 def test_registered_fastmcp_lifespan_runs_the_server_hooks():

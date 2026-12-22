@@ -341,6 +341,33 @@ def test_generated_riser_line_end_b_is_fixed_at_the_seabed(tmp_path: Path) -> No
     assert end_a[0] == "vessel_1"
 
 
+def test_caller_bottom_position_is_global_and_written_as_given(tmp_path: Path) -> None:
+    """A caller-supplied bottom position is a global point, written Fixed as given.
+
+    Behaviour from #5733, pinned here by #5749: before #5733 End B was Anchored,
+    so z = 0 meant 0 m above a 1,500 m seabed (global -1,500 m).  It is now
+    Fixed, so z = 0 is the global point at the surface and z = -1,500 is the
+    seabed.  The resolver does not move a caller's point to the seabed.
+    """
+    import yaml
+
+    for given in ([800.0, 10.0, -1500.0], [800.0, 10.0, 0.0]):
+        spec, _ = resolve(
+            Outcome.RISER_STATIC,
+            RiserResolverInputs(water_depth=1500, bottom_position=given),
+        )
+        end_b = spec.riser.lines[0].end_b
+        assert end_b.type.value == "fixed"
+        assert list(end_b.position) == given
+        out = tmp_path / f"riser_{int(given[2])}"
+        ModularModelGenerator.from_spec(spec).generate(out)
+        data = yaml.safe_load(
+            (out / "includes" / "07_riser_lines.yml").read_text(encoding="utf-8"))
+        line = data["Lines"][0]
+        key = next(k for k in line if str(k).startswith("Connection, ConnectionX"))
+        assert line[key][1][:4] == ["Fixed", *given]
+
+
 def test_partial_spec_riser_is_used_verbatim() -> None:
     partial = {
         "riser": {
