@@ -75,6 +75,16 @@ _REFERENCES = {
                          for k, v in {"tension_kn": (0.0, 784.5), "line_mbl_kn": (784.5,),
                                       "ship_design_mbl_kn": (640.0,), "material": ("synthetic", "wire"),
                                       "wet_nylon": (False, True), "pretension_percent_mbl": (7.5,)}.items()},
+    "berthing_energy": {k: InputReference(v, "tests/code_sensitivity/test_berthing_energy_codes.py")
+                        for k, v in {"displacement_t": (50_000.0,), "lbp_m": (175.0,), "beam_m": (30.0,),
+                                     "draft_m": (11.0,), "ship_type": ("bulk",), "dwt_t": (40_000.0,),
+                                     "water_depth_m": (13.2,), "contact_x_from_bow_m": (43.75,),
+                                     "berthing_angle_deg": (0.0,), "navigation": ("b",), "structure": ("open",),
+                                     "fender_deflection_m": (1.0,), "condition": ("moderate",), "tugs": (True,),
+                                     "berthings_per_year": (100.0,), "consequence_class": ("B",),
+                                     "cov_m": ("low",), "multiple_contact": (False,),
+                                     "factor_position": ("smallest",),
+                                     "fender_rated_energy_knm": (700.0, None)}.items()},
 }
 
 

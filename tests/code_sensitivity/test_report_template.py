@@ -51,6 +51,9 @@ CASES = {
                                         scantling_draft_m=21.0, draft_m=21.0, design_speed_kn=15.5, x_m=272.0,
                                         offset_starboard_m=20.0, sea="head"),
                                    "ABS SVR (2014) 5C-1-3/5.7"),
+    "berthing_energy": (dict(displacement_t=50_000.0, lbp_m=175.0, beam_m=30.0, draft_m=11.0, dwt_t=40_000.0,
+                             water_depth_m=13.2, contact_x_from_bow_m=43.75, fender_rated_energy_knm=700.0),
+                        "PIANC WG33 (2002)"),
 }
 
 
