@@ -18,6 +18,7 @@ from .viv import VIV_SCREENING
 from .morison import MORISON_MEMBER
 from .tank_acceleration import TANK_VERTICAL_ACCELERATION
 from .corroded_pipe import CORRODED_PIPE_PRESSURE
+from .tubular_column import TUBULAR_COLUMN
 from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
 
 LRFD = "partial factors (LRFD)"
@@ -465,7 +466,7 @@ REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
     MOORING_STRENGTH, CATHODIC_PROTECTION,
     ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS, WIND_BASIS,
     LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR, MORISON_MEMBER, BERTH_LINE_LIMIT, TANK_VERTICAL_ACCELERATION,
-    CORRODED_PIPE_PRESSURE,
+    CORRODED_PIPE_PRESSURE, TUBULAR_COLUMN,
 )}
 
 # Multi-code source modules without an entry yet, and why. The list may only shrink.
