@@ -30,13 +30,12 @@ from typing import Any, Dict
 # Validation tolerance for the Blasius known-answer gate (5%).
 BLASIUS_TOLERANCE = 0.05
 
-# Tolerance for the *integrated/solved* skin-friction check on a real solve.
-# The verified reference solution (docs/api/cfd/cases/flat_plate_blasius/) matches
-# the local Blasius law to a mean of 4.6% over the developed region; this gate is
-# set slightly above that so the regression is robust to solver-version and
-# meshing variation while still failing on any gross departure. See the report
-# docs/api/cfd/flat-plate-blasius-verification.html.
-BLASIUS_SOLVE_TOLERANCE = 0.07
+# Tolerance for the solved checks on a real solve: the #1167 gate itself (5%).
+# On OpenFOAM v2606 the builder's 800-iteration case gives a mean Cf error of
+# 4.7% and a mean delta99 error of 3.8% (max 4.3%) over the developed region;
+# the 2000-iteration reference case (docs/api/cfd/cases/flat_plate_blasius/)
+# gives 4.6% mean Cf error. See docs/api/cfd/flat-plate-blasius-verification.html.
+BLASIUS_SOLVE_TOLERANCE = BLASIUS_TOLERANCE
 
 # Constants of the Blasius similarity solution.
 _CF_COEFF = 0.664  # local skin-friction coefficient numerator
@@ -373,6 +372,58 @@ def extract_plate_mean_cf_error(
     if not errs:
         raise RuntimeError("no plate Cf samples in the developed region")
     return float(sum(errs) / len(errs)), len(errs)
+
+
+def extract_plate_delta99_error(
+    case_dir: Path | str, config: FlatPlateConfig | None = None
+) -> tuple[float, float, int]:
+    """Relative error of the solved 99% boundary-layer thickness vs Blasius.
+
+    For each streamwise column of cell centres in the developed region
+    (``1500 <= Re_x <= Re_L``, as for Cf), delta99 is the wall distance at
+    which ``u`` first reaches 0.99 of the local edge velocity ``U_e``, found
+    by linear interpolation between cell centres. ``U_e`` is the largest
+    ``u`` in that column: the entraining top boundary lets the outer flow
+    accelerate by up to about 3% above ``U`` (displacement of the finite
+    domain), and the Blasius thickness is defined against the edge velocity.
+    The comparator is ``5.0*x/sqrt(Re_x)`` (``blasius_delta99``).
+
+    Requires ``pyvista`` (imported lazily) and a solved case on a
+    solver-capable host. Returns ``(mean_abs_rel_error, max_abs_rel_error,
+    n_stations)``.
+    """
+    import numpy as np
+    import pyvista as pv
+
+    config = config or FlatPlateConfig()
+    u_inf, nu = config.free_stream_velocity, config.nu
+    case_dir = Path(case_dir)
+    (case_dir / "fp.foam").write_text("")
+    reader = pv.OpenFOAMReader(str(case_dir / "fp.foam"))
+    reader.set_active_time_value(reader.time_values[-1])
+    mesh = reader.read()["internalMesh"]
+    centres = mesh.cell_centers()
+    x_all = np.round(centres.points[:, 0], 9)
+    y_all = centres.points[:, 1]
+    u_all = np.asarray(centres.cell_data["U"])[:, 0]
+    errs = []
+    for x in np.unique(x_all):
+        re_x = u_inf * x / nu
+        if not 1500.0 <= re_x <= config.re_l:
+            continue
+        column = x_all == x
+        order = np.argsort(y_all[column])
+        y, u = y_all[column][order], u_all[column][order]
+        target = 0.99 * float(u.max())
+        i = int(np.argmax(u >= target))
+        if i == 0:
+            continue
+        delta = y[i - 1] + (target - u[i - 1]) * (y[i] - y[i - 1]) / (u[i] - u[i - 1])
+        reference = blasius_delta99(float(x), re_x)
+        errs.append(abs(delta - reference) / reference)
+    if not errs:
+        raise RuntimeError("no delta99 stations in the developed region")
+    return float(sum(errs) / len(errs)), float(max(errs)), len(errs)
 
 
 def _provenance(config: FlatPlateConfig) -> Dict[str, Any]:

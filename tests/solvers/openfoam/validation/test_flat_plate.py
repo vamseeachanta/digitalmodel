@@ -32,6 +32,7 @@ from digitalmodel.solvers.openfoam.validation.flat_plate import (
     _DELTA99_COEFF,
     _PLATE_CD_COEFF,
     BLASIUS_SOLVE_TOLERANCE,
+    extract_plate_delta99_error,
     extract_plate_mean_cf_error,
 )
 
@@ -143,5 +144,18 @@ def test_flat_plate_solve_matches_blasius(tmp_path) -> None:
     assert n >= 50, f"too few plate Cf samples ({n})"
     assert mean_err <= BLASIUS_SOLVE_TOLERANCE, (
         f"mean Cf error {mean_err:.1%} exceeds {BLASIUS_SOLVE_TOLERANCE:.0%} "
-        f"(expected ~4.6% for the verified case)"
+        f"(4.7% measured on OpenFOAM v2606)"
     )
+
+    # Boundary-layer thickness delta99(x) vs 5.0*x/sqrt(Re_x) (#1167 gate).
+    d_mean, d_max, n_d = extract_plate_delta99_error(case_dir, cfg)
+    assert n_d >= 50, f"too few delta99 stations ({n_d})"
+    assert d_max <= BLASIUS_SOLVE_TOLERANCE, (
+        f"max delta99 error {d_max:.1%} exceeds {BLASIUS_SOLVE_TOLERANCE:.0%} "
+        f"(mean {d_mean:.1%}; 4.3% max measured on OpenFOAM v2606)"
+    )
+
+
+def test_solve_tolerance_is_the_issue_gate() -> None:
+    """#1167 asks for Cf and delta99 within 5%; the solve test uses that gate."""
+    assert BLASIUS_SOLVE_TOLERANCE == BLASIUS_TOLERANCE == 0.05
