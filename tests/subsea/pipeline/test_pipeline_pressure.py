@@ -1357,3 +1357,33 @@ class TestWallThicknessSizingWorkflow:
         cfg["design_pressure_MPa"] = 30.0
         result = WallThicknessSizingWorkflow({"pipeline": cfg}).run()
         assert result["governing_mode"] == "burst"
+
+
+# Fail-open audit 2026-12-22: p_i = -inf gave {"pass": True, "utilization": -inf};
+# p_e = inf and p_i = -1e9 also passed.
+_AUDIT_X65 = PipeMaterial(name="X65", SMYS=448.0, SMTS=531.0)
+
+
+@pytest.mark.parametrize("p_i, p_e", [
+    (float("-inf"), 0.0), (float("nan"), 0.0), (20.0, float("inf")),
+    (20.0, float("nan")), (-1e9, 0.0), (20.0, -5.0),
+])
+def test_internal_pressure_check_refuses_invalid_pressure(p_i, p_e):
+    with pytest.raises(ValueError, match="p_i|p_e"):
+        api_internal_pressure_check(p_i, p_e, 0.3239, 0.0206, _AUDIT_X65)
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"p_i": True, "p_e": 0.0},
+    {"p_i": 20.0, "p_e": False},
+    {"p_i": 20.0, "p_e": 0.0, "df_burst": True, "pressure_basis": "design"},
+])
+def test_internal_pressure_check_refuses_bool(kwargs):
+    with pytest.raises(TypeError):
+        api_internal_pressure_check(D=0.3239, t=0.0206, mat=_AUDIT_X65, **kwargs)
+
+
+def test_internal_pressure_check_valid_case_unchanged():
+    res = api_internal_pressure_check(20.0, 0.0, 0.3239, 0.0206, _AUDIT_X65)
+    assert res["pass"] is True
+    assert 0.0 < res["utilization"] < 1.0
