@@ -37,14 +37,20 @@ inputs:  # D = 3 m case
 published_with_local_scour:
   digitisation: 'Figures rendered at 300 dpi from the article PDF and read by pixel colour against the
     axis frame. Read uncertainty: head travel +/-0.003 m, shear +/-0.2 MN, rotation +/-5 %.'
-  # Fig. 6 (head travel, extrapolated to the head; rotation at the scour base, 7.45 m below the head)
-  # and Fig. 7 (shear in the free length = head force; most negative shear, at about 21 m below the head).
+  # Two head-travel series are kept apart. nominal_head_displacement_m is the Sec. 3.3 input:
+  # "0.2D applied at the head", 0.04D (0.12 m) per step, so 0.12 to 0.60 m. head_displacement_m is
+  # Fig. 6 extrapolated to the head: 13, 23, 36, 44 and 62 mm below nominal, beyond the +/-0.003 m
+  # read uncertainty. The cause is not established and neither series is shown to be correct.
+  # The force and rotation agreement in the docs is stated at head_displacement_m only.
+  # Rotation is the Fig. 6 slope at the scour base, 3 + 4.5 = 7.50 m below the head.
+  # Fig. 7: shear in the free length = head force; most negative shear at about 21 m below the head.
+  scour_base_depth_below_head_m: 7.5
   steps:
-  - {t: 0.2, head_displacement_m: 0.107, head_force_mn: 5.77, min_shear_mn: -4.3, scour_base_rotation_rad: 0.0066}
-  - {t: 0.4, head_displacement_m: 0.217, head_force_mn: 9.84, min_shear_mn: -7.9, scour_base_rotation_rad: 0.0136}
-  - {t: 0.6, head_displacement_m: 0.324, head_force_mn: 13.38, min_shear_mn: -11.0, scour_base_rotation_rad: 0.0203}
-  - {t: 0.8, head_displacement_m: 0.436, head_force_mn: 16.64, min_shear_mn: -13.8, scour_base_rotation_rad: 0.0278}
-  - {t: 1.0, head_displacement_m: 0.538, head_force_mn: 19.41, min_shear_mn: -16.1, scour_base_rotation_rad: 0.0331}
+  - {t: 0.2, nominal_head_displacement_m: 0.12, head_displacement_m: 0.107, head_force_mn: 5.77, min_shear_mn: -4.3, scour_base_rotation_rad: 0.0066}
+  - {t: 0.4, nominal_head_displacement_m: 0.24, head_displacement_m: 0.217, head_force_mn: 9.84, min_shear_mn: -7.9, scour_base_rotation_rad: 0.0136}
+  - {t: 0.6, nominal_head_displacement_m: 0.36, head_displacement_m: 0.324, head_force_mn: 13.38, min_shear_mn: -11.0, scour_base_rotation_rad: 0.0203}
+  - {t: 0.8, nominal_head_displacement_m: 0.48, head_displacement_m: 0.436, head_force_mn: 16.64, min_shear_mn: -13.8, scour_base_rotation_rad: 0.0278}
+  - {t: 1.0, nominal_head_displacement_m: 0.60, head_displacement_m: 0.538, head_force_mn: 19.41, min_shear_mn: -16.1, scour_base_rotation_rad: 0.0331}
   toe_shear_last_step_mn: -4.4  # Fig. 7: the FE pile carries base shear at the toe
   # Fig. 14, D = 3 m, "Computed" (ABAQUS) points
   small_displacement:
@@ -54,3 +60,12 @@ published_with_local_scour:
   - {head_displacement_m: 0.0144, head_force_mn: 0.994}
   - {head_displacement_m: 0.0207, head_force_mn: 1.383}
   - {head_displacement_m: 0.0346, head_force_mn: 2.130}
+  # Table 5, D = 3 m: soil resistance P at z/L_scour, z from the post-scour surface,
+  # L_scour = 24 - 4.5 = 19.5 m. Table values, not digitised. The load step is not stated.
+  table5:
+  - {z_over_l_scour: 0.16, fe_p_mn_m: 5.53, lin_p_mn_m: 3.23}
+  - {z_over_l_scour: 0.35, fe_p_mn_m: 2.90, lin_p_mn_m: 6.75}
+  - {z_over_l_scour: 0.59, fe_p_mn_m: 0.50, lin_p_mn_m: 13.2}
+  - {z_over_l_scour: 0.67, fe_p_mn_m: 0.15, lin_p_mn_m: 15.8}
+  - {z_over_l_scour: 0.84, fe_p_mn_m: -1.85, lin_p_mn_m: 21.6}
+  - {z_over_l_scour: 0.92, fe_p_mn_m: -2.86, lin_p_mn_m: 24.9}

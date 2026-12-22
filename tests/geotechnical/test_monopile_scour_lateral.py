@@ -8,10 +8,13 @@ import yaml
 
 from digitalmodel.geotechnical.monopile_scour_lateral import (
     SHEN_D3,
+    build_curves,
     equivalent_depths,
     reese_sand_coefficients,
     response_at_head_displacements,
+    solve_head_load,
 )
+from digitalmodel.geotechnical.py_curves import solve_lateral_pile
 from digitalmodel.geotechnical.scour import post_scour_vertical_stress_kpa
 
 DATA = yaml.safe_load(
@@ -61,12 +64,29 @@ def test_equivalent_depth_starts_at_the_scour_base():
     assert first == (pytest.approx(7.5), 0.0)
 
 
+def _force_in_band(run_kn, published_mn):
+    """Stated band on head force: -5 % to +10 % of the published value."""
+    return 0.95 <= run_kn / (1000 * published_mn) <= 1.10
+
+
+def test_force_band_is_asymmetric():
+    # 19.41 MN: band 18.4395 to 21.351 MN. A -9 % result (17663.1 kN) is outside.
+    assert _force_in_band(18439.5 + 0.01, 19.41)
+    assert _force_in_band(21351.0 - 0.01, 19.41)
+    assert not _force_in_band(17663.1, 19.41)
+    assert not _force_in_band(21351.0 + 0.1, 19.41)
+
+
 def test_local_scour_reproduces_published_head_force_and_rotation():
-    """Shen et al. (2023) Figs. 6 and 7, digitised: band -5 %/+10 % on force, +15 % on rotation."""
+    """Shen et al. (2023) Figs. 6 and 7, digitised: band -5 %/+10 % on force, +15 % on rotation.
+
+    The agreement holds at the head travel read from Fig. 6 (extrapolated to
+    the head), not at the nominal 0.04D steps of Sec. 3.3; see the next test.
+    """
     picks = (STEPS[0], STEPS[-1])
     runs = response_at_head_displacements(LOCAL, tuple(s["head_displacement_m"] for s in picks))
     for step, run in zip(picks, runs):
-        assert run.head_force_kn / 1000 == pytest.approx(step["head_force_mn"], rel=0.10)
+        assert _force_in_band(run.head_force_kn, step["head_force_mn"])
         assert 0.0 < run.soil_top_rotation_rad / step["scour_base_rotation_rad"] - 1 < 0.15
         # Known gap: the p-y model's reverse shear below the rotation point is
         # 1.7-1.9 times the published value (free toe, no base shear).
@@ -78,3 +98,62 @@ def test_scour_lowers_head_force_at_the_published_travel():
     none, local, general = (response_at_head_displacements(c, target)[0].head_force_kn
                             for c in (SHEN_D3, LOCAL, GENERAL))
     assert general < local < none
+
+
+def test_nominal_and_read_head_travel_are_kept_apart():
+    """Sec. 3.3 nominal head travel is k * 0.04D; Fig. 6 reads 13-62 mm less."""
+    nominal = [s["nominal_head_displacement_m"] for s in STEPS]
+    assert nominal == pytest.approx([0.12, 0.24, 0.36, 0.48, 0.60])
+    gaps = [n - s["head_displacement_m"] for n, s in zip(nominal, STEPS)]
+    assert gaps == pytest.approx([0.013, 0.023, 0.036, 0.044, 0.062])
+    # At the nominal first step the chain is +18.9 % on 5.77 MN: outside the band.
+    first = response_at_head_displacements(LOCAL, (nominal[0],))[0]
+    assert first.head_force_kn / 1000 / STEPS[0]["head_force_mn"] - 1 == pytest.approx(0.1888, abs=0.002)
+    assert not _force_in_band(first.head_force_kn, STEPS[0]["head_force_mn"])
+
+
+def test_scour_base_depth_matches_yaml():
+    note = DATA["published_with_local_scour"]["scour_base_depth_below_head_m"]
+    assert note == pytest.approx(3.0 + 4.5) == pytest.approx(LOCAL.soil_top_m)
+
+
+def test_rotation_at_a_head_on_the_soil_surface_uses_a_one_sided_slope():
+    case = replace(SHEN_D3, head_above_mudline_m=0.0)
+    depths, curves = mesh = build_curves(case)
+    run = solve_head_load(case, 1000.0, mesh=mesh)
+    y = solve_lateral_pile(
+        depths_m=depths, ei_kn_m2=case.ei_kn_m2, curves=curves, head_shear_kn=1000.0,
+        displacement_tolerance_m=1e-6, force_tolerance_kn=1e-3, max_iterations=500, relaxation=1.0,
+    ).displacements_m
+    h = depths[1] - depths[0]
+    expected = (3 * y[0] - 4 * y[1] + y[2]) / (2 * h)
+    assert expected > 0
+    assert run.soil_top_rotation_rad == pytest.approx(expected, rel=1e-3)
+    assert run.original_mudline_rotation_rad == pytest.approx(expected, rel=1e-3)
+
+
+@pytest.mark.parametrize("targets", [(0.107, 0.106995), (0.107, 0.107), (0.1, float("nan"))])
+def test_requested_targets_must_increase(targets):
+    with pytest.raises(ValueError):
+        response_at_head_displacements(SHEN_D3, targets)
+
+
+def test_table5_comparison_holds_at_035_but_not_at_016():
+    """Shen Table 5 (z/L_scour, L_scour = 24 - 4.5 = 19.5 m, z from the scour base).
+
+    At 0.35 (14.325 m below the head) the chain's reaction exceeds the FE 2.90 MN/m;
+    at 0.16 (10.62 m) it is below the FE 5.53 MN/m.
+    """
+    np = pytest.importorskip("numpy")
+    run = response_at_head_displacements(LOCAL, (STEPS[-1]["head_displacement_m"],))[0]
+    depths, curves = build_curves(LOCAL)
+    p = solve_lateral_pile(
+        depths_m=depths, ei_kn_m2=LOCAL.ei_kn_m2, curves=curves, head_shear_kn=run.head_force_kn,
+        displacement_tolerance_m=1e-6, force_tolerance_kn=1e-2, max_iterations=500, relaxation=1.0,
+    ).soil_reaction_kn_m
+    table5 = {row["z_over_l_scour"]: row for row in DATA["published_with_local_scour"]["table5"]}
+    reaction = {z: float(np.interp(7.5 + z * 19.5, depths, p)) / 1000 for z in (0.16, 0.35)}
+    assert reaction[0.16] == pytest.approx(2.64, abs=0.01)
+    assert reaction[0.35] == pytest.approx(4.76, abs=0.01)
+    assert reaction[0.16] < table5[0.16]["fe_p_mn_m"]
+    assert reaction[0.35] > table5[0.35]["fe_p_mn_m"]

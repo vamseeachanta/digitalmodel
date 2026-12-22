@@ -76,6 +76,17 @@ def main() -> None:
         f = r.head_force_kn / 1000
         print(f"| {p['head_displacement_m']:.4f} | {p['head_force_mn']:.3f} | {f:.3f} | "
               f"{100 * (f / p['head_force_mn'] - 1):+.0f} % |")
+    print()
+    nominal = tuple(s["nominal_head_displacement_m"] for s in steps)
+    nominal_runs = response_at_head_displacements(cases()["local scour"], nominal)
+    print("| Nominal head travel, Sec. 3.3 (m) | Fig. 6 head travel (m) | Gap (mm) | "
+          "Published F (MN) | Local scour F at nominal (MN) | Diff |")
+    print("|---|---|---|---|---|---|")
+    for s, r in zip(steps, nominal_runs):
+        f = r.head_force_kn / 1000
+        print(f"| {s['nominal_head_displacement_m']:.2f} | {s['head_displacement_m']:.3f} | "
+              f"{1000 * (s['nominal_head_displacement_m'] - s['head_displacement_m']):.0f} | "
+              f"{s['head_force_mn']:.2f} | {f:.2f} | {100 * (f / s['head_force_mn'] - 1):+.1f} % |")
 
 
 if __name__ == "__main__":

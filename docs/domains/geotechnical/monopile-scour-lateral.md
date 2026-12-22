@@ -5,12 +5,12 @@ Issue #5832, steps 1 to 3. Reproduce with
 
 ## Result
 
-With the 4.5 m local scour hole, the p-y chain gives head force within −3 % to +8 % of the published FE values for head travel from 0.107 m to 0.538 m. Rotation at the scour base is within +1 % to +13 %. The small-displacement points of Fig. 14 agree within −12 % to +6 %. At 0.538 m head travel the chain gives 18.82 MN, against 19.41 MN read from Fig. 7. The post that prompted the issue quotes 19.30 MN.
+With the 4.5 m local scour hole, the p-y chain gives head force within −3 % to +8 % of the published FE values at the head travel read from Fig. 6, 0.107 m to 0.538 m. That agreement holds only on the Fig. 6 readings. At the nominal Sec. 3.3 travel of 0.12 m to 0.60 m the head force is +3 % to +19 % above the published values (Table 4 below). Rotation at the scour base is within +1 % to +13 %. The small-displacement points of Fig. 14 agree within −12 % to +6 %. At 0.538 m head travel the chain gives 18.82 MN, against 19.41 MN read from Fig. 7. The post that prompted the issue quotes 19.30 MN.
 
 Peak section shear does not reproduce. The positive peak is the head force in the free length, so it carries the head-force band above. The negative peak below the rotation point comes out 1.76 to 1.90 times the published value (−30.6 MN against −16.1 MN at 0.538 m). The p-y model therefore puts the maximum shear magnitude below the seabed, where the FE model has it at the head. The cause is not established. Two likely contributors:
 
 - The p-y pile has a free toe. The FE pile carries a base shear of about −4.4 MN at the last step (Fig. 7) and a base moment.
-- Above the rotation point the API sand springs give more resistance than the FE soil. Shen et al. report the same for wedge-based p-y (Table 5: P from FE 2.90 MN/m against 6.75 MN/m from Lin's model at z/L = 0.35). Moment balance then needs a larger reverse couple below.
+- Between the scour base and the rotation point the API sand springs give more resistance than the FE soil at z/L_scour = 0.35, but less at 0.16. z is measured from the scour base and L_scour = 24 − 4.5 = 19.5 m (Shen Table 5 and Sec. 4.2). At 0.35, 6.825 m below the scour base and 14.325 m below the head, the FE P is 2.90 MN/m, Lin's model 6.75 MN/m and the local run at 0.538 m 4.76 MN/m. At 0.16, 3.12 m below the scour base and 10.62 m below the head, the FE P is 5.53 MN/m, Lin's model 3.23 MN/m and the local run 2.64 MN/m. Table 5 does not state its load step. The excess resistance therefore explains a larger reverse couple below only for the band near 0.35, and the deficit at 0.16 works the other way. The net effect is not established.
 
 No published no-scour result exists for this pile. The no-scour run is the chain's own prediction: 26.69 MN at 0.538 m. On that basis local scour lowers the head force at 0.538 m by 29 % and general scour by 42 %.
 
@@ -20,10 +20,12 @@ Shen et al. (2023), J. Mar. Sci. Eng. 11(1), 183, doi 10.3390/jmse11010183, CC B
 
 - Soil, Table 2: Mohr-Coulomb sand, γ' = 10.4 kN/m³, φ' = 39°, K0 = 0.4.
 - Pile, Table 3: D = 3 m, t = 0.04 m, L = 24 m, equivalent solid modulus 21.5 GPa.
-- Load path, Sec. 3.3: displacement control at the head, steps of 0.04D.
+- Load path, Sec. 3.3: displacement control, 0.2D applied at the head in steps of 0.04D. For D = 3 m the nominal head travel is 0.12, 0.24, 0.36, 0.48 and 0.60 m.
 - Geometry, Fig. 5b and Table 4: head D = 3 m above the original seabed. Conical hole, Sd = 4.5 m at the pile face, reaching the original seabed Sw = 6 m from the face.
 
 All published response values are digitised from Figs. 6, 7 and 14 at 300 dpi. Inputs and readings are in `data/geotechnical/benchmarks/shen2023_monopile_scour.yaml`, with read uncertainty ±0.003 m, ±0.2 MN and ±5 % on rotation.
+
+Two head-travel series are recorded separately. The nominal input is k × 0.04D (Sec. 3.3). The head travel used in Tables 1 to 3 is Fig. 6 extrapolated to the head, 0.107 to 0.538 m. The gaps are 13, 23, 36, 44 and 62 mm, all larger than the ±3 mm read uncertainty. The cause is not established, and neither series is shown to be correct. The public post's 19.30 MN at 542 mm is consistent with the Fig. 6 series.
 
 ## Model
 
@@ -63,7 +65,17 @@ Table 2. Most negative section shear. The published minimum lies at about 21 m b
 | 0.436 | 0.0278 | 0.0282 | +1 % | 0.0270 | 0.0358 |
 | 0.538 | 0.0331 | 0.0341 | +3 % | 0.0325 | 0.0427 |
 
-Table 3. Pile rotation at the soil surface at the pile face: the scour base with scour, the original seabed without. Published: slope of Fig. 6 at the scour base.
+Table 3. Pile rotation at the soil surface at the pile face: the scour base with scour, the original seabed without. Published: slope of Fig. 6 at the scour base, 3 + 4.5 = 7.50 m below the head.
+
+| Nominal head travel, Sec. 3.3 (m) | Fig. 6 head travel (m) | Gap (mm) | Published F (MN) | Local scour F at nominal travel (MN) | Diff |
+|---|---|---|---|---|---|
+| 0.12 | 0.107 | 13 | 5.77 | 6.86 | +18.9 % |
+| 0.24 | 0.217 | 23 | 9.84 | 11.34 | +15.3 % |
+| 0.36 | 0.324 | 36 | 13.38 | 14.74 | +10.2 % |
+| 0.48 | 0.436 | 44 | 16.64 | 17.59 | +5.7 % |
+| 0.60 | 0.538 | 62 | 19.41 | 20.05 | +3.3 % |
+
+Table 4. Head force at the nominal Sec. 3.3 travel. Published F is plotted against the Fig. 6 travel, so this table shows the size of the travel ambiguity and is not an agreement claim. The first two rows fall outside the −5 %/+10 % band used in Table 1.
 
 ## Limits
 

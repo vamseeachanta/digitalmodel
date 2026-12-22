@@ -155,8 +155,13 @@ class HeadLoadResult:
 
 
 def _rotation(depths, y, z):
+    """Rotation -dy/dz at node z: central difference inside, second-order one-sided at the ends."""
     h = depths[1] - depths[0]
     i = round(z / h)
+    if i == 0:
+        return (3 * y[0] - 4 * y[1] + y[2]) / (2 * h)
+    if i == len(y) - 1:
+        return -(3 * y[i] - 4 * y[i - 1] + y[i - 2]) / (2 * h)
     return -(y[i + 1] - y[i - 1]) / (2 * h)
 
 
@@ -218,9 +223,10 @@ def response_at_head_displacements(
     mesh = build_curves(case)
     out = []
     low = (0.0, 0.0)
+    if any(not math.isfinite(t) or t <= 0 for t in targets_m) or any(
+            b <= a for a, b in zip(targets_m, targets_m[1:])):
+        raise ValueError("targets must be finite, positive and strictly increasing")
     for target in targets_m:
-        if not math.isfinite(target) or target <= low[1]:
-            raise ValueError("targets must be finite and increasing")
         high = None
         force = 1000.0 if not low[1] else low[0] * target / low[1]
         for _ in range(200):

@@ -58,7 +58,7 @@ A full regeneration can rebuild groups across all families.
 | `scour` | 7 | Sediment-motion threshold conversion, pipeline and monopile screens, the HEC-18 circular-pier screen, armour thickness, post-scour vertical stress and a configuration delegate. Marine HEC-18 use is limited to steady-current screening. Legacy curve attribution and design suitability are NOT_EVALUATED. |
 | `pipelay-screening` | 9 | Five delegates connect the router to four calculations for sagbend, residual curvature, lay rate and stinger radius. Numerical and native solver qualification are not established. |
 
-The inventory holds 69 members. The 30 other matching names in the same source
+The inventory holds 70 members. The 30 other matching names in the same source
 files were read and are not members: they are result records, classes that hold a
 mapped method, configuration adapters, input checks and simple accessors. These
 counts cover the listed files only.
