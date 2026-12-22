@@ -26,8 +26,12 @@ The component definitions retained from `dnv_collapse_pressure` are:
 
 ```text
 pel = 2 E (t/D)³ / (1 - nu²)
-pp  = 2 SMYS t/D
+pp  = 2 fy t/D,  fy = 0.96 SMYS
 ```
+
+`fy` is the characteristic yield strength of DNV-OS-F101 (October 2013) Sec. 5,
+Eq. 5.4, with the material strength factor 0.96 and no temperature derating, as
+Eq. 5.12 requires (#5792). Before #5792 `pp` used SMYS.
 
 The existing implementation cites TU Delft, *Local Buckling and Collapse of Thick
 Walled pipe* (2016), equations (3.9) and (3.10), for these definitions. The
@@ -79,7 +83,7 @@ case. The tensile strength is unused by the collapse model.
 | --- | --- | --- |
 | Outside diameter | 1.0 m | Synthetic geometry |
 | Thickness | 0.05 m | Synthetic geometry |
-| Yield strength | 350.0 MPa | Synthetic material |
+| SMYS | 364.583 MPa (350 / 0.96) | Synthetic material; fy = 350.0 MPa |
 | Tensile strength | 400.0 MPa | Synthetic material; unused here |
 | Elastic modulus | 144000.0 MPa | Chosen for exact component arithmetic |
 | Poisson ratio | 0.0 | Chosen for exact component arithmetic |
