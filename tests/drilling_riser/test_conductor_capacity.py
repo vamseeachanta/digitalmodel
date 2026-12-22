@@ -49,6 +49,20 @@ def test_jetted_capacity_set_up():
     # capped at 10 days by default
     assert C.jetted_conductor_capacity(1000.0, 20.0, 0.9, 60.0, 100.0) == pytest.approx(
         C.jetted_conductor_capacity(1000.0, 20.0, 0.9, 60.0, 10.0))
+    assert C.jetted_conductor_capacity(weight_on_bit_kn=1000.0, average_undrained_shear_strength=20.0,
+                                       diameter=0.9, penetration=60.0, time_days=0.01) == pytest.approx(1000.0)
+
+
+def test_skin_friction_profile_alpha_method():
+    # alpha = 0.5 psi^-0.5 for psi = Su/sigma' <= 1 and 0.5 psi^-0.25 above, capped at 1
+    f = C.skin_friction_profile([20.0, 40.0, 60.0], [80.0, 40.0, 10.0])
+    assert f[0] == pytest.approx(0.5 * 0.25**-0.5 * 20.0)  # psi 0.25: alpha 1.0 -> 20 kPa
+    assert f[1] == pytest.approx(0.5 * 40.0)  # psi 1: alpha 0.5
+    assert f[2] == pytest.approx(0.5 * 6.0**-0.25 * 60.0)  # psi 6: alpha 0.3195
+    f_soft = C.skin_friction_profile([10.0], [160.0])  # psi 1/16: alpha would be 2, capped at 1
+    assert f_soft[0] == pytest.approx(10.0)
+    with pytest.raises(ValueError):
+        C.skin_friction_profile([20.0, 40.0], [80.0])
 
 
 def test_matlock_and_tube_torsion():

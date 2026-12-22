@@ -29,7 +29,11 @@ def assert_wavespectra_command(gate, path, pytestconfig):
     assert pytest_selects_target(
         pytestconfig, gate["command"], path, [path], require_explicit_target=True,
     )
-    assert ".[test]" in shlex.split(gate["command"])
+    # the test extra is installed either editable (".[test]") or by "--extra test"
+    parts = shlex.split(gate["command"])
+    assert ".[test]" in parts or any(
+        a == "--extra" and b == "test" for a, b in zip(parts, parts[1:])
+    )
 
 
 def test_wavespectra_command_guard_rejects_disabled_gate(pytestconfig):
