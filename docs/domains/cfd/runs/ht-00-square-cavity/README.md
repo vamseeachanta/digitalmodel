@@ -52,7 +52,7 @@ The task asks for the mean Nusselt number on the hot wall, which is the paper's 
 | Convergence | Initial residuals below 1e-7 (p_rgh) and 1e-8 (U, T); relaxation 0.7 on all three |
 | Grids | 40 x 40, 80 x 80, 160 x 160; symmetric grading, middle cell 4 x the wall cell, refinement ratio 2 |
 
-Table 3. Set-up, the same for every run. The fine grid's wall cell is 0.0029 L wide; at Ra = 1e6 the thermal boundary layer is about 0.03 L thick.
+Table 3. Set-up, the same for every run. The fine grid's wall cell is 0.0029 L wide (`first_cell_from_wall` 0.00144 L is its centre). At Ra = 1e6 the thermal boundary layer is estimated, not measured, from the laminar scaling L Ra^(-1/4) = 0.032 L, about 11 wall-cell widths (0.0316 / 0.00288 = 11.0).
 
 The post-processing uses the cell values of the final iteration only:
 
@@ -84,7 +84,7 @@ The coarse grid (40 x 40) is already within 1.9 % of the paper on every value at
 | 1e5 | 2.6 s (951 it.) | 31.8 s (3 233 it.) | 490.0 s (11 172 it.) |
 | 1e6 | 2.2 s (796 it.) | 24.5 s (2 549 it.) | 362.0 s (8 529 it.) |
 
-Table 5. Solver wall time and SIMPLE iterations to the residual targets: one core per run, four runs at a time, on an AMD Threadripper PRO 3955WX with 8 threads available to the job (CPU model in each `manifest` of results.json). The whole sweep of 12 runs took 15 min. Every run finished inside the 15-minute limit. Ra = 1e3 on the fine grid came within 4 s of it, because SIMPLE converges slowly when buoyancy coupling is weak. At 900 s the driver sends the solver the stop-and-write signal; a solver still running 60 s later (`stop_grace_s`) is killed, so a run is bounded by about 960 s. A stopped or killed run is recorded as such and is left out of the comparison.
+Table 5. Solver wall time and SIMPLE iterations to the residual targets, from each run's `manifest` in results.json: one solver process per run (`ranks` 1) on an AMD Ryzen Threadripper PRO 3955WX (`cpu`). The manifests do not record how many runs shared the machine or the elapsed time of the sweep, so neither is stated; the 12 solver times sum to 2 540.1 s, which is not an elapsed time. Every run finished inside the 15-minute limit. Ra = 1e3 on the fine grid came within 3.2 s of it (896.8 s), because SIMPLE converges slowly when buoyancy coupling is weak. At 900 s the driver sends the solver the stop-and-write signal; a solver still running 60 s later (`stop_grace_s`) is killed, so a run is bounded by about 960 s. A stopped or killed run is recorded as such and is left out of the comparison.
 
 ## 5. Limits
 
@@ -103,7 +103,7 @@ py scripts/cfd/heat_transfer/ht00_square_cavity.py recompare           # compari
 py scripts/cfd/heat_transfer/ht00_square_cavity.py run --ra 1e6 --grid fine
 ```
 
-`run` accepts only the Rayleigh numbers and grids of case.yaml, each once; `--ra` or `--grid` given without a value is an error, and an omitted selector means every value. Before any job starts, `run` checks that each target directory is absent or holds the same Ra and grid (its case_setup.json), and stops untouched otherwise. `reduce` checks each case's saved Ra and cells per side, and the comparison checks each run's cells per side and manifest cell count against case.yaml. `reduce` writes nothing when it finds no run, and writes a sweep with missing runs only to a folder given with `--out`, never over the record. A run killed before it wrote a solution counts as missing. OpenFOAM is taken from `DM_OPENFOAM_DIR` (default `/usr/lib/openfoam/openfoam2606`). Raw fields go to `~/ws/_runs/cfd/ht-00` (`--root` changes this) and are not in git. The post-processing test `tests/cfd/test_ht00_square_cavity.py` runs in under a second on a stored 16 x 16 result (`tests/cfd/fixtures/ht00_square_cavity_ra1e5_n16`).
+`run` accepts only the Rayleigh numbers and grids of case.yaml, each once; `--ra` or `--grid` given without a value is an error, and an omitted selector means every value. Before any job starts, `run` checks that each target directory is absent or holds the same Ra and grid (its case_setup.json), and stops untouched otherwise. `reduce` checks each case's saved Ra and cells per side and keeps the saved Ra with each run in results.json. The comparison checks each run's saved Ra, cells per side and manifest cell count against its place in case.yaml, so two runs of the same size swapped between Rayleigh numbers are refused; a run without a saved Ra is refused too. The 12 stored runs predate this field: their Ra was added once from the reviewed record. `reduce` writes nothing when it finds no run, and writes a sweep with missing runs only to a folder given with `--out` that is not the record folder (by any path). `recompare --out DIR` writes there and leaves the record unchanged; `run` rejects `--out`. A run killed before it wrote a solution counts as missing. OpenFOAM is taken from `DM_OPENFOAM_DIR` (default `/usr/lib/openfoam/openfoam2606`). Raw fields go to `~/ws/_runs/cfd/ht-00` (`--root` changes this) and are not in git. The post-processing test `tests/cfd/test_ht00_square_cavity.py` runs in under a second on a stored 16 x 16 result (`tests/cfd/fixtures/ht00_square_cavity_ra1e5_n16`).
 
 ## References
 

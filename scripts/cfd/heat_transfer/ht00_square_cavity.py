@@ -8,7 +8,7 @@ values come from ``docs/domains/cfd/runs/ht-00-square-cavity/case.yaml``.
 usage: ht00_square_cavity.py all    [--ra 1e3 ...] [--grid coarse ...] [--jobs 4] [--root DIR] [--out DIR]
        ht00_square_cavity.py run    [--ra 1e3 ...] [--grid coarse ...] [--jobs 4] [--root DIR]
        ht00_square_cavity.py reduce [--root DIR] [--out DIR]
-       ht00_square_cavity.py recompare
+       ht00_square_cavity.py recompare [--out DIR]
 
 ``run`` builds, meshes and solves each case (only the Ra and grids of
 case.yaml, each once); ``reduce`` reads the final fields and writes
@@ -198,12 +198,19 @@ def check_target(case: Path, ra: float, n: int) -> None:
         raise ValueError(f"{case} exists and was not written by this script")
     try:
         setup = json.loads(setup_file.read_text(encoding="utf-8"))
-        same = math.isclose(float(setup["ra"]), ra, rel_tol=1e-9) and int(setup["cells_per_side"]) == n
+        same = math.isclose(float(setup["ra"]), ra, rel_tol=1e-9) and whole(setup["cells_per_side"]) == n
     except (ValueError, KeyError, TypeError) as exc:
         raise ValueError(f"{case}: unreadable case_setup.json ({exc}); not replaced") from exc
     if not same:
         raise ValueError(f"{case} holds Ra = {setup['ra']:g} on {setup['cells_per_side']} cells per side, "
                          f"not Ra = {ra:g} on {n}; not replaced")
+
+
+def whole(n) -> int:
+    """A cell count as saved: an integer, never a float truncated to one (160.5 is not 160)."""
+    if isinstance(n, bool) or not isinstance(n, int):
+        raise TypeError(f"cells per side {n!r} is not an integer")
+    return n
 
 
 def check_targets(root: Path, cfg: dict, jobs: list[tuple[float, str]]) -> None:
@@ -355,14 +362,15 @@ def reduce_fields(f: dict[str, np.ndarray], length: float, delta_t: float, alpha
 
 def reduce_case(case: Path, cfg: dict, ra: float | None = None, cells: int | None = None) -> dict:
     setup = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
-    n = setup["cells_per_side"]
+    n = whole(setup["cells_per_side"])
     if ra is not None and not math.isclose(setup["ra"], ra, rel_tol=1e-9):
         raise ValueError(f"{case.name}: saved Ra = {setup['ra']:g}, expected {ra:g}")
     if cells is not None and n != cells:
         raise ValueError(f"{case.name}: saved {n} cells per side, expected {cells}")
     out = reduce_fields(load_fields(latest_time(case), n), cfg["length_m"], cfg["delta_t_k"], setup["alpha"],
                         setup["t_hot"], setup["t_cold"])
-    return {"cells_per_side": n, **out}
+    # The saved Ra travels with the run, so a run stored under the wrong key is caught later (check_runs).
+    return {"ra": float(setup["ra"]), "cells_per_side": n, **out}
 
 
 # ----------------------------------------------------------------- report ---
@@ -393,7 +401,7 @@ def compare(cfg: dict, results: dict) -> dict:
         runs = results.get(key, {})
         if set(grids) - set(runs) or not all(usable(runs[g]["manifest"]) for g in grids):
             continue
-        check_sizes(cfg, key, runs)
+        check_runs(cfg, key, runs)
         u_d = cfg["reference"]["stated_error_pct"][key]
         cells = [runs[g]["cells_per_side"] ** 2 for g in grids]
         row = {}
@@ -433,14 +441,19 @@ def compare(cfg: dict, results: dict) -> dict:
     return out
 
 
-def check_sizes(cfg: dict, key: str, runs: dict) -> None:
-    """Each run is on the grid its name says: saved cells per side and manifest cell count.
+def check_runs(cfg: dict, key: str, runs: dict) -> None:
+    """Each run is the case its place says: saved Ra, cells per side and manifest cell count.
 
-    Without this, a medium run stored as fine gives sizes 40, 80, 80; the GCI step finds no order,
-    falls back to three times the spread and certifies two grids as three.
+    Without the sizes, a medium run stored as fine gives sizes 40, 80, 80; the GCI step finds no order,
+    falls back to three times the spread and certifies two grids as three. Without the Ra, two runs
+    of the same size swapped between Rayleigh numbers pass the size check. The Ra is the one saved
+    with the case (``reduce_case``), never taken from the key; a run without it is refused.
     """
     for grid, n in cfg["grids"].items():
         run = runs[grid]
+        ra = run.get("ra")
+        if not isinstance(ra, (int, float)) or not math.isclose(ra, float(key), rel_tol=1e-9):
+            raise ValueError(f"Ra {key} {grid}: the run's saved Ra is {ra!r}")
         got = (run.get("cells_per_side"), run["manifest"].get("cells"))
         if got != (n, n * n):
             raise ValueError(f"Ra {key} {grid}: cells per side and cell count {got}, case.yaml needs {(n, n * n)}")
@@ -509,7 +522,8 @@ def markdown(cfg: dict, results: dict, table: dict) -> str:
                          f"{m['solver_wall_s']:.1f} | {r['Nu_0']:.4f} | {r['Nu_cold']:.4f} | "
                          f"{r['heat_balance_pct']:+.3f} % | {r['u_max']:.3f} | {r['y_umax']:.4f} | "
                          f"{r['v_max']:.3f} | {r['x_vmax']:.4f} |")
-    lines += ["", "Table C. Every run: one core per run, four runs at a time.", ""]
+    lines += ["", "Table C. Every run: one solver process per run (ranks in each manifest). Solver wall time is "
+              "per run; it does not give the elapsed time of the sweep.", ""]
     return "\n".join(lines)
 
 
@@ -541,12 +555,17 @@ def reduce(root: Path, cfg: dict, out: Path | None = None) -> dict:
         raise FileNotFoundError(f"{root}: no HT-00 run with a manifest and a solution; nothing written")
     missing = [f"{ra_key(ra)}_{g}" for ra in cfg["rayleigh"] for g in cfg["grids"]
                if g not in results.get(ra_key(ra), {})]
-    if missing and out is None:
+    if missing and is_record(out):
         raise ValueError(f"runs missing: {missing}; the record is not overwritten by a partial sweep. "
-                         "Pass --out DIR to write this partial reduction elsewhere.")
+                         "Pass --out DIR (not the record folder) to write this partial reduction elsewhere.")
     table = compare(cfg, results)
     write(cfg, results, table, out)
     return table
+
+
+def is_record(out: Path | None) -> bool:
+    """True when ``out`` is omitted or names the record folder, by any path."""
+    return out is None or Path(out).resolve() == DOC.resolve()
 
 
 def write(cfg: dict, results: dict, table: dict, out: Path | None = None) -> None:
@@ -556,11 +575,14 @@ def write(cfg: dict, results: dict, table: dict, out: Path | None = None) -> Non
     (out / "results.md").write_text(markdown(cfg, results, table), encoding="utf-8")
 
 
-def recompare(cfg: dict) -> dict:
-    """Comparison and tables again from the runs stored in results.json (no raw fields needed)."""
+def recompare(cfg: dict, out: Path | None = None) -> dict:
+    """Comparison and tables again from the runs stored in results.json (no raw fields needed).
+
+    Writes to ``out`` when given, otherwise over the record.
+    """
     results = json.loads((DOC / "results.json").read_text(encoding="utf-8"))["runs"]
     table = compare(cfg, results)
-    write(cfg, results, table)
+    write(cfg, results, table, out)
     return table
 
 
@@ -571,9 +593,11 @@ def main() -> None:
     ap.add_argument("--grid", nargs="*")
     ap.add_argument("--jobs", type=int, default=4, help="cases solved at the same time, one core each")
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "ht-00")
-    ap.add_argument("--out", type=Path, help="write the reports here instead of over the record (needed when "
-                                              "runs are missing)")
+    ap.add_argument("--out", type=Path, help="reduce, all, recompare: write the reports here instead of over the "
+                                              "record (needed when runs are missing)")
     a = ap.parse_args()
+    if a.action == "run" and a.out is not None:
+        ap.error("--out applies to reduce, all and recompare; run writes no report")
     cfg = load()
     if a.action in ("run", "all"):
         todo = plan_jobs(cfg, a.ra, a.grid)  # rejects unknown, duplicate or empty selections
@@ -586,7 +610,7 @@ def main() -> None:
             for job in [pool.submit(run_one, a.root, cfg, env, ra, g) for ra, g in todo]:
                 job.result()
     if a.action in ("reduce", "all", "recompare"):
-        table = recompare(cfg) if a.action == "recompare" else reduce(a.root, cfg, a.out)
+        table = recompare(cfg, a.out) if a.action == "recompare" else reduce(a.root, cfg, a.out)
         print(json.dumps({k: {q: [round(v[q]["diff_fine_pct"], 3), v[q]["within_criterion"]] for q in QUANTITIES}
                           for k, v in table.items()},
                          indent=1))

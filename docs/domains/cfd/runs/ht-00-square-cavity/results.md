@@ -52,4 +52,4 @@ Table B. Mean Nusselt number against the second source (Hortmann et al. 1990, as
 | 1e6 | medium | 6400 | 2549 | True | 24.5 | 8.8593 | 8.8593 | +0.000 % | 65.049 | 0.8502 | 220.968 | 0.0376 |
 | 1e6 | fine | 25600 | 8529 | True | 362.0 | 8.8331 | 8.8331 | +0.000 % | 64.892 | 0.8500 | 220.644 | 0.0377 |
 
-Table C. Every run: one core per run, four runs at a time.
+Table C. Every run: one solver process per run (ranks in each manifest). Solver wall time is per run; it does not give the elapsed time of the sweep.

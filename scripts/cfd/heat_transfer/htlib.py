@@ -124,11 +124,17 @@ def mesh_quality(log: Path) -> dict:
     return out
 
 
+CPUINFO = Path("/proc/cpuinfo")
+
+
 def manifest(case: Path, env: dict, solver: str, ranks: int, split: list[int], seconds: float,
              iterations: int, cells: int) -> dict:
     """Run record without host name, user name or path."""
-    cpu = next((ln.split(":", 1)[1].strip() for ln in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
-                if ln.startswith("model name")), platform.machine())
+    try:  # Linux only; elsewhere (native Windows, macOS) the machine type stands in
+        info = CPUINFO.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        info = []
+    cpu = next((ln.split(":", 1)[1].strip() for ln in info if ln.startswith("model name")), platform.machine())
     log = (case / f"log.{solver}").read_text(errors="replace")
     build = re.search(r"Build\s*:\s*(.+)", log)
     record = {"cpu": cpu, "openfoam": env["WM_PROJECT_VERSION"], "build": build.group(1).strip() if build else None,

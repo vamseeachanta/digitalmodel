@@ -287,7 +287,70 @@ def test_a_run_killed_before_writing_fields_is_a_missing_result(tmp_path):
     assert ht00.collect(tmp_path, cfg) == {}
 
 
-def test_manifest_of_a_run_with_no_iterations_has_no_rate(tmp_path):
+def test_manifest_of_a_run_with_no_iterations_has_no_rate(tmp_path, monkeypatch):
+    # No /proc/cpuinfo (native Windows, macOS): the machine type stands in (r3 note 5).
+    monkeypatch.setattr(ht00.ht, "CPUINFO", tmp_path / "no-cpuinfo")
     (tmp_path / "log.solver").write_text("Build  : test\n", encoding="utf-8")
     rec = ht00.ht.manifest(tmp_path, {"WM_PROJECT_VERSION": "v2606"}, "solver", 1, [1, 1, 1], 0.5, 0, 256)
     assert rec["us_per_cell_iteration"] is None and rec["iterations"] == 0
+    assert rec["cpu"] == ht00.ht.platform.machine()
+
+
+# ------------------------------------------------ review round 3 (Codex) ---
+def test_swapped_runs_of_the_same_size_are_refused():
+    # Both medium runs have 80 cells per side: only the saved Ra tells them apart (r3 B1).
+    runs = _stored_runs()
+    assert all(run["ra"] == float(key) for key, grids in runs.items() for run in grids.values())
+    a, b = runs["1e4"], runs["1e5"]
+    a["medium"], b["medium"] = b["medium"], a["medium"]
+    with pytest.raises(ValueError, match="Ra"):
+        ht00.compare(ht00.load(), runs)
+    # A run without its Ra is refused, not filled in from the key.
+    runs = _stored_runs()
+    del runs["1e4"]["medium"]["ra"]
+    with pytest.raises(ValueError, match="Ra"):
+        ht00.compare(ht00.load(), runs)
+
+
+def test_reduction_keeps_the_saved_rayleigh_number():
+    assert ht00.reduce_case(FIXTURE, ht00.load())["ra"] == 1e5
+
+
+def test_check_target_refuses_a_fractional_cell_count(tmp_path):
+    cfg = ht00.load()
+    _stored_case(tmp_path, cfg, "1e5", "fine", {"cells_per_side": 160.5})
+    with pytest.raises(ValueError, match="not replaced"):
+        ht00.check_target(tmp_path / "ra1e5_fine", 1e5, 160)
+
+
+def test_recompare_writes_to_out_and_leaves_the_record(tmp_path, monkeypatch):
+    doc, _ = _record_copy(tmp_path, monkeypatch)
+    report = doc / "results.md"
+    report.write_text("local edit\n", encoding="utf-8")
+    dest = tmp_path / "elsewhere"
+    monkeypatch.setattr(sys, "argv", ["ht00", "recompare", "--out", str(dest)])
+    ht00.main()
+    assert report.read_text(encoding="utf-8") == "local edit\n"
+    assert (dest / "results.md").read_text(encoding="utf-8").startswith("# HT-00 results")
+    assert json.loads((dest / "results.json").read_text()) == json.loads((doc / "results.json").read_text())
+
+
+def test_partial_reduction_is_refused_when_out_is_the_record(tmp_path, monkeypatch):
+    doc, before = _record_copy(tmp_path, monkeypatch)
+    cfg = ht00.load()
+    cfg["grids"] = {"coarse": 16}
+    _stored_case(tmp_path / "runs", cfg, "1e5", "coarse")
+    for out in (doc, tmp_path / "doc/../doc", tmp_path / "doc" / "."):
+        with pytest.raises(ValueError, match="missing"):
+            ht00.reduce(tmp_path / "runs", cfg, out)
+    assert {f: (doc / f).read_bytes() for f in before} == before
+
+
+def test_report_claims_no_concurrency(tmp_path, monkeypatch):
+    _record_copy(tmp_path, monkeypatch)
+    cfg = ht00.load()
+    cfg["grids"] = {"coarse": 16}
+    _stored_case(tmp_path / "runs", cfg, "1e5", "coarse")
+    ht00.reduce(tmp_path / "runs", cfg, tmp_path / "partial")
+    text = (tmp_path / "partial/results.md").read_text(encoding="utf-8")
+    assert "at a time" not in text and "one solver process per run" in text
