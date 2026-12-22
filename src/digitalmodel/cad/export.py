@@ -119,7 +119,9 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
     Polygon shape is checked on the input coordinates. Every output triangle
     (standalone, or one fan triangle of a polygon) must have non-zero area both
     in the input and in the float32 coordinates that are written
-    (``stored_point``), and the same winding in both.
+    (``stored_point``), and the same winding in both. Each fan triangle of a
+    polygon must also face the polygon's Newell normal, in the input and as
+    stored, so that no two fan triangles overlap with opposite windings.
     """
     triangles: list[tuple[int, int, int]] = []
     skipped = 0
@@ -139,8 +141,7 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             indices.pop()  # a closed loop repeats its first index
         if len(indices) < 3:
             raise CadExportError("a surface entity needs at least three vertices")
-        if len(indices) > 3:
-            _check_convex_planar([geometry.points[i] for i in indices])
+        unit = _check_convex_planar([geometry.points[i] for i in indices]) if len(indices) > 3 else None
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
             # Each output triangle, fan or standalone: non-zero area in the input,
@@ -151,6 +152,11 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
                 raise CadExportError("zero-area triangle; the exporter does not repair geometry")
             if not _dot(n, n_in) > 0.0:
                 raise CadExportError("triangle reversed after float32 rounding")
+            # A fan triangle facing against the polygon normal (input or stored)
+            # means the fan folds over itself: the polygon crosses or is concave.
+            if unit is not None and not (_dot(n_in, unit) > 0.0 and _dot(n, unit) > 0.0):
+                raise CadExportError("fan triangle opposes the polygon normal; "
+                                     "the polygon is self-intersecting or concave")
             triangles.append(tri)
     if not triangles:
         raise CadExportError("geometry has no triangle or polygon faces to export")

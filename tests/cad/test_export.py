@@ -175,3 +175,23 @@ def test_refuses_line_given_as_polygon_that_float32_widens(tmp_path, writer):
     with pytest.raises(CadExportError, match="zero-area"):
         writer(g, tmp_path / "line")
     assert not (tmp_path / "line").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+def test_refuses_crossing_polygon_whose_turns_pass(tmp_path, writer):
+    """Review r4 point 1. With e = 2**-22 (all coordinates exact in float32),
+    edge 2->3 crosses edge 0->1 at (2048 x 2/5, 0) = (819.2, 0) m. Both negative
+    turn sines (about -7.0e-10 and -1.2e-10) are inside the 1e-9 straight-line
+    tolerance and the turns sum to 2 pi within 1e-6, so the turn test passes.
+    Newell z = (-1024)(-3e) + 2048(-e) = 1024e > 0: the polygon normal is +Z.
+    Fan double areas are 1024(-3e) = -3072e (012, pointing -Z) and
+    2048(2e) = +4096e (023, +Z): triangle 012 opposes the polygon normal."""
+    e = 2**-22
+    src = tmp_path / "cross.obj"
+    src.write_text(f"v 0 0 0\nv 1024 0 0\nv 2048 {-3 * e!r} 0\nv 0 {2 * e!r} 0\nf 1 2 3 4\n",
+                   encoding="utf-8")
+    g = read_cad(src, units="m")
+    assert g.points[2][1] == -3 * e and g.points[3][1] == 2 * e
+    with pytest.raises(CadExportError, match="opposes the polygon normal"):
+        writer(g, tmp_path / "cross")
+    assert not (tmp_path / "cross").exists()
