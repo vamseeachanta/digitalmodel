@@ -94,8 +94,8 @@ is the complete table view.
 | --- | --- |
 | slab | uniform reference; analyst definition |
 | river | not established; synthetic open-channel power exponent 1/6 |
-| tidal | DNV-RP-C205 Environmental conditions and environmental loads (October 2010 (later editions renumber Sections 4 and 6)), Sec. 4.1.4 Current velocity, tidal current profile v(z) = v(0) ((d+z)/d)^alpha [to verify] |
-| wind-generated | DNV-RP-C205 Environmental conditions and environmental loads (October 2010 (later editions renumber Sections 4 and 6)), Sec. 4.1.4 Current velocity, wind-generated current v(z) = v(0) (d0+z)/d0 for -d0 <= z <= 0 [to verify] |
+| tidal | DNV-RP-C205 Environmental conditions and environmental loads (October 2010 (later editions renumber Sections 4 and 6)), Sec. 4.1.4.1, p. 44, tidal current profile v(z) = v(0) ((d+z)/d)^alpha; alpha typically 1/7 in the list of symbols, p. 45 [confirmed] |
+| wind-generated | DNV-RP-C205 Environmental conditions and environmental loads (October 2010 (later editions renumber Sections 4 and 6)), Sec. 4.1.4.2-4.1.4.3, p. 44, wind-generated current v(z) = v(0) (d0+z)/d0 for -d0 <= z <= 0; d0 = 50 m in the list of symbols, p. 45 [confirmed] |
 | loop | not established; synthetic surface-intensified table, not a regional design profile |
 <!-- /generated:sources -->
 

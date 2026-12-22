@@ -81,6 +81,54 @@ _REFERENCES = {
                                             "defect_depth_mm": (5.08, 10.414), "defect_length_mm": (254.0,),
                                             "smys_mpa": (360.0,), "smts_mpa": (460.0,),
                                             "design_factor": (0.5, 0.72), "maop_mpa": (1.0, 11.45)}.items()},
+    "tubular_column_compression": {k: InputReference(v, "tests/code_sensitivity/test_tubular_column_codes.py",
+                                                     interval=len(v) == 2 and not isinstance(v[0], str))
+                                   for k, v in {"outside_diameter_mm": (508.0,), "wall_thickness_mm": (8.0, 12.7),
+                                                "effective_length_m": (15.0, 30.0), "yield_strength_mpa": (345.0,),
+                                                "youngs_modulus_mpa": (210_000.0,), "axial_force_kn": (2500.0,),
+                                                "ec3_load_factor": (1.35, 1.5), "ec3_buckling_curve": ("a", "c"),
+                                                "ec3_gamma_m1": (1.0, 1.1)}.items()},
+    "berthing_energy": {k: InputReference(v, "tests/code_sensitivity/test_berthing_energy_codes.py")
+                        for k, v in {"displacement_t": (50_000.0,), "lbp_m": (175.0,), "beam_m": (30.0,),
+                                     "draft_m": (11.0,), "ship_type": ("bulk",), "dwt_t": (40_000.0,),
+                                     "water_depth_m": (13.2,), "contact_x_from_bow_m": (43.75,),
+                                     "berthing_angle_deg": (0.0,), "navigation": ("b",), "structure": ("open",),
+                                     "fender_deflection_m": (1.0,), "condition": ("moderate",), "tugs": (True,),
+                                     "berthings_per_year": (100.0,), "consequence_class": ("B",),
+                                     "cov_m": ("low",), "multiple_contact": (False,),
+                                     "factor_position": ("smallest",),
+                                     "fender_rated_energy_knm": (700.0, None)}.items()},
+    "lift_point_tension": {k: InputReference(v, "tests/code_sensitivity/test_lift_point_codes.py",
+                                             interval=k in ("gross_mass_t", "net_area_mm2"))
+                           for k, v in {"gross_mass_t": (40.0, 300.0), "location": ("offshore", "onshore"),
+                                        "operational_class": ("R60",), "net_area_mm2": (4000.0, 25_000.0),
+                                        "yield_strength_mpa": (355.0,)}.items()},
+    "towline_mbl": {k: InputReference(v, "tests/code_sensitivity/test_towline_codes.py",
+                                      interval=k in ("bollard_pull_t", "dynamic_factor"))
+                    for k, v in {"bollard_pull_t": (20.0, 100.0), "dynamic_factor": (1.0, 1.5),
+                                 "selected_mbl_t": (140.0, None)}.items()},
+    "splash_corrosion_allowance": {k: InputReference(v, "tests/code_sensitivity/test_splash_allowance_codes.py",
+                                                     interval=k in ("design_life_yr", "coating_credit_yr"))
+                                   for k, v in {"design_life_yr": (15.0, 25.0), "coating": ("thin", "thick"),
+                                                "coating_credit_yr": (0.0, 5.0),
+                                                "provided_allowance_mm": (10.0, None)}.items()},
+    "bracelet_anode_mass": {k: InputReference(v, "tests/code_sensitivity/test_bracelet_anode_codes.py",
+                                              interval=k in ("fluid_temperature_c", "field_joint_area_fraction"))
+                            for k, v in {"outer_diameter_m": (0.3239,), "wall_thickness_m": (0.0159,),
+                                         "length_m": (10_000.0,), "linepipe_coating": ("three_layer_fbe_pp",),
+                                         "concrete_weight_coating": (False,), "field_joint_area_fraction": (0.0, 0.04),
+                                         "field_joint_coating_2010": ("3C",), "field_joint_coating_2019": ("2C(2)",),
+                                         "exposure": ("Non-Buried", "Buried"), "fluid_temperature_c": (20.0, 60.0),
+                                         "design_life_years": (25.0,), "bracelet_net_mass_kg": (100.0,),
+                                         "bracelet_length_m": (0.5,), "bracelet_thickness_m": (0.05,),
+                                         "provided_net_mass_kg": (180.0, None)}.items()},
+    "plate_longitudinal_buckling": {k: InputReference(v, "tests/code_sensitivity/test_plate_buckling_codes.py",
+                                                      interval=k in ("breadth_mm", "applied_stress_mpa",
+                                                                     "material_factor"))
+                                    for k, v in {"breadth_mm": (450.0, 800.0), "thickness_mm": (15.0,),
+                                                 "yield_strength_mpa": (355.0,), "youngs_modulus_mpa": (210_000.0,),
+                                                 "poissons_ratio": (0.3,), "applied_stress_mpa": (200.0, 300.0),
+                                                 "material_factor": (1.0, 1.15)}.items()},
 }
 
 

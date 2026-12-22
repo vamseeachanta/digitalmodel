@@ -143,16 +143,32 @@ values:
   # ----- Height profiles -------------------------------------------------------
   profile.dnv.power_exponent:
     document: dnv-rp-c205
-    locator: "Section 'Wind profile and atmospheric stability', power-law profile exponent table (table number to be read)"
+    locator: "2.3.2.4-2.3.2.10, Table 2-1, p. 16"
+    locator_status: confirmed
     unit: "-"
-    meaning: "mapping terrain description -> power-law exponent"
-    value: null
+    meaning: "mapping terrain description -> power-law exponent; Table 2-1 gives an exponent for these four terrain types only"
+    value: {open_sea_with_waves: 0.12, cultivated_land_scattered_buildings: 0.16, forests_and_suburbs: 0.30, city_centres: 0.40}
   profile.dnv.roughness_z0:
     document: dnv-rp-c205
-    locator: "Section 'Wind profile and atmospheric stability', terrain roughness parameter table (table number to be read)"
+    locator: "2.3.2.4-2.3.2.10, Table 2-1, p. 16"
+    locator_status: confirmed
     unit: m
-    meaning: "mapping terrain description -> roughness length z0"
-    value: null
+    meaning: "mapping terrain description -> roughness length z0; a pair is the [low, high] range Table 2-1 gives"
+    note: "Over open sea z0 depends on the wind speed and the sea state; 2.3.2.5 gives an implicit relation for it with Charnock's constant. The range here is the table entry only."
+    value:
+      plane_ice: [1.0e-5, 1.0e-4]
+      open_sea_without_waves: 1.0e-4
+      open_sea_with_waves: [1.0e-4, 1.0e-2]
+      coastal_onshore_wind: [1.0e-3, 1.0e-2]
+      snow_surface: [1.0e-3, 6.0e-3]
+      open_country: 1.0e-2
+      mown_grass: 1.0e-2
+      fallow_field: [2.0e-2, 3.0e-2]
+      long_grass_rocky_ground: 5.0e-2
+      cultivated_land_scattered_buildings: 5.0e-2
+      pasture_land: 0.2
+      forests_and_suburbs: 0.3
+      city_centres: [1.0, 10.0]
   profile.api.power_exponent:
     document: api-rp-2met
     locator: "Wind profile clause (clause number to be read)"

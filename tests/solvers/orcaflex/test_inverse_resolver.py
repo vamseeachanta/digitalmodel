@@ -314,6 +314,18 @@ def test_riser_bottom_position_scales_with_water_depth() -> None:
     assert deep_x > shallow_x
 
 
+def test_riser_touchdown_is_fixed_at_the_global_seabed_depth() -> None:
+    """The touchdown sits at z = -depth (global), so End B is Fixed, not Anchored.
+
+    Anchored measures z up from the seabed: z = -1500 there would place End B
+    1,500 m below a 1,500 m seabed (#3988).
+    """
+    spec, _ = resolve(Outcome.RISER_STATIC, RiserResolverInputs(water_depth=1500))
+    end_b = spec.riser.lines[0].end_b
+    assert end_b.type.value == "fixed"
+    assert end_b.position[2] == -1500.0
+
+
 def test_partial_spec_riser_is_used_verbatim() -> None:
     partial = {
         "riser": {
@@ -332,7 +344,7 @@ def test_partial_spec_riser_is_used_verbatim() -> None:
                 {
                     "name": "R1",
                     "end_a": {"type": "vessel", "name": "v", "position": [40, 0, -10]},
-                    "end_b": {"type": "anchor", "position": [800, 0, -1000]},
+                    "end_b": {"type": "fixed", "position": [800, 0, -1000]},
                     "sections": [
                         {"line_type": "lt", "length": 1400, "segment_length": 10}
                     ],

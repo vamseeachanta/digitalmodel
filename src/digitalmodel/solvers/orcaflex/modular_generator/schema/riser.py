@@ -129,7 +129,9 @@ class EndConnection(BaseModel):
     Attributes:
         type: Connection type (vessel, anchor, fixed, buoy).
         name: Connected object name (vessel/buoy name). Required for vessel/buoy.
-        position: Connection position [x, y, z] (m).
+        position: Connection position [x, y, z] (m). For ``anchor`` the z is
+            the height above the seabed (OrcaFlex ``Anchored``) and must be
+            >= 0; for ``fixed`` it is global (#3988).
         azimuth: Azimuth angle (deg). Default 0.
         declination: Declination angle (deg). Default 90 (vertical).
         gamma: Gamma rotation angle (deg). Default 0.
@@ -158,6 +160,21 @@ class EndConnection(BaseModel):
         """Validate name is provided for vessel/buoy connections."""
         if self.type in (ConnectionType.VESSEL, ConnectionType.BUOY) and not self.name:
             raise ValueError(f"Connection type '{self.type.value}' requires 'name' field")
+        return self
+
+    @model_validator(mode="after")
+    def validate_anchor_datum(self) -> "EndConnection":
+        """A riser ``anchor`` z is the height above the seabed (OrcaFlex ``Anchored``).
+
+        A negative z is below the seabed, the sign of a global elevation such
+        as the mooring convention (#3988). Use ``fixed`` for a global position.
+        """
+        if self.type == ConnectionType.ANCHOR and self.position[2] < 0:
+            raise ValueError(
+                f"riser anchor z={self.position[2]} is below the seabed: an anchor "
+                "end is Anchored, with z measured up from the seabed (usually 0). "
+                "Use type 'fixed' for a global position (#3988)."
+            )
         return self
 
 
