@@ -1,0 +1,1 @@
+- OrcaFlex spec: a riser `anchor` z below the seabed and a mooring `anchor` z at or above the surface are refused, and the inverse resolver writes the riser touchdown as `fixed` at its global depth instead of `Anchored` at twice the depth (#3988).

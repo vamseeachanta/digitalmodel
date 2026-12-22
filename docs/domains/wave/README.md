@@ -60,7 +60,7 @@ A value and its clause shall be read against the project edition before design u
 |---|---|---|
 | Design wave | `Hmax = 1.86 Hs`, `T_Hmax ≈ 0.9 Tp` (Sec. 3.5.11) | site design wave |
 | Theory | chart Fig. 3-2 (Sec. 3.2.1); Ursell limit 30 (Sec. 3.2.3.6) | chart Fig. 2.3.1-3 entered with `T_app` (Sec. 2.3.1b(3)) |
-| Kinematics factor `F_k` | 1.0 for a long-crested design wave | 0.85-0.95 tropical, 0.95-1.0 extratropical (Sec. 2.3.1b(3); ISO 19901-1) |
+| Kinematics factor `F_k` | 1.0 for a long-crested design wave | API: 0.85-0.95 tropical, 0.95-1.0 extratropical (Sec. 2.3.1b(3)); ISO: caller input, the directional spreading factor of ISO 19901-1 Annex A.8.7.2 Table A.2 (values not held) |
 | Cd | `C_DS(Δ) ψ(KC)`: 0.65 smooth, 1.05 rough, `ψ` by KC below 12; `ψ` at KC ≥ 12 from a figure, not held (caller input, 1.0 in the spread) | 0.65 smooth, 1.05 rough (Sec. 2.3.1b(7); ISO 19902 cl. 9.5.2) |
 | Cm | 2.0 for KC < 3; `max(2.0 - 0.044 (KC - 3), 1.6 - (C_DS - 0.65))` above | 1.6 smooth, 1.2 rough; commentary KC adjustment not held |
 | Current profile | tidal 1/7 power law (Sec. 4.1.4) | site-specific; slab in the spread |

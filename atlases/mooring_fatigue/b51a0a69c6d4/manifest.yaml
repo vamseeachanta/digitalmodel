@@ -1,4 +1,4 @@
-atlas_id: e307ac697656
+atlas_id: b51a0a69c6d4
 basename: mooring_fatigue
 physics: log_log
 response: damage
@@ -43,11 +43,11 @@ validation:
   passes: true
 provenance:
   basename: mooring_fatigue
-  code_version: fb831ab12
+  code_version: c66144b7b
   standards:
   - id: DNVGL-OS-E301
     edition: 2018-07
   response_kwargs: {}
   workflow_id: mooring-fatigue
-  content_fingerprint: e307ac697656cffe35bd992df396b65e296f431952bdb618cae73844b541ac9a
+  content_fingerprint: b51a0a69c6d4e46fd6a64c2a7e5273128ecbdaf84afa95e29b2e7f3ad4e0a387
   input_template_sha256: 3557af3b43e16b80ce38daf64d8700a2efed49e9c0901079922986794412f9e1
