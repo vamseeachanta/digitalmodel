@@ -10,15 +10,19 @@
 #   CAV02_TIMEOUT   wall-clock limit per solver run in seconds (default 900); it covers the
 #                   solver only, not meshing, mapping, reconstruction or sampling
 #   CAV02_RESULTS   where run_times.csv and the tables go (default results/ next to this script)
+#   CAV02_EXPT_DIR  measured profiles (default: postprocess.py's, the installed tutorial's exptData)
 #
 # Each mesh: copy case/ -> set cells and partition -> blockMesh -> checkMesh ->
 # [mapFields from the next coarser mesh] -> decomposePar -> buoyantSimpleFoam (parallel) -> reconstructPar -> sample.
 # Then postprocess.py writes the results tables and profiles.png.
 #
 # Existing data: each mesh is built in a staging folder $RUN_ROOT/.<mesh>.building and
-# replaces $RUN_ROOT/<mesh> only after sampling succeeds, so a failed or timed-out run
-# keeps the previous result. Folders this script made carry the file .cav02-run; the
-# script refuses to replace a folder without it.
+# replaces $RUN_ROOT/<mesh> only after `postprocess.py --check` finds the staged run
+# complete: profiles at every measured height at the last sampled time (after 0), wall
+# heat flow and y+ rows at that same time, and the solver log ending there. A zero exit
+# from postProcess is not enough, since it can warn on a read error and still return 0.
+# So a failed, timed-out or incompletely sampled run keeps the previous result. Folders
+# this script made carry the file .cav02-run; the script refuses to replace a folder without it.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -102,6 +106,8 @@ for m in "${meshes[@]}"; do
     (cd "$build" && reconstructPar > log.reconstructPar 2>&1 \
         && postProcess -func sample > log.sample 2>&1)
     t3=$(date +%s.%N)
+    "$PY" "$HERE/postprocess.py" --check "$build" \
+        || { echo "staged run incomplete: previous result kept in $dir, this attempt in $build" >&2; exit 1; }
 
     # Success: swap the new run in, then drop the old one (both carry the marker).
     [ -e "$dir" ] && mv "$dir" "$RUN_ROOT/.$m.old"
@@ -115,4 +121,6 @@ for m in "${meshes[@]}"; do
     tail -1 "$TIMES"
 done
 
-"$PY" "$HERE/postprocess.py" --run-root "$RUN_ROOT" --out "$RESULTS"
+expt=()
+[ -n "${CAV02_EXPT_DIR:-}" ] && expt=(--expt-dir "$CAV02_EXPT_DIR")
+"$PY" "$HERE/postprocess.py" --run-root "$RUN_ROOT" --out "$RESULTS" "${expt[@]}"

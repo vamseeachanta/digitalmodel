@@ -167,8 +167,14 @@ def test_heat_flow_drift_needs_a_real_pair(tmp_path):
     assert d["pct"] == pytest.approx(100 * (35.9424 - 35.94112) / 35.94112, rel=1e-6)
 
 
-def _fake_case(root: Path, sample_times: list[str]) -> tuple[Path, Path]:
-    """A run folder with the stored mid-height profile at every height and time, plus reference files."""
+def _fake_case(root: Path, sample_times: list[str], heat_times: list[str] | None = None,
+               yplus_times: list[str] | None = None) -> tuple[Path, Path]:
+    """A run folder with the stored mid-height profile at every height and time, plus reference files.
+
+    The heat-flow and y+ logs hold rows at `heat_times` / `yplus_times` (default: the last sample time).
+    """
+    heat_times = heat_times or sample_times[-1:]
+    yplus_times = yplus_times or sample_times[-1:]
     case, expt = root / "coarse", root / "expt"
     expt.mkdir(parents=True)
     profile = (FIX / "coarse_3000_y0.5_T_U.xy").read_text()
@@ -182,9 +188,9 @@ def _fake_case(root: Path, sample_times: list[str]) -> tuple[Path, Path]:
     for name in ("wallHeatFlux", "yPlus"):
         (case / "postProcessing" / name / "0").mkdir(parents=True)
     (case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat").write_text(
-        "1000 hot 0 1 35.9\n1000 cold -1 0 -35.5\n")
+        "".join(f"{t} hot 0 1 35.9\n{t} cold -1 0 -35.5\n" for t in heat_times))
     (case / "postProcessing/yPlus/0/yPlus.dat").write_text(
-        "1000 hot 0.1 2.8 2.3\n1000 cold 0.1 5.1 2.4\n")
+        "".join(f"{t} hot 0.1 2.8 2.3\n{t} cold 0.1 5.1 2.4\n" for t in yplus_times))
     (case / "log.checkMesh").write_text("    cells:            78750\n")
     return case, expt
 
@@ -201,6 +207,65 @@ def test_profile_drift_with_two_writes(tmp_path):
     case, expt = _fake_case(tmp_path, ["1000", "2000"])
     s, _, _ = pp.reduce_mesh(case, expt)
     assert s["drift_window"] == "1000-2000" and s["drift_T_K"] == 0.0
+    # heat flow and y+ come from the same iteration as the profiles
+    assert s["iterations"] == 2000
+    assert s["nu_hot"] == pytest.approx(pp.nusselt(35.9)) and s["yplus_cold_max"] == pytest.approx(5.1)
+
+
+# ---------------------------------------------------------------- review round 2 (Codex), 22 Dec 2026
+def test_reduce_rejects_heat_and_yplus_logs_from_an_earlier_iteration(tmp_path):
+    # samples at 1000 and 2000, both logs end at 1000: the old code labelled the 1000 heat
+    # flow (Nu 4.707 / 4.655, imbalance 1.114 %) as iteration 2000
+    case, expt = _fake_case(tmp_path, ["1000", "2000"], heat_times=["1000"], yplus_times=["1000"])
+    with pytest.raises(pp.IncompleteCase, match="final sample time 2000"):
+        pp.reduce_mesh(case, expt)
+
+
+@pytest.mark.parametrize("heat, yplus", [(["1000"], ["2000"]), (["2000"], ["1000"])])
+def test_reduce_rejects_either_log_alone_from_another_iteration(tmp_path, heat, yplus):
+    case, expt = _fake_case(tmp_path, ["1000", "2000"], heat_times=heat, yplus_times=yplus)
+    with pytest.raises(pp.IncompleteCase):
+        pp.reduce_mesh(case, expt)
+
+
+def test_logs_running_past_the_last_sample_use_the_sample_row(tmp_path):
+    # heat log every iteration to 2001, samples to 2000: the 2000 rows are used, not 2001
+    case, expt = _fake_case(tmp_path, ["1000", "2000"], heat_times=["1000", "2000", "2001"],
+                            yplus_times=["2000", "2001"])
+    s, _, _ = pp.reduce_mesh(case, expt)
+    assert s["iterations"] == 2000 and s["drift_q_window"] == "1000-2000"
+
+
+def test_main_writes_no_tables_from_an_incomplete_case(tmp_path):
+    case, expt = _fake_case(tmp_path, ["1000", "2000"], heat_times=["1000"], yplus_times=["1000"])
+    out = tmp_path / "out"
+    with pytest.raises(SystemExit, match="not reduced"):
+        pp.main(["--run-root", str(tmp_path), "--expt-dir", str(expt), "--out", str(out)])
+    assert not (out / "mesh_summary.csv").exists()
+
+
+def test_check_case_needs_every_profile_after_time_zero(tmp_path):
+    case, _ = _fake_case(tmp_path, ["0"])
+    with pytest.raises(pp.IncompleteCase, match="initial field"):
+        pp.check_case(case)
+    (case / "postProcessing/sample/3000").mkdir()
+    with pytest.raises(pp.IncompleteCase, match="missing"):
+        pp.check_case(case)
+
+
+def test_three_spread_fallback_is_the_ht01_convention():
+    # oscillating 1, 1.1, 0.95: 300 x (1.1 - 0.95) / 1 = 45 %, the same as HT-01's htlib.gci
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts/cfd/heat_transfer"))
+    import htlib
+    g = pp.grid_uncertainty(1.0, 1.1, 0.95, cells=(8000, 1000, 125))
+    assert g["u_pct"] == pytest.approx(45.0)
+    ht = htlib.gci([8000, 1000, 125], [1.0, 1.1, 0.95])
+    assert ht["uncertainty_basis"] == "3 x spread of the three grids"
+    assert g["u_pct"] == pytest.approx(ht["uncertainty_pct"])
+    assert "HT-01" in g["kind"]
+    doc = pp.grid_uncertainty.__doc__
+    assert "htlib.py" in doc and "does not prescribe" in doc
 
 
 # ---------------------------------------------------------------- run_all.sh: existing data
@@ -208,20 +273,46 @@ _STUBS = ("blockMesh", "checkMesh", "decomposePar", "mapFields", "reconstructPar
           "buoyantSimpleFoam")
 
 
-def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coarse"):
+def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coarse",
+             samples: bool = True, heat_last: str = "3000"):
+    """run_all.sh with stub OpenFOAM and the real postprocess.py.
+
+    The solver stub ends at 3000 and writes the stored heat-flow (2999, 3000) and y+ logs;
+    `heat_last` other than 3000 renames the 3000 heat rows. postProcess exits 0 and writes
+    the stored profile at every height for time 3000 only if `samples`.
+    """
     import subprocess
+    import sys
     stub = tmp_path / "bin"
     stub.mkdir(exist_ok=True)
     for name in _STUBS:
         (stub / name).write_text("#!/usr/bin/env bash\necho 'cells: 78750'\n")
-    (stub / "mpirun").write_text("#!/usr/bin/env bash\necho 'Time = 3000'\n" + ("exit 0\n" if solver_ok else "exit 1\n"))
+    heat = (FIX / "wallHeatFlux.dat").read_text().replace("\n3000 ", f"\n{heat_last} ")
+    (tmp_path / "heat.dat").write_text(heat)
+    (stub / "mpirun").write_text(
+        "#!/usr/bin/env bash\necho 'Time = 2999'\necho 'Time = 3000'\n"
+        "mkdir -p postProcessing/wallHeatFlux/0 postProcessing/yPlus/0\n"
+        f"cp '{tmp_path / 'heat.dat'}' postProcessing/wallHeatFlux/0/wallHeatFlux.dat\n"
+        f"cp '{FIX / 'yPlus.dat'}' postProcessing/yPlus/0/yPlus.dat\n"
+        + ("exit 0\n" if solver_ok else "exit 1\n"))
+    sample = ("mkdir -p postProcessing/sample/3000\n"
+              f"for i in {' '.join(map(str, pp.HEIGHTS))}; do "
+              f"cp '{FIX / 'coarse_3000_y0.5_T_U.xy'}' postProcessing/sample/3000/y0.${{i}}_T_U.xy; done\n")
+    (stub / "postProcess").write_text("#!/usr/bin/env bash\necho 'warning: read error'\n"
+                                      + (sample if samples else "") + "exit 0\n")
     for p in stub.iterdir():
         p.chmod(0o755)
+    expt = tmp_path / "expt"
+    expt.mkdir(exist_ok=True)
+    for i in pp.HEIGHTS:
+        (expt / f"mt_z0_{i}0_lo.dat").write_text("2.0 18.0\n38.0 25.0\n74.0 32.0\n")
+        (expt / f"mv_z0_{i}0_lo.dat").write_text("5.0 -0.150\n38.0 0.000\n71.0 0.150\n")
     bashrc = tmp_path / "bashrc"
     bashrc.write_text(f'export PATH="{stub}:$PATH"\n')
     out = tmp_path / "results"
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "FOAM_BASHRC": str(bashrc),
-           "CAV02_RUN_ROOT": str(run_root), "CAV02_PYTHON": "true", "CAV02_RESULTS": str(out)}
+           "CAV02_RUN_ROOT": str(run_root), "CAV02_PYTHON": sys.executable, "CAV02_RESULTS": str(out),
+           "CAV02_EXPT_DIR": str(expt), "MPLBACKEND": "Agg"}
     return subprocess.run(["bash", str(DOC / "run_all.sh"), mesh], env=env, capture_output=True, text=True)
 
 
@@ -253,3 +344,20 @@ def test_run_all_replaces_a_marked_run(tmp_path):
     assert not (run_root / "coarse/previous.txt").exists()
     assert (run_root / "coarse/system/blockMeshDict").is_file()
     assert sorted(p.name for p in run_root.iterdir()) == ["coarse"]
+    # the replacement was reduced from its own samples
+    assert (tmp_path / "results/mesh_summary.csv").is_file()
+
+
+@pytest.mark.parametrize("kw", [{"samples": False}, {"heat_last": "2998"}],
+                         ids=["postProcess-exit-0-no-samples", "heat-log-ends-before-sample"])
+def test_run_all_keeps_the_previous_result_when_the_new_run_is_incomplete(tmp_path, kw):
+    # review round 2, point 1: postProcess can warn on a read error and still exit 0
+    run_root = tmp_path / "runs"
+    assert _run_all(tmp_path, run_root, solver_ok=True).returncode == 0
+    (run_root / "coarse/previous.txt").write_text("old result")
+    r = _run_all(tmp_path, run_root, solver_ok=True, **kw)
+    assert r.returncode != 0
+    assert "staged run incomplete" in r.stderr
+    assert (run_root / "coarse/previous.txt").read_text() == "old result"
+    assert len(list((run_root / "coarse/postProcessing/sample/3000").iterdir())) == len(pp.HEIGHTS)
+    assert (run_root / ".coarse.building").is_dir()

@@ -1,6 +1,7 @@
 """Reduce the cav-02 tall-cavity runs and compare them with Betts and Bokhari (2000).
 
 usage: python postprocess.py --run-root DIR [--expt-dir DIR] [--out DIR]
+       python postprocess.py --check CASE      (is one finished case complete? exit 1 if not)
 
 Reads, for each mesh folder under the run root:
   postProcessing/sample/<time>/y0.<i>_T_U.xy   (x, T, Ux, Uy, Uz on z = 0)
@@ -40,7 +41,7 @@ T_HOT_K = 307.75
 DT_K = T_HOT_K - T_COLD_K                    # 19.6 K
 MU, CP, PR = 1.831e-5, 1004.4, 0.705
 K_AIR = MU * CP / PR                         # W/(m K), 0.02609
-NU_REF = 5.85                                # mean Nusselt number, ERCOFTAC UFR 4-10 (see README)
+NU_REF = 5.85                                # hot-wall Nu, lower Ra: Aksouh et al. (2011) Table 3 (README ref. 4)
 
 HEIGHTS = (1, 3, 4, 5, 6, 7, 9)              # tenths of the height with measured profiles
 MESHES = ("coarse", "medium", "fine")
@@ -79,21 +80,42 @@ def read_wall_heat_flux_history(path: Path) -> dict[float, dict[str, float]]:
     return hist
 
 
-def read_wall_heat_flux(path: Path) -> dict[str, float]:
-    """Last time in wallHeatFlux.dat -> {patch: integral [W]}."""
-    hist = read_wall_heat_flux_history(path)
-    return hist[max(hist)]
+class IncompleteCase(ValueError):
+    """A run whose profiles and logs do not belong to one final iteration."""
 
 
-def heat_flow_drift(path: Path, window: float = 500.0) -> dict[str, float | str | None]:
+def _at(hist: dict, time: float | None, path: Path, what: str) -> tuple[float, dict]:
+    """The row of `hist` at `time` (default: its last time); it must hold the hot and cold walls."""
+    if not hist:
+        raise IncompleteCase(f"{path}: no {what} rows")
+    t = max(hist) if time is None else float(time)
+    if t not in hist:
+        raise IncompleteCase(f"{path}: no {what} row at the final sample time {t:g} "
+                             f"(log ends at {max(hist):g})")
+    if not {"hot", "cold"} <= set(hist[t]):
+        raise IncompleteCase(f"{path}: {what} at time {t:g} lacks the hot or cold wall")
+    return t, hist[t]
+
+
+def read_wall_heat_flux(path: Path, time: float | None = None) -> dict[str, float]:
+    """wallHeatFlux.dat at `time` (default: the last logged time) -> {patch: integral [W]}.
+
+    A missing row at `time` raises IncompleteCase: the heat flow is never taken from
+    another iteration than the profiles.
+    """
+    return _at(read_wall_heat_flux_history(path), time, path, "wall heat flow")[1]
+
+
+def heat_flow_drift(path: Path, window: float = 500.0, end: float | None = None) -> dict[str, float | str | None]:
     """Change of the hot-wall heat flow over at least the last `window` iterations, in %.
 
-    The earlier time is the latest one at least `window` before the last. Without such
-    a time there is no drift: {"pct": None, "window": ""}. The window actually used is
-    returned as "<earlier>-<last>", so a longer interval is never labelled as `window`.
+    The interval ends at `end` (default: the last logged time). The earlier time is the
+    latest one at least `window` before that. Without such a time there is no drift:
+    {"pct": None, "window": ""}. The window actually used is returned as
+    "<earlier>-<end>", so a longer interval is never labelled as `window`.
     """
     hist = read_wall_heat_flux_history(path)
-    last = max(hist)
+    last, _ = _at(hist, end, path, "wall heat flow")
     earlier = [t for t in hist if t <= last - window and "hot" in hist[t]]
     if not earlier:
         return {"pct": None, "window": ""}
@@ -101,18 +123,18 @@ def heat_flow_drift(path: Path, window: float = 500.0) -> dict[str, float | str 
     return {"pct": pct(hist[last]["hot"], hist[t0]["hot"]), "window": f"{t0:g}-{last:g}"}
 
 
-def read_yplus(path: Path) -> dict[str, tuple[float, float, float]]:
-    """Last time in yPlus.dat -> {patch: (min, max, average)}."""
-    rows: dict[str, tuple[float, float, float]] = {}
-    last_time = None
+def read_yplus(path: Path, time: float | None = None) -> dict[str, tuple[float, float, float]]:
+    """yPlus.dat at `time` (default: the last logged time) -> {patch: (min, max, average)}.
+
+    A missing row at `time` raises IncompleteCase, as for the heat flow.
+    """
+    hist: dict[float, dict[str, tuple[float, float, float]]] = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         parts = line.split()
-        if parts[0] != last_time:
-            rows, last_time = {}, parts[0]
-        rows[parts[1]] = (float(parts[2]), float(parts[3]), float(parts[4]))
-    return rows
+        hist.setdefault(float(parts[0]), {})[parts[1]] = (float(parts[2]), float(parts[3]), float(parts[4]))
+    return _at(hist, time, path, "y+")[1]
 
 
 # ---------------------------------------------------------------- reduction
@@ -160,10 +182,50 @@ def times(sample_root: Path) -> list[str]:
     return sorted((p.name for p in sample_root.iterdir() if p.is_dir()), key=float)
 
 
-def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list]]:
+def check_case(case: Path, solver_log: bool = False) -> str:
+    """Raise IncompleteCase unless `case` holds one complete final iteration; return its time.
+
+    Complete: a sampled time after 0; at it, a profile with 5 columns and at least two
+    points at every measured height; wall heat flow and y+ rows for both walls at that
+    same time; with `solver_log`, the solver log ending at that time too. run_all.sh runs
+    this on the staging folder before it replaces a previous result.
+    """
     sample_root = case / "postProcessing/sample"
+    if not sample_root.is_dir() or not times(sample_root):
+        raise IncompleteCase(f"{case}: no sampled times")
+    last = times(sample_root)[-1]
+    if float(last) <= 0:
+        raise IncompleteCase(f"{case}: only the initial field (time {last}) was sampled")
+    for i in HEIGHTS:
+        f = sample_root / last / f"y0.{i}_T_U.xy"
+        if not f.is_file():
+            raise IncompleteCase(f"{f}: missing")
+        try:
+            n = read_sample(f).shape[0]
+        except ValueError as exc:
+            raise IncompleteCase(str(exc)) from exc
+        if n < 2:
+            raise IncompleteCase(f"{f}: {n} point(s)")
+    for rel, reader in (("wallHeatFlux/0/wallHeatFlux.dat", read_wall_heat_flux), ("yPlus/0/yPlus.dat", read_yplus)):
+        f = case / "postProcessing" / rel
+        if not f.is_file():
+            raise IncompleteCase(f"{f}: missing")
+        reader(f, float(last))
+    if solver_log:
+        log = case / "log.buoyantSimpleFoam"
+        found = re.findall(r"^Time = (\S+)", log.read_text(errors="replace"), re.M) if log.is_file() else []
+        if not found or float(found[-1]) != float(last):
+            raise IncompleteCase(f"{log}: solver ends at {found[-1] if found else 'nothing'}, "
+                                 f"last sample at {last}")
+    return last
+
+
+def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list]]:
+    """Reduce one mesh. Profiles, heat flow and y+ all come from the last sampled time;
+    an incomplete case raises IncompleteCase instead of mixing iterations."""
+    sample_root = case / "postProcessing/sample"
+    last = check_case(case)
     tlist = times(sample_root)
-    last = tlist[-1]
     # Profile drift needs an earlier written solution; time 0 is the initial field.
     prev = tlist[-2] if len(tlist) > 1 and float(tlist[-2]) > 0 else None
     rows, profiles = [], []
@@ -178,9 +240,9 @@ def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list
             drift_t = max(drift_t, float(np.max(np.abs(s[:, 1] - p[:, 1]))))
             drift_v = max(drift_v, float(np.max(np.abs(s[:, 3] - p[:, 3]))))
     q_log = case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat"
-    q = read_wall_heat_flux(q_log)
-    q_drift = heat_flow_drift(q_log)
-    yp = read_yplus(case / "postProcessing/yPlus/0/yPlus.dat")
+    q = read_wall_heat_flux(q_log, float(last))
+    q_drift = heat_flow_drift(q_log, end=float(last))
+    yp = read_yplus(case / "postProcessing/yPlus/0/yPlus.dat", float(last))
     nu_hot, nu_cold = nusselt(q["hot"]), nusselt(q["cold"])
     cells = int(re.search(r"cells:\s+(\d+)", (case / "log.checkMesh").read_text()).group(1))
     summary = {
@@ -208,7 +270,10 @@ def grid_uncertainty(f1: float, f2: float, f3: float, cells: tuple[int, int, int
     h = cells^(-1/3): a = h2/h1 and b = h3/h2. The order p solves
     (f3 - f2)/(f2 - f1) = (b^p - 1)/(1 - a^-p) and GCI = 1.25 |f2 - f1| / (|f1| (a^p - 1))
     (digitalmodel.verification.grid_convergence). Monotone convergence only; otherwise
-    three times the spread of the three values, as in the repo's numerical-uncertainty note.
+    three times the spread of the three values over |f1|, the convention HT-01 uses for
+    scattered grids (scripts/cfd/heat_transfer/htlib.py, gci(): "3 x spread of the three
+    grids", which it attributes to Eca and Hoekstra). docs/domains/cfd/numerical-uncertainty.md
+    does not prescribe this fallback.
     """
     h = [n ** (-1.0 / 3.0) for n in cells]
     try:
@@ -219,7 +284,7 @@ def grid_uncertainty(f1: float, f2: float, f3: float, cells: tuple[int, int, int
     except GridConvergenceError:
         pass
     spread = max(f1, f2, f3) - min(f1, f2, f3)
-    return {"kind": "3 x spread (no monotone convergence)", "p": None,
+    return {"kind": "3 x spread (no monotone convergence; HT-01 convention)", "p": None,
             "u_pct": 100.0 * 3 * spread / abs(f1)}
 
 
@@ -329,17 +394,30 @@ def plot(by_mesh_profiles: list[list], expt_dir: Path, out: Path) -> None:
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--run-root", type=Path, required=True)
+    ap.add_argument("--run-root", type=Path)
+    ap.add_argument("--check", type=Path, metavar="CASE",
+                    help="only check that one finished case is complete (exit 1 if not)")
     ap.add_argument("--expt-dir", type=Path, default=EXPT_DIR)
     ap.add_argument("--out", type=Path, default=HERE / "results")
     a = ap.parse_args(argv)
+    if a.check:
+        try:
+            print(f"{a.check}: complete at time {check_case(a.check, solver_log=True)}")
+        except IncompleteCase as exc:
+            raise SystemExit(f"incomplete: {exc}")
+        return
+    if a.run_root is None:
+        ap.error("--run-root is needed")
     a.out.mkdir(parents=True, exist_ok=True)
     summaries, by_mesh, profiles, comparison = [], {}, [], []
     for m in MESHES:
         case = a.run_root / m
         if not (case / "postProcessing/sample").is_dir():
             continue
-        s, rows, prof = reduce_mesh(case, a.expt_dir)
+        try:
+            s, rows, prof = reduce_mesh(case, a.expt_dir)
+        except IncompleteCase as exc:
+            raise SystemExit(f"not reduced, no tables written: {exc}")
         summaries.append(s)
         by_mesh[m] = rows
         profiles += prof
@@ -362,7 +440,7 @@ def main(argv: list[str] | None = None) -> None:
     md = summary_markdown(summaries, by_mesh, gci)
     (a.out / "results.md").write_text(md, encoding="utf-8")
     print(md)
-    plot(profiles, a.expt_dir, HERE / "profiles.png")
+    plot(profiles, a.expt_dir, a.out.parent / "profiles.png")   # default out: next to this script
 
 
 if __name__ == "__main__":
