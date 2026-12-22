@@ -1,4 +1,5 @@
 """Environmental loads as pressure: published examples, hand checks and page upkeep."""
+import math
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,8 @@ def test_ufc_current_reproduces_table_4_6():
     rho = load_register()["current.ufc.water_density"].require()["salt"]
     for td, _, printed_kN in f["rows"]:
         force = pc.ufc_transverse_current(rho, f["speed"], f["waterline_length"], f["draft"], pc.ufc_cyc(chi, td))
-        assert force / 1000 == pytest.approx(printed_kN, rel=0.005)
+        # The page states agreement within 0.3 % (Table 13); hold the test to that.
+        assert force / 1000 == pytest.approx(printed_kN, rel=0.003)
 
 
 def test_ufc_cyc_limits_and_exponent():
@@ -98,6 +100,8 @@ def test_spread_ratios_by_hand():
     assert wind["Area: laden or ballast windage"] == pytest.approx(
         (ship.hull_area + 5 * ship.waterline_length + ship.superstructure_area) / (ship.hull_area + ship.superstructure_area))
     assert wind["Coefficient model"] == pytest.approx(1.2 / 0.92)
+    # UFC Eq. 4-3 with sin(5 theta): peak at 75 deg over the 60 deg end of the beam sector.
+    assert wind["Direction, beam sector"] == pytest.approx(1.003410 / 0.957186, abs=2e-6)
     current = {r["step"]: r["ratio"] for r in pc.current_spread()}
     assert current["Water density"] == pytest.approx(1026 / 999)
     assert current["Area: laden or ballast draft"] == pytest.approx(12 / 7)
@@ -107,8 +111,9 @@ def test_spread_ratios_by_hand():
 def test_code_records_need_clause_for_every_statement(tmp_path):
     data = pr.load_codes()
     assert {r["code"] for r in data["codes"]} >= {"OCIMF MEG4", "PIANC WG 153B", "BS 6349-1", "UFC 4-159-03",
-                                                   "API RP 2SK", "DNV-RP-C205 / DNV-OS-E301", "ISO 19901-1"}
-    bad = pr.CODES_PATH.read_text(encoding="utf-8").replace('clause: "Appendix A, p234"', 'clause: ""')
+                                                   "API RP 2SK", "DNV-RP-C205 / DNV-OS-E301", "ISO 19901-1",
+                                                   "API RP 2A-WSD"}
+    bad = pr.CODES_PATH.read_text(encoding="utf-8").replace('clause: "Appendix A2, p235"', 'clause: ""')
     path = tmp_path / "codes.yml"
     path.write_text(bad, encoding="utf-8")
     with pytest.raises(ValueError, match="clause and page"):
@@ -146,3 +151,154 @@ def test_dolphin_coefficients_follow_the_register():
     # Painted pile: smooth CDS. l/d doubled for the end at the water: 2 x 6 / 1.8, between 5 (0.80) and 10 (0.82).
     kappa = 0.80 + 0.02 * (2 * 6 / 1.8 - 5) / 5
     assert models["DNV cylinder"][0] == pytest.approx(reg["cylinder.dnv.cds"].require()["smooth"] * kappa)
+
+
+# ---------------------------------------------------------------- independent checks (review of #5706)
+# The arithmetic below does not use the module's inputs: speeds, densities and ratios are typed in
+# from their sources, so a change to the register or the chain shows up here as a failure.
+
+KNOT_M_S = 0.514444
+V30 = 60 * KNOT_M_S
+
+
+def _froya_10m(u0, t):
+    """DNV-RP-C205 2.3.2.12 at 10 m: U(T) = U0 [1 + 0.41 x 0.06 (1 + 0.043 U0) ln(3600 / T)]."""
+    return u0 * (1 + 0.41 * 0.06 * (1 + 0.043 * u0) * math.log(3600 / t))
+
+
+def _hour_from_30s():
+    """Positive root of the 10 m Froya expression for the hourly mean behind 60 kn at 30 s."""
+    k = 0.41 * 0.06 * math.log(3600 / 30)
+    a, b = k * 0.043, 1 + k
+    return (-b + math.sqrt(b * b + 4 * a * V30)) / (2 * a)
+
+
+def _norm(text):
+    return " ".join(text.split())
+
+
+def test_headline_wind_ratios_independently():
+    u = _hour_from_30s()
+    assert u == pytest.approx(24.8227863, abs=1e-6)
+    bs = 0.85 * _froya_10m(u, 3.0)              # BS 6349-1 one minute = 0.85 of the 3 s gust
+    hurricane = u / 0.706                       # UFC 2016 Change 2 Figure 3-5, V3600/V30 hurricane
+    steady, hourly = (hurricane / bs) ** 2, (hurricane / u) ** 2
+    assert steady == pytest.approx(1.500037, abs=2e-6)
+    assert hourly == pytest.approx(2.006276, abs=2e-6)
+    rows = {r["step"]: r for r in pc.wind_spread()}
+    r1 = rows["Averaging period and gust ratio (steady codes)"]
+    assert r1["ratio"] == pytest.approx(steady, rel=1e-6)
+    assert "BS 6349-1" in r1["between"] and "2016 C2" in r1["between"] and "hurricane" in r1["between"]
+    r2 = rows["Averaging, hourly mean to the largest steady"]
+    assert r2["ratio"] == pytest.approx(hourly, rel=1e-6)
+    assert "1 h mean" in r2["between"] and "2016 C2 hurricane" in r2["between"]
+
+
+def test_headline_current_ratio_independently():
+    chi = 230 * 0.98 / (32.2 * 0.80)            # LwL^2 Cm B T / (B Cb LwL B T)
+    c0 = 0.22 * math.sqrt(chi)
+    cyc = c0 + (3.2 - c0) * (12 / 15) ** 2
+    assert cyc / c0 == pytest.approx(3.507047, abs=2e-6)
+    row = next(r for r in pc.current_spread() if r["step"].startswith("Coefficient: underkeel"))
+    assert row["ratio"] == pytest.approx(cyc / c0, rel=1e-6)
+    assert "T/d 0.80" in row["between"]
+
+
+def test_headline_equal_pressure_speeds_independently():
+    v_common = V30 * math.sqrt(1.225 / 1026.0)
+    v_meg4 = V30 * math.sqrt(1.28 / 1026.0)
+    assert v_common == pytest.approx(1.066556, abs=2e-6)
+    assert v_meg4 == pytest.approx(1.090236, abs=2e-6)
+    speeds = pr.equal_pressure_speeds()
+    assert speeds["1.225 kg/m3 air"] == pytest.approx(v_common, rel=1e-6)
+    assert speeds["MEG4 1.28 kg/m3 air"] == pytest.approx(v_meg4, rel=1e-6)
+    _, equal = pc.chain_summary()
+    assert equal == pytest.approx(v_common, rel=1e-6)
+
+
+def test_headline_numbers_are_bound_to_their_labels_on_the_page():
+    head = _norm((DOCS / "loads-as-pressure.md").read_text(encoding="utf-8").split("## The chain")[0])
+    for phrase in (
+        "factor of 1.50 (BS 6349-1 one-minute to UFC 2016 Change 2 Figure 3-5 hurricane 30 s)",
+        "by 2.01 against the hourly mean",
+        "Both factors vary the speed alone, gust conversion included",
+        "excludes the fluctuating load",
+        "mixed-edition sensitivity",
+        "grows by a factor of 3.51 from deep water to a keel at 80 % of the water depth, with K = 2",
+        "the exponent K moves it by 1.54, a sensitivity and not a further factor on 3.51",
+        "584 Pa at 1.225 kg/m3. A current of 1.07 m/s (2.07 kn)",
+        "610 Pa, matched by 1.09 m/s",
+        "direction over the 60 to 120 deg beam sector 1.05",
+    ):
+        assert phrase in head, phrase
+
+
+def test_density_choices_name_their_source():
+    rows = {r["code"]: r for r in pc.wind_pressure_rows()}
+    expected = {"OCIMF MEG4": (1.28, "MEG4"), "UFC 2016 C2 ratio, non hurricane": (1.221, "UFC 2020"),
+                "UFC 2016 C2 ratio, hurricane": (1.221, "UFC 2020"), "DNV-RP-C205, 1 min": (1.226, "DNV-RP-C205"),
+                "PIANC WG 153B, 30 s": (1.225, "assumed"), "PIANC WG 153B, 60 s": (1.225, "assumed"),
+                "BS 6349-1": (1.225, "assumed"), "API RP 2SK Method 1": (1.225, "assumed"),
+                "1 h mean: 2SK M2, OS-E301, ISO": (1.226, "assumed for 2SK and ISO")}
+    assert set(rows) == set(expected)
+    for code, (rho, source) in expected.items():
+        assert rows[code]["rho"] == rho and source in rows[code]["rho_source"], code
+        assert rows[code]["rho_source"] != "code"
+
+
+def test_ufc_gust_ratios_are_the_2016_change_2_reading():
+    reg = load_register()
+    entry = reg["mooring.ufc.ratios"]
+    ratios = entry.require()
+    assert ratios["hour_over_30_non_hurricane"] == 0.753 and ratios["hour_over_30_hurricane"] == 0.706
+    assert "2016 Change 2" in entry.source.edition and "p39" in entry.source.locator
+    rows = {r["code"]: r for r in pc.wind_pressure_rows()}
+    assert rows["UFC 2016 C2 ratio, hurricane"]["U10_m_s"] == pytest.approx(_hour_from_30s() / 0.706, rel=1e-6)
+    assert rows["UFC 2016 C2 ratio, non hurricane"]["U10_m_s"] == pytest.approx(_hour_from_30s() / 0.753, rel=1e-6)
+    assert all("2016 Change 2 Figure 3-5, p39" in r["clause"] for r in rows.values() if r["code"].startswith("UFC"))
+
+
+def test_full_force_checks_independently():
+    # Ship at berth, 1 m/s beam current, laden: 0.5 x 1026 x 1^2 x 230 x 12 x Cyc.
+    c0 = 0.22 * math.sqrt(230 * 0.98 / (32.2 * 0.80))
+    cyc = c0 + (3.2 - c0) * 0.8 ** 2
+    current = 0.5 * 1026.0 * 230 * 12 * cyc / 1000
+    assert current == pytest.approx(3231.43, abs=0.01)
+    laden = next(r for r in pc.current_rows() if r["case"].startswith("UFC Eq. 4-9, laden"))
+    assert laden["F_kN"] == pytest.approx(current, rel=1e-6)
+    # MEG4 wind on the ship with UFC Eq. 4-2: q x height part x 0.92 x 2900 m2.
+    height = (2300 * 0.5 ** (2 / 7) + 600 * 2 ** (2 / 7)) / 2900
+    wind = 0.5 * 1.28 * V30 ** 2 * height * 0.92 * 2900 / 1000
+    assert wind == pytest.approx(1468.74, abs=0.01)
+    cell = next(c for c in pc.wind_force_matrix(pc.Ship()) if c["basis"] == "OCIMF MEG4" and c["model"] == "UFC Eq. 4-2")
+    assert cell["F_kN"] == pytest.approx(wind, rel=1e-5)
+
+
+def test_off_beam_current_scales_with_sin_theta():
+    beam = pc.ufc_transverse_current(1026.0, 1.0, 230.0, 12.0, 2.0)
+    assert beam == pytest.approx(0.5 * 1026.0 * 230 * 12 * 2.0)
+    assert pc.ufc_transverse_current(1026.0, 1.0, 230.0, 12.0, 2.0, 60.0) == pytest.approx(beam * math.sqrt(3) / 2)
+    assert pc.ufc_transverse_current(1026.0, 1.0, 230.0, 12.0, 2.0, 30.0) == pytest.approx(beam * 0.5)
+
+
+def test_current_rows_flag_speeds_outside_the_ufc_range():
+    assert all("within UFC range" in r["check"] for r in pc.current_rows() if r["system"] != "Dolphin")
+    with pytest.warns(UserWarning, match="above the UFC Eq. 4-9 range"):
+        rows = pc.current_rows(speed=2.0)
+    assert all("OUTSIDE UFC range" in r["check"] for r in rows if r["system"] != "Dolphin")
+
+
+def test_dolphin_current_limits_and_kappa_sensitivity():
+    rows = {r["case"]: r for r in pc.current_rows() if r["system"] == "Dolphin"}
+    cd_corroded = (29 + 4 * math.log10(3e-3 / 1.8)) / 20      # DNV 6.7.1.5 with k = 3 mm, D = 1.8 m
+    base = 0.5 * 1026.0 * (7 / 9) * 1.8 * 12 / 1000          # q x full-depth 1/7 profile x area
+    full = rows["DNV cylinder, highly corroded"]
+    assert full["C"] == pytest.approx(cd_corroded, rel=1e-6) and full["rho"] == 1026.0
+    assert full["F_kN"] == pytest.approx(base * cd_corroded, rel=1e-6)
+    assert full["F_kN"] == pytest.approx(7.71, abs=0.005)
+    kappa = 0.82 + (0.90 - 0.82) * (2 * 12 / 1.8 - 10) / 10  # Table 6-2 row B between l/d 10 and 20
+    assert kappa == pytest.approx(0.847, abs=5e-4)
+    sens = next(r for c, r in rows.items() if c.startswith("DNV highly corroded, seabed end only"))
+    assert sens["F_kN"] == pytest.approx(base * cd_corroded * kappa, rel=1e-6)
+    assert sens["F_kN"] == pytest.approx(6.53, abs=0.005)
+    assert not any("rough" in c or "marine growth" in c for c in rows)

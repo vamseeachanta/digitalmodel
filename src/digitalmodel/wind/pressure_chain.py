@@ -17,6 +17,7 @@ barge, a tubular dolphin, and the same ship on an offshore mooring.
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass
 
 from digitalmodel.wind import coefficients as co
@@ -103,19 +104,26 @@ def equal_pressure_speed(speed: float, rho_from: float, rho_to: float) -> float:
 
 # ------------------------------------------------------------------ wind bases
 
-#: (label, row of mooring.comparison, register key of the code's own air density or None,
-#:  height treatment, clause of the speed basis). Speeds are at 10 m from the same storm.
+#: (label, row of mooring.comparison, register key of the air density or None, where that density
+#:  comes from, height treatment, clause of the speed basis). Speeds are at 10 m from the same storm.
+#: The UFC rows are a mixed-edition sensitivity: 30 s ratios of the 2016 Change 2 (Figure 3-5, p39)
+#: with the density (and, in the matrix, the drag) of the 12 March 2020 PDF.
 WIND_BASES = (
-    ("OCIMF MEG4", "OCIMF MEG4 (2018)", "mooring.meg4.density", "10 m", "3.2.2, p49-50; App. A, p234"),
-    ("PIANC WG 153B, 30 s", "PIANC WG 153B (2022), 30 s", None, "10 m", "7.3, p7-152"),
-    ("PIANC WG 153B, 60 s", "PIANC WG 153B (2022), 60 s", None, "10 m", "7.3, p7-152"),
-    ("BS 6349-1", "BS 6349-1 (2000)", None, "10 m", "34, p100"),
-    ("UFC 4-159-03", "UFC (2016), non hurricane", "loads.ufc.air_density", "UFC", "3-7.1; Table 4-1, p53"),
-    ("UFC 4-159-03, hurricane", "UFC (2016), hurricane", "loads.ufc.air_density", "UFC", "Figure 3-5; Table 4-1, p53"),
-    ("API RP 2SK Method 1", "API RP 2SK (2005) Method 1", None, "Froya", "3.3, p15"),
-    ("DNV-RP-C205, 1 min", "DNV-RP-C205 (2010), global", "loads.dnv.air_density", "Froya", "2.1.1, p14; 5.2.1, p47"),
-    ("1 h mean: 2SK M2, OS-E301, ISO", "ISO 19901-1 (2005), global hour", "loads.dnv.air_density", "Froya",
-     "2SK 3.3, p15; E301 Ch.2 Sec.1 B301, p23; ISO 7.2, p18"),
+    ("OCIMF MEG4", "OCIMF MEG4 (2018)", "mooring.meg4.density", "MEG4 App. A2, p235", "10 m",
+     "3.2.2, p49-50"),
+    ("PIANC WG 153B, 30 s", "PIANC WG 153B (2022), 30 s", None, None, "10 m", "7.3, p7-152"),
+    ("PIANC WG 153B, 60 s", "PIANC WG 153B (2022), 60 s", None, None, "10 m", "7.3, p7-152"),
+    ("BS 6349-1", "BS 6349-1 (2000)", None, None, "10 m", "34, p79"),
+    ("UFC 2016 C2 ratio, non hurricane", "UFC (2016), non hurricane", "loads.ufc.air_density",
+     "UFC 2020 Table 4-1, p53", "UFC", "UFC 2016 Change 2 Figure 3-5, p39"),
+    ("UFC 2016 C2 ratio, hurricane", "UFC (2016), hurricane", "loads.ufc.air_density",
+     "UFC 2020 Table 4-1, p53", "UFC", "UFC 2016 Change 2 Figure 3-5, p39"),
+    ("API RP 2SK Method 1", "API RP 2SK (2005) Method 1", None, None, "Froya", "3.3, p15"),
+    ("DNV-RP-C205, 1 min", "DNV-RP-C205 (2010), global", "loads.dnv.air_density", "DNV-RP-C205 5.2.1, p47",
+     "Froya", "2.1.1, p14"),
+    ("1 h mean: 2SK M2, OS-E301, ISO", "ISO 19901-1 (2005), global hour", "loads.dnv.air_density",
+     "DNV 1.226 for OS-E301; assumed for 2SK and ISO", "Froya",
+     "2SK 3.3, p15; E301 Ch.2 Sec.1 B304, p24; ISO 7.2, p18"),
 )
 
 PERIOD_OF = {3600.0: "1 h", 60.0: "1 min", 30.0: "30 s", 3.0: "3 s"}
@@ -126,13 +134,13 @@ def wind_pressure_rows(speed_m_s=60 * KNOT, period_s=30.0):
     reg = load_register()
     by_code = {r["code"]: r for r in comparison(speed_m_s, period_s)}
     rows = []
-    for label, row, density_key, height, clause in WIND_BASES:
+    for label, row, density_key, density_source, height, clause in WIND_BASES:
         r = by_code[row]
         rho = reg[density_key].require() if density_key else COMMON_AIR
         speed = r["U_m_s"]
         period = 60.0 if row.startswith("BS ") else r["period_s"]
         rows.append(dict(code=label, period=PERIOD_OF.get(period, f"{period:g} s"), U10_m_s=speed, rho=rho,
-                         rho_source="code" if density_key else "not established; 1.225 used",
+                         rho_source=density_source or "not established; 1.225 assumed",
                          q10_Pa=pressure(rho, speed), q10_common_Pa=pressure(COMMON_AIR, speed),
                          height=height, clause=clause))
     return rows
@@ -280,18 +288,39 @@ def current_rows(speed=1.0, ship: Ship | None = None, barge: Barge | None = None
     UFC Equation 4-9 takes one current speed, with no profile, so its rows use the speed as
     given. The dolphin rows integrate the DNV-RP-C205 4.1.4.1 tidal profile over the pile,
     with ``speed`` at the surface.
+
+    Model limits, reported in each row's ``check``:
+
+    - Every row uses one water density, the UFC 2020 Table 4-1 salt water (1026 kg/m3);
+      DNV-RP-C205 Table F-1 gives 1025.9 kg/m3.
+    - UFC Eq. 4-9 is for moderate currents up to ``current.ufc.cyc`` ``speed_limit`` (1.5 m/s,
+      p71-73). A faster ``speed`` is flagged and warned, not refused.
+    - The dolphin drag is the DNV-RP-C205 6.7.1.5 law, which holds for Re above 1e6 and large KC;
+      the Reynolds number is not checked here. "Highly corroded" is steel with k = 3 mm (Table 6-1);
+      marine growth (5 to 50 mm in Table 6-1, with a larger diameter) is not modelled.
+    - The submerged pile runs from the seabed to the free surface and continues above it, so it has
+      no free end in the water and kappa = 1 (6.8, Table 6-2). The wind model makes the matching
+      assumption, one end blocked at the water. A sensitivity row takes the seabed as the only
+      blocked end: l/d doubled and kappa from Table 6-2 row B.
     """
     ship, barge, dolphin = ship or Ship(), barge or Barge(), dolphin or Dolphin()
     reg = load_register()
     rho = reg["current.ufc.water_density"].require()["salt"]
     alpha = reg["current.dnv.profile"].require()["tidal_exponent"]
+    limit = reg["current.ufc.cyc"].require()["speed_limit"]
+    in_range = speed <= limit
+    if not in_range:
+        warnings.warn(f"current speed {speed:g} m/s is above the UFC Eq. 4-9 range of {limit:g} m/s (p71-73)",
+                      UserWarning, stacklevel=2)
+    ufc_check = (f"within UFC range, V <= {limit:g} m/s" if in_range
+                 else f"OUTSIDE UFC range, V > {limit:g} m/s")
     rows = []
 
-    def add(system, case, depth, draft, area, coefficient, clause, profile=True):
+    def add(system, case, depth, draft, area, coefficient, clause, check, profile=True):
         m2 = profile_mean_square(alpha, depth, 0.0, draft) if profile else 1.0
         q = pressure(rho, speed)
         rows.append(dict(system=system, case=case, q_Pa=q, profile=m2, C=coefficient, A_m2=area,
-                         F_kN=q * m2 * coefficient * area / 1000.0, clause=clause))
+                         F_kN=q * m2 * coefficient * area / 1000.0, clause=clause, check=check, rho=rho))
 
     for ballast in (False, True):
         draft = ship.ballast_draft if ballast else ship.draft
@@ -300,18 +329,24 @@ def current_rows(speed=1.0, ship: Ship | None = None, barge: Barge | None = None
         tag = "ballast" if ballast else "laden"
         add("Ship at berth", f"UFC Eq. 4-9, {tag}, T/d {draft/ship.water_depth:.2f}", ship.water_depth, draft,
             ship.underwater_area(ballast), ufc_cyc(chi, draft / ship.water_depth), "UFC 2020 Eq. 4-9 to 4-13, p68-71",
-            profile=False)
+            ufc_check, profile=False)
         add("Ship at berth", f"UFC deep water C0, {tag}", ship.water_depth, draft, ship.underwater_area(ballast),
-            ufc_cyc(chi, 0.0), "UFC 2020 Eq. 4-11, p71", profile=False)
+            ufc_cyc(chi, 0.0), "UFC 2020 Eq. 4-11, p71", ufc_check, profile=False)
     chi_b = ufc_chi(barge.length, barge.beam, barge.draft, barge.length * barge.beam * barge.draft, 1.0)
     add("Barge", f"UFC Eq. 4-9, T/d {barge.draft/barge.water_depth:.2f}", barge.water_depth, barge.draft,
         barge.length * barge.draft, ufc_cyc(chi_b, barge.draft / barge.water_depth), "UFC 2020 Eq. 4-9 to 4-13, p68-71",
-        profile=False)
-    for label, rough in (("smooth", "painted"), ("rough", "highly_corroded")):
-        k_over_d = reg["cylinder.dnv.roughness_m"].require()[rough] / dolphin.diameter
+        ufc_check, profile=False)
+    roughness = reg["cylinder.dnv.roughness_m"].require()
+    drag_check = "Re > 1e6 assumed, not checked; kappa 1"
+    for label, rough in (("painted", "painted"), ("highly corroded", "highly_corroded")):
         add("Dolphin", f"DNV cylinder, {label}", dolphin.water_depth, dolphin.water_depth,
-            dolphin.diameter * dolphin.water_depth, co.dnv_cylinder_cds(reg, k_over_d),
-            "DNV-RP-C205 6.2.1, p52; 6.7.1.5, p56")
+            dolphin.diameter * dolphin.water_depth, co.dnv_cylinder_cds(reg, roughness[rough] / dolphin.diameter),
+            "DNV-RP-C205 6.2.1, p52; 6.7.1.5, p56; Table 6-1, p56", drag_check)
+    kappa = co.dnv_finite_length(reg, 2.0 * dolphin.water_depth / dolphin.diameter)
+    add("Dolphin", f"DNV highly corroded, seabed end only (kappa {kappa:.3f})", dolphin.water_depth,
+        dolphin.water_depth, dolphin.diameter * dolphin.water_depth,
+        co.dnv_cylinder_cds(reg, roughness["highly_corroded"] / dolphin.diameter) * kappa,
+        "DNV-RP-C205 6.7.1.5, p56; 6.8 and Table 6-2 row B, p57", "sensitivity: Re > 1e6 assumed; l/d doubled")
     return rows
 
 
@@ -324,6 +359,10 @@ def _range(values):
 
 def wind_spread(ship: Ship | None = None):
     """What moves the beam wind force on the ship: each step's max/min ratio and its share of the total.
+
+    The two averaging steps vary the speed alone, gust conversion included, at one density. Their
+    UFC end is a mixed-edition sensitivity: 2016 Change 2 Figure 3-5 ratios, 2020 density and drag.
+    The hourly mean excludes the fluctuating load that the spectrum methods add.
 
     Shares are of the logarithm, as in ``wind.benchmarks``: a step with share 0.5 accounts for
     half of the overall max/min ratio when the steps are taken one at a time.
@@ -341,14 +380,15 @@ def wind_spread(ship: Ship | None = None):
     coefficients = [m[0] for m in wind_models(ship).values()]
     steps = [
         ("Averaging period and gust ratio (steady codes)", _range([r["U10_m_s"] ** 2 for r in steady]),
-         "BS 6349-1 one minute to UFC hurricane 30 s"),
+         "speed only: BS 6349-1 one minute to UFC 2016 C2 Figure 3-5 hurricane 30 s"),
         ("Averaging, hourly mean to the largest steady", _range([r["U10_m_s"] ** 2 for r in p]),
-         "1 h mean (spectrum codes) to UFC hurricane 30 s"),
+         "speed only: 1 h mean, no fluctuating load, to UFC 2016 C2 hurricane 30 s"),
         ("Area: laden or ballast windage", ship.wind_area(True) / ship.wind_area(), "project input, not a code choice"),
         ("Coefficient model", _range(coefficients), "UFC Eq. 4-2, API RP 2A 1.0, DNV block"),
         ("Height treatment", _range(heights), "flat 10 m, UFC 1/7 power, Froya profile"),
         ("Air density", _range(densities), "API 1.2198 to MEG4 1.28"),
-        ("Direction, beam sector", max(ufc_wind_shape(t) for t in range(60, 121)) / 1.0, "UFC Eq. 4-3 peak against 1"),
+        ("Direction, beam sector", _range([ufc_wind_shape(t) for t in range(60, 121)]),
+         "UFC Eq. 4-3 (sin 5 theta), max / min over 60 to 120 deg"),
     ]
     return [dict(step=s, ratio=r, between=b) for s, r, b in steps]
 
@@ -367,7 +407,8 @@ def current_spread(ship: Ship | None = None, speed=1.0):
         ("Coefficient: underkeel clearance (deep water to T/d)", ufc_cyc(chi, td) / ufc_cyc(chi, 0.0),
          f"UFC C0 to Cyc at T/d {td:.2f}"),
         ("Area: laden or ballast draft", ship.draft / ship.ballast_draft, "project input, not a code choice"),
-        ("Coefficient: exponent K", _range([ufc_cyc(chi, td, k) for k in ks]), "K = 2, 3, 5"),
+        ("Coefficient: exponent K", _range([ufc_cyc(chi, td, k) for k in ks]),
+         "K = 2 most ships; 3 and 5 from few hull tests (sensitivity at fixed T/d)"),
         ("Speed profile over the draft", 1 / profile_mean_square(alpha, ship.water_depth, 0.0, ship.draft),
          "surface speed against the mean square of a 1/7 power profile"),
         ("Water density", rho["salt"] / rho["fresh"], "fresh 999 to salt 1026"),
@@ -391,7 +432,7 @@ def chain_summary():
                          q_Pa=cell["q10_Pa"], factor=cell["height"] * cell["C"], A_m2=cell["A_m2"], F_kN=cell["F_kN"],
                          note=f'{basis["code"]} pressure, {model}'))
     cur = current_rows()
-    for system, case in (("Ship at berth", "UFC Eq. 4-9, laden"), ("Barge", "UFC Eq. 4-9"), ("Dolphin", "DNV cylinder, rough")):
+    for system, case in (("Ship at berth", "UFC Eq. 4-9, laden"), ("Barge", "UFC Eq. 4-9"), ("Dolphin", "DNV cylinder, highly corroded")):
         c = next(r for r in cur if r["system"] == system and r["case"].startswith(case))
         rows.append(dict(system=system, load="Current", speed="1.00 m/s", q_Pa=c["q_Pa"],
                          factor=c["profile"] * c["C"], A_m2=c["A_m2"], F_kN=c["F_kN"], note=c["case"]))

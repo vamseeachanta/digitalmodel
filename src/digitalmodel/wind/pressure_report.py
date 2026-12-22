@@ -18,7 +18,8 @@ from digitalmodel.wind.mooring_codes import MISSING, load_methods
 from digitalmodel.wind.mooring_html import render_html
 from digitalmodel.wind.mooring_report import _aligned
 from digitalmodel.wind.pressure_chain import (
-    COMMON_AIR, Barge, Dolphin, Ship, _froya, chain_summary, current_rows, current_spread, froya_height_factor,
+    COMMON_AIR, Barge, Dolphin, Ship, _froya, chain_summary, current_rows, current_spread, equal_pressure_speed,
+    froya_height_factor,
     ship_parts, ufc_chi, ufc_cyc, ufc_height_factor, ufc_transverse_current, ufc_wind_shape, wind_force_matrix,
     wind_models, wind_pressure_rows, wind_spread,
 )
@@ -127,7 +128,7 @@ def coefficient_table():
     out.append(["Ship", "UFC Cyc, current", f"{ufc_cyc(chi, ship.draft/ship.water_depth):.3f}",
                 f"T/d {ship.draft/ship.water_depth:.2f}, chi {chi:.2f}", f"{ship.underwater_area():.0f}",
                 "UFC 2020 Eq. 4-9 to 4-13, p68-71"])
-    out.append(["Dolphin", "DNV CD, current", "0.650 to 0.894", "smooth to rough (k 3 mm)",
+    out.append(["Dolphin", "DNV CD, current", "0.650 to 0.894", "painted to highly corroded steel (k 3 mm)",
                 f"{Dolphin().diameter*Dolphin().water_depth:.1f}", "DNV-RP-C205 6.7.1.5, p56; Table 6-1, p56"])
     return _aligned(["System", "Model", "Coefficient", "Height or condition", "Area (m2)", "Source"], out, {2, 4})
 
@@ -163,9 +164,10 @@ def matrix_table(cells):
 
 
 def current_table(rows):
-    return _aligned(["System", "Case", "q (Pa)", "Profile factor", "Coefficient", "Area (m2)", "Force (kN)", "Source"],
+    return _aligned(["System", "Case", "q (Pa)", "Profile factor", "Coefficient", "Area (m2)", "Force (kN)", "Source",
+                     "Range and assumptions"],
                     [[r["system"], r["case"], f'{r["q_Pa"]:.1f}', f'{r["profile"]:.3f}', f'{r["C"]:.3f}', _area(r["A_m2"]),
-                      f'{r["F_kN"]:.1f}', r["clause"]] for r in rows], {2, 3, 4, 5, 6})
+                      f'{r["F_kN"]:.1f}', r["clause"], r["check"]] for r in rows], {2, 3, 4, 5, 6})
 
 
 def spread_table(rows):
@@ -222,7 +224,8 @@ def figures():
     alpha = reg["ship.ufc.cyw_form"].require()["exponent"] / 2
     return {
         "pressure-chain": pf.chain_chart(),
-        "pressure-air-water": pf.pressure_curves(COMMON_AIR, rho_w, meg4["U10_m_s"], 1.0, KNOT),
+        "pressure-air-water": pf.pressure_curves(COMMON_AIR, rho_w, meg4["U10_m_s"], 1.0, KNOT,
+                                                 equal_m_s=equal_pressure_speeds()["1.225 kg/m3 air"]),
         "pressure-by-code": pf.pressure_bars(p),
         "pressure-height": pf.height_chart(_froya(), meg4["U10_m_s"], hour["U10_m_s"], alpha, ship_parts(ship)),
         "pressure-coefficients": pf.coefficient_chart(models),
@@ -230,6 +233,14 @@ def figures():
         "pressure-ship-matrix": pf.matrix_chart(cells, list(dict.fromkeys(c["model"] for c in cells))),
         "pressure-spread": pf.spread_tornado(wind_spread(), current_spread(), KINDS),
     }
+
+
+def equal_pressure_speeds():
+    """Sea-water speed with the pressure of the 60 kn, 30 s wind at 10 m, by air density."""
+    meg4 = next(r for r in wind_pressure_rows() if r["code"] == "OCIMF MEG4")
+    rho_w = load_register()["current.ufc.water_density"].require()["salt"]
+    return {"1.225 kg/m3 air": equal_pressure_speed(meg4["U10_m_s"], COMMON_AIR, rho_w),
+            f'MEG4 {meg4["rho"]:g} kg/m3 air': equal_pressure_speed(meg4["U10_m_s"], meg4["rho"], rho_w)}
 
 
 def generated_parts():
@@ -277,7 +288,8 @@ def main():
         write()
     summary, equal = chain_summary()
     print(summary_table(summary))
-    print(f"Sea-water speed with the pressure of the MEG4 wind: {equal:.3f} m/s")
+    for air, speed in equal_pressure_speeds().items():
+        print(f"Sea-water speed with the pressure of the 60 kn, 30 s wind in {air}: {speed:.3f} m/s")
 
 
 if __name__ == "__main__":

@@ -79,8 +79,12 @@ def chain_chart():
 # ------------------------------------------------------------------ 2. pressure of air and water
 
 
-def pressure_curves(rho_air, rho_water, wind_m_s, current_m_s, knot):
-    """q against speed for air (0 to 80 kn) and sea water (0 to 3 kn) on one pressure axis."""
+def pressure_curves(rho_air, rho_water, wind_m_s, current_m_s, knot, equal_m_s=None):
+    """q against speed for air (0 to 80 kn) and sea water (0 to 3 kn) on one pressure axis.
+
+    The water panel marks the example current ``current_m_s`` and, if given, the speed ``equal_m_s``
+    whose pressure equals the marked wind in air of ``rho_air``.
+    """
     out = _open("pressure", 1160, 420, "Step 4: the same pressure from 60 kn of wind and about 2 kn of current")
     top, bottom = 70, 340
     qmax = 1200
@@ -107,6 +111,12 @@ def pressure_curves(rho_air, rho_water, wind_m_s, current_m_s, knot):
         out.append(_text(x(mark/knot) - 8, y(q) - 12, f"{mark/knot:.2f} kn: {q:.0f} Pa", "b h", "end"))
         out.append(_text((x0 + x1)/2, bottom + 40, label, "b", "middle"))
         out.append(_text(x0 + 8, top + 16, f"rho = {rho:g} kg/m3", "b h"))
+        if fluid == "sea water" and equal_m_s is not None:
+            qe = 0.5*rho*equal_m_s**2
+            out.append(_hline(x0, x(equal_m_s/knot), y(qe), colour, 1, "2 3"))
+            out.append(_dot(x(equal_m_s/knot), y(qe), "#E69F00",
+                            f"equal to the wind pressure in {rho_air:g} kg/m3 air: {equal_m_s:.3f} m/s gives {qe:.1f} Pa"))
+            out.append(_text(x(equal_m_s/knot) + 8, y(qe) - 6, f"{equal_m_s/knot:.2f} kn = wind pressure", "s", "start"))
     out.append(_text(15, 405, "Pressure q in Pa on the vertical axis of both panels. Water is about 840 times denser than air, "
                      "so 1/29 of the speed gives the same pressure.", "s"))
     return _close(out)
