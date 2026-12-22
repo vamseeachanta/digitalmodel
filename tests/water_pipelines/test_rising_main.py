@@ -178,6 +178,22 @@ def test_pump_duty_point_errors():
         pump_duty_point(s, [(0.0, 90.0), (0.01, 89.0)])
     with pytest.raises(ValueError):
         pump_duty_point(s, [(0.0, 90.0)])
+    with pytest.raises(ValueError, match="finite"):
+        pump_duty_point(s, [(0.0, 90.0), (0.01, float("nan"))])
+
+
+def test_pump_duty_point_rejects_step_in_system_curve():
+    # D = 50 mm, nu = 1.004e-6: Re = 2300 at Q = 2300 nu pi D / 4
+    # = 9.0682e-5 m3/s. There the system head steps from 10.0605 m
+    # (64/Re) to 10.1032 m (Colebrook); a flat pump curve at 10.08 m lies
+    # inside the step, so the curves never meet.
+    s = SystemCurve(10, 0.05, 1000, roughness_m=0.00001)
+    q_switch = 2300 * WATER_20C.kinematic_viscosity * math.pi * 0.05 / 4
+    assert q_switch == pytest.approx(9.068207e-5, rel=1e-6)
+    assert s.head(q_switch * 0.999999) == pytest.approx(10.060522, abs=1e-5)
+    assert s.head(q_switch * 1.000001) == pytest.approx(10.103193, abs=1e-5)
+    with pytest.raises(ValueError, match="do not meet"):
+        pump_duty_point(s, [(0.0, 10.08), (0.0002, 10.08)])
 
 
 def test_velocity_screen():
@@ -256,25 +272,99 @@ def test_surge_screen_rapid_closure_gives_joukowsky():
 
 
 def test_surge_screen_passes_when_all_checks_met():
+    # PE: a = 329.62 m/s, dH = 329.62 * 0.3 / 9.80665 = 10.084 m; friction
+    # 0.5 m < 1.008 m; heads 49.92 to 70.08 m inside -5 and 200 m.
     r = _screen(material="pe", wall_m=0.0273, velocity_change_m_s=0.3,
-                steady_head_m=60.0, allowable_head_m=200.0)
+                steady_head_m=60.0, allowable_head_m=200.0, friction_head_m=0.5)
     assert r.closure_class == "rapid"
     assert not r.transient_analysis_needed
     assert any("viscoelastic" in x for x in r.reasons)
 
 
 def test_surge_screen_slow_closure_uses_michaud():
-    r = _screen(closure_time_s=60.0, velocity_change_m_s=1.0, steady_head_m=80.0)
+    # Estimate 2 * 3000 * 1 / (9.80665 * 60) = 10.197 m < half of 125.64 m.
+    # Joukowsky 125.64 m from 80 m breaches 250 m? No (205.6 m), but the
+    # down-surge 80 - 125.64 = -45.6 m breaches -5 m, so only a verified
+    # closure time clears the main.
+    r = _screen(closure_time_s=60.0, velocity_change_m_s=1.0, steady_head_m=80.0,
+                friction_head_m=0.0, closure_verified=True)
     assert r.closure_class == "slow"
     assert r.estimated_head_rise_m == pytest.approx(2 * 3000 * 1.0 / (GRAVITY * 60.0))
+    assert r.estimated_head_rise_m == pytest.approx(10.197162, abs=1e-6)
     assert not r.transient_analysis_needed
+
+
+def test_surge_screen_flags_unverified_slow_closure():
+    # Review case: 80 m steady, 95 m allowable, 60 s closure. The estimate
+    # gives 90.197 m, but the frictionless MOC solver (HIPPS simulate_surge,
+    # equal-percentage valve, rangeability 50) peaks at 102.243 m.
+    r = _screen(closure_time_s=60.0, velocity_change_m_s=1.0, steady_head_m=80.0,
+                allowable_head_m=95.0, friction_head_m=0.0)
+    assert r.max_head_m == pytest.approx(90.197162, abs=1e-6)
+    assert r.transient_analysis_needed
+    assert any("slow closure not verified" in x for x in r.reasons)
+
+
+def test_surge_screen_slow_closure_matches_moc_peak_for_review_case():
+    from digitalmodel.subsea.hipps.pressure_surge import simulate_surge
+    w = 998.2 * GRAVITY
+    a = _screen(closure_time_s=60.0, velocity_change_m_s=1.0, steady_head_m=80.0,
+                friction_head_m=0.0).wave_speed_m_s
+    sim = simulate_surge(length=3000, diameter=0.3, density=998.2, acoustic_speed=a,
+                         initial_flow=math.pi * 0.3**2 / 4,
+                         reservoir_pressure=101325 + 80 * w, downstream_pressure=101325,
+                         closure_time=60, duration=70, cells=100,
+                         characteristic="equal_percentage", rangeability=50)
+    peak = (max(sim.valve_pressure_pa) - 101325) / w
+    # Hand check before the first reflection at 2L/a = 4.869721 s:
+    # b = 50**(-4.869721/60) = 0.727961, h = 125.63959 (1 - b sqrt(1 + h/80))
+    # gives h = 22.24296 m, so the peak is 102.24296 m.
+    assert peak == pytest.approx(102.24296, abs=1e-4)
+    assert peak > 95.0 > 80.0 + 2 * 3000 / (GRAVITY * 60)
+
+
+def test_surge_screen_checks_up_surge_at_every_point():
+    # dH = 1232.10 * 0.1 / 9.80665 = 12.564 m. Lowest steady head 60 m gives
+    # 72.564 m; the 90 m point gives 102.564 m > 100 m allowable.
+    r = _screen(velocity_change_m_s=0.1, steady_head_m=None, allowable_head_m=None,
+                head_profile=[(60.0, 100.0), (90.0, 100.0)], friction_head_m=1.0)
+    assert r.max_head_m == pytest.approx(102.563959, abs=1e-6)
+    assert r.min_head_m == pytest.approx(47.436041, abs=1e-6)
+    assert r.transient_analysis_needed
+    assert any("point 1 above allowable 100.0" in x for x in r.reasons)
+    r = _screen(velocity_change_m_s=0.1, steady_head_m=None, allowable_head_m=None,
+                head_profile=[(60.0, 100.0), (80.0, 100.0)], friction_head_m=1.0)
+    assert not r.transient_analysis_needed
+
+
+def test_surge_screen_flags_missing_friction():
+    # 10% of 12.564 m = 1.256 m: friction omitted must not clear the main.
+    r = _screen(velocity_change_m_s=0.1, steady_head_m=60)
+    assert r.transient_analysis_needed
+    assert any("friction head not given" in x for x in r.reasons)
+    assert not _screen(velocity_change_m_s=0.1, steady_head_m=60,
+                       friction_head_m=1.0).transient_analysis_needed
+
+
+@pytest.mark.parametrize("kw", [
+    dict(steady_head_m=float("nan")),
+    dict(allowable_head_m=float("nan")),
+    dict(min_allowed_head_m=float("nan")),
+    dict(steady_head_m=float("inf")),
+    dict(head_profile=[(60.0, float("nan"))]),
+])
+def test_surge_screen_rejects_non_finite_heads(kw):
+    with pytest.raises(ValueError, match="finite"):
+        _screen(friction_head_m=1.0, **kw)
 
 
 def test_surge_screen_flags_missing_inputs_and_line_packing():
     r = _screen(steady_head_m=None, allowable_head_m=None, velocity_change_m_s=0.1)
     assert r.transient_analysis_needed
     assert any("not given" in x for x in r.reasons)
+    # 10 m > 0.1 * 12.564 = 1.256 m
     r = _screen(velocity_change_m_s=0.1, steady_head_m=60, friction_head_m=10.0)
+    assert r.transient_analysis_needed
     assert any("line packing" in x for x in r.reasons)
 
 

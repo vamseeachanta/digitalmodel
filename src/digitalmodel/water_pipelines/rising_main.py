@@ -58,10 +58,13 @@ class Fluid:
     kinematic_viscosity: float
 
 
-# Fresh water at 20 degC. Density 998.2 kg/m3 and kinematic viscosity
-# 1.004e-6 m2/s are the usual tabulated values (e.g. IAPWS-95 via NIST
-# Chemistry WebBook); bulk modulus 2.19 GPa is the usual textbook value
-# (Wylie & Streeter 1993, assumed). Replace for sewage or temperature.
+# Fresh water at 20 degC. Density 998.2 kg/m3 (IAPWS-95 thermodynamic
+# properties, as tabulated by NIST) and kinematic viscosity
+# nu = mu / rho = 1.004e-6 m2/s (dynamic viscosity per IAPWS R12-08; the
+# rounded 20 degC value as tabulated in USGS FISP / St Anthony Falls
+# Laboratory Report M-168, p. 18, which also gives 998.20 kg/m3). Bulk
+# modulus 2.19 GPa is the usual textbook value (Wylie & Streeter 1993,
+# assumed). Replace for sewage or temperature.
 WATER_20C = Fluid(density=998.2, bulk_modulus=2.19e9, kinematic_viscosity=1.004e-6)
 
 
@@ -94,6 +97,12 @@ def _positive(**values: float) -> None:
     for name, value in values.items():
         if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and > 0")
+
+
+def _finite(**values: float) -> None:
+    for name, value in values.items():
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
 
 
 def _nonnegative(**values: float) -> None:
@@ -309,9 +318,13 @@ def pump_duty_point(
         (Q, H) at the duty point.
 
     Raises:
-        ValueError: if the curves do not cross inside the pump-curve range.
+        ValueError: if the curves do not cross inside the pump-curve range,
+            or if the system curve jumps over the pump curve without meeting
+            it (the laminar 64/Re to Colebrook switch at Re = 2300 is a step).
     """
     pts = sorted((float(q), float(h)) for q, h in pump_curve)
+    if not all(math.isfinite(q) and math.isfinite(h) for q, h in pts):
+        raise ValueError("pump_curve points must be finite")
     if len(pts) < 2:
         raise ValueError("pump_curve needs at least two points")
     if any(b[0] <= a[0] for a, b in zip(pts, pts[1:])):
@@ -330,14 +343,22 @@ def pump_duty_point(
         raise ValueError("curves do not cross within the pump curve; extend it")
     for _ in range(200):
         mid = 0.5 * (lo + hi)
+        if mid <= lo or mid >= hi:  # bracket is down to adjacent floats
+            break
         if gap(mid) > 0:
             lo = mid
         else:
             hi = mid
-        if hi - lo < 1e-12 * max(1.0, hi):
-            break
     q = 0.5 * (lo + hi)
-    return q, system.head(q)
+    h = system.head(q)
+    # Bisection brackets a sign change, not a root: a step in the system
+    # curve also changes sign. Accept only a crossing where the heads meet.
+    residual = max(abs(gap(lo)), abs(gap(hi)))
+    if residual > 1e-6 * max(1.0, abs(h)):
+        raise ValueError(
+            f"curves do not meet: the system curve steps by {residual:.4f} m "
+            f"past the pump curve near Q = {q:.6g} m3/s (laminar/turbulent switch)")
+    return q, h
 
 
 def velocity_screen(
@@ -449,23 +470,33 @@ def surge_screen(
     closure_time_s: float,
     steady_head_m: float | None = None,
     allowable_head_m: float | None = None,
+    head_profile: Sequence[tuple[float, float | None]] | None = None,
     min_allowed_head_m: float = -5.0,
     friction_head_m: float | None = None,
+    closure_verified: bool = False,
     fluid: Fluid = WATER_20C,
 ) -> SurgeScreen:
     """Screen a rising main for surge and say whether a full analysis is needed.
 
     Rapid closure (closure_time <= 2L/a): head rise is the Joukowsky value.
-    Slow closure: the estimate 2 L dV / (g t_c) (Michaud's formula, assumed
-    reference) is reported but it is not bounding for non-linear valve
-    characteristics, so a transient analysis is flagged when the estimate
-    exceeds half the Joukowsky value.
+    Slow closure: the estimate 2 L dV / (g t_c) (Michaud's formula) is
+    reported but it is not bounding for non-linear valve characteristics:
+    an equal-percentage valve closing in 60 s on a 3 km main can give twice
+    the estimate. A transient analysis is therefore flagged when the
+    estimate exceeds half the Joukowsky value, and, unless
+    ``closure_verified`` is True, when the full Joukowsky rise would breach
+    either head limit at any point.
+
+    Up-surge and down-surge are checked at every point given, each against
+    its own limit: the lowest steady head governs down-surge, the least
+    margin (allowable - steady) governs up-surge.
 
     A full transient analysis is flagged when any check cannot be made or
-    fails: missing steady or allowable head, down-surge below
-    ``min_allowed_head_m``, up-surge above ``allowable_head_m``, a large
-    slow-closure estimate, or friction above 10% of the Joukowsky head
-    (line packing; frictionless Joukowsky is then not bounding).
+    fails: missing steady head, allowable head or friction head, down-surge
+    below ``min_allowed_head_m``, up-surge above the allowable head, a
+    large or unverified slow closure, or friction above 10% of the
+    Joukowsky head (line packing; frictionless Joukowsky is then not
+    bounding).
 
     A pump trip is a rapid event for almost every rising main: pass
     ``closure_time_s`` equal to the pump run-down time, or 0 if unknown.
@@ -478,20 +509,39 @@ def surge_screen(
         support: Axial restraint, see ``restraint_factor``.
         velocity_change_m_s: Steady velocity destroyed by the event [m/s].
         closure_time_s: Effective valve closure or pump stop time [s], >= 0.
-        steady_head_m: Lowest steady piezometric head above pipe crown along
-            the main [m]; used for the down-surge check. Optional.
+        steady_head_m: Steady piezometric head above pipe crown at one point
+            [m]. Shorthand for a one-point ``head_profile``; it clears the
+            main only if that point governs both checks.
         allowable_head_m: Allowable head (e.g. PMA expressed as head) [m]
-            at the same point, for the up-surge check. Optional.
+            at the same point as ``steady_head_m``.
+        head_profile: (steady head, allowable head) [m] at each point along
+            the main; allowable may be None where unknown (flagged). Both
+            surge checks are made at every point.
         min_allowed_head_m: Lowest head before column separation risk
             [m gauge]; default -5 m leaves a margin above vapour pressure
             (assumed screening value; set from the employer's specification).
-        friction_head_m: Steady friction head over the main [m]. Optional;
-            used for the line-packing check.
+        friction_head_m: Steady friction head over the main [m]. Omitted
+            means the line-packing check is not made, which is flagged; pass
+            0 for a frictionless case.
+        closure_verified: True when the effective closure time has been
+            established for the actual valve law or pump run-down, so the
+            slow-closure estimate may be relied on.
         fluid: Liquid properties.
     """
     mat = MATERIALS[material] if isinstance(material, str) else material
     _positive(length_m=length_m)
     _nonnegative(closure_time_s=closure_time_s)
+    _finite(min_allowed_head_m=min_allowed_head_m)
+    points: list[tuple[float, float | None]] = [
+        (float(sh), None if ah is None else float(ah)) for sh, ah in (head_profile or ())]
+    if steady_head_m is not None:
+        points.append((steady_head_m, allowable_head_m))
+    elif allowable_head_m is not None:
+        _finite(allowable_head_m=allowable_head_m)  # unused without a steady head
+    for i, (sh, ah) in enumerate(points):
+        _finite(**{f"steady head at point {i}": sh})
+        if ah is not None:
+            _finite(**{f"allowable head at point {i}": ah})
     c1 = restraint_factor(support, mat.poisson_ratio)
     a = korteweg_wave_speed(diameter_m, wall_m, mat.elastic_modulus, c1=c1, fluid=fluid)
     period = pipe_period(length_m, a)
@@ -515,7 +565,9 @@ def surge_screen(
     if mat.name == "pe" or (diameter_m / wall_m) < 25:
         notes.append("thick or viscoelastic wall: thin-wall Korteweg speed is approximate")
 
-    if friction_head_m is not None:
+    if friction_head_m is None:
+        triggers.append("friction head not given: line packing not checked")
+    else:
         _nonnegative(friction_head_m=friction_head_m)
         if friction_head_m > 0.1 * dh_j:
             triggers.append(
@@ -523,20 +575,32 @@ def surge_screen(
                 "line packing can raise the surge above the Joukowsky value")
 
     max_head = min_head = None
-    if steady_head_m is None:
-        triggers.append("steady head not given: down-surge not checked")
+    if not points:
+        triggers.append("steady head not given: down-surge and up-surge not checked")
     else:
-        max_head = steady_head_m + dh
-        min_head = steady_head_m - dh
+        max_head = max(sh for sh, _ in points) + dh
+        lowest = min(range(len(points)), key=lambda i: points[i][0])
+        min_head = points[lowest][0] - dh
         if min_head < min_allowed_head_m:
             triggers.append(
-                f"down-surge head {min_head:.1f} m below {min_allowed_head_m:.1f} m: "
-                "column separation risk")
-        if allowable_head_m is None:
-            triggers.append("allowable head not given: up-surge not checked")
-        elif max_head > allowable_head_m:
-            triggers.append(
-                f"up-surge head {max_head:.1f} m above allowable {allowable_head_m:.1f} m")
+                f"down-surge head {min_head:.1f} m at point {lowest} below "
+                f"{min_allowed_head_m:.1f} m: column separation risk")
+        if any(ah is None for _, ah in points):
+            triggers.append("allowable head not given at every point: up-surge not checked")
+        checked = [(i, sh, ah) for i, (sh, ah) in enumerate(points) if ah is not None]
+        if checked:
+            i, sh, ah = min(checked, key=lambda p: p[2] - p[1])  # least margin
+            if sh + dh > ah:
+                triggers.append(
+                    f"up-surge head {sh + dh:.1f} m at point {i} above allowable {ah:.1f} m")
+        if closure_class == "slow" and not closure_verified:
+            up_j = any(sh + dh_j > ah for _, sh, ah in checked)
+            down_j = points[lowest][0] - dh_j < min_allowed_head_m
+            if up_j or down_j:
+                triggers.append(
+                    f"slow closure not verified: the full Joukowsky rise {dh_j:.1f} m would "
+                    "breach a head limit; establish the effective closure time for the "
+                    "valve law or pump run-down")
 
     needed = bool(triggers)
     reasons = tuple(triggers + notes)

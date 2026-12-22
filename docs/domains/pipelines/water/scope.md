@@ -15,17 +15,17 @@ Each title and edition below was checked against a publisher or official listing
 
 | Document | Title | Edition checked | Source of check |
 |---|---|---|---|
-| BS EN 805 | Water supply. Requirements for systems and components outside buildings | 2000 edition withdrawn; superseded by BS EN 805:2025 | [BSI Knowledge](https://knowledge.bsigroup.com/products/bs-en-805-water-supply-requirements-for-systems-and-components-outside-buildings), [ANSI/BSI webstore](https://webstore.ansi.org/standards/bsi/bsen8052000) |
-| BS EN 752 | Drain and sewer systems outside buildings. Sewer system management | 2017, with A1:2025 amendment listed by BSI; listings conflict on a later edition (**assumed** 2017+A1:2025 current) | [BSI Knowledge](https://knowledge.bsigroup.com/products/bs-en-752-2017-a1-drain-and-sewer-systems-outside-buildings-sewer-system-management) |
+| BS EN 805 | Water supply. Requirements for systems and components outside buildings | 2025 (current; supersedes BS EN 805:2000, withdrawn) | [BSI Knowledge, BS EN 805:2025](https://knowledge.bsigroup.com/products/water-supply-requirements-for-systems-and-components-outside-buildings-1), [ANSI/BSI webstore, 805:2000](https://webstore.ansi.org/standards/bsi/bsen8052000) |
+| BS EN 752 | Drain and sewer systems outside buildings. Sewer system management | 2017 (current). Amendment A1 is proposed only: draft 25/30512315 DC (EN 752:2017/prA1), publication planned for 2027 per the BSI project record | [ANSI/BSI webstore, 752:2017](https://webstore.ansi.org/standards/bsi/BSEN7522017), [BSI draft 25/30512315 DC](https://knowledge.bsigroup.com/products/bs-en-752-2017-a1-drain-and-sewer-systems-outside-buildings-sewer-system-management), [BSI project 2025-01056](https://standardsdevelopment.bsigroup.com/projects/2025-01056) |
 | BS EN 1295-1 | Structural design of buried pipelines under various conditions of loading. General requirements | 2019 (supersedes 1997) | [BSI Knowledge](https://knowledge.bsigroup.com/products/structural-design-of-buried-pipelines-under-various-conditions-of-loading-general-requirements-1) |
 | BS 9295 | Guide to the structural design of buried pipes | 2020+A1:2025 | [BSI Knowledge](https://knowledge.bsigroup.com/products/guide-to-the-structural-design-of-buried-pipes-1) |
 | Water UK DCG | Sewerage Sector Guidance, Appendix C: Design and Construction Guidance for foul and surface water sewers (Part D covers pumping stations and rising mains) | v2.3, 11 Nov 2023 (exact title wording **assumed**) | [Water UK](https://www.water.org.uk/sites/default/files/2023-11/SSG%20Appendix%20C%20-%20Design%20and%20Construction%20Guidance%20v2-3_0.pdf) |
-| WRc SRM | Sewerage Rehabilitation Manual, now Sewerage Risk Management (online) | 4th edition 2001, revised to 2015 per WRc (**assumed**; no 5th edition found) | [WRc](https://www.wrcplc.co.uk/sewerage-operations) |
+| WRc SRM | Sewerage Rehabilitation Manual, now Sewerage Risk Management (online) | 4th edition 2001; website revised 2014 per WRc publication history (no 5th edition found) | [WRc publication history](https://srm.wrcplc.co.uk/srm-publication-history.aspx) |
 | WIS 4-08-02 | Water Industry Specification: bedding and sidefill materials for buried pipelines; guidance in IGN 4-08-01 Issue 4 | Amendment Nov 2008 (WIS 4-08-02A); review concluded Mar 2023 | [WUK Standards Board](https://standards-board.water.org.uk/document/ign-4-08-01-issue-4-bedding-and-sidefill-materials-for-buried-pipelines/) |
 | Other WIS (PE, DI, fittings) | Product specifications | **assumed**; not checked | — |
 | AWWA M11 | Steel Pipe: A Guide for Design and Installation | 5th edition (approved 2016, published 2017) | [AWWA store](https://store.awwa.org/M11-Steel-Pipe-A-Guide-for-Design-and-Installation-Fifth-Edition) |
 | AWWA M23 | PVC Pipe: Design and Installation | 3rd edition (2020) | [AWWA store](https://store.awwa.org/product/2722), [ASCE Pipelines 2021 paper](https://ascelibrary.com/doi/10.1061/9780784483619.049) |
-| AWWA M45 | Fiberglass Pipe Design | 3rd edition (2013/2014); 4th edition listed as M45-2026 | [AWWA store](https://store.awwa.org/M45-Fiberglass-Pipe-Design-Third-Edition), [ANSI webstore](https://webstore.ansi.org/standards/awwa/awwam452026) |
+| AWWA M45 | Fiberglass Pipe Design | 3rd edition (2014); 4th edition listed as M45-2026 | [ANSI webstore, 3rd ed. preview](https://webstore.ansi.org/preview-pages/AWWA/preview_30045_M45_ed3.pdf), [ANSI webstore, M45-2026](https://webstore.ansi.org/standards/awwa/awwam452026) |
 | AWWA M55 | PE Pipe: Design and Installation | 2nd edition (2020) | [ANSI webstore](https://webstore.ansi.org/standards/awwa/awwam552020) |
 | ASCE MOP 119 | Buried Flexible Steel Pipe: Design and Structural Analysis | 2009 | [ANSI webstore](https://webstore.ansi.org/standards/asce/ascemop1192009) |
 
@@ -47,7 +47,7 @@ Product standards (BS EN 545 ductile iron, BS EN 12201 PE, BS EN ISO 1452 PVC-U,
 | Existing | **New:** `water_pipelines.rising_main` (Colebrook-White, Hazen-Williams, `SystemCurve`, `pump_duty_point`, `velocity_screen`). `common.hydraulics.swamee_jain_friction_factor`; `process_piping.line_sizing.evaluate_line` (Darcy line sizing with velocity limits) |
 | Gap | Multiple pumps in parallel, variable-speed affinity laws, NPSH; roughness and C values for aged mains (left as inputs) |
 
-Typical rising-main velocity limits are a self-cleansing minimum near 0.75 m/s and a maximum near 3 m/s (**assumed**; confirm against Water UK DCG Part D and the employer's specification).
+Water UK DCG v2.3, D6.3(1), gives 0.75 to 1.8 m/s while pumping for the rising mains it covers; that is the UK sewerage criterion. Outside that scope a maximum near 3 m/s is a common general assumption (**assumed**; the employer's specification governs).
 The module takes limits as inputs and sets no default.
 
 ### 2.2 Surge and water hammer
@@ -56,12 +56,12 @@ The module takes limits as inputs and sets no default.
 |---|---|
 | UK | BS EN 805 (surge in maximum design pressure, MDP); Water UK DCG Part D |
 | US | AWWA M11, M23, M45, M55 (surge allowances and cyclic surge for plastics) |
-| Inputs | Length; bore; wall; pipe modulus and Poisson's ratio; axial support; liquid density and bulk modulus; velocity change; valve closure or pump run-down time; steady head profile; allowable head |
+| Inputs | Length; bore; wall; pipe modulus and Poisson's ratio; axial support; liquid density and bulk modulus; velocity change; valve closure or pump run-down time; steady and allowable head at each point along the main; steady friction head |
 | Outputs | Wave speed a (Korteweg); pipe period 2L/a; Joukowsky rise ΔH = aΔV/g; rapid or slow closure; maximum and minimum head; flag for full transient analysis |
 | Existing | **New:** `water_pipelines.rising_main.surge_screen`, `korteweg_wave_speed`, `joukowsky_head_rise`. These call `subsea.hipps.pressure_surge.wave_speed` and `joukowsky_rise` (offshore HIPPS work). `subsea.hipps.pressure_surge.simulate_surge` is a frictionless single-reach method-of-characteristics solver |
 | Gap | Friction, pump inertia and check-valve models, column separation, air valves and surge vessels in a transient solver |
 
-The screen flags a full transient analysis when any check fails or cannot be made: down-surge below the cavitation margin, up-surge above the allowable head, friction head above 10% of the Joukowsky head (line packing), or a slow-closure estimate above half the Joukowsky value.
+The screen flags a full transient analysis when any check fails or cannot be made: a missing steady head, allowable head or friction head (pass 0 for frictionless); down-surge below the cavitation margin at the lowest steady head; up-surge above the allowable head at the point of least margin, with the steady and allowable heads given point by point along the profile (`head_profile`); friction head above 10% of the Joukowsky head (line packing); a slow-closure estimate above half the Joukowsky value; or, for a slow closure whose effective time is not verified for the valve law, a full Joukowsky rise that would breach either limit.
 A pump trip on a rising main is normally a rapid event; the TU Delft lecture notes advise valve manipulations slower than about five pipe periods.
 
 ### 2.3 Buried-pipe structural design
