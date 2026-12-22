@@ -37,17 +37,20 @@ def test_required_quality_gate_context_fails_closed():
     (job,) = quality_gate_jobs().values()
     assert job["name"] == "Run Quality Gates"
     assert "needs" not in job
-    # Drafts are skipped until ready. A title or description edit starts no run of
+    # Drafts run as ready pull requests do. A title or description edit starts no run of
     # this workflow at all (tests/workflows/test_ci_triggers.py).
-    assert job["if"] == (
-        "${{ github.event_name != 'pull_request' || "
-        "!github.event.pull_request.draft }}"
-    )
+    assert "if" not in job
     assert "continue-on-error" not in job
-    # Only the pull request comment may fail without failing the check. Every
-    # checking step runs unconditionally.
+    # Only the pull request comment and the image mount (below) may fail without
+    # failing the check. Every checking step runs unconditionally.
     lenient = [step["name"] for step in job["steps"] if step.get("continue-on-error")]
-    assert lenient == ["Summarize PR results"]
+    # The CI image mount checks nothing: when it fails, actions/checkout and the
+    # uv install run instead and every check below still runs (c131).
+    assert lenient == ["Mount the CI image and check out the merge commit", "Summarize PR results"]
+    steps = {step.get("name"): step for step in job["steps"]}
+    for name in ("Checkout code", "Install uv (with cache)"):
+        assert steps[name]["if"] == "steps.image.outcome != 'success'", name
+    assert steps["Mount the CI image and check out the merge commit"]["id"] == "image"
     for name in (
         "Check report provenance ratchet",
         "Check engineering register changes",
