@@ -83,7 +83,7 @@
   "S082": {"status": "deferred", "reason": "Faces with fewer than three vertices are ignored; polygons use only their first triangle.", "issue": "#2738"},
   "S083": {"status": "deferred", "reason": "Zero-length edge skips aspect ratio evaluation and leaves earlier maximum.", "issue": "#2738"},
   "S084": {"status": "deferred", "reason": "Absolute volume conceals reversed orientation.", "issue": "#2738"},
-  "S085": {"status": "deferred", "reason": "Position duplicates are flagged without topology context; nonzero volume is used as closure proxy.  Closure proxy resolved on main (edge-incidence test)  (main 205ab782a); position duplicates are still flagged without topology context.", "issue": "#2738"},
+  "S085": {"status": "fixed", "reason": "Position duplicates are flagged without topology context; nonzero volume is used as closure proxy.  Closure proxy resolved on main (edge-incidence test)  (main 205ab782a). Resolved on main: STL per-facet records are welded and not reported as duplicates; an indexed mesh reports a duplicate only where one position is referenced through two or more indices (issue 2738).", "issue": "#2738"},
   "S086": {"status": "deferred", "reason": "Waterline assumes z=0 and a fixed broad coordinate band; no unit scaling.", "issue": "#2738"},
   "S087": {"status": "deferred", "reason": "Convex-hull exception is swallowed and waterline area becomes None.", "issue": "#2738"},
   "S088": {"status": "deferred", "reason": "No waterline vertices yields None without a rejection status.", "issue": "#2738"},
