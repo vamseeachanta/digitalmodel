@@ -20,6 +20,10 @@ forces in lbf. The empirical constants of Formulas 7 and 21 to 27 are in psi
 and are valid only in psi. The formula factors are computed from the yield
 strength given; to reproduce a rating with collapse under axial stress, pass
 the axial-stress-equivalent yield ``Ypa`` instead of ``Yp``.
+
+Exception: :func:`fluid_column_pressure` is unit-neutral and returns Pa for
+SI input (kg/m3, m, m/s2); divide by 6894.757 for psi before comparing it
+with the collapse and burst pressures here, which are in psi.
 """
 from __future__ import annotations
 

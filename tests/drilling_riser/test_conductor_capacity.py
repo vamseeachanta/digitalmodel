@@ -53,6 +53,16 @@ def test_jetted_capacity_set_up():
                                        diameter=0.9, penetration=60.0, time_days=0.01) == pytest.approx(1000.0)
 
 
+def test_weight_on_bit_newtons_to_jetted_capacity_kilonewtons():
+    # 1,250 kN submerged string weight in N, R = 0.8: Q0 = 1,000,000 N = 1,000 kN
+    wob_n = C.weight_on_bit(1.25e6, 0.8)
+    assert wob_n == pytest.approx(1.0e6)
+    q = C.jetted_conductor_capacity(wob_n / 1000.0, 20.0, 0.9, 60.0, 1.0)
+    # 1,000 + 0.055 * 20 * 2 * pi * 0.9 * 60 = 1,373.22 kN
+    assert q == pytest.approx(1000.0 + 2.2 * math.pi * 0.9 * 60.0)
+    assert q == pytest.approx(1373.22, abs=0.01)
+
+
 def test_skin_friction_profile_alpha_method():
     # alpha = 0.5 psi^-0.5 for psi = Su/sigma' <= 1 and 0.5 psi^-0.25 above, capped at 1
     f = C.skin_friction_profile([20.0, 40.0, 60.0], [80.0, 40.0, 10.0])
