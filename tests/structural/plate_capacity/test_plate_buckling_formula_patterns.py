@@ -151,9 +151,11 @@ def test_transverse_stocky_plate_reduces_to_yield_over_factor():
     assert actual_pa == pytest.approx(expected_pa, rel=1e-12)
 
 
-@pytest.mark.xfail(strict=True, reason="Existing transverse API applies an extra reduction to the geometric term")
 def test_transverse_geometric_term_retains_unreduced_contribution():
-    """Illustrative example: independent expression for RP C-201, Section 6.3."""
+    """Illustrative example: independent expression for RP C-201, Section 6.3.
+
+    Was a strict xfail until #5721; k4_factor=None selects the Eq. (6.7) kappa.
+    """
     fy_pa, modulus_pa, breadth_m, length_m, factor = 300e6, 180e9, 1.5, 4.5, 1.2
     slenderness = 1.5
     thickness_m = 1.1 * breadth_m * math.sqrt(fy_pa / modulus_pa) / slenderness
@@ -164,22 +166,26 @@ def test_transverse_geometric_term_retains_unreduced_contribution():
     expected_pa = (geometry + reduction * (1 - geometry)) * fy_pa / factor
     actual_pa = UltimateStrengthCalculator.calculate_dnv_transverse_resistance(
         fy_pa, modulus_pa, thickness_m, breadth_m, length_m,
-        k4_factor=1, pressure=0, material_factor=factor,
+        k4_factor=None, pressure=0, material_factor=factor,
     )
     assert actual_pa == pytest.approx(expected_pa, rel=1e-12)
 
 
-@pytest.mark.parametrize("slenderness", [2.0, 3.0])
-@pytest.mark.xfail(strict=True, reason="Existing transverse API omits the high-slenderness branch")
+# lambda_c = 2.0 exactly is pinned in test_c201_kappa_flatbar_register; a thickness
+# back-computed from 2.0 rounds to just below it and selects the middle branch.
+@pytest.mark.parametrize("slenderness", [2.5, 3.0])
 def test_transverse_high_slenderness_branch(slenderness):
+    """Eq. (6.7) upper branch inside Eq. (6.6); was a strict xfail until #5721."""
     fy_pa, modulus_pa, breadth_m, length_m, factor = 300e6, 180e9, 1.5, 4.5, 1.2
     thickness_m = 1.1 * breadth_m * math.sqrt(fy_pa / modulus_pa) / slenderness
+    kappa = 1 / (2 * slenderness**2) + 0.07
+    geometry = 1.3 * thickness_m / length_m * math.sqrt(modulus_pa / fy_pa)
     actual_pa = UltimateStrengthCalculator.calculate_dnv_transverse_resistance(
         fy_pa, modulus_pa, thickness_m, breadth_m, length_m,
-        k4_factor=1, pressure=0, material_factor=factor,
+        k4_factor=None, pressure=0, material_factor=factor,
     )
     assert actual_pa / (fy_pa / factor) == pytest.approx(
-        1 / (2 * slenderness**2) + 0.07, rel=1e-12
+        geometry + kappa * (1 - geometry), rel=1e-12
     )
 
 
