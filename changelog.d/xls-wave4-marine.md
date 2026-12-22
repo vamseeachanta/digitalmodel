@@ -1,0 +1,1 @@
+- Add wind and current load and heel steps for barges, textbook-form rudder force and yaw moment, and gravity anchor sliding/bearing terms.
