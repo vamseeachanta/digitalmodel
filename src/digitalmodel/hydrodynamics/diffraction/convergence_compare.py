@@ -80,6 +80,11 @@ def _series(result, excitation, frequencies, headings):
     values, units, missing = {}, {}, {}
     for name in ("added_mass", "damping"):
         group = getattr(result, name)
+        if (
+            group.vessel_name != result.vessel_name
+            or group.water_depth != result.water_depth
+        ):
+            raise ValueError(f"{name} vessel or depth mismatch")
         if not np.array_equal(
             _axis(group.frequencies, "rad/s"), frequencies
         ) or not np.array_equal([m.frequency for m in group.matrices], frequencies):
@@ -132,6 +137,8 @@ def _series(result, excitation, frequencies, headings):
 
     if result.hydrostatics is None:
         missing["hydrostatics"] = "hydrostatic data absent"
+    elif result.hydrostatics.vessel_name != result.vessel_name:
+        raise ValueError("hydrostatics vessel mismatch")
     else:
         for key in HYDRO:
             values["hydrostatics", key] = getattr(result.hydrostatics, key)
@@ -213,7 +220,9 @@ def _compare(variants, tolerances, ratio, excitations, grid_axis):
     heads = _axis(first.raos.surge.headings, "deg")
     if np.any(freq <= 0):
         raise ValueError("frequencies must be positive")
-    series, units, missing = [], {}, {}
+    # Unavailable quantities are kept per variant, so evidence missing in one
+    # variant only blocks the pairs that include it.
+    series, units, missing = [], {}, []
     if grid_axis:
         common = set(freq if grid_axis == "frequency" else heads)
         for _, result in variants:
@@ -249,7 +258,7 @@ def _compare(variants, tolerances, ratio, excitations, grid_axis):
         for key, unit in declared.items():
             if units.setdefault(key, unit) != unit:
                 raise ValueError(f"inconsistent units for {key}")
-        missing.update(unavailable)
+        missing.append(unavailable)
         series.append(values)
 
     rows, verdicts = [], {}
@@ -259,8 +268,14 @@ def _compare(variants, tolerances, ratio, excitations, grid_axis):
             key = quantity, component
             previous = None
             for i in range(1, max(2, len(series))):
-                reason = missing.get(quantity, "")
                 measure = None
+                reason = ""
+                if len(series) >= 2:
+                    reason = "; ".join(
+                        f"{labels[j]}: {missing[j][quantity]}"
+                        for j in (i - 1, i)
+                        if quantity in missing[j]
+                    )
                 if len(series) < 2:
                     reason = "need at least two variants"
                 elif not reason:

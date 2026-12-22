@@ -1,1 +1,1 @@
-- OrcaWave can prepare mesh and grid studies offline and compare exported responses, hydrostatics and warnings against caller limits (#612).
+- OrcaWave can prepare mesh and grid studies offline and compare exported responses, hydrostatics and warnings against caller limits (#612). Every result group must name the same vessel and depth, and evidence missing in one variant blocks only the pairs that include it.
