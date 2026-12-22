@@ -61,6 +61,10 @@ CASES = {
                              water_depth_m=13.2, contact_x_from_bow_m=43.75, fender_rated_energy_knm=700.0),
                         "PIANC WG33 (2002)"),
     "lift_point_tension": (dict(gross_mass_t=40.0, net_area_mm2=4000.0, yield_strength_mpa=355.0), N001),
+    "bracelet_anode_mass": (dict(outer_diameter_m=0.3239, wall_thickness_m=0.0159, length_m=10_000.0,
+                                 field_joint_area_fraction=0.04, fluid_temperature_c=60.0, design_life_years=25.0,
+                                 bracelet_net_mass_kg=100.0, bracelet_length_m=0.5, bracelet_thickness_m=0.05,
+                                 provided_net_mass_kg=180.0), "DNV-RP-F103 (2010)"),
 }
 
 

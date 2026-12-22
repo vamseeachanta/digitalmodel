@@ -97,6 +97,7 @@ screens sway, surge and yaw damping against keel clearance
 [Tubular column in compression across codes](domains/structural/tubular-column-code-spread.md) compares API RP 2A-WSD and EN 1993-1-1 on one tube; tests live in `tests/code_sensitivity/test_tubular_column_codes.py`.
 [Berthing energy across codes](domains/mooring/berthing-energy-code-spread.md) compares the fender rated energy one ship needs under PIANC 2002 and WG211, BS 6349-4, EAU, ROM and UFC; tests live in `tests/code_sensitivity/test_berthing_energy_codes.py`.
 [Lift-point member in tension across codes](domains/lifting/lift-point-tension-code-spread.md) compares DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD on one 40 t lift; tests live in `tests/code_sensitivity/test_lift_point_codes.py`.
+[Bracelet anode mass across DNV-RP-F103 editions](domains/cathodic_protection/bracelet-anode-code-spread.md) compares the net anode mass of one coated pipeline under the 2010 and 2019 tables; tests live in `tests/code_sensitivity/test_bracelet_anode_codes.py`.
 
 [Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
 
