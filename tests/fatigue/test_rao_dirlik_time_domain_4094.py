@@ -3,7 +3,7 @@
 The independent baseline does not import the code under test. It builds the
 JONSWAP spectrum from DNV-RP-C205 (2010) Sec. 3.5.5 (A_gamma = 1 - 0.287 ln
 gamma), multiplies it by the squared stress RAO, synthesises Gaussian stress
-histories by random-phase superposition, counts them by four-point rainflow
+histories by random-phase superposition, counts them by three-point rainflow
 (ASTM E1049-85, Sec. 5.4.4; the counter is checked on that standard's worked
 sequence) and sums Miner damage with the same one-slope S-N curve.
 
