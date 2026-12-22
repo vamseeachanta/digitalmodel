@@ -103,14 +103,18 @@ def compute():
         estimate = rope.ea_is_estimate or bool(tail and tail.ea_is_estimate)
         for n, f, b in GEOMETRY:
             length = StiffLine(n, f, b, 1.0, 0.0).length_m
-            ls = line_stiffness(
-                rope, length - (TAIL_LENGTH_M if tail else 0.0), tail, TAIL_LENGTH_M if tail else 0.0
-            )
             tension = balance.percent_mbl[n] / 100.0 * rope.mbl_kn
+            ls = line_stiffness(
+                rope,
+                length - (TAIL_LENGTH_M if tail else 0.0),
+                tail,
+                TAIL_LENGTH_M if tail else 0.0,
+                pretension_kn=tension,
+            )
             lines.append(StiffLine(n, f, b, ls.k_kn_per_m, tension, count=2))
         stiff = berth_stiffness(lines)
         per = natural_periods(stiff, mass)
-        with_f = berth_stiffness(lines, fenders)
+        with_f = berth_stiffness(lines, fenders, ship_side_y_m=FENDER_CENTRE[1])
         per_f = natural_periods(with_f, mass)
         rows.append(
             Option(

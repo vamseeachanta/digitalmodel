@@ -725,18 +725,20 @@ def test_runner_split_counts_each_file_once_and_breaks_ties_by_path():
     assert fast_gate.split_tests(["a"], {}) == ({"a"}, set())
 
 
-def test_pr_runners_partition_the_final_selection_and_preserve_group_rules(select_for, monkeypatch):
+@pytest.mark.parametrize("runner_count", [2, 4])
+def test_pr_runners_partition_the_final_selection_and_preserve_group_rules(select_for, monkeypatch, runner_count):
     monkeypatch.setattr(fast_gate, "recorded_runs", lambda changed: {
         "nodes": ["example.py::one", "example.py::two"], "sampled": None,
         "pages": ["generate.py"], "reasons": {},
     })
     changed = [".github/workflows/pr-fast.yml", "tests/docs/test_source_locators.py"]
     full = select_for(changed)
-    parts = [select_for(changed, "--runner", str(i)) for i in (1, 2)]
+    parts = [select_for(changed, "--runner", str(i), "--runner-count", str(runner_count))
+             for i in range(1, runner_count + 1)]
     assert sorted(path for part in parts for path in part["selected"]) == full["selected"]
-    assert [part["generated_pages"] for part in parts] == [["generate.py"], []]
+    assert [part["generated_pages"] for part in parts] == [["generate.py"], *([[]] * (runner_count - 1))]
     assert sum(part["node"] for part in parts) == 1
-    assert sorted(len(part["workflow_nodes"]) for part in parts) == [0, 2]
+    assert sorted(len(part["workflow_nodes"]) for part in parts) == [*([0] * (runner_count - 1)), 2]
 
     def rules(plan):
         return {test: {k: v for k, v in group.items() if k != "tests"}
@@ -774,3 +776,16 @@ def test_matching_shards_still_check_the_source_rows(tmp_path, monkeypatch):
     assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is True
     snapshot.write_text(header + '\n[sources."src/digitalmodel/old/"]\ntests = []\n', encoding="utf-8")
     assert fast_gate.read_owners(tmp_path, ["README.md"])[1] is False
+
+
+@pytest.mark.parametrize("runner,count", [(0, 4), (-1, 4), (5, 4), (1, 0)])
+def test_pr_runner_rejects_invalid_partition(select_for, runner, count):
+    with pytest.raises(ValueError, match="--runner"):
+        select_for(["README.md"], "--runner", str(runner), "--runner-count", str(count))
+
+
+def test_four_runner_split_keeps_nodes_and_empty_shards():
+    assert fast_gate.split_tests(["a::one", "a::two", "b"], {}, 4) == (
+        {"a::one", "a::two"}, {"b"}, set(), set())
+    with pytest.raises(ValueError, match="positive"):
+        fast_gate.split_tests([], {}, 0)

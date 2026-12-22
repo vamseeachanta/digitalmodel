@@ -1,0 +1,1 @@
+- Add `berth_static.solve_berth`: static equilibrium of a moored ship in surge, sway and yaw with tension-only non-linear lines, compression-only fenders and steady wind and current, returning line tensions, fender reactions and berth loads (#5649).

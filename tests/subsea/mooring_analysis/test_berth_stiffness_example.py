@@ -27,12 +27,13 @@ def test_pretension_balances_at_the_target_for_every_pair(example):
 
 def test_table_values(example):
     rows = {r.name: r for r in example[2]}
-    # name: surge, sway, yaw (kN/m, kN/m, kNm/rad), periods surge, sway, yaw (s), sway with fenders, T sway, T yaw
+    # name: surge, sway, yaw (kN/m, kN/m, kNm/rad), periods surge, sway, yaw (s), sway with fenders, T sway, T yaw.
+    # Line stiffness is the tangent EA / L0 at the 7 % pretension, about 2.2 % above EA / L for PP/PET.
     expected = {
-        "PP/PET 65 t": (204.86, 286.42, 1849953, 121.81, 131.79, 71.10, 4286.4, 34.07, 41.43),
-        "PP/PET 80 t": (239.98, 335.01, 2164441, 112.55, 121.85, 65.74, 4335.0, 33.87, 40.28),
-        "HMPE 80 t with tail": (1176.41, 1470.57, 9325890, 50.83, 58.16, 31.67, 5470.6, 30.15, 26.90),
-        "HMPE 80 t, no tail": (3896.64, 5530.47, 35614768, 27.93, 29.99, 16.21, 9530.5, 22.85, 15.44),
+        "PP/PET 65 t": (209.32, 292.76, 1890800, 120.51, 130.35, 70.33, 4292.8, 34.04, 41.24),
+        "PP/PET 80 t": (245.71, 343.15, 2216856, 111.23, 120.40, 64.95, 4343.1, 33.84, 40.07),
+        "HMPE 80 t with tail": (1192.99, 1492.27, 9464117, 50.48, 57.74, 31.44, 5492.3, 30.09, 26.75),
+        "HMPE 80 t, no tail": (3902.57, 5538.89, 35669003, 27.91, 29.97, 16.19, 9538.9, 22.84, 15.43),
     }
     for name, want in expected.items():
         r = rows[name]

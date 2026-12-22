@@ -1,0 +1,1 @@
+- Register Morison drag and inertia on a vertical cylinder in `code_sensitivity` (`morison_member`): DNV-RP-C205, API RP 2A-WSD and ISO 19902 on one wave and current, with hand-worked tests, a physics-versus-convention page and a rendered example report.

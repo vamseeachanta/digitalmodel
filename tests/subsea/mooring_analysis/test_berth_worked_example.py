@@ -1,0 +1,172 @@
+"""Key numbers of the berth worked example (examples/mooring/berth_worked_example.py).
+
+Hand values are worked here from the inputs of the example; solver values are pinned with a tolerance.
+"""
+
+import importlib.util
+import math
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = ROOT / "examples" / "mooring" / "berth_worked_example.py"
+DOC = ROOT / "docs" / "domains" / "mooring" / "berth-worked-example.md"
+
+
+@pytest.fixture(scope="module")
+def ex():
+    spec = importlib.util.spec_from_file_location("berth_worked_example", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def res(ex):
+    return ex.compute()
+
+
+def _case(res, rope, case):
+    return next(c for c in res["cases"] if c.rope == rope and c.case == case)
+
+
+def test_ship_design_mbl_and_line_count_from_the_imo_rule(res):
+    # IMO MSC.1/Circ.1175/Rev.2, appendix A, 3.2.1: 0.1 x 2900 + 350 = 640 kN; 3.3.1: 8.3e-4 x 2900 + 4 = 6.407
+    assert res["ship_design_mbl_kn"] == pytest.approx(640.0)
+    assert res["lines_required"] == pytest.approx(6.407)
+
+
+def test_80_t_ropes_from_the_catalogue(res):
+    pp, none = res["ropes"]["PP/PET 80 t"]
+    hm, tail = res["ropes"]["HMPE 80 t + tail"]
+    assert none is None
+    assert (pp.label, round(pp.mbl_kn, 1)) == ("megaflex 60 mm", 795.3)
+    assert (hm.label, round(hm.mbl_kn, 1)) == ("force_8 36 mm", 784.5)
+    assert tail.mbl_kn >= 1.25 * hm.mbl_kn and tail.material == "pp_pet"
+    # Same strength, about 18 times the axial stiffness per unit length.
+    assert hm.ea_kn / pp.ea_kn == pytest.approx(39734.6939 / 2249.38986, rel=1e-6)
+
+
+def test_wind_load_by_hand(res):
+    v = 60 * 0.514444
+    assert res["wind_kn"] == pytest.approx(0.5 * 1.225 * 0.9 * 2900 * v * v / 1000, rel=1e-12)
+    assert res["wind_kn"] == pytest.approx(1523.1, abs=0.1)
+
+
+def test_steepest_line_by_hand(res):
+    # Aft breast chock (-88, 15.5, 18.7) above keel, ballast draft 6.0 m with 0.5 deg trim by the stern, to the
+    # aft barge bitt at (-95, 36), 2.0 m above the water (2.5 m draft, bitt 4.5 m above keel).
+    s, c = math.sin(math.radians(0.5)), math.cos(math.radians(0.5))
+    x = c * -88.0 - s * 12.7
+    z = s * -88.0 + c * 12.7
+    plan = math.hypot(-95.0 - x, 36.0 - 15.5)
+    angle = math.degrees(math.atan2(z - 2.0, plan))
+    g = res["governing_angle"]
+    assert g.name == "Aft breast"
+    assert g.vertical_angle_deg == pytest.approx(angle, abs=1e-9)
+    assert angle == pytest.approx(24.66, abs=0.005)
+    # The chock schematic gives the same angle from drop and plan length.
+    assert res["lead"].vertical_angle_deg == pytest.approx(angle, abs=1e-9)
+
+
+def test_lines_to_the_dolphins_steepen_with_tide_and_lines_to_barges_do_not(res):
+    sw = res["sweep"]
+    assert sw.governing["Forward spring"].water_level_m == 2.0
+    by = {}
+    for c in sw.cases:
+        by.setdefault((c.name, c.conditions["ship"].draft_m), set()).add(round(c.vertical_angle_deg, 9))
+    assert len(by[("Head", 6.0)]) == 1
+    assert len(by[("Forward spring", 6.0)]) == 3
+
+
+def test_only_the_alternative_spring_lead_touches_the_hull(res):
+    touching = [n for n, h in res["hull"].items() if h.contact]
+    assert touching == ["Forward spring led from the breast chock"]
+    assert res["hull"]["Forward spring led from the breast chock"].inside_length_m == pytest.approx(25.28, abs=0.01)
+
+
+@pytest.mark.parametrize("rope", ["PP/PET 80 t", "HMPE 80 t + tail"])
+@pytest.mark.parametrize("case", ["ballast, MHWS", "laden, LAT"])
+def test_pretension_balanced_in_range_and_ship_in_equilibrium(res, rope, case):
+    c = _case(res, rope, case)
+    b = c.balance
+    assert all(5.0 - 1e-9 <= p <= 10.0 + 1e-9 for p in b.percent_mbl.values())
+    assert b.load.along_kn == pytest.approx(0.0, abs=1e-6)
+    assert b.load.moment_knm == pytest.approx(0.0, abs=1e-4)
+    # Everything the ship does not hold goes to the berth: lines and fenders together carry the external load.
+    fx, fy = c.static.berth_load_total_kn
+    assert fx == pytest.approx(100.0, abs=1e-4)
+    assert fy == pytest.approx(-res["wind_kn"], abs=1e-4)
+
+
+def test_key_results(res):
+    pp = _case(res, "PP/PET 80 t", "ballast, MHWS")
+    hm = _case(res, "HMPE 80 t + tail", "ballast, MHWS")
+    assert pp.balance.load.toward_berth_kn == pytest.approx(330.3, abs=0.1)
+    worst = max(pp.checks, key=lambda k: k.line_utilisation)
+    assert worst.name == "Forward breast"
+    assert worst.line_utilisation == pytest.approx(0.784, abs=0.002)
+    # Utilisation is tension over 0.50 x 784.5 kN; brake holding load 0.60 x 640 = 384 kN.
+    assert worst.line_utilisation == pytest.approx(worst.tension_kn / (0.5 * 80 * 9.80665), rel=1e-12)
+    assert worst.brake_utilisation == pytest.approx(worst.tension_kn / 384.0, rel=1e-12)
+    assert all(k.passes for c in res["cases"] for k in c.checks)
+    assert pp.static.sway_m == pytest.approx(-3.91, abs=0.02)
+    assert hm.static.sway_m == pytest.approx(-1.23, abs=0.02)
+    # The stiffer rope moves the ship less but carries the same order of peak tension.
+    assert max(k.line_utilisation for k in hm.checks) == pytest.approx(0.793, abs=0.002)
+
+
+def test_spud_stiffness_by_hand(res):
+    s = res["spuds"][0]  # PP/PET, ballast at MHWS, forward barge
+    length = 2.0 - 2.5 + 4.0 + 14.0 + 5.0
+    i = math.pi / 64 * (1.2**4 - 1.12**4)
+    assert s["free_length_m"] == pytest.approx(length)
+    assert s["stiffness_kn_per_m"] == pytest.approx(3 * 2.0e8 * i / length**3, rel=1e-12)
+    assert s["deflection_m"] == pytest.approx(0.05 + s["load_kn"] / s["stiffness_kn_per_m"], rel=1e-12)
+    assert s["stress_mpa"] == pytest.approx(s["load_kn"] * length / (i / 0.6) / 1000, rel=1e-12)
+
+
+def test_stiffness_matrix_matches_a_small_static_offset(ex):
+    """Cross-check berth_stiffness against berth_static: a small load moves the ship by K^-1 F."""
+    import numpy as np
+
+    from digitalmodel.subsea.mooring_analysis.berth_static import ExternalLoad, solve_berth
+    from digitalmodel.subsea.mooring_analysis.berth_stiffness import berth_stiffness
+
+    m = ex.build_case("PP/PET 80 t", "MHWS", "ballast")
+    base = solve_berth(m.solver_lines, m.solver_fenders, ExternalLoad(), ship_side_y_m=ex.SIDE_Y_M)
+    # Balanced pretension and fender deflection hold the ship at its design position.
+    assert max(map(abs, base.initial_imbalance)) < 1e-3
+    assert max(abs(base.surge_m), abs(base.sway_m)) < 1e-6
+    # Both modules take the line's tangent stiffness EA / L0 at the pretension and a frictionless fender whose
+    # reaction is normal to the ship's side, so the matrix needs no correction. Central differences of +-load cancel
+    # the second-order terms, so what is left is round-off and the solver tolerance.
+    k = berth_stiffness(m.stiff_lines, m.stiff_fenders, ship_side_y_m=ex.SIDE_Y_M).matrix
+    for load in ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 10.0]):
+        out = []
+        for sign in (1.0, -1.0):
+            moved = solve_berth(m.solver_lines, m.solver_fenders, ExternalLoad(*(sign * np.array(load))),
+                                ship_side_y_m=ex.SIDE_Y_M)
+            out.append(np.array([moved.surge_m, moved.sway_m, math.radians(moved.yaw_deg)]))
+        dq = (out[0] - out[1]) / 2
+        assert dq == pytest.approx(np.linalg.solve(k, load), rel=1e-6, abs=1e-12)
+    # The linearised matrix is symmetric: the fender preload couples surge and yaw both ways.
+    np.testing.assert_allclose(k, k.T, rtol=0, atol=1e-9 * abs(k).max())
+
+
+def test_report_has_one_summary_page_sign_off_and_appendix(ex, res):
+    html = ex.render(res)
+    assert html.count('class="summary"') == 1 and html.count('class="appendix"') == 1
+    assert "Sign-off" in html and "<svg" in html
+    assert "Every line passes" in html
+    committed = ex.REPORT.read_text(encoding="utf-8")
+    assert "Every line passes" in committed and "Sign-off" in committed
+
+
+def test_docs_page_quotes_the_script_numbers():
+    text = DOC.read_text(encoding="utf-8")
+    for number in ("640.0", "1523", "24.66", "0.784", "330.3", "25.28"):
+        assert number in text, number
