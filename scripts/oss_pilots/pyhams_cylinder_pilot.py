@@ -159,10 +159,14 @@ def run_pyhams(depth: float, omegas=OMEGAS, mesh=(32, 6, 6), threads: int = 4) -
         seconds = time.perf_counter() - start
         out_dir = Path(tmp) / "Output" / "Wamit_format"
         added, damping, w = ph.read_wamit1(str(out_dir / "Buoy.1"))
-        x_mod, _, _, _, w3, _ = ph.read_wamit3(str(out_dir / "Buoy.3"))
+        x_mod, _, _, _, w3, headings = ph.read_wamit3(str(out_dir / "Buoy.3"))
     w = np.asarray(w)
     if not (np.allclose(w, sorted(omegas)) and np.allclose(w3, sorted(omegas))):
         raise RuntimeError(f"HAMS frequencies {w} differ from the request {sorted(omegas)}")
+    # read_wamit3 indexes excitation by (heading, DOF, frequency); index 0 below
+    # must be the one requested heading, 0.
+    if not (len(headings) == 1 and abs(float(headings[0])) < 1e-9):
+        raise RuntimeError(f"HAMS excitation headings {list(headings)} are not the single heading 0")
     scale = RHO * 1.0**3
     return {
         "omegas": [float(v) for v in w],
@@ -213,12 +217,40 @@ def run_capytaine(depth: float, omegas=OMEGAS, mesh=(32, 6, 6)) -> dict:
     return out
 
 
+def relative_differences(values, reference, n: int, key: str = "values") -> list:
+    """``value / reference - 1`` for exactly ``n`` paired values.
+
+    Raises ValueError when either series does not hold ``n`` values, instead of
+    letting ``zip`` drop the unpaired ones.
+    """
+    values, reference = list(values), list(reference)
+    if len(values) != n or len(reference) != n:
+        raise ValueError(f"{key}: expected {n} values from each solver, got "
+                         f"{len(values)} and {len(reference)}")
+    return [a / b - 1 for a, b in zip(values, reference)]
+
+
+def limit_failures(rel: dict, limits: dict, n: int) -> list:
+    """Keys whose series is not ``n`` finite values each below its limit in magnitude.
+
+    ``max(abs(v) for v in values)`` keeps a finite first value when a later
+    one is NaN, so each value is checked on its own.
+    """
+    failed = []
+    for key, limit in limits.items():
+        values = list(rel.get(key, ()))
+        if len(values) != n or not all(math.isfinite(v) and abs(v) < limit for v in values):
+            failed.append(key)
+    return failed
+
+
 def cross_check(depth: float = 10.0, omegas=OMEGAS, mesh=(32, 6, 6)) -> dict:
     """Relative difference pyHAMS / Capytaine - 1 for each coefficient and frequency."""
     hams, cpt_out = run_pyhams(depth, omegas, mesh), run_capytaine(depth, omegas, mesh)
     keys = ("A33_kg", "B33_Ns_m", "A11_kg", "B11_Ns_m", "X3_N_m", "X1_N_m")
+    n = len(omegas)
     return {"depth_m": depth, "pyhams": hams, "capytaine": cpt_out,
-            "rel": {k: [a / b - 1 for a, b in zip(hams[k], cpt_out[k])] for k in keys}}
+            "rel": {k: relative_differences(hams[k], cpt_out[k], n, k) for k in keys}}
 
 
 def _version(package: str = "pyhams") -> str:
@@ -246,9 +278,10 @@ def analytical_heave(depth: float, omegas=OMEGAS) -> dict:
 def compare(depth: float = 10.0, omegas=OMEGAS, mesh=(32, 6, 6)) -> dict:
     hams = run_pyhams(depth, omegas, mesh)
     ref = analytical_heave(depth, omegas)
+    n = len(omegas)
     return {"depth_m": depth, "pyhams": hams, "analytical": ref,
-            "A33_rel": [a / b - 1 for a, b in zip(hams["A33_kg"], ref["A33_kg"])],
-            "B33_rel": [a / b - 1 for a, b in zip(hams["B33_Ns_m"], ref["B33_Ns_m"])]}
+            "A33_rel": relative_differences(hams["A33_kg"], ref["A33_kg"], n, "A33_kg"),
+            "B33_rel": relative_differences(hams["B33_Ns_m"], ref["B33_Ns_m"], n, "B33_Ns_m")}
 
 
 def main(argv: list[str] | None = None) -> int:

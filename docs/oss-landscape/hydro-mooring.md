@@ -97,7 +97,7 @@ Table 2a. pyHAMS heave coefficients against the analytical solution, run on 22 D
 Table 2b. pyHAMS 1.3.1 against Capytaine 3.1.0, case 2.1 cylinder, 10 m depth, 384 panels, run on 22 December 2026 on aarch64 (pyHAMS 8.8 s, Capytaine 3.8 s).
 
 - Excitation agrees within 1.9 %; added mass and damping differ by 2.2 % to 6.0 %.
-- For heave the analytical solution lies between the two codes: Capytaine gives A33 2350.5 kg (-2.55 %) and B33 130.5 N s/m (-5.0 %) at 0.5 rad/s, against +1.01 % and -1.52 % for pyHAMS (Table 2a).
+- For heave added mass the analytical solution lies between the two codes: at 0.5 rad/s Capytaine gives A33 2350.5 kg (-2.55 %) against +1.01 % for pyHAMS (Table 2a), and the same holds at all five frequencies. Heave damping is not bracketed: both codes are below the analytical value at every frequency. At 0.5 rad/s Capytaine gives B33 130.5 N s/m (-5.0 %) and pyHAMS -1.52 %.
 - Both codes use one mesh, so this is a representation check, not an independent validation (`.claude/rules/geometry-validation.md`). Surge coefficients and excitation have no analytical comparator here; mesh convergence is not established.
 
 ## 4. Timing and tool choice
