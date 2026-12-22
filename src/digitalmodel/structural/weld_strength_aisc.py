@@ -1,0 +1,124 @@
+"""Weld group shear flow by the elastic method, with AISC 360-10 ASD strengths.
+
+Welds are treated as lines (unit throat), so section properties are per unit
+throat (length**3 for inertia) and loads become shear flow (force per unit
+length). The elastic (vector) method of the AISC Steel Construction Manual,
+14th ed., Part 8, is used:
+
+* direct shear flow from a force component ``F``: ``r_p = F / L_total``
+  (Manual Eq. 8-6);
+* shear flow from a moment ``M`` at a weld point a distance ``c`` from the
+  axis: ``r_m = M c / I`` with ``I`` the line inertia about that axis, or the
+  polar moment ``I_p = I_x + I_y`` for torsion (Manual Eqs. 8-9b, 8-10b);
+* the components in each direction are summed and combined as a vector,
+  ``r = sqrt((r_px + r_mx)**2 + (r_py + r_my)**2 + (r_pz + r_mz)**2)``
+  (Manual Eq. 8-11b extended to three components).
+
+Available strength per unit length, ASD (AISC 360-10, Section J2.4):
+
+* weld metal ``0.6 F_EXX t_e / Omega`` (Eq. J2-3 with Table J2.5,
+  ``Omega = 2.00``);
+* base metal ``F_nBM t / Omega`` (Eq. J2-2), with ``F_nBM`` and ``Omega``
+  supplied by the user from the applicable limit state (Section J4).
+
+Effective throat of a flare-bevel-groove weld flush to the surface of a round
+bar or HSS corner: ``5/16 R`` for SMAW/FCAW-S/FCAW-G (Table J2.2), with the
+coefficient an input for other processes.
+
+Any consistent units may be used.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Iterable, Sequence
+
+ASD_OMEGA_WELD = 2.0
+FLARE_BEVEL_SMAW_COEFFICIENT = 5.0 / 16.0
+
+
+def _positive(**values: float) -> None:
+    for name, value in values.items():
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{name} must be finite and positive")
+
+
+def flare_bevel_groove_throat(radius: float, coefficient: float = FLARE_BEVEL_SMAW_COEFFICIENT) -> float:
+    """Effective throat ``coefficient * R`` of a flare-bevel-groove weld (Table J2.2)."""
+    _positive(radius=radius, coefficient=coefficient)
+    return coefficient * radius
+
+
+def weld_metal_allowable_shear_flow(fexx: float, throat: float, omega: float = ASD_OMEGA_WELD) -> float:
+    """ASD weld-metal shear strength per unit length, ``0.6 F_EXX t_e / Omega``."""
+    _positive(fexx=fexx, throat=throat, omega=omega)
+    return 0.6 * fexx * throat / omega
+
+
+def base_metal_allowable_shear_flow(nominal_stress: float, thickness: float, omega: float) -> float:
+    """ASD base-metal strength per unit length, ``F_nBM t / Omega`` (Eq. J2-2)."""
+    _positive(nominal_stress=nominal_stress, thickness=thickness, omega=omega)
+    return nominal_stress * thickness / omega
+
+
+@dataclass(frozen=True)
+class LineSegments:
+    """``count`` identical straight weld lines of ``length``.
+
+    ``offset`` is the distance from the axis considered to the mid-point of
+    each line. ``across`` is True when the lines run perpendicular to that
+    axis (they then add their own ``L**3/12``); lines parallel to the axis
+    add only ``L * offset**2`` (thin-line idealisation).
+    """
+
+    length: float
+    count: int = 1
+    offset: float = 0.0
+    across: bool = False
+
+    def __post_init__(self) -> None:
+        _positive(length=self.length)
+        if self.count < 1:
+            raise ValueError("count must be at least 1")
+        if not math.isfinite(self.offset):
+            raise ValueError("offset must be finite")
+
+
+def line_group_length(parts: Iterable[LineSegments]) -> float:
+    """Total weld length ``sum(count * length)``."""
+    return sum(p.count * p.length for p in parts)
+
+
+def line_group_inertia(parts: Iterable[LineSegments]) -> float:
+    """Line moment of inertia about an axis (length**3 per unit throat)."""
+    total = 0.0
+    for p in parts:
+        own = p.length**3 / 12.0 if p.across else 0.0
+        total += p.count * (own + p.length * p.offset**2)
+    return total
+
+
+def direct_shear_flow(force: float, total_length: float) -> float:
+    """Direct shear flow ``F / L_total``."""
+    _positive(total_length=total_length)
+    return force / total_length
+
+
+def moment_shear_flow(moment: float, distance: float, inertia: float) -> float:
+    """Shear flow ``M c / I`` from a moment at distance ``c`` from its axis."""
+    _positive(inertia=inertia)
+    return moment * distance / inertia
+
+
+def resultant_shear_flow(direct: Sequence[float], moment: Sequence[float]) -> float:
+    """Vector sum of direct and moment shear-flow components (x, y, z)."""
+    if len(direct) != len(moment):
+        raise ValueError("direct and moment components must have equal length")
+    return math.sqrt(sum((a + b) ** 2 for a, b in zip(direct, moment)))
+
+
+def utilization(demand: float, capacity: float) -> float:
+    """Demand divided by available strength."""
+    _positive(capacity=capacity)
+    return demand / capacity
