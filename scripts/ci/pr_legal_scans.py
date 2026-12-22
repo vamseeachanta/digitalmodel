@@ -16,7 +16,8 @@ and the nightly sweep. tests/legal stays in the nightly.
 * ``scripts/legal/check_numeric_text.py BASE HEAD`` compares every changed
   JSON/YAML/CSV file number by number. A changed number fails, unless a commit
   in BASE..HEAD carries a ``Numbers-changed: <reason>`` trailer that declares
-  the change intended. The scan exists to catch numbers that a text cleanup
+  the change intended. A pull request's merge commit is checked out at depth 2,
+  so there the trailer must be in the pull request's last commit. The scan exists to catch numbers that a text cleanup
   changed by accident; a calculation fix changes numbers on purpose (19 of the
   49 commits on main before 22 Dec 2026 did). A declared change is still
   listed in the log and the job summary. A usage or git error always fails.

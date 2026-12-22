@@ -25,7 +25,9 @@ the nightly Full Matrix Sweep (shard `workflows`).
 The scans run through `scripts/ci/pr_legal_scans.py`, which writes the wall
 time of each scan to the job summary. A numeric change made on purpose (a
 calculation fix) is declared with a commit trailer `Numbers-changed: <reason>`
-in the pull request; the scan then lists the change without failing. On the 49
+in the last commit of the pull request (the job checks out the merge commit at
+depth 2, so earlier commits are not visible); the scan then lists the change
+without failing. On the 49
 commits on `main` before this pilot, 19 changed a number in a JSON, YAML or CSV
 file and would have needed the trailer, and 5 added an atlas `.parquet` file
 that the identifier scan cannot read and that the uninspectable baseline does
