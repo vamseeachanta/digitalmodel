@@ -298,8 +298,10 @@ def screening_status(result: Dict[str, Any]) -> Tuple[str, List[str]]:
     """Return ``(status, reasons)`` for one case.
 
     ``SIZED`` means the backing module returned a complete sizing: anode mass
-    above zero, at least one anode, and a zone detail and anode-distribution
-    entry for every exposure zone of the structure. It checks that the
+    above zero, at least one anode, a zone detail for every exposure zone of
+    the structure, and an anode-distribution entry for every zone that is a
+    whole count of zero or more, the counts totalling the anode count (a null
+    or missing count is ERROR, a real zero is not). It checks that the
     calculation completed; it applies no engineering acceptance limit, because
     the backing module defines none.
     """
@@ -317,10 +319,38 @@ def screening_status(result: Dict[str, Any]) -> Tuple[str, List[str]]:
     detailed = {zd.get("zone_name") for zd in result.get("zone_details", [])}
     if expected - detailed:
         reasons.append(f"zone details missing for {sorted(expected - detailed)}")
-    distributed = set(result.get("anode_distribution", {}))
+    distribution = result.get("anode_distribution") or {}
+    distributed = set(distribution)
     if expected - distributed:
         reasons.append(f"anode distribution missing for {sorted(expected - distributed)}")
+    # A zone key with a null or non-whole count is not a sizing (#5744 round 5).
+    unusable = sorted(z for z in expected & distributed if not _is_count(distribution[z]))
+    if unusable:
+        reasons.append(f"anode distribution count not a whole number >= 0 for {unusable}")
+    elif not (expected - distributed):
+        counts = [distribution[z] for z in expected]
+        if sum(counts) != result.get("number_of_anodes"):
+            reasons.append(
+                f"anode distribution totals {sum(counts)}, not the "
+                f"{result.get('number_of_anodes')} anodes sized"
+            )
     return (SCREENING_ERROR if reasons else SCREENING_SIZED), reasons
+
+
+def _is_count(value: Any) -> bool:
+    """True for a whole anode count of zero or more (JSON null and floats are not)."""
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+
+
+def is_sized(result: Dict[str, Any]) -> bool:
+    """True when the case passes the screening check, recomputed from its values."""
+    return screening_status(result)[0] == SCREENING_SIZED
+
+
+def life_value(life: Any) -> Any:
+    """A design life as saved and shown: whole years as int, fractional kept (#5744 round 5)."""
+    life = float(life)
+    return int(life) if life.is_integer() else life
 
 
 def attach_screening_status(all_results: List[Dict[str, Any]]) -> None:
@@ -521,7 +551,7 @@ def run_parametric_sweep() -> List[Dict[str, Any]]:
                             print(
                                 f"  Case {case_num:3d}/{total} | "
                                 f"{structure_key:>17s} | {climate.value:>11s} | "
-                                f"life={design_life:.0f}yr {coating:>15s} | "
+                                f"life={design_life:g}yr {coating:>15s} | "
                                 f"mass={res['total_anode_mass_kg']:>9.1f} kg "
                                 f"n={res['number_of_anodes']:>3d}"
                             )
@@ -552,16 +582,16 @@ def build_summary_table(
     """Summary at the reference design life + coating, one row per structure x climate."""
     rows = []
     for r in all_results:
-        if "error" in r:
+        if not is_sized(r):
             continue
         if (
-            r["design_life_years"] == ref_life
+            float(r["design_life_years"]) == float(ref_life)
             and r["coating_profile"] == ref_coating
         ):
             rows.append({
                 "Structure": r["structure"],
                 "Climate": r["climate_region"],
-                "Life (yr)": int(r["design_life_years"]),
+                "Life (yr)": life_value(r["design_life_years"]),
                 "Coating": r["coating_profile"],
                 "Mean Current (A)": round(r["total_mean_current_A"], 2),
                 "Anode Mass (kg)": round(r["total_anode_mass_kg"], 1),
@@ -575,8 +605,9 @@ def build_summary_table(
 # Chart helpers: plotted axes and missing cases
 # ---------------------------------------------------------------------------
 
-#: Text shown for a case that is not in the results or raised an error. Such a
-#: case is plotted as a gap (None), never as zero (#5744 round 4).
+#: Text shown for a case that is not in the results, raised an error or fails
+#: the screening check. Such a case is plotted as a gap (None), never as zero
+#: (#5744 rounds 4 and 5).
 UNAVAILABLE = "not available"
 
 
@@ -587,9 +618,9 @@ def _axes(axes: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 
 def _find_case(all_results: List[Dict[str, Any]], structure: str, climate: str,
                life: float, coating: str) -> Optional[Dict[str, Any]]:
-    """The successful result for one case, or None when it is missing or errored."""
+    """The SIZED result for one case, or None when it is missing or fails screening."""
     for r in all_results:
-        if ("error" not in r and r["structure"] == structure
+        if (is_sized(r) and r["structure"] == structure
                 and r["climate_region"] == climate
                 and float(r["design_life_years"]) == float(life)
                 and r["coating_profile"] == coating):
@@ -601,7 +632,8 @@ def _note_unavailable(fig: go.Figure, missing: List[str]) -> None:
     """Name the cases a chart could not plot, below the plot area."""
     if missing:
         fig.add_annotation(
-            text=f"{UNAVAILABLE.capitalize()} (case missing or errored): " + "; ".join(missing),
+            text=(f"{UNAVAILABLE.capitalize()} (case missing or errored, or fails the "
+                  "screening check): " + "; ".join(missing)),
             xref="paper", yref="paper", x=0, y=-0.25, showarrow=False, align="left",
             font=dict(size=11),
         )
@@ -682,7 +714,7 @@ def build_chart_1_zone_heatmap(
     fig.update_layout(
         title=dict(
             text=f"Per-Zone Final Current Demand — {ref_structure} "
-            f"({ref_coating}, {int(ref_life)} yr)",
+            f"({ref_coating}, {float(ref_life):g} yr)",
             font=dict(size=18),
         ),
         xaxis_title="Climate Region",
@@ -787,7 +819,7 @@ def build_chart_3_climate_sensitivity(
     fig.update_layout(
         title=dict(
             text=f"Climate-Region Sensitivity — Mean Current Demand "
-            f"({ref_coating}, {int(ref_life)} yr)",
+            f"({ref_coating}, {float(ref_life):g} yr)",
             font=dict(size=18),
         ),
         xaxis_title="Climate Region",
@@ -840,7 +872,7 @@ def build_chart_4_coating_impact(
     fig.update_layout(
         title=dict(
             text=f"Coating-Breakdown Impact on Anode Mass "
-            f"({ref_climate}, {int(ref_life)} yr)",
+            f"({ref_climate}, {float(ref_life):g} yr)",
             font=dict(size=18),
         ),
         xaxis_title="Coating Profile",
@@ -891,7 +923,7 @@ def build_chart_5_anode_distribution(
     fig.update_layout(
         title=dict(
             text=f"Anode Distribution by Exposure Zone "
-            f"({ref_climate}, {ref_coating}, {int(ref_life)} yr)",
+            f"({ref_climate}, {ref_coating}, {float(ref_life):g} yr)",
             font=dict(size=18),
         ),
         xaxis_title="Structure Type",
@@ -972,7 +1004,9 @@ def build_report(
     <p><strong>Screening verdict: {rollup[SCREENING_SIZED]} of {total_cases}
     cases SIZED, {rollup[SCREENING_ERROR]} ERROR.</strong> SIZED records only
     that the backing module returned a complete sizing for the case (anode
-    mass above zero, at least one anode, every exposure zone present). It is a
+    mass above zero, at least one anode, every exposure zone present with a
+    whole anode count, the counts totalling the anode count). Charts show only
+    SIZED cases; any other case is a gap named below its chart. It is a
     calculation-integrity check, <strong>not a design acceptance</strong>: no
     engineering acceptance limit is applied, and every number below is a
     screening estimate for review by a qualified CP engineer.</p>
@@ -1112,7 +1146,7 @@ def _provenance_html(provenance: Dict[str, Any], standard: str) -> str:
         ("Inputs shown", provenance.get("inputs_source", "this script")),
         ("Structures", ", ".join(inputs["structures"])),
         ("Climate regions", ", ".join(inputs["climate_regions"])),
-        ("Design lives (yr)", ", ".join(f"{float(x):.0f}" for x in inputs["design_lives_years"])),
+        ("Design lives (yr)", ", ".join(f"{float(x):g}" for x in inputs["design_lives_years"])),
         ("Coating profiles", ", ".join(inputs["coating_profiles"])),
         ("Anode net mass (kg)", f"{float(constants['anode_net_mass_kg']):.0f}"),
         ("Anode capacity (A-h/kg)", f"{float(constants['anode_capacity_Ah_kg']):.0f}"),
@@ -1240,7 +1274,8 @@ def run_pipeline(
     else:
         print("\n[2/5] Running parametric sweep...")
         all_results = run_parametric_sweep()
-        summary_df = build_summary_table(all_results)
+        summary_df = build_summary_table(
+            all_results, ref_life=REFERENCE_DESIGN_LIFE, ref_coating=REFERENCE_COATING)
         generated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         provenance = {"run_mode": "fresh sweep", "generated_utc": generated_utc,
                       "inputs": demo_inputs(), "input_notes": [],

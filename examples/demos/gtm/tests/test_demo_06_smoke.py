@@ -443,3 +443,100 @@ def test_missing_case_is_unavailable_not_zero():
     for fig in (fig1, fig2, fig3, fig4, fig5):
         notes = [a.text for a in fig.layout.annotations]
         assert len(notes) == 1 and "4-leg jacket" in notes[0] and "case missing or errored" in notes[0]
+
+
+# ---------------------------------------------------------------------------
+# #5744 round 5: incomplete distributions and fractional lives
+# ---------------------------------------------------------------------------
+
+_REF_CASE = ("temperate", 25.0, "good-coating")
+
+
+def _ref_case(results, structure):
+    return next(r for r in results if r["structure"] == structure
+                and (r["climate_region"], float(r["design_life_years"]), r["coating_profile"])
+                == _REF_CASE)
+
+
+def test_screening_rejects_null_fractional_and_mistotalled_counts():
+    """A real zero is a count; null, fractions, booleans, negatives and a wrong total are not."""
+    res = demo.run_single_case("4-leg jacket", ClimateRegion.TEMPERATE, 25.0, "good-coating")
+    assert res["anode_distribution"] == {"splash": 0, "tidal": 4, "submerged": 133, "buried_mudline": 3}
+    assert res["number_of_anodes"] == 140
+    assert demo.screening_status(res) == ("SIZED", [])
+    for bad in (None, 2.5, True, -1):
+        broken = json.loads(json.dumps(res))
+        broken["anode_distribution"]["tidal"] = bad
+        status, reasons = demo.screening_status(broken)
+        assert status == "ERROR", bad
+        assert any("not a whole number" in r and "tidal" in r for r in reasons), (bad, reasons)
+    over = json.loads(json.dumps(res))
+    over["anode_distribution"]["tidal"] = 5
+    status, reasons = demo.screening_status(over)
+    assert status == "ERROR" and any("totals 141, not the 140" in r for r in reasons)
+
+
+@pytest.mark.parametrize("variant", ["deleted", "null"])
+def test_incomplete_distribution_is_error_and_a_named_gap(tmp_path, monkeypatch, variant):
+    """Review round 5: a jacket distribution without a usable submerged count is not plotted."""
+    data = json.loads((demo.RESULTS_DIR / demo.RESULTS_NAME).read_text(encoding="utf-8"))
+    jacket = _ref_case(data["results"], "4-leg jacket")
+    if variant == "deleted":
+        del jacket["anode_distribution"]["submerged"]
+    else:
+        jacket["anode_distribution"]["submerged"] = None
+    results_path = tmp_path / "results.json"
+    results_path.write_text(json.dumps(data), encoding="utf-8")
+    figs = _capture_figures(monkeypatch)
+    report_path = tmp_path / "report.html"
+    all_results, _, _ = demo.run_pipeline(
+        from_cache=True, output_path=report_path, results_path=results_path)
+    case = _ref_case(all_results, "4-leg jacket")
+    assert case["screening_status"] == "ERROR"
+    assert any("submerged" in r for r in case["screening_reasons"])
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    assert "143 of 144" in body and "1 ERROR" in body
+    fig5 = figs["fig5"]
+    for trace in fig5.data:
+        assert trace.y[list(trace.x).index("4-leg jacket")] is None, trace.name
+    notes = [a.text for a in fig5.layout.annotations]
+    assert len(notes) == 1 and notes[0].startswith("Not available") and "4-leg jacket" in notes[0]
+    # The other structures keep their counts, including the monopile's real splash zero.
+    monopile = {t.name: t.y[list(t.x).index("monopile")] for t in fig5.data}
+    assert monopile == {"Splash": 0, "Tidal": 3, "Submerged": 43, "Buried Mudline": 5}
+    # Every chart that looks this case up shows a gap, never the incomplete record.
+    for name in ("fig1", "fig2", "fig3", "fig4"):
+        assert any("4-leg jacket" in a.text for a in figs[name].layout.annotations), name
+
+
+def test_fractional_life_is_kept_in_titles_summary_and_inputs(tmp_path, monkeypatch):
+    """Review round 5: a 15.75-year sweep is not shown as 15 or 16 years anywhere."""
+    monkeypatch.setattr(demo, "DESIGN_LIVES", [15.0, 15.75])
+    monkeypatch.setattr(demo, "REFERENCE_DESIGN_LIFE", 15.75)
+    results_path = tmp_path / "results.json"
+    demo.run_pipeline(from_cache=False, output_path=tmp_path / "fresh.html", results_path=results_path)
+    data = json.loads(results_path.read_text(encoding="utf-8"))
+    rows = [r for r in data["summary"] if r["Structure"] == "4-leg jacket" and r["Climate"] == "temperate"]
+    # 229.6 A x 15.75 yr x 8760 h / (2000 A-h/kg x 0.90) = 17,598.84 kg -> 88 anodes of 200 kg.
+    assert rows == [{"Structure": "4-leg jacket", "Climate": "temperate", "Life (yr)": 15.75,
+                     "Coating": "good-coating", "Mean Current (A)": 229.6,
+                     "Anode Mass (kg)": 17598.8, "Anodes": 88}]
+    assert all(r["Life (yr)"] == 15.75 for r in data["summary"])
+    # The 15-year case stays distinct: 229.6 x 15 x 8760 / 1800 = 16,760.80 kg -> 84 anodes.
+    fifteen = next(r for r in data["results"] if r["structure"] == "4-leg jacket"
+                   and r["climate_region"] == "temperate" and r["design_life_years"] == 15.0
+                   and r["coating_profile"] == "good-coating")
+    assert fifteen["number_of_anodes"] == 84
+    assert fifteen["total_anode_mass_kg"] == pytest.approx(16760.80, abs=0.01)
+
+    figs = _capture_figures(monkeypatch)
+    report_path = tmp_path / "report.html"
+    demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    assert "Summary: CP Design at 15.75-yr Life, good-coating" in body
+    assert "<tr><th>Design lives (yr)</th><td>15, 15.75</td></tr>" in body
+    assert "<tr><th>Reference design life (yr)</th><td>15.75</td></tr>" in body
+    assert "no difference from this script" in body
+    for name in ("fig1", "fig3", "fig4", "fig5"):
+        title = figs[name].layout.title.text
+        assert "15.75 yr)" in title and "15 yr)" not in title, (name, title)
