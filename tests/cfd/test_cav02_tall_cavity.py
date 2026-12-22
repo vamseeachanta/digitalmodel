@@ -643,7 +643,8 @@ def test_check_rejects_shipped_profiles_cut_short_in_the_core(tmp_path):
     assert v_full[:15, 1].max() == pytest.approx(0.012)
     assert pp.pct(0.180199, 0.140) == pytest.approx(28.7136, abs=1e-4)
     assert pp.pct(0.180199, 0.012) == pytest.approx(1401.6583, abs=1e-4)
-    core = lambda a: np.mean(a[(a[:, 0] > 19) & (a[:, 0] < 57), 1]) + 273.15
+    def core(a):
+        return np.mean(a[(a[:, 0] > 19) & (a[:, 0] < 57), 1]) + 273.15
     assert core(t_full) == pytest.approx(298.36667, abs=1e-5)
     assert core(t_full[:26]) == pytest.approx(297.73625, abs=1e-5)
     for kind, n in [("v", 15), ("t", 26)]:
