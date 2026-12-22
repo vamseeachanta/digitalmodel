@@ -29,11 +29,12 @@ pel = 2 E (t/D)³ / (1 - nu²)
 pp  = 2 fy t/D,  fy = 0.96 SMYS
 ```
 
-`fy` is the characteristic yield strength of DNV-OS-F101 (October 2013) Sec. 5,
-Eq. 5.4, with the material strength factor 0.96 and no temperature derating, as
-Eq. 5.12 requires (#5792). Before #5792 `pp` used SMYS. The fabrication factor
-1 and zero elevation correction are assumed; the 2013 clause and equation numbers
-are assumed pending verification. `dnv_external_collapse_check` raises an
+`fy` is taken as the characteristic yield strength of the DNV-OS-F101 (October
+2013) model, attributed to Sec. 5 Eq. 5.4 and Eq. 5.12, with the material
+strength factor 0.96 and no temperature derating (#5792). Before #5792 `pp` used
+SMYS. Assumed pending verification against the licensed text: the factor 0.96,
+the fabrication factor 1, zero elevation correction, and every 2013 clause and
+equation number; only the edition is confirmed. `dnv_external_collapse_check` raises an
 ovality below 0.005 to 0.005, and the sizing workflow checks collapse on the
 minimum wall t1 = t(1 − f) − c.
 

@@ -71,9 +71,10 @@ SIZING = {
 
 def test_sizing_workflow_checks_collapse_on_minimum_wall_t1():
     # X65 library SMYS 448 MPa, f_y = 430.08 MPa. Nominal wall 8.267317 mm;
-    # t1 = 8.267317 x (1 - 0.125) - 0 = 7.233903 mm, D/t1 = 44.7753.
-    # p_el = 2 x 207000 / 44.7753^3 / 0.91 = 5.0682, p_p = 2 x 430.08 / 44.7753
-    # = 19.2106; cubic root p_c = 4.76799 MPa. Allowable 4.76799 / (1.15 x 1.14)
+    # t1 = 8.267317 x (1 - 0.125) - 0 = 7.233903 mm, D/t1 = 44.775278.
+    # p_el = 2 x 207000 / 44.775278^3 / 0.91 = 5.068087 (5.0681), p_p =
+    # 2 x 430.08 / 44.775278 = 19.210601; cubic root p_c = 4.767992 MPa (see
+    # test_sizing_hand_check_values_reproduce). Allowable 4.76799 / (1.15 x 1.14)
     # = 3.63691 MPa; p_e = 1025 x 9.81 x 500 / 1e6 = 5.027625 MPa; U = 1.38239.
     # On the nominal wall the check gave U = 0.93680, a false pass.
     result = WallThicknessSizingWorkflow({"pipeline": SIZING}).run()
@@ -85,6 +86,43 @@ def test_sizing_workflow_checks_collapse_on_minimum_wall_t1():
     assert collapse["p_allowable"] == pytest.approx(3.63691, abs=5e-6)
     assert collapse["utilization"] == pytest.approx(1.38239, abs=5e-6)
     assert collapse["pass"] is False
+
+
+# Published hand check for the sizing case (test comment above and PR body).
+HAND_D_OVER_T1 = 44.775278
+HAND_P_EL = 5.068087  # 5.0681 to 4 d.p.; 5.0682 was published in round 2
+HAND_P_P = 19.210601
+HAND_P_C = 4.767992
+
+
+def _cubic_smallest_root(p_el, p_p, d_over_t, f_0=0.005):
+    # (p - p_el)(p^2 - p_p^2) = p p_el p_p f_0 D/t, smallest positive root by
+    # bisection on [0, min(p_el, p_p)], where the residual changes sign.
+    def residual(p):
+        return (p - p_el) * (p * p - p_p * p_p) - p * p_el * p_p * f_0 * d_over_t
+
+    lo, hi = 0.0, min(p_el, p_p)
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if residual(lo) * residual(mid) <= 0.0:
+            hi = mid
+        else:
+            lo = mid
+    return 0.5 * (lo + hi)
+
+
+def test_sizing_hand_check_values_reproduce():
+    result = WallThicknessSizingWorkflow({"pipeline": SIZING}).run()
+    d_over_t1 = 0.3239 / result["t_dnv_collapse_m"]
+    assert d_over_t1 == pytest.approx(HAND_D_OVER_T1, abs=5e-7)
+    p_el = 2.0 * 207000.0 / d_over_t1**3 / (1.0 - 0.3**2)
+    assert p_el == pytest.approx(HAND_P_EL, abs=5e-7)
+    assert round(p_el, 4) == 5.0681
+    assert 2.0 * 430.08 / d_over_t1 == pytest.approx(HAND_P_P, abs=5e-7)
+    # The printed inputs give the production root, within the test tolerance.
+    hand = _cubic_smallest_root(HAND_P_EL, HAND_P_P, HAND_D_OVER_T1)
+    assert hand == pytest.approx(HAND_P_C, abs=5e-7)
+    assert hand == pytest.approx(result["dnv_external_collapse"]["p_c"], abs=5e-6)
 
 
 def test_sizing_workflow_t1_deducts_corrosion_allowance():

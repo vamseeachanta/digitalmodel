@@ -64,7 +64,7 @@ def dnv_collapse_pressure(
 
     The plastic component applies the material strength factor alpha_U =
     0.96 (below). Assumed, pending verification against the licensed text:
-    fabrication factor alpha_fab = 1.0, zero temperature de-rating
+    the value 0.96 and its clause mapping, fabrication factor alpha_fab = 1.0, zero temperature de-rating
     (f_y,temp = 0) and no elevation correction. Legacy ovality and
     elastic-property defaults are assumed, based on previous experience; they
     are not qualified project inputs. ``f_0`` is used as given, including
@@ -83,7 +83,7 @@ def dnv_collapse_pressure(
 
     f_y is the characteristic yield strength of DNV-OS-F101 (October 2013)
     Sec. 5, Eq. 5.4, without temperature de-rating, with alpha_U =
-    ``ALPHA_U`` (0.96), as Eq. 5.12 requires and as ``dnv_burst_resistance``
+    ``ALPHA_U`` (0.96), as Eq. 5.12 is assumed to require (unverified) and as ``dnv_burst_resistance``
     and ``dnv_propagating_buckle_pressure`` use. Before #5792 p_p used SMYS
     and overstated p_c (+3.1 % for D/t 20.4, SMYS 450 MPa).
 

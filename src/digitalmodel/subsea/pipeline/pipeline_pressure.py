@@ -53,9 +53,11 @@ GAMMA_SC_BUCKLING: dict[str, float] = {
 #: times the local incidental pressure.
 ALPHA_SPT_LOW: float = 1.03
 
-#: System pressure test factor alpha_spt by safety class (DNV-OS-F101, October
-#: 2013, Table 5-9): 1.03 for low, 1.05 for normal (medium) and high. The local
-#: system test pressure is alpha_spt times the local incidental pressure (#5791).
+#: System pressure test factor alpha_spt by safety class: 1.03 for low, 1.05
+#: for normal (medium) and high. Attributed to DNV-OS-F101 (October 2013) Table
+#: 5-9; the values and the table number are assumed pending verification
+#: against the licensed text. The local system test pressure is alpha_spt
+#: times the local incidental pressure (#5791).
 ALPHA_SPT: dict[str, float] = {
     "low": ALPHA_SPT_LOW,
     "normal": 1.05,
@@ -424,7 +426,7 @@ def dnv_pressure_containment_check(
 
 
 # ---------------------------------------------------------------------------
-# DNV-ST-F101: system pressure test
+# DNV-OS-F101 (October 2013) model: system pressure test
 # ---------------------------------------------------------------------------
 
 def dnv_system_pressure_test(
@@ -432,16 +434,20 @@ def dnv_system_pressure_test(
     factor: float | None = None,
     safety_class: str = "normal",
 ) -> float:
-    """Minimum local system test pressure, DNV-OS-F101 (October 2013) Sec. 5 B200.
+    """Local system test pressure, DNV-OS-F101 (October 2013) model.
 
     p_test = alpha_spt * p_li = alpha_spt * gamma_inc * p_d
 
-    alpha_spt is ``ALPHA_SPT[safety_class]`` (Table 5-9: 1.03 low, 1.05
-    normal and high) and gamma_inc = ``GAMMA_INC`` (1.10, Table 3-1), so the
-    normal-class test pressure is 1.155 p_d. The test pressure is referred to
-    the local reference height, as p_li is. Before #5791 the default was
-    1.25 p_d, cited to an equation that is the propagating buckle pressure in
-    the 2013 edition.
+    ASSUMED, pending verification against the licensed 2013 text: the
+    requirement itself (attributed to Sec. 5 B200), alpha_spt =
+    ``ALPHA_SPT[safety_class]`` (1.03 low, 1.05 normal and high, attributed
+    to Table 5-9) and gamma_inc = ``GAMMA_INC`` (1.10, attributed to Table
+    3-1). Only the edition is confirmed. With these assumed factors the
+    normal-class test pressure is 1.05 x 1.10 = 1.155 p_d; it is not an
+    established DNV minimum. The test pressure is referred to the local
+    reference height, as p_li is. Before #5791 the default was 1.25 p_d,
+    cited to Eq. 5.16, which is assumed (not verified) to be the
+    propagating buckle pressure in the 2013 edition.
 
     Args:
         p_d:           Design pressure [MPa]. Must be > 0.
@@ -1034,8 +1040,9 @@ def api_propagating_buckle_check(
 # ---------------------------------------------------------------------------
 # Extended checks — re-exported for backward compatibility
 # ---------------------------------------------------------------------------
-# DNV-ST-F101 collapse / propagating buckle / combined loading, and the API RP
-# 1111 internal pressure / combined loading + config workflow.
+# DNV collapse (the DNV-OS-F101 (2013) model of pipeline_pressure_dnv; DNV-ST-F101
+# qualification not established) / propagating buckle / combined loading, and
+# the API RP 1111 internal pressure / combined loading + config workflow.
 # pipeline_pressure_dnv and pipeline_pressure_workflow both import this module,
 # so their names are resolved on first access (PEP 562) instead of at import
 # time; an eager import here made ``import pipeline_pressure_workflow`` (#5044)
