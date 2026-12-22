@@ -45,7 +45,11 @@ def _check_phi(phi_deg: float) -> float:
 
 
 def submerged_weight(mass: float, volume: float, water_density: float, gravity: float = 1.0) -> float:
-    """``(m - rho_w V) g``; with ``gravity = 1`` the result is a submerged mass."""
+    """``(m - rho_w V) g``.
+
+    The default ``gravity = 1`` returns a submerged mass (e.g. t), not a
+    force; pass ``gravity = 9.80665`` (m/s2) for a weight in kN from t.
+    """
     return (mass - water_density * volume) * gravity
 
 
