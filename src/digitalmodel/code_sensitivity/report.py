@@ -98,6 +98,11 @@ _REFERENCES = {
                                      "cov_m": ("low",), "multiple_contact": (False,),
                                      "factor_position": ("smallest",),
                                      "fender_rated_energy_knm": (700.0, None)}.items()},
+    "lift_point_tension": {k: InputReference(v, "tests/code_sensitivity/test_lift_point_codes.py",
+                                             interval=k in ("gross_mass_t", "net_area_mm2"))
+                           for k, v in {"gross_mass_t": (40.0, 300.0), "location": ("offshore", "onshore"),
+                                        "operational_class": ("R60",), "net_area_mm2": (4000.0, 25_000.0),
+                                        "yield_strength_mpa": (355.0,)}.items()},
 }
 
 
