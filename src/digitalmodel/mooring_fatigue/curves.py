@@ -6,6 +6,9 @@ Two code families, which use different load variables:
   ``S`` is the nominal stress range in MPa, tension range over nominal area.
   The nominal area is two bars (``2 * pi * d**2 / 4``) for chain and
   ``pi * d**2 / 4`` for wire rope [6.1.2].
+  The constants were verified against DNV-OS-E301 (October 2008, amended
+  October 2009), Ch.2 Sec.2 F201, Table F1, which gives the same values
+  (``citations/edition_evidence.yaml``, ``dnv-os-e301-2008-mooring-sn``).
 - API RP 2SK (3rd edition, October 2005), 6.2.1, Table 3: ``N = K * R**-m``.
   ``R`` is the tension range over a reference breaking strength. For chain of
   every grade the reference is the breaking strength of ORQ common chain link of
@@ -96,6 +99,10 @@ MOORING_CURVES: dict[str, MooringCurve] = {
                      intercept=1000.0, **_API_2SK),
         MooringCurve("API-RP-2SK:studless_chain", CHAIN, "seawater", 3.0,
                      intercept=316.0, **_API_2SK),
+        # Baldt and Kenter connecting link, Table 3 (p. 25); R uses the ORQ common
+        # chain of the same size, as for chain (6.2.1). E301 has no such curve (#5703).
+        MooringCurve("API-RP-2SK:connecting_link", CHAIN, "seawater", 3.0,
+                     intercept=178.0, **_API_2SK),
         MooringCurve("API-RP-2SK:stranded_rope", STEEL_WIRE, "corrosion_protected", 4.09,
                      log_k_mean_load=(3.20, 2.79), **_API_2SK),
         MooringCurve("API-RP-2SK:spiral_rope", STEEL_WIRE, "corrosion_protected", 5.05,
