@@ -77,9 +77,10 @@ def test_in_line_response_zero_above_end_of_range(case):
 
 
 def test_stress_from_amplitude_pinned_pinned_closed_form(case):
-    # Delta_sigma = A D^2 E (pi/L)^2 Cbc, Cbc = 1 (pinned-pinned); I cancels
+    # S = 2 C4 D (D - t) E / L^2 x A/D, C4 = 4.93 (pinned-pinned),
+    # F105 (2006) Sec. 6.7 Eq. 6.9, Table 6-1 (#5795)
     inp, r = case
-    expected = r.cf_A_over_D * D**2 * inp.e_modulus_pa * (math.pi / L) ** 2 / 1e6
+    expected = 2 * 4.93 * D * (D - inp.wt_m) * inp.e_modulus_pa / L**2 * r.cf_A_over_D / 1e6
     assert r.cf_stress_mpa == pytest.approx(expected, rel=1e-9)
 
 
@@ -87,7 +88,7 @@ def test_fatigue_life_is_reciprocal_of_damage(case):
     _, r = case
     assert r.fatigue_life_years == pytest.approx(1.0 / r.damage_per_year, rel=1e-9)
     # Regression pin for this repository's F-class S-N implementation
-    assert r.damage_per_year == pytest.approx(3.2434, rel=1e-3)
+    assert r.damage_per_year == pytest.approx(2.5438, rel=1e-3)
 
 
 def test_allowable_length_quoted_in_the_method_document(case):

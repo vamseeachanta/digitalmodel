@@ -14,16 +14,25 @@ Cross-flow amplitude (F105 Sec 4.4.4, Fig 4-5):
     Vr_1 = 7 − (7 − Vr_onset)/1.15 × (1.3 − A1_CF)        peak (Feb 2006 edition)
     Piecewise from Vr_onset → Vr_1 → Vr_end=16
 
-Stress (simplified beam approximation):
-    σ_peak = A/D × (π/L)² × EI × (D/2) / I_section   [MPa]
+Stress (F105 Feb 2006 Sec 6.7 Eq 6.9, Table 6-1; Sec 4.3.3 / 4.4.3):
+    A_unit = C4 (1 + CSF) D (D − t) E / L²      unit-diameter stress amplitude
+    S      = 2 × A_unit × (A/D)                 stress range (ψ = γ_s = 1, CSF = 0)
     Valid for screening; FEA mode shapes give accurate values.
 """
 from __future__ import annotations
 
 import math
 
-from .models import PipeSpanInput
+from .models import BoundaryConditionF105, PipeSpanInput
 from .span_natural_frequency import SpanNaturalFrequency, _validate_finite
+
+# DNV-RP-F105 (Feb 2006) Table 6-1, C4. FIXED_PINNED is not in the table:
+# it keeps the earlier peak-curvature factor 1.8 expressed as 1.8 π²/2.
+_C4_TABLE_6_1 = {
+    BoundaryConditionF105.PINNED_PINNED: 4.93,
+    BoundaryConditionF105.FIXED_FIXED: 14.1,
+    BoundaryConditionF105.FIXED_PINNED: 1.8 * math.pi**2 / 2.0,
+}
 
 
 class SpanVIVAmplitude:
@@ -146,38 +155,29 @@ class SpanVIVAmplitude:
     def stress_from_amplitude(
         self, A_over_D: float, fn: float, mode: str = "IL"
     ) -> float:
-        """Bending stress range Δσ from VIV amplitude [MPa] (screening level).
+        """VIV stress range S [MPa] (DNV-RP-F105 Feb 2006, screening level).
 
-        VIV motion is sinusoidal and zero-mean (fully reversed), so:
-            Δσ = 2 × σ_peak_one_side
+        Unit-diameter stress amplitude, Sec 6.7 Eq 6.9 (CSF = 0):
+            A_unit = C4 × D (D − t) × E / L²
+        Stress range, Sec 4.3.3 / 4.4.3 (ψ = γ_s = 1):
+            S = 2 × A_unit × A/D
 
-        Formula for first bending mode (F105 Sec 6.5 / screening level):
-            σ_peak = κ_peak × EI × amplitude_m × (D/2) / I_section
-            Δσ     = 2 × σ_peak   (full stress range for S-N fatigue input)
-
-        κ_peak = (π/L)² × Cbc  where Cbc is BC-dependent peak curvature:
-            pinned-pinned: 1.0  (max at midspan)
-            fixed-pinned:  1.8  (max at fixed end)
-            fixed-fixed:   2.3  (max at fixed ends)
+        C4 per Table 6-1: pinned-pinned 4.93, fixed-fixed 14.1 (#5795).
+        Table 6-1 has no fixed-pinned value; fixed-pinned keeps the module's
+        earlier curvature factor 1.8, i.e. C4 = 1.8 π²/2 = 8.88 (unsourced).
+        E is taken as EI / I_steel so that it matches the supplied EI.
         """
         if A_over_D <= 0.0:
             return 0.0
         inp = self._inp
-        from .models import BoundaryConditionF105
-        _CBC = {
-            BoundaryConditionF105.PINNED_PINNED: 1.0,
-            BoundaryConditionF105.FIXED_PINNED: 1.8,
-            BoundaryConditionF105.FIXED_FIXED: 2.3,
-        }
-        Cbc = _CBC.get(inp.bc, 1.0)
-        amplitude_m = A_over_D * inp.od_m
-        k_wave = math.pi / inp.span_length_m       # first-mode wavenumber
-        M_peak = (k_wave**2 * Cbc) * self._EI * amplitude_m
-        id_m = inp.od_m - 2.0 * inp.wt_m
-        I_sec = math.pi / 64.0 * (inp.od_m**4 - id_m**4)
-        sigma_peak_pa = M_peak * (inp.od_m / 2.0) / I_sec
-        # Stress range: fully-reversed VIV cycle → Δσ = 2 × σ_peak
-        return 2.0 * sigma_peak_pa / 1.0e6  # Pa → MPa
+        c4 = _C4_TABLE_6_1.get(inp.bc, _C4_TABLE_6_1[BoundaryConditionF105.PINNED_PINNED])
+        D = inp.od_m
+        t = inp.wt_m
+        id_m = D - 2.0 * t
+        I_sec = math.pi / 64.0 * (D**4 - id_m**4)
+        E = self._EI / I_sec
+        unit_stress_pa = c4 * D * (D - t) * E / inp.span_length_m**2
+        return 2.0 * unit_stress_pa * A_over_D / 1.0e6  # Pa → MPa
 
 
 # ---------------------------------------------------------------------------

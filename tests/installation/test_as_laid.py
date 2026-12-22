@@ -44,7 +44,7 @@ def test_tangent_stinger_and_retained_state():
 def test_hand_checks_for_both_load_cases():
     results = worked_example()
     for name, force, ratio, uplift, sag, il, cf, damage in (
-        ("relaxed", -314410.59, 0.428235, 0, 0, 0.520962, 0.520962, 0.329148),
+        ("relaxed", -314410.59, 0.428235, 0, 0, 0.520962, 0.520962, 0.253451),
         (
             "retained",
             -114410.59,
@@ -53,7 +53,7 @@ def test_hand_checks_for_both_load_cases():
             0.036,
             0.791864,
             0.790729,
-            0.00187083,
+            0.00144058,
         ),
     ):
         case = results[name]
@@ -124,7 +124,7 @@ def test_curvature_alone_changes_sag_frequency_and_damage():
     curved = _screen(span)
     assert straight.lateral == curved.lateral
     assert straight.span.fn_IL_hz == pytest.approx(0.789593)
-    assert straight.span.damage_per_year == pytest.approx(0.00197407, rel=5e-6)
+    assert straight.span.damage_per_year == pytest.approx(0.00152008, rel=5e-6)
     assert curved.span.damage_per_year < straight.span.damage_per_year
     assert span.sag_m == span.effective_axial_force_N == 0
 

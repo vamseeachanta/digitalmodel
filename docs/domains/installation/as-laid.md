@@ -29,7 +29,7 @@ alternative locations under the same restrained force.
 | Span sag (m) | 0 | 0.036 |
 | In-line frequency (Hz) | 0.520962 | 0.791864 |
 | Cross-flow frequency (Hz) | 0.520962 | 0.790729 |
-| Annual VIV damage | 0.329148 | 0.00187083 |
+| Annual VIV damage | 0.253451 | 0.00144058 |
 
 ## What was already available
 
