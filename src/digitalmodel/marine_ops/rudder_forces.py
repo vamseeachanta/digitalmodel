@@ -18,6 +18,10 @@ A rudder outline made of simple pieces (rectangles, triangles) has total area
 Inflow speed with a current: ``V = 0.51444 (V_s - V_c cos(theta))`` m/s for
 speeds in knots and ``theta`` the angle between the current direction and the
 heading (head current at ``theta = 180`` deg adds to the speed through water).
+
+Source status: the 1.7 % area ratio and ``beta = 580`` are textbook values
+taken as the source workbook gave them; the publisher text and edition were
+not verified. Both are parameters.
 """
 
 from __future__ import annotations

@@ -13,7 +13,15 @@
   waterplane inertia ``c L B^3 / 12`` and metacentric radius ``BM = I / V``;
   heel from a heeling lever ``theta = asin(lever / GM)``.
 
-Units: any consistent set unless stated.
+Source status: the wind-pressure form is cited to the ABS MODU Rules as the
+source workbook did; the edition was not verified. The same 0.0623 (kgf/m2,
+m/s) and 0.00338 (lbf/ft2, knots) coefficients appear in the ABS Guide for
+Position Mooring Systems. The block-coefficient hydrostatics are textbook.
+
+Units: any consistent set unless stated. ``abs_wind_pressure`` returns
+kgf/m2 with the default factor and V in m/s, or lbf/ft2 with
+``ABS_WIND_PRESSURE_FACTOR_PSF_KNOTS`` and V in knots; multiply kgf/m2 by
+9.80665 for Pa before using it with SI areas and forces.
 """
 
 from __future__ import annotations
@@ -44,7 +52,9 @@ def _nonneg(**values: float) -> None:
 
 def abs_wind_pressure(speed: float, height_coefficient: float = 1.0, shape_coefficient: float = 1.0,
                       factor: float = ABS_WIND_PRESSURE_FACTOR_KGF_M2) -> float:
-    """Wind pressure ``f V^2 C_h C_s`` (ABS MODU form; default kgf/m2 with V in m/s)."""
+    """Wind pressure ``f V^2 C_h C_s``: kgf/m2 for V in m/s (default factor 0.0623),
+    or lbf/ft2 for V in knots (factor 0.00338). Not Pa: 1 kgf/m2 = 9.80665 Pa.
+    """
     _nonneg(speed=speed, height_coefficient=height_coefficient, shape_coefficient=shape_coefficient, factor=factor)
     return factor * speed**2 * height_coefficient * shape_coefficient
 

@@ -48,6 +48,7 @@ __all__ = [
     "scf_ring_stiffener",
     "scf_conical_transition",
     "weld_profiling_factors",
+    "profiled_hot_spot_stress",
     "surface_finish_factor_en13445",
     "scf_surface_roughness",
 ]
@@ -255,8 +256,11 @@ def scf_girth_weld_thickness_transition(
     S-N data and may be deducted by the caller). The SCF applies to the
     nominal stress in the thinner pipe.
 
-    The same expression with ``L`` the weld cap width is used for the cap side
-    of pipeline girth welds in DNV-OS-F101 (2013), Appendix B.
+    The same expression with ``L`` the weld cap width gives the cap-side SCF
+    of pipeline girth welds in DNV-OS-F101 (2013), Appendix A, eqs. (A.2) to
+    (A.6). Restrictions stated there and not checked here: eq. (A.2) is for
+    ``T/t < 2``; the root-side scaling (A.6, :func:`scf_weld_root_from_cap`)
+    is qualified for welds made from one side with internal flaws only.
     """
     _check_walls(delta, t_min, t_max)
     require_inputs(weld_width=(weld_width, "nonnegative"))
@@ -269,7 +273,11 @@ def scf_girth_weld_thickness_transition(
 def scf_weld_root_from_cap(scf_cap: float, root_width: float, cap_width: float) -> float:
     """Root-side SCF scaled from the cap-side SCF by the weld widths.
 
-    DNV-OS-F101 (2013), Appendix B: ``SCF_root = 1 + (SCF_cap - 1) L_root / L_cap``.
+    DNV-OS-F101 (2013), Appendix A, eq. (A.6):
+    ``SCF_root = 1 + (SCF_cap - 1) L_root / L_cap``. The appendix qualifies it
+    for single-sided girth welds with internal (root) flaws; the cap SCF it
+    scales comes from eq. (A.2), which is limited to ``T/t < 2``. Neither
+    restriction is checked here.
     """
     require_inputs(scf_cap=(scf_cap, "positive"), root_width=(root_width, "nonnegative"),
                    cap_width=(cap_width, "positive"))
@@ -421,14 +429,33 @@ def weld_profiling_factors(t: float, radius: float, toe_angle_deg: float) -> tup
         beta  = 0.60 + 0.13 (tan phi)^0.25 (T/R)^0.5
 
     ``T`` plate or pipe thickness, ``R`` radius of the weld profile, ``phi`` toe
-    angle. Returns ``(alpha, beta)``; their product is the reduction on the
-    hot-spot stress in the section, and the larger value is a conservative
-    single factor.
+    angle. Returns ``(alpha, beta)``.
+
+    The two factors act on different stress components and are not
+    multiplied: ``alpha`` reduces the membrane part and ``beta`` the bending
+    part of the hot-spot stress, and the reduced parts are added
+    (DNV-RP-C203 (2011) eq. (7.2.1)); see :func:`profiled_hot_spot_stress`.
+    Example: ``alpha = 0.64``, ``beta = 0.73`` with 50 MPa membrane and
+    50 MPa bending gives ``0.64 * 50 + 0.73 * 50 = 68.5 MPa``; the product
+    ``0.64 * 0.73 * 100 = 46.72 MPa`` would be unconservative.
     """
     require_inputs(t=(t, "positive"), radius=(radius, "positive"),
                    toe_angle_deg=(toe_angle_deg, "nonnegative"))
     shape = math.tan(toe_angle_deg * math.pi / 180.0) ** 0.25 * (t / radius) ** 0.5
     return 0.47 + 0.17 * shape, 0.6 + 0.13 * shape
+
+
+def profiled_hot_spot_stress(membrane: float, bending: float, alpha: float, beta: float) -> float:
+    """Hot-spot stress at a profiled weld, DNV-RP-C203 (2011) eq. (7.2.1).
+
+    ``sigma = alpha * sigma_membrane + beta * sigma_bending``, with the factors
+    from :func:`weld_profiling_factors` and the membrane and bending parts of
+    the hot-spot stress in consistent units (e.g. MPa). Signed components are
+    kept, so a bending part opposite in sign to the membrane part reduces the
+    result.
+    """
+    require_inputs(alpha=(alpha, "positive"), beta=(beta, "positive"))
+    return alpha * membrane + beta * bending
 
 
 def surface_finish_factor_en13445(rz_um: float, rm_mpa: float) -> float:

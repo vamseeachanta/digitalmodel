@@ -8,12 +8,15 @@ Stay Cables* (Kumarasena et al., 2007):
   with ``zeta`` the damping ratio. Note the absence of the factor ``2 delta``
   or ``4 pi`` used in other codes (compare
   :func:`digitalmodel.wind.vortex.scruton_number`);
-* the FHWA mass-damping guide: ``Sc > 10`` suppresses most large-amplitude
-  vibration of inclined cables, ``5 < Sc <= 10`` is borderline and smaller
-  values are susceptible (limits are arguments);
+* the FHWA mass-damping criterion (Ch. 4): ``Sc > 10`` in general, and
+  ``Sc > 5`` only where an effective surface treatment is provided against
+  rain-wind vibration. :func:`fhwa_mass_damping_category` maps a Scruton
+  number to three labels; those labels are a workbook screening heuristic,
+  not FHWA probability classes (limits are arguments);
 * critical speed of dry inclined galloping or wake galloping,
   ``U_crit = c f D sqrt(Sc)``, with ``c`` about 40 for dry inclined galloping
-  (Saito et al.) and 20 to 80 (typically 25) for wake galloping of cable groups;
+  (Saito et al.) and, for wake galloping of cable groups, 25 or 80 depending
+  on the cable spacing (FHWA Ch. 3); ``c`` is an argument;
 * reduced velocity ``U / (f D)`` and Reynolds number ``U D / nu``;
 * the vortex-resonance amplitude of a taut cable vibrating in a sine mode,
   ``y0 / D = c (C_L / Sc) (1 / St)**2``. Equating the modal lift work
@@ -85,8 +88,9 @@ def fhwa_mass_damping_category(scruton: float, upper: float = 10.0, lower: float
 
     Returns ``"unlikely"`` above ``upper``, ``"possible"`` above ``lower`` and
     ``"probable"`` otherwise (large-amplitude vibration of inclined cables).
-    The FHWA guide states ``Sc > 10`` as the general criterion and ``Sc > 5``
-    where effective vibration control is provided; the three labels between
+    The FHWA guide (Ch. 4) states ``Sc > 10`` as the general criterion and
+    ``Sc > 5`` only where an effective surface treatment is provided against
+    rain-wind vibration; the three labels between
     and beyond those values are a workbook screening convention, not
     probability classes from the guide.
     """

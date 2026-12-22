@@ -35,16 +35,19 @@ Two families of closed-form checks are collected here.
    mm, MPa. Sling angles are from vertical and limited to 0 to 45 degrees,
    the range DNV 2.7-1 covers.
 
-   Edition basis. The workbook this came from cites API 17D Annex K; that
-   text was not available, and no Annex K equation is claimed. The tension and
-   bending margins 1.67 and 1.52, the shear margin 1.44 applied to the shear
-   yield strength, the 0.75 to 0.90 jaw-width rule, the 1.75 radius rule, the
-   half-thickness weld, the 30 degree spread and the 12.7/25.4 mm clearance
-   agree with the padeye equations of the later public edition (API 17D,
-   2021, Annex G). The 1.03/1.06 hole factors, the 5 and 3 load factors used
-   with a lift amplification factor, and the 0.85 factor for reusable
-   equipment are workbook values not checked against any edition. All of
-   them are parameters.
+   Edition basis: API Spec 17D (2021), Annex G (padeye design). The
+   acceptance limits in ``api17d_checks`` are the Annex G limits as reviewed
+   (G.11, G.14 and G.22): tear-out at most 0.85 Sy, weld shear and maximum
+   shear at most Sy / 2.5, tension at most Sy / 1.67 and bending at most
+   Sy / 1.52, the same for every equipment type. The 0.75 to 0.90 jaw-width
+   rule, the 1.75 radius rule, the half-thickness weld, the 30 degree spread
+   and the 12.7/25.4 mm clearance also follow Annex G. The source workbook's
+   own policy (a 0.85 reduction of Sy for reusable equipment only, and a
+   1.44 margin on Sy / sqrt(3) for shear) is kept apart in
+   ``api17d_workbook_policy_checks``; it is not a code check. The 1.03/1.06
+   hole factors and the 5 and 3 load factors used with a lift amplification
+   factor are workbook values not checked against any edition. All of them
+   are parameters.
 
 Results are nominal (P/A, Mc/I) stresses; contact peaks, pin bending and
 hole ovalisation are not included.
@@ -88,6 +91,7 @@ __all__ = [
     "api17d_weld_stresses",
     "api17d_tearout_stress",
     "api17d_checks",
+    "api17d_workbook_policy_checks",
 ]
 
 
@@ -263,7 +267,7 @@ def combined_stress(fx: float, fy: float, fs: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# 2. API Spec 17D Annex K form padeye sizing
+# 2. API Spec 17D (2021) Annex G padeye sizing
 # ---------------------------------------------------------------------------
 
 
@@ -451,26 +455,60 @@ def api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: flo
 
 
 def api17d_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses, *,
-                  reusable: bool, reusable_factor: float = 0.85,
-                  shear_sf: float = 1.44, tension_sf: float = 1.67,
-                  bending_sf: float = 1.52,
-                  shear_yield_ratio: float = 1.0 / math.sqrt(3.0)) -> dict[str, bool]:
-    """Pass/fail of the tear-out and weld stress checks.
+                  tearout_factor: float = 0.85, shear_divisor: float = 2.5,
+                  tension_sf: float = 1.67, bending_sf: float = 1.52) -> dict[str, bool]:
+    """Pass/fail of the API 17D (2021) Annex G tear-out and weld stress limits.
 
-    Permanently installed equipment uses ``S = Sy``; reusable lifting
-    equipment uses ``S = 0.85 Sy`` (workbook value). Tear-out must not exceed
-    ``S``. Tension and bending need ``S / stress >= 1.67`` and ``1.52``.
-    Shear and maximum shear are compared with the shear yield strength
-    ``S / sqrt(3)``: ``(S / sqrt(3)) / stress >= 1.44``, which allows about
-    ``0.40 S`` (a yield-to-shear ratio of 2.5), not ``S / 1.44``. A zero
-    stress passes; a negative stress is checked by magnitude.
+    With ``Sy`` the specified minimum yield strength (MPa):
+
+    * tear-out ``<= 0.85 Sy``;
+    * weld shear ``Ss`` and maximum shear ``tau_max`` ``<= Sy / 2.5``;
+    * weld tension ``ST <= Sy / 1.67`` and bending ``SB <= Sy / 1.52``.
+
+    The limits do not depend on whether the equipment is reusable or
+    permanently installed. A stress equal to its limit passes. A zero stress
+    passes; a negative weld stress is checked by magnitude; a negative
+    tear-out stress fails. The source workbook's own rules are in
+    :func:`api17d_workbook_policy_checks`.
     """
-    s = _pos(yield_mpa, "yield_mpa") * (reusable_factor if reusable else 1.0)
-    shear_yield = _pos(shear_yield_ratio, "shear_yield_ratio") * s
+    sy = _pos(yield_mpa, "yield_mpa")
+    tearout_limit = _pos(tearout_factor, "tearout_factor") * sy
+    shear_limit = sy / _pos(shear_divisor, "shear_divisor")
     return {
-        "tearout": 0.0 <= tearout <= s,
-        "shear": abs(weld.shear_stress) * shear_sf <= shear_yield,
-        "tension": abs(weld.tensile_stress) * tension_sf <= s,
-        "bending": abs(weld.bending_stress) * bending_sf <= s,
-        "max_shear": abs(weld.max_shear_stress) * shear_sf <= shear_yield,
+        "tearout": 0.0 <= tearout <= tearout_limit,
+        "shear": abs(weld.shear_stress) <= shear_limit,
+        "tension": abs(weld.tensile_stress) <= sy / _pos(tension_sf, "tension_sf"),
+        "bending": abs(weld.bending_stress) <= sy / _pos(bending_sf, "bending_sf"),
+        "max_shear": abs(weld.max_shear_stress) <= shear_limit,
     }
+
+
+def api17d_workbook_policy_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses, *,
+                                  reusable: bool, reusable_factor: float = 0.85,
+                                  shear_sf: float = 1.44,
+                                  shear_yield_ratio: float = 1.0 / math.sqrt(3.0),
+                                  tension_sf: float = 1.67,
+                                  bending_sf: float = 1.52) -> dict[str, bool]:
+    """The source workbook's acceptance policy, kept apart from the code check.
+
+    Workbook rule, not an API 17D clause: ``S = 0.85 Sy`` for reusable
+    equipment and ``S = Sy`` otherwise; tear-out ``<= S``; shear and maximum
+    shear ``<= (S / sqrt(3)) / 1.44``; tension ``<= S / 1.67``; bending
+    ``<= S / 1.52``. Each result is combined (logical AND) with
+    :func:`api17d_checks`, so this policy can only be stricter than Annex G,
+    never more permissive. For permanent equipment it allowed tear-out up to
+    ``Sy`` and shear up to about ``0.401 Sy``, both above the Annex G limits;
+    that is why the code check no longer uses it.
+    """
+    sy = _pos(yield_mpa, "yield_mpa")
+    s = sy * (_pos(reusable_factor, "reusable_factor") if reusable else 1.0)
+    shear_limit = _pos(shear_yield_ratio, "shear_yield_ratio") * s / _pos(shear_sf, "shear_sf")
+    policy = {
+        "tearout": 0.0 <= tearout <= s,
+        "shear": abs(weld.shear_stress) <= shear_limit,
+        "tension": abs(weld.tensile_stress) <= s / _pos(tension_sf, "tension_sf"),
+        "bending": abs(weld.bending_stress) <= s / _pos(bending_sf, "bending_sf"),
+        "max_shear": abs(weld.max_shear_stress) <= shear_limit,
+    }
+    code = api17d_checks(sy, tearout, weld)
+    return {k: policy[k] and code[k] for k in policy}

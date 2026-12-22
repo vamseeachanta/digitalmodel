@@ -196,7 +196,10 @@ def submerged_string_weight_to_depth(
 def weight_on_bit(string_weight_n: float, utilisation_ratio: float) -> float:
     """Weight on bit applied while jetting: ``R`` times the submerged string weight.
 
-    SPE 77357 (2002) recommends ``R`` about 0.8 and below 1.0.
+    SPE 77357 (2002) recommends ``R`` about 0.8 and below 1.0. The result has
+    the unit of ``string_weight_n`` (N from :func:`string_weight`).
+    :func:`jetted_conductor_capacity` takes ``Q0`` in kN, so divide by 1000:
+    ``jetted_conductor_capacity(weight_on_bit(w_n, 0.8) / 1000.0, ...)``.
     """
     r = _finite("utilisation_ratio", utilisation_ratio, nonnegative=True)
     return _finite("string_weight_n", string_weight_n) * r
@@ -352,7 +355,8 @@ def jetted_conductor_capacity(
 
     ``Q(t) = Q0 + k Su_avg (2 + log10 t) pi D z``
 
-    ``Q0`` is the weight on bit while jetting (see :func:`weight_on_bit`),
+    ``Q0`` is the weight on bit while jetting in kN (:func:`weight_on_bit`
+    returns N for a weight in N; divide it by 1000),
     ``Su_avg`` the undrained shear strength averaged over the penetration
     ``z`` (see :func:`depth_averaged_profile`), ``k`` the set-up factor
     (0.055 was derived for Gulf of Mexico clays). At ``t = 0.01`` day the

@@ -1,4 +1,4 @@
-"""Hand-worked checks of the built-up padeye and API 17D Annex K padeye functions."""
+"""Hand-worked checks of the built-up padeye and API 17D (2021) Annex G padeye functions."""
 import math
 
 import pytest
@@ -119,9 +119,9 @@ def test_api17d_stresses_and_checks():
     assert w.bending_stress == pytest.approx(w.out_of_plane_bending_stress)
     sd = w.bending_stress + 1.0e5 / aw
     assert w.max_shear_stress == pytest.approx(math.sqrt((sd / 2) ** 2 + (5000 / aw) ** 2))
-    ok = P.api17d_checks(345.0, 100.0, w, reusable=True)
+    ok = P.api17d_checks(345.0, 100.0, w)
     assert all(ok.values())
-    assert not P.api17d_checks(345.0, 300.0, w, reusable=True)["tearout"]  # 300 > 0.85 * 345
+    assert not P.api17d_checks(345.0, 300.0, w)["tearout"]  # 300 > 0.85 * 345 = 293.25
 
 
 def test_side_force_uses_static_sling_load_and_both_axes():
@@ -138,7 +138,7 @@ def test_zero_side_force_does_not_divide_by_zero():
     w = P.api17d_weld_stresses(1.0e5, 0.0, 15.0, 200.0, 30.0, 70.0,
                                static_sling_load_n=1.0e5, side_load_fraction=0.0)
     assert w.shear_stress == 0.0 and w.bending_stress == 0.0
-    ok = P.api17d_checks(345.0, 100.0, w, reusable=False)
+    ok = P.api17d_checks(345.0, 100.0, w)
     assert ok["shear"] and ok["bending"]
 
 
@@ -148,19 +148,65 @@ def _weld(shear=0.0, tension=0.0, bending=0.0):
                                 0.0, 0.0, bending, sd, math.sqrt((sd / 2) ** 2 + shear ** 2))
 
 
-@pytest.mark.parametrize("ratio, passes", [(0.39, True), (0.41, False), (0.50, False)])
-def test_shear_margin_is_on_shear_yield(ratio, passes):
-    # 1.44 on Sy / sqrt(3) allows 0.401 Sy; comparing Sy directly would allow 0.694 Sy
-    fy = 345.0
-    ok = P.api17d_checks(fy, 100.0, _weld(shear=ratio * fy), reusable=False)
-    assert ok["shear"] is passes
-    assert ok["max_shear"] is passes
+# Annex G limits at Sy = 345 MPa: tear-out 0.85 Sy = 293.25, shear Sy / 2.5 = 138.0,
+# tension Sy / 1.67 = 206.587, bending Sy / 1.52 = 226.974 MPa.
+FY = 345.0
+LIMITS = {"tearout": 293.25, "shear": 138.0, "tension": FY / 1.67, "bending": FY / 1.52}
+
+
+def _case(check, stress):
+    tear = stress if check == "tearout" else 100.0
+    weld = _weld(**{check: stress}) if check in ("shear", "tension", "bending") else _weld()
+    return tear, weld
+
+
+@pytest.mark.parametrize("check", ["tearout", "shear", "tension", "bending"])
+@pytest.mark.parametrize("reusable", [True, False])
+def test_annex_g_limit_equality_passes_and_just_above_fails(check, reusable):
+    # the code check has no equipment-type switch; the workbook policy may only be stricter
+    limit = LIMITS[check]
+    tear, weld = _case(check, limit)
+    assert P.api17d_checks(FY, tear, weld)[check] is True
+    tear, weld = _case(check, limit * (1 + 1e-6))
+    assert P.api17d_checks(FY, tear, weld)[check] is False
+    assert P.api17d_workbook_policy_checks(FY, tear, weld, reusable=reusable)[check] is False
+
+
+def test_review_false_passes_now_fail():
+    # shear 138.1 MPa, tear-out 300 MPa, permanent equipment: the old rule passed all five
+    ok = P.api17d_checks(FY, 300.0, _weld(shear=138.1))
+    assert not ok["tearout"] and not ok["shear"]
+    pol = P.api17d_workbook_policy_checks(FY, 300.0, _weld(shear=138.1), reusable=False)
+    assert not pol["tearout"] and not pol["shear"]
+    # the old rule allowed (345 / sqrt(3)) / 1.44 = 138.3235 MPa shear
+    assert (FY / math.sqrt(3)) / 1.44 == pytest.approx(138.3235, abs=1e-4)
+    assert not P.api17d_checks(FY, 100.0, _weld(shear=138.3))["shear"]
+
+
+def test_max_shear_limit_is_sy_over_2_5():
+    # direct stress alone: tau_max = SD / 2; SD = 276 MPa gives 138 MPa exactly
+    assert P.api17d_checks(FY, 100.0, _weld(tension=276.0))["max_shear"] is True
+    assert P.api17d_checks(FY, 100.0, _weld(tension=276.1))["max_shear"] is False
+
+
+def test_workbook_policy_reusable_is_stricter_only():
+    # reusable: S = 0.85 Sy; tension limit 0.85 * 345 / 1.67 = 175.60 MPa
+    t = 180.0
+    assert P.api17d_checks(FY, 100.0, _weld(tension=t))["tension"]
+    assert not P.api17d_workbook_policy_checks(FY, 100.0, _weld(tension=t), reusable=True)["tension"]
+    assert P.api17d_workbook_policy_checks(FY, 100.0, _weld(tension=t), reusable=False)["tension"]
+    # reusable tear-out limit 0.85 Sy equals the Annex G limit
+    assert P.api17d_workbook_policy_checks(FY, 293.25, _weld(), reusable=True)["tearout"]
+
+
+def test_negative_tearout_fails():
+    assert not P.api17d_checks(FY, -1.0, _weld())["tearout"]
 
 
 def test_failing_tension_bending_and_max_shear_cases():
     fy = 345.0
-    assert not P.api17d_checks(fy, 100.0, _weld(tension=fy / 1.60), reusable=False)["tension"]
-    assert P.api17d_checks(fy, 100.0, _weld(tension=fy / 1.70), reusable=False)["tension"]
-    assert not P.api17d_checks(fy, 100.0, _weld(bending=fy / 1.50), reusable=False)["bending"]
-    # direct stress alone of 0.85 Sy gives tau_max = 0.425 Sy > 0.401 Sy
-    assert not P.api17d_checks(fy, 100.0, _weld(tension=0.85 * fy), reusable=False)["max_shear"]
+    assert not P.api17d_checks(fy, 100.0, _weld(tension=fy / 1.60))["tension"]
+    assert P.api17d_checks(fy, 100.0, _weld(tension=fy / 1.70))["tension"]
+    assert not P.api17d_checks(fy, 100.0, _weld(bending=fy / 1.50))["bending"]
+    # direct stress alone of 0.85 Sy gives tau_max = 0.425 Sy > 0.40 Sy
+    assert not P.api17d_checks(fy, 100.0, _weld(tension=0.85 * fy))["max_shear"]

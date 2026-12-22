@@ -83,7 +83,7 @@ def allowable_hoop_stress(smys: float, design_factor: float, joint_factor: float
 
 
 def wall_for_allowable_hoop_stress(p_i: float, p_e: float, D: float, allowable: float) -> float:
-    """Least wall for which :func:`offshore_hoop_stress` does not exceed ``allowable``.
+    """A sufficient wall for which :func:`offshore_hoop_stress` does not exceed ``allowable``.
 
     The forward stress falls with wall thickness but jumps down where D/t
     passes below 30 (the ``D - t`` form takes over). So:
@@ -95,6 +95,8 @@ def wall_for_allowable_hoop_stress(p_i: float, p_e: float, D: float, allowable: 
     * otherwise the allowable lies inside the jump (``14.5 dP <= S < 15 dP``):
       no wall gives exactly ``S``, any wall just thicker than ``D/30`` passes,
       and the thin-wall value (which is thicker than ``D/30``) is returned.
+      It is sufficient, not least: the passing walls form an open interval
+      above ``D/30``, which has no least member.
     """
     _v.positive("D", D)
     _v.positive("allowable", allowable)
