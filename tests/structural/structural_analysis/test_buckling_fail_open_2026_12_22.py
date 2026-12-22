@@ -103,7 +103,7 @@ def test_unknown_buckling_curve_is_refused(curve):
     {"sigma_x": 100.0, "sigma_y": float("inf")},
 ])
 def test_grillage_refuses_non_finite_stress(stresses):
-    """sigma_y = NaN gave utilization 0.798 and passes=True; sigma_y = 100 gives FAIL 1.364."""
+    """sigma_y = NaN gave utilization 0.889 and passes=True; sigma_y = 150 gives FAIL 1.166."""
     with pytest.raises(ValueError):
         GrillageBucklingAnalyzer(STEEL_AH36).check_grillage(_grillage(), **stresses)
 
