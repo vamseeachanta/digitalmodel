@@ -49865,8 +49865,8 @@ rejected_candidates:
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a6849727743
-  symbol: OrcaWaveMCPServer._setup_lifecycle
-  line: 133
+  symbol: OrcaWaveMCPServer._lifespan
+  line: 137
   families:
   - *a39dabc73ba
   disposition: needs_review
