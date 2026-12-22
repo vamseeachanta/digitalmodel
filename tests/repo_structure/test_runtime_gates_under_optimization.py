@@ -15,6 +15,7 @@ tests cover two things:
 from __future__ import annotations
 
 import ast
+import os
 import subprocess
 import sys
 import textwrap
@@ -88,12 +89,16 @@ def test_none_narrowing_classifier():
 
 
 def _run_optimized(code: str) -> subprocess.CompletedProcess:
+    # The child imports what this test process imports (conftest path setup).
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+    env.pop("PYTHONOPTIMIZE", None)
     return subprocess.run(
         [sys.executable, "-O", "-c", textwrap.dedent(code)],
         capture_output=True,
         text=True,
         timeout=120,
         cwd=ROOT,
+        env=env,
     )
 
 
