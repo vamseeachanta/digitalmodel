@@ -222,9 +222,69 @@ def test_accumulated_damage_overflow_is_rejected(cfg):
     """
     settings = cfg[MODULE]
     settings["tn_curve"]["intercept"] = 1.0
+    # A full-MBL range needs a trough at zero: mean 5 - half range 5 = minimum 0 (#2744).
+    settings["lines"][0]["min_tension_kN"] = 0.0
     settings["lines"][0]["tension_range_bins"] = [
         {"tension_range_kN": 10.0, "n_cycles": 1e308},
         {"tension_range_kN": 10.0, "n_cycles": 1e308},
     ]
     with pytest.raises(ValueError, match="test-line total_damage"):
         router(cfg)
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"mean_tension_kN": 10.0}, "mean_tension_kN"),
+        ({"mean_tension_kN": 12.0}, "mean_tension_kN"),
+        ({"min_tension_kN": 6.0}, "min_tension_kN"),
+        ({"min_tension_kN": 15.0}, "min_tension_kN"),
+        ({"tension_range_bins": [{"tension_range_kN": 11.0, "n_cycles": 1.0}]},
+         "tension_range_kN bin 0"),
+        ({"tension_range_bins": [{"tension_range_kN": 2.0, "n_cycles": 1.0},
+                                 {"tension_range_kN": 6.2, "n_cycles": 1.0}]},
+         "tension_range_kN bin 1"),
+    ],
+    ids=["mean-equals-mbl", "mean-above-mbl", "min-above-mean", "min-above-mbl",
+         "range-above-mbl", "trough-below-minimum"],
+)
+def test_inconsistent_tensions_are_refused(cfg, changes, field):
+    """#2744 item 3: 0 <= min <= mean < MBL, range <= MBL and range/2 <= mean - min.
+
+    Fixture: MBL 10, mean 5, minimum 2, so a range above 2 x (5 - 2) = 6 puts the trough
+    below the stated minimum tension. A minimum of 15 entered for 1.5 (the audit example)
+    would otherwise give a passing compression margin.
+    """
+    cfg[MODULE]["lines"][0].update(changes)
+    with pytest.raises(ValueError, match=re.escape(f"test-line {field}")):
+        router(cfg)
+    assert not list(Path(cfg[MODULE]["output_dir"]).glob("*.csv"))
+
+
+def test_range_at_trough_limit_is_accepted(cfg):
+    """A range of exactly 2 x (mean - min) = 6 reaches the minimum tension and is accepted."""
+    cfg[MODULE]["lines"][0]["tension_range_bins"] = [{"tension_range_kN": 6.0, "n_cycles": 1.0}]
+    assert router(cfg)[MODULE]["lines"][0]["total_damage"] > 0.0
+
+
+@pytest.mark.parametrize("models", [(), ("tn_curve",), ("creep",)],
+                         ids=["none", "tn-only", "creep-only"])
+def test_unnamed_synthetic_fibre_needs_its_own_models(cfg, models):
+    """#2744 item 4: SYNTHETIC may be nylon or HMPE, so it escalates like HMPE."""
+    settings = cfg[MODULE]
+    line = settings["lines"][0]
+    line["material"] = "SYNTHETIC"
+    for key in models:
+        line[key] = deepcopy(settings[key])
+    with pytest.raises(ValueError, match="SYNTHETIC requires a material-specific"):
+        router(cfg)
+
+
+def test_unnamed_synthetic_fibre_runs_on_its_own_models(cfg):
+    settings = cfg[MODULE]
+    line = settings["lines"][0]
+    line.update(material="SYNTHETIC", tn_curve=deepcopy(settings["tn_curve"]),
+                creep=deepcopy(settings["creep"]))
+    summary = router(cfg)[MODULE]["lines"][0]
+    assert summary["material"] == "SYNTHETIC"
+    assert summary["total_damage"] == pytest.approx(1 / 25, rel=1e-12, abs=0.0)

@@ -20,8 +20,9 @@ from digitalmodel.common.limits import within_limit
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 METALLIC_MATERIALS = {"CHAIN", "STEEL-WIRE", "STEEL_WIRE", "WIRE"}
-DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER", "SYNTHETIC"}
-ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE"}
+DEFAULT_SYNTHETIC_MATERIALS = {"POLYESTER"}
+# A rope that names no fibre may be nylon or HMPE, so it needs its own models (#2744 item 4).
+ESCALATED_SYNTHETIC_MATERIALS = {"NYLON", "HMPE", "SYNTHETIC"}
 
 
 def router(cfg: dict) -> dict:
@@ -118,6 +119,7 @@ def _evaluate_line(
     tn = _tn_curve(line.get("tn_curve") or config_tn, f"{line_id} tn_curve")
     creep = _creep(line.get("creep") or config_creep, f"{line_id} creep")
     bins = _tension_bins(line, line_id)
+    _check_bins(line_id, bins, mbl, lm * mbl, min_tension_kn)
     rows, total_damage = _fatigue_rows(
         line_id,
         material,
@@ -163,7 +165,45 @@ def _line_inputs(
     temperature = line.get("temperature_C")
     if temperature is not None:
         temperature = _finite_float(line, "temperature_C", f"{line_id} temperature_C")
+    _check_tension_order(line_id, mbl, mean_tension, min_tension_kn)
     return line_id, material, mbl, mean_tension / mbl, min_tension_kn, temperature
+
+
+def _check_tension_order(
+    line_id: str, mbl: float, mean_tension: float, min_tension_kn: float
+) -> None:
+    """Refuse tensions that cannot belong to one line: 0 <= min <= mean < MBL (#2744 item 3)."""
+    if not mean_tension < mbl:
+        raise ValueError(
+            f"{line_id} mean_tension_kN ({mean_tension:g}) must be below MBL_kN ({mbl:g})"
+        )
+    if min_tension_kn > mean_tension:
+        raise ValueError(
+            f"{line_id} min_tension_kN ({min_tension_kn:g}) must not exceed "
+            f"mean_tension_kN ({mean_tension:g})"
+        )
+
+
+def _check_bins(
+    line_id: str,
+    bins: list[dict[str, float]],
+    mbl: float,
+    mean_tension: float,
+    min_tension_kn: float,
+) -> None:
+    """Refuse a tension range above MBL, or one whose trough lies below the minimum tension."""
+    for index, item in enumerate(bins):
+        rng = item["tension_range_kN"]
+        if rng > mbl:
+            raise ValueError(
+                f"{line_id} tension_range_kN bin {index} ({rng:g}) exceeds MBL_kN ({mbl:g})"
+            )
+        if 0.5 * rng > mean_tension - min_tension_kn:
+            raise ValueError(
+                f"{line_id} tension_range_kN bin {index} ({rng:g}): half the range exceeds "
+                f"mean_tension_kN - min_tension_kN ({mean_tension - min_tension_kn:g}); "
+                "the trough would lie below the stated minimum tension"
+            )
 
 
 def _fatigue_rows(
@@ -270,14 +310,17 @@ def _material(line: dict[str, Any]) -> str:
 def _validate_material_models(line: dict[str, Any], material: str) -> None:
     if material == "NYLON" and not line.get("tn_curve"):
         raise ValueError(_material_model_error(material))
-    if material == "HMPE" and (not line.get("tn_curve") or not line.get("creep")):
+    if material in ("HMPE", "SYNTHETIC") and (
+        not line.get("tn_curve") or not line.get("creep")
+    ):
         raise ValueError(_material_model_error(material))
 
 
 def _material_model_error(material: str) -> str:
     return (
         f"synthetic_rope_mooring_fatigue {material} requires a material-specific "
-        "T-N curve (and creep model for HMPE); escalate -- no validated default"
+        "T-N curve (and creep model for HMPE or an unnamed SYNTHETIC fibre); "
+        "escalate -- no validated default"
     )
 
 
