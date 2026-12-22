@@ -32,6 +32,7 @@ from ._scf_details import (
     scf_butt_weld_misalignment as scf_butt_weld_misalignment,
     scf_circumferential_groove as scf_circumferential_groove,
     scf_cruciform_joint as scf_cruciform_joint,
+    scf_cruciform_joint_c203 as scf_cruciform_joint_c203,
     scf_fillet_weld_toe as scf_fillet_weld_toe,
     scf_shoulder_fillet as scf_shoulder_fillet,
 )

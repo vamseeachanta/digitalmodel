@@ -54,6 +54,13 @@ CASES = {
     "corroded_pipe_pressure": (dict(outside_diameter_mm=508.0, wall_thickness_mm=12.7, defect_depth_mm=5.08,
                                     defect_length_mm=254.0, smys_mpa=360.0, smts_mpa=460.0, maop_mpa=11.45),
                                "ASME B31G (2012), original"),
+    "tubular_column_compression": (dict(outside_diameter_mm=508.0, wall_thickness_mm=12.7, effective_length_m=15.0,
+                                        yield_strength_mpa=345.0, axial_force_kn=2500.0),
+                                   "API RP 2A-WSD (21st edition)"),
+    "berthing_energy": (dict(displacement_t=50_000.0, lbp_m=175.0, beam_m=30.0, draft_m=11.0, dwt_t=40_000.0,
+                             water_depth_m=13.2, contact_x_from_bow_m=43.75, fender_rated_energy_knm=700.0),
+                        "PIANC WG33 (2002)"),
+    "lift_point_tension": (dict(gross_mass_t=40.0, net_area_mm2=4000.0, yield_strength_mpa=355.0), N001),
 }
 
 
