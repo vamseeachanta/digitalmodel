@@ -561,15 +561,18 @@ def dnv_f101_psf(
         gamma_d = gamma_d_factor(std_rel_depth, safety_class, edition=edition)
     if epsilon_d is None:
         epsilon_d = epsilon_d_fractile(std_rel_depth)
+    # #5749 review: the guard uses the adjusted depth as calculated.  The old
+    # 0.999 clip ran first, so gamma_d = 1 with (d/t)* >= 1 was tested as
+    # 0.999 and returned a positive allowable with no depth flag.  Below the
+    # guard gamma_d (d/t)* < 1 with gamma_d >= 1, so no clip is needed.
     dt_star = dt + epsilon_d * std_rel_depth
-    dt_star = min(dt_star, 0.999)
     Q = length_correction_factor(D, t, L)
     intact = _intact_pressure(t, f_u, D)
     # #1146 follow-up: guard the factored depth before the division.  At
-    # gamma_d (d/t)* >= 1 the numerator is <= 0; at gamma_d (d/t)* >= Q the
-    # denominator is also <= 0, which used to give a positive (false) capacity
-    # or a ZeroDivisionError.  Excessive factored depth leaves no capacity
-    # (BSEE TAP 265AH Sec. 3.3).
+    # gamma_d (d/t)* >= 1 the numerator is <= 0.  At gamma_d (d/t)* = Q the
+    # denominator is zero (ZeroDivisionError); above Q both terms are
+    # negative and the ratio was a positive (false) capacity.  Excessive
+    # factored depth leaves no capacity (BSEE TAP 265AH Sec. 3.3).
     factored_depth = gamma_d * dt_star
     depth_limit = factored_depth >= 1.0
     if depth_limit:

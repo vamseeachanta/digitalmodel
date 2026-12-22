@@ -520,7 +520,10 @@ def dnv_f101_combined_loading(
     )
     g_m = psf.details["gamma_m"]
     g_d = psf.details["gamma_d"]
+    # #5749 review: take the unclipped adjusted depth and the factored depth
+    # that dnv_f101_psf guarded, so both functions test the same value.
     dt_star = psf.details["d_over_t_star"]
+    factored_depth = psf.details["factored_depth"]
     f_u = smts_psi
     Q = psf.Q
     theta = c / (math.pi * D)
@@ -532,7 +535,6 @@ def dnv_f101_combined_loading(
             "(invalid geometry for Sec. 3.7.4)."
         )
     p_corr = psf.allowable_pressure_psi
-    factored_depth = g_d * dt_star
 
     applicability = merge(
         psf.applicability,

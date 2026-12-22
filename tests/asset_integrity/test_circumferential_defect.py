@@ -444,6 +444,52 @@ def test_factored_depth_exactly_one_is_no_capacity():
     assert r.allowable_pressure_psi == 0.0
 
 
+# #5749 review: with gamma_d = 1 the adjusted depth (d/t)* = d/t + epsilon_d
+# StD reaches 1 while every input is inside the helper's limits.  The old
+# 0.999 clip ran before the guard, so 0.85 x (70,000 / 19.5) x 0.001 /
+# (1 - 0.999 / Q) = 1,884.90 psi was returned with no depth flag and a pass
+# at 1,000 psi.  d/t 0.80, StD 0.10: epsilon_d 2.0 gives (d/t)* = 1.00 and
+# 2.1 gives 1.01.
+GAMMA_D_ONE = dict(D=20.0, t=0.5, d=0.4, L=0.2, smts_psi=70_000.0, maop_psi=1000.0,
+                   std_rel_depth=0.10, gamma_m=0.85, gamma_d=1.0)
+
+
+@pytest.mark.parametrize("epsilon_d, adjusted", [(2.0, 1.00), (2.1, 1.01)])
+def test_unit_depth_factor_at_and_above_full_depth_is_no_capacity(epsilon_d, adjusted):
+    psf = dnv_f101_psf(**GAMMA_D_ONE, epsilon_d=epsilon_d)
+    assert psf.details["d_over_t_star"] == pytest.approx(adjusted, abs=1e-12)
+    assert psf.details["factored_depth"] >= 1.0
+    assert psf.allowable_pressure_psi == 0.0
+    assert DNV_F101_FACTORED_DEPTH_FLAG in psf.applicability.flags
+    assert psf.acceptable is False
+
+
+@pytest.mark.parametrize("epsilon_d", [2.0, 2.1])
+def test_unit_depth_factor_at_and_above_full_depth_combined(epsilon_d):
+    r = dnv_f101_combined_loading(
+        **GAMMA_D_ONE, epsilon_d=epsilon_d, c=0.1, sigma_L_psi=-1000.0, xi=0.85)
+    assert r.details["factored_depth"] >= 1.0
+    assert r.p_corr_psi == 0.0
+    assert r.allowable_pressure_psi == 0.0
+    assert r.H1 == 0.0
+    assert r.governing == "factored_depth_limit"
+    assert DNV_F101_FACTORED_DEPTH_FLAG in r.applicability.flags
+    assert r.acceptable is False
+
+
+def test_unit_depth_factor_just_below_full_depth_keeps_a_capacity():
+    # (d/t)* = 0.9995 was clipped to 0.999 before the guard; it is now used as
+    # calculated, so the allowable follows the formula at 0.9995.
+    psf = dnv_f101_psf(**GAMMA_D_ONE, epsilon_d=1.995)
+    fd = psf.details["factored_depth"]
+    assert fd == pytest.approx(0.9995, abs=1e-12)
+    intact = 2 * 0.5 * 70_000.0 / (20.0 - 0.5)
+    expected = 0.85 * intact * (1 - fd) / (1 - fd / psf.Q)
+    assert psf.allowable_pressure_psi == pytest.approx(expected, rel=1e-12)
+    assert psf.allowable_pressure_psi > 0.0
+    assert DNV_F101_FACTORED_DEPTH_FLAG not in psf.applicability.flags
+
+
 def test_factored_depth_at_the_singularity_does_not_divide():
     # Q -> 1 for a very short defect, so gamma_d (d/t)* == Q == 1 here:
     # the old helper divided 0 by 0.
@@ -487,6 +533,25 @@ def _compression_limit_psi():
     return SESAM["xi"] * SESAM["smts_psi"] * r.A_r
 
 
+# Area ratio from the published dimensions, independent of the code:
+# A_r = 1 - (4.78 / 19.1) x 50.00 / (pi x 812.8) = 0.99509961.
+SESAM_A_R = 1.0 - (4.78 / 19.1) * 50.00 / (math.pi * 812.8)
+SESAM_COMPRESSION_LIMIT_MPA = 418.91146  # 0.85 x 495.264 x A_r
+SESAM_COMPRESSION_LIMIT_XI030_MPA = 147.85110  # 0.30 x 495.264 x A_r
+
+
+def test_compression_limits_against_published_dimensions():
+    assert SESAM_A_R == pytest.approx(0.99509961, abs=5e-9)
+    assert 0.85 * 495.264 * SESAM_A_R == pytest.approx(
+        SESAM_COMPRESSION_LIMIT_MPA, abs=5e-6)
+    assert 0.30 * 495.264 * SESAM_A_R == pytest.approx(
+        SESAM_COMPRESSION_LIMIT_XI030_MPA, abs=5e-6)
+    r = dnv_f101_combined_loading(**SESAM)
+    assert r.A_r == pytest.approx(SESAM_A_R, rel=1e-12)
+    assert _compression_limit_psi() / MPA_TO_PSI == pytest.approx(
+        SESAM_COMPRESSION_LIMIT_MPA, abs=5e-6)
+
+
 def test_compression_exactly_at_the_limit_has_its_own_flag():
     limit = _compression_limit_psi()
     r = dnv_f101_combined_loading(**{**SESAM, "sigma_L_psi": -limit}, maop_psi=100.0)
@@ -497,8 +562,8 @@ def test_compression_exactly_at_the_limit_has_its_own_flag():
     assert r.governing == "compression_limit"
     assert DNV_F101_COMPRESSION_LIMIT_FLAG in r.applicability.flags
     assert DNV_F101_H1_DENOMINATOR_FLAG not in r.applicability.flags
-    # The limit for this case is 418.866 MPa compression.
-    assert limit / MPA_TO_PSI == pytest.approx(0.85 * 495.264 * r.A_r, rel=1e-12)
+    # The limit for this case is 418.91146 MPa compression (published dimensions).
+    assert limit / MPA_TO_PSI == pytest.approx(SESAM_COMPRESSION_LIMIT_MPA, abs=5e-6)
 
 
 def test_compression_just_inside_the_limit_keeps_a_capacity():
@@ -527,9 +592,11 @@ def _denominator_zero_xi():
 def test_low_xi_denominator_is_not_reported_as_overload():
     # Review case: xi 0.30, sigma_L -1 MPa.  Denominator -0.20604 with the
     # published inputs (-0.20660 with the old rounded fixture); the
-    # compression limit is xi f_u A_r = 147.8 MPa, far from -1 MPa.
+    # compression limit is xi f_u A_r = 147.85110 MPa, far from -1 MPa.
     r = dnv_f101_combined_loading(
         **{**SESAM, "xi": 0.30, "sigma_L_psi": -1.0 * MPA_TO_PSI}, maop_psi=100.0)
+    assert 0.30 * SESAM["smts_psi"] * r.A_r / MPA_TO_PSI == pytest.approx(
+        SESAM_COMPRESSION_LIMIT_XI030_MPA, abs=5e-6)
     assert r.details["H1_denominator"] == pytest.approx(-0.20604, abs=5e-5)
     assert r.details["H1_numerator"] > 0.0
     assert r.governing == "h1_denominator"
