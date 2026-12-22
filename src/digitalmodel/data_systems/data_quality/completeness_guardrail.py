@@ -54,7 +54,6 @@ Both rules are the same idea -- "is this period's collection window closed yet?"
 
 from __future__ import annotations
 
-import math
 import warnings
 from dataclasses import dataclass
 from enum import Enum
@@ -69,9 +68,6 @@ __all__ = [
     "SourceConfig",
     "WAR_DEEPWATER_CONFIG",
     "OGOR_ANNUAL_CONFIG",
-    "TailMagnitudeReport",
-    "SuspectedLagWarning",
-    "check_tail_magnitude",
     "classify_completeness",
     "guard_trend",
 ]
@@ -96,10 +92,6 @@ class Completeness(str, Enum):
 
 class IncompleteTrendWarning(UserWarning):
     """Raised/warned when a trend is requested over incomplete trailing periods."""
-
-
-class SuspectedLagWarning(UserWarning):
-    """Warned when trailing record counts are far below the preceding baseline."""
 
 
 @dataclass(frozen=True)
@@ -379,6 +371,13 @@ def guard_trend(
 
 
 # --- Data-driven tail check (issue #903, task 3) -------------------------------
+# Appended below the original definitions so existing line locators stay valid.
+
+__all__ += ["SuspectedLagWarning", "TailMagnitudeReport", "check_tail_magnitude"]
+
+
+class SuspectedLagWarning(UserWarning):
+    """Warned when trailing record counts are far below the preceding baseline."""
 
 
 @dataclass(frozen=True)
@@ -481,7 +480,7 @@ def check_tail_magnitude(
         raise TypeError("config requires a DatetimeIndex of period timestamps")
 
     values = series.sort_index().astype("float64")
-    if values.isna().any() or not values.map(math.isfinite).all():
+    if values.isna().any() or values.abs().eq(float("inf")).any():
         raise ValueError("counts must be finite (no NaN or inf)")
     if (values < 0).any():
         raise ValueError("counts must be non-negative")
