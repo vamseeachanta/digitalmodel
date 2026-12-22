@@ -45,3 +45,14 @@ uv run python analyze_flat_plate.py . ./validation_results
 
 The `wallShearStress` function object (in `system/controlDict`) writes the wall traction used
 for `Cf`; the analysis script reconstructs the Blasius solution by shooting the Blasius ODE.
+
+## Station data, builder case (#1167)
+
+`v2606_builder_stations.csv` holds the 187 developed stations (1500 ≤ Re_x ≤ 1e4)
+of the builder case (`build_flat_plate_case`, 800 iterations) solved with
+OpenFOAM v2606, as returned by `extract_plate_blasius_errors`. Columns: x (m),
+Re_x on the inlet U, U_e/U, then signed relative errors of Cf and delta99 against
+Blasius on U (the #1167 gate) and on the local edge velocity U_e (diagnostic).
+On U: Cf mean 4.653%, max 5.189%, 83 stations above 5%; delta99 mean 3.793%,
+max 4.260%. On U_e: Cf max 1.450%, delta99 max 3.094%. U_e/U is 1.0243 to 1.0270.
+The #1167 gate on U is not met; Cf exceeds 5% at 83 stations.

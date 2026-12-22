@@ -30,13 +30,16 @@ from typing import Any, Dict
 # Validation tolerance for the Blasius known-answer gate (5%).
 BLASIUS_TOLERANCE = 0.05
 
-# Tolerance for the *integrated/solved* skin-friction check on a real solve.
-# The verified reference solution (docs/api/cfd/cases/flat_plate_blasius/) matches
-# the local Blasius law to a mean of 4.6% over the developed region; this gate is
-# set slightly above that so the regression is robust to solver-version and
-# meshing variation while still failing on any gross departure. See the report
-# docs/api/cfd/flat-plate-blasius-verification.html.
-BLASIUS_SOLVE_TOLERANCE = 0.07
+# Tolerance for the solved checks on a real solve: the #1167 gate itself (5%),
+# applied to the largest local error over the 187 developed stations, with
+# Blasius evaluated on the prescribed stream U (zero pressure gradient, as in
+# #1167 and the archived analyze_flat_plate.py). The edge-velocity comparison
+# (plate_blasius_errors edge_* fields) diagnoses the finite domain only; it
+# cannot establish agreement with the fixed-U reference.
+BLASIUS_SOLVE_TOLERANCE = BLASIUS_TOLERANCE
+
+# Plate faces in the builder mesh (second block, 220 cells over the plate).
+PLATE_FACES = 220
 
 # Constants of the Blasius similarity solution.
 _CF_COEFF = 0.664  # local skin-friction coefficient numerator
@@ -293,8 +296,10 @@ def build_flat_plate_case(
     Writes the validated case (docs/api/cfd/cases/flat_plate_blasius/): a
     two-block mesh with a 20 mm shear-free ``symmetryPlane`` run-in ahead of a
     100 mm no-slip plate, an entraining ``pressureInletOutletVelocity`` top, 2D
-    ``empty`` front/back, ``simpleFoam`` laminar. This setup reproduces the
-    Blasius solution to within ~5% on local skin friction (see the report
+    ``empty`` front/back, ``simpleFoam`` laminar. Against Blasius on the inlet
+    U this setup gives local skin friction 4.65% high on average and 5.19% at
+    worst (v2606, 800 iterations), so the 5% local gate of #1167 is not yet
+    met (see the report
     docs/api/cfd/flat-plate-blasius-verification.html); the earlier generic-box
     builder placed the no-slip plate at the inlet, producing a singular leading
     edge and a divergent/over-predicted solve.
@@ -302,10 +307,13 @@ def build_flat_plate_case(
     The mesh geometry is tuned for the laminar default regime
     (``Re_L=1e4``, ``L=0.1 m``); ``U`` and ``nu`` are taken from ``config``.
 
-    For test turnaround this builder runs ``endTime=800`` iterations (mean Cf
-    error ~5%); the archived reference case at
-    ``docs/api/cfd/cases/flat_plate_blasius/`` runs to 2000 and is the basis of
-    the report's headline 4.6% figure. The two differ only in iteration count.
+    For test turnaround this builder runs ``endTime=800`` with
+    ``writeInterval=400``; the archived reference case at
+    ``docs/api/cfd/cases/flat_plate_blasius/`` runs ``endTime=2000`` with
+    ``writeInterval=500`` and is the basis of the report's headline 4.6%
+    figure. Mesh, schemes, solver settings and boundary conditions match. The
+    v2606 figures above come from
+    ``docs/api/cfd/cases/flat_plate_blasius/v2606_builder_stations.csv``.
 
     Args:
         config: Flat-plate configuration; defaults to ``FlatPlateConfig()``.
@@ -333,27 +341,29 @@ def build_flat_plate_case(
     return case_dir
 
 
-def extract_plate_mean_cf_error(
-    case_dir: Path | str, config: FlatPlateConfig | None = None
-) -> tuple[float, int]:
-    """Mean absolute relative error of the solved skin friction vs Blasius.
+def _foam_marker(case_dir: Path) -> Path:
+    """Return the ``fp.foam`` reader marker, creating it only when absent.
 
-    Reads the converged solution, computes ``Cf = 2|tau_w,x|/U^2`` from the
-    ``wallShearStress`` field on the ``plate`` patch, and compares it to
-    ``0.664/sqrt(Re_x)`` over the developed region (``1500 <= Re_x <= Re_L``),
-    excluding the leading-edge run-in transient.
+    An existing file of that name is left untouched, whatever it holds.
+    """
+    marker = case_dir / "fp.foam"
+    if not marker.exists():
+        marker.touch()
+    return marker
 
-    Requires ``pyvista`` (imported lazily) and a solved case on a solver-capable
-    host. Returns ``(mean_abs_rel_error, n_points)``.
+
+def _read_plate_solution(case_dir: Path | str):
+    """Read the last time of a solved case.
+
+    Returns ``(plate_x, tau_x, cell_x, cell_y, cell_u)``: the plate patch
+    face-centre x and streamwise wall shear stress (kinematic, m^2/s^2), and
+    the internal cell-centre coordinates and streamwise velocity. Requires
+    ``pyvista`` (imported lazily).
     """
     import numpy as np
     import pyvista as pv
 
-    config = config or FlatPlateConfig()
-    u_inf, nu = config.free_stream_velocity, config.nu
-    case_dir = Path(case_dir)
-    (case_dir / "fp.foam").write_text("")
-    reader = pv.OpenFOAMReader(str(case_dir / "fp.foam"))
+    reader = pv.OpenFOAMReader(str(_foam_marker(Path(case_dir))))
     reader.set_active_time_value(reader.time_values[-1])
     reader.enable_all_patch_arrays()
     mesh = reader.read()
@@ -363,16 +373,193 @@ def extract_plate_mean_cf_error(
     if wss is None:
         wss = plate.point_data["wallShearStress"]
         plate_c = plate
-    xs = plate_c.points[:, 0]
-    cf_cfd = 2.0 * np.abs(np.asarray(wss)[:, 0]) / u_inf**2
+    centres = mesh["internalMesh"].cell_centers()
+    return (
+        np.asarray(plate_c.points)[:, 0],
+        np.asarray(wss)[:, 0],
+        np.asarray(centres.points)[:, 0],
+        np.asarray(centres.points)[:, 1],
+        np.asarray(centres.cell_data["U"])[:, 0],
+    )
+
+
+def extract_plate_mean_cf_error(
+    case_dir: Path | str, config: FlatPlateConfig | None = None
+) -> tuple[float, int]:
+    """Mean absolute relative error of the solved skin friction vs Blasius.
+
+    Reads the converged solution, computes ``Cf = 2|tau_w,x|/U^2`` from the
+    ``wallShearStress`` field on the ``plate`` patch, and compares it to
+    ``0.664/sqrt(Re_x)`` over the developed region (``1500 <= Re_x <= Re_L``),
+    excluding the leading-edge run-in transient. Both use the inlet velocity
+    ``U``. The mean is a summary only; :func:`plate_blasius_errors` gives
+    the local errors at every station that the #1167 gate uses.
+
+    Requires ``pyvista`` (imported lazily) and a solved case on a solver-capable
+    host. Returns ``(mean_abs_rel_error, n_points)``.
+    """
+    config = config or FlatPlateConfig()
+    u_inf, nu = config.free_stream_velocity, config.nu
+    xs, tau, *_ = _read_plate_solution(case_dir)
     errs = []
-    for xi, cfi in zip(xs, cf_cfd):
+    for xi, ti in zip(xs, tau):
         re_x = u_inf * xi / nu
         if 1500.0 <= re_x <= config.re_l:
+            cfi = 2.0 * abs(ti) / u_inf**2
             errs.append(abs(cfi - blasius_cf(re_x)) / blasius_cf(re_x))
     if not errs:
         raise RuntimeError("no plate Cf samples in the developed region")
     return float(sum(errs) / len(errs)), len(errs)
+
+
+@dataclass(frozen=True)
+class PlateBlasiusErrors:
+    """Signed relative errors at every developed plate station (#1167).
+
+    ``re_x`` uses the inlet velocity ``U`` and selects the stations;
+    ``edge_velocity_ratio`` is ``U_e/U`` at each station. ``cf_error`` and
+    ``delta99_error`` compare with Blasius on the prescribed stream ``U``
+    (the #1167 gate). ``edge_cf_error`` and ``edge_delta99_error`` compare
+    with Blasius on the local edge velocity ``U_e``; they are a diagnostic of
+    the finite domain, not the gate.
+    """
+
+    re_x: Any
+    edge_velocity_ratio: Any
+    cf_error: Any
+    delta99_error: Any
+    edge_cf_error: Any
+    edge_delta99_error: Any
+
+    @property
+    def n_stations(self) -> int:
+        return int(len(self.re_x))
+
+    @property
+    def cf_max(self) -> float:
+        return float(abs(self.cf_error).max())
+
+    @property
+    def cf_mean(self) -> float:
+        return float(abs(self.cf_error).mean())
+
+    @property
+    def delta99_max(self) -> float:
+        return float(abs(self.delta99_error).max())
+
+    @property
+    def delta99_mean(self) -> float:
+        return float(abs(self.delta99_error).mean())
+
+    @property
+    def edge_cf_max(self) -> float:
+        return float(abs(self.edge_cf_error).max())
+
+    @property
+    def edge_delta99_max(self) -> float:
+        return float(abs(self.edge_delta99_error).max())
+
+
+def plate_blasius_errors(
+    plate_x,
+    tau_x,
+    cell_x,
+    cell_y,
+    cell_u,
+    config: FlatPlateConfig | None = None,
+    n_plate_faces: int = PLATE_FACES,
+) -> PlateBlasiusErrors:
+    """Local Cf(x) and delta99(x) errors vs Blasius at every developed station.
+
+    The developed region is ``1500 <= Re_x <= Re_L`` with ``Re_x = U*x/nu``.
+    The supplied plate faces in that region shall be exactly the expected
+    face centres ``(i + 0.5) L / n_plate_faces``, each once; a missing,
+    repeated or extra face raises ``ValueError``. Every station shall have a
+    column of cell centres at the same x; a missing or invalid column raises.
+
+    Gate (``cf_error``, ``delta99_error``): Blasius on the prescribed stream
+    ``U``, as #1167 specifies for a zero-pressure-gradient plate.
+    ``Cf = 2|tau_w|/U^2`` is compared with ``0.664/sqrt(Re_x)`` and delta99
+    with ``5.0*x/sqrt(Re_x)``. delta99 is the first wall distance at which
+    ``u = 0.99 U_e``, where ``U_e`` is the largest ``u`` in the column,
+    interpolated linearly between the no-slip wall (``y = 0, u = 0``) and
+    the cell centres, so the crossing is always bracketed.
+
+    Diagnostic (``edge_cf_error``, ``edge_delta99_error``): the same
+    measurements against Blasius on ``U_e`` (``Re_e = U_e*x/nu``,
+    ``Cf = 2|tau_w|/U_e^2``). The entraining top boundary of the finite
+    domain accelerates the outer flow above ``U``; this comparison separates
+    that effect but does not establish agreement with the fixed-U reference.
+    """
+    import numpy as np
+
+    config = config or FlatPlateConfig()
+    u_inf, nu = config.free_stream_velocity, config.nu
+    arrays = [np.asarray(a, dtype=float) for a in (plate_x, tau_x, cell_x, cell_y, cell_u)]
+    if not all(np.all(np.isfinite(a)) for a in arrays):
+        raise ValueError("solution arrays must be finite")
+    plate_x, tau_x, cell_x, cell_y, cell_u = arrays
+    plate_key = np.round(plate_x, 9)
+    cell_key = np.round(cell_x, 9)
+    re_all = u_inf * plate_x / nu
+    developed = (re_all >= 1500.0) & (re_all <= config.re_l)
+    if not developed.any():
+        raise RuntimeError("no plate stations in the developed region")
+    face_x = (np.arange(n_plate_faces) + 0.5) * config.plate_length / n_plate_faces
+    face_re = u_inf * face_x / nu
+    expected = np.round(face_x[(face_re >= 1500.0) & (face_re <= config.re_l)], 9)
+    supplied = np.sort(plate_key[developed])
+    if len(np.unique(supplied)) != len(supplied):
+        raise ValueError("repeated plate station: each developed face shall appear once")
+    if len(supplied) != len(expected) or not np.allclose(supplied, expected, rtol=0, atol=1e-8):
+        missing = sorted(set(expected) - set(supplied))
+        raise ValueError(
+            f"developed plate stations {len(supplied)} do not match the "
+            f"{len(expected)} expected face centres; missing x = {missing[:3]}"
+        )
+    re_x, ratio, cf_err, d_err, edge_cf, edge_d = [], [], [], [], [], []
+    for key, x, tau in zip(plate_key[developed], plate_x[developed], tau_x[developed]):
+        column = cell_key == key
+        if not column.any():
+            raise ValueError(f"no cell column at plate station x = {x:.6g} m")
+        order = np.argsort(cell_y[column])
+        y = np.concatenate([[0.0], cell_y[column][order]])
+        u = np.concatenate([[0.0], cell_u[column][order]])
+        if np.any(y[1:] <= 0.0):
+            raise ValueError(f"cell centres at x = {x:.6g} m must lie above the wall")
+        u_e = float(u.max())
+        if u_e <= 0.0:
+            raise ValueError(f"no positive velocity in the column at x = {x:.6g} m")
+        target = 0.99 * u_e
+        i = int(np.argmax(u >= target))  # i >= 1 because u[0] = 0 < target
+        delta = y[i - 1] + (target - u[i - 1]) * (y[i] - y[i - 1]) / (u[i] - u[i - 1])
+        re_u = u_inf * x / nu
+        re_e = u_e * x / nu
+        re_x.append(re_u)
+        ratio.append(u_e / u_inf)
+        cf_err.append((2.0 * abs(tau) / u_inf**2) / blasius_cf(re_u) - 1.0)
+        d_err.append(delta / blasius_delta99(float(x), re_u) - 1.0)
+        edge_cf.append((2.0 * abs(tau) / u_e**2) / blasius_cf(re_e) - 1.0)
+        edge_d.append(delta / blasius_delta99(float(x), re_e) - 1.0)
+    return PlateBlasiusErrors(
+        re_x=np.array(re_x),
+        edge_velocity_ratio=np.array(ratio),
+        cf_error=np.array(cf_err),
+        delta99_error=np.array(d_err),
+        edge_cf_error=np.array(edge_cf),
+        edge_delta99_error=np.array(edge_d),
+    )
+
+
+def extract_plate_blasius_errors(
+    case_dir: Path | str, config: FlatPlateConfig | None = None
+) -> PlateBlasiusErrors:
+    """Read a solved case and return :func:`plate_blasius_errors` for it.
+
+    Requires ``pyvista`` (imported lazily) and a solved case on a
+    solver-capable host.
+    """
+    return plate_blasius_errors(*_read_plate_solution(case_dir), config=config)
 
 
 def _provenance(config: FlatPlateConfig) -> Dict[str, Any]:
