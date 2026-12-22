@@ -44,6 +44,7 @@ MU, CP, PR = 1.831e-5, 1004.4, 0.705
 K_AIR = MU * CP / PR                         # W/(m K), 0.02609
 NU_REF = 5.85                                # hot-wall Nu, lower Ra: Aksouh et al. (2011) Table 3 (README ref. 4)
 
+EXPT_WALL_M = 0.005                          # measured profiles must reach this close to each wall
 HEIGHTS = (1, 3, 4, 5, 6, 7, 9)              # tenths of the height with measured profiles
 MESHES = ("coarse", "medium", "fine")
 
@@ -62,9 +63,13 @@ def read_expt(path: Path) -> np.ndarray:
 
     np.interp holds the end value beyond the CFD profile, so an infinite or out-of-gap x
     would be compared with a wall value and still give finite errors; both columns must be
-    finite and every x within 0 to W. A velocity profile must hold both jets,
-    min(V) < 0 < max(V), or one jet would supply both measured peaks. A violation raises
-    IncompleteCase.
+    finite and every x within 0 to W. The profile must also span the gap: a reading within
+    EXPT_WALL_M of each wall (the shipped files reach 0.33/75.87 mm for T, 1.2-3.0 and
+    73.2-74.7 mm for V), so a file cut short in the core is not reduced. A velocity profile
+    must hold both wall jets where they are: its minimum negative and in the cold quarter
+    (x < W/4), its maximum positive and in the hot quarter (x > 3W/4); the shipped peaks
+    lie at 3.7-8.0 and 68.7-73.2 mm. Otherwise a core reading or one jet would stand in for
+    a measured peak. A violation raises IncompleteCase.
     """
     raw = np.loadtxt(path, comments="#", ndmin=2)
     if raw.shape[1] < 2 or raw.shape[0] == 0:
@@ -75,10 +80,17 @@ def read_expt(path: Path) -> np.ndarray:
     data[:, 0] /= 1000.0
     if np.any(data[:, 0] < 0.0) or np.any(data[:, 0] > WIDTH_M):
         raise IncompleteCase(f"{path}: measured x outside 0 to {WIDTH_M * 1000:g} mm")
+    if data[:, 0].min() > EXPT_WALL_M or data[:, 0].max() < WIDTH_M - EXPT_WALL_M:
+        raise IncompleteCase(f"{path}: measured x {data[:, 0].min() * 1000:g} to {data[:, 0].max() * 1000:g} mm "
+                             f"does not reach within {EXPT_WALL_M * 1000:g} mm of both walls")
     if Path(path).name.startswith("mt_"):
         data[:, 1] += 273.15
-    elif not data[:, 1].min() < 0.0 < data[:, 1].max():
-        raise IncompleteCase(f"{path}: measured V lacks the down (V < 0) or up (V > 0) jet")
+        return data
+    x, v = data[:, 0], data[:, 1]
+    lo, hi = int(np.argmin(v)), int(np.argmax(v))
+    if not (v[lo] < 0.0 and x[lo] < 0.25 * WIDTH_M and v[hi] > 0.0 and x[hi] > 0.75 * WIDTH_M):
+        raise IncompleteCase(f"{path}: measured V lacks the down jet (V < 0, x < {0.25 * WIDTH_M * 1000:g} mm) "
+                             f"or the up jet (V > 0, x > {0.75 * WIDTH_M * 1000:g} mm)")
     return data
 
 
@@ -260,7 +272,7 @@ def check_case(case: Path, solver_log: bool = False) -> str:
     time too. `--check` then runs the whole reduction (reduce_mesh), so every file the
     reduction reads, including the earlier write used for drift, is read, and every
     output it returns must be finite, before run_all.sh replaces a previous result. The
-    measured files must be finite, inside the gap, and hold both jets (read_expt).
+    measured files must be finite, span the gap and hold both wall jets (read_expt).
     """
     sample_root = case / "postProcessing/sample"
     if not sample_root.is_dir() or not times(sample_root):

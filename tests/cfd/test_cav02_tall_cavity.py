@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import importlib.util
 import math
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -281,11 +282,11 @@ def test_three_spread_fallback_is_the_ht01_convention():
 # ---------------------------------------------------------------- review round 3 (Codex), 22 Dec 2026
 def _damage(path: Path, how: str) -> None:
     """Break a stored 36-point profile the ways the round 3 review found accepted."""
-    lines = path.read_text().splitlines(keepends=True)
+    lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
     if how == "two-rows":           # x 0 to 2.17143 mm of the 76 mm gap
-        path.write_text("".join(lines[:2]))
+        path.write_text("".join(lines[:2]), encoding="utf-8")
     elif how == "nan-peak":         # the up peak 0.180199 m/s replaced by nan
-        path.write_text(path.read_text().replace("0.180199", "nan"))
+        path.write_text(path.read_text(encoding="utf-8").replace("0.180199", "nan"), encoding="utf-8")
     elif how == "short-of-hot-wall":  # 36 points, x scaled to 0 to 38 mm
         a = np.loadtxt(path)
         a[:, 0] *= 0.5
@@ -294,7 +295,7 @@ def _damage(path: Path, how: str) -> None:
         path.unlink()
     elif how == "duplicate-face":   # round 4: row 32 (69.4857 mm) replaced by row 31 (67.3143 mm)
         lines[32] = lines[31]
-        path.write_text("".join(lines))
+        path.write_text("".join(lines), encoding="utf-8")
 
 
 @pytest.mark.parametrize("how", ["two-rows", "nan-peak", "short-of-hot-wall", "remove", "duplicate-face"])
@@ -486,10 +487,12 @@ def test_run_all_keeps_the_previous_result_when_the_new_run_is_incomplete(tmp_pa
 @pytest.mark.parametrize("kw", [{"damage": "two-rows"}, {"damage": "nan-peak"}, {"damage": "short-of-hot-wall"},
                                 {"damage": "remove"}, {"damage": "earlier-write"}, {"cells_text": "No mesh data"},
                                 {"damage": "duplicate-face"}, {"nonfinite": "heat"}, {"nonfinite": "yplus"},
-                                {"nonfinite": "expt"}, {"nonfinite": "inf-x"}, {"nonfinite": "one-jet"}],
+                                {"nonfinite": "expt"}, {"nonfinite": "inf-x"}, {"nonfinite": "one-jet"},
+                                {"nonfinite": "V-stops-in-core"}, {"nonfinite": "T-stops-in-core"}],
                          ids=["truncated-profile", "nan-profile", "profile-short-of-wall", "final-profile-missing",
                               "earlier-write-missing", "no-cell-count", "duplicate-face", "nan-heat-flow",
-                              "inf-yplus", "nan-measured-T", "inf-measured-x", "measured-V-one-jet"])
+                              "inf-yplus", "nan-measured-T", "inf-measured-x", "measured-V-one-jet",
+                              "measured-V-stops-in-core", "measured-T-stops-in-core"])
 def test_run_all_keeps_the_previous_result_when_the_new_run_does_not_reduce(tmp_path, kw):
     # review round 3, points 1 and 2: the check passed these, then the old run was deleted
     run_root = tmp_path / "runs"
@@ -583,6 +586,13 @@ _BAD_MEASURED = {
     # +20.13 % to 100 (0.180199 + 0.150) / 0.150 = +220.13 %
     "one-jet": lambda e: _edit_mv50(e, lambda t: "5.0 -0.150\n"),
     "up-jet-only": lambda e: _edit_mv50(e, lambda t: "38.0 0.000\n71.0 0.150\n"),
+    # round 6, point 1: a file cut just past the sign change at mid-gap; the core reading
+    # +0.012 m/s became the measured up peak
+    "V-stops-in-core": lambda e: _edit_mv50(e, lambda t: "5.0 -0.150\n38.0 0.000\n40.0 0.012\n"),
+    "T-stops-in-core": lambda e: (e / "mt_z0_50_lo.dat").write_text("2.0 18.0\n38.0 25.0\n"),
+    "T-starts-in-core": lambda e: (e / "mt_z0_50_lo.dat").write_text("38.0 25.0\n74.0 32.0\n"),
+    "up-peak-in-core": lambda e: _edit_mv50(e, lambda t: "5.0 -0.150\n38.0 0.200\n71.0 0.150\n"),
+    "down-peak-in-core": lambda e: _edit_mv50(e, lambda t: "5.0 -0.150\n38.0 -0.200\n71.0 0.150\n"),
 }
 
 
@@ -607,7 +617,47 @@ def test_check_rejects_measured_profiles_outside_the_gap_or_without_both_jets(tm
     (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n")
     pp.main(["--check", str(case), "--expt-dir", str(expt)])     # intact: passes
     _BAD_MEASURED[how](expt)
-    with pytest.raises(SystemExit, match="incomplete: .*(outside 0 to 76 mm|not finite|jet)"):
+    with pytest.raises(SystemExit, match="incomplete: .*(outside 0 to 76 mm|not finite|jet|both walls)"):
         pp.main(["--check", str(case), "--expt-dir", str(expt)])
     with pytest.raises(pp.IncompleteCase):
         pp.reduce_mesh(case, expt)
+
+
+# ---------------------------------------------------------------- review round 6 (Codex), 22 Dec 2026
+def _rows(path: Path) -> list[str]:
+    return [r for r in path.read_text(encoding="utf-8").splitlines() if r.strip() and not r.startswith("#")]
+
+
+@pytest.mark.skipif(not (pp.EXPT_DIR / "mv_z0_50_lo.dat").is_file(), reason="OpenFOAM v2606 tutorial data not installed")
+def test_check_rejects_shipped_profiles_cut_short_in_the_core(tmp_path):
+    # the reviewer's repro: the shipped mid-height files cut after 15 V / 26 T readings
+    case, expt = _fake_case(tmp_path, ["1000", "2000"])
+    (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n")
+    for f in pp.EXPT_DIR.glob("m*_z0_*_lo.dat"):
+        shutil.copyfile(f, expt / f.name)
+    pp.main(["--check", str(case), "--expt-dir", str(expt)])     # intact: passes
+    v_full = np.loadtxt(expt / "mv_z0_50_lo.dat", comments="#", ndmin=2)
+    t_full = np.loadtxt(expt / "mt_z0_50_lo.dat", comments="#", ndmin=2)
+    # what the cut did to the results before the fix (arrays, without the reader's checks)
+    assert v_full[:, 1].max() == pytest.approx(0.140) and v_full[14, 0] == pytest.approx(38.2)
+    assert v_full[:15, 1].max() == pytest.approx(0.012)
+    assert pp.pct(0.180199, 0.140) == pytest.approx(28.7136, abs=1e-4)
+    assert pp.pct(0.180199, 0.012) == pytest.approx(1401.6583, abs=1e-4)
+    core = lambda a: np.mean(a[(a[:, 0] > 19) & (a[:, 0] < 57), 1]) + 273.15
+    assert core(t_full) == pytest.approx(298.36667, abs=1e-5)
+    assert core(t_full[:26]) == pytest.approx(297.73625, abs=1e-5)
+    for kind, n in [("v", 15), ("t", 26)]:
+        f = expt / f"m{kind}_z0_50_lo.dat"
+        original = f.read_text()
+        f.write_text("\n".join(_rows(f)[:n]) + "\n")
+        with pytest.raises(SystemExit, match="both walls"):
+            pp.main(["--check", str(case), "--expt-dir", str(expt)])
+        f.write_text(original)
+    pp.main(["--check", str(case), "--expt-dir", str(expt)])     # restored: passes
+
+
+@pytest.mark.skipif(not (pp.EXPT_DIR / "mv_z0_50_lo.dat").is_file(), reason="OpenFOAM v2606 tutorial data not installed")
+def test_every_shipped_profile_spans_the_gap_and_holds_both_jets():
+    for i in pp.HEIGHTS:
+        t_exp, v_exp = (pp.read_expt(p) for p in pp.expt_files(pp.EXPT_DIR, i))
+        assert t_exp[:, 0].min() <= pp.EXPT_WALL_M and v_exp[:, 0].max() >= pp.WIDTH_M - pp.EXPT_WALL_M
