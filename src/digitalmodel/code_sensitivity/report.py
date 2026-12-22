@@ -112,6 +112,16 @@ _REFERENCES = {
                                    for k, v in {"design_life_yr": (15.0, 25.0), "coating": ("thin", "thick"),
                                                 "coating_credit_yr": (0.0, 5.0),
                                                 "provided_allowance_mm": (10.0, None)}.items()},
+    "bracelet_anode_mass": {k: InputReference(v, "tests/code_sensitivity/test_bracelet_anode_codes.py",
+                                              interval=k in ("fluid_temperature_c", "field_joint_area_fraction"))
+                            for k, v in {"outer_diameter_m": (0.3239,), "wall_thickness_m": (0.0159,),
+                                         "length_m": (10_000.0,), "linepipe_coating": ("three_layer_fbe_pp",),
+                                         "concrete_weight_coating": (False,), "field_joint_area_fraction": (0.0, 0.04),
+                                         "field_joint_coating_2010": ("3C",), "field_joint_coating_2019": ("2C(2)",),
+                                         "exposure": ("Non-Buried", "Buried"), "fluid_temperature_c": (20.0, 60.0),
+                                         "design_life_years": (25.0,), "bracelet_net_mass_kg": (100.0,),
+                                         "bracelet_length_m": (0.5,), "bracelet_thickness_m": (0.05,),
+                                         "provided_net_mass_kg": (180.0, None)}.items()},
     "plate_longitudinal_buckling": {k: InputReference(v, "tests/code_sensitivity/test_plate_buckling_codes.py",
                                                       interval=k in ("breadth_mm", "applied_stress_mpa",
                                                                      "material_factor"))
