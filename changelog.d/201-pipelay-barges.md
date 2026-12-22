@@ -1,0 +1,1 @@
+- Demo 4 adds three S-lay barge references and checks installed tension against the operator sheets for Castoro 12 (30 tf), Saipem Endeavour (260 tf) and Sandpiper (150 tf). The illustrative sweep is unchanged.

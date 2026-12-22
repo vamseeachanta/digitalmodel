@@ -20,7 +20,7 @@ _FOAM_FILE_HEADER = """\
 /*--------------------------------*- C++ -*----------------------------------*\\
   =========                 |
   \\\\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
-   \\\\    /   O peration     | Version: v2306
+   \\\\    /   O peration     | OpenCFD
     \\\\  /    A nd           | Website: www.openfoam.com
      \\/     M anipulation   |
 \\*---------------------------------------------------------------------------*/

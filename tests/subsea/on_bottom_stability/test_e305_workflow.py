@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 import yaml
-import pytest
 
+from digitalmodel.workflow_registry import load_registry
 from tests.subsea.on_bottom_stability.synthetic_e305_tables import make_synthetic_tables
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -29,7 +29,7 @@ def configuration(tmp_path):
 
 
 def test_e305_registration_and_registered_batch_are_reproducible(tmp_path):
-    registry = yaml.safe_load((ROOT / 'docs/registry/workflows.yaml').read_text())
+    registry = load_registry()
     rows = [row for row in registry['workflows'] if row['id'] == 'on-bottom-stability-e305']
     assert len(rows) == 1
     assert rows[0]['basename'] == 'on_bottom_stability_e305'

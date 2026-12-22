@@ -1,0 +1,363 @@
+# ABOUTME: Closed-form grounded-catenary mooring vectors (geometry, top tension, horizontal stiffness,
+# ABOUTME: lift-off) from Faltinsen (1990) chapter 8, evaluated at chosen inputs; checked by tests (#161)
+source_type: literature
+source_description: Closed-form mooring-line relations for a uniform, inextensible line with a grounded portion
+  (Faltinsen 1990, chapter 8), evaluated at chosen inputs. The inputs are synthetic test choices, not values printed
+  in the source and not data for a real line; the outputs are the formulas evaluated in double precision with Python
+  math (comparator class closed-form). Neither the formulas nor the outputs were taken from digitalmodel code. Elastic
+  stretch is outside these relations.
+extracted_date: '2026-12-21'
+category: mooring_risers
+subcategory: closed_form_literature
+worked_examples:
+- id: faltinsen1990_grounded_geometry_1
+  description: Chain-like line, 200 m vertical span, given horizontal tension
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping, mooring-line equations for a uniform, inextensible line with a grounded
+    portion and a horizontal tangent at the touchdown point: suspended length l_s = h (1 + 2a/h)^0.5, horizontal
+    span of the suspended part x = a cosh^-1(1 + h/a), top tension T = T_H + w h, a = T_H / w. Equation and page
+    numbers not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = H/w; s = sqrt(h*(h + 2*a)); x = a*acosh(1 + h/a); T_top = H + w*h; phi = degrees(atan(w*s/H))
+    from horizontal
+  inputs:
+    m_w: 150.0
+    g: 9.81
+    H: 1500.0
+    h: 200.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    H: kN
+    h: m
+  outputs:
+    w: 1.4715
+    a: 1019.367991845056
+    s: 669.1391460212311
+    x: 628.5462012181528
+    T_top: 1794.3
+    phi: 33.2819159998745
+  output_units:
+    w: kN/m
+    a: m
+    s: m
+    x: m
+    T_top: kN
+    phi: deg
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_grounded_geometry_2
+  description: Heavy line, 1000 m vertical span, steep top angle, given horizontal tension
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping, mooring-line equations for a uniform, inextensible line with a grounded
+    portion and a horizontal tangent at the touchdown point: suspended length l_s = h (1 + 2a/h)^0.5, horizontal
+    span of the suspended part x = a cosh^-1(1 + h/a), top tension T = T_H + w h, a = T_H / w. Equation and page
+    numbers not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = H/w; s = sqrt(h*(h + 2*a)); x = a*acosh(1 + h/a); T_top = H + w*h; phi = degrees(atan(w*s/H))
+    from horizontal
+  inputs:
+    m_w: 250.0
+    g: 9.81
+    H: 800.0
+    h: 1000.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    H: kN
+    h: m
+  outputs:
+    w: 2.4525
+    a: 326.1977573904179
+    s: 1285.4553725356768
+    x: 678.5679486947079
+    T_top: 3252.5
+    phi: 75.76115173608324
+  output_units:
+    w: kN/m
+    a: m
+    s: m
+    x: m
+    T_top: kN
+    phi: deg
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_grounded_geometry_3
+  description: Light line, 60 m vertical span, given horizontal tension
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping, mooring-line equations for a uniform, inextensible line with a grounded
+    portion and a horizontal tangent at the touchdown point: suspended length l_s = h (1 + 2a/h)^0.5, horizontal
+    span of the suspended part x = a cosh^-1(1 + h/a), top tension T = T_H + w h, a = T_H / w. Equation and page
+    numbers not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = H/w; s = sqrt(h*(h + 2*a)); x = a*acosh(1 + h/a); T_top = H + w*h; phi = degrees(atan(w*s/H))
+    from horizontal
+  inputs:
+    m_w: 80.0
+    g: 9.81
+    H: 300.0
+    h: 60.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    H: kN
+    h: m
+  outputs:
+    w: 0.7848
+    a: 382.262996941896
+    s: 222.42203045792817
+    x: 211.46958717760148
+    T_top: 347.088
+    phi: 30.19324311893702
+  output_units:
+    w: kN/m
+    a: m
+    s: m
+    x: m
+    T_top: kN
+    phi: deg
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_grounded_geometry_4
+  description: Heavy line at high pretension, 150 m vertical span, given horizontal tension
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping, mooring-line equations for a uniform, inextensible line with a grounded
+    portion and a horizontal tangent at the touchdown point: suspended length l_s = h (1 + 2a/h)^0.5, horizontal
+    span of the suspended part x = a cosh^-1(1 + h/a), top tension T = T_H + w h, a = T_H / w. Equation and page
+    numbers not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = H/w; s = sqrt(h*(h + 2*a)); x = a*acosh(1 + h/a); T_top = H + w*h; phi = degrees(atan(w*s/H))
+    from horizontal
+  inputs:
+    m_w: 400.0
+    g: 9.81
+    H: 4000.0
+    h: 150.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    H: kN
+    h: m
+  outputs:
+    w: 3.924
+    a: 1019.367991845056
+    s: 572.9837672687743
+    x: 546.4352364296667
+    T_top: 4588.6
+    phi: 29.3402134885481
+  output_units:
+    w: kN/m
+    a: m
+    s: m
+    x: m
+    T_top: kN
+    phi: deg
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_grounded_stiffness_1
+  description: Geometric horizontal stiffness, 200 m vertical span, 2000 m line (grounded part present)
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping: horizontal stiffness of the same grounded, inextensible line at fixed
+    total length and water depth, dT_H/dX = w [cosh^-1(1 + h/a) - 2 (1 + 2a/h)^-0.5]^-1. Equation and page numbers
+    not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = H/w; k_geom = w / (acosh(1 + h/a) - 2/sqrt(1 + 2*a/h))
+  inputs:
+    m_w: 150.0
+    g: 9.81
+    H: 1500.0
+    h: 200.0
+    L: 2000.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    H: kN
+    h: m
+    L: m
+  outputs:
+    a: 1019.367991845056
+    k_geom: 78.18463907403644
+  output_units:
+    a: m
+    k_geom: kN/m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_grounded_stiffness_2
+  description: Geometric horizontal stiffness, 1000 m vertical span, 3000 m line (grounded part present)
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping: horizontal stiffness of the same grounded, inextensible line at fixed
+    total length and water depth, dT_H/dX = w [cosh^-1(1 + h/a) - 2 (1 + 2a/h)^-0.5]^-1. Equation and page numbers
+    not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = H/w; k_geom = w / (acosh(1 + h/a) - 2/sqrt(1 + 2*a/h))
+  inputs:
+    m_w: 250.0
+    g: 9.81
+    H: 800.0
+    h: 1000.0
+    L: 3000.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    H: kN
+    h: m
+    L: m
+  outputs:
+    a: 326.1977573904179
+    k_geom: 4.677076733251941
+  output_units:
+    a: m
+    k_geom: kN/m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_grounded_stiffness_3
+  description: Geometric horizontal stiffness, 60 m vertical span, 800 m line (grounded part present)
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping: horizontal stiffness of the same grounded, inextensible line at fixed
+    total length and water depth, dT_H/dX = w [cosh^-1(1 + h/a) - 2 (1 + 2a/h)^-0.5]^-1. Equation and page numbers
+    not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = H/w; k_geom = w / (acosh(1 + h/a) - 2/sqrt(1 + 2*a/h))
+  inputs:
+    m_w: 80.0
+    g: 9.81
+    H: 300.0
+    h: 60.0
+    L: 800.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    H: kN
+    h: m
+    L: m
+  outputs:
+    a: 382.262996941896
+    k_geom: 57.32845080216124
+  output_units:
+    a: m
+    k_geom: kN/m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_top_tension_1
+  description: Horizontal tension from a given top tension, 200 m vertical span
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping, mooring-line equations for a uniform, inextensible line with a grounded
+    portion and a horizontal tangent at the touchdown point: suspended length l_s = h (1 + 2a/h)^0.5, horizontal
+    span of the suspended part x = a cosh^-1(1 + h/a), top tension T = T_H + w h, a = T_H / w. Equation and page
+    numbers not confirmed against a copy.'
+  formula: w = m_w*g/1000; H = T_top - w*h; s = sqrt(h*(h + 2*H/w))
+  inputs:
+    m_w: 150.0
+    g: 9.81
+    T_top: 2000.0
+    h: 200.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    T_top: kN
+    h: m
+  outputs:
+    H: 1705.7
+    s: 709.6921367635616
+  output_units:
+    H: kN
+    s: m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_liftoff_1
+  description: Lift-off limit, 1200 m line over a 300 m vertical span
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping: the suspended-length relation l_s = h (1 + 2a/h)^0.5 set equal to
+    the whole line length L (lift-off, no grounded line left) gives a = (L^2 - h^2) / (2h); the reach is then x
+    = a sinh^-1(L/a). Equation and page numbers not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = (L**2 - h**2)/(2*h); H = w*a; x_max = a*asinh(L/a)
+  inputs:
+    m_w: 150.0
+    g: 9.81
+    L: 1200.0
+    h: 300.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    L: m
+    h: m
+  outputs:
+    a: 2250.0
+    H: 3310.875
+    x_max: 1149.357653473479
+  output_units:
+    a: m
+    H: kN
+    x_max: m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true
+- id: faltinsen1990_liftoff_2
+  description: Lift-off limit, 2500 m line over a 1000 m vertical span
+  provenance_type: closed_form_evaluation
+  source: Faltinsen, O. M., Sea Loads on Ships and Offshore Structures, Cambridge University Press, 1990
+  source_version: 1st edition (1990)
+  source_section: 'Chapter 8, station keeping: the suspended-length relation l_s = h (1 + 2a/h)^0.5 set equal to
+    the whole line length L (lift-off, no grounded line left) gives a = (L^2 - h^2) / (2h); the reach is then x
+    = a sinh^-1(L/a). Equation and page numbers not confirmed against a copy.'
+  formula: w = m_w*g/1000; a = (L**2 - h**2)/(2*h); H = w*a; x_max = a*asinh(L/a)
+  inputs:
+    m_w: 250.0
+    g: 9.81
+    L: 2500.0
+    h: 1000.0
+  input_units:
+    m_w: kg/m
+    g: m/s^2
+    L: m
+    h: m
+  outputs:
+    a: 2625.0
+    H: 6437.8125
+    x_max: 2224.1568835164094
+  output_units:
+    a: m
+    H: kN
+    x_max: m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision; the relative tolerance covers floating-point rounding
+    only. No printed answer is compared.
+  use_as_test: true

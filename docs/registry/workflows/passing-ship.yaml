@@ -1,0 +1,10 @@
+order: 112
+id: passing-ship
+basename: passing_ship
+title: Wang passing-ship surge, sway, and yaw interaction forces
+input: examples/workflows/passing-ship/input.yml
+outputs:
+  - examples/workflows/passing-ship/results/input.yml
+  - examples/workflows/passing-ship/results/input_passing_ship.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[passing-ship]
+runtime: offline

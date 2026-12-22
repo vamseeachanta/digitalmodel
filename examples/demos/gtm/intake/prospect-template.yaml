@@ -1,19 +1,8 @@
-# Prospect Demo Intake — Template
-# -------------------------------------------------------------------------
-# Keep the filled copy outside this public repository and run:
-#     uv run python examples/demos/gtm/prospect_adapter.py <path-to-filled-yaml>
-# The adapter validates against examples/demos/gtm/intake/prospect-schema.json, maps
-# the fields onto the target demo's input shape, runs the demo, and emits
-# a branded HTML + PDF report delivered via email attachment AND a gated
-# private URL on aceengineer-website.
-#
-# Required vs optional is enforced by prospect-schema.json. Comments below
-# restate the contract; the schema is the source of truth.
-# -------------------------------------------------------------------------
+# Synthetic intake for examples/demos/gtm/prospect_adapter.py. Keep filled copies outside the repository.
 
 prospect:
   company: "Acme Marine Contractors"        # required, string, min length 1
-  contact: "jane.doe@example.com"          # required, must be valid email
+  contact: "demo@example.invalid"          # required, must be valid email
   nda_in_place: true                        # required bool — gates report distribution
   target_demo: "demo_05"                    # required enum: demo_01..demo_05
   delivery_deadline_utc: "2026-04-21T17:00Z"  # required ISO8601 UTC
@@ -24,7 +13,7 @@ prospect:
 #   - shape: csv_hlv for demos 3/5 (mudmat/jumper), pipelay for demo 4.
 #   - source: prospect_provided => body required inline.
 #             canonical_ref     => canonical_ref string required; adapter
-#                                  substitutes from examples/demos/gtm/intake/canonical-vessels/.
+#                                  substitutes from canonical-vessels/.
 vessel:
   shape: "csv_hlv"                          # required enum: csv_hlv | pipelay
   source: "canonical_ref"                   # required enum: prospect_provided | canonical_ref

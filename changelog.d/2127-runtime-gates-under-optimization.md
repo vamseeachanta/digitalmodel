@@ -1,0 +1,1 @@
+- Runtime trust and input gates no longer rely on `assert`, so they hold under `python -O` (#2127).

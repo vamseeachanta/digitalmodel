@@ -5,6 +5,20 @@ Issue #5438 (job PRO-112). Each writer was fed four probes through its real code
 
 Tests: `tests/reporting/test_report_verdicts_5438_a.py`, `tests/workflows/test_report_verdicts_5438_b.py`, `tests/hydrodynamics/diffraction/test_report_verdicts_5438_c.py` and `tests/scripts/test_report_verdicts_5438_d.py`.
 
+## Installation pamphlet follow-up, 21 December 2026
+
+The lift calculation left open in area B is resolved (#5414, #5438).
+`vessel_suitability.assess_vessel` retains the interpolated safe working load
+and `assess_lifts` passes the unrounded utilisation to the table and note.
+In the synthetic check, 100.04 te × 1.30 on a 130 te crane gives 100.04%.
+The row now fails and governs over an earlier lift at exactly 100%.
+The green note requires a rated, passing result for every lift.
+
+The regression cases in `tests/installation/test_installation_pamphlet.py`
+exercise calculation through HTML. The separate crane curve test in
+`tests/marine_ops/installation/test_vessel_suitability.py` checks a
+99.96 te capacity that previously rounded up to 100 te.
+
 ## Other changes
 
 - `src/digitalmodel/reporting/display.py` is a new shared helper (`NOT_EVALUATED`, `is_missing`, `format_ratio`, `format_value`, `format_result_table`). The shared Jinja `cell` filter now prints None and NaN as "not evaluated".

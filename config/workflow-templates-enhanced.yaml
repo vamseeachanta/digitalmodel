@@ -959,6 +959,7 @@ integration_patterns:
       execution:
         - "npx claude-flow@alpha swarm init --topology mesh"
         - "droid exec 'refactor all Python files to use async/await'"
+        - "./scripts/automation/gate_pass_review.sh refinement . --auto"
         - "npx claude-flow@alpha hooks post-task"
 
   spec_kit_agent_os:

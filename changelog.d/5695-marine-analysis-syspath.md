@@ -1,0 +1,1 @@
+- Importing `marine_analysis` no longer puts its own folder (or a missing `src` folder) on `sys.path`, so `import parsers` or `import models` in other code is not shadowed by its subpackages (#5695).

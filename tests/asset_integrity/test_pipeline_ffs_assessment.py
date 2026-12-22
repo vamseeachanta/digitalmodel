@@ -16,6 +16,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from digitalmodel import codes
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess
 from digitalmodel.asset_integrity.assessment.ffs_coordinator import (
     FFSComponent, assess_component,
@@ -778,3 +779,31 @@ def test_projection_discloses_lambda_only_qualification(tmp_path, result):
     section = result["sections"][0]
     assert "lambda-range applicability only" in section["life_basis"]
     assert section["life_search"]["qualification_scope"] == "lambda-range only"
+
+
+def test_three_ffs_citations_across_all_surfaces(tmp_path):
+    assumptions = builder.load_yaml(ROOT / builder.WORKFLOW / "assumptions.yml")
+    methods = assumptions["method_sources"]
+    sources = ROOT / "src/digitalmodel/asset_integrity"
+    references = (
+        (codes.DNV_RP_F101, "dnv_rp_f101.py", "DNV-RP-F101 (2015/2017)"),
+        (codes.API_579, "assessment/level2_engine.py", "API 579-1/ASME FFS-1 2021"),
+        (codes.ASME_B31_8_SCREENING, "assessment/level1_screener.py", "ASME B31.8-2022"),
+    )
+    for index, (ref, path, citation) in enumerate(references, start=1):
+        assert citation in (sources / path).read_text(encoding="utf-8")
+        assert methods[index].split(";")[0] == f"{ref.standard}, {ref.title}, {ref.edition}"
+
+    fresh, _ = builder.build(ROOT, tmp_path)
+    for report in (fresh, ROOT / PUBLISHED_REPORT, ROOT / "docs/reports" / fresh.name):
+        page = report.read_text(encoding="utf-8")
+        section = page.split('<section id="section-9">')[1].split('</section>')[0]
+        rows = re.findall(r"<li>(.*?)</li>", section, re.DOTALL)
+        for index, source in enumerate(methods):
+            assert rows[index].startswith(source + ".")
+        assert "October 2010" in rows[1]
+        manifest = json.loads(report.with_suffix(".manifest.json").read_text(encoding="utf-8"))
+        assert manifest["report_sha256"] == hashlib.sha256(report.read_bytes()).hexdigest()
+        assert manifest["calculation_sources_sha256_lf"] == {
+            name: builder.digest(ROOT / name) for name in builder.CALCULATION_SOURCES
+        }

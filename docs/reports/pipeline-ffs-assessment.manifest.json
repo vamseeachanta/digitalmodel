@@ -102,6 +102,7 @@
             "circumferential_extent": "Circumferential extent of the local metal loss is not assessed (no circumferential criterion or supplemental loads are evaluated); the longitudinal RSF alone does not clear the component when t_mm < t_c."
           },
           "pressure_criterion": "RATING_ABOVE_DEMAND",
+          "row_spacing_source": "index",
           "rsf": 0.5896060058646886,
           "rsf_by_t_c_basis": {
             "t_min": 0.5896060058646886,
@@ -545,6 +546,7 @@
             "circumferential_extent": "Circumferential extent of the local metal loss is not assessed (no circumferential criterion or supplemental loads are evaluated); the longitudinal RSF alone does not clear the component when t_mm < t_c."
           },
           "pressure_criterion": "RATING_ABOVE_DEMAND",
+          "row_spacing_source": "index",
           "rsf": 0.8854356310284619,
           "rsf_by_t_c_basis": {
             "t_min": 0.8854356310284619,
@@ -834,22 +836,22 @@
       {
         "name": "Section B, 12.75 in line",
         "path": "examples/workflows/ffs-metal-loss/input.yml",
-        "sha256_lf": "f138227cfaacd65046f41f98806f49f347d1ae494782dd37930b5222104cf41f"
+        "sha256_lf": "ec3382b0370c3ba649a701f2f52a5bb293f8cf97810e271aee4260bd6ed53b7f"
       }
     ]
   },
   "assumptions_sha256_lf": "f5f5cfb581b9305d5fdf040f160389a34f0f0d497816a6fd4b1d109c20db3952",
-  "builder_sha256_lf": "d890588e92919bab4a0e581bdde36eda5b71c367a243ad0275b33b044a000b73",
+  "builder_sha256_lf": "c1f8e7e7ceedc06eecc681ed1026f05980ea7e3c4d700c0f5b2dafd4fc078225",
   "calculation_sources_sha256_lf": {
     "src/digitalmodel/asset_integrity/applicability.py": "9455ec29d26ab267b2899c5e22bed026a0bea53c7e82a0316956f86fba598399",
     "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "8974f1afa6661fffde9efee78cbb40a876ac4ddc90d58a407c524315333264a1",
     "src/digitalmodel/asset_integrity/assessment/ffs_decision.py": "8ba27388db4eca15f513e22f3537ad18c977b67c422c4252f1cb01f92e472287",
     "src/digitalmodel/asset_integrity/assessment/ffs_router.py": "fe9fe1e164bbabcc1dcf31d581a4065f1dc35af4e114b087b5d077e3815dc18e",
-    "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "d43e878719b1b932a94bf45a36c36ddf23137fed4a6ae15192a48af036969696",
+    "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "acc401e848609c26eee6806c5127ae221616cad09c44e4050a2d80352f33fafd",
     "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "7f85a0ee3e8763f5ea16f4695e51e718cdd760c37f3035aadde21d5394e813f3",
-    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "da385925f6f2e8829d5cd2e7026e3facee3788fd972c548239fb56737914c111",
+    "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "70fd5d41763f332ebe412d1b71ea3c6348e95b5dd8121f895ef4351545d959f8",
     "src/digitalmodel/asset_integrity/assessment/measurement_sufficiency.py": "d11ea6d479ab18a9000ee1d19a5c6e0fd4b1645f3c7402d96441944ad5d4765b",
-    "src/digitalmodel/asset_integrity/assessment/pitting.py": "801b30fd0737840f429f80acef6cdbda40f689f64a0b82ea03ae1c953707dbf7",
+    "src/digitalmodel/asset_integrity/assessment/pitting.py": "dc9141ff2059f10f022383ddf8fff43a8db24cb0dd5e962f9e29a46d6d7c877a",
     "src/digitalmodel/asset_integrity/circumferential_defect.py": "8f3defda84f45887f7871e84190f1ab96933c1397cf7402f9dd3fec06edf9645",
     "src/digitalmodel/asset_integrity/composite_repair.py": "3a20f39a2301ee3851f9f7cea66209536ade9902a3d3a8a83665c151bd07cdba",
     "src/digitalmodel/asset_integrity/corroded_pipe.py": "54f9e795af7298479e509089a9511d89523f4446382d956f6935fe84ec484a90",
@@ -857,13 +859,13 @@
     "src/digitalmodel/asset_integrity/pipeline_defect_screen.py": "c665ffd9f57e88567ee3a8597673457453c39f6a797e9c8894fe6a3079d32b32",
     "src/digitalmodel/asset_integrity/pipeline_defect_screen_inputs.py": "875626eb053a5333f082ee5c83486a048dee77dcc102e6bdbeed4e5e86aa7f1c",
     "src/digitalmodel/asset_integrity/rstreng_2d.py": "8e361406979de5095e2412fb7ffed0c4a5c0e433a26ecf5b2361f18b93293064",
-    "src/digitalmodel/codes.py": "dd70c12966531003e3dee8f2df670ade65764135f2134adbabdb52ef5a0617c9",
+    "src/digitalmodel/codes.py": "f490bcfa2da04acb09d78b32faab3193e1dde0aa02bb41cc0d2e5cb0fa062391",
     "src/digitalmodel/materials/grades.py": "4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90",
-    "src/digitalmodel/reporting/assets/assessment_report.html.j2": "6ca3b435cf7104e4a8500fa97c514ceff8723f4a0e255adef08b484ea5740fb0",
-    "src/digitalmodel/reporting/engine.py": "484be0351a87610374064943f2dd950b872660c8292612a01f58d1fb54a6703a",
+    "src/digitalmodel/reporting/assets/assessment_report.html.j2": "c55c427c92b102a8c7a510a640077640e356a63e81ed1dfc502dbf87bb3b2d69",
+    "src/digitalmodel/reporting/engine.py": "d25c4ffa105578bb6fea311d20213b304e4458cac1a080213c8b3154832acad9",
     "src/digitalmodel/units.py": "6a58cf3f3eec83ce148edc01d13b8a1ef241cfcab4eb3ee2bc93d91d652a616c"
   },
-  "configuration_sha256_lf": "af5b5d739b9f84066fcb55ecdb3dc399eed9497e23826db4045f262ddbca152b",
+  "configuration_sha256_lf": "a2021069629615b729b49b271bec7d306d04b571784d8aa31377b76927f506b6",
   "data_status": "synthetic, for demonstration",
   "digest_convention": "Input SHA-256 after CRLF to LF normalisation; output SHA-256 over exact UTF-8 bytes",
   "excluded_outputs": [
@@ -871,6 +873,6 @@
   ],
   "figures": "inline vector figures; 680-unit width; no raster or external dependencies",
   "intended_use": "worked example; no actual operating asset qualification",
-  "report_sha256": "488443a7431139d95447519d18199a6feaa8dd832f52cc56cdcf10bdf623a59f",
+  "report_sha256": "3fbb5ceee4878e118fdbed54286d263fbfe144dc32f57091be1847ff4f283c11",
   "schema_version": 1
 }

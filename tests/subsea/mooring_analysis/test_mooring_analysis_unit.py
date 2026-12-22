@@ -209,6 +209,13 @@ class TestCatenaryAnalyzer:
                 tolerance=1.0
             )
 
+        # The same suspended arc fits a 550 m line.
+        result = analyzer.solve_for_horizontal_tension(
+            replace(chain_segment, length=550.0), target_fairlead_tension=2000.0
+        )
+        assert result.fairlead_tension == pytest.approx(2000.0)
+        assert result.arc_length == pytest.approx(520.773, abs=1e-3)
+
     def test_catenary_stiffness(self, analyzer, chain_segment):
         """Test stiffness calculation"""
         result = analyzer.solve_catenary(

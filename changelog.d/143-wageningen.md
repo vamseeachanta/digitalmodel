@@ -1,0 +1,1 @@
+- Add sourced Wageningen B-series KT/KQ polynomials and momentum slipstream screening from bollard to zero thrust, with arithmetic and published-example checks; physical rudder-inflow validation is not established.

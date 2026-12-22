@@ -1,0 +1,9 @@
+order: 34
+id: wave-spectrum
+basename: wave_spectrum
+title: Offline JONSWAP and Pierson-Moskowitz wave energy spectrum
+input: examples/workflows/wave-spectrum/input.yml
+outputs:
+  - examples/workflows/wave-spectrum/results/input_spectrum.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[wave-spectrum]
+runtime: offline

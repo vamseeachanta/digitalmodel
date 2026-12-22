@@ -7,8 +7,21 @@ sensitivity_modes:
   full_sweep: Repeat across the credible joint input envelope and valid discrete cases. Retain governing cases,
     switches and invalid states.
   class: sensitivity based on past experience for this class
-limitations: Planning judgement for the stated model. Past cases, quantitative sensitivities and universal
-  input ranges are not established. Confirm comparable evidence before attributing the result to experience.
+limitations: Historical cases and universal input ranges are not established. These local numerical
+  responses apply only to the example cases and branches below.
+class_sweep:
+  run_date: '2026-12-20'
+  script: scripts/sensitivity/class_sweep.py
+  digitalmodel_revision: 24d653026976d76336e6a0759953286f28e1a8ca
+  worldenergydata_revision: db0787dad0b769fb30ffe77b70ea690d7067702e
+  past_case_evidence: not established
+  basis: Synthetic inputs in two_point.case use the units in their names. All monetary inputs and
+    outputs are dimensionless indices. Fixed text fields select the case.
+  input_change_pct: [-10, 10]
+  change_pct: Each pair follows input_change_pct in order. Change one numeric leaf at a time.
+    Report 100 times (result / baseline - 1) before rounding to six decimal places.
+    Zero means no change at that precision. Unavailable comparisons are not established.
+  calendar_years: Both shifts of 2010 and 2020 fall outside the held 1998 to 2026 series.
 excluded:
   bsee_lease_history: Lease records and holdings by date
   bsee_production_lookup: Recorded production totals by year
@@ -631,6 +644,23 @@ tools:
     method: 2009 burst and optional internal pressure check.
     other_python: [line, riser]
     sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        smts_mpa: 540
+        burst_design_factor: 0.85
+        net_internal_pressure_mpa: 15
+        pressure_type: design
+      baseline: {burst_mpa: 35.25, utilisation: 0.625782228}
+      change_pct:
+        outside_diameter_m: {burst_mpa: [11.627907, -9.433962], utilisation: [-10.416667, 10.416667]}
+        wall_thickness_m: {burst_mpa: [-10.373444, 10.460251], utilisation: [11.574074, -9.469697]}
+        smys_mpa: {burst_mpa: [-4.255319, 4.255319], utilisation: [4.444444, -4.081633]}
+        smts_mpa: {burst_mpa: [-5.744681, 5.744681], utilisation: [6.094808, -5.432596]}
+        burst_design_factor: {burst_mpa: [0.0, 0.0], utilisation: [11.111111, -9.090909]}
+        net_internal_pressure_mpa: {burst_mpa: [0.0, 0.0], utilisation: [-10.0, 10.0]}
     reason: Both wall branches increase with wall at fixed OD. Check both sides if the diameter to wall ratio
       crosses 15.
 
@@ -658,6 +688,34 @@ tools:
     method: 2013 containment factors. The ST label in function descriptions does not establish a 2021 check.
     other_python: [line, riser]
     sensitivity: class
+    two_point:
+      note: Each code value scales the corresponding built-in low-class factor for this numerical exercise only.
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        smts_mpa: 540
+        safety_class: low
+        fabrication_tolerance_pct: 10
+        corrosion_allowance_m: 0.002
+        temperature_derating_mpa: 20
+        design_pressure_mpa: 15
+        code_values: {gamma_sc: 1, system_pressure_test_factor: 1, gamma_m: 1, gamma_inc: 1, alpha_u: 1}
+      baseline: {maop_mpa: 20.434752399, utilisation: 0.734043638}
+      change_pct:
+        outside_diameter_m: {maop_mpa: [11.520737, -9.363296], utilisation: [-10.330579, 10.330579]}
+        wall_thickness_m: {maop_mpa: [-11.578839, 11.665284], utilisation: [13.0951, -10.446652]}
+        smys_mpa: {maop_mpa: [-10.526316, 10.526316], utilisation: [11.764706, -9.52381]}
+        smts_mpa: {maop_mpa: [0.0, 0.0], utilisation: [0.0, 0.0]}
+        fabrication_tolerance_pct: {maop_mpa: [1.291856, -1.290789], utilisation: [-1.27538, 1.307668]}
+        corrosion_allowance_m: {maop_mpa: [1.291856, -1.290789], utilisation: [-1.27538, 1.307668]}
+        temperature_derating_mpa: {maop_mpa: [0.526316, -0.526316], utilisation: [-0.52356, 0.529101]}
+        design_pressure_mpa: {maop_mpa: [0.0, 0.0], utilisation: [-10.0, 10.0]}
+        code_values.gamma_sc: {maop_mpa: [11.111111, -9.090909], utilisation: [-10.0, 10.0]}
+        code_values.system_pressure_test_factor: {maop_mpa: [11.111111, -9.090909], utilisation: [-10.0, 10.0]}
+        code_values.gamma_m: {maop_mpa: [11.111111, -9.090909], utilisation: [-10.0, 10.0]}
+        code_values.gamma_inc: {maop_mpa: [11.111111, -9.090909], utilisation: [-10.0, 10.0]}
+        code_values.alpha_u: {maop_mpa: [-10.0, 10.0], utilisation: [11.111111, -9.090909]}
     reason: For one class and strength branch, less effective wall lowers capacity. Recheck the test constraint
       and strength crossover separately.
     code_fields: [gamma_sc, system_pressure_test_factor, gamma_m, gamma_inc, alpha_u]
@@ -691,6 +749,40 @@ tools:
       and gas service.
     other_python: [line]
     sensitivity: class
+    two_point:
+      note: Nominal wall by block. Tensile strength checks the input bound.
+      case:
+        design_pressure_mpa: 8
+        outside_diameter_mm: 500
+        corrosion_allowance_mm: 2.000
+        mill_undertolerance_fraction: 0.125
+        smys_mpa: 400
+        smts_mpa: 540
+        b31_1: {allowable_stress_mpa: 110, joint_efficiency: 0.9, weld_strength_factor: 0.9, y: 0.4}
+        b31_3: {allowable_stress_mpa: 135, quality_factor: 0.9, weld_strength_factor: 0.9, y: 0.4}
+        b31_4: {design_factor: 0.6, joint_factor: 0.9}
+        b31_8: {design_factor: 0.6, joint_factor: 0.9, temperature_derating_factor: 0.9}
+      baseline: {B31.1_mm: 27.050, B31.3_mm: 22.594, B31.4_mm: 11.259, B31.8_mm: 12.288}
+      change_pct:
+        design_pressure_mpa: {B31.1_mm: [-8.868341, 8.807061], B31.3_mm: [-8.757704, 8.708046], B31.4_mm: [-8.223684, 8.223684], B31.8_mm: [-8.372405, 8.372405]}
+        outside_diameter_mm: {B31.1_mm: [-9.154994, 9.154994], B31.3_mm: [-8.98836, 8.98836], B31.4_mm: [-8.223684, 8.223684], B31.8_mm: [-8.372405, 8.372405]}
+        corrosion_allowance_mm: {B31.1_mm: [-0.845006, 0.845006], B31.3_mm: [-1.01164, 1.01164], B31.4_mm: [-1.776316, 1.776316], B31.8_mm: [-1.627595, 1.627595]}
+        mill_undertolerance_fraction: {B31.1_mm: [-1.408451, 1.449275], B31.3_mm: [-1.408451, 1.449275], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        smys_mpa: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [9.137427, -7.476077], B31.8_mm: [9.302672, -7.611277]}
+        smts_mpa: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_1.allowable_stress_mpa: {B31.1_mm: [9.781868, -8.059579], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_1.joint_efficiency: {B31.1_mm: [9.781868, -8.059579], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_1.weld_strength_factor: {B31.1_mm: [9.781868, -8.059579], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_1.y: {B31.1_mm: [0.318504, -0.316303], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_3.allowable_stress_mpa: {B31.1_mm: [0.0, 0.0], B31.3_mm: [9.67256, -7.959486], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_3.quality_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [9.67256, -7.959486], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_3.weld_strength_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [9.67256, -7.959486], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_3.y: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.256284, -0.254831], B31.4_mm: [0.0, 0.0], B31.8_mm: [0.0, 0.0]}
+        b31_4.design_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [9.137427, -7.476077], B31.8_mm: [0.0, 0.0]}
+        b31_4.joint_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [9.137427, -7.476077], B31.8_mm: [0.0, 0.0]}
+        b31_8.design_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [9.302672, -7.611277]}
+        b31_8.joint_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [9.302672, -7.611277]}
+        b31_8.temperature_derating_factor: {B31.1_mm: [0.0, 0.0], B31.3_mm: [0.0, 0.0], B31.4_mm: [0.0, 0.0], B31.8_mm: [9.302672, -7.611277]}
     reason: Each fixed block gives a direct pressure trend. Review each applicable block. The largest nominal
       wall cannot select the legal scope.
     subfields:
@@ -720,6 +812,24 @@ tools:
     method: 2009 elastic and yield interaction, with optional external check.
     other_python: [line, interaction]
     sensitivity: class
+    two_point:
+      note: Pressure and utilisation use the same varied elastic constants and fixed manufacturing factor.
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        youngs_modulus_mpa: 207000
+        poisson_ratio: 0.3
+        manufacturing: seamless
+        water_depth_m: 500
+      baseline: {collapse_mpa: 21.535884081, utilisation: 0.333504833}
+      change_pct:
+        outside_diameter_m: {collapse_mpa: [23.315241, -18.81492], utilisation: [-18.907023, 23.175342]}
+        wall_thickness_m: {collapse_mpa: [-20.659539, 20.989897], utilisation: [26.039096, -17.348471]}
+        smys_mpa: {collapse_mpa: [-4.923095, 4.178348], utilisation: [5.178014, -4.010764]}
+        youngs_modulus_mpa: {collapse_mpa: [-5.858174, 5.114591], utilisation: [6.222711, -4.865729]}
+        poisson_ratio: {collapse_mpa: [-1.021803, 1.143763], utilisation: [1.032352, -1.130829]}
+        water_depth_m: {collapse_mpa: [0.0, 0.0], utilisation: [-10.0, 10.0]}
     reason: Capacity rises with wall on both branches. Check the elastic to yield crossover and the actual
       manufacturing category.
 
@@ -740,6 +850,22 @@ tools:
     method: EPRG 2022 equation 3 interaction root. DNV-ST-F101 qualification is not established.
     other_python: [line, interaction]
     sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        youngs_modulus_mpa: 207000
+        poisson_ratio: 0.3
+        ovality_fraction: 0.005
+      baseline: {collapse_mpa: 23.397976282}
+      change_pct:
+        outside_diameter_m: {collapse_mpa: [23.931234, -20.437685]}
+        wall_thickness_m: {collapse_mpa: [-22.447527, 21.653037]}
+        smys_mpa: {collapse_mpa: [-5.113724, 3.89996]}
+        youngs_modulus_mpa: {collapse_mpa: [-6.156798, 4.948583]}
+        poisson_ratio: {collapse_mpa: [-1.042136, 1.147186]}
+        ovality_fraction: {collapse_mpa: [1.394047, -1.316287]}
     reason: At fixed geometry and material the physical root falls with ovality. Bound it against the round-pipe
       case.
     references_only: [DNV-ST-F101]
@@ -764,6 +890,21 @@ tools:
     method: 2009 propagation and arrestor screen.
     other_python: [line, interaction]
     sensitivity: class
+    two_point:
+      note: Ratio of water pressure to the arrestor limit for an empty pipe.
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        water_depth_m: 150
+        seawater_density_kg_m3: 1025
+      baseline: {propagation_mpa: 4.23852952, limit_mpa: 3.390823616, head_over_limit: 0.444814497}
+      change_pct:
+        outside_diameter_m: {propagation_mpa: [28.770973, -20.446818], limit_mpa: [28.770973, -20.446818], head_over_limit: [-22.342747, 25.702074]}
+        wall_thickness_m: {propagation_mpa: [-22.342747, 25.702074], limit_mpa: [-22.342747, 25.702074], head_over_limit: [28.770973, -20.446818]}
+        smys_mpa: {propagation_mpa: [-10.0, 10.0], limit_mpa: [-10.0, 10.0], head_over_limit: [11.111111, -9.090909]}
+        water_depth_m: {propagation_mpa: [0.0, 0.0], limit_mpa: [0.0, 0.0], head_over_limit: [-10.0, 10.0]}
+        seawater_density_kg_m3: {propagation_mpa: [0.0, 0.0], limit_mpa: [0.0, 0.0], head_over_limit: [-10.0, 10.0]}
     reason: Resistance and hydrostatic demand move predictably. Bracket the arrestor threshold separately from
       buckle initiation.
 
@@ -790,6 +931,26 @@ tools:
     method: 2009 external pressure and bending interaction.
     other_python: [interaction, riser]
     sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        external_pressure_mpa: 5
+        internal_pressure_mpa: 1
+        bending_strain_percent: 0.2
+        ovality_percent: 0.5
+        manufacturing: seamless
+        load_condition: installation
+      baseline: {utilisation: 0.658171662}
+      change_pct:
+        outside_diameter_m: {utilisation: [-13.949893, 15.842714]}
+        wall_thickness_m: {utilisation: [17.731049, -12.752793]}
+        smys_mpa: {utilisation: [2.296233, -1.778607]}
+        external_pressure_mpa: {utilisation: [-5.543228, 5.543228]}
+        internal_pressure_mpa: {utilisation: [1.108646, -1.108646]}
+        bending_strain_percent: {utilisation: [-5.565417, 5.565417]}
+        ovality_percent: {utilisation: [-0.909091, 0.909091]}
     reason: For one condition the strain and pressure contributions add. Bound both in the same physical load
       case.
 
@@ -812,6 +973,26 @@ tools:
     method: 2009 internal differential and effective tension, zero bending moment.
     other_python: [interaction, riser]
     sensitivity: class
+    two_point:
+      note: Zero bending moment. Operational load factor.
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        smts_mpa: 540
+        internal_pressure_mpa: 15
+        external_pressure_mpa: 5
+        effective_tension_kn: 2000
+        load_condition: operational
+      baseline: {utilisation: 0.365087473}
+      change_pct:
+        outside_diameter_m: {utilisation: [-4.321482, 5.717416]}
+        wall_thickness_m: {utilisation: [11.339571, -9.275829]}
+        smys_mpa: {utilisation: [6.181346, -5.331725]}
+        smts_mpa: {utilisation: [4.57692, -4.020402]}
+        internal_pressure_mpa: {utilisation: [-10.941307, 11.3732]}
+        external_pressure_mpa: {utilisation: [3.749982, -3.70248]}
+        effective_tension_kn: {utilisation: [-2.448455, 2.638255]}
     reason: Both normalised magnitudes increase utilisation on this branch. Evaluate coincident loads and refer
       pressure reversal to the external check.
 
@@ -837,6 +1018,31 @@ tools:
     method: Geometry alone or the optional 2009 installation check.
     other_python: [interaction]
     sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        smys_mpa: 400
+        sagbend_radius_m: 180
+        overbend_radius_m: 120
+        sagbend_water_depth_m: 300
+        overbend_water_depth_m: 10
+        ovality_percent: 0.5
+        manufacturing: seamless
+        strain_amplification_factor: 1.2
+        bending_safety_factor: 2
+      baseline: {sagbend_strain: 0.001388889, overbend_strain: 0.002083333, sagbend_utilisation: 0.403446523, overbend_utilisation: 0.282337106}
+      change_pct:
+        outside_diameter_m: {sagbend_strain: [-10.0, 10.0], overbend_strain: [-10.0, 10.0], sagbend_utilisation: [-18.949273, 22.186827], overbend_utilisation: [-18.997584, 21.056531]}
+        wall_thickness_m: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [19.255552, -13.596087], overbend_utilisation: [11.499045, -9.305499]}
+        smys_mpa: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [2.825032, -2.188201], overbend_utilisation: [0.134561, -0.104228]}
+        sagbend_radius_m: {sagbend_strain: [11.111111, -9.090909], overbend_strain: [0.0, 0.0], sagbend_utilisation: [5.049088, -4.131072], overbend_utilisation: [0.0, 0.0]}
+        overbend_radius_m: {sagbend_strain: [0.0, 0.0], overbend_strain: [11.111111, -9.090909], sagbend_utilisation: [0.0, 0.0], overbend_utilisation: [10.822366, -8.854663]}
+        sagbend_water_depth_m: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [-5.455821, 5.455821], overbend_utilisation: [0.0, 0.0]}
+        overbend_water_depth_m: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [0.0, 0.0], overbend_utilisation: [-0.25987, 0.25987]}
+        ovality_percent: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [-0.909091, 0.909091], overbend_utilisation: [-0.909091, 0.909091]}
+        strain_amplification_factor: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [-4.544179, 4.544179], overbend_utilisation: [-9.74013, 9.74013]}
+        bending_safety_factor: {sagbend_strain: [0.0, 0.0], overbend_strain: [0.0, 0.0], sagbend_utilisation: [-4.544179, 4.544179], overbend_utilisation: [-9.74013, 9.74013]}
     reason: Smaller radius increases strain at either bend. Check both locations at their own depths. Sweep
       if the lay configuration changes the radii and depths together.
 
@@ -858,6 +1064,25 @@ tools:
     method: 2010 Part B single-defect failure pressure under internal pressure.
     other_python: [loss]
     sensitivity: class
+    two_point:
+      note: Temperature checks the need for derating. The supplied reduction stays independent.
+      case:
+        outside_diameter_in: 20
+        wall_thickness_in: 0.750
+        defect_depth_in: 0.25
+        defect_length_in: 6
+        smts_psi: 75000
+        pipe_temperature_c: 80
+        smts_reduction_psi: 3000
+      baseline: {capacity_psi: 5003.085490361}
+      change_pct:
+        outside_diameter_in: {capacity_psi: [10.738388, -8.796703]}
+        wall_thickness_in: {capacity_psi: [-12.807623, 12.682007]}
+        defect_depth_in: {capacity_psi: [1.570665, -1.680432]}
+        defect_length_in: {capacity_psi: [1.479123, -1.397967]}
+        smts_psi: {capacity_psi: [-10.416667, 10.416667]}
+        pipe_temperature_c: {capacity_psi: [0.0, 0.0]}
+        smts_reduction_psi: {capacity_psi: [0.416667, -0.416667]}
     reason: Greater isolated loss lowers capacity. Bound inspection errors on depth and length together. Interacting
       defects need a separate method.
 
@@ -871,6 +1096,16 @@ tools:
     method: Unrestrained uniform thermal expansion.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        length_m: 1000
+        expansion_coefficient_per_c: 1.2e-05
+        temperature_change_c: 50
+      baseline: {growth_m: 0.6}
+      change_pct:
+        length_m: {growth_m: [-10.0, 10.0]}
+        expansion_coefficient_per_c: {growth_m: [-10.0, 10.0]}
+        temperature_change_c: {growth_m: [-10.0, 10.0]}
     reason: The product gives direction directly. Restraint, soil reaction and buckling require a different
       model.
 
@@ -892,6 +1127,24 @@ tools:
     method: 2010 amended 2011, single coating.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        outside_diameter_m: 0.5
+        wall_thickness_m: 0.02
+        steel_density_kg_m3: 7850
+        coating_density_kg_m3: 3000
+        coating_thickness_m: 0.05
+        contents_density_kg_m3: 800
+        water_density_kg_m3: 1025
+      baseline: {weight_n_per_m: 3326.29725295}
+      change_pct:
+        outside_diameter_m: {weight_n_per_m: [-8.631173, 8.370587]}
+        wall_thickness_m: {weight_n_per_m: [-6.035579, 5.983323]}
+        steel_density_kg_m3: {weight_n_per_m: [-6.982303, 6.982303]}
+        coating_density_kg_m3: {weight_n_per_m: [-7.643843, 7.643843]}
+        coating_thickness_m: {weight_n_per_m: [-5.443922, 5.535416]}
+        contents_density_kg_m3: {weight_n_per_m: [-3.92106, 3.92106]}
+        water_density_kg_m3: {weight_n_per_m: [8.547207, -8.547207]}
     reason: Each area contribution has a known sign at fixed density contrast. Check empty and flooded states
       and bracket neutral buoyancy.
 
@@ -913,6 +1166,24 @@ tools:
     method: Morison drag and inertia plus separate quadratic lift.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        coated_diameter_m: 0.6
+        water_velocity_m_s: 2
+        water_acceleration_m_s2: 1
+        water_density_kg_m3: 1025
+        cd: 1
+        cm: 2
+        cl: 0.7
+      baseline: {drag_n_per_m: 1230.0, inertia_n_per_m: 579.623844587, horizontal_n_per_m: 1809.623844587, lift_n_per_m: 861.0}
+      change_pct:
+        coated_diameter_m: {drag_n_per_m: [-10.0, 10.0], inertia_n_per_m: [-19.0, 21.0], horizontal_n_per_m: [-12.882707, 13.523308], lift_n_per_m: [-10.0, 10.0]}
+        water_velocity_m_s: {drag_n_per_m: [-19.0, 21.0], inertia_n_per_m: [0.0, 0.0], horizontal_n_per_m: [-12.914286, 14.273685], lift_n_per_m: [-19.0, 21.0]}
+        water_acceleration_m_s2: {drag_n_per_m: [0.0, 0.0], inertia_n_per_m: [-10.0, 10.0], horizontal_n_per_m: [-3.203007, 3.203007], lift_n_per_m: [0.0, 0.0]}
+        water_density_kg_m3: {drag_n_per_m: [-10.0, 10.0], inertia_n_per_m: [-10.0, 10.0], horizontal_n_per_m: [-10.0, 10.0], lift_n_per_m: [-10.0, 10.0]}
+        cd: {drag_n_per_m: [-10.0, 10.0], inertia_n_per_m: [0.0, 0.0], horizontal_n_per_m: [-6.796993, 6.796993], lift_n_per_m: [0.0, 0.0]}
+        cm: {drag_n_per_m: [0.0, 0.0], inertia_n_per_m: [-10.0, 10.0], horizontal_n_per_m: [-3.203007, 3.203007], lift_n_per_m: [0.0, 0.0]}
+        cl: {drag_n_per_m: [0.0, 0.0], inertia_n_per_m: [0.0, 0.0], horizontal_n_per_m: [0.0, 0.0], lift_n_per_m: [-10.0, 10.0]}
     reason: For one simultaneous velocity and acceleration pair the terms are explicit. Sweep wave phase if
       cancellation or peak timing is at issue.
 
@@ -1046,6 +1317,23 @@ tools:
     method: Morison drag with optional 2010 steady coefficient from roughness.
     other_python: [current]
     sensitivity: class
+    two_point:
+      note: Separate supplied coefficient and roughness cases. Viscosity affects the Reynolds check.
+      case:
+        current_speed_m_s: 2
+        diameter_m: 1
+        drag_coefficient: 1
+        roughness_ratio: 0.001
+        water_density_kg_m3: 1025
+        kinematic_viscosity_m2_s: 1.0e-06
+      baseline: {supplied_n_per_m: 2050.0, roughness_n_per_m: 1742.5, reynolds: 2000000.0}
+      change_pct:
+        current_speed_m_s: {supplied_n_per_m: [-19.0, 21.0], roughness_n_per_m: [-19.0, 21.0], reynolds: [-10.0, 10.0]}
+        diameter_m: {supplied_n_per_m: [-10.0, 10.0], roughness_n_per_m: [-10.0, 10.0], reynolds: [-10.0, 10.0]}
+        drag_coefficient: {supplied_n_per_m: [-10.0, 10.0], roughness_n_per_m: [0.0, 0.0], reynolds: [0.0, 0.0]}
+        roughness_ratio: {supplied_n_per_m: [0.0, 0.0], roughness_n_per_m: [-1.076647, 0.973946], reynolds: [0.0, 0.0]}
+        water_density_kg_m3: {supplied_n_per_m: [-10.0, 10.0], roughness_n_per_m: [-10.0, 10.0], reynolds: [0.0, 0.0]}
+        kinematic_viscosity_m2_s: {supplied_n_per_m: [0.0, 0.0], roughness_n_per_m: [0.0, 0.0], reynolds: [11.111111, -9.090909]}
     reason: With a valid coefficient branch, speed has a known effect. Recheck flow regime and roughness branch
       before transferring the trend.
 
@@ -1063,6 +1351,18 @@ tools:
     method: Static uniform fluid column.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        density_kg_m3: 1000
+        height_m: 100
+        gravity_m_s2: 9.81
+        surface_pressure_pa: 100000
+      baseline: {pressure_pa: 1081000.0}
+      change_pct:
+        density_kg_m3: {pressure_pa: [-9.074931, 9.074931]}
+        height_m: {pressure_pa: [-9.074931, 9.074931]}
+        gravity_m_s2: {pressure_pa: [-9.074931, 9.074931]}
+        surface_pressure_pa: {pressure_pa: [-0.925069, 0.925069]}
     reason: Each multiplier acts directly. Preserve the pressure datum when subtracting from internal pressure.
 
   wave_number:
@@ -1075,6 +1375,16 @@ tools:
     method: Linear gravity wave dispersion.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        period_s: 10
+        water_depth_m: 20
+        gravity_m_s2: 9.81
+      baseline: {k_per_m: 0.051825681}
+      change_pct:
+        period_s: {k_per_m: [15.231468, -11.461295]}
+        water_depth_m: {k_per_m: [3.810551, -3.170831]}
+        gravity_m_s2: {k_per_m: [7.233326, -5.969891]}
     reason: The positive root is unique and falls with increasing period or depth. Depth has little influence
       in the deep-water limit.
 
@@ -1088,6 +1398,14 @@ tools:
     method: 2007 Annex E circular tank period only. Applicability to an offshore tank is not established.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        tank_diameter_m: 30
+        liquid_height_m: 10
+      baseline: {period_s: 6.211630227}
+      change_pct:
+        tank_diameter_m: {period_s: [-7.069687, 7.180962]}
+        liquid_height_m: {period_s: [2.444067, -1.864636]}
     reason: Period falls towards a limit as fill increases. Sweep fill against excitation periods for resonance
       screening.
 
@@ -1139,6 +1457,18 @@ tools:
     method: Uniform inextensible line with horizontal touchdown.
     other_python: [strength]
     sensitivity: class
+    two_point:
+      case:
+        horizontal_tension_kn: 500
+        height_m: 100
+        length_m: 600
+        submerged_weight_kg_per_m: 100
+      baseline: {fairlead_kn: 598.1, grounded_m: 265.430426989, suspended_m: 334.569573011, reach_m: 314.273100609}
+      change_pct:
+        horizontal_tension_kn: {fairlead_kn: [-8.359806, 8.359806], grounded_m: [5.876342, -5.61433], suspended_m: [-4.66199, 4.454123], reach_m: [-5.291821, 5.026939]}
+        height_m: {fairlead_kn: [-1.640194, 1.640194], grounded_m: [7.003701, -6.741454], suspended_m: [-5.556379, 5.348326], reach_m: [-4.986294, 4.721466]}
+        length_m: {fairlead_kn: [0.0, 0.0], grounded_m: [-22.604794, 22.604794], suspended_m: [0.0, 0.0], reach_m: [0.0, 0.0]}
+        submerged_weight_kg_per_m: {fairlead_kn: [-1.640194, 1.640194], grounded_m: [-6.223436, 5.330308], suspended_m: [4.937356, -4.228795], reach_m: [5.570785, -4.798667]}
     reason: For this fixed contact state the shape follows directly. A shorter line than the suspended arc
       invalidates the assumed touchdown.
 
@@ -1190,6 +1520,24 @@ tools:
     method: Single-layer alpha method and compression tip check. Edition not established.
     other_python: []
     sensitivity: class
+    two_point:
+      note: Open end with wall given. The function selects the lesser tip resistance.
+      case:
+        outside_diameter_m: 2
+        embedded_length_m: 5
+        undrained_shear_strength_kpa: 60
+        effective_overburden_kpa: 40
+        bearing_capacity_factor: 9
+        wall_thickness_m: 0.05
+        tip_condition: open
+      baseline: {capacity_kn: 1826.073261753}
+      change_pct:
+        outside_diameter_m: {capacity_kn: [-10.25641, 10.25641]}
+        embedded_length_m: {capacity_kn: [-9.094205, 9.094205]}
+        undrained_shear_strength_kpa: {capacity_kn: [-7.815473, 7.644555]}
+        effective_overburden_kpa: {capacity_kn: [-2.364153, 2.192948]}
+        bearing_capacity_factor: {capacity_kn: [-0.905795, 0.905795]}
+        wall_thickness_m: {capacity_kn: [-0.651708, 0.647062]}
     reason: For fixed clay and tip state the shaft and tip trends are explicit. Check both tip bounds when
       plugging is uncertain.
     references_only: [ISO 19901-4]
@@ -1211,6 +1559,22 @@ tools:
     method: 2002 cited for berthing energy. Edition verification not established.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        displacement_t: 10000
+        approach_speed_m_s: 0.2
+        fender_rated_energy_kj: 300
+        mass_coefficient: 1.5
+        eccentricity_coefficient: 0.7
+        softness_coefficient: 0.9
+      baseline: {energy_kj: 189.0, utilisation: 0.63}
+      change_pct:
+        displacement_t: {energy_kj: [-10.0, 10.0], utilisation: [-10.0, 10.0]}
+        approach_speed_m_s: {energy_kj: [-19.0, 21.0], utilisation: [-19.0, 21.0]}
+        fender_rated_energy_kj: {energy_kj: [0.0, 0.0], utilisation: [11.111111, -9.090909]}
+        mass_coefficient: {energy_kj: [-10.0, 10.0], utilisation: [-10.0, 10.0]}
+        eccentricity_coefficient: {energy_kj: [-10.0, 10.0], utilisation: [-10.0, 10.0]}
+        softness_coefficient: {energy_kj: [-10.0, 10.0], utilisation: [-10.0, 10.0]}
     reason: At fixed berthing geometry speed has a predictable quadratic effect. Check the approach envelope
       and fender rating.
 
@@ -1236,6 +1600,33 @@ tools:
       established. Verify the force conversion for nonstandard gravity.
     other_python: []
     sensitivity: class
+    two_point:
+      note: One exposed wind part.
+      case:
+        wind_parts: {area_m2: 1000, shape_coefficient: 1.2, height_coefficient: 1}
+        wind_speed_m_s: 15
+        current_speed_m_s: 1
+        bow_area_m2: 200
+        drag_coefficient: 1
+        beam_m: 30
+        hs_m: 2
+        reflection_coefficient: 0.8
+        tug_efficiency: 0.8
+        gravity_m_s2: 9.81
+      baseline: {required_pull_t: 46.362723254}
+      change_pct:
+        wind_parts.area_m2: {required_pull_t: [-4.528079, 4.528079]}
+        wind_parts.shape_coefficient: {required_pull_t: [-4.528079, 4.528079]}
+        wind_parts.height_coefficient: {required_pull_t: [-4.528079, 4.528079]}
+        wind_speed_m_s: {required_pull_t: [-8.60335, 9.508966]}
+        current_speed_m_s: {required_pull_t: [-5.35424, 5.917845]}
+        bow_area_m2: {required_pull_t: [-2.818021, 2.818021]}
+        drag_coefficient: {required_pull_t: [-2.818021, 2.818021]}
+        beam_m: {required_pull_t: [-2.6539, 2.6539]}
+        hs_m: {required_pull_t: [-5.042409, 5.573189]}
+        reflection_coefficient: {required_pull_t: [-5.042409, 5.573189]}
+        tug_efficiency: {required_pull_t: [11.111111, -9.090909]}
+        gravity_m_s2: {required_pull_t: [-2.6539, 2.6539]}
     reason: Aligned contributions add. Compare the terms at coincident conditions and bound efficiency. Recheck
       units when changing gravity.
     subfields:
@@ -1252,6 +1643,15 @@ tools:
     method: Table 11-18 towline branch. Python cites 2023. MCP edition verification not established.
     other_python: [gear]
     sensitivity: class
+    two_point:
+      case:
+        continuous_bollard_pull_t: 60
+        towing_area: unrestricted
+        selected_mbl_t: 200
+      baseline: {required_mbl_t: 160.0, utilisation: 0.8}
+      change_pct:
+        continuous_bollard_pull_t: {required_mbl_t: [-6.625, 5.875], utilisation: [-6.625, 5.875]}
+        selected_mbl_t: {required_mbl_t: [0.0, 0.0], utilisation: [11.111111, -9.090909]}
     reason: The requirement is piecewise and increases within each area class. Check factor breakpoints and
       the agreed area.
 
@@ -1266,6 +1666,18 @@ tools:
     method: Linear spring energy only.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        line_load_t: 50
+        line_length_m: 200
+        line_mbl_t: 200
+        elongation_at_break_percent: 20
+      baseline: {energy_kj: 2451.6625}
+      change_pct:
+        line_load_t: {energy_kj: [-19.0, 21.0]}
+        line_length_m: {energy_kj: [-10.0, 10.0]}
+        line_mbl_t: {energy_kj: [11.111111, -9.090909]}
+        elongation_at_break_percent: {energy_kj: [-10.0, 10.0]}
     reason: The elastic proxy has a direct trend at fixed rope type. It cannot locate a recoil zone or represent
       nonlinear rope behaviour.
 
@@ -1280,6 +1692,14 @@ tools:
     method: Two identical legs and a centred static load.
     other_python: []
     sensitivity: class
+    two_point:
+      case:
+        load_kn: 100
+        angle_from_vertical_deg: 60
+      baseline: {tension_kn: 100.0}
+      change_pct:
+        load_kn: {tension_kn: [-10.0, 10.0]}
+        angle_from_vertical_deg: {tension_kn: [-14.934919, 22.929667]}
     reason: The geometric amplification is explicit. Check the largest credible angle. Unequal sharing or dynamics
       require another model.
 
@@ -1430,6 +1850,17 @@ tools:
     method: Equal-weight BLS producer index comparison.
     other_python: []
     sensitivity: class
+    two_point:
+      note: Unit index for the amount. Both year shifts fall outside the held series.
+      case:
+        amount_usd: 1
+        base_year: 2010
+        target_year: 2020
+      baseline: {factor: 1.0264675, converted_index: 1.0264675}
+      change_pct:
+        amount_usd: {factor: [0.0, 0.0], converted_index: [-10.0, 10.0]}
+        base_year: {factor: [not established, not established], converted_index: [not established, not established]}
+        target_year: {factor: [not established, not established], converted_index: [not established, not established]}
     reason: The year pair fixes the factor. Compare supported pairs explicitly because the historical series
       need not be monotone.
 
@@ -1447,6 +1878,57 @@ tools:
     method: Reference distributions from published records and index adjustments.
     other_python: []
     sensitivity: class
+    two_point:
+      note: Unit quote indices. The unit and quantity outputs compare the returned values to their
+        respective upper bounds. Each supported baseline is indexed to one. The converted index
+        tracks restatement alone where the unit range is missing. Rounding in the source affects
+        small changes. Missing comparisons and out-of-series years are not established.
+      case:
+        development_type: subsea_tieback
+        quantities:
+          wells: 10
+          trees: 10
+          manifolds: 10
+          risers: 10
+          surf_km: 50
+          umbilical_km: 30
+          tieback_km: 20
+          host_tonnes: 10000
+        quotes:
+          project_capex: {value: 1, money_year: 2020}
+          surf_km: {value: 1, money_year: 2020}
+          trees: {value: 1, money_year: 2020}
+          manifolds: {value: 1, money_year: 2020}
+          umbilical_km: {value: 1, money_year: 2020}
+          risers: {value: 1, money_year: 2020}
+          host_tonnes: {value: 1, money_year: 2020}
+          opex_per_boe: {value: 1, money_year: 2020, cost_scope: lifting}
+      baseline: {surf_km_unit: 1, trees_unit: 1, manifolds_unit: not established, manifolds_converted: 1, umbilical_km_unit: not established, umbilical_km_converted: 1, risers_unit: not established, risers_converted: 1, host_tonnes_unit: 1, project_capex_unit: 1, opex_per_boe_unit: not established, wells_quantity: 1, manifolds_quantity: 1, surf_km_quantity: 1, umbilical_km_quantity: 1, tieback_km_quantity: 1}
+      change_pct:
+        quantities.wells: {wells_quantity: [-10.0, 10.0], project_capex_unit: [11.181602, -9.040444]}
+        quantities.trees: {trees_unit: [11.181602, -9.040444]}
+        quantities.manifolds: {manifolds_quantity: [-10.0, 10.0], manifolds_unit: [not established, not established]}
+        quantities.risers: {risers_unit: [not established, not established]}
+        quantities.surf_km: {surf_km_quantity: [-10.0, 10.0], surf_km_unit: [11.111111, -9.126984]}
+        quantities.umbilical_km: {umbilical_km_quantity: [-10.0, 10.0], umbilical_km_unit: [not established, not established]}
+        quantities.tieback_km: {tieback_km_quantity: [-10.0, 10.0]}
+        quantities.host_tonnes: {host_tonnes_unit: [11.111076, -9.090931]}
+        quotes.project_capex.value: {project_capex_unit: [-9.99207, 10.071372]}
+        quotes.project_capex.money_year: {project_capex_unit: [not established, not established]}
+        quotes.surf_km.value: {surf_km_unit: [-9.920635, 10.31746]}
+        quotes.surf_km.money_year: {surf_km_unit: [not established, not established]}
+        quotes.trees.value: {trees_unit: [-9.99207, 10.071372]}
+        quotes.trees.money_year: {trees_unit: [not established, not established]}
+        quotes.manifolds.value: {manifolds_unit: [not established, not established], manifolds_converted: [-9.996829, 10.004757]}
+        quotes.manifolds.money_year: {manifolds_unit: [not established, not established], manifolds_converted: [not established, not established]}
+        quotes.umbilical_km.value: {umbilical_km_unit: [not established, not established], umbilical_km_converted: [-9.996829, 10.004757]}
+        quotes.umbilical_km.money_year: {umbilical_km_unit: [not established, not established], umbilical_km_converted: [not established, not established]}
+        quotes.risers.value: {risers_unit: [not established, not established], risers_converted: [-9.996829, 10.004757]}
+        quotes.risers.money_year: {risers_unit: [not established, not established], risers_converted: [not established, not established]}
+        quotes.host_tonnes.value: {host_tonnes_unit: [-9.999968, 9.999968]}
+        quotes.host_tonnes.money_year: {host_tonnes_unit: [not established, not established]}
+        quotes.opex_per_boe.value: {opex_per_boe_unit: [not established, not established]}
+        quotes.opex_per_boe.money_year: {opex_per_boe_unit: [not established, not established]}
     reason: For a fixed cohort and scope the observation moves against fixed bounds. Rebuild the comparison
       if the cohort changes. Flag missing ranges.
     subfields:
@@ -1477,6 +1959,19 @@ tools:
     method: NREL fixed charge rate method.
     other_python: []
     sensitivity: class
+    two_point:
+      note: Dimensionless cost inputs on a common scale. Annualised capital and operating shares are four to one.
+      case:
+        capex_usd_per_kw: 1
+        opex_usd_per_kw_yr: 0.025
+        net_energy_mwh_per_mw_yr: 4000
+        fixed_charge_rate_percent: 10
+      baseline: {lcoe_index: 0.03125}
+      change_pct:
+        capex_usd_per_kw: {lcoe_index: [-8.0, 8.0]}
+        opex_usd_per_kw_yr: {lcoe_index: [-2.0, 2.0]}
+        net_energy_mwh_per_mw_yr: {lcoe_index: [11.111111, -9.090909]}
+        fixed_charge_rate_percent: {lcoe_index: [-8.0, 8.0]}
     reason: Each cost term is linear at fixed financing and energy. A lower yield raises the result inversely.
 
 sources:

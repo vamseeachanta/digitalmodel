@@ -40,7 +40,7 @@ FAMILY_IDS = (
     "api-5ct-5l-grade-tables", "external-solver-batch-run-stacks",
     "dnv-rp-e305-on-bottom-stability", "linear-wave-kinematics",
     "second-order-slow-drift-response", "extreme-statistics", "design-waves",
-    "sloshing", "geotechnics", "scour",
+    "sloshing", "geotechnics", "scour", "pipelay-screening",
 )
 REQUIRED_KEYS = {
     "schema_version", "repository", "revision", "searched", "families",

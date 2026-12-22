@@ -1,0 +1,1 @@
+- `fea.mesh_machine.convergence.assess_convergence` screens scalar mesh histories against two successive changes per quantity and reports eligible Richardson and grid convergence estimates (#5585).

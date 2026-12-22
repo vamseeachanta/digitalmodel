@@ -1,0 +1,10 @@
+order: 111
+id: wave-spectra
+basename: wave_spectra
+title: Pierson-Moskowitz spectrum moments from significant height and peak period
+input: examples/workflows/wave-spectra/input.yml
+outputs:
+  - examples/workflows/wave-spectra/results/input.yml
+  - examples/workflows/wave-spectra/results/input_spectrum.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[wave-spectra]
+runtime: offline

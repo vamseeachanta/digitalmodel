@@ -1,0 +1,1 @@
+- #161: ten closed-form hydrodynamics vectors (Dean and Dalrymple 1991: linear dispersion, particle velocity and acceleration, Morison base shear and overturning moment on a vertical pile for inertia, drag and combined loading) run against the `wave_loads` engine; the hydrodynamics domain reaches 16 literature vectors and the total 205 (targets 10 and 200).

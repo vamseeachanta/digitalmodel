@@ -28,6 +28,9 @@ from ..schema.simulation import Simulation
 #   (DNV-OS-E302 grade coefficients: R3=0.0223, R3S=0.0249, R4=0.0274,
 #    R4S=0.0304, R5=0.0320; e.g. 76mm R3 -> 4884 kN)
 # Mass (te/m) = mass_coeff * d^2   where d = diameter in mm
+#   (0.0219 kg/m is the stud link value of Orcina's "Chain" line type data;
+#    its studless value is 0.0199, chain_db_client.CHAIN_MASS_COEFFICIENTS.
+#    This table keeps 0.0219 with the studless EA below; see #4363.)
 # EA (kN) = ea_coeff * d^2 * 100   where d = diameter in mm
 #   (equivalent to 0.854e8 * d^2 kN with d in m; matches curated library
 #    component docs/domains/orcaflex/library/line_types/chain_76mm_r4.yml

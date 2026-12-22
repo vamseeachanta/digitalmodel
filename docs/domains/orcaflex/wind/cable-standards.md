@@ -23,8 +23,9 @@ Access record:
   working environment was refused by its network policy (`www.dnv.com` not
   allowed), so the check used the publisher's pages as indexed by a web
   search restricted to `dnv.com`. The edition and scope above agree with
-  the 2026-11-05 reading. A direct re-read of both pages is recommended
-  before release.
+  the 2026-11-05 reading.
+- 2026-12-21: Both publisher pages were opened directly. The edition and
+  scope metadata agree with the table. No standard text was consulted.
 
 The ST-0359 page does not state static or dynamic service. Naming it as the
 wind-farm cable reference does not establish dynamic applicability or
@@ -53,18 +54,20 @@ page does not satisfy the dependency and needs the same ST-0359 page before
 it can run the wind-cable workflow. An unconfigured installation keeps the
 warning and empty-sidecar behaviour.
 
-## Records not changed
+## Historical citation corrections
 
-- `src/digitalmodel/orcaflex/mooring_design.py` keeps its docstring reference
-  to RP-0360: the mooring screening run record pins that file's digest.
-  The docstring is to be corrected when that record is next re-pinned.
-- Archived FOWT atlas manifests (`0af02c3aaf14`, `15372d97a52f`,
-  `1f1871cd817d`, `5cbbbbbc0caa`, `7ac02c8bc7f0`, `b4046a89d219`) and their
-  entries in `atlases/historical-provenance.json` keep the original
-  `DNV-RP-0360` edition labels. They are hashed publication evidence;
-  editing them would break their recorded digests without changing a
-  result. Whether to add a correction note beside those records is an open
-  owner decision on #3286.
+The six archived RP-0360 FOWT manifests retain their original bytes and
+basis fields as hashed historical evidence. Each has a neighboring
+`citation-correction.json` with the corrected RP-0360 edition and static
+scope, the ST-0359 wind-cable reference, and an explicit `to verify` status.
+In `atlases/historical-provenance.json`, look up the manifest path in
+`citation_corrections` to find its sidecar. The index keeps these links
+separate from the original publication entries. Readers of the manifests
+alone still see the historical labels.
+
+The `mooring_design.py` docstring now identifies ST-0359 (2025-12) as the
+wind-farm cable scope reference. [Mooring screening revision R11](../../mooring/screening/README.md)
+records the new source digest. All five static line solutions are unchanged.
 
 ## What is not established
 
@@ -72,3 +75,8 @@ Dynamic service applicability, an MBR clause, fatigue criteria, design
 factors and standards compliance remain open. They require a separately
 verified engineering basis beyond the public product pages. The geometric
 screen and its caller-supplied limit provide no such qualification.
+
+Verification status: **to verify** against a held edition. Neither edition
+was consulted; clause titles, dynamic applicability, MBR criteria and factors
+are not established. `Scope (public product page)` labels publisher metadata,
+not a verified standard clause title.

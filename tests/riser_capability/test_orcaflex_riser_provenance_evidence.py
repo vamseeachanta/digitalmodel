@@ -172,6 +172,7 @@ def test_shallow_history_and_missing_revision_fail_closed(builder, tmp_path):
         builder.build(tmp_path, rev)
 
 
+@pytest.mark.usefixtures("freeze_before_yaml_scan")
 def test_repository_rows_matches_and_input_bytes_are_reproducible(builder):
     if git(ROOT, "rev-parse", "--is-shallow-repository").strip() == b"true":
         pytest.skip("Only the repository-history rebuild is skipped: first reachable appearance needs full history; "

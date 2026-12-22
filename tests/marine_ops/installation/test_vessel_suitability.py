@@ -38,6 +38,15 @@ def test_assess_meets_lift_defensible():
     assert r.confidence == ConfidenceTier.CITED
 
 
+def test_interpolated_swl_keeps_a_shortfall_below_one_decimal():
+    # The midpoint capacity is (110 + 89.92) / 2 = 99.96 te, below the 100 te hook load.
+    info = _info(110.0, radii=(20.0, 40.0))
+    info["crane_curve"].capacities_te[1] = 89.92
+    result = assess_vessel("test", info, LiftRequirement(weight_te=80.0, radius_m=30.0, daf=1.25))
+    assert result.swl_at_radius_te == pytest.approx(99.96)
+    assert result.defensible is False
+
+
 def test_headline_only_downgrades_confidence():
     # no published radius curve -> crane confidence drops to estimated
     info = _info(25000.0, radii=(0.0,), source="curated")

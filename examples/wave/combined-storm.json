@@ -1,0 +1,10 @@
+{
+  "depth": 100.0,
+  "height": 2.0,
+  "period": 16.0,
+  "current_speed": 1.0,
+  "wind_speed": 30.0,
+  "wind_height": 10.0,
+  "cd": 1.0,
+  "cm": 1.0
+}

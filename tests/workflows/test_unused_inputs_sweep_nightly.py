@@ -22,7 +22,8 @@ import sys
 from pathlib import Path
 
 import pytest
-import yaml
+
+from digitalmodel.workflow_registry import load_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 CSV = ROOT / "docs/audits/unused-inputs-2026-12-20.csv"
@@ -34,7 +35,12 @@ pytestmark = [
 ]
 
 
-def _sweep():
+@pytest.fixture(scope="module")
+def sweep():
+    # Match the audit CLI. Each trial still runs in a fresh fork, with the
+    # engine import already complete even if this file has a worker of its own.
+    import digitalmodel.engine  # noqa: F401
+
     spec = importlib.util.spec_from_file_location("unused_inputs_sweep", ROOT / "scripts/audits/unused_inputs.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -42,14 +48,15 @@ def _sweep():
 
 
 def _rows():
-    registry = yaml.safe_load((ROOT / "docs/registry/workflows.yaml").read_text(encoding="utf-8"))
+    registry = load_registry()
     return [
         row for row in registry["workflows"]
         if row.get("runtime", "offline") == "offline" and "invocation" not in row
     ]
 
 
-def _listed():
+@pytest.fixture(scope="module")
+def listed():
     """(workflow, input) -> status of every row the list records as not used."""
     with CSV.open(encoding="utf-8", newline="") as file:
         return {
@@ -63,9 +70,7 @@ ROWS = _rows()
 
 
 @pytest.mark.parametrize("row", ROWS, ids=[row["id"] for row in ROWS])
-def test_no_new_silent_input(row):
-    sweep = _sweep()
-    listed = _listed()
+def test_no_new_silent_input(row, sweep, listed):
     found = sweep.audit((row, 60.0))
     if found and found[0][3] == "baseline":
         pytest.skip(f"{row['id']}: no reproducible baseline here ({found[0][4]})")

@@ -15,29 +15,16 @@
 name: Parametric atlas drift
 
 on:
-  # Pull requests no longer run this (about 3 minutes); pushes to main and
-  # develop do, and the nightly full run covers tests/parametric.
-  # Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
+  # pr-docs-atlas calls both jobs only for changes to their inputs.
+  workflow_call:
   push:
     branches: [main, develop]
-    # The atlas build basis: workflow sources, registry, input templates (examples/),
-    # specs and fixtures under tests/ and scripts/, and the committed atlases.
-    paths:
-      - "src/**"
-      - "atlases/**"
-      - "examples/**"
-      - "tests/**"
-      - "scripts/**"
-      - "data/**"
-      - "docs/registry/**"
-      - "docs/standards/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/parametric-atlas-drift.yml"
+  schedule:
+    - cron: "47 6 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  group: Parametric atlas drift-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:

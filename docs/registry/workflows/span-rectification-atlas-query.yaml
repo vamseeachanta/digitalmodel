@@ -1,0 +1,9 @@
+order: 59
+id: span-rectification-atlas-query
+basename: parametric_query
+title: Instant interpolated free-span screening utilisation from the pre-computed atlas
+input: examples/workflows/span-rectification-atlas-query/input.yml
+outputs:
+  - examples/workflows/span-rectification-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[span-rectification-atlas-query]
+runtime: offline

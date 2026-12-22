@@ -1,0 +1,1 @@
+- Document the proposed mesh-machine research basis, reusable FEA architecture, ten bounded implementation PRs and owner decisions, beginning with plate benchmarks and retaining explicit verification gaps (#4703).

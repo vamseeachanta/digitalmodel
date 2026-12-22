@@ -40,6 +40,12 @@ FIXTURES_DIR = _HERE / "fixtures"
 # ---------------------------------------------------------------------------
 
 
+def test_template_loads_from_local_intake() -> None:
+    prospect = load_and_validate(_HERE.parent / "intake/prospect-template.yaml")
+    assert prospect.target_demo == "demo_05"
+    assert prospect.vessel_shape == "csv_hlv"
+
+
 def test_valid_yaml_passes_schema() -> None:
     prospect = load_and_validate(FIXTURES_DIR / "prospect-valid.yaml")
     assert isinstance(prospect, ProspectInput)

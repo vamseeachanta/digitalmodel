@@ -1,0 +1,9 @@
+order: 92
+id: mudmat-bearing-atlas-query
+basename: parametric_query
+title: Instant interpolated mudmat bearing-capacity utilisation from the pre-computed atlas
+input: examples/workflows/mudmat-bearing-atlas-query/input.yml
+outputs:
+  - examples/workflows/mudmat-bearing-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[mudmat-bearing-atlas-query]
+runtime: offline

@@ -22,9 +22,12 @@ worked example. Those remain open on the issue.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 
+from digitalmodel.subsea.on_bottom_stability import e305_simplified as e305
+from digitalmodel.subsea.on_bottom_stability import simplified
 from digitalmodel.subsea.on_bottom_stability.dnv_rp_f109 import (
     absolute_peak_loads,
     absolute_stability_check,
@@ -130,6 +133,77 @@ def test_flooded_phase_passes_where_empty_phase_fails():
         HAND["eta_h_flooded"], rel=REL)
     assert check.is_stable is True
     assert _chain()[2].is_stable is False
+
+
+# --- Same pipe, independent checks of the two simplified interfaces ------
+
+# Synthetic Morison inputs Cd = 1.5, Cl = 0.9 and Cm = 0 isolate drag and lift.
+# |0.3 + 1.2 cos(theta)| <= 1.5, with equality at theta = 0, so the simultaneous
+# maximum is known without sampling. At that phase the forces equal HAND above.
+# Exact demand = 0.5 * 1025 * 0.4239 * 1.5^2 * (1.5/0.6 + 0.9) N/m.
+PEAK_WEIGHT = 1661.9529375
+REGULAR_WAVE = e305.Case(
+    role="extreme_wave", wave_velocity_m_s=1.2, current_m_s=0.3, period_s=10.0,
+    R=1.0, Fw=1.0, cd=1.5, cm=0.0, cl=0.9, mu=0.6,
+    target_safety_factor=1.0, gamma_st=1.0, reduction_application="wave_velocity",
+)
+
+
+@pytest.mark.parametrize("contents,weight,eta,passes", [
+    (0.0, HAND["W_empty"], HAND["eta_h"], False),
+    (1025.0, HAND["W_flooded"], HAND["eta_h_flooded"], True),
+])
+def test_simplified_peak_and_e305_phase_search_by_hand(contents, weight, eta, passes):
+    simple = simplified.submerged_weight(
+        0.3239, 0.0159, 0.050, 7850.0, 3040.0, contents, 1025.0,
+    )
+    assert simple.ws_n_per_m == pytest.approx(weight, rel=REL)
+    loads = simplified.hydrodynamic_loads(0.4239, 1.5, 0.0, 1025.0, 1.5, 0.0, 0.9)
+    assert loads.total_horizontal_n_per_m == pytest.approx(HAND["F_H"], rel=REL)
+    assert loads.lift_n_per_m == pytest.approx(HAND["F_Z"], rel=REL)
+    peak = simplified.check_lateral_stability(
+        simple.ws_n_per_m / 1000, loads.total_horizontal_n_per_m / 1000,
+        loads.lift_n_per_m / 1000, MU, GAMMA,
+    )
+    assert peak.required_weight_n_per_m == pytest.approx(PEAK_WEIGHT, abs=1e-9)
+    assert peak.utilization == pytest.approx(eta, rel=REL)
+    assert peak.is_stable is passes
+
+    pipe = e305.Pipe(
+        steel_od_m=0.3239, wall_m=0.0159, steel_density_kg_m3=7850.0,
+        concrete_m=0.050, concrete_density_kg_m3=3040.0,
+        water_density_kg_m3=1025.0, contents_density_kg_m3=contents,
+        corrosion_allowance_m=0.0, corrosion_coating_m=0.0, corrosion_coating_density_kg_m3=0.0,
+        absorption_mass_fraction=0.0, marine_growth_m=0.0, marine_growth_density_kg_m3=0.0,
+        field_joint_fraction=0.0, field_joint_m=0.0, field_joint_density_kg_m3=0.0,
+        added_mass_kg_m=0.0,
+    )
+    build = e305.weight_build_up(pipe, g=G)
+    assert build.submerged_weight_n_m == pytest.approx(weight, rel=REL)
+    result = e305.evaluate_case(
+        REGULAR_WAVE, diameter_m=build.hydrodynamic_diameter_m,
+        rho_water_kg_m3=pipe.water_density_kg_m3, available_weight_n_m=build.submerged_weight_n_m,
+    )
+    assert result.required_weight_n_m == pytest.approx(PEAK_WEIGHT, abs=1e-9)
+    assert result.utilization == pytest.approx(eta, rel=REL)
+    assert result.demand_pass is passes
+    assert result.qualified is False
+
+
+@pytest.mark.parametrize("factor,passes", [(1.0, True), (1.00004, False)])
+def test_simplified_and_e305_at_required_weight(factor, passes):
+    # At the unfactored limit, multiplying demand by k gives utilisation k.
+    peak = simplified.lateral_stability_check(
+        PEAK_WEIGHT, 733.21453125, 439.92871875, MU, factor,
+    )
+    wave = e305.evaluate_case(
+        replace(REGULAR_WAVE, target_safety_factor=factor),
+        diameter_m=0.4239, rho_water_kg_m3=1025.0, available_weight_n_m=PEAK_WEIGHT,
+    )
+    assert peak.utilization == pytest.approx(factor, abs=1e-12)
+    assert wave.utilization == pytest.approx(factor, abs=1e-12)
+    assert peak.is_stable is passes
+    assert wave.demand_pass is passes
 
 
 # --- 2. Limit state: the inverse lands exactly on utilisation 1 ----------

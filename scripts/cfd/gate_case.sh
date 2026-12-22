@@ -49,7 +49,7 @@ while kill -0 "$DRIVER_PID" 2>/dev/null; do
 done
 echo "=== $(stamp) driver PID $DRIVER_PID gone -- reducing" >> "$REPORT"
 
-source /usr/lib/openfoam/openfoam2312/etc/bashrc >/dev/null 2>&1
+cfd_load_openfoam
 cd "$CASEDIR" || die "case-absent"
 
 {

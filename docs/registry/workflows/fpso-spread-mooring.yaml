@@ -1,0 +1,10 @@
+order: 70
+id: fpso-spread-mooring
+basename: fpso_mooring
+title: FPSO eight-line spread-mooring safety-factor screening
+input: examples/workflows/fpso-spread-mooring/input.yml
+outputs:
+  - examples/workflows/fpso-spread-mooring/results/input.yml
+  - examples/workflows/fpso-spread-mooring/results/fpso_spread_mooring_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[fpso-spread-mooring]
+runtime: offline

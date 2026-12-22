@@ -84,7 +84,12 @@ from scipy import ndimage
 from digitalmodel.common.limits import within_limit
 
 from ..applicability import flagged, merge
-from .grid_parser import GENERATED_COORDINATES, SUPPLIED_COORDINATES, GridParser
+from .grid_parser import (
+    GENERATED_COORDINATES,
+    SUPPLIED_COORDINATES,
+    GridParser,
+    is_default_unit_range,
+)
 from .level2_engine import Level2Engine
 from digitalmodel.common import validate as _v
 
@@ -164,10 +169,7 @@ class PitFieldCharacterization:
         return d
 
 
-def _is_default_unit_range(index: pd.Index) -> bool:
-    """True for ``RangeIndex(0, n, 1)``: indistinguishable from generated labels."""
-    return (isinstance(index, pd.RangeIndex) and index.start == 0
-            and index.step == 1)
+_is_default_unit_range = is_default_unit_range
 
 
 def _row_spacing(

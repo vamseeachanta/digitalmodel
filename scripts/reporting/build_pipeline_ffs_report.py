@@ -71,7 +71,8 @@ CALCULATION_SOURCES = (
 )
 REFERENCE_CAVEATS = (
     "Edition-matched qualification of the legacy validation evidence is not established.",
-    "The numerical engine documents its constants against this edition and its successor. "
+    "The capacity calculation cites this edition and its successor. "
+    "The Part B pressure factors and worked checks cite October 2010. "
     "Edition-matched qualification of the DNV validation evidence is not established.",
     "The local-loss relation is simplified; "
     "this demonstration is not a complete qualification to the standard.",

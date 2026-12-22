@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lifting padeye: governing utilisation of bearing and tear-out for one lift</title>
+
+<style>
+
+@page { size: A4; margin: 12mm; }
+* { box-sizing: border-box; }
+body { font: 10pt Arial, sans-serif; color: #172b3a; margin: 0; }
+.container { max-width: 186mm; margin: auto; }
+h1 { font-size: 16pt; margin: 0 0 3mm; }
+h2 { font-size: 11pt; margin: 3mm 0 1mm; }
+p { margin: 1.5mm 0; }
+table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 8pt; }
+th, td { border: 1px solid #bac6cc; padding: 1mm; text-align: left; overflow-wrap: anywhere; }
+th { background: #edf3f6; }
+.inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 1mm 3mm; font-size: 8pt; }
+.input { border-bottom: 1px solid #cdd6db; padding: 1mm; }
+.unusual { background: #fff0c2; border-left: 3px solid #a96900; }
+.signoff { margin-top: 3mm; break-inside: avoid; }
+.signoff td { height: 10mm; }
+.capacity, .appendix { break-before: page; page-break-before: always; }
+.meta { color: #4d6371; margin-top: 0; }
+.answer { border-left: 3px solid #0072b2; background: #eef6fb; padding: 1.5mm 2mm; }
+pre { font-size: 6.5pt; white-space: pre-wrap; }
+td.pass { background: #d5f0e6; color: #00573f; font-weight: bold; }
+td.fail { background: #fbe0d3; color: #8a3200; font-weight: bold; }
+.caption { font-size: 8pt; color: #4d6371; margin-top: 0.5mm; }
+.working { margin-top: 6mm; }
+tr { break-inside: avoid; }
+@media print {
+  .summary { break-inside: avoid; page-break-inside: avoid; }
+  body { font-size: 9pt; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+<section class="summary"><h1>Lifting padeye: governing utilisation of bearing and tear-out for one lift</h1><p class="meta">Calculation report r2 · code spread · module lifting_padeye</p><p class="answer"><b>Answer.</b> Governing utilisation of the padeye checks: DNVGL-ST-N001 (2016-06) gives 0.86366, PASS. Other comparable codes: DNV 2.7-3 (2011-05) 1.4358, FAIL. Comparable codes change the verdict. FEA capacity: not established (6 methods listed on page 2, none solved); the code values are the only capacity basis in this issue.</p><h2>Inputs</h2><div class="inputs"><div class="input "><b>gross_mass_t: 40.0 t</b><br>within; tested inputs: 40.0</div><div class="input "><b>location: offshore </b><br>within; tested inputs: offshore</div><div class="input "><b>operational_class: R60 </b><br>within; tested inputs: R60</div><div class="input "><b>num_slings: 1 </b><br>within; tested inputs: 1</div><div class="input "><b>skew_load_factor: 1.0 -</b><br>within; tested inputs: 1.0</div><div class="input "><b>most_loaded_share: None -</b><br>within; tested inputs: None</div><div class="input "><b>sling_angle_deg: None deg</b><br>within; tested inputs: None</div><div class="input "><b>plate_thickness_mm: 50.000 mm</b><br>within; tested inputs: 50.0</div><div class="input "><b>pin_diameter_mm: 80.0 mm</b><br>within; tested inputs: 80.0</div><div class="input "><b>hole_diameter_mm: 82.0 mm</b><br>within; tested inputs: 82.0</div><div class="input "><b>outer_radius_mm: 100.0 mm</b><br>within; tested inputs: 100.0</div><div class="input "><b>yield_strength_mpa: 355.0 MPa</b><br>within; tested inputs: 355.0</div><div class="input "><b>padeye_use: single_lift </b><br>within; tested inputs: single_lift</div></div><p>Flags concern evidenced coverage, not validity. Standard sizes: see input evidence in appendix; test values are not catalogue sizes.</p><h2>Chosen code</h2><p><b>DNVGL-ST-N001 (2016-06): 0.86366 — PASS</b><br>governing utilisation of the padeye checks</p><p>Basis: DNVGL-ST-N001 (2016-06) P.2.8</p><h2>Other codes</h2><table><thead><tr><th>Code</th><th>Value (-)</th><th>Ratio to chosen</th><th>Differing step / exclusion</th></tr></thead><tbody><tr><td>DNV 2.7-3 (2011-05)</td><td>1.4358</td><td>1.6625</td><td>dynamic factor</td></tr></tbody></table><p><b>Conclusion: Comparable codes change the verdict.</b></p><p><b>FEA capacity: not established (6 methods listed on page 2, none solved); the code values are the only capacity basis in this issue.</b></p><p>Capacity by FEA is on page 2; scope exclusions, warnings and full working follow. This comparison does not select a code.</p><div class="signoff"><h2>Sign-off</h2><table><thead><tr><th>Prepared</th><th>Checked</th><th>Approved</th><th>Date</th></tr></thead><tbody><tr><td></td><td></td><td></td><td></td></tr></tbody></table></div></section><section class="capacity"><h1>Capacity: codes and FEA side by side</h1><p>Governing utilisation of the padeye checks. Code values are those of page 1. An FEA or other value appears only with the evidence that produced it; otherwise the row names what is missing.</p><table class="side"><colgroup><col style="width:14%"><col style="width:26%"><col style="width:12%"><col style="width:10%"><col style="width:10%"><col style="width:28%"></colgroup><thead><tr><th>Kind</th><th>Basis</th><th>Value (-)</th><th>Verdict</th><th>Ratio to chosen</th><th>Status / evidence</th></tr></thead><tbody><tr><td>Code in digitalmodel</td><td>DNVGL-ST-N001 (2016-06)</td><td>0.86366</td><td class="pass">PASS</td><td>1</td><td>chosen code</td></tr><tr><td>Code in digitalmodel</td><td>DNV 2.7-3 (2011-05)</td><td>1.4358</td><td class="fail">FAIL</td><td>1.6625</td><td>comparable</td></tr><tr><td>FEA</td><td>ASME BPVC VIII-2 (2021) Part 5, 5.2.2 elastic stress analysis</td><td>not established</td><td class="">—</td><td>—</td><td>no solved FE model; S for this steel is not in ASME II-D; S is an engineering input</td></tr><tr><td>FEA</td><td>ASME BPVC VIII-2 (2021) Part 5, 5.2.3 limit-load analysis</td><td>not established</td><td class="">—</td><td>—</td><td>no solved FE model; S for this steel is not in ASME II-D; S is an engineering input</td></tr><tr><td>FEA</td><td>ASME BPVC VIII-2 (2021) Part 5, 5.2.4 elastic-plastic analysis</td><td>not established</td><td class="">—</td><td>—</td><td>no solved FE model</td></tr><tr><td>FEA</td><td>DNV-RP-C208 (edition not fixed in digitalmodel)</td><td>not established</td><td class="">—</td><td>—</td><td>no solved FE model; acceptance values not transcribed</td></tr><tr><td>FEA</td><td>DNV-ST-0378 (edition not fixed in digitalmodel)</td><td>not established</td><td class="">—</td><td>—</td><td>no solved FE model; applicability and acceptance values not established</td></tr><tr><td>FEA</td><td>Screen only (not a code capacity): peak von Mises &lt;= chosen code allowable stress</td><td>not established</td><td class="">—</td><td>—</td><td>no solved FE model; mesh convergence not established</td></tr><tr><td>code not held in digitalmodel</td><td>ASME BTH-1 (2023), 3-3.3 pinned connections</td><td>not established</td><td class="">—</td><td>—</td><td>ASME BTH-1 is not implemented in digitalmodel</td></tr></tbody></table><p class="caption">FEA rows without a value have no solved FE model. The digitalmodel FE chains that solve need MAPDL (licensed) or CalculiX; the table does not average or rank the bases.</p><h2>Methods</h2><table><thead><tr><th>Basis</th><th>Method</th><th>Acceptance (values with clause)</th><th>digitalmodel tool</th></tr></thead><tbody><tr><td>ASME BPVC VIII-2 (2021) Part 5, 5.2.2 elastic stress analysis</td><td>Linear elastic FE; stresses linearised on classification lines through the net section beside and above the hole</td><td>Pm &lt;= S; PL &lt;= 1.5S; PL + Pb &lt;= 1.5S; PL + Pb + Q &lt;= S_PS (5.2.2, 5.5.6)</td><td>digitalmodel.solvers.calculix.stress_linearization.linearize and elastic_checks (run on supplied FE stresses)</td></tr><tr><td>ASME BPVC VIII-2 (2021) Part 5, 5.2.3 limit-load analysis</td><td>Small-displacement, elastic-perfectly-plastic FE with yield 1.5S</td><td>Converged solution at 1.5 x design load combination (Table 5.4)</td><td>none in digitalmodel: needs a non-linear FE solver</td></tr><tr><td>ASME BPVC VIII-2 (2021) Part 5, 5.2.4 elastic-plastic analysis</td><td>Large-displacement FE with true stress-strain curve (Annex 3-D)</td><td>Global criterion: converged solution at 2.4 x design load combination (Table 5.5)</td><td>none in digitalmodel: needs a non-linear FE solver</td></tr><tr><td>DNV-RP-C208 (edition not fixed in digitalmodel)</td><td>Non-linear FE capacity (ULS) of the padeye plate, with pin contact</td><td>Acceptance values and clause not held in digitalmodel; take them from the edition applied</td><td>none in digitalmodel: needs a non-linear FE solver</td></tr><tr><td>DNV-ST-0378 (edition not fixed in digitalmodel)</td><td>FE assessment of lifting-appliance structure, where the padeye is part of one</td><td>Acceptance values and clause not held in digitalmodel; take them from the edition applied</td><td>none in digitalmodel</td></tr><tr><td>Screen only (not a code capacity): peak von Mises &lt;= chosen code allowable stress</td><td>Linear elastic plane-stress plate with the pin hole, bearing load on the upper hole edge, base fixed; rectangular idealisation of the round head</td><td>Utilisation = peak von Mises / &#x27;allowable stress&#x27; step of the chosen code; ranks options only, because the elastic peak at the hole exceeds the net-section stress</td><td>digitalmodel.ansys.padeye.generate_padeye_apdl (input written, see appendix)</td></tr><tr><td>ASME BTH-1 (2023), 3-3.3 pinned connections</td><td>Code formulas for tension, bearing, shear-out and dishing at the pin hole</td><td>Design factor Nd = 2.00 (Design Category A) or 3.00 (Category B) (3-1.3)</td><td>none in digitalmodel</td></tr></tbody></table><p class="caption">Acceptance values are given with their clause only; confirm them against the edition applied.</p><h2>How an FEA capacity enters this report</h2><p>Solve the case in any FE program (ANSYS, CalculiX, SACS or other) with the inputs of page 1, the method and acceptance values above and a mesh-convergence ladder. Pass the result as <code>CapacityRow(..., value=..., verdict=..., evidence="program, version, run, file hash")</code> in <code>render_report(result, fea=[...])</code>. The value is reported beside the code values; the report does not choose between them.</p><p>FE input prepared for this case: padeye_screen.inp (SHA-256 2ede259e11307b04cec48410e65663f39f258786aeeda093b626cfe9234b770d), written by digitalmodel.ansys.padeye.generate_padeye_apdl. It is in the appendix. It has not been solved.</p></section><section class="appendix"><h1>Appendix — full working</h1><h2>Where the spread comes from</h2><p>Each code runs its own load factors, stress limit and bearing and tear-out formulas, from the lift mass. N001 divides yield by 1.15 and multiplies the load by the Table 16-1 dynamic factor, 1.30 consequence and 1.30 load factor; 2.7-3 uses 0.85 of yield with the Table 3-4 design factor and 1.4 for a lift point. No cheek plates. Skew factor, share and sling angle are shared inputs.</p><h2>Input evidence and standard sizes</h2><p>Rule: outside an inclusive test interval or absent from discrete test/catalogue values is unusual. Missing evidence is flagged as not established. Coverage of individual inputs does not establish every combination.</p><table><thead><tr><th>Input</th><th>Evidence</th><th>Standard sizes</th></tr></thead><tbody><tr><td>gross_mass_t</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>location</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>operational_class</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>num_slings</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>skew_load_factor</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>most_loaded_share</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>sling_angle_deg</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>plate_thickness_mm</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>pin_diameter_mm</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>hole_diameter_mm</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>outer_radius_mm</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>yield_strength_mpa</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr><tr><td>padeye_use</td><td>tests/code_sensitivity/test_lifting_codes.py</td><td>not established</td></tr></tbody></table><div class="working"><h2>DNVGL-ST-N001 (2016-06)</h2><p>DNVGL-ST-N001 (2016-06) P.2.8; partial factors (LRFD)<br>Function: digitalmodel.lifting_lug.code_checks.n001_checks</p><p>Value: 0.86366 -; PASS; ratio to chosen: 1</p><table><thead><tr><th>Step</th><th>Kind</th><th>Value</th><th>Unit</th></tr></thead><tbody><tr><td>dynamic factor</td><td>load or safety factor</td><td>1.3952847075210475</td><td></td></tr><tr><td>other load factors</td><td>load or safety factor</td><td>1.6900000000000002</td><td></td></tr><tr><td>design load</td><td>intermediate result</td><td>925.2914255008279</td><td>kN</td></tr><tr><td>allowable stress</td><td>material factor</td><td>308.69565217391306</td><td>MPa</td></tr></tbody></table><table><thead><tr><th>Difference</th><th>Chosen</th><th>This code</th><th>Ratio</th></tr></thead><tbody></tbody></table><p>Availability: True; comparable: True; exclusion: none</p><p>governing check shear_tearout</p></div><div class="working"><h2>DNV 2.7-3 (2011-05)</h2><p>DNV 2.7-3 (2011-05) A.3; one design or usage factor (WSD)<br>Function: digitalmodel.lifting_lug.code_checks.dnv_273_checks</p><p>Value: 1.4358 -; FAIL; ratio to chosen: 1.6625</p><table><thead><tr><th>Step</th><th>Kind</th><th>Value</th><th>Unit</th></tr></thead><tbody><tr><td>dynamic factor</td><td>load or safety factor</td><td>2.294427190999916</td><td></td></tr><tr><td>other load factors</td><td>load or safety factor</td><td>1.4</td><td></td></tr><tr><td>design load</td><td>intermediate result</td><td>1260.4665216477138</td><td>kN</td></tr><tr><td>allowable stress</td><td>material factor</td><td>301.75</td><td>MPa</td></tr></tbody></table><table><thead><tr><th>Difference</th><th>Chosen</th><th>This code</th><th>Ratio</th></tr></thead><tbody><tr><td>dynamic factor</td><td>1.3952847075210475</td><td>2.294427190999916</td><td>1.6444</td></tr><tr><td>design load</td><td>925.2914255008279</td><td>1260.4665216477138</td><td>1.3622</td></tr><tr><td>other load factors</td><td>1.6900000000000002</td><td>1.4</td><td>0.8284</td></tr><tr><td>allowable stress</td><td>308.69565217391306</td><td>301.75</td><td>0.9775</td></tr></tbody></table><p>Availability: True; comparable: True; exclusion: none</p><p>governing check pin_bearing</p></div><h2>Exclusions</h2><table><thead><tr><th>Code</th><th>Reason</th></tr></thead><tbody><tr><td>AISC ASD</td><td>lifting_lug.workflow takes the load factors as inputs and holds none, so it does not answer the same question from the same mass</td></tr></tbody></table><h2>Prepared FE input (not solved)</h2><p>padeye_screen.inp, SHA-256 2ede259e11307b04cec48410e65663f39f258786aeeda093b626cfe9234b770d, from digitalmodel.ansys.padeye.generate_padeye_apdl.</p><ul><li>Plate width 2 x outer radius = 200 mm; the round head is idealised as a rectangle, so corner material outside the radius is included.</li><li>Plate height 3 x outer radius = 300 mm, fixed along the base; this height is not a code input.</li><li>Load: the chosen code&#x27;s design load, 925.29 kN, vertical, shared equally by the nodes on the upper hole edge; no pin or contact model.</li><li>Allowable stress 308.7 MPa from the chosen code; design factor = yield / allowable.</li><li>Element size 5 mm, one level only: a 10 / 5 / 2.5 mm ladder is needed before any value is used.</li></ul><details><summary>Show padeye_screen.inp</summary><pre>! Padeye (lifting-lug) screening FE — generated by digitalmodel.ansys.padeye
+! Units: mm, N, MPa (plane stress with thickness)
+! QUALIFICATION PENDING: generation establishes no solved stress or mesh convergence.
+! Thickness/hole diameter t/D = 0.6097560975609756; plane-stress idealisation.
+! No pin/contact or 3D qualification is established by this screening model.
+FINISH
+/CLEAR,NOSTART
+/TITLE,Padeye screening: t=50.0mm hole=82.0mm
+/UNITS,MPA
+/PREP7
+
+! --- material (linear elastic steel) ---
+MP,EX,1,205000.0
+MP,PRXY,1,0.3
+
+! --- element: PLANE182, plane stress with thickness ---
+ET,1,PLANE182
+KEYOPT,1,3,3            ! plane stress with thickness
+R,1,50.0  ! plate thickness (real constant)
+
+! --- geometry: main plate minus pin hole ---
+BLC4,0,0,200.0,300.0   ! area 1 = plate
+CYL4,100.0,200.0,41.0                                       ! area 2 = hole disk
+ASBA,1,2               ! subtract hole -&gt; plate-with-hole area
+
+! --- mesh ---
+TYPE,1
+MAT,1
+REAL,1
+ESIZE,5.0
+AMESH,ALL
+
+! --- boundary conditions: fix the weld base (bottom edge y=0) ---
+NSEL,S,LOC,Y,0
+D,ALL,ALL,0
+ALLSEL,ALL
+
+! --- load: sling bearing force on the upper hole arc ---
+LOCAL,11,1,100.0,200.0,0     ! cylindrical CS at hole centre
+CSYS,11
+NSEL,S,LOC,X,40.18,41.82   ! nodes on the hole edge (radius ~ r)
+NSEL,R,LOC,Y,0,180                    ! upper semicircle (loaded arc)
+CSYS,0
+*GET,nload,NODE,0,COUNT
+fx_n = 0.0 / nload
+fy_n = 925291.425500828 / nload
+F,ALL,FX,fx_n
+F,ALL,FY,fy_n
+ALLSEL,ALL
+
+! --- solve (static structural) ---
+/SOLU
+ANTYPE,STATIC
+SOLVE
+FINISH
+
+! --- post: peak von Mises + unity check ---
+/POST1
+SET,LAST
+/GRAPHICS,FULL
+AVPRIN,0
+CSYS,0
+RSYS,0
+ALLSEL,ALL
+*GET,mesh_nodes,NODE,0,COUNT
+*GET,mesh_elements,ELEM,0,COUNT
+NSORT,S,EQV
+*GET,smax,SORT,0,MAX
+*GET,peak_node,SORT,0,IMAX
+*GET,peak_x,NODE,peak_node,LOC,X
+*GET,peak_y,NODE,peak_node,LOC,Y
+*GET,peak_z,NODE,peak_node,LOC,Z
+allow = 308.69565217391306
+uc = smax / allow
+mesh_size = 5.0
+! Retain nodal stress listing for independent peak extraction checks.
+PRNSOL,S,PRIN
+
+! --- equilibrium: support nodes only, all structural elements retained ---
+! FSUM is an element-force sum, not the signed restrained-node reaction.
+! Retain both; sum NODE RF explicitly for reaction + applied load balance.
+ALLSEL,ALL
+NSEL,S,LOC,Y,0
+FSUM
+*GET,fsum_fx,FSUM,0,ITEM,FX
+*GET,fsum_fy,FSUM,0,ITEM,FY
+*GET,support_count,NODE,0,COUNT
+*GET,support_node,NODE,0,NUM,MIN
+rfx = 0
+rfy = 0
+*DO,support_i,1,support_count
+*GET,node_rfx,NODE,support_node,RF,FX
+*GET,node_rfy,NODE,support_node,RF,FY
+rfx = rfx + node_rfx
+rfy = rfy + node_rfy
+support_node = NDNEXT(support_node)
+*ENDDO
+! Retain nodal reactions independently of FSUM for sign/resultant checks.
+PRRSOL,F
+ALLSEL,ALL
+applied_fx = 0.0
+applied_fy = 925291.425500828
+balance_n = SQRT((rfx + applied_fx)**2 + (rfy + applied_fy)**2)
+/COM,============================================================
+/COM,PADEYE SCREENING RESULT
+*MSG,INFO,smax,allow,uc
+peak von Mises = %G MPa ; allowable = %G MPa ; UC = %G
+/COM,============================================================
+! numeric digest for the postprocessor (small, returnable)
+*CFOPEN,padeye_result,csv
+*VWRITE,smax,allow,uc
+(&#x27;max_seqv_mpa,&#x27;,F12.4,&#x27;,allowable_mpa,&#x27;,F12.4,&#x27;,uc,&#x27;,F10.5)
+*VWRITE,peak_node
+(&#x27;peak_node,&#x27;,F12.0)
+*VWRITE,peak_x,peak_y,peak_z
+(&#x27;peak_x_mm,&#x27;,E20.12,&#x27;,peak_y_mm,&#x27;,E20.12,&#x27;,peak_z_mm,&#x27;,E20.12)
+*VWRITE,mesh_size
+(&#x27;mesh_size_mm,&#x27;,E20.12)
+*VWRITE,nload
+(&#x27;loaded_node_count,&#x27;,F12.0)
+*VWRITE,mesh_nodes,mesh_elements
+(&#x27;mesh_node_count,&#x27;,F12.0,&#x27;,mesh_element_count,&#x27;,F12.0)
+*VWRITE,applied_fx,applied_fy
+(&#x27;applied_fx_n,&#x27;,E20.12,&#x27;,applied_fy_n,&#x27;,E20.12)
+*VWRITE,rfx,rfy
+(&#x27;reaction_fx_n,&#x27;,E20.12,&#x27;,reaction_fy_n,&#x27;,E20.12)
+*VWRITE,fsum_fx,fsum_fy
+(&#x27;fsum_fx_n,&#x27;,E20.12,&#x27;,fsum_fy_n,&#x27;,E20.12)
+*VWRITE,balance_n
+(&#x27;force_residual_n,&#x27;,E20.12)
+*CFCLOS
+FINISH
+</pre></details></section>
+</div>
+</body>
+</html>

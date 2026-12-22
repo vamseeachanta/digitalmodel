@@ -144,3 +144,12 @@ def test_trapezoid_axis_spacing_and_complex_hand_values():
     assert _trapezoid(y, dx=2) == 14
     assert _trapezoid(y * (1 + 1j), x) == 12 + 12j
     np.testing.assert_array_equal(_trapezoid(np.stack([y, y]), x, axis=1), [12, 12])
+
+
+def test_jbc_disk_wake_for_uniform_inflow():
+    """For u/U = 3/4 throughout the disk, the wake fraction is 1 - 3/4 = 1/4."""
+    from scripts.cfd.jbc.reduce_jbc import disk_wake
+
+    y, z = np.meshgrid([-1.0, 1.0], [-1.0, 1.0])
+    wake = disk_wake(y.ravel(), z.ravel(), np.full(4, 0.75), mirror=False)
+    assert wake["wn"] == pytest.approx(0.25)

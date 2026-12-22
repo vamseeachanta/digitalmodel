@@ -1,0 +1,1 @@
+- `code_sensitivity` registers `sn_fatigue_damage` (Miner damage of one stress range block) and `sn_fatigue_knee` (knee stress and endurance) across DNV-RP-C203, API RP 2A-WSD and BS 7608, with a docs page; no existing engineering number changes.

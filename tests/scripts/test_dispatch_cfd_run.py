@@ -148,7 +148,8 @@ def test_select_host_prefers_fastest_eligible_candidate(tmp_path: Path) -> None:
     assert selected.predicted_s_per_step == 0.5899
 
 
-def test_dispatch_dry_run_builds_openfoam_ssh_command(tmp_path: Path) -> None:
+def test_dispatch_dry_run_builds_openfoam_ssh_command(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENFOAM_VERSION", "v2506")
     dispatcher = load_dispatcher()
     manifest = tmp_path / "gpu.json"
     write_manifest(manifest, box="fixture-dedicated", rows=[completed_row(8, 0.5899)])
@@ -169,11 +170,9 @@ def test_dispatch_dry_run_builds_openfoam_ssh_command(tmp_path: Path) -> None:
     assert argv[:4] == ["ssh", "-o", "BatchMode=yes", "-o"]
     assert "fixture-dedicated" in argv
     remote_shell = argv[-1]
-    assert "source /usr/lib/openfoam/openfoam2312/etc/bashrc" in remote_shell
-    source_offset = remote_shell.index("source /usr/lib/openfoam/openfoam2312/etc/bashrc")
-    errexit_offset = remote_shell.index("set -e")
-    assert source_offset < errexit_offset
-    assert "bashrc || exit $?; set -e;" in remote_shell
+    assert remote_shell.index("cd --") < remote_shell.index("source scripts/cfd/lib/cfd_chain.sh")
+    assert "cfd_load_openfoam; set -e;" in remote_shell
+    assert remote_shell.index("export OPENFOAM_VERSION=v2506") < remote_shell.index("cfd_load_openfoam")
     assert 'cd -- "$HOME"/digitalmodel' in remote_shell
     assert "CFD_DISPATCH_RANKS=8" in remote_shell
     assert "scripts/setup/verify-cfd-box.sh --benchmark '~/cfd_work'" in remote_shell
@@ -211,7 +210,7 @@ def test_build_ssh_command_quotes_repo_dir_with_spaces(tmp_path: Path) -> None:
         repo_dir="~/digital model",
     )
 
-    assert "cd -- \"$HOME\"/'digital model';" in argv[-1]
+    assert "cd -- \"$HOME\"/'digital model' || exit $?;" in argv[-1]
 
 
 def test_default_hosts_use_neutral_gpu_claw_target(monkeypatch) -> None:
@@ -346,6 +345,7 @@ def test_poll_exit_code_contract(tmp_path, capsys) -> None:
     import os
     import subprocess as sp
     import sys as _sys
+    import threading
     import time as _time
 
     dispatcher = load_dispatcher()
@@ -357,6 +357,10 @@ def test_poll_exit_code_contract(tmp_path, capsys) -> None:
         cwd=str(case), stdout=(case / "log.solver").open("w"),
         stderr=sp.STDOUT, stdin=sp.DEVNULL, start_new_session=True,
     )
+    # Reap the child immediately. The group probe otherwise sees a zombie
+    # throughout both signal grace periods.
+    reaper = threading.Thread(target=proc.wait)
+    reaper.start()
     try:
         # Healthy: generous budget.
         (case / "detached_run.json").write_text(json.dumps({
@@ -379,12 +383,15 @@ def test_poll_exit_code_contract(tmp_path, capsys) -> None:
         payload = json.loads(capsys.readouterr().out)
         assert payload["over_budget"] is True
         assert payload["terminated"] is True
-        proc.wait(timeout=5)
+        reaper.join(timeout=5)
+        assert proc.returncode is not None
     finally:
-        try:
-            os.killpg(os.getpgid(proc.pid), 9)
-        except (ProcessLookupError, PermissionError):
-            pass
+        if reaper.is_alive():
+            try:
+                os.killpg(os.getpgid(proc.pid), 9)
+            except (ProcessLookupError, PermissionError):
+                pass
+        reaper.join()
 
 
 def test_poll_can_report_without_terminating(tmp_path, capsys) -> None:

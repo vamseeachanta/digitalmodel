@@ -1,0 +1,12 @@
+order: 78
+id: jacket-member-joint-checks
+basename: jacket_checks
+title: API RP 2A-WSD tubular member and joint unity checks
+input: examples/workflows/jacket-member-joint-checks/input.yml
+outputs:
+  - examples/workflows/jacket-member-joint-checks/results/input.yml
+  - examples/workflows/jacket-member-joint-checks/results/jacket_checks_summary.json
+  - examples/workflows/jacket-member-joint-checks/results/jacket_member_unity_checks.csv
+  - examples/workflows/jacket-member-joint-checks/results/jacket_joint_unity_checks.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[jacket-member-joint-checks]
+runtime: offline

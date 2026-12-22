@@ -252,8 +252,10 @@ class HydrodynamicMatrix:
     source: Literal["solver", "placeholder", "unknown"] = "unknown"
 
     def __post_init__(self):
-        """Validate matrix dimensions"""
-        assert self.matrix.shape == (6, 6), f"Matrix must be 6x6, got {self.matrix.shape}"
+        """Validate matrix dimensions (explicit raise: holds under ``python -O``)."""
+        shape = self.matrix.shape
+        if shape != (6, 6):
+            raise ValueError(f"Matrix must be 6x6, got {shape}")
 
     def get_coupling(self, dof_i: DOF, dof_j: DOF) -> float:
         """Get coupling coefficient between two DOFs"""

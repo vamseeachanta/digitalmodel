@@ -63,6 +63,14 @@ jobs:
           UV_NO_SOURCES=true uv pip install -e .
           uv pip install pytest pytest-cov ruff bandit pyyaml loguru click
 
+      # The retirement check compares against the merge commit's base parent.
+      # Main and manual runs keep the full repo-structure.yml job.
+      - name: Validate repository structure
+        if: github.event_name == 'pull_request'
+        run: |
+          git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1
+          python scripts/maintenance/verify_repo_structure.py --repo . --config config/repo_structure.yml
+
       - name: Check report provenance ratchet
         run: python scripts/enforcement/check-report-provenance.py
 

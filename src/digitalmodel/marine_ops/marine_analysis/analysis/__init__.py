@@ -14,7 +14,7 @@ Example:
 """
 
 from .excel_analyzer import *
-from .hydro_usage_example import *
+from . import hydro_usage_example  # example/runner script: not star-imported (#5680)
 
 __all__ = [
     'excel_analyzer',

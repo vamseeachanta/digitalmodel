@@ -25,18 +25,21 @@ def reference():
             LOAD * LENGTH / ((5 / 6) * shear_modulus * WIDTH * HEIGHT))
 
 
-def build_cantilever(directory, kind, count):
-    """Use direct end-mid-end B32 nodes, bypassing imported mesh ordering."""
-    if kind not in {"B31", "B32"} or type(count) is not int or count <= 0:
-        raise ValueError("Expected B31/B32 and a positive element count")
-    stride = 2 if kind == "B32" else 1
+def build_cantilever(directory, kind, count, *, section="RECT", dimensions=(WIDTH, HEIGHT)):
+    """Use direct end-mid-end quadratic nodes, bypassing imported mesh ordering."""
+    if kind not in {"B31", "B32", "B32R"} or type(count) is not int or count <= 0:
+        raise ValueError("Expected B31/B32/B32R and a positive element count")
+    stride = 1 if kind == "B31" else 2
     nodes = np.zeros((stride * count + 1, 3))
     nodes[:, 0] = np.linspace(0, LENGTH, len(nodes))
     connectivity = np.array([list(range(stride * i, stride * i + stride + 1))
                              for i in range(count)])
-    writer = INPWriter(nodes, {f"Line {stride + 1}": {"connectivity": connectivity}})
+    writer = INPWriter(
+        nodes, {f"Line {stride + 1}": {"connectivity": connectivity}},
+        quadratic_beam_type=kind if stride == 2 else "B32",
+    )
     writer.add_material("MAT", YOUNG, POISSON)
-    writer.add_beam_section(f"EBEAM_{kind}", "MAT", "RECT", (WIDTH, HEIGHT),
+    writer.add_beam_section(f"EBEAM_{kind}", "MAT", section, dimensions,
                             direction=(0.0, 0.0, 1.0))
     writer.add_node_set("ROOT", [0])
     writer.add_node_set("TIP", [len(nodes) - 1])
@@ -44,7 +47,7 @@ def build_cantilever(directory, kind, count):
         writer.add_boundary_condition("ROOT", dof, 0.0)
     writer.add_load("TIP", "cload", LOAD, direction=(0, 1, 0))
     writer.add_step()
-    path = writer.write(Path(directory) / f"cantilever_{kind}_{count}.inp")
+    path = writer.write(Path(directory) / f"cantilever_{kind}_{section}_{count}.inp")
     text = path.read_text(encoding="utf-8")
     requests = "*NODE PRINT, NSET=TIP\nU\n*NODE PRINT, NSET=ROOT\nRF\n"
     path.write_text(text.replace("*END STEP", requests + "*END STEP"),
