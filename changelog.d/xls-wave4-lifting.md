@@ -1,0 +1,1 @@
+- Add tests for equal-strain sling length adjustment, fibre sling stiffness/creep and stay-cable vibration screens.
