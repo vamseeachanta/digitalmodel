@@ -23,7 +23,7 @@ ABS_CASES = {"head": ("LC1", "LC2", "LC3", "LC4"), "oblique": ("LC7", "LC8")}
 CSR_GROUPS = {"head": "HEAD_SEA", "oblique": "OBLIQUE_SEA"}
 
 _NUMBERS = ("length_m", "beam_m", "block_coefficient", "scantling_draft_m", "draft_m", "design_speed_kn",
-            "x_m", "height_above_waterline_m", "offset_starboard_m")
+            "x_m", "offset_starboard_m")
 
 
 def check_inputs(inputs):
@@ -59,8 +59,8 @@ def run_abs(inputs):
         motion = m.motions(ship)
     except ValueError as exc:
         raise NotAvailable(str(exc)) from exc
-    point = dict(x_m=inputs["x_m"], height_above_waterline_m=inputs["height_above_waterline_m"],
-                 offset_starboard_m=inputs["offset_starboard_m"])
+    # a_v = C_v k_v a_0 g (5C-1-3/5.7.1(c)) does not use the height; it enters only a_l and a_t.
+    point = dict(x_m=inputs["x_m"], height_above_waterline_m=0.0, offset_starboard_m=inputs["offset_starboard_m"])
     results = {c: m.vertical_acceleration(ship, case=c, **point) for c in ABS_CASES[inputs["sea"]]}
     governing, total, lowest = _envelope({c: r.total for c, r in results.items()})
     r = results[governing]
@@ -143,11 +143,11 @@ TANK_VERTICAL_ACCELERATION = ModuleEntry(
                     "digitalmodel.naval_architecture.csr_tank_accelerations"),
     shared_inputs={"length_m": REQUIRED, "beam_m": REQUIRED, "block_coefficient": REQUIRED,
                    "scantling_draft_m": REQUIRED, "draft_m": REQUIRED, "design_speed_kn": REQUIRED,
-                   "x_m": REQUIRED, "height_above_waterline_m": REQUIRED, "offset_starboard_m": REQUIRED,
+                   "x_m": REQUIRED, "offset_starboard_m": REQUIRED,
                    "sea": REQUIRED, "condition": "full", "gm_m": None, "bilge_keel": True},
     input_units={"length_m": "m", "beam_m": "m", "block_coefficient": "-", "scantling_draft_m": "m",
                  "draft_m": "m", "design_speed_kn": "kn", "x_m": "m forward of the aft end of L",
-                 "height_above_waterline_m": "m", "offset_starboard_m": "m", "gm_m": "m"},
+                 "offset_starboard_m": "m", "gm_m": "m"},
     codes=(CodeEntry(ABS, "digitalmodel.naval_architecture.abs_tank_accelerations.vertical_acceleration",
                      run_abs, "rule design acceleration, 0.71 combination factor"),
            CodeEntry(CSR, "digitalmodel.naval_architecture.csr_tank_accelerations.vertical_acceleration",
@@ -160,8 +160,8 @@ TANK_VERTICAL_ACCELERATION = ModuleEntry(
         OtherCode("CSR FSM, BSR and BSP cases", "no matched ABS group: ABS Table 1A has no following-sea case, and "
                   "the beam-sea comparison is not offered here")),
     note="Mapping: x is measured forward of the aft end of L in both (ABS: aft perpendicular). CSR y is positive to "
-         "port, so y = -offset_starboard_m; CSR a_Z does not use the height. CSR pitch is positive bow down, ABS "
-         "pitch positive bow up; each code's own load-case signs are used. Gravity: ABS reduces it by "
+         "port, so y = -offset_starboard_m. Neither ABS a_v nor CSR a_Z uses the height of the point. CSR pitch is "
+         "positive bow down, ABS pitch positive bow up; each code's own load-case signs are used. Gravity: ABS reduces it by "
          "cos(phi_e) cos(theta_e); CSR keeps g in the vertical and puts the angle terms in a_X and a_Y "
          "(5A-4-3/3.1.1, 3.2). CSR a_Z adds to g in the tank pressure (5A-4-6/1.3.1), as ABS a_v does. "
          "k_r and GM: ABS 5C-1-3/5.7.1(b) and CSR 5A-4-3/Table 1, unless gm_m is given. These are rule design "

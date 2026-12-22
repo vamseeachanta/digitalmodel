@@ -45,7 +45,7 @@ has no following-sea case.
 |---|---|---|---|
 | Longitudinal | x forward of the aft perpendicular | x forward of the aft end of L | `x_m` |
 | Transverse | z from the centreline, positive to starboard | y from the centreline, positive to port | `offset_starboard_m`; CSR y = -`offset_starboard_m` |
-| Vertical | y from the waterline, positive up | z from the baseline, positive up; not used by a_Z | `height_above_waterline_m` (ABS only) |
+| Vertical | y from the waterline, positive up; not used by a_v | z from the baseline, positive up; not used by a_Z | none: the height does not enter either result |
 | Pitch | positive bow up | positive bow down | each code's own case signs |
 | Roll | positive starboard down | positive starboard down | each code's own case signs |
 
@@ -86,7 +86,8 @@ govern the oblique group at the worked point.
 
 Generic 320 m tanker of #5693, full load: L = 320 m, B = 58 m, C_B = 0.82,
 T_SC = T_LC = 21 m, V_d = 15.5 kn, bilge keels. Point x = 272 m (x/L = 0.85),
-9 m above the waterline, 20 m to starboard (CSR y = -20 m).
+20 m to starboard (CSR y = -20 m). The #5693 point is also 9 m above the
+waterline; that height changes neither result.
 
 | Step | ABS | CSR |
 |---|---|---|

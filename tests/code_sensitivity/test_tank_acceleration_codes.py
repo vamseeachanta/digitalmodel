@@ -1,7 +1,7 @@
 """code_sensitivity: vertical acceleration at a tank point, ABS 5C-1-3/5.7 (2014) against IACS CSR Pt 1 Ch 4 Sec 3.
 
-Worked point of #5693: generic 320 m tanker, full load, x = 272 m, 9 m above the
-waterline, 20 m to starboard. Hand working:
+Worked point of #5693: generic 320 m tanker, full load, x = 272 m, 20 m to starboard.
+The height of the point is not an input: neither ABS a_v nor CSR a_Z uses it. Hand working:
 - ABS: tests/naval_architecture/test_abs_tank_accelerations.py
   head  LC1: 9.7964 + 2.1732 = 11.9696 m/s2 (LC1 to LC4; LC1 governs)
   oblique LC7: 9.7662 + 1.5245 = 11.2907 m/s2 (LC7, LC8)
@@ -18,7 +18,7 @@ from digitalmodel.code_sensitivity import REGISTRY, code_sensitivity
 from digitalmodel.code_sensitivity.tank_acceleration import ABS, CSR
 
 CASE = dict(length_m=320.0, beam_m=58.0, block_coefficient=0.82, scantling_draft_m=21.0, draft_m=21.0,
-            design_speed_kn=15.5, x_m=272.0, height_above_waterline_m=9.0, offset_starboard_m=20.0)
+            design_speed_kn=15.5, x_m=272.0, offset_starboard_m=20.0)
 MODULE = "tank_vertical_acceleration"
 
 
@@ -84,6 +84,8 @@ def test_inputs_are_checked():
         code_sensitivity(MODULE, {k: v for k, v in CASE.items() if k != "x_m"} | {"sea": "head"}, ABS)
     with pytest.raises(ValueError, match="bilge_keel"):
         code_sensitivity(MODULE, {**CASE, "sea": "head", "bilge_keel": 1}, ABS)
+    with pytest.raises(ValueError, match="unknown inputs"):
+        code_sensitivity(MODULE, {**CASE, "sea": "head", "height_above_waterline_m": 9.0}, ABS)
     entry = REGISTRY[MODULE]
     assert entry.source_modules == ("digitalmodel.naval_architecture.abs_tank_accelerations",
                                     "digitalmodel.naval_architecture.csr_tank_accelerations")
