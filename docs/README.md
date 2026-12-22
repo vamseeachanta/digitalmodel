@@ -94,6 +94,7 @@ screens sway, surge and yaw damping against keel clearance
 [Berth mooring worked example](domains/mooring/berth-worked-example.md) runs a generic Supramax-size bulk carrier at breasting dolphins and spudded barges through every berth module, with a one-page calculation report; tests live in `tests/subsea/mooring_analysis/test_berth_worked_example.py`.
 [Berth mooring line limits across codes](domains/mooring/line-limit-code-spread.md) compares the working limit and pretension guidance of one line under OCIMF MEG4, UFC 4-159-03 and PIANC WG 153B; tests live in `tests/code_sensitivity/test_berth_line_codes.py`.
 [Corroded pipe allowable pressure across methods](domains/asset-integrity/corroded-pipe-code-spread.md) compares ASME B31G original and modified with DNV-RP-F101 Part B on one defect; tests live in `tests/code_sensitivity/test_corroded_pipe_codes.py`.
+[Tubular column in compression across codes](domains/structural/tubular-column-code-spread.md) compares API RP 2A-WSD and EN 1993-1-1 on one tube; tests live in `tests/code_sensitivity/test_tubular_column_codes.py`.
 [Berthing energy across codes](domains/mooring/berthing-energy-code-spread.md) compares the fender rated energy one ship needs under PIANC 2002 and WG211, BS 6349-4, EAU, ROM and UFC; tests live in `tests/code_sensitivity/test_berthing_energy_codes.py`.
 
 [Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
