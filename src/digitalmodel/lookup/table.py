@@ -426,12 +426,14 @@ def save(table: Table, stem: str | Path) -> dict:
     stem.parent.mkdir(parents=True, exist_ok=True)
     cols = _columns(table)
     paths = {"csv": stem.with_suffix(".csv"), "meta": stem.with_suffix(".meta.json")}
-    with open(paths["csv"], "w", newline="") as fh:
+    with open(paths["csv"], "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=cols)
         w.writeheader()
         for r in table:
             w.writerow({c: (repr(v) if isinstance(v, float) else v) for c, v in r.items()})
-    paths["meta"].write_text(json.dumps(_meta_doc(table), indent=1, default=str) + "\n")
+    paths["meta"].write_text(
+        json.dumps(_meta_doc(table), indent=1, default=str) + "\n", encoding="utf-8"
+    )
     try:
         import pyarrow as pa
         import pyarrow.parquet as pq
@@ -457,8 +459,8 @@ def _parse(v: str) -> Any:
 def read_csv(path: str | Path) -> Table:
     """Read a table written by :func:`save` (needs the ``.meta.json`` sidecar)."""
     path = Path(path)
-    doc = json.loads(path.with_suffix(".meta.json").read_text())
-    with open(path, newline="") as fh:
+    doc = json.loads(path.with_suffix(".meta.json").read_text(encoding="utf-8"))
+    with open(path, newline="", encoding="utf-8") as fh:
         rows = [{k: _parse(v) for k, v in r.items()} for r in csv.DictReader(fh)]
     return Table(
         rows,

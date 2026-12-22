@@ -157,7 +157,8 @@ def main(argv=None):
 
     report = check(table, f101.f101_invariants())
     (out / "violations.json").write_text(
-        json.dumps([v.__dict__ for v in report.violations], indent=0, default=str)
+        json.dumps([v.__dict__ for v in report.violations], indent=0, default=str),
+        encoding="utf-8",
     )
     base_report = check(base, f101.f101_invariants())
     cases = f101.review_cases()
@@ -207,7 +208,9 @@ def main(argv=None):
     if not args.no_chart:
         summary["chart"] = _chart(table, docs / "f101_pressure_vs_depth.png")
         summary["chart"]["path"] = "f101_pressure_vs_depth.png"
-    (docs / "summary.json").write_text(json.dumps(summary, indent=1, default=float) + "\n")
+    (docs / "summary.json").write_text(
+        json.dumps(summary, indent=1, default=float) + "\n", encoding="utf-8"
+    )
     print(json.dumps(summary, indent=1, default=float))
     return 0
 

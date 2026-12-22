@@ -57,7 +57,7 @@ def _keys(report):
 
 
 def _load_known():
-    doc = json.loads(KNOWN.read_text())
+    doc = json.loads(KNOWN.read_text(encoding="utf-8"))
     return {(e["invariant"], tuple(tuple(c) for c in e["cells"])) for e in doc["violations"]}
 
 
@@ -70,7 +70,7 @@ def test_regenerate_known_list(report):
                 "invariants; all have gamma_d (d/t)* >= 1. #5749 fixes them.",
         "violations": [{"invariant": i, "cells": [list(c) for c in cells]}
                        for i, cells in entries],
-    }, indent=1) + "\n")
+    }, indent=1) + "\n", encoding="utf-8")
 
 
 def test_no_new_invariant_violation(report):
