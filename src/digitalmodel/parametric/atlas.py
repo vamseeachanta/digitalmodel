@@ -227,7 +227,8 @@ class Atlas:
             if not intervals:
                 return self.max_rel_error
             idx = _interval_index([float(k) for k in ax.grid], val)
-            errs.append(intervals[min(idx, len(intervals) - 1)])
+            err = intervals[min(idx, len(intervals) - 1)]
+            errs.append(math.inf if err is None else err)  # undefined (#2122)
         return max(errs) if errs else self.max_rel_error
 
     # -- persistence -----------------------------------------------------
