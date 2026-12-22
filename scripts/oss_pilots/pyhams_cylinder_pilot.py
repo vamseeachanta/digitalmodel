@@ -10,8 +10,18 @@ Case: the case 2.1 geometry of ``hydrodynamics/capytaine/cylinder_benchmark``
 (radius 1 m, draft 0.5 m, axis at still water level, density 1000 kg/m3), in
 a finite water depth (10 m by default) so that the comparator is the
 eigenfunction solution ``hydrodynamics.diffraction.analytical_cylinder``
-(heave added mass and damping). Capytaine is not compared here; surge
-coefficients are reported without a comparator.
+(heave added mass and damping). Surge coefficients and heave and surge
+excitation have no closed form here; :func:`cross_check` compares them, and
+heave, with Capytaine 3.1.0 (Apache-2.0, the optional ``fowt`` extra) on the
+same panels. Two solvers on one mesh are a representation check, not an
+independent validation.
+
+The core dependencies pin numpy < 2, and Capytaine 3.1.0 with its xarray
+needed numpy 2 when installed on 22 Dec 2026, so the cross-check runs in its
+own environment::
+
+    uv venv cpt && VIRTUAL_ENV=cpt uv pip install pyhams==1.3.1 capytaine==3.1.0
+    cpt/bin/python scripts/oss_pilots/pyhams_cylinder_pilot.py --capytaine
 
 Depth sign: ``pyhams.write_control_file`` writes ``-waterDepth``. HAMS
 treats a negative depth as infinite depth: on this case the output was
@@ -19,8 +29,9 @@ identical for 10 m and 100 m. This pilot therefore passes ``-depth`` so that
 HAMS receives the positive finite depth.
 
 Output units: HAMS writes WAMIT non-dimensional coefficients with reference
-length 1 m: A_ij / (rho L^3) and B_ij / (rho L^3 omega) for translations.
-They are converted to kg and N s/m here.
+length 1 m: A_ij / (rho L^3), B_ij / (rho L^3 omega) and, for excitation,
+|X_i| / (rho g L^2) per metre of wave amplitude (heading 0, waves along +x).
+They are converted to kg, N s/m and N/m here.
 
 Usage::
 
@@ -41,6 +52,7 @@ from pathlib import Path
 RADIUS = 1.0  # m
 DRAFT = 0.5  # m
 RHO = 1000.0  # kg/m3, as stated for case 2.1
+G = 9.81  # m/s2, passed to Capytaine and used to dimension HAMS excitation
 OMEGAS = (0.5, 1.0, 1.5, 2.0, 3.0)  # rad/s
 
 
@@ -145,9 +157,11 @@ def run_pyhams(depth: float, omegas=OMEGAS, mesh=(32, 6, 6), threads: int = 4) -
         with _chdir(Path(tmp)):
             ph.run_hams(tmp)
         seconds = time.perf_counter() - start
-        added, damping, w = ph.read_wamit1(str(Path(tmp) / "Output" / "Wamit_format" / "Buoy.1"))
+        out_dir = Path(tmp) / "Output" / "Wamit_format"
+        added, damping, w = ph.read_wamit1(str(out_dir / "Buoy.1"))
+        x_mod, _, _, _, w3, _ = ph.read_wamit3(str(out_dir / "Buoy.3"))
     w = np.asarray(w)
-    if not np.allclose(w, sorted(omegas)):
+    if not (np.allclose(w, sorted(omegas)) and np.allclose(w3, sorted(omegas))):
         raise RuntimeError(f"HAMS frequencies {w} differ from the request {sorted(omegas)}")
     scale = RHO * 1.0**3
     return {
@@ -156,17 +170,62 @@ def run_pyhams(depth: float, omegas=OMEGAS, mesh=(32, 6, 6), threads: int = 4) -
         "B33_Ns_m": [float(v) * scale * om for v, om in zip(damping[2, 2], w)],
         "A11_kg": [float(v) * scale for v in added[0, 0]],
         "B11_Ns_m": [float(v) * scale * om for v, om in zip(damping[0, 0], w)],
+        "X3_N_m": [float(v) * RHO * G for v in x_mod[0, 2]],
+        "X1_N_m": [float(v) * RHO * G for v in x_mod[0, 0]],
         "panels": len(panels),
         "seconds": seconds,
         "pyhams_version": _version(),
     }
 
 
-def _version() -> str:
+def run_capytaine(depth: float, omegas=OMEGAS, mesh=(32, 6, 6)) -> dict:
+    """Same cylinder, panels and units as :func:`run_pyhams`, solved by Capytaine.
+
+    Triangles are passed as quadrilaterals with a repeated last vertex.
+    Excitation is diffraction plus Froude-Krylov force, heading 0.
+    Raises ImportError when Capytaine is absent.
+    """
+    import capytaine as cpt
+    import numpy as np
+    from capytaine.bem.airy_waves import froude_krylov_force
+
+    if not (math.isfinite(depth) and depth > DRAFT):
+        raise ValueError("depth must be finite and exceed the draft")
+    nodes, panels = cylinder_panels(RADIUS, DRAFT, *mesh)
+    faces = [[v - 1 for v in p] + [p[-1] - 1] * (4 - len(p)) for p in panels]
+    body = cpt.FloatingBody(mesh=cpt.Mesh(vertices=np.array(nodes), faces=np.array(faces)),
+                            dofs=cpt.rigid_body_dofs(rotation_center=(0.0, 0.0, 0.0)))
+    solver, out = cpt.BEMSolver(), {k: [] for k in ("A33_kg", "B33_Ns_m", "A11_kg", "B11_Ns_m",
+                                                   "X3_N_m", "X1_N_m")}
+    env = dict(water_depth=depth, rho=RHO, g=G)
+    start = time.perf_counter()
+    for om in sorted(omegas):
+        for dof, a, b in (("Heave", "A33_kg", "B33_Ns_m"), ("Surge", "A11_kg", "B11_Ns_m")):
+            r = solver.solve(cpt.RadiationProblem(body=body, radiating_dof=dof, omega=om, **env))
+            out[a].append(float(r.added_masses[dof]))
+            out[b].append(float(r.radiation_dampings[dof]))
+        problem = cpt.DiffractionProblem(body=body, wave_direction=0.0, omega=om, **env)
+        d, fk = solver.solve(problem).forces, froude_krylov_force(problem)
+        out["X3_N_m"].append(float(abs(d["Heave"] + fk["Heave"])))
+        out["X1_N_m"].append(float(abs(d["Surge"] + fk["Surge"])))
+    out.update(omegas=sorted(omegas), panels=len(panels), seconds=time.perf_counter() - start,
+               capytaine_version=_version("capytaine"))
+    return out
+
+
+def cross_check(depth: float = 10.0, omegas=OMEGAS, mesh=(32, 6, 6)) -> dict:
+    """Relative difference pyHAMS / Capytaine - 1 for each coefficient and frequency."""
+    hams, cpt_out = run_pyhams(depth, omegas, mesh), run_capytaine(depth, omegas, mesh)
+    keys = ("A33_kg", "B33_Ns_m", "A11_kg", "B11_Ns_m", "X3_N_m", "X1_N_m")
+    return {"depth_m": depth, "pyhams": hams, "capytaine": cpt_out,
+            "rel": {k: [a / b - 1 for a, b in zip(hams[k], cpt_out[k])] for k in keys}}
+
+
+def _version(package: str = "pyhams") -> str:
     from importlib.metadata import PackageNotFoundError, version
 
     try:
-        return version("pyhams")
+        return version(package)
     except PackageNotFoundError:
         return "unknown"
 
@@ -197,7 +256,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--depth", type=float, default=10.0)
     parser.add_argument("--mesh", type=int, nargs=3, default=(32, 6, 6),
                         metavar=("N_THETA", "N_Z", "N_R"))
+    parser.add_argument("--capytaine", action="store_true",
+                        help="compare with Capytaine instead of the analytical heave solution")
     args = parser.parse_args(argv)
+    if args.capytaine:
+        out = cross_check(args.depth, mesh=tuple(args.mesh))
+        h, c = out["pyhams"], out["capytaine"]
+        print(f"pyHAMS {h['pyhams_version']} ({h['seconds']:.1f} s), Capytaine "
+              f"{c['capytaine_version']} ({c['seconds']:.1f} s), {h['panels']} panels, "
+              f"depth {args.depth} m. Cells: pyHAMS value, difference from Capytaine %.")
+        keys = list(out["rel"])
+        print("| omega rad/s | " + " | ".join(keys) + " |")
+        print("|---:|" + "---:|" * len(keys))
+        for i, om in enumerate(h["omegas"]):
+            print(f"| {om:.2f} | " + " | ".join(
+                f"{h[k][i]:.1f} ({100 * out['rel'][k][i]:+.2f})" for k in keys) + " |")
+        return 0
     out = compare(args.depth, mesh=tuple(args.mesh))
     h, r = out["pyhams"], out["analytical"]
     print(f"pyHAMS {h['pyhams_version']}, {h['panels']} panels, depth {args.depth} m, "

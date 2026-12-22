@@ -62,3 +62,26 @@ def test_heave_matches_analytical_finite_depth(pilot):
     out = pilot.compare(10.0, (0.5, 1.0), (24, 4, 4))
     assert max(abs(v) for v in out["A33_rel"]) < 0.04
     assert max(abs(v) for v in out["B33_rel"]) < 0.04
+
+
+def test_missing_capytaine_raises_import_error(pilot, monkeypatch):
+    monkeypatch.setitem(sys.modules, "capytaine", None)
+    with pytest.raises(ImportError):
+        pilot.run_capytaine(10.0, (1.0,), (8, 2, 2))
+
+
+def test_capytaine_cross_check_same_mesh(pilot):
+    """pyHAMS against Capytaine on the same 192 panels, depth 10 m.
+
+    Representation check only (two solvers, one mesh). Recorded on aarch64,
+    pyHAMS 1.3.1 and Capytaine 3.1.0, omega 0.5 and 1 rad/s: A33 +4.9 to
+    +5.0 %, B33 +3.8 to +4.2 %, A11 -3.3 %, B11 -7.0 to -7.1 %, X3 -0.4 to
+    -0.7 %, X1 +0.2 %. Limits: 8 % on radiation, 2 % on excitation.
+    """
+    pytest.importorskip("pyhams")
+    pytest.importorskip("capytaine")
+    out = pilot.cross_check(10.0, (0.5, 1.0), (24, 4, 4))
+    for key in ("A33_kg", "B33_Ns_m", "A11_kg", "B11_Ns_m"):
+        assert max(abs(v) for v in out["rel"][key]) < 0.08, key
+    for key in ("X3_N_m", "X1_N_m"):
+        assert max(abs(v) for v in out["rel"][key]) < 0.02, key
