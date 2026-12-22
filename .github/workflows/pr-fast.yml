@@ -1,6 +1,6 @@
 name: PR fast gate
 
-# The required test check for pull requests. Target: about two minutes.
+# The required test check for pull requests. Target: under a minute from push.
 #
 # Four parallel GitHub-hosted runners, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
@@ -57,25 +57,105 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # The checkout (about 26 s) runs beside the uv cache restore (about 20 s)
-      # instead of before it. A copy of the root files (uv.lock, uv.toml,
-      # pyproject.toml) takes about a second and is all setup-uv reads. The full
-      # checkout is the one actions/checkout made: the merge of the PR into its
-      # base, depth 2, so HEAD^1 is the base tip and HEAD is what main will look
-      # like. Nothing is left out of it. A later step adds the history of main
-      # when a selected test reads older commits.
-      # tests/workflows/test_pr_checkout_overlap.py runs both steps against a local origin.
-      - name: Start the full checkout in the background
+      # Started first and in the background: an API lookup no step needs before
+      # the tests run (about 4 s). Read the budget of the newest scheduled sweep on
+      # main of the last seven days that published one. A sweep publishes it when
+      # every shard wrote its JUnit report, failures included; it lists only tests
+      # that passed there, above their limit. Each nightly sweep runs every test
+      # whatever the list says. With no such budget, run every case the gate
+      # previously selected. "Run the selected tests" waits for it.
+      - name: Read the nightly test budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          read_budget() {
+            endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/full-matrix-sweep.yml/runs"
+            since=$(date -u -d '7 days ago' +%F)
+            runs=$(gh api "$endpoint?branch=main&event=schedule&status=completed&created=>=$since&per_page=7" \
+              --jq '.workflow_runs[].id') || runs=""
+            for run in $runs; do
+              rm -rf "$RUNNER_TEMP/test-budget"
+              if gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
+                  [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
+                mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
+                echo "Test budget from nightly run $run."
+                break
+              fi
+            done
+            [ -f "$RUNNER_TEMP/slow-tests.txt" ] ||
+              echo "No nightly budget in the last seven days. Keeping the full PR selection."
+          }
+          (
+            if read_budget > "$RUNNER_TEMP/test-budget.log" 2>&1; then status=0; else status=$?; fi
+            echo "$status" > "$RUNNER_TEMP/test-budget.status"
+          ) < /dev/null > /dev/null 2>&1 &
+
+      # The root files of the merge commit (uv.lock, uv.toml, pyproject.toml; about
+      # one second) and the image script. They name the CI image and, without one,
+      # are all setup-uv reads.
+      - name: Copy the root files
+        id: root
         env:
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
           MERGE_SHA: ${{ github.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           copy="$RUNNER_TEMP/root-files"
           git init -q "$copy"
           git -C "$copy" fetch -q --depth=1 --filter=blob:none --no-tags "$REPOSITORY_URL" "$MERGE_SHA"
           git -C "$copy" sparse-checkout set --cone
           git -C "$copy" checkout -q FETCH_HEAD
+          git -C "$copy" show "$MERGE_SHA:scripts/ci/ci_image.sh" > "$RUNNER_TEMP/ci_image.sh"
+          hash=$(cat "$copy/uv.lock" "$RUNNER_TEMP/ci_image.sh" | sha256sum | cut -c1-32)
+          echo "image=ci-image-v1-$hash-" >> "$GITHUB_OUTPUT"
+
+      # The CI image (.github/workflows/ci-image.yml): Python, the bytecode-compiled
+      # test environment, the uv cache and a snapshot of main, about 1 GB in one
+      # file. It replaces the 725 MB uv cache restore (about 20 s of unpacking) and
+      # the 1.7 GB checkout (about 30 s). Any image for this uv.lock serves.
+      - name: Restore the CI image
+        id: image-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/ci-image.sqfs
+          key: ${{ steps.root.outputs.image }}${{ github.sha }}
+          restore-keys: ${{ steps.root.outputs.image }}
+
+      # Mounts the image (squashfs under a writable overlay, nothing unpacked),
+      # fetches the merge commit at depth 2 and writes the files that differ from
+      # the snapshot. HEAD^1 is the base tip and HEAD what main will look like,
+      # as with the full checkout below. tests/workflows/test_ci_image.py compares
+      # the two. On any failure the image is unmounted and the full path runs.
+      - name: Mount the CI image and check out the merge commit
+        id: image
+        if: steps.image-cache.outputs.cache-matched-key != ''
+        continue-on-error: true
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          bash "$RUNNER_TEMP/ci_image.sh" prepare "$RUNNER_TEMP/ci-image.sqfs" "$MERGE_SHA" \
+            "refs/remotes/pull/$PR_NUMBER/merge"
+          # As setup-uv's activate-environment: an empty venv first on PATH.
+          UV_PYTHON_INSTALL_DIR=/opt/dm-ci/python UV_CACHE_DIR=/opt/dm-ci/cache \
+            /opt/dm-ci/bin/uv venv -q --python 3.12 --python-preference only-managed "$RUNNER_TEMP/root-files/.venv"
+          echo "VIRTUAL_ENV=$RUNNER_TEMP/root-files/.venv" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/root-files/.venv/bin" >> "$GITHUB_PATH"
+
+      # Without an image: the full checkout (about 30 s) runs beside the uv cache
+      # restore (about 20 s) instead of before it. The full checkout is the one
+      # actions/checkout made: the merge of the PR into its base, depth 2, so
+      # HEAD^1 is the base tip and HEAD is what main will look like. Nothing is
+      # left out of it. A later step adds the history of main when a selected test
+      # reads older commits.
+      # tests/workflows/test_pr_checkout_overlap.py runs both steps against a local origin.
+      - name: Start the full checkout in the background
+        if: steps.image.outcome != 'success'
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
           git init -q .
           git remote add origin "$REPOSITORY_URL"
           git config --local gc.auto 0
@@ -90,6 +170,7 @@ jobs:
       # Restore only: main writes the cache (.github/workflows/uv-cache-warm.yml). Unpruned, so
       # wheels come from the cache instead of the package index.
       - name: Install uv and Python 3.12 (with cache)
+        if: steps.image.outcome != 'success'
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
           working-directory: ${{ runner.temp }}/root-files
@@ -101,6 +182,7 @@ jobs:
           save-cache: false
 
       - name: Wait for the full checkout
+        if: steps.image.outcome != 'success'
         timeout-minutes: 10
         env:
           MERGE_SHA: ${{ github.sha }}
@@ -165,34 +247,12 @@ jobs:
           print(render_pdf(page, page.with_suffix(".pdf")).message)
           PY
 
-      # Read the budget of the newest scheduled sweep on main of the last seven
-      # days that published one. A sweep publishes it when every shard wrote its
-      # JUnit report, failures included; it lists only tests that passed there,
-      # above their limit. Each nightly sweep runs every test whatever the list
-      # says. With no such budget, run every case the gate previously selected.
-      - name: Read the nightly test budget
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/full-matrix-sweep.yml/runs"
-          since=$(date -u -d '7 days ago' +%F)
-          runs=$(gh api "$endpoint?branch=main&event=schedule&status=completed&created=>=$since&per_page=7" \
-            --jq '.workflow_runs[].id') || runs=""
-          for run in $runs; do
-            rm -rf "$RUNNER_TEMP/test-budget"
-            if gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
-                [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
-              mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
-              echo "Test budget from nightly run $run."
-              break
-            fi
-          done
-          [ -f "$RUNNER_TEMP/slow-tests.txt" ] ||
-            echo "No nightly budget in the last seven days. Keeping the full PR selection."
-
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
       - name: Run the selected tests
         run: |
+          until [ -s "$RUNNER_TEMP/test-budget.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/test-budget.log"
+          test "$(cat "$RUNNER_TEMP/test-budget.status")" = 0
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py run --enforce --workers logical \
             --uv-with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
             --budget-marker "$RUNNER_TEMP/slow-tests.txt" \
@@ -207,6 +267,12 @@ jobs:
           path: reports/fast-gate/
           if-no-files-found: error
           retention-days: 14
+
+  # Builds the CI image only when none matches this pull request's uv.lock and image
+  # script (a lockfile change); the runners above use the full path meanwhile.
+  ci-image:
+    name: CI image
+    uses: ./.github/workflows/ci-image.yml
 
   domain-test-aggregate:
     name: Domain test aggregate
