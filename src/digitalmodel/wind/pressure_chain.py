@@ -111,14 +111,18 @@ def equal_pressure_speed(speed: float, rho_from: float, rho_to: float) -> float:
 WIND_BASES = (
     ("OCIMF MEG4", "OCIMF MEG4 (2018)", "mooring.meg4.density", "MEG4 App. A2, p235", "10 m",
      "3.2.2, p49-50"),
-    ("PIANC WG 153B, 30 s", "PIANC WG 153B (2022), 30 s", None, None, "10 m", "7.3, p7-152"),
-    ("PIANC WG 153B, 60 s", "PIANC WG 153B (2022), 60 s", None, None, "10 m", "7.3, p7-152"),
-    ("BS 6349-1", "BS 6349-1 (2000)", None, None, "10 m", "34, p79"),
+    ("PIANC WG 153B, 30 s", "PIANC WG 153B (2022), 30 s", None, "PIANC density not read here; 1.225 assumed",
+     "10 m", "7.3, p7-152"),
+    ("PIANC WG 153B, 60 s", "PIANC WG 153B (2022), 60 s", None, "PIANC density not read here; 1.225 assumed",
+     "10 m", "7.3, p7-152"),
+    ("BS 6349-1", "BS 6349-1 (2000)", None,
+     "BS 42.2, p92 gives a range for 0 to 30 degC; 1.225 assumed", "10 m", "34, p79"),
     ("UFC 2016 C2 ratio, non hurricane", "UFC (2016), non hurricane", "loads.ufc.air_density",
      "UFC 2020 Table 4-1, p53", "UFC", "UFC 2016 Change 2 Figure 3-5, p39"),
     ("UFC 2016 C2 ratio, hurricane", "UFC (2016), hurricane", "loads.ufc.air_density",
      "UFC 2020 Table 4-1, p53", "UFC", "UFC 2016 Change 2 Figure 3-5, p39"),
-    ("API RP 2SK Method 1", "API RP 2SK (2005) Method 1", None, None, "Froya", "3.3, p15"),
+    ("API RP 2SK Method 1", "API RP 2SK (2005) Method 1", None, "2SK density not read here; 1.225 assumed",
+     "Froya", "3.3, p15"),
     ("DNV-RP-C205, 1 min", "DNV-RP-C205 (2010), global", "loads.dnv.air_density", "DNV-RP-C205 5.2.1, p47",
      "Froya", "2.1.1, p14"),
     ("1 h mean: 2SK M2, OS-E301, ISO", "ISO 19901-1 (2005), global hour", "loads.dnv.air_density",
@@ -129,8 +133,12 @@ WIND_BASES = (
 PERIOD_OF = {3600.0: "1 h", 60.0: "1 min", 30.0: "30 s", 3.0: "3 s"}
 
 
-#: How each row's air density is known, for the Figure 3 markers. "code": the code gives it.
-#: "fallback": the code gives none, so 1.225 kg/m3 is used. "borrowed": the hourly row takes DNV's
+#: How each row's air density is known, for the Figure 3 markers. "code": the code's clause read here
+#: gives the value used. "fallback": this comparison assumes 1.225 kg/m3 (ISA sea-level air at 15 degC)
+#: because no single value was taken from the code: PIANC's and API RP 2SK's density clauses were not
+#: read here, and BS 6349-1 (2000) 42.2 (p92 of the July 2000 print) gives a temperature-dependent
+#: range for ship wind forces over 0 to 30 degC, not one value. 1.225 is the study's choice, not a
+#: value any of these codes prescribes. "borrowed": the hourly row takes DNV's
 #: 1.226 kg/m3, which is the code value for OS-E301 but an assumption for API RP 2SK and ISO 19901-1.
 RHO_CODE, RHO_FALLBACK, RHO_BORROWED = "code", "fallback", "borrowed"
 RHO_BORROWED_ROWS = {"1 h mean: 2SK M2, OS-E301, ISO"}
@@ -139,7 +147,7 @@ RHO_BORROWED_ROWS = {"1 h mean: 2SK M2, OS-E301, ISO"}
 def wind_pressure_rows(speed_m_s=60 * KNOT, period_s=30.0):
     """Pressure step at 10 m for each code: speed on its period, its density, q.
 
-    ``rho_fallback`` is True only where the code gives no density and 1.225 kg/m3 is used;
+    ``rho_fallback`` is True only where this comparison assumes 1.225 kg/m3 (see RHO_FALLBACK);
     ``rho_basis`` is one of RHO_CODE, RHO_FALLBACK and RHO_BORROWED.
     """
     reg = load_register()
@@ -153,7 +161,7 @@ def wind_pressure_rows(speed_m_s=60 * KNOT, period_s=30.0):
         fallback = density_key is None
         basis = RHO_FALLBACK if fallback else RHO_BORROWED if label in RHO_BORROWED_ROWS else RHO_CODE
         rows.append(dict(code=label, period=PERIOD_OF.get(period, f"{period:g} s"), U10_m_s=speed, rho=rho,
-                         rho_source=density_source or "not established; 1.225 assumed",
+                         rho_source=density_source,
                          rho_fallback=fallback, rho_basis=basis,
                          q10_Pa=pressure(rho, speed), q10_common_Pa=pressure(COMMON_AIR, speed),
                          height=height, clause=clause))

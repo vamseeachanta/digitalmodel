@@ -279,12 +279,12 @@ def test_figure3_markers_and_legend_by_row():
     # MEG4 keeps its own 1.28 kg/m3 at 609.8 Pa, unmarked; 1.225 would give 583.6 Pa.
     meg4 = next(r for r in rows if r["code"] == "OCIMF MEG4")
     assert (meg4["rho"], round(meg4["q10_Pa"], 1), round(meg4["q10_common_Pa"], 1)) == (1.28, 609.8, 583.6)
-    assert "* density not established for this code; 1.225 kg/m3 used" in svg
+    assert "* 1.225 kg/m3 assumed by this comparison" in svg
     assert "\u2020 DNV 1.226 kg/m3: the OS-E301 value, assumed for API RP 2SK M2 and ISO 19901-1" in svg
     # Each legend line appears only when a row uses it.
     code_only = [r for r in rows if r["rho_basis"] == "code"]
     plain = pf.pressure_bars(code_only)
-    assert "density not established" not in plain and "\u2020" not in plain and " *<" not in plain
+    assert "assumed by this comparison" not in plain and "\u2020" not in plain and " *<" not in plain
 
 
 def test_ufc_gust_ratios_are_the_2016_change_2_reading():
@@ -389,3 +389,25 @@ def test_meg4_densities_in_tables_agree_with_the_register():
     page = (DOCS / "loads-as-pressure.md").read_text(encoding="utf-8")
     assert "| OCIMF MEG4 | not established | not established | not established |" in page
     assert "| OCIMF MEG4 | 4th edition, 2018 | from the mooring method records or confirmed register entries | 4 of 8 |" in page
+
+
+def test_fallback_density_is_qualified_per_code():
+    """#5732 round 3: 1.225 kg/m3 is this comparison's choice, not a claim that each code gives none.
+
+    BS 6349-1 (2000) 42.2 (p92) gives a temperature-dependent range over 0 to 30 degC; the PIANC and
+    API RP 2SK density clauses were not read. The caption, legend and Table 4 say so per code.
+    """
+    rows = {r["code"]: r for r in pc.wind_pressure_rows()}
+    assert "BS 42.2, p92" in rows["BS 6349-1"]["rho_source"]
+    assert "0 to 30 degC" in rows["BS 6349-1"]["rho_source"]
+    for code in ("PIANC WG 153B, 30 s", "PIANC WG 153B, 60 s", "API RP 2SK Method 1"):
+        assert "not read here" in rows[code]["rho_source"], code
+    for r in rows.values():
+        if r["rho_fallback"]:
+            assert "1.225 assumed" in r["rho_source"] and "not established" not in r["rho_source"], r["code"]
+    page = (DOCS / "loads-as-pressure.md").read_text(encoding="utf-8")
+    caption = page[page.index("Figure 3. Steps 1 to 4"):page.index("- The averaging period sets the speed")]
+    caption = " ".join(caption.split())
+    assert "An asterisk marks the four rows where this comparison assumes 1.225 kg/m3" in caption
+    assert "42.2, p92 of the July 2000 print" in caption
+    assert "whose code gives no air density" not in caption

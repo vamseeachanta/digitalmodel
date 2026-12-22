@@ -27,7 +27,8 @@ force by these factors:
 
 The clauses read for this page settle the speed basis for every code. They settle the air density
 only for MEG4, UFC 4-159-03, DNV-RP-C205 and API RP 2A-WSD. For PIANC WG 153B, BS 6349-1 and API RP 2SK
-Method 1 the page assumes 1.225 kg/m3, and the hourly row applies DNV's 1.226 kg/m3 to API RP 2SK and
+Method 1 the page assumes 1.225 kg/m3 (BS 6349-1 42.2, p92, gives a range over 0 to 30 degC rather than
+one value; the PIANC and API RP 2SK density clauses were not read), and the hourly row applies DNV's 1.226 kg/m3 to API RP 2SK and
 ISO 19901-1 as an assumption (Table 4). Water density is settled for UFC and DNV. The clauses
 settle the coefficient only for UFC 4-159-03, DNV-RP-C205 and API RP 2A-WSD. MEG4, PIANC WG 153B,
 BS 6349-1, API RP 2SK and ISO 19901-1 give their own coefficients, and those clauses were not read here
@@ -114,12 +115,12 @@ Figure 2. Dynamic pressure against speed for air at 1.225 kg/m3 and sea water at
 | Code | Period | Speed at 10 m (m/s) | Air density (kg/m3) | Density from | q at 10 m (Pa) | q at 1.225 kg/m3 (Pa) | Speed basis |
 | --- | --- | ---: | ---: | --- | ---: | ---: | --- |
 | OCIMF MEG4 | 30 s | 30.867 | 1.28 | MEG4 App. A2, p235 | 609.8 | 583.6 | 3.2.2, p49-50 |
-| PIANC WG 153B, 30 s | 30 s | 30.867 | 1.225 | not established; 1.225 assumed | 583.6 | 583.6 | 7.3, p7-152 |
-| PIANC WG 153B, 60 s | 1 min | 29.992 | 1.225 | not established; 1.225 assumed | 550.9 | 550.9 | 7.3, p7-152 |
-| BS 6349-1 | 1 min | 28.707 | 1.225 | not established; 1.225 assumed | 504.8 | 504.8 | 34, p79 |
+| PIANC WG 153B, 30 s | 30 s | 30.867 | 1.225 | PIANC density not read here; 1.225 assumed | 583.6 | 583.6 | 7.3, p7-152 |
+| PIANC WG 153B, 60 s | 1 min | 29.992 | 1.225 | PIANC density not read here; 1.225 assumed | 550.9 | 550.9 | 7.3, p7-152 |
+| BS 6349-1 | 1 min | 28.707 | 1.225 | BS 42.2, p92 gives a range for 0 to 30 degC; 1.225 assumed | 504.8 | 504.8 | 34, p79 |
 | UFC 2016 C2 ratio, non hurricane | 30 s | 32.965 | 1.221 | UFC 2020 Table 4-1, p53 | 663.4 | 665.6 | UFC 2016 Change 2 Figure 3-5, p39 |
 | UFC 2016 C2 ratio, hurricane | 30 s | 35.160 | 1.221 | UFC 2020 Table 4-1, p53 | 754.7 | 757.2 | UFC 2016 Change 2 Figure 3-5, p39 |
-| API RP 2SK Method 1 | 1 min | 29.992 | 1.225 | not established; 1.225 assumed | 550.9 | 550.9 | 3.3, p15 |
+| API RP 2SK Method 1 | 1 min | 29.992 | 1.225 | 2SK density not read here; 1.225 assumed | 550.9 | 550.9 | 3.3, p15 |
 | DNV-RP-C205, 1 min | 1 min | 29.992 | 1.226 | DNV-RP-C205 5.2.1, p47 | 551.4 | 550.9 | 2.1.1, p14 |
 | 1 h mean: 2SK M2, OS-E301, ISO | 1 h | 24.823 | 1.226 | DNV 1.226 for OS-E301; assumed for 2SK and ISO | 377.7 | 377.4 | 2SK 3.3, p15; E301 Ch.2 Sec.1 B304, p24; ISO 7.2, p18 |
 <!-- /generated:pressure -->
@@ -138,10 +139,14 @@ every code.
 ![Wind pressure by code](figures/pressure-by-code.svg)
 
 Figure 3. Steps 1 to 4: wind pressure at 10 m by code. The bar colour gives the averaging period, as on
-the mooring wind basis page. Numbers: [Table 4](#table-4). A * after a value marks the four rows whose code
-gives no air density (PIANC 30 s and 60 s, BS 6349-1, API RP 2SK Method 1); 1.225 kg/m3 is used there.
-A † marks the hourly row: DNV's 1.226 kg/m3 is the OS-E301 value and an assumption for API RP 2SK
-Method 2 and ISO 19901-1. Unmarked rows use the code's own density.
+the mooring wind basis page. Numbers: [Table 4](#table-4). An asterisk marks the four rows where this
+comparison assumes 1.225 kg/m3 (PIANC 30 s and 60 s, BS 6349-1, API RP 2SK Method 1). That is the
+study's choice, not a value these codes prescribe. The PIANC and API RP 2SK density clauses were not
+read here. BS 6349-1 gives a temperature-dependent air density range for ship wind forces from 0 to
+30 degC (42.2, p92 of the July 2000 print), not one value; 1.225 kg/m3 is ISA sea-level air at 15 degC,
+a temperature inside that span. A † marks
+the hourly row: DNV's 1.226 kg/m3 is the OS-E301 value and an assumption for API RP 2SK Method 2 and
+ISO 19901-1. Unmarked rows use the density given by the code's clause read here.
 
 - The averaging period sets the speed. The density then moves the pressure by up to 4.9 %: MEG4's
   1.28 kg/m3 (Appendix A2, p235) against API RP 2A-WSD's 1.2198 kg/m3 (2.3.2.c, p20). MEG4's density
@@ -400,7 +405,9 @@ Table 4-6 (p73) within 0.3 %, and the wind height part and shape function reprod
   its current speed.
 - **A 2020 basis for the UFC 30 s ratios.** Tables 4, 9 and 11 use the 2016 Change 2 ratios; the 2020
   curve (p37) has not been transcribed.
-- **Air density of PIANC WG 153B, BS 6349-1, API RP 2SK and ISO 19901-1**, and an independent check of
+- **Air density of PIANC WG 153B, API RP 2SK and ISO 19901-1, and the BS 6349-1 value for a site.** BS
+  6349-1 42.2 (p92) gives a range over 0 to 30 degC; this page takes 1.225 kg/m3 rather than a value for
+  a stated site temperature. Also open: an independent check of
   the PIANC 7.3 clause (p7-152). The BS 6349-1 held-copy locator p100 does not match the July 2000 print
   (p79); its pagination or amendment is not established.
 - **MEG4 water density.** A held-copy reading reports a salt-water value printed beside the 1.28 kg/m3 air
