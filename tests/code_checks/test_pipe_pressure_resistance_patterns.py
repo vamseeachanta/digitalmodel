@@ -158,7 +158,10 @@ def test_combined_loading_independent_ratios(moment_sign, tension_sign, pressure
     # Illustrative example: normalized M=1/5, S=1/4, net pressure=1/3.
     # M [N m], S [N], p [Pa]; capacities are chosen independently of geometry.
     g = 1.2 * 1.08
-    expected = (g / 5 + (g / 4)**2)**2 + (g / 3)**2
+    # Eq. 5.20 internal overpressure: no g on the pressure term; Eq. 5.28
+    # external overpressure: g on it (#5793).
+    pressure_factor = 1.0 if pressure_sign > 0 else g
+    expected = (g / 5 + (g / 4)**2)**2 + (pressure_factor / 3)**2
     result = local_buckling_lcc(
         moment_sign * 160e3, tension_sign * 300e3, 8e6 + pressure_sign * 4e6,
         8e6, 800e3, 1200e3, 12e6, 1.2, 1.08,

@@ -71,13 +71,19 @@ def pressure_containment_resistance(
 # capacities Sp (axial) and Mp (moment) and pressure-containment Pb, the
 # load-controlled utilisation for the two net-pressure regimes is:
 #
-# INTERNAL net overpressure (pi > pe):
+# INTERNAL net overpressure (pi > pe), Sec.5 D602 Eq. 5.20:
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
-#        + [ gamma_m*gamma_SC*(pi - pe)/Pb ]^2
+#        + [ (pi - pe)/Pb ]^2
 #
-# EXTERNAL net overpressure (pe > pi):
+# EXTERNAL net overpressure (pe > pi), Sec.5 D605 Eq. 5.28:
 #   UF = { gamma_m*gamma_SC*(|Md|/Mp) + [(gamma_m*gamma_SC*Sd)/Sp]^2 }^2
 #        + [ gamma_m*gamma_SC*(pe - pmin)/Pc ]^2
+#
+# gamma_m*gamma_SC multiplies the internal-pressure term only in Eq. 5.28, not
+# in Eq. 5.20; before #5793 it was applied in both regimes. The strain-hardening
+# and pressure factors alpha_c and alpha_p (Eqs. 5.21 to 5.24) are not
+# computed: Mp, Sp and Pb above are the caller's capacities alpha_c*Mp,
+# alpha_c*Sp and alpha_c*Pb/alpha_p.
 #
 # UF <= 1 passes (the bracketed "moment + tension" group is squared, the
 # pressure group is added in quadrature). gamma_m and gamma_SC are the material
@@ -114,6 +120,17 @@ def local_buckling_lcc(
     gamma_sc: float = 1.14,
 ) -> LocalBucklingResult:
     """DNV-OS-F101 local-buckling, load-controlled combined-loading utilisation.
+
+    DNV-OS-F101 (October 2013) Sec. 5 D602, Eq. 5.20 (internal net
+    overpressure) and Eq. 5.28 (external net overpressure). gamma_m*gamma_SC
+    multiplies the moment and tension group in both regimes and the pressure
+    term in the external regime only (#5793).
+
+    alpha_c and alpha_p (Eqs. 5.21 to 5.24) are not computed here. To represent
+    them, pass ``moment_capacity`` = alpha_c*Mp, ``axial_capacity`` =
+    alpha_c*Sp and, for internal overpressure, ``pressure_capacity`` =
+    alpha_c*Pb/alpha_p. With plain Mp, Sp and Pb the result corresponds to
+    alpha_c = alpha_p = 1.
 
     Parameters
     ----------
@@ -177,7 +194,10 @@ def local_buckling_lcc(
         group = (moment_term + tension_term) ** 2
 
         net = pressure_internal - pressure_external
-        pressure_term = (g * abs(net) / pressure_capacity) ** 2
+        # Eq. 5.20 (internal overpressure) has no gamma_m*gamma_SC on the
+        # pressure term; Eq. 5.28 (external overpressure) has (#5793).
+        pressure_factor = 1.0 if net > 0.0 else g
+        pressure_term = (pressure_factor * abs(net) / pressure_capacity) ** 2
 
         uf = group + pressure_term
     except OverflowError as exc:

@@ -1,0 +1,1 @@
+- `local_buckling_lcc` no longer applies gamma_m gamma_SC to the pressure term for internal net overpressure, DNV-OS-F101 (2013) Sec. 5 D602 Eq. 5.20; the external regime (Eq. 5.28) is unchanged. The docstring states that alpha_c and alpha_p enter only through the capacities supplied (#5793).
