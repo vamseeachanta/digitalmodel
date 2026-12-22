@@ -49,9 +49,33 @@ logger = logging.getLogger(__name__)
 # coefficient in this repository. Before #5426 the MBL was 3 d^2 x "grade factor"
 # with the factor 44 taken from (44 - 0.08 d), 79 to 88 % below this formula.
 CHAIN_MBL_COEFFICIENTS = {'R3': 0.0223, 'R3S': 0.0249, 'R4': 0.0274, 'R4S': 0.0304, 'R5': 0.0320}
-# Mass (kg/m) = 0.0219 d^2 and EA (kN) = 85.4 d^2, d in mm, as in the same router.
-CHAIN_MASS_COEFFICIENT = 0.0219
+# Mass in air (kg/m) = c d^2, d in mm (#4363):
+#   stud link c = 0.0219: Orcina, OrcaFlex help "Chain" and "Chain: Mechanical
+#     properties" (21.9 d^2 te/m, d in m, from Scana Ramnas catalogue data 1990
+#     and 1995), and Ramnas Bruk Technical Brochure p. 9, "Weight = 0,0219 x d2
+#     kg/m" (https://ramnas.com/wp-content/uploads/2012/11/Ramnas-Technical-Broschure.pdf).
+#   studless c = 0.0199: Orcina, same pages (19.9 d^2 te/m). The Ramnas table on
+#     p. 8 lists studless 116 / 200 / 288 kg/m at 76 / 100 / 120 mm (0.0200 d^2,
+#     within 1 %) and stud link 126 / 219 / 315 kg/m.
+# A record with unspecified construction keeps the stud link value, as before.
+CHAIN_MASS_COEFFICIENTS = {'studlink': 0.0219, 'studless': 0.0199}
+CHAIN_MASS_COEFFICIENT = CHAIN_MASS_COEFFICIENTS['studlink']
+# Submerged mass = mass in air x (1 - rho_seawater / rho_steel), 1025 and 7850
+# kg/m^3. Orcina derives its link volume with 7.8 te/m^3, which gives a factor
+# 0.1 % lower (0.8686 against 0.8694); that difference is not applied here.
+CHAIN_SUBMERGED_FACTOR = 1 - 1.025 / 7.85
+# EA (kN) = 85.4 d^2, d in mm, as in the mooring router.
 CHAIN_EA_COEFFICIENT = 85.4
+
+
+def chain_mass_kg_per_m(diameter_mm: float, stud_type: str = 'studlink') -> float:
+    """Chain mass in air (kg/m) for "studlink" or "studless" construction (#4363)."""
+    if stud_type not in CHAIN_MASS_COEFFICIENTS:
+        raise ValueError(f"Unknown stud type: {stud_type}. Available: {list(CHAIN_MASS_COEFFICIENTS)}")
+    d = float(diameter_mm)
+    if not np.isfinite(d) or d <= 0:
+        raise ValueError("Chain diameter must be finite and positive")
+    return CHAIN_MASS_COEFFICIENTS[stud_type] * d ** 2
 
 
 def chain_mbl_kn(grade: str, diameter_mm: float) -> float:
@@ -183,11 +207,13 @@ class ChainDatabaseClient(BaseAPIClient):
         # coefficient is held in this repository.
         proof_load = 2.0 / 3.0 * mbl if confirmed else None
 
-        # Mass per meter (kg/m), router coefficient (was 7.86 d^2 / 1000, 60 % low)
-        mass_per_meter = CHAIN_MASS_COEFFICIENT * (diameter ** 2)
+        # Mass per meter (kg/m), stud link value while the construction is
+        # unspecified (was 7.86 d^2 / 1000, 60 % low); get_chain applies the
+        # studless value when the caller names it (#4363).
+        mass_per_meter = chain_mass_kg_per_m(diameter, 'studlink')
 
         # Submerged mass (in seawater, density 1025 kg/m³)
-        submerged_mass = mass_per_meter * (1 - 1.025 / 7.85)
+        submerged_mass = mass_per_meter * CHAIN_SUBMERGED_FACTOR
 
         # Axial stiffness EA (kN), router coefficient (was 0.25 fill x 200 GPa, 54 % low)
         ea = CHAIN_EA_COEFFICIENT * (diameter ** 2)
@@ -310,6 +336,10 @@ class ChainDatabaseClient(BaseAPIClient):
                 result = chain.copy()
                 if stud_type is not None:
                     result['stud_type'] = stud_type
+                    # Mass depends on construction (#4363); MBL and EA do not here.
+                    mass = chain_mass_kg_per_m(diameter, stud_type)
+                    result['mass_per_meter'] = round(mass, 2)
+                    result['submerged_mass_per_meter'] = round(mass * CHAIN_SUBMERGED_FACTOR, 2)
                 return result
 
         # If not found, check if diameter is close to standard
