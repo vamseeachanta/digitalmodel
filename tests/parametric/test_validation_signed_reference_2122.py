@@ -250,7 +250,8 @@ def test_utilisation_band_is_relative_to_the_reference(monkeypatch):
 def test_fatigue_bins_band_spanning_required_life_escalates(monkeypatch):
     # r4 point 4: damage 0.905 per year, life 1 / 0.905 = 1.10497 yr, truth
     # 1 / 1.005 = 0.99502 yr; required 1 x 1 = 1 yr lies in
-    # 1.10497 (1 -/+ 0.0995025) = [0.99502, 1.21493].
+    # 1.10497 (1 -/+ 0.0995025) = [0.99502, 1.21492], and in the r5 verdict
+    # band 1.10497 (1 -/+ 0.10) = [0.99448, 1.21547] (gate threshold 0.10).
     from digitalmodel.parametric import query
 
     a = _hold_out_just_inside(monkeypatch)
@@ -263,7 +264,9 @@ def test_riser_annual_damage_band_spanning_required_life_escalates():
     # r4 point 4, committed riser atlas: prediction 1 / 0.0012090854981660136 =
     # 827.0714 yr, reference 1 / 0.0012107992375845699 = 825.9008 yr; required
     # 82.65 x 10 = 826.5 yr lies in 827.0714 (1 -/+ 0.01002255) =
-    # [818.7820, 835.3608]. The central life alone gave PASS.
+    # [818.7820, 835.3607]. The central life alone gave PASS. r5: the verdict
+    # error is max(0.01002255, gate 0.10) = 0.10, band [744.3642, 909.7785];
+    # 82.65 x 9 = 743.85 yr is still below it.
     pytest.importorskip("pyarrow")
     from digitalmodel.parametric import query, refresh
     from digitalmodel.parametric.atlas import Atlas
@@ -325,3 +328,87 @@ def test_undefined_samples_serialise_as_strict_json(monkeypatch):
     s = v["worst_samples"][0]
     assert s["actual"] is None and s["predicted"] == 1.0
     assert s["undefined"] == "reference not finite: inf"
+
+
+# -- review round 5 ----------------------------------------------------------
+
+
+def _committed(basename, atlas_id):
+    pytest.importorskip("pyarrow")
+    from digitalmodel.parametric import refresh
+    from digitalmodel.parametric.atlas import Atlas
+
+    return Atlas.load(refresh.DEFAULT_ATLAS_ROOT, basename, atlas_id)
+
+
+def test_anchor_capacity_off_slice_error_escalates():
+    # r5 point 1: direct plug uplift pi x 60 x (0.65 x 2.75 x 15 + 9 x 2.75^2 / 4)
+    # = pi x 60 x 43.828125 = 8261.406931 kN < 5508 x 1.5 = 8262 kN: the truth
+    # FAILS (u = 1.0000718). The true atlas error 0.028877 exceeds the local and
+    # global 0.028705, so the local band [0.944102, 0.999904] gave PASS. With the
+    # gate threshold 0.10: u (1 -/+ 0.10) spans 1.0, so it escalates.
+    from digitalmodel.parametric import query
+
+    a = _committed("anchor_capacity", "0f16f3a82530")
+    p = dict(diameter_m=2.75, length_m=15, su_kpa=60, demand_kN=5508, factor_of_safety=1.5)
+    direct = gen.RESPONSE_FUNCS["anchor_capacity"](p, **a.provenance["response_kwargs"])
+    assert direct == pytest.approx(8261.406931, abs=1e-5)
+    assert a.local_error(p) < a.validation["threshold"]
+    r = query._handle_capacity_demand(a, p)
+    assert r["action"] == "escalate" and "straddles 1.0" in r["reason"]
+
+
+def test_code_check_off_slice_error_escalates():
+    # r5 point 2: Ty = 359000 pi (0.22^2 - 0.185^2) / 4 = 3996.753809 kN,
+    # Mp = 359000 (0.22^3 - 0.185^3) / 6 = 258.263104 kN m; direct
+    # sqrt((900/Ty)^2 + (160/Mp)^2) / 0.67 = 0.98385 PASSES. The atlas gives
+    # 1.031056 with local e 0.030316, band [1.000719, 1.063290] FAIL; with the
+    # gate 0.10 the band is [0.937324, 1.145618], so it escalates.
+    from digitalmodel.parametric import query
+
+    a = _committed("code_check", "0260ed6d68ca")
+    p = dict(outer_diameter=.22, wall_thickness=.0175, effective_tension_kN=900,
+             bending_moment_kNm=160, smys=359e6)
+    direct = gen.RESPONSE_FUNCS["code_check"](p, **a.provenance["response_kwargs"])
+    assert direct == pytest.approx(0.98384856, abs=1e-6)
+    r = query._handle_utilisation(a, p)
+    assert r["action"] == "escalate" and "straddles 1.0" in r["reason"]
+
+
+@pytest.mark.parametrize("handler", ["_handle_utilisation", "_handle_annual_damage",
+                                     "_handle_fatigue_bins"])
+def test_band_end_at_the_limit_is_judged_like_the_verdict(monkeypatch, handler):
+    # r5 point 3: truth 1 + 0.25 (x - 0.5)^2 is 1 at x = 0.5, the knots give
+    # 17/16, e = 1/16. Utilisation band 17/16 / (1 +/- 1/16) = [1, 17/15]; life
+    # 16/17 (1 -/+ 1/16) = [15/17, 1] yr against 1 yr. The lower (life: upper)
+    # end passes at equality, the other end fails: escalate, not FAIL. The gate
+    # threshold is set to 0 so only the band-end rule decides.
+    from digitalmodel.parametric import query
+
+    a = _atlas(monkeypatch, lambda x: 1 + 0.25 * (x - 0.5) ** 2, [0.0, 1.0])
+    a.validation["threshold"] = 0.0
+    p = dict(x=0.5, design_life_years=1, dff=1, tension_range_kN=1, n_cycles=1)
+    assert a.local_error(p) == 1 / 16
+    r = getattr(query, handler)(a, p)
+    assert r["action"] == "escalate" and "straddles" in r["reason"]
+
+
+def test_exact_band_at_the_limit_passes():
+    # r5 point 3: an exact [1, 1] band passes at both ends.
+    from types import SimpleNamespace
+
+    from digitalmodel.parametric import query
+
+    a = SimpleNamespace(atlas_id="a", provenance={}, validation={"threshold": 0.0})
+    assert query._utilisation_result(a, 1.0, [1.0, 1.0], 0.0)["screening_status"] == "pass"
+
+
+def test_empty_fatigue_bins_are_rejected(monkeypatch):
+    # r5 point 4: no bin means no lookup; the empty sum 0 gave infinite life and
+    # PASS against 25 x 3 = 75 yr.
+    from digitalmodel.parametric import query
+
+    a = _hold_out_just_inside(monkeypatch)
+    with pytest.raises(ValueError, match="tension_range_bins is empty"):
+        query._handle_fatigue_bins(a, {"tension_range_bins": [],
+                                       "design_life_years": 25, "dff": 3})
