@@ -29,8 +29,8 @@ jobs:
   # only to repeat this job's result.
   quality-gates:
     name: Run Quality Gates
-    # Draft pull requests wait: the gates start when the pull request is marked ready.
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    # Draft pull requests run the same checks as ready ones: agents keep number-changing
+    # pull requests in draft until a second reader approves, and that review needs CI evidence.
     # GitHub-hosted runner: no queue behind the self-hosted test shards.
     runs-on: ubuntu-latest
     timeout-minutes: 15
