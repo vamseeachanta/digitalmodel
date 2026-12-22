@@ -1,0 +1,1 @@
+- Atlas queries fail closed: an empty or zero-cycle fatigue bin list escalates, a capacity-demand query requires and echoes its factor of safety, and a mudmat with no sliding capacity gives infinite utilisation (#2746 items 4, 5, 12).

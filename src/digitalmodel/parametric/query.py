@@ -144,6 +144,16 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         bins = [{"tension_range_kN": point["tension_range_kN"],
                  "n_cycles": point["n_cycles"]}]
 
+    # #2746 item 4: no bins (or a bin without positive cycles) is missing load
+    # data, not zero damage; it must never read as an infinite life and a pass.
+    if not bins:
+        return _escalation(atlas, "tension_range_bins is empty: no load data to sum")
+    for b in bins:
+        n_cycles = b.get("n_cycles") if isinstance(b, dict) else None
+        if n_cycles is None or not float(n_cycles) > 0.0:
+            return _escalation(
+                atlas, f"every tension range bin needs n_cycles > 0 (got {n_cycles!r})")
+
     total_damage = 0.0
     for b in bins:
         prediction = atlas.predict({**shared, **b})
@@ -223,7 +233,16 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     if capacity <= 0:
         return _escalation(atlas, "non-positive capacity")
     demand = float(point["demand_kN"])
-    fos = float(point.get("factor_of_safety", 1.0))
+    # #2746 item 5: the atlas predicts an ultimate capacity, so the factor of
+    # safety is a required caller input; a silent 1.0 halves a factored
+    # utilisation for a required factor of 2.0.
+    if point.get("factor_of_safety") is None:
+        raise ValueError(
+            f"{atlas.atlas_id}: factor_of_safety is required (the atlas predicts an "
+            "ultimate capacity; no default factor is applied)")
+    fos = float(point["factor_of_safety"])
+    if not math.isfinite(fos) or fos <= 0.0:
+        raise ValueError(f"{atlas.atlas_id}: factor_of_safety must be a positive finite number")
     e = atlas.local_error(point)
     u = demand * fos / capacity
     # capacity carries +/- e error, so utilisation carries -/+ e (inverse)
@@ -231,6 +250,7 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     result = _utilisation_result(atlas, u, band, e)
     if result["in_range"]:
         result["capacity_kN"] = capacity
+        result["factor_of_safety"] = fos
     return result
 
 
