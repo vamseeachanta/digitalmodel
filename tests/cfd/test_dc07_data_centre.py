@@ -158,3 +158,18 @@ def test_stored_comparison_is_consistent():
     assert comp["max_abs_error_k"] == pytest.approx(max(map(abs, errors)), abs=1e-4)
     for run in res["runs"].values():  # adiabatic walls: the cooler takes out what the servers put in
         assert abs(run["cooler_heat_w"] - run["power_w"]) / run["power_w"] < 0.01
+
+
+def test_exposed_faces_become_a_wall(tmp_path):
+    # subsetMesh -patch writes the exposed faces as an empty patch, which left the first runs with no
+    # solution directions (no momentum solve); the builder turns it into a wall
+    text = ("2\n(\n    walls\n    {\n        type            wall;\n        inGroups        List<word> 1(wall);\n"
+            "        nFaces          10;\n        startFace       90;\n    }\n"
+            "    solids\n    {\n        type            empty;\n        inGroups        List<word> 1(empty);\n"
+            "        nFaces          5;\n        startFace       100;\n    }\n)\n")
+    path = tmp_path / "boundary"
+    path.write_text(text)
+    dc.wall_type(path, "solids")
+    out = path.read_text()
+    assert "empty" not in out
+    assert out.count("type            wall;") == 2

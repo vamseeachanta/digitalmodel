@@ -18,7 +18,7 @@ reference:
   used:
     - Table 1 (rack layout and working scenario, 2 kW) for the server heat and air flow
     - data.tar.xz retrofittedDesign/netbotz_sensor_values_door_closed_temperature.txt (12 rack-3 rear sensors, 0.1 Hz, 2 h) as the measured values
-    - data.tar.xz Plots/exhaust_temp.csv (published mean values) and Plots/retrofittedDesign/data.csv (the authors' CFD line) as a cross-check
+    - data.tar.xz Plots/retrofittedDesign/exhaust_temp.csv (published mean values; identical copy under previousDesign) and Plots/retrofittedDesign/data.csv (the authors' CFD line) as a cross-check
     - experimentalScenarios.tar.xz retrofittedDesign/case (OpenFOAM 8 mesh, fvOptions, boundary conditions, CRACConfigs)
 # Measurement line: README of fictiousScenarios/retrofittedDesign, "Rack3 Exhaust Plot Over Line" C(-10.81 9.80 0.33).
 # Sensor height z = 0.33 m + Z, with Z from exhaust_temp.csv (the convention of the authors' figure script c2.py).

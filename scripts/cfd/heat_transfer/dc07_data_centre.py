@@ -39,7 +39,7 @@ DOC = ht.RUNS_DOC / "dc-07-data-centre"
 CASE_REL = "experimental/retrofittedDesign/case"
 SENSOR_FILE = "data/retrofittedDesign/netbotz_sensor_values_door_closed_temperature.txt"
 COOLER_LOG = "data/retrofittedDesign/inrow_cooler_sensor_door_closed.txt"
-PUBLISHED = "data/Plots/exhaust_temp.csv"
+PUBLISHED = "data/Plots/retrofittedDesign/exhaust_temp.csv"   # same file under previousDesign
 AUTHORS_LINE = "data/Plots/retrofittedDesign/data.csv"
 WALLS = ".*"          # every patch but the two cooler openings, which are named explicitly
 ZONE_TRIM = 0.002     # m
@@ -379,6 +379,7 @@ def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
     ht.sh(case, env, "createBaffles", ["createBaffles", "-overwrite"])
     write_set(sets / "fluid", "cellSet", np.flatnonzero(fluid))     # createBaffles clears the sets; cells keep labels
     ht.sh(case, env, "subsetMesh", ["subsetMesh", "fluid", "-patch", "solids", "-overwrite"])
+    wall_type(mesh / "boundary", "solids")
     # cooler return (inrowInlet, outward normal +y) and supply (inrowOutlet, outward normal -y)
     faces = []
     for patch, normal in (("inrowInlet", "(0 1 0)"), ("inrowOutlet", "(0 -1 0)")):
@@ -401,6 +402,8 @@ def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
         f"pointSync false;\npatches\n(\n{patches}\n);\n")
     ht.sh(case, env, "createPatch", ["createPatch", "-overwrite"])
     ht.sh(case, env, "checkMesh", ["checkMesh", "-constant"])
+    if "Mesh has 3 solution (non-empty) directions" not in (case / "log.checkMesh").read_text():
+        raise RuntimeError("the mesh is not three-dimensional for OpenFOAM (an empty patch is left)")
     vol = np.prod(h)
     record = {"grid": grid, "spacing_m": h.round(6).tolist(), "lattice": n, "lattice_cells": int(np.prod(n)),
               "cells": ht.mesh_cells(case / "log.checkMesh"), "fluid_volume_m3": float(fluid.sum() * vol),
@@ -411,6 +414,17 @@ def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
                         for z, lab in zones.items()}}
     ht.write_json(case / "mesh.json", record)
     return record
+
+
+def wall_type(boundary: Path, patch: str) -> None:
+    """subsetMesh -patch makes the exposed faces an ``empty`` patch, which removes all three solution
+    directions; turn it into a wall."""
+    text = boundary.read_text()
+    pat = re.compile(r"(\n    %s\n    \{\n\s*type\s+)empty;(\s*\n\s*inGroups\s+)[^;]*;" % patch)
+    new, n = pat.subn(r"\1wall;\2List<word> 1(wall);", text)
+    if n != 1 and f"{patch}\n    {{\n        type            wall" not in text:
+        raise RuntimeError(f"patch {patch} not found as empty in {boundary}")
+    boundary.write_text(new)
 
 
 def _topo(case: Path, env: dict, actions: list[dict], tag: str) -> None:
@@ -667,7 +681,7 @@ def run_record(case: Path, cfg: dict) -> dict:
     mesh = setup_rec["mesh"]
     return {"variant": setup_rec["variant"], "grid": setup_rec["grid"], "cells": mesh["cells"],
             "sensor_c": st["mean"][:12].tolist(), "sensor_half_range_k": st["half_range"][:12].tolist(),
-            "sensor_drift_k": st["drift"][:12].tolist(), "line_c": st["mean"][12:].tolist(),
+            "sensor_drift_k": st["drift"][:12].tolist(), "line_c": [None if abs(v) > 1e3 else float(v) for v in st["mean"][12:]],   # 1e300: probe not in a cell
             "return_c": t_ret - 273.15, "power_w": setup_rec["total_power_w"],
             "cooler_heat_w": m_out * cfg["air"]["cp"] * (t_ret - cfg["cooler"]["supply_k"]),
             "return_mass_flow_kg_s": m_out, "servers": setup_rec["servers"],
@@ -729,11 +743,32 @@ def compare(cfg: dict, out: dict) -> dict:
     bias = interval_check(float(errors.mean()), u_num_mean, band["sensor_accuracy_k"] / math.sqrt(3),
                           band["mean_bias_k"], k)
     verdicts = [r["check"]["verdict"] for r in rows]
-    return {"rows": rows, "mean_bias": bias, "mean_abs_error_k": float(np.abs(errors).mean()),
+    beyond = [r["unit"] for r in rows if abs(r["E_k"]) - r["check"]["k_u_val"] > band["per_sensor_k"]]
+    port = {}
+    if {"authors_file-medium", "authors_file-authors"} <= set(runs):
+        d = np.array(runs["authors_file-medium"]["sensor_c"]) - np.array(runs["authors_file-authors"]["sensor_c"])
+        port = {"max_abs_k": float(np.abs(d).max()), "mean_k": float(d.mean()), "per_sensor_k": d.tolist()}
+    return {"rows": rows, "outside_band_beyond_uncertainty": beyond, "error_summary": error_summary(out),
+            "mapping_check_medium_vs_authors_mesh": port, "mean_bias": bias, "mean_abs_error_k": float(np.abs(errors).mean()),
             "max_abs_error_k": float(np.abs(errors).max()), "rms_error_k": float(np.sqrt((errors ** 2).mean())),
             "verdict_counts": {v: verdicts.count(v) for v in ("pass", "fail", "unresolved")},
             "rung": "pass" if all(v == "pass" for v in verdicts) and bias["verdict"] == "pass" else
                     ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved")}
+
+
+def error_summary(out: dict) -> dict:
+    """Bias, mean |E| and max |E| (K) of every temperature set against the 2-hour measured means."""
+    meas = np.array(out["measured"]["mean_c"])
+    sets = {"published file (retrofitted column)": out["published_file"]["retrofitted_column_c"],
+            "published file (previous column)": out["published_file"]["previous_column_c"],
+            "authors' CFD line (OpenFOAM 8)": out["authors_cfd_c"]}
+    sets |= {name: r["sensor_c"] for name, r in out["runs"].items()}
+    res = {}
+    for name, vals in sets.items():
+        e = np.array(vals) - meas
+        res[name] = {"bias_k": float(e.mean()), "mean_abs_k": float(np.abs(e).mean()), "max_abs_k": float(np.abs(e).max()),
+                     "within_1p5_k": int((np.abs(e) <= 1.5).sum())}
+    return res
 
 
 def _f(x: float, n: int = 2) -> str:
@@ -744,7 +779,7 @@ def write_tables(cfg: dict, out: dict) -> None:
     runs, meas = out["runs"], out["measured"]
     lines = ["# DC-07 results (generated by `dc07_data_centre.py reduce`; do not edit)", ""]
     lines += ["| Run | Cells | Spacing x, y, z (mm) | Power (W) | Cooler heat (W) | Balance (%) | Return (degC) | "
-              "Max probe drift over the last 1000 iterations (K) | Solver wall time (s) |",
+              "Max probe drift between the last two windows (K) | Solver wall time (s) |",
               "|---|---:|---|---:|---:|---:|---:|---:|---:|"]
     for name, r in runs.items():
         sp = r["mesh"].get("spacing_m")
@@ -781,7 +816,20 @@ def write_tables(cfg: dict, out: dict) -> None:
         lines += ["", f"Table 3. Fine-grid error against the 1.5 K band, k = {cfg['band']['coverage_k']}. "
                   f"Mean bias {_f(b['E'])} K against 0.5 K: k u_val = {_f(b['k_u_val'])} K, {b['verdict']}. "
                   f"Mean |E| {_f(c['mean_abs_error_k'])} K, RMS {_f(c['rms_error_k'])} K, "
-                  f"max |E| {_f(c['max_abs_error_k'])} K. Rung: {c['rung']}.", ""]
+                  f"max |E| {_f(c['max_abs_error_k'])} K. Sensors whose |E| exceeds 1.5 K + k u_val: "
+                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}. "
+                  f"Rung: {c['rung']}.", ""]
+        lines += ["| Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |",
+                  "|---|---:|---:|---:|---:|"]
+        for name, e in c["error_summary"].items():
+            lines.append(f"| {name} | {_f(e['bias_k'])} | {_f(e['mean_abs_k'])} | {_f(e['max_abs_k'])} | "
+                         f"{e['within_1p5_k']} of 12 |")
+        port = c.get("mapping_check_medium_vs_authors_mesh")
+        lines += ["", "Table 4. Every temperature set against the 2-hour measured means at the twelve sensors "
+                  "(error only; no uncertainty)." + (
+                      f" Mapping check: with the authors' file inputs the medium Cartesian grid differs from the "
+                      f"authors' own mesh by at most {_f(port['max_abs_k'])} K (mean {_f(port['mean_k'])} K)."
+                      if port else ""), ""]
     (DOC / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -798,15 +846,17 @@ def plot(cfg: dict, out: dict) -> None:
                 label="measured, 2 h mean (bar: 1 K accuracy)")
     ax.plot(out["published_file"]["retrofitted_column_c"], zs, "k^", mfc="none", ms=5, label="published file")
     al = out["authors_cfd_line"]
-    ax.plot(al["t_c"], np.array(al["z_rel_m"]) + z0, color="#8b5cf6", lw=1.2, label="authors' CFD (OpenFOAM 8)")
+    ax.plot(al["t_c"], np.array(al["z_rel_m"]) + z0, color=ht.TEXT, ls="--", lw=1.0, label="authors' CFD line (OpenFOAM 8, transient mean)")
     zl = z0 + 0.01 * (np.arange(LINE_N) + 0.5)
-    for (name, colour) in zip(("table1-coarse", "table1-medium", "table1-fine", "authors_file-authors"),
+    for (name, colour) in zip(("table1-coarse", "table1-medium", "table1-fine", "authors_file-authors"),  # last: port check
                               ht.SERIES):
         if name in out["runs"]:
-            ax.plot(out["runs"][name]["line_c"], zl, color=colour, lw=1.2, label=name)
+            ax.plot([np.nan if v is None else v for v in out["runs"][name]["line_c"]], zl, color=colour, lw=1.2,
+                    label=name)
     ax.set_xlabel("Temperature (degC)")
     ax.set_ylabel("z (m), line x = -10.81 m, y = 9.80 m")
     ax.set_ylim(0.9, 2.35)
+    ax.set_xlim(19, 42)
     ax.grid(alpha=0.3)
     ax.legend(fontsize=7, loc="lower right")
     fig.tight_layout()
