@@ -27,6 +27,7 @@ Failure modes (plan D3):
 
 from __future__ import annotations
 
+import math
 import re
 import warnings
 from dataclasses import dataclass
@@ -120,19 +121,54 @@ class AmjigEnvelopeCriteria:
     flexjoint_angle_max_deg: CitedValue
 
 
+#: DNV-OS-F201 design fatigue factor by safety class (Sec.5, design fatigue
+#: factors): Low 3.0, Normal 6.0, High 10.0. RISER_DFF_DEFAULT is the High value.
+RISER_DFF_BY_SAFETY_CLASS: Final[dict[str, float]] = {
+    "low": 3.0,
+    "normal": 6.0,
+    "high": RISER_DFF_DEFAULT,
+}
+_SAFETY_CLASS_ALIASES: Final[dict[str, str]] = {"medium": "normal"}
+
+
 def get_riser_dff(
-    *, override: Optional[float] = None, repo_root: Optional[Path] = None
+    *,
+    override: Optional[float] = None,
+    safety_class: Optional[str] = None,
+    repo_root: Optional[Path] = None,
 ) -> CitedValue:
     """Riser design fatigue factor (DNV-OS-F201): allowable damage = 1/DFF.
 
-    ``override`` wins when provided (user-override-wins defense); the citation
-    note then records both the override and the standard value.
+    The DFF depends on the safety class: Low 3.0, Normal 6.0, High 10.0. With
+    no ``safety_class`` the High-class value 10.0 is returned and the citation
+    note says so (#2742 item 3). ``override`` wins when provided
+    (user-override-wins defense); it must be a positive finite number, and the
+    citation note then records both the override and the class value.
     """
-    value = RISER_DFF_DEFAULT
-    note = "Design fatigue factor for riser fatigue verdicts (allowable damage = 1/DFF)"
+    if safety_class is None:
+        key = "high"
+        basis = "High safety class (no safety_class given)"
+    else:
+        key = str(safety_class).strip().lower()
+        key = _SAFETY_CLASS_ALIASES.get(key, key)
+        if key not in RISER_DFF_BY_SAFETY_CLASS:
+            raise ValueError(
+                f"safety_class {safety_class!r} is not one of "
+                f"{sorted(RISER_DFF_BY_SAFETY_CLASS)} (DNV-OS-F201)")
+        basis = f"{key.capitalize()} safety class"
+    class_value = RISER_DFF_BY_SAFETY_CLASS[key]
+    value = class_value
+    note = (
+        "Design fatigue factor for riser fatigue verdicts (allowable damage = 1/DFF); "
+        f"{basis}: DFF {class_value} (Low 3.0, Normal 6.0, High 10.0)"
+    )
     if override is not None:
+        if isinstance(override, bool):
+            raise ValueError("dff override must be a positive finite number")
         value = float(override)
-        note = f"user override; standard value {RISER_DFF_DEFAULT}"
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError("dff override must be a positive finite number")
+        note = f"user override; standard value {class_value} ({basis})"
     citation = Citation(
         section="Sec.5 (design fatigue factors)",
         note=note,
