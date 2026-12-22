@@ -291,7 +291,9 @@ def inner_to_outer_nominal_stress_ratio(
     the outer wall (0 = pure bending, 1 = pure axial).
     """
     require_inputs(outer_diameter=(outer_diameter, "positive"), t=(t, "positive"),
-                   axial_fraction=(axial_fraction, "fraction"))
+                   axial_fraction=(axial_fraction, "nonnegative"))
+    if axial_fraction > 1.0:
+        raise ValueError(f"axial_fraction must be in [0, 1], got {axial_fraction}")
     if 2.0 * t >= outer_diameter:
         raise ValueError("2 t must be less than outer_diameter")
     return axial_fraction + (1.0 - axial_fraction) * (outer_diameter - 2.0 * t) / outer_diameter
@@ -352,7 +354,7 @@ def scf_ring_stiffener(
 ) -> float:
     """SCF at the weld toe of a ring stiffener or diaphragm, DNV-RP-C203 (2011) 3.3.8.
 
-    Under axial load the ring restrains the Poisson contraction of the shell,
+    Under axial load the ring restrains the Poisson contraction of the pipe wall,
     which causes local bending::
 
         alpha = 1 + 1.56 t sqrt(r t) / A_r,   r = (D - t)/2

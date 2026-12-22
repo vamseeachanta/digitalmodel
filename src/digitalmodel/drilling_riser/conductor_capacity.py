@@ -19,7 +19,7 @@ Methods and public sources
   :func:`digitalmodel.geotechnical.piles.end_bearing_clay`.
 * Shaft resistance: trapezoidal accumulation of unit resistance over the
   embedded length times the perimeter.
-* Jetted conductor set-up: Jeanjean, P. (2002), "Innovative design method for
+* Jetted conductor set-up: SPE 77357 (2002), "Innovative design method for
   deepwater surface casings", SPE 77357:
   ``Q(t) = Q0 + k Su_avg (2 + log10 t) pi D z`` with ``t`` in days (valid to
   about 10 days; ``Q0`` is the weight on bit applied while jetting, taken as a
@@ -196,7 +196,7 @@ def submerged_string_weight_to_depth(
 def weight_on_bit(string_weight_n: float, utilisation_ratio: float) -> float:
     """Weight on bit applied while jetting: ``R`` times the submerged string weight.
 
-    Jeanjean (2002) recommends ``R`` about 0.8 and below 1.0.
+    SPE 77357 (2002) recommends ``R`` about 0.8 and below 1.0.
     """
     r = _finite("utilisation_ratio", utilisation_ratio, nonnegative=True)
     return _finite("string_weight_n", string_weight_n) * r
@@ -348,7 +348,7 @@ def jetted_conductor_capacity(
     setup_factor: float = 0.055,
     time_cap_days: float | None = 10.0,
 ) -> float:
-    """Axial capacity of a jetted conductor ``t`` days after jetting (Jeanjean 2002).
+    """Axial capacity of a jetted conductor ``t`` days after jetting (SPE 77357, 2002).
 
     ``Q(t) = Q0 + k Su_avg (2 + log10 t) pi D z``
 

@@ -352,7 +352,7 @@ def api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: flo
     * shear force ``Sf = Fp sin(alpha) + 0.05 Fp`` (5 % lateral force as in
       API RP 2A-WSD 5.4.2.1) and ``Ss = Sf / Aw``;
     * tension ``Tp = Fp cos(alpha)``, ``ST = Tp / Aw``;
-    * bending ``M = Sf H``, lever ``y = (L + 2h)/2``,
+    * bending ``M = Sf H``, lever ``y = (L + 2*h)/2``,
       ``Iw = 0.707 h L^2 (3t + L) / 6``, ``SB = M y / Iw``;
     * ``SD = SB + ST`` and ``tau_max = sqrt((SD/2)^2 + Ss^2)``.
     """

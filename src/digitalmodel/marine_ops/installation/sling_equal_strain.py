@@ -26,7 +26,7 @@ tension for equal axial stiffness) at the design load:
 The derivation is elementary statics and Hooke's law for a linear-elastic
 sling (``T = EA * dL / L``); see e.g. DNV-ST-N001 (2021) Sec. 16 for the
 role of sling length tolerance and skew load in lift design. Sling elasticity
-here is linear; synthetic slings with creep need the stiffness at the
+here is linear; synthetic slings that creep need the stiffness at the
 relevant load and duration.
 
 Units: any consistent set (e.g. m, kN). Angles are not used.
