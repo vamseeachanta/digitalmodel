@@ -34,7 +34,7 @@ The package has no built-in unit conversion.
 | `arps_decline_evaluator` | qi, decline, b and days to Arps cumulative and rate | [src/digitalmodel/uncertainty/study.py:L35-L53] |
 | `resolve_evaluator` | Study to built-in or dotted-path evaluator callable | [src/digitalmodel/uncertainty/study.py:L63-L83] |
 | `StudyResult` | Run matrix, percentiles, tornado, Spearman and screening share | [src/digitalmodel/uncertainty/study.py:L86-L94] |
-| `run_study` | Study to sampled, evaluated and summarised result | [src/digitalmodel/uncertainty/study.py:L97-L136] |
+| `run_study` | Study to sampled, evaluated and summarised result | [src/digitalmodel/uncertainty/study.py:L119-L155] |
 | `plot_tornado` | Tornado table and output name to bar figure | [src/digitalmodel/uncertainty/plots.py:L13-L24] |
 | `plot_fan` | Fan table and axis label to P10-P90 band figure | [src/digitalmodel/uncertainty/plots.py:L27-L40] |
 
@@ -83,7 +83,9 @@ supplies distributions, evaluator, units and the evidence for a decision rule.
 PyYAML and Pydantic load the study. `run_study` resolves the evaluator (the
 built-in `arps_decline`, or a `dotted_path`), merges fixed `constants` into each
 sample, runs the design and reports the screening share as a sample statistic,
-not an acceptance verdict. `run_matrix` remains available for a callable given
+not an acceptance verdict. The primary output and screening metric must be
+evaluator outputs present on every row; a prior name is refused (a same-named
+result is `output_<name>`). `run_matrix` remains available for a callable given
 directly. SciPy supplies the distributions, pandas holds the rows and
 matplotlib draws the figures without pyplot. Worked example:
 `examples/uncertainty/arps_decline_study.yml` (synthetic inputs).

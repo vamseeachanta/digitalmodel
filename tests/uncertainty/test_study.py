@@ -19,7 +19,7 @@ from digitalmodel.uncertainty import load_study, resolve_evaluator, run_study
 from digitalmodel.uncertainty.analytics import fan
 from digitalmodel.uncertainty.config import UncertaintyStudy
 from digitalmodel.uncertainty.plots import plot_fan, plot_tornado
-from digitalmodel.uncertainty.study import arps_decline_evaluator
+from digitalmodel.uncertainty.study import BUILTIN_EVALUATORS, arps_decline_evaluator
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "examples/uncertainty/arps_decline_study.yml"
 
@@ -79,6 +79,59 @@ def test_missing_primary_output_is_reported():
     study = _study(builtin="arps_decline", constants={"decline": 0.001, "b": 0.5, "days": 10.0})
     study.outputs.primary = "eur"
     with pytest.raises(KeyError, match="eur"):
+        run_study(study)
+
+
+def test_primary_naming_a_sampled_input_is_refused():
+    # Arps returns cumulative and rate only; qi is the prior, not an output.
+    study = _study(builtin="arps_decline", constants={"decline": 0.002, "b": 0, "days": 3650})
+    study.outputs.primary = "qi"
+    with pytest.raises(ValueError, match="names a sampled input"):
+        run_study(study)
+
+
+def test_same_named_output_must_be_asked_for_explicitly(monkeypatch):
+    monkeypatch.setitem(
+        BUILTIN_EVALUATORS, "echo", lambda s: {"qi": 2.0 * s["qi"], "cumulative": s["qi"]}
+    )
+    study = _study(builtin="echo")
+    study.outputs.primary = "qi"
+    with pytest.raises(ValueError, match="output_qi"):
+        run_study(study)
+    study.outputs.primary = "output_qi"
+    result = run_study(study)
+    # output_qi = 2 qi, so its P50 is twice the sampled median of qi.
+    assert result.percentiles["p50"] == pytest.approx(2.0 * result.runs["qi"].median())
+
+
+def _partial_score(sample):
+    out = {"cumulative": 2.0 * sample["qi"]}
+    if sample["qi"] >= 1500.0:
+        out["score"] = 1.0
+    return out
+
+
+def test_screening_metric_missing_on_some_rows_is_refused(monkeypatch):
+    # 400 stratified U(1000, 2000) draws: exactly 200 fall below 1500.
+    monkeypatch.setitem(BUILTIN_EVALUATORS, "partial", _partial_score)
+    study = UncertaintyStudy.model_validate({
+        "priors": [{"name": "qi", "dist": "uniform", "low": 1000.0, "high": 2000.0}],
+        "doe": {"method": "lhs", "n_samples": 400, "seed": 7},
+        "evaluator": {"builtin": "partial"},
+        "outputs": {
+            "primary": "cumulative",
+            "screening": {"metric": "score", "operator": ">=", "threshold": 1.0},
+        },
+    })
+    with pytest.raises(ValueError, match="missing on 200 of 400 rows"):
+        run_study(study)
+
+
+def test_primary_missing_on_some_rows_is_refused(monkeypatch):
+    monkeypatch.setitem(BUILTIN_EVALUATORS, "partial", _partial_score)
+    study = _study(builtin="partial")
+    study.outputs.primary = "score"
+    with pytest.raises(ValueError, match="missing on 200 of 400 rows"):
         run_study(study)
 
 

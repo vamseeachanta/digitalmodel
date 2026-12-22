@@ -94,6 +94,28 @@ class StudyResult:
     screening_fraction: float | None
 
 
+def _output_column(runs: pd.DataFrame, inputs: list[str], name: str, role: str) -> str:
+    """Return ``name`` as an evaluator output present on every row.
+
+    A prior name is an input, never an output: ``run_matrix`` stores a
+    same-named evaluator result as ``output_<name>``, so the bare name is
+    refused as ambiguous and the caller must name ``output_<name>``.
+    """
+    if name in inputs:
+        hint = (
+            f"; the evaluator's own value is column 'output_{name}'"
+            if f"output_{name}" in runs.columns
+            else ""
+        )
+        raise ValueError(f"{role} {name!r} names a sampled input, not an evaluator output{hint}")
+    if name not in runs.columns:
+        raise KeyError(f"{role} {name!r} not returned by the evaluator")
+    missing = int(runs[name].isna().sum())
+    if missing:
+        raise ValueError(f"{role} {name!r} is missing on {missing} of {len(runs)} rows")
+    return name
+
+
 def run_study(study: UncertaintyStudy) -> StudyResult:
     """Sample, evaluate and summarise one study.
 
@@ -116,16 +138,13 @@ def run_study(study: UncertaintyStudy) -> StudyResult:
         return evaluator(merged)
 
     runs = run_matrix(call, samples)
-    primary = study.outputs.primary
-    if primary not in runs.columns:
-        raise KeyError(f"primary output {primary!r} not returned by the evaluator")
     inputs = list(samples.columns)
+    primary = _output_column(runs, inputs, study.outputs.primary, "primary output")
     screening = study.outputs.screening
     fraction = None
     if screening is not None:
-        if screening.metric not in runs.columns:
-            raise KeyError(f"screening metric {screening.metric!r} not in the run matrix")
-        passed = _OPERATORS[screening.operator](runs[screening.metric], screening.threshold)
+        metric = _output_column(runs, inputs, screening.metric, "screening metric")
+        passed = _OPERATORS[screening.operator](runs[metric], screening.threshold)
         fraction = float(passed.mean())
     return StudyResult(
         runs=runs,
