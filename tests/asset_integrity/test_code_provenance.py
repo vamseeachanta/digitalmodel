@@ -202,7 +202,11 @@ def test_citation_only_consumers_preserve_design_labels():
         D=30.0, t=0.375, d=0.15, L=8.0, c=2.0, smts_psi=66_700.0, sigma_L_psi=-1000.0,
         xi=0.85, std_rel_depth=0.08, gamma_m=0.85, gamma_d=1.28, epsilon_d=1.0,
     )
-    assert combined.code_reference == f"{result.code_reference} Sec. 3.7.4"
+    # Caller-supplied factors: the label keeps that basis, not the module edition (#1146).
+    assert combined.code_reference == (
+        "DNV-RP-F101 Part A, factors given by the caller; "
+        "Sec. 3.7.4 H1 form not verified for acceptance (#1146)"
+    )
 
     design = WallThicknessAnalyzer(
         PipeGeometry(outer_diameter=0.3239, wall_thickness=0.0127,
