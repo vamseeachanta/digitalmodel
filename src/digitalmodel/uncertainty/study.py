@@ -129,6 +129,12 @@ def _check_output_keys(
     seen: dict[str, str] = {}
     for key in outputs:
         column = f"output_{key}" if key in inputs else key
+        if column in inputs:
+            # Priors qi and output_qi: key qi lands on input output_qi.
+            raise ValueError(
+                f"evaluator output {key!r} maps to column {column!r}, which is "
+                f"a sampled input; rename the output"
+            )
         if column in seen:
             raise ValueError(
                 f"evaluator outputs {seen[column]!r} and {key!r} both map to "

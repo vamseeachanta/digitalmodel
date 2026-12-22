@@ -196,3 +196,18 @@ def test_one_column_fed_by_different_keys_is_refused(monkeypatch):
     monkeypatch.setitem(BUILTIN_EVALUATORS, "split", split)
     with pytest.raises(RuntimeError, match="column 'output_qi' comes from evaluator key"):
         run_study(_qi_study("split"))
+
+
+def test_renamed_output_landing_on_a_prior_is_refused(monkeypatch):
+    # Review R3.1: priors qi and output_qi; output key qi maps to column
+    # output_qi, which overwrote the second input, so cumulative (equal to
+    # that input) got slope and Spearman -1 instead of +1.
+    from digitalmodel.uncertainty import Prior
+
+    study = _study(builtin="overwrite")
+    study.priors.append(Prior(name="output_qi", dist="uniform", low=0.0, high=1.0))
+    monkeypatch.setitem(BUILTIN_EVALUATORS, "overwrite", lambda s: {
+        "cumulative": s["output_qi"], "qi": 1.0 - s["output_qi"],
+    })
+    with pytest.raises(RuntimeError, match="maps to column 'output_qi', which is a sampled input"):
+        run_study(study)

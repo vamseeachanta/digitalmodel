@@ -34,7 +34,7 @@ The package has no built-in unit conversion.
 | `arps_decline_evaluator` | qi, decline, b and days to Arps cumulative and rate | [src/digitalmodel/uncertainty/study.py:L35-L53] |
 | `resolve_evaluator` | Study to built-in or dotted-path evaluator callable | [src/digitalmodel/uncertainty/study.py:L63-L83] |
 | `StudyResult` | Run matrix, percentiles, tornado, Spearman and screening share | [src/digitalmodel/uncertainty/study.py:L86-L94] |
-| `run_study` | Study to sampled, evaluated and summarised result | [src/digitalmodel/uncertainty/study.py:L119-L155] |
+| `run_study` | Study to sampled, evaluated and summarised result | [src/digitalmodel/uncertainty/study.py:L152-L193] |
 | `plot_tornado` | Tornado table and output name to bar figure | [src/digitalmodel/uncertainty/plots.py:L13-L24] |
 | `plot_fan` | Fan table and axis label to P10-P90 band figure | [src/digitalmodel/uncertainty/plots.py:L27-L40] |
 
