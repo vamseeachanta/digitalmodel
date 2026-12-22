@@ -10965,90 +10965,12 @@
       }
     },
     {
-      "manifest": "atlases/riser_fatigue/336735c06d59/manifest.yaml",
-      "workflow_id": "riser-fatigue",
-      "recorded_code_version": "48ab94f3e",
-      "source_publication": "first-matching-artifact-publication",
-      "algorithm": "legacy-raw-v1",
-      "content_fingerprint": "336735c06d598abdfb6accf9fa07ddd37f52cf1a643386be8001ea9c3e313b22",
-      "status": "VERIFIED",
-      "basis": {
-        "spec": {
-          "physics": "log_log",
-          "response": "annual_damage",
-          "axes": [
-            {
-              "name": "scf",
-              "scale": "linear",
-              "grid": [
-                1.0,
-                1.1,
-                1.2,
-                1.3,
-                1.4
-              ]
-            },
-            {
-              "name": "viv_stress_scale",
-              "scale": "linear",
-              "grid": [
-                0.8,
-                1.0,
-                1.2,
-                1.4,
-                1.6
-              ]
-            }
-          ]
-        },
-        "response_kwargs": {},
-        "standards": [
-          {
-            "id": "DNV-RP-C203",
-            "edition": "2011-10"
-          }
-        ],
-        "input": "examples/workflows/riser-fatigue/input.yml",
-        "response_sources": [
-          "src/digitalmodel/riser_fatigue/workflow.py",
-          "src/digitalmodel/riser_fatigue/touchdown.py",
-          "src/digitalmodel/riser_fatigue/validation.py",
-          "src/digitalmodel/fatigue/sn_curves.py",
-          "src/digitalmodel/fatigue/c203_sn_tables.py",
-          "src/digitalmodel/fatigue/damage.py",
-          "src/digitalmodel/fatigue/_deterministic.py",
-          "src/digitalmodel/common/limits.py"
-        ]
-      },
-      "sources": {
-        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
-        "docs/registry/workflows/riser-fatigue.yaml": "b9a2440defcd0fbd25c7e50f320edf8d772a7a2948f3024b83162094d987844c",
-        "src/digitalmodel/parametric/refresh.py": "768f2271cab9504a0a8ed5f5b6c1a96f6440c47f8c3536038167a7102b604963",
-        "src/digitalmodel/parametric/generate.py": "e90de4be842f05db2113e47e0b115b5d56ad484b49d5b0dcdd0f230e5fd6de95",
-        "examples/workflows/riser-fatigue/input.yml": "e91b3ae6c0f1aa92cf73f854a5de7c6e88569b147a8da4cf9f4f9778a37a525a",
-        "src/digitalmodel/riser_fatigue/workflow.py": "078dc00f42bc4febf9a104c0ee682075233c6241b44387cd6948bbba59413c20",
-        "src/digitalmodel/riser_fatigue/touchdown.py": "8526925bd4f427ef0648a22150c021e09c0f80f7ee9cac3a898737fbbbef0852",
-        "src/digitalmodel/riser_fatigue/validation.py": "1694367ddd1ef8a8fe62d9a274a108c7f2ed68c846eacde707c5c1d93878f266",
-        "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
-        "src/digitalmodel/fatigue/c203_sn_tables.py": "6404edb5004a187d6c5bb4ede720c958ec4c74dcf5dd7a7d286ec1e6a83f23de",
-        "src/digitalmodel/fatigue/damage.py": "7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15",
-        "src/digitalmodel/fatigue/_deterministic.py": "3b3bc244f4bbb4d5464361326ac2ea19a980d6902636e6bcdadd91a75c32d374",
-        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
-      },
-      "artifacts": {
-        "atlases/riser_fatigue/336735c06d59/manifest.yaml": "23c385e447b3e01d4885d009dd6d76eee0ac4ab1714a2d1ee7feb07d07ba5254",
-        "atlases/riser_fatigue/336735c06d59/grid.parquet": "8d7d97e17ec91473d715f97329282670f00d35704cca8b995435f7428cf1878b",
-        "atlases/riser_fatigue/336735c06d59/surrogate.json": "e1f8df89a9c371d206c895ee15955eb731ad69e684f1f713ebae47196cada558",
-        "atlases/riser_fatigue/336735c06d59/validation.json": "16d68d0a5a50b7aede0a00a63148ecb34f646c40c91c12e8bfd8caefcbedb478"
-      }
-    },
-    {
-      "manifest": "atlases/synthetic_rope_mooring_fatigue/51dba6eea19f/manifest.yaml",
+      "manifest": "atlases/synthetic_rope_mooring_fatigue/f1e576da3c82/manifest.yaml",
       "workflow_id": "synthetic-rope-mooring-fatigue",
-      "recorded_code_version": "0e544fff8",
+      "recorded_code_version": "7216a7462",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "legacy-raw-v1",
-      "content_fingerprint": "51dba6eea19fc1aa7ce4a56bbfbee448a1b3af3022fdb0a93f743ed236dccbb6",
+      "content_fingerprint": "f1e576da3c82741c4c34720e0375838cc5a851f93f4d9ef68442e915affbac64",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -11110,16 +11032,94 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/synthetic-rope-mooring-fatigue.yaml": "eaea5c08f0f47b159acb95d153641cfd94e1b34c7a450111b079e2e4b8af52ee",
-        "src/digitalmodel/parametric/refresh.py": "768f2271cab9504a0a8ed5f5b6c1a96f6440c47f8c3536038167a7102b604963",
+        "src/digitalmodel/parametric/refresh.py": "fb41052954814a9b624c324076ddad91787070831c69d3c2186b3f489350e45f",
         "src/digitalmodel/parametric/generate.py": "e90de4be842f05db2113e47e0b115b5d56ad484b49d5b0dcdd0f230e5fd6de95",
         "examples/workflows/synthetic-rope-mooring-fatigue/input.yml": "9bd61775831020a49058bf4949108932a48568e9b668811a6fef55b08c24f72d",
-        "src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py": "04b888705d2bbfd8dd31cda8dd2291500df4457b2ec6475fc0f4660ebe1c24c8"
+        "src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py": "cc3a832f98f551687dcbc9e7be35ba72a71226e4ccdc697aad540f9801c1b179"
       },
       "artifacts": {
-        "atlases/synthetic_rope_mooring_fatigue/51dba6eea19f/manifest.yaml": "d30184aa7916836030ed78b18f3f35d4104d17920e4d0915c4e05b070161127c",
-        "atlases/synthetic_rope_mooring_fatigue/51dba6eea19f/grid.parquet": "a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9",
-        "atlases/synthetic_rope_mooring_fatigue/51dba6eea19f/surrogate.json": "de1747a685238289b37d8161c506e30d63f1225e934969ed3688a4f95bdaee81",
-        "atlases/synthetic_rope_mooring_fatigue/51dba6eea19f/validation.json": "e6f51cc165129089f1f5a7793f768bf91376b6dd7a8c9f9c631de2002dfd68b6"
+        "atlases/synthetic_rope_mooring_fatigue/f1e576da3c82/manifest.yaml": "c2fa680a63380f5971e5776ffb371ea3d83f9b1bff7a60ac9725c3f694254e6b",
+        "atlases/synthetic_rope_mooring_fatigue/f1e576da3c82/grid.parquet": "a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9",
+        "atlases/synthetic_rope_mooring_fatigue/f1e576da3c82/surrogate.json": "46f373201f4b2bf8b2321ca1444268e760f4e3492683bf0a0992634c5d1bf1cd",
+        "atlases/synthetic_rope_mooring_fatigue/f1e576da3c82/validation.json": "81bf5552ff1f558045152071a89915a3e40c6bf24df3cfbe2b59f60333ea2347"
+      }
+    },
+    {
+      "manifest": "atlases/riser_fatigue/336735c06d59/manifest.yaml",
+      "workflow_id": "riser-fatigue",
+      "recorded_code_version": "48ab94f3e",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "336735c06d598abdfb6accf9fa07ddd37f52cf1a643386be8001ea9c3e313b22",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "log_log",
+          "response": "annual_damage",
+          "axes": [
+            {
+              "name": "scf",
+              "scale": "linear",
+              "grid": [
+                1.0,
+                1.1,
+                1.2,
+                1.3,
+                1.4
+              ]
+            },
+            {
+              "name": "viv_stress_scale",
+              "scale": "linear",
+              "grid": [
+                0.8,
+                1.0,
+                1.2,
+                1.4,
+                1.6
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {},
+        "standards": [
+          {
+            "id": "DNV-RP-C203",
+            "edition": "2011-10"
+          }
+        ],
+        "input": "examples/workflows/riser-fatigue/input.yml",
+        "response_sources": [
+          "src/digitalmodel/riser_fatigue/workflow.py",
+          "src/digitalmodel/riser_fatigue/touchdown.py",
+          "src/digitalmodel/riser_fatigue/validation.py",
+          "src/digitalmodel/fatigue/sn_curves.py",
+          "src/digitalmodel/fatigue/c203_sn_tables.py",
+          "src/digitalmodel/fatigue/damage.py",
+          "src/digitalmodel/fatigue/_deterministic.py",
+          "src/digitalmodel/common/limits.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/riser-fatigue.yaml": "b9a2440defcd0fbd25c7e50f320edf8d772a7a2948f3024b83162094d987844c",
+        "src/digitalmodel/parametric/refresh.py": "fb41052954814a9b624c324076ddad91787070831c69d3c2186b3f489350e45f",
+        "src/digitalmodel/parametric/generate.py": "e90de4be842f05db2113e47e0b115b5d56ad484b49d5b0dcdd0f230e5fd6de95",
+        "examples/workflows/riser-fatigue/input.yml": "e91b3ae6c0f1aa92cf73f854a5de7c6e88569b147a8da4cf9f4f9778a37a525a",
+        "src/digitalmodel/riser_fatigue/workflow.py": "078dc00f42bc4febf9a104c0ee682075233c6241b44387cd6948bbba59413c20",
+        "src/digitalmodel/riser_fatigue/touchdown.py": "8526925bd4f427ef0648a22150c021e09c0f80f7ee9cac3a898737fbbbef0852",
+        "src/digitalmodel/riser_fatigue/validation.py": "1694367ddd1ef8a8fe62d9a274a108c7f2ed68c846eacde707c5c1d93878f266",
+        "src/digitalmodel/fatigue/sn_curves.py": "9c74185434bf486b2696ab7bd1bd18a430904ad46a00fa9f0c3aad2e6be8a43b",
+        "src/digitalmodel/fatigue/c203_sn_tables.py": "6404edb5004a187d6c5bb4ede720c958ec4c74dcf5dd7a7d286ec1e6a83f23de",
+        "src/digitalmodel/fatigue/damage.py": "7f776f8106ad1858fe6725cd3e6e0890ae1e0f1bf67e4f8d55e5c2c78b87bc15",
+        "src/digitalmodel/fatigue/_deterministic.py": "3b3bc244f4bbb4d5464361326ac2ea19a980d6902636e6bcdadd91a75c32d374",
+        "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db"
+      },
+      "artifacts": {
+        "atlases/riser_fatigue/336735c06d59/manifest.yaml": "23c385e447b3e01d4885d009dd6d76eee0ac4ab1714a2d1ee7feb07d07ba5254",
+        "atlases/riser_fatigue/336735c06d59/grid.parquet": "8d7d97e17ec91473d715f97329282670f00d35704cca8b995435f7428cf1878b",
+        "atlases/riser_fatigue/336735c06d59/surrogate.json": "e1f8df89a9c371d206c895ee15955eb731ad69e684f1f713ebae47196cada558",
+        "atlases/riser_fatigue/336735c06d59/validation.json": "16d68d0a5a50b7aede0a00a63148ecb34f646c40c91c12e8bfd8caefcbedb478"
       }
     },
     {
@@ -11206,7 +11206,7 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/free-span-f105.yaml": "33e47ed81a0a79fe16b02453be89af9744a00883a9ed33b3ea3b751611cd4db7",
-        "src/digitalmodel/parametric/refresh.py": "768f2271cab9504a0a8ed5f5b6c1a96f6440c47f8c3536038167a7102b604963",
+        "src/digitalmodel/parametric/refresh.py": "fb41052954814a9b624c324076ddad91787070831c69d3c2186b3f489350e45f",
         "src/digitalmodel/parametric/generate.py": "e90de4be842f05db2113e47e0b115b5d56ad484b49d5b0dcdd0f230e5fd6de95",
         "examples/workflows/free-span-f105/input.yml": "8bb854982cd0e1cb0a504a890d6c6e0f073923f25c51f0b4d3628325abb2cf5b",
         "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "149a11c9558ec7953fa7f2e49672afa789a9ea1506f364d2259827e23521831a",
@@ -11283,7 +11283,7 @@
       "sources": {
         "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
         "docs/registry/workflows/span-rectification.yaml": "bdbc2672e4b90f4bebd1a197ac3ef8978583125e7aebcf2820777bab4364ebee",
-        "src/digitalmodel/parametric/refresh.py": "768f2271cab9504a0a8ed5f5b6c1a96f6440c47f8c3536038167a7102b604963",
+        "src/digitalmodel/parametric/refresh.py": "fb41052954814a9b624c324076ddad91787070831c69d3c2186b3f489350e45f",
         "src/digitalmodel/parametric/generate.py": "e90de4be842f05db2113e47e0b115b5d56ad484b49d5b0dcdd0f230e5fd6de95",
         "examples/workflows/span-rectification/input.yml": "4539478247053a0b7b1065ba8e348c87c51f49041abeb436d3e785b04c10b770",
         "src/digitalmodel/subsea/pipeline/span_rectification.py": "b260ed1cf27402a97f1a420c01614b04baea4cb4d1869ee578cf343019d00e5f",
