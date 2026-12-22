@@ -80,7 +80,7 @@ class TestEndToEnd(unittest.TestCase):
         
         # Try to import server
         try:
-            from src.mcp.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
+            from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
             server = IntegratedOrcaWaveMCP(test_config)
             self.assertIsNotNone(server)
             print("✓ Server can be instantiated")
@@ -187,7 +187,7 @@ class TestEndToEnd(unittest.TestCase):
     
     def test_05_progress_tracking(self):
         """Test progress tracking functionality"""
-        from src.mcp.orcawave.core.progress_tracker import ProgressTracker, AnalysisStage
+        from digitalmodel.workflows.mcp_server.orcawave.core.progress_tracker import ProgressTracker, AnalysisStage
         
         tracker = ProgressTracker()
         
@@ -212,10 +212,14 @@ class TestEndToEnd(unittest.TestCase):
         self.assertGreater(current.overall_progress, 0)
         print(f"✓ Progress tracking: {current.overall_progress:.1f}%")
     
+    @unittest.skip(
+        "client/cli_client.py is disabled in the source tree "
+        "(client/cli_client.py.disabled); there is no client to test (#4980)"
+    )
     def test_06_cli_client(self):
         """Test CLI client functionality"""
         try:
-            from src.mcp.orcawave.client.cli_client import OrcaWaveClient
+            from digitalmodel.workflows.mcp_server.orcawave.client.cli_client import OrcaWaveClient
             
             client = OrcaWaveClient(
                 host="localhost",
@@ -243,7 +247,7 @@ class TestEndToEnd(unittest.TestCase):
     def test_07_dashboard_server(self):
         """Test dashboard server"""
         try:
-            from src.mcp.orcawave.client.serve_dashboard import DashboardServer
+            from digitalmodel.workflows.mcp_server.orcawave.client.serve_dashboard import DashboardServer
             
             server = DashboardServer(
                 port=self.dashboard_port,
@@ -299,7 +303,7 @@ class TestEndToEnd(unittest.TestCase):
     
     def test_09_error_handling(self):
         """Test error handling and recovery"""
-        from src.mcp.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
+        from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
         
         server = IntegratedOrcaWaveMCP()
         
@@ -328,7 +332,7 @@ class TestEndToEnd(unittest.TestCase):
     def test_10_performance(self):
         """Test performance metrics"""
         import time
-        from src.mcp.orcawave.core.progress_tracker import ProgressTracker
+        from digitalmodel.workflows.mcp_server.orcawave.core.progress_tracker import ProgressTracker
         
         tracker = ProgressTracker()
         
@@ -378,16 +382,12 @@ class TestSystemIntegration(unittest.TestCase):
         # 6. Verifies results
         # 7. Shuts down cleanly
         
-        # For now, we'll mark as successful if components load
-        try:
-            from src.mcp.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
-            from src.mcp.orcawave.client.cli_client import OrcaWaveClient
-            from src.mcp.orcawave.client.serve_dashboard import DashboardServer
-            
-            print("✓ All system components available")
-            self.assertTrue(True)
-        except ImportError as e:
-            self.skipTest(f"System components not available: {e}")
+        # For now, the server component must import. The CLI client is
+        # disabled in the source tree and the dashboard needs aiohttp_cors;
+        # test_06 and test_07 cover those two (#4980).
+        from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
+
+        self.assertTrue(callable(IntegratedOrcaWaveMCP))
 
 
 def run_tests():

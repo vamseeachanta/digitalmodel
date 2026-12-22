@@ -15,9 +15,9 @@ import sys
 # Add parent directory to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
-from src.mcp.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
-from src.mcp.orcawave.core.progress_tracker import ProgressTracker, AnalysisStage
-from src.mcp.orcawave.core.hybrid_coordinator import HybridCoordinator, ControlMode
+from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import IntegratedOrcaWaveMCP
+from digitalmodel.workflows.mcp_server.orcawave.core.progress_tracker import ProgressTracker, AnalysisStage
+from digitalmodel.workflows.mcp_server.orcawave.core.hybrid_coordinator import HybridCoordinator, ControlMode
 
 
 class TestOrcaWaveMCPIntegration(unittest.TestCase):
@@ -55,7 +55,7 @@ class TestOrcaWaveMCPIntegration(unittest.TestCase):
         self.assertIn('monitoring', status)
         self.assertEqual(status['server'], 'integrated')
     
-    @patch('src.mcp.orcawave.api.orcawave_com.OrcaWaveAPI')
+    @patch('digitalmodel.workflows.mcp_server.orcawave.api.orcawave_com.OrcaWaveAPI')
     def test_com_api_connection(self, mock_api):
         """Test COM API connection handling"""
         # Setup mock
@@ -108,7 +108,7 @@ class TestOrcaWaveMCPIntegration(unittest.TestCase):
         self.assertEqual(ControlMode.VISION_ONLY.value, "vision_only")
         self.assertEqual(ControlMode.HYBRID.value, "hybrid")
     
-    @patch('src.mcp.orcawave.core.hybrid_coordinator.HybridCoordinator')
+    @patch('digitalmodel.workflows.mcp_server.orcawave.core.hybrid_coordinator.HybridCoordinator')
     async def test_hybrid_coordinator_execution(self, mock_coordinator):
         """Test hybrid coordinator operation execution"""
         # Setup mock
@@ -258,7 +258,7 @@ class TestMCPServerEndpoints(unittest.TestCase):
     @unittest.skipUnless('fastmcp' in sys.modules, "FastMCP not installed")
     def test_mcp_server_creation(self):
         """Test MCP server can be created"""
-        from src.mcp.orcawave.core.integrated_server import create_mcp_server
+        from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import create_mcp_server
         
         server = create_mcp_server()
         self.assertIsNotNone(server)
@@ -266,7 +266,7 @@ class TestMCPServerEndpoints(unittest.TestCase):
     @unittest.skipUnless('fastmcp' in sys.modules, "FastMCP not installed")
     def test_mcp_tools_defined(self):
         """Test MCP tools are defined"""
-        from src.mcp.orcawave.core.integrated_server import create_mcp_server
+        from digitalmodel.workflows.mcp_server.orcawave.core.integrated_server import create_mcp_server
         
         server = create_mcp_server()
         
