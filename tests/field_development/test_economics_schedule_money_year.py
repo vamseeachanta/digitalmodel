@@ -136,3 +136,53 @@ def test_bad_money_year_rejected_even_with_supplied_costs(stub_wed):
 def test_money_year_is_keyword_only(stub_wed):
     with pytest.raises(TypeError):
         build_economics_schedule(_inp(), None, None, None, 2026)
+
+
+def _drop_index(monkeypatch):
+    """Remove only the cost index; the DCF stub stays importable."""
+    monkeypatch.delitem(
+        sys.modules, "worldenergydata.cost.calibration.index_adjustment"
+    )
+
+
+def test_missing_index_rejects_money_year_on_benchmark_costs(stub_wed, monkeypatch):
+    # Review round 2: without the index the benchmark would stay on the 2024
+    # basis (CAPEX year 0 1,049.70 MM either way) while the caller asked for
+    # 2026. The schedule carries no basis text, so it must refuse instead.
+    _drop_index(monkeypatch)
+    with pytest.raises(ImportError, match="money_year=2026"):
+        build_economics_schedule(_inp(), money_year=2026)
+
+
+def test_missing_index_rejects_money_year_on_opex_benchmark_alone(
+    stub_wed, monkeypatch
+):
+    _drop_index(monkeypatch)
+    inp = _inp(capex_usd_mm=1000.0, abex_usd_mm=50.0)
+    with pytest.raises(ImportError, match="OPEX"):
+        build_economics_schedule(inp, money_year=2026)
+
+
+def test_missing_index_rejects_money_year_on_capex_benchmark_alone(
+    stub_wed, monkeypatch
+):
+    _drop_index(monkeypatch)
+    inp = _inp(abex_usd_mm=50.0, opex_usd_per_bbl=10.0)
+    with pytest.raises(ImportError, match="CAPEX"):
+        build_economics_schedule(inp, money_year=2026)
+
+
+def test_missing_index_allowed_when_nothing_needs_restating(stub_wed, monkeypatch):
+    _drop_index(monkeypatch)
+    inp = _inp(capex_usd_mm=1000.0, abex_usd_mm=50.0, opex_usd_per_bbl=10.0)
+    base = build_economics_schedule(inp)
+    requested = build_economics_schedule(inp, money_year=2026)
+    assert requested.capex == base.capex
+    assert requested.opex == base.opex
+
+
+def test_missing_index_without_money_year_keeps_2024_basis(stub_wed, monkeypatch):
+    _drop_index(monkeypatch)
+    sched = build_economics_schedule(_inp())
+    capex_mm = estimate_capex(HostType.TLP, 80_000.0, 1200.0).base_usd_bn * 1000.0
+    assert sched.capex[0] == pytest.approx(capex_mm * 0.30 * 1e6)

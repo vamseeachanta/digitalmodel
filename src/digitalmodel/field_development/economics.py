@@ -1099,26 +1099,48 @@ def build_economics_schedule(
     ------
     ImportError
         If ``worldenergydata.economics.dcf`` is not available.
+        Also raised when ``money_year`` is given, a cost comes from a
+        2024-basis digitalmodel benchmark and the worldenergydata cost index
+        is not importable, so the year cannot be applied. The schedule holds
+        amounts only, so 2024 figures are never returned for another year.
     ValueError
         If ``money_year`` is not an integer year or, with the worldenergydata
         cost index importable, not covered by it.
     """
     from worldenergydata.economics.dcf import CashFlowSchedule
 
+    from ._money_year import HELD_BASIS_YEAR as _HELD_BASIS_YEAR
     from ._money_year import restatement
 
     # Validate the year before any cost is estimated, even when every cost is
     # supplied and nothing is restated.
-    restatement(money_year)
+    money = restatement(money_year)
+
+    def _refuse_unrestated(cost: str) -> None:
+        # The schedule carries amounts only, no basis text, so a requested
+        # year that cannot be applied to a 2024 benchmark is an error (#3961).
+        if money.unavailable:
+            raise ImportError(
+                f"money_year={money_year} requested but the {cost} comes from "
+                f"the {_HELD_BASIS_YEAR} digitalmodel benchmark and "
+                "worldenergydata.cost.calibration.index_adjustment is not "
+                "importable; install worldenergydata-cost, supply the cost, "
+                "or omit money_year"
+            )
 
     n = inp.field_life_years
 
     # --- Resolve costs if not provided ---
+    if opex_usd_mm_per_yr is None and inp.opex_usd_per_bbl is None:
+        _refuse_unrestated("OPEX")
+
     if capex_usd_mm is None:
         if inp.capex_usd_mm is not None:
             capex_usd_mm = inp.capex_usd_mm
         else:
-            capex_usd_mm, _ = _resolve_capex_adapter()(inp, money_year)
+            capex_usd_mm, capex_source = _resolve_capex_adapter()(inp, money_year)
+            if capex_source.startswith("digitalmodel GoM benchmark"):
+                _refuse_unrestated("CAPEX")
 
     if opex_usd_mm_per_yr is None:
         opex_usd_mm_per_yr = _estimate_opex_mm_per_yr(inp, money_year)
