@@ -1,8 +1,8 @@
 """Unavailable atlas validation is distinct from a measured zero error (#2118).
 
-``Atlas.max_rel_error`` defaults absent validation to 0.0, so an atlas with no
-held-out recomputation reads exactly like one whose held-out error is zero.
-``Atlas.validation_available`` classifies the evidence instead: it is true only
+``Atlas.max_rel_error`` used to default absent validation to 0.0, so an atlas
+with no held-out recomputation read exactly like one whose held-out error is
+zero; it now returns NaN. ``Atlas.validation_available`` classifies the evidence instead: it is true only
 when the generator's ``max_rel_error`` metric, a finite non-negative error and a
 positive integer held-out count are all present. Availability means evidence
 exists, not that validation passed. The catalog reports unavailable error as
@@ -109,10 +109,12 @@ def test_explicit_unavailable_status_overrides_numeric_fields():
     assert "status" in atlas.validation_unavailable_reason
 
 
-def test_legacy_getter_is_unchanged_in_this_slice():
-    # The 0.0 default is left for the getter/serving slice; only the
-    # classification and catalog display change here.
-    assert _atlas({}).max_rel_error == 0.0
+def test_getter_reports_unknown_not_zero_without_evidence():
+    # #2118 serving slice: absent evidence is NaN (unknown), never 0.0.
+    assert math.isnan(_atlas({}).max_rel_error)
+    assert math.isnan(_atlas({"max_rel_error": 0.0}).max_rel_error)
+    assert _atlas(dict(MEASURED)).max_rel_error == 0.0
+    assert math.isnan(_atlas({}).local_error({"x": 0.5}))
 
 
 # --- catalog -----------------------------------------------------------------
@@ -230,3 +232,62 @@ def test_negative_error_is_rejected_before_float_underflow():
     atlas = _atlas(_with(max_rel_error=error))
     assert atlas.validation_available is False
     assert "max_rel_error" in atlas.validation_unavailable_reason
+
+
+# --- serving (query and screening callers) -----------------------------------
+
+from digitalmodel.parametric import query as q  # noqa: E402
+
+
+@pytest.mark.parametrize("validation", [{}, {"max_rel_error": 0.0}],
+                         ids=["absent", "bare-zero"])
+def test_value_query_omits_band_without_evidence(validation):
+    result = q._handle_value(_atlas(validation), {"x": 0.5})
+    assert result["value"] == pytest.approx(1.5)
+    assert result["in_range"] is True
+    assert result["confidence"]["band"] is None
+    assert "validation unavailable" in result["confidence"]["basis"]
+    assert result["validation_available"] is False
+
+
+def test_value_query_keeps_measured_zero_band():
+    result = q._handle_value(_atlas(dict(MEASURED)), {"x": 0.5})
+    assert result["confidence"]["band"] == pytest.approx([1.5, 1.5])
+    assert result["validation_available"] is True
+
+
+@pytest.mark.parametrize("handler,point", [
+    (q._handle_utilisation, {"x": 0.5}),
+    (q._handle_capacity_demand, {"x": 0.5, "demand_kN": 1.0}),
+    (q._handle_annual_damage, {"x": 0.5, "design_life_years": 20, "dff": 3}),
+    (q._handle_fatigue_bins, {"x": 0.5, "design_life_years": 20, "dff": 3,
+                              "tension_range_kN": 1.0, "n_cycles": 1}),
+], ids=["utilisation", "capacity", "annual_damage", "fatigue_bins"])
+def test_screening_verdicts_escalate_without_evidence(handler, point):
+    result = handler(_atlas({}), point)
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "validation unavailable" in result["reason"]
+    measured = handler(_atlas(dict(MEASURED)), point)
+    assert "action" not in measured
+    assert measured["screening_status"] in {"pass", "fail"}
+
+
+def test_bridge_atlas_is_unavailable_and_saves_without_a_zero(tmp_path):
+    from types import SimpleNamespace
+
+    from digitalmodel.parametrics import ParameterSweep, ParametricStudy
+    from digitalmodel.parametrics.atlas_bridge import atlas_from_summary
+
+    study = ParametricStudy(name="synthetic", parameters=[
+        ParameterSweep(name="x", values=[0.0, 1.0])])
+    frame = pd.DataFrame({"x": [0.0, 1.0], "metric": [1.0, 2.0],
+                          "status": ["completed", "completed"]})
+    atlas = atlas_from_summary(
+        study, SimpleNamespace(to_dataframe=lambda: frame), "metric",
+        basename="synthetic", atlas_id="bridge-2118")
+    assert atlas.validation_available is False
+    assert math.isnan(atlas.max_rel_error)
+    reloaded = Atlas.load(atlas.save(tmp_path).parent.parent, "synthetic")
+    assert reloaded.validation_available is False
+    assert reloaded.validation["max_rel_error"] is None

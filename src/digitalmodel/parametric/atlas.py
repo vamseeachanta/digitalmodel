@@ -123,7 +123,7 @@ class Atlas:
 
     @property
     def max_rel_error(self) -> float:
-        return float(self.validation.get("max_rel_error", 0.0))
+        return math.nan if self.validation_unavailable_reason else float(self.validation["max_rel_error"])
 
     # -- transforms ------------------------------------------------------
     def _axis_coords(self, axis: Axis) -> np.ndarray:

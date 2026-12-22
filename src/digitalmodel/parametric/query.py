@@ -125,6 +125,23 @@ def _escalation(atlas: Atlas, reason: str) -> dict[str, Any]:
     }
 
 
+def _unvalidated(atlas: Atlas) -> dict[str, Any] | None:
+    """Escalation for a screening verdict that needs an error band (#2118).
+
+    Without held-out validation evidence the interpolation error is unknown,
+    not zero, so neither a band nor a pass/fail verdict can be decided from
+    the atlas.
+    """
+    reason = atlas.validation_unavailable_reason
+    if reason is None:
+        return None
+    return _escalation(
+        atlas,
+        f"held-out validation unavailable ({reason}); interpolation error is "
+        "unknown, so the verdict is not decidable from the atlas",
+    )
+
+
 # -- per-workflow handlers ---------------------------------------------------
 
 
@@ -150,6 +167,9 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         if not prediction.in_range:
             return _escalation(atlas, prediction.reason)
         total_damage += prediction.value
+    unvalidated = _unvalidated(atlas)
+    if unvalidated is not None:
+        return unvalidated
 
     design_life = float(point["design_life_years"])
     dff = float(point["dff"])
@@ -206,6 +226,9 @@ def _handle_utilisation(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
+    unvalidated = _unvalidated(atlas)
+    if unvalidated is not None:
+        return unvalidated
     u = prediction.value
     e = atlas.local_error(point)
     return _utilisation_result(atlas, u, [u * (1 - e), u * (1 + e)], e)
@@ -222,6 +245,9 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     capacity = prediction.value
     if capacity <= 0:
         return _escalation(atlas, "non-positive capacity")
+    unvalidated = _unvalidated(atlas)
+    if unvalidated is not None:
+        return unvalidated
     demand = float(point["demand_kN"])
     fos = float(point.get("factor_of_safety", 1.0))
     e = atlas.local_error(point)
@@ -241,12 +267,19 @@ def _handle_value(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
     v = prediction.value
-    e = atlas.local_error(point)
+    reason = atlas.validation_unavailable_reason
+    if reason is not None:
+        # #2118: no held-out evidence means the error is unknown, not zero.
+        confidence = {"band": None, "basis": f"validation unavailable: {reason}"}
+    else:
+        e = atlas.local_error(point)
+        confidence = {"band": [v * (1 - e), v * (1 + e)],
+                      "basis": f"local interp error = {e:.4f}"}
     return {
         "response": atlas.response,
         "value": v,
-        "confidence": {"band": [v * (1 - e), v * (1 + e)],
-                       "basis": f"local interp error = {e:.4f}"},
+        "confidence": confidence,
+        "validation_available": reason is None,
         "in_range": True,
         "stale": False,
         "disclaimer": SCREENING_DISCLAIMER,
@@ -270,6 +303,9 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
     annual = prediction.value
+    unvalidated = _unvalidated(atlas)
+    if unvalidated is not None:
+        return unvalidated
     design_life = float(point["design_life_years"])
     dff = float(point["dff"])
     life = math.inf if annual <= 0 else 1.0 / annual
