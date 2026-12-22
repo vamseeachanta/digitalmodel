@@ -292,9 +292,12 @@ def _damage(path: Path, how: str) -> None:
         np.savetxt(path, a)
     elif how == "remove":
         path.unlink()
+    elif how == "duplicate-face":   # round 4: row 32 (69.4857 mm) replaced by row 31 (67.3143 mm)
+        lines[32] = lines[31]
+        path.write_text("".join(lines))
 
 
-@pytest.mark.parametrize("how", ["two-rows", "nan-peak", "short-of-hot-wall", "remove"])
+@pytest.mark.parametrize("how", ["two-rows", "nan-peak", "short-of-hot-wall", "remove", "duplicate-face"])
 def test_check_rejects_damaged_final_profiles(tmp_path, how):
     # round 3 point 1: two rows passed the check and reduced to an up peak of 0 instead of 0.180199
     case, expt = _fake_case(tmp_path, ["2000"])
@@ -365,14 +368,15 @@ _STUBS = ("blockMesh", "checkMesh", "decomposePar", "mapFields", "reconstructPar
 
 def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coarse",
              samples: bool = True, heat_last: str = "3000", damage: str | None = None,
-             cells_text: str = "cells: 78750"):
+             cells_text: str = "cells: 78750", nonfinite: str | None = None):
     """run_all.sh with stub OpenFOAM and the real postprocess.py.
 
     The solver stub ends at 3000 and writes the stored heat-flow (2999, 3000) and y+ logs;
     `heat_last` other than 3000 renames the 3000 heat rows. postProcess exits 0 and writes
     the stored profile at every height for time 3000 only if `samples`, and 2000 too;
     `damage` breaks the 3000 mid-height profile (see _damage) or, as "earlier-write",
-    leaves 2000 without it. checkMesh prints `cells_text`.
+    leaves 2000 without it. checkMesh prints `cells_text`. `nonfinite` puts nan or inf
+    into one input (see _NONFINITE).
     """
     import subprocess
     import sys
@@ -381,15 +385,21 @@ def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coars
     for name in _STUBS:
         (stub / name).write_text(f"#!/usr/bin/env bash\necho '{cells_text if name == 'checkMesh' else 'ok'}'\n")
     heat = (FIX / "wallHeatFlux.dat").read_text().replace("\n3000 ", f"\n{heat_last} ")
+    yplus = (FIX / "yPlus.dat").read_text()
+    if nonfinite == "heat":
+        heat = heat.replace("3.594240e+01", "nan")
+    elif nonfinite == "yplus":
+        yplus = yplus.replace("5.108433e+00", "inf")
+    (tmp_path / "yplus.dat").write_text(yplus)
     (tmp_path / "heat.dat").write_text(heat)
     (stub / "mpirun").write_text(
         "#!/usr/bin/env bash\necho 'Time = 2999'\necho 'Time = 3000'\n"
         "mkdir -p postProcessing/wallHeatFlux/0 postProcessing/yPlus/0\n"
         f"cp '{tmp_path / 'heat.dat'}' postProcessing/wallHeatFlux/0/wallHeatFlux.dat\n"
-        f"cp '{FIX / 'yPlus.dat'}' postProcessing/yPlus/0/yPlus.dat\n"
+        f"cp '{tmp_path / 'yplus.dat'}' postProcessing/yPlus/0/yPlus.dat\n"
         + ("exit 0\n" if solver_ok else "exit 1\n"))
     prof = FIX / "coarse_3000_y0.5_T_U.xy"
-    if damage and damage != "earlier-write":
+    if damage and damage not in ("earlier-write", "remove"):
         prof = tmp_path / f"{damage}.xy"
         prof.write_text((FIX / "coarse_3000_y0.5_T_U.xy").read_text())
         _damage(prof, damage)
@@ -400,6 +410,8 @@ def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coars
                    f"cp '{FIX / 'coarse_3000_y0.5_T_U.xy'}' postProcessing/sample/{t}/y0.${{i}}_T_U.xy; done\n")
     if damage == "earlier-write":
         sample += "rm postProcessing/sample/2000/y0.5_T_U.xy\n"
+    elif damage == "remove":
+        sample += "rm postProcessing/sample/3000/y0.5_T_U.xy\n"
     elif damage:
         sample += f"cp '{prof}' postProcessing/sample/3000/y0.5_T_U.xy\n"
     (stub / "postProcess").write_text("#!/usr/bin/env bash\necho 'warning: read error'\n"
@@ -411,6 +423,8 @@ def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coars
     for i in pp.HEIGHTS:
         (expt / f"mt_z0_{i}0_lo.dat").write_text("2.0 18.0\n38.0 25.0\n74.0 32.0\n")
         (expt / f"mv_z0_{i}0_lo.dat").write_text("5.0 -0.150\n38.0 0.000\n71.0 0.150\n")
+    if nonfinite == "expt":
+        (expt / "mt_z0_50_lo.dat").write_text("2.0 18.0\n38.0 nan\n74.0 32.0\n")
     bashrc = tmp_path / "bashrc"
     bashrc.write_text(f'export PATH="{stub}:$PATH"\n')
     out = tmp_path / "results"
@@ -468,9 +482,12 @@ def test_run_all_keeps_the_previous_result_when_the_new_run_is_incomplete(tmp_pa
 
 
 @pytest.mark.parametrize("kw", [{"damage": "two-rows"}, {"damage": "nan-peak"}, {"damage": "short-of-hot-wall"},
-                                {"damage": "earlier-write"}, {"cells_text": "No mesh data"}],
-                         ids=["truncated-profile", "nan-profile", "profile-short-of-wall",
-                              "earlier-write-missing", "no-cell-count"])
+                                {"damage": "remove"}, {"damage": "earlier-write"}, {"cells_text": "No mesh data"},
+                                {"damage": "duplicate-face"}, {"nonfinite": "heat"}, {"nonfinite": "yplus"},
+                                {"nonfinite": "expt"}],
+                         ids=["truncated-profile", "nan-profile", "profile-short-of-wall", "final-profile-missing",
+                              "earlier-write-missing", "no-cell-count", "duplicate-face", "nan-heat-flow",
+                              "inf-yplus", "nan-measured-T"])
 def test_run_all_keeps_the_previous_result_when_the_new_run_does_not_reduce(tmp_path, kw):
     # review round 3, points 1 and 2: the check passed these, then the old run was deleted
     run_root = tmp_path / "runs"
@@ -481,3 +498,66 @@ def test_run_all_keeps_the_previous_result_when_the_new_run_does_not_reduce(tmp_
     assert "staged run incomplete" in r.stderr
     assert (run_root / "coarse/previous.txt").read_text() == "old result"
     assert (run_root / ".coarse.building").is_dir()
+
+
+# ---------------------------------------------------------------- review round 4 (Codex), 22 Dec 2026
+def test_check_rejects_a_duplicate_face_in_place_of_an_interior_one(tmp_path):
+    # point 1: 36 rows from 0 to 76 mm, 67.3143 mm twice and 69.4857 mm gone. The old check
+    # passed it; the up peak fell from 0.180199 to 0.177102 m/s and two identical writes
+    # showed 0.929 K / 12.3 mm/s drift. Editing only the earlier write must fail too.
+    for t in ("2000", "1000"):
+        root = tmp_path / t
+        case, expt = _fake_case(root, ["1000", "2000"])
+        (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n")
+        _damage(case / f"postProcessing/sample/{t}/y0.5_T_U.xy", "duplicate-face")
+        with pytest.raises(SystemExit, match="incomplete: .*x positions"):
+            pp.main(["--check", str(case), "--expt-dir", str(expt)])
+        with pytest.raises(pp.IncompleteCase):
+            pp.reduce_mesh(case, expt)
+
+
+def test_profile_positions_match_the_faces_of_every_committed_mesh():
+    # the committed profiles sit within 0.049 um of linspace(0, W, nx + 1); the tolerance is 1 um
+    nx = {"coarse": 35, "medium": 49, "fine": 70}
+    with (DOC / "results/profiles_cfd.csv").open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    for m, n in nx.items():
+        for h in {r["y_over_H"] for r in rows if r["mesh"] == m}:
+            x = np.array([float(r["x_m"]) for r in rows if r["mesh"] == m and r["y_over_H"] == h])
+            pp.check_positions(Path(f"{m}@{h}"), np.sort(x), n)
+
+
+def _nonfinite(case: Path, expt: Path, where: str) -> None:
+    if where == "heat":
+        f = case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat"
+        f.write_text(f.read_text().replace("35.9", "nan"))
+    elif where == "earlier-heat":       # the drift row only: 1000 hot -> nan, 2000 intact
+        f = case / "postProcessing/wallHeatFlux/0/wallHeatFlux.dat"
+        f.write_text(f.read_text().replace("1000 hot 0 1 35.9", "1000 hot 0 1 nan"))
+    elif where == "yplus":
+        f = case / "postProcessing/yPlus/0/yPlus.dat"
+        f.write_text(f.read_text().replace("5.1", "inf"))
+    elif where == "expt":
+        f = expt / "mt_z0_50_lo.dat"
+        f.write_text(f.read_text().replace("25.0", "nan"))
+
+
+@pytest.mark.parametrize("where", ["heat", "earlier-heat", "yplus", "expt"])
+def test_check_rejects_nonfinite_wall_drift_and_reference_values(tmp_path, where):
+    # point 2: nan heat flow gave nan Nu and imbalance, inf y+ an infinite cold maximum,
+    # nan measured T a nan RMS, and --check still said "complete"
+    case, expt = _fake_case(tmp_path, ["1000", "2000"], heat_times=["1000", "2000"])
+    (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n")
+    pp.main(["--check", str(case), "--expt-dir", str(expt)])     # intact: passes
+    _nonfinite(case, expt, where)
+    with pytest.raises(SystemExit, match="incomplete: .*not finite"):
+        pp.main(["--check", str(case), "--expt-dir", str(expt)])
+
+
+def test_missing_drift_pairs_are_still_allowed(tmp_path):
+    # the documented gaps: no earlier write, no heat pair 500 apart -> None, not a failure
+    case, expt = _fake_case(tmp_path, ["2000"])
+    (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n")
+    pp.main(["--check", str(case), "--expt-dir", str(expt)])
+    s, _, _ = pp.reduce_mesh(case, expt)
+    assert s["drift_T_K"] is None and s["drift_q_pct"] is None

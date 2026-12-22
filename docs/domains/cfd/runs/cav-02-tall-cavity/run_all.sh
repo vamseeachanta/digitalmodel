@@ -19,9 +19,9 @@
 # Existing data: each mesh is built in a staging folder $RUN_ROOT/.<mesh>.building and
 # replaces $RUN_ROOT/<mesh> only after `postprocess.py --check` finds the staged run
 # complete: a checkMesh cell count matching the mesh; at the last sampled time (after 0),
-# a finite profile of nx + 1 points from wall to wall at every measured height; wall heat
+# a finite profile at the nx + 1 uniform face positions at every measured height; wall heat
 # flow and y+ rows at that same time; the solver log ending there; and a full reduction of
-# the staged case (so the earlier write used for drift is read too). A zero exit from
+# the staged case (so the earlier write used for drift is read too) returning no nan or inf. A zero exit from
 # postProcess is not enough, since it can warn on a read error and still return 0.
 # So a failed, timed-out or incompletely sampled run keeps the previous result. Folders
 # this script made carry the file .cav02-run; the script refuses to replace a folder without it.

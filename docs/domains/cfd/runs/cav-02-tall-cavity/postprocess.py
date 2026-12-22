@@ -200,8 +200,22 @@ def cell_count(case: Path) -> int:
     return int(m.group(1))
 
 
+X_TOL_M = 1e-6                               # sample positions vs the uniform faces; committed max 0.049 um
+
+
+def check_positions(path: Path, x: np.ndarray, nx: int) -> None:
+    """Sorted x must be the nx + 1 uniform face positions linspace(0, W, nx + 1), each within 1 um.
+
+    Count and end points alone let a duplicated face replace a missing interior one, and
+    drift compares two writes row by row, so every position is checked.
+    """
+    faces = np.linspace(0.0, WIDTH_M, nx + 1)
+    if x.shape != faces.shape or not np.allclose(x, faces, rtol=0.0, atol=X_TOL_M):
+        raise IncompleteCase(f"{path}: x positions are not the {nx + 1} faces from 0 to {WIDTH_M:g} m")
+
+
 def read_profile(path: Path, nx: int) -> np.ndarray:
-    """read_sample, checked: nx + 1 finite points from the cold wall (x = 0) to the hot wall (x = W)."""
+    """read_sample, checked: finite values at the nx + 1 faces from the cold wall (x = 0) to the hot wall (x = W)."""
     if not path.is_file():
         raise IncompleteCase(f"{path}: missing")
     try:
@@ -212,8 +226,7 @@ def read_profile(path: Path, nx: int) -> np.ndarray:
         raise IncompleteCase(f"{path}: {s.shape[0]} points, expected {nx + 1} across {nx} cells")
     if not np.all(np.isfinite(s)):
         raise IncompleteCase(f"{path}: non-finite values")
-    if abs(s[0, 0]) > 1e-6 or abs(s[-1, 0] - WIDTH_M) > 1e-6:
-        raise IncompleteCase(f"{path}: x runs {s[0, 0]:g} to {s[-1, 0]:g} m, not 0 to {WIDTH_M:g} m")
+    check_positions(path, s[:, 0], nx)
     return s
 
 
@@ -229,8 +242,8 @@ def check_case(case: Path, solver_log: bool = False) -> str:
     (36, 50, 71 on the three meshes) at every measured height; wall heat flow and y+ rows
     for both walls at that same time; with `solver_log`, the solver log ending at that
     time too. `--check` then runs the whole reduction (reduce_mesh), so every file the
-    reduction reads, including the earlier write used for drift, is read before
-    run_all.sh replaces a previous result.
+    reduction reads, including the earlier write used for drift, is read, and every
+    output it returns must be finite, before run_all.sh replaces a previous result.
     """
     sample_root = case / "postProcessing/sample"
     if not sample_root.is_dir() or not times(sample_root):
@@ -258,7 +271,8 @@ def check_case(case: Path, solver_log: bool = False) -> str:
 
 def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list]]:
     """Reduce one mesh. Profiles, heat flow and y+ all come from the last sampled time;
-    an incomplete case raises IncompleteCase instead of mixing iterations."""
+    an incomplete case, or any nan or inf among the returned numbers, raises IncompleteCase
+    instead of mixing iterations or publishing nan."""
     sample_root = case / "postProcessing/sample"
     last = check_case(case)
     tlist = times(sample_root)
@@ -297,6 +311,12 @@ def reduce_mesh(case: Path, expt_dir: Path) -> tuple[dict, list[dict], list[list
     }
     mid = next(r for r in rows if r["height"] == 0.5)
     summary.update(v_down_mid=mid["v_down_cfd"], v_up_mid=mid["v_up_cfd"])
+    # A nan or inf in a heat-flow, y+ or measured value that the reduction uses ends up in
+    # an output; reject it here. None (a missing drift pair) is the documented gap.
+    bad = [f"{k} at y/H {r['height']:g}" for r in rows for k, v in r.items() if not math.isfinite(v)]
+    bad += [k for k, v in summary.items() if isinstance(v, float) and not math.isfinite(v)]
+    if bad:
+        raise IncompleteCase(f"{case}: not finite: {', '.join(bad)}")
     return summary, rows, profiles
 
 
