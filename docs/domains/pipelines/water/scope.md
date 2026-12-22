@@ -61,7 +61,7 @@ The module takes limits as inputs and sets no default.
 | Existing | **New:** `water_pipelines.rising_main.surge_screen`, `korteweg_wave_speed`, `joukowsky_head_rise`. These call `subsea.hipps.pressure_surge.wave_speed` and `joukowsky_rise` (offshore HIPPS work). `subsea.hipps.pressure_surge.simulate_surge` is a frictionless single-reach method-of-characteristics solver |
 | Gap | Friction, pump inertia and check-valve models, column separation, air valves and surge vessels in a transient solver |
 
-The screen flags a full transient analysis when any check fails or cannot be made: a missing steady head, allowable head or friction head (pass 0 for frictionless); down-surge below the cavitation margin at the lowest steady head; up-surge above the allowable head at the point of least margin, with the steady and allowable heads given point by point along the profile (`head_profile`); friction head above 10% of the Joukowsky head, or above the least remaining up-surge margin (line packing raises the head after the initial jump; in the 3 km ductile-iron review case, 10 m friction is below the 10% trigger of 12.564 m but the margin is only 4.360 m, and a method-of-characteristics run with friction reaches 283.137 m against a 280 m limit); a slow-closure estimate above half the Joukowsky value; or, for a slow closure whose effective time is not verified for the valve law, a full Joukowsky rise that would breach either limit. `closure_verified` accepts only `True` or `False`; any other value raises `TypeError`.
+The screen flags a full transient analysis when any check fails or cannot be made: a missing steady head, allowable head or friction head (pass 0 for frictionless); down-surge below the cavitation margin at the lowest steady head; up-surge above the allowable head at the point of least margin, with the steady and allowable heads given point by point along the profile (`head_profile`); friction head above 10% of the Joukowsky head; a slow-closure estimate above half the Joukowsky value; or a limit breached by the bounding head. The bound adds the steady friction head to the rise (line packing raises the head after a downstream closure and lowers it at the inlet after an upstream stop; the event direction is not an input, so both limits are checked). The rise in the bound is the full Joukowsky value for a slow closure whose effective time is not verified for the valve law. In the 3 km ductile-iron review cases (dH = 125.640 m, friction 10 m, below the 10% trigger of 12.564 m), method-of-characteristics runs with friction reach 283.137 m against a 280 m limit (rapid closure, 150 m steady), −8.137 m against the −5 m limit (upstream stop, 125 m steady) and 280.646 m against 280 m (unverified 60 s two-stage closure, 150 m steady); the bounds 285.640 m, −10.640 m and 285.640 m flag all three. Reported maximum and minimum heads exclude friction. `closure_verified` accepts only `True` or `False`; any other value raises `TypeError`.
 A pump trip on a rising main is normally a rapid event; the TU Delft lecture notes advise valve manipulations slower than about five pipe periods.
 
 ### 2.3 Buried-pipe structural design
@@ -121,7 +121,7 @@ A pump trip on a rising main is normally a rapid event; the TU Delft lecture not
 
 ## 3. Module delivered in this change
 
-`src/digitalmodel/water_pipelines/rising_main.py`, tests in `tests/water_pipelines/test_rising_main.py` (60 tests).
+`src/digitalmodel/water_pipelines/rising_main.py`, tests in `tests/water_pipelines/test_rising_main.py` (63 tests).
 
 | Check | Public source | Value checked | Result |
 |---|---|---|---|
@@ -135,7 +135,7 @@ A pump trip on a rising main is normally a rapid event; the TU Delft lecture not
 | Wave-speed formula and pipe period | [TU Delft OCW CT5550 waterhammer lecture](https://ocw.tudelft.nl/wp-content/uploads/CT5550_Waterhammer.pdf) | c = 1/√(ρ(1/K + c₁D/(eE))), 2L/c | same form |
 
 Material moduli in `MATERIALS` (steel 207 GPa, ductile iron 170 GPa, PVC-U 3.0 GPa, PE100 1.0 GPa short-term) are typical values marked **assumed**; use the manufacturer's value in design.
-The surge screen is a screen, not a design check: it has no friction, column separation or pump model.
+The surge screen is a screen, not a design check: its friction allowance is a bound, not a model, and it has no column separation or pump model.
 
 ## 4. Continual improvement
 
