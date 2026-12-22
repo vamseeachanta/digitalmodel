@@ -1,0 +1,56 @@
+# Benchmark for #5832: monopile lateral response after local scour.
+source:
+  citation: 'Shen, J.; Ge, C.; Zhan, Y.; Ye, Z.; Zhang, Q.; Chen, J. "Numerical Study on Lateral Response
+    of Offshore Monopile in Sand under Local Scouring Conditions", J. Mar. Sci. Eng. 2023, 11(1), 183'
+  doi: 10.3390/jmse11010183
+  access: https://www.mdpi.com/2077-1312/11/1/183
+  reuse_terms: Open access under the Creative Commons Attribution (CC BY) licence (first page of the article)
+  read_status: read
+  read_on: '2026-12-22'
+  method: ABAQUS 3D, half model, Mohr-Coulomb sand, Coulomb interface tan(0.5 phi'), displacement-controlled
+    head loading in steps of 0.04D (Sec. 3.1-3.3)
+  cue: 'A public post quotes 19.30 MN at 542 mm head travel from this study; the values below read the same
+    figures (Fig. 6 head travel 0.538 m, Fig. 7 head shear 19.4 MN at the last step).'
+inputs:  # D = 3 m case
+  soil:  # Table 2
+    effective_unit_weight_kn_m3: 10.4
+    friction_angle_deg: 39.0
+    dilation_angle_deg: 9.0
+    poisson_ratio: 0.3
+    cohesion_kpa: 0.1
+    k0: 0.4
+    reference_modulus_mpa: 120.0
+    modulus_exponent: 0.5
+  pile:  # Table 3; Fig. 5b gives the head h = D above the original seabed
+    diameter_m: 3.0
+    embedded_length_m: 24.0
+    wall_thickness_m: 0.04
+    equivalent_solid_modulus_gpa: 21.5
+    head_above_original_seabed_m: 3.0
+  scour:  # Table 4 and Fig. 5b: conical hole, Sw measured from the pile face, no flat bottom
+    scour_depth_m: 4.5
+    top_width_m: 6.0
+  not_reported:
+  - p-y initial subgrade modulus (an ABAQUS model has none)
+  - response without scour for D = 3 m
+  - numerical values of the curves; all published values below are digitised
+published_with_local_scour:
+  digitisation: 'Figures rendered at 300 dpi from the article PDF and read by pixel colour against the
+    axis frame. Read uncertainty: head travel +/-0.003 m, shear +/-0.2 MN, rotation +/-5 %.'
+  # Fig. 6 (head travel, extrapolated to the head; rotation at the scour base, 7.45 m below the head)
+  # and Fig. 7 (shear in the free length = head force; most negative shear, at about 21 m below the head).
+  steps:
+  - {t: 0.2, head_displacement_m: 0.107, head_force_mn: 5.77, min_shear_mn: -4.3, scour_base_rotation_rad: 0.0066}
+  - {t: 0.4, head_displacement_m: 0.217, head_force_mn: 9.84, min_shear_mn: -7.9, scour_base_rotation_rad: 0.0136}
+  - {t: 0.6, head_displacement_m: 0.324, head_force_mn: 13.38, min_shear_mn: -11.0, scour_base_rotation_rad: 0.0203}
+  - {t: 0.8, head_displacement_m: 0.436, head_force_mn: 16.64, min_shear_mn: -13.8, scour_base_rotation_rad: 0.0278}
+  - {t: 1.0, head_displacement_m: 0.538, head_force_mn: 19.41, min_shear_mn: -16.1, scour_base_rotation_rad: 0.0331}
+  toe_shear_last_step_mn: -4.4  # Fig. 7: the FE pile carries base shear at the toe
+  # Fig. 14, D = 3 m, "Computed" (ABAQUS) points
+  small_displacement:
+  - {head_displacement_m: 0.0033, head_force_mn: 0.228}
+  - {head_displacement_m: 0.0054, head_force_mn: 0.406}
+  - {head_displacement_m: 0.0082, head_force_mn: 0.597}
+  - {head_displacement_m: 0.0144, head_force_mn: 0.994}
+  - {head_displacement_m: 0.0207, head_force_mn: 1.383}
+  - {head_displacement_m: 0.0346, head_force_mn: 2.130}
