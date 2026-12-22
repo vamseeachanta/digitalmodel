@@ -206,6 +206,37 @@ class FreespanVIVFatigue:
             wave_fatigue_check_required=allow.wave_fatigue_check_required,
         )
 
+    def assess_modes(
+        self,
+        modes,
+        *,
+        gamma_s: float = 1.0,
+        psi_alpha_IL: float = 1.0,
+    ):
+        """Damage from FE modes in place of the beam formula (#3839, first slice).
+
+        ``modes`` is a sequence of :class:`span_modes.SpanMode` (or a table loaded with
+        :func:`span_modes.load_span_modes`). Each mode's response amplitude A/D comes from the
+        F105 response model at that mode's own frequency (reduced velocity); the cross-flow
+        model already includes R_k, so R_k = 1 in the stress range. The stress range is
+        F105 Sec. 4: ``2 A (A/D) psi_alpha,IL gamma_s`` (IL) or ``2 A (A/D) R_k gamma_s`` (CF).
+        One current speed; wave scatter and direct wave loading are not included.
+        """
+        from .span_modes import modal_fatigue, span_modes
+
+        modes = span_modes(modes)
+        inp, alpha, KC = self._resolve_wave_input()
+        freq = SpanNaturalFrequency(inp).compute()
+        amplitudes = []
+        for mode in modes:
+            f = mode.frequency_hz
+            Ks = SpanOnsetScreening(inp, f, f, freq.m_effective_kgm).screening_flags().Ks
+            amp = SpanVIVAmplitude(inp, Ks, f, f, freq.EI_Nm2, freq.m_effective_kgm)
+            amplitudes.append(amp.il_amplitude_over_D() if mode.direction == "IL"
+                              else amp.cf_amplitude_over_D(alpha=alpha, KC=KC))
+        return modal_fatigue(inp, modes, amplitudes, R_k=1.0,
+                             psi_alpha_IL=psi_alpha_IL, gamma_s=gamma_s)
+
     def resolved_input(self) -> PipeSpanInput:
         """Input copy with the wave induced velocity resolved from the sea state."""
         return self._resolve_wave_input()[0]
