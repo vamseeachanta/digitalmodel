@@ -93,6 +93,27 @@ def test_refuses_triangle_that_collapses_in_float32(tmp_path, writer):
 
 
 @pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("dx, match", [(11 / 128, "reversed"), (10 / 128, "zero-area")])
+def test_refuses_triangle_reversed_or_created_by_float32(tmp_path, writer, dx, match):
+    """Review r2 point 1. Input double area dx - 2 x 5/128: +1/128 m^2 for
+    dx = 11/128 m, zero for dx = 10/128 m. Spacing near 1e6 m is 1/16 = 8/128 m,
+    so 11/128, 10/128 and 5/128 all store as 8/128 and the stored double area is
+    8/128 - 2 x 8/128 = -8/128 m^2: a +1/256 m^2 face flips to -1/32 m^2 and a
+    line becomes that face. Both are refused before any file is written."""
+    def f32(v):
+        return struct.unpack("<f", struct.pack("<f", v))[0]
+
+    for v in (1e6 + 11 / 128, 1e6 + 10 / 128, 1e6 + 5 / 128):
+        assert f32(v) == 1e6 + 8 / 128
+    assert dx - 2 * 5 / 128 == (1 / 128 if dx == 11 / 128 else 0.0)
+    pts = ((1e6, 0.0, 0.0), (1e6 + dx, 2.0, 0.0), (1e6 + 5 / 128, 1.0, 0.0))
+    g = CadGeometry(pts, (GeometryEntity("triangle", (0, 1, 2)),), M, "obj")
+    with pytest.raises(CadExportError, match=match):
+        writer(g, tmp_path / "face")
+    assert not (tmp_path / "face").exists()
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
 def test_refuses_concave_polygon_read_from_obj(tmp_path, writer):
     """Review r1 point 2. Shoelace area of (0,0) (3,0) (3,3) (2,1) (0,3) is
     (0 + 9 - 3 + 6 + 0) / 2 = 6 m^2; the fan from vertex 1 gives signed areas
@@ -122,7 +143,7 @@ def test_refuses_star_and_non_planar_polygons(tmp_path, writer):
 
 def test_convex_pentagon_far_from_origin_is_exported(tmp_path):
     """Convex polygon with a straight (collinear) vertex at x = 1e6 m: fan
-    areas 1, 1 and 2 m^2 sum to the shoelace area 4 m^2 of the 2 x 2 m square."""
+    areas 1, 2 and 1 m^2 in fan order sum to the shoelace area 4 m^2 of the 2 x 2 m square."""
     x0 = 1000000.0
     pts = ((x0, 0.0, 0.0), (x0 + 1, 0.0, 0.0), (x0 + 2, 0.0, 0.0), (x0 + 2, 2.0, 0.0), (x0, 2.0, 0.0))
     geometry = CadGeometry(pts, (GeometryEntity("polygon", (1, 2, 3, 4, 0)),), M, "dxf")

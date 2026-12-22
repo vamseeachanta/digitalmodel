@@ -8,7 +8,8 @@ a triangle fan from their first vertex, which is exact only for convex planar
 polygons; a concave, self-intersecting or non-planar polygon refuses the export
 (a fan would add or reverse area). No welding, repair or re-orientation is
 applied: winding is kept, and a triangle whose stored float32 vertices have
-zero area refuses the export instead of being dropped. Areas and STL normals
+zero area, in the input or as stored, refuses the export instead of being
+dropped, and so does a triangle whose stored winding is reversed. Areas and STL normals
 are computed from the float32 coordinates that are written, so a triangle that
 collapses on rounding (e.g. two vertices 0.01 m apart near x = 1e6 m, where the
 float32 spacing is 2**-4 = 0.0625 m) is refused.
@@ -114,9 +115,10 @@ def _check_convex_planar(pts: list[Point3D]) -> list[float]:
 def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]], int]:
     """Return (triangles as point-index triples, count of skipped non-surface entities).
 
-    Polygon shape is checked on the input coordinates; every triangle's area,
-    and for a polygon its orientation against the polygon normal, on the
-    float32 coordinates that are written (``stored_point``).
+    Polygon shape, and a standalone triangle's area, are checked on the input
+    coordinates; every triangle's area, and its orientation against the input
+    normal (the polygon's Newell normal or the triangle's own cross product),
+    on the float32 coordinates that are written (``stored_point``).
     """
     triangles: list[tuple[int, int, int]] = []
     skipped = 0
@@ -136,14 +138,19 @@ def surface_triangles(geometry: CadGeometry) -> tuple[list[tuple[int, int, int]]
             indices.pop()  # a closed loop repeats its first index
         if len(indices) < 3:
             raise CadExportError("a surface entity needs at least three vertices")
-        normal = _check_convex_planar([geometry.points[i] for i in indices]) if len(indices) > 3 else None
+        if len(indices) > 3:
+            normal = _check_convex_planar([geometry.points[i] for i in indices])
+        else:
+            normal = _cross(*(geometry.points[i] for i in indices))
+            if not math.hypot(*normal) > 0.0:
+                raise CadExportError("zero-area triangle; the exporter does not repair geometry")
         for k in range(1, len(indices) - 1):
             tri = (indices[0], indices[k], indices[k + 1])
             n = _cross(*(at(i) for i in tri))
             if not math.hypot(*n) > 0.0:
                 raise CadExportError("zero-area triangle; the exporter does not repair geometry")
-            if normal is not None and not _dot(n, normal) > 0.0:
-                raise CadExportError("polygon fan triangle reversed after float32 rounding")
+            if not _dot(n, normal) > 0.0:
+                raise CadExportError("triangle reversed after float32 rounding")
             triangles.append(tri)
     if not triangles:
         raise CadExportError("geometry has no triangle or polygon faces to export")
