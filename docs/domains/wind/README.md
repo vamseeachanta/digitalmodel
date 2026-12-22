@@ -150,3 +150,13 @@ gust spectrum, dynamic analysis and squalls. The records are in
 `src/digitalmodel/wind/data/mooring_code_methods.yml`. The same command writes the
 [HTML edition](mooring-wind-basis.html), which shows the code summary on each code name.
 Run `python -m digitalmodel.wind.mooring_report --write` after any change.
+
+### Loads as pressure (#5003)
+
+[loads-as-pressure.md](loads-as-pressure.md) follows wind and current from speed to pressure to
+force for MEG4, PIANC, BS 6349-1, UFC, API RP 2SK, DNV-RP-C205/OS-E301, ISO 19901-1 and API RP 2A,
+on a generic ship, barge, dolphin and offshore mooring. It adds the UFC current method (checked
+against UFC Table 4-6), water densities and the DNV current profile to the register, and a study of
+which step moves the force most. The per-code records are in
+`src/digitalmodel/wind/data/pressure_chain_codes.yml`. Run
+`python -m digitalmodel.wind.pressure_report --write` after any change.

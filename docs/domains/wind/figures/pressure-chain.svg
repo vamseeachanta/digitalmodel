@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="300" role="img">
+<title>From a speed to a force: the eight steps every code takes</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">From a speed to a force: the eight steps every code takes</text>
+<rect x="15.0" y="70.0" width="128.0" height="92.0" fill="#c4ddeb" stroke="#0072B2" stroke-width="0.6"><title>Step 1, Speed: averaging period. Codes choose: 1 h, 10 min, 1 min; 30 s, 3 s</title></rect>
+<rect x="15.0" y="70" width="128" height="8" fill="#0072B2"/>
+<text x="79.0" y="102.0" class="b" text-anchor="middle">1. Speed</text>
+<text x="79.0" y="124.0" class="s" text-anchor="middle">averaging period</text>
+<path d="M144.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="79.0" y="188.0" class="s" text-anchor="middle">1 h, 10 min, 1 min</text>
+<text x="79.0" y="204.0" class="s" text-anchor="middle">30 s, 3 s</text>
+<rect x="156.0" y="70.0" width="128.0" height="92.0" fill="#d7ebf7" stroke="#56B4E9" stroke-width="0.6"><title>Step 2, Height: profile to the area. Codes choose: 10 m flat, 1/7 power, Froya</title></rect>
+<rect x="156.0" y="70" width="128" height="8" fill="#56B4E9"/>
+<text x="220.0" y="102.0" class="b" text-anchor="middle">2. Height</text>
+<text x="220.0" y="124.0" class="s" text-anchor="middle">profile to the area</text>
+<path d="M285.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="220.0" y="188.0" class="s" text-anchor="middle">10 m flat, 1/7 power, Froya</text>
+<rect x="297.0" y="70.0" width="128.0" height="92.0" fill="#c4e7dd" stroke="#009E73" stroke-width="0.6"><title>Step 3, Density: rho of air or water. Codes choose: air 1.22 to 1.28; water 999 to 1026</title></rect>
+<rect x="297.0" y="70" width="128" height="8" fill="#009E73"/>
+<text x="361.0" y="102.0" class="b" text-anchor="middle">3. Density</text>
+<text x="361.0" y="124.0" class="s" text-anchor="middle">rho of air or water</text>
+<path d="M426.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="361.0" y="188.0" class="s" text-anchor="middle">air 1.22 to 1.28</text>
+<text x="361.0" y="204.0" class="s" text-anchor="middle">water 999 to 1026</text>
+<rect x="438.0" y="70.0" width="128.0" height="92.0" fill="#c4ddeb" stroke="#0072B2" stroke-width="0.6"><title>Step 4, Pressure: q = 0.5 rho V^2. Codes choose: Pa; follows the square of V</title></rect>
+<rect x="438.0" y="70" width="128" height="8" fill="#0072B2"/>
+<text x="502.0" y="102.0" class="b" text-anchor="middle">4. Pressure</text>
+<text x="502.0" y="124.0" class="s" text-anchor="middle">q = 0.5 rho V^2</text>
+<path d="M567.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="502.0" y="188.0" class="s" text-anchor="middle">Pa</text>
+<text x="502.0" y="204.0" class="s" text-anchor="middle">follows the square of V</text>
+<rect x="579.0" y="70.0" width="128.0" height="92.0" fill="#f6e7c4" stroke="#E69F00" stroke-width="0.6"><title>Step 5, Coefficient: shape, drag, blockage. Codes choose: C, Cyw, Cyc, Cd</title></rect>
+<rect x="579.0" y="70" width="128" height="8" fill="#E69F00"/>
+<text x="643.0" y="102.0" class="b" text-anchor="middle">5. Coefficient</text>
+<text x="643.0" y="124.0" class="s" text-anchor="middle">shape, drag, blockage</text>
+<path d="M708.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="643.0" y="188.0" class="s" text-anchor="middle">C, Cyw, Cyc, Cd</text>
+<rect x="720.0" y="70.0" width="128.0" height="92.0" fill="#f1dee9" stroke="#CC79A7" stroke-width="0.6"><title>Step 6, Area: projected, normal to flow. Codes choose: laden or ballast; L x T</title></rect>
+<rect x="720.0" y="70" width="128" height="8" fill="#CC79A7"/>
+<text x="784.0" y="102.0" class="b" text-anchor="middle">6. Area</text>
+<text x="784.0" y="124.0" class="s" text-anchor="middle">projected, normal to flow</text>
+<path d="M849.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="784.0" y="188.0" class="s" text-anchor="middle">laden or ballast</text>
+<text x="784.0" y="204.0" class="s" text-anchor="middle">L x T</text>
+<rect x="861.0" y="70.0" width="128.0" height="92.0" fill="#d8d8d8" stroke="#5a5a5a" stroke-width="0.6"><title>Step 7, Direction: f(theta), shielding. Codes choose: beam sector; frames, wharf</title></rect>
+<rect x="861.0" y="70" width="128" height="8" fill="#5a5a5a"/>
+<text x="925.0" y="102.0" class="b" text-anchor="middle">7. Direction</text>
+<text x="925.0" y="124.0" class="s" text-anchor="middle">f(theta), shielding</text>
+<path d="M990.0 112 l10 5 l-10 5 z" fill="#1b1b1b"/>
+<text x="925.0" y="188.0" class="s" text-anchor="middle">beam sector</text>
+<text x="925.0" y="204.0" class="s" text-anchor="middle">frames, wharf</text>
+<rect x="1002.0" y="70.0" width="128.0" height="92.0" fill="#f3d8c4" stroke="#D55E00" stroke-width="0.6"><title>Step 8, Force: F = q C A f eta. Codes choose: N, per load case</title></rect>
+<rect x="1002.0" y="70" width="128" height="8" fill="#D55E00"/>
+<text x="1066.0" y="102.0" class="b" text-anchor="middle">8. Force</text>
+<text x="1066.0" y="124.0" class="s" text-anchor="middle">F = q C A f eta</text>
+<text x="1066.0" y="188.0" class="s" text-anchor="middle">N, per load case</text>
+<text x="15.0" y="240.0" class="s">Wind and current follow the same chain. Only wind has steps 1 and 2 of any size: a current is a mean over ten minutes or more (DNV-RP-C205 4.1.7.2, p45).</text>
+<text x="15.0" y="260.0" class="s">Colour gives the kind of step: blue speed and pressure, sky blue height, green density, orange coefficient, purple area, grey direction, vermillion force.</text>
+</svg>
