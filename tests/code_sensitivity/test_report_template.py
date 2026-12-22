@@ -62,6 +62,7 @@ CASES = {
                         "PIANC WG33 (2002)"),
     "lift_point_tension": (dict(gross_mass_t=40.0, net_area_mm2=4000.0, yield_strength_mpa=355.0), N001),
     "towline_mbl": (dict(bollard_pull_t=60.0, selected_mbl_t=140.0), "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)"),
+    "splash_corrosion_allowance": (dict(design_life_yr=25.0, provided_allowance_mm=10.0), "NORSOK M-001 Rev. 4 (2004)"),
     "plate_longitudinal_buckling": (dict(breadth_mm=800.0, thickness_mm=15.0, yield_strength_mpa=355.0,
                                          applied_stress_mpa=200.0), "DNV-RP-C201"),
 }

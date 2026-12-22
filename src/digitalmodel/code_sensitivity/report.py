@@ -107,6 +107,11 @@ _REFERENCES = {
                                       interval=k in ("bollard_pull_t", "dynamic_factor"))
                     for k, v in {"bollard_pull_t": (20.0, 100.0), "dynamic_factor": (1.0, 1.5),
                                  "selected_mbl_t": (140.0, None)}.items()},
+    "splash_corrosion_allowance": {k: InputReference(v, "tests/code_sensitivity/test_splash_allowance_codes.py",
+                                                     interval=k in ("design_life_yr", "coating_credit_yr"))
+                                   for k, v in {"design_life_yr": (15.0, 25.0), "coating": ("thin", "thick"),
+                                                "coating_credit_yr": (0.0, 5.0),
+                                                "provided_allowance_mm": (10.0, None)}.items()},
     "plate_longitudinal_buckling": {k: InputReference(v, "tests/code_sensitivity/test_plate_buckling_codes.py",
                                                       interval=k in ("breadth_mm", "applied_stress_mpa",
                                                                      "material_factor"))
