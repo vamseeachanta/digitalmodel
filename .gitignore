@@ -460,6 +460,15 @@ docs/reports/*
 !/docs/reports/modules/fatigue_apps/manifest.json
 !/docs/reports/modules/fatigue_apps/README.md
 
+# Retain the deterministic parametric_hull_analysis module report deliverables (#3327).
+!/docs/reports/modules/parametric_hull_analysis/
+/docs/reports/modules/parametric_hull_analysis/*
+!/docs/reports/modules/parametric_hull_analysis/index.html
+!/docs/reports/modules/parametric_hull_analysis/changes.json
+!/docs/reports/modules/parametric_hull_analysis/results.json
+!/docs/reports/modules/parametric_hull_analysis/manifest.json
+!/docs/reports/modules/parametric_hull_analysis/README.md
+
 # Retain the deterministic HIPPS module report deliverables (#3340).
 !/docs/reports/modules/hipps/
 /docs/reports/modules/hipps/*
@@ -827,6 +836,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_subsea_trees_connectors_module_report.py
 !/scripts/reports/build_jacket_topside_module_report.py
 !/scripts/reports/build_vertical_riser_module_report.py
+!/scripts/reports/build_parametric_hull_analysis_module_report.py
 !/scripts/reports/build_pipe_capacity_module_report.py
 !/scripts/reports/build_fatigue_apps_module_report.py
 !/scripts/reports/module_report_kit.py
