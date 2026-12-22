@@ -291,6 +291,39 @@ def test_trough_just_below_minimum_is_refused(cfg):
         router(cfg)
 
 
+def test_decimal_trough_boundary_is_accepted(cfg):
+    """MBL 1000, mean 500.2, minimum 500, range 0.4: the trough is exactly 500.
+
+    In floating point 500.2 - 500 is 0.19999999999998863, below the half-range
+    0.2, so the bin was refused (#5740 review round 2).
+    """
+    assert 500.2 - 500.0 < 0.4 / 2
+    _one_bin_line(cfg, 1000.0, 500.2, 500.0, 0.4)
+    assert router(cfg)[MODULE]["lines"][0]["total_damage"] > 0.0
+
+
+def test_decimal_trough_just_below_minimum_is_refused(cfg):
+    _one_bin_line(cfg, 1000.0, 500.2, 500.0, 0.4 * (1 + 1e-12))
+    with pytest.raises(ValueError, match="trough would lie below"):
+        router(cfg)
+
+
+def test_decimal_peak_boundary_is_accepted(cfg):
+    """MBL 100.6, mean 100.2, minimum 50, range 0.8: the peak is exactly 100.6.
+
+    In floating point 100.2 + 0.4 is 100.60000000000001, above MBL.
+    """
+    assert 100.2 + 0.8 / 2 > 100.6
+    _one_bin_line(cfg, 100.6, 100.2, 50.0, 0.8)
+    assert router(cfg)[MODULE]["lines"][0]["total_damage"] > 0.0
+
+
+def test_decimal_peak_just_above_mbl_is_refused(cfg):
+    _one_bin_line(cfg, 100.6, 100.2, 50.0, 0.8 * (1 + 1e-12))
+    with pytest.raises(ValueError, match="peak"):
+        router(cfg)
+
+
 def test_peak_above_mbl_is_refused(cfg):
     """MBL 10, mean 9, minimum 2, range 4: trough 7 >= 2, but the peak is 11 kN > MBL."""
     _one_bin_line(cfg, 10.0, 9.0, 2.0, 4.0)

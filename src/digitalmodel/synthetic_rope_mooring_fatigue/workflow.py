@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import csv
 import math
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -187,6 +188,11 @@ def _check_tension_order(
         )
 
 
+def _stated(value: float) -> Decimal:
+    """The decimal value as written in the input (shortest float repr, exact)."""
+    return Decimal(repr(float(value)))
+
+
 def _check_bins(
     line_id: str,
     bins: list[dict[str, float]],
@@ -199,23 +205,34 @@ def _check_bins(
     Each bin is taken as symmetric about the mean tension: trough
     ``mean - range/2`` and peak ``mean + range/2``.  A range above MBL, a trough
     below the stated minimum tension, or a peak above MBL is refused.
+
+    The limits are inclusive and compared in decimal arithmetic on the stated
+    values (#5740 review): in binary floating point 500.2 - 500 is
+    0.19999999999998863, below a half-range of 0.2, and 100.2 + 0.4 is
+    100.60000000000001, above an MBL of 100.6, so both exact boundaries were
+    refused.  No tolerance is applied, so a range larger by a factor of
+    1 + 1e-12 is still refused.
     """
+    mbl_d = _stated(mbl)
+    mean_d = _stated(mean_tension)
+    min_d = _stated(min_tension_kn)
     for index, item in enumerate(bins):
         rng = item["tension_range_kN"]
-        if rng > mbl:
+        half_d = _stated(rng) / 2
+        if _stated(rng) > mbl_d:
             raise ValueError(
                 f"{line_id} tension_range_kN bin {index} ({rng:g}) exceeds MBL_kN ({mbl:g})"
             )
-        if 0.5 * rng > mean_tension - min_tension_kn:
+        if half_d > mean_d - min_d:
             raise ValueError(
                 f"{line_id} tension_range_kN bin {index} ({rng:g}): half the range exceeds "
-                f"mean_tension_kN - min_tension_kN ({mean_tension - min_tension_kn:g}); "
+                f"mean_tension_kN - min_tension_kN ({mean_d - min_d}); "
                 "the trough would lie below the stated minimum tension"
             )
-        if mean_tension + 0.5 * rng > mbl:
+        if mean_d + half_d > mbl_d:
             raise ValueError(
                 f"{line_id} tension_range_kN bin {index} ({rng:g}): the peak "
-                f"mean_tension_kN + range/2 ({mean_tension + 0.5 * rng:g}) exceeds "
+                f"mean_tension_kN + range/2 ({mean_d + half_d}) exceeds "
                 f"MBL_kN ({mbl:g})"
             )
 
