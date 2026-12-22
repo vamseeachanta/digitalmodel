@@ -309,8 +309,9 @@ def dnv_burst_resistance(
         t1   = t_nom * (1 - t_fab_neg/100) - t_corr
         p_b  = 2 * t1 / (D - t1) * f_cb * 2 / sqrt(3)
 
-    The edition and equation number of the standard were not re-checked
-    for this change; the form follows the ruling on issue #4636.
+    The t1 form follows DNV-OS-F101 (2013) Sec.5 C401 Table 5-6, p.71,
+    and Sec.13 D300 Eq. (13.1), p.209 (percentage tolerance on the nominal
+    wall), checked for #4182; the DNV-ST-F101 edition is not held.
 
     Args:
         D:             Nominal outside diameter [m].

@@ -2,7 +2,7 @@ name: PR fast gate
 
 # The required test check for pull requests. Target: about two minutes.
 #
-# Two parallel GitHub-hosted runners, Python 3.12:
+# Four parallel GitHub-hosted runners, Python 3.12:
 #   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
 #      through tests/OWNERS.toml. It keeps tests that read changed modules
 #      and folder audits. Unknown readers keep the whole unit. Changed tests
@@ -21,8 +21,8 @@ name: PR fast gate
 #      Contracts and explicitly selected reference cases include slow tests.
 #
 # Each runner selects from the same merge commit, then takes its share by
-# file duration. The required check verifies both results and exact coverage
-# without checking out the repository a third time.
+# file duration. The required check verifies all four results and exact coverage
+# without another repository checkout.
 
 on:
   workflow_call:
@@ -51,26 +51,48 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [1, 2]
+        runner: [1, 2, 3, 4]
     # Draft pull requests wait; the gate starts when the pull request is marked ready.
     if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      # The default pull_request checkout is the merge of the PR into its base,
-      # so HEAD^1 is the base tip and HEAD is what main will look like. A later
-      # step adds the history of main when a selected test reads older commits.
-      - name: Checkout the merge commit
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 2
-          persist-credentials: false
+      # The checkout (about 26 s) runs beside the uv cache restore (about 20 s)
+      # instead of before it. A copy of the root files (uv.lock, uv.toml,
+      # pyproject.toml) takes about a second and is all setup-uv reads. The full
+      # checkout is the one actions/checkout made: the merge of the PR into its
+      # base, depth 2, so HEAD^1 is the base tip and HEAD is what main will look
+      # like. Nothing is left out of it. A later step adds the history of main
+      # when a selected test reads older commits.
+      # tests/workflows/test_pr_checkout_overlap.py runs both steps against a local origin.
+      - name: Start the full checkout in the background
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          copy="$RUNNER_TEMP/root-files"
+          git init -q "$copy"
+          git -C "$copy" fetch -q --depth=1 --filter=blob:none --no-tags "$REPOSITORY_URL" "$MERGE_SHA"
+          git -C "$copy" sparse-checkout set --cone
+          git -C "$copy" checkout -q FETCH_HEAD
+          git init -q .
+          git remote add origin "$REPOSITORY_URL"
+          git config --local gc.auto 0
+          (
+            set +e
+            git fetch --no-tags --prune --no-recurse-submodules --depth=2 origin \
+              "+$MERGE_SHA:refs/remotes/pull/$PR_NUMBER/merge" &&
+              git checkout -q --force "refs/remotes/pull/$PR_NUMBER/merge"
+            echo $? > "$RUNNER_TEMP/full-checkout.status"
+          ) < /dev/null > "$RUNNER_TEMP/full-checkout.log" 2>&1 &
 
       # Restore only: main writes the cache (.github/workflows/uv-cache-warm.yml). Unpruned, so
       # wheels come from the cache instead of the package index.
       - name: Install uv and Python 3.12 (with cache)
         uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
         with:
+          working-directory: ${{ runner.temp }}/root-files
           python-version: "3.12"
           activate-environment: true
           enable-cache: true
@@ -78,12 +100,27 @@ jobs:
           prune-cache: false
           save-cache: false
 
+      - name: Wait for the full checkout
+        timeout-minutes: 10
+        env:
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          until [ -s "$RUNNER_TEMP/full-checkout.status" ]; do sleep 0.2; done
+          cat "$RUNNER_TEMP/full-checkout.log"
+          status=$(cat "$RUNNER_TEMP/full-checkout.status")
+          if [ "$status" != 0 ]; then
+            echo "::error::The background checkout failed with exit code $status"
+            exit 1
+          fi
+          test "$(git rev-parse HEAD)" = "$MERGE_SHA"
+          test -z "$(git status --porcelain --untracked-files=no)"
+
       - name: Select test files
         id: select
         run: |
           mkdir -p reports/fast-gate
           uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
-            --runner ${{ matrix.runner }} --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
+            --runner ${{ matrix.runner }} --runner-count 4 --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
 
       # Only for tests that read evidence at an earlier commit of main. --unshallow
       # needs the shallow checkout above; on a full one git refuses it.
@@ -128,22 +165,30 @@ jobs:
           print(render_pdf(page, page.with_suffix(".pdf")).message)
           PY
 
-      # Read data only from the scheduled sweep on main. If it failed or the
-      # artifact is unavailable, run every case the gate previously selected.
+      # Read the budget of the newest scheduled sweep on main of the last seven
+      # days that published one. A sweep publishes it when every shard wrote its
+      # JUnit report, failures included; it lists only tests that passed there,
+      # above their limit. Each nightly sweep runs every test whatever the list
+      # says. With no such budget, run every case the gate previously selected.
       - name: Read the nightly test budget
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/full-matrix-sweep.yml/runs"
-          if run=$(gh api "$endpoint?branch=main&event=schedule&status=completed&per_page=1" \
-              --jq '.workflow_runs[0] | select(.conclusion == "success") | .id') &&
-              [ -n "$run" ] &&
-              gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
-              [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
-            mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
-          else
-            echo "No complete nightly budget available. Keeping the full PR selection."
-          fi
+          since=$(date -u -d '7 days ago' +%F)
+          runs=$(gh api "$endpoint?branch=main&event=schedule&status=completed&created=>=$since&per_page=7" \
+            --jq '.workflow_runs[].id') || runs=""
+          for run in $runs; do
+            rm -rf "$RUNNER_TEMP/test-budget"
+            if gh run download "$run" --name test-budget --dir "$RUNNER_TEMP/test-budget" &&
+                [ -f "$RUNNER_TEMP/test-budget/slow-tests.txt" ]; then
+              mv "$RUNNER_TEMP/test-budget/slow-tests.txt" "$RUNNER_TEMP/slow-tests.txt"
+              echo "Test budget from nightly run $run."
+              break
+            fi
+          done
+          [ -f "$RUNNER_TEMP/slow-tests.txt" ] ||
+            echo "No nightly budget in the last seven days. Keeping the full PR selection."
 
       # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
       - name: Run the selected tests
@@ -170,25 +215,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Download both test reports
+      - name: Download all four test reports
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: pr-fast-gate-*
 
-      - name: Verify both results and the combined selection
+      - name: Verify all four results and the combined selection
         env:
           RESULT: ${{ needs.pr-tests.result }}
         run: |
-          echo "PR test runners: $RESULT"
-          test "$RESULT" = success
-          jq -ers '
-            . as [$a, $b, $first, $second] |
-            if $a.all_selected == $b.all_selected and
-               ([$a.selected[], $b.selected[]] | sort) == $a.all_selected and
-               $first.selected_count == ($a.selected | length) and
-               $second.selected_count == ($b.selected | length) and
-               $first.verdict == "pass" and $second.verdict == "pass"
-            then "\($a.all_selected | length) files or nodes, \($first.junit.tests + $second.junit.tests) tests across both runners"
-            else error("Incomplete or inconsistent PR test results")
-            end
-          ' pr-fast-gate-{1,2}/selection.json pr-fast-gate-{1,2}/result.json >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          if os.environ["RESULT"] != "success":
+              raise SystemExit("A PR test runner did not succeed")
+          folders = [Path(f"pr-fast-gate-{i}") for i in range(1, 5)]
+          selections = [json.loads((p / "selection.json").read_text()) for p in folders]
+          results = [json.loads((p / "result.json").read_text()) for p in folders]
+          expected = selections[0]["all_selected"]
+          combined = sorted(test for s in selections for test in s["selected"])
+          if combined != expected or any(s["all_selected"] != expected for s in selections):
+              raise SystemExit("Incomplete or inconsistent PR test selection")
+          if any(r["verdict"] != "pass" or r["selected_count"] != len(s["selected"])
+                 for s, r in zip(selections, results)):
+              raise SystemExit("Incomplete or failed PR test results")
+          tests = sum(r["junit"]["tests"] for r in results)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(f"{len(expected)} files or nodes, {tests} tests across four runners\n")
+          PY

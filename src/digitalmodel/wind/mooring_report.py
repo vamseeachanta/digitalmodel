@@ -5,19 +5,26 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import statistics
-from html import escape
 from pathlib import Path
 
 from digitalmodel import __version__
 from digitalmodel.reporting.provenance import Provenance, provenance_block
 from digitalmodel.wind.benchmark_report import _markdown, render
 from digitalmodel.wind.mooring import (
-    PERIODS, comparison, gust_ratios, mean_to_peak, period_mixup, spectrum_study, turbulence,
+    PERIODS, _froya, averaging_trace, comparison, gust_ratios, mean_to_peak, mixup_trace, older_api_gust,
+    period_mixup, spectrum_study, turbulence,
 )
+from digitalmodel.wind.mooring_figures import (  # noqa: F401  (chart names are part of the report API)
+    chart, choose_chart, choose_widget, mixup_figure, peak_chart, period_chart, ratio_bars, ratio_chart,
+    spread_chart, time_trace,
+)
+from digitalmodel.wind import mooring_formulas
+from digitalmodel.wind.mooring_animation import widget as animation_widget
 from digitalmodel.wind.mooring_codes import EVIDENCE, MISSING, PATH as METHODS_PATH, cell, load_methods
 from digitalmodel.wind.mooring_html import render_html
-from digitalmodel.wind.sources import REGISTER_PATH
+from digitalmodel.wind.sources import REGISTER_PATH, load_register
 
 DOCS = Path("docs/domains/wind")
 
@@ -29,31 +36,64 @@ def force_table(rows):
                        ("F0_N", "averaging_N", "code_factor_N", "F_N")]] for r in rows])
 
 
-def chart(rows, waterfall=False):
-    """Dependency-free SVG: common baseline plus floating force increments."""
-    title = "Force steps from one-hour mean" if waterfall else "Design basis force by code"
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="{110+len(rows)*48}" role="img">',
-           f'<title>{title}</title><rect width="100%" height="100%" fill="white"/>',
-           '<style>text {font:14px sans-serif;fill:black} rect,line {stroke:black}</style>',
-           f'<text x="15" y="25">{title} (N); common density 1.225 kg/m3, A = 1 m2, Cf = 1</text>']
-    scale = 600/max(r["F_N"] for r in rows)
-    for i, r in enumerate(rows):
-        y = 65+i*48
-        out.append(f'<text x="12" y="{y+16}">{escape(r["code"])}</text>')
-        pieces = [(0, r["F_N"], "#555")]
-        if waterfall:
-            base, avg = r["F0_N"], r["F0_N"]+r["averaging_N"]
-            pieces = [(0, base, "#ddd"), (base, avg, "white"), (avg, r["F_N"], "#555")]
-        for a, b, color in pieces:
-            out.append(f'<rect x="{390+min(a,b)*scale:.2f}" y="{y}" width="{abs(b-a)*scale:.2f}" height="23" fill="{color}"/>')
-        end = max(max(a, b) for a, b, _ in pieces)
-        out.append(f'<text x="{400+end*scale:.2f}" y="{y+17}">F = {r["F_N"]:.1f}</text>')
-        if i and rows[i-1]["group"] != r["group"]:
-            out.append(f'<line x1="12" x2="1120" y1="{y-12}" y2="{y-12}"/>')
-    out.append(f'<text x="15" y="{95+len(rows)*48}">' +
-               ('Light grey: hour base; white: averaging increment; dark: code factor (BS reduction).' if waterfall else
-                'Groups separated by lines: reference, mooring, global and component actions, and the onshore speed step.') + '</text></svg>')
-    return "\n".join(out)
+USED_BY = {"1 h": "API RP 2SK Method 2, DNV-OS-E301, ISO 19901-1: the base for the spectrum",
+           "10 min": "DNV-RP-C205 climate statistics; EN 1991-1-4 mean wind",
+           "1 min": "API RP 2SK Method 1, BS 6349-1, PIANC WG 153B upper end",
+           "30 s": "OCIMF MEG4, UFC 4-159-03, PIANC WG 153B lower end",
+           "3 s": "One member (API RP 2A, ISO 19901-1); ASCE 7 gust"}
+
+CAUSES = {"BS 6349-1 (2000)": "0.85 factor on the 3 s gust (convention)",
+          "API RP 2SK (2005) Method 1": "One-minute mean instead of 30 s (convention)",
+          "PIANC WG 153B (2022), 60 s": "One-minute mean instead of 30 s (convention)",
+          "PIANC WG 153B (2022), 30 s": "Same period",
+          "OCIMF MEG4 (2018)": "Governing code in this example",
+          "UFC (2016), non hurricane": "UFC gust ratio to the 30 s speed (convention)",
+          "UFC (2016), hurricane": "Hurricane gust ratio; only where the design storm is a hurricane"}
+
+GOVERNING = "OCIMF MEG4 (2018)"
+
+
+def _aligned(head, rows, numeric):
+    """Markdown table; columns in ``numeric`` align right, text columns left."""
+    align = ["---:" if i in numeric else "---" for i in range(len(head))]
+    return "\n".join("| " + " | ".join(r) + " |" for r in [head, align, *rows])
+
+
+def trace_table(rows):
+    return _aligned(["Averaging period", "Formula speed (m/s)", "Formula force (N)", "This record, largest mean (m/s)",
+                      "Window in the record (s)", "Codes that use it"],
+                     [[r["period"], f'{r["formula_m_s"]:.3f}', f'{r["formula_N"]:.1f}', f'{r["record_m_s"]:.3f}',
+                       f'{r["start_s"]:g} to {r["end_s"]:g}', USED_BY[r["period"]]] for r in rows], {1, 2, 3, 4})
+
+
+def spread_table(rows, governing=GOVERNING):
+    base = next(r["F_N"] for r in rows if r["code"] == governing)
+    return _aligned(["Basis", "Force on 1 m2 (N)", f"Against {governing.split(' (')[0]}", "Cause of the difference"],
+                     [[r["code"], f'{r["F_N"]:.1f}', f'{(r["F_N"]/base-1)*100:+.1f} %' if abs(r["F_N"]-base) > 0.05 else "0 %",
+                       CAUSES[r["code"]]] for r in rows if r["group"] == "mooring"], {1, 2})
+
+
+def figures(rows, seeds):
+    """Every figure of the page, by file name."""
+    speed, trace = averaging_trace()
+    reg = load_register()
+    curve = [tuple(p) for p in reg["durst.asce7.curve"].require()]
+    u = reg["mooring.ufc.ratios"].require()
+    ufc = {c: [(3.0, u[f"three_over_30_{c}"]/u[f"hour_over_30_{c}"]), (30.0, 1/u[f"hour_over_30_{c}"]),
+               (60.0, u[f"sixty_over_30_{c}"]/u[f"hour_over_30_{c}"]), (3600.0, 1.0)] for c in ("non_hurricane", "hurricane")}
+    older = [(t, older_api_gust(t)) for t in (3.0, 5.0, 10.0, 20.0, 30.0, 60.0)]
+    return {
+        "mooring-averaging-trace": time_trace(speed, trace),
+        "mooring-waterfall": chart(rows, True),
+        "mooring-forces": chart(rows),
+        "mooring-mixup-trace": mixup_figure(mixup_trace()),
+        "mooring-gust-ratios": ratio_chart(gust_ratios()),
+        "mooring-gust-periods": period_chart(_froya(), curve, ufc, older),
+        "mooring-gust-bars": ratio_bars(gust_ratios()),
+        "mooring-mean-to-peak": peak_chart(mean_to_peak(seeds)),
+        "mooring-choose-code": choose_chart(),
+        "mooring-spread": spread_chart(rows, GOVERNING),
+    }
 
 
 def mixup_table(rows):
@@ -96,49 +136,6 @@ def evidence_table(data):
     return "\n".join("| " + " | ".join(row) + " |" for row in [head, ["---"]*len(head), *rows])
 
 
-_SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" role="img"><title>{t}</title>'
-        '<rect width="100%" height="100%" fill="white"/><style>text {{font:14px sans-serif;fill:black}}</style>'
-        '<text x="15" y="25">{t}</text>')
-
-
-def ratio_chart(rows):
-    """Speed ratio against hourly mean speed; line pattern identifies the period."""
-    x = lambda kn: 80 + (kn-20)*7
-    y = lambda ratio: 400 - (ratio-1.0)*480
-    out = [_SVG.format(w=960, h=460, t="Short-mean speed over hourly mean, against hourly mean speed")]
-    for tick in (1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6):
-        out.append(f'<line x1="80" x2="640" y1="{y(tick):.1f}" y2="{y(tick):.1f}" stroke="#ccc"/><text x="40" y="{y(tick)+5:.1f}">{tick:.1f}</text>')
-    varying = [r for r in rows if r["speed_kn"]]
-    ufc = next(r for r in rows if r["basis"].startswith("UFC (2016), non"))
-    for key, label, dash in (("r3", "3 s", "none"), ("r30", "30 s", "9 5"), ("r60", "1 min", "2 4")):
-        points = " ".join(f'{x(r["speed_kn"])},{y(r[key]):.1f}' for r in varying)
-        out.append(f'<polyline points="{points}" fill="none" stroke="black" stroke-width="2.5" stroke-dasharray="{dash}"/>')
-        out.append(f'<text x="650" y="{y(varying[-1][key])+5:.1f}">{label}, offshore formula</text>')
-        out.append(f'<line x1="80" x2="640" y1="{y(ufc[key]):.1f}" y2="{y(ufc[key]):.1f}" stroke="#888" stroke-width="1.5" stroke-dasharray="{dash}"/>')
-        out.append(f'<text x="805" y="{y(ufc[key])+5:.1f}">{label}, UFC</text>')
-    for r in varying:
-        out.append(f'<text x="{x(r["speed_kn"])-10}" y="422">{r["speed_kn"]:g}</text>')
-    out.append('<text x="260" y="448">Hourly mean speed at 10 m (kn). Black: ISO, API, DNV. Grey: UFC (2016), non hurricane.</text></svg>')
-    return "\n".join(out)
-
-
-def peak_chart(rows):
-    """Formula value against the range of the simulated records."""
-    x = lambda force: 240 + force*0.6
-    out = [_SVG.format(w=960, h=120+len(rows)*50, t="From hourly mean to peak: force on 1 m2 (N)")]
-    for i, r in enumerate(rows):
-        y = 70+i*50
-        out.append(f'<text x="15" y="{y+5}">{r["basis"]}</text>'
-                   f'<line x1="{x(r["record_min_N"])-1:.1f}" x2="{x(r["record_max_N"])+1:.1f}" y1="{y}" y2="{y}" stroke="#999" stroke-width="12"/>'
-                   f'<circle cx="{x(r["record_mean_N"]):.1f}" cy="{y}" r="6" fill="black"/>')
-        if r["formula_N"] is not None:
-            out.append(f'<path d="M{x(r["formula_N"]):.1f} {y-13} v26" stroke="black" stroke-width="3"/>')
-        label = f'{r["record_mean_N"]:.0f}' + ("" if r["formula_N"] is None else f' (formula {r["formula_N"]:.0f})')
-        out.append(f'<text x="{x(r["record_max_N"])+14:.1f}" y="{y+5}">{label}</text>')
-    out.append(f'<text x="15" y="{95+len(rows)*50}">Grey bar: range of ten records. Dot: their mean. Upright line: conversion formula.</text></svg>')
-    return "\n".join(out)
-
-
 def generated_parts(rows, seeds, methods):
     """Every generated block of the Markdown page."""
     stats = []
@@ -147,6 +144,8 @@ def generated_parts(rows, seeds, methods):
         stats.append([key, *[f"{v:.3f}" for v in
                       (statistics.mean(values), statistics.stdev(values), min(values), max(values))]])
     return {
+        "trace": trace_table(averaging_trace()[1]),
+        "spread": spread_table(rows),
         "mooring": force_table(rows),
         "spectrum": _markdown(["Metric", "Mean across seeds", "Sample SD", "Minimum", "Maximum"], stats),
         "sources": _markdown(["Basis", "Edition and locator"], [[r["code"], r["source"]] for r in rows]),
@@ -157,6 +156,7 @@ def generated_parts(rows, seeds, methods):
         "ratios": ratio_table(gust_ratios()),
         "peaks": peak_table(mean_to_peak(seeds)),
         "turbulence": turbulence_table(turbulence()),
+        **mooring_formulas.parts(),
     }
 
 
@@ -168,11 +168,12 @@ def html_page(text, methods):
         digest = hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
         provenance.add("file", f"src/digitalmodel/wind/data/{path.name}", digest=digest, description=description)
     block = provenance_block(provenance.require())
-    return render_html(text, methods, DOCS, f'<div class="wide">{block}</div>')
+    number = re.search(r"Figure (\d+)\. How to choose", text)
+    widgets = {"choose-code": choose_widget(int(number[1]) if number else 0), "wind-animation": animation_widget()}
+    return render_html(text, methods, DOCS, f'<div class="wide">{block}</div>', widgets, mooring_formulas.mathml())
 
 
 def write():
-    from digitalmodel.wind.sources import load_register
     from digitalmodel.wind.spread_report import _write_csv, expanded_lookup_rows
 
     rows, seeds = comparison(), spectrum_study()
@@ -182,10 +183,7 @@ def write():
             writer = csv.DictWriter(stream, fieldnames=list(data[0]), lineterminator="\n")
             writer.writeheader()
             writer.writerows(data)
-    for waterfall, name in ((True, "mooring-waterfall"), (False, "mooring-forces")):
-        (DOCS/"figures"/f"{name}.svg").write_text(chart(rows, waterfall), encoding="utf-8", newline="\n")
-    figures = {"mooring-gust-ratios": ratio_chart(gust_ratios()), "mooring-mean-to-peak": peak_chart(mean_to_peak(seeds))}
-    for name, svg in figures.items():
+    for name, svg in figures(rows, seeds).items():
         (DOCS/"figures"/f"{name}.svg").write_text(svg, encoding="utf-8", newline="\n")
     page, methods = DOCS/"mooring-wind-basis.md", load_methods()
     text = render(page.read_text(encoding="utf-8"), generated_parts(rows, seeds, methods))

@@ -10,16 +10,24 @@ MEG4 checks a ship at a standard berth with a steady 30 s wind, 583.6 N here.
 Three checks before any mooring run:
 
 1. State the averaging period with every speed. A one-hour 60 kn used as a 30 s wind
-   understates the force by a factor of 1.62 (Table 6).
-2. Pick the method from the kind of mooring, not from the largest force (Tables 3 and 11).
+   understates the force by a factor of 1.62 (Table 7, Figure 4).
+2. Pick the method from the kind of mooring, not from the largest force (Tables 4 and 12, Figure 9).
 3. Take squalls separately. No conversion or spectrum on this page applies to them.
 
 These are wind-basis comparisons, not complete mooring design loads. Capacity, allowable
 load, margin and governing jurisdiction are not established; project geometry, resistance
 and design criteria are missing.
 
-Reference study, revision 2, 21 December 2026, issue #5003 extending #4974.
+Reference study, revision 3, 22 December 2026, issue #5003 extending #4974. Revision 3 adds time
+traces of the averaging periods (Figures 1 and 4), colour figures linked to their tables, two
+gust-ratio plots (Figures 6 and 7), a decision tree for the choice of code (Figure 9) and the spread
+about the governing code (Figure 10, Table 13). Revision 4 adds an animation of the averaging periods
+(Animation 1, HTML edition) and the formula behind each ratio table, in proper notation. No value of
+revision 2 or 3 changes.
 [HTML edition](mooring-wind-basis.html), with the code summary shown on each code name.
+
+The sibling page [Environmental loads as pressure](loads-as-pressure.md) follows wind and current from
+speed to pressure to force code by code, and finds which step moves the force most.
 
 ## Basis and method
 
@@ -28,11 +36,17 @@ ship mooring criterion. With 1 kn = 0.514444 m/s it is 30.86664 m/s. Inverting t
 existing Froya model gives 24.822786 m/s = 48.251678 kn (48.252 kn rounded).
 Calculations retain full precision. At 10 m:
 
+<!-- generated:formula-basis -->
+```math
+\begin{aligned}
+& I_{u} = 0.06 \left( 1 + 0.043 U_{0} \right) \\
+& U \left( t \right) = U_{0} \left[ 1 - 0.41 I_{u} \ln  \left( \frac{t}{t_{0}} \right) \right] \qquad t_{0} = 3600 \text{ s} \\
+& F = \frac{1}{2} \rho {U \left( t \right)}^{2} C_{f} A
+\end{aligned}
 ```
-Iu = 0.06 (1 + 0.043 U0)
-U(t) = U0 [1 - 0.41 Iu ln(t/3600)]
-F = 0.5 rho U(t)^2 Cf A
-```
+
+- U0: hourly mean speed at 10 m in m/s; t: averaging period in s; Iu: turbulence intensity at 10 m (DNV-RP-C205 2.3.2.12, p. 16-17; ISO 19901-1 A.3 and A.4, p38; 7.2 p18 and A.7.2 p37).
+<!-- /generated:formula-basis -->
 
 Density is 1.225 kg/m3, projected area is 1 m2 and Cf is 1.0 for every row.
 The module reuses `wind.averaging` and `wind.loads`; the BS speed factor
@@ -42,6 +56,59 @@ the resulting design speed is its one-minute rule. PIANC is a 30 to 60 s
 range, with both endpoints retained. MEG4 has no intrinsic conversion;
 Froya is the study's external bridge. The UFC ratios act on the common
 one-hour mean, so its 30 s result differs from the original 60 kn input.
+
+Animation 1 shows what the averaging periods mean. One simulated hour of the storm draws itself; the
+trailing mean on each period (1 h, 10 min, 1 min, 30 s, 3 s) sweeps along it, and the window of the
+largest mean so far on each period is marked at its level. The right panel divides each largest speed
+by the hourly mean (the gust factor) and squares it to give the force ratio: a 3 s gust 37 % above
+the hourly mean gives 88 % more force. The last frame is Figure 1 and Table 1.
+
+<!-- widget:wind-animation -->
+
+Animation 1 (HTML edition). One hour of wind and its averaging periods, at 10 m: play, pause or drag
+the time slider. With reduced motion set, the page opens on the last frame. Numbers:
+[Table 1](#table-1); formula: [Table 8](#table-8).
+
+## What each averaging period means
+
+A wind speed is a mean over a stated time. In one hour of one storm the hourly mean is the
+lowest value, and the shorter the averaging period, the higher its largest value in that hour: a
+3 s gust sits on a 30 s mean, which sits on a one-minute mean. Figure 1 draws one simulated hour of
+the storm on this page, with the window of the largest mean on each period at its level. Table 1
+gives the conversion formula beside the record, and the codes that use each period.
+
+The record is synthetic: the NPD (Froya) one-point spectrum about the hourly mean of 24.823 m/s at
+10 m, seed 0 of the ten records in Table 9. API RP 2SK recommends this spectrum (Appendix B, p59);
+ISO 19901-1 gives the one-point spectrum in the same form (A.7.4, p38-39) and DNV-RP-C205 names it
+the Froya spectrum (2.3.4.12, p20). The equation and the simulation are described under "Steady
+against spectrum wind" below.
+
+![One hour of wind and its averaging periods](figures/mooring-averaging-trace.svg)
+
+Figure 1. One simulated hour (top) and a zoom on its strongest gusts (bottom). Each thick bar spans
+the window of the largest mean on that period, at its level; the triangles give the conversion
+formula. Numbers: [Table 1](#table-1).
+
+<!-- generated:trace -->
+| Averaging period | Formula speed (m/s) | Formula force (N) | This record, largest mean (m/s) | Window in the record (s) | Codes that use it |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 h | 24.823 | 377.4 | 24.823 | 0 to 3600 | API RP 2SK Method 2, DNV-OS-E301, ISO 19901-1: the base for the spectrum |
+| 10 min | 27.085 | 449.3 | 26.510 | 954.5 to 1554.5 | DNV-RP-C205 climate statistics; EN 1991-1-4 mean wind |
+| 1 min | 29.992 | 550.9 | 29.102 | 1048.5 to 1108.5 | API RP 2SK Method 1, BS 6349-1, PIANC WG 153B upper end |
+| 30 s | 30.867 | 583.6 | 30.603 | 1069.5 to 1099.5 | OCIMF MEG4, UFC 4-159-03, PIANC WG 153B lower end |
+| 3 s | 33.773 | 698.6 | 34.076 | 1315.5 to 1318.5 | One member (API RP 2A, ISO 19901-1); ASCE 7 gust |
+<!-- /generated:trace -->
+
+Table 1. Largest mean in the hour on each averaging period, at 10 m: conversion formula and the
+record of Figure 1. Force on 1 m2 at Cf 1 and 1.225 kg/m3.
+
+- One record is one sample of the storm. Its largest means scatter about the formula; Table 9 and
+  Figure 8 give ten records.
+- In this record the largest 30 s mean lies inside the largest one-minute mean, and the largest
+  3 s gust comes about four minutes later. The code's averaging period decides which of these the
+  design takes.
+- A moored ship does not follow gusts shorter than about 30 s, so MEG4 takes the 30 s mean
+  (9.3.4.1, p208); a single member does follow a 3 s gust (API RP 2A-WSD 2.3.2.b.3, p19).
 
 ## Forces and steps
 
@@ -64,24 +131,24 @@ one-hour mean, so its 30 s result differs from the original 60 kn input.
 | UFC (2016) Figure 3-5, 3 s speed step | 37.745 | 377.4 | 495.2 | 0.0 | 872.6 |
 <!-- /generated:mooring -->
 
-Table 1. Forces and additive steps. The steps sum to the final force.
+Table 2. Forces and additive steps. The steps sum to the final force.
 [Full precision CSV](mooring-wind-basis.csv).
 
 ![Waterfall from the hour mean](figures/mooring-waterfall.svg)
 
-Figure 1. Floating increments from the hour-mean force; the BS code factor
-is a reduction. Table 1 is the accessible table view.
+Figure 2. Force steps from the hour-mean force: hour base, averaging step and code factor step.
+The BS code factor is a reduction, drawn back over the averaging step. Numbers: [Table 2](#table-2).
 
 ![Forces grouped by application](figures/mooring-forces.svg)
 
-Figure 2. Mooring rows grouped together; global and component actions remain
-separate. Table 1 is the table view. The onshore row is a speed step only.
+Figure 3. Force by code, coloured by the kind of action: mooring rows together, global and
+component actions apart. The onshore row is a speed step only. Numbers: [Table 2](#table-2).
 
 ## Source evidence and discrepancies
 
 The mooring register entries were read from held copies on 19 December 2026.
 The table gives values and locators only.
-The API RP 2SK, DNV, ISO and API RP 2A clauses behind Tables 3 and 4 were read again on
+The API RP 2SK, DNV, ISO and API RP 2A clauses behind Tables 4 and 5 were read again on
 21 December 2026.
 
 <!-- generated:sources -->
@@ -103,7 +170,7 @@ The API RP 2SK, DNV, ISO and API RP 2A clauses behind Tables 3 and 4 were read a
 | UFC (2016) Figure 3-5, 3 s speed step | UFC 4-159-03 (2016 change), Figure 3-5 |
 <!-- /generated:sources -->
 
-Table 2. Editions and locators; value-only transcription.
+Table 3. Editions and locators; value-only transcription.
 
 - MEG4 native density is 1.28 kg/m3 (2018, Appendix A p234), compared with
   1.225 here. Existing DNV density 1.226, API 1.2198 and UFC 1.221 are retained.
@@ -147,7 +214,7 @@ documents, so their text is not reproduced here; open your own copy at the page 
 | EN 1991-1-4 | Buildings and other structures; not a mooring code | Mean wind; 600 s averaging in the structural-factor procedure (Annex B, p102-105) | Peak pressure is the mean pressure times 1 + 7 Iv, with Iv the turbulence intensity (4.5, Expression 4.8, p22-23) |
 <!-- /generated:methods-mooring -->
 
-Table 3. Mooring requirement, reference speed and what is held steady.
+Table 4. Mooring requirement, reference speed and what is held steady.
 
 <!-- generated:methods-dynamic -->
 | Code | Conversion between periods | Gust spectrum | When a dynamic analysis is asked for | Squalls |
@@ -166,7 +233,7 @@ Table 3. Mooring requirement, reference speed and what is held steady.
 | EN 1991-1-4 | Through turbulence intensity, not through an averaging period (4.5, p22-23) | Used inside the structural-factor procedure (Annex B, p102-105) | not established | not established |
 <!-- /generated:methods-dynamic -->
 
-Table 4. Conversion, gust spectrum, dynamic analysis and squalls.
+Table 5. Conversion, gust spectrum, dynamic analysis and squalls.
 
 <!-- generated:methods-evidence -->
 | Code | Edition used | How it is known | Not established |
@@ -185,7 +252,7 @@ Table 4. Conversion, gust spectrum, dynamic analysis and squalls.
 | EN 1991-1-4 | 2005 with A1:2010, recommended values | confirmed register entries only | when a dynamic analysis is asked for, squalls |
 <!-- /generated:methods-evidence -->
 
-Table 5. Edition behind each entry and what is still open.
+Table 6. Edition behind each entry and what is still open.
 
 Three differences matter most:
 
@@ -203,7 +270,19 @@ Three differences matter most:
 
 The same number, 60 kn, means a different storm on each averaging period. Each row takes
 60 kn as quoted on one period. Each column gives the force on the period needed, divided by
-the force from using 60 kn unchanged. Above 1 the unchanged number is too low.
+the force from using 60 kn unchanged. Above 1 the unchanged number is too low. In symbols:
+
+<!-- generated:formula-mixup -->
+```math
+\begin{aligned}
+& V_{q} = U_{0} G \left( t_{q} \right) \qquad \text{(solved for } U_{0} \text{; } I_{u} \text{ depends on } U_{0} \text{)} \\
+& \frac{F_{\text{need}}}{F_{q}} = {\left( \frac{V_{\text{need}}}{V_{q}} \right)}^{2} = {\left( \frac{G \left( t_{\text{need}} \right)}{G \left( t_{q} \right)} \right)}^{2}
+\end{aligned}
+```
+
+- V_q: the quoted 60 kn; t_q: the period it is quoted on; t_need: the period the check needs. Same density, coefficient and area, 10 m, offshore formula G(t) as above Table 8.
+- Worked, 1 h row and 30 s column: U0 = 30.867 m/s, G(30 s) = 1.274, ratio 1.274^2 = 1.62.
+<!-- /generated:formula-mixup -->
 
 <!-- generated:mixup -->
 | 60 kn quoted as | needed as 3 s | needed as 30 s | needed as 1 min | needed as 10 min | needed as 1 h |
@@ -215,15 +294,41 @@ the force from using 60 kn unchanged. Above 1 the unchanged number is too low.
 | 1 h | 1.98 | 1.62 | 1.52 | 1.22 | 1.00 |
 <!-- /generated:mixup -->
 
-Table 6. Force ratio from a period mix-up at 60 kn and 10 m, offshore formula (DNV, ISO, API).
+Table 7. Force ratio from a period mix-up at 60 kn and 10 m, offshore formula (DNV, ISO, API).
 
 The worst case is an hourly mean taken as a 3 s gust: the force is understated by a factor
 of 1.98. The reverse nearly doubles it: 1 / 0.55 = 1.81.
 
+![The same number read on two periods](figures/mooring-mixup-trace.svg)
+
+Figure 4. 60 kn read as a 30 s mean (A) and as an hourly mean (B) are two storms. B's hourly mean
+sits on the quoted 60 kn; only A's strongest gusts reach it. On a 30 s basis B gives 1.62 times
+A's force, the 1 h row and 30 s column of [Table 7](#table-7).
+
 ## How the gust ratio changes with wind speed
 
 The offshore formula makes the sea rougher as the wind rises, so its gust ratio grows with
-speed. The UFC and ASCE curves use one ratio at every speed.
+speed. The UFC and ASCE curves use one ratio at every speed. The force ratio of Table 8 and
+Figure 7 is the gust factor squared:
+
+<!-- generated:formula-ratios -->
+```math
+\begin{aligned}
+& \frac{F_{t}}{F_{\text{1 h}}} = \frac{\frac{1}{2} \rho {V_{t}}^{2} C_{f} A}{\frac{1}{2} \rho {V_{\text{1 h}}}^{2} C_{f} A} = {\left( \frac{V_{t}}{V_{\text{1 h}}} \right)}^{2} = {G \left( t \right)}^{2} \\
+& U \left( t , z \right) = U_{0} \left[ 1 + C \ln  \left( \frac{z}{H} \right) \right] \left[ 1 - 0.41 I_{u} \left( z \right) \ln  \left( \frac{t}{t_{0}} \right) \right] \\
+& C = 0.0573 {\left( 1 + 0.148 U_{0} \right)}^{0.5} \qquad I_{u} \left( z \right) = 0.06 \left( 1 + 0.043 U_{0} \right) {\left( \frac{z}{H} \right)}^{- 0.22} \\
+& \text{at } z = H = 10 \text{ m:} \qquad G \left( t \right) = \frac{U \left( t \right)}{U_{0}} = 1 - 0.41 I_{u} \ln  \left( \frac{t}{t_{0}} \right) \\
+& \text{UFC Figure 3-5:} \qquad G \left( t \right) = \frac{r_{t / \text{30 s}}}{r_{\text{1 h/30 s}}} \\
+& \text{older API:} \qquad G \left( t \right) = 1 + \left[ 3 + 0.6 \ln  \left( \frac{\text{3 s}}{t} \right) \right] 0.15 {\left( \frac{z}{\text{20 m}} \right)}^{- 0.125}
+\end{aligned}
+```
+
+- Force follows the square of the speed, so density, coefficient and area cancel: the force ratio is the gust factor G(t) squared.
+- Offshore formula, the NPD (Froya) form: DNV-RP-C205 2.3.2.12, p. 16-17 with height; ISO 19901-1 A.3 and A.4, p38; 7.2 p18 and A.7.2 p37, confirmed here at 10 m only. U0 is the hourly mean at H = 10 m in m/s, t the averaging period in s, t0 = 3600 s, z the height in m.
+- Worked, hourly mean 60 kn = 30.867 m/s: Iu = 0.1396, G(3 s) = 1.406, so the force ratio is 1.406^2 = 1.98; G(30 s) = 1.274 gives 1.62 (Table 8).
+- UFC 4-159-03 (2016) Figure 3-5 gives r, the speed over the 30 s speed, for each period; dividing by r for one hour gives G(t). ASCE 7-02 Commentary Figure C6-2, p298, gives G(t) directly as a curve.
+- Older API gust factor: API RP 2SK B.3.1, Eq. B.11 to B.13, p60, for t up to 60 s; independent of the wind speed.
+<!-- /generated:formula-ratios -->
 
 <!-- generated:ratios -->
 | Basis | 1 min speed | 30 s speed | 3 s speed | 1 min force | 30 s force | 3 s force |
@@ -239,12 +344,23 @@ speed. The UFC and ASCE curves use one ratio at every speed.
 | Older API gust factor, any speed | 1.197 | 1.265 | 1.491 | 1.43 | 1.60 | 2.22 |
 <!-- /generated:ratios -->
 
-Table 7. Short-mean speed and force divided by their hourly values, at 10 m.
+Table 8. Short-mean speed and force divided by their hourly values, at 10 m.
 
 ![Gust ratio against wind speed](figures/mooring-gust-ratios.svg)
 
-Figure 3. The offshore 3 s ratio meets the UFC value near 90 kn hourly mean. Table 7 is the
-table view.
+Figure 5. Speed ratio against hourly mean speed. The offshore 3 s ratio meets the UFC value near
+90 kn hourly mean. Numbers: [Table 8](#table-8).
+
+![Gust factor against averaging period](figures/mooring-gust-periods.svg)
+
+Figure 6. Gust factor against averaging period. Every curve meets 1 at the hourly mean. The offshore
+formula rises with the hourly mean speed; the UFC and ASCE 7 curves do not. Numbers at 3 s, 30 s and
+one minute: [Table 8](#table-8).
+
+![Force ratio by basis and period](figures/mooring-gust-bars.svg)
+
+Figure 7. Force on the largest short mean over the hourly force, by basis and period: the speed
+ratios of Table 8 squared. Numbers: [Table 8](#table-8).
 
 - ISO 19901-1 (7.1, p17) expects the ratio of gust to hourly mean over the sea to stay below about
   1.5. The formula passes that near 84 kn hourly mean, so treat higher speeds as extrapolation.
@@ -292,12 +408,30 @@ extreme or return-period load is established from ten realizations.
 | peak_over_steady | 1.436 | 0.067 | 1.341 | 1.528 |
 <!-- /generated:spectrum -->
 
-Table 8. Between-seed scatter. Speeds in m/s, peak in N, ratio dimensionless.
+Table 9. Between-seed scatter. Speeds in m/s, peak in N, ratio dimensionless.
 [Per-seed results](mooring-spectrum-seeds.csv). The steady 30 s comparator is
 30.866640 m/s and 583.559 N. Random largest 30 s means need not equal that
 conversion-model value. The peak ratio is only a comparison to steady force.
 
 ### Mean, gust and peak side by side
+
+The record columns of Table 10 and the peak ratio of Table 9:
+
+<!-- generated:formula-peaks -->
+```math
+\begin{aligned}
+& \overline{V}_{t} \left( \tau \right) = \frac{1}{n} \sum_{k=0}^{n-1} V \left( \tau + k \Delta t \right) \qquad n = \frac{t}{\Delta t} \\
+& \frac{F_{\text{max, } t}}{F_{\text{1 h}}} = {\left( \frac{\max_{\tau} \overline{V}_{t} \left( \tau \right)}{U_{0}} \right)}^{2} \\
+& \frac{\overline{F}}{F \left( U_{0} \right)} = \frac{\overline{{V}^{2}}}{{U_{0}}^{2}} = 1 + {I_{\text{u,rec}}}^{2} \qquad I_{\text{u,rec}} = \frac{\sigma_{V}}{U_{0}} \\
+& \frac{F_{\text{peak}}}{F_{\text{30 s}}} = \frac{\max_{k} \frac{1}{2} \rho {V_{k}}^{2} C_{f} A}{\frac{1}{2} \rho {\left( U_{0} G \left( \text{30 s} \right) \right)}^{2} C_{f} A}
+\end{aligned}
+```
+
+- V(tau): the simulated record, sampled every dt = 0.5 s; the running mean uses complete windows only.
+- Records / hourly mean (Table 10): the largest running mean of each record, squared, over U0 squared. The one-hour row is the mean of the sampled force over the force of the mean speed.
+- Worked: the record's turbulence intensity is 0.1354 (Table 11), so the mean force is 1 + 0.1354^2 = 1.0183 times the force of the hourly mean: the 1.02 of Table 10.
+- peak_over_steady (Table 9): the largest sampled force over the steady 30 s force.
+<!-- /generated:formula-peaks -->
 
 <!-- generated:peaks -->
 | Force on 1 m2 | Formula (N) | Records, mean (N) | Records, range (N) | Records / hourly mean |
@@ -309,12 +443,12 @@ conversion-model value. The peak ratio is only a comparison to steady force.
 | Largest instant, 0.5 s sample | none | 837.8 | 782.6 to 891.4 | 2.22 |
 <!-- /generated:peaks -->
 
-Table 9. The conversion formula against ten simulated hours of the same storm.
+Table 10. The conversion formula against ten simulated hours of the same storm.
 
 ![From hourly mean to peak](figures/mooring-mean-to-peak.svg)
 
-Figure 4. Formula and records from the hourly mean to the largest instant. Table 9 is the
-table view.
+Figure 8. Formula and records from the hourly mean to the largest instant; the band hue gives the
+period, as in Figure 1. Numbers: [Table 10](#table-10).
 
 - The formula and the records agree within 2% on average at one minute and 30 s. One record can sit
   11% below or 10% above the formula at one minute.
@@ -330,7 +464,7 @@ table view.
 | Simulated record, periods just over 1 s to one hour | 0.1354 |
 <!-- /generated:turbulence -->
 
-Table 10. Why the records are gustier than the formula. Over the range the codes state, the
+Table 11. Why the records are gustier than the formula. Over the range the codes state, the
 spectrum and the formula carry the same turbulence. The record adds slower and faster gusts
 from outside that range.
 
@@ -350,12 +484,12 @@ are not evaluated.
 | Squall | Measured or scaled time history; without one, constant one-minute speed | DNV-OS-E301 B306 and B307; ISO 19901-1 7.4 | No spectrum and no period conversion |
 | One component | 3 s gust, constant | ISO 19901-1 A.7.2; API RP 2A 2.3.2.b.3 | Not the whole-ship force |
 
-Table 11. Screening guide to the choice of wind. The project's own criteria and the edition
+Table 12. Screening guide to the choice of wind. The project's own criteria and the edition
 in force decide. "Ten or more records" is this study's advice, not a code value.
 
 For the next analysis, run the steady check of the governing mooring code and one
 mean-plus-spectrum case from the same hourly mean, and report both on the same storm. The
-wind alone raises the peak force by a factor of about 1.44 over the steady 30 s force (Table 8).
+wind alone raises the peak force by a factor of about 1.44 over the steady 30 s force (Table 9).
 A larger rise in line tension comes from the response of the moored system. The
 [dynamic unit check](../environmental-loads/dynamic-check.md) shows that effect by period and damping.
 
@@ -369,7 +503,7 @@ A comparison shows the spread; a design needs one basis and a reason for it. Fou
    British practice: BS 6349-1. Codes for fixed platforms, members or buildings (API RP 2A,
    ISO 19901-1 local actions, ASCE 7, EN 1991-1-4) give the wind, not the mooring method.
 2. **Match the wind to the response.** Use the averaging period and gust treatment the chosen
-   code gives for the analysis (Table 11), and quote the period with every speed. Use the
+   code gives for the analysis (Table 12), and quote the period with every speed. Use the
    coefficients written for the body (MEG4 gives them for ships), not a generic Cf, and the
    code's own height and shielding rules.
 3. **Check against the most onerous code that could apply, and explain the gap.** Run the
@@ -383,11 +517,49 @@ A comparison shows the spread; a design needs one basis and a reason for it. Fou
    whether the moored system amplifies it; report each seed's maximum and their mean.
    Take squalls separately.
 
+![How to choose a code](figures/mooring-choose-code.svg)
+
+Figure 9. How to choose a code: from what is moored, and where, to the code and its wind, then
+steps 2 to 4. In the HTML edition each box is a button, and the picker below makes the same choice
+in two steps. Clauses: [Table 4](#table-4) and [Table 5](#table-5); winds: [Table 12](#table-12).
+
+<!-- widget:choose-code -->
+
 At the storm on this page (60 kn as a 30 s mean), step 1 gives MEG4 for a ship at a berth:
 583.6 N on 1 m2 at Cf 1. The other mooring codes bracket it from 504.8 N (BS 6349-1, 13.5 %
 lower) to 665.6 N (UFC, non-hurricane, 14.1 % higher), and all three causes of that range
 (gust ratio, code factor, averaging period) are convention. A design that follows MEG4 and
 states this range has considered the alternatives; it does not need to adopt the largest.
+
+![Spread about the governing code](figures/mooring-spread.svg)
+
+Figure 10. Steady force of each mooring code against the governing code, MEG4 in this example.
+Numbers and causes: [Table 13](#table-13). The percentage in Table 13:
+
+<!-- generated:formula-spread -->
+```math
+\frac{F_{c}}{F_{\text{MEG4}}} - 1 = {\left( \frac{k_{c} V_{t_{c}}}{V_{\text{30 s}}} \right)}^{2} - 1 \qquad V_{t_{c}} = U_{0} G \left( t_{c} \right)
+```
+
+- k_c: the code's speed factor, 0.85 for BS 6349-1 on the 3 s gust (34 p100), 1 otherwise; t_c: the code's averaging period. UFC takes V_c = U0 / r(1 h/30 s) from Figure 3-5.
+- Worked, API RP 2SK Method 1: (V_1min / V_30s)^2 - 1 = -5.6 % (Table 13).
+<!-- /generated:formula-spread -->
+
+<!-- generated:spread -->
+| Basis | Force on 1 m2 (N) | Against OCIMF MEG4 | Cause of the difference |
+| --- | ---: | ---: | --- |
+| BS 6349-1 (2000) | 504.8 | -13.5 % | 0.85 factor on the 3 s gust (convention) |
+| API RP 2SK (2005) Method 1 | 550.9 | -5.6 % | One-minute mean instead of 30 s (convention) |
+| PIANC WG 153B (2022), 60 s | 550.9 | -5.6 % | One-minute mean instead of 30 s (convention) |
+| PIANC WG 153B (2022), 30 s | 583.6 | 0 % | Same period |
+| OCIMF MEG4 (2018) | 583.6 | 0 % | Governing code in this example |
+| UFC (2016), non hurricane | 665.6 | +14.1 % | UFC gust ratio to the 30 s speed (convention) |
+| UFC (2016), hurricane | 757.2 | +29.8 % | Hurricane gust ratio; only where the design storm is a hurricane |
+<!-- /generated:spread -->
+
+Table 13. Mooring codes against the governing code at 60 kn as a 30 s mean, 10 m, 1 m2, Cf 1 and
+1.225 kg/m3. A gust spectrum raises the peak to about 1.44 times the steady force (Table 9); that
+gap is physics, so the dynamic case analyses it rather than stating it.
 
 ## How a project uses this
 
@@ -415,15 +587,22 @@ The tests invert the 30 s formula by hand, compute each force from the source
 factors and check each to 0.05 N. The spectrum tests check the one-sided PSD,
 the variance, seed reproducibility and the moving maxima. The tables on this
 page are regenerated by script and checked against the engine. The HTML edition is rendered
-from this file, and a test fails if the two, the data or the charts differ.
+from this file, and a test fails if the two, the data or the charts differ. The figures are
+dependency-free SVG written by `digitalmodel.wind.mooring_figures`; each period keeps one colour
+across the figures (Okabe-Ito hues, checked for colour-vision deficiency), and every mark is named
+on the figure or in its table.
 
 ## Continual improvement
 
 1. Read MEG4, PIANC, BS 6349-1, UFC and API RP 2MET again with the document open, and close the
-   entries marked not established in Table 5.
+   entries marked not established in Table 6.
 2. Read UFC Figure 3-5 in the 2020 edition and compare it with the 2016 ratios.
 3. Add the older API spectrum beside NPD, so a run that used it can be compared directly.
 4. Check spectral bandwidth and sampling against measured site wind; ten seeds illustrate
    scatter and do not establish design extremes.
 5. Add a squall time history case, scaled to the same one-minute speed.
 6. Add the MCP lookup tool for #5003, checked against this Python code.
+7. Draw a measured site record beside the synthetic one in Figure 1 when a project supplies one.
+8. Add the squall time history of item 5 to Figure 1, so a squall is seen against the stationary storm.
+9. Check the figures in print and in a forced-colours display; add a texture to the bars if either
+   loses the colour.

@@ -22,7 +22,6 @@ interFoam subprocess — true parallelism, and NO per-case timeout, unlike the
 validated framework; the only local logic is the matrix, the wall-probe patch,
 and the parabolic backbone fit.
 
-    source /usr/lib/openfoam/openfoam2312/etc/bashrc
     uv run python scripts/cfd/run_sloshing_backbone.py --work-dir $HOME/sloshing_cfd_work --workers 14
 """
 from __future__ import annotations
@@ -33,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from digitalmodel.solvers.openfoam_runtime import recorded_run
 from digitalmodel.solvers.openfoam.runner import OpenFOAMRunConfig, OpenFOAMRunner
 from digitalmodel.solvers.openfoam.validation.sloshing_2d import (
     _CASE_DEPTH,
@@ -107,7 +107,7 @@ def _run_case(work_dir: Path, hl: float, deg: float, ratio: float) -> Dict[str, 
     _patch_wall_probe(case)
     res = OpenFOAMRunner(OpenFOAMRunConfig(run_set_fields=True, to_vtk=False)).run(case)
     row: Dict[str, Any] = {"h_over_L": hl, "roll_deg": deg, "ratio": ratio,
-                           "drive_period_s": drive, "status": res.status.value,
+                           "drive_period_s": drive, **res.metadata, "status": res.status.value,
                            "runtime_s": round(res.duration_seconds, 1)}
     if res.status.value == "completed":
         try:
@@ -174,7 +174,7 @@ def collect(work_dir: Path, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "detuning_pct": round((1.0 / r_res - 1.0) * 100, 2) if r_res else None,
                 "peak_quad_at_grid_edge": at_edge,
                 "peak_runup_m": round(max(runups), 5) if runups else None,
-                "points": [{"ratio": p["ratio"], "drive_period_s": p["drive_period_s"],
+                "points": [{**recorded_run(p), "ratio": p["ratio"], "drive_period_s": p["drive_period_s"],
                             "runup_amp_m": p.get("runup_amp_m"), "quad_coeff": p.get("quad_coeff"),
                             "status": p["status"]} for p in pts],
             })
@@ -185,7 +185,7 @@ def collect(work_dir: Path, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
         })
     manifest = {
         "meta": {"generated_by": "scripts/cfd/run_sloshing_backbone.py",
-                 "solver": "interFoam (VOF), OpenFOAM ESI v2312",
+                 "solver": "interFoam (VOF), OpenCFD OpenFOAM",
                  "epic": "#1429", "issue": "#1433", "g": G,
                  "critical_depth_h_over_L": CRITICAL_DEPTH,
                  "resonance_locator": "quadrature (damping) coefficient peak — phase-based, per Bäuerlein & Avila (2021)",

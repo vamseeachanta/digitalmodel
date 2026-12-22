@@ -1,0 +1,406 @@
+# ABOUTME: Closed-form linear-wave vectors (dispersion, particle kinematics, Morison pile base shear and
+# ABOUTME: overturning moment) from Dean and Dalrymple (1991), evaluated at chosen inputs; checked by tests (#161)
+source_type: literature
+source_description: Closed-form linear (Airy) wave relations and Morison loads on a vertical circular pile (Dean and Dalrymple
+  1991, chapters 3, 4 and 12), evaluated at chosen inputs. The inputs are synthetic test choices, not values printed in
+  the source and not data for a real structure; the outputs are the formulas evaluated in double precision with Python math
+  (comparator class closed-form). Neither the formulas nor the outputs were taken from digitalmodel code. Loads are integrated
+  to still water level (no stretching), quasi-static, without current, diffraction or shielding.
+extracted_date: '2026-12-22'
+category: hydrodynamics
+subcategory: closed_form_linear_wave
+worked_examples:
+- id: deandalrymple1991_dispersion_1
+  description: 'Intermediate depth: 8 s wave in 20 m of water'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 3 (small-amplitude water wave theory): linear dispersion relation sigma^2 = g k tanh(k h), L
+    = 2 pi / k, C = sigma / k. Chapter and equation numbers not confirmed against a copy.'
+  formula: solve g*k*tanh(k*d) = (2*pi/T)^2 for k by bisection (outside digitalmodel); L = 2*pi/k; c = (2*pi/T)/k
+  inputs:
+    T: 8.0
+    d: 20.0
+    g: 9.80665
+  input_units:
+    T: s
+    d: m
+    g: m/s^2
+  outputs:
+    k: 0.07078053498187947
+    L: 88.7699606789938
+    c: 11.096245084874225
+  output_units:
+    k: 1/m
+    L: m
+    c: m/s
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_dispersion_2
+  description: 'Intermediate depth: 12 s wave in 100 m of water'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 3 (small-amplitude water wave theory): linear dispersion relation sigma^2 = g k tanh(k h), L
+    = 2 pi / k, C = sigma / k. Chapter and equation numbers not confirmed against a copy.'
+  formula: solve g*k*tanh(k*d) = (2*pi/T)^2 for k by bisection (outside digitalmodel); L = 2*pi/k; c = (2*pi/T)/k
+  inputs:
+    T: 12.0
+    d: 100.0
+    g: 9.80665
+  input_units:
+    T: s
+    d: m
+    g: m/s^2
+  outputs:
+    k: 0.028157176843015767
+    L: 223.14684963659968
+    c: 18.595570803049974
+  output_units:
+    k: 1/m
+    L: m
+    c: m/s
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_dispersion_3
+  description: 'Deep water: 6 s wave in 500 m of water (k d about 56)'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 3 (small-amplitude water wave theory): linear dispersion relation sigma^2 = g k tanh(k h), L
+    = 2 pi / k, C = sigma / k. Chapter and equation numbers not confirmed against a copy.'
+  formula: solve g*k*tanh(k*d) = (2*pi/T)^2 for k by bisection (outside digitalmodel); L = 2*pi/k; c = (2*pi/T)/k
+  inputs:
+    T: 6.0
+    d: 500.0
+    g: 9.80665
+  input_units:
+    T: s
+    d: m
+    g: m/s^2
+  outputs:
+    k: 0.1118243958163237
+    L: 56.187965616196884
+    c: 9.364660936032813
+  output_units:
+    k: 1/m
+    L: m
+    c: m/s
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_kinematics_1
+  description: '2 m, 8 s wave in 20 m: velocity at still water level and mid-depth, acceleration at mid-depth'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 4 (engineering wave properties): linear horizontal particle velocity u = (H/2) sigma cosh(k(h+z))
+    / sinh(k h) cos(theta) and local acceleration du/dt = (H/2) sigma^2 cosh(k(h+z)) / sinh(k h) sin(theta). Chapter and
+    equation numbers not confirmed against a copy.'
+  formula: k from the dispersion relation; u = (H/2)*sigma*cosh(k*(d+z))/sinh(k*d) at theta = 0 for z = 0 and z = -d/2;
+    du/dt = (H/2)*sigma^2*cosh(k*d/2)/sinh(k*d) at theta = pi/2, z = -d/2
+  inputs:
+    H: 2.0
+    T: 8.0
+    d: 20.0
+    g: 9.80665
+  input_units:
+    H: m
+    T: s
+    d: m
+    g: m/s^2
+  outputs:
+    u_swl: 0.8837809479684141
+    u_mid: 0.511058129762389
+    dudt_mid: 0.40138411650471506
+  output_units:
+    u_swl: m/s
+    u_mid: m/s
+    dudt_mid: m/s^2
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_kinematics_2
+  description: '6 m, 12 s wave in 100 m: velocity at still water level and mid-depth, acceleration at mid-depth'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 4 (engineering wave properties): linear horizontal particle velocity u = (H/2) sigma cosh(k(h+z))
+    / sinh(k h) cos(theta) and local acceleration du/dt = (H/2) sigma^2 cosh(k(h+z)) / sinh(k h) sin(theta). Chapter and
+    equation numbers not confirmed against a copy.'
+  formula: k from the dispersion relation; u = (H/2)*sigma*cosh(k*(d+z))/sinh(k*d) at theta = 0 for z = 0 and z = -d/2;
+    du/dt = (H/2)*sigma^2*cosh(k*d/2)/sinh(k*d) at theta = pi/2, z = -d/2
+  inputs:
+    H: 6.0
+    T: 12.0
+    d: 100.0
+    g: 9.80665
+  input_units:
+    H: m
+    T: s
+    d: m
+    g: m/s^2
+  outputs:
+    u_swl: 1.582094484304545
+    u_mid: 0.4087924103883688
+    dudt_mid: 0.21404320555322714
+  output_units:
+    u_swl: m/s
+    u_mid: m/s
+    dudt_mid: m/s^2
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_pile_inertia_1
+  description: 'Inertia only (Cd = 0): 1 m pile, 2 m, 8 s wave in 20 m'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 12 (wave forces): Morison force per unit length f = 0.5 rho Cd D |u| u + rho Cm (pi D^2/4) du/dt
+    on a vertical pile with linear kinematics integrated from the seabed to still water level. The amplitudes are the analytic
+    depth integrals: inertia F = rho Cm (pi D^2/4) sigma^2 (H/2) / k; drag F = 0.5 rho Cd D sigma^2 (H/2)^2 (2kh + sinh
+    2kh) / (4 k sinh^2 kh); moments about the seabed by integrating (z+h) f. Combined maximum of A cos|cos| + B sin over
+    the cycle: A + B^2/(4A) when B < 2A, otherwise B. Chapter and equation numbers not confirmed against a copy.'
+  formula: F = rho*Cm*(pi*D^2/4)*sigma^2*(H/2)/k; M = rho*Cm*(pi*D^2/4)*sigma^2*(H/2)*(d/k - (cosh(kd) - 1)/(k^2*sinh(kd)))
+  inputs:
+    H: 2.0
+    T: 8.0
+    d: 20.0
+    D: 1.0
+    Cd: 0.0
+    Cm: 2.0
+    rho: 1025.0
+    g: 9.80665
+  input_units:
+    H: m
+    T: s
+    d: m
+    D: m
+    Cd: '-'
+    Cm: '-'
+    rho: kg/m^3
+    g: m/s^2
+  outputs:
+    F_inertia_amp: 14031.679757296479
+    M_inertia_amp: 159844.94376659623
+    F_max: 14031.679757296479
+    M_max: 159844.94376659623
+  output_units:
+    F_inertia_amp: N
+    M_inertia_amp: N m
+    F_max: N
+    M_max: N m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_pile_inertia_2
+  description: 'Inertia only (Cd = 0): 3 m pile, 6 m, 12 s wave in 100 m'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 12 (wave forces): Morison force per unit length f = 0.5 rho Cd D |u| u + rho Cm (pi D^2/4) du/dt
+    on a vertical pile with linear kinematics integrated from the seabed to still water level. The amplitudes are the analytic
+    depth integrals: inertia F = rho Cm (pi D^2/4) sigma^2 (H/2) / k; drag F = 0.5 rho Cd D sigma^2 (H/2)^2 (2kh + sinh
+    2kh) / (4 k sinh^2 kh); moments about the seabed by integrating (z+h) f. Combined maximum of A cos|cos| + B sin over
+    the cycle: A + B^2/(4A) when B < 2A, otherwise B. Chapter and equation numbers not confirmed against a copy.'
+  formula: F = rho*Cm*(pi*D^2/4)*sigma^2*(H/2)/k; M = rho*Cm*(pi*D^2/4)*sigma^2*(H/2)*(d/k - (cosh(kd) - 1)/(k^2*sinh(kd)))
+  inputs:
+    H: 6.0
+    T: 12.0
+    d: 100.0
+    D: 3.0
+    Cd: 0.0
+    Cm: 2.0
+    rho: 1025.0
+    g: 9.80665
+  input_units:
+    H: m
+    T: s
+    d: m
+    D: m
+    Cd: '-'
+    Cm: '-'
+    rho: kg/m^3
+    g: m/s^2
+  outputs:
+    F_inertia_amp: 423268.2014051577
+    M_inertia_amp: 28992556.263042845
+    F_max: 423268.2014051577
+    M_max: 28992556.263042845
+  output_units:
+    F_inertia_amp: N
+    M_inertia_amp: N m
+    F_max: N
+    M_max: N m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_pile_drag_1
+  description: 'Drag only (Cm = 0): 1 m pile, 4 m, 10 s wave in 30 m'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 12 (wave forces): Morison force per unit length f = 0.5 rho Cd D |u| u + rho Cm (pi D^2/4) du/dt
+    on a vertical pile with linear kinematics integrated from the seabed to still water level. The amplitudes are the analytic
+    depth integrals: inertia F = rho Cm (pi D^2/4) sigma^2 (H/2) / k; drag F = 0.5 rho Cd D sigma^2 (H/2)^2 (2kh + sinh
+    2kh) / (4 k sinh^2 kh); moments about the seabed by integrating (z+h) f. Combined maximum of A cos|cos| + B sin over
+    the cycle: A + B^2/(4A) when B < 2A, otherwise B. Chapter and equation numbers not confirmed against a copy.'
+  formula: F = 0.5*rho*Cd*D*sigma^2*(H/2)^2*(2kd + sinh(2kd))/(4k*sinh^2(kd)); M = 0.5*rho*Cd*D*sigma^2*(H/2)^2*(d^2/4 +
+    d*sinh(2kd)/(4k) - (cosh(2kd) - 1)/(8k^2))/sinh^2(kd)
+  inputs:
+    H: 4.0
+    T: 10.0
+    d: 30.0
+    D: 1.0
+    Cd: 1.0
+    Cm: 0.0
+    rho: 1025.0
+    g: 9.80665
+  input_units:
+    H: m
+    T: s
+    d: m
+    D: m
+    Cd: '-'
+    Cm: '-'
+    rho: kg/m^3
+    g: m/s^2
+  outputs:
+    F_drag_amp: 13608.48587856984
+    M_drag_amp: 258347.5862612337
+    F_max: 13608.48587856984
+    M_max: 258347.5862612337
+  output_units:
+    F_drag_amp: N
+    M_drag_amp: N m
+    F_max: N
+    M_max: N m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_pile_combined_1
+  description: 'Drag and inertia, drag regime (B < 2A): 1 m pile, 8 m, 10 s wave in 30 m'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 12 (wave forces): Morison force per unit length f = 0.5 rho Cd D |u| u + rho Cm (pi D^2/4) du/dt
+    on a vertical pile with linear kinematics integrated from the seabed to still water level. The amplitudes are the analytic
+    depth integrals: inertia F = rho Cm (pi D^2/4) sigma^2 (H/2) / k; drag F = 0.5 rho Cd D sigma^2 (H/2)^2 (2kh + sinh
+    2kh) / (4 k sinh^2 kh); moments about the seabed by integrating (z+h) f. Combined maximum of A cos|cos| + B sin over
+    the cycle: A + B^2/(4A) when B < 2A, otherwise B. Chapter and equation numbers not confirmed against a copy.'
+  formula: drag (A) and inertia (B) amplitudes as above for shear and moment separately; max = A + B^2/(4A) if B < 2A else
+    B
+  inputs:
+    H: 8.0
+    T: 10.0
+    d: 30.0
+    D: 1.0
+    Cd: 1.0
+    Cm: 2.0
+    rho: 1025.0
+    g: 9.80665
+  input_units:
+    H: m
+    T: s
+    d: m
+    D: m
+    Cd: '-'
+    Cm: '-'
+    rho: kg/m^3
+    g: m/s^2
+  outputs:
+    F_drag_amp: 54433.94351427936
+    M_drag_amp: 1033390.3450449348
+    F_inertia_amp: 55542.88409720023
+    M_inertia_amp: 943340.6965447046
+    F_max: 68602.54758126994
+    M_max: 1248674.8389499832
+  output_units:
+    F_drag_amp: N
+    M_drag_amp: N m
+    F_inertia_amp: N
+    M_inertia_amp: N m
+    F_max: N
+    M_max: N m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true
+- id: deandalrymple1991_pile_combined_2
+  description: 'Drag and inertia, inertia regime (B >= 2A): 2 m pile, 3 m, 9 s wave in 40 m'
+  provenance_type: closed_form_evaluation
+  source: Dean, R. G. and Dalrymple, R. A., Water Wave Mechanics for Engineers and Scientists, World Scientific, 1991
+  source_version: Advanced Series on Ocean Engineering, Volume 2, World Scientific edition (1991)
+  source_section: 'Chapter 12 (wave forces): Morison force per unit length f = 0.5 rho Cd D |u| u + rho Cm (pi D^2/4) du/dt
+    on a vertical pile with linear kinematics integrated from the seabed to still water level. The amplitudes are the analytic
+    depth integrals: inertia F = rho Cm (pi D^2/4) sigma^2 (H/2) / k; drag F = 0.5 rho Cd D sigma^2 (H/2)^2 (2kh + sinh
+    2kh) / (4 k sinh^2 kh); moments about the seabed by integrating (z+h) f. Combined maximum of A cos|cos| + B sin over
+    the cycle: A + B^2/(4A) when B < 2A, otherwise B. Chapter and equation numbers not confirmed against a copy.'
+  formula: drag (A) and inertia (B) amplitudes as above for shear and moment separately; max = A + B^2/(4A) if B < 2A else
+    B
+  inputs:
+    H: 3.0
+    T: 9.0
+    d: 40.0
+    D: 2.0
+    Cd: 0.7
+    Cm: 2.0
+    rho: 1025.0
+    g: 9.80665
+  input_units:
+    H: m
+    T: s
+    d: m
+    D: m
+    Cd: '-'
+    Cm: '-'
+    rho: kg/m^3
+    g: m/s^2
+  outputs:
+    F_drag_amp: 8984.689833442855
+    M_drag_amp: 263438.7560986013
+    F_inertia_amp: 91673.86585233298
+    M_inertia_amp: 2287592.0535640833
+    F_max: 91673.86585233298
+    M_max: 2287592.0535640833
+  output_units:
+    F_drag_amp: N
+    M_drag_amp: N m
+    F_inertia_amp: N
+    M_inertia_amp: N m
+    F_max: N
+    M_max: N m
+  tolerance: 1.0e-09
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision (the wave number by bisection to machine precision); the relative
+    tolerance covers floating-point rounding and the engine's Gauss-Legendre depth integral and phase search. No printed
+    answer is compared.
+  use_as_test: true

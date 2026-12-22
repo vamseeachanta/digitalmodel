@@ -1072,7 +1072,7 @@ def build():
     if ega:
         n_cases += sum(len(l.get("points", [])) for l in ega.get("levers", []))
 
-    solver = (forced or bench or {}).get("meta", {}).get("solver", "interFoam (VOF), OpenFOAM ESI v2312")
+    solver = (forced or bench or {}).get("meta", {}).get("solver", "interFoam (VOF), OpenCFD OpenFOAM")
 
     body = f"""
 <header>
@@ -1082,7 +1082,7 @@ def build():
   gravity-driven sloshing mode; tune it near a vessel's roll period and it acts as a passive tuned-liquid
   (anti-roll) damper. This page showcases the 2D VOF CFD that pins the analytical master curve to measured
   data and shows how forced roll excites the resonance.</p>
-  <p style="margin-top:14px"><span class="badge">VERIFIED &middot; real OpenFOAM v2312</span></p>
+  <p style="margin-top:14px"><span class="badge">VERIFIED &middot; real OpenCFD OpenFOAM</span></p>
   <div class="meta">
     <div><b>Solver</b><span>{_esc(solver)}</span></div>
     <div><b>CFD cases</b><span>{n_cases} (2D)</span></div>
@@ -1090,7 +1090,7 @@ def build():
     <div><b>Resonance</b><span>at natural period</span></div>
   </div>
 </header>
-{_img("effect-of-roll.gif", "The effect of forced roll — same tank, same 70% fill. LEFT: with roll, the free surface piles up and sloshes wall-to-wall. RIGHT: without roll, it stays flat and calm. Live 2D VOF (OpenFOAM v2312) free-surface fields.", "820px")}
+{_img("effect-of-roll.gif", "The effect of forced roll — same tank, same 70% fill. LEFT: with roll, the free surface piles up and sloshes wall-to-wall. RIGHT: without roll, it stays flat and calm. Live 2D VOF (OpenCFD OpenFOAM) free-surface fields.", "820px")}
 {_natural_period_section(bench)}
 {_convergence_section(convergence)}
 {_forced_section(forced)}
@@ -1103,7 +1103,7 @@ def build():
 {_wayforward_section(research)}
 {_compute_section(compute)}
 <h2>Method &amp; provenance</h2>
-<p>2D <code>interFoam</code> (VOF) on OpenFOAM ESI v2312. Free-decay: static slip-wall tank, first-mode cosine
+<p>2D <code>interFoam</code> (VOF) on OpenCFD OpenFOAM. Free-decay: static slip-wall tank, first-mode cosine
 perturbation, FFT of the wall free-surface. Forced roll: rigid whole-mesh roll via the ESI solidBody motion
 solver, partial fill snapped to a cell face, wall run-up + tank reaction-moment reduced to in-phase / quadrature
 coefficients. Engines and validated cases ship in <code>digitalmodel</code>
@@ -1115,7 +1115,7 @@ coefficients. Engines and validated cases ship in <code>digitalmodel</code>
 {_references_section(research)}
 {_input_files_section()}
 <footer>Built by <code>scripts/capabilities/build_sloshing_cfd_showcase.py</code> from the committed CFD
-manifests. Part of the digitalmodel OpenFOAM verification suite — computed on real OpenFOAM ESI v2312, not mocked.</footer>
+manifests. Part of the digitalmodel OpenFOAM verification suite — computed on real OpenCFD OpenFOAM, not mocked.</footer>
 """
     doc = ("<!DOCTYPE html><html lang=\"en\" data-theme=\"light\"><head><meta charset=\"utf-8\">"
            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"

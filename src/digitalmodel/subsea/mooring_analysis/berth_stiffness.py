@@ -2,10 +2,24 @@
 
 Use it to see what a change of line material does before any time-domain run. Three steps:
 
-1. ``line_stiffness``: axial stiffness k = EA / L of a line of one rope, or of a main line and a tail in
-   series, 1/k = L1/EA1 + L2/EA2. EA comes from ``aqwa/rope.csv`` (modulus x area, one secant value per rope,
-   no load dependence). Where the maker gives no stretch the catalogue carries a modulus assumption; the result
-   is then flagged ``ea_is_estimate``. ``load_rope(..., modulus_gpa=)`` replaces the modulus and flags it too.
+1. ``line_stiffness``: axial stiffness k = EA / L0 of a line of one rope, or of a main line and a tail in
+   series, 1/k = L01/EA1 + L02/EA2, where L0 is the unstretched length. EA comes from ``aqwa/rope.csv``
+   (modulus x area, one secant value per rope, no load dependence): the secant at the maker's load point,
+   EA = 0.10 Fref / e10, with e10 the maker's elastic elongation at 10 % of the reference strength Fref
+   (``aqwa/rope_stretch.csv``). Samson states elongation against average break strength, so Fref is the average
+   break strength of the size (``aqwa/rope_average_break.csv``), not the catalogue MBL; Marlow states it against
+   the break load, taken as the MBL (an assumption: Marlow does not say whether that is the minimum or the
+   average). EA is tension over strain on the unstretched length, T = EA (L - L0) / L0, so the tangent stiffness
+   of the line is dT/dL = EA / L0. Give the lengths at the
+   pretension (fairlead to bitt) with ``pretension_kn``: then L0 = L / (1 + T0 / EA) and k = (EA + T0) / L, which
+   for PP/PET at 7 to 10 % MBL is 2 to 4 % above EA / L. With no pretension the lengths are unstretched lengths.
+   The result is flagged ``ea_is_estimate`` where the maker gives no stretch at 10 % of the reference strength (a
+   fibre-based surrogate from another rope, or an unchecked catalogue value), or where the maker page does not list
+   the size at the catalogue MBL, so Fref is the MBL scaled by the maker's average-to-minimum ratio, or where
+   ``rope_stretch.csv`` gives an ``estimate_reason``: the Marlow break load is not stated to be the minimum or the
+   average (marlow_12, and atlas, which borrows it), and the Turbo-75 rows take the data of the current Turbo-RC,
+   whose masses differ at five sizes. The note names the reason.
+   ``load_rope(..., modulus_gpa=)`` replaces the modulus and flags it too.
 2. ``berth_stiffness``: surge, sway and yaw stiffness of the line set, linearised about the pretensioned
    position, with optional fenders as one-sided springs.
 3. ``natural_periods``: periods from the stiffness and a mass and added mass that the caller supplies.
@@ -21,8 +35,15 @@ T = T0 + k dL. For a small ship motion d of the fairlead the force on the ship c
 
 (u is the unit vector fairlead to bitt). The second term is the geometric stiffness of the pretension. Yaw
 adds r . F0 for each line, where r is the fairlead position from the reference and F0 = T0 u, because the
-pretension force turns with the fairlead. Not modelled: heave, roll and pitch, line weight and sag, friction
-at the fairlead, fender friction and the change of the fender contact point with yaw.
+pretension force turns with the fairlead.
+
+Fender model: frictionless contact, so the reaction is normal to the ship's straight side (as in
+``berth_static``). A fender at x with tangent stiffness kf and reaction R0 at the design position adds kf to
+sway, kf a to sway-yaw and kf a^2 to yaw (a = x - reference x), and its preload adds -R0 to surge-yaw (both
+ways: the reaction tilts with the side, and the contact point slides along it) and R0 b to yaw (b = ship side y
+- reference y: a yawed side pushes its ends into the fender). The matrix is symmetric, as for any set of
+springs that store energy. Not modelled: heave, roll and pitch, line weight and sag, friction at the fairlead
+and fender friction.
 """
 
 from __future__ import annotations
@@ -85,18 +106,59 @@ def _sources_without_stretch() -> frozenset[str]:
         return frozenset(r["source"] for r in csv.DictReader(handle) if _NO_STRETCH_PHRASE in r["scope"])
 
 
+@lru_cache(maxsize=1)
+def _stretch_basis() -> dict[str, str]:
+    """Series -> ``maker``, ``surrogate`` or ``not_established`` for the EA at 10 % of the breaking load."""
+    with open(_DATA / "rope_stretch.csv", newline="", encoding="utf-8") as handle:
+        return {r["series"]: r["basis"] for r in csv.DictReader(handle)}
+
+
+@lru_cache(maxsize=1)
+def _reference_strength() -> dict[str, str]:
+    """Series -> strength the maker's elongation refers to: ``average_break`` or ``break_load``."""
+    with open(_DATA / "rope_stretch.csv", newline="", encoding="utf-8") as handle:
+        return {r["series"]: r["reference_strength"] for r in csv.DictReader(handle)}
+
+
+@lru_cache(maxsize=1)
+def _estimate_reason() -> dict[str, str]:
+    """Series -> why the maker's stretch data do not settle its EA (an unconfirmed reference strength or product)."""
+    with open(_DATA / "rope_stretch.csv", newline="", encoding="utf-8") as handle:
+        return {r["series"]: r["estimate_reason"] for r in csv.DictReader(handle) if r["estimate_reason"]}
+
+
+@lru_cache(maxsize=1)
+def _average_break_basis() -> dict[tuple[str, float], str]:
+    """(series, diameter) -> ``maker_page`` or ``scaled_from_mbl`` for the average break strength behind EA."""
+    with open(_DATA / "rope_average_break.csv", newline="", encoding="utf-8") as handle:
+        return {(r["series"], float(r["diameter_mm"])): r["basis"] for r in csv.DictReader(handle)}
+
+
 def _rope_from_row(row: dict[str, str], modulus_gpa: float | None) -> Rope:
     area = float(row["area_mm2"])
     modulus = float(row["modulus_GPa"])
     no_stretch = row["source"] in _sources_without_stretch()
+    basis = _stretch_basis().get(row["series"], "not_established")
+    reference = _reference_strength().get(row["series"], "")
+    average = _average_break_basis().get((row["series"], float(row["diameter_mm"])))
+    reason = _estimate_reason().get(row["series"], "")
     if modulus_gpa is not None:
         modulus = _finite_positive("modulus_gpa", modulus_gpa)
         estimate, note = True, f"modulus assumption {modulus:g} GPa set by the caller"
-    elif no_stretch:
+    elif no_stretch or basis == "surrogate":
         estimate = True
-        note = f"maker gives no stretch; catalogue modulus assumption {modulus:g} GPa"
+        note = f"maker gives no stretch; fibre-based estimate from another rope, modulus {modulus:g} GPa"
+    elif basis != "maker":
+        estimate = True
+        note = f"stretch at 10 % of the breaking load not established; catalogue modulus {modulus:g} GPa"
+    elif reference == "average_break" and average != "maker_page":
+        estimate = True
+        note = (f"maker elongation at 10 % of average break strength; the average is the catalogue MBL scaled by "
+                f"the maker's average-to-minimum ratio, modulus {modulus:g} GPa")
     else:
-        estimate, note = False, f"catalogue modulus {modulus:g} GPa x area"
+        estimate, note = False, f"maker elongation at 10 % of {reference.replace('_', ' ')}; modulus {modulus:g} GPa x area"
+    if reason and modulus_gpa is None:
+        estimate, note = True, f"{note}; estimate: {reason}"
     return Rope(
         series=row["series"],
         diameter_mm=float(row["diameter_mm"]),
@@ -167,15 +229,30 @@ class LineStiffness:
     tail: Rope | None
     tail_length_m: float
     ea_is_estimate: bool
+    at_pretension_kn: float = 0.0  # tension at which the lengths were given
 
     @property
     def total_length_m(self) -> float:
+        """Length at the pretension (fairlead to bitt), as given."""
         return self.main_length_m + self.tail_length_m
 
     @property
+    def unstretched_length_m(self) -> float:
+        """Sum of the unstretched lengths of main line and tail, L / (1 + T0 / EA) each."""
+        t0 = self.at_pretension_kn
+        length = self.main_length_m / (1.0 + t0 / self.main.ea_kn)
+        if self.tail is not None:
+            length += self.tail_length_m / (1.0 + t0 / self.tail.ea_kn)
+        return length
+
+    @property
     def equivalent_ea_kn(self) -> float:
-        """EA of a single rope of the same total length and stiffness."""
-        return self.k_kn_per_m * self.total_length_m
+        """EA of a single rope with the same unstretched length and stiffness: k L0.
+
+        A linear law of this EA on that length carries the pretension at the given length, so it can be handed to
+        ``berth_static.LoadStrain.linear``.
+        """
+        return self.k_kn_per_m * self.unstretched_length_m
 
     @property
     def mbl_kn(self) -> float:
@@ -190,15 +267,33 @@ class LineStiffness:
 
 
 def line_stiffness(
-    main: Rope, main_length_m: float, tail: Rope | None = None, tail_length_m: float = 0.0
+    main: Rope,
+    main_length_m: float,
+    tail: Rope | None = None,
+    tail_length_m: float = 0.0,
+    *,
+    pretension_kn: float = 0.0,
 ) -> LineStiffness:
-    """k = EA / L of a main line, or of main line and tail in series: 1/k = L1/EA1 + L2/EA2."""
+    """Tangent stiffness k = EA / L0 of a main line, or of main line and tail in series: 1/k = L01/EA1 + L02/EA2.
+
+    The lengths are those at ``pretension_kn`` (fairlead to bitt at the design position); each part's unstretched
+    length is L / (1 + T0 / EA), so 1/k = L1/(EA1 + T0) + L2/(EA2 + T0). With no pretension (the default) the
+    lengths are unstretched lengths and k = EA / L.
+    """
     main_length = _finite_positive("main line length", main_length_m)
     if (tail is None) != (tail_length_m == 0):
         raise ValueError("a tail needs both a rope and a tail length above zero")
-    flexibility = main_length / main.ea_kn
+    if (
+        isinstance(pretension_kn, bool)
+        or not isinstance(pretension_kn, (int, float))
+        or not math.isfinite(pretension_kn)
+        or pretension_kn < 0
+    ):
+        raise ValueError("pretension must be finite and not negative")
+    t0 = float(pretension_kn)
+    flexibility = main_length / (main.ea_kn + t0)
     if tail is not None:
-        flexibility += _finite_positive("tail length", tail_length_m) / tail.ea_kn
+        flexibility += _finite_positive("tail length", tail_length_m) / (tail.ea_kn + t0)
     return LineStiffness(
         k_kn_per_m=1.0 / flexibility,
         main=main,
@@ -206,6 +301,7 @@ def line_stiffness(
         tail=tail,
         tail_length_m=float(tail_length_m),
         ea_is_estimate=main.ea_is_estimate or bool(tail and tail.ea_is_estimate),
+        at_pretension_kn=t0,
     )
 
 
@@ -248,23 +344,35 @@ class StiffLine:
 
 @dataclass(frozen=True)
 class Fender:
-    """A fender at ``x_m`` along the berth as a one-sided spring in sway.
+    """A fender at ``x_m`` along the berth as a one-sided spring in sway, frictionless on the ship's side.
 
     It adds stiffness only while in contact, which is ``compression_m > 0`` at the design position.
+    ``stiffness_kn_per_m`` is the tangent stiffness there. ``reaction_kn`` is the reaction at the design position;
+    left out, it is stiffness x compression (a linear fender).
     """
 
     x_m: float
     stiffness_kn_per_m: float
     compression_m: float = 0.0
+    reaction_kn: float | None = None
 
     def __post_init__(self) -> None:
         if not math.isfinite(self.x_m) or not math.isfinite(self.compression_m) or self.compression_m < 0:
             raise ValueError("fender position and compression must be finite, compression not negative")
         _finite_positive("fender stiffness", self.stiffness_kn_per_m)
+        if self.reaction_kn is not None and (not math.isfinite(self.reaction_kn) or self.reaction_kn < 0):
+            raise ValueError("fender reaction must be finite and not negative")
 
     @property
     def engaged(self) -> bool:
         return self.compression_m > 0
+
+    @property
+    def preload_kn(self) -> float:
+        """Reaction at the design position, kN; zero when not in contact."""
+        if not self.engaged:
+            return 0.0
+        return self.stiffness_kn_per_m * self.compression_m if self.reaction_kn is None else float(self.reaction_kn)
 
 
 @dataclass(frozen=True)
@@ -291,8 +399,14 @@ def berth_stiffness(
     lines: Sequence[StiffLine],
     fenders: Sequence[Fender] = (),
     reference: tuple[float, float] = (0.0, 0.0),
+    *,
+    ship_side_y_m: float | None = None,
 ) -> BerthStiffness:
-    """Surge, sway and yaw stiffness of the line set about the pretensioned design position."""
+    """Surge, sway and yaw stiffness of the line set about the pretensioned design position.
+
+    ``ship_side_y_m`` is the y of the ship's straight side at the design position, as in
+    ``berth_static.solve_berth``. It is needed when an engaged fender carries a preload.
+    """
     lines = list(lines)
     if not lines:
         raise ValueError("at least one line is needed")
@@ -314,6 +428,9 @@ def berth_stiffness(
         jac = np.array([[1.0, 0.0, -ry], [0.0, 1.0, rx]])
         k += n * jac.T @ k_force @ jac
         k[2, 2] += n * ln.pretension_kn * (rx * up[0] + ry * up[1])
+    fenders = list(fenders)
+    if any(f.preload_kn > 0 for f in fenders) and (ship_side_y_m is None or not math.isfinite(ship_side_y_m)):
+        raise ValueError("a preloaded fender needs ship_side_y_m, the y of the ship's side at the design position")
     engaged = []
     for f in fenders:
         engaged.append(f.engaged)
@@ -323,6 +440,12 @@ def berth_stiffness(
             k[1, 2] += f.stiffness_kn_per_m * arm
             k[2, 1] += f.stiffness_kn_per_m * arm
             k[2, 2] += f.stiffness_kn_per_m * arm * arm
+            r0 = f.preload_kn
+            if r0 > 0:
+                # Reaction normal to the side: R0 tan(psi) along x, contact point sliding along the side.
+                k[0, 2] -= r0
+                k[2, 0] -= r0
+                k[2, 2] += r0 * (ship_side_y_m - reference[1])
     return BerthStiffness(matrix=k, fenders_engaged=tuple(engaged))
 
 

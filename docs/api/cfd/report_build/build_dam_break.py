@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 import pyvista as pv
 
 sys.path.insert(0, str(Path(__file__).parent))
-from house import house_style, page, plot_div, flipbook, fig_to_jpeg_b64
+from house import solver_label, house_style, page, plot_div, flipbook, fig_to_jpeg_b64
 
 CASE = Path(sys.argv[1])      # solved 288x144 reference case
 WT = Path(sys.argv[2])        # worktree root
@@ -128,6 +128,7 @@ family). Full-scale note: at prototype scale the front speed scales with √(gh)
 maps by Froude similarity to the 5–15 m deck-relative freeboards of real green-water events.</p>
 </div>"""
 
+solver_release = solver_label(CASE)
 body = f"""
 <header>
 <div class="kicker">digitalmodel &middot; CFD verification suite &middot; case 5 &middot; interactive</div>
@@ -137,7 +138,7 @@ free-surface workflow (wave loading, green water, sloshing). Issue #1165, epic #
 (hover, zoom, toggle series); the collapse animation can be scrubbed frame by frame.</div>
 <p><span class="badge">VERIFIED &mdash; surge front within 10% gate; mass conserved to &lt;10&#8315;&#8310;</span></p>
 <div class="meta">
-<div><b>Solver</b><span>interFoam (VOF), OpenFOAM ESI v2312</span></div>
+<div><b>Solver</b><span>interFoam (VOF), {solver_release}</span></div>
 <div><b>Benchmark</b><span>Martin &amp; Moyce (1952), n&sup2;=2</span></div>
 <div><b>Front deviation</b><span>mean {mc:.1%} / max {xc:.1%} (gate-corrected)</span></div>
 <div><b>Mass drift</b><span>{drift:.1e} (gate &lt; 1%)</span></div>
@@ -213,7 +214,7 @@ rigid horizontal plane.&rdquo; <i>Phil. Trans. R. Soc. Lond. A</i>, 244(882), 31
 <li>digitalmodel issue #1165; interactivity upgrade #1276; regression test
 <code>tests/solvers/openfoam/validation/test_dam_break.py</code>.</li>
 </ol>
-<p class="sub">Generated from a real OpenFOAM v2312 solve. All chart data and animation frames are computed
+<p class="sub">Generated from a real {solver_release} solve. All chart data and animation frames are computed
 directly from the solved fields of the archived case &mdash; no values are hand-entered.</p>
 """
 

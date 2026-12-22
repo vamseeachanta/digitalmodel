@@ -12,11 +12,14 @@ from dataclasses import dataclass
 from pathlib import Path
 import logging
 
+# numpy is a core dependency and the dataclass annotations below need it even
+# when the optional vision packages are missing (#4980).
+import numpy as np
+
 try:
     import pyautogui
     import PIL.Image
     import PIL.ImageGrab
-    import numpy as np
     import cv2
 except ImportError as e:
     logging.warning(f"Optional vision dependencies not installed: {e}")

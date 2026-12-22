@@ -27,12 +27,13 @@ def test_pretension_balances_at_the_target_for_every_pair(example):
 
 def test_table_values(example):
     rows = {r.name: r for r in example[2]}
-    # name: surge, sway, yaw (kN/m, kN/m, kNm/rad), periods surge, sway, yaw (s), sway with fenders, T sway, T yaw
+    # name: surge, sway, yaw (kN/m, kN/m, kNm/rad), periods surge, sway, yaw (s), sway with fenders, T sway, T yaw.
+    # Line stiffness is the tangent EA / L0 at the 7 % pretension, about 2.2 % above EA / L for PP/PET.
     expected = {
-        "PP/PET 65 t": (204.86, 286.42, 1849953, 121.81, 131.79, 71.10, 4286.4, 34.07, 41.43),
-        "PP/PET 80 t": (239.98, 335.01, 2164441, 112.55, 121.85, 65.74, 4335.0, 33.87, 40.28),
-        "HMPE 80 t with tail": (1176.41, 1470.57, 9325890, 50.83, 58.16, 31.67, 5470.6, 30.15, 26.90),
-        "HMPE 80 t, no tail": (3896.64, 5530.47, 35614768, 27.93, 29.99, 16.21, 9530.5, 22.85, 15.44),
+        "PP/PET 65 t": (209.32, 292.76, 1890800, 120.51, 130.35, 70.33, 4292.8, 34.04, 41.24),
+        "PP/PET 80 t": (245.71, 343.15, 2216856, 111.23, 120.40, 64.95, 4343.1, 33.84, 40.07),
+        "HMPE 80 t with tail": (982.36, 1262.70, 8039205, 55.63, 62.76, 34.11, 5262.7, 30.74, 28.34),
+        "HMPE 80 t, no tail": (2059.17, 2919.65, 18805499, 38.42, 41.28, 22.30, 6919.7, 26.81, 20.43),
     }
     for name, want in expected.items():
         r = rows[name]
@@ -44,10 +45,11 @@ def test_table_values(example):
 
 
 def test_hmpe_lines_are_flagged_as_estimates(example):
+    # Hyper XII takes the AmSteel-Blue stretch; Survitec gives no PP/PET stretch at 10 % MBL, so all four are flagged.
     flags = {r.name: r.ea_estimate for r in example[2]}
     assert flags == {
-        "PP/PET 65 t": False,
-        "PP/PET 80 t": False,
+        "PP/PET 65 t": True,
+        "PP/PET 80 t": True,
         "HMPE 80 t with tail": True,
         "HMPE 80 t, no tail": True,
     }

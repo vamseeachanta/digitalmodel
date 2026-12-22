@@ -50,9 +50,13 @@ documents:
     edition: "21st edition with Errata and Supplements 1-3 (2000-2007)"
     access: "public: archive.org/details/pub.cfr.api.rp-2a-wsd.2000 (incorporated by reference in 30 CFR 250)"
   ufc-4-159-03:
+    title: UFC 4-159-03 Moorings
+    edition: "Digital UFC, version 12/04/2026"
+    access: "public: published 4 December 2026 on digital.wbdg.org, linked from wbdg.org/dod/ufc/ufc-4-159-03; no page numbers. It keeps the requirements and refers to UFS 4-159-03 (not public on 21 December 2026) for the design methods"
+  ufc-4-159-03-2020:
     title: UFC 4-159-03 Design - Moorings
-    edition: "12 March 2020"
-    access: "public: www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf"
+    edition: "12 March 2020, superseded by the Digital UFC of 12/04/2026"
+    access: "public: www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf (stamped SUPERSEDED)"
   boemre-tar-677:
     title: DNV report EP034373-2011-01 for BOEMRE TA&R 677, Comparison of API, ISO and NORSOK Offshore Structural Standards
     edition: "Revision 1, 12 January 2012"
@@ -138,16 +142,32 @@ values:
   # ----- Height profiles -------------------------------------------------------
   profile.dnv.power_exponent:
     document: dnv-rp-c205
-    locator: "Section 'Wind profile and atmospheric stability', power-law profile exponent table (table number to be read)"
+    locator: "2.3.2.4-2.3.2.10, Table 2-1, p. 16"
+    locator_status: confirmed
     unit: "-"
-    meaning: "mapping terrain description -> power-law exponent"
-    value: null
+    meaning: "mapping terrain description -> power-law exponent; Table 2-1 gives an exponent for these four terrain types only"
+    value: {open_sea_with_waves: 0.12, cultivated_land_scattered_buildings: 0.16, forests_and_suburbs: 0.30, city_centres: 0.40}
   profile.dnv.roughness_z0:
     document: dnv-rp-c205
-    locator: "Section 'Wind profile and atmospheric stability', terrain roughness parameter table (table number to be read)"
+    locator: "2.3.2.4-2.3.2.10, Table 2-1, p. 16"
+    locator_status: confirmed
     unit: m
-    meaning: "mapping terrain description -> roughness length z0"
-    value: null
+    meaning: "mapping terrain description -> roughness length z0; a pair is the [low, high] range Table 2-1 gives"
+    note: "Over open sea z0 depends on the wind speed and the sea state; 2.3.2.5 gives an implicit relation for it with Charnock's constant. The range here is the table entry only."
+    value:
+      plane_ice: [1.0e-5, 1.0e-4]
+      open_sea_without_waves: 1.0e-4
+      open_sea_with_waves: [1.0e-4, 1.0e-2]
+      coastal_onshore_wind: [1.0e-3, 1.0e-2]
+      snow_surface: [1.0e-3, 6.0e-3]
+      open_country: 1.0e-2
+      mown_grass: 1.0e-2
+      fallow_field: [2.0e-2, 3.0e-2]
+      long_grass_rocky_ground: 5.0e-2
+      cultivated_land_scattered_buildings: 5.0e-2
+      pasture_land: 0.2
+      forests_and_suburbs: 0.3
+      city_centres: [1.0, 10.0]
   profile.api.power_exponent:
     document: api-rp-2met
     locator: "Wind profile clause (clause number to be read)"
@@ -460,30 +480,34 @@ values:
 
   # ----- Phase 2: moored ship, UFC 4-159-03 ----------------------------------------
   loads.ufc.air_density:
-    document: ufc-4-159-03
+    document: ufc-4-159-03-2020
     locator: "Table 4-1, p. 53"
     locator_status: confirmed
+    note: "Not established in the current edition: the Digital UFC 4-159-03 (version 12/04/2026) moved the chapter 4 wind and current force methods to UFS 4-159-03, which is not public. The value is that of the superseded 12 March 2020 PDF."
     unit: "kg/m3"
     meaning: "mass density of air"
     value: 1.221
   ship.ufc.c:
-    document: ufc-4-159-03
+    document: ufc-4-159-03-2020
     locator: "Table 4-2, p. 55"
     locator_status: confirmed
+    note: "Not established in the current edition: the Digital UFC 4-159-03 (version 12/04/2026) moved the chapter 4 wind and current force methods to UFS 4-159-03, which is not public. The value is that of the superseded 12 March 2020 PDF."
     unit: "-"
     meaning: "empirical coefficient C of the transverse drag formula (Equation 4-2)"
     value: {hull_dominated: 0.82, typical: 0.92, extensive_superstructure: 1.02}
   ship.ufc.cyw_form:
-    document: ufc-4-159-03
+    document: ufc-4-159-03-2020
     locator: "Equation 4-2, p. 55"
     locator_status: confirmed
+    note: "Not established in the current edition: the Digital UFC 4-159-03 (version 12/04/2026) moved the chapter 4 wind and current force methods to UFS 4-159-03, which is not public. The value is that of the superseded 12 March 2020 PDF."
     unit: "-"
     meaning: "constants of Cyw = C [(0.5 (hs+hh)/hr)^(2/7) As + (0.5 hh/hr)^(2/7) Ah] / Ay"
     value: {half: 0.5, hr: 10.0, exponent: 0.285714}
   ship.ufc.period:
     document: ufc-4-159-03
-    locator: "3-6, p. 36, and Table 3-9, p. 27"
+    locator: "3-7.1 (3-6, p. 36, and Table 3-9, p. 27 of the 12 March 2020 PDF)"
     locator_status: confirmed
+    note: "Unchanged from the 12 March 2020 PDF."
     unit: "s"
     meaning: "averaging period of the quasi-static design wind at 10 m"
     value: 30.0
@@ -586,3 +610,60 @@ values:
     unit: "SI"
     note: "Checked public documentation 2026-12-21; NPD formulation, not the distinct API RP 2A (1993) spectrum."
     value: {amplitude: 320.0, frequency: 172.0, n: 0.468, speed_scale: 10.0, speed_exponent: -0.75}
+
+  # ----- Loads as pressure (issue #5003, revision 4): current and water ---------
+  # Read on 22 December 2026 in the public copies named under "documents".
+  current.ufc.water_density:
+    document: ufc-4-159-03-2020
+    locator: "Table 4-1 (a) and (b), p. 53"
+    locator_status: confirmed
+    note: "Standard salt and fresh water at sea level, 15 degC. Superseded edition; see ship.ufc.c."
+    unit: "kg/m3"
+    meaning: "mass density of water by kind"
+    value: {salt: 1026.0, fresh: 999.0}
+  current.ufc.cyc:
+    document: ufc-4-159-03-2020
+    locator: "Equations 4-9 to 4-13, p. 68 and 71; Figure 4-11, p. 74"
+    locator_status: confirmed
+    note: "Fyc = 0.5 rho Vc^2 LwL T Cyc sin(theta); Cyc = C0 + (C1 - C0)(T/d)^K; C0 = 0.22 sqrt(chi); chi = LwL^2 Am/(B V); Am = Cm B T. Recommended for currents up to 1.5 m/s in wide harbours and channels (p. 71-72)."
+    unit: "-"
+    meaning: "deep-water factor on sqrt(chi), shallow-water coefficient C1, exponent K (2 for most ships and barges; 3 and 5 from few tests) and the speed limit of the method in m/s"
+    value: {c0_factor: 0.22, c1: 3.2, k: {most: 2.0, cargo_ship_carrier: 3.0, submarine: 5.0}, speed_limit: 1.5}
+  ship.ufc.wind_shape:
+    document: ufc-4-159-03-2020
+    locator: "Equation 4-3, p. 55; tabulated in Figure 4-4, p. 59"
+    locator_status: confirmed
+    note: "Shape function of the transverse wind force: (sin(theta) - a sin(n theta)) / div."
+    unit: "-"
+    meaning: "constants a, n and div of the shape function"
+    value: {a: 0.05, n: 5.0, div: 0.95}
+  current.dnv.water_density:
+    document: dnv-rp-c205
+    locator: "Appendix F, Table F-1, p. 123 (15 degC; sea water of salinity 35 per mille)"
+    locator_status: confirmed
+    unit: "kg/m3"
+    meaning: "mass density of water at 15 degC by kind"
+    value: {salt: 1025.9, fresh: 999.1}
+  current.dnv.profile:
+    document: dnv-rp-c205
+    locator: "4.1.4.1 to 4.1.4.3, p. 44-45"
+    locator_status: confirmed
+    note: "Tidal current: power law in the height above the seabed. Wind-generated current: linear or slab profile to the reference depth d0; use the profile that gives the highest load."
+    unit: "-"
+    meaning: "power-law exponent of the tidal current profile (typical value) and reference depth d0 in m of the wind-generated current"
+    value: {tidal_exponent: 0.142857, wind_reference_depth: 50.0}
+  current.dnv.averaging:
+    document: dnv-rp-c205
+    locator: "4.1.7.2, p. 45"
+    locator_status: confirmed
+    note: "For mean circulation, eddy and tidal currents an averaging period of ten minutes or longer is enough; shorter periods are needed to resolve dynamic response."
+    unit: "s"
+    meaning: "shortest averaging period for a mean current"
+    value: 600.0
+  loads.dnv.pressure_coefficient:
+    document: dnv-rp-c205
+    locator: "5.2.2, p. 47"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "pressure coefficient Cp for horizontal and vertical surfaces in p = Cp q"
+    value: 1.0

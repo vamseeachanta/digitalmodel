@@ -173,10 +173,6 @@ class TestOrcaWaveConnection(unittest.TestCase):
 class TestMCPServer(unittest.TestCase):
     """Test MCP server functionality"""
     
-    @pytest.mark.xfail(
-        strict=True, raises=(TypeError, AttributeError),
-        reason="#4980: OrcaWaveMCPServer uses description= and on_startup, absent in fastmcp 2.x",
-    )
     @patch(f'{MCP_SERVER}.OrcaWaveAPI')
     def test_server_initialization(self, mock_api_class):
         """Test MCP server initialization"""
@@ -192,10 +188,6 @@ class TestMCPServer(unittest.TestCase):
         # Verify API initialized
         mock_api_class.assert_called_once()
     
-    @pytest.mark.xfail(
-        strict=True, raises=(TypeError, AttributeError),
-        reason="#4980: OrcaWaveMCPServer uses description= and on_startup, absent in fastmcp 2.x",
-    )
     @patch(f'{MCP_SERVER}.OrcaWaveAPI')
     def test_server_tools_registered(self, mock_api_class):
         """Test that MCP tools are registered"""
@@ -208,6 +200,27 @@ class TestMCPServer(unittest.TestCase):
         # This is a simplified check
         self.assertIsNotNone(server.mcp)
         self.assertEqual(server.config.server.name, "orcawave-mcp-server")
+
+    @patch(f'{MCP_SERVER}.OrcaWaveAPI')
+    def test_lifespan_connects_and_disconnects(self, mock_api_class):
+        """#4980: start/stop hooks run through the fastmcp 2.x lifespan."""
+        import asyncio
+
+        from digitalmodel.workflows.mcp_server.orcawave.core.mcp_server import OrcaWaveMCPServer
+
+        server = OrcaWaveMCPServer()
+        server.config.orcawave.auto_connect = True
+        api = mock_api_class.return_value
+
+        async def cycle():
+            async with server._lifespan(server.mcp):
+                self.assertTrue(server.is_connected)
+                api.connect.assert_called_once()
+            api.disconnect.assert_called_once()
+            self.assertFalse(server.is_connected)
+
+        asyncio.run(cycle())
+        self.assertEqual(server.mcp.instructions, server.config.server.description)
 
 
 def run_tests():

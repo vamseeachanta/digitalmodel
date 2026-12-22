@@ -275,7 +275,7 @@ def test_a_failed_level_stops_the_chain_rather_than_solving_the_next(codes):
 
 @pytest.mark.parametrize("name", ALL_IDS)
 def test_openfoam_is_never_sourced_directly(codes, name):
-    """openfoam2312/etc/bashrc dereferences unset variables and calls
+    """OpenFOAM etc/bashrc dereferences unset variables and calls
     pop_var_context; under ``set -e`` or ``set -u`` it aborts the shell.
     Both have bitten this chain. cfd_load_openfoam saves and restores the
     caller's flags around the source."""

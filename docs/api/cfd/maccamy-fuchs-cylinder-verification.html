@@ -56,7 +56,7 @@ force — and to its small-ka Morison inertia limit. Headline regime ka = 0.955
 (D/L = 0.30), squarely in the diffraction band. Issue #1171, epic #1161.</div>
 <p><span class="badge">CFD peak inline force matches the exact MacCamy-Fuchs diffraction force (within 15%) at the correct diffraction phase — and sits well below the Morison inertia estimate, so the case genuinely discriminates diffraction physics</span></p>
 <div class="meta">
-<div><b>Solver</b><span>interFoam + forces FO, ESI v2312 (StokesII waves, #1170)</span></div>
+<div><b>Solver</b><span>interFoam + forces FO, OpenFOAM (StokesII waves, #1170)</span></div>
 <div><b>Reference</b><span>MacCamy &amp; Fuchs (1954) TM-69 — exact linear diffraction</span></div>
 <div><b>Regime</b><span>ka = 0.955, D/L = 0.30 &rarr; diffraction (ka &gt; 0.5)</span></div>
 <div><b>MacCamy-Fuchs</b><span>F<sub>0</sub> = 12.55 N at measured H = 25.5 mm</span></div>
@@ -176,7 +176,7 @@ regime and Cm.</li>
 <li>digitalmodel issue #1171 under epic #1161; frozen reference + regression test
 <code>tests/solvers/openfoam/validation/test_maccamy_fuchs.py</code>.</li>
 </ol>
-<p class="sub">Generated from a real OpenFOAM v2312 solve (inline force via the <code>forces</code> function
+<p class="sub">Generated from a real OpenFOAM solve (inline force via the <code>forces</code> function
 object) and the frozen MacCamy-Fuchs closed form. All reference curves are recomputed live from the closed
 form at build time; the only measured inputs are the CFD fields in <code>results.json</code> — no values are
 hand-entered.</p>

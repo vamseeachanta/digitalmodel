@@ -243,6 +243,7 @@ paths = [
     "tests/technical_safety/test_criteria.py",
     "tests/technical_safety/test_documented_example.py",
     "tests/technical_safety/test_fire_heat_load.py",
+    "tests/technical_safety/test_move_off.py",
     "tests/test_engine_embed_root.py",
     "tests/test_engine_mock_isolation.py",
     "tests/test_fetch_steel_shapes.py",

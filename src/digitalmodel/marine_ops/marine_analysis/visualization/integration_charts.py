@@ -22,7 +22,6 @@ Date: 2025-10-03
 Version: 1.0.0
 """
 
-import sys
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -48,8 +47,6 @@ except ImportError:
     PLOTLY_AVAILABLE = False
     warnings.warn("Plotly not available. Interactive charts disabled.")
 
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
 # Import Phase 1 & 2 modules
 try:

@@ -25,6 +25,8 @@ regression variant (3.5 s, ~3 min) reproduces the period to 0.3% and draft to 1.
 ## Reproduce
 
 ```bash
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 uv run python -c "
 from digitalmodel.solvers.openfoam.validation import FloatingBodyConfig, build_floating_body_case
 build_floating_body_case(FloatingBodyConfig(end_time=14.0, name='floating_body_decay'), '.')"

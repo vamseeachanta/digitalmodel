@@ -1,0 +1,1 @@
+- Environmental loads as pressure: a sibling page to the mooring wind basis that follows wind and current from speed to pressure to force code by code, with the UFC current method checked against UFC Table 4-6, water densities and the DNV current profile in the register, and a study of which step moves the force most (`wind.pressure_chain`, `wind.pressure_report`).

@@ -55,6 +55,12 @@ _RECORDS = {
         "Chapter 22, Table 22, selected water-service upper bounds",
     ),
     "erosion": ("api-rp-14e", "API", "1991", "Fifth edition, 2.5(a), eq. (2.14)"),
+    "b16_5": (
+        "asme-b16-5",
+        "ASME",
+        "2013",
+        "2.1 and 2.4, p. 2; 2.6, pp. 2-3; 8.2.2, p. 14 (rules only; ratings are user input)",
+    ),
 }
 
 

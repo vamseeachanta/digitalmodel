@@ -12,7 +12,7 @@ The calculation is `balance_pretension` in `digitalmodel.subsea.mooring_analysis
 | OCIMF MEG4 (2018), 1.4.3 (p. 11) | No percentage. Opposing springs work against each other, so too much pretension weakens their hold. Springs at different vertical angles can make the ship surge along the jetty |
 | OCIMF MEG4 (2018), 1.7.1 (p. 19) | No percentage. Pretension reduces movement and improves load sharing. Tend spring lines together and keep the ship from moving along the berth |
 | OCIMF MEG4 (2018), 6.2.1.2 (p. 147) | Constant-tension winches should not be left in automatic mode with the cargo system connected, because the ship can move out of position |
-| UFC 4-159-03 (2020) | No percentage found for ships at piers in a text search of the document |
+| UFC 4-159-03 (Digital UFC, version 12/04/2026) | No percentage found for ships at piers in a text search of the document, nor of the 12 March 2020 edition |
 
 Table 1. Paraphrased. Check the source before citing it. BS 6349-4 and PIANC WG 186 are not checked: `not established`.
 

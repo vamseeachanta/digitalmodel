@@ -97,21 +97,28 @@ cfd_marker_fail() { echo "FAILED $(date -u +%Y-%m-%dT%H:%M:%SZ) $*" > "${CFD_MAR
 # ---------------------------------------------------------------------------
 # Load the OpenFOAM environment.
 #
-# DELIBERATELY tolerant of `set -e` / `set -u`: openfoam2312/etc/bashrc
+# DELIBERATELY tolerant of `set -e` / `set -u`: OpenFOAM etc/bashrc
 # dereferences unset variables (WM_PROJECT_DIR) and calls pop_var_context,
 # which aborts the shell under either flag. Both have bitten this chain --
 # `set -u` first, then `set -e` separately. The flags are saved and restored
 # so callers keep their own strictness.
 cfd_load_openfoam() {
-  local bashrc="${WM_BASHRC:-/usr/lib/openfoam/openfoam2312/etc/bashrc}"
-  [ -f "$bashrc" ] || cfd_die "no OpenFOAM bashrc at $bashrc (set WM_BASHRC)"
-  local saved="$-"
+  # In a checkout the package is in src/. deploy_lane.sh ships it in dm_src/.
+  local base="$CFD_LIB/../../.." resolver root saved="$-" rc=0
+  resolver="$base/src/digitalmodel/solvers/openfoam_runtime.py"
+  if [[ ! -f "$resolver" ]]; then
+    resolver="$base/dm_src/digitalmodel/solvers/openfoam_runtime.py"
+  fi
+  root=$(python3 "$resolver") || cfd_die "cannot resolve OpenFOAM"
+  export CFD_OPENFOAM_RUNTIME="$resolver"
   set +eu
-  # shellcheck disable=SC1090
-  source "$bashrc" >/dev/null 2>&1
+  # shellcheck disable=SC1091
+  source "$root/etc/bashrc" >/dev/null || rc=$?
   case "$saved" in *e*) set -e ;; esac
   case "$saved" in *u*) set -u ;; esac
-  [ -n "${WM_PROJECT_DIR:-}" ] || cfd_die "OpenFOAM env did not load from $bashrc"
+  local version="${WM_PROJECT_VERSION:-}"
+  [[ $rc == 0 && ${WM_PROJECT_DIR:-} == "$root" && ${version#v} == "${root##*openfoam}" ]] \
+    || cfd_die "OpenFOAM environment mismatch loading $root/etc/bashrc"
 }
 
 # ---------------------------------------------------------------------------

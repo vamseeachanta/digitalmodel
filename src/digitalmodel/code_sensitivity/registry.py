@@ -15,6 +15,17 @@ from typing import Any, Mapping
 
 from . import runners as r
 from .viv import VIV_SCREENING
+from .morison import MORISON_MEMBER
+from .tank_acceleration import TANK_VERTICAL_ACCELERATION
+from .mooring_line_fatigue import MOORING_LINE_FATIGUE
+from .corroded_pipe import CORRODED_PIPE_PRESSURE
+from .tubular_column import TUBULAR_COLUMN
+from .berthing import BERTHING_ENERGY
+from .lift_point import LIFT_POINT_TENSION
+from .towline import TOWLINE_MBL
+from .splash_allowance import SPLASH_CORROSION_ALLOWANCE
+from .bracelet_anode import BRACELET_ANODE_MASS
+from .plate_buckling import PLATE_LONGITUDINAL_BUCKLING
 from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
 
 LRFD = "partial factors (LRFD)"
@@ -27,6 +38,7 @@ RISER_ONLY = {"DNV_ST_F201", "API_RP_2RD", "API_STD_2RD"}
 PIPELINE_ONLY = {"ASME_B31_8", "ASME_B31_4", "ISO_13623", "PD_8010_2"}
 WALL_CODES = (
     ("DNV_ST_F101", "DNV-ST-F101 (factors of DNV-OS-F101, 2013)", LRFD),
+    ("DNV_ST_F101@2005", "DNV-OS-F101 (January 2000, amended October 2005)", LRFD),
     ("API_RP_1111", "API RP 1111", WSD),
     ("ASME_B31_8", "ASME B31.8", WSD),
     ("ASME_B31_4", "ASME B31.4", WSD),
@@ -51,6 +63,12 @@ def _scope(code_name: str):
 def _check_wall(inputs: Mapping[str, Any]) -> None:
     if inputs["zone"] not in ("pipeline", "riser"):
         raise ValueError("zone must be 'pipeline' or 'riser'")
+
+
+def _check_required_wall(inputs: Mapping[str, Any]) -> None:
+    _check_wall(inputs)
+    if not inputs["internal_pressure_mpa"] > inputs["external_pressure_mpa"]:
+        raise ValueError("the internal pressure must exceed the external pressure; there is no wall to require otherwise")
 
 
 WALL_INPUTS: dict[str, Any] = {
@@ -90,8 +108,50 @@ COLLAPSE = ModuleEntry(
                 for name, label, fmt in WALL_CODES if name != "DNV_ST_F201"),
     other_codes=(OtherCode("DNV-ST-F201", "the module's F201 strategy has no collapse check"),
                  OtherCode("BS 8010-3 (1993) Annex C", "no function: the module holds the PD 8010-2 strategy only")),
-    note="Ovality enters only where the code's collapse formula uses it (the 'ovality' step).",
+    note="Ovality enters only where the code's collapse formula uses it (the 'ovality' step). "
+         "DNV-OS-F101 (2000, amended 2005) Sec. 5 D504 takes the collapse resistance on t2 and divides it by a "
+         "further 1.1; the 2013 row takes it on t1 without that divisor.",
     check_inputs=_check_wall,
+)
+
+PROPAGATION_CODES = ("DNV_ST_F101", "DNV_ST_F101@2005", "API_RP_1111", "ASME_B31_4", "ASME_B31_8", "ISO_13623", "PD_8010_2")
+_NO_PROPAGATION = "the module's strategy for this riser code has no propagating buckle check"
+
+PROPAGATING_BUCKLE = ModuleEntry(
+    module="propagating_buckle",
+    title="Pipeline propagating buckle under external pressure",
+    quantity="utilisation of the propagating buckle check", unit="-", higher_is_more_onerous=True,
+    source_modules=WALL_SOURCE,
+    shared_inputs={k: v for k, v in WALL_INPUTS.items()
+                   if k not in ("internal_pressure_mpa", "zone")} | {"external_pressure_mpa": REQUIRED},
+    input_units=WALL_UNITS,
+    codes=tuple(CodeEntry(label, FUNCTION, r.wall_propagation(name), fmt)
+                for name, label, fmt in WALL_CODES if name in PROPAGATION_CODES),
+    other_codes=(OtherCode("DNV-ST-F201", _NO_PROPAGATION), OtherCode("API RP 2RD", _NO_PROPAGATION),
+                 OtherCode("API STD 2RD", _NO_PROPAGATION)),
+    note="The pressure is the external pressure at the pipe; the check says whether a buckle that has started would "
+         "propagate. Mixed formats: DNV applies partial factors to 35 f_y alpha_fab (t2/D)^2.5; the others apply "
+         "0.80 to 24 SMYS (t/D)^2.4. DNV-ST-F101 and ISO 13623 and PD 8010-2 use the corroded wall; "
+         "API RP 1111 and ASME B31.4 and B31.8 use the nominal wall.",
+    check_inputs=lambda inputs: None,
+)
+
+REQUIRED_WALL = ModuleEntry(
+    module="required_wall_thickness",
+    title="Required nominal wall for pressure containment (burst or hoop) under internal pressure",
+    quantity="nominal wall at which the containment check reaches a utilisation of 1", unit="mm",
+    higher_is_more_onerous=True,
+    source_modules=WALL_SOURCE,
+    shared_inputs={k: v for k, v in WALL_INPUTS.items() if k != "wall_thickness_m"}
+    | {"internal_pressure_mpa": REQUIRED},
+    input_units={k: v for k, v in WALL_UNITS.items() if k != "wall_thickness_m"},
+    codes=tuple(CodeEntry(label, FUNCTION, r.wall_required(name), fmt, _scope(name)) for name, label, fmt in WALL_CODES),
+    other_codes=(OtherCode("BS 8010-3 (1993)", "no function: the module holds the PD 8010-2 strategy only"),
+                 OtherCode("49 CFR 192 and 195, 30 CFR 250", "no function in structural.analysis.wall_thickness")),
+    note="Each code's containment check is run at trial walls (bisection on the nominal wall) until its utilisation "
+         "is 1, so the value is the wall that code needs at this pressure, including the corrosion allowance and, "
+         "where the code takes it, the mill tolerance. It is not a rounded commercial wall. No verdict is given.",
+    check_inputs=lambda inputs: _check_required_wall(inputs),
 )
 
 # ---------------------------------------------------------------- S-N fatigue
@@ -318,6 +378,59 @@ LIFT_DYNAMIC_FACTOR = ModuleEntry(
     check_inputs=_check_lift,
 )
 
+# ---------------------------------------------------------------- berth mooring: working limit of one line
+
+
+def _check_berth_line(inputs: Mapping[str, Any]) -> None:
+    if inputs["material"] not in ("synthetic", "wire"):
+        raise ValueError("material must be 'synthetic' or 'wire'")
+    if not isinstance(inputs["wet_nylon"], bool):
+        raise ValueError("wet_nylon must be True or False")
+    if inputs["wet_nylon"] and inputs["material"] != "synthetic":
+        raise ValueError("wet_nylon applies to a synthetic line only")
+    for name in ("tension_kn", "line_mbl_kn", "ship_design_mbl_kn"):
+        v = inputs[name]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not v >= 0 or v == float("inf"):
+            raise ValueError(f"{name} must be a finite number, not negative")
+    if not inputs["line_mbl_kn"] > 0 or not inputs["ship_design_mbl_kn"] > 0:
+        raise ValueError("line_mbl_kn and ship_design_mbl_kn must be positive")
+    p = inputs["pretension_percent_mbl"]
+    if p is not None and (isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p < 100):
+        raise ValueError("pretension_percent_mbl must be from 0 to below 100, or None")
+
+
+_BERTH_LIMITS = "digitalmodel.subsea.mooring_analysis.berth_limits"
+_PIANC_153B = "PIANC MarCom WG 153B (2022)"
+BERTH_LINE_LIMIT = ModuleEntry(
+    module="berth_line_limit",
+    title="Berth mooring line: highest steady tension allowed in one line",
+    quantity="allowed steady line tension", unit="kN", higher_is_more_onerous=False,
+    source_modules=(_BERTH_LIMITS,),
+    shared_inputs={"tension_kn": REQUIRED, "line_mbl_kn": REQUIRED, "ship_design_mbl_kn": REQUIRED,
+                   "material": "synthetic", "wet_nylon": False, "pretension_percent_mbl": None},
+    input_units={"tension_kn": "kN", "line_mbl_kn": "kN", "ship_design_mbl_kn": "kN", "material": "-",
+                 "wet_nylon": "-", "pretension_percent_mbl": "% MBL"},
+    codes=(
+        CodeEntry("OCIMF MEG4 (2018)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_meg4,
+                  "working limit as a share of line MBL"),
+        CodeEntry("UFC 4-159-03 (2026)", f"{_BERTH_LIMITS}.line_working_limit_kn", r.berth_line_ufc,
+                  "minimum quasi-static factor of safety on new break strength"),
+        CodeEntry(_PIANC_153B, f"{_BERTH_LIMITS}.PIANC_WG153B_LIMITS", r.berth_line_pianc,
+                  "winch brake setting as a share of ship design MBL",
+                  not_comparable=lambda inputs: "gives the winch brake setting (7.5, p. 7-171) and a typical "
+                  "pretension (p. 7-166); a working limit of the line itself is not established from the clauses "
+                  "held"),
+    ),
+    other_codes=(OtherCode("BS 6349-4:2014", "not established: its clauses on mooring line loads and pretension "
+                                             "are not held in a public source the repository can cite"),),
+    note="The same line and tension go through each code. MEG4 allows 50 % of MBL for a synthetic line and 55 % for "
+         "wire; UFC 4-159-03 asks for a factor of safety of 3.0 on new break strength for both, so 33.3 %, and takes "
+         "15 % off wet nylon. The spread is one safety factor on the same breaking load, not a different physics. "
+         "MEG4 and PIANC also set the winch brake at 60 % of the ship design MBL; it renders below the MEG4 line "
+         "limit when the ship design MBL is under 0.83 of the line MBL. On pretension only PIANC gives a number (5 to 10 % of MBL); MEG4 and UFC give none.",
+    check_inputs=_check_berth_line,
+)
+
 # ---------------------------------------------------------------- modules with fewer than two runnable codes
 
 ON_BOTTOM_STABILITY = ModuleEntry(
@@ -356,9 +469,18 @@ WIND_BASIS = ModuleEntry(
 )
 
 REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
-    PRESSURE_CONTAINMENT, COLLAPSE, SN_FATIGUE, SN_FATIGUE_DAMAGE, SN_FATIGUE_KNEE, MOORING_STRENGTH, CATHODIC_PROTECTION,
+    PRESSURE_CONTAINMENT, COLLAPSE, PROPAGATING_BUCKLE, REQUIRED_WALL, SN_FATIGUE, SN_FATIGUE_DAMAGE, SN_FATIGUE_KNEE,
+    MOORING_STRENGTH, CATHODIC_PROTECTION,
     ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS, WIND_BASIS,
-    LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR,
+    LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR, MORISON_MEMBER, BERTH_LINE_LIMIT, TANK_VERTICAL_ACCELERATION,
+    MOORING_LINE_FATIGUE,
+    CORRODED_PIPE_PRESSURE, TUBULAR_COLUMN,
+    BERTHING_ENERGY,
+    LIFT_POINT_TENSION,
+    TOWLINE_MBL,
+    SPLASH_CORROSION_ALLOWANCE,
+    BRACELET_ANODE_MASS,
+    PLATE_LONGITUDINAL_BUCKLING,
 )}
 
 # Multi-code source modules without an entry yet, and why. The list may only shrink.

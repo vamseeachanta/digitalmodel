@@ -322,7 +322,9 @@ def generate_executive_warnings(
         elif report_data.gm_transverse < 1.0:
             warnings.append(
                 f"WARNING: Low GM_T ({report_data.gm_transverse:.3f}m) "
-                "-- below DNV-OS-C301 minimum of 1.0m for mobile offshore units."
+                "-- below the 1.0 m screening floor (Noble Denton 0030/ND Rev 6.1 "
+                "10.2.4 normally requires about 1.0 m for marine transportations; "
+                "DNV-OS-C301 (April 2011) states no GM minimum)."
             )
 
     # Mesh quality

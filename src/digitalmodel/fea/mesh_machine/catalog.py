@@ -71,3 +71,53 @@ class DesignSection(_Record):
         if self.design_wall_mm <= 0:
             raise ValueError("design wall must be positive")
         return self
+
+
+MM_PER_INCH = 25.4  # exact by definition
+
+# Public table used for the six manifest rows. The page states its tables are
+# based on ASME B36.10M and B36.19M. Those standards are licensed and were not
+# consulted; no edition of them is claimed and no clause is cited.
+PUBLIC_SOURCE = (
+    "Wikipedia, 'Nominal Pipe Size', revision 1392330111 (19 December 2026), "
+    "tables 'NPS 1/8 to NPS 3+1/2' and 'NPS 4 to NPS 9', Sch. 40 and Sch. 80 "
+    "columns, inch values as printed"
+)
+
+
+class PublicDimensions(NominalSection):
+    """A nominal row read from a public page. Independent review is separate."""
+
+    nps: Literal[2, 4, 6]
+    schedule: Literal[40, 80]
+    od_in: float = Field(gt=0)
+    wall_in: float = Field(gt=0)
+    source: EvidenceText
+    independent_review: Literal["not established"] = "not established"
+
+
+def public_row(
+    nps: int, schedule: int, od_in: float, wall_in: float, *, source: str
+) -> PublicDimensions:
+    return PublicDimensions(
+        nps=nps,
+        schedule=schedule,
+        od_in=od_in,
+        wall_in=wall_in,
+        od_mm=od_in * MM_PER_INCH,
+        nominal_wall_mm=wall_in * MM_PER_INCH,
+        source=source,
+    )
+
+
+PUBLIC_DIMENSIONS = {
+    (nps, schedule): public_row(nps, schedule, od, wall, source=PUBLIC_SOURCE)
+    for nps, schedule, od, wall in (
+        (2, 40, 2.375, 0.154),
+        (2, 80, 2.375, 0.218),
+        (4, 40, 4.500, 0.237),
+        (4, 80, 4.500, 0.337),
+        (6, 40, 6.625, 0.280),
+        (6, 80, 6.625, 0.432),
+    )
+}

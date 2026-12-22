@@ -78,7 +78,7 @@ def yml_read_stream(yaml_file_name):
                 for doc in docs:
                     if type(doc) is dict:
                         stream_dict = update_deep(stream_dict, doc)
-    except:
+    except Exception:
         raise Exception("Stopping Program")
 
     return stream_dict

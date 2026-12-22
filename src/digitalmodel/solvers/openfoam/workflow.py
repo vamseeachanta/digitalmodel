@@ -161,6 +161,7 @@ class OpenFOAMWorkflow:
         settings["run_status"] = status
         settings["solver"] = result.solver
         settings["outputs"] = {
+            **result.metadata,
             "case_dir": str(result.case_dir),
             "vtk_dir": str(result.vtk_dir) if result.vtk_dir else None,
             "stages": [
