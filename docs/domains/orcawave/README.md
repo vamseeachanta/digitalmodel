@@ -86,9 +86,14 @@ moved to a licensed machine and solved there. `run-orcawave` writes:
 ```
 output/
 ├── <VesselName>.yml        # OrcaWave-native input, relative BodyMeshFileName
-├── <mesh file>             # copied next to the input
+├── <mesh files>            # body, damping lid, control surface and free-surface zone
 └── modular/                # per-section files (01_general ... master.yml) for review
 ```
+
+For `convert-spec --solver orcawave`, keep the whole package together.
+Distinct files with the same name receive suffixes such as `_2` and `_3`.
+The packager converts DAT and STL panels to GDF and records the conversion
+in `mesh_provenance.json`. AQWA embeds the geometry in its deck.
 
 A licensed solve additionally produces:
 
