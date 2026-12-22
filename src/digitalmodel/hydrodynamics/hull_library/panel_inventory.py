@@ -55,6 +55,19 @@ def _infer_hull_type(name: str) -> HullType:
     return HullType.CUSTOM
 
 
+def _record_failure(
+    failures: Optional[list[tuple[str, str]]], path: Path, reason: str
+) -> None:
+    """Append ``(path, reason)`` to the caller's failure list, if given.
+
+    HL-24: the scanners skip files they cannot parse and directories that
+    do not exist, which used to leave only a log line.  A caller that passes
+    ``failures`` can tell a complete scan from a partial one.
+    """
+    if failures is not None:
+        failures.append((str(path), reason))
+
+
 def _make_hull_id(source_id: str, filename: str) -> str:
     """Generate a unique hull_id from source and filename."""
     stem = Path(filename).stem
@@ -64,7 +77,10 @@ def _make_hull_id(source_id: str, filename: str) -> str:
 
 
 def scan_gdf_directory(
-    base_dir: str | Path, source_id: str
+    base_dir: str | Path,
+    source_id: str,
+    *,
+    failures: Optional[list[tuple[str, str]]] = None,
 ) -> list[PanelCatalogEntry]:
     """Scan a directory for GDF files and extract panel metadata.
 
@@ -74,6 +90,8 @@ def scan_gdf_directory(
     Args:
         base_dir: Directory to scan (recursively).
         source_id: Source identifier for catalog entries.
+        failures: Optional list; each skipped file or missing directory is
+            appended as ``(path, reason)`` (HL-24).
 
     Returns:
         List of PanelCatalogEntry for each parseable GDF file.
@@ -81,6 +99,7 @@ def scan_gdf_directory(
     base_dir = Path(base_dir)
     if not base_dir.is_dir():
         logger.warning("GDF scan directory does not exist: %s", base_dir)
+        _record_failure(failures, base_dir, "directory does not exist")
         return []
 
     entries: list[PanelCatalogEntry] = []
@@ -93,6 +112,7 @@ def scan_gdf_directory(
                 entries.append(entry)
         except Exception as exc:
             logger.warning("Failed to parse GDF %s: %s", gdf_path, exc)
+            _record_failure(failures, gdf_path, f"{type(exc).__name__}: {exc}")
 
     return entries
 
@@ -142,13 +162,18 @@ def _parse_gdf_to_entry(
 
 
 def scan_aqwa_dat_directory(
-    base_dir: str | Path, source_id: str
+    base_dir: str | Path,
+    source_id: str,
+    *,
+    failures: Optional[list[tuple[str, str]]] = None,
 ) -> list[PanelCatalogEntry]:
     """Scan a directory for AQWA DAT/DECK files and extract panel metadata.
 
     Args:
         base_dir: Directory to scan (recursively).
         source_id: Source identifier for catalog entries.
+        failures: Optional list; each skipped file or missing directory is
+            appended as ``(path, reason)`` (HL-24).
 
     Returns:
         List of PanelCatalogEntry for each parseable file.
@@ -156,6 +181,7 @@ def scan_aqwa_dat_directory(
     base_dir = Path(base_dir)
     if not base_dir.is_dir():
         logger.warning("AQWA scan directory does not exist: %s", base_dir)
+        _record_failure(failures, base_dir, "directory does not exist")
         return []
 
     entries: list[PanelCatalogEntry] = []
@@ -168,6 +194,7 @@ def scan_aqwa_dat_directory(
                     entries.append(entry)
             except Exception as exc:
                 logger.warning("Failed to parse AQWA %s: %s", dat_path, exc)
+                _record_failure(failures, dat_path, f"{type(exc).__name__}: {exc}")
 
     return entries
 
@@ -207,7 +234,10 @@ def _parse_aqwa_to_entry(
 
 
 def scan_orcaflex_vessels(
-    base_dir: str | Path, source_id: str
+    base_dir: str | Path,
+    source_id: str,
+    *,
+    failures: Optional[list[tuple[str, str]]] = None,
 ) -> list[PanelCatalogEntry]:
     """Scan a directory for OrcaFlex vessel YAML files.
 
@@ -217,6 +247,8 @@ def scan_orcaflex_vessels(
     Args:
         base_dir: Directory to scan (recursively).
         source_id: Source identifier for catalog entries.
+        failures: Optional list; each skipped file or missing directory is
+            appended as ``(path, reason)`` (HL-24).
 
     Returns:
         List of PanelCatalogEntry for each vessel found.
@@ -224,6 +256,7 @@ def scan_orcaflex_vessels(
     base_dir = Path(base_dir)
     if not base_dir.is_dir():
         logger.warning("OrcaFlex scan directory does not exist: %s", base_dir)
+        _record_failure(failures, base_dir, "directory does not exist")
         return []
 
     entries: list[PanelCatalogEntry] = []
@@ -235,6 +268,7 @@ def scan_orcaflex_vessels(
                 entries.extend(parsed)
         except Exception as exc:
             logger.warning("Failed to parse OrcaFlex YAML %s: %s", yml_path, exc)
+            _record_failure(failures, yml_path, f"{type(exc).__name__}: {exc}")
 
     for yaml_path in sorted(base_dir.rglob("*.yaml")):
         try:
@@ -243,6 +277,7 @@ def scan_orcaflex_vessels(
                 entries.extend(parsed)
         except Exception as exc:
             logger.warning("Failed to parse OrcaFlex YAML %s: %s", yaml_path, exc)
+            _record_failure(failures, yaml_path, f"{type(exc).__name__}: {exc}")
 
     return entries
 
@@ -297,7 +332,10 @@ def _try_float(val) -> Optional[float]:
 
 
 def scan_metadata_hulls(
-    base_dir: str | Path, source_id: str
+    base_dir: str | Path,
+    source_id: str,
+    *,
+    failures: Optional[list[tuple[str, str]]] = None,
 ) -> list[PanelCatalogEntry]:
     """Catalog non-parseable hull files by filename metadata.
 
@@ -308,6 +346,8 @@ def scan_metadata_hulls(
     Args:
         base_dir: Directory to scan (recursively).
         source_id: Source identifier for catalog entries.
+        failures: Optional list; each skipped file or missing directory is
+            appended as ``(path, reason)`` (HL-24).
 
     Returns:
         List of PanelCatalogEntry with panel_count=None.
@@ -315,6 +355,7 @@ def scan_metadata_hulls(
     base_dir = Path(base_dir)
     if not base_dir.is_dir():
         logger.warning("Metadata scan directory does not exist: %s", base_dir)
+        _record_failure(failures, base_dir, "directory does not exist")
         return []
 
     entries: list[PanelCatalogEntry] = []
@@ -353,7 +394,11 @@ def _extension_to_format(ext: str) -> PanelFormat:
     return mapping.get(ext, PanelFormat.YAML_PROFILE)
 
 
-def build_full_catalog(source_config: dict) -> PanelCatalog:
+def build_full_catalog(
+    source_config: dict,
+    *,
+    failures: Optional[list[tuple[str, str]]] = None,
+) -> PanelCatalog:
     """Build a complete hull panel catalog from multiple sources.
 
     Args:
@@ -365,6 +410,10 @@ def build_full_catalog(source_config: dict) -> PanelCatalog:
                 "orcaflex_dirs": [{"path": "/path", "source_id": "src_e"}],
                 "metadata_dirs": [{"path": "/path", "source_id": "src_b"}],
             }
+
+        failures: Optional list that collects every skipped file and
+            missing directory from all scanners as ``(path, reason)``
+            (HL-24).
 
     Returns:
         PanelCatalog with entries from all sources.
@@ -382,7 +431,7 @@ def build_full_catalog(source_config: dict) -> PanelCatalog:
         for item in source_config.get(key, []):
             path = item.get("path", "")
             source_id = item.get("source_id", key)
-            entries = scanner_fn(path, source_id)
+            entries = scanner_fn(path, source_id, failures=failures)
             all_entries.extend(entries)
             logger.info(
                 "Source %s (%s): %d entries", source_id, key, len(entries)
