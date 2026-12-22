@@ -30,7 +30,7 @@ width/load acceptance remain open in [the source audit](asset-integrity/uniform-
 |---|--------|--------|--------|
 | 1 | API 579-1 Part 5 longitudinal LTA RSF | Repository arithmetic regression | RSF = 0.8178 |
 | 2 | API 579-1 Part 5 circumferential extent — net-section membrane RSF | **Implemented (verified)** | RSF_circ = 0.9001 |
-| 3 | DNV-RP-F101 Sec. 3.7.4 combined loading (H1) | **STUB / NotImplemented** | see below |
+| 3 | DNV-RP-F101 Sec. 3.7.4 combined loading (H1), Part A | **Implemented (#1146)** | H1 = 0.9517 (Sesam example) |
 
 ---
 
@@ -116,38 +116,31 @@ The stored fixture RSF of 0.887 is a three-decimal display value only.
 
 ---
 
-## 3. DNV-RP-F101 Sec. 3.7.4 combined loading — STUB (no fabricated H1)
+## 3. DNV-RP-F101 Sec. 3.7.4 combined loading — Part A, implemented (#1146)
 
-Internal pressure + superimposed **longitudinal compressive** stress reduces the
-pure-pressure single-defect capacity by a factor `H1 < 1`:
+Internal pressure plus a superimposed **longitudinal compressive** stress
+reduces the Part A pressure-only allowable by a factor `H1`:
 
 ```
-p_corr,comp = [pure-pressure capacity] * H1
+theta = c / (pi D)
+A_r   = 1 - (d/t) theta
+H1    = (1 + sigma_L / (xi f_u A_r))
+        / (1 - gamma_m / (2 xi A_r) * (1 - gamma_d (d/t)*) / (1 - gamma_d (d/t)*/Q))
+p_corr,comp = p_corr * H1
 ```
 
-where the pure-pressure base reuses
-`dnv_rp_f101.dnv_f101_single_defect` (= `2*t*f_u/(D-t) * (1-d/t)/(1-(d/t)/Q)`).
+`p_corr` is `dnv_rp_f101.dnv_f101_psf` (same `gamma_m`, `gamma_d`,
+`epsilon_d`, `std_rel_depth`). `sigma_L` is negative in compression. `xi`, the
+usage factor for longitudinal stress, is a required input: its table is not
+held in the repository. `dnv_f101_combined_loading(...)` reports the governing
+allowable as `min(p_corr, p_corr,comp)`, because `H1` exceeds 1 at small
+compression. Tensile `sigma_L` gives `H1 = 1`. Compression at or beyond
+`xi f_u A_r` leaves no pressure capacity: the allowable is 0 and the result is
+flagged `DNV_F101_COMPRESSION_LIMIT`.
 
-### Why this is stubbed
+### Check against the published worked example
 
-The exact closed form of `H1` is given in DNV-RP-F101 Sec. 3.7.4. The published
-editions accessible during this work typeset that equation **as an image**, so
-the extracted text layer is corrupt/garbled (e.g. `H1 = (1 + .../(ξ·SMTS·A_r)) /
-(1 - γ_m·.../(...(1-γ_d(d/t)*)))` could not be read unambiguously). The symbol
-set was confirmed (ξ = usage factor for longitudinal stress; θ = c/(π·D);
-A_r = corroded-area ratio; structure
-`p_corr,comp = γ_m·2t·SMTS·(1-γ_d(d/t)*) / [(D-t)(1-γ_d(d/t)*/Q)] · H1`), but the
-`H1` fraction itself was **not** obtained verbatim.
-
-Per the task instruction, `H1` is **not approximated or guessed**. The
-combined-loading entry point `dnv_f101_combined_loading(...)` computes the real
-pure-pressure base and then raises `NotImplementedError` (with the base capacity
-in the message), rather than ship a fabricated `H1`.
-
-### Validation anchor recorded for a future exact implementation
-
-From the DNV Sesam *RP-F101* user manual worked example (Part A, "Combined
-loading" sheet). **Not used as a passing test** because `H1` is not implemented:
+DNV Sesam *RP-F101* user manual, Part A "combined loading" sheet:
 
 | Input | Value |
 |-------|-------|
@@ -161,10 +154,17 @@ loading" sheet). **Not used as a passing test** because `H1` is not implemented:
 | **p_corr (pure pressure)** | **171.6 bar** |
 | **p_corr,comp (combined)** | **163.31 bar** |
 
-Implied `H1 = 163.31 / 171.6 = 0.9517`. A single worked point is **insufficient**
-to uniquely validate a multi-parameter closed form; an exact transcription of
-the Sec. 3.7.4 `H1` equation from a clean copy of DNV-RP-F101 is required before
-this path is implemented.
+Published `H1 = 163.31 / 171.6 = 0.95169`. The closed form above with
+`xi = 0.85`, `(d/t)* = 0.325` and `Q = 1.341171` (D 812.8 mm, t 19.1 mm,
+L 200 mm, from #1146) gives `H1 = 0.951674`, a difference of 0.00002, inside the
+rounding of the two printed pressures. Of `xi` = 0.75, 0.80, 0.85 and 0.90 only
+0.85 reproduces the example. The pressure-only value at this geometry is
+171.71 bar against the printed 171.6 bar (0.06 %); that gap is not attributed.
+Pinned in `tests/asset_integrity/test_circumferential_defect.py`.
+
+**Not established:** the edition text of Sec. 3.7.4 was not read from a clean
+copy; the closed form is qualified by the worked example only. The `xi` table
+by safety class is not held, so `xi` has no default.
 
 ### Sources consulted
 

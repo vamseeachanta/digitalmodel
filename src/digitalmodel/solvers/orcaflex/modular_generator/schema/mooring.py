@@ -72,7 +72,9 @@ class MooringEndpoint(BaseModel):
     Attributes:
         type: Endpoint type (anchor, fairlead, fixed).
         position: Position [x, y, z] (m). For anchors/fixed endpoints this is
-            the global position. Fairlead offsets are local to the host.
+            the global position (OrcaFlex ``Fixed``); an anchor z must be below
+            the water surface. A riser ``anchor`` instead measures z from the
+            seabed (#3988). Fairlead offsets are local to the host.
         vessel: Fairlead host name from ``generic.vessels``, ``generic.buoys_6d``
             or ``generic.buoys_3d``.
     """
@@ -97,6 +99,22 @@ class MooringEndpoint(BaseModel):
         """Fairlead endpoints require a host name."""
         if self.type == "fairlead" and not self.vessel:
             raise ValueError("Fairlead endpoint requires 'vessel' field")
+        return self
+
+    @model_validator(mode="after")
+    def validate_anchor_datum(self) -> "MooringEndpoint":
+        """A mooring ``anchor`` z is global (OrcaFlex ``Fixed``), so it is below the surface.
+
+        z >= 0 is the riser convention (height above the seabed, #3988); in a
+        mooring it would put the anchor at or above the mean water level.
+        """
+        if self.type == "anchor" and self.position[2] >= 0:
+            raise ValueError(
+                f"mooring anchor z={self.position[2]} is at or above the water "
+                "surface: a mooring anchor is written as Fixed with a global z "
+                "(negative, at the seabed). A height above the seabed is the riser "
+                "'anchor' convention, not the mooring one (#3988)."
+            )
         return self
 
 
