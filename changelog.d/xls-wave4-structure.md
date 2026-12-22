@@ -1,0 +1,1 @@
+- Add hand-worked tests for fillet weld groups, AISC weld shear flow, DNV 2.7-1 sling load components, ASD base plates and built-up / API 17D padeyes.
