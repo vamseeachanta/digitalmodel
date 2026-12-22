@@ -1,4 +1,4 @@
-"""Either pipeline pressure module imports first in a fresh interpreter (#5044).
+"""Each pipeline pressure module imports first in a fresh interpreter (#5044, #5797).
 
 ``pipeline_pressure`` re-exports the API RP 1111 workflow names for backward
 compatibility, and ``pipeline_pressure_workflow`` imports ``pipeline_pressure``.
@@ -54,3 +54,29 @@ def test_combined_loading_before_any_workflow_reexport():
         "result = api_combined_loading_internal_check(10, 0, 0, 0, 0.25, 0.01, mat)\n"
         "assert abs(result['p_b'] - 37.5) < 1e-10\n"
     )
+
+
+DNV = "digitalmodel.subsea.pipeline.pipeline_pressure_dnv"
+DNV_NAMES = (
+    "dnv_collapse_pressure",
+    "dnv_external_collapse_check",
+    "dnv_propagating_buckle_pressure",
+    "dnv_propagating_buckle_check",
+    "dnv_combined_loading_check",
+)
+
+
+@pytest.mark.parametrize("first", [DNV, PRESSURE])
+def test_dnv_reexports_are_the_dnv_objects(first):
+    # #5797: ``import pipeline_pressure_dnv`` first raised a circular ImportError.
+    _run(
+        f"import importlib\n"
+        f"importlib.import_module({first!r})\n"
+        f"import {DNV} as d\n"
+        f"from {PRESSURE} import {', '.join(DNV_NAMES)}\n"
+        f"assert all(globals()[n] is getattr(d, n) for n in {DNV_NAMES!r})\n"
+    )
+
+
+def test_star_import_includes_the_dnv_names():
+    _run(f"from {PRESSURE} import *\nassert callable(dnv_collapse_pressure)\n")

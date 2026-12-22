@@ -1008,19 +1008,20 @@ def api_propagating_buckle_check(
 # ---------------------------------------------------------------------------
 # Extended checks — re-exported for backward compatibility
 # ---------------------------------------------------------------------------
-# DNV-ST-F101 collapse / propagating buckle / combined loading
-from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (  # noqa: E402
-    dnv_collapse_pressure,
-    dnv_external_collapse_check,
-    dnv_propagating_buckle_pressure,
-    dnv_propagating_buckle_check,
-    dnv_combined_loading_check,
-)
+# DNV-ST-F101 collapse / propagating buckle / combined loading, and the API RP
+# 1111 internal pressure / combined loading + config workflow.
+# pipeline_pressure_dnv and pipeline_pressure_workflow both import this module,
+# so their names are resolved on first access (PEP 562) instead of at import
+# time; an eager import here made ``import pipeline_pressure_workflow`` (#5044)
+# and ``import pipeline_pressure_dnv`` (#5797) fail in a fresh interpreter.
+_DNV_NAMES = frozenset({
+    "dnv_collapse_pressure",
+    "dnv_external_collapse_check",
+    "dnv_propagating_buckle_pressure",
+    "dnv_propagating_buckle_check",
+    "dnv_combined_loading_check",
+})
 
-# API RP 1111 internal pressure / combined loading + config workflow.
-# pipeline_pressure_workflow imports this module, so its names are resolved on
-# first access (PEP 562) instead of at import time; an eager import here made
-# ``import pipeline_pressure_workflow`` in a fresh interpreter fail (#5044).
 _WORKFLOW_NAMES = frozenset({
     "DF_BURST",
     "api_burst_pressure",
@@ -1033,6 +1034,13 @@ _WORKFLOW_NAMES = frozenset({
 from typing import TYPE_CHECKING  # noqa: E402
 
 if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily below
+    from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (
+        dnv_collapse_pressure,
+        dnv_combined_loading_check,
+        dnv_external_collapse_check,
+        dnv_propagating_buckle_check,
+        dnv_propagating_buckle_pressure,
+    )
     from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (
         DF_BURST,
         WallThicknessSizingWorkflow,
@@ -1044,6 +1052,12 @@ if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily below
 
 
 def __getattr__(name: str):
+    if name in _DNV_NAMES:
+        from digitalmodel.subsea.pipeline import pipeline_pressure_dnv
+
+        value = getattr(pipeline_pressure_dnv, name)
+        globals()[name] = value
+        return value
     if name in _WORKFLOW_NAMES:
         from digitalmodel.subsea.pipeline import pipeline_pressure_workflow
 
