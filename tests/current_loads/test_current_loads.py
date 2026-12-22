@@ -356,6 +356,11 @@ def test_roughness_table_reference_and_status():
 
 
 def test_entries_still_to_verify_count():
-    """Issue #5198: 18 entries were 'to verify'; three of them are now confirmed."""
+    """Issue #5198: 18 entries were 'to verify'; three of them were confirmed.
+
+    Issue #5705: five more were confirmed against the public October 2010 copy of
+    DNV-RP-C205 (tidal exponent, wind-current reference depth and factor,
+    superposition, sea water viscosity); sea water density became a module value.
+    """
     statuses = [v.clause_status for v in load_register().values()]
-    assert statuses.count("to verify") == 15
+    assert statuses.count("to verify") == 10

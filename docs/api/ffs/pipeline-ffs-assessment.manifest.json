@@ -852,7 +852,7 @@
     "src/digitalmodel/asset_integrity/assessment/level2_engine.py": "70fd5d41763f332ebe412d1b71ea3c6348e95b5dd8121f895ef4351545d959f8",
     "src/digitalmodel/asset_integrity/assessment/measurement_sufficiency.py": "d11ea6d479ab18a9000ee1d19a5c6e0fd4b1645f3c7402d96441944ad5d4765b",
     "src/digitalmodel/asset_integrity/assessment/pitting.py": "dc9141ff2059f10f022383ddf8fff43a8db24cb0dd5e962f9e29a46d6d7c877a",
-    "src/digitalmodel/asset_integrity/circumferential_defect.py": "8f3defda84f45887f7871e84190f1ab96933c1397cf7402f9dd3fec06edf9645",
+    "src/digitalmodel/asset_integrity/circumferential_defect.py": "c9e27176bd2aab8340df6856b394f55f52c29d558b344ae3709253098072d795",
     "src/digitalmodel/asset_integrity/composite_repair.py": "3a20f39a2301ee3851f9f7cea66209536ade9902a3d3a8a83665c151bd07cdba",
     "src/digitalmodel/asset_integrity/corroded_pipe.py": "54f9e795af7298479e509089a9511d89523f4446382d956f6935fe84ec484a90",
     "src/digitalmodel/asset_integrity/dnv_rp_f101.py": "2a177df7ead3a77b70213118c5be79226aeeedc54c3fd5d2a526b82c82cf8475",
