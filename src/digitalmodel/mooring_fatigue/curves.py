@@ -6,6 +6,9 @@ Two code families, which use different load variables:
   ``S`` is the nominal stress range in MPa, tension range over nominal area.
   The nominal area is two bars (``2 * pi * d**2 / 4``) for chain and
   ``pi * d**2 / 4`` for wire rope [6.1.2].
+  The constants were verified against DNV-OS-E301 (October 2008, amended
+  October 2009), Ch.2 Sec.2 F201, Table F1, which gives the same values
+  (``citations/edition_evidence.yaml``, ``dnv-os-e301-2008-mooring-sn``).
 - API RP 2SK (3rd edition, October 2005), 6.2.1, Table 3: ``N = K * R**-m``.
   ``R`` is the tension range over a reference breaking strength. For chain of
   every grade the reference is the breaking strength of ORQ common chain link of
