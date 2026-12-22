@@ -27,7 +27,7 @@ codes:
     wind_coefficient: {text: "not established", clause: ""}
     direction: {text: "Wind from any direction", clause: "3.2.2, p49-50"}
     current_speed: {text: "not established", clause: ""}
-    water: {text: "1025 kg/m3 salt water", clause: "Appendix A2, p235"}
+    water: {text: "not established", clause: ""}
     current_coefficient: {text: "not established", clause: ""}
 
   - code: PIANC WG 153B

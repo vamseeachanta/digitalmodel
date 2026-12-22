@@ -179,7 +179,7 @@ Table 3. Editions and locators; value-only transcription.
   whole structure, and 2.1.1 p14 gives one minute as the usual meaning of sustained.
   Revision 1 cited 5.2.1, which is the pressure formula. Both remain
   labelled; the global evidence does not establish a DNV local component period.
-- UFC's registered 2020 period is 30 s (3-6 p36; Table 3-9 p27), agreeing with
+- UFC's registered 2020 period is 30 s (3-8.1 p36; Table 3-9 p27), agreeing with
   the supplied 2016 period. The 2016 Figure 3-5 readings are V3600/V30 =
   0.753 non-hurricane and 0.706 hurricane, V3/V30 = 1.145 and 1.175.
   The existing register had no corresponding curve ratios. Whether those

@@ -28,7 +28,7 @@ force by these factors:
 The clauses read for this page settle the speed basis for every code. They settle the air density
 only for MEG4, UFC 4-159-03, DNV-RP-C205 and API RP 2A-WSD. For PIANC WG 153B, BS 6349-1 and API RP 2SK
 Method 1 the page assumes 1.225 kg/m3, and the hourly row applies DNV's 1.226 kg/m3 to API RP 2SK and
-ISO 19901-1 as an assumption (Table 4). Water density is settled for MEG4, UFC and DNV. The clauses
+ISO 19901-1 as an assumption (Table 4). Water density is settled for UFC and DNV. The clauses
 settle the coefficient only for UFC 4-159-03, DNV-RP-C205 and API RP 2A-WSD. MEG4, PIANC WG 153B,
 BS 6349-1, API RP 2SK and ISO 19901-1 give their own coefficients, and those clauses were not read here
 (Tables 1 and 2). Those codes' coefficients are not established on this page.
@@ -67,7 +67,7 @@ own copy for the wording.
 <!-- generated:chain-current -->
 | Code | Current speed basis | Water density | Current coefficient and area |
 | --- | --- | --- | --- |
-| OCIMF MEG4 | not established | 1025 kg/m3 salt water (Appendix A2, p235) | not established |
+| OCIMF MEG4 | not established | not established | not established |
 | PIANC WG 153B | not established | not established | not established |
 | BS 6349-1 | not established | not established | not established |
 | UFC 4-159-03 | One current velocity, no profile or averaging period stated; method for moderate currents up to 1.5 m/s in wide channels or harbours (Eq. 4-9, p68; p71-73) | 1026 kg/m3 salt, 999.0 fresh, at 15 degC (Table 4-1, p53) | Fyc = q LwL T Cyc sin(theta); Cyc = C0 + (C1 - C0)(T/d)^K, C0 = 0.22 sqrt(chi), C1 = 3.2, K = 2 for most ships (K = 3 and 5 from few tests on particular hulls) (Eq. 4-9 to 4-13, p68-71; p71-73) |
@@ -82,7 +82,7 @@ Table 2. How each code builds a current force from a pressure.
 <!-- generated:chain-evidence -->
 | Code | Edition | How it is known | Fields established |
 | --- | --- | --- | ---: |
-| OCIMF MEG4 | 4th edition, 2018 | from the mooring method records or confirmed register entries | 5 of 8 |
+| OCIMF MEG4 | 4th edition, 2018 | from the mooring method records or confirmed register entries | 4 of 8 |
 | PIANC WG 153B | 2022 | from the mooring method records or confirmed register entries | 1 of 8 |
 | BS 6349-1 | 2000 | from the mooring method records or confirmed register entries | 1 of 8 |
 | UFC 4-159-03 | 12 March 2020 PDF (superseded by the Digital UFC of 12/04/2026, whose methods moved to UFS 4-159-03) | read in the public copy, 22 December 2026 | 8 of 8 |
@@ -274,11 +274,11 @@ established: UFC with UFC Eq. 4-2, DNV with the block value as an upper referenc
 <!-- generated:current -->
 | System | Case | q (Pa) | Profile factor | Coefficient | Area (m2) | Force (kN) | Source | Range and assumptions |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| Ship at berth | UFC Eq. 4-9, laden, T/d 0.80 | 513.0 | 1.000 | 2.282 | 2760 | 3231.4 | UFC 2020 Eq. 4-9 to 4-13, p68-71 | within UFC range, V <= 1.5 m/s |
-| Ship at berth | UFC deep water C0, laden | 513.0 | 1.000 | 0.651 | 2760 | 921.4 | UFC 2020 Eq. 4-11, p71 | within UFC range, V <= 1.5 m/s |
-| Ship at berth | UFC Eq. 4-9, ballast, T/d 0.47 | 513.0 | 1.000 | 1.206 | 1610 | 996.0 | UFC 2020 Eq. 4-9 to 4-13, p68-71 | within UFC range, V <= 1.5 m/s |
-| Ship at berth | UFC deep water C0, ballast | 513.0 | 1.000 | 0.651 | 1610 | 537.5 | UFC 2020 Eq. 4-11, p71 | within UFC range, V <= 1.5 m/s |
-| Barge | UFC Eq. 4-9, T/d 0.50 | 513.0 | 1.000 | 1.101 | 270 | 152.5 | UFC 2020 Eq. 4-9 to 4-13, p68-71 | within UFC range, V <= 1.5 m/s |
+| Ship at berth | UFC Eq. 4-9, laden, T/d 0.80 | 513.0 | 1.000 | 2.282 | 2760 | 3231.4 | UFC 2020 Eq. 4-9 to 4-13, p68-71 | within UFC moderate range for wide channels, V <= 1.5 m/s |
+| Ship at berth | UFC deep water C0, laden | 513.0 | 1.000 | 0.651 | 2760 | 921.4 | UFC 2020 Eq. 4-11, p71 | within UFC moderate range for wide channels, V <= 1.5 m/s |
+| Ship at berth | UFC Eq. 4-9, ballast, T/d 0.47 | 513.0 | 1.000 | 1.206 | 1610 | 996.0 | UFC 2020 Eq. 4-9 to 4-13, p68-71 | within UFC moderate range for wide channels, V <= 1.5 m/s |
+| Ship at berth | UFC deep water C0, ballast | 513.0 | 1.000 | 0.651 | 1610 | 537.5 | UFC 2020 Eq. 4-11, p71 | within UFC moderate range for wide channels, V <= 1.5 m/s |
+| Barge | UFC Eq. 4-9, T/d 0.50 | 513.0 | 1.000 | 1.101 | 270 | 152.5 | UFC 2020 Eq. 4-9 to 4-13, p68-71 | within UFC moderate range for wide channels, V <= 1.5 m/s |
 | Dolphin | DNV cylinder, painted | 513.0 | 0.778 | 0.650 | 21.6 | 5.6 | DNV-RP-C205 6.2.1, p52; 6.7.1.5, p56; Table 6-1, p56 | Re > 1e6 assumed, not checked; kappa 1 |
 | Dolphin | DNV cylinder, highly corroded | 513.0 | 0.778 | 0.894 | 21.6 | 7.7 | DNV-RP-C205 6.2.1, p52; 6.7.1.5, p56; Table 6-1, p56 | Re > 1e6 assumed, not checked; kappa 1 |
 | Dolphin | DNV highly corroded, seabed end only (kappa 0.847) | 513.0 | 0.778 | 0.757 | 21.6 | 6.5 | DNV-RP-C205 6.7.1.5, p56; 6.8 and Table 6-2 row B, p57 | sensitivity: Re > 1e6 assumed; l/d doubled |
@@ -289,8 +289,10 @@ take 1.0 m/s at the surface and integrate the 1/7 power profile over the pile.
 
 - Every row uses one water density, the UFC salt water value of 1026 kg/m3 (Table 4-1, p53).
   DNV-RP-C205 Table F-1 (p123) gives 1025.9 kg/m3, which changes no force here by more than 0.01 %.
-- The UFC rows are inside the method's range of moderate currents up to 1.5 m/s (p71-73).
-  `current_rows` flags and warns for a faster speed in the last column.
+- The UFC rows are inside the method's range of moderate currents in wide channels, up to and including
+  1.5 m/s (p72-73). UFC advises consultation at 1.5 m/s or more and in restricted channels.
+  `current_rows` flags and warns at 1.5 m/s or more in the last column, and refuses a negative speed:
+  the load goes with the speed squared, so the direction is given by the angle, not the sign.
 - The dolphin drag is the DNV-RP-C205 6.7.1.5 law for Reynolds numbers above 1e6 and large KC; the
   Reynolds number is not checked here. The submerged pile runs from the seabed through the free surface,
   so it has no free end in the water and the finite-length factor is 1 (6.8, Table 6-2). The wind model
@@ -398,6 +400,9 @@ Table 4-6 (p73) within 0.3 %, and the wind height part and shape function reprod
 - **Air density of PIANC WG 153B, BS 6349-1, API RP 2SK and ISO 19901-1**, and an independent check of
   the PIANC 7.3 clause (p7-152). The BS 6349-1 held-copy locator p100 does not match the July 2000 print
   (p79); its pagination or amendment is not established.
+- **MEG4 water density.** A held-copy reading reports a salt-water value printed beside the 1.28 kg/m3 air
+  density (Appendix A2, p235). No public copy was available to check it, so Table 2 reads not established
+  until that reading is recorded as a register entry and checked independently.
 - **The current edition of UFC 4-159-03.** The force methods moved to UFS 4-159-03, which is not public.
 - **Shielding by a wharf or a second ship.** UFC allows a reduced hull area for wind from land (p60); it is
   not quantified here.

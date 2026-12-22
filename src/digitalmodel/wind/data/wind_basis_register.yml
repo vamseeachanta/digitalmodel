@@ -490,7 +490,7 @@ values:
     value: {half: 0.5, hr: 10.0, exponent: 0.285714}
   ship.ufc.period:
     document: ufc-4-159-03
-    locator: "3-7.1 (3-6, p. 36, and Table 3-9, p. 27 of the 12 March 2020 PDF)"
+    locator: "3-7.1 (3-8.1, p. 36, and Table 3-9, p. 27 of the 12 March 2020 PDF)"
     locator_status: confirmed
     note: "Unchanged from the 12 March 2020 PDF."
     unit: "s"
@@ -524,15 +524,6 @@ values:
     unit: "kg/m3"
     meaning: "Native density; comparison uses 1.225"
     value: 1.28
-
-  mooring.meg4.water_density:
-    document: ocimf-meg4
-    locator: "Appendix A2 p235"
-    locator_status: confirmed
-    note: "Printed beside the air density of mooring.meg4.density. Read by the second reader in the held copy, 22 December 2026; no public copy of the clause was verified."
-    unit: "kg/m3"
-    meaning: "Salt water density"
-    value: 1025.0
 
   mooring.pianc.period:
     document: pianc-153b

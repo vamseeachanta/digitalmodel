@@ -293,8 +293,11 @@ def current_rows(speed=1.0, ship: Ship | None = None, barge: Barge | None = None
 
     - Every row uses one water density, the UFC 2020 Table 4-1 salt water (1026 kg/m3);
       DNV-RP-C205 Table F-1 gives 1025.9 kg/m3.
-    - UFC Eq. 4-9 is for moderate currents up to ``current.ufc.cyc`` ``speed_limit`` (1.5 m/s,
-      p71-73). A faster ``speed`` is flagged and warned, not refused.
+    - ``speed`` is a magnitude; a negative speed raises ``ValueError`` (the load goes with the
+      square, so a sign would only hide a reversed direction, which ``theta`` carries).
+    - UFC Eq. 4-9 is for moderate currents in wide channels up to ``current.ufc.cyc``
+      ``speed_limit`` (1.5 m/s, included; p72-73). UFC advises consultation at 1.5 m/s or more and
+      in restricted channels. A speed at or above the limit is flagged and warned, not refused.
     - The dolphin drag is the DNV-RP-C205 6.7.1.5 law, which holds for Re above 1e6 and large KC;
       the Reynolds number is not checked here. "Highly corroded" is steel with k = 3 mm (Table 6-1);
       marine growth (5 to 50 mm in Table 6-1, with a larger diameter) is not modelled.
@@ -308,12 +311,20 @@ def current_rows(speed=1.0, ship: Ship | None = None, barge: Barge | None = None
     rho = reg["current.ufc.water_density"].require()["salt"]
     alpha = reg["current.dnv.profile"].require()["tidal_exponent"]
     limit = reg["current.ufc.cyc"].require()["speed_limit"]
-    in_range = speed <= limit
-    if not in_range:
-        warnings.warn(f"current speed {speed:g} m/s is above the UFC Eq. 4-9 range of {limit:g} m/s (p71-73)",
-                      UserWarning, stacklevel=2)
-    ufc_check = (f"within UFC range, V <= {limit:g} m/s" if in_range
-                 else f"OUTSIDE UFC range, V > {limit:g} m/s")
+    if not speed >= 0:
+        raise ValueError(f"current speed {speed!r} m/s must be a magnitude, 0 or more; "
+                         "give the direction with theta, not the sign of the speed")
+    if speed < limit:
+        ufc_check = f"within UFC moderate range for wide channels, V <= {limit:g} m/s"
+    elif speed == limit:
+        ufc_check = f"at the UFC {limit:g} m/s limit for wide channels; consultation advised"
+    else:
+        ufc_check = f"OUTSIDE UFC moderate range for wide channels, V > {limit:g} m/s"
+    if speed >= limit:
+        where = "at the top of" if speed == limit else "above"
+        warnings.warn(f"current speed {speed:g} m/s is {where} the UFC Eq. 4-9 moderate range for wide channels "
+                      f"(up to {limit:g} m/s, p72-73); UFC advises consultation at {limit:g} m/s or more, "
+                      "and in restricted channels at any speed", UserWarning, stacklevel=2)
     rows = []
 
     def add(system, case, depth, draft, area, coefficient, clause, check, profile=True):

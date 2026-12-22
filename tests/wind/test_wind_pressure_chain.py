@@ -1,5 +1,6 @@
 """Environmental loads as pressure: published examples, hand checks and page upkeep."""
 import math
+import warnings
 from pathlib import Path
 
 import pytest
@@ -100,7 +101,7 @@ def test_spread_ratios_by_hand():
     assert wind["Area: laden or ballast windage"] == pytest.approx(
         (ship.hull_area + 5 * ship.waterline_length + ship.superstructure_area) / (ship.hull_area + ship.superstructure_area))
     assert wind["Coefficient model"] == pytest.approx(1.2 / 0.92)
-    # UFC Eq. 4-3 with sin(5 theta): peak at 75 deg over the 60 deg end of the beam sector.
+    # UFC Eq. 4-3 with sin(5 theta): integer-degree peak at 77 and 103 deg over the 60 deg end of the beam sector.
     assert wind["Direction, beam sector"] == pytest.approx(1.003410 / 0.957186, abs=2e-6)
     current = {r["step"]: r["ratio"] for r in pc.current_spread()}
     assert current["Water density"] == pytest.approx(1026 / 999)
@@ -250,7 +251,9 @@ def test_ufc_gust_ratios_are_the_2016_change_2_reading():
     reg = load_register()
     entry = reg["mooring.ufc.ratios"]
     ratios = entry.require()
-    assert ratios["hour_over_30_non_hurricane"] == 0.753 and ratios["hour_over_30_hurricane"] == 0.706
+    assert ratios == {"hour_over_30_non_hurricane": 0.753, "hour_over_30_hurricane": 0.706,
+                      "three_over_30_non_hurricane": 1.145, "three_over_30_hurricane": 1.175,
+                      "sixty_over_30_non_hurricane": 0.938, "sixty_over_30_hurricane": 0.932}
     assert "2016 Change 2" in entry.source.edition and "p39" in entry.source.locator
     rows = {r["code"]: r for r in pc.wind_pressure_rows()}
     assert rows["UFC 2016 C2 ratio, hurricane"]["U10_m_s"] == pytest.approx(_hour_from_30s() / 0.706, rel=1e-6)
@@ -282,10 +285,30 @@ def test_off_beam_current_scales_with_sin_theta():
 
 
 def test_current_rows_flag_speeds_outside_the_ufc_range():
-    assert all("within UFC range" in r["check"] for r in pc.current_rows() if r["system"] != "Dolphin")
-    with pytest.warns(UserWarning, match="above the UFC Eq. 4-9 range"):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")                      # 1.0 m/s: no warning
+        rows = pc.current_rows()
+    assert all("within UFC moderate range for wide channels" in r["check"] for r in rows if r["system"] != "Dolphin")
+    # 1.5 m/s is inside the UFC moderate range (p72-73), and consultation is advised from 1.5 m/s.
+    with pytest.warns(UserWarning, match="at the top of the UFC Eq. 4-9 moderate range for wide channels"):
+        rows = pc.current_rows(speed=1.5)
+    assert all("at the UFC 1.5 m/s limit for wide channels; consultation advised" in r["check"]
+               for r in rows if r["system"] != "Dolphin")
+    just_above = math.nextafter(1.5, 2.0)
+    with pytest.warns(UserWarning, match="above the UFC Eq. 4-9 moderate range .*restricted channels"):
+        rows = pc.current_rows(speed=just_above)
+    assert all("OUTSIDE UFC moderate range for wide channels" in r["check"] for r in rows if r["system"] != "Dolphin")
+    with pytest.warns(UserWarning, match="above the UFC Eq. 4-9"):
         rows = pc.current_rows(speed=2.0)
-    assert all("OUTSIDE UFC range" in r["check"] for r in rows if r["system"] != "Dolphin")
+    assert all("OUTSIDE UFC moderate range" in r["check"] for r in rows if r["system"] != "Dolphin")
+
+
+def test_current_rows_refuse_a_negative_speed():
+    # -2 and +2 m/s give the same squared load; a sign must not pass the range check.
+    for bad in (-2.0, -1e-9, float("nan")):
+        with pytest.raises(ValueError, match="magnitude"):
+            pc.current_rows(speed=bad)
+    assert pc.current_rows(speed=0.0)[0]["F_kN"] == 0.0
 
 
 def test_dolphin_current_limits_and_kappa_sensitivity():
@@ -302,3 +325,27 @@ def test_dolphin_current_limits_and_kappa_sensitivity():
     assert sens["F_kN"] == pytest.approx(base * cd_corroded * kappa, rel=1e-6)
     assert sens["F_kN"] == pytest.approx(6.53, abs=0.005)
     assert not any("rough" in c or "marine growth" in c for c in rows)
+
+
+def _locator(text):
+    return text.replace(",", "").replace(" ", "")
+
+
+def test_meg4_densities_in_tables_agree_with_the_register():
+    """Tables 1 to 3 draw MEG4 densities from pressure_chain_codes.yml; each must match its register entry."""
+    reg = load_register()
+    meg4 = next(r for r in pr.load_codes()["codes"] if r["code"] == "OCIMF MEG4")
+    air = reg["mooring.meg4.density"]
+    assert meg4["air"]["text"] == f"{air.require():g} kg/m3"
+    assert _locator(meg4["air"]["clause"]) == _locator(air.source.locator)
+    # The salt-water value read in a held copy is not yet independently checked: no register entry, so
+    # Table 2 reads not established and the record has 4 of 8 fields until one is added.
+    if "mooring.meg4.water_density" in reg:
+        water = reg["mooring.meg4.water_density"]
+        assert meg4["water"]["text"].startswith(f"{water.require():g} kg/m3")
+        assert _locator(meg4["water"]["clause"]) == _locator(water.source.locator)
+    else:
+        assert meg4["water"] == {"text": "not established", "clause": ""}
+    page = (DOCS / "loads-as-pressure.md").read_text(encoding="utf-8")
+    assert "| OCIMF MEG4 | not established | not established | not established |" in page
+    assert "| OCIMF MEG4 | 4th edition, 2018 | from the mooring method records or confirmed register entries | 4 of 8 |" in page
