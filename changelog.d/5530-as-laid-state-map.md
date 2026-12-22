@@ -1,0 +1,1 @@
+- Pipelay as-laid state map: what the S-lay, J-lay, global buckling and free-span modules already hold, and the missing hand-over of residual axial force and curvature (#5530).
