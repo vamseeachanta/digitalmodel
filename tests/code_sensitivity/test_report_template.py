@@ -61,6 +61,7 @@ CASES = {
                              water_depth_m=13.2, contact_x_from_bow_m=43.75, fender_rated_energy_knm=700.0),
                         "PIANC WG33 (2002)"),
     "lift_point_tension": (dict(gross_mass_t=40.0, net_area_mm2=4000.0, yield_strength_mpa=355.0), N001),
+    "towline_mbl": (dict(bollard_pull_t=60.0, selected_mbl_t=140.0), "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)"),
 }
 
 

@@ -103,6 +103,10 @@ _REFERENCES = {
                            for k, v in {"gross_mass_t": (40.0, 300.0), "location": ("offshore", "onshore"),
                                         "operational_class": ("R60",), "net_area_mm2": (4000.0, 25_000.0),
                                         "yield_strength_mpa": (355.0,)}.items()},
+    "towline_mbl": {k: InputReference(v, "tests/code_sensitivity/test_towline_codes.py",
+                                      interval=k in ("bollard_pull_t", "dynamic_factor"))
+                    for k, v in {"bollard_pull_t": (20.0, 100.0), "dynamic_factor": (1.0, 1.5),
+                                 "selected_mbl_t": (140.0, None)}.items()},
 }
 
 
