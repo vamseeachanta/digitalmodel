@@ -273,29 +273,6 @@ moment. It fails on solve errors or disagreement beyond the greater of
 1e-5 relative and 1e-5 in the reported units. These are regression tolerances.
 Only a successful native run establishes agreement of those solver results.
 
-### Demo 6: Sacrificial-Anode Cathodic Protection (Offshore Structures)
-
-**Script:** `demo_06_marine_structure_cp.py` | **Cases:** 144
-
-Screening sweep over `digitalmodel.cathodic_protection.marine_structure_cp`.
-The demo reimplements no DNV-RP-B401 calculation:
-
-- 3 structures (4-leg jacket, XL monopile, subsea PLET frame)
-- 4 climate regions (tropical, subtropical, temperate, arctic)
-- 3 design lives (15, 25, 40 years)
-- 4 coating-breakdown profiles (bare, good, aged, premium)
-
-Each case carries `screening_status` (`SIZED` / `ERROR`). It records whether
-the module returned a complete sizing. It is not a design acceptance. The
-report embeds plotly.js, so its five charts draw without network access. The
-B401 edition shown is the edition the module reports. See the
-[demo_06 runbook](docs/demo_06_runbook.md).
-
-```bash
-PYTHONPATH=examples/demos/gtm:src uv run python \
-    examples/demos/gtm/demo_06_marine_structure_cp.py
-```
-
 ## Common Flags
 
 | Flag | Behaviour |
