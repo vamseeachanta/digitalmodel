@@ -11,6 +11,7 @@ basis. Combined loading also accepts explicit elastic properties. A passing
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | 0 | 2026-10-21 | Document explicit collapse inputs, assessment limits and an independent arithmetic example to distinguish numerical results from design qualification. |
+| 1 | 2026-12-22 | Plastic component uses fy = 0.96 SMYS and alpha_fab = 1.0 (#5792); second example 37.4 to 36.3 MPa. |
 
 ## Method and sources
 
@@ -26,15 +27,19 @@ The component definitions retained from `dnv_collapse_pressure` are:
 
 ```text
 pel = 2 E (t/D)³ / (1 - nu²)
-pp  = 2 SMYS t/D
+pp  = 2 fy alpha_fab t/D,  fy = 0.96 SMYS
 ```
 
 The existing implementation cites TU Delft, *Local Buckling and Collapse of Thick
 Walled pipe* (2016), equations (3.9) and (3.10), for these definitions. The
 [institutional copy](https://repository.tudelft.nl/file/File_09e16762-ff32-49eb-bff8-85cffa889063)
 could not be opened during this change (request timed out). The component model
-is retained, rather than independently requalified. No fabrication or strength
-reduction coefficient is selected from an unavailable source.
+is retained, rather than independently requalified. Since #5792 the plastic
+component uses the characteristic yield strength `fy = alpha_U SMYS` with
+`alpha_U = 0.96` (DNV-OS-F101, October 2013, Eqs. 5.4 and 5.12), without
+temperature derating. The fabrication factor is taken as `alpha_fab = 1.0`
+(seamless); `PipeMaterial` carries no fabrication route, so this factor remains
+listed as not evaluated.
 
 For positive component pressures and positive ovality, the physical root lies
 between zero and the smaller component pressure. Dividing the factored equation
@@ -88,7 +93,8 @@ case. The tensile strength is unused by the collapse model.
 | External pressure | 14.0 MPa | Synthetic demand |
 | Moment and effective tension | 0.0 | Synthetic demand |
 
-Using the equations above, `pel = 36.0 MPa` and `pp = 35.0 MPa`.
+Using the equations above, `pel = 2 × 144000 × 0.05³ = 36.0 MPa` and
+`pp = 2 × 0.96 × (350/0.96) × 1.0 × 0.05 = 35.0 MPa`.
 At `pc = 28.0 MPa`, the interaction residual is exactly zero:
 
 ```text
@@ -112,11 +118,13 @@ Expected principal outputs are `28.0 MPa`, utilization `0.5`, and
 `test_dnv_collapse_basis.py` executes the same example and compares it against
 the independent hand calculation written in the test docstring.
 
-The earlier issue regression uses a second synthetic geometry and brackets its
-root by independent decimal substitution in `test_dnv_collapse_root.py`.
-That case returns **37.4 MPa**; the former result was **161.5 MPa**, an
-overstatement by a factor of **4.3**. These displayed values are rounded to one
-decimal place; the regression tests use the unrounded calculation bounds.
+The earlier issue regression uses a second synthetic geometry (D = 0.3239 m,
+t = 0.0159 m, SMYS = 450 MPa, so fy = 432 MPa) and brackets its root by
+independent decimal substitution in `test_dnv_collapse_root.py`.
+That case returns **36.3 MPa** (36.2946552 to 36.2946553 MPa). On the SMYS basis
+used before #5792 it returned 37.4 MPa, and before the root correction
+161.5 MPa. These displayed values are rounded to one decimal place; the
+regression tests use the unrounded calculation bounds.
 
 ## Way forward and limits
 

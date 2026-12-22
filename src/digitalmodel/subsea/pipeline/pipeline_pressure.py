@@ -431,35 +431,55 @@ def dnv_system_pressure_test(
     p_d: float,
     factor: float | None = None,
     safety_class: str = "normal",
+    static_head: float = 0.0,
 ) -> float:
     """Minimum local system test pressure, DNV-OS-F101 (October 2013) Sec. 5 B200.
 
     p_lt = alpha_spt * p_li, with alpha_spt from Table 5-9 (1.03 for safety
-    class low, 1.05 for medium and high) and p_li = gamma_inc * p_d
-    (Table 3-1, gamma_inc = 1.10) at the reference point (#5791). Medium
-    (normal) class gives 1.05 x 1.10 = 1.155 p_d. Static head between the
-    reference point and the local point is not included; add it to p_d for
-    a local point below the reference.
+    class low, 1.05 for medium and high) (#5791). The local incidental
+    pressure is::
+
+        p_li = gamma_inc * p_d + static_head,
+        static_head = rho_cont * g * (h_ref - h_local)
+
+    with gamma_inc = 1.10 (Table 3-1) and p_d the design pressure at the
+    reference point. The head is added after gamma_inc, not inside it: do not
+    add it to p_d. At the reference point (static_head = 0), medium (normal)
+    class gives 1.05 x 1.10 = 1.155 p_d. Example: p_d = 20 MPa, 2 MPa head,
+    normal class gives 1.05 x (1.10 x 20 + 2) = 25.20 MPa, not
+    1.05 x 1.10 x 22 = 25.41 MPa.
 
     Args:
-        p_d:          Design pressure [MPa]. Must be > 0.
+        p_d:          Design pressure at the reference point [MPa]. Must be > 0.
         factor:       Optional explicit test-to-design pressure ratio. When
-                      given, p_test = factor * p_d and safety_class is not used.
+                      given, p_test = factor * p_d and safety_class is not
+                      used; it cannot be combined with static_head.
         safety_class: "low", "normal" or "high". Default "normal".
+        static_head:  Contents head between the reference and the local
+                      point, rho_cont g (h_ref - h_local) [MPa]. Default 0.0
+                      (reference point). Negative above the reference.
 
     Returns:
         Minimum required test pressure p_test [MPa].
 
     Raises:
-        ValueError: If p_d is not positive or safety_class is invalid.
+        ValueError: If p_d is not positive, safety_class is invalid,
+            static_head is not finite, factor is combined with a nonzero
+            static_head, or the local incidental pressure is not positive.
     """
     if p_d <= 0.0:
         raise ValueError(f"p_d must be > 0, got {p_d}")
+    _v.finite("static_head", static_head)
     if factor is not None:
         _v.positive("factor", factor)
+        if static_head != 0.0:
+            raise ValueError("factor cannot be combined with static_head")
         return factor * p_d
     _validate_safety_class(safety_class)
-    return ALPHA_SPT[safety_class] * GAMMA_INC * p_d
+    p_li = GAMMA_INC * p_d + static_head
+    if p_li <= 0.0:
+        raise ValueError(f"local incidental pressure must be > 0, got {p_li}")
+    return ALPHA_SPT[safety_class] * p_li
 
 
 # ---------------------------------------------------------------------------

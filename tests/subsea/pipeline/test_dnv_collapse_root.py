@@ -82,9 +82,16 @@ def test_issue_case_uses_fy_not_smys():
     nu=0.3, f0=0.005 gives p_c = 36.2947 MPa (SMYS basis: 37.4116 MPa).
     code_checks.dnv_os_f101.collapse_pressure with f_y=432 MPa is the
     independent solver of the same cubic.
+
+    Independent decimal substitution: Pel=2*207000*(159/3239)^3/(1-0.3^2)
+    =53.81675131438836 MPa; Pp=2*432*159/3239=42.41309046001852 MPa;
+    C=Pel*Pp*0.005*3239/159. g(p)=(p-Pel)*(p^2-Pp^2)-p*C gives
+    g(36.2946552)=+0.0000267049 MPa^3 and g(36.2946553)=-0.0001718925 MPa^3,
+    so the physical root lies strictly between these bounds.
     """
     mat = PipeMaterial(name="synthetic", SMYS=450.0, SMTS=450.0)
     actual = dnv_collapse_pressure(D=0.3239, t=0.0159, mat=mat)
+    assert 36.2946552 < actual < 36.2946553
     assert actual == pytest.approx(36.2947, abs=1e-4)
     assert actual == pytest.approx(
         collapse_pressure(0.3239, 0.0159, 432.0, 207000.0), rel=1e-9

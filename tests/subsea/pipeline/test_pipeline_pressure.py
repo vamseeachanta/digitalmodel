@@ -575,6 +575,18 @@ class TestDnvSystemPressureTest:
         assert dnv_system_pressure_test(20.0, safety_class=safety_class) == pytest.approx(
             expected, rel=1e-12)
 
+    def test_static_head_added_after_gamma_inc(self):
+        """Review round 2: p_li = gamma_inc p_d + head; 1.05 (1.10 x 20 + 2) = 25.20 MPa.
+
+        Adding the head to p_d would give 1.05 x 1.10 x 22 = 25.41 MPa.
+        """
+        assert dnv_system_pressure_test(20.0, static_head=2.0) == pytest.approx(
+            25.2, rel=1e-12)
+
+    def test_static_head_rejected_with_explicit_factor(self):
+        with pytest.raises(ValueError):
+            dnv_system_pressure_test(20.0, factor=1.5, static_head=2.0)
+
     def test_invalid_safety_class(self):
         with pytest.raises(ValueError):
             dnv_system_pressure_test(20.0, safety_class="medium-ish")

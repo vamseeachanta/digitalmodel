@@ -62,8 +62,9 @@ def dnv_collapse_pressure(
     Collapse of Thick Walled pipe (2016), Eqs. (3.9), (3.10):
     https://repository.tudelft.nl/file/File_09e16762-ff32-49eb-bff8-85cffa889063
 
-    This numerical solution retains the existing plastic component model,
-    without fabrication or material-strength reduction factors. Legacy
+    This numerical solution uses the plastic component with the
+    characteristic yield strength f_y = 0.96 SMYS and alpha_fab = 1.0 (see
+    below); no temperature derating is applied. Legacy
     ovality and elastic-property defaults are assumed, based on previous
     experience; they are not qualified project inputs. This function alone
     leaves compliance with DNV-ST-F101 (2021), System collapse, NOT_EVALUATED.
