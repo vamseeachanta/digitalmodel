@@ -166,3 +166,30 @@ def test_refuse_to_overwrite_span_inputs(field):
 def test_refuse_invalid_or_infeasible_lay(field, value):
     with pytest.raises(ValueError):
         touchdown_state(**(LAY | {field: value}))
+
+
+def test_published_free_span_hand_check_matches_table_and_solver():
+    # #5805 second read, point 2: the doc's stress ranges and cycle counts
+    # must reproduce its own damage row and the solver's stress ranges.
+    import re
+    from pathlib import Path
+
+    doc = (
+        Path(__file__).resolve().parents[2]
+        / "docs/domains/installation/as-laid.md"
+    ).read_text(encoding="utf-8")
+    hand = doc.split("### Free-span fatigue", 1)[1].split("## Code spread", 1)[0]
+    stresses = re.search(r"gives ([\d.]+) and ([\d.]+) MPa", hand).groups()
+    cycles = re.search(r"gives ([\d.,]+) million and ([\d.,]+) million", hand).groups()
+    row = re.search(r"\| Annual VIV damage \| ([\d.]+) \| ([\d.]+) \|", doc).groups()
+    results = worked_example()
+    for name, retained, s, n, d in zip(
+        ("relaxed", "retained"), ({"tension_retained": 0, "curvature_retained": 0}, {}),
+        stresses, cycles, row,
+    ):
+        span = _screen(_span(), **retained).span
+        assert float(s) == pytest.approx(span.il_stress_mpa, rel=1e-6)
+        n_cycles = float(n.replace(",", "")) * 1e6
+        damage = results[name]["fn_IL_Hz"] * 31_557_600 / n_cycles
+        assert damage == pytest.approx(float(d), rel=5e-6)
+        assert damage == pytest.approx(results[name]["VIV_damage_per_year"], rel=5e-6)
