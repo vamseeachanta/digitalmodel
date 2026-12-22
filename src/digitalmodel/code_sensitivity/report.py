@@ -75,6 +75,12 @@ _REFERENCES = {
                          for k, v in {"tension_kn": (0.0, 784.5), "line_mbl_kn": (784.5,),
                                       "ship_design_mbl_kn": (640.0,), "material": ("synthetic", "wire"),
                                       "wet_nylon": (False, True), "pretension_percent_mbl": (7.5,)}.items()},
+    "corroded_pipe_pressure": {k: InputReference(v, "tests/code_sensitivity/test_corroded_pipe_codes.py",
+                                                 interval=len(v) == 2)
+                               for k, v in {"outside_diameter_mm": (508.0,), "wall_thickness_mm": (12.7,),
+                                            "defect_depth_mm": (5.08, 10.414), "defect_length_mm": (254.0,),
+                                            "smys_mpa": (360.0,), "smts_mpa": (460.0,),
+                                            "design_factor": (0.5, 0.72), "maop_mpa": (1.0, 11.45)}.items()},
     "berthing_energy": {k: InputReference(v, "tests/code_sensitivity/test_berthing_energy_codes.py")
                         for k, v in {"displacement_t": (50_000.0,), "lbp_m": (175.0,), "beam_m": (30.0,),
                                      "draft_m": (11.0,), "ship_type": ("bulk",), "dwt_t": (40_000.0,),
