@@ -11,6 +11,8 @@ gross-disproportion cost-benefit-analysis (CBA) check. Inventory PLL values
 frequency and consequence. ``qra_vessel_collision`` assesses supplied transit
 exposure, collision probability and consequence, retaining passing-ship force
 context without treating interaction loads as collision consequences.
+``bowtie`` quantifies a bow tie as a LOPA with barrier-credit rules and the
+required SIL of a new SIF, with an optional hand-off to the MAH register.
 """
 
 from .alarp_demonstration import (
@@ -21,6 +23,17 @@ from .alarp_demonstration import (
     classify_risk,
     gross_disproportion_check,
     risk_from_likelihood_consequence,
+)
+from .bowtie import (
+    BarrierSide,
+    BowTie,
+    BowTieResult,
+    LopaCriteria,
+    SIFRequirement,
+    analyse_bowtie,
+    load_lopa_criteria,
+    required_sif,
+    to_major_accident_hazard,
 )
 from .mah_register import (
     EvaluationStatus,
@@ -37,6 +50,15 @@ from .qra_vessel_collision import (
 )
 
 __all__ = [
+    "BarrierSide",
+    "BowTie",
+    "BowTieResult",
+    "LopaCriteria",
+    "SIFRequirement",
+    "analyse_bowtie",
+    "load_lopa_criteria",
+    "required_sif",
+    "to_major_accident_hazard",
     "ALARPRegion",
     "ALARPThresholds",
     "ALARPResult",
