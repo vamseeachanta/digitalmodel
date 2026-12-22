@@ -1,8 +1,13 @@
 name: Text Encoding
 
+# Not a required check. It reads changed Python lines only, so a pull request
+# without a Python change has nothing for it to check and skips it.
 "on":
   pull_request:
     types: [opened, synchronize, reopened]
+    paths:
+      - "**.py"
+      - ".github/workflows/text-encoding.yml"
 
 permissions:
   contents: read

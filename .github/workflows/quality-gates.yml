@@ -35,10 +35,54 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Pull requests mount the CI image (.github/workflows/ci-image.yml, as in
+      # pr-fast.yml): the merge commit at depth 2, so HEAD^1 is the base tip, and a
+      # uv cache that holds every wheel installed below. It replaces the 1.7 GB
+      # checkout (about 25 s) and the uv cache restore. Pushes, and a pull request
+      # without an image, use actions/checkout: a push needs history back to
+      # github.event.before.
+      - name: Copy the root files
+        id: root
+        if: github.event_name == 'pull_request'
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          copy="$RUNNER_TEMP/root-files"
+          git init -q "$copy"
+          git -C "$copy" fetch -q --depth=1 --filter=blob:none --no-tags "$REPOSITORY_URL" "$MERGE_SHA"
+          git -C "$copy" sparse-checkout set --cone
+          git -C "$copy" checkout -q FETCH_HEAD
+          git -C "$copy" show "$MERGE_SHA:scripts/ci/ci_image.sh" > "$RUNNER_TEMP/ci_image.sh"
+          hash=$(cat "$copy/uv.lock" "$RUNNER_TEMP/ci_image.sh" | sha256sum | cut -c1-32)
+          echo "image=ci-image-v1-$hash-" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the CI image
+        id: image-cache
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/ci-image.sqfs
+          key: ${{ steps.root.outputs.image }}${{ github.sha }}
+          restore-keys: ${{ steps.root.outputs.image }}
+
+      - name: Mount the CI image and check out the merge commit
+        id: image
+        if: steps.image-cache.outputs.cache-matched-key != ''
+        continue-on-error: true
+        env:
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+          MERGE_SHA: ${{ github.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          bash "$RUNNER_TEMP/ci_image.sh" prepare "$RUNNER_TEMP/ci-image.sqfs" "$MERGE_SHA" \
+            "refs/remotes/pull/$PR_NUMBER/merge"
+
       # A pull request checks out its merge commit: HEAD^1 is the base tip, so a
       # depth of 2 is enough to diff against it. A push needs history back to
       # github.event.before.
       - name: Checkout code
+        if: steps.image.outcome != 'success'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
@@ -50,6 +94,7 @@ jobs:
           python-version: "3.12"  # Python 3.12 only (owner decision, 17 Dec 2026)
 
       - name: Install uv (with cache)
+        if: steps.image.outcome != 'success'
         uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
         with:
           enable-cache: true
@@ -58,6 +103,8 @@ jobs:
 
       - name: Install dependencies
         run: |
+          # The image points uv at its test environment for `uv run`; this job builds its own.
+          unset UV_PROJECT_ENVIRONMENT
           uv venv
           echo "$PWD/.venv/bin" >> $GITHUB_PATH
           UV_NO_SOURCES=true uv pip install -e .

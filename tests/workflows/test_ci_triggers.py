@@ -256,12 +256,23 @@ DRAFT_GATED = {
     "pr-fast.yml": {
         "pr-tests": "${{ !github.event.pull_request.draft }}",
         "domain-test-aggregate": "${{ always() && !github.event.pull_request.draft }}",
+        # Builds the CI image when none matches the pull request's uv.lock (ci-image.yml).
+        "ci-image": "${{ !github.event.pull_request.draft }}",
     },
     "quality-gates.yml": {
         "quality-gates": f"${{{{ {NOT_DRAFT} }}}}",
     },
     "store-data-tests.yml": {"content-store": f"${{{{ {NOT_DRAFT} }}}}"},
 }
+
+
+# "Read the nightly test budget" runs in the background from the first step;
+# "Run the selected tests" waits for its status file as this does.
+WAIT_FOR_BUDGET = """
+until [ -s "$RUNNER_TEMP/test-budget.status" ]; do sleep 0.05; done
+cat "$RUNNER_TEMP/test-budget.log"
+test "$(cat "$RUNNER_TEMP/test-budget.status")" = 0
+"""
 
 
 def pull_request_workflows() -> list[str]:
@@ -1322,11 +1333,14 @@ def test_every_pull_request_workflow_runs_hosted_only() -> None:
             continue
         for job_id, job in workflow["jobs"].items():
             if "uses" in job:
-                called = load_workflow(Path(job["uses"]).name)["jobs"]
-                assert all(
-                    rendered(str(j["runs-on"]), event_context("code update")) == "ubuntu-latest"
-                    for j in called.values()
-                ), (path.name, job_id)
+                pending = [load_workflow(Path(job["uses"]).name)["jobs"]]
+                while pending:  # a called workflow may call another (pr-fast.yml -> ci-image.yml)
+                    called = pending.pop()
+                    pending += [load_workflow(Path(j["uses"]).name)["jobs"] for j in called.values() if "uses" in j]
+                    assert all(
+                        rendered(str(j["runs-on"]), event_context("code update")) == "ubuntu-latest"
+                        for j in called.values() if "uses" not in j
+                    ), (path.name, job_id)
                 continue
             runs_on = str(job["runs-on"])
             if path.name == "workflow-automation-tests.yml" and job_id == "test":
@@ -1394,6 +1408,9 @@ def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
     assert "branch=main&event=schedule&status=completed&created=>=$since" in fetch
     assert "--name test-budget" in fetch
     assert '--budget-marker "$RUNNER_TEMP/slow-tests.txt"' in steps["Run the selected tests"]["run"]
+    # Read first, in the background; the test step waits for it before pytest starts.
+    assert list(steps)[0] == "Read the nightly test budget"
+    assert steps["Run the selected tests"]["run"].startswith(WAIT_FOR_BUDGET.lstrip().replace("0.05", "0.2"))
 
     # Replay both outcomes without a network request.
     runner = tmp_path / "runner"
@@ -1408,7 +1425,8 @@ def test_nightly_budget_reaches_only_the_pull_request_gate(tmp_path):
     }
     """
     for command in ["gh() { return 1; }\n", stub]:
-        subprocess.run(["bash", "-e", "-c", command + fetch], cwd=tmp_path, env=env, check=True)
+        (runner / "test-budget.status").unlink(missing_ok=True)
+        subprocess.run(["bash", "-e", "-c", command + fetch + WAIT_FOR_BUDGET], cwd=tmp_path, env=env, check=True)
         marker = runner / "slow-tests.txt"
         assert marker.exists() == (command == stub)
     assert marker.read_bytes() == (tmp_path / publish["with"]["path"]).read_bytes()
