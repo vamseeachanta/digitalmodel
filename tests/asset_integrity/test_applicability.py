@@ -20,6 +20,7 @@ import pytest
 
 from digitalmodel.asset_integrity import corroded_pipe as cp
 from digitalmodel.asset_integrity import dnv_rp_f101 as dnv
+from digitalmodel.asset_integrity.dnv_rp_f101 import DNV_F101_FACTORED_DEPTH_FLAG
 from digitalmodel.asset_integrity.applicability import (
     API579_FOLIAS_LAMBDA_FLAG,
     B31G_RELATIVE_DEPTH_FLAG,
@@ -174,14 +175,20 @@ def test_dnv_psf_flags_depth_and_sizing_std_independently():
         edition="2010", safety_class="high", measurement_method="absolute",
     )
     assert both.applicability.ok is False
+    # d/t 0.90 with StD 0.20: (d/t)* = 1.300496 and gamma_d (d/t)* = 2.0587,
+    # so the factored-depth guard (#1146, #5749) also leaves no capacity.
+    assert both.allowable_pressure_psi == 0.0
     assert both.applicability.flags == [
+        DNV_F101_FACTORED_DEPTH_FLAG,
         DNV_F101_RELATIVE_DEPTH_FLAG,
         DNV_F101_SIZING_STD_FLAG,
     ]
     assert both.details["applicability_note"] == "; ".join(both.applicability.notes)
 
+    # d/t 0.10 keeps gamma_d (d/t)* = 1.583 x 0.500496 = 0.792 below 1; at
+    # d/t 0.40 the factored depth is 1.267 and the depth guard also fires.
     std_only = dnv.dnv_f101_psf(
-        D=20.0, t=0.5, d=0.20, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20,
+        D=20.0, t=0.5, d=0.05, L=4.0, smts_psi=66_700.0, std_rel_depth=0.20,
         edition="2010", safety_class="high", measurement_method="absolute",
     )
     assert std_only.applicability.flags == [DNV_F101_SIZING_STD_FLAG]
