@@ -162,18 +162,20 @@ Plan view (x along track, y across track)
 
 `match_shift` finds `dx` by minimising the mean squared depth difference
 between one profile and the other shifted by `dx` (linear interpolation), over
-a fixed set of points, with a coarse scan then a bounded scalar search. `d` is
+a fixed set of points. The search is exact: interpolation is linear between
+the breakpoints `dx = x_first[i] - x_second[j]`, so the cost is a quadratic on
+each piece, and the minimum of every piece (ends and flat pieces included) is
+found in closed form. `d` is
 the mean nadir depth of the first pitch line. `match_shift` refuses a shift it
 cannot identify: the compared first-profile points vary by less than 1e-6 m
 (less their best-fit line for yaw; a feature outside the compared stretch, a
 flat bed, or a plane slope in the yaw fit), the rms difference changes by less
-than 1e-6 m across the search, or a shift more than one grid step from the
-optimum matches within 1e-6 m rms (a plateau or several equally good minima,
-as on a periodic profile). Every local minimum of the scan, endpoints
-included, is refined before the minima are compared, so the lowest residual
-wins and ties that fall between scan points are seen. It also refuses an
-optimum on the search boundary, where the true shift may lie outside
-`max_shift_m`; the scan includes both exact endpoints. The 1e-6 m
+than 1e-6 m across the search, or the shifts within 1e-6 m rms of the best are
+not one connected stretch (several equally good minima, as on a periodic
+profile) or reach more than a quarter of the second profile's smallest nonzero point
+spacing from the optimum (a plateau). Minima between sample points are
+compared exactly, not through samples. It also refuses an optimum on the search
+boundary, where the true shift may lie outside `max_shift_m`. The 1e-6 m
 floor is numerical: a noise-level plateau in noisy data is not detected,
 since no noise level is assumed. Pitch lines must share the line offset and
 each have a nadir beam; every estimator selects each line's beam once, from the

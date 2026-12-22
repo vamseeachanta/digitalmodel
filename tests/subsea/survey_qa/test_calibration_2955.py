@@ -17,6 +17,7 @@ from digitalmodel.subsea.survey_qa import (
     PatchTestPrecheckError,
     STANDARD_ORDER,
     SurveyMetadata,
+    SwathLine,
     SyntheticSeabed,
     check_metadata,
     correct_line,
@@ -375,3 +376,68 @@ def test_lowest_residual_wins_for_a_unique_fit(limit):
         0.0, abs=1e-6)
     assert estimate_pitch_from_lines(*periodic_pitch_pair(0.10), max_shift_m=limit) == (
         pytest.approx(0.0, abs=1e-6))
+
+
+# Review round 5 (22 Dec 2026): two minima of the interpolated profile with
+# only one sampled minimum between them. Second profile 20 + (-1)**x at x = 0..10
+# m; the first samples it at x - 1/16 for x = 1 3/32 .. 8 3/32 m, so the true
+# shift is -1/16 = -0.0625 m. Without a bump +0.25 m also matches exactly
+# (0.3125 m away). A 0.10 m bump at x = 0 changes one depth there by
+# 0.10 * 5/32 m, giving rms 0.005524 m, and leaves -0.0625 m unique. Before the
+# fix (0.25 m grid, refinement over [0, 0.5] m only) both cases returned about
+# +0.25 m: +0.358094 deg of pitch for the tie, +0.356644 deg for the unique case.
+
+def interleaved_profiles(bump_m):
+    xb = np.arange(11.0)
+    zb = 20.0 + (-1.0) ** xb
+    zb[0] += bump_m
+    xa = np.arange(1.0, 9.0) + 3 / 32
+    return (xa, np.interp(xa + 1 / 16, xb, zb)), (xb, zb)
+
+
+def interleaved_pitch_pair(bump_m):
+    (xa, za), (xb, zb) = interleaved_profiles(bump_m)
+
+    def single_beam(sign, x, z):  # 4 m/s, line offset 0, acquisition order
+        x, z = x[::sign], z[::sign]
+        t = (x - x[0]) * sign / 4.0
+        zeros = np.zeros_like(x)
+        return SwathLine(heading_sign=sign, speed_m_s=4.0, line_offset_m=0.0, time_s=t,
+                         beam_m=zeros, x_m=x, y_m=zeros, depth_m=z)
+
+    return single_beam(1, xa, za), single_beam(-1, xb, zb)
+
+
+def interleaved_patch_lines(bump_m):
+    zero = PatchBiases()
+    return PatchTestLines(
+        latency=(line(SLOPE, 1, 6.0, 0.0, zero), line(SLOPE, 1, 2.0, 0.0, zero)),
+        pitch=interleaved_pitch_pair(bump_m),
+        roll=(line(FLAT, 1, 4.0, 0.0, zero), line(FLAT, -1, 4.0, 0.0, zero)),
+        yaw=(line(FEATURE, 1, 4.0, -10.0, zero), line(FEATURE, 1, 4.0, 10.0, zero)),
+    )
+
+
+def test_minima_hidden_between_samples_are_refused():
+    first, second = interleaved_profiles(0.0)
+    with pytest.raises(ValueError, match="equally good"):
+        match_shift(first, second, max_shift_m=1.0, fit_offset=False)
+    with pytest.raises(ValueError, match="equally good"):
+        estimate_pitch_from_lines(*interleaved_pitch_pair(0.0), max_shift_m=1.0)
+    with pytest.raises(ValueError, match="equally good"):
+        run_patch_test(interleaved_patch_lines(0.0), max_shift_m=1.0, yaw_feature_y_m=0.0,
+                       yaw_y_tolerance_m=1e-9)
+
+
+def test_unique_minimum_hidden_between_samples_is_found():
+    first, second = interleaved_profiles(0.10)
+    assert match_shift(first, second, max_shift_m=1.0, fit_offset=False) == pytest.approx(
+        -0.0625, abs=1e-9)
+    # The first line averages 20 m: degrees(atan(-0.0625 / 40)) = -0.089525 deg.
+    pitch = math.degrees(math.atan(-0.0625 / 40.0))
+    assert pitch == pytest.approx(-0.089525, abs=1e-6)
+    assert estimate_pitch_from_lines(*interleaved_pitch_pair(0.10), max_shift_m=1.0) == (
+        pytest.approx(pitch, abs=1e-9))
+    found = run_patch_test(interleaved_patch_lines(0.10), max_shift_m=1.0, yaw_feature_y_m=0.0,
+                           yaw_y_tolerance_m=1e-9)
+    assert found.biases.pitch_deg == pytest.approx(pitch, abs=1e-6)
