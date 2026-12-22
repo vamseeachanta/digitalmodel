@@ -10598,8 +10598,8 @@
       "artifacts": {
         "atlases/mooring_fatigue/6370281277f9/manifest.yaml": "9787d1f0ee268c5fb564ea08f3d95403f1e31a4e2d21315566b91e82bd272d86",
         "atlases/mooring_fatigue/6370281277f9/grid.parquet": "284ca100231d5b49a071223f937d02301df1da19d48e7abe9f783f4e35f2247c",
-        "atlases/mooring_fatigue/6370281277f9/surrogate.json": "906ed1b184879189c0b6eddf30635db564f760aca4aaa5f85d4b2eb90e1003c6",
-        "atlases/mooring_fatigue/6370281277f9/validation.json": "cbf65e33d8ba275f104be24d65b00a67d0334e00ae99a755248c744eb7de9590"
+        "atlases/mooring_fatigue/6370281277f9/surrogate.json": "548bb8b0ec34d541567b46df121c1ab2a9add98dda08e5776900e51ab1e694c8",
+        "atlases/mooring_fatigue/6370281277f9/validation.json": "7480726b53d3fbe8db78a79413ffe93c77aef244450c29eac35312eb62274f4b"
       }
     }
   ]
