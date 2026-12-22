@@ -172,6 +172,40 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+_REFERENCE_LINE = re.compile(
+    r"^[ \t]*(?:-[ \t]+)?(BaseFile|IncludeFile|RestartingFrom)[ \t]*:[ \t]*(.*?)[ \t]*$")
+
+
+def _check_reference_closure(root: Path, files: list[Path]) -> None:
+    """Refuse file references that leave ``root`` or name no file below it.
+
+    The scan is textual so it also covers YAML that a safe loader would refuse.
+    Quoted values are unquoted; empty values and comments are ignored.
+    """
+    base = root.resolve()
+    for path in files:
+        if path.suffix.lower() not in (".yml", ".yaml"):
+            continue
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            match = _REFERENCE_LINE.match(line)
+            if not match:
+                continue
+            key, value = match.groups()
+            value = value.split(" #", 1)[0].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                value = value[1:-1]
+            if not value or value.startswith("#"):
+                continue
+            target = (path.parent / value.replace("\\", "/")).resolve()
+            where = f"{path.relative_to(root).as_posix()}:{number}"
+            if not target.is_relative_to(base):
+                raise ValueError(f"{where}: {key} {value!r} resolves outside the model folder; "
+                                 "the referenced input would not enter the input digest")
+            if not target.is_file():
+                raise ValueError(f"{where}: {key} {value!r} names no file in the model folder")
+
+
 def input_digest(master: Path, case: dict) -> str:
     """SHA-256 over the selected relative master path, all model files and case JSON.
 
@@ -179,14 +213,20 @@ def input_digest(master: Path, case: dict) -> str:
     Every file below that folder follows, sorted by relative path, regardless of
     type (YAML, CSV, external-function or hydrodynamic data). The canonical case
     JSON is appended last. Absolute preparation and worker paths do not participate.
+
+    A ``BaseFile``, ``IncludeFile`` or ``RestartingFrom`` reference in any YAML file
+    must resolve to a file inside that folder; otherwise the referenced input would
+    load without entering the digest, so ``ValueError`` is raised (#2519).
     """
     master = Path(master)
     root = master.parent
+    files = sorted((q for q in root.rglob("*") if q.is_file()),
+                   key=lambda q: q.relative_to(root).as_posix())
+    _check_reference_closure(root, files)
     h = hashlib.sha256()
     h.update(json.dumps({"master": master.relative_to(root).as_posix()},
                         separators=(",", ":")).encode() + b"\n")
-    for p in sorted((q for q in root.rglob("*") if q.is_file()),
-                    key=lambda q: q.relative_to(root).as_posix()):
+    for p in files:
         h.update(f"{p.relative_to(root).as_posix()}:{sha256_file(p)}\n".encode())
     h.update(json.dumps(case, sort_keys=True, separators=(",", ":")).encode())
     return h.hexdigest()
