@@ -46,8 +46,13 @@ def test_80_t_ropes_from_the_catalogue(res):
     assert (pp.label, round(pp.mbl_kn, 1)) == ("megaflex 60 mm", 795.3)
     assert (hm.label, round(hm.mbl_kn, 1)) == ("force_8 36 mm", 784.5)
     assert tail.mbl_kn >= 1.25 * hm.mbl_kn and tail.material == "pp_pet"
-    # Same strength, about 18 times the axial stiffness per unit length.
-    assert hm.ea_kn / pp.ea_kn == pytest.approx(39734.6939 / 2249.38986, rel=1e-6)
+    # Same strength, about 5.5 times the axial stiffness per unit length. Samson gives 0.70 % at 10 % of the
+    # AVERAGE break strength, 88,900 kg for force_8 36 mm (minimum 80,000 kg = catalogue MBL), so
+    # EA = 0.10 x 88900 x 9.8065e-3 / 0.0070 = 12454.2550 kN; megaflex 60 mm 2249.38986 kN.
+    assert hm.ea_kn == pytest.approx(0.10 * 88900 * 9.8065e-3 / 0.0070, rel=1e-8)
+    assert hm.ea_kn / hm.mbl_kn == pytest.approx(88900 / 80000 / 0.070, rel=1e-8)
+    assert not hm.ea_is_estimate
+    assert hm.ea_kn / pp.ea_kn == pytest.approx(12454.2550 / 2249.38986, rel=1e-6)
 
 
 def test_wind_load_by_hand(res):
@@ -114,9 +119,31 @@ def test_key_results(res):
     assert worst.brake_utilisation == pytest.approx(worst.tension_kn / 384.0, rel=1e-12)
     assert all(k.passes for c in res["cases"] for k in c.checks)
     assert pp.static.sway_m == pytest.approx(-3.91, abs=0.02)
-    assert hm.static.sway_m == pytest.approx(-1.23, abs=0.02)
+    assert hm.static.sway_m == pytest.approx(-1.61, abs=0.02)
     # The stiffer rope moves the ship less but carries the same order of peak tension.
-    assert max(k.line_utilisation for k in hm.checks) == pytest.approx(0.793, abs=0.002)
+    assert max(k.line_utilisation for k in hm.checks) == pytest.approx(0.818, abs=0.002)
+
+
+def test_highest_utilisation_over_all_cases_is_the_headline(ex, res):
+    # The headline maximum is taken over every rope and design case, not within one case.
+    every = [(k.line_utilisation, k.name, c.rope, c.case) for c in res["cases"] for k in c.checks]
+    assert len(res["cases"]) == 4
+    top = max(every)
+    assert top[1:] == ("Forward breast", "HMPE 80 t + tail", "ballast, MHWS")
+    assert top[0] == pytest.approx(0.818, abs=0.0005)
+    case, check = ex.highest_line_utilisation(res)
+    assert (check.line_utilisation, check.name, case.rope, case.case) == top
+    # The rendered summary and the committed report quote that value, and the docs headline states it.
+    line = (f'Highest line utilisation of all cases: {top[0]:.3f} (Forward breast, HMPE 80 t + tail, '
+            'ballast, MHWS)')
+    summary = ex.render(res).split('class="appendix"')[0]
+    assert line in summary
+    assert line in ex.REPORT.read_text(encoding="utf-8").split('class="appendix"')[0]
+    headline = DOC.read_text(encoding="utf-8").split("\n\n")[1]
+    assert (f"The highest line utilisation of all four cases is {top[0]:.3f} (forward breast, HMPE 80 t + tail, "
+            "ballast at high water)") in headline
+    # No other line in any case reaches it.
+    assert sum(u == top[0] for u, *_ in every) == 1
 
 
 def test_spud_stiffness_by_hand(res):
