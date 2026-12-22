@@ -384,3 +384,52 @@ def test_reports_linked_to_the_record_are_replaced_not_written_through(tmp_path,
     assert {f: (doc / f).read_bytes() for f in before} == before
     assert len(json.loads((dest / "results.json").read_text())["runs"]) == 1
     assert not (dest / "results.json").is_symlink()
+
+
+# ------------------------------------------------ review round 5 (Codex) ---
+@pytest.mark.parametrize("drop", [("fine",), ("medium",), ("medium", "fine"), ("coarse", "medium", "fine")])
+def test_fewer_than_three_configured_grids_give_no_decision(drop):
+    # Without the fine key the 80-cell run became "fine" and 3 x spread passed all six 1e5 checks (r5 B1).
+    cfg = ht00.load()
+    for g in drop:
+        del cfg["grids"][g]
+    assert not ht00.three_grids(cfg)
+    assert ht00.compare(cfg, _stored_runs()) == {}
+    text = ht00.markdown(cfg, _stored_runs(), {})
+    assert "no comparison" in text and "| yes |" not in text
+
+
+def test_three_grids_need_three_distinct_whole_sizes():
+    cfg = ht00.load()
+    assert ht00.three_grids(cfg)
+    for grids in ({"coarse": 40, "medium": 80, "fine": 80}, {"coarse": 40, "medium": 80, "fine": 160.0},
+                  {"coarse": 40, "medium": 80, "fine": 160, "extra": 320}, {"coarse": 0, "medium": 80, "fine": 160}):
+        assert not ht00.three_grids(cfg | {"grids": grids})
+
+
+def test_two_grid_reports_never_replace_the_record(tmp_path, monkeypatch):
+    # Eight complete runs of a two-grid case.yaml must not replace the twelve-run record (r5 B1).
+    doc, before = _record_copy(tmp_path, monkeypatch)
+    cfg = ht00.load()
+    del cfg["grids"]["fine"]
+    runs = {k: {g: v for g, v in r.items() if g != "fine"} for k, r in _stored_runs().items()}
+    monkeypatch.setattr(ht00, "collect", lambda root, c: runs)
+    with pytest.raises(ValueError, match="three distinct"):
+        ht00.reduce(tmp_path / "runs", cfg)
+    with pytest.raises(ValueError, match="three distinct"):
+        ht00.recompare(cfg)
+    assert {f: (doc / f).read_bytes() for f in before} == before
+    assert ht00.reduce(tmp_path / "runs", cfg, tmp_path / "partial") == {}
+    assert sum(len(r) for r in json.loads((tmp_path / "partial/results.json").read_text())["runs"].values()) == 8
+
+
+def test_one_grid_partial_report_lists_runs_without_comparison(tmp_path, monkeypatch):
+    _record_copy(tmp_path, monkeypatch)
+    cfg = ht00.load()
+    cfg["grids"] = {"coarse": 16}
+    _stored_case(tmp_path / "runs", cfg, "1e5", "coarse")
+    assert ht00.reduce(tmp_path / "runs", cfg, tmp_path / "partial") == {}
+    doc = json.loads((tmp_path / "partial/results.json").read_text())
+    assert doc["comparison"] == {} and list(doc["runs"]["1e5"]) == ["coarse"]
+    text = (tmp_path / "partial/results.md").read_text(encoding="utf-8")
+    assert "no comparison" in text and "| 1e5 | coarse | 256 |" in text
