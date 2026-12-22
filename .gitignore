@@ -455,6 +455,20 @@ docs/reports/*
 !/docs/reports/modules/pipe_cross_section/changes.json
 !/docs/reports/modules/pipe_cross_section/results.json
 !/docs/reports/modules/pipe_cross_section/manifest.json
+# Flexible-pipe module report: builder, README and runtime-qualified goldens (#3343).
+!/docs/reports/modules/flexible_pipes/
+/docs/reports/modules/flexible_pipes/*
+!/docs/reports/modules/flexible_pipes/README.md
+!/docs/reports/modules/flexible_pipes/build_report.py
+!/docs/reports/modules/flexible_pipes/index.html
+!/docs/reports/modules/flexible_pipes/changes.json
+!/docs/reports/modules/flexible_pipes/source_register.json
+!/docs/reports/modules/flexible_pipes/cpython-3.12/
+/docs/reports/modules/flexible_pipes/cpython-3.12/*
+!/docs/reports/modules/flexible_pipes/cpython-3.12/index.html
+!/docs/reports/modules/flexible_pipes/cpython-3.12/changes.json
+!/docs/reports/modules/flexible_pipes/cpython-3.12/source_register.json
+
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
