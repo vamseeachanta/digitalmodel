@@ -1,0 +1,1 @@
+- Refuse non-integer `run_batch.workers` requests (2.7, true, "3") in `openfoam_run_batch` instead of coercing them; null still selects the default.

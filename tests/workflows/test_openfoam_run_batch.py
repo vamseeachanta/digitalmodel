@@ -432,3 +432,17 @@ def test_engine_configure_path_runs_example_end_to_end(tmp_path, monkeypatch):
     # Base-config defaults merged in without clobbering the user's input.
     assert summary["mode"] == "pool"
     assert summary["workers"] == 2
+
+
+def test_workers_null_is_the_documented_default_not_a_request(monkeypatch):
+    """Review r1 point 6 (kept): the base config ships ``workers: null`` and the
+    engine merges it into inputs that omit the key, so ``resolve_workers`` cannot
+    tell omission from null; both mean floor(0.9 * 64) = 57 on 64 cores."""
+    base = Path(ofb.__file__).resolve().parents[1] / "base_configs/modules/openfoam_run_batch/openfoam_run_batch.yml"
+    shipped = yaml.safe_load(base.read_text(encoding="utf-8"))
+    run_batch = next(v["run_batch"] for v in shipped.values() if isinstance(v, dict) and "run_batch" in v)
+    assert "workers" in run_batch and run_batch["workers"] is None
+    monkeypatch.setattr(ofb.os, "cpu_count", lambda: 64)
+    assert ofb.resolve_workers(yaml.safe_load("workers: null\n")) == 57
+    assert ofb.resolve_workers(yaml.safe_load("mode: pool\n")) == 57
+    assert ofb.resolve_workers(run_batch) == 57

@@ -49,6 +49,9 @@ def resolve_workers(run_settings: dict) -> int:
 
     No coercion (#3039): ``int(2.7)`` would silently run 2 workers, ``int(True)``
     one and ``int("3")`` would accept text. Only a plain integer >= 1 is a request.
+    ``None`` is not a request: the module base config ships ``workers: null``
+    (= default) and the engine merges it into every input that omits the key, so
+    an omitted key and an explicit null both arrive here as ``None``.
     """
     explicit = run_settings.get("workers")
     if explicit is None:
