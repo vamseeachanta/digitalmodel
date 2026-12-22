@@ -290,7 +290,16 @@ class SimpleCatenaryAnalyzer:
 
         Returns:
             Dictionary of check results
+
+        Raises:
+            ValueError: no limit is supplied. An empty limit set is not a pass:
+                ``all([])`` is True, so it would certify an unchecked riser (#2756).
         """
+        if max_top_tension is None and min_touchdown_angle is None and max_curvature is None:
+            raise ValueError(
+                "check_design_limits needs at least one limit: max_top_tension, "
+                "min_touchdown_angle or max_curvature"
+            )
         checks = {}
 
         if max_top_tension is not None:
