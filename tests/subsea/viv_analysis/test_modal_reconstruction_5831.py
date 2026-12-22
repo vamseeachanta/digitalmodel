@@ -1,0 +1,113 @@
+"""Modal strain reconstruction (issue #5831, step 2): synthetic known-answer tests.
+
+All numbers here are synthetic. A riser with known modal amplitudes is sampled
+at sensor positions, noise is added, the strain is reconstructed, and the error
+is checked at positions that were not in the fit.
+"""
+
+import numpy as np
+import pytest
+
+from digitalmodel.subsea.viv_analysis.modal_reconstruction import (
+    held_out_strain_error,
+    modal_curvature,
+    reconstruct_strain,
+)
+from digitalmodel.subsea.viv_analysis.models import BoundaryCondition
+
+LENGTH = 100.0  # m, synthetic
+RADIUS = 0.05  # m, synthetic
+MODES = list(range(1, 9))
+
+
+def _true_strain(x, q):
+    return RADIUS * modal_curvature(x, LENGTH, MODES) @ q
+
+
+def _layout(rng, n_fit=24, n_held=8):
+    x_fit = np.sort(rng.uniform(0.02 * LENGTH, 0.98 * LENGTH, n_fit))
+    x_held = np.sort(rng.uniform(0.02 * LENGTH, 0.98 * LENGTH, n_held))
+    return x_fit, x_held
+
+
+def test_curvature_matches_sine_mode_second_derivative():
+    x = np.array([10.0, 25.0, 50.0])
+    k = 3 * np.pi / LENGTH
+    got = modal_curvature(x, LENGTH, [3])[:, 0]
+    assert got == pytest.approx(-(k**2) * np.sin(k * x), rel=1e-12)
+    # Tension-controlled risers use the same sinusoidal modes.
+    tc = modal_curvature(x, LENGTH, [3], BoundaryCondition.TENSION_CONTROLLED)[:, 0]
+    assert tc == pytest.approx(got, rel=1e-12)
+
+
+def test_noise_free_fit_recovers_known_amplitudes_exactly():
+    rng = np.random.default_rng(5831)
+    q = rng.uniform(-0.05, 0.05, len(MODES))
+    x_fit, x_held = _layout(rng)
+    fit = reconstruct_strain(x_fit, _true_strain(x_fit, q), LENGTH, RADIUS, MODES, output_x=x_held)
+    assert fit.modal_amplitudes == pytest.approx(q, rel=1e-9, abs=1e-12)
+    assert fit.strain == pytest.approx(_true_strain(x_held, q), rel=1e-9, abs=1e-15)
+    assert fit.sensor_residual_rms < 1e-15
+
+
+def test_noisy_fit_error_at_held_out_positions_is_small():
+    rng = np.random.default_rng(5831)
+    q = rng.uniform(-0.05, 0.05, len(MODES))
+    x_fit, x_held = _layout(rng)
+    clean = _true_strain(x_fit, q)
+    noise_level = 0.02 * np.sqrt(np.mean(clean**2))  # 2 % of RMS strain
+    measured = clean + rng.normal(0.0, noise_level, clean.size)
+
+    fit = reconstruct_strain(x_fit, measured, LENGTH, RADIUS, MODES, output_x=x_held)
+    truth = _true_strain(x_held, q)
+    rel = np.sqrt(np.mean((fit.strain - truth) ** 2)) / np.sqrt(np.mean(truth**2))
+    # Least squares averages the noise: error at held-out points stays near the
+    # noise level, far below a no-fit (zero-strain) prediction of 100 %.
+    assert rel < 0.02
+    assert fit.sensor_residual_rms == pytest.approx(noise_level, rel=0.5)
+
+
+def test_time_series_fit_and_held_out_sensor_error():
+    rng = np.random.default_rng(31)
+    n_sensors, n_times = 30, 400
+    x = np.sort(rng.uniform(0.02 * LENGTH, 0.98 * LENGTH, n_sensors))
+    t = np.linspace(0.0, 20.0, n_times)
+    amp = rng.uniform(0.005, 0.05, len(MODES))
+    freq = 0.2 * np.array(MODES, dtype=float)
+    phase = rng.uniform(0, 2 * np.pi, len(MODES))
+    q_t = amp[:, None] * np.sin(2 * np.pi * freq[:, None] * t[None, :] + phase[:, None])
+    clean = RADIUS * modal_curvature(x, LENGTH, MODES) @ q_t
+    measured = clean + rng.normal(0.0, 0.02 * np.sqrt(np.mean(clean**2)), clean.shape)
+
+    fit = reconstruct_strain(x, measured, LENGTH, RADIUS, MODES)
+    assert fit.modal_amplitudes.shape == (len(MODES), n_times)
+    assert fit.strain.shape == (201, n_times)
+    assert fit.x[0] == 0.0 and fit.x[-1] == LENGTH
+
+    held = [3, 11, 19, 27]
+    err = held_out_strain_error(x, measured, held, LENGTH, RADIUS, MODES)
+    assert err["relative_rms_error"] < 0.04
+    assert err["rms_measured"] > 0.0
+
+
+def test_too_few_sensors_is_refused():
+    with pytest.raises(ValueError, match="cannot be fitted"):
+        reconstruct_strain([10.0, 20.0], [1e-4, 2e-4], LENGTH, RADIUS, [1, 2, 3])
+
+
+def test_sensors_on_mode_nodes_are_refused():
+    # Every sensor at a node of mode 2 (x = L/2) and the ends: mode 2 is unseen.
+    x = [0.0, LENGTH / 2, LENGTH, LENGTH / 2]
+    with pytest.raises(ValueError, match="cannot separate"):
+        reconstruct_strain(x, [0.0, 1e-4, 0.0, 1e-4], LENGTH, RADIUS, [1, 2])
+
+
+def test_unsupported_boundary_and_bad_inputs():
+    with pytest.raises(ValueError, match="pinned-pinned"):
+        modal_curvature([1.0], LENGTH, [1], BoundaryCondition.CANTILEVER)
+    with pytest.raises(ValueError, match="within"):
+        reconstruct_strain([-1.0, 5.0], [0.0, 0.0], LENGTH, RADIUS, [1])
+    with pytest.raises(ValueError, match="shape"):
+        reconstruct_strain([1.0, 5.0], [0.0, 0.0, 0.0], LENGTH, RADIUS, [1])
+    with pytest.raises(ValueError, match="repeat"):
+        reconstruct_strain([1.0, 5.0], [0.0, 0.0], LENGTH, RADIUS, [1, 1])

@@ -1,0 +1,93 @@
+# Measured-VIV dataset registry (issue 5831, step 1): public tests with strain or acceleration along a
+# riser model, for the VIV digital twin (measured response -> modal reconstruction -> fatigue).
+# Read by tests/subsea/viv_analysis/test_measured_viv_registry_5831.py.
+#
+# Rule: `download: allowed` only when the publisher's own page names an open licence. Everything else is
+# `not downloaded`, with the reason. `terms_quote` is copied from the publisher's page on `terms_read`.
+# No file from any dataset is in this repository.
+schema_version: 1
+title: Measured-VIV dataset registry
+issue: 5831
+as_of: '2026-12-22'
+downloads: [allowed, not downloaded]
+
+datasets:
+  - id: gla-1412
+    title: Flow Induced Vibration in A Flexible Riser - measurements (Falcone, Cammarano, Hunt, Pickles 2023)
+    publisher: University of Glasgow, Enlighten Research Data
+    doi: 10.5525/gla.researchdata.1412
+    url: https://researchdata.gla.ac.uk/1412/
+    terms_page: https://researchdata.gla.ac.uk/1412/
+    terms_read: '2026-12-22'
+    licence: CC BY 4.0
+    terms_quote: 'License: CC BY 4.0 (each file); Visible to: Anyone'
+    access: open, no login
+    measured: Three accelerometers; eight strain gauges, four at the riser entrance and four at the exit; raw DAQ
+      voltages (CSV). Collection 25-29 April 2022, EPSRC EP/P033148/1.
+    fit_for_modal_reconstruction: poor; strain only at the two ends, not distributed along the length
+    download: allowed
+    files_sha256: {}   # not downloaded yet: about 3 GB zip; pin checksums when step 3 uses it
+
+  - id: mit-viv-dhl03
+    title: Vertical tension riser in a stepped current (Chaplin, Bearman, Huera Huarte, Pattenden, JFS 21, 2005)
+    publisher: MIT Vortex Induced Vibration Data Repository (donor University of Southampton)
+    url: https://mit-viv-database.mit.edu/datasets-2
+    terms_page: https://mit-viv-database.mit.edu/about
+    terms_read: '2026-12-22'
+    licence: none named
+    terms_quote: 'An access to the data and other downloadable material is provided only after the user
+      electronically signs an acknowledgment. We save the IP address of the computer used to access the website
+      when the acknowledgment is signed.'
+    access: password-protected download page after a signed electronic acknowledgment
+    measured: In-line and cross-flow curvature at 32 strain-gauge stations along the riser, 0.410 m apart starting
+      0.205 m from the bottom; two internal accelerometers; top and bottom tension; carriage speed; 16 test series
+      (source DHL03 notes, 9 March 2022)
+    fit_for_modal_reconstruction: good; distributed curvature along the full length
+    download: not downloaded
+    reason: no licence named; the acknowledgment text and reuse conditions are behind the signed acknowledgment.
+      Signing an acknowledgment in the owner's name is an owner decision (harness rule 4).
+
+  - id: mit-viv-miami-ii
+    title: Second Gulf Stream (Miami II) VIV experiments, October 2006, MIT-DEEPSTAR
+    publisher: MIT Vortex Induced Vibration Data Repository (contact J. K. Vandiver)
+    url: https://mit-viv-database.mit.edu/datasets-2
+    terms_page: https://mit-viv-database.mit.edu/about
+    terms_read: '2026-12-22'
+    licence: none named
+    terms_quote: same site acknowledgment as mit-viv-dhl03
+    access: password-protected download page after a signed electronic acknowledgment
+    measured: 152.524 m fibre-glass composite pipe, OD 0.0363 m, towed in the Gulf Stream; eight fibre-optic strain
+      fibres of 35 gauges each; processed curvature data (.mat), ADCP current profiles, benchmark cases, bare and
+      straked configurations (sources web.mit.edu/shear7/experiments.html and the repository ReadMe, June 2007)
+    fit_for_modal_reconstruction: good; high-mode field-scale response with distributed strain
+    download: not downloaded
+    reason: as mit-viv-dhl03
+
+  - id: ndp-high-mode
+    title: Norwegian Deepwater Programme (NDP) high-mode VIV riser tests, 38 m riser, MARINTEK
+    publisher: not found as a public dataset
+    terms_page: none found
+    terms_read: '2026-12-22'
+    licence: not found
+    access: no public release found; not listed on the MIT repository dataset page
+    measured: Strain gauges and accelerometers along a 38 m riser model in uniform and sheared current (from
+      published papers, not from a data record)
+    fit_for_modal_reconstruction: good if released
+    download: not downloaded
+    reason: no publisher terms page or data record found
+
+  - id: sjtu-vivdatashare
+    title: Flexible pipe VIV benchmark (Fu et al., Marine Structures 2025, arXiv 2502.05748)
+    publisher: Shanghai Jiao Tong University, GitHub xuepengfu/VIVdatashare
+    url: https://github.com/xuepengfu/VIVdatashare
+    terms_page: https://github.com/xuepengfu/VIVdatashare
+    terms_read: '2026-12-22'
+    licence: none (no licence file; GitHub reports no licence)
+    terms_quote: 'Experiments are conducted at Shanghai Jiao Tong University (SJTU), and the data will be available
+      after negotiation with clients.'
+    access: public repository, no licence
+    measured: FBG strain along the pipe in uniform, linearly sheared and bidirectionally sheared flow (25 CF and
+      19 IL points in uniform flow, per the paper)
+    fit_for_modal_reconstruction: good; distributed strain
+    download: not downloaded
+    reason: no licence; the README says the data are available after negotiation
