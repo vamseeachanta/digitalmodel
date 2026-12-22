@@ -79,7 +79,7 @@ case. The tensile strength is unused by the collapse model.
 | --- | --- | --- |
 | Outside diameter | 1.0 m | Synthetic geometry |
 | Thickness | 0.05 m | Synthetic geometry |
-| Yield strength | 350.0 MPa | Synthetic material |
+| SMYS | 364.583 MPa (350/0.96) | Synthetic material; f_y = 0.96 SMYS = 350.0 MPa (#5792) |
 | Tensile strength | 400.0 MPa | Synthetic material; unused here |
 | Elastic modulus | 144000.0 MPa | Chosen for exact component arithmetic |
 | Poisson ratio | 0.0 | Chosen for exact component arithmetic |

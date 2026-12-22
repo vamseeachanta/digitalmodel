@@ -18,6 +18,7 @@ solver's relative bracket tolerance. These tests do not qualify design factors.
 
 import pytest
 
+from digitalmodel.code_checks.dnv_os_f101 import collapse_pressure
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     PipeMaterial,
     dnv_collapse_pressure,
@@ -28,8 +29,8 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
 
 @pytest.fixture
 def synthetic_material():
-    """Chosen yield and tensile strengths [MPa], not a standard grade."""
-    return PipeMaterial(name="synthetic", SMYS=350.0, SMTS=400.0)
+    """Chosen strengths [MPa], not a standard grade: f_y = 0.96 SMYS = 350 MPa (#5792)."""
+    return PipeMaterial(name="synthetic", SMYS=350.0 / 0.96, SMTS=400.0)
 
 
 def test_default_ovality_exact_hand_root(synthetic_material):
@@ -74,23 +75,32 @@ def test_zero_ovality_lower_component(modulus, expected, synthetic_material):
     assert actual == pytest.approx(expected, rel=1e-10)
 
 
-def test_issue_case_independent_substitution_bracket():
-    """Independent hand substitution for the synthetic case in the pipeline pack.
+def test_issue_case_uses_fy_not_smys():
+    """#5792: DNV-OS-F101 (October 2013) Eqs. 5.4 and 5.12, f_y = 0.96 SMYS.
 
-    D=0.3239 m, t=0.0159 m, fy=450 MPa, E=207000 MPa, nu=0.3,
-    f0=0.005. With the component definitions cited above:
-    Pel=2*207000*(159/3239)^3/(1-0.3^2)=53.81675131438836 MPa;
-    Pp=2*450*159/3239=44.18030256251930 MPa.
-    C=Pel*Pp*0.005*3239/159. Direct decimal substitution into
-    g(p)=(p-Pel)*(p^2-Pp^2)-p*C yields:
-    g(37.4115634)=+0.00009265298 MPa^3,
-    g(37.4115635)=-0.00010954071 MPa^3.
-    Hence the physical root lies strictly between these pressure bounds.
-    Bounds are independent decimal arithmetic, not calls to the routine.
+    D=0.3239 m, t=0.0159 m, SMYS=450 MPa (f_y=432 MPa), E=207000 MPa,
+    nu=0.3, f0=0.005 gives p_c = 36.2947 MPa (SMYS basis: 37.4116 MPa).
+    code_checks.dnv_os_f101.collapse_pressure with f_y=432 MPa is the
+    independent solver of the same cubic.
     """
     mat = PipeMaterial(name="synthetic", SMYS=450.0, SMTS=450.0)
     actual = dnv_collapse_pressure(D=0.3239, t=0.0159, mat=mat)
-    assert 37.4115634 < actual < 37.4115635
+    assert actual == pytest.approx(36.2947, abs=1e-4)
+    assert actual == pytest.approx(
+        collapse_pressure(0.3239, 0.0159, 432.0, 207000.0), rel=1e-9
+    )
+
+
+def test_external_check_is_eq_5_10():
+    """#5792: p_e <= p_c / (gamma_m gamma_SC), gamma_SC from the buckling row.
+
+    Same pipe at 1500 m, normal class: U = p_e x 1.15 x 1.14 / 36.2947,
+    about 0.5448 for p_e = 15.08 MPa; no gamma_inc.
+    """
+    mat = PipeMaterial(name="synthetic", SMYS=450.0, SMTS=450.0)
+    result = dnv_external_collapse_check(1500.0, 0.3239, 0.0159, mat)
+    assert result["p_allowable"] == pytest.approx(result["p_c"] / (1.15 * 1.14), rel=1e-12)
+    assert result["utilization"] == pytest.approx(0.5448, abs=5e-4)
 
 
 @pytest.mark.parametrize("ovality", [0.0, 0.005, 0.02])

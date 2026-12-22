@@ -534,7 +534,8 @@ def test_collapse_members_agree():
                 ppd.dnv_collapse_pressure(
                     c["D"],
                     c["t"],
-                    _pp_mat(_fy(c) * c["alpha_fab"], c["smts"]),
+                    # The module takes f_y = 0.96 SMYS and alpha_fab = 1 (#5792).
+                    _pp_mat(_fy(c) * c["alpha_fab"] / ALPHA_U, c["smts"]),
                     f_0=c["f0"],
                     E=c["E"],
                     nu=c["nu"],

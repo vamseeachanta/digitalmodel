@@ -20,7 +20,6 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     GAMMA_SC,
     GAMMA_SC_BUCKLING,
     GAMMA_M,
-    GAMMA_INC,
     MATERIAL_LIBRARY,
     PipeMaterial,
     _E_STEEL,
@@ -75,12 +74,18 @@ def dnv_collapse_pressure(
 
     where::
         p_el = 2 * E * (t/D)^3 / (1 - nu^2)
-        p_p  = SMYS * 2 * t / D
+        p_p  = f_y * alpha_fab * 2 * t / D,  f_y = SMYS * alpha_U
+
+    f_y is the characteristic yield strength of DNV-OS-F101 (October 2013)
+    Eq. 5.4 without temperature de-rating, alpha_U = ``ALPHA_U`` (0.96), as
+    Eq. 5.12 requires and as burst and propagation use (#5792). SMYS was used
+    before and overstated p_c (+3.1 % for D/t 20.4). alpha_fab = 1.0
+    (seamless) is taken; the material carries no fabrication route.
 
     Args:
         D:    Outside diameter [m].
         t:    Wall thickness [m].
-        mat:  Pipeline material (SMYS used).
+        mat:  Pipeline material (SMYS x alpha_U used).
         f_0:  Initial ovality (D_max - D_min)/D. Default 0.005.
         E:    Young's modulus [MPa]. Default 207000 MPa.
         nu:   Poisson's ratio. Default 0.3.
@@ -101,7 +106,8 @@ def dnv_collapse_pressure(
 
     # Component definitions: TU Delft (2016), Eqs. (3.9), (3.10), cited above.
     p_el = 2.0 * E * (t / D) ** 3 / (1.0 - nu ** 2)
-    p_p = mat.SMYS * 2.0 * t / D
+    # DNV-OS-F101 (October 2013) Eqs. 5.4 and 5.12: f_y = SMYS alpha_U (#5792).
+    p_p = mat.SMYS * ALPHA_U * 2.0 * t / D
     coeff = p_el * p_p * f_0 * (D / t)
 
     if f_0 == 0.0 or coeff == 0.0:
@@ -150,9 +156,15 @@ def dnv_external_collapse_check(
     Defaults are assumed, based on previous experience; no standard-qualified
     ovality, elastic properties or seawater density is inferred from them.
 
-    Criterion (DNV-ST-F101 Section 5.4.4)::
+    Criterion (DNV-OS-F101 (October 2013) Sec. 5 D401, Eq. 5.10)::
 
-        p_water <= p_c / (gamma_inc * gamma_m * gamma_sc)
+        p_water <= p_c / (gamma_m * gamma_sc)
+
+    Internal pressure is taken as zero (p_min = 0). Eq. 5.10 has no
+    incidental-pressure factor; before #5792 this check also divided by
+    GAMMA_INC (1.1). gamma_sc is the "Other" (buckling) row,
+    ``GAMMA_SC_BUCKLING`` (1.04, 1.14, 1.26), not the pressure containment
+    row used before #5792.
 
     Args:
         depth:         Water depth [m].
@@ -170,11 +182,11 @@ def dnv_external_collapse_check(
         ``p_allowable``, ``standard_compliance`` and ``not_evaluated``.
     """
     _validate_safety_class(safety_class)
-    gsc = GAMMA_SC[safety_class]
+    gsc = GAMMA_SC_BUCKLING[safety_class]
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_c = dnv_collapse_pressure(D=D, t=t, mat=mat, f_0=f_0, E=E, nu=nu)
-    p_allowable = p_c / (GAMMA_INC * GAMMA_M * gsc)
+    p_allowable = p_c / (GAMMA_M * gsc)
     utilization = p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
     return {

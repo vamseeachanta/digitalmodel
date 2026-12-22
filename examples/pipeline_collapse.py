@@ -4,7 +4,7 @@
 
 Hand calculation, using the existing component definitions and the interaction
 equation in EPRG, Deeper, Longer and Thicker (2022), section 3.1, equation (3):
-Pel=2*144000*0.05**3=36 MPa, Pp=2*350*0.05=35 MPa.
+Pel=2*144000*0.05**3=36 MPa, Pp=2*f_y*0.05=35 MPa with f_y=0.96*SMYS=350 MPa.
 At Pc=28 MPa, (28-36)*(28**2-35**2)=3528=28*36*35*0.005/0.05.
 For pi=0, pe=14 MPa and zero mechanical loads, U=abs(-14/28)=0.5.
 All input values are chosen for arithmetic, not standard material properties.
@@ -21,7 +21,7 @@ def run_example() -> dict[str, object]:
     return dnv_combined_loading_check(
         D=1.0,
         t=0.05,
-        mat=PipeMaterial(name="synthetic", SMYS=350.0, SMTS=400.0),
+        mat=PipeMaterial(name="synthetic", SMYS=350.0 / 0.96, SMTS=400.0),
         f_0=0.005,
         E=144000.0,
         nu=0.0,
