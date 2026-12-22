@@ -122,6 +122,13 @@ _REFERENCES = {
                                          "design_life_years": (25.0,), "bracelet_net_mass_kg": (100.0,),
                                          "bracelet_length_m": (0.5,), "bracelet_thickness_m": (0.05,),
                                          "provided_net_mass_kg": (180.0, None)}.items()},
+    "plate_longitudinal_buckling": {k: InputReference(v, "tests/code_sensitivity/test_plate_buckling_codes.py",
+                                                      interval=k in ("breadth_mm", "applied_stress_mpa",
+                                                                     "material_factor"))
+                                    for k, v in {"breadth_mm": (450.0, 800.0), "thickness_mm": (15.0,),
+                                                 "yield_strength_mpa": (355.0,), "youngs_modulus_mpa": (210_000.0,),
+                                                 "poissons_ratio": (0.3,), "applied_stress_mpa": (200.0, 300.0),
+                                                 "material_factor": (1.0, 1.15)}.items()},
 }
 
 

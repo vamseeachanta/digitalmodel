@@ -100,6 +100,7 @@ screens sway, surge and yaw damping against keel clearance
 [Tug towline breaking load across class rules](domains/marine_ops/towline-mbl-code-spread.md) compares the required minimum breaking load of one 60 t bollard pull under DNVGL-RU-SHIP 2020, the DNV 2010 ship rules and ABS 2014; tests live in `tests/code_sensitivity/test_towline_codes.py`.
 [Splash-zone corrosion allowance across codes](domains/corrosion/splash-allowance-code-spread.md) compares the allowance one 25-year carbon-steel structure needs under NORSOK M-001 and the DNV-OS-J101 rate range; tests live in `tests/code_sensitivity/test_splash_allowance_codes.py`.
 [Bracelet anode mass across DNV-RP-F103 editions](domains/cathodic_protection/bracelet-anode-code-spread.md) compares the net anode mass of one coated pipeline under the 2010 and 2019 tables; tests live in `tests/code_sensitivity/test_bracelet_anode_codes.py`.
+[Unstiffened plate buckling across DNV methods](domains/plate-buckling/plate-longitudinal-code-spread.md) compares one plate in longitudinal compression under DNV Classification Note 30.1 (as recorded) and DNV-RP-C201; tests live in `tests/code_sensitivity/test_plate_buckling_codes.py`.
 
 [Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
 
