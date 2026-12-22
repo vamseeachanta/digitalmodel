@@ -222,9 +222,14 @@ def collapse_cubic_solution(
     ``c = -(p_p^2 + p_p p_el f0 D/t)``, ``d = p_el p_p^2``, using
     ``u = (-b^2/3 + c)/3``, ``v = (2 b^3/27 - b c/3 + d)/2``,
     ``phi = acos(-v / sqrt(-u^3))``, ``y = -2 sqrt(-u) cos(phi/3 + 60 deg)``
-    and ``p_c = y - b/3`` (DNV-OS-F101 (2013) Sec. 13 E700; resistance per
-    DNV-OS-F201 Sec. 5 D400). ``ovality`` is ``f0 = (Dmax - Dmin)/D`` as a
-    fraction.
+    and ``p_c = y - b/3`` (DNV-OS-F101 (2013) Sec. 13 E700; collapse
+    resistance per DNV-OS-F201 Sec. 5 D300). ``ovality`` is
+    ``f0 = (Dmax - Dmin)/D`` as a fraction.
+
+    With ``f0 = 0`` the cubic factors as ``(p - p_el)(p^2 - p_p^2)`` and the
+    result is ``min(p_el, p_p)`` exactly (``phi``, ``u``, ``v`` and ``y`` are
+    still reported). Round-off that puts the ``acos`` argument just outside
+    [-1, 1], as at a repeated root, is clipped.
     """
     require_inputs(elastic_collapse_pressure=(elastic_collapse_pressure, "positive"),
                    plastic_collapse_pressure=(plastic_collapse_pressure, "positive"),
@@ -236,13 +241,14 @@ def collapse_cubic_solution(
     d = pel * pp * pp
     u = (1.0 / 3.0) * (-(1.0 / 3.0) * b**2 + c)
     v = 0.5 * ((2.0 / 27.0) * b**3 - (1.0 / 3.0) * b * c + d)
-    phi = math.acos(-v / math.sqrt(-u**3))
+    phi = math.acos(min(1.0, max(-1.0, -v / math.sqrt(-u**3))))
     y = -2.0 * math.sqrt(-u) * math.cos(phi / 3.0 + 60.0 * math.pi / 180.0)
-    return CollapseCubicSolution(b, c, d, u, v, phi, y, y - (1.0 / 3.0) * b)
+    pc = min(pel, pp) if ovality == 0.0 else y - (1.0 / 3.0) * b
+    return CollapseCubicSolution(b, c, d, u, v, phi, y, pc)
 
 
 def flow_stress_beta(diameter_over_thickness: float, qh: float) -> float:
-    """Strain-hardening weight ``beta`` used in ``alpha_c`` (DNV-OS-F201 Sec. 5 D500).
+    """Strain-hardening weight ``beta`` used in ``alpha_c`` (DNV-OS-F201 Sec. 5 C306, Eq. 5.13).
 
     ``beta = 0.4 + qh`` for D/t2 < 15, ``(0.4 + qh)(60 - D/t2)/45`` for
     15 <= D/t2 < 60, and 0 above, where ``qh = (p_ld - p_e)/p_b * 2/sqrt(3)``

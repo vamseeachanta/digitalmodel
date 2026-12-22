@@ -18,7 +18,8 @@ side ``b``):
 Also the self-weight pressure of a plate ``rho g t`` and a deflection limit
 ``min(span / ratio, cap)``.
 
-Units: any consistent set (the coefficients are dimensionless).
+Units: any consistent set (the coefficients are dimensionless), except
+``deflection_limit``, whose span, cap and result are in millimetres.
 """
 
 from __future__ import annotations
@@ -91,8 +92,17 @@ def patch_load_stress(beta: float, load: float, thickness: float) -> float:
     return beta * load / thickness**2
 
 
-def deflection_limit(span: float, ratio: float = 200.0, cap: float | None = 6.0) -> float:
-    """``min(span / ratio, cap)`` (no cap when ``cap`` is None)."""
-    _pos(span=span, ratio=ratio)
-    limit = span / ratio
-    return limit if cap is None else min(limit, cap)
+def deflection_limit(span_mm: float, ratio: float = 200.0, cap_mm: float | None = 6.0) -> float:
+    """Allowable deflection ``min(span / ratio, cap)``, mm.
+
+    ``span_mm`` and ``cap_mm`` are in millimetres; the 6 mm default cap is a
+    fixed length, so the span must be in millimetres too (a 2 m span is
+    ``2000``). No cap when ``cap_mm`` is None. The 1/200 ratio and 6 mm cap
+    are workbook defaults, not a cited code limit.
+    """
+    _pos(span_mm=span_mm, ratio=ratio)
+    limit = span_mm / ratio
+    if cap_mm is None:
+        return limit
+    _pos(cap_mm=cap_mm)
+    return min(limit, cap_mm)

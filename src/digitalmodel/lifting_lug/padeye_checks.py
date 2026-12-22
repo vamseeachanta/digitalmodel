@@ -2,33 +2,49 @@
 
 Two families of closed-form checks are collected here.
 
-1. Working-stress padeye checks of the kind found in AISC ASD (9th ed.)
-   practice, for a main plate stiffened by up to two pairs of cheek plates
-   (any consistent units, e.g. N, mm, MPa):
+1. Nominal stresses and geometric areas for a main plate stiffened by up to
+   two pairs of cheek plates (any consistent units, e.g. N, mm, MPa):
 
-   * pin bearing ``P / (D_pin * sum(t))`` against ``0.9 Fy`` (AISC ASD 9th ed.
-     J8, bearing on pins);
-   * shear pull-out through two planes per plate, ``P / (2 sum((R_i - D_h/2) t_i))``,
-     against ``0.4 Fy`` (AISC ASD 9th ed. F4);
-   * net tension across the hole, ``P / sum((2 R_i - D_h) t_i)``, against
-     ``0.6 Fy`` (AISC ASD 9th ed. D1);
+   * pin bearing ``P / (D_pin * sum(t))``. AISC ASD (9th ed., 1989) J8
+     compares bearing on pins with ``0.90 Fy``;
+   * the geometric shear pull-out area through two planes per plate,
+     ``2 sum((R_i - D_h/2) t_i)``;
+   * the geometric net area across the hole, ``sum((2 R_i - D_h) t_i)``;
    * load carried by one cheek plate in proportion to its thickness, and the
-     shear on its circumferential fillet weld;
-   * a built-up base cross-section from rectangles and the combined stress
-     ``sqrt(fx^2 + fy^2 - fx fy + 3 fs^2)`` (von Mises for plane stress)
-     against ``0.66 Fy``.
+     throat area of its circumferential fillet weld;
+   * a built-up base cross-section from rectangles and the plane-stress
+     von Mises stress ``sqrt(fx^2 + fy^2 - fx fy + 3 fs^2)``.
+
+   The two areas are geometric, not permitted design areas. AISC ASD (1989)
+   D1 gives ``0.60 Fy`` on the gross area and ``0.50 Fu`` on the effective
+   net area of a tension member; D3.1 gives ``0.45 Fy`` on the net area of a
+   pin-connected member, and D3 also limits the plate width that may be
+   counted beyond the hole. None of those limits or allowables is applied
+   here. Choose the design area and the allowable stress for the code you
+   work to, and compare the stress from ``load / area`` against it.
 
    Cheek plates are commonly limited in effective thickness to a fraction of
    the plate they are welded to (e.g. 0.75 t); the fraction is an input.
 
-2. Padeye sizing in the form of API Spec 17D, Annex K (subsea lifting
-   padeyes), with the shackle working-load rule of DNV 2.7-1 (offshore
-   containers, sec. 8): design load per lift point, hole/thickness/radius
-   limits from the shackle dimensions, pad-eye height and length, and the
-   tear-out, shear, tension, bending and combined weld stresses on a full
-   penetration weld group. SI units: kg, N, mm, MPa. The code factors are
-   parameters with the values printed in the code as defaults; check them
-   against the edition you work to.
+2. Padeye sizing in the form of the padeye procedure in API Spec 17D (subsea
+   lifting padeyes), with the lift-point load and shackle working-load rules
+   of DNV 2.7-1 (offshore containers, June 2013, sec. 4.2.3 and 8): design load
+   per lift point, hole/thickness/radius limits from the shackle dimensions,
+   pad-eye height and length, and the tear-out, shear, tension, bending and
+   combined weld stresses on a full penetration weld group. SI units: kg, N,
+   mm, MPa. Sling angles are from vertical and limited to 0 to 45 degrees,
+   the range DNV 2.7-1 covers.
+
+   Edition basis. The workbook this came from cites API 17D Annex K; that
+   text was not available, and no Annex K equation is claimed. The tension and
+   bending margins 1.67 and 1.52, the shear margin 1.44 applied to the shear
+   yield strength, the 0.75 to 0.90 jaw-width rule, the 1.75 radius rule, the
+   half-thickness weld, the 30 degree spread and the 12.7/25.4 mm clearance
+   agree with the padeye equations of the later public edition (API 17D,
+   2021, Annex G). The 1.03/1.06 hole factors, the 5 and 3 load factors used
+   with a lift amplification factor, and the 0.85 factor for reusable
+   equipment are workbook values not checked against any edition. All of
+   them are parameters.
 
 Results are nominal (P/A, Mc/I) stresses; contact peaks, pin bending and
 hole ovalisation are not included.
@@ -58,6 +74,7 @@ __all__ = [
     "padeye_base_moments",
     "combined_stress",
     "api17d_padeye_design_load",
+    "MAX_SLING_ANGLE_DEG",
     "dnv_shackle_wll",
     "max_shackle_pin_diameter",
     "api17d_hole_limits",
@@ -138,9 +155,11 @@ def padeye_bearing_stress(load: float, pin: float, layers: Sequence[PlateLayer])
 
 
 def padeye_pullout_shear_area(hole: float, layers: Sequence[PlateLayer]) -> float:
-    """Two-plane shear pull-out area ``2 * sum(n_i (R_i - D_h/2) t_i)``.
+    """Geometric two-plane shear pull-out area ``2 * sum(n_i (R_i - D_h/2) t_i)``.
 
-    Layers with zero thickness contribute nothing whatever their radius.
+    Layers with zero thickness contribute nothing whatever their radius. This
+    is the full ligament area; it is not reduced to a permitted design area
+    and carries no allowable (see the module notes).
     """
     hole = _pos(hole, "hole")
     area = 0.0
@@ -152,7 +171,12 @@ def padeye_pullout_shear_area(hole: float, layers: Sequence[PlateLayer]) -> floa
 
 
 def padeye_net_tension_area(hole: float, layers: Sequence[PlateLayer]) -> float:
-    """Net section across the hole ``sum(n_i (2 R_i - D_h) t_i)``."""
+    """Geometric net section across the hole ``sum(n_i (2 R_i - D_h) t_i)``.
+
+    The full width ``2 R`` is counted. AISC ASD (1989) D3 limits the width
+    beyond a pin hole that may be counted and gives ``0.45 Fy`` on that net
+    area; neither the limit nor the allowable is applied here.
+    """
     hole = _pos(hole, "hole")
     return sum(layer.count * (2.0 * layer.radius - hole) * layer.thickness
                for layer in layers if layer.thickness != 0.0)
@@ -228,19 +252,32 @@ def padeye_base_moments(in_plane: float, vertical: float, out_of_plane: float,
     return out_of_plane * hole_height, -in_plane * hole_height + vertical * vertical_offset
 
 
-def combined_stress(fx: float, fy: float, fs: float, *, abs_cross_term: bool = False) -> float:
+def combined_stress(fx: float, fy: float, fs: float) -> float:
     """Plane-stress von Mises ``sqrt(fx^2 + fy^2 - fx fy + 3 fs^2)``.
 
-    With ``abs_cross_term`` the cross term is ``-|fx fy|``, a conservative
-    variant that ignores the relief from normal stresses of opposite sign.
+    Normal stresses keep their signs: for ``fx = -fy`` the cross term adds to
+    the result. No allowable is attached; compare with the limit of the code
+    you work to.
     """
-    cross = abs(fx * fy) if abs_cross_term else fx * fy
-    return math.sqrt(fx * fx + fy * fy - cross + 3.0 * fs * fs)
+    return math.sqrt(fx * fx + fy * fy - fx * fy + 3.0 * fs * fs)
 
 
 # ---------------------------------------------------------------------------
 # 2. API Spec 17D Annex K form padeye sizing
 # ---------------------------------------------------------------------------
+
+
+MAX_SLING_ANGLE_DEG = 45.0
+"""Largest sling angle from vertical covered by DNV 2.7-1 (June 2013)."""
+
+
+def _sling_angle(sling_angle_deg: float) -> float:
+    if not (math.isfinite(sling_angle_deg) and 0.0 <= sling_angle_deg <= MAX_SLING_ANGLE_DEG):
+        raise ValueError(
+            f"sling_angle_deg must lie in [0, {MAX_SLING_ANGLE_DEG:g}] degrees from vertical; "
+            "larger angles are outside DNV 2.7-1 (June 2013)"
+        )
+    return math.radians(sling_angle_deg)
 
 
 def api17d_padeye_design_load(mass_kg: float, lift_points: int, sling_angle_deg: float,
@@ -252,31 +289,38 @@ def api17d_padeye_design_load(mass_kg: float, lift_points: int, sling_angle_deg:
     One lift point: ``Fp = 5 * W * LAF * g``. Two to four lift points:
     ``Fp = 3 * W * LAF * g / ((n - 1) cos(alpha))``, with ``alpha`` the sling
     angle from vertical, the most-loaded-point convention that one point may
-    go slack. More than four points is outside the rule.
+    go slack (the DNV 2.7-1 sec. 4.2.3 form). ``alpha`` must lie in 0 to 45
+    degrees. More than four points is outside the rule. The 5 and 3 factors
+    combined with a separate LAF are workbook values, not checked against an
+    edition.
     """
     _pos(mass_kg, "mass_kg")
     _pos(laf, "laf")
+    a = _sling_angle(sling_angle_deg)
     if lift_points == 1:
         return single_point_factor * mass_kg * laf * g
     if 2 <= lift_points <= 4:
-        return multi_point_factor * mass_kg / ((lift_points - 1) * math.cos(math.radians(sling_angle_deg))) * laf * g
+        return multi_point_factor * mass_kg / ((lift_points - 1) * math.cos(a)) * laf * g
     raise ValueError("lift_points must be 1 to 4")
 
 
 def dnv_shackle_wll(set_wll: float, lift_points: int, sling_angle_deg: float) -> float:
     """Minimum shackle WLL from the lifting-set WLL (DNV 2.7-1 sec. 8 rule).
 
-    Four legs: ``WLL / (3 cos v)``; two or three legs: ``WLL / (2 cos v)``;
-    one leg: ``WLL``. Same units as ``set_wll``.
+    Four legs: ``WLL / (3 cos v)``; two legs: ``WLL / (2 cos v)``; one leg:
+    ``WLL``. Same units as ``set_wll``. DNV 2.7-1 tabulates one, two and four
+    leg sets only, so three legs raise ``ValueError``; ``v`` must lie in 0 to
+    45 degrees.
     """
-    c = math.cos(math.radians(sling_angle_deg))
+    _pos(set_wll, "set_wll")
+    c = math.cos(_sling_angle(sling_angle_deg))
     if lift_points == 4:
         return set_wll / (3.0 * c)
-    if lift_points in (2, 3):
+    if lift_points == 2:
         return set_wll / (2.0 * c)
     if lift_points == 1:
         return set_wll
-    raise ValueError("lift_points must be 1 to 4")
+    raise ValueError("lift_points must be 1, 2 or 4 (DNV 2.7-1 has no three-leg rule)")
 
 
 def max_shackle_pin_diameter(nominal: float, plus_tolerance_pct: float, coating: float = 0.0) -> float:
@@ -329,14 +373,29 @@ def api17d_tearout_stress(load_n: float, radius: float, hole: float, thickness: 
 
 @dataclass(frozen=True)
 class Api17dWeldStresses:
+    """Nominal stresses on the base weld group, MPa for N and mm.
+
+    ``in_plane`` terms come from the horizontal sling component in the plane
+    of the padeye, bending the group about its strong axis. ``out_of_plane``
+    terms come from the side force normal to the padeye, bending the group
+    about its weak axis. ``shear_stress`` is the vector sum of both shears and
+    ``bending_stress`` the sum of both bending stresses at the weld corner.
+    """
+
     throat_area: float
-    shear_force: float
+    in_plane_shear_force: float
+    out_of_plane_shear_force: float
     shear_stress: float
     tensile_force: float
     tensile_stress: float
-    moment: float
-    lever: float
-    inertia: float
+    in_plane_moment: float
+    out_of_plane_moment: float
+    in_plane_lever: float
+    out_of_plane_lever: float
+    in_plane_inertia: float
+    out_of_plane_inertia: float
+    in_plane_bending_stress: float
+    out_of_plane_bending_stress: float
     bending_stress: float
     direct_stress: float
     max_shear_stress: float
@@ -344,47 +403,74 @@ class Api17dWeldStresses:
 
 def api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: float,
                          length: float, thickness: float, height: float, *,
-                         throat_factor: float = 0.707,
-                         out_of_plane_fraction: float = 0.05) -> Api17dWeldStresses:
+                         static_sling_load_n: float,
+                         side_load_fraction: float = 0.05,
+                         throat_factor: float = 0.707) -> Api17dWeldStresses:
     """Stresses on the two-sided base weld group (length ``L``, thickness ``t``).
 
     * throat area ``Aw = 2 * 0.707 h (L + t)``;
-    * shear force ``Sf = Fp sin(alpha) + 0.05 Fp`` (5 % lateral force as in
-      API RP 2A-WSD 5.4.2.1) and ``Ss = Sf / Aw``;
+    * in-plane shear ``Fp sin(alpha)``; side force normal to the padeye
+      ``0.05 * static sling load`` (API RP 2A-WSD 5.4.2.1), both at the hole
+      height ``H``; ``Ss = sqrt(F_in^2 + F_out^2) / Aw``;
     * tension ``Tp = Fp cos(alpha)``, ``ST = Tp / Aw``;
-    * bending ``M = Sf H``, lever ``y = (L + 2*h)/2``,
-      ``Iw = 0.707 h L^2 (3t + L) / 6``, ``SB = M y / Iw``;
-    * ``SD = SB + ST`` and ``tau_max = sqrt((SD/2)^2 + Ss^2)``.
+    * strong-axis bending ``M_in = F_in H``, ``y_in = (L + 2 h)/2``,
+      ``I_in = 0.707 h L^2 (3t + L) / 6``;
+    * weak-axis bending ``M_out = F_out H``, ``y_out = (t + 2 h)/2``,
+      ``I_out = 0.707 h t^2 (3L + t) / 6``;
+    * ``SB = M_in y_in / I_in + M_out y_out / I_out`` (weld corner),
+      ``SD = SB + ST`` and ``tau_max = sqrt((SD/2)^2 + Ss^2)``.
+
+    ``sling_angle_deg`` is the in-plane sling angle from vertical, 0 to 45
+    degrees. ``static_sling_load_n`` is the unfactored sling load; set
+    ``side_load_fraction`` to 0 to omit the side force.
     """
-    a = math.radians(sling_angle_deg)
-    aw = 2.0 * throat_factor * weld_height * (length + thickness)
-    sf = load_n * math.sin(a) + out_of_plane_fraction * load_n
+    _nonneg(load_n, "load_n")
+    _nonneg(static_sling_load_n, "static_sling_load_n")
+    _nonneg(side_load_fraction, "side_load_fraction")
+    a = _sling_angle(sling_angle_deg)
+    h = _pos(weld_height, "weld_height")
+    length = _pos(length, "length")
+    t = _pos(thickness, "thickness")
+    height = _nonneg(height, "height")
+    c = _pos(throat_factor, "throat_factor")
+    aw = 2.0 * c * h * (length + t)
+    f_in = load_n * math.sin(a)
+    f_out = side_load_fraction * static_sling_load_n
     tp = load_n * math.cos(a)
-    m = sf * height
-    y = (length + 2.0 * weld_height) / 2.0
-    iw = throat_factor * weld_height * length ** 2 * (3.0 * thickness + length) / 6.0
-    ss, st, sb = sf / aw, tp / aw, m * y / iw
+    m_in, m_out = f_in * height, f_out * height
+    y_in, y_out = (length + 2.0 * h) / 2.0, (t + 2.0 * h) / 2.0
+    i_in = c * h * length ** 2 * (3.0 * t + length) / 6.0
+    i_out = c * h * t ** 2 * (3.0 * length + t) / 6.0
+    sb_in, sb_out = m_in * y_in / i_in, m_out * y_out / i_out
+    ss, st = math.hypot(f_in, f_out) / aw, tp / aw
+    sb = sb_in + sb_out
     sd = sb + st
-    return Api17dWeldStresses(aw, sf, ss, tp, st, m, y, iw, sb, sd,
+    return Api17dWeldStresses(aw, f_in, f_out, ss, tp, st, m_in, m_out, y_in, y_out,
+                              i_in, i_out, sb_in, sb_out, sb, sd,
                               math.sqrt((sd / 2.0) ** 2 + ss ** 2))
 
 
 def api17d_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses, *,
                   reusable: bool, reusable_factor: float = 0.85,
                   shear_sf: float = 1.44, tension_sf: float = 1.67,
-                  bending_sf: float = 1.52) -> dict[str, bool]:
+                  bending_sf: float = 1.52,
+                  shear_yield_ratio: float = 1.0 / math.sqrt(3.0)) -> dict[str, bool]:
     """Pass/fail of the tear-out and weld stress checks.
 
-    Permanently installed equipment uses ``Sy``; reusable lifting equipment
-    uses ``0.85 Sy``. Tear-out must not exceed the strength; shear, tension,
-    bending and maximum shear must leave safety factors of at least
-    1.44, 1.67, 1.52 and 1.44.
+    Permanently installed equipment uses ``S = Sy``; reusable lifting
+    equipment uses ``S = 0.85 Sy`` (workbook value). Tear-out must not exceed
+    ``S``. Tension and bending need ``S / stress >= 1.67`` and ``1.52``.
+    Shear and maximum shear are compared with the shear yield strength
+    ``S / sqrt(3)``: ``(S / sqrt(3)) / stress >= 1.44``, which allows about
+    ``0.40 S`` (a yield-to-shear ratio of 2.5), not ``S / 1.44``. A zero
+    stress passes; a negative stress is checked by magnitude.
     """
-    s = yield_mpa * (reusable_factor if reusable else 1.0)
+    s = _pos(yield_mpa, "yield_mpa") * (reusable_factor if reusable else 1.0)
+    shear_yield = _pos(shear_yield_ratio, "shear_yield_ratio") * s
     return {
-        "tearout": 0.0 < tearout <= s,
-        "shear": s / weld.shear_stress >= shear_sf,
-        "tension": s / weld.tensile_stress >= tension_sf,
-        "bending": s / weld.bending_stress >= bending_sf,
-        "max_shear": s / weld.max_shear_stress >= shear_sf,
+        "tearout": 0.0 <= tearout <= s,
+        "shear": abs(weld.shear_stress) * shear_sf <= shear_yield,
+        "tension": abs(weld.tensile_stress) * tension_sf <= s,
+        "bending": abs(weld.bending_stress) * bending_sf <= s,
+        "max_shear": abs(weld.max_shear_stress) * shear_sf <= shear_yield,
     }

@@ -8,6 +8,19 @@ def test_flare_bevel_throat_and_strengths():
     # 2 in schedule 40 pipe, OD 2.38 in: R = 1.19 in, 5/16 R = 0.371875 in
     t = A.flare_bevel_groove_throat(1.19)
     assert t == pytest.approx(0.371875)
+    assert A.flare_bevel_groove_throat(1.19, "FCAW-S") == pytest.approx(0.371875)
+    # gas-shielded processes take 5/8 R = 0.74375 in, not 5/16 R
+    assert A.flare_bevel_groove_throat(1.19, "FCAW-G") == pytest.approx(0.74375)
+    assert A.flare_bevel_groove_throat(1.19, "GMAW") == pytest.approx(0.74375)
+    assert A.flare_bevel_groove_throat(1.19, coefficient=0.5) == pytest.approx(0.595)
+    with pytest.raises(ValueError):
+        A.flare_bevel_groove_throat(1.19, "SAW")  # not tabulated here: give coefficient
+    # small-radius exception: under 3/8 in. (10 mm) no groove throat is credited
+    assert A.flare_bevel_groove_throat(0.375, unit="in") == pytest.approx(0.375 * 5 / 16)
+    with pytest.raises(ValueError):
+        A.flare_bevel_groove_throat(0.30, unit="in")
+    with pytest.raises(ValueError):
+        A.flare_bevel_groove_throat(9.0, "GMAW", unit="mm")
     # E70: 0.6 * 70 ksi * 0.25 in / 2.00 = 5.25 kip/in
     assert A.weld_metal_allowable_shear_flow(70.0, 0.25) == pytest.approx(5.25)
     assert A.base_metal_allowable_shear_flow(42.0, 0.25, 2.0) == pytest.approx(5.25)

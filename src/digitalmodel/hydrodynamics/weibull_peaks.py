@@ -130,15 +130,15 @@ def solve_weibull_shape(
 
 
 def weibull_scale_from_mean(mean: float, shape: float) -> float:
-    """Scale ``= mean / Gamma(1 + 1/shape)`` (mean of the exceedances)."""
+    """Scale ``= mean / Gamma(1 + 1/shape)`` (mean of the exceedances, > 0)."""
     _positive("shape", shape)
-    return _finite("mean", mean) / math.gamma(1.0 + 1.0 / shape)
+    return _positive("mean", mean) / math.gamma(1.0 + 1.0 / shape)
 
 
 def weibull_mean(scale: float, shape: float, location: float = 0.0) -> float:
     """Mean ``location + scale * Gamma(1 + 1/shape)``."""
     _positive("shape", shape)
-    return _finite("location", location) + _finite("scale", scale) * math.gamma(1.0 + 1.0 / shape)
+    return _finite("location", location) + _positive("scale", scale) * math.gamma(1.0 + 1.0 / shape)
 
 
 def weibull_quantile(p: float, scale: float, shape: float, location: float = 0.0) -> float:
@@ -147,13 +147,13 @@ def weibull_quantile(p: float, scale: float, shape: float, location: float = 0.0
     if not 0.0 <= p < 1.0:
         raise ValueError("p must be in [0, 1)")
     _positive("shape", shape)
-    return _finite("location", location) + _finite("scale", scale) * (-math.log1p(-p)) ** (1.0 / shape)
+    return _finite("location", location) + _positive("scale", scale) * (-math.log1p(-p)) ** (1.0 / shape)
 
 
 def weibull_median(scale: float, shape: float, location: float = 0.0) -> float:
     """Median ``location + scale * (ln 2)**(1/shape)``."""
     _positive("shape", shape)
-    return _finite("location", location) + _finite("scale", scale) * math.log(2.0) ** (1.0 / shape)
+    return _finite("location", location) + _positive("scale", scale) * math.log(2.0) ** (1.0 / shape)
 
 
 @dataclass(frozen=True)
@@ -176,8 +176,14 @@ class WeibullMomentFit:
 def fit_weibull_moments_over_threshold(
     values: Sequence[float], threshold: float
 ) -> WeibullMomentFit:
-    """Fit ``values`` (e.g. the largest peaks) above ``threshold`` (the location)."""
+    """Fit ``values`` (e.g. the largest peaks) above ``threshold`` (the location).
+
+    Every value must be at or above ``threshold``: the fitted distribution has
+    no support below its location, so a lower value raises ``ValueError``.
+    """
     exceed = exceedances_over_threshold(values, threshold)
+    if any(e < 0.0 for e in exceed):
+        raise ValueError("all values must be >= threshold (the fitted location)")
     mean, std = population_mean_std(exceed)
     shape = solve_weibull_shape(mean, std)
     scale = weibull_scale_from_mean(mean, shape)

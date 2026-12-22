@@ -47,20 +47,38 @@ def test_built_up_section_tee():
 
 def test_base_moments_and_combined_stress():
     assert P.padeye_base_moments(10.0, 5.0, 2.0, 100.0, 20.0) == pytest.approx((200.0, -900.0))
+    # opposite-sign normal stresses raise the von Mises stress: sqrt(100 + 100 + 100)
     assert P.combined_stress(10.0, -10.0, 0.0) == pytest.approx(math.sqrt(300.0))
-    assert P.combined_stress(10.0, -10.0, 0.0, abs_cross_term=True) == pytest.approx(10.0)
+    assert P.combined_stress(10.0, 10.0, 0.0) == pytest.approx(10.0)
+    with pytest.raises(TypeError):
+        P.combined_stress(10.0, -10.0, 0.0, abs_cross_term=True)  # unsafe option removed
     assert P.combined_stress(0.0, 0.0, 1.0) == pytest.approx(math.sqrt(3.0))
 
 
 def test_api17d_design_load_and_shackle_rules():
     g = 9.80665
     assert P.api17d_padeye_design_load(2000.0, 1, 0.0, 2.0) == pytest.approx(5 * 2000 * 2.0 * g)
-    assert P.api17d_padeye_design_load(2000.0, 4, 60.0, 2.0) == pytest.approx(3 * 2000 / (3 * 0.5) * 2.0 * g)
-    assert P.dnv_shackle_wll(9000.0, 4, 60.0) == pytest.approx(6000.0)
+    c45 = math.cos(math.radians(45.0))
+    assert P.api17d_padeye_design_load(2000.0, 4, 45.0, 2.0) == pytest.approx(3 * 2000 / (3 * c45) * 2.0 * g)
+    assert P.dnv_shackle_wll(9000.0, 4, 45.0) == pytest.approx(9000.0 / (3 * c45))
     assert P.dnv_shackle_wll(9000.0, 2, 0.0) == pytest.approx(4500.0)
     assert P.dnv_shackle_wll(9000.0, 1, 0.0) == 9000.0
     with pytest.raises(ValueError):
         P.api17d_padeye_design_load(2000.0, 5, 0.0, 2.0)
+
+
+@pytest.mark.parametrize("angle", [45.01, 60.0, 120.0, -1.0, float("nan")])
+def test_sling_angle_outside_dnv_2_7_1_is_rejected(angle):
+    # 120 degrees would otherwise give -78,453.2 N and -6,000 WLL units
+    with pytest.raises(ValueError):
+        P.api17d_padeye_design_load(2000.0, 4, angle, 2.0)
+    with pytest.raises(ValueError):
+        P.dnv_shackle_wll(9000.0, 4, angle)
+
+
+def test_three_leg_shackle_rule_is_not_invented():
+    with pytest.raises(ValueError):
+        P.dnv_shackle_wll(9000.0, 3, 0.0)
 
 
 def test_api17d_geometry_limits():
@@ -81,18 +99,68 @@ def test_api17d_geometry_limits():
 def test_api17d_stresses_and_checks():
     # Fp = 100 kN, R = 60, DH = 35, t = 30: 3 Fp / (2 R t - DH t) = 300000 / 2550
     assert P.api17d_tearout_stress(1.0e5, 60.0, 35.0, 30.0) == pytest.approx(300000 / 2550)
-    w = P.api17d_weld_stresses(1.0e5, 0.0, 15.0, 200.0, 30.0, 70.0)
+    # vertical 100 kN design load, 100 kN static sling load: side force 5 kN normal to the eye
+    w = P.api17d_weld_stresses(1.0e5, 0.0, 15.0, 200.0, 30.0, 70.0, static_sling_load_n=1.0e5)
     aw = 2 * 0.707 * 15 * 230
     assert w.throat_area == pytest.approx(aw)
-    assert w.shear_force == pytest.approx(5000.0)  # 5 % lateral, no sling angle
+    assert w.in_plane_shear_force == pytest.approx(0.0)
+    assert w.out_of_plane_shear_force == pytest.approx(5000.0)
     assert w.tensile_force == pytest.approx(1.0e5)
-    assert w.moment == pytest.approx(5000.0 * 70.0)
-    assert w.lever == pytest.approx(115.0)
-    iw = 0.707 * 15 * 200**2 * (90 + 200) / 6
-    assert w.inertia == pytest.approx(iw)
-    assert w.bending_stress == pytest.approx(5000 * 70 * 115 / iw)
+    assert w.in_plane_moment == pytest.approx(0.0)
+    assert w.out_of_plane_moment == pytest.approx(5000.0 * 70.0)
+    # strong axis, unused here: I = 20,503,000 mm4, y = 115 mm
+    assert w.in_plane_inertia == pytest.approx(20_503_000.0)
+    assert w.in_plane_lever == pytest.approx(115.0)
+    # weak axis carries the side force: I = 0.707 * 15 * 30^2 (600 + 30) / 6 = 1,002,172.5 mm4, y = 30 mm
+    assert w.out_of_plane_inertia == pytest.approx(1_002_172.5)
+    assert w.out_of_plane_lever == pytest.approx(30.0)
+    assert w.out_of_plane_bending_stress == pytest.approx(350_000 * 30 / 1_002_172.5)  # 10.48 MPa
+    assert w.out_of_plane_bending_stress == pytest.approx(10.4772, abs=1e-4)
+    assert w.bending_stress == pytest.approx(w.out_of_plane_bending_stress)
     sd = w.bending_stress + 1.0e5 / aw
     assert w.max_shear_stress == pytest.approx(math.sqrt((sd / 2) ** 2 + (5000 / aw) ** 2))
     ok = P.api17d_checks(345.0, 100.0, w, reusable=True)
     assert all(ok.values())
     assert not P.api17d_checks(345.0, 300.0, w, reusable=True)["tearout"]  # 300 > 0.85 * 345
+
+
+def test_side_force_uses_static_sling_load_and_both_axes():
+    # 30 degree in-plane angle, design load 150 kN, static sling load 60 kN
+    w = P.api17d_weld_stresses(1.5e5, 30.0, 15.0, 200.0, 30.0, 70.0, static_sling_load_n=6.0e4)
+    f_in, f_out = 1.5e5 * 0.5, 0.05 * 6.0e4
+    assert w.in_plane_shear_force == pytest.approx(f_in)
+    assert w.out_of_plane_shear_force == pytest.approx(f_out)
+    assert w.shear_stress == pytest.approx(math.hypot(f_in, f_out) / w.throat_area)
+    assert w.bending_stress == pytest.approx(f_in * 70 * 115 / 20_503_000.0 + f_out * 70 * 30 / 1_002_172.5)
+
+
+def test_zero_side_force_does_not_divide_by_zero():
+    w = P.api17d_weld_stresses(1.0e5, 0.0, 15.0, 200.0, 30.0, 70.0,
+                               static_sling_load_n=1.0e5, side_load_fraction=0.0)
+    assert w.shear_stress == 0.0 and w.bending_stress == 0.0
+    ok = P.api17d_checks(345.0, 100.0, w, reusable=False)
+    assert ok["shear"] and ok["bending"]
+
+
+def _weld(shear=0.0, tension=0.0, bending=0.0):
+    sd = tension + bending
+    return P.Api17dWeldStresses(1.0, 0.0, 0.0, shear, 0.0, tension, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0,
+                                0.0, 0.0, bending, sd, math.sqrt((sd / 2) ** 2 + shear ** 2))
+
+
+@pytest.mark.parametrize("ratio, passes", [(0.39, True), (0.41, False), (0.50, False)])
+def test_shear_margin_is_on_shear_yield(ratio, passes):
+    # 1.44 on Sy / sqrt(3) allows 0.401 Sy; comparing Sy directly would allow 0.694 Sy
+    fy = 345.0
+    ok = P.api17d_checks(fy, 100.0, _weld(shear=ratio * fy), reusable=False)
+    assert ok["shear"] is passes
+    assert ok["max_shear"] is passes
+
+
+def test_failing_tension_bending_and_max_shear_cases():
+    fy = 345.0
+    assert not P.api17d_checks(fy, 100.0, _weld(tension=fy / 1.60), reusable=False)["tension"]
+    assert P.api17d_checks(fy, 100.0, _weld(tension=fy / 1.70), reusable=False)["tension"]
+    assert not P.api17d_checks(fy, 100.0, _weld(bending=fy / 1.50), reusable=False)["bending"]
+    # direct stress alone of 0.85 Sy gives tau_max = 0.425 Sy > 0.401 Sy
+    assert not P.api17d_checks(fy, 100.0, _weld(tension=0.85 * fy), reusable=False)["max_shear"]

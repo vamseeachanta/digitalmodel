@@ -1,1 +1,1 @@
-- Add tests for the DNV-OS-F201 riser design steps, conductor axial/lateral/torsional capacity, tensioned-beam natural frequencies (WKB) and API 5C3 collapse steps.
+- Add DNV-OS-F201 (2010) riser design steps (`riser.dnv_f201_design`), conductor axial, lateral and torsional capacity (`drilling_riser.conductor_capacity`), tensioned-beam natural frequencies with a WKB solver (`subsea.viv_analysis.tensioned_beam_modes`) and API Bulletin 5C3 (1994) collapse steps (`well.tubulars.api_5c3_collapse`), with tests.

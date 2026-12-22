@@ -1,1 +1,1 @@
-- Add tests for pipe girth-weld SCFs and S-N curve algebra.
+- Add pipe girth-weld SCFs (`fatigue.pipe_weld_scf`: wall eccentricity from thickness and diameter tolerance, butt-weld, ring-stiffener, cone and weld-profiling SCFs, EN 13445 surface roughness) and S-N curve algebra (`fatigue.sn_curve_algebra`: knee, continuation, design and shifted intercepts, thickness and bending factors), with tests.

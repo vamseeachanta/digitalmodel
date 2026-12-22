@@ -117,7 +117,7 @@ def continuation_log_a(log_a1: float, m1: float, m2: float, knee_cycles: float) 
         log a2 = log a1 + (m2 - m1) log10(S0)
 
     Example: BS 7608 class D design curve (log a 12.18, m 3) with ``m + 2``
-    beyond 1e7 cycles: S0 = 10^((12.18 - 7)/3) = 53.33 MPa and
+    beyond 1e7 cycles: S0 = 10^((12.18 - 7)/3) = 53.29 MPa and
     log a2 = 12.18 + 2 * 1.72667 = 15.63333.
     """
     require_inputs(m2=(m2, "positive"))

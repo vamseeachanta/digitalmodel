@@ -22,6 +22,9 @@ def test_frequency_and_froya():
                            i0=0.06, i1=0.043, i2=0.22)
     assert T.froya_profile_coefficient(model, 10.0) == pytest.approx(0.0573 * math.sqrt(2.5))
     assert T.froya_turbulence_intensity(model, 10.0, 10.0) == pytest.approx(0.06 * 1.43)
+    # away from z_ref the exponent -0.22 matters: (40/10)^-0.22 = 0.73713
+    assert T.froya_turbulence_intensity(model, 10.0, 40.0) == pytest.approx(0.06 * 1.43 * 4.0**-0.22)
+    assert T.froya_turbulence_intensity(model, 10.0, 40.0) == pytest.approx(0.0632461, abs=1e-6)
 
 
 def test_bands_loads_and_stress():

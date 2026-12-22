@@ -1,0 +1,1 @@
+- Add a three-parameter Weibull method-of-moments fit of response peaks over a threshold (`hydrodynamics.weibull_peaks`), with tests.

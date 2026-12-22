@@ -28,6 +28,15 @@ def test_intercept_shifts():
     assert SN.design_log_a(12.6, 0.2) == pytest.approx(12.2)
     # BS 7608 class D: m + 2 beyond 1e7 cycles (docstring example)
     assert SN.continuation_log_a(12.18, 3.0, 5.0, 1e7) == pytest.approx(12.18 + 2 * (5.18 / 3))
+    # the knee stress itself: 10^((12.18 - 7)/3) = 53.29257 MPa (not 53.33), and the
+    # continued segment meets the first there
+    log_a2 = SN.continuation_log_a(12.18, 3.0, 5.0, 1e7)
+    assert log_a2 == pytest.approx(15.63333, abs=1e-5)
+    s0 = SN.segment_stress(12.18, 3.0, 1e7)
+    assert s0 == pytest.approx(53.29257, abs=1e-5)
+    assert SN.segment_cycles(log_a2, 5.0, s0) == pytest.approx(1e7, rel=1e-12)
+    n0, s_knee = SN.two_slope_knee(12.18, 3.0, log_a2, 5.0)
+    assert (n0, s_knee) == pytest.approx((1e7, s0), rel=1e-12)
     assert SN.shifted_log_a(12.0, 3.0, 2.0, 10.0) == pytest.approx(12.0 - 3 * math.log10(2) - 1)
 
 

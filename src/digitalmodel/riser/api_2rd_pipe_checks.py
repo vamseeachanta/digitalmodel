@@ -24,8 +24,13 @@ Burst and the combined collapse pressure are on main in
 :mod:`digitalmodel.drilling_riser.postprocess.pressure`.
 
 A plastic collapse pressure with a fabrication factor,
-``p_p = 2 f_y alpha_fab t / D`` (DNV-OS-F201 Sec. 5 D400 form), is included
+``p_p = 2 f_y alpha_fab t / D`` (DNV-OS-F201 Sec. 5 D300 form), is included
 for comparison.
+
+Wall thickness ``t`` is whatever the caller passes. Stress checks usually
+take the minimum wall (nominal less fabrication tolerance and corrosion
+allowance) and weight or tension terms the nominal wall; choose the one the
+governing clause names. These functions do not reduce ``t``.
 
 Any consistent units may be used (N, m, Pa or lbf, in, psi).
 """

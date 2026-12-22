@@ -38,6 +38,22 @@ def test_collapse_cubic_root_satisfies_the_collapse_equation():
     # (pc - pel)(pc^2 - pp^2) = pc pel pp f0 D/t
     assert (pc - pel) * (pc**2 - pp**2) == pytest.approx(pc * pel * pp * f0 * dt, rel=1e-9)
     assert 0.0 < pc < min(pel, pp)
+    # independent substitution in the cubic gives the physical root 36.204396 MPa
+    assert pc == pytest.approx(36.204396, abs=1e-6)
+
+
+@pytest.mark.parametrize("pel, pp", [(40.0, 40.0), (40.0, 60.0), (60.0, 40.0), (25.0, 25.0 * (1 + 1e-15))])
+def test_collapse_cubic_zero_ovality_and_repeated_root(pel, pp):
+    # f0 = 0: (p - p_el)(p^2 - p_p^2) = 0, so p_c = min(p_el, p_p); equal pressures give a repeated root
+    s = D.collapse_cubic_solution(pel, pp, 0.0, 20.0)
+    assert s.collapse_pressure == pytest.approx(min(pel, pp), rel=1e-12)
+
+
+def test_collapse_cubic_tiny_ovality_near_repeated_root():
+    # round-off next to the repeated root must not leave the acos domain
+    s = D.collapse_cubic_solution(40.0, 40.0, 1e-12, 20.0)
+    assert s.collapse_pressure == pytest.approx(40.0, rel=1e-4)
+    assert s.collapse_pressure <= 40.0
 
 
 def test_flow_stress_terms():
@@ -46,6 +62,9 @@ def test_flow_stress_terms():
     assert D.flow_stress_beta(70.0, 0.1) == 0.0
     a = D.capped_flow_stress_coefficient(0.3, 0.02, 450e6, 535e6, 0.0, 0.0, 1.0e8)
     assert 1.0 <= a <= D.FLOW_STRESS_COEFFICIENT_CAP
+    # D/t2 = 10, no pressure: beta = 0.4, alpha_c = 0.6 + 0.4 * 500/300 = 1.267 -> capped at 1.20
+    assert D.capped_flow_stress_coefficient(0.3, 0.03, 300e6, 500e6, 0.0, 0.0, 1.0e8) == pytest.approx(1.2)
+    assert D.capped_flow_stress_coefficient(0.3, 0.03, 300e6, 500e6, 0.0, 0.0, 1.0e8, cap=2.0) == pytest.approx(0.6 + 0.4 * 5 / 3)
 
 
 def test_design_load_effect():

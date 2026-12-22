@@ -339,7 +339,7 @@ def cement_bond_capacity(casing_outer_diameter: float, bond_stress: float, bonde
 
 
 def jetted_conductor_capacity(
-    weight_on_bit_force: float,
+    weight_on_bit_kn: float,
     average_undrained_shear_strength: float,
     diameter: float,
     penetration: float,
@@ -358,10 +358,10 @@ def jetted_conductor_capacity(
     (0.055 was derived for Gulf of Mexico clays). At ``t = 0.01`` day the
     set-up term is zero. The correlation is stated for about 10 days; by
     default ``t`` is capped there (pass ``time_cap_days=None`` to apply it
-    beyond, at the caller's risk). Units: Su in kPa with D, z in m gives kN,
-    so ``Q0`` must then be in kN (or use Pa and N throughout).
+    beyond, at the caller's risk). Units: ``Q0`` in kN, ``Su`` in kPa, ``D``
+    and ``z`` in m; the result is in kN.
     """
-    q0 = _finite("weight_on_bit_force", weight_on_bit_force)
+    q0 = _finite("weight_on_bit_kn", weight_on_bit_kn)
     su = _finite("average_undrained_shear_strength", average_undrained_shear_strength, nonnegative=True)
     d = _finite("diameter", diameter, positive=True)
     z = _finite("penetration", penetration, nonnegative=True)
