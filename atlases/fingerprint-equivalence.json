@@ -1,0 +1,96 @@
+{
+  "schema": "atlas-fingerprint-equivalence-v1",
+  "note": "Each key is a legacy-raw-v1 content_fingerprint stored in an atlas manifest. The ast-v2 value is the fingerprint of the same source bytes, recorded while the raw basis was unchanged; refresh.basis_status reads the record as current while the code is unchanged.",
+  "records": {
+    "0260ed6d68ca35ce448e25a16960337bcc99759aea45e180f0109db37cc04dc3": {
+      "workflow_id": "api-rp-2rd-riser",
+      "manifest": "atlases/code_check/0260ed6d68ca/manifest.yaml",
+      "ast-v2": "3df1875a2ab9b63cfa8edd439e615c67fdc592b1c9dc668216efdb50ef65278e"
+    },
+    "049d42aa936689a5589204e827e19edaa98a2a4ec775f1234d6a1f6638fc37af": {
+      "workflow_id": "riser-fatigue",
+      "manifest": "atlases/riser_fatigue/049d42aa9366/manifest.yaml",
+      "ast-v2": "6829fb3ef7b019491fa5e4937e5bc90eaa27fb4596b067667b32f25443294c28"
+    },
+    "0b6a5fa65a8204ef4ea3cc83b4f5a78e711b8ba0d8e1055d648f252cc1dfab7a": {
+      "workflow_id": "inspection-planning",
+      "manifest": "atlases/inspection_planning/0b6a5fa65a82/manifest.yaml",
+      "ast-v2": "92f2b5d60b47fcaf200b8b76c7d875193a0e045210938402cbe121eb41212f5b"
+    },
+    "0f16f3a82530a81dfd09e17c735ea534b80c5f334859a9fa99c3a0cc600082ee": {
+      "workflow_id": "anchor-capacity",
+      "manifest": "atlases/anchor_capacity/0f16f3a82530/manifest.yaml",
+      "ast-v2": "3c770010497641d015fa94c7b00e99483cf391f5721fecb08a79078d64cbcc33"
+    },
+    "3e1c703c6ed49cf76421ba7ccc1b2772a8dc262a2fb70026a3076e1129f9dd27": {
+      "workflow_id": "viv-analysis",
+      "manifest": "atlases/viv_analysis/3e1c703c6ed4/manifest.yaml",
+      "ast-v2": "ebad95c2111f5b6a0c3f90f6c5e3b3469dec331b49f7e4b7bf3ac50b135af6b1"
+    },
+    "3f7b778ae580a7a87fe5db9a1e9db3003be9ac12bd66bc8b658ced618f1a49c3": {
+      "workflow_id": "rao-tabulation",
+      "manifest": "atlases/rao_tabulation/3f7b778ae580/manifest.yaml",
+      "ast-v2": "75bd7ef1b3ad3918ea492780ec88368fd9e278e43f688d22cf2632b18e679c55"
+    },
+    "52e99ba5bdab33cabe66db27229d460448236407f886157f16d4af7c31c616e2": {
+      "workflow_id": "spectral-fatigue",
+      "manifest": "atlases/spectral_fatigue/52e99ba5bdab/manifest.yaml",
+      "ast-v2": "dbb6f150a47f4494cfae70e02bc41be0bed1085be932886413fa9f2144f712e2"
+    },
+    "6a4651038b9db09395abd6a0df92ec089008c20c5728f1430a726ce874c0aa0a": {
+      "workflow_id": "fpso-mooring-full",
+      "manifest": "atlases/fpso_mooring_full/6a4651038b9d/manifest.yaml",
+      "ast-v2": "64c95d4434b8618bfcbac919224772816729b39652b674f84ee81092be6a4976"
+    },
+    "920ff98c6cd4beacbdad34287d5f0063f620155010da951d0a8d8f665fc36b24": {
+      "workflow_id": "weather-window",
+      "manifest": "atlases/weather_window/920ff98c6cd4/manifest.yaml",
+      "ast-v2": "6ee8dd0abf8b6236774c6f604b59bc07e032feaf13a4710e3cc934607e5878c5"
+    },
+    "98776879a0b29c1d0914aa2980e01e4e8637879d77b042330e33f35191d6ff05": {
+      "workflow_id": "pile-capacity",
+      "manifest": "atlases/pile_capacity/98776879a0b2/manifest.yaml",
+      "ast-v2": "8d1e66544e6327c12ef6546b9766023e32a110a2bdd7035cd1ad0658dc1fcd8f"
+    },
+    "a9d7a284a5c847d2abcdb2aa97329cd1a4af1025369ade3f73953ab7ee411fbe": {
+      "workflow_id": "lifting-lug-design",
+      "manifest": "atlases/lifting_lug/a9d7a284a5c8/manifest.yaml",
+      "ast-v2": "4be57e863945a0e281363df69f4f2b8dcf3f176e3ad9e2f2a81f12fdc3aa251a"
+    },
+    "b51a0a69c6d4e46fd6a64c2a7e5273128ecbdaf84afa95e29b2e7f3ad4e0a387": {
+      "workflow_id": "mooring-fatigue",
+      "manifest": "atlases/mooring_fatigue/b51a0a69c6d4/manifest.yaml",
+      "ast-v2": "64015d1488d2ac6740d8956ece50324f2275d53af80e2900cf67144b7a2f36c6"
+    },
+    "b9436320c4823c8a903c7d7c36dcf31d15d91fc4d06522e6ecacaf9c2b82b10d": {
+      "workflow_id": "fowt-mooring",
+      "manifest": "atlases/fowt_mooring/b9436320c482/manifest.yaml",
+      "ast-v2": "df13f928a70217be0cfe0e2a60e6f6ff74e5cda421f4801e779ecc71004315de"
+    },
+    "cd494e0842137553011d3f15be24652a797107f47d478703fbcf021a9cf751c3": {
+      "workflow_id": "span-rectification",
+      "manifest": "atlases/span_rectification/cd494e084213/manifest.yaml",
+      "ast-v2": "ed56873af760b885624e2262fa12175d079d834c8dc172fdb12365777b3df11e"
+    },
+    "d9f7c0c5e4359868401f29aadd4b56578043244cb86be2e8359e886f7ed2292e": {
+      "workflow_id": "free-span-f105",
+      "manifest": "atlases/free_span/d9f7c0c5e435/manifest.yaml",
+      "ast-v2": "1e823ea471f543cac41d7084ba0f508459f2a48f9c6bcff2746f0f6cedecc3e2"
+    },
+    "e221514b94dfba7244ef0c51285c372d7eedfcb63b67b6199972ceb967ba0217": {
+      "workflow_id": "esp-pump-hydraulics",
+      "manifest": "atlases/esp_pump_hydraulics/e221514b94df/manifest.yaml",
+      "ast-v2": "ed4b6a5ab052386a83b185494939b867ce1488f82589c4627f95ce6efd551059"
+    },
+    "f0479007181b067221d622cbf2614c35c91e378399ed4319a8531879a2f2d8f0": {
+      "workflow_id": "synthetic-rope-mooring-fatigue",
+      "manifest": "atlases/synthetic_rope_mooring_fatigue/f0479007181b/manifest.yaml",
+      "ast-v2": "a44cc0d3118080c51008719b50fba071e698cb48de022790a4d1812983514e57"
+    },
+    "ff6b32f9e4345fce08bdbc8f99d46e48aab11ebd00ca0439ac545f95eb1fe239": {
+      "workflow_id": "mudmat-bearing-capacity",
+      "manifest": "atlases/mudmat_bearing_capacity/ff6b32f9e434/manifest.yaml",
+      "ast-v2": "909920f1f6a64e4817658c69a65024f090b1cef3db1093081c238ca11d41ff6c"
+    }
+  }
+}

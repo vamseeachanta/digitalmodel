@@ -98,10 +98,10 @@ def _staleness(atlas: Atlas) -> str | None:
         return None  # atlas predates fingerprinting; nothing to check against
 
     try:
-        current = refresh.content_fingerprint(workflow_id)
+        stale, _ = refresh.basis_status(workflow_id, atlas.provenance)
     except Exception:
         return None  # cannot recompute (e.g. registry absent) -> do not false-alarm
-    if current != stored:
+    if stale:
         return (
             "atlas stale: build basis (spec / template / source / standard) "
             "changed since generation — refresh required"
