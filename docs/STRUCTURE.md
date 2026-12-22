@@ -910,7 +910,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`src/digitalmodel/structural/`](../src/digitalmodel/structural/) | Calculates structural response and capacity for pipes, plates, frames and offshore structures. | — | — |
 | [`src/digitalmodel/subsea/`](../src/digitalmodel/subsea/) | Models subsea equipment, risers, moorings, pipelines and their cross sections. | — | — |
 | [`src/digitalmodel/synthetic_rope_mooring_fatigue/`](../src/digitalmodel/synthetic_rope_mooring_fatigue/) | Evaluates fatigue for synthetic rope in mooring systems. | — | — |
-| [`src/digitalmodel/technical_safety/`](../src/digitalmodel/technical_safety/) | Screens accidental impact loads and fire heat flux against selected criteria. | — | — |
+| [`src/digitalmodel/technical_safety/`](../src/digitalmodel/technical_safety/) | Screens accidental impact loads, fire heat flux and emergency move-off against selected criteria. | — | — |
 | [`src/digitalmodel/thermal/`](../src/digitalmodel/thermal/) | Solves steady lumped thermal-resistance networks as hand checks for electronics-cooling CFD results. | — | — |
 | [`src/digitalmodel/tug/`](../src/digitalmodel/tug/) | Evaluates tug performance, towing loads, fendering and emissions. | — | — |
 | [`src/digitalmodel/uncertainty/`](../src/digitalmodel/uncertainty/) | Samples uncertain inputs and evaluates and summarizes the resulting model outputs. | — | — |
@@ -1155,7 +1155,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/subsea/vertical_riser/`](../tests/subsea/vertical_riser/) | Checks component units and suspended tension in vertical risers. | — | — |
 | [`tests/subsea/viv_analysis/`](../tests/subsea/viv_analysis/) | Tests vortex-induced vibration calculations, frequency limits and evidence checks. | — | — |
 | [`tests/subsea/viv_tools/`](../tests/subsea/viv_tools/) | Tests mode identification for SHEAR7 vibration analysis. | — | — |
-| [`tests/technical_safety/`](../tests/technical_safety/) | Tests accidental load calculations, fire heat flux and associated screening criteria. | — | — |
+| [`tests/technical_safety/`](../tests/technical_safety/) | Tests accidental load calculations, fire heat flux, move-off and associated screening criteria. | — | — |
 | [`tests/test_automation/`](../tests/test_automation/) | Implements utilities for discovering, analyzing, repairing and reporting on tests. | — | — |
 | [`tests/test_automation/cli/`](../tests/test_automation/cli/) | Provides command-line access to the test automation tools. | — | — |
 | [`tests/test_automation/core/`](../tests/test_automation/core/) | Implements test discovery, analysis, comparison and automated repairs. | — | — |
