@@ -1,0 +1,257 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 3.980402134622074e-15,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 56,
+  "worst_samples": [
+    {
+      "point": {
+        "stress_MPa": 109.34349546269316,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:spiral_rope"
+      },
+      "predicted": 0.0035954831177296177,
+      "actual": 0.003595483117729632,
+      "rel_error": 3.980402134622074e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 109.34349546269316,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:stranded_rope"
+      },
+      "predicted": 0.04204292235294104,
+      "actual": 0.042042922352941166,
+      "rel_error": 2.9707756568827705e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 109.34349546269316,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:stud_chain"
+      },
+      "predicted": 1.0894256931266304,
+      "actual": 1.0894256931266326,
+      "rel_error": 2.038180358017509e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 109.34349546269316,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:studless_chain"
+      },
+      "predicted": 2.178851386253261,
+      "actual": 2.1788513862532652,
+      "rel_error": 2.038180358017509e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 15.874507866387544,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:stranded_rope"
+      },
+      "predicted": 1.8677647058823566e-05,
+      "actual": 1.8677647058823532e-05,
+      "rel_error": 1.8140035403531246e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 44.721359549995796,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:stranded_rope"
+      },
+      "predicted": 0.0011764705882352962,
+      "actual": 0.0011764705882352942,
+      "rel_error": 1.6588293239028216e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 36.3318042491699,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:stranded_rope"
+      },
+      "predicted": 0.0005124705882352948,
+      "actual": 0.000512470588235294,
+      "rel_error": 1.480946493638373e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 12.409673645990857,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:stranded_rope"
+      },
+      "predicted": 6.97529411764707e-06,
+      "actual": 6.97529411764706e-06,
+      "rel_error": 1.4571995382010224e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 36.3318042491699,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:spiral_rope"
+      },
+      "predicted": 1.8152168467479165e-05,
+      "actual": 1.815216846747914e-05,
+      "rel_error": 1.3065613932357948e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 44.721359549995796,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:spiral_rope"
+      },
+      "predicted": 4.920656718076584e-05,
+      "actual": 4.9206567180765776e-05,
+      "rel_error": 1.2393949770620947e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 87.42997197757758,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:spiral_rope"
+      },
+      "predicted": 0.0012289117785067424,
+      "actual": 0.001228911778506741,
+      "rel_error": 1.2351440258177818e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 36.3318042491699,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:studless_chain"
+      },
+      "predicted": 0.07992996934817387,
+      "actual": 0.07992996934817377,
+      "rel_error": 1.2153703479046904e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 87.42997197757758,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:stranded_rope"
+      },
+      "predicted": 0.01718551058823532,
+      "actual": 0.0171855105882353,
+      "rel_error": 1.211292594703132e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 36.3318042491699,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:stud_chain"
+      },
+      "predicted": 0.03996498467408693,
+      "actual": 0.039964984674086886,
+      "rel_error": 1.0417460124897347e-15,
+      "in_range": true
+    },
+    {
+      "point": {
+        "stress_MPa": 15.874507866387544,
+        "n_cycles": 100000.0,
+        "sn_curve": "DNVGL-OS-E301:studless_chain"
+      },
+      "predicted": 0.006667293303882777,
+      "actual": 0.00666729330388277,
+      "rel_error": 1.040736260975093e-15,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "DNVGL-OS-E301:stud_chain": {
+      "stress_MPa": [
+        8.169428648431409e-16,
+        9.106442283532063e-16,
+        0.0,
+        1.4379104316150562e-16,
+        0.0,
+        1.0417460124897347e-15,
+        5.585701844806365e-16,
+        0.0,
+        0.0,
+        5.980420382769436e-16,
+        2.038180358017509e-15,
+        0.0
+      ],
+      "n_cycles": [
+        2.057128985494161e-16,
+        3.2914063767906575e-16
+      ]
+    },
+    "DNVGL-OS-E301:studless_chain": {
+      "stress_MPa": [
+        0.0,
+        1.040736260975093e-15,
+        1.320805069980755e-16,
+        2.8758208632301125e-16,
+        3.1307972029173447e-16,
+        1.2153703479046904e-15,
+        7.447602459741818e-16,
+        1.9296962095633627e-16,
+        0.0,
+        5.980420382769436e-16,
+        2.038180358017509e-15,
+        0.0
+      ],
+      "n_cycles": [
+        0.0,
+        1.6457031883953287e-16
+      ]
+    },
+    "DNVGL-OS-E301:stranded_rope": {
+      "stress_MPa": [
+        1.4571995382010224e-15,
+        1.8140035403531246e-15,
+        7.345964750190339e-16,
+        1.3059492889227268e-16,
+        2.321687624751515e-16,
+        1.480946493638373e-15,
+        1.6588293239028216e-15,
+        6.137419165786832e-16,
+        6.3048766906915995e-16,
+        1.211292594703132e-15,
+        2.9707756568827705e-15,
+        2.817909077402679e-16
+      ],
+      "n_cycles": [
+        5.691925903873817e-16,
+        5.464248867718864e-16
+      ]
+    },
+    "DNVGL-OS-E301:spiral_rope": {
+      "stress_MPa": [
+        7.590506758465179e-16,
+        4.655745145315651e-16,
+        0.0,
+        6.342956786157929e-16,
+        3.595538885100644e-16,
+        1.3065613932357948e-15,
+        1.2393949770620947e-15,
+        5.772346498478921e-16,
+        5.294465088855716e-16,
+        1.2351440258177818e-15,
+        3.980402134622074e-15,
+        1.7369869749960587e-16
+      ],
+      "n_cycles": [
+        7.439628569386626e-16,
+        7.439628569386626e-16
+      ]
+    }
+  },
+  "densification_log": []
+}
