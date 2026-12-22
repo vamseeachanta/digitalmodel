@@ -47,6 +47,10 @@ CASES = {
                        "DNV-RP-C205 (2010)"),
     "berth_line_limit": (dict(tension_kn=300.0, line_mbl_kn=784.5, ship_design_mbl_kn=640.0,
                               pretension_percent_mbl=7.5), "OCIMF MEG4 (2018)"),
+    "tank_vertical_acceleration": (dict(length_m=320.0, beam_m=58.0, block_coefficient=0.82,
+                                        scantling_draft_m=21.0, draft_m=21.0, design_speed_kn=15.5, x_m=272.0,
+                                        offset_starboard_m=20.0, sea="head"),
+                                   "ABS SVR (2014) 5C-1-3/5.7"),
 }
 
 
