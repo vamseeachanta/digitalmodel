@@ -19,6 +19,7 @@ from .morison import MORISON_MEMBER
 from .tank_acceleration import TANK_VERTICAL_ACCELERATION
 from .corroded_pipe import CORRODED_PIPE_PRESSURE
 from .tubular_column import TUBULAR_COLUMN
+from .berthing import BERTHING_ENERGY
 from .lift_point import LIFT_POINT_TENSION
 from .core import REQUIRED, CodeEntry, ModuleEntry, OtherCode
 
@@ -468,6 +469,7 @@ REGISTRY: dict[str, ModuleEntry] = {e.module: e for e in (
     ON_BOTTOM_STABILITY, VIV_SCREENING, TUBULAR_JOINTS, WIND_BASIS,
     LIFTING_PADEYE, LIFT_DYNAMIC_FACTOR, MORISON_MEMBER, BERTH_LINE_LIMIT, TANK_VERTICAL_ACCELERATION,
     CORRODED_PIPE_PRESSURE, TUBULAR_COLUMN,
+    BERTHING_ENERGY,
     LIFT_POINT_TENSION,
 )}
 
