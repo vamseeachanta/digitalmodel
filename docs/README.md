@@ -98,6 +98,7 @@ screens sway, surge and yaw damping against keel clearance
 [Berthing energy across codes](domains/mooring/berthing-energy-code-spread.md) compares the fender rated energy one ship needs under PIANC 2002 and WG211, BS 6349-4, EAU, ROM and UFC; tests live in `tests/code_sensitivity/test_berthing_energy_codes.py`.
 [Lift-point member in tension across codes](domains/lifting/lift-point-tension-code-spread.md) compares DNVGL-ST-N001, DNV 2.7-3 and API RP 2A-WSD on one 40 t lift; tests live in `tests/code_sensitivity/test_lift_point_codes.py`.
 [Tug towline breaking load across class rules](domains/marine_ops/towline-mbl-code-spread.md) compares the required minimum breaking load of one 60 t bollard pull under DNVGL-RU-SHIP 2020, the DNV 2010 ship rules and ABS 2014; tests live in `tests/code_sensitivity/test_towline_codes.py`.
+[Unstiffened plate buckling across DNV methods](domains/plate-buckling/plate-longitudinal-code-spread.md) compares one plate in longitudinal compression under DNV Classification Note 30.1 (as recorded) and DNV-RP-C201; tests live in `tests/code_sensitivity/test_plate_buckling_codes.py`.
 
 [Mooring wind basis](domains/wind/mooring-wind-basis.md) compares what each mooring and offshore code asks for on wind averaging, gusts and spectra; tests live in `tests/wind/`.
 

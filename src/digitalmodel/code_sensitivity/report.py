@@ -107,6 +107,13 @@ _REFERENCES = {
                                       interval=k in ("bollard_pull_t", "dynamic_factor"))
                     for k, v in {"bollard_pull_t": (20.0, 100.0), "dynamic_factor": (1.0, 1.5),
                                  "selected_mbl_t": (140.0, None)}.items()},
+    "plate_longitudinal_buckling": {k: InputReference(v, "tests/code_sensitivity/test_plate_buckling_codes.py",
+                                                      interval=k in ("breadth_mm", "applied_stress_mpa",
+                                                                     "material_factor"))
+                                    for k, v in {"breadth_mm": (450.0, 800.0), "thickness_mm": (15.0,),
+                                                 "yield_strength_mpa": (355.0,), "youngs_modulus_mpa": (210_000.0,),
+                                                 "poissons_ratio": (0.3,), "applied_stress_mpa": (200.0, 300.0),
+                                                 "material_factor": (1.0, 1.15)}.items()},
 }
 
 
