@@ -21,7 +21,9 @@ and design criteria are missing.
 Reference study, revision 3, 22 December 2026, issue #5003 extending #4974. Revision 3 adds time
 traces of the averaging periods (Figures 1 and 4), colour figures linked to their tables, two
 gust-ratio plots (Figures 6 and 7), a decision tree for the choice of code (Figure 9) and the spread
-about the governing code (Figure 10, Table 13). No value of revision 2 changes.
+about the governing code (Figure 10, Table 13). Revision 4 adds an animation of the averaging periods
+(Animation 1, HTML edition) and the formula behind each ratio table, in proper notation. No value of
+revision 2 or 3 changes.
 [HTML edition](mooring-wind-basis.html), with the code summary shown on each code name.
 
 The sibling page [Environmental loads as pressure](loads-as-pressure.md) follows wind and current from
@@ -34,11 +36,17 @@ ship mooring criterion. With 1 kn = 0.514444 m/s it is 30.86664 m/s. Inverting t
 existing Froya model gives 24.822786 m/s = 48.251678 kn (48.252 kn rounded).
 Calculations retain full precision. At 10 m:
 
+<!-- generated:formula-basis -->
+```math
+\begin{aligned}
+& I_{u} = 0.06 \left( 1 + 0.043 U_{0} \right) \\
+& U \left( t \right) = U_{0} \left[ 1 - 0.41 I_{u} \ln  \left( \frac{t}{t_{0}} \right) \right] \qquad t_{0} = 3600 \text{ s} \\
+& F = \frac{1}{2} \rho {U \left( t \right)}^{2} C_{f} A
+\end{aligned}
 ```
-Iu = 0.06 (1 + 0.043 U0)
-U(t) = U0 [1 - 0.41 Iu ln(t/3600)]
-F = 0.5 rho U(t)^2 Cf A
-```
+
+- U0: hourly mean speed at 10 m in m/s; t: averaging period in s; Iu: turbulence intensity at 10 m (DNV-RP-C205 2.3.2.12, p. 16-17; ISO 19901-1 A.3 and A.4, p38; 7.2 p18 and A.7.2 p37).
+<!-- /generated:formula-basis -->
 
 Density is 1.225 kg/m3, projected area is 1 m2 and Cf is 1.0 for every row.
 The module reuses `wind.averaging` and `wind.loads`; the BS speed factor
@@ -48,6 +56,18 @@ the resulting design speed is its one-minute rule. PIANC is a 30 to 60 s
 range, with both endpoints retained. MEG4 has no intrinsic conversion;
 Froya is the study's external bridge. The UFC ratios act on the common
 one-hour mean, so its 30 s result differs from the original 60 kn input.
+
+Animation 1 shows what the averaging periods mean. One simulated hour of the storm draws itself; the
+trailing mean on each period (1 h, 10 min, 1 min, 30 s, 3 s) sweeps along it, and the window of the
+largest mean so far on each period is marked at its level. The right panel divides each largest speed
+by the hourly mean (the gust factor) and squares it to give the force ratio: a 3 s gust 37 % above
+the hourly mean gives 88 % more force. The last frame is Figure 1 and Table 1.
+
+<!-- widget:wind-animation -->
+
+Animation 1 (HTML edition). One hour of wind and its averaging periods, at 10 m: play, pause or drag
+the time slider. With reduced motion set, the page opens on the last frame. Numbers:
+[Table 1](#table-1); formula: [Table 8](#table-8).
 
 ## What each averaging period means
 
@@ -250,7 +270,19 @@ Three differences matter most:
 
 The same number, 60 kn, means a different storm on each averaging period. Each row takes
 60 kn as quoted on one period. Each column gives the force on the period needed, divided by
-the force from using 60 kn unchanged. Above 1 the unchanged number is too low.
+the force from using 60 kn unchanged. Above 1 the unchanged number is too low. In symbols:
+
+<!-- generated:formula-mixup -->
+```math
+\begin{aligned}
+& V_{q} = U_{0} G \left( t_{q} \right) \qquad \text{(solved for } U_{0} \text{; } I_{u} \text{ depends on } U_{0} \text{)} \\
+& \frac{F_{\text{need}}}{F_{q}} = {\left( \frac{V_{\text{need}}}{V_{q}} \right)}^{2} = {\left( \frac{G \left( t_{\text{need}} \right)}{G \left( t_{q} \right)} \right)}^{2}
+\end{aligned}
+```
+
+- V_q: the quoted 60 kn; t_q: the period it is quoted on; t_need: the period the check needs. Same density, coefficient and area, 10 m, offshore formula G(t) as above Table 8.
+- Worked, 1 h row and 30 s column: U0 = 30.867 m/s, G(30 s) = 1.274, ratio 1.274^2 = 1.62.
+<!-- /generated:formula-mixup -->
 
 <!-- generated:mixup -->
 | 60 kn quoted as | needed as 3 s | needed as 30 s | needed as 1 min | needed as 10 min | needed as 1 h |
@@ -276,7 +308,27 @@ A's force, the 1 h row and 30 s column of [Table 7](#table-7).
 ## How the gust ratio changes with wind speed
 
 The offshore formula makes the sea rougher as the wind rises, so its gust ratio grows with
-speed. The UFC and ASCE curves use one ratio at every speed.
+speed. The UFC and ASCE curves use one ratio at every speed. The force ratio of Table 8 and
+Figure 7 is the gust factor squared:
+
+<!-- generated:formula-ratios -->
+```math
+\begin{aligned}
+& \frac{F_{t}}{F_{\text{1 h}}} = \frac{\frac{1}{2} \rho {V_{t}}^{2} C_{f} A}{\frac{1}{2} \rho {V_{\text{1 h}}}^{2} C_{f} A} = {\left( \frac{V_{t}}{V_{\text{1 h}}} \right)}^{2} = {G \left( t \right)}^{2} \\
+& U \left( t , z \right) = U_{0} \left[ 1 + C \ln  \left( \frac{z}{H} \right) \right] \left[ 1 - 0.41 I_{u} \left( z \right) \ln  \left( \frac{t}{t_{0}} \right) \right] \\
+& C = 0.0573 {\left( 1 + 0.148 U_{0} \right)}^{0.5} \qquad I_{u} \left( z \right) = 0.06 \left( 1 + 0.043 U_{0} \right) {\left( \frac{z}{H} \right)}^{- 0.22} \\
+& \text{at } z = H = 10 \text{ m:} \qquad G \left( t \right) = \frac{U \left( t \right)}{U_{0}} = 1 - 0.41 I_{u} \ln  \left( \frac{t}{t_{0}} \right) \\
+& \text{UFC Figure 3-5:} \qquad G \left( t \right) = \frac{r_{t / \text{30 s}}}{r_{\text{1 h/30 s}}} \\
+& \text{older API:} \qquad G \left( t \right) = 1 + \left[ 3 + 0.6 \ln  \left( \frac{\text{3 s}}{t} \right) \right] 0.15 {\left( \frac{z}{\text{20 m}} \right)}^{- 0.125}
+\end{aligned}
+```
+
+- Force follows the square of the speed, so density, coefficient and area cancel: the force ratio is the gust factor G(t) squared.
+- Offshore formula, the NPD (Froya) form: DNV-RP-C205 2.3.2.12, p. 16-17 with height; ISO 19901-1 A.3 and A.4, p38; 7.2 p18 and A.7.2 p37, confirmed here at 10 m only. U0 is the hourly mean at H = 10 m in m/s, t the averaging period in s, t0 = 3600 s, z the height in m.
+- Worked, hourly mean 60 kn = 30.867 m/s: Iu = 0.1396, G(3 s) = 1.406, so the force ratio is 1.406^2 = 1.98; G(30 s) = 1.274 gives 1.62 (Table 8).
+- UFC 4-159-03 (2016) Figure 3-5 gives r, the speed over the 30 s speed, for each period; dividing by r for one hour gives G(t). ASCE 7-02 Commentary Figure C6-2, p298, gives G(t) directly as a curve.
+- Older API gust factor: API RP 2SK B.3.1, Eq. B.11 to B.13, p60, for t up to 60 s; independent of the wind speed.
+<!-- /generated:formula-ratios -->
 
 <!-- generated:ratios -->
 | Basis | 1 min speed | 30 s speed | 3 s speed | 1 min force | 30 s force | 3 s force |
@@ -362,6 +414,24 @@ Table 9. Between-seed scatter. Speeds in m/s, peak in N, ratio dimensionless.
 conversion-model value. The peak ratio is only a comparison to steady force.
 
 ### Mean, gust and peak side by side
+
+The record columns of Table 10 and the peak ratio of Table 9:
+
+<!-- generated:formula-peaks -->
+```math
+\begin{aligned}
+& \overline{V}_{t} \left( \tau \right) = \frac{1}{n} \sum_{k=0}^{n-1} V \left( \tau + k \Delta t \right) \qquad n = \frac{t}{\Delta t} \\
+& \frac{F_{\text{max, } t}}{F_{\text{1 h}}} = {\left( \frac{\max_{\tau} \overline{V}_{t} \left( \tau \right)}{U_{0}} \right)}^{2} \\
+& \frac{\overline{F}}{F \left( U_{0} \right)} = \frac{\overline{{V}^{2}}}{{U_{0}}^{2}} = 1 + {I_{\text{u,rec}}}^{2} \qquad I_{\text{u,rec}} = \frac{\sigma_{V}}{U_{0}} \\
+& \frac{F_{\text{peak}}}{F_{\text{30 s}}} = \frac{\max_{k} \frac{1}{2} \rho {V_{k}}^{2} C_{f} A}{\frac{1}{2} \rho {\left( U_{0} G \left( \text{30 s} \right) \right)}^{2} C_{f} A}
+\end{aligned}
+```
+
+- V(tau): the simulated record, sampled every dt = 0.5 s; the running mean uses complete windows only.
+- Records / hourly mean (Table 10): the largest running mean of each record, squared, over U0 squared. The one-hour row is the mean of the sampled force over the force of the mean speed.
+- Worked: the record's turbulence intensity is 0.1354 (Table 11), so the mean force is 1 + 0.1354^2 = 1.0183 times the force of the hourly mean: the 1.02 of Table 10.
+- peak_over_steady (Table 9): the largest sampled force over the steady 30 s force.
+<!-- /generated:formula-peaks -->
 
 <!-- generated:peaks -->
 | Force on 1 m2 | Formula (N) | Records, mean (N) | Records, range (N) | Records / hourly mean |
@@ -464,7 +534,16 @@ states this range has considered the alternatives; it does not need to adopt the
 ![Spread about the governing code](figures/mooring-spread.svg)
 
 Figure 10. Steady force of each mooring code against the governing code, MEG4 in this example.
-Numbers and causes: [Table 13](#table-13).
+Numbers and causes: [Table 13](#table-13). The percentage in Table 13:
+
+<!-- generated:formula-spread -->
+```math
+\frac{F_{c}}{F_{\text{MEG4}}} - 1 = {\left( \frac{k_{c} V_{t_{c}}}{V_{\text{30 s}}} \right)}^{2} - 1 \qquad V_{t_{c}} = U_{0} G \left( t_{c} \right)
+```
+
+- k_c: the code's speed factor, 0.85 for BS 6349-1 on the 3 s gust (34 p100), 1 otherwise; t_c: the code's averaging period. UFC takes V_c = U0 / r(1 h/30 s) from Figure 3-5.
+- Worked, API RP 2SK Method 1: (V_1min / V_30s)^2 - 1 = -5.6 % (Table 13).
+<!-- /generated:formula-spread -->
 
 <!-- generated:spread -->
 | Basis | Force on 1 m2 (N) | Against OCIMF MEG4 | Cause of the difference |

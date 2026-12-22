@@ -83,6 +83,35 @@ all conditions hold and <code>flux_basis="average"</code>. Any missing condition
 retains the unreduced load and is listed on the result. Peak flux is never
 reduced. Missing reduced criteria cause an error when credit would otherwise
 apply; no reduction factor is invented.</p>
+<h2>Emergency move-off</h2>
+<p>For a unit moored above wells, the screen checks whether it reaches a
+required distance from the wells within a required time. Both are cited
+criteria (<code>move_off_distance</code> in m, <code>move_off_time</code> in s).
+The unit is held for the release time t<sub>r</sub> (decision, mooring release,
+thrust build-up), then moves directly away at the constant transit speed v:
+<code>t_reach = t_r + d / v</code> and <code>d(T) = max(0, T - t_r) v</code>.
+An acceleration phase is folded into t<sub>r</sub> as an equivalent delay. The
+speed requires its own citation and has no default. Mooring restoring force,
+environmental drift, heading change, riser disconnect sequencing and
+station-keeping capacity are not calculated.</p>
+<pre data-python>
+from digitalmodel.technical_safety import MoveOffInputs, screen_move_off
+
+unit = MoveOffInputs(
+    release_time_s=300.0, transit_speed_m_s=0.5,
+    speed_citation=Citation(
+        "Synthetic worked case", "example-1", "assumed transit speed"),
+)
+move = screen_move_off(unit, historical, allow_test_criteria=True)
+# t_reach = 300 + 150 / 0.5 = 600 s against 600 s (historical test input only).
+assert move.time_to_reach_s == 600.0
+assert move.distance_at_required_time_m == 150.0
+assert move.within_required_time  # kinematic comparison only
+</pre>
+<p><code>MoveOffInputs.from_units</code> accepts time units <code>s, minute</code>
+and speed units <code>m/s, ft/s, knot</code>. At 0.4 m/s with the same release
+time, t<sub>reach</sub> is 675 s and the unit is 120 m away at 600 s, so the
+check is not met.</p>
 <h2>Supplying criteria</h2>
 <p><code>get_criteria(key, path)</code> reads an exact edition key from YAML.
 No latest-edition fallback or merging across editions occurs. The root contains
@@ -102,18 +131,20 @@ selected header. Direct construction uses <code>CitedValue</code> and
 <tr><td>jet_peak; jet_average; jet_water_average</td><td>kW/m2</td></tr>
 <tr><td>pool_fuel_controlled_peak; pool_fuel_controlled_average; pool_fuel_controlled_water_average</td><td>kW/m2</td></tr>
 <tr><td>pool_ventilation_controlled_peak; pool_ventilation_controlled_average; pool_ventilation_controlled_water_average</td><td>kW/m2</td></tr>
-<caption>Table 1. Supported criterion keys and required units. These are API fields, not a standard's heat-flux table.</caption>
+<tr><td>move_off_distance</td><td>m</td></tr>
+<tr><td>move_off_time</td><td>s</td></tr>
+<caption>Table 1. Supported criterion keys and required units. These are API fields, not a standard's table.</caption>
 </table>
 <h2>Basis and limits</h2>
 <ul>
 <li><a href="https://www.offshorenorge.no/contentassets/9e11b988dccb4207acfd71c96832164a/risp-report-version-2-final---october-2023.pdf">RISP JIP report, version 2, October 2023</a>, part ST-16725-2 "Ship collision risk", section 3.4, p.11: collision-energy equation. Added mass remains a cited scenario input.</li>
 <li><a href="https://oeuk.org.uk/wp-content/uploads/2022/11/OEUK-Fire-and-Explosion-Guidelines-Issue-2.pdf">Fire and Explosion Guidance, issue 2, March 2018</a>, sections 2.10.1–2.10.2, 3.4.2.2 and 8.7.4: release modes and the need to establish water effectiveness and reliability.</li>
-<li><a href="https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8">NIST SP 811, 2008, appendix B.8</a>: unit-conversion basis.</li>
-<li>NORSOK S-DP-001 Rev. 2 (1996), 7.8, 8.1 and 11.3 step 3: the supplied historical regression values. A public primary copy of this edition was not verified. No private library was accessed and no original standard text or table is included.</li>
+<li><a href="https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8">NIST SP 811, 2008, appendix B.8</a>: unit-conversion basis (mass, speed, length, time).</li>
+<li>NORSOK S-DP-001 Rev. 2 (1996), 7.8, 8.1, 11.3 step 3, 12.7 and 12.5 item 6: the supplied historical regression values (14 MJ, 250 kW/m2, 150 m in 10 min). A public primary copy of this edition was not verified. No private library was accessed and no original standard text or table is included.</li>
 </ul>
 <p>Current NORSOK S-001, N-003, DNV-RP-C204 and applicable API 521 criteria
 require licensed-source verification before design use. Pool and water-reduced
 flux values are not inferred from the historical jet peak. Blowdown, rupture,
-flare, move-off, pump redundancy, CFD and company standards are outside scope.
+flare, pump redundancy, CFD and company standards are outside scope.
 Explorer and website integration in other repositories remain follow-up work.</p>
 </html>

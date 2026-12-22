@@ -1,0 +1,1 @@
+- Fatigue SCFs: new `scf_cruciform_joint_c203` implements DNV-RP-C203 (2010) Eq. (3.1.3) with all four plates; `scf_butt_weld_misalignment` takes an opt-in `delta_0` for the misalignment inherent in the S-N data (default 0, results unchanged).

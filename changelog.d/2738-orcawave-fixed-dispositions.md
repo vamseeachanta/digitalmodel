@@ -1,0 +1,1 @@
+- Marked ten OrcaWave legacy gate rows (S009, S017-S020, S033, S034, S073, S074, S076) fixed and bound each to its solver-free regression (#2738).

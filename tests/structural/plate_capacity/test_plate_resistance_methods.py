@@ -229,9 +229,8 @@ def test_characteristic_resistance_rejects_nonpositive_yield(yield_pa, method):
         method(yield_pa, 0.5)
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason='Existing transverse method applies an additional column reduction; source method differs')
 def test_source_pattern_transverse_resistance_has_no_extra_column_multiplier():
-    """Illustrative example: source interpolation uses ki once; API also applies a separate column reduction."""
+    """Illustrative example: source interpolation uses ki once and the API applies no separate column reduction (#5721)."""
     yield_pa, modulus_pa, thickness_m, breadth_m, length_m, factor = 280e6, 180e9, 0.018, 1.2, 3.6, 1.3
     column_slenderness = 1.1 * breadth_m / thickness_m * math.sqrt(yield_pa / modulus_pa)
     ki = 1 / (2 * column_slenderness**2) + 0.07  # Source branch for slenderness above two.

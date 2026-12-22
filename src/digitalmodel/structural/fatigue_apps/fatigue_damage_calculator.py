@@ -72,7 +72,13 @@ class SNCurveParameters:
 
 
 def _abs_curve(name, a, c, nq):
-    """ABS Guide, June 2020, Tables 1 and 2. Stress range in MPa."""
+    """ABS Guide, June 2020, Tables 1 and 2. Stress range in MPa.
+
+    Class E (A) and class F (A and C) in air were verified against the ABS
+    Spectral-Based Fatigue Guide for FPSO Installations (May 2010), Appendix
+    2, Table 1, to within 0.3 %, the rounding of three significant figures
+    (``citations/edition_evidence.yaml``, ``abs-fpso-fatigue-2010-sn-classes``).
+    """
     return SNCurveParameters(name, log10(a), 3.0, log10(c), 5.0, nq, "MPa")
 
 
