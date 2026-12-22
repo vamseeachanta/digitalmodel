@@ -129,11 +129,12 @@ rows:
     named: "2018"
     evidenced: "2008"
     result: >-
-      partly evidenced, not changed: all four curves are asserted equal to the
+      verified against the October 2008 edition, label kept: the record
+      dnv-os-e301-2008-mooring-sn names October 2008 (#5735) and the module
+      says "verified against" it. All four curves are asserted equal to the
       October 2008 Table F1 (tests/marine_ops/marine_engineering/test_calm_buoy_fatigue.py:657);
       for the July 2018 label only the studless-chain curve has a secondary
       quotation (tests/fixtures/test_vectors/fatigue/worked_examples.yaml:153).
-      Owner decision needed on which edition the record names.
   - file: src/digitalmodel/subsea/riser/riser_case_screening.py
     standard: DNV-OS/ST-F201
     named: "2021"
