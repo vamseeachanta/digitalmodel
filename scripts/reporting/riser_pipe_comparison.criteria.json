@@ -11,7 +11,7 @@
       "source_sibling": "generic",
       "source_project": null,
       "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-      "module_sha256": "3cdcaab147dd1dc47266ba3cd0ba3680259295500e2f793a11ac5b9c538d7c69",
+      "module_sha256": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
       "checks": {
         "burst": {
           "section": "Clause number and title not established",

@@ -172,7 +172,8 @@ def test_html_is_self_contained_and_tips_repeat_the_tables():
     assert len(page.ids) == len(set(page.ids))
     assert page.described and set(page.described) <= set(page.ids)
     # Every figure, plus the animation.
-    assert page.tags.count("svg") == len(mooring_report.figures(mooring.comparison(), mooring.spectrum_study())) + 1
+    figures = re.findall(r"\]\(figures/[a-z-]+\.svg\)", (DOCS/"mooring-wind-basis.md").read_text(encoding="utf-8"))
+    assert page.tags.count("svg") == len(figures) + 1
     # Each figure links to its table, and each link lands on an anchor of the page.
     assert page.links and set(page.links) <= set(page.ids)
     for n in range(1, 11):
