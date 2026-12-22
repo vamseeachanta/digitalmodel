@@ -46,6 +46,25 @@ def test_wavespectra_command_guard_rejects_disabled_gate(pytestconfig):
         assert_wavespectra_command(gate, path, pytestconfig)
 
 
+@pytest.mark.parametrize("install, accepted", [
+    ("--with-editable '.[test]'", True),
+    ("--extra test", True),
+    ("", False),
+    ("--extra dev --with test", False),
+    ("--extra=test", False),
+])
+def test_wavespectra_command_guard_test_extra_forms(install, accepted, pytestconfig):
+    # enabled gate: the editable ".[test]" form and adjacent "--extra test" tokens pass;
+    # a missing extra or split tokens fail
+    path = "tests/hydrodynamics/test_wavespectra_adapter.py"
+    gate = {"enabled": True, "command": f"uv run {install} python -m pytest {path}"}
+    if accepted:
+        assert_wavespectra_command(gate, path, pytestconfig)
+    else:
+        with pytest.raises(AssertionError):
+            assert_wavespectra_command(gate, path, pytestconfig)
+
+
 @pytest.mark.parametrize("surface", ["ownership", "test_roots", "command"])
 def test_wavespectra_adapter_runs_in_hydrodynamics_ci(surface, pytestconfig):
     root = Path(__file__).resolve().parents[2]
