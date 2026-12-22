@@ -417,8 +417,11 @@ class StiffenedPanelBucklingAnalyzer:
             )
             term2 = math.pi ** 2 * E * I_z / ((A_w / 3.0 + A_f) * L_t ** 2)
         else:
-            # Flat-bar: no flange -> warping term vanishes, web St-Venant only.
-            term1 = beta * G * (t_w / h_w) ** 2
+            # Flat bar, DNV-RP-C201 Eq. (7.34) (October 2002, amended October
+            # 2008, p. 19, checked on the page image):
+            # fET = [beta + 2 (h_w / l_T)^2] G (t_w / h_w)^2. Before this change
+            # the 2 (h_w / l_T)^2 term was omitted.
+            term1 = (beta + 2.0 * (h_w / L_t) ** 2) * G * (t_w / h_w) ** 2
             term2 = 0.0
         fET = term1 + term2
 
