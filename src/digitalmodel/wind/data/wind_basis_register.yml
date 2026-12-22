@@ -610,3 +610,60 @@ values:
     unit: "SI"
     note: "Checked public documentation 2026-12-21; NPD formulation, not the distinct API RP 2A (1993) spectrum."
     value: {amplitude: 320.0, frequency: 172.0, n: 0.468, speed_scale: 10.0, speed_exponent: -0.75}
+
+  # ----- Loads as pressure (issue #5003, revision 4): current and water ---------
+  # Read on 22 December 2026 in the public copies named under "documents".
+  current.ufc.water_density:
+    document: ufc-4-159-03-2020
+    locator: "Table 4-1 (a) and (b), p. 53"
+    locator_status: confirmed
+    note: "Standard salt and fresh water at sea level, 15 degC. Superseded edition; see ship.ufc.c."
+    unit: "kg/m3"
+    meaning: "mass density of water by kind"
+    value: {salt: 1026.0, fresh: 999.0}
+  current.ufc.cyc:
+    document: ufc-4-159-03-2020
+    locator: "Equations 4-9 to 4-13, p. 68 and 71; Figure 4-11, p. 74"
+    locator_status: confirmed
+    note: "Fyc = 0.5 rho Vc^2 LwL T Cyc sin(theta); Cyc = C0 + (C1 - C0)(T/d)^K; C0 = 0.22 sqrt(chi); chi = LwL^2 Am/(B V); Am = Cm B T. Recommended for currents up to 1.5 m/s in wide harbours and channels (p. 71-72)."
+    unit: "-"
+    meaning: "deep-water factor on sqrt(chi), shallow-water coefficient C1, exponent K (2 for most ships and barges; 3 and 5 from few tests) and the speed limit of the method in m/s"
+    value: {c0_factor: 0.22, c1: 3.2, k: {most: 2.0, cargo_ship_carrier: 3.0, submarine: 5.0}, speed_limit: 1.5}
+  ship.ufc.wind_shape:
+    document: ufc-4-159-03-2020
+    locator: "Equation 4-3, p. 55; tabulated in Figure 4-4, p. 59"
+    locator_status: confirmed
+    note: "Shape function of the transverse wind force: (sin(theta) - a sin(n theta)) / div."
+    unit: "-"
+    meaning: "constants a, n and div of the shape function"
+    value: {a: 0.05, n: 5.0, div: 0.95}
+  current.dnv.water_density:
+    document: dnv-rp-c205
+    locator: "Appendix F, Table F-1, p. 123 (15 degC; sea water of salinity 35 per mille)"
+    locator_status: confirmed
+    unit: "kg/m3"
+    meaning: "mass density of water at 15 degC by kind"
+    value: {salt: 1025.9, fresh: 999.1}
+  current.dnv.profile:
+    document: dnv-rp-c205
+    locator: "4.1.4.1 to 4.1.4.3, p. 44-45"
+    locator_status: confirmed
+    note: "Tidal current: power law in the height above the seabed. Wind-generated current: linear or slab profile to the reference depth d0; use the profile that gives the highest load."
+    unit: "-"
+    meaning: "power-law exponent of the tidal current profile (typical value) and reference depth d0 in m of the wind-generated current"
+    value: {tidal_exponent: 0.142857, wind_reference_depth: 50.0}
+  current.dnv.averaging:
+    document: dnv-rp-c205
+    locator: "4.1.7.2, p. 45"
+    locator_status: confirmed
+    note: "For mean circulation, eddy and tidal currents an averaging period of ten minutes or longer is enough; shorter periods are needed to resolve dynamic response."
+    unit: "s"
+    meaning: "shortest averaging period for a mean current"
+    value: 600.0
+  loads.dnv.pressure_coefficient:
+    document: dnv-rp-c205
+    locator: "5.2.2, p. 47"
+    locator_status: confirmed
+    unit: "-"
+    meaning: "pressure coefficient Cp for horizontal and vertical surfaces in p = Cp q"
+    value: 1.0
