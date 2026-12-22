@@ -20,23 +20,40 @@ from digitalmodel.cathodic_protection.reference_electrodes import (
 from digitalmodel.common.limits import within_limit
 
 # ---------------------------------------------------------------------------
-# Protection potentials vs Ag/AgCl (§5.2)
+# Protection potentials vs Ag/AgCl/seawater, carbon steel: ISO 15589-2:2004
+# Table 1 (potential criteria, 6.2.2). -0.80 V aerobic, -0.90 V anaerobic
+# environment, -1.10 V most negative limit (#4276 U1).
 # ---------------------------------------------------------------------------
 PROTECTION_POTENTIAL_AGAGCL: float = -0.800  # V vs Ag/AgCl
-PROTECTION_POTENTIAL_MIN: float = -0.800  # V vs Ag/AgCl
+PROTECTION_POTENTIAL_MIN: float = -0.800  # V vs Ag/AgCl, aerobic
+PROTECTION_POTENTIAL_MIN_ANAEROBIC: float = -0.900  # V vs Ag/AgCl, anaerobic
 PROTECTION_POTENTIAL_MAX: float = -1.100  # V — avoid H2 embrittlement
 
 # ---------------------------------------------------------------------------
-# Al-Zn-In anode properties (§8.4, Table 3)
+# Al-Zn-In anode properties
 # ---------------------------------------------------------------------------
 ANODE_CC_POTENTIAL_ALZNI: float = -1.050  # V vs Ag/AgCl, closed-circuit (operating)
 # Former name; the value is the closed-circuit potential, not open-circuit.
 ANODE_OC_POTENTIAL_ALZNI: float = ANODE_CC_POTENTIAL_ALZNI
-ANODE_CAPACITY_ALZNI: float = 2000.0  # A-h/kg
-ANODE_UTILIZATION_FACTOR: float = 0.90  # u_f (§8.5)
+# Aluminium anode in seawater to 30 degC: 2500 A-h/kg, ISO 15589-2:2004
+# Table 4. Table 3 holds coating breakdown factors. The former 2000 A-h/kg was
+# cited to Table 3 and is not the 2004 value (#4276 U1).
+ANODE_CAPACITY_ALZNI: float = 2500.0  # A-h/kg
+# Utilisation factor, ISO 15589-2:2004 7.4: at least 0.80 for bracelet anodes
+# and 0.90 for sled anodes. The default is the sled value, as the module's
+# anode resistance is the long slender stand-off form. It was cited to 8.5.
+ANODE_UTILIZATION_BRACELET: float = 0.80
+ANODE_UTILIZATION_SLED: float = 0.90
+ANODE_UTILIZATION_FACTOR: float = ANODE_UTILIZATION_SLED  # u_f
 
 # ---------------------------------------------------------------------------
-# Current density [mA/m²] — ISO 15589-2 Table 1
+# Current density [mA/m²]. Not ISO 15589-2:2004 values (#4276 U1): Table 1
+# holds potential criteria, not current densities. The 2004 edition does not
+# use an initial current density in the design (6.4, note 2); it takes the
+# mean and final densities from Fig. 2 by seawater temperature (about 85
+# mA/m² at 10 degC on the upper curve) and the final equal to the mean. The
+# 150/200/100/130 values below have no established source in this
+# repository; they are kept so that existing results do not move silently.
 # ---------------------------------------------------------------------------
 IC_WARM: float = 150.0  # initial, >15 degC
 IC_COLD: float = 200.0  # initial, <7 degC
@@ -47,7 +64,12 @@ _MA_PER_A: float = 1000.0
 
 
 def initial_current_density(T_seawater_C: float) -> float:
-    """Temperature-interpolated initial current density (§7.3, Table 1).
+    """Temperature-interpolated initial current density, module basis.
+
+    Not an ISO 15589-2:2004 rule: the 2004 edition uses no initial current
+    density in the design (6.4, note 2), and its Table 1 holds potential
+    criteria (#4276 U1). The 150/200 mA/m² end values have no established
+    source in this repository.
 
     ic = 150 + (200 - 150) * max(0, (15 - T) / (15 - 7))
     Clamped: ic = IC_WARM for T >= 15, ic = IC_COLD for T <= 7.
@@ -204,6 +226,10 @@ def anode_mass_requirement(
 ) -> float:
     """Total anode mass requirement (§8.5).
 
+    Defaults: capacity 2500 A-h/kg (ISO 15589-2:2004 Table 4, aluminium,
+    seawater to 30 degC) and utilisation 0.90 (7.4, sled anode). Pass
+    ``u_f=ANODE_UTILIZATION_BRACELET`` (0.80) for bracelet anodes.
+
     M_a = (I_mean * T_design * 8760) / (E_capacity * u_f)
 
     Parameters
@@ -229,18 +255,21 @@ def check_protection_potential(
     measured_V_AgAgCl: float, *,
     reference_electrode: ReferenceElectrode | str = "Ag/AgCl/seawater",
     zinc_potential_she_V: float | None = None,
+    anaerobic: bool = False,
 ) -> dict:
-    """Evaluate measured potential against ISO 15589-2 §5.2 criteria.
+    """Evaluate measured potential against ISO 15589-2:2004 Table 1 criteria.
 
     Protection is adequate when the potential is between -0.800 V
-    and -1.100 V vs Ag/AgCl. Potentials more negative than -1.100 V
-    risk hydrogen embrittlement.
+    (-0.900 V in an anaerobic environment) and -1.100 V vs Ag/AgCl.
+    Potentials more negative than -1.100 V risk hydrogen embrittlement.
 
     Parameters
     ----------
     measured_V_AgAgCl : float
         Measured potential [V]. The legacy parameter name is retained;
         reference_electrode supplies its actual basis (default seawater).
+    anaerobic : bool
+        Use the anaerobic criterion -0.900 V instead of -0.800 V.
 
     Returns
     -------
@@ -249,8 +278,9 @@ def check_protection_potential(
          "criterion_max": float}
     """
     options = {"zinc_potential_she_V": zinc_potential_she_V}
+    minimum = PROTECTION_POTENTIAL_MIN_ANAEROBIC if anaerobic else PROTECTION_POTENTIAL_MIN
     criterion_min = convert_potential(
-        PROTECTION_POTENTIAL_MIN, "Ag/AgCl/seawater", reference_electrode, **options,
+        minimum, "Ag/AgCl/seawater", reference_electrode, **options,
     )
     criterion_max = convert_potential(
         PROTECTION_POTENTIAL_MAX, "Ag/AgCl/seawater", reference_electrode, **options,

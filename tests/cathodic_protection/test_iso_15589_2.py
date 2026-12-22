@@ -8,6 +8,10 @@ import math
 import pytest
 
 from digitalmodel.cathodic_protection.iso_15589_2 import (
+    ANODE_CAPACITY_ALZNI,
+    ANODE_UTILIZATION_BRACELET,
+    ANODE_UTILIZATION_FACTOR,
+    ANODE_UTILIZATION_SLED,
     anode_mass_requirement,
     anode_output_current,
     anode_resistance,
@@ -119,9 +123,24 @@ class TestAnodeOutputCurrent:
 
 class TestAnodeMassRequirement:
     def test_benchmark_case(self):
-        """I=1.0 A, T=25 yr: M = (1.0*25*8760)/(2000*0.90) = 121.67 kg."""
-        result = anode_mass_requirement(1.0, 25.0)
+        """I=1.0 A, T=25 yr, 2000 A-h/kg given: M = (1.0*25*8760)/(2000*0.90) = 121.67 kg."""
+        result = anode_mass_requirement(1.0, 25.0, E_capacity=2000.0)
         assert result == pytest.approx(121.67, abs=0.1)
+
+    def test_default_basis_is_iso_2004_table_4_and_7_4(self):
+        """#4276 U1: 2500 A-h/kg (Table 4), u = 0.90 sled (7.4).
+
+        M = 1.0 * 25 * 8760 / (2500 * 0.90) = 97.333 kg (was 121.67 kg with 2000 A-h/kg).
+        """
+        assert ANODE_CAPACITY_ALZNI == 2500.0
+        assert ANODE_UTILIZATION_FACTOR == ANODE_UTILIZATION_SLED == 0.90
+        assert anode_mass_requirement(1.0, 25.0) == pytest.approx(97.333, abs=1e-3)
+
+    def test_bracelet_utilisation(self):
+        """Bracelet u = 0.80 (7.4): M = 1.0 * 25 * 8760 / (2500 * 0.80) = 109.500 kg."""
+        assert ANODE_UTILIZATION_BRACELET == 0.80
+        result = anode_mass_requirement(1.0, 25.0, u_f=ANODE_UTILIZATION_BRACELET)
+        assert result == pytest.approx(109.500, abs=1e-3)
 
     def test_double_current_doubles_mass(self):
         """Doubling current demand doubles required mass."""
@@ -131,6 +150,14 @@ class TestAnodeMassRequirement:
 
 
 class TestCheckProtectionPotential:
+    def test_anaerobic_criterion(self):
+        """#4276 U1, Table 1: -0.850 V passes aerobic (-0.80) but fails anaerobic (-0.90)."""
+        assert check_protection_potential(-0.850)["pass"]
+        anaerobic = check_protection_potential(-0.850, anaerobic=True)
+        assert not anaerobic["pass"]
+        assert anaerobic["criterion_min"] == pytest.approx(-0.900)
+        assert check_protection_potential(-0.950, anaerobic=True)["pass"]
+
     def test_adequately_protected(self):
         """-0.900 V is between -0.800 and -1.100 -> pass."""
         result = check_protection_potential(-0.900)

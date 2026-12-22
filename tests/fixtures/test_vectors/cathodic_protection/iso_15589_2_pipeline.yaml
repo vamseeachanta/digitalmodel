@@ -14,7 +14,7 @@ subcategory: "offshore_pipeline"
 equations:
   - name: "Temperature-Interpolated Initial Current Density"
     latex: "i_c = 150 + 50 \\cdot \\frac{\\max(0,\\, 15 - T)}{15 - 7}"
-    description: "Initial current density interpolated between warm (150 mA/m2) and cold (200 mA/m2) per ISO 15589-2 Table 1"
+    description: "Initial current density interpolated between warm (150 mA/m2) and cold (200 mA/m2) (module basis; not an ISO 15589-2:2004 rule, whose Table 1 holds potential criteria, #4276)"
   - name: "Coating Breakdown Factor"
     latex: "f_c(t) = f_{ci} + (f_{cf} - f_{ci}) \\cdot \\frac{t}{T_{design}}"
     description: "Linear interpolation of coating breakdown factor per ISO 15589-2 section 8.2"
@@ -139,7 +139,7 @@ assumptions:
   - "Al-Zn-In anode: open-circuit potential -1.050 V vs Ag/AgCl"
   - "Protection potential -0.800 V vs Ag/AgCl"
   - "Maximum protection potential -1.100 V (hydrogen embrittlement limit)"
-  - "Electrochemical capacity 2000 A-h/kg, utilization factor 0.90"
+  - "The mass example passes 2000 A-h/kg explicitly; the module default is 2500 A-h/kg (ISO 15589-2:2004 Table 4, #4276), utilization factor 0.90 (7.4, sled anode)"
   - "Temperature interpolation between 7 degC and 15 degC boundaries"
 references:
   - "ISO 15589-2 (2004), Section 5.2 (protection potentials)"
