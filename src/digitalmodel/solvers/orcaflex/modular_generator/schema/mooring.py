@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from enum import Enum
 from typing import Literal
 
@@ -73,7 +74,7 @@ class MooringEndpoint(BaseModel):
         type: Endpoint type (anchor, fairlead, fixed).
         position: Position [x, y, z] (m). For anchors/fixed endpoints this is
             the global position (OrcaFlex ``Fixed``); an anchor z must be below
-            the water surface. A riser ``anchor`` instead measures z from the
+            the water surface and at or below the local planar seabed. A riser ``anchor`` instead measures z from the
             seabed (#3988). Fairlead offsets are local to the host.
         vessel: Fairlead host name from ``generic.vessels``, ``generic.buoys_6d``
             or ``generic.buoys_3d``.
@@ -108,6 +109,8 @@ class MooringEndpoint(BaseModel):
         z >= 0 is the riser convention (height above the seabed, #3988); in a
         mooring it would put the anchor at or above the mean water level.
         """
+        if self.type == "anchor" and not all(math.isfinite(v) for v in self.position):
+            raise ValueError("Mooring anchor coordinates must be finite")
         if self.type == "anchor" and self.position[2] >= 0:
             raise ValueError(
                 f"mooring anchor z={self.position[2]} is at or above the water "

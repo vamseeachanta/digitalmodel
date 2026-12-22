@@ -169,6 +169,8 @@ class EndConnection(BaseModel):
         A negative z is below the seabed, the sign of a global elevation such
         as the mooring convention (#3988). Use ``fixed`` for a global position.
         """
+        if self.type == ConnectionType.ANCHOR and not math.isfinite(self.position[2]):
+            raise ValueError("Riser anchor height must be finite")
         if self.type == ConnectionType.ANCHOR and self.position[2] < 0:
             raise ValueError(
                 f"riser anchor z={self.position[2]} is below the seabed: an anchor "

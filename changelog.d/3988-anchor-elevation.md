@@ -1,0 +1,1 @@
+- OrcaFlex checks mooring anchors against the local planar seabed, including the water level and slope. Use `fixed` for an elevated global connection. Both anchor conventions reject nonfinite elevations (#3988).

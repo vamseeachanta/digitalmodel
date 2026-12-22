@@ -139,6 +139,9 @@ class ProjectInputSpec(BaseModel):
                 "in same spec. Create separate spec files for each model type."
             )
 
+        if self.mooring is not None:
+            self._check_mooring_anchors(self.mooring)
+
         # Cross-validate current profile depth vs water depth
         if self.environment.current and self.environment.current.profile:
             max_profile_depth = max(
@@ -190,6 +193,49 @@ class ProjectInputSpec(BaseModel):
                 raise ValueError("Tensioner requires a vessel to be defined")
 
         return self
+
+    def _check_mooring_anchors(self, mooring: MooringSystem) -> None:
+        """Check global anchor elevations against the emitted seabed plane (#3988).
+
+        OrcaFlex measures depth at the origin and the slope direction uphill.
+        https://www.orcina.com/webhelp/OrcaFlex/Content/html/Environment%2CSeabeddata.htm
+        """
+        anchors = [line for line in mooring.lines if line.anchor.type == "anchor"]
+        if not anchors:
+            return
+        raw = self.environment.raw_properties
+        if raw.get("SeabedType", "Flat") != "Flat":
+            warnings.warn(
+                "Anchor elevation relative to the seabed is not established. "
+                "Check the global positions against the local bathymetry.",
+                UserWarning, stacklevel=2,
+            )
+            return
+        surface = raw.get("WaterSurfaceZ", 0)
+        origin = raw.get("SeabedOrigin", [0, 0])
+        direction = raw.get("SeabedSlopeDirection", 0)
+        if not isinstance(origin, (list, tuple)) or len(origin) != 2:
+            raise ValueError("SeabedOrigin requires two coordinates for mooring anchors")
+        if not all(
+            type(v) in (int, float) and math.isfinite(v)
+            for v in (surface, *origin, direction, self.environment.water.depth)
+        ):
+            raise ValueError(
+                "Mooring anchor checks require finite surface, depth, origin and slope direction"
+            )
+        azimuth = math.radians(direction)
+        gradient = math.tan(math.radians(self.environment.seabed.slope))
+        for line in anchors:
+            x, y, z = line.anchor.position
+            run = (x - origin[0]) * math.cos(azimuth) + (y - origin[1]) * math.sin(azimuth)
+            bed = surface - self.environment.water.depth + run * gradient
+            if not math.isfinite(bed):
+                raise ValueError(f"{line.name} requires a finite seabed elevation")
+            if z > bed and not math.isclose(z, bed, rel_tol=0, abs_tol=1e-9):
+                raise ValueError(
+                    f"{line.name} anchor z={z:g} m is above the local seabed z={bed:g} m. "
+                    "Use 'fixed' for an elevated global connection."
+                )
 
     def get_total_pipeline_length(self) -> float:
         """Calculate total pipeline length from all segments."""
