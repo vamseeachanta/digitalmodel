@@ -140,3 +140,29 @@ def test_rounding_tie_cannot_choose_between_adjacent_increments(tmp_path):
 def test_invalid_sta_identity(tmp_path):
     with pytest.raises(ValueError, match="Invalid STA"):
         read(parser_for(tmp_path, sta=STA.replace("2 1 1 3", "2 0 1 3")))
+
+
+@pytest.mark.parametrize("labels", [
+    " S T E P  1\n INCREMENT  1\n",  # time matches step 2, not step 1
+    " S T E P  2\n INCREMENT  2\n",  # time matches increment 1
+    " S T E P  2\n",  # incomplete explicit identity
+    " INCREMENT  1\n",
+    " S T E P  2\n INCREMENT  0\n",
+    " S T E P  2\n INCREMENT  1\n S T E P  3\n",
+])
+def test_explicit_dat_identity_cannot_contradict_sta(tmp_path, labels):
+    # The hand tensors stay unchanged: VM = 100 and 0 MPa. They cannot
+    # establish evidence at a different or incomplete load frame.
+    with pytest.raises(ValueError, match="DAT.*identity"):
+        read(parser_for(tmp_path, labels + DAT))
+
+
+def test_explicit_dat_identity_uses_current_step_and_increment(tmp_path):
+    labels = (
+        " S T E P  1\n INCREMENT  1\n"
+        " S T E P  2\n INCREMENT  1\n"
+    )
+    frame = read(parser_for(tmp_path, labels + DAT))
+    assert (frame.step, frame.increment) == (2, 1)
+    assert equivalent(frame.stresses[7, 1])[0] == 100
+    assert equivalent(frame.stresses[7, 2])[0] == 0

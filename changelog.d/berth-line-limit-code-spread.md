@@ -1,0 +1,1 @@
+- Register the working limit of one berth mooring line in code_sensitivity: OCIMF MEG4 (2018) against UFC 4-159-03 (2020), with the PIANC WG 153B brake setting and pretension shown and BS 6349-4 listed as not established.

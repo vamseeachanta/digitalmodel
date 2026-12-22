@@ -368,3 +368,201 @@ def guard_trend(
             warnings.warn(msg, IncompleteTrendWarning, stacklevel=2)
 
     return safe_series, report
+
+
+# --- Data-driven tail check (issue #903, task 3) -------------------------------
+# Appended below the original definitions so existing line locators stay valid.
+
+__all__ += ["SuspectedLagWarning", "TailMagnitudeReport", "check_tail_magnitude"]
+
+
+class SuspectedLagWarning(UserWarning):
+    """Warned when trailing record counts are far below the preceding baseline."""
+
+
+@dataclass(frozen=True)
+class TailMagnitudeReport:
+    """Result of :func:`check_tail_magnitude`.
+
+    Attributes
+    ----------
+    suspect:
+        Index labels of the trailing run of periods whose count is below
+        ``min_ratio`` times the baseline median. Empty when no tail is suspect.
+    baseline_median:
+        Median of the ``baseline_periods`` values immediately before the suspect
+        run, or before the last period when no run is found.
+    ratios:
+        ``Series`` of count / ``baseline_median`` for the suspect periods.
+    beyond_config:
+        Suspect periods that ``config`` (when given) classifies as COMPLETE.
+        A non-empty list means the configured ``lag_days`` is shorter than the
+        lag visible in this pull.
+    reliable_through:
+        Index label of the last period before the suspect run; the last period
+        of the series when no tail is suspect.
+    min_ratio, baseline_periods:
+        The screening parameters used.
+    """
+
+    suspect: list
+    baseline_median: float
+    ratios: pd.Series
+    beyond_config: list
+    reliable_through: object
+    min_ratio: float
+    baseline_periods: int
+
+    @property
+    def is_suspect(self) -> bool:
+        return len(self.suspect) > 0
+
+
+
+def check_tail_magnitude(
+    series: pd.Series,
+    *,
+    min_ratio: float,
+    baseline_periods: int,
+    config: Optional[SourceConfig] = None,
+    as_of: Optional[pd.Timestamp | str] = None,
+    on_suspect: str = "warn",
+) -> TailMagnitudeReport:
+    """Flag a trailing run of record counts that collapses against its baseline.
+
+    The fixed ``lag_days`` of a :class:`SourceConfig` is an assumption about the
+    source. This check reads the counts themselves: starting from the newest
+    period it looks for the newest trailing run whose every count is below
+    ``min_ratio`` times the median of the ``baseline_periods`` counts that
+    precede the run. Starts whose baseline lies inside a low plateau are
+    skipped, so a sustained collapse is still found. The run is then extended
+    backwards while the condition keeps holding and is reported as suspect.
+
+    ``min_ratio`` and ``baseline_periods`` are screening parameters chosen by the
+    caller; no default is supplied because no published basis for one exists.
+    A real decline steeper than ``min_ratio`` per run is indistinguishable from
+    reporting lag by this check alone; the issue's evidence that WAR lag is a
+    filing artifact is that the collapse hits every activity type at once.
+
+    Parameters
+    ----------
+    series:
+        Counts per period, indexed by period. Any ordered index works; a
+        ``DatetimeIndex`` is required when ``config`` is given.
+        Values must be finite and non-negative.
+    min_ratio:
+        A period is suspect when ``count < min_ratio * baseline_median``.
+        Must satisfy ``0 < min_ratio <= 1``.
+    baseline_periods:
+        Number of periods before the run whose median forms the baseline.
+    config, as_of:
+        Optional. When given, suspect periods that
+        :func:`classify_completeness` calls COMPLETE are listed in
+        ``beyond_config``.
+    on_suspect:
+        ``"warn"`` (default) emits :class:`SuspectedLagWarning`; ``"raise"``
+        raises ``ValueError``; ``"ignore"`` only returns the report.
+
+    Raises
+    ------
+    ValueError
+        On invalid parameters, non-finite or negative counts, too few periods to
+        form a baseline, or a baseline median of zero (the check cannot assess
+        a tail against an empty baseline and does not report a pass).
+    """
+    if on_suspect not in {"warn", "raise", "ignore"}:
+        raise ValueError("on_suspect must be 'warn', 'raise' or 'ignore'")
+    if not (0.0 < float(min_ratio) <= 1.0):
+        raise ValueError("min_ratio must satisfy 0 < min_ratio <= 1")
+    if int(baseline_periods) != baseline_periods or baseline_periods < 1:
+        raise ValueError("baseline_periods must be a positive integer")
+    if not isinstance(series, pd.Series):
+        raise TypeError("series must be a pandas Series of counts per period")
+    if config is not None and not isinstance(series.index, pd.DatetimeIndex):
+        raise TypeError("config requires a DatetimeIndex of period timestamps")
+
+    values = series.sort_index().astype("float64")
+    if values.isna().any() or values.abs().eq(float("inf")).any():
+        raise ValueError("counts must be finite (no NaN or inf)")
+    if (values < 0).any():
+        raise ValueError("counts must be non-negative")
+    n = len(values)
+    if n < baseline_periods + 1:
+        raise ValueError(
+            f"need at least baseline_periods + 1 = {baseline_periods + 1} "
+            f"periods, got {n}"
+        )
+
+    def _baseline(start: int) -> float:
+        return float(values.iloc[start - baseline_periods : start].median())
+
+    def _holds(start: int) -> Optional[bool]:
+        base = _baseline(start)
+        if base <= 0.0:
+            return None  # cannot assess against an empty baseline
+        return bool((values.iloc[start:] < min_ratio * base).all())
+
+    # Find the newest start whose tail collapses against its own baseline,
+    # skipping starts whose baseline is itself inside a low plateau, then
+    # extend the run backwards while the condition keeps holding.
+    run_start = None
+    assessable = False
+    s = n - 1
+    while s >= baseline_periods:
+        held = _holds(s)
+        assessable = assessable or held is not None
+        if held:
+            run_start = s
+            break
+        s -= 1
+    if run_start is None and not assessable:
+        raise ValueError("baseline median is zero; the tail cannot be assessed")
+    if run_start is not None:
+        s = run_start - 1
+        while s >= baseline_periods and _holds(s):
+            run_start = s
+            s -= 1
+
+    if run_start is None:
+        base = _baseline(n - 1)
+        suspect: list = []
+        ratios = pd.Series(dtype="float64")
+        reliable = values.index[-1]
+    else:
+        base = _baseline(run_start)
+        suspect = list(values.index[run_start:])
+        ratios = values.iloc[run_start:] / base
+        reliable = values.index[run_start - 1]
+
+    beyond: list = []
+    if config is not None and suspect:
+        flags = classify_completeness(values, config, as_of=as_of).flags
+        beyond = [i for i in suspect if flags.loc[i] == Completeness.COMPLETE]
+
+    result = TailMagnitudeReport(
+        suspect=suspect,
+        baseline_median=base,
+        ratios=ratios,
+        beyond_config=beyond,
+        reliable_through=reliable,
+        min_ratio=float(min_ratio),
+        baseline_periods=int(baseline_periods),
+    )
+
+    if suspect and on_suspect != "ignore":
+        msg = (
+            f"{len(suspect)} trailing period(s) from {suspect[0]} are below "
+            f"{min_ratio:g} x the median of the preceding {baseline_periods} "
+            f"period(s) ({base:g}); suspected reporting lag."
+        )
+        if beyond:
+            msg += (
+                f" {len(beyond)} of them are COMPLETE under "
+                f"{config.name!r} (lag_days={config.lag_days}); the configured "
+                "lag is shorter than the lag in this data."
+            )
+        if on_suspect == "raise":
+            raise ValueError(msg)
+        warnings.warn(msg, SuspectedLagWarning, stacklevel=2)
+
+    return result

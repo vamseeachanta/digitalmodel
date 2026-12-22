@@ -34,5 +34,25 @@
       "utc_date": "2026-10-15"
     },
     "revision": 2
+  },
+  {
+    "change": "Re-solve after OpenFOAM version change (#4744); Capytaine 3.0.0; two masked irregular-frequency points moved (box_02 -9.8 %, box_06 -8.1 %, beam-sea heave 1.32 rad/s); unmasked RAOs within 0.36 %; meshes identical.",
+    "date": "2026-12-22",
+    "rebuild_environment": {
+      "build_install_source": "Public package index, isolated uv environment; full re-solve of all cases and convergence sets.",
+      "builder_revision": "6deaa9d665e49c7bec2b64acd2703e79ffae6f27",
+      "builder_sha256": {
+        "examples/hydrodynamics/parametric_rao/run.py": "619d2d5d8f78597f988fa8ce6e0531c21a05b9721c70c70161e0a80e350c056e",
+        "src/digitalmodel/hydrodynamics/hull_library/parametric_rao_report.py": "8d0a97868239bbacdb3baa48e24e4aa752e7c386f1fe86259a27808ca1a46e12"
+      },
+      "host_class": "Linux workstation",
+      "packages": {
+        "capytaine": "3.0.0"
+      },
+      "platform": "Linux x86_64",
+      "solver_environment": "Package versions beyond Capytaine were not recorded; the temporary environment was removed after the solve.",
+      "utc_date": "2026-12-21"
+    },
+    "revision": 3
   }
 ]

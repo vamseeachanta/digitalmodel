@@ -98,3 +98,46 @@ def test_fatal_io_error_in_log_fails_the_stage_despite_zero_exit(tmp_path: Path)
 
 def test_clean_log_with_zero_exit_completes(tmp_path: Path) -> None:
     assert _stage_row(tmp_path, "End\nFinalising parallel run\n")["status"] == "completed"
+
+
+@pytest.mark.parametrize("mode", ["pool", "mpi"])
+@pytest.mark.parametrize("build_fails", [False, True])
+def test_checkpoint_failure_preserves_attempt(tmp_path, monkeypatch, mode, build_fails):
+    """One attempt and one failed commit retain both independent outcomes (#2128)."""
+    from digitalmodel.workflows import openfoam_batch_execution as batch
+
+    item = {"index": 0, "name": "demo", "case": {}, "work_dir": tmp_path / "case",
+            "settings": {"solver": "simpleFoam"}}
+    events = []
+
+    def build(case):
+        events.append("build")
+        case["work_dir"].mkdir()
+        (case["work_dir"] / "trace").write_bytes(b"attempt")
+        if build_fails:
+            raise ValueError("mesh unavailable")
+        return case["work_dir"]
+
+    def fail_commit(source, target):
+        events.append("commit")
+        raise OSError("private storage path")
+
+    monkeypatch.setattr(batch.os, "replace", fail_commit)
+    result, = batch.run_cases([item], {}, mode=mode, workers=2, mock=True, builder=build)
+    assert events == ["build", "commit"]
+    assert result["status"] == "failed"
+    assert result["name"] == "demo"
+    assert "checkpoint" in result["error"]
+    assert "OSError" in result["error"]
+    assert "private storage path" not in result["error"]
+    if build_fails:
+        assert "mesh unavailable" in result["error"]
+    else:
+        assert result["solver"] == "simpleFoam"
+        assert result["mock"] is True
+        assert "completed" in result["error"]
+        if mode == "mpi":
+            assert result["mpi_plan"]
+    assert (item["work_dir"] / "trace").read_bytes() == b"attempt"
+    assert batch.load_checkpoint(item["work_dir"]) is None
+    assert list(item["work_dir"].glob("_result.json.*.tmp"))

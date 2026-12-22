@@ -1,0 +1,1 @@
+- Cite the current UFC 4-159-03 (Digital UFC, version 12/04/2026) in the berth line limit: factor of safety 3.0 on new line is unchanged, now 3-2.8, Table 3-4 (was Table 3-7, p. 23 of the superseded 12 March 2020 PDF); heavy weather and vertical angle guidance moved to UFS 4-159-03, which is not public, and are marked not established.

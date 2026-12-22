@@ -306,3 +306,49 @@ class TestScaleFeatures:
             "shipped dynacard_classifier.json predates the current feature "
             "vector -- retrain with training.train_and_export()"
         )
+
+
+class TestShapeVectorPhase:
+    """The shape vector does not depend on where the cycle starts (#4079)."""
+
+    def test_every_cyclic_shift_gives_the_same_vector(self):
+        card = _make_sinusoidal_card()
+        reference = FeatureExtractor.extract_shape_vector(card)
+        pos, load = np.asarray(card.position), np.asarray(card.load)
+        for k in range(1, len(pos)):
+            shifted = CardData(position=np.roll(pos, -k).tolist(),
+                               load=np.roll(load, -k).tolist())
+            np.testing.assert_array_equal(
+                FeatureExtractor.extract_shape_vector(shifted), reference)
+
+    def test_one_sample_shift_changed_the_unphased_projections(self):
+        """Red on main: the projections alone move with a one-sample shift."""
+        card = _make_sinusoidal_card()
+        shifted = CardData(position=np.roll(card.position, -1).tolist(),
+                           load=np.roll(card.load, -1).tolist())
+        assert not np.array_equal(
+            FeatureExtractor.extract_bezerra_projections(shifted),
+            FeatureExtractor.extract_bezerra_projections(card))
+        np.testing.assert_array_equal(
+            FeatureExtractor.extract_shape_vector(shifted),
+            FeatureExtractor.extract_shape_vector(card))
+
+    def test_start_is_the_last_bottom_sample_before_the_upstroke(self):
+        """Bottom run (indices 5, 6, 7) ends at 7; the card is read from 7."""
+        pos = [3, 6, 9, 6, 3, 0, 0, 0, 3, 6]
+        load = [9, 9, 9, 1, 1, 1, 4, 9, 9, 9]
+        from digitalmodel.marine_ops.artificial_lift.dynacard.feature_extraction import (
+            _upstroke_start_index,
+        )
+        assert _upstroke_start_index(np.asarray(pos, float), np.asarray(load, float)) == 7
+
+    def test_training_cards_keep_their_vectors(self):
+        """Generator cards already start at the canonical sample: model unchanged."""
+        from digitalmodel.marine_ops.artificial_lift.dynacard.training import (
+            generate_training_dataset,
+        )
+        cards, labels = generate_training_dataset(samples_per_mode=3)
+        for card in cards:
+            np.testing.assert_array_equal(
+                FeatureExtractor.extract_shape_vector(card),
+                FeatureExtractor.extract_bezerra_projections(card))

@@ -120,7 +120,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/orcawave/diffraction/orchestrator.py",
-          "sha256": "176b8bb5f7dff24f78a5fb76effd31dbd69be3afe4ccddde139fb2f38c7926bf"
+          "sha256": "2891d1fedc272fc5e0dbba57ed8e723b40c091282086e02a406512ebd59f7c53"
         }
       ],
       "observations": {
@@ -175,7 +175,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/openfoam/runner.py",
-          "sha256": "77cf82552fd281398b1fe2676d876b965e286b230263e58f5a8436453f78bf7f"
+          "sha256": "03fa5fc1f013163b3ab73455fc9f730b51719b734def5a5eb45233b4cacb0684"
         }
       ],
       "observations": {
@@ -192,7 +192,7 @@
       "sources": [
         {
           "path": "src/digitalmodel/solvers/calculix/fem_chain.py",
-          "sha256": "9402b4b0432feb0bf594f7e03a1be8b40e4c0d2eedead1dd12c112557ebc5eca"
+          "sha256": "655c1b86f3828bfda54afe6dd2b0a445543fee1a127ecad174ea218d887f9cae"
         }
       ],
       "observations": {

@@ -52,6 +52,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
+from ..openfoam_runtime import resolve_openfoam
+
 #: Meshing dictionaries that define the serial mesh, in identity order.
 MESH_DICTS: tuple[str, ...] = (
     "system/blockMeshDict",
@@ -308,6 +310,12 @@ class MeshStore:
             raise MeshStoreError(f"{pm} is already a link ({os.readlink(pm)})")
         if not (pm / "owner").is_file():
             raise MeshStoreError(f"{pm} has no built mesh")
+        try:
+            metadata = resolve_openfoam().metadata
+        except FileNotFoundError:
+            if os.environ.get("OPENFOAM_VERSION"):
+                raise
+            metadata = {"openfoam_version": None, "openfoam_path": None}
         ident = mesh_identity(case_dir)
         existing = sorted(self.store.glob(f"{ident}-*"))
         if existing:
@@ -332,7 +340,8 @@ class MeshStore:
             "built_from_case": case_dir.name,
             "promoted_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "host": socket.gethostname().split(".")[0],
-            "openfoam": os.environ.get("WM_PROJECT_VERSION", "unknown"),
+            **metadata,
+            "openfoam": metadata["openfoam_version"] or "unknown",
             "cells": entry.cells,
             "checkMesh": _checkmesh_verdict(case_dir / "log.checkMesh"),
             "hull_layer_coverage_pct": _layer_coverage(case_dir / "log.snappyHexMesh"),

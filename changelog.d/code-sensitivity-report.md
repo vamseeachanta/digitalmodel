@@ -1,0 +1,1 @@
+- code_sensitivity: add a self-contained comparison report with a one-page summary, blank sign-off, input coverage flags, optional sourced size catalogues and full per-code working; reuse ReportRenderer without requiring Jinja2.

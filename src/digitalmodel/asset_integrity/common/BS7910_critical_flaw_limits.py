@@ -1378,7 +1378,7 @@ class BS7910_2013():
                         df_temp.initial_flaw_depth.iloc[0] * 0.75, 1)
                 else:
                     self.flaw.dimensions['a'] = 0.8
-            except:
+            except Exception:
                 self.flaw.dimensions['a'] = 0.8
             service_life = 0
             solution_end_life = max(

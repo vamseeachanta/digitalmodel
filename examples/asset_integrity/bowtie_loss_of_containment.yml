@@ -1,0 +1,54 @@
+# Invented, labelled example for the bow-tie LOPA (#3841). Not project or field
+# data: every frequency, PFD and tolerable frequency is an arithmetic input only.
+# Load with digitalmodel.asset_integrity.safety_case.BowTie.from_file(path) and
+# run analyse_bowtie(). Hand result: f_T1 = 1.0e-4, f_T2 = 2.0e-3,
+# f_top = 2.1e-3 /yr (T2 95.2 %), f_C1 = 2.1e-5 /yr, required PFD = 0.476.
+# Write exponents with a decimal point (1.0e-5): YAML 1.1 reads 1e-5 as text.
+top_event: Loss of containment from a pressure vessel (invented example)
+threats:
+  - threat_id: T1
+    description: Overpressure from upstream blocked outlet
+    frequency_per_year: 0.1
+    frequency_basis: Invented example input, not cited failure data
+    initiating_elements: [PCV-1]
+  - threat_id: T2
+    description: Corrosion leak
+    frequency_per_year: 0.02
+    frequency_basis: Invented example input, not cited failure data
+consequences:
+  - consequence_id: C1
+    description: Jet fire
+    modifiers:
+      - name: Ignition
+        probability: 0.1
+        basis: Invented example input, not cited ignition data
+    tolerable_frequency_per_year: 1.0e-5
+    tolerable_basis: Invented example criterion, not a regulatory limit
+barriers:
+  - barrier_id: B1
+    name: High-pressure alarm and operator response
+    side: preventive
+    path: T1
+    pfd: 0.1
+    pfd_basis: Invented example input, not cited failure data
+    elements: [PT-1, operator]
+  - barrier_id: B2
+    name: High-pressure trip SIF
+    side: preventive
+    path: T1
+    pfd: 0.01
+    pfd_basis: Invented example input, not cited failure data
+    elements: [PT-2, LS-1, SDV-1]
+  - barrier_id: B3
+    name: Inspection programme
+    side: preventive
+    path: T2
+    pfd: 0.1
+    pfd_basis: Invented example input, not cited failure data
+  - barrier_id: B4
+    name: Gas detection and ESD
+    side: mitigative
+    path: C1
+    pfd: 0.1
+    pfd_basis: Invented example input, not cited failure data
+    elements: [GD-1, ESD-LS, ESDV-1]

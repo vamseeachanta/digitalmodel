@@ -1,5 +1,5 @@
 unit_seconds = 2
-integration_seconds = 20
+integration_seconds = 10
 
 # Duration logs omit pytest marks. This test runs nested pytest processes.
 integration = ["tests/scripts/test_fast_gate.py::test_budget_defers_only_exact_cases_and_nightly_runs_them"]

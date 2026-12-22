@@ -6,11 +6,17 @@ END="${3:?endTime required}"
 LEDGER="${4:?ledger required}"
 NAME="${5:?case name required}"
 echo $$ > run.pid
+started=$(date +%s.%N)
 # Intentional word splitting preserves the launcher's extra MPI flags contract.
 # shellcheck disable=SC2086
 mpirun -np "$RANKS" ${DM_CFD_MPIRUN_FLAGS:-} "$SOLVER" -parallel \
   > "log.$SOLVER" 2>&1 < /dev/null
 rc=$?
+python3 "$CFD_OPENFOAM_RUNTIME" --record "continuation.$started.json" "$SOLVER" "$RANKS" "$started" "$rc" || {
+  echo "could not record continuation" > CONT_FAILED
+  rm -f run.pid
+  exit 1
+}
 last=$(grep -a '^Time = ' "log.$SOLVER" | tail -1 | awk '{print $3}')
 # Completion contract: rc=0 AND finite last >= requested endTime, no tolerance.
 # Time-control basis: OpenFOAM v13 User Guide (2025), section 4.4.2.

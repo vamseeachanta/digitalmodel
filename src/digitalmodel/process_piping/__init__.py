@@ -10,6 +10,12 @@ from .b31_wall_thickness import (
     compare_b31_wall_thickness,
 )
 from .bolting import BoltUp, check_bolt_up, tightening_passes, joint_leak_checks
+from .flange_rating import (
+    load_rating_table,
+    rated_pressure,
+    select_class,
+    shell_test_pressure,
+)
 from .line_sizing import Flow, evaluate_line, size_line, service_velocity_limit
 
 __all__ = [
@@ -26,6 +32,10 @@ __all__ = [
     "check_bolt_up",
     "tightening_passes",
     "joint_leak_checks",
+    "load_rating_table",
+    "rated_pressure",
+    "select_class",
+    "shell_test_pressure",
     "Flow",
     "evaluate_line",
     "size_line",
