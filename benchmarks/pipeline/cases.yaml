@@ -97,8 +97,8 @@ cases:
 
 # ---------------------------------------------------------------------------
 # DNV collapse and propagating buckle (defined in subsea.pipeline.pipeline_pressure_dnv,
-# called through the pipeline_pressure re-export: importing pipeline_pressure_dnv first
-# fails, issue #5797)
+# called through the pipeline_pressure re-export; importing pipeline_pressure_dnv first
+# works since issue #5797 was fixed)
 # ---------------------------------------------------------------------------
 - id: dnv-collapse-pressure-fy
   function: digitalmodel.subsea.pipeline.pipeline_pressure:dnv_collapse_pressure

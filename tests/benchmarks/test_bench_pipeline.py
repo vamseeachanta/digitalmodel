@@ -41,8 +41,8 @@ def test_case(case):
         assert outcome.status == "PASS", detail
 
 
-@pytest.mark.xfail(strict=True, reason="issue #5797: circular import when pipeline_pressure_dnv loads first")
 def test_pipeline_pressure_dnv_imports_first():
+    """Importing pipeline_pressure_dnv first works since #5797 was fixed on main (#5811)."""
     code = "import digitalmodel.subsea.pipeline.pipeline_pressure_dnv as m; m.dnv_collapse_pressure"
     proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
     assert proc.returncode == 0, proc.stderr[-2000:]
