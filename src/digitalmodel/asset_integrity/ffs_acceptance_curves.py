@@ -315,6 +315,24 @@ def plate_acceptance_curve(
 # ---------------------------------------------------------------------------
 # General metal loss curves
 # ---------------------------------------------------------------------------
+def _exact_non_negative(name: str, value: object) -> float:
+    """A finite nonnegative float; a zero only when the input is exactly zero.
+
+    ``_v.non_negative`` checks the sign after the float conversion, so a
+    nonzero value outside the float range (``Decimal("-1e-400")``) would pass
+    as -0.0. Negative zero is returned as 0.0.
+    """
+    number = _v.non_negative(name, value)
+    if number == 0.0:
+        if value != 0:
+            raise ValueError(
+                f"{name} must be zero or a nonzero value representable as a "
+                f"float, got {value!r}"
+            )
+        return 0.0
+    return number
+
+
 def general_metal_loss_curves(
     D: float, t: float, grade: str, t_min_in: float, *,
     fca_values_in: Optional[list] = None, corrosion_rates_in_yr: Optional[list] = None,
@@ -323,9 +341,14 @@ def general_metal_loss_curves(
     """Re-rated MAWP vs FCA and remaining life vs corrosion rate.
 
     FCA values and corrosion rates must be finite and nonnegative (#3279 A51).
-    A rate of exactly zero is a measured zero and gives infinite life. When
-    ``current_t_in`` is omitted the nominal wall is used and the result says so
-    in ``current_wall_basis`` and ``assumptions``.
+    A nonzero input that converts to a float zero (for example
+    ``Decimal("-1e-400")``) is rejected rather than read as an exact zero.
+    The wall margin ``current_t_in - t_min_in`` is checked before the rate:
+    at or below the minimum wall the margin is exhausted, every remaining
+    life is 0.0 and ``wall_margin_exhausted`` is True. Only with a positive
+    margin does a rate of exactly zero (a measured zero) give infinite life.
+    When ``current_t_in`` is omitted the nominal wall is used and the result
+    says so in ``current_wall_basis`` and ``assumptions``.
     """
     _v.positive("D", D)
     _v.positive("t", t)
@@ -337,7 +360,7 @@ def general_metal_loss_curves(
     if fca_values_in is None:
         fca_values = [round(0.02 * i, 3) for i in range(0, 11)]  # 0..0.2 in
     else:
-        fca_values = [_v.non_negative("fca_values_in", f) for f in fca_values_in]
+        fca_values = [_exact_non_negative("fca_values_in", f) for f in fca_values_in]
         if not fca_values:
             raise ValueError("fca_values_in must not be empty")
     mawp = [round(2.0 * s_allow * max(t - f, 0.0) / D, 1) for f in fca_values]
@@ -351,19 +374,23 @@ def general_metal_loss_curves(
     if corrosion_rates_in_yr is None:
         rates = [round(0.002 * i, 3) for i in range(1, 11)]
     else:
-        rates = [_v.non_negative("corrosion_rates_in_yr", r)
+        rates = [_exact_non_negative("corrosion_rates_in_yr", r)
                  for r in corrosion_rates_in_yr]
         if not rates:
             raise ValueError("corrosion_rates_in_yr must not be empty")
-    life = [
-        round(max(ct - t_min_in, 0.0) / r, 1) if r > 0 else float("inf")
-        for r in rates
-    ]
+    margin = ct - t_min_in
+    exhausted = margin <= 0.0
+    if exhausted:
+        # At or below the minimum wall nothing remains, whatever the rate.
+        life = [0.0 for _ in rates]
+    else:
+        life = [round(margin / r, 1) if r > 0 else float("inf") for r in rates]
     return {
         "domain": "general_metal_loss",
         "D_in": D, "t_in": t, "grade": grade, "t_min_in": t_min_in,
         "current_t_in": ct, "current_wall_basis": wall_basis,
         "assumptions": assumptions,
+        "wall_margin_in": round(margin, 6), "wall_margin_exhausted": exhausted,
         "fca_in": fca_values, "mawp_psi": mawp,
         "corrosion_rate_in_yr": rates, "remaining_life_yr": life,
     }

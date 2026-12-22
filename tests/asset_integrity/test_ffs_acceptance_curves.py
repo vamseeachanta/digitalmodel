@@ -3,6 +3,8 @@
 """Tests for digitalmodel.asset_integrity.ffs_acceptance_curves."""
 
 import math
+from decimal import Decimal
+from fractions import Fraction
 
 import pytest
 
@@ -120,6 +122,49 @@ def test_general_curves_zero_rate_is_measured_zero():
     assert c["remaining_life_yr"] == [math.inf]
     assert c["current_wall_basis"] == "supplied"
     assert c["assumptions"] == []
+    # Positive margin: 0.40 - 0.20 = 0.20 in.
+    assert c["wall_margin_in"] == 0.2
+    assert c["wall_margin_exhausted"] is False
+
+
+# --- Wall already at or below minimum: no remaining life at any rate -------
+@pytest.mark.parametrize("wall, margin", [(0.19, -0.01), (0.2, 0.0)])
+def test_general_curves_exhausted_margin_gives_zero_life(wall, margin):
+    # Before: 0.19 in wall, 0.20 in minimum, rates [0, 0.01] gave [inf, 0.0].
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=wall,
+                                  corrosion_rates_in_yr=[0.0, 0.01])
+    assert c["remaining_life_yr"] == [0.0, 0.0]
+    assert c["wall_margin_in"] == margin
+    assert c["wall_margin_exhausted"] is True
+
+
+# --- Nonzero inputs that underflow to a float zero are not a measured zero --
+@pytest.mark.parametrize("value", [Decimal("-1e-400"), Decimal("1e-400"),
+                                   Fraction(-1, 10**400)])
+def test_general_curves_reject_rate_that_underflows_to_zero(value):
+    # Before: Decimal("-1e-400") became rate -0.0 and remaining life inf.
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
+                                  corrosion_rates_in_yr=[value])
+
+
+@pytest.mark.parametrize("value", [Decimal("-1e-400"), Decimal("1e-400"),
+                                   Fraction(-1, 10**400)])
+def test_general_curves_reject_fca_that_underflows_to_zero(value):
+    # Before: Decimal("-1e-400") became FCA -0.0 and was accepted.
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, fca_values_in=[value])
+
+
+@pytest.mark.parametrize("zero", [0, 0.0, -0.0, Decimal("0"), Decimal("-0")])
+def test_general_curves_exact_zero_inputs_are_accepted_as_plain_zero(zero):
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=0.4,
+                                  corrosion_rates_in_yr=[zero], fca_values_in=[zero])
+    assert c["corrosion_rate_in_yr"] == [0.0]
+    assert math.copysign(1.0, c["corrosion_rate_in_yr"][0]) == 1.0
+    assert c["fca_in"] == [0.0]
+    assert math.copysign(1.0, c["fca_in"][0]) == 1.0
+    assert c["remaining_life_yr"] == [math.inf]
 
 
 def test_general_curves_flag_nominal_wall_assumption():
