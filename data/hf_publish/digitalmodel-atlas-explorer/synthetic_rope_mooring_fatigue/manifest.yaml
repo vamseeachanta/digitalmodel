@@ -1,4 +1,4 @@
-atlas_id: be47017aacd7
+atlas_id: 51dba6eea19f
 basename: synthetic_rope_mooring_fatigue
 physics: log_log
 response: damage
@@ -34,7 +34,7 @@ validation:
   passes: true
 provenance:
   basename: synthetic_rope_mooring_fatigue
-  code_version: ff8219b6e
+  code_version: 0e544fff8
   standards:
   - id: DNV-OS-E301
     edition: 2018-07
@@ -44,5 +44,5 @@ provenance:
     mean_load_knockdown: 0.0
     load_ratio: 0.3
   workflow_id: synthetic-rope-mooring-fatigue
-  content_fingerprint: be47017aacd7da21c7a552ceec73e755f158e6011543b8e94facbdc47c5070ec
+  content_fingerprint: 51dba6eea19fc1aa7ce4a56bbfbee448a1b3af3022fdb0a93f743ed236dccbb6
   input_template_sha256: 9bd61775831020a49058bf4949108932a48568e9b668811a6fef55b08c24f72d
