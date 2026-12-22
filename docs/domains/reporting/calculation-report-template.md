@@ -45,34 +45,37 @@ write_report(result, "padeye.html", fea=[row], revision="r3")
 
 The value and evidence above are placeholders that show the call, not a result.
 
-## Worked case: 40 t padeye (r2)
+## Worked case: 40 t padeye (r3)
 
 [`code-spread-40t.html`](../lifting/code-spread-40t.html) is built by
 `examples/code_sensitivity/padeye_spread.py`. The code values are unchanged from r1:
 DNVGL-ST-N001 (2016-06) gives a governing utilisation of 0.86366 (PASS) and DNV 2.7-3 (2011-05)
 gives 1.4358 (FAIL); the dynamic factor is the largest differing step.
 
-FEA capacity is not established for this case. No solved FE model exists: the padeye FE chains
-in digitalmodel need MAPDL (licensed) or CalculiX, and neither runs on the build machine. Page 2
-lists the methods so that the missing capacity is visible:
+r3 adds a dimensioned sketch on page 1 (`padeye_fea.sketch_svg`, hand-written SVG) and a solved
+linear elastic FEA on page 2. `examples/code_sensitivity/padeye_fea_run.py` writes the MAPDL decks
+with `padeye_fea.apdl_deck`, solves them in batch MAPDL and writes
+`docs/domains/lifting/padeye-fea/results.json` and `contour.png`; result files are not committed.
 
-| Basis | Acceptance (values with clause) | digitalmodel tool |
+| Quantity (pin contact, 1 mm mesh) | N001 load 925.3 kN | 2.7-3 load 1260.5 kN |
 |---|---|---|
-| ASME BPVC VIII-2 (2021) Part 5, 5.2.2 elastic stress analysis | Pm <= S; PL <= 1.5S; PL + Pb <= 1.5S; PL + Pb + Q <= S_PS (5.2.2, 5.5.6) | `solvers.calculix.stress_linearization` on supplied FE stresses |
-| ASME BPVC VIII-2 (2021) Part 5, 5.2.3 limit-load analysis | 1.5 x design load combination (Table 5.4) | none |
-| ASME BPVC VIII-2 (2021) Part 5, 5.2.4 elastic-plastic analysis | 2.4 x design load combination, global criterion (Table 5.5) | none |
-| DNV-RP-C208, DNV-ST-0378 | not held in digitalmodel; take from the edition applied | none |
-| Linear elastic screen (not a capacity) | peak von Mises / chosen code allowable stress | `ansys.padeye.generate_padeye_apdl` |
-| ASME BTH-1 (2023), 3-3.3 (code, not FEA) | Nd = 2.00 Category A, 3.00 Category B (3-1.3) | none |
+| Tear-out line Pm / Pm+Pb (MPa) | 277.1 / 470.4 | 345.5 / 556.1 |
+| Net section Pm / Pm+Pb (MPa) | 159.3 / 403.2 | 215.5 / 544.5 |
+| Peak von Mises in the plate (MPa) | 636.7 | 857.6 |
+| Peak contact pressure (MPa), contact half-angle | 584.5, 29 deg | 680.4, 33 deg |
+| Utilisation, ASME VIII-2 5.2.2 format, S = code stress limit | 1.016 | 1.229 |
 
-Table: FEA and other capacity bases listed for the padeye. Values are given with their clause
-only and should be confirmed against the edition applied. S for the plate steel is not listed in
-ASME Section II Part D, so S is an engineering input for the ASME rows.
+Table: FEA values of r3. Pm and Pm+Pb are von Mises values of the linearised stress. The last
+refinement (2 mm to 1 mm) changes each value by 0.63 % or less.
 
-The report includes the MAPDL input that `generate_padeye_apdl` writes for the case (SHA-256 in
-the report). It uses the chosen code's design load and allowable stress on a rectangular plate
-2R wide and 3R high with the pin hole at R from the top. The input is prepared, not solved, and
-one mesh level does not establish convergence.
+The FEA utilisation is a screen in the 5.2.2 format with the code stress limit as S, because
+ASME II-D gives no S for this steel in digitalmodel. The elastic peak exceeds yield (355 MPa),
+so FEA capacity is not established until the elastic-plastic rows (5.2.3, 5.2.4, DNV-RP-C208)
+are solved. A cosine bearing pressure under-predicts the tear-out Pm+Pb by 45 % against the
+pin-contact model.
+
+`render_report` takes the optional `picture` (`Figure`), `fea_detail` (`FeaDetail`),
+`preparation` and `improvements` keywords; a page that omits them renders as before.
 
 ## Tests
 
@@ -80,7 +83,9 @@ one mesh level does not establish convergence.
 with two or more codes and checks the page order, the answer, the blank sign-off, every code
 value on page 2 and the unchanged result. It also checks the padeye FEA placeholder and FE input,
 a supplied solved row, row validation, escaping, the workflow output and that the committed
-padeye r2 matches its example script byte for byte.
+padeye r3 matches its example script byte for byte. `tests/code_sensitivity/test_padeye_fea.py`
+checks the deck loads, the linearisation, the sketch, that the committed decks match the
+generator and that the committed ladder converges with balanced reactions.
 
 The wave example (`docs/domains/wave/code-spread-example.html`) is left at r1. Regenerating it on
 RDS02 changes the last digit of one full-precision step (2064417.6987599614 to 2064417.698759962 N m)

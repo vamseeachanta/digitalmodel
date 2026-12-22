@@ -15,7 +15,7 @@ import pytest
 import yaml
 
 from digitalmodel.parametric.query import router
-from digitalmodel.parametric.refresh import REPO_ROOT, content_fingerprint
+from digitalmodel.parametric.refresh import REPO_ROOT, basis_status
 
 ATLAS_DIR = REPO_ROOT / "atlases" / "fpso_mooring_full"
 QUERY_INPUT = REPO_ROOT / "examples" / "workflows" / "fpso-mooring-atlas-query" / "input.yml"
@@ -27,11 +27,13 @@ def _default_id() -> str:
 
 def test_default_pointer_names_an_atlas_built_from_the_current_basis():
     atlas_id = _default_id()
-    assert content_fingerprint("fpso-mooring-full").startswith(atlas_id)
     manifest = yaml.safe_load((ATLAS_DIR / atlas_id / "manifest.yaml").read_text())
-    assert manifest["provenance"]["content_fingerprint"] == content_fingerprint(
-        "fpso-mooring-full"
-    )
+    provenance = manifest["provenance"]
+    # The folder is named after the fingerprint recorded at build; a legacy
+    # record is judged through the fingerprint equivalence table.
+    assert provenance["content_fingerprint"].startswith(atlas_id)
+    stale, reason = basis_status("fpso-mooring-full", provenance)
+    assert stale is False, reason
 
 
 def test_exact_ocimf_lookup_preserves_the_published_atlas():

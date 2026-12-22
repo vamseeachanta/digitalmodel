@@ -1,4 +1,8 @@
-"""Steady pump-down conveyance core; no workflow, transient or envelope layer.
+"""Steady pump-down conveyance core.
+
+``envelope.surface_pressure`` gives the steady surface pressure. The
+premature-set margin, pumpability envelope, ring bracket and workflow route
+are not built yet (#3820).
 
 All physical inputs accept quantities from digitalmodel.units; bare scalars
 are SI except explicitly named inch/bpm field conveniences. The rate-position
