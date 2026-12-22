@@ -26,6 +26,9 @@ Common mechanisms:
 
 ## Fixed in this branch
 
+Outputs on main were measured at `a4f93b32`. F2: after the propagating-buckle factor change
+of #5704, the t = 20.6 mm case gives utilisation 2.60 on current main; it still fails.
+
 | # | File | Function | Input | Wrong output on main | Fix |
 |---|---|---|---|---|---|
 | F1 | `subsea/pipeline/api_rp_1111_installation.py` | `slay_bending_check` (MCP-ported) | `R_sagbend=nan` and/or `R_overbend=nan` with all check inputs; `True` for any numeric check input | `pass: True, utilization: 0.0` (both NaN) or 0.045 (sagbend NaN); `True` read as 1 | Radius helpers require a finite positive radius; numeric check inputs pass `validate.finite`, which rejects bool |
