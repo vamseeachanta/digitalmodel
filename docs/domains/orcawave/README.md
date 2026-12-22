@@ -107,6 +107,22 @@ output/
 [#611](https://github.com/vamseeachanta/digitalmodel/issues/611)).
 `convert-spec` stops before writing anything if a referenced mesh is missing.
 
+### Auxiliary meshes
+
+For each body, `BodySpec.resolve_control_surface()` uses
+`BodySpec.control_surface` first and falls back to `VesselSpec.control_surface`.
+Conflicting definitions raise a warning. The irregular-frequency check,
+preflight, packaging, body output and `QuadraticLoadControlSurface` setting
+use the same choice.
+
+- A control surface with `type: mesh` requires a nonblank `mesh_file`.
+  A file supplied with `type: auto` selects mesh mode and raises a warning.
+  Without a file, `auto` requires `panel_size` and `separation`.
+  `BodyControlSurfaceIncludeFreeSurface` defaults to `Yes` in this mode.
+- A `free_surface_zone` defaults to `type: mesh` and requires a nonblank
+  `mesh_file` (FDF). For generated panels use `type: auto` with
+  `panel_size` and `inner_radius`. Use `type: none` to omit surface forcing.
+
 ---
 
 ## Execution behavior: licensed vs unlicensed hosts
