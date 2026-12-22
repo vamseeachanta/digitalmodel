@@ -156,3 +156,29 @@ def test_empty_time_axis_is_refused():
 def test_held_out_validates_the_complete_input(sensor_x, measured, held_out, match):
     with pytest.raises(ValueError, match=match):
         held_out_strain_error(sensor_x, measured, held_out, LENGTH, RADIUS, [1])
+
+
+# Round 2 point 1: for odd n, sin(n pi - theta) = sin(theta), so sensors at x and
+# L - x give identical rows for odd modes. Sine rounding leaves the smallest
+# antinode-scaled singular value just above NumPy's default rank threshold.
+_MODE1_ONLY = -RADIUS * 0.05 * (np.pi / LENGTH) ** 2 * np.sin(np.pi * 5.0 / LENGTH)
+_MIRROR_ODD_LAYOUTS = [
+    ([5.0, 95.0], [_MODE1_ONLY, _MODE1_ONLY], [1, 3]),
+    ([15.0, 85.0], [1e-4, -1e-4], [3, 7]),
+]
+
+
+@pytest.mark.parametrize("sensor_x, measured, modes", _MIRROR_ODD_LAYOUTS)
+def test_mirror_sensors_with_odd_modes_are_refused(sensor_x, measured, modes):
+    with pytest.raises(ValueError, match="cannot separate"):
+        reconstruct_strain(sensor_x, measured, LENGTH, RADIUS, modes, output_x=[50.0], max_condition=np.inf)
+
+
+@pytest.mark.parametrize("sensor_x, measured, modes", _MIRROR_ODD_LAYOUTS[:1])
+def test_solver_rank_is_checked_too(monkeypatch, sensor_x, measured, modes):
+    # Switch off the layout rank check: the rank that lstsq reports must still stop the fit.
+    import digitalmodel.subsea.viv_analysis.modal_reconstruction as mr
+
+    monkeypatch.setattr(mr, "_layout_rank_tolerance", lambda shapes, args: 0.0)
+    with pytest.raises(ValueError, match="solver rank"):
+        reconstruct_strain(sensor_x, measured, LENGTH, RADIUS, modes, output_x=[50.0], max_condition=np.inf)

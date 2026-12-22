@@ -44,6 +44,26 @@ _SINUSOIDAL_MODES = (BoundaryCondition.PINNED_PINNED, BoundaryCondition.TENSION_
 _MIN_MODE_VISIBILITY = 1.0e-6
 
 
+def _layout_rank_tolerance(shapes: np.ndarray, args: np.ndarray) -> float:
+    """Singular-value cutoff for the antinode-scaled sensor-to-mode matrix.
+
+    Each entry is ``sin(fl(n pi x / L))``. The argument carries about 2 eps
+    relative rounding (pi, n pi, / L, x *), so the sine is off by up to about
+    ``2 eps |arg|``; the sine itself and the scaling add a few eps more. A
+    per-entry bound of ``4 eps (1 + max|arg|)`` covers both. By Weyl's
+    inequality a singular value moves by at most the spectral norm of the
+    error, which is at most ``sqrt(M N)`` times the entry bound. A true zero
+    singular value can therefore show up as anything below that; NumPy's own
+    default (``s_max max(M, N) eps``) ignores the argument size and is kept as
+    a floor.
+    """
+    m, n = shapes.shape
+    eps = np.finfo(float).eps
+    sine_error = np.sqrt(m * n) * 4.0 * eps * (1.0 + float(np.max(np.abs(args))))
+    s_max = float(np.linalg.norm(shapes, 2))
+    return max(sine_error, s_max * max(m, n) * eps)
+
+
 def _as_strain(eps: object, n_sensors: int) -> np.ndarray:
     arr = np.asarray(eps, dtype=float)
     if arr.ndim not in (1, 2) or arr.shape[0] != n_sensors:
@@ -179,7 +199,11 @@ def reconstruct_strain(
             number exceeds this (sensors on mode nodes, repeated positions).
             Independently of this limit, the fit is refused when a mode is not
             seen by any sensor (largest sampled ``|phi_n|`` below 1e-6 of its
-            antinode value) or when the sensor-to-mode matrix loses rank.
+            antinode value) or when the sensor-to-mode matrix loses rank:
+            either its antinode-scaled singular values fall within the sine
+            rounding bound of :func:`_layout_rank_tolerance` (sensors at ``x``
+            and ``L - x`` with only odd modes give equal rows), or the
+            least-squares solver reports a rank below the number of modes.
 
     Returns:
         :class:`ModalReconstruction`.
@@ -204,7 +228,8 @@ def reconstruct_strain(
             f"modes {unseen.tolist()} are not seen by any sensor (every sensor on a node); "
             "move sensors off mode nodes or drop those modes"
         )
-    if np.linalg.matrix_rank(shapes) < ns.size:
+    args = np.outer(xs, ns * np.pi / length)
+    if np.linalg.matrix_rank(shapes, tol=_layout_rank_tolerance(shapes, args)) < ns.size:
         raise ValueError(
             f"sensor layout cannot separate modes {ns.tolist()} (rank-deficient sensor-to-mode matrix); "
             "move sensors off mode nodes or fit fewer modes"
@@ -216,7 +241,12 @@ def reconstruct_strain(
             f"sensor layout cannot separate modes {ns.tolist()} (condition number {cond:.3g}); "
             "move sensors off mode nodes or fit fewer modes"
         )
-    q, *_ = np.linalg.lstsq(a, eps, rcond=None)
+    q, _, solver_rank, _ = np.linalg.lstsq(a, eps, rcond=None)
+    if solver_rank < ns.size:
+        raise ValueError(
+            f"sensor layout cannot separate modes {ns.tolist()} (solver rank {solver_rank} < {ns.size}); "
+            "move sensors off mode nodes or fit fewer modes"
+        )
     residual = eps - a @ q
     out_x = np.linspace(0.0, length, 201) if output_x is None else _as_positions("output_x", output_x, length)
     strain = r * modal_curvature(out_x, length, ns, boundary) @ q
