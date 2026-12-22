@@ -3,7 +3,6 @@ Checkpoint and recovery module for Create Go-By Folder Tool
 """
 
 import json
-import pickle
 import shutil
 from pathlib import Path
 from typing import Dict, Any, Optional, List
@@ -48,7 +47,9 @@ class CheckpointManager:
     CHECKPOINT_DIR = '.go_by_checkpoint'
     CHECKPOINT_FILE = 'checkpoint.json'
     BACKUP_FILE = 'checkpoint.backup'
-    STATE_FILE = 'state.pkl'
+    # Written by earlier versions. Never loaded: unpickling a file in the
+    # target folder can run code, and the checksum never covered it (#2453).
+    LEGACY_STATE_FILES = ('state.pkl', 'state.backup')
     
     def __init__(self, target_path: Path, enable_backup: bool = True):
         """
@@ -111,11 +112,6 @@ class CheckpointManager:
             with open(checkpoint_file, 'w', encoding='utf-8') as f:
                 json.dump(self.state.to_dict(), f, indent=2, default=str)
             
-            # Save pickle state for complex objects
-            state_file = self.checkpoint_dir / self.STATE_FILE
-            with open(state_file, 'wb') as f:
-                pickle.dump(self.state, f)
-            
             # Create checksum for verification
             self._create_checksum()
             
@@ -136,8 +132,8 @@ class CheckpointManager:
             Checkpoint state if loaded successfully, None otherwise
         """
         checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
-        state_file = self.checkpoint_dir / self.STATE_FILE
-        
+        self._warn_legacy_state_files()
+
         if not checkpoint_file.exists():
             logger.info("No checkpoint found")
             return None
@@ -151,17 +147,7 @@ class CheckpointManager:
                     return self._load_from_backup()
                 return None
             
-            # Try loading pickle state first (more complete)
-            if state_file.exists():
-                try:
-                    with open(state_file, 'rb') as f:
-                        self.state = pickle.load(f)
-                    logger.info(f"Loaded checkpoint from {state_file}")
-                    return self.state
-                except Exception as e:
-                    logger.warning(f"Failed to load pickle state: {e}")
-            
-            # Fall back to JSON
+            # The checksummed JSON is the only state that is loaded.
             with open(checkpoint_file, 'r', encoding='utf-8') as f:
                 data = json.load(f)
             
@@ -338,13 +324,7 @@ class CheckpointManager:
             
             if checkpoint_file.exists():
                 shutil.copy2(checkpoint_file, backup_file)
-                
-                # Also backup state file
-                state_file = self.checkpoint_dir / self.STATE_FILE
-                if state_file.exists():
-                    backup_state = self.checkpoint_dir / 'state.backup'
-                    shutil.copy2(state_file, backup_state)
-                    
+
         except Exception as e:
             logger.warning(f"Failed to create backup: {e}")
     
@@ -352,23 +332,11 @@ class CheckpointManager:
         """Load from backup checkpoint."""
         try:
             backup_file = self.checkpoint_dir / self.BACKUP_FILE
-            backup_state = self.checkpoint_dir / 'state.backup'
-            
+
             if not backup_file.exists():
                 logger.warning("No backup checkpoint found")
                 return None
-            
-            # Try loading backup state file first
-            if backup_state.exists():
-                try:
-                    with open(backup_state, 'rb') as f:
-                        self.state = pickle.load(f)
-                    logger.info("Loaded from backup state file")
-                    return self.state
-                except Exception as e:
-                    logger.warning(f"Failed to load backup state: {e}")
-            
-            # Fall back to JSON backup
+
             with open(backup_file, 'r', encoding='utf-8') as f:
                 data = json.load(f)
             
@@ -380,6 +348,16 @@ class CheckpointManager:
             logger.error(f"Failed to load from backup: {e}")
             return None
     
+    def _warn_legacy_state_files(self) -> None:
+        """Report pickle state left by earlier versions; it is not read."""
+        for name in self.LEGACY_STATE_FILES:
+            path = self.checkpoint_dir / name
+            if path.exists():
+                logger.warning(
+                    f"Ignoring legacy pickle state {path}; "
+                    "the checkpoint is loaded from JSON only"
+                )
+
     def _create_checksum(self) -> None:
         """Create checksum for checkpoint verification."""
         try:

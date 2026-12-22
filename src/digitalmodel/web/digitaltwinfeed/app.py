@@ -121,7 +121,9 @@ def blog():
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # No interactive debugger and loopback only (#2453). For development,
+    # opt in explicitly with `flask --app ... run --debug`.
+    app.run(host="127.0.0.1", debug=False)
 else:
     gunicorn_logger = logging.getLogger('gunicorn.error')
     app.logger.handlers = gunicorn_logger.handlers
