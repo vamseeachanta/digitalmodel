@@ -1,0 +1,49 @@
+# HT-00: laminar natural convection in a differentially heated square cavity.
+# Read by scripts/cfd/heat_transfer/ht00_square_cavity.py.
+id: HT-00
+name: Square air cavity, laminar (de Vahl Davis 1983)
+solver: buoyantBoussinesqSimpleFoam
+# Dimensional set-up chosen so that the scaled quantities follow directly:
+# L = 1 m, Delta T = 1 K, g = 9.81 m/s2, beta = 1e-3 1/K, nu from Ra and Pr.
+# Left wall hot, right wall cold, top and bottom adiabatic, no slip on all walls.
+length_m: 1.0
+depth_m: 0.01            # one cell deep, front and back are empty (2-D)
+delta_t_k: 1.0
+t_ref_k: 300.0
+gravity: 9.81
+beta: 1.0e-3
+prandtl: 0.71
+rayleigh: [1.0e3, 1.0e4, 1.0e5, 1.0e6]
+# Cells across and up. Every grid uses the same symmetric grading: the cell at
+# the middle of the cavity is `middle_to_wall_cell_ratio` times the cell at the
+# wall, in both directions, so the three grids are one geometric family (r = 2).
+middle_to_wall_cell_ratio: 4.0
+grids: {coarse: 40, medium: 80, fine: 160}
+max_iterations: 30000
+residual_control: {p_rgh: 1.0e-7, U: 1.0e-8, T: 1.0e-8}
+relaxation: {p_rgh: 0.7, U: 0.7, T: 0.7}
+time_limit_s: 900        # each run stops at 15 minutes
+reference:
+  source: >-
+    G. de Vahl Davis, Natural convection of air in a square cavity: a bench mark
+    numerical solution, Int. J. Numer. Methods Fluids 3 (1983) 249-264,
+    doi:10.1002/fld.1650030305. Table V "The bench mark solution", page 256.
+    Values read from the original paper (scanned copy), checked against the page image.
+  scaling: velocities in units of alpha/L, positions in units of L, origin at the lower hot corner
+  stated_error_pct: {"1e3": 0.1, "1e4": 0.2, "1e5": 0.3, "1e6": 1.0}   # Table VII, page 261
+  # Decimals printed in Table V for the positions (YAML drops the trailing zero of 0.850).
+  position_decimals: {"1e3": 3, "1e4": 3, "1e5": 3, "1e6": {y_umax: 3, x_vmax: 4}}
+  values:
+    "1e3": {Nu_0: 1.117, Nu_bar: 1.118, u_max: 3.649, y_umax: 0.813, v_max: 3.697, x_vmax: 0.178}
+    "1e4": {Nu_0: 2.238, Nu_bar: 2.243, u_max: 16.178, y_umax: 0.823, v_max: 19.617, x_vmax: 0.119}
+    "1e5": {Nu_0: 4.509, Nu_bar: 4.519, u_max: 34.73, y_umax: 0.855, v_max: 68.59, x_vmax: 0.066}
+    "1e6": {Nu_0: 8.817, Nu_bar: 8.800, u_max: 64.63, y_umax: 0.850, v_max: 219.36, x_vmax: 0.0379}
+# Second, independent reference for the mean Nusselt number only.
+second_source:
+  source: >-
+    M. Hortmann, M. Peric, G. Scheuerer, Finite volume multigrid prediction of laminar natural
+    convection: bench-mark solutions, Int. J. Numer. Methods Fluids 11 (1990) 189-207,
+    as reproduced (with de Vahl Davis Nu-bar 2.243, 4.519, 8.800) in Table 1 of
+    T. Gjesdal, C. E. Wasberg, O. Andreassen, Spectral element simulations of buoyancy-driven
+    flow, arXiv:physics/0305049 (2003), open access. Ra = 1e3 is not listed there.
+  Nu: {"1e4": 2.245, "1e5": 4.522, "1e6": 8.825}

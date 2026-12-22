@@ -1,0 +1,1098 @@
+{
+  "case": "HT-00",
+  "reference": "G. de Vahl Davis, Natural convection of air in a square cavity: a bench mark numerical solution, Int. J. Numer. Methods Fluids 3 (1983) 249-264, doi:10.1002/fld.1650030305. Table V \"The bench mark solution\", page 256. Values read from the original paper (scanned copy), checked against the page image.",
+  "comparison": {
+    "1e3": {
+      "Nu_0": {
+        "reference": 1.117,
+        "fine": 1.1177,
+        "diff_fine_pct": 0.0629575,
+        "gci": {
+          "values_fine_to_coarse": [
+            1.1177,
+            1.11763,
+            1.11716
+          ],
+          "spread_pct": 0.0485057,
+          "observed_order": 2.7213,
+          "extrapolated": 1.11772,
+          "gci_fine_pct": 0.00142699,
+          "status": "monotone",
+          "uncertainty_pct": 0.00266118,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.0640998,
+        "u_num_pct": 0.00266118,
+        "u_ref_pct": 0.1,
+        "u_val_pct": 0.100035,
+        "within_u_val": true
+      },
+      "u_max": {
+        "reference": 3.649,
+        "fine": 3.64889,
+        "diff_fine_pct": -0.00298073,
+        "gci": {
+          "values_fine_to_coarse": [
+            3.64889,
+            3.64681,
+            3.63867
+          ],
+          "spread_pct": 0.280013,
+          "observed_order": 1.96295,
+          "extrapolated": 3.64961,
+          "gci_fine_pct": 0.024651,
+          "status": "monotone",
+          "uncertainty_pct": 0.024651,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.0167395,
+        "u_num_pct": 0.024651,
+        "u_ref_pct": 0.1,
+        "u_val_pct": 0.102994,
+        "within_u_val": true
+      },
+      "y_umax": {
+        "reference": 0.813,
+        "fine": 0.813205,
+        "diff_fine_pct": 0.0252486,
+        "gci": {
+          "values_fine_to_coarse": [
+            0.813205,
+            0.813178,
+            0.813261
+          ],
+          "spread_pct": 0.0101312,
+          "observed_order": 1.61823,
+          "extrapolated": 0.813218,
+          "gci_fine_pct": 0.00199281,
+          "status": "oscillatory",
+          "uncertainty_pct": 0.0303936,
+          "uncertainty_basis": "3 x spread of the three grids"
+        },
+        "diff_abs": 0.000205271,
+        "u_num_abs": 0.000247162,
+        "u_ref_abs": 0.000813,
+        "u_val_abs": 0.00084974,
+        "within_u_val": true
+      },
+      "v_max": {
+        "reference": 3.697,
+        "fine": 3.69689,
+        "diff_fine_pct": -0.00288191,
+        "gci": {
+          "values_fine_to_coarse": [
+            3.69689,
+            3.69475,
+            3.68677
+          ],
+          "spread_pct": 0.273864,
+          "observed_order": 1.89934,
+          "extrapolated": 3.69768,
+          "gci_fine_pct": 0.0265042,
+          "status": "monotone",
+          "uncertainty_pct": 0.0265042,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.0183209,
+        "u_num_pct": 0.0265042,
+        "u_ref_pct": 0.1,
+        "u_val_pct": 0.103453,
+        "within_u_val": true
+      },
+      "x_vmax": {
+        "reference": 0.178,
+        "fine": 0.178349,
+        "diff_fine_pct": 0.195963,
+        "gci": {
+          "values_fine_to_coarse": [
+            0.178349,
+            0.178401,
+            0.178809
+          ],
+          "spread_pct": 0.258017,
+          "observed_order": 2.96021,
+          "extrapolated": 0.178341,
+          "gci_fine_pct": 0.00541457,
+          "status": "monotone",
+          "uncertainty_pct": 0.0122412,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.191623,
+        "diff_abs": 0.000348815,
+        "u_num_abs": 2.18321e-05,
+        "u_ref_abs": 0.0005,
+        "u_val_abs": 0.000500476,
+        "within_u_val": true
+      },
+      "Nu_bar": {
+        "reference": 1.118,
+        "fine": 1.1177,
+        "diff_fine_pct": -0.0265443,
+        "u_val_pct": 0.100035,
+        "within_u_val": true
+      }
+    },
+    "1e4": {
+      "Nu_0": {
+        "reference": 2.238,
+        "fine": 2.24473,
+        "diff_fine_pct": 0.300581,
+        "gci": {
+          "values_fine_to_coarse": [
+            2.24473,
+            2.24459,
+            2.24382
+          ],
+          "spread_pct": 0.0405955,
+          "observed_order": 2.55216,
+          "extrapolated": 2.24475,
+          "gci_fine_pct": 0.00151931,
+          "status": "monotone",
+          "uncertainty_pct": 0.00246387,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.3018,
+        "u_num_pct": 0.00246387,
+        "u_ref_pct": 0.2,
+        "u_val_pct": 0.200015,
+        "within_u_val": false
+      },
+      "u_max": {
+        "reference": 16.178,
+        "fine": 16.1837,
+        "diff_fine_pct": 0.0351311,
+        "gci": {
+          "values_fine_to_coarse": [
+            16.1837,
+            16.1821,
+            16.1811
+          ],
+          "spread_pct": 0.0160279,
+          "status": "no order: observed order is not positive/finite: p=-0.620749666022531",
+          "uncertainty_pct": 0.0480836,
+          "uncertainty_basis": "3 x spread of the three grids"
+        },
+        "u_num_pct": 0.0480836,
+        "u_ref_pct": 0.2,
+        "u_val_pct": 0.205699,
+        "within_u_val": true
+      },
+      "y_umax": {
+        "reference": 0.823,
+        "fine": 0.823235,
+        "diff_fine_pct": 0.0285392,
+        "gci": {
+          "values_fine_to_coarse": [
+            0.823235,
+            0.823292,
+            0.822948
+          ],
+          "spread_pct": 0.0418366,
+          "observed_order": 2.58681,
+          "extrapolated": 0.823223,
+          "gci_fine_pct": 0.00173828,
+          "status": "oscillatory",
+          "uncertainty_pct": 0.12551,
+          "uncertainty_basis": "3 x spread of the three grids"
+        },
+        "diff_abs": 0.000234877,
+        "u_num_abs": 0.00103324,
+        "u_ref_abs": 0.001646,
+        "u_val_abs": 0.00194343,
+        "within_u_val": true
+      },
+      "v_max": {
+        "reference": 19.617,
+        "fine": 19.6267,
+        "diff_fine_pct": 0.049235,
+        "gci": {
+          "values_fine_to_coarse": [
+            19.6267,
+            19.6213,
+            19.6046
+          ],
+          "spread_pct": 0.112615,
+          "observed_order": 1.65184,
+          "extrapolated": 19.6291,
+          "gci_fine_pct": 0.0158625,
+          "status": "monotone",
+          "uncertainty_pct": 0.0158625,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.0619312,
+        "u_num_pct": 0.0158625,
+        "u_ref_pct": 0.2,
+        "u_val_pct": 0.200628,
+        "within_u_val": true
+      },
+      "x_vmax": {
+        "reference": 0.119,
+        "fine": 0.118883,
+        "diff_fine_pct": -0.09854,
+        "gci": {
+          "values_fine_to_coarse": [
+            0.118883,
+            0.11898,
+            0.11898
+          ],
+          "spread_pct": 0.0819707,
+          "status": "no order: observed order is not positive/finite: p=-8.297088268910517",
+          "uncertainty_pct": 0.245912,
+          "uncertainty_basis": "3 x spread of the three grids"
+        },
+        "diff_abs": -0.000117263,
+        "u_num_abs": 0.000292347,
+        "u_ref_abs": 0.0005,
+        "u_val_abs": 0.000579195,
+        "within_u_val": true
+      },
+      "Nu_bar": {
+        "reference": 2.243,
+        "fine": 2.24473,
+        "diff_fine_pct": 0.0769955,
+        "u_val_pct": 0.200015,
+        "within_u_val": true
+      },
+      "Nu_second_source": {
+        "reference": 2.245,
+        "fine": 2.24473,
+        "diff_fine_pct": -0.01216,
+        "diff_extrapolated_pct": -0.0109447
+      }
+    },
+    "1e5": {
+      "Nu_0": {
+        "reference": 4.509,
+        "fine": 4.52241,
+        "diff_fine_pct": 0.297465,
+        "gci": {
+          "values_fine_to_coarse": [
+            4.52241,
+            4.52499,
+            4.53565
+          ],
+          "spread_pct": 0.292796,
+          "observed_order": 2.04548,
+          "extrapolated": 4.52159,
+          "gci_fine_pct": 0.0228157,
+          "status": "monotone",
+          "uncertainty_pct": 0.0237901,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.279158,
+        "u_num_pct": 0.0237901,
+        "u_ref_pct": 0.3,
+        "u_val_pct": 0.300942,
+        "within_u_val": true
+      },
+      "u_max": {
+        "reference": 34.73,
+        "fine": 34.7591,
+        "diff_fine_pct": 0.0838883,
+        "gci": {
+          "values_fine_to_coarse": [
+            34.7591,
+            34.81,
+            35.0111
+          ],
+          "spread_pct": 0.724908,
+          "observed_order": 1.98255,
+          "extrapolated": 34.7419,
+          "gci_fine_pct": 0.0619893,
+          "status": "monotone",
+          "uncertainty_pct": 0.0619893,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.0342553,
+        "u_num_pct": 0.0619893,
+        "u_ref_pct": 0.3,
+        "u_val_pct": 0.306338,
+        "within_u_val": true
+      },
+      "y_umax": {
+        "reference": 0.855,
+        "fine": 0.85464,
+        "diff_fine_pct": -0.042106,
+        "gci": {
+          "values_fine_to_coarse": [
+            0.85464,
+            0.854754,
+            0.855344
+          ],
+          "spread_pct": 0.0823425,
+          "observed_order": 2.37821,
+          "extrapolated": 0.854613,
+          "gci_fine_pct": 0.00395442,
+          "status": "monotone",
+          "uncertainty_pct": 0.00553475,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": -0.0452682,
+        "diff_abs": -0.000360006,
+        "u_num_abs": 4.73022e-05,
+        "u_ref_abs": 0.002565,
+        "u_val_abs": 0.00256544,
+        "within_u_val": true
+      },
+      "v_max": {
+        "reference": 68.59,
+        "fine": 68.6306,
+        "diff_fine_pct": 0.0591665,
+        "gci": {
+          "values_fine_to_coarse": [
+            68.6306,
+            68.6257,
+            68.6626
+          ],
+          "spread_pct": 0.0538382,
+          "observed_order": 2.91806,
+          "extrapolated": 68.6313,
+          "gci_fine_pct": 0.00135765,
+          "status": "oscillatory",
+          "uncertainty_pct": 0.161515,
+          "uncertainty_basis": "3 x spread of the three grids"
+        },
+        "u_num_pct": 0.161515,
+        "u_ref_pct": 0.3,
+        "u_val_pct": 0.340715,
+        "within_u_val": true
+      },
+      "x_vmax": {
+        "reference": 0.066,
+        "fine": 0.0658797,
+        "diff_fine_pct": -0.182332,
+        "gci": {
+          "values_fine_to_coarse": [
+            0.0658797,
+            0.065916,
+            0.0657571
+          ],
+          "spread_pct": 0.24118,
+          "observed_order": 2.12929,
+          "extrapolated": 0.0658689,
+          "gci_fine_pct": 0.020417,
+          "status": "oscillatory",
+          "uncertainty_pct": 0.72354,
+          "uncertainty_basis": "3 x spread of the three grids"
+        },
+        "diff_abs": -0.000120339,
+        "u_num_abs": 0.000476666,
+        "u_ref_abs": 0.0005,
+        "u_val_abs": 0.000690804,
+        "within_u_val": true
+      },
+      "Nu_bar": {
+        "reference": 4.519,
+        "fine": 4.52241,
+        "diff_fine_pct": 0.0755186,
+        "u_val_pct": 0.300942,
+        "within_u_val": true
+      },
+      "Nu_second_source": {
+        "reference": 4.522,
+        "fine": 4.52241,
+        "diff_fine_pct": 0.00912618,
+        "diff_extrapolated_pct": -0.00912805
+      }
+    },
+    "1e6": {
+      "Nu_0": {
+        "reference": 8.817,
+        "fine": 8.83315,
+        "diff_fine_pct": 0.183132,
+        "gci": {
+          "values_fine_to_coarse": [
+            8.83315,
+            8.85929,
+            8.97919
+          ],
+          "spread_pct": 1.6534,
+          "observed_order": 2.19705,
+          "extrapolated": 8.82585,
+          "gci_fine_pct": 0.103203,
+          "status": "monotone",
+          "uncertainty_pct": 0.123342,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.100418,
+        "u_num_pct": 0.123342,
+        "u_ref_pct": 1.0,
+        "u_val_pct": 1.00758,
+        "within_u_val": true
+      },
+      "u_max": {
+        "reference": 64.63,
+        "fine": 64.8917,
+        "diff_fine_pct": 0.404992,
+        "gci": {
+          "values_fine_to_coarse": [
+            64.8917,
+            65.0491,
+            65.5249
+          ],
+          "spread_pct": 0.975726,
+          "observed_order": 1.59675,
+          "extrapolated": 64.814,
+          "gci_fine_pct": 0.149683,
+          "status": "monotone",
+          "uncertainty_pct": 0.149683,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.284761,
+        "u_num_pct": 0.149683,
+        "u_ref_pct": 1.0,
+        "u_val_pct": 1.01114,
+        "within_u_val": true
+      },
+      "y_umax": {
+        "reference": 0.85,
+        "fine": 0.849987,
+        "diff_fine_pct": -0.00155408,
+        "gci": {
+          "values_fine_to_coarse": [
+            0.849987,
+            0.850234,
+            0.851869
+          ],
+          "spread_pct": 0.221428,
+          "observed_order": 2.72828,
+          "extrapolated": 0.849943,
+          "gci_fine_pct": 0.00644997,
+          "status": "monotone",
+          "uncertainty_pct": 0.0120973,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": -0.00671398,
+        "diff_abs": -1.32097e-05,
+        "u_num_abs": 0.000102825,
+        "u_ref_abs": 0.0085,
+        "u_val_abs": 0.00850062,
+        "within_u_val": true
+      },
+      "v_max": {
+        "reference": 219.36,
+        "fine": 220.644,
+        "diff_fine_pct": 0.585166,
+        "gci": {
+          "values_fine_to_coarse": [
+            220.644,
+            220.968,
+            222.814
+          ],
+          "spread_pct": 0.983491,
+          "observed_order": 2.50637,
+          "extrapolated": 220.574,
+          "gci_fine_pct": 0.039297,
+          "status": "monotone",
+          "uncertainty_pct": 0.0613281,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": 0.553544,
+        "u_num_pct": 0.0613281,
+        "u_ref_pct": 1.0,
+        "u_val_pct": 1.00188,
+        "within_u_val": true
+      },
+      "x_vmax": {
+        "reference": 0.0379,
+        "fine": 0.0377444,
+        "diff_fine_pct": -0.410634,
+        "gci": {
+          "values_fine_to_coarse": [
+            0.0377444,
+            0.0376391,
+            0.0372251
+          ],
+          "spread_pct": 1.37579,
+          "observed_order": 1.97624,
+          "extrapolated": 0.0377802,
+          "gci_fine_pct": 0.118754,
+          "status": "monotone",
+          "uncertainty_pct": 0.118754,
+          "uncertainty_basis": "GCI, factor 1.25, order capped at 2"
+        },
+        "diff_extrapolated_pct": -0.316021,
+        "diff_abs": -0.00015563,
+        "u_num_abs": 4.48231e-05,
+        "u_ref_abs": 0.000379,
+        "u_val_abs": 0.000381641,
+        "within_u_val": true
+      },
+      "Nu_bar": {
+        "reference": 8.8,
+        "fine": 8.83315,
+        "diff_fine_pct": 0.376667,
+        "u_val_pct": 1.00758,
+        "within_u_val": true
+      },
+      "Nu_second_source": {
+        "reference": 8.825,
+        "fine": 8.83315,
+        "diff_fine_pct": 0.0923142,
+        "diff_extrapolated_pct": 0.0096756
+      }
+    }
+  },
+  "runs": {
+    "1e3": {
+      "coarse": {
+        "cells_per_side": 40,
+        "Nu_0": 1.11716,
+        "Nu_cold": 1.11716,
+        "heat_balance_pct": -0.000185766,
+        "u_max": 3.63867,
+        "y_umax": 0.813261,
+        "v_max": 3.68677,
+        "x_vmax": 0.178809,
+        "Nu_local_max": 1.50461,
+        "y_Nu_local_max": 0.0920278,
+        "first_cell_from_wall": 0.00572934,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 1600,
+          "iterations": 1677,
+          "solver_wall_s": 4.7,
+          "us_per_cell_iteration": 1.7409,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 7.83839e-09,
+            "Uy": 8.01145e-09,
+            "T": 9.98519e-09,
+            "p_rgh": 3.77551e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 7.75114e-14,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      },
+      "medium": {
+        "cells_per_side": 80,
+        "Nu_0": 1.11763,
+        "Nu_cold": 1.11763,
+        "heat_balance_pct": -0.00015152,
+        "u_max": 3.64681,
+        "y_umax": 0.813178,
+        "v_max": 3.69475,
+        "x_vmax": 0.178401,
+        "Nu_local_max": 1.50587,
+        "y_Nu_local_max": 0.0889872,
+        "first_cell_from_wall": 0.00287665,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 6400,
+          "iterations": 6058,
+          "solver_wall_s": 58.9,
+          "us_per_cell_iteration": 1.5184,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 6.94195e-09,
+            "Uy": 7.13123e-09,
+            "T": 9.98778e-09,
+            "p_rgh": 3.48567e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 1.50463e-13,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      },
+      "fine": {
+        "cells_per_side": 160,
+        "Nu_0": 1.1177,
+        "Nu_cold": 1.1177,
+        "heat_balance_pct": -0.000154221,
+        "u_max": 3.64889,
+        "y_umax": 0.813205,
+        "v_max": 3.69689,
+        "x_vmax": 0.178349,
+        "Nu_local_max": 1.50601,
+        "y_Nu_local_max": 0.0874694,
+        "first_cell_from_wall": 0.00144122,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 25600,
+          "iterations": 21392,
+          "solver_wall_s": 896.8,
+          "us_per_cell_iteration": 1.6376,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 6.48603e-09,
+            "Uy": 6.6759e-09,
+            "T": 9.99731e-09,
+            "p_rgh": 3.32166e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 3.34221e-13,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      }
+    },
+    "1e4": {
+      "coarse": {
+        "cells_per_side": 40,
+        "Nu_0": 2.24382,
+        "Nu_cold": 2.2438,
+        "heat_balance_pct": 0.000912273,
+        "u_max": 16.1811,
+        "y_umax": 0.822948,
+        "v_max": 19.6046,
+        "x_vmax": 0.11898,
+        "Nu_local_max": 3.53394,
+        "y_Nu_local_max": 0.15159,
+        "first_cell_from_wall": 0.00572934,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 1600,
+          "iterations": 1105,
+          "solver_wall_s": 3.1,
+          "us_per_cell_iteration": 1.764,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.60269e-09,
+            "Uy": 9.90895e-09,
+            "T": 9.27265e-09,
+            "p_rgh": 2.46007e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 7.75114e-14,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      },
+      "medium": {
+        "cells_per_side": 80,
+        "Nu_0": 2.24459,
+        "Nu_cold": 2.24458,
+        "heat_balance_pct": 0.000846237,
+        "u_max": 16.1821,
+        "y_umax": 0.823292,
+        "v_max": 19.6213,
+        "x_vmax": 0.11898,
+        "Nu_local_max": 3.53177,
+        "y_Nu_local_max": 0.147939,
+        "first_cell_from_wall": 0.00287665,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 6400,
+          "iterations": 3929,
+          "solver_wall_s": 39.5,
+          "us_per_cell_iteration": 1.5704,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.64263e-09,
+            "Uy": 9.99734e-09,
+            "T": 7.17901e-09,
+            "p_rgh": 1.76404e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 1.50463e-13,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      },
+      "fine": {
+        "cells_per_side": 160,
+        "Nu_0": 2.24473,
+        "Nu_cold": 2.24471,
+        "heat_balance_pct": 0.000753001,
+        "u_max": 16.1837,
+        "y_umax": 0.823235,
+        "v_max": 19.6267,
+        "x_vmax": 0.118883,
+        "Nu_local_max": 3.53111,
+        "y_Nu_local_max": 0.146135,
+        "first_cell_from_wall": 0.00144122,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 25600,
+          "iterations": 13927,
+          "solver_wall_s": 624.0,
+          "us_per_cell_iteration": 1.7502,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.61828e-09,
+            "Uy": 9.99209e-09,
+            "T": 7.47345e-09,
+            "p_rgh": 1.66749e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 3.34221e-13,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      }
+    },
+    "1e5": {
+      "coarse": {
+        "cells_per_side": 40,
+        "Nu_0": 4.53565,
+        "Nu_cold": 4.53564,
+        "heat_balance_pct": 0.000302993,
+        "u_max": 35.0111,
+        "y_umax": 0.855344,
+        "v_max": 68.6626,
+        "x_vmax": 0.0657571,
+        "Nu_local_max": 7.8018,
+        "y_Nu_local_max": 0.0748999,
+        "first_cell_from_wall": 0.00572934,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 1600,
+          "iterations": 951,
+          "solver_wall_s": 2.6,
+          "us_per_cell_iteration": 1.7203,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.91911e-09,
+            "Uy": 7.79688e-09,
+            "T": 7.83599e-09,
+            "p_rgh": 1.86799e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 7.75114e-14,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      },
+      "medium": {
+        "cells_per_side": 80,
+        "Nu_0": 4.52499,
+        "Nu_cold": 4.52498,
+        "heat_balance_pct": 0.000393869,
+        "u_max": 34.81,
+        "y_umax": 0.854754,
+        "v_max": 68.6257,
+        "x_vmax": 0.065916,
+        "Nu_local_max": 7.74017,
+        "y_Nu_local_max": 0.0803273,
+        "first_cell_from_wall": 0.00287665,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 6400,
+          "iterations": 3233,
+          "solver_wall_s": 31.8,
+          "us_per_cell_iteration": 1.5351,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.97919e-09,
+            "Uy": 8.12412e-09,
+            "T": 7.78113e-09,
+            "p_rgh": 1.60913e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 1.50463e-13,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      },
+      "fine": {
+        "cells_per_side": 160,
+        "Nu_0": 4.52241,
+        "Nu_cold": 4.52239,
+        "heat_balance_pct": 0.000413757,
+        "u_max": 34.7591,
+        "y_umax": 0.85464,
+        "v_max": 68.6306,
+        "x_vmax": 0.0658797,
+        "Nu_local_max": 7.72477,
+        "y_Nu_local_max": 0.0831156,
+        "first_cell_from_wall": 0.00144122,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 25600,
+          "iterations": 11172,
+          "solver_wall_s": 490.0,
+          "us_per_cell_iteration": 1.7132,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.99538e-09,
+            "Uy": 8.18357e-09,
+            "T": 8.14092e-09,
+            "p_rgh": 1.53856e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 3.34221e-13,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      }
+    },
+    "1e6": {
+      "coarse": {
+        "cells_per_side": 40,
+        "Nu_0": 8.97919,
+        "Nu_cold": 8.9792,
+        "heat_balance_pct": -4.35239e-05,
+        "u_max": 65.5249,
+        "y_umax": 0.851869,
+        "v_max": 222.814,
+        "x_vmax": 0.0372251,
+        "Nu_local_max": 18.6564,
+        "y_Nu_local_max": 0.0304141,
+        "first_cell_from_wall": 0.00572934,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 1600,
+          "iterations": 796,
+          "solver_wall_s": 2.2,
+          "us_per_cell_iteration": 1.702,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.84643e-09,
+            "Uy": 5.99253e-09,
+            "T": 5.46157e-09,
+            "p_rgh": 1.05515e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 7.75114e-14,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      },
+      "medium": {
+        "cells_per_side": 80,
+        "Nu_0": 8.85929,
+        "Nu_cold": 8.85929,
+        "heat_balance_pct": 0.000102068,
+        "u_max": 65.0491,
+        "y_umax": 0.850234,
+        "v_max": 220.968,
+        "x_vmax": 0.0376391,
+        "Nu_local_max": 17.7876,
+        "y_Nu_local_max": 0.0343613,
+        "first_cell_from_wall": 0.00287665,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 6400,
+          "iterations": 2549,
+          "solver_wall_s": 24.5,
+          "us_per_cell_iteration": 1.4991,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.99755e-09,
+            "Uy": 6.33776e-09,
+            "T": 5.91883e-09,
+            "p_rgh": 1.14561e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 1.50463e-13,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      },
+      "fine": {
+        "cells_per_side": 160,
+        "Nu_0": 8.83315,
+        "Nu_cold": 8.83313,
+        "heat_balance_pct": 0.000163543,
+        "u_max": 64.8917,
+        "y_umax": 0.849987,
+        "v_max": 220.644,
+        "x_vmax": 0.0377444,
+        "Nu_local_max": 17.596,
+        "y_Nu_local_max": 0.0399431,
+        "first_cell_from_wall": 0.00144122,
+        "manifest": {
+          "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+          "openfoam": "v2606",
+          "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+          "solver": "buoyantBoussinesqSimpleFoam",
+          "ranks": 1,
+          "decomposition": {
+            "method": "hierarchical",
+            "n": [
+              1,
+              1,
+              1
+            ]
+          },
+          "cells": 25600,
+          "iterations": 8529,
+          "solver_wall_s": 362.0,
+          "us_per_cell_iteration": 1.658,
+          "converged": true,
+          "final_residuals": {
+            "Ux": 9.99786e-09,
+            "Uy": 6.39181e-09,
+            "T": 6.16915e-09,
+            "p_rgh": 1.09675e-08
+          },
+          "stopped_at_time_limit": false,
+          "mesh": {
+            "max_non_orthogonality_deg": 0.0,
+            "max_skewness": 3.34221e-13,
+            "max_aspect_ratio": 4.0,
+            "mesh_ok": true
+          }
+        }
+      }
+    }
+  }
+}

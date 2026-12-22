@@ -1,0 +1,1 @@
+- cfd (HT-00): de Vahl Davis (1983) laminar square cavity reproduced with OpenFOAM v2606 at Ra = 1e3 to 1e6 on three grids, with GCI and ASME V&V 20 comparison; driver `scripts/cfd/heat_transfer/ht00_square_cavity.py`, record `docs/domains/cfd/runs/ht-00-square-cavity/`.
