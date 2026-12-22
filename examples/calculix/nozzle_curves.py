@@ -46,7 +46,7 @@ def run(workdir: Path, out: Path) -> None:
         "sizes": sizes,
     }
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, indent=1, allow_nan=False) + "\n")
+    out.write_text(json.dumps(report, indent=1, allow_nan=False) + "\n", encoding="utf-8")
 
 
 def _label(size):
@@ -55,7 +55,7 @@ def _label(size):
 
 
 def plot(data: Path, figure_path: Path, table_path: Path, allowable: Allowable):
-    report = json.loads(data.read_text())
+    report = json.loads(data.read_text(encoding="utf-8"))
     sizes = [SizeResult.from_dict(s) for s in report["sizes"]]
     figure = Figure(figsize=(10, 6.2), layout="constrained")
     grid = figure.subplots(2, 3, sharex=True, sharey=True).ravel()
@@ -108,7 +108,7 @@ def plot(data: Path, figure_path: Path, table_path: Path, allowable: Allowable):
     )
     figure_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(figure_path)
-    table_path.write_text(_table(rows, allowable))
+    table_path.write_text(_table(rows, allowable), encoding="utf-8")
 
 
 def _table(rows, allowable):
