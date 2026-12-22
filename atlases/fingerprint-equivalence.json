@@ -57,6 +57,11 @@
       "manifest": "atlases/lifting_lug/a9d7a284a5c8/manifest.yaml",
       "ast-v2": "4be57e863945a0e281363df69f4f2b8dcf3f176e3ad9e2f2a81f12fdc3aa251a"
     },
+    "b364e69a04125eafe255a74718750658a2e18dfd7a944c50fce3ca4b4aad7291": {
+      "workflow_id": "fpso-mooring-full",
+      "manifest": "atlases/fpso_mooring_full/b364e69a0412/manifest.yaml",
+      "ast-v2": "4d6b1d19292969a80721a7cb1aed45b062601f9fec79849cd0ef40b8bb7888b9"
+    },
     "b51a0a69c6d4e46fd6a64c2a7e5273128ecbdaf84afa95e29b2e7f3ad4e0a387": {
       "workflow_id": "mooring-fatigue",
       "manifest": "atlases/mooring_fatigue/b51a0a69c6d4/manifest.yaml",
