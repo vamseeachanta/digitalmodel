@@ -44,8 +44,14 @@ All numbers are screening estimates for review by a qualified CP engineer.
 
 The DNV-RP-B401 edition in the report, the metadata `codes` list and the
 assumptions is read from the results' `standard` field. No edition year is
-hardcoded in the demo. Current densities follow Tables 10-1 and 10-2 and
-Sec. 6.3 as implemented in the backing module.
+hardcoded in the demo. The current-density references are also read from the
+backing module for that edition: for May 2021, Table 8-1 (initial and final),
+Table 8-2 (mean) and Sec. [3.3.8] (buried surfaces). `b401_references` refuses
+a zone citation that is not one of these.
+
+A `--from-cache` build echoes the axes and anode constants saved in the cache
+metadata, not the script's. Any difference from the script is listed under
+"Input check" with an input-mismatch warning.
 
 ## 5. Checks
 

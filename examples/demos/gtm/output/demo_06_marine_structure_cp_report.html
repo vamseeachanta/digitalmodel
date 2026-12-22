@@ -194,7 +194,7 @@ body {
     <h1>Sacrificial-Anode Cathodic Protection — Offshore Structures</h1>
     <div class="subtitle">144 parametric CP-design cases across 3 structure types, 4 climate regions, 3 design lives, and 4 coating profiles</div>
     <div class="case-badge">144 parametric cases analysed overnight</div>
-    <div class="meta">Generated 2026-12-22 07:03 UTC · demo_06</div>
+    <div class="meta">Generated 2026-12-22 08:19 UTC · demo_06</div>
 </div>
 
 <div class="report-body">
@@ -214,8 +214,9 @@ body {
     <p>Each structure is decomposed into exposure zones (splash, tidal,
     submerged, buried-mudline). Per-zone current demand uses the DNV-RP-B401
     design current densities for the selected climate region (initial and
-    final from Table 10-1, mean from Table 10-2, buried surfaces from
-    Sec. 6.3), scaled by each zone's surface area and coating-breakdown factor:
+    final from Table 8-1, mean from Table 8-2, buried surfaces
+    from Sec. [3.3.8]), scaled by each zone's surface area and
+    coating-breakdown factor:
     I<sub>zone</sub> = area &times; f<sub>c</sub> &times; i<sub>c</sub>.
     The splash zone carries no CP current demand in this screening.</p>
 
@@ -231,7 +232,7 @@ body {
     <p>Anodes are distributed across the zones in proportion to each zone's
     fraction of the total final (design) current demand.</p>
     
-            <h3>Applicable Codes & Standards</h3><ul><li>DNV-RP-B401 (May 2021) — Cathodic Protection Design (design current densities Tables 10-1 and 10-2, buried surfaces Sec. 6.3; anode mass from the mean current demand, as implemented in the backing module)</li><li>NACE SP0176 — Corrosion Control of Submerged Areas of Offshore Steel Structures</li><li>ISO 12473 (2006) — General Principles of Cathodic Protection in Seawater</li></ul>
+            <h3>Applicable Codes & Standards</h3><ul><li>DNV-RP-B401 (May 2021) — Cathodic Protection Design (design current densities Table 8-1 initial/final and Table 8-2 mean, buried surfaces Sec. [3.3.8]; anode mass from the mean current demand, as implemented in the backing module)</li><li>NACE SP0176 — Corrosion Control of Submerged Areas of Offshore Steel Structures</li><li>ISO 12473 (2006) — General Principles of Cathodic Protection in Seawater</li></ul>
         </div>
         
 <div class="section"><h2>Screening Verdict</h2>
@@ -373,11 +374,11 @@ body {
         </div>
         
 <div class="section"><h2>Internal screening</h2><p>Internal screening, not for clients.</p></div>
-<div class="section"><h2>Provenance and Inputs</h2><table class="provenance"><tr><th>Run mode</th><td>fresh sweep</td></tr><tr><th>Results generated (UTC)</th><td>2026-12-22T07:03:45Z</td></tr><tr><th>Results file</th><td>demo_06_marine_structure_cp_results.json</td></tr><tr><th>Backing module</th><td>digitalmodel.cathodic_protection.marine_structure_cp</td></tr><tr><th>Edition used</th><td>DNV-RP-B401 (May 2021)</td></tr><tr><th>Structures</th><td>4-leg jacket, monopile, subsea PLET frame</td></tr><tr><th>Climate regions</th><td>tropical, subtropical, temperate, arctic</td></tr><tr><th>Design lives (yr)</th><td>15, 25, 40</td></tr><tr><th>Coating profiles</th><td>bare, good-coating, aged-coating, premium-coating</td></tr><tr><th>Anode net mass (kg)</th><td>200</td></tr><tr><th>Anode capacity (A-h/kg)</th><td>2000</td></tr><tr><th>Utilisation factor</th><td>0.90</td></tr></table><p>Table: run provenance and input echo for this report.</p></div>
+<div class="section"><h2>Provenance and Inputs</h2><table class="provenance"><tr><th>Run mode</th><td>rebuilt from cache (--from-cache); sweep not re-run</td></tr><tr><th>Results generated (UTC)</th><td>2026-12-22T08:14:13Z</td></tr><tr><th>Results file</th><td>demo_06_marine_structure_cp_results.json</td></tr><tr><th>Backing module</th><td>digitalmodel.cathodic_protection.marine_structure_cp</td></tr><tr><th>Edition used</th><td>DNV-RP-B401 (May 2021)</td></tr><tr><th>Inputs shown</th><td>saved with the cached results</td></tr><tr><th>Structures</th><td>4-leg jacket, monopile, subsea PLET frame</td></tr><tr><th>Climate regions</th><td>tropical, subtropical, temperate, arctic</td></tr><tr><th>Design lives (yr)</th><td>15, 25, 40</td></tr><tr><th>Coating profiles</th><td>bare, good-coating, aged-coating, premium-coating</td></tr><tr><th>Anode net mass (kg)</th><td>200</td></tr><tr><th>Anode capacity (A-h/kg)</th><td>2000</td></tr><tr><th>Utilisation factor</th><td>0.90</td></tr><tr><th>Input check</th><td>no difference from this script</td></tr></table><p>Table: run provenance and input echo for this report.</p></div>
 
         <div class="section">
             <h2>Assumptions & Limitations</h2>
-            <ul><li>All engineering computed by digitalmodel.cathodic_protection.marine_structure_cp (DNV-RP-B401 (May 2021)); this demo does not reimplement DNV-RP-B401 math</li><li>Per-zone design current densities from DNV-RP-B401 Tables 10-1 (initial/final) and 10-2 (mean), selected by exposure zone and climate region</li><li>Splash zone carries no CP current demand in this screening; corrosion there is managed by coatings + a corrosion allowance, outside the anode sizing</li><li>Single anode net mass = 200 kg, electrochemical capacity = 2000 A-h/kg (Al-Zn-In), utilisation factor = 0.90</li><li>Structure exposure-zone surface areas are representative screening values for the named structure types (4-leg jacket, XL monopile, subsea PLET frame), not project-specific takeoffs</li><li>Coating-breakdown factors per zone are representative profiles (bare / good / aged / premium); submerged & buried zones are commonly left bare and protected by CP alone</li><li>Anode count = total mass rounded up to whole anodes; anode distribution is proportional to each zone's share of the final (design) current demand</li><li>Anode resistance / individual anode current output (Dwight's equation) and electrolyte resistivity-vs-temperature effects are not included in this screening sizing</li><li>All outputs are preliminary screening estimates requiring review by a qualified CP engineer</li></ul>
+            <ul><li>All engineering computed by digitalmodel.cathodic_protection.marine_structure_cp (DNV-RP-B401 (May 2021)); this demo does not reimplement DNV-RP-B401 math</li><li>Per-zone design current densities from DNV-RP-B401 (May 2021) Table 8-1 (initial/final) and Table 8-2 (mean), buried surfaces Sec. [3.3.8], selected by exposure zone and climate region</li><li>Splash zone carries no CP current demand in this screening; corrosion there is managed by coatings + a corrosion allowance, outside the anode sizing</li><li>Single anode net mass = 200 kg, electrochemical capacity = 2000 A-h/kg (Al-Zn-In), utilisation factor = 0.90</li><li>Structure exposure-zone surface areas are representative screening values for the named structure types (4-leg jacket, XL monopile, subsea PLET frame), not project-specific takeoffs</li><li>Coating-breakdown factors per zone are representative profiles (bare / good / aged / premium); submerged & buried zones are commonly left bare and protected by CP alone</li><li>Anode count = total mass rounded up to whole anodes; anode distribution is proportional to each zone's share of the final (design) current demand</li><li>Anode resistance / individual anode current output (Dwight's equation) and electrolyte resistivity-vs-temperature effects are not included in this screening sizing</li><li>All outputs are preliminary screening estimates requiring review by a qualified CP engineer</li></ul>
         </div>
         
     
@@ -419,7 +420,7 @@ body {
         parametric analysis. All outputs require review by a qualified engineer
         before use in design or operational decisions.
     </p>
-    <p><strong>References:</strong> DNV-RP-B401 (May 2021) — Cathodic Protection Design (design current densities Tables 10-1 and 10-2, buried surfaces Sec. 6.3; anode mass from the mean current demand, as implemented in the backing module) · NACE SP0176 — Corrosion Control of Submerged Areas of Offshore Steel Structures · ISO 12473 (2006) — General Principles of Cathodic Protection in Seawater</p>
+    <p><strong>References:</strong> DNV-RP-B401 (May 2021) — Cathodic Protection Design (design current densities Table 8-1 initial/final and Table 8-2 mean, buried surfaces Sec. [3.3.8]; anode mass from the mean current demand, as implemented in the backing module) · NACE SP0176 — Corrosion Control of Submerged Areas of Offshore Steel Structures · ISO 12473 (2006) — General Principles of Cathodic Protection in Seawater</p>
     <p>© 2026 digitalmodel · aceengineer.com</p>
 </div>
 

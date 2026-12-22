@@ -268,6 +268,10 @@ def test_screening_verdicts_escalate_without_evidence(handler, point):
     assert result["action"] == "escalate"
     assert result["value"] is None
     assert "validation unavailable" in result["reason"]
+    # Missing evidence is not missing coverage: x = 0.5 is inside the grid.
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
+    assert result["disclaimer"] == q.EVIDENCE_DISCLAIMER != q.ESCALATE_DISCLAIMER
     measured = handler(_atlas(dict(MEASURED)), point)
     assert "action" not in measured
     assert measured["screening_status"] in {"pass", "fail"}
@@ -291,3 +295,56 @@ def test_bridge_atlas_is_unavailable_and_saves_without_a_zero(tmp_path):
     reloaded = Atlas.load(atlas.save(tmp_path).parent.parent, "synthetic")
     assert reloaded.validation_available is False
     assert reloaded.validation["max_rel_error"] is None
+
+
+# --- router policies: missing evidence vs missing coverage -------------------
+
+
+def _routed(tmp_path, monkeypatch, validation, x, policy):
+    atlas = _atlas(validation)
+    root = atlas.save(tmp_path / "atlases").parent.parent
+    monkeypatch.setitem(q._HANDLERS, "synthetic", q._handle_utilisation)
+    cfg = {"parametric_query": {"atlas": "synthetic", "atlas_root": str(root),
+                                "point": {"x": x}, "output_dir": str(tmp_path / "out"),
+                                "policy": {"on_out_of_range": policy}}}
+    return q.router(cfg)["parametric_query"]["result"]
+
+
+@pytest.mark.parametrize("policy", ["escalate", "error"])
+def test_router_withholds_verdict_inside_coverage_under_both_policies(tmp_path, monkeypatch, policy):
+    result = _routed(tmp_path, monkeypatch, {}, 0.5, policy)
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
+    assert result["value"] is None and result["action"] == "escalate"
+    assert "screening_status" not in result
+    assert result["disclaimer"] == q.EVIDENCE_DISCLAIMER
+
+
+def test_router_outside_coverage_keeps_its_policy(tmp_path, monkeypatch):
+    result = _routed(tmp_path, monkeypatch, {}, 5.0, "escalate")
+    assert result["in_range"] is False
+    assert result["disclaimer"] == q.ESCALATE_DISCLAIMER
+    with pytest.raises(ValueError, match="out of range"):
+        _routed(tmp_path, monkeypatch, {}, 5.0, "error")
+
+
+# --- drilling riser operability screen ----------------------------------------
+
+
+def test_riser_screen_without_evidence_keeps_coverage(monkeypatch):
+    from digitalmodel.drilling_riser import operability_atlas as oa
+    from digitalmodel.drilling_riser import operability_screening as screening
+
+    real = Atlas.load(oa.REPO_ROOT / "atlases", oa.BASENAME)
+    unvalidated = copy.copy(real)
+    unvalidated.validation = {}
+    assert unvalidated.validation_unavailable_reason
+    monkeypatch.setattr(screening, "_atlas", lambda root: unvalidated)
+    s = screening.screen_operability("rsu_a__drilling", 0.0, 0.0)
+    assert s.light == screening.ESCALATE
+    assert s.in_range is True
+    assert s.governing_utilisation is None
+    assert "held-out validation unavailable" in s.reason
+    # Outside the grid the coverage flag is still False.
+    off = screening.screen_operability("rsu_a__drilling", 99.0, 0.5)
+    assert off.in_range is False and off.light == screening.ESCALATE

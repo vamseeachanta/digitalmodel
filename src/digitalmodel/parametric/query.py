@@ -28,6 +28,11 @@ ESCALATE_DISCLAIMER = (
     "Outside the atlas coverage — routed to a full on-demand run (24h SLA). "
     "No value is extrapolated."
 )
+EVIDENCE_DISCLAIMER = (
+    "Inside the atlas coverage, but the atlas holds no held-out validation "
+    "evidence, so its interpolation error is unknown. No verdict is given; a "
+    "full on-demand run is needed for one."
+)
 
 
 def router(cfg: dict) -> dict:
@@ -126,20 +131,31 @@ def _escalation(atlas: Atlas, reason: str) -> dict[str, Any]:
 
 
 def _unvalidated(atlas: Atlas) -> dict[str, Any] | None:
-    """Escalation for a screening verdict that needs an error band (#2118).
+    """Withheld verdict for an in-coverage point without validation evidence (#2118).
 
     Without held-out validation evidence the interpolation error is unknown,
     not zero, so neither a band nor a pass/fail verdict can be decided from
-    the atlas.
+    the atlas. The point is still inside the atlas coverage: ``in_range``
+    stays True, so the router's out-of-range policy (escalate or error) does
+    not apply, and ``validation_available`` is False with the missing
+    evidence named in ``reason``.
     """
     reason = atlas.validation_unavailable_reason
     if reason is None:
         return None
-    return _escalation(
-        atlas,
-        f"held-out validation unavailable ({reason}); interpolation error is "
-        "unknown, so the verdict is not decidable from the atlas",
-    )
+    return {
+        "value": None,
+        "in_range": True,
+        "validation_available": False,
+        "reason": (
+            f"held-out validation unavailable ({reason}); interpolation error is "
+            "unknown, so the verdict is not decidable from the atlas"
+        ),
+        "action": "escalate",
+        "stale": False,
+        "disclaimer": EVIDENCE_DISCLAIMER,
+        "provenance": _provenance(atlas),
+    }
 
 
 # -- per-workflow handlers ---------------------------------------------------

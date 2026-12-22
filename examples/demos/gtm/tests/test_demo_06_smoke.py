@@ -43,7 +43,7 @@ def test_anode_mass_increases_with_design_life():
 
 
 def test_arctic_demand_exceeds_tropical():
-    """Colder climate => higher current density => higher mean current (Table 10-1)."""
+    """Colder climate => higher current density => higher mean current (May 2021 Table 8-1)."""
     tropical = demo.run_single_case("4-leg jacket", ClimateRegion.TROPICAL, 25.0, "bare")
     arctic = demo.run_single_case("4-leg jacket", ClimateRegion.ARCTIC, 25.0, "bare")
     assert arctic["total_mean_current_A"] > tropical["total_mean_current_A"]
@@ -216,3 +216,86 @@ def test_committed_artifacts_have_no_placeholder_citation():
         if path.suffix == ".html":
             text = text.split("</head>", 1)[1]
         assert _PLACEHOLDER.search(text) is None, path.name
+
+
+#: May 2021 numbering of the design current-density references (#5744).
+MAY_2021_REFS = ("Table 8-1", "Table 8-2", "[3.3.8]")
+OLD_2010_REFS = ("Table 10-1", "Table 10-2", "Tables 10-1", "Sec. 6.3")
+
+
+def test_b401_references_follow_the_edition_and_its_citations():
+    res = demo.run_single_case("4-leg jacket", ClimateRegion.TEMPERATE, 25.0, "bare")
+    assert res["edition_used"] == "2021"
+    assert demo.b401_references([res]) == {
+        "initial_final": "Table 8-1", "mean": "Table 8-2", "buried": "[3.3.8]"}
+    wrong = json.loads(json.dumps(res))
+    wrong["zone_details"][1]["citations"] = ["dnv-rp-b401 2021-05 Table 10-1"]
+    with pytest.raises(ValueError, match="Table 10-1"):
+        demo.b401_references([wrong])
+
+
+def test_report_runbook_and_committed_report_cite_may_2021_numbering(tmp_path):
+    report_path = tmp_path / "report.html"
+    results_path = tmp_path / "results.json"
+    results_path.write_bytes((demo.RESULTS_DIR / demo.RESULTS_NAME).read_bytes())
+    demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
+    root = Path(demo.__file__).resolve().parent
+    texts = {
+        "rebuilt report": report_path.read_text(encoding="utf-8").split("</head>", 1)[1],
+        "committed report": (root / "output" / demo.REPORT_NAME).read_text(
+            encoding="utf-8").split("</head>", 1)[1],
+        "runbook": (root / "docs" / "demo_06_runbook.md").read_text(encoding="utf-8"),
+        "script": Path(demo.__file__).read_text(encoding="utf-8"),
+    }
+    for name, text in texts.items():
+        for ref in OLD_2010_REFS:
+            assert ref not in text, (name, ref)
+    for name in ("rebuilt report", "committed report", "runbook"):
+        for ref in MAY_2021_REFS:
+            assert ref in texts[name], (name, ref)
+    body = texts["rebuilt report"]
+    assert "Table 8-1 initial/final and Table 8-2 mean, buried surfaces Sec. [3.3.8]" in body
+
+
+def _cache_with_mass(tmp_path, mass):
+    data = json.loads((demo.RESULTS_DIR / demo.RESULTS_NAME).read_text(encoding="utf-8"))
+    data["metadata"]["anode_constants"]["anode_net_mass_kg"] = mass
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def test_cached_build_echoes_saved_mass_and_flags_mismatch(tmp_path):
+    results_path = _cache_with_mass(tmp_path, 250.0)
+    report_path = tmp_path / "report.html"
+    demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    assert "<tr><th>Anode net mass (kg)</th><td>250</td></tr>" in body
+    assert "<tr><th>Anode net mass (kg)</th><td>200</td></tr>" not in body
+    assert "anode_net_mass_kg: cache 250, script 200" in body
+    assert "Input mismatch" in body
+    assert "whole 250 kg anodes" in body
+    assert "Single anode net mass = 250 kg" in body
+
+
+def test_cached_build_with_matching_inputs_reports_no_mismatch(tmp_path):
+    results_path = _cache_with_mass(tmp_path, demo.ANODE_NET_MASS_KG)
+    report_path = tmp_path / "report.html"
+    demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    assert "no difference from this script" in body
+    assert "Input mismatch" not in body
+    assert "saved with the cached results" in body
+
+
+def test_provenance_formatter_prints_supplied_inputs():
+    inputs = demo.demo_inputs()
+    inputs["anode_constants"] = dict(inputs["anode_constants"], anode_net_mass_kg=250.0)
+    html = demo._provenance_html({"inputs": inputs, "input_notes": []}, "DNV-RP-B401 (May 2021)")
+    assert "<td>250</td>" in html and "<td>200</td>" not in html
+
+
+def test_cached_inputs_name_missing_keys():
+    inputs, notes = demo.cached_inputs({})
+    assert inputs == demo.demo_inputs()
+    assert all("not recorded in cache" in n for n in notes) and len(notes) == len(demo.INPUT_KEYS)

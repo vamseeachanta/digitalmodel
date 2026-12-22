@@ -78,6 +78,7 @@ from digitalmodel.cathodic_protection.marine_structure_cp import (
     anode_distribution,
     marine_structure_current_demand,
 )
+from digitalmodel.cathodic_protection.b401_tables import edition_source
 
 try:
     from report_template import COLORS, CHART_PALETTE, GTMReportBuilder
@@ -133,7 +134,7 @@ CLIMATE_REGIONS = [
 
 # Structure types — each gives its own exposure-zone area set [m^2].
 # Areas are representative screening values for the named exposure zones
-# (splash zone is not CP-protected per Table 10-1, so it carries 0 demand).
+# (the splash zone carries no CP demand in this screening).
 STRUCTURES: Dict[str, Dict[str, Any]] = {
     "4-leg jacket": {
         "id": "JKT-4L",
@@ -348,6 +349,94 @@ def governing_standard(all_results: List[Dict[str, Any]]) -> str:
             f"expected one DNV-RP-B401 edition across results, got {sorted(standards)}"
         )
     return standards.pop()
+
+
+def b401_references(all_results: List[Dict[str, Any]]) -> Dict[str, str]:
+    """Design-current-density references in the numbering of the edition used.
+
+    Initial and final densities are in the edition's table 1 of the design
+    section, mean densities in its table 2 and buried surfaces in its buried
+    clause (May 2021: Tables 8-1 and 8-2 and [3.3.8]). The labels come from
+    the backing module's edition source, and every citation stored on a zone
+    detail must be one of them, so the report cannot print a table number the
+    module did not cite (#5744).
+    """
+    ok = [r for r in all_results if "error" not in r]
+    editions = {str(r.get("edition_used")) for r in ok}
+    if len(editions) != 1 or "None" in editions:
+        raise ValueError(f"expected one DNV-RP-B401 edition_used, got {sorted(editions)}")
+    edition = editions.pop()
+    source = edition_source(edition)
+    refs = {
+        "initial_final": f"Table {source.table_prefix}-1",
+        "mean": f"Table {source.table_prefix}-2",
+        "buried": source.buried_current_density_section.split(" (", 1)[0],
+    }
+    allowed = {
+        f"{source.revision} {refs['initial_final']}",
+        f"{source.revision} {refs['mean']}",
+        f"{source.revision} {source.buried_current_density_section}",
+    }
+    cited = {
+        c.split(" ", 1)[1]
+        for r in ok for z in r.get("zone_details", []) for c in z.get("citations") or []
+    }
+    if not cited <= allowed:
+        raise ValueError(
+            f"zone citations {sorted(cited - allowed)} are not the {edition} "
+            f"current-density references {sorted(allowed)}"
+        )
+    return refs
+
+
+#: Metadata keys that record the sweep inputs; a cached build echoes these.
+INPUT_KEYS = ("structures", "climate_regions", "design_lives_years", "coating_profiles",
+              "anode_constants")
+
+
+def demo_inputs() -> Dict[str, Any]:
+    """The sweep axes and anode constants as this script defines them."""
+    return {
+        "structures": list(STRUCTURES.keys()),
+        "climate_regions": [c.value for c in CLIMATE_REGIONS],
+        "design_lives_years": list(DESIGN_LIVES),
+        "coating_profiles": list(COATING_PROFILES.keys()),
+        "anode_constants": {
+            "anode_net_mass_kg": ANODE_NET_MASS_KG,
+            "anode_capacity_Ah_kg": ANODE_CAPACITY_AH_KG,
+            "utilization_factor": UTILIZATION_FACTOR,
+        },
+    }
+
+
+def cached_inputs(metadata: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """Inputs saved with a cache, and how they differ from this script's.
+
+    Returns ``(inputs, notes)``. ``inputs`` holds the saved values, falling
+    back to the script's own only for a key the cache does not record; each
+    such fallback and each saved value that differs from the script is named
+    in ``notes``.
+    """
+    current = demo_inputs()
+    inputs: Dict[str, Any] = {}
+    notes: List[str] = []
+    for key in INPUT_KEYS:
+        saved = metadata.get(key)
+        if saved is None:
+            inputs[key] = current[key]
+            notes.append(f"{key} not recorded in cache; script value shown")
+            continue
+        inputs[key] = saved
+        if key == "anode_constants":
+            for name, value in current[key].items():
+                held = saved.get(name)
+                if held is None:
+                    notes.append(f"{name} not recorded in cache")
+                elif float(held) != float(value):
+                    notes.append(f"{name}: cache {held:g}, script {value:g}")
+        elif list(saved) != list(current[key]):
+            notes.append(f"{key}: cache {saved}, script {current[key]}")
+    return inputs, notes
 
 
 # ---------------------------------------------------------------------------
@@ -718,9 +807,14 @@ def build_report(
     print("\n[Report] Building HTML report...")
 
     standard = governing_standard(all_results)
+    refs = b401_references(all_results)
     if fig5 is None:
         fig5 = build_chart_5_anode_distribution(all_results)
     provenance = provenance or {}
+    constants = (provenance.get("inputs") or demo_inputs())["anode_constants"]
+    anode_mass = float(constants["anode_net_mass_kg"])
+    anode_capacity = float(constants["anode_capacity_Ah_kg"])
+    utilisation = float(constants["utilization_factor"])
 
     report = GTMReportBuilder(
         title="Sacrificial-Anode Cathodic Protection — Offshore Structures",
@@ -732,8 +826,9 @@ def build_report(
         case_count=total_cases,
         code_refs=[
             f"{standard} — Cathodic Protection Design (design current densities "
-            "Tables 10-1 and 10-2, buried surfaces Sec. 6.3; anode mass from the "
-            "mean current demand, as implemented in the backing module)",
+            f"{refs['initial_final']} initial/final and {refs['mean']} mean, buried "
+            f"surfaces Sec. {refs['buried']}; anode mass from the mean current "
+            "demand, as implemented in the backing module)",
             "NACE SP0176 — Corrosion Control of Submerged Areas of Offshore Steel Structures",
             "ISO 12473 (2006) — General Principles of Cathodic Protection in Seawater",
         ],
@@ -766,8 +861,9 @@ def build_report(
     <p>Each structure is decomposed into exposure zones (splash, tidal,
     submerged, buried-mudline). Per-zone current demand uses the DNV-RP-B401
     design current densities for the selected climate region (initial and
-    final from Table 10-1, mean from Table 10-2, buried surfaces from
-    Sec. 6.3), scaled by each zone's surface area and coating-breakdown factor:
+    final from {refs['initial_final']}, mean from {refs['mean']}, buried surfaces
+    from Sec. {refs['buried']}), scaled by each zone's surface area and
+    coating-breakdown factor:
     I<sub>zone</sub> = area &times; f<sub>c</sub> &times; i<sub>c</sub>.
     The splash zone carries no CP current demand in this screening.</p>
 
@@ -775,9 +871,9 @@ def build_report(
     <p>Total anode mass is sized from the mean current demand over the design
     life (DNV-RP-B401):
     M = (I<sub>mean</sub> &times; life<sub>yr</sub> &times; 8760) &divide;
-    (capacity &times; utilisation), with capacity = {ANODE_CAPACITY_AH_KG:.0f}
-    A&middot;h/kg (Al-Zn-In), utilisation = {UTILIZATION_FACTOR:.2f}. The anode
-    count is M rounded up to whole {ANODE_NET_MASS_KG:.0f} kg anodes.</p>
+    (capacity &times; utilisation), with capacity = {anode_capacity:.0f}
+    A&middot;h/kg (Al-Zn-In), utilisation = {utilisation:.2f}. The anode
+    count is M rounded up to whole {anode_mass:.0f} kg anodes.</p>
 
     <h3>Anode Distribution</h3>
     <p>Anodes are distributed across the zones in proportion to each zone's
@@ -836,12 +932,13 @@ def build_report(
     report.add_assumptions([
         f"All engineering computed by digitalmodel.cathodic_protection.marine_structure_cp "
         f"({standard}); this demo does not reimplement DNV-RP-B401 math",
-        "Per-zone design current densities from DNV-RP-B401 Tables 10-1 (initial/final) and 10-2 "
-        "(mean), selected by exposure zone and climate region",
+        f"Per-zone design current densities from {standard} {refs['initial_final']} "
+        f"(initial/final) and {refs['mean']} (mean), buried surfaces Sec. {refs['buried']}, "
+        "selected by exposure zone and climate region",
         "Splash zone carries no CP current demand in this screening; corrosion there is managed by "
         "coatings + a corrosion allowance, outside the anode sizing",
-        f"Single anode net mass = {ANODE_NET_MASS_KG:.0f} kg, electrochemical capacity = "
-        f"{ANODE_CAPACITY_AH_KG:.0f} A-h/kg (Al-Zn-In), utilisation factor = {UTILIZATION_FACTOR:.2f}",
+        f"Single anode net mass = {anode_mass:.0f} kg, electrochemical capacity = "
+        f"{anode_capacity:.0f} A-h/kg (Al-Zn-In), utilisation factor = {utilisation:.2f}",
         "Structure exposure-zone surface areas are representative screening values for the named "
         "structure types (4-leg jacket, XL monopile, subsea PLET frame), not project-specific takeoffs",
         "Coating-breakdown factors per zone are representative profiles (bare / good / aged / premium); "
@@ -865,25 +962,42 @@ def build_report(
 
 
 def _provenance_html(provenance: Dict[str, Any], standard: str) -> str:
-    """Input echo: run mode, cache time, module, edition, axes and constants."""
+    """Input echo: run mode, cache time, module, edition, axes and constants.
+
+    Axes and constants come from ``provenance["inputs"]`` (the values saved
+    with a cache) when present, else from this script. Any difference between
+    the two, listed in ``provenance["input_notes"]``, is printed as a warning.
+    """
+    inputs = provenance.get("inputs") or demo_inputs()
+    constants = inputs["anode_constants"]
+    notes = list(provenance.get("input_notes") or [])
     rows = [
         ("Run mode", provenance.get("run_mode", "fresh sweep")),
         ("Results generated (UTC)", provenance.get("generated_utc", "not recorded")),
         ("Results file", provenance.get("results_file", RESULTS_NAME)),
         ("Backing module", BACKING_MODULE),
         ("Edition used", standard),
-        ("Structures", ", ".join(STRUCTURES)),
-        ("Climate regions", ", ".join(c.value for c in CLIMATE_REGIONS)),
-        ("Design lives (yr)", ", ".join(f"{x:.0f}" for x in DESIGN_LIVES)),
-        ("Coating profiles", ", ".join(COATING_PROFILES)),
-        ("Anode net mass (kg)", f"{ANODE_NET_MASS_KG:.0f}"),
-        ("Anode capacity (A-h/kg)", f"{ANODE_CAPACITY_AH_KG:.0f}"),
-        ("Utilisation factor", f"{UTILIZATION_FACTOR:.2f}"),
+        ("Inputs shown", provenance.get("inputs_source", "this script")),
+        ("Structures", ", ".join(inputs["structures"])),
+        ("Climate regions", ", ".join(inputs["climate_regions"])),
+        ("Design lives (yr)", ", ".join(f"{float(x):.0f}" for x in inputs["design_lives_years"])),
+        ("Coating profiles", ", ".join(inputs["coating_profiles"])),
+        ("Anode net mass (kg)", f"{float(constants['anode_net_mass_kg']):.0f}"),
+        ("Anode capacity (A-h/kg)", f"{float(constants['anode_capacity_Ah_kg']):.0f}"),
+        ("Utilisation factor", f"{float(constants['utilization_factor']):.2f}"),
+        ("Input check", "; ".join(notes) if notes else "no difference from this script"),
     ]
     body = "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in rows)
+    warning = (
+        "<p><strong>Input mismatch:</strong> the cached results were not produced "
+        "with this script's inputs. The values above are the cached ones; rerun "
+        "without --from-cache to rebuild them.</p>"
+        if any(":" in n for n in notes) else ""
+    )
     return (
         f'<table class="provenance">{body}</table>'
         "<p>Table: run provenance and input echo for this report.</p>"
+        f"{warning}"
     )
 
 
@@ -975,10 +1089,15 @@ def run_pipeline(
         # Older caches predate the verdict; recompute it from the cached values.
         attach_screening_status(all_results)
         summary_df = pd.DataFrame(data["summary"])
-        generated_utc = data.get("metadata", {}).get("generated_utc")
+        metadata = data.get("metadata", {})
+        generated_utc = metadata.get("generated_utc")
+        inputs, input_notes = cached_inputs(metadata)
         provenance = {
             "run_mode": "rebuilt from cache (--from-cache); sweep not re-run",
             "generated_utc": generated_utc or "not recorded in cache",
+            "inputs": inputs,
+            "input_notes": input_notes,
+            "inputs_source": "saved with the cached results",
         }
         print(f"  Loaded {len(all_results)} cached results from {results_path}")
     else:
@@ -986,7 +1105,9 @@ def run_pipeline(
         all_results = run_parametric_sweep()
         summary_df = build_summary_table(all_results)
         generated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        provenance = {"run_mode": "fresh sweep", "generated_utc": generated_utc}
+        provenance = {"run_mode": "fresh sweep", "generated_utc": generated_utc,
+                      "inputs": demo_inputs(), "input_notes": [],
+                      "inputs_source": "this script"}
     provenance["results_file"] = Path(results_path).name
 
     total_cases = len(all_results)

@@ -56,14 +56,16 @@ def _query(atlas_root: Path, point: dict, out_dir: Path) -> dict:
 def test_in_range_query_without_holdout_validation_escalates(tmp_path: Path):
     """#2118: a sweep grid has no held-out validation, so its interpolation
     error is unknown and the pass/fail verdict escalates rather than reading a
-    zero-width band as certainty."""
+    zero-width band as certainty. The interior point stays inside coverage
+    (in_range True); only the evidence is missing."""
     _save_fowt_atlas(tmp_path / "atlases")
     result = _query(
         tmp_path / "atlases",
         {"watch_circle_radius": 12.5, "mbr_limit_m": 4.5},  # interpolated interior
         tmp_path / "out",
     )
-    assert result["in_range"] is False
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
     assert result["action"] == "escalate"
     assert result["value"] is None
     assert "validation unavailable" in result["reason"]
