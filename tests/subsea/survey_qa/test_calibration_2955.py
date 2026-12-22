@@ -22,6 +22,7 @@ from digitalmodel.subsea.survey_qa import (
     correct_line,
     estimate_pitch_from_lines,
     estimate_yaw_from_lines,
+    match_shift,
     maximum_tvu,
     overlap_check,
     require_flat,
@@ -266,3 +267,61 @@ def test_collapsed_ping_times_are_refused(lines):
     # Distinct beams of one ping share one time stamp: the fixture is accepted.
     assert len(np.unique(a.time_s)) == 401
     check_metadata(meta, [a])
+
+
+# Review round 3 (Codex Acma, 22 Dec 2026): plateaus and ties; exact endpoints.
+
+# Zero-bias reciprocal lines over a 0.5 m mound at x = 99 m. Each full line has
+# 2 m relief, but with a 10 m search only first-line points at x = 10-90 m are
+# compared, all 20 m deep. Before the fix the search returned -4.6875 m, i.e.
+# degrees(atan(-4.687500106 / (2 * 19.975283573))) = -6.692060 deg of pitch.
+EDGE_FEATURE = SyntheticSeabed(20.0, feature_x_m=99.0, feature_y_m=0.0,
+                               feature_height_m=2.0, feature_radius_m=0.5)
+
+
+def edge_pitch_pair():
+    pair = tuple(line(EDGE_FEATURE, s, 4.0, 0.0, PatchBiases()) for s in (1, -1))
+    for v in pair:
+        require_relief(v, minimum_relief_m=1.0)
+    return pair
+
+
+def test_pitch_refuses_a_feature_outside_the_compared_stretch():
+    with pytest.raises(ValueError, match="not identifiable"):
+        estimate_pitch_from_lines(*edge_pitch_pair(), max_shift_m=10.0)
+
+
+def test_run_patch_test_refuses_a_feature_outside_the_compared_stretch():
+    zero = PatchBiases()
+    bad = PatchTestLines(
+        latency=(line(SLOPE, 1, 6.0, 0.0, zero), line(SLOPE, 1, 2.0, 0.0, zero)),
+        pitch=edge_pitch_pair(),
+        roll=(line(FLAT, 1, 4.0, 0.0, zero), line(FLAT, -1, 4.0, 0.0, zero)),
+        yaw=(line(FEATURE, 1, 4.0, -10.0, zero), line(FEATURE, 1, 4.0, 10.0, zero)),
+    )
+    with pytest.raises(ValueError, match="not identifiable"):
+        run_patch_test(bad, max_shift_m=10.0, yaw_feature_y_m=0.0, yaw_y_tolerance_m=1e-9)
+
+
+def test_equally_good_distinct_shifts_are_refused():
+    # Period 8 samples x 0.25 m = 2 m: zero residual at -2, 0 and +2 m within
+    # a 3 m search. Before the fix the first minimum, -2 m, was returned.
+    x = np.arange(0.0, 100.25, 0.25)
+    z = 20.0 + np.resize([0.0, 0.75, 1.0, 0.75, 0.0, -0.75, -1.0, -0.75], x.size)
+    with pytest.raises(ValueError, match="equally good"):
+        match_shift((x, z), (x, z), max_shift_m=3.0, fit_offset=False)
+    # One period: the same profile is matched at zero shift only.
+    assert match_shift((x, z), (x, z), max_shift_m=1.5, fit_offset=False) == pytest.approx(
+        0.0, abs=1e-6)
+
+
+def test_optimum_just_inside_the_search_bound_is_accepted():
+    # The matched shift is 2 * 22.4625 * tan(1 deg) = 0.784169 m (22.4625 m is
+    # the mean retained depth); atan(0.784169 / (2 * 22.5)) = 0.998334 deg with
+    # the 22.5 m mean nadir depth. With 0.79 m the last coarse point used to be
+    # 0.771136 m and the result was refused; the grid now holds the exact
+    # endpoint and the optimum is refined before the bound is judged.
+    a, b = (line(SLOPE, s, 4.0, 0.0, PatchBiases(pitch_deg=1.0)) for s in (1, -1))
+    assert estimate_pitch_from_lines(a, b, max_shift_m=0.79) == pytest.approx(0.998334, abs=1e-6)
+    with pytest.raises(ValueError, match="search boundary"):
+        estimate_pitch_from_lines(a, b, max_shift_m=0.78)

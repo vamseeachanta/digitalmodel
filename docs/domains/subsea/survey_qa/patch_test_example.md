@@ -164,10 +164,16 @@ Plan view (x along track, y across track)
 between one profile and the other shifted by `dx` (linear interpolation), over
 a fixed set of points, with a coarse scan then a bounded scalar search. `d` is
 the mean nadir depth of the first pitch line. `match_shift` refuses a shift it
-cannot identify (the rms difference changes by less than 1e-6 m across the
-search, after removing the vertical offset for yaw; a flat bed, or a plane
-slope in the yaw fit) and an optimum on the search boundary, where the true
-shift may lie outside `max_shift_m`. Pitch lines must share the line offset and
+cannot identify: the compared first-profile points vary by less than 1e-6 m
+(less their best-fit line for yaw; a feature outside the compared stretch, a
+flat bed, or a plane slope in the yaw fit), the rms difference changes by less
+than 1e-6 m across the search, or a shift more than one grid step from the
+optimum matches within 1e-6 m rms (a plateau or several equally good minima,
+as on a periodic profile). It also refuses an optimum on the search boundary,
+where the true shift may lie outside `max_shift_m`; the scan includes both
+exact endpoints and refines the optimum before judging the bound. The 1e-6 m
+floor is numerical: a noise-level plateau in noisy data is not detected,
+since no noise level is assumed. Pitch lines must share the line offset and
 each have a nadir beam; every estimator selects each line's beam once, from the
 sorted beams, and uses it for both the profile and the lever arm.
 

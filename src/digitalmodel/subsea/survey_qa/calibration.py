@@ -276,11 +276,22 @@ def match_shift(
     not change with dx. A coarse scan over +/-max_shift_m precedes a bounded
     scalar refinement. The matched profiles need relief (see require_relief).
 
-    Refused, rather than returned: a shift that is not identifiable (the root
-    mean square depth difference changes by less than IDENTIFIABLE_RMS_M over
-    the whole search, after removing the mean when fit_offset; e.g. a flat bed,
-    or a plane slope with a free vertical offset), and an optimum on the search
-    boundary (the true shift may lie outside +/-max_shift_m).
+    Refused, rather than returned, when the shift is not identifiable:
+
+    * the retained first-profile points vary by less than IDENTIFIABLE_RMS_M
+      (less their best-fit line when fit_offset), e.g. a feature outside the
+      compared stretch, a flat bed, or a plane slope with a free offset;
+    * the rms depth difference changes by less than IDENTIFIABLE_RMS_M over
+      the whole search;
+    * a grid shift more than one grid step from the refined optimum matches
+      within IDENTIFIABLE_RMS_M rms of it (a plateau or several equally good
+      minima, e.g. a periodic profile);
+
+    and when the optimum lies on the search boundary (the true shift may lie
+    outside +/-max_shift_m). The grid includes both exact endpoints and the
+    optimum is refined before the bound is judged active. IDENTIFIABLE_RMS_M
+    is a numerical floor: noisy data are not screened for a noise-level
+    plateau, since no noise level is assumed.
     """
     xa, za = first
     xb, zb = second
@@ -296,25 +307,55 @@ def match_shift(
             diff = diff - diff.mean()
         return float(np.mean(diff * diff))
 
+    unidentifiable = (
+        "shift is not identifiable: {why} over +/-" + f"{limit:g} m"
+        + (" after removing the vertical offset" if fit_offset else "")
+        + " (seabed lacks along-track relief for this test)")
+    # The retained first-profile points are the only data the cost compares; a
+    # profile without relief there matches any stretch of equal depth.
+    if fit_offset:
+        # With a free offset a plane slope is matched by every shift as well,
+        # so only the departure from the best-fit line carries information.
+        info = float(np.ptp(za - np.polyval(np.polyfit(xa, za, 1), xa)))
+    else:
+        info = float(np.ptp(za))
+    if info < IDENTIFIABLE_RMS_M:
+        raise ValueError(unidentifiable.format(
+            why=f"the retained profile varies by less than {IDENTIFIABLE_RMS_M:g} m"))
+
     spacing = float(np.min(np.diff(xb))) if len(xb) > 1 else limit
-    step = max(spacing / 4.0, limit / 4000.0)
-    grid = np.arange(-limit, limit + step / 2, step)
+    # Grid includes both exact endpoints so a bound test is not set by a grid gap.
+    count = int(np.ceil(2.0 * limit / max(spacing / 4.0, limit / 4000.0))) + 1
+    grid = np.linspace(-limit, limit, count)
+    step = float(grid[1] - grid[0])
     costs = np.array([cost(dx) for dx in grid])
-    if np.sqrt(costs.max()) - np.sqrt(costs.min()) < IDENTIFIABLE_RMS_M:
-        raise ValueError(
-            "shift is not identifiable: the profiles' rms depth difference changes by "
-            f"less than {IDENTIFIABLE_RMS_M:g} m over +/-{limit:g} m"
-            + (" after removing the vertical offset" if fit_offset else "")
-            + " (seabed lacks along-track relief for this test)")
+    rms = np.sqrt(costs)
+    if rms.max() - rms.min() < IDENTIFIABLE_RMS_M:
+        raise ValueError(unidentifiable.format(
+            why=f"the profiles' rms depth difference changes by less than "
+                f"{IDENTIFIABLE_RMS_M:g} m"))
     index = int(np.argmin(costs))
-    if index in (0, len(grid) - 1):
-        raise ValueError(f"shift optimum lies on the search boundary +/-{limit:g} m; "
-                         "widen max_shift_m")
     best = grid[index]
     lo, hi = max(-limit, best - step), min(limit, best + step)
-    result = minimize_scalar(cost, bounds=(lo, hi), method="bounded",
-                             options={"xatol": 1e-9})
-    return float(result.x)
+    result = float(minimize_scalar(cost, bounds=(lo, hi), method="bounded",
+                                   options={"xatol": 1e-9}).x)
+    best_rms = min(float(np.sqrt(cost(result))), float(rms[index]))
+    # A unique optimum: every shift as good as the best (rms within
+    # IDENTIFIABLE_RMS_M) lies within one grid step of it. A plateau or several
+    # equally good minima leave the shift undetermined.
+    ties = grid[rms - best_rms < IDENTIFIABLE_RMS_M]
+    if np.any(np.abs(ties - result) > step * (1.0 + 1e-9)):
+        raise ValueError(
+            "shift is not identifiable: shifts from "
+            f"{ties.min():.6g} to {ties.max():.6g} m match within {IDENTIFIABLE_RMS_M:g} m "
+            "rms (a plateau or several equally good minima)")
+    # The bound is active only when the refined optimum sits on it, or the
+    # endpoint itself is at least as good as the refined point.
+    if limit - abs(result) <= 1e-6 * max(1.0, limit) or (
+            index in (0, len(grid) - 1) and costs[index] <= cost(result)):
+        raise ValueError(f"shift optimum lies on the search boundary +/-{limit:g} m; "
+                         "widen max_shift_m")
+    return result
 
 
 def require_relief(line: SwathLine, *, minimum_relief_m: float, beam_m: float = 0.0) -> None:
