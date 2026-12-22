@@ -409,6 +409,57 @@ def demo_inputs() -> Dict[str, Any]:
     }
 
 
+#: Metadata keys that record the reference case of the summary table and charts.
+REFERENCE_KEYS = ("reference_design_life_years", "reference_coating")
+
+
+def demo_reference() -> Dict[str, Any]:
+    """The reference design life and coating as this script defines them."""
+    return {"reference_design_life_years": REFERENCE_DESIGN_LIFE,
+            "reference_coating": REFERENCE_COATING}
+
+
+def cached_reference(metadata: Dict[str, Any], summary: List[Dict[str, Any]],
+                     inputs: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """Reference life and coating of a cache, and how they differ from this script's.
+
+    The cached summary table was built at the saved reference, so the report
+    labels it, and builds the charts, at that reference. A cache that does not
+    record it falls back to the single life and coating of its summary rows,
+    else to the script's (named in ``notes``). A reference that is not on the
+    cached sweep axes is also named.
+    """
+    current = demo_reference()
+    summary_key = {"reference_design_life_years": "Life (yr)", "reference_coating": "Coating"}
+    reference: Dict[str, Any] = {}
+    notes: List[str] = []
+    for key in REFERENCE_KEYS:
+        saved = metadata.get(key)
+        if saved is None:
+            seen = {row.get(summary_key[key]) for row in summary} - {None}
+            if len(seen) == 1:
+                saved = seen.pop()
+                notes.append(f"{key} not recorded in cache; taken from the cached summary")
+            else:
+                reference[key] = current[key]
+                notes.append(f"{key} not recorded in cache; script value shown")
+                continue
+        reference[key] = saved
+        same = (float(saved) == float(current[key]) if key == "reference_design_life_years"
+                else saved == current[key])
+        if not same:
+            notes.append(f"{key}: cache {saved}, script {current[key]}")
+    lives = [float(x) for x in inputs.get("design_lives_years") or []]
+    if lives and float(reference["reference_design_life_years"]) not in lives:
+        notes.append(f"reference_design_life_years: {reference['reference_design_life_years']} "
+                     f"is not on the cached design lives {lives}")
+    coatings = list(inputs.get("coating_profiles") or [])
+    if coatings and reference["reference_coating"] not in coatings:
+        notes.append(f"reference_coating: {reference['reference_coating']} "
+                     f"is not on the cached coating profiles {coatings}")
+    return reference, notes
+
+
 def cached_inputs(metadata: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
     """Inputs saved with a cache, and how they differ from this script's.
 
@@ -493,15 +544,19 @@ def run_parametric_sweep() -> List[Dict[str, Any]]:
 # Summary DataFrame
 # ---------------------------------------------------------------------------
 
-def build_summary_table(all_results: List[Dict[str, Any]]) -> pd.DataFrame:
+def build_summary_table(
+    all_results: List[Dict[str, Any]],
+    ref_life: float = REFERENCE_DESIGN_LIFE,
+    ref_coating: str = REFERENCE_COATING,
+) -> pd.DataFrame:
     """Summary at the reference design life + coating, one row per structure x climate."""
     rows = []
     for r in all_results:
         if "error" in r:
             continue
         if (
-            r["design_life_years"] == REFERENCE_DESIGN_LIFE
-            and r["coating_profile"] == REFERENCE_COATING
+            r["design_life_years"] == ref_life
+            and r["coating_profile"] == ref_coating
         ):
             rows.append({
                 "Structure": r["structure"],
@@ -520,7 +575,11 @@ def build_summary_table(all_results: List[Dict[str, Any]]) -> pd.DataFrame:
 # Chart 1 (HERO): per-zone current-demand heatmap
 # ---------------------------------------------------------------------------
 
-def build_chart_1_zone_heatmap(all_results: List[Dict[str, Any]]) -> go.Figure:
+def build_chart_1_zone_heatmap(
+    all_results: List[Dict[str, Any]],
+    ref_life: float = REFERENCE_DESIGN_LIFE,
+    ref_coating: str = REFERENCE_COATING,
+) -> go.Figure:
     """Heatmap: zones (Y) x climate region (X), cell = final current demand [A].
 
     Uses the reference structure (4-leg jacket) at reference life + coating so
@@ -544,8 +603,8 @@ def build_chart_1_zone_heatmap(all_results: List[Dict[str, Any]]) -> go.Figure:
                 if "error" not in r
                 and r["structure"] == ref_structure
                 and r["climate_region"] == climate
-                and r["design_life_years"] == REFERENCE_DESIGN_LIFE
-                and r["coating_profile"] == REFERENCE_COATING
+                and r["design_life_years"] == ref_life
+                and r["coating_profile"] == ref_coating
             ]
             val = 0.0
             if match:
@@ -574,7 +633,7 @@ def build_chart_1_zone_heatmap(all_results: List[Dict[str, Any]]) -> go.Figure:
     fig.update_layout(
         title=dict(
             text=f"Per-Zone Final Current Demand — {ref_structure} "
-            f"({REFERENCE_COATING}, {int(REFERENCE_DESIGN_LIFE)} yr)",
+            f"({ref_coating}, {int(ref_life)} yr)",
             font=dict(size=18),
         ),
         xaxis_title="Climate Region",
@@ -589,7 +648,11 @@ def build_chart_1_zone_heatmap(all_results: List[Dict[str, Any]]) -> go.Figure:
 # Chart 2: anode mass vs design life (one line per structure)
 # ---------------------------------------------------------------------------
 
-def build_chart_2_mass_vs_life(all_results: List[Dict[str, Any]]) -> go.Figure:
+def build_chart_2_mass_vs_life(
+    all_results: List[Dict[str, Any]],
+    ref_life: float = REFERENCE_DESIGN_LIFE,
+    ref_coating: str = REFERENCE_COATING,
+) -> go.Figure:
     """X: design life (yr), Y: total anode mass (kg). One line per structure type.
 
     Reference coating + temperate climate.
@@ -608,7 +671,7 @@ def build_chart_2_mass_vs_life(all_results: List[Dict[str, Any]]) -> go.Figure:
                 and r["structure"] == structure_key
                 and r["climate_region"] == ref_climate
                 and r["design_life_years"] == life
-                and r["coating_profile"] == REFERENCE_COATING
+                and r["coating_profile"] == ref_coating
             ]
             if match:
                 lives.append(life)
@@ -625,7 +688,7 @@ def build_chart_2_mass_vs_life(all_results: List[Dict[str, Any]]) -> go.Figure:
 
     fig.update_layout(
         title=dict(
-            text=f"Total Anode Mass vs Design Life ({ref_climate}, {REFERENCE_COATING})",
+            text=f"Total Anode Mass vs Design Life ({ref_climate}, {ref_coating})",
             font=dict(size=18),
         ),
         xaxis_title="Design Life (years)",
@@ -640,7 +703,11 @@ def build_chart_2_mass_vs_life(all_results: List[Dict[str, Any]]) -> go.Figure:
 # Chart 3: climate-region sensitivity (grouped bars, mean current)
 # ---------------------------------------------------------------------------
 
-def build_chart_3_climate_sensitivity(all_results: List[Dict[str, Any]]) -> go.Figure:
+def build_chart_3_climate_sensitivity(
+    all_results: List[Dict[str, Any]],
+    ref_life: float = REFERENCE_DESIGN_LIFE,
+    ref_coating: str = REFERENCE_COATING,
+) -> go.Figure:
     """X: climate, Y: total mean current demand (A). Grouped bars per structure.
 
     Reference life + coating.
@@ -657,8 +724,8 @@ def build_chart_3_climate_sensitivity(all_results: List[Dict[str, Any]]) -> go.F
                 if "error" not in r
                 and r["structure"] == structure_key
                 and r["climate_region"] == climate
-                and r["design_life_years"] == REFERENCE_DESIGN_LIFE
-                and r["coating_profile"] == REFERENCE_COATING
+                and r["design_life_years"] == ref_life
+                and r["coating_profile"] == ref_coating
             ]
             currents.append(match[0]["total_mean_current_A"] if match else 0.0)
         fig.add_trace(go.Bar(
@@ -672,7 +739,7 @@ def build_chart_3_climate_sensitivity(all_results: List[Dict[str, Any]]) -> go.F
     fig.update_layout(
         title=dict(
             text=f"Climate-Region Sensitivity — Mean Current Demand "
-            f"({REFERENCE_COATING}, {int(REFERENCE_DESIGN_LIFE)} yr)",
+            f"({ref_coating}, {int(ref_life)} yr)",
             font=dict(size=18),
         ),
         xaxis_title="Climate Region",
@@ -688,7 +755,11 @@ def build_chart_3_climate_sensitivity(all_results: List[Dict[str, Any]]) -> go.F
 # Chart 4: coating-breakdown impact (grouped bars, anode mass)
 # ---------------------------------------------------------------------------
 
-def build_chart_4_coating_impact(all_results: List[Dict[str, Any]]) -> go.Figure:
+def build_chart_4_coating_impact(
+    all_results: List[Dict[str, Any]],
+    ref_life: float = REFERENCE_DESIGN_LIFE,
+    ref_coating: str = REFERENCE_COATING,
+) -> go.Figure:
     """X: coating profile, Y: total anode mass (kg). Grouped bars per structure.
 
     Reference life + temperate climate.
@@ -706,7 +777,7 @@ def build_chart_4_coating_impact(all_results: List[Dict[str, Any]]) -> go.Figure
                 if "error" not in r
                 and r["structure"] == structure_key
                 and r["climate_region"] == ref_climate
-                and r["design_life_years"] == REFERENCE_DESIGN_LIFE
+                and r["design_life_years"] == ref_life
                 and r["coating_profile"] == coating
             ]
             masses.append(match[0]["total_anode_mass_kg"] if match else 0.0)
@@ -721,7 +792,7 @@ def build_chart_4_coating_impact(all_results: List[Dict[str, Any]]) -> go.Figure
     fig.update_layout(
         title=dict(
             text=f"Coating-Breakdown Impact on Anode Mass "
-            f"({ref_climate}, {int(REFERENCE_DESIGN_LIFE)} yr)",
+            f"({ref_climate}, {int(ref_life)} yr)",
             font=dict(size=18),
         ),
         xaxis_title="Coating Profile",
@@ -737,7 +808,11 @@ def build_chart_4_coating_impact(all_results: List[Dict[str, Any]]) -> go.Figure
 # Chart 5: per-zone anode distribution (stacked bars, anode count)
 # ---------------------------------------------------------------------------
 
-def build_chart_5_anode_distribution(all_results: List[Dict[str, Any]]) -> go.Figure:
+def build_chart_5_anode_distribution(
+    all_results: List[Dict[str, Any]],
+    ref_life: float = REFERENCE_DESIGN_LIFE,
+    ref_coating: str = REFERENCE_COATING,
+) -> go.Figure:
     """X: structure, Y: anode count, stacked by exposure zone.
 
     Reference life + coating, temperate climate. Counts are the backing
@@ -758,8 +833,8 @@ def build_chart_5_anode_distribution(all_results: List[Dict[str, Any]]) -> go.Fi
             if "error" not in r
             and r["structure"] == structure_key
             and r["climate_region"] == ref_climate
-            and r["design_life_years"] == REFERENCE_DESIGN_LIFE
-            and r["coating_profile"] == REFERENCE_COATING
+            and r["design_life_years"] == ref_life
+            and r["coating_profile"] == ref_coating
         ]
         cases[structure_key] = match[0]["anode_distribution"] if match else {}
 
@@ -775,7 +850,7 @@ def build_chart_5_anode_distribution(all_results: List[Dict[str, Any]]) -> go.Fi
     fig.update_layout(
         title=dict(
             text=f"Anode Distribution by Exposure Zone "
-            f"({ref_climate}, {REFERENCE_COATING}, {int(REFERENCE_DESIGN_LIFE)} yr)",
+            f"({ref_climate}, {ref_coating}, {int(ref_life)} yr)",
             font=dict(size=18),
         ),
         xaxis_title="Structure Type",
@@ -803,7 +878,14 @@ def build_report(
     fig5: Optional[go.Figure] = None,
     provenance: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Build the branded HTML report mirroring the GTM demo style."""
+    """Build the branded HTML report mirroring the GTM demo style.
+
+    The summary heading names ``provenance["reference"]`` (the reference life
+    and coating the summary and charts were built at), else the script's.
+    """
+    reference = (provenance or {}).get("reference") or demo_reference()
+    ref_life = float(reference["reference_design_life_years"])
+    ref_coating = reference["reference_coating"]
     print("\n[Report] Building HTML report...")
 
     standard = governing_standard(all_results)
@@ -920,7 +1002,7 @@ def build_report(
     )
 
     report.add_table(
-        f"Summary: CP Design at {int(REFERENCE_DESIGN_LIFE)}-yr Life, {REFERENCE_COATING}",
+        f"Summary: CP Design at {ref_life:g}-yr Life, {ref_coating}",
         summary_df,
         subtitle="Mean current demand, total anode mass, and anode count per structure and climate region.",
     )
@@ -969,6 +1051,7 @@ def _provenance_html(provenance: Dict[str, Any], standard: str) -> str:
     the two, listed in ``provenance["input_notes"]``, is printed as a warning.
     """
     inputs = provenance.get("inputs") or demo_inputs()
+    reference = provenance.get("reference") or demo_reference()
     constants = inputs["anode_constants"]
     notes = list(provenance.get("input_notes") or [])
     rows = [
@@ -985,6 +1068,8 @@ def _provenance_html(provenance: Dict[str, Any], standard: str) -> str:
         ("Anode net mass (kg)", f"{float(constants['anode_net_mass_kg']):.0f}"),
         ("Anode capacity (A-h/kg)", f"{float(constants['anode_capacity_Ah_kg']):.0f}"),
         ("Utilisation factor", f"{float(constants['utilization_factor']):.2f}"),
+        ("Reference design life (yr)", f"{float(reference['reference_design_life_years']):g}"),
+        ("Reference coating", reference["reference_coating"]),
         ("Input check", "; ".join(notes) if notes else "no difference from this script"),
     ]
     body = "".join(f"<tr><th>{k}</th><td>{v}</td></tr>" for k, v in rows)
@@ -1092,12 +1177,15 @@ def run_pipeline(
         metadata = data.get("metadata", {})
         generated_utc = metadata.get("generated_utc")
         inputs, input_notes = cached_inputs(metadata)
+        reference, reference_notes = cached_reference(metadata, data["summary"], inputs)
+        input_notes = input_notes + reference_notes
         provenance = {
             "run_mode": "rebuilt from cache (--from-cache); sweep not re-run",
             "generated_utc": generated_utc or "not recorded in cache",
             "inputs": inputs,
             "input_notes": input_notes,
             "inputs_source": "saved with the cached results",
+            "reference": reference,
         }
         print(f"  Loaded {len(all_results)} cached results from {results_path}")
     else:
@@ -1107,17 +1195,20 @@ def run_pipeline(
         generated_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         provenance = {"run_mode": "fresh sweep", "generated_utc": generated_utc,
                       "inputs": demo_inputs(), "input_notes": [],
-                      "inputs_source": "this script"}
+                      "inputs_source": "this script", "reference": demo_reference()}
     provenance["results_file"] = Path(results_path).name
 
     total_cases = len(all_results)
 
     print("\n[3/5] Building charts...")
-    fig1 = build_chart_1_zone_heatmap(all_results)
-    fig2 = build_chart_2_mass_vs_life(all_results)
-    fig3 = build_chart_3_climate_sensitivity(all_results)
-    fig4 = build_chart_4_coating_impact(all_results)
-    fig5 = build_chart_5_anode_distribution(all_results)
+    ref = provenance["reference"]
+    ref_args = dict(ref_life=float(ref["reference_design_life_years"]),
+                    ref_coating=ref["reference_coating"])
+    fig1 = build_chart_1_zone_heatmap(all_results, **ref_args)
+    fig2 = build_chart_2_mass_vs_life(all_results, **ref_args)
+    fig3 = build_chart_3_climate_sensitivity(all_results, **ref_args)
+    fig4 = build_chart_4_coating_impact(all_results, **ref_args)
+    fig5 = build_chart_5_anode_distribution(all_results, **ref_args)
 
     print("\n[4/5] Building HTML report...")
     report_path = (

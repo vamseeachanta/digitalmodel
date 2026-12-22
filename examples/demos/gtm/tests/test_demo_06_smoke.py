@@ -43,7 +43,7 @@ def test_anode_mass_increases_with_design_life():
 
 
 def test_arctic_demand_exceeds_tropical():
-    """Colder climate => higher current density => higher mean current (May 2021 Table 8-1)."""
+    """Colder climate => higher mean current density => higher mean current (May 2021 Table 8-2)."""
     tropical = demo.run_single_case("4-leg jacket", ClimateRegion.TROPICAL, 25.0, "bare")
     arctic = demo.run_single_case("4-leg jacket", ClimateRegion.ARCTIC, 25.0, "bare")
     assert arctic["total_mean_current_A"] > tropical["total_mean_current_A"]
@@ -299,3 +299,67 @@ def test_cached_inputs_name_missing_keys():
     inputs, notes = demo.cached_inputs({})
     assert inputs == demo.demo_inputs()
     assert all("not recorded in cache" in n for n in notes) and len(notes) == len(demo.INPUT_KEYS)
+
+
+def _cache_with_reference(tmp_path, life, coating):
+    """A cache whose summary was built at another reference, with the sweep axes unchanged."""
+    data = json.loads((demo.RESULTS_DIR / demo.RESULTS_NAME).read_text(encoding="utf-8"))
+    data["metadata"]["reference_design_life_years"] = life
+    data["metadata"]["reference_coating"] = coating
+    data["summary"] = demo.build_summary_table(
+        data["results"], ref_life=life, ref_coating=coating).to_dict(orient="records")
+    path = tmp_path / "results.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path, data
+
+
+def test_cached_build_labels_summary_and_charts_at_the_saved_reference(tmp_path):
+    """#5744 round 3: a 15-year cached summary is not headed or charted as 25 years."""
+    assert demo.REFERENCE_DESIGN_LIFE == 25.0 and 15.0 in demo.DESIGN_LIVES
+    results_path, data = _cache_with_reference(tmp_path, 15.0, "bare")
+    report_path = tmp_path / "report.html"
+    all_results, _, _ = demo.run_pipeline(
+        from_cache=True, output_path=report_path, results_path=results_path)
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    assert "Summary: CP Design at 15-yr Life, bare" in body
+    assert "Summary: CP Design at 25-yr Life" not in body
+    assert "(temperate, bare, 15 yr)" in body
+    assert "(temperate, good-coating, 25 yr)" not in body
+    assert "<tr><th>Reference design life (yr)</th><td>15</td></tr>" in body
+    assert "<tr><th>Reference coating</th><td>bare</td></tr>" in body
+    assert "reference_design_life_years: cache 15.0, script 25.0" in body
+    assert "reference_coating: cache bare, script good-coating" in body
+    assert "Input mismatch" in body
+    # Chart 5 plots the 15-year bare cases that the summary holds.
+    fig5 = demo.build_chart_5_anode_distribution(all_results, ref_life=15.0, ref_coating="bare")
+    jacket = next(r for r in data["results"] if r["structure"] == "4-leg jacket"
+                  and r["climate_region"] == "temperate" and r["design_life_years"] == 15.0
+                  and r["coating_profile"] == "bare")
+    stacked = sum(trace.y[0] for trace in fig5.data)
+    assert stacked == sum(jacket["anode_distribution"].values())
+    summary_rows = [r for r in data["summary"] if r["Structure"] == "4-leg jacket"]
+    assert summary_rows and all(r["Life (yr)"] == 15 and r["Coating"] == "bare" for r in summary_rows)
+
+
+def test_cached_reference_falls_back_to_the_summary_then_the_script():
+    summary = [{"Life (yr)": 15, "Coating": "bare"}, {"Life (yr)": 15, "Coating": "bare"}]
+    inputs = demo.demo_inputs()
+    reference, notes = demo.cached_reference({}, summary, inputs)
+    assert reference == {"reference_design_life_years": 15, "reference_coating": "bare"}
+    assert any("taken from the cached summary" in n for n in notes)
+    assert any(n.startswith("reference_design_life_years: cache 15") for n in notes)
+    reference, notes = demo.cached_reference({}, [], inputs)
+    assert reference == demo.demo_reference()
+    assert sum("script value shown" in n for n in notes) == 2
+    reference, notes = demo.cached_reference(
+        {"reference_design_life_years": 30.0, "reference_coating": "good-coating"}, [], inputs)
+    assert any("is not on the cached design lives" in n for n in notes)
+
+
+def test_cached_build_at_the_script_reference_reports_no_mismatch(tmp_path):
+    results_path, _ = _cache_with_reference(tmp_path, demo.REFERENCE_DESIGN_LIFE, demo.REFERENCE_COATING)
+    report_path = tmp_path / "report.html"
+    demo.run_pipeline(from_cache=True, output_path=report_path, results_path=results_path)
+    body = report_path.read_text(encoding="utf-8").split("</head>", 1)[1]
+    assert "Summary: CP Design at 25-yr Life, good-coating" in body
+    assert "no difference from this script" in body and "Input mismatch" not in body

@@ -35,6 +35,12 @@ EVIDENCE_DISCLAIMER = (
 )
 
 
+WITHHELD_DISCLAIMER = (
+    "Inside the atlas coverage, but the interpolated answer here gives no "
+    "decidable verdict. No verdict is given; a full on-demand run is needed for one."
+)
+
+
 def router(cfg: dict) -> dict:
     settings = cfg.get("parametric_query") or {}
     basename = settings.get("atlas")
@@ -158,6 +164,25 @@ def _unvalidated(atlas: Atlas) -> dict[str, Any] | None:
     }
 
 
+def _withheld(atlas: Atlas, reason: str) -> dict[str, Any]:
+    """Withheld verdict for an in-coverage point whose atlas answer decides nothing.
+
+    The point is inside the atlas coverage and the atlas holds validation
+    evidence, so ``in_range`` and ``validation_available`` stay True and the
+    router's out-of-range policy does not apply.
+    """
+    return {
+        "value": None,
+        "in_range": True,
+        "validation_available": True,
+        "reason": reason,
+        "action": "escalate",
+        "stale": False,
+        "disclaimer": WITHHELD_DISCLAIMER,
+        "provenance": _provenance(atlas),
+    }
+
+
 # -- per-workflow handlers ---------------------------------------------------
 
 
@@ -258,12 +283,19 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
-    capacity = prediction.value
-    if capacity <= 0:
-        return _escalation(atlas, "non-positive capacity")
+    # Evidence first: without validation no verdict is decidable, whatever the
+    # capacity. Then a non-positive capacity at an in-grid point is still
+    # inside the coverage; only the utilisation is undefined (#5744 review r3).
     unvalidated = _unvalidated(atlas)
     if unvalidated is not None:
         return unvalidated
+    capacity = prediction.value
+    if capacity <= 0:
+        return _withheld(
+            atlas,
+            f"interpolated capacity {capacity:g} kN is not positive inside the atlas "
+            "coverage; utilisation is undefined",
+        )
     demand = float(point["demand_kN"])
     fos = float(point.get("factor_of_safety", 1.0))
     e = atlas.local_error(point)

@@ -348,3 +348,55 @@ def test_riser_screen_without_evidence_keeps_coverage(monkeypatch):
     # Outside the grid the coverage flag is still False.
     off = screening.screen_operability("rsu_a__drilling", 99.0, 0.5)
     assert off.in_range is False and off.light == screening.ESCALATE
+
+
+# --- zero capacity at an in-grid point (#5744 review round 3) ------------------
+
+
+def _capacity_atlas(validation):
+    """Linear capacity sweep [0, 1] kN at x = [0, 1]: x = 0 is in the grid with zero capacity."""
+    return Atlas(
+        basename="synthetic_capacity", atlas_id="0123456789ac", physics="linear",
+        response="capacity_kN", axes=[Axis(name="x", grid=[0.0, 1.0])],
+        grid=pd.DataFrame({"x": [0.0, 1.0], "capacity_kN": [0.0, 1.0]}),
+        validation=validation, provenance={"kind": "computed"},
+    )
+
+
+def _routed_capacity(tmp_path, monkeypatch, validation, policy):
+    root = _capacity_atlas(validation).save(tmp_path / "atlases").parent.parent
+    monkeypatch.setitem(q._HANDLERS, "synthetic_capacity", q._handle_capacity_demand)
+    cfg = {"parametric_query": {"atlas": "synthetic_capacity", "atlas_root": str(root),
+                                "point": {"x": 0.0, "demand_kN": 1.0},
+                                "output_dir": str(tmp_path / "out"),
+                                "policy": {"on_out_of_range": policy}}}
+    return q.router(cfg)["parametric_query"]["result"]
+
+
+@pytest.mark.parametrize("policy", ["escalate", "error"])
+def test_zero_capacity_without_evidence_stays_inside_coverage(tmp_path, monkeypatch, policy):
+    result = _routed_capacity(tmp_path, monkeypatch, {}, policy)
+    assert result["in_range"] is True
+    assert result["validation_available"] is False
+    assert result["value"] is None and result["action"] == "escalate"
+    assert "screening_status" not in result
+    assert "validation unavailable" in result["reason"]
+    assert result["disclaimer"] == q.EVIDENCE_DISCLAIMER
+
+
+@pytest.mark.parametrize("policy", ["escalate", "error"])
+def test_zero_capacity_with_evidence_stays_inside_coverage(tmp_path, monkeypatch, policy):
+    result = _routed_capacity(tmp_path, monkeypatch, dict(MEASURED), policy)
+    assert result["in_range"] is True
+    assert result["validation_available"] is True
+    assert result["value"] is None and result["action"] == "escalate"
+    assert "screening_status" not in result
+    assert "not positive inside the atlas coverage" in result["reason"]
+    assert result["disclaimer"] == q.WITHHELD_DISCLAIMER != q.ESCALATE_DISCLAIMER
+
+
+def test_positive_capacity_in_grid_still_gives_a_verdict():
+    result = q._handle_capacity_demand(_capacity_atlas(dict(MEASURED)), {"x": 1.0, "demand_kN": 0.5})
+    assert result["in_range"] is True
+    assert result["screening_status"] == "pass"
+    assert result["value"] == pytest.approx(0.5)
