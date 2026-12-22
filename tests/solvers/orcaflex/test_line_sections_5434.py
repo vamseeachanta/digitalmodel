@@ -113,8 +113,14 @@ def test_bare_steel_mass_and_stiffness_use_the_same_wall():
     assert count == 10
 
 
-def test_uncertified_sections_are_identified_and_in_si():
-    """A displaced-mass comparison catches a second or a missing kg/te conversion."""
+def test_uncertified_sections_are_labelled_and_mass_scaled():
+    """Illustrative label and a broad mass-scale guard only (#4007).
+
+    The ratio to displaced mass flags a missing or doubled kg/te conversion
+    (a factor of 1000). It does not check EA or EI, and it allows a mass error
+    of a few times; test_uncertified_sections_match_their_csv_rows covers the
+    sections that have a CSV row.
+    """
     steel = {name.lower() for name, row in _rows()
              if not row["SectionBasis"].startswith("not confirmed")}
     count = 0
@@ -131,3 +137,42 @@ def test_uncertified_sections_are_identified_and_in_si():
         assert 0.01 < line["MassPerUnitLength"] / displaced < 8, path
         count += 1
     assert count == 14
+
+
+def _all_csv_rows():
+    for name, key in (("risers.csv", "RiserID"), ("pipelines.csv", "PipelineID"),
+                      ("umbilicals.csv", "UmbilicalID")):
+        with open(LINES / name, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                yield row[key].lower(), row
+
+
+# Illustrative library sections without a CSV row: no exact comparison exists.
+NO_CSV_ROW = {"flex_8inch", "flex_8inch_buoyancy", "flex_12inch",
+              "flex_12inch_buoyancy", "lwr_12inch_buoyancy"}
+
+
+def test_uncertified_sections_match_their_csv_rows():
+    """OD, mass, EA and EI equal the CSV row in OrcaFlex units (#4007, #5434).
+
+    CSV kg/m, N and N.m^2 divided by 1000 give te/m, kN and kN.m^2. A factor
+    of 1000 or 2 on any of the four fails here.
+    """
+    rows = dict(_all_csv_rows())
+    matched, unmatched = set(), set()
+    for path in LIBRARY.glob("*.yml"):
+        text = path.read_text(encoding="utf-8")
+        if "Illustrative" not in text:
+            continue
+        row = rows.get(path.stem)
+        if row is None:
+            unmatched.add(path.stem)
+            continue
+        line = yaml.safe_load(text)
+        assert line["OD"] == pytest.approx(float(row["OD"]), rel=1e-9), path.stem
+        assert line["MassPerUnitLength"] == pytest.approx(float(row["Mass"]) / 1e3, rel=1e-9), path.stem
+        assert line["EA"] == pytest.approx(float(row["EA"]) / 1e3, rel=1e-9), path.stem
+        assert line["EI"][0] == pytest.approx(float(row["EI"]) / 1e3, rel=1e-9), path.stem
+        matched.add(path.stem)
+    assert unmatched == NO_CSV_ROW
+    assert len(matched) == 9  # 6 umbilicals, flex_6inch, hybrid_10inch, pipe_10inch_bundle
