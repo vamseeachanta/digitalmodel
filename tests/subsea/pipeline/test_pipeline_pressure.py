@@ -561,11 +561,30 @@ class TestDnvPressureContainmentCheck:
 # ---------------------------------------------------------------------------
 
 class TestDnvSystemPressureTest:
-    """System pressure test: p_test = factor * p_d (min factor = 1.25)."""
+    """System pressure test: p_test = alpha_spt * gamma_inc * p_d (#5791).
 
-    def test_default_factor_is_1_25(self):
+    DNV-OS-F101 (October 2013) Sec. 5 B200 and Table 5-9: alpha_spt = 1.03
+    (low), 1.05 (normal, high); gamma_inc = 1.10 (Table 3-1). Hand values are
+    written out, independent of the production constants.
+    """
+
+    def test_default_is_alpha_spt_times_p_li(self):
+        # Issue #5791 case dnv-system-pressure-test: 1.05 x 1.10 x 20 = 23.1 MPa
+        # (1.25 x 20 = 25.0 MPa before the fix).
         p_test = dnv_system_pressure_test(p_d=20.0)
-        assert p_test == pytest.approx(1.25 * 20.0, rel=1e-9)
+        assert p_test == pytest.approx(23.1, rel=1e-12)
+
+    @pytest.mark.parametrize(
+        "safety_class, expected",
+        [("low", 1.03 * 1.10 * 20.0), ("normal", 23.1), ("high", 23.1)],
+    )
+    def test_alpha_spt_by_safety_class(self, safety_class, expected):
+        p_test = dnv_system_pressure_test(p_d=20.0, safety_class=safety_class)
+        assert p_test == pytest.approx(expected, rel=1e-12)
+
+    def test_invalid_safety_class(self):
+        with pytest.raises(ValueError):
+            dnv_system_pressure_test(p_d=20.0, safety_class="medium")
 
     def test_custom_factor(self):
         p_test = dnv_system_pressure_test(p_d=20.0, factor=1.5)
