@@ -480,6 +480,8 @@ class PipeSpecificationClient:
         """
         import yaml
 
+        from digitalmodel.common.yaml_dump import NoAliasDumper
+
         # Generate name
         if name is None:
             name = f"Pipe_{pipe_props['nominal_diameter']}in_{pipe_props['schedule']}_{pipe_props['grade']}"
@@ -524,5 +526,6 @@ class PipeSpecificationClient:
         }
 
         return yaml.dump({'LineType': line_type},
+                        Dumper=NoAliasDumper,
                         default_flow_style=False,
                         sort_keys=False)

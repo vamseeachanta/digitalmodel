@@ -259,10 +259,17 @@ def remaining_life(t_mm: "ureg.Quantity", t_min: "ureg.Quantity",
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Derating:
-    """A reduced rating and the sentence the report quotes for it."""
+    """A reduced rating and the sentence the report quotes for it.
+
+    ``rating`` names what was reduced: ``"mawp"`` only for the
+    :func:`reduced_mawp` pressure rating, otherwise ``"limit"`` (a tension,
+    stress or load limit).  A stress limit shares the pressure dimension but
+    is not an operating pressure (#2331).
+    """
 
     value: "ureg.Quantity"
     note: str
+    rating: str = "limit"
 
 
 DerateFn = Callable[[float, float], Optional[Derating]]
@@ -297,7 +304,7 @@ def reduced_mawp(design_pressure: "ureg.Quantity") -> DerateFn:
 
     def _derate(margin: float, allowable: float) -> Optional[Derating]:
         d = fn(margin, allowable)
-        return None if d is None else Derating(d.value, "Re-rate to " + d.note)
+        return None if d is None else Derating(d.value, "Re-rate to " + d.note, "mawp")
 
     return _derate
 
@@ -316,20 +323,28 @@ class Decision:
     governing_criterion: str
     derated: Optional["ureg.Quantity"] = None
     applicability: Applicability = field(default_factory=Applicability)
+    margin_label: str = "RSF"
+    derated_rating: Optional[str] = None
 
     def to_dict(self) -> dict:
         """Legacy-shaped, JSON-friendly payload (``verdict`` is the shared word).
 
         ``applicability`` echoes the ``{ok, flags, notes}`` validity record
         (all-clear when none was supplied, #1094).
+
+        ``rsf``/``rsf_a`` are filled only when the class margin is an RSF and
+        ``rerated_mawp_psi`` only for a :func:`reduced_mawp` rating; other
+        margins and limits (stress, tension) read ``margin``/``derated`` with
+        ``margin_label``/``derated_rating`` (#2331).
         """
         rerated_psi = None
         derated_mag = derated_units = None
         if self.derated is not None:
             derated_mag = float(self.derated.magnitude)
             derated_units = f"{self.derated.units:~}"
-            if self.derated.check("[pressure]"):
+            if self.derated_rating == "mawp" and self.derated.check("[pressure]"):
                 rerated_psi = float(self.derated.to("psi").magnitude)
+        is_rsf = self.margin_label == "RSF"
         return {
             "verdict": self.verdict.value,
             "action": self.action,
@@ -338,11 +353,13 @@ class Decision:
             "governing_criterion": self.governing_criterion,
             "margin": self.margin,
             "margin_allowable": self.margin_allowable,
-            "rsf": self.margin,
-            "rsf_a": self.margin_allowable,
+            "margin_label": self.margin_label,
+            "rsf": self.margin if is_rsf else None,
+            "rsf_a": self.margin_allowable if is_rsf else None,
             "rerated_mawp_psi": rerated_psi,
             "derated": derated_mag,
             "derated_units": derated_units,
+            "derated_rating": None if derated_mag is None else self.derated_rating,
             "applicability": self.applicability.to_dict(),
         }
 
@@ -405,6 +422,8 @@ def decide(
             derated=(derating.value if derating is not None and app.ok
                      and verdict != Verdict.ESCALATE else None),
             applicability=app,
+            margin_label=lbl,
+            derated_rating=derating.rating if derating is not None else None,
         )
 
     # Outside a method's calibrated range: no numeric verdict (#1094).  A

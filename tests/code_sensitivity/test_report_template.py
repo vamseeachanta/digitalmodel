@@ -51,6 +51,9 @@ CASES = {
                                         scantling_draft_m=21.0, draft_m=21.0, design_speed_kn=15.5, x_m=272.0,
                                         offset_starboard_m=20.0, sea="head"),
                                    "ABS SVR (2014) 5C-1-3/5.7"),
+    "mooring_line_fatigue": (dict(component="studless_chain", diameter_mm=84.0, tension_range_kn=100.0,
+                                  cycles_per_year=1.0e6, service_life_years=20.0, adjacent_damage_ratio=0.9),
+                             "API RP 2SK (2005)"),
     "corroded_pipe_pressure": (dict(outside_diameter_mm=508.0, wall_thickness_mm=12.7, defect_depth_mm=5.08,
                                     defect_length_mm=254.0, smys_mpa=360.0, smts_mpa=460.0, maop_mpa=11.45),
                                "ASME B31G (2012), original"),
@@ -61,6 +64,14 @@ CASES = {
                              water_depth_m=13.2, contact_x_from_bow_m=43.75, fender_rated_energy_knm=700.0),
                         "PIANC WG33 (2002)"),
     "lift_point_tension": (dict(gross_mass_t=40.0, net_area_mm2=4000.0, yield_strength_mpa=355.0), N001),
+    "towline_mbl": (dict(bollard_pull_t=60.0, selected_mbl_t=140.0), "DNVGL-RU-SHIP Pt.5 Ch.10 (2020)"),
+    "splash_corrosion_allowance": (dict(design_life_yr=25.0, provided_allowance_mm=10.0), "NORSOK M-001 Rev. 4 (2004)"),
+    "bracelet_anode_mass": (dict(outer_diameter_m=0.3239, wall_thickness_m=0.0159, length_m=10_000.0,
+                                 field_joint_area_fraction=0.04, fluid_temperature_c=60.0, design_life_years=25.0,
+                                 bracelet_net_mass_kg=100.0, bracelet_length_m=0.5, bracelet_thickness_m=0.05,
+                                 provided_net_mass_kg=180.0), "DNV-RP-F103 (2010)"),
+    "plate_longitudinal_buckling": (dict(breadth_mm=800.0, thickness_mm=15.0, yield_strength_mpa=355.0,
+                                         applied_stress_mpa=200.0), "DNV-RP-C201"),
 }
 
 

@@ -103,6 +103,32 @@ _REFERENCES = {
                            for k, v in {"gross_mass_t": (40.0, 300.0), "location": ("offshore", "onshore"),
                                         "operational_class": ("R60",), "net_area_mm2": (4000.0, 25_000.0),
                                         "yield_strength_mpa": (355.0,)}.items()},
+    "towline_mbl": {k: InputReference(v, "tests/code_sensitivity/test_towline_codes.py",
+                                      interval=k in ("bollard_pull_t", "dynamic_factor"))
+                    for k, v in {"bollard_pull_t": (20.0, 100.0), "dynamic_factor": (1.0, 1.5),
+                                 "selected_mbl_t": (140.0, None)}.items()},
+    "splash_corrosion_allowance": {k: InputReference(v, "tests/code_sensitivity/test_splash_allowance_codes.py",
+                                                     interval=k in ("design_life_yr", "coating_credit_yr"))
+                                   for k, v in {"design_life_yr": (15.0, 25.0), "coating": ("thin", "thick"),
+                                                "coating_credit_yr": (0.0, 5.0),
+                                                "provided_allowance_mm": (10.0, None)}.items()},
+    "bracelet_anode_mass": {k: InputReference(v, "tests/code_sensitivity/test_bracelet_anode_codes.py",
+                                              interval=k in ("fluid_temperature_c", "field_joint_area_fraction"))
+                            for k, v in {"outer_diameter_m": (0.3239,), "wall_thickness_m": (0.0159,),
+                                         "length_m": (10_000.0,), "linepipe_coating": ("three_layer_fbe_pp",),
+                                         "concrete_weight_coating": (False,), "field_joint_area_fraction": (0.0, 0.04),
+                                         "field_joint_coating_2010": ("3C",), "field_joint_coating_2019": ("2C(2)",),
+                                         "exposure": ("Non-Buried", "Buried"), "fluid_temperature_c": (20.0, 60.0),
+                                         "design_life_years": (25.0,), "bracelet_net_mass_kg": (100.0,),
+                                         "bracelet_length_m": (0.5,), "bracelet_thickness_m": (0.05,),
+                                         "provided_net_mass_kg": (180.0, None)}.items()},
+    "plate_longitudinal_buckling": {k: InputReference(v, "tests/code_sensitivity/test_plate_buckling_codes.py",
+                                                      interval=k in ("breadth_mm", "applied_stress_mpa",
+                                                                     "material_factor"))
+                                    for k, v in {"breadth_mm": (450.0, 800.0), "thickness_mm": (15.0,),
+                                                 "yield_strength_mpa": (355.0,), "youngs_modulus_mpa": (210_000.0,),
+                                                 "poissons_ratio": (0.3,), "applied_stress_mpa": (200.0, 300.0),
+                                                 "material_factor": (1.0, 1.15)}.items()},
 }
 
 

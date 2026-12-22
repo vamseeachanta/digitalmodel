@@ -3848,7 +3848,7 @@ families:
     delegates_to:
     - {path: src/digitalmodel/orcaflex/pipelay_analysis.py, symbol: JLayConfig.calculate_sagbend}
     module: pipelay/workflow.py
-    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    file_sha256: f2e33d76f331dd26b7b6db2a823754fe9db07f9d16af3d431c61d22f99a70ef8
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
   - path: *aa9e31d180b
     symbol: _lazy_row
@@ -19931,7 +19931,7 @@ families:
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 58198509f8a8820feed44df72fd17ab04906b7220e6e52b52a9f503f4a29b02f
+    file_sha256: 3cd118de14000b6417d3be3492128566f4bc15f1fcddc494bd76d78a247af871
   - path: *ab2bd70efce
     symbol: SNCurveParameters.a1
     line: 43
@@ -19940,7 +19940,7 @@ families:
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 58198509f8a8820feed44df72fd17ab04906b7220e6e52b52a9f503f4a29b02f
+    file_sha256: 3cd118de14000b6417d3be3492128566f4bc15f1fcddc494bd76d78a247af871
     body_sha256: 42430d85b0401fa712669cbfdd39ae7b3e0916e0541feccb39442c88a6a04ebe
   - path: *ab2bd70efce
     symbol: SNCurveParameters.a2
@@ -19950,39 +19950,39 @@ families:
     signals: *a811d300025
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 58198509f8a8820feed44df72fd17ab04906b7220e6e52b52a9f503f4a29b02f
+    file_sha256: 3cd118de14000b6417d3be3492128566f4bc15f1fcddc494bd76d78a247af871
     body_sha256: adae2a724f181bf5f93e2490e2c4a5b0bf9caa6bc2f5b1c157acbe8c16bc36ed
   - path: *ab2bd70efce
     symbol: &a44f3099c11 FatigueDamageCalculator.cycles_to_failure
-    line: 156
+    line: 162
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 58198509f8a8820feed44df72fd17ab04906b7220e6e52b52a9f503f4a29b02f
+    file_sha256: 3cd118de14000b6417d3be3492128566f4bc15f1fcddc494bd76d78a247af871
     body_sha256: 087045fc5ac7fa96088d06d3ee67a5313e0cf29451e2db3dada99e6b1221388f
   - path: *ab2bd70efce
     symbol: *af59c010717
-    line: 177
+    line: 183
     kind: function
     what: *a0b83b0ff16
     signals: *ae576e525ff
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 58198509f8a8820feed44df72fd17ab04906b7220e6e52b52a9f503f4a29b02f
+    file_sha256: 3cd118de14000b6417d3be3492128566f4bc15f1fcddc494bd76d78a247af871
     delegates_to:
     - {path: *ab2bd70efce, symbol: *a44f3099c11}
     body_sha256: df1fac58013a8fd51d322b13ef7103c5ecabefb9f248f3d80d7b732fb7ae0d06
   - path: *ab2bd70efce
     symbol: FatigueDamageCalculator.export_results
-    line: 345
+    line: 351
     kind: function
     what: *a0b83b0ff16
     signals: *a799f0be845
     relation: independent
     module: structural/fatigue_apps
-    file_sha256: 58198509f8a8820feed44df72fd17ab04906b7220e6e52b52a9f503f4a29b02f
+    file_sha256: 3cd118de14000b6417d3be3492128566f4bc15f1fcddc494bd76d78a247af871
     body_sha256: aa5e99c62e3cc6653ef136e44f157768287740ba5f1621c7c069d215c35680bf
   - path: &a687c9d0a5c src/digitalmodel/structural/fatigue_apps/file_namer.py
     symbol: FatigueFileNamer.get_rainflow_filename
@@ -26917,17 +26917,17 @@ families:
     what: Evaluates a Gumbel quantile from explicit location, scale and probability.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 7f04c9fc69dd186f6ef6b2ee746710383f7088f84b80ebabcc4709b7fa8eba74
+    file_sha256: 6e56157a945a4b45fae1f46dd88b30471dfa70b60a9f1d69a3394d78d05f3d29
     body_sha256: e748560d4f596d31720e99791fe00b36d5ce972f3f91caeba0d5f2a46426dc6d
     signals: []
   - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
     symbol: gumbel_fit
-    line: 100
+    line: 117
     kind: function
     what: Fits maxima or sign-transformed minima and estimates confidence bounds.
     relation: independent
     module: drilling_riser/postprocess/extremes.py
-    file_sha256: 7f04c9fc69dd186f6ef6b2ee746710383f7088f84b80ebabcc4709b7fa8eba74
+    file_sha256: 6e56157a945a4b45fae1f46dd88b30471dfa70b60a9f1d69a3394d78d05f3d29
     body_sha256: 60620ad75b031880b1c5a1572ef6e7e45fb64ebd3b379ca11ea1a049cc2a8006
     signals: []
   - path: src/digitalmodel/orcawave/motion_statistics.py
@@ -27225,72 +27225,72 @@ families:
   implementations:
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_clay
-    line: 189
+    line: 191
     kind: function
     what: Calculates clay shaft resistance from adhesion and undrained strength.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 7836a874a7eec59f1f617dbf0fc19cd2e4418556917651dcceb12f168856c79d
+    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
     body_sha256: 6ce51920d1458294ddd819bc261821259639ab6f35faaa178c69e1d8b7d87541
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: skin_friction_sand
-    line: 230
+    line: 232
     kind: function
     what: Calculates sand shaft resistance from effective stress and interface friction.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 7836a874a7eec59f1f617dbf0fc19cd2e4418556917651dcceb12f168856c79d
+    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
     body_sha256: a7e852a173e604ed6da390b72c2f3eb6c0b8fc428cf61d7eeb1c96e3bebc6f3d
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_clay
-    line: 253
+    line: 255
     kind: function
     what: Calculates pile-tip bearing in clay.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 7836a874a7eec59f1f617dbf0fc19cd2e4418556917651dcceb12f168856c79d
+    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
     body_sha256: aac8ba27266ca795954c606c0ca70fe59a457e767232bd4ad6129fab479871a1
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: end_bearing_sand
-    line: 280
+    line: 282
     kind: function
     what: Calculates pile-tip bearing in sand.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 7836a874a7eec59f1f617dbf0fc19cd2e4418556917651dcceb12f168856c79d
+    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
     body_sha256: 00db8d18843e0ad2db2a6eb2949614aa337fedabeeb1010ccbc763e8589dbfac
     signals: []
   - path: src/digitalmodel/geotechnical/piles.py
     symbol: axial_capacity
-    line: 367
+    line: 369
     kind: function
     what: Combines shaft and tip resistance with supplied factors.
     relation: independent
     module: geotechnical/piles.py
-    file_sha256: 7836a874a7eec59f1f617dbf0fc19cd2e4418556917651dcceb12f168856c79d
+    file_sha256: e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da
     body_sha256: 3d4175a6df47c9597542a736f385cbadb18a94f4b902a107b52cc5552fd87b1b
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity
-    line: 38
+    line: 42
     kind: function
     what: Routes a single-layer clay pile calculation to shared pile kernels.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: ec17bf65332ed1134a3cb74d3af3d96e26c1c2ae1dc96683537af4afb233f160
+    file_sha256: da31c400cb71f4c6a0157c132a6ead6a035688647f7f497f019b1b82ec8cf4e9
     body_sha256: 74cc12138eda6cab9b5f0f1e1cef634ca20993863a043218256fdece7739dc5e
     signals: []
   - path: src/digitalmodel/geotechnical/pile_capacity.py
     symbol: alpha_method_capacity_multilayer
-    line: 105
+    line: 109
     kind: function
     what: Accumulates layer shaft contributions and tip bearing.
     relation: delegate
     module: geotechnical/pile_capacity.py
-    file_sha256: ec17bf65332ed1134a3cb74d3af3d96e26c1c2ae1dc96683537af4afb233f160
+    file_sha256: da31c400cb71f4c6a0157c132a6ead6a035688647f7f497f019b1b82ec8cf4e9
     body_sha256: 09309630f7c8a883f7195b0ef1034d2a37e6aec9c373a863e878c0ac871110ea
     signals: []
   - path: src/digitalmodel/geotechnical/anchors.py
@@ -27573,8 +27573,8 @@ families:
     what: Routes J-lay and reel-lay requests and adds the minimum stinger radius to both summaries.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
-    body_sha256: 9fd32f8ce761ac5d2085099c132b824dc943704cbbecad3eab85efa70c3a074e
+    file_sha256: f2e33d76f331dd26b7b6db2a823754fe9db07f9d16af3d431c61d22f99a70ef8
+    body_sha256: 3a6fc014f33c3c60f861ac3cbb53204ccb6ef151a11fc21e7552d78d202de771
     signals: []
     delegates_to:
     - path: src/digitalmodel/pipelay/workflow.py
@@ -27590,7 +27590,7 @@ families:
     what: Compares the calculated sagbend strain with the supplied limit and optionally checks laying and welding.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    file_sha256: f2e33d76f331dd26b7b6db2a823754fe9db07f9d16af3d431c61d22f99a70ef8
     body_sha256: 2bb2e45306bb21acde6ec1154484cbaff337e825fc819e600296c14cc4200dea
     signals: []
     delegates_to:
@@ -27605,7 +27605,7 @@ families:
     what: Requests the residual curvature screen and optional lay-only operability.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    file_sha256: f2e33d76f331dd26b7b6db2a823754fe9db07f9d16af3d431c61d22f99a70ef8
     body_sha256: 7972cdab275e067c76cb828fdbe2a70f25743cc41a1b5db1f7b7510c9b500aa7
     signals: []
     delegates_to:
@@ -27620,7 +27620,7 @@ families:
     what: Computes reeling strain, residual curvature and midspan offset after straightening.
     relation: independent
     module: pipelay/workflow.py
-    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    file_sha256: f2e33d76f331dd26b7b6db2a823754fe9db07f9d16af3d431c61d22f99a70ef8
     body_sha256: 3aea4757f8e5a3d15a558b2695c5891227b54f7c175206c8115d61ee008afeb1
     signals: []
   - path: src/digitalmodel/pipelay/workflow.py
@@ -27630,7 +27630,7 @@ families:
     what: Selects the applicable wave height limit and requests a lay rate table.
     relation: delegate
     module: pipelay/workflow.py
-    file_sha256: 09866308966bf353002de06bbb2398dde967b725e4397d3df27d28e704f6c1d1
+    file_sha256: f2e33d76f331dd26b7b6db2a823754fe9db07f9d16af3d431c61d22f99a70ef8
     body_sha256: 867ffb5c5ba434eeceb6fd128d1e3efb6cee228864660141da701715d0d5c058
     signals: []
     delegates_to:
@@ -37415,13 +37415,13 @@ rejected_candidates:
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/pile_capacity.py
   symbol: PileCapacityResult
-  line: 25
+  line: 29
   families:
   - geotechnics
   reason: Result or fit record that stores values; the calculation that fills it is mapped separately.
 - path: src/digitalmodel/geotechnical/piles.py
   symbol: validate_pile_inputs
-  line: 32
+  line: 34
   families:
   - geotechnics
   reason: Input range check; no pile capacity is calculated.
@@ -43251,7 +43251,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/piles.py
   symbol: validate_pile_inputs
-  line: 32
+  line: 34
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -49250,7 +49250,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: CyclicDegradation
-  line: 59
+  line: 64
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -49446,7 +49446,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/mooring_fatigue/curves.py
   symbol: MooringCurve.cycles
-  line: 72
+  line: 75
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -49656,7 +49656,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ab2bd70efce
   symbol: *a44f3099c11
-  line: 156
+  line: 162
   families:
   - *a39dabc73ba
   disposition: needs_review
@@ -52827,14 +52827,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: _band_solve
-  line: 453
+  line: 458
   families:
   - *ada1ca9f368
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: solve_lateral_pile
-  line: 482
+  line: 487
   families:
   - *ada1ca9f368
   disposition: needs_review
@@ -57125,14 +57125,14 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: LateralPileResult
-  line: 440
+  line: 445
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/py_curves.py
   symbol: solve_lateral_pile
-  line: 482
+  line: 487
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

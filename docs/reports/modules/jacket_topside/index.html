@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jacket and topside module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Jacket and topside module analysis</h1><p>API RP 2A-WSD tubular member and simple joint checks</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For the synthetic 36 in × 1.000 in tubular member (Fy = 50 ksi, kL = 480 in) carrying fa = 10.000 ksi compression and fb = 12.000 ksi bending, the governing check is the Eq. 3.3.1-1 combined interaction with unity check 0.694 against the limit 1.0 (PASS). For the synthetic T/Y joint (36 in × 1.000 in chord, 20 in × 0.625 in brace at 45°) with 150 kips brace compression and 500 kips chord compression, the Eq. 4.3-5 interaction ratio is 0.310 against 1.0. The public functions reproduce independent hand values for every number in this report [H1 to H7]. Three review findings are open (F1 to F3); F1 is a default that overstates the compression allowable by 15.4 % for this member when the effective length is omitted. Qualification of the clause text against the licensed API RP 2A-WSD copy is NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-22</td><td>Initial module report for #3307: public API inventory, synthetic member and T/Y joint worked examples against hand calculations, two builder-drawn sweeps, review findings F1 to F3 open.</td></tr></tbody></table>
+<p class="caption">Table 1. Report revisions; the same rows are in <a href="changes.json">changes.json</a>.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>286010101ba624e9e4e9ad877f68a311476b6cc1</code>; the manifest binds the exact source bytes. The package supplies working-stress unity checks for tubular members to API RP 2A-WSD, 21st edition, Sec. 3.2 and 3.3 [M], and the simple tubular joint strength check of Sec. 4.3 as revised by Supplement 2 (2005) and Supplement 3 (October 2007) [J]. The worked examples here cover <code>member_checks</code> and <code>joint_strength_uc</code>. The hydrostatic collapse module, the dented and damaged member screens and the workflow are inventoried below and are NOT_EVALUATED in this report; the hydrostatic checks are exercised only with zero net external pressure. The package carries no global frame analysis; member stresses and joint loads are caller inputs (knowledge pack [A], section 1).</p>
+<table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/structural/jacket_topside/member_checks.py">member_checks</a></td><td><code>TubularSection [line 31]<br>MemberLoads [line 107]<br>MemberCheckResult [line 153]<br>axial_tension_uc(section, fa) [line 326]<br>axial_compression_uc(section, fa) [line 360]<br>bending_uc(section, fb) [line 409]<br>combined_axial_bending_uc(section, loads) [line 442]<br>member_checks(section, loads) [line 532]<br>hydrostatic_pressure_checks(section, loads) [line 579]</code></td><td>inches, ksi; applied stresses fa, fb in ksi → allowable ksi, unity check, PASS/FAIL/NOT_EVALUATED</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/jacket_topside/joint_checks.py">joint_checks</a></td><td><code>JointType [line 41]<br>JointGeometry [line 54]<br>JointLoads [line 124]<br>ChordLoads [line 144]<br>JointCheckResult [line 167]<br>classify_joint(geometry) [line 184]<br>joint_strength_uc(geometry, loads, chord_fy, chord_loads, brace_index, chord_fu, brace_fy, classification, one_third_increase, nominal_chord_wt, can_length) [line 371]<br>punching_shear_uc() [line 575]</code></td><td>inches, degrees, kips, kip-in, ksi → Pa kips, Ma kip-in, interaction ratio, assumptions</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/jacket_topside/hydrostatic_checks.py">hydrostatic_checks</a></td><td><code>design_head(z, wave_height, wave_length, water_depth) [line 62]<br>hydrostatic_pressure_ksi(head_ft) [line 93]<br>geometric_parameter_m(D, t, L) [line 104]<br>hoop_buckling_coefficient(M, dt) [line 110]<br>critical_hoop_stress(Fhe, Fy) [line 124]<br>hoop_buckling_stresses(D, t, L, Fy, E) [line 136]<br>local_buckling_stresses(D, t, Fy, E) [line 151]<br>hoop_stress(p, D, t) [line 172]<br>hoop_buckling_uc(D, t, Fy, E, pressure, unstiffened_length, one_third_increase) [line 178]<br>lrfd_1993_hoop_buckling_coefficient(M, dt) [line 207]<br>api_rp_2a_lrfd_1993_hoop_buckling_uc(outer_diameter_mm, wall_thickness_mm, unstiffened_length_mm, yield_strength_mpa, elastic_modulus_mpa, hydrostatic_pressure_mpa, pressure_load_factor) [line 223]<br>tension_pressure_uc(fa, fb, fh, Fy, Fhc, one_third_increase) [line 279]<br>compression_pressure_uc(fa, fb, fh, Fy, Fb, Fxe, Fxc, Fhe, Fhc, sf_axial_compression, one_third_increase) [line 312]</code></td><td>inches, ksi, ft of head → hoop and interaction unity checks (inventoried, not worked here)</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/jacket_topside/dented_axial_screen.py">dented_axial_screen</a></td><td><code>SourceReference [line 21]<br>DentedAxialInput [line 63]<br>DentedAxialResult [line 93]<br>screen_dented_axial(data) [line 175]</code></td><td>dimensionless ratios → normalized residual capacity (inventoried, not worked here)</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/jacket_topside/damaged_member_screen.py">damaged_member_screen</a></td><td><code>screen_member(item) [line 141]<br>screen_campaign(config) [line 190]<br>main() [line 236]</code></td><td>campaign configuration → screening rows (inventoried, not worked here)</td></tr><tr><td><a href="../../../../src/digitalmodel/structural/jacket_topside/workflow.py">workflow</a></td><td><code>JacketChecksWorkflow [line 129]</code></td><td>YAML configuration → JSON and CSV summaries (inventoried, not worked here)</td></tr></tbody></table>
+<p class="caption">Table 2. Public API of <code>structural/jacket_topside</code>, read from source.</p>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic and chosen for this report. None is a project member, load case or certified material; each would need a project basis before use.</p>
+<table><thead><tr><th>Input</th><th>Value and units</th><th>Basis</th></tr></thead><tbody>
+<tr><td>Member outside diameter, wall thickness</td><td>36.000 in, 1.000 in</td><td>Synthetic</td></tr>
+<tr><td>Member yield strength, elastic modulus</td><td>50.000 ksi, 29000 ksi</td><td>Synthetic; modulus stated, not inherited from the code default</td></tr>
+<tr><td>Effective length kL</td><td>480 in</td><td>Synthetic; already includes the effective length factor</td></tr>
+<tr><td>Applied axial compressive stress fa, resultant bending stress fb, Cm</td><td>10.000 ksi, 12.000 ksi, 0.85</td><td>Synthetic; Cm stated, not inherited from the code default</td></tr>
+<tr><td>Net external pressure</td><td>0.000 ksi</td><td>Synthetic: member above water, so Sec. 3.2.5 and 3.3.4 are trivially satisfied</td></tr>
+<tr><td>Chord outside diameter, wall; brace outside diameter, wall; brace angle</td><td>36.000 in, 1.000 in; 20.000 in, 0.625 in; 45°</td><td>Synthetic; one brace, no thickened can</td></tr>
+<tr><td>Chord yield and tensile strength</td><td>50.000 ksi, 65.000 ksi</td><td>Synthetic</td></tr>
+<tr><td>Brace axial (compression positive), in-plane and out-of-plane moment</td><td>150 kips, 500 kip-in, 300 kip-in</td><td>Synthetic</td></tr>
+<tr><td>Chord axial (tension positive), in-plane and out-of-plane moment</td><td>-500 kips, 1000 kip-in, 0 kip-in</td><td>Synthetic</td></tr>
+</tbody></table>
+<p class="caption">Table 3. Synthetic input basis.</p>
+<details><summary>Machine-readable inputs</summary><pre>{
+  &quot;joint&quot;: {
+    &quot;brace_angle_deg&quot;: 45.0,
+    &quot;brace_axial_kip&quot;: 150.0,
+    &quot;brace_ipb_kip_in&quot;: 500.0,
+    &quot;brace_od_in&quot;: 20.0,
+    &quot;brace_opb_kip_in&quot;: 300.0,
+    &quot;brace_wt_in&quot;: 0.625,
+    &quot;chord_axial_kip&quot;: -500.0,
+    &quot;chord_fu_ksi&quot;: 65.0,
+    &quot;chord_fy_ksi&quot;: 50.0,
+    &quot;chord_ipb_kip_in&quot;: 1000.0,
+    &quot;chord_od_in&quot;: 36.0,
+    &quot;chord_opb_kip_in&quot;: 0.0,
+    &quot;chord_wt_in&quot;: 1.0,
+    &quot;sweep_chord_axial_kip&quot;: [
+      -3000.0,
+      -2000.0,
+      -1000.0,
+      -500.0,
+      0.0,
+      1000.0,
+      2000.0,
+      3000.0
+    ]
+  },
+  &quot;member&quot;: {
+    &quot;Cm&quot;: 0.85,
+    &quot;effective_length_in&quot;: 480.0,
+    &quot;elastic_modulus_ksi&quot;: 29000.0,
+    &quot;fa_ksi&quot;: 10.0,
+    &quot;fb_ksi&quot;: 12.0,
+    &quot;hydrostatic_pressure_ksi&quot;: 0.0,
+    &quot;outer_diameter_in&quot;: 36.0,
+    &quot;sweep_effective_length_in&quot;: [
+      0.0,
+      120.0,
+      240.0,
+      360.0,
+      480.0,
+      600.0,
+      720.0,
+      840.0,
+      960.0,
+      1080.0,
+      1200.0
+    ],
+    &quot;wall_thickness_in&quot;: 1.0,
+    &quot;yield_strength_ksi&quot;: 50.0
+  }
+}
+</pre></details>
+<h2 id="s4">4. Method</h2>
+<p>[M] Column allowable Fa = [1 − (kL/r)²/(2Cc²)] Fy / [5/3 + 3(kL/r)/(8Cc) − (kL/r)³/(8Cc³)] for kL/r &lt; Cc = (2π²E/Fy)^½, otherwise 12π²E/(23(kL/r)²) (Eq. 3.2.2-1 and -2); for D/t &gt; 60 the local buckling stress replaces Fy (Sec. 3.2.2.b). Bending allowable Fb from Eq. 3.2.3-1a to -1c by D/t against 1500/Fy and 3000/Fy (Fy in ksi). Combined compression and bending: when fa/Fa &gt; 0.15 both Eq. 3.3.1-1, fa/Fa + Cm fb/[(1 − fa/F′e) Fb] ≤ 1, and Eq. 3.3.1-2, fa/(0.6Fy) + fb/Fb ≤ 1, with F′e = 12π²E/(23(kL/r)²); otherwise Eq. 3.3.1-3. Limits are compared with 1e-9 relative equality [L]. [J] Pa = Qu Qf Fyc T²/(FS sin θ) and Ma = Qu Qf Fyc T² d/(FS sin θ) (Eq. 4.3-1a and -1b), FS = 1.60 (Sec. 4.3.2); Qu from Table 4.3-1; Qf = 1 + C1(FS Pc/Py) − C2(FS M_ipb/Mp) − C3 A², A² = (FS Pc/Py)² + (FS Mc/Mp)², with C1 to C3 from Table 4.3-2, Py = Fyc A and Mp = Fyc (D³ − (D − 2T)³)/6 (Eq. 4.3-2 and -3); IR = |P/Pa| + (M/Ma)²_ipb + |M/Ma|_opb (Eq. 4.3-5). The equation and clause attributions are those stated in the module docstrings; the knowledge pack records that clause text is not checked against the licensed copy [A, section 3].</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] Inner diameter 36 − 2 × 1 = 34 in. A = π/4 (36² − 34²) = 35π in²; I = π/64 (36⁴ − 34⁴) = 5363.75π in⁴; r = (I/A)^½; kL/r = 480/r.</p>
+<p>[H2] Cc = (2π² × 29000/50)^½. D/t = 36 ≤ 60, so Fy is not reduced for local buckling. With ρ = (kL/r)/Cc, Fa = (1 − ρ²/2) × 50/(5/3 + 3ρ/8 − ρ³/8).</p>
+<p>[H3] 1500/50 = 30 &lt; D/t = 36 ≤ 3000/50 = 60, so Eq. 3.2.3-1b applies: Fb = (0.84 − 1.74 × 50 × 36/29000) × 50 = (0.84 − 0.108) × 50 = 36.6 ksi.</p>
+<p>[H4] fa/Fa = 10/Fa &gt; 0.15, so both interactions apply. F′e = 12π² × 29000/(23 (kL/r)²). Eq. 3.3.1-1: 10/Fa + 0.85 × 12/[(1 − 10/F′e) × 36.6]. Eq. 3.3.1-2: 10/30 + 12/36.6 = 0.333 + 0.328.</p>
+<p>[H5] β = 20/36 = 5/9, γ = 36/2 = 18, θ = 45°. Fyc = min(50, 0.8 × 65 = 52) = 50 ksi. T/Y compression: Qu = 2.8 + min(20 + 0.8 × 18, 36) β^1.6 = 2.8 + 34.4 β^1.6. In-plane: Qu = (5 + 0.7 × 18) β^1.2 = 17.6 β^1.2. Out-of-plane: Qu = 2.5 + (4.5 + 0.2 × 18) β^2.6 = 2.5 + 8.1 β^2.6.</p>
+<p>[H6] Py = 50 × 35π kips; Mp = 50 × (36³ − 34³)/6 = 50 × 7352/6 kip-in. FS Pc/Py = 1.6 × (−500)/Py; FS M/Mp = 1.6 × 1000/Mp for both the in-plane and the resultant chord moment. T/Y axial (C1, C2, C3) = (0.3, 0.0, 0.8); moment (0.2, 0.0, 0.4).</p>
+<p>[H7] Fyc T²/(FS sin θ) = 50/(1.6 sin 45°) kips; Pa = Qu Qf × that; Ma = Qu Qf × that × 20 in. IR = 150/Pa + (500/Ma_ipb)² + 300/Ma_opb.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report tests [Q] evaluate H1 to H7 in their own code, from the closed forms above, and compare them with the canonical results and with a fresh run of the public functions. Relative tolerance is 1e-12, which covers floating-point and 13-digit serialization roundoff. A negative control changes a delivered value, regenerates an internally consistent report and manifest, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The existing clause tests [T] cover each equation branch separately.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell and figure is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a>.</p>
+<table><thead><tr><th>Member quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Area A</td><td>109.956</td><td>in²</td><td>[M, H1]</td></tr><tr><td>Second moment I</td><td>16850.7</td><td>in⁴</td><td>[M, H1]</td></tr><tr><td>Radius of gyration r</td><td>12.379</td><td>in</td><td>[M, H1]</td></tr><tr><td>Slenderness kL/r</td><td>38.774</td><td>dimensionless</td><td>[M, H1]</td></tr><tr><td>Column threshold Cc</td><td>106.999</td><td>dimensionless</td><td>[M, H2]</td></tr><tr><td>Allowable compression Fa (Eq. 3.2.2-1)</td><td>26.003</td><td>ksi</td><td>[M, H2]</td></tr><tr><td>Allowable bending Fb (Eq. 3.2.3-1b)</td><td>36.600</td><td>ksi</td><td>[M, H3]</td></tr><tr><td>Euler stress over safety factor F&#x27;e</td><td>99.327</td><td>ksi</td><td>[M, H4]</td></tr><tr><td>Eq. 3.3.1-1 interaction</td><td>0.694</td><td>dimensionless</td><td>[M, H4]</td></tr><tr><td>Eq. 3.3.1-2 interaction</td><td>0.661</td><td>dimensionless</td><td>[M, H4]</td></tr><tr><td>Fa with effective length left at its default</td><td>30.000</td><td>ksi</td><td>[M, F1]</td></tr></tbody></table>
+<p class="caption">Table 4. Section properties, allowables and interactions for the synthetic member.</p>
+<table><thead><tr><th>Check</th><th>Status</th><th>Unity check</th><th>Allowable (ksi)</th></tr></thead><tbody><tr><td>axial_compression</td><td>PASS</td><td>0.385</td><td>26.003</td></tr><tr><td>bending</td><td>PASS</td><td>0.328</td><td>36.600</td></tr><tr><td>combined</td><td>PASS</td><td>0.694</td><td>26.003</td></tr><tr><td>hydrostatic_collapse</td><td>PASS</td><td>0.000</td><td>n/a</td></tr><tr><td>axial_pressure</td><td>PASS</td><td>0.000</td><td>n/a</td></tr></tbody></table>
+<p class="caption">Table 5. Member check statuses from <code>member_checks</code>; governing combined, Eq. 3.3.1-1, unity check 0.694 against 1.0. n/a: the check returns no allowable stress at zero pressure.</p>
+<figure><svg id="fig1" role="img" aria-labelledby="fig1-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig1-t">Allowable compression and combined unity check against effective length</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="78.00" y1="270" x2="78.00" y2="275" stroke="#555"/><text x="78.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="186.40" y1="270" x2="186.40" y2="275" stroke="#555"/><text x="186.40" y="288" font-size="11" text-anchor="middle">20</text><line x1="294.80" y1="270" x2="294.80" y2="275" stroke="#555"/><text x="294.80" y="288" font-size="11" text-anchor="middle">40</text><line x1="403.20" y1="270" x2="403.20" y2="275" stroke="#555"/><text x="403.20" y="288" font-size="11" text-anchor="middle">60</text><line x1="511.60" y1="270" x2="511.60" y2="275" stroke="#555"/><text x="511.60" y="288" font-size="11" text-anchor="middle">80</text><line x1="620.00" y1="270" x2="620.00" y2="275" stroke="#555"/><text x="620.00" y="288" font-size="11" text-anchor="middle">100</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">0</text><line x1="73" y1="217.92" x2="620" y2="217.92" stroke="#ddd"/><text x="70" y="221.92" font-size="11" text-anchor="end">0.25</text><line x1="73" y1="165.83" x2="620" y2="165.83" stroke="#ddd"/><text x="70" y="169.83" font-size="11" text-anchor="end">0.5</text><line x1="73" y1="113.75" x2="620" y2="113.75" stroke="#ddd"/><text x="70" y="117.75" font-size="11" text-anchor="end">0.75</text><line x1="73" y1="61.67" x2="620" y2="61.67" stroke="#ddd"/><text x="70" y="65.67" font-size="11" text-anchor="end">1</text><line x1="78" y1="61.67" x2="620" y2="61.67" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="57.67" font-size="10" text-anchor="end" fill="#444">UC = 1</text><line x1="294.80" y1="20" x2="294.80" y2="270" stroke="#999" stroke-dasharray="2 3"/><text x="298.80" y="32" font-size="10" fill="#444">worked case</text><polyline points="78.00,145.00 132.20,147.99 186.40,151.82 240.60,156.39 294.80,161.65 349.00,167.55 403.20,174.05 457.40,181.12 511.60,188.76 565.80,196.98 620.00,205.80" fill="none" stroke="#1f5f8b" stroke-width="2"/><circle cx="78.00" cy="145.00" r="3" fill="#1f5f8b"/><circle cx="132.20" cy="147.99" r="3" fill="#1f5f8b"/><circle cx="186.40" cy="151.82" r="3" fill="#1f5f8b"/><circle cx="240.60" cy="156.39" r="3" fill="#1f5f8b"/><circle cx="294.80" cy="161.65" r="3" fill="#1f5f8b"/><circle cx="349.00" cy="167.55" r="3" fill="#1f5f8b"/><circle cx="403.20" cy="174.05" r="3" fill="#1f5f8b"/><circle cx="457.40" cy="181.12" r="3" fill="#1f5f8b"/><circle cx="511.60" cy="188.76" r="3" fill="#1f5f8b"/><circle cx="565.80" cy="196.98" r="3" fill="#1f5f8b"/><circle cx="620.00" cy="205.80" r="3" fill="#1f5f8b"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">Fa / Fy (Eq. 3.2.2-1)</text><polyline points="78.00,132.25 132.20,132.25 186.40,132.25 240.60,132.05 294.80,125.32 349.00,116.37 403.20,104.47 457.40,88.40 511.60,65.95 565.80,32.71 620.00,-21.81" fill="none" stroke="#c4612b" stroke-width="2" stroke-dasharray="6 4"/><circle cx="78.00" cy="132.25" r="3" fill="#c4612b"/><circle cx="132.20" cy="132.25" r="3" fill="#c4612b"/><circle cx="186.40" cy="132.25" r="3" fill="#c4612b"/><circle cx="240.60" cy="132.05" r="3" fill="#c4612b"/><circle cx="294.80" cy="125.32" r="3" fill="#c4612b"/><circle cx="349.00" cy="116.37" r="3" fill="#c4612b"/><circle cx="403.20" cy="104.47" r="3" fill="#c4612b"/><circle cx="457.40" cy="88.40" r="3" fill="#c4612b"/><circle cx="511.60" cy="65.95" r="3" fill="#c4612b"/><circle cx="565.80" cy="32.71" r="3" fill="#c4612b"/><circle cx="620.00" cy="-21.81" r="3" fill="#c4612b"/><line x1="338" y1="326" x2="362" y2="326" stroke="#c4612b" stroke-width="2" stroke-dasharray="6 4"/><text x="368" y="330" font-size="11">combined UC (Sec. 3.3.1)</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Effective length kL (ft)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Fa / Fy and combined unity check (dimensionless)</text></svg><figcaption>Figure 1. Fa/Fy and the combined unity check against effective length for the synthetic member and stresses; the combined unity check first exceeds 1 at kL = 90 ft. At kL = 0 the allowable is 0.6 Fy, the value a caller receives when the effective length is omitted (F1).</figcaption></figure>
+<table><thead><tr><th>Joint quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>β = d/D</td><td>0.5556</td><td>dimensionless</td><td>[J, H5]</td></tr><tr><td>γ = D/(2T)</td><td>18.000</td><td>dimensionless</td><td>[J, H5]</td></tr><tr><td>Fyc = min(Fy, 0.8 Fu)</td><td>50.000</td><td>ksi</td><td>[J, H5]</td></tr><tr><td>Qu, axial compression, T/Y</td><td>16.2314</td><td>dimensionless</td><td>[J, H5]</td></tr><tr><td>Qf, axial</td><td>0.9389</td><td>dimensionless</td><td>[J, H6]</td></tr><tr><td>Qu, in-plane bending</td><td>8.6933</td><td>dimensionless</td><td>[J, H5]</td></tr><tr><td>Qu, out-of-plane bending</td><td>4.2570</td><td>dimensionless</td><td>[J, H5]</td></tr><tr><td>Qf, moment</td><td>0.9622</td><td>dimensionless</td><td>[J, H6]</td></tr><tr><td>Pa (Eq. 4.3-1a)</td><td>673.478</td><td>kips</td><td>[J, H7]</td></tr><tr><td>Ma, in-plane (Eq. 4.3-1b)</td><td>7393.1</td><td>kip-in</td><td>[J, H7]</td></tr><tr><td>Ma, out-of-plane (Eq. 4.3-1b)</td><td>3620.3</td><td>kip-in</td><td>[J, H7]</td></tr><tr><td>Interaction ratio IR (Eq. 4.3-5)</td><td>0.310</td><td>dimensionless</td><td>[J, H7]</td></tr></tbody></table>
+<p class="caption">Table 6. T/Y joint strength factors, capacities and interaction ratio (PASS against IR ≤ 1.0).</p>
+<p>Assumptions the function reports from inputs that were not given:</p><ul><li>single brace taken as T/Y: its axial load is reacted as beam shear in the chord, not carried through to the opposite side (Sec. 4.2.4)</li><li>no thickened can: chord_wt taken as the chord member wall (Sec. 4.3.5)</li></ul>
+<table><thead><tr><th>Chord axial (kips)</th><th>Qf, axial</th><th>Pa (kips)</th><th>IR</th></tr></thead><tbody><tr><td>-3000</td><td>0.1277</td><td>91.617</td><td>1.806</td></tr><tr><td>-2000</td><td>0.5538</td><td>397.268</td><td>0.492</td></tr><tr><td>-1000</td><td>0.8444</td><td>605.710</td><td>0.341</td></tr><tr><td>-500</td><td>0.9389</td><td>673.478</td><td>0.310</td></tr><tr><td>0</td><td>0.9995</td><td>716.944</td><td>0.293</td></tr><tr><td>1000</td><td>1.0190</td><td>730.968</td><td>0.287</td></tr><tr><td>2000</td><td>0.9030</td><td>647.784</td><td>0.317</td></tr><tr><td>3000</td><td>0.6516</td><td>467.390</td><td>0.418</td></tr></tbody></table>
+<p class="caption">Table 7. Axial capacity and interaction ratio against chord axial load (tension positive), other loads as in Table 3.</p>
+<figure><svg id="fig2" role="img" aria-labelledby="fig2-t" viewBox="0 0 640 340" width="100%" style="max-width:640px;background:#fff"><title id="fig2-t">T/Y joint axial capacity against chord axial load</title><rect x="78" y="20" width="542" height="250" fill="none" stroke="#555"/><line x1="168.33" y1="270" x2="168.33" y2="275" stroke="#555"/><text x="168.33" y="288" font-size="11" text-anchor="middle">-2000</text><line x1="349.00" y1="270" x2="349.00" y2="275" stroke="#555"/><text x="349.00" y="288" font-size="11" text-anchor="middle">0</text><line x1="529.67" y1="270" x2="529.67" y2="275" stroke="#555"/><text x="529.67" y="288" font-size="11" text-anchor="middle">2000</text><line x1="73" y1="270.00" x2="620" y2="270.00" stroke="#ddd"/><text x="70" y="274.00" font-size="11" text-anchor="end">0</text><line x1="73" y1="207.50" x2="620" y2="207.50" stroke="#ddd"/><text x="70" y="211.50" font-size="11" text-anchor="end">200</text><line x1="73" y1="145.00" x2="620" y2="145.00" stroke="#ddd"/><text x="70" y="149.00" font-size="11" text-anchor="end">400</text><line x1="73" y1="82.50" x2="620" y2="82.50" stroke="#ddd"/><text x="70" y="86.50" font-size="11" text-anchor="end">600</text><line x1="73" y1="20.00" x2="620" y2="20.00" stroke="#ddd"/><text x="70" y="24.00" font-size="11" text-anchor="end">800</text><line x1="78" y1="223.12" x2="620" y2="223.12" stroke="#999" stroke-dasharray="2 3"/><text x="616" y="219.12" font-size="10" text-anchor="end" fill="#444">brace load 150 kips</text><line x1="303.83" y1="20" x2="303.83" y2="270" stroke="#999" stroke-dasharray="2 3"/><text x="307.83" y="32" font-size="10" fill="#444">worked case</text><polyline points="78.00,241.37 168.33,145.85 258.67,80.72 303.83,59.54 349.00,45.96 439.33,41.57 529.67,67.57 620.00,123.94" fill="none" stroke="#1f5f8b" stroke-width="2"/><circle cx="78.00" cy="241.37" r="3" fill="#1f5f8b"/><circle cx="168.33" cy="145.85" r="3" fill="#1f5f8b"/><circle cx="258.67" cy="80.72" r="3" fill="#1f5f8b"/><circle cx="303.83" cy="59.54" r="3" fill="#1f5f8b"/><circle cx="349.00" cy="45.96" r="3" fill="#1f5f8b"/><circle cx="439.33" cy="41.57" r="3" fill="#1f5f8b"/><circle cx="529.67" cy="67.57" r="3" fill="#1f5f8b"/><circle cx="620.00" cy="123.94" r="3" fill="#1f5f8b"/><line x1="88" y1="326" x2="112" y2="326" stroke="#1f5f8b" stroke-width="2"/><text x="118" y="330" font-size="11">Pa = Qu Qf Fyc T² / (FS sin θ)</text><text x="349.0" y="306" font-size="12" text-anchor="middle">Chord axial load Pc (kips, tension positive)</text><text transform="translate(16 145.0) rotate(-90)" font-size="12" text-anchor="middle">Allowable brace axial load Pa (kips)</text></svg><figcaption>Figure 2. Allowable brace axial load against chord axial load. Chord compression lowers Qf through both the linear C1 term and the quadratic C3 A² term; chord tension raises it through C1 until the quadratic term governs. In this sweep Pa peaks at Pc = 1000 kips (730.968 kips) and is lowest at Pc = -3000 kips (91.617 kips).</figcaption></figure>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;inputs&quot;: {
+    &quot;joint&quot;: {
+      &quot;brace_angle_deg&quot;: 45.0,
+      &quot;brace_axial_kip&quot;: 150.0,
+      &quot;brace_ipb_kip_in&quot;: 500.0,
+      &quot;brace_od_in&quot;: 20.0,
+      &quot;brace_opb_kip_in&quot;: 300.0,
+      &quot;brace_wt_in&quot;: 0.625,
+      &quot;chord_axial_kip&quot;: -500.0,
+      &quot;chord_fu_ksi&quot;: 65.0,
+      &quot;chord_fy_ksi&quot;: 50.0,
+      &quot;chord_ipb_kip_in&quot;: 1000.0,
+      &quot;chord_od_in&quot;: 36.0,
+      &quot;chord_opb_kip_in&quot;: 0.0,
+      &quot;chord_wt_in&quot;: 1.0,
+      &quot;sweep_chord_axial_kip&quot;: [
+        -3000.0,
+        -2000.0,
+        -1000.0,
+        -500.0,
+        0.0,
+        1000.0,
+        2000.0,
+        3000.0
+      ]
+    },
+    &quot;member&quot;: {
+      &quot;Cm&quot;: 0.85,
+      &quot;effective_length_in&quot;: 480.0,
+      &quot;elastic_modulus_ksi&quot;: 29000.0,
+      &quot;fa_ksi&quot;: 10.0,
+      &quot;fb_ksi&quot;: 12.0,
+      &quot;hydrostatic_pressure_ksi&quot;: 0.0,
+      &quot;outer_diameter_in&quot;: 36.0,
+      &quot;sweep_effective_length_in&quot;: [
+        0.0,
+        120.0,
+        240.0,
+        360.0,
+        480.0,
+        600.0,
+        720.0,
+        840.0,
+        960.0,
+        1080.0,
+        1200.0
+      ],
+      &quot;wall_thickness_in&quot;: 1.0,
+      &quot;yield_strength_ksi&quot;: 50.0
+    }
+  },
+  &quot;joint&quot;: {
+    &quot;Fyc_ksi&quot;: 50.0,
+    &quot;Ma_ipb_kip_in&quot;: 7393.084958642,
+    &quot;Ma_opb_kip_in&quot;: 3620.30902982,
+    &quot;Pa_kip&quot;: 673.4779041637,
+    &quot;Qf_axial&quot;: 0.9388612161682,
+    &quot;Qf_moment&quot;: 0.9621549535428,
+    &quot;Qu_axial&quot;: 16.23143560944,
+    &quot;Qu_ipb&quot;: 8.693319908848,
+    &quot;Qu_opb&quot;: 4.257019193095,
+    &quot;assumptions&quot;: [
+      &quot;single brace taken as T/Y: its axial load is reacted as beam shear in the chord, not carried through to the opposite side (Sec. 4.2.4)&quot;,
+      &quot;no thickened can: chord_wt taken as the chord member wall (Sec. 4.3.5)&quot;
+    ],
+    &quot;beta&quot;: 0.5555555555556,
+    &quot;gamma&quot;: 18.0,
+    &quot;interaction_ratio&quot;: 0.3101642309169,
+    &quot;joint_type&quot;: &quot;T/Y&quot;,
+    &quot;passes&quot;: true,
+    &quot;safety_factor&quot;: 1.6,
+    &quot;sweep&quot;: [
+      {
+        &quot;Pa_kip&quot;: 91.61651327349,
+        &quot;Qf_axial&quot;: 0.1277179110722,
+        &quot;chord_axial_kip&quot;: -3000.0,
+        &quot;interaction_ratio&quot;: 1.806172464589
+      },
+      {
+        &quot;Pa_kip&quot;: 397.2677495323,
+        &quot;Qf_axial&quot;: 0.5538107192001,
+        &quot;chord_axial_kip&quot;: -2000.0,
+        &quot;interaction_ratio&quot;: 0.4917697440967
+      },
+      {
+        &quot;Pa_kip&quot;: 605.7100792541,
+        &quot;Qf_axial&quot;: 0.8443895458754,
+        &quot;chord_axial_kip&quot;: -1000.0,
+        &quot;interaction_ratio&quot;: 0.3406256846891
+      },
+      {
+        &quot;Pa_kip&quot;: 673.4779041637,
+        &quot;Qf_axial&quot;: 0.9388612161682,
+        &quot;chord_axial_kip&quot;: -500.0,
+        &quot;interaction_ratio&quot;: 0.3101642309169
+      },
+      {
+        &quot;Pa_kip&quot;: 716.943502439,
+        &quot;Qf_axial&quot;: 0.9994543910979,
+        &quot;chord_axial_kip&quot;: 0.0,
+        &quot;interaction_ratio&quot;: 0.2932096378451
+      },
+      {
+        &quot;Pa_kip&quot;: 730.968019087,
+        &quot;Qf_axial&quot;: 1.019005254868,
+        &quot;chord_axial_kip&quot;: 1000.0,
+        &quot;interaction_ratio&quot;: 0.2871020504481
+      },
+      {
+        &quot;Pa_kip&quot;: 647.7836291979,
+        &quot;Qf_axial&quot;: 0.9030421371846,
+        &quot;chord_axial_kip&quot;: 2000.0,
+        &quot;interaction_ratio&quot;: 0.3172672426603
+      },
+      {
+        &quot;Pa_kip&quot;: 467.3903327719,
+        &quot;Qf_axial&quot;: 0.6515650380489,
+        &quot;chord_axial_kip&quot;: 3000.0,
+        &quot;interaction_ratio&quot;: 0.4182352228552
+      }
+    ]
+  },
+  &quot;member&quot;: {
+    &quot;Cc&quot;: 106.9987902047,
+    &quot;Fa_default_effective_length_ksi&quot;: 30.0,
+    &quot;Fa_ksi&quot;: 26.00288641761,
+    &quot;Fb_ksi&quot;: 36.6,
+    &quot;Fe_prime_ksi&quot;: 99.32742155693,
+    &quot;area_in2&quot;: 109.9557428756,
+    &quot;checks&quot;: {
+      &quot;axial_compression&quot;: {
+        &quot;allowable_ksi&quot;: 26.00288641761,
+        &quot;status&quot;: &quot;PASS&quot;,
+        &quot;unity_check&quot;: 0.3845726908697
+      },
+      &quot;axial_pressure&quot;: {
+        &quot;allowable_ksi&quot;: null,
+        &quot;status&quot;: &quot;PASS&quot;,
+        &quot;unity_check&quot;: 0.0
+      },
+      &quot;bending&quot;: {
+        &quot;allowable_ksi&quot;: 36.6,
+        &quot;status&quot;: &quot;PASS&quot;,
+        &quot;unity_check&quot;: 0.327868852459
+      },
+      &quot;combined&quot;: {
+        &quot;allowable_ksi&quot;: 26.00288641761,
+        &quot;status&quot;: &quot;PASS&quot;,
+        &quot;unity_check&quot;: 0.6944597567065
+      },
+      &quot;hydrostatic_collapse&quot;: {
+        &quot;allowable_ksi&quot;: null,
+        &quot;status&quot;: &quot;PASS&quot;,
+        &quot;unity_check&quot;: 0.0
+      }
+    },
+    &quot;dt_ratio&quot;: 36.0,
+    &quot;governing&quot;: {
+      &quot;check_type&quot;: &quot;combined&quot;,
+      &quot;equation&quot;: &quot;3.3.1-1&quot;,
+      &quot;status&quot;: &quot;PASS&quot;,
+      &quot;unity_check&quot;: 0.6944597567065
+    },
+    &quot;inertia_in4&quot;: 16850.71759569,
+    &quot;radius_of_gyration_in&quot;: 12.37941840314,
+    &quot;slenderness&quot;: 38.77403480266,
+    &quot;sweep&quot;: [
+      {
+        &quot;Fa_ksi&quot;: 30.0,
+        &quot;combined_uc&quot;: 0.6612021857923,
+        &quot;effective_length_in&quot;: 0.0,
+        &quot;equation&quot;: &quot;3.3.1-2&quot;,
+        &quot;slenderness&quot;: 0.0
+      },
+      {
+        &quot;Fa_ksi&quot;: 29.28165163813,
+        &quot;combined_uc&quot;: 0.6612021857923,
+        &quot;effective_length_in&quot;: 120.0,
+        &quot;equation&quot;: &quot;3.3.1-2&quot;,
+        &quot;slenderness&quot;: 9.693508700664
+      },
+      {
+        &quot;Fa_ksi&quot;: 28.3638851646,
+        &quot;combined_uc&quot;: 0.6612021857923,
+        &quot;effective_length_in&quot;: 240.0,
+        &quot;equation&quot;: &quot;3.3.1-2&quot;,
+        &quot;slenderness&quot;: 19.38701740133
+      },
+      {
+        &quot;Fa_ksi&quot;: 27.26572251157,
+        &quot;combined_uc&quot;: 0.6621791924799,
+        &quot;effective_length_in&quot;: 360.0,
+        &quot;equation&quot;: &quot;3.3.1-1&quot;,
+        &quot;slenderness&quot;: 29.08052610199
+      },
+      {
+        &quot;Fa_ksi&quot;: 26.00288641761,
+        &quot;combined_uc&quot;: 0.6944597567065,
+        &quot;effective_length_in&quot;: 480.0,
+        &quot;equation&quot;: &quot;3.3.1-1&quot;,
+        &quot;slenderness&quot;: 38.77403480266
+      },
+      {
+        &quot;Fa_ksi&quot;: 24.58767939801,
+        &quot;combined_uc&quot;: 0.7374199665383,
+        &quot;effective_length_in&quot;: 600.0,
+        &quot;equation&quot;: &quot;3.3.1-1&quot;,
+        &quot;slenderness&quot;: 48.46754350332
+      },
+      {
+        &quot;Fa_ksi&quot;: 23.02891280974,
+        &quot;combined_uc&quot;: 0.794543150435,
+        &quot;effective_length_in&quot;: 720.0,
+        &quot;equation&quot;: &quot;3.3.1-1&quot;,
+        &quot;slenderness&quot;: 58.16105220399
+      },
+      {
+        &quot;Fa_ksi&quot;: 21.33184293095,
+        &quot;combined_uc&quot;: 0.8717003177412,
+        &quot;effective_length_in&quot;: 840.0,
+        &quot;equation&quot;: &quot;3.3.1-1&quot;,
+        &quot;slenderness&quot;: 67.85456090465
+      },
+      {
+        &quot;Fa_ksi&quot;: 19.49807520077,
+        &quot;combined_uc&quot;: 0.9794582875303,
+        &quot;effective_length_in&quot;: 960.0,
+        &quot;equation&quot;: &quot;3.3.1-1&quot;,
+        &quot;slenderness&quot;: 77.54806960531
+      },
+      {
+        &quot;Fa_ksi&quot;: 17.52539931527,
+        &quot;combined_uc&quot;: 1.138978974837,
+        &quot;effective_length_in&quot;: 1080.0,
+        &quot;equation&quot;: &quot;3.3.1-1&quot;,
+        &quot;slenderness&quot;: 87.24157830598
+      },
+      {
+        &quot;Fa_ksi&quot;: 15.4075158638,
+        &quot;combined_uc&quot;: 1.400686096405,
+        &quot;effective_length_in&quot;: 1200.0,
+        &quot;equation&quot;: &quot;3.3.1-1&quot;,
+        &quot;slenderness&quot;: 96.93508700664
+      }
+    ],
+    &quot;uc_eq1&quot;: 0.6944597567065,
+    &quot;uc_eq2&quot;: 0.6612021857923
+  }
+}
+</pre></details>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>Open, recorded without changing the method:</p>
+<ul><li>F1. <code>TubularSection.effective_length</code> defaults to 0.0, which gives kL/r = 0 and Fa = 0.6 Fy. For the worked member that is 30.000 ksi instead of 26.003 ksi, 15.4 % higher, with no flag in the result. A compression member checked without a stated length is reported against its squash allowable. The knowledge pack records the default [A, section 2]; making the length required changes the public signature and is left to a separate change.</li>
+<li>F2. <code>MemberLoads.Cm</code> defaults to 0.85 and <code>TubularSection.elastic_modulus</code> to 29,000 ksi. Cm depends on the end restraint and the moment distribution (Sec. 3.3.1), so a single default can understate amplification for a member with unrestrained ends. The worked example states both values.</li>
+<li>F3. <code>combined_axial_bending_uc</code> reports the compression allowable Fa as <code>allowable_stress</code> on the tension branch, where Eq. 3.3.1-2 uses 0.6 Fy; the unity check is correct, but the reported allowable does not belong to the governing equation.</li></ul>
+<p>Not evaluated: the clause text, the table coefficients and the edition statements against the licensed API RP 2A-WSD copy; hydrostatic collapse with a non-zero pressure (Sec. 3.2.5, 3.3.3, 3.3.4); K and X joints, the gap factor, thickened cans and load-path classification (Sec. 4.2.4); overlapping and grouted joints (Sec. 4.4, 4.5) and the minimum joint capacity rule (Sec. 4.2.3), which the module does not implement; the one-third increase; the dented and damaged member screens; the workflow files. No global analysis produced the stresses, so the results say nothing about a real structure.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>A K joint and an X joint worked example with a stated gap and load split, and a member with non-zero hydrostatic pressure, are the next additions to this report. F1 is recommended to be closed by making <code>effective_length</code> a required input of the compression path, with a test that fails on the current default; F2 and F3 are smaller changes for a later revision. Project use needs member stresses from a frame analysis, a stated effective length factor and Cm per member, and verification of each equation against the licensed edition.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[M] <a href="../../../../src/digitalmodel/structural/jacket_topside/member_checks.py">src/digitalmodel/structural/jacket_topside/member_checks.py</a>: member allowables and interactions, API RP 2A-WSD 21st edition, Sec. 3.2.1 to 3.2.3 and 3.3.1, as cited in the module.</li>
+<li>[J] <a href="../../../../src/digitalmodel/structural/jacket_topside/joint_checks.py">src/digitalmodel/structural/jacket_topside/joint_checks.py</a>: joint strength, API RP 2A-WSD 21st edition with Errata and Supplement 3 (October 2007), Sec. 4.3, Eq. 4.3-1 to 4.3-5, Tables 4.3-1 and 4.3-2, as cited in the module.</li>
+<li>[L] <a href="../../../../src/digitalmodel/common/limits.py">src/digitalmodel/common/limits.py</a>: limit comparison with 1e-9 relative equality.</li>
+<li>[A] <a href="../../../../src/digitalmodel/structural/jacket_topside/docs/agent-pack.md">src/digitalmodel/structural/jacket_topside/docs/agent-pack.md</a>: module knowledge pack with source dispositions and open items.</li>
+<li>[T] <a href="../../../../tests/structural/jacket_topside/test_member_checks_api_rp_2a.py">tests/structural/jacket_topside/test_member_checks_api_rp_2a.py</a> and <a href="../../../../tests/structural/jacket_topside/test_joint_strength.py">tests/structural/jacket_topside/test_joint_strength.py</a>: existing clause tests.</li>
+<li>[Q] <a href="../../../../tests/reporting/test_jacket_topside_module_report.py">tests/reporting/test_jacket_topside_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li>
+<li>[H1] to [H7]: hand calculations in section 5. [F1] to [F3]: findings in section 8.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/structural/jacket_topside/__init__.py">src/digitalmodel/structural/jacket_topside/__init__.py</a>; SHA-256: <code>5963be56c2722a9c27c9c48365e0cb4f39d08e2ada84f8cc6a8c79b73fd3e392</code></li><li><a href="../../../../src/digitalmodel/structural/jacket_topside/member_checks.py">src/digitalmodel/structural/jacket_topside/member_checks.py</a>; SHA-256: <code>7f8a632512620c3ab1b2adb5647fb79844e447f4fefeb72eb372a32c30d36256</code></li><li><a href="../../../../src/digitalmodel/structural/jacket_topside/joint_checks.py">src/digitalmodel/structural/jacket_topside/joint_checks.py</a>; SHA-256: <code>8de3525eb5e1cfcb45fe1d0cd4ec405508be5d39f2e1e9dcabf648a02742a148</code></li><li><a href="../../../../src/digitalmodel/structural/jacket_topside/hydrostatic_checks.py">src/digitalmodel/structural/jacket_topside/hydrostatic_checks.py</a>; SHA-256: <code>3cceb53080d9fb10d1a801607c8ff3f1b1974fd07fe9cedfa0cb21fe0c69c6f5</code></li><li><a href="../../../../src/digitalmodel/structural/jacket_topside/dented_axial_screen.py">src/digitalmodel/structural/jacket_topside/dented_axial_screen.py</a>; SHA-256: <code>3e53843b600d5c5c81499f4b7892e9732a64dd4d72588d3ee5e1bf896d5efe13</code></li><li><a href="../../../../src/digitalmodel/structural/jacket_topside/damaged_member_screen.py">src/digitalmodel/structural/jacket_topside/damaged_member_screen.py</a>; SHA-256: <code>9bce351e86d888a24c7d1da47191e59cae23b2472a96350c5d5d00ddd9254680</code></li><li><a href="../../../../src/digitalmodel/structural/jacket_topside/workflow.py">src/digitalmodel/structural/jacket_topside/workflow.py</a>; SHA-256: <code>da6d675bcc7bb4ce34302c471c1299aaaa6f8e70236d325794fc7cb74d88a9d9</code></li><li><a href="../../../../src/digitalmodel/common/limits.py">src/digitalmodel/common/limits.py</a>; SHA-256: <code>e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db</code></li><li><a href="../../../../src/digitalmodel/structural/jacket_topside/docs/agent-pack.md">src/digitalmodel/structural/jacket_topside/docs/agent-pack.md</a>; SHA-256: <code>54c237a01c64f86c52ecddf25c34bd41b2418388c3114025556bcfabbbd7505b</code></li><li><a href="../../../../tests/structural/jacket_topside/test_member_checks_api_rp_2a.py">tests/structural/jacket_topside/test_member_checks_api_rp_2a.py</a>; SHA-256: <code>88354e977c3a17a6ce9e8052dc327d965381f38f75f7ef998f993250ec215aed</code></li><li><a href="../../../../tests/structural/jacket_topside/test_joint_strength.py">tests/structural/jacket_topside/test_joint_strength.py</a>; SHA-256: <code>c075d774809f3cbb1b21b2864f265c75e7bca9f694bb1e4a70a85bcadd3e90af</code></li><li><a href="../../../../tests/reporting/test_jacket_topside_module_report.py">tests/reporting/test_jacket_topside_module_report.py</a>; SHA-256: <code>91415e72531fa27d15409c855c837519015bf645c1b3be5eb2bcb7fb920f0089</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3307: public API inventory, synthetic member and T/Y joint worked examples against hand calculations, two builder-drawn sweeps, review findings F1 to F3 open.&quot;,
+    &quot;date&quot;: &quot;2026-12-22&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "inputs": {
+    "joint": {
+      "brace_angle_deg": 45.0,
+      "brace_axial_kip": 150.0,
+      "brace_ipb_kip_in": 500.0,
+      "brace_od_in": 20.0,
+      "brace_opb_kip_in": 300.0,
+      "brace_wt_in": 0.625,
+      "chord_axial_kip": -500.0,
+      "chord_fu_ksi": 65.0,
+      "chord_fy_ksi": 50.0,
+      "chord_ipb_kip_in": 1000.0,
+      "chord_od_in": 36.0,
+      "chord_opb_kip_in": 0.0,
+      "chord_wt_in": 1.0,
+      "sweep_chord_axial_kip": [
+        -3000.0,
+        -2000.0,
+        -1000.0,
+        -500.0,
+        0.0,
+        1000.0,
+        2000.0,
+        3000.0
+      ]
+    },
+    "member": {
+      "Cm": 0.85,
+      "effective_length_in": 480.0,
+      "elastic_modulus_ksi": 29000.0,
+      "fa_ksi": 10.0,
+      "fb_ksi": 12.0,
+      "hydrostatic_pressure_ksi": 0.0,
+      "outer_diameter_in": 36.0,
+      "sweep_effective_length_in": [
+        0.0,
+        120.0,
+        240.0,
+        360.0,
+        480.0,
+        600.0,
+        720.0,
+        840.0,
+        960.0,
+        1080.0,
+        1200.0
+      ],
+      "wall_thickness_in": 1.0,
+      "yield_strength_ksi": 50.0
+    }
+  },
+  "joint": {
+    "Fyc_ksi": 50.0,
+    "Ma_ipb_kip_in": 7393.084958642,
+    "Ma_opb_kip_in": 3620.30902982,
+    "Pa_kip": 673.4779041637,
+    "Qf_axial": 0.9388612161682,
+    "Qf_moment": 0.9621549535428,
+    "Qu_axial": 16.23143560944,
+    "Qu_ipb": 8.693319908848,
+    "Qu_opb": 4.257019193095,
+    "assumptions": [
+      "single brace taken as T/Y: its axial load is reacted as beam shear in the chord, not carried through to the opposite side (Sec. 4.2.4)",
+      "no thickened can: chord_wt taken as the chord member wall (Sec. 4.3.5)"
+    ],
+    "beta": 0.5555555555556,
+    "gamma": 18.0,
+    "interaction_ratio": 0.3101642309169,
+    "joint_type": "T/Y",
+    "passes": true,
+    "safety_factor": 1.6,
+    "sweep": [
+      {
+        "Pa_kip": 91.61651327349,
+        "Qf_axial": 0.1277179110722,
+        "chord_axial_kip": -3000.0,
+        "interaction_ratio": 1.806172464589
+      },
+      {
+        "Pa_kip": 397.2677495323,
+        "Qf_axial": 0.5538107192001,
+        "chord_axial_kip": -2000.0,
+        "interaction_ratio": 0.4917697440967
+      },
+      {
+        "Pa_kip": 605.7100792541,
+        "Qf_axial": 0.8443895458754,
+        "chord_axial_kip": -1000.0,
+        "interaction_ratio": 0.3406256846891
+      },
+      {
+        "Pa_kip": 673.4779041637,
+        "Qf_axial": 0.9388612161682,
+        "chord_axial_kip": -500.0,
+        "interaction_ratio": 0.3101642309169
+      },
+      {
+        "Pa_kip": 716.943502439,
+        "Qf_axial": 0.9994543910979,
+        "chord_axial_kip": 0.0,
+        "interaction_ratio": 0.2932096378451
+      },
+      {
+        "Pa_kip": 730.968019087,
+        "Qf_axial": 1.019005254868,
+        "chord_axial_kip": 1000.0,
+        "interaction_ratio": 0.2871020504481
+      },
+      {
+        "Pa_kip": 647.7836291979,
+        "Qf_axial": 0.9030421371846,
+        "chord_axial_kip": 2000.0,
+        "interaction_ratio": 0.3172672426603
+      },
+      {
+        "Pa_kip": 467.3903327719,
+        "Qf_axial": 0.6515650380489,
+        "chord_axial_kip": 3000.0,
+        "interaction_ratio": 0.4182352228552
+      }
+    ]
+  },
+  "member": {
+    "Cc": 106.9987902047,
+    "Fa_default_effective_length_ksi": 30.0,
+    "Fa_ksi": 26.00288641761,
+    "Fb_ksi": 36.6,
+    "Fe_prime_ksi": 99.32742155693,
+    "area_in2": 109.9557428756,
+    "checks": {
+      "axial_compression": {
+        "allowable_ksi": 26.00288641761,
+        "status": "PASS",
+        "unity_check": 0.3845726908697
+      },
+      "axial_pressure": {
+        "allowable_ksi": null,
+        "status": "PASS",
+        "unity_check": 0.0
+      },
+      "bending": {
+        "allowable_ksi": 36.6,
+        "status": "PASS",
+        "unity_check": 0.327868852459
+      },
+      "combined": {
+        "allowable_ksi": 26.00288641761,
+        "status": "PASS",
+        "unity_check": 0.6944597567065
+      },
+      "hydrostatic_collapse": {
+        "allowable_ksi": null,
+        "status": "PASS",
+        "unity_check": 0.0
+      }
+    },
+    "dt_ratio": 36.0,
+    "governing": {
+      "check_type": "combined",
+      "equation": "3.3.1-1",
+      "status": "PASS",
+      "unity_check": 0.6944597567065
+    },
+    "inertia_in4": 16850.71759569,
+    "radius_of_gyration_in": 12.37941840314,
+    "slenderness": 38.77403480266,
+    "sweep": [
+      {
+        "Fa_ksi": 30.0,
+        "combined_uc": 0.6612021857923,
+        "effective_length_in": 0.0,
+        "equation": "3.3.1-2",
+        "slenderness": 0.0
+      },
+      {
+        "Fa_ksi": 29.28165163813,
+        "combined_uc": 0.6612021857923,
+        "effective_length_in": 120.0,
+        "equation": "3.3.1-2",
+        "slenderness": 9.693508700664
+      },
+      {
+        "Fa_ksi": 28.3638851646,
+        "combined_uc": 0.6612021857923,
+        "effective_length_in": 240.0,
+        "equation": "3.3.1-2",
+        "slenderness": 19.38701740133
+      },
+      {
+        "Fa_ksi": 27.26572251157,
+        "combined_uc": 0.6621791924799,
+        "effective_length_in": 360.0,
+        "equation": "3.3.1-1",
+        "slenderness": 29.08052610199
+      },
+      {
+        "Fa_ksi": 26.00288641761,
+        "combined_uc": 0.6944597567065,
+        "effective_length_in": 480.0,
+        "equation": "3.3.1-1",
+        "slenderness": 38.77403480266
+      },
+      {
+        "Fa_ksi": 24.58767939801,
+        "combined_uc": 0.7374199665383,
+        "effective_length_in": 600.0,
+        "equation": "3.3.1-1",
+        "slenderness": 48.46754350332
+      },
+      {
+        "Fa_ksi": 23.02891280974,
+        "combined_uc": 0.794543150435,
+        "effective_length_in": 720.0,
+        "equation": "3.3.1-1",
+        "slenderness": 58.16105220399
+      },
+      {
+        "Fa_ksi": 21.33184293095,
+        "combined_uc": 0.8717003177412,
+        "effective_length_in": 840.0,
+        "equation": "3.3.1-1",
+        "slenderness": 67.85456090465
+      },
+      {
+        "Fa_ksi": 19.49807520077,
+        "combined_uc": 0.9794582875303,
+        "effective_length_in": 960.0,
+        "equation": "3.3.1-1",
+        "slenderness": 77.54806960531
+      },
+      {
+        "Fa_ksi": 17.52539931527,
+        "combined_uc": 1.138978974837,
+        "effective_length_in": 1080.0,
+        "equation": "3.3.1-1",
+        "slenderness": 87.24157830598
+      },
+      {
+        "Fa_ksi": 15.4075158638,
+        "combined_uc": 1.400686096405,
+        "effective_length_in": 1200.0,
+        "equation": "3.3.1-1",
+        "slenderness": 96.93508700664
+      }
+    ],
+    "uc_eq1": 0.6944597567065,
+    "uc_eq2": 0.6612021857923
+  }
+}
+</script>
+</main></body></html>

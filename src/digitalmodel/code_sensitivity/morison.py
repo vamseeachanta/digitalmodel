@@ -71,11 +71,13 @@ def check_inputs(inputs: Mapping[str, Any]) -> None:
     if inputs["storm_type"] not in _STORMS:
         raise ValueError(f"storm_type must be one of {_STORMS}")
     fk = _finite("kinematics_factor", inputs["kinematics_factor"])
-    for key in ("api2a.kinematics_factor", "iso19901.kinematics_factor"):
-        low, high = _wave_register()[key].require()[inputs["storm_type"]]
-        if not low <= fk <= high:
-            raise ValueError(f"kinematics_factor {fk} outside {key} range {low}-{high} for a "
-                             f"{inputs['storm_type']} storm")
+    # Only API RP 2A-WSD gives a range; the ISO 19901-1 Table A.2 factor is a
+    # caller input (iso19901.kinematics_factor holds the clause, not values).
+    key = "api2a.kinematics_factor"
+    low, high = _wave_register()[key].require()[inputs["storm_type"]]
+    if not low <= fk <= high:
+        raise ValueError(f"kinematics_factor {fk} outside {key} range {low}-{high} for a "
+                         f"{inputs['storm_type']} storm")
     blockage = _wave_register()["api2a.current.blockage"].require()
     if inputs["structure"] not in blockage:
         raise ValueError(f"structure must be one of {sorted(blockage)} (api2a.current.blockage)")

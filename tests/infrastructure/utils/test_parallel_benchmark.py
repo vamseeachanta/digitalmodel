@@ -84,3 +84,27 @@ def test_samples_are_copied():
     parallel.clear()
     assert report["sequential_seconds"] == [1]
     assert report["parallel_seconds"] == [2]
+
+
+def test_measured_speedups_match_investigation():
+    """Replay the retained observations without depending on today's CPU load."""
+    from pathlib import Path
+
+    docs = Path(__file__).resolve().parents[3] / "docs/domains/testing"
+    records = json.loads((docs / "parallel-speedup-samples.json").read_text())
+    note = (docs / "parallel-speedup-diagnostics.md").read_text()
+    assert [(r["affinity_cpu_count"], r["competing_processes"]) for r in records] == [
+        (1, 0), (2, 0), (2, 1)
+    ]
+    for record in records:
+        sequential, parallel = record["sequential_seconds"], record["parallel_seconds"]
+        assert len(sequential) == len(parallel) == 5
+        assert record["workers"] == 2
+        report = parallel_benchmark.describe_parallel_run(sequential, parallel, workers=2)
+        # Existing strict gate in test_benchmarks.py, issue #2103.
+        verdict = "Pass" if report["speedup"] > 1.2 else "Fail"
+        assert (
+            f"| {record['affinity_cpu_count']} | {record['competing_processes']} | "
+            f"{report['sequential_mean_seconds']:.4f} | {report['parallel_mean_seconds']:.4f} | "
+            f"{report['speedup']:.4f} | {verdict} |"
+        ) in note

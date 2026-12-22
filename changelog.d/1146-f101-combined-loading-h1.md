@@ -1,0 +1,1 @@
+- DNV-RP-F101 Part A combined loading: `dnv_f101_combined_loading` now returns the Sec. 3.7.4 longitudinal-compression capacity (H1) instead of raising; checked against the DNV Sesam worked example, H1 = 0.9517 (#1146).

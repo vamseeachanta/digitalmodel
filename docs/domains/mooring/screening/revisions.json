@@ -54,6 +54,11 @@
       "change": "The mooring_design.py docstring now cites DNV-ST-0359 (2025-12) for wind-farm cable scope. The source digest is updated. The five static line solutions and acceptance criteria are unchanged.",
       "date": "2026-12-21",
       "revision": "R11"
+    },
+    {
+      "change": "The mooring_design.py material-model docstring now cites DNV-OS-E302 (October 2008, amended October 2009) Ch.2 Sec.2 Tables C1, C3 and E1 in place of Table B1, which is the reference list (#5703). The source digest is updated. The five static line solutions and acceptance criteria are unchanged.",
+      "date": "2026-12-22",
+      "revision": "R12"
     }
   ]
 }
