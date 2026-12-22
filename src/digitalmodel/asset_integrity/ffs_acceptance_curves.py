@@ -320,17 +320,41 @@ def general_metal_loss_curves(
     fca_values_in: Optional[list] = None, corrosion_rates_in_yr: Optional[list] = None,
     current_t_in: Optional[float] = None, design_factor: float = 0.72,
 ) -> dict:
-    """Re-rated MAWP vs FCA and remaining life vs corrosion rate."""
+    """Re-rated MAWP vs FCA and remaining life vs corrosion rate.
+
+    FCA values and corrosion rates must be finite and nonnegative (#3279 A51).
+    A rate of exactly zero is a measured zero and gives infinite life. When
+    ``current_t_in`` is omitted the nominal wall is used and the result says so
+    in ``current_wall_basis`` and ``assumptions``.
+    """
     _v.positive("D", D)
     _v.positive("t", t)
     _v.positive("t_min_in", t_min_in)
     _v.positive("design_factor", design_factor)
+    if grade not in SMYS_PSI:
+        raise ValueError(f"Unknown pipe grade: {grade}")
     s_allow = SMYS_PSI[grade] * design_factor
-    fca_values = fca_values_in or [round(0.02 * i, 3) for i in range(0, 11)]  # 0..0.2 in
+    if fca_values_in is None:
+        fca_values = [round(0.02 * i, 3) for i in range(0, 11)]  # 0..0.2 in
+    else:
+        fca_values = [_v.non_negative("fca_values_in", f) for f in fca_values_in]
+        if not fca_values:
+            raise ValueError("fca_values_in must not be empty")
     mawp = [round(2.0 * s_allow * max(t - f, 0.0) / D, 1) for f in fca_values]
 
-    ct = current_t_in if current_t_in is not None else t
-    rates = corrosion_rates_in_yr or [round(0.002 * i, 3) for i in range(1, 11)]
+    assumptions = []
+    if current_t_in is None:
+        ct, wall_basis = t, "nominal_assumed"
+        assumptions.append("CURRENT_WALL_NOT_SUPPLIED_NOMINAL_USED")
+    else:
+        ct, wall_basis = _v.positive("current_t_in", current_t_in), "supplied"
+    if corrosion_rates_in_yr is None:
+        rates = [round(0.002 * i, 3) for i in range(1, 11)]
+    else:
+        rates = [_v.non_negative("corrosion_rates_in_yr", r)
+                 for r in corrosion_rates_in_yr]
+        if not rates:
+            raise ValueError("corrosion_rates_in_yr must not be empty")
     life = [
         round(max(ct - t_min_in, 0.0) / r, 1) if r > 0 else float("inf")
         for r in rates
@@ -338,6 +362,8 @@ def general_metal_loss_curves(
     return {
         "domain": "general_metal_loss",
         "D_in": D, "t_in": t, "grade": grade, "t_min_in": t_min_in,
+        "current_t_in": ct, "current_wall_basis": wall_basis,
+        "assumptions": assumptions,
         "fca_in": fca_values, "mawp_psi": mawp,
         "corrosion_rate_in_yr": rates, "remaining_life_yr": life,
     }

@@ -79,3 +79,58 @@ def test_general_curves_life_decreases_with_rate():
     life = c["remaining_life_yr"]
     assert all(life[i] >= life[i + 1] for i in range(len(life) - 1))
     assert all(x >= 0 for x in life)
+
+
+# --- #3279 A51: invalid rates, FCA and current wall fail closed ------------
+@pytest.mark.parametrize("rate", [math.nan, math.inf, -0.01, None])
+def test_general_curves_reject_invalid_corrosion_rate(rate):
+    # Before: NaN / negative rate gave remaining_life_yr = [inf].
+    with pytest.raises((ValueError, TypeError)):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, corrosion_rates_in_yr=[rate])
+
+
+@pytest.mark.parametrize("fca", [math.nan, -0.05])
+def test_general_curves_reject_invalid_fca(fca):
+    # Before: FCA = -0.05 raised MAWP above the nominal-wall Barlow value.
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, fca_values_in=[fca])
+
+
+@pytest.mark.parametrize("wall", [math.nan, 0.0, -0.4])
+def test_general_curves_reject_invalid_current_wall(wall):
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, current_t_in=wall)
+
+
+@pytest.mark.parametrize("kw", ["fca_values_in", "corrosion_rates_in_yr"])
+def test_general_curves_reject_empty_explicit_list(kw):
+    # Before: an explicit [] silently became the default sweep.
+    with pytest.raises(ValueError):
+        general_metal_loss_curves(12.0, 0.5, "X52", 0.2, **{kw: []})
+
+
+def test_general_curves_reject_unknown_grade():
+    with pytest.raises(ValueError, match="grade"):
+        general_metal_loss_curves(12.0, 0.5, "X999", 0.2)
+
+
+def test_general_curves_zero_rate_is_measured_zero():
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
+                                  corrosion_rates_in_yr=[0.0], current_t_in=0.4)
+    assert c["remaining_life_yr"] == [math.inf]
+    assert c["current_wall_basis"] == "supplied"
+    assert c["assumptions"] == []
+
+
+def test_general_curves_flag_nominal_wall_assumption():
+    # Hand check: (0.5 - 0.2) in / 0.01 in/yr = 30.0 yr on the nominal wall.
+    c = general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
+                                  corrosion_rates_in_yr=[0.01])
+    assert c["remaining_life_yr"] == [30.0]
+    assert c["current_t_in"] == 0.5
+    assert c["current_wall_basis"] == "nominal_assumed"
+    assert c["assumptions"] == ["CURRENT_WALL_NOT_SUPPLIED_NOMINAL_USED"]
+    # Supplied measured wall: (0.35 - 0.2) / 0.01 = 15.0 yr.
+    m = general_metal_loss_curves(12.0, 0.5, "X52", 0.2,
+                                  corrosion_rates_in_yr=[0.01], current_t_in=0.35)
+    assert m["remaining_life_yr"] == [15.0]
