@@ -1,0 +1,67 @@
+# Rung 7 of the thermal-enclosure validation ladder (llm-wiki concepts/thermal-enclosure-cfd-validation-ladder.md).
+# Read by scripts/cfd/heat_transfer/dc07_data_centre.py.
+id: DC-07
+name: Air-cooled data centre with an in-row cooler, retrofitted (hot aisle closed), 2 kW scenario (Kuzay et al. 2022)
+solver: buoyantSimpleFoam
+reference:
+  paper: >-
+    Kuzay, M., Dogan, A., Yilmaz, S., Herkiloglu, O., Atalay, A.S., Cemberci, A., Yilmaz, C. and Demirel, E. (2022).
+    Numerical and experimental dataset for a retrofitted data center. Data in Brief 45:108587.
+  doi: 10.1016/j.dib.2022.108587
+  pmcid: PMC9508504
+  licence: CC BY 4.0 (paper and data)
+  related: Kuzay et al. (2022), Retrofitting of an air-cooled data center for energy efficiency, Case Stud. Therm. Eng. 36:102228, doi 10.1016/j.csite.2022.102228 (not opened)
+  data: Zenodo record 7035829 (doi 10.5281/zenodo.7035829), the record the paper names; 6793217 holds the same data.tar.xz and experimentalScenarios.tar.xz
+  files:
+    data.tar.xz: {url: "https://zenodo.org/api/records/7035829/files/data.tar.xz/content", md5: 2e9302623ba743b37fb589eb41832954}
+    experimentalScenarios.tar.xz: {url: "https://zenodo.org/api/records/7035829/files/experimentalScenarios.tar.xz/content", md5: 7e766d8ef429dcbf34df1930fd2f5a50}
+  used:
+    - Table 1 (rack layout and working scenario, 2 kW) for the server heat and air flow
+    - data.tar.xz retrofittedDesign/netbotz_sensor_values_door_closed_temperature.txt (12 rack-3 rear sensors, 0.1 Hz, 2 h) as the measured values
+    - data.tar.xz Plots/exhaust_temp.csv (published mean values) and Plots/retrofittedDesign/data.csv (the authors' CFD line) as a cross-check
+    - experimentalScenarios.tar.xz retrofittedDesign/case (OpenFOAM 8 mesh, fvOptions, boundary conditions, CRACConfigs)
+# Measurement line: README of fictiousScenarios/retrofittedDesign, "Rack3 Exhaust Plot Over Line" C(-10.81 9.80 0.33).
+# Sensor height z = 0.33 m + Z, with Z from exhaust_temp.csv (the convention of the authors' figure script c2.py).
+sensors:
+  x_m: -10.81
+  y_m: 9.80
+  z0_m: 0.33
+  rack_unit: [20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42]
+  Z_m: [0.979, 1.0679, 1.1568, 1.2457, 1.3346, 1.4235, 1.5124, 1.6013, 1.6902, 1.7791, 1.868, 1.9569]
+# Table 1 of the paper: rack, first row, height [U], power [W], flow [m3/s].
+table1:
+  - [1, 38, 1, 84, 0.00740]
+  - [2, 27, 2, 144, 0.02390]
+  - [2, 29, 2, 144, 0.02390]
+  - [3, 25, 2, 154, 0.03300]
+  - [3, 27, 2, 322, 0.06700]
+  - [3, 29, 2, 196, 0.04060]
+  - [3, 31, 2, 112, 0.03300]
+  - [3, 35, 2, 210, 0.01900]
+  - [4, 34, 2, 468, 0.04450]
+  - [4, 38, 2, 165, 0.01400]
+# In-row cooler (CRACConfigs of the authors' case): supply flow and temperature.
+cooler: {flow_m3_s: 0.812035344672119, supply_k: 294.1198494101992}
+air: {mol_weight: 28.9, cp: 1000.0, sutherland_as: 1.4584e-6, sutherland_ts: 110.33, prt: 0.85, p_abs: 1.0e5, t0: 294.15}
+turbulence: {k: 1.81, omega: 40.38, supply_intensity: 0.5, supply_mixing_length_m: 0.037158}
+# Cartesian grids over the authors' domain. Vertical spacing is 1 rack unit (44.45 mm) divided by the factor;
+# horizontal spacing is 1.5 times the vertical. z-planes are anchored at the rack base (z = 0.3657 m).
+grid:
+  rack_unit_m: 0.04445
+  z_anchor_m: 0.3657
+  aspect_xy: 1.5
+  levels: {coarse: 1.0, medium: 1.5, fine: 2.0}
+variants:
+  table1: Table 1 heat and flow on the authors' server zones (main case)
+  authors_file: heat and flow exactly as in the authors' fvOptionsInclude (specific heat on their zone volumes, rack 3 row 33 active, 1687.5 W in their mesh); medium grid only
+iterations: {coarse: 4000, medium: 4000, fine: 4000, authors: 1500}
+average_window: 1000            # the 1500-iteration port check uses a third of its run
+relaxation: {p_rgh: 0.3, U: 0.5, h: 0.5, turbulence: 0.5}
+decomposition: [3, 2, 1]
+# Agreement band, fixed before the comparison (ladder rung 7 and its interval rule |E| + k u_val <= tolerance, k = 2).
+band:
+  per_sensor_k: 1.5
+  mean_bias_k: 0.5
+  coverage_k: 2.0
+  sensor_accuracy_k: 1.0          # ladder assumption; the paper gives no accuracy for the APC sensors
+  sensor_accuracy_alt_k: 2.0      # figure quoted for the AP9335T on the APC forum (not an APC data sheet); sensitivity only

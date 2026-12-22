@@ -1,0 +1,160 @@
+"""DC-07 data centre (Kuzay et al. 2022): grid mapping, source terms, the interval check and the stored record.
+
+No solver runs here and the Zenodo data is not needed; the stored results are checked against themselves.
+"""
+from __future__ import annotations
+
+import importlib
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/cfd/heat_transfer"))
+dc = importlib.import_module("dc07_data_centre")
+CFG = dc.load()
+RESULTS_PATH = dc.DOC / "results.json"
+
+
+def test_table1_is_the_2kw_scenario():
+    # Kuzay et al. (2022), Data in Brief 45:108587, Table 1: ten active servers, 1999 W in total
+    assert len(CFG["table1"]) == 10
+    assert sum(r[3] for r in CFG["table1"]) == 1999
+    assert sum(r[4] for r in CFG["table1"]) == pytest.approx(0.3063)
+    assert [1, 38, 1, 84, 0.0074] in CFG["table1"]
+
+
+def test_band_is_the_ladder_rung_7_band():
+    band = CFG["band"]
+    assert (band["per_sensor_k"], band["mean_bias_k"], band["coverage_k"]) == (1.5, 0.5, 2.0)
+
+
+def test_grids_are_a_refinement_family_anchored_at_the_rack_base():
+    lo, hi = np.array([-11.75, 9.09, 0.0677]), np.array([-6.61, 11.91, 2.82])
+    cells = {}
+    for grid, level in CFG["grid"]["levels"].items():
+        origin, n, h = dc.lattice(CFG, grid, lo, hi)
+        assert h[2] == pytest.approx(0.04445 / level)
+        assert h[0] / h[2] == pytest.approx(1.5, rel=0.01)
+        planes = (0.3657 - origin[2]) / h[2]
+        assert planes == pytest.approx(round(planes), abs=1e-9)
+        assert origin[2] <= lo[2] and origin[2] + n[2] * h[2] >= hi[2]
+        cells[grid] = np.prod(n)
+    assert cells["medium"] / cells["coarse"] == pytest.approx(1.5 ** 3, rel=0.05)
+    assert cells["fine"] / cells["medium"] == pytest.approx((2 / 1.5) ** 3, rel=0.05)
+
+
+def test_inside_follows_the_source_cells():
+    C = np.array([[0.5, 0.5, 0.5], [1.5, 0.5, 0.5]])
+    V = np.ones(2)
+    pts = np.array([[0.1, 0.9, 0.5], [1.9, 0.2, 0.2], [2.7, 0.5, 0.5], [0.5, 1.8, 0.5]])
+    assert dc.inside(pts, C, V, k=2).tolist() == [True, True, False, False]
+
+
+def test_a_thin_zone_keeps_one_layer_and_overlaps_go_to_the_deeper_box():
+    z = (np.arange(10) + 0.5) * 0.1
+    centres = np.column_stack([np.zeros(10), np.zeros(10), z])
+    fluid = np.ones(10, bool)
+    boxes = {"low": ([-1, -1, 0.0], [1, 1, 0.42]), "high": ([-1, -1, 0.38], [1, 1, 0.8]),
+             "thin": ([-1, -1, 0.86], [1, 1, 0.88])}
+    zones = dc.zone_cells(centres, fluid, boxes)
+    assert zones["low"].tolist() == [0, 1, 2, 3]
+    assert zones["high"].tolist() == [4, 5, 6, 7]
+    assert zones["thin"].tolist() == [8]
+
+
+def test_a_plate_marks_one_grid_plane():
+    # a 0.4 x 0.4 m plate at z = 0.51 m, both faces, on a 0.1 m lattice: plane 5, the 16 faces under it
+    xs = np.arange(0.305, 0.705, 0.01)
+    gx, gy = np.meshgrid(xs, xs)
+    cen = np.column_stack([gx.ravel(), gy.ravel(), np.full(gx.size, 0.51)])
+    area = np.tile([0, 0, 1e-4], (gx.size, 1))
+    geo = {"bf_names": np.array(["objects", "inrowInlet"]), "bf_pid": np.zeros(2 * gx.size, int),
+           "bf_cen": np.vstack([cen, cen + [0, 0, 0.004]]), "bf_area": np.vstack([area, -area])}
+    cover = dc.mark_baffles(geo, np.zeros(3), [10, 10, 10], np.full(3, 0.1))
+    assert cover[2].sum() == 16 and cover[2][5].sum() == 16
+    assert cover[0].sum() == 0 and cover[1].sum() == 0
+
+
+def _mesh_and_opts():
+    names = [f"rack{r}fr{f}CellZone" for r, f, *_ in CFG["table1"]] + ["rack3fr33CellZone", "rack3fr37CellZone",
+                                                                       "rack3backCellZone"]
+    auth = {"zones": {z: {"volume_m3": 0.0446, "lo": [0, 9.944, 0], "hi": [0.6, 10.745, 0.0889]} for z in names}}
+    mesh = {"zones": {z: {"cells": 100, "volume_m3": 0.05, "depth_m": 0.8} for z in names}}
+    opts = {f"rack{r}fr{f}CellZone": {"heat_w_m3": 1000.0, "u": [0, -0.5, 0]} for r, f, *_ in CFG["table1"]
+            if (r, f) != (3, 35)}
+    opts["rack3fr33CellZone"] = {"heat_w_m3": 5776.8, "u": [0, -0.4754, 0]}
+    opts["rack3fr35CellZone"] = {"d": [9271.68] * 3, "f": [57.18] * 3}
+    opts["rack3fr37CellZone"] = {"d": [4691.75] * 3, "f": [40.68] * 3}
+    opts["rack3backCellZone"] = {"d": [15052727.71, 1505272.771, 15052727.71], "f": [838.98, 83.898, 838.98]}
+    return mesh, auth, opts
+
+
+def test_table1_sources_keep_power_and_flow():
+    mesh, auth, opts = _mesh_and_opts()
+    body, servers = dc.sources(CFG, "table1", mesh, auth, opts)
+    assert sum(s["power_w"] for s in servers) == pytest.approx(1999)
+    for s in servers:  # fixed velocity x zone frontal area = Table 1 flow
+        assert s["u_m_s"] * 0.05 / 0.8 == pytest.approx(s["flow_m3_s"])
+    assert "rack3fr35Heat" in body and "rack3fr35Porosity" not in body
+    idle = body["rack3fr33Porosity"]["explicitPorositySourceCoeffs"]  # the authors' active server, idle in Table 1
+    assert idle["d"].split()[0] == f"({4691.75 * 0.0446 / 0.05:.8g}"
+    door = body["rack3backPorosity"]["explicitPorositySourceCoeffs"]
+    assert float(door["d"].strip("()").split()[1]) == pytest.approx(1505272.771 * 0.0446 / 0.05)
+
+
+def test_authors_file_sources_use_their_zone_volume():
+    mesh, auth, opts = _mesh_and_opts()
+    _, servers = dc.sources(CFG, "authors_file", mesh, auth, opts)
+    by = {s["zone"]: s for s in servers}
+    assert by["rack3fr33CellZone"]["power_w"] == pytest.approx(5776.8 * 0.0446)
+    assert by["rack3fr33CellZone"]["flow_m3_s"] == pytest.approx(0.4754 * 0.0446 / 0.801)
+    assert "rack3fr35CellZone" not in by
+
+
+@pytest.mark.parametrize(("error", "u_num", "u_d", "verdict"), [
+    (0.2, 0.1, 0.5, "pass"),           # 0.2 + 2 x 0.51 = 1.22 <= 1.5
+    (0.6, 0.1, 0.5, "fail"),           # 0.6 + 1.02 > 1.5
+    (0.0, 0.2, 1.155, "unresolved"),   # 2 x 1.17 > 1.5 whatever the error
+])
+def test_interval_rule(error, u_num, u_d, verdict):
+    out = dc.interval_check(error, u_num, u_d, 1.5, 2.0)
+    assert out["verdict"] == verdict
+    assert out["u_val"] == pytest.approx(math.hypot(u_num, u_d))
+
+
+def test_sensor_log_means(tmp_path):
+    rows = ["192.168.0.1 SERVER VALUES"]
+    for t, (a, b) in enumerate([(32.8, 24.1), (32.6, 24.3)]):
+        rows.append("{'2022-06-03 12:40:%02d': [{'Temperature (1)': 0.0}, {'Temperature (Cabin 3 - Back - 34U)': %s}, "
+                    "{'Temperature (Cabin 3 - Back -42U)': %s}]}" % (10 * t, a, b))
+    path = tmp_path / "log.txt"
+    path.write_text("\n".join(rows) + "\n")
+    out = dc.sensor_log(path)
+    assert out["unit"] == [34, 42]
+    assert out["mean_c"] == pytest.approx([32.7, 24.2])
+    assert out["samples"] == 2
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_comparison_is_consistent():
+    res = json.loads(RESULTS_PATH.read_text())
+    meas = res["measured"]
+    assert meas["samples"] == 721 and meas["unit"] == CFG["sensors"]["rack_unit"]
+    assert meas["mean_c"][7] == pytest.approx(32.95, abs=0.01)    # 34U, door-closed log
+    comp = res["comparison"]
+    band = CFG["band"]
+    for row in comp["rows"]:
+        assert row["E_k"] == pytest.approx(row["cfd_c"][-1] - row["measured_c"], abs=1e-4)
+        check = dc.interval_check(row["E_k"], row["check"]["u_num"], row["check"]["u_D"], band["per_sensor_k"],
+                                  band["coverage_k"])
+        assert check["verdict"] == row["check"]["verdict"]
+    errors = [r["E_k"] for r in comp["rows"]]
+    assert comp["mean_bias"]["E"] == pytest.approx(np.mean(errors), abs=1e-4)
+    assert comp["max_abs_error_k"] == pytest.approx(max(map(abs, errors)), abs=1e-4)
+    for run in res["runs"].values():  # adiabatic walls: the cooler takes out what the servers put in
+        assert abs(run["cooler_heat_w"] - run["power_w"]) / run["power_w"] < 0.01
