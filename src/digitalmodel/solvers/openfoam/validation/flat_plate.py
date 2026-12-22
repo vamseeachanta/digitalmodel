@@ -307,10 +307,13 @@ def build_flat_plate_case(
     The mesh geometry is tuned for the laminar default regime
     (``Re_L=1e4``, ``L=0.1 m``); ``U`` and ``nu`` are taken from ``config``.
 
-    For test turnaround this builder runs ``endTime=800`` iterations (mean Cf
-    error 4.65%); the archived reference case at
-    ``docs/api/cfd/cases/flat_plate_blasius/`` runs to 2000 and is the basis of
-    the report's headline 4.6% figure. The two differ only in iteration count.
+    For test turnaround this builder runs ``endTime=800`` with
+    ``writeInterval=400``; the archived reference case at
+    ``docs/api/cfd/cases/flat_plate_blasius/`` runs ``endTime=2000`` with
+    ``writeInterval=500`` and is the basis of the report's headline 4.6%
+    figure. Mesh, schemes, solver settings and boundary conditions match. The
+    v2606 figures above come from
+    ``docs/api/cfd/cases/flat_plate_blasius/v2606_builder_stations.csv``.
 
     Args:
         config: Flat-plate configuration; defaults to ``FlatPlateConfig()``.

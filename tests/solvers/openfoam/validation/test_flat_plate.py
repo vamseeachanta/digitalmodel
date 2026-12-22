@@ -41,6 +41,13 @@ from digitalmodel.solvers.openfoam.validation.flat_plate import (
 
 from .conftest import assert_valid_case_dir, solver_capable
 
+# Former BLASIUS_SOLVE_TOLERANCE on main, applied to the mean Cf error.
+CF_MEAN_CEILING = 0.07
+# Project bound on the known #1167 Cf shortfall: v2606 peak 5.189437%
+# (docs/api/cfd/cases/flat_plate_blasius/v2606_builder_stations.csv) plus
+# about 0.3 points for rerun scatter. A larger peak is a regression.
+CF_KNOWN_SHORTFALL_MAX = 0.055
+
 
 # --------------------------------------------------------------------------- #
 #  Analytical reference functions — always run                                #
@@ -156,17 +163,24 @@ def test_flat_plate_solve_matches_blasius(tmp_path) -> None:
     assert n == 187
     assert mean_err == pytest.approx(errors.cf_mean)
 
-    # #1167 gate: local Cf(x) and delta99(x) within 5% of Blasius on the
-    # prescribed stream U at every developed station. The builder solve does
-    # not meet it yet (Cf max above 5%), so #1167 stays open; this xfail
-    # reports the measured maxima and turns into a pass once the solve meets it.
+    # Hard regression checks on U, before any expected failure:
+    # delta99 within the 5% #1167 limit (v2606 CSV: 4.260% max), Cf mean
+    # within main's former 7% ceiling and Cf peak within the documented
+    # shortfall bound (v2606 CSV: 4.653% mean, 5.189% max).
     gate = (
-        f"Cf max {errors.cf_max:.2%} (mean {errors.cf_mean:.2%}, "
+        f"Cf max {errors.cf_max:.3%} (mean {errors.cf_mean:.3%}, "
         f"{int((abs(errors.cf_error) > BLASIUS_SOLVE_TOLERANCE).sum())} stations > 5%), "
-        f"delta99 max {errors.delta99_max:.2%} (mean {errors.delta99_mean:.2%})"
+        f"delta99 max {errors.delta99_max:.3%}"
     )
-    if errors.cf_max > BLASIUS_SOLVE_TOLERANCE or errors.delta99_max > BLASIUS_SOLVE_TOLERANCE:
-        pytest.xfail(f"#1167 gate on U not met: {gate}")
+    assert errors.delta99_max <= BLASIUS_SOLVE_TOLERANCE, gate
+    assert errors.cf_mean <= CF_MEAN_CEILING, gate
+    assert errors.cf_max <= CF_KNOWN_SHORTFALL_MAX, gate
+
+    # #1167 gate: local Cf(x) within 5% of Blasius on U at every developed
+    # station. Only the documented Cf shortfall (5% < max <= 5.5%) is an
+    # expected failure; #1167 stays open until this passes.
+    if errors.cf_max > BLASIUS_SOLVE_TOLERANCE:
+        pytest.xfail(f"#1167 Cf gate on U not met: {gate}")
 
 
 def test_solve_tolerance_is_the_issue_gate() -> None:
@@ -335,3 +349,66 @@ def test_missing_plate_face_raises() -> None:
     cfg, px, tau, cx, cy, cu = _exact_fields()
     with pytest.raises(ValueError, match="station"):
         plate_blasius_errors(px[:-1], tau[:-1], cx[:-2], cy[:-2], cu[:-2], cfg)
+
+
+def _scaled_fields(edge_ratio: float, tau_scale: float = 1.0, last_tau: float = 1.0):
+    cfg, px, tau, cx, cy, cu = _exact_fields(edge_ratio)
+    tau = [tau_scale * t for t in tau]
+    tau[-1] *= last_tau
+    return cfg, px, tau, cx, cy, cu
+
+
+def _solve_outcome(tmp_path, monkeypatch, fields) -> str:
+    """Run the solve test on synthetic fields with a stub runner and reader."""
+    import sys
+    from types import SimpleNamespace as NS
+
+    module = sys.modules[__name__]
+    monkeypatch.setattr(module, "solver_capable", lambda _path: True)
+    monkeypatch.setattr(
+        module,
+        "OpenFOAMRunner",
+        lambda _config: NS(run=lambda _case: NS(status=OpenFOAMRunStatus.COMPLETED, error_message="")),
+    )
+    monkeypatch.setitem(
+        sys.modules, "pyvista", NS(OpenFOAMReader=lambda path: _FakeReader(path, fields))
+    )
+    try:
+        test_flat_plate_solve_matches_blasius(tmp_path)
+    except AssertionError:
+        return "fail"
+    except pytest.xfail.Exception:
+        return "xfail"
+    return "pass"
+
+
+@pytest.mark.parametrize(
+    ("fields", "expected"),
+    [
+        # Exact Blasius on U: the #1167 gate passes.
+        (_scaled_fields(1.0), "pass"),
+        # Review R3.2: U_e = 1.04 U and tau x 1.04. Edge basis: speed +4%,
+        # Cf +4%, delta99 0%. On U: Cf mean and peak 1.04^2.5 - 1 = +10.302%,
+        # delta99 1/sqrt(1.04) - 1 = -1.942%. The old 7% mean ceiling fails it.
+        (_scaled_fields(1.04, tau_scale=1.04), "fail"),
+        # U_e = 1.027 U and the last tau x 1.02: Cf mean +4.088%, peak
+        # 1.02 x 1.027^1.5 - 1 = +6.159%, above the 5.5% shortfall bound.
+        (_scaled_fields(1.027, last_tau=1.02), "fail"),
+        # U_e = 1.0337 U: Cf 1.0337^1.5 - 1 = +5.097% at every station,
+        # delta99 -1.644%. Inside the documented shortfall: expected failure.
+        (_scaled_fields(1.0337), "xfail"),
+    ],
+    ids=["exact", "uniform-10pct", "one-station-6pct", "documented-shortfall"],
+)
+def test_solve_gate_limits_the_expected_failure(tmp_path, monkeypatch, fields, expected) -> None:
+    assert _solve_outcome(tmp_path, monkeypatch, fields) == expected
+
+
+def test_solve_gate_fails_a_thickness_regression(tmp_path, monkeypatch) -> None:
+    # Review R3.2: a delta99 failure on U must fail, not xfail. U_e = 1.0337 U
+    # (Cf +5.097%, inside the shortfall) and the last column's heights x 0.96:
+    # delta99 0.96/sqrt(1.0337) - 1 = -5.578% at the last station.
+    cfg, px, tau, cx, cy, cu = _scaled_fields(1.0337)
+    cy[-1] *= 0.96
+    cy[-2] *= 0.96
+    assert _solve_outcome(tmp_path, monkeypatch, (cfg, px, tau, cx, cy, cu)) == "fail"
