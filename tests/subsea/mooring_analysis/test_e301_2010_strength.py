@@ -52,7 +52,7 @@ def test_d202_applies_only_above_two_thirds():
         mean_tension_kn=900.0, dynamic_tension_kn=2100.0, consequence_class=1,
         limit_state="ULS", analysis="dynamic", characteristic_capacity_kn=4140.0)
     assert result.required_capacity_kn == pytest.approx(4140.0)
-    assert "Table D1" in result.basis and result.passes is False  # equality fails
+    assert "Table D1" in result.basis and result.passes is True  # D201: ">= 0", equality passes (#5703)
     above = dnv_e301_2010_strength(
         mean_tension_kn=2000.0, dynamic_tension_kn=1000.0, consequence_class=1,
         limit_state="ULS", analysis="dynamic", characteristic_capacity_kn=5000.0)

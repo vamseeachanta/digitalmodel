@@ -1,0 +1,1 @@
+- asset_integrity/common: 18 bare `except:` handlers catch `Exception` only, so an interrupt or exit is no longer swallowed; a test keeps new bare handlers out (#620).

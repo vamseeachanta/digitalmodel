@@ -109,7 +109,8 @@ class SegmentMaterial(str, Enum):
 class MooringMaterialProperties(BaseModel):
     """Material properties for a mooring line component.
 
-    Reference: API RP 2SK Table C-1, DNV-OS-E302 Table B1.
+    Reference: API RP 2SK Table C-1; DNV-OS-E302 (October 2008, amended
+    October 2009) Ch.2 Sec.2 Tables C1, C3 and E1 (#5703).
     """
 
     material: SegmentMaterial

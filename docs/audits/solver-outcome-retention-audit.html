@@ -30,7 +30,9 @@ when an outcome write fails.</p>
   <thead><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr></thead>
   <tbody><tr><td>Initial</td><td>2026-10-19</td><td>Record the bounded wrapper inventory,
   canary correction and fault regressions because failed terminal retention can
-  suppress a consumed-attempt disposition.</td></tr></tbody>
+  suppress a consumed-attempt disposition.</td></tr>
+  <tr><td>Update</td><td>2026-12-21</td><td>Reproduce and contain OpenFOAM
+  checkpoint failures for pool and MPI execution (#2128).</td></tr></tbody>
   <caption>Revision history.</caption>
 </table>
 
@@ -72,11 +74,13 @@ fresh audit before these dispositions can be reused.</p>
     <td>No implementation change. Regressions cover either write failing and both
     failing together for both supported pressure ordinals, including no readmission.</td></tr>
     <tr><td><a href="../../src/digitalmodel/workflows/openfoam_batch_execution.py"><code>run_case_pool / _run_case_mpi_unlocked / run_cases</code></a></td>
-    <td>Checkpoint writes occur after the per-case exception handlers. A write error
-    can escape the MPI return boundary; the pool wrapper replaces a raised future
-    with a generic failed row. Checkpoints are resumable results, not the pressure
-    wrapper's no-retry ledger.</td><td>Source-level follow-up candidate; persistence-fault
-    reproduction and resume semantics remain unevaluated.</td></tr>
+    <td>Failure to publish the checkpoint previously suppressed the MPI result
+    or replaced the pool result. Both paths now report failure with the execution
+    status, original error and recording error type. Neither retries the case.</td>
+    <td><a href="../../tests/workflows/test_openfoam_batch_execution.py">Synthetic
+    replacement failures</a> cover completed and failed attempts on both paths.
+    Partial files remain available. Only a completed checkpoint can resume a case.
+    Native execution and storage durability remain unverified.</td></tr>
     <tr><td><a href="../../src/digitalmodel/solvers/openfoam/runner.py"><code>OpenFOAMRunner.run</code></a></td>
     <td>Prebuilt verification failures become failed results, while release runs in
     finally. Release failure can override the return. No consumed-attempt journal
