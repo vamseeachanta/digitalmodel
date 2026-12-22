@@ -16,6 +16,11 @@ PACKAGES = (
     "tug",
     "passing_ship_forces",
     "vessel_seakeeping",
+    "seismic",
+    "seismic/readers",
+    "seismic/response_spectrum",
+    "uncertainty",
+    "residual",
 )
 
 
@@ -62,3 +67,15 @@ def test_passage_scaling(tmp_path):
     assert slow["peak_sway_force"] > 0
     assert fast["peak_sway_force"] == pytest.approx(4 * slow["peak_sway_force"])
     assert passage(2)["hull_overlap_check"] == "not_evaluated"
+
+
+def test_uncertainty_percentiles():
+    """Section 4 uses linear interpolation at fractional indices 0.2, 1 and 1.8."""
+    import pandas as pd
+
+    from digitalmodel.uncertainty import percentile_summary, run_matrix, spearman_ranks
+
+    samples = pd.DataFrame({"x": [0, 5, 10]})
+    runs = run_matrix(lambda row: {"y": 2 * row["x"]}, samples)
+    assert percentile_summary(runs, "y") == pytest.approx({"p10": 2, "p50": 10, "p90": 18})
+    assert spearman_ranks(runs, ["x"], "y").iloc[0]["coefficient"] == pytest.approx(1)
