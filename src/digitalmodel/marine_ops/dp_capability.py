@@ -46,6 +46,7 @@ __all__ = [
     "CapabilityPoint",
     "Thruster",
     "capability_polar",
+    "failure_groups",
     "worst_case_failure_polar",
 ]
 
@@ -66,6 +67,7 @@ class Thruster:
     direction_deg: float = 0.0
     reverse_fraction: float = 1.0
     forbidden_zones_deg: tuple[tuple[float, float], ...] = ()
+    redundancy_group: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("x_m", "y_m", "max_thrust_kN", "direction_deg", "reverse_fraction"):
@@ -257,6 +259,21 @@ def capability_polar(
                   for i, t in enumerate(thrusters)}
         points.append(CapabilityPoint(heading, float(best.x[-1]), True, thrust))
     return points
+
+
+def failure_groups(thrusters: Sequence[Thruster]) -> dict[str, list[str]]:
+    """Thrusters lost together, keyed by their ``redundancy_group`` (#3832).
+
+    Thrusters without a group are not placed in any group; each group is
+    one failure case for ``worst_case_failure_polar``.
+    """
+    groups: dict[str, list[str]] = {}
+    for t in thrusters:
+        if t.redundancy_group is not None:
+            groups.setdefault(t.redundancy_group, []).append(t.name)
+    if not groups:
+        raise ValueError("no thruster has a redundancy_group")
+    return groups
 
 
 def worst_case_failure_polar(
