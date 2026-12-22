@@ -76,3 +76,18 @@ def test_ring_cone_profiling_and_roughness():
     # pipe-to-cone junction: t = t_c = 10, D_j = 500, 30 deg
     term = 0.6 * 10 * math.sqrt(500 * 20) * math.tan(math.radians(30))
     assert P.scf_conical_transition(500.0, 10.0, 10.0, 30.0) == pytest.approx((1 + term / 100, 1 + term / 100))
+
+
+def test_profiling_weights_membrane_and_bending_separately():
+    # DNV-RP-C203 (2011) eq. (7.2.1): alpha on membrane, beta on bending, then add
+    a, b = P.weld_profiling_factors(16.0, 16.0, 45.0)
+    sigma = P.profiled_hot_spot_stress(50.0, 50.0, a, b)
+    assert sigma == pytest.approx(a * 50 + b * 50)
+    assert sigma == pytest.approx(68.5, abs=0.05)
+    assert sigma != pytest.approx(a * b * 100.0, abs=1.0)  # product would give 46.72 MPa
+    assert 0.64 * 0.73 * 100.0 == pytest.approx(46.72)
+    # pure membrane uses alpha only, pure bending beta only
+    assert P.profiled_hot_spot_stress(100.0, 0.0, 0.64, 0.73) == pytest.approx(64.0)
+    assert P.profiled_hot_spot_stress(0.0, 100.0, 0.64, 0.73) == pytest.approx(73.0)
+    # opposite-sign bending reduces the sum
+    assert P.profiled_hot_spot_stress(50.0, -50.0, 0.64, 0.73) == pytest.approx(-4.5)
