@@ -58,11 +58,27 @@ def read_sample(path: Path) -> np.ndarray:
 
 
 def read_expt(path: Path) -> np.ndarray:
-    """Measured profile -> array (n, 2): x [m], value (T in K, V in m/s)."""
-    data = np.loadtxt(path, comments="#", ndmin=2)[:, :2].copy()
+    """Measured profile -> array (n, 2): x [m], value (T in K, V in m/s), checked.
+
+    np.interp holds the end value beyond the CFD profile, so an infinite or out-of-gap x
+    would be compared with a wall value and still give finite errors; both columns must be
+    finite and every x within 0 to W. A velocity profile must hold both jets,
+    min(V) < 0 < max(V), or one jet would supply both measured peaks. A violation raises
+    IncompleteCase.
+    """
+    raw = np.loadtxt(path, comments="#", ndmin=2)
+    if raw.shape[1] < 2 or raw.shape[0] == 0:
+        raise IncompleteCase(f"{path}: expected rows of x and a measured value")
+    data = raw[:, :2].copy()
+    if not np.all(np.isfinite(data)):
+        raise IncompleteCase(f"{path}: measured values not finite")
     data[:, 0] /= 1000.0
+    if np.any(data[:, 0] < 0.0) or np.any(data[:, 0] > WIDTH_M):
+        raise IncompleteCase(f"{path}: measured x outside 0 to {WIDTH_M * 1000:g} mm")
     if Path(path).name.startswith("mt_"):
         data[:, 1] += 273.15
+    elif not data[:, 1].min() < 0.0 < data[:, 1].max():
+        raise IncompleteCase(f"{path}: measured V lacks the down (V < 0) or up (V > 0) jet")
     return data
 
 
@@ -243,7 +259,8 @@ def check_case(case: Path, solver_log: bool = False) -> str:
     for both walls at that same time; with `solver_log`, the solver log ending at that
     time too. `--check` then runs the whole reduction (reduce_mesh), so every file the
     reduction reads, including the earlier write used for drift, is read, and every
-    output it returns must be finite, before run_all.sh replaces a previous result.
+    output it returns must be finite, before run_all.sh replaces a previous result. The
+    measured files must be finite, inside the gap, and hold both jets (read_expt).
     """
     sample_root = case / "postProcessing/sample"
     if not sample_root.is_dir() or not times(sample_root):

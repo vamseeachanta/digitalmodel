@@ -425,6 +425,8 @@ def _run_all(tmp_path: Path, run_root: Path, solver_ok: bool, mesh: str = "coars
         (expt / f"mv_z0_{i}0_lo.dat").write_text("5.0 -0.150\n38.0 0.000\n71.0 0.150\n")
     if nonfinite == "expt":
         (expt / "mt_z0_50_lo.dat").write_text("2.0 18.0\n38.0 nan\n74.0 32.0\n")
+    elif nonfinite in _BAD_MEASURED:
+        _BAD_MEASURED[nonfinite](expt)
     bashrc = tmp_path / "bashrc"
     bashrc.write_text(f'export PATH="{stub}:$PATH"\n')
     out = tmp_path / "results"
@@ -484,10 +486,10 @@ def test_run_all_keeps_the_previous_result_when_the_new_run_is_incomplete(tmp_pa
 @pytest.mark.parametrize("kw", [{"damage": "two-rows"}, {"damage": "nan-peak"}, {"damage": "short-of-hot-wall"},
                                 {"damage": "remove"}, {"damage": "earlier-write"}, {"cells_text": "No mesh data"},
                                 {"damage": "duplicate-face"}, {"nonfinite": "heat"}, {"nonfinite": "yplus"},
-                                {"nonfinite": "expt"}],
+                                {"nonfinite": "expt"}, {"nonfinite": "inf-x"}, {"nonfinite": "one-jet"}],
                          ids=["truncated-profile", "nan-profile", "profile-short-of-wall", "final-profile-missing",
                               "earlier-write-missing", "no-cell-count", "duplicate-face", "nan-heat-flow",
-                              "inf-yplus", "nan-measured-T"])
+                              "inf-yplus", "nan-measured-T", "inf-measured-x", "measured-V-one-jet"])
 def test_run_all_keeps_the_previous_result_when_the_new_run_does_not_reduce(tmp_path, kw):
     # review round 3, points 1 and 2: the check passed these, then the old run was deleted
     run_root = tmp_path / "runs"
@@ -561,3 +563,51 @@ def test_missing_drift_pairs_are_still_allowed(tmp_path):
     pp.main(["--check", str(case), "--expt-dir", str(expt)])
     s, _, _ = pp.reduce_mesh(case, expt)
     assert s["drift_T_K"] is None and s["drift_q_pct"] is None
+
+
+# ---------------------------------------------------------------- review round 5 (Codex), 22 Dec 2026
+def _edit_mv50(expt: Path, how) -> None:
+    f = expt / "mv_z0_50_lo.dat"
+    f.write_text(how(f.read_text()))
+
+
+# Each edit of the mid-height measured files; all used to pass --check and change the results.
+_BAD_MEASURED = {
+    # point 1: np.interp holds the hot-wall value 0 at x = inf, so the 5 mm speed -0.1768 m/s
+    # became 0 and V RMS at y/H 0.5 rose from 14.926 % to 58.735 % of 0.15 m/s
+    "inf-x": lambda e: _edit_mv50(e, lambda t: t.replace("5.0 -0.150", "inf -0.150")),
+    "x-beyond-hot-wall": lambda e: _edit_mv50(e, lambda t: t.replace("71.0", "80.0")),
+    "x-before-cold-wall": lambda e: _edit_mv50(e, lambda t: t.replace("5.0", "-1.0")),
+    "nan-x-T": lambda e: (e / "mt_z0_50_lo.dat").write_text("2.0 18.0\nnan 25.0\n74.0 32.0\n"),
+    # point 2: one negative row gives both measured peaks -0.150 m/s; the up error went from
+    # +20.13 % to 100 (0.180199 + 0.150) / 0.150 = +220.13 %
+    "one-jet": lambda e: _edit_mv50(e, lambda t: "5.0 -0.150\n"),
+    "up-jet-only": lambda e: _edit_mv50(e, lambda t: "38.0 0.000\n71.0 0.150\n"),
+}
+
+
+def test_round5_repros_changed_the_results_before_the_fix(tmp_path):
+    # the arithmetic in the review, from the stored profile without the new reader checks
+    s = pp.read_sample(FIX / "coarse_3000_y0.5_T_U.xy")
+    x, v = s[:, 0], s[:, 3]
+    xe = np.array([0.005, 0.038, 0.071])
+    ve = np.array([-0.150, 0.0, 0.150])
+    vi = np.interp(xe, x, v)
+    assert vi == pytest.approx([-0.17678722, 0.00020184, 0.17803920], abs=1e-8)
+    assert 100 * np.sqrt(np.mean((vi - ve) ** 2)) / 0.15 == pytest.approx(14.92595, abs=1e-5)
+    vi_inf = np.interp([np.inf, 0.038, 0.071], x, v)
+    assert vi_inf[0] == 0.0
+    assert 100 * np.sqrt(np.mean((vi_inf - ve) ** 2)) / 0.15 == pytest.approx(58.73511, abs=1e-5)
+    assert pp.pct(float(np.max(v)), -0.150) == pytest.approx(220.1327, abs=1e-4)
+
+
+@pytest.mark.parametrize("how", list(_BAD_MEASURED))
+def test_check_rejects_measured_profiles_outside_the_gap_or_without_both_jets(tmp_path, how):
+    case, expt = _fake_case(tmp_path, ["1000", "2000"])
+    (case / "log.buoyantSimpleFoam").write_text("Time = 2000\n")
+    pp.main(["--check", str(case), "--expt-dir", str(expt)])     # intact: passes
+    _BAD_MEASURED[how](expt)
+    with pytest.raises(SystemExit, match="incomplete: .*(outside 0 to 76 mm|not finite|jet)"):
+        pp.main(["--check", str(case), "--expt-dir", str(expt)])
+    with pytest.raises(pp.IncompleteCase):
+        pp.reduce_mesh(case, expt)
