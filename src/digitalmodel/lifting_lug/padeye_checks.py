@@ -35,19 +35,21 @@ Two families of closed-form checks are collected here.
    mm, MPa. Sling angles are from vertical and limited to 0 to 45 degrees,
    the range DNV 2.7-1 covers.
 
-   Edition basis: API Spec 17D (2021), Annex G (padeye design). The
-   acceptance limits in ``api17d_checks`` are the Annex G limits as reviewed
-   (G.11, G.14 and G.22): tear-out at most 0.85 Sy, weld shear and maximum
-   shear at most Sy / 2.5, tension at most Sy / 1.67 and bending at most
-   Sy / 1.52, the same for every equipment type. The 0.75 to 0.90 jaw-width
+   Edition basis: API Spec 17D, 3rd edition (October 2021), Annex G (padeye
+   design), as amended by Addendum 1 (December 2022), which is the basis for
+   clauses G.11, G.14, G.17, G.19 and G.22. The acceptance limits in
+   ``api17d_checks`` are fixed at those limits: tear-out at most 0.85 Sy, weld
+   shear and maximum shear at most Sy / 2.5, tension at most Sy / 1.67 and
+   bending at most Sy / 1.52, the same for every equipment type. They are not
+   parameters. The 0.75 to 0.90 jaw-width
    rule, the 1.75 radius rule, the half-thickness weld, the 30 degree spread
    and the 12.7/25.4 mm clearance also follow Annex G. The source workbook's
    own policy (a 0.85 reduction of Sy for reusable equipment only, and a
    1.44 margin on Sy / sqrt(3) for shear) is kept apart in
    ``api17d_workbook_policy_checks``; it is not a code check. The 1.03/1.06
    hole factors and the 5 and 3 load factors used with a lift amplification
-   factor are workbook values not checked against any edition. All of them
-   are parameters.
+   factor are workbook values not checked against any edition; those are
+   parameters.
 
 Results are nominal (P/A, Mc/I) stresses; contact peaks, pin bending and
 hole ovalisation are not included.
@@ -454,9 +456,13 @@ def api17d_weld_stresses(load_n: float, sling_angle_deg: float, weld_height: flo
                               math.sqrt((sd / 2.0) ** 2 + ss ** 2))
 
 
-def api17d_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses, *,
-                  tearout_factor: float = 0.85, shear_divisor: float = 2.5,
-                  tension_sf: float = 1.67, bending_sf: float = 1.52) -> dict[str, bool]:
+_ANNEX_G_TEAROUT_FACTOR = 0.85
+_ANNEX_G_SHEAR_DIVISOR = 2.5
+_ANNEX_G_TENSION_SF = 1.67
+_ANNEX_G_BENDING_SF = 1.52
+
+
+def api17d_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses) -> dict[str, bool]:
     """Pass/fail of the API 17D (2021) Annex G tear-out and weld stress limits.
 
     With ``Sy`` the specified minimum yield strength (MPa):
@@ -465,20 +471,21 @@ def api17d_checks(yield_mpa: float, tearout: float, weld: Api17dWeldStresses, *,
     * weld shear ``Ss`` and maximum shear ``tau_max`` ``<= Sy / 2.5``;
     * weld tension ``ST <= Sy / 1.67`` and bending ``SB <= Sy / 1.52``.
 
-    The limits do not depend on whether the equipment is reusable or
+    The factors are fixed: they cannot be weakened under this name. Use
+    :func:`api17d_workbook_policy_checks` for the workbook's own, stricter
+    rules. The limits do not depend on whether the equipment is reusable or
     permanently installed. A stress equal to its limit passes. A zero stress
     passes; a negative weld stress is checked by magnitude; a negative
     tear-out stress fails. The source workbook's own rules are in
     :func:`api17d_workbook_policy_checks`.
     """
     sy = _pos(yield_mpa, "yield_mpa")
-    tearout_limit = _pos(tearout_factor, "tearout_factor") * sy
-    shear_limit = sy / _pos(shear_divisor, "shear_divisor")
+    shear_limit = sy / _ANNEX_G_SHEAR_DIVISOR
     return {
-        "tearout": 0.0 <= tearout <= tearout_limit,
+        "tearout": 0.0 <= tearout <= _ANNEX_G_TEAROUT_FACTOR * sy,
         "shear": abs(weld.shear_stress) <= shear_limit,
-        "tension": abs(weld.tensile_stress) <= sy / _pos(tension_sf, "tension_sf"),
-        "bending": abs(weld.bending_stress) <= sy / _pos(bending_sf, "bending_sf"),
+        "tension": abs(weld.tensile_stress) <= sy / _ANNEX_G_TENSION_SF,
+        "bending": abs(weld.bending_stress) <= sy / _ANNEX_G_BENDING_SF,
         "max_shear": abs(weld.max_shear_stress) <= shear_limit,
     }
 

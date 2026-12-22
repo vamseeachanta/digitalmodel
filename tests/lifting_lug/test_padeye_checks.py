@@ -183,6 +183,32 @@ def test_review_false_passes_now_fail():
     assert not P.api17d_checks(FY, 100.0, _weld(shear=138.3))["shear"]
 
 
+def test_annex_g_limits_cannot_be_weakened():
+    # review 3: the old keyword overrides let 345 MPa tear-out and 138.55 MPa shear pass
+    for kw in ({"tearout_factor": 1.0}, {"shear_divisor": 2.49}, {"tension_sf": 1.0},
+               {"bending_sf": 1.0}):
+        with pytest.raises(TypeError):
+            P.api17d_checks(FY, 300.0, _weld(shear=138.1), **kw)
+    ok = P.api17d_checks(FY, 345.0, _weld(shear=FY / 2.49))
+    assert not ok["tearout"] and not ok["shear"] and not ok["max_shear"]
+
+
+@pytest.mark.parametrize("reusable", [True, False])
+def test_max_shear_both_equipment_policies(reusable):
+    # shear 100 MPa and direct stress SD chosen so tau_max = sqrt((SD/2)^2 + 100^2) = 138 MPa;
+    # shear and tension each pass Annex G on their own
+    sd = 2.0 * math.sqrt(138.0 ** 2 - 100.0 ** 2)
+    below = P.api17d_checks(FY, 100.0, _weld(shear=100.0, tension=sd * (1 - 1e-9)))
+    assert below["max_shear"] and below["shear"] and below["tension"]
+    above = _weld(shear=100.0, tension=sd * (1 + 1e-6))
+    assert P.api17d_checks(FY, 100.0, above)["max_shear"] is False
+    assert P.api17d_workbook_policy_checks(FY, 100.0, above, reusable=reusable)["max_shear"] is False
+    pol = P.api17d_workbook_policy_checks(FY, 100.0, _weld(shear=100.0, tension=sd * (1 - 1e-9)),
+                                          reusable=reusable)
+    # reusable: (0.85 * 345 / sqrt(3)) / 1.44 = 117.57 MPa < 138 fails; permanent: Annex G governs
+    assert pol["max_shear"] is (not reusable)
+
+
 def test_max_shear_limit_is_sy_over_2_5():
     # direct stress alone: tau_max = SD / 2; SD = 276 MPa gives 138 MPa exactly
     assert P.api17d_checks(FY, 100.0, _weld(tension=276.0))["max_shear"] is True

@@ -9,8 +9,10 @@ Stay Cables* (Kumarasena et al., 2007):
   or ``4 pi`` used in other codes (compare
   :func:`digitalmodel.wind.vortex.scruton_number`);
 * the FHWA mass-damping criterion (Ch. 4): ``Sc > 10`` in general, and
-  ``Sc > 5`` only where an effective surface treatment is provided against
-  rain-wind vibration. :func:`fhwa_mass_damping_category` maps a Scruton
+  ``Sc > 5`` only for regularly spaced single cables with an effective
+  surface treatment against rain-wind vibration. Closely spaced parallel
+  stays, cable groups and unusual geometry need separate evaluation; the
+  reduced criterion does not apply to them. :func:`fhwa_mass_damping_category` maps a Scruton
   number to three labels; those labels are a workbook screening heuristic,
   not FHWA probability classes (limits are arguments);
 * critical speed of dry inclined galloping or wake galloping,
@@ -89,9 +91,11 @@ def fhwa_mass_damping_category(scruton: float, upper: float = 10.0, lower: float
     Returns ``"unlikely"`` above ``upper``, ``"possible"`` above ``lower`` and
     ``"probable"`` otherwise (large-amplitude vibration of inclined cables).
     The FHWA guide (Ch. 4) states ``Sc > 10`` as the general criterion and
-    ``Sc > 5`` only where an effective surface treatment is provided against
-    rain-wind vibration; the three labels between
-    and beyond those values are a workbook screening convention, not
+    ``Sc > 5`` only for regularly spaced single cables with an effective
+    surface treatment against rain-wind vibration; closely spaced parallel
+    stays, cable groups and unusual geometry need separate evaluation, and the
+    default ``lower = 5`` boundary does not apply to them. The three labels
+    between and beyond those values are a workbook screening convention, not
     probability classes from the guide.
     """
     sc = _non_negative("scruton", scruton)
