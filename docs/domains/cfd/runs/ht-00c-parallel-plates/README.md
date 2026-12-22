@@ -1,10 +1,10 @@
 # HT-00c: vertical parallel plates and a plate-fin heat sink in still air
 
-**Answer.** OpenFOAM v2606 reproduces both correlations within their spread, and it reproduces the optimum fin spacing.
+**Answer.** OpenFOAM v2606 lies between −12.3 % and +4.8 % of the two correlations for isothermal plates, and its heat-sink optimum fin spacing is within 2.5 % of the correlation optima. At Ra* 10 to 20 the error reaches −12.3 % against Elenbaas, and at s = 3.5 mm the sink is 52 to 54 % above both correlations. Each comparison is with a fitted correlation, not with experimental data under the simulated conditions, so it is not an ASME V&V 20 validation. The "project screen" below is a project comparison, not a criterion from that standard.
 
-- **Isothermal plates.** Over 2 ≤ Ra* ≤ 5000, the fine-grid mean Nusselt number Nu_b lies between −12.3 % and +4.8 % of Elenbaas (1942) and between −8.6 % and +4.8 % of Bar-Cohen and Rohsenow (1984). The grid uncertainty is at most 0.84 % (GCI, three grids). Against Bar-Cohen and Rohsenow, all 14 Rayleigh numbers fall within the ASME V&V 20 band. That band uses an assumed 10 % correlation uncertainty. Against Elenbaas, 12 of 14 fall within it; the two outside are Ra* = 10 and 20, at −11.7 % and −12.3 %.
-- **Optimum spacing, thin plates.** The computed optimum is b_opt P^(1/4) = 2.93, against 2.714 from Bar-Cohen and Rohsenow (+7.8 %). The heat-per-width curve is flat near its peak, so at the correlation's spacing the computed heat per unit width is still 98.9 % of its maximum.
-- **Plate-fin heat sink (chtMultiRegionSimpleFoam, conduction in the fins).** The heat of the fins alone peaks at s = 7.62 mm. Bar-Cohen and Rohsenow give 7.47 mm for thin plates (+2.0 %) and 7.70 mm with the 1 mm fin thickness counted (−1.1 %). At s = 7.5 mm the fin Nu_b is 1.173, which is 9.7 % below Elenbaas and 10.6 % below Bar-Cohen and Rohsenow (GCI 0.15 %). At s = 3.5 mm (Ra* = 2.6) the sink exceeds both correlations by 52 to 54 %. About 62 % of the air enters through the open front past the fin tips, so the fully developed channel limit of the correlations does not apply to this open-front sink at small spacing.
+- **Isothermal plates.** Over 2 ≤ Ra* ≤ 5000, the fine-grid mean Nusselt number Nu_b lies between −12.3 % and +4.8 % of Elenbaas (1942) and between −8.6 % and +4.8 % of Bar-Cohen and Rohsenow (1984). The grid uncertainty is at most 0.84 % (GCI, three grids). Project screen: |difference| ≤ √(u_num² + u_D²), with u_num the GCI and u_D = 10 % an assumed correlation uncertainty, both taken relative to the correlation value before they are combined. This gives a band of 10.00 to 10.04 %. All 14 Rayleigh numbers are inside it against Bar-Cohen and Rohsenow. Against Elenbaas, 12 of 14 are inside. The two outside are Ra* = 10 (−11.7 % against a 10.01 % band) and Ra* = 20 (−12.3 % against 10.00 %). The screen depends on the assumed 10 %.
+- **Optimum spacing, thin plates.** The computed optimum is b_opt P^(1/4) = 2.927. That is +7.9 % against the 2.714 of Bar-Cohen and Rohsenow, and +7.8 % against the 2.716 that their correlation gives when maximised numerically here. The heat-per-width curve is flat near its peak, so at the correlation's spacing the computed heat per unit width is still 98.9 % of its maximum.
+- **Plate-fin heat sink (chtMultiRegionSimpleFoam, conduction in the fins).** The heat of the fins alone peaks at s = 7.62 mm. Bar-Cohen and Rohsenow give 7.47 mm for thin plates (+2.0 %) and 7.70 mm with the 1 mm fin thickness counted (−1.1 %). At s = 7.5 mm the fin Nu_b is 1.173, which is 9.7 % below Elenbaas and 10.6 % below Bar-Cohen and Rohsenow (GCI 0.16 %). At s = 3.5 mm (Ra* = 2.6) the sink is +52.4 % above Elenbaas and +54.0 % above Bar-Cohen and Rohsenow. In the one run whose opening flows are stored (coarse grid, s = 7.5 mm), 64.3 % of the net inflow enters through the open front past the fin tips. The inflow split of the medium-grid sweep, including s = 3.5 mm, was not stored and is not established. Front inflow is a candidate reason why the fully developed channel limit does not bound this open-front sink at small spacing.
 
 This is the third rung of the closed-enclosure ladder. HT-00 (the de Vahl Davis square cavity) checks buoyancy in a closed box. This rung adds open boundaries, entrainment from still air, and conduction between solid and fluid.
 
@@ -19,7 +19,7 @@ Table 1. Cases. Every input is in [`case.yaml`](case.yaml).
 
 **Definitions.** Ra* = g β ΔT b⁴ / (ν α L) = Ra_b b/L, and Nu_b = q b / (k ΔT), where q is the mean heat flux of one plate face. Elenbaas: Nu_b = Ra*/24 [1 − exp(−35/Ra*)]^(3/4). Bar-Cohen and Rohsenow, symmetric isothermal plates: Nu_b = (576/Ra*² + 2.873/Ra*^0.5)^(−1/2). The optimum spacing gives the largest heat per unit array width. For thin plates that is the peak of Nu_b/√Ra*, which gives b_opt = 2.714 P^(−1/4) with P = g β ΔT / (ν α L). In Part B, the fin Nu_b uses the fin heat over the wetted fin area (side, tip and bottom edge) and the area-mean fin temperature. Air properties are taken at the film temperature, with β = 1/T_film.
 
-**Open boundaries.** Still ambient air enters through total-pressure openings (p0 = ambient, Bernoulli entry) and leaves through the top opening. The reference height hRef sits at the top opening. There p = p_rgh for any local density, and the ambient p_rgh is uniform, so both openings carry the exact ambient hydrostatic pressure. The entry section matters: a first version fixed the ambient temperature at the plate leading edge. Heat then conducted out through that inlet, and at Ra* = 2 the plate Nu_b came out 131 % above Elenbaas (0.193 against 0.083). With the 3 b entry section the difference is +1.3 %.
+**Open boundaries.** Still ambient air enters through openings with a prescribed total pressure (p0 = ambient) and leaves through the top opening. On inflow faces the static pressure is p0 − ½ρ|U|², the Bernoulli velocity correction; on outflow faces it equals p0. The reference height hRef sits at the top opening. There p = p_rgh for any local density, and the ambient p_rgh is uniform, so both openings carry the exact ambient hydrostatic pressure. The entry section matters: a first version fixed the ambient temperature at the plate leading edge. Heat then conducted out through that inlet, and at Ra* = 2 the plate Nu_b came out 132 % above Elenbaas (0.193 against 0.0833, +131.6 %). With the 3 b entry section the difference is +1.3 %.
 
 ## 2. Results: isothermal plates (Part A)
 
@@ -40,9 +40,9 @@ Table 1. Cases. Every input is in [`case.yaml`](case.yaml).
 | 2000 | 4.1019 | 3.9834 | +3.0 % | 3.9410 | +4.1 % | 0.37 % | −0.31 % |
 | 5000 | 5.0869 | 5.0286 | +1.2 % | 4.9597 | +2.6 % | 0.41 % | −0.34 % |
 
-Table 2. Fine grid against both correlations. Diff. is this work minus the correlation. GCI: Roache's grid convergence index, three grids, factor 1.25, order capped at 2. The observed order is 0.72 to 1.08, below the scheme's formal 2; the plate leading edge is a singularity. Heat balance: heat carried out of the top opening against the plate heat. All coarse and medium values, and the ASME V&V 20 check, are in [`results.md`](results.md), Table A.
+Table 2. Fine grid against both correlations. Diff. is this work minus the correlation. GCI: Roache's grid convergence index, three grids, factor 1.25, order capped at 2. The observed order is 0.72 to 1.08, below the scheme's formal 2; the plate leading edge is a singularity. Heat balance: heat carried out of the top opening against the plate heat. All coarse and medium values, and the project screen (bands relative to each correlation), are in [`results.md`](results.md), Table A.
 
-The computed curve crosses the correlations twice. It lies 4 to 12 % low for 5 ≤ Ra* ≤ 50, the range where the Elenbaas exponential factor turns over, and 1 to 5 % high above Ra* = 150. Both correlations are fits to Elenbaas's measurements on square plates with open sides. A 2-D channel has no side inflow, and that missing inflow is one candidate for the low band. This record does not establish the cause.
+The computed curve crosses the correlations twice. It lies 4 to 12 % low for 5 ≤ Ra* ≤ 50, the range where the Elenbaas exponential factor turns over, and 1 to 5 % high above Ra* = 150. Elenbaas's correlation is a fit to his measurements on square plates with open sides. Bar-Cohen and Rohsenow's relation is a composite of the fully developed and isolated-plate limits; whether its constants were fitted to the same data is not established here. A 2-D channel has no side inflow, and that missing inflow is one candidate for the low band. This record does not establish the cause.
 
 | Quantity | This work | Bar-Cohen and Rohsenow | Diff. | From the Elenbaas correlation | Diff. |
 |---|---:|---:|---:|---:|---:|
@@ -73,14 +73,14 @@ Table 5. Optimum spacing of the heat sink: parabola in ln s through the largest 
 
 | Quantity at s = 7.5 mm | Coarse | Medium | Fine | Grid study |
 |---|---:|---:|---:|---|
-| Fin Nu_b | 1.1784 | 1.1742 | 1.1728 | observed order 3.2, GCI 0.15 % |
+| Fin Nu_b | 1.1784 | 1.1742 | 1.1728 | observed order 3.2, GCI 0.16 % |
 | Heat of the unit cell (W) | 0.04492 | 0.04474 | 0.04467 | observed order 3.0, GCI 0.19 % |
-| Fin efficiency | 0.99286 | 0.99288 | 0.99288 | GCI < 0.01 % |
+| Fin efficiency | 0.9929 | 0.9929 | 0.9929 | GCI < 0.01 % |
 | Cells (air + fin) | 8 470 | 23 040 | 64 328 | refinement ratio 1.4 |
 
-Table 6. Heat-sink grid study. The GCI uses an order capped at 2. Against Elenbaas the fine-grid Nu_b of 1.1728 is −9.7 % and falls within the 10 % V&V 20 band. Against Bar-Cohen and Rohsenow it is −10.6 % and falls just outside.
+Table 6. Heat-sink grid study. The GCI uses an order capped at 2. Against Elenbaas the fine-grid Nu_b of 1.1728 is −9.7 %, inside the 10.00 % project screen band. Against Bar-Cohen and Rohsenow it is −10.6 %, outside the 10.00 % band. The band is a project comparison with an assumed 10 % correlation uncertainty, not a V&V 20 result.
 
-The fin efficiency is above 0.99 at every spacing, so the aluminium fins are nearly isothermal and the isothermal-plate correlations apply. At s = 7.5 mm the sink Nu_b sits about 5 % below the 2-D channel at the same Ra* (Part A interpolated to Ra* = 54.7: about 1.23). The likely causes are the cooler corner at the base and the inflow past the tips. At s = 3.5 mm the inflow through the front (62 % of all inflow at every spacing) feeds cold air into the narrow gap along its whole height. The fin then transfers more heat than the fully developed channel limit Ra*/24 allows. The −4.2 % heat balance at that spacing is heat that conducts out through the openings.
+The fin efficiency is above 0.99 at every spacing, so the aluminium fins are nearly isothermal and the isothermal-plate correlations apply. At s = 7.5 mm the sink Nu_b sits about 5 % below the 2-D channel at the same Ra* (Part A interpolated to Ra* = 54.7: about 1.23). The likely causes are the cooler corner at the base and the inflow past the tips. At s = 3.5 mm the fin transfers more heat than the fully developed channel limit Ra*/24 allows. Cold air entering through the front along the whole fin height is a candidate cause. The front share is measured only for the coarse 7.5 mm run (64.3 % of net inflow), not at 3.5 mm. At 3.5 mm the convected heat leaving the openings is 0.5538 mW short of the wall heat (0.0130546 − 0.0125008 W, −4.24 %). Conduction through the openings is one candidate, but the opening heat-flux data that would attribute the shortfall are not stored, so its cause is not established.
 
 ## 4. Run times
 
@@ -92,12 +92,13 @@ The fin efficiency is above 0.99 at every spacing, so the aluminium fins are nea
 | Sink, medium (5 spacings) | 23 040 | 4 000 | 67 to 353 s | 3 each, 2 at a time |
 | Sink, coarse and fine (s = 7.5 mm) | 8 470 / 64 328 | 4 000 | 29 / 642 s | 3 |
 
-Table 7. Solver wall time on an AMD Threadripper PRO 3955WX, shared with other jobs (load average up to 7.5 during the sink runs). Every run converged or met its iteration count without reaching the 840 s stop signal. The longest run, the fine sink, took 642 s, inside the 15-minute limit. The 49 runs used 3 701 s of solver time in total; the full sweep took about 30 minutes of wall time. Plate runs stop at the SIMPLE residual targets (p_rgh 1e-7, U 1e-8, T 1e-9). Sink runs use a fixed 4 000 iterations and are checked by the drift of the wall heat.
+Table 7. Solver wall time on an AMD Threadripper PRO 3955WX. The manifests do not record machine load or how many runs shared it, so the times are not a speed benchmark. Every run converged or met its iteration count without reaching the 840 s stop signal. The longest run, the fine sink, took 642 s, inside the 15-minute limit. The 49 runs used 3 701 s of solver time in total. Plate runs stop at the SIMPLE residual targets (p_rgh 1e-7, U 1e-8, T 1e-9). Sink runs use a fixed 4 000 iterations and are checked by the drift of the wall heat.
 
 ## 5. Limits
 
 - Laminar, steady and 2-D in Part A. Part B is 3-D, but it is one unit cell of an infinite array: there are no end fins and no inflow round the ends of the sink.
-- The comparison is with empirical correlations, not with Elenbaas's data points. Neither correlation states an uncertainty in the restatements used here. The 10 % u_D in the V&V 20 check is an assumption, and the pass/fail column depends on it.
+- The comparison is with empirical correlations, not with Elenbaas's data points. Neither correlation states an uncertainty in the restatements used here. The 10 % u_D in the project screen is an assumption, and the inside/outside column depends on it. ASME V&V 20 gives an error interval for simulated experimental conditions rather than a pass/fail decision. Experimental, input and correlation-fit uncertainties are not quantified here, so no V&V 20 validation is claimed.
+- Runs that did not converge, or were stopped at the time limit, stay listed in `results.md` Table F as diagnostics. They get no verdict, grid study or fitted optimum. None of the 49 stored runs is incomplete.
 - No radiation: the model is convection only. The correlations are taken as convective relations.
 - Part A uses the Boussinesq model with constant properties. Part B uses an ideal gas with constant viscosity and conductivity, at ΔT = 10 K.
 - One scheme set (`linearUpwind`) and one structured block-mesh family per part.
@@ -107,12 +108,13 @@ Table 7. Solver wall time on an AMD Threadripper PRO 3955WX, shared with other j
 ```sh
 alias py='uv run --no-project --python 3.12 --with numpy --with pyyaml python'
 py scripts/cfd/heat_transfer/ht00c_parallel_plates.py all        # build, mesh and solve the 49 runs, then reduce
-py scripts/cfd/heat_transfer/ht00c_parallel_plates.py reduce     # results.json and results.md from stored runs
+py scripts/cfd/heat_transfer/ht00c_parallel_plates.py reduce     # results.json and results.md from the raw runs
+py scripts/cfd/heat_transfer/ht00c_parallel_plates.py report     # comparisons and results.md again from results.json
 py scripts/cfd/heat_transfer/ht00c_parallel_plates.py plates --ra 50 --grid fine
-py scripts/cfd/heat_transfer/ht00c_parallel_plates.py sink --spacing 7.5 --grid medium
+py scripts/cfd/heat_transfer/ht00c_parallel_plates.py sink --spacing 7.5 --grid medium   # only this pair
 ```
 
-OpenFOAM is taken from `DM_OPENFOAM_DIR` (default `/usr/lib/openfoam/openfoam2606`). Raw fields go to `~/ws/_runs/cfd/ht-00c` (`--root` changes this) and are not in git; they take 402 MB. The test `tests/cfd/test_ht00c_parallel_plates.py` checks the correlations and the post-processing on two stored results (`tests/cfd/fixtures/ht00c_*`, 164 kB) in under a second.
+OpenFOAM is taken from `DM_OPENFOAM_DIR` (default `/usr/lib/openfoam/openfoam2606`). Raw fields go to `~/ws/_runs/cfd/ht-00c` (`--root` changes this) and are not in git; they take 402 MB. The test `tests/cfd/test_ht00c_parallel_plates.py` checks the correlations and the post-processing on two stored results (`tests/cfd/fixtures/ht00c_*`, 92.7 kB of file content) in under a second.
 
 ## References
 

@@ -10,8 +10,10 @@ correlations:
   elenbaas_1942: "Nu_b = Ra*/24 (1 - exp(-35/Ra*))^(3/4)"
   bar_cohen_rohsenow_1984: "Nu_b = (576/Ra*^2 + 2.873/Ra*^0.5)^(-1/2), symmetric isothermal plates"
   optimum_spacing: "b_opt = 2.714 P^(-1/4), P = g beta dT / (nu alpha L): largest heat per unit array width, thin plates; Ra*_opt = 54.3, Nu_b(b_opt) = 1.31"
-  # u_D in the ASME V&V 20 check. Neither paper states an uncertainty for its correlation in the
-  # restatements used here; 10 % is an assumption (Elenbaas data scatter visibly about the curve).
+  # u_D in the project screen (a project comparison, not an ASME V&V 20 validation result). Neither
+  # paper states an uncertainty for its correlation in the restatements used here; 10 % is an
+  # assumption (Elenbaas data scatter visibly about the curve). Combined with the GCI after both are
+  # expressed relative to the correlation value.
   assumed_correlation_uncertainty_pct: 10
 
 # Part A: isothermal plates, 2-D half channel (centre line to one plate face), buoyantBoussinesqSimpleFoam.

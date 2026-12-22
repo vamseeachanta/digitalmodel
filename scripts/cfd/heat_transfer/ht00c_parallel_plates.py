@@ -17,9 +17,14 @@ usage: ht00c_parallel_plates.py all                       # both parts, then red
        ht00c_parallel_plates.py plates [--ra 2 50] [--grid fine] [--jobs 6]
        ht00c_parallel_plates.py sink [--spacing 7.5] [--grid fine] [--jobs 2]
        ht00c_parallel_plates.py reduce
+       ht00c_parallel_plates.py report                    # comparisons again from results.json
 
 Raw fields stay in ``--root`` (default ~/ws/_runs/cfd/ht-00c) and are not in git;
-``reduce`` writes results.json and results.md beside case.yaml.
+``reduce`` writes results.json and results.md beside case.yaml. ``report`` rebuilds the
+comparisons and results.md from the runs already stored in results.json.
+
+``sink --spacing S`` runs exactly the named spacings (on ``--grid``, default the sweep grid);
+the grid-study runs are added only when no spacing is named.
 
 Post-processing (Part A) reads the final cell fields (C, V, T) of the single
 block, ordered x fastest, so they reshape to (rows, columns) = (y, x) with the
@@ -503,7 +508,7 @@ def build_sink(case: Path, k: dict, spacing_mm: float, grid: str, ranks: int) ->
     setup = {"part": "sink", "spacing_mm": spacing_mm, "grid": grid, "cells_by_block": n,
              "cells_expected": lat.counts(), "ranks": ranks,
              **{key: k[key] for key in ("fin_height_flow_m", "fin_length_m", "fin_thickness_m", "front_gap_m",
-                                        "entry_length_m", "t_ambient_k", "t_base_k", "p_ambient_pa")},
+                                        "entry_length_m", "t_ambient_k", "t_base_k", "p_ambient_pa", "gravity")},
              "air": a, "fin": fin}
     (case / "case_setup.json").write_text(json.dumps(setup, indent=2) + "\n", encoding="utf-8")
     return setup
@@ -529,7 +534,7 @@ def run_sink(root: Path, k: dict, env: dict, spacing_mm: float, grid: str) -> di
     steps = len(re.findall(r"^Time = ", text, re.M))
     cells = sum(ht.mesh_cells(case / f"log.checkMesh.{r}") for r in SINK_REGIONS)
     record = ht.manifest(case, env, SINK_SOLVER, ranks, [1, ranks, 1], seconds, max(steps, 1), cells)
-    record |= {"stopped_at_time_limit": stopped, "mesh": quality,
+    record |= {"stopped_at_time_limit": stopped, "iterations_required": int(k["iterations"]), "mesh": quality,
                "cells_by_region": {r: ht.mesh_cells(case / f"log.checkMesh.{r}") for r in SINK_REGIONS}}
     (case / "manifest.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print(f"sink {case.name}: {steps} it, {cells} cells, {seconds:.1f} s", flush=True)
@@ -562,6 +567,9 @@ def wall_heat_history(case: Path) -> dict[str, list[tuple[float, float]]]:
 def reduce_sink_case(case: Path) -> dict:
     """Heat of the fin and the bare base, fin temperature and efficiency, Nu_b and Ra* of the gap."""
     s = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    if "gravity" not in s:
+        raise ValueError(f"{case.name}: case_setup.json does not record the gravity the solver used")
+    gravity = float(s["gravity"])
     t_amb, t_b = s["t_ambient_k"], s["t_base_k"]
     spacing = s["spacing_mm"] / 1000.0
     length, t = s["fin_height_flow_m"], s["fin_thickness_m"]
@@ -577,23 +585,28 @@ def reduce_sink_case(case: Path) -> dict:
     area = fo_history(case, "finArea", region="fin")[-1][-1] / t_fin       # areaIntegrate(T) / mean T
     t_fin_min = fo_history(case, "finTmin", region="fin")[-1][-1]
     cp = s["air"]["cp"]
-    carried = 0.0
+    carried, net_flow = 0.0, {}
     for o in ("inlet", "outlet", "front"):
         sum_phi_t = fo_history(case, f"{o}Heat", region="air")[-1][-1]
         sum_phi = fo_history(case, f"{o}Flow", region="air")[-1][-1]
+        net_flow[o] = sum_phi
         carried += cp * (sum_phi_t - t_amb * sum_phi)
+    # net mass flow per opening (kg/s, negative = into the cell); inflow share of the open front
+    inflow = {o: -v for o, v in net_flow.items() if v < 0}
     width = (t + spacing) / 2
     d_fin, d_base = t_fin - t_amb, t_b - t_amb
 
     def gap_numbers(dt):
         pr = sink_air_props({"air": s["air"], "p_ambient_pa": s["p_ambient_pa"]}, t_amb + dt / 2)
-        ra = 9.81 * pr["beta"] * dt * spacing**4 / (pr["nu"] * pr["alpha"] * length)
+        ra = gravity * pr["beta"] * dt * spacing**4 / (pr["nu"] * pr["alpha"] * length)
         return ra, pr
 
     ra_fin, pr = gap_numbers(d_fin)
     ra_base, _ = gap_numbers(d_base)
     nu_fin = q_fin / area * spacing / (pr["k"] * d_fin)
-    return {"spacing_mm": s["spacing_mm"], "grid": s["grid"],
+    return {"spacing_mm": s["spacing_mm"], "grid": s["grid"], "gravity": gravity,
+            "net_flow_kg_s": net_flow,
+            "front_inflow_pct": 100 * inflow.get("front", 0.0) / sum(inflow.values()) if inflow else None,
             "Q_fin_W": q_fin, "Q_base_W": q_base, "Q_total_W": q_fin + q_base,
             "Q_carried_W": carried, "heat_balance_pct": pct(carried, q_fin + q_base),
             "drift_pct": max(fin_set["drift_pct"], base_set["drift_pct"]),
@@ -617,8 +630,39 @@ def parabola_peak(x: list[float], y: list[float]) -> tuple[float, float] | None:
     return float(xm), float(a * xm * xm + b * xm + c)
 
 
+def plate_complete(run: dict) -> bool:
+    """A plate run counts only if it met its residual targets before the time-limit stop."""
+    m = run.get("manifest", {})
+    return bool(m.get("converged")) and not m.get("stopped_at_time_limit", False)
+
+
+def sink_complete(run: dict, k: dict) -> bool:
+    """A sink run counts only if it ran its full iteration count without the time-limit stop."""
+    m = run.get("manifest", {})
+    return int(m.get("iterations", 0)) >= int(k["iterations"]) and not m.get("stopped_at_time_limit", False)
+
+
+def screen(nu: float, u_num_pct: float, ref: float, u_d_pct: float) -> dict:
+    """Project screen of one fine-grid value against one correlation value.
+
+    Not an ASME V&V 20 validation result: V&V 20 gives an error interval E +/- u_val for
+    simulated experimental conditions, and the experimental and input uncertainties are not
+    quantified here. Both terms are expressed relative to the correlation value before they
+    are combined: u_num (GCI, relative to the simulation) is scaled by nu / ref, and u_D is the
+    assumed correlation uncertainty.
+    """
+    u_num_ref = u_num_pct * abs(nu / ref)
+    band = math.hypot(u_num_ref, u_d_pct)
+    diff = pct(nu, ref)
+    return {"diff_pct": diff, "u_num_ref_pct": u_num_ref, "band_pct": band, "inside": abs(diff) <= band}
+
+
 def compare_plates(cfg: dict, runs: dict) -> dict:
-    """Fine-grid Nu_b against both correlations, GCI from three grids, ASME V&V 20 test, optimum."""
+    """Fine-grid Nu_b against both correlations, GCI from three grids, project screen, optimum.
+
+    A row with any incomplete run (not converged, or stopped at the time limit) keeps its values
+    as a diagnostic but gets no grid study, no screen verdict, and suppresses the fitted optimum.
+    """
     p = cfg["plates"]
     grids = list(p["grids"])
     u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
@@ -628,66 +672,92 @@ def compare_plates(cfg: dict, runs: dict) -> dict:
             continue
         ra = by_grid[grids[-1]]["ra_star"]
         values = [by_grid[g]["Nu_b"] for g in grids]
-        study = ht.gci([by_grid[g]["cells"] for g in grids], values, dim=2, length=p["height_m"])
         fine = values[-1]
         el, bcr = elenbaas(ra), bar_cohen_rohsenow(ra)
-        u_val = math.hypot(study["uncertainty_pct"], u_d)
-        rows[key] = {"ra_star": ra, "Nu_fine": fine, "Nu_by_grid": dict(zip(grids, values)), "gci": study,
-                     "elenbaas": el, "diff_elenbaas_pct": pct(fine, el),
-                     "bar_cohen_rohsenow": bcr, "diff_bcr_pct": pct(fine, bcr),
-                     "u_num_pct": study["uncertainty_pct"], "u_val_pct": u_val,
-                     "within_u_val_elenbaas": abs(pct(fine, el)) <= u_val,
-                     "within_u_val_bcr": abs(pct(fine, bcr)) <= u_val,
-                     "heat_balance_pct": by_grid[grids[-1]].get("heat_balance_pct")}
-        if study.get("status") == "monotone":
-            rows[key]["Nu_extrapolated"] = study["extrapolated"]
+        incomplete = [g for g in grids if not plate_complete(by_grid[g])]
+        row = {"ra_star": ra, "Nu_fine": fine, "Nu_by_grid": dict(zip(grids, values)),
+               "complete": not incomplete, "incomplete_grids": incomplete,
+               "elenbaas": el, "diff_elenbaas_pct": pct(fine, el),
+               "bar_cohen_rohsenow": bcr, "diff_bcr_pct": pct(fine, bcr),
+               "heat_balance_pct": by_grid[grids[-1]].get("heat_balance_pct")}
+        if not incomplete:
+            study = ht.gci([by_grid[g]["cells"] for g in grids], values, dim=2, length=p["height_m"])
+            se, sb = screen(fine, study["uncertainty_pct"], el, u_d), screen(fine, study["uncertainty_pct"], bcr, u_d)
+            row |= {"gci": study, "u_num_pct": study["uncertainty_pct"],
+                    "screen_band_elenbaas_pct": se["band_pct"], "screen_band_bcr_pct": sb["band_pct"],
+                    "inside_screen_elenbaas": se["inside"], "inside_screen_bcr": sb["inside"]}
+            if study.get("status") == "monotone":
+                row["Nu_extrapolated"] = study["extrapolated"]
+        rows[key] = row
     out = {"rows": rows}
-    if len(rows) >= 3:
+    refs = {"bar_cohen_rohsenow": optimum(bar_cohen_rohsenow), "elenbaas": optimum(elenbaas)}
+    opt: dict = {"correlations": refs}
+    bad = [k for k, r in rows.items() if not r["complete"]]
+    if bad:
+        opt["suppressed"] = f"incomplete runs at Ra* {', '.join(bad)}"
+    elif len(rows) >= 3:
         ras = [r["ra_star"] for r in rows.values()]
         score = [r["Nu_fine"] / math.sqrt(r["ra_star"]) for r in rows.values()]
         pk = parabola_peak([math.log(x) for x in ras], score)
-        refs = {"bar_cohen_rohsenow": optimum(bar_cohen_rohsenow), "elenbaas": optimum(elenbaas)}
-        opt = {"correlations": refs}
         if pk:
             ra_opt = math.exp(pk[0])
             opt["cfd"] = {"ra_star": ra_opt, "b_p14": ra_opt**0.25, "nu": pk[1] * math.sqrt(ra_opt)}
             opt["diff_b_opt_pct"] = {k: pct(ra_opt**0.25, v["b_p14"]) for k, v in refs.items()}
+            opt["diff_b_opt_paper_2_714_pct"] = pct(ra_opt**0.25, 2.714)
             opt["diff_nu_opt_pct"] = {k: pct(opt["cfd"]["nu"], v["nu"]) for k, v in refs.items()}
             # heat per unit width of this work's curve at each correlation optimum, against its own peak
             lx = [math.log(x) for x in ras]
             opt["heat_at_reference_optimum_pct"] = {
                 k: pct(float(np.interp(math.log(v["ra_star"]), lx, score)), pk[1]) for k, v in refs.items()}
+    if rows:
         out["optimum"] = opt
     return out
 
 
-def sink_reference(cfg: dict, spacing_mm: float) -> dict:
-    """Correlation heat per unit width for an isothermal fin (efficiency 1) at the base temperature."""
+def sink_reference(cfg: dict, spacing_mm: float, gravity: float | None = None) -> dict:
+    """Correlation heat per unit width for an isothermal fin (efficiency 1) at the base temperature.
+
+    ``gravity`` is the value the run used (default: case.yaml).
+    """
     k = cfg["sink"]
+    g = k["gravity"] if gravity is None else gravity
     s, t = spacing_mm / 1000.0, k["fin_thickness_m"]
     dt = k["t_base_k"] - k["t_ambient_k"]
     pr = sink_air_props(k, k["t_ambient_k"] + dt / 2)
-    big_p = k["gravity"] * pr["beta"] * dt / (pr["nu"] * pr["alpha"] * k["fin_height_flow_m"])
+    big_p = g * pr["beta"] * dt / (pr["nu"] * pr["alpha"] * k["fin_height_flow_m"])
     ra = big_p * s**4
     area = k["fin_height_flow_m"] * k["fin_length_m"]
-    out = {"P_per_m4": big_p, "Ra_star_base": ra}
+    out = {"P_per_m4": big_p, "Ra_star_base_reference": ra}
     for name, fn in (("elenbaas", elenbaas), ("bar_cohen_rohsenow", bar_cohen_rohsenow)):
         out[f"q_fins_per_width_{name}"] = fn(ra) * pr["k"] / s * dt * area / ((t + s) / 2)
     return out
 
 
+def check_sink_gravity(cfg: dict, runs: dict) -> None:
+    """Every stored run must have been solved with the gravity of case.yaml."""
+    g = float(cfg["sink"]["gravity"])
+    for key, by_grid in runs.items():
+        for grid, r in by_grid.items():
+            if "gravity" not in r:
+                raise ValueError(f"sink s = {key} mm {grid}: run does not record its gravity")
+            if not math.isclose(float(r["gravity"]), g, rel_tol=1e-9):
+                raise ValueError(f"sink s = {key} mm {grid}: run gravity {r['gravity']} differs from case.yaml {g}")
+
+
 def compare_sink(cfg: dict, runs: dict) -> dict:
     k = cfg["sink"]
+    check_sink_gravity(cfg, runs)
     sweep_grid, grids = k["sweep_grid"], list(k["grids"])
     t = k["fin_thickness_m"]
+    u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
     sweep = {}
     for key, by_grid in sorted(runs.items(), key=lambda kv: float(kv[0])):
         if sweep_grid not in by_grid:
             continue
-        r = dict(by_grid[sweep_grid])
-        ref = sink_reference(cfg, r["spacing_mm"])
-        r |= {"elenbaas": elenbaas(r["Ra_star_fin"]), "bar_cohen_rohsenow": bar_cohen_rohsenow(r["Ra_star_fin"]),
-              **ref}
+        run = by_grid[sweep_grid]
+        ref = sink_reference(cfg, run["spacing_mm"], run["gravity"])
+        r = {**ref, **run, "complete": sink_complete(run, k)}
+        r |= {"elenbaas": elenbaas(r["Ra_star_fin"]), "bar_cohen_rohsenow": bar_cohen_rohsenow(r["Ra_star_fin"])}
         r["diff_elenbaas_pct"] = pct(r["Nu_b_fin"], r["elenbaas"])
         r["diff_bcr_pct"] = pct(r["Nu_b_fin"], r["bar_cohen_rohsenow"])
         r["diff_q_fins_bcr_pct"] = pct(r["q_fins_per_width_W_m"], ref["q_fins_per_width_bar_cohen_rohsenow"])
@@ -700,30 +770,39 @@ def compare_sink(cfg: dict, runs: dict) -> dict:
                 "bar_cohen_rohsenow_with_t": optimum(bar_cohen_rohsenow, t * p14)["b_p14"] / p14 * 1000,
                 "elenbaas_with_t": optimum(elenbaas, t * p14)["b_p14"] / p14 * 1000}
         opt: dict = {"reference_mm": refs}
-        xs = [math.log(v["spacing_mm"]) for v in sweep.values()]
-        for label, field in (("cfd_total", "q_per_width_W_m"), ("cfd_fins", "q_fins_per_width_W_m")):
-            pk = parabola_peak(xs, [v[field] for v in sweep.values()])
-            if pk:
-                opt[label] = {"spacing_mm": math.exp(pk[0]), "q_per_width_W_m": pk[1],
-                              "diff_pct": {n: pct(math.exp(pk[0]), v) for n, v in refs.items()}}
+        bad = [key for key, v in sweep.items() if not v["complete"]]
+        if bad:
+            opt["suppressed"] = f"incomplete runs at s = {', '.join(bad)} mm"
+        else:
+            xs = [math.log(v["spacing_mm"]) for v in sweep.values()]
+            for label, field in (("cfd_total", "q_per_width_W_m"), ("cfd_fins", "q_fins_per_width_W_m")):
+                pk = parabola_peak(xs, [v[field] for v in sweep.values()])
+                if pk:
+                    opt[label] = {"spacing_mm": math.exp(pk[0]), "q_per_width_W_m": pk[1],
+                                  "diff_pct": {n: pct(math.exp(pk[0]), v) for n, v in refs.items()}}
         out["optimum"] = opt
     study_key = f"{k['study_spacing_mm']:g}"
     by_grid = runs.get(study_key, {})
     if not set(grids) - set(by_grid):
+        incomplete = [x for x in grids if not sink_complete(by_grid[x], k)]
+        if incomplete:
+            out["grid_study"] = {"spacing_mm": k["study_spacing_mm"], "by_grid": by_grid,
+                                 "suppressed": f"incomplete runs on the {', '.join(incomplete)} grid"}
+            return out
         g = {}
         for q in ("Nu_b_fin", "Q_total_W", "fin_efficiency"):
             g[q] = ht.gci([by_grid[x]["cells"] for x in grids], [by_grid[x][q] for x in grids], dim=3,
                           length=k["fin_height_flow_m"])
         fine = by_grid[grids[-1]]
-        u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
+        nu, u_num = fine["Nu_b_fin"], g["Nu_b_fin"]["uncertainty_pct"]
         el, bcr = elenbaas(fine["Ra_star_fin"]), bar_cohen_rohsenow(fine["Ra_star_fin"])
-        u_val = math.hypot(g["Nu_b_fin"]["uncertainty_pct"], u_d)
+        se, sb = screen(nu, u_num, el, u_d), screen(nu, u_num, bcr, u_d)
         out["grid_study"] = {"spacing_mm": k["study_spacing_mm"], "by_grid": by_grid, "gci": g,
-                             "Nu_fine": fine["Nu_b_fin"], "Ra_star_fin": fine["Ra_star_fin"],
+                             "Nu_fine": nu, "Ra_star_fin": fine["Ra_star_fin"],
                              "elenbaas": el, "bar_cohen_rohsenow": bcr,
-                             "diff_elenbaas_pct": pct(fine["Nu_b_fin"], el), "diff_bcr_pct": pct(fine["Nu_b_fin"], bcr),
-                             "u_val_pct": u_val, "within_u_val_elenbaas": abs(pct(fine["Nu_b_fin"], el)) <= u_val,
-                             "within_u_val_bcr": abs(pct(fine["Nu_b_fin"], bcr)) <= u_val}
+                             "diff_elenbaas_pct": se["diff_pct"], "diff_bcr_pct": sb["diff_pct"],
+                             "screen_band_elenbaas_pct": se["band_pct"], "screen_band_bcr_pct": sb["band_pct"],
+                             "inside_screen_elenbaas": se["inside"], "inside_screen_bcr": sb["inside"]}
     return out
 
 
@@ -760,21 +839,34 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
     u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
     lines = ["# HT-00c results (generated by `ht00c_parallel_plates.py reduce`)", "",
              "| Ra* | Nu_b coarse | medium | fine | Grid study | Elenbaas (1942) | Diff. | Bar-Cohen and "
-             "Rohsenow (1984) | Diff. | u_val | Within u_val (E / BCR) | Heat balance, fine |",
-             "|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---|---:|"]
+             "Rohsenow (1984) | Diff. | Screen band (E / BCR) | Inside project screen (E / BCR) | "
+             "Heat balance, fine |",
+             "|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---|---:|"]
     for key, r in cp["rows"].items():
         n = r["Nu_by_grid"]
         hb = r["heat_balance_pct"]
-        lines.append(f"| {key} | {n[grids[0]]:.4f} | {n[grids[1]]:.4f} | {n[grids[2]]:.4f} | {_gci_text(r['gci'])} "
+        if r["complete"]:
+            study = _gci_text(r["gci"])
+            band = f"{r['screen_band_elenbaas_pct']:.2f} / {r['screen_band_bcr_pct']:.2f} %"
+            verdict = f"{yes[r['inside_screen_elenbaas']]} / {yes[r['inside_screen_bcr']]}"
+        else:
+            study = f"**incomplete run ({', '.join(r['incomplete_grids'])}): diagnostic only**"
+            band, verdict = "", "none (incomplete)"
+        lines.append(f"| {key} | {n[grids[0]]:.4f} | {n[grids[1]]:.4f} | {n[grids[2]]:.4f} | {study} "
                      f"| {r['elenbaas']:.4f} | {r['diff_elenbaas_pct']:+.1f} % | {r['bar_cohen_rohsenow']:.4f} "
-                     f"| {r['diff_bcr_pct']:+.1f} % | {r['u_val_pct']:.1f} % "
-                     f"| {yes[r['within_u_val_elenbaas']]} / {yes[r['within_u_val_bcr']]} "
+                     f"| {r['diff_bcr_pct']:+.1f} % | {band} | {verdict} "
                      f"| {'' if hb is None else f'{hb:+.2f} %'} |")
     lines += ["", "Table A. Isothermal plates, mean Nusselt number of one plate face on three grids. Diff. = fine "
-              "grid minus correlation. u_val = sqrt(u_num^2 + u_D^2) (ASME V&V 20) with u_num from the grid "
-              f"study and u_D = {u_d:g} %, an assumed correlation uncertainty. Heat balance: heat carried out of the "
-              "top opening against the plate heat.", ""]
+              "grid minus correlation, over the correlation. Project screen (a project comparison, not an ASME "
+              "V&V 20 validation result): |Diff.| against sqrt(u_num^2 + u_D^2), both relative to the correlation "
+              "value; u_num is the fine-grid GCI scaled by Nu_fine / Nu_correlation, and u_D = "
+              f"{u_d:g} % is an assumed correlation uncertainty. V&V 20 gives an error interval for simulated "
+              "experimental conditions; experimental and input uncertainties are not quantified here. A row with "
+              "a run that did not converge or was stopped at the time limit has no grid study and no verdict. "
+              "Heat balance: heat carried out of the top opening against the plate heat.", ""]
     opt = cp.get("optimum", {})
+    if "suppressed" in opt:
+        lines += [f"Table B. Optimum spacing of thin isothermal plates: not fitted ({opt['suppressed']}).", ""]
     if "cfd" in opt:
         c, refs = opt["cfd"], opt["correlations"]
         lines += ["| Quantity | This work (fine grid) | Bar-Cohen and Rohsenow | Diff. | From Elenbaas | Diff. |",
@@ -790,14 +882,16 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
                   f"{100 + opt['heat_at_reference_optimum_pct']['elenbaas']:.1f} % | |", "",
                   "Table B. Optimum spacing of thin isothermal plates: the largest heat per unit array width, "
                   "i.e. the peak of Nu_b / sqrt(Ra*). This work: parabola in ln Ra* through the largest fine-grid "
-                  "value and its neighbours. Bar-Cohen and Rohsenow give 2.714 and 1.31. Last row: this work's "
+                  "value and its neighbours. Bar-Cohen and Rohsenow give 2.714 and 1.31 (this work against 2.714: "
+                  f"{opt['diff_b_opt_paper_2_714_pct']:+.1f} %). Last row: this work's "
                   "heat per unit width at each correlation's optimum, linear in ln Ra* between fine-grid points.", ""]
     if cs.get("sweep"):
         lines += ["| s (mm) | Ra* (fin dT) | Nu_b, fin | Elenbaas | Diff. | BCR | Diff. | Fin efficiency | "
                   "q fins (W/m) | q fins BCR, eta = 1 (W/m) | Diff. | q fins + base (W/m) | Heat balance | Drift |",
                   "|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
         for key, r in cs["sweep"].items():
-            lines.append(f"| {key} | {r['Ra_star_fin']:.1f} | {r['Nu_b_fin']:.4f} | {r['elenbaas']:.4f} "
+            mark = "" if r["complete"] else " (incomplete, diagnostic)"
+            lines.append(f"| {key}{mark} | {r['Ra_star_fin']:.1f} | {r['Nu_b_fin']:.4f} | {r['elenbaas']:.4f} "
                          f"| {r['diff_elenbaas_pct']:+.1f} % | {r['bar_cohen_rohsenow']:.4f} | {r['diff_bcr_pct']:+.1f} % "
                          f"| {r['fin_efficiency']:.4f} | {r['q_fins_per_width_W_m']:.3f} "
                          f"| {r['q_fins_per_width_bar_cohen_rohsenow']:.3f} | {r['diff_q_fins_bcr_pct']:+.1f} % "
@@ -808,6 +902,8 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
                   "fin at the base temperature. Heat balance: heat convected out of the openings against the wall "
                   "heat. Drift: change of the wall heat between the last two 200-iteration windows.", ""]
         o = cs.get("optimum", {})
+        if "suppressed" in o:
+            lines += [f"Heat-sink optimum fin spacing not fitted ({o['suppressed']}).", ""]
         refs = o.get("reference_mm", {})
         lines += ["| Optimum spacing | s_opt (mm) | Diff. to BCR thin (2.714 P^-1/4) | Diff. to BCR with t | "
                   "Diff. to Elenbaas with t |", "|---|---:|---:|---:|---:|"]
@@ -825,10 +921,13 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
                   "width and its neighbours, against the correlation optima at the base temperature difference "
                   "(with t: the fin thickness counted in the pitch).", ""]
     gs = cs.get("grid_study")
-    if gs:
+    if gs and "suppressed" in gs:
+        lines += [f"Table E. Heat-sink grid study at s = {gs['spacing_mm']:g} mm: not evaluated "
+                  f"({gs['suppressed']}).", ""]
+    elif gs:
         lines += ["| Quantity | " + " | ".join(cfg["sink"]["grids"]) + " | Grid study |",
                   "|---|" + "---:|" * len(cfg["sink"]["grids"]) + "---|"]
-        for q, fmt in (("Nu_b_fin", ".4f"), ("Q_total_W", ".5f"), ("fin_efficiency", ".5f")):
+        for q, fmt in (("Nu_b_fin", ".4f"), ("Q_total_W", ".5f"), ("fin_efficiency", ".4f")):
             vals = " | ".join(f"{gs['by_grid'][g][q]:{fmt}}" for g in cfg["sink"]["grids"])
             lines.append(f"| {q} | {vals} | {_gci_text(gs['gci'][q])} |")
         cells = " | ".join(str(gs["by_grid"][g]["cells"]) for g in cfg["sink"]["grids"])
@@ -836,31 +935,80 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
         lines += ["", f"Table E. Heat-sink grid study at s = {gs['spacing_mm']:g} mm. Fine grid Nu_b "
                   f"{gs['Nu_fine']:.4f} at Ra* {gs['Ra_star_fin']:.1f}: Elenbaas {gs['elenbaas']:.4f} "
                   f"({gs['diff_elenbaas_pct']:+.1f} %), Bar-Cohen and Rohsenow {gs['bar_cohen_rohsenow']:.4f} "
-                  f"({gs['diff_bcr_pct']:+.1f} %); u_val {gs['u_val_pct']:.1f} %, within: "
-                  f"{yes[gs['within_u_val_elenbaas']]} / {yes[gs['within_u_val_bcr']]}.", ""]
-    lines += ["| Run | Grid | Cells | Ranks | Iterations | Converged / stopped | Solver wall time (s) |",
+                  f"({gs['diff_bcr_pct']:+.1f} %); project screen band {gs['screen_band_elenbaas_pct']:.2f} / "
+                  f"{gs['screen_band_bcr_pct']:.2f} % (relative to each correlation), inside: "
+                  f"{yes[gs['inside_screen_elenbaas']]} / {yes[gs['inside_screen_bcr']]}.", ""]
+    lines += ["| Run | Grid | Cells | Ranks | Iterations | Status | Solver wall time (s) |",
               "|---|---|---:|---:|---:|---|---:|"]
+    need = int(cfg["sink"]["iterations"])
     for key, by_grid in plates.items():
         for g, r in by_grid.items():
             m = r["manifest"]
+            status = ("converged" if plate_complete(r) else "**incomplete**: "
+                      + ("stopped at time limit" if m.get("stopped_at_time_limit") else "not converged"))
             lines.append(f"| plates Ra* {key} | {g} | {m['cells']} | 1 | {m['iterations']} "
-                         f"| {m['converged']} / {m['stopped_at_time_limit']} | {m['solver_wall_s']:.1f} |")
+                         f"| {status} | {m['solver_wall_s']:.1f} |")
     for key, by_grid in sorted(sink.items(), key=lambda kv: float(kv[0])):
         for g, r in by_grid.items():
             m = r["manifest"]
+            status = (f"{m['iterations']} of {need} iterations" if sink_complete(r, cfg["sink"]) else
+                      f"**incomplete**: {m['iterations']} of {need} iterations"
+                      + (", stopped at time limit" if m.get("stopped_at_time_limit") else ""))
             lines.append(f"| sink s = {key} mm | {g} | {m['cells']} | {m['ranks']} | {m['iterations']} "
-                         f"| fixed count / {m['stopped_at_time_limit']} | {m['solver_wall_s']:.1f} |")
-    lines += ["", "Table F. Every run and its solver wall time (CPU model in each manifest of results.json).", ""]
+                         f"| {status} | {m['solver_wall_s']:.1f} |")
+    lines += ["", "Table F. Every run and its solver wall time (CPU model in each manifest of results.json). "
+              "Incomplete runs stay listed as diagnostics; they get no verdict, grid study or fitted optimum.", ""]
     return "\n".join(lines)
 
 
 def reduce(root: Path, cfg: dict) -> tuple[dict, dict]:
     plates, sink = collect(root, cfg)
     cp, cs = compare_plates(cfg, plates), compare_sink(cfg, sink)
-    ht.write_json(DOC / "results.json", {"case": cfg["id"], "plates": {"comparison": cp, "runs": plates},
-                                         "sink": {"comparison": cs, "runs": sink}})
-    (DOC / "results.md").write_text(markdown(cfg, plates, sink, cp, cs), encoding="utf-8")
+    write_results(cfg, plates, sink, cp, cs)
     return cp, cs
+
+
+def sink_jobs(k: dict, spacings: list[float] | None, grids: list[str] | None) -> list[tuple[float, str]]:
+    """(spacing, grid) pairs to run.
+
+    Explicit ``--spacing`` runs exactly those spacings on the given grids (sweep grid by default);
+    the grid-study runs at ``study_spacing_mm`` are added only to the default sweep, so a filtered
+    call never rebuilds (and erases) a case it did not name.
+    """
+    if spacings:
+        todo = [(s, g) for s in spacings for g in (grids or [k["sweep_grid"]])]
+    else:
+        todo = [(s, k["sweep_grid"]) for s in k["spacings_mm"]]
+        todo += [(k["study_spacing_mm"], g) for g in k["grids"] if g != k["sweep_grid"]]
+        if grids:
+            todo = [t for t in todo if t[1] in grids]
+    unknown = sorted({g for _, g in todo} - set(k["grids"]))
+    if unknown:
+        raise SystemExit(f"unknown sink grid(s): {unknown}")
+    return sorted(todo, key=lambda t: -k["grids"][t[1]])
+
+
+def report(cfg: dict) -> tuple[dict, dict]:
+    """Comparisons and results.md again from the runs stored in results.json (no raw fields needed)."""
+    stored = json.loads((DOC / "results.json").read_text(encoding="utf-8"))
+    plates, sink = stored["plates"]["runs"], stored["sink"]["runs"]
+    cp, cs = compare_plates(cfg, plates), compare_sink(cfg, sink)
+    write_results(cfg, plates, sink, cp, cs)
+    return cp, cs
+
+
+def write_results(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> None:
+    # ten significant digits so that a replay from the stored runs reproduces the displayed digits
+    def tidy(v):
+        if isinstance(v, float):
+            return float(f"{v:.10g}")
+        if isinstance(v, dict):
+            return {k: tidy(x) for k, x in v.items()}
+        return [tidy(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+    data = {"case": cfg["id"], "plates": {"comparison": cp, "runs": plates}, "sink": {"comparison": cs, "runs": sink}}
+    (DOC / "results.json").write_text(json.dumps(tidy(data), indent=2) + "\n", encoding="utf-8")
+    (DOC / "results.md").write_text(markdown(cfg, plates, sink, cp, cs), encoding="utf-8")
 
 
 def run_pool(jobs: list, workers: int) -> None:
@@ -871,7 +1019,7 @@ def run_pool(jobs: list, workers: int) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("action", choices=["plates", "sink", "reduce", "all"])
+    ap.add_argument("action", choices=["plates", "sink", "reduce", "report", "all"])
     ap.add_argument("--ra", nargs="*", type=float, help="Part A channel Rayleigh numbers (default: case.yaml)")
     ap.add_argument("--spacing", nargs="*", type=float, help="Part B fin spacings in mm (default: case.yaml)")
     ap.add_argument("--grid", nargs="*")
@@ -890,15 +1038,11 @@ def main() -> None:
         run_pool([(run_plate, a.root, p, env, ra, g) for ra, g in todo], min(a.jobs, ht.MAX_RANKS))
     if a.action in ("sink", "all"):
         k = cfg["sink"]
-        todo = [(s, k["sweep_grid"]) for s in (a.spacing or k["spacings_mm"])]
-        todo += [(k["study_spacing_mm"], g) for g in k["grids"] if g != k["sweep_grid"]]
-        if a.grid:
-            todo = [t for t in todo if t[1] in a.grid]
-        todo.sort(key=lambda t: -k["grids"][t[1]])
+        todo = sink_jobs(k, a.spacing, a.grid)
         workers = max(1, min(a.sink_jobs, ht.MAX_RANKS // int(k["ranks"])))
         run_pool([(run_sink, a.root, k, env, s, g) for s, g in todo], workers)
-    if a.action in ("reduce", "all"):
-        cp, cs = reduce(a.root, cfg)
+    if a.action in ("reduce", "all", "report"):
+        cp, cs = reduce(a.root, cfg) if a.action != "report" else report(cfg)
         print(json.dumps({"plates": {k: [round(v["diff_elenbaas_pct"], 2), round(v["diff_bcr_pct"], 2)]
                                      for k, v in cp["rows"].items()},
                           "plate_optimum": cp.get("optimum", {}).get("cfd"),

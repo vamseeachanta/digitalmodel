@@ -6,9 +6,11 @@ the coarse heat-sink unit cell at s = 7.5 mm (function-object histories, last 50
 """
 from __future__ import annotations
 
+import copy
 import importlib
 import json
 import math
+import shutil
 import sys
 from pathlib import Path
 
@@ -85,3 +87,120 @@ def test_stored_record_matches_its_claims():
     assert sink["grid_study"]["gci"]["Nu_b_fin"]["uncertainty_pct"] < 1
     assert all(r["manifest"]["solver_wall_s"] < 900 for g in res["plates"]["runs"].values() for r in g.values())
     assert all(r["manifest"]["solver_wall_s"] < 900 for g in res["sink"]["runs"].values() for r in g.values())
+
+
+# ------------------------------------------------------- review round 1 (Codex Acma, 22 Dec) ---
+RESULTS = ROOT / "docs/domains/cfd/runs/ht-00c-parallel-plates"
+
+
+def _stored():
+    return json.loads((RESULTS / "results.json").read_text())
+
+
+def _sink_main(monkeypatch, tmp_path, *argv):
+    jobs = []
+    monkeypatch.setattr(m.ht, "foam_env", lambda: {})
+    monkeypatch.setattr(m, "run_pool", lambda js, workers: jobs.extend(tuple(j[-2:]) for j in js))
+    monkeypatch.setattr(sys, "argv", ["ht00c", "sink", "--root", str(tmp_path), *argv])
+    m.main()
+    return jobs
+
+
+def test_filtered_sink_run_builds_only_the_named_pair(monkeypatch, tmp_path):
+    # review point 1: --spacing 5 --grid fine used to rebuild (and erase) s7.5mm_fine instead
+    assert _sink_main(monkeypatch, tmp_path, "--spacing", "5", "--grid", "fine") == [(5.0, "fine")]
+    assert _sink_main(monkeypatch, tmp_path, "--spacing", "5") == [(5.0, "medium")]
+
+
+def test_default_sink_sweep_keeps_the_grid_study(monkeypatch, tmp_path):
+    jobs = _sink_main(monkeypatch, tmp_path)
+    assert (7.5, "coarse") in jobs and (7.5, "fine") in jobs and len(jobs) == 7
+    assert m.sink_jobs(m.load()["sink"], None, ["fine"]) == [(7.5, "fine")]
+
+
+def test_project_screen_uses_the_correlation_as_common_denominator():
+    # review point 2: GCI (relative to the simulation) is rescaled to the correlation before combining
+    cfg, res = m.load(), _stored()
+    row = m.compare_plates(cfg, res["plates"]["runs"])["rows"]["20"]
+    u_num, fine, el = row["u_num_pct"], row["Nu_fine"], row["elenbaas"]
+    assert row["screen_band_elenbaas_pct"] == pytest.approx(math.hypot(u_num * fine / el, 10.0), rel=1e-12)
+    assert row["diff_elenbaas_pct"] == pytest.approx(-12.306, abs=1e-3)
+    assert row["screen_band_elenbaas_pct"] == pytest.approx(10.003, abs=1e-3)
+    assert row["inside_screen_elenbaas"] is False and row["inside_screen_bcr"] is True
+    assert "u_val_pct" not in row and "within_u_val_elenbaas" not in row
+    readme = (RESULTS / "README.md").read_text()
+    assert "within their spread" not in readme and "V&V 20 band" not in readme
+
+
+def test_incomplete_runs_get_no_verdict_grid_study_or_peak():
+    # review point 3: a non-converged plate run and a 500-step sink run must not earn a "yes"
+    cfg, res = m.load(), _stored()
+    plates, sink = copy.deepcopy(res["plates"]["runs"]), copy.deepcopy(res["sink"]["runs"])
+    plates["20"]["fine"]["manifest"] |= {"converged": False, "stopped_at_time_limit": True}
+    sink["7.5"]["fine"]["manifest"] |= {"iterations": 500, "stopped_at_time_limit": True}
+    cp, cs = m.compare_plates(cfg, plates), m.compare_sink(cfg, sink)
+    row = cp["rows"]["20"]
+    assert row["complete"] is False and "inside_screen_elenbaas" not in row and "gci" not in row
+    assert "cfd" not in cp["optimum"] and "suppressed" in cp["optimum"]
+    assert "suppressed" in cs["grid_study"] and "inside_screen_elenbaas" not in cs["grid_study"]
+    md = m.markdown(cfg, plates, sink, cp, cs)
+    assert "**incomplete**: 500 of 4000 iterations, stopped at time limit" in md
+    assert "**incomplete**: stopped at time limit" in md and "fixed count" not in md
+    assert "Table E. Heat-sink grid study at s = 7.5 mm: not evaluated" in md
+    # an incomplete sweep run suppresses the fitted heat-sink optimum
+    sink["10"]["medium"]["manifest"]["iterations"] = 500
+    o = m.compare_sink(cfg, sink)["optimum"]
+    assert "cfd_fins" not in o and "suppressed" in o
+
+
+def test_stored_runs_are_complete_and_keep_their_verdicts():
+    cfg, res = m.load(), _stored()
+    assert all(m.plate_complete(r) for g in res["plates"]["runs"].values() for r in g.values())
+    assert all(m.sink_complete(r, cfg["sink"]) for g in res["sink"]["runs"].values() for r in g.values())
+    rows = res["plates"]["comparison"]["rows"]
+    assert sum(r["inside_screen_elenbaas"] for r in rows.values()) == 12
+    assert sum(r["inside_screen_bcr"] for r in rows.values()) == 14
+
+
+def _sink_fixture(tmp_path, **setup):
+    case = tmp_path / "s7.5mm_coarse"
+    shutil.copytree(FIX / "ht00c_sink_s7.5_coarse", case)
+    s = json.loads((case / "case_setup.json").read_text())
+    for key, value in setup.items():
+        if value is None:
+            s.pop(key)
+        else:
+            s[key] = value
+    (case / "case_setup.json").write_text(json.dumps(s))
+    return case
+
+
+def test_sink_reduction_uses_the_run_gravity(tmp_path):
+    # review point 4: the reduction hardcoded 9.81; at half gravity Ra* must halve
+    full = m.reduce_sink_case(FIX / "ht00c_sink_s7.5_coarse")
+    half = m.reduce_sink_case(_sink_fixture(tmp_path, gravity=4.905))
+    assert full["Ra_star_fin"] == pytest.approx(54.68351, rel=1e-6)
+    assert half["Ra_star_fin"] == pytest.approx(27.34175, rel=1e-6)
+    assert half["Ra_star_base"] == pytest.approx(full["Ra_star_base"] / 2, rel=1e-12)
+    assert half["gravity"] == 4.905
+
+
+def test_sink_runs_without_or_with_other_gravity_are_rejected(tmp_path):
+    with pytest.raises(ValueError, match="gravity"):
+        m.reduce_sink_case(_sink_fixture(tmp_path, gravity=None))
+    cfg, res = m.load(), _stored()
+    sink = copy.deepcopy(res["sink"]["runs"])
+    sink["7.5"]["coarse"]["gravity"] = 4.905
+    with pytest.raises(ValueError, match="differs from case.yaml"):
+        m.compare_sink(cfg, sink)
+    assert m.sink_reference(cfg, 7.5, 4.905)["Ra_star_base_reference"] == pytest.approx(
+        m.sink_reference(cfg, 7.5)["Ra_star_base_reference"] / 2, rel=1e-12)
+
+
+def test_sink_reduction_reports_the_inflow_split():
+    # review point 5: 3.4094761376e-6 / (3.4094761376e-6 + 1.8909727593e-6) = 64.32429 %
+    out = m.reduce_sink_case(FIX / "ht00c_sink_s7.5_coarse")
+    assert out["front_inflow_pct"] == pytest.approx(64.32429, abs=1e-5)
+    assert out["net_flow_kg_s"]["front"] == pytest.approx(-3.4094761376e-6, rel=1e-10)
+    readme = (RESULTS / "README.md").read_text()
+    assert "62 %" not in readme and "64.3 %" in readme
