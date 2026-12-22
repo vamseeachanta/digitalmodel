@@ -18,8 +18,9 @@ correlations:
 
 # Part A: isothermal plates, 2-D half channel (centre line to one plate face), buoyantBoussinesqSimpleFoam.
 # The channel only: still ambient air enters at the bottom through a total-pressure (Bernoulli) opening
-# and leaves at the top at ambient pressure. hRef sits at the outlet, so both openings carry the exact
-# ambient hydrostatic pressure. Ra* is set through nu (alpha = nu/Pr) with b, L and dT fixed.
+# and leaves at the top. totalPressure on p_rgh (p0 = 0, hRef at the outlet): outflow faces carry the ambient
+# hydrostatic pressure, inflow faces lie below it by the dynamic head |U|^2/2. Ra* is set through nu
+# (alpha = nu/Pr) with b, L and dT fixed.
 plates:
   solver: buoyantBoussinesqSimpleFoam
   spacing_m: 0.01

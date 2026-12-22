@@ -64,6 +64,8 @@ sys.path.insert(0, str(ht.RUNS_DOC / "common"))
 PLATE_SOLVER = "buoyantBoussinesqSimpleFoam"
 SINK_SOLVER = "chtMultiRegionSimpleFoam"
 R_GAS = 8314.462618
+# Grid names in refinement order. Tables and the "fine" value use these names, not the YAML key order.
+GRID_ORDER = ("coarse", "medium", "fine")
 
 
 def load() -> dict:
@@ -74,6 +76,19 @@ def load() -> dict:
             r"[-+]?\d[\d.]*e[-+]?\d+", v) else v) for k, v in d.items()}
 
     return floats(cfg)
+
+
+def grid_names(grids) -> list[str]:
+    """coarse, medium, fine by name, whatever order the YAML mapping has."""
+    if set(grids) != set(GRID_ORDER) or len(grids) != len(GRID_ORDER):
+        raise ValueError(f"grids must be exactly {list(GRID_ORDER)}, got {list(grids)}")
+    return list(GRID_ORDER)
+
+
+def check_refinement(cells: list[int], what: str) -> None:
+    """The run named fine must have the most cells; ht.gci sorts by cell count, the tables by name."""
+    if not cells[0] < cells[1] < cells[2]:
+        raise ValueError(f"{what}: cells {cells} do not increase from coarse to fine")
 
 
 # ------------------------------------------------------------ correlations ---
@@ -160,8 +175,9 @@ def build_plates(case: Path, p: dict, ra: float, grid: str) -> dict:
     ht.write_dict(con / "turbulenceProperties", {"simulationType": "laminar"})
     ht.write_dict(con / "g", {"dimensions": "[0 1 -2 0 0 0 0]", "value": f"(0 {-p['gravity']} 0)"},
                   "uniformDimensionedVectorField")
-    # Reference height at the outlet: p = p_rgh there for any local density, so the top opening
-    # sees the ambient pressure; the inlet takes in ambient air, for which p_rgh is uniform.
+    # Reference height at the outlet: p = p_rgh there for any local density. totalPressure on p_rgh
+    # gives p_rgh = p0 = 0 on outflow faces and -|U|^2/2 on inflow faces, so inflow faces sit below the
+    # ambient hydrostatic profile by the dynamic head.
     ht.write_dict(con / "hRef", {"dimensions": "[0 1 0 0 0 0 0]", "value": length},
                   "uniformDimensionedScalarField")
 
@@ -693,12 +709,13 @@ def compare_plates(cfg: dict, runs: dict) -> dict:
     as a diagnostic but gets no grid study, no screen verdict, and suppresses the fitted optimum.
     """
     p = cfg["plates"]
-    grids = list(p["grids"])
+    grids = grid_names(p["grids"])
     u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
     rows = {}
     for key, by_grid in runs.items():
         if set(grids) - set(by_grid):
             continue
+        check_refinement([by_grid[g]["cells"] for g in grids], f"plates Ra* {key}")
         ra = by_grid[grids[-1]]["ra_star"]
         values = [by_grid[g]["Nu_b"] for g in grids]
         fine = values[-1]
@@ -762,6 +779,12 @@ def sink_reference(cfg: dict, spacing_mm: float, gravity: float | None = None) -
     return out
 
 
+# Inputs of the seven runs reduced before reference_inputs was recorded: the sink block of case.yaml
+# they were solved with (commit dbf0afe82, unchanged since). Fixed here so that an edit of the live
+# YAML cannot be mistaken for the case those runs solved.
+LEGACY_SINK_INPUTS = {"fin_height_flow_m": 0.05, "fin_length_m": 0.02, "fin_thickness_m": 0.001,
+                      "t_ambient_k": 300.0, "t_base_k": 310.0, "p_ambient_pa": 1.0e5, "gravity": 9.81,
+                      "air": {"molar_mass": 28.96, "cp": 1007.0, "mu": 1.846e-5, "k": 0.0263}}
 REFERENCE_INPUTS = ("fin_height_flow_m", "fin_length_m", "fin_thickness_m", "t_ambient_k", "t_base_k",
                     "p_ambient_pa", "gravity", "air")
 
@@ -770,8 +793,9 @@ def check_sink_inputs(cfg: dict, runs: dict) -> None:
     """Every stored run must describe the physical case the references are computed for.
 
     The references (Ra*, correlation heat, optimum spacing) come from case.yaml. A run is
-    compared only if (1) its gravity equals case.yaml's; (2) its saved reference inputs, where
-    recorded, equal case.yaml's; and (3) its own base Ra*, wetted fin area and unit width,
+    compared only if (1) its gravity equals case.yaml's; (2) its saved reference inputs equal
+    case.yaml's (runs without them are held to LEGACY_SINK_INPUTS, the inputs they were solved
+    with); and (3) its own base Ra*, wetted fin area and unit width,
     computed from the setup it was solved with, equal the values case.yaml gives. Check (3)
     covers the runs reduced before the inputs were recorded; the stored values have six
     significant digits, hence the 1e-5 relative tolerance.
@@ -786,7 +810,7 @@ def check_sink_inputs(cfg: dict, runs: dict) -> None:
                 raise ValueError(f"{name}: run does not record its gravity")
             if not math.isclose(float(r["gravity"]), g, rel_tol=1e-9):
                 raise ValueError(f"{name}: run gravity {r['gravity']} differs from case.yaml {g}")
-            saved = r.get("reference_inputs", {})
+            saved = r.get("reference_inputs", LEGACY_SINK_INPUTS)
             wrong = [q for q in REFERENCE_INPUTS if q in saved and saved[q] != k[q]]
             if wrong:
                 raise ValueError(f"{name}: run inputs {wrong} differ from case.yaml")
@@ -801,7 +825,7 @@ def check_sink_inputs(cfg: dict, runs: dict) -> None:
 def compare_sink(cfg: dict, runs: dict) -> dict:
     k = cfg["sink"]
     check_sink_inputs(cfg, runs)
-    sweep_grid, grids = k["sweep_grid"], list(k["grids"])
+    sweep_grid, grids = k["sweep_grid"], grid_names(k["grids"])
     t = k["fin_thickness_m"]
     u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
     sweep = {}
@@ -843,6 +867,7 @@ def compare_sink(cfg: dict, runs: dict) -> dict:
             out["grid_study"] = {"spacing_mm": k["study_spacing_mm"], "by_grid": by_grid,
                                  "suppressed": f"incomplete runs on the {', '.join(incomplete)} grid"}
             return out
+        check_refinement([by_grid[x]["cells"] for x in grids], f"sink s = {study_key} mm")
         g = {}
         for q in ("Nu_b_fin", "Q_total_W", "fin_efficiency"):
             g[q] = ht.gci([by_grid[x]["cells"] for x in grids], [by_grid[x][q] for x in grids], dim=3,
@@ -889,7 +914,8 @@ def _gci_text(g: dict) -> str:
 
 def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
     yes = {True: "yes", False: "**no**"}
-    grids = list(cfg["plates"]["grids"])
+    grids = grid_names(cfg["plates"]["grids"])
+    sink_grids = grid_names(cfg["sink"]["grids"])
     u_d = cfg["correlations"]["assumed_correlation_uncertainty_pct"]
     lines = ["# HT-00c results (generated by `ht00c_parallel_plates.py reduce`)", "",
              "| Ra* | Nu_b coarse | medium | fine | Grid study | Elenbaas (1942) | Diff. | Bar-Cohen and "
@@ -979,12 +1005,12 @@ def markdown(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict) -> str:
         lines += [f"Table E. Heat-sink grid study at s = {gs['spacing_mm']:g} mm: not evaluated "
                   f"({gs['suppressed']}).", ""]
     elif gs:
-        lines += ["| Quantity | " + " | ".join(cfg["sink"]["grids"]) + " | Grid study |",
-                  "|---|" + "---:|" * len(cfg["sink"]["grids"]) + "---|"]
+        lines += ["| Quantity | " + " | ".join(sink_grids) + " | Grid study |",
+                  "|---|" + "---:|" * len(sink_grids) + "---|"]
         for q, fmt in (("Nu_b_fin", ".4f"), ("Q_total_W", ".5f"), ("fin_efficiency", ".4f")):
-            vals = " | ".join(f"{gs['by_grid'][g][q]:{fmt}}" for g in cfg["sink"]["grids"])
+            vals = " | ".join(f"{gs['by_grid'][g][q]:{fmt}}" for g in sink_grids)
             lines.append(f"| {q} | {vals} | {_gci_text(gs['gci'][q])} |")
-        cells = " | ".join(str(gs["by_grid"][g]["cells"]) for g in cfg["sink"]["grids"])
+        cells = " | ".join(str(gs["by_grid"][g]["cells"]) for g in sink_grids)
         lines.append(f"| cells | {cells} | |")
         lines += ["", f"Table E. Heat-sink grid study at s = {gs['spacing_mm']:g} mm. Fine grid Nu_b "
                   f"{gs['Nu_fine']:.4f} at Ra* {gs['Ra_star_fin']:.1f}: Elenbaas {gs['elenbaas']:.4f} "
@@ -1071,7 +1097,7 @@ def plate_jobs(p: dict, ras: list[float] | None, grids: list[str] | None) -> lis
     if ras is not None and not ras or grids is not None and not grids:
         raise SystemExit("an empty --ra or --grid filter names no case")
     ras = p["rayleigh_star"] if ras is None else ras
-    case_values(ras, "Ra*")
+    case_values(ras, "Ra*")         # named or from case.yaml
     unknown = sorted(set(grids or []) - set(p["grids"]))
     if unknown:
         raise SystemExit(f"unknown plate grid(s): {unknown}")
@@ -1089,17 +1115,17 @@ def sink_jobs(k: dict, spacings: list[float] | None, grids: list[str] | None) ->
     """
     if spacings is not None and not spacings or grids is not None and not grids:
         raise SystemExit("an empty --spacing or --grid filter names no case")
+    unknown = sorted(set(grids or []) - set(k["grids"]))
+    if unknown:
+        raise SystemExit(f"unknown sink grid(s): {unknown}")
     if spacings:
-        case_values(spacings, "spacing")
         todo = [(s, g) for s in spacings for g in (grids or [k["sweep_grid"]])]
     else:
         todo = [(s, k["sweep_grid"]) for s in k["spacings_mm"]]
         todo += [(k["study_spacing_mm"], g) for g in k["grids"] if g != k["sweep_grid"]]
         if grids:
             todo = [t for t in todo if t[1] in grids]
-    unknown = sorted({g for _, g in todo} - set(k["grids"]))
-    if unknown:
-        raise SystemExit(f"unknown sink grid(s): {unknown}")
+    case_values([s for s, _ in todo], "spacing")
     return unique_jobs(sorted(todo, key=lambda t: -k["grids"][t[1]]), "sink")
 
 
@@ -1112,8 +1138,9 @@ def report(cfg: dict) -> tuple[dict, dict]:
     return cp, cs
 
 
-def write_results(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict, out: Path = DOC,
+def write_results(cfg: dict, plates: dict, sink: dict, cp: dict, cs: dict, out: Path | None = None,
                   stem: str = "results") -> None:
+    out = DOC if out is None else out      # read at call time, so a redirected DOC is honoured
     # ten significant digits so that a replay from the stored runs reproduces the displayed digits
     def tidy(v):
         if isinstance(v, float):
@@ -1144,6 +1171,13 @@ def main() -> None:
     ap.add_argument("--sink-jobs", type=int, default=2, help="Part B cases at a time (sink.ranks cores each)")
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "ht-00c")
     a = ap.parse_args()
+    # a filter the action does not use is an error, not ignored: "sink --ra 5 --grid fine" queued the
+    # 7.5 mm fine grid-study case, whose folder the rebuild then deletes
+    uses = {"plates": {"ra", "grid"}, "sink": {"spacing", "grid"}, "all": {"ra", "spacing", "grid"}}
+    misplaced = [f"--{f}" for f in ("ra", "spacing", "grid")
+                 if getattr(a, f) is not None and f not in uses.get(a.action, set())]
+    if misplaced:
+        ap.error(f"{', '.join(misplaced)} does not apply to '{a.action}'")
     cfg = load()
     a.root.mkdir(parents=True, exist_ok=True)
     p, k = cfg["plates"], cfg["sink"]

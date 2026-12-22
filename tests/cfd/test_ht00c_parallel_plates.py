@@ -294,7 +294,7 @@ def test_runs_of_another_physical_case_are_rejected():
                        ("t_ambient_k", 295.0)):
         other = copy.deepcopy(cfg)
         other["sink"][key] = value
-        with pytest.raises(ValueError, match="not the case of case.yaml"):
+        with pytest.raises(ValueError, match="differ"):
             m.compare_sink(other, res["sink"]["runs"])
 
 
@@ -316,3 +316,93 @@ def test_readme_states_differences_and_hypotheses_only():
     assert "within 2.5 %" not in readme and "about 2.5 %" in readme
     assert "lies between" not in readme and "at a time" not in readme
     assert "side-inflow effect seen" not in readme
+
+
+# ------------------------------------------------------- review round 4 (Codex Acma, 22 Dec) ---
+@pytest.mark.parametrize("argv", [("sink", "--ra", "5", "--grid", "fine"), ("plates", "--spacing", "5", "--grid", "fine"),
+                                  ("reduce", "--grid", "fine"), ("report", "--ra", "5")])
+def test_a_filter_for_the_other_part_is_refused(monkeypatch, tmp_path, argv):
+    # point 1: "sink --ra 5 --grid fine" queued [(7.5, "fine")], "plates --spacing 5 --grid fine" all 14
+    jobs = []
+    monkeypatch.setattr(m.ht, "foam_env", lambda: {})
+    monkeypatch.setattr(m, "run_pool", lambda js, workers: jobs.extend(js))
+    monkeypatch.setattr(sys, "argv", ["ht00c", *argv, "--root", str(tmp_path / "root")])
+    with pytest.raises(SystemExit) as e:
+        m.main()
+    assert e.value.code == 2 and jobs == [] and not (tmp_path / "root").exists()
+
+
+def test_all_keeps_both_filters_and_unknown_grids_are_refused(monkeypatch, tmp_path):
+    jobs = []
+    monkeypatch.setattr(m.ht, "foam_env", lambda: {})
+    monkeypatch.setattr(m, "run_pool", lambda js, workers: jobs.extend(tuple(j[-2:]) for j in js))
+    monkeypatch.setattr(m, "reduce", lambda root, cfg: ({"rows": {}}, {}))
+    monkeypatch.setattr(sys, "argv", ["ht00c", "all", "--ra", "5", "--spacing", "5", "--grid", "fine",
+                                      "--root", str(tmp_path)])
+    m.main()
+    assert jobs == [(5.0, "fine"), (5.0, "fine")]          # one plate case, one sink case
+    k = m.load()["sink"]
+    for grids in (["unknown"], ["fine", "unknown"]):        # sink_jobs(k, None, ["unknown"]) returned []
+        with pytest.raises(SystemExit, match="unknown sink grid"):
+            m.sink_jobs(k, None, grids)
+    k["spacings_mm"] = [3.5, 5.0000001]                     # a case.yaml value is checked too
+    with pytest.raises(SystemExit, match="more digits"):
+        m.sink_jobs(k, None, None)
+
+
+def _reversed_grids(cfg):
+    for part in ("plates", "sink"):
+        cfg[part]["grids"] = dict(reversed(list(cfg[part]["grids"].items())))
+    return cfg
+
+
+def test_yaml_grid_order_does_not_change_the_fine_result():
+    # point 2: reversed keys made coarse Nu 1.17836 the "fine" one (-10.17074 % instead of -10.59481 %)
+    res = _stored()
+    plates, sink = res["plates"]["runs"], res["sink"]["runs"]
+    cfg, rev = m.load(), _reversed_grids(m.load())
+    for c in (cfg, rev):
+        c["correlations"]["assumed_correlation_uncertainty_pct"] = 10.3
+    gs, gr = m.compare_sink(cfg, sink)["grid_study"], m.compare_sink(rev, sink)["grid_study"]
+    assert gr["Nu_fine"] == gs["Nu_fine"] == sink["7.5"]["fine"]["Nu_b_fin"]
+    assert gr["diff_bcr_pct"] == pytest.approx(-10.59481, abs=1e-5)
+    assert gr["inside_screen_bcr"] is gs["inside_screen_bcr"] is False    # 10.59481 > band 10.30093
+    rows, rows_rev = m.compare_plates(cfg, plates)["rows"], m.compare_plates(rev, plates)["rows"]
+    assert rows_rev["2"]["Nu_fine"] == rows["2"]["Nu_fine"] == plates["2"]["fine"]["Nu_b"]
+    assert m.markdown(rev, plates, sink, m.compare_plates(rev, plates), m.compare_sink(rev, sink)) == \
+        m.markdown(cfg, plates, sink, m.compare_plates(cfg, plates), m.compare_sink(cfg, sink))
+
+
+def test_grid_names_and_refinement_are_checked():
+    cfg, res = m.load(), _stored()
+    cfg["sink"]["grids"] = {"coarse": 1.0, "medium": 1.4, "finest": 1.96}
+    with pytest.raises(ValueError, match="grids must be exactly"):
+        m.compare_sink(cfg, res["sink"]["runs"])
+    sink = copy.deepcopy(res["sink"]["runs"])
+    sink["7.5"]["fine"]["cells"], sink["7.5"]["coarse"]["cells"] = sink["7.5"]["coarse"]["cells"], sink["7.5"]["fine"]["cells"]
+    with pytest.raises(ValueError, match="do not increase"):
+        m.compare_sink(m.load(), sink)
+
+
+def test_legacy_sink_runs_are_bound_to_their_original_inputs():
+    # point 3: k and cp both doubled keep k/cp, so Ra*, area and pitch pass, but the BCR heat doubles
+    # (10.860219 -> 21.720437 W/m) and the stored 9.95631 W/m read -54.16156 % instead of -8.32312 %
+    cfg, res = m.load(), _stored()
+    runs = res["sink"]["runs"]
+    assert all("reference_inputs" not in r for g in runs.values() for r in g.values())
+    assert m.compare_sink(cfg, runs)["sweep"]["7.5"]["diff_q_fins_bcr_pct"] == pytest.approx(-8.32312, abs=1e-5)
+    assert {q: cfg["sink"][q] for q in m.REFERENCE_INPUTS} == m.LEGACY_SINK_INPUTS
+    cfg["sink"]["air"] = {**cfg["sink"]["air"], "k": 2 * 0.0263, "cp": 2 * 1007.0}
+    with pytest.raises(ValueError, match="differ from case.yaml"):
+        m.compare_sink(cfg, runs)
+
+
+def test_reduction_writes_where_doc_points(monkeypatch, tmp_path):
+    # round 3 note: write_results bound DOC as a default at import, so patching DOC did not redirect it
+    doc, before = _doc_copy(monkeypatch, tmp_path)
+    m.report(m.load())
+    assert {f: (doc / f).read_bytes() for f in before} == before
+    assert (RESULTS / "results.json").read_bytes() == before["results.json"]
+    monkeypatch.setattr(m, "markdown", lambda *a: "redirected")
+    m.report(m.load())
+    assert (doc / "results.md").read_text() == "redirected" and (RESULTS / "results.md").read_text() != "redirected"
