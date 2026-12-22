@@ -424,6 +424,8 @@ API RP 2SK (2005), 3.3 p15 and B.2.1 p59, separates Method 1 steady
 one-minute wind from Method 2 one-hour mean plus spectrum. This example uses
 the NPD spectrum, which Appendix B p59 recommends. The older API RP 2A (1993) spectrum is a
 different formulation; Appendix B keeps it, at its upper bound, for periods above 500 s.
+The two are run side by side on a generic 25 m/s hourly mean, with the same seeds, in
+[API and NPD gust spectra, side by side](loads-as-pressure.md#api-and-npd-gust-spectra-side-by-side).
 The equations are independently available in
 [OrcaFlex Wind spectra](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Windspectra.htm).
 At 10 m, one-sided PSD S has units (m/s)^2/Hz:
@@ -682,7 +684,8 @@ on the figure or in its table.
 2. Read the values of UFC 2020 Figure 3-5 (wbdg.org) and, when it is public, the matching method in
    UFS 4-159-03; record whether the 1 h and 60 s ratios changed.
 3. Move each code to its current edition (Table 14) and record what changed.
-4. Add the older API spectrum beside NPD, so a run that used it can be compared directly.
+4. Run the older API spectrum on this page's storm and mooring rows; the two spectra are compared
+   side by side, on a generic 25 m/s hourly mean, on the pressure page (#5810).
 5. Check spectral bandwidth and sampling against measured site wind; ten seeds illustrate
    scatter and do not establish design extremes.
 6. Add a squall time history case, scaled to the same one-minute speed.
