@@ -211,7 +211,7 @@ class TestDesignGroundBed:
     def test_resistance_is_sunde_multiple_rod_formula(self):
         """#5790: 5 A, 30 ohm-m, L 1.5 m, d 0.075 m -> N 3, S 4.5 m.
 
-        Sunde (Peabody 2001, Ch. 9): 1.06103 x [4.07517 + 0.66667 x 0.67702]
+        Sunde (Peabody 2001, Ch. 9 attribution unverified): 1.06103 x [4.07517 + 0.66667 x 0.67702]
         = 4.803 ohm (was 5.405 ohm with an unsourced 0.8 divisor).
         """
         gb = design_ground_bed(5.0, 30.0)

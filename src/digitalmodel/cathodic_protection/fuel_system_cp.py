@@ -130,15 +130,16 @@ def design_ground_bed(
 
     A single anode uses the Dwight equation (via api_rp_1632). Two or more
     anodes in a line at spacing S use Sunde's multiple-rod formula
-    (Peabody, Control of Pipeline Corrosion, 2nd ed., NACE 2001, Ch. 9):
     R = rho / (2 pi N L) * [ln(8L/d) - 1 + (2L/S) ln(0.656 N)] (#5790).
-    Anode count is determined by keeping individual anode current output
-    below 2 A (manufacturer limit).
+    The attribution of this form and its constant 0.656 to Peabody, Control
+    of Pipeline Corrosion, 2nd ed. (2001), Ch. 9 is unverified pending an
+    edition check. Anode count keeps each anode's current at or below 2 A,
+    an assumed maximum; no manufacturer rating is supplied.
     """
     _v.positive("soil_resistivity_ohm_m", soil_resistivity_ohm_m)
     _v.non_negative("total_current_a", total_current_a)
     _v.positive("anode_length_m", anode_length_m)
-    max_current_per_anode = 2.0
+    max_current_per_anode = 2.0  # assumed maximum per anode; no manufacturer rating
     n_anodes = max(1, math.ceil(total_current_a / max_current_per_anode))
 
     anode_spacing = max(3.0, anode_length_m * 3.0)
@@ -148,7 +149,7 @@ def design_ground_bed(
             soil_resistivity_ohm_m, anode_length_m, anode_diameter_m
         )
     else:
-        # Sunde, N vertical rods in a line (Peabody 2001, Ch. 9).
+        # Sunde, N vertical rods in a line (source attribution unverified).
         L, n = anode_length_m, n_anodes
         r_ground_bed = (soil_resistivity_ohm_m / (2.0 * math.pi * n * L)) * (
             math.log(8.0 * L / anode_diameter_m)

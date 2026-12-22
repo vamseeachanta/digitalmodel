@@ -74,10 +74,21 @@ def test_free_corrosion_estimate_is_an_assumption():
     assert len(_named(result.assumptions, "free-corrosion", "0.33")) == 1
 
 
-def test_air_temperature_uses_the_dnv_equation_without_assumption():
-    """Air at 150 C: DNV-RP-C203 (2011) Sec. 1.2.2 gives 0.97088; life x0.97088^3 (#5787)."""
-    result = environment_correction(EnvironmentInput(environment="air", temperature=150.0))
-    assert result.life_factor == pytest.approx(0.97088**3, abs=1e-4)
+@pytest.mark.parametrize("environment", ["air", "seawater_cp"])
+def test_temperature_without_a_slope_names_the_m3_assumption(environment):
+    """Air at 150 C: Sec. 1.2.2 gives 0.97088; life x0.97088^3 = 0.91515923 holds
+    only for m = 3, so the slope is named and a PASS is withheld (#5787 round 2)."""
+    result = environment_correction(EnvironmentInput(environment=environment, temperature=150.0))
+    assert len(_named(result.assumptions, "temperature", "m = 3")) == 1
+    if environment == "air":
+        assert result.life_factor == pytest.approx(0.91515923, abs=1e-4)
+    loc = FatigueCheckLocation(location_id="X", utilisation=0.5,
+                               assumptions=_named(result.assumptions, "temperature"))
+    assert loc.pass_fail == "NOT_EVALUATED"
+
+
+def test_temperature_with_a_slope_has_no_assumption():
+    result = environment_correction(EnvironmentInput(environment="air", temperature=150.0), m=3)
     assert _named(result.assumptions, "temperature") == []
 
 

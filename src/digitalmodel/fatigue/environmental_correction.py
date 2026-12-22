@@ -16,8 +16,9 @@ or as divisors on the allowable fatigue life.
 
 Factors without a held source are named in ``assumptions`` of each result
 (#4949): the splash-zone life factor 0.7, the seawater-CP endurance factor 0.9,
-the marginal-potential penalty, and the class-independent seawater-CP and
-free-corrosion estimates.
+the marginal-potential penalty, the class-independent seawater-CP and
+free-corrosion estimates, and the slope m = 3 assumed for the temperature life
+factor when :func:`environment_correction` is not given the segment slope.
 DNV-RP-C203 (October 2011) gives none of them: it states no splash-zone life
 factor (its commentary to 2.4.9 describes the seawater-CP curve with a larger
 DFF), and its Table 2-2 fatigue limit at 1e7 cycles equals the Table 2-1 value.
@@ -122,6 +123,10 @@ _MARGINAL_CP_ASSUMPTION = (
 _FREE_CORROSION_ASSUMPTION = (
     "free-corrosion class-independent estimate (life x0.33, log a -0.4): source "
     "not established; the curve conversion uses DNV-RP-C203 (October 2011) Table 2-3"
+)
+_TEMPERATURE_SLOPE_ASSUMPTION = (
+    "temperature life factor R_T^3 assumes S-N slope m = 3: DNV-RP-C203 "
+    "(October 2011) Eq. (1.2.2) gives R_T^m; the segment slope was not supplied"
 )
 
 
@@ -231,6 +236,7 @@ def _environment_temperature_factor(inp: EnvironmentInput) -> float:
 
 def environment_correction(
     inp: EnvironmentInput,
+    m: Optional[float] = None,
 ) -> EnvironmentResult:
     """Calculate comprehensive environmental correction factors.
 
@@ -241,14 +247,30 @@ def environment_correction(
     positive, defined equation result is required.
     This check does not establish applicability at high temperatures.
 
+    Above 100°C the life factor includes R_T^m, the life ratio at fixed
+    stress of Eq. (1.2.2). Free corrosion uses its single slope m = 3. For
+    air and seawater-CP, give the slope of the S-N segment in use; without
+    it the factor is R_T^3 and the result lists that slope as an assumption,
+    so a PASS cannot rest on it (#5787).
+
     Parameters
     ----------
     inp : EnvironmentInput
+    m : float, optional
+        Slope of the S-N segment for the temperature life factor (air and
+        seawater-CP). Ignored for free corrosion.
 
     Returns
     -------
     EnvironmentResult
     """
+    return _environment_correction(inp, m)[0]
+
+
+def _environment_correction(
+    inp: EnvironmentInput, m: Optional[float]
+) -> tuple[EnvironmentResult, float]:
+    """Body of :func:`environment_correction`; also returns the unrounded life factor."""
     env = inp.environment.lower()
     zone = inp.zone.lower()
     assumptions: list[str] = []
@@ -306,12 +328,20 @@ def environment_correction(
         desc += f"; {zone} zone penalty (×{z_factor})"
         assumptions.append(_SPLASH_ASSUMPTION)
 
-    # Temperature derating
+    # Temperature derating: Eq. (1.2.2) scales stress by R_T, so life at a
+    # fixed stress scales by R_T^m with the slope of the segment in use.
     t_factor = _environment_temperature_factor(inp)
     if t_factor < 1.0:
-        # Temperature affects allowable stress range, hence life as S^m
-        life_f *= t_factor ** 3.0  # assuming m=3
-        desc += f"; temperature derating at {inp.temperature}°C (×{t_factor:.4f})"
+        if env == "free_corrosion":
+            slope = c203.M_FREE_CORROSION
+        elif m is None:
+            slope = 3.0
+            assumptions.append(_TEMPERATURE_SLOPE_ASSUMPTION)
+        else:
+            slope = float(m)
+        life_f *= t_factor ** slope
+        desc += (f"; temperature derating at {inp.temperature}°C "
+                 f"(stress ×{t_factor:.4f}, life ×R_T^{slope:g})")
 
     return EnvironmentResult(
         life_factor=round(life_f, 4),
@@ -320,7 +350,7 @@ def environment_correction(
         slope_change=slope_chg,
         description=desc,
         assumptions=assumptions,
-    )
+    ), life_f
 
 
 # ---------------------------------------------------------------------------
@@ -364,20 +394,28 @@ def apply_environment_to_sn(
     slope: -0.4 for m = 3, -0.2 for m = 4 and 0 for m = 5. Other slopes keep
     the class-independent -0.2 estimate.
 
-    The temperature factor is the DNV-RP-C203 (October 2011), section 1.2.2
-    equation. Free corrosion applies it to ``log_a`` (Eq. (1.2.2)); for air
-    and seawater-CP the returned ``log_a`` has no temperature reduction and
-    the factor is applied only to ``life_factor`` (factor^3).
+    The temperature factor R_T is the DNV-RP-C203 (October 2011), section
+    1.2.2 equation. Every environment applies it to the returned curve once,
+    by Eq. (1.2.2): ``log_a`` falls by m log10(1/R_T) with the slope of the
+    returned segment, and the endurance limit is multiplied by R_T (#5787).
+    For air and seawater-CP, ``life_factor`` includes the temperature life
+    ratio R_T^m at a fixed stress on the segment, besides the environment and
+    zone factors. The temperature ratio and the tabulated CP shift are already
+    in the returned ``log_a``: do not apply them again to a life computed from
+    the returned curve.
     No upper temperature validity bound is enforced; a positive equation
     result alone does not establish
     that the standard applies at the supplied temperature.
     """
-    result = environment_correction(inp)
+    free_corrosion = inp.environment.lower() == "free_corrosion"
+    # The segment slope sets the temperature life ratio R_T^m (Eq. (1.2.2)).
+    result, life_factor = _environment_correction(inp, None if free_corrosion else m)
     factor_key = "life_factor"
-    life_factor = result.life_factor
     assumptions = list(result.assumptions)
+    t_factor = _environment_temperature_factor(inp)
+    description = result.description
 
-    if inp.environment.lower() == "free_corrosion":
+    if free_corrosion:
         detail = inp.detail_class
         if detail not in c203.FREE_CORROSION:
             raise ValueError("Free-corrosion conversion requires a supported Table 2-3 detail class")
@@ -390,19 +428,26 @@ def apply_environment_to_sn(
         new_log_a = c203.FREE_CORROSION[detail].log_a
         m = c203.M_FREE_CORROSION
         # Eq. (1.2.2) uses the slope of the free-corrosion curve.
-        new_log_a += m * math.log10(_environment_temperature_factor(inp))
+        new_log_a += m * math.log10(t_factor)
         factor_key = "legacy_life_factor_estimate"
+        life_factor = result.life_factor
     else:
         adjustment = result.log_a_adjustment
         shift = _CP_LOG_A_SHIFT.get(float(m))
         if inp.environment.lower() == "seawater_cp" and shift is not None:
             adjustment += shift - _CP_LOG_A_ESTIMATE
-            life_factor = round(life_factor / _CP_LIFE_ESTIMATE * 10**shift, 4)
+            life_factor = life_factor / _CP_LIFE_ESTIMATE * 10**shift
             assumptions.remove(_CP_ESTIMATE_ASSUMPTION)
+        # Eq. (1.2.2) on the segment in use, applied to the curve once.
+        adjustment += m * math.log10(t_factor)
         new_log_a = round(log_a + adjustment, 4)
+        life_factor = round(life_factor, 4)
+        if t_factor < 1.0:
+            description += "; R_T^m is in log_a: do not apply it again"
 
     if endurance_limit is not None:
-        new_el = endurance_limit * result.endurance_limit_factor
+        # The curve stress falls by R_T at every life, so does the limit.
+        new_el = endurance_limit * result.endurance_limit_factor * t_factor
         if result.endurance_limit_factor <= 0:
             new_el = None
     else:
@@ -416,7 +461,7 @@ def apply_environment_to_sn(
         "endurance_limit": round(new_el, 2) if new_el is not None else None,
         "environment": inp.environment,
         factor_key: life_factor,
-        "description": result.description,
+        "description": description,
         "assumptions": assumptions,
     }
     if inp.environment.lower() == "free_corrosion" and inp.temperature > 100.0:

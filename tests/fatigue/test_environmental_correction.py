@@ -68,6 +68,15 @@ class TestTemperatureDerating:
         result = environment_correction(EnvironmentInput(environment="air", temperature=300.0))
         assert result.life_factor == pytest.approx(0.84242**3, abs=1e-4)
 
+    @pytest.mark.parametrize("slope, expected", [(4.0, 0.76400782), (5.0, 0.71428617)])
+    def test_dnv_air_life_factor_uses_given_slope(self, slope, expected):
+        """0.93492^4 and 0.93492^5 at 200 C, without the slope assumption."""
+        result = environment_correction(
+            EnvironmentInput(environment="air", temperature=200.0), m=slope
+        )
+        assert result.life_factor == round(expected, 4)
+        assert result.assumptions == []
+
     def test_api_derating(self):
         """API derating at 200°C."""
         f_api = temperature_derating_factor(200.0, standard="API")
@@ -190,8 +199,13 @@ class TestApplyToSN:
     @pytest.mark.parametrize("environment, ambient_factor", [("air", 1.0), ("seawater_cp", 0.3981)])
     # DNV-RP-C203 (October 2011) Sec. 1.2.2 factors (#5787).
     @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93492), (300.0, 0.84242)])
-    def test_temperature_changes_only_life_factor(self, environment, ambient_factor,
-                                                temperature, stress_factor):
+    def test_temperature_derates_the_curve_once(self, environment, ambient_factor,
+                                               temperature, stress_factor):
+        """Eq. (1.2.2): log a falls by 3 log10(R_T), the limit by R_T (#5787 round 2).
+
+        Class D air at 200 C: 12.164 + 3 log10(0.93492) = 12.07632; limit
+        52.63 x 0.93492 = 49.2048 MPa. CP at 200 C: 11.764 - 0.08768 = 11.67632.
+        """
         air = c203.BILINEAR["D"]
         ambient = apply_environment_to_sn(
             air.log_a1_air, air.m1, air.fatigue_limit_mpa,
@@ -201,10 +215,67 @@ class TestApplyToSN:
             air.log_a1_air, air.m1, air.fatigue_limit_mpa,
             EnvironmentInput(environment=environment, temperature=temperature),
         )
-        for key in ("log_a", "m", "endurance_limit"):
-            assert heated[key] == ambient[key]
+        assert heated["m"] == ambient["m"]
+        assert heated["log_a"] == pytest.approx(
+            ambient["log_a"] + 3.0 * np.log10(stress_factor), abs=1e-4
+        )
+        limit_factor = 1.0 if environment == "air" else 0.9  # 0.9: #4949 assumption
+        assert heated["endurance_limit"] == round(
+            air.fatigue_limit_mpa * limit_factor * stress_factor, 2
+        )
         assert ambient["life_factor"] == ambient_factor
-        assert heated["life_factor"] == pytest.approx(ambient_factor * stress_factor**3, abs=2e-4)
+        assert heated["life_factor"] == round(ambient_factor * stress_factor**3, 4)
+        assert "do not apply it again" in heated["description"]
+
+    def test_hot_class_d_air_curve_values(self):
+        """Review round 1, point 2: class D air at 200 C, 100 MPa.
+
+        Hot curve 10^12.07632335 / 100^3 = 1,192,129 cycles; the ambient curve
+        gave 1,458,814, so 1.3 million cycles used to pass on the curve alone.
+        """
+        curve = apply_environment_to_sn(
+            12.164, 3, 52.63, EnvironmentInput(environment="air", temperature=200.0)
+        )
+        assert curve["log_a"] == pytest.approx(12.07632335, abs=5e-5)
+        assert curve["endurance_limit"] == pytest.approx(49.20, abs=5e-3)
+        assert 10 ** curve["log_a"] / 100.0**3 == pytest.approx(1_192_129, rel=2e-4)
+        assert 10 ** curve["log_a"] / 100.0**3 < 1_300_000
+
+    @pytest.mark.parametrize("environment", ["air", "seawater_cp"])
+    @pytest.mark.parametrize("slope", [3.0, 4.0, 5.0])
+    def test_temperature_life_ratio_uses_the_segment_slope(self, environment, slope):
+        """Eq. (1.2.2): life ratio R_T^m at 200 C for each Table 2-1 / 2-2 slope.
+
+        0.93492^3 = 0.81719058, ^4 = 0.76400782, ^5 = 0.71428617. CP ambient
+        shifts are 10^-0.4, 10^-0.2 and 10^0.
+        """
+        r_t = 0.93492
+        cp = {3.0: 10**-0.4, 4.0: 10**-0.2, 5.0: 1.0}[slope]
+        ambient = 1.0 if environment == "air" else cp
+        curve = apply_environment_to_sn(
+            12.0, slope, None, EnvironmentInput(environment=environment, temperature=200.0)
+        )
+        assert curve["life_factor"] == round(ambient * r_t**slope, 4)
+        assert curve["assumptions"] == []
+
+    def test_b1_air_m4_at_200c_fails(self):
+        """Review round 1, point 1: B1 air m = 4, 200 C, 200 MPa, 650,000 cycles.
+
+        Life ratio 0.93492^4 = 0.76400782, allowable 625,141 cycles, so the
+        utilisation is 1.0398 and the verdict FAIL (R_T^3 gave PASS at 0.9721).
+        """
+        from digitalmodel.fatigue.fatigue_reporting import FatigueCheckLocation
+
+        curve = apply_environment_to_sn(
+            15.117, 4, None, EnvironmentInput(environment="air", temperature=200.0)
+        )
+        n_air = 10**15.117 / 200.0**4
+        utilisation = 650_000 / (n_air * curve["life_factor"])
+        assert utilisation == pytest.approx(1.0398, abs=1e-4)
+        loc = FatigueCheckLocation(
+            location_id="B1", utilisation=utilisation, assumptions=curve["assumptions"]
+        )
+        assert loc.pass_fail == "FAIL"
 
     def test_seawater_cp_reduces_intercept(self):
         inp = EnvironmentInput(environment="seawater_cp")
