@@ -1,0 +1,1 @@
+- Extended the on-bottom stability hand calculation to the simplified peak check and E305 phase search. Both reproduce the empty pipe failure and flooded pipe pass under matched synthetic loads (#3302).

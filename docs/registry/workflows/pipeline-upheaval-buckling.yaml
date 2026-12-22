@@ -1,0 +1,10 @@
+order: 57
+id: pipeline-upheaval-buckling
+basename: upheaval_buckling
+title: Buried subsea pipeline upheaval buckling screening
+input: examples/workflows/pipeline-upheaval-buckling/input.yml
+outputs:
+  - examples/workflows/pipeline-upheaval-buckling/results/input.yml
+  - examples/workflows/pipeline-upheaval-buckling/results/input_upheaval_buckling.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[pipeline-upheaval-buckling]
+runtime: offline

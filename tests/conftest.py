@@ -48,6 +48,17 @@ def pytest_unconfigure(config):
 
 
 @pytest.fixture
+def freeze_before_yaml_scan():
+    """Keep full collections during large YAML scans off earlier tests' objects.
+
+    As at collection time, pytest_sessionfinish unfreezes the objects. The
+    parser's own allocations remain subject to normal garbage collection.
+    """
+    gc.collect()
+    gc.freeze()
+
+
+@pytest.fixture
 def store_file():
     """Return a fetch helper that skips only when store data is unavailable."""
     root = Path(__file__).resolve().parent.parent
@@ -236,8 +247,8 @@ collect_ignore = [
     #
     # OrcaWave MCP server tree (#4980). Off Windows the package imports fine
     # (win32com is lazy) and test_end_to_end.py no longer pip-installs at
-    # collection time. test_com_connection.py is collected again; its two
-    # server-construction tests are strict xfails citing #4980.
+    # collection time. test_com_connection.py is collected again; its server
+    # tests pass since the fastmcp 2.x port (#4980).
     #
     # Collects; 3 of 11 fail importing `src.mcp.orcawave.*` inside test bodies.
     # `src/mcp/` does not exist, and client/cli_client.py is gone entirely.

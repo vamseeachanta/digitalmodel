@@ -120,7 +120,7 @@ class TestShouldGenerate:
                     "name": "riser1",
                     "sections": [{"line_type": "pipe", "length": 100, "segment_length": 5}],
                     "end_a": {"type": "vessel", "name": "fpso", "position": [0, 0, 0]},
-                    "end_b": {"type": "anchor", "position": [0, 0, -100]},
+                    "end_b": {"type": "anchor", "position": [0, 0, 0]},
                 }],
             },
         )

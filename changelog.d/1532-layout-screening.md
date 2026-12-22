@@ -1,0 +1,1 @@
+- Field development (#1532) screens both layout types directly, using routed lengths and resolved flow rates while reporting missing inputs.

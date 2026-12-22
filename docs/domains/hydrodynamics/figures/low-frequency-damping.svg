@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 370" width="860" height="370" role="img">
+<title>Sway radiation damping against keel clearance</title><rect width="860" height="370" fill="white"/>
+<style>text{font:13px sans-serif;fill:black}</style>
+<text x="70" y="22">Sway damping from radiated waves, percent of critical; mooring stiffness 1,000 kN/m</text>
+<line x1="70" x2="690" y1="310.0" y2="310.0" stroke="#ddd"/><text x="60" y="314.0" text-anchor="end">0</text>
+<line x1="70" x2="690" y1="265.0" y2="265.0" stroke="#ddd"/><text x="60" y="269.0" text-anchor="end">2</text>
+<line x1="70" x2="690" y1="220.0" y2="220.0" stroke="#ddd"/><text x="60" y="224.0" text-anchor="end">4</text>
+<line x1="70" x2="690" y1="175.0" y2="175.0" stroke="#ddd"/><text x="60" y="179.0" text-anchor="end">6</text>
+<line x1="70" x2="690" y1="130.0" y2="130.0" stroke="#ddd"/><text x="60" y="134.0" text-anchor="end">8</text>
+<line x1="70" x2="690" y1="85.0" y2="85.0" stroke="#ddd"/><text x="60" y="89.0" text-anchor="end">10</text>
+<line x1="70" x2="690" y1="40.0" y2="40.0" stroke="#ddd"/><text x="60" y="44.0" text-anchor="end">12</text>
+<text x="103.5" y="330" text-anchor="middle">0.05</text>
+<text x="207.4" y="330" text-anchor="middle">0.1</text>
+<text x="311.3" y="330" text-anchor="middle">0.2</text>
+<text x="448.7" y="330" text-anchor="middle">0.5</text>
+<text x="552.6" y="330" text-anchor="middle">1</text>
+<text x="656.5" y="330" text-anchor="middle">2</text>
+<text x="380.0" y="352" text-anchor="middle">Under-keel clearance divided by draft (log scale)</text>
+<polyline fill="none" stroke="black" stroke-width="2" stroke-dasharray="none" points="103.5,-378.4 207.4,-273.1 311.3,-145.8 448.7,33.7 552.6,152.3 656.5,235.9"/>
+<circle cx="103.5" cy="-378.4" r="5" fill="black" stroke="black"/>
+<circle cx="207.4" cy="-273.1" r="5" fill="black" stroke="black"/>
+<circle cx="311.3" cy="-145.8" r="5" fill="black" stroke="black"/>
+<circle cx="448.7" cy="33.7" r="5" fill="black" stroke="black"/>
+<circle cx="552.6" cy="152.3" r="5" fill="black" stroke="black"/>
+<circle cx="656.5" cy="235.9" r="5" fill="black" stroke="black"/>
+<text x="670.5" y="239.9">5 m draft</text>
+<polyline fill="none" stroke="black" stroke-width="2" stroke-dasharray="7 5" points="103.5,172.3 207.4,183.3 311.3,201.8 448.7,237.8 552.6,267.6 656.5,290.3"/>
+<circle cx="103.5" cy="172.3" r="5" fill="white" stroke="black"/>
+<circle cx="207.4" cy="183.3" r="5" fill="white" stroke="black"/>
+<circle cx="311.3" cy="201.8" r="5" fill="white" stroke="black"/>
+<circle cx="448.7" cy="237.8" r="5" fill="white" stroke="black"/>
+<circle cx="552.6" cy="267.6" r="5" fill="white" stroke="black"/>
+<circle cx="656.5" cy="290.3" r="5" fill="white" stroke="black"/>
+<text x="670.5" y="294.3">10 m draft</text>
+</svg>

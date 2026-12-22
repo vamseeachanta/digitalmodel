@@ -304,3 +304,56 @@ def test_markdown_wrapped_list_items_continue_on_indented_lines():
     ]
     # an unindented non-marker line still makes the block a paragraph
     assert markdown_to_html("- a\nb").startswith("<p>")
+
+
+PRESENTATIONS = ["standard", "verification", "public", "assessment"]
+
+
+def render_as(spec, presentation):
+    """Render through each template that ``render_html`` can select."""
+    spec.verification_presentation = presentation == "verification"
+    return render_html(spec, public_presentation=presentation == "public",
+                       assessment_presentation=presentation == "assessment")
+
+
+@pytest.mark.parametrize("presentation", PRESENTATIONS)
+@pytest.mark.parametrize("claim", ["status", "approved_by", "revision"])
+def test_approval_requires_evidence_even_after_spec_construction(claim, presentation):
+    spec = fixture_spec()
+    if claim == "revision":
+        spec.document.revision_history[0].approved = "Approved"
+    else:
+        setattr(spec.document, claim, "Approved")
+    with pytest.raises(ValueError, match="Independent check"):
+        render_as(spec, presentation)
+
+
+@pytest.mark.parametrize("presentation", PRESENTATIONS)
+def test_signoff_links_inputs_and_escapes_evidence(presentation):
+    spec = fixture_spec()
+    spec.verification_presentation = presentation == "verification"
+    spec.document.status = "Approved"
+    spec.document.input_sources = {"environment.depth_m": "https://example.org/depth"}
+    spec.document.ai_assistance = "Tool X reviewed <inputs>"
+    spec.document.independent_check = {"method": "Hand check", "result": "Demand < capacity"}
+    before = spec.model_dump()
+    html = render_as(spec, presentation)
+    assert spec.model_dump() == before
+    signoff = html.split("Sign-off</div>", 1)[1].split("</table>", 1)[0]
+    for label in ("AI assistance", "Sources", "Independent check"):
+        assert f"<td>{label}</td>" in signoff
+    assert "Tool X reviewed &lt;inputs&gt;" in signoff
+    assert '<a href="https://example.org/depth">environment.depth_m</a>' in signoff
+    assert "environment.temp_c — not established" in signoff
+    assert "Hand check — Demand &lt; capacity" in signoff
+
+
+@pytest.mark.parametrize("presentation", ["verification", "public", "assessment"])
+def test_signoff_defaults_are_explicit(presentation):
+    spec = fixture_spec()
+    html = render_as(spec, presentation)
+    assert '<td>AI assistance</td><td>not stated</td>' in html
+    assert '<td>Independent check</td><td>not established</td>' in html
+    assert 'environment.depth_m — not established' in html
+    assert 'environment.temp_c — not established' in html
+    assert 'zones — not established' in html

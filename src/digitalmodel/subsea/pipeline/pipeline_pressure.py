@@ -309,8 +309,9 @@ def dnv_burst_resistance(
         t1   = t_nom * (1 - t_fab_neg/100) - t_corr
         p_b  = 2 * t1 / (D - t1) * f_cb * 2 / sqrt(3)
 
-    The edition and equation number of the standard were not re-checked
-    for this change; the form follows the ruling on issue #4636.
+    The t1 form follows DNV-OS-F101 (2013) Sec.5 C401 Table 5-6, p.71,
+    and Sec.13 D300 Eq. (13.1), p.209 (percentage tolerance on the nominal
+    wall), checked for #4182; the DNV-ST-F101 edition is not held.
 
     Args:
         D:             Nominal outside diameter [m].
@@ -805,11 +806,10 @@ def api_combined_loading_internal_check(
     T_y = smys_pa * math.pi * (D - t) * t
     M_p = smys_pa * (D - t) ** 2 * t
 
-    d_over_t = D / t
-    if d_over_t <= 15.0:
-        p_b = 0.45 * (mat.SMYS + mat.SMTS) * math.log(D / (D - 2.0 * t))
-    else:
-        p_b = 0.90 * (mat.SMYS + mat.SMTS) * t / (D - t)
+    # The workflow also imports this module. Resolve the helper at call time.
+    from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import api_burst_pressure
+
+    p_b = api_burst_pressure(D, t, mat)
 
     p_term = ((p_i - p_e) / p_b) ** 2 if p_b > 0.0 else 0.0
     t_term = (abs(T_e) / T_y) ** 2 if T_y > 0.0 else 0.0

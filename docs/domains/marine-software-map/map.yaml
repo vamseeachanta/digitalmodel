@@ -1,0 +1,127 @@
+# Where digitalmodel sits on the marine software map (#5654).
+# Curated rows for the tools in the public "Which marine software goes where?" post, parts 1 and 2.
+# relation: reads, writes, reads and writes, independent (a calculation in this repository of the same question, no file
+# exchange), none (nothing found in src/). Every evidence path must exist: tests/docs/test_marine_software_map.py.
+# The page is built from this file, the code-spread registry and tests/contracts/mcp_ported_functions.yaml by
+# scripts/docs/build_marine_software_map.py. No product ranking.
+
+categories:
+  - name: Structural and class
+    tools:
+      - tool: Ansys Mechanical
+        relation: reads and writes
+        what: APDL decks generated and listings read; no ANSYS needed to run the Python
+        module: src/digitalmodel/ansys/apdl_generator.py
+        test: tests/ansys/test_apdl_generator.py
+      - tool: Abaqus
+        relation: writes
+        what: Abaqus-format .inp decks written for CalculiX; Abaqus itself is not run and its results are not read (the Abaqus fatigue route raises NotImplementedError)
+        module: src/digitalmodel/solvers/calculix/inp_writer.py
+        test: tests/solvers/calculix/test_fem_chain.py
+      - tool: Nastran, Femap
+        relation: writes
+        what: Nastran bulk-data decks written for MYSTRAN (open solver), SOL 101; Femap is not read or written
+        module: src/digitalmodel/solvers/mystran/bdf_writer.py
+        test: tests/solvers/mystran/test_bdf_writer.py
+      - tool: CalculiX (open, not in the post)
+        relation: reads and writes
+        what: INP decks written, result files parsed, stress linearisation
+        module: src/digitalmodel/solvers/calculix/inp_writer.py
+        test: tests/solvers/calculix/test_fem_chain.py
+      - tool: Gmsh (open, not in the post)
+        relation: writes
+        what: meshes generated, CalculiX INP export
+        module: src/digitalmodel/solvers/gmsh_meshing/mesh_generator.py
+        test: tests/solvers/gmsh_meshing/test_gmsh_step_inp.py
+      - tool: DNV Nauticus Hull, NAPA Steel
+        relation: independent
+        what: hull girder still-water shear and bending screening against user-supplied allowable curves; no class rule set and no file exchange
+        module: src/digitalmodel/hull_girder_screening/workflow.py
+        test: tests/naval_architecture/test_hull_girder_cross_checks.py
+      - tool: Sesam
+        relation: none
+        what: no Sesam file reader or writer found; a Sesam manual worked example is used only as a validation value in one defect check
+  - name: CFD, hydrodynamics and seakeeping
+    tools:
+      - tool: OpenFOAM
+        relation: writes
+        what: case directories (0, constant, system) built from a configuration; OpenFOAM is not needed to build them
+        module: src/digitalmodel/solvers/openfoam/case_builder.py
+        test: tests/solvers/openfoam/test_case_builder.py
+      - tool: OrcaWave
+        relation: reads and writes
+        what: one DiffractionSpec drives OrcaWave and AQWA backends; OrcaWave RAOs are read back
+        module: src/digitalmodel/hydrodynamics/diffraction/orcawave_backend.py
+        test: tests/hydrodynamics/diffraction/test_orcawave_backend.py
+      - tool: AQWA
+        relation: reads and writes
+        what: DAT decks written from a DiffractionSpec, LIS and AH1 results parsed
+        module: src/digitalmodel/hydrodynamics/diffraction/aqwa_deck_writer.py
+        test: tests/hydrodynamics/diffraction/test_aqwa_backend.py
+      - tool: BEMRosetta, Capytaine (open, not in the post)
+        relation: reads and writes
+        what: BEMRosetta-style result and mesh converters; Capytaine panel-method runs
+        module: src/digitalmodel/hydrodynamics/bemrosetta/converters/to_orcaflex.py
+        test: tests/hydrodynamics/bemrosetta/test_converters.py
+      - tool: STAR-CCM+, Fluent, FINE/Marine, HELYX
+        relation: none
+        what: no reader or writer found
+  - name: Offshore and subsea
+    tools:
+      - tool: OrcaFlex
+        relation: writes
+        what: model configurations built as dictionaries and serialised to YAML or JSON for data-file import
+        module: src/digitalmodel/orcaflex/model_builder.py
+        test: tests/orcaflex/test_model_builder.py
+      - tool: Flexcom
+        relation: writes
+        what: uniform SCR mesh and explicit legacy file templates rendered
+        module: src/digitalmodel/subsea/flexcom_tools/scr_model_creator.py
+        test: tests/subsea/flexcom_tools/test_scr_model_creator.py
+      - tool: Shear7 (not in the post)
+        relation: reads
+        what: excited modes and the first mode's power-in node list read from a result file
+        module: src/digitalmodel/subsea/viv_tools/shear7_mode_finder.py
+        test: tests/subsea/viv_tools/test_shear7_mode_finder.py
+      - tool: MoorPy (open, not in the post)
+        relation: reads and writes
+        what: single-line equilibrium through an optional adapter
+        module: src/digitalmodel/subsea/mooring_analysis/moorpy_adapter.py
+        test: tests/subsea/mooring_analysis/test_moorpy_adapter.py
+      - tool: SACS, MOSES, 4Subsea
+        relation: none
+        what: no reader or writer found
+  - name: Electrical
+    tools:
+      - tool: ETAP, PowerFactory, SKM
+        relation: independent
+        what: Newton-Raphson load flow and IEEE C37.112 relay coordination as calculations in this repository; no file exchange with those tools
+        module: src/digitalmodel/power/analysis/load_flow.py
+        test: tests/power/analysis/test_load_flow.py
+      - tool: EPLAN, Cadmatic, AVEVA
+        relation: none
+        what: no reader or writer found
+
+independent_checks:
+  - name: Mesh machine
+    what: mesh-refinement and benchmark steps run against hand and native solver results
+    module: src/digitalmodel/fea/mesh_machine/__init__.py
+    test: tests/structural/mesh_machine/test_schema.py
+  - name: Code-spread registry
+    what: several design codes run on one case; the list of modules is generated below
+    module: src/digitalmodel/code_sensitivity/registry.py
+    test: tests/code_sensitivity/test_registry_coverage.py
+  - name: Hand-value benchmarks
+    what: functions the public MCP tools port are pinned to hand-worked or published reference values
+    module: tests/contracts/mcp_ported_functions.yaml
+    test: tests/contracts/test_mcp_ported_functions.py
+
+gaps:
+  - gap: Electrical design tools (EPLAN, Cadmatic, AVEVA)
+    note: no file formats handled. The power module is calculation only. A reader for one neutral exchange format would be the first step; whether it is worth building depends on demand.
+  - gap: Class rule tools (Nauticus Hull, NAPA Steel, Sesam)
+    note: only hull girder screening with user-supplied allowables. Rule scantling checks are not covered, and rule text is licensed.
+  - gap: SACS and MOSES formats
+    note: no readers or writers. Candidate only if a user brings such models.
+  - gap: Femap, STAR-CCM+, Fluent, FINE/Marine, HELYX, and Abaqus results
+    note: none handled (Abaqus-format decks are only written for CalculiX). Open solvers (CalculiX, MYSTRAN, OpenFOAM) cover the same disciplines.

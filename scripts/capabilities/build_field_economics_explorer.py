@@ -15,11 +15,9 @@ Run:
 from __future__ import annotations
 
 import json
-import warnings
+import math
 from dataclasses import replace
 from pathlib import Path
-
-warnings.filterwarnings("ignore")
 
 from digitalmodel.field_development.economics import (
     EconomicsInput,
@@ -47,24 +45,35 @@ def _base(capex: float) -> EconomicsInput:
 def build_study() -> dict:
     series = {}
     breakeven = {}
+    bases = set()
     for capex in _CAPEX_MM:
         base = _base(capex)
         pts = []
         be = None
         for pr in _PRICE:
             r = evaluate_economics(replace(base, oil_price_usd_per_bbl=float(pr)))
+            # The engine retains a separate pre-tax NPV only when the
+            # optional fiscal module applied its US onshore calculation.
+            bases.add("pre-tax" if r.metrics.pre_tax_npv_usd_mm is None
+                      else "US federal onshore fiscal model (illustrative)")
             npv = float(r.metrics.npv_usd_mm)
+            # A project that never pays back gives +inf with the optional
+            # financial provider and None with the built-in calculation.
             pb = r.metrics.payback_years
             pts.append({"p": pr, "npv": round(npv, 0),
-                        "pb": (int(pb) if pb is not None else None)})
+                        "pb": (int(pb) if pb is not None and math.isfinite(pb) else None)})
             if be is None and npv >= 0:
                 be = pr
         series[str(int(capex))] = pts
         breakeven[str(int(capex))] = be
+    if len(bases) != 1:
+        raise ValueError("A comparison requires a single fiscal basis")
+    basis = bases.pop()
     return {
         "meta": {
             "capex": [int(c) for c in _CAPEX_MM], "price": [int(p) for p in _PRICE],
-            "field": "Reference deepwater Spar · 100 kbopd · EUR 60 MMbbl · OPEX $25/bbl · 10% discount · pre-tax",
+            "field": (f"Reference deepwater Spar · 100 kbopd · EUR 60 MMbbl · "
+                      f"OPEX ${base.opex_usd_per_bbl:g}/bbl · 10% discount · {basis}"),
             "standard": "Discounted cash flow (Arps decline)",
         },
         "series": series, "breakeven": breakeven,
@@ -114,7 +123,7 @@ _HTML = """<!DOCTYPE html>
  .foot{color:var(--muted);font-size:12.5px;margin-top:14px}.foot a{color:var(--teal)}
 </style></head><body>
 <h1>Field-development economics &mdash; NPV vs oil price</h1>
-<p class="sub">Pre-tax discounted-cash-flow value of a reference deepwater development against oil
+<p class="sub">Discounted-cash-flow value of a reference deepwater development against oil
 price, on the field_development DCF engine (Arps decline). Pick a CAPEX level and drag the oil price
 to watch NPV cross break-even. Every point is a live <code>evaluate_economics</code> run.</p>
 <div class="spec" id="spec"></div>

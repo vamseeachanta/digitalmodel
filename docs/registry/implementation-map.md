@@ -11,6 +11,7 @@ The map lists implementations of method families for module knowledge packs. Its
 | 3 | 2026-10-16 | Source coordinates and counts were refreshed after source updates; the removed lid fallback, contradictory rejections and visible drift diagnostics were corrected. |
 | 4 | 2026-10-23 | Six supplemental engineering families were added with bounded source lists, member roles and explicit qualification limits. |
 | 5 | 2026-12-02 | The scour lookup and summary counts were refreshed to include the HEC-18 circular-pier calculation. |
+| 6 | 2026-12-21 | Added the pipelay screening family at `1a114c47b` and traced J-lay tension to the sagbend calculation. |
 
 Tracked files were enumerated with `git ls-files`. Independent searches used algorithm signals, vocabulary and characteristic constants or keys. Python bodies were checked with `ast`; non-Python tables were checked at their data lines. Binary files, files over one MiB, lock files and generated output folders were excluded as recorded in `searched`.
 
@@ -32,7 +33,7 @@ Tracked files were enumerated with `git ls-files`. Independent searches used alg
 
 The original snapshot has 13 families and 2348 entries; 2228 entries lie outside the first module recorded for each family. Seed verification: 19 confirmed, 1 different, 1 absent and 2 moved. Search found 1959 entries outside the original seed paths.
 
-Six [supplemental engineering families](implementation-map-families.md) identify 60 members. The current map contains 19 families and 2402 entries. Their per-family `inventory_scope` records the source revision and exact files inspected, with working-tree amendments identified explicitly in the scour scope's `basis`; the original snapshot revision, search counts and groups above are retained as historical figures. All six additions have partial coverage and explicit engineering limits. Their 28 unresolved name matches are excluded from implementation counts.
+Seven [supplemental engineering families](implementation-map-families.md) identify 69 members. The map now contains 20 families and 2,386 entries, counting a function in each family where it appears. Each supplemental `inventory_scope` records the source revision and files inspected. The original snapshot counts above remain historical. Coverage is partial. The 30 other matching names in the supplemental scopes are excluded from member counts.
 
 | Supplemental family id | Members | Scope |
 | --- | ---: | --- |
@@ -42,6 +43,7 @@ Six [supplemental engineering families](implementation-map-families.md) identify
 | `sloshing` | 8 | Analytical periods and resonance screening |
 | `geotechnics` | 22 | Foundations, soil-response screens and delegates |
 | `scour` | 6 | Thresholds, scour and protection screens including HEC-18, and configuration routing |
+| `pipelay-screening` | 9 | J-lay sagbend, reel-lay residual curvature, lay rate, stinger radius and their callers |
 
 Byte-identical file groups:
 - `file-001`: `scripts/python/digitalmodel/legacy/analyze_marine_excel.py`, `src/digitalmodel/marine_ops/marine_analysis/analysis/excel_analyzer.py`.

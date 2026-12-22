@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import time
@@ -92,6 +93,7 @@ def test_queue_cancel_kills_only_recorded_waiter(tmp_path: Path) -> None:
     assert not (tmp_path / "should-not-run").exists()
 
 
+@pytest.mark.usefixtures("foam_install")
 def test_bench_run_writes_documented_tsv_columns(tmp_path: Path) -> None:
     dest = tmp_path / "bench"
     variant = dest / "variants" / "base"
@@ -117,7 +119,7 @@ mkdir -p postProcessing/forces/0 processor0/60
 printf '0 ((0 0 0) (30 0 0) (70 0 0))\n' > postProcessing/forces/0/force.dat
 """,
     )
-    env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}", WM_BASHRC="/dev/null")
+    env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}")
     subprocess.run(["bash", str(CFD / "bench_run.sh"), "--dest", str(dest)], env=env, check=True)
     rows = (dest / "bench_results.tsv").read_text().splitlines()
     assert rows[0].split("\t") == [
@@ -127,8 +129,15 @@ printf '0 ((0 0 0) (30 0 0) (70 0 0))\n' > postProcessing/forces/0/force.dat
     ]
     assert rows[1].split("\t")[:3] == ["base", "2", "60"]
     assert (dest / "BENCH_DONE").is_file()
+    run = json.loads((variant / "run_manifest.json").read_text())
+    assert run["openfoam_version"] == "v2606"
+    assert run["openfoam_path"].endswith("/openfoam2606")
+    assert run["mesh_cells"] == 100
+    assert run["ranks"] == 2
+    assert run["runtime_s"] >= 0
 
 
+@pytest.mark.usefixtures("foam_install")
 def test_bench_prep_creates_one_state_per_rank_and_variants(tmp_path: Path) -> None:
     source = tmp_path / "source"
     for part in ("system", "constant/polyMesh", "0.orig"):
@@ -145,9 +154,10 @@ def test_bench_prep_creates_one_state_per_rank_and_variants(tmp_path: Path) -> N
     _stub(bindir, "foamDictionary")
     _stub(bindir, "setFields")
     _stub(bindir, "decomposePar", "mkdir -p processor0/0")
+    _stub(bindir, "mpirun", 'echo "$@" > mpi-args')
     _stub(bindir, "renumberMesh")
     dest = tmp_path / "bench"
-    env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}", WM_BASHRC="/dev/null")
+    env = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}")
     subprocess.run(
         ["bash", str(CFD / "bench_prep.sh"), "--source", str(source), "--dest", str(dest),
          "--iterations", "60", "--ranks", "2,4", "--variants", str(variants)],
@@ -156,6 +166,9 @@ def test_bench_prep_creates_one_state_per_rank_and_variants(tmp_path: Path) -> N
     assert sorted(p.name for p in (dest / "states").iterdir()) == ["ranks-2", "ranks-4"]
     assert sorted(p.name for p in (dest / "variants").iterdir()) == ["base", "bound"]
     assert (dest / "PREP_DONE").is_file()
+    for ranks in (2, 4):
+        args = dest / "states" / f"ranks-{ranks}" / "mpi-args"
+        assert args.read_text().split() == ["-np", str(ranks), "renumberMesh", "-parallel", "-overwrite"]
 
 
 def test_lane_probe_header_documents_all_output_columns() -> None:

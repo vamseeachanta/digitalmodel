@@ -492,7 +492,7 @@ jobs:
         env:
           GATE_NAME: tests-${{ matrix.domain }}
         run: |
-          command=$(uv run --no-sources --with pyyaml==6.0.2 python - <<'PY'
+          command=$(uv run --no-project --with pyyaml==6.0.2 python - <<'PY'
           import os
           import yaml
 
@@ -545,12 +545,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # The capabilities shard installs Chromium above; its layout tests must not skip.
           BROWSER_LAYOUT_REQUIRED: ${{ matrix.domain == 'capabilities' && '1' || '' }}
+          # Merge bursts distort wall-clock benchmarks. The full sweep and manual runs keep both.
+          NIGHTLY_BENCHMARK: >-
+            ${{ github.event_name == 'push' && matrix.domain == 'infrastructure-other' && 'tests/infrastructure/performance/test_benchmarks.py::TestMathematicalOperationsBenchmarks::test_matrix_operations_benchmark'
+                || github.event_name == 'push' && matrix.domain == 'marine-engineering' && 'tests/marine_ops/marine_engineering/integration/test_marine_eng_performance.py::TestPerformanceBenchmarks::test_ocimf_database_performance'
+                || '' }}
         run: |
           set +e
           if [ "${{ matrix.domain }}" = "orcaflex" ]; then
-            uv run --no-sources --with pyyaml==6.0.2 python scripts/ci/run_shard.py --register "$RUNNER_TEMP/flaky-register.yml" --mode report --shard ${{ matrix.domain }} --junit reports/junit-${{ matrix.domain }}.xml --max-retry-ids 20 -- ${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
+            uv run --no-project --with pyyaml==6.0.2 python scripts/ci/run_shard.py --register "$RUNNER_TEMP/flaky-register.yml" --mode report --shard ${{ matrix.domain }} --junit reports/junit-${{ matrix.domain }}.xml --max-retry-ids 20 -- ${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
           else
-            ${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
+            ${{ steps.gate.outputs.command }} ${NIGHTLY_BENCHMARK:+"--deselect=$NIGHTLY_BENCHMARK"} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
           fi
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"

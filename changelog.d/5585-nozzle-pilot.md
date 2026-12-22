@@ -1,0 +1,1 @@
+- Add six nozzle collection targets and a synthetic signed-tensor utilization curve with CSV, JSON and SVG output. Standard-size design qualification remains not established (#5585).

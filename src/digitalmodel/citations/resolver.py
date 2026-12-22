@@ -50,13 +50,7 @@ from digitalmodel.citations.schema import CitationResolutionError
 
 
 WIKI_REPO_URL = os.environ.get("DIGITALMODEL_WIKI_URL") or None
-# Plain text, not a link: the rule is kept in a private repository and no public
-# copy exists (checked December 2026).
-ROUTING_RULE_REFERENCE = (
-    "codes-standards-data-routing rule (workspace-hub "
-    ".claude/rules/codes-standards-data-routing.md, not public)"
-)
-
+ROUTING_RULE_REFERENCE = "codes-standards-data-routing rule"
 RESOLVER_UNCONFIGURED_PREFIX = "resolver_unconfigured:"
 
 _WALK_HARD_CAP = 8

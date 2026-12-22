@@ -1,0 +1,9 @@
+order: 37
+id: rao-atlas-query
+basename: parametric_query
+title: Instant interpolated heave RAO amplitude from the pre-computed atlas
+input: examples/workflows/rao-atlas-query/input.yml
+outputs:
+  - examples/workflows/rao-atlas-query/results/input_result.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[rao-atlas-query]
+runtime: offline

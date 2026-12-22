@@ -1,0 +1,1 @@
+- Report center deflections, successive changes and hand errors for both square plate mesh ladders with CalculiX 2.21 and 2.22. Both 32×32 deflections from 2.21 meet the 2% hand target. Neither ladder establishes convergence (#5585).

@@ -3,6 +3,7 @@
 """Offline contracts and opt-in native cantilevers; native qualification pending."""
 
 import importlib
+import math
 from pathlib import Path
 import subprocess
 from types import SimpleNamespace
@@ -57,6 +58,45 @@ def test_reference():
     bending, shear = helpers().reference()
     assert bending == pytest.approx(10 / (3 * 210e9 * (0.02**4 / 12)))
     assert shear == pytest.approx(10 / ((5 / 6) * (210e9 / 2.6) * 0.02**2))
+
+
+# Hand calculation in N and mm for a 1 m cantilever with a 10 N tip load.
+# I = pi (10^4 - r_i^4) / 4 mm^4. Deflection = 10 * 1000^3 / (3 * 210000 * I) mm.
+# CIRC takes the diameter. PIPE takes the outside radius and wall thickness.
+ROUND_CASES = [
+    pytest.param("B32", "CIRC", (0.020,), 2.02101515, id="solid"),
+    pytest.param("B32R", "PIPE", (0.010, 0.002), 3.42312864, id="hollow"),
+]
+
+
+@pytest.mark.parametrize("kind,section,dimensions,expected_mm", ROUND_CASES)
+def test_round_cantilever_deck(tmp_path, kind, section, dimensions, expected_mm):
+    beam = helpers()
+    path, tip = beam.build_cantilever(tmp_path, kind, 10, section=section, dimensions=dimensions)
+    text = path.read_text(encoding="utf-8")
+    assert tip == 21
+    assert f"*ELEMENT, TYPE={kind}, ELSET=EBEAM_{kind}\n1, 1, 2, 3\n" in text
+    assert "10, 19, 20, 21\n" in text
+    assert f"*BEAM SECTION, ELSET=EBEAM_{kind}, MATERIAL=MAT, SECTION={section}\n" in text
+    assert ("SECTION=CIRC\n0.02\n" if section == "CIRC" else "SECTION=PIPE\n0.01, 0.002\n") in text
+    assert "*CLOAD\nTIP, 2, 10.0\n" in text
+    assert "*NODE PRINT, NSET=TIP\nU\n*NODE PRINT, NSET=ROOT\nRF\n" in text
+    outer, inner = (dimensions[0], 0.0) if section == "CIRC" else (
+        2 * dimensions[0], 2 * (dimensions[0] - dimensions[1])
+    )
+    inertia = math.pi * (outer**4 - inner**4) / 64
+    bending = beam.LOAD * beam.LENGTH**3 / (3 * beam.YOUNG * inertia)
+    assert bending * 1000 == pytest.approx(expected_mm, abs=1e-8)
+
+
+@pytest.mark.parametrize("kind,section,dimensions,expected_mm", ROUND_CASES)
+def test_native_round_cantilever(tmp_path, kind, section, dimensions, expected_mm):
+    beam = helpers()
+    executable = beam.native_executable()
+    path, tip = beam.build_cantilever(tmp_path, kind, 10, section=section, dimensions=dimensions)
+    displacement, reaction = beam.run_case(executable, path, tip)
+    assert abs(displacement[1] * 1000 / expected_mm - 1) < 0.01
+    assert reaction == pytest.approx((0, -beam.LOAD, 0), abs=1e-5 * beam.LOAD)
 
 
 @pytest.mark.parametrize("quantity,name,node", [("U", "TIP", 5), ("RF", "ROOT", 1)])

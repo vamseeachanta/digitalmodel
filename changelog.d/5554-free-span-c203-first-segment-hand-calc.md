@@ -1,0 +1,1 @@
+- Free-span fatigue: hand-calculated DNV-RP-C203 damage values on the first (m = 3) S-N segment, in air and in seawater with cathodic protection (#5554, from workspace-hub #4612).

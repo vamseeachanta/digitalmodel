@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vertical riser module report</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+nav a { margin-right: 1em; } table { display: block; overflow-x: auto; }
+</style></head><body class="hs-doc"><main class="wrap">
+<header><h1>Vertical riser module report</h1>
+<p>Joint property preparation for a vertical riser stack-up; draft for technical review.</p></header>
+<nav aria-label="Report sections"><a href="#s1">Summary</a><a href="#s3">Inputs</a>
+<a href="#s5">Worked example</a><a href="#s7">Results</a><a href="#s8">Limits</a><a href="#s10">Evidence</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>For a synthetic 21 in × 0.875 in steel riser joint carrying two 4.5 in × 0.500 in auxiliary lines, the module returns a dry mass of 278.40 kg/m, a flooded submerged mass of 241.81 kg/m and an effective internal fluid diameter of 0.5049 m [H, S]. Every value in Table 5 agrees with the hand calculation of section 5 to a relative tolerance of 1e-12, or 1e-6 where a NIST conversion factor is used [T].</p>
+<p>The code review found two defects, both fixed. F1: the auxiliary-line bore area was always zero in the workflow, so the effective internal diameter was the main bore alone (0.4889 m instead of 0.5049 m) and the stack-up left out the auxiliary-line contents. F2: a joint with an unknown Weight Method failed later on an unbound variable; it is now refused with its name. Six findings remain open (section 8). The stack-up tensions, the OrcaFlex and Shear7 model builders and the spreadsheet reader are not evaluated in this report.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-21</td><td>Initial module report: code review, hand-calculated worked example of the joint properties. The auxiliary-line bore area is now summed from the auxiliary-line rows; it had always been zero, so the effective internal diameter left out the auxiliary-line contents. A joint whose Weight Method is neither measured nor calculated is now refused with its name; it had failed later on an unbound variable.</td></tr></tbody></table>
+<p class="caption">Table 1. Revision history.</p>
+<h2 id="s2">2. Context and scope</h2>
+<p>The package <code>src/digitalmodel/subsea/vertical_riser</code> prepares a vertical riser model from spreadsheet tables: joint section and mass properties, hydrodynamic coefficients, flexible joints, tensioners and p-y rows, then delegates the stack-up to <code>TypicalRiserStackUpCalculations</code> and model writing to the OrcaFlex and Shear7 builders [S]. This report covers the joint-property methods of <code>VerticalRiser</code>, which run without a spreadsheet or a solver. The <a href="../../../../src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md">knowledge pack</a> describes the inputs and outputs of the whole workflow [W].</p>
+<h2 id="s3">3. Input basis</h2>
+<p>The joints are synthetic and chosen for clean hand arithmetic [H]. They are not a vendor joint or a design case. Steel properties are the module's base configuration values [C]; its file marks the X80 grade values "Assumed". Hydrodynamic coefficients are passed through unchanged and are set to 1 and 0 only to fill the columns.</p>
+<table><thead><tr><th>Joint</th><th>Type</th><th>Weight Method</th><th>OD [in]</th><th>WT [in]</th><th>Length [ft]</th><th>Dry wt. [kip]</th><th>Wet wt. [kip]</th><th>Drag diameter [in]</th></tr></thead><tbody><tr><td>Bare joint</td><td>riser_joint</td><td>calculated</td><td>21.0</td><td>0.875</td><td>75.0</td><td>-</td><td>-</td><td>-</td></tr><tr><td>Buoyancy joint</td><td>riser_joint</td><td>measured</td><td>21.0</td><td>0.875</td><td>75.0</td><td>30.0</td><td>5.0</td><td>54.0</td></tr><tr><td>Choke line</td><td>auxiliary_line</td><td>calculated</td><td>4.5</td><td>0.500</td><td>75.0</td><td>-</td><td>-</td><td>-</td></tr><tr><td>Kill line</td><td>auxiliary_line</td><td>calculated</td><td>4.5</td><td>0.500</td><td>75.0</td><td>-</td><td>-</td><td>-</td></tr></tbody></table>
+<p class="caption">Table 2. Synthetic joint rows [H]. A dash marks an empty spreadsheet cell, read as NaN.</p>
+<table><thead><tr><th>Number</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead><tbody>
+<tr><td>Steel modulus E</td><td>30,000,000</td><td>psi</td><td>[C]</td></tr>
+<tr><td>Steel density</td><td>0.2817929 (7,800.0 kg/m³)</td><td>lb/in³</td><td>[C]</td></tr>
+<tr><td>Poisson's ratio</td><td>0.30</td><td>-</td><td>[C]</td></tr>
+<tr><td>API 5L X80 SMYS / SMUS</td><td>80,000 / 95,000</td><td>psi</td><td>[C], marked "Assumed"</td></tr>
+<tr><td>Sea water density</td><td>1,025</td><td>kg/m³</td><td>[C]</td></tr>
+<tr><td>Pound to kilogram, as coded</td><td>0.4536</td><td>kg/lb</td><td>[S]; exact value 0.45359237 [N]</td></tr>
+<tr><td>Inch to metre</td><td>0.0254</td><td>m/in</td><td>[N], exact</td></tr>
+<tr><td>psi to kPa</td><td>6.894757</td><td>kPa/psi</td><td>[N]</td></tr>
+</tbody></table>
+<p class="caption">Table 3. Numbers used, with sources.</p>
+<h2 id="s4">4. Method and public method inventory</h2>
+<p>Calculated weight: the steel area A = π/4 (OD² − ID²), ID = OD − 2 WT, times the steel density in lb/in³ gives lb/in, converted to kg/m by 0.4536 / 0.0254. The flooded submerged mass subtracts the water displaced by the wall, ρ<sub>w</sub> π/4 (OD² − ID²), and the buoyancy diameter is the steel OD [S].</p>
+<p>Measured weight: the dry and wet joint weights in kip are converted to kg by 0.4536 × 1000 and divided by the joint length in m. The buoyancy diameter is recovered from (dry − wet) = ρ<sub>w</sub> π/4 (D² − ID²) [S]. A blank drag diameter takes the buoyancy diameter.</p>
+<p>Internal fluid diameter: with auxiliary lines present, d<sub>eff</sub> = √(4/π (A<sub>i,main</sub> + ΣA<sub>i,aux</sub>)), with each auxiliary bore area π/4 (OD − 2 WT)² from its own row [S]. Stiffnesses EA, EI and GJ are taken from <code>PipeSizing</code> in lbf and inch and converted to kN and m [S].</p>
+<table><thead><tr><th>Public method of VerticalRiser</th><th>What it does</th><th>Evidence here</th></tr></thead><tbody><tr><td><code>set_up_pipe_properties</code></td><td>Starts an empty list of joint property records.</td><td>worked example</td></tr><tr><td><code>prepare_riser_model</code></td><td>Runs the data preparation chain in order: read, key properties, flexible joints, tensioners, geotechnical rows, joint filter, auxiliary lines, joint properties, stack-up.</td><td>order read from source</td></tr><tr><td><code>read_riser_input_data</code></td><td>Reads each configured spreadsheet table into an attribute named by its label.</td><td>not exercised</td></tr><tr><td><code>assign_key_properties_to_self</code></td><td>Sets host, well, riser shape and type, support spring, stroke settings, water depth (ft to m) and the geotechnical application type.</td><td>not exercised</td></tr><tr><td><code>calculate_joint_properties</code></td><td>Calls get_fea_properties for every joint row.</td><td>worked example</td></tr><tr><td><code>delete_unwanted_joint_rows</code></td><td>Promotes the first spreadsheet row to the header, drops two rows and keeps rows of this host or well.</td><td>not exercised</td></tr><tr><td><code>get_fea_properties</code></td><td>Section, mass, wet mass, buoyancy and drag diameters, hydrodynamic coefficients and internal fluid diameter of one joint, in SI.</td><td>worked example</td></tr><tr><td><code>calculated_wet_mass_per_length</code></td><td>Flooded submerged mass per length: dry mass less the water displaced by the wall [kg/m].</td><td>worked example; #5434 test</td></tr><tr><td><code>update_property_dictionary_to_si_units</code></td><td>Converts areas, inertias, stiffnesses, E, SMYS and SMUS from inch and psi to m and kPa, in place.</td><td>worked example; unit test</td></tr><tr><td><code>prepare_flexible_joint_data</code></td><td>Selects flexible-joint rows of this host and FEA type.</td><td>not exercised</td></tr><tr><td><code>prepare_tensioner_data</code></td><td>Selects tensioner rows of this host.</td><td>not exercised</td></tr><tr><td><code>prepare_geotechnical_data</code></td><td>Selects and sorts p-y rows of this well and application type.</td><td>not exercised</td></tr><tr><td><code>prepare_report_tables</code></td><td>Empty placeholder.</td><td>not applicable</td></tr><tr><td><code>evaluate_stack_up_properties</code></td><td>Delegates the stack-up table to TypicalRiserStackUpCalculations.</td><td>not exercised; delegate outside package</td></tr><tr><td><code>calculate_auxiliary_line_properties</code></td><td>Sums the bore areas of the auxiliary-line rows [m²].</td><td>worked example; fixed F1</td></tr><tr><td><code>prepare_fea_model</code></td><td>Delegates model data to OrcaflexModelComponents.</td><td>not exercised; solver builder</td></tr><tr><td><code>prepare_plots_and_save_data</code></td><td>Runs prepare_plots, then save_data.</td><td>not exercised</td></tr><tr><td><code>build_fea_model</code></td><td>Delegates model building, optionally for Shear7.</td><td>not exercised; solver builder</td></tr><tr><td><code>prepare_shear7_model</code></td><td>Delegates the Shear7 model and saves it.</td><td>not exercised; solver builder</td></tr><tr><td><code>save_data</code></td><td>Writes the stack-up table to CSV.</td><td>not exercised</td></tr><tr><td><code>prepare_plots</code></td><td>Plots each configured stack-up view to PNG.</td><td>not exercised</td></tr><tr><td><code>alter_properties_for_Shear7_software</code></td><td>Sets every FEA segment length to the smallest one below the first row.</td><td>not exercised</td></tr></tbody></table>
+<p class="caption">Table 4. Public methods of <code>VerticalRiser</code>. The module function <code>vertical_riser(cfg)</code> runs the whole chain and, for VIV loading, a second Shear7 model.</p>
+<h2 id="s5">5. Worked example</h2>
+<p>Bare joint: ID = 21 − 2 × 0.875 = 19.25 in = 0.48895 m; OD = 0.5334 m. A = π/4 (21² − 19.25²) = 55.321 in². Dry mass = 55.321 × 0.2817929 = 15.589 lb/in; × 0.4536 / 0.0254 = 278.40 kg/m. Wall displacement = 1,025 × π/4 × (0.5334² − 0.48895²) = 36.58 kg/m; submerged mass = 241.81 kg/m [H].</p>
+<p>Auxiliary lines: bore 4.5 − 2 × 0.5 = 3.5 in = 0.0889 m; area π/4 × 0.0889² = 6.2072e-3 m² each, 1.2414e-2 m² for two (module: 1.2414e-02 m²). d<sub>eff</sub> = √(0.48895² + 2 × 0.0889²) = 0.5049 m, against 0.4889 m for the main bore alone [H].</p>
+<p>Buoyancy joint: length 75 ft = 22.86 m. Dry = 30 × 453.6 / 22.86 = 595.28 kg/m; wet = 5 × 453.6 / 22.86 = 99.21 kg/m. D = √((595.28 − 99.21) × 4 / π / 1,025 + 0.48895²) = 0.9248 m. The drag diameter is the supplied 54 in = 1.3716 m [H].</p>
+<p>Stiffness, bare joint: EA = 30e6 psi × 55.321 in² = 1.6596e9 lbf = 7.382e+06 kN; EI = 30e6 × π/64 (21⁴ − 19.25⁴) in⁴ = 2.416e+05 kN·m² [H].</p>
+<h2 id="s6">6. Checks</h2>
+<p><code>tests/subsea/vertical_riser/test_joint_properties_3320.py</code> asserts the auxiliary bore area, the effective internal diameter and the refusal of an unknown Weight Method from expressions written out with numbers. <code>tests/reporting/test_vertical_riser_module_report.py</code> repeats the hand calculation on the committed <a href="results.json">results.json</a> and on a fresh API run, shows that a 1 % error fails it, rebuilds the report byte for byte and checks the manifest digests [T]. The comparator class is closed-form hand calculation; the material values are checked only against the module's own configuration.</p>
+<h2 id="s7">7. Results</h2>
+<table><thead><tr><th>Joint</th><th>Dry [kg/m]</th><th>Submerged [kg/m]</th><th>ID [m]</th><th>Buoyancy D [m]</th><th>Drag D [m]</th><th>Internal fluid D [m]</th><th>EA [kN]</th><th>EI [kN·m²]</th></tr></thead><tbody><tr><td>Bare joint</td><td>278.40</td><td>241.81</td><td>0.48895</td><td>0.5334</td><td>0.5334</td><td>0.5049</td><td>7.382e+06</td><td>2.416e+05</td></tr><tr><td>Buoyancy joint</td><td>595.28</td><td>99.21</td><td>0.48895</td><td>0.9248</td><td>1.3716</td><td>0.5049</td><td>7.382e+06</td><td>2.416e+05</td></tr><tr><td>Choke line</td><td>31.62</td><td>27.46</td><td>0.08890</td><td>0.1143</td><td>0.1143</td><td>0.1540</td><td>8.385e+05</td><td>1099</td></tr><tr><td>Kill line</td><td>31.62</td><td>27.46</td><td>0.08890</td><td>0.1143</td><td>0.1143</td><td>0.1540</td><td>8.385e+05</td><td>1099</td></tr></tbody></table>
+<p class="caption">Table 5. Joint properties from the public API. Because the stack-up table flags auxiliary lines, every joint row takes √(4/π (its own bore area + all auxiliary bore areas)) as its internal fluid diameter; the auxiliary lines therefore count their own bore twice (finding F3).</p>
+<p>Displayed values are rounded; <a href="results.json">results.json</a> keeps unrounded API outputs.</p>
+<h2 id="s8">8. Code review findings and limits</h2>
+<ul>
+<li><b>F1, fixed.</b> <code>prepare_riser_model</code> calls <code>calculate_auxiliary_line_properties</code> before <code>calculate_joint_properties</code>, and the method looked the auxiliary rows up in the still-empty property list; it also added the first entry's area for every match. The auxiliary bore area was therefore always zero and the effective internal diameter equalled the main bore, so the stack-up contents term omitted the auxiliary-line contents. The area is now summed from the auxiliary rows' own OD and WT [S, T].</li>
+<li><b>F2, fixed.</b> A Weight Method other than "measured" or "calculated" was logged and the method continued to an unbound <code>buoyancy_diameter</code>. It now raises <code>ValueError</code> naming the joint [S, T].</li>
+<li><b>F3, open.</b> If any stack-up row has "Aux Lines Present" equal to 1, every joint row adds all auxiliary bore areas to its own: joints that carry no auxiliary lines receive them, and each auxiliary line counts its own bore twice (Table 5). A per-component rule needs a decision on the intended spreadsheet contract [S].</li>
+<li><b>F4, open.</b> The analysis type is fixed to Fatigue, so the Extreme and Axial geotechnical branches cannot be reached; no riser type is set when all three type flags are false [S].</li>
+<li><b>F5, open.</b> Every joint is given material grade API 5L X80 and zero corrosion allowance; the base configuration marks the X80 strengths "Assumed" [S, C].</li>
+<li><b>F6, open.</b> The pound-to-kilogram factor is coded as 0.4536 instead of 0.45359237, which overstates masses by 0.0017 %; the measured branch also assumes the spreadsheet weights are in kip without a unit tag [S, N].</li>
+<li><b>F7, open.</b> <code>save_data</code> and <code>prepare_plots</code> join the result folder and file name without a separator, as the knowledge pack records [S, W].</li>
+<li><b>F8, open.</b> No input is range-checked: a zero or negative OD, WT or length passes to the arithmetic [S].</li>
+<li>NOT_EVALUATED: the stack-up tensions and stroke, tensioner and flexible-joint data, p-y selection, the spreadsheet reader, the OrcaFlex and Shear7 model builders and any comparison with a riser analysis or a code check. These need a public stack-up case and, for the builders, a licensed solver run.</li>
+</ul>
+<h2 id="s9">9. Way forward</h2>
+<p>A public stack-up example with hand-checked effective tension is recommended as the next step, since F1 changes the contents weight in every riser with auxiliary lines. F3 and F5 need a decision on the spreadsheet contract before any change in results. Results computed before this revision for risers with auxiliary lines should be re-run.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>Initial module report: code review, hand-calculated worked example of the joint properties. The auxiliary-line bore area is now summed from the auxiliary-line rows; it had always been zero, so the effective internal diameter left out the auxiliary-line contents. A joint whose Weight Method is neither measured nor calculated is now refused with its name; it had failed later on an unbound variable.</p></details>
+<h2 id="s10">10. References and evidence</h2>
+<ul>
+<li>[H] Synthetic inputs and the hand derivations in section 5.</li>
+<li>[C] <code>src/digitalmodel/base_configs/modules/vertical_riser/vertical_riser.yml</code>, section Material.</li>
+<li>[N] <a href="https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8">NIST SP 811, Appendix B.8</a>: pound (avoirdupois) = 0.45359237 kg, inch = 0.0254 m, psi = 6.894757 kPa.</li>
+<li>[S] Module source; digests below.</li>
+<li>[W] <a href="../../../../src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md">Vertical riser knowledge pack</a>.</li>
+<li>[T] The two test files named in section 6.</li>
+</ul>
+<p>Delivery files: <a href="results.json">unrounded results</a>, <a href="changes.json">change history</a>, <a href="manifest.json">byte manifest</a> and <a href="README.md">rebuild instructions</a>. The manifest excludes its own digest.</p>
+<details><summary>Source file digests</summary><ul><li><code>src/digitalmodel/subsea/vertical_riser/vertical_riser.py</code>; SHA-256: <code>04fe3e6abb85ca5abbc486095371db2ef6a0f92fbc938019a8444c4ba970c487</code></li><li><code>src/digitalmodel/subsea/vertical_riser/vertical_riser_components.py</code>; SHA-256: <code>c6427afbda353da68a07b8a1948fa8e027357b2f16de20dd66d768fccfd46030</code></li><li><code>src/digitalmodel/subsea/vertical_riser/docs/agent-pack.md</code>; SHA-256: <code>95acb1223e338d8892bf17499c517880cea051bf44315055cc571ea928a3ebfe</code></li><li><code>src/digitalmodel/specialized/custom/PipeSizing.py</code>; SHA-256: <code>7eb1b5547b6d59725105a928c0966a8ca5e93eef5910869de301dfd489c3d63c</code></li><li><code>src/digitalmodel/base_configs/modules/vertical_riser/vertical_riser.yml</code>; SHA-256: <code>d4fd9a84518b2870a49e7578e1443a82bca03f533bcaf403cd32568c206f2ff9</code></li><li><code>scripts/reports/build_vertical_riser_module_report.py</code>; SHA-256: <code>2892b63ecb3227922f91f174840760fd37ddcea8e7986ed59518ca2723e4f79e</code></li><li><code>tests/reporting/test_vertical_riser_module_report.py</code>; SHA-256: <code>7bd50ef29f7a59370b080f8e14d109812fffb843200d00dd0b50a868a37e89a4</code></li><li><code>tests/subsea/vertical_riser/test_joint_properties_3320.py</code>; SHA-256: <code>e8a89481f5c7057821ae18988f67289a7cbf9cf5071daeb68b404ecfe299f0a6</code></li><li><code>docs/api/_assets/brand.css</code>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><code>docs/api/cfd/turbulent-flat-plate-verification.html</code>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul></details>
+</main><script id="calculation" type="application/json">{"auxiliary_bore_area_m2": 0.012414333237888693, "inputs": {"aux_lines_present": 1, "fea_type": "Fatigue", "joint_columns": ["Component", "Joint Type", "Weight Method", "Pipe OD", "Pipe WT", "Length", "Dry wt.", "Wet wt.", "Drag Diameter", "Lateral Drag Coefficient, Fatigue, Cd", "Axial Drag Coefficient, Fatigue, Cd", "Lateral Added mass, Ca", "Axial Added mass, Ca"], "joints": [["Bare joint", "riser_joint", "calculated", 21.0, 0.875, 75.0, null, null, null, 1.0, 0.0, 1.0, 0.0], ["Buoyancy joint", "riser_joint", "measured", 21.0, 0.875, 75.0, 30.0, 5.0, 54.0, 1.0, 0.0, 1.0, 0.0], ["Choke line", "auxiliary_line", "calculated", 4.5, 0.5, 75.0, null, null, null, 1.0, 0.0, 1.0, 0.0], ["Kill line", "auxiliary_line", "calculated", 4.5, 0.5, 75.0, null, null, null, 1.0, 0.0, 1.0, 0.0]], "material": {"Fluid": {"Rho": 1025.0}, "SeaWater": {"Rho": 1025.0}, "Steel": {"E": 30000000.0, "Grades": {"API 5L X80": {"SMUS": 95000, "SMYS": 80000}}, "Poissionsratio": 0.3, "Rho": 0.2817929}}}, "joints": [{"A": 0.03569120805892999, "Ai": 0.1877667902230665, "E": 206842718.7950509, "EA": 7382466.511988908, "EI": 241585.52403105, "I": 0.0011679672624610197, "ID": 0.48895, "MassPerUnitLength": 278.39612788645417, "Name": "Bare joint", "OD": 0.5334, "SMYS": 551580.5834534689, "buoyancy_diameter": 0.5334, "drag_diameter": 0.5334, "internal_fluid_ID": 0.5048549519416443, "wet_weight_per_unit_length": 241.81263962605092}, {"A": 0.03569120805892999, "Ai": 0.1877667902230665, "E": 206842718.7950509, "EA": 7382466.511988908, "EI": 241585.52403105, "I": 0.0011679672624610197, "ID": 0.48895, "MassPerUnitLength": 595.2755905511812, "Name": "Buoyancy joint", "OD": 0.924810289480352, "SMYS": 551580.5834534689, "buoyancy_diameter": 0.924810289480352, "drag_diameter": 1.3716, "internal_fluid_ID": 0.5048549519416443, "wet_weight_per_unit_length": 99.21259842519687}, {"A": 0.0040536598327799815, "Ai": 0.006207166618944346, "E": 206842718.7950509, "EA": 838470.0208825025, "EI": 1098.799241053628, "I": 5.312245204736302e-06, "ID": 0.08889999999999999, "MassPerUnitLength": 31.619081073173152, "Name": "Choke line", "OD": 0.1143, "SMYS": 551580.5834534689, "buoyancy_diameter": 0.1143, "drag_diameter": 0.1143, "internal_fluid_ID": 0.1539793167928732, "wet_weight_per_unit_length": 27.46407974457367}, {"A": 0.0040536598327799815, "Ai": 0.006207166618944346, "E": 206842718.7950509, "EA": 838470.0208825025, "EI": 1098.799241053628, "I": 5.312245204736302e-06, "ID": 0.08889999999999999, "MassPerUnitLength": 31.619081073173152, "Name": "Kill line", "OD": 0.1143, "SMYS": 551580.5834534689, "buoyancy_diameter": 0.1143, "drag_diameter": 0.1143, "internal_fluid_ID": 0.1539793167928732, "wet_weight_per_unit_length": 27.46407974457367}]}</script>
+<script id="changes" type="application/json">[{"change": "Initial module report: code review, hand-calculated worked example of the joint properties. The auxiliary-line bore area is now summed from the auxiliary-line rows; it had always been zero, so the effective internal diameter left out the auxiliary-line contents. A joint whose Weight Method is neither measured nor calculated is now refused with its name; it had failed later on an unbound variable.", "date": "2026-12-21", "revision": "A"}]</script></body></html>

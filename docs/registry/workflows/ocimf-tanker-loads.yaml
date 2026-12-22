@@ -1,0 +1,10 @@
+order: 79
+id: ocimf-tanker-loads
+basename: ocimf
+title: OCIMF tanker wind and current environmental loads
+input: examples/workflows/ocimf-tanker-loads/input.yml
+outputs:
+  - examples/workflows/ocimf-tanker-loads/results/input.yml
+  - examples/workflows/ocimf-tanker-loads/results/ocimf_tanker_loads.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[ocimf-tanker-loads]
+runtime: offline

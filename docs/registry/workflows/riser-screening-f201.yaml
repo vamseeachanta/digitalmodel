@@ -1,0 +1,10 @@
+order: 30
+id: riser-screening-f201
+basename: riser_screening
+title: DNV-ST-F201 LRFD riser load-case screening and ranked utilisation
+input: examples/workflows/riser-screening-f201/input.yml
+outputs:
+  - examples/workflows/riser-screening-f201/results/deepwater_production_riser_21in_calcnote.md
+  - examples/workflows/riser-screening-f201/results/deepwater_production_riser_21in_results.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[riser-screening-f201]
+runtime: offline

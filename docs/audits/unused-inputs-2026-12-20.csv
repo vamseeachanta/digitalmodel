@@ -1831,3 +1831,5 @@ flange-analysis,1,flange_analysis.design.E_operating,changed,changed the result,
 flange-analysis,1,flange_analysis.design.E_seating,changed,changed the result,used
 flange-analysis,1,flange_analysis.design.apply_bolt_spacing_correction,changed,changed the result,used
 swab-surge,1,,baseline,KeyError,not run: KeyError
+code-sensitivity,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"
+platform-screen,1,default.config.generate_plots,changed,no effect,"harmless: framework setting (constants, logging, overwrite, plots), not an engineering input of this workflow"

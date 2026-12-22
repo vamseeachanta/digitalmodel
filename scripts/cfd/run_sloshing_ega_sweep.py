@@ -26,7 +26,6 @@ Matrix: fill h/L=0.70 (deep, clean soft-spring) x lever d in {0 (roll-only),
 deg, 12 drive cycles. Resonance located by the quadrature (damping) coefficient
 peak (phase-based, Bäuerlein & Avila 2021); wall run-up reported for amplitude.
 
-    source /usr/lib/openfoam/openfoam2312/etc/bashrc
     uv run python scripts/cfd/run_sloshing_ega_sweep.py --work-dir $HOME/sloshing_cfd_work --workers 14
 """
 from __future__ import annotations
@@ -38,6 +37,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from digitalmodel.solvers.openfoam_runtime import recorded_run
 from digitalmodel.solvers.openfoam.runner import OpenFOAMRunConfig, OpenFOAMRunner
 from digitalmodel.solvers.openfoam.validation.sloshing_2d import (
     _CASE_DEPTH,
@@ -122,7 +122,7 @@ def _run_case(work_dir: Path, lever: float, ratio: float) -> Dict[str, Any]:
     row: Dict[str, Any] = {"lever_m": lever, "lever_over_L": round(lever / BREADTH, 3),
                            "ratio": ratio, "drive_period_s": drive,
                            "ega_amplification": round(1.0 + lever * omega * omega / G, 4),
-                           "status": res.status.value, "runtime_s": round(res.duration_seconds, 1)}
+                           **res.metadata, "status": res.status.value, "runtime_s": round(res.duration_seconds, 1)}
     if res.status.value == "completed":
         try:
             _, elev = parse_interface_height(case, expected_height=FILL * BREADTH)
@@ -190,7 +190,7 @@ def collect(work_dir: Path, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             "forcing_norm_detuning_pct": round((1.0 / r_res_fn - 1.0) * 100, 2) if r_res_fn else None,
             "peak_quad_at_grid_edge": at_edge,
             "peak_runup_m": round(max(runups), 5) if runups else None,
-            "points": [{"ratio": p["ratio"], "drive_period_s": p["drive_period_s"],
+            "points": [{**recorded_run(p), "ratio": p["ratio"], "drive_period_s": p["drive_period_s"],
                         "ega_amplification": p.get("ega_amplification"),
                         "runup_amp_m": p.get("runup_amp_m"), "quad_coeff": p.get("quad_coeff"),
                         "status": p["status"]} for p in pts],
@@ -202,7 +202,7 @@ def collect(work_dir: Path, rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             l["runup_amplification_vs_rollonly"] = round(l["peak_runup_m"] / base["peak_runup_m"], 3)
     manifest = {
         "meta": {"generated_by": "scripts/cfd/run_sloshing_ega_sweep.py",
-                 "solver": "interFoam (VOF), OpenFOAM ESI v2312",
+                 "solver": "interFoam (VOF), OpenCFD OpenFOAM",
                  "epic": "#1429", "issue": "#1433", "g": G,
                  "excitation": "combined sway+roll (Effective Gravity Angle) via multiMotion — roll about the tank floor + an in-phase lateral SURGE representing the roll-induced lateral acceleration for a roll axis a distance d below the floor (Carette 2023)",
                  "resonance_locator": "quadrature (damping) coefficient peak — phase-based, per Bäuerlein & Avila (2021); moment referenced to the floor centre so it is comparable across levers",

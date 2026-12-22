@@ -1,0 +1,10 @@
+order: 41
+id: orcaflex-run-batch
+basename: orcaflex_run_batch
+title: OrcaFlex dynamic time-domain batch — N sims in parallel sized to ~90% of host cores — needs OrcaFlex license
+input: examples/workflows/orcaflex-run-batch/input.yml
+outputs:
+  - examples/workflows/orcaflex-run-batch/results/cases.csv
+  - examples/workflows/orcaflex-run-batch/results/batch_summary.json
+test: tests/workflows/test_orcaflex_run_batch.py::test_example_input_runs_mock_batch
+runtime: requires-license

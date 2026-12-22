@@ -1,0 +1,20 @@
+order: 5
+id: hanging-monopile
+basename: hanging_monopile
+title: Coupled periods of a hanging monopile and a jack-up during lowering
+version: 1
+status: experimental
+latest: false
+input: examples/workflows/hanging-monopile/input.yml
+invocation: "uv run --no-sources python -m digitalmodel.marine_ops.installation.hanging_monopile_report {input}"
+outputs:
+  - examples/workflows/hanging-monopile/results/sweep.csv
+  - examples/workflows/hanging-monopile/results/rao.csv
+  - examples/workflows/hanging-monopile/results/checks.csv
+  - examples/workflows/hanging-monopile/results/sensitivity.csv
+  - examples/workflows/hanging-monopile/results/summary.json
+  - examples/workflows/hanging-monopile/results/sweep.png
+  - examples/workflows/hanging-monopile/results/rao.png
+  - examples/workflows/hanging-monopile/results/lowering.png
+test: tests/workflows/test_hanging_monopile_workflow.py::test_workflow_cli_and_registry
+runtime: standalone

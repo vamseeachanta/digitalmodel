@@ -727,14 +727,14 @@ class TestGenerateExecutiveWarnings:
         assert any("CRITICAL" in w for w in warnings)
 
     def test_low_gm_warning(self):
-        """GM_T < 1.0m triggers WARNING (DNV-OS-C301 threshold)."""
+        """GM_T < 1.0m triggers WARNING (0030/ND 10.2.4 floor; OS-C301 states none)."""
         rd = DiffractionReportData(
             vessel_name="LowGMVessel",
             gm_transverse=0.8,
         )
         warnings = generate_executive_warnings(rd)
         assert any("WARNING" in w and "Low GM_T" in w for w in warnings)
-        assert any("DNV-OS-C301" in w for w in warnings)
+        assert any("0030/ND" in w and "10.2.4" in w for w in warnings)
 
     def test_gm_exactly_1_no_warning(self):
         """GM_T = 1.0m should NOT trigger low GM warning."""

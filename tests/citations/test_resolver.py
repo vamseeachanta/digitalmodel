@@ -300,13 +300,15 @@ def test_unconfigured_message_has_no_web_link(tmp_path, monkeypatch):
 
 def test_resolver_info_log_on_success(tmp_path, monkeypatch, caplog):
     """Successful resolution emits an INFO log naming the resolved base."""
+    # Exercise the non-home case even when the test runner puts TMPDIR under home.
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "home"))
     standalone = _make_standalone_clone(tmp_path / "ok")
     monkeypatch.setenv("LLM_WIKI_PATH", str(standalone))
 
     with caplog.at_level(logging.INFO, logger="digitalmodel.citations.resolver"):
         resolve_wiki_base()
     info_records = [r for r in caplog.records if r.levelno == logging.INFO]
-    assert any(str(standalone) in r.getMessage() for r in info_records)
+    assert any(standalone.as_posix() in r.getMessage() for r in info_records)
 
 
 def test_resolver_error_log_on_failure(tmp_path, monkeypatch, caplog, isolated_known_clones):

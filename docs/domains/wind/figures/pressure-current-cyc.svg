@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="440" role="img">
+<title>Step 5 for current: the coefficient grows as the keel nears the seabed (UFC Eq. 4-10)</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Step 5 for current: the coefficient grows as the keel nears the seabed (UFC Eq. 4-10)</text>
+<line x1="80.0" x2="80.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="80.0" y="386.0" class="s" text-anchor="middle">0</text>
+<line x1="148.0" x2="148.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="148.0" y="386.0" class="s" text-anchor="middle">0.1</text>
+<line x1="216.0" x2="216.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="216.0" y="386.0" class="s" text-anchor="middle">0.2</text>
+<line x1="284.0" x2="284.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="284.0" y="386.0" class="s" text-anchor="middle">0.3</text>
+<line x1="352.0" x2="352.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="352.0" y="386.0" class="s" text-anchor="middle">0.4</text>
+<line x1="420.0" x2="420.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="420.0" y="386.0" class="s" text-anchor="middle">0.5</text>
+<line x1="488.0" x2="488.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="488.0" y="386.0" class="s" text-anchor="middle">0.6</text>
+<line x1="556.0" x2="556.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="556.0" y="386.0" class="s" text-anchor="middle">0.7</text>
+<line x1="624.0" x2="624.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="624.0" y="386.0" class="s" text-anchor="middle">0.8</text>
+<line x1="692.0" x2="692.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="692.0" y="386.0" class="s" text-anchor="middle">0.9</text>
+<line x1="760.0" x2="760.0" y1="70.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="760.0" y="386.0" class="s" text-anchor="middle">1</text>
+<line x1="80.0" x2="760.0" y1="370.0" y2="370.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="374.0" class="s" text-anchor="end">0</text>
+<line x1="80.0" x2="760.0" y1="325.9" y2="325.9" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="329.9" class="s" text-anchor="end">0.5</text>
+<line x1="80.0" x2="760.0" y1="281.8" y2="281.8" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="285.8" class="s" text-anchor="end">1</text>
+<line x1="80.0" x2="760.0" y1="237.6" y2="237.6" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="241.6" class="s" text-anchor="end">1.5</text>
+<line x1="80.0" x2="760.0" y1="193.5" y2="193.5" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="197.5" class="s" text-anchor="end">2</text>
+<line x1="80.0" x2="760.0" y1="149.4" y2="149.4" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="153.4" class="s" text-anchor="end">2.5</text>
+<line x1="80.0" x2="760.0" y1="105.3" y2="105.3" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="72.0" y="109.3" class="s" text-anchor="end">3</text>
+<text x="420.0" y="410.0" class="b" text-anchor="middle">draft over water depth, T/d</text>
+<text x="15.0" y="58.0" class="s b">Cyc</text>
+<polyline points="80.0,312.6 93.6,312.5 107.2,312.2 120.8,311.8 134.4,311.1 148.0,310.3 161.6,309.3 175.2,308.2 188.8,306.8 202.4,305.3 216.0,303.6 229.6,301.7 243.2,299.6 256.8,297.4 270.4,294.9 284.0,292.3 297.6,289.5 311.2,286.6 324.8,283.4 338.4,280.1 352.0,276.6 365.6,272.9 379.2,269.0 392.8,265.0 406.4,260.8 420.0,256.3 433.6,251.8 447.2,247.0 460.8,242.0 474.4,236.9 488.0,231.6 501.6,226.1 515.2,220.4 528.8,214.6 542.4,208.6 556.0,202.4 569.6,196.0 583.2,189.4 596.8,182.7 610.4,175.7 624.0,168.6 637.6,161.3 651.2,153.9 664.8,146.2 678.4,138.4 692.0,130.4 705.6,122.2 719.2,113.8 732.8,105.3 746.4,96.6 760.0,87.6" fill="none" stroke="#0072B2" stroke-width="3"><title>K = 2</title></polyline>
+<polyline points="800.0,80.0 836.0,80.0" fill="none" stroke="#0072B2" stroke-width="3"><title>K = 2</title></polyline>
+<text x="844.0" y="84.0" class="b">K = 2: most ships and barges</text>
+<polyline points="80.0,312.6 93.6,312.6 107.2,312.6 120.8,312.5 134.4,312.5 148.0,312.4 161.6,312.2 175.2,312.0 188.8,311.7 202.4,311.3 216.0,310.8 229.6,310.2 243.2,309.5 256.8,308.6 270.4,307.6 284.0,306.5 297.6,305.2 311.2,303.7 324.8,302.1 338.4,300.2 352.0,298.2 365.6,295.9 379.2,293.4 392.8,290.7 406.4,287.7 420.0,284.5 433.6,281.0 447.2,277.2 460.8,273.1 474.4,268.7 488.0,264.0 501.6,259.0 515.2,253.6 528.8,247.9 542.4,241.9 556.0,235.4 569.6,228.6 583.2,221.4 596.8,213.8 610.4,205.8 624.0,197.4 637.6,188.6 651.2,179.3 664.8,169.5 678.4,159.3 692.0,148.6 705.6,137.4 719.2,125.8 732.8,113.6 746.4,100.9 760.0,87.6" fill="none" stroke="#E69F00" stroke-width="3" stroke-dasharray="6 4"><title>K = 3</title></polyline>
+<polyline points="800.0,102.0 836.0,102.0" fill="none" stroke="#E69F00" stroke-width="3" stroke-dasharray="6 4"><title>K = 3</title></polyline>
+<text x="844.0" y="106.0" class="b">K = 3: few tests</text>
+<polyline points="80.0,312.6 93.6,312.6 107.2,312.6 120.8,312.6 134.4,312.6 148.0,312.6 161.6,312.6 175.2,312.6 188.8,312.6 202.4,312.5 216.0,312.5 229.6,312.5 243.2,312.4 256.8,312.3 270.4,312.2 284.0,312.0 297.6,311.8 311.2,311.6 324.8,311.2 338.4,310.8 352.0,310.3 365.6,309.6 379.2,308.9 392.8,307.9 406.4,306.8 420.0,305.6 433.6,304.0 447.2,302.3 460.8,300.2 474.4,297.8 488.0,295.1 501.6,292.0 515.2,288.4 528.8,284.4 542.4,279.9 556.0,274.8 569.6,269.1 583.2,262.7 596.8,255.5 610.4,247.6 624.0,238.9 637.6,229.2 651.2,218.5 664.8,206.8 678.4,193.9 692.0,179.8 705.6,164.3 719.2,147.5 732.8,129.2 746.4,109.3 760.0,87.6" fill="none" stroke="#CC79A7" stroke-width="3" stroke-dasharray="6 4"><title>K = 5</title></polyline>
+<polyline points="800.0,124.0 836.0,124.0" fill="none" stroke="#CC79A7" stroke-width="3" stroke-dasharray="6 4"><title>K = 5</title></polyline>
+<text x="844.0" y="128.0" class="b">K = 5: few tests</text>
+<circle cx="624.0" cy="168.6" r="7" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.8"><title>ship laden: T/d 0.80, Cyc 2.282</title></circle>
+<text x="614.0" y="158.6" class="b h" text-anchor="end">ship laden: 2.28</text>
+<circle cx="397.3" cy="263.6" r="7" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.8"><title>ship ballast: T/d 0.47, Cyc 1.206</title></circle>
+<text x="387.3" y="253.6" class="b h" text-anchor="end">ship ballast: 1.21</text>
+<circle cx="420.0" cy="272.8" r="7" fill="#009E73" stroke="#1b1b1b" stroke-width="0.8"><title>barge: T/d 0.50, Cyc 1.101</title></circle>
+<text x="430.0" y="294.8" class="b h">barge: 1.10</text>
+<text x="800.0" y="154.0" class="s">Deep water (T/d near 0): C0 = 0.22 sqrt(chi)</text>
+<text x="800.0" y="174.0" class="s">(Eq. 4-11, p71); chi from the hull form.</text>
+<text x="800.0" y="194.0" class="s"></text>
+<text x="800.0" y="214.0" class="s">Keel on the seabed (T/d = 1): C1 = 3.2,</text>
+<text x="800.0" y="234.0" class="s">for currents up to 1.5 m/s in wide</text>
+<text x="800.0" y="254.0" class="s">harbours (p71-72).</text>
+<text x="800.0" y="274.0" class="s"></text>
+<text x="800.0" y="294.0" class="s">K: exponent of Eq. 4-10 (p71).</text>
+<text x="800.0" y="314.0" class="s"></text>
+<text x="800.0" y="334.0" class="s">The generic ship&#x27;s curve is drawn;</text>
+<text x="800.0" y="354.0" class="s">the barge has its own chi.</text>
+<text x="15.0" y="425.0" class="s">Curves: generic ship, chi from its hull form. Points: generic ship laden and in ballast, and the deck barge.</text>
+</svg>

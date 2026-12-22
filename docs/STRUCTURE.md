@@ -514,7 +514,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`examples/mining_lift_riser/`](../examples/mining_lift_riser/) | A synthetic lift-riser input and analysis script illustrate a mining riser calculation. | — | — |
 | [`examples/naval_architecture/`](../examples/naval_architecture/) | These examples cover hull resistance, effective power, and tension-leg platform setdown. | — | — |
 | [`examples/openfoam/`](../examples/openfoam/) | These examples document an OpenFOAM cavity check and illustrate the preparation of resistance, wake, and wave studies. | — | — |
-| [`examples/openfoam/cavity-v2312/`](../examples/openfoam/cavity-v2312/) | The instructions describe how to reproduce the cavity smoke check with OpenFOAM v2312. | — | — |
+| [`examples/openfoam/cavity/`](../examples/openfoam/cavity/) | The instructions describe how to reproduce the cavity smoke check with the newest installed OpenCFD release. | — | — |
 | [`examples/orcaflex/`](../examples/orcaflex/) | These examples cover installation simulation diagnostics, worker configuration, and conversion of model data back into specifications. | — | — |
 | [`examples/orcaflex/reverse_extraction/`](../examples/orcaflex/reverse_extraction/) | This example extracts supported model fields from OrcaFlex YAML and writes a specification and conversion report. | — | — |
 | [`examples/parametrics/`](../examples/parametrics/) | These scripts illustrate building and querying engineering response atlases from parameter sweeps. | — | — |
@@ -910,7 +910,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`src/digitalmodel/structural/`](../src/digitalmodel/structural/) | Calculates structural response and capacity for pipes, plates, frames and offshore structures. | — | — |
 | [`src/digitalmodel/subsea/`](../src/digitalmodel/subsea/) | Models subsea equipment, risers, moorings, pipelines and their cross sections. | — | — |
 | [`src/digitalmodel/synthetic_rope_mooring_fatigue/`](../src/digitalmodel/synthetic_rope_mooring_fatigue/) | Evaluates fatigue for synthetic rope in mooring systems. | — | — |
-| [`src/digitalmodel/technical_safety/`](../src/digitalmodel/technical_safety/) | Screens accidental impact loads and fire heat flux against selected criteria. | — | — |
+| [`src/digitalmodel/technical_safety/`](../src/digitalmodel/technical_safety/) | Screens accidental impact loads, fire heat flux and emergency move-off against selected criteria. | — | — |
 | [`src/digitalmodel/thermal/`](../src/digitalmodel/thermal/) | Solves steady lumped thermal-resistance networks as hand checks for electronics-cooling CFD results. | — | — |
 | [`src/digitalmodel/tug/`](../src/digitalmodel/tug/) | Evaluates tug performance, towing loads, fendering and emissions. | — | — |
 | [`src/digitalmodel/uncertainty/`](../src/digitalmodel/uncertainty/) | Samples uncertain inputs and evaluates and summarizes the resulting model outputs. | — | — |
@@ -1155,7 +1155,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`tests/subsea/vertical_riser/`](../tests/subsea/vertical_riser/) | Checks component units and suspended tension in vertical risers. | — | — |
 | [`tests/subsea/viv_analysis/`](../tests/subsea/viv_analysis/) | Tests vortex-induced vibration calculations, frequency limits and evidence checks. | — | — |
 | [`tests/subsea/viv_tools/`](../tests/subsea/viv_tools/) | Tests mode identification for SHEAR7 vibration analysis. | — | — |
-| [`tests/technical_safety/`](../tests/technical_safety/) | Tests accidental load calculations, fire heat flux and associated screening criteria. | — | — |
+| [`tests/technical_safety/`](../tests/technical_safety/) | Tests accidental load calculations, fire heat flux, move-off and associated screening criteria. | — | — |
 | [`tests/test_automation/`](../tests/test_automation/) | Implements utilities for discovering, analyzing, repairing and reporting on tests. | — | — |
 | [`tests/test_automation/cli/`](../tests/test_automation/cli/) | Provides command-line access to the test automation tools. | — | — |
 | [`tests/test_automation/core/`](../tests/test_automation/core/) | Implements test discovery, analysis, comparison and automated repairs. | — | — |

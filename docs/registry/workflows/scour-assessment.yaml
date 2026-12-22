@@ -1,0 +1,10 @@
+order: 90
+id: scour-assessment
+basename: scour
+title: Scour screening with explicit sediment motion and armour criteria
+input: examples/workflows/scour-assessment/input.yml
+outputs:
+  - examples/workflows/scour-assessment/results/input.yml
+  - examples/workflows/scour-assessment/results/scour/scour_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[scour-assessment]
+runtime: offline

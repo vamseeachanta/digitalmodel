@@ -5,6 +5,7 @@ import csv
 import json
 import os
 import subprocess
+import sys
 import zipfile
 from importlib import resources
 from pathlib import Path
@@ -14,12 +15,7 @@ import yaml
 
 from digitalmodel.naval_architecture.maneuverability import rudder_normal_force
 
-# Serialize wheel-build tests across this module under pytest-xdist:
-# default `--dist loadscope` keeps a module on one worker, but adding
-# `xdist_group` is defense-in-depth in case dispatch policy changes.
-# The load-bearing fix is removing `--no-isolation` below — isolated
-# builds prevent shared-state races on `build/` and `digitalmodel.egg-info/`
-# (issue #2617).
+# Reuse the same isolated build when xdist groups these modules.
 pytestmark = pytest.mark.xdist_group(name="wheel_build")
 
 BASE_RUDDER_KWARGS = {
@@ -183,34 +179,8 @@ def test_load_packaged_rudder_stock_yaml_with_importlib_resources():
     ]
 
 
-def test_packaged_yaml_in_built_distribution_preserves_existing_package_data(tmp_path):
-    repo_root = Path(__file__).parents[2]
-    result = subprocess.run(
-        [
-            "uv",
-            "run",
-            "--no-sync",
-            "--with",
-            "build",
-            "--with",
-            "setuptools",
-            "--with",
-            "wheel",
-            "python",
-            "-m",
-            "build",
-            "--wheel",
-            "--outdir",
-            str(tmp_path),
-        ],
-        cwd=repo_root,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
-    wheel = next(tmp_path.glob("*.whl"))
-    with zipfile.ZipFile(wheel) as archive:
+def test_packaged_yaml_in_built_distribution_preserves_existing_package_data(naval_wheel):
+    with zipfile.ZipFile(naval_wheel) as archive:
         assert (
             "digitalmodel/naval_architecture/data/rudder_stock_torque_typical_ship.yml"
             in archive.namelist()
@@ -402,12 +372,7 @@ def test_public_import_surface_outside_pytest_path_injection():
     repo_root = Path(__file__).parents[2]
     result = subprocess.run(
         [
-            "uv",
-            "run",
-            "--no-sync",
-            "--with",
-            "pyyaml",
-            "python",
+            sys.executable,
             "-c",
             (
                 "from digitalmodel.naval_architecture import "

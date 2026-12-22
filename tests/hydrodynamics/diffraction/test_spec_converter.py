@@ -328,3 +328,63 @@ class TestCLIValidateSpec:
         result = runner.invoke(cli, ["validate-spec", "--help"])
         assert result.exit_code == 0
         assert "Validate" in result.output or "validate" in result.output
+
+
+def test_spec_info_reports_declared_body_and_grids(ship_spec_path):
+    from digitalmodel.hydrodynamics.diffraction.cli import cli
+
+    result = CliRunner().invoke(cli, ["spec-info", str(ship_spec_path)])
+    assert result.exit_code == 0, result.output
+    # Counts from the explicit grids in spec_ship_raos.yml.
+    assert "Ship_001:" in result.output and "sample_box.gdf" in result.output
+    assert "Frequencies: 15" in result.output
+    assert "Headings: 5" in result.output
+
+
+def test_mesh_cli_round_trip_and_existing_destination(tmp_path):
+    import json
+    from digitalmodel.hydrodynamics.diffraction.cli import cli
+
+    runner = CliRunner()
+    source = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf"
+    target = tmp_path / "new" / "box.dat"
+    result = runner.invoke(cli, ["mesh-convert", str(source), str(target)])
+    assert result.exit_code == 0, result.output
+    original = target.read_bytes()
+    result = runner.invoke(cli, ["mesh-validate", str(target), "--report"])
+    assert result.exit_code == 0, result.output
+    report = json.loads(result.stdout)
+    # The open-top unit box fixture has a bottom and four wetted sides.
+    assert report["is_valid"] and report["n_panels"] == 5
+    assert report["total_area"] == pytest.approx(5)
+    result = runner.invoke(cli, ["mesh-convert", str(source), str(target)])
+    assert result.exit_code == 1 and "already exists" in result.output
+    assert target.read_bytes() == original
+
+
+def test_mesh_cli_rejects_unknown_extension(tmp_path):
+    from digitalmodel.hydrodynamics.diffraction.cli import cli
+
+    path = tmp_path / "mesh.unknown"
+    path.write_text("invalid")
+    result = CliRunner().invoke(cli, ["mesh-validate", str(path)])
+    assert result.exit_code == 1
+    assert "Unsupported mesh file extension" in result.output
+
+
+def test_invalid_mesh_reports_failure_and_blocks_conversion(tmp_path):
+    import json
+    from digitalmodel.hydrodynamics.diffraction.cli import cli
+
+    # Four collinear corners enclose zero area.
+    source = tmp_path / "line.gdf"
+    source.write_text("line\n1 9.81\n0 0\n1\n0 0 0\n1 0 0\n2 0 0\n3 0 0\n")
+    target = tmp_path / "line.dat"
+    runner = CliRunner()
+    result = runner.invoke(cli, ["mesh-validate", str(source), "--report"])
+    assert result.exit_code == 1, result.output
+    report = json.loads(result.stdout)
+    assert not report["is_valid"] and report["errors"]
+    result = runner.invoke(cli, ["mesh-convert", str(source), str(target)])
+    assert result.exit_code == 1
+    assert not target.exists()

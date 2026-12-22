@@ -1,0 +1,11 @@
+order: 42
+id: stress-strain-parametric
+basename: parametric_run
+title: Ramberg-Osgood material grade sweep for offshore pipeline steels
+input: examples/workflows/stress-strain-parametric/input.yml
+outputs:
+  - examples/workflows/stress-strain-parametric/results/cases.csv
+  - examples/workflows/stress-strain-parametric/results/case_0.yml
+  - examples/workflows/stress-strain-parametric/results/results/case_0_stress_strain.csv
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[stress-strain-parametric]
+runtime: offline

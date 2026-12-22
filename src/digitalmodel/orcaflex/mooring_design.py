@@ -7,7 +7,9 @@ Provides catenary equations, anchor radius calculation, line length estimation,
 pretension calculation, and a library of chain/wire/polyester properties.
 Supports spread mooring and turret mooring configurations.
 The companion ``mooring_design_fowt`` module checks the floating-wind watch
-circle against dynamic-cable curvature and emits a DNV-RP-0360 sidecar.
+circle against dynamic-cable curvature. It cites DNV-ST-0359 (2025-12) for
+wind-farm cable scope. Dynamic applicability is not established by the public
+scope description. The caller supplies the minimum bend radius.
 
 Does NOT require OrcFxAPI — all calculations are analytical/numerical.
 

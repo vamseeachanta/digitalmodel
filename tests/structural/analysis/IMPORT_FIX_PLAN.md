@@ -574,7 +574,7 @@ pytest tests/marine_engineering/catenary/test_simplified.py::TestSimplifiedCaten
 
 ## Risk Assessment
 
-### Low Risk (Safe to implement)
+### Low Risk (test-setup changes only)
 - ✅ Creating conftest.py
 - ✅ Creating pytest.ini
 - ✅ Fixing RAOPlotter import path (try/except handles failure)

@@ -17,8 +17,6 @@ just because an unrelated commit landed — only when its own basis moves.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from copy import deepcopy
-from functools import lru_cache
 import hashlib
 import json
 import os
@@ -29,10 +27,10 @@ from pathlib import Path
 from tempfile import mkdtemp
 from typing import Any
 
-import yaml
+from digitalmodel.workflow_registry import load_registry, registry_path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-REGISTRY = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
+REGISTRY = registry_path(REPO_ROOT)
 DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 
 # Cited standard editions per basename — the documentary source of the curves
@@ -51,7 +49,10 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
     "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"},
                          {"id": "DNV-RP-C205", "edition": "2021-09"}],
-    "fpso_mooring_full": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
+    # The response is the peak static catenary line tension under OCIMF wind and
+    # current loads plus a mean wave-drift force; it applies no DNV-OS-E301
+    # clause, factor or curve, so no standard edition is cited (#4253).
+    "fpso_mooring_full": [],
     "viv_analysis": [{"id": "DNV-RP-F105", "edition": "2017-06"},
                      {"id": "DNV-RP-C205", "edition": "2010-10"}],
     "weather_window": [{"id": "DNV-OS-H101", "edition": "2011-10"},
@@ -230,15 +231,8 @@ LIBRARY_EXPECTATIONS: dict[str, dict[str, Any]] = {
 }
 
 
-@lru_cache(maxsize=1)
-def _parse_registry(text: str) -> list[dict[str, Any]]:
-    return yaml.safe_load(text)["workflows"]
-
-
 def _registry_rows() -> list[dict[str, Any]]:
-    # An atlas sweep reads the same registry for each fingerprint. Key by
-    # content so edits are visible immediately and keep caller mutations local.
-    return deepcopy(_parse_registry(REGISTRY.read_text(encoding="utf-8")))
+    return load_registry(REGISTRY)["workflows"]
 
 
 def _row(workflow_id: str) -> dict[str, Any]:
@@ -362,6 +356,25 @@ def _git_sha(repo_root: Path) -> str:
         return "unknown"
 
 
+def checkout_mismatch(cwd: Path | None, repo_root: Path) -> str | None:
+    """Return a warning when the working directory is outside the package checkout.
+
+    ``REPO_ROOT`` follows the imported module, so a shell in one checkout can
+    read and write another checkout's atlases (a possible cause of the silent
+    no-op in #1350). ``None`` means the working directory is unavailable.
+    """
+    root = repo_root.resolve()
+    if cwd is None:
+        return (f"package checkout is {root} but the working directory is unavailable; "
+                "refresh reads and writes atlases under the package checkout")
+    here = cwd.resolve()
+    if here.is_relative_to(root):
+        return None
+    return (f"package checkout is {root} but working directory is {here}; "
+            "refresh reads and writes atlases under the package checkout, "
+            "not the working directory")
+
+
 def _swap_atlas(staged: Path, destination: Path, temporary: Path) -> None:
     """Install the direct-build-equivalent tree, restoring it if rename fails."""
     replacement = temporary / "replacement"
@@ -437,10 +450,20 @@ def main(argv: list[str]) -> int:
     --strict-libraries is given. --apply regenerates stale computed atlases and
     writes each rebuilt atlas's entry into atlases/historical-provenance.json.
     Exit 2 when a rebuilt computed atlas fails validation; otherwise exit 1
-    for enforced staleness or 0 for success."""
+    for enforced staleness or 0 for success. A working directory outside the
+    package checkout is reported on standard error and does not change the
+    exit status."""
     apply = "--apply" in argv
     strict_libraries = "--strict-libraries" in argv
     validation_failures = []
+
+    try:
+        cwd: Path | None = Path.cwd()
+    except OSError:
+        cwd = None
+    mismatch = checkout_mismatch(cwd, REPO_ROOT)
+    if mismatch:
+        print(f"WARNING: {mismatch}", file=sys.stderr)
 
     for leftover in sorted(DEFAULT_ATLAS_ROOT.glob(".refresh-*")):
         if leftover.is_dir():

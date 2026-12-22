@@ -1,0 +1,9 @@
+order: 75
+id: api579-pipe-ffs-b318
+basename: API579
+title: API 579 FFS for a 16 inch B31.8 gas pipe
+input: examples/workflows/api579-pipe-ffs-b318/input.yml
+outputs:
+  - examples/workflows/api579-pipe-ffs-b318/results/input.yml
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[api579-pipe-ffs-b318]
+runtime: offline

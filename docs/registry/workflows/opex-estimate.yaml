@@ -1,0 +1,10 @@
+order: 101
+id: opex-estimate
+basename: opex_estimate
+title: Semi-submersible annual OPEX estimate from GoM benchmarks
+input: examples/workflows/opex-estimate/input.yml
+outputs:
+  - examples/workflows/opex-estimate/results/input.yml
+  - examples/workflows/opex-estimate/results/opex_estimate/opex_estimate_summary.json
+test: tests/workflows/test_durable_workflows.py::test_workflow_registry[opex-estimate]
+runtime: offline

@@ -1,0 +1,1 @@
+- Productivity index from a well test with a Pwf-error band, Darcy radial PI, skin from the PI ratio, skin pressure drop, flow efficiency, J2/J1 and an ordered pre-stimulation triage, also exposed as `GigoDetector.pre_stimulation_triage`; checked against Petroleum Production Systems 2nd ed. Example 1-1 (#3830).

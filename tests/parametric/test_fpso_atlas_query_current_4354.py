@@ -64,6 +64,9 @@ def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
     # 8654157.953267828 N from free-hanging lines that passed below the bed.
     # Atlas c8dca5bc406c: chain EA is 85.4 d^2 kN (#5446), 44 times lower than the
     # modulus used before, and the tension changes from 8498264.05 N.
-    assert result["value"] == pytest.approx(8430303.276736258, rel=1e-6)
+    # Atlas 16554ca09c6b: studless chain mass 0.0199 d^2 kg/m (Orcina / Ramnas,
+    # #4363) replaces the uncited 0.0277 d^2, and the tension changes from
+    # 8430303.276736258 N (atlas aba5d84c1721), -8.60 %.
+    assert result["value"] == pytest.approx(7705192.481998112, rel=1e-6)
     lo, hi = result["confidence"]["band"]
     assert lo <= result["value"] <= hi

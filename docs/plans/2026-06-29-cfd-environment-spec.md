@@ -23,7 +23,7 @@ OrcaWave/ANSYS.
 | Orchestration | `digitalmodel.solvers.openfoam` | this repo |
 
 Rationale: OpenFOAM is a large C++ toolchain with its own build/runtime environment
-(`source /usr/lib/openfoam/.../etc/bashrc`); it is **not** a pip package and must not be
+(`cfd_load_openfoam`); it is **not** a pip package and must not be
 forced under uv. uv owns only the Python-side libraries. This split is why the runner
 (`runner.py`) shells out to the utilities rather than importing a Python binding.
 
@@ -31,33 +31,15 @@ forced under uv. uv owns only the Python-side libraries. This split is why the r
 
 ## 1. OpenFOAM ESI install (Ubuntu)
 
-Use the official openfoam.com apt repository (ESI fork — chosen for its marine/olaFlow
-ecosystem and `waveFoam` lineage).
+Use the newest OpenCFD release and the [CFD rerun rules](../../scripts/cfd/README.md#cfd-rerun-rules).
+The host resolves the release at run time and records the version and path for every solve.
+Revalidate results across releases. For direct utility calls from the checkout, run
 
 ```bash
-# 1. Add the ESI OpenFOAM apt repo (one-time)
-curl https://dl.openfoam.com/add-debian-repo.sh | sudo bash
-
-# 2. Install a pinned version (pin for reproducibility — do NOT float 'latest')
-sudo apt-get update
-sudo apt-get install -y openfoam2406-default     # OpenFOAM v2406
-
-# 3. Source the environment (per shell; add to the CFD host's profile)
-source /usr/lib/openfoam/openfoam2406/etc/bashrc
-
-# 4. Verify the utilities the runner invokes are now on PATH
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 command -v blockMesh interFoam simpleFoam snappyHexMesh foamToVTK
 ```
-
-**Pin policy:** record the exact package (`openfoam2406`) in this spec and in the run
-provenance ledger (Phase 4). A version bump is a deliberate, reviewed change — CFD results
-are not comparable across solver versions without re-validation.
-
-**Sourcing note:** the runner detects availability via `shutil.which("blockMesh")`. If the
-utilities are not found, the runner **fail-closes to DRY_RUN** rather than producing a false
-result, including when the shell environment has not been sourced. For automated/lane
-runs, ensure the OpenFOAM `etc/bashrc` is sourced in the environment that invokes
-`openfoam run` (e.g. a wrapper or the host's non-interactive profile).
 
 ---
 
@@ -67,7 +49,8 @@ Only needed for the free-surface marine workflows (wave loading, green water). T
 `wave_models.py` hand-builds wave BCs; olaFlow adds active wave generation + absorption.
 
 ```bash
-source /usr/lib/openfoam/openfoam2406/etc/bashrc
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 git clone https://github.com/phicau/olaFlow.git
 cd olaFlow && ./allMake
 ```
@@ -119,7 +102,8 @@ checks:
 Until `cfd doctor` exists, the equivalent manual check is:
 
 ```bash
-source /usr/lib/openfoam/openfoam2406/etc/bashrc
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 uv run openfoam setup --type current_loading --name doctor_case -o /tmp
 uv run openfoam run /tmp/doctor_case          # COMPLETED if OpenFOAM present; exits 2 if not
 ```
@@ -145,7 +129,7 @@ runner config and Phase 4's reporting will honor.
 
 ## 7. Reproducibility checklist
 
-- [ ] OpenFOAM version pinned (`openfoam2406`) and recorded here + in run provenance
+- [ ] OpenCFD version and path resolved at run time and recorded in run provenance
 - [ ] `etc/bashrc` sourced in the lane/automation environment (non-interactive profile)
 - [ ] `uv sync --extra solvers` run on the CFD host
 - [ ] `${ACE_DATA_ROOT}/cfd-output/` exists + writable
