@@ -173,3 +173,97 @@ def test_exposed_faces_become_a_wall(tmp_path):
     out = path.read_text()
     assert "empty" not in out
     assert out.count("type            wall;") == 2
+
+
+# ---- review round 2 (Codex, 22 Dec 2026) ----
+
+# Fine, medium, coarse temperature rises (K) stored for the PR's three grids
+CELLS = [163843, 551449, 1328835]
+RISES = {24: [4.15185, 4.01515, 4.12184], 26: [4.33565, 4.21150, 4.08476]}   # coarse, medium, fine
+
+
+def test_authors_line_is_not_extrapolated_past_its_end():
+    # data.csv ends at 1.9000 m with 28.714 degC; the 42U sensor is at 1.9569 m, 56.9 mm higher
+    out = dc.line_at(np.array([1.881, 1.89, 1.9, 1.9569]), np.array([0.0, 1.881, 1.9]),
+                     np.array([20.979, 28.676, 28.714]))
+    assert out[0] == pytest.approx(28.676) and out[2] == pytest.approx(28.714)
+    assert out[1] == pytest.approx(28.676 + 0.038 * 0.009 / 0.019)
+    assert out[3] is None
+
+
+@pytest.mark.parametrize("unit", [24, 26])
+def test_no_grid_order_gives_no_uncertainty_and_no_verdict(unit):
+    # R = (medium - fine)/(coarse - medium): 24U -0.7805 (oscillatory), 26U 1.0209 (divergent)
+    c, m, f = RISES[unit]
+    r = (m - f) / (c - m)
+    assert r == pytest.approx({24: -0.7805, 26: 1.0209}[unit], abs=1e-4)
+    num = dc.numerical_uncertainty(CELLS, RISES[unit])
+    assert num["status"] != "monotone"
+    assert num["U_num_k"] is None and num["u_num_k"] is None
+    assert num["U_num_screening_k"] > 0                        # 3 x spread kept as a diagnostic
+    check = dc.interval_check({24: 0.527, 26: 1.312}[unit], num["u_num_k"], 0.5774, 1.5, 2.0)
+    assert check["verdict"] == "unresolved"
+
+
+def test_a_monotone_sequence_keeps_its_gci():
+    num = dc.numerical_uncertainty(CELLS, [0.534475, 0.8628, 0.967753])    # 20U
+    assert num["status"] == "monotone" and num["u_num_k"] == pytest.approx(num["U_num_k"] / 2)
+
+
+def test_build_mesh_leaves_an_unowned_directory_alone(tmp_path, monkeypatch):
+    np.savez(tmp_path / "geometry.npz", C=np.zeros((1, 3)), V=np.ones(1))
+    case = tmp_path / "mesh-coarse"
+    case.mkdir()
+    (case / "sentinel.txt").write_text("keep me", encoding="utf-8")
+
+    def boom(*_a, **_k):
+        raise AssertionError("rmtree reached on an unowned directory")
+    monkeypatch.setattr(dc.shutil, "rmtree", boom)
+    with pytest.raises(RuntimeError, match="not written by this script"):
+        dc.build_mesh(tmp_path, CFG, "coarse")
+    assert (case / "sentinel.txt").read_text(encoding="utf-8") == "keep me"
+
+
+def test_build_mesh_replaces_its_own_directory(tmp_path):
+    case = tmp_path / "mesh-medium"
+    dc.claim_mesh_dir(case)
+    (case / "old.txt").write_text("stale", encoding="utf-8")
+    dc.claim_mesh_dir(case)
+    assert not (case / "old.txt").exists() and (case / dc.MESH_MARK).is_file()
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_authors_comparison_counts_only_covered_sensors():
+    res = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert res["authors_cfd_line"]["z_rel_extent_m"][1] == pytest.approx(1.9)
+    assert res["authors_cfd_c"][11] is None and None not in res["authors_cfd_c"][:11]
+    e = res["comparison"]["error_summary"]["authors' CFD line (OpenFOAM 8)"]
+    assert e["n"] == 11 and e["excluded_units"] == [42] and e["within_1p5_k"] == 6
+    assert (e["bias_k"], e["mean_abs_k"], e["max_abs_k"]) == pytest.approx((-0.351, 1.974, 5.521), abs=1e-3)
+    for name, s in res["comparison"]["error_summary"].items():
+        if name.startswith(("table1", "authors_file")):
+            assert s["n"] == 12                                  # every new run keeps all 12 sensors
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_stored_verdicts_follow_the_grid_order_gate():
+    comp = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))["comparison"]
+    assert comp["verdict_counts"] == {"pass": 0, "fail": 2, "unresolved": 10}
+    assert comp["grid_status_counts"] == {"monotone": 2, "oscillatory": 8, "no order": 2}
+    by = {r["unit"]: r for r in comp["rows"]}
+    assert by[24]["check"]["verdict"] == by[26]["check"]["verdict"] == "unresolved"
+    assert [u for u, r in by.items() if r["check"]["verdict"] == "fail"] == [20, 36]
+    assert by[38]["numerical"]["U_num_k"] is None
+    assert comp["outside_band_beyond_uncertainty"] == [20]
+    assert comp["rung"] == "fail"
+
+
+def test_results_tables_have_matching_cell_counts():
+    import re
+    text = (dc.DOC / "results.md").read_text(encoding="utf-8")
+    for block in re.split(r"\n\s*\n", text):
+        rows = [r for r in block.splitlines() if r.startswith("|")]
+        if not rows:
+            continue
+        counts = {len(re.split(r"(?<!\\)\|", r)) for r in rows}
+        assert len(counts) == 1, block.splitlines()[0]

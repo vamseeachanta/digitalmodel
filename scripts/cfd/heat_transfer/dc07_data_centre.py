@@ -13,6 +13,7 @@ usage: dc07_data_centre.py fetch    --root DIR
        dc07_data_centre.py mesh     --root DIR --grid coarse|medium|fine
        dc07_data_centre.py run      --root DIR --grid G [--variant table1|authors_file]
        dc07_data_centre.py reduce   --root DIR
+       dc07_data_centre.py recompare --root DIR         (comparison from the stored results.json; needs data.tar.xz only)
 
 The raw downloads, meshes and fields stay under ``--root``; only the reduced
 results in ``docs/domains/cfd/runs/dc-07-data-centre`` are kept in git.
@@ -94,7 +95,7 @@ def cooler_log(path: Path) -> dict:
 
 # -------------------------------------------------------------- geometry ---
 def _internal(path: Path, vector: bool) -> np.ndarray:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     m = re.search(r"internalField\s+nonuniform List<\w+>\s*\n(\d+)\n\(", text)
     body = text[m.end(): text.index("\n)\n", m.end())]
     arr = np.array(re.sub(r"[()]", " ", body).split(), dtype=float)
@@ -102,7 +103,7 @@ def _internal(path: Path, vector: bool) -> np.ndarray:
 
 
 def _boundary(mesh: Path) -> list[tuple[str, str, int, int]]:
-    text = (mesh / "boundary").read_text()
+    text = (mesh / "boundary").read_text(encoding="utf-8")
     return [(n, t, int(a), int(b)) for n, t, a, b in re.findall(
         r"\n    (\w+)\n    \{[^}]*?type\s+(\w+);[^}]*?nFaces\s+(\d+);\s*startFace\s+(\d+);", text)]
 
@@ -112,7 +113,7 @@ def boundary_faces(mesh: Path) -> dict:
     patches = _boundary(mesh)
     start = min(p[3] for p in patches)
     end = max(p[3] + p[2] for p in patches)
-    text = (mesh / "points").read_text()
+    text = (mesh / "points").read_text(encoding="utf-8")
     m = re.search(r"\n(\d+)\n\(", text)
     pts = np.array(re.sub(r"[()]", " ", text[m.end(): text.index("\n)\n", m.end())]).split(), dtype=float)
     pts = pts.reshape(-1, 3)
@@ -140,7 +141,7 @@ def boundary_faces(mesh: Path) -> dict:
 
 
 def cell_zones(mesh: Path) -> dict[str, np.ndarray]:
-    text = (mesh / "cellZones").read_text()
+    text = (mesh / "cellZones").read_text(encoding="utf-8")
     out = {}
     for m in re.finditer(r"\n(\w+)\n\{\n\s*type cellZone;\ncellLabels\s+List<label>\s*\n(\d+)\n\(", text):
         lab = np.array(text[m.end(): text.index(")", m.end())].split(), dtype=np.int64)
@@ -153,7 +154,7 @@ def cell_zones(mesh: Path) -> dict[str, np.ndarray]:
 def fv_options(path: Path) -> dict:
     """Zone -> porosity (d, f), heat (W/m3, specific) and fixed velocity from the authors' fvOptionsInclude."""
     out: dict[str, dict] = {}
-    for m in re.finditer(r"\n(\w+)\n\{(.*?)\n\}", path.read_text(), re.S):
+    for m in re.finditer(r"\n(\w+)\n\{(.*?)\n\}", path.read_text(encoding="utf-8"), re.S):
         body = m.group(2)
         rec = out.setdefault(re.search(r"cellZone\s+(\w+);", body).group(1), {})
         if "explicitPorositySource" in body:
@@ -270,7 +271,7 @@ def write_set(path: Path, kind: str, labels: np.ndarray) -> None:
 
 
 def read_labels(path: Path) -> np.ndarray:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     m = re.search(r"\n(\d+)\s*\n\(", text)
     return np.array(text[m.end(): text.index(")", m.end())].split(), dtype=np.int64)
 
@@ -296,15 +297,30 @@ def mark_baffles(geo: dict, origin: np.ndarray, n: list[int], h: np.ndarray) -> 
     return out
 
 
-def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
-    geo = dict(np.load(root / "geometry.npz"))
-    summary = json.loads((DOC / "authors_mesh.json").read_text())
-    lo, hi = (np.array(v) for v in summary["bbox_m"])
-    origin, n, h = lattice(cfg, grid, lo, hi)
-    case = root / f"mesh-{grid}"
-    if case.exists():
+MESH_MARK = ".dc07_mesh"   # written first into every mesh directory this script creates
+
+
+def claim_mesh_dir(case: Path) -> None:
+    """Make ``case`` an empty mesh directory owned by this script.
+
+    An existing directory is replaced only if it carries the marker; anything else under that name
+    (a user's files, another tool's mesh) is left alone and the build stops.
+    """
+    if case.exists() or case.is_symlink():
+        if case.is_symlink() or not (case / MESH_MARK).is_file():
+            raise RuntimeError(f"{case} exists and was not written by this script; move it away first")
         shutil.rmtree(case)
     (case / "system").mkdir(parents=True)
+    (case / MESH_MARK).write_text("mesh directory written by dc07_data_centre.py build_mesh\n", encoding="utf-8")
+
+
+def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
+    case = root / f"mesh-{grid}"
+    claim_mesh_dir(case)          # before any other work, so an unowned directory is never touched
+    geo = dict(np.load(root / "geometry.npz"))
+    summary = json.loads((DOC / "authors_mesh.json").read_text(encoding="utf-8"))
+    lo, hi = (np.array(v) for v in summary["bbox_m"])
+    origin, n, h = lattice(cfg, grid, lo, hi)
     top = origin + h * n
     verts = [[origin[0] if i in (0, 3, 4, 7) else top[0], origin[1] if i in (0, 1, 4, 5) else top[1],
               origin[2] if i < 4 else top[2]] for i in range(8)]
@@ -314,7 +330,7 @@ def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
             "scale 1;\nvertices (" + " ".join("(%.6f %.6f %.6f)" % tuple(v) for v in verts) + ");\n"
             f"blocks {hexes};\nedges ();\nboundary\n(\n    walls {{ type wall; faces {walls}; }}\n"
             "    solids { type wall; faces (); }\n);\n")
-    (case / "system/blockMeshDict").write_text(text)
+    (case / "system/blockMeshDict").write_text(text, encoding="utf-8")
     ht.write_dict(case / "system/controlDict", {"application": "buoyantSimpleFoam", "startFrom": "startTime",
                                                  "startTime": 0, "stopAt": "endTime", "endTime": 1, "deltaT": 1,
                                                  "writeControl": "timeStep", "writeInterval": 1})
@@ -399,10 +415,10 @@ def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
                         for p in ("inrowInlet", "inrowOutlet"))
     (case / "system/createPatchDict").write_text(
         "FoamFile { version 2.0; format ascii; class dictionary; object createPatchDict; }\n"
-        f"pointSync false;\npatches\n(\n{patches}\n);\n")
+        f"pointSync false;\npatches\n(\n{patches}\n);\n", encoding="utf-8")
     ht.sh(case, env, "createPatch", ["createPatch", "-overwrite"])
     ht.sh(case, env, "checkMesh", ["checkMesh", "-constant"])
-    if "Mesh has 3 solution (non-empty) directions" not in (case / "log.checkMesh").read_text():
+    if "Mesh has 3 solution (non-empty) directions" not in (case / "log.checkMesh").read_text(encoding="utf-8"):
         raise RuntimeError("the mesh is not three-dimensional for OpenFOAM (an empty patch is left)")
     vol = np.prod(h)
     record = {"grid": grid, "spacing_m": h.round(6).tolist(), "lattice": n, "lattice_cells": int(np.prod(n)),
@@ -419,12 +435,12 @@ def build_mesh(root: Path, cfg: dict, grid: str) -> dict:
 def wall_type(boundary: Path, patch: str) -> None:
     """subsetMesh -patch makes the exposed faces an ``empty`` patch, which removes all three solution
     directions; turn it into a wall."""
-    text = boundary.read_text()
+    text = boundary.read_text(encoding="utf-8")
     pat = re.compile(r"(\n    %s\n    \{\n\s*type\s+)empty;(\s*\n\s*inGroups\s+)[^;]*;" % patch)
     new, n = pat.subn(r"\1wall;\2List<word> 1(wall);", text)
     if n != 1 and f"{patch}\n    {{\n        type            wall" not in text:
         raise RuntimeError(f"patch {patch} not found as empty in {boundary}")
-    boundary.write_text(new)
+    boundary.write_text(new, encoding="utf-8")
 
 
 def _topo(case: Path, env: dict, actions: list[dict], tag: str) -> None:
@@ -432,13 +448,13 @@ def _topo(case: Path, env: dict, actions: list[dict], tag: str) -> None:
     for act in actions:
         lines.append("    { " + " ".join(f"{k} {v};" for k, v in act.items()) + " }")
     lines += [");", ""]
-    (case / "system/topoSetDict").write_text("\n".join(lines))
+    (case / "system/topoSetDict").write_text("\n".join(lines), encoding="utf-8")
     ht.sh(case, env, f"topoSet.{tag}", ["topoSet"])
 
 
 def _patch_faces(log: Path) -> dict:
     """Patch -> face count from the patch-topology table of checkMesh."""
-    table = log.read_text().split("Checking patch topology", 1)[1].split("\n\n", 1)[0]
+    table = log.read_text(encoding="utf-8").split("Checking patch topology", 1)[1].split("\n\n", 1)[0]
     return {n: int(f) for n, f in re.findall(r"^\s+(\w+)\s+(\d+)\s+\d+\s", table, re.M)}
 
 
@@ -499,15 +515,15 @@ def probe_points(cfg: dict) -> list[str]:
 
 
 def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
-    auth = json.loads((DOC / "authors_mesh.json").read_text())
-    if grid == "authors":          # port check: the authors' own snappyHexMesh grid and zones
+    auth = json.loads((DOC / "authors_mesh.json").read_text(encoding="utf-8"))
+    if grid == "authors":          # mesh check: the authors' own snappyHexMesh grid and zones
         mesh_case = root / "ref" / CASE_REL
         mesh = {"cells": auth["cells"], "zones": {z: {"cells": v["cells"], "volume_m3": v["volume_m3"],
                                                       "depth_m": v["hi"][1] - v["lo"][1]}
                                                   for z, v in auth["zones"].items()}}
     else:
         mesh_case = root / f"mesh-{grid}"
-        mesh = json.loads((mesh_case / "mesh.json").read_text())
+        mesh = json.loads((mesh_case / "mesh.json").read_text(encoding="utf-8"))
     opts = fv_options(root / "ref" / CASE_REL / "constant/fvOptionsInclude")
     case = root / f"{variant}-{grid}"
     if case.exists():
@@ -604,7 +620,7 @@ def setup(root: Path, cfg: dict, grid: str, variant: str) -> Path:
         "runTimeModifiable": "true", "functions": funcs})
     record = {"grid": grid, "variant": variant, "iterations": iters, "servers": servers,
               "total_power_w": sum(s["power_w"] for s in servers), "mesh": mesh}
-    (case / "case_setup.json").write_text(json.dumps(record, indent=2))
+    (case / "case_setup.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
     return case
 
 
@@ -616,7 +632,7 @@ def run(root: Path, cfg: dict, grid: str, variant: str) -> dict:
     ht.sh(case, env, "decomposePar", ["decomposePar", "-force"])
     seconds = ht.solve(case, env, "buoyantSimpleFoam", ranks)
     ht.sh(case, env, "reconstructPar", ["reconstructPar", "-latestTime"])
-    cells = json.loads((case / "case_setup.json").read_text())["mesh"]["cells"]
+    cells = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))["mesh"]["cells"]
     return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, seconds, cfg["iterations"][grid], cells)
 
 
@@ -625,7 +641,7 @@ def probe_history(case: Path) -> tuple[np.ndarray, np.ndarray]:
     """Iterations and temperatures (deg C) at every probe from the probes output."""
     rows = []
     for path in sorted((case / "postProcessing/sensors").glob("*/T"), key=lambda p: float(p.parent.name)):
-        rows += [[float(w) for w in line.split()] for line in path.read_text().splitlines()
+        rows += [[float(w) for w in line.split()] for line in path.read_text(encoding="utf-8").splitlines()
                  if line.strip() and not line.startswith("#")]
     arr = np.array(rows)
     return arr[:, 0], arr[:, 1:] - 273.15
@@ -648,8 +664,15 @@ def patch_value(case: Path, function: str, rows: int = 100) -> float:
     return float(np.mean([r[1] for r in table[-rows:]]))
 
 
-def interval_check(error: float, u_num: float, u_d: float, tol: float, k: float) -> dict:
-    """Ladder rule: pass only if |E| + k u_val <= tol; unresolved when k u_val alone exceeds tol."""
+def interval_check(error: float, u_num: float | None, u_d: float, tol: float, k: float) -> dict:
+    """Screening interval rule: pass only if |E| + k u_val <= tol; unresolved when k u_val alone exceeds tol.
+
+    ``u_num`` is None when the three grids show no order (oscillatory or divergent). The numerical
+    uncertainty is then not established and the test is unresolved whatever the error.
+    """
+    if u_num is None:
+        return {"E": error, "u_num": None, "u_D": u_d, "u_val": None, "k_u_val": None, "tolerance": tol,
+                "verdict": "unresolved", "reason": "no grid order: numerical uncertainty not established"}
     u_val = math.hypot(u_num, u_d)
     if k * u_val > tol:
         verdict = "unresolved"
@@ -664,18 +687,30 @@ def interval_check(error: float, u_num: float, u_d: float, tol: float, k: float)
 def numerical_uncertainty(cells: list[int], rise: list[float]) -> dict:
     """Three-grid uncertainty of a temperature rise (K), coarse-to-fine lists.
 
-    ``htlib.gci`` gives a percentage of the fine value (GCI with factor 1.25 and order capped at 2 when
-    monotone, otherwise 3 x the spread). The standard uncertainty is taken as half of it.
+    Only a monotone sequence gives an uncertainty: the GCI with factor 1.25 and order capped at 2
+    (``htlib.gci``), halved to a standard uncertainty. That halving and the factor are this PR's
+    screening rule, not a cited conversion. Oscillatory and divergent sequences give
+    ``U_num_k = None`` (unresolved); their 3 x spread is kept as ``U_num_screening_k``, a diagnostic only.
     """
     rec = ht.gci(cells, rise)
     expanded = rec["uncertainty_pct"] / 100 * abs(rec["values_fine_to_coarse"][0])
-    return rec | {"U_num_k": expanded, "u_num_k": expanded / 2}
+    if rec["status"] != "monotone":
+        return rec | {"U_num_k": None, "u_num_k": None, "U_num_screening_k": expanded}
+    return rec | {"U_num_k": expanded, "u_num_k": expanded / 2, "U_num_screening_k": expanded}
+
+
+def line_at(z: np.ndarray, zs: np.ndarray, ts: np.ndarray) -> list[float | None]:
+    """Linear interpolation of a line at ``z``; None outside the line's extent (no extrapolation)."""
+    zs, ts = np.asarray(zs, float), np.asarray(ts, float)
+    if np.any(np.diff(zs) <= 0):
+        raise ValueError("line heights must increase")
+    return [float(np.interp(v, zs, ts)) if zs[0] <= v <= zs[-1] else None for v in np.asarray(z, float)]
 
 
 def run_record(case: Path, cfg: dict) -> dict:
     it, temps = probe_history(case)
     st = window_stats(it, temps, min(cfg["average_window"], int(it[-1]) // 3))
-    setup_rec = json.loads((case / "case_setup.json").read_text())
+    setup_rec = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
     m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
     t_ret = patch_value(case, "inrowInletT")
     mesh = setup_rec["mesh"]
@@ -685,7 +720,7 @@ def run_record(case: Path, cfg: dict) -> dict:
             "return_c": t_ret - 273.15, "power_w": setup_rec["total_power_w"],
             "cooler_heat_w": m_out * cfg["air"]["cp"] * (t_ret - cfg["cooler"]["supply_k"]),
             "return_mass_flow_kg_s": m_out, "servers": setup_rec["servers"],
-            "manifest": json.loads((case / "manifest.json").read_text()),
+            "manifest": json.loads((case / "manifest.json").read_text(encoding="utf-8")),
             "final_residuals": ht.final_residuals(case / "log.buoyantSimpleFoam"),
             "mesh": {k: mesh[k] for k in ("spacing_m", "lattice", "cells", "fluid_volume_m3", "baffle_faces",
                                           "sealed_cells_removed", "patches") if k in mesh}}
@@ -695,11 +730,9 @@ def reduce(root: Path, cfg: dict) -> dict:
     ref = root / "ref"
     meas = sensor_log(ref / SENSOR_FILE)
     pub = np.genfromtxt(ref / PUBLISHED, delimiter=",", skip_header=1)
-    line = np.genfromtxt(ref / AUTHORS_LINE, delimiter=",", skip_header=1)
     units = cfg["sensors"]["rack_unit"]
     if meas["unit"] != units or [int(u) for u in pub[:, 0]] != units:
         raise RuntimeError("sensor order differs from case.yaml")
-    z_rel = np.array(cfg["sensors"]["Z_m"])
     runs = {}
     for variant, grids in (("table1", list(cfg["grid"]["levels"])), ("authors_file", ["medium", "authors"])):
         for g in grids:
@@ -708,10 +741,27 @@ def reduce(root: Path, cfg: dict) -> dict:
                 runs[f"{variant}-{g}"] = run_record(case, cfg)
     out = {"measured": meas, "published_file": {"retrofitted_column_c": pub[:, 3].tolist(),
                                                 "previous_column_c": pub[:, 2].tolist()},
-           "authors_cfd_c": np.interp(z_rel, line[:, 1], line[:, 0]).tolist(),
-           "authors_cfd_line": {"z_rel_m": line[::10, 1].tolist(), "t_c": line[::10, 0].tolist()},
            "cooler_log": cooler_log(ref / COOLER_LOG), "runs": runs}
-    if all(f"table1-{g}" in runs for g in cfg["grid"]["levels"]):
+    return finish(root, cfg, out)
+
+
+def recompare(root: Path, cfg: dict) -> dict:
+    """Redo the comparison from the stored results.json (runs, measured means) and the authors' line file.
+
+    Needs only ``data.tar.xz`` under ``root/ref``; the solver fields are not read.
+    """
+    out = json.loads((DOC / "results.json").read_text(encoding="utf-8"))
+    out.pop("comparison", None)
+    return finish(root, cfg, out)
+
+
+def finish(root: Path, cfg: dict, out: dict) -> dict:
+    line = np.genfromtxt(root / "ref" / AUTHORS_LINE, delimiter=",", skip_header=1)
+    z_rel = np.array(cfg["sensors"]["Z_m"])
+    out["authors_cfd_c"] = line_at(z_rel, line[:, 1], line[:, 0])     # None beyond the line's extent
+    out["authors_cfd_line"] = {"z_rel_extent_m": [float(line[0, 1]), float(line[-1, 1])], "points": len(line),
+                               "z_rel_m": line[::10, 1].tolist(), "t_c": line[::10, 0].tolist()}
+    if all(f"table1-{g}" in out["runs"] for g in cfg["grid"]["levels"]):
         out["comparison"] = compare(cfg, out)
     ht.write_json(DOC / "results.json", out)
     write_tables(cfg, out)
@@ -729,35 +779,58 @@ def compare(cfg: dict, out: dict) -> dict:
     for i, unit in enumerate(meas["unit"]):
         vals = [runs[f"table1-{g}"]["sensor_c"][i] for g in grids]
         num = numerical_uncertainty(cells, [v - t_sup for v in vals])
-        u_num = math.hypot(num["u_num_k"], runs[f"table1-{grids[-1]}"]["sensor_half_range_k"][i])
-        u_d = math.hypot(band["sensor_accuracy_k"] / math.sqrt(3), meas["std_c"][i] / math.sqrt(meas["samples"]))
-        u_d_alt = math.hypot(band["sensor_accuracy_alt_k"] / math.sqrt(3),
-                             meas["std_c"][i] / math.sqrt(meas["samples"]))
+        half = runs[f"table1-{grids[-1]}"]["sensor_half_range_k"][i]
+        u_num = None if num["u_num_k"] is None else math.hypot(num["u_num_k"], half)
+        u_scr = math.hypot(num["U_num_screening_k"] / 2, half)
+        se = meas["std_c"][i] / math.sqrt(meas["samples"])
+        u_d = math.hypot(band["sensor_accuracy_k"] / math.sqrt(3), se)
+        u_d_alt = math.hypot(band["sensor_accuracy_alt_k"] / math.sqrt(3), se)
         err = vals[-1] - meas["mean_c"][i]
         rows.append({"unit": unit, "measured_c": meas["mean_c"][i], "measured_std_k": meas["std_c"][i],
                      "cfd_c": vals, "E_k": err, "numerical": num,
                      "check": interval_check(err, u_num, u_d, band["per_sensor_k"], k),
-                     "check_alt_accuracy": interval_check(err, u_num, u_d_alt, band["per_sensor_k"], k)})
+                     "check_alt_accuracy": interval_check(err, u_num, u_d_alt, band["per_sensor_k"], k),
+                     # diagnostic only: the 3 x spread fallback in place of a grid order; gives no verdict
+                     "screening_diagnostic": interval_check(err, u_scr, u_d, band["per_sensor_k"], k)})
     errors = np.array([r["E_k"] for r in rows])
-    u_num_mean = float(np.mean([r["check"]["u_num"] for r in rows]))
-    bias = interval_check(float(errors.mean()), u_num_mean, band["sensor_accuracy_k"] / math.sqrt(3),
-                          band["mean_bias_k"], k)
+    u_nums = [r["check"]["u_num"] for r in rows]
+    u_num_mean = None if None in u_nums else float(np.mean(u_nums))
+    u_d_bias = band["sensor_accuracy_k"] / math.sqrt(3)
+    bias = interval_check(float(errors.mean()), u_num_mean, u_d_bias, band["mean_bias_k"], k)
+    bias["k_u_D"] = k * u_d_bias       # above 0.5 K on its own: unresolved whatever the grids give
     verdicts = [r["check"]["verdict"] for r in rows]
-    beyond = [r["unit"] for r in rows if abs(r["E_k"]) - r["check"]["k_u_val"] > band["per_sensor_k"]]
-    port = {}
+    beyond = [r["unit"] for r in rows
+              if r["check"]["k_u_val"] is not None and abs(r["E_k"]) - r["check"]["k_u_val"] > band["per_sensor_k"]]
+    beyond_diag = [r["unit"] for r in rows
+                   if abs(r["E_k"]) - r["screening_diagnostic"]["k_u_val"] > band["per_sensor_k"]]
+    mesh_check = {}
     if {"authors_file-medium", "authors_file-authors"} <= set(runs):
-        d = np.array(runs["authors_file-medium"]["sensor_c"]) - np.array(runs["authors_file-authors"]["sensor_c"])
-        port = {"max_abs_k": float(np.abs(d).max()), "mean_k": float(d.mean()), "per_sensor_k": d.tolist()}
-    return {"rows": rows, "outside_band_beyond_uncertainty": beyond, "error_summary": error_summary(out),
-            "mapping_check_medium_vs_authors_mesh": port, "mean_bias": bias, "mean_abs_error_k": float(np.abs(errors).mean()),
+        a, b = runs["authors_file-medium"], runs["authors_file-authors"]
+        d = np.array(a["sensor_c"]) - np.array(b["sensor_c"])
+        prev = (np.array(a["sensor_c"]) - a["sensor_drift_k"]) - (np.array(b["sensor_c"]) - b["sensor_drift_k"])
+        j = int(np.abs(d).argmax())
+        mesh_check = {"max_abs_k": float(np.abs(d).max()), "mean_k": float(d.mean()), "per_sensor_k": d.tolist(),
+                      "previous_window_per_sensor_k": prev.tolist(), "max_abs_unit": meas["unit"][j],
+                      "max_abs_previous_window_k": float(prev[j]),
+                      "note": "mesh sensitivity with the same solver set-up; not a port-fidelity check"}
+    return {"rows": rows, "outside_band_beyond_uncertainty": beyond,
+            "outside_band_beyond_screening_diagnostic": beyond_diag, "error_summary": error_summary(out),
+            "mapping_check_medium_vs_authors_mesh": mesh_check, "mean_bias": bias,
+            "mean_abs_error_k": float(np.abs(errors).mean()),
             "max_abs_error_k": float(np.abs(errors).max()), "rms_error_k": float(np.sqrt((errors ** 2).mean())),
             "verdict_counts": {v: verdicts.count(v) for v in ("pass", "fail", "unresolved")},
+            "grid_status_counts": {s: sum(r["numerical"]["status"].startswith(s) for r in rows)
+                                   for s in ("monotone", "oscillatory", "no order")},
             "rung": "pass" if all(v == "pass" for v in verdicts) and bias["verdict"] == "pass" else
                     ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved")}
 
 
 def error_summary(out: dict) -> dict:
-    """Bias, mean |E| and max |E| (K) of every temperature set against the 2-hour measured means."""
+    """Bias, mean |E| and max |E| (K) of every temperature set against the 2-hour measured means.
+
+    A set with no value at a sensor (None: outside the authors' line) is compared on its covered sensors
+    only; ``n`` is that count and the denominator of every figure.
+    """
     meas = np.array(out["measured"]["mean_c"])
     sets = {"published file (retrofitted column)": out["published_file"]["retrofitted_column_c"],
             "published file (previous column)": out["published_file"]["previous_column_c"],
@@ -765,9 +838,11 @@ def error_summary(out: dict) -> dict:
     sets |= {name: r["sensor_c"] for name, r in out["runs"].items()}
     res = {}
     for name, vals in sets.items():
-        e = np.array(vals) - meas
+        ok = np.array([v is not None for v in vals])
+        e = np.array([v for v in vals if v is not None], float) - meas[ok]
         res[name] = {"bias_k": float(e.mean()), "mean_abs_k": float(np.abs(e).mean()), "max_abs_k": float(np.abs(e).max()),
-                     "within_1p5_k": int((np.abs(e) <= 1.5).sum())}
+                     "within_1p5_k": int((np.abs(e) <= 1.5).sum()), "n": int(ok.sum()),
+                     "excluded_units": [u for u, o in zip(out["measured"]["unit"], ok) if not o]}
     return res
 
 
@@ -797,38 +872,55 @@ def write_tables(cfg: dict, out: dict) -> None:
     lines += ["| " + " | ".join(head) + " |", "|" + "---:|" * len(head)]
     for i, unit in enumerate(meas["unit"]):
         row = [str(unit), _f(meas["mean_c"][i]), _f(meas["std_c"][i]),
-               _f(out["published_file"]["retrofitted_column_c"][i], 1), _f(out["authors_cfd_c"][i])]
+               _f(out["published_file"]["retrofitted_column_c"][i], 1),
+               "n/a" if out["authors_cfd_c"][i] is None else _f(out["authors_cfd_c"][i])]
         row += [_f(runs[c]["sensor_c"][i]) for c in cols]
         lines.append("| " + " | ".join(row) + " |")
     lines += ["", "Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log "
               "(721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: "
-              "their data.csv line at the same heights.", ""]
+              "their data.csv line at the same heights; n/a where the sensor lies above the line's end "
+              f"(z rel {out['authors_cfd_line']['z_rel_extent_m'][1]} m), with no extrapolation.", ""]
     if "comparison" in out:
         c = out["comparison"]
-        lines += ["| U | E fine (K) | Grid status | U_num (K) | u_val (K) | k u_val (K) | |E| + k u_val (K) | "
-                  "Verdict (1 K sensor) | Verdict (2 K sensor) |", "|---:|---:|---|---:|---:|---:|---:|---|---|"]
+        lines += ["| U | E fine (K) | Grid status | U_num (K) | 3 x spread (K, diagnostic) | u_val (K) | k u_val (K) | "
+                  "\\|E\\| + k u_val (K) | Verdict (1 K sensor) | Verdict (2 K sensor) |",
+                  "|---:|---:|---|---:|---:|---:|---:|---:|---|---|"]
         for r in c["rows"]:
-            ch = r["check"]
-            lines.append(f"| {r['unit']} | {_f(r['E_k'])} | {r['numerical']['status'].split(':')[0]} | "
-                         f"{_f(r['numerical']['U_num_k'])} | {_f(ch['u_val'])} | {_f(ch['k_u_val'])} | "
-                         f"{_f(abs(ch['E']) + ch['k_u_val'])} | {ch['verdict']} | {r['check_alt_accuracy']['verdict']} |")
+            ch, num = r["check"], r["numerical"]
+
+            def opt(v):
+                return "n/a" if v is None else _f(v)
+            lines.append(f"| {r['unit']} | {_f(r['E_k'])} | {num['status'].split(':')[0]} | {opt(num['U_num_k'])} | "
+                         f"{'n/a' if num['U_num_k'] is not None else _f(num['U_num_screening_k'])} | {opt(ch['u_val'])} | {opt(ch['k_u_val'])} | "
+                         f"{opt(None if ch['k_u_val'] is None else abs(ch['E']) + ch['k_u_val'])} | {ch['verdict']} | "
+                         f"{r['check_alt_accuracy']['verdict']} |")
         b = c["mean_bias"]
-        lines += ["", f"Table 3. Fine-grid error against the 1.5 K band, k = {cfg['band']['coverage_k']}. "
-                  f"Mean bias {_f(b['E'])} K against 0.5 K: k u_val = {_f(b['k_u_val'])} K, {b['verdict']}. "
+        lines += ["", f"Table 3. Fine-grid error against the 1.5 K band, k = {cfg['band']['coverage_k']} "
+                  "(screening rule of this PR: U_num = GCI with factor 1.25 and order capped at 2, halved; "
+                  "no input or probe-placement uncertainty). A sequence with no grid order (oscillatory or "
+                  "divergent) gives no U_num and the test is unresolved; its 3 x spread is shown as a diagnostic "
+                  "only. "
+                  f"Mean bias {_f(b['E'])} K against 0.5 K: {b['verdict']} (k u_D alone = {_f(b['k_u_D'])} K). "
                   f"Mean |E| {_f(c['mean_abs_error_k'])} K, RMS {_f(c['rms_error_k'])} K, "
                   f"max |E| {_f(c['max_abs_error_k'])} K. Sensors whose |E| exceeds 1.5 K + k u_val: "
-                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'}. "
+                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_uncertainty']) or 'none'} "
+                  f"(with the diagnostic 3 x spread: "
+                  f"{', '.join(f'{u}U' for u in c['outside_band_beyond_screening_diagnostic']) or 'none'}). "
                   f"Rung: {c['rung']}.", ""]
         lines += ["| Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |",
                   "|---|---:|---:|---:|---:|"]
         for name, e in c["error_summary"].items():
             lines.append(f"| {name} | {_f(e['bias_k'])} | {_f(e['mean_abs_k'])} | {_f(e['max_abs_k'])} | "
-                         f"{e['within_1p5_k']} of 12 |")
+                         f"{e['within_1p5_k']} of {e['n']} |")
         port = c.get("mapping_check_medium_vs_authors_mesh")
         lines += ["", "Table 4. Every temperature set against the 2-hour measured means at the twelve sensors "
                   "(error only; no uncertainty)." + (
-                      f" Mapping check: with the authors' file inputs the medium Cartesian grid differs from the "
-                      f"authors' own mesh by at most {_f(port['max_abs_k'])} K (mean {_f(port['mean_k'])} K)."
+                      " Each set is compared on the sensors it covers (the authors' CFD line ends below 42U)."
+                      f" Mesh sensitivity (same solver set-up, so not a port-fidelity check): with the authors' "
+                      f"file inputs the medium Cartesian grid differs from the authors' own mesh by at most "
+                      f"{_f(port['max_abs_k'])} K at {port['max_abs_unit']}U (mean {_f(port['mean_k'])} K); "
+                      f"over the previous averaging window that sensor differs by "
+                      f"{_f(port['max_abs_previous_window_k'])} K."
                       if port else ""), ""]
     (DOC / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -848,7 +940,7 @@ def plot(cfg: dict, out: dict) -> None:
     al = out["authors_cfd_line"]
     ax.plot(al["t_c"], np.array(al["z_rel_m"]) + z0, color=ht.TEXT, ls="--", lw=1.0, label="authors' CFD line (OpenFOAM 8, transient mean)")
     zl = z0 + 0.01 * (np.arange(LINE_N) + 0.5)
-    for (name, colour) in zip(("table1-coarse", "table1-medium", "table1-fine", "authors_file-authors"),  # last: port check
+    for (name, colour) in zip(("table1-coarse", "table1-medium", "table1-fine", "authors_file-authors"),  # last: mesh check
                               ht.SERIES):
         if name in out["runs"]:
             ax.plot([np.nan if v is None else v for v in out["runs"][name]["line_c"]], zl, color=colour, lw=1.2,
@@ -866,7 +958,7 @@ def plot(cfg: dict, out: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["fetch", "geometry", "mesh", "run", "reduce"])
+    ap.add_argument("command", choices=["fetch", "geometry", "mesh", "run", "reduce", "recompare"])
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "dc-07")
     ap.add_argument("--grid", choices=["coarse", "medium", "fine", "authors"])
     ap.add_argument("--variant", choices=["table1", "authors_file"], default="table1")
@@ -883,6 +975,8 @@ def main() -> None:
         print(json.dumps(build_mesh(a.root, cfg, a.grid), indent=1)[:3000])
     elif a.command == "run":
         print(json.dumps(run(a.root, cfg, a.grid, a.variant), indent=1))
+    elif a.command == "recompare":
+        recompare(a.root, cfg)
     else:
         reduce(a.root, cfg)
 

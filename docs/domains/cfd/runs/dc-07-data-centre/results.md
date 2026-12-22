@@ -23,37 +23,37 @@ Table 1. Runs. Balance is the heat the cooler removes (return mass flow x cp x (
 | 36 | 31.48 | 0.27 | 34.1 | 30.61 | 28.68 | 29.39 | 29.57 | 25.61 | 25.28 |
 | 38 | 33.30 | 0.06 | 34.1 | 29.30 | 24.94 | 25.32 | 25.16 | 24.13 | 24.86 |
 | 40 | 27.39 | 0.03 | 31.6 | 28.69 | 25.25 | 26.35 | 26.20 | 25.15 | 25.48 |
-| 42 | 28.63 | 0.15 | 30.1 | 28.71 | 25.50 | 26.30 | 25.99 | 25.00 | 25.28 |
+| 42 | 28.63 | 0.15 | 30.1 | n/a | 25.50 | 26.30 | 25.99 | 25.00 | 25.28 |
 
-Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log (721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: their data.csv line at the same heights.
+Table 2. Rack-3 rear temperatures. Measured: 2-hour mean of the door-closed NetBotz log (721 samples at 0.1 Hz). Published file: retrofitted column of exhaust_temp.csv. Authors' CFD: their data.csv line at the same heights; n/a where the sensor lies above the line's end (z rel 1.9 m), with no extrapolation.
 
-| U | E fine (K) | Grid status | U_num (K) | u_val (K) | k u_val (K) | |E| + k u_val (K) | Verdict (1 K sensor) | Verdict (2 K sensor) |
-|---:|---:|---|---:|---:|---:|---:|---|---|
-| 20 | -2.77 | monotone | 0.16 | 0.58 | 1.17 | 3.94 | fail | unresolved |
-| 22 | -1.32 | oscillatory | 1.54 | 0.96 | 1.93 | 3.25 | unresolved | unresolved |
-| 24 | 0.53 | oscillatory | 0.41 | 0.61 | 1.23 | 1.75 | fail | unresolved |
-| 26 | 1.31 | no order | 0.75 | 0.69 | 1.38 | 2.69 | fail | unresolved |
-| 28 | -0.99 | no order | 3.45 | 1.82 | 3.64 | 4.63 | unresolved | unresolved |
-| 30 | 0.82 | oscillatory | 1.90 | 1.11 | 2.22 | 3.05 | unresolved | unresolved |
-| 32 | -1.02 | oscillatory | 2.47 | 1.36 | 2.72 | 3.74 | unresolved | unresolved |
-| 34 | -6.87 | oscillatory | 9.30 | 4.68 | 9.37 | 16.24 | unresolved | unresolved |
-| 36 | -1.91 | monotone | 0.28 | 0.65 | 1.29 | 3.20 | fail | unresolved |
-| 38 | -8.13 | oscillatory | 1.14 | 0.83 | 1.66 | 9.79 | unresolved | unresolved |
-| 40 | -1.19 | oscillatory | 3.31 | 1.76 | 3.51 | 4.70 | unresolved | unresolved |
-| 42 | -2.64 | oscillatory | 2.39 | 1.33 | 2.66 | 5.30 | unresolved | unresolved |
+| U | E fine (K) | Grid status | U_num (K) | 3 x spread (K, diagnostic) | u_val (K) | k u_val (K) | \|E\| + k u_val (K) | Verdict (1 K sensor) | Verdict (2 K sensor) |
+|---:|---:|---|---:|---:|---:|---:|---:|---|---|
+| 20 | -2.77 | monotone | 0.16 | n/a | 0.58 | 1.17 | 3.94 | fail | unresolved |
+| 22 | -1.32 | oscillatory | n/a | 1.54 | n/a | n/a | n/a | unresolved | unresolved |
+| 24 | 0.53 | oscillatory | n/a | 0.41 | n/a | n/a | n/a | unresolved | unresolved |
+| 26 | 1.31 | no order | n/a | 0.75 | n/a | n/a | n/a | unresolved | unresolved |
+| 28 | -0.99 | no order | n/a | 3.45 | n/a | n/a | n/a | unresolved | unresolved |
+| 30 | 0.82 | oscillatory | n/a | 1.90 | n/a | n/a | n/a | unresolved | unresolved |
+| 32 | -1.02 | oscillatory | n/a | 2.47 | n/a | n/a | n/a | unresolved | unresolved |
+| 34 | -6.87 | oscillatory | n/a | 9.30 | n/a | n/a | n/a | unresolved | unresolved |
+| 36 | -1.91 | monotone | 0.28 | n/a | 0.65 | 1.29 | 3.20 | fail | unresolved |
+| 38 | -8.13 | oscillatory | n/a | 1.14 | n/a | n/a | n/a | unresolved | unresolved |
+| 40 | -1.19 | oscillatory | n/a | 3.31 | n/a | n/a | n/a | unresolved | unresolved |
+| 42 | -2.64 | oscillatory | n/a | 2.39 | n/a | n/a | n/a | unresolved | unresolved |
 
-Table 3. Fine-grid error against the 1.5 K band, k = 2.0. Mean bias -2.01 K against 0.5 K: k u_val = 2.56 K, unresolved. Mean |E| 2.46 K, RMS 3.41 K, max |E| 8.13 K. Sensors whose |E| exceeds 1.5 K + k u_val: 20U, 38U. Rung: fail.
+Table 3. Fine-grid error against the 1.5 K band, k = 2.0 (screening rule of this PR: U_num = GCI with factor 1.25 and order capped at 2, halved; no input or probe-placement uncertainty). A sequence with no grid order (oscillatory or divergent) gives no U_num and the test is unresolved; its 3 x spread is shown as a diagnostic only. Mean bias -2.01 K against 0.5 K: unresolved (k u_D alone = 1.15 K). Mean |E| 2.46 K, RMS 3.41 K, max |E| 8.13 K. Sensors whose |E| exceeds 1.5 K + k u_val: 20U (with the diagnostic 3 x spread: 20U, 38U). Rung: fail.
 
 | Temperature set | Bias (K) | Mean abs error (K) | Max abs error (K) | Sensors within 1.5 K |
 |---|---:|---:|---:|---:|
 | published file (retrofitted column) | 1.01 | 1.23 | 4.21 | 8 of 12 |
 | published file (previous column) | -0.12 | 0.30 | 0.91 | 12 of 12 |
-| authors' CFD line (OpenFOAM 8) | -0.31 | 1.82 | 5.52 | 7 of 12 |
+| authors' CFD line (OpenFOAM 8) | -0.35 | 1.97 | 5.52 | 6 of 11 |
 | table1-coarse | -1.91 | 2.32 | 8.35 | 4 of 12 |
 | table1-medium | -1.95 | 2.40 | 7.97 | 6 of 12 |
 | table1-fine | -2.01 | 2.46 | 8.13 | 7 of 12 |
 | authors_file-medium | -2.71 | 2.80 | 9.17 | 4 of 12 |
 | authors_file-authors | -2.63 | 2.70 | 8.44 | 4 of 12 |
 
-Table 4. Every temperature set against the 2-hour measured means at the twelve sensors (error only; no uncertainty). Mapping check: with the authors' file inputs the medium Cartesian grid differs from the authors' own mesh by at most 0.73 K (mean -0.08 K).
+Table 4. Every temperature set against the 2-hour measured means at the twelve sensors (error only; no uncertainty). Each set is compared on the sensors it covers (the authors' CFD line ends below 42U). Mesh sensitivity (same solver set-up, so not a port-fidelity check): with the authors' file inputs the medium Cartesian grid differs from the authors' own mesh by at most 0.73 K at 38U (mean -0.08 K); over the previous averaging window that sensor differs by -0.12 K.
 
