@@ -64,12 +64,17 @@ def settled_mean(coefficient_dat: Path, column: str = "Cd", window: int = 400) -
 
 def gci_report(cases: Sequence[Path], column: str = "Cd", window: int = 400,
                coeff_relpath: str = "postProcessing/forceCoeffs/0/coefficient.dat",
-               *, near_wall_measurements=None, near_wall_criteria=None) -> dict:
+               *, near_wall_measurements=None, near_wall_criteria=None,
+               formal_order: float = 2.0, target_gci_pct: float | None = None) -> dict:
     """Assemble a triplet report from three case directories (any order).
 
     Reads each case's in-plane cell from ``case_provenance.json`` and the
     settled coefficient from its forceCoeffs output; sorts fine -> coarse.
+    ``guard`` holds the convergence-guard verdict (#5769): the governing,
+    order-capped fine-grid GCI against ``formal_order`` and, when given,
+    ``target_gci_pct``.
     """
+    from .convergence_guard import Triplet, guard
     from .near_wall_acceptance import assess_near_wall
 
     names = [Path(case).name for case in cases]
@@ -90,7 +95,10 @@ def gci_report(cases: Sequence[Path], column: str = "Cd", window: int = 400,
                          cells_per_wavelength=prov["mesh"]["free_surface"].get("cells_per_wavelength")))
     rows.sort(key=lambda r: r["h_m"])
     gc = grid_convergence([r["h_m"] for r in rows], [r["value"] for r in rows])
-    return {"column": column, "window": window, "meshes": rows, "gci": gc.to_dict(), "near_wall": wall}
+    triplet = Triplet(name=column, h=tuple(r["h_m"] for r in rows), f=tuple(r["value"] for r in rows),
+                      formal_order=formal_order)
+    return {"column": column, "window": window, "meshes": rows, "gci": gc.to_dict(), "near_wall": wall,
+            "guard": guard(triplet, target_gci_pct)}
 
 
 # --------------------------------------------------------------------------- #

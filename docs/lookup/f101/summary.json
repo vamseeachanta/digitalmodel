@@ -1,0 +1,219 @@
+{
+ "function": "digitalmodel.asset_integrity.dnv_rp_f101.dnv_f101_psf",
+ "fixed": {
+  "grade": "X65",
+  "smts_psi": 77600.0,
+  "D_in": 24.0,
+  "edition": "2010",
+  "safety_class": "normal",
+  "measurement_method": "relative",
+  "std_rel_depth": 0.08
+ },
+ "factors": {
+  "gamma_m": 0.74,
+  "gamma_d": 1.27904,
+  "epsilon_d": 1.00312
+ },
+ "boundary_probes_d_t": {
+  "factored_depth_1_below": 0.7015867772829621,
+  "factored_depth_1": 0.7015867772829623,
+  "factored_depth_1_above": 0.7015867772829624,
+  "validity_0.85": 0.85,
+  "adjusted_0.999_clip": 0.9187504,
+  "adjusted_1_minus_ulp": 0.9197503999999999
+ },
+ "base_grid": {
+  "axes": {
+   "d_t": 25,
+   "L_ratio": 15,
+   "D_t": 4
+  },
+  "cells": 1500,
+  "build_seconds": 0.020762659000070016,
+  "violations": {
+   "no NaN": 0,
+   "not above intact": 64,
+   "zero or flag beyond depth limit": 72,
+   "non-increasing in d/t": 32,
+   "non-increasing in L": 168
+  },
+  "violating_cells": 228
+ },
+ "refined_grid": {
+  "axes": {
+   "d_t": 79,
+   "L_ratio": 63,
+   "D_t": 4
+  },
+  "cells": 19908,
+  "refine_passes": 3,
+  "refine_capped": true,
+  "build_seconds": 0.47998360100007176,
+  "file_bytes": {
+   "csv": 3458007,
+   "meta": 3355,
+   "parquet": 240994
+  },
+  "violations": {
+   "no NaN": 0,
+   "not above intact": 2684,
+   "zero or flag beyond depth limit": 3572,
+   "non-increasing in d/t": 208,
+   "non-increasing in L": 7036
+  },
+  "violating_cells": 7412,
+  "regions": {
+   "no NaN": {
+    "count": 0
+   },
+   "not above intact": {
+    "count": 2684,
+    "d_t": [
+     0.707638430122592,
+     0.95
+    ],
+    "L_ratio": [
+     0.12083135417147783,
+     1.4142135623730951
+    ],
+    "D_t": [
+     15.0,
+     30.0,
+     45.0,
+     60.0
+    ],
+    "factored_depth_min": 1.0077403060480001,
+    "cells_beyond_depth_limit": 2684,
+    "cells_flagged": 1232,
+    "cells": 2684,
+    "max_ratio_p_allow_to_intact": 206.5239784206781
+   },
+   "zero or flag beyond depth limit": {
+    "count": 3572,
+    "d_t": [
+     0.707638430122592,
+     0.85
+    ],
+    "L_ratio": [
+     0.1,
+     1.1163244695073646
+    ],
+    "D_t": [
+     15.0,
+     30.0,
+     45.0,
+     60.0
+    ],
+    "factored_depth_min": 1.0077403060480001,
+    "cells_beyond_depth_limit": 3572,
+    "cells_flagged": 0,
+    "cells": 3572,
+    "max_ratio_p_allow_to_intact": 206.5239784206781
+   },
+   "non-increasing in d/t": {
+    "count": 208,
+    "d_t": [
+     0.7015867772829624,
+     0.9164066
+    ],
+    "L_ratio": [
+     0.1,
+     1.4142135623730951
+    ],
+    "D_t": [
+     15.0,
+     30.0,
+     45.0,
+     60.0
+    ],
+    "factored_depth_min": 1.0000000000000002,
+    "cells_beyond_depth_limit": 416,
+    "cells_flagged": 36,
+    "cells": 416,
+    "max_ratio_p_allow_to_intact": 206.5239784206781
+   },
+   "non-increasing in L": {
+    "count": 7036,
+    "d_t": [
+     0.707638430122592,
+     0.95
+    ],
+    "L_ratio": [
+     0.1,
+     1.4142135623730951
+    ],
+    "D_t": [
+     15.0,
+     30.0,
+     45.0,
+     60.0
+    ],
+    "factored_depth_min": 1.0077403060480001,
+    "cells_beyond_depth_limit": 14072,
+    "cells_flagged": 7120,
+    "cells": 14072,
+    "max_ratio_p_allow_to_intact": 206.5239784206781
+   }
+  }
+ },
+ "unflagged_violating_cells": 3764,
+ "violating_cells_below_depth_limit": 0,
+ "review_cases": [
+  {
+   "case_name": "deep_fixture_4380",
+   "p_allow_psi": 4380.473164855921,
+   "p_intact_psi": 3457.174117399694,
+   "d_t_star": 0.875,
+   "factored_depth": 1.1156249999999999,
+   "flagged": false,
+   "beyond_depth_limit": true,
+   "violations": [
+    "not above intact",
+    "zero or flag beyond depth limit"
+   ]
+  },
+  {
+   "case_name": "round2_adjusted_1",
+   "p_allow_psi": 1884.8983414097402,
+   "p_intact_psi": 3589.74358974359,
+   "d_t_star": 1.0,
+   "factored_depth": 1.0,
+   "flagged": false,
+   "beyond_depth_limit": true,
+   "violations": [
+    "zero or flag beyond depth limit"
+   ]
+  },
+  {
+   "case_name": "round2_adjusted_1_minus_ulp",
+   "p_allow_psi": 1884.8983414097402,
+   "p_intact_psi": 3589.74358974359,
+   "d_t_star": 0.9999999999999999,
+   "factored_depth": 0.9999999999999999,
+   "flagged": false,
+   "beyond_depth_limit": true,
+   "violations": [
+    "zero or flag beyond depth limit"
+   ]
+  }
+ ],
+ "timing": {
+  "points": 2000,
+  "lookup_us": 22.337262999997165,
+  "direct_call_us": 9.83300299998291,
+  "trusted_points_below_limit": 1463,
+  "abs_error_ratio_median": 0.00024300409972199954,
+  "abs_error_ratio_p99": 0.0038147456223314724,
+  "abs_error_ratio_max": 0.03440552980559669
+ },
+ "chart": {
+  "path": "f101_pressure_vs_depth.png",
+  "L_ratio": [
+   0.2968471922920154,
+   1.0155483926043336,
+   4.401420420561975
+  ],
+  "D_t": 30.0,
+  "bytes": 91642
+ }
+}

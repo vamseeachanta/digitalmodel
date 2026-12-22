@@ -1,0 +1,615 @@
+{
+ "note": "Cells of the tests/lookup small grid where main breaks the F101 invariants; all have gamma_d (d/t)* >= 1. #5749 fixes them.",
+ "violations": [
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.75,
+     0.1,
+     15.0
+    ],
+    [
+     0.75,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.75,
+     0.1,
+     60.0
+    ],
+    [
+     0.75,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.8,
+     0.1,
+     15.0
+    ],
+    [
+     0.8,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.8,
+     0.1,
+     60.0
+    ],
+    [
+     0.8,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.85,
+     0.1,
+     15.0
+    ],
+    [
+     0.85,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.85,
+     0.1,
+     60.0
+    ],
+    [
+     0.85,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.85,
+     0.3,
+     15.0
+    ],
+    [
+     0.85,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.85,
+     0.3,
+     60.0
+    ],
+    [
+     0.85,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.9,
+     0.1,
+     15.0
+    ],
+    [
+     0.9,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.9,
+     0.1,
+     60.0
+    ],
+    [
+     0.9,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.9,
+     0.3,
+     15.0
+    ],
+    [
+     0.9,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.9,
+     0.3,
+     60.0
+    ],
+    [
+     0.9,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.9197504,
+     0.1,
+     15.0
+    ],
+    [
+     0.9197504,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.9197504,
+     0.1,
+     60.0
+    ],
+    [
+     0.9197504,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.9197504,
+     0.3,
+     15.0
+    ],
+    [
+     0.9197504,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.9197504,
+     0.3,
+     60.0
+    ],
+    [
+     0.9197504,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.95,
+     0.1,
+     15.0
+    ],
+    [
+     0.95,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.95,
+     0.1,
+     60.0
+    ],
+    [
+     0.95,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.95,
+     0.3,
+     15.0
+    ],
+    [
+     0.95,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in L",
+   "cells": [
+    [
+     0.95,
+     0.3,
+     60.0
+    ],
+    [
+     0.95,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in d/t",
+   "cells": [
+    [
+     0.701586777283,
+     0.1,
+     15.0
+    ],
+    [
+     0.75,
+     0.1,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in d/t",
+   "cells": [
+    [
+     0.701586777283,
+     0.1,
+     60.0
+    ],
+    [
+     0.75,
+     0.1,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in d/t",
+   "cells": [
+    [
+     0.701586777283,
+     0.3,
+     15.0
+    ],
+    [
+     0.75,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in d/t",
+   "cells": [
+    [
+     0.701586777283,
+     0.3,
+     60.0
+    ],
+    [
+     0.75,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in d/t",
+   "cells": [
+    [
+     0.8,
+     1.0,
+     15.0
+    ],
+    [
+     0.85,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "non-increasing in d/t",
+   "cells": [
+    [
+     0.8,
+     1.0,
+     60.0
+    ],
+    [
+     0.85,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "not above intact",
+   "cells": [
+    [
+     0.85,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "not above intact",
+   "cells": [
+    [
+     0.85,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "not above intact",
+   "cells": [
+    [
+     0.9,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "not above intact",
+   "cells": [
+    [
+     0.9,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "not above intact",
+   "cells": [
+    [
+     0.9197504,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "not above intact",
+   "cells": [
+    [
+     0.9197504,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "not above intact",
+   "cells": [
+    [
+     0.95,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "not above intact",
+   "cells": [
+    [
+     0.95,
+     1.0,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.75,
+     0.1,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.75,
+     0.1,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.75,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.75,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.8,
+     0.1,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.8,
+     0.1,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.8,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.8,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.85,
+     0.1,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.85,
+     0.1,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.85,
+     0.3,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.85,
+     0.3,
+     60.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.85,
+     1.0,
+     15.0
+    ]
+   ]
+  },
+  {
+   "invariant": "zero or flag beyond depth limit",
+   "cells": [
+    [
+     0.85,
+     1.0,
+     60.0
+    ]
+   ]
+  }
+ ]
+}

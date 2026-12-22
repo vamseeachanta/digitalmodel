@@ -196,7 +196,7 @@ def test_registered_rows_hold_no_values():
     assert {r.kind for r in PADEYE_ROWS} == {FEA, CODE_NOT_HELD}
 
 
-def test_committed_padeye_r2_matches_the_example_script(tmp_path, monkeypatch):
+def test_committed_padeye_r3_matches_the_example_script(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "docs/domains/lifting").mkdir(parents=True)
     runpy.run_path(str(ROOT / "examples/code_sensitivity/padeye_spread.py"), run_name="__main__")
