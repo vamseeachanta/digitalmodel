@@ -81,6 +81,11 @@ _REFERENCES = {
                                             "defect_depth_mm": (5.08, 10.414), "defect_length_mm": (254.0,),
                                             "smys_mpa": (360.0,), "smts_mpa": (460.0,),
                                             "design_factor": (0.5, 0.72), "maop_mpa": (1.0, 11.45)}.items()},
+    "lift_point_tension": {k: InputReference(v, "tests/code_sensitivity/test_lift_point_codes.py",
+                                             interval=k in ("gross_mass_t", "net_area_mm2"))
+                           for k, v in {"gross_mass_t": (40.0, 300.0), "location": ("offshore", "onshore"),
+                                        "operational_class": ("R60",), "net_area_mm2": (4000.0, 25_000.0),
+                                        "yield_strength_mpa": (355.0,)}.items()},
 }
 
 

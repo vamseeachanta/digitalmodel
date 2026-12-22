@@ -54,6 +54,7 @@ CASES = {
     "corroded_pipe_pressure": (dict(outside_diameter_mm=508.0, wall_thickness_mm=12.7, defect_depth_mm=5.08,
                                     defect_length_mm=254.0, smys_mpa=360.0, smts_mpa=460.0, maop_mpa=11.45),
                                "ASME B31G (2012), original"),
+    "lift_point_tension": (dict(gross_mass_t=40.0, net_area_mm2=4000.0, yield_strength_mpa=355.0), N001),
 }
 
 
