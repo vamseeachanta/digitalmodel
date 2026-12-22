@@ -1,0 +1,355 @@
+# ABOUTME: Closed-form Pierson-Moskowitz moments, periods and density, Rayleigh wave heights and narrow-band maxima,
+# ABOUTME: evaluated at chosen inputs (Pierson and Moskowitz 1964; Longuet-Higgins 1952; Cartwright and Longuet-Higgins 1956); #161
+source_type: literature
+source_description: 'Closed-form wave-spectrum and short-term wave statistics: the Pierson-Moskowitz spectrum (Pierson and
+  Moskowitz 1964, Hs-Tp form as in DNV-RP-C205) with its analytic spectral moments and periods, the Rayleigh wave-height distribution
+  (Longuet-Higgins 1952) and the narrow-band largest maximum (Cartwright and Longuet-Higgins 1956), evaluated at chosen inputs.
+  The inputs are synthetic test choices, not values printed in the sources and not data for a real site; the outputs are the
+  formulas evaluated in double precision with Python math (comparator class closed-form). Neither the formulas nor the outputs
+  were taken from digitalmodel code.'
+extracted_date: '2026-12-22'
+category: metocean_diffraction
+subcategory: closed_form_wave_statistics
+worked_examples:
+- id: piersonmoskowitz1964_periods_1
+  description: 'Pierson-Moskowitz sea Hs 2 m, Tp 6 s: Hs, Tz, T1 and Te from the analytic moments'
+  provenance_type: closed_form_evaluation
+  source: Pierson, W. J. and Moskowitz, L., A proposed spectral form for fully developed wind seas based on the similarity
+    theory of S. A. Kitaigorodskii, Journal of Geophysical Research 69(24), 5181-5190, 1964, doi:10.1029/JZ069i024p05181
+  source_version: Journal of Geophysical Research, volume 69, issue 24 (15 December 1964); Hs-Tp form as restated in DNV-RP-C205
+    Environmental Conditions and Environmental Loads (wave spectra section)
+  source_section: Spectral form S(omega) = (5/16) Hs^2 omega_p^4 omega^-5 exp(-(5/4)(omega_p/omega)^4), omega_p = 2 pi / Tp,
+    in the Hs-Tp parameterisation of DNV-RP-C205 (wave spectra section, Pierson-Moskowitz spectrum). Moments m_n = (A/4) B^((n-4)/4)
+    Gamma((4-n)/4) with A = (5/16) Hs^2 omega_p^4 and B = (5/4) omega_p^4, from the substitution u = B omega^-4 and Euler's
+    integral (Abramowitz and Stegun 1964, eq. 6.1.1). DNV-RP-C205 clause and equation numbers not confirmed against a copy.
+  formula: Hs = 4 sqrt(m0); Tz = 2 pi sqrt(m0/m2) = Tp (5 pi/4)^(-1/4); T1 = 2 pi m0/m1 = Tp / ((5/4)^(1/4) Gamma(3/4)); Te
+    = 2 pi m_-1/m0 = Tp Gamma(5/4) / (5/4)^(1/4)
+  inputs:
+    Hs: 2.0
+    Tp: 6.0
+    freq_min: 0.02
+    freq_max_over_omega_p: 100.0
+    n_points: 20001
+  input_units:
+    Hs: m
+    Tp: s
+    freq_min: rad/s
+    freq_max_over_omega_p: '-'
+    n_points: '-'
+  outputs:
+    Hs: 1.9999999999999998
+    Tz: 4.262224085913967
+    T1: 4.630628620128754
+    Te: 5.143335222329468
+  output_units:
+    Hs: m
+    Tz: s
+    T1: s
+    Te: s
+  tolerance: 0.0005
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine integrates by the trapezoid rule on a finite grid from 0.02
+    rad/s to 100 omega_p with 20,001 points. The m2 tail above k omega_p is A/(2 k^2 omega_p^2), a share 2 sqrt(5/4)/(sqrt(pi)
+    k^2) = 1.262/k^2 = 1.26e-4 of m2 at k = 100, so Tz is high by about 6.3e-5; the m1 and m_-1 tails are smaller, and the
+    trapezoid error at a step of 0.005 omega_p is of order 1e-5. A relative 5e-4 bounds both with margin. Hs is exact by the
+    engine's band renormalisation and is held to 1e-12; it shows the renormalisation, not an independent check.
+  use_as_test: true
+- id: piersonmoskowitz1964_periods_2
+  description: 'Pierson-Moskowitz sea Hs 6 m, Tp 10 s: Hs, Tz, T1 and Te from the analytic moments'
+  provenance_type: closed_form_evaluation
+  source: Pierson, W. J. and Moskowitz, L., A proposed spectral form for fully developed wind seas based on the similarity
+    theory of S. A. Kitaigorodskii, Journal of Geophysical Research 69(24), 5181-5190, 1964, doi:10.1029/JZ069i024p05181
+  source_version: Journal of Geophysical Research, volume 69, issue 24 (15 December 1964); Hs-Tp form as restated in DNV-RP-C205
+    Environmental Conditions and Environmental Loads (wave spectra section)
+  source_section: Spectral form S(omega) = (5/16) Hs^2 omega_p^4 omega^-5 exp(-(5/4)(omega_p/omega)^4), omega_p = 2 pi / Tp,
+    in the Hs-Tp parameterisation of DNV-RP-C205 (wave spectra section, Pierson-Moskowitz spectrum). Moments m_n = (A/4) B^((n-4)/4)
+    Gamma((4-n)/4) with A = (5/16) Hs^2 omega_p^4 and B = (5/4) omega_p^4, from the substitution u = B omega^-4 and Euler's
+    integral (Abramowitz and Stegun 1964, eq. 6.1.1). DNV-RP-C205 clause and equation numbers not confirmed against a copy.
+  formula: Hs = 4 sqrt(m0); Tz = 2 pi sqrt(m0/m2) = Tp (5 pi/4)^(-1/4); T1 = 2 pi m0/m1 = Tp / ((5/4)^(1/4) Gamma(3/4)); Te
+    = 2 pi m_-1/m0 = Tp Gamma(5/4) / (5/4)^(1/4)
+  inputs:
+    Hs: 6.0
+    Tp: 10.0
+    freq_min: 0.02
+    freq_max_over_omega_p: 100.0
+    n_points: 20001
+  input_units:
+    Hs: m
+    Tp: s
+    freq_min: rad/s
+    freq_max_over_omega_p: '-'
+    n_points: '-'
+  outputs:
+    Hs: 6.0
+    Tz: 7.103706809856611
+    T1: 7.717714366881257
+    Te: 8.572225370549113
+  output_units:
+    Hs: m
+    Tz: s
+    T1: s
+    Te: s
+  tolerance: 0.0005
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine integrates by the trapezoid rule on a finite grid from 0.02
+    rad/s to 100 omega_p with 20,001 points. The m2 tail above k omega_p is A/(2 k^2 omega_p^2), a share 2 sqrt(5/4)/(sqrt(pi)
+    k^2) = 1.262/k^2 = 1.26e-4 of m2 at k = 100, so Tz is high by about 6.3e-5; the m1 and m_-1 tails are smaller, and the
+    trapezoid error at a step of 0.005 omega_p is of order 1e-5. A relative 5e-4 bounds both with margin. Hs is exact by the
+    engine's band renormalisation and is held to 1e-12; it shows the renormalisation, not an independent check.
+  use_as_test: true
+- id: piersonmoskowitz1964_periods_3
+  description: 'Pierson-Moskowitz sea Hs 12 m, Tp 15 s: Hs, Tz, T1 and Te from the analytic moments'
+  provenance_type: closed_form_evaluation
+  source: Pierson, W. J. and Moskowitz, L., A proposed spectral form for fully developed wind seas based on the similarity
+    theory of S. A. Kitaigorodskii, Journal of Geophysical Research 69(24), 5181-5190, 1964, doi:10.1029/JZ069i024p05181
+  source_version: Journal of Geophysical Research, volume 69, issue 24 (15 December 1964); Hs-Tp form as restated in DNV-RP-C205
+    Environmental Conditions and Environmental Loads (wave spectra section)
+  source_section: Spectral form S(omega) = (5/16) Hs^2 omega_p^4 omega^-5 exp(-(5/4)(omega_p/omega)^4), omega_p = 2 pi / Tp,
+    in the Hs-Tp parameterisation of DNV-RP-C205 (wave spectra section, Pierson-Moskowitz spectrum). Moments m_n = (A/4) B^((n-4)/4)
+    Gamma((4-n)/4) with A = (5/16) Hs^2 omega_p^4 and B = (5/4) omega_p^4, from the substitution u = B omega^-4 and Euler's
+    integral (Abramowitz and Stegun 1964, eq. 6.1.1). DNV-RP-C205 clause and equation numbers not confirmed against a copy.
+  formula: Hs = 4 sqrt(m0); Tz = 2 pi sqrt(m0/m2) = Tp (5 pi/4)^(-1/4); T1 = 2 pi m0/m1 = Tp / ((5/4)^(1/4) Gamma(3/4)); Te
+    = 2 pi m_-1/m0 = Tp Gamma(5/4) / (5/4)^(1/4)
+  inputs:
+    Hs: 12.0
+    Tp: 15.0
+    freq_min: 0.02
+    freq_max_over_omega_p: 100.0
+    n_points: 20001
+  input_units:
+    Hs: m
+    Tp: s
+    freq_min: rad/s
+    freq_max_over_omega_p: '-'
+    n_points: '-'
+  outputs:
+    Hs: 12.0
+    Tz: 10.655560214784918
+    T1: 11.576571550321887
+    Te: 12.858338055823667
+  output_units:
+    Hs: m
+    Tz: s
+    T1: s
+    Te: s
+  tolerance: 0.0005
+  tolerance_kind: relative
+  tolerance_basis: Fixed before the engine was run. The engine integrates by the trapezoid rule on a finite grid from 0.02
+    rad/s to 100 omega_p with 20,001 points. The m2 tail above k omega_p is A/(2 k^2 omega_p^2), a share 2 sqrt(5/4)/(sqrt(pi)
+    k^2) = 1.262/k^2 = 1.26e-4 of m2 at k = 100, so Tz is high by about 6.3e-5; the m1 and m_-1 tails are smaller, and the
+    trapezoid error at a step of 0.005 omega_p is of order 1e-5. A relative 5e-4 bounds both with margin. Hs is exact by the
+    engine's band renormalisation and is held to 1e-12; it shows the renormalisation, not an independent check.
+  use_as_test: true
+- id: piersonmoskowitz1964_density_1
+  description: Pierson-Moskowitz density at omega = 1 omega_p, Hs 4 m, Tp 10 s
+  provenance_type: closed_form_evaluation
+  source: Pierson, W. J. and Moskowitz, L., A proposed spectral form for fully developed wind seas based on the similarity
+    theory of S. A. Kitaigorodskii, Journal of Geophysical Research 69(24), 5181-5190, 1964, doi:10.1029/JZ069i024p05181
+  source_version: Journal of Geophysical Research, volume 69, issue 24 (15 December 1964); Hs-Tp form as restated in DNV-RP-C205
+    Environmental Conditions and Environmental Loads (wave spectra section)
+  source_section: Spectral form S(omega) = (5/16) Hs^2 omega_p^4 omega^-5 exp(-(5/4)(omega_p/omega)^4), omega_p = 2 pi / Tp,
+    in the Hs-Tp parameterisation of DNV-RP-C205 (wave spectra section, Pierson-Moskowitz spectrum). Moments m_n = (A/4) B^((n-4)/4)
+    Gamma((4-n)/4) with A = (5/16) Hs^2 omega_p^4 and B = (5/4) omega_p^4, from the substitution u = B omega^-4 and Euler's
+    integral (Abramowitz and Stegun 1964, eq. 6.1.1). DNV-RP-C205 clause and equation numbers not confirmed against a copy.
+  formula: S(omega_p) = (5/16) Hs^2 exp(-5/4) / omega_p
+  inputs:
+    Hs: 4.0
+    Tp: 10.0
+    omega_over_omega_p: 1.0
+  input_units:
+    Hs: m
+    Tp: s
+    omega_over_omega_p: '-'
+  outputs:
+    omega: 0.6283185307179586
+    S: 2.2799327319919294
+  output_units:
+    omega: rad/s
+    S: m^2 s/rad
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision with Python math; the relative tolerance covers floating-point
+    rounding only, since the engine evaluates the same expression. No printed answer is compared.
+  use_as_test: true
+- id: piersonmoskowitz1964_density_2
+  description: Pierson-Moskowitz density at omega = 2 omega_p, Hs 4 m, Tp 10 s
+  provenance_type: closed_form_evaluation
+  source: Pierson, W. J. and Moskowitz, L., A proposed spectral form for fully developed wind seas based on the similarity
+    theory of S. A. Kitaigorodskii, Journal of Geophysical Research 69(24), 5181-5190, 1964, doi:10.1029/JZ069i024p05181
+  source_version: Journal of Geophysical Research, volume 69, issue 24 (15 December 1964); Hs-Tp form as restated in DNV-RP-C205
+    Environmental Conditions and Environmental Loads (wave spectra section)
+  source_section: Spectral form S(omega) = (5/16) Hs^2 omega_p^4 omega^-5 exp(-(5/4)(omega_p/omega)^4), omega_p = 2 pi / Tp,
+    in the Hs-Tp parameterisation of DNV-RP-C205 (wave spectra section, Pierson-Moskowitz spectrum). Moments m_n = (A/4) B^((n-4)/4)
+    Gamma((4-n)/4) with A = (5/16) Hs^2 omega_p^4 and B = (5/4) omega_p^4, from the substitution u = B omega^-4 and Euler's
+    integral (Abramowitz and Stegun 1964, eq. 6.1.1). DNV-RP-C205 clause and equation numbers not confirmed against a copy.
+  formula: S(2 omega_p) = (5/16) Hs^2 exp(-5/64) / (32 omega_p)
+  inputs:
+    Hs: 4.0
+    Tp: 10.0
+    omega_over_omega_p: 2.0
+  input_units:
+    Hs: m
+    Tp: s
+    omega_over_omega_p: '-'
+  outputs:
+    omega: 1.2566370614359172
+    S: 0.22999103161880002
+  output_units:
+    omega: rad/s
+    S: m^2 s/rad
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision with Python math; the relative tolerance covers floating-point
+    rounding only, since the engine evaluates the same expression. No printed answer is compared.
+  use_as_test: true
+- id: longuethiggins1952_exceedance_1
+  description: Probability that a wave height exceeds 1 Hs (Hs 5 m)
+  provenance_type: closed_form_evaluation
+  source: Longuet-Higgins, M. S., On the statistical distribution of the heights of sea waves, Journal of Marine Research
+    11(3), 245-266, 1952
+  source_version: Journal of Marine Research, volume 11, issue 3 (1952)
+  source_section: 'Narrow-band (Rayleigh) wave heights: P(H > h) = exp(-h^2 / H_rms^2) with H_rms^2 = 8 m0, so with Hs = 4
+    sqrt(m0) P(H > h) = exp(-2 (h/Hs)^2); crest amplitude a = H/2 is Rayleigh with scale sigma = sqrt(m0). Section and equation
+    numbers not confirmed against a copy.'
+  formula: P(H > h) = exp(-2 (h/Hs)^2); engine call with crest amplitude h/2 and sigma = Hs/4
+  inputs:
+    Hs: 5.0
+    h: 5.0
+  input_units:
+    Hs: m
+    h: m
+  outputs:
+    P_exceed: 0.1353352832366127
+  output_units:
+    P_exceed: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision with Python math; the relative tolerance covers floating-point
+    rounding only, since the engine evaluates the same expression. No printed answer is compared.
+  use_as_test: true
+- id: longuethiggins1952_exceedance_2
+  description: Probability that a wave height exceeds 1.5 Hs (Hs 8 m)
+  provenance_type: closed_form_evaluation
+  source: Longuet-Higgins, M. S., On the statistical distribution of the heights of sea waves, Journal of Marine Research
+    11(3), 245-266, 1952
+  source_version: Journal of Marine Research, volume 11, issue 3 (1952)
+  source_section: 'Narrow-band (Rayleigh) wave heights: P(H > h) = exp(-h^2 / H_rms^2) with H_rms^2 = 8 m0, so with Hs = 4
+    sqrt(m0) P(H > h) = exp(-2 (h/Hs)^2); crest amplitude a = H/2 is Rayleigh with scale sigma = sqrt(m0). Section and equation
+    numbers not confirmed against a copy.'
+  formula: P(H > h) = exp(-2 (h/Hs)^2); engine call with crest amplitude h/2 and sigma = Hs/4
+  inputs:
+    Hs: 8.0
+    h: 12.0
+  input_units:
+    Hs: m
+    h: m
+  outputs:
+    P_exceed: 0.011108996538242306
+  output_units:
+    P_exceed: '-'
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision with Python math; the relative tolerance covers floating-point
+    rounding only, since the engine evaluates the same expression. No printed answer is compared.
+  use_as_test: true
+- id: longuethiggins1952_quantile_1
+  description: Wave height exceeded by one wave in 1000 (Hs 10 m)
+  provenance_type: closed_form_evaluation
+  source: Longuet-Higgins, M. S., On the statistical distribution of the heights of sea waves, Journal of Marine Research
+    11(3), 245-266, 1952
+  source_version: Journal of Marine Research, volume 11, issue 3 (1952)
+  source_section: 'Narrow-band (Rayleigh) wave heights: P(H > h) = exp(-h^2 / H_rms^2) with H_rms^2 = 8 m0, so with Hs = 4
+    sqrt(m0) P(H > h) = exp(-2 (h/Hs)^2); crest amplitude a = H/2 is Rayleigh with scale sigma = sqrt(m0). Section and equation
+    numbers not confirmed against a copy.'
+  formula: h = Hs sqrt(ln(1/P) / 2); engine call returns the crest amplitude, doubled to a height
+  inputs:
+    Hs: 10.0
+    P_exceed: 0.001
+  input_units:
+    Hs: m
+    P_exceed: '-'
+  outputs:
+    h: 18.584610944249192
+  output_units:
+    h: m
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision with Python math; the relative tolerance covers floating-point
+    rounding only, since the engine evaluates the same expression. No printed answer is compared.
+  use_as_test: true
+- id: cartwright1956_maxima_1
+  description: Narrow-band maxima over 3 h, m0 1.5625 m^2, Tz 8 s
+  provenance_type: closed_form_evaluation
+  source: Cartwright, D. E. and Longuet-Higgins, M. S., The statistical distribution of the maxima of a random function, Proceedings
+    of the Royal Society of London A 237(1209), 212-232, 1956, doi:10.1098/rspa.1956.0173; with Longuet-Higgins (1952), Journal
+    of Marine Research 11(3), 245-266
+  source_version: Proceedings of the Royal Society of London, Series A, volume 237, issue 1209 (1956)
+  source_section: 'Largest of N narrow-band (epsilon = 0) Rayleigh maxima, large N: most probable a_mp = sigma sqrt(2 ln N);
+    expected a_E = sigma (sqrt(2 ln N) + gamma_E / sqrt(2 ln N)), gamma_E = 0.5772156649015329 (Euler''s constant); N = duration
+    / Tz with Tz = 2 pi sqrt(m0/m2). Section and equation numbers not confirmed against a copy.'
+  formula: N = duration/Tz; a_mp = sqrt(m0) sqrt(2 ln N); a_E = a_mp + gamma_E m0 / a_mp; 4 sqrt(m0) significant double amplitude
+  inputs:
+    m0: 1.5625
+    m2: 0.9638285547938826
+    m4: 0.5945379091430812
+    duration: 10800.0
+  input_units:
+    m0: m^2
+    m2: m^2/s^2
+    m4: m^2/s^4
+    duration: s
+  outputs:
+    Tz: 8.0
+    N: 1350.0
+    most_probable_maximum: 4.746004856532122
+    expected_maximum: 4.936038264350347
+    significant_double_amplitude: 5.0
+  output_units:
+    Tz: s
+    N: '-'
+    most_probable_maximum: m
+    expected_maximum: m
+    significant_double_amplitude: m
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision with Python math; the relative tolerance covers floating-point
+    rounding only, since the engine evaluates the same expression. No printed answer is compared.
+  use_as_test: true
+- id: cartwright1956_maxima_2
+  description: Narrow-band maxima over 1 h, m0 4 m^2, Tz 10 s
+  provenance_type: closed_form_evaluation
+  source: Cartwright, D. E. and Longuet-Higgins, M. S., The statistical distribution of the maxima of a random function, Proceedings
+    of the Royal Society of London A 237(1209), 212-232, 1956, doi:10.1098/rspa.1956.0173; with Longuet-Higgins (1952), Journal
+    of Marine Research 11(3), 245-266
+  source_version: Proceedings of the Royal Society of London, Series A, volume 237, issue 1209 (1956)
+  source_section: 'Largest of N narrow-band (epsilon = 0) Rayleigh maxima, large N: most probable a_mp = sigma sqrt(2 ln N);
+    expected a_E = sigma (sqrt(2 ln N) + gamma_E / sqrt(2 ln N)), gamma_E = 0.5772156649015329 (Euler''s constant); N = duration
+    / Tz with Tz = 2 pi sqrt(m0/m2). Section and equation numbers not confirmed against a copy.'
+  formula: N = duration/Tz; a_mp = sqrt(m0) sqrt(2 ln N); a_E = a_mp + gamma_E m0 / a_mp; 4 sqrt(m0) significant double amplitude
+  inputs:
+    m0: 4.0
+    m2: 1.5791367041742972
+    m4: 0.6234181826176155
+    duration: 3600.0
+  input_units:
+    m0: m^2
+    m2: m^2/s^2
+    m4: m^2/s^4
+    duration: s
+  outputs:
+    Tz: 10.0
+    N: 360.0
+    most_probable_maximum: 6.862130299812241
+    expected_maximum: 7.198594715194925
+    significant_double_amplitude: 8.0
+  output_units:
+    Tz: s
+    N: '-'
+    most_probable_maximum: m
+    expected_maximum: m
+    significant_double_amplitude: m
+  tolerance: 1.0e-12
+  tolerance_kind: relative
+  tolerance_basis: Closed-form evaluation in double precision with Python math; the relative tolerance covers floating-point
+    rounding only, since the engine evaluates the same expression. No printed answer is compared.
+  use_as_test: true

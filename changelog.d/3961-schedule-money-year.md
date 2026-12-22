@@ -1,0 +1,1 @@
+- `build_economics_schedule` takes a keyword-only `money_year` that restates the 2024-basis screening CAPEX, OPEX and the 7 % ABEX fallback; supplied and worldenergydata-estimated costs are used as given (#3961).

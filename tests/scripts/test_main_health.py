@@ -1,5 +1,6 @@
 """Exercise the health command offline, including an unrelated green run."""
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -27,7 +28,7 @@ if endpoint.endswith("commits/main"):
     print("b"*40 if case == "moving" and os.path.exists("seen") else head)
     if case == "moving": open("seen","wb").close()
 elif "event=push" in endpoint and "head_sha="+head in endpoint:
-    names = "quality-gates-by-domain.yml quality-gates.yml repo-structure.yml".split()
+    names = "repo-structure.yml pages.yml".split()
     runs = [run(name) for name in names]
     if case == "missing":
         runs[0]["head_sha"] = "b" * 40
@@ -83,3 +84,11 @@ else:
                 "tests/js/sample.test.js",
                 "tests/test_value.py::test_case[2]",
             ]
+
+
+def test_main_health_needs_no_per_merge_gate_runs():
+    """Neither gate workflow runs on a push to main (22 Dec 2026), so neither is required."""
+    spec = importlib.util.spec_from_file_location("main_health", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.REQUIRED == {"repo-structure.yml"}
