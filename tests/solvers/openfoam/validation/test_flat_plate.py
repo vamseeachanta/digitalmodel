@@ -32,8 +32,11 @@ from digitalmodel.solvers.openfoam.validation.flat_plate import (
     _DELTA99_COEFF,
     _PLATE_CD_COEFF,
     BLASIUS_SOLVE_TOLERANCE,
-    extract_plate_delta99_error,
+    blasius_cf,
+    blasius_delta99,
+    extract_plate_blasius_errors,
     extract_plate_mean_cf_error,
+    plate_blasius_errors,
 )
 
 from .conftest import assert_valid_case_dir, solver_capable
@@ -139,23 +142,149 @@ def test_flat_plate_solve_matches_blasius(tmp_path) -> None:
     result = runner.run(case_dir)
     assert result.status == OpenFOAMRunStatus.COMPLETED, result.error_message
 
-    # Local skin friction Cf(Re_x) over the developed region vs 0.664/sqrt(Re_x).
-    mean_err, n = extract_plate_mean_cf_error(case_dir, cfg)
-    assert n >= 50, f"too few plate Cf samples ({n})"
-    assert mean_err <= BLASIUS_SOLVE_TOLERANCE, (
-        f"mean Cf error {mean_err:.1%} exceeds {BLASIUS_SOLVE_TOLERANCE:.0%} "
-        f"(4.7% measured on OpenFOAM v2606)"
+    # #1167 gate at every developed station (1500 <= Re_x <= Re_L): local
+    # Cf(x) and delta99(x) within 5% of Blasius, scaled by the edge velocity.
+    errors = extract_plate_blasius_errors(case_dir, cfg)
+    n_developed = sum(1 for i in range(220) if (i + 0.5) * 0.1 / 220 >= 0.015)
+    assert errors.n_stations == n_developed == 187
+    assert errors.cf_max <= BLASIUS_SOLVE_TOLERANCE, (
+        f"max local Cf error {errors.cf_max:.2%} exceeds {BLASIUS_SOLVE_TOLERANCE:.0%} "
+        f"(mean {errors.cf_mean:.2%}; v2606 max 1.45%)"
     )
+    assert errors.delta99_max <= BLASIUS_SOLVE_TOLERANCE, (
+        f"max delta99 error {errors.delta99_max:.2%} exceeds {BLASIUS_SOLVE_TOLERANCE:.0%} "
+        f"(mean {errors.delta99_mean:.2%}; v2606 max 3.09%)"
+    )
+    # Edge scaling may not hide a wrong outer flow: U_e within 5% of U.
+    assert abs(errors.edge_velocity_ratio - 1.0).max() <= BLASIUS_SOLVE_TOLERANCE
 
-    # Boundary-layer thickness delta99(x) vs 5.0*x/sqrt(Re_x) (#1167 gate).
-    d_mean, d_max, n_d = extract_plate_delta99_error(case_dir, cfg)
-    assert n_d >= 50, f"too few delta99 stations ({n_d})"
-    assert d_max <= BLASIUS_SOLVE_TOLERANCE, (
-        f"max delta99 error {d_max:.1%} exceeds {BLASIUS_SOLVE_TOLERANCE:.0%} "
-        f"(mean {d_mean:.1%}; 4.3% max measured on OpenFOAM v2606)"
-    )
+    # Inlet-velocity mean kept as a coarse cross-check (v2606: 4.65%).
+    mean_err, n = extract_plate_mean_cf_error(case_dir, cfg)
+    assert n == 187
+    assert mean_err <= BLASIUS_SOLVE_TOLERANCE
 
 
 def test_solve_tolerance_is_the_issue_gate() -> None:
     """#1167 asks for Cf and delta99 within 5%; the solve test uses that gate."""
     assert BLASIUS_SOLVE_TOLERANCE == BLASIUS_TOLERANCE == 0.05
+
+
+# --------------------------------------------------------------------------- #
+#  Extractor logic on synthetic fields — always run (no OpenFOAM, no pyvista)  #
+# --------------------------------------------------------------------------- #
+
+# 220 plate faces over 0.1 m as in the builder; 187 lie at Re_x >= 1500.
+_PLATE_X = [(i + 0.5) * 0.1 / 220 for i in range(220)]
+
+
+def _exact_fields(edge_ratio: float = 1.0):
+    """Fields that match Blasius exactly at every developed station.
+
+    Each column holds two cells at 0.9*d and 1.1*d with u = [0.98, 1] U_e,
+    so the 0.99 U_e crossing is exactly d = 5x/sqrt(Re_e); the wall shear
+    gives Cf = 0.664/sqrt(Re_e) on U_e.
+    """
+    cfg = FlatPlateConfig()
+    u_e = edge_ratio * cfg.free_stream_velocity
+    tau, cx, cy, cu = [], [], [], []
+    for x in _PLATE_X:
+        re_e = u_e * x / cfg.nu
+        tau.append(0.5 * u_e**2 * blasius_cf(re_e))
+        d = blasius_delta99(x, re_e)
+        cx += [x, x]
+        cy += [0.9 * d, 1.1 * d]
+        cu += [0.98 * u_e, u_e]
+    return cfg, list(_PLATE_X), tau, cx, cy, cu
+
+
+def test_exact_fields_give_zero_error_at_all_187_stations() -> None:
+    cfg, px, tau, cx, cy, cu = _exact_fields(edge_ratio=1.027)
+    e = plate_blasius_errors(px, tau, cx, cy, cu, cfg)
+    assert e.n_stations == 187
+    assert e.cf_max == pytest.approx(0.0, abs=1e-12)
+    assert e.delta99_max == pytest.approx(0.0, abs=1e-12)
+    assert e.edge_velocity_ratio == pytest.approx(1.027)
+
+
+def test_one_local_cf_failure_is_caught_although_the_mean_passes() -> None:
+    # One station 6% high: mean 6%/187 = 0.032%, max 6%.
+    cfg, px, tau, cx, cy, cu = _exact_fields()
+    tau[-1] *= 1.06
+    e = plate_blasius_errors(px, tau, cx, cy, cu, cfg)
+    assert e.cf_mean < 0.001
+    assert e.cf_max == pytest.approx(0.06)
+    assert e.cf_max > BLASIUS_SOLVE_TOLERANCE
+
+
+def test_column_whose_first_cell_exceeds_99_percent_is_not_dropped() -> None:
+    # Review counterexample: u = [1, 1] at [0.9d, 1.1d]. Interpolating from
+    # the no-slip wall gives 0.99*0.9d = 0.891d, a 10.9% error.
+    cfg, px, tau, cx, cy, cu = _exact_fields()
+    cu[-2] = cu[-1]
+    e = plate_blasius_errors(px, tau, cx, cy, cu, cfg)
+    assert e.n_stations == 187
+    assert e.delta99_max == pytest.approx(0.109)
+    assert e.delta99_max > BLASIUS_SOLVE_TOLERANCE
+
+
+def test_missing_or_invalid_column_raises() -> None:
+    cfg, px, tau, cx, cy, cu = _exact_fields()
+    with pytest.raises(ValueError, match="no cell column"):
+        plate_blasius_errors(px, tau, cx[:-2], cy[:-2], cu[:-2], cfg)
+    cu[-1] = cu[-2] = 0.0
+    with pytest.raises(ValueError, match="no positive velocity"):
+        plate_blasius_errors(px, tau, cx, cy, cu, cfg)
+
+
+class _FakeReader:
+    """Stands in for pyvista.OpenFOAMReader; records nothing on disk."""
+
+    def __init__(self, path, fields):
+        self.path, self.time_values, self._fields = path, [0.0, 800.0], fields
+
+    def set_active_time_value(self, value):
+        pass
+
+    def enable_all_patch_arrays(self):
+        pass
+
+    def read(self):
+        import numpy as np
+        from types import SimpleNamespace as NS
+
+        _, px, tau, cx, cy, cu = self._fields
+        plate_pts = np.column_stack([px, np.zeros(len(px)), np.zeros(len(px))])
+        wss = np.column_stack([tau, np.zeros(len(tau)), np.zeros(len(tau))])
+        cell_pts = np.column_stack([cx, cy, np.zeros(len(cx))])
+        vel = np.column_stack([cu, np.zeros(len(cu)), np.zeros(len(cu))])
+        plate = NS(cell_centers=lambda: NS(points=plate_pts, cell_data={"wallShearStress": wss}))
+        internal = NS(cell_centers=lambda: NS(points=cell_pts, cell_data={"U": vel}))
+        return {"boundary": {"plate": plate}, "internalMesh": internal}
+
+
+@pytest.fixture
+def fake_pyvista(monkeypatch):
+    import sys
+    from types import SimpleNamespace as NS
+
+    fields = _exact_fields()
+    monkeypatch.setitem(
+        sys.modules, "pyvista", NS(OpenFOAMReader=lambda path: _FakeReader(path, fields))
+    )
+    return fields
+
+
+@pytest.mark.parametrize(
+    "extract", [extract_plate_blasius_errors, extract_plate_mean_cf_error]
+)
+def test_readers_keep_an_existing_marker_file(tmp_path, fake_pyvista, extract) -> None:
+    marker = tmp_path / "fp.foam"
+    marker.write_text("keep")
+    extract(tmp_path, FlatPlateConfig())
+    assert marker.read_text() == "keep"
+
+
+def test_reader_creates_the_marker_when_absent(tmp_path, fake_pyvista) -> None:
+    e = extract_plate_blasius_errors(tmp_path, FlatPlateConfig())
+    assert (tmp_path / "fp.foam").read_text() == ""
+    assert e.n_stations == 187
