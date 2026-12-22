@@ -274,9 +274,11 @@ def dynamics_rate(model, wall_s: float) -> dict:
 
     ``run_one`` calls this only after ``_verify`` has confirmed on the reopened
     result that ``simulationComplete`` is True and the simulation reached its
-    stop time; a run that fails load, statics, dynamics, save, reopen or verify
-    gets ``dynamics_unverified`` instead (wall time and reason, no rate). An
-    extraction failure after verification keeps the rate.
+    stop time. A run that has a dynamics timing and then fails dynamics, save,
+    reopen or verify gets ``dynamics_unverified`` instead (wall time and
+    reason, no rate). A run that fails load, prepare or statics has no
+    dynamics timing and keeps ``dynamics_evidence`` None. An extraction
+    failure after verification keeps the rate.
 
     Simulated duration = ``StopTime - StartTime`` of ``model.simulationTimeStatus``
     (OrcaFlex time starts at the negative build-up start, so the build-up
