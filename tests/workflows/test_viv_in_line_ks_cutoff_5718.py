@@ -9,6 +9,8 @@ these tests.
 """
 
 import math
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -95,3 +97,53 @@ def test_declared_in_line_block_keeps_its_own_band_above_the_cutoff():
     in_line = SimpleNamespace(band=(1.0, 4.5), maximum_amplitude=lambda lo, hi: 0.1)
     (row,) = _rows(2.0, 2.0, in_line)
     assert row["il_lock_in"] is True
+
+
+def test_vr_3p8_locks_both_ways_and_escalates_by_t7_not_t8():
+    """V_R = 3.8 lies inside CF [3, 16] and IL [1, 4.5]; the CF response curve covers 4 to 8.
+
+    So both flags are set, the modelled CF amplitude is zero and T7 escalates. The
+    retired T8 (a gap between the bands) cannot occur.
+    """
+    (row,) = _rows(3.8, LOW_KS)
+    assert row["cf_lock_in"] is True
+    assert row["il_lock_in"] is True
+    assert row["A_over_D"] == 0.0
+    viv = SimpleNamespace(reynolds_number=1e5)
+    reasons = workflow._escalation_reasons({"unit_modal_stress_MPa": 10.0}, [row], viv)
+    assert any(reason.startswith("T7") for reason in reasons)
+    assert not any(reason.startswith("T8") for reason in reasons)
+
+
+ROOT = Path(__file__).resolve().parents[2]
+PACK = ROOT / "src/digitalmodel/viv_screening/docs/agent-pack.md"
+
+
+def _cited_lines(cell):
+    """Source text of every [path:La-Lb] citation in a table cell."""
+    for path, start, end in re.findall(r"\[([^\]:]+\.py):L(\d+)-L(\d+)\]", cell):
+        lines = (ROOT / path).read_text(encoding="utf-8").splitlines()
+        yield "\n".join(lines[int(start) - 1:int(end)])
+
+
+@pytest.mark.parametrize("criterion, symbols", [
+    ("CF lock-in", ["def _mode_rows", "CF_LOCK_IN_VR = ", "CF_LOCK_IN_VR_LOW_MASS_RATIO: Band"]),
+    ("IL lock-in", ["IL_LOCK_IN_KS_MAX", "in_line is None", "IL_LOCK_IN_VR: Band"]),
+    ("Stability and CF amplitude", [
+        "def stability_parameter", "def estimate_response_amplitude", "CF_RESPONSE_VR_RANGE = ",
+    ]),
+])
+def test_agent_pack_criteria_cite_the_5718_code(criterion, symbols):
+    """The published criteria rows cite the code that applies them, at the #5718 revision."""
+    text = PACK.read_text(encoding="utf-8")
+    (row,) = [line for line in text.splitlines() if line.startswith(f"| {criterion} |")]
+    assert "#5718 ab069464a" in row
+    cited = "\n".join(_cited_lines(row.rsplit("|", 2)[1]))
+    for symbol in symbols:
+        assert symbol in cited, symbol
+
+
+def test_agent_pack_labels_t8_historical():
+    text = PACK.read_text(encoding="utf-8")
+    assert "T8 withholds a pass" not in text
+    assert "#5193 retired T8" in text
