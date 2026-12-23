@@ -1,0 +1,92 @@
+# Published residual-curvature (RC) method results for the #5841 benchmark.
+#
+# One entry per source. Values only: no figures, no transcribed text.
+# status:
+#   values_entered   numbers below are quoted from the source; each carries
+#                    the quantity, unit, location in the source and a test
+#                    tolerance
+#   trend_only       numbers exist but the inputs that produced them are not
+#                    published, so only the shape of the result is compared
+#   not_established  no number is entered; `gap` names the missing evidence
+#
+# A source moves to values_entered only when a reader with lawful access to
+# the full text enters the numbers and their location; a second reader checks
+# them against the source before the test tolerance is set.
+schema_version: 1
+retrieved: "2026-12-23"
+sources:
+  - id: issue-5841-post
+    title: "Independent 1 km RC-length benchmark (practitioner post cited in issue #5841)"
+    kind: practitioner post, not peer reviewed
+    url: https://lnkd.in/p/gKfrgEQn
+    status: trend_only
+    values:
+      - {quantity: max screening index at full operation, rc_length_m: 20, value: 1.696, unit: "-"}
+      - {quantity: max screening index at full operation, rc_length_m: 40, value: 0.880, unit: "-"}
+      - {quantity: max screening index at full operation, rc_length_m: 60, value: 0.882, unit: "-"}
+    gap: >-
+      Pipe, soil, load and criterion inputs are not published and the
+      criterion ("C107") has no confirmed standard or edition; the trend
+      (index falls through 1 between 20 and 40 m, crown to side lobe between
+      40 and 60 m) is tested in tests/subsea/pipeline/test_lateral_buckling_rc.py.
+  - id: omae2015-41848
+    title: "Teigen and Ibrahim (2015), OMAE2015-41848 (cited by the issue source)"
+    kind: conference paper
+    url: null
+    status: not_established
+    gap: >-
+      Full text is behind a publisher paywall; the paper's host is not
+      reachable from the worker sandbox. No RC length, radius, spacing or
+      initiation value is entered.
+  - id: omae2020-v004t04a033
+    title: "Analytical Formulae for the Lateral Buckling Behaviour of Pipelines Installed With Residual Curvature (OMAE2020)"
+    kind: conference paper
+    url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2020/84355/V004T04A033/1092793
+    status: not_established
+    gap: >-
+      The abstract gives no numbers. The paper's closed-form initiation force
+      would be the most direct comparator for the RC solver; its full text is
+      paywalled and the host is not reachable from the worker sandbox.
+  - id: omae2020-v004t04a030
+    title: "Feasibility Study of Lateral Buckling Using Residual Curvature Method for Deep Water Pipelines (OMAE2020)"
+    kind: conference paper
+    url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2020/84355/V004T04A030/1092776
+    status: not_established
+    gap: Abstract gives no numbers; full text paywalled and not reachable.
+  - id: otc-29603-ms
+    title: "Residual Curvature Method of Mitigating Lateral Buckling for HPHT PIP System (OTC 2019)"
+    kind: conference paper
+    url: https://onepetro.org/OTCONF/proceedings/19OTC/3-19OTC/D031S038R007/181464
+    status: not_established
+    gap: Abstract gives no numbers; full text paywalled and not reachable.
+  - id: omae2017-v05bt04a016
+    title: "Benefits and Deep Water Install Ability Challenges of Residual Curvature Method for Lateral Buckling Mitigation (OMAE2017)"
+    kind: conference paper
+    url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2017/57700/V05BT04A016/280277
+    status: not_established
+    gap: Abstract gives no numbers; full text paywalled and not reachable.
+  - id: omae2017-v05bt04a025
+    title: "Installation of the Residual Curvature Method for Reeled Pipe in Pipe (OMAE2017)"
+    kind: conference paper
+    url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2017/57700/V05BT04A025/280315
+    status: not_established
+    gap: Abstract gives no numbers; full text paywalled and not reachable.
+  - id: omae2022-v003t04a025
+    title: "Methodology for Installation of Under-Straight Pipe for Lateral Buckling Mitigation (OMAE2022)"
+    kind: conference paper
+    url: https://asmedigitalcollection.asme.org/OMAE/proceedings-abstract/OMAE2022/V003T04A025/1147650
+    status: not_established
+    gap: >-
+      The abstract says RC length, residual plastic strain and ramp angle are
+      varied but gives no values; full text paywalled and not reachable.
+  - id: uis-11250-2461143
+    title: "Pipelay with Residual Curvature (University of Stavanger master's thesis, open repository)"
+    kind: thesis, open access
+    url: https://uis.brage.unit.no/uis-xmlui/handle/11250/2461143
+    status: not_established
+    gap: >-
+      Open-access full text, but the repository host is not in the worker
+      sandbox's allowed network domains. The abstract reports, without
+      numbers, that the method was first used on a Norwegian Sea project in
+      2012 and that every RC section triggered a buckle. Enter values from
+      the thesis tables in a session that can reach the host.
