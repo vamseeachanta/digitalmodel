@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subsea pipeline module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>Subsea pipeline module analysis</h1><p>Pressure and local-buckling screening, free-span natural frequency and free thermal growth</p></header>
+<nav aria-label="Evidence"><a href="results.json">Canonical results</a> · <a href="manifest.json">Byte manifest</a> · <a href="README.md">Rebuild instructions</a> · <a href="#changes-panel">Change history</a></nav>
+<h2 id="s1">1. Summary</h2>
+<p>The public functions in scope reproduce independent hand values for every number in this report [H1 to H6]. For the synthetic 323.9 mm × 15.9 mm pipe the simplified containment utilisation is 0.670 and the simplified local-buckling interaction is 0.830; both are screening numbers against 1.0, not DNV-OS-F101 (2013) or DNV-ST-F101 checks, because the package states that its expressions and default factors are not the standard's (section 8). A 30 m pinned-pinned span under 100 kN of effective compression has an in-line natural frequency of 0.551 Hz and a cross-flow natural frequency of 0.549 Hz. The review found no defect that required a code change; four observations are recorded in section 8. Standard compliance is NOT_EVALUATED.</p>
+<h3>Revision history</h3><table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead><tbody><tr><td>A</td><td>2026-12-22</td><td>Initial module report for #3313: public API inventory of the pressure and local-buckling screen, the free-span natural frequency and free thermal growth, hand-checked synthetic values; the review found no defect requiring a change.</td></tr></tbody></table>
+<h2 id="s2">2. Context and scope</h2>
+<p>Reviewed source revision: <code>9a5884c4697f7dbf6a6c4bada23fc23e76f14670</code>. The manifest binds the exact source bytes. <code>subsea/pipeline</code> holds about thirty modules; this report covers the three public entry points named in the issue title for pressure, buckling and span checks that run without a configuration file: the simplified pressure-containment and local-buckling screen [C], the DNV-RP-F105 free-span natural frequency [F] and free thermal growth [X]. The DNV pressure workflow, lateral and upheaval buckling, Hobbs lateral buckling, the rest of the free-span chain (onset, response, fatigue, allowable length) and the legacy configuration classes are outside this revision; each carries its own tests. No licensed solver is run.</p>
+<table><thead><tr><th>Source</th><th>Public functions and classes (parameter names)</th><th>Input → output and units</th></tr></thead><tbody><tr><td><a href="../../../../src/digitalmodel/subsea/pipeline/simplified_checks.py">simplified_checks</a></td><td><code>burst_pressure_capacity(D, t, f_y, f_u, alpha_U, alpha_fab) [line 82]<br>pressure_containment_check(P_li, D, t, f_y, f_u, gamma_m, gamma_SCPC, alpha_U, alpha_fab) [line 114]<br>local_buckling_combined_loading(D, t, f_y, M, S, delta_p, gamma_m, gamma_SC) [line 164]<br>von_mises_equivalent_stress(sigma_l, sigma_h, tau) [line 231]<br>buckle_arrest_capacity(D, t, f_y, gamma_m) [line 257]</code></td><td>D, t m; f_y, f_u, pressures and stresses Pa; M N m; S N; factors dimensionless → capacity Pa, utilisation, stress Pa, force N</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py">span_natural_frequency</a></td><td><code>SpanNaturalFrequency [line 126]<br>SpanNaturalFrequency.critical_compressive_load_N [line 172]<br>SpanNaturalFrequency.is_axially_stable [line 177]<br>SpanNaturalFrequency.require_axial_stability() [line 181]<br>SpanNaturalFrequency.fn_IL() [line 220]<br>SpanNaturalFrequency.fn_CF() [line 224]<br>SpanNaturalFrequency.compute() [line 231]</code></td><td>PipeSpanInput in m, Pa, kg/m³, N → frequencies Hz, EI N m², effective mass kg/m, Euler load N</td></tr><tr><td><a href="../../../../src/digitalmodel/subsea/pipeline/thermal_expansion.py">thermal_expansion</a></td><td><code>free_thermal_expansion(length, thermal_expansion_coefficient, temperature_change) [line 20]</code></td><td>length in any unit, coefficient per K, ΔT K → growth in the length unit</td></tr></tbody></table>
+<h2 id="s3">3. Input basis</h2>
+<p>All inputs are synthetic SI values: a 323.9 mm × 15.9 mm line pipe with 450 MPa yield and 535 MPa tensile strength. The partial factors are the package defaults (γ_m = 1.15, γ_SCPC = 1.05, γ_SC = 1.138, α_U = 0.96, α_fab = 0.85), which the package itself marks as not checked against the standard. The span uses the <code>PipeSpanInput</code> defaults for steel (207 GPa, 7850 kg/m³) and sea water (1025 kg/m³).</p>
+<table><thead><tr><th>Input</th><th>Value</th></tr></thead><tbody><tr><td><code>outer_diameter_m</code></td><td>0.3239</td></tr><tr><td><code>wall_thickness_m</code></td><td>0.0159</td></tr><tr><td><code>yield_strength_Pa</code></td><td>450000000.0</td></tr><tr><td><code>tensile_strength_Pa</code></td><td>535000000.0</td></tr><tr><td><code>incidental_pressure_Pa</code></td><td>20000000.0</td></tr><tr><td><code>bending_moment_Nm</code></td><td>300000.0</td></tr><tr><td><code>effective_axial_force_N</code></td><td>500000.0</td></tr><tr><td><code>internal_overpressure_Pa</code></td><td>10000000.0</td></tr><tr><td><code>longitudinal_stress_Pa</code></td><td>100000000.0</td></tr><tr><td><code>hoop_stress_Pa</code></td><td>200000000.0</td></tr><tr><td><code>shear_stress_Pa</code></td><td>20000000.0</td></tr><tr><td><code>span_length_m</code></td><td>30.0</td></tr><tr><td><code>span_seabed_gap_m</code></td><td>0.1</td></tr><tr><td><code>span_sag_m</code></td><td>0.05</td></tr><tr><td><code>span_effective_axial_force_N</code></td><td>-100000.0</td></tr><tr><td><code>span_content_density_kgm3</code></td><td>900.0</td></tr><tr><td><code>pipeline_length_m</code></td><td>1000.0</td></tr><tr><td><code>expansion_coefficient_per_K</code></td><td>1.17e-05</td></tr><tr><td><code>temperature_change_K</code></td><td>60.0</td></tr></tbody></table>
+<h2 id="s4">4. Method</h2>
+<p>[C] f_cb = α_U min(f_y, f_u/1.15); P_b = (2t/D) f_cb α_fab; containment utilisation P_li γ_m γ_SCPC / P_b. Local buckling U = (M/M_c)² + Δp/p_c + |S|/S_c with R = t f_y/(γ_m γ_SC), S_c = π D R, M_c = S_c D/4 and p_c = 2R/D. Von Mises for plane stress √(σ_l² − σ_l σ_h + σ_h² + 3τ²). Buckle-arrest expression 10.7 f_y t² (t/D)^0.4 / γ_m. [F] f_n = C1/(2π L²) √(EI/m_e) √(1 + C_e (δ/D)²) √(1 + S/P_cr), with C1 = 9.87 (pinned-pinned), C_e = 0.4 in-line and 0.2 cross-flow, P_cr = π² EI/L² and m_e = steel + contents + C_a ρ_w π D²/4, C_a = 0.68 + 1.6/(1 + 5 e/D) below e/D = 0.8. [X] ΔL = L α ΔT.</p>
+<h2 id="s5">5. Worked calculation</h2>
+<p>[H1] 535/1.15 = 465.2 MPa exceeds 450 MPa, so f_cb = 0.96 × 450 = 432 MPa; P_b = 2 × 0.0159/0.3239 × 432 × 0.85 MPa; utilisation 20 × 1.15 × 1.05 / P_b.</p>
+<p>[H2] R = 0.0159 × 450×10⁶ / (1.15 × 1.138) N/m; S_c = π × 0.3239 × R; M_c = S_c × 0.3239/4; p_c = 2R/0.3239; U = (300×10³/M_c)² + 10×10⁶/p_c + 500×10³/S_c.</p>
+<p>[H3] √(100² − 100 × 200 + 200² + 3 × 20²) = √31200 MPa.</p>
+<p>[H4] 10.7 × 450×10⁶ × 0.0159² × (0.0159/0.3239)^0.4 / 1.15 N.</p>
+<p>[H5] ID = 0.2921 m; EI = 207×10⁹ × π/64 × (0.3239⁴ − 0.2921⁴); e/D = 0.1/0.3239, C_a = 0.68 + 1.6/(1 + 5 e/D); m_e = 7850 π/4 (0.3239² − 0.2921²) + 900 π/4 × 0.2921² + C_a × 1025 × π/4 × 0.3239²; P_cr = π² EI/30²; f_n = 9.87/(2π × 900) √(EI/m_e) √(1 + C_e (0.05/0.3239)²) √(1 − 100×10³/P_cr).</p>
+<p>[H6] 1000 × 1.17×10⁻⁵ × 60 = 0.702 m.</p>
+<h2 id="s6">6. Checks</h2>
+<p>The report tests [Q] compare the canonical results and a fresh run of the public functions with H1 to H6 at relative tolerance 1e-12, which covers floating-point and 13-digit serialization roundoff; absolute tolerance is zero. A negative control changes a delivered value, regenerates an internally consistent report and manifest, and requires the hand checks to fail. Two clean builds must give identical bytes, and every manifest digest is read back. The existing module tests [T] carry further hand values and input refusals.</p>
+<h2 id="s7">7. Results</h2>
+<p>Every cell is formatted from the canonical results; values carry 13 significant digits in <a href="results.json">results.json</a> and are shown here to three decimals.</p>
+<table><thead><tr><th>Pressure and buckling quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Simplified burst capacity P_b</td><td>36.051</td><td>MPa</td><td>[C, H1]</td></tr><tr><td>Containment utilisation, P_li = 20 MPa</td><td>0.670</td><td>dimensionless</td><td>[C, H1]</td></tr><tr><td>Local-buckling interaction utilisation</td><td>0.830</td><td>dimensionless</td><td>[C, H2]</td></tr><tr><td>Von Mises equivalent stress</td><td>176.635</td><td>MPa</td><td>[C, H3]</td></tr><tr><td>Buckle-arrest expression (a force, see section 8)</td><td>317.020</td><td>kN</td><td>[C, H4]</td></tr></tbody></table>
+<table><thead><tr><th>Span and thermal quantity</th><th>Value</th><th>Unit</th><th>Basis</th></tr></thead><tbody><tr><td>Bending stiffness EI</td><td>37.865</td><td>MN m²</td><td>[F, H5]</td></tr><tr><td>Effective mass m_e</td><td>291.638</td><td>kg/m</td><td>[F, H5]</td></tr><tr><td>Euler compressive load, pinned-pinned</td><td>415.234</td><td>kN</td><td>[F, H5]</td></tr><tr><td>In-line natural frequency</td><td>0.551</td><td>Hz</td><td>[F, H5]</td></tr><tr><td>Cross-flow natural frequency</td><td>0.549</td><td>Hz</td><td>[F, H5]</td></tr><tr><td>Free thermal growth over 1000 m</td><td>0.702</td><td>m</td><td>[X, H6]</td></tr></tbody></table>
+<details><summary>Canonical calculation data</summary><pre>{
+  &quot;inputs&quot;: {
+    &quot;bending_moment_Nm&quot;: 300000.0,
+    &quot;effective_axial_force_N&quot;: 500000.0,
+    &quot;expansion_coefficient_per_K&quot;: 1.17e-05,
+    &quot;hoop_stress_Pa&quot;: 200000000.0,
+    &quot;incidental_pressure_Pa&quot;: 20000000.0,
+    &quot;internal_overpressure_Pa&quot;: 10000000.0,
+    &quot;longitudinal_stress_Pa&quot;: 100000000.0,
+    &quot;outer_diameter_m&quot;: 0.3239,
+    &quot;pipeline_length_m&quot;: 1000.0,
+    &quot;shear_stress_Pa&quot;: 20000000.0,
+    &quot;span_content_density_kgm3&quot;: 900.0,
+    &quot;span_effective_axial_force_N&quot;: -100000.0,
+    &quot;span_length_m&quot;: 30.0,
+    &quot;span_sag_m&quot;: 0.05,
+    &quot;span_seabed_gap_m&quot;: 0.1,
+    &quot;temperature_change_K&quot;: 60.0,
+    &quot;tensile_strength_Pa&quot;: 535000000.0,
+    &quot;wall_thickness_m&quot;: 0.0159,
+    &quot;yield_strength_Pa&quot;: 450000000.0
+  },
+  &quot;pressure&quot;: {
+    &quot;buckle_arrest_expression_N&quot;: 317020.3712868,
+    &quot;burst_capacity_Pa&quot;: 36051126.89102,
+    &quot;containment_utilisation&quot;: 0.6698819727052,
+    &quot;local_buckling_utilisation&quot;: 0.8295791026119,
+    &quot;von_mises_Pa&quot;: 176635217.3266
+  },
+  &quot;span&quot;: {
+    &quot;EI_Nm2&quot;: 37864772.2177,
+    &quot;critical_compressive_load_N&quot;: 415233.6916956,
+    &quot;effective_mass_kg_per_m&quot;: 291.6380851888,
+    &quot;fn_crossflow_Hz&quot;: 0.5492787567917,
+    &quot;fn_inline_Hz&quot;: 0.5505799204549
+  },
+  &quot;thermal_growth_m&quot;: 0.702
+}
+</pre></details>
+<h2 id="s8">8. Limits / NOT_EVALUATED and review findings</h2>
+<p>No defect requiring a code change was found in the functions in scope. Observations, without a change:</p>
+<ul><li>O1. The module docstring of [C] names its source as DNV-OS-F101 (2013) Section 5, the edition before DNV renamed the standard DNV-ST-F101; clause equivalence between the two editions is not established. Its burst and combined-loading expressions are simplified forms, not that standard's equations, and the default factors are not checked against it; the docstring states this. A utilisation below 1.0 does not show code compliance.</li>
+<li>O2. <code>buckle_arrest_capacity</code> returns a force in N, not a pressure, and its coefficient 10.7 has no qualified source; it is reported here only as the value of the expression and should not be compared with a pressure.</li>
+<li>O3. [F] codes C1 = 9.87 for pinned-pinned ends where its comment reads π² (9.8696); the coded value is 0.004 % higher, and so is the frequency. The value is kept so that existing results are unchanged.</li>
+<li>O4. [F] applies the axial and sag corrections as separate square-root factors. Whether the cited DNV-RP-F105 edition combines them in one root is not established; the licensed edition was not available to this review. For this case the separate roots give an in-line frequency 0.149 % lower and a cross-flow frequency 0.075 % lower than one combined root √(1 + S/P_cr + C_e (δ/D)²).</li></ul>
+<p>DNV-ST-F101 pressure containment, collapse and combined loading, and DNV-RP-F105 onset, response and fatigue, are NOT_EVALUATED by this report.</p>
+<h2 id="s9">9. Way forward</h2>
+<p>The DNV pressure workflow and the free-span onset and fatigue chain should receive their own report revisions with hand-checked values. O4 should be settled against the licensed DNV-RP-F105 edition before the frequency carries a compliance verdict.</p>
+<h2 id="s10">10. References and evidence</h2>
+<ul><li>[C] <a href="../../../../src/digitalmodel/subsea/pipeline/simplified_checks.py">src/digitalmodel/subsea/pipeline/simplified_checks.py</a>: simplified pressure and local-buckling screen.</li>
+<li>[F] <a href="../../../../src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py">src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py</a>: free-span natural frequency.</li>
+<li>[X] <a href="../../../../src/digitalmodel/subsea/pipeline/thermal_expansion.py">src/digitalmodel/subsea/pipeline/thermal_expansion.py</a>: free thermal growth; OpenStax University Physics Volume 2 (2016), section 1.3, equation 1.2, as cited in the module.</li>
+<li>[T] <a href="../../../../tests/subsea/pipeline/test_simplified_checks.py">tests/subsea/pipeline/test_simplified_checks.py</a>, <a href="../../../../tests/subsea/pipeline/test_free_span_natural_frequency_5050.py">tests/subsea/pipeline/test_free_span_natural_frequency_5050.py</a>, <a href="../../../../tests/subsea/pipeline/test_thermal_expansion.py">tests/subsea/pipeline/test_thermal_expansion.py</a>: existing module tests.</li>
+<li>[A] <a href="../../../../src/digitalmodel/subsea/pipeline/docs/agent-pack.md">src/digitalmodel/subsea/pipeline/docs/agent-pack.md</a>: module knowledge pack.</li>
+<li>[Q] <a href="../../../../tests/reporting/test_subsea_pipeline_module_report.py">tests/reporting/test_subsea_pipeline_module_report.py</a>: hand checks, negative control, links and byte rebuild.</li>
+<li>[H1] to [H6]: hand calculations in section 5.</li></ul>
+<p>Source register bound by the manifest:</p><ul><li><a href="../../../../src/digitalmodel/subsea/pipeline/simplified_checks.py">src/digitalmodel/subsea/pipeline/simplified_checks.py</a>; SHA-256: <code>fd11f40453debea4f11106fef184d1b22b62109f964c0ff695bdc160bd06c111</code></li><li><a href="../../../../src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py">src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py</a>; SHA-256: <code>b03b701904e271f5fea8b327db3ef73d83d6b34fda35100e9ba15e39f2688b54</code></li><li><a href="../../../../src/digitalmodel/subsea/pipeline/thermal_expansion.py">src/digitalmodel/subsea/pipeline/thermal_expansion.py</a>; SHA-256: <code>3628ac26e1485bce830405b72559e02f533e6a9d7a9dfeba00e0c3ad2bba6f2d</code></li><li><a href="../../../../src/digitalmodel/subsea/pipeline/free_span/models.py">src/digitalmodel/subsea/pipeline/free_span/models.py</a>; SHA-256: <code>526a4562c36456d8442bcc03cad6b3a092a893ec7d99a50f5f07717f08c2fe2e</code></li><li><a href="../../../../src/digitalmodel/common/_screening.py">src/digitalmodel/common/_screening.py</a>; SHA-256: <code>5e4eecbc6695121dd69a2b7ea59916767c4a7ac006f3972684b50b079fb4e4a9</code></li><li><a href="../../../../src/digitalmodel/subsea/pipeline/docs/agent-pack.md">src/digitalmodel/subsea/pipeline/docs/agent-pack.md</a>; SHA-256: <code>493bcdff705660432a82cd904ab290b8c443f8b345a0508f44d28cb5d2740574</code></li><li><a href="../../../../tests/subsea/pipeline/test_simplified_checks.py">tests/subsea/pipeline/test_simplified_checks.py</a>; SHA-256: <code>f06baacbc656f04c3a2034d2a9f83c7b873b2b79e60c4feb0572f9f416e6efa0</code></li><li><a href="../../../../tests/subsea/pipeline/test_free_span_natural_frequency_5050.py">tests/subsea/pipeline/test_free_span_natural_frequency_5050.py</a>; SHA-256: <code>1160ce705c6149ce9bcb0ef57e9fd2d81556c006665a398009355065743d9f57</code></li><li><a href="../../../../tests/subsea/pipeline/test_thermal_expansion.py">tests/subsea/pipeline/test_thermal_expansion.py</a>; SHA-256: <code>0b2a7755b10a929a93d95c9a609c8c94ba15b312fab044f795a54c1a94518f62</code></li><li><a href="../../../../tests/reporting/test_subsea_pipeline_module_report.py">tests/reporting/test_subsea_pipeline_module_report.py</a>; SHA-256: <code>b3b19db4f4b49c76e94a56d446d7bda3f821e365607d1a061d229f0ac23fe313</code></li><li><a href="../../../../docs/api/_assets/brand.css">docs/api/_assets/brand.css</a>; SHA-256: <code>a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a</code></li><li><a href="../../../../docs/api/cfd/turbulent-flat-plate-verification.html">docs/api/cfd/turbulent-flat-plate-verification.html</a>; SHA-256: <code>bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25</code></li></ul>
+<details id="changes-panel"><summary>Change history</summary><pre>[
+  {
+    &quot;change&quot;: &quot;Initial module report for #3313: public API inventory of the pressure and local-buckling screen, the free-span natural frequency and free thermal growth, hand-checked synthetic values; the review found no defect requiring a change.&quot;,
+    &quot;date&quot;: &quot;2026-12-22&quot;,
+    &quot;revision&quot;: &quot;A&quot;
+  }
+]
+</pre><a href="changes.json">Machine-readable change history</a></details>
+<script id="calculation" type="application/json">{
+  "inputs": {
+    "bending_moment_Nm": 300000.0,
+    "effective_axial_force_N": 500000.0,
+    "expansion_coefficient_per_K": 1.17e-05,
+    "hoop_stress_Pa": 200000000.0,
+    "incidental_pressure_Pa": 20000000.0,
+    "internal_overpressure_Pa": 10000000.0,
+    "longitudinal_stress_Pa": 100000000.0,
+    "outer_diameter_m": 0.3239,
+    "pipeline_length_m": 1000.0,
+    "shear_stress_Pa": 20000000.0,
+    "span_content_density_kgm3": 900.0,
+    "span_effective_axial_force_N": -100000.0,
+    "span_length_m": 30.0,
+    "span_sag_m": 0.05,
+    "span_seabed_gap_m": 0.1,
+    "temperature_change_K": 60.0,
+    "tensile_strength_Pa": 535000000.0,
+    "wall_thickness_m": 0.0159,
+    "yield_strength_Pa": 450000000.0
+  },
+  "pressure": {
+    "buckle_arrest_expression_N": 317020.3712868,
+    "burst_capacity_Pa": 36051126.89102,
+    "containment_utilisation": 0.6698819727052,
+    "local_buckling_utilisation": 0.8295791026119,
+    "von_mises_Pa": 176635217.3266
+  },
+  "span": {
+    "EI_Nm2": 37864772.2177,
+    "critical_compressive_load_N": 415233.6916956,
+    "effective_mass_kg_per_m": 291.6380851888,
+    "fn_crossflow_Hz": 0.5492787567917,
+    "fn_inline_Hz": 0.5505799204549
+  },
+  "thermal_growth_m": 0.702
+}
+</script>
+</main></body></html>
