@@ -2,8 +2,8 @@
   "artifacts": {
     "README.md": "ba35a4dc8697bb574455949ac1bf93bc2c1b14d739bccd08bc086086cac24b5c",
     "changes.json": "0f1faf9db950560f41dd5f3191a86c29265dd10e37a60adfde49d84635b02be5",
-    "index.html": "fc9e7f7d00510f5f13b31afe78c9298ea729aea03ae12e8b0f576fdd952041b5",
-    "results.json": "95572b0f69df1ee5f3504968f572c07602c26b3c16ddafd78484d265a2c80afb"
+    "index.html": "65bb261085f13e898a024262dcc145af4703307782929529ee77da0dadd83c31",
+    "results.json": "be75fafeccc5bd0b143c01f4f4d9a00e2f358f850193daebb416d7b28e14d709"
   },
   "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
   "reviewed_source_revision": "d962227bab3fd67b1eace7e877f2fe7d62674132",
@@ -11,14 +11,14 @@
   "sources": {
     "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
     "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
-    "scripts/reports/build_structural_analysis_module_report.py": "f8c6e4a255ff7b38dacdbd50ee5e4f46a77f864e195e2851bee9656bd6b101d8",
+    "scripts/reports/build_structural_analysis_module_report.py": "331b87829a763eb4e56aa3fd1d53bb863a670aab2d6b6ecd4b0df9ae7d2a020a",
     "src/digitalmodel/structural/analysis/__init__.py": "a95f5b2b56e782ad680b5a3bd51b4194e3f4619190aa51d426e69a0ad6dccb61",
-    "src/digitalmodel/structural/analysis/wall_thickness.py": "9ff8e6923a7eb8f3aba4ca33b95f9a6ef692f203282f3bbb1762929325c2125b",
+    "src/digitalmodel/structural/analysis/wall_thickness.py": "92234134571357e98c8dd67b39cb8133458e67840966ac6b9b7892ca81bd5781",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/__init__.py": "45b027cb06e894b8c9d3d16f7811b206b7d6a93e44536e1f73b9b2d88e36e52e",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c39bf35afd87f325b1c4205cbca12d288a78e04087a792777e64ee1093bef8bd",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/base.py": "caa94f4bb5b869a8db7aaa20b7044b5f51492488c228ab6cd1624be0094becf1",
-    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "0daf38f97b7e15c85a97c4467683a77cf02cded09fc41d5a0da7073d70635a19",
-    "tests/reporting/test_structural_analysis_module_report.py": "ffbb230d4e53879d96f36a8618e1c4cbb05151478002fca875252a7ddd652d0d",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py": "d05555480dbaa073d427595036f3c05ac44eb3e19716a3893f661717b3fdddaa",
+    "tests/reporting/test_structural_analysis_module_report.py": "5b50febb208a06a3c700c9ed07287447f3418e345517c5f1ba733fb8d0091c16",
     "tests/structural/analysis/test_wall_thickness_material_domain.py": "29fd00de1f0d1b9ed176a438b2f22657dda7662be037a0ca5ede0a3dd169fc46"
   }
 }

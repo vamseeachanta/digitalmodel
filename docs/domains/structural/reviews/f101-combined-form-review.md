@@ -60,7 +60,8 @@ q = (p_i - p_e) / p_c
 These expressions identify the code being reviewed; they are not attributed to
 the textbook. `M` is bending moment, `S` is effective tension, `p_i` and `p_e`
 are internal and external pressure, and `gamma_sc` and `gamma_m` are the
-implementation's factors. `M_p` and `S_p` are its plastic moment and tension
+implementation's factors; since #6112 `gamma_sc` is the safety class factor for
+the limit states other than pressure containment. `M_p` and `S_p` are its plastic moment and tension
 capacities on `t2`, the nominal wall minus corrosion allowance. `p_c` is its
 characteristic collapse pressure, rather than a yield-pressure normalisation.
 The pressure term has no additional factor in this function. Zero or invalid

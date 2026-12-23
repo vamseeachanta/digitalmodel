@@ -37,8 +37,8 @@ D, T, C, F = 0.324, 0.018, 0.001, 0.125
 SMYS, SMTS, E, NU = 450e6, 535e6, 207e9, 0.3
 P_I, P_E, M, TENSION = 30e6, 7e6, 100e3, 500e3
 # Factors as implemented in the reviewed source [S]; not standards values.
-GAMMA = 1.138 * 1.15 * 1.0  # pressure containment and combined loading
-GAMMA_OTHER = 1.14 * 1.15 * 1.0  # collapse and propagation
+GAMMA = 1.138 * 1.15 * 1.0  # pressure containment
+GAMMA_OTHER = 1.14 * 1.15 * 1.0  # collapse, propagation and combined loading (#6112)
 ALPHA_U, F_0, ALPHA_FAB = 0.96, 0.005, 1.0
 F_D, F_C, F_P = 0.90 * 0.80, 0.70, 0.80  # pipeline zone; seamless pipe
 
@@ -76,7 +76,7 @@ def hand():
     m_p = SMYS * ALPHA_FAB * (D - t2) ** 2 * t2
     s_p = SMYS * ALPHA_FAB * math.pi * (D - t2) * t2
     q = (P_I - P_E) / p_c2
-    combined = math.sqrt((GAMMA * M / m_p) ** 2 + (GAMMA * TENSION / s_p) ** 2 + q ** 2)
+    combined = math.sqrt((GAMMA_OTHER * M / m_p) ** 2 + (GAMMA_OTHER * TENSION / s_p) ** 2 + q ** 2)
     a_pb = 0.90 * (SMYS + SMTS) * t2 / (D - t2)  # D/t2 = 19.06 > 15: thin-wall branch
     a_pel = 2 * E * (T / D) ** 3 / (1 - NU ** 2)
     a_py = 2 * SMYS * T / D

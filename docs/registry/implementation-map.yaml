@@ -4140,8 +4140,8 @@ families:
     signals: *a323f369cf7
     relation: independent
     module: structural/analysis
-    file_sha256: 0daf38f97b7e15c85a97c4467683a77cf02cded09fc41d5a0da7073d70635a19
-    body_sha256: 5953acd80e758f818d5144c0853102cdea3096332241e7a50fe9741e80db9861
+    file_sha256: d05555480dbaa073d427595036f3c05ac44eb3e19716a3893f661717b3fdddaa
+    body_sha256: 0f249543911ceee267e07d5ad063923bc44401a05ac07f25a0795df50abc4797
   - path: src/digitalmodel/structural/analysis/wall_thickness_compare_workflow.py
     symbol: run_wall_thickness_compare
     line: 43

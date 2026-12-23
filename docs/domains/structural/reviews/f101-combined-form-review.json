@@ -7,11 +7,11 @@
     "implementation": "src/digitalmodel/structural/analysis/wall_thickness_codes/dnv_st_f101.py",
     "symbol": "DnvStF101Strategy._check_combined_loading",
     "reviewed_revision": "3a5ea5e79f1197335d032c6d6b17cb8751d9911f",
-    "sha256": "0daf38f97b7e15c85a97c4467683a77cf02cded09fc41d5a0da7073d70635a19",
+    "sha256": "d05555480dbaa073d427595036f3c05ac44eb3e19716a3893f661717b3fdddaa",
     "expression": "sqrt(m**2 + n**2 + q**2)",
     "terms": {
-      "m": "gamma_sc * gamma_m * abs(bending_moment) / M_p",
-      "n": "gamma_sc * gamma_m * abs(effective_tension) / S_p",
+      "m": "gamma_sc_other * gamma_m * abs(bending_moment) / M_p (#6112)",
+      "n": "gamma_sc_other * gamma_m * abs(effective_tension) / S_p (#6112)",
       "q": "(internal_pressure - external_pressure) / p_c"
     },
     "wall_basis": "t2: nominal wall minus corrosion allowance",
