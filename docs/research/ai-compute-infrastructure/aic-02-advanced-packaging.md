@@ -169,8 +169,8 @@ For CFD in `docs/domains/cfd/cfd-programme-2026-12-cases.yaml`:
 
 ## Economic view
 
-- Advanced packaging was slightly over 10 % of TSMC's 2025 revenue of 122.42 billion US dollars, against about 8 % in 2024. TSMC expects low teens in 2026 (CFO statement on the January 2026 call, as relayed) [P58].
-- Computed: about 12.2 billion US dollars of 2025 advanced-packaging revenue. Inputs: 0.10 x 122.42 billion US dollars [P58].
+- Advanced packaging was slightly over 10 % of TSMC's 2025 revenue of 122.42 billion USD, against about 8 % in 2024. TSMC expects low teens in 2026 (CFO statement on the January 2026 call, as relayed) [P58].
+- Computed: about 12.2 billion USD of 2025 advanced-packaging revenue. Inputs: 0.10 x 122.42 billion USD [P58].
 - Advanced-packaging capex is expected to grow at a 24 % compound rate from 2025 to 2027 (investor estimate) [P57].
 - CoWoS capacity (estimates): 35 000 wafers per month in 2024, 70 000 by end-2025 and 90 000 by end-2026 (December 2024 forecast) [P9]. 75 000 to 80 000 at end-2025 with a 120 000 to 130 000 target for end-2026, both CoWoS-L and CoWoS-S fully booked (December 2025) [P7]. 120 000 to 140 000 in 2026, with OSAT partners adding 50 000 to 60 000 for an industry total near 200 000; the supply gap narrows from about 20 % to about 10 % by end-2026 (June 2026) [P8].
 - NVIDIA reportedly booked 800 000 to 850 000 CoWoS wafers for 2026, more than half of TSMC capacity (press report) [P63].
