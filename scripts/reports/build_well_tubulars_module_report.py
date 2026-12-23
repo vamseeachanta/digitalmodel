@@ -20,10 +20,13 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-20",
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
+}, {
+    "revision": "C", "date": "2026-12-23",
+    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B, and check_collapse gained internal-pressure derating (#6015). The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
-    "__init__.py", "casing.py", "casing_design.py", "design_envelope.py",
-    "tubing_design.py", "sucker_rod.py",
+    "__init__.py", "api_5c3_collapse.py", "casing.py", "casing_design.py",
+    "design_envelope.py", "tubing_design.py", "sucker_rod.py",
 )] + [
     "scripts/reports/build_well_tubulars_module_report.py",
     "tests/reporting/test_well_tubulars_module_report.py",
@@ -33,6 +36,22 @@ SOURCES = [f"{PACKAGE}/{name}" for name in (
 # Every public top-level class or function, per file. Drift fails the build.
 # Status words: "Evaluated" means exercised in section 5 against hand arithmetic.
 INVENTORY = {
+    "api_5c3_collapse.py": {
+        "formula_factors": "Collapse formula factors A, B, C from yield [psi]. NOT_EVALUATED.",
+        "transition_factors": "Transition formula factors F, G from yield, A and B. NOT_EVALUATED.",
+        "yield_collapse_pressure": "Yield-strength collapse pressure [psi]. NOT_EVALUATED.",
+        "plastic_collapse_pressure": "Plastic collapse pressure [psi]. NOT_EVALUATED.",
+        "transition_collapse_pressure": "Transition collapse pressure [psi]. NOT_EVALUATED.",
+        "elastic_collapse_pressure": "Elastic collapse pressure [psi]. NOT_EVALUATED.",
+        "collapse_regime_limits": "D/t limits between the four collapse regimes. NOT_EVALUATED.",
+        "collapse_pressure_from_factors": "Collapse pressure and regime from given formula factors [psi]. NOT_EVALUATED.",
+        "pipe_end_areas": "Outer and inner end areas [in2]. NOT_EVALUATED.",
+        "axial_stress_from_effective_tension": "Axial wall stress from an effective tension [psi]. NOT_EVALUATED.",
+        "axial_stress_equivalent_yield": "Axial-stress-equivalent yield Ypa [psi]. NOT_EVALUATED.",
+        "equivalent_external_pressure": "Equivalent external pressure with internal pressure [psi]. NOT_EVALUATED.",
+        "burst_pressure": "Internal yield (burst) pressure with a stated wall tolerance [psi]. NOT_EVALUATED.",
+        "fluid_column_pressure": "Unit-neutral fluid column pressure. NOT_EVALUATED.",
+    },
     "casing.py": {
         "CasingGrade": "Frozen grade record: minimum and maximum yield, minimum tensile [psi]. Catalog values NOT_EVALUATED.",
         "casing_grade": "Case-insensitive grade lookup; KeyError on unknown grade. Evaluated (P110).",
@@ -62,7 +81,7 @@ INVENTORY = {
         "check_burst": "Rounded burst rating over the maximum net internal pressure on a depth grid. Evaluated.",
         "reduced_yield_under_tension": "Axial-stress-reduced yield [psi]. NOT_EVALUATED.",
         "collapse_pressure_under_tension": "Collapse at the reduced yield [psi]. NOT_EVALUATED.",
-        "check_collapse": "Rounded collapse rating over the maximum net external pressure; optional tension derating. Evaluated (uniaxial only).",
+        "check_collapse": "Rounded collapse rating over the maximum net external pressure; with internal pressure or weight, a full-precision rating derated per depth (edition tr5c3_2015 or bulletin_1994). Evaluated (uniaxial only).",
         "buoyancy_factor": "1 - mud density / 65.4 [-]. Evaluated.",
         "axial_load_profile": "Buoyed hanging weight plus adders [lbf] against depth. Evaluated.",
         "ballooning_tension_delta_lbf": "2 nu dP_i A_i [lbf]. NOT_EVALUATED.",

@@ -2,12 +2,27 @@
 # ABOUTME: Addendum (Sa + Pi in Ypa) by default, Bulletin 5C3 1994 Formula 9 opt-in.
 """Collapse design factor with a non-zero internal pressure.
 
-Published basis (values only): Wu and Liu, AADE-19-NTCE-041 (2019).
-Example 1: 7 in 29 lb/ft L80, Po = 10020 psi, Pi = 3000 psi, no axial load.
-Formula 9 (Bulletin 5C3, 1994): SFc = 7020 / [10020 - (1 - 2 x 0.408/7) x 3000]
-= 0.953. The 2015 Addendum keeps Po - Pi as the load and evaluates the rating
-at Ypa with (Sa + Pi)/Yp = 3000/80000: rating 6935.5 -> 6940 psi, DF 0.9886.
-Example 3: 13-3/8 in 54.5 lb/ft J55 cementing, Po - Pi = 975 psi, SFc = 1.16.
+Published values (Wu and Liu, AADE-19-NTCE-041, 2019), kept apart from the
+module's own results:
+
+* Example 1: 7 in 29 lb/ft L80, Po = 10020 psi, Pi = 3000 psi,
+  Sa = -3000 psi (pp. 2-3). Bulletin 5C3 (1994) Formula 9 with the table
+  rating 7020 psi: SFc = 7020 / [10020 - (1 - 2 x 0.408/7) x 3000] = 0.953.
+* Example 2 applies the 2015 method to the same case: Sa + Pi = -3000 + 3000
+  = 0, so Ypa = Yp = 80000 psi and SFc = 7020 / (10020 - 3000) = 1.00.
+* Example 3: 13-3/8 in 54.5 lb/ft J55 cementing, Po - Pi = 975 psi,
+  Sa + Pi = -9935 + 1105 = -8830 psi, SFc = 1.15 (p. 5).
+
+Module results for modified cases (not published): ``check_collapse`` has no
+axial-stress input beyond string weight, so with no weight Sa = 0.
+* Example 1 with Sa = 0: (Sa + Pi)/Yp = 3000/80000, Ypa = 78457.80 psi,
+  plastic rating 6935.54 psi (unrounded), DF = 6935.54/7020 = 0.98797.
+* Example 3 with Sa = 0: Sa + Pi = +1105 psi, transition rating 1128.78 psi,
+  DF = 1128.78/975 = 1.15772. Only the 2-decimal rounding (1.16) is near the
+  paper's 1.15; the inputs differ.
+
+A rating that varies with depth is kept at full precision (PR #6075 review):
+rounding it to 10 psi made the verdict depend on the depth grid.
 """
 from __future__ import annotations
 
@@ -41,8 +56,8 @@ def test_default_2015_addendum_derates_rating_for_internal_pressure(l80_7_29):
     external, internal = _ex1_profiles()
     res = check_collapse(l80_7_29, external, TD, internal=internal)
     assert res.max_load == pytest.approx(7_020.0)
-    assert res.rating == pytest.approx(6_940.0)
-    assert res.min_design_factor == pytest.approx(6_940.0 / 7_020.0, rel=1e-9)
+    assert res.rating == pytest.approx(6_935.541594, rel=1e-9)
+    assert res.min_design_factor == pytest.approx(0.987968888, rel=1e-8)
     assert res.min_design_factor < 1.0
     assert res.governing_depth_ft == pytest.approx(TD)
 
@@ -64,7 +79,9 @@ def test_cementing_aade_example3_unchanged():
     res = check_collapse(j55, fluid_column_profile(16.0, td), td,
                          internal=fluid_column_profile(8.5, td))
     assert res.max_load == pytest.approx(975.0)
-    assert res.min_design_factor == pytest.approx(1.16, abs=0.005)
+    # Module result for Sa + Pi = +1105 psi; the paper's 1.15 uses -8830 psi.
+    assert res.rating == pytest.approx(1_128.780014, rel=1e-8)
+    assert res.min_design_factor == pytest.approx(1.157723091, rel=1e-8)
 
 
 def test_full_evacuation_unchanged_by_edition(l80_7_29):
@@ -77,18 +94,87 @@ def test_full_evacuation_unchanged_by_edition(l80_7_29):
 
 
 def test_internal_pressure_with_tension_adds_both(l80_7_29):
-    from digitalmodel.well.tubulars.casing_design import (
-        api_round_pressure_psi, collapse_pressure_under_tension)
-    external, internal = _ex1_profiles()
+    """Peak net load at 5000 ft, where both Sa and Pi derate the rating.
+
+    Area = pi x 0.408 x (7 - 0.408) = 8.449427 in2; Sa = 29 x 5000 / area
+    = 17160.93 psi; Pi = 1500 psi. Hand plastic ratings (DEA-130 A, B, C at
+    Ypa): Sa + Pi = 18660.93 -> Ypa 69020.20, rating 6356.84 psi; Pi alone
+    -> Ypa 79239.45, rating 6981.34 psi. Net load 7000 - 1500 = 5500 psi.
+    """
+    external = PressureProfile((0.0, 5_000.0, TD), (0.0, 7_000.0, 3_000.0))
+    internal = PressureProfile((0.0, TD), (0.0, 3_000.0))
     both = check_collapse(l80_7_29, external, TD, internal=internal,
                           weight_ppf=29.0)
     pi_only = check_collapse(l80_7_29, external, TD, internal=internal)
-    assert both.min_design_factor <= pi_only.min_design_factor
-    z = both.governing_depth_ft
-    sa = 29.0 * (TD - z) / l80_7_29.metal_area_in2
-    expected = api_round_pressure_psi(collapse_pressure_under_tension(
-        7.0, l80_7_29.wt_in, 80_000.0, sa + float(internal.at(z)))[0])
-    assert both.rating == pytest.approx(expected)
+    assert both.governing_depth_ft == pi_only.governing_depth_ft == 5_000.0
+    assert both.rating == pytest.approx(6_356.841342, rel=1e-9)
+    assert pi_only.rating == pytest.approx(6_981.342654, rel=1e-9)
+    assert both.min_design_factor == pytest.approx(6_356.841342 / 5_500.0, rel=1e-9)
+    assert pi_only.min_design_factor == pytest.approx(6_981.342654 / 5_500.0, rel=1e-9)
+
+
+@pytest.mark.parametrize("internal", [
+    PressureProfile((0.0, TD), (0.0, 4_000.0)),
+    PressureProfile((0.0, 60.0, TD), (0.0, 24.0, 4_000.0)),
+], ids=["two-anchor", "redundant-60ft-anchor"])
+def test_redundant_anchor_does_not_change_verdict(l80_7_29, internal):
+    """Review repro 1: Po - Pi = 6388 - 0.08z; minimum DF at the surface.
+
+    Unrounded rating at Pi = 0 is 7025.59786 psi; 7025.59786/6388 = 1.099812
+    < 1.10, so both profiles fail. The 10 psi rounded rating passed the
+    two-anchor profile (7020/6380 = 1.100313 at 100 ft).
+    """
+    external = PressureProfile((0.0, TD), (6_388.0, 9_588.0))
+    res = check_collapse(l80_7_29, external, TD, internal=internal)
+    assert res.governing_depth_ft == 0.0
+    assert res.min_design_factor == pytest.approx(1.099811813, rel=1e-8)
+    assert res.max_load == pytest.approx(6_388.0)
+    assert not res.passes
+
+
+@pytest.mark.parametrize("internal", [
+    PressureProfile((0.0, TD), (0.0, 3_000.0)),
+    PressureProfile((0.0, 60.0, TD), (0.0, 18.0, 3_000.0)),
+], ids=["two-anchor", "redundant-60ft-anchor"])
+def test_zero_surface_profile_fails_just_under_limit(l80_7_29, internal):
+    """Review repro 2: bottom Po 9308 psi; 6935.54159/6308 = 1.099483 fails
+    (the rounded 6940/6308 = 1.100190 passed)."""
+    external = PressureProfile((0.0, TD), (0.0, 9_308.0))
+    res = check_collapse(l80_7_29, external, TD, internal=internal)
+    assert res.governing_depth_ft == TD
+    assert res.min_design_factor == pytest.approx(1.099483449, rel=1e-8)
+    assert not res.passes
+
+
+def test_max_load_is_string_maximum_not_load_at_governing_depth(l80_7_29):
+    """Net load 6000 psi at the surface, 5900 psi at TD; Pi 0 -> 6000 psi.
+
+    Surface: 7025.59786/6000 = 1.170933. TD: Ypa at 6000/80000 is 76831.07,
+    rating 6839.18696; 6839.18696/5900 = 1.159184 governs. max_load stays
+    6000 psi; the governing load is 5900 psi.
+    """
+    external = PressureProfile((0.0, TD), (6_000.0, 11_900.0))
+    internal = PressureProfile((0.0, TD), (0.0, 6_000.0))
+    res = check_collapse(l80_7_29, external, TD, internal=internal)
+    assert res.governing_depth_ft == TD
+    assert res.min_design_factor == pytest.approx(1.159184230, rel=1e-8)
+    assert res.max_load == pytest.approx(6_000.0)
+    assert res.governing_load == pytest.approx(5_900.0)
+    assert res.as_dict()["governing_load"] == pytest.approx(5_900.0)
+
+
+def test_published_example2_rating_at_zero_effective_axial_stress():
+    """AADE Example 2 uses Sa + Pi = -3000 + 3000 = 0, so the rating is the
+    uniaxial one: 7025.59786 psi unrounded, 7020 psi in the paper's table.
+    Published SFc = 7020/(10020 - 3000) = 1.00; module rating gives 1.0008."""
+    from digitalmodel.well.tubulars.casing_design import (
+        collapse_pressure_under_tension)
+    rating, regime = collapse_pressure_under_tension(7.0, 0.408, 80_000.0,
+                                                     -3_000.0 + 3_000.0)
+    assert regime == "plastic"
+    assert rating == pytest.approx(7_025.597860, rel=1e-9)
+    assert 7_020.0 / (10_020.0 - 3_000.0) == pytest.approx(1.00)
+    assert rating / 7_020.0 == pytest.approx(1.00, abs=0.001)
 
 
 def test_numpy_int_td_and_int_pressures(l80_7_29):
@@ -98,7 +184,21 @@ def test_numpy_int_td_and_int_pressures(l80_7_29):
                                (np.int32(0), np.int32(3_000)))
     res = check_collapse(l80_7_29, external, np.int32(10_000),
                          internal=internal)
-    assert res.min_design_factor == pytest.approx(6_940.0 / 7_020.0)
+    assert res.min_design_factor == pytest.approx(0.987968888, rel=1e-8)
+
+
+def test_nan_external_pressure_rejected(l80_7_29):
+    _, internal = _ex1_profiles()
+    external = PressureProfile((0.0, TD), (math.nan, 10_020.0))
+    with pytest.raises(ValueError):
+        check_collapse(l80_7_29, external, TD, internal=internal)
+
+
+def test_nan_weight_rejected(l80_7_29):
+    external, internal = _ex1_profiles()
+    with pytest.raises(ValueError):
+        check_collapse(l80_7_29, external, TD, internal=internal,
+                       weight_ppf=math.nan)
 
 
 def test_nan_internal_pressure_rejected(l80_7_29):

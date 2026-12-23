@@ -254,9 +254,12 @@ class ModeCheckResult:
     required_design_factor: float
     passes: bool
     load_case: str = ""
+    #: Load at ``governing_depth_ft`` when the rating varies with depth, so the
+    #: minimum DF need not sit at ``max_load``; None when the rating is uniform.
+    governing_load: Optional[float] = None
 
     def as_dict(self) -> dict:
-        return {
+        out = {
             "mode": self.mode,
             "load_case": self.load_case,
             "rating": self.rating,
@@ -266,6 +269,9 @@ class ModeCheckResult:
             "required_design_factor": self.required_design_factor,
             "passes": self.passes,
         }
+        if self.governing_load is not None:
+            out["governing_load"] = self.governing_load
+        return out
 
 
 def _depth_grid(td_ft: float, profiles: Sequence[PressureProfile],
@@ -361,6 +367,13 @@ def check_collapse(casing_product: Casing,
       ``Pe = Po - (1 - 2/(D/t)) Pi``; ``Ypa`` uses ``Sa`` only.
 
     With zero internal pressure both editions give the same result.
+
+    A uniform rating is the 10 psi rounded table value.  A rating that varies
+    with depth (tension or ``Pi`` derating) is kept at full precision for the
+    governing-depth selection, the design factor and the verdict; it is
+    reported unrounded in ``rating``.  ``max_load`` is the largest net load
+    over the string; ``governing_load`` is the load at the governing depth,
+    where the minimum design factor occurs.
     """
     if edition not in COLLAPSE_EDITIONS:
         raise ValueError(f"edition must be one of {COLLAPSE_EDITIONS}, "
@@ -394,22 +407,26 @@ def check_collapse(casing_product: Casing,
               / casing_product.metal_area_in2)
         tag = "tension-derated"
     yp = casing_product.grade.min_yield_psi
+    # Full precision: a rating rounded to 10 psi is a step function of depth,
+    # so a 201-point grid can miss a step and a redundant profile anchor can
+    # flip the verdict (PR #6075 review).  Round for display only.
     ratings = np.array([
-        api_round_pressure_psi(collapse_pressure_under_tension(
+        collapse_pressure_under_tension(
             casing_product.od_in, casing_product.wt_in, yp,
-            float(s + p))[0])
+            float(s + p))[0]
         for s, p in zip(sa, pi_axial)
     ])
     df = np.where(net > 0.0, ratings / np.maximum(net, 1e-12), math.inf)
     i = int(np.argmin(df))
     min_df = float(df[i])
     return ModeCheckResult(mode="collapse", rating=float(ratings[i]),
-                           max_load=float(net[i]),
+                           max_load=float(np.max(net)),
                            min_design_factor=min_df,
                            governing_depth_ft=float(z[i]),
                            required_design_factor=factors.collapse,
                            passes=within_limit(factors.collapse, min_df),
-                           load_case=f"{external.label} ({tag})")
+                           load_case=f"{external.label} ({tag})",
+                           governing_load=float(net[i]))
 
 
 def _pressure_mode_result(mode: str, rating: float, net: np.ndarray,
