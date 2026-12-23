@@ -406,3 +406,114 @@ def test_numpy_integer_inputs_still_accepted():
     si_np = saturation_indices(as_np, np.int32(150), np.int64(1_000))["calcite"].si
     si_py = saturation_indices(as_py, 150.0, 1_000.0)["calcite"].si
     assert si_np == pytest.approx(si_py, abs=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# Bounds are checked on the value the brine keeps, not a float copy
+# (follow-up to #6259: Fraction(2**54 + 1, 2**54) rounds to 1.0 and a tiny
+# negative Fraction or Decimal rounds to -0.0, so both passed the float check)
+# ---------------------------------------------------------------------------
+
+from decimal import Decimal  # noqa: E402
+from fractions import Fraction  # noqa: E402
+
+ABOVE_ONE = Fraction(2**54 + 1, 2**54)  # float() is exactly 1.0
+TINY_NEGATIVE = [Fraction(-1, 10**400), Decimal("-1e-400")]  # float() is -0.0
+
+
+def _calcite_brine(**extra) -> BrineComposition:
+    return BrineComposition(ca=1_000, hco3=500, ph=7, **extra)
+
+
+def test_rounding_cases_round_to_the_bound():
+    """Guard the premise: each case is out of range only before rounding."""
+    assert float(ABOVE_ONE) == 1.0 and ABOVE_ONE > 1
+    for value in TINY_NEGATIVE:
+        assert float(value) == 0.0 and math.copysign(1.0, float(value)) == -1.0
+        assert value < 0
+
+
+def test_co2_fraction_just_above_one_refused():
+    with pytest.raises(ValueError, match="co2_mole_fraction_gas"):
+        _calcite_brine(co2_mole_fraction_gas=ABOVE_ONE)
+
+
+@pytest.mark.parametrize("value", TINY_NEGATIVE, ids=["fraction", "decimal"])
+@pytest.mark.parametrize("field_name", ["na", "ba", "so4", "tds", "co2_mole_fraction_gas"])
+def test_tiny_negative_rounding_to_minus_zero_refused(field_name, value):
+    with pytest.raises(ValueError, match=field_name):
+        _calcite_brine(**{field_name: value})
+
+
+def test_long_double_just_above_one_refused():
+    """NumPy long double: 1 + eps rounds to 1.0 as binary64 on x86 Linux."""
+    np = pytest.importorskip("numpy")
+    eps = np.finfo(np.longdouble).eps
+    if np.finfo(np.longdouble).nmant <= np.finfo(np.float64).nmant:
+        pytest.skip("long double is binary64 on this platform")
+    value = np.longdouble(1) + eps
+    assert float(value) == 1.0 and value > 1
+    with pytest.raises(ValueError, match="co2_mole_fraction_gas"):
+        _calcite_brine(co2_mole_fraction_gas=value)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [0, 1, 0.0, 1.0, Fraction(0), Fraction(1), Decimal("1"), Decimal("0")],
+)
+def test_co2_fraction_endpoints_still_valid(value):
+    brine = _calcite_brine(co2_mole_fraction_gas=value)
+    assert brine.co2_mole_fraction_gas == value
+
+
+def test_co2_fraction_numpy_endpoints_still_valid():
+    np = pytest.importorskip("numpy")
+    for value in [np.int64(0), np.int8(1), np.uint64(1), np.float32(1.0), np.array(1.0)]:
+        assert _calcite_brine(co2_mole_fraction_gas=value).co2_mole_fraction_gas == value
+
+
+def test_negative_zero_and_numpy_integer_ions_still_valid():
+    """-0.0 equals zero, as on base; NumPy integer ions keep their values."""
+    np = pytest.importorskip("numpy")
+    BrineComposition(na=-0.0, tds=-0.0, ca=1_000.0, hco3=500.0, ph=7.0)
+    brine = BrineComposition(
+        na=np.uint16(10), ca=np.int64(1_000), hco3=np.int32(500), ph=np.int8(7)
+    )
+    assert brine.na == 10 and brine.ca == 1_000
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), Decimal("NaN")])
+@pytest.mark.parametrize("field_name", ["na", "tds", "co2_mole_fraction_gas"])
+def test_non_finite_still_refused_before_bounds(field_name, bad):
+    with pytest.raises(ValueError, match=field_name):
+        _calcite_brine(**{field_name: bad})
+
+
+def test_missing_ion_value_is_a_type_error():
+    with pytest.raises(TypeError, match="na"):
+        _calcite_brine(na=None)
+
+
+def test_exact_inputs_give_the_hand_calculated_calcite_si():
+    """150 degF, 1,000 psia, Ca 1,000 mg/L, HCO3 500 mg/L, pH 7 (measured-pH route).
+
+    Hand calculation (40-digit Decimal, independent of the module):
+    I = 2*(1/40.078) + (0.5/61.016)/2 /1000 = 0.053999975713 mol/L;
+    K = 2.274 - 0.0055*150 + 3.5e-5*1000 + 2.55*sqrt(I) - I = 2.022566342999;
+    log10([Ca][HCO3]) = -3.689379769982; SI = -3.689379769982 + 7 - K
+    = 1.288053887019.  Exact Fraction inputs at the bounds give the same SI.
+    """
+    exact = BrineComposition(
+        ca=Fraction(1_000), hco3=Fraction(500), ph=7, na=Fraction(0), tds=Fraction(0)
+    )
+    result = saturation_indices(exact, 150.0, 1_000.0)["calcite"]
+    assert result.details["ionic_strength_mol_l"] == pytest.approx(0.053999975713, abs=1e-12)
+    assert result.si == pytest.approx(1.288053887019, abs=1e-12)
+
+
+def test_fully_missing_family_ions_still_give_nan_si_column():
+    """A brine with no Ca (the calcite column fully absent) gives NaN calcite SI
+    at every profile step; zero-valued inputs pass the exact bounds."""
+    brine = BrineComposition(na=Fraction(0), so4=2_700, hco3=500, ph=7)
+    profile = si_profile(brine, [(150.0, 1_000.0), (200.0, 3_000.0)])
+    assert profile["si_calcite"].isna().all()

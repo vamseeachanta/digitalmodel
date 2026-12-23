@@ -74,7 +74,7 @@ from typing import Iterable, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
 
-from digitalmodel.common.validate import finite, in_range, non_negative, positive
+from digitalmodel.common.validate import finite, positive
 
 __all__ = [
     "BrineComposition",
@@ -120,6 +120,24 @@ SCALE_FAMILIES: Tuple[str, ...] = (
 )
 
 
+def _exact_bounds(
+    name: str, value: object, low: float, high: Optional[float] = None
+) -> None:
+    """Refuse a non-finite ``value`` or one outside ``[low, high]``.
+
+    The shared helpers compare a float copy, but the brine keeps the value
+    as given: ``Fraction(2**54 + 1, 2**54)`` rounds to 1.0 and a tiny
+    negative Fraction or Decimal rounds to -0.0, so both passed the float
+    check while the out-of-range value was kept.  The bounds are therefore
+    compared on the original scalar (exact for int, Fraction, Decimal and
+    NumPy scalars, including long double), after the finiteness check.
+    """
+    finite(name, value)
+    if value < low or (high is not None and value > high):
+        span = f"in [{low}, {high}]" if high is not None else f">= {low}"
+        raise ValueError(f"{name} must be {span}, got {value!r}")
+
+
 @dataclass
 class BrineComposition:
     """Produced-water ion composition (all concentrations in mg/L).
@@ -149,13 +167,13 @@ class BrineComposition:
         # NaN is refused, not passed through: a NaN SI means "family not
         # applicable" downstream, so a NaN input would read as no scaling.
         for name in ION_PROPERTIES:
-            non_negative(f"{name} concentration (mg/L)", getattr(self, name))
+            _exact_bounds(f"{name} concentration (mg/L)", getattr(self, name), 0.0)
         if self.tds is not None:
-            non_negative("tds (mg/L)", self.tds)
+            _exact_bounds("tds (mg/L)", self.tds, 0.0)
         if self.ph is not None:
             finite("ph", self.ph)
         if self.co2_mole_fraction_gas is not None:
-            in_range("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0.0, 1.0)
+            _exact_bounds("co2_mole_fraction_gas", self.co2_mole_fraction_gas, 0.0, 1.0)
 
     def molarity(self, ion: str) -> float:
         """Concentration of ``ion`` in mol/L (from mg/L)."""
