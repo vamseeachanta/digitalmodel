@@ -87,11 +87,16 @@ def check_ffs_level1(
     smys_psi: float,
     outer_diameter_in: float,
     weld_efficiency: float = 1.0,
+    *,
+    design_factor: float,
 ) -> dict:
     """Level 1 FFS acceptability check per API 579-1 Part 4.
 
     Combines RSF check with MAWP re-rating for pipe/vessel under internal pressure.
-    MAWP = (2 * SMYS * E * t_measured) / OD  — simplified Barlow formula.
+    MAWP = (2 * SMYS * F * E * t_measured) / OD, the design-code relation of
+    49 CFR 192.105 (temperature factor T = 1). Without F the result is the
+    pressure that takes the hoop stress to SMYS, not an allowable pressure
+    (issue #6032).
 
     Args:
         t_measured: Measured remaining wall thickness (inches).
@@ -101,6 +106,9 @@ def check_ffs_level1(
         smys_psi: Specified minimum yield strength (psi).
         outer_diameter_in: Pipe outer diameter (inches).
         weld_efficiency: Weld joint efficiency (1.0 for seamless).
+        design_factor: Required keyword, no default. Design (location class)
+            factor F of the original design code, in (0, 1]; for example
+            49 CFR 192.111 gives 0.72 / 0.60 / 0.50 / 0.40 for class 1-4.
 
     Returns:
         dict with acceptable, rsf, mawp_psi, mawp_reduced,
@@ -111,8 +119,8 @@ def check_ffs_level1(
 
     Raises:
         ValueError: Design pressure, SMYS or diameter is non-positive or
-            non-finite, a thickness is non-finite, or weld efficiency is
-            outside (0, 1].
+            non-finite, a thickness is non-finite, or weld efficiency or
+            design factor is outside (0, 1].
     """
     # API domain requirement, not a standard acceptance limit: issue 2598.
     # https://github.com/vamseeachanta/digitalmodel/issues/2598
@@ -126,14 +134,18 @@ def check_ffs_level1(
         raise ValueError("smys_psi must be positive and finite")
     if not _is_finite(weld_efficiency) or not 0.0 < weld_efficiency <= 1.0:
         raise ValueError("weld_efficiency must be finite and in (0, 1]")
+    if not _is_finite(design_factor) or not 0.0 < design_factor <= 1.0:
+        raise ValueError("design_factor must be finite and in (0, 1]")
 
     rsf_result = calculate_rsf(t_measured, t_required, t_nominal)
 
     if not _is_finite(outer_diameter_in) or outer_diameter_in <= 0:
         raise ValueError("outer_diameter_in must be positive and finite")
 
-    # Barlow MAWP with measured thickness
-    mawp_psi = (2.0 * smys_psi * weld_efficiency * t_measured) / outer_diameter_in
+    # Design-code MAWP with measured thickness: P = 2 S F E t / D (#6032)
+    mawp_psi = (
+        2.0 * smys_psi * design_factor * weld_efficiency * t_measured
+    ) / outer_diameter_in
 
     pressure_capacity_ok = within_limit(design_pressure_psi, mawp_psi)
     acceptable = (

@@ -227,15 +227,13 @@ def _ffs_assessment(
         design_pressure_psi=design_pressure_psi,
         smys_psi=smys_psi,
         outer_diameter_in=od_in,
+        design_factor=inp.design_factor,
     )
 
-    # Reduced MAWP in MPa. check_ffs_level1 returns the unfactored Barlow
-    # pressure 2*SMYS*t/OD (the pressure at which the remaining wall reaches
-    # SMYS). A pressure reported as safe holds the same design factor as the
-    # step-1 allowable stress (issue #5434, PRO-118); before, 323.9 x 12.7 mm
-    # X65 with 5 mm corrosion reported 21.395 MPa instead of 15.404 MPa.
-    mawp_psi = result["mawp_psi"]
-    mawp_mpa = Q_(mawp_psi, "psi").to("MPa").magnitude * inp.design_factor
+    # Reduced MAWP in MPa. check_ffs_level1 applies the same design factor as
+    # the step-1 allowable stress (issues #5434 and #6032); 323.9 x 12.7 mm
+    # X65 with 5 mm corrosion reports 15.404 MPa, not 21.395 MPa.
+    mawp_mpa = Q_(result["mawp_psi"], "psi").to("MPa").magnitude
 
     # Determine FFS verdict
     if result["acceptable"]:

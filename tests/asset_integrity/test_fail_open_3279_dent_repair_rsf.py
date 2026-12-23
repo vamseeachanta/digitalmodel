@@ -193,19 +193,20 @@ def test_a33_non_finite_parameters_raise(name):
 def test_a53_invalid_material_or_factor_raises(smys, od, e):
     """A53: zero/NaN SMYS, diameter or weld efficiency is rejected."""
     with pytest.raises(ValueError):
-        check_ffs_level1(0.5, 0.25, 0.5, 1000.0, smys, od, weld_efficiency=e)
+        check_ffs_level1(0.5, 0.25, 0.5, 1000.0, smys, od, weld_efficiency=e,
+                         design_factor=0.72)
 
 
 @pytest.mark.parametrize("t", [NAN, INF])
 def test_a53_non_finite_thickness_raises(t):
     """A53: non-finite wall thickness is rejected."""
     with pytest.raises(ValueError):
-        check_ffs_level1(t, 0.25, 0.5, 1000.0, 65000.0, 12.0)
+        check_ffs_level1(t, 0.25, 0.5, 1000.0, 65000.0, 12.0, design_factor=0.72)
 
 
 def test_a53_pressure_capacity_failure_is_not_acceptable():
     """A53: MAWP below design pressure cannot be acceptable."""
-    r = check_ffs_level1(0.5, 0.25, 0.5, 1000.0, 10000.0, 12.0)
+    r = check_ffs_level1(0.5, 0.25, 0.5, 1000.0, 10000.0, 12.0, design_factor=0.72)
     assert r["mawp_psi"] < 1000.0
     assert r["mawp_reduced"] is True
     assert r["acceptable"] is False
