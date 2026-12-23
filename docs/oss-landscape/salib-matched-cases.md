@@ -30,7 +30,7 @@ SALib 1.5.1, Python 3.12, numpy 1.26.4, seed 1. Sobol uses N = 8,192 base sample
 | g-function | S1 (x1-x4) | SALib sobol | 0.7162, 0.1790, 0.0237, 0.0072 | 0.7162, 0.1790, 0.0236, 0.0071 | 0.0001 | 81,920 |
 | g-function | ST (x1-x4) | SALib sobol | 0.7871, 0.2422, 0.0343, 0.0105 | 0.7871, 0.2421, 0.0343, 0.0105 | 0.0001 | 81,920 |
 | Ishigami | Morris mu* | SALib morris | 7.704, 7.875, 6.249 | 7.929, 7.875, 6.849 | 0.600 | 2,000 |
-| g-function | Morris mu* (x1-x4) | SALib morris | 2.592, 1.481, 0.592, 0.334 | 2.612, 1.507, 0.590, 0.337 | 0.026 | 4,500 |
+| g-function | Morris mu* (x1-x4) | SALib morris | 2.592, 1.481, 0.592, 0.334 | 2.612, 1.506, 0.590, 0.337 | 0.026 | 4,500 |
 | Fatigue | S1 | digitalmodel Jansen variant | 0.9000, 0.1000 | 0.9028, 0.1414 | 0.0414 | 20,000 |
 | Fatigue | S1 | SALib sobol | 0.9000, 0.1000 | 0.9000, 0.1001 | 0.0001 | 16,384 |
 | Fatigue | ST | SALib sobol | 0.9000, 0.1000 | 0.9000, 0.1000 | 0.0000 | 16,384 |
@@ -56,7 +56,7 @@ An earlier draft quoted a ratio of about 80. That figure divided rounded SDs (0.
 
 **Ishigami Morris mu*_1 and mu*_3: SALib 7.929 and 6.849 against 7.704 and 6.249 at 500 trajectories.** The exact grid enumeration governs; the gap is sampling noise. Over seeds 1-5 (SALib 1.5.1 skips reseeding for seed 0, so seed 0 is not reproducible) SALib gives mu*_3 means of 6.319 (population SD 0.397) at 500 trajectories, 6.297 (0.092) at 5,000 and 6.272 (0.057) at 20,000. mu*_1 gives 7.784, 7.654 and 7.734. At 20,000 trajectories the residuals against the grid values are 0.37 % on mu*_3 and 0.39 % on mu*_1. The mu*_3 residual, 0.023, is below the standard error of a 5-seed mean (about 0.028); the mu*_1 residual, 0.030, is about two standard errors (0.015). Whether a residual remains in SALib's trajectory design is therefore not established; a larger seed study was not run. A hand check fixes mu*_2: the grid values of sin^2 x2 are 0, 3/4, 3/4, 0, so every grid step changes 7 sin^2 x2 by 5.25, and mu*_2 = 5.25 / (2/3) = 7.875. SALib returns 7.875 exactly.
 
-**g-function mu*_1.** By hand, abs(4x - 2) changes by 4/3 on both grid pairs and its grid mean is 4/3. So mu*_1 = 2/(1 + a_1) x prod over j > 1 of (a_j + 4/3)/(1 + a_j) = 2 x (7/6) x (35/33) x (31/30) x (301/300)^4 = 2.591506. Rounding the factors to four significant figures first gives 2.591240, so the fractions are kept to the last step. SALib returns 2.612 at 500 trajectories (0.8 %).
+**g-function mu*_1.** By hand, abs(4x - 2) changes by 4/3 on both grid pairs and its grid mean is 4/3. So mu*_1 = 2/(1 + a_1) x prod over j > 1 of (a_j + 4/3)/(1 + a_j) = 2 x (7/6) x (35/33) x (31/30) x (301/300)^4 = 2.591506. The earlier draft used 5.833, 10.333 and 100.333 in the numerators, giving 2.591240. SALib returns 2.612 at 500 trajectories (0.8 %).
 
 **Morris ranking on Ishigami.** On the p = 4 grid, mu*_2 = 7.875 > mu*_1 = 7.704, while ST_1 = 0.5576 > ST_2 = 0.4424. Morris therefore ranks x2 first and the total index ranks x1 first. This is a property of the method on a coarse grid, not a SALib error. On the g-function, Morris ranks x1-x4 in the same order as ST. A Morris screen of CFD set-up inputs should be read as "which inputs can be dropped". It should not be read as a variance ranking among inputs whose mu* values lie within a few percent of each other.
 

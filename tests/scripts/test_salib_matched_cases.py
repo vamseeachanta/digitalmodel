@@ -1,7 +1,7 @@
 """Matched sensitivity cases for the SALib pilot (#5770).
 
-SALib and digitalmodel compute the same quantity from the same input; each is
-compared with a closed form or with an exact Morris-grid enumeration. The
+SALib is compared with a closed form or with an exact Morris-grid enumeration
+on every case. Only the fatigue case also runs digitalmodel on the same input. The
 whole module is skipped when SALib is absent (optional, not a dependency).
 SALib 1.5.1 is the release that installs beside digitalmodel's numpy<2 pin;
 1.6.0 requires numpy>=2.
@@ -151,6 +151,8 @@ def test_matched_table_rows():
     rows = mc.matched_table(sobol_n=2**10, morris_r=100)
     assert len(rows) == 9
     assert all(math.isfinite(r.max_abs_error) for r in rows)
+    tools = [r.tool for r in rows if r.case == "fatigue limit state"]
+    assert tools == ["digitalmodel Jansen variant", "SALib sobol", "SALib sobol"]
 
 
 @pytest.mark.parametrize(

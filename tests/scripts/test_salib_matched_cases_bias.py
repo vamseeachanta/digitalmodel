@@ -77,3 +77,29 @@ def test_in_house_estimator_accepts_numpy_integer_sample_size():
     est, n_eval = mc.digitalmodel_fatigue_sobol(mc.fatigue_case(), np.int32(1000), 1)
     assert n_eval == 4000
     assert np.all(np.isfinite(est))
+
+
+def test_g_mu_star_1_numerator_rounding_matches_report():
+    # Review round 3: the exact product is 12468774084319/4811400000000
+    # = 2.591506439772. The earlier draft used 5.833, 10.333 and 100.333 in
+    # the numerators (2.591240326111); rounding every factor to four
+    # significant figures gives 2.588929887680 instead.
+    from fractions import Fraction
+    from math import prod
+
+    f = [Fraction(7, 6), Fraction(35, 33), Fraction(31, 30)] + [Fraction(301, 300)] * 4
+    exact = 2 * prod(f)
+    assert exact == Fraction(12468774084319, 4811400000000)
+    assert float(exact) == pytest.approx(2.591506439772, abs=1e-12)
+    numerators = 2 * (7 / 6) * (5.833 / 5.5) * (10.333 / 10) * (100.333 / 100) ** 4
+    assert numerators == pytest.approx(2.591240326111, abs=1e-12)
+    four_sig = 2 * prod(float(format(float(x), ".4g")) for x in f)
+    assert four_sig == pytest.approx(2.588929887680, abs=1e-12)
+    report = (
+        Path(__file__).resolve().parents[2]
+        / "docs"
+        / "oss-landscape"
+        / "salib-matched-cases.md"
+    ).read_text(encoding="utf-8")
+    assert "used 5.833, 10.333 and 100.333 in the numerators, giving 2.591240" in report
+    assert "four significant figures first gives 2.591240" not in report

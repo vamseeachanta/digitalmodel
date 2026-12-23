@@ -305,7 +305,7 @@ def matched_table(
     case = fatigue_case()
     ref = fatigue_indices(case["m"], case["cov_stress"], case["cov_sn"])
     est, n = digitalmodel_fatigue_sobol(case, 5000, seed)
-    rows.append(_row("fatigue limit state", "S1", "digitalmodel Jansen", ref, est, n))
+    rows.append(_row("fatigue limit state", "S1", "digitalmodel Jansen variant", ref, est, n))
     e1, et, n = salib_fatigue_sobol(case, 2**12, seed)
     rows += [
         _row("fatigue limit state", "S1", "SALib sobol", ref, e1, n),
