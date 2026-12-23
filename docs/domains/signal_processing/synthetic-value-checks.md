@@ -24,8 +24,10 @@ fatigue designs.
 
 ## Plan-lite: inverse FFT reconstruction
 
-**Objective:** Recover the original odd or even sample count and coefficients
-without changing displayed spectral bins or normalization.
+**Objective (historical, revision 1):** Recover the original odd or even
+sample count and coefficients without changing displayed spectral bins or
+normalization. Revision 2 changed both: the Nyquist bin is displayed and DC
+and Nyquist are scaled by `1/N`.
 
 **Bounded steps:** The transform will retain the original sample count in
 DataFrame attributes. Revision 1 also kept the even-length Nyquist

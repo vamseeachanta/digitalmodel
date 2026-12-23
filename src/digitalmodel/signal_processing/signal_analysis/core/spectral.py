@@ -21,7 +21,9 @@ def _restore_legacy_nyquist_row(spectrum: pd.DataFrame) -> pd.DataFrame:
     Earlier versions of compute_spectrum returned N/2 rows for an even N and
     kept the Nyquist coefficient in ``attrs['nyquist_coefficient']``. The
     current layout holds it as row N/2 at fs/2, scaled by 1/N (not doubled).
-    Any other frame is returned as an unchanged copy.
+    An older FFT 'psd' column held power; it becomes power / fs, the density
+    per Hz, with fs = 2 * nyquist_frequency. Existing rows keep their older
+    scaling (DC still doubled). Any other frame is returned as an unchanged copy.
     """
     restored = spectrum.copy()
     attrs = spectrum.attrs
@@ -48,6 +50,10 @@ def _restore_legacy_nyquist_row(spectrum: pd.DataFrame) -> pd.DataFrame:
         else:
             row[column] = np.nan
     restored = pd.concat([restored, pd.DataFrame([row])], ignore_index=True)
+    if 'psd' in restored.columns and 'power' in restored.columns:
+        # Older FFT PSD frames copied power into 'psd'. The density per Hz is
+        # power / fs (see compute_psd), with fs = 2 * nyquist_frequency.
+        restored['psd'] = restored['power'] / (2 * frequency)
     restored.attrs = {
         key: value for key, value in attrs.items()
         if key not in ('nyquist_coefficient', 'nyquist_frequency')
@@ -472,8 +478,11 @@ class SpectralAnalyzer:
         else:
             raise ValueError(f"Unknown filter type: {filter_type}")
 
-        # Apply filter
-        filtered_spectrum.loc[~mask, ['power', 'magnitude']] = 0
+        # Apply filter. Clear every amplitude column, including an FFT
+        # density, so a rejected row reports |0|**2 / (N * fs) = 0.
+        cleared = [column for column in ('power', 'magnitude', 'psd')
+                   if column in filtered_spectrum.columns]
+        filtered_spectrum.loc[~mask, cleared] = 0
         
         if 'fft_complex' in filtered_spectrum.columns:
             filtered_spectrum.loc[~mask, 'fft_complex'] = 0

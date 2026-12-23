@@ -5,7 +5,7 @@
 A one-sided spectrum of an N-sample record has bins 0..floor(N/2), i.e.
 floor(N/2) + 1 rows. For even N the last bin is fs/2 and is not doubled,
 because it has no negative-frequency twin (MathWorks ``fft`` documentation,
-``P1 = P2(1:L/2+1)``; Oppenheim & Schafer, 3rd ed., Eq. 8.159).
+``P1 = P2(1:L/2+1)``).
 """
 
 import numpy as np
@@ -189,3 +189,94 @@ def test_dc_bin_is_not_doubled(n):
     assert spectrum["magnitude"].iloc[0] == pytest.approx(1.0, rel=1e-15)
     assert spectrum["power"].iloc[0] == pytest.approx(float(n), rel=1e-15)
     assert spectrum["power"].sum() / n == pytest.approx(1.0, rel=1e-15)
+
+
+def _fft_psd_16():
+    analyzer = SpectralAnalyzer(sampling_rate=16)
+    psd = analyzer.compute_psd(
+        2.0 * (-1.0) ** np.arange(16), method="fft", detrend="none"
+    )
+    return analyzer, psd
+
+
+def test_lowpass_clears_fft_psd_at_rejected_nyquist_row():
+    """N = fs = 16, x = 2(-1)**n: psd at 8 Hz is 32**2/(16*16) = 4 per Hz.
+
+    A 7 Hz low-pass removes X[8], so the filtered density there is
+    |0|**2/(16*16) = 0, the inverse is zero and sum(psd) * 1 Hz = 0.
+    The input frame is not changed.
+    """
+    analyzer, psd = _fft_psd_16()
+    before = psd.copy()
+    filtered = analyzer.filter_spectrum(psd, "lowpass", high_freq=7)
+
+    assert filtered["power"].iloc[-1] == filtered["fft_complex"].iloc[-1] == 0
+    np.testing.assert_allclose(analyzer.inverse_transform(filtered), 0, atol=1e-12)
+    assert filtered["psd"].iloc[-1] == 0
+    assert filtered["psd"].sum() * 1.0 == 0
+    pd.testing.assert_frame_equal(psd, before)
+    assert psd["psd"].iloc[-1] == pytest.approx(4.0, rel=1e-12)
+
+
+def test_filter_keeps_fft_psd_at_retained_nyquist_row():
+    """An inclusive 8 Hz low-pass keeps the 8 Hz row at 4 per Hz."""
+    analyzer, psd = _fft_psd_16()
+    filtered = analyzer.filter_spectrum(psd, "lowpass", high_freq=8)
+    assert filtered["psd"].iloc[-1] == pytest.approx(4.0, rel=1e-12)
+    assert filtered["psd"].sum() * 1.0 == pytest.approx(4.0, rel=1e-12)
+
+
+def test_cached_fft_psd_is_cleared_when_filtered():
+    """filter_spectrum() with no frame uses last_spectrum, the same PSD frame."""
+    analyzer, psd = _fft_psd_16()
+    filtered = analyzer.filter_spectrum(filter_type="lowpass", high_freq=7)
+    assert filtered["psd"].iloc[-1] == 0
+    assert analyzer.last_spectrum["psd"].iloc[-1] == pytest.approx(4.0, rel=1e-12)
+
+
+def test_filter_psd_nan_row_rejected_and_kept():
+    """A NaN density is set to 0 when rejected and stays NaN when kept."""
+    analyzer, psd = _fft_psd_16()
+    psd.loc[psd.index[-1], "psd"] = np.nan
+    rejected = analyzer.filter_spectrum(psd, "lowpass", high_freq=np.int32(7))
+    kept = analyzer.filter_spectrum(psd, "lowpass", high_freq=np.int32(8))
+    assert rejected["psd"].iloc[-1] == 0
+    assert np.isnan(kept["psd"].iloc[-1])
+
+
+def _legacy_psd_frame():
+    """Older FFT PSD of x = [1, -1, 1, -1] at 4 Hz: psd held power, not density."""
+    spectrum = _legacy_frame()
+    spectrum["psd"] = spectrum["power"]
+    return spectrum
+
+
+def test_legacy_psd_frame_restored_row_is_density():
+    """|X[2]| = 4: power 4**2/4 = 4, fs = 2 * 2 Hz = 4, psd 4/4 = 1 per Hz.
+
+    The kept endpoint integrates to 1 * (4/4 Hz) = 1 = mean square.
+    """
+    analyzer = SpectralAnalyzer(sampling_rate=4)
+    legacy = _legacy_psd_frame()
+    kept = analyzer.filter_spectrum(legacy, "lowpass", high_freq=2)
+    assert kept["psd"].iloc[-1] == 1.0
+    assert kept["psd"].sum() * 1.0 == 1.0
+    assert "psd" in legacy.columns and len(legacy) == 2
+
+    rejected = analyzer.filter_spectrum(legacy, "lowpass", high_freq=1)
+    assert rejected["psd"].iloc[-1] == 0
+
+
+def test_legacy_psd_frame_whole_column_is_power_over_fs():
+    """Old FFT psd rows held power; restored, every row is power / fs.
+
+    Stored power [8, 2] at fs = 4 Hz becomes psd [2, 0.5]; the Nyquist row
+    adds 4/4 = 1.
+    """
+    legacy = _legacy_psd_frame()
+    legacy["power"] = [8.0, 2.0]
+    legacy["psd"] = [8.0, 2.0]
+    kept = SpectralAnalyzer(sampling_rate=4).filter_spectrum(
+        legacy, "lowpass", high_freq=2
+    )
+    np.testing.assert_array_equal(kept["psd"], [2.0, 0.5, 1.0])
