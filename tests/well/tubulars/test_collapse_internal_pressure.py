@@ -222,44 +222,84 @@ def test_unknown_edition_rejected(l80_7_29):
 
 @pytest.mark.parametrize("depths", [(0.0, 14_000.0), (0.0, 35.0, 14_000.0)],
                          ids=["two-anchor", "redundant-35ft-anchor"])
-def test_low_ypa_uses_yield_collapse_not_plastic(depths):
+def test_low_ypa_refused_with_or_without_redundant_anchor(depths):
     """Review round 3, point 1: 7 in 29 lb/ft J55, Po 3580, Pi 2800 psi,
     net 780 psi everywhere, weight 29 lb/ft to 14000 ft.
 
     Area = pi x 0.408 x (7 - 0.408) = 8.449427 in2. At the surface
-    Sa + Pi = 29 x 14000/8.449427 + 2800 = 50850.63 psi, Ypa = 7524.094 psi,
-    where B + C/Ypa = -0.001094 < 0. Yield collapse 2 x 7524.094 x
-    16.156863/17.156863^2 = 825.972 psi governs (the plastic formula gave
-    1273.62 psi); 825.972292/780 = 1.058939 fails 1.10 with or without the
-    35 ft anchor. Before the fix the two-anchor profile passed (1.114728 at
-    70 ft) and the 35 ft anchor failed (1.086897).
+    Sa + Pi = 29 x 14000/8.449427 + 2800 = 50850.60 psi and Ypa = 7524.094
+    psi, below the 17302.214 psi where the regime limits are ordered. Before
+    round 3 the verdict depended on the anchor (1.114728 pass at 70 ft or
+    1.086897 fail at 35 ft); round 3 gave yield collapse (1.058939), which
+    round 4 found unjustified. Both profiles now raise.
     """
     pipe = build_casing("J55", od_in=7.0, weight_ppf=29.0)
     po = PressureProfile((0.0, 14_000.0), (3_580.0, 3_580.0))
     pi = PressureProfile(depths, (2_800.0,) * len(depths))
-    res = check_collapse(pipe, po, 14_000.0, internal=pi, weight_ppf=29.0)
-    assert res.governing_depth_ft == 0.0
-    assert res.rating == pytest.approx(825.972292, rel=1e-8)
-    assert res.min_design_factor == pytest.approx(1.058938835, rel=1e-8)
-    assert not res.passes
+    with pytest.raises(ValueError, match="regime limits"):
+        check_collapse(pipe, po, 14_000.0, internal=pi, weight_ppf=29.0)
 
 
-def test_collapse_pressure_yield_regime_when_b_plus_c_over_yp_negative():
-    from digitalmodel.well.tubulars.casing import collapse_pressure
-    p, regime = collapse_pressure(7.0, 0.408, 7_524.094)
-    assert regime == "yield"
-    dt = 7.0 / 0.408
-    assert p == pytest.approx(2.0 * 7_524.094 * (dt - 1.0) / dt ** 2)
+@pytest.mark.parametrize("pi", [0.0, 50_850.0])
+def test_high_internal_pressure_cannot_pass_above_elastic_collapse(pi):
+    """Review round 4, point 1: 28 in x 0.4 in J55, D/t 70, Po - Pi = 160 psi.
+
+    Pi = 0: elastic 46950000/(70 x 69^2) = 140.876767 psi, rounded 140 psi;
+    140/160 = 0.875 fails. Pi = 50850 psi: Ypa = sqrt(55000^2 - 0.75 x
+    50850^2) - 50850/2 = 7525.085 psi. Round 3 forced yield collapse,
+    2 x 7525.085 x 69/70^2 = 211.931 psi, DF 1.324569, a pass above the
+    elastic limit (DF 0.880480). The check now raises instead.
+    """
+    pipe = build_casing("J55", od_in=28.0, wt_in=0.4)
+    inside = PressureProfile((0.0, TD), (pi, pi))
+    outside = PressureProfile((0.0, TD), (pi + 160.0, pi + 160.0))
+    if pi == 0.0:
+        res = check_collapse(pipe, outside, TD, internal=inside)
+        assert res.rating == 140.0
+        assert res.min_design_factor == pytest.approx(0.875)
+        assert not res.passes
+    else:
+        with pytest.raises(ValueError, match="regime limits"):
+            check_collapse(pipe, outside, TD, internal=inside)
 
 
-def test_collapse_pressure_rejects_disordered_regime_limits():
-    """At Ypa 15000 psi the plastic/transition limit is out of order; a D/t
-    of 30 lies past the yield limit (28.86), so the regime is undefined."""
+def test_weight_alone_reaching_low_ypa_is_refused():
+    """Review round 4, point 2: 7 in 29 lb/ft J55, Po 780 psi, Pi 0, weight
+    to 14800 ft. Surface Sa = 29 x 14800/8.449427 = 50796.347 psi, Ypa =
+    7613.921 psi. Main gave 880/780 = 1.128205 (pass at 74 ft); round 3 gave
+    835.833245/780 = 1.071581 (fail at 0 ft). Ypa reaches 17302.214 psi at
+    Sa = 44268.408 psi, a hanging length of 12898.02 ft, so a 12000 ft
+    string keeps ordered limits and is still evaluated.
+    """
+    pipe = build_casing("J55", od_in=7.0, weight_ppf=29.0)
+    with pytest.raises(ValueError, match="regime limits"):
+        check_collapse(pipe, PressureProfile((0.0, 14_800.0), (780.0, 780.0)),
+                       14_800.0, weight_ppf=29.0)
+    ok = check_collapse(pipe, PressureProfile((0.0, 12_000.0), (780.0, 780.0)),
+                        12_000.0, weight_ppf=29.0)
+    assert ok.governing_depth_ft == 0.0
+    assert ok.rating == pytest.approx(2_335.285114, rel=1e-8)
+    assert ok.passes
+
+
+@pytest.mark.parametrize("yp", [7_524.094, 7_651.0, 10_000.0, 15_000.0,
+                                17_302.0])
+@pytest.mark.parametrize("dt", [10.0, 17.156863, 30.0, 70.0])
+def test_collapse_pressure_refuses_overlapping_regimes_at_every_dt(yp, dt):
+    """Below 17302.214 psi the regime limits have no root or are out of
+    order; no regime is chosen at any D/t, including the yield regime."""
     from digitalmodel.well.tubulars.casing import collapse_pressure
     with pytest.raises(ValueError, match="regime limits"):
-        collapse_pressure(7.0, 7.0 / 30.0, 15_000.0)
-    # The same yield at D/t 17.16 lies inside the yield regime and is kept.
-    assert collapse_pressure(7.0, 0.408, 15_000.0)[1] == "yield"
+        collapse_pressure(7.0, 7.0 / dt, yp)
+
+
+def test_collapse_pressure_just_above_threshold_and_unusual_yields():
+    from digitalmodel.well.tubulars.casing import collapse_pressure
+    assert collapse_pressure(7.0, 0.408, 17_303.0)[1] == "yield"
+    assert collapse_pressure(7.0, 0.408, np.int32(80_000)) == pytest.approx(
+        (7_025.597860, "plastic"))
+    with pytest.raises(ValueError):
+        collapse_pressure(7.0, 0.408, math.nan)
 
 
 @pytest.mark.parametrize("yp", [40_000.0, 55_000.0, 80_000.0, 110_000.0,

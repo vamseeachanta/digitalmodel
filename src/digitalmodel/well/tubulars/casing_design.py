@@ -368,10 +368,13 @@ def check_collapse(casing_product: Casing,
 
     With zero internal pressure both editions give the same result.
 
-    A uniform rating is the 10 psi rounded table value.  A rating that varies
-    with depth (tension or ``Pi`` derating) is kept at full precision for the
-    governing-depth selection, the design factor and the verdict; it is
-    reported unrounded in ``rating``.  ``max_load`` is the largest net load
+    Without weight and without a positive ``Pi`` in the axial term (always
+    the case for ``"bulletin_1994"``) the rating is the 10 psi rounded table
+    value.  Otherwise (tension or ``Pi`` derating, even a constant ``Pi``) the
+    rating is evaluated per depth at full precision for the governing-depth
+    selection, the design factor and the verdict, and reported unrounded in
+    ``rating``.  A derated ``Ypa`` below about 17,302 psi at any sampled depth
+    raises ``ValueError`` (see :func:`collapse_pressure`).  ``max_load`` is the largest net load
     over the string; ``governing_load`` is the load at the governing depth,
     where the minimum design factor occurs.
     """

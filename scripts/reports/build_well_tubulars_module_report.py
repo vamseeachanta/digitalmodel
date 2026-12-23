@@ -22,7 +22,7 @@ CHANGES = [{
     "change": "A design factor shown beside its minimum (Table 4 and the summary) now carries the digits that separate it from that minimum, so a factor of 1.0996 against 1.10 reads 1.0996, not 1.100, beside a failed check (PRO-122). No calculated number or pass result changed, and every design factor of this example reads as in revision A.",
 }, {
     "revision": "C", "date": "2026-12-23",
-    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B, and check_collapse gained internal-pressure derating (#6015), and collapse_pressure now uses the yield formula where B + C/Yp is not positive and rejects the out-of-order regime limits below a yield of about 17,300 psi; both apply only to a derated Ypa, not to a catalogued grade. The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
+    "change": "The public function inventory now lists api_5c3_collapse.py (NOT_EVALUATED), which was added to the package after revision B, and check_collapse gained internal-pressure derating (#6015), and collapse_pressure now raises ValueError below a yield of about 17,302 psi, where the regime limits have no root or are out of order; this applies only to a derated Ypa, not to a catalogued grade. The example's collapse check is full evacuation without weight, so no calculated number or pass result of this example changed.",
 }]
 SOURCES = [f"{PACKAGE}/{name}" for name in (
     "__init__.py", "api_5c3_collapse.py", "casing.py", "casing_design.py",
@@ -81,7 +81,7 @@ INVENTORY = {
         "check_burst": "Rounded burst rating over the maximum net internal pressure on a depth grid. Evaluated.",
         "reduced_yield_under_tension": "Axial-stress-reduced yield [psi]. NOT_EVALUATED.",
         "collapse_pressure_under_tension": "Collapse at the reduced yield [psi]. NOT_EVALUATED.",
-        "check_collapse": "Rounded collapse rating over the maximum net external pressure; with internal pressure or weight, a full-precision rating derated per depth (edition tr5c3_2015 or bulletin_1994). Evaluated (uniaxial only).",
+        "check_collapse": "Rounded collapse rating over the maximum net external pressure when there is no weight and no internal-pressure derating (edition bulletin_1994, or zero internal pressure); otherwise a full-precision rating derated per depth (edition tr5c3_2015 with internal pressure, or weight). Evaluated (uniaxial only).",
         "buoyancy_factor": "1 - mud density / 65.4 [-]. Evaluated.",
         "axial_load_profile": "Buoyed hanging weight plus adders [lbf] against depth. Evaluated.",
         "ballooning_tension_delta_lbf": "2 nu dP_i A_i [lbf]. NOT_EVALUATED.",
