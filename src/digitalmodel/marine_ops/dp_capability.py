@@ -59,6 +59,9 @@ __all__ = [
 Load = Callable[[float], Sequence[float]]
 
 _MAX_COMBINATIONS = 4096
+# Balance residual allowed in the caller's units, relative to the largest
+# force or moment in the problem (#3929 r4).
+_BALANCE_RTOL = 1e-6
 
 
 @dataclass(frozen=True)
@@ -223,6 +226,19 @@ def _solve(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] |
                    A_eq=a_eq, b_eq=b_eq, bounds=bounds, method="highs")
 
 
+def _check_balance(thrusters: Sequence[Thruster], thrust: Mapping[str, tuple[float, float]],
+                   fixed: np.ndarray, scaled: np.ndarray, level: float) -> None:
+    """Force and moment balance in the caller's units; raise if the LP result misses it."""
+    total = np.array(fixed, dtype=float) + level * scaled
+    size = max(np.max(np.abs(fixed)), level * np.max(np.abs(scaled)))
+    for t in thrusters:
+        fx, fy = thrust[t.name]
+        total += (fx, fy, t.x_m * fy - t.y_m * fx)
+        size = max(size, t.max_thrust_kN, abs(t.x_m * fy - t.y_m * fx))
+    if np.max(np.abs(total)) > _BALANCE_RTOL * size:
+        raise RuntimeError(f"thrust allocation misses the load balance by {total.tolist()}")
+
+
 def capability_polar(
     thrusters: Sequence[Thruster],
     headings_deg: Iterable[float],
@@ -255,7 +271,13 @@ def capability_polar(
         if not math.isfinite(heading):
             raise ValueError("headings must be finite")
         fixed = _load(fixed_load, heading)
-        scaled = _load(scaled_load, heading)
+        raw_scaled = _load(scaled_load, heading)
+        # The program is solved for a unit-length scaled load and q rescaled on
+        # return, so the level does not depend on the load's unit: HiGHS drops
+        # matrix entries below 1e-9, which removed a small sway component and
+        # returned q = 1e10 for a load it cannot oppose (#3929 r4).
+        load_norm = float(np.linalg.norm(raw_scaled))
+        scaled = raw_scaled / load_norm if load_norm > 0.0 else raw_scaled
         # With no scaled load q is free, so only the fixed load decides: it
         # is held (level inf) or not (level 0, infeasible). q is pinned to 0
         # for that check so the program stays bounded (#3929 review).
@@ -278,7 +300,8 @@ def capability_polar(
             continue
         thrust = {t.name: (float(best.x[2 * i]), float(best.x[2 * i + 1]))
                   for i, t in enumerate(thrusters)}
-        level = math.inf if unlimited else max(0.0, float(best.x[-1]))
+        level = math.inf if unlimited else max(0.0, float(best.x[-1])) / load_norm
+        _check_balance(thrusters, thrust, fixed, raw_scaled, 0.0 if unlimited else level)
         points.append(CapabilityPoint(heading, level, True, thrust))
     return points
 

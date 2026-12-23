@@ -8,6 +8,9 @@
   gives an unlimited level only when the fixed load is held; in the worst case an
   infeasible group governs a feasible one at equal level, and a group that loses
   every thruster is judged on the loads alone.
+  The scaled load is normalised to unit length before the solve and q rescaled
+  on return, so the level does not depend on the load's unit (HiGHS drops matrix
+  entries below 1e-9); the balance is then checked in the caller's units.
   Polygon bound: between the disc results at cos(pi/n) and full azimuth limits
   (c q_disc <= q <= q_disc with no fixed load). Hand-checked tests; no published
   validation case or DNV-ST-0111 levels yet.

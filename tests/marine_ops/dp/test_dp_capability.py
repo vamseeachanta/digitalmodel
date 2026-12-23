@@ -241,3 +241,22 @@ def test_polygon_bound_with_a_fixed_load():
     # Fixed 99.95 kN: the disc holds it (q = 0.05), the polygon does not.
     (q,) = capability_polar([Thruster("A", 0.0, 0.0, 100.0)], [2.5], along(1.0), along(99.95))
     assert not q.feasible and q.level == 0.0
+
+
+@pytest.mark.parametrize("k", [1.0, 1e-8, 1e8])
+def test_level_is_invariant_to_the_unit_of_the_scaled_load(k):
+    """#3929 r4: a forward-only propeller cannot oppose the 0.09 k sway load,
+    so q = 0 at every load scale. Unscaled, HiGHS drops 9e-10 below its 1e-9
+    matrix cutoff at k = 1e-8 and returned q = 1e10."""
+    t = [Thruster("A", 0.0, 0.0, 100.0, azimuth=False)]
+    p = capability_polar(t, [0.0], lambda h: (k, 0.09 * k, 0.0))[0]
+    assert p.feasible
+    assert p.level == 0.0
+
+
+@pytest.mark.parametrize("k", [1.0, 1e-8, 1e8])
+def test_level_rescales_with_the_unit_of_the_scaled_load(k):
+    """One 100 kN azimuth against (-k, 0, 0) per unit level: q = 100 / k."""
+    t = [Thruster("A", 0.0, 0.0, 100.0)]
+    p = capability_polar(t, [0.0], lambda h: (-k, 0.0, 0.0))[0]
+    assert p.level == pytest.approx(100.0 / k, rel=1e-9)
