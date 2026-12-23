@@ -40,12 +40,16 @@
 # expected value is a closed form derived in the case note and confirmed by a
 # second, independent method (adaptive quadrature of the spectrum on (0, inf),
 # scipy.stats, Python statistics.NormalDist, or a residual check of the
-# defining equation), except the JONSWAP gamma = 3.3 values. These have no
-# closed form: they are numerical references, computed by two methods that
-# tests/benchmarks/test_bench_metocean.py runs on every test run (quadrature
-# in t = wp/w, and composite Simpson in w with the analytic omega^-5 tail).
-# The gamma = 1 check confirms only the PM part of the integrand, not the
-# peak widths.
+# defining equation), with two kinds of exception. The JONSWAP gamma = 3.3
+# values have no closed form: they are numerical references, computed by two
+# methods that tests/benchmarks/test_bench_metocean.py runs on every test run
+# (quadrature in t = wp/w, and composite Simpson in w with the analytic
+# omega^-5 tail). The gamma = 1 check confirms only the PM part of the
+# integrand, not the peak widths. Two fitted targets are numerical roots, not
+# closed forms: extreme-gumbel-mle-seed-maxima (root of the Gumbel likelihood
+# equations) and weibull-fit-over-threshold (root of the Weibull
+# coefficient-of-variation equation). Each is a numerical fit (scipy or
+# brentq), checked by solving its defining equation again by bisection.
 #
 # Spectral tolerances: WaveSpectra rescales the sampled band (default 15 x
 # omega_p, 200 points) to Hs, so Hs is exact to rounding (rel 1e-9). The
@@ -652,9 +656,10 @@ cases:
   units: {mpm: kN}
   source: {type: hand_calculation, ref: "Gumbel maximum-likelihood location of ten seed maxima"}
   hand_calculation: >-
-    scipy.stats.gumbel_r.fit gives loc = 101.085024, scale = 3.409186 kN. Check of the
-    likelihood equations: scale = mean - sum(x e^(-x/b))/sum(e^(-x/b)) holds at b =
-    3.409186 with mean 102.97, and loc = -b ln(mean(e^(-x/b))) = 101.08502.
+    A numerical fit, not a closed form. scipy.stats.gumbel_r.fit gives loc = 101.085024,
+    scale = 3.409186 kN. Check by bisection on the likelihood equation b = mean -
+    sum(x e^(-x/b))/sum(e^(-x/b)), mean 102.97: b = 3.409185781 kN, and loc = -b
+    ln(mean(e^(-x/b))) = 101.085023786 kN.
 
 - id: extreme-river-gumbel-fit-exact
   function: digitalmodel.hydrodynamics.river_currents.extremes:fit_gumbel
@@ -796,10 +801,11 @@ cases:
   units: {shape: "-", scale: MN, median: MN}
   source: {type: hand_calculation, ref: "method of moments on exceedances over the location"}
   hand_calculation: >-
-    Exceedances [1, 2, 3, 6] MN: mean 3.0, population std 1.8708287. brentq on
-    lnGamma(1 + 2/k) - 2 lnGamma(1 + 1/k) = ln(1 + (1.8708287/3)^2) gives k = 1.6458222;
-    scale = 3/Gamma(1 + 1/k) = 3.3542275 MN; median = 10 + 3.3542275 (ln 2)^(1/k) =
-    12.684591 MN.
+    A numerical fit, not a closed form. Exceedances [1, 2, 3, 6] MN: mean 3.0,
+    population variance 3.5 (std 1.8708287). brentq on lnGamma(1 + 2/k) - 2
+    lnGamma(1 + 1/k) = ln(1 + 3.5/9) gives k = 1.6458222, and bisection on the same
+    equation gives 1.645822157; scale = 3/Gamma(1 + 1/k) = 3.354227457 MN; median =
+    10 + 3.354227457 (ln 2)^(1/k) = 12.684591489 MN.
 
 - id: weibull-quantile-p-one
   function: digitalmodel.hydrodynamics.weibull_peaks:weibull_quantile

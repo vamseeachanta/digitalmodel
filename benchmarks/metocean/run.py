@@ -121,18 +121,24 @@ def _extract(result: Any, path: str) -> Any:
 # Adapters: cases that need more than one call
 # ---------------------------------------------------------------------------
 ADAPTERS: dict[str, tuple[Callable[[dict], Callable[[], Any]], Callable[[dict, Any], dict], dict]] = {}
+# adapter name -> "module:path.{kind}", the full target of the generator it calls
+ADAPTER_TARGETS: dict[str, str] = {}
 
 
-def adapter(name: str, units: dict[str, str], reduce: Callable[[dict, Any], dict]):
+def adapter(name: str, units: dict[str, str], reduce: Callable[[dict, Any], dict],
+            target: str):
     """Register an adapter in two steps.
 
     The decorated function prepares every input and returns the generator call
     (the function the case names), not yet made. ``reduce`` turns what the
     generator returned into the outputs. A ``raises`` case only makes the
     generator call, so an error in a later reducer cannot pass for the refusal.
+    ``target`` is the full ``module:path`` of the generator, with ``{kind}`` for
+    the case's ``kind``; a refusal case must name exactly that target.
     """
     def register(generate):
         ADAPTERS[name] = (generate, reduce, units)
+        ADAPTER_TARGETS[name] = target
         return generate
     return register
 
@@ -161,7 +167,8 @@ def _reduce_wave_spectra(inp: dict, generated: Any) -> dict:
     return out
 
 
-@adapter("wave_spectra", _SPECTRUM_UNITS, _reduce_wave_spectra)
+@adapter("wave_spectra", _SPECTRUM_UNITS, _reduce_wave_spectra,
+         "digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.{kind}")
 def _wave_spectra(inp: dict) -> Callable[[], Any]:
     """Build a spectrum with hydrodynamics.wave_spectra.WaveSpectra, then reduce it.
 
@@ -198,7 +205,8 @@ def _reduce_orcawave(inp: dict, s: Any) -> dict:
             "T01": periods["T01"]}
 
 
-@adapter("orcawave_spectrum", _ORCAWAVE_UNITS, _reduce_orcawave)
+@adapter("orcawave_spectrum", _ORCAWAVE_UNITS, _reduce_orcawave,
+         "digitalmodel.orcawave.wave_spectrum:{kind}")
 def _orcawave_spectrum(inp: dict) -> Callable[[], Any]:
     """Evaluate an orcawave.wave_spectrum shape on a uniform grid, then reduce it.
 
@@ -314,10 +322,15 @@ def _prepare(case: dict) -> Callable[[], Any]:
     if "adapter" in case:
         generate = ADAPTERS[case["adapter"]][0]
         inputs = dict(case["inputs"])
-        named = case["function"].rpartition(":")[2].rpartition(".")[2]
-        if named != inputs["kind"]:
+        kind = inputs.get("kind")
+        if not isinstance(kind, str):
+            raise ValueError(f"a refusal case through adapter {case['adapter']!r} needs a "
+                             f"string kind, not {kind!r}")
+        selected = ADAPTER_TARGETS[case["adapter"]].format(kind=kind)
+        if case.get("function") != selected:
             raise ValueError(f"a refusal case through adapter {case['adapter']!r} must name "
-                             f"its generator {inputs['kind']!r}, not {named!r}")
+                             f"the generator it calls, {selected!r}, not "
+                             f"{case.get('function')!r}")
         return generate(inputs)
     target = case["call"]
     args = [_build(v) for v in case.get("args", [])]

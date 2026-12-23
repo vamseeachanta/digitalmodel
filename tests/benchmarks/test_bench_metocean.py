@@ -1,9 +1,13 @@
 """Metocean benchmark: every case in benchmarks/metocean/cases.yaml.
 
 Each case runs through the public API (benchmarks/metocean/run.py) and is
-compared with a closed-form value that a second, independent method confirms.
-The JONSWAP gamma = 3.3 values have no closed form; they are numerical
-references, recomputed below by two integration methods. A case that disagrees is a finding with an open benchmark-gap issue;
+compared with a reference value that a second, independent method confirms.
+Most references are closed forms. The JONSWAP gamma = 3.3 values have no
+closed form; they are numerical references, recomputed below by two
+integration methods. The Gumbel likelihood fit (extreme-gumbel-mle-seed-maxima)
+and the Weibull moment fit (weibull-fit-over-threshold) are numerical roots,
+checked against their defining equations. A case that disagrees is a finding
+with an open benchmark-gap issue;
 it is marked xfail (strict) here until the module is fixed, so a fix shows up
 as XPASS. Cases marked ``assumed`` run, but are kept out of the score.
 """
@@ -174,6 +178,43 @@ def test_refusal_case_must_name_its_generator():
         run.run_case(case)
 
 
+@pytest.mark.parametrize("case_id, function", [
+    # same last name, other module: the orcawave case labelled as the WaveSpectra method
+    ("spectrum-orcawave-negative-hs",
+     "digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.pierson_moskowitz"),
+    # same last name, other module: the WaveSpectra case labelled as the orcawave function
+    ("spectrum-pm-zero-tp", "digitalmodel.orcawave.wave_spectrum:pierson_moskowitz"),
+    # same module, other generator than the kind selects
+    ("spectrum-jonswap-nan-hs",
+     "digitalmodel.hydrodynamics.wave_spectra:WaveSpectra.pierson_moskowitz"),
+    ("spectrum-orcawave-negative-hs", None),
+])
+def test_refusal_case_must_name_the_full_path_of_its_generator(case_id, function):
+    """A label that is not the generator the adapter calls is a broken case, not a pass."""
+    from unittest.mock import patch
+
+    from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
+
+    case = dict(_case(case_id))
+    if function is None:
+        case.pop("function")
+    else:
+        case["function"] = function
+    with patch.object(WaveSpectra, "pierson_moskowitz", return_value=None) as named:
+        with pytest.raises(RuntimeError, match="must name the generator it calls"):
+            run.run_case(case)
+        assert not run.run([case])[0]["passes"]
+        assert named.call_count == 0
+
+
+@pytest.mark.parametrize("kind", [None, 3, float("nan")])
+def test_refusal_case_with_a_non_string_kind_is_a_crash(kind):
+    case = dict(_case("spectrum-pm-zero-tp"))
+    case["inputs"] = dict(case["inputs"], kind=kind)
+    with pytest.raises(RuntimeError, match="string kind"):
+        run.run_case(case)
+
+
 @pytest.mark.parametrize("ids", [
     ["persistence-zero-time-stepp"],
     ["persistence-zero-time-stepp", "spectrum-pm-hs-recovered"],
@@ -239,3 +280,45 @@ def test_jonswap_references_by_two_integrations(method):
     hm0 = 4 * math.sqrt(method(4.0)[0] * _GAMMA_FACTOR)
     expected = _case("spectrum-orcawave-jonswap-normaliser")["expected"]["Hm0"]
     assert hm0 == pytest.approx(expected, rel=1e-6)
+
+
+# ---------------------------------------------------------------------------
+# Numerical fits: each target re-solved from its defining equation by bisection
+# ---------------------------------------------------------------------------
+def _bisect(f, lo, hi, steps=200):
+    assert f(lo) * f(hi) < 0
+    for _ in range(steps):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if f(lo) * f(mid) <= 0 else (mid, hi)
+    return (lo + hi) / 2
+
+
+def test_gumbel_likelihood_fit_solves_its_equations():
+    case = _case("extreme-gumbel-mle-seed-maxima")
+    x = case["args"][0]
+    mean = sum(x) / len(x)
+
+    def residual(b):
+        w = [math.exp(-xi / b) for xi in x]
+        return b - (mean - sum(xi * wi for xi, wi in zip(x, w)) / sum(w))
+
+    b = _bisect(residual, 0.5, 20.0)
+    loc = -b * math.log(sum(math.exp(-xi / b) for xi in x) / len(x))
+    assert b == pytest.approx(3.409185781, rel=1e-9)
+    assert loc == pytest.approx(case["expected"]["mpm"], rel=1e-12)
+
+
+def test_weibull_moment_fit_solves_its_equation():
+    case = _case("weibull-fit-over-threshold")
+    data, location = case["args"]
+    e = [v - location for v in data]
+    mean = sum(e) / len(e)
+    var = sum((v - mean) ** 2 for v in e) / len(e)
+    assert var / mean**2 == pytest.approx(3.5 / 9, rel=1e-15)
+    k = _bisect(lambda k: math.lgamma(1 + 2 / k) - 2 * math.lgamma(1 + 1 / k)
+                - math.log(1 + var / mean**2), 0.3, 20.0)
+    scale = mean / math.gamma(1 + 1 / k)
+    median = location + scale * math.log(2) ** (1 / k)
+    expected = case["expected"]
+    for got, name in ((k, "shape"), (scale, "scale"), (median, "median")):
+        assert got == pytest.approx(expected[name], rel=1e-12), name
