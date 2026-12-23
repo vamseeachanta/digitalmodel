@@ -290,7 +290,7 @@ The contract test gives every registered report writer a failed result and a mis
 - **New writers:** a scan of the 17 writer folders fails when a writer module is neither registered nor listed with a reason. The list has 47 exclusions; 27 of them are existing writers recorded as not yet probed.
 
 Still open:
-- `ffs_report.py` shows an empty "Governing Criterion" cell when a decision has none.
+- ~~`ffs_report.py` shows an empty "Governing Criterion" cell when a decision has none.~~ Fixed 23 Dec 2026: the cell reads `Not evaluated` for a missing, null or blank criterion (`test_ffs_missing_governing_criterion_reads_not_evaluated`).
 - `cathodic_protection/report_adapters.py:_checks_table` reads "not run" for a missing check, pinned by `tests/cathodic_protection/test_report_adapters.py`. Its fpso fixture shows an overall PASS while a check is not run, which needs an owner decision.
 - `vessel_capability_layout.py:481` shows `-` for an uncalibrated alert.
 - The riser pipe comparison minimum wall has 1 decimal (register rule 7).
