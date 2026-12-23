@@ -1,0 +1,94 @@
+"""htlib.profile_peak: the peak fit uses its own maximum, bracketed by samples or a no-slip wall (#5958)."""
+
+from __future__ import annotations
+
+import importlib
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/cfd/heat_transfer"))
+ht = importlib.import_module("htlib")
+
+CELLS = [0.125, 0.375, 0.625, 0.875]  # four cell centres across a unit cavity
+WALLS = (0.0, 1.0)
+# Largest sample at the first cell. Clipping the index inward fits cells 1-3:
+# CONCAVE gave a vertex at x = -2.25 (outside the cavity), CONVEX gave 1.0 for a 3.0 peak.
+CONCAVE = [3.0, 2.0, 0.9, 0.2]
+CONVEX = [3.0, 1.0, 0.5, 0.2]
+
+
+def mirror(val):
+    """The same profile seen from the other wall."""
+    return [1.0 - x for x in reversed(CELLS)], list(reversed(val))
+
+
+def test_interior_peak_is_the_parabola_vertex():
+    x = np.linspace(0.05, 0.95, 10)
+    p = ht.profile_peak(x, 2.0 - 5.0 * (x - 0.43) ** 2, walls=WALLS)
+    assert p[0] == pytest.approx(0.43)
+    assert p[1] == pytest.approx(2.0)
+    assert p.fitted
+
+
+@pytest.mark.parametrize("val", [CONCAVE, CONVEX], ids=["concave", "convex"])
+@pytest.mark.parametrize("wall", ["low", "high"])
+def test_peak_next_to_a_wall_is_bracketed_by_the_wall(val, wall):
+    pos = CELLS
+    if wall == "high":
+        pos, val = mirror(val)
+    p = ht.profile_peak(pos, val, walls=WALLS)
+    near = (0.0, 0.375) if wall == "low" else (0.625, 1.0)
+    assert near[0] <= p[0] <= near[1], "the vertex lies between the wall and the second cell"
+    assert p[1] >= 3.0, "the fitted peak is not below the largest sample"
+    assert p.fitted
+
+
+@pytest.mark.parametrize("wall", ["low", "high"])
+def test_end_peak_without_a_wall_keeps_the_sampled_maximum(wall):
+    pos, val = (CELLS, CONVEX) if wall == "low" else mirror(CONVEX)
+    p = ht.profile_peak(pos, val)
+    assert (p[0], p[1]) == (pos[0] if wall == "low" else pos[-1], 3.0)
+    assert not p.fitted
+
+
+def test_negative_profile_at_a_wall_is_not_bracketed():
+    p = ht.profile_peak(CELLS, [-0.1, -0.5, -0.9, -1.0], walls=WALLS)
+    assert (p[0], p[1], p.fitted) == (0.125, -0.1, False)
+
+
+def test_still_fluid_has_no_vertex():
+    p = ht.profile_peak(CELLS, [0.0, 0.0, 0.0, 0.0], walls=WALLS)
+    assert (p[0], p[1], p.fitted) == (0.125, 0.0, False)
+
+
+def test_sign_finds_a_minimum_next_to_the_far_wall():
+    pos, val = mirror(CONCAVE)
+    p = ht.profile_peak(pos, [-v for v in val], sign=-1.0, walls=WALLS)
+    assert 0.625 <= p[0] <= 1.0 and p[1] >= 3.0 and p.fitted
+
+
+def test_numpy_integer_inputs():
+    p = ht.profile_peak(np.array([1, 2, 3, 4], dtype=np.int32), np.array([0, 3, 4, 1], dtype=np.int32))
+    # Parabola through (2, 3), (3, 4), (4, 1): vertex at x = 2.75, value 4.125.
+    assert (p[0], p[1]) == (pytest.approx(2.75), pytest.approx(4.125))
+    assert p.fitted and isinstance(p[0], float) and isinstance(p[1], float)
+
+
+@pytest.mark.parametrize("pos, val, walls", [
+    (CELLS, [3.0, np.nan, 0.9, 0.2], WALLS),      # one missing value
+    (CELLS, [np.nan] * 4, WALLS),                 # a fully missing column
+    ([0.125, np.nan, 0.625, 0.875], CONVEX, WALLS),
+    (CELLS, [3.0, 1.0, np.inf, 0.2], WALLS),
+    ([], [], (None, None)),
+    (CELLS, CONVEX[:3], WALLS),                   # length mismatch
+    (list(reversed(CELLS)), CONVEX, (None, None)),  # positions not increasing
+    (CELLS, CONVEX, (0.2, 1.0)),                  # wall inside the samples
+    (CELLS, CONVEX, (0.0, 0.875)),
+])
+def test_bad_profiles_are_rejected(pos, val, walls):
+    with pytest.raises(ValueError):
+        ht.profile_peak(pos, val, walls=walls)

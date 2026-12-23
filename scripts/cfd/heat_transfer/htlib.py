@@ -17,7 +17,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 REPO = Path(__file__).resolve().parents[3]
 RUNS_DOC = REPO / "docs/domains/cfd/runs"
@@ -201,6 +201,47 @@ def final_residuals(log: Path) -> dict[str, float]:
     for name, value in re.findall(r"Solving for (\w+), Initial residual = ([\d.eE+-]+)", last):
         out[name] = max(out.get(name, 0.0), float(value))
     return out
+
+
+class Peak(NamedTuple):
+    position: float
+    value: float
+    fitted: bool  # False: no bracketed concave fit, so the largest sample is reported
+
+
+def profile_peak(pos, val, sign: float = 1.0,
+                 walls: tuple[float | None, float | None] = (None, None)) -> Peak:
+    """Largest value of ``sign * val`` along a profile, refined by a parabola only where it is bracketed.
+
+    The fit uses the largest sample and its two neighbours. ``walls`` are the positions below and
+    above the samples where the profile is zero (no slip); a wall serves as the neighbour of an
+    end sample. With no neighbour on one side, or no concave fit, the largest sample is kept.
+    Never clips the index inward: that fits three samples that need not contain the peak (#5958).
+    """
+    import numpy as np  # here, so the drivers that never fit a peak import htlib without it
+
+    pos, s = np.asarray(pos, dtype=float), sign * np.asarray(val, dtype=float)
+    if pos.ndim != 1 or pos.shape != s.shape or len(s) == 0:
+        raise ValueError(f"positions {pos.shape} and values {s.shape} must be one equal, non-empty length")
+    if not (np.isfinite(pos).all() and np.isfinite(s).all()):
+        raise ValueError("profile has a missing or infinite sample")
+    if not (np.diff(pos) > 0).all():
+        raise ValueError("profile positions must increase")
+    lo, hi = walls
+    if (lo is not None and lo >= pos[0]) or (hi is not None and hi <= pos[-1]):
+        raise ValueError(f"walls {walls} must lie outside the samples {pos[0]:g} to {pos[-1]:g}")
+    xs = np.concatenate([[lo] if lo is not None else [], pos, [hi] if hi is not None else []])
+    ys = np.concatenate([[0.0] if lo is not None else [], s, [0.0] if hi is not None else []])
+    i = int(np.argmax(s))
+    sampled = Peak(float(pos[i]), float(s[i]), False)
+    j = i + (lo is not None)
+    if j == 0 or j == len(xs) - 1 or s[i] < max(ys[j - 1], ys[j + 1]):
+        return sampled
+    a, b, c = np.polyfit(xs[j - 1:j + 2], ys[j - 1:j + 2], 2)
+    if a >= 0:
+        return sampled
+    x = -b / (2 * a)
+    return Peak(float(x), float(a * x * x + b * x + c), True)
 
 
 def interp(x: float, xs: list[float], ys: list[float]) -> float:
