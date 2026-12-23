@@ -1,0 +1,590 @@
+# Multi-source check of unconfirmed code provisions, part 2 of 2:
+# pipelines, risers, VIV, wind, hydrodynamics, mooring and marine operations.
+# Observed 23 Dec 2026. Part 1 (structural, fatigue, materials, cathodic
+# protection, corrosion) is docs/standards/code-provision-source-check-structural-fatigue-cp.yaml.
+#
+# One row per provision that the source files or the registers in this scope
+# mark "to verify", unconfirmed, unverified, "edition not established" or
+# assumed, plus the edition evidence record in this scope that lacks full
+# evidence (noble-denton-0030nd-2016-towing-gear). The DNV-OS-E301 mooring S-N
+# record and the DNV-OS-F101 record are covered by part 1.
+#
+# Rules followed: public sources only (standards bodies' catalogue pages,
+# change notes and free publications; regulators and government manuals;
+# publishers; peer-reviewed papers); no unofficial copy of a standard was used
+# (copies found on document-sharing sites were skipped); values and locators
+# only, no text of a standard is reproduced. No number in the code is changed
+# here: where a source disagrees, an issue holds the evidence.
+#
+# verdict
+#   confirmed  two or more independent public sources agree with the value,
+#              and with the clause and edition where the code states them
+#   issue      a public source disagrees with the value, clause or edition;
+#              the issue named in ``issue`` holds the evidence
+#   assumed    could not be confirmed from public sources; ``tried`` says
+#              what was searched or fetched and why it failed. A finding may
+#              still record a part that was confirmed (for example the value
+#              but not the sub-clause).
+# kind (of each source): standards-body, regulator, government, publisher,
+#   peer-reviewed, university, software-vendor (weak), catalogue (weak)
+# seen: opened (the page or PDF was read) or search (search-result text only)
+#
+# Register rows keep clause_status "to verify" even where confirmed here,
+# because the status shows in reported results and a confirmed row still
+# needs review before design use. Each row carries ``source``, ``assumed`` or
+# ``issue`` pointing here.
+
+meta:
+  observed_on: "2026-12-23"
+  scope: pipelines, risers, VIV, wind, hydrodynamics, mooring, marine operations
+  part: 2 of 2
+  counts: {provisions: 52, confirmed: 7, issue: 5, assumed: 40}
+  not_covered: >-
+    The four records of docs/standards/hydrodynamics-edition-verification.yaml
+    other than DNV-OS-E301 and DNV-OS-C301 (IMO MODU Code, ABS air gap
+    guidance, ABS offshore wind global performance guidance, "ABS Guidance
+    Notes on Wave Loads") were not re-checked. That file is pinned by
+    tests/docs/test_hydrodynamics_edition_verification.py; the two records
+    checked here are recorded below and the file is unchanged.
+
+common_sources:
+  boemre_677: &boemre_677
+    title: "Comparison of API, ISO, and NORSOK Offshore Structural Standards (TA&R 677, Rev 1)"
+    publisher: "BOEMRE / BSEE (report by DNV)"
+    year: 2012
+    url: "https://www.bsee.gov/sites/bsee.gov/files/research-reports//677aa.pdf"
+    kind: regulator
+    seen: opened
+  csi_sap2000: &csi_sap2000
+    title: "SAP2000 help, Drag and Inertia Coefficients form"
+    publisher: "Computers and Structures, Inc."
+    url: "https://docs.csiamerica.com/help-files/sap/Menus/Define/Load_Pattern/Wave_Load/Drag_and_Inertia_Coefficients_Form.htm"
+    kind: software-vendor
+    seen: opened
+  dnv_c205_2010: &dnv_c205_2010
+    title: "DNV-RP-C205 Environmental conditions and environmental loads, October 2010"
+    publisher: DNV
+    year: 2010
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-C205.pdf"
+    kind: standards-body
+    seen: opened
+  dnv_c205_2014: &dnv_c205_2014
+    title: "DNV-RP-C205, April 2014 (same publisher, later edition; Changes - current p. 3)"
+    publisher: DNV
+    year: 2014
+    url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2014-04/RP-C205.pdf"
+    kind: standards-body
+    seen: opened
+  usace_cem: &usace_cem
+    title: "Coastal Engineering Manual EM 1110-2-1100, Parts II-1 and II-4 (public-domain manual, read on the tpub mirror; publications.usace.army.mil returned 403)"
+    publisher: "US Army Corps of Engineers"
+    url: "https://coastalengineeringmanual.tpub.com/Part-II-Chap1/Part-II-Chap10041.htm"
+    kind: government
+    seen: opened
+  saket_2017: &saket_2017
+    title: "Saket, Peirson, Banner, Allis, wave breaking onset (arXiv:1703.04354)"
+    publisher: arXiv
+    year: 2017
+    url: "https://arxiv.org/abs/1703.04354"
+    kind: peer-reviewed
+    seen: opened
+  din_iso19901_toc: &din_iso19901_toc
+    title: "Tables of contents, ISO 19901-1:2005-11 and DIN EN ISO 19901-1:2016-04"
+    publisher: "DIN"
+    url: "https://www.din.de/ (documents wdc-beuth:din21:86371524 and wdc-beuth:din21:245698517, toc download)"
+    kind: standards-body
+    seen: opened
+  sk_iso19901_preview: &sk_iso19901_preview
+    title: "STN EN ISO 19901-1:2016 preview (second edition, cancels 2005)"
+    publisher: "Slovak Office of Standards (UNMS SR)"
+    url: "https://normy.normoff.gov.sk/norma/122876/nahlad"
+    kind: standards-body
+    seen: opened
+  sk_iso19902_preview: &sk_iso19902_preview
+    title: "STN EN ISO 19902:2021 preview (second edition, cancels ISO 19902:2007 and Amd 1:2013; 9.5.2 Models for hydrodynamic actions)"
+    publisher: "Slovak Office of Standards (UNMS SR)"
+    url: "https://normy.normoff.gov.sk/norma/132745/nahlad"
+    kind: standards-body
+    seen: opened
+  din_iso19902_toc: &din_iso19902_toc
+    title: "Tables of contents, ISO 19902:2007-12 and DIN EN ISO 19902:2021-03"
+    publisher: "DIN"
+    url: "https://www.din.de/ (documents wdc-beuth:din21:105505690 and wdc-beuth:din21:333187426, toc download)"
+    kind: standards-body
+    seen: opened
+  api_2sk_addendum: &api_2sk_addendum
+    title: "API RP 2SK 3rd edition, Addendum (May 2008) with replacement contents"
+    publisher: API
+    year: 2008
+    url: "https://www.api.org/~/media/files/news/hurricane/2sk_add.pdf"
+    kind: standards-body
+    seen: opened
+  api_catalog_2024: &api_catalog_2024
+    title: "API 2024 Publications Catalog"
+    publisher: API
+    year: 2024
+    url: "https://www.api.org/-/media/files/publications/2024-catalog/2024-publication-catalog.pdf"
+    kind: standards-body
+    seen: opened
+
+provisions:
+  # ------------------------------------------------------- current_loads register
+  - id: current.dnv.roughness_k
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: dnv.roughness.k
+    provision: "DNV-RP-C205 (2010) Table 6-1, p. 56: k for steel 5e-5 / 5e-6 / 3e-3 m; marine growth 5e-3 to 5e-2 m"
+    verdict: assumed
+    finding: "All five values match DNV 2010 Table 6-1 p. 56 and the 2014 edition Table 6-1 p. 84; both are DNV, so the marine-growth range has no independent source."
+    sources: [*dnv_c205_2010, *dnv_c205_2014]
+    tried: "searches for papers and regulator reports stating k for marine growth; BSEE TAP 622 (marine growth on risers, 2009) opened, no roughness value; HSE research reports, none found"
+  - id: current.api2a.cd_smooth
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: api2a.cd.smooth
+    provision: "API RP 2A-WSD 21st edition, Sec. 2.3.1b(7): Cd 0.65 smooth"
+    verdict: assumed
+    finding: "Value confirmed by two sources (BOEMRE 677 Table 2-11: API 2.3.1 smooth Cd 0.65, same in ISO 19902 9.5.2 and NORSOK N-003; CSI SAP2000 API defaults). The sub-item (7) of 2.3.1b is not shown by any public source. Edition: 30 CFR 250.198 lists the 21st edition, Dec 2000, Supplements 1 (Dec 2002), 2 (Sept 2005), 3 (Oct 2007); the current CFR cites the 22nd edition (Nov 2014, reaffirmed Sept 2020), where Section 5 replaces Section 2 (BSEE 2014 workshop slides)."
+    sources:
+      - *boemre_677
+      - *csi_sap2000
+      - {title: "Future Editions of API RP 2A (2014 standards workshop)", publisher: BSEE, year: 2014, url: "https://www.bsee.gov/sites/bsee.gov/files/bsee-interim-document/reports/7-structures-ferrel-zwerneman.pdf", locator: "22nd edition Section 5 = 21st edition Section 2", kind: regulator, seen: opened}
+    tried: "BSEE TAP 052, 204, 258, 549, 578 (scans or no hit); OnePetro and TRID refused automated access; Gudmestad and Moe, Marine Structures 9 (1996) seen in search only"
+  - id: current.api2a.cd_rough
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: api2a.cd.rough
+    provision: "API RP 2A-WSD 21st edition, Sec. 2.3.1b(7): Cd 1.05 rough"
+    verdict: assumed
+    finding: "Value confirmed by BOEMRE 677 and CSI SAP2000 (as current.api2a.cd_smooth); sub-item (7) not shown publicly."
+    sources: [*boemre_677, *csi_sap2000]
+    tried: "as current.api2a.cd_smooth"
+  - id: current.api2a.profile_rule
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: api2a.profile.rule
+    provision: "API RP 2A-WSD: site-specific current profile, stretched; Gulf of Mexico guideline Sec. 2.3.4"
+    verdict: assumed
+    finding: "BOEMRE 677 confirms Sec. 2.3.4 (hydrodynamic force guidelines for US waters; 2.3.4c replaced by API 2INT-MET). No second source; the 2.3.1b current sub-clauses are not shown publicly."
+    sources: [*boemre_677]
+    tried: "as current.api2a.cd_smooth"
+  - id: current.iso19902.cd_smooth
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: iso19902.cd.smooth
+    provision: "ISO 19902 Clause 9.5.2: Cd 0.65 smooth (edition not recorded)"
+    verdict: assumed
+    finding: "Clause 9.5.2 'Models for hydrodynamic actions' confirmed in the 2020 second edition by two standards bodies; the 2007 first edition has 9.5 and A.9.5. The value at 9.5.2 is given by BOEMRE 677 (2007 edition) only. Editions: 2007 (ISO 27507), Amd 1:2013, 2020 second edition (ISO 65688)."
+    sources: [*boemre_677, *sk_iso19902_preview, *din_iso19902_toc]
+    tried: "iso.org and ANSI previews (403); searches for ISO 19902 hydrodynamic coefficient values outside sharing sites"
+  - id: current.iso19902.cd_rough
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: iso19902.cd.rough
+    provision: "ISO 19902 Clause 9.5.2: Cd 1.05 rough"
+    verdict: assumed
+    finding: "As current.iso19902.cd_smooth: clause confirmed, value from one source."
+    sources: [*boemre_677, *sk_iso19902_preview]
+    tried: "as current.iso19902.cd_smooth"
+  - id: current.iso19901.profile_rule
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: iso19901.profile.rule
+    provision: "ISO 19901-1 Clause 8 Currents and Annex A"
+    verdict: issue
+    issue: "#6068"
+    finding: "Currents is Clause 9 (guidance A.9) in the 2005 and 2015 editions and the 2024 draft; Clause 8 is Waves. 9.4 is current profile stretching, 9.5 current blockage. A third edition, ISO 19901-1:2026, is listed by iso.org (search result)."
+    sources: [*din_iso19901_toc, *sk_iso19901_preview]
+  - id: current.api2sk.profile_rule
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: api2sk.profile.rule
+    provision: "API RP 2SK 3rd edition, Sec. 4 environmental criteria, current"
+    verdict: issue
+    issue: "#6068"
+    finding: "Current criteria are 3.5 Current, under Section 3 Environmental Criteria; Section 4 is Environmental Forces and Vessel Motions. Edition: 3rd, October 2005, Addendum May 2008 (30 CFR 250.198, 2013), reaffirmed June 2015."
+    sources:
+      - *api_2sk_addendum
+      - {title: "30 CFR 250.198 (2013 edition of the CFR)", publisher: "US Government Publishing Office", year: 2013, url: "https://www.govinfo.gov/app/collection/cfr", locator: "API RP 2SK 3rd edition October 2005, Addendum May 2008", kind: regulator, seen: opened}
+  - id: current.api2sk.cd_circular_member
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: api2sk.cd.circular_member
+    provision: "API RP 2SK circular-member drag coefficient (no value held)"
+    verdict: assumed
+    finding: "The 2008 replacement contents list no circular-member Cd; Appendix C Fig. C.1 is a current drag coefficient for flat-surfaced semi-submersible members. One source; holding no value stays right."
+    sources: [*api_2sk_addendum]
+    tried: "searches for the API RP 2SK current-force clause outside sharing sites"
+  - id: current.fluid.seawater_density
+    file: src/digitalmodel/current_loads/data/current_basis_register.yml
+    key: fluid.seawater_density
+    provision: "1025.0 kg/m3, module design value; DNV-RP-C205 App. F Table F-1"
+    verdict: assumed
+    finding: "Table F-1 p. 123 (2010; p. 181 in 2014) gives 1025.9 kg/m3 at 15 degC, salinity 35 per mille; ITTC 7.5-02-01-03 (2024, TEOS-10) gives 1026.021 kg/m3 at 15 degC. 1025.0 is a rounded design value, as the register says; the 20 degC row was not read, so the 'between 15 and 20 degC' statement is not checked."
+    sources:
+      - *dnv_c205_2010
+      - {title: "ITTC 7.5-02-01-03 Fresh water and seawater properties, Rev 03", publisher: ITTC, year: 2024, url: "https://www.ittc.info/media/11764/75-02-01-03.pdf", locator: "Table 3, p. 10", value: "1026.021 kg/m3, 1.1892e-6 m2/s at 15.0 degC", kind: standards-body, seen: opened}
+    tried: "20 degC rows of both tables not read"
+
+  # ---------------------------------------------------------- wave_loads register
+  - id: wave.dnv.hmax_over_hs
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.design_wave.hmax_over_hs
+    provision: "Hmax/Hs = 1.86, the narrow-band (Rayleigh) limit sqrt(ln N / 2), N = 1000; DNV-RP-C205 3.5.11.5"
+    verdict: confirmed
+    finding: "C205 3.5.11.5 p. 36 gives Hmax = (Hs/2) sqrt((1 - rho) ln N) with Naess's band-width parameter rho (3.5.9.2-3.5.9.3, p. 35); rho = -1 gives 1.86 at N = 1000, as the register states. C205's typical rho of -0.75 to -0.6 (JONSWAP gamma 3.3: -0.73) gives about 1.73, so 1.86 is the narrow-band upper value. 3.7.3.5 p. 40 gives 1.9 Hs for 3-hour sea states. Same in 2014 (pp. 54, 61)."
+    sources:
+      - *dnv_c205_2010
+      - {title: "Longuet-Higgins, On the statistical distribution of the heights of sea waves, J. Marine Research 11(3)", publisher: "Yale University (EliScholar)", year: 1952, url: "https://elischolar.library.yale.edu/journal_of_marine_research/774", locator: "abstract: largest wave from Hrms under a narrow-band assumption", kind: peer-reviewed, seen: opened}
+      - {title: "Tayfun and Fedele, Ocean Engineering 34 (2007) 1631-1649", publisher: Elsevier, year: 2007, url: "https://doi.org/10.1016/j.oceaneng.2006.11.006", locator: "cites Naess (1985) band-width model", kind: peer-reviewed, seen: opened}
+  - id: wave.dnv.thmax_over_tp
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.design_wave.thmax_over_tp
+    provision: "T_Hmax/Tp = 0.9, module choice; C205 3.7.4.1-3.7.4.2"
+    verdict: assumed
+    finding: "C205 3.7.4.1 pp. 40-41 gives T_Hmax = 2.94 sqrt(Hmax) (Norwegian shelf) and 3.7.4.2 p. 41 the range 2.55 sqrt(H100) to 3.32 sqrt(H100) (dimensional, s and m); no ratio to Tp, as the register says. The reference case (Hmax 18.6 m, T 12.6 s) lies inside that range (11.0 to 14.3 s). DNV only (2010 and 2014, p. 61)."
+    sources: [*dnv_c205_2010, *dnv_c205_2014]
+    tried: "searches for a 0.9 Tp rule in ISO 19901-1 previews and NORSOK N-003; none found"
+  - id: wave.api2a.theory_chart
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.theory.chart
+    provision: "API RP 2A-WSD Sec. 2.3.1b(3), Figure 2.3.1-3 wave theory selection chart"
+    verdict: assumed
+    finding: "No public source shows the 2.3.1b sub-items or Figure 2.3.1-3."
+    sources: []
+    tried: "BOEMRE 677; OTC 7153 (Petrauskas, Heideman, Berek 1993) abstract confirms the 20th-edition procedure only; BSEE TAP reports"
+  - id: wave.module.linear_steepness
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: module.chart.linear_steepness
+    provision: "H/(g T^2) < 0.001 selects linear theory (module approximation of the charts)"
+    verdict: assumed
+    finding: "Module rule approximating a chart curve; the chart curves were not transcribed and no public source gives the boundary as a number."
+    sources: []
+    tried: "C205 Figure 3-2 p. 25 viewed in the DNV copy (curves only, no tabulated boundary)"
+  - id: wave.module.stokes5_relative_height
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: module.chart.stokes5_relative_height
+    provision: "H/H_b > 0.5 selects stream function over Stokes 5th (module approximation)"
+    verdict: assumed
+    finding: "Module rule approximating a chart curve; no public source gives it as a number."
+    sources: []
+    tried: "as wave.module.linear_steepness"
+  - id: wave.module.breaking_miche
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: module.chart.breaking_miche
+    provision: "Miche breaking limit H_b = 0.142 L tanh(kd)"
+    verdict: confirmed
+    finding: "C205 3.4.6.1 p. 30 prints H_b/lambda = 0.142 tanh(2 pi d/lambda) (2014: p. 45); USACE CEM II-1 eq. II-1-72 gives the Miche (1944) form and II-1-71 the deep-water 0.142; Saket et al. cite Miche (1944) for the steepness limit."
+    sources: [*dnv_c205_2010, *usace_cem, *saket_2017]
+  - id: wave.module.breaking_depth_ratio
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: module.chart.breaking_depth_ratio
+    provision: "Depth-limited breaking H/d = 0.78 (McCowan)"
+    verdict: confirmed
+    finding: "C205 3.4.6.2 p. 30 gives 0.78 d (noting laboratory values down to 0.55); USACE CEM II-4 p. II-4-3 gives gamma_b = 0.78 (McCowan 1891); Saket et al. give 0.78 (McCowan 1894). The two sources differ on McCowan's year; the register names no year."
+    sources:
+      - *dnv_c205_2010
+      - {title: "Coastal Engineering Manual EM 1110-2-1100, Part II-4 (tpub mirror)", publisher: "US Army Corps of Engineers", url: "https://coastalengineeringmanual.tpub.com/Part-II-Chap4/Part-II-Chap40005.htm", locator: "p. II-4-3", kind: government, seen: opened}
+      - *saket_2017
+  - id: wave.fenton.stream_function
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: fenton.stream_function
+    provision: "Fenton (1988), Computers and Geosciences 14(3), Sections 2-3, Fourier stream-function method"
+    verdict: assumed
+    finding: "Paper, volume, issue and pages (14(3):357-368, DOI 10.1016/0098-3004(88)90066-0) and the method (Fourier stream function solved by Newton's method) confirmed by the author's copy and the DOI record; the section numbers 2-3 were not checked. C205 itself cites Fenton (1985) and Dean (1965, 1970), not Fenton (1988)."
+    sources:
+      - {title: "Fenton, The numerical solution of steady water wave problems (author's copy)", publisher: "J. D. Fenton", year: 1988, url: "https://www.johndfenton.com/Papers/Fenton88-The-numerical-solution-of-steady-water-wave-problems.pdf", kind: peer-reviewed, seen: opened}
+      - {title: "DOI record, Computers & Geosciences 14(3)", publisher: "Elsevier (Pergamon)", year: 1988, url: "https://doi.org/10.1016/0098-3004(88)90066-0", kind: publisher, seen: search}
+    tried: "sciencedirect returned 403; section headings not compared"
+  - id: wave.api2a.kinematics_factor
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.kinematics_factor
+    provision: "API RP 2A-WSD 2.3.1b(3) wave kinematics factor 0.85-0.95 tropical, 0.95-1.00 extratropical"
+    verdict: assumed
+    finding: "Ranges confirmed (BOEMRE 677: API 2.3.1; Venugopal et al. 2005 attribute the same ranges to API 1993). The sub-item (3) is not shown publicly. ISO 19902:2007 A.24.7.3 (assessment) gives 0.88 tropical and 1.0 winter storms (BOEMRE 677)."
+    sources:
+      - *boemre_677
+      - {title: "Venugopal, Wolfram, Linfoot, Ocean Engineering 32 (2005) 623-650", publisher: Elsevier, year: 2005, url: "https://doi.org/10.1016/j.oceaneng.2004.07.009", kind: peer-reviewed, seen: search}
+    tried: "the Ifremer copy of Venugopal et al. returned 503; a CAESAR II guide page with the ranges now returns 404"
+  - id: wave.dnv.kinematics_factor
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.kinematics_factor
+    provision: "1.0, the long-crested limit of the C205 3.3.4 wave kinematics factor"
+    verdict: confirmed
+    finding: "C205 3.3.4 p. 29 (2014: p. 43) defines the factor as the ratio of the r.m.s. in-line velocity to the unidirectional value, with Fs = sqrt((n+1)/(n+2)) for cos^n spreading; a unidirectional sea gives 1.0 by that definition. Venugopal et al. (2005) give the same definition after Haring and Heideman (1980). The Standard Norge LOADS JIP memo (2022) recommends not below 0.95 for short-crested seas."
+    sources:
+      - *dnv_c205_2010
+      - {title: "Venugopal, Wolfram, Linfoot, Ocean Engineering 32 (2005) 623-650", publisher: Elsevier, year: 2005, url: "https://doi.org/10.1016/j.oceaneng.2004.07.009", kind: peer-reviewed, seen: search}
+      - {title: "LOADS JIP and NORSOK N-003 memo, 2022-03-07", publisher: "Standard Norge", year: 2022, url: "https://standard.no/globalassets/fagomrader-sektorer/petroleum/loads-jip-and-norsok-n_003.pdf", locator: "p. 9", kind: standards-body, seen: opened}
+  - id: wave.dnv.wake_amplification
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.cd.wake_amplification
+    provision: "C205 6.7.2.1-6.7.2.2 wake amplification psi(KC) for KC < 12"
+    verdict: assumed
+    finding: "All four expressions match C205 2010 6.7.2.2 p. 56 exactly (read from the page) and are unchanged in 2014 (p. 85). DNV states the curve is fitted to API RP 2A-LRFD (1993) data, which is not public; no independent source."
+    sources: [*dnv_c205_2010, *dnv_c205_2014]
+    tried: "searches for psi(KC) in papers; an OTC 2022 summary page gave no formula"
+  - id: wave.dnv.wake_amplification_high_kc
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.cd.wake_amplification_high_kc
+    provision: "psi(KC) for KC >= 12 from C205 Figure 6-5 (no value held)"
+    verdict: assumed
+    finding: "Figure only; nothing to confirm while the module holds no value."
+    sources: [*dnv_c205_2010]
+    tried: "none beyond the figure"
+  - id: wave.dnv.cm_kc
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.cm.kc
+    provision: "C_M = 2.0 for KC < 3; max(2.0 - 0.044 (KC - 3), 1.6 - (C_DS - 0.65)) for KC > 3"
+    verdict: assumed
+    finding: "Matches C205 2010 6.9.1.1-6.9.1.3 p. 57 as C_A = 1.0 / max(1.0 - 0.044 (KC - 3), 0.6 - (C_DS - 0.65)) with C_M = 1 + C_A; the 2014 edition (6.9.1, p. 87, listed as amended) writes it directly as the register's C_M form. DNV only; MIT OCW 13.42 notes support C_M = 2.0 at low KC only."
+    sources:
+      - *dnv_c205_2010
+      - *dnv_c205_2014
+      - {title: "13.42 Design Principles for Ocean Vehicles, lecture notes (Techet, 2004/2005)", publisher: "MIT OpenCourseWare", url: "https://ocw.mit.edu/courses/2-22-design-principles-for-ocean-vehicles-13-42-spring-2005/", locator: "C_M = 2.0 for linear waves", kind: university, seen: opened}
+    tried: "searches for the KC dependence of C_A in papers"
+  - id: wave.api2a.cd_smooth
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.cd.smooth
+    provision: "API RP 2A-WSD 2.3.1b(7) Cd 0.65 smooth"
+    verdict: assumed
+    finding: "As current.api2a.cd_smooth: value confirmed by BOEMRE 677 and CSI SAP2000; sub-item not public."
+    sources: [*boemre_677, *csi_sap2000]
+    tried: "as current.api2a.cd_smooth"
+  - id: wave.api2a.cd_rough
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.cd.rough
+    provision: "API RP 2A-WSD 2.3.1b(7) Cd 1.05 rough"
+    verdict: assumed
+    finding: "As current.api2a.cd_rough."
+    sources: [*boemre_677, *csi_sap2000]
+    tried: "as current.api2a.cd_smooth"
+  - id: wave.api2a.cm_smooth
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.cm.smooth
+    provision: "API RP 2A-WSD 2.3.1b(7) Cm 1.6 smooth"
+    verdict: assumed
+    finding: "Value confirmed by BOEMRE 677 (API 2.3.1, for UmoTapp/D > 30) and CSI SAP2000; sub-item not public."
+    sources: [*boemre_677, *csi_sap2000]
+    tried: "as current.api2a.cd_smooth"
+  - id: wave.api2a.cm_rough
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.cm.rough
+    provision: "API RP 2A-WSD 2.3.1b(7) Cm 1.2 rough"
+    verdict: assumed
+    finding: "Value confirmed by BOEMRE 677 and CSI SAP2000; sub-item not public."
+    sources: [*boemre_677, *csi_sap2000]
+    tried: "as current.api2a.cd_smooth"
+  - id: wave.api2a.kc_adjustment
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.coeff.kc_adjustment
+    provision: "API RP 2A-WSD Commentary C2.3.1b(7) KC adjustment (no value held)"
+    verdict: assumed
+    finding: "Commentary figures not public; nothing held to confirm."
+    sources: []
+    tried: "as current.api2a.cd_smooth"
+  - id: wave.iso19902.cd_cm
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: iso19902.cd_cm
+    provision: "ISO 19902 9.5.2: Cd 0.65 / 1.05, Cm 1.6 / 1.2"
+    verdict: assumed
+    finding: "Clause 9.5.2 confirmed (2020 edition, two standards bodies); values at 9.5.2 from BOEMRE 677 only (2007 edition)."
+    sources: [*boemre_677, *sk_iso19902_preview, *din_iso19902_toc]
+    tried: "as current.iso19902.cd_smooth"
+  - id: wave.api2a.current_doppler
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.current.doppler
+    provision: "API RP 2A-WSD 2.3.1b(1) apparent period, Figure 2.3.1-2"
+    verdict: assumed
+    finding: "No public source shows the sub-clause or the figure. ISO 19901-1 covers apparent wave periods in 8.3 (2005) / 8.4.4 (2015) (DIN tables of contents)."
+    sources: [*din_iso19901_toc]
+    tried: "as wave.api2a.theory_chart"
+  - id: wave.api2a.current_stretching
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.current.stretching
+    provision: "API RP 2A-WSD 2.3.1b(4) current stretching, linear stretching acceptable"
+    verdict: assumed
+    finding: "No public source shows the API sub-clause; ISO 19901-1 9.4 is current profile stretching (DIN tables of contents)."
+    sources: [*din_iso19901_toc]
+    tried: "as wave.api2a.theory_chart"
+  - id: wave.api2a.current_blockage
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.current.blockage
+    provision: "API RP 2A-WSD 2.3.1b(4) current blockage 0.90 (3 legs); 0.80 / 0.85 / 0.80 (4 legs end-on / diagonal / broadside); 1.0 isolated member"
+    verdict: assumed
+    finding: "BOEMRE 677 gives the same 3- and 4-leg factors (and 6- and 8-leg rows) and calls API, ISO 19902 (A.9.5) and NORSOK identical; it labels the API clause 2.3.2, probably a slip for 2.3.1b(4). One source for the values; Archer et al. (2024) confirm only that simple current blockage is adopted in API 2A-WSD (2000). No source for 1.0 on an isolated member."
+    sources:
+      - *boemre_677
+      - {title: "Archer et al., ADV measurements of blockage flow effects, J. Fluids and Structures 125 (2024) 104076", publisher: "Elsevier (open access, Strathclyde repository)", year: 2024, url: "https://strathprints.strath.ac.uk/88156/1/Archer-etal-JFS-2024-ADV-measurements-of-blockage-flow-effects.pdf", kind: peer-reviewed, seen: opened}
+    tried: "Archer et al. J. Fluid Mech. 1009 (2025) A7; Santo et al. (Jack-up 2019); Taylor (1991) OTC abstract; HSE OTO current-code reports (404)"
+  - id: wave.api2a.current_combination
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.current.combination
+    provision: "API RP 2A-WSD 2.3.1b(6)-(7) wave plus current in Morison drag"
+    verdict: assumed
+    finding: "No public source shows the sub-clauses."
+    sources: []
+    tried: "as wave.api2a.theory_chart"
+  - id: wave.api2a.acceleration
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: api2a.acceleration
+    provision: "API RP 2A-WSD 2.3.1b(7) local acceleration in the inertia term"
+    verdict: assumed
+    finding: "No public source shows the API wording; MIT OCW 13.42 notes use the local du/dt of the undisturbed flow (textbook practice, not the API clause)."
+    sources: []
+    tried: "as wave.api2a.theory_chart"
+  - id: wave.iso19902.current_rule
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: iso19902.current.rule
+    provision: "ISO 19902 Clause 9.5: apparent period, kinematics factor, blockage, stretched current"
+    verdict: assumed
+    finding: "Clause 9.5 exists in both editions (DIN tables of contents); the sub-clauses are not public. BOEMRE 677 places blockage at A.9.5 (2007)."
+    sources: [*din_iso19902_toc, *boemre_677]
+    tried: "as current.iso19902.cd_smooth"
+  - id: wave.dnv.current_combination
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.current.combination
+    provision: "C205 6.1.2.3 vector sum of wave and current velocity; 4.1.5 current stretched to the surface"
+    verdict: assumed
+    finding: "Not re-read in this pass beyond #5705; no independent source sought."
+    sources: [*dnv_c205_2010]
+    tried: "none in this pass"
+  - id: wave.dnv.current_profile
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.current.profile
+    provision: "C205 4.1.4.1 tidal power law, exponent 1/7"
+    verdict: assumed
+    finding: "Confirmed against the DNV text in the current register (dnv.profile.tidal_exponent, #5705); no independent source sought in this pass."
+    sources: [*dnv_c205_2010]
+    tried: "none in this pass"
+  - id: wave.dnv.acceleration
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: dnv.acceleration
+    provision: "C205 6.2.1 Morison inertia term on the local acceleration du/dt"
+    verdict: assumed
+    finding: "C205 6.2.1 p. 52 (2014: p. 79) defines the acceleration only as the fluid particle (waves and/or current) acceleration; local versus total is not stated. MIT OCW 13.42 notes (eq. 1.2) use the local du/dt. The choice stays a module reading."
+    sources:
+      - *dnv_c205_2010
+      - {title: "13.42 lecture notes, Morison equation", publisher: "MIT OpenCourseWare", url: "https://ocw.mit.edu/courses/2-22-design-principles-for-ocean-vehicles-13-42-spring-2005/a959b94966e7bb83c36ae24f730048ca_r13_morrison.pdf", locator: "eq. 1.2", kind: university, seen: opened}
+    tried: "C205 does not settle it"
+  - id: wave.module.doppler_dnv_rows
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: module.current.doppler_dnv_rows
+    provision: "API Doppler rule applied in the DNV rows (module rule)"
+    verdict: assumed
+    finding: "Module rule; the API rule it borrows is itself unconfirmed (wave.api2a.current_doppler)."
+    sources: []
+    tried: "as wave.api2a.current_doppler"
+  - id: wave.fluid.seawater_density
+    file: src/digitalmodel/wave_loads/data/wave_basis_register.yml
+    key: fluid.seawater_density
+    provision: "1025.0 kg/m3, module design value"
+    verdict: assumed
+    finding: "As current.fluid.seawater_density."
+    sources: [*dnv_c205_2010]
+    tried: "as current.fluid.seawater_density"
+
+  # -------------------------------------------------------- risers and pipelines
+  - id: riser.api_rp_2rd.edition
+    file: docs/domains/codes-register.md
+    provision: "API RP 2RD (2013): edition not verified (codes register, codes.API_RP_2RD)"
+    verdict: issue
+    issue: "#2166"
+    finding: "No 2013 RP exists. API RP 2RD is the 1st edition, June 1998, reaffirmed May 2006, errata June 2009; the 2013 document is API Std 2RD 2nd edition, which supersedes the RP."
+    sources:
+      - {title: "NIST SIBR record, 30 CFR 250.198(h)(51)", publisher: NIST, url: "https://sibr.nist.gov/index.php/node/1406081", kind: regulator, seen: opened}
+      - {title: "Federal Register 81 FR 26022 (29 Apr 2016)", publisher: "BSEE / Federal Register", year: 2016, url: "https://www.govinfo.gov/content/pkg/FR-2016-04-29/html/2016-08921.htm", kind: regulator, seen: opened}
+      - {title: "API Standard 2RD (2014 standards workshop slides)", publisher: BSEE, year: 2014, url: "https://www.bsee.gov/sites/bsee.gov/files/bsee-interim-document/reports/7-paul-stanton-api-standard-2rdc.pdf", kind: regulator, seen: opened}
+  - id: riser.api_std_2rd.edition
+    file: docs/domains/codes-register.md
+    provision: "API Std 2RD, 2nd edition, September 2013, reaffirmed September 2020"
+    verdict: confirmed
+    finding: "Confirmed as published. Note: API published a 3rd edition of Std 2RD in October 2025, so 2013 is no longer the current edition."
+    sources:
+      - *api_catalog_2024
+      - {title: "API Standard 2RD (2014 standards workshop slides)", publisher: BSEE, year: 2014, url: "https://www.bsee.gov/sites/bsee.gov/files/bsee-interim-document/reports/7-paul-stanton-api-standard-2rdc.pdf", kind: regulator, seen: opened}
+      - {title: "API strengthens offshore safety standards with new updates", publisher: "World Oil", year: 2025, url: "https://www.worldoil.com/news/2025/10/23/api-strengthens-offshore-safety-standards-with-new-updates/", locator: "3rd edition of Std 2RD", kind: publisher, seen: opened}
+  - id: riser.dnv_st_f201.edition
+    file: docs/domains/codes-register.md
+    provision: "DNV-ST-F201 (2021): implemented edition not established"
+    verdict: issue
+    issue: "#2166"
+    finding: "DNV gives Edition 2020-01, amended 2021-10; there is no separate 2021 edition. DNVGL-ST-F201 January 2018 is inactive. Which edition's values dnv_st_f201.py implements stays open."
+    sources:
+      - {title: "DNV-ST-F201 Riser systems", publisher: DNV, url: "https://www.dnv.com/energy/standards-guidelines/dnv-st-f201-riser-systems/", kind: standards-body, seen: opened}
+      - {title: "DNV-ST-F201 catalogue entry", publisher: GlobalSpec, url: "https://standards.globalspec.com/std/14476248/dnv-st-f201", kind: catalogue, seen: search}
+    tried: "rules.dnv.com Changes - current needs a login; no paper or regulator citing the 2020 edition found"
+  - id: viv.dnv_rp_c203.2016
+    file: docs/domains/codes-register.md
+    provision: "DNV-RP-C203 (2016) as the VIV reference"
+    verdict: assumed
+    finding: "An April 2016 DNVGL-RP-C203 is listed by a catalogue and a software vendor, but no official copy was reached. C203 is the S-N curve source; VIV fatigue methods are DNV-RP-F204 (2019-09, amended 2021-09, scope includes VIV) and DNV-RP-F105."
+    sources:
+      - {title: "DNV-RP-C203 catalogue entry (1 Apr 2016, inactive)", publisher: GlobalSpec, url: "https://standards.globalspec.com/std/1094386/dnv-rp-c203", kind: catalogue, seen: search}
+      - {title: "DNV-RP-F204 Riser fatigue", publisher: DNV, url: "https://www.dnv.com/energy/standards-guidelines/dnv-rp-f204-riser-fatigue/", kind: standards-body, seen: opened}
+    tried: "rules.dnv.com URL patterns for the 2016 copy (404 or empty page); the current C203 edition page returned 404"
+  - id: riser.api_rp_16q.edition_and_clause
+    file: src/digitalmodel/drilling_riser/generic_tension.py
+    provision: "API RP 16Q 2nd edition (2017); clause text to be confirmed"
+    verdict: assumed
+    finding: "Edition confirmed: 2nd edition, April 2017 (API 2024 catalogue p. 36, with Addendum 1 dated March 2023; ABS Drilling Riser GN July 2017 reference list; DIN Media gives Addendum 1 Feb 2023 and Addendum 2 Mar 2024). The minimum-tension clause text is not public. The ABS Guidance Notes on Drilling Riser Analysis cited beside it are confirmed as July 2017 (ABS PDF front page; catalogues)."
+    sources:
+      - *api_catalog_2024
+      - {title: "Guidance Notes on Drilling Riser Analysis, July 2017", publisher: ABS, year: 2017, url: "https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/280_Guidance_Notes_on_Drilling_Riser_Analysis_2017/Drilling_Riser_Analysis_GN_e-July17.pdf", locator: "front page; reference list p. 48", kind: publisher, seen: opened}
+    tried: "no public text of the 16Q tension clause"
+  - id: riser.api_std_53.eds_90s
+    file: src/digitalmodel/drilling_riser/operations_generic.yml
+    provision: "API Std 53: emergency disconnect sequence completes in under 90 s"
+    verdict: confirmed
+    finding: "90 s confirmed for API Std 53 4th edition (Nov 2012), 7.4.13 with Tables 6 and 7. 30 CFR 250.734(a) gives no seconds and defers to API 53 response times. The current edition is the 5th (December 2018, reaffirmed 2023); whether it keeps 90 s, and under which clause, is not confirmed."
+    sources:
+      - {title: "EDS presentation (Fleece), 8 May 2015", publisher: BSEE, year: 2015, url: "https://www.bsee.gov/sites/bsee.gov/files/technical-presentations/standards/fleece-eds-presentation-final-draft.pdf", locator: "API 53 7.4.13, Tables 6 and 7", kind: regulator, seen: opened}
+      - {title: "DP presentation (Brekke, ABS), BSEE workshop 8 May 2015", publisher: ABS, year: 2015, url: "https://www.bsee.gov/sites/bsee.gov/files/technical-presentations/bsee/brekke-abs-dp-presentation.pdf", locator: "EDS 90 s in watch-circle definitions", kind: publisher, seen: opened}
+      - {title: "30 CFR 250.734", publisher: "Cornell LII", url: "https://www.law.cornell.edu/cfr/text/30/250.734", kind: regulator, seen: opened}
+    tried: "IOGP Report 1240 needs a sign-up; BSEE report 752ab has no timing text"
+  - id: riser.operations.disconnect_sequence_s
+    file: src/digitalmodel/drilling_riser/operations_generic.yml
+    provision: "disconnect_sequence_s 60.0 (assumed)"
+    verdict: assumed
+    finding: "A module assumption inside the 90 s limit, not a code value; a shorter EDS time gives less margin on the watch circle."
+    sources: []
+    tried: "not a code value"
+
+  # ------------------------------------------------------- mooring and marine ops
+  - id: mooring.e301.anchor_factor
+    file: src/digitalmodel/citations/registry.py
+    provision: "DNV-OS-E301 (2021-07) anchor resistance factor 1.5, 'Section 2', representative for screening"
+    verdict: issue
+    issue: "#6067"
+    finding: "DNV-RP-E301 (May 2000) Table 5-1 gives 1.3 for both consequence classes (ULS) and Table 5-2 1.0 / 1.3 (ALS), labelled tentative; DNV-OS-E301 2008 and 2010 have no anchor factor in Ch.2 Sec.2 (line tension) and place anchors in Ch.2 Sec.4. The 2021 table was not reachable."
+    sources:
+      - {title: "DNV-RP-E301 Design and installation of fluke anchors in clay, May 2000", publisher: DNV, year: 2000, url: "https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2000-05/RP-E301.pdf", locator: "Tables 5-1 and 5-2", kind: standards-body, seen: opened}
+      - {title: "DNV-OS-E301 Position mooring, October 2010", publisher: DNV, year: 2010, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/OS-E301.pdf", locator: "Ch.2 Sec.2 D (Table D1); Ch.2 Sec.4", kind: standards-body, seen: opened}
+    tried: "rules.dnv.com 2018 and 2021 PDFs (JavaScript shell or 404)"
+  - id: mooring.e301.edition_2021_07
+    file: src/digitalmodel/citations/registry.py
+    provision: "DNV-OS-E301 revision 2021-07 (registry template); edition unresolved in hydrodynamics-edition-verification.yaml"
+    verdict: confirmed
+    finding: "A July 2021 edition exists. Edition history from DNV's own PDFs: June 2001, October 2004, October 2008 (amended 2009), October 2010, July 2015 (replaced by DNVGL-OS-E301), DNVGL-OS-E301 July 2018 (DNV news). A DNV news item (Oct 2026) says the FLS method entered OS-E301 in 2024, which points to a later edition with no date found, so currency of 2021-07 is not established."
+    sources:
+      - {title: "SIMA manual, DNV-OS-E301 capacity check", publisher: "SINTEF Ocean", url: "https://sima.sintef.no/docs/5.0/riflex/sima/context/DNV_OS_E301CapacityCheck.html", locator: "DNV-OS-E301, Position Mooring, July 2021", kind: software-vendor, seen: opened}
+      - {title: "DNV-OS-E301 catalogue entry (July 2021)", publisher: GlobalSpec, kind: catalogue, seen: search}
+      - {title: "DNV-led research results incorporated into international standard for offshore mooring systems", publisher: DNV, year: 2026, url: "https://www.dnv.com/news/2026/dnv-led-research-results-incorporated-into-international-standard-for-offshore-mooring-systems/", kind: standards-body, seen: opened}
+    tried: "rules.dnv.com 2021-07 PDF returned the JavaScript shell"
+  - id: mooring.c301.edition
+    file: docs/standards/hydrodynamics-edition-verification.yaml
+    provision: "DNV-OS-C301 edition unresolved"
+    verdict: assumed
+    finding: "April 2011 confirmed from DNV's PDF (supersedes October 2010); a catalogue lists DNVGL-OS-C301 January 2017 (inactive) and DNV-OS-C301 July 2020 as current, search snippets only."
+    sources:
+      - {title: "DNV-OS-C301 Stability and watertight integrity, April 2011", publisher: DNV, year: 2011, url: "https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2011-04/Os-C301.pdf", kind: standards-body, seen: opened}
+    tried: "GlobalSpec fetch 403; no independent source for the 2017 or 2020 editions"
+  - id: marine_ops.towing.n001_2023
+    file: src/digitalmodel/citations/edition_evidence.yaml
+    provision: "noble-denton-0030nd-2016-towing-gear: DNV-ST-N001 December 2023 Table 11-18 and 11.13.3.5 not checked"
+    verdict: assumed
+    finding: "The December 2023 edition is confirmed (DNV news, 8 Feb 2024, first revision in five years; catalogue 1 Dec 2023). The towline table and connection rule were not reachable from an allowed source; the only copies with the factors were on sharing sites and were skipped."
+    sources:
+      - {title: "DNV updates standard used for marine operations", publisher: DNV, year: 2024, url: "https://www.dnv.com/news/2024/dnv-updates-standard-used-for-marine-operations-for-offshore-wind-subsea-cables-and-oil-and-gas-assets/", kind: standards-body, seen: opened}
+    tried: "rules.dnv.com ST-N001 PDF (JavaScript shell); Noble Denton 0030/ND not on dnv.com; Transport Canada annex and OCIMF STAG 2020 give no factors"
+  - id: wind.air_density
+    file: src/digitalmodel/wind/pressure_chain.py
+    provision: "air density 1.226 kg/m3 from DNV-RP-C205 5.2.1, taken for OS-E301; assumed for API RP 2SK and ISO 19901-1"
+    verdict: assumed
+    finding: "C205 5.2.1 p. 47 and Table F-1 give 1.226 at 15 degC (2014: p. 70); DNV-OS-E301 (2010) Ch.2 Sec.1 C101-C103 takes wind loads from RP-C205 Sec. 5, so 'taken for OS-E301' holds, DNV only. The US Standard Atmosphere gives 1.225 at 15 degC (search result). No public value found for API RP 2SK or ISO 19901-1; BOEMRE 677 reports 1.226 in ISO 19902 9.7 and 0.0023668 slug/ft3 in API RP 2A 2.3.2 (one source)."
+    sources:
+      - *dnv_c205_2010
+      - *boemre_677
+      - {title: "U.S. Standard Atmosphere 1976 (NOAA-S/T 76-1562)", publisher: NASA NTRS, year: 1976, url: "https://ntrs.nasa.gov/citations/19770009539", kind: government, seen: search}
+    tried: "iso.org and ANSI previews of ISO 19901-1 (403); no public API RP 2SK text"

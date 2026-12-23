@@ -71,6 +71,15 @@ This establishes publication metadata only, not implemented equations.
 
 Table: Publisher retrieval evidence; successful HTTP responses without the required entry do not verify a label.
 
+Multi-source check, 23 Dec 2026 (public sources; the labels above are
+unchanged): API RP 2RD exists only as the 1st edition, June 1998, reaffirmed
+May 2006, so the 2013 RP label disagrees (#2166); API Std 2RD 2nd edition,
+September 2013, reaffirmed September 2020 is confirmed, and a 3rd edition
+followed in October 2025; DNV-ST-F201 is edition 2020-01, amended 2021-10,
+with no separate 2021 edition (#2166); the DNV-RP-C203 2016 VIV reference
+stays assumed. Sources per row:
+`docs/standards/code-provision-source-check-pipelines-risers-hydro-mooring.yaml`.
+
 The separate strategies identify legacy WSD in
 `src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py:24`
 and STD LRFD in `src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py:24`.
