@@ -10,7 +10,7 @@ ways and reruns the DC-07 grids with everything else unchanged:
 usage: dc07b_cooler_boundary.py run    --root DIR --variant V --grid coarse|medium|fine
        dc07b_cooler_boundary.py extend --root DIR --variant V --grid G --iterations N
        dc07b_cooler_boundary.py reduce --root DIR
-       dc07b_cooler_boundary.py retable                 (stored runs, checks and tables again; no solver)
+       dc07b_cooler_boundary.py retable                 (tables and figure from the stored record; no decision redone)
 
 ``DIR`` is a DC-07 root that already holds ``ref`` (``dc07_data_centre.py fetch``) and ``mesh-<grid>``
 (``dc07_data_centre.py geometry`` and ``mesh``). Each variant runs in ``DIR/<variant>``, which links to
@@ -390,6 +390,9 @@ def case_problems(case: Path, variant: str, grid: str, cfg: dict, cells: int, ex
     mesh_cells = setup_rec.get("mesh", {}).get("cells") if isinstance(setup_rec.get("mesh"), dict) else None
     if not (mesh_cells == man.get("cells") == cells):
         problems.append(f"{name}: cells set-up {mesh_cells!r}, manifest {man.get('cells')!r}, DC-07 {grid} grid {cells}")
+    wall = man.get("solver_wall_s")      # Table 2 reads it (review round 8, point 4: a KeyError after the write)
+    if not (_finite(wall) and wall >= 0):
+        problems.append(f"{name}: manifest has no finite solver_wall_s ({wall!r})")
     load_w = sum(r[3] for r in cfg["table1"])
     power = setup_rec.get("total_power_w")
     if not (_finite(power) and abs(power - load_w) <= POWER_REL_TOL * load_w):
@@ -416,7 +419,8 @@ def reduce(root: Path) -> dict:
     baseline = {g: dc07_res["runs"][f"table1-{g}"] for g in base["grid"]["levels"]}
     out: dict = {"cooler_terms": terms, "measured": meas, "variants": {}, "cooler_heat_basis": dc07.HEAT_PAIRED}
     grids = list(base["grid"]["levels"])
-    problems: list[str] = []
+    # the CFD temperatures are in case.yaml order, so the log must hold exactly those units (review round 8, point 2)
+    problems: list[str] = dc07.measured_problems(meas, base)
     for variant in VARIANTS:
         cfg = variant_cfg(base, variant, terms)
         sets = {}
@@ -459,19 +463,52 @@ def reduce(root: Path) -> dict:
     return finish(base, own, out)
 
 
+def _as_stored(v):
+    """``v`` at the 6 significant figures ``htlib.write_json`` stores: decisions use the full values, the
+    tables show the stored ones, so reduce and retable write the same results.md."""
+    if isinstance(v, float):
+        return float(f"{v:.6g}")
+    if isinstance(v, dict):
+        return {k: _as_stored(x) for k, x in v.items()}
+    return [_as_stored(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+
+def _measured_ok(base: dict, out: dict) -> None:
+    problems = dc07.measured_problems(out.get("measured"), base)
+    if problems:
+        raise RuntimeError(f"{'; '.join(problems)}; stored results unchanged")
+
+
 def finish(base: dict, own: dict, out: dict) -> dict:
+    """Check every run, form the comparisons and write the report from full-precision inputs.
+
+    The tables are formed and the figure drawn before results.json and results.md are replaced, so a failure
+    there leaves the stored report as it was (review round 8, point 4).
+    """
+    _measured_ok(base, out)
     evaluate(base, own, out)
     out = dc07.json_safe(out)     # a missing value is null, never a NaN token (RFC 8259); run_checks reads it as missing
-    ht.write_json(DOC / "results.json", out)
-    write_tables(base, out)
+    text = tables_text(base, _as_stored(out))     # the same text retable draws from results.json
     plot(base, out)
+    ht.write_json(DOC / "results.json", out)
+    (DOC / "results.md").write_text(text, encoding="utf-8")
     return out
 
 
 def retable() -> dict:
-    """Check the stored runs again and rewrite results.json, results.md and profiles.png (no solver)."""
-    base, own = load()
-    return finish(base, own, json.loads((DOC / "results.json").read_text(encoding="utf-8")))
+    """Redraw results.md and profiles.png from the stored results.json; no solver, and no decision is redone.
+
+    results.json keeps 6 significant figures, so the run checks and comparisons are never recomputed from it:
+    a return 0.100005 K from the log (a failure) reads back as 0.09997 K (review round 8, point 3). The stored
+    checks, withheld comparisons and status are shown as reduced, and results.json is not rewritten.
+    """
+    base, _ = load()
+    out = json.loads((DOC / "results.json").read_text(encoding="utf-8"))
+    _measured_ok(base, out)
+    text = tables_text(base, out)
+    plot(base, out)
+    (DOC / "results.md").write_text(text, encoding="utf-8")
+    return out
 
 
 def _f(x: float | None, n: int = 2) -> str:
@@ -498,7 +535,8 @@ def status_text(out: dict) -> str:
                if not st["comparisons"] else f"Comparisons formed: {', '.join(st['comparisons'])}."))
 
 
-def write_tables(base: dict, out: dict) -> None:
+def tables_text(base: dict, out: dict) -> str:
+    """The text of results.md; writes nothing."""
     t, meas = out["cooler_terms"], out["measured"]
     lines = ["# DC-07b results (generated by `dc07b_cooler_boundary.py reduce`; do not edit)", "",
              status_text(out), "",
@@ -602,7 +640,7 @@ def write_tables(base: dict, out: dict) -> None:
                      f"{int((np.abs(e) <= out['band']['per_sensor_k']).sum())} of 12 |")
     lines += ["", f"Table {n_table}. Temperature sets against the 2-hour measured means (error only; no uncertainty)."
               + (f" Withheld, failed run checks: {'; '.join(left_out)}." if left_out else ""), ""]
-    (DOC / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return "\n".join(lines) + "\n"
 
 
 def plot(base: dict, out: dict) -> None:

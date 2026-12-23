@@ -825,3 +825,104 @@ def test_json_safe_writes_null_for_nan_and_plain_numbers_for_numpy():
     assert safe == {"a": None, "b": [None, 4000], "c": [1.5, None], "d": True, "e": None}
     assert type(safe["b"][1]) is int
     json.loads(json.dumps(safe, allow_nan=False))
+
+
+# ------------------------------------------------------------- review round 8 ---
+def _set_cooler(case, m, t_ret):
+    for func, val in (("inrowInletFlow", m), ("inrowInletT", t_ret)):
+        (case / "postProcessing" / func / "0/surfaceFieldValue.dat").write_text(
+            "# Time v\n" + "".join(f"{i} {val}\n" for i in EVERY_10))
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+@pytest.mark.parametrize("units", [list(range(22, 45, 2)), list(range(20, 42, 2)), [str(u) for u in range(20, 43, 2)]])
+def test_reduce_and_retable_need_the_configured_units(tmp_path, monkeypatch, units):
+    """Point 2: a log with Cabin 22U-44U gave 22U the 20U probe: 37 - 25.057 = 11.943 K, not 0.193 K."""
+    doc, saved = _scratch_doc(tmp_path, monkeypatch)
+    stored = json.loads(RESULTS.read_text())
+    meas = copy.deepcopy(stored["measured"]) | {"unit": units}
+    if len(units) != 12:
+        meas |= {"mean_c": meas["mean_c"][:len(units)], "std_c": meas["std_c"][:len(units)]}
+    monkeypatch.setattr(b.dc07, "sensor_log", lambda _p: meas)
+    root = _bench_root(tmp_path)
+    with pytest.raises(RuntimeError, match="measured"):
+        b.reduce(root)
+    assert {n: (doc / n).read_bytes() for n in DOC_FILES} == saved
+    (doc / "results.json").write_text(json.dumps(stored | {"measured": meas}))
+    with pytest.raises(RuntimeError, match="measured"):
+        b.retable()
+    assert (doc / "results.md").read_bytes() == saved["results.md"]
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_numpy_integer_units_are_the_configured_units(tmp_path, monkeypatch):
+    doc, _ = _scratch_doc(tmp_path, monkeypatch)
+    stored = json.loads(RESULTS.read_text())
+    meas = copy.deepcopy(stored["measured"])
+    meas["unit"] = [np.int32(u) for u in meas["unit"]]
+    monkeypatch.setattr(b.dc07, "sensor_log", lambda _p: meas)
+    out = b.reduce(_bench_root(tmp_path))
+    assert out["measured"]["unit"] == BASE["sensors"]["rack_unit"]
+    json.loads((doc / "results.json").read_text(), parse_constant=pytest.fail)
+
+
+# the reviewer's point-3 run: return 298.83884739888424 K, flow 0.939281280570951 kg/s in log_load medium
+T_EDGE, M_EDGE = 298.83884739888424, 0.939281280570951
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_retable_keeps_a_failed_run_failed(tmp_path, monkeypatch):
+    """Point 3: 25.688847399 - 25.588842399 = 0.100005 K > 0.1 K, but from 6 figures 0.09997 K passed."""
+    doc, _ = _scratch_doc(tmp_path, monkeypatch)
+    root = _bench_root(tmp_path)
+    _set_cooler(root / "log_load/table1-medium", M_EDGE, T_EDGE)
+    heat = BASE["air"]["cp"] * M_EDGE * (T_EDGE - BASE["cooler"]["supply_k"])
+    assert heat == pytest.approx(4432.46647, abs=1e-5) and heat == pytest.approx(TERMS["log_load_w"], rel=1e-9)
+    out = b.reduce(root)
+    ch = out["variants"]["log_load"]["runs"]["medium"]["checks"]
+    assert ch["failed"] == ["return"] and ch["return_minus_log_k"] == pytest.approx(0.100005, abs=1e-9)
+    assert out["status"]["comparisons"] == ["cooler_balance"] and out["status"]["comparisons_withheld"] == ["log_load"]
+    after = {n: (doc / n).read_bytes() for n in ("results.json", "results.md")}
+    stored = json.loads(after["results.json"])
+    rounded = stored["variants"]["log_load"]["runs"]["medium"]["return_c"]
+    assert rounded - (TERMS["supply_k"] - 273.15 + TERMS["rise_k"]) < 0.1   # why recomputing from 6 figures passed it
+    again = b.retable()
+    assert again["status"] == stored["status"] and "comparison" not in again["variants"]["log_load"]
+    assert {n: (doc / n).read_bytes() for n in ("results.json", "results.md")} == after   # the round trip
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_retable_reproduces_the_stored_report(tmp_path, monkeypatch):
+    doc, saved = _scratch_doc(tmp_path, monkeypatch)
+    b.retable()
+    for name in ("results.json", "results.md"):                       # text: Windows writes CRLF
+        assert (doc / name).read_text(encoding="utf-8") == saved[name].decode("utf-8")
+    assert {n: (doc / n).read_bytes() for n in ("case.yaml", "profiles.png")} == {
+        n: saved[n] for n in ("case.yaml", "profiles.png")}
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+@pytest.mark.parametrize("wall", ["drop", float("nan"), -1.0, "1.0", True, None])
+def test_reduce_refuses_a_manifest_without_a_wall_time(tmp_path, monkeypatch, wall):
+    """Point 4: log_load medium without solver_wall_s raised KeyError after results.json was replaced."""
+    doc, saved = _scratch_doc(tmp_path, monkeypatch)
+    root = _bench_root(tmp_path)
+    path = root / "log_load/table1-medium/manifest.json"
+    man = json.loads(path.read_text())
+    if wall == "drop":
+        man.pop("solver_wall_s")
+    else:
+        man["solver_wall_s"] = wall
+    path.write_text(json.dumps(man))
+    with pytest.raises(RuntimeError, match="log_load/table1-medium: manifest has no finite solver_wall_s"):
+        b.reduce(root)
+    assert {n: (doc / n).read_bytes() for n in DOC_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS.is_file(), reason="no stored results")
+def test_a_failed_plot_leaves_the_stored_report_alone(tmp_path, monkeypatch):
+    doc, saved = _scratch_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(b, "plot", lambda *_a: (_ for _ in ()).throw(OSError("plot failed")))
+    with pytest.raises(OSError, match="plot failed"):
+        b.reduce(_bench_root(tmp_path))
+    assert {n: (doc / n).read_bytes() for n in DOC_FILES} == saved

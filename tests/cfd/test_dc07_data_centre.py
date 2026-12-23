@@ -805,7 +805,7 @@ def test_reduce_refuses_a_smoke_run_or_a_misfiled_case(tmp_path, monkeypatch, mo
     monkeypatch.setattr(dc, "patch_series", lambda *_a: np.full(100, 300.0))
     monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
     monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
-    with pytest.raises(RuntimeError, match="probes end at iteration 30|authors_file-authors: holds"):
+    with pytest.raises(RuntimeError, match="probes end at iteration 30|authors_file-authors: not this driver's"):
         dc.reduce(root, CFG)
     assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
     assert (root / "results.partial.json").is_file()
@@ -1096,3 +1096,140 @@ def test_stored_heat_basis_is_disclosed():
     assert "cooler_heat_basis" not in d
     md = (dc.DOC / "results.md").read_text(encoding="utf-8")
     assert "which the stored means cannot recover" in md
+
+
+# ---- review round 8 of PR 5882 (the second reader, 23 Dec 2026) ----
+
+def _five_runs(tmp_path, monkeypatch):
+    """The five benchmark cases, a scratch DOC and the reduce stubs; plotting is stubbed."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks(monkeypatch, d)
+    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    return d, root, doc, saved
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("extra", [{"dc07b_variant": "log_load", "total_power_w": 4432.46647},
+                                   {"dc07b_variant": "cooler_balance"}, {"extended_from": 4000}])
+def test_reduce_refuses_a_dc07b_run_in_a_base_slot(tmp_path, monkeypatch, extra):
+    """Point 1: DC-07b's log_load fine case (4432.47 W) in table1-fine was published as the DC-07 baseline."""
+    d, root, doc, saved = _five_runs(tmp_path, monkeypatch)
+    rec_path = root / "table1-fine/case_setup.json"
+    rec_path.write_text(json.dumps(json.loads(rec_path.read_text(encoding="utf-8")) | extra), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="table1-fine: not this driver's table1 fine run"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    partial = json.loads((root / "results.partial.json").read_text(encoding="utf-8"), parse_constant=pytest.fail)
+    assert "table1-fine" not in partial["runs"] and len(partial["runs"]) == 4
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("wall", ["drop", float("nan"), -1.0, "12.0", True, None])
+def test_reduce_refuses_a_manifest_without_a_wall_time(tmp_path, monkeypatch, wall):
+    """Point 4: a medium manifest without solver_wall_s raised KeyError after results.json was replaced."""
+    d, root, doc, saved = _five_runs(tmp_path, monkeypatch)
+    man_path = root / "table1-medium/manifest.json"
+    man = json.loads(man_path.read_text(encoding="utf-8"))
+    if wall == "drop":
+        man.pop("solver_wall_s")
+    else:
+        man["solver_wall_s"] = wall
+    man_path.write_text(json.dumps(man), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="table1-medium: no finite solver_wall_s"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_run_problems_take_a_numpy_wall_time():
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    for rec in d["runs"].values():
+        rec["manifest"]["solver_wall_s"] = np.float32(rec["manifest"]["solver_wall_s"])
+    d["runs"]["table1-fine"]["manifest"]["solver_wall_s"] = np.int32(7)
+    assert dc.run_problems(d["runs"]) == []
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_failed_plot_leaves_the_stored_files_alone(tmp_path, monkeypatch):
+    """Point 4: nothing is replaced until the tables and the figure are made."""
+    d, root, doc, saved = _five_runs(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(OSError("plot failed")))
+    with pytest.raises(OSError, match="plot failed"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_an_undefined_ratio_is_stored_as_null_and_shown_as_unavailable(tmp_path, monkeypatch):
+    """Point 5: medium probes equal to coarse give R = (21.5043 - 21.9376) / 0, stored as a bare Infinity."""
+    d, root, doc, _ = _five_runs(tmp_path, monkeypatch)
+    for rel in ("postProcessing/sensors/0/T",):
+        (root / "table1-medium" / rel).write_bytes((root / "table1-coarse" / rel).read_bytes())
+    out = dc.reduce(root, CFG)
+    stored = json.loads((doc / "results.json").read_text(encoding="utf-8"), parse_constant=pytest.fail)
+    ratios = [r["convergence_ratio"] for r in stored["comparison"]["rows"]]
+    assert ratios == [None] * 12 and [r["convergence_ratio"] for r in out["comparison"]["rows"]] == ratios
+    rows = [ln for ln in (doc / "results.md").read_text(encoding="utf-8").splitlines() if ln.startswith("| 20 |")]
+    assert rows[-1].split(" | ")[3] == "n/a"                         # the R column of the 20U row in Table 3
+    dc.retable(tmp_path, CFG)                                         # and the stored null survives a retable
+    json.loads((doc / "results.json").read_text(encoding="utf-8"), parse_constant=pytest.fail)
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_retable_reproduces_the_stored_files(tmp_path, monkeypatch):
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    dc.retable(tmp_path, CFG)                                         # no ref: the stored authors' line is kept
+    for name in ("results.json", "results.md"):                       # text: Windows writes CRLF
+        assert (doc / name).read_text(encoding="utf-8") == saved[name].decode("utf-8")
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_retable_keeps_the_stored_grid_decisions(tmp_path, monkeypatch):
+    """Point 3's fault in DC-07: retable recomputed R and the monotone decision from 6-figure stored values."""
+    doc, _ = _bench_doc(tmp_path, monkeypatch)
+    d = json.loads((doc / "results.json").read_text(encoding="utf-8"))
+    row = d["comparison"]["rows"][0]
+    kept = (row["convergence_ratio"], row["monotone"], row["check"]["monotone_verdict"])
+    assert row["monotone"]                                            # 20U is monotone in the stored record
+    row["numerical"]["values_fine_to_coarse"] = [1.0, 1.0, 1.0]       # recomputed, R would be undefined
+    (doc / "results.json").write_text(json.dumps(d), encoding="utf-8")
+    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    out = dc.retable(tmp_path, CFG)
+    row = out["comparison"]["rows"][0]
+    assert (row["convergence_ratio"], row["monotone"], row["check"]["monotone_verdict"]) == kept
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("change", ["shift", "drop", "nan", "int32", "string"])
+def test_finish_and_retable_need_the_configured_units(tmp_path, monkeypatch, change):
+    """Point 2 in DC-07: the units and means of the measured record must be the 12 configured sensors."""
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    d = json.loads((doc / "results.json").read_text(encoding="utf-8"))
+    meas = d["measured"]
+    if change == "shift":
+        meas["unit"] = [u + 2 for u in meas["unit"]]
+    elif change == "drop":
+        meas["mean_c"] = meas["mean_c"][:-1]
+    elif change == "nan":
+        meas["mean_c"][3] = float("nan")
+    elif change == "int32":
+        meas["unit"] = [np.int32(u) for u in meas["unit"]]
+    else:
+        meas["unit"] = [str(u) for u in meas["unit"]]
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: None)
+    if change == "int32":                                             # NumPy integers are the same units
+        assert dc.measured_problems(meas, CFG) == []
+        return
+    assert dc.measured_problems(meas, CFG)
+    with pytest.raises(RuntimeError, match="measured"):
+        dc.finish(tmp_path, CFG, json.loads(json.dumps(d)))
+    (doc / "results.json").write_text(json.dumps(d), encoding="utf-8")
+    stored = (doc / "results.json").read_bytes()
+    with pytest.raises(RuntimeError, match="measured"):
+        dc.retable(tmp_path, CFG)
+    assert (doc / "results.json").read_bytes() == stored
+    assert (doc / "results.md").read_bytes() == saved["results.md"]

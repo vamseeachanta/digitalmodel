@@ -80,7 +80,8 @@ def run_problems(runs: dict) -> list[str]:
         if (rec.get("variant"), rec.get("grid")) != (variant, grid):
             problems.append(f"{name}: holds {rec.get('variant')}-{rec.get('grid')}")
             continue
-        man = rec.get("manifest", {})
+        man = rec.get("manifest")
+        man = man if isinstance(man, dict) else {}
         if not _whole(man.get("iterations")) or man.get("iterations") != bench[grid]:
             problems.append(f"{name}: {man.get('iterations')} iterations, benchmark {bench[grid]}")
         if man.get("cells") != rec.get("cells"):
@@ -90,6 +91,14 @@ def run_problems(runs: dict) -> list[str]:
                 if not (_number(rec.get(key)) and math.isfinite(rec.get(key)))]
         if lost:
             problems.append(f"{name}: no finite {', '.join(lost)} (missing cooler or power data)")
+        elif rec["power_w"] <= 0:
+            problems.append(f"{name}: power {rec['power_w']!r} W is not positive")
+        # every report field Table 1 reads (review round 8, point 4: a KeyError came after results.json was replaced)
+        wall = man.get("solver_wall_s") if isinstance(man, dict) else None
+        if not (_number(wall) and math.isfinite(wall) and wall >= 0):
+            problems.append(f"{name}: no finite solver_wall_s in the manifest ({wall!r})")
+        if not isinstance(rec.get("mesh"), dict):
+            problems.append(f"{name}: no mesh record")
         for key, n in (("sensor_c", 12), ("sensor_half_range_k", 12), ("sensor_drift_k", 12), ("line_c", LINE_N)):
             got = rec.get(key)
             if not isinstance(got, list) or len(got) != n:
@@ -98,6 +107,27 @@ def run_problems(runs: dict) -> list[str]:
             bad = [i for i, v in enumerate(got) if not (v is None and key == "line_c") and not _reading(v)]
             if bad:                        # only a line point may be null (outside the mesh); sensors never
                 problems.append(f"{name}: {key} has no finite reading at index {bad}")
+    return problems
+
+
+def measured_problems(meas: dict, cfg: dict) -> list[str]:
+    """Why the measured record cannot be compared with the runs, whose sensors are in case.yaml order.
+
+    The units must be exactly the configured ``rack_unit`` list, in order (NumPy integers are the same
+    units; strings or shifted labels are not), with one finite mean and standard deviation per unit and a
+    whole sample count of at least two (review round 8, point 2: a log with 22U-44U gave 22U the 20U probe).
+    """
+    units, n = list(cfg["sensors"]["rack_unit"]), len(cfg["sensors"]["rack_unit"])
+    got = meas.get("unit") if isinstance(meas, dict) else None
+    if not (isinstance(got, list) and len(got) == n and all(_whole(u) and u == w for u, w in zip(got, units))):
+        return [f"measured units {got!r} are not the configured {units}"]
+    problems = []
+    for key in ("mean_c", "std_c"):
+        vals = meas.get(key)
+        if not (isinstance(vals, list) and len(vals) == n and all(_number(v) and math.isfinite(v) for v in vals)):
+            problems.append(f"measured {key} is not one finite value for each of the {n} units")
+    if not (_whole(meas.get("samples")) and meas["samples"] >= 2):
+        problems.append(f"measured samples {meas.get('samples')!r} is not a whole count of at least 2")
     return problems
 
 
@@ -1169,6 +1199,13 @@ def reduce(root: Path, cfg: dict) -> dict:
     for name in RUNS:
         if not (root / name / "manifest.json").is_file():
             continue
+        variant, grid = name.split("-", 1)
+        if not owns_case(root / name, grid, variant):
+            # a DC-07b run (its dc07b_variant key) or extension has the same folder name; run_record would drop
+            # the key and publish it as the base run (review round 8, point 1)
+            problems.append(f"{name}: not this driver's {variant} {grid} run (case_setup.json does not name "
+                            f"exactly variant {variant} and grid {grid}, or it is an extension)")
+            continue
         try:
             runs[name] = run_record(root / name, cfg)
         except ValueError as exc:
@@ -1182,8 +1219,8 @@ def reduce(root: Path, cfg: dict) -> dict:
     meas = sensor_log(ref / SENSOR_FILE)
     pub = np.genfromtxt(ref / PUBLISHED, delimiter=",", skip_header=1)
     units = cfg["sensors"]["rack_unit"]
-    if meas["unit"] != units or [int(u) for u in pub[:, 0]] != units:
-        raise RuntimeError("sensor order differs from case.yaml")
+    if measured_problems(meas, cfg) or [int(u) for u in pub[:, 0]] != units:
+        raise RuntimeError(f"sensor order differs from case.yaml: {'; '.join(measured_problems(meas, cfg))}")
     out = {"measured": meas, "published_file": {"retrofitted_column_c": pub[:, 3].tolist(),
                                                 "previous_column_c": pub[:, 2].tolist()},
            "cooler_log": cooler_log(ref / COOLER_LOG), "runs": runs, "cooler_heat_basis": HEAT_PAIRED}
@@ -1200,31 +1237,52 @@ def recompare(root: Path, cfg: dict) -> dict:
     return finish(root, cfg, out)
 
 
-def finish(root: Path, cfg: dict, out: dict) -> dict:
-    problems = run_problems(out.get("runs", {}))
+def _checked(cfg: dict, out: dict) -> None:
+    """Refuse a record that cannot be published: a depleted or mismatched run set, or measured means that
+    are not the configured sensors (review round 8, point 2)."""
+    problems = run_problems(out.get("runs", {})) + measured_problems(out.get("measured"), cfg)
     if problems:                   # never replace the stored benchmark with a depleted or mismatched one
         raise RuntimeError(f"{'; '.join(problems)}; stored results unchanged")
+
+
+def publish(cfg: dict, out: dict) -> dict:
+    """Write results.json, results.md and profiles.png from ``out``; returns the record as written.
+
+    Non-finite numbers (an undefined grid ratio R where medium equals coarse) are stored as null and shown
+    as n/a (review round 8, point 5). The tables are formed and the figure drawn before results.json and
+    results.md are replaced, so a failure there leaves them as they were (point 4).
+    """
+    out = json_safe(out)
+    text = tables_text(cfg, out)
+    plot(cfg, out)
+    ht.write_json(DOC / "results.json", out)
+    (DOC / "results.md").write_text(text, encoding="utf-8")
+    return out
+
+
+def finish(root: Path, cfg: dict, out: dict) -> dict:
+    _checked(cfg, out)
     line = np.genfromtxt(root / "ref" / AUTHORS_LINE, delimiter=",", skip_header=1)
     z_rel = np.array(cfg["sensors"]["Z_m"])
     out["authors_cfd_c"] = line_at(z_rel, line[:, 1], line[:, 0])     # None beyond the line's extent
     out["authors_cfd_line"] = {"z_rel_extent_m": [float(line[0, 1]), float(line[-1, 1])], "points": len(line),
                                "z_rel_m": line[::10, 1].tolist(), "t_c": line[::10, 0].tolist()}
     out["comparison"] = compare(cfg, out)
-    ht.write_json(DOC / "results.json", out)
-    write_tables(cfg, out)
-    plot(cfg, out)
-    return out
+    return publish(cfg, out)
 
 
 def retable(root: Path, cfg: dict) -> dict:
     """Read the authors' line again from ``root/ref`` and refresh what depends on it; no solver, no run data.
 
-    The stored runs and the grid comparison stay as reduced from the full-precision run files (results.json
-    keeps 6 significant figures, so recomputing them here would move their last digits); only the row of
-    the error summary that uses the authors' line is formed again, and the ladder's grid requirement is
-    applied to the stored tests. Without ``root/ref`` the stored authors' line is kept.
+    The stored runs and the grid comparison, with every decision in it, stay as reduced from the
+    full-precision run files: results.json keeps 6 significant figures, so recomputing R, the monotone
+    decision or a verdict here could change them without a new run (review round 8, point 3; the re-applied
+    grid requirement was cut). Only the row of the error summary that uses the authors' line is formed
+    again, with the sensors each set covers, and the refinement ratios from the whole cell counts. Without
+    ``root/ref`` the stored authors' line is kept.
     """
     out = json.loads((DOC / "results.json").read_text(encoding="utf-8"))
+    _checked(cfg, out)
     fresh_line = (root / "ref" / AUTHORS_LINE).is_file()
     if fresh_line:
         out |= authors_line(root / "ref", cfg)
@@ -1234,12 +1292,9 @@ def retable(root: Path, cfg: dict) -> dict:
             row["n"], row["excluded_units"] = fresh[name]["n"], fresh[name]["excluded_units"]
         if fresh_line:             # the stored row came from the full-precision line; keep it otherwise
             stored[AUTHORS_SET] = fresh[AUTHORS_SET]
-        cells = [out["runs"][f"table1-{g}"]["cells"] for g in cfg["grid"]["levels"]]
-        apply_grid_requirement(out["comparison"], cells)
-    ht.write_json(DOC / "results.json", out)
-    write_tables(cfg, out)
-    plot(cfg, out)
-    return out
+        # the refinement ratios come from the whole cell counts, so they are exact here (Table 3 shows 6 decimals)
+        out["comparison"]["grid_set"] = grid_set([out["runs"][f"table1-{g}"]["cells"] for g in cfg["grid"]["levels"]])
+    return publish(cfg, out)
 
 
 def _no_verdict(check: dict) -> dict:
@@ -1326,8 +1381,9 @@ def error_summary(out: dict) -> dict:
     return res
 
 
-def _f(x: float, n: int = 2) -> str:
-    return f"{x:.{n}f}"
+def _f(x: float | None, n: int = 2) -> str:
+    """``x`` to ``n`` decimals; n/a for a missing or undefined value (null in results.json)."""
+    return f"{x:.{n}f}" if _number(x) and math.isfinite(x) else "n/a"
 
 
 HEAT_PAIRED = "mean of the per-iteration products"     # out["cooler_heat_basis"] of a record reduced since round 7
@@ -1344,7 +1400,8 @@ def heat_basis(out: dict) -> str:
             "reduce uses the mean of the per-iteration products.")
 
 
-def write_tables(cfg: dict, out: dict) -> None:
+def tables_text(cfg: dict, out: dict) -> str:
+    """The text of results.md; writes nothing."""
     runs, meas = out["runs"], out["measured"]
     lines = ["# DC-07 results (generated by `dc07_data_centre.py reduce`; do not edit)", ""]
     lines += ["| Run | Cells | Spacing x, y, z (mm) | Power (W) | Cooler heat (W) | Balance (%) | Return (degC) | "
@@ -1434,7 +1491,7 @@ def write_tables(cfg: dict, out: dict) -> None:
                       f"{_f(port['previous_delta_at_last_max_unit_k'])} K, and the largest difference is "
                       f"{_f(port['max_abs_previous_window_k'])} K at {port['max_abs_previous_window_unit']}U."
                       if port else ""), ""]
-    (DOC / "results.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return "\n".join(lines) + "\n"
 
 
 def plot(cfg: dict, out: dict) -> None:
