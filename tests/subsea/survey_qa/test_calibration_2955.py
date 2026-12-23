@@ -311,7 +311,7 @@ def test_equally_good_distinct_shifts_are_refused():
     z = 20.0 + np.resize([0.0, 0.75, 1.0, 0.75, 0.0, -0.75, -1.0, -0.75], x.size)
     with pytest.raises(ValueError, match="equally good"):
         match_shift((x, z), (x, z), max_shift_m=3.0, fit_offset=False)
-    # One period: the same profile is matched at zero shift only.
+    # A +/-1.5 m search (3 m, 1.5 periods) holds only the zero match.
     assert match_shift((x, z), (x, z), max_shift_m=1.5, fit_offset=False) == pytest.approx(
         0.0, abs=1e-6)
 
@@ -320,8 +320,8 @@ def test_optimum_just_inside_the_search_bound_is_accepted():
     # The matched shift is 2 * 22.4625 * tan(1 deg) = 0.784169 m (22.4625 m is
     # the mean retained depth); atan(0.784169 / (2 * 22.5)) = 0.998334 deg with
     # the 22.5 m mean nadir depth. With 0.79 m the last coarse point used to be
-    # 0.771136 m and the result was refused; the grid now holds the exact
-    # endpoint and the optimum is refined before the bound is judged.
+    # 0.771136 m and the result was refused; the exact piecewise search now
+    # reaches the endpoint before the bound is judged.
     a, b = (line(SLOPE, s, 4.0, 0.0, PatchBiases(pitch_deg=1.0)) for s in (1, -1))
     assert estimate_pitch_from_lines(a, b, max_shift_m=0.79) == pytest.approx(0.998334, abs=1e-6)
     with pytest.raises(ValueError, match="search boundary"):
@@ -380,7 +380,7 @@ def test_lowest_residual_wins_for_a_unique_fit(limit):
 
 # Review round 5 (22 Dec 2026): two minima of the interpolated profile with
 # only one sampled minimum between them. Second profile 20 + (-1)**x at x = 0..10
-# m; the first samples it at x - 1/16 for x = 1 3/32 .. 8 3/32 m, so the true
+# m; the first samples it at x + 1/16 for x = 1 3/32 .. 8 3/32 m, so the true
 # shift is -1/16 = -0.0625 m. Without a bump +0.25 m also matches exactly
 # (0.3125 m away). A 0.10 m bump at x = 0 changes one depth there by
 # 0.10 * 5/32 m, giving rms 0.005524 m, and leaves -0.0625 m unique. Before the
@@ -441,3 +441,55 @@ def test_unique_minimum_hidden_between_samples_is_found():
     found = run_patch_test(interleaved_patch_lines(0.10), max_shift_m=1.0, yaw_feature_y_m=0.0,
                            yaw_y_tolerance_m=1e-9)
     assert found.biases.pitch_deg == pytest.approx(pitch, abs=1e-6)
+
+
+# Review round 5 (23 Dec 2026): an exact plateau narrower than the width test.
+# Second profile 18, 19, 19, 20, 20, 21, 21, 22 m at x = 0..7 m; the first
+# samples it unshifted at 1.0625, 3.5 and 5.9375 m, on the flat sections
+# [1, 2], [3, 4] and [5, 6] m. Every shift in [-1/16, +1/16] m keeps all three
+# points on their sections, so each fits exactly; at +/-0.25 m one of the three
+# depths differs by 0.1875 m, rms 0.1875 / sqrt(3) = 0.108253 m. The plateau
+# spans 0.125 m, below a quarter of the 1 m spacing. Before the fix -0.0625 m
+# was returned: degrees(atan(-0.0625 / 40)) = -0.089525 deg of pitch.
+
+def flat_step_profiles():
+    xb = np.arange(8.0)
+    zb = np.array([18.0, 19.0, 19.0, 20.0, 20.0, 21.0, 21.0, 22.0])
+    xa = np.array([1.0625, 3.5, 5.9375])
+    return (xa, np.interp(xa, xb, zb)), (xb, zb)
+
+
+def flat_step_pitch_pair():
+    (xa, za), (xb, zb) = flat_step_profiles()
+
+    def swath(sign, x, z):
+        x, z = x[::sign], z[::sign]
+        zeros = np.zeros_like(x)
+        return SwathLine(heading_sign=sign, speed_m_s=4.0, line_offset_m=0.0,
+                         time_s=sign * (x - x[0]) / 4.0, beam_m=zeros, x_m=x,
+                         y_m=zeros, depth_m=z)
+
+    return swath(1, xa, za), swath(-1, xb, zb)
+
+
+def test_flat_step_profiles_fit_exactly_over_a_plateau():
+    (xa, za), (xb, zb) = flat_step_profiles()
+    rms = [math.sqrt(np.mean((za - np.interp(xa - dx, xb, zb)) ** 2))
+           for dx in (-0.25, -0.0625, 0.0, 0.0625, 0.25)]
+    assert rms == pytest.approx([0.1875 / math.sqrt(3), 0, 0, 0, 0.1875 / math.sqrt(3)],
+                                abs=1e-12)
+    assert 0.1875 / math.sqrt(3) == pytest.approx(0.108253175, abs=1e-9)
+
+
+def test_exact_plateau_narrower_than_the_width_test_is_refused():
+    first, second = flat_step_profiles()
+    with pytest.raises(ValueError, match="plateau"):
+        match_shift(first, second, max_shift_m=1.0, fit_offset=False)
+    pair = flat_step_pitch_pair()
+    for one in pair:
+        require_relief(one, minimum_relief_m=1.0)
+    with pytest.raises(ValueError, match="plateau"):
+        estimate_pitch_from_lines(*pair, max_shift_m=1.0)
+    with pytest.raises(ValueError, match="plateau"):
+        run_patch_test(replace(interleaved_patch_lines(0.0), pitch=pair), max_shift_m=1.0,
+                       yaw_feature_y_m=0.0, yaw_y_tolerance_m=1e-9)

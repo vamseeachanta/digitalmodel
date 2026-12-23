@@ -292,6 +292,8 @@ def match_shift(
       connected stretch (several equally good minima, e.g. a periodic
       profile), or reach more than a quarter of the second profile's smallest
       nonzero point spacing from the optimum (a plateau);
+    * any flat piece of positive width lies within IDENTIFIABLE_RMS_M rms of
+      the best (an exact plateau, however narrow);
 
     and when the optimum lies on the search boundary (the true shift may lie
     outside +/-max_shift_m). IDENTIFIABLE_RMS_M is a numerical floor: noisy
@@ -363,6 +365,16 @@ def match_shift(
     # two roots (stable forms; infinite on a flat piece).
     level = (best_rms + IDENTIFIABLE_RMS_M) ** 2
     near = piece_min < level
+    # A flat piece of positive width inside that band is an interval of
+    # equally good shifts, however narrow; every such piece is checked, since
+    # the first winner may be a sloping piece that ends on the plateau.
+    tiny = 1e-9 * max(1.0, limit)
+    flat = near & (np.sqrt(curv) * (hi - lo) < tiny) & (hi - lo > tiny)
+    if np.any(flat):
+        raise ValueError(
+            "shift is not identifiable: every shift from "
+            f"{lo[flat].min():.6g} to {hi[flat].max():.6g} m fits within "
+            f"{IDENTIFIABLE_RMS_M:g} m rms (a plateau)")
     room = level - piece_min[near]
     g = np.mean((a[near] + b[near] * t0[near, None]) * b[near], axis=1)
     root = np.sqrt(g * g + curv[near] * room)
