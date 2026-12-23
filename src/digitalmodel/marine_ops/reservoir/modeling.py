@@ -259,12 +259,16 @@ class WellTestAnalysis:
     def add_test_data(self, time_hours: float, pressure_psi: float):
         """Add pressure test data point.
         
+        The first record added is the flowing pressure at shut-in, pwf; its
+        time is not used. Later records are shut-in pressures at time dt
+        since shut-in, in any order. Records are kept in the order added, so
+        an early shut-in reading can never displace pwf.
+        
         Args:
-            time_hours: Time since test start (hours)
+            time_hours: Time since shut-in (hours); ignored for the first record
             pressure_psi: Pressure measurement (psi)
         """
         self.test_data.append((time_hours, pressure_psi))
-        self.test_data.sort(key=lambda x: x[0])
     
     def analyze_buildup_test(self, flow_rate_stb_d: Optional[float] = None,
                              producing_time_hours: Optional[float] = None) -> Dict[str, float]:
@@ -276,10 +280,11 @@ class WellTestAnalysis:
             producing_time_hours: Producing time before shut-in, tp (hours);
                 defaults to the value given to the constructor. Required.
         
-        The first record is taken as the flowing pressure at shut-in, pwf,
-        for the skin factor; its time is not used. The remaining records are
-        the shut-in pressures, and the Horner line is fitted to the middle
-        70 % of them (at least two distinct shut-in times).
+        The first record added is taken as the flowing pressure at shut-in,
+        pwf, for the skin factor; its time is not used. The remaining records
+        are the shut-in pressures; they are ordered by shut-in time and the
+        Horner line is fitted to the middle 70 % of them (at least two
+        distinct shut-in times).
         
         Returns:
             Dictionary with test results including permeability and skin
@@ -305,6 +310,9 @@ class WellTestAnalysis:
         if not np.all(np.isfinite(shut_in_times)) or np.any(shut_in_times <= 0):
             raise ValueError("shut-in times (records after the first) must be "
                              "finite and positive")
+        order = np.argsort(shut_in_times, kind='stable')
+        shut_in_times = shut_in_times[order]
+        shut_in_pressures = shut_in_pressures[order]
         
         # Straight line portion: middle 70% of the shut-in records, widened
         # to at least two points when the test is short.

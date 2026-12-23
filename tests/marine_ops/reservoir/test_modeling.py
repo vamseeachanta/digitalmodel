@@ -414,15 +414,16 @@ class TestWellTestAnalysis:
         wta.add_test_data(2.0, 3100.0)
         assert len(wta.test_data) == 2
 
-    def test_test_data_sorted(self):
+    def test_test_data_keeps_insertion_order(self):
+        # The first record added is pwf, so storage must not reorder it
+        # behind an earlier shut-in time; the analysis sorts shut-in records.
         rp = _make_reservoir()
         wd = _make_well()
         wta = WellTestAnalysis(rp, wd)
         wta.add_test_data(5.0, 3200.0)
         wta.add_test_data(1.0, 3000.0)
         wta.add_test_data(3.0, 3100.0)
-        assert wta.test_data[0][0] == 1.0
-        assert wta.test_data[-1][0] == 5.0
+        assert wta.test_data == [(5.0, 3200.0), (1.0, 3000.0), (3.0, 3100.0)]
 
     def test_insufficient_data_raises(self):
         rp = _make_reservoir()
@@ -698,6 +699,36 @@ class TestBuildupSkinUsesP1hr:
         w = _horner_buildup_with_skin(2.0, 24.0)
         w.test_data[0] = (0.001, 3999.99)
         assert np.isfinite(w.analyze_buildup_test()["flow_efficiency"])
+
+    # Round 4, point 1: pwf is the first record added, whatever its time.
+    def test_review_repro_reading_before_placeholder(self):
+        # Second reader's case: a reading on the ideal line 1 s after
+        # shut-in, earlier than the 0.001 h pwf placeholder. Before the fix
+        # the sort made it pwf (3922.942917 psi): skin -1.508503, FE 1.265491.
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        dt = 1.0 / 3600
+        w.add_test_data(dt, 4000 - 15.6096 * np.log10((24 + dt) / dt))
+        r = w.analyze_buildup_test()
+        assert r["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+        assert r["flow_efficiency"] == pytest.approx(0.782382481394, rel=1e-9)
+        assert r["permeability"] == pytest.approx(50.0, rel=1e-9)
+
+    @pytest.mark.parametrize("tp", [24.0, 240.0])
+    @pytest.mark.parametrize("skin", [2.0, -1.5])
+    @pytest.mark.parametrize("t_pwf", [0.0, 0.001, 50.0, 1e6, float("nan")])
+    def test_pwf_time_ignored_shut_in_any_order(self, skin, tp, t_pwf):
+        ref = _horner_buildup_with_skin(skin, tp)
+        pwf = ref.test_data[0][1]
+        shut_in = ref.test_data[1:]
+        w = WellTestAnalysis(ref.reservoir, ref.well, flow_rate_stb_d=100.0,
+                             producing_time_hours=tp)
+        w.add_test_data(t_pwf, pwf)
+        for t, p in reversed(shut_in):
+            w.add_test_data(np.int32(t) if t == int(t) else t, p)
+        r = w.analyze_buildup_test()
+        assert r["skin_factor"] == pytest.approx(skin, abs=1e-6)
+        assert r["flow_efficiency"] == pytest.approx(
+            _FLOW_EFFICIENCY[(tp, skin)], rel=1e-9)
 
 
 # ===========================================================================
