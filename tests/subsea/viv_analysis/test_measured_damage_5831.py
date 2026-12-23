@@ -4,6 +4,7 @@ Synthetic strain histories with a hand-counted answer. DNV-RP-C203 (2011)
 Table 2-1, curve D in air: log a1 = 12.164, m1 = 3 for N <= 1e7.
 """
 
+from collections import UserList, deque
 import math
 
 import numpy as np
@@ -231,3 +232,90 @@ def test_integer_list_beyond_uint64_is_exact():
 def test_bad_integer_lists_refused(time_s, match):
     with pytest.raises(ValueError, match=match):
         strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+
+
+# --- #5942 review round 3 ----------------------------------------------------------
+# 1. np.timedelta64 is a NumPy signed integer, so it passes numbers.Integral, and
+#    int() of a nanosecond delta is the raw tick count: 2 s would read as 2e9 s
+#    (1.233878808e-12/h, 92,454,068.77 years). Time deltas stay refused.
+_TD_NS = [np.timedelta64(i * 10**9, "ns") for i in range(3)]
+
+
+@pytest.mark.parametrize(
+    "time_s",
+    [
+        _TD_NS,
+        tuple(_TD_NS),
+        np.array(_TD_NS),
+        [np.timedelta64(i, "s") for i in range(3)],
+        [0, np.timedelta64(10**9, "ns"), 2],
+        [np.datetime64(i, "s") for i in range(3)],
+        [np.array(np.timedelta64(i, "s")) for i in range(3)],
+    ],
+    ids=["ns-list", "ns-tuple", "ns-array", "s-list", "mixed-list", "datetime-list", "0d-array-list"],
+)
+def test_time_deltas_refused(time_s):
+    with pytest.raises(ValueError, match="real numbers"):
+        strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+
+
+def test_record_duration_refuses_timedelta_scalars():
+    from digitalmodel.subsea.viv_analysis.measured_damage import _record_duration
+
+    with pytest.raises(ValueError):
+        _record_duration(_TD_NS, 3)  # r2 returned 2_000_000_000.0
+
+
+# 2. Any accepted sequence, and floats beside large integers, keep exact values:
+#    513 + 1,025 = 1,538 s, not the 3,072 s of float64 rounding.
+@pytest.mark.parametrize(
+    "time_s",
+    [
+        deque([_P63 - 513, _P63, _P63 + 1025]),
+        UserList([_P63 - 513, _P63, _P63 + 1025]),
+        [_P63 - 513, float(_P63), _P63 + 1025],
+        (_P63 - 513, np.float64(_P63), _P63 + 1025),
+        [_P63 - 513, np.float32(_P63), np.uint64(_P63 + 1025)],
+        [np.array(_P63 - 513), np.array(_P63, dtype=np.uint64), _P63 + 1025],
+        range(_P63 - 513, _P63 + 1026, 769),
+    ],
+    ids=["deque", "UserList", "list-float-middle", "tuple-float64", "float32-uint64", "0d-arrays", "range"],
+)
+def test_any_sequence_keeps_exact_duration(time_s):
+    out = strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+    assert out.duration_s == 1538.0
+    assert out.damage_per_hour[0] == pytest.approx(1.604523807e-6, rel=1e-9)
+    assert out.fatigue_life_years[0] == pytest.approx(71.0972, rel=1e-6)
+
+
+def test_float_endpoint_beside_large_integer_is_exact():
+    # 2^53 + 1 is not a float64 (it rounds to 2^53); 2^53 + 4 is. The exact span
+    # from the int 2^53 + 1 to the float 2^53 + 4 is 3 s; float64 reads 4 s.
+    o = 2**53
+    out = strain_damage_rate(_ONE_CYCLE, [o + 1, o + 2, float(o + 4)], E_MPA)
+    assert out.duration_s == 3.0
+
+
+@pytest.mark.parametrize(
+    "time_s, match",
+    [
+        (deque([0, 1, 1]), "increasing"),
+        (UserList([0.0, 1.0]), "length"),
+        ([np.nan, np.nan, np.nan], "finite"),  # a fully missing time column
+        (deque([0, np.float32(np.nan), 2]), "finite"),
+        ([0, float("inf"), 2], "finite"),
+        (UserList([0, np.bool_(True), 2]), "Boolean"),
+        ([0, 1, 2 + 0j], "complex"),
+        ([0, "1", 2], "real numbers"),
+    ],
+)
+def test_bad_sequences_refused(time_s, match):
+    with pytest.raises(ValueError, match=match):
+        strain_damage_rate(_ONE_CYCLE, time_s, E_MPA)
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.uint32, np.int16, np.float32])
+def test_small_numpy_types_in_a_list(dtype):
+    out = strain_damage_rate(_ONE_CYCLE, [dtype(10), dtype(11), dtype(12)], E_MPA)
+    assert out.duration_s == 2.0
+    assert out.damage_per_hour[0] == pytest.approx(1.233878808e-3, rel=1e-9)

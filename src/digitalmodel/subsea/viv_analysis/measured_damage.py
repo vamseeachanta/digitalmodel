@@ -22,9 +22,10 @@ span two records are not counted; no thickness or mean-stress correction.
 
 from __future__ import annotations
 
+from collections import abc
 from dataclasses import dataclass
+from fractions import Fraction
 import math
-import numbers
 
 import numpy as np
 
@@ -59,35 +60,75 @@ class MeasuredDamage:
     scf: float
 
 
-def _integer_sequence(name: str, obj: object) -> list[int] | None:
-    """A 1-D list or tuple of integers as Python ints; ``None`` for anything else.
+def _exact_value(v: object) -> int | float | Fraction | None:
+    """One real time value without rounding; ``None`` if it is not a plain real number.
 
-    ``np.asarray`` promotes a list holding values on both sides of the int64
-    limit (signed and unsigned, or past uint64) to float64 or object, which
-    rounds or refuses exact times. Booleans and masks are refused first.
+    NumPy scalars are sorted by dtype kind, not by ``numbers.Integral``: a
+    ``timedelta64`` is a NumPy signed integer, and ``int`` of it would return
+    raw ticks (nanoseconds read as seconds). Time deltas, datetimes and
+    anything else return ``None`` and are left to the array check, which
+    refuses them.
     """
-    if not isinstance(obj, (list, tuple)):
+    if isinstance(v, np.ndarray) and v.ndim == 0:
+        v = v[()]
+    if isinstance(v, np.generic):
+        kind = v.dtype.kind
+        if kind in "iu":
+            return int(v)
+        if kind == "f":
+            if not np.isfinite(v):
+                raise ValueError("time_s must be finite")
+            # float16/32/64 widen to a Python float exactly; a wider long double does not.
+            return float(v) if v.dtype.itemsize <= 8 else Fraction(*v.as_integer_ratio())
+        return None
+    if isinstance(v, int):  # bool was refused by _check_inspectable
+        return v
+    if isinstance(v, float):
+        if not math.isfinite(v):
+            raise ValueError("time_s must be finite")
+        return v
+    return None
+
+
+def _exact_sequence(name: str, obj: object) -> list[int | float | Fraction] | None:
+    """A sequence of real times, value by value; ``None`` for arrays and anything else.
+
+    ``np.asarray`` gives a sequence one dtype: values on both sides of the
+    int64 limit, or an integer past 2**53 beside a float, become float64 and
+    round. Any accepted sequence (list, tuple, deque, UserList, ...) is read
+    here instead; Python compares int, float and Fraction exactly. Booleans
+    and masks are refused first.
+    """
+    if isinstance(obj, (np.ndarray, str, bytes)) or not isinstance(obj, abc.Sequence):
         return None
     _check_inspectable(name, obj)
-    if obj and all(isinstance(v, numbers.Integral) for v in obj):
-        return [int(v) for v in obj]
-    return None
+    values = []
+    for v in obj:
+        x = _exact_value(v)
+        if x is None:
+            return None
+        values.append(x)
+    return values or None
 
 
 def _record_duration(time_s: object, n_times: int) -> float:
     """Span of ``time_s`` [s]: 1-D, ``n_times`` long, strictly increasing, finite.
 
-    Integer times are compared and differenced as integers and only the span
-    becomes a float: float64 rounds values past 2**53 (a large epoch origin),
-    and Python ints avoid int64 overflow and unsigned wrap-around.
+    Times are compared and differenced at their given values and only the
+    span becomes a float: float64 rounds integers past 2**53 (a large epoch
+    origin), and Python ints avoid int64 overflow and unsigned wrap-around.
     """
     shape_error = "time_s must be 1-D with the same length as the strain record ({n}), got {shape}"
-    ints = _integer_sequence("time_s", time_s)
-    if ints is not None:
-        if len(ints) != n_times:
-            raise ValueError(shape_error.format(n=n_times, shape=(len(ints),)))
-        increasing = all(b > a for a, b in zip(ints, ints[1:]))
-        span: object = ints[-1] - ints[0]
+    exact = _exact_sequence("time_s", time_s)
+    if exact is not None:
+        if len(exact) != n_times:
+            raise ValueError(shape_error.format(n=n_times, shape=(len(exact),)))
+        increasing = all(b > a for a, b in zip(exact, exact[1:]))
+        first, last = exact[0], exact[-1]
+        if isinstance(first, int) and isinstance(last, int):
+            span: object = last - first
+        else:
+            span = Fraction(last) - Fraction(first)  # exact; float() rounds once
     else:
         t = np.atleast_1d(_real_array("time_s", time_s))
         if t.ndim != 1 or t.size != n_times:
@@ -127,8 +168,10 @@ def strain_damage_rate(
             Every value must be finite; a missing sample or channel (NaN) is
             refused, not skipped.
         time_s: Sample times [s], 1-D, strictly increasing, ``n_times`` long.
-            Integer times (integer arrays, or a list or tuple of integers of
-            any size) give an exact span; only the span becomes a float.
+            Integer arrays, and sequences (list, tuple, deque, ...) of real
+            numbers of any size, give an exact span; only the span becomes a
+            float. Time deltas and datetimes (``timedelta64``,
+            ``datetime64``) are refused: give seconds as numbers.
         youngs_modulus_mpa: Young's modulus [MPa].
         sn_curve: In-air DNV-RP-C203 curve name, for example ``"DNV-D"``.
         scf: Stress concentration factor on ``E * strain`` (1.0 = none).
