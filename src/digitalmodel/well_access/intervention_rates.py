@@ -49,8 +49,11 @@ def expected_demand_per_well(itype: InterventionType, life_years: float) -> floa
     :math:`\\int_0^L \\lambda(a)\\,da` evaluated as a sum over age bands.
 
     Raises ``ValueError`` for a non-finite or negative ``life_years`` and for a
-    non-finite band rate or bound: the integral is undefined there, and
-    ``max(0.0, nan)`` would otherwise return 0 events silently (#6020).
+    non-finite band rate or bound (#6020). Finite band bounds and rates are an
+    input requirement. The integral itself can be finite without them: a
+    finite life clips an infinite upper bound, so ``AgeBandRate(0, inf, 0.1)``
+    over 10 years used to give 10 * 0.1 = 1.0 event. A NaN life used to give
+    0 events because ``max(0.0, nan)`` is 0.0.
     """
     life = float(life_years)
     if not math.isfinite(life) or life < 0.0:

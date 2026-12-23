@@ -168,6 +168,48 @@ class TestNHPPInputGuard:
         assert expected_demand_per_well(self._two_bands(), np.int32(15)) == pytest.approx(2.5)
         assert expected_demand_per_well(self._two_bands(), 0) == 0.0
 
+    @pytest.mark.parametrize(
+        "life", [np.int64(10), np.int32(10), np.float32(10.0), 10]
+    )
+    def test_infinite_upper_bound_refused_for_numpy_life(self, life):
+        # Before #6020 a finite life clipped the bound: 10 yr * 0.1 = 1.0 event.
+        # The guard now refuses it for every numeric life type.
+        itype = InterventionType(
+            "x", [AgeBandRate(0, float("inf"), 0.1)], duration_days=1.0,
+            resource_class="modu",
+        )
+        with pytest.raises(ValueError, match="band"):
+            expected_demand_per_well(itype, life)
+
+    def test_nan_float32_life_refused(self):
+        with pytest.raises(ValueError, match="life_years"):
+            expected_demand_per_well(self._two_bands(), np.float32("nan"))
+
+    def test_docstring_states_finite_bands_as_input_requirement(self):
+        # After-merge read of #6223: an infinite upper bound with a finite life
+        # has a finite integral (it is clipped), so the docstring must not call
+        # the integral undefined; finite bounds are an input requirement.
+        doc = expected_demand_per_well.__doc__
+        assert "undefined" not in doc
+        assert "input requirement" in doc
+
+    def test_changelog_fragment_does_not_claim_all_returned_zero(self):
+        # The fragment goes into the release notes verbatim. Only a NaN or
+        # negative life used to give 0 events; other refused inputs gave a
+        # positive count, NaN or infinity. Skipped once folded at release.
+        from pathlib import Path
+
+        frag = (
+            Path(__file__).resolve().parents[2]
+            / "changelog.d"
+            / "6020-nhpp-nan-life.md"
+        )
+        if not frag.exists():
+            pytest.skip("fragment folded into CHANGELOG.md")
+        text = frag.read_text(encoding="utf-8")
+        assert "instead of returning 0" not in text
+        assert "input requirement" in text
+
 
 class TestCircularityGuard:
     def test_dry_tree_demand_equals_realized(self, program, calibration, access_table):
