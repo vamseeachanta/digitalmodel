@@ -86,6 +86,8 @@ def origin(tmp_path):
     git("commit", "-q", "-m", "c1", cwd=work)
     c1 = git("rev-parse", "HEAD", cwd=work)
     (work / "src.py").write_text("x = 2\n", encoding="utf-8")
+    # c2 changes the lock, so c1's lock blob exists only in history.
+    (work / "uv.lock").write_text("lock 2\n", encoding="utf-8")
     git("add", ".", cwd=work)
     git("commit", "-q", "-m", "c2", cwd=work)
     c2 = git("rev-parse", "HEAD", cwd=work)
@@ -122,7 +124,7 @@ def test_background_checkout_gives_the_merge_commit_and_its_parents(origin, tmp_
     assert copied.returncode == 0, copied.stderr
     # The root-file copy holds top-level files only: no folder contents.
     copy = runner / "root-files"
-    assert (copy / "uv.lock").read_text(encoding="utf-8") == "lock\n"
+    assert (copy / "uv.lock").read_text(encoding="utf-8") == "lock 2\n"
     assert (copy / "pyproject.toml").is_file()
     assert not (copy / "docs" / "domains" / "page.html").exists()
     assert not (copy / "scripts").exists()
@@ -177,7 +179,9 @@ def test_history_step_gives_blobs_on_the_blob_less_image_clone(origin, tmp_path)
     assert fetched.returncode == 0, fetched.stderr
     assert git("rev-parse", "--is-shallow-repository", cwd=workspace) == "false"
     assert show("HEAD:src.py").stdout == "x = 2\n"
-    assert show(f"{origin['c1']}:uv.lock").stdout == "lock\n"  # beyond the old depth
+    assert show("HEAD:uv.lock").stdout == "lock 2\n"
+    # c1's lock differs from HEAD's: a blob reachable only from history.
+    assert show(f"{origin['c1']}:uv.lock").stdout == "lock\n"
 
 
 def test_wait_fails_when_the_background_checkout_failed(origin, tmp_path):

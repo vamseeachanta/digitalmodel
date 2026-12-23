@@ -221,10 +221,10 @@ class TestDesignGroundBed:
         (2L/S) ln(0.656 N) = 0.66667 x 0.67702 -> R = 4.803 ohm.
         Equation: Peabody, Control of Pipeline Corrosion, 2nd ed., Ch. 7,
         p. 134, Eq. (2); SI natural-log form per SRNL-STI-2026-00371 Rev. 0,
-        p. 10, Eq. R2. The 5 A input comes from the fatigue-cp benchmark
-        case and the other inputs are the function defaults; this is not
-        a published worked example. The old 0.8 utilisation divisor gave
-        5.405 ohm.
+        p. 10, Eq. (1), for the anode resistance R2. The benchmark supplies
+        5 A and 30 ohm m. Length (1.5 m) and diameter (0.075 m) use the
+        function defaults. This is a project benchmark, not a published
+        worked example. The old 0.8 utilisation divisor gave 5.405 ohm.
         """
         gb = design_ground_bed(5.0, soil_resistivity_ohm_m=30.0)
         assert gb.anode_count == 3

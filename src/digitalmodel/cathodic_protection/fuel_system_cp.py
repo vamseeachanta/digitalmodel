@@ -128,8 +128,8 @@ def design_ground_bed(
 ) -> ImpressedCurrentGroundBed:
     """Size an impressed current ground bed using high-silicon cast iron anodes.
 
-    Anode count keeps each anode's output at or below 2 A (manufacturer
-    limit). The anodes stand vertically in a line at spacing
+    Anode count keeps each anode's output at or below 2 A, a sizing
+    assumption (its manufacturer basis is not verified here). The anodes stand vertically in a line at spacing
     S = max(3 m, 3 L). One anode uses the Dwight single-rod equation (via
     api_rp_1632). Two or more use Sunde's equation for N vertical rods in a
     line, which accounts for mutual interference through the spacing::
@@ -140,7 +140,7 @@ def design_ground_bed(
     Ch. 7 (Ground Bed Design), p. 134, Eq. (2), where it is written in feet,
     ohm-cm and common logs. The SI natural-log form above, and the use of the
     single-rod equation for one anode, follow SRNL-STI-2026-00371 Rev. 0,
-    p. 10, Eq. R2. At N = 1 the multi-rod form would fall below the single
+    p. 10, Eq. (1), for the anode resistance R2. At N = 1 the multi-rod form would fall below the single
     rod, since ln(0.656) < 0.
 
     Issue #5790: this replaces an unsourced 0.8 utilisation divisor on the
