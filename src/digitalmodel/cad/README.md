@@ -252,9 +252,26 @@ Other tests exercise units, malformed or missing inputs, export failures,
 duplicate basenames, small and axis-aligned geometry, and destination retention.
 These results do not establish the conversion rate or runtime for legacy files.
 
+`digitalmodel.cad.export` writes the triangle and polygon faces of a
+`CadGeometry` as binary STL (metres, no units in the file) and as glTF 2.0
+(metres, CAD Z-up mapped to glTF Y-up by (x, y, z) -> (x, z, -y)), without
+extra dependencies. Polygons are fan-triangulated from their first vertex;
+concave, self-intersecting and non-planar polygons refuse the export, as does a
+face with zero area in the float32 coordinates written. Triangle areas,
+windings and polygon turns are computed in exact rational arithmetic, so
+binary64 cancellation cannot turn a collinear face into a surface, and any
+reflex vertex, however shallow, refuses the export in the input or as stored
+(a straight vertex is allowed). Every fan triangle must
+face the polygon's normal, so a crossing polygon whose turns look nearly
+straight is refused too. One exact Newell normal serves the planarity, turn
+and fan tests, so translating a flat face (for example to X = 1e6 m) does not
+make it non-planar. Integer coordinates (NumPy int32 included) are taken
+whole and float32 exactly; a missing, non-numeric or non-finite coordinate
+refuses the export. The exports are not yet
+part of the DXF pilot report.
+
 The remaining issue scope is open: real DWG conversion through LibreDWG,
-STEP validity, bounding box and volume through build123d, glTF and STL exports,
-and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
+STEP validity, bounding box and volume through build123d, and a gmsh mesh with CalculiX/Abaqus input export. Commercial-use terms and
 installation feasibility for those tools, mixed-format success rate, and a
 one-minute complete rebuild are not established by this DXF slice.
 
