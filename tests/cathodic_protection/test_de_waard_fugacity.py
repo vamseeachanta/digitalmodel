@@ -34,9 +34,11 @@ def test_rate_rises_monotonically_with_pco2():
 
 
 def test_no_total_pressure_means_no_correction_at_high_pco2():
-    """Without total pressure the 1975 equation applies as published (a = 1).
+    """Without total pressure, pCO2 is used directly (a = 1).
 
-    60 degC, 20 bar, pH 4: 10^(5.8 - 1710/333.15) * 20^0.67 = 34.583 mm/y.
+    Calculation from the simplified base equation, log10 V = 5.8 - 1710/T + 0.67 log10 pCO2:
+    60 degC, 20 bar, pH 4 (no pH adjustment): 10^(5.8 - 1710/333.15) * 20^0.67
+    = 34.5833 mm/y.
     """
     r = de_waard_milliams_co2(
         CO2CorrosionInput(temperature_c=60.0, co2_partial_pressure_bar=20.0, ph=4.0)
@@ -84,3 +86,13 @@ def test_total_pressure_rejects_nan_nonpositive_and_below_pco2(bad):
 def test_nan_temperature_rejected():
     with pytest.raises(ValidationError):
         CO2CorrosionInput(temperature_c=math.nan, co2_partial_pressure_bar=2.0)
+
+
+def test_no_total_pressure_keeps_ph_adjustment():
+    """Omitting P still applies the pH adjustment above pH 4.
+
+    Default pH 4.5: 34.583349 / 10^(0.32 * 0.5) = 34.583349 / 1.445440 = 23.9258 mm/y.
+    """
+    r = de_waard_milliams_co2(CO2CorrosionInput(temperature_c=60.0, co2_partial_pressure_bar=20.0))
+    assert r.fugacity_correction == 1.0
+    assert r.corrosion_rate_mm_yr == pytest.approx(23.9258, abs=5e-4)

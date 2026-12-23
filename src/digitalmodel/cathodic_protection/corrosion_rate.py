@@ -47,7 +47,7 @@ class CO2CorrosionInput(BaseModel):
         allow_inf_nan=False,
         description=(
             "Total system pressure [bar] for the CO2 fugacity coefficient; "
-            "None applies the 1975 equation with fCO2 = pCO2"
+            "None uses CO2 partial pressure directly (a = 1)"
         ),
     )
     ph: float = Field(default=4.5, ge=0, le=14, description="pH of solution")
@@ -157,7 +157,8 @@ def de_waard_milliams_co2(
     fCO2 = a * pCO2, with the continuous coefficient of de Waard, Lotz &
     Milliams (Corrosion 47(12), 1991):
         log10(a) = P * (0.0031 - 1.4 / T[K])
-    Without it, a = 1 (the 1975 equation as published). For T below about
+    Omitting total pressure uses CO2 partial pressure directly (a = 1).
+    The existing pH adjustment still applies above pH 4. For T below about
     178 °C, a < 1, so omitting P gives the higher of the two rates.
 
     Parameters
