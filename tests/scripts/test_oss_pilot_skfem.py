@@ -39,6 +39,25 @@ def test_skfem_ladder_converges_to_lame():
     # Finest rung (16 quadratic elements through the wall): within 0.05 %.
     assert m_err[-1] < 5e-4
     assert mb_err[-1] < 5e-4
+    # Axial is the middle principal stress, so Tresca alone cannot see it.
+    assert rungs[-1].axial_membrane_mpa == pytest.approx(4.8, rel=5e-4)
+
+
+def test_skfem_ends_hold_every_axial_dof():
+    """Plane strain: axial membrane stress = 2 nu A = 2 x 0.3 x 8 = 4.8 MPa.
+
+    P2 carries axial values at vertices and at edge midpoints; fixing only the
+    vertices (34 of 66 end values at 16 elements) lets the ends move and gives
+    about 4.12 MPa while the Tresca intensities still pass (review of #5822).
+    """
+    pytest.importorskip("skfem")
+    cyl = pilot.Cylinder()
+    diag = {}
+    r, s = pilot.skfem_line_stress(cyl, 16, diagnostics=diag)
+    line = pilot.linearize(r - cyl.inner_radius_mm, s)
+    assert line.membrane[1] == pytest.approx(4.8, rel=5e-4)
+    assert diag["end_axial_dofs"] == diag["fixed_dofs"] == 66
+    assert diag["max_end_axial_motion_mm"] < 1e-12
 
 
 def test_pilot_reports_missing_skfem(monkeypatch):

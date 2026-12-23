@@ -60,8 +60,12 @@ def lame_stress(cyl: Cylinder, r) -> np.ndarray:
     return s
 
 
-def skfem_line_stress(cyl: Cylinder, n_radial: int, n_stations: int = 41):
-    """Solve the cylinder in scikit-fem; return (r, (n, 6) stresses) at mid-height."""
+def skfem_line_stress(cyl: Cylinder, n_radial: int, n_stations: int = 41, diagnostics=None):
+    """Solve the cylinder in scikit-fem; return (r, (n, 6) stresses) at mid-height.
+
+    ``diagnostics``, if a dict, receives the end restraint counts and the
+    largest axial displacement left on the ends (mm).
+    """
     from skfem import (
         Basis,
         BilinearForm,
@@ -114,8 +118,14 @@ def skfem_line_stress(cyl: Cylinder, n_radial: int, n_stations: int = 41):
 
     K = asm(stiffness, basis)
     f = asm(pressure, FacetBasis(mesh, element, facets=mesh.boundaries["inner"]))
-    fixed = basis.get_dofs("ends").nodal["u^2"]
+    # P2 carries u_z at vertices and at edge midpoints; hold all of them.
+    fixed = basis.get_dofs("ends").all(["u^2"])
     u = solve(*condense(K, f, D=fixed))
+    if diagnostics is not None:
+        end_z = basis.get_dofs("ends").all(["u^2"])
+        diagnostics["fixed_dofs"] = int(len(fixed))
+        diagnostics["end_axial_dofs"] = int(len(end_z))
+        diagnostics["max_end_axial_motion_mm"] = float(np.max(np.abs(u[end_z])))
 
     # Component stresses at quadrature points, projected onto discontinuous P1.
     uh = basis.interpolate(u)
@@ -155,6 +165,7 @@ class Rung:
     membrane_bending_mpa: float
     membrane_rel_err: float
     membrane_bending_rel_err: float
+    axial_membrane_mpa: float
 
 
 def mesh_ladder(cyl: Cylinder = Cylinder(), rungs=(2, 4, 8, 16), n_stations: int = 41):
@@ -166,7 +177,8 @@ def mesh_ladder(cyl: Cylinder = Cylinder(), rungs=(2, 4, 8, 16), n_stations: int
     for n in rungs:
         r, s = skfem_line_stress(cyl, n, n_stations)
         m, mb = linearized_intensities(r, s, a)
-        out.append(Rung(n, m, mb, m / ref_m - 1, mb / ref_mb - 1))
+        axial = float(linearize(r - a, s).membrane[1])
+        out.append(Rung(n, m, mb, m / ref_m - 1, mb / ref_mb - 1, axial))
     return {"lame_membrane_mpa": ref_m, "lame_membrane_bending_mpa": ref_mb}, out
 
 
