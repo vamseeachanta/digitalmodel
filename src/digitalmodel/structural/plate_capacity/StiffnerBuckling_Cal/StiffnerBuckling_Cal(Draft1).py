@@ -206,15 +206,18 @@ x7=5.34*(s_G/L_G)**2+4
 
 x8=5.34+4*(s_G/L_G)**2  #137
 
+# Select each coefficient once and print it.
 if(L_G>LG_G):
-    print(x5)
+    kg_G=x5   # girder field
 else:
-    print(x6)
-    
+    kg_G=x6
+print(kg_G)
+
 if(L_G<s_G):
-    print(x7)
+    kl_G=x7   # stiffener field
 else:
-    print(x8)
+    kl_G=x8
+print(kl_G)
 
 
 fr_G=fy_G*Ksi_G

@@ -216,15 +216,18 @@ x7=5.34*(s_G/L_G)**2+4
 
 x8=5.34+4*(s_G/L_G)**2  #137
 
+# Select each coefficient once; print it and use the same value below.
 if(L_G>LG_G):
-    print(x5)
+    kg_G=x5   # girder field
 else:
-    print(x6)
-    
+    kg_G=x6
+print(kg_G)
+
 if(L_G<s_G):
-    print(x7)
+    kl_G=x7   # stiffener field, used in Tcdl_G
 else:
-    print(x8)
+    kl_G=x8
+print(kl_G)
 
 
 fr_G=fy_G*Ksi_G
@@ -436,7 +439,7 @@ s3=sqrt(3)
 
 TRdy_G=(fy_G*Ksi_G)/ym_G/s3
 
-Tcdl_G=x8*904*E_G*Ksi_G*(t_G/s_G)**2
+Tcdl_G=kl_G*904*E_G*Ksi_G*(t_G/s_G)**2
 
 TRdl_G=Tcdl_G/ym_G
 
