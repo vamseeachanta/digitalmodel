@@ -571,6 +571,10 @@ class WaveSpectra:
         """
         m0 = self.spectral_moment(frequencies, spectrum, n=0)
         m2 = self.spectral_moment(frequencies, spectrum, n=2)
+        if m0 <= 0.0 or m2 <= 0.0:
+            raise ValueError(
+                "zero-crossing period is undefined for a zero-energy spectrum (m0 = 0)"
+            )
 
         return 2 * np.pi * np.sqrt(m0 / m2)
 
@@ -638,6 +642,8 @@ class WaveSpectra:
         moments of order four and above do not converge as it tends to infinity.
         When the spectrum has energy at omega <= 0, m_-1 is undefined: 'm_minus1'
         and 'Te_s' are then NaN and the other statistics are still returned.
+        A zero-energy spectrum (m0 = 0, a calm sea) raises ValueError, as
+        energy_period_from_spectrum does.
 
         Args:
             frequencies: Frequency array (rad/s)
@@ -647,6 +653,11 @@ class WaveSpectra:
             Dictionary with spectrum statistics
         """
         m0 = self.spectral_moment(frequencies, spectrum, n=0)
+        if m0 <= 0.0:
+            # A calm sea (hs = 0 gives a zero spectrum) has no periods (#6212).
+            raise ValueError(
+                "spectrum statistics are undefined for a zero-energy spectrum (m0 = 0)"
+            )
         m1 = self.spectral_moment(frequencies, spectrum, n=1)
         m2 = self.spectral_moment(frequencies, spectrum, n=2)
         m4 = self.spectral_moment(frequencies, spectrum, n=4)

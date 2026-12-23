@@ -1,0 +1,1 @@
+- hydrodynamics.wave_spectra (#6212): `spectrum_statistics` and `zero_crossing_period_from_spectrum` refuse a zero-energy spectrum (a calm sea, which `jonswap(hs=0)` returns) with a ValueError naming m0, as `energy_period_from_spectrum` already did. Before this they raised ZeroDivisionError. Hs and wave power of a calm sea are still 0.
