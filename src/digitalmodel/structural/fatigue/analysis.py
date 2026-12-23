@@ -31,12 +31,13 @@ from typing import Dict, Optional, Union, Tuple, List, Literal, Any
 from dataclasses import dataclass, field
 from pathlib import Path
 import logging
+import math
 import json
 from datetime import datetime
 import warnings
 
 from digitalmodel.common.limits import within_limit
-from digitalmodel.reporting.display import NOT_EVALUATED, format_ratio
+from digitalmodel.reporting.display import NOT_EVALUATED
 
 # np.trapezoid was added in NumPy 2.0; fall back to np.trapz for 1.x
 
@@ -66,22 +67,40 @@ AnalysisResults = Dict[str, Any]
 
 
 def _is_missing(value: Any) -> bool:
-    """True for None and for a NaN of any numeric type (NumPy scalars included)."""
+    """True for None and for a NaN of a real-number scalar: float, NumPy
+    scalars and Decimal (anything ``float()`` accepts, strings excluded)."""
     if value is None:
         return True
+    if isinstance(value, (str, bytes)):
+        return False
     try:
-        return bool(np.isnan(value))
-    except (TypeError, ValueError):
+        return math.isnan(float(value))
+    except (TypeError, ValueError, OverflowError):
         return False
 
 
-def _shown(value: Any, digits: int, limits: Tuple[float, ...]) -> str:
-    """Report text of a result: 'not evaluated' when missing, and with enough
-    digits that a value beside any of ``limits`` never reads as that limit (#5438)."""
+def _side(value: float, limit: float) -> int:
+    """-1, 0 or 1: ``value`` below, at (to within_limit's tolerance) or above ``limit``."""
+    if within_limit(value, limit) and within_limit(limit, value):
+        return 0
+    return -1 if value < limit else 1
+
+
+def _shown(value: Any, digits: int, limits: Tuple[float, ...], max_digits: int = 12) -> str:
+    """Report text of a result: 'not evaluated' when missing; otherwise ``digits``
+    decimals, plus as many more as are needed for the shown number to sit on the
+    same side of every one of ``limits`` as the full value does (#5438)."""
     if _is_missing(value):
         return NOT_EVALUATED
-    texts = [format_ratio(float(value), digits, limit) for limit in limits]
-    return max(texts, key=len)
+    value = float(value)
+    if not math.isfinite(value):
+        return f"{value:.{digits}f}"
+    sides = [_side(value, limit) for limit in limits]
+    for n in range(digits, max_digits + 1):
+        shown = round(value, n)
+        if all(_side(shown, limit) == side for limit, side in zip(limits, sides)):
+            return f"{shown:.{n}f}"
+    return repr(value)
 
 
 @dataclass
@@ -764,7 +783,8 @@ class FatigueAnalysisEngine:
         safety_factor = damage_result.get('safety_factor', np.inf)
         if not within_limit(self.config.safety_factor_target, safety_factor):
             validation.add_error(
-                f"Safety factor {safety_factor:.2f} below target {self.config.safety_factor_target}"
+                f"Safety factor {_shown(safety_factor, 2, (self.config.safety_factor_target,))}"
+                f" below target {self.config.safety_factor_target}"
             )
         elif safety_factor < self.config.safety_factor_target * 1.5:
             validation.add_warning("Safety factor close to minimum acceptable level")
@@ -930,8 +950,9 @@ class FatigueAnalysisEngine:
             f"Total Damage: {_shown(total_damage, 6, (1.0,))}",
             "Safety Factor: "
             f"{_shown(safety_factor, 2, (1.0, self.config.safety_factor_target))}",
+            # float before scaling: 100 * np.int32(2**30) wraps to 0 (#5925 review).
             "Life Fraction Used: "
-            f"{_shown(None if _is_missing(life_used) else 100 * life_used, 1, (100.0,))}"
+            f"{_shown(None if _is_missing(life_used) else 100.0 * float(life_used), 1, (100.0,))}"
             f"{'' if _is_missing(life_used) else '%'}",
             ""
         ])

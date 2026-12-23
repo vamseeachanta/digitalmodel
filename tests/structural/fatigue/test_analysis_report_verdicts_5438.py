@@ -7,7 +7,10 @@ that the result does not hold is never printed as 0.0 %.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.structural.fatigue.analysis import (
@@ -31,8 +34,8 @@ def _lines(engine, result, total_damage, safety_factor="from_damage"):
     damage["total_damage"] = total_damage
     if safety_factor == "from_damage":
         # The value analyze_psd stores: 1/D, and inf for D <= 0 or NaN.
-        d = total_damage
-        safety_factor = 1.0 / d if d is not None and d > 0 else np.inf
+        d = float("nan") if total_damage is None else float(total_damage)
+        safety_factor = 1.0 / d if d > 0 else np.inf
     damage["safety_factor"] = safety_factor
     report = engine.generate_report({**result, "damage_results": damage})
     keys = ("Total Damage:", "Safety Factor:", "Life Fraction Used:", "Assessment:")
@@ -64,6 +67,43 @@ def test_safety_factor_just_below_target_gains_digits(engine_and_result):
     assert lines["Safety Factor:"] == "1.9999996"
 
 
+@pytest.mark.parametrize(
+    ("target", "sf", "shown"),
+    [
+        # 1.0049996: 1.00 reads as the limit 1.0, 1.005 as the target 1.005.
+        (1.005, 1.005 - 4e-7, "1.0049996"),
+        # 1.00451 rounds to 1.005, past the target 1.0047 that it fails.
+        (1.0047, 1.00451, "1.0045"),
+    ],
+)
+def test_safety_factor_keeps_its_side_of_both_limits(engine_and_result, target, sf, shown):
+    _, result = engine_and_result
+    engine = FatigueAnalysisEngine(
+        FatigueAnalysisConfig(sn_standard="DNV", sn_curve_class="D", safety_factor_target=target)
+    )
+    assert _lines(engine, result, 1 / sf, safety_factor=sf)["Safety Factor:"] == shown
+
+
+def test_validation_message_safety_factor_gains_digits(engine_and_result):
+    engine, _ = engine_and_result
+    validation = engine._perform_engineering_validation(
+        np.zeros(3), pd.DataFrame({"range": [], "count": []}),
+        {"total_damage": 0.3, "safety_factor": 2.0 - 4e-7},
+    )
+    assert validation.errors == ["Safety factor 1.9999996 below target 2.0"]
+
+
+def test_int32_life_fraction_is_scaled_as_float(engine_and_result):
+    engine, result = engine_and_result
+    v = np.int32(2**30)
+    damage = dict(result["damage_results"], total_damage=v,
+                  safety_factor=1 / v, life_fraction_used=v)
+    report = engine.generate_report({**result, "damage_results": damage})
+    # 100 * 2**30 = 107374182400; in int32 it wraps to 0 (25 * 2**32).
+    assert "Life Fraction Used: 107374182400.0%" in report
+    assert "Assessment: CRITICAL" in report
+
+
 def test_life_fraction_just_over_one_gains_digits(engine_and_result):
     engine, result = engine_and_result
     damage = dict(result["damage_results"], total_damage=1.0000004,
@@ -72,7 +112,9 @@ def test_life_fraction_just_over_one_gains_digits(engine_and_result):
     assert "Life Fraction Used: 100.00004%" in report
 
 
-@pytest.mark.parametrize("missing", [None, float("nan"), np.float64("nan")])
+@pytest.mark.parametrize(
+    "missing", [None, float("nan"), np.float64("nan"), np.float32("nan"), Decimal("NaN")]
+)
 def test_missing_damage_reads_not_evaluated(engine_and_result, missing):
     engine, result = engine_and_result
     lines = _lines(engine, result, missing)
