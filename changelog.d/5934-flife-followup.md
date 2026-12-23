@@ -1,0 +1,1 @@
+- FLife pilot follow-up: purely relative test tolerances, d-geolib 2.9.1 date corrected to 13 Jul 2026, two-band estimates stated as all above the rainflow reference, pilot skips only when FLife itself is absent.
