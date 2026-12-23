@@ -24,7 +24,9 @@ CORNERS = {
 
 
 def test_opposed_lines_hand_value():
-    out = balance_pretension(OPPOSED, target=100.0, t_min=10.0, t_max=200.0, load=(20.0, 0.0, 0.0))
+    out = balance_pretension(
+        OPPOSED, target=100.0, t_min=10.0, t_max=200.0, load=(20.0, 0.0, 0.0)
+    )
     assert out["feasible"]
     assert out["tension"] == pytest.approx([90.0, 110.0], abs=1e-6)
     assert out["residual"] == pytest.approx(0.0, abs=1e-6)
@@ -32,7 +34,9 @@ def test_opposed_lines_hand_value():
 
 def test_upper_bound_active_hand_value():
     # T2 <= 105 kN with T1 - T2 = -20 kN gives T1 = 85 kN, T2 = 105 kN.
-    out = balance_pretension(OPPOSED, target=100.0, t_min=10.0, t_max=105.0, load=(20.0, 0.0, 0.0))
+    out = balance_pretension(
+        OPPOSED, target=100.0, t_min=10.0, t_max=105.0, load=(20.0, 0.0, 0.0)
+    )
     assert out["tension"] == pytest.approx([85.0, 105.0], abs=1e-5)
 
 
@@ -43,7 +47,9 @@ def test_symmetric_corners_stay_at_target():
 
 
 def test_infeasible_load_is_reported():
-    out = balance_pretension(OPPOSED, target=100.0, t_min=10.0, t_max=15.0, load=(20.0, 0.0, 0.0))
+    out = balance_pretension(
+        OPPOSED, target=100.0, t_min=10.0, t_max=15.0, load=(20.0, 0.0, 0.0)
+    )
     assert out["feasible"] is False
     assert out["residual"] > 1.0
 
@@ -51,7 +57,11 @@ def test_infeasible_load_is_reported():
 def test_numpy_integer_inputs():
     lines = {k: np.asarray(v, dtype=np.int32) for k, v in OPPOSED.items()}
     out = balance_pretension(
-        lines, target=np.int32(100), t_min=np.int64(10), t_max=np.int32(200), load=(np.int32(20), 0, 0)
+        lines,
+        target=np.int32(100),
+        t_min=np.int64(10),
+        t_max=np.int32(200),
+        load=(np.int32(20), 0, 0),
     )
     assert out["tension"] == pytest.approx([90.0, 110.0], abs=1e-6)
 
@@ -74,13 +84,161 @@ def test_bad_bounds_and_solver_rejected():
     with pytest.raises(ValueError, match="t_max"):
         balance_pretension(OPPOSED, target=100.0, t_min=50.0, t_max=40.0)
     with pytest.raises(ValueError, match="solver"):
-        balance_pretension(OPPOSED, target=100.0, t_min=10.0, t_max=200.0, solver="excel")
+        balance_pretension(
+            OPPOSED, target=100.0, t_min=10.0, t_max=200.0, solver="excel"
+        )
 
 
 def test_gekko_matches_scipy():
     pytest.importorskip("gekko")
-    ref = balance_pretension(OPPOSED, target=100.0, t_min=10.0, t_max=105.0, load=(20.0, 0.0, 0.0))
+    ref = balance_pretension(
+        OPPOSED, target=100.0, t_min=10.0, t_max=105.0, load=(20.0, 0.0, 0.0)
+    )
     out = balance_pretension(
-        OPPOSED, target=100.0, t_min=10.0, t_max=105.0, load=(20.0, 0.0, 0.0), solver="gekko"
+        OPPOSED,
+        target=100.0,
+        t_min=10.0,
+        t_max=105.0,
+        load=(20.0, 0.0, 0.0),
+        solver="gekko",
     )
     assert out["tension"] == pytest.approx(ref["tension"], abs=1e-3)
+
+
+# --- Review round 2 (second reader): counterexamples ---------------------
+
+
+def test_yaw_moment_does_not_widen_force_tolerance():
+    # One line at (0, 100) m pulling +x: column (1, 0, -100). With load
+    # (-250, 0.02, 25000) the line balances surge and yaw at T = 250 kN but
+    # cannot supply the 0.02 kN sway; force tolerance is 1e-6 * 250 = 0.00025 kN.
+    lines = {"x": [0], "y": [100], "heading_deg": [0]}
+    out = balance_pretension(lines, 250, 50, 500, (-250, 0.02, 25000))
+    assert out["feasible"] is False
+    assert out["residual"] == pytest.approx(0.02, abs=1e-9)
+    assert out["moment_residual"] == pytest.approx(0.0, abs=1e-6)
+    assert out["tension"] == pytest.approx([250.0], abs=1e-6)
+
+
+def test_near_parallel_lines_keep_moment_constraint():
+    # Columns (1, 0, -100) and (1, 0, -100.005). Surge: T1 + T2 = 300.
+    # Yaw: 100 T1 + 100.005 T2 = 30000.5, so 0.005 T2 = 0.5, T2 = 100, T1 = 200.
+    lines = {"x": [0, 0], "y": [100, 100.005], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000.5))
+    assert out["feasible"] is True
+    assert out["tension"] == pytest.approx([200.0, 100.0], abs=1e-4)
+    assert out["residual"] < 1e-4
+    assert out["moment_residual"] < 1e-2
+
+
+def test_failed_gekko_solve_keeps_target_objective(monkeypatch):
+    # GEKKO is optional: a stub whose solve() raises stands in for a failure.
+    import sys
+    import types
+
+    class _Var:
+        def __init__(self, value=0.0, lb=None, ub=None):
+            self.value = [value]
+
+        def __mul__(self, other):
+            return 0.0
+
+        __rmul__ = __mul__
+
+        def __add__(self, other):
+            return 0.0
+
+        __radd__ = __add__
+
+        def __sub__(self, other):
+            return 0.0
+
+    class _Model:
+        def __init__(self, remote=True):
+            pass
+
+        def Var(self, value=0.0, lb=None, ub=None):  # noqa: N802
+            return _Var(value, lb, ub)
+
+        def Equation(self, eq):  # noqa: N802
+            pass
+
+        def Minimize(self, obj):  # noqa: N802
+            pass
+
+        def solve(self, disp=False):
+            raise RuntimeError("solver failure")
+
+        def cleanup(self):
+            pass
+
+    monkeypatch.setitem(sys.modules, "gekko", types.SimpleNamespace(GEKKO=_Model))
+    # Zero load: every T1 = T2 balances; nearest the 100 kN target is [100, 100].
+    out = balance_pretension(OPPOSED, 100, 0, 200, solver="gekko")
+    assert out["feasible"] is True
+    assert out["tension"] == pytest.approx([100.0, 100.0], abs=1e-6)
+    assert out["solver"] == "scipy"
+    assert out["optimal"] is True
+
+
+def test_infeasible_fallback_is_nearest_target():
+    # Bounds 10..15 kN: T1 - T2 = -20 is unattainable; least squares gives
+    # T1 = 10, T2 = 15 (5 kN opposing, 15 kN left) uniquely.
+    out = balance_pretension(OPPOSED, 100, 10, 15, (20, 0, 0))
+    assert out["tension"] == pytest.approx([10.0, 15.0], abs=1e-6)
+    assert out["residual"] == pytest.approx(15.0, abs=1e-6)
+    assert out["optimal"] is True
+
+
+def test_fixed_tensions_infeasible_load():
+    # t_min = t_max = 100: only [100, 100] is allowed, leaving the 20 kN surge.
+    out = balance_pretension(OPPOSED, 100, 100, 100, (20, 0, 0))
+    assert out["feasible"] is False
+    assert out["tension"] == [100.0, 100.0]
+    assert out["residual"] == pytest.approx(20.0, abs=1e-12)
+    assert out["solver"] == "fixed"
+
+
+def test_fixed_tensions_feasible_load_numpy_int():
+    out = balance_pretension(OPPOSED, np.int32(100), np.int32(100), np.int32(100))
+    assert out["feasible"] is True
+    assert out["residual"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_corner_moment_arms_balance_numpy_int32_layout():
+    # Each diagonal line's yaw arm is x sin h - y cos h = +/-45/sqrt(2) m;
+    # the four arms cancel, as do surge and sway, at 250 kN each.
+    lines = {k: np.asarray(v, dtype=np.int32) for k, v in CORNERS.items()}
+    out = balance_pretension(lines, np.int32(250), np.int32(50), np.int32(500))
+    assert out["feasible"] is True
+    assert out["moment_residual"] < 1e-6
+    assert out["tension"] == pytest.approx([250.0] * 4, abs=1e-6)
+
+
+@pytest.mark.parametrize("load", [(math.nan, 0, 0), (0, 0, math.inf)])
+def test_non_finite_load_rejected(load):
+    with pytest.raises(ValueError, match="load"):
+        balance_pretension(OPPOSED, 100, 10, 200, load)
+
+
+def test_empty_column_rejected():
+    with pytest.raises(ValueError, match="non-empty"):
+        balance_pretension({"x": [], "y": [], "heading_deg": []}, 100, 10, 200)
+
+
+@pytest.mark.parametrize(
+    ("t_max", "pairs"),
+    [
+        (600.0, [247.45, 234.88, 280.84, 236.84]),
+        # Bound case = free case minus 20.84 kN on every line (third pair at 260).
+        (260.0, [226.61, 214.04, 260.00, 216.00]),
+    ],
+)
+def test_wiki_eight_line_example(t_max, pairs):
+    # Wiki example: each CORNERS line duplicated; load (50, -80, 2000).
+    lines = {k: [v for v in CORNERS[k] for _ in (0, 1)] for k in CORNERS}
+    out = balance_pretension(lines, 250.0, 50.0, t_max, (50.0, -80.0, 2000.0))
+    assert out["feasible"] is True
+    assert out["tension"] == pytest.approx(
+        [p for p in pairs for _ in (0, 1)], abs=0.006
+    )
