@@ -86,7 +86,7 @@ def test_linear_hand_value():
 
 @pytest.mark.parametrize("dtype", [np.float64, np.int32])
 def test_modified_one_d_failure(dtype):
-    # Codex Acma round 2, point 1. 5000 MPa: N = 1e12 / 5000^3 = 8. Cycles 1-3 add
+    # Review round 2, point 1. 5000 MPa: N = 1e12 / 5000^3 = 8. Cycles 1-3 add
     # 1/8 each (D = 3/8 > 0.3); cycles 4-7 add 1.5/8 each: D = 3/8 + 6/8 = 9/8.
     r = ModifiedMinersRule().calculate_damage(np.full(7, 5000, dtype=dtype), _Curve())
     assert r["total_damage"] == 1.125
