@@ -61,6 +61,7 @@ paths = [
     "tests/common/test_length_value.py",
     "tests/common/test_spec_authoring.py",
     "tests/compare_tool/test_compare_tool_workflow.py",
+    "tests/fire_safety/test_fire_water_pump_redundancy.py",
     "tests/fire_safety/test_foam_criteria_library.py",
     "tests/fire_safety/test_foam_system_sizing.py",
     "tests/floating_wind/test_collaboration.py",
