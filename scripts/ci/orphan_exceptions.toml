@@ -168,7 +168,6 @@ paths = [
     "tests/marine_ops/test_jackup_storm_heading_sweep.py",
     "tests/marine_ops/test_method_inventory.py",
     "tests/marine_ops/test_preload_sequence.py",
-    "tests/marine_ops/test_pretension_balance.py",
     "tests/marine_ops/test_response_benchmark.py",
     "tests/marine_ops/test_rudder_forces.py",
     "tests/marine_ops/test_self_elevating_monitoring.py",
