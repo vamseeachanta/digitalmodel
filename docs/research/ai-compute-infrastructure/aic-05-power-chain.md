@@ -1,6 +1,6 @@
 # AIC-05 Power chain from utility to rack
 
-Issue: #5855 (work package AIC-05). Checked 22 Dec 2026. Levels L2 to L5.
+Issue: #5855 (work package AIC-05). Checked 23 Dec 2026. Levels L2 to L5.
 Sources: `aic-05-power-chain.sources.yaml`. Tables: `aic-05-power-chain.records.yaml`.
 
 ## Executive summary
@@ -58,8 +58,9 @@ The note follows the power path from the utility point of interconnection, throu
 ### F4 Rack power shelves at 48 to 54 V (L2)
 
 - Microsoft wrote in 2024 that conventional compute and storage racks are usually below 20 kW [S11].
-- The Open Rack V3 HPR shelf uses 5.5 kW, 50 V PSUs, each fed by single-phase 180 to 305 VAC. A shelf gives 27.5 kW with N+1 redundancy, or up to 33 kW [S12].
-- The PSU output droops from 50 V at no load to 49 V at full load. It holds up for at least 20 ms. Peak efficiency is 97.5 %, and efficiency is 96.5 % from 30 to 100 % load at 277 VAC [S12]. These are datasheet values.
+- The Open Rack V3 HPR shelf holds six 50 V PSUs, each fed by single-phase AC and operating continuously from 180 to 305 VAC [S12]. The rating depends on input voltage: 5.5 kW per PSU at 198 VAC or more (the front page lists 220 VAC to 277 VAC at 5.5 kW and 200 VAC at 4.5 kW, so treat 5.5 kW as established only at 220 to 277 VAC), and at most 4.5 kW at 195 VAC or less (p. 2) [S12].
+- Shelf power, computed from those ratings: at 220 to 277 VAC, 5 x 5.5 = 27.5 kW with N+1 redundancy, or 6 x 5.5 = 33 kW where several shelves run in parallel [S12]. At 195 VAC or less (for example 180 VAC, inside the operating range), 5 x 4.5 = 22.5 kW N+1 or 6 x 4.5 = 27 kW. A 25 kW N+1 load sized on the 27.5 kW figure would be at least 2.5 kW short there.
+- The PSU output droops from 50 V at no load to 49 V at full load. It holds up for at least 20 ms at 220 to 277 VAC input and 100 % load; the datasheet gives no hold-up figure outside that input range (p. 2) [S12]. Peak efficiency is 97.5 %, and efficiency is 96.5 % from 30 to 100 % load at 277 VAC [S12]. These are datasheet values.
 - NVIDIA says 54 VDC distribution reaches physical limits above about 200 kW per rack. A 1 MW rack at 54 V would need up to 64 U of power shelves and up to 200 kg of copper busbar [S1]. This is a vendor claim.
 - Computed, as current = power / voltage:
   - a 100 kW rack at 50 V draws 2,000 A;
@@ -158,12 +159,12 @@ See records.yaml, table `stage_efficiency`. Worked example, computed, with the a
 |---|---|---|
 | AC with double-conversion UPS | transformer 0.985 (assumed) x UPS 0.96 (assumed, typical double conversion) x ORv3 PSU 0.965 [S12] | 0.913 |
 | AC with high-efficiency UPS mode | transformer 0.985 (assumed) x UPS 0.99 [S21, vendor] x PSU 0.965 [S12] | 0.941 |
-| Mt. Diablo +/-400 VDC power rack | transformer 0.985 (assumed) x power rack 0.98 at 50 % load [S10] | 0.965 |
+| Mt. Diablo +/-400 VDC power rack | transformer 0.985 (assumed) x power rack above 0.98 at 50 % load [S10] | above 0.965 (lower bound) |
 
-- The Mt. Diablo row uses the Table 9 minimum at 50 % load, measured from AC PDU input to DC PDU output including cooling and control losses [S10]. At 100 % load the minimum of 0.97 gives 0.985 x 0.97 = 0.955. The other rows are not on the same load point, so the comparison is indicative only.
+- The Mt. Diablo row uses the Table 9 minimum at 50 % load, measured from AC PDU input to DC PDU output including cooling and control losses [S10]. Table 9 requires more than 98 %, so 0.965 is a lower bound for a compliant rack, not its expected value. At 100 % load the minimum of more than 0.97 gives 0.985 x 0.97 = 0.955, also a lower bound. The other rows are not on the same load point, so the comparison is indicative only.
 - The tray DC/DC stage comes after all three paths and is left out.
 - NVIDIA describes legacy chains as "less than 90 %" efficient from end to end [S3], which fits the first row once tray conversion is added.
-- The gain in the table, about 2.4 to 5 points, is the same order as NVIDIA's claim of up to 5 % [S1].
+- The gain in the table, at least about 2.4 to 5 points on these assumed values, is the same order as NVIDIA's claim of up to 5 % [S1].
 - The assumed transformer and double-conversion values are not sourced from documents read in this pass. They must be replaced with measured or certified values.
 
 ## Engineering view
@@ -198,6 +199,6 @@ See records.yaml, table `stage_efficiency`. Worked example, computed, with the a
   - PJM's final review of the July 2026 event (the August slides are preliminary).
 - **What would change the conclusions:**
   - If NERC ride-through standards require loads to stay connected through a normally cleared fault, UPS transfer logic and site batteries change sharply.
-  - SST break-even, computed at equal load and on the same measurement boundary: the assumed 0.985 transformer x 0.98 power rack (Table 9 minimum at 50 % load) = 96.53 %. An SST above 96.53 % on that boundary beats the pair; a 97.0 % SST wins by 0.47 point. At full load the Table 9 minimum of 0.97 gives 0.985 x 0.97 = 95.545 % as a lower bound for the pair. Actual rated-load parity is not established, because no measured SST efficiency on the Table 9 boundary has been read.
+  - SST comparison, computed at equal load and on the same measurement boundary: the assumed 0.985 transformer x the Table 9 minimum of 0.98 at 50 % load = 96.53 %. Table 9 requires more than 98 %, so 96.53 % is a lower bound for a compliant pair, not a break-even point. The 0.47 point between a 97.0 % SST and 96.53 % is the gap to that benchmark only. With this transformer, a 97.0 % SST beats the pair only while the rack is below 0.97 / 0.985 = 98.48 %; with a compliant 98.6 % rack the pair gives 0.985 x 0.986 = 97.121 %, and the SST loses by 0.121 point. At full load the Table 9 minimum of 0.97 gives 0.985 x 0.97 = 95.545 %, again a lower bound. Actual parity is unknown at both loads, because no measured SST or power-rack efficiency on the Table 9 boundary has been read.
   - If transformer lead times fall below about 18 months, the case for on-site generation as a bridge weakens.
 - **Digest pass:** confirm that AIC-04 (thermal) and AIC-11 (campuses) use the same xAI battery figures, the same rack power figures and the same lead times as this note.

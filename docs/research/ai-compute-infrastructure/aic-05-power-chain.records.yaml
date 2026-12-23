@@ -1,7 +1,7 @@
 schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-05-power-chain.md
 issue: 5855
-checked: '2026-12-22'
+checked: '2026-12-23'
 notes: Source ids refer to aic-05-power-chain.sources.yaml. "computed" rows show their inputs. "assumed" values are placeholders awaiting a read source.
 grid_events:
 - date: '2022-12-07'
@@ -105,6 +105,7 @@ stage_efficiency:
 - stage: ORv3 HPR 50 V PSU (AC to 50 VDC)
   value: 0.965 (30-100 % load, 277 VAC); 0.975 peak
   status: datasheet
+  note: rated 5.5 kW at >=198 VAC (front page lists 220-277 VAC at 5.5 kW, 200 VAC at 4.5 kW) and at most 4.5 kW at <=195 VAC; operating range 180-305 VAC; 20 ms hold-up stated only for 220-277 VAC input at 100 % load (S12 pp. 1-2)
   sources: [S12]
 - stage: Mt. Diablo power rack (AC to +/-400 VDC), 480 VAC
   value: '>0.95 at 20 %, >0.98 at 50 %, >0.97 at 100 % load'
@@ -133,9 +134,9 @@ stage_efficiency:
   note: 0.985 x 0.99 x 0.965
   sources: [S12, S21]
 - stage: worked chain, transformer + Mt. Diablo power rack at 50 % load
-  value: 0.965
+  value: '>0.965 (lower bound)'
   status: computed
-  note: 0.985 x 0.98 = 0.96530; Table 9 minimum at 50 % load; at 100 % load 0.985 x 0.97 = 0.95545
+  note: 0.985 x 0.98 = 0.96530 using the Table 9 minimum (>98 % at 50 % load, 480 VAC), so a compliant rack gives more; at 100 % load 0.985 x 0.97 = 0.95545, also a lower bound
   sources: [S10]
 pulse_requirements:
   note: Mt. Diablo 1.0.0 Table 5, rack power capabilities; vendor cells are merged and read down the column (S10 p. 16)
@@ -162,15 +163,45 @@ computed_checks:
   formula: p_out_kw * (1 / eff - 1)
   inputs: {p_out_kw: 1000, eff: 0.98}
   value: 20.41
-- id: sst_break_even_50pct_load
+- id: pair_efficiency_lower_bound_50pct_load
   formula: eff_transformer * eff_rack
   inputs: {eff_transformer: 0.985, eff_rack: 0.98}
   value: 0.9653
-  note: transformer value assumed; rack value is the S10 Table 9 minimum at 50 % load, 480 VAC
-- id: sst_break_even_full_load_lower_bound
+  note: lower bound, not a break-even; transformer value assumed; rack value is the S10 Table 9 minimum (>98 % at 50 % load, 480 VAC), so a compliant pair exceeds it; the 0.47 point to a 97.0 % SST is the gap to this benchmark only
+- id: pair_efficiency_lower_bound_full_load
   formula: eff_transformer * eff_rack
   inputs: {eff_transformer: 0.985, eff_rack: 0.97}
   value: 0.95545
+  note: lower bound; S10 Table 9 sets >97 % at 100 % load, 480 VAC
+- id: sst_97pct_wins_below_rack_eff
+  formula: eff_sst / eff_transformer
+  inputs: {eff_sst: 0.97, eff_transformer: 0.985}
+  value: 0.984772
+  note: a 97.0 % SST beats the assumed transformer plus a rack only while the rack is below this efficiency; actual parity unknown
+- id: pair_efficiency_compliant_rack_example
+  formula: eff_transformer * eff_rack
+  inputs: {eff_transformer: 0.985, eff_rack: 0.986}
+  value: 0.97121
+  note: with a compliant 98.6 % rack a 97.0 % SST loses by 0.121 point (0.97121 - 0.97)
+- id: orv3_shelf_n_plus_1_kw_220_277vac
+  formula: active_modules * module_kw
+  inputs: {active_modules: 5, module_kw: 5.5}
+  value: 27.5
+  note: six PSUs per shelf, one redundant; 5.5 kW per PSU at 220-277 VAC (S12 p. 1)
+- id: orv3_shelf_six_modules_kw_220_277vac
+  formula: active_modules * module_kw
+  inputs: {active_modules: 6, module_kw: 5.5}
+  value: 33.0
+  note: shelves in parallel, no in-shelf redundancy (S12 p. 1)
+- id: orv3_shelf_n_plus_1_kw_le_195vac
+  formula: active_modules * module_kw
+  inputs: {active_modules: 5, module_kw: 4.5}
+  value: 22.5
+  note: maximum output 4.5 kW per PSU at <=195 VAC (S12 p. 2); a 25 kW N+1 load is at least 2.5 kW short
+- id: orv3_shelf_six_modules_kw_le_195vac
+  formula: active_modules * module_kw
+  inputs: {active_modules: 6, module_kw: 4.5}
+  value: 27.0
 - id: annual_saving_fixed_output_gwh
   formula: hours * p_out_gw * (1 / eff_old - 1 / eff_new)
   inputs: {hours: 8760, p_out_gw: 1, eff_old: 0.96, eff_new: 0.99}
