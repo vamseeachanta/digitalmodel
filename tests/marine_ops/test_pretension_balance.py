@@ -352,3 +352,69 @@ def test_round_off_rows_are_not_flagged(lines):
     # the origin are round-off, not real equations.
     out = balance_pretension(lines, 100, 10, 200)
     assert out["determinate"] is True
+
+
+# After-merge read of #5954, point 1: line 3 at its lower bound leaves the
+# free columns (1, 0, 0) and (1, 0, -d/L), singular value about d/(L sqrt 2).
+# Surge T1 + T2 - T3 = 300 and yaw d T2 + 100 T3 = 100 d with T3 >= 0 give
+# T3 = 0, T2 = 100, T1 = 200 (exact balance). [150, 150, 0] leaves 50 d kN.m.
+POINT1 = {"x": [0, 0, 0], "y": [0, 2.0**-33, -100], "heading_deg": [0, 0, 180]}
+POINT1_LOAD = (-300, 0, 100 * 2.0**-33)
+
+
+@pytest.mark.parametrize("int_type", [None, np.int16, np.int64])
+def test_bound_active_retry_keeps_free_column_equation(int_type):
+    lines = dict(POINT1)
+    if int_type is not None:
+        lines["x"] = np.asarray(lines["x"], dtype=int_type)
+        lines["heading_deg"] = np.asarray(lines["heading_deg"], dtype=int_type)
+    out = balance_pretension(lines, 50, 0, 500, POINT1_LOAD)
+    assert out["rank"] == 2 and out["determinate"] is True
+    assert out["tension"] == pytest.approx([200.0, 100.0, 0.0], abs=1e-6)
+    assert out["moment_residual"] <= 1e-12
+    assert out["feasible"] is True
+
+
+def test_bound_active_split_is_never_certified_wrong():
+    # Whatever the path, a certified answer must be the exact balance.
+    out = balance_pretension(POINT1, 50, 0, 500, POINT1_LOAD)
+    if out["optimal"]:
+        assert out["tension"] == pytest.approx([200.0, 100.0, 0.0], abs=1e-6)
+
+
+# Point 2: headings 0 deg, so every entry of the equilibrium matrix is exact;
+# a tiny lever difference d is real, not round-off. d T2 = 100 d gives
+# [200, 100]. 2**-46 is the spacing of doubles at 100 m.
+@pytest.mark.parametrize("d", [2.0**-37, 2.0**-40, 2.0**-46])
+def test_exact_small_lever_difference_is_not_round_off(d):
+    lines = {"x": [0, 0], "y": [100, 100 + d], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000 + 100 * d))
+    if out["optimal"]:
+        assert out["tension"] == pytest.approx([200.0, 100.0], abs=1e-6)
+    else:
+        assert out["determinate"] is False
+
+
+def test_exact_small_lever_difference_numpy_int_headings():
+    d = 2.0**-37
+    lines = {
+        "x": np.zeros(2, dtype=np.int64),
+        "y": [100, 100 + d],
+        "heading_deg": np.array([360, -720], dtype=np.int32),
+    }
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000 + 100 * d))
+    assert out["determinate"] is False and out["optimal"] is False
+
+
+@pytest.mark.parametrize("column", ["x", "y", "heading_deg"])
+def test_all_nan_column_rejected(column):
+    lines = dict(POINT1, **{column: [math.nan] * 3})
+    with pytest.raises(ValueError, match=column):
+        balance_pretension(lines, 50, 0, 500, POINT1_LOAD)
+
+
+@pytest.mark.parametrize("column", ["x", "y", "heading_deg"])
+def test_fully_missing_column_rejected(column):
+    lines = {k: v for k, v in POINT1.items() if k != column}
+    with pytest.raises(ValueError, match=column):
+        balance_pretension(lines, 50, 0, 500, POINT1_LOAD)
