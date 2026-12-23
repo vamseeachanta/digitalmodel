@@ -163,7 +163,9 @@ def observed_order(ratio: float, r21: float, r32: float, max_iter: int = 100) ->
         )
     if ratio <= 0:
         raise GridConvergenceError(f"triplet is not monotone: e32/e21 = {ratio}")
-    if math.isclose(r21, r32, rel_tol=1e-9):
+    # Exact equality only, as in grid_convergence: for nearly equal ratios the
+    # closed form can report p > 0 below the limit ln(r32)/ln(r21).
+    if r21 == r32:
         p = math.log(ratio) / math.log(r21)
     else:
         p = _unequal_order(ratio, r21, r32, max_iter)

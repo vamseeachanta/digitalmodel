@@ -523,7 +523,7 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
     ratio = eps21 / eps32
     base["convergence_ratio"] = ratio
 
-    if ratio > 1.0 or ratio <= -1.0:
+    if ratio <= -1.0:
         base["classification"] = "divergent"
         base["note"] = (
             f"convergence ratio R = {ratio:.3f}. The sequence is divergent: "
@@ -558,12 +558,24 @@ def grid_uncertainty(levels: Sequence[GridLevel]) -> Dict[str, Any]:
         )
         return base
 
-    # Celik et al. (2008) Eq. (3): r21 and r32 enter separately (#5968).
+    # Same-sign changes. Celik et al. (2008) Eq. (3) with r21 and r32 kept
+    # separate (#5968) decides convergence: with equal ratios it is R < 1, but
+    # with unequal ratios a positive order can exist for R >= 1.
     try:
         p = observed_order(eps32 / eps21, r21, r32)
     except GridConvergenceError as exc:
-        base["classification"] = "degenerate"
-        base["note"] = f"no positive observed order for these levels: {exc}"
+        if math.isfinite(ratio) and min(r21, r32) > 1.0:
+            base["classification"] = "divergent"
+            base["note"] = (
+                f"convergence ratio R = {ratio:.3f} with refinement ratios "
+                f"r21 = {r21:.3f}, r32 = {r32:.3f}: no positive order of "
+                f"accuracy fits the three levels, so the sequence is divergent "
+                f"and there is no discretisation-error estimate or band to "
+                f"quote. This is a result, not a missing measurement."
+            )
+        else:
+            base["classification"] = "degenerate"
+            base["note"] = f"no positive observed order for these levels: {exc}"
         return base
     denom = r21**p - 1.0
     if denom <= 0:

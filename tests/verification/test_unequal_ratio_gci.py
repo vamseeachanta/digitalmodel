@@ -100,10 +100,17 @@ def test_grid_uncertainty_celik_table1_column1():
 
 # --- docs/domains/cfd/runs/common/study.py ------------------------------------
 
-def test_study_uncertainty_refuses_unequal_ratios():
-    # Mean-ratio answer would be p 2.744 and U 5.881 % against exact 20.833 %.
-    with pytest.raises(ValueError, match="refinement ratios differ"):
-        study.uncertainty(H[::-1], [_f(h) for h in H[::-1]])
+def test_study_uncertainty_unequal_ratios_is_exact():
+    # Values 2.294601568, 1.398460372, 1.2 (coarse first). The old geometric
+    # mean ratio sqrt(3) gave p = 2.744387; uncapped that is U 5.880572 %, and
+    # with the default cap p_theory = 2 the old study.py reported
+    # 125 * 0.198460372 / (1.2 * 2) = 10.336478 %. Exact: p 1.7, U 20.833333 %.
+    out = study.uncertainty(H[::-1], [_f(h) for h in H[::-1]])
+    assert out["state"] == "monotonic"
+    assert out["order"] == pytest.approx(1.7, rel=1e-9)
+    assert out["order_used"] == pytest.approx(1.7, rel=1e-9)
+    assert out["extrapolated"] == pytest.approx(1.0, rel=1e-9)
+    assert out["U_fine_pct"] == pytest.approx(GCI_EXACT_PCT, rel=1e-9)
 
 
 @pytest.mark.parametrize("h", [
@@ -133,3 +140,88 @@ def test_sloshing_richardson_unequal_ratios(dtype):
 
 def test_sloshing_richardson_nan_frequency_gives_none():
     assert sloshing._richardson([80, 120, 160], [1.0, math.nan, 1.1]) is None
+
+
+# --- second-reader review, round 2 ---------------------------------------------
+
+def test_observed_order_near_equal_ratios_below_limit_has_no_order():
+    # ln(1.500000001)/ln(1.5) = 1.0000000016: e32/e21 below it has no p > 0.
+    with pytest.raises(GridConvergenceError):
+        verification.observed_order(1.0000000005, 1.5, 1.500000001)
+
+
+@pytest.mark.parametrize("dtype", [int, np.int32, np.int64])
+def test_grid_uncertainty_unequal_ratios_with_r_above_one_converges(dtype):
+    # Cube roots give h = 1, 3, 4 and f = 1 + h exactly: R = 2/1 = 2, yet p = 1.
+    levels = [GridLevel(str(n), dtype(n), f) for n, f in [(1728000, 2), (64000, 4), (27000, 5)]]
+    out = grid_uncertainty(levels)
+    assert out["classification"] == "monotonic"
+    assert out["estimable"] is True
+    assert out["convergence_ratio"] == pytest.approx(2.0)
+    assert out["observed_order"] == pytest.approx(1.0, rel=1e-9)
+    assert out["extrapolated_value"] == pytest.approx(1.0, rel=1e-9)
+    assert out["u_g"] == pytest.approx(1.25, rel=1e-9)  # 1.25 * 2 / (3 - 1)
+    assert verification.grid_convergence([1, 3, 4], [2, 4, 5]).p == pytest.approx(1.0)
+
+
+def test_grid_uncertainty_equal_ratios_with_r_above_one_is_divergent():
+    # 2x refinement each step (8x cells); changes 2 then 1 -> R = 2, divergent.
+    levels = [GridLevel(str(n), n, f) for n, f in [(512_000, 2.0), (64_000, 4.0), (8_000, 5.0)]]
+    out = grid_uncertainty(levels)
+    assert out["classification"] == "divergent"
+    assert out["estimable"] is False
+
+
+def test_grid_uncertainty_unequal_ratios_no_positive_order_is_divergent():
+    # h = 1, 1.25, 4 (r21 1.25, r32 3.2); e32/e21 = 1.2 < ln(3.2)/ln(1.25) = 5.21.
+    levels = [GridLevel(str(n), n, f) for n, f in [(64_000, 1.0), (32_768, 1.5), (1_000, 2.1)]]
+    out = grid_uncertainty(levels)
+    assert out["classification"] == "divergent"
+    assert out["estimable"] is False
+
+
+def test_grid_uncertainty_nan_value_is_not_estimable():
+    levels = [GridLevel(str(n), n, f) for n, f in [(27_000, 1.0), (8_000, math.nan), (1_000, 1.3)]]
+    out = grid_uncertainty(levels)
+    assert out["estimable"] is False
+    assert out["classification"] == "degenerate"
+
+
+def test_study_uncertainty_small_ratio_difference_solves_both_ratios():
+    # Ratios 1.512 and 1.5 differ by 0.8 %. Exact p = 0.1, f_ext = 1,
+    # U = 125 * 0.01 / 1.01 = 1.237624 %; a mean ratio gave 0.822416 %.
+    h = [2.268, 1.5, 1.0]
+    out = study.uncertainty(h, [1 + 0.01 * x**0.1 for x in h])
+    assert out["state"] == "monotonic"
+    assert out["order"] == pytest.approx(0.1, rel=1e-9)
+    assert out["extrapolated"] == pytest.approx(1.0, rel=1e-9)
+    assert out["U_fine_pct"] == pytest.approx(125 * 0.01 / 1.01, rel=1e-9)
+
+
+@pytest.mark.parametrize("h", [[4.04, 2, 1], [4.0401, 2, 1], [4.0399, 2, 1]])
+def test_study_uncertainty_no_ratio_cutoff(h):
+    # The former 1 % cutoff sat at 4.04/2/1; every side now solves Eq. (3).
+    out = study.uncertainty(h, [1 + 0.1 * x**2 for x in h])
+    assert out["state"] == "monotonic"
+    assert out["order"] == pytest.approx(2.0, rel=1e-9)
+
+
+def test_study_uncertainty_unequal_ratios_r_above_one_converges():
+    # Same data as the grid_uncertainty case: h = 4, 3, 1, f = 1 + h, R = 2.
+    out = study.uncertainty([4, 3, 1], [5, 4, 2])
+    assert out["state"] == "monotonic"
+    assert out["order"] == pytest.approx(1.0, rel=1e-9)
+    assert out["U_fine_pct"] == pytest.approx(100 * 1.25 * 1 / 2, rel=1e-9)
+
+
+@pytest.mark.parametrize("f", [[1.3, math.nan, 1.0], [math.nan, math.nan, math.nan]])
+def test_study_uncertainty_nan_value_is_undefined(f):
+    out = study.uncertainty([3, 1.5, 1], f)
+    assert out["state"] == "undefined"
+    assert out["U_fine_pct"] is None
+
+
+@pytest.mark.parametrize("h", [[1, 1.5, 3], [3, 3, 1], [3, math.nan, 1]])
+def test_study_uncertainty_refuses_misordered_spacing(h):
+    with pytest.raises(ValueError, match="refinement ratios"):
+        study.uncertainty(h, [1.3, 1.1, 1.0])
