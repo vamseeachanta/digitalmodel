@@ -1,0 +1,163 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-14-cfd-catalogue-rack-to-site.md
+issue: 5855
+source_of_entries: AIC-14 desk research, public web sources
+checked: '2026-12-22'
+companion_file: aic-14-cfd-catalogue-rack-to-site.records.yaml
+status_note: read = the page or PDF text was read; located_not_read = found by search, only a search summary or
+  abstract was seen, or the site refused automated reading.
+sources:
+- id: S1
+  citation: Busby, M., Green, D., Combrinck, M. A computational fluid dynamic investigation of a data centre employing
+    rear door heat exchangers. Journal of Engineering Technology and Applied Sciences 7(1):1-30, 2022. doi:10.30931/jetas.950046
+  url: https://dergipark.org.tr/en/download/article-file/1815118
+  status: read
+- id: S2
+  citation: Heydari, A., Gharaibeh, A. R., Tradat, M. et al. Exploring the impact of CRAH unit partial failure in hybrid-cooled
+    data centers. ASME InterPACK2024, paper IPACK2024-139031.
+  url: https://par.nsf.gov/servlets/purl/10611040
+  status: read
+- id: S3
+  citation: Szulborski, M., Łapczyński, S., Kolimas, Ł. Thermal analysis of heat distribution in busbars during rated
+    current flow in low-voltage industrial switchgear. Energies 14(9):2427, 2021.
+  url: https://mdpi.com/1996-1073/14/9/2427
+  status: read
+  note: Page text read in part; values beyond the first part came from a summary and are not used.
+- id: S4
+  citation: Gu, Z., Li, H., Zhang, W., Li, Y., Peng, J. Wind tunnel simulation on re-circulation of air-cooled condensers
+    of a power plant. J. Wind Engineering and Industrial Aerodynamics 93:509-520, 2005. doi:10.1016/j.jweia.2005.05.001
+  url: https://research.engineering.ucdavis.edu/wind/wp-content/uploads/sites/17/2014/03/Gu-paper.pdf
+  status: read
+- id: S5
+  citation: Cundall. Why external CFDs matter in data centre design (blog), undated.
+  url: https://www.cundall.com/ideas/blog/why-external-cfds-matter-in-data-centre-design
+  status: read
+- id: S6
+  citation: State Water Resources Control Board, California. Water Quality Control Plan for Control of Temperature in
+    the Coastal and Interstate Waters and Enclosed Bays and Estuaries of California (Thermal Plan), Specific Water Quality
+    Objectives 3.B.
+  url: https://water.waterboards.ca.gov/water_issues/programs/ocean/docs/wqplans/thermpln.pdf
+  status: read
+- id: S7
+  citation: State Water Resources Control Board, California. Thermal Plan programme page (last revised 18 September
+    1975; page updated 18 December 2023).
+  url: https://water.waterboards.ca.gov/water_issues/programs/thermal-plan/index.html
+  status: read
+- id: S8
+  citation: Microsoft Research. Project Natick, facts and figures (Northern Isles, SSDC-002).
+  url: https://www.microsoft.com/en-us/research/project/natick/facts-and-figures/
+  status: read
+- id: S9
+  citation: Microsoft. Microsoft finds underwater datacenters are reliable, practical and use energy sustainably, 14 September
+    2020.
+  url: https://news.microsoft.com/source/features/sustainability/project-natick-underwater-datacenter/
+  status: read
+- id: S10
+  citation: MERICS. China commercializing energy-efficient underwater data centers, 4 December 2025.
+  url: https://merics.org/en/comment/china-commercializing-energy-efficient-underwater-data-centers
+  status: read
+- id: S11
+  citation: Miller, R. The data vessel - Nautilus Data launches waterborne data center. Data Center Frontier, 21 April
+    2021.
+  url: https://datacenterfrontier.com/the-data-vessel-nautilus-data-launches-waterborne-data-center/
+  status: read
+- id: S12
+  citation: Feilden, E., Oltean, A., Johnston, P. Why we should train AI in space. Lumen Orbit (now Starcloud) white paper
+    v1.03, September 2024.
+  url: https://starcloudinc.github.io/wp.pdf
+  status: read
+- id: S13
+  citation: ABS. ABS publishes requirements for floating data centers, opens Silicon Valley support center. News release,
+    16 December 2026.
+  url: https://ww2.eagle.org/en/newsdetail.ba10cf17.html
+  status: read
+- id: S14
+  citation: UL FSRI. Experiments investigating explosion hazards of lithium-ion battery thermal runaways, research update,
+    31 October 2022.
+  url: https://fsri.org/research-update/experiments-investigating-explosion-hazards-lithium-ion-battery-thermal-runaways
+  status: read
+- id: S15
+  citation: Sauer, N., Gaudet, B., Barowy, A. Data for partial volume deflagration experiments with synthesized lithium-ion
+    battery thermal runaway effluent gas, v1.2. Zenodo, 2024, CC BY 4.0. doi:10.5281/zenodo.13333118
+  url: https://zenodo.org/records/13333118
+  status: read
+- id: S16
+  citation: Kuzay, M. et al. Numerical and experimental dataset for an air-cooled data center. Zenodo, 2022, CC BY 4.0.
+    doi:10.5281/zenodo.7035829
+  url: https://zenodo.org/records/7035829
+  status: read
+- id: S17
+  citation: Wibron, E., Ljung, A.-L., Lundström, T. S. Computational fluid dynamics modeling and validating experiments
+    of airflow in a data center. Energies 11(3):644, 2018.
+  url: https://www.mdpi.com/1996-1073/11/3/644
+  status: read
+- id: S18
+  citation: NVIDIA. Blackwell platform water efficiency and liquid cooling (blog), 22 April 2025.
+  url: https://blogs.nvidia.com/blog/blackwell-platform-water-efficiency-liquid-cooling/
+  status: read
+- id: S19
+  citation: Upsite Technologies. Major changes to ASHRAE's fifth edition of thermal guidelines, part 3, liquid cooling
+    (blog).
+  url: https://www.upsite.com/blog/major-changes-to-ashraes-fifth-edition-of-thermal-guidelines-part-3-liquid-cooling-chapter-updates/
+  status: located_not_read
+- id: S20
+  citation: LBNL / US DOE. Data Center Air-Management Tool, engineering reference v3, 2023 (RCI and RTI definitions).
+  url: https://datacenters.lbl.gov/sites/default/files/2023-03/DOE%20AM%20Tool--Eng%20Reference%20v3%20%283-15-2023%29.pdf
+  status: located_not_read
+- id: S21
+  citation: Consulting-Specifying Engineer. Storage battery requirements.
+  url: https://www.csemag.com/articles/storage-battery-requirements/
+  status: located_not_read
+- id: S22
+  citation: Engineered Systems. Designing ventilation for battery rooms.
+  url: https://www.esmagazine.com/articles/98828-designing-ventilation-for-battery-rooms
+  status: located_not_read
+- id: S23
+  citation: CFD Online forum. viewFactorsGen produces incorrect view factors for a very thin gap.
+  url: https://www.cfd-online.com/Forums/openfoam-pre-processing/166634-viewfactorsgen-produces-incorrect-view-factors-very-thin-gap.html
+  status: located_not_read
+- id: S24
+  citation: Bordbar et al. OpenFOAM hydro-thermal model of buoyant jets in shallow coastal waters, Elsevier, 2024 (article
+    S2666202724002982); PDF over the fetch size limit, publisher page refused.
+  url: https://ira.lib.polyu.edu.hk/bitstream/10397/111790/1/1-s2.0-S2666202724002982-main.pdf
+  status: located_not_read
+- id: S25
+  citation: Owen, M. T. F. Wind effects on air-cooled condensers for power plant cooling. Stellenbosch University (thesis
+    record); with Maulbetsch et al. field measurements on five condensers (search summary).
+  url: https://scholar.sun.ac.za:443/handle/10019.1/21106
+  status: located_not_read
+- id: S26
+  citation: Vertiv. Keep cooling running even when power conditions change (white paper).
+  url: https://www.vertiv.com/en-us/insights/articles/white-papers/keep-cooling-running-even-when-power-conditions-change/
+  status: located_not_read
+- id: S27
+  citation: DatacenterDynamics. Floating a new idea (Nautilus, Stockton; water flow and discharge temperature, search summary).
+  url: https://datacenterdynamics.com/en/analysis/floating-a-new-idea
+  status: located_not_read
+- id: S28
+  citation: Satnews. The physics wall - orbiting data centers face a massive cooling challenge, 17 March 2026.
+  url: https://satnews.com/2026/03/17/the-physics-wall-orbiting-data-centers-face-a-massive-cooling-challenge/
+  status: located_not_read
+- id: S29
+  citation: UL FSRI. UL 9540A installation-level test experimental data, Zenodo 7003380, 2022.
+  url: https://zenodo.org/records/7003380
+  status: located_not_read
+- id: S30
+  citation: Howell, J. R. A catalog of radiation heat transfer configuration factors (parallel equal rectangles, closed
+    form).
+  url: http://www.thermalradiation.net/indexCat.html
+  status: located_not_read
+  note: The closed-form expression used for the computed factors is the standard parallel-rectangle formula; the catalogue
+    page was not opened in this pass.
+- id: S31
+  citation: University of Southampton. Numerical Towing Tank Symposium 2023 paper on ship airwake with prescribed motion.
+  url: https://eprints.soton.ac.uk/495930/1/NuTTS2023_Final_Paper_v2-UOS-6YXJ3T3.doc
+  status: located_not_read
+- id: S32
+  citation: Lund University. Review of lithium-ion battery explosion hazards and modelling (Battery review v7).
+  url: https://lup.lub.lu.se/search/files/220474262/Battery_review-v7.pdf
+  status: located_not_read
+- id: S33
+  citation: State Water Resources Control Board, California. Resolution 75-89 adopting the Thermal Plan, 1975.
+  url: https://waterboards.ca.gov/board_decisions/adopted_orders/resolutions/1975/rs75_089.pdf
+  status: located_not_read

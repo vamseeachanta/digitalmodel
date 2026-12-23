@@ -1,0 +1,171 @@
+# AIC-14 CFD problem catalogue: rack, hall, enclosure, switchboard and site
+
+Issue: #5855, work package AIC-14. Checked 22 December 2026. Sources: [aic-14-cfd-catalogue-rack-to-site.sources.yaml](aic-14-cfd-catalogue-rack-to-site.sources.yaml). Catalogue rows: [aic-14-cfd-catalogue-rack-to-site.records.yaml](aic-14-cfd-catalogue-rack-to-site.records.yaml). Case matrix: [cfd-programme-2026-12-cases.yaml](../../domains/cfd/cfd-programme-2026-12-cases.yaml).
+
+## Executive summary
+
+Ten problem areas from the rack to the site were catalogued: containment and rear-door heat exchangers, halls, CDU loop transients, switchboard heating, outdoor recirculation, seawater outfall plumes, the underwater pod, HVAC in a floating module, space radiator view factors and battery rooms. Seven of them map onto at least one existing case (HT-05 to HT-10, HT-13, HT-14, FS-05, WL-01, or the AIC-15 case SW-01); outfall plumes, space radiators and battery rooms have none. Eleven new cases are proposed, each with a proposed solution, solver, grid, run-hour estimate and pass rule. They use new prefixes (DC, CL, SW-02, EN, SS, FL, SP, BT) so that they cannot clash with the HT numbers that AIC-13 may propose in parallel. The yaml is not edited.
+
+Open measured data were found for five of the eleven: a hybrid-cooled CRAH failure test with time to the 85 °C case limit [S2], a 1:120 wind-tunnel study of hot-air recirculation at air-cooled condensers [S4], a switchboard geometry with a measured heating test [S3], flat-plate radiator arithmetic with stated optical properties [S12] plus analytic view factors [S30], and a CC BY 4.0 data set of battery-gas dispersion and deflagration in a 6.1 m × 6.1 m × 3.1 m enclosure [S15]. No open measured data were found for a hall above a few kilowatts per rack, a CDU pump trip, an underwater pod interior or a module in motion. Those cases stay at "screening" status and rest on heat balances, grid studies and known-answer checks.
+
+The cheapest first steps are SP-01 (radiator view factors, under one solver-hour), CL-01 (a one-dimensional CDU loop model checked against the energy balance in [S2]) and BT-01 (dispersion only, against [S15]). The most expensive is EN-02, the transient outfall plume, at about 88 solver-hours on M3 (estimate).
+
+## 1. Scope and method
+
+- Problems are tagged with the scale levels of PROGRAM.md rule 5: L2 rack, L3 row and pod, L4 hall and building, L5 campus, L6 alternative site.
+- Run hours use the rates of the case matrix (`rates_microseconds_per_cell_iteration`) and the formula `cells × iterations × rate / 3600`. They are planning estimates, good to about a factor of two, as in the matrix.
+- "Open validation data" means data that can be read without purchase. Data read only from figures are marked as such.
+- Effort is person-days for geometry, set-up, runs and report, as an estimate.
+- Computed numbers show their inputs. A vendor or company figure is labelled as a claim.
+
+## 2. Map from problems to cases
+
+| # | Problem | Level | Existing case | New case proposed | Open validation data |
+|---:|---|---|---|---|---|
+| 1 | Containment and rear-door heat exchangers (RDHx) | L2-L3 | HT-08 (containment, 2 kW) | DC-01 RDHx hall | Busby et al. field data, figures only [S1]; Kuzay set [S16] |
+| 2 | Halls, air and liquid mixed | L3-L4 | HT-07, HT-09, HT-10 | DC-02 contained high-density pod; DC-03 CRAH partial failure, transient | DC-03: values in text of [S2]; DC-02: none |
+| 3 | CDU loop transients | L2-L3 | HT-05, HT-06 supply the cold-plate resistance | CL-01 CDU loop network with pump and cooler trips | Energy balance and temperatures in [S2] |
+| 4 | Switchboard Joule heating, natural convection, radiation | L3-L4 | SW-01 (AIC-15) | SW-02 full switchboard section | Geometry and test in [S3]; measured values in figures only |
+| 5 | Recirculation at outdoor heat rejection | L5 | WL-01 (wind profile) | EN-01 heat-rejection yard in wind | Wind-tunnel recirculation [S4] |
+| 6 | Seawater outfall plume | L5-L6 | none | EN-02 warm-water outfall | Laboratory buoyant jets via [S24]; limits from [S6] |
+| 7 | Underwater pod | L6 | HT-13, HT-14 | SS-01 pod interior with rack-back seawater coolers | None for the interior; size and power [S8] |
+| 8 | HVAC in a floating module | L6 | HT-09 (room model), FS-05 (prescribed motion) | FL-01 module in roll and pitch | None found |
+| 9 | View factors for space radiators | L6 | none | SP-01 radiator panel and view factors | Analytic factors [S30]; flat-plate balance [S12] |
+| 10 | Battery rooms | L4 | none | BT-01 off-gas and hydrogen dispersion | FSRI/UL dispersion tests, CC BY 4.0 [S15] |
+
+Table 1. Problems, scale levels and the case each maps to. SW-01 is the id that PROGRAM.md assigns to AIC-15; AIC-14 does not use it.
+
+## 3. Findings by problem
+
+### 3.1 Containment and rear-door heat exchangers (L2, L3)
+
+- A published CFD study of a hall with 77 racks with active RDHx and three uncooled racks did not model the coil or the door fans. It imposed measured back-of-rack temperature and fan velocity on five sections per rack [S1].
+- Its average temperature error at the monitoring points was 1.83 % in one scenario, 3.00 % in another and 1.43 % in a third. The largest single deviation was 7.59 %, at the point nearest the uncooled racks [S1].
+- The computed cooled back-of-rack temperature lay between 24.98 and 25.68 °C for every server case [S1]. The uncooled racks, not the cooled ones, set the error.
+- The measurements are in figures only; no data licence was found [S1].
+- HT-08 (Kuzay et al.) already covers containment at about 2 kW. Its data set holds OpenFOAM 8 cases, the measured temperatures and a fictitious 15.5 kW working scenario, under CC BY 4.0 [S16].
+
+**DC-01 RDHx hall: proposed solution.** buoyantSimpleFoam, k-epsilon (the room model chosen in HT-07). Racks are black boxes with flow and heat. Each RDHx is a porous zone with a Darcy-Forchheimer coefficient set from the door's published pressure curve, plus an effectiveness-based heat sink fed by the water-side inlet temperature and flow. Fans are a pressure jump. Grids 2 / 4 / 8 million cells, 6 000 iterations: about 28 h on M3 (computed from the steady_buoyant rate 1.2). Pass: heat balance within 1 %; rack exhaust within 1 K of an effectiveness-NTU hand calculation per door; trend of Table 3 in [S1] reproduced (uncooled-rack clusters raise local temperature more than isolated ones). Status stays "screening" until a door with an open pressure and capacity curve is found.
+
+### 3.2 Halls (L3, L4)
+
+- A GB200 NVL72 rack is quoted at 120 kW [S18]. A vendor states CDUs of 2 MW at a 5 °C approach (claim) [S18].
+- A consultancy cites AI racks of 25 kW and more, peaking near 75 kW [S5].
+- A published hybrid test loaded three racks with 129 kW in total, 43 kW a rack (computed: 129 / 3), cooled by two liquid-to-air (L2A) in-row CDUs rated 63 kW each with a maximum flow of 90 L/min, on PG-25 [S2].
+- When one of two CRAH units failed, supply air rose from about 21 °C to 33 °C, the CDU supply fluid from about 40 °C to 45.2 °C, CDU capacity fell by 4.8 kW (8 %), and the heater case temperature rose from about 80 °C to the 85 °C threshold in 15 minutes [S2].
+- HT-09 (Wibron et al.) is a 5.084 m × 6.484 m × 3.150 m module with ten racks and four coolers [S17]. That study found k-epsilon misses low-velocity regions and recommended a Reynolds-stress model [S17]; HT-07 in this repository chose standard k-epsilon on the Annex 20 room. The two do not agree, so HT-09 must run both.
+- The Rack Cooling Index (RCI, high and low) and Return Temperature Index (RTI) are the usual hall metrics; RCI is a registered trademark of ANCIS [S20]. The recommended inlet band of 18 to 27 °C is taken from secondary sources only and is marked assumed.
+
+**DC-02 contained high-density pod: proposed solution.** Extend HT-10 to a contained pod of 120 kW racks with a stated liquid share. The liquid fraction is removed from the rack heat before it enters the air (a sink term set by HT-06 or by a vendor share). Grids 1.0 / 2.5 / 6.0 million cells, 6 000 iterations: about 19 h on M3 (computed). Pass: heat balance within 1 %; grid uncertainty on rack inlet rise at most 10 %; RCI and RTI reported at liquid shares of 70, 80 and 90 %. Screening status: no measured hall at this density was found.
+
+**DC-03 CRAH partial failure, transient: proposed solution.** buoyantPimpleFoam on the room of [S2]: three racks, two in-row L2A CDUs as heat sinks with a capacity-against-approach curve, two CRAHs as flow and temperature boundaries, one switched off at t = 0. About 1.5 million cells and 7 200 steps of 0.25 s (30 minutes simulated): about 14 h on M3 (computed). Pass: supply-air rise within 2 K of the 12 K step, and time to the 85 °C case limit within 20 % of 15 minutes [S2]. The geometry must be read from the paper's figures; this is the main uncertainty.
+
+### 3.3 CDU loop transients (L2, L3)
+
+- [S2] gives, per thermal test vehicle (TTV), the inlet and outlet temperatures and flows. At 7.9 to 8.25 L/min and a 15.0 to 15.3 K rise, each TTV took 8.05 to 8.4 kW with both CRAHs on [S2].
+- Check (computed): 8 L/min × 1 020 kg/m³ × 3 900 J/(kg K) × 15.2 K = 8.06 kW. The PG-25 density and specific heat are assumed property values, not taken from [S2]. The table closes on itself.
+- A vendor paper states that chip temperatures rise within seconds of a CDU pump stop and that a drive trip can extend the outage beyond the electrical event (claim, search summary only) [S26].
+- No public test of a CDU pump trip with chip temperature against time was found.
+
+**CL-01 CDU loop network: proposed solution.** This is not a three-dimensional CFD problem. Model the secondary loop as a one-dimensional network: pumps with a coast-down curve, cold plates as lumped thermal masses with the resistance from HT-05 or HT-06, the CDU exchanger by effectiveness-NTU, pipes as transport delays. Write it in Python in the repository, or in OpenModelica (GPL / OSMC licence, check before use). Run seconds to minutes on any machine. Pass: steady state closes on the [S2] TTV table within 2 %; the CRAH failure step of [S2] reproduces the 40 to 45.2 °C supply rise within 1 K. Then predict time to the case limit after a pump trip, with and without a buffer tank, and state it as a prediction without validation.
+
+### 3.4 Switchboard Joule heating (L3, L4)
+
+- Szulborski et al. modelled a low-voltage switchboard 800 mm wide, 1 950 mm high and 300 mm deep, with 30 mm × 10 mm copper busbars at 630 A a phase [S3].
+- They coupled an eddy-current solver for losses, a transient thermal solver and a CFD solver, and included radiation [S3]. Mesh sizes were 379 639, 513 304 and 331 140 elements for the three models [S3].
+- The text read gives no numeric difference between measured and computed temperatures; the comparison is in a figure [S3].
+- Direct-current loss in one busbar (computed): 630² A² × 1.72 × 10⁻⁸ Ω m / (0.030 m × 0.010 m) = 22.8 W/m at 20 °C. The resistivity is an assumed handbook value; skin and proximity effects at 50 Hz add to it.
+- The programme gives SW-01 (one compartment, IEC TR 60890 comparison if no experiment is usable) to AIC-15. IEC 61439 and IEC TR 60890 provisions are not restated here; they are AIC-06's subject.
+
+**SW-02 full switchboard section: proposed solution.** chtMultiRegionSimpleFoam with copper, insulator and air regions; heat sources per busbar from the computed loss times a factor for 50 Hz resistance (from AIC-06 or a 2-D eddy-current run in the open code Elmer); radiation by the viewFactor model with emissivities stated. Geometry from [S3]. Grids 0.5 / 1.2 / 3.0 million cells, 6 000 iterations: about 5 h on M3 (computed). Pass: heat balance within 1 %; busbar temperature within 5 K of the values read from the figure in [S3]; radiation share of busbar heat loss reported. Run after SW-01 passes.
+
+### 3.5 Recirculation at outdoor heat rejection (L5)
+
+- Gu et al. tested air-cooled condensers of a power plant at 1:120 scale in a boundary-layer wind tunnel, with methane as tracer and buoyancy set by the densimetric Froude number [S4]. Longitudinal turbulence intensity was 18 % at the reference height [S4].
+- The worst recirculation came at full-scale wind speeds of 2 to 4 m/s at 10 m, with wind normal to the boiler house [S4]. Raising the platform from 31 to 34 m cut recirculation by about 30 % [S4]. At 1.5 m/s total recirculation fell to 6 % [S4]. At 65° incidence it was under 3 % [S4].
+- A field programme on five utility-scale condensers found that loss of fan performance, not recirculation, was the main wind effect (search summary only) [S25].
+- For data centres, a consultancy reports that crowded rooftop chillers and generator flues raise intake temperature. Its listed outputs are temperature uplift and recirculation percentage; mitigations are spacing, higher discharge and wind barriers [S5]. It quotes a chiller rated 1.2 MW at 35 °C that derates at higher intake temperature [S5]. No measured values are given.
+
+**EN-01 heat-rejection yard in wind: proposed solution.** buoyantSimpleFoam with an atmospheric boundary-layer inlet (as WL-01), chillers or dry coolers as fan-driven porous blocks with heat release, a passive scalar marking discharged air. Validate first on the Gu geometry at 4 m/s, worst direction. Grids 3 / 6 / 12 million cells at the worst direction and two more directions on the 6 million grid, 4 000 iterations each: about 44 h on M3 (computed: 28 h + 2 × 8 h). Pass: total recirculation within 3 percentage points of the [S4] figure values at three directions; profile kept along the empty domain within 5 % (WL-01 rule). Then a yard study: intake uplift at 12 directions × the ASHRAE design wind, reported against the chiller derating curve. Run after WL-01.
+
+### 3.6 Seawater outfall plume (L5, L6)
+
+- California's Thermal Plan, for new discharges of elevated-temperature waste to coastal waters, limits the discharge to 20 °F (11.1 K, computed) above natural, and the rise to 4 °F (2.2 K) at the shoreline, at the sea floor and at the surface beyond 1 000 ft (304.8 m) from the discharge, the surface limit holding for at least half of each tidal cycle (Specific Water Quality Objectives, 3.B(3) and 3.B(4)) [S6]. The plan was last revised 18 September 1975 [S7]. A second source gives the same two values (search summary) [S33]. The values are confirmed from the regulator's own text; other jurisdictions differ.
+- A floating data centre on the San Joaquin River was reported to return its cooling water about 4 °F warmer at 3 000 to 4 500 gal/min (search summary) [S27]. At 4 500 gal/min (0.284 m³/s) and 2.22 K, the heat carried is 2.6 MW (computed with 1 000 kg/m³ and 4 186 J/(kg K)); at the 12 000 gal/min pump capacity also reported it is 7.0 MW, matching the 7 MW rating [S11]. This is consistency, not evidence of the actual rise.
+- A 2024 OpenFOAM model of thermal buoyant jets in shallow coastal water was validated against analytical, laboratory and physical-model data (abstract only) [S24]. Another study found OpenFOAM reproduced positively buoyant jets in laboratory PIV-LIF data where CORMIX and VISJET had limits (search summary) [S24].
+
+**EN-02 warm-water outfall: proposed solution.** Two steps. First a near-field jet: buoyantPimpleFoam with temperature-dependent density, k-omega SST, on a laboratory positively buoyant jet from [S24], 1.0 and 2.5 million cells, 20 000 steps: about 88 h on M3 (computed). Pass: centreline dilution and trajectory within 15 % of the data. Then a site case at intake and outfall: the 2.2 K isotherm against the 304.8 m rule, at slack and peak tide, with an integral-model (CORMIX-type) check of the near field. Recirculation of warm water to the intake is the second output. Effort is the largest in this catalogue.
+
+### 3.7 Underwater pod (L6)
+
+- Natick Northern Isles: pressure vessel 12.2 m long and 2.8 m in diameter, 12 racks, 864 servers, 240 kW, one atmosphere of dry nitrogen [S8]. It lay 117 ft (35.7 m, computed) deep off Orkney from spring 2018 to summer 2020 [S9]. Its failure rate was one-eighth of the land control group (company statement) [S9]. The pages read do not describe the heat-exchanger design [S8][S9].
+- Mean heat flux through the vessel wall (computed): 240 kW over π × 2.8 m × 12.2 m + 2 × π × (1.4 m)² = 119.6 m² gives 2.0 kW/m², assuming all heat leaves through the shell. If heat is rejected through dedicated exchangers the shell flux is lower.
+- Highlander's Hainan cabins lie 35 m down, each with 24 racks for up to 500 servers, cooled by seawater pumped through radiators on the backs of the racks [S10]. The 40 to 60 % efficiency gain is a claim [S10].
+- HT-13 covers the gas gap; HT-14 covers the outside in cross-current. Neither models the interior.
+
+**SS-01 pod interior: proposed solution.** chtMultiRegionSimpleFoam with three regions: nitrogen at 1 bar (buoyant, k-omega SST), steel shell, and seawater outside (wall-resolved, as HT-14). Racks are black boxes; rack-back seawater coolers (the Hainan arrangement) are porous zones with an effectiveness-NTU sink fed by seawater at the ambient temperature. Two variants: passive (shell only) and pumped (rack-back coolers). Grids 1.0 / 2.5 / 6.0 million cells, 6 000 iterations: about 10 h on M3 (computed). Pass: heat balance within 1 %; shell flux in the passive variant compared with the HT-14 correlation within 15 %. Output: the largest rack power the passive variant can hold under a stated inlet limit. Screening status.
+
+### 3.8 HVAC in a floating module (L6)
+
+- A 7 MW barge data centre in Stockton uses river water through a filtered intake and a heat exchanger to a closed fresh-water loop feeding rear-door coolers. The company states a PUE of 1.15 or lower and up to 100 kW a rack (claims) [S11].
+- ABS published "Requirements for Data Centers for Marine and Offshore Applications" on 16 December 2026. It covers structure, stability, marine systems and safety, with added fire-protection and emergency-shutdown provisions for server spaces [S13]. The motion limits for IT equipment were not found in the news release and need the document itself (see #5850).
+- No measured study of indoor airflow in a rolling vessel was found. Published motion work concerns ship airwakes outside the hull (search summary) [S31].
+
+**FL-01 module in roll and pitch: proposed solution.** buoyantPimpleFoam in the module's frame, with gravity rotated in time (a prescribed roll and pitch, as the sloshing case FS-05 prescribes motion) and the rotational acceleration terms added through a source if the radius from the roll axis matters. Room as HT-09; a contained row with RDHx as DC-01. Grids 0.5 and 1.2 million cells, 20 000 steps: about 43 h on M3 (computed). Pass (known answers): zero motion reproduces the steady HT-09 result within 1 %; a constant tilt equals a steady run with rotated gravity; heat balance within 1 % averaged over a period. Output: change in rack inlet temperature and RCI against roll amplitude and period. No validation possible until measured data exist.
+
+### 3.9 View factors for space radiators (L6)
+
+- Starcloud's white paper assumes a radiator at 20 °C, emissivity 0.92, absorptivity 0.09, an Earth view factor of 0.25, Earth albedo 0.3 and solar irradiance 1 366 W/m². It finds 770.48 W/m² emitted from two sides, 122.94 W/m² absorbed from the sun, 14.46 W/m² from the Earth, and 633.08 W/m² net [S12].
+- With those inputs (computed): 1 MW needs 1 580 m² at 20 °C, 1 413 m² at 300 K and 700 m² at 350 K. Without the solar and Earth loads it needs 1 298, 1 183 and 639 m². A trade press estimate of about 1 200 m² per MW (search summary) [S28] lies within this range.
+- These figures assume each face sees only deep space. Fins, a sun shield or a neighbouring panel cut the view factor and raise the area; that is what SP-01 computes.
+- Analytic view factors exist for simple shapes. For two equal parallel squares of side W at spacing H, F = 0.0686, 0.1998, 0.4153 and 0.6902 at W/H = 0.5, 1, 2 and 5 (computed from the closed-form expression in [S30]).
+- OpenFOAM's view-factor generator has reported failures for closely spaced surfaces, and the viewFactor model solves on the master process in parallel runs (forum reports, not verified) [S23].
+
+**SP-01 radiator panel and view factors: proposed solution.** chtMultiRegionSimpleFoam with solid regions only (panel, heat-pipe or fluid-channel strip as a fixed-temperature or heat-flux boundary) and the viewFactor radiation model, deep space as a 3 K boundary, sun and Earth as imposed fluxes. Step one: two parallel squares at W/H = 1 and 5 against the analytic values. Step two: a flat panel reproducing 633 W/m² [S12]. Step three: fin and sun-shield geometries. Grids 0.05 / 0.2 / 0.8 million cells, 2 000 iterations: under 0.2 h on M3 (computed with the steady_cht_small rate). Pass: view factors within 1 % of analytic; flat-plate net flux within 1 % of the hand value; row sums of the view-factor matrix within 0.1 % of 1. Cheapest case in this catalogue.
+
+### 3.10 Battery rooms (L4)
+
+- UL Research Institutes published dispersion and deflagration tests with synthesised lithium-ion off-gas in a 6.1 m × 6.1 m × 3.1 m enclosure: 13 flush pressure transducers at 20 kHz, four methane detectors at 0.2 kHz, release through a 2.5 cm orifice at 527 L/min, gas volumes of 310 to 10 008 L, under CC BY 4.0 [S15]. The NCA gas was 36.21 % CO, 22.16 % CO2, 32.89 % H2 and 8.74 % CH4 by volume; the LFP gas was 9.00, 20.00, 50.00 and 21.00 % [S15]. The readme text says 19 tests; its table lists 18 [S15].
+- The tests followed garage experiments with prompt ignition, delayed ignition and an 18 kWh pack in thermal runaway [S14]. A second UL 9540A installation-level data set exists for container systems (search summary) [S29].
+- A review states that explosion modelling of battery gas lacks real-world validation (search summary) [S32].
+- For lead-acid and nickel-cadmium rooms, fire-code provisions limit hydrogen to 1 % of room volume, or require continuous ventilation of at least 1 cfm/ft² of floor (search summaries of trade articles) [S21][S22]. Marked assumed until read in the code text.
+
+**BT-01 off-gas and hydrogen dispersion: proposed solution.** Dispersion only; deflagration is out of scope for the first pass. Multi-species buoyant transient flow (buoyantPimpleFoam with a passive multi-component mixture, or reactingFoam with chemistry off), or NIST FDS as a second code. Geometry and release from [S15]. Grids 0.4 and 1.2 million cells, 15 000 steps: about 30 h on M3 (computed). Pass: methane concentration at the three ceiling detectors within 20 % of the measured time history for two release volumes; mass balance within 1 %. Then a data-hall battery room with lead-acid boost charging: time to 1 % hydrogen with ventilation off and on. Deflagration (XiFoam or a dedicated code) is a later case once dispersion passes.
+
+## 4. Engineering view
+
+- The case classes of the CFD programme cover nine of ten problems. CL-01 needs a one-dimensional network, not CFD. SP-01 needs radiation in solids only.
+- Four cases add a physics capability not yet in the repository: porous heat-exchanger sinks (DC-01, SS-01), moving gravity (FL-01), multi-species dispersion (BT-01) and long transient jets (EN-02).
+- Run order proposed: SP-01 and CL-01 (cheap, known answers); DC-03 and BT-01 (open measured data); SW-02 after SW-01; EN-01 after WL-01; DC-01, DC-02 and SS-01 after HT-09 and HT-10; FL-01 and EN-02 last.
+- Total solver time for the eleven cases is about 280 h on M3 (computed as the sum of the M3 column of the records file), or about twelve days of continuous running. One round of repeats would double it.
+
+## 5. Economic view
+
+- No licence cost arises: all proposed solvers are in OpenFOAM v2606, plus optional Elmer, FDS or OpenModelica, all free.
+- The cost is machine time and person-days. Effort estimates total about 59 person-days (sum of the records file, estimate).
+- The cases with the most decision value per hour are CL-01 (ride-through sets buffer-tank and UPS sizing for pumps), EN-01 (recirculation sets chiller derating and yard layout) and EN-02 (the outfall rule can stop a seawater-cooled site). This ranking is a judgement, not a calculation.
+
+## 6. Open questions
+
+1. Is there an open CDU pump-trip test with chip or case temperature against time?
+2. What motion limits does the ABS document set for IT equipment, and what roll periods should FL-01 cover?
+3. What open RDHx pressure and capacity curve can feed the DC-01 porous zone?
+4. Do the ASHRAE W-class and recommended air-inlet values hold as given in secondary sources [S19][S20]?
+5. Which outfall rule applies at a site outside California, and is a mixing-zone model accepted by that regulator?
+
+## 7. Continual improvement
+
+What to check next:
+
+- Read the ABS requirements for motion and fire provisions (#5850) and set FL-01 conditions.
+- Read IEC TR 60890 values through AIC-06 and add them to SW-02.
+- Open the [S15] archive and confirm test count, sensor positions and file formats before setting up BT-01.
+- Read the full papers behind [S24] and [S25] for numeric validation values.
+- Confirm the 1 % hydrogen rule and the W-class limits in their code texts; replace "assumed".
+
+What would change the conclusions:
+
+- A published high-density hall data set would turn DC-02 from screening to validation.
+- A measured CDU pump-trip transient would change CL-01 from a prediction to a validated model.
+- If FL-01 shows rack inlet changes under 0.5 K at design motions, HVAC in floating modules needs no motion CFD and the case can be dropped.
+- If SP-01 shows that practical fin and shield layouts cut the effective view factor by more than half, the space radiator areas in AIC-10 double.
