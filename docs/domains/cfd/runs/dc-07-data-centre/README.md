@@ -50,7 +50,7 @@ Data findings, recorded and not corrected:
 | Solver | buoyantSimpleFoam, ESI OpenFOAM v2606 (the version of rungs 1, 3 and 4), steady RANS k-omega SST. The authors ran buoyantPimpleFoam (transient, OpenFOAM 8) and averaged from 50 s to 500 s. |
 | Air | Perfect gas, M = 28.9 kg/kmol, cp = 1 000 J/(kg K), Sutherland (As 1.4584e-6, Ts 110.33 K), Prt 0.85, p = 1e5 Pa (the authors' values) |
 | Cooler | Supply 0.812 m3/s at 294.12 K through `inrowOutlet` (intensity 0.5, mixing length 0.0372 m); return `inrowInlet` at fixed p_rgh. Both from the authors' case. |
-| Servers (main case) | Table 1: absolute heat in W (`scalarSemiImplicitSource`) and a fixed velocity Q / A_zone (`vectorFixedValueConstraint`), so heat and flow are exact on every grid. Rack 3 row 33 is idle, with the Darcy-Forchheimer coefficients of row 37 (the same 2U server type). |
+| Servers (main case) | Table 1: absolute heat in W (`scalarSemiImplicitSource`) and a fixed velocity Q / A_zone (`vectorFixedValueConstraint`), so the heat is exact on every grid and the zone velocity is imposed; the integrated server flow was not checked against face fluxes. Rack 3 row 33 is idle, with the Darcy-Forchheimer coefficients of row 37 (the same 2U server type). |
 | Idle servers and rack doors | The authors' Darcy-Forchheimer coefficients, scaled by (authors' zone volume / grid zone volume) so that the total resistance does not change when a 10 mm door occupies one grid cell |
 | Walls | Adiabatic, no slip, wall functions (nutUWallFunction, alphatJayatillekeWallFunction), as the authors' case |
 | Schemes | First-order upwind for U, h, k and omega, as the authors' case; relaxation 0.3 (p_rgh) and 0.5 |
