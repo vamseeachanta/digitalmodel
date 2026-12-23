@@ -1,0 +1,1046 @@
+# VIV and riser dynamics benchmark: Strouhal and shedding frequency, reduced
+# velocity and lock-in screens, beam, string and tensioned-riser natural
+# frequencies, the DNV-RP-F105 (2006) in-line response model, and wind vortex
+# shedding of tubulars.
+#
+# Run:  python benchmarks/viv/run.py
+# Test: tests/benchmarks/test_bench_viv.py
+#
+# Scope: what benchmarks/pipeline (#5800) does not score. That benchmark covers
+# subsea.pipeline.free_span (F105 span frequency, onset screening, response
+# amplitude, fatigue, allowable length); none of those functions is scored here.
+#
+# Each case calls one public function. Inputs carry units; the runner passes the
+# value. `expected` is an independent value, never output captured from the
+# module. Source types:
+#   hand_calculation  - closed form shown in `hand_calc` (definitions, beam and
+#                       string theory, the tensioned-beam dispersion relation)
+#   published_table   - a characteristic root that the case note solves again
+#                       (cos x cosh x = +-1, tan x = tanh x) and that textbook
+#                       tables give to 3-4 decimals (Blevins 1979, Table 8-1)
+#   standard          - a coefficient of a DNV recommended practice, cited by
+#                       edition and clause only; no standard text is reproduced
+# `assumed` on a source marks a coefficient that the benchmark could not confirm
+# from two public primary sources (the DNV documents need a sign-in to download,
+# and unofficial copies are not used). The case then scores the module's
+# arithmetic with that coefficient as the module states it.
+# `known_gap` marks a case that fails against its expected value; the issue holds
+# the evidence and the module is not changed by the benchmark. `observed` is the
+# exception the code raises instead, or `value` when it returns a value.
+#
+# Member "R" (subsea.viv_analysis): D = 0.3239 m, t = 0.0159 m (Di = 0.2921 m),
+# L = 30 m, E = 207 000 MPa, steel 7850 kg/m3, seawater 1025 kg/m3, Ca = 1.
+#   A = pi/4 (D^2 - Di^2) = 0.015385008 m2, I = pi/64 (D^4 - Di^4) = 1.8292160e-4 m4
+#   EI = 3.7864772e+7 N m2, m_s = 120.772309 kg/m, m_a = 1025 pi/4 D^2 = 84.456998 kg/m,
+#   m_s + m_a = 205.229308 kg/m
+# Beam "B" (orcaflex.viv_screening.BeamProperties): the same section, L = 30 m,
+# m = 200 kg/m (added mass included), E = 207e9 Pa.
+
+schema: 1
+domain: viv
+defaults:
+  tolerance: {rel: 1.0e-9}
+
+_shared:
+  steel: &steel
+    new: digitalmodel.subsea.viv_analysis.models:MaterialProperties
+    fields: {youngs_modulus: {value: 207000.0, unit: MPa}, density: {value: 7850.0, unit: kg/m3}}
+  member_pinned: &member_pinned
+    new: digitalmodel.subsea.viv_analysis.models:TubularMember
+    fields: {name: R, length: {value: 30.0, unit: m}, outer_diameter: {value: 0.3239, unit: m},
+             wall_thickness: {value: 0.0159, unit: m}, material: *steel}
+
+cases:
+
+# ===========================================================================
+# Strouhal number and shedding frequency, f_s = St U / D
+# (subsea.viv_analysis.vortex_shedding, orcaflex.viv_screening)
+# ===========================================================================
+- id: st-shedding-typical
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: shedding_frequency
+  method_inputs: {diameter: {value: 0.5, unit: m}, velocity: {value: 1.0, unit: m/s}, strouhal_number: 0.2}
+  expected: {value: 0.4, unit: Hz}
+  source: {type: hand_calculation, basis: "Strouhal number definition St = f_s D / U (Blevins, Flow-Induced Vibration, 2nd ed. 1990, Ch. 3)"}
+  hand_calc: "f_s = 0.2 x 1.0 / 0.5 = 0.4 Hz"
+
+- id: st-shedding-zero-current
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: shedding_frequency
+  method_inputs: {diameter: {value: 0.5, unit: m}, velocity: {value: 0.0, unit: m/s}, strouhal_number: 0.2}
+  expected: {value: 0.0, unit: Hz}
+  tolerance: {abs: 0.0}
+  source: {type: hand_calculation, basis: "Strouhal definition at U = 0"}
+  hand_calc: "f_s = 0.2 x 0 / 0.5 = 0 Hz (no flow, no shedding)"
+
+- id: st-shedding-numpy-int
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: shedding_frequency
+  method_inputs: {diameter: {numpy: int64, value: 1, unit: m}, velocity: {numpy: int64, value: 2, unit: m/s}, strouhal_number: 0.2}
+  expected: {value: 0.4, unit: Hz}
+  source: {type: hand_calculation, basis: "Strouhal definition; NumPy integer inputs are numbers"}
+  hand_calc: "f_s = 0.2 x 2 / 1 = 0.4 Hz"
+
+- id: st-shedding-nan-velocity
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: shedding_frequency
+  method_inputs: {diameter: {value: 0.5, unit: m}, velocity: {value: .nan, unit: m/s}}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "f_s is undefined for an unknown speed; the repository rule is to refuse NaN (#5364)"}
+  hand_calc: "U = NaN gives no frequency; a ValueError is expected"
+
+- id: st-reynolds-typical
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: reynolds_number
+  method_inputs: {diameter: {value: 0.5, unit: m}, velocity: {value: 1.0, unit: m/s}}
+  expected: {value: 420168.0672268908, unit: "-"}
+  source: {type: hand_calculation, basis: "Re = U D / nu, with the default nu = 1.19e-6 m2/s of FluidProperties"}
+  hand_calc: "Re = 1.0 x 0.5 / 1.19e-6 = 420 168.067"
+
+- id: st-strouhal-subcritical
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: strouhal_from_reynolds
+  method_inputs: {reynolds_number: 1.0e+5}
+  expected: {value: 0.2, unit: "-"}
+  source: {type: hand_calculation, basis: "St = 0.2 for a smooth circular cylinder at subcritical Re (Blevins 1990, Fig. 3-3)"}
+  hand_calc: "Re = 1e5 is subcritical (300 < Re < 2e5): St = 0.2"
+
+- id: st-strouhal-numpy-int
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: strouhal_from_reynolds
+  method_inputs: {reynolds_number: {numpy: int64, value: 100000}}
+  expected: {value: 0.2, unit: "-"}
+  source: {type: hand_calculation, basis: "as st-strouhal-subcritical; a NumPy integer Re is a finite number"}
+  hand_calc: "Re = numpy.int64(100000) is the same Reynolds number as 1e5: St = 0.2"
+  known_gap: {issue: 6233, observed: ValueError}
+
+- id: st-strouhal-below-qualified-range
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: strouhal_from_reynolds
+  method_inputs: {reynolds_number: 500.0}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "documented limit of the function: no automatic coefficient below Re = 1000"}
+  hand_calc: "Re = 500 < 1000: the function documents a refusal, not a value"
+
+- id: st-strouhal-nan
+  function: digitalmodel.subsea.viv_analysis.vortex_shedding:VortexSheddingAnalyzer
+  inputs: {}
+  method: strouhal_from_reynolds
+  method_inputs: {reynolds_number: .nan}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "the repository rule is to refuse NaN (#5364)"}
+  hand_calc: "Re = NaN: ValueError expected"
+
+- id: ov-strouhal-subcritical
+  function: digitalmodel.orcaflex.viv_screening:strouhal_number
+  inputs: {reynolds: 1.0e+5}
+  expected: {value: 0.2, unit: "-"}
+  source: {type: hand_calculation, basis: "St = 0.2 at subcritical Re (Blevins 1990, Fig. 3-3)"}
+  hand_calc: "Re = 1e5: St = 0.2"
+
+- id: ov-strouhal-numpy-int
+  function: digitalmodel.orcaflex.viv_screening:strouhal_number
+  inputs: {reynolds: {numpy: int64, value: 100000}}
+  expected: {value: 0.2, unit: "-"}
+  source: {type: hand_calculation, basis: "as ov-strouhal-subcritical; a NumPy integer Re is a finite number"}
+  hand_calc: "Re = numpy.int64(100000): St = 0.2"
+  known_gap: {issue: 6234, observed: ValueError}
+
+# ===========================================================================
+# Stability parameter and reduced velocity (orcaflex.viv_screening)
+# K_s = 2 m_e delta / (rho D^2), delta = 2 pi zeta; with m* = m_e / (rho pi D^2 / 4)
+# this is pi^2 m* zeta (algebra, no coefficient).
+# ===========================================================================
+- id: ov-stability-parameter
+  function: digitalmodel.orcaflex.viv_screening:VIVScreeningInput
+  inputs: {outer_diameter: 0.3239, current_speed: 0.8, mass_ratio: 1.5, damping_ratio: 0.01}
+  output: stability_parameter
+  expected: {value: 0.14804406601634038, unit: "-"}
+  source: {type: hand_calculation, basis: "K_s = 4 pi m_e zeta / (rho D^2) (DNV-RP-F105 Feb 2006 Sec. 4.1.8; DNV-RP-C205 Oct 2010 Sec. 9.1.8), rewritten with m*"}
+  hand_calc: |
+    m_e = m* rho pi D^2 / 4, so K_s = 4 pi zeta m* rho pi D^2 / (4 rho D^2) = pi^2 m* zeta
+    = 9.8696044 x 1.5 x 0.01 = 0.148044066
+
+- id: ov-reduced-velocity-cross-flow
+  function: digitalmodel.orcaflex.viv_screening:VIVScreeningInput
+  inputs: {outer_diameter: 0.3239, current_speed: 0.8, mass_ratio: 1.5, damping_ratio: 0.01}
+  method: check_reduced_velocity
+  method_inputs: {natural_freq: {value: 0.5, unit: Hz}}
+  output: reduced_velocity
+  expected: {value: 4.939796233, unit: "-"}
+  tolerance: {abs: 5.0e-4}
+  source: {type: hand_calculation, basis: "V_R = U / (f_n D); the function reports V_R to 3 decimals"}
+  hand_calc: "V_R = 0.8 / (0.5 x 0.3239) = 4.939796 (reported 4.940)"
+
+- id: ov-cross-flow-lock-in-flag
+  function: digitalmodel.orcaflex.viv_screening:VIVScreeningInput
+  inputs: {outer_diameter: 0.3239, current_speed: 0.8, mass_ratio: 1.5, damping_ratio: 0.01}
+  method: check_reduced_velocity
+  method_inputs: {natural_freq: {value: 0.5, unit: Hz}}
+  output: cross_flow_lock_in
+  expected: true
+  source: {type: standard, basis: "DNV-RP-C205 (Oct 2010) Sec. 9.1.7, cross-flow band 3 to 16 for low mass ratio (as the module states it)",
+           assumed: "band limits not confirmed from two public primary sources"}
+  hand_calc: "3 <= V_R = 4.94 <= 16: cross-flow lock-in"
+
+- id: ov-in-line-lock-in-flag
+  function: digitalmodel.orcaflex.viv_screening:VIVScreeningInput
+  inputs: {outer_diameter: 0.3239, current_speed: 0.8, mass_ratio: 1.5, damping_ratio: 0.01}
+  method: check_reduced_velocity
+  method_inputs: {natural_freq: {value: 1.25, unit: Hz}}
+  output: in_line_lock_in
+  expected: true
+  source: {type: standard, basis: "DNV-RP-C205 (Oct 2010) Sec. 9.6.3.2, in-line band 1.0 to 4.5 with K_s <= 1.8 (as the module states it)",
+           assumed: "band limits not confirmed from two public primary sources"}
+  hand_calc: "V_R = 0.8 / (1.25 x 0.3239) = 1.9759 in [1.0, 4.5]; K_s = 0.148 <= 1.8: in-line lock-in"
+
+- id: ov-reduced-velocity-numpy-int
+  function: digitalmodel.orcaflex.viv_screening:VIVScreeningInput
+  inputs: {outer_diameter: 0.3239, current_speed: 0.8, mass_ratio: 1.5, damping_ratio: 0.01}
+  method: check_reduced_velocity
+  method_inputs: {natural_freq: {numpy: int64, value: 1, unit: Hz}}
+  output: reduced_velocity
+  expected: {value: 2.469898117, unit: "-"}
+  tolerance: {abs: 5.0e-4}
+  source: {type: hand_calculation, basis: "V_R = U / (f_n D); a NumPy integer frequency is a number"}
+  hand_calc: "V_R = 0.8 / (1 x 0.3239) = 2.469898 (reported 2.470)"
+  known_gap: {issue: 6234, observed: ValueError}
+
+# ===========================================================================
+# Beam natural frequencies, orcaflex.viv_screening.BeamProperties (beam B)
+# f_n = beta_n^2 / (2 pi L^2) sqrt(EI / m); pinned with axial T:
+# f_n = f_n,0 sqrt(1 + T L^2 / (n^2 pi^2 EI)) (dispersion EI k^4 + T k^2 = m w^2, k = n pi / L)
+# beta roots solved again by bisection to 1e-15:
+#   cos b cosh b = 1:  4.730040745, 7.853204624, 10.995607838 (clamped-clamped, free-free)
+#   cos b cosh b = -1: 1.875104069, 4.694091133 (clamped-free)
+#   tan b = tanh b:    3.926602312 (clamped-pinned)
+# ===========================================================================
+- id: ov-beam-pinned-f1
+  function: digitalmodel.orcaflex.viv_screening:BeamProperties
+  inputs: {length: 30.0, outer_diameter: 0.3239, inner_diameter: 0.2921, youngs_modulus: 207.0e+9, mass_per_length: 200.0, effective_tension: 0.0}
+  method: natural_frequency
+  method_inputs: {mode: 1}
+  expected: {value: 0.7594165264782728, unit: Hz}
+  source: {type: hand_calculation, basis: "Euler-Bernoulli pinned-pinned beam, beta_1 = pi (Blevins 1979, Table 8-1)"}
+  hand_calc: "f_1 = pi^2 / (2 pi 30^2) sqrt(3.7864772e+7 / 200) = 0.759416526 Hz"
+
+- id: ov-beam-pinned-tension
+  function: digitalmodel.orcaflex.viv_screening:BeamProperties
+  inputs: {length: 30.0, outer_diameter: 0.3239, inner_diameter: 0.2921, youngs_modulus: 207.0e+9, mass_per_length: 200.0, effective_tension: 5.0e+5}
+  method: natural_frequency
+  method_inputs: {mode: 1}
+  expected: {value: 1.1274563872419943, unit: Hz}
+  source: {type: hand_calculation, basis: "pinned tensioned beam, dispersion relation EI k^4 + T k^2 = m omega^2, k = pi / L (Blevins 1979, beams with axial load)"}
+  hand_calc: |
+    T L^2 / (pi^2 EI) = 5e5 x 900 / (9.8696044 x 3.7864772e+7) = 1.2041409
+    f_1 = 0.759416526 x sqrt(2.2041409) = 1.127456387 Hz
+
+- id: ov-beam-pinned-half-euler-compression
+  function: digitalmodel.orcaflex.viv_screening:BeamProperties
+  inputs: {length: 30.0, outer_diameter: 0.3239, inner_diameter: 0.2921, youngs_modulus: 207.0e+9, mass_per_length: 200.0, effective_tension: -207616.84584779709}
+  method: natural_frequency
+  method_inputs: {mode: 1}
+  expected: {value: 0.5369885756179201, unit: Hz}
+  tolerance: {rel: 1.0e-8}
+  source: {type: hand_calculation, basis: "pinned beam in compression P: f = f_0 sqrt(1 - P / P_cr), P_cr = pi^2 EI / L^2"}
+  hand_calc: |
+    P_cr = pi^2 x 3.7864772e+7 / 900 = 415 233.692 N; T = -P_cr / 2 = -207 616.846 N
+    f_1 = 0.759416526 x sqrt(0.5) = 0.536988576 Hz
+
+- id: ov-beam-euler-compression-refused
+  function: digitalmodel.orcaflex.viv_screening:BeamProperties
+  inputs: {length: 30.0, outer_diameter: 0.3239, inner_diameter: 0.2921, youngs_modulus: 207.0e+9, mass_per_length: 200.0, effective_tension: -4.2e+5}
+  method: natural_frequency
+  method_inputs: {mode: 1}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "compression above P_cr = 415 234 N: the straight beam buckles, no real frequency"}
+  hand_calc: "1 - 420 000 / 415 233.7 < 0: sqrt of a negative number, ValueError expected"
+
+- id: ov-beam-fixed-fixed-f1
+  function: digitalmodel.orcaflex.viv_screening:BeamProperties
+  inputs: {length: 30.0, outer_diameter: 0.3239, inner_diameter: 0.2921, youngs_modulus: 207.0e+9, mass_per_length: 200.0, effective_tension: 0.0,
+           boundary: {enum: "digitalmodel.orcaflex.viv_screening:BoundaryCondition.FIXED_FIXED"}}
+  method: natural_frequency
+  method_inputs: {mode: 1}
+  expected: {value: 1.7215120313229852, unit: Hz}
+  source: {type: published_table, basis: "clamped-clamped root beta_1 L = 4.730040745 (Blevins 1979, Table 8-1, 4.73004)"}
+  hand_calc: "f_1 = 4.730040745^2 / (2 pi 900) sqrt(3.7864772e+7 / 200) = 1.721512031 Hz"
+
+- id: ov-beam-fixed-free-f1
+  function: digitalmodel.orcaflex.viv_screening:BeamProperties
+  inputs: {length: 30.0, outer_diameter: 0.3239, inner_diameter: 0.2921, youngs_modulus: 207.0e+9, mass_per_length: 200.0, effective_tension: 0.0,
+           boundary: {enum: "digitalmodel.orcaflex.viv_screening:BoundaryCondition.FIXED_FREE"}}
+  method: natural_frequency
+  method_inputs: {mode: 1}
+  expected: {value: 0.2705397292270643, unit: Hz}
+  source: {type: published_table, basis: "clamped-free root beta_1 L = 1.875104069 (Blevins 1979, Table 8-1, 1.87510)"}
+  hand_calc: "f_1 = 1.875104069^2 / (2 pi 900) sqrt(3.7864772e+7 / 200) = 0.270539729 Hz"
+
+- id: ov-beam-fixed-pinned-f1
+  function: digitalmodel.orcaflex.viv_screening:BeamProperties
+  inputs: {length: 30.0, outer_diameter: 0.3239, inner_diameter: 0.2921, youngs_modulus: 207.0e+9, mass_per_length: 200.0, effective_tension: 0.0,
+           boundary: {enum: "digitalmodel.orcaflex.viv_screening:BoundaryCondition.FIXED_PINNED"}}
+  method: natural_frequency
+  method_inputs: {mode: 1}
+  expected: {value: 1.186353551194421, unit: Hz}
+  source: {type: published_table, basis: "clamped-pinned root beta_1 L = 3.926602312 (Blevins 1979, Table 8-1, 3.92660)"}
+  hand_calc: "f_1 = 3.926602312^2 / (2 pi 900) sqrt(3.7864772e+7 / 200) = 1.186353551 Hz"
+
+- id: ov-beam-mode-numpy-int
+  function: digitalmodel.orcaflex.viv_screening:BeamProperties
+  inputs: {length: 30.0, outer_diameter: 0.3239, inner_diameter: 0.2921, youngs_modulus: 207.0e+9, mass_per_length: 200.0, effective_tension: 0.0}
+  method: natural_frequency
+  method_inputs: {mode: {numpy: int64, value: 2}}
+  expected: {value: 3.0376661059130914, unit: Hz}
+  source: {type: hand_calculation, basis: "pinned beam f_2 = 4 f_1; numpy.int64(2) is the whole number 2"}
+  hand_calc: "f_2 = 4 x 0.759416526 = 3.037666106 Hz"
+  known_gap: {issue: 6234, observed: ValueError}
+
+# ===========================================================================
+# Natural frequencies, subsea.viv_analysis.FrequencyCalculator (member R)
+# Beam: f_n = (beta_n / L)^2 / (2 pi) sqrt(EI / (m_s + Ca rho pi D^2 / 4)).
+# The module tables beta to 4 significant figures (4.730, 3.927, 1.875, ...);
+# f ~ beta^2, so the table rounding alone moves f by up to 2.0e-4 (3.927 against
+# 3.926602). Cases on tabulated roots use rel 5e-4; the pinned roots are exact.
+# ===========================================================================
+- id: fc-pinned-f1-wet
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs: {member: *member_pinned, mode: 1}
+  output: frequency
+  expected: {value: 0.7496790108676474, unit: Hz}
+  source: {type: hand_calculation, basis: "pinned Euler-Bernoulli beam with added mass Ca = 1 (potential flow; DNV-RP-C205 Oct 2010 App. D)"}
+  hand_calc: "f_1 = pi^2 / (2 pi 900) sqrt(3.7864772e+7 / 205.229308) = 0.749679011 Hz"
+
+- id: fc-pinned-f6
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs: {member: *member_pinned, mode: 6}
+  output: frequency
+  expected: {value: 26.98844439123531, unit: Hz}
+  source: {type: hand_calculation, basis: "pinned beam f_n = n^2 f_1 (highest mode the function offers)"}
+  hand_calc: "f_6 = 36 x 0.749679011 = 26.988444391 Hz"
+
+- id: fc-mode-numpy-int
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs: {member: *member_pinned, mode: {numpy: int64, value: 2}}
+  output: frequency
+  expected: {value: 2.9987160434705897, unit: Hz}
+  source: {type: hand_calculation, basis: "pinned beam f_2 = 4 f_1"}
+  hand_calc: "f_2 = 4 x 0.749679011 = 2.998716043 Hz"
+
+- id: fc-fixed-fixed-f1
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs:
+    member:
+      new: digitalmodel.subsea.viv_analysis.models:TubularMember
+      fields: {name: R, length: {value: 30.0, unit: m}, outer_diameter: {value: 0.3239, unit: m}, wall_thickness: {value: 0.0159, unit: m},
+               material: *steel, boundary_condition: {enum: "digitalmodel.subsea.viv_analysis.models:BoundaryCondition.FIXED_FIXED"}}
+    mode: 1
+  output: frequency
+  expected: {value: 1.6994381763377309, unit: Hz}
+  tolerance: {rel: 5.0e-4}
+  source: {type: published_table, basis: "clamped-clamped beta_1 L = 4.730040745 (Blevins 1979, Table 8-1)"}
+  hand_calc: "f_1 = 4.730040745^2 / (2 pi 900) sqrt(3.7864772e+7 / 205.229308) = 1.699438176 Hz (table 4.730: -1.7e-5)"
+
+- id: fc-fixed-pinned-f1
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs:
+    member:
+      new: digitalmodel.subsea.viv_analysis.models:TubularMember
+      fields: {name: R, length: {value: 30.0, unit: m}, outer_diameter: {value: 0.3239, unit: m}, wall_thickness: {value: 0.0159, unit: m},
+               material: *steel, boundary_condition: {enum: "digitalmodel.subsea.viv_analysis.models:BoundaryCondition.FIXED_PINNED"}}
+    mode: 1
+  output: frequency
+  expected: {value: 1.1711416933776724, unit: Hz}
+  tolerance: {rel: 5.0e-4}
+  source: {type: published_table, basis: "clamped-pinned beta_1 L = 3.926602312 (Blevins 1979, Table 8-1)"}
+  hand_calc: "f_1 = 3.926602312^2 / (2 pi 900) sqrt(EI / m) = 1.171141693 Hz (table 3.927: +2.0e-4)"
+
+- id: fc-cantilever-f1
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs:
+    member:
+      new: digitalmodel.subsea.viv_analysis.models:TubularMember
+      fields: {name: R, length: {value: 30.0, unit: m}, outer_diameter: {value: 0.3239, unit: m}, wall_thickness: {value: 0.0159, unit: m},
+               material: *steel, boundary_condition: {enum: "digitalmodel.subsea.viv_analysis.models:BoundaryCondition.CANTILEVER"}}
+    mode: 1
+  output: frequency
+  expected: {value: 0.26707077017127495, unit: Hz}
+  tolerance: {rel: 5.0e-4}
+  source: {type: published_table, basis: "clamped-free beta_1 L = 1.875104069 (Blevins 1979, Table 8-1); span L, not 2L"}
+  hand_calc: "f_1 = 1.875104069^2 / (2 pi 900) sqrt(EI / m) = 0.267070770 Hz (table 1.875: -1.1e-4)"
+
+- id: fc-free-free-f1
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs:
+    member:
+      new: digitalmodel.subsea.viv_analysis.models:TubularMember
+      fields: {name: R, length: {value: 30.0, unit: m}, outer_diameter: {value: 0.3239, unit: m}, wall_thickness: {value: 0.0159, unit: m},
+               material: *steel, boundary_condition: {enum: "digitalmodel.subsea.viv_analysis.models:BoundaryCondition.FREE_FREE"}}
+    mode: 1
+  output: frequency
+  expected: {value: 1.6994381763377309, unit: Hz}
+  tolerance: {rel: 5.0e-4}
+  source: {type: published_table, basis: "free-free first flexible root = clamped-clamped root 4.730040745 (Blevins 1979, Table 8-1); rigid-body modes excluded"}
+  hand_calc: "f_1 = 1.699438176 Hz, the same as fc-fixed-fixed-f1"
+
+- id: fc-nan-length-refused
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs:
+    member:
+      new: digitalmodel.subsea.viv_analysis.models:TubularMember
+      fields: {name: R, length: {value: .nan, unit: m}, outer_diameter: {value: 0.3239, unit: m},
+               wall_thickness: {value: 0.0159, unit: m}, material: *steel}
+    mode: 1
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "f is undefined for an unknown length (#5364)"}
+  hand_calc: "L = NaN: ValueError expected"
+
+- id: fc-tensioned-string-f1
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_natural_frequency
+  method_inputs:
+    member: &member_tensioned
+      new: digitalmodel.subsea.viv_analysis.models:TubularMember
+      fields: {name: R, length: {value: 1000.0, unit: m}, outer_diameter: {value: 0.3239, unit: m}, wall_thickness: {value: 0.0159, unit: m},
+               material: *steel, boundary_condition: {enum: "digitalmodel.subsea.viv_analysis.models:BoundaryCondition.TENSION_CONTROLLED"},
+               top_tension: {value: 2.0e+6, unit: N}}
+    mode: 1
+  output: frequency
+  expected: {value: 0.04935888176836352, unit: Hz}
+  source: {type: hand_calculation, basis: "taut string f_n = n / (2L) sqrt(T / m) (wave speed sqrt(T / m), half wavelength L / n); the method's stated model, EI neglected"}
+  hand_calc: "f_1 = 1 / 2000 x sqrt(2e6 / 205.229308) = 0.049358882 Hz"
+
+- id: fc-effective-tension-bottom
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_effective_tension
+  method_inputs: {top_tension: {value: 2.0e+6, unit: N}, member: *member_tensioned, depth: {value: 1000.0, unit: m}}
+  expected: {value: 1643746.8013594807, unit: N}
+  source: {type: hand_calculation, basis: "T_eff(z) = T_top - w_s z, w_s = (rho_s A - rho_w pi D^2 / 4) g, empty pipe, g = 9.81"}
+  hand_calc: |
+    w_s = (7850 x 0.015385008 - 1025 x 0.082396) x 9.81 = (120.772309 - 84.456998) x 9.81 = 356.253199 N/m
+    T_eff(1000) = 2e6 - 356 253.199 = 1 643 746.801 N
+
+- id: fc-effective-tension-nan-depth
+  function: digitalmodel.subsea.viv_analysis.frequency_calculator:FrequencyCalculator
+  inputs: {}
+  method: calculate_effective_tension
+  method_inputs: {top_tension: {value: 2.0e+6, unit: N}, member: *member_tensioned, depth: {value: .nan, unit: m}}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "T_eff is undefined at an unknown depth (#5364)"}
+  hand_calc: "z = NaN: ValueError expected; the method returns NaN"
+  known_gap: {issue: 6235, observed: value}
+
+# ===========================================================================
+# Reduced velocity, lock-in and critical current, subsea.viv_analysis.VIVScreening
+# V_R = U / (f_n D); default band 3 to 16 (cross-flow, low mass ratio).
+# ===========================================================================
+- id: scr-reduced-velocity
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: reduced_velocity
+  method_inputs: {current_velocity: {value: 1.0, unit: m/s}, natural_frequency: {value: 0.5, unit: Hz}, diameter: {value: 0.5, unit: m}}
+  expected: {value: 4.0, unit: "-"}
+  source: {type: hand_calculation, basis: "V_R = U / (f_n D) (DNV-RP-C205 Oct 2010 Sec. 9.1.4 definition)"}
+  hand_calc: "V_R = 1.0 / (0.5 x 0.5) = 4.0"
+
+- id: scr-reduced-velocity-numpy-int
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: reduced_velocity
+  method_inputs: {current_velocity: {numpy: int64, value: 3}, natural_frequency: {numpy: int64, value: 1}, diameter: {numpy: int64, value: 1}}
+  expected: {value: 3.0, unit: "-"}
+  source: {type: hand_calculation, basis: "V_R = U / (f_n D)"}
+  hand_calc: "V_R = 3 / (1 x 1) = 3.0"
+
+- id: scr-reduced-velocity-nan
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: reduced_velocity
+  method_inputs: {current_velocity: {value: .nan, unit: m/s}, natural_frequency: {value: 0.5, unit: Hz}, diameter: {value: 0.5, unit: m}}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "V_R is undefined for an unknown speed (#5364)"}
+  hand_calc: "U = NaN: ValueError expected"
+
+- id: scr-lock-in-mid-band
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: check_lock_in
+  method_inputs: {reduced_velocity: 5.0}
+  output: "0"
+  expected: true
+  source: {type: standard, basis: "DNV-RP-C205 (Oct 2010) Sec. 9.1.7 cross-flow band 3 to 16, low mass ratio (as the module states it)",
+           assumed: "band limits not confirmed from two public primary sources"}
+  hand_calc: "3 <= 5 <= 16: lock-in"
+
+- id: scr-lock-in-margin
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: check_lock_in
+  method_inputs: {reduced_velocity: 5.0}
+  output: "1"
+  expected: {value: 2.0, unit: "-"}
+  source: {type: hand_calculation, basis: "documented margin: signed distance to the nearest band edge, positive inside"}
+  hand_calc: "min(5 - 3, 16 - 5) = 2"
+
+- id: scr-lock-in-lower-edge
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: check_lock_in
+  method_inputs: {reduced_velocity: 3.0}
+  output: "0"
+  expected: true
+  source: {type: hand_calculation, basis: "documented inclusive band: an edge value is inside"}
+  hand_calc: "V_R = 3 is on the lower edge: lock-in"
+
+- id: scr-near-band-marginal
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: check_lock_in
+  method_inputs: {reduced_velocity: 2.5}
+  output: "2"
+  expected: marginal
+  source: {type: hand_calculation, basis: "documented status: outside the band but within 1.0 of an edge is marginal"}
+  hand_calc: "margin = 2.5 - 3 = -0.5 > -1: marginal"
+
+- id: scr-far-below-safe
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: check_lock_in
+  method_inputs: {reduced_velocity: 1.0}
+  output: "2"
+  expected: safe
+  source: {type: hand_calculation, basis: "documented status: more than 1.0 below the band is safe"}
+  hand_calc: "margin = 1 - 3 = -2: safe"
+
+- id: scr-lock-in-numpy-int
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: check_lock_in
+  method_inputs: {reduced_velocity: {numpy: int64, value: 5}}
+  output: "0"
+  expected: true
+  source: {type: hand_calculation, basis: "as scr-lock-in-mid-band with numpy.int64(5)"}
+  hand_calc: "3 <= 5 <= 16: lock-in"
+
+- id: scr-lock-in-nan
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: check_lock_in
+  method_inputs: {reduced_velocity: .nan}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "a NaN V_R is not 'no lock-in' (#5364)"}
+  hand_calc: "V_R = NaN: ValueError expected"
+
+- id: scr-safety-factor-below
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: calculate_safety_factor
+  method_inputs: {reduced_velocity: 1.5}
+  expected: {value: 2.0, unit: "-"}
+  source: {type: hand_calculation, basis: "documented SF = V_R,min / V_R below the band"}
+  hand_calc: "SF = 3 / 1.5 = 2.0"
+
+- id: scr-safety-factor-inside
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: calculate_safety_factor
+  method_inputs: {reduced_velocity: 4.0}
+  expected: {value: 0.75, unit: "-"}
+  source: {type: hand_calculation, basis: "documented SF = 1 / min(V_R / V_R,min, V_R,max / V_R) inside the band"}
+  hand_calc: "SF = 1 / min(4/3, 16/4) = 0.75"
+
+- id: scr-safety-factor-zero
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: calculate_safety_factor
+  method_inputs: {reduced_velocity: 0.0}
+  expected: {value: .inf, unit: "-"}
+  source: {type: hand_calculation, basis: "documented: at V_R = 0 the below-band ratio V_R,min / V_R is unbounded"}
+  hand_calc: "SF = 3 / 0 -> infinity"
+
+- id: scr-screen-member-reduced-velocity
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: screen_member
+  method_inputs: {member: *member_pinned, current_velocity: {value: 1.0, unit: m/s}}
+  output: reduced_velocity
+  expected: {value: 4.118259416527028, unit: "-"}
+  source: {type: hand_calculation, basis: "V_R = U / (f_1 D) with f_1 of fc-pinned-f1-wet"}
+  hand_calc: "V_R = 1.0 / (0.749679011 x 0.3239) = 4.118259417"
+
+- id: scr-critical-current
+  function: digitalmodel.subsea.viv_analysis.screening:VIVScreening
+  inputs: {}
+  method: critical_current_velocity
+  method_inputs: {member: *member_pinned, mode: 1, vr_target: 5.0}
+  expected: {value: 1.2141051581001552, unit: m/s}
+  source: {type: hand_calculation, basis: "U_crit = V_R f_n D"}
+  hand_calc: "U = 5 x 0.749679011 x 0.3239 = 1.214105158 m/s"
+
+# ===========================================================================
+# Tensioned strings and beams, subsea.viv_analysis.tensioned_beam_modes
+# pinned, uniform: omega = k sqrt(k^2 EI / m + T / m), k = n pi / L (exact)
+# ===========================================================================
+- id: tb-taut-string-f1
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:taut_string_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, tension: {value: 1.0e+6, unit: N}, mass_per_length: {value: 100.0, unit: kg/m}}
+  expected: {value: 0.5, unit: Hz}
+  source: {type: hand_calculation, basis: "taut string f_n = n / (2L) sqrt(T / m) (wave speed sqrt(T/m), half wavelength L / n)"}
+  hand_calc: "f_1 = 1 / 200 x sqrt(1e6 / 100) = 0.5 Hz"
+
+- id: tb-taut-string-zero-tension
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:taut_string_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, tension: {value: 0.0, unit: N}, mass_per_length: {value: 100.0, unit: kg/m}}
+  expected: {value: 0.0, unit: Hz}
+  tolerance: {abs: 0.0}
+  source: {type: hand_calculation, basis: "slack string: T = 0 gives f = 0"}
+  hand_calc: "f_1 = 1 / 200 x sqrt(0) = 0 Hz"
+
+- id: tb-beam-pinned-tensioned
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:tensioned_beam_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, bending_stiffness: {value: 1.0e+7, unit: N m2}, tension: {value: 1.0e+6, unit: N}, mass_per_length: {value: 200.0, unit: kg/m}}
+  expected: {value: 0.35529382284263844, unit: Hz}
+  source: {type: hand_calculation, basis: "dispersion relation EI k^4 + T k^2 = m omega^2 with k = pi / L (Blevins 1979, beams with axial load)"}
+  hand_calc: |
+    k = pi / 100 = 0.031415927 1/m; k^2 EI / m = 9.8696e-4 x 1e7 / 200 = 49.348; T / m = 5000
+    omega = 0.031415927 x sqrt(5049.348) = 2.232376927 rad/s; f = 0.355293823 Hz
+
+- id: tb-beam-pinned-zero-tension
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:tensioned_beam_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, bending_stiffness: {value: 1.0e+7, unit: N m2}, tension: {value: 0.0, unit: N}, mass_per_length: {value: 200.0, unit: kg/m}}
+  expected: {value: 0.03512407365520363, unit: Hz}
+  source: {type: hand_calculation, basis: "T = 0: pinned Euler-Bernoulli beam f_1 = pi / (2 L^2) sqrt(EI / m)"}
+  hand_calc: "f_1 = pi / 20000 x sqrt(5e4) = 0.035124074 Hz"
+
+- id: tb-beam-pinned-zero-stiffness
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:tensioned_beam_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, bending_stiffness: {value: 0.0, unit: N m2}, tension: {value: 1.0e+6, unit: N}, mass_per_length: {value: 200.0, unit: kg/m}}
+  expected: {value: 0.3535533905932738, unit: Hz}
+  source: {type: hand_calculation, basis: "EI = 0: taut string f_1 = 1 / (2L) sqrt(T / m)"}
+  hand_calc: "f_1 = 1 / 200 x sqrt(5000) = 0.353553391 Hz"
+
+- id: tb-beam-clamped-zero-tension
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:tensioned_beam_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, bending_stiffness: {value: 1.0e+7, unit: N m2}, tension: {value: 0.0, unit: N}, mass_per_length: {value: 200.0, unit: kg/m}, ends: clamped}
+  expected: {value: 0.07962233277555321, unit: Hz}
+  tolerance: {rel: 1.0e-2}
+  source: {type: published_table, basis: "clamped-clamped beta_1 L = 4.730040745 (Blevins 1979, Table 8-1); the module documents its phase 3 pi / 2 = 4.712 as approximate"}
+  hand_calc: |
+    exact f_1 = 4.730040745^2 / (2 pi 1e4) sqrt(5e4) = 0.079622333 Hz
+    the documented phase (2n + 1) pi / 2 = 4.712389 gives 0.079029166 Hz (-0.745 %); tolerance 1 % for that stated approximation
+
+- id: tb-beam-clamped-zero-stiffness-refused
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:tensioned_beam_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, bending_stiffness: {value: 0.0, unit: N m2}, tension: {value: 1.0e+6, unit: N}, mass_per_length: {value: 200.0, unit: kg/m}, ends: clamped}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "documented limit: the clamped beam phase has no string limit"}
+  hand_calc: "EI = 0 with clamped ends: ValueError expected"
+
+- id: tb-beam-nan-tension-refused
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:tensioned_beam_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, bending_stiffness: {value: 1.0e+7, unit: N m2}, tension: {value: .nan, unit: N}, mass_per_length: {value: 200.0, unit: kg/m}}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "f is undefined for an unknown tension (#5364)"}
+  hand_calc: "T = NaN: ValueError expected"
+
+- id: tb-beam-buckled-refused
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:tensioned_beam_natural_frequency
+  inputs: {n: 1, length: {value: 100.0, unit: m}, bending_stiffness: {value: 1.0e+7, unit: N m2}, tension: {value: -2.0e+4, unit: N}, mass_per_length: {value: 200.0, unit: kg/m}}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "compression above P_cr = pi^2 EI / L^2 = 9869.6 N: no real frequency"}
+  hand_calc: "k^2 EI + T = 9869.6 - 20000 < 0: ValueError expected"
+
+- id: tb-wkb-uniform-equals-closed-form
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:wkb_natural_circular_frequency
+  inputs: {n: 1, segment_lengths: [100.0], tensions: [1.0e+6], bending_stiffnesses: 1.0e+7, masses_per_length: 200.0}
+  expected: {value: 2.232376927416533, unit: rad/s}
+  tolerance: {rel: 1.0e-10}
+  source: {type: hand_calculation, basis: "for a uniform pinned member the phase condition k L = pi is exact: omega of tb-beam-pinned-tensioned"}
+  hand_calc: "omega = 2 pi x 0.355293823 = 2.232376927 rad/s"
+
+- id: tb-wkb-linear-tension-string
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:wkb_natural_circular_frequency
+  inputs:
+    n: 1
+    segment_lengths: {repeat: 0.5, times: 2000}
+    tensions: {call: "digitalmodel.subsea.viv_analysis.tensioned_beam_modes:linear_tension_profile",
+               inputs: {tension_top: 2.0e+6, tension_bottom: 1.0e+6, length: 1000.0, segments: 2000}, output: "1"}
+    bending_stiffnesses: 0.0
+    masses_per_length: 200.0
+  expected: {value: 0.26815170613344874, unit: rad/s}
+  tolerance: {rel: 1.0e-6}
+  source: {type: hand_calculation, basis: "WKB phase integral of a string with linear tension, integrated in closed form"}
+  hand_calc: |
+    integral_0^L omega sqrt(m / T(x)) dx = omega sqrt(m) 2L (sqrt(T_t) - sqrt(T_b)) / (T_t - T_b) = pi
+    omega = pi (T_t - T_b) / (2 L sqrt(m) (sqrt(T_t) - sqrt(T_b)))
+          = pi x 1e6 / (2000 x 14.142136 x (1414.2136 - 1000)) = 0.268151706 rad/s
+    2000 mid-point segments: rule error about 1e-9 relative, tolerance 1e-6
+
+- id: tb-wkb-numpy-int-stiffness
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:wkb_natural_circular_frequency
+  inputs: {n: 1, segment_lengths: [100.0], tensions: [1.0e+6], bending_stiffnesses: {numpy: int64, value: 10000000}, masses_per_length: 200.0}
+  expected: {value: 2.232376927416533, unit: rad/s}
+  tolerance: {rel: 1.0e-10}
+  source: {type: hand_calculation, basis: "as tb-wkb-uniform-equals-closed-form; a NumPy integer scalar EI is a scalar"}
+  hand_calc: "omega = 2.232376927 rad/s"
+  known_gap: {issue: 6236, observed: TypeError}
+
+- id: tb-pipe-mass-per-length
+  function: digitalmodel.subsea.viv_analysis.tensioned_beam_modes:pipe_mass_per_length
+  inputs: {outer_diameter: {value: 0.3239, unit: m}, inner_diameter: {value: 0.2921, unit: m}, steel_density: {value: 7850.0, unit: kg/m3},
+           contents_density: {value: 800.0, unit: kg/m3}, surrounding_density: {value: 1025.0, unit: kg/m3}, added_mass_coefficient: 1.0}
+  expected: {value: 258.8389589474699, unit: kg/m}
+  source: {type: hand_calculation, basis: "steel + contents + Ca rho_e pi D^2 / 4 (Ca = 1, potential flow)"}
+  hand_calc: |
+    steel 7850 x 0.015385008 = 120.772309; contents 800 x pi/4 x 0.2921^2 = 53.609652;
+    added 1025 x pi/4 x 0.3239^2 = 84.456998; sum = 258.838959 kg/m
+
+# ===========================================================================
+# In-line VIV response, viv_screening.in_line_f105 (DNV-RP-F105 Feb 2006 Sec. 4.3)
+# The model coefficients (onset 1.0 / 0.6 + K_sd / 2.2, end 4.5 - 0.8 K_sd / 3.7,
+# A1 0.18 (1 - K_sd/1.2), A2 0.13 (1 - K_sd/1.8), gamma factors of Tables 2-2 and
+# 2-3) are as the module states them and are marked assumed. Cases below build
+# InLineResponse directly with gamma_k = 1 or 1.15 so K_sd is exact.
+# ===========================================================================
+- id: il-stability-parameter
+  function: digitalmodel.viv_screening.in_line_f105:stability_parameter
+  inputs: {mass_ratio: 1.5, damping_ratio: 0.01}
+  expected: {value: 0.14804406601634038, unit: "-"}
+  source: {type: hand_calculation, basis: "K_s = 4 pi m_e zeta / (rho D^2) (DNV-RP-F105 Feb 2006 Sec. 4.1.8), with m* = m_e / (rho pi D^2 / 4)"}
+  hand_calc: "K_s = pi^2 x 1.5 x 0.01 = 0.148044066"
+
+- id: il-stability-parameter-numpy-int
+  function: digitalmodel.viv_screening.in_line_f105:stability_parameter
+  inputs: {mass_ratio: {numpy: int64, value: 2}, damping_ratio: 0.01}
+  expected: {value: 0.19739208802178718, unit: "-"}
+  source: {type: hand_calculation, basis: "K_s = pi^2 m* zeta"}
+  hand_calc: "K_s = pi^2 x 2 x 0.01 = 0.197392088"
+
+- id: il-stability-parameter-nan
+  function: digitalmodel.viv_screening.in_line_f105:stability_parameter
+  inputs: {mass_ratio: .nan, damping_ratio: 0.01}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "K_s is undefined for an unknown mass ratio (#5364)"}
+  hand_calc: "m* = NaN: ValueError expected"
+
+- id: il-build-gamma-f
+  function: digitalmodel.viv_screening.in_line_f105:build
+  inputs: {safety_class: normal, span_type: well_defined, mass_ratio: 1.5, damping_ratio: 0.01}
+  output: gamma_f
+  expected: {value: 1.1, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Table 2-3, well defined span, normal safety class (as the module states it)",
+           assumed: "coefficient not confirmed from two public primary sources"}
+  hand_calc: "gamma_f = 1.1"
+
+- id: il-build-design-stability
+  function: digitalmodel.viv_screening.in_line_f105:build
+  inputs: {safety_class: normal, span_type: well_defined, mass_ratio: 1.5, damping_ratio: 0.01}
+  output: k_sd
+  expected: {value: 0.12873397044899165, unit: "-"}
+  source: {type: standard, basis: "K_sd = K_s / gamma_k (DNV-RP-F105 Feb 2006 Sec. 4.3.5), gamma_k = 1.15 normal class (Table 2-2, as the module states it)",
+           assumed: "gamma_k not confirmed from two public primary sources"}
+  hand_calc: "K_sd = 0.148044066 / 1.15 = 0.128733970"
+
+- id: il-onset-low-stability
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.1, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  output: v_onset
+  expected: {value: 0.9090909090909091, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.5 onset 1.0 / gamma_on,IL for K_sd < 0.4, gamma_on,IL = 1.1 (as the module states it)",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "V_R,onset = 1.0 / 1.1 = 0.909090909"
+
+- id: il-onset-mid-stability
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: normal, span_type: well_defined, k_s: 1.15, eta: 0.5, gamma_k: 1.15, gamma_f: 1.1}
+  output: v_onset
+  expected: {value: 1.4545454545454546, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.5 onset (0.6 + K_sd) / gamma_on,IL for 0.4 <= K_sd <= 1.6 (as the module states it)",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "K_sd = 1.15 / 1.15 = 1.0; V_R,onset = 1.6 / 1.1 = 1.454545455"
+
+- id: il-onset-edge-1p6
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 1.6, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  output: v_onset
+  expected: {value: 2.0, unit: "-"}
+  source: {type: standard, basis: "as il-onset-mid-stability; meets the high branch 2.2 / 1.1 at K_sd = 1.6",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "(0.6 + 1.6) / 1.1 = 2.0 (continuous with 2.2 / 1.1)"
+
+- id: il-onset-high-stability
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: normal, span_type: well_defined, k_s: 2.3, eta: 0.5, gamma_k: 1.15, gamma_f: 1.1}
+  output: v_onset
+  expected: {value: 2.0, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.5 onset 2.2 / gamma_on,IL for K_sd > 1.6 (as the module states it)",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "K_sd = 2.3 / 1.15 = 2.0; V_R,onset = 2.2 / 1.1 = 2.0"
+
+- id: il-end-low-stability
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  output: v_end
+  expected: {value: 4.1, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.5 V_R,end = 4.5 - 0.8 K_sd for K_sd < 1.0 (as the module states it)",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "4.5 - 0.8 x 0.5 = 4.1"
+
+- id: il-amplitude-a2
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  output: a_2
+  expected: {value: 0.0938888888888889, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.5 A_Y,2 / D = 0.13 (1 - K_sd / 1.8) R_2 (as the module states it)",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "0.13 x (1 - 0.5 / 1.8) = 0.093888889"
+
+- id: il-amplitude-a1
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  output: a_1
+  expected: {value: 0.105, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.5 A_Y,1 / D = max(0.18 (1 - K_sd / 1.2) R_1, A_Y,2 / D) (as the module states it)",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "max(0.18 x (1 - 0.5 / 1.2), 0.093889) = max(0.105, 0.093889) = 0.105"
+
+- id: il-amplitude-a1-floored-by-a2
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 1.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  output: a_1
+  expected: {value: 0.021666666666666678, unit: "-"}
+  source: {type: standard, basis: "as il-amplitude-a1: above K_sd = 1.2 the first term is negative and A_Y,2 governs",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "max(0.18 x (1 - 1.25) = -0.045, 0.13 x (1 - 1.5/1.8) = 0.021667) = 0.021667"
+
+- id: il-amplitude-zero-at-ks-1p8
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 1.8, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  method: amplitude
+  method_inputs: {v_rd: 3.0}
+  expected: {value: 0.0, unit: "-"}
+  tolerance: {abs: 1.0e-15}
+  source: {type: standard, basis: "K_sd = 1.8: A_Y,2 / D = 0 and A_Y,1 / D = max(negative, 0) = 0, so no in-line response",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "A1 = A2 = 0: A_Y / D = 0 for every V_Rd"
+
+- id: il-amplitude-rising
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  method: amplitude
+  method_inputs: {v_rd: 1.5}
+  expected: {value: 0.05, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Fig. 4-2 response curve: rising leg slope 1/10 from V_R,onset to V_R,1 = V_R,onset + 10 A1 (as the module states it)",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "onset (0.6 + 0.5) / 1.1 = 1.0; A/D = (1.5 - 1.0) / 10 = 0.05"
+
+- id: il-amplitude-peak
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  method: amplitude
+  method_inputs: {v_rd: 2.05}
+  expected: {value: 0.105, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: {type: standard, basis: "as il-amplitude-rising: at V_R,1 the curve reaches A1",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "V_R,1 = 1.0 + 10 x 0.105 = 2.05; A/D = 0.105"
+
+- id: il-amplitude-plateau
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  method: amplitude
+  method_inputs: {v_rd: 3.0}
+  expected: {value: 0.09933174224343674, unit: "-"}
+  source: {type: standard, basis: "Fig. 4-2: straight line from (V_R,1, A1) to (V_R,2, A2), V_R,2 = V_R,end - 2 A2",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: |
+    V_R,2 = 4.1 - 2 x 0.093889 = 3.912222
+    A/D = 0.105 + (0.093889 - 0.105) (3.0 - 2.05) / (3.912222 - 2.05) = 0.099331742
+
+- id: il-amplitude-falling
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  method: amplitude
+  method_inputs: {v_rd: 4.0}
+  expected: {value: 0.05, unit: "-"}
+  tolerance: {rel: 1.0e-9}
+  source: {type: standard, basis: "Fig. 4-2: falling leg slope -1/2 from V_R,2 to V_R,end",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "A/D = (4.1 - 4.0) / 2 = 0.05"
+
+- id: il-amplitude-beyond-end
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  method: amplitude
+  method_inputs: {v_rd: 4.5}
+  expected: {value: 0.0, unit: "-"}
+  tolerance: {abs: 0.0}
+  source: {type: standard, basis: "Fig. 4-2: no in-line response at or above V_R,end",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "4.5 >= V_R,end = 4.1: A/D = 0"
+
+- id: il-reduction-factors-turbulent-r2
+  function: digitalmodel.viv_screening.in_line_f105:reduction_factors
+  inputs: {turbulence: 0.1, flow_angle_deg: 0.0}
+  output: "1"
+  expected: {value: 0.588235294117647, unit: "-"}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.6 R_I,theta,2 = 1 - (I_c - 0.03) / 0.17, within 0 and 1 (as the module states it)",
+           assumed: "coefficients not confirmed from two public primary sources"}
+  hand_calc: "1 - 0.07 / 0.17 = 0.588235294"
+
+- id: il-reduction-factors-nan
+  function: digitalmodel.viv_screening.in_line_f105:reduction_factors
+  inputs: {turbulence: .nan, flow_angle_deg: 0.0}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "R is undefined for an unknown turbulence intensity (#5364)"}
+  hand_calc: "I_c = NaN: ValueError expected"
+
+- id: il-stress-range
+  function: digitalmodel.viv_screening.in_line_f105:InLineResponse
+  inputs: {safety_class: low, span_type: very_well_defined, k_s: 0.5, eta: 1.0, gamma_k: 1.0, gamma_f: 1.0}
+  method: stress_range
+  method_inputs: {unit_stress: {value: 100.0, unit: MPa}, amplitude: 0.1}
+  expected: {value: 26.0, unit: MPa}
+  tolerance: {rel: 1.0e-12}
+  source: {type: standard, basis: "DNV-RP-F105 (Feb 2006) Sec. 4.3.3 S_IL = 2 A_IL (A_Y / D) psi gamma_s, psi = 1, gamma_s = 1.3 (Table 2-2, as the module states it)",
+           assumed: "gamma_s not confirmed from two public primary sources"}
+  hand_calc: "S = 2 x 100 x 0.1 x 1.3 = 26.0 MPa"
+
+# ===========================================================================
+# Wind vortex shedding of tubulars (wind.vortex, wind.tubular_vortex)
+# ===========================================================================
+- id: wv-shedding-frequency
+  function: digitalmodel.wind.vortex:shedding_frequency
+  inputs: {strouhal: 0.2, speed: {value: 10.0, unit: m/s}, diameter: {value: 0.5, unit: m}}
+  expected: {value: 4.0, unit: Hz}
+  source: {type: hand_calculation, basis: "Strouhal definition f_s = St U / D"}
+  hand_calc: "f_s = 0.2 x 10 / 0.5 = 4.0 Hz"
+
+- id: wv-critical-speed
+  function: digitalmodel.wind.vortex:critical_speed
+  inputs: {natural_frequency: {value: 1.0, unit: Hz}, diameter: {value: 0.5, unit: m}, strouhal: 0.2}
+  expected: {value: 2.5, unit: m/s}
+  source: {type: hand_calculation, basis: "U_cr = f_n D / St (EN 1991-1-4:2005 Expression (E.2))"}
+  hand_calc: "U_cr = 1.0 x 0.5 / 0.2 = 2.5 m/s"
+
+- id: wv-scruton-number
+  function: digitalmodel.wind.vortex:scruton_number
+  inputs: {mass_per_length: {value: 100.0, unit: kg/m}, log_decrement: 0.05, rho: {value: 1.25, unit: kg/m3}, diameter: {value: 0.5, unit: m}}
+  expected: {value: 32.0, unit: "-"}
+  source: {type: hand_calculation, basis: "Sc = 2 m delta / (rho D^2) (EN 1991-1-4:2005 Expression (E.4))"}
+  hand_calc: "Sc = 2 x 100 x 0.05 / (1.25 x 0.25) = 32.0"
+
+- id: wv-log-decrement
+  function: digitalmodel.wind.vortex:log_decrement_from_damping_ratio
+  inputs: {zeta: 0.01}
+  expected: {value: 0.06283499490008854, unit: "-"}
+  source: {type: hand_calculation, basis: "viscous damping: delta = 2 pi zeta / sqrt(1 - zeta^2)"}
+  hand_calc: "delta = 0.0628319 / sqrt(0.9999) = 0.062834995"
+
+- id: wv-vortex-check-lock-in
+  function: digitalmodel.wind.vortex:vortex_check
+  inputs: {speed: 2.5, diameter: 0.5, natural_frequency: 1.0, mass_per_length: 100.0, rho: 1.25, strouhal: 0.2, lock_in_band: [4.0, 8.0], log_decrement: 0.05}
+  output: reduced_velocity
+  expected: {value: 5.0, unit: "-"}
+  source: {type: hand_calculation, basis: "V_R = U / (f_n D)"}
+  hand_calc: "V_R = 2.5 / (1.0 x 0.5) = 5.0, inside the caller band 4 to 8"
+
+- id: wv-shedding-nan-diameter
+  function: digitalmodel.wind.vortex:shedding_frequency
+  inputs: {strouhal: 0.2, speed: {value: 10.0, unit: m/s}, diameter: {value: .nan, unit: m}}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "f_s is undefined for an unknown diameter (#5364); the same guard gap as #6018 in a public helper"}
+  hand_calc: "D = NaN: ValueError expected; the function returns NaN"
+  known_gap: {issue: 6237, observed: value}
+
+- id: wv-critical-speed-nan-frequency
+  function: digitalmodel.wind.vortex:critical_speed
+  inputs: {natural_frequency: {value: .nan, unit: Hz}, diameter: {value: 0.5, unit: m}, strouhal: 0.2}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "U_cr is undefined for an unknown frequency (#5364)"}
+  hand_calc: "f_n = NaN: ValueError expected; the function returns NaN"
+  known_gap: {issue: 6237, observed: value}
+
+- id: tv-beam-natural-frequency-numpy-int
+  function: digitalmodel.wind.tubular_vortex:beam_natural_frequency
+  inputs: {eigenvalue: {numpy: int64, value: 10}, length: {numpy: int64, value: 10}, bending_stiffness: {numpy: int64, value: 1000000}, mass_per_length: {numpy: int64, value: 50}}
+  expected: {value: 2.2507907903927653, unit: Hz}
+  source: {type: hand_calculation, basis: "f = a / (2 pi L^2) sqrt(EI / m)"}
+  hand_calc: "f = 10 / (2 pi 100) x sqrt(2e4) = 2.250790790 Hz"
+
+- id: tv-clamped-eigenvalue-in-frequency
+  function: digitalmodel.wind.tubular_vortex:beam_natural_frequency
+  inputs:
+    eigenvalue: {lookup: "digitalmodel.wind.tubular_vortex:FIRST_MODE_EIGENVALUES", key: clamped-clamped}
+    length: {value: 10.0, unit: m}
+    bending_stiffness: {value: 1.0e+6, unit: N m2}
+    mass_per_length: {value: 50.0, unit: kg/m}
+  expected: {value: 5.035758483732489, unit: Hz}
+  tolerance: {rel: 1.0e-9}
+  source: {type: published_table, basis: "clamped-clamped (beta_1 L)^2 = 4.730040745^2 = 22.37328545 (Blevins 1979, Table 8-1)"}
+  hand_calc: "f_1 = 22.37328545 / (2 pi 100) x sqrt(2e4) = 5.035758484 Hz"
+
+- id: tv-bands-in-line
+  function: digitalmodel.wind.tubular_vortex:screen_vortex_bands
+  inputs: {reduced_velocity: 2.0, stability_parameter: 1.0, in_line_band: [1.7, 3.2], in_line_max_stability: 1.8, cross_flow_band: [4.7, 8.0], cross_flow_max_stability: 25.0}
+  expected: in-line
+  source: {type: hand_calculation, basis: "documented rule low <= V_R < high and K_s below the band limit, with caller bands"}
+  hand_calc: "1.7 <= 2.0 < 3.2 and 1.0 < 1.8: in-line"
+
+- id: tv-bands-cross-flow
+  function: digitalmodel.wind.tubular_vortex:screen_vortex_bands
+  inputs: {reduced_velocity: 6.0, stability_parameter: 10.0, in_line_band: [1.7, 3.2], in_line_max_stability: 1.8, cross_flow_band: [4.7, 8.0], cross_flow_max_stability: 25.0}
+  expected: cross-flow
+  source: {type: hand_calculation, basis: "documented rule with caller bands"}
+  hand_calc: "4.7 <= 6.0 < 8.0 and 10 < 25: cross-flow"
+
+- id: tv-bands-between
+  function: digitalmodel.wind.tubular_vortex:screen_vortex_bands
+  inputs: {reduced_velocity: 3.5, stability_parameter: 1.0, in_line_band: [1.7, 3.2], in_line_max_stability: 1.8, cross_flow_band: [4.7, 8.0], cross_flow_max_stability: 25.0}
+  expected: null
+  source: {type: hand_calculation, basis: "documented rule: between the caller bands there is no lock-in"}
+  hand_calc: "3.2 <= 3.5 < 4.7: None"
+
+- id: tv-bands-nan-reduced-velocity
+  function: digitalmodel.wind.tubular_vortex:screen_vortex_bands
+  inputs: {reduced_velocity: .nan, stability_parameter: 1.0, in_line_band: [1.7, 3.2], in_line_max_stability: 1.8, cross_flow_band: [4.7, 8.0], cross_flow_max_stability: 25.0}
+  expected: {raises: ValueError}
+  source: {type: hand_calculation, basis: "a NaN V_R is not 'no lock-in' (#5364; #6018 for vortex_check)"}
+  hand_calc: "V_R = NaN: ValueError expected; the function returns None (no lock-in)"
+  known_gap: {issue: 6238, observed: value}
+
+# ===========================================================================
+# Added mass, subsea.riser.dynamics
+# ===========================================================================
+- id: rd-added-mass-circular
+  function: digitalmodel.subsea.riser.dynamics:vandiver_added_mass_coefficient
+  inputs: {}
+  expected: {value: 1.0, unit: "-"}
+  source: {type: hand_calculation, basis: "potential flow about a circular cylinder: added mass rho pi D^2 / 4, Ca = 1 (Newman, Marine Hydrodynamics, 1977, Sec. 4.13; DNV-RP-C205 Oct 2010 App. D)"}
+  hand_calc: "Ca = m_a / (rho pi D^2 / 4) = 1"
