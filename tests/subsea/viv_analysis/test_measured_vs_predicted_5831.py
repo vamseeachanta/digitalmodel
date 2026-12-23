@@ -133,7 +133,15 @@ def test_missing_mode_is_refused_not_taken_as_mode_one():
         compare_with_prediction(m, s, _member(), AD)
 
 
-@pytest.mark.parametrize("bad", [1.9, 2.0, True, False, np.True_, 0, -1, np.int64(0), float("nan"), None, "1", np.float64(1.0)])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        1.9, 2.0, True, False, np.True_, 0, -1, np.int64(0), float("nan"), None, "1", np.float64(1.0),
+        # NumPy 1.26 counts durations as Integral (and np.integer); int() gives the
+        # count in the stored unit, so 1 ns and 1000 ps would give modes 1 and 1000.
+        np.timedelta64(1, "ns"), np.timedelta64(1000, "ps"), np.timedelta64(2), np.datetime64(2, "ns"),
+    ],
+)
 def test_bad_mode_is_refused_before_conversion(bad):
     with pytest.raises(ValueError, match="mode"):
         compare_with_prediction(_measured(S_HAND), _screen(mode=bad), _member(), AD)

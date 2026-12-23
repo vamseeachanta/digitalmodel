@@ -24,7 +24,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from numbers import Integral
 
 import numpy as np
 
@@ -180,7 +179,8 @@ def compare_with_prediction(
     rates within a relative ``EQUAL_RATE_RTOL`` (roundoff) are reported equal.
 
     ``screening.details["mode"]`` is required and must be a positive integer
-    (Python or NumPy, not Boolean): it is not assumed. Every measured rate must
+    (Python ``int`` or NumPy signed/unsigned integer; not Boolean, not a
+    ``timedelta64`` duration): it is not assumed. Every measured rate must
     be finite and >= 0; the no-damage verdict (``nan`` ratio) needs both rates
     to be exactly zero.
     """
@@ -196,7 +196,13 @@ def compare_with_prediction(
     if "mode" not in screening.details:
         raise ValueError("screening.details has no 'mode'; the screened mode is required, not assumed")
     raw_mode = screening.details["mode"]
-    if isinstance(raw_mode, (bool, np.bool_)) or not isinstance(raw_mode, Integral) or raw_mode < 1:
+    # Whitelist: a Python int (not bool) or a NumPy signed/unsigned integer.
+    # NumPy 1.26 counts np.timedelta64 as Integral and np.integer, and int()
+    # of a duration is its count in the stored unit (1 ns -> 1, 1000 ps -> 1000).
+    is_int = (isinstance(raw_mode, int) and not isinstance(raw_mode, bool)) or (
+        isinstance(raw_mode, np.integer) and np.dtype(type(raw_mode)).kind in "iu"
+    )
+    if not is_int or raw_mode < 1:
         raise ValueError(f"screening mode must be a positive integer, got {raw_mode!r}")
     mode = int(raw_mode)
     rates = _real_array("damage_per_hour", measured.damage_per_hour).astype(float)
