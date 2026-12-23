@@ -421,3 +421,27 @@ def test_committed_contour_titles_name_the_drawn_level():
         titles = image.text.get("Title", "")
     assert "white line: 354 MPa (yield 355 MPa less 1 MPa)" in titles
     assert "white line: yield 355 MPa" not in titles and "plateau" not in titles
+
+
+@pytest.mark.parametrize("travel", [np.int32(6), np.float32(6.0), np.int64(6)])
+def test_method_text_takes_numpy_pin_travel(travel):
+    result = code_sensitivity("lifting_padeye", PADEYE, N001)
+    data = json.loads(json.dumps(results()))
+    for run in data["plastic"]["runs"]:
+        run["pin_travel_mm"] = travel
+    rows = [r for r in report_parts(data, result)["fea"] if "5.2.3 format" in r.basis]
+    assert len(rows) == 4 and all("pin driven a further 6 mm and the load flattened" in r.method for r in rows)
+
+
+@pytest.mark.parametrize("travel", [float("nan"), None])
+def test_report_refuses_a_record_without_a_finite_pin_travel(travel):
+    """No 'nan mm' in the text: a record without a usable pin travel is refused, not reported."""
+    result = code_sensitivity("lifting_padeye", PADEYE, N001)
+    data = json.loads(json.dumps(results()))
+    for run in data["plastic"]["runs"]:
+        if travel is None:
+            del run["pin_travel_mm"]
+        else:
+            run["pin_travel_mm"] = travel
+    with pytest.raises((KeyError, ValueError)):
+        report_parts(data, result)
