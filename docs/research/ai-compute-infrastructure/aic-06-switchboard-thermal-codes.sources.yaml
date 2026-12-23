@@ -1,0 +1,189 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-06-switchboard-thermal-codes.md
+issue: 5855
+source_of_entries: AIC-06 web research, public sources only
+checked: '2026-12-22'
+companion_file: aic-06-switchboard-thermal-codes.records.yaml
+sources:
+- id: W1
+  citation: 'Technical Application Papers No. 11: Guidelines to the construction of a low-voltage assembly complying with
+    the Standards IEC 61439 Part 1 and Part 2 (1SDC007110G0203). ABB, based on IEC 61439-1 Ed. 2.0 2011.'
+  url: https://library.e.abb.com/public/851c5f31e1c142e89adc271788b45bbb/1SDC007110G0203.pdf
+  status: read
+- id: W2
+  citation: BEAMA Guide to Verification, Low-voltage Power Switchgear and Controlgear Assemblies (PSC) in accordance with
+    BS EN IEC 61439-2:2021. BEAMA, July 2023.
+  url: https://www.beama.org.uk/static/3d7458d1-e38f-4ec2-8f8944c314548e42/BEAMA-Guide-to-Verification-Low-voltage-Power-Switchgear-and-Controlgear-Assemblies-PSC-in-Accordance-with-BS-EN-IEC-61439-2.pdf
+  status: read
+- id: W3
+  citation: BEAMA Guide to verification of temperature rise and short-circuit withstand other than by test (BS EN 61439-1
+    Ed. 2 2011), first edition. BEAMA, March 2018.
+  url: https://www.beama.org.uk/static/uploaded/82198a67-754f-4cf4-85f93db1e3ecebef.pdf
+  status: read
+- id: W4
+  citation: IEC TR 60890:2022 RLV, A method of temperature-rise verification of low-voltage switchgear and controlgear
+    assemblies by calculation, publisher preview pages (scope, Clauses 1 to 5). IEC via iTeh Standards sample.
+  url: https://cdn.standards.iteh.ai/samples/103729/abe3ed1efb6a4765ae016ab42a5b4ff0/IEC-TR-60890-2022.pdf
+  status: read
+- id: W5
+  citation: 'Rittal technology library 2013: Standard-compliant switchgear and controlgear production, application of
+    IEC 61439. Rittal.'
+  url: https://www.rittal.com/imf/none/5_1045/
+  status: read
+- id: W6
+  citation: How electrical conductivity and temperature-rise limitations impact LV switchboards. Schneider Electric blog,
+    27 Aug 2018.
+  url: https://blog.se.com/infrastructure-and-grid/power-management-metering-monitoring-power-quality/2018/08/27/how-electrical-conductivity-and-temperature-rise-limitations-impact-lv-switchboards/
+  status: read
+- id: W7
+  citation: 'Power distribution: rated currents of busbars E-Cu (DIN 43 671). Rittal technical system catalogue page.'
+  url: https://rittal.com/imf/none/3_2877
+  status: read
+- id: W8
+  citation: IEEE Standards Interpretations for IEEE Std C37.20.1-1993 (Table 4, temperature limits for buses and connections).
+    IEEE, March 2005.
+  url: https://standards.ieee.org/wp-content/uploads/import/documents/interpretations/C37.20.1-1993_interp.pdf
+  status: read
+- id: W9
+  citation: 'TechTopics No. 18: Bus joint and primary disconnect plating. Siemens Power Transmission & Distribution, 28
+    Apr 2001.'
+  url: https://manuals.npeinc.com/pdf/Adobe%20E-Manuals/AC%20Stuff%20from%20Voyten/Tech%20Topics/Bus%20Joint%20Plating.pdf
+  status: read
+- id: W10
+  citation: 'Powell Technical Brief #24: Sizing bus bars in switchgear and motor control. Powell Industries, 1992 (2005
+    reprint).'
+  url: https://d4viypvbl88vn.cloudfront.net/files/ptb-24-sizing-bus-bars-in-switchgear-and-motor-control.pdf
+  status: read
+- id: W11
+  citation: 'Busbar plating for data center power distribution: the choice that changes how hot a joint can run. MES Inc.
+    blog, Oct 2026.'
+  url: https://mesinc.net/busbar-plating-for-data-center-power-distribution-the-choice-that-changes-how-hot-a-joint-can-run/
+  status: read
+- id: W12
+  citation: 'C37.20.2 IEEE Standard for Metal-Clad Switchgear: a brief overview. M. Wactor, IEEE PES Switchgear Committee
+    presentation, 2023.'
+  url: https://ewh.ieee.org/soc/pes/switchgear/presentations/tp_files/2023-2_C37.20.2-Wactor.pdf
+  status: read
+- id: W13
+  citation: Ad hoc on air temperatures surrounding cables, IEEE PES Switchgear Assemblies subcommittee minutes, spring 2019.
+  url: https://ewh.ieee.org/soc/pes/switchgear/minutes/2019-1/S19SAa7REV0.pdf
+  status: read
+- id: W14
+  citation: Switchboards selection and application guide (distribution switchboards). Siemens Industry, 2020.
+  url: https://support.industry.siemens.com/cs/attachments/109814467/SIE_Selection_And_Application_Guide_Dist_Switchboards.pdf
+  status: read
+- id: W15
+  citation: Tapping busbar considerations. UL, Electrical Connections newsletter, April 2010 (hosted by Mike Holt Enterprises).
+  url: https://www.mikeholt.com/files/PDF/ul_TappingBusbarConsiderations1.pdf
+  status: read
+- id: W16
+  citation: 'Switchgear vs switchboards: difference, function, and use cases. ABB news page.'
+  url: https://www.abb.com/global/en/news/136631/switchgear-vs-switchboards
+  status: read
+- id: W17
+  citation: Comparing low-voltage switchgear and switchboards. Consulting-Specifying Engineer (CSE) magazine.
+  url: https://www.csemag.com/articles/comparing-low-voltage-switchgear-and-switchboards/
+  status: read
+- id: W18
+  citation: Selective coordination and the role of UL 891 vs UL 1558 in power distribution equipment selection. Intertek
+    blog, 29 Jul 2026.
+  url: https://www.intertek.com/blog/2026/07-29-ul-891-vs-ul-1558/
+  status: read
+- id: W19
+  citation: NEMA PB 2 Deadfront Distribution Switchboards (catalogue page) and PB 2.1-2023 scope listings.
+  url: https://www.nema.org/Standards/view/Deadfront-Distribution-Switchboards
+  status: located_not_read
+- id: W20
+  citation: What are the altitude correction factors for metal clad switchgear? Schneider Electric FAQ000269370, citing
+    IEEE C37.20.2-2015, published 2 Sep 2025.
+  url: https://www.se.com/us/en/faqs/FAQ000269370/
+  status: read
+- id: W21
+  citation: 'Application note: Low voltage control and protection products in high altitudes, applications above 2000 m.
+    ABB (via RS Components).'
+  url: https://docs.rs-online.com/b7a0/A700000014720757.pdf
+  status: read
+- id: W22
+  citation: IEEE C37.100.1 working group minutes and altitude correction task force report, IEEE PES Switchgear, 13 Oct
+    2021.
+  url: https://ewh.ieee.org/soc/pes/switchgear/minutes/2021-2/F21ADSCOMa2REV0.pdf
+  status: read
+- id: W23
+  citation: Ampacities and mechanical properties of rectangular copper busbars (introduction page). Copper Development
+    Association.
+  url: https://copper.org/applications/electrical/busbar/
+  status: read
+- id: W24
+  citation: 'Table 1: Ampacities of Copper No. 110 busbars. Copper Development Association.'
+  url: https://copper.org/applications/electrical/busbar/bus_table1.php
+  status: read
+- id: W25
+  citation: Bus conductors, integral web (IWBC), 6101-T61 aluminium, physical and electrical properties. AFL, 2011.
+  url: https://edge.sitecorecloud.io/americafuji9ddc-aflglobaldebc30-prod7ddb-7b7b/media/Project/AFL-Global/Product-Specification-Sheet/Conductor-Accessories/aluminum-integral-web-iwbc.pdf
+  status: read
+- id: W26
+  citation: 'Copper for Busbars: guidance for design and installation, CDA Publication 22 / ECI Cu0201. D. Chapman and
+    T. Norris, revised May 2014 (third-party host).'
+  url: https://payapress.com/wp-content/uploads/2026/07/Copper-for-Busbars.pdf
+  status: read
+- id: W27
+  citation: Introduction to the 2018 edition of IEEE 1584. IEEE Region 7 PES/IAS presentation, 2019.
+  url: https://r7.ieee.org/sas-pesias/wp-content/uploads/sites/47/2020/02/Introduction-to-the-2018-Edition-of-IEEE-1584.pdf
+  status: read
+- id: W28
+  citation: Arc flash analysis per IEEE 1584-2018. ETAP product and technical page.
+  url: https://etap.com/arc-flash/arc-flash-ieee1584-2018
+  status: read
+- id: W29
+  citation: IEEE 1584 presentation, IEEE Nashville section, 6 Nov 2024.
+  url: https://ewh.ieee.org/r3/nashville/events/2024/IEEE%201584%20Presentation1%202024-11-06%20.pdf
+  status: read
+- id: W30
+  citation: Reviewing the specific thermography regulations within NFPA 70B 2023. Teledyne FLIR.
+  url: https://www.flir.com/discover/industrial/reviewing-the-specific-thermography-regulations-within-nfpa-70b-2023/
+  status: read
+- id: W31
+  citation: 'Understanding NFPA 70B: how thermal imaging supports electrical equipment maintenance. Fluke blog.'
+  url: https://www.fluke.com/en-sg/learn/blog/thermal-imaging/nfpa-70b-how-thermal-imaging-supports-electrical-equipment-maintenance
+  status: read
+- id: W32
+  citation: Szulborski M., Lapczynski S., Kolimas L. Thermal analysis of heat distribution in busbars during rated current
+    flow in low-voltage industrial switchgear. Energies 14(9) 2427, 2021. doi:10.3390/en14092427
+  url: https://mdpi-res.com/d_attachment/energies/energies-14-02427/article_deploy/energies-14-02427.pdf
+  status: read
+- id: W33
+  citation: Yaman G. A thermal analysis for a switchgear system. BAUN Fen Bil. Enst. Dergisi 21(1) 72-80, 2019. doi:10.25092/baunfbed.509004
+  url: https://dergipark.org.tr/tr/download/article-file/620139
+  status: read
+- id: W34
+  citation: Plesca A. Thermal analysis of busbars from a high current power supply system. Energies 12(12) 2288, 2019.
+    doi:10.3390/en12122288
+  url: https://www.mdpi.com/1996-1073/12/12/2288/html
+  status: read
+- id: W35
+  citation: Beitrag zur thermischen Dimensionierung von Niederspannungs-Schaltgeraetekombinationen (thermal network method
+    for LV assemblies). TU Dresden doctoral thesis, portal record.
+  url: https://fis.tu-dresden.de/portal/en/publications/beitrag-zur-thermischen-dimensionierung-von-niederspannungsschaltgeratekombinationen(6e6ce038-71fb-4cbe-bb80-87c494e6323e).html
+  status: located_not_read
+- id: W36
+  citation: Novak and Klimes, medium-voltage busbar compartment simulation compared with temperature rise tests. Brno University
+    of Technology repository.
+  url: https://dspace.vut.cz/bitstreams/6cbdadd8-d370-4626-92f9-e58d5fbe71db/download
+  status: located_not_read
+- id: W37
+  citation: Fjeld et al. Estimate of temperature rise in medium-voltage switchgear, simplified method against thermal networks,
+    2020 (author postprint).
+  url: https://openarchive.usn.no/usn-xmlui/bitstream/11250/2756579/5/2020FjeldEstimate_POSTPRINT.pdf
+  status: located_not_read
+- id: W38
+  citation: IEC TR 60890:2022 catalogue page (change list).
+  url: https://standards.iteh.ai/catalog/standards/iec/7a954d7c-2b57-4c93-8b3b-f930bc8b227c/iec-tr-60890-2022
+  status: located_not_read
+- id: W39
+  citation: Temperature rise limits of an LV assembly (IEC 61439-1 Table 6, 2011 edition basis). Tiza Group guide.
+  url: https://tizagrp.com/en/guides/temperature-rise-limits-lv-assembly/
+  status: read
+- id: W40
+  citation: What is the altitude derating of Blokset and Prisma panels? Schneider Electric FAQ FA279668.
+  url: https://www.se.com/ae/en/faqs/FA279668/
+  status: located_not_read

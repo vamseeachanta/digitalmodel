@@ -1,0 +1,378 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-06-switchboard-thermal-codes.md
+sources_file: aic-06-switchboard-thermal-codes.sources.yaml
+issue: 5855
+work_package: AIC-06
+checked: '2026-12-22'
+notes:
+- Values and clause numbers only. No licensed standard text is reproduced.
+- confirmation is "confirmed" when two or more independent public sources give the same value, and "assumed" otherwise.
+- Clause numbers for IEC 61439-1 are those of the 2011 edition as cited by the sources, unless a source cites the 2020 or 2021 edition.
+- Computed values say so and give their inputs.
+provisions:
+- id: P01
+  standard: IEC 61439-1 / -2
+  clause: '10.10 (10.10.2 test, 10.10.3 derivation, 10.10.4 calculation)'
+  provision: Temperature rise is verified by one or more of three routes; test, derivation from a tested reference design, or calculation.
+  value: 3 routes
+  level: L4
+  sources: [W1, W2, W5]
+  confirmation: confirmed
+- id: P02
+  standard: IEC 61439-1
+  clause: 10.10.4.2
+  provision: Power-loss method for a single-compartment assembly.
+  value: rated current InA not above 630 A, f not above 60 Hz
+  level: L3
+  sources: [W1, W2, W3, W5]
+  confirmation: confirmed
+- id: P03
+  standard: IEC 61439-1
+  clause: 10.10.4.3
+  provision: Calculation by IEC TR 60890 for single or multi-compartment assemblies.
+  value: InA not above 1600 A, f not above 60 Hz
+  level: L3
+  sources: [W1, W2, W3, W5]
+  confirmation: confirmed
+- id: P04
+  standard: IEC 61439-1 / -2
+  clause: 10.10.4.2 and 10.10.4.3 conditions
+  provision: Circuit current limited to a share of the device free-air rating.
+  value: Inc not above 80 % of In (or Ith)
+  level: L3
+  sources: [W1, W2]
+  confirmation: confirmed
+- id: P05
+  standard: IEC 61439-1 / -2
+  clause: 10.10.4.2 and 10.10.4.3 conditions
+  provision: Minimum conductor cross-section for calculation routes.
+  value: sized for 125 % of the rated (group rated) current of the circuit
+  level: L3
+  sources: [W1, W2]
+  confirmation: confirmed
+- id: P06
+  standard: IEC 61439-1 and IEC TR 60890
+  clause: 10.10.4.3; TR 60890 Clause 4
+  provision: Natural ventilation outlet to inlet area ratio for the calculation.
+  value: outlet at least 1.1 times inlet
+  level: L3
+  sources: [W1, W4]
+  confirmation: confirmed
+- id: P07
+  standard: IEC 61439-1 and IEC TR 60890
+  clause: 10.10.4.3; TR 60890 Clause 4
+  provision: Horizontal partitions allowed and their open area.
+  value: not more than 3 horizontal partitions (the 2022 TR redline also shows 5 in 5.1); each partition at least 50 % open
+  level: L3
+  sources: [W1, W2, W4]
+  confirmation: confirmed (3 partitions and 50 %); the 2022 figure of 5 is assumed until the clean 2022 text is read
+- id: P08
+  standard: IEC 61439-2:2021 (per BEAMA)
+  clause: verification above 1600 A (BEAMA 6.9.4.1.3)
+  provision: Above 1600 A, test or a combination of test, reference design and TR 60890 calculation with measured losses of circuits above 1600 A.
+  value: 1600 A threshold
+  level: L4
+  sources: [W2, W3]
+  confirmation: confirmed (W3 gives the 2011 rule that above 1600 A requires test or derivation; W2 gives the 2021 combined route)
+- id: P09
+  standard: IEC TR 60890:2022
+  clause: Clause 4
+  provision: Current limits for the calculation method.
+  value: AC up to 1600 A at up to 60 Hz; DC up to 3200 A
+  level: L3
+  sources: [W4, W38]
+  confirmation: assumed (one source read, W4; the W38 catalogue summary of the 3150 A to 3200 A extension was seen only as a search result)
+- id: P10
+  standard: IEC TR 60890:2022
+  clause: Clause 1
+  provision: Ambient range for the method.
+  value: daily average 10 to 50 degC; daily maximum not more than 5 K above the daily average
+  level: L3
+  sources: [W4]
+  confirmation: assumed (one source, the publisher preview)
+- id: P11
+  standard: IEC TR 60890:2022
+  clause: 5.1, Annex E
+  provision: Ventilation openings with filters for IP5X or higher are ignored in the calculation; minimum inlet area counted is 10 cm2.
+  value: IP5X filtered openings treated as closed; inlet below 10 cm2 treated as no inlet
+  level: L3
+  sources: [W4]
+  confirmation: assumed (one source); direction supported qualitatively by W1 and W5
+- id: P12
+  standard: IEC TR 60890
+  clause: 5.3.2 to 5.3.5, Table 1
+  provision: Effective cooling surface Ae; mid-height rise and top rise; threshold that selects the curve family.
+  value: Ae threshold 1.25 m2; split into fictitious sections above 11.5 m2 or about 1.5 m width
+  level: L3
+  sources: [W4, W1]
+  confirmation: confirmed (1.25 m2 in W4 and in W1 figure captions); 11.5 m2 assumed (W4 only)
+- id: P13
+  standard: IEC 61439-1
+  clause: Table 6
+  provision: Terminals for external insulated conductors.
+  value: 70 K rise
+  level: L3
+  sources: [W1, W39, W6]
+  confirmation: confirmed (2011 edition basis)
+- id: P14
+  standard: IEC 61439-1
+  clause: Table 6
+  provision: Manual operating means.
+  value: metal 15 K, insulating 25 K; plus 25 K if only reachable with the assembly opened
+  level: L3
+  sources: [W1, W39]
+  confirmation: confirmed (2011 edition basis)
+- id: P15
+  standard: IEC 61439-1
+  clause: Table 6
+  provision: Accessible external enclosures and covers.
+  value: metal 30 K, insulating 40 K; plus 10 K if not touched in normal operation; above 2 m treated as inaccessible
+  level: L3
+  sources: [W1, W39]
+  confirmation: confirmed (2011 edition basis)
+- id: P16
+  standard: IEC 61439-1
+  clause: Table 6 note g and note 1
+  provision: Ceiling for bare copper busbars and conductors (annealing).
+  value: 105 K rise
+  level: L3
+  sources: [W1, W39]
+  confirmation: confirmed (2011 edition basis)
+- id: P17
+  standard: IEC 61439-1
+  clause: 7.1 and Annex O (service conditions)
+  provision: Reference ambient for the limits.
+  value: daily average not above 35 degC, peak not above 40 degC; altitude up to 2000 m
+  level: L4
+  sources: [W1, W2, W39]
+  confirmation: confirmed
+- id: P18
+  standard: IEC 61439-1
+  clause: 9.2 (via Table 6 note 2)
+  provision: Ambient above 35 degC; rise limits reduced so ambient plus rise is constant.
+  value: limit reduced by (ambient - 35) K
+  level: L4
+  sources: [W1, W39]
+  confirmation: confirmed
+- id: P19
+  standard: IEC 61439-1 (ABB application note)
+  clause: 10.10 test frequency
+  provision: A 50 Hz test is valid at 60 Hz up to 800 A; above that, reduce current 5 % unless rises were at most 90 % of limits.
+  value: 800 A; 5 %; 90 %
+  level: L3
+  sources: [W1]
+  confirmation: assumed (one source)
+- id: P20
+  standard: IEEE C37.20.1 (LV power circuit breaker switchgear)
+  clause: Table 4 (1993 edition, per interpretation)
+  provision: Plated (silver or tin) bus joints hottest-spot total temperature; mixed plated and unplated joints take the unplated row.
+  value: 105 degC total (65 K rise over 40 degC)
+  level: L3
+  sources: [W8, W9, W11]
+  confirmation: confirmed for the value; W9 and W11 cite the C37.20.2 table with the same values
+- id: P21
+  standard: IEEE C37.20.2 (MV metal-clad)
+  clause: temperature limits table
+  provision: Unplated copper-to-copper bus joints.
+  value: 30 K rise, 70 degC total
+  level: L3
+  sources: [W9, W11]
+  confirmation: confirmed
+- id: P22
+  standard: IEEE C37.20.2
+  clause: temperature limits table
+  provision: Connections to insulated cables (90 degC cables), plated; and unplated.
+  value: plated 45 K; unplated 30 K
+  level: L3
+  sources: [W9, W13]
+  confirmation: confirmed (45 K in both)
+- id: P23
+  standard: IEEE C37.20.2-2022
+  clause: change list
+  provision: Requirement on air temperature around cables in the cable compartment deleted (was implied 65 degC).
+  value: deleted in 2022
+  level: L3
+  sources: [W12, W13]
+  confirmation: confirmed
+- id: P24
+  standard: IEEE C37.20.2
+  clause: main bus ratings
+  provision: Preferred main bus continuous ratings.
+  value: 1200, 2000, 3000, 4000 A; 4.76 to 48.3 kV
+  level: L4
+  sources: [W12]
+  confirmation: assumed (one source, the working group chair's overview)
+- id: P25
+  standard: IEEE C37.20.2-2015 (via Schneider Electric FAQ)
+  clause: altitude correction factors
+  provision: Continuous current and dielectric correction above 1000 m.
+  value: current 0.995 at 1200 m, 0.985 at 2000 m, 0.96 at 3000 m, 0.94 at 4000 m; dielectric 0.98, 0.91, 0.80, 0.72
+  level: L4
+  sources: [W20, W22]
+  confirmation: assumed for the exact table (one public table, W20); W22 confirms the existence of the historical curve only
+- id: P26
+  standard: UL 891 (switchboards)
+  clause: temperature test
+  provision: Bus sized by heat rise.
+  value: 65 K rise over 40 degC ambient
+  level: L3
+  sources: [W14, W10]
+  confirmation: confirmed as manufacturer practice under UL 891 (W14 names UL 891; W10 gives 65 K as the general ANSI/NEMA figure). Field-terminal and branch-bus limits not confirmed; assumed.
+- id: P27
+  standard: UL 891
+  clause: bus sizing alternative
+  provision: Bus sized by current density instead of heat-rise test.
+  value: copper 1000 A/in2, aluminium 750 A/in2
+  level: L3
+  sources: [W14, W15]
+  confirmation: confirmed (W15 is a UL publication; Schneider says no density rule is mandatory, so this is an option, not a limit)
+- id: P28
+  standard: UL 891 and UL 1558
+  clause: short-circuit withstand duration
+  provision: Withstand duration.
+  value: UL 891 3 cycles, no short-time rating; UL 1558 30-cycle short-time (some 60)
+  level: L4
+  sources: [W16, W17]
+  confirmation: confirmed
+- id: P29
+  standard: UL 891 / NEMA PB 2
+  clause: scope
+  provision: Voltage and current range of deadfront switchboards.
+  value: up to 600 V (PB 2.1-2023 extends to 1000 V), up to 6000 A
+  level: L4
+  sources: [W16, W19]
+  confirmation: assumed (one source read, W16; W19 NEMA scope seen only in search listings); 1000 V edition note assumed
+- id: P30
+  standard: UL 1558 with IEEE C37.20.1 and ANSI C37.51
+  clause: scope
+  provision: LV power circuit breaker switchgear uses only UL 1066 power circuit breakers, draw-out, compartmentalised.
+  value: UL 1066 breakers only
+  level: L4
+  sources: [W17, W16]
+  confirmation: confirmed
+- id: P31
+  standard: IEEE 1584-2018
+  clause: range of the model
+  provision: LV range of the empirical model.
+  value: 208 to 600 V; bolted fault 0.5 to 106 kA; gap 6.35 to 76.2 mm; working distance at least 305 mm (12 in)
+  level: L4
+  sources: [W27, W28]
+  confirmation: confirmed
+- id: P32
+  standard: IEEE 1584-2018
+  clause: electrode configurations
+  provision: Five configurations; enclosure size correction for the boxed ones.
+  value: VCB, VCBB, HCB (boxed, corrected); VOA, HOA (open)
+  level: L4
+  sources: [W27, W28, W29]
+  confirmation: confirmed
+- id: P33
+  standard: IEEE 1584-2018
+  clause: enclosure size range
+  provision: Height and width used for the correction factor.
+  value: height 14 to 49 in; width 4 x gap to 49 in; larger enclosures treated as 49 in
+  level: L4
+  sources: [W27, W28, W29]
+  confirmation: confirmed
+- id: P34
+  standard: IEEE 1584-2018
+  clause: low-voltage sustainability
+  provision: Arcs are possible but less likely at 240 V nominal or less with available fault current below this value (replaces the 2002 125 kVA rule).
+  value: 2000 A
+  level: L4
+  sources: [W27, W28, W29]
+  confirmation: confirmed
+- id: P35
+  standard: IEEE 1584-2018 test basis
+  clause: model basis
+  provision: Number of tests behind the model.
+  value: over 1800 tests (2002 model about 300)
+  level: L4
+  sources: [W27, W28]
+  confirmation: confirmed
+- id: P36
+  standard: NFPA 70B-2023
+  clause: 7.4 (infrared thermography)
+  provision: Infrared inspection of connections; document delta-T to a reference and to ambient; base interval.
+  value: 12 months (shorter for poor equipment condition)
+  level: L4
+  sources: [W30, W31]
+  confirmation: confirmed for 7.4 and annual interval (both vendor summaries); the exact interval clause number is assumed
+- id: P37
+  standard: IEC 60664-1 Table A.2 (via ABB high-altitude note)
+  clause: Table A.2
+  provision: Clearance multiplication factor and the current correction ABB derives from it (sqrt of pressure ratio).
+  value: 3000 m kd 1.14, Ie factor 0.93; 4000 m 1.29, 0.88; 5000 m 1.48, 0.82
+  level: L4
+  sources: [W21]
+  confirmation: assumed for the current factor (one manufacturer derivation); the 0.93 is reproduced by the computed sqrt(70/80) = 0.935
+- id: P38
+  standard: IEC 61439-2 practice (Schneider panels)
+  clause: altitude above 2000 m
+  provision: Insulation voltage factor for panels.
+  value: Ui factor 0.88 to 3000 m, 0.78 to 4000 m, 0.68 to 5000 m
+  level: L4
+  sources: [W40]
+  confirmation: assumed (search snippet of a manufacturer FAQ; page not read)
+ampacity_records:
+- id: A01
+  item: Copper No. 110 flat bar 1/4 x 4 in (1.00 in2), free air, e = 0.4, 40 degC ambient, 60 Hz, edge-on
+  values: 1250 A at 30 K, 1700 A at 50 K, 1950 A at 65 K; skin ratio 1.12 at 70 degC
+  sources: [W24]
+  level: L3
+- id: A02
+  item: Copper No. 110 flat bar 1/2 x 6 in (3.00 in2), same basis
+  values: 2400 A at 30 K, 3150 A at 50 K, 3650 A at 65 K; skin ratio 1.36 at 70 degC
+  sources: [W24]
+  level: L3
+- id: A03
+  item: Copper No. 110 flat bar 3/4 x 12 in (9.00 in2), same basis
+  values: 4900 A at 30 K, 7500 A at 65 K; skin ratio 1.72 at 70 degC
+  sources: [W24]
+  level: L3
+- id: A04
+  item: Enclosed metal-clad bus 1/2 x 6 in, 2000 A (Powell test data)
+  values: 59.7 K rise; 667 A/in2 (computed 2000 / 3)
+  sources: [W10]
+  level: L3
+- id: A05
+  item: Enclosed metal-clad bus 1/4 x 4 in, 1200 A (Powell test data)
+  values: 60 K rise; 1200 A/in2
+  sources: [W10]
+  level: L3
+- id: A06
+  item: Aluminium 6101-T61 integral-web channel 4 x 4 x 0.25 in (3.781 in2), indoor, e = 0.35, 30 K over 40 degC
+  values: AC 60 Hz 2276 A; DC 2810 A; Rac/Rdc 1.035; 602 A/in2 (computed)
+  sources: [W25]
+  level: L3
+- id: A07
+  item: Aluminium 6101-T61 integral-web channel 6 x 6 x 0.375 in (8.6 in2), same basis
+  values: AC 4760 A; Rac/Rdc 1.11; 553 A/in2 (computed); +30 % for 50 K rise
+  sources: [W25]
+  level: L3
+- id: A08
+  item: E-Cu bar 30 x 10 mm, DIN 43671, 35 degC air, 65 degC bar
+  values: 573 A; factor 1.29 for an 85 degC bar; plus 6 to 10 % for enclosed IP54 emissivity (Rittal claim)
+  sources: [W7]
+  level: L3
+loss_records:
+- id: L01
+  item: ACB 4000 A, ABB Emax E6.2, total 3 or 4 poles at Iu
+  values: fixed 309 W, withdrawable 544 W
+  sources: [W1]
+  level: L3
+- id: L02
+  item: ACB 6300 A, ABB Emax E6.2
+  values: fixed 767 W, withdrawable 1550 W
+  sources: [W1]
+  level: L3
+- id: L03
+  item: ACB 1600 A, ABB Emax E1.2
+  values: fixed 201 W, withdrawable 400 W
+  sources: [W1]
+  level: L3
+- id: L04
+  item: Copper 1/4 x 4 in bar at 1950 A and 105 degC (computed)
+  values: about 151 W per metre per phase; inputs R20 8.23 microhm/ft (W24), alpha 0.00393 /K (assumed), skin ratio 1.10 (W24)
+  sources: [W24]
+  level: L3
