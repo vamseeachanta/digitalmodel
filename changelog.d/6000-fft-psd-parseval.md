@@ -1,0 +1,1 @@
+- `SpectralAnalyzer` FFT `power` and `compute_psd(method='fft')` now return the one-sided PSD 2|X|²/(N fs) with the DC bin not doubled, so the integral equals the mean square at any sampling rate (#6000).

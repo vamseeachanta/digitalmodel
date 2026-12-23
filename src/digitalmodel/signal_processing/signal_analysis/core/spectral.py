@@ -132,8 +132,12 @@ class SpectralAnalyzer:
             spectrum_df.attrs['nyquist_coefficient'] = fft[n // 2]
             spectrum_df.attrs['nyquist_frequency'] = fs / 2
         
-        # Normalize power (one-sided spectrum)
-        spectrum_df['power'] *= 2 / n
+        # One-sided PSD (units^2/Hz), as scipy.signal.periodogram
+        # scaling='density': 2|X_k|^2/(N fs), DC not doubled, so that
+        # sum(power) * fs/N equals the mean square (Parseval, #6000).
+        # float() keeps NumPy integer fs from overflowing N * fs.
+        spectrum_df['power'] *= 2.0 / (n * float(fs))
+        spectrum_df.loc[spectrum_df['frequency'] == 0, 'power'] /= 2
         spectrum_df['magnitude'] *= 2 / n
         
         logger.info(f"Computed FFT spectrum with {len(spectrum_df)} frequency bins")
