@@ -294,3 +294,55 @@ def test_refuses_non_finite_or_missing_coordinate(tmp_path, writer, bad):
     g = CadGeometry(tuple(map(tuple, pts)), (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
     with pytest.raises(CadExportError, match=match):
         writer(g, tmp_path / "face")
+
+
+@pytest.mark.parametrize("dtype", ["uint8", "int32"])
+def test_gltf_axis_map_uses_float_values_of_numpy_integers(tmp_path, dtype):
+    """Issue #5962 point 1. (x, y, z) -> (x, z, -y) on the float values, not on
+    the NumPy scalar: uint8 y = 1 gave z = 255 (winding reversed) and int32
+    y = -2**31 stayed -2**31. Hand: uint8 unit square -> z in [-1, 0];
+    int32 square with y in [-2**31, 0] -> z in [0, 2**31] (exact in float32)."""
+    np = pytest.importorskip("numpy")
+    if dtype == "uint8":
+        sq, lo, hi = SQ, [0.0, 0.0, -1.0], [1.0, 0.0, 0.0]
+    else:
+        x, y = 2**30, -(2**31)
+        sq, lo, hi = ((0, y, 0), (x, y, 0), (x, 0, 0), (0, 0, 0)), [0.0, 0.0, 0.0], [2.0**30, 0.0, 2.0**31]
+    pts = tuple(tuple(getattr(np, dtype)(v) for v in p) for p in sq)
+    g = CadGeometry(pts, (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
+    write_gltf(g, tmp_path / "face.gltf")
+    doc = json.loads((tmp_path / "face.gltf").read_text(encoding="utf-8"))
+    assert doc["accessors"][0]["min"] == lo and doc["accessors"][0]["max"] == hi
+    data = base64.b64decode(doc["buffers"][0]["uri"].split(",", 1)[1])
+    got = [struct.unpack_from("<3f", data, 12 * k) for k in range(4)]
+    assert got == [(float(a), float(c), -float(b)) for a, b, c in sq]
+    a, b, c = got[:3]  # first fan triangle faces glTF +Y (CAD +Z)
+    assert (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]) > 0
+
+
+@pytest.mark.parametrize("writer", [write_stl, write_gltf])
+@pytest.mark.parametrize("kind", ["Fraction", "Decimal"])
+def test_refuses_collinear_rational_triangle(tmp_path, writer, kind):
+    """Issue #5962 point 2. (0, 0), (1/2, 1/10), (5/2, 1/2) lie on y = x/5:
+    exact double area 1/2 x 1/2 - 1/10 x 5/2 = 0. Rounded to binary64 first,
+    1/10 and 1/2 x 5/2 no longer cancel and the triangle was exported."""
+    from decimal import Decimal
+    from fractions import Fraction
+
+    T = Fraction if kind == "Fraction" else Decimal
+    pts = ((T(0), T(0), T(0)), (T(1) / 2, T(1) / 10, T(0)), (T(5) / 2, T(1) / 2, T(0)))
+    g = CadGeometry(pts, (GeometryEntity("triangle", (0, 1, 2)),), M, "obj")
+    with pytest.raises(CadExportError, match="zero-area"):
+        writer(g, tmp_path / "line")
+    assert not (tmp_path / "line").exists()
+
+
+@pytest.mark.parametrize("bad", ["NaN", "Infinity"])
+def test_refuses_non_finite_decimal(tmp_path, bad):
+    from decimal import Decimal
+
+    pts = [tuple(Decimal(v) for v in p) for p in SQ]
+    pts[2] = (Decimal(1), Decimal(bad), Decimal(0))
+    g = CadGeometry(tuple(pts), (GeometryEntity("polygon", (0, 1, 2, 3)),), M, "obj")
+    with pytest.raises(CadExportError, match="not finite"):
+        write_stl(g, tmp_path / "face")

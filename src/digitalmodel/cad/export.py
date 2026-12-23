@@ -41,6 +41,7 @@ import json
 import math
 import numbers
 import struct
+from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
@@ -59,8 +60,9 @@ def _exact(point) -> list[Fraction]:
     """The point's coordinates as exact rationals.
 
     Integers (including NumPy integer types) are taken whole, so no fixed-width
-    product can overflow; any other real (float, NumPy float32) through its
-    exact binary value. A missing or non-finite coordinate refuses the export.
+    product can overflow; Fraction and Decimal values are kept exact, so a
+    collinear rational face stays collinear; any other real (float, NumPy
+    float32) through its exact binary value. A missing or non-finite coordinate refuses the export.
     """
     if len(point) != 3:
         raise CadExportError(f"point {tuple(point)!r} does not have three coordinates")
@@ -68,6 +70,14 @@ def _exact(point) -> list[Fraction]:
     for x in point:
         if isinstance(x, numbers.Integral):
             out.append(Fraction(int(x)))
+            continue
+        if isinstance(x, numbers.Rational):  # e.g. Fraction: kept exact
+            out.append(Fraction(int(x.numerator), int(x.denominator)))
+            continue
+        if isinstance(x, Decimal):
+            if not x.is_finite():
+                raise CadExportError(f"coordinate {tuple(point)!r} is not finite")
+            out.append(Fraction(x))
             continue
         try:
             f = float(x)
@@ -251,8 +261,12 @@ def write_stl(geometry: CadGeometry, destination: str | Path) -> dict:
 
 
 def to_gltf_axes(point: Point3D) -> tuple[float, float, float]:
-    """CAD Z-up metres to glTF Y-up metres: (x, y, z) -> (x, z, -y)."""
-    x, y, z = point
+    """CAD Z-up metres to glTF Y-up metres: (x, y, z) -> (x, z, -y).
+
+    Negation is applied to Python floats, so a NumPy integer coordinate cannot
+    wrap (uint8 1 -> 255, int32 -2**31 -> -2**31).
+    """
+    x, y, z = (float(c) for c in point)
     return (x, z, -y)
 
 
@@ -261,7 +275,7 @@ def write_gltf(geometry: CadGeometry, destination: str | Path) -> dict:
     triangles, skipped = surface_triangles(geometry)
     used = sorted({i for tri in triangles for i in tri})
     remap = {old: new for new, old in enumerate(used)}
-    positions = [to_gltf_axes(geometry.points[i]) for i in used]
+    positions = [to_gltf_axes(stored_point(geometry.points[i])) for i in used]
     pos_bytes = b"".join(struct.pack("<3f", *p) for p in positions)
     idx_bytes = b"".join(struct.pack("<3I", *(remap[i] for i in tri)) for tri in triangles)
     data = pos_bytes + idx_bytes
