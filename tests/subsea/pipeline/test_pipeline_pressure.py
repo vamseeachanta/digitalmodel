@@ -448,21 +448,68 @@ class TestDnvWallThickness:
 
     def test_refuses_wall_at_or_above_half_diameter_from_pressure(self):
         """Issue #6172 case 1: hand check t = 0.0300282 m > D/2 = 0.025 m."""
-        mat = PipeMaterial("L245", 155.0, 155.0)
+        mat = PipeMaterial("synthetic-155/155", 155.0, 155.0)  # test values, not grade data
         with pytest.raises(ValueError, match=r"D/2.*p_d=200\.0.*D=0\.05"):
             dnv_wall_thickness(200.0, 0.0, 0.05, mat, "high", t_corr=0.0, fab_tol_pct=12.5)
 
     def test_refuses_wall_at_or_above_half_diameter_from_corrosion(self):
         """Issue #6172 case 2: the corrosion allowance alone exceeds D/2."""
-        mat = PipeMaterial("L245", 245.0, 300.0)
+        mat = PipeMaterial("synthetic-245/300", 245.0, 300.0)  # test values, not grade data
         with pytest.raises(ValueError, match=r"D/2.*t_corr=0\.025"):
             dnv_wall_thickness(0.5, 0.0, 0.01, mat, "normal", t_corr=0.025, fab_tol_pct=0.0)
 
     def test_wall_just_below_half_diameter_is_returned(self, x65):
-        """A thick but hollow wall is still returned and passes the checking functions."""
+        """A thick but hollow wall is returned as a geometry only (no check claimed).
+
+        p_d = 0 leaves no pressure wall, so the effective wall t - t_corr is 0 and
+        dnv_pressure_containment_check refuses it; see the next test for a check.
+        """
         D = 0.05
         t = dnv_wall_thickness(0.0, 0.0, D, x65, "normal", t_corr=0.0245, fab_tol_pct=0.0)
         assert t == pytest.approx(0.0245) and 2.0 * t < D
+
+    def test_thick_wall_below_half_diameter_passes_its_own_check(self, x65):
+        """#6209 read, point 2: a thick returned wall with a positive effective wall.
+
+        Hand check, X65, p_d = 10 MPa, D = 0.05 m, t_corr = 0.024 m, no tolerance:
+        q = 1.1 x 10 x 1.15 x 1.138 = 14.3957 MPa; f_cb = 0.96 x 448 = 430.08 MPa;
+        t1 = 0.05 x 14.3957 / (14.3957 + 4 x 430.08 / sqrt(3)) = 0.000714339649504764 m;
+        t = 0.024714339649504764 m, 2t = 0.0494287 m < D. The check at
+        p_li = 11 MPa gives p_b = 14.3957, allowable 14.3957 / 1.3087 = 11.0, u = 1.
+        """
+        D, t_corr = 0.05, 0.024
+        t = dnv_wall_thickness(10.0, 0.0, D, x65, "normal", t_corr=t_corr, fab_tol_pct=0.0)
+        assert t == pytest.approx(0.024714339649504764, rel=1e-12)
+        assert 2.0 * t < D and t - t_corr > 0.0
+        result = dnv_pressure_containment_check(
+            GAMMA_INC * 10.0, D, t, x65, "normal", t_corr=t_corr, t_fab_neg=0.0,
+        )
+        assert result["p_b"] == pytest.approx(14.3957, rel=1e-12)
+        assert result["p_b_allowable"] == pytest.approx(11.0, rel=1e-12)
+        assert result["utilization"] == pytest.approx(1.0, rel=1e-12)
+        assert result["pass"] is True
+
+    # --- #6209 read, point 1: overflow must not return NaN -----------------
+
+    @pytest.mark.parametrize(
+        "p_d, p_e, D",
+        [
+            (1.6e308, 0.0, 0.5),                      # review case: q overflows
+            (np.float64(1.6e308), np.int64(0), 0.5),  # same, NumPy scalars
+            (1.7e308, 1.7e308, 0.5),                  # 1.1 p_d overflows before p_e
+            (1.6e308, 0.0, 1.0e300),                  # q and D both huge
+        ],
+    )
+    def test_overflowing_pressure_is_refused_not_nan(self, x65, p_d, p_e, D):
+        # In real arithmetic t1 -> D as q -> inf, so the wall is beyond D/2.
+        with pytest.raises(ValueError, match=r"D/2.*p_d=1\.[67]e\+308"):
+            dnv_wall_thickness(p_d, p_e, D, x65)
+
+    def test_largest_int64_pressure_is_refused_with_finite_wall(self, x65):
+        # q = 1.1 x 9.223e18 x 1.15 x 1.138 = 1.328e19 MPa; t1 = 0.5 / (1 + 993.2 / q)
+        # = 0.5 m to 1e-16, so t = (0.5 + 0.001) / 0.875 = 0.5726 m > 0.25 m.
+        with pytest.raises(ValueError, match=r"t_min=0\.5725714285714\d*"):
+            dnv_wall_thickness(np.int64(np.iinfo(np.int64).max), np.int32(0), 0.5, x65)
 
 
 # ---------------------------------------------------------------------------

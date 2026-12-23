@@ -284,8 +284,8 @@ def dnv_wall_thickness(
     Raises:
         ValueError: If safety_class or either sizing allowance is invalid; if
             p_d or p_e is not a finite nonnegative number or D is not a finite
-            positive number; or if the required wall reaches D/2, so that no
-            hollow pipe of diameter D meets the criterion.
+            positive number; or if the required wall reaches D/2 or is not
+            finite, so that no hollow pipe of diameter D meets the criterion.
     """
     _validate_safety_class(safety_class)
     try:
@@ -300,16 +300,19 @@ def dnv_wall_thickness(
     # Only the incidental internal pressure carries gamma_inc; p_e is credited once.
     p_req = max(p_d * GAMMA_INC - p_e, 0.0) * GAMMA_M * gsc
     f_cb = _characteristic_burst_strength(mat)
-    # Invert p_b = 2 t1 / (D - t1) * 2 / sqrt(3) * f_cb for t1.
-    t_bare = p_req * D / (4.0 / math.sqrt(3.0) * f_cb + p_req)
+    # Invert p_b = 2 t1 / (D - t1) * 2 / sqrt(3) * f_cb for t1. Written as
+    # D / (1 + k / p_req), not p_req D / (k + p_req): a p_req that overflows to
+    # inf then gives the limit t1 = D instead of inf/inf = NaN (#6209 read).
+    t_bare = D / (1.0 + 4.0 / math.sqrt(3.0) * f_cb / p_req) if p_req > 0.0 else 0.0
     # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
     # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
     t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
     # The checking functions refuse t_nom >= D/2; no hollow pipe meets the criterion.
-    if 2.0 * t_min >= D:
+    # A nonfinite wall is refused too, never returned.
+    if not math.isfinite(t_min) or 2.0 * t_min >= D:
         raise ValueError(
-            f"required wall t_min={t_min} reaches D/2 ({D / 2.0}); no pipe of this "
-            f"diameter meets the criterion (p_d={p_d}, p_e={p_e}, D={D}, "
+            f"required wall t_min={t_min} is not finite or reaches D/2 ({D / 2.0}); "
+            f"no pipe of this diameter meets the criterion (p_d={p_d}, p_e={p_e}, D={D}, "
             f"SMYS={mat.SMYS}, SMTS={mat.SMTS}, safety_class={safety_class!r}, "
             f"t_corr={t_corr}, fab_tol_pct={fab_tol_pct})"
         )
