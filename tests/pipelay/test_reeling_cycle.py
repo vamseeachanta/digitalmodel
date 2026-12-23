@@ -197,3 +197,99 @@ class TestUnusualInputs:
             FibreSection(sec).history([])
         with pytest.raises(ValueError):
             FibreSection(sec, n_radial=0)
+
+
+class TestStraightenerSensitivity:
+    """Residual curvature against the straightener setting (#5870, third slice).
+
+    Comparators: the fibre-state model (independent of Masing); the closed form
+    of the elastic reverse range, where the residual equals the springback
+    residual ``kappa_r - M(kappa_r) / EI``; zero at the zero-residual setting.
+    """
+
+    @pytest.mark.parametrize("ks", [KR, 0.05, 0.0, -0.01, -0.021, -0.04, -KR, -0.2])
+    def test_matches_fibre_model(self, ks):
+        from digitalmodel.pipelay.reeling_cycle import residual_curvature_after_straightener
+
+        sec = _sec()
+        fs = FibreSection(sec)
+        fs.history([KR, ks])
+        ref = fs.unload()["curvature_1_per_m"]
+        got = residual_curvature_after_straightener(sec, KR, ks)
+        assert got == pytest.approx(ref, abs=2e-4 * sec.yield_curvature_1_per_m)
+
+    def test_elastic_reverse_range_keeps_springback_residual(self):
+        from digitalmodel.pipelay.reeling_cycle import residual_curvature_after_straightener
+
+        sec = _sec()
+        spring = springback_residual_curvature(sec, KR)
+        # Reverse bend smaller than 2 kappa_y is elastic: no straightening.
+        ks = KR - 1.9 * sec.yield_curvature_1_per_m
+        got = residual_curvature_after_straightener(sec, KR, ks)
+        assert got == pytest.approx(spring, rel=1e-9)
+
+    def test_zero_at_zero_residual_setting(self):
+        from digitalmodel.pipelay.reeling_cycle import residual_curvature_after_straightener
+
+        sec = _sec()
+        ks0 = straightener_curvature_for_zero_residual(sec, KR)
+        assert residual_curvature_after_straightener(sec, KR, ks0) == pytest.approx(
+            0.0, abs=1e-10
+        )
+
+    def test_table_and_equivalent_efficiency(self):
+        from digitalmodel.pipelay.reeling_cycle import straightener_sensitivity
+
+        sec = _sec()
+        ks0 = straightener_curvature_for_zero_residual(sec, KR)
+        rows = straightener_sensitivity(sec, KR, [np.int32(0), np.float32(ks0), ks0])
+        assert [set(r) for r in rows] == [
+            {"straightener_curvature_1_per_m", "residual_curvature_1_per_m",
+             "equivalent_efficiency"}
+        ] * 3
+        # Straighten to zero curvature: residual 0.0208 1/m (Table 2), so the
+        # equivalent efficiency is 1 - 0.0208 / 0.125 = 0.834, not 0.95.
+        assert rows[0]["residual_curvature_1_per_m"] == pytest.approx(0.0208, abs=5e-5)
+        assert rows[0]["equivalent_efficiency"] == pytest.approx(
+            1.0 - rows[0]["residual_curvature_1_per_m"] / KR, rel=1e-12
+        )
+        assert rows[0]["equivalent_efficiency"] == pytest.approx(0.834, abs=1e-3)
+        assert rows[2]["equivalent_efficiency"] == pytest.approx(1.0, abs=1e-9)
+        assert isinstance(rows[1]["residual_curvature_1_per_m"], float)
+
+    def test_steep_near_zero_residual_setting(self):
+        from digitalmodel.pipelay.reeling_cycle import residual_curvature_after_straightener
+
+        sec = _sec()
+        ks0 = straightener_curvature_for_zero_residual(sec, KR)
+        d = 0.01 * abs(ks0)  # 1 % change in straightener curvature
+        spread = residual_curvature_after_straightener(
+            sec, KR, ks0 + d
+        ) - residual_curvature_after_straightener(sec, KR, ks0 - d)
+        # Slope 1 - M'/EI: only the elastic core stiffens the reverse-plastic
+        # section, so a setting error passes almost fully into the residual.
+        assert 0.95 < spread / (2.0 * d) < 1.0
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+    def test_non_finite_rejected(self, bad):
+        from digitalmodel.pipelay.reeling_cycle import (
+            residual_curvature_after_straightener,
+            straightener_sensitivity,
+        )
+
+        sec = _sec()
+        with pytest.raises(ValueError):
+            residual_curvature_after_straightener(sec, KR, bad)
+        with pytest.raises(ValueError):
+            residual_curvature_after_straightener(sec, bad, 0.0)
+        with pytest.raises(ValueError):
+            straightener_sensitivity(sec, KR, [0.0, bad])
+
+    def test_empty_and_zero_reel_rejected(self):
+        from digitalmodel.pipelay.reeling_cycle import straightener_sensitivity
+
+        sec = _sec()
+        with pytest.raises(ValueError):
+            straightener_sensitivity(sec, KR, [])
+        with pytest.raises(ValueError):
+            straightener_sensitivity(sec, 0.0, [0.0])
