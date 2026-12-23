@@ -631,6 +631,35 @@ class TestFindPeaks:
         with pytest.raises(ValueError, match="frequency"):
             SpectralAnalyzer().find_peaks(s, min_distance=1.0)
 
+    def test_min_distance_infinite_frequency_raises(self):
+        s = self._nonuniform_spectrum()
+        s.loc[6, "frequency"] = np.inf
+        with pytest.raises(ValueError, match="frequency"):
+            SpectralAnalyzer().find_peaks(s, min_distance=1.0)
+
+    # -- the slack must not grow with the absolute frequency --
+
+    @staticmethod
+    def _two_peak_indices(freq, min_distance):
+        # Peaks at indices 1 (power 2) and 3 (power 1).
+        s = pd.DataFrame({"frequency": freq, "power": [0, 2, 0, 1, 0]})
+        peaks = SpectralAnalyzer().find_peaks(s, min_distance=min_distance)
+        return [int(np.flatnonzero(s["frequency"].values == f)[0])
+                for f in peaks["frequency"]]
+
+    @pytest.mark.parametrize("offset", [0.0, 1e6, 1e12, 1e15])
+    def test_min_distance_2hz_gap_rejected_at_3hz_any_offset(self, offset):
+        # Peaks 2 Hz apart (exact in binary64 at every offset); 3 Hz needed.
+        freq = offset + np.arange(5, dtype=float)
+        assert self._two_peak_indices(freq, 3) == [1]
+
+    @pytest.mark.parametrize("offset", [0.0, 1e6, 1e9])
+    def test_min_distance_translated_grid_same_indices(self, offset):
+        # 10 and 15 Hz (+offset) are exactly 5 Hz apart on this grid.
+        freq = offset + 7.5 + 2.5 * np.arange(5)
+        assert self._two_peak_indices(freq, 5.000000001) == [1]
+        assert self._two_peak_indices(freq, 5.0) == [1, 3]
+
     def test_min_distance_missing_power_column_raises(self):
         s = self._nonuniform_spectrum().drop(columns="power")
         with pytest.raises(KeyError, match="power"):

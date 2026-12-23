@@ -401,17 +401,20 @@ class SpectralAnalyzer:
         Greedy, as scipy's sample-distance rule: visit peaks from the
         highest power down (ties: lower index first) and drop any peak
         closer than ``min_distance`` Hz to one already kept. A gap equal
-        to ``min_distance`` is kept; the gap is compared with a few ULPs
-        of slack so that grid round-off (for example 15.0 - 10.0 on a
-        0.001 Hz FFT grid) does not turn an exact gap into a short one.
+        to ``min_distance`` is kept. The slack is 8 ULPs of
+        ``min_distance`` only; a rejected gap is below ``min_distance``,
+        so this also bounds the slack relative to the gap. The slack does
+        not grow with the absolute frequency, so translating a grid
+        without changing its gaps does not change which peaks are kept.
+        Round-off in the frequency values themselves is not absorbed:
+        the gap is the binary64 difference of the two values.
         """
         f = freq[peak_indices]
         order = np.argsort(-power[peak_indices], kind="stable")
-        eps = np.finfo(float).eps
+        cutoff = min_distance * (1.0 - 8 * np.finfo(float).eps)
 
         def too_close(a: float, b: float) -> bool:
-            slack = 8 * eps * max(abs(a), abs(b), min_distance)
-            return abs(a - b) < min_distance - slack
+            return abs(a - b) < cutoff
 
         # The nearest kept frequency on each side of a candidate is the
         # closest one on that side, so checking those two is enough.
