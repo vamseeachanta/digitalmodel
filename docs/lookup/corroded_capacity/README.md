@@ -1,0 +1,153 @@
+# Corroded pipe remaining strength: lookup table (pilot P14, module 27)
+
+**Answer.** There are two tables with 630,832 cells in total. The full table (590,976 cells) sweeps four module functions. The dense ratio table (39,856 cells) is the one to interpolate in. Each cell is checked against 77 invariants. One invariant breaks: "a through-wall defect gives zero or a refusal". It breaks in three of the six pressure columns, and only at d = t:
+
+| Function | Cells at d = t | Positive at d = t | Fraction of intact | Issue |
+|---|---|---|---|---|
+| `corroded_pipe.b31g_original` | 10,944 | 7,776 (all with z ≤ 20) | 0.398 to 0.998 | #6406 (new) |
+| `corroded_pipe.modified_b31g` | 10,944 | 10,944 | 0.152 to 0.996 | #6406 (new) |
+| `dnv_rp_f101.dnv_f101_single_defect` (Part B) | 10,944 | 10,944 | 0.0010 to 0.721 | #6035 (open; the table adds the 72 % short-defect case) |
+| `dnv_rp_f101.dnv_f101_psf` (Part A), three classes | 10,944 | 0 | 0 | none |
+
+Below d = t, nothing breaks in any cell:
+
+- a deeper or longer defect never raises any pressure;
+- a defect of zero depth gives the intact pressure exactly (B31G, Modified B31G, Part B);
+- no pressure is above its intact pressure (Part A: γ_m × intact);
+- a thinner wall never raises the pressure, and a higher grade never lowers it;
+- Part A gives high ≤ normal ≤ low safety class;
+- the validity flags are set beyond d/t 0.80 (B31G) and 0.85 (DNV), and only there;
+- the ratio columns do not change with D, D/t or grade (to 1e-12).
+
+Eight cells were hand-calculated (Table 3). All match to 10 significant figures. The Deckhand `corrosion_capacity` tool ports Part B. It agrees with the module in all 43 captured cases: 123 values, largest relative difference 0. It refuses the 3 cases above d/t 0.85, where the module returns a flagged number. Twenty-two unusual inputs (NaN, infinity, zero, negative, booleans, d > t, L = 0) behave as expected in all four functions. NumPy int64, float32 and float64 inputs give the same results as floats.
+
+No module is changed.
+
+## How to read the tables
+
+- Build: `python scripts/lookup/build_corroded_capacity_table.py`. It takes about 3 minutes; the full-table sweep is about 75 s of that. It writes CSV, Parquet and meta files to the git-ignored `reports/lookup/corroded_capacity/`. The full table is 238 MB as CSV and 12 MB as Parquet; prefer the Parquet file. `summary.json` here holds the counts, regions, hand cells, timing and errors.
+- **For a value, use the ratio table**, then multiply by the method's intact pressure:
+  - B31G: intact = 2 (1.1 SMYS) t / D;
+  - Modified B31G: intact = 2 (SMYS + 10,000 psi) t / D;
+  - DNV Part B: intact = 2 t SMTS / (D − t);
+  - DNV Part A (normal class): `dnva_normal_ratio` × 2 t SMTS / (D − t). That product already includes γ_m.
+  - The ratio columns are `b31g_rsf`, `mb31g_rsf`, `dnvb_rsf` and `dnva_normal_ratio`.
+  - `lookup(ratio_table, {"d_t": .., "L_ratio": .., **corroded_capacity.RATIO_SLICE})`.
+  - Against 2,000 random direct calls, the median ratio error is 4e-7 to 9e-6. The worst is 3.4e-4 for B31G, Modified B31G and Part B, and 2.2 % for Part A next to its depth limit.
+- **The full table** holds pressures in psi for each grade. Its d/t and L axes are coarser, because every new node there costs 288 cells. Interpolated pressures have a median error of 1.8 to 2.0 % and a worst error of 4.3 to 8.2 %. Read it at its nodes, or use it to see how the result changes between neighbouring inputs (`spread`).
+- When `lookup` lists `outside_grid` or `flag_boundary`, call `corroded_capacity.cell(d_t, L_ratio, D_t, D_in, smys_psi)` directly. The flags are `b31g_flagged`, `dnv_flagged`, `b31g_long` (z > 20), `mb31g_long` (z > 50), `dnva_limit_<class>` and `*_refused`.
+- `smys_psi` is a grade category (X42 to X80). Read it at its nodes only: between grades, the DNV columns are not any grade.
+- One lookup takes about 120 µs and one direct cell about 48 µs. The table is for review and screening, not for speed.
+
+### Axes
+
+| Axis | Values |
+|---|---|
+| `d_t` (d/t) | 0 to 1 in steps of 0.05; probes at 0.80 (1 + 5e-9), 0.85 (1 + 5e-9), 0.999 (Part B clamp) and the Part A depth limits 0.678614 (high), 0.701587 (normal), 0.753084 (low). After refinement, 54 values in the full table and 212 in the ratio table. |
+| `L_ratio` (L / sqrt(D t)) | 0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50; probes at sqrt(20) and sqrt(50), each × (1 ± 5e-9). After refinement, 38 values (full) and 188 (ratio). |
+| `D_t` (D/t) | 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 70, 100, 150 |
+| `D_in` | 4.5, 24, 48 in |
+| `smys_psi` | X42 to X80: 42,000, 46,000, 52,000, 56,000, 60,000, 65,000, 70,000, 80,000 psi. The DNV columns use SMTS 60,200, 63,100, 66,700, 71,100, 75,400, 77,600, 82,700, 90,600 psi. |
+
+The ratio table is built on D/t 20, D 24 in and X65. The full table shows that any other slice gives the same ratios.
+
+Fixed inputs:
+
+- Part A: 2010 tables, relative depth sizing, StD[d/t] 0.08, so ε_d = 1.00312 and γ_d = 1.2 / 1.27904 / 1.31776 (low / normal / high). γ_m is 0.79 / 0.74 / 0.70.
+- B31G safe pressure: P_f / 1.39, the module's default. It is not in the table; divide by 1.39.
+- Part B allowable: 0.648 × capacity (F1 0.9 × F2 0.72). It is not in the table either.
+
+Refinement adds a midpoint where a ratio column changes by more than 0.02 (full) or 0.002 (ratio table) between neighbours, or where a flag flips. Both tables stopped at their cell caps (600,000 and 40,000), after 2 and 4 passes.
+
+### Not covered
+
+- RSTRENG (`rstreng_effective_area`) takes a measured depth profile, not one depth and one length.
+- Interacting defects, combined loads, the 2015 Part A tables (which the module marks as not checked), absolute sizing, and other StD values.
+- ORNL (Sect. E.1.2) says the B31G and Modified B31G flow stresses do not hold for grades such as X80 whose tensile strength is below the assumed flow stress. The module accepts X80 for both without a flag, and the table includes it. This is a single-source note, so no issue was opened.
+- The module states no D/t range. At D/t 1.01, Part B returns 15.4 million psi: 2 t f_u / (D − t) has no upper bound as D/t falls toward 1. The table stays within D/t 5 to 150.
+
+## Table 1: invariants (77 per cell)
+
+For each of the six pressure columns (`b31g_pf_psi`, `mb31g_pf_psi`, `dnvb_cap_psi`, `dnva_{low,normal,high}_psi`):
+
+- finite unless refused;
+- not negative;
+- not above intact (Part A: γ_m × intact);
+- zero or refused at d = t;
+- non-increasing in d/t and in L;
+- non-increasing in D/t;
+- non-decreasing in grade.
+
+For B31G, Modified B31G and Part B: equal to intact at d = 0.
+
+Part A at d = 0 is below γ_m × intact by design, because StD 0.08 adds ε_d StD = 0.0802 to the depth. With StD ≤ 0.04 it is exactly γ_m × intact, and a test checks this.
+
+Also:
+
+- the class order (high ≤ normal ≤ low);
+- the flags against the d/t limits;
+- for each ratio column, independence of D, D/t and grade (in both directions, rel 1e-12).
+
+| Invariant broken | Base grid (178,848 cells) | Full table (590,976) | Ratio table (39,856) |
+|---|---|---|---|
+| through-wall: `b31g_pf_psi` | 3,456 | 7,776 | 121 |
+| through-wall: `mb31g_pf_psi` | 6,624 | 10,944 | 188 |
+| through-wall: `dnvb_cap_psi` | 6,624 | 10,944 | 188 |
+| any other of the 77 | 0 | 0 | 0 |
+| distinct cells | 6,624 | 10,944 | 188 |
+
+## Table 2: why the through-wall cells break
+
+- **B31G and Modified B31G (#6406).** The defect area is idealised as 2/3 dL (B31G) or 0.85 dL (Modified B31G). At d = t this leaves A/A0 = 2/3 or 0.85, so the formula keeps a ligament that is not there. For short defects (M → 1) the pressure approaches the intact pressure. Above z = 20, B31G uses the long-defect form (1 − d/t), which gives 0. The same module's `b31g_original_allowable_length` returns 0 for d/t > 0.80.
+- **Part B (#6035).** The formula gives 0 at d/t = 1, but `_capacity` clamps d/t at 0.999. With Q close to 1 the clamp leaves up to 72.1 % of intact: at L/sqrt(Dt) = 0.05, Q = 1.000387 and (1 − 0.999)/(1 − 0.999/Q) = 0.721.
+- **Part A** returns 0 wherever γ_d (d/t)* ≥ 1, which includes every d = t cell.
+
+## Table 3: hand calculations
+
+These were done without the repository code, in inches and psi.
+
+| # | Cell (d/t, L/√Dt, D/t, D, grade) | Method | Working | Hand | Table |
+|---|---|---|---|---|---|
+| H1 | 0.5, 1, 50, 24, X52 | B31G | S = 57,200; intact 2 S t/D = 2,288.0; z = 1, M = √1.8 = 1.341641; A/A0 = 1/3; P = 2,288 (2/3)/(1 − (1/3)/1.341641) | 2,029.5887 | 2,029.5887 |
+| H2 | 0.6, 5, 40, 48, X60 | B31G, z = 25 > 20 | S = 66,000; intact 3,300.0; P = 3,300 (1 − 0.6) | 1,320.0 | 1,320.0 |
+| H3 | 0.4, 3, 30, 24, X65 | Mod. B31G | S = 75,000; intact 5,000.0; z = 9, M = √(1 + 5.6475 − 0.273375) = 2.524703; A/A0 = 0.34; P = 5,000 (0.66)/(1 − 0.34/2.524703) | 3,813.5710 | 3,813.5710 |
+| H4 | 0.7, 10, 15, 4.5, X42 | Mod. B31G, z = 100 > 50 | S = 52,000; intact 6,933.33; M = 0.032 × 100 + 3.3 = 6.5; A/A0 = 0.595; P = 6,933.33 (0.405)/(1 − 0.595/6.5) | 3,090.9399 | 3,090.9399 |
+| H5 | 0.5, 2, 20, 24, X70 | DNV Part B | f_u = 82,700; t = 1.2; intact 2 t f_u/(D − t) = 8,705.263; Q = √(1 + 0.31 × 4) = 1.496663; P = 8,705.263 (0.5)/(1 − 0.5/1.496663) | 6,536.2341 | 6,536.2341 |
+| H6 | 0.3, 2, 30, 24, X65 | DNV Part A, normal | γ_d = 1 + 4.6(0.08) − 13.9(0.08)² = 1.27904; ε_d = −1.33 + 37.5(0.08) − 104.2(0.08)² = 1.00312; (d/t)* = 0.38025; γ_d (d/t)* = 0.486354; intact 5,351.724; Q 1.496663; P = 0.74 × 5,351.724 (1 − 0.486354)/(1 − 0.486354/1.496663) | 3,013.4152 | 3,013.4152 |
+| H7 | 1.0, 2, 50, 24, X65 | Mod. B31G, through-wall | S = 75,000; intact 3,000; z = 4, M = √(1 + 2.51 − 0.054) = 1.859032; P = 3,000 (0.15)/(1 − 0.85/1.859032) | 829.0762 | 829.0762 |
+| H8 | 1.0, 2, 50, 24, X65 | B31G, through-wall | S = 71,500; intact 2,860; M = √4.2 = 2.049390; P = 2,860 (1/3)/(1 − (2/3)/2.049390) | 1,412.9737 | 1,412.9737 |
+
+The Part B capacity at the H7/H8 cell is 9.525 psi (#6035), and Part A gives 0.
+
+## Deckhand tool check
+
+- `corrosion_capacity` ports `dnv_f101_single_defect` (the unfactored Part B capacity).
+- The live service reported website commit `c6f946f9`. The 43 cases were captured from that commit's `mcp-server/local.js`. One live call matched the local server exactly: D 24, t 0.5, d 0.25, L 6 in, SMTS 77,600 psi gives 2,579.4159 psi.
+- The cases are 36 grid cells (four grades × three geometries × three depth and length pairs) and seven probes: zero depth, d/t 0.85 exactly, 0.85 (1 + 5e-9), 0.9, d = t, L/√Dt 0.05 and 30.
+- Capacity, intact pressure and Q agree in every accepted case, with a largest relative difference of 0.
+- The tool accepts d/t = 0.85 and refuses the 3 cases above it. The module flags those 3 instead of refusing them; at d = t it returns 7.0 psi (#6035). This counts as agreement, because the tool is the stricter of the two.
+- The captured cases are in `deckhand_capture.json`. `tests/lookup/test_corroded_capacity_lookup.py` re-checks them.
+
+## Sources
+
+These are values only; no licensed text is reproduced. Each value was read in the public documents below:
+
+- [DNV-RP-F101 (October 2010)](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/RP-F101.pdf), DNV's own PDF;
+- the April 1999 RP-F101 text in the former US Minerals Management Service report [TA&R 265AH](https://webarchive.library.unt.edu/web/20120921100106/http:/www.boemre.gov/tarprojects/265/265AH.pdf);
+- [ORNL/TM-2019/1192](https://info.ornl.gov/sites/publications/Files/Pub126720.pdf) (Oak Ridge National Laboratory, 2019);
+- Kiefner and Zelenak's report on PHMSA's research site ([Project 89, Section 8](https://primis.phmsa.dot.gov/rd/FileGet/323/Projno89_FinalRpt_11_Section_8_KiefnerRpt.pdf));
+- [49 CFR 192.111](https://www.ecfr.gov/current/title-49/part-192/section-192.111).
+
+| Value | Source 1 | Source 2 | Status |
+|---|---|---|---|
+| B31G: S = 1.1 SMYS, area 2/3 dL, M = √(1 + 0.8 z) for z ≤ 20, (1 − d/t) above | ORNL Sect. 2.1.1, 2.2.1, Eq. 6 and Table 3.1 | Kiefner, p. 5 | confirmed |
+| Modified B31G: S = SMYS + 10,000 psi, 0.85 dL, M = √(1 + 0.6275 z − 0.003375 z²) for z ≤ 50, 0.032 z + 3.3 above | ORNL Eq. 10, 11, 15 and Table 3.1 | Kiefner, p. 5 | confirmed |
+| DNV Part B: P = 2 t f_u/(D − t) (1 − d/t)/(1 − d/(tQ)), Q = √(1 + 0.31 (L/√Dt)²) | DNV 2010 Sec. 8.2 Step 1 | Kiefner, p. 6 ("DNV 2000") | confirmed |
+| DNV: depth limit 85 % of t; grades up to X80; F1 = 0.9 | DNV 2010 Sec. 1.8 and 8.2 | TA&R 265AH Sec. 1 and 6.2 | confirmed |
+| Part A γ_m 0.79 / 0.74 / 0.70 (relative sizing); γ_d polynomials for low, normal and high | DNV 2010 Tables 3-2, 3-7 and 3-8 | TA&R 265AH Tables 2.3 and 2.5 | confirmed |
+| Part A ε_d = −1.33 + 37.5 a − 104.2 a² for 0.04 < a ≤ 0.16 (1.0 at a = 0.08) | DNV 2010 Tables 3-7 and 3-8 | second source not readable (the 1999 table is an image) | **assumed** |
+| B31G limit d ≤ 0.80 t | ORNL Sect. 2.1.1 | no second public source found | **assumed** |
+| Safety factor 1.39 = 1/0.72; class 1 design factor 0.72 | ORNL, PDF p. 41 (factor of safety 1.39) | 49 CFR 192.111 (class 1, F = 0.72) | confirmed |
+| SMYS = grade number in ksi; PSL2 SMTS per grade | module grade matrix (`materials.grades`) | not re-checked here | **assumed** |
+
+No unofficial copy of any standard was used. ASME B31G and API 5L themselves were not read: they are not free.
