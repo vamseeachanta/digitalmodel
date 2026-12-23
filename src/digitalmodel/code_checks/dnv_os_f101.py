@@ -141,14 +141,17 @@ def local_buckling_lcc(
         is the (collapse) pressure acting; ``pressure_capacity`` should then be
         the collapse resistance Pc. For the internal regime it is the minimum
         internal pressure pmin / external pressure, and ``pressure_capacity``
-        should be the burst resistance Pb.
+        is the burst term set out below.
     moment_capacity : float
-        Plastic moment capacity Mp [moment].
+        Plastic moment capacity [moment]. Pass alpha_c M_p (Eq. 5.22); pass
+        raw M_p only when alpha_c = 1 is intended.
     axial_capacity : float
-        Plastic axial capacity Sp [force].
+        Plastic axial capacity [force]. Pass alpha_c S_p; raw S_p only when
+        alpha_c = 1 is intended.
     pressure_capacity : float
-        Pressure resistance: alpha_c p_b / alpha_p (or p_b) for the internal
-        regime, collapse p_c for the external regime [pressure].
+        Pressure resistance [pressure]. Internal regime: alpha_c p_b / alpha_p
+        (Eqs. 5.22-5.24); raw p_b only when alpha_c = alpha_p = 1 is intended.
+        External regime: collapse p_c, no alpha factors.
     gamma_m : float, optional
         Material resistance factor. Default 1.15 (ULS).
     gamma_sc : float, optional
