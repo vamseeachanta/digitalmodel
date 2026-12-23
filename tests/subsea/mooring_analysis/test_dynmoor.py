@@ -1036,7 +1036,9 @@ class TestFendersAndWind:
         ],
     )
     def test_static_wind_force_refuses_non_finite_angles(self, direction, yaw, name):
-        # issue #5975: a NaN direction or yaw returned (nan, nan, nan)
+        # issue #5975: a NaN direction or yaw returned (nan, nan, nan);
+        # infinity raised a bare "math domain error" from math.cos
+
         model = WindLoadModel(67.6, 270.4, 13520.0)
         with pytest.raises(ValueError, match=name):
             static_wind_force(model, 50.0, direction, yaw)
