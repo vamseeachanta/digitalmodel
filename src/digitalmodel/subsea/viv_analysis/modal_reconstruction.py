@@ -75,7 +75,8 @@ def _layout_rank_tolerance(shapes: np.ndarray, args: np.ndarray) -> float:
 def _check_inspectable(name: str, obj: object) -> None:
     """Refuse masks anywhere in ``obj`` and containers that cannot be walked.
 
-    Accepted: NumPy arrays (a masked array may not have a masked sample),
+    Booleans (Python ``bool``, ``np.bool_``, Boolean arrays) are refused
+    anywhere. Accepted: NumPy arrays (a masked array may not have a masked sample),
     scalars, and any ``collections.abc.Sequence`` (list, tuple, deque,
     UserList, ...), walked item by item so a masked row inside one is found
     before ``np.asarray`` drops its mask. Anything else (sets, iterators,
@@ -83,6 +84,11 @@ def _check_inspectable(name: str, obj: object) -> None:
     """
     if obj is np.ma.masked:
         raise ValueError(f"{name} has masked (missing) values")
+    # bool and np.bool_ are refused before np.asarray could promote them
+    # ([np.bool_(False), 0] becomes integer [0, 0]); also Boolean arrays
+    # inside a sequence. Boolean masks are not supported.
+    if isinstance(obj, (bool, np.bool_)) or (isinstance(obj, np.ndarray) and obj.dtype.kind == "b"):
+        raise ValueError(f"{name} must not hold Boolean values")
     if isinstance(obj, np.ma.MaskedArray):
         if np.ma.getmaskarray(obj).any():
             raise ValueError(f"{name} has masked (missing) values")
@@ -336,7 +342,8 @@ def held_out_strain_error(
     the held-out positions and compares with what they measured. The complete
     ``measured_strain`` array is checked against ``sensor_x`` (shape, non-empty
     time axis, no masked samples, real and finite values) and ``held_out`` must
-    hold integer indices within range, checked before any cast, before the split.
+    hold integer indices within range, checked before any cast, before the split
+    (Boolean elements, also mixed with integers, are refused before promotion).
     Masks are looked for before conversion, also inside any sequence of masked
     rows; other containers (sets, iterators) are refused, as are complex and
     object-dtype inputs (strain, positions, indices, length, radius).

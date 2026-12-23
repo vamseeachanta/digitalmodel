@@ -333,3 +333,35 @@ def test_length_and_radius_must_be_real_scalars(length, radius, match):
         held_out_strain_error([25, 75], [1e-4, 1e-4], [1], length, radius, [1])
     with pytest.raises(ValueError, match=match):
         reconstruct_strain([50], [1e-4], length, radius, [1])
+
+
+# R6.1: Booleans mixed with integers were promoted to [0, 0, 1, 0] and scored
+# sensors 0 and 1 instead of refusing. Every Boolean element is refused.
+@pytest.mark.parametrize(
+    "held_out",
+    [
+        [np.bool_(False), 0, np.bool_(True), np.bool_(False)],
+        [False, 0, True, False],
+        [1, True],
+        np.bool_(True),
+        True,
+        [np.array([True]), 1],
+        [False, False, True, False],
+    ],
+    ids=["numpy-bool-mixed", "python-bool-mixed", "one-bool", "numpy-bool-scalar", "python-bool-scalar",
+         "bool-array-in-list", "all-bool"],
+)
+def test_boolean_held_out_elements_are_refused(held_out):
+    x = [25, 75, 0, 50]
+    y = [1e-4, 1e-4, 1e-3, np.sqrt(2) * 1e-4]
+    with pytest.raises(ValueError, match="held_out"):
+        held_out_strain_error(x, y, held_out, LENGTH, 0.05, [1])
+
+
+def test_integer_held_out_still_scores_the_named_sensor():
+    x = [25, 75, 0, 50]
+    y = [1e-4, 1e-4, 1e-3, np.sqrt(2) * 1e-4]
+    err = held_out_strain_error(x, y, [2], LENGTH, 0.05, [1])
+    # Prediction at 0 m is zero, so the error equals the 1e-3 reading: 100 %.
+    assert err["rms_error"] == pytest.approx(1e-3, rel=1e-12)
+    assert err["rms_measured"] == pytest.approx(1e-3, rel=1e-12)
