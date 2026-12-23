@@ -153,7 +153,7 @@ def test_stored_comparison_is_consistent():
         check = dc.interval_check(row["E_k"], row["check"]["u_num"], row["check"]["u_D"], band["per_sensor_k"],
                                   band["coverage_k"])
         assert check["verdict"] == row["check"]["local_verdict"]
-        assert row["check"]["verdict"] == (check["verdict"] if row["grid_requirement_met"] else "unresolved")
+        assert row["check"]["verdict"] == "unresolved"
         assert row["check"]["monotone_verdict"] == (check["verdict"] if row["monotone"] else "unresolved")
     errors = [r["E_k"] for r in comp["rows"]]
     assert comp["mean_bias"]["E"] == pytest.approx(np.mean(errors), abs=1e-4)
@@ -286,7 +286,6 @@ def test_ladder_verdict_is_unresolved_where_the_grids_do_not_converge_monotonica
     assert gs["ratios_coarse_to_fine"] == pytest.approx([1.49862, 1.34067], abs=1e-5)
     assert gs["ratio_at_least_1p3"] and not gs["constant_ratio"] and not gs["met"]
     assert comp["verdict_counts"] == {"pass": 0, "fail": 0, "unresolved": 12}
-    assert not any(r["grid_requirement_met"] for r in rows.values())
     assert comp["mean_bias"]["verdict"] == "unresolved" and comp["rung"] == "unresolved"
     assert comp["outside_band_beyond_uncertainty"] == []
     again = dc.apply_grid_requirement(json.loads(json.dumps(comp)), gs["cells"])   # idempotent on a stored record
@@ -294,16 +293,42 @@ def test_ladder_verdict_is_unresolved_where_the_grids_do_not_converge_monotonica
         assert again[key] == comp[key]
 
 
-def test_a_constant_ratio_grid_set_keeps_the_ladder_verdict():
-    comp = json.loads(RESULTS_PATH.read_text())["comparison"] if RESULTS_PATH.is_file() else None
-    if comp is None:
-        pytest.skip("no stored results")
-    # 1.5^3 = 3.375: 100 000, 337 500, 1 139 062 cells give ratios 1.5 and 1.4999999
+def _constant_ratio_out(offsets_k):
+    """Review round 5, point 2: the stored record on a constant-ratio grid set (ratios 1.5 and 1.4999998),
+    with 20U set to the measured mean plus ``offsets_k`` (coarse, medium, fine)."""
+    out = json.loads(RESULTS_PATH.read_text())
+    for g, cells, off in zip(("coarse", "medium", "fine"), (100000, 337500, 1139062), offsets_k):
+        run = out["runs"][f"table1-{g}"]
+        run["cells"] = cells
+        run["sensor_c"][0] = out["measured"]["mean_c"][0] + off
+    return out
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_constant_ratio_grid_set_still_gives_no_ladder_verdict():
+    # R = (0.01 - 0) / (0.10 - 0.01) = 1/9, so p = ln 9 / ln 1.5 = 5.419, far above the first-order upwind
+    # scheme's formal order 1; capping p at 2 cannot show convergence at that order (llm-wiki PR 1197)
+    out = _constant_ratio_out((0.10, 0.01, 0.0))
+    assert math.log(9) / math.log(1.5) == pytest.approx(5.419, abs=1e-3)
+    comp = dc.compare(CFG, out)
+    row = comp["rows"][0]
+    assert comp["grid_set"]["met"] and row["convergence_ratio"] == pytest.approx(1 / 9, rel=1e-6)
+    assert row["check"]["local_verdict"] == "pass"                     # the local diagnostic alone
+    assert row["check"]["verdict"] == "unresolved"
+    assert comp["verdict_counts"] == {"pass": 0, "fail": 0, "unresolved": 12}
+    assert comp["rung"] == "unresolved" and comp["mean_bias"]["verdict"] == "unresolved"
+    assert comp["outside_band_beyond_uncertainty"] == []
+    assert any("observed order" in why for why in comp["ladder_unresolved_because"])
+    assert not dc.grid_set([100000, 120000, 144000])["met"]          # constant 1.2^(1/3) = 1.063 < 1.3
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_a_relabelled_stored_comparison_keeps_no_ladder_verdict():
+    comp = json.loads(RESULTS_PATH.read_text())["comparison"]
     out = dc.apply_grid_requirement(json.loads(json.dumps(comp)), [100000, 337500, 1139062])
     assert out["grid_set"]["met"]
-    assert out["verdict_counts"] == out["monotone_verdict_counts"] == {"pass": 0, "fail": 2, "unresolved": 10}
-    assert out["rung"] == "fail"
-    assert not dc.grid_set([100000, 120000, 144000])["met"]          # constant 1.2^(1/3) = 1.063 < 1.3
+    assert out["verdict_counts"] == {"pass": 0, "fail": 0, "unresolved": 12} and out["rung"] == "unresolved"
+    assert out["monotone_verdict_counts"] == {"pass": 0, "fail": 2, "unresolved": 10}     # diagnostics kept
 
 
 class _Gone(Exception):
@@ -354,3 +379,68 @@ def test_mesh_rebuild_replaces_its_own_folder(tmp_path, monkeypatch):
     with pytest.raises(_Removed) as hit:
         dc.build_mesh(tmp_path, CFG, "coarse")
     assert hit.value.args[0] == sentinel.parent
+
+
+# ------------------------------------------------------------- review round 5 ---
+N_RACK = len(CFG["sensors"]["Z_m"])
+FULL = [298.15] * N_RACK + [310.15] * dc.LINE_N          # 25 degC at the rack sensors, 37 degC on the line
+EVERY_10 = list(range(10, 4010, 10))
+
+
+def _probe_case(tmp_path, iters, columns, end=4000):
+    """Point 1: a finished medium case whose probes wrote ``columns`` values at each of ``iters``.
+
+    Return air at the logged 25.58883 degC; mass flow = power / (cp x rise), so the cooler heat equals the power.
+    """
+    case = tmp_path / "table1-medium"
+    (case / "postProcessing/sensors/0").mkdir(parents=True)
+    (case / "postProcessing/sensors/0/T").write_text(
+        "# Probe 0\n# Time\n" + "".join(" ".join(map(str, [i, *columns])) + "\n" for i in iters))
+    t_ret = 25.58883 + 273.15
+    m = 1999.0 / (CFG["air"]["cp"] * (t_ret - CFG["cooler"]["supply_k"]))
+    for func, val in (("inrowInletFlow", m), ("inrowInletT", t_ret)):
+        (case / "postProcessing" / func / "0").mkdir(parents=True)
+        (case / "postProcessing" / func / "0/surfaceFieldValue.dat").write_text(
+            "# Time v\n" + "".join(f"{i} {val}\n" for i in iters))
+    (case / "case_setup.json").write_text(json.dumps({"variant": "table1", "grid": "medium", "iterations": end,
+                                                      "total_power_w": 1999.0, "servers": [],
+                                                      "mesh": {"cells": 551449}}))
+    (case / "manifest.json").write_text("{}")
+    (case / "log.buoyantSimpleFoam").write_text("")
+    return case
+
+
+def test_a_full_probe_history_gives_every_rack_and_line_value(tmp_path):
+    rec = dc.run_record(_probe_case(tmp_path, EVERY_10, FULL), CFG)
+    assert rec["sensor_c"] == pytest.approx([25.0] * N_RACK) and len(rec["line_c"]) == dc.LINE_N == 198
+    assert rec["line_c"] == pytest.approx([37.0] * 198)
+    assert rec["sensor_drift_k"] == [0.0] * N_RACK
+    assert rec["cooler_heat_w"] == pytest.approx(1999.0)
+
+
+def test_a_missing_rack_column_is_refused(tmp_path):
+    # 11 rack values and all 198 line values: 209 of 210 columns; the first 12 would take a line probe as 42U
+    case = _probe_case(tmp_path, EVERY_10, [298.15] * (N_RACK - 1) + [310.15] * dc.LINE_N)
+    with pytest.raises(ValueError, match="210 probes"):
+        dc.run_record(case, CFG)
+
+
+@pytest.mark.parametrize("iters, match", [
+    ([2990, 4000], "samples"),                                         # one sample in each window
+    (list(range(10, 3010, 10)), "ends at iteration 3000"),            # stops before the requested 4000
+    (EVERY_10[:3] + [EVERY_10[2]] + EVERY_10[3:], "increase"),        # a repeated row, as a restored history gives
+])
+def test_a_history_without_both_full_windows_is_refused(tmp_path, iters, match):
+    # 4000 iterations, probes every 10, window 1000: each of the last two windows needs 100 samples
+    assert 1000 // dc.PROBE_EVERY == 100
+    with pytest.raises(ValueError, match=match):
+        dc.run_record(_probe_case(tmp_path, iters, FULL), CFG)
+
+
+def test_an_unset_sample_in_the_earlier_window_spoils_only_the_drift():
+    # the review's case: unset only at 2510 gives mean 25, half-range 0 and NaN drift; the drift still blocks
+    it = np.arange(10, 4010, 10, dtype=float)
+    temps = np.full((it.size, 1), 25.0)
+    temps[it == 2510] = -1e300
+    st = dc.window_stats(it, temps, 1000, dc.PROBE_EVERY)
+    assert st["mean"][0] == 25.0 and st["half_range"][0] == 0.0 and np.isnan(st["drift"][0])

@@ -46,6 +46,7 @@ WALLS = ".*"          # every patch but the two cooler openings, which are named
 ZONE_TRIM = 0.002     # m
 AUTHORS_SET = "authors' CFD line (OpenFOAM 8)"
 LINE_N = 198          # probes along the measurement line, 10 mm apart from z0
+PROBE_EVERY = 10      # iterations between probe samples
 
 
 def load() -> dict:
@@ -641,7 +642,7 @@ def setup(root: Path, cfg: dict, grid: str, variant: str, identity: dict | None 
     ht.write_dict(case / "system/decomposeParDict", ht.decompose_dict(cfg["decomposition"]))
     iters = cfg["iterations"][grid]
     funcs = {"sensors": {"type": "probes", "libs": "(sampling)", "writeControl": "timeStep",
-                         "writeInterval": 10, "fields": "(T U)",
+                         "writeInterval": PROBE_EVERY, "fields": "(T U)",
                          "probeLocations": "(\n" + "\n".join(probe_points(cfg)) + "\n)"}}
     for patch in ("inrowInlet", "inrowOutlet"):
         funcs[patch + "Flow"] = {"type": "surfaceFieldValue", "libs": "(fieldFunctionObjects)",
@@ -675,13 +676,28 @@ def run(root: Path, cfg: dict, grid: str, variant: str) -> dict:
 
 
 # ---------------------------------------------------------------- reduce ---
-def probe_history(case: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Iterations and temperatures (deg C) at every probe from the probes output."""
+def probe_history(case: Path, n_probes: int) -> tuple[np.ndarray, np.ndarray]:
+    """Iterations and temperatures (deg C) at every probe from the probes output.
+
+    Every row must hold the iteration and exactly ``n_probes`` values, and the iterations must increase:
+    a missing probe column would shift every later probe into the wrong slot, and a repeated row would
+    count one sample twice. Raises ValueError otherwise.
+    """
     rows = []
     for path in sorted((case / "postProcessing/sensors").glob("*/T"), key=lambda p: float(p.parent.name)):
-        rows += [[float(w) for w in line.split()] for line in path.read_text().splitlines()
-                 if line.strip() and not line.startswith("#")]
+        for line in path.read_text().splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            words = line.split()
+            if len(words) != 1 + n_probes:
+                raise ValueError(f"{path}: a row holds {len(words) - 1} values, not the {n_probes} probes "
+                                 "of the set-up")
+            rows.append([float(w) for w in words])
+    if not rows:
+        raise ValueError(f"{case.name}: no probe history")
     arr = np.array(rows)
+    if np.any(np.diff(arr[:, 0]) <= 0):
+        raise ValueError(f"{case.name}: probe iterations do not increase (a repeated or reordered row)")
     return arr[:, 0], arr[:, 1:] - 273.15
 
 
@@ -690,11 +706,13 @@ def probe_history(case: Path) -> tuple[np.ndarray, np.ndarray]:
 UNSET_C = 1e3
 
 
-def window_stats(it: np.ndarray, temps: np.ndarray, window: int) -> dict:
+def window_stats(it: np.ndarray, temps: np.ndarray, window: int, every: int | None = None) -> dict:
     """Mean over the last window, half its range, and the change from the window before.
 
-    Unset samples (|T| > UNSET_C) are removed before averaging: a probe with any unset sample in the two
-    windows gets NaN for all three values, so that it counts as missing and never as a temperature.
+    Unset samples (|T| > UNSET_C) become NaN before averaging, so they never count as a temperature. An
+    unset sample in the last window makes all three values NaN; one only in the window before makes the
+    drift NaN and leaves the mean and half-range. DC-07b's run checks refuse a run with any NaN.
+    With ``every`` (iterations between samples), each window must hold all window / every samples.
     """
     temps = np.where(np.abs(temps) > UNSET_C, np.nan, temps)
     end = it[-1]
@@ -702,6 +720,9 @@ def window_stats(it: np.ndarray, temps: np.ndarray, window: int) -> dict:
     prev = temps[(it > end - 2 * window) & (it <= end - window)]
     if not len(last) or not len(prev):
         raise ValueError("history shorter than two windows")
+    if every and not len(last) == len(prev) == window // every:
+        raise ValueError(f"the last two {window}-iteration windows hold {len(prev)} and {len(last)} samples, "
+                         f"not {window // every} each")
     return {"mean": last.mean(0), "half_range": 0.5 * (last.max(0) - last.min(0)),
             "drift": last.mean(0) - prev.mean(0)}
 
@@ -753,16 +774,28 @@ def grid_set(cells: list[int]) -> dict:
             "ratio_at_least_1p3": least, "met": constant and least}
 
 
+# What the ladder's three-grid method (llm-wiki PR 1197) needs before a GCI-based ladder verdict, and this
+# driver does not supply; until each is supported every ladder verdict is unresolved (review round 5).
+LADDER_GAPS = (
+    "observed order of accuracy not checked against the formal order: the method requires it near the formal "
+    "order before a GCI, and these runs use first-order upwind convection (bounded Gauss upwind)",
+    "the GCI-to-standard-uncertainty conversion (half the GCI, order capped at 2) is a local choice the "
+    "method does not justify",
+    "input (boundary-condition) and sensor-placement uncertainties are not estimated",
+)
+
+
 def apply_grid_requirement(comp: dict, cells: list[int]) -> dict:
-    """Withhold every ladder verdict the ladder's three-grid method does not support.
+    """Record the grid conditions and withhold every ladder verdict; keep the local diagnostics.
 
     ``cells`` are the grid sizes, coarse to fine. The ladder (llm-wiki PR 1197) needs a constant
-    refinement ratio of at least 1.3 and leaves the validation uncertainty unresolved when the grid
-    uncertainty is unresolved. A test keeps a ladder verdict only when the grid set meets that ratio
-    condition and the three grids converge monotonically (0 < R < 1). Two local diagnostics are kept
-    beside it and are not ladder verdicts: ``monotone_verdict`` (the GCI of ``htlib.gci`` on these grids,
-    whatever their ratios, where 0 < R < 1) and ``local_verdict`` (also the 3 x spread substitute where
-    the grids are not monotone). Idempotent: it can be applied again to a stored comparison.
+    refinement ratio of at least 1.3, monotone convergence, an observed order near the formal order, a
+    justified GCI conversion and the input and placement uncertainties. This driver checks only the first
+    two, so every ladder verdict (each sensor, the bias and the rung) is unresolved, whatever the grids;
+    ``ladder_unresolved_because`` names the gaps. Two local diagnostics are kept beside it and are not
+    ladder verdicts: ``monotone_verdict`` (the GCI of ``htlib.gci`` on these grids, whatever their ratios,
+    where 0 < R < 1) and ``local_verdict`` (also the 3 x spread substitute where the grids are not
+    monotone). Idempotent: it can be applied again to a stored comparison.
     """
     gs = grid_set(cells)
     comp["grid_set"] = gs
@@ -771,22 +804,27 @@ def apply_grid_requirement(comp: dict, cells: list[int]) -> dict:
         ratio = convergence_ratio(r["numerical"]["values_fine_to_coarse"])
         mono = r["numerical"]["status"] == "monotone" and 0 < ratio < 1
         r["convergence_ratio"], r["monotone"] = ratio, mono
-        r["grid_requirement_met"] = mono and gs["met"]
+        r.pop("grid_requirement_met", None)          # round 4 field: a verdict no longer follows from it
         for key in ("check", "check_alt_accuracy"):
             ch = r[key]
             ch["local_verdict"] = ch.get("local_verdict", ch["verdict"])
             ch["monotone_verdict"] = ch["local_verdict"] if mono else "unresolved"
-            ch["verdict"] = ch["local_verdict"] if r["grid_requirement_met"] else "unresolved"
+            ch["verdict"] = "unresolved"
     bias = comp["mean_bias"]          # its u_num averages every sensor
     bias["local_verdict"] = bias.get("local_verdict", bias["verdict"])
     bias["monotone_verdict"] = bias["local_verdict"] if all(r["monotone"] for r in rows) else "unresolved"
-    bias["verdict"] = bias["local_verdict"] if all(r["grid_requirement_met"] for r in rows) else "unresolved"
+    bias["verdict"] = "unresolved"
+    why = [] if gs["met"] else ["refinement ratios not constant within 1 % and at least 1.3"]
+    not_mono = [r["unit"] for r in rows if not r["monotone"]]
+    if not_mono:
+        why.append("grids not monotone (0 < R < 1) at " + ", ".join(f"{u}U" for u in not_mono))
+    comp["ladder_unresolved_because"] = why + list(LADDER_GAPS)
+    comp.pop("grid_requirement_unmet", None)
     band = rows[0]["check"]["tolerance"]
     beyond = [r for r in rows if abs(r["E_k"]) - r["check"]["k_u_val"] > band]
-    comp["outside_band_beyond_uncertainty"] = [r["unit"] for r in beyond if r["grid_requirement_met"]]
+    comp["outside_band_beyond_uncertainty"] = []                 # no ladder uncertainty is resolved
     comp["outside_band_beyond_monotone_uncertainty"] = [r["unit"] for r in beyond if r["monotone"]]
     comp["outside_band_beyond_local_uncertainty"] = [r["unit"] for r in beyond]
-    comp["grid_requirement_unmet"] = [r["unit"] for r in rows if not r["grid_requirement_met"]]
 
     def counts(key: str) -> dict:
         v = [r["check"][key] for r in rows]
@@ -794,9 +832,7 @@ def apply_grid_requirement(comp: dict, cells: list[int]) -> dict:
 
     comp["verdict_counts"] = counts("verdict")
     comp["monotone_verdict_counts"], comp["local_verdict_counts"] = counts("monotone_verdict"), counts("local_verdict")
-    verdicts = [r["check"]["verdict"] for r in rows]
-    comp["rung"] = ("pass" if all(v == "pass" for v in verdicts) and bias["verdict"] == "pass" else
-                    ("fail" if "fail" in verdicts or bias["verdict"] == "fail" else "unresolved"))
+    comp["rung"] = "unresolved"
     return comp
 
 
@@ -812,13 +848,21 @@ def numerical_uncertainty(cells: list[int], rise: list[float]) -> dict:
 
 
 def run_record(case: Path, cfg: dict) -> dict:
-    it, temps = probe_history(case)
-    st = window_stats(it, temps, min(cfg["average_window"], int(it[-1]) // 3))
+    """The reduced record of a finished run; raises ValueError on a probe history that is not complete.
+
+    The history must hold all rack and line probes in every row and run through the set-up's last
+    iteration, with every sample of the last two averaging windows.
+    """
     setup_rec = json.loads((case / "case_setup.json").read_text())
+    it, temps = probe_history(case, len(cfg["sensors"]["Z_m"]) + LINE_N)
+    end = setup_rec["iterations"]
+    if it[-1] != end:
+        raise ValueError(f"{case.name}: probe history ends at iteration {it[-1]:g}, not at the set-up's {end}")
+    st = window_stats(it, temps, min(cfg["average_window"], int(end) // 3), PROBE_EVERY)
     m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
     t_ret = patch_value(case, "inrowInletT")
     mesh = setup_rec["mesh"]
-    n = len(cfg["sensors"]["Z_m"])     # the rack probes come first; a missing one leaves a short list
+    n = len(cfg["sensors"]["Z_m"])     # the rack probes come first (layout checked in probe_history)
     return {"variant": setup_rec["variant"], "grid": setup_rec["grid"], "cells": mesh["cells"],
             "sensor_c": st["mean"][:n].tolist(), "sensor_half_range_k": st["half_range"][:n].tolist(),
             "sensor_drift_k": st["drift"][:n].tolist(),
@@ -1006,11 +1050,12 @@ def write_tables(cfg: dict, out: dict) -> None:
         ratios = ", ".join(f"{x:.6f}" for x in gs["ratios_coarse_to_fine"])
         lines += ["", f"Table 3. Fine-grid error against the 1.5 K band, k = {cfg['band']['coverage_k']}. "
                   f"Ladder verdict: {vc['pass']} pass, {vc['fail']} fail, {vc['unresolved']} unresolved. The "
-                  "ladder's three-grid method needs a constant refinement ratio of at least 1.3 and monotone "
-                  "convergence; otherwise the grid uncertainty, and so the verdict, is unresolved. Refinement "
+                  "ladder's three-grid method needs a constant refinement ratio of at least 1.3, monotone "
+                  "convergence, an observed order near the formal order, a justified GCI conversion and the input "
+                  "and placement uncertainties; this driver supplies only the first two checks, so every ladder "
+                  "verdict is unresolved. Refinement "
                   f"ratios (cells^1/3, coarse to medium, medium to fine): {ratios}"
-                  + (" (constant within 1 %, at least 1.3)." if gs["met"] else
-                     ", not constant: no ladder verdict on these grids.")
+                  + (" (constant within 1 %, at least 1.3)." if gs["met"] else ", not constant.")
                   + " R = (medium - fine) / (coarse - medium). Two local diagnostics, not ladder verdicts: "
                   "monotone-grid (GCI on these unequal-ratio grids, order capped at 2, where 0 < R < 1; otherwise "
                   f"unresolved): {mc['pass']} pass, {mc['fail']} fail, {mc['unresolved']} unresolved; spread "

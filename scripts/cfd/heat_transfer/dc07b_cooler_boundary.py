@@ -9,13 +9,14 @@ ways and reruns the DC-07 grids with everything else unchanged:
 
 usage: dc07b_cooler_boundary.py run    --root DIR --variant V --grid coarse|medium|fine
        dc07b_cooler_boundary.py extend --root DIR --variant V --grid G --iterations N
-       dc07b_cooler_boundary.py resume --root DIR --variant V --grid G [--extended]   (after a stop)
        dc07b_cooler_boundary.py reduce --root DIR
        dc07b_cooler_boundary.py retable                 (stored runs, checks and tables again; no solver)
 
 ``DIR`` is a DC-07 root that already holds ``ref`` (``dc07_data_centre.py fetch``) and ``mesh-<grid>``
 (``dc07_data_centre.py geometry`` and ``mesh``). Each variant runs in ``DIR/<variant>``, which links to
-them. The DC-07 numbers are read from its results.json and are not changed.
+them. The DC-07 numbers are read from its results.json and are not changed. A run or extension that
+stops before its end is run again from its start (``run`` and ``extend`` replace their own folder); there
+is no in-place restart (cut in review round 5).
 """
 
 from __future__ import annotations
@@ -36,9 +37,6 @@ import yaml
 DOC = ht.RUNS_DOC / "dc-07b-cooler-boundary"
 VARIANTS = ("cooler_balance", "log_load")
 GRIDS = ("coarse", "medium", "fine")
-# the history files the DC-07 set-up's function objects write; resume edits no other file
-DRIVER_HISTORIES = {"sensors": ("T", "U"), **{f"inrow{side}{kind}": ("surfaceFieldValue.dat",)
-                                              for side in ("Inlet", "Outlet") for kind in ("Flow", "T")}}
 SOLVER_LOG = "log.buoyantSimpleFoam"
 R_UNIVERSAL = 8314.47        # J/(kmol K), as OpenFOAM's specie library
 
@@ -113,203 +111,8 @@ def run(root: Path, variant: str, grid: str, iterations: int | None = None) -> d
     return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, seconds, cfg["iterations"][grid], cells)
 
 
-def _clock(log: Path) -> float:
-    """Last ClockTime (s) of a solver log; 0 when the log has none."""
-    m = re.findall(r"ClockTime = ([\d.]+) s", log.read_text(errors="replace"))
-    return float(m[-1]) if m else 0.0
-
-
-def _own_parts(case: Path) -> list[Path]:
-    """Stopped parts of this case's own solve (an extension's inherited logs are named differently)."""
-    return sorted(case.glob(f"{SOLVER_LOG}.part*"), key=lambda p: int(re.sub(r"\D", "", p.name.split("part")[-1]) or 0))
-
-
-def _time_name(name: str) -> bool:
-    return re.fullmatch(r"\d+(\.\d+)?", name) is not None
-
-
-def _real_dir(path: Path, case: Path) -> bool:
-    """A directory that is not a link and lies inside ``case``."""
-    return path.is_dir() and not path.is_symlink() and path.resolve().is_relative_to(case.resolve())
-
-
-def _real_file(path: Path, case: Path) -> bool:
-    """A regular file that is not a link, in a folder that resolves inside ``case``."""
-    return path.is_file() and not path.is_symlink() and path.resolve().is_relative_to(case.resolve())
-
-
-FOAM_HEADER = re.compile(rb"FoamFile\s*\{")
-FOAM_END = re.compile(rb"//\s*\*{20,}\s*//\s*$")       # the divider OpenFOAM writes after every field
-
-
-def _complete_field(path: Path) -> bool:
-    """A field file with OpenFOAM's header and its closing divider, so not empty and not cut short.
-
-    This cannot prove that the solver reads the data between them; a resume that fails is undone (resume).
-    """
-    data = path.read_bytes()
-    return FOAM_HEADER.search(data[:4096]) is not None and FOAM_END.search(data[-512:]) is not None
-
-
-def _trimmed(path: Path, start: float) -> str:
-    """The text of a history file without its rows after ``start``; raises on a row it cannot read."""
-    keep = []
-    for ln in path.read_text().splitlines(keepends=True):
-        if ln.startswith("#") or not ln.strip():
-            keep.append(ln)
-            continue
-        try:
-            t = float(ln.split()[0])
-        except ValueError as exc:
-            raise RuntimeError(f"{path}: unreadable row {ln.strip()[:40]!r}") from exc
-        if t <= start:
-            keep.append(ln)
-    return "".join(keep)
-
-
-def resume_plan(case: Path) -> dict:
-    """Check that ``case`` is a stopped run of this driver with a usable checkpoint; changes nothing.
-
-    The checkpoint is the newest time that every processor of the full decomposition wrote with every
-    field of the case's ``0`` directory. A processor set that is incomplete, or a processor holding a
-    newer time than the others (a partial write), is refused. Returns the restart time, the end
-    iteration, the set-up record, the new text of each driver history to trim and the driver history
-    files written after the restart.
-    """
-    setup_path = case / "case_setup.json"
-    if not setup_path.is_file():
-        raise RuntimeError(f"{case} has no case_setup.json: not a run written by this driver")
-    setup_rec = json.loads(setup_path.read_text())
-    if "mesh" not in setup_rec or "iterations" not in setup_rec:
-        raise RuntimeError(f"{setup_path} is not a DC-07 set-up record")
-    ctrl = case / "system/controlDict"
-    if not _real_dir(case / "system", case) or not _real_file(ctrl, case):
-        raise RuntimeError(f"{ctrl} is a link, outside the case or missing; not edited")
-    for name in ("manifest.json", SOLVER_LOG):
-        if (case / name).is_symlink():
-            raise RuntimeError(f"{case / name} is a link; not edited")
-    split = dc07.load()["decomposition"]
-    ranks = split[0] * split[1] * split[2]
-    want = {f"processor{i}" for i in range(ranks)}
-    have = {p.name for p in case.glob("processor*") if re.fullmatch(r"processor\d+", p.name)}
-    if have != want:
-        raise RuntimeError(f"{case}: processor set {sorted(have)} is not the {ranks}-rank decomposition "
-                           f"(missing {sorted(want - have)}, extra {sorted(have - want)})")
-    procs = [case / f"processor{i}" for i in range(ranks)]
-    if not all(_real_dir(p, case) for p in procs):
-        raise RuntimeError(f"{case}: a processor directory is a link or not a directory")
-    zero = case / "0"
-    fields = sorted(f.name for f in zero.iterdir() if f.is_file() and not f.name.startswith(".")) \
-        if _real_dir(zero, case) else []
-    if not fields:
-        raise RuntimeError(f"{case} has no 0 directory naming the fields a checkpoint needs")
-    latest = []
-    for proc in procs:
-        stamps = [p.name for p in proc.iterdir() if p.is_dir() and _time_name(p.name) and float(p.name) > 0]
-        if not stamps:
-            raise RuntimeError(f"{proc} holds no written time")
-        latest.append(max(stamps, key=float))
-    if len({float(t) for t in latest}) != 1:
-        raise RuntimeError(f"{case}: processors end at different times {sorted(set(latest), key=float)} "
-                           "(a partial write); not resumed")
-    start_name = latest[0]
-    start = float(start_name)
-    for proc in procs:
-        missing = [f for f in fields if not _real_file(proc / start_name / f, case)]
-        if not _real_dir(proc / start_name, case) or missing:
-            raise RuntimeError(f"{proc / start_name} lacks fields {missing}")
-        cut = [f for f in fields if not _complete_field(proc / start_name / f)]
-        if cut:
-            raise RuntimeError(f"{proc / start_name}: fields {cut} lack the OpenFOAM header or end divider "
-                               "(empty or cut short); not resumed")
-    text = ctrl.read_text()
-    end = int(re.search(r"\bendTime\s+(\d+);", text).group(1))
-    if end != setup_rec["iterations"]:
-        raise RuntimeError(f"{case}: endTime {end} differs from the set-up's {setup_rec['iterations']} iterations")
-    if start >= end:
-        raise RuntimeError(f"{case.name} already at {start}")
-    if not (case / SOLVER_LOG).is_file():
-        raise RuntimeError(f"{case} has no {SOLVER_LOG} from the stopped solve")
-    post = case / "postProcessing"
-    trim, drop = {}, []
-    if post.exists() or post.is_symlink():
-        if not _real_dir(post, case):
-            raise RuntimeError(f"{post} is a link or not a directory")
-        for func, names in DRIVER_HISTORIES.items():
-            fdir = post / func
-            if not (fdir.exists() or fdir.is_symlink()):
-                continue
-            if not _real_dir(fdir, case):
-                raise RuntimeError(f"{fdir} is a link or not a directory")
-            for folder in sorted(fdir.iterdir()):
-                if not _time_name(folder.name):
-                    continue
-                if not _real_dir(folder, case):
-                    raise RuntimeError(f"{folder} is a link or not a directory")
-                for name in names:
-                    path = folder / name
-                    if path.is_symlink():
-                        raise RuntimeError(f"{path} is a link; not edited")
-                    if not path.is_file():
-                        continue
-                    if float(folder.name) >= start:      # written by a stopped resume of this same start
-                        drop.append(path)
-                    else:
-                        trim[path] = _trimmed(path, start)
-    return {"start": start, "start_name": start_name, "end": end, "setup": setup_rec, "trim": trim,
-            "drop": drop, "ranks": ranks, "split": split}
-
-
-def _restart_at(text: str, start_name: str) -> str:
-    """controlDict text that restarts at the validated time, not at whatever time is newest."""
-    text = re.sub(r"\bstartFrom\s+\w+;", "startFrom startTime;", text)
-    if re.search(r"\bstartTime\s+[^;]+;", text):
-        return re.sub(r"\bstartTime\s+[^;]+;", f"startTime {start_name};", text, count=1)
-    return text.replace("startFrom startTime;", f"startFrom startTime;\nstartTime {start_name};", 1)
-
-
-def resume(case: Path) -> dict:
-    """Continue a stopped run in place from its validated checkpoint to the end time in its controlDict.
-
-    Ownership, the processor set, the checkpoint's field files (header and end divider) and the files to
-    be edited (no links, nothing outside the case) are checked before anything is changed; the restart
-    time is written into controlDict explicitly. If the solve or the reconstruction then fails, controlDict,
-    the histories and the log name are put back as they were, so a failed restart loses no history. Only the driver's own history files (DRIVER_HISTORIES)
-    are edited: their rows after the restart are dropped, so the history has no repeated iterations, and
-    the same files written after the restart are removed. Other files are left alone. The wall time adds
-    the last ClockTime of each stopped part of this case's own solve; for an extension, the time of the
-    run it was copied from enters once, through its manifest.
-    """
-    plan = resume_plan(case)
-    end, setup_rec = plan["end"], plan["setup"]
-    ctrl = case / "system/controlDict"
-    prior = json.loads((case / "manifest.json").read_text())["solver_wall_s"] if "extended_from" in setup_rec else 0.0
-    saved = {p: p.read_bytes() for p in [ctrl, *plan["drop"], *plan["trim"]]}
-    part = case / f"{SOLVER_LOG}.part{len(_own_parts(case)) + 1}"
-    try:
-        ctrl.write_text(_restart_at(ctrl.read_text(), plan["start_name"]))
-        for path in plan["drop"]:
-            path.unlink()
-        for path, text in plan["trim"].items():
-            path.write_text(text)
-        (case / SOLVER_LOG).rename(part)
-        before = sum(_clock(p) for p in _own_parts(case))
-        env = ht.foam_env()
-        split, ranks = plan["split"], plan["ranks"]
-        seconds = ht.solve(case, env, "buoyantSimpleFoam", ranks)
-        ht.sh(case, env, "reconstructPar", ["reconstructPar", "-latestTime"])
-    except BaseException:
-        for path, data in saved.items():
-            path.write_bytes(data)
-        if part.is_file() and not (case / SOLVER_LOG).exists():      # the solver never started
-            part.rename(case / SOLVER_LOG)
-        raise
-    return ht.manifest(case, env, "buoyantSimpleFoam", ranks, split, prior + before + seconds, end,
-                       setup_rec["mesh"]["cells"])
-
-
 def _periodic_writes(ctrl: Path, end: int, every: int = 1000) -> None:
-    """Write the fields every ``every`` iterations (last two kept) so that a stopped run can be continued.
+    """Write the fields every ``every`` iterations (last two kept), as for the stored DC-07b runs.
 
     Writing does not change a steady SIMPLE solution; DC-07 itself writes only at the end.
     """
@@ -319,38 +122,67 @@ def _periodic_writes(ctrl: Path, end: int, every: int = 1000) -> None:
     ctrl.write_text(text)
 
 
+def _restart_fields(case: Path, time: int) -> list[str]:
+    """Fields of the case's ``0`` folder that its ``time`` folder lacks (all of them if it has none)."""
+    zero, folder = case / "0", case / str(time)
+    fields = [f.name for f in zero.iterdir() if f.is_file() and not f.name.startswith(".")] if zero.is_dir() else []
+    if not fields:
+        return ["0"]
+    return [f for f in fields if not (folder / f).is_file() or not (folder / f).stat().st_size]
+
+
 def extend(root: Path, variant: str, grid: str, end: int) -> dict:
     """Continue a finished run to ``end`` iterations in DIR/<variant>-ext, keeping the original run.
 
-    The copy restarts from the last written fields, so the probe history runs on from the first run.
+    The copy restarts from the first run's final fields, so the probe history runs on from it. Everything
+    is checked before anything is removed: the first run is this driver's, finished (manifest iterations
+    equal to its set-up's), has a restart folder with every field and ends before ``end``; an existing
+    destination must be this driver's extension of the same run. The new copy is built in a staging
+    folder and replaces the old extension only once it is complete, so a failed copy keeps the old one.
+    Links in the first run are copied as files, so no later write reaches outside the extension.
     """
     src = root / variant / f"table1-{grid}"
     dst = root / f"{variant}-ext" / f"table1-{grid}"
+    stage, old = dst.with_name(f".{dst.name}.staging"), dst.with_name(f".{dst.name}.old")
     own = identity(variant) | {"grid": grid}
+    for folder in (src.parent, dst.parent):
+        if folder.is_symlink():
+            raise RuntimeError(f"{folder} is a link; runs and extensions are read and written only in real folders")
     if not dc07.owned_case(src, own):
         raise RuntimeError(f"{src} is not this script's {variant} {grid} run")
-    if dst.parent.is_symlink():
-        raise RuntimeError(f"{dst.parent} is a link; extensions are written only into a real folder")
+    if not finished(src) or (src / "manifest.json").is_symlink():
+        raise RuntimeError(f"{src} is not finished (no manifest with its set-up's iterations); not extended")
+    first = json.loads((src / "manifest.json").read_text())
+    start = int(first["iterations"])
+    if end <= start:
+        raise RuntimeError(f"the extension must end later than the first run's {start} iterations, not at {end}")
+    lacking = _restart_fields(src, start)
+    if lacking:
+        raise RuntimeError(f"{src}: the restart folder {start} lacks fields {lacking}; not extended")
     if dst.exists() or dst.is_symlink():
         if not (dc07.owned_case(dst, own) and "extended_from" in json.loads((dst / "case_setup.json").read_text())):
             raise RuntimeError(f"{dst} exists and is not this script's extension of {src}; remove it by hand")
-        shutil.rmtree(dst)
-    first = json.loads((src / "manifest.json").read_text())
+    for leftover in (stage, old):
+        if leftover.exists() or leftover.is_symlink():
+            raise RuntimeError(f"{leftover} is left from an interrupted extension; remove it by hand")
     dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns("processor*"))
-    # the first run's logs: its time is in its manifest, so resume must not count its parts again
-    (dst / SOLVER_LOG).rename(dst / f"{SOLVER_LOG}.first")
-    for part in _own_parts(dst):
-        part.rename(dst / part.name.replace(f"{SOLVER_LOG}.part", f"{SOLVER_LOG}.first.part"))
-    ctrl = dst / "system/controlDict"
+    shutil.copytree(src, stage, ignore=shutil.ignore_patterns("processor*"))
+    # the first run's log: its time is in its manifest, so it is kept under another name
+    (stage / SOLVER_LOG).rename(stage / f"{SOLVER_LOG}.first")
+    ctrl = stage / "system/controlDict"
     text = ctrl.read_text()
     text = re.sub(r"\bstartFrom\s+\w+;", "startFrom latestTime;", text)
     text = re.sub(r"\bendTime\s+\d+;", f"endTime {end};", text)
     ctrl.write_text(text)
     _periodic_writes(ctrl, end)
-    setup_rec = json.loads((dst / "case_setup.json").read_text())
-    setup_rec |= {"iterations": end, "extended_from": first["iterations"]}
-    (dst / "case_setup.json").write_text(json.dumps(setup_rec, indent=2))
+    setup_rec = json.loads((stage / "case_setup.json").read_text())
+    setup_rec |= {"iterations": end, "extended_from": start}
+    (stage / "case_setup.json").write_text(json.dumps(setup_rec, indent=2))
+    if dst.exists():
+        dst.rename(old)
+    stage.rename(dst)
+    if old.exists():
+        shutil.rmtree(old)
     env = ht.foam_env()
     split = dc07.load()["decomposition"]
     ranks = split[0] * split[1] * split[2]
@@ -625,8 +457,8 @@ def write_tables(base: dict, out: dict) -> None:
                   f"{_f(b['k_u_val'])} K, {b['verdict']}. Mean |E| {_f(c['mean_abs_error_k'])} K, max |E| "
                   f"{_f(c['max_abs_error_k'])} K, {c['within_band_before_uncertainty']} of 12 within 1.5 K before "
                   f"uncertainty. Sensors: {vc['pass']} pass, {vc['fail']} fail, {vc['unresolved']} unresolved "
-                  "(ladder; unresolved unless the grid set has a constant refinement ratio of at least 1.3 and the "
-                  f"grids converge monotonically, 0 < R < 1; ratio condition met: {c['grid_set']['met']}); "
+                  "(ladder; always unresolved here: the order check, the GCI conversion and the input and placement "
+                  f"uncertainties are not supplied; ratio condition met: {c['grid_set']['met']}); "
                   f"monotone-grid diagnostic: {mc['pass']} pass, {mc['fail']} fail, {mc['unresolved']} unresolved; "
                   f"spread diagnostic with 3 x the grid spread: {lc['pass']} pass, {lc['fail']} fail, "
                   f"{lc['unresolved']} unresolved. |E| beyond 1.5 K + k u_val (ladder): "
@@ -686,18 +518,14 @@ def plot(base: dict, out: dict) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["run", "extend", "resume", "reduce", "retable"])
+    ap.add_argument("command", choices=["run", "extend", "reduce", "retable"])
     ap.add_argument("--root", type=Path, default=ht.DEFAULT_RUN_ROOT / "dc-07")
     ap.add_argument("--variant", choices=VARIANTS)
     ap.add_argument("--grid", choices=["coarse", "medium", "fine"])
     ap.add_argument("--iterations", type=int, help="override case.yaml (smoke runs); for extend, the new end")
-    ap.add_argument("--extended", action="store_true", help="resume: the run in DIR/<variant>-ext")
     a = ap.parse_args()
     if a.command == "run":
         print(json.dumps(run(a.root, a.variant, a.grid, a.iterations), indent=1))
-    elif a.command == "resume":
-        folder = a.variant + ("-ext" if a.extended else "")
-        print(json.dumps(resume(a.root / folder / f"table1-{a.grid}"), indent=1))
     elif a.command == "extend":
         print(json.dumps(extend(a.root, a.variant, a.grid, a.iterations), indent=1))
     elif a.command == "retable":

@@ -2257,7 +2257,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": 0.319662,
-        "grid_requirement_met": false,
         "monotone": true
       },
       {
@@ -2309,7 +2308,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -3.2436,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2361,7 +2359,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.780468,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2410,7 +2407,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": 1.02086,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2459,7 +2455,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": 7.98586,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2511,7 +2506,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.0146224,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2563,7 +2557,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.0752701,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2615,7 +2608,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.00387228,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2667,7 +2659,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": 0.253376,
-        "grid_requirement_met": false,
         "monotone": true
       },
       {
@@ -2719,7 +2710,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.421512,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2771,7 +2761,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.137512,
-        "grid_requirement_met": false,
         "monotone": false
       },
       {
@@ -2823,7 +2812,6 @@
           "monotone_verdict": "unresolved"
         },
         "convergence_ratio": -0.387522,
-        "grid_requirement_met": false,
         "monotone": false
       }
     ],
@@ -2928,20 +2916,6 @@
       20,
       38
     ],
-    "grid_requirement_unmet": [
-      20,
-      22,
-      24,
-      26,
-      28,
-      30,
-      32,
-      34,
-      36,
-      38,
-      40,
-      42
-    ],
     "local_verdict_counts": {
       "pass": 0,
       "fail": 4,
@@ -2968,7 +2942,14 @@
       "pass": 0,
       "fail": 2,
       "unresolved": 10
-    }
+    },
+    "ladder_unresolved_because": [
+      "refinement ratios not constant within 1 % and at least 1.3",
+      "grids not monotone (0 < R < 1) at 22U, 24U, 26U, 28U, 30U, 32U, 34U, 38U, 40U, 42U",
+      "observed order of accuracy not checked against the formal order: the method requires it near the formal order before a GCI, and these runs use first-order upwind convection (bounded Gauss upwind)",
+      "the GCI-to-standard-uncertainty conversion (half the GCI, order capped at 2) is a local choice the method does not justify",
+      "input (boundary-condition) and sensor-placement uncertainties are not estimated"
+    ]
   },
   "authors_cfd_z_range_m": [
     0.0,

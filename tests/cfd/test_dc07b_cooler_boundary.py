@@ -249,235 +249,9 @@ def test_an_extension_in_progress_is_not_finished(tmp_path):
     assert b.finished(tmp_path)
 
 
-# ------------------------------------------------- resume and extend (no solver) ---
-CTRL = "startFrom startTime;\nstartTime 0;\nendTime {end};\nwriteInterval 1000;\npurgeWrite 2;\n"
-RANKS = BASE["decomposition"][0] * BASE["decomposition"][1] * BASE["decomposition"][2]
+# ------------------------------------------------------- extend (no solver) ---
+CTRL = "startFrom startTime;\nstartTime 0;\nendTime {end};\nwriteInterval 4000;\npurgeWrite 0;\n"
 FIELDS = ("T", "U", "p_rgh")
-# a field file as OpenFOAM writes it: header, data, end divider
-FIELD = "FoamFile\n{\n    version 2.0;\n    class volScalarField;\n}\ninternalField uniform 300;\n\n// " + "*" * 73 + " //\n"
-
-
-def _checkpoint(case: Path, time: str, ranks=range(RANKS), fields=FIELDS) -> None:
-    for i in ranks:
-        (case / f"processor{i}" / time).mkdir(parents=True, exist_ok=True)
-        for f in fields:
-            (case / f"processor{i}" / time / f).write_text(FIELD)
-
-
-def _stopped_case(case: Path, end: int = 4000, setup: bool = True) -> Path:
-    """A stopped DC-07b run: checkpoint at 1000 on every rank, driver probes and other post-processing."""
-    (case / "0").mkdir(parents=True)
-    for f in FIELDS:
-        (case / "0" / f).write_text("initial")
-    _checkpoint(case, "1000")
-    (case / "system").mkdir(parents=True)
-    (case / "system/controlDict").write_text(CTRL.format(end=end))
-    rows = "# Time T\n" + "".join(f"{i} 300\n" for i in range(10, 1210, 10))
-    for func in ("sensors", "custom"):
-        (case / "postProcessing" / func / "0").mkdir(parents=True)
-        (case / "postProcessing" / func / "0" / "T").write_text(rows)
-        (case / "postProcessing" / func / "1000").mkdir(parents=True)
-        (case / "postProcessing" / func / "1000" / "keep").write_text("1010 301\n")
-    (case / "postProcessing/sensors/0/backup").write_text("1010 301\n")       # review round 3, point 3
-    (case / "postProcessing/sensors/1000/T").write_text("# Time T\n1010 301\n")   # a stopped resume's output
-    flow = case / "postProcessing/inrowInletFlow/0"
-    flow.mkdir(parents=True)
-    (flow / "surfaceFieldValue.dat").write_text("# Time sum(phi)\n" + "".join(f"{i} 0.4\n" for i in range(10, 1210, 10)))
-    (flow / "notes.txt").write_text("1010 keep\n")
-    (case / "log.buoyantSimpleFoam").write_text("ClockTime = 40 s\n")
-    if setup:
-        (case / "case_setup.json").write_text(json.dumps({"iterations": end, "mesh": {"cells": 10}}))
-    return case
-
-
-def _snapshot(case: Path) -> dict:
-    return {p: p.read_text() for p in case.rglob("*") if p.is_file()} | {"names": sorted(map(str, case.rglob("*")))}
-
-
-def _no_rmtree(*_a, **_k):
-    raise AssertionError("rmtree called")
-
-
-def test_resume_refuses_a_case_it_did_not_write_and_changes_nothing(tmp_path, monkeypatch):
-    case = _stopped_case(tmp_path / "table1-coarse", setup=False)
-    before = _snapshot(case)
-    monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
-    with pytest.raises(RuntimeError, match="case_setup.json"):
-        b.resume(case)
-    assert _snapshot(case) == before
-
-
-def test_resume_refuses_a_case_whose_end_time_is_not_its_setup(tmp_path, monkeypatch):
-    case = _stopped_case(tmp_path / "table1-coarse")
-    (case / "case_setup.json").write_text(json.dumps({"iterations": 8000, "mesh": {"cells": 10}}))
-    monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
-    with pytest.raises(RuntimeError, match="endTime"):
-        b.resume(case)
-    assert "startFrom startTime;" in (case / "system/controlDict").read_text()
-
-
-def _drop_processor1(case):
-    for f in (case / "processor1/1000").iterdir():
-        f.unlink()
-    (case / "processor1/1000").rmdir()
-    (case / "processor1").rmdir()
-
-
-@pytest.mark.parametrize("damage, match", [
-    (_drop_processor1, "processor set"),                                                  # review point 4
-    (lambda case: _checkpoint(case, "2000", ranks=[0], fields=("T",)), "different times"),  # partial write
-    (lambda case: (case / "processor3/1000/U").unlink(), "lacks fields"),
-    (lambda case: _checkpoint(case, "1000", ranks=[RANKS]), "processor set"),               # an extra rank
-])
-def test_resume_refuses_an_incomplete_checkpoint_and_changes_nothing(tmp_path, monkeypatch, damage, match):
-    case = _stopped_case(tmp_path / "table1-coarse")
-    damage(case)
-    before = _snapshot(case)
-    monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
-    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
-    with pytest.raises(RuntimeError, match=match):
-        b.resume(case)
-    assert _snapshot(case) == before
-
-
-def test_resume_refuses_a_history_that_is_a_link(tmp_path, monkeypatch):
-    outside = tmp_path / "outside.dat"
-    outside.write_text("# Time T\n1010 301\n")
-    case = _stopped_case(tmp_path / "table1-coarse")
-    (case / "postProcessing/sensors/0/T").unlink()
-    (case / "postProcessing/sensors/0/T").symlink_to(outside)
-    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
-    with pytest.raises(RuntimeError, match="link"):
-        b.resume(case)
-    assert outside.read_text() == "# Time T\n1010 301\n"
-    assert "startFrom startTime;\nstartTime 0;" in (case / "system/controlDict").read_text()
-
-
-def _fake_foam(monkeypatch, seconds, captured):
-    monkeypatch.setattr(b.ht, "foam_env", lambda: {"WM_PROJECT_VERSION": "test"})
-    monkeypatch.setattr(b.ht, "sh", lambda *a, **k: 0.0)
-
-    def solve(case, *_):
-        step = seconds.pop(0)
-        if isinstance(step, Exception):
-            (case / "log.buoyantSimpleFoam").write_text("ClockTime = 20 s\n")      # stopped by the job limit
-            raise step
-        (case / "log.buoyantSimpleFoam").write_text(f"ClockTime = {step} s\n")
-        return float(step)
-
-    monkeypatch.setattr(b.ht, "solve", solve)
-    monkeypatch.setattr(b.ht, "manifest", lambda case, env, solver, ranks, split, secs, iters, cells:
-                        captured.append(secs) or {"solver_wall_s": secs, "iterations": iters})
-
-
-def test_resume_edits_only_the_driver_histories(tmp_path, monkeypatch):
-    case = _stopped_case(tmp_path / "table1-coarse")
-    driver = {case / "postProcessing/sensors/0/T", case / "postProcessing/sensors/1000/T",
-              case / "postProcessing/inrowInletFlow/0/surfaceFieldValue.dat"}
-    others = {p: t for p, t in _snapshot(case).items() if p != "names" and p not in driver
-              and "postProcessing" in str(p)}
-    captured: list[float] = []
-    _fake_foam(monkeypatch, [50], captured)
-    b.resume(case)
-    # every other file under postProcessing is kept byte for byte (sensors/1000/keep, sensors/0/backup, ...)
-    assert {p: p.read_text() for p in others} == others
-    assert (case / "postProcessing/sensors/0/backup").read_text() == "1010 301\n"
-    assert (case / "postProcessing/sensors/1000/keep").read_text() == "1010 301\n"
-    assert not (case / "postProcessing/sensors/1000/T").exists()     # the stopped resume's own output
-    kept = (case / "postProcessing/sensors/0/T").read_text().splitlines()
-    assert kept[-1] == "1000 300" and len(kept) == 1 + 100           # 20 rows after the checkpoint dropped
-    flow = (case / "postProcessing/inrowInletFlow/0/surfaceFieldValue.dat").read_text().splitlines()
-    assert flow[-1] == "1000 0.4"
-    text = (case / "system/controlDict").read_text()
-    assert "startFrom startTime;" in text and "startTime 1000;" in text and "latestTime" not in text
-    assert captured == [pytest.approx(40 + 50)]
-
-
-def test_extension_time_counts_the_first_run_once(tmp_path, monkeypatch):
-    # first run: 100 s in its manifest, including a 30 s part stopped and resumed;
-    # extension: stopped after 20 s, then resumed for a 50 s final solve: 100 + 20 + 50 = 170 s
-    src = tmp_path / "log_load" / "table1-coarse"
-    (src / "0").mkdir(parents=True)
-    for f in FIELDS:
-        (src / "0" / f).write_text("initial")
-    (src / "system").mkdir(parents=True)
-    (src / "system/controlDict").write_text(CTRL.format(end=4000))
-    (src / "case_setup.json").write_text(json.dumps(
-        {"iterations": 4000, "mesh": {"cells": 10}, "writer": b.dc07.SETUP_WRITER, "grid": "coarse"}
-        | b.identity("log_load")))
-    (src / "manifest.json").write_text(json.dumps({"iterations": 4000, "solver_wall_s": 100.0}))
-    (src / "log.buoyantSimpleFoam").write_text("ClockTime = 70 s\n")
-    (src / "log.buoyantSimpleFoam.part1").write_text("ClockTime = 30 s\n")
-    captured: list[float] = []
-    _fake_foam(monkeypatch, [RuntimeError("time limit"), 50], captured)
-    with pytest.raises(RuntimeError, match="time limit"):
-        b.extend(tmp_path, "log_load", "coarse", 8000)
-    dst = tmp_path / "log_load-ext" / "table1-coarse"
-    _checkpoint(dst, "5000")
-    b.resume(dst)
-    assert captured == [pytest.approx(170.0)]                        # not 100 + 30 + 20 + 50 = 200
-    assert (dst / "log.buoyantSimpleFoam.first.part1").is_file()     # inherited, not one of its own parts
-    assert (src / "log.buoyantSimpleFoam.part1").is_file()           # the first run is not touched
-
-
-# ------------------------------------------------------------- review round 4 ---
-def _cut_u(case):                       # point 4: one byte, then a field cut short before its end divider
-    (case / "processor3/1000/U").write_text("x")
-
-
-def _truncated_u(case):
-    (case / "processor3/1000/U").write_text(FIELD[: len(FIELD) // 2])
-
-
-@pytest.mark.parametrize("damage", [_cut_u, _truncated_u])
-def test_resume_refuses_a_cut_checkpoint_field_before_editing_any_history(tmp_path, monkeypatch, damage):
-    case = _stopped_case(tmp_path / "table1-coarse")
-    damage(case)
-    before = _snapshot(case)
-    monkeypatch.setattr(b.ht, "foam_env", lambda: {})
-    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
-    with pytest.raises(RuntimeError, match="end divider"):
-        b.resume(case)
-    assert _snapshot(case) == before           # sensors/0/T keeps 120 rows, sensors/1000/T and the log stay
-
-
-def test_a_failed_restart_puts_the_histories_and_control_dict_back(tmp_path, monkeypatch):
-    case = _stopped_case(tmp_path / "table1-coarse")
-    before = _snapshot(case)
-    monkeypatch.setattr(b.ht, "foam_env", lambda: {})
-
-    def solve(*_a, **_k):
-        raise RuntimeError("solver refused the checkpoint")
-
-    monkeypatch.setattr(b.ht, "solve", solve)
-    with pytest.raises(RuntimeError, match="refused"):
-        b.resume(case)
-    assert _snapshot(case) == before
-
-
-def test_resume_refuses_a_control_dict_that_links_outside_the_case(tmp_path, monkeypatch):
-    # point 5: system/controlDict linked to a file outside the case is never written
-    case = _stopped_case(tmp_path / "table1-coarse")
-    outside = tmp_path / "outside_controlDict"
-    (case / "system/controlDict").rename(outside)
-    (case / "system/controlDict").symlink_to(outside)
-    text = outside.read_text()
-    monkeypatch.setattr(b.ht, "foam_env", lambda: {})
-    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
-    with pytest.raises(RuntimeError, match="controlDict"):
-        b.resume(case)
-    assert outside.read_text() == text and "startTime 0;" in text
-
-
-def test_resume_refuses_a_system_folder_that_is_a_link(tmp_path, monkeypatch):
-    case = _stopped_case(tmp_path / "table1-coarse")
-    outside = tmp_path / "outside_system"
-    (case / "system").rename(outside)
-    (case / "system").symlink_to(outside)
-    monkeypatch.setattr(b.ht, "solve", lambda *a, **k: pytest.fail("solver launched"))
-    with pytest.raises(RuntimeError, match="controlDict"):
-        b.resume(case)
-    assert "startTime 0;" in (outside / "controlDict").read_text()
 
 
 class _Removed(Exception):
@@ -488,18 +262,70 @@ def _record_rmtree(path, *a, **k):
     raise _Removed(path)
 
 
+def _no_rmtree(*_a, **_k):
+    raise AssertionError("rmtree called")
+
+
+def _first_run(tmp_path, variant="log_load") -> Path:
+    """A finished 4000-iteration first run: manifest, restart fields at 4000, controlDict and logs."""
+    src = tmp_path / variant / "table1-coarse"
+    for t in ("0", "4000"):
+        (src / t).mkdir(parents=True)
+        for f in FIELDS:
+            (src / t / f).write_text(f"field {f} at {t}")
+    (src / "system").mkdir()
+    (src / "system/controlDict").write_text(CTRL.format(end=4000))
+    (src / "case_setup.json").write_text(json.dumps(
+        {"iterations": 4000, "mesh": {"cells": 10}, "writer": b.dc07.SETUP_WRITER, "grid": "coarse"}
+        | b.identity(variant)))
+    (src / "manifest.json").write_text(json.dumps({"iterations": 4000, "solver_wall_s": 100.0}))
+    (src / "log.buoyantSimpleFoam").write_text("ClockTime = 100 s\n")
+    return src
+
+
 def _ext_root(tmp_path, dst_setup: dict) -> Path:
-    """Point 3: a finished first run and a folder at the extension's destination."""
-    src = tmp_path / "log_load" / "table1-coarse"
-    src.mkdir(parents=True)
-    (src / "manifest.json").write_text("{}")
-    own = {"iterations": 4000, "mesh": {"cells": 10}, "writer": b.dc07.SETUP_WRITER, "grid": "coarse"}
-    (src / "case_setup.json").write_text(json.dumps(own | b.identity("log_load")))
+    """A finished first run and a folder at the extension's destination."""
+    _first_run(tmp_path)
     dst = tmp_path / "log_load-ext" / "table1-coarse"
     dst.mkdir(parents=True)
     (dst / "keep").write_text("unrelated")
     (dst / "case_setup.json").write_text(json.dumps(dst_setup))
     return dst
+
+
+OWN_EXT = {"writer": b.dc07.SETUP_WRITER, "grid": "coarse", "extended_from": 4000, "iterations": 8000} \
+    | b.identity("log_load")
+
+
+def _fake_foam(monkeypatch, seconds, captured):
+    monkeypatch.setattr(b.ht, "foam_env", lambda: {"WM_PROJECT_VERSION": "test"})
+    monkeypatch.setattr(b.ht, "sh", lambda case, env, name, cmd: (case / f"log.{name}").write_text("ran\n") or 0.0)
+
+    def solve(case, *_):
+        step = seconds.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        (case / "log.buoyantSimpleFoam").write_text(f"ClockTime = {step} s\n")
+        return float(step)
+
+    monkeypatch.setattr(b.ht, "solve", solve)
+    monkeypatch.setattr(b.ht, "manifest", lambda case, env, solver, ranks, split, secs, iters, cells:
+                        captured.append(secs) or {"solver_wall_s": secs, "iterations": iters})
+
+
+def test_extension_time_adds_the_first_run_once(tmp_path, monkeypatch):
+    src = _first_run(tmp_path)
+    captured: list[float] = []
+    _fake_foam(monkeypatch, [50], captured)
+    b.extend(tmp_path, "log_load", "coarse", 8000)
+    dst = tmp_path / "log_load-ext" / "table1-coarse"
+    assert captured == [pytest.approx(100.0 + 50.0)]
+    assert (dst / "log.buoyantSimpleFoam.first").read_text() == "ClockTime = 100 s\n"
+    rec = json.loads((dst / "case_setup.json").read_text())
+    assert rec["iterations"] == 8000 and rec["extended_from"] == 4000
+    text = (dst / "system/controlDict").read_text()
+    assert "startFrom latestTime;" in text and "endTime 8000;" in text
+    assert (src / "system/controlDict").read_text() == CTRL.format(end=4000)    # the first run is not touched
 
 
 @pytest.mark.parametrize("dst_setup", [{}, {"writer": "dc07_data_centre.py setup", "grid": "coarse"},
@@ -513,13 +339,21 @@ def test_extend_refuses_a_destination_that_is_not_its_own_extension(tmp_path, mo
     assert (dst / "keep").read_text() == "unrelated"
 
 
-def test_extend_replaces_its_own_extension(tmp_path, monkeypatch):
-    dst = _ext_root(tmp_path, {"writer": b.dc07.SETUP_WRITER, "grid": "coarse", "extended_from": 4000}
-                    | b.identity("log_load"))
-    monkeypatch.setattr(b.shutil, "rmtree", _record_rmtree)
-    with pytest.raises(_Removed) as hit:
-        b.extend(tmp_path, "log_load", "coarse", 8000)
-    assert hit.value.args[0] == dst
+def test_extend_replaces_its_own_extension_only_after_the_new_copy_is_ready(tmp_path, monkeypatch):
+    dst = _ext_root(tmp_path, OWN_EXT)
+    removed = []
+    real_rmtree = b.shutil.rmtree
+
+    def rmtree(path, *a, **k):
+        assert (dst / "system/controlDict").is_file(), "old extension removed before the new copy was in place"
+        removed.append(Path(path).name)
+        real_rmtree(path, *a, **k)
+
+    monkeypatch.setattr(b.shutil, "rmtree", rmtree)
+    _fake_foam(monkeypatch, [50], [])
+    b.extend(tmp_path, "log_load", "coarse", 8000)
+    assert not (dst / "keep").exists() and removed == [f".{dst.name}.old"]
+    assert sorted(p.name for p in dst.parent.iterdir()) == [dst.name]          # no staging folder left
 
 
 def test_extend_refuses_a_first_run_it_did_not_write(tmp_path, monkeypatch):
@@ -529,6 +363,84 @@ def test_extend_refuses_a_first_run_it_did_not_write(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="not this script's log_load coarse run"):
         b.extend(tmp_path, "log_load", "coarse", 8000)
     assert (dst / "keep").is_file()
+
+
+def _no_manifest(src):                    # review round 5, point 5: the first run is being rerun
+    (src / "manifest.json").unlink()
+
+
+def _unfinished(src):
+    (src / "manifest.json").write_text(json.dumps({"iterations": 3000, "solver_wall_s": 80.0}))
+
+
+def _no_restart_time(src):
+    for f in FIELDS:
+        (src / "4000" / f).unlink()
+    (src / "4000").rmdir()
+
+
+def _restart_field_missing(src):
+    (src / "4000/U").unlink()
+
+
+@pytest.mark.parametrize("damage, end, match", [
+    (_no_manifest, 8000, "not finished"), (_unfinished, 8000, "not finished"),
+    (_no_restart_time, 8000, "restart"), (_restart_field_missing, 8000, "restart"),
+    (lambda src: None, 4000, "later than"),
+])
+def test_extend_checks_the_first_run_before_removing_the_old_extension(tmp_path, monkeypatch, damage, end, match):
+    dst = _ext_root(tmp_path, OWN_EXT)
+    (dst / "manifest.json").write_text(json.dumps({"iterations": 8000, "solver_wall_s": 300.0}))
+    damage(tmp_path / "log_load/table1-coarse")
+    monkeypatch.setattr(b.shutil, "rmtree", _no_rmtree)
+    _fake_foam(monkeypatch, [], [])
+    monkeypatch.setattr(b.ht, "sh", lambda *a, **k: pytest.fail("OpenFOAM launched"))
+    with pytest.raises(RuntimeError, match=match):
+        b.extend(tmp_path, "log_load", "coarse", end)
+    assert (dst / "keep").read_text() == "unrelated"
+    assert json.loads((dst / "manifest.json").read_text())["iterations"] == 8000
+
+
+def test_a_failed_copy_keeps_the_old_extension(tmp_path, monkeypatch):
+    dst = _ext_root(tmp_path, OWN_EXT)
+
+    def copytree(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(b.shutil, "copytree", copytree)
+    _fake_foam(monkeypatch, [], [])
+    with pytest.raises(OSError, match="disk full"):
+        b.extend(tmp_path, "log_load", "coarse", 8000)
+    assert (dst / "keep").read_text() == "unrelated"
+
+
+def test_extend_writes_no_log_through_a_link_in_the_first_run(tmp_path, monkeypatch):
+    # review round 5, point 4: a log linked to a file outside the case is copied as a file, never written through
+    src = _first_run(tmp_path)
+    sibling = tmp_path / "sibling.txt"
+    sibling.write_text("keep")
+    (src / "log.reconstructPar").symlink_to(sibling)
+    _fake_foam(monkeypatch, [50], [])
+    b.extend(tmp_path, "log_load", "coarse", 8000)
+    assert sibling.read_text() == "keep"
+    assert (tmp_path / "log_load-ext/table1-coarse/log.reconstructPar").read_text() == "ran\n"
+
+
+def test_extend_refuses_a_linked_variant_folder(tmp_path, monkeypatch):
+    _first_run(tmp_path, "elsewhere")
+    (tmp_path / "elsewhere/table1-coarse/case_setup.json").write_text(json.dumps(
+        {"iterations": 4000, "mesh": {"cells": 10}, "writer": b.dc07.SETUP_WRITER, "grid": "coarse"}
+        | b.identity("log_load")))
+    (tmp_path / "log_load").symlink_to(tmp_path / "elsewhere")
+    _fake_foam(monkeypatch, [50], [])
+    monkeypatch.setattr(b.ht, "sh", lambda *a, **k: pytest.fail("OpenFOAM launched"))
+    with pytest.raises(RuntimeError, match="is a link"):
+        b.extend(tmp_path, "log_load", "coarse", 8000)
+
+
+def test_resume_is_cut():
+    # review round 5, points 3 and 4: in-place restart is removed; a stopped run is run again from the start
+    assert not hasattr(b, "resume") and not hasattr(b, "resume_plan")
 
 
 def test_window_stats_never_average_the_unset_marker():
