@@ -633,6 +633,72 @@ class TestBuildupSkinUsesP1hr:
         with pytest.raises(ValueError, match="flowing pressure"):
             wta.analyze_buildup_test()
 
+    # Round 3, point 1: record 0 (pwf) is not a shut-in observation.
+    @pytest.mark.parametrize("n_records", [4, 5, 6, 7])
+    @pytest.mark.parametrize("skin", [2.0, -1.5])
+    def test_short_test_excludes_pwf_from_fit(self, skin, n_records):
+        w = _horner_buildup_with_skin(skin, 24.0)
+        w.test_data = w.test_data[:n_records]
+        r = w.analyze_buildup_test()
+        assert r["skin_factor"] == pytest.approx(skin, abs=1e-6)
+        assert r["permeability"] == pytest.approx(50.0, rel=1e-9)
+        assert r["flow_efficiency"] == pytest.approx(
+            _FLOW_EFFICIENCY[(24.0, skin)], rel=1e-9)
+
+    def test_review_repro_six_records(self):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data = w.test_data[:6]
+        r = w.analyze_buildup_test()
+        assert r["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+        assert r["flow_efficiency"] == pytest.approx(0.782382481394, rel=1e-9)
+
+    def test_pwf_placeholder_time_does_not_matter(self):
+        ref = _horner_buildup_with_skin(2.0, 24.0)
+        ref.test_data = ref.test_data[:6]
+        for t0 in (0.0, 0.001, 0.5):
+            w = _horner_buildup_with_skin(2.0, 24.0)
+            w.test_data = [(t0, ref.test_data[0][1])] + ref.test_data[1:6]
+            assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+    def test_one_distinct_shut_in_time_raises(self):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data = [w.test_data[0], w.test_data[1], w.test_data[1]]
+        with pytest.raises(ValueError, match="two distinct shut-in times"):
+            w.analyze_buildup_test()
+
+    def test_three_records_two_shut_in_times(self):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data = w.test_data[:3]
+        assert w.analyze_buildup_test()["skin_factor"] == pytest.approx(2.0, abs=1e-6)
+
+    @pytest.mark.parametrize("bad", [0.0, -1.0, float("nan")])
+    def test_bad_shut_in_time_raises(self, bad):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data[3] = (bad, w.test_data[3][1])
+        with pytest.raises(ValueError, match="shut-in times"):
+            w.analyze_buildup_test()
+
+    def test_nan_shut_in_pressure_raises(self):
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data[5] = (w.test_data[5][0], float("nan"))
+        with pytest.raises(ValueError, match="shut-in pressures"):
+            w.analyze_buildup_test()
+
+    # Round 3, point 2: drawdown within rounding of p* is zero drawdown.
+    @pytest.mark.parametrize("tp", [24.0, 240.0])
+    @pytest.mark.parametrize("pwf", [4000.0, 4100.0])
+    def test_zero_or_negative_drawdown_raises(self, pwf, tp):
+        w = _horner_buildup_with_skin(2.0, tp)
+        w.test_data[0] = (0.001, pwf)
+        with pytest.raises(ValueError, match="drawdown"):
+            w.analyze_buildup_test()
+
+    def test_small_real_drawdown_accepted(self):
+        # pwf 0.01 psi below p*: drawdown 0.01 psi is well above 4e-6 psi.
+        w = _horner_buildup_with_skin(2.0, 24.0)
+        w.test_data[0] = (0.001, 3999.99)
+        assert np.isfinite(w.analyze_buildup_test()["flow_efficiency"])
+
 
 # ===========================================================================
 # ReservoirSimulation Tests

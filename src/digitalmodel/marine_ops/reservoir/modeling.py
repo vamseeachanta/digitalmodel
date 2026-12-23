@@ -25,6 +25,12 @@ from .properties import ReservoirProperties, RockProperties, FluidProperties, PV
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
+# Relative size below which p* - pwf is rounding in the fitted pressures, not
+# drawdown: 1e-9 of 4000 psi is 4e-6 psi, far below gauge resolution and far
+# above the least-squares rounding in p* (at most 7.4e-15 relative over the
+# test fixtures: tp 1 to 5000 h, 3 to 21 records).
+_DRAWDOWN_RTOL = 1e-9
+
 
 @dataclass
 class WellData:
@@ -271,7 +277,9 @@ class WellTestAnalysis:
                 defaults to the value given to the constructor. Required.
         
         The first record is taken as the flowing pressure at shut-in, pwf,
-        for the skin factor.
+        for the skin factor; its time is not used. The remaining records are
+        the shut-in pressures, and the Horner line is fitted to the middle
+        70 % of them (at least two distinct shut-in times).
         
         Returns:
             Dictionary with test results including permeability and skin
@@ -286,19 +294,33 @@ class WellTestAnalysis:
             self.producing_time_hours if producing_time_hours is None else producing_time_hours)
         
         # Convert to numpy arrays
-        times = np.array([t for t, p in self.test_data])
-        pressures = np.array([p for t, p in self.test_data])
+        times = np.array([t for t, p in self.test_data], dtype=float)
+        pressures = np.array([p for t, p in self.test_data], dtype=float)
+        
+        # Record 0 is pwf, the flowing pressure just before shut-in. Its
+        # timestamp is a placeholder, so it is not a shut-in observation and
+        # stays out of the Horner transform and the fit.
+        shut_in_times = times[1:]
+        shut_in_pressures = pressures[1:]
+        if not np.all(np.isfinite(shut_in_times)) or np.any(shut_in_times <= 0):
+            raise ValueError("shut-in times (records after the first) must be "
+                             "finite and positive")
+        
+        # Straight line portion: middle 70% of the shut-in records, widened
+        # to at least two points when the test is short.
+        n_shut_in = len(shut_in_times)
+        start_idx = int(0.15 * n_shut_in)
+        end_idx = max(int(0.85 * n_shut_in), min(start_idx + 2, n_shut_in))
+        fit_times = shut_in_times[start_idx:end_idx]
+        if len(np.unique(fit_times)) < 2:
+            raise ValueError("Horner fit needs at least two distinct shut-in "
+                             f"times, got {np.unique(fit_times).tolist()} h")
+        p_buildup = shut_in_pressures[start_idx:end_idx]
+        if not np.all(np.isfinite(p_buildup)):
+            raise ValueError("shut-in pressures in the Horner fit must be finite")
         
         # Horner time function for buildup analysis
-        horner_time = (tp + times) / times
-        
-        # Find straight line portion (typically middle 70% of data)
-        start_idx = int(0.15 * len(pressures))
-        end_idx = int(0.85 * len(pressures))
-        
-        # Linear regression on Horner plot
-        log_horner = np.log10(horner_time[start_idx:end_idx])
-        p_buildup = pressures[start_idx:end_idx]
+        log_horner = np.log10((tp + fit_times) / fit_times)
         
         # Fit straight line: P = m * log10((tp + dt)/dt) + b
         coeffs = np.polyfit(log_horner, p_buildup, 1)
@@ -339,10 +361,14 @@ class WellTestAnalysis:
         # Flow efficiency = actual / ideal productivity
         #   = (p_bar - pwf - dp_skin) / (p_bar - pwf), dp_skin = |m| s / 1.151,
         # with p_bar estimated by the extrapolated pressure p* (intercept).
+        # A drawdown within rounding of the fitted pressures is zero: reject
+        # it, so rounding in p* cannot yield an unbounded efficiency.
         drawdown = intercept - pwf
-        if not drawdown > 0:
+        drawdown_tol = _DRAWDOWN_RTOL * max(abs(intercept), abs(pwf))
+        if not drawdown > drawdown_tol:
             raise ValueError("drawdown p* - pwf must be positive for flow "
-                             f"efficiency, got {drawdown} psi")
+                             f"efficiency (above {drawdown_tol:.3g} psi), "
+                             f"got {drawdown} psi")
         dp_skin = abs(slope) * skin_factor / 1.151
         flow_efficiency = (drawdown - dp_skin) / drawdown
         
