@@ -15,74 +15,88 @@ projects:
   status: retrieved Dec 2015
   dates: Aug 2015 to Nov/Dec 2015, 105 days
   depth_m: 11
-  housing: 1 atm steel cylinder, oxygen-free dehumidified atmosphere
+  housing: steel cylinder, oxygen-free dehumidified atmosphere (internal pressure not stated)
+  depth_note: 11 m per U7; 30 ft (9.1 m) per U6
   it_power_kw: null
   racks: 1
-  cooling: rack heat exchangers, pumped liquid loop to hull heat exchangers (pumped)
+  cooling: rack heat exchangers, pumped freshwater loop to heat exchangers outside the hull; no seawater inside (pumped)
   evidence: measured
   sources: [U4, U6, U7]
 - id: P02
   name: Natick phase 2 (Northern Isles, SSDC-002)
   owner: Microsoft; built by Naval Group and Naval Energies
   location: EMEC, Orkney, UK
-  status: retrieved Jul 2020; project inactive from 2024
+  status: retrieved Jul 2020; inactive, confirmed Jun 2024 (U6 citing DCD 17 Jun 2024); no further builds per ITPro 19 Jul 2024 (U8)
   dates: Jun 2018 to Jul 2020
   depth_m: 35.7
   housing: 1 atm dry nitrogen; 12.2 m long, 2.8 m diameter
-  it_power_kw: 240
+  it_power_kw: null
+  electrical_power_consumption_kw: 240
+  power_basis: stated by U2 as electrical power consumption; no separate IT load published
   racks: 12
   servers: 864
   kw_per_rack: 20
-  kw_per_rack_basis: computed, 240 kW / 12 racks
-  cooling: not stated in sources read
-  failures: 6 of 855 submerged against 8 of 135 on land (0.70 % against 5.9 %, computed)
+  kw_per_rack_basis: computed, 240 kW electrical consumption / 12 racks (gross)
+  cooling: seawater piped directly through radiators on the back of each rack and back to the sea (pumped; U44)
+  failures: 6 of 855 submerged against 8 of 135 on land (0.70 % against 5.9 %, computed); 9 of 864 servers outside U8's denominator, unexplained
   evidence: measured
-  sources: [U1, U2, U3, U5, U8]
+  sources: [U1, U2, U3, U5, U8, U44]
 - id: P03
   name: HiCloud Hainan underwater data centre
   owner: HiCloud (Highlander group)
   location: Qingshui Bay, Lingshui, Hainan, China
   status: operating
-  dates: in operation from Dec 2022 (Xinhua) or Dec 2023 (CircleID)
+  dates: 'put into operation Dec 2022 (operator claim, U11); first launched end of Mar 2023 (U16); key components installed, assembly under way, reported 5 Dec 2023 (U10, not a commissioning date); module added, reported 21 Feb 2025 (U16)'
   depth_m: 35
-  housing: sealed seabed module, about 1,300 t; oxygen-free (gas not stated)
+  housing: sealed seabed module, about 1,300 t; oxygen-free, stable pressure (gas and pressure value not stated)
   it_power_kw: null
   racks_per_module: 24
   servers_per_module: 400-500
-  modules: 3 in 2023, one added early 2025 (search result); 100 planned
+  modules: 3 in 2023, one added (reported 21 Feb 2025); 100 planned
   design_life_years: 25
-  cooling: seawater heat exchange; pumped or passive not stated
+  server_refresh_years: 5 (operator plan, U45)
+  pue: about 1.12 (operator figure, U45)
+  cooling: gravity heat pipes, variable-speed seawater pumps and air-conditioning group control (pumped on the seawater side; U45)
   plume: less than 1 degC within 2 m (claim)
   capex: CNY 5.6 bn for 100 modules (plan); CNY 56 M per module (computed)
   evidence: claim
-  sources: [U10, U11, U12, U14, U15, U16]
+  sources: [U10, U11, U12, U14, U15, U16, U45]
 - id: P04
   name: HiCloud Shanghai Lingang wind-powered unit, phase 1
   owner: Shanghai HiCloud Technology; wind farm Shenergy
   location: off Nanhui Point, Lingang, Shanghai, 10-13 km offshore
   status: operating
-  dates: agreement Jun 2025; in service Feb or May 2026
-  depth_m: null
-  housing: hybrid; 14 m x 17 m steel cylinder, 20 mm Q355D, on a piled jacket with 21 m x 21 m dry topside
+  dates: agreement Jun 2025; in service Feb 2026 (U19) or May 2026 (U20, U43)
+  depth_m: 6
+  depth_basis: mean site depth to mean sea level, sea-use assessment (U42); a later Lingang report gives 10 m (U43); local design water level not published
+  cylinder_base_above_seabed_m: 2.3
+  immersion_at_msl_m: 3.7
+  immersion_basis: computed, 6 - 2.3, mean-depth proxy; design head not published
+  housing: hybrid; vertical emergent steel cylinder 14 m diameter x 17 m high, 20 mm Q355D shell, four external reinforcing members and internal stiffeners, bottom deck 20 mm Q355D for hydrostatic and dynamic pressure; on a four-pile jacket with 21 m x 21 m dry topside, platform 24.2 m above MSL (U42)
   it_power_kw: 2300
+  it_power_basis: installed capacity 2.3 MW with 192 IT racks (U42); 4 x 48 x 12 kW = 2,304 kW (computed)
   racks: 192
   kw_per_rack: 12
   cooling: passive refrigerant thermosiphon to seawater heat exchanger; 4 seawater lift pumps, 540 m3/h, +5 degC
   heat_rejected_mw: 3.07
-  heat_rejected_basis: computed, 1025 kg/m3 x 0.150 m3/s x 3.99 kJ/kg K (assumed) x 5 K
+  heat_rejected_basis: computed, 1025 kg/m3 x 0.150 m3/s x 3.99 kJ/kg K (assumed) x 5 K; design point at maximum rise in extreme sea conditions (U42), spare capacity for phase 2 not established
+  capex_declared: CNY 130 M in the sea-use assessment form (U42); scope not stated
   power: two 35 kV subsea cables, 3,150 kVA each; three 1.6 MW diesel sets on shore
   pue: about 1.15 (claim)
-  evidence: claim (design data from sea-use assessment via trade press)
-  sources: [U11, U13, U14, U17, U18, U19, U20]
+  evidence: claim (design data from the sea-use assessment, U42, and trade press)
+  sources: [U11, U13, U14, U17, U18, U19, U20, U42, U43]
 - id: P05
   name: HiCloud Shanghai Lingang, phase 2
   owner: Shanghai HiCloud Technology
   location: as P04
   status: plan
-  it_power_kw: 24000
-  capex: CNY 1.6 bn for both phases; USD 9.3-10.0 M per MW (computed on 24 MW)
+  it_power_kw: null
+  cumulative_target_kw: 24000
+  increment_kw: 21700
+  increment_basis: computed, 24,000 - 2,300; U11 says phase 2 will scale capacity to 24 MW, so P04 and P05 must not be summed
+  capex: CNY 1.6 bn for both phases (planned); USD 9.3-10.0 M per planned MW (computed on 24 MW cumulative)
   evidence: plan
-  sources: [U11, U17, U19]
+  sources: [U11, U17, U19, U43]
 - id: P06
   name: Subsea Cloud Jules Verne
   owner: Subsea Cloud
@@ -122,20 +136,23 @@ projects:
   name: NetworkOcean San Francisco Bay capsule
   owner: NetworkOcean
   location: San Francisco Bay, California, USA
-  status: not deployed as far as found; regulators objected Aug-Sep 2024
+  status: not deployed as far as found; BCDC and regional water board warned Aug-Sep 2024 that unpermitted testing could break the law; no stop order reported; company pivoted after permitting stalled (U37)
   depth_m: just below surface
-  it_power_kw: 500
+  it_power_kw: null
+  capsule_capacity_kw: 500
+  capacity_basis: announced as a 0.5 MW capsule (U27, U46); no IT load published
   cooling: shell conduction supplementing internal cooling; pumped seawater dropped
   plume: 2 degF over 8 ft2 (company model)
   evidence: plan
-  sources: [U27, U28]
+  sources: [U27, U28, U46]
 - id: P11
   name: NetworkOcean floating solar barge
   owner: NetworkOcean
   location: San Francisco Bay
   status: demonstrated one H100 (company claim)
-  it_power_kw: 20
-  it_power_basis: 20 kW solar array, search result only
+  it_power_kw: null
+  solar_array_kw: 20
+  solar_array_basis: rating of the floating solar array powering one H100 (U37); not an IT load
   evidence: claim
   sources: [U29, U37]
 - id: P12
@@ -149,29 +166,37 @@ projects:
   sources: [U30, U31]
 cost_claims:
 - id: C01
-  item: Lingang capex per MW of planned capacity
+  item: Lingang planned investment per MW of planned cumulative capacity
   value_usd_m_per_mw: 9.3-10.0
-  basis: computed, CNY 1.6 bn / 24 MW, at USD 222.7 M to 240 M
+  basis: computed, CNY 1.6 bn / 24 MW, at USD 222.7 M to 240 M (9.279-10.000); 52.7-56.8 % of C02, scopes not matched
   evidence: computed from reported project cost
   sources: [U11, U19]
 - id: C02
   item: Land data centre, US and Canada, all-in greenfield, 2026
   value_usd_m_per_mw: 17.6 (range 8.9-23.3)
-  basis: excludes chips and GPUs
-  evidence: industry survey, search result only
-  sources: [U36]
+  basis: all-in greenfield, excludes chips and GPUs (U47); range 8.9-23.3 from a search result only (U36)
+  evidence: industry survey, press release read
+  sources: [U47, U36]
 - id: C03
   item: Subsea Cloud pod
   value_usd_m_per_mw: 1.0 against 7.0 on land (site); 0.6 against 6.0 (2022)
   evidence: claim
   sources: [U23, U25]
 - id: C04
-  item: NetworkOcean build cost
+  item: conventional land data-centre baseline cited by NetworkOcean (not its own underwater price)
   value_usd_m_per_mw: 10-20
+  basis: USD 10-20 M/MW x 1,000 MW = USD 10-20 bn per GW before servers (U46); NetworkOcean's underwater build price is not published
   evidence: claim
-  sources: [U28]
+  sources: [U46, U28]
 - id: C05
   item: risercloud build cost
   value_usd_m_per_mw: 29.6 against 50 on land
   evidence: claim, search result only
   sources: [U31]
+- id: C06
+  item: Lingang phase 1 declared investment
+  value_cny_m: 130
+  value_cny_m_per_mw: 56.5
+  basis: CNY 130 M (13000 wan yuan) in the sea-use assessment project form; per MW computed on 2.3 MW; scope not stated
+  evidence: reported in official filing
+  sources: [U42]

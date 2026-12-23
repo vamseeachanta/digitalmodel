@@ -71,9 +71,10 @@ sources:
   url: https://developingtelecoms.com/telecom-technology/data-centres-networks/19166-china-claims-first-commercial-underwater-data-centre.html
   status: read
 - id: U16
-  citation: Highlander adds new module to Hainan underwater data centre. Developing Telecoms, Feb 2025.
+  citation: 'Tanner, J. Highlander adds new module to Hainan underwater data centre. Developing Telecoms, 21 Feb 2025.'
   url: https://developingtelecoms.com/telecom-technology/data-centres-networks/18023-highlander-adds-new-module-to-hainan-underwater-data-centre.html
-  status: search_result
+  status: read
+  note: read 22 Dec 2026 (fix round 2); gives first launch at the end of March 2023
 - id: U17
   citation: City of Innovation, innovation projects (Lingang underwater data centre). Lin-gang Special Area administration, Shanghai.
   url: https://en.lingang.gov.cn/html/website/lg/English/CityofInnovation/InnovationProjects/2021462605065908225.html
@@ -116,9 +117,10 @@ sources:
   url: https://www.subseacloud.com/clients
   status: read
 - id: U27
-  citation: 'Dave, P. and Rogers, R. An underwater data center in San Francisco Bay? Regulators say not so fast. Wired, Aug 2024, as reposted by GeoGarage blog, 13 Sep 2024.'
+  citation: 'Dave, P. and Rogers, R. An underwater data center in San Francisco Bay? Regulators say not so fast. Wired, Sep 2024, as reposted by GeoGarage blog, 13 Sep 2024.'
   url: https://blog.geogarage.com/2024/09/an-underwater-data-center-in-san.html
   status: read
+  note: original at https://www.wired.com/story/networkocean-datacenter-san-francisco-bay-environment/ (10 Sep 2024 per the reviewer; the WIRED page refused automated fetch, so that day is assumed). The company launch was 15 Aug 2024. The article ends with the founder saying the test will move forward; no stop order is reported
 - id: U28
   citation: 'Ropek, L. The new plan to power data-hungry AI: sink server farms into the San Francisco Bay. Gizmodo, 12 Sep 2024.'
   url: https://gizmodo.com/the-new-plan-to-power-data-hungry-ai-sink-server-farms-into-the-san-francisco-bay-2000497769
@@ -158,10 +160,12 @@ sources:
   citation: Cushman & Wakefield releases 2026 Data Center Development Cost Guide citing 21% rise in per-MW construction costs. IREI, 2026.
   url: https://irei.com/news/cushman-wakefield-releases-2026-data-center-development-cost-guide-citing-21-rise-in-per-mw-construction-costs/
   status: search_result
+  note: kept only for the 8.9-23.3 range, which the primary release (U47) does not give
 - id: U37
-  citation: YC's NetworkOcean runs an Nvidia H100 on a 20 kW solar barge in San Francisco Bay. AI Weekly.
+  citation: YC's NetworkOcean runs an Nvidia H100 on a 20 kW solar barge in San Francisco Bay. AI Weekly, 3 Oct 2026 (summary of a Data Center Dynamics report).
   url: https://aiweekly.co/alerts/ycs-networkocean-runs-an-nvidia-h100-on-a-20kw-solar-barge-in-san-francisco-bay
-  status: search_result
+  status: read
+  note: read 22 Dec 2026 (fix round 2); 20 kW is the floating solar array rating; founders pivoted after Bay Area permitting stalled
 - id: U38
   citation: China has started building an underwater data center (headline claims of 6 million PCs and 122 million kWh). Tom's Hardware.
   url: https://www.tomshardware.com/desktops/servers/china-has-started-building-an-underwater-data-center-performance-is-equivalent-to-6-million-pcs-and-aims-to-save-nearly-ten-soccer-fields-of-land-and-122-million-kwh-of-electricity
@@ -180,3 +184,33 @@ sources:
   citation: Web search for "Riser Cloud" data center, 22 Dec 2026 (results for Rising Cloud on Crunchbase and CB Insights, and the EU RISER project on CloudSigma's blog).
   url: https://www.cbinsights.com/company/rising-cloud
   status: search_result
+- id: U42
+  citation: 临港海底数据中心示范项目海域使用论证报告书（公示）[Sea-use assessment report, Lingang underwater data centre demonstration project, public version]. Applicant 海兰云（上海）数据科技有限公司. Lin-gang Special Area administration, PDF created 27 May 2025.
+  url: https://www.lingang.gov.cn/upload/1/cms/content/editor/9b7fa826-9f79-44fb-86dd-cfec767770e9.pdf
+  status: read
+  note: text extracted with pdftotext on 22 Dec 2026. Project form (investment CNY 130 M); PDF p. 11 (cylinder base about 2.3 m above mudline, 0.15 m3/s outfall); p. 18 section 2.1.1 (mean depth about 6 m to MSL, 13.05 km offshore); p. 19 sections 2.1.2 and 2.2.1.1 (cylinder 14 m x 17 m, 20 mm Q355D, four external reinforcing members, internal stiffeners, platform 24.2 m above MSL, 540 m3/h, 5 degC); p. 20 (decks; bottom deck for hydrostatic and dynamic pressure); p. 22 section 2.2.3 (cooling system, design at extreme sea conditions)
+- id: U43
+  citation: 临港先行绿电直连，企业可"拼单"共享 [Lingang leads on direct green-power supply]. Lin-gang Special Area administration, Media focus, 5 Aug 2026.
+  url: https://www.lingang.gov.cn/html/website/lg/index/news/Mediafocus/2087719721283649538.html
+  status: read
+  note: gives 10 km from the shore station, water depth 10 m, 24 MW over two phases with 2.3 MW phase 1, operation from May 2026
+- id: U44
+  citation: 'Roach, J. Under the sea, Microsoft tests a datacenter that''s quick to deploy, could provide internet connectivity for years. Microsoft News, 6 Jun 2018.'
+  url: https://news.microsoft.com/en-au/features/under-the-sea-microsoft-tests-a-datacenter-thats-quick-to-deploy-could-provide-internet-connectivity-for-years/
+  status: read
+  note: the en-au copy was read; the global copy (news.microsoft.com/features/...) returned HTTP 500. Phase 2 pipes seawater through the radiators on the back of each of the 12 racks
+- id: U45
+  citation: 孔德晨. 到海底"开发"建筑，未来空间有多大？[Developing buildings on the seabed]. People's Daily Overseas Edition, via 生态中国网 (eco.gov.cn), 22 Dec 2026.
+  url: https://www.eco.gov.cn/news_info/67851.html
+  status: read
+  note: Hainan cooling integrates gravity heat pipes, variable-speed seawater pumps (海水泵变频) and air-conditioning group control; servers replaced on a five-year cycle; vessel life 25 years; power usage effectiveness about 1.12; 24 racks per module
+- id: U46
+  citation: 'NetworkOcean: underwater data centers (launch post). Y Combinator Launches, Aug 2024.'
+  url: https://www.ycombinator.com/launches/LcE-networkocean-underwater-data-centers
+  status: read
+  note: the cost section gives USD 10-20 M per MW and USD 10-20 bn per GW for conventional data centres before servers; the solution section claims underwater sites are cheaper but gives no price
+- id: U47
+  citation: Cushman & Wakefield releases 2026 Data Center Development Cost Guide citing 21% rise in per-MW construction costs. Cushman & Wakefield press release, 3 Sep 2026.
+  url: https://ir.cushmanwakefield.com/news/press-release-details/2026/Cushman--Wakefield-Releases-2026-Data-Center-Development-Cost-Guide-Citing-21-Rise-in-Per-MW-Construction-Costs/default.aspx
+  status: read
+  note: USD 17.6 M per MW all-in greenfield, United States and Canada, excluding chips and GPUs
