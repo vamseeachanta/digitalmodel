@@ -441,3 +441,98 @@ def test_cli_refuses_to_overwrite_inputs(tmp_path, monkeypatch, capsys, outputs)
     assert "error:" in capsys.readouterr().out
     assert {p: (tmp_path / p).read_bytes() for p in before} == before
     assert not (tmp_path / "same.out").exists()
+
+
+def test_group_pool_drops_members_whose_lightest_pair_is_too_large():
+    # Seven D tanks of 88 m3 rank ahead of P and S by distance but each D plus the smallest
+    # partner (40 m3) is 128 m3, (128 - 80) / 80 = +60 % against A, over the 10 % limit.
+    # Without the pair test they fill seven of the eight candidate slots, only one of the
+    # exact P + S pair (40 + 40 = 80 m3, TCG (-40 + 40) / 80 = 0 m) survives, and A falls
+    # to a centroid-only match with D0 and a spurious void (88 / 80 - 1 = +10 %, 0.600 m).
+    a = [unit("A", 80)]
+    b = [unit(f"D{i}", 88, .60 + .03 * i) for i in range(7)]
+    b += [unit("P", 40, -1), unit("S", 40, 1)]
+    res = compare_tank_tables(a, b)
+    (m,) = res.matches
+    assert m.method == "group" and sorted(m.b.names) == ["P", "S"]
+    assert m.flags == ()
+    assert m.pct("volume") == pytest.approx(0.0)
+    assert sorted(c.name for c in res.unmatched_b) == [f"D{i}" for i in range(7)]
+
+
+def test_group_pool_pair_test_reverse_side_and_numpy_volumes():
+    # Group on side A against B = 100 m3: the pair limit is |B - A| / A <= 10 %, so
+    # A <= 100 / 0.9 = 111.11 m3. D (105) + smallest partner (5) = 110 m3 passes
+    # ((110 - 100) / 110 = 9.09 %); E (107) + 5 = 112 m3 fails ((112 - 100) / 112 = 10.71 %).
+    # D sits 0.6 m off B in TCG (misses pass 1); D + P centroid (105 x -0.6 + 5 x 12.6) / 110
+    # = (-63 + 63) / 110 = 0. NumPy int32 volumes take the same path as floats.
+    from digitalmodel.naval_architecture.tank_table_compare import _group_too_large
+    assert not _group_too_large(np.int32(100), np.int32(110), False, 0.10)
+    assert _group_too_large(np.int32(100), np.int32(112), False, 0.10)
+    assert not _group_too_large(100.0, 100 / 0.9, False, 0.10)    # at the limit: kept
+    assert not _group_too_large(80.0, 88.0, True, 0.10)           # +10 % at the limit
+    assert _group_too_large(80.0, 88.01, True, 0.10)
+    assert not _group_too_large(80.0, 40.0, True, 0.10)           # smaller: not too large
+    a = [unit("D", np.int32(105), -0.6), unit("P", np.int32(5), 12.6),
+         unit("E", np.int32(107), 0.6)]
+    res = compare_tank_tables(a, [unit("B", np.int32(100))])
+    m = next(x for x in res.matches if x.method == "group")
+    assert sorted(m.a.names) == ["D", "P"]
+    assert m.pct("volume") == pytest.approx(100 * (100 - 110) / 110)
+    assert "E" not in m.a.names
+
+
+def test_group_pool_with_nan_and_missing_optional_columns():
+    # A NaN volume row is rejected before matching; a fully missing FSM column leaves
+    # FSM not established; the pair test still finds the 40 + 40 group.
+    b = [unit("P", 40, -1), unit("S", 40, 1), unit("N", float("nan"), 0.0)]
+    b = [{k: v for k, v in r.items() if k != "fsm_tm"} for r in b]
+    res = compare_tank_tables([unit("A", 80)], b)
+    (m,) = res.matches
+    assert m.method == "group" and sorted(m.b.names) == ["P", "S"]
+    assert m.pct("fsm") is None
+    assert [(r.table, r.name) for r in res.rejected] == [("B", "N")]
+
+
+def test_convention_check_compares_fractions_like_the_member_check():
+    # Raw net volume +0.5 % plus 5e-10 (as a fraction), equal basis 0 %. The allowance is
+    # 1e-9 of the 0.005 fraction limit, so +0.0050000005 is not more than 0.005: no flag.
+    # Comparing in percentage points (0.50000005 against 0.5 + 1e-9) flagged it.
+    p = 0.99 * 1.0050000005
+    a = [dict(unit("A", 99), permeability=0.99)]
+    b = [dict(unit("B", 100 * p), permeability=p, weight_t=None)]
+    (m,) = compare_tank_tables(a, b).matches
+    assert m.pct("volume") == pytest.approx(0.50000005, abs=1e-9)
+    assert m.pct("volume_equal_basis") == pytest.approx(0.0, abs=1e-9)
+    assert not any("convention: volume" in f for f in m.flags)
+
+
+@pytest.mark.parametrize("outputs", [
+    ["--csv", "same.out", "--markdown", "same.out."],
+    ["--csv", "same.out", "--markdown", "same.out "],
+    ["--csv", "same.out", "--markdown", "SAME.OUT"],
+    ["--csv", "out./r.csv"],
+    ["--csv", "A.CSV"],
+])
+def test_cli_refuses_windows_ambiguous_outputs(tmp_path, monkeypatch, capsys, outputs):
+    # Windows drops a trailing dot or space and ignores case, so these name one file there.
+    import digitalmodel.naval_architecture.tank_table_compare as ttc
+    monkeypatch.setattr(ttc, "_WINDOWS", True)
+    monkeypatch.chdir(tmp_path)
+    pd.DataFrame(table_a()).to_csv("a.csv", index=False)
+    pd.DataFrame(table_b()).to_csv("b.csv", index=False)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    assert main(["a.csv", "b.csv", *outputs]) == 2
+    assert "error:" in capsys.readouterr().out
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+def test_cli_trailing_dot_name_allowed_off_windows(tmp_path, monkeypatch):
+    import digitalmodel.naval_architecture.tank_table_compare as ttc
+    monkeypatch.setattr(ttc, "_WINDOWS", False)
+    monkeypatch.chdir(tmp_path)
+    pd.DataFrame(table_a()).to_csv("a.csv", index=False)
+    pd.DataFrame(table_b()).to_csv("b.csv", index=False)
+    assert main(["a.csv", "b.csv", "--csv", "same.out", "--markdown", "same.out."]) == 0
+    assert (tmp_path / "same.out").read_text().splitlines()[0].count(",") > 0
+    assert (tmp_path / "same.out.").read_text().startswith("# Tank-table comparison")

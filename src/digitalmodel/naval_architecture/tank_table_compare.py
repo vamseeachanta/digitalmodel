@@ -111,6 +111,7 @@ import itertools
 import math
 import numbers
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional, Sequence
@@ -566,6 +567,18 @@ def _volume_error(a: Compartment, b: Compartment) -> float:
     return abs(b.gross_volume_m3 - a.gross_volume_m3) / a.gross_volume_m3
 
 
+def _group_too_large(one_volume: float, group_volume: float, one_is_a: bool,
+                     fraction: float) -> bool:
+    """True when a group of ``group_volume`` fails the final ``|B - A| / A`` test (with its
+    roundoff allowance) by being too large. The error grows with the group volume once the
+    group is larger than the single, so a lower bound on a group's volume that fails here
+    means every group containing it fails."""
+    if group_volume <= one_volume:
+        return False
+    a, b = (one_volume, group_volume) if one_is_a else (group_volume, one_volume)
+    return _more_than(abs(b - a) / a, fraction)
+
+
 def _pairs(left: list, right: list, tol: tuple, volume_fraction: Optional[float]) -> list:
     candidates = []
     for a in left:
@@ -591,12 +604,18 @@ def _best_group(one: Compartment, pool: list, tol: MatchTolerances,
     """Best group from ``pool`` for the single ``one``. The volume test and the ranking use
     ``|B - A| / A`` whichever side the single is on, as in pass 1."""
     f = tol.volume_tolerance
-    if one_is_a:                 # group is B: B <= A (1 + f)
-        limit = one.gross_volume_m3 * (1 + f)
-    else:                        # group is A: |B - A| <= f A  gives  A <= B / (1 - f)
-        limit = math.inf if f >= 1 else one.gross_volume_m3 / (1 - f)
-    # a member is smaller than the group it belongs to, so it is below the group's limit
-    near = sorted((c for c in pool if not _more_than(c.gross_volume_m3 / limit, 1.0)),
+    # A group has at least two members, so a member's group holds at least the member plus
+    # its smallest distinct partner. Drop a member whose lightest pair already fails the
+    # final volume test, before the pool is cut to ``group_candidates``.
+    vols = sorted((c.gross_volume_m3, i) for i, c in enumerate(pool))
+
+    def lightest_pair(i: int, c: Compartment) -> float:
+        partner = vols[1][0] if vols[0][1] == i else vols[0][0]
+        return c.gross_volume_m3 + partner
+
+    near = sorted((c for i, c in enumerate(pool) if len(pool) >= 2
+                   and not _group_too_large(one.gross_volume_m3, lightest_pair(i, c),
+                                            one_is_a, f)),
                   key=lambda c: (_distance(one, c, tol.tolerance_m), c.name))
     near = near[:tol.group_candidates]
     best = None
@@ -634,8 +653,9 @@ def _flags(a: Compartment, b: Compartment, tol: MatchTolerances) -> tuple:
                             ("fsm", "fsm_equal_basis")):
         raw, norm = _pct(_quantity(a, quantity), _quantity(b, quantity)), \
             _pct(_quantity(a, equal), _quantity(b, equal))
-        if raw is not None and norm is not None and _more_than(abs(raw), 100 * conv) \
-                and not _more_than(abs(norm), 100 * conv):
+        # compare fractions, as the member weight check below does (same roundoff unit)
+        if raw is not None and norm is not None and _more_than(abs(raw) / 100, conv) \
+                and not _more_than(abs(norm) / 100, conv):
             flags.append(f"permeability or SpGr convention: {quantity} {_fmt(raw)} % as "
                          f"reported, {_fmt(norm)} % at equal basis")
     # each member on its own: in a group, errors of opposite sign cancel in the sum
@@ -762,9 +782,29 @@ def _parser() -> argparse.ArgumentParser:
     return p
 
 
-def _same_path(p: Path, q: Path) -> bool:
-    """True when two paths name one file (same resolved path, or a link to it)."""
+_WINDOWS = os.name == "nt"
+
+
+def _windows_key(p: Path) -> str:
+    """The name Windows opens for ``p``: case folded, and each component's trailing dots
+    and spaces dropped (Microsoft KB 2829981), so ``same.out.`` and ``SAME.OUT`` are
+    ``same.out``."""
+    parts = re.split(r"[\\/]", str(Path(p).resolve()))
+    return "\\".join(x if x in (".", "..") else x.rstrip(". ") for x in parts).lower()
+
+
+def _windows_ambiguous(p: Path) -> bool:
+    """True when a path component ends in a dot or a space, which Windows strips."""
+    return any(x not in (".", "..") and x != x.rstrip(". ")
+               for x in re.split(r"[\\/]", str(p)))
+
+
+def _same_path(p: Path, q: Path, windows: bool = False) -> bool:
+    """True when two paths name one file (same resolved path, or a link to it). With
+    ``windows``, paths that differ only in case or trailing dots and spaces are one file."""
     if Path(p).resolve() == Path(q).resolve():
+        return True
+    if windows and _windows_key(p) == _windows_key(q):
         return True
     try:
         return os.path.samefile(p, q)
@@ -772,15 +812,22 @@ def _same_path(p: Path, q: Path) -> bool:
         return False
 
 
-def _output_clash(args) -> Optional[str]:
-    """A message when an output path would overwrite an input or the other output."""
+def _output_clash(args, windows: Optional[bool] = None) -> Optional[str]:
+    """A message when an output path would overwrite an input or the other output.
+    ``windows`` (default: running on Windows) adds the Windows name rules."""
+    windows = _WINDOWS if windows is None else windows
     outputs = [(f"--{k}", getattr(args, k)) for k in ("csv", "markdown") if getattr(args, k)]
     inputs = [("table A", Path(args.table_a)), ("table B", Path(args.table_b))]
+    if windows:
+        for flag, out in outputs:
+            if _windows_ambiguous(out):
+                return (f"{flag} {out!s} ends a name in a dot or a space, which Windows "
+                        "drops; give the name without it")
     for flag, out in outputs:
         for label, src in inputs:
-            if _same_path(out, src):
+            if _same_path(out, src, windows):
                 return f"{flag} {out} is {label}; refusing to overwrite an input table"
-    if len(outputs) == 2 and _same_path(outputs[0][1], outputs[1][1]):
+    if len(outputs) == 2 and _same_path(outputs[0][1], outputs[1][1], windows):
         return f"--csv and --markdown both name {outputs[0][1]}; give two different files"
     return None
 

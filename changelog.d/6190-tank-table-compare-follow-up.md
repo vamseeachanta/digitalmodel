@@ -3,3 +3,6 @@
   named; grouped matches use the same A-relative volume test as one-to-one matches; flag
   limits are inclusive with a roundoff allowance; the command line refuses an output path
   that names an input table or the other output.
+- Pass 2 drops a candidate whose lightest possible pair already fails the volume test before
+  the eight-candidate cut; on Windows the command line refuses output names ending in a dot
+  or a space and compares names without case.

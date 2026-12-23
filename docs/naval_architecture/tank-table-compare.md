@@ -36,8 +36,10 @@ to starboard, so its frame is `--b-origin 50 0 0 --b-signs 1 -1 1`.
    and its volume, weight and FSM are their sums. The volume test is A-relative on both
    sides, as in pass 1. Pass 3 matches on centroid only, at three times the tolerance.
    Passes 1 and 3 pick the nearest centroids first. Pass 2 takes the single tanks from the
-   largest down. For each single it ranks candidate groups by volume error, then by
-   centroid distance, then by the number of members.
+   largest down. Its candidates are the 8 nearest tanks on the other side, after
+   dropping any tank that would fail the volume test even with the smallest other tank
+   as its only partner. It ranks candidate groups by volume error, then by centroid
+   distance, then by the number of members.
 3. The differences are `(B − A) / A × 100`, both as reported and at equal permeability
    and SpGr (the "equal basis" columns). A permeability of 0.95 against 0.985 reads
    −3.55 % as reported and 0.00 % at equal basis, so the comparator does not report it as
@@ -68,7 +70,9 @@ In a group, the equal-basis weight and FSM are the sums of each member's own nor
 value. A summed weight divided by a mean SpGr would hide differences between members.
 
 The command line stops with an error, before writing anything, when `--csv` or
-`--markdown` names an input table, or when both name the same file.
+`--markdown` names an input table, or when both name the same file. On Windows it also
+refuses an output name that ends in a dot or a space, because Windows drops those
+characters, and it treats names that differ only in case as the same file.
 
 ## Example
 
