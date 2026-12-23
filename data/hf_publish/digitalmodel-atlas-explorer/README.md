@@ -49,11 +49,11 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 
 Rows: 120; response: `damage`.
 Columns: tension_range_kN, n_cycles, MBL_kN, damage.
-Standards declared by source: DNV-OS-E301 (2018-07).
+Standards declared by source: DNVGL-OS-E301 (2018-07).
 Interpolation validation: PASS; max_rel_error = 8.353104168761017e-15 (threshold 0.1) (a surrogate check, not independent physical validation).
 
 - Source SHA-256 `synthetic_rope_mooring_fatigue/grid.parquet`: `a0f48a65f415629a023abbe8080a2dd9fa03e52adbeaff112267c926c129d4e9`
-- Source SHA-256 `synthetic_rope_mooring_fatigue/manifest.yaml`: `48dc3614a8120009dadf510b6a3de8d0f49f94a419f1cffa59ca8378d0adb277`
+- Source SHA-256 `synthetic_rope_mooring_fatigue/manifest.yaml`: `e1decf0c778c441d8db18626ac04e95b62e9b52d3a07b913b0a48c039ad72797`
 
 Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only provenance; complete Citation sidecars and clause-level qualification remain required.
 
@@ -71,12 +71,12 @@ Citation sidecars: NOT_EVALUATED — source manifest supplies edition-only prove
 
 ## Build
 
-Built from digitalmodel commit `5ecab500cdd35f2f05446f01622a998ad5321138` on 2026-12-22 by `scripts/hf/republish_capability_datasets.py`.
+Built from digitalmodel commit `79e5f289219254f8033d0c619a8d8ff9fa1e1567` on 2026-12-23 by `scripts/hf/republish_capability_datasets.py`.
 
 | Table | Standard | Edition |
 |---|---|---|
 | mooring_fatigue | DNVGL-OS-E301 | 2018-07 |
-| synthetic_rope_mooring_fatigue | DNV-OS-E301 | 2018-07 |
+| synthetic_rope_mooring_fatigue | DNVGL-OS-E301 | 2018-07 |
 | code_check | API-RP-2RD | 2013 |
 
 Table: standards and editions declared by the source of each table.
