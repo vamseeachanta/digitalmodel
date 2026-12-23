@@ -56,8 +56,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, field
+from decimal import Decimal
+from fractions import Fraction
 from typing import Any, Mapping, Optional, Sequence
 
+import numpy as np
 import pandas as pd
 
 from .inspection_planning import InspectionPlan, plan_inspection
@@ -217,9 +220,16 @@ def cof_category(consequence_class: str | int) -> tuple[int, str]:
                 f"consequence class must be A-E or 1-5, got {consequence_class!r}"
             )
         return _COF_CLASS_TO_CATEGORY[cls], cls
-    cat = int(consequence_class)
-    if not 1 <= cat <= 5:
-        raise ValueError(f"consequence category must be 1-5, got {consequence_class!r}")
+    # Check before int(): int() truncates 1.9 to 1 and 5.9 to 5, and raises
+    # an unlabelled OverflowError on infinity.
+    # Compare the original scalar with the integer: float() rounds
+    # Decimal("1.0000000000000001") to 1.0.
+    value = _v.finite("consequence category", consequence_class)
+    cat = int(value)
+    if not 1 <= cat <= 5 or _v._real_scalar("consequence category", consequence_class) != cat:
+        raise ValueError(
+            f"consequence category must be A-E or an integer 1-5, got {consequence_class!r}"
+        )
     return cat, "ABCDE"[cat - 1]
 
 
@@ -310,6 +320,48 @@ def pof_category(
     return min(5, category + (bump or 0)), subscores
 
 
+def exact_value(name: str, value: object) -> Fraction:
+    """Exact value of a finite real scalar, for comparisons and sums.
+
+    Python and NumPy integers, Decimals and Fractions keep their exact value
+    (``float()`` would round ``Decimal("4.0000000000000001")`` to 4.0). A
+    float is read as its shortest decimal in its own dtype: ``float32(0.1)``
+    is 0.1, not the 0.100000001490116... that widening to float64 shows.
+    """
+    _v.finite(name, value)  # type, NaN, infinity and float-range checks
+    scalar = _v._real_scalar(name, value)
+    if isinstance(scalar, np.floating):
+        return Fraction(Decimal(np.format_float_scientific(scalar, unique=True)))
+    if isinstance(scalar, float):
+        return Fraction(repr(scalar))
+    if isinstance(scalar, np.integer):
+        return Fraction(int(scalar))
+    try:
+        exact = Fraction(scalar)  # int, Decimal, Fraction and other Rationals
+    except TypeError:  # another Real type with no exact ratio
+        return Fraction(repr(float(scalar)))
+    # Fraction(Fraction(np.int64(1), np.int64(10**18))) keeps the int64 parts,
+    # so 16 <= that edge computes 16 * 10**18, which wraps past 2**63 - 1.
+    return Fraction(int(exact.numerator), int(exact.denominator))
+
+
+def check_risk_band_edges(edges: object) -> tuple[Fraction, Fraction, Fraction]:
+    """Three finite, strictly ascending band edges, else ValueError.
+
+    Returns the exact supplied values: rounding ``15.9999999999999999`` to
+    16.0 would put a score of 16 in MEDIUM-HIGH instead of HIGH.
+    """
+    try:
+        values = tuple(exact_value("risk_band_edges", e) for e in edges)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"risk_band_edges: {exc}") from exc
+    if len(values) != 3 or not values[0] < values[1] < values[2]:
+        raise ValueError(
+            f"risk_band_edges must be three finite, strictly ascending values, got {edges!r}"
+        )
+    return values  # type: ignore[return-value]
+
+
 def risk_band(
     pof: int, cof: int, params: RBIParameters = RBIParameters()
 ) -> tuple[int, str]:
@@ -317,7 +369,7 @@ def risk_band(
     if not (1 <= pof <= 5 and 1 <= cof <= 5):
         raise ValueError(f"PoF and CoF categories must be 1-5, got ({pof}, {cof})")
     score = pof * cof
-    low, med, med_high = params.risk_band_edges
+    low, med, med_high = check_risk_band_edges(params.risk_band_edges)
     if score <= low:
         return score, "LOW"
     if score <= med:
