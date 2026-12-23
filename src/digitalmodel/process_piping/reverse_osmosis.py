@@ -6,16 +6,24 @@ in degC. Every input is required; no fluid or membrane default is applied.
 
 * Recovery r = Qp / Qf; concentrate flow Qc = Qf - Qp.
 * Permeate concentration Cp = SP Cf, with salt passage SP referred to the feed.
-  The salt balance Qf Cf = Qp Cp + Qc Cc then gives Cc = Cf (1 - r SP) / (1 - r).
-* Osmotic pressure by the ideal van 't Hoff relation pi = i C R T. It reads
-  high for strong brines (no osmotic coefficient), so seawater results are an
-  upper bound on pi and a lower bound on driving pressure.
+  The salt balance Qf Cf = Qp Cp + Qc Cc gives the concentrate-to-permeate
+  difference directly, Cc - Cp = Cf (1 - SP) Qf / (Qf - Qp), and Cc is reported
+  as Cp plus that difference. Osmotic differences are taken from concentration
+  differences, so full passage (SP = 1) gives exactly zero osmotic driving term.
+* Osmotic pressure by the ideal van 't Hoff relation pi = i C R T. This assumes
+  dilute, ideal behaviour and is NOT a bound in either direction for strong
+  brines: real seawater at 120 g/kg and 20 degC is about 4 % above the ideal
+  value (MIT Seawater Property Tables, tables 5 and 21), so a brine near the
+  limit can have a positive ideal margin and a negative real one.
 * Feed-side osmotic pressure is the arithmetic mean of feed and concentrate;
   the feed pressure falls by half the channel drop to the mid-stage point:
   NDP = Pf - dP/2 - Pp - (pi_fc - pi_p).
-* Exit driving pressure (Pf - dP) - Pp - (pi_c - pi_p) must be positive for the
-  last element to make permeate; otherwise the recovery is not reachable at that
-  feed pressure and ``feasible`` is False.
+* Exit driving pressure (Pf - dP) - Pp - (pi_c - pi_p). ``feasible`` is True
+  only when this ideal bulk exit margin is positive. It is a screening flag on
+  ideal bulk values, not a guarantee that the last element makes permeate.
+* A margin within floating-point roundoff of zero (relative 1e-12 of the
+  largest term) is reported as exactly 0.0, so it is neither feasible nor used
+  as a divisor for specific flux.
 
 Not covered: concentration polarisation, temperature correction of
 permeability, scaling limits and multi-stage arrays.
@@ -24,12 +32,14 @@ permeability, scaling limits and multi-stage arrays.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import isfinite
+from math import fsum, isfinite
 from numbers import Real
 
 GAS_CONSTANT_J_MOLK = 8.314462618
 ZERO_CELSIUS_K = 273.15
 PA_PER_BAR = 1e5
+# Margins within this fraction of their largest term are roundoff, not pressure.
+ROUNDOFF_REL = 1e-12
 
 
 @dataclass(frozen=True)
@@ -64,6 +74,14 @@ def _positive(name: str, value) -> float:
     if x <= 0:
         raise ValueError(f"{name} must be positive, got {value!r}")
     return x
+
+
+def _margin(*terms: float) -> float:
+    """Sum pressure terms; a result within roundoff of zero is exactly 0.0."""
+    total = fsum(terms)
+    if abs(total) <= ROUNDOFF_REL * max(abs(t) for t in terms):
+        return 0.0
+    return total
 
 
 def osmotic_pressure_pa(concentration_mol_m3: float, van_t_hoff_factor: float, temperature_c: float) -> float:
@@ -108,14 +126,19 @@ def ro_stage(
 
     r = qp / qf
     cp = sp * cf
-    cc = cf * (1.0 - r * sp) / (1.0 - r)
+    # Cc - Cp from the salt balance, without subtracting nearly equal numbers.
+    dc = cf * (1.0 - sp) * qf / (qf - qp)
+    cc = cp + dc
 
     def pi_bar(c: float) -> float:
         return osmotic_pressure_pa(c, van_t_hoff_factor, temperature_c) / PA_PER_BAR
 
     pi_f, pi_c, pi_p = pi_bar(cf), pi_bar(cc), pi_bar(cp)
-    ndp = pf - dp / 2.0 - pp - ((pi_f + pi_c) / 2.0 - pi_p)
-    exit_dp = (pf - dp) - pp - (pi_c - pi_p)
+    # Mean feed-side minus permeate: ((Cf - Cp) + (Cc - Cp)) / 2, with Cf - Cp = Cf (1 - SP).
+    dpi_mid = pi_bar((cf * (1.0 - sp) + dc) / 2.0)
+    dpi_exit = pi_bar(dc)
+    ndp = _margin(pf, -dp / 2.0, -pp, -dpi_mid)
+    exit_dp = _margin(pf, -dp, -pp, -dpi_exit)
     flux = qp * 1000.0 / area
     return ROStage(
         recovery=r,
