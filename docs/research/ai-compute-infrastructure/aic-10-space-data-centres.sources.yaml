@@ -2,276 +2,303 @@
 schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-10-space-data-centres.md
 issue: 5855
-source_of_entries: web search for work package AIC-10; page reads blocked by the session network policy
+source_of_entries: web search for work package AIC-10; pages read directly in a verification pass on 22 Dec 2026
 checked: '2026-12-22'
 companion_file: aic-10-space-data-centres.records.yaml
 sources:
 - id: S1
-  citation: Google. Meet Project Suncatcher (announcement post), 4 Nov 2025.
+  citation: Google (blog.google). Project Suncatcher explores powering AI in space, 4 Nov 2025.
   url: https://blog.google/technology/research/google-project-suncatcher/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Short announcement; confirms two prototype satellites with Planet by early 2027. Technical figures are in S2.
 - id: S2
   citation: Google Research. Exploring a space-based, scalable AI infrastructure system design (blog), Nov 2025.
   url: https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Confirms dawn-dusk SSO, up to 8x solar productivity (claim), tens of Tbps, 1.6 Tbps bench link, 81 satellites
+    within R = 1 km at 650 km, 100-200 m spacing, 67 MeV proton test, 2 krad HBM, 15 krad, 750 rad five-year dose.
 - id: S3
-  citation: Google. Towards a future space-based, highly scalable AI infrastructure system design (preprint), arXiv
-    2511.19468, 2025.
+  citation: Agüera y Arcas, B. et al. (Google). Towards a future space-based, highly scalable AI infrastructure system
+    design (preprint), arXiv 2511.19468, 2025.
   url: https://arxiv.org/pdf/2511.19468
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Confirms 150 rad(Si)/yr behind about 10 mm Al, 44 rad per HBM UECC (203 events), one crash per 5 krad, launch
+    below $200/kg by about 2035, $3,600/kg Falcon 9 reusable basis, Table 1 ($14,700 and $810/kW/y for Starlink v2
+    mini), terrestrial $570-3,000/kW/y at $0.06-0.25/kWh and PUE 1.09-1.4.
 - id: S4
   citation: TechCrunch. Why the economics of orbital AI are so brutal, 11 Feb 2026.
   url: https://techcrunch.com/2026/02/11/why-the-economics-of-orbital-ai-are-so-brutal
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Secondary report of S3 figures; the note now cites S3 directly. Not cited in the note.
 - id: S5
   citation: NPR via OPB. Google launches Project Suncatcher, a step towards AI data centers in space, 1 Oct 2026.
   url: https://www.opb.org/article/2026/10/01/google-launches-project-suncatcher-a-step-towards-ai-data-centers-in-space/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Four TPUs; Gemma runs 15 minutes at a time due to heat management; radiators among heaviest parts. Does not
+    name the launch as Transporter-18.
 - id: S6
   citation: TechCrunch. Google's first data center satellite is online and writing poetry, 30 Oct 2026.
   url: https://techcrunch.com/2026/10/30/googles-first-data-center-satellite-is-online-and-writing-poetry/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Up to 1 kW; one TPU on for about 20 minutes at a time due to power demand; Falcon 9 with more than 100 other
+    spacecraft; two more satellites in 2027.
 - id: S7
   citation: 'DatacenterDynamics. Project Suncatcher: Google to launch TPUs into orbit with Planet Labs, envisions
     1 km arrays of 81-satellite compute clusters, 2025.'
   url: https://www.datacenterdynamics.com/en/news/project-suncatcher-google-to-launch-tpus-into-orbit-with-planet-labs-envisions-1km-arrays-of-81-satellite-compute-clusters/
   status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  note: HTTP 403 to automated fetch. Replaced by S2 (primary); not cited in the note.
 - id: S8
   citation: Converge Digest. Google unveils Project Suncatcher TPU satellites with 1.6 Tbps laser links, 2025.
   url: https://convergedigest.com/google-unveils-project-suncatcher-tpu-satellites-with-1-6-tbps-laser-links/
   status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  note: HTTP 403 to automated fetch. Replaced by S2 (primary); not cited in the note.
 - id: S9
-  citation: NVIDIA blog. Starcloud (H100 to orbit), 15 Oct 2025.
+  citation: NVIDIA blog. How Starcloud is bringing data centers to outer space, 15 Oct 2025.
   url: https://blogs.nvidia.com/blog/2025/10/15/starcloud/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: 60 kg Starcloud-1, H100, 100x claim, launch planned for November 2025.
 - id: S10
   citation: Data Center Frontier. Starcloud launches orbital AI data center with NVIDIA H100 GPU, 2025.
   url: https://www.datacenterfrontier.com/site-selection/article/55337494/starcloud-launches-orbital-ai-data-center-with-nvidia-h100-gpu
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Launch 2 Nov 2025, 60 kg, Gemma inference, 100x claim.
 - id: S11
   citation: GeekWire. Starcloud powers up training of AI in space, 2025.
   url: https://www.geekwire.com/2025/starcloud-power-training-ai-space/
   status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  note: HTTP 403 to automated fetch. The nanoGPT detail is dropped; the training claim now cites S12 and S54. Not cited.
 - id: S12
-  citation: TechCrunch. Starcloud raises $170 million Series A to build data centers in space, 30 Mar 2026; and
-    later reporting on the 2027 Starcloud-2 schedule.
+  citation: TechCrunch. Starcloud raises $170 million Series A to build data centers in space, 30 Mar 2026.
   url: https://techcrunch.com/2026/03/30/starcloud-raises-170-million-series-ato-build-data-centers-in-space
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Starcloud-2 then due later in 2026 with Blackwell; largest deployable radiator claim; Starcloud-3 200 kW, three
+    tonnes; company claims a model trained in orbit. The 8 kW and 2027 figures are in S54, not here.
 - id: S13
-  citation: Starcloud (Lumen Orbit). Why we should train AI in space (white paper), Sep 2024.
+  citation: Lumen Orbit (now Starcloud). Why we should train AI in space, white paper v1.03, Sep 2024.
   url: https://starcloudinc.github.io/wp.pdf
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Table 1 ($167m against $8.2m, 40 MW, ten years; shell and IT hardware treated as equal); radiator 633 W/m2 net
+    at 20 C.
 - id: S14
   citation: Blocks and Files. Starcloud pitches orbital datacenters as cheaper, cooler and cleaner, 23 Oct 2025.
   url: https://www.blocksandfiles.com/architecture/2025/10/23/starcloud-pitches-orbital-datacenters-as-cheaper-cooler-and-cleaner/1597295
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S15
   citation: Axiom Space. Orbital Data Centers (company page).
   url: https://axiomspace.com/orbital-data-center
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Nodes launched 11 Jan 2026 with Kepler tranche 1; AxDCU-1 on ISS in fall 2025.
 - id: S16
-  citation: Axiom Space. Axiom Space to launch Orbital Data Center nodes (press release), Apr 2025.
+  citation: Axiom Space. Axiom Space to launch Orbital Data Center nodes (press release), 7 Apr 2025.
   url: https://axiomspace.com/release/axiom-space-to-launch-orbital-data-center-nodes-to-support-national-security-commercial-international-customers
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Nodes on Kepler optical relay constellation, 2.5 Gbps optical links. Gives no Kepler satellite mass and no ISS
+    node date for 2027; those claims were removed.
 - id: S17
   citation: Texas Space Commission. Texas Space Commission awards grant to Axiom Space Inc., 2025.
   url: https://space.texas.gov/news/release/texas-space-commission-awards-grant-to-axiom-space-inc
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S18
   citation: Lonestar Data Holdings via PR Newswire. Lonestar unveils Freedom payload designed by Bjarke Ingels Group,
-    2024.
+    7 May 2024.
   url: https://prnewswire.com/news-releases/lonestar-data-holdings-unveils-revolutionary-freedom-payload-designed-by-bjarke-ingels-group-for-second-lunar-data-center-mission-302137527.html
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Gives no payload size; "book-sized" was removed.
 - id: S19
   citation: DatacenterDynamics. Intuitive Machines lunar lander falls on its side; Lonestar moon data center manages
     final task, Mar 2025.
   url: https://www.datacenterdynamics.com/en/news/intuitive-machines-lunar-lander-falls-on-its-side-lonestar-moon-data-center-manages-final-task
   status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  note: HTTP 403 to automated fetch. Lonestar's account of payload operation is marked unverified in the note.
 - id: S20
   citation: The Register. Athena Moon lander falls over and dies in crater, 7 Mar 2025.
   url: https://www.theregister.com/2025/03/07/athena_moon_probe_dies/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Missed landing point by more than 400 m, in a crater; batteries could not recharge; Athena sent back 250 MB in
+    total.
 - id: S21
   citation: Space.com. Startup announces Galactic Brain project to put AI data centers in orbit, Dec 2025.
   url: https://www.space.com/technology/startup-announces-galactic-brain-project-to-put-ai-data-centers-in-orbit
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S22
   citation: The Register. Galactic Brain space datacenter coming in 2027, pledges startup Aetherflux, 10 Dec 2025.
   url: https://www.theregister.com/2025/12/10/aetherflux_space_datacenter_2027/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S23
-  citation: Aviation Week. Aetherflux raises $50m, eyes 2026 laser power beaming demo.
+  citation: Aviation Week. Aetherflux raises $50m, eyes 2026 laser power beaming demo, Apr 2025.
   url: https://aviationweek.com/space/satellites/aetherflux-raises-50m-eyes-2026-laser-power-beaming-demo
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Abstract only (paywall). Subscale LEO demonstration; gives no power level, so "about 1 kW" was removed.
 - id: S24
   citation: SpaceNexus. Cowboy Space (formerly Aetherflux) tracker profile, 2026. Unverified secondary tracker.
   url: https://spacenexus.us/orbital-data-centers/cowboy-space
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Reports Reason-1 flew on 1 Oct 2026; no primary confirmation found.
 - id: S25
   citation: Thales Alenia Space. Thales Alenia Space reveals results of ASCEND feasibility study on space data centers
     (press release), 27 Jun 2024.
   url: https://thalesaleniaspace.com/en/press-releases/thales-alenia-space-reveals-results-ascend-feasibility-study-space-data-centers-0
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S26
-  citation: CORDIS. ASCEND project 101082517, reporting page.
+  citation: CORDIS. ASCEND project 101082517, periodic reporting page.
   url: https://cordis.europa.eu/project/id/101082517/reporting
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: 10 MW minimum viable product; 1 GW by 2050; new European super-heavy launcher; robotic assembly.
 - id: S27
   citation: Live Science. China is building a constellation of AI supercomputers in space and just launched the
     first pieces, May 2025.
   url: https://www.livescience.com/technology/computing/china-is-building-a-constellation-of-ai-supercomputers-in-space-and-just-launched-the-first-pieces
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S28
   citation: OODA Loop. China launches first of 2,800 satellites for AI space computing constellation, May 2025.
   url: https://oodaloop.com/briefs/technology/china-launches-first-of-2800-satellites-for-ai-space-computing-constellation
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S29
-  citation: Business Standard (citing Guangming Daily). China space supercomputer satellites, May 2025.
+  citation: Business Standard (citing Guangming Daily). China launches 12 satellites to build world's first space-based
+    supercomputer, May 2025.
   url: https://www.business-standard.com/world-news/china-space-supercomputer-satellites-three-body-ada-ai-data-centres-125051901236_1.html
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S30
   citation: SatNews. China completes in-orbit testing of Three-Body AI computing constellation, 16 Feb 2026.
   url: https://satnews.com/2026/02/16/china-completes-in-orbit-testing-of-three-body-ai-computing-constellation/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Describes three primary experimental units; conflicts with the 12 satellites in S27 to S29.
 - id: S31
-  citation: NASA. ISS active thermal control system overview (presentation).
+  citation: NASA. Active Thermal Control System (ATCS) overview, ISS.
   url: https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: EATCS 70 kW, two ammonia loops, six radiator ORUs of eight panels, 23.3 m x 3.4 m and 1,122.64 kg each;
+    ammonia freezing point -77 C.
 - id: S32
-  citation: NASA NTRS 20260002946. ISS radiator face sheet paper, ICES 2026.
+  citation: Rodriguez, A. and Morton, R. ISS radiator face sheet anomaly investigation and return to function, ICES
+    2026, NASA NTRS 20260002946.
   url: https://ntrs.nasa.gov/citations/20260002946
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Abstract read.
 - id: S33
   citation: 'NASA. Impact story: Roll-Out Solar Arrays.'
   url: https://www.nasa.gov/missions/station/impact-story-roll-out-solar-arrays/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S34
   citation: Aerospace Corporation, Space Power Workshop 2023. LaPointe, ROSA presentation.
   url: https://spw.aerospace.org/files/2023/06/2023-02_3_MPE_M.-LaPointe_Presentation_PDF.pdf
   status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  note: HTTP 404 on 22 Dec 2026. Array specific power now cites S55; not cited in the note.
 - id: S35
-  citation: Jones, H. W. The recent large reduction in space launch cost. ICES 2018, NASA NTRS 20180007067.
+  citation: Jones, H. W. The impact of lower launch cost on space life support. ICES 2018, NASA NTRS 20180007067.
   url: https://ntrs.nasa.gov/api/citations/20180007067/downloads/20180007067.pdf
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Title corrected. Shuttle $54,500/kg; Falcon 9 $2,720/kg; Falcon Heavy $1,410/kg advertised; 1970-2000 average
+    $18.5k/kg; 2018 dollars.
 - id: S36
   citation: Our World in Data (CSIS data). Cost of space launches to low Earth orbit.
   url: https://ourworldindata.org/grapher/cost-space-launches-low-earth-orbit
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S37
   citation: 'Turyshev, S. G. Orbital data centers: spacecraft constraints and economic viability. arXiv 2604.27197,
     Apr 2026.'
   url: https://arxiv.org/abs/2604.27197
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Full PDF read. Table X base case 5,640 m2 PV, 2,500 m2 radiator, 29.4 kg/kW, 34-59 kg/kW; Table VI fixed mass;
+    Table V parameter ranges.
 - id: S38
   citation: Universe Today. The physics wall facing orbital AI data centers, 2026.
   url: https://universetoday.com/articles/the-physics-wall-facing-orbital-ai-data-centers
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Secondary report of S37; the note now cites S37 directly. Not cited in the note.
 - id: S39
   citation: Forethought. Will we really put data centers in space?
   url: https://www.forethought.org/research/will-we-really-put-data-centers-in-space
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S40
-  citation: BCG. Space-based data centers cost outlook (PDF).
+  citation: 'Elbert, V. et al. (BCG). Space-based data centers: more than hype, but not a revolution, 27 Aug 2026.'
   url: https://web-assets.bcg.com/pdf-src/prod-live/space-based-data-centers-cost-outlook.pdf
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: About $1,500/kg today, perhaps $100/kg with Starship; 400 m2 radiator per 100 kW; premium 1.1-1.2x in the
+    aggressive case. Gives no break-even launch price.
 - id: S41
-  citation: IREI. Cushman & Wakefield releases 2026 data center development cost guide citing 21% rise in per-MW
-    construction costs, 2026.
-  url: https://irei.com/news/cushman-wakefield-releases-2026-data-center-development-cost-guide-citing-21-rise-in-per-mw-construction-costs/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  citation: Cushman & Wakefield. Data center development cost guide (2026), company page.
+  url: https://www.cushmanwakefield.com/en/united-states/insights/data-center-development-cost-guide
+  status: read
+  note: URL replaced (was an IREI news item without the figures). Average greenfield $17.6 million per MW, 21 % rise
+    since Q4 2024.
 - id: S43
   citation: NASA preferred reliability practice 1258, space radiation effects on electronic components in LEO.
   url: https://extapps.ksc.nasa.gov/Reliability/Documents/Preferred_Practices/1258.pdf
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S44
-  citation: TU Delft repository. Radiation environment analysis for LEO and sun-synchronous small satellites (thesis).
+  citation: Dijks, J. et al. Comparative investigation of radiation-driven failure mechanisms in photonic-electronic
+    optical communication terminals across Earth orbits. IEEE Access 14, 68864-68883, 2026 (TU Delft repository copy).
   url: https://repository.tudelft.nl/file/File_981d14e1-3ee5-4c5b-a18d-528770142111
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Citation corrected (was described as a thesis). SSO TID below 1 krad(Si)/yr at 4 mm Al.
 - id: S45
   citation: NASA. NASA, partners achieve fastest space-to-ground laser comms link (TBIRD), 2023.
   url: https://www.nasa.gov/centers-and-facilities/goddard/nasa-partners-achieve-fastest-space-to-ground-laser-comms-link/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: 200 Gbps; multiple terabytes per six-minute pass. Gives no 4.8 TB figure and no channel split; both removed.
 - id: S46
-  citation: NASA NTRS 20080048181 (carbon-carbon radiator, about 10 kg/m2 metal to about 2 kg/m2) and SAE 961456
-    Unfurlable space based heat pipe radiator (5 to 7 kg/m2 current, 1.76 kg/m2 concept).
+  citation: Miller, W. O. and Shih, W. Lightweight carbon-carbon high-temperature space radiator. NASA Tech Briefs,
+    Sep 2008, NTRS 20080048181.
   url: https://ntrs.nasa.gov/citations/20080048181
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: About 10 kg/m2 for metal radiators, goal about 2 kg/m2 (2.2 estimated), for a 500-1,000 K radiator. The SAE
+    961456 part of the earlier citation was not read and is dropped.
 - id: S48
-  citation: COMSOL. Orbit calculation tutorial (albedo 0.3, Earth IR 225 W/m2); ESA thermal workshop albedo material;
-    LEO CubeSat thermal studies using 239 W/m2.
+  citation: COMSOL. Orbit calculation tutorial (albedo 0.3, Earth IR 225 W/m2).
   url: https://doc.comsol.com/6.3/doc/com.comsol.help.models.heat.orbit_calculation/orbit_calculation.html
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
 - id: S49
-  citation: E3S Web of Conferences, ESPC 2017, paper 03003 (AZUR 3G30-Advanced, 29.5 % BOL, 28.1 % EOL, AM0 1,367
-    W/m2); NASA NTRS 20090022292 (Spectrolab UTJ 30.2 %, 1,353 W/m2).
+  citation: E3S Web of Conferences, ESPC 2017, paper 03003 (AZUR 3G30-Advanced cells).
   url: https://www.e3s-conferences.org/articles/e3sconf/abs/2017/04/e3sconf_espc2017_03003/e3sconf_espc2017_03003.html
   status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  note: HTTP 403 to automated fetch. Cell efficiency now cites S57; not cited in the note.
 - id: S50
   citation: HPE. GB200 NVL72 rack QuickSpecs collateral a50009224enw (1,472 kg, 132 kW TDP).
   url: https://www.hpe.com/int/en/collaterals/collateral.a50009224enw.html
   status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  note: Connection refused to automated fetch. The high IT mass resting on it is marked unverified.
 - id: S51
-  citation: 'BRITE Constellation: testing, commissioning and operations, arXiv 1608.00282 (dawn-dusk orbit eclipses
-    of about 20 minutes).'
+  citation: 'Pablo, H. et al. The BRITE Constellation nanosatellite mission: testing, commissioning and operations,
+    arXiv 1608.00282.'
   url: https://arxiv.org/pdf/1608.00282
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: Dawn-dusk SSO eclipses of about 20 minutes per 100-minute orbit, November to February.
 - id: S52
-  citation: New Space Economy. How accurate were Elon Musk's Falcon 9 and Starship $/kg claims, 21 Jun 2026; and
-    Live in the Future, Starship $90 million launch cost (Voyager filing).
+  citation: New Space Economy. How accurate were Elon Musk's Falcon 9 and Starship $/kg claims, 21 Jun 2026.
   url: https://newspaceeconomy.ca/2026/06/21/how-accurate-were-elon-musks-falcon-9-and-starship-kg-claims/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+  note: No public Starship price card as of 21 Jun 2026; Musk's internal cost aim under $10 million per 100 t launch.
+    The earlier "$90 million for 150 t" figure is not on this page and was removed.
 - id: S53
-  citation: Scientific American. Data centers in space (citing a Saarland University emissions analysis).
+  citation: Scientific American. Data centers in space (citing the Saarland University paper Dirty Bits in Low-Earth
+    Orbit).
   url: https://www.scientificamerican.com/article/data-centers-in-space/
-  status: located_not_read
-  note: Content seen in a web-search result summary only; direct page read blocked by the session network policy.
+  status: read
+- id: S54
+  citation: TechCrunch. Starcloud raises $200 million for orbital data centers as launch options dry up, 21 Aug 2026.
+  url: https://techcrunch.com/2026/08/21/starcloud-raises-200-million-for-orbital-data-centers-as-launch-options-dry-up/
+  status: read
+  note: Two 8 kW Starcloud-2 satellites on rideshare in 2027; company first to train a model with an H100 in orbit.
+- id: S55
+  citation: Kerslake, T. W. et al. Structural design considerations for a 50 kW-class solar array for NASA's Asteroid
+    Redirect Mission. NASA NTRS 20160000702.
+  url: https://ntrs.nasa.gov/api/citations/20160000702/downloads/20160000702.pdf
+  status: read
+  note: About 130 W/kg BOL for the solar array wing design; required better than 125 W/kg; 2-3x the rigid-panel state
+    of the art.
+- id: S56
+  citation: CRE Daily. Data center construction costs jump 21% since 2024 (reporting the Cushman & Wakefield 2026 guide).
+  url: https://www.credaily.com/briefs/data-center-construction-costs-jump-21-since-2024/
+  status: read
+  note: All-in greenfield $8.9-23.3 million per MW in the US and Canada, excluding chips and GPUs.
+- id: S57
+  citation: Fetzer, C. et al. Multijunction solar cell development and production at Spectrolab. NASA NTRS 20090022292.
+  url: https://ntrs.nasa.gov/api/citations/20090022292/downloads/20090022292.pdf
+  status: read
+  note: UTJ production cell 30.20 % (AM0, 135.3 mW/cm2, 28 C); highest-power devices over 28.3 %.
+- id: S58
+  citation: NASA. Intuitive Machines-2 lifts off (image article), 26 Feb 2025.
+  url: https://www.nasa.gov/image-article/intuitive-machines-2-lifts-off/
+  status: read

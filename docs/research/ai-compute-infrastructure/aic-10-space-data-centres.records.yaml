@@ -2,19 +2,19 @@ schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-10-space-data-centres.md
 issue: 5855
 checked: '2026-12-22'
-note: Sources are in aic-10-space-data-centres.sources.yaml; all are located_not_read. Values tagged computed are
-  derived in the note; inputs tagged assumed have no source.
+note: Sources are in aic-10-space-data-centres.sources.yaml; 49 of 56 were read on 22 Dec 2026. Values tagged
+  computed are derived in the note; inputs tagged assumed have no source; values tagged unverified rest on an unread
+  source.
 projects:
 - id: P1
   name: Google Suncatcher prototype
   owner: Google with Planet
   level: L6
   first_flight: '2026-10-01'
-  hardware: four TPUs; reported to run one at a time, about 15 minutes per run
-  it_power_kw: not established
+  hardware: four TPUs; runs of 15 minutes (heat, S5) or one TPU for about 20 minutes (power, S6)
+  it_power_kw: up to 1 kW electrical for the satellite (S6)
   status: in orbit; two link-test satellites planned for 2027
   sources:
-  - S1
   - S5
   - S6
 - id: P2
@@ -22,10 +22,9 @@ projects:
   owner: Google
   level: L6
   hardware: 81 satellites within 1 km radius, 650 km dawn-dusk sun-synchronous orbit
-  status: concept; bench optical link 1.6 Tbps between two nodes
+  status: concept; bench optical link 1.6 Tbps with one transceiver pair
   sources:
-  - S7
-  - S8
+  - S2
 - id: P3
   name: Starcloud-1
   owner: Starcloud
@@ -33,26 +32,29 @@ projects:
   first_flight: '2025-11-02'
   mass_kg: 60
   hardware: one NVIDIA H100
-  status: flown; ran Gemma inference and trained nanoGPT
+  status: flown; ran Gemma inference; company claims a model trained in orbit
   sources:
   - S9
   - S10
-  - S11
+  - S12
+  - S54
 - id: P4
   name: Starcloud-2
   owner: Starcloud
   level: L6
-  hardware: Blackwell GPU and H100s; company claims the largest deployable radiator on a private satellite
-  it_power_kw: 8 (class, as reported)
-  status: not launched; planned for 2027 rideshare
+  hardware: several GPUs including a Blackwell (Mar 2026 plan); company claims the largest deployable radiator on a
+    private satellite
+  it_power_kw: 8 per satellite (S54)
+  status: not launched; two satellites planned for 2027 rideshare (S54)
   sources:
   - S12
+  - S54
 - id: P5
   name: Axiom ODC nodes 1 and 2
   owner: Axiom Space
   level: L6
   first_flight: 2026-01-11 (company-reported)
-  hardware: compute nodes hosted on Kepler optical relay satellites of 260 kg
+  hardware: compute nodes hosted on Kepler optical relay satellites; 2.5 Gbps optical links
   status: company states in orbit; no independent confirmation found
   sources:
   - S15
@@ -63,12 +65,13 @@ projects:
   owner: Lonestar Data Holdings
   level: L6
   first_flight: '2025-02-26'
-  hardware: book-sized storage payload on IM-2 Athena lander
-  status: lander on its side, batteries died; brief payload operation reported
+  hardware: data storage payload on IM-2 Athena lander
+  status: lander toppled in a crater more than 400 m from target, batteries ran down; Lonestar's account of payload
+    operation unverified (S19 not read)
   sources:
   - S18
-  - S19
   - S20
+  - S58
 - id: P7
   name: Aetherflux Galactic Brain
   owner: Aetherflux (reported renamed Cowboy Space)
@@ -84,7 +87,7 @@ projects:
   name: ASCEND
   owner: Thales Alenia Space for the European Commission
   level: L6, L7
-  status: feasibility study results June 2024; 1 GW before 2050 target
+  status: feasibility study results June 2024; 10 MW first product; 1 GW by 2050 target
   sources:
   - S25
   - S26
@@ -125,7 +128,7 @@ inputs:
   item: solar irradiance
   value: 1361
   unit: W/m2
-  basis: assumed; tests use 1353 to 1367 [S49]
+  basis: assumed; S3 uses 1361; cell tests use 1353 [S57]
 - id: I6
   item: Earth albedo
   value: 0.3
@@ -135,7 +138,7 @@ inputs:
   item: Earth infrared
   value: 239
   unit: W/m2
-  basis: assumed; 225 to 239 per [S48]
+  basis: assumed; S48 uses 225 (239 is the hotter case)
 - id: I8
   item: radiator emissivity
   value: 0.9
@@ -150,7 +153,7 @@ inputs:
   item: altitude
   value: 650
   unit: km
-  basis: Suncatcher concept [S8]
+  basis: Suncatcher concept [S2]
 - id: I11
   item: fin efficiency
   value: 0.85
@@ -163,9 +166,9 @@ inputs:
   basis: assumed
 - id: I13
   item: solar array specific power
-  value: 100 to 120
+  value: 100 to 130
   unit: W/kg
-  basis: '[S34]'
+  basis: 130 [S55]; 100 assumed
 - id: I14
   item: radiator areal mass
   value: 2 to 10
@@ -175,7 +178,7 @@ inputs:
   item: IT hardware mass
   value: 5.0 to 11.2
   unit: kg/kW
-  basis: high from 1472 kg per 132 kW [S50]; low assumed
+  basis: high from 1472 kg per 132 kW [S50], unverified (source not read); low assumed
 - id: I16
   item: dawn-dusk maximum eclipse
   value: 20
@@ -230,7 +233,7 @@ computed:
   unit: m2
 - id: C12
   item: solar array mass
-  value: 9.5 to 11.4
+  value: 8.8 to 11.4
   unit: t
 - id: C13
   item: battery energy, dawn-dusk orbit
@@ -238,21 +241,21 @@ computed:
   unit: MWh
 - id: C14
   item: total mass before shielding
-  value: 22.3 to 47.4
+  value: 21.5 to 47.4
   unit: t
 - id: C15
   item: launch cost per kW-year at 200 USD/kg, 5-year life
-  value: 890 to 1900
+  value: 860 to 1900
   unit: USD/kW-yr
 - id: C16
   item: launch cost per kW-year at 2720 USD/kg, 5-year life
-  value: 12100 to 25800
+  value: 11700 to 25800
   unit: USD/kW-yr
 - id: C17
   item: terrestrial capital per kW-year, 15-year straight line
   value: 590 to 1550
   unit: USD/kW-yr
-  inputs: '[S41]'
+  inputs: 8.9 to 23.3 million USD/MW [S41, S56]
 - id: C18
   item: terrestrial energy per kW-year at PUE 1.2
   value: 630 to 2630
@@ -262,7 +265,7 @@ computed:
   item: uncorrectable HBM events per chip-year
   value: 3.4
   unit: 1/yr
-  inputs: 150 rad/yr [S2], 44 rad/event [S3]
+  inputs: 150 rad/yr [S3], 44 rad/event [S3]
 - id: C20
   item: system crashes per year, 1000 accelerators
   value: 30
@@ -282,21 +285,25 @@ launch_cost:
   source: S35
 - vehicle: Falcon 9 reusable
   usd_per_kg: 3600
-  basis: as reported
-  source: S4
+  basis: Google current-price basis
+  source: S3
 - vehicle: Falcon Heavy
   usd_per_kg: 1400
-  basis: estimate
+  basis: advertised 90 million USD for 63,800 kg, 2018
   source: S35
-- vehicle: Starship filed price
-  usd_per_kg: 600
-  basis: 90 million USD for 150 t as reported
+- vehicle: current, BCG view
+  usd_per_kg: 1500
+  basis: approximate
+  source: S40
+- vehicle: Starship
+  usd_per_kg: no public price
+  basis: no Starship price card published as of June 2026
   source: S52
 - vehicle: projection mid-2030s
   usd_per_kg: 200
   basis: Google projection
   source: S3
-- vehicle: Starship target
+- vehicle: Starship internal cost target
   usd_per_kg: 100
-  basis: company target, upper bound
+  basis: under 10 million USD per 100 t launch; a cost, not a price
   source: S52
