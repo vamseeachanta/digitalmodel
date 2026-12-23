@@ -65,7 +65,7 @@ Table 1. Problems, scale levels and the case each maps to. SW-01 is the id that 
 
 ### 3.3 CDU loop transients (L2, L3)
 
-- [S2] gives, per thermal test vehicle (TTV), the inlet and outlet temperatures and flows. At 7.9 to 8.25 L/min and a 15.0 to 15.3 K rise, each TTV took 8.05 to 8.4 kW with both CRAHs on [S2].
+- [S2] gives, per thermal test vehicle (TTV), the inlet and outlet temperatures and flows. With both CRAHs on, the five TTVs carried 8.05 to 8.4 kW each at 7.9 to 8.25 L/min and temperature rises of 15.1 to 15.5 K (computed from Table 3: 15.2, 15.4, 15.5, 15.1 and 15.3 K for TTV1 to TTV5) [S2].
 - Check (computed): 8 L/min × 1 020 kg/m³ × 3 900 J/(kg K) × 15.2 K = 8.06 kW. The PG-25 density and specific heat are assumed property values, not taken from [S2]. The table closes on itself. This check multiplies measured flow by measured rise, so it verifies the input table, not a model.
 - A vendor paper states that chip temperatures rise within seconds of a CDU pump stop and that a drive trip can extend the outage beyond the electrical event (claim, search summary only) [S26].
 - No public test of a CDU pump trip with chip temperature against time was found.

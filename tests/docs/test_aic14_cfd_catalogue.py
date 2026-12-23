@@ -126,6 +126,21 @@ def test_cl01_table_closure_uses_all_ten_rows(text):
     assert "largest 1.21 %" in text
 
 
+def test_cl01_both_crah_rise_range_derived_from_table(text):
+    """Round 5 point 1: the stated both-CRAH rise range is derived from the five S2 Table 3 rows."""
+    both = S2_TABLE3[:5]
+    rises = [round(t_out - t_in, 1) for t_in, t_out, _, _ in both]
+    assert rises == [15.2, 15.4, 15.5, 15.1, 15.3]
+    flows = [q for _, _, q, _ in both]
+    kws = [kw for _, _, _, kw in both]
+    stated = (
+        f"carried {min(kws):.2f} to {max(kws):.1f} kW each at {min(flows):.1f} to {max(flows):.2f} L/min"
+        f" and temperature rises of {min(rises):.1f} to {max(rises):.1f} K"
+    )
+    assert stated in text
+    assert "15.0 to 15.3 K" not in text
+
+
 def test_en02_cites_piv_lif_study_separately(records, text):
     """Round 1 point 4, with the S35 NRMSE definition."""
     ids = {s["id"]: s for s in yaml.safe_load(SOURCES.read_text(encoding="utf-8"))["sources"]}
