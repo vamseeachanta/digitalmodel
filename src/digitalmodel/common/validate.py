@@ -266,11 +266,16 @@ def finite_values(name: str, values: object) -> np.ndarray:
 
     Complex input is refused before the float cast, which would otherwise
     drop the imaginary part, and with it any NaN or infinity held there.
+    An object array hides a complex element from the dtype check, so its
+    elements are checked one by one.
     """
     try:
         if np.iscomplexobj(values):
             raise TypeError("complex input")
-        numbers = np.asarray(values, dtype=float)
+        array = np.asarray(values)
+        if array.dtype == object and any(np.iscomplexobj(item) for item in array.flat):
+            raise TypeError("complex element in an object array")
+        numbers = np.asarray(array, dtype=float)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} must be finite numbers") from exc
     bad = ~np.isfinite(numbers)

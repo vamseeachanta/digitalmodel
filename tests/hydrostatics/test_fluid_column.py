@@ -101,8 +101,12 @@ class TestSeabedPressure:
             np.array([101325.0, np.nan]),
             "abc",
             None,
+            np.array([np.nan, None], dtype=object),
         ],
-        ids=["nan", "inf", "-inf", "float32-nan", "array-with-nan", "text", "none"],
+        ids=[
+            "nan", "inf", "-inf", "float32-nan", "array-with-nan",
+            "nonnumeric-text", "none", "object-nan-none",
+        ],
     )
     def test_non_finite_surface_pressure_refused(self, surface):
         with pytest.raises(ValueError, match="surface_pressure"):
@@ -117,8 +121,20 @@ class TestSeabedPressure:
             np.complex128(complex(101325.0, np.inf)),
             complex(101325.0, 0.0),
             [complex(101325.0, np.nan)],
+            # Review round 3: an object array hides the complex dtype.
+            np.array([np.complex128(complex(101325.0, np.nan))], dtype=object),
+            np.array([np.complex128(complex(101325.0, np.inf))], dtype=object),
+            np.array([101325.0, complex(0.0, 1.0)], dtype=object),
         ],
-        ids=["array-nan-imag", "complex128-inf-imag", "python-complex", "list-complex"],
+        ids=[
+            "array-nan-imag",
+            "complex128-inf-imag",
+            "python-complex",
+            "list-complex",
+            "object-nan-imag",
+            "object-inf-imag",
+            "object-mixed-complex",
+        ],
     )
     def test_complex_surface_pressure_refused(self, surface):
         with warnings.catch_warnings():
@@ -134,6 +150,15 @@ class TestSeabedPressure:
     def test_numpy_integer_surface_pressure_accepted(self):
         got = seabed_pressure(1025.0, 1000.0, np.int32(101325), gravity=9.80665)
         assert got == pytest.approx(10_153_141.25, rel=1e-12)
+
+    def test_object_array_of_real_numbers_accepted(self):
+        surface = np.array([np.int32(0), 101325.0], dtype=object)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            got = seabed_pressure(1025.0, 100.0, surface)
+        np.testing.assert_allclose(
+            np.asarray(got, dtype=float), [1_005_525.0, 1_106_850.0], rtol=1e-12
+        )
 
     def test_array_surface_pressure_kept_elementwise(self):
         got = seabed_pressure(1025.0, 100.0, np.array([0.0, 101325.0]))
