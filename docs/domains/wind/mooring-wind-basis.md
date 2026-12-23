@@ -21,7 +21,7 @@ These are wind-basis comparisons, not complete mooring design loads. Capacity, a
 load, margin and governing jurisdiction are not established; project geometry, resistance
 and design criteria are missing.
 
-Reference study, revision 6, 23 December 2026, issue #5003 extending #4974. Revision 3 adds time
+Reference study, revision 7, 23 December 2026, issue #5003 extending #4974. Revision 3 adds time
 traces of the averaging periods (Figures 1 and 4), colour figures linked to their tables, two
 gust-ratio plots (Figures 6 and 7), a decision tree for the choice of code (Figure 9) and the spread
 about the governing code (Figure 10, Table 13). Revision 4 adds an animation of the averaging periods
@@ -31,6 +31,10 @@ qualifies the 30 s convention by vessel dynamics, records the UFC 2020 check and
 status of each code provision (Table 14). No value of revision 2, 3 or 4 changes.
 Revision 6 sets the design intent, standard or project-specific, as the first step and the first
 decision of Figure 9, with new rows in Tables 12 and 14; no value of revisions 2 to 5 changes.
+Revision 7 follows the second reading of revision 6: the naval case splits by UFC service type
+(types III and IV need a dynamic design whatever the ship size), step 5 applies the governing
+checks of the design chosen, wind sheltering between bodies is no longer taken from diffraction,
+and the picker commits a case only under an explicit design intent. No value changes.
 [HTML edition](mooring-wind-basis.html), with the code summary shown on each code name.
 
 The sibling page [Environmental loads as pressure](loads-as-pressure.md) follows wind and current from
@@ -532,17 +536,18 @@ are not evaluated.
 
 | Analysis | Wind to use | Basis | Watch for |
 | --- | --- | --- | --- |
-| Ship at a standard berth, steady check | 30 s mean, constant | OCIMF MEG4 3.2.2; UFC types 1 and 2 | Convert the site speed to 30 s first |
+| Ship at a standard berth, steady check | 30 s mean, constant | OCIMF MEG4 3.2.2; UFC 4-159-03 3-3.1, service types I and II | Convert the site speed to 30 s first |
+| Naval berth, service types III and IV | Site wind for the design storm, in a dynamic analysis designed case by case | UFC 4-159-03 (2016 and 2020) 3-2.6 | Ship size sets only the gust duration of a quasi-static check, not the method; the dynamic results govern |
 | Mobile offshore mooring, steady check | One-minute mean, constant | API RP 2SK 3.3, Method 1 | Not for final design of a permanent mooring by default |
 | Permanent mooring, dynamic analysis | One-hour mean plus NPD/ISO spectrum | API RP 2SK 3.3, Method 2; DNV-OS-E301 B302 to B304 | Low-frequency damping strongly affects the result; use ten or more records |
 | Berth in the later design phase | Wind time series | PIANC WG 153B p7-163 | The spectrum to use is not established there |
 | Squall | Measured or scaled time history; without one, constant one-minute speed | DNV-OS-E301 B306 and B307; ISO 19901-1 7.4 | No spectrum and no period conversion |
 | One component | 3 s gust, constant | ISO 19901-1 A.7.2; API RP 2A 2.3.2.b.3 | Not the whole-ship force |
-| Standard berth design | 60 kn from any direction, 30 s mean at 10 m, constant, with the standard current cases | OCIMF MEG4 3.2.2; PIANC WG 153B 7.3 (static check) | Lines, fittings (bitts) and fenders against the guideline limits; not the site's own environment |
-| Project-specific berth design | Site wind from all directions, by the site's directional statistics, as a time series or a spectrum about the site hourly mean; squalls, current and water levels from site data | PIANC WG 153B p7-163; API RP 2SK 3.3, Method 2; PIANC WG 186 (assumed) | The spectrum is not established in PIANC; directions and return periods come from site data |
-| Bodies moored close together (side by side, nested, ship at a moored unit) | As the project-specific row, on every body, in one dynamic multi-body analysis | Interaction and shielding from a multi-body diffraction analysis, with each body's damping: DNV-RP-H103 (assumed); UFC 4-159-03 (2020) on multiple and nested ships (assumed) | Shielding lowers the downstream body's load; the coupling can raise the relative motion |
+| Standard berth design | 60 kn from any direction, 30 s mean at 10 m, constant, with each standard current case: 3 kn at 0 or 180 deg, 2 kn at 10 or 170 deg, 0.75 kn at the heading of greatest beam load | OCIMF MEG4 3.2.2; PIANC WG 153B 7.3 (static check; oil, gas and petrochemical terminals) | Motions, lines, winches, fittings (bitts) and fenders against the guideline limits that apply; MEG5 is in preparation and no single moored-fender limit is established (assumed); not the site's own environment |
+| Project-specific berth design | Site wind from all directions, by the site's directional statistics, as a time series or a spectrum about the site hourly mean; squalls, current and water levels from site data | PIANC WG 153B p7-163; PIANC WG 186 (assumed); API RP 2SK 3.3, Method 2, applied at a berth as a modelling choice | The spectrum is not established in PIANC; directions and return periods come from site data |
+| Bodies moored close together (side by side, nested, ship at a moored unit) | As the project-specific row, on every body, in one dynamic multi-body analysis | Wave interaction: a coupled radiation and diffraction analysis in 6N degrees of freedom, with each body's damping (DNV-RP-H103 2.3.5). Wind and current sheltering: not from diffraction; UFC 4-159-03 (2020) Figures 2-4 and 2-5 note blockage by adjacent ships without a value; credit it only from directional aerodynamic data for the configuration, wind tunnel or CFD (assumed) | Without such data, load each body in full from every direction; sheltering varies with direction and relative position; the wave coupling can raise the relative motion |
 | Dolphins, piles and spuds in a project-specific design | Any of the rows above | Foundation stiffness from site geotechnical data representative of the design life: BS 6349-2:2019 and BS 6349-1-3 (assumed) | A rigid foundation changes the natural periods and the share of load between lines and fenders |
-| Simplified screening study | Steady 30 s check of the standard row, with a gust-dynamic comparison from the same hourly mean | This page (Tables 9 and 13) | Neither intent: rigid foundations, no multi-body interaction, no site directionality; name what the design removes |
+| Simplified screening study | Steady 30 s wind force of the standard row against the force of gust records from the same hourly mean: a wind-only screen | This page (Tables 9 and 13) | Neither intent: no mooring response or component utilisation, rigid foundations, no multi-body interaction, no site directionality; name what the design removes |
 
 Table 12. Screening guide to the choice of wind. The project's own criteria and the edition
 in force decide. "Ten or more records" is this study's advice, not a code value. Rows marked
@@ -561,22 +566,32 @@ A comparison shows the spread; a design needs one basis and a reason for it. Fiv
 1. **Set the design intent: standard or project-specific.** Whoever owns the design basis, the
    client or the design authority, sets it before any further analysis; a berth mooring design is
    one of the two kinds.
-   - *Standard design* to the OCIMF MEG4 and PIANC guidelines. Inputs: the guidelines' standard
-     environmental criteria (MEG4 3.2.2: 60 kn from any direction as a 30 s mean at 10 m, with its
-     standard current cases). Method: quasi-static. Acceptance: the ship's lines, fittings (bitts)
-     and fenders against the guideline limits.
-   - *Project-specific (custom) design.* Inputs: the site's actual environment (wind with its
+   - **Standard design** to the OCIMF MEG4 and PIANC guidelines. Inputs: the guidelines' standard
+     environmental criteria (MEG4 3.2.2: 60 kn from any direction as a 30 s mean at 10 m, with each
+     of its standard current cases: 3 kn at 0 or 180 deg, 2 kn at 10 or 170 deg, 0.75 kn at the
+     heading of greatest beam load). Method: quasi-static. Acceptance: the ship's motions and its
+     lines, winches, fittings (bitts) and fenders against the guideline limits that apply. MEG4
+     (2018) is current and MEG5 is in preparation; this page does not hold a complete set of those
+     limits, and no single fender limit for a moored ship is established (assumed).
+   - **Project-specific (custom) design.** Inputs: the site's actual environment (wind with its
      directionality, gusts as a spectrum or a time series, squalls, current and water levels) and
-     foundation (geotechnical) data for dolphins, piles and spuds representative of the design life.
-     Method: a dynamic analysis of the moored system; when bodies are moored close together, a
-     multi-body analysis with hydrodynamic interaction and shielding from a diffraction analysis and
-     the damping of each body. Acceptance: the project's criteria under the code chosen in step 2.
-   - *A simplified screening study* is neither. The example on this page is one: a quasi-static
-     check per MEG4 with a gust-dynamic comparison (Table 9), rigid foundations and no multi-body
-     interaction. A standard design removes the gust-dynamic comparison as a basis and checks every
-     line, fitting and fender against the guideline limits; a project-specific design replaces the
-     standard criteria with site data, the rigid foundations with site geotechnical stiffness and
-     the single body with the multi-body system. A screening study states which of these remain.
+     foundation (geotechnical) data for dolphins, piles and spuds representative of the design life
+     (assumed). Method: the method the code chosen in step 2 requires for the case: a dynamic
+     analysis where it requires one (UFC service types III and IV, a permanent offshore mooring,
+     bodies moored close together), a quasi-static check where it allows one (UFC service types I
+     and II). When bodies are moored close together, the multi-body analysis takes the wave
+     interaction from a coupled diffraction analysis, with the damping of each body. Diffraction
+     gives no wind or current sheltering: credit sheltering only from directional aerodynamic data
+     for the configuration (wind tunnel or CFD), and otherwise load each body in full. Acceptance:
+     the governing checks of that code and the project's criteria.
+   - **A simplified screening study** is neither. The example on this page is one: a wind-only
+     screen that sets the steady MEG4 wind force against the force of gust records from the same
+     hourly mean (Table 9), with rigid foundations, one body and no mooring response or component
+     utilisation solved. A standard design replaces the screen with a quasi-static mooring analysis
+     that checks every line, fitting and fender against the guideline limits; a project-specific
+     design replaces the standard criteria with site data, the rigid foundations with site
+     geotechnical stiffness and the single body with the multi-body system. A screening study
+     states which of these remain.
 2. **Take the code written for what is moored, and where.** A ship at a berth: OCIMF MEG4
    for the ship's lines and fittings, PIANC WG 153B for the berth. A permanent offshore
    mooring: API RP 2SK or DNV-OS-E301. A naval facility: UFC 4-159-03. A port designed to
@@ -592,25 +607,31 @@ A comparison shows the spread; a design needs one basis and a reason for it. Fiv
    state the gap. A gap that comes from physics, such as a soft mooring that follows slow
    gusts or a squall, needs its own analysis: the mean-plus-spectrum case or a squall time
    history.
-5. **Report the steady check and one dynamic case.** The steady value of the governing code is
-   the design basis. The dynamic case, from the same hourly mean with several seeds, shows
-   whether the moored system amplifies it; report each seed's maximum and their mean.
-   Take squalls separately.
+5. **Apply the selected design's governing checks, and report one comparison.** The acceptance
+   checks of the design set in steps 1 and 2 decide. Where that design is quasi-static (a standard
+   design; UFC service types I and II), the steady value of its code is the design basis, and a
+   dynamic case from the same hourly mean shows whether the moored system amplifies it. Where the
+   design requires a dynamic analysis (UFC service types III and IV, whatever the ship size; a
+   permanent offshore mooring; bodies moored close together), the dynamic results are the design
+   basis and the steady check is a comparison only. Run the dynamic case with several seeds and
+   report each seed's maximum and their mean. Take squalls separately.
 
 ![How to choose a code](figures/mooring-choose-code.svg)
 
 Figure 9. How to choose a code: the design intent first, standard (MEG4 and PIANC, steady) or
-project-specific (site data, dynamic analysis); then from what is moored, and where, to the code
-and its wind, then steps 3 to 5. In the HTML edition each leaf box is a button, and the picker below
-makes the same choice in three steps. Clauses: [Table 4](#table-4) and [Table 5](#table-5); winds: [Table 12](#table-12).
+project-specific (site data, the method its code requires); then from what is moored, and where, to the code
+and its wind, then steps 3 to 5. In the HTML edition each leaf box is a button once the design intent
+is set, and the picker below makes the same choice in three steps. Clauses: [Table 4](#table-4) and [Table 5](#table-5); winds: [Table 12](#table-12).
 
 <!-- widget:choose-code -->
 
 At the storm on this page (60 kn as a 30 s mean), a standard design takes MEG4 for a ship at a berth:
-583.6 N on 1 m2 at Cf 1. The other mooring codes bracket it from 504.8 N (BS 6349-1, 13.5 %
-lower) to 665.6 N (UFC, non-hurricane, 14.1 % higher), and all three causes of that range
-(gust ratio, code factor, averaging period) are convention. A design that follows MEG4 and
-states this range has considered the alternatives; it does not need to adopt the largest.
+583.6 N on 1 m2 at Cf 1 and the common density 1.225 kg/m3 (609.8 N at MEG4's own 1.28 kg/m3).
+These are wind forces only, not a solved mooring response. The other mooring codes bracket it
+from 504.8 N (BS 6349-1, 13.5 % lower) to 665.6 N (UFC, non-hurricane, 14.1 % higher), and all
+three causes of that range (gust ratio, code factor, averaging period) are convention. A design
+that follows MEG4 and states this range has considered the alternatives; it does not need to
+adopt the largest.
 
 ![Spread about the governing code](figures/mooring-spread.svg)
 
@@ -658,7 +679,7 @@ sources below were checked through official-domain search extracts, not read in 
 | OCIMF MEG4 9.3.4.1: shorter gusts left out because a moored ship does not follow them | assumed; not found on any OCIMF page | UFC 4-159-03 (2020) text: about 30 s gusts govern ships of about 1000 t and above, shorter natural periods follow shorter gusts; [DNV-OS-E301 (2010)](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/OS-E301.pdf): gust part drives low-frequency motion; [ABS position mooring requirements (2022)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/292-position-mooring-reqts-july22.pdf): natural period from mass and mooring stiffness. None states a hard 30 s cutoff | as above |
 | PIANC WG 153B 7.3: 30 s to 60 s mean where no other guidance applies; dynamic analysis in later phases | assumed (desk notes; report not public) | [PIANC USA report list](https://pianc.us/new-pianc-working-group-reports-available/) (title and date, October 2022); [PIANC WG 153C page](https://www.pianc.org/publication/recommendations-for-the-design-and-assessment-of-liquid-and-gas-marine-terminals-handling-fossil-based-and-clean-alternative-fuels-and-cargoes/) (successor). Neither shows the averaging period | succeeded by WG 153C (2025) |
 | BS 6349-1 (2000) 34: one-minute speed on ships is 0.85 of the 3 s gust | assumed (desk notes; clause text not public) | [BSI, BS 6349-1:2000](https://shop.bsigroup.com/ProductDetail/?pid=000000000030055558) (withdrawn 30 June 2016); [BSI, BS 6349-1-2:2016+A1:2017](https://knowledge.bsigroup.com/products/maritime-works-general-code-of-practice-for-assessment-of-actions) (actions); [BSI, BS 6349-4:2026](https://knowledge.bsigroup.com/products/maritime-works-design-of-fendering-and-mooring-systems-code-of-practice) (mooring). Where the factor sits now is not established | withdrawn; actions in BS 6349-1-2, mooring in BS 6349-4:2026 |
-| UFC 4-159-03 3-8.1: 30 s mean at 10 m for ships of about 1000 t and above | assumed (desk notes on the 2016 change) | UFC 4-159-03 (2020) and (2005) text on [WBDG](https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-4-159-03); [IACS Rec. 10 Rev.4](https://ww2.eagle.org/content/dam/eagle/regulatory-news/2022/IACS-Rec-10.pdf) (30 s at 10 m) | 2020 edition; superseded 4 Dec 2026 by the Digital UFC and UFS 4-159-03 |
+| UFC 4-159-03 3-8.1: 30 s mean at 10 m for ships of about 1000 t and above | confirmed (2016 Change 2, 3-8.1 p38, and 2020, 3-8.1, read 23 Dec 2026) | UFC 4-159-03 (2020) and (2005) text on [WBDG](https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-4-159-03); [IACS Rec. 10 Rev.4](https://ww2.eagle.org/content/dam/eagle/regulatory-news/2022/IACS-Rec-10.pdf) (30 s at 10 m) | 2020 edition, marked superseded on its WBDG copy; WBDG lists a 4 Dec 2026 UFC; supersession by a separate UFS 4-159-03 not confirmed |
 | UFC 4-159-03 Figure 3-5: V3/V30 = 1.145 and 1.175 | assumed (desk notes) | UFC 4-159-03 (2005) Figure 3-5 table on [WBDG](https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-4-159-03): same values, after ASCE 7-95; 2020 edition keeps Figure 3-5 under the same title, values not read | as above |
 | UFC 4-159-03 Figure 3-5: V3600/V30 = 0.753 and 0.706, V60/V30 = 0.938 and 0.932 | assumed (desk notes); no independent source found | none found; the 3 s step they give agrees with the ASCE 7-02 curve within 0.1 % (Source evidence) | as above |
 | API RP 2SK 3.3: Method 1 steady one-minute mean, Method 2 hourly mean plus gust spectrum | confirmed | [ABS position mooring guide (2022)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/position-mooring-guide-apr22.pdf) and [ABS SPM rules (2025)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/offshore/8-rules-for-building-and-classing-single-point-moorings-2025/8-spm-rules-jul25.pdf) (the same two wind approaches); [30 CFR 250.198](https://www.ecfr.gov/current/title-30/chapter-II/subchapter-B/part-250/subpart-A/subject-group-ECFR5497b5f3f229fb9/section-250.198) (3rd edition incorporated) | 4th edition, February 2024 ([API catalog 2025](https://www.api.org/-/media/files/publications/2025-catalog/02_exploration-and-production_2025.pdf)); 30 CFR 250 still names the 3rd |
@@ -670,16 +691,20 @@ sources below were checked through official-domain search extracts, not read in 
 | API RP 2MET A.7.3.4 and 7.4: squall as a time series on a one-minute reference speed | assumed (desk notes) | [ABS position mooring requirements (2022)](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/292-position-mooring-reqts-july22.pdf) (squall as a time series, no spectrum); [30 CFR 250](https://www.ecfr.gov/current/title-30/chapter-II/subchapter-B/part-250) (2nd edition, January 2021, incorporated) | 2nd edition (2021) current |
 | ASCE 7-02: 3 s gust basis; Durst ratio curve; gust-effect factor 0.85 for a rigid structure | assumed (register entries) | [NIST TN 1903](https://nvlpubs.nist.gov/nistpubs/TechnicalNotes/NIST.TN.1903.pdf) (V3/V3600 = 1.52); [FEMA ASCE 7-22 tornado guide](https://www.fema.gov/sites/default/files/documents/fema_asce-7-22-tornado-loads-design-guide_012023.pdf) (G = 0.85, 26.11.1) | ASCE 7-22; clause numbers moved from Chapter 6 to Chapter 26 |
 | EN 1991-1-4: ten-minute mean basic velocity; peak pressure (1 + 7 Iv) times the mean pressure | assumed (register entries) | [JRC Eurocodes handbook 3](https://eurocodes.jrc.ec.europa.eu/sites/default/files/2021-12/handbook3.pdf) (ten-minute mean at 10 m); [JRC second-generation workshop (2025)](https://eurocodes.jrc.ec.europa.eu/sites/default/files/2025-08/2025_2G-Eurocodes-Workshop_EN%201991_FRicciardelli_website.pdf) (peak pressure form changes). The 1 + 7 Iv form is not shown | second generation at FprEN 1991-1-4:2024 stage, publication not established |
-| Design intent: a standard design to the MEG4 standard environmental criteria, or a project-specific design on the site's environment and terminal | assumed (owner's direction, 23 Dec 2026; MEG4 not read again) | [OCIMF MEG4 page](https://www.ocimf.org/publications/books/mooring-equipment-guidelines-meg4) (standard environmental criteria); [INTERTANKO MSMP guidance, IRClass](https://www.irclass.org/media/3984/intertanko-guidance-on-mooring-system-management-plans-msmp-mooring_.pdf) (analyses verify the ship against the OCIMF standard criteria; gap analysis against them); [DNV, Safe Mooring](https://www.dnv.com/maritime/insights/topics/safe-mooring/service/) (terminal-specific mooring load and environmental limit beyond the standard criteria) | MEG4 (2018) current; MEG5 in preparation |
-| PIANC WG 186 (2025): mooring assessment of large ships at quay walls, with passing-ship, time-varying wind and wave effects | assumed (report not held) | [PIANC, Mooring of large ships at quay walls](https://www.pianc.org/publication/mooring-of-large-ships-at-quay-walls/); [PIANC WG 186 press release](https://www.pianc.org/wp-content/uploads/2025/01/MarCom-WG-186-Press-Release-v2.pdf) | published January 2025 |
-| PIANC WG 211 (2024): fender guidelines, the likely source of the fender limits in a standard check | assumed (report not held; which limits it gives is not established) | [PIANC newsletter, April 2025](https://www.pianc.org/wp-content/uploads/2025/04/SAILING-AHEAD-APRIL-2025.pdf) (recently published) | relation to earlier PIANC fender reports not checked |
-| UFC 4-159-03 (2020): dynamic tools considered for passing ships and multiple or nested ships; adjacent ships block part of the load on the downstream ship; service types III and IV case by case with dynamic methods | assumed (2020 text not read; search extracts) | UFC 4-159-03 (2020) on [WBDG](https://www.wbdg.org/ffc/dod/unified-facilities-criteria-ufc/ufc-4-159-03) | superseded 4 Dec 2026 by the Digital UFC and UFS 4-159-03 |
-| Multi-body diffraction: floaters close together solved as one system in 6N degrees of freedom, with strong interaction side by side | assumed (not read in this run) | [DNV-RP-H103 (2010)](https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2010-04/RP-H103.pdf); [DNV-RP-C205 (2010)](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/rp-c205.pdf) contents, multi-body hydrodynamic interaction (7.3.6, text not read) | later editions not checked |
+| Design intent: a standard design to the MEG4 standard environmental criteria, or a project-specific design on the site's environment and terminal | assumed (owner's direction, 23 Dec 2026; MEG4 not read again) | [OCIMF MEG4 page](https://www.ocimf.org/publications/books/mooring-equipment-guidelines-meg4) (4th edition, 2018; operational analyses verify the ship under the standard criteria against motion limits and the loads on hooks, lines, fittings and winches); [INTERTANKO MSMP guidance, IRClass](https://www.irclass.org/media/3984/intertanko-guidance-on-mooring-system-management-plans-msmp-mooring_.pdf) (B.2, p10: 60 kn from any direction with each current case, 3 kn at 0 or 180 deg, 2 kn at 10 or 170 deg, 0.75 kn at greatest beam load; per the second reader, host not reachable from this run); [DNV, Safe Mooring](https://www.dnv.com/maritime/insights/topics/safe-mooring/service/) (terminal-specific mooring load and environmental limit beyond the standard criteria) | MEG4 (2018) current; MEG5 in development, survey and comment register closing 23 Oct 2026 ([OCIMF newsletter 163](https://www.ocimf.org/news-and-events/newsletter/issue-163-september-2026)); the set of guideline limits on this page is not complete |
+| PIANC WG 153B (2022): scope | confirmed (title and scope read, 23 Dec 2026) | [PIANC Report of the Commissions 2022](https://www.pianc.org/wp-content/uploads/2023/08/Report-of-the-Commissions-2022.pdf) (design and assessment of marine oil, gas and petrochemical terminals, published October 2022); [PIANC WG 153C page](https://www.pianc.org/publication/recommendations-for-the-design-and-assessment-of-liquid-and-gas-marine-terminals-handling-fossil-based-and-clean-alternative-fuels-and-cargoes/) (successor). The 7.3 time range, p7-163 and any blanket rigid-foundation assumption remain assumed | succeeded by WG 153C (2025) |
+| PIANC WG 186 (2025): mooring assessment of large ships at quay walls, with passing-ship, time-varying wind and wave effects | confirmed for title, date and scope (press release read, 23 Dec 2026); content assumed (report not held) | [PIANC, Mooring of large ships at quay walls](https://www.pianc.org/publication/mooring-of-large-ships-at-quay-walls/); [PIANC WG 186 press release](https://www.pianc.org/wp-content/uploads/2025/01/MarCom-WG-186-Press-Release-v2.pdf) (23 January 2025; container and cruise berths; Chapter 3 case studies with a passing ship, time-varying wind and waves) | published January 2025 |
+| PIANC WG 211 (2024): fender guidelines | confirmed for scope (publication page read, 23 Dec 2026); no single moored-fender limit is established | [PIANC Fender Guidelines 2024](https://www.pianc.org/publication/pianc-fender-guidelines-2024/) (March 2024; design, manufacture and testing of fender systems for controlled berthing; completely supersedes WG 33, 2002; recommends site-specific information); [PIANC newsletter, April 2025](https://www.pianc.org/wp-content/uploads/2025/04/SAILING-AHEAD-APRIL-2025.pdf) (recently published) | supersedes WG 33 (2002); transition period to 1 May 2026 |
+| UFC 4-159-03 3-2.6: service types I and II can often use quasi-static tools; types III and IV must be designed case by case with dynamic methods; 3-3.1 and Table 3-9: 30 s at 10 m with static tools for typical ships | confirmed (both texts read, 23 Dec 2026) | [UFC 4-159-03 (2016, Change 2)](https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_4_159_03_2016_c2.pdf) 3-2.6 p23, 3-3.1 p28, 3-8.1 p38; [UFC 4-159-03 (2020)](https://www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf#page=36) 3-2.6 p22, 3-3.1 and Table 3-9, 3-8.1: the same provisions | 2020 copy marked superseded on WBDG; separate UFS supersession not confirmed |
+| UFC 4-159-03 (2020): specialised tools for passing ships and multiple or nested ships; adjacent ships block part of the load on the downstream ship (Figures 2-4 and 2-5) | confirmed (2020 text read, 23 Dec 2026): blockage is described, not quantified | [UFC 4-159-03 (2020)](https://www.wbdg.org/FFC/DOD/UFC/ufc_4_159_03_2020.pdf) Table 2-1(b), p4, and 3-2.6; [UFC 4-159-03 (2016, Change 2)](https://www.wbdg.org/FFC/DOD/UFC/ARCHIVES/ufc_4_159_03_2016_c2.pdf) (same wording) | as above |
+| Multi-body diffraction: floaters close together solved as one system in 6N degrees of freedom, with strong interaction side by side | confirmed (2010 text read, 23 Dec 2026: 2.3.5, p14, wave interaction by radiation and diffraction only; no wind term) | [DNV-RP-H103 (2010)](https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2010-04/RP-H103.pdf#page=14); [DNV-RP-C205 (2010)](https://rules.dnv.com/docs/pdf/DNVPM/codes/docs/2010-10/rp-c205.pdf) contents, multi-body hydrodynamic interaction (7.3.6, text not read) | later editions not checked |
+| Wind sheltering between bodies moored close together: credited only from directional aerodynamic data for the configuration, never from diffraction | assumed (method rule of this page) | [MARIN, wind shielding of a vessel side by side, SNAME Offshore Symposium 2018](https://www.marin.nl/en/publications/wind-shielding-estimation-of-a-vessel-in-side-by-side-configuration-using-disturbed-velocity-field-from-cfd) (abstract: wake from CFD, checked against wind tunnel tests; the force varies strongly with relative position); UFC 4-159-03 (2020) Figures 2-4 and 2-5 (blockage without a value) | not applicable |
 | Foundation design of quay walls, jetties and dolphins (piles) and geotechnical design for maritime works | assumed (product pages only) | [BSI, BS 6349-2:2019](https://knowledge.bsigroup.com/products/maritime-works-code-of-practice-for-the-design-of-quay-walls-jetties-and-dolphins) (supersedes 2010; Eurocode limit states for foundations); [BSI, BS 6349 series](https://landingpage.bsigroup.com/LandingPage/Series?UPI=BS+6349) (BS 6349-1-3, geotechnical design). Foundation data representative of the design life is the owner's direction; no clause is established | BS 6349-2:2019 current |
 
 Table 14. Code provisions, status and independent official sources, checked 22 December 2026; the
-last six rows (revision 6) checked 23 December 2026 through official-domain search extracts only,
-because ocimf.org, pianc.org and wbdg.org were not reachable from this run, so each is assumed.
+last nine rows (revisions 6 and 7) checked 23 December 2026. Revision 7 read the UFC 4-159-03
+2016 and 2020 texts, DNV-RP-H103 (2010) 2.3.5 and the PIANC WG 153B, WG 186 and WG 211 pages;
+the others rest on official-domain search extracts and stay assumed.
 Definitions of gust, squall, wind shift and wind rose: [WMO OSCAR, wind gust](https://space.oscar.wmo.int/variables/view/wind_gust),
 [NWS glossary, squall](https://forecast.weather.gov/glossary.php?word=SQUALL),
 [NWS glossary, wind shift](https://forecast.weather.gov/glossary.php?word=WIND),
@@ -733,8 +758,10 @@ on the figure or in its table.
 9. Add the squall time history of item 6 to Figure 1, so a squall is seen against the stationary storm.
 10. Check the figures in print and in a forced-colours display; add a texture to the bars if either
    loses the colour.
-11. Read MEG4 3.2.2, PIANC WG 153B, WG 186 and WG 211, UFC 4-159-03 (2020) and DNV-RP-H103 with the
-   documents open, and confirm or correct the six revision 6 rows of Table 14 marked assumed.
+11. Read MEG4 3.2.2 and 9.3.4.1, its Appendix A density and its acceptance limits, PIANC WG 153B 7.3
+   and p7-163, the WG 186 and WG 211 reports and BS 6349-2 with the documents open, and confirm or
+   correct the rows of Table 14 still marked assumed.
 12. Add a project-specific berth case: site wind from all directions as a time series, two bodies
-   moored close together with diffraction coupling and shielding, and dolphin stiffness from site
+   moored close together with wave coupling from diffraction and wind sheltering from directional
+   aerodynamic data only, and dolphin stiffness from site
    geotechnical data, run beside the screening study of this page.

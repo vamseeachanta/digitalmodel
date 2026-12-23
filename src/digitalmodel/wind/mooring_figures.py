@@ -488,19 +488,26 @@ def spread_chart(rows, governing="OCIMF MEG4 (2018)"):
 INTENTS = {
     "standard": ("Standard design", "#D55E00", "MEG4 and PIANC criteria",
                  "Inputs: the guidelines' standard environmental criteria (MEG4 3.2.2: 60 kn from any direction "
-                 "as a 30 s mean at 10 m, with its standard current cases). Method: quasi-static. Acceptance: the "
-                 "ship's lines, fittings (bitts) and fenders against the guideline limits."),
-    "project": ("Project-specific design", "#0b4f8a", "site data, dynamic analysis",
+                 "as a 30 s mean at 10 m, with each of its standard current cases: 3 kn at 0 or 180 deg, 2 kn at "
+                 "10 or 170 deg, 0.75 kn at the heading of greatest beam load). Method: quasi-static. Acceptance: "
+                 "the ship's motions and its lines, winches, fittings (bitts) and fenders against the guideline "
+                 "limits that apply. MEG4 (2018) is current and MEG5 is in preparation; this page does not hold a "
+                 "complete set of those limits (assumed)."),
+    "project": ("Project-specific design", "#0b4f8a", "site data, the code's method",
                 "Inputs: the site's environment (wind with its directionality, gusts as a spectrum or time series, "
                 "squalls, current, water levels) and foundation data for dolphins, piles and spuds representative "
-                "of the design life. Method: dynamic analysis of the moored system, with multi-body interaction and "
-                "shielding from a diffraction analysis when bodies are moored close together, and each body's "
-                "damping. Acceptance: the project's criteria under the governing code."),
+                "of the design life (assumed). Method: the governing code's method for the case: a dynamic analysis "
+                "where the code requires one (UFC service types III and IV, a permanent offshore mooring, bodies "
+                "moored close together), a quasi-static check where it allows one (UFC service types I and II). "
+                "Bodies moored close together: wave interaction from a coupled diffraction analysis with each "
+                "body's damping; wind and current sheltering is credited only from directional aerodynamic data "
+                "for the configuration (wind tunnel or CFD), never from diffraction. Acceptance: the governing "
+                "checks of that code and the project's criteria."),
 }
 
 CHOICE_GROUPS = {
     "standard": ("Ship at a standard berth", "#D55E00", "guideline criteria, held steady"),
-    "berth": ("Ship at a berth", "#0072B2", "site environment, dynamic"),
+    "berth": ("Ship at a berth", "#0072B2", "site data, method by code"),
     "offshore": ("Floating unit offshore", "#009E73", "station keeping"),
     "fixed": ("Fixed structure or building", "#E69F00", "wind only, no mooring method"),
     "squall": ("Squall or gust front", "#CC79A7", "any site"),
@@ -514,18 +521,30 @@ CHOICES = [
      "60 kn from any direction, 30 s mean at 10 m, held steady; standard current cases",
      "3.2.2, p49-50; 9.3.4.1, p208",
      "Quasi-static check against the guideline limits, not the site's own environment. Convert a site speed "
-     "to a 30 s mean first. MEG4 uses its own air density (1.28 kg/m3, Appendix A, p234)."),
+     "to a 30 s mean first. MEG4 uses its own air density (1.28 kg/m3, Appendix A, p234). MEG4 (2018) is "
+     "current and MEG5 is in preparation; this page does not hold a complete set of the limits (assumed)."),
     ("pianc-static", "standard", "Berth: fenders, bollards, dolphins", "PIANC WG 153B",
      "30 s to 60 s mean, held steady: the static check", "7.3, p7-152",
-     "Rigid foundations and no interaction between bodies; the dynamic case belongs to a project-specific design."),
+     "WG 153B covers oil, gas and petrochemical terminals. Rigid foundations and no interaction between "
+     "bodies. No single fender limit for a moored ship is established here: PIANC WG 211 (2024) covers "
+     "fender design and supersedes WG 33. The dynamic case belongs to a project-specific design."),
     ("pianc", "berth", "Berth: site wind, multi-body", "PIANC WG 153B; API RP 2SK Method 2",
      "Site wind from all directions as a time series or spectrum, dynamic", "7.3, p7-152; p7-163; 3.3, p15",
-     "Bodies moored close together: interaction and shielding from a diffraction analysis and the damping of "
-     "each body; foundation stiffness of dolphins, piles and spuds from site data. The spectrum is not "
-     "established in PIANC; take it from API RP 2SK or DNV."),
-    ("ufc", "berth", "Naval facility", "UFC 4-159-03",
-     "30 s mean, steady, for ships of about 1000 t and above", "3-3.1, p28; 3-8.1, p38",
-     "UFC ratios to 30 s differ for hurricane and other winds (Figure 3-5)."),
+     "Bodies moored close together: wave interaction from a coupled diffraction analysis, with the damping of "
+     "each body. Wind and current sheltering is credited only from directional aerodynamic data for the "
+     "configuration (wind tunnel or CFD), never from diffraction. Foundation stiffness of dolphins, piles and "
+     "spuds from site data. API RP 2SK is a stationkeeping code: its Method 2 at a berth is a modelling "
+     "choice. The spectrum is not established in PIANC; take it from API RP 2SK or DNV."),
+    ("ufc", "berth", "Naval facility, service types I and II", "UFC 4-159-03",
+     "30 s mean at 10 m, held steady: quasi-static design", "3-2.6, p23; 3-3.1, p28; 3-8.1, p38",
+     "Quasi-static tools often suffice for types I and II; passing ships, multiple or nested ships and other "
+     "likely dynamic cases need specialised tools. UFC ratios to 30 s differ for hurricane and other winds "
+     "(Figure 3-5)."),
+    ("ufc-dynamic", "berth", "Naval facility, service types III and IV", "UFC 4-159-03",
+     "Site wind for the design storm, dynamic analysis, case by case", "3-2.6, p23",
+     "Types III and IV are designed case by case with dynamic methods, whatever the ship size. The 30 s "
+     "duration for ships of about 1000 t and above sets the gust of a quasi-static check, not the method. "
+     "The dynamic results govern; a steady check is a comparison only."),
     ("bs", "berth", "Port to British practice", "BS 6349-1",
      "One-minute speed taken as 0.85 of the 3 s gust, steady", "34, p100",
      "The 0.85 factor is a convention; it gives the lowest force of the mooring codes at the same storm."),
@@ -550,10 +569,12 @@ CHOICES = [
 
 NEXT_STEPS = ("3. Match the wind to the response: the code's period, gust treatment, coefficients and height rule.",
               "4. Run the other applicable codes on the same storm. A convention gap is stated; a physics gap is analysed.",
-              "5. Report the steady check and one dynamic case: each seed's maximum and their mean.")
+              "5. Apply the selected design's governing checks: steady where its code is quasi-static, dynamic "
+              "where it requires a dynamic analysis.")
 
-SCREENING_NOTE = ("A simplified screening study (steady MEG4 check with a gust-dynamic comparison, rigid foundations, "
-                  "no multi-body interaction) is neither intent: state which simplifications the design removes.")
+SCREENING_NOTE = ("A wind-only screen (steady MEG4 wind force against the force of gust records, rigid foundations, "
+                  "no mooring response or multi-body interaction) is neither intent: state which simplifications "
+                  "the design removes.")
 
 
 def _wrap(text: str, width: int) -> list[str]:
@@ -651,8 +672,15 @@ def choose_widget(figure_number: int) -> str:
                     f'<p>Set before any further analysis by whoever owns the design basis (the client or the '
                     f'design authority). {escape(SCREENING_NOTE)}</p></div>'
                     for k, (n, _, _, d) in INTENTS.items())
+    # A case is committed only under an explicit intent; otherwise the picker says which intent it needs.
+    holds = "".join(f'<div id="chooser-hold-{k}"><p class="code">{escape(n)} first</p><p>This case belongs to a '
+                    f'{escape(n.lower())}. Set the design intent in step 1 to {escape(n)}, then pick the case.</p></div>'
+                    for k, (n, _, _, _) in INTENTS.items())
+    group_notes = "".join(f'<div id="chooser-group-{k}"><p class="code">{escape(n)}</p><p>{escape(note)}. '
+                          f'Pick the part or case in step 3.</p></div>' for k, (n, _, note) in CHOICE_GROUPS.items())
     details = "".join(
-        f'<div id="choice-{leaf_id}" data-group="{group}"><p class="code">{escape(code)}</p><dl>'
+        f'<div id="choice-{leaf_id}" data-group="{group}" data-intent="{GROUP_INTENT[group]}">'
+        f'<p class="code">{escape(code)}</p><dl>'
         f"<dt>Design intent</dt><dd>{escape(INTENTS[GROUP_INTENT[group]][0])}</dd>"
         f"<dt>Case</dt><dd>{escape(CHOICE_GROUPS[group][0])}: {escape(case)}</dd>"
         f"<dt>Wind to use</dt><dd>{escape(wind)}</dd><dt>Clause and page</dt><dd>{escape(clause)}</dd>"
@@ -664,9 +692,10 @@ def choose_widget(figure_number: int) -> str:
             f'<p class="q"><strong>2. What is moored, and where?</strong></p><div class="opts">{groups}</div>'
             f'<p class="q"><strong>3. Which part or case?</strong></p>'
             f'<div class="opts" id="chooser-cases">{cases}</div>'
-            f'<div class="answer" id="chooser-answer" aria-live="polite">Set the design intent first, then pick a case, '
-            f'or click a box in Figure {figure_number}.</div><button type="button" class="reset" id="chooser-reset">'
-            f'Show all</button></div><div hidden>{needs}{details}</div>')
+            f'<div class="answer" id="chooser-answer" aria-live="polite">Set the design intent first, then what is '
+            f'moored, then the case. Once the intent is set, a box in Figure {figure_number} picks its case.</div>'
+            f'<button type="button" class="reset" id="chooser-reset">Start again</button></div>'
+            f'<div hidden>{needs}{holds}{group_notes}{details}</div>')
 
 
 CHOOSER_CSS = """
@@ -683,30 +712,31 @@ svg .leaf{cursor:pointer}svg .leaf.off{opacity:.35}svg .leaf.on rect{stroke-widt
 @media print{.chooser{display:none}}
 """
 
+# State: the intent, then the group, then the case. A case (button or figure box) is committed only
+# under an explicit intent that matches it; changing a parent clears the answer, selection and highlight.
 CHOOSER_JS = """
 (function(){var c=document.getElementById('chooser');if(!c)return;
-var ans=document.getElementById('chooser-answer'),first=ans.innerHTML;
-function press(sel,attr,v){c.querySelectorAll(sel).forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute(attr)===v));});}
-function intent(i,show){press('.pick[data-intent]','data-intent',i);
-c.querySelectorAll('[data-intent-of]').forEach(function(b){if(b.hasAttribute('data-group'))b.hidden=!!i&&b.getAttribute('data-intent-of')!==i;});
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=!!i&&b.getAttribute('data-intent-of')!==i;});
-if(show){var src=document.getElementById('intent-'+i);if(src)ans.innerHTML=src.innerHTML;press('.pick[data-group]','data-group',null);}}
-function group(g){var b=c.querySelector('.pick[data-group="'+g+'"]');if(b)intent(b.getAttribute('data-intent-of'),false);
-press('.pick[data-group]','data-group',g);
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=!!g&&b.getAttribute('data-in')!==g;});}
-function pick(id){var src=document.getElementById('choice-'+id);if(!src)return;ans.innerHTML=src.innerHTML;
-group(src.getAttribute('data-group'));
-press('.pick[data-leaf]','data-leaf',id);
-document.querySelectorAll('svg .leaf').forEach(function(g){var on=g.getAttribute('data-leaf')===id;g.classList.toggle('on',on);g.classList.toggle('off',!on);});}
-function reset(){ans.innerHTML=first;press('.pick[data-intent]','data-intent',null);press('.pick[data-group]','data-group',null);
-c.querySelectorAll('.pick[data-group]').forEach(function(b){b.hidden=false;});
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=false;b.setAttribute('aria-pressed','false');});
-document.querySelectorAll('svg .leaf').forEach(function(g){g.classList.remove('on');g.classList.remove('off');});}
-c.querySelectorAll('.pick[data-intent]').forEach(function(b){b.addEventListener('click',function(){intent(b.getAttribute('data-intent'),true);});});
-c.querySelectorAll('.pick[data-group]').forEach(function(b){b.addEventListener('click',function(){group(b.getAttribute('data-group'));});});
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-leaf'));});});
-document.getElementById('chooser-reset').addEventListener('click',reset);
-document.querySelectorAll('svg .leaf').forEach(function(g){var id=g.getAttribute('data-leaf');
-g.addEventListener('click',function(){pick(id);});g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(id);}});});
-c.querySelectorAll('.pick[data-leaf]').forEach(function(b){b.hidden=false;});})();
+var ans=document.getElementById('chooser-answer'),first=ans.innerHTML,st={i:null,g:null};
+function each(s,f,r){Array.prototype.forEach.call((r||c).querySelectorAll(s),f);}
+function press(s,a,v){each(s,function(b){b.setAttribute('aria-pressed',String(v!==null&&b.getAttribute(a)===v));});}
+function show(id){var s=id?document.getElementById(id):null;ans.innerHTML=s?s.innerHTML:first;}
+function light(id){each('svg .leaf',function(g){var on=g.getAttribute('data-leaf')===id;g.classList.toggle('on',!!id&&on);g.classList.toggle('off',!!id&&!on);},document);}
+function clear(){press('.pick[data-leaf]','data-leaf',null);light(null);}
+function intent(i){st.i=i;st.g=null;press('.pick[data-intent]','data-intent',i);press('.pick[data-group]','data-group',null);clear();
+each('.pick[data-group]',function(b){b.hidden=!i||b.getAttribute('data-intent-of')!==i;});
+each('.pick[data-leaf]',function(b){b.hidden=true;});show(i?'intent-'+i:null);}
+function group(g){var b=c.querySelector('.pick[data-group="'+g+'"]');if(!b||!st.i||b.getAttribute('data-intent-of')!==st.i)return;
+st.g=g;press('.pick[data-group]','data-group',g);clear();
+each('.pick[data-leaf]',function(b){b.hidden=b.getAttribute('data-in')!==g;});show('chooser-group-'+g);}
+function pick(id){var s=document.getElementById('choice-'+id);if(!s)return;var i=s.getAttribute('data-intent'),g=s.getAttribute('data-group');
+if(st.i!==i){clear();show('chooser-hold-'+i);return;}
+if(st.g!==g)group(g);
+press('.pick[data-leaf]','data-leaf',id);light(id);show('choice-'+id);}
+each('.pick[data-intent]',function(b){b.addEventListener('click',function(){intent(b.getAttribute('data-intent'));});});
+each('.pick[data-group]',function(b){b.addEventListener('click',function(){group(b.getAttribute('data-group'));});});
+each('.pick[data-leaf]',function(b){b.addEventListener('click',function(){pick(b.getAttribute('data-leaf'));});});
+document.getElementById('chooser-reset').addEventListener('click',function(){intent(null);});
+each('svg .leaf',function(g){var id=g.getAttribute('data-leaf');
+g.addEventListener('click',function(){pick(id);});g.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(id);}});},document);
+intent(null);})();
 """
