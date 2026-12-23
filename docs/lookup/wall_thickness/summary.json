@@ -73,13 +73,13 @@
    "regions": {},
    "file_bytes": {
     "csv": 4174974,
-    "meta": 1214,
+    "meta": 1132,
     "parquet": 511540
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 247.9421999887563,
-    "direct_call_us": 101.69450001558289,
+    "lookup_us": 290.30935099581257,
+    "direct_call_us": 15.788650023750959,
     "trusted_points": 401,
     "rel_error_median": 0.004715882758932866,
     "rel_error_p99": 0.0599659492053739,
@@ -159,13 +159,13 @@
    "regions": {},
    "file_bytes": {
     "csv": 4092820,
-    "meta": 1112,
+    "meta": 1034,
     "parquet": 476032
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 244.73980005132034,
-    "direct_call_us": 97.00400003930554,
+    "lookup_us": 216.40639705583453,
+    "direct_call_us": 16.178963996935636,
     "trusted_points": 371,
     "rel_error_median": 0.00794762800317006,
     "rel_error_p99": 0.1386912735457,
@@ -224,10 +224,12 @@
    "refine_passes": 1,
    "refine_capped": true,
    "flagged_cells": 4812,
+   "round_trips_run": 34068,
+   "round_trips_skipped": 4812,
    "invariants_checked": {
     "finite wall": 38880,
     "wall below D/2": 38880,
-    "MAOP and check give back p_d": 38880,
+    "MAOP and check give back p_d": 34068,
     "corrosion allowance adds t_corr/(1-fab)": 38880,
     "wall rises with p": 35640,
     "wall rises with D": 34560,
@@ -298,20 +300,21 @@
      ],
      "with_ca_0": 36,
      "with_ca_0_and_derating_0": 0,
+     "with_ca_0_and_fab_0": 0,
      "max_t_over_D": 3.402330543097375
     }
    },
    "file_bytes": {
     "csv": 5246144,
-    "meta": 1144,
+    "meta": 1063,
     "parquet": 429437
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 407.6666999608278,
-    "direct_call_us": 12.55680003669113,
+    "lookup_us": 465.1092810090631,
+    "direct_call_us": 8.699183992575854,
     "trusted_points": 586,
-    "rel_error_median": 0.008532892851787821,
+    "rel_error_median": 0.008513800031547114,
     "rel_error_p99": 0.03742025660107884,
     "rel_error_max": 0.076294677914172
    }
@@ -368,10 +371,12 @@
    "refine_passes": 1,
    "refine_capped": true,
    "flagged_cells": 5200,
+   "round_trips_run": 32240,
+   "round_trips_skipped": 5200,
    "invariants_checked": {
     "finite wall": 37440,
     "wall below D/2": 37440,
-    "MAOP and check give back p_d": 37440,
+    "MAOP and check give back p_d": 32240,
     "corrosion allowance adds t_corr/(1-fab)": 37440,
     "wall rises with p": 34560,
     "wall rises with D": 32760,
@@ -442,20 +447,21 @@
      ],
      "with_ca_0": 32,
      "with_ca_0_and_derating_0": 0,
+     "with_ca_0_and_fab_0": 0,
      "max_t_over_D": 3.417953344493177
     }
    },
    "file_bytes": {
     "csv": 5141930,
-    "meta": 1149,
+    "meta": 1069,
     "parquet": 415904
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 451.8099999986589,
-    "direct_call_us": 16.692099976353347,
+    "lookup_us": 389.3226989894174,
+    "direct_call_us": 8.72079998953268,
     "trusted_points": 584,
-    "rel_error_median": 0.008566260786327273,
+    "rel_error_median": 0.008563263252231779,
     "rel_error_p99": 0.037944880668578485,
     "rel_error_max": 0.07700269604908616
    }
@@ -512,10 +518,12 @@
    "refine_passes": 1,
    "refine_capped": true,
    "flagged_cells": 5396,
+   "round_trips_run": 32044,
+   "round_trips_skipped": 5396,
    "invariants_checked": {
     "finite wall": 37440,
     "wall below D/2": 37440,
-    "MAOP and check give back p_d": 37440,
+    "MAOP and check give back p_d": 32044,
     "corrosion allowance adds t_corr/(1-fab)": 37440,
     "wall rises with p": 34560,
     "wall rises with D": 32760,
@@ -586,31 +594,34 @@
      ],
      "with_ca_0": 56,
      "with_ca_0_and_derating_0": 0,
+     "with_ca_0_and_fab_0": 8,
      "max_t_over_D": 3.4577059567669584
     }
    },
    "file_bytes": {
     "csv": 4951709,
-    "meta": 1146,
+    "meta": 1065,
     "parquet": 415603
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 390.9296999918297,
-    "direct_call_us": 11.733999999705702,
+    "lookup_us": 389.99346701893955,
+    "direct_call_us": 8.663870976306498,
     "trusted_points": 574,
-    "rel_error_median": 0.00888479830150235,
+    "rel_error_median": 0.008859358711185483,
     "rel_error_p99": 0.038130218999033794,
     "rel_error_max": 0.07866330322623938
    }
   }
  },
- "base_seconds": 4.582708099973388,
- "build_seconds": 94.09128190000774,
+ "base_seconds": 0.9385050569544546,
+ "build_seconds": 7.728632106038276,
  "dnv_class_ordering": {
   "pairs_checked": 72000,
   "violations": 0
  },
  "total_cells": 191151,
- "total_violating_cells": 15408
+ "total_violating_cells": 15408,
+ "dnv_round_trips_run": 98352,
+ "dnv_round_trips_skipped": 15408
 }

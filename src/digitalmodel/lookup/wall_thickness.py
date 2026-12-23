@@ -32,7 +32,9 @@ The invariants are the expectations of a required wall:
    again as the input makes the case more severe;
 6. DNV only: the sized wall is below D/2, and the module's own MAOP and
    containment check at that wall give back the design pressure
-   (MAOP / p_d = 1, utilisation = 1).
+   (MAOP / p_d = 1, utilisation = 1). The round trip runs only where the wall
+   is below D/2; the other rows are skips, counted by
+   :func:`round_trip_skipped` and not as passes.
 """
 
 from __future__ import annotations
@@ -67,6 +69,8 @@ __all__ = [
     "wall_invariants",
     "ClassOrdering",
     "check_class_ordering",
+    "ROUND_TRIP",
+    "round_trip_skipped",
 ]
 
 #: Codes covered, in table order.
@@ -235,7 +239,9 @@ T_B31_8 = [0.867, 0.900, 0.933, 0.967, 1.000]
 F_B31_4 = [0.54, 0.60, 0.72]
 #: Longitudinal joint factor E: 49 CFR 192.113 values 0.60, 0.80 and 1.00.
 E_B31 = [0.60, 0.80, 1.00]
-#: DNV: SMTS/SMYS, with a probe at 1.15 where min(f_y, f_u/1.15) switches.
+#: DNV: SMTS/SMYS. min((SMYS - f), (SMTS - f)/1.15) switches term where
+#: SMTS/SMYS = 1.15 - 0.15 f/SMYS, so 1.15 is the switch only at zero derating
+#: (SMYS 245 MPa, f 90 MPa: 1.094898).
 UTS_RATIO = [1.0, 1.15, 1.25, 1.5]
 #: DNV temperature derating of SMYS and SMTS, MPa.
 DERATING_MPA = [0.0, 30.0, 90.0]
@@ -316,10 +322,17 @@ def build_all(refine: bool = True, max_cells: int = 40_000, grids: Optional[dict
 # Invariants
 # ---------------------------------------------------------------------------
 def _exact(row: Mapping[str, Any], wall: str) -> bool:
-    r = _num(row["ca_residual_m"])
-    if math.isnan(r):
-        return True  # refused cell: no wall
-    w = _num(row[wall]) / 1e3
+    """The allowance residual is within ``EXACT_ULPS`` of the wall.
+
+    Only a B31 row the engine refused (``refused`` True) is exempt. A NaN
+    residual anywhere else is missing evidence and fails; DNV has no refused
+    rows (a ``half_D`` row still has a finite residual).
+    """
+    if bool(row.get("refused", False)):
+        return True
+    r, w = _num(row["ca_residual_m"]), _num(row[wall]) / 1e3
+    if not (math.isfinite(r) and math.isfinite(w)):
+        return False
     return abs(r) <= EXACT_ULPS * math.ulp(w)
 
 
@@ -329,11 +342,39 @@ def _finite_unless(flag: str, cols: Sequence[str]):
     return ok
 
 
-def _round_trip(row) -> bool:
+#: Name of the DNV round-trip invariant (invariant 8 in the README).
+ROUND_TRIP = "MAOP and check give back p_d"
+
+
+def _round_trip(row) -> Optional[bool]:
+    """True or False when the round trip ran; None when it was skipped.
+
+    A ``half_D`` row has no wall to check (``dnv_maop`` refuses it), so the
+    round trip does not run. That row is a skip, not a pass; it is counted
+    under "wall below D/2" only.
+    """
     if row["half_D"]:
-        return True
-    return (abs(row["maop_ratio"] - 1.0) <= ROUND_TRIP_REL
-            and abs(row["check_utilisation"] - 1.0) <= ROUND_TRIP_REL)
+        return None
+    return (abs(_num(row["maop_ratio"]) - 1.0) <= ROUND_TRIP_REL
+            and abs(_num(row["check_utilisation"]) - 1.0) <= ROUND_TRIP_REL)
+
+
+def round_trip_skipped(table: Table) -> int:
+    """Rows of a DNV table where the round trip did not run (``half_D``)."""
+    return sum(1 for r in table if _round_trip(r) is None)
+
+
+class _RoundTrip(RowRule):
+    """Invariant 8 over the rows where it ran; skipped rows are not counted."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            ROUND_TRIP, lambda r: _round_trip(r) is not False,
+            lambda r: f"MAOP/p_d {r['maop_ratio']!r}, utilisation {r['check_utilisation']!r}")
+
+    def evaluate(self, table: Table) -> tuple[list, int]:
+        out, _ = super().evaluate(table)
+        return out, len(table) - round_trip_skipped(table)
 
 
 def wall_invariants(code: str, axes: Sequence[str]) -> list:
@@ -351,9 +392,7 @@ def wall_invariants(code: str, axes: Sequence[str]) -> list:
             RowRule("wall below D/2", lambda r: not r["half_D"],
                     lambda r: f"t {r['t_mm']:.6g} mm >= D/2 = {r['d_mm'] / 2:.6g} mm "
                               "returned without refusal"),
-            RowRule("MAOP and check give back p_d", _round_trip,
-                    lambda r: f"MAOP/p_d {r['maop_ratio']!r}, utilisation "
-                              f"{r['check_utilisation']!r}"),
+            _RoundTrip(),
             RowRule("corrosion allowance adds t_corr/(1-fab)", lambda r: _exact(r, "t_mm"),
                     lambda r: f"residual {r['ca_residual_m']!r} m"),
         ]

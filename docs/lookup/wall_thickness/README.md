@@ -4,9 +4,12 @@
 (39,375 cells) break no invariant. The three DNV tables (safety class low 38,880, normal 37,440,
 high 37,440) break one invariant in 15,408 cells: `dnv_wall_thickness` returns a wall at or above
 D/2 and does not refuse it, and the module's own `dnv_maop` then refuses that wall (#6172). In
-124 of those cells the corrosion allowance is zero, so pressure and temperature derating alone
-produce the impossible wall. Every other DNV cell passes the round trip: the module's MAOP and
-containment check at the sized wall give back the design pressure. A stricter safety class never
+124 of those cells the corrosion allowance is zero. Most of these need the 12.5 % fabrication
+tolerance as well: set to zero tolerance, 108 of the 124 fall below D/2 and 16 still fail (all in
+safety class high, all with derating). The round trip ran in the other 98,352 DNV cells
+(34,068 + 32,240 + 32,044) and passed in every one: the module's MAOP and containment check at
+the sized wall give back the design pressure. It was skipped in the 15,408 cells at or above D/2,
+which are counted under invariant 7 only. A stricter safety class never
 needs less wall (72,000 cell pairs checked). Testing unusual inputs gave two more issues:
 `dnv_wall_thickness` accepts NaN, zero and negative pressure and diameter (#6173), and the B31
 engine refuses NumPy integer and `float32` inputs (#6174). No module is changed here.
@@ -22,7 +25,7 @@ Deckhand tools that call these modules agree with the table (see "Deckhand check
   `summary.json` here. The tables (CSV, Parquet, meta JSON) and the full violation list go to
   `reports/lookup/wall_thickness/`, which git ignores. A build takes about 15 to 95 s, depending
   on machine load.
-* `tests/lookup/test_wall_thickness_lookup.py`: small grids (about 6,000 cells), the spot-checks
+* `tests/lookup/test_wall_thickness_lookup.py`: small grids (2,754 cells: 324 B31.4, 486 B31.8 and 648 per DNV class), the spot-checks
   and unusual inputs.
 
 | Table | Function called | Swept inputs (base values) |
@@ -38,8 +41,10 @@ the external pressure is 0 (no credit, as in the Deckhand tool). `dnv_wall_thick
 temperature input, so the derating is passed as a material with SMYS and SMTS both lowered by it.
 The module's burst strength min((SMYS - f) a_U, (SMTS - f) a_U / 1.15) is the same either way.
 The round trip then calls `dnv_maop` with `temp_derating` on the original material.
-SMTS/SMYS = 1.15 is a probe value, because the burst strength switches from the tensile term to
-the yield term there.
+SMTS/SMYS = 1.15 is a probe value. The two terms are equal where SMTS/SMYS = 1.15 - 0.15 f / SMYS,
+so 1.15 is the switch only at zero derating. With derating the switch is lower: for SMYS 245 MPa
+and f = 90 MPa it is 1.15 - 0.15 x 90 / 245 = 1.094898, and at the 1.15 probe the yield term
+(148.8 MPa) already governs over the tensile term (160.069565 MPa).
 
 **Refinement.** The sweep tool inserts a midpoint where neighbouring cells differ in wall/D by more
 than 0.01, or where the refusal flag flips. Midpoints in pressure and diameter are geometric.
@@ -58,19 +63,27 @@ DNV tables have 12 or 13 pressures and 8 or 9 diameters.
 | 5 | DNV: wall falls with SMTS/SMYS and rises with derating and fabrication tolerance | - | - | 0 |
 | 6 | B31: a refusal (thin-wall screen, nominal >= D/6) does not switch off as the case gets more severe, and every accepted wall is below D/6 | 0 | 0 | - |
 | 7 | DNV: the sized wall is below D/2 | - | - | **15,408** (#6172) |
-| 8 | DNV: at the sized wall, MAOP / p_d = 1 and utilisation = 1, both within 1e-9 | - | - | 0 |
+| 8 | DNV: at the sized wall, MAOP / p_d = 1 and utilisation = 1, both within 1e-9. Checked only where the wall is below D/2 (98,352 round trips run; 15,408 skipped, see invariant 7) | - | - | 0 |
 | 9 | No NaN wall (B31: except refused cells) | 0 | 0 | 0 |
 
 Table 2: Violations by invariant. "Exactly" means within 4 ulps of the wall. The B31 engine
 refused 11,127 B31.4 cells and 12,917 B31.8 cells. These are cells outside its thin-wall screen,
-not breaks. The base grids alone (no refinement) give the same result: 0 breaks for B31 and 1,907,
+not breaks. The round trip (invariant 8) does not run at or above D/2, because `dnv_maop` refuses
+that wall. Those 15,408 cells (4,812 low, 5,200 normal, 5,396 high) are skips, recorded as
+`round_trips_skipped` in `summary.json`, and are not counted as passes. A missing (NaN) allowance
+residual fails invariant 4; only a B31 cell the engine refused is exempt. The base grids alone (no refinement) give the same result: 0 breaks for B31 and 1,907,
 1,915 and 1,974 cells above D/2 for DNV low, normal and high.
 
 **Where invariant 7 breaks.** The break covers every swept pressure, all diameters up to 2,500 mm
 and all three derating values. Most of the cells (13,680 of 15,408) have a 25 mm allowance on a
 pipe of 50 mm or less, and 1,096 have a 3 mm allowance. The 124 cells without an allowance all
-have a pressure of 100 MPa or more and a derating of 90 MPa (116 cells) or 30 MPa (8 cells). The
-largest wall returned is 3.46 times the diameter.
+have a pressure of 100 MPa or more and a derating of 90 MPa (116 cells) or 30 MPa (8 cells); none
+has zero derating. 116 of the 124 have a 12.5 % fabrication tolerance, and the tolerance is what
+takes 108 of them over D/2: re-sized with zero tolerance, 108 (36 low, 32 normal, 40 high) fall
+below D/2. For example, p 200 MPa, D 50 mm, SMYS = SMTS = 245 MPa, f 90 MPa, CA 0, class low gives
+23.852 mm at zero tolerance (below 25 mm) and 23.852 / 0.875 = 27.259 mm at 12.5 %. The other 16
+(all class high) fail without allowance or tolerance; 8 of them are table cells with zero
+tolerance. The largest wall returned is 3.46 times the diameter.
 
 ## Spot-checks (hand calculations)
 
@@ -86,7 +99,7 @@ t = (t1 + CA) / (1 - tol).
 | S3 | B31.8 class 4: p 5, D 1016, SMYS 552, F 0.40, T 0.867, CA 0 | 5 x 1016 / (2 x 552 x 0.40 x 0.867) | 13.268308 | 13.268308 |
 | S4 | DNV normal: p 20, D 273.1, SMYS 415, SMTS 518.75, f 0, CA 3, tol 12.5 % | f_cb = min(398.4, 433.04) = 398.4; p_req = 28.7914; t1 = 8.28674; (8.28674 + 3) / 0.875 | 12.899134 | 12.899134 |
 | S5 | DNV low, tensile term governs: p 10, D 1016, SMYS = SMTS = 555, f 30, CA 0, tol 0 | f_cb = min(504, 438.261) = 438.261; p_req = 13.6289; t1 = 13.49932 | 13.499325 | 13.499325 |
-| S6 | DNV high, derated: p 50, D 50, SMYS 245, SMTS 367.5, f 90, CA 0, tol 12.5 % | f_cb = min(148.8, 191.17) = 148.8; p_req = 82.731; t1 = 9.70179; / 0.875 | 11.087757 | 11.087757 |
+| S6 | DNV high, derated: p 50, D 50, SMYS 245, SMTS 367.5, f 90, CA 0, tol 12.5 % | f_cb = min(148.8, 231.652) = 148.8; p_req = 82.731; t1 = 9.70179; / 0.875 | 11.087757 | 11.087757 |
 | S7 | DNV high, invariant 7 break: p 200, D 50, SMYS = SMTS = 245, f 90, CA 0, tol 12.5 % | f_cb = 129.391; p_req = 330.924; t1 = 26.27464 (> D/2 already); / 0.875 | 30.028155 | 30.028155, `half_D` True |
 | S8 | B31.8 refusal: p 100, D 10, SMYS 100, F 0.40, T 1, CA 0 | t = 100 x 10 / (2 x 100 x 0.40) = 12.5 >= D/6 = 1.667 | refused | refused |
 
@@ -123,10 +136,13 @@ that `dnv_wall_thickness` returned. This is the disagreement reported in #6172.
   `check_utilisation` is the utilisation at that wall. `half_D` is True where the wall is at or
   above D/2; the round trip is then NaN.
 * `lookup(table, point)` interpolates multilinearly. Do not use the value if `outside_grid` or
-  `flag_boundary` is set. `spread(table, point, "nominal_mm")` gives the range over the
+  `flag_boundary` is set, or if `lr.flags["half_D"]` (DNV) or `lr.flags["refused"]` (B31) is True.
+  The boundary flag warns only where neighbouring cells disagree. Where every neighbouring cell is
+  flagged, the cell is uniformly invalid and `lookup` can still return a finite wall with
+  `trusted` True: at S7 it returns a wall with `trusted` True and `half_D` True. `spread(table, point, "nominal_mm")` gives the range over the
   neighbouring cells.
 * The table is coarse. Over 1,000 random points per table, at points away from a refusal or D/2
-  boundary, the median relative error of the interpolated wall is 0.5 % (B31.4), 0.8 % (B31.8)
+  boundary and not inside a flagged region, the median relative error of the interpolated wall is 0.5 % (B31.4), 0.8 % (B31.8)
   and 0.9 % (DNV), and the largest is 8.1 %, 19.8 % and 7.9 %. For a design value, call the
   function or the Deckhand tool. Use the table to see trends and to check invariants.
 * The table is not faster. In this build one lookup took 245 to 452 us and one direct call 12 to
@@ -139,7 +155,7 @@ that `dnv_wall_thickness` returned. This is the disagreement reported in #6172.
 | F 0.72, 0.60, 0.50, 0.40 by class location 1 to 4 | 49 CFR 192.111(a): eCFR (current) and the GPO annual edition (2024) | confirmed |
 | F 0.80, Class 1 | 49 CFR 192.620(a)(1) alternative design factor: eCFR and GPO 2024. The B31.8 Class 1 Division 1 value was not checked. | confirmed as the CFR alternative; the B31.8 value is assumed |
 | T 1.000, 0.967, 0.933, 0.900, 0.867 at 250 to 450 deg F | 49 CFR 192.115: eCFR and GPO 2024 | confirmed |
-| E 1.00, 0.80, 0.60 | 49 CFR 192.113 table 1: eCFR and GPO 2024 | confirmed |
+| E 1.00, 0.80, 0.60 | 49 CFR 192.113(a) (gas) and 195.106(e)(1) (liquid): eCFR and GPO 2024. The sweep feeds E to the B31.4 (liquid) block only, so 195.106(e)(1) is the governing citation; the pipe categories that carry each factor differ between the two parts. | confirmed |
 | B31.4 F 0.72, 0.60, 0.54 | 49 CFR 195.106(a): eCFR and GPO 2024 | confirmed |
 | DNV gamma_SC 1.046, 1.138, 1.308; 1.03 low-class test; gamma_m 1.15; gamma_inc 1.10; alpha_U 0.96 | Module constants (stated as checked against DNV-OS-F101, October 2013). A public second source was not found. | assumed |
 

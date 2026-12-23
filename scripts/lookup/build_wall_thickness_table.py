@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import statistics
 import sys
 import time
 import warnings
@@ -45,6 +46,9 @@ def _region(table, violations, name):
     out["with_ca_0"] = sum(1 for r in rows if r["ca_mm"] == 0.0)
     out["with_ca_0_and_derating_0"] = sum(
         1 for r in rows if r["ca_mm"] == 0.0 and r.get("derating_mpa", 0.0) == 0.0)
+    if "fab_pct" in table.inputs:
+        out["with_ca_0_and_fab_0"] = sum(
+            1 for r in rows if r["ca_mm"] == 0.0 and r["fab_pct"] == 0.0)
     out["max_t_over_D"] = max(r["t_over_D"] for r in rows)
     return out
 
@@ -78,13 +82,20 @@ def _accuracy(name, table, n=1000, seed=5):
     for lr, d in zip(res, direct):
         if lr.trusted and not lr.flags.get(flag) and not d[flag]:
             errs.append(abs(lr.values[col] / d[col] - 1.0))
-    errs.sort()
     return {
         "points": n,
         "lookup_us": t_lookup * 1e6,
         "direct_call_us": t_direct * 1e6,
+        **_error_stats(errs),
+    }
+
+
+def _error_stats(errs):
+    """Median (mean of the two central values for an even count), p99 and max."""
+    errs = sorted(errs)
+    return {
         "trusted_points": len(errs),
-        "rel_error_median": errs[len(errs) // 2] if errs else None,
+        "rel_error_median": statistics.median(errs) if errs else None,
         "rel_error_p99": errs[int(0.99 * (len(errs) - 1))] if errs else None,
         "rel_error_max": errs[-1] if errs else None,
     }
@@ -127,6 +138,9 @@ def main(argv=None):
             "refine_passes": table.meta["refine_passes"],
             "refine_capped": table.meta["refine_capped"],
             "flagged_cells": sum(1 for r in table if r[_flag(name)]),
+            **({"round_trips_run": len(table) - wt.round_trip_skipped(table),
+                "round_trips_skipped": wt.round_trip_skipped(table)}
+               if code == "dnv" else {}),
             "invariants_checked": rep.checked,
             "violations": {k: c for k, c in rep.counts().items() if c},
             "violating_cells": len(rep.cells()),
@@ -141,6 +155,9 @@ def main(argv=None):
     summary["total_cells"] = sum(len(t) for t in tables.values())
     summary["total_violating_cells"] = sum(
         s["violating_cells"] for s in summary["tables"].values())
+    dnv = [s for s in summary["tables"].values() if "round_trips_run" in s]
+    summary["dnv_round_trips_run"] = sum(s["round_trips_run"] for s in dnv)
+    summary["dnv_round_trips_skipped"] = sum(s["round_trips_skipped"] for s in dnv)
     (out / "violations.json").write_text(
         json.dumps(all_violations, indent=0, default=str), encoding="utf-8")
     (docs / "summary.json").write_text(
