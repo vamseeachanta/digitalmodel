@@ -45,24 +45,37 @@ class CheckpointDataError(ValueError):
     """Checkpoint state that JSON cannot hold or read back without loss."""
 
 
-def _check_json_keys(obj: Any, where: str = "state") -> None:
-    """Raise if a mapping key would change or merge when written as JSON.
+# Exact types only: a subclass such as an IntEnum or an OrderedDict
+# would come back from JSON as the plain base type.
+_JSON_SCALARS = (str, int, float, bool, type(None))
 
-    ``json.dump`` turns keys such as ``1`` and ``"1"`` into the same name,
-    and on reading the last value wins, so one entry would be dropped.
-    Only string keys round-trip exactly, so every other key is refused.
+
+def _check_json_value(obj: Any, where: str = "state") -> None:
+    """Raise unless JSON writes ``obj`` and reads back an equal value of the same type.
+
+    Allowed: dicts with string keys, lists, str, int, float, bool and None.
+    Refused: non-string keys (``1`` and ``"1"`` become the same name), and
+    any other type, such as a tuple (read back as a list), a set or a Path
+    (which ``default=str`` used to turn into a string).
     """
-    if isinstance(obj, dict):
+    kind = type(obj)
+    if kind is dict:
         for key, value in obj.items():
-            if not isinstance(key, str):
+            if type(key) is not str:
                 raise CheckpointDataError(
                     f"{where} has key {key!r} of type {type(key).__name__}; "
                     "checkpoint keys must be strings to survive JSON"
                 )
-            _check_json_keys(value, f"{where}[{key!r}]")
-    elif isinstance(obj, (list, tuple)):
+            _check_json_value(value, f"{where}[{key!r}]")
+    elif kind is list:
         for i, value in enumerate(obj):
-            _check_json_keys(value, f"{where}[{i}]")
+            _check_json_value(value, f"{where}[{i}]")
+    elif kind not in _JSON_SCALARS:
+        raise CheckpointDataError(
+            f"{where} holds {obj!r} of type {kind.__name__}; JSON cannot "
+            "store it without changing it (use dict, list, str, int, "
+            "float, bool or None)"
+        )
 
 
 def _reject_duplicate_names(pairs: List[tuple]) -> Dict:
@@ -146,7 +159,7 @@ class CheckpointManager:
             
             # Refuse lossy state before the backup or primary is touched.
             state = self.state.to_dict()
-            _check_json_keys(state)
+            _check_json_value(state)
 
             # Backup existing checkpoint if enabled
             if self.enable_backup:
@@ -155,7 +168,7 @@ class CheckpointManager:
             # Save JSON checkpoint
             checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
             with open(checkpoint_file, 'w', encoding='utf-8') as f:
-                json.dump(state, f, indent=2, default=str)
+                json.dump(state, f, indent=2)
             
             # Create checksum for verification
             self._create_checksum()
@@ -325,6 +338,9 @@ class CheckpointManager:
         Returns:
             True if rollback successful
         """
+        # Restored if the rolled-back state cannot be saved.
+        saved_phase_progress = dict(self.state.phase_progress)
+        saved_current_phase = self.state.current_phase
         try:
             if to_phase:
                 # Rollback to specific phase
@@ -352,8 +368,12 @@ class CheckpointManager:
                     logger.warning("Cannot rollback further")
                     return False
             
-            # Save rollback state
-            self.save(force=True)
+            # Save rollback state; on refusal keep the pre-rollback state.
+            if not self.save(force=True):
+                self.state.phase_progress = saved_phase_progress
+                self.state.current_phase = saved_current_phase
+                logger.error("Rollback not saved; state left unchanged")
+                return False
             logger.info(f"Rolled back to phase: {self.state.current_phase}")
             return True
             
