@@ -303,7 +303,8 @@ SPECS: list[dict] = [
          blurb="Intact / one-line-damaged tension, anchor-foundation and chain-fatigue checks "
                "composed from the pre-computed mooring and anchor atlases into a single "
                "traffic-light — out-of-range cases are escalated, never extrapolated.",
-         figures=[], bullets=["Intact 2.00 / damaged 1.43 quasi-static line factors per "
+         figures=[], bullets=["Intact 2.00 / damaged 1.43 quasi-static line factors (DEC; damaged at new "
+                              "equilibrium) per "
                               "ABS Position Mooring (April 2022) Section 3/7.7 Table 3",
                               "Anchor-foundation check at 1.5 per DNV-OS-E301 practice",
                               "GREEN / AMBER / RED / ESCALATE traffic-light per case"]),
