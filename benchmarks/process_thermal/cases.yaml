@@ -1241,7 +1241,7 @@ cases:
   expected: {refused: true}
   units: {call: "-", kwargs: "-", grade: "-", od_in: in, wt_in: in, refused: "-"}
   source: {type: hand_calculation, ref: NaN is not a diameter}
-  hand_calculation: A NaN outside diameter must be refused; LinePipe checks od_in <= 0, which NaN passes.
+  hand_calculation: A NaN outside diameter must be refused; a check of od_in <= 0 alone lets NaN through.
 
 - id: lp-unknown-schedule-refused
   function: digitalmodel.materials.line_pipe:line_pipe

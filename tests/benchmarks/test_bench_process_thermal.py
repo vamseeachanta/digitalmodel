@@ -29,18 +29,12 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 SCORED = [c for c in CASES if not c.get("assumed")]
 
-_NUMPY_WATER = "#5995: water_pipelines validators refuse numpy.int64 and accept bool"
-
 # Case id -> issue for a known discrepancy (do not change the module here).
-# #5992, #5997 and #5998 were fixed on main (#6166, #6089, #6197); their cases now pass.
+# #5992, #5997, #5998, #5995 and #6001 were fixed on main (#6166, #6089, #6197,
+# #6256, #6257); their cases now pass.
 KNOWN_GAPS: dict[str, str] = {
-    "dw-numpy-int64-length": _NUMPY_WATER,
-    "hw-numpy-int64-length": _NUMPY_WATER,
-    "joukowsky-numpy-int64": _NUMPY_WATER,
-    "dw-bool-length-refused": _NUMPY_WATER,
     "mat-en10025-s355-tensile-3-16mm": "#5999: S355 SMTS 510 MPa is the t < 3 mm value; 470 MPa for 3-16 mm",
     "mat-en10025-s275-tensile-3-16mm": "#5999: S275 SMTS 430 MPa is the t < 3 mm value; 410 MPa for 3-16 mm",
-    "lp-nan-od-refused": "#6001: LinePipe accepts a NaN outside diameter",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
@@ -151,10 +145,11 @@ def test_refusal_of_another_input_does_not_count():
     case["inputs"]["kwargs"]["design"]["kwargs"]["y"] = -1.0
     result = run.run_case(case)
     assert result["passes"] is False and "control call" in result["detail"]
-    # A numpy.int64 elsewhere (refused by #5995) must not pass the NaN-flow case.
+    # A negative length elsewhere makes the control call fail too.
     case = _case("dw-nan-flow-refused")
-    case["inputs"]["kwargs"]["length_m"] = {"int64": 1000}
-    assert run.run_case(case)["passes"] is False
+    case["inputs"]["kwargs"]["length_m"] = -1.0
+    result = run.run_case(case)
+    assert result["passes"] is False and "control call" in result["detail"]
 
 
 def test_refusal_must_match_the_named_exception_and_text():
@@ -269,9 +264,9 @@ def test_nan_and_numpy_int32_outputs_are_compared_safely():
 def test_numpy_int32_bad_input_reaches_the_validator():
     import numpy as np
 
-    # An already-built numpy.int32 is passed through unchanged to the validator.
+    # A numpy.int32 given as the input itself reaches the validator unchanged.
     case = copy.deepcopy(_CTOR_CASE)
     case["refuses"]["by"] = "x"
-    case["kwargs"]["x"]["kwargs"]["numerator"] = run._Built(np.int32(4))
+    case["kwargs"]["x"]["kwargs"]["numerator"] = np.int32(4)
     out = run._refusal(case)
     assert out["refused"] is False and out["result"] == 4
