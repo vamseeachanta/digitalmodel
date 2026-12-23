@@ -6,6 +6,14 @@ from digitalmodel.foam_system.criteria_library import (
     list_criteria,
     load_criteria_library,
 )
+from digitalmodel.foam_system.pump_redundancy import (
+    FireWaterDemand,
+    FireWaterPumpSystem,
+    PumpRedundancyCriteria,
+    PumpRedundancyResult,
+    get_pump_criteria,
+    screen_pump_redundancy,
+)
 from digitalmodel.foam_system.workflow import router
 
 __all__ = [
@@ -14,4 +22,10 @@ __all__ = [
     "list_criteria",
     "load_criteria_library",
     "router",
+    "FireWaterDemand",
+    "FireWaterPumpSystem",
+    "PumpRedundancyCriteria",
+    "PumpRedundancyResult",
+    "get_pump_criteria",
+    "screen_pump_redundancy",
 ]

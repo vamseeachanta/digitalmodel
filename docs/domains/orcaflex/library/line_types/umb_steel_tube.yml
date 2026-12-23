@@ -3,6 +3,7 @@
 # Generated: 2026-01-19 08:13:51
 # Description: Standard steel tube umbilical
 # Units: OrcaFlex SI, te/m, kN, kN.m^2 (#5434: kg/m, N and N.m^2 divided by 1000)
+# Illustrative equivalent properties only (#4007). Manufacturer data are not established.
 # NOTE: No section header - properties only for IncludeFile
 OD: 0.125
 ID: 0.0

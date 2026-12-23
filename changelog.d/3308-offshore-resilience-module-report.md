@@ -1,0 +1,1 @@
+- Offshore resilience module report under `docs/reports/modules/offshore_resilience/` with its builder and rebuild test: synthetic weight, depth-midpoint and checklist examples checked by independent arithmetic; engineering criteria stay NOT_EVALUATED (#3308).

@@ -16,6 +16,7 @@ from pylife.stress.rainflow import FourPointDetector
 from pylife.stress.rainflow.recorders import LoopValueRecorder
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.validate import positive
 
 from .damage import miner_damage
 from .sn_curves import get_sn_curve
@@ -238,6 +239,8 @@ def fatigue_life(
         - histogram : pd.DataFrame — binned stress histogram
         - cycle_count : pd.DataFrame — raw rainflow output
     """
+    # target_years=True was read as a 1-year target; 0 raised ZeroDivisionError.
+    positive("target_years", target_years)
     sn_curve = get_sn_curve(sn_curve_name, environment)
     cycles = rainflow_count(time_series)
     hist = stress_histogram(cycles, n_bins=n_bins)

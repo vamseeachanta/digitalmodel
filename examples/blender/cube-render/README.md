@@ -5,7 +5,7 @@
 
 ## Overview
 
-`cube-render` is the minimum reproducible Blender headless validation case for workspace-hub engineering portability. It creates a default cube, area light, and camera, then renders a small PNG in headless mode.
+`cube-render` is the minimum reproducible Blender headless validation case for engineering portability. It creates a default cube, area light, and camera, then renders a small PNG in headless mode.
 
 ## Prerequisites
 

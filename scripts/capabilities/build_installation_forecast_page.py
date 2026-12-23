@@ -21,6 +21,12 @@ FORECAST_SETTINGS = {'order': 40, 'ridge': 0.001, 'sample_interval_s': 0.5,
                      'trace_start_s': 0}
 
 
+def require(condition: object, message: str) -> None:
+    """Raise when a runtime check fails; unlike ``assert`` it survives ``python -O``."""
+    if not condition:
+        raise RuntimeError(message)
+
+
 def calibration_geometry(settings: dict) -> tuple[int, int, int, str]:
     """Derive the complete-window bounds and displayed rule from the settings."""
     first = 3 * settings['order'] - 1
@@ -156,8 +162,8 @@ def digest(raw: bytes) -> str:
 def chart(channel: dict, now: float) -> str:
     """Render the reviewed history and forecast with shared axis scaling."""
     history, forecast = channel['history'], channel['forecast']
-    assert history['times'][-1] == now
-    assert forecast['times'][0] > now
+    require(history['times'][-1] == now, "check failed: history['times'][-1] == now")
+    require(forecast['times'][0] > now, "check failed: forecast['times'][0] > now")
     values = history['values'] + forecast['values']
     limit = channel.get('assumed_limit')
     if limit is not None:
@@ -175,7 +181,7 @@ def chart(channel: dict, now: float) -> str:
 
     elements = []
     for series, color in ((history, '#173e56'), (forecast, '#147fac')):
-        assert len(series['times']) == len(series['values'])
+        require(len(series['times']) == len(series['values']), "check failed: len(series['times']) == len(series['values'])")
         points = ' '.join(f'{x(t):.3f},{y(v):.3f}' for t, v in zip(series['times'], series['values']))
         elements.append(f'<polyline points="{points}" fill="none" stroke="{color}" stroke-width="2"/>')
     if limit is not None:
@@ -213,8 +219,8 @@ def render(payload: dict, config: dict) -> str:
                 e = source['exceedance']
                 channel['exceedance'] = {k: e[k] for k in ('window_probability', 'alert_probability',
                                                          'alert', 'status', 'calibration_windows', 'horizon_s')}
-                assert e['alert_probability'] == config['exceedance']['alert_probability']
-                assert e['horizon_s'] == channel['forecast']['times'][-1] - frame['now_s']
+                require(e['alert_probability'] == config['exceedance']['alert_probability'], "check failed: e['alert_probability'] == config['exceedance']['alert_probability']")
+                require(e['horizon_s'] == channel['forecast']['times'][-1] - frame['now_s'], "check failed: e['horizon_s'] == channel['forecast']['times'][-1] - frame['now_s']")
                 figures.append('<p>Provisional exceedance probability: '
                                f'{e["window_probability"]:.3f}; alert threshold: {e["alert_probability"]:.3f}; '
                                f'alert: {str(e["alert"]).lower()}. '
@@ -292,7 +298,7 @@ def build(payload_path: Path, config_path: Path, output: Path, scan_path: Path) 
         raise ValueError('Manifest sanitization scan failed')
     output.write_bytes(encoded)
     output.with_suffix('.manifest.json').write_bytes(manifest_text.encode('utf-8'))
-    assert output.read_bytes() == encoded
+    require(output.read_bytes() == encoded, 'check failed: output.read_bytes() == encoded')
 
 
 if __name__ == '__main__':

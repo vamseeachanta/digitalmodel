@@ -2,8 +2,8 @@
 # Tests skill loading, version compatibility, dependency resolution, and recommendations
 #
 # The tests run against a hermetic fixture skills directory built in tmp_path.
-# The repo's .claude/skills/ entries are symlinks into the machine-level
-# workspace-hub tree (broken in fresh clones and CI), so resolving the live
+# The repo's .claude/skills/ folder may also hold ignored local links that
+# fresh clones and CI do not have, so resolving the live
 # inventory is environment-dependent by design; the resolver behaviour is
 # what these tests pin down (see #1312).
 
