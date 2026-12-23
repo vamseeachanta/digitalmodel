@@ -51,9 +51,10 @@ def expected_demand_per_well(itype: InterventionType, life_years: float) -> floa
     Raises ``ValueError`` for a non-finite or negative ``life_years`` and for a
     non-finite band rate or bound (#6020). Finite band bounds and rates are an
     input requirement. The integral itself can be finite without them: a
-    finite life clips an infinite upper bound, so ``AgeBandRate(0, inf, 0.1)``
+    finite life clips a +inf upper bound, so ``AgeBandRate(0, +inf, 0.1)``
     over 10 years used to give 10 * 0.1 = 1.0 event. A NaN life used to give
-    0 events because ``max(0.0, nan)`` is 0.0.
+    0 events because ``min(nan, x)`` keeps the NaN and ``max(0.0, nan)`` is
+    0.0; a -inf life also gave 0 and a +inf life summed every finite band.
     """
     life = float(life_years)
     if not math.isfinite(life) or life < 0.0:
