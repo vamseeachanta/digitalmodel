@@ -220,15 +220,21 @@ def whole(n) -> int:
     return n
 
 
+MIN_CELLS = 4  # even, and three samples for the peak fit
+
+
 def size(cfg: dict, grid: str) -> int:
     """Cells per side of ``grid`` in case.yaml: a positive, even integer.
 
     Even, because the centreline velocities average the two cell rows either side of the mid-plane;
     on an odd grid both lie on one side of it. 160.0 is refused although 160 == 160.0.
+    At least ``MIN_CELLS``, because ``peak`` fits a parabola through three samples.
     """
     n = cfg["grids"][grid]
     if isinstance(n, bool) or not isinstance(n, int) or n <= 0 or n % 2:
         raise ValueError(f"grid {grid}: {n!r} cells per side; case.yaml needs a positive even integer")
+    if n < MIN_CELLS:
+        raise ValueError(f"grid {grid}: {n} cells per side; HT-00 needs at least {MIN_CELLS}")
     return n
 
 
@@ -345,6 +351,8 @@ def wall_gradient(t_wall: float, d1: np.ndarray, t1: np.ndarray, d2: np.ndarray,
 def peak(pos: np.ndarray, val: np.ndarray, sign: float = 1.0) -> tuple[float, float]:
     """Largest value of ``sign * val`` and its position, from a parabola through the top three points."""
     s = sign * val
+    if len(s) < 3:
+        raise ValueError(f"{len(s)} samples: a parabola needs at least 3")
     i = int(np.clip(np.argmax(s), 1, len(s) - 2))
     a, b, c = np.polyfit(pos[i - 1:i + 2], s[i - 1:i + 2], 2)
     if a >= 0:
@@ -359,6 +367,8 @@ def reduce_fields(f: dict[str, np.ndarray], length: float, delta_t: float, alpha
     n = f["T"].shape[1]
     if n % 2:
         raise ValueError(f"{n} cells per side: no cell face on the mid-planes; HT-00 needs an even count")
+    if n < MIN_CELLS:
+        raise ValueError(f"{n} cells per side: the peak fit needs three samples; HT-00 needs at least {MIN_CELLS}")
     # Cell heights of the wall column: every cell there has the same width and depth,
     # so the heights are the volumes scaled to sum to L.
     dy = f["V"][:, 0] * length / f["V"][:, 0].sum()

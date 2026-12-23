@@ -495,3 +495,25 @@ def test_even_grid_samples_the_mid_planes():
     f = dict(x=x, y=y, V=np.ones_like(x), T=300.5 - x, u=x - (y - 0.5) ** 2, v=y - (x - 0.5) ** 2)
     r = ht00.reduce_fields(f, 1., 1., 1., 300.5, 299.5)
     assert (r["u_max"], r["y_umax"], r["v_max"], r["x_vmax"]) == pytest.approx((0.5, 0.5, 0.5, 0.5))
+
+
+# ------------------------------------------------ review round 7 (Codex) ---
+def test_two_cells_per_side_are_refused(tmp_path, monkeypatch):
+    # Two cells passed the parity guard; the three-point fit then saw one sample and gave
+    # v_max = -0.0625 at x = -0.375, outside the cavity (r7 B1).
+    cfg = ht00.load()
+    cfg["grids"] = {"coarse": 2, "medium": 4, "fine": 8}
+    assert not ht00.three_grids(cfg)
+    case = _stored_case(tmp_path, cfg, "1e5", "coarse", {"cells_per_side": 2})
+    monkeypatch.setattr(ht00.ht, "fresh", lambda case: pytest.fail("cleanup reached"))
+    for call in (lambda: ht00.plan_jobs(cfg, [1e5], ["coarse"]),
+                 lambda: ht00.check_targets(tmp_path, cfg, [(1e5, "coarse")]),
+                 lambda: ht00.run_one(tmp_path, cfg, {}, 1e5, "coarse")):
+        with pytest.raises(ValueError, match="at least 4"):
+            call()
+    assert (case / "manifest.json").is_file()
+    assert ht00.plan_jobs(cfg, [1e5], ["medium"]) == [(1e5, "medium")]
+    x, y = np.meshgrid([.25, .75], [.25, .75])
+    f = dict(x=x, y=y, V=np.ones_like(x), T=300.5 - x, u=y - .5, v=.5 - x)
+    with pytest.raises(ValueError, match="at least 4"):
+        ht00.reduce_fields(f, 1., 1., 1., 300.5, 299.5)
