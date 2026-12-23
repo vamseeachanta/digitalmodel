@@ -107,6 +107,25 @@ def test_cl01_rise_checks_do_not_claim_steady_validation(records):
     assert "Table verification, not validation" in c["pass_criterion"]
 
 
+S2_TABLE3 = [  # (T_in, T_out degC, Q L/min, q kW), S2 Table 3: both CRAHs on, then one CRAH on
+    (40.0, 55.2, 7.9, 8.05), (40.1, 55.5, 8.0, 8.2), (40.0, 55.5, 8.1, 8.4), (40.2, 55.3, 8.25, 8.3),
+    (40.3, 55.6, 8.25, 8.4), (45.4, 60.4, 7.86, 7.9), (45.3, 60.3, 8.09, 8.1), (45.6, 60.0, 8.2, 7.9),
+    (45.3, 60.2, 8.2, 8.2), (45.0, 60.1, 8.2, 8.3),
+]
+
+
+def test_cl01_table_closure_uses_all_ten_rows(text):
+    """Round 4 note: the closure bound is the maximum over all ten S2 Table 3 rows, not one row."""
+    residuals = [
+        abs(q / 60000 * 1020 * 3900 * (t_out - t_in) / 1000 - kw) / kw * 100
+        for t_in, t_out, q, kw in S2_TABLE3
+    ]
+    assert len(residuals) == 10
+    assert max(residuals) == pytest.approx(1.213, abs=0.001)
+    assert "close within 1.2 %" not in text
+    assert "largest 1.21 %" in text
+
+
 def test_en02_cites_piv_lif_study_separately(records, text):
     """Round 1 point 4, with the S35 NRMSE definition."""
     ids = {s["id"]: s for s in yaml.safe_load(SOURCES.read_text(encoding="utf-8"))["sources"]}
