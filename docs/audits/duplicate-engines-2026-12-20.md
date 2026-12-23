@@ -30,6 +30,7 @@ Members are compared only with members that claim the same formula, standard and
 | Rainflow | `structural.fatigue_apps.rainflow_counter.RainflowCounter` | ranges rounded to 6 decimals in the input unit; damage −0.030 % (seed 108037) | `round(range, 6)` as the aggregation key | yes: smaller ranges |
 | Rainflow | `marine_ops.marine_engineering.calm_buoy_fatigue.RainflowFatigue` | ranges rounded to 8 decimals and zero keys dropped; damage −7.3e-6 relative | `round(range, 8)` as the aggregation key | yes: smaller ranges |
 | Drag | `structural.parachute.parachute_drag` | −3.6e-7 relative | `LBS_TO_NEWTONS = 4.44822`, shortened from 4.4482216152605 (NIST SP 811) | yes: lower force |
+| Thickness correction (D3, #5433) | `structural.fatigue.sn_curves.ThicknessCorrection.apply_thickness_effect` for curves without a DNV class exponent (API, BS 7608) | stress factor 0.795 at t = 10 mm, t_ref = 25 mm, k = 0.25, against 1.000 in the four other members (`fatigue.damage.thickness_correction`, `fatigue.sn_curve_algebra.thickness_factor`, `structural.fatigue.sn_definitions.thickness_stress_factor`, ANSYS `calculate_thickness_correction`); life ×2.0 at m = 3 | (t/t_ref)^k applied below t_ref; it now calls the shared `max(1, (t/t_ref)^k)` | yes: longer life |
 
 Table 2. Corrected members. Percentages are the largest relative difference over the 50 cases against the group reference.
 
@@ -195,3 +196,14 @@ Table 7. Differences in the six new groups that come from a different standard, 
 | Heat transfer | pipe cooldown | not established | No cooldown implementation exists in src/. | Still open: src/ still has no cooldown implementation. |
 
 Table 8. Findings left open in the six new groups, with the reason and the evidence still missing.
+
+## Fatigue thickness correction (#5433, family D3 of #4949)
+
+| Member | Exponent default | Below 25 mm | Result on main before 22 Dec 2026 |
+|---|---|---|---|
+| `fatigue.damage.thickness_correction` | 0.25 | no credit | agrees |
+| `ansys.fatigue_postprocessor.calculate_thickness_correction` | 0.20 (or the config exponent) | no credit | agrees |
+| `subsea.pipeline.free_span._bilinear_sn.get_sn_curve` | DNV class exponent | no credit | agrees |
+| `structural.fatigue.sn_curves.ThicknessCorrection.apply_thickness_effect` | DNV class exponent, else 0.25 | credit for non-DNV curves | 10 mm, k 0.25: life x1.99 (unsafe); now no credit |
+
+Table 9. The four thickness-correction members, run on 50 thicknesses from 5 mm to 100 mm with k 0.20 and 0.25. With the same exponent all four now give a stress factor of max((t/25)^k, 1), the DNV-RP-C203 (October 2011) Sec. 2.4.3 form. The exponent defaults differ, and each member states its own default. No committed example uses a non-DNV curve below 25 mm, so no published number changes. Test: `tests/structural/test_duplicate_engines_fatigue_spectra.py::test_thickness_correction_members_give_the_same_stress_factor`.

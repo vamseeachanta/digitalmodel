@@ -117,11 +117,13 @@ def test_code_check_straddle_escalates():
     from digitalmodel.parametric.query import _handle_utilisation
 
     atlas = _code_check_atlas()
-    # weak section + load that drives utilisation to ~1.0: band must straddle 1.0
+    # weak section + load that drives utilisation to ~1.0: band must straddle 1.0.
+    # u = 1.1052520, e = 0.1528285: truth in u / (1 +/- e) = [0.959, 1.305]
+    # (#2122 r4; at 1600 kN, u = 1.1778 gives [1.022, 1.390], a decidable FAIL)
     result = _handle_utilisation(
         atlas,
         {"outer_diameter": 0.20, "wall_thickness": 0.015,
-         "effective_tension_kN": 1600, "bending_moment_kNm": 80, "smys": 359e6},
+         "effective_tension_kN": 1400, "bending_moment_kNm": 80, "smys": 359e6},
     )
     assert result["in_range"] is False
     assert "straddles" in result["reason"]
@@ -238,7 +240,31 @@ def test_fatigue_bins_handler_shared_by_both_ropes(tmp_path):
     })
     assert result["in_range"] is True
     assert result["response"] == "fatigue_life_years"
-    assert result["value"] > 0.0
+    # Hand result (#2744 item 6): D = 6e5 / (0.259 x 0.05^-13.46) + 2.5e5 / (0.259 x 0.1^-13.46)
+    # = 3.34759363e-8 (3.3476e-8 to five significant figures); life = 25 / D = 7.468e8 yr;
+    # dff margin = life / (25 x 60) = 4.979e5.
+    assert result["total_damage"] == pytest.approx(3.34759363e-8, rel=1e-8)
+    assert result["value"] == pytest.approx(7.468e8, rel=1e-3)
+    assert result["dff_margin"] == pytest.approx(4.979e5, rel=1e-3)
+    assert result["screening_status"] == "pass"
+
+
+def test_synthetic_rope_query_is_scoped_to_fatigue(tmp_path):
+    # #2744 item 5: the atlas sums T-N damage only; creep and compression are not evaluated,
+    # and the result must say so beside its screening_status.
+    from digitalmodel.parametric.build import build_atlas_from_registry
+    from digitalmodel.parametric.query import _HANDLERS
+
+    atlas = build_atlas_from_registry("synthetic-rope-mooring-fatigue", atlas_root=tmp_path)
+    result = _HANDLERS["synthetic_rope_mooring_fatigue"](atlas, {
+        "MBL_kN": 18000.0, "dff": 60.0, "design_life_years": 25.0,
+        "tension_range_bins": [{"tension_range_kN": 900.0, "n_cycles": 600000}],
+    })
+    assert result["screening_scope"] == "fatigue only"
+    assert result["mechanisms_evaluated"] == ["fatigue"]
+    assert result["mechanisms_not_evaluated"] == {
+        "creep": "NOT_EVALUATED", "compression": "NOT_EVALUATED"}
+    assert "Creep rupture and minimum tension are not evaluated" in result["disclaimer"]
 
 
 def test_spectral_annual_damage_handler(tmp_path):
@@ -407,8 +433,9 @@ def test_query_band_uses_local_not_global_error():
     assert local <= atlas.max_rel_error + 1e-12
     result = _handle_value(atlas, point)
     v, (lo, hi) = result["value"], result["confidence"]["band"]
-    # band half-width reflects the LOCAL error at this point
-    assert hi - v == pytest.approx(v * local, rel=1e-6)
+    # band reflects the LOCAL error at this point; the error is relative to
+    # the reference, so the truth lies in v / (1 +/- e) (#2122 r4)
+    assert (lo, hi) == pytest.approx((v / (1 + local), v / (1 - local)), rel=1e-9)
     assert "local interp error" in result["confidence"]["basis"]
 
 

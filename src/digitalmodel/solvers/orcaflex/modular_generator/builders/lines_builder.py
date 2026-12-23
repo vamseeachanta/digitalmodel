@@ -561,7 +561,9 @@ class LinesBuilder(BaseBuilder):
             "LineType, Length, TargetSegmentLength": [
                 ["Winch wire_LT", 165, 5],
             ],
-            "StaticsStep1": "User specified",
+            # This generated restraint has no user-supplied node positions.
+            # Let OrcaFlex determine the initial shape (Line data, Statics).
+            "StaticsStep1": "Catenary",
             "ContentsMethod": "Uniform",
             "ContentsDensity": 0,
         }

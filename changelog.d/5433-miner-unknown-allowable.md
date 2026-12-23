@@ -1,0 +1,1 @@
+- The structural/fatigue Miner sums (Palmgren-Miner, modified Miner, Marco-Starkey, Corten-Dolan, double linear) refuse a bin whose allowable cycles are zero, negative or NaN, as `fatigue.miner_damage` does, instead of dropping it from the total (#5433 D2).

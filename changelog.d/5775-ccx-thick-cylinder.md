@@ -1,0 +1,1 @@
+- CalculiX (CAX8) run of the thick-cylinder linearization check beside scikit-fem, against Lame; both solvers agree within 1e-3 (#5775).

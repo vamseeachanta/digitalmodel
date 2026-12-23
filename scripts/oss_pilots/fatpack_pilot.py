@@ -44,10 +44,10 @@ import numpy as np
 from digitalmodel.fatigue import c203_sn_tables as c203
 from digitalmodel.fatigue.counting_contract import (
     CONTRACT_EXACT,
+    CROSS_CHECK_PATHS,
     CycleCount,
     check_counting_contract,
     check_exact_distribution,
-    reversals_with_endpoints,
     ResidualPolicy,
 )
 
@@ -64,24 +64,10 @@ def fatpack_cycle_count(signal) -> CycleCount:
     """Count cycles with fatpack's rainflow core on exact turning points.
 
     Closed cycles come from ``fatpack.find_rainflow_cycles``; the first-pass
-    residue is counted as half cycles (residual policy RETAIN).
+    residue is counted as half cycles (residual policy RETAIN). The adapter is
+    the registered cross-check path ``CROSS_CHECK_PATHS["fatpack_core"]`` (#5772).
     """
-    fp = _fatpack()
-    rev = reversals_with_endpoints(signal)
-    if rev.size < 2:
-        empty = np.array([], dtype=float)
-        return CycleCount(ranges=empty, counts=empty.copy(), means=empty.copy())
-    cycles, residue = fp.find_rainflow_cycles(rev)
-    cycles = np.asarray(cycles, dtype=float).reshape(-1, 2)
-    residue = np.asarray(residue, dtype=float)
-    half = np.column_stack((residue[:-1], residue[1:])) if residue.size > 1 else np.empty((0, 2))
-    pairs = np.vstack((cycles, half))
-    counts = np.concatenate((np.ones(len(cycles)), np.full(len(half), 0.5)))
-    return CycleCount(
-        ranges=np.abs(pairs[:, 1] - pairs[:, 0]),
-        counts=counts,
-        means=pairs.mean(axis=1),
-    )
+    return CROSS_CHECK_PATHS["fatpack_core"].count(signal)
 
 
 def dnv_c203_air_curve(detail: str):

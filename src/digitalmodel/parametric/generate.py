@@ -646,6 +646,40 @@ def _atlas_id(spec: dict[str, Any], provenance: dict[str, Any]) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()[:12]
 
 
+_ZERO_MISS = "zero reference mispredicted"
+
+
+def _holdout_error(predicted, actual) -> tuple[float | None, str | None]:
+    """(relative error, None) for a scored hold-out, else (None, reason)."""
+    if not predicted.in_range:
+        return None, f"prediction failed: {predicted.reason or 'out of range'}"
+    value = predicted.value
+    try:
+        actual = float(actual)
+    except (TypeError, ValueError):
+        return None, f"reference not a number: {actual!r}"
+    if not math.isfinite(actual):
+        return None, f"reference not finite: {actual!r}"
+    if not math.isfinite(value):
+        return None, f"prediction not finite: {value!r}"
+    if actual == 0:
+        return (0.0, None) if value == 0 else (None, _ZERO_MISS)
+    rel = abs(value - actual) / abs(actual)
+    if not math.isfinite(rel):
+        return None, f"relative error not finite: {rel!r}"
+    return rel, None
+
+
+def _json_number(x) -> float | None:
+    """A float for JSON, or None for NaN/infinity (RFC 8259 §6); the sample's
+    ``undefined`` reason keeps the original value's repr."""
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return None
+    return x if math.isfinite(x) else None
+
+
 def generate_atlas(
     basename: str,
     physics: str,
@@ -707,29 +741,50 @@ def generate_atlas(
 
     # held-out validation -------------------------------------------------
     worst = 0.0
+    zero_reference_misses = 0
+    undefined = 0
     samples = []
-    # local_error_map[cat_key][axis] = [rel_error per interval] (#828)
-    local_error_map: dict[str, dict[str, list[float]]] = {}
+    # local_error_map[cat_key][axis] = [rel_error per interval] (#828); None
+    # marks an interval whose error is undefined (see below).
+    local_error_map: dict[str, dict[str, list[float | None]]] = {}
     for entry in _holdout_points(axes):
         point = entry["point"]
         predicted = atlas.predict(point)
         actual = fn(point, **response_kwargs)
-        rel = abs(predicted.value - actual) / actual if actual else 0.0
-        worst = max(worst, rel)
-        samples.append(
-            {"point": point, "predicted": predicted.value, "actual": actual,
-             "rel_error": rel, "in_range": predicted.in_range}
-        )
+        # #2122: the error is a magnitude. Dividing by the signed reference made
+        # every negative response score a negative error and pass. A sample has
+        # no relative error when the prediction failed, either value is not
+        # finite, or a zero reference was mispredicted; such a sample fails the
+        # gate and is recorded with rel_error None and the reason.
+        rel, reason = _holdout_error(predicted, actual)
+        sample = {"point": point, "predicted": _json_number(predicted.value),
+                  "actual": _json_number(actual),
+                  "rel_error": rel, "in_range": predicted.in_range}
+        if reason is None:
+            worst = max(worst, rel)
+        else:
+            undefined += 1
+            zero_reference_misses += reason == _ZERO_MISS
+            sample["undefined"] = reason
+        samples.append(sample)
         per_axis = local_error_map.setdefault(entry["cat_key"], {}).setdefault(
             entry["axis"], [])
         per_axis.append(rel)  # intervals arrive in ascending order
-    worst_samples = sorted(samples, key=lambda s: -s["rel_error"])[:15]
+    # Undefined errors rank first so the worst-sample list, and the knot the
+    # adaptive refinement inserts, never skip them for a scored sample.
+    worst_samples = sorted(
+        samples, key=lambda s: (s["rel_error"] is not None, -(s["rel_error"] or 0.0))
+    )[:15]
     atlas.validation = {
         "metric": "max_rel_error",
+        # over the samples with a defined error; undefined_errors counts the rest
         "max_rel_error": worst,
         "threshold": tolerance,
-        "passes": worst <= tolerance,
+        # an empty hold-out set (one knot per axis) is no evidence (r3)
+        "passes": bool(samples) and worst <= tolerance and not undefined,
         "n_holdout": len(samples),
+        "undefined_errors": undefined,
+        "zero_reference_misses": zero_reference_misses,
         "worst_samples": worst_samples,
         "local_error_map": local_error_map,
     }
@@ -773,6 +828,8 @@ def generate_atlas_adaptive(
     atlas = generate_atlas(basename, physics, response, axes, **kwargs)
     rounds = 0
     while not atlas.validation["passes"] and rounds < max_rounds:
+        if not atlas.validation["worst_samples"]:
+            break  # no hold-out to refine toward (single-knot grid)
         name, knot, axes = _refine_axis(axes, atlas.validation["worst_samples"][0]["point"])
         if name is None:
             break  # nothing left to refine (e.g. categorical-only error)

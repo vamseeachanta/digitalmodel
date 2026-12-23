@@ -40,13 +40,14 @@ class TestChainProperties:
         assert chain.mbl / historical_mbl > 40
 
     def test_excel_stiffness_formula_stud_link(self):
-        """EA is the axial stiffness 85.4 d^2 kN (#5434, PRO-118)."""
+        """EA is the stud link axial stiffness 101.0 d^2 kN (#5434, #4363)."""
         chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUD_LINK)
 
         # marine_excel_analysis_report.md section 3.2.3 transcribes Sheet 15's
         # stud-link value 64e9 for every diameter: a modulus (64 GPa in N/m^2),
-        # not a stiffness. The router coefficient gives 493,270.4 kN at 76 mm.
-        assert chain.stiffness == pytest.approx(85.4 * 76**2, rel=1e-12)
+        # not a stiffness. Orcina's stud link 1.01e8 d^2 kN (d in m) gives
+        # 583,376 kN at 76 mm; before #4363 the studless 493,270.4 kN was used.
+        assert chain.stiffness == pytest.approx(583376.0, rel=1e-12)
 
     def test_grade_factors(self):
         """At a fixed diameter the MBL ratio is the ratio of grade coefficients."""

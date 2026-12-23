@@ -1,0 +1,1 @@
+- Ten closed-form marine resistance test vectors (ITTC-1957 line, Reynolds and Froude numbers, Froude scaling, ITTC-78 simplified transfer, Holtrop-Mennen friction term, Prohaska fit) now run against the engines; the ITTC-1957 line is checked in all four of its implementations (#161, one slice).

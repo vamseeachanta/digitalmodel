@@ -495,3 +495,35 @@ class TestIssue5243LeastDynamicFactor:
         assert [c.name for c in failed] == ["DAF minimum"]
         assert failed[0].limit == pytest.approx(1.364, abs=5e-4)
         assert decision.overall_state == gng.DecisionState.NO_GO
+
+
+class TestGoNoGoRefusesInvalidInputs:
+    """c124 audit: these inputs gave GO before the fix."""
+
+    def setup_method(self):
+        self.results = jl.run_jumper_analysis(_config_with_the_table_factor())
+
+    def test_negative_hs_is_refused(self):
+        with pytest.raises(ValueError, match="Hs must be non-negative"):
+            gng.evaluate_go_no_go("neg-hs", self.results, conditions={"hs_m": -3.0})
+
+    @pytest.mark.parametrize("kw", [
+        {"sz_crane_swl_te": math.inf},
+        {"dz_crane_swl_te": math.inf},
+        {"sling_mbl_te": math.inf},
+        {"sz_crane_swl_te": True},
+    ])
+    def test_non_finite_or_boolean_capacity_is_refused(self, kw):
+        with pytest.raises(ValueError, match="Go/No-Go refused"):
+            gng.evaluate_go_no_go("inf-cap", self.results, conditions={"hs_m": 0.5}, **kw)
+
+    def test_dynamic_factor_below_one_is_refused(self):
+        with pytest.raises(ValueError, match="below 1.0"):
+            gng.evaluate_go_no_go("low-daf", self.results, conditions={"hs_m": 0.5},
+                                  dynamic_factor=0.5, daf_min=0.5)
+
+    @pytest.mark.parametrize("daf_min", [0.5, math.nan])
+    def test_daf_minimum_below_one_is_refused(self, daf_min):
+        with pytest.raises(ValueError, match="daf_min"):
+            gng.evaluate_go_no_go("low-min", self.results, conditions={"hs_m": 0.5},
+                                  daf_min=daf_min)

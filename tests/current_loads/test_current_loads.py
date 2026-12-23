@@ -364,3 +364,34 @@ def test_entries_still_to_verify_count():
     """
     statuses = [v.clause_status for v in load_register().values()]
     assert statuses.count("to verify") == 10
+
+
+def test_iso19901_profile_locator_is_clause_9_currents():
+    """Issue #6068: ISO 19901-1:2015 has Currents in Clause 9; Clause 8 is Waves.
+
+    Read from the public contents preview of STN EN ISO 19901-1:2016 (the
+    second edition, which supersedes the 2005 edition). The locator changes,
+    the entry stays 'to verify'.
+    """
+    entry = load_register()["iso19901.profile.rule"]
+    assert isinstance(entry.clause, str)
+    assert entry.clause.startswith("ISO 19901-1:2015 (2nd ed.) Clause 9 Currents")
+    assert "9.3 current profile" in entry.clause
+    assert "9.4 current profile stretching" in entry.clause
+    assert "Clause 8 Currents" not in entry.clause
+    assert "Clause 8 is Waves" in entry.clause
+    assert entry.clause_status == "to verify"
+
+
+def test_api2sk_profile_locator_is_3_5_current():
+    """Issue #6068: API RP 2SK 3rd ed. has current criteria in 3.5 Current.
+
+    Read from API's May 2008 Addendum contents: Section 3 is Environmental
+    Criteria (3.5 Current); Section 4 is Environmental Forces and Vessel Motions.
+    """
+    entry = load_register()["api2sk.profile.rule"]
+    assert isinstance(entry.clause, str)
+    assert entry.clause.startswith("Sec. 3.5 Current, under Sec. 3 Environmental Criteria")
+    assert "Sec. 4 environmental criteria" not in entry.clause
+    assert "Sec. 4 is Environmental Forces and Vessel Motions" in entry.clause
+    assert entry.clause_status == "to verify"

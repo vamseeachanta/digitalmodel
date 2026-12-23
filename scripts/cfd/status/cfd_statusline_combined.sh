@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepend an optional workspace status segment to the cached CFD status line.
 # Usage: cfd_statusline_combined.sh [--width COLUMNS]
-# Set WORKSPACE_STATUSLINE to an executable workspace-hub statusline command.
+# Set WORKSPACE_STATUSLINE to an executable statusline command.
 set -uo pipefail
 
 case "${1:-}" in -h|--help) sed -n '2,/^[^#]/s/^# *//p' "$0"; exit 0;; esac
