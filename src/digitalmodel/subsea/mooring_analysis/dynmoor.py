@@ -66,11 +66,12 @@ Faithfulness notes (all deliberate):
 * All arithmetic is float64. The legacy binary is default ``REAL*4``;
   agreement with it is therefore limited to single precision (~1e-6
   relative), which the validation tolerances reflect.
-* ``PARSHIP`` legacy quirks are preserved: the truncated
-  ``PI = 3.1415279`` (a typo in the source), and the *implicit INTEGER*
-  passing-ship length ``L2`` in blank COMMON, which truncates the passing
-  ship length to a whole foot and makes the Simpson step
-  ``step2 = L2/NT`` an integer division.
+* ``PARSHIP`` keeps one legacy quirk: the truncated ``PI = 3.1415279``
+  (a typo in the source). The legacy *implicit INTEGER* passing-ship
+  length ``L2`` is not kept (issue 5972): the passing hull now uses 50
+  equal intervals of ``L2/NT`` over the exact, possibly fractional,
+  length. Lengths that are whole multiples of 50 ft give the legacy
+  result.
 * All three catenary models evaluate the fitted spring law in percent of
   the spring's own breaking strength.
 * ``SUB`` uses friction coefficient times submerged weight as the grounded
@@ -1283,10 +1284,12 @@ def parship_forces(
     (midship-to-midship, XI in the source); ``speed_fps`` is the speed
     over ambient (SOA, ft/s). Returns surge/sway lb and yaw lb-ft.
 
-    The passing-side Simpson step is ``L2 / NT`` over the full passer
-    length (Wang 1975; Varyani et al., MARSIM'03, Eqs. 2.4-2.9). The legacy
-    implicit-INTEGER ``L2`` and ``L2 // NT`` step understated the forces by
-    up to 1/13 when ``L2`` was not a multiple of 50 ft (issue 5972).
+    The passing hull is split into ``NT`` equal intervals of ``L2 / NT``
+    over the exact passer length (Wang 1975; Varyani et al., MARSIM'03,
+    Eqs. 2.4-2.9). The legacy code truncated ``L2`` to a whole foot, placed
+    stations at ``(i * L2) // NT`` (uneven intervals) and weighted them with
+    the step ``L2 // NT``; when ``L2`` was not a multiple of 50 ft this was
+    wrong by an amount with no fixed bound or sign (issue 5972).
     Legacy quirk preserved: ``PI = 3.1415279``.
     """
     _require_positive(
