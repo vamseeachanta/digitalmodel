@@ -10,7 +10,7 @@ corresponding PSL2 minima; legacy converted ksi snapshots are separate.
 Sources:
   * API 5L (46th ed.), 9.3.1 Table 6 (PSL1), 9.3.2 Table 7 (PSL2), SI.
   * IACS UR W11 (Rev.) — Normal & Higher-Strength Hull Structural Steels.
-  * EN 10025-2 — hot-rolled structural steel (t <= 16 mm class).
+  * EN 10025-2 — hot-rolled structural steel (3 mm <= t <= 16 mm class).
   * ASTM A312/A312M — austenitic stainless steel pipe (TP304/304L/316/316L/321).
   * ASTM A790/A790M — ferritic/austenitic (duplex) stainless steel pipe
     (UNS S31803, S32205).
@@ -103,7 +103,11 @@ class MaterialGrade:
 _API_5L_PSL1_SRC = "API 5L (46th ed.), 9.3.1 Table 6 (PSL1), SI"
 _API_5L_PSL2_SRC = "API 5L (46th ed.), 9.3.2 Table 7 (PSL2), SI"
 _IACS_SRC = "IACS UR W11, Normal & Higher-Strength Hull Structural Steels"
-_EN_SRC = "EN 10025-2, structural steel (t <= 16 mm)"
+_EN_SRC_LEGACY = "EN 10025-2, structural steel (t <= 16 mm)"
+_EN_SRC = ("EN 10025-2, structural steel (3 mm <= t <= 16 mm; "
+           "ReH for t <= 16 mm, Rm minimum for 3 mm <= t <= 100 mm)")
+_EN_THIN_NOTE = ("Rm minimum for 3 mm <= t <= 100 mm; plate under 3 mm has a "
+                 "higher Rm minimum ({thin} MPa). Not the EN 1993-1-1 nominal fu.")
 
 
 def _api5l(name, ksi, smys, smts2, smts1, iso, *, note=""):
@@ -121,10 +125,10 @@ def _hull(name, smys, smts, tough, *, note=""):
         E_mpa=_E_MARINE, toughness_grade=tough, source=_IACS_SRC, notes=note)
 
 
-def _en(name, smys, smts):
+def _en(name, smys, smts, *, source=_EN_SRC, note=""):
     return MaterialGrade(
         name=name, standard="EN 10025-2", smys_mpa=smys, smts_mpa=smts,
-        E_mpa=_E_STRUCTURAL, source=_EN_SRC)
+        E_mpa=_E_STRUCTURAL, source=source, notes=note)
 
 
 _A312_SRC = "ASTM A312/A312M, austenitic stainless steel pipe, tensile requirements"
@@ -190,11 +194,14 @@ _HULL_HS = [
     for (tletter, tclass, ttemp) in _HULL_TOUGHNESS
 ]
 
-# EN 10025-2 structural steel (t <= 16 mm class).
+# EN 10025-2 structural steel, 3 mm <= t <= 16 mm (issue #5999): yield for
+# t <= 16 mm; tensile minimum for 3 mm <= t <= 100 mm (430 / 510 MPa apply
+# only below 3 mm).
 _EN_GRADES = [
-    _en("S275", 275.0, 430.0),
-    _en("S355", 355.0, 510.0),
-    _en("S420", 420.0, 520.0),
+    _en("S275", 275.0, 410.0, note=_EN_THIN_NOTE.format(thin=430)),
+    _en("S355", 355.0, 470.0, note=_EN_THIN_NOTE.format(thin=510)),
+    _en("S420", 420.0, 520.0, source=_EN_SRC_LEGACY,
+        note="Assumed; not reviewed in issue #5999. S420 is an EN 10025-3/-4 grade."),
 ]
 
 # ASTM A312/A312M austenitic stainless pipe — minimum yield (0.2 % offset) and

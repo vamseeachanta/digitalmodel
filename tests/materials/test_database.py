@@ -90,17 +90,28 @@ def test_provenance_pins_the_repository_source(database):
 def test_source_revision_is_assigned_and_reachable_from_main(database):
     """Issue #2778: the source revision must belong to current or archived main.
 
-    Expected identity is the merge commit recorded for PR #2741, independently
-    inspected with Git; the separate digest test checks its source bytes.
+    A digest-only pin (None) is allowed until the merge revision is assigned;
+    the shipped-docs test then requires the docs to say so.
     """
-    revision = "b4c10284fa7d28398e6fa02c262c219c0fec8fef"
+    revision = database_module._SOURCE_REVISION
     assert all(record.provenance.repository_revision == revision
                for record in database.values())
+    if revision is None:
+        return
+    assert re.fullmatch(r"[a-f0-9]{40}", revision)
     provenance = database.lookup("X52").provenance
     source = legacy_evidence.read_evidence(
         Path(__file__).resolve().parents[2], revision, provenance.repository_path,
     )
     assert database_module.normalised_source_digest(source) == provenance.sha256
+
+
+@pytest.mark.parametrize("name, smts", [("S275", 410.0), ("S355", 470.0)])
+def test_en_10025_record_carries_corrected_tensile_minimum(database, name, smts):
+    """Issue #5999: database records project the 3 mm <= t <= 16 mm Rm minima."""
+    record = database.lookup(name)
+    assert record.strengths.smts_mpa == smts
+    assert "3 mm <= t <= 16 mm" in record.provenance.citation
 
 
 def test_digest_only_provenance_needs_no_git_history(monkeypatch):
@@ -366,8 +377,10 @@ def test_pack_line_citations_resolve_at_assigned_revision(database):
     pack = (root / "src/digitalmodel/materials/docs/agent-pack.md").read_text(
         encoding="utf-8"
     )
-    revision = database.lookup("X52").provenance.repository_revision
-    assert revision is not None
+    # Digest-only pin (issue #5999): the citations stay anchored at the
+    # PR #2741 merge until the merge revision is assigned and they are re-anchored.
+    revision = (database.lookup("X52").provenance.repository_revision
+                or "b4c10284fa7d28398e6fa02c262c219c0fec8fef")
     citations = re.findall(r"\[([^\]\s]+):L(\d+)-L(\d+)\]", pack)
     assert citations, "the pack must retain its source locators"
     sources = {}

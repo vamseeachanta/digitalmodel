@@ -2,6 +2,7 @@
 # ABOUTME: reference strengths, legacy back-compat adapters, and lookup behavior.
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.materials import (
@@ -13,6 +14,8 @@ from digitalmodel.materials import (
     legacy_smts_psi_dict,
     legacy_smys_psi_dict,
     smts_mpa,
+    smts_psi,
+    smys_mpa,
     PSI_PER_MPA,
 )
 
@@ -97,7 +100,9 @@ def test_hull_toughness_letter_does_not_change_strength():
 # --- Golden: EN 10025-2 structural --------------------------------------------
 @pytest.mark.parametrize(
     "name, smys, smts",
-    [("S275", 275.0, 430.0), ("S355", 355.0, 510.0), ("S420", 420.0, 520.0)],
+    # Issue #5999: Rm minima for 3 mm <= t <= 100 mm (yield for t <= 16 mm);
+    # 430 / 510 MPa are the t < 3 mm minima. S420 is not reviewed here.
+    [("S275", 275.0, 410.0), ("S355", 355.0, 470.0), ("S420", 420.0, 520.0)],
 )
 def test_en_10025_published_values(name, smys, smts):
     g = get(name)
@@ -105,6 +110,22 @@ def test_en_10025_published_values(name, smys, smts):
     assert g.smys_mpa == smys
     assert g.smts_mpa == smts
     assert g.E_mpa == 210_000.0
+
+
+@pytest.mark.parametrize("name, smts", [("S275", 410.0), ("S355", 470.0)])
+def test_en_10025_tensile_minimum_band_is_cited(name, smts):
+    """Issue #5999: the cited band must be the one the tensile value belongs to."""
+    g = get(name)
+    assert "3 mm <= t <= 16 mm" in g.source
+    assert smts_mpa(name) == smts
+    assert smts_mpa(name, psl="PSL1") == smts  # PSL is ignored for non-API grades
+    assert smts_psi(name) == pytest.approx(smts * PSI_PER_MPA, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("name", [np.str_("S355"), " s355 ", "s355"])
+def test_en_10025_lookup_variants_return_corrected_value(name):
+    assert smts_mpa(name) == 470.0
+    assert smys_mpa(name) == 355.0
 
 
 # --- Back-compat: adapters reproduce the live legacy FFS dicts exactly ---------

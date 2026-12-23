@@ -5,8 +5,13 @@
 | Module / repository | materials / digitalmodel |
 | Package | `src/digitalmodel/materials` |
 | Pack revision / date | 4 / 2026-10-21 |
-| Code revision | `b4c10284fa7d28398e6fa02c262c219c0fec8fef`; reachable from main |
-| Normalized grades.py SHA-256 | `4be7b32cf536e519d9dd716a124b5ef5f222f5c32d90bd20604793602206df90` |
+| Code revision | digest-only; assigned after merge ([#2778](https://github.com/vamseeachanta/digitalmodel/issues/2778)) |
+| Normalized grades.py SHA-256 | `cfa29b1941de49c6552254735655ca3b85485cfeb1855ee1c9b2adfb25e29fd1` |
+
+Issue #5999 changed the EN 10025-2 S275 and S355 tensile minima to 410 and 470 MPa
+(3 mm <= t <= 16 mm). The bracketed line citations below were anchored at the
+previous pinned revision, the PR #2741 merge; they become current again when the
+merge revision is assigned.
 | Analysis family | Engineering calculations (EC), AQG r0 Python calculations |
 | Review role | Engineering calculations quality manager |
 | Status | DRAFT; independent review pending |
