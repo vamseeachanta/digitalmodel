@@ -24,6 +24,8 @@
 #                ref: the publication, by section, table or equation only
 #                (values only; no text from paid standards)
 #   hand_calculation   the arithmetic behind the expected value
+#   databases    thermo cases: the wateq4f, phreeqc.dat and llnl values (same
+#                quantity as the expectation); spread > 0.2 makes the case assumed
 #
 # Units follow the modules: scale SI in degF, psia, mg/L (converted to mol/L
 # with the module's ion weights); sour screen in ppm (mol) and psia; CO2
@@ -34,7 +36,11 @@
 # Plummer and Busenberg 1982 carbonate data; phreeqc.dat: Appelo 2015 and
 # others; llnl.dat: Lawrence Livermore thermo.com.V8.R6; minteq.v4: US EPA).
 # They are evaluated with their analytical expressions at the stated
-# temperature; the generated values are shown in each case.
+# temperature; the generated values are shown in each case. Each thermo case
+# lists the wateq4f, phreeqc.dat and llnl values it uses in `databases` (the
+# expectation is built from these three; a minteq.v4 value in parentheses is
+# a cross-check, not an averaged input). PHREEQC gas constants are referenced
+# to 1 atm, so a fugacity in psia is converted with log10(14.69595 psia/atm).
 
 cases:
 
@@ -53,8 +59,8 @@ cases:
     type: hand_calculation
     ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights"
   hand_calculation: >-
-    Na 22990 mg/L / 22.990 g/mol = 1.000 mol/L; Cl 35453 / 35.453 = 1.000 mol/L; I = 1/2 (1
-    x 1 + 1 x 1) = 1.0 mol/L.
+    Na 22990 mg/L / 22.990 g/mol / 1000 mg/g = 1.000 mol/L; Cl 35453 / 35.453 / 1000 = 1.000
+    mol/L; I = 1/2 (1 x 1 + 1 x 1) = 1.0 mol/L.
 
 - id: ion-strength-cacl2-0p1molar
   function: digitalmodel.production_chemistry.scale_si:ionic_strength
@@ -68,8 +74,8 @@ cases:
     type: hand_calculation
     ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights"
   hand_calculation: >-
-    Ca 4007.8 / 40.078 = 0.1 mol/L (z = 2); Cl 7090.6 / 35.453 = 0.2 mol/L; I = 1/2 (0.1 x 4
-    + 0.2 x 1) = 0.30 mol/L.
+    Ca 4007.8 mg/L / 40.078 g/mol / 1000 mg/g = 0.1 mol/L (z = 2); Cl 7090.6 / 35.453 / 1000
+    = 0.2 mol/L; I = 1/2 (0.1 x 4 + 0.2 x 1) = 0.30 mol/L.
 
 - id: ion-strength-mgso4-0p01molar
   function: digitalmodel.production_chemistry.scale_si:ionic_strength
@@ -83,8 +89,8 @@ cases:
     type: hand_calculation
     ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights"
   hand_calculation: >-
-    Mg 243.05 / 24.305 = 0.01 mol/L; SO4 960.6 / 96.06 = 0.01 mol/L; both z = 2: I = 1/2
-    (0.04 + 0.04) = 0.04 mol/L (2:2 salt, I = 4c).
+    Mg 243.05 mg/L / 24.305 g/mol / 1000 mg/g = 0.01 mol/L; SO4 960.6 / 96.06 / 1000 = 0.01
+    mol/L; both z = 2: I = 1/2 (4 x 0.01 + 4 x 0.01) = 0.04 mol/L (2:2 salt, I = 4c).
 
 - id: ion-strength-seawater-major-ions
   function: digitalmodel.production_chemistry.scale_si:ionic_strength
@@ -96,13 +102,14 @@ cases:
   units: {brine: "mg/L", I: "mol/L"}
   source:
     type: hand_calculation
-    ref: "IUPAC ionic strength definition; seawater major-ion composition after Millero et al., Deep-Sea Research I 55 (2008) 50, Table 4 (values rounded to mg/L)"
+    ref: "IUPAC Gold Book, 'ionic strength' (I = 1/2 sum c_i z_i^2); IUPAC 2021 standard atomic weights. The brine is a synthetic seawater-like composition chosen for this case, not a converted literature composition"
   hand_calculation: >-
-    Major ions of S = 35 seawater (mg/L): Na 10781, Mg 1284, Ca 412, K 399, Sr 7.9, Cl
-    19353, SO4 2712, HCO3 142. Molar: Na 0.468943, Mg 0.052829, Ca 0.010280, K 0.010205, Sr
+    Synthetic seawater-like brine (mg/L, chosen inputs, not converted from a reference
+    composition): Na 10781, Mg 1284, Ca 412, K 399, Sr 7.9, Cl 19353, SO4 2712, HCO3 142.
+    Molar, c = mg/L / (g/mol) / 1000 mg/g, e.g. Na 10781 / 22.990 / 1000: Na 0.468943, Mg 0.052829, Ca 0.010280, K 0.010205, Sr
     9.016e-5, Cl 0.545878, SO4 0.028232, HCO3 0.002327. I = 1/2 (0.468943 + 4 x 0.052829 + 4
     x 0.010280 + 0.010205 + 4 x 9.016e-5 + 0.545878 + 4 x 0.028232 + 0.002327) = 0.696539
-    mol/L, consistent with the textbook I = 0.7 for seawater.
+    mol/L.
 
 - id: ion-strength-zero-brine
   function: digitalmodel.production_chemistry.scale_si:ionic_strength
@@ -254,6 +261,7 @@ cases:
   outputs: {pk: "barite.pk_cond"}
   expected: {pk: 9.9443}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.97, phreeqc: 9.887, llnl: 10.012}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -270,6 +278,7 @@ cases:
   outputs: {pk: "barite.pk_cond"}
   expected: {pk: 9.6053}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.607, phreeqc: 9.617, llnl: 9.628}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -286,6 +295,7 @@ cases:
   outputs: {pk: "barite.pk_cond"}
   expected: {pk: 9.5113}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.528, phreeqc: 9.565, llnl: 9.477}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -302,6 +312,7 @@ cases:
   outputs: {pk: "barite.pk_cond"}
   expected: {pk: 9.7187}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.75, phreeqc: 9.79, llnl: 9.652}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -317,6 +328,7 @@ cases:
   outputs: {pk: "gypsum.pk_cond"}
   expected: {pk: 4.5417}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 4.581, phreeqc: 4.549, llnl: 4.531}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -333,6 +345,7 @@ cases:
   outputs: {pk: "gypsum.pk_cond"}
   expected: {pk: 4.6793}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 4.654, phreeqc: 4.787, llnl: 4.633}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -349,6 +362,7 @@ cases:
   outputs: {pk: "gypsum.pk_cond"}
   expected: {pk: 4.9803}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 4.852, phreeqc: 5.248, llnl: 4.877}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -365,6 +379,7 @@ cases:
   outputs: {pk: "anhydrite.pk_cond"}
   expected: {pk: 4.3297}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 4.361, phreeqc: 4.314, llnl: 4.35}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -382,6 +397,7 @@ cases:
   outputs: {pk: "anhydrite.pk_cond"}
   expected: {pk: 5.426}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 5.322, phreeqc: 5.64, llnl: 5.352}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -393,65 +409,78 @@ cases:
 
 - id: thermo-celestite-pk-25c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
   outputs: {pk: "celestite.pk_cond"}
-  expected: {pk: 6.633}
+  expected: {pk: 6.3261}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 6.632, phreeqc: 6.658, llnl: 5.724}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
-    25 degC (77 degF), 14.7 psia. pKsp (celestite): wateq4f 6.632, phreeqc.dat 6.658
-    (minteq.v4 6.62). Mean pKsp 6.645, spread 0.026; expected pK_cond = 6.645 - 0.012 =
-    6.633.
+    25 degC (77 degF), 14.7 psia. pKsp (celestite): wateq4f 6.632, phreeqc.dat 6.658, llnl
+    5.724 (minteq.v4 6.62). (llnl -analytic -190.63 -0.074552 3905 78.416 60.991). Mean pKsp 6.338,
+    spread 0.934; expected pK_cond = 6.338 - 0.012 = 6.326. Spread exceeds 0.2:
+    assumed, not scored.
 
 - id: thermo-celestite-pk-60c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 140.0, p_psia: 14.7}
   outputs: {pk: "celestite.pk_cond"}
-  expected: {pk: 6.8185}
+  expected: {pk: 6.5181}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 6.795, phreeqc: 6.866, llnl: 5.93}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
-    60 degC (140 degF), 14.7 psia. pKsp (celestite): wateq4f 6.795, phreeqc.dat 6.866. Mean
-    pKsp 6.830, spread 0.071; expected pK_cond = 6.830 - 0.012 = 6.819.
+    60 degC (140 degF), 14.7 psia. pKsp (celestite): wateq4f 6.795, phreeqc.dat 6.866, llnl
+    5.930 (llnl -analytic -190.63 -0.074552 3905 78.416 60.991). Mean pKsp 6.530,
+    spread 0.936; expected pK_cond = 6.530 - 0.012 = 6.518. Spread exceeds 0.2:
+    assumed, not scored.
 
 - id: thermo-celestite-pk-100c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
+  assumed: true
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ba: 0.137327, sr: 0.08762, ca: 0.040078, so4: 0.09606, ph: 7.0}}, t_f: 212.0, p_psia: 14.7}
   outputs: {pk: "celestite.pk_cond"}
-  expected: {pk: 7.144}
+  expected: {pk: 6.8610}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 7.161, phreeqc: 7.151, llnl: 6.307}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
-    100 degC (212 degF), 14.7 psia. pKsp (celestite): wateq4f 7.161, phreeqc.dat 7.151. Mean
-    pKsp 7.156, spread 0.010; expected pK_cond = 7.156 - 0.012 = 7.144.
+    100 degC (212 degF), 14.7 psia. pKsp (celestite): wateq4f 7.161, phreeqc.dat 7.151, llnl
+    6.307 (llnl -analytic -190.63 -0.074552 3905 78.416 60.991). Mean pKsp 6.873,
+    spread 0.854; expected pK_cond = 6.873 - 0.012 = 6.861. Spread exceeds 0.2:
+    assumed, not scored.
 
 - id: thermo-halite-pk-25c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {na: 0.02299, cl: 0.035453, ph: 7.0}}, t_f: 77.0, p_psia: 14.7}
   outputs: {pk: "halite.pk_cond"}
-  expected: {pk: -1.585}
+  expected: {pk: -1.5792}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: -1.582, phreeqc: -1.57, llnl: -1.5855}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
     25 degC (77 degF), 14.7 psia. Halite log K (NaCl = Na+ + Cl-): wateq4f 1.582,
-    phreeqc.dat 1.57, llnl 1.5855, minteq.v4 1.6025. Mean log K 1.585, so pK = -1.585
-    (halite has no I terms in the module).
+    phreeqc.dat 1.57, llnl 1.5855 (minteq.v4 1.6025, cross-check only). Mean log K =
+    (1.582 + 1.57 + 1.5855) / 3 = 1.5792, so pK = -1.5792 (halite has no I terms in the
+    module).
 
 - id: thermo-calcite-ph-route-k-25c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
@@ -460,6 +489,7 @@ cases:
   outputs: {pk: "calcite.pk_cond"}
   expected: {pk: 1.8517}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 1.849, phreeqc: 1.881, llnl: 1.825}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -477,6 +507,7 @@ cases:
   outputs: {pk: "calcite.pk_cond"}
   expected: {pk: 1.3487}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 1.385, phreeqc: 1.341, llnl: 1.32}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -495,6 +526,7 @@ cases:
   outputs: {pk: "calcite.pk_cond"}
   expected: {pk: 0.8153}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 0.889, phreeqc: 0.77, llnl: 0.787}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -513,6 +545,7 @@ cases:
   outputs: {pk: "calcite.pk_cond"}
   expected: {pk: 0.138}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 0.232, phreeqc: 0.063, llnl: 0.119}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
@@ -528,17 +561,19 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 77.0, p_psia: 14.7}
   outputs: {pk: "calcite.pk_cond"}
-  expected: {pk: 7.1327}
+  expected: {pk: 7.1385}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 7.138, phreeqc: 7.106, llnl: 7.171}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
-    25 degC (77 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 (bar basis) + log10(14.503774
-    psia/bar): wateq4f calcite with PHREEQC carbonate constants 7.132, phreeqc.dat 7.101,
-    llnl (CO2(g) + H2O = H+ + HCO3- and calcite reactions) 7.165. Mean 7.133, spread 0.064.
-    At 25 degC: 1.468 + 6.352 + 8.480 - 10.329 + 1.161 = 7.132.
+    25 degC (77 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 + log10(14.69595 psia/atm); the PHREEQC
+    gas constants are referenced to 1 atm, log10(14.69595) = 1.167198: wateq4f calcite with
+    PHREEQC carbonate constants 7.138, phreeqc.dat 7.106, llnl (CO2(g) + H2O = H+ + HCO3- and
+    calcite reactions) 7.171. Mean 7.138, spread 0.065. At 25 degC: 1.468 + 6.352 + 8.480 -
+    10.329 + 1.167 = 7.138.
 
 - id: thermo-calcite-co2-route-k-60c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
@@ -546,17 +581,19 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 140.0, p_psia: 14.7}
   outputs: {pk: "calcite.pk_cond"}
-  expected: {pk: 7.8823}
+  expected: {pk: 7.8880}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 7.857, phreeqc: 7.901, llnl: 7.907}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
-    60 degC (140 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 (bar basis) + log10(14.503774
-    psia/bar): wateq4f calcite with PHREEQC carbonate constants 7.851, phreeqc.dat 7.895,
-    llnl (CO2(g) + H2O = H+ + HCO3- and calcite reactions) 7.901. Mean 7.882, spread 0.050.
-    At 25 degC: 1.468 + 6.352 + 8.480 - 10.329 + 1.161 = 7.132.
+    60 degC (140 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 + log10(14.69595 psia/atm); the PHREEQC
+    gas constants are referenced to 1 atm, log10(14.69595) = 1.167198: wateq4f calcite with
+    PHREEQC carbonate constants 7.857, phreeqc.dat 7.901, llnl (CO2(g) + H2O = H+ + HCO3- and
+    calcite reactions) 7.907. Mean 7.888, spread 0.051. At 25 degC: 1.468 + 6.352 + 8.480 -
+    10.329 + 1.167 = 7.138.
 
 - id: thermo-calcite-co2-route-k-100c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
@@ -564,17 +601,19 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 212.0, p_psia: 14.7}
   outputs: {pk: "calcite.pk_cond"}
-  expected: {pk: 8.7327}
+  expected: {pk: 8.7382}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 8.684, phreeqc: 8.803, llnl: 8.727}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
-    100 degC (212 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 (bar basis) + log10(14.503774
-    psia/bar): wateq4f calcite with PHREEQC carbonate constants 8.679, phreeqc.dat 8.797,
-    llnl (CO2(g) + H2O = H+ + HCO3- and calcite reactions) 8.722. Mean 8.733, spread 0.118.
-    At 25 degC: 1.468 + 6.352 + 8.480 - 10.329 + 1.161 = 7.132.
+    100 degC (212 degF), 14.7 psia. K = pKH + pK1 + pKsp - pK2 + log10(14.69595 psia/atm); the PHREEQC
+    gas constants are referenced to 1 atm, log10(14.69595) = 1.167198: wateq4f calcite with
+    PHREEQC carbonate constants 8.684, phreeqc.dat 8.803, llnl (CO2(g) + H2O = H+ + HCO3- and
+    calcite reactions) 8.727. Mean 8.738, spread 0.119. At 25 degC: 1.468 + 6.352 + 8.480 -
+    10.329 + 1.167 = 7.138.
 
 - id: thermo-calcite-co2-route-k-150c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
@@ -582,34 +621,38 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {ca: 0.040078, hco3: 0.061016, co2_mole_fraction_gas: 0.01}}, t_f: 302.0, p_psia: 100.0}
   outputs: {pk: "calcite.pk_cond"}
-  expected: {pk: 9.836}
+  expected: {pk: 9.8418}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.779, phreeqc: 9.946, llnl: 9.801}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
-    150 degC (302 degF), 100 psia. K = pKH + pK1 + pKsp - pK2 (bar basis) + log10(14.503774
-    psia/bar): wateq4f calcite with PHREEQC carbonate constants 9.772, phreeqc.dat 9.940,
-    llnl (CO2(g) + H2O = H+ + HCO3- and calcite reactions) 9.796. Mean 9.836, spread 0.168.
-    At 25 degC: 1.468 + 6.352 + 8.480 - 10.329 + 1.161 = 7.132.
+    150 degC (302 degF), 100 psia. K = pKH + pK1 + pKsp - pK2 + log10(14.69595 psia/atm); the PHREEQC
+    gas constants are referenced to 1 atm, log10(14.69595) = 1.167198: wateq4f calcite with
+    PHREEQC carbonate constants 9.779, phreeqc.dat 9.946, llnl (CO2(g) + H2O = H+ + HCO3- and
+    calcite reactions) 9.801. Mean 9.842, spread 0.167. At 25 degC: 1.468 + 6.352 + 8.480 -
+    10.329 + 1.167 = 7.138.
 
 - id: thermo-estimated-ph-25c
   function: digitalmodel.production_chemistry.scale_si:saturation_indices
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 77.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
-  expected: {ph: 5.986}
+  expected: {ph: 5.9915}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 8.987, phreeqc: 8.987, llnl: 8.996}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
     25 degC (77 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
-    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.503774) with pKH + pK1 + 1.161 = 8.982
-    (phreeqc.dat and wateq4f, same carbonate constants) and 8.990 (llnl CO2(g) + H2O = H+ +
-    HCO3-); mean 8.986; pH = -3 + 8.986 = 5.986. Activity corrections at I = 5e-4 are about
+    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
+    referenced to 1 atm) with pKH + pK1 + 1.167 = 8.987 (phreeqc.dat and wateq4f, same
+    carbonate constants) and 8.996 (llnl CO2(g) + H2O = H+ + HCO3-); mean 8.991; pH = -3 +
+    8.991 = 5.991. Activity corrections at I = 5e-4 are about
     0.01.
 
 - id: thermo-estimated-ph-60c
@@ -617,17 +660,19 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 140.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
-  expected: {ph: 6.229}
+  expected: {ph: 6.2344}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.242, phreeqc: 9.242, llnl: 9.227}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
     60 degC (140 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
-    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.503774) with pKH + pK1 + 1.161 = 9.236
-    (phreeqc.dat and wateq4f, same carbonate constants) and 9.222 (llnl CO2(g) + H2O = H+ +
-    HCO3-); mean 9.229; pH = -3 + 9.229 = 6.229. Activity corrections at I = 5e-4 are about
+    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
+    referenced to 1 atm) with pKH + pK1 + 1.167 = 9.242 (phreeqc.dat and wateq4f, same
+    carbonate constants) and 9.227 (llnl CO2(g) + H2O = H+ + HCO3-); mean 9.234; pH = -3 +
+    9.234 = 6.234. Activity corrections at I = 5e-4 are about
     0.01.
 
 - id: thermo-estimated-ph-100c
@@ -636,17 +681,19 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 212.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
-  expected: {ph: 6.5375}
+  expected: {ph: 6.5435}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 9.573, phreeqc: 9.573, llnl: 9.514}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
     100 degC (212 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
-    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.503774) with pKH + pK1 + 1.161 = 9.567
-    (phreeqc.dat and wateq4f, same carbonate constants) and 9.508 (llnl CO2(g) + H2O = H+ +
-    HCO3-); mean 9.537; pH = -3 + 9.537 = 6.537. Activity corrections at I = 5e-4 are about
+    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
+    referenced to 1 atm) with pKH + pK1 + 1.167 = 9.573 (phreeqc.dat and wateq4f, same
+    carbonate constants) and 9.514 (llnl CO2(g) + H2O = H+ + HCO3-); mean 9.543; pH = -3 +
+    9.543 = 6.543. Activity corrections at I = 5e-4 are about
     0.01.
 
 - id: thermo-estimated-ph-150c
@@ -655,17 +702,19 @@ cases:
   call: digitalmodel.production_chemistry.scale_si:saturation_indices
   kwargs: {brine: {new: "digitalmodel.production_chemistry.scale_si:BrineComposition", kwargs: {hco3: 61.016, co2_mole_fraction_gas: 0.01}}, t_f: 302.0, p_psia: 100.0}
   outputs: {ph: "calcite.details.estimated_ph"}
-  expected: {ph: 6.9585}
+  expected: {ph: 6.9649}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 10.01, phreeqc: 10.01, llnl: 9.92}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", ph: "pH"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
     150 degC (302 degF), 100 psia, CO2 fraction 0.01 so fCO2 = 1 psia; HCO3 1e-3 mol/L. pH =
-    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.503774) with pKH + pK1 + 1.161 = 10.003
-    (phreeqc.dat and wateq4f, same carbonate constants) and 9.914 (llnl CO2(g) + H2O = H+ +
-    HCO3-); mean 9.959; pH = -3 + 9.959 = 6.959. Activity corrections at I = 5e-4 are about
+    log10(mHCO3/fCO2) + pKH + pK1 + log10(14.69595 psia/atm) (PHREEQC gas constants are
+    referenced to 1 atm) with pKH + pK1 + 1.167 = 10.010 (phreeqc.dat and wateq4f, same
+    carbonate constants) and 9.920 (llnl CO2(g) + H2O = H+ + HCO3-); mean 9.965; pH = -3 +
+    9.965 = 6.965. Activity corrections at I = 5e-4 are about
     0.01.
 
 - id: thermo-anhydrite-pk-150c
@@ -676,13 +725,15 @@ cases:
   outputs: {pk: "anhydrite.pk_cond"}
   expected: {pk: 6.4043}
   tolerance: {abs: 0.2}
+  databases: {wateq4f: 6.39, phreeqc: 6.629, llnl: 6.23}
   units: {brine: "mg/L (ion concentrations), pH (-), mole fraction (-)", t_f: "degF", p_psia: "psia", coefficients: "-", pk: "-"}
   source:
     type: published_table
     ref: "USGS PHREEQC thermodynamic databases (Parkhurst and Appelo, USGS Techniques and Methods 6-A43, 2013; database files phreeqc.dat, wateq4f.dat, llnl.dat and minteq.v4.dat as distributed by USGS), log_k and analytical expressions log K = A1 + A2 T + A3/T + A4 log10 T + A5/T^2 + A6 T^2 (T in K)"
   hand_calculation: >-
     150 degC (302 degF), 100 psia. pKsp (anhydrite): wateq4f 6.390, phreeqc.dat 6.629, llnl
-    6.230. Mean 6.416, spread 0.399; spread exceeds 0.2: assumed, not scored.
+    6.230. Mean 6.416, spread 0.399; expected pK_cond = 6.416 - 0.012 = 6.404. Spread
+    exceeds 0.2: assumed, not scored.
 
 
 # ===========================================================================
@@ -1039,7 +1090,7 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     pH2S = 0.10 psia > 0.05 and P = 1000 psia >= 65 psia: sour.
 
@@ -1052,7 +1103,7 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     pH2S = 0.04 psia, below 0.05 psia (0.276 kPa, also below the 0.3 kPa ISO 15156-2 value):
     not sour.
@@ -1066,7 +1117,7 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     1 % H2S at 60 psia: pH2S = 0.60 psia but total pressure below 65 psia, outside MR0175-97
     scope: not sour.
@@ -1081,10 +1132,11 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
-    1 % H2S at exactly 65 psia: pH2S = 0.65 psia > 0.05 and total pressure '65 psia or
-    greater' (MR0175-97 1.3.1.1): sour. Only systems below 65 psia are outside scope.
+    1 % H2S at exactly 65 psia: pH2S = 10000 x 65 / 1e6 = 0.65 psia > 0.05 psia, and P = 65
+    psia satisfies P >= 65 psia (MR0175-97, 1997 edition, clause 1.3.1.1): sour. Only P < 65
+    psia is outside scope in that edition.
 
 - id: sour-oil-300psia
   function: digitalmodel.well.tubulars.casing_design:sour_service_screen
@@ -1095,13 +1147,14 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     Oil system above 265 psia: the sour-crude exemption no longer applies (1.3.1.2 refers
     back to 1.3.1.1); pH2S = 0.30 psia > 0.05 and 300 >= 65: sour.
 
 - id: sour-oil-200psia-exempt
   function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  assumed: true
   call: digitalmodel.well.tubulars.casing_design:sour_service_screen
   kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 200.0, well_type: "oil"}
   outputs: {sour: "is_sour"}
@@ -1109,13 +1162,20 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
-    Oil system at 200 psia (<= 265), pH2S = 0.2 psia (<= 10 psia), 0.1 % H2S (<= 15 %):
-    sour-crude exemption applies: not sour.
+    Oil system, 1000 ppm H2S, total_pressure_psia = 200 taken as the surface operating
+    pressure: pH2S = 1000 x 200 / 1e6 = 0.200 psia (<= 10 psia), H2S 0.1 mol % (<= 15 %),
+    200 <= 265 psia. The clause 1.3.1.2 exclusion also needs GOR <= 5,000 scf/bbl, a
+    crude oil or crude-water-gas fluid and satisfactory operating history with standard
+    equipment. The fixture assumes all three, but the API receives none of them: at GOR
+    6,000 scf/bbl it returns the same false. The expected false is therefore not
+    established by the inputs: assumed, not scored. A false verdict means outside the
+    1997 scope only; it does not establish SSC-safe service.
 
 - id: sour-oil-at-265psia-exempt
   function: digitalmodel.well.tubulars.casing_design:sour_service_screen
+  assumed: true
   call: digitalmodel.well.tubulars.casing_design:sour_service_screen
   kwargs: {h2s_ppm: 1000.0, total_pressure_psia: 265.0, well_type: "oil"}
   outputs: {sour: "is_sour"}
@@ -1123,10 +1183,16 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
-    Maximum surface pressure of 265 psia is still within the exemption (pH2S 0.265 psia, 0.1
-    % H2S): not sour.
+    Oil system, 1000 ppm H2S, total_pressure_psia = 265 taken as the surface operating
+    pressure: pH2S = 1000 x 265 / 1e6 = 0.265 psia (<= 10 psia), H2S 0.1 mol % (<= 15 %),
+    265 <= 265 psia. The clause 1.3.1.2 exclusion also needs GOR <= 5,000 scf/bbl, a
+    crude oil or crude-water-gas fluid and satisfactory operating history with standard
+    equipment. The fixture assumes all three, but the API receives none of them: at GOR
+    6,000 scf/bbl it returns the same false. The expected false is therefore not
+    established by the inputs: assumed, not scored. A false verdict means outside the
+    1997 scope only; it does not establish SSC-safe service.
 
 - id: sour-gas-grades-no-temperature
   function: digitalmodel.well.tubulars.casing_design:sour_service_screen
@@ -1138,7 +1204,7 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", grades: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     Sour, no service temperature: only grades acceptable at all temperatures (ISO 15156-2
     Table A.3, all-temperature row: H40, J55, K55, M65, L80 type 1, C90 type 1, T95 type 1),
@@ -1154,7 +1220,7 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     Oil system at 200 psia with 20 % H2S: pH2S = 40 psia exceeds the 10 psia (0.07 MPa)
     maximum and 20 % exceeds the 15 % maximum of the MR0175-97 1.3.1.2 exemption, so the
@@ -1171,7 +1237,7 @@ cases:
   units: {h2s_ppm: "ppm (mol)", total_pressure_psia: "psia", well_type: "-", sour: "-"}
   source:
     type: standard
-    ref: "NACE MR0175-97 sections 1.3.1.1 and 1.3.1.2 (values as quoted in US Patent 6,322,642 B1): sour gas when pH2S > 0.0003 MPa (0.05 psia) at total pressure 0.4 MPa (65 psia) or greater; systems below 65 psia total or below 0.05 psia pH2S are outside scope; sour crude exempt up to a maximum surface pressure of 1.8 MPa (265 psia); same 0.3 kPa (0.05 psi) H2S threshold carried into ANSI/NACE MR0175/ISO 15156-2"
+    ref: "NACE MR0175-97 (1997 edition) clauses 1.3.1.1 and 1.3.1.2, values as reproduced in US Patent 6,322,642 B1: sour gas when P_total >= 65 psia (0.4 MPa) and pH2S > 0.05 psia (0.0003 MPa); P_total < 65 psia or pH2S < 0.05 psia is outside scope. Sour crude oil and multiphase systems are outside scope only when all of these hold: satisfactory operating history with standard equipment; fluid is crude oil or two- or three-phase crude, water and gas; GOR <= 5,000 scf/bbl; H2S <= 15 mol % of the gas; pH2S <= 10 psia (0.07 MPa); surface operating pressure <= 265 psia (1.8 MPa); above 265 psia clause 1.3.1.1 applies. ANSI/NACE MR0175/ISO 15156-2 uses a 0.3 kPa (0.05 psi) H2S threshold"
   hand_calculation: >-
     pH2S = 0.045 psia = 0.310 kPa >= 0.3 kPa: SSC-resistant steel required under ISO 15156-2
     (threshold 0.3 kPa); MR0175-97 used > 0.05 psia (0.345 kPa). Editions disagree in this

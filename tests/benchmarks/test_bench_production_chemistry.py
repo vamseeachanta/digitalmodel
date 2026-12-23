@@ -14,6 +14,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -37,7 +38,8 @@ _CARBONATE = ("#6047: default carbonate-system constants (calcite_ph, calcite_co
               "have too weak a temperature dependence (calcite SI low by 0.3-0.6 at 100 degC)")
 _HALITE = "#6048: halite constant is molal but applied to mol/L; saturated NaCl gives SI = -0.11"
 _NAN_SI = "#6049: saturation_indices returns NaN for NaN T, P, pH or ion instead of refusing"
-_SOUR = "#6050: sour_service_screen needs total pressure > 65 psia; MR0175 includes 65 psia"
+_SOUR = ("#6050: sour_service_screen needs total pressure > 65 psia; "
+         "MR0175-97 (1997 edition, clause 1.3.1.1) uses P >= 65 psia")
 _DWM_STEP = "#6051: de_waard_milliams_co2 rate drops 10 % when pCO2 passes 10 bar"
 _DWM_NAN = "#6052: de_waard_milliams_co2 returns NaN for a NaN temperature"
 KNOWN_GAPS: dict[str, str] = {
@@ -109,6 +111,65 @@ def test_topics_are_covered():
         assert count >= minimum, f"{prefix}: {count} scored cases, want {minimum}"
 
 
+THERMO_DATABASES = ("wateq4f", "phreeqc", "llnl")
+THERMO_SPREAD_LIMIT = 0.2  # log units; the stated rule in cases.yaml
+
+
+def _usgs_thermo_cases():
+    return [c for c in CASES if c["id"].startswith("thermo-")
+            and "PHREEQC" in c["source"]["ref"]]
+
+
+@pytest.mark.parametrize("case", _usgs_thermo_cases(), ids=lambda c: c["id"])
+def test_thermo_case_uses_all_three_databases(case):
+    """Source selection: every USGS thermo case lists wateq4f, phreeqc.dat and
+    llnl, each value appears in its arithmetic, and a spread above 0.2 makes
+    the case assumed (an omitted database cannot hide a disagreement)."""
+    values = case.get("databases") or {}
+    assert set(values) == set(THERMO_DATABASES), f"databases listed: {sorted(values)}"
+    numbers = [float(n) for n in re.findall(r"-?\d+\.\d+", case["hand_calculation"])]
+    for name, value in values.items():
+        assert any(abs(abs(n) - abs(value)) < 5e-4 for n in numbers), f"{name} {value} not in the arithmetic"
+    spread = max(values.values()) - min(values.values())
+    assert bool(case.get("assumed")) == (spread > THERMO_SPREAD_LIMIT), f"spread {spread:.3f}"
+
+
+def _thermo_shift(case_id):
+    """Stated shift from the database mean to the expectation: -0.012 for the
+    sulfates (trace-brine activity), -3 for pH at HCO3 1e-3 mol/L, else 0."""
+    if any(m in case_id for m in ("barite", "gypsum", "anhydrite", "celestite")):
+        return -0.012
+    return -3.0 if "estimated-ph" in case_id else 0.0
+
+
+@pytest.mark.parametrize("case", _usgs_thermo_cases(), ids=lambda c: c["id"])
+def test_thermo_expectation_is_the_database_mean(case):
+    """Expected = mean of the distinct listed database values + stated shift
+    (wateq4f and phreeqc.dat share carbonate constants, so the gas-route pH
+    averages two compilations). Catches a basis error such as bar vs atm
+    (log10 1.01325 = 0.0057)."""
+    mean = sum(set(case["databases"].values())) / len(set(case["databases"].values()))
+    (expected,) = case["expected"].values()
+    assert expected == pytest.approx(mean + _thermo_shift(case["id"]), abs=1.5e-3)
+
+
+def test_oil_exemption_cases_are_not_scored():
+    """MR0175-97 clause 1.3.1.2 also needs GOR, fluid system and operating
+    history, which sour_service_screen does not receive: an oil case that
+    expects 'not sour' cannot be established by its inputs, so it is assumed."""
+    oil_not_sour = [c for c in CASES if c["id"].startswith("sour-")
+                    and c.get("kwargs", {}).get("well_type") == "oil"
+                    and c["expected"].get("sour") is False]
+    assert oil_not_sour, "the two oil exemption fixtures are expected"
+    for case in oil_not_sour:
+        assert case.get("assumed") is True, case["id"]
+        assert "5,000 scf/bbl" in case["hand_calculation"], case["id"]
+
+
+def test_benchmark_counts():
+    assert (len(CASES), len(SCORED), len(ASSUMED), len(KNOWN_GAPS)) == (85, 68, 17, 17)
+
+
 def test_known_gaps_name_existing_scored_cases():
     assert set(KNOWN_GAPS) <= {c["id"] for c in SCORED}
 
@@ -135,3 +196,18 @@ def test_call_check_adapter_reports_nan_and_refusal():
                            "kwargs": {"brine": {"new": f"{ss}:BrineComposition", "kwargs": {"ca": -1.0}}}})
     assert bad == {"raises": "ValueError", "is_nan": None}
     assert math.isfinite(run._de_waard_ratio({"temperature_c": 60.0, "p1_bar": 1.0, "p2_bar": 2.0})["rate_ratio"])
+
+
+def test_runner_unusual_values():
+    """NaN never passes, NumPy int32 compares as a number, and a fully missing
+    pandas column is a reported failing case, not a crash."""
+    import numpy as np
+
+    assert run._within(float("nan"), 1.0, {"abs": 0.2}) == (False, math.inf)
+    assert run._extract(np.int32(7), "") == 7 and type(run._extract(np.int32(7), "")) is int
+    assert run._within(np.int32(7), 7, {"rel": 1e-12})[0] is True
+    case = {"id": "missing-column", "function": "pandas:DataFrame", "call": "pandas:DataFrame",
+            "kwargs": {"data": {"a": [1.0, 2.0]}}, "outputs": {"x": "b.0"},
+            "expected": {"x": 1.0}, "units": {"data": "-", "x": "-"}}
+    (result,) = run.run([case])
+    assert result["passes"] is False and "'b'" in result["error"]
