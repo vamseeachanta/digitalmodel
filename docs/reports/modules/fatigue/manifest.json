@@ -2,7 +2,7 @@
   "artifacts": {
     "README.md": "e4171f09ccac0cfb4d9566a129541704489712f593dd434b5d791a2c0799d355",
     "changes.json": "ba94e533027c2f3825b83486058a6e8ddfd323dde5a452b4d621f55a3d581907",
-    "index.html": "6df4a3b9e758a0fc0b8c30fe1a7866c7cc260494f8f45f58d6aafbe732272290",
+    "index.html": "bba49dcc1f649de96b27ce38594cb1b057ff50ede6ea8424e721056439ca3223",
     "results.json": "a7c6d4e66903b3cea31dd0c60cdf9050c26f94947eb3d7df3cd2615e61594f4c"
   },
   "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
@@ -20,7 +20,7 @@
     "src/digitalmodel/structural/fatigue/docs/agent-pack.md": "c9227983e92534e908a5dc49ed01c3c5e459c59eb52634f3a2942384695c3716",
     "src/digitalmodel/structural/fatigue/frequency_domain.py": "4709066cc0769ece38422a848f49bb25594f9386fe3a8b95ba4ddbfdee22b1b3",
     "src/digitalmodel/structural/fatigue/rainflow.py": "348ec8ed4ef1fe9d34940879acc59653f5b665771079000194da57f7b74773ed",
-    "src/digitalmodel/structural/fatigue/sn_curves.py": "a6118b2d0d41aae7ccaa89a97b9e25520f82762f791c79704029593691774c0b",
+    "src/digitalmodel/structural/fatigue/sn_curves.py": "c124ead427f972148632d8f9ff87a09468f6af9810b2972bf684f7c56d0c61a7",
     "tests/reporting/test_fatigue_module_report.py": "48d3f048a11c899e6f2de76704857f75b0e69345c215bf054c999667663fa737"
   }
 }

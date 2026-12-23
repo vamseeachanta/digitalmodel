@@ -228,3 +228,10 @@ def test_accumulated_damage_overflow_is_rejected(cfg):
     ]
     with pytest.raises(ValueError, match="test-line total_damage"):
         router(cfg)
+
+
+def test_misspelled_block_key_is_refused(cfg):
+    """A misspelled creep factor used to be accepted silently (#5415)."""
+    cfg[MODULE]["creep_safety_factr"] = 10.0
+    with pytest.raises(ValueError, match=r"unknown key\(s\) \['creep_safety_factr'\]"):
+        router(cfg)
