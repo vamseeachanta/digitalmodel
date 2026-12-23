@@ -84,6 +84,13 @@ def bearing_capacity_factors(phi_deg: float) -> tuple[float, float, float]:
         ) from None
     nc = (nq - 1.0) / math.tan(phi)
     ngamma = 1.5 * (nq - 1.0) * math.tan(phi)
+    # A float product can overflow to inf without raising (e.g. Nq at 89.745 deg,
+    # Ngamma at 89.74 deg); an infinite factor would read as unlimited capacity.
+    if not all(math.isfinite(x) for x in (nc, nq, ngamma)):
+        raise ValueError(
+            f"friction_angle_deg {phi_deg!r} is too close to 90 deg: "
+            "a bearing-capacity factor overflows"
+        )
     return nc, nq, ngamma
 
 
@@ -306,6 +313,18 @@ def mudmat_bearing_capacity(
     )
     q_ult = q_c + q_q + q_g
     vertical_capacity = q_ult * area_eff
+    # Finite inputs can still overflow here (e.g. phi = 89.738 deg: q_ult is
+    # finite but q_ult * A' is not). Refuse rather than report unlimited capacity.
+    for name, value in (
+        ("q_ult_kpa", q_ult),
+        ("vertical_capacity_kn", vertical_capacity),
+        ("sliding_capacity_kn", sliding_capacity),
+    ):
+        if not math.isfinite(value):
+            raise ValueError(
+                f"{name} is not finite ({value!r}): the inputs overflow the "
+                "calculation"
+            )
 
     return BearingCapacityResult(
         standard="DNV-RP-C212 / Brinch Hansen (1970)",

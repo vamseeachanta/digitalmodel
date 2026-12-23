@@ -126,8 +126,27 @@ from being reported as a sliding pass.
 Since #5990 the calculator refuses, with `ValueError`, a negative
 `undrained_shear_strength_kpa` or `effective_cohesion_kpa`, an
 `interface_friction_angle_deg` outside [0, 90) degrees, and a
-`friction_angle_deg` of 90 degrees or more (or close enough to 90 degrees
-that Nq overflows). Zero strength and a zero interface angle remain accepted.
+`friction_angle_deg` of 90 degrees or more in drained mode. Zero strength and
+a zero interface angle remain accepted. In undrained mode the calculator uses
+phi = 0 and ignores any supplied `friction_angle_deg`, so that angle is not
+range-checked there.
+
+Close to 90 degrees the drained result overflows binary64 (maximum
+1.79769e308) before the angle reaches 90 degrees. A float product returns
+infinity without raising, which would report unlimited capacity and a `pass`.
+The calculator therefore refuses with `ValueError` any non-finite bearing
+factor, `q_ult_kpa`, vertical capacity or sliding capacity, and the config
+workflow refuses a non-finite allowable capacity before it writes a summary.
+For the 4 m x 4 m drained fixture (gamma' = 9 kN/m3, no embedment):
+
+| phi (deg) | Overflowing quantity |
+| --- | --- |
+| 89.9 | exp(pi tan phi): exponent 1799.998 > ln(max float) = 709.783 |
+| 89.745 | Nq = 3.62065e306 x 201940.516 |
+| 89.74 | Ngamma about 2.958e308 (Nq = 8.94754e305 is finite) |
+| 89.738 | vertical capacity = q_ult (1.582e307 kPa) x A' (16 m2) |
+
+Overflow points for the 4 m x 4 m drained fixture.
 
 ## Scope and remaining audit
 

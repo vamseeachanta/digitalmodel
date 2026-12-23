@@ -82,3 +82,78 @@ def test_valid_boundary_values_still_accepted():
     assert math.isfinite(r.vertical_capacity_kn) and r.vertical_capacity_kn > 0.0
     assert _undrained(undrained_shear_strength_kpa=np.int32(10)).vertical_capacity_kn > 0.0
     assert _drained(friction_angle_deg=np.int32(30)).vertical_capacity_kn > 0.0
+
+
+# Second-reader round 2: binary64 products overflow to inf without raising.
+# 89.745 deg: exp(pi*tan(phi)) = 3.62065e306 times tan(45 + phi/2)**2 = 201940.5
+#   overflows Nq. 89.74 deg: Nq = 8.94754e305 is finite, Ngamma ~ 2.958e308 is not.
+# 89.738 deg: all factors finite; q_ult ~ 1.582e307 kPa times A' = 16 m2 is not.
+@pytest.mark.parametrize("phi", [89.745, np.float64(89.745)])
+def test_bearing_factor_product_overflow_is_refused(phi):
+    from digitalmodel.geotechnical.mudmat import bearing_capacity_factors
+
+    with pytest.raises(ValueError, match="friction_angle_deg"):
+        bearing_capacity_factors(phi)
+
+
+@pytest.mark.parametrize("phi", [89.745, 89.74, 89.738, np.float64(89.74)])
+def test_overflowing_drained_capacity_is_refused(phi):
+    with pytest.raises(ValueError):
+        _drained(friction_angle_deg=phi)
+
+
+def test_large_finite_angle_below_overflow_still_returns_finite_capacity():
+    r = _drained(friction_angle_deg=89.0)
+    assert math.isfinite(r.vertical_capacity_kn) and r.vertical_capacity_kn > 0.0
+
+
+def test_overflowing_cohesion_times_area_is_refused():
+    with pytest.raises(ValueError, match="not finite"):
+        _drained(effective_cohesion_kpa=1e307)
+
+
+def _workflow_cfg(tmp_path, phi, design=None):
+    cfg = {
+        "_config_dir_path": str(tmp_path),
+        "mudmat_bearing_capacity": {
+            "foundation": {"width_B_m": 4, "length_L_m": 4},
+            "soil": {
+                "condition": "drained",
+                "submerged_unit_weight_kN_m3": 9,
+                "friction_angle_deg": phi,
+            },
+            "loads": {"vertical_kN": 500},
+        },
+    }
+    if design is not None:
+        cfg["mudmat_bearing_capacity"]["design"] = design
+    return cfg
+
+
+@pytest.mark.parametrize("phi", [89.74, 89.738, 89.745])
+def test_workflow_refuses_overflow_and_writes_no_summary(tmp_path, phi):
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    with pytest.raises(ValueError):
+        MudmatBearingCapacityWorkflow().router(_workflow_cfg(tmp_path, phi))
+    assert not any(p.is_file() for p in tmp_path.rglob("*"))
+
+
+def test_workflow_refuses_tiny_factor_of_safety(tmp_path):
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    cfg = _workflow_cfg(tmp_path, 30, design={"factor_of_safety": 1e-320})
+    with pytest.raises(ValueError, match="allowable capacity"):
+        MudmatBearingCapacityWorkflow().router(cfg)
+    assert not any(p.is_file() for p in tmp_path.rglob("*"))
+
+
+def test_workflow_ordinary_drained_case_still_passes(tmp_path):
+    from digitalmodel.geotechnical.cfg_workflows import MudmatBearingCapacityWorkflow
+
+    out = MudmatBearingCapacityWorkflow().router(_workflow_cfg(tmp_path, 30))
+    d = out["mudmat_bearing_capacity"]["design"]
+    # (Nc, Nq, Ngamma) = (30.13963, 18.40112, 15.06981); q_ult = 0.5*9*4*15.06981*0.6
+    # = 162.754 kPa; V_ult = 16 * 162.754 = 2604.064 kN; allowable = 1302.032 kN.
+    assert d["allowable_vertical_capacity_kn"] == pytest.approx(1302.032, abs=1e-3)
+    assert d["screening_status"] == "pass"

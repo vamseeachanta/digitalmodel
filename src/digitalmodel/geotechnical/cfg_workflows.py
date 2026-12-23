@@ -277,6 +277,10 @@ class MudmatBearingCapacityWorkflow:
             raise ValueError("factor_of_safety must be positive")
         allowable_v = result.vertical_capacity_kn / fos
         allowable_h = result.sliding_capacity_kn / fos
+        if not (isfinite(allowable_v) and isfinite(allowable_h)):
+            raise ValueError(
+                "allowable capacity is not finite: factor_of_safety is too small"
+            )
         bearing_util = applied_v / allowable_v if allowable_v > 0 else float("inf")
         sliding_util = (
             applied_h / allowable_h
