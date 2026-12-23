@@ -53,13 +53,26 @@ def test_laminar_is_64_over_re(method):
 
 
 def test_swamee_jain_within_three_percent_of_colebrook():
-    worst = 0.0
+    worst = (0.0, None, None)
     for re in np.logspace(math.log10(5e3), 8, 25):
         for eps in np.logspace(-6, -2, 15):
             a = friction_factor(re, eps, "colebrook")
             b = friction_factor(re, eps, "swamee_jain")
-            worst = max(worst, abs(b / a - 1.0))
-    assert worst < 0.03
+            worst = max(worst, (abs(b / a - 1.0), float(re), float(eps)))
+    assert worst[0] < 0.03
+    # worst pair, as the friction_factor docstring states: Re = 5e3, k/D = 1e-2
+    assert worst[1] == pytest.approx(5e3, rel=1e-12)
+    assert worst[2] == pytest.approx(1e-2, rel=1e-12)
+    # Colebrook 0.047259079, Swamee-Jain 0.048595532: 2.82793 %
+    assert worst[0] == pytest.approx(0.0282793, abs=1e-7)
+    # the endpoint the docstring used to cite is only 1.21244 %
+    lo = friction_factor(5e3, 1e-6, "swamee_jain") / friction_factor(5e3, 1e-6) - 1.0
+    assert abs(lo) == pytest.approx(0.0121244, abs=1e-7)
+
+
+def test_friction_factor_docstring_names_the_worst_roughness():
+    doc = friction_factor.__doc__
+    assert "k/D = 1e-2" in doc and "k/D = 1e-6;" not in doc
 
 
 def test_colebrook_satisfies_its_equation():
@@ -125,6 +138,30 @@ def test_zero_flow_gives_zero_loss_and_poiseuille_slope():
     got = pipe_head_loss(pipe, 0)
     assert got.head_loss_m == 0.0 and got.velocity_m_s == 0.0
     assert got.slope_s_m2 == pytest.approx(128 * NU * 10.0 / (GRAVITY_M_S2 * math.pi * 1e-8))
+
+
+def test_slope_is_the_hardy_cross_correction_slope_not_the_derivative():
+    # turbulent Colebrook pipe: slope = 2 h / Q with f held constant
+    pipe = Pipe("a", "b", 120.0, 0.2, 0.05e-3, minor_loss_k=4.5)
+    got = pipe_head_loss(pipe, 0.04)
+    assert got.head_loss_m == pytest.approx(1.211547, abs=1e-6)
+    assert got.slope_s_m2 == pytest.approx(2 * got.head_loss_m / 0.04, rel=1e-14)
+    assert got.slope_s_m2 == pytest.approx(60.57736, abs=1e-5)
+    # centred derivative is smaller: df/dQ < 0 is omitted
+    dq = 1e-8
+    deriv = (pipe_head_loss(pipe, 0.04 + dq).head_loss_m
+             - pipe_head_loss(pipe, 0.04 - dq).head_loss_m) / (2 * dq)
+    assert deriv == pytest.approx(58.2068, abs=1e-3)
+    # laminar friction with fittings: (hf + 2 hm) / Q
+    lam = pipe_head_loss(Pipe("a", "b", 10.0, 0.01, minor_loss_k=5.0), 1e-6)
+    assert lam.reynolds < 2300
+    expected = (lam.friction_head_m + 2 * lam.minor_head_m) / 1e-6
+    assert lam.slope_s_m2 == pytest.approx(expected, rel=1e-14)
+    # zero flow on a fixed-f pipe: Poiseuille stand-in, true derivative is 0
+    fixed = pipe_head_loss(Pipe("a", "b", 10, 0.01, friction_factor=0.02), 0)
+    assert fixed.slope_s_m2 == pytest.approx(4171.3164, abs=1e-4)
+    doc = pipe_head_loss.__doc__
+    assert "not the" in doc and "exact derivative" in doc and "stand-in" in doc
 
 
 @pytest.mark.parametrize(
@@ -207,6 +244,25 @@ def test_symmetric_bridge_carries_no_flow_and_balances():
     assert res.flows_m3_s[0] == pytest.approx(0.05, rel=1e-7)
 
 
+def test_flow_lookup_rejects_shared_labels():
+    diameters = (0.1, 0.15, 0.2)
+    pipes = [Pipe("A", "B", 80.0, d, friction_factor=0.018, minor_loss_k=2.0) for d in diameters]
+    res = solve_network(pipes, {"A": -0.08, "B": 0.08})
+    # all three carry the label A->B: no lookup may pick one silently
+    with pytest.raises(ValueError, match="shared by pipes"):
+        res.flow(pipes[2].label)
+    with pytest.raises(KeyError):
+        res.flow("nope")
+    # indexed access stays unambiguous
+    assert res.flows_m3_s[2] == pytest.approx(0.04738809375, rel=1e-9)
+    assert res.flows_m3_s[0] == pytest.approx(0.008873219753, rel=1e-9)
+    # naming one pipe makes its own label unique
+    named = pipes[:2] + [Pipe("A", "B", 80.0, 0.2, friction_factor=0.018,
+                              minor_loss_k=2.0, name="wide")]
+    res2 = solve_network(named, {"A": -0.08, "B": 0.08})
+    assert res2.flow("wide") == pytest.approx(0.04738809375, rel=1e-9)
+
+
 def test_asymmetric_two_loop_network_satisfies_energy_and_continuity():
     pipes = [
         Pipe("1", "2", 300, 0.30, 0.26e-3, 2.0),
@@ -254,6 +310,7 @@ def test_transitional_flow_is_warned():
     q = 3000 * NU * math.pi * 0.05 / 4  # Re = 3000
     res = solve_network(pipes, {"A": -q, "B": q})
     assert any("transitional" in w for w in res.warnings)
+    assert res.warnings[0].startswith("pipe 0 (A->B)")
 
 
 @pytest.mark.parametrize(

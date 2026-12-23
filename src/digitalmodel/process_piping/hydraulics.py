@@ -13,9 +13,15 @@ Third slice of issue #5826. SI units: flow in m3/s, length and head in m.
   University of Illinois Engineering Experiment Station Bulletin 286). The
   independent loops are the fundamental cycles of a spanning tree, so the
   caller states only pipes and demands. Each loop correction is
-  dQ = -sum(s h) / sum(dh/dQ), with dh/dQ = 2 h / Q in turbulent flow,
-  h / Q in laminar flow and the Hagen-Poiseuille slope 128 nu L / (g pi D^4)
-  at Q = 0.
+  dQ = -sum(s h) / sum(c), where c is the classic Hardy Cross correction
+  slope, not the exact derivative dh/dQ: c = 2 (hf + hm) / Q with f held
+  constant (turbulent or fixed f; it omits df/dQ, so for Colebrook pipes it
+  exceeds the true derivative, e.g. 60.58 against 58.21 s/m2), and
+  c = (hf + 2 hm) / Q when the friction is laminar. At Q = 0 the
+  Hagen-Poiseuille slope 128 nu L / (g pi D^4) is substituted for every pipe,
+  including fixed-f pipes whose true derivative there is zero, so the loop
+  denominator never vanishes. The slope only sets the step size: the
+  converged flows satisfy the loop energy balance whatever slope is used.
 * ``network_system_curve`` wraps a solved network as a system curve
   H(Q) = static head + head difference between a source and a sink node, so
   ``water_pipelines.rising_main.pump_duty_point`` intersects it with a
@@ -80,8 +86,8 @@ def friction_factor(
     """Darcy friction factor: 64/Re below Re = 2300, else Colebrook-White or Swamee-Jain.
 
     Swamee-Jain is explicit; over 1e-6 <= k/D <= 1e-2 and 5e3 <= Re <= 1e8 it
-    differs from Colebrook-White by at most 3 % (largest near Re = 5e3,
-    k/D = 1e-6; see ``tests/process_piping/test_hydraulics.py``).
+    differs from Colebrook-White by at most 3 % (largest at Re = 5e3,
+    k/D = 1e-2: 2.83 %; see ``tests/process_piping/test_hydraulics.py``).
     """
     re = _positive("reynolds", reynolds)
     eps = _nonnegative("relative_roughness", relative_roughness)
@@ -153,7 +159,7 @@ class PipeFlow:
     friction_factor: float
     friction_head_m: float
     minor_head_m: float
-    slope_s_m2: float  # dh/dQ used by the loop correction
+    slope_s_m2: float  # Hardy Cross correction slope, not exact dh/dQ (see pipe_head_loss)
 
     @property
     def head_loss_m(self) -> float:
@@ -169,7 +175,14 @@ def pipe_head_loss(
 ) -> PipeFlow:
     """Signed Darcy-Weisbach friction plus minor head loss for ``pipe`` at ``flow_m3_s``.
 
-    Zero flow gives zero loss and the laminar (Hagen-Poiseuille) slope.
+    ``slope_s_m2`` is the approximate Hardy Cross correction slope, not the
+    exact derivative dh/dQ: 2 (hf + hm) / Q with f held constant when the
+    friction is turbulent or fixed, (hf + 2 hm) / Q when it is laminar. It
+    omits df/dQ, so for a Colebrook pipe it is larger than the true
+    derivative. Zero flow gives zero loss and, for every pipe, the laminar
+    Hagen-Poiseuille slope 128 nu L / (g pi D^4) as a stand-in (the true
+    derivative of a fixed-f loss r Q|Q| is zero there), so the loop
+    correction never divides by zero.
     """
     q = _real("flow_m3_s", flow_m3_s)
     nu = _positive("kinematic_viscosity", fluid.kinematic_viscosity)
@@ -188,7 +201,7 @@ def pipe_head_loss(
     hf = f * length / d * velocity_head
     hm = pipe.minor_loss_k * velocity_head
     laminar = pipe.friction_factor is None and re < LAMINAR_LIMIT_RE
-    # laminar friction is linear in Q; minor loss stays quadratic
+    # f held constant: laminar friction is linear in Q, else quadratic; minor loss quadratic
     slope = (hf if laminar else 2.0 * hf) / q + 2.0 * hm / q
     return PipeFlow(q, v, re, f, hf, hm, slope)
 
@@ -211,11 +224,21 @@ class NetworkResult:
     warnings: tuple[str, ...] = field(default=())
 
     def flow(self, label: str) -> float:
-        """Flow of the pipe with this name (or ``start->end`` label)."""
-        for p, q in zip(self.pipes, self.flows_m3_s):
-            if p.label == label:
-                return q
-        raise KeyError(label)
+        """Flow of the one pipe with this name (or ``start->end`` label).
+
+        Raises KeyError when no pipe has the label and ValueError when more
+        than one does (for example unnamed parallel pipes); use
+        ``flows_m3_s[i]`` with the pipe's input index for those.
+        """
+        hits = [i for i, p in enumerate(self.pipes) if p.label == label]
+        if not hits:
+            raise KeyError(label)
+        if len(hits) > 1:
+            raise ValueError(
+                f"label {label!r} is shared by pipes {hits}; name the pipes "
+                "or use flows_m3_s[index]"
+            )
+        return self.flows_m3_s[hits[0]]
 
 
 def _spanning_tree(nodes: list[str], pipes: Sequence[Pipe], root: str):
@@ -380,8 +403,8 @@ def solve_network(
         continuity[p.end] += q
         continuity[p.start] -= q
     warnings = tuple(
-        f"pipe {p.label}: transitional flow, Re = {r.reynolds:.0f}; friction factor uncertain"
-        for p, r in zip(pipes, results)
+        f"pipe {i} ({p.label}): transitional flow, Re = {r.reynolds:.0f}; friction factor uncertain"
+        for i, (p, r) in enumerate(zip(pipes, results))
         if p.friction_factor is None and LAMINAR_LIMIT_RE <= r.reynolds < TURBULENT_LIMIT_RE
     )
     return NetworkResult(
