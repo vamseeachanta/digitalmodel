@@ -37,10 +37,21 @@ def test_run_hours_follow_matrix_rates(records):
             assert listed == pytest.approx(hours, abs=0.1), (c["id"], machine)
 
 
-def test_m3_total_matches_records(records):
-    total = sum(c["run_hours_estimate"]["M3"] for c in records["cases"])
-    assert total == pytest.approx(278.9, abs=0.1)
-    assert round(total) == records["totals"]["run_hours_M3_estimate"]
+def unrounded_m3(c, rates):
+    if c["kernel"] == "none":
+        return c["run_hours_estimate"]["M3"]
+    return sum(c["cells_million"]) * c["iterations_or_steps"] * rates[c["kernel"]]["M3"] / 3600
+
+
+def test_m3_total_matches_records(records, text):
+    rates = yaml.safe_load(MATRIX.read_text(encoding="utf-8"))["rates_microseconds_per_cell_iteration"]
+    displayed = sum(c["run_hours_estimate"]["M3"] for c in records["cases"])
+    exact = sum(unrounded_m3(c, rates) for c in records["cases"])
+    assert displayed == pytest.approx(289.5, abs=0.01)
+    assert exact == pytest.approx(289.47, abs=0.005)
+    assert round(exact) == records["totals"]["run_hours_M3_estimate"]
+    assert "289.47 h" in text and "289.5 h" in text and "278.87" not in text
+    assert "262.5 h" in records["totals"]["coverage"] and "262.5 h" in text
     assert sum(c["effort_person_days"] for c in records["cases"]) == records["totals"]["effort_person_days_estimate"]
     assert "yard study" in records["totals"]["coverage"]
 
@@ -61,17 +72,41 @@ def test_dc01_scores_load_placement_not_uncooled_racks(records):
 
 
 def test_sw02_scores_measured_locations_not_busbar(records):
-    """Review point 3."""
+    """Round 1 point 3."""
     rule = case(records, "SW-02")["pass_criterion"]
-    assert "sensor locations" in rule and "not scored" in rule
+    assert "sensor location" in rule and "not scored" in rule
+
+
+def test_sw02_is_transient_with_timed_current(records):
+    """Round 2 point 1: a steady solver has no elapsed time, so timed traces need a transient run."""
+    c = case(records, "SW-02")
+    assert "Simple" not in c["solver"] and c["kernel"].startswith("transient")
+    assert c["iterations_or_steps"] * c["time_step_s"] == pytest.approx(7200)  # about 2 h of heating [S3]
+    assert "t = 0" in c["solver"] and "min after switch-on" in c["pass_criterion"]
+    assert "tied to a named sensor" in c["pass_criterion"]
+
+
+def test_cl01_rise_checks_do_not_claim_steady_validation(records):
+    """Round 2 point 2: a 10 K offset leaves every table residual and the rise unchanged."""
+    rho, cp = 1020.0, 3900.0
+    flow = 8 / 60000 * rho
+    for offset in (0.0, 10.0):
+        t_in, t_out = 40.0 + offset, 55.2 + offset
+        assert flow * cp * (t_out - t_in) / 1000 == pytest.approx(8.06208, abs=1e-5)
+        assert (45.2 + offset) - (40.0 + offset) == pytest.approx(5.2)
+    c = case(records, "CL-01")
+    assert "validated steady" not in c["status_expected"]
+    assert "table verification" in c["status_expected"].lower()
+    assert "Table verification, not validation" in c["pass_criterion"]
 
 
 def test_en02_cites_piv_lif_study_separately(records, text):
-    """Review point 4."""
+    """Round 1 point 4, with the S35 NRMSE definition."""
     ids = {s["id"]: s for s in yaml.safe_load(SOURCES.read_text(encoding="utf-8"))["sources"]}
     assert "10.3390/w12051324" in ids["S35"]["citation"]
     assert "[S35]" in case(records, "EN-02")["pass_criterion"]
     assert "CORMIX and VISJET" not in text and "CORJET" in text
+    assert "NRMSE" in case(records, "EN-02")["pass_criterion"] and "4.62 %" in text and "12.03 %" in text
 
 
 def test_stockton_flow_sources(text):
@@ -94,10 +129,17 @@ def test_radiator_area_factor_with_fixed_loads(records, key, temp, full_area):
     assert block["factor_vs_full_view"][key] > 1 / 0.49
 
 
-def test_summary_counts(text):
-    """Review point 7."""
-    assert "four of the eleven" in text and "five of the eleven" not in text
-    assert "SP-01, is verification only" in text
+def test_summary_counts(records, text):
+    """Round 1 point 7 and round 2 point 3: the measured-data count follows the stated rule."""
+    assert "partial" in records["totals"]["measured_data_rule"] and "reused" in records["totals"]["measured_data_rule"]
+    measured = [c["id"] for c in records["cases"] if c["measured_data"]]
+    assert measured == ["DC-01", "DC-03", "CL-01", "SW-02", "EN-01", "EN-02", "BT-01"]
+    data_sets = {s for c in records["cases"] if c["measured_data"] for s in c["measured_data"]["sources"]}
+    assert len(data_sets) == 6
+    assert case(records, "SP-01")["measured_data"] is None
+    assert "seven of the eleven cases have measured data, from six data sets" in text
+    assert "four of the eleven" not in text
+    assert "SP-01, which is verification only" in text
     assert "Five cases (DC-01, SS-01, FL-01, BT-01, EN-02) add four physics capabilities" in text
     assert "above a few kilowatts per rack" not in text
     assert "areas in AIC-10 double" not in text

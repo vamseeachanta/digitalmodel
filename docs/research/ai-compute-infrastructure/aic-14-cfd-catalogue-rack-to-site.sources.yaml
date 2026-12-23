@@ -22,7 +22,10 @@ sources:
     current flow in low-voltage industrial switchgear. Energies 14(9):2427, 2021.
   url: https://mdpi.com/1996-1073/14/9/2427
   status: read
-  note: Page text read in part; values beyond the first part came from a summary and are not used.
+  note: Page text read in part; values beyond the first part came from a summary. From the summary (23 Dec 2026, used
+    for SW-02 set-up only, marked as such) - the heating test took about 2 h at about 630 A (section 5.1); the paper's
+    thermal model is transient over 7200 s with about 1 s steps (sections 4.2-4.3); no steady plateau or numeric final
+    temperature is stated; Fig. 15 trace labels not read.
 - id: S4
   citation: Gu, Z., Li, H., Zhang, W., Li, Y., Peng, J. Wind tunnel simulation on re-circulation of air-cooled condensers
     of a power plant. J. Wind Engineering and Industrial Aerodynamics 93:509-520, 2005. doi:10.1016/j.jweia.2005.05.001
@@ -175,7 +178,9 @@ sources:
     surface quantified by physical and numerical modelling. Water 12(5):1324, 2020. doi:10.3390/w12051324
   url: https://www.mdpi.com/2073-4441/12/5/1324
   status: read
-  note: Abstract and set-up read; table values and per-test errors not yet read.
+  note: Abstract, set-up and Eq. (6)-(8) read (NRMSE = 100 x RMSE / (max - min of measured values)). Table 1 (V1 to V4),
+    Fig. 8 (centreline y/D and C/Cmax per test) and Table 2 (OpenFOAM NRMSE 4.62 % trajectory, 12.03 % C/Cmax) from a
+    page summary; rendered tables and figures not checked.
 - id: S36
   citation: DatacenterDynamics. Utility Telecom and Clearfield connect Nautilus floating data center to fiber, February
     2022 (about 4,500 gal/min raw-water flow, 12,000 gal/min from eight pumps; search summary, site refused automated
