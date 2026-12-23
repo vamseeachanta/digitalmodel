@@ -70,6 +70,20 @@ from digitalmodel.common.limits import within_limit
 BOG_HANDLING_MODES = ("consumed", "lost")
 
 
+def _require_finite(name: str, value: float, *, allow_zero: bool = False) -> None:
+    """Raise unless ``value`` is finite and positive (or non-negative).
+
+    A plain sign check such as ``value <= 0.0`` is false for NaN, so NaN
+    would pass it; ``math.isfinite`` refuses NaN and +/-inf first.
+    """
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite, got {value}")
+    if allow_zero and value < 0.0:
+        raise ValueError(f"{name} must be non-negative")
+    if not allow_zero and value <= 0.0:
+        raise ValueError(f"{name} must be positive")
+
+
 @dataclass(frozen=True)
 class FuelProperties:
     """Fuel properties (defaults: published LH2 values, see ``constants``).
@@ -264,12 +278,10 @@ class SeaLeg:
     shaft_power_kw: float | None = None
 
     def __post_init__(self) -> None:
-        if self.distance_nm <= 0.0:
-            raise ValueError("SeaLeg.distance_nm must be positive")
-        if self.speed_kn <= 0.0:
-            raise ValueError("SeaLeg.speed_kn must be positive")
-        if self.shaft_power_kw is not None and self.shaft_power_kw < 0.0:
-            raise ValueError("SeaLeg.shaft_power_kw must be non-negative")
+        _require_finite("SeaLeg.distance_nm", self.distance_nm)
+        _require_finite("SeaLeg.speed_kn", self.speed_kn)
+        if self.shaft_power_kw is not None:
+            _require_finite("SeaLeg.shaft_power_kw", self.shaft_power_kw, allow_zero=True)
 
     @property
     def duration_h(self) -> float:
@@ -287,8 +299,7 @@ class PortLeg:
     dwell_h: float
 
     def __post_init__(self) -> None:
-        if self.dwell_h <= 0.0:
-            raise ValueError("PortLeg.dwell_h must be positive")
+        _require_finite("PortLeg.dwell_h", self.dwell_h)
 
 
 VoyageLeg = SeaLeg | PortLeg
@@ -349,10 +360,8 @@ class FuelChainResult:
 
 def endurance_hours(distance_nm: float, speed_kn: float) -> float:
     """Route endurance in hours = distance [nm] / speed [kn]."""
-    if distance_nm <= 0.0:
-        raise ValueError("distance_nm must be positive")
-    if speed_kn <= 0.0:
-        raise ValueError("speed_kn must be positive")
+    _require_finite("distance_nm", distance_nm)
+    _require_finite("speed_kn", speed_kn)
     return distance_nm / speed_kn
 
 
@@ -362,10 +371,8 @@ def electrical_power_kw(
     eta_electric_drivetrain: float,
 ) -> float:
     """Electrical demand = shaft power / drivetrain efficiency + hotel load."""
-    if shaft_power_kw < 0.0:
-        raise ValueError("shaft_power_kw must be non-negative")
-    if hotel_load_kw < 0.0:
-        raise ValueError("hotel_load_kw must be non-negative")
+    _require_finite("shaft_power_kw", shaft_power_kw, allow_zero=True)
+    _require_finite("hotel_load_kw", hotel_load_kw, allow_zero=True)
     if not 0.0 < eta_electric_drivetrain <= 1.0:
         raise ValueError("eta_electric_drivetrain must be in (0, 1]")
     return shaft_power_kw / eta_electric_drivetrain + hotel_load_kw
@@ -377,12 +384,10 @@ def fuel_mass_flow_kg_per_h(
     lhv_mj_per_kg: float = H2_LOWER_HEATING_VALUE_MJ_PER_KG,
 ) -> float:
     """Fuel mass flow: (P_elec / eta_fc) [kW] * 3600 [s/h] / (LHV [kJ/kg])."""
-    if electrical_demand_kw < 0.0:
-        raise ValueError("electrical_demand_kw must be non-negative")
+    _require_finite("electrical_demand_kw", electrical_demand_kw, allow_zero=True)
     if not 0.0 < eta_fuel_cell_lhv <= 1.0:
         raise ValueError("eta_fuel_cell_lhv must be in (0, 1]")
-    if lhv_mj_per_kg <= 0.0:
-        raise ValueError("lhv_mj_per_kg must be positive")
+    _require_finite("lhv_mj_per_kg", lhv_mj_per_kg)
     fuel_lhv_power_kw = electrical_demand_kw / eta_fuel_cell_lhv
     return fuel_lhv_power_kw * 3.6 / lhv_mj_per_kg
 

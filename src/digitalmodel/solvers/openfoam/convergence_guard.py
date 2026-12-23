@@ -157,6 +157,13 @@ def guard(t: Triplet, target_gci_pct: float | None = None, *,
         )
         result.update(verdict="NOT_ESTABLISHED" if verdict == "PASS" else verdict, findings=findings)
         return result
+    if not math.isfinite(mine["gci_fine_pct"]):
+        # Relative GCI |(f1 - f2)/f1| / (r21^p - 1) is undefined for f1 = 0 (#5967); the
+        # order-capped and pyGCS GCIs divide by f1 as well. An undefined GCI meets no target.
+        findings.append(f"fine-grid GCI is not finite (fine value {t.f[0]!r}): "
+                        "the relative GCI is undefined, no target can be met")
+        result.update(verdict="NOT_ESTABLISHED" if verdict == "PASS" else verdict, findings=findings)
+        return result
 
     if use_pygcs is None:
         use_pygcs = pygcs_available()
@@ -189,6 +196,10 @@ def guard(t: Triplet, target_gci_pct: float | None = None, *,
             f"{100 * ORDER_DEPARTURE:.0f} %: triplet not shown to be in the asymptotic range"
         )
     result["governing_gci_fine_pct"] = governing
+    if not math.isfinite(governing):
+        findings.append("governing fine-grid GCI is not finite: no target can be met")
+        result.update(verdict="NOT_ESTABLISHED" if verdict == "PASS" else verdict, findings=findings)
+        return result
     if target_gci_pct is not None and governing > target_gci_pct and verdict == "PASS":
         verdict = "FAIL"
         findings.append(f"governing fine-grid GCI {governing:.3f} % > target {target_gci_pct} %")

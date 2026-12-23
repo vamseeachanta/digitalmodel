@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 from zipfile import ZipFile
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F101 import RigidPipe as rp
@@ -875,3 +876,83 @@ def test_other_limit_states_keep_their_own_functional_factor(state):
     pipe = make_pipe(internal=0, external=0)
     set_loads(pipe, moment={"functional": -100.0, "environmental": 600.0}, tension={})
     assert pipe._designLoadEffects("bendingMoment", state, 1.0) == pytest.approx([500.0, 500.0])
+
+
+# #5704: DNV-OS-F101 (Jan 2000, amended Oct 2005) Table 5-8 (p. 39) gives two
+# gamma_eps rows. The ini holds 2.0/2.5/3.3 (pipe with supplementary
+# requirement U); pipe without U takes 2.1/2.6/3.5. The caller may pass the
+# factor; the ini row stays the default.
+@pytest.mark.parametrize("safety_class, gamma", [("low", 2.1), ("medium", 2.6), ("high", 3.5)])
+def test_gamma_epsilon_row_without_supplementary_u(safety_class, gamma):
+    pressure, strain = 1, 0.001
+    pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
+    ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure / pb) * 0.92**-1.5 * 0.60
+    assert rp.GAMMA_EPSILON_2005_WITHOUT_U[safety_class] == gamma
+    pipe = make_pipe(internal=pressure, minimumInternal=pressure, external=0)
+    set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        WALL, "Seamless", "operation", safetyClass=safety_class,
+        gammaEpsilon=rp.GAMMA_EPSILON_2005_WITHOUT_U[safety_class],
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        1 - 1.2 * strain * gamma / ec
+    )
+
+
+@pytest.mark.parametrize("gamma", [np.int32(3), np.float64(3.5), 3])
+def test_gamma_epsilon_accepts_numpy_and_int(gamma):
+    pressure, strain = 1, 0.001
+    pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
+    ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure / pb) * 0.92**-1.5 * 0.60
+    pipe = make_pipe(internal=pressure, minimumInternal=pressure, external=0)
+    set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        WALL, "Seamless", "operation", gammaEpsilon=gamma
+    )
+    margin = pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin
+    assert isinstance(margin, float)
+    assert margin == pytest.approx(1 - 1.2 * strain * float(gamma) / ec)
+
+
+def test_gamma_epsilon_external_branch_uses_caller_factor():
+    pipe = make_pipe(internal=0, minimumInternal=0.5)
+    pipe.collapse(WALL, "Seamless")
+    pipe.Parameters.loadPressure.external = 0.5 + 0.2 * pipe.collapsePressure
+    set_loads(pipe, strain={"functional": 0.001})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        WALL, "Seamless", "operation", gammaEpsilon=3.5
+    )
+    ec = 0.78 * (WALL / OD - 0.01) * 0.92**-1.5 * 0.60
+    interaction = (1.2 * 0.001 * 3.5 / ec)**0.8 + 1.15 * 1.26 * 0.2
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        1 - interaction
+    )
+
+
+@pytest.mark.parametrize(
+    "gamma",
+    [
+        float("nan"), float("inf"), 0, -2.5, True, "2.6", None,
+        # Review round 2: each converted to 1.0 and turned a fail into a pass.
+        np.bool_(True), b"1", np.complex128(1 + 4j),
+    ],
+)
+def test_gamma_epsilon_refuses_invalid_factor(gamma):
+    if gamma is None:  # None keeps the ini row: 3.3 for the high class.
+        pipe = make_pipe(internal=1, minimumInternal=1, external=0)
+        set_loads(pipe, moment={}, tension={}, strain={"functional": 0.001})
+        pipe.localBucklingCombinedLoadingDisplacementControlled(
+            WALL, "Seamless", "operation", gammaEpsilon=None
+        )
+        pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
+        ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 / pb) * 0.92**-1.5 * 0.60
+        assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+            1 - 1.2 * 0.001 * 3.3 / ec
+        )
+        return
+    pipe = make_pipe(internal=1, minimumInternal=1, external=0)
+    set_loads(pipe, moment={}, tension={}, strain={"functional": 0.001})
+    with pytest.raises(ValueError, match="gammaEpsilon must be a finite number > 0"):
+        pipe.localBucklingCombinedLoadingDisplacementControlled(
+            WALL, "Seamless", "operation", gammaEpsilon=gamma
+        )
