@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy' and sys_platform == 'win32'",
@@ -15,6 +15,9 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform == 'win32'",
     "python_full_version < '3.12' and sys_platform != 'win32'",
 ]
+
+[options]
+prerelease-mode = "if-necessary"
 
 [[package]]
 name = "aiofiles"
@@ -1577,6 +1580,9 @@ drawings = [
     { name = "defusedxml" },
     { name = "ezdxf" },
 ]
+flife = [
+    { name = "flife" },
+]
 fowt = [
     { name = "capytaine" },
     { name = "matplotlib" },
@@ -1717,6 +1723,7 @@ requires-dist = [
     { name = "flask-restful", specifier = "==0.3.10" },
     { name = "flask-wtf", marker = "extra == 'dev'", specifier = ">=1.2,<2" },
     { name = "flask-wtf", marker = "extra == 'test'", specifier = ">=1.2,<2" },
+    { name = "flife", marker = "extra == 'flife'", specifier = "==3.0.1" },
     { name = "fluids", marker = "extra == 'test'", specifier = ">=1.3.0,<2.0.0" },
     { name = "geopandas", specifier = ">=1.1.3,<2.0.0" },
     { name = "gmsh", marker = "extra == 'cfd'", specifier = "==4.15.1" },
@@ -1836,7 +1843,7 @@ requires-dist = [
     { name = "xslope", marker = "extra == 'slope'", specifier = "==1.0.3" },
     { name = "xslope", marker = "extra == 'slope-seepage'", specifier = "==1.0.3" },
 ]
-provides-extras = ["slope", "slope-seepage", "metocean", "fowt", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "mesh", "cfd", "gci", "viz", "web", "async", "markitdown"]
+provides-extras = ["slope", "slope-seepage", "metocean", "fowt", "flife", "drawings", "cad", "gis-imagery", "curvature", "dev", "test", "docs", "well", "nde", "solvers", "nastran", "mesh", "cfd", "gci", "viz", "web", "async", "markitdown"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2119,6 +2126,18 @@ wheels = [
 ]
 
 [[package]]
+name = "fatpack"
+version = "0.8.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/79/c4/262f08355194940b1e1f2b45de4fa8b2277a02715085dc54cfb537864ff5/fatpack-0.8.3.tar.gz", hash = "sha256:37f607c0490d0c52ebf4288acd61317826ba603d3467adc15514dc8867ac9437", size = 20139, upload-time = "2026-12-21T00:28:40.919Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/72/0f/c9a1a93a4df895c5003bf16a2683d1a7023b9850f481f404de8a148310ad/fatpack-0.8.3-py3-none-any.whl", hash = "sha256:6a45c1362e050cd3b2b8d8bfaa410238907445c62180f8d02832ad2609d0b04c", size = 20948, upload-time = "2026-12-21T00:28:39.951Z" },
+]
+
+[[package]]
 name = "filelock"
 version = "3.24.2"
 source = { registry = "https://pypi.org/simple" }
@@ -2236,6 +2255,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/82/99/b4de7e39e8eaf8207ba1a8fa2241dd98b2ba72ae6e16960d8351736d8702/flexparser-0.4.tar.gz", hash = "sha256:266d98905595be2ccc5da964fe0a2c3526fbbffdc45b65b3146d75db992ef6b2", size = 31799, upload-time = "2024-11-07T02:00:56.249Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/fe/5e/3be305568fe5f34448807976dc82fc151d76c3e0e03958f34770286278c1/flexparser-0.4-py3-none-any.whl", hash = "sha256:3738b456192dcb3e15620f324c447721023c0293f6af9955b481e91d00179846", size = 27625, upload-time = "2024-11-07T02:00:54.523Z" },
+]
+
+[[package]]
+name = "flife"
+version = "3.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "fatpack" },
+    { name = "numpy" },
+    { name = "rainflow" },
+    { name = "scipy" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/57/61/96844be4b4a8325bce04c1bb5ff185af147fcf516d36e31ce7c878125c88/flife-3.0.1.tar.gz", hash = "sha256:d04e3f2febb5b07e53206bfec5cbf5152c30c835ba26f33a219851b96719e1fb", size = 56667, upload-time = "2026-11-10T13:09:17.143Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/49/29/6f4e194e75e3a933ea557ca5a1efdca13431f4281b3cf7296fd0de7db24c/flife-3.0.1-py3-none-any.whl", hash = "sha256:6beb3b84aa0555dd5331edc38a3fc501302e6c94381ce004df05c5034d8fbf3d", size = 93438, upload-time = "2026-11-10T13:09:15.664Z" },
 ]
 
 [[package]]
