@@ -383,7 +383,9 @@ def build_report(root: Path, results: dict, output_dir: Path) -> tuple[Path, Pat
         +escape(notice)+"</pre></section>")
     renderer = ReportRenderer()
     html = renderer.render_html(sections, title=TITLE, css=CSS).rstrip()+"\n"
-    output = renderer.write_html(html, html_path)
+    # Same file as html_path, validated above. The literal stays at the write
+    # so the report provenance ratchet (#1019) still sees this HTML output.
+    output = renderer.write_html(html, output_dir/"fowt-volturnus-mooring-analysis.html")
     manifest = {"html_sha256": sha256(output.read_bytes()).hexdigest(),
                 "input_digests": {name: sha256((root/name).read_bytes()).hexdigest() for name in (BASIS, INPUT, SOURCES)},
                 "results": results}
