@@ -361,6 +361,9 @@ def dnv_burst_resistance(
 
     Returns:
         Burst resistance p_b [MPa].
+
+    Raises:
+        ValueError: If the wall t1 left after the deductions is not positive.
     """
     positive("D", D)
     positive("t_nom", t_nom)
@@ -370,6 +373,12 @@ def dnv_burst_resistance(
     t_corr, t_fab_neg = _validate_sizing_allowances(t_corr, t_fab_neg)
     f_cb = _characteristic_burst_strength(mat, temp_derating)
     t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
+    if not t1 > 0.0:
+        # Issue #6187: a consumed wall gave a negative p_b and MAOP.
+        raise ValueError(
+            f"wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, "
+            f"got t1={t1} (t_nom={t_nom}, t_fab_neg={t_fab_neg}, t_corr={t_corr})"
+        )
     return 2.0 * t1 / (D - t1) * f_cb * 2.0 / math.sqrt(3.0)
 
 
@@ -873,12 +882,14 @@ def api_combined_loading_internal_check(
         Dict with keys: ``pass``, ``utilization``, ``p_b``, ``T_y``, ``M_p``.
 
     Raises:
-        ValueError: If ``p_i`` is below ``p_e``.
+        ValueError: If ``p_i`` is below ``p_e`` or ``T_e`` or ``M`` is not finite.
     """
     _v.positive("D", D)
     _v.positive("t", t)
     _v.non_negative("p_e", p_e)
     _require_net_internal_pressure(p_i, p_e)
+    _v.finite("T_e", T_e)  # issue #6188: NaN tension gave a NaN utilisation
+    _v.finite("M", M)
     smys_pa = mat.SMYS * 1.0e6
     T_y = smys_pa * math.pi * (D - t) * t
     M_p = smys_pa * (D - t) ** 2 * t
