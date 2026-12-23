@@ -1215,7 +1215,9 @@ cases:
   tolerance: {wt: {rel: 1.0e-12}, id: {rel: 1.0e-12}, w: {rel: 1.0e-3}}
   units: {nps: in, schedule: "-", wt: in, id: in, w: lb/ft}
   source: {type: published_table, ref: ASME B36.10M NPS 24 Sch 40 (mfe-is.com chart); weight = 10.69 (D - t) t}
-  hand_calculation: ID 24 - 1.376 = 22.624 in; 10.69 x 23.312 x 0.688 = 171.45 lb/ft.
+  hand_calculation: >-
+    ID 24 - 1.376 = 22.624 in; 10.69 x 23.312 x 0.688 = 171.453 lb/ft, printed 171.45. The module uses
+    steel density, giving 171.476 lb/ft: agreement within the density convention (rel 1e-3), not the printed hundredth.
 
 - id: lp-numpy-int64-nps
   function: digitalmodel.materials.line_pipe:line_pipe
