@@ -1,0 +1,250 @@
+{
+  "inputs": {
+    "joint": {
+      "brace_angle_deg": 45.0,
+      "brace_axial_kip": 150.0,
+      "brace_ipb_kip_in": 500.0,
+      "brace_od_in": 20.0,
+      "brace_opb_kip_in": 300.0,
+      "brace_wt_in": 0.625,
+      "chord_axial_kip": -500.0,
+      "chord_fu_ksi": 65.0,
+      "chord_fy_ksi": 50.0,
+      "chord_ipb_kip_in": 1000.0,
+      "chord_od_in": 36.0,
+      "chord_opb_kip_in": 0.0,
+      "chord_wt_in": 1.0,
+      "sweep_chord_axial_kip": [
+        -3000.0,
+        -2000.0,
+        -1000.0,
+        -500.0,
+        0.0,
+        1000.0,
+        2000.0,
+        3000.0
+      ]
+    },
+    "member": {
+      "Cm": 0.85,
+      "effective_length_in": 480.0,
+      "elastic_modulus_ksi": 29000.0,
+      "fa_ksi": 10.0,
+      "fb_ksi": 12.0,
+      "hydrostatic_pressure_ksi": 0.0,
+      "outer_diameter_in": 36.0,
+      "sweep_effective_length_in": [
+        0.0,
+        120.0,
+        240.0,
+        360.0,
+        480.0,
+        600.0,
+        720.0,
+        840.0,
+        960.0,
+        1080.0,
+        1200.0
+      ],
+      "wall_thickness_in": 1.0,
+      "yield_strength_ksi": 50.0
+    }
+  },
+  "joint": {
+    "Fyc_ksi": 50.0,
+    "Ma_ipb_kip_in": 7393.084958642,
+    "Ma_opb_kip_in": 3620.30902982,
+    "Pa_kip": 673.4779041637,
+    "Qf_axial": 0.9388612161682,
+    "Qf_moment": 0.9621549535428,
+    "Qu_axial": 16.23143560944,
+    "Qu_ipb": 8.693319908848,
+    "Qu_opb": 4.257019193095,
+    "assumptions": [
+      "single brace taken as T/Y: its axial load is reacted as beam shear in the chord, not carried through to the opposite side (Sec. 4.2.4)",
+      "no thickened can: chord_wt taken as the chord member wall (Sec. 4.3.5)"
+    ],
+    "beta": 0.5555555555556,
+    "gamma": 18.0,
+    "interaction_ratio": 0.3101642309169,
+    "joint_type": "T/Y",
+    "passes": true,
+    "safety_factor": 1.6,
+    "sweep": [
+      {
+        "Pa_kip": 91.61651327349,
+        "Qf_axial": 0.1277179110722,
+        "chord_axial_kip": -3000.0,
+        "interaction_ratio": 1.806172464589
+      },
+      {
+        "Pa_kip": 397.2677495323,
+        "Qf_axial": 0.5538107192001,
+        "chord_axial_kip": -2000.0,
+        "interaction_ratio": 0.4917697440967
+      },
+      {
+        "Pa_kip": 605.7100792541,
+        "Qf_axial": 0.8443895458754,
+        "chord_axial_kip": -1000.0,
+        "interaction_ratio": 0.3406256846891
+      },
+      {
+        "Pa_kip": 673.4779041637,
+        "Qf_axial": 0.9388612161682,
+        "chord_axial_kip": -500.0,
+        "interaction_ratio": 0.3101642309169
+      },
+      {
+        "Pa_kip": 716.943502439,
+        "Qf_axial": 0.9994543910979,
+        "chord_axial_kip": 0.0,
+        "interaction_ratio": 0.2932096378451
+      },
+      {
+        "Pa_kip": 730.968019087,
+        "Qf_axial": 1.019005254868,
+        "chord_axial_kip": 1000.0,
+        "interaction_ratio": 0.2871020504481
+      },
+      {
+        "Pa_kip": 647.7836291979,
+        "Qf_axial": 0.9030421371846,
+        "chord_axial_kip": 2000.0,
+        "interaction_ratio": 0.3172672426603
+      },
+      {
+        "Pa_kip": 467.3903327719,
+        "Qf_axial": 0.6515650380489,
+        "chord_axial_kip": 3000.0,
+        "interaction_ratio": 0.4182352228552
+      }
+    ]
+  },
+  "member": {
+    "Cc": 106.9987902047,
+    "Fa_default_effective_length_ksi": 30.0,
+    "Fa_ksi": 26.00288641761,
+    "Fb_ksi": 36.6,
+    "Fe_prime_ksi": 99.32742155693,
+    "area_in2": 109.9557428756,
+    "checks": {
+      "axial_compression": {
+        "allowable_ksi": 26.00288641761,
+        "status": "PASS",
+        "unity_check": 0.3845726908697
+      },
+      "axial_pressure": {
+        "allowable_ksi": null,
+        "status": "PASS",
+        "unity_check": 0.0
+      },
+      "bending": {
+        "allowable_ksi": 36.6,
+        "status": "PASS",
+        "unity_check": 0.327868852459
+      },
+      "combined": {
+        "allowable_ksi": 26.00288641761,
+        "status": "PASS",
+        "unity_check": 0.6944597567065
+      },
+      "hydrostatic_collapse": {
+        "allowable_ksi": null,
+        "status": "PASS",
+        "unity_check": 0.0
+      }
+    },
+    "dt_ratio": 36.0,
+    "governing": {
+      "check_type": "combined",
+      "equation": "3.3.1-1",
+      "status": "PASS",
+      "unity_check": 0.6944597567065
+    },
+    "inertia_in4": 16850.71759569,
+    "radius_of_gyration_in": 12.37941840314,
+    "slenderness": 38.77403480266,
+    "sweep": [
+      {
+        "Fa_ksi": 30.0,
+        "combined_uc": 0.6612021857923,
+        "effective_length_in": 0.0,
+        "equation": "3.3.1-2",
+        "slenderness": 0.0
+      },
+      {
+        "Fa_ksi": 29.28165163813,
+        "combined_uc": 0.6612021857923,
+        "effective_length_in": 120.0,
+        "equation": "3.3.1-2",
+        "slenderness": 9.693508700664
+      },
+      {
+        "Fa_ksi": 28.3638851646,
+        "combined_uc": 0.6612021857923,
+        "effective_length_in": 240.0,
+        "equation": "3.3.1-2",
+        "slenderness": 19.38701740133
+      },
+      {
+        "Fa_ksi": 27.26572251157,
+        "combined_uc": 0.6621791924799,
+        "effective_length_in": 360.0,
+        "equation": "3.3.1-1",
+        "slenderness": 29.08052610199
+      },
+      {
+        "Fa_ksi": 26.00288641761,
+        "combined_uc": 0.6944597567065,
+        "effective_length_in": 480.0,
+        "equation": "3.3.1-1",
+        "slenderness": 38.77403480266
+      },
+      {
+        "Fa_ksi": 24.58767939801,
+        "combined_uc": 0.7374199665383,
+        "effective_length_in": 600.0,
+        "equation": "3.3.1-1",
+        "slenderness": 48.46754350332
+      },
+      {
+        "Fa_ksi": 23.02891280974,
+        "combined_uc": 0.794543150435,
+        "effective_length_in": 720.0,
+        "equation": "3.3.1-1",
+        "slenderness": 58.16105220399
+      },
+      {
+        "Fa_ksi": 21.33184293095,
+        "combined_uc": 0.8717003177412,
+        "effective_length_in": 840.0,
+        "equation": "3.3.1-1",
+        "slenderness": 67.85456090465
+      },
+      {
+        "Fa_ksi": 19.49807520077,
+        "combined_uc": 0.9794582875303,
+        "effective_length_in": 960.0,
+        "equation": "3.3.1-1",
+        "slenderness": 77.54806960531
+      },
+      {
+        "Fa_ksi": 17.52539931527,
+        "combined_uc": 1.138978974837,
+        "effective_length_in": 1080.0,
+        "equation": "3.3.1-1",
+        "slenderness": 87.24157830598
+      },
+      {
+        "Fa_ksi": 15.4075158638,
+        "combined_uc": 1.400686096405,
+        "effective_length_in": 1200.0,
+        "equation": "3.3.1-1",
+        "slenderness": 96.93508700664
+      }
+    ],
+    "uc_eq1": 0.6944597567065,
+    "uc_eq2": 0.6612021857923
+  }
+}

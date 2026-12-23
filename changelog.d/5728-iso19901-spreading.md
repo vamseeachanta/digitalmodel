@@ -1,0 +1,1 @@
+- Wave register: `iso19901.kinematics_factor` now cites ISO 19901-1 (2005) A.8.7.2 Table A.2 and holds no value (caller input); the ranges it held were the API RP 2A-WSD 2.3.1b(3) ranges. The Morison spread checks the caller's factor against the API range only.

@@ -38,6 +38,16 @@ GAMMA_SC: dict[str, float] = {
     "high": 1.308,
 }
 
+#: Safety class resistance factors for the other limit states, the buckling row
+#: ("Other") of DNV-OS-F101 (January 2000, amended October 2005) Table 5-5; the
+#: October 2013 edition keeps the same row in Table 5-3. The propagating-buckle
+#: check uses this row, not the pressure containment row ``GAMMA_SC`` (#5713).
+GAMMA_SC_BUCKLING: dict[str, float] = {
+    "low": 1.04,
+    "normal": 1.14,
+    "high": 1.26,
+}
+
 #: System pressure test factor alpha_spt for safety class low (DNV-OS-F101,
 #: October 2013, Table 5-9). The local test pressure is at least this factor
 #: times the local incidental pressure.
@@ -62,9 +72,9 @@ DF_COLLAPSE: float = 0.7
 _MANUFACTURING_FACTORS = {"seamless": 0.7, "erw": 0.7, "dsaw": 0.6}
 _BENDING_FACTORS = {"installation": 3.33, "in-place": 2.00}
 
-#: Divisor on p_p used by ``api_propagating_buckle_check``. API RP 1111 (2009)
-#: gives the factor 0.80 instead (``FP_ARRESTOR``); 1 / 1.3 = 0.77 is below it.
-DF_PROPAGATION: float = 1.3
+# DF_PROPAGATION (1.3, no source in API RP 1111 1999 or 2009) was removed in
+# #5704: ``from ... import DF_PROPAGATION`` now raises ImportError. Use
+# FP_ARRESTOR, a factor on p_p, not a divisor.
 
 #: Propagating buckle design factor f_p, API RP 1111 (2009) 4.3.2.3.2, Eq. (18)
 FP_ARRESTOR: float = 0.80
@@ -901,6 +911,11 @@ def api_arrestor_limit(
     Returns:
         Dict with ``design_factor`` f_p, ``pressure`` f_p p_p [MPa] and
         ``water_depth`` [m], the depth at which an empty pipe reaches it.
+
+    The helper takes no pressure. To test a case, compare the net pressure
+    ``p_o - p_i`` [MPa] with ``pressure``: the condition is met (arrestors come
+    into question) when ``p_o - p_i >= pressure``, equality included. Positive
+    internal pressure delays the trigger; contents alone do not establish p_i.
     """
     _v.positive("D", D)
     _v.positive("t", t)
@@ -930,14 +945,27 @@ def api_propagating_buckle_check(
 
     Criterion used here::
 
-        p_water <= p_p / DF_PROPAGATION
+        p_water < f_p * p_p,  f_p = FP_ARRESTOR = 0.80
 
-    The divisor 1.3 is not the factor of API RP 1111 (2009) Equation (18),
-    which is 0.80 on p_p; it gives a limit 4 % lower. For the limit of the
-    equation use :func:`api_arrestor_limit`.
+    API RP 1111 (2009) 4.3.2.3.2, Eq. (18) and the 3rd edition (1999) Eq. (9)
+    both state the arrestor condition as ``p_o - p_i >= f_p p_p``, equality
+    included. The check therefore passes only strictly below the limit; a
+    utilisation within 1e-9 relative of 1.0 (``common.limits.within_limit``)
+    counts as at the limit and fails. Before #5704 the check divided p_p by
+    1.3, a divisor with no source in either edition.
 
-    If this check fails, buckle arrestors are required at intervals along
-    the pipeline to limit propagation length.
+    Internal pressure is taken as zero (empty pipe, as during installation),
+    so p_o - p_i = p_water. For a pipe with a known internal pressure, form
+    the net pressure ``p_o - p_i`` [MPa] yourself and compare it with
+    ``api_arrestor_limit(D, t, SMYS)["pressure"]`` [MPa]; that helper takes
+    no pressure argument. Positive internal pressure delays the trigger to a
+    greater depth. Contents alone do not establish p_i: use a pressure that is
+    actually maintained, or take p_i = 0.
+
+    ``arrestors_required`` is this module's decision rule, not a requirement
+    of the standard: the 2009 clause permits arrestors ("may be used") once
+    the condition is met. True means the pipe is flagged for an arrestor
+    assessment: arrestor spacing, or a heavier wall that clears the limit.
 
     Args:
         depth:   Water depth [m].
@@ -952,8 +980,9 @@ def api_propagating_buckle_check(
         - ``utilization`` (float): p_water / p_p_allowable.
         - ``p_water`` (float): Hydrostatic pressure at depth [MPa].
         - ``p_p`` (float): Propagating buckle pressure [MPa].
-        - ``p_p_allowable`` (float): p_p / DF_PROPAGATION [MPa].
-        - ``arrestors_required`` (bool): True when check fails.
+        - ``p_p_allowable`` (float): FP_ARRESTOR * p_p [MPa].
+        - ``arrestors_required`` (bool): True when the check fails, that is
+          when p_water >= f_p p_p; the pipe is flagged for arrestor assessment.
     """
     _require_api_inputs({}, {"D": D, "t": t, "SMYS": SMYS, "rho_sw": rho_sw})
     # api_water_pressure returns 0 for a depth <= 0, which would pass any pipe.
@@ -961,9 +990,10 @@ def api_propagating_buckle_check(
         raise ValueError(f"depth must be finite and >= 0 m, got {depth}")
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
     p_p = api_propagating_buckle_pressure(D=D, t=t, SMYS=SMYS)
-    p_p_allowable = p_p / DF_PROPAGATION
+    p_p_allowable = FP_ARRESTOR * p_p
     utilization = p_water / p_p_allowable if p_p_allowable > 0.0 else float("inf")
-    check_passes = within_limit(utilization, 1.0)
+    # Strictly below: Eq. (18) includes equality in the arrestor condition.
+    check_passes = not within_limit(1.0, utilization)
 
     return {
         "pass": check_passes,
@@ -978,14 +1008,17 @@ def api_propagating_buckle_check(
 # ---------------------------------------------------------------------------
 # Extended checks — re-exported for backward compatibility
 # ---------------------------------------------------------------------------
-# DNV-ST-F101 collapse / propagating buckle / combined loading
-from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (  # noqa: E402
-    dnv_collapse_pressure,
-    dnv_external_collapse_check,
-    dnv_propagating_buckle_pressure,
-    dnv_propagating_buckle_check,
-    dnv_combined_loading_check,
-)
+# DNV-ST-F101 collapse / propagating buckle / combined loading.
+# pipeline_pressure_dnv imports this module, so its names are resolved on first
+# access (PEP 562) as well; an eager import here made
+# ``import pipeline_pressure_dnv`` in a fresh interpreter fail (#5797).
+_DNV_NAMES = frozenset({
+    "dnv_collapse_pressure",
+    "dnv_external_collapse_check",
+    "dnv_propagating_buckle_pressure",
+    "dnv_propagating_buckle_check",
+    "dnv_combined_loading_check",
+})
 
 # API RP 1111 internal pressure / combined loading + config workflow.
 # pipeline_pressure_workflow imports this module, so its names are resolved on
@@ -1003,6 +1036,13 @@ _WORKFLOW_NAMES = frozenset({
 from typing import TYPE_CHECKING  # noqa: E402
 
 if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily below
+    from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (
+        dnv_collapse_pressure,
+        dnv_combined_loading_check,
+        dnv_external_collapse_check,
+        dnv_propagating_buckle_check,
+        dnv_propagating_buckle_pressure,
+    )
     from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (
         DF_BURST,
         WallThicknessSizingWorkflow,
@@ -1014,6 +1054,12 @@ if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily below
 
 
 def __getattr__(name: str):
+    if name in _DNV_NAMES:
+        from digitalmodel.subsea.pipeline import pipeline_pressure_dnv
+
+        value = getattr(pipeline_pressure_dnv, name)
+        globals()[name] = value
+        return value
     if name in _WORKFLOW_NAMES:
         from digitalmodel.subsea.pipeline import pipeline_pressure_workflow
 
@@ -1024,8 +1070,8 @@ def __getattr__(name: str):
 
 __all__ = [
     # Constants
-    "GAMMA_SC", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
-    "DF_COLLAPSE", "DF_PROPAGATION", "FP_ARRESTOR", "DF_BURST",
+    "GAMMA_SC", "GAMMA_SC_BUCKLING", "GAMMA_M", "GAMMA_INC", "ALPHA_U", "ALPHA_SPT_LOW",
+    "DF_COLLAPSE", "FP_ARRESTOR", "DF_BURST",
     # Data classes
     "PipeGeometry", "PipeMaterial",
     # Material library

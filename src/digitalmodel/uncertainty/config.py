@@ -31,6 +31,7 @@ class EvaluatorConfig(BaseModel):
 
     builtin: NonEmptyStr | None = None
     dotted_path: NonEmptyStr | None = None
+    constants: dict[NonEmptyStr, FiniteFloat] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _exactly_one_dispatch_path(self) -> EvaluatorConfig:
