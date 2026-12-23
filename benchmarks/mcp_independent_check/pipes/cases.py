@@ -34,7 +34,6 @@ ABSENT = "absent"
 #   UKM     https://www.ukm.my/jkukm/wp-content/uploads/2022/3406/14.pdf
 #   PAT     https://patents.google.com/patent/US7234492B2/en
 #   DNV13   https://rules.dnv.com/docs/pdf/dnvpm/codes/docs/2013-10/OS-F101.pdf (also the 2000 and 2007 PDFs)
-#   SAI     https://compmech.unipv.it/wp-content/uploads/2020/10/saipem-pres2-2014.pdf
 #   TVB     https://www.phase-trans.msm.cam.ac.uk/2005/LINK/192.pdf
 #   KTH     https://www.diva-portal.org/smash/get/diva2:857656/FULLTEXT01.pdf
 #   CFR     https://www.ecfr.gov (49 CFR 192.105, 192.111, 195.106); 30 CFR 250.1002 (law.cornell.edu)
@@ -58,7 +57,7 @@ SOURCES = {
     "ORC, KTH. Safety factor applied to the strain term: ORC (assumed). D/t <= 50 limit: assumed",
     "api1111-propagation": "API RP 1111 (2009) 4.3.2.3 Eq. (18). 24 SMYS: PAT, UKM. Exponent 2.4: PAT "
     "(assumed). f_p 0.80: UKM (assumed)",
-    "dnv-f101-containment": "DNV-OS-F101 (2013) Sec. 5, p_b form, f_cb and t1: DNV13, SAI. alpha_U 0.96, "
+    "dnv-f101-containment": "DNV-OS-F101 (2013) Sec. 5, p_b form, f_cb and t1: DNV13, TVB. alpha_U 0.96, "
     "gamma_m 1.15, gamma_SC 1.046/1.138/1.308, gamma_inc 1.10, low-class test 1.03: DNV13 only (assumed)",
     "dnv-f101-collapse": "DNV-OS-F101 (2013) Sec. 5 D400, cubic (Eq. 5.11 in 2013, 5.10 in 2007), p_el, p_p = "
     "f_y alpha_fab 2t/D, f_0: DNV13, KTH, TVB. f_y = 0.96 SMYS (Eq. 5.4): DNV13 only (assumed)",
