@@ -46,6 +46,26 @@ _FAVOURABLE_FUNCTIONAL_STATES = ("ULS", "ULS_Local")
 _C_MN_DERATING_POINTS = ((50.0, 0.0), (100.0, 30.0), (150.0, 50.0), (200.0, 70.0))
 _MPA_PER_KSI = 6.894757293168361
 
+#: gamma_eps for pipe WITHOUT supplementary requirement U, DNV-OS-F101
+#: (January 2000, amended October 2005) Sec. 5 Table 5-8, p. 39 (#5704). The
+#: ini row ``resistanceFactors.gammae`` (2.0/2.5/3.3) is the row for pipe with
+#: supplementary requirement U. Pass a value as ``gammaEpsilon`` to use it.
+GAMMA_EPSILON_2005_WITHOUT_U = {"low": 2.1, "medium": 2.6, "high": 3.5}
+
+
+def _gamma_epsilon(value):
+    """Caller gamma_eps as float, None when not given; refuses non-numbers."""
+    if value is None:
+        return None
+    try:
+        valid = not isinstance(value, (bool, str)) and math.isfinite(float(value))
+        valid = valid and float(value) > 0
+    except (TypeError, ValueError):
+        valid = False
+    if not valid:
+        raise ValueError(f"gammaEpsilon must be a finite number > 0; got {value!r}")
+    return float(value)
+
 
 def _c_mn_yield_derating_mpa(temperature):
     """Linear interpolation of the Figure 2 C-Mn points; refuses above 200 C."""
@@ -618,6 +638,7 @@ class DNVOSF101Pipe(RigidPipe):
         limitState="ULS",
         pipeCondition="Cold",
         conditionEffect="Other",
+        gammaEpsilon=None,
     ):
         """Displacement-controlled local buckling.
 
@@ -630,7 +651,13 @@ class DNVOSF101Pipe(RigidPipe):
         ``pipeCondition`` is deprecated and ignored: strengths always come
         from _characteristicStrengths (temperature de-rated). The parameter
         is kept because existing callers pass it positionally.
+
+        ``gammaEpsilon`` overrides the strain resistance factor; None keeps the
+        ini row for ``safetyClass``. For pipe without supplementary requirement
+        U under the 2000/2005 edition, pass
+        ``GAMMA_EPSILON_2005_WITHOUT_U[safetyClass]``.
         """
+        gammae = _gamma_epsilon(gammaEpsilon)
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
@@ -651,6 +678,8 @@ class DNVOSF101Pipe(RigidPipe):
             self.localBucklingCombinedLoadingDisplacementControlledCheckPass = None
             return
 
+        if gammae is None:
+            gammae = self.Parameters.resistanceFactors.gammae[safetyClass]
         alphah = self._strainCapacityCoefficient("alphah")
         alphagw = self._strainCapacityCoefficient("alphagw")
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
@@ -683,7 +712,6 @@ class DNVOSF101Pipe(RigidPipe):
                 self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = None
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = None
                 return
-            gammae = self.Parameters.resistanceFactors.gammae[safetyClass]
             criteria["D608"] = (esd * gammae, ec)
         if checkD609:
             ec = 0.78 * (self.tOverDRatio - 0.01) * alphah**-1.5 * alphagw
@@ -694,7 +722,7 @@ class DNVOSF101Pipe(RigidPipe):
                 * self.Parameters.materialResistanceFactors[limitState]
             )
             LHS = (
-                esd / ec * self.Parameters.resistanceFactors.gammae[safetyClass]
+                esd / ec * gammae
             ) ** 0.8 + pressureTerm
             criteria["D609"] = (LHS, 1)
 
