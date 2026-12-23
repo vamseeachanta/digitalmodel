@@ -1,0 +1,63 @@
+# SW-01 of docs/domains/cfd/cfd-programme-2026-12-cases.yaml (AIC-15, issue 5855). Read by make_case.py and reduce.py.
+id: SW-01
+name: LV switchboard compartment, Joule-heated busbars, natural convection and radiation
+comparison: calculation comparison with IEC TR 60890 (2014 and 2022 editions), not a validation against measurement
+solver: chtMultiRegionSimpleFoam (OpenFOAM v2606)
+enclosure_m:            # generic closed enclosure, no ventilation openings, free-standing, all sides exposed
+  width: 0.6
+  depth: 0.6
+  height: 1.0
+  sheet_thickness: 0.002
+  sheet_conductivity: 50.0      # W/m/K, mild steel; assumed
+  emissivity_outside: 0.9       # painted steel; assumed
+busbars:                # three vertical phase bars, flat faces towards each other, centred in the enclosure
+  thickness_m: 0.010
+  width_m: 0.060
+  pitch_m: 0.100
+  z_bottom_m: 0.05
+  z_top_m: 0.95
+  current_a: 1250
+  resistivity_at_c: 70          # conductor temperature on which the losses are based (as IEC TR 60890 Annex I tables)
+  ac_resistance_factor: 1.0     # skin and proximity effect left out; the heat is the case input, the current is for orientation
+copper:
+  resistivity_20c_ohm_m: 1.7241e-8   # annealed copper standard, 1/58 ohm mm2/m
+  alpha_per_k: 0.00393
+  conductivity_w_mk: 390.0
+  density: 8933.0
+  cp: 385.0
+ambient_c: 35.0                 # daily average ambient of IEC 61439-1 service conditions
+air: {mol_weight: 28.96, cp: 1007.0, mu: 1.93e-5, pr: 0.704}   # constant, at about 45 degC
+radiation:
+  model: viewFactor
+  emissivity_enclosure: 0.9     # painted steel, inside; assumed
+  emissivity_bars: 0.5          # oxidised copper; assumed, varied on the coarse grid
+  faces_per_patch_after_agglomeration: 60
+  solver_freq: 1                # every iteration: a slower update let the adiabatic floor oscillate and broke the heat balance
+  qr_relaxation_at_walls: 0.5
+outside:                        # correlations of make_case.py at the solved wall temperatures, two coarse passes; fixed for every grid
+  h_wall_w_m2k: 2.61
+  h_roof_w_m2k: 3.81
+turbulence: {model: kOmegaSST, k0: 1.0e-4, omega0: 0.1}
+relaxation: {p_rgh: 0.7, U: 0.3, h: 0.7, turbulence: 0.7, qr: 0.7}
+monitor_heights: [0.25, 0.5, 0.75, 0.9, 0.975]   # fractions of the inside height; plane-averaged air temperature
+grids:
+  scale: {coarse: 1.0, medium: 1.26, fine: 1.587}    # cells in every direction; about 2x cells per step
+  iterations: {coarse: 3000, medium: 3000, fine: 3000}
+iec_tr_60890:                   # values only; see README for sources and status
+  clause_formulas: 5.3.2 to 5.3.4 and Table 1 (2022); 5.2 and Table 1 (2014)
+  surface_factor_b: {exposed_top: 1.4, exposed_side: 0.9, floor: 0.0}   # Table 3
+  factor_d_no_partitions: 1.00                                          # Table 4
+  exponent_x_no_ventilation: 0.804                                       # Table 1
+  k_from_figure_3:                                                       # read from the 2014 preview at 0.5 m2 steps; +-0.01
+    - [1.5, 0.46]
+    - [2.0, 0.35]
+    - [2.5, 0.28]
+    - [3.0, 0.23]
+    - [3.5, 0.20]
+    - [4.0, 0.185]
+  c_at_f_2p8_all_sides_free: 1.3185   # forum post, not the report itself: assumed
+pass:                           # proposed for a calculation comparison
+  mid_height_rise_within_pct_of_iec: 25
+  grid_uncertainty_mid_height_rise_pct: 5
+  heat_balance_pct: 1
+p_rgh_rel_tol: 0.001             # tight, to keep the local mass error and with it the heat balance error small

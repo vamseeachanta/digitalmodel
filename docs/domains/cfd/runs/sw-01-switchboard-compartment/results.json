@@ -1,0 +1,1152 @@
+{
+ "case": "SW-01",
+ "comparison": "calculation comparison with IEC TR 60890; not validation",
+ "window_iterations": 500,
+ "grids": {
+  "coarse": {
+   "setup": {
+    "case": "SW-01",
+    "grid": "coarse",
+    "refinement": 1.0,
+    "cells": {
+     "air": 98400,
+     "bars": 2376
+    },
+    "power": {
+     "resistivity_ohm_m": 2.0628856499999998e-08,
+     "resistance_per_bar_ohm": 3.094328475e-05,
+     "per_bar_w": 48.348882421875,
+     "total_w": 145.04664726562498
+    },
+    "h_out_wall": 2.61,
+    "h_out_roof": 3.81,
+    "ambient_k": 308.15,
+    "iterations": 3000,
+    "ranks": 4,
+    "emissivity_bars": 0.5,
+    "emissivity_enclosure": 0.9
+   },
+   "manifest": {
+    "solver": "chtMultiRegionSimpleFoam",
+    "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+    "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "ranks": 4,
+    "partition": "hierarchical",
+    "partition_md5": "fe2ef0724c4cbbaf6dcb400d627f309a",
+    "cells": {
+     "air": 98400,
+     "bars": 2376
+    },
+    "cells_total": 100776,
+    "steps": 3000,
+    "finished": true,
+    "wall_s": {
+     "blockMesh": 0.6,
+     "splitMeshRegions": 0.4,
+     "decomposePar": 0.8,
+     "faceAgglomerate": 0.9,
+     "viewFactorsGen": 2.0,
+     "solver": 505.9
+    },
+    "us_per_cell_step": 1.673,
+    "machine_state": "shared 8-core host, run under nice with 4 ranks; rates are upper bounds",
+    "start_from": "coarseD"
+   },
+   "air_rise_K": {
+    "0.25": {
+     "mean": 6.9882089242000225,
+     "half_range": 0.07375812499998347,
+     "drift": 0.04946789479999758,
+     "samples": 50
+    },
+    "0.5": {
+     "mean": 10.78708583420002,
+     "half_range": 0.08651307499999916,
+     "drift": 0.05272550759999817,
+     "samples": 50
+    },
+    "0.75": {
+     "mean": 15.782793448600023,
+     "half_range": 0.18979390000001217,
+     "drift": 0.11146440279999759,
+     "samples": 50
+    },
+    "0.9": {
+     "mean": 19.259622485000023,
+     "half_range": 0.20849296500000492,
+     "drift": 0.21712863240000146,
+     "samples": 50
+    },
+    "0.975": {
+     "mean": 21.032024410000027,
+     "half_range": 0.25094522999998503,
+     "drift": 0.15307455199998898,
+     "samples": 50
+    }
+   },
+   "air_mean_rise_K": {
+    "mean": 11.500080966600025,
+    "half_range": 0.07153489999998897,
+    "drift": 0.07768048200000344,
+    "samples": 50
+   },
+   "bars_mean_rise_K": {
+    "mean": 52.42821337220002,
+    "half_range": 0.06244133999999235,
+    "drift": 0.03656724759999719,
+    "samples": 50
+   },
+   "bars_max_rise_K": {
+    "mean": 54.781710463400024,
+    "half_range": 0.17559408500000018,
+    "drift": 0.036888201200000026,
+    "samples": 50
+   },
+   "outside": {
+    "wall_rise_K": 5.535091367600046,
+    "roof_rise_K": 8.287451398400037,
+    "loss_walls_W": 116.18359179892173,
+    "loss_roof_W": 29.91963341307122,
+    "h_wall_suggested": 2.6060265952626223,
+    "h_roof_suggested": 3.7926275272644245,
+    "h_wall_used": 2.61,
+    "h_roof_used": 3.81,
+    "radiative_part_of_loss": 0.6848879920488363
+   },
+   "heat_balance": {
+    "power_W": 145.04664726562498,
+    "outer_surfaces_W": 146.10322521199294,
+    "error_pct": 0.728440102743666,
+    "bars_solid_side_W": 145.0470041026,
+    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+   },
+   "radiation": {
+    "net_absorbed_W": {
+     "walls": 62.89110792596001,
+     "roof": 3.141868421516,
+     "floor": 2.02898733901,
+     "air_to_bars": -69.70902574548
+    },
+    "bars_radiated_W": 69.70902574548,
+    "bars_radiated_share": 0.48059729100681214,
+    "closure_W": -1.6470620589939982
+   },
+   "y_plus": {
+    "walls": {
+     "min": 0.23262477908,
+     "max": 5.4520290518,
+     "mean": 3.0370628157
+    },
+    "floor": {
+     "min": 0.18726287407,
+     "max": 2.9794052678,
+     "mean": 1.9189734055
+    },
+    "roof": {
+     "min": 0.90429752835,
+     "max": 8.5724901184,
+     "mean": 5.3366818659
+    },
+    "air_to_bars": {
+     "min": 1.8175246302,
+     "max": 7.5028357711,
+     "mean": 5.5773281215
+    }
+   },
+   "iec": {
+    "A_e_m2": 2.664,
+    "f": 2.7777777777777777,
+    "k": 0.2636,
+    "d": 1.0,
+    "x": 0.804,
+    "c": 1.3185,
+    "P_W": 145.04664726562498,
+    "dt_0p5_K": 14.414433947203065,
+    "dt_0p75_K": 16.709932553295154,
+    "dt_1p0_K": 19.005431159387243,
+    "k_read_uncertainty": 0.01,
+    "dt_0p5_band_K": [
+     13.867604131300066,
+     14.961263763106066
+    ]
+   },
+   "against_iec_pct": {
+    "dt_0p5_K": -25.164693433604345,
+    "dt_1p0_K": 10.66323217619718
+   },
+   "c_cfd": 1.9497410823708143
+  },
+  "medium": {
+   "setup": {
+    "case": "SW-01",
+    "grid": "medium",
+    "refinement": 1.26,
+    "cells": {
+     "air": 206360,
+     "bars": 5280
+    },
+    "power": {
+     "resistivity_ohm_m": 2.0628856499999998e-08,
+     "resistance_per_bar_ohm": 3.094328475e-05,
+     "per_bar_w": 48.348882421875,
+     "total_w": 145.04664726562498
+    },
+    "h_out_wall": 2.61,
+    "h_out_roof": 3.81,
+    "ambient_k": 308.15,
+    "iterations": 1400,
+    "ranks": 4,
+    "emissivity_bars": 0.5,
+    "emissivity_enclosure": 0.9
+   },
+   "manifest": {
+    "solver": "chtMultiRegionSimpleFoam",
+    "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+    "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "ranks": 4,
+    "partition": "hierarchical",
+    "partition_md5": "bca56e2a052d485d93d13c2445ea92a0",
+    "cells": {
+     "air": 206360,
+     "bars": 5280
+    },
+    "cells_total": 211640,
+    "steps": 3000,
+    "finished": true,
+    "wall_s": {
+     "blockMesh": 0.8,
+     "splitMeshRegions": 1.0,
+     "decomposePar": 1.1,
+     "faceAgglomerate": 1.0,
+     "viewFactorsGen": 4.1,
+     "solver": 860.2
+    },
+    "us_per_cell_step": 1.355,
+    "machine_state": "shared 8-core host, run under nice with 4 ranks; rates are upper bounds",
+    "start_from": "coarse",
+    "restarts": 1
+   },
+   "air_rise_K": {
+    "0.25": {
+     "mean": 6.779601486200017,
+     "half_range": 0.05649018500000125,
+     "drift": 0.03593791959999848,
+     "samples": 50
+    },
+    "0.5": {
+     "mean": 10.519471200000021,
+     "half_range": 0.058321169999999256,
+     "drift": 0.0433834303999987,
+     "samples": 50
+    },
+    "0.75": {
+     "mean": 15.141210899800022,
+     "half_range": 0.0945665300000087,
+     "drift": -0.023383078800005563,
+     "samples": 50
+    },
+    "0.9": {
+     "mean": 18.795284053200024,
+     "half_range": 0.16062023500001033,
+     "drift": -0.10548940400000006,
+     "samples": 50
+    },
+    "0.975": {
+     "mean": 20.545373565000023,
+     "half_range": 0.13534260999998082,
+     "drift": -0.08701576200000005,
+     "samples": 50
+    }
+   },
+   "air_mean_rise_K": {
+    "mean": 11.200033679200024,
+    "half_range": 0.024500964999987218,
+    "drift": -0.0009145640000038924,
+    "samples": 50
+   },
+   "bars_mean_rise_K": {
+    "mean": 52.74047161500003,
+    "half_range": 0.08212499000001117,
+    "drift": -0.03163957639999637,
+    "samples": 50
+   },
+   "bars_max_rise_K": {
+    "mean": 55.18021033080003,
+    "half_range": 0.34800405999999384,
+    "drift": -0.1368778399999968,
+    "samples": 50
+   },
+   "outside": {
+    "wall_rise_K": 5.409708538600057,
+    "roof_rise_K": 8.425759370000037,
+    "loss_walls_W": 113.50330036018435,
+    "loss_roof_W": 30.431601006630505,
+    "h_wall_suggested": 2.5883567131617355,
+    "h_roof_suggested": 3.807720726307584,
+    "h_wall_used": 2.61,
+    "h_roof_used": 3.81,
+    "radiative_part_of_loss": 0.684279591633777
+   },
+   "heat_balance": {
+    "power_W": 145.04664726562498,
+    "outer_surfaces_W": 143.93490136681487,
+    "error_pct": -0.7664747305562769,
+    "bars_solid_side_W": 145.04700226519998,
+    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+   },
+   "radiation": {
+    "net_absorbed_W": {
+     "walls": 63.39234244445999,
+     "roof": 2.486199620806,
+     "floor": 2.04332694721,
+     "air_to_bars": -70.14092598899998
+    },
+    "bars_radiated_W": 70.14092598899998,
+    "bars_radiated_share": 0.4835749554455429,
+    "closure_W": -2.21905697652399
+   },
+   "y_plus": {
+    "walls": {
+     "min": 0.10158944845,
+     "max": 4.8420250172,
+     "mean": 2.5096908179
+    },
+    "floor": {
+     "min": 0.072626820244,
+     "max": 3.1798856289,
+     "mean": 1.9198904605
+    },
+    "roof": {
+     "min": 0.77306298562,
+     "max": 7.131208297,
+     "mean": 4.1371362143
+    },
+    "air_to_bars": {
+     "min": 1.3031694019,
+     "max": 6.7836212155,
+     "mean": 4.8636346387
+    }
+   },
+   "iec": {
+    "A_e_m2": 2.664,
+    "f": 2.7777777777777777,
+    "k": 0.2636,
+    "d": 1.0,
+    "x": 0.804,
+    "c": 1.3185,
+    "P_W": 145.04664726562498,
+    "dt_0p5_K": 14.414433947203065,
+    "dt_0p75_K": 16.709932553295154,
+    "dt_1p0_K": 19.005431159387243,
+    "k_read_uncertainty": 0.01,
+    "dt_0p5_band_K": [
+     13.867604131300066,
+     14.961263763106066
+    ]
+   },
+   "against_iec_pct": {
+    "dt_0p5_K": -27.021267442547135,
+    "dt_1p0_K": 8.102643884783255
+   },
+   "c_cfd": 1.9530804518957172
+  },
+  "fine": {
+   "setup": {
+    "case": "SW-01",
+    "grid": "fine",
+    "refinement": 1.587,
+    "cells": {
+     "air": 392448,
+     "bars": 10500
+    },
+    "power": {
+     "resistivity_ohm_m": 2.0628856499999998e-08,
+     "resistance_per_bar_ohm": 3.094328475e-05,
+     "per_bar_w": 48.348882421875,
+     "total_w": 145.04664726562498
+    },
+    "h_out_wall": 2.61,
+    "h_out_roof": 3.81,
+    "ambient_k": 308.15,
+    "iterations": 800,
+    "ranks": 4,
+    "emissivity_bars": 0.5,
+    "emissivity_enclosure": 0.9
+   },
+   "manifest": {
+    "solver": "chtMultiRegionSimpleFoam",
+    "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+    "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "ranks": 4,
+    "partition": "hierarchical",
+    "partition_md5": "2050fcab8bf5cd5b357143c809f6b2cb",
+    "cells": {
+     "air": 392448,
+     "bars": 10500
+    },
+    "cells_total": 402948,
+    "steps": 3000,
+    "finished": true,
+    "wall_s": {
+     "blockMesh": 1.4,
+     "splitMeshRegions": 1.2,
+     "decomposePar": 1.9,
+     "faceAgglomerate": 1.0,
+     "viewFactorsGen": 7.9,
+     "solver": 2413.0
+    },
+    "us_per_cell_step": 1.996,
+    "machine_state": "shared 8-core host, run under nice with 4 ranks; rates are upper bounds",
+    "start_from": "medium",
+    "restarts": 4
+   },
+   "air_rise_K": {
+    "0.25": {
+     "mean": 6.871075356000026,
+     "half_range": 0.036876855000002706,
+     "drift": -0.012861142400006464,
+     "samples": 50
+    },
+    "0.5": {
+     "mean": 10.443863672600024,
+     "half_range": 0.033458400000000665,
+     "drift": -0.012193445999999497,
+     "samples": 50
+    },
+    "0.75": {
+     "mean": 15.233494447600032,
+     "half_range": 0.03719145499999854,
+     "drift": -0.01591954960000308,
+     "samples": 50
+    },
+    "0.9": {
+     "mean": 18.672252015200023,
+     "half_range": 0.05549215500002447,
+     "drift": 0.006212963999995935,
+     "samples": 50
+    },
+    "0.975": {
+     "mean": 20.88843494380002,
+     "half_range": 0.16225444500000208,
+     "drift": -0.016514370000002998,
+     "samples": 50
+    }
+   },
+   "air_mean_rise_K": {
+    "mean": 11.248503200200021,
+    "half_range": 0.01432762499999285,
+    "drift": -0.011512464400000866,
+    "samples": 50
+   },
+   "bars_mean_rise_K": {
+    "mean": 53.14004189240002,
+    "half_range": 0.038611190000011675,
+    "drift": -0.010618358399995032,
+    "samples": 50
+   },
+   "bars_max_rise_K": {
+    "mean": 55.615562027000024,
+    "half_range": 0.1035713799999769,
+    "drift": -0.03380732760000171,
+    "samples": 50
+   },
+   "outside": {
+    "wall_rise_K": 5.468351858400013,
+    "roof_rise_K": 8.455332873399982,
+    "loss_walls_W": 114.75662762035425,
+    "loss_roof_W": 30.541126578535334,
+    "h_wall_suggested": 2.5966572728251602,
+    "h_roof_suggested": 3.81092220815714,
+    "h_wall_used": 2.61,
+    "h_roof_used": 3.81,
+    "radiative_part_of_loss": 0.6844335904365719
+   },
+   "heat_balance": {
+    "power_W": 145.04664726562498,
+    "outer_surfaces_W": 145.29775419888958,
+    "error_pct": 0.17312150125383674,
+    "bars_solid_side_W": 145.0469980066,
+    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+   },
+   "radiation": {
+    "net_absorbed_W": {
+     "walls": 66.49776066548,
+     "roof": 2.615117452628,
+     "floor": 2.1438284152900002,
+     "air_to_bars": -71.28656622423999
+    },
+    "bars_radiated_W": 71.28656622423999,
+    "bars_radiated_share": 0.4914733816197239,
+    "closure_W": -0.02985969084198903
+   },
+   "y_plus": {
+    "walls": {
+     "min": 0.10019265323,
+     "max": 3.8501056699,
+     "mean": 2.1051817231
+    },
+    "floor": {
+     "min": 0.078946857994,
+     "max": 2.3780564163,
+     "mean": 1.4127753157
+    },
+    "roof": {
+     "min": 0.17686561644,
+     "max": 7.0630850746,
+     "mean": 3.9983322995
+    },
+    "air_to_bars": {
+     "min": 1.3440318295,
+     "max": 5.9245350725,
+     "mean": 4.1877923196
+    }
+   },
+   "iec": {
+    "A_e_m2": 2.664,
+    "f": 2.7777777777777777,
+    "k": 0.2636,
+    "d": 1.0,
+    "x": 0.804,
+    "c": 1.3185,
+    "P_W": 145.04664726562498,
+    "dt_0p5_K": 14.414433947203065,
+    "dt_0p75_K": 16.709932553295154,
+    "dt_1p0_K": 19.005431159387243,
+    "k_read_uncertainty": 0.01,
+    "dt_0p5_band_K": [
+     13.867604131300066,
+     14.961263763106066
+    ]
+   },
+   "against_iec_pct": {
+    "dt_0p5_K": -27.545793953105445,
+    "dt_1p0_K": 9.907714108778421
+   },
+   "c_cfd": 2.000067752569562
+  }
+ },
+ "grid_study": {
+  "cells": [
+   100776,
+   211640,
+   402948
+  ],
+  "refinement_ratios": [
+   1.2806001415823902,
+   1.2394159589020828
+  ],
+  "items": {
+   "air rise at 0.5 h (K)": {
+    "coarse": 10.78708583420002,
+    "medium": 10.519471200000021,
+    "fine": 10.443863672600024,
+    "ratio": 1.2598397725304125,
+    "change_fine_pct": 0.7239421134762336,
+    "R": 0.28252388971932174,
+    "state": "monotonic",
+    "order": 5.472193600566066,
+    "order_used": 2.0,
+    "extrapolated": 10.315103437696273,
+    "U_fine_pct": 1.5410991437196653,
+    "U_iterative_fine_pct": 0.320364197090971,
+    "U_numerical_fine_pct": 1.5740456758147865
+   },
+   "air rise at 0.975 h (K)": {
+    "coarse": 21.032024410000027,
+    "medium": 20.545373565000023,
+    "fine": 20.88843494380002,
+    "ratio": 1.2598397725304125,
+    "change_fine_pct": 1.6423508018815143,
+    "R": -0.7049435592781016,
+    "state": "oscillatory",
+    "U_fine_pct": 1.1648810605230338,
+    "U_iterative_fine_pct": 0.7767668829021652,
+    "U_numerical_fine_pct": 1.4001123796105845
+   },
+   "air rise at 0.75 h (K)": {
+    "coarse": 15.782793448600023,
+    "medium": 15.141210899800022,
+    "fine": 15.233494447600032,
+    "ratio": 1.2598397725304125,
+    "change_fine_pct": 0.6057936878333833,
+    "R": -0.14383737209282682,
+    "state": "oscillatory",
+    "U_fine_pct": 2.105828544484352,
+    "U_iterative_fine_pct": 0.24414263666113645,
+    "U_numerical_fine_pct": 2.1199338399584398
+   },
+   "air mean rise (K)": {
+    "coarse": 11.500080966600025,
+    "medium": 11.200033679200024,
+    "fine": 11.248503200200021,
+    "ratio": 1.2598397725304125,
+    "change_fine_pct": 0.4308975170948593,
+    "R": -0.16153960737322567,
+    "state": "oscillatory",
+    "U_fine_pct": 1.3337209496222853,
+    "U_iterative_fine_pct": 0.1273736135820993,
+    "U_numerical_fine_pct": 1.3397893897543496
+   },
+   "bar mean rise (K)": {
+    "coarse": 52.42821337220002,
+    "medium": 52.74047161500003,
+    "fine": 53.14004189240002,
+    "ratio": 1.2598397725304125,
+    "change_fine_pct": 0.751919387284363,
+    "R": 1.2796148271925507,
+    "state": "divergent",
+    "U_fine_pct": null,
+    "U_iterative_fine_pct": 0.07265931419134573,
+    "U_numerical_fine_pct": null
+   },
+   "bar max rise (K)": {
+    "coarse": 54.781710463400024,
+    "medium": 55.18021033080003,
+    "fine": 55.615562027000024,
+    "ratio": 1.2598397725304125,
+    "change_fine_pct": 0.7827875514206645,
+    "R": 1.092476389115076,
+    "state": "divergent",
+    "U_fine_pct": null,
+    "U_iterative_fine_pct": 0.18622733678335476,
+    "U_numerical_fine_pct": null
+   }
+  }
+ },
+ "checks_on_fine_grid": {
+  "mid_height_rise_against_iec_pct": -27.545793953105445,
+  "mid_height_rise_within_limit": false,
+  "numerical_uncertainty_mid_height_pct": 1.5740456758147865,
+  "numerical_uncertainty_within_limit": true,
+  "heat_balance_pct_all_grids": [
+   0.728440102743666,
+   -0.7664747305562769,
+   0.17312150125383674
+  ],
+  "heat_balance_within_limit": true
+ },
+ "sensitivity_coarse": {
+  "eps_bars_0p1": {
+   "setup": {
+    "case": "SW-01",
+    "grid": "coarse",
+    "refinement": 1.0,
+    "cells": {
+     "air": 98400,
+     "bars": 2376
+    },
+    "power": {
+     "resistivity_ohm_m": 2.0628856499999998e-08,
+     "resistance_per_bar_ohm": 3.094328475e-05,
+     "per_bar_w": 48.348882421875,
+     "total_w": 145.04664726562498
+    },
+    "h_out_wall": 2.61,
+    "h_out_roof": 3.81,
+    "ambient_k": 308.15,
+    "iterations": 1500,
+    "ranks": 4,
+    "emissivity_bars": 0.1,
+    "emissivity_enclosure": 0.9
+   },
+   "manifest": {
+    "solver": "chtMultiRegionSimpleFoam",
+    "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+    "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "ranks": 4,
+    "partition": "hierarchical",
+    "partition_md5": "fe2ef0724c4cbbaf6dcb400d627f309a",
+    "cells": {
+     "air": 98400,
+     "bars": 2376
+    },
+    "cells_total": 100776,
+    "steps": 1500,
+    "finished": true,
+    "wall_s": {
+     "blockMesh": 0.7,
+     "splitMeshRegions": 0.6,
+     "decomposePar": 0.6,
+     "faceAgglomerate": 1.1,
+     "viewFactorsGen": 2.0,
+     "solver": 290.4
+    },
+    "us_per_cell_step": 1.921,
+    "machine_state": "shared 8-core host, run under nice with 4 ranks; rates are upper bounds",
+    "start_from": "coarse"
+   },
+   "air_rise_K": {
+    "0.25": {
+     "mean": 6.812656489400026,
+     "half_range": 0.05787479999997913,
+     "drift": 0.024468492399996045,
+     "samples": 50
+    },
+    "0.5": {
+     "mean": 13.117559668400018,
+     "half_range": 0.12049325999998928,
+     "drift": 0.05403547359999905,
+     "samples": 50
+    },
+    "0.75": {
+     "mean": 20.74598979520002,
+     "half_range": 0.3050154199999895,
+     "drift": 0.09677416720000309,
+     "samples": 50
+    },
+    "0.9": {
+     "mean": 25.849488937000025,
+     "half_range": 0.21996031999998422,
+     "drift": 0.1816899324000012,
+     "samples": 50
+    },
+    "0.975": {
+     "mean": 28.388810872800022,
+     "half_range": 0.3330290800000171,
+     "drift": -0.07764325999999144,
+     "samples": 50
+    }
+   },
+   "air_mean_rise_K": {
+    "mean": 13.948448612800021,
+    "half_range": 0.10125754500000994,
+    "drift": 0.05892766400000227,
+    "samples": 50
+   },
+   "bars_mean_rise_K": {
+    "mean": 73.63015092280001,
+    "half_range": 0.07128241999998863,
+    "drift": -0.035656542399991054,
+    "samples": 50
+   },
+   "bars_max_rise_K": {
+    "mean": 77.07356535960002,
+    "half_range": 0.19387512499997683,
+    "drift": 0.01744944239997892,
+    "samples": 50
+   },
+   "outside": {
+    "wall_rise_K": 5.379472010400036,
+    "roof_rise_K": 9.939809092800033,
+    "loss_walls_W": 112.85727831636162,
+    "loss_roof_W": 36.0638001894149,
+    "h_wall_suggested": 2.584051750835385,
+    "h_roof_suggested": 3.9611281446948365,
+    "h_wall_used": 2.61,
+    "h_roof_used": 3.81,
+    "radiative_part_of_loss": 0.6821775983646637
+   },
+   "heat_balance": {
+    "power_W": 145.04664726562498,
+    "outer_surfaces_W": 148.9210785057765,
+    "error_pct": 2.671162217942369,
+    "bars_solid_side_W": 145.0469905944,
+    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+   },
+   "radiation": {
+    "net_absorbed_W": {
+     "walls": 26.369283892640006,
+     "roof": -3.799755946758001,
+     "floor": 1.142936654224,
+     "air_to_bars": -24.374246519859998
+    },
+    "bars_radiated_W": 24.374246519859998,
+    "bars_radiated_share": 0.16804419115750577,
+    "closure_W": -0.6617819197539934
+   },
+   "y_plus": {
+    "walls": {
+     "min": 0.28522967533,
+     "max": 6.3083364159,
+     "mean": 3.2991972493
+    },
+    "floor": {
+     "min": 0.22973921212,
+     "max": 2.7822441516,
+     "mean": 1.7116380263
+    },
+    "roof": {
+     "min": 0.82014991134,
+     "max": 9.5724761788,
+     "mean": 5.905040218
+    },
+    "air_to_bars": {
+     "min": 2.0022291456,
+     "max": 7.9541235008,
+     "mean": 5.928822302
+    }
+   },
+   "iec": {
+    "A_e_m2": 2.664,
+    "f": 2.7777777777777777,
+    "k": 0.2636,
+    "d": 1.0,
+    "x": 0.804,
+    "c": 1.3185,
+    "P_W": 145.04664726562498,
+    "dt_0p5_K": 14.414433947203065,
+    "dt_0p75_K": 16.709932553295154,
+    "dt_1p0_K": 19.005431159387243,
+    "k_read_uncertainty": 0.01,
+    "dt_0p5_band_K": [
+     13.867604131300066,
+     14.961263763106066
+    ]
+   },
+   "against_iec_pct": {
+    "dt_0p5_K": -8.997053117404509,
+    "dt_1p0_K": 49.372095979933086
+   },
+   "c_cfd": 2.1641838566351783,
+   "label": "bar emissivity 0.1"
+  },
+  "eps_bars_0p9": {
+   "setup": {
+    "case": "SW-01",
+    "grid": "coarse",
+    "refinement": 1.0,
+    "cells": {
+     "air": 98400,
+     "bars": 2376
+    },
+    "power": {
+     "resistivity_ohm_m": 2.0628856499999998e-08,
+     "resistance_per_bar_ohm": 3.094328475e-05,
+     "per_bar_w": 48.348882421875,
+     "total_w": 145.04664726562498
+    },
+    "h_out_wall": 2.61,
+    "h_out_roof": 3.81,
+    "ambient_k": 308.15,
+    "iterations": 1500,
+    "ranks": 4,
+    "emissivity_bars": 0.9,
+    "emissivity_enclosure": 0.9
+   },
+   "manifest": {
+    "solver": "chtMultiRegionSimpleFoam",
+    "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+    "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "ranks": 4,
+    "partition": "hierarchical",
+    "partition_md5": "fe2ef0724c4cbbaf6dcb400d627f309a",
+    "cells": {
+     "air": 98400,
+     "bars": 2376
+    },
+    "cells_total": 100776,
+    "steps": 1500,
+    "finished": true,
+    "wall_s": {
+     "blockMesh": 0.5,
+     "splitMeshRegions": 0.4,
+     "decomposePar": 0.6,
+     "faceAgglomerate": 0.9,
+     "viewFactorsGen": 2.1,
+     "solver": 324.0
+    },
+    "us_per_cell_step": 2.143,
+    "machine_state": "shared 8-core host, run under nice with 4 ranks; rates are upper bounds",
+    "start_from": "coarse"
+   },
+   "air_rise_K": {
+    "0.25": {
+     "mean": 7.27008176340002,
+     "half_range": 0.04627756000002137,
+     "drift": 0.009465215599996135,
+     "samples": 50
+    },
+    "0.5": {
+     "mean": 10.078503372800022,
+     "half_range": 0.07906212999998274,
+     "drift": -0.028534561599990127,
+     "samples": 50
+    },
+    "0.75": {
+     "mean": 13.929274906800028,
+     "half_range": 0.12812467000000538,
+     "drift": -0.029940647200000114,
+     "samples": 50
+    },
+    "0.9": {
+     "mean": 16.755169136000028,
+     "half_range": 0.15419220999999084,
+     "drift": 0.002193268799995707,
+     "samples": 50
+    },
+    "0.975": {
+     "mean": 17.93977852500002,
+     "half_range": 0.28795209000000455,
+     "drift": 0.035895730800003633,
+     "samples": 50
+    }
+   },
+   "air_mean_rise_K": {
+    "mean": 10.681784119600023,
+    "half_range": 0.04805924499999037,
+    "drift": -0.00919068320000882,
+    "samples": 50
+   },
+   "bars_mean_rise_K": {
+    "mean": 42.88419876480003,
+    "half_range": 0.08024558500000012,
+    "drift": 0.012819770400014363,
+    "samples": 50
+   },
+   "bars_max_rise_K": {
+    "mean": 45.24119758380002,
+    "half_range": 0.22603426499998136,
+    "drift": -0.03324672200000123,
+    "samples": 50
+   },
+   "outside": {
+    "wall_rise_K": 5.673236822600018,
+    "roof_rise_K": 7.529746120800041,
+    "loss_walls_W": 119.13934070421246,
+    "loss_roof_W": 27.122358237288307,
+    "h_wall_suggested": 2.625166062610582,
+    "h_roof_suggested": 3.7061706201657403,
+    "h_wall_used": 2.61,
+    "h_roof_used": 3.81,
+    "radiative_part_of_loss": 0.6864185527176181
+   },
+   "heat_balance": {
+    "power_W": 145.04664726562498,
+    "outer_surfaces_W": 146.26169894150075,
+    "error_pct": 0.8376971814113343,
+    "bars_solid_side_W": 145.04700190580002,
+    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+   },
+   "radiation": {
+    "net_absorbed_W": {
+     "walls": 78.03932953574001,
+     "roof": 6.2398269430580005,
+     "floor": 2.403247145778,
+     "air_to_bars": -88.70113046428
+    },
+    "bars_radiated_W": 88.70113046428,
+    "bars_radiated_share": 0.6115352001335196,
+    "closure_W": -2.018726839703989
+   },
+   "y_plus": {
+    "walls": {
+     "min": 0.14342853976,
+     "max": 5.2618260769,
+     "mean": 2.9321586746
+    },
+    "floor": {
+     "min": 0.11543568831,
+     "max": 3.102208869,
+     "mean": 1.9706171806
+    },
+    "roof": {
+     "min": 0.72242816909,
+     "max": 8.3409851363,
+     "mean": 5.0014411187
+    },
+    "air_to_bars": {
+     "min": 1.8056091543,
+     "max": 7.414208354,
+     "mean": 5.3654242498
+    }
+   },
+   "iec": {
+    "A_e_m2": 2.664,
+    "f": 2.7777777777777777,
+    "k": 0.2636,
+    "d": 1.0,
+    "x": 0.804,
+    "c": 1.3185,
+    "P_W": 145.04664726562498,
+    "dt_0p5_K": 14.414433947203065,
+    "dt_0p75_K": 16.709932553295154,
+    "dt_1p0_K": 19.005431159387243,
+    "k_read_uncertainty": 0.01,
+    "dt_0p5_band_K": [
+     13.867604131300066,
+     14.961263763106066
+    ]
+   },
+   "against_iec_pct": {
+    "dt_0p5_K": -30.080477598250578,
+    "dt_1p0_K": -5.607095284764807
+   },
+   "c_cfd": 1.7800042190208614,
+   "label": "bar emissivity 0.9"
+  },
+  "i1600": {
+   "setup": {
+    "case": "SW-01",
+    "grid": "coarse",
+    "refinement": 1.0,
+    "cells": {
+     "air": 98400,
+     "bars": 2376
+    },
+    "power": {
+     "resistivity_ohm_m": 2.0628856499999998e-08,
+     "resistance_per_bar_ohm": 3.094328475e-05,
+     "per_bar_w": 79.21480896,
+     "total_w": 237.64442688
+    },
+    "h_out_wall": 2.96,
+    "h_out_roof": 4.2,
+    "ambient_k": 308.15,
+    "iterations": 1500,
+    "ranks": 4,
+    "emissivity_bars": 0.5,
+    "emissivity_enclosure": 0.9
+   },
+   "manifest": {
+    "solver": "chtMultiRegionSimpleFoam",
+    "openfoam_build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+    "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "ranks": 4,
+    "partition": "hierarchical",
+    "partition_md5": "fe2ef0724c4cbbaf6dcb400d627f309a",
+    "cells": {
+     "air": 98400,
+     "bars": 2376
+    },
+    "cells_total": 100776,
+    "steps": 1500,
+    "finished": true,
+    "wall_s": {
+     "blockMesh": 0.8,
+     "splitMeshRegions": 1.0,
+     "decomposePar": 0.8,
+     "faceAgglomerate": 1.6,
+     "viewFactorsGen": 3.0,
+     "solver": 464.5
+    },
+    "us_per_cell_step": 3.073,
+    "machine_state": "shared 8-core host, run under nice with 4 ranks; rates are upper bounds",
+    "start_from": "coarse"
+   },
+   "air_rise_K": {
+    "0.25": {
+     "mean": 10.923263411400026,
+     "half_range": 0.12291987499997958,
+     "drift": -0.0907267748000038,
+     "samples": 50
+    },
+    "0.5": {
+     "mean": 16.821411641000026,
+     "half_range": 0.20573784000001183,
+     "drift": -0.22052200200000627,
+     "samples": 50
+    },
+    "0.75": {
+     "mean": 24.132381414600026,
+     "half_range": 0.32203125500001306,
+     "drift": -0.27611980679999704,
+     "samples": 50
+    },
+    "0.9": {
+     "mean": 29.217171516200025,
+     "half_range": 0.19518241000000103,
+     "drift": -0.15349795160000212,
+     "samples": 50
+    },
+    "0.975": {
+     "mean": 31.537090037800027,
+     "half_range": 0.4058153750000031,
+     "drift": -0.062090144399995495,
+     "samples": 50
+    }
+   },
+   "air_mean_rise_K": {
+    "mean": 17.726647473600018,
+    "half_range": 0.144142654999996,
+    "drift": -0.1629580151999903,
+    "samples": 50
+   },
+   "bars_mean_rise_K": {
+    "mean": 77.62705817320003,
+    "half_range": 0.1030387049999888,
+    "drift": 0.02607472159999702,
+    "samples": 50
+   },
+   "bars_max_rise_K": {
+    "mean": 81.15867294760002,
+    "half_range": 0.27482969999999796,
+    "drift": -0.036715658399998574,
+    "samples": 50
+   },
+   "outside": {
+    "wall_rise_K": 8.757706508199988,
+    "roof_rise_K": 12.505296052600045,
+    "loss_walls_W": 193.21479926695318,
+    "loss_roof_W": 47.480033494797524,
+    "h_wall_suggested": 2.984605232243643,
+    "h_roof_suggested": 4.18231015544189,
+    "h_wall_used": 2.96,
+    "h_roof_used": 4.2,
+    "radiative_part_of_loss": 0.6629642866239572
+   },
+   "heat_balance": {
+    "power_W": 237.64442688,
+    "outer_surfaces_W": 240.69483276175072,
+    "error_pct": 1.28360084930208,
+    "bars_solid_side_W": 237.64399923939996,
+    "basis": "outer loss from the patch-mean wall and roof temperatures with the boundary formula h (T - Ta) + eps sigma (T^4 - Ta^4); the T^4 averaging error is below 0.5 %"
+   },
+   "radiation": {
+    "net_absorbed_W": {
+     "walls": 103.62436291240002,
+     "roof": 6.577341617758,
+     "floor": 3.5698595492659995,
+     "air_to_bars": -116.51949760599999
+    },
+    "bars_radiated_W": 116.51949760599999,
+    "bars_radiated_share": 0.4903102468497493,
+    "closure_W": -2.7479335265759715
+   },
+   "y_plus": {
+    "walls": {
+     "min": 0.27842636633,
+     "max": 6.7900644085,
+     "mean": 3.416554908
+    },
+    "floor": {
+     "min": 0.22385481655,
+     "max": 3.3639054472,
+     "mean": 2.2264806066
+    },
+    "roof": {
+     "min": 0.84805329668,
+     "max": 9.4587282994,
+     "mean": 5.8211915868
+    },
+    "air_to_bars": {
+     "min": 1.9695680947,
+     "max": 8.091717416,
+     "mean": 6.0235508987
+    }
+   },
+   "iec": {
+    "A_e_m2": 2.664,
+    "f": 2.7777777777777777,
+    "k": 0.2636,
+    "d": 1.0,
+    "x": 0.804,
+    "c": 1.3185,
+    "P_W": 237.64442688,
+    "dt_0p5_K": 21.438343419067312,
+    "dt_0p75_K": 24.852399608553785,
+    "dt_1p0_K": 28.26645579804025,
+    "k_read_uncertainty": 0.01,
+    "dt_0p5_band_K": [
+     20.625052697554896,
+     22.251634140579732
+    ]
+   },
+   "against_iec_pct": {
+    "dt_0p5_K": -21.53586071375728,
+    "dt_1p0_K": 11.570726316479107
+   },
+   "c_cfd": 1.8748182798720905,
+   "label": "1600 A (power x 1.638)"
+  }
+ }
+}

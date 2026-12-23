@@ -385,3 +385,30 @@ entries:
       record: docs/domains/cfd/runs/vs-01-cylinder-re100/results/results.json
     evidence:
       - {record: docs/domains/cfd/runs/vs-01-cylinder-re100/results/results.json, select: gate_pass, equals: true}
+
+  - id: SW-01
+    case_class: natural_convection
+    benchmark: IEC TR 60890 calculation of the air temperature rise in a closed LV enclosure (calculation comparison,
+      not measurement; AIC-15, issue 5855)
+    source: IEC TR 60890:2014 and 2022 public previews (values and clause numbers only); factor c assumed
+    data_licence: not applicable (calculated values)
+    quantities: [air rise at mid-height, air rise at the top, heat balance]
+    reference:
+      - {quantity: air rise at mid-height (K), value: 14.41, uncertainty: 13.87 to 14.96 from reading k off Figure 3}
+      - {quantity: air rise at the top (K), value: 19.01, uncertainty: factor c assumed}
+    pass_criterion: Mid-height air rise within 25 % of IEC TR 60890; numerical uncertainty at most 5 %; heat balance
+      within 1 %
+    status: failed
+    last_run:
+      solver: chtMultiRegionSimpleFoam, k-omega SST, view-factor radiation
+      version: v2606
+      mesh_cells: [100776, 211640, 402948]
+      machine_class: D
+      recorded: '2026-12-22'
+      result: mid-height rise 27.5 % below the calculation, fails; top 9.9 % above; numerical uncertainty 1.6 %;
+        heat balance within 0.8 % on all grids
+      record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json
+    evidence:
+      - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.mid_height_rise_within_limit, equals: false}
+      - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.numerical_uncertainty_within_limit, equals: true}
+      - {record: docs/domains/cfd/runs/sw-01-switchboard-compartment/results.json, select: checks_on_fine_grid.heat_balance_within_limit, equals: true}

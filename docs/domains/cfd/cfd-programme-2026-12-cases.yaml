@@ -496,3 +496,24 @@ cases:
     benchmark: WL-01, then a published wind-tunnel block array
     pass_criterion: Drag within 10 % of the array data; grid study at the governing direction
     status: not run
+  - id: SW-01
+    case_class: natural_convection
+    name: LV switchboard compartment, Joule-heated busbars, natural convection and radiation (AIC-15, issue 5855)
+    solver: chtMultiRegionSimpleFoam
+    model: k-omega SST, air and copper, view-factor radiation inside; outside by correlations and radiation
+    kernel: steady_cht
+    cells_million: [0.10, 0.21, 0.40]
+    iterations_or_steps: 3000
+    memory_gb_largest: 1.0
+    run_hours_all_grids_estimate:
+      M2: 1.5
+      M3: 0.4
+      M4: 0.8
+    assigned_machine: M4
+    benchmark: IEC TR 60890 calculation (calculation comparison; no open measured data with geometry was found)
+    pass_criterion: Mid-height air rise within 25 % of IEC TR 60890; numerical uncertainty at most 5 %; heat balance
+      within 1 %
+    status: 'run; calculation comparison, criterion missed: mid-height air rise 27.5 % below IEC TR 60890, top
+      9.9 % above; numerical uncertainty 1.6 %; heat balance within 0.8 %; see runs/sw-01-switchboard-compartment'
+    note: Measured on M4 with 4 ranks, shared with another job; solver 1.05 h for three grids. Bar emissivity
+      changes the comparison more than the grid; factor c of IEC TR 60890 is assumed until the licensed figure is read.
