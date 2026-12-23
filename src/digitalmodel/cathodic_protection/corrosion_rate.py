@@ -35,9 +35,20 @@ from digitalmodel.common import validate as _v
 class CO2CorrosionInput(BaseModel):
     """Input for CO2 corrosion rate prediction."""
 
-    temperature_c: float = Field(..., description="Temperature [°C]")
+    temperature_c: float = Field(
+        ..., allow_inf_nan=False, description="Temperature [°C]"
+    )
     co2_partial_pressure_bar: float = Field(
         ..., gt=0, description="CO2 partial pressure [bar]"
+    )
+    total_pressure_bar: Optional[float] = Field(
+        default=None,
+        gt=0,
+        allow_inf_nan=False,
+        description=(
+            "Total system pressure [bar] for the CO2 fugacity coefficient; "
+            "None applies the 1975 equation with fCO2 = pCO2"
+        ),
     )
     ph: float = Field(default=4.5, ge=0, le=14, description="pH of solution")
     flow_velocity_m_s: float = Field(
@@ -46,6 +57,15 @@ class CO2CorrosionInput(BaseModel):
     pipe_diameter_m: float = Field(
         default=0.2, gt=0, description="Pipe inner diameter [m]"
     )
+
+    @model_validator(mode="after")
+    def _total_not_below_partial(self) -> "CO2CorrosionInput":
+        if (
+            self.total_pressure_bar is not None
+            and self.total_pressure_bar < self.co2_partial_pressure_bar
+        ):
+            raise ValueError("total_pressure_bar must be >= co2_partial_pressure_bar")
+        return self
 
 
 class CO2CorrosionResult(BaseModel):
@@ -133,6 +153,13 @@ def de_waard_milliams_co2(
     A pH correction factor is applied for pH > 4:
         f_pH = 10^(0.32 * (pH - 4))
 
+    When ``total_pressure_bar`` is given, pCO2 is replaced by the fugacity
+    fCO2 = a * pCO2, with the continuous coefficient of de Waard, Lotz &
+    Milliams (Corrosion 47(12), 1991):
+        log10(a) = P * (0.0031 - 1.4 / T[K])
+    Without it, a = 1 (the 1975 equation as published). For T below about
+    178 °C, a < 1, so omitting P gives the higher of the two rates.
+
     Parameters
     ----------
     input_params : CO2CorrosionInput
@@ -155,11 +182,13 @@ def de_waard_milliams_co2(
         ph_factor = 10.0 ** (0.32 * (input_params.ph - 4.0))
         vcor = vcor / ph_factor
 
-    # Fugacity correction for high pressures (>10 bar)
+    # Fugacity coefficient (issue #6051: replaces a 0.9 step at pCO2 > 10 bar)
     fugacity_corr = 1.0
-    if pCO2 > 10.0:
-        fugacity_corr = 0.9  # simplified correction
-        vcor = vcor * fugacity_corr
+    if input_params.total_pressure_bar is not None:
+        fugacity_corr = 10.0 ** (
+            input_params.total_pressure_bar * (0.0031 - 1.4 / (T + 273.15))
+        )
+        vcor = vcor * fugacity_corr**0.67
 
     return CO2CorrosionResult(
         corrosion_rate_mm_yr=round(max(vcor, 0.0), 4),
