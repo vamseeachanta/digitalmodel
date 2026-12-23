@@ -11637,6 +11637,96 @@
         "atlases/synthetic_rope_mooring_fatigue/59dff120327e/surrogate.json": "74973aa8b4928d17fdd909c5d3a4bf58f56e3b1355b81cbb2d32826fa7587f5f",
         "atlases/synthetic_rope_mooring_fatigue/59dff120327e/validation.json": "5b39e00a0d149e5446550a8e714486a0cb2a078c5e660d2c60591589c982954d"
       }
+    },
+    {
+      "manifest": "atlases/pile_capacity/5d4c35b19397/manifest.yaml",
+      "workflow_id": "pile-capacity",
+      "recorded_code_version": "8a742e614",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "ast-v2",
+      "content_fingerprint": "5d4c35b1939739687a8424501523faeed9ee223facfa10abee5db09e5b4151fa",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "capacity_kN",
+          "axes": [
+            {
+              "name": "diameter_m",
+              "scale": "linear",
+              "grid": [
+                0.5,
+                1.0,
+                1.5,
+                2.0,
+                2.5
+              ]
+            },
+            {
+              "name": "embedded_length_m",
+              "scale": "linear",
+              "grid": [
+                10,
+                20,
+                30,
+                40,
+                50
+              ]
+            },
+            {
+              "name": "Su_kpa",
+              "scale": "linear",
+              "grid": [
+                30,
+                60,
+                90,
+                120,
+                150
+              ]
+            },
+            {
+              "name": "sigma_v_kpa",
+              "scale": "linear",
+              "grid": [
+                50,
+                150,
+                250,
+                350,
+                450
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "tip_condition": "open_lower_bound"
+        },
+        "standards": [
+          {
+            "id": "API-RP-2GEO",
+            "edition": "2011"
+          }
+        ],
+        "input": "examples/workflows/pile-capacity/input.yml",
+        "response_sources": [
+          "src/digitalmodel/geotechnical/pile_capacity.py",
+          "src/digitalmodel/geotechnical/piles.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "66bb04d3426bcd43b1cffbe24046eaa27377326af89be918cb35b1210fbc02e8",
+        "docs/registry/workflows/pile-capacity.yaml": "dcd8ffe7e856aeb427a934e61a59077bb9cd35869e0814d60c8a579ce4cdf8a6",
+        "src/digitalmodel/parametric/refresh.py": "2f94a8ec7b530d8954f9e750ee9d2c2c1b24e1d461844a158aaac8866c929657",
+        "src/digitalmodel/parametric/generate.py": "21c0a852dfeacfcff4eaa49bc1dc4e0df93841b40e60a103004cf56706a3c6bf",
+        "examples/workflows/pile-capacity/input.yml": "e6dc14456ebb811ff946b47de1e10ed586f3725b252a1bcdbc707c7fa2590166",
+        "src/digitalmodel/geotechnical/pile_capacity.py": "8750cd0c1c1785ff6a034034fd18a6de64d0ce0b3a95839cc186aa0c0f0cc14b",
+        "src/digitalmodel/geotechnical/piles.py": "e267bc8b0924cae7e58e85760d6b53d1c6830ebc373d0c9778f18bed149b74da"
+      },
+      "artifacts": {
+        "atlases/pile_capacity/5d4c35b19397/manifest.yaml": "f39cd31b2f2cab7bead7c4108cea8d24e910c3b429cccff7257a8876051ce7f5",
+        "atlases/pile_capacity/5d4c35b19397/grid.parquet": "59240554e88791a6a7089208964666717a894c63c5477a60b404683eb40a4039",
+        "atlases/pile_capacity/5d4c35b19397/surrogate.json": "7a5c60e00dca0cb437807d1f775c2f003111b4b948ddbcc056e1b5a5cafc6585",
+        "atlases/pile_capacity/5d4c35b19397/validation.json": "3456beac8a25eba5fbe20a575e2d7acd93903243f0f1ffc6627cca282018c321"
+      }
     }
   ]
 }
