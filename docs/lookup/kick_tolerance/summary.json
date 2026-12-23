@@ -1,0 +1,699 @@
+{
+ "cells_refined_total": 465984,
+ "cells_base_total": 300096,
+ "violations_total": 0,
+ "build_seconds": {
+  "base": 3.044769699976314,
+  "refined": 15.152215200010687
+ },
+ "tables": {
+  "kick": {
+   "function": "digitalmodel.well.drilling.casing_seats.kick_tolerance",
+   "fixed": {
+    "hole_in": 8.5,
+    "pipe_in": 5.0
+   },
+   "base": {
+    "axes": {
+     "mw_ppg": 11,
+     "rho_ppg": 6,
+     "fg_ppg": 12,
+     "ki_ppg": 6,
+     "shoe_ft": 8,
+     "open_ft": 6
+    },
+    "cells": 228096,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "mw_ppg": 19,
+     "rho_ppg": 6,
+     "fg_ppg": 12,
+     "ki_ppg": 6,
+     "shoe_ft": 8,
+     "open_ft": 6
+    },
+    "axis_ranges": {
+     "mw_ppg": [
+      9.0,
+      20.0
+     ],
+     "rho_ppg": [
+      0.2,
+      8.3
+     ],
+     "fg_ppg": [
+      9.0,
+      22.0
+     ],
+     "ki_ppg": [
+      0.0,
+      3.0
+     ],
+     "shoe_ft": [
+      200.0,
+      30000.0
+     ],
+     "open_ft": [
+      50.0,
+      10000.0
+     ]
+    },
+    "cells": 393984,
+    "refine_passes": 1,
+    "refine_capped": true,
+    "status_counts": {
+     "no tolerance": 231390,
+     "meets minimum volume": 54762,
+     "refused": 107832
+    },
+    "checked": {
+     "finite outputs where valid": 393984,
+     "stronger shoe never lowers the volume": 253320,
+     "heavier mud never raises the volume": 265818,
+     "zero margin gives zero tolerance": 393984,
+     "higher kick intensity never raises the volume": 231917,
+     "denser influx never lowers the volume": 236551,
+     "no tolerance exactly where the volume is 0": 393984,
+     "no tolerance exactly where KI >= KI0": 393984,
+     "volume = height x capacity, height below open hole": 393984,
+     "refused exactly where the formula height reaches the shoe": 393984,
+     "KI0 and shoe margin match the hand forms": 393984,
+     "signed height agrees with the module height": 393984,
+     "longer open hole never raises the volume": 226617
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "break_extent": {},
+    "file_bytes": {
+     "csv": 77088963,
+     "meta": 1678,
+     "parquet": 3318452
+    }
+   },
+   "accuracy": {
+    "points": 4000,
+    "lookup_us": 235.27817500871606,
+    "direct_call_us": 5.0063999951817095,
+    "kinds": {
+     "flag boundary (not trusted)": 1716,
+     "no tolerance cell": 1865,
+     "no tolerance cell, direct 0": 1865,
+     "refused cell": 405,
+     "refused cell, direct refuses": 405,
+     "tolerance cell": 14
+    },
+    "tolerance_points_compared": 14,
+    "rel_error_volume_median": 0.0025344502311913557,
+    "rel_error_volume_p90": 0.007893327908446938,
+    "rel_error_volume_p99": 0.009930997478770881,
+    "rel_error_volume_max": 0.01610504597317695
+   },
+   "accuracy_where_tolerance": {
+    "draws": 11529,
+    "points_with_tolerance": 2000,
+    "trusted": 46,
+    "untrusted_flag_boundary": 1954,
+    "rel_error_volume_median": 0.00428165510001121,
+    "rel_error_volume_p90": 0.016408430575408653,
+    "rel_error_volume_p99": 0.023959853225807067,
+    "rel_error_volume_max": 0.02441713675494421
+   },
+   "accuracy_kick_volume": {
+    "points": 4000,
+    "kick_volume_us": 208.3262505911989,
+    "direct_call_us": 7.44794963975437,
+    "regimes": {
+     "same regime": 4000
+    },
+    "tolerance_points": 693,
+    "rel_error_volume_median": 2.1149600189681384e-16,
+    "rel_error_volume_p99": 3.750026971541945e-15,
+    "rel_error_volume_max": 1.9739681375664433e-14,
+    "abs_error_height_ft_max": 5.4569682106375694e-12,
+    "tolerance_points_inside_one_regime": 16,
+    "rel_error_inside_median": 1.9150896699673605e-16,
+    "rel_error_inside_p99": 4.245352196627094e-16
+   }
+  },
+  "geometry": {
+   "function": "digitalmodel.well.drilling.casing_seats.kick_tolerance",
+   "fixed": {},
+   "base": {
+    "axes": {
+     "mw_ppg": 4,
+     "rho_ppg": 3,
+     "fg_ppg": 5,
+     "ki_ppg": 3,
+     "shoe_ft": 4,
+     "td_ft": 5,
+     "hole_in": 5,
+     "pipe_in": 4
+    },
+    "cells": 72000,
+    "violations": {}
+   },
+   "refined": {
+    "axes": {
+     "mw_ppg": 4,
+     "rho_ppg": 3,
+     "fg_ppg": 5,
+     "ki_ppg": 3,
+     "shoe_ft": 4,
+     "td_ft": 5,
+     "hole_in": 5,
+     "pipe_in": 4
+    },
+    "axis_ranges": {
+     "mw_ppg": [
+      9.0,
+      18.0
+     ],
+     "rho_ppg": [
+      0.2,
+      6.0
+     ],
+     "fg_ppg": [
+      9.0,
+      22.0
+     ],
+     "ki_ppg": [
+      0.0,
+      2.0
+     ],
+     "shoe_ft": [
+      1000.0,
+      20000.0
+     ],
+     "td_ft": [
+      2000.0,
+      40000.0
+     ],
+     "hole_in": [
+      6.0,
+      26.0
+     ],
+     "pipe_in": [
+      2.875,
+      9.5
+     ]
+    },
+    "cells": 72000,
+    "refine_passes": 0,
+    "refine_capped": false,
+    "status_counts": {
+     "no tolerance": 27183,
+     "invalid": 29160,
+     "meets minimum volume": 10659,
+     "refused": 4998
+    },
+    "checked": {
+     "finite outputs where valid": 72000,
+     "stronger shoe never lowers the volume": 29274,
+     "heavier mud never raises the volume": 27353,
+     "zero margin gives zero tolerance": 72000,
+     "higher kick intensity never raises the volume": 24735,
+     "denser influx never lowers the volume": 24888,
+     "no tolerance exactly where the volume is 0": 72000,
+     "no tolerance exactly where KI >= KI0": 72000,
+     "volume = height x capacity, height below open hole": 72000,
+     "refused exactly where the formula height reaches the shoe": 72000,
+     "KI0 and shoe margin match the hand forms": 72000,
+     "signed height agrees with the module height": 72000,
+     "deeper TD never raises the volume": 26044,
+     "deeper shoe at the same TD never lowers the volume": 22933,
+     "height does not rise with hole diameter": 28938,
+     "height does not fall with hole diameter": 28938,
+     "height does not rise with pipe diameter": 26712,
+     "height does not fall with pipe diameter": 26712,
+     "bigger hole never lowers the volume": 28938,
+     "bigger pipe never raises the volume": 26712
+    },
+    "violations": {},
+    "violating_cells": 0,
+    "break_extent": {},
+    "file_bytes": {
+     "csv": 12759652,
+     "meta": 1440,
+     "parquet": 126453
+    }
+   }
+  }
+ },
+ "deckhand": {
+  "source": "Outputs of the Deckhand MCP tool casing_kick_tolerance, recorded by a script that posted JSON-RPC tools/call requests to the public endpoint. Pore EMW is the cell mud weight, with trip margin and kick margin 0, so the tool's mud weight equals the cell's.",
+  "server_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "retrieved_utc": "2026-12-23T22:50:46+00:00",
+  "cells": [
+   {
+    "label": "K1 normal",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 13.24053593579531,
+    "table_volume_bbl": 13.24053593579531,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "K2 normal deep",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 43.576447383630125,
+    "table_volume_bbl": 43.576447383630125,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "K3 below minimum",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 8.345549923167953,
+    "table_volume_bbl": 8.345549923167953,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "FAIL",
+    "agree": true
+   },
+   {
+    "label": "K4 zero margin",
+    "table": "kick",
+    "table_status": "no tolerance",
+    "tool_volume_bbl": 0,
+    "table_volume_bbl": 0.0,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "FAIL",
+    "agree": true
+   },
+   {
+    "label": "K5 FG below MW",
+    "table": "kick",
+    "table_status": "no tolerance",
+    "tool_volume_bbl": 0,
+    "table_volume_bbl": 0.0,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "FAIL",
+    "agree": true
+   },
+   {
+    "label": "K6 KI equals KI0",
+    "table": "kick",
+    "table_status": "no tolerance",
+    "tool_volume_bbl": 0,
+    "table_volume_bbl": 0.0,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "FAIL",
+    "agree": true
+   },
+   {
+    "label": "K7 refused",
+    "table": "kick",
+    "table_status": "refused: influx reaches shoe",
+    "tool": "refused",
+    "agree": true
+   },
+   {
+    "label": "K8 heavy mud water influx",
+    "table": "kick",
+    "table_status": "no tolerance",
+    "tool_volume_bbl": 0,
+    "table_volume_bbl": 0.0,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "FAIL",
+    "agree": true
+   },
+   {
+    "label": "K9 light mud",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 14.917670487662715,
+    "table_volume_bbl": 14.917670487662715,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "K10 swabbed KI 0",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 65.5721779677482,
+    "table_volume_bbl": 65.5721779677482,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "K11 shallow shoe",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 2.8687827860889836,
+    "table_volume_bbl": 2.8687827860889836,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "K12 deepest TD",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 153.00174859141248,
+    "table_volume_bbl": 153.00174859141248,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "K13 KI 3",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 191.2521857392656,
+    "table_volume_bbl": 191.2521857392656,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "K14 refinement node",
+    "table": "kick",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 25.500291431902077,
+    "table_volume_bbl": 25.500291431902077,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "G1 17.5 x 5",
+    "table": "geometry",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 245.8956673790557,
+    "table_volume_bbl": 245.8956673790557,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "G2 6 x 2.875",
+    "table": "geometry",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 86.47013036326591,
+    "table_volume_bbl": 86.47013036326591,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   },
+   {
+    "label": "G3 26 x 9.5",
+    "table": "geometry",
+    "table_status": "no tolerance",
+    "tool_volume_bbl": 0,
+    "table_volume_bbl": 0.0,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "FAIL",
+    "agree": true
+   },
+   {
+    "label": "G4 12.25 x 6.625",
+    "table": "geometry",
+    "table_status": "meets minimum volume",
+    "tool_volume_bbl": 68.75971439673596,
+    "table_volume_bbl": 68.75971439673596,
+    "max_rel_diff": 0.0,
+    "tool_volume_pass": "PASS",
+    "agree": true
+   }
+  ],
+  "max_rel_diff": 0.0,
+  "verdict_mismatches": 0,
+  "probes": [
+   {
+    "label": "P1 KI 1e-10 below KI0",
+    "tool": {
+     "kick_tolerance_bbl": 1.6691081461130788e-09,
+     "no_tolerance": true,
+     "volume_pass_fail": "FAIL"
+    }
+   },
+   {
+    "label": "P2 KI 1e-10 below KI0, min 10",
+    "tool": {
+     "kick_tolerance_bbl": 1.6691081461130788e-09,
+     "no_tolerance": true,
+     "volume_pass_fail": "FAIL"
+    }
+   },
+   {
+    "label": "P3 height 1e-9 relative below open hole",
+    "tool": {
+     "kick_tolerance_bbl": 45.90052457742374,
+     "no_tolerance": false,
+     "volume_pass_fail": "PASS"
+    }
+   },
+   {
+    "label": "P3b height 1e-10 relative below open hole",
+    "tool": "refused"
+   },
+   {
+    "label": "P4 height equals open hole",
+    "tool": "refused"
+   },
+   {
+    "label": "P5 influx 1e-12 below mud, no tolerance",
+    "tool": "refused"
+   },
+   {
+    "label": "P6 minimum volume equals tolerance",
+    "tool": {
+     "kick_tolerance_bbl": 13.24053593579531,
+     "no_tolerance": false,
+     "volume_pass_fail": "PASS"
+    }
+   }
+  ]
+ },
+ "hand_checks": [
+  {
+   "cell": "H1 normal section",
+   "table": "kick",
+   "inputs": {
+    "mw_ppg": 15.0,
+    "rho_ppg": 2.0,
+    "fg_ppg": 16.0,
+    "ki_ppg": 0.5,
+    "shoe_ft": 10000.0,
+    "open_ft": 2500.0
+   },
+   "output": "volume_bbl",
+   "hand": 13.240535935795307,
+   "table_value": 13.24053593579531,
+   "status": "meets minimum volume",
+   "diff": 1.3416049380583866e-16
+  },
+  {
+   "cell": "H2 deep gas section",
+   "table": "kick",
+   "inputs": {
+    "mw_ppg": 16.0,
+    "rho_ppg": 0.2,
+    "fg_ppg": 18.0,
+    "ki_ppg": 1.0,
+    "shoe_ft": 20000.0,
+    "open_ft": 5000.0
+   },
+   "output": "volume_bbl",
+   "hand": 43.576447383630125,
+   "table_value": 43.576447383630125,
+   "status": "meets minimum volume",
+   "diff": 0.0
+  },
+  {
+   "cell": "H3 zero margin",
+   "table": "kick",
+   "inputs": {
+    "mw_ppg": 15.0,
+    "rho_ppg": 2.0,
+    "fg_ppg": 15.0,
+    "ki_ppg": 0.0,
+    "shoe_ft": 10000.0,
+    "open_ft": 2500.0
+   },
+   "output": "volume_bbl",
+   "hand": 0.0,
+   "table_value": 0.0,
+   "status": "no tolerance",
+   "diff": 0.0
+  },
+  {
+   "cell": "H4 KI equal to KI0",
+   "table": "kick",
+   "inputs": {
+    "mw_ppg": 11.0,
+    "rho_ppg": 2.0,
+    "fg_ppg": 12.0,
+    "ki_ppg": 0.5,
+    "shoe_ft": 10000.0,
+    "open_ft": 10000.0
+   },
+   "output": "volume_bbl",
+   "hand": 0.0,
+   "table_value": 0.0,
+   "status": "no tolerance",
+   "diff": 0.0
+  },
+  {
+   "cell": "H5 influx reaches the shoe",
+   "table": "kick",
+   "inputs": {
+    "mw_ppg": 12.0,
+    "rho_ppg": 2.0,
+    "fg_ppg": 14.0,
+    "ki_ppg": 0.0,
+    "shoe_ft": 6000.0,
+    "open_ft": 250.0
+   },
+   "output": "formula_height_ft",
+   "hand": 1200.0,
+   "table_value": 1200.0,
+   "status": "refused: influx reaches shoe",
+   "diff": 0.0
+  },
+  {
+   "cell": "H6 17.5 in hole, 5 in pipe",
+   "table": "geometry",
+   "inputs": {
+    "mw_ppg": 12.0,
+    "rho_ppg": 2.0,
+    "fg_ppg": 15.0,
+    "ki_ppg": 0.5,
+    "shoe_ft": 5000.0,
+    "td_ft": 12000.0,
+    "hole_in": 17.5,
+    "pipe_in": 5.0
+   },
+   "output": "volume_bbl",
+   "hand": 245.89566737905574,
+   "table_value": 245.8956673790557,
+   "status": "meets minimum volume",
+   "diff": 1.1558442543272251e-16
+  },
+  {
+   "cell": "H7 shoe margin, H1 cell",
+   "table": "kick",
+   "inputs": {
+    "mw_ppg": 15.0,
+    "rho_ppg": 2.0,
+    "fg_ppg": 16.0,
+    "ki_ppg": 0.5,
+    "shoe_ft": 10000.0,
+    "open_ft": 2500.0
+   },
+   "output": "shoe_margin_psi",
+   "hand": 520.0,
+   "table_value": 520.0,
+   "status": "meets minimum volume",
+   "diff": 0.0
+  }
+ ],
+ "probes": {
+  "total": 58,
+  "as_expected": 48,
+  "not_as_expected": [
+   {
+    "probe": "hole_in=True",
+    "expected": "refuse",
+    "outcome": "accept",
+    "cause": "boolean",
+    "volume_bbl": 0.07555641905748764,
+    "status": "meets minimum volume",
+    "error": null
+   },
+   {
+    "probe": "pipe_in=True",
+    "expected": "refuse",
+    "outcome": "accept",
+    "cause": "boolean",
+    "volume_bbl": 7.177859810461326,
+    "status": "meets minimum volume",
+    "error": null
+   },
+   {
+    "probe": "ki_ppg=True",
+    "expected": "refuse",
+    "outcome": "accept",
+    "cause": "boolean",
+    "volume_bbl": 0.0,
+    "status": "no tolerance",
+    "error": null
+   },
+   {
+    "probe": "ki_ppg=False",
+    "expected": "refuse",
+    "outcome": "accept",
+    "cause": "boolean",
+    "volume_bbl": 14.960170973382551,
+    "status": "meets minimum volume",
+    "error": null
+   },
+   {
+    "probe": "rho_ppg=True",
+    "expected": "refuse",
+    "outcome": "accept",
+    "cause": "boolean",
+    "volume_bbl": 4.43177478678574,
+    "status": "meets minimum volume",
+    "error": null
+   },
+   {
+    "probe": "vmin_bbl=True",
+    "expected": "refuse",
+    "outcome": "accept",
+    "cause": "boolean",
+    "volume_bbl": 4.760054400621721,
+    "status": "meets minimum volume",
+    "error": null
+   },
+   {
+    "probe": "hole_in=numpy.True_",
+    "expected": "refuse",
+    "outcome": "accept",
+    "cause": "boolean",
+    "volume_bbl": 0.07555641905748764,
+    "status": "meets minimum volume",
+    "error": null
+   },
+   {
+    "probe": "hole_in=1e160",
+    "expected": "refuse",
+    "outcome": "error",
+    "cause": "overflow",
+    "volume_bbl": null,
+    "status": null,
+    "error": "OverflowError: (34, 'Result too large')"
+   },
+   {
+    "probe": "hole_in=numpy.float64(1e200)",
+    "expected": "refuse",
+    "outcome": "accept-bad",
+    "cause": "overflow",
+    "volume_bbl": Infinity,
+    "status": "meets minimum volume",
+    "error": null
+   },
+   {
+    "probe": "hole_in=numpy.int64(4e9), pipe_in=numpy.int64(5)",
+    "expected": "refuse",
+    "outcome": "accept-bad",
+    "cause": "overflow",
+    "volume_bbl": -2.464896274128311e+17,
+    "status": "below minimum volume",
+    "error": null
+   }
+  ],
+  "known_causes": {
+   "boolean": 6385,
+   "overflow": 6386
+  }
+ }
+}
