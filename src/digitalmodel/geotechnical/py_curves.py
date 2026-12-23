@@ -105,8 +105,12 @@ class Curve:
         object.__setattr__(self, "resistances", tuple(self.resistances))
         if len(self.displacements_m) < 2 or len(self.displacements_m) != len(self.resistances):
             raise ValueError("curve needs matching arrays with at least two points")
-        for value in self.displacements_m + self.resistances:
-            _number(value, "curve value")
+        # Store validated floats: fixed-width NumPy integers would wrap on the
+        # differences taken in resistance_at (np.uint16(60) - 100 -> 65496).
+        object.__setattr__(self, "displacements_m",
+                           tuple(_number(value, "curve value") for value in self.displacements_m))
+        object.__setattr__(self, "resistances",
+                           tuple(_number(value, "curve value") for value in self.resistances))
         if self.displacements_m[0] != 0 or self.resistances[0] != 0:
             raise ValueError("curve must start at the origin")
         if any(b <= a for a, b in zip(self.displacements_m, self.displacements_m[1:])):
@@ -142,10 +146,10 @@ class SoftClay:
     j: float
 
     def __post_init__(self) -> None:
-        _number(self.su_kpa, "su_kpa", positive=True)
-        _number(self.effective_unit_weight_kn_m3, "effective_unit_weight_kn_m3")
-        _number(self.eps50, "eps50", positive=True)
-        _number(self.j, "j", positive=True)
+        for name in ("su_kpa", "eps50", "j"):
+            object.__setattr__(self, name, _number(getattr(self, name), name, positive=True))
+        object.__setattr__(self, "effective_unit_weight_kn_m3",
+                           _number(self.effective_unit_weight_kn_m3, "effective_unit_weight_kn_m3"))
 
 
 @dataclass(frozen=True)
@@ -337,8 +341,8 @@ class ClayLayer:
     source_row_ids: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        _number(self.top_m, "top_m")
-        _number(self.bottom_m, "bottom_m", positive=True)
+        object.__setattr__(self, "top_m", _number(self.top_m, "top_m"))
+        object.__setattr__(self, "bottom_m", _number(self.bottom_m, "bottom_m", positive=True))
         if self.bottom_m <= self.top_m:
             raise ValueError("layer bottom must be below its top")
         object.__setattr__(self, "source_row_ids", tuple(self.source_row_ids))
@@ -422,8 +426,7 @@ def assemble_py_family(
         raise ValueError("profile must be contiguous without overlaps")
     if not depths:
         raise ValueError("depths must not be empty")
-    for depth in depths:
-        _number(depth, "depth_m")
+    depths = tuple(_number(depth, "depth_m") for depth in depths)
     if any(b <= a for a, b in zip(depths, depths[1:])) or depths[-1] > layers[-1].bottom_m:
         raise ValueError("depths must increase inside the profile")
     tops = tuple(layer.top_m for layer in layers)
@@ -519,8 +522,7 @@ def solve_lateral_pile(
         raise ValueError("require integer max_iterations>=1 and 0<relaxation<=1")
     if n < 5 or len(curves) != n or depths[0] != 0:
         raise ValueError("matching depths and curves need at least five nodes from mudline")
-    for depth in depths:
-        _number(depth, "depth_m")
+    depths = tuple(_number(depth, "depth_m") for depth in depths)
     h = _number(depths[-1] / (n - 1), "mesh spacing", positive=True)
     # Mesh tolerance is floating-point bookkeeping, not a geotechnical limit.
     if any(not math.isclose(z, i * h, rel_tol=1e-12, abs_tol=1e-12)
