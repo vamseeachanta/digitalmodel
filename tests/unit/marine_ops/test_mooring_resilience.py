@@ -187,6 +187,18 @@ def test_safety_factor_citations_resolve_and_match_factors(tmp_path):
     assert cites["foundation"].citation.code_id == "DNV-OS-E301"
 
 
+def test_anchor_factor_locator_is_sec4_and_value_marked_assumed(tmp_path):
+    """#6067: anchors sit in Ch.2 Sec.4 (Sec.2 is line tension); 1.5 is unconfirmed."""
+    from digitalmodel.citations.registry import get_anchor_safety_factor
+    cv = get_anchor_safety_factor(repo_root=_write_e301_fixture(tmp_path))
+    assert cv.value == 1.5 and type(cv.value) is float
+    section = cv.citation.section
+    assert section.startswith("Ch.2 Sec.4 F"), section
+    assert "Section 2" not in section and "Sec.2" not in section
+    assert "assumed" in section and "suction" in section
+    assert "assumed" in cv.citation.note
+
+
 def test_safety_factor_citations_degrade_gracefully(tmp_path):
     import digitalmodel.mooring_resilience.screening as mod
     from digitalmodel.mooring_resilience import safety_factor_citations

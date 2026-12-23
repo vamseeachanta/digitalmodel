@@ -1,0 +1,1 @@
+- Anchor screening factor 1.5 now cites DNV-OS-E301 Ch.2 Sec.4 F (suction anchors) and is marked assumed; public DNV text does not give it (#6067).

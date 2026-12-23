@@ -167,22 +167,27 @@ def get_mooring_safety_factor(
     return CitedValue(value=value, citation=citation, units="dimensionless")
 
 
-# DNV-OS-E301 anchor / foundation resistance (geotechnical) safety factor.
+# DNV-OS-E301 suction-anchor foundation (geotechnical) screening factor (#6067).
+# Assumed: 1.5 is not in the public DNV text. DNV-OS-E301 Oct 2010 puts anchors
+# in Ch.2 Sec.4 (Sec.2 holds line tension) and sends suction-anchor foundations
+# to DNV-OS-C101 Sec.11 (Ch.2 Sec.4 F101); DNV-RP-E301 May 2000 Table 5-1 gives
+# a tentative ULS gamma_m of 1.3 for fluke anchors. The July 2021 table was not
+# publicly readable, so the value is kept and marked assumed.
 _ANCHOR_SAFETY_FACTOR: Final[tuple[float, str]] = (
-    1.5, "Section 2 (anchor resistance, geotechnical safety factor)")
+    1.5, "Ch.2 Sec.4 F (suction anchors; factor assumed, not found in public DNV text)")
 
 
 def get_anchor_safety_factor(*, repo_root: Optional[Path] = None) -> CitedValue:
-    """Return the DNV-OS-E301 anchor/foundation geotechnical safety factor.
+    """Return the assumed DNV-OS-E301 suction-anchor geotechnical screening factor.
 
-    Representative value for screening (the exact partial factor in DNV-OS-E301
-    varies with anchor type and consequence class). Fail-closed when the cited
-    wiki page is missing/mismatched; defers to the resolver when repo_root is None.
+    Assumed screening value; the real partial factor depends on anchor type,
+    limit state and consequence class. Fail-closed when the cited wiki page is
+    missing/mismatched; defers to the resolver when repo_root is None.
     """
     value, section = _ANCHOR_SAFETY_FACTOR
     citation = Citation(
         section=section,
-        note="Foundation/anchor resistance safety factor (screening)",
+        note="Suction-anchor foundation safety factor (screening, assumed)",
         **_DNV_OS_E301_CITATION_TEMPLATE,
     )
     validate_citation(citation, repo_root=repo_root)

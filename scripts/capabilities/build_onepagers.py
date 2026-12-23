@@ -304,7 +304,7 @@ SPECS: list[dict] = [
                "composed from the pre-computed mooring and anchor atlases into a single "
                "traffic-light — out-of-range cases are escalated, never extrapolated.",
          figures=[], bullets=["Intact 1.67 / damaged 1.25 ASD factors per API RP 2SK",
-                              "Anchor-foundation check at 1.5 per DNV-OS-E301 practice",
+                              "Anchor-foundation check at an assumed 1.5 screening factor",
                               "GREEN / AMBER / RED / ESCALATE traffic-light per case"]),
     dict(id="short-horizon-motion-forecast", kind="work",
          title="Short-horizon motion forecast",
