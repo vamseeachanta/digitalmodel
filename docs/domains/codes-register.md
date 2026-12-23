@@ -150,3 +150,14 @@ that earlier correction is already delivered by
 | IACS UR S11A | 2021 | `naval_architecture/hull_girder_strength.py` | `test_hull_girder_strength` |
 | DNV-RU-SHIP | 2021 | `naval_architecture/scantlings.py`, `compliance.py` | `test_scantlings` |
 | IACS CSR | 2022 | `naval_architecture/scantlings.py` | `test_scantlings` |
+
+Multi-source check, 23 Dec 2026 (public sources; the rows above are
+unchanged): UR S11 2020 is Rev.10 (Dec 2020), whose wave-load formulas match the
+code, but the code cites Rev.7 (2010) clause numbers (#6180); the scantling
+formulas follow DNV Rules for Ships, January 2011, Pt.3 Ch.1, and the
+material factor and minimum thickness differ from that text, and the 2021
+DNV ship rules text could not be retrieved to check that label (#6181); UR
+S11A (June 2015) sets the ultimate-strength resistance factor to 1.05 x 1.15
+in hogging and 1.05 in sagging, not the code's 1.1 (#6254); the CSR 2022 and
+S11A 2021 edition labels stay assumed. Sources
+per row: `docs/standards/code-provision-source-check-naval-architecture-stability.yaml`.
