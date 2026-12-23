@@ -88,7 +88,9 @@ def test_kim_pressure_second_mode_uses_n_squared():
 @pytest.mark.parametrize("bad", [0, -1, 1.5, 2.0, True, None, "2"])
 def test_kim_pressure_rejects_bad_mode_number(bad):
     with pytest.raises(ValueError, match="mode_number"):
-        screening.kim_natural_frequency_with_pressure(2, 0, 0, 1, 1, G_FT, mode_number=bad)
+        screening.kim_natural_frequency_with_pressure(
+            2, 0, 0, 1, 1, G_FT, mode_number=bad
+        )
 
 
 def test_kim_pressure_exact_cancellation_is_zero():
