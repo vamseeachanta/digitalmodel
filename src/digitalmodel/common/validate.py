@@ -42,6 +42,30 @@ def real(name: str, value: object) -> float:
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}") from exc
 
 
+def exact(name: str, value: object) -> Fraction:
+    """Return the exact rational value of a finite real scalar, before any rounding.
+
+    ``real`` rounds to binary64: 2**53 + 3 becomes 2**53 + 4 and
+    Decimal("1.0000000000000001") becomes 1.0. Compare limits and subtract
+    nearly equal operands on this value, then round the result once.
+    """
+    scalar = _real_scalar(name, value)
+    if isinstance(scalar, np.integer):
+        return Fraction(int(scalar))
+    if isinstance(scalar, np.floating):
+        if not np.isfinite(scalar):
+            raise ValueError(f"{name} must be finite, got {_describe(value)}")
+        return Fraction(*scalar.as_integer_ratio())
+    try:
+        return Fraction(scalar)
+    except (OverflowError, ValueError) as exc:  # NaN or an infinity
+        raise ValueError(f"{name} must be finite, got {_describe(value)}") from exc
+    except TypeError:
+        # A Real that is not int, float, Decimal or Rational: use its float value.
+        number = finite(name, scalar)
+        return Fraction(number)
+
+
 def finite(name: str, value: object) -> float:
     """Return a finite real scalar."""
     number = real(name, value)

@@ -199,6 +199,6 @@
   "source_sha256": {
     "examples/workflows/pressure-vessel-metal-loss/input.json": "64be463ea4355faca6df5d40147423bb0fd60e76f69f417b55c4135f893df032",
     "scripts/reporting/build_pressure_vessel_metal_loss.py": "101c5e8eb3a2908f1b2ea1d7f82f2c4b80411aaf579fcff11846a4a3bae52856",
-    "src/digitalmodel/asset_integrity/pressure_vessel_metal_loss.py": "173e5ca05101cb1a49d200c60753780eb57bdb7fda0953fd37db82055a327d15"
+    "src/digitalmodel/asset_integrity/pressure_vessel_metal_loss.py": "7ca7b3b053e782d9be6395782302119c22b17e8c8d59b7ae0ec647672f20dadc"
   }
 }

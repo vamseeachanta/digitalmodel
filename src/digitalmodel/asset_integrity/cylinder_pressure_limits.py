@@ -46,16 +46,18 @@ import math
 from dataclasses import dataclass
 
 from digitalmodel.ansys.pressure_vessel import ASMEThicknessCalc
-from digitalmodel.common.validate import real
+from digitalmodel.common.validate import exact, real
 from digitalmodel.units import ureg
 
 
 def _finite(name: str, value: float, *, positive: bool) -> float:
+    """Return a validated float; the sign is checked before rounding (-1e-400 is not -0.0)."""
     try:
         number = real(name, value)
+        exact_value = exact(name, value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f'{name} must be a finite number') from exc
-    if not math.isfinite(number) or number < 0 or (positive and number == 0):
+    if not math.isfinite(number) or exact_value < 0 or (positive and number == 0):
         raise ValueError(f'{name} must be finite and ' + ('positive' if positive else 'nonnegative'))
     return number
 
@@ -73,12 +75,15 @@ class CylinderPressureInputs:
     longitudinal_pressure_coefficient_ratio: float
 
     def __post_init__(self) -> None:
+        # Check the supplied efficiency before rounding: Decimal("1.0000000000000001")
+        # exceeds 1 by 1e-16, under half the float gap above 1 (2**-53), so float() is 1.0.
+        efficiency = self.joint_efficiency_ratio
         for name in ('inner_radius_m', 'wall_thickness_m', 'allowable_stress_pa',
                      'joint_efficiency_ratio', 'longitudinal_pressure_coefficient_ratio'):
             object.__setattr__(self, name, _finite(name, getattr(self, name), positive=True))
         for name in ('pressure_pa', 'supplemental_thickness_m'):
             object.__setattr__(self, name, _finite(name, getattr(self, name), positive=False))
-        if self.joint_efficiency_ratio > 1:
+        if exact('joint_efficiency_ratio', efficiency) > 1:
             raise ValueError('joint_efficiency_ratio must not exceed 1')
         if self.supplemental_thickness_m >= self.wall_thickness_m:
             raise ValueError('supplemental thickness consumes the available wall')

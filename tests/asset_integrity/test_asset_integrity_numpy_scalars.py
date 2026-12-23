@@ -4,6 +4,8 @@ Each NumPy result is compared with the same call made with Python scalars.
 """
 
 import math
+from decimal import Decimal
+from fractions import Fraction
 
 import numpy as np
 import pytest
@@ -97,3 +99,85 @@ def test_int32_products_do_not_overflow():
     result = evaluate_shell_loss(ShellInputs(big, big, np.int32(10)), np.int32(0))
     assert result.hoop_stress_mpa == pytest.approx(4e17, rel=1e-12)
     assert type(result.hoop_stress_mpa) is float
+
+
+# After-merge read of #6219, point 1. At 2**53 the float spacing is 2, so
+# float(2**53 + 3) rounds to 2**53 + 4 while 2**53 + 2 is exact. The exact
+# wall left is (2**53 + 3) - (2**53 + 2) = 1 mm: hoop 2 * 500 / 1 = 1000 MPa,
+# axial 500 MPa. Rounding both walls first gives 2 mm, 500 and 250 MPa.
+@pytest.mark.parametrize("cast", (int, np.int64, np.uint64))
+def test_shell_loss_subtracts_integer_walls_exactly(cast):
+    n = 2**53
+    result = evaluate_shell_loss(ShellInputs(2, 500, cast(n + 3)), cast(n + 2))
+    assert result.remaining_thickness_mm == 1.0
+    assert result.hoop_stress_mpa == 1000.0
+    assert result.longitudinal_stress_mpa == 500.0
+
+
+def test_shell_loss_subtracts_decimal_walls_exactly():
+    # 12.0000000000000003 - 12 = 3e-16 mm; float(12.0000000000000003) is 12.0.
+    result = evaluate_shell_loss(
+        ShellInputs(2, 500, Decimal("12.0000000000000003")), Decimal(12))
+    assert result.remaining_thickness_mm == 3e-16
+    assert result.hoop_stress_mpa == pytest.approx(1000 / 3e-16, rel=1e-15)
+
+
+def test_shell_loss_rejects_wall_that_rounds_away_but_exactly_remains():
+    # Exact wall 2**53 + 1 - 2**53 = 1 mm; both round to 2**53, so the float
+    # difference is 0 and was rejected as a consumed wall.
+    n = 2**53
+    result = evaluate_shell_loss(ShellInputs(2, 500, n + 1), n)
+    assert result.remaining_thickness_mm == 1.0
+
+
+def test_shell_loss_remaining_wall_below_float_range_is_rejected():
+    # 5e-324 - 4e-324 = 1e-324 mm exactly, below half the least subnormal
+    # (2.47e-324), so the wall rounds to 0 and the stress cannot be formed.
+    with pytest.raises(ValueError):
+        evaluate_shell_loss(ShellInputs(2, 500, Decimal("5e-324")), Decimal("4e-324"))
+
+
+@pytest.mark.parametrize("bad", (Decimal("NaN"), Decimal("-Infinity"), np.longdouble("nan"),
+                                 Decimal("-1e-400"), np.longdouble("-1e-4000")))
+def test_shell_loss_rejects_nonfinite_or_negative_exact_inputs(bad):
+    # Decimal("-1e-400") and longdouble -1e-4000 round to -0.0 in binary64 but are negative.
+    with pytest.raises(ValueError):
+        evaluate_shell_loss(ShellInputs(bad, 500, 12), 2)
+    with pytest.raises(ValueError):
+        evaluate_shell_loss(ShellInputs(2, 500, 12), bad)
+
+
+# After-merge read of #6219, point 2. 1.0000000000000001 exceeds 1 by 1e-16,
+# less than half the gap above 1.0 (2**-52 / 2 = 1.11e-16), so float() gives 1.0.
+@pytest.mark.parametrize("efficiency", (Decimal("1.0000000000000001"),
+                                        Fraction(10**16 + 1, 10**16)))
+def test_cylinder_efficiency_above_one_rejected_before_rounding(efficiency):
+    assert efficiency > 1 and float(efficiency) == 1.0
+    with pytest.raises(ValueError, match="must not exceed 1"):
+        CylinderPressureInputs(1, 0.025, 2e6, 138e6, efficiency, 0, 0.4)
+
+
+@pytest.mark.skipif(np.finfo(np.longdouble).nmant <= 52, reason="long double is binary64 here")
+def test_cylinder_longdouble_efficiency_above_one_rejected():
+    efficiency = np.longdouble(1) + np.longdouble(2) ** -60
+    assert efficiency > 1 and float(efficiency) == 1.0
+    with pytest.raises(ValueError, match="must not exceed 1"):
+        CylinderPressureInputs(1, 0.025, 2e6, 138e6, efficiency, 0, 0.4)
+
+
+@pytest.mark.parametrize("cast", (int, np.int64, np.uint64, np.int32, Decimal, Fraction))
+def test_cylinder_efficiency_of_exactly_one_still_accepted(cast):
+    inputs = CylinderPressureInputs(1, 0.025, 2e6, 138e6, cast(1), 0, 0.4)
+    assert inputs.joint_efficiency_ratio == 1.0 and type(inputs.joint_efficiency_ratio) is float
+    # 138e6 * 0.025 / (1 + 0.6 * 0.025) = 3.45e6 / 1.015 = 3,399,014.778325 Pa.
+    assert hoop_pressure_limits(inputs).rational_pressure_limit_pa == pytest.approx(
+        3_399_014.778325, rel=1e-12)
+
+
+@pytest.mark.parametrize("bad", (Decimal("-1e-400"), np.longdouble("-1e-4000"),
+                                 Decimal("NaN"), np.longdouble("nan")))
+def test_cylinder_rejects_negative_inputs_that_round_to_minus_zero(bad):
+    with pytest.raises(ValueError):
+        CylinderPressureInputs(1, 0.025, bad, 138e6, 1.0, 0, 0.4)
+    with pytest.raises(ValueError):
+        CylinderPressureInputs(1, 0.025, 2e6, 138e6, 1.0, bad, 0.4)

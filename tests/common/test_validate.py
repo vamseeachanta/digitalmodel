@@ -9,7 +9,7 @@ import pint
 import pytest
 from hypothesis import example, given, strategies as st
 
-from digitalmodel.common.validate import finite, in_range, non_negative, positive, quantity, real
+from digitalmodel.common.validate import exact, finite, in_range, non_negative, positive, quantity, real
 from digitalmodel.units import Q_
 
 finite_floats = st.floats(allow_nan=False, allow_infinity=False)
@@ -500,3 +500,36 @@ def test_long_identifier_keyword_guard_runs_in_linear_time():
     # 40,000 characters: the quadratic scan takes about 9 s, the linear one under 0.01 s.
     assert _GLUED_AREA_VOLUME_KEYWORD.search("a" * 40_000) is None
     assert time.perf_counter() - start < 2.0
+
+
+@pytest.mark.parametrize(("value", "expected"), (
+    (2**53 + 3, Fraction(2**53 + 3)),
+    (np.int64(2**53 + 3), Fraction(2**53 + 3)),
+    (np.uint64(2**64 - 1), Fraction(2**64 - 1)),
+    (np.array(np.int32(-7)), Fraction(-7)),
+    (Decimal("1.0000000000000001"), Fraction(10**16 + 1, 10**16)),
+    (0.1, Fraction(3602879701896397, 2**55)),
+    (np.float32(0.5), Fraction(1, 2)),
+    (np.longdouble(1) + np.longdouble(2) ** -60, Fraction(2**60 + 1, 2**60)
+     if np.finfo(np.longdouble).nmant >= 60 else Fraction(1)),
+))
+def test_exact_keeps_value_before_float_rounding(value, expected):
+    assert exact("x", value) == expected
+
+
+@given(st.one_of(finite_floats, st.integers(-(2**63), 2**63 - 1)))
+def test_exact_rounds_back_to_real(value):
+    assert float(exact("x", value)) == real("x", value)
+
+
+@pytest.mark.parametrize("bad", (float("nan"), np.float64("inf"), np.longdouble("nan"),
+                                 Decimal("NaN"), Decimal("-Infinity")))
+def test_exact_rejects_nonfinite(bad):
+    with pytest.raises(ValueError):
+        exact("x", bad)
+
+
+@pytest.mark.parametrize("bad", (True, np.bool_(False), "1", None, np.array([1.0])))
+def test_exact_rejects_nonscalars(bad):
+    with pytest.raises(TypeError):
+        exact("x", bad)

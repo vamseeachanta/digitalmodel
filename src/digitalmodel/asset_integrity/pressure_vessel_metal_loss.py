@@ -29,7 +29,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from digitalmodel.common.validate import real
+from digitalmodel.common.validate import exact, real
 
 
 @dataclass(frozen=True)
@@ -52,12 +52,16 @@ class ShellLossResult:
 
 
 def _number(name: str, value: float, *, positive: bool = False) -> float:
-    """Return a validated float; reject nonnumeric, nonfinite and invalid inputs."""
+    """Return a validated float; reject nonnumeric, nonfinite and invalid inputs.
+
+    The sign is checked on the exact value: Decimal("-1e-400") rounds to -0.0.
+    """
     try:
         number = real(name, value)
+        exact_value = exact(name, value)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{name} must be a finite number") from exc
-    if not math.isfinite(number) or number < 0 or (positive and number == 0):
+    if not math.isfinite(number) or exact_value < 0 or (positive and number == 0):
         raise ValueError(f"{name} must be finite and nonnegative; positive if dimensional")
     return number
 
@@ -70,16 +74,22 @@ def evaluate_shell_loss(inputs: ShellInputs, metal_loss_mm: float) -> ShellLossR
     """
     pressure = _number("pressure_mpa", inputs.pressure_mpa)
     radius = _number("inner_radius_mm", inputs.inner_radius_mm, positive=True)
-    nominal = _number("nominal_thickness_mm", inputs.nominal_thickness_mm, positive=True)
-    metal_loss_mm = _number("metal_loss_mm", metal_loss_mm)
-    remaining = nominal - metal_loss_mm
-    if remaining <= 0:
+    _number("nominal_thickness_mm", inputs.nominal_thickness_mm, positive=True)
+    loss = _number("metal_loss_mm", metal_loss_mm)
+    # Subtract the exact operands and round once: rounding each wall first
+    # turns (2**53 + 3) - (2**53 + 2) = 1 mm into 2 mm.
+    exact_remaining = exact("nominal_thickness_mm", inputs.nominal_thickness_mm) - exact(
+        "metal_loss_mm", metal_loss_mm)
+    if exact_remaining <= 0:
         raise ValueError("metal loss consumes the whole wall")
+    remaining = float(exact_remaining)
+    if remaining == 0:
+        raise ValueError("remaining wall is below the float range")
     hoop = pressure * radius / remaining
     if not math.isfinite(hoop):
         raise ValueError("membrane stress is nonfinite for these inputs")
     return ShellLossResult(
-        metal_loss_mm=metal_loss_mm,
+        metal_loss_mm=loss,
         remaining_thickness_mm=remaining,
         hoop_stress_mpa=hoop,
         longitudinal_stress_mpa=hoop / 2,
