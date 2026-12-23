@@ -8,8 +8,9 @@ non-finite utilisation is printed as "not computed", never as a pass, and it
 withholds every affirmative summary verdict and the governing value. Packet
 files with a repeated key at any mapping level (YAML merge sources included)
 are rejected, because both parsers would otherwise keep only the last value
-without warning. YAML numbers that read differently under YAML 1.1 and 1.2,
-such as ``040``, are rejected too.
+without warning. Untagged YAML scalars whose number value differs between
+YAML 1.1 and the YAML 1.2 core schema, such as ``040`` (32 or 40) and ``0o50``
+(a string or 40), are rejected too; ``00`` and ``01`` read the same and load.
 """
 
 from __future__ import annotations
@@ -69,11 +70,42 @@ def _unique_json_object(pairs: list) -> dict:
 
 
 _MERGE_TAG = "tag:yaml.org,2002:merge"
-# Plain YAML numbers read the same under YAML 1.1 (PyYAML) and the YAML 1.2
-# core schema: decimal integers without a leading zero, 0x hex, and floats
-# without "_" or ":". Anything else that PyYAML resolves to a number
-# ("040", "0b101", "1_000", "1:30") differs between the two versions.
-_PORTABLE_INT = re.compile(r"[-+]?(?:0|[1-9][0-9]*)|0x[0-9a-fA-F]+")
+_INT_TAG = "tag:yaml.org,2002:int"
+_FLOAT_TAG = "tag:yaml.org,2002:float"
+# The YAML 1.2 core schema (YAML 1.2.2 section 10.3.2) for numbers. PyYAML
+# resolves plain scalars by the YAML 1.1 types instead, whatever the %YAML
+# directive says, so each untagged plain scalar is read both ways below.
+_CORE_INT = (
+    (re.compile(r"[-+]?[0-9]+"), lambda s: int(s, 10)),
+    (re.compile(r"0o[0-7]+"), lambda s: int(s[2:], 8)),
+    (re.compile(r"0x[0-9a-fA-F]+"), lambda s: int(s[2:], 16)),
+)
+_CORE_FLOAT = re.compile(r"[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?")
+_CORE_INF = re.compile(r"([-+]?)\.(?:inf|Inf|INF)")
+_CORE_NAN = re.compile(r"\.(?:nan|NaN|NAN)")
+
+
+def _core_number(text: str) -> int | float | None:
+    """The YAML 1.2 core value of a plain scalar if it is a number, else None."""
+    for pattern, convert in _CORE_INT:
+        if pattern.fullmatch(text):
+            return convert(text)
+    if _CORE_FLOAT.fullmatch(text):
+        return float(text)
+    inf = _CORE_INF.fullmatch(text)
+    if inf:
+        return -math.inf if inf.group(1) == "-" else math.inf
+    if _CORE_NAN.fullmatch(text):
+        return math.nan
+    return None
+
+
+def _same_number(a: Any, b: Any) -> bool:
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, float) and math.isnan(a):
+        return math.isnan(b)
+    return a == b
 
 
 class _UniqueKeySafeLoader(yaml.SafeLoader):
@@ -82,9 +114,12 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
     Rejects a repeated mapping key (YAML 1.2.2 section 3.2.1) in every source
     mapping, including inline merge sources, and more than one ``<<`` key in a
     mapping (the YAML 1.1 merge type takes several sources as one sequence).
-    A single merge with an explicit override still loads. Rejects numbers whose
-    value depends on the YAML version, such as ``040`` (32 in YAML 1.1, 40 in
-    YAML 1.2), whatever the ``%YAML`` directive says.
+    A single merge with an explicit override still loads. Reads every untagged
+    plain scalar under both the YAML 1.1 types (as PyYAML does) and the YAML
+    1.2 core schema, and rejects it when either reading is a number and the
+    two values differ: ``040`` (32 or 40), ``0o50`` (a string or 40), ``4e1``
+    (a string or 40). Equal readings such as ``00`` and ``01`` load, and so
+    do quoted or explicitly tagged scalars, whatever the ``%YAML`` directive.
     """
 
     def __init__(self, stream):
@@ -125,32 +160,36 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
                     f"duplicate key {key!r} at line {mark.line + 1}"
                 )
 
-    def construct_yaml_int(self, node):
-        if not _PORTABLE_INT.fullmatch(node.value):
-            raise _AmbiguousNumberError(node)
-        return super().construct_yaml_int(node)
+    def compose_scalar_node(self, anchor):
+        event = self.peek_event()
+        node = super().compose_scalar_node(anchor)
+        if event.tag is None and event.implicit[0]:
+            self._reject_version_dependent_number(node)
+        return node
 
-    def construct_yaml_float(self, node):
-        if "_" in node.value or ":" in node.value:
-            raise _AmbiguousNumberError(node)
-        return super().construct_yaml_float(node)
+    def _reject_version_dependent_number(self, node):
+        core = _core_number(node.value)
+        if node.tag == _INT_TAG:
+            yaml11 = yaml.SafeLoader.construct_yaml_int(self, node)
+        elif node.tag == _FLOAT_TAG:
+            yaml11 = yaml.SafeLoader.construct_yaml_float(self, node)
+        elif core is None:
+            return  # neither version reads a number here
+        else:
+            yaml11 = node.value  # a string (or other type) under YAML 1.1
+        if core is None or not _same_number(yaml11, core):
+            raise _PacketFormatError(
+                f"number {node.value!r} at line {node.start_mark.line + 1} reads "
+                f"differently under YAML 1.1 ({_reading(yaml11, node)}) and "
+                f"YAML 1.2 ({_reading(core, node)}); write it as a plain "
+                "decimal (for example 40, not 040)"
+            )
 
 
-class _AmbiguousNumberError(_PacketFormatError):
-    def __init__(self, node):
-        super().__init__(
-            f"number {node.value!r} at line {node.start_mark.line + 1} reads "
-            "differently under YAML 1.1 and YAML 1.2; write it as a plain "
-            "decimal (for example 40, not 040)"
-        )
-
-
-_UniqueKeySafeLoader.add_constructor(
-    "tag:yaml.org,2002:int", _UniqueKeySafeLoader.construct_yaml_int
-)
-_UniqueKeySafeLoader.add_constructor(
-    "tag:yaml.org,2002:float", _UniqueKeySafeLoader.construct_yaml_float
-)
+def _reading(value: Any, node: Any) -> str:
+    if value is None or isinstance(value, str):
+        return f"the string {node.value!r}"
+    return repr(value)
 
 
 def _is_number(value: Any) -> bool:
@@ -183,7 +222,10 @@ def _ratio(value: Any) -> str:
 
 def _flag(value: Any, yes: str, no: str) -> str:
     """Render a bool-like flag; anything other than a real bool is a dash."""
-    if isinstance(value, bool) or type(value).__name__ == "bool_":
+    kind = type(value)
+    if isinstance(value, bool) or (
+        kind.__module__ == "numpy" and kind.__name__ in ("bool_", "bool")
+    ):
         return yes if bool(value) else no
     return DASH
 

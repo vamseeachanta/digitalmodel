@@ -298,7 +298,7 @@ def test_leading_zero_pressure_is_rejected_not_read_as_octal(tmp_path, version):
     assert 1.3087 * 27.0 / PB == pytest.approx(0.816025, abs=1e-6)
     assert 1.3087 * 35.0 / PB == pytest.approx(1.057810, abs=1e-6)
     path = _yaml_packet(tmp_path, "internal_pressure: 040", version=version)
-    with pytest.raises(ValueError, match="'040'.*YAML 1.1 and YAML 1.2"):
+    with pytest.raises(ValueError, match=r"'040'.*YAML 1.1 \(32\) and YAML 1.2 \(40\)"):
         load_packet(path)
 
 
@@ -310,17 +310,72 @@ def test_plain_decimal_pressure_under_yaml_1_2_reads_40(tmp_path):
     assert "utilisation 1.0578" in text and "Code pass: no" in text
 
 
-@pytest.mark.parametrize("value", ["-040", "00", "0b101", "1_000", "1:30",
-                                   "1_0.5", "1:30.5"])  # fmt: skip
-def test_other_version_dependent_numbers_are_rejected(tmp_path, value):
-    path = _yaml_packet(tmp_path, f"internal_pressure: {value}")
-    with pytest.raises(ValueError, match="reads differently"):
+# YAML 1.1 (PyYAML) reading, then the YAML 1.2.2 section 10.3.2 core reading.
+VERSION_DEPENDENT = [
+    ("-040", r"\(-32\) and YAML 1.2 \(-40\)"),            # -(4x8), -(4x10)
+    ("0b101", r"\(5\) and YAML 1.2 \(the string '0b101'\)"),
+    ("1_000", r"\(1000\) and YAML 1.2 \(the string '1_000'\)"),
+    ("1:30", r"\(90\) and YAML 1.2 \(the string '1:30'\)"),   # 1x60+30
+    ("1_0.5", r"\(10.5\) and YAML 1.2 \(the string '1_0.5'\)"),
+    ("1:30.5", r"\(90.5\) and YAML 1.2 \(the string '1:30.5'\)"),
+    ("0o50", r"\(the string '0o50'\) and YAML 1.2 \(40\)"),   # 5x8
+    ("048", r"\(the string '048'\) and YAML 1.2 \(48\)"),     # decimal
+    ("4e1", r"\(the string '4e1'\) and YAML 1.2 \(40.0\)"),   # 4x10
+    ("08", r"\(the string '08'\) and YAML 1.2 \(8\)"),
+    ("-0x28", r"\(-40\) and YAML 1.2 \(the string '-0x28'\)"),  # -(2x16+8)
+    ("4.0e1", r"\(the string '4.0e1'\) and YAML 1.2 \(40.0\)"),  # 1.1 exponent needs a sign
+    ("-.5", r"\(the string '-.5'\) and YAML 1.2 \(-0.5\)"),
+]
+
+
+@pytest.mark.parametrize("version", [None, (1, 2)])
+@pytest.mark.parametrize("value, readings", VERSION_DEPENDENT)
+def test_other_version_dependent_numbers_are_rejected(tmp_path, value, readings,
+                                                      version):  # fmt: skip
+    path = _yaml_packet(tmp_path, f"internal_pressure: {value}", version=version)
+    with pytest.raises(ValueError, match="reads differently under YAML 1.1 " + readings):
         load_packet(path)
+
+
+@pytest.mark.parametrize("version", [None, (1, 2)])
+@pytest.mark.parametrize("value, expected", [
+    ("00", 0), ("01", 1), ("-00", 0), ("+01", 1), ("07", 7),
+])  # fmt: skip
+def test_leading_zero_with_equal_readings_loads(tmp_path, value, expected, version):
+    # 00 and 01 through 07 are the same number in octal and in decimal.
+    path = _yaml_packet(tmp_path, f"internal_pressure: {value}", version=version)
+    got = load_packet(path)["load_cases"][0]["internal_pressure"]
+    assert got == expected and type(got) is int
+
+
+@pytest.mark.parametrize("version", [None, (1, 2)])
+@pytest.mark.parametrize("line, expected", [
+    ("'0o50'", "0o50"), ('"040"', "040"), ("'4e1'", "4e1"), ("!!str 048", "048"),
+])  # fmt: skip
+def test_quoted_or_tagged_strings_are_kept_as_strings(tmp_path, line, expected,
+                                                      version):  # fmt: skip
+    path = _yaml_packet(tmp_path, f"internal_pressure: {line}", version=version)
+    assert load_packet(path)["load_cases"][0]["internal_pressure"] == expected
+
+
+def test_version_dependent_number_as_a_key_is_rejected(tmp_path):
+    path = tmp_path / "key.yaml"
+    path.write_text("cases:\n  040: a\n")
+    with pytest.raises(ValueError, match="'040' at line 2"):
+        load_packet(path)
+
+
+def test_plain_words_and_nulls_still_load(tmp_path):
+    path = tmp_path / "words.yaml"
+    path.write_text("a: steel\nb: ~\nc: 0x\nd: e1\ne: .Nan\n")
+    assert load_packet(path) == {"a": "steel", "b": None, "c": "0x", "d": "e1",
+                                 "e": ".Nan"}  # fmt: skip
 
 
 @pytest.mark.parametrize("value, expected", [
     ("0", 0), ("-5", -5), ("+40", 40), ("0x28", 40), ("40.0", 40.0),
-    ("040.5", 40.5), ("4.0e+1", 40.0), ("-.inf", -math.inf),
+    ("040.5", 40.5), ("4.0e+1", 40.0), ("-.inf", -math.inf), (".5", 0.5),
+    ("1.e+1", 10.0), ("+.inf", math.inf),
 ])  # fmt: skip
 def test_portable_numbers_still_load(tmp_path, value, expected):
     path = _yaml_packet(tmp_path, f"internal_pressure: {value}")
