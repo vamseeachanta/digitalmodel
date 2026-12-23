@@ -206,15 +206,17 @@ C133_G=HW_G/s_G*(t_G/TW_G)**3*sqrt(1-x3)
 
 Beta_G=(3*C133_G+0.2)/(C133_G+0.2)
 
-x5=5.34*(L_G/LG_G)+4
+# Shear buckling coefficient: both branches square the side ratio
+# (DNV-RP-C201); the first and third lines had lost the square.
+x5=5.34*(L_G/LG_G)**2+4
 
 x6=5.34+4*(L_G/LG_G)**2  #136
 
-x7=5.34*(s_G/L_G)+4
+x7=5.34*(s_G/L_G)**2+4
 
 x8=5.34+4*(s_G/L_G)**2  #137
 
-if(L_G>L_G):
+if(L_G>LG_G):
     print(x5)
 else:
     print(x6)
