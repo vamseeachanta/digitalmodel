@@ -269,14 +269,15 @@ def end_bearing_clay(
         EndBearingResult with unit bearing pressure.
     """
     # #5364: refuse NaN and values with no physical meaning.
-    v = float(nc)
-    if not (math.isfinite(v) and v > 0):
+    # Multiply the checked floats: NumPy integer inputs would wrap (#5987).
+    nc_value = float(nc)
+    if not (math.isfinite(nc_value) and nc_value > 0):
         raise ValueError(f"nc must be finite and > 0, got {nc!r}")
-    v = float(undrained_shear_strength_kpa)
-    if not (math.isfinite(v) and v >= 0):
+    su_value = float(undrained_shear_strength_kpa)
+    if not (math.isfinite(su_value) and su_value >= 0):
         raise ValueError(f"undrained_shear_strength_kpa must be finite and >= 0, got {undrained_shear_strength_kpa!r}")
     return EndBearingResult(
-        unit_bearing_kpa=nc * undrained_shear_strength_kpa,
+        unit_bearing_kpa=nc_value * su_value,
     )
 
 

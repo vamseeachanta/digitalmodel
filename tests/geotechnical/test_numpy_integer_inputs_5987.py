@@ -175,3 +175,42 @@ def test_fully_missing_column_is_refused():
 
     with pytest.raises(ValueError):
         tuple(ResistanceNode(float(z), f) for z, f in zip((1, 2, 3), column))
+
+
+# Clay tip: q = Nc*Su = 9*50 = 450 kPa. uint8 wrapped to 450 mod 256 = 194 kPa and
+# int8 to 194 - 256 = -62 kPa. With D = 1 m, L = 20 m, sigma' = 100 kPa:
+# alpha = 0.5*(50/100)^(-0.5) = 0.70710678, shaft = 0.70710678*50*pi*1*20
+# = 2,221.441469 kN, plugged tip = 450*pi*1^2/4 = 353.429174 kN, Q = 2,574.870643 kN.
+CLAY_KINDS = (int, np.uint8, np.int8, np.uint16, np.int32)
+
+
+@pytest.mark.parametrize("kind", CLAY_KINDS)
+def test_clay_end_bearing_with_integer_factor_does_not_wrap(kind):
+    from digitalmodel.geotechnical.piles import end_bearing_clay
+
+    q = end_bearing_clay(kind(50), nc=kind(9)).unit_bearing_kpa
+    assert q == pytest.approx(450.0)
+    assert type(q) is float
+
+
+@pytest.mark.parametrize("kind", CLAY_KINDS)
+def test_alpha_method_capacity_with_integer_factor_does_not_wrap(kind):
+    from digitalmodel.geotechnical.pile_capacity import (
+        alpha_method_capacity,
+        alpha_method_capacity_multilayer,
+    )
+
+    single = alpha_method_capacity(1.0, 20.0, kind(50), 100.0, Nc=kind(9),
+                                   tip_condition="plugged")
+    assert single.total_capacity_kn == pytest.approx(2574.870643, abs=1e-6)
+    layered = alpha_method_capacity_multilayer(
+        1.0, [(20.0, kind(50), 100.0)], Nc=kind(9), tip_condition="plugged")
+    assert layered.total_capacity_kn == pytest.approx(2574.870643, abs=1e-6)
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.float32("nan"), None, np.int8(0), np.int8(-9)])
+def test_clay_end_bearing_refuses_bad_factor(bad):
+    from digitalmodel.geotechnical.piles import end_bearing_clay
+
+    with pytest.raises((ValueError, TypeError)):
+        end_bearing_clay(50.0, nc=bad)
