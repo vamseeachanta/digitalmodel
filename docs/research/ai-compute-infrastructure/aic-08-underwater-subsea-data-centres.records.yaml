@@ -1,0 +1,177 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-08-underwater-subsea-data-centres.md
+issue: 5855
+checked: '2026-12-22'
+sources_file: aic-08-underwater-subsea-data-centres.sources.yaml
+level: L6
+notes:
+- evidence values are 'measured' (operator-reported result of a real deployment), 'claim' (company or government statement not independently checked), 'plan' (announced, not built) or 'computed' (derived here; inputs given).
+- null means not published in any source read.
+projects:
+- id: P01
+  name: Natick phase 1 (Leona Philpot)
+  owner: Microsoft
+  location: Pacific, off San Luis Obispo, California
+  status: retrieved Dec 2015
+  dates: Aug 2015 to Nov/Dec 2015, 105 days
+  depth_m: 11
+  housing: 1 atm steel cylinder, oxygen-free dehumidified atmosphere
+  it_power_kw: null
+  racks: 1
+  cooling: rack heat exchangers, pumped liquid loop to hull heat exchangers (pumped)
+  evidence: measured
+  sources: [U4, U6, U7]
+- id: P02
+  name: Natick phase 2 (Northern Isles, SSDC-002)
+  owner: Microsoft; built by Naval Group and Naval Energies
+  location: EMEC, Orkney, UK
+  status: retrieved Jul 2020; project inactive from 2024
+  dates: Jun 2018 to Jul 2020
+  depth_m: 35.7
+  housing: 1 atm dry nitrogen; 12.2 m long, 2.8 m diameter
+  it_power_kw: 240
+  racks: 12
+  servers: 864
+  kw_per_rack: 20
+  kw_per_rack_basis: computed, 240 kW / 12 racks
+  cooling: not stated in sources read
+  failures: 6 of 855 submerged against 8 of 135 on land (0.70 % against 5.9 %, computed)
+  evidence: measured
+  sources: [U1, U2, U3, U5, U8]
+- id: P03
+  name: HiCloud Hainan underwater data centre
+  owner: HiCloud (Highlander group)
+  location: Qingshui Bay, Lingshui, Hainan, China
+  status: operating
+  dates: in operation from Dec 2022 (Xinhua) or Dec 2023 (CircleID)
+  depth_m: 35
+  housing: sealed seabed module, about 1,300 t; oxygen-free (gas not stated)
+  it_power_kw: null
+  racks_per_module: 24
+  servers_per_module: 400-500
+  modules: 3 in 2023, one added early 2025 (search result); 100 planned
+  design_life_years: 25
+  cooling: seawater heat exchange; pumped or passive not stated
+  plume: less than 1 degC within 2 m (claim)
+  capex: CNY 5.6 bn for 100 modules (plan); CNY 56 M per module (computed)
+  evidence: claim
+  sources: [U10, U11, U12, U14, U15, U16]
+- id: P04
+  name: HiCloud Shanghai Lingang wind-powered unit, phase 1
+  owner: Shanghai HiCloud Technology; wind farm Shenergy
+  location: off Nanhui Point, Lingang, Shanghai, 10-13 km offshore
+  status: operating
+  dates: agreement Jun 2025; in service Feb or May 2026
+  depth_m: null
+  housing: hybrid; 14 m x 17 m steel cylinder, 20 mm Q355D, on a piled jacket with 21 m x 21 m dry topside
+  it_power_kw: 2300
+  racks: 192
+  kw_per_rack: 12
+  cooling: passive refrigerant thermosiphon to seawater heat exchanger; 4 seawater lift pumps, 540 m3/h, +5 degC
+  heat_rejected_mw: 3.07
+  heat_rejected_basis: computed, 1025 kg/m3 x 0.150 m3/s x 3.99 kJ/kg K (assumed) x 5 K
+  power: two 35 kV subsea cables, 3,150 kVA each; three 1.6 MW diesel sets on shore
+  pue: about 1.15 (claim)
+  evidence: claim (design data from sea-use assessment via trade press)
+  sources: [U11, U13, U14, U17, U18, U19, U20]
+- id: P05
+  name: HiCloud Shanghai Lingang, phase 2
+  owner: Shanghai HiCloud Technology
+  location: as P04
+  status: plan
+  it_power_kw: 24000
+  capex: CNY 1.6 bn for both phases; USD 9.3-10.0 M per MW (computed on 24 MW)
+  evidence: plan
+  sources: [U11, U17, U19]
+- id: P06
+  name: Subsea Cloud Jules Verne
+  owner: Subsea Cloud
+  location: Port Angeles, Washington, USA
+  status: announced 2022; deployment not confirmed
+  depth_m: 9
+  housing: fluid-filled, pressure-balanced pod, 20 ft container size
+  servers: 800
+  cooling: passive (claim)
+  evidence: plan
+  sources: [U21, U22, U24]
+- id: P07
+  name: Subsea Cloud Njord01
+  owner: Subsea Cloud
+  location: Gulf of Mexico, USA
+  status: announced 2022; deployment not confirmed
+  depth_m: 250
+  evidence: plan
+  sources: [U21]
+- id: P08
+  name: Subsea Cloud Manannan
+  owner: Subsea Cloud
+  location: North Sea
+  status: announced 2022; deployment not confirmed
+  depth_m: 200
+  evidence: plan
+  sources: [U21]
+- id: P09
+  name: Subsea Cloud Southeast Asia sites
+  owner: Subsea Cloud
+  location: unspecified, Southeast Asia
+  status: claimed operating 2024
+  servers: 13500
+  evidence: claim
+  sources: [U27]
+- id: P10
+  name: NetworkOcean San Francisco Bay capsule
+  owner: NetworkOcean
+  location: San Francisco Bay, California, USA
+  status: not deployed as far as found; regulators objected Aug-Sep 2024
+  depth_m: just below surface
+  it_power_kw: 500
+  cooling: shell conduction supplementing internal cooling; pumped seawater dropped
+  plume: 2 degF over 8 ft2 (company model)
+  evidence: plan
+  sources: [U27, U28]
+- id: P11
+  name: NetworkOcean floating solar barge
+  owner: NetworkOcean
+  location: San Francisco Bay
+  status: demonstrated one H100 (company claim)
+  it_power_kw: 20
+  it_power_basis: 20 kW solar array, search result only
+  evidence: claim
+  sources: [U29, U37]
+- id: P12
+  name: risercloud with Orcadian Energy (Earlham and Orwell)
+  owner: RISERCLOUD INC.; Orcadian Energy plc
+  location: UK Southern North Sea
+  status: non-binding LOI 14 Dec 2026; concept study 2027; first ocean deployment planned Feb 2027
+  housing: compute in standard riser joints hung in the water column
+  power: potential 200 MW offshore gas power station
+  evidence: plan
+  sources: [U30, U31]
+cost_claims:
+- id: C01
+  item: Lingang capex per MW of planned capacity
+  value_usd_m_per_mw: 9.3-10.0
+  basis: computed, CNY 1.6 bn / 24 MW, at USD 222.7 M to 240 M
+  evidence: computed from reported project cost
+  sources: [U11, U19]
+- id: C02
+  item: Land data centre, US and Canada, all-in greenfield, 2026
+  value_usd_m_per_mw: 17.6 (range 8.9-23.3)
+  basis: excludes chips and GPUs
+  evidence: industry survey, search result only
+  sources: [U36]
+- id: C03
+  item: Subsea Cloud pod
+  value_usd_m_per_mw: 1.0 against 7.0 on land (site); 0.6 against 6.0 (2022)
+  evidence: claim
+  sources: [U23, U25]
+- id: C04
+  item: NetworkOcean build cost
+  value_usd_m_per_mw: 10-20
+  evidence: claim
+  sources: [U28]
+- id: C05
+  item: risercloud build cost
+  value_usd_m_per_mw: 29.6 against 50 on land
+  evidence: claim, search result only
+  sources: [U31]
