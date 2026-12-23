@@ -17,6 +17,7 @@ import math
 import os
 import textwrap
 
+import numpy as np
 import pytest
 import yaml
 
@@ -325,7 +326,7 @@ class TestDnvWallThickness:
             dnv_wall_thickness(20.0, 0.0, 0.5, x65, fab_tol_pct=value)
 
     @pytest.mark.parametrize("t_corr", [0.0, 0.004])
-    @pytest.mark.parametrize("tolerance", [0.0, 12.5, math.nextafter(100.0, 0.0)])
+    @pytest.mark.parametrize("tolerance", [0.0, 12.5, 50.0])
     def test_sizing_allowance_boundaries_match_closed_form(
         self, x65, t_corr, tolerance,
     ):
@@ -337,6 +338,15 @@ class TestDnvWallThickness:
             20.0, 0.0, 0.5, x65, t_corr=t_corr, fab_tol_pct=tolerance,
         )
         assert result == pytest.approx(expected)
+
+    @pytest.mark.parametrize("t_corr", [0.0, 0.004])
+    def test_tolerance_just_below_100_refuses_wall_beyond_half_diameter(self, x65, t_corr):
+        # #6172: the closed form gives t_min ~ 1e14 m here, far beyond D/2 = 0.25 m.
+        with pytest.raises(ValueError, match="D/2"):
+            dnv_wall_thickness(
+                20.0, 0.0, 0.5, x65, t_corr=t_corr,
+                fab_tol_pct=math.nextafter(100.0, 0.0),
+            )
 
     @pytest.mark.parametrize("pressure", [0.0, 10.0])
     def test_zero_net_pressure_returns_only_allowance(self, x65, pressure):
@@ -398,6 +408,61 @@ class TestDnvWallThickness:
         # t_min_nominal = (t_bare + t_corr) / (1 - fab_tol_pct/100)
         expected = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
         assert result == pytest.approx(expected, rel=1e-5)
+
+    # --- #6173: pressure and diameter inputs -------------------------------
+
+    @pytest.mark.parametrize(
+        "p_d, p_e, D, name",
+        [
+            (math.nan, 0.0, 0.5, "p_d"),
+            (-5.0, 0.0, 0.5, "p_d"),
+            (math.inf, 0.0, 0.5, "p_d"),
+            (10.0, math.nan, 0.5, "p_e"),
+            (10.0, -5.0, 0.5, "p_e"),
+            (10.0, 0.0, 0.0, "D"),
+            (10.0, 0.0, -0.5, "D"),
+            (10.0, 0.0, math.nan, "D"),
+            (10.0, 0.0, math.inf, "D"),
+            (True, 0.0, 0.5, "p_d"),
+            (None, 0.0, 0.5, "p_d"),
+            ("10", 0.0, 0.5, "p_d"),
+        ],
+    )
+    def test_refuses_invalid_pressure_or_diameter(self, x65, p_d, p_e, D, name):
+        with pytest.raises(ValueError, match=rf"^{name} "):
+            dnv_wall_thickness(p_d, p_e, D, x65, "normal", t_corr=0.003, fab_tol_pct=12.5)
+
+    def test_zero_design_pressure_gives_allowance_only_wall(self, x65):
+        """Documented: p_d = 0 is allowed and returns the allowance-only wall."""
+        t = dnv_wall_thickness(0.0, 0.0, 0.5, x65, "normal", t_corr=0.003, fab_tol_pct=12.5)
+        assert t == pytest.approx(0.003 / 0.875, rel=1e-12)
+
+    @pytest.mark.parametrize("kind", [np.int32, np.int64, np.float32, np.float64])
+    def test_numpy_scalars_match_python_floats(self, x65, kind):
+        expected = dnv_wall_thickness(10.0, 0.0, 0.5, x65, "normal", t_corr=0.003)
+        result = dnv_wall_thickness(kind(10), kind(0), 0.5, x65, "normal", t_corr=0.003)
+        assert result == pytest.approx(expected, rel=1e-12)
+        assert result == pytest.approx(0.0115924531371973, rel=1e-12)
+
+    # --- #6172: a required wall at or above D/2 is not a pipe --------------
+
+    def test_refuses_wall_at_or_above_half_diameter_from_pressure(self):
+        """Issue #6172 case 1: hand check t = 0.0300282 m > D/2 = 0.025 m."""
+        mat = PipeMaterial("L245", 155.0, 155.0)
+        with pytest.raises(ValueError, match=r"D/2.*p_d=200\.0.*D=0\.05"):
+            dnv_wall_thickness(200.0, 0.0, 0.05, mat, "high", t_corr=0.0, fab_tol_pct=12.5)
+
+    def test_refuses_wall_at_or_above_half_diameter_from_corrosion(self):
+        """Issue #6172 case 2: the corrosion allowance alone exceeds D/2."""
+        mat = PipeMaterial("L245", 245.0, 300.0)
+        with pytest.raises(ValueError, match=r"D/2.*t_corr=0\.025"):
+            dnv_wall_thickness(0.5, 0.0, 0.01, mat, "normal", t_corr=0.025, fab_tol_pct=0.0)
+
+    def test_wall_just_below_half_diameter_is_returned(self, x65):
+        """A thick but hollow wall is still returned and passes the checking functions."""
+        D = 0.05
+        t = dnv_wall_thickness(0.0, 0.0, D, x65, "normal", t_corr=0.0245, fab_tol_pct=0.0)
+        assert t == pytest.approx(0.0245) and 2.0 * t < D
 
 
 # ---------------------------------------------------------------------------

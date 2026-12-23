@@ -39,8 +39,8 @@ to be physically consistent:
   pKH ~ 1.47 in molal/bar);
 * with temperature, pressure, and ionic-strength trends that reproduce the
   well-known qualitative behaviors (calcite SI rises with temperature and
-  with pressure drop; barite solubility increases with temperature below
-  ~150 degC; gypsum→anhydrite stability crossover near ~40 degC;
+  with pressure drop; barite solubility increases with temperature up to
+  ~100 degC, then falls; gypsum→anhydrite stability crossover near ~40 degC;
   salting-in at moderate ionic strength).
 
 Calibrate/override the coefficients (``coefficients=`` argument) against a
@@ -255,10 +255,14 @@ DEFAULT_COEFFICIENTS: Mapping[str, CorrelationCoefficients] = {
     "anhydrite": CorrelationCoefficients(
         a0=3.744, a_t=8.0e-3, a_p=-4.0e-5, a_sqrt_i=-4.0, a_i=1.7
     ),
-    # Barite BaSO4 — pKsp(77F) ~ 9.98; solubility increases with T below
-    # ~300F (SI falls with T at low T), increases with P.
+    # Barite BaSO4 — solubility maximum (pKsp minimum) near 210F / 100C,
+    # increases with P.  T terms least-squares fitted (I = 0, 14.7 psia) to
+    # the mean of the USGS PHREEQC databases (wateq4f, phreeqc, llnl):
+    # pKsp = 9.956 / 9.617 / 9.523 / 9.731 at 25 / 60 / 100 / 150 degC;
+    # residuals < 0.02 (issue #6046).  Fitted range 77-302 degF.
     "barite": CorrelationCoefficients(
-        a0=10.785, a_t=-1.2e-2, a_t2=2.0e-5, a_p=-5.0e-5, a_sqrt_i=-4.0, a_i=1.7
+        a0=10.618, a_t=-1.0597e-2, a_t2=2.541e-5, a_p=-5.0e-5, a_sqrt_i=-4.0,
+        a_i=1.7,
     ),
     # Celestite SrSO4 — pKsp(77F) ~ 6.63, mildly retrograde above ambient.
     "celestite": CorrelationCoefficients(
