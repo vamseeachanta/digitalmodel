@@ -211,7 +211,7 @@ the 2019 republication with a warning. This snippet keeps the deprecated 2010 ro
   used for each line is in the Mathcad sheets and is not tabulated in the calculation note.
 - FL583003 and FL583004 (flexible riser end): the remote protection attenuation distance
   is calculated from the FLET end only. The flexible riser itself has independent CP via the
-  FPSO ICCP system; interface protection at the flex joint is confirmed adequate by other documentation.
+  FPSO ICCP system; interface protection at the flex joint is addressed in other documentation, not reviewed here.
 - FPSO ICCP design (for WI and GI risers) is the FPSO contractor's scope; this calculation only
   specifies the current drain figures to be communicated to that contractor.
 
