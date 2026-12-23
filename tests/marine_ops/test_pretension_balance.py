@@ -102,7 +102,26 @@ def test_gekko_matches_scipy():
         load=(20.0, 0.0, 0.0),
         solver="gekko",
     )
+    assert out["solver"] == "gekko"
+    assert out["feasible"] is True
+    assert out["optimal"] is True
+    assert ref["tension"] == pytest.approx([85.0, 105.0], abs=1e-5)
     assert out["tension"] == pytest.approx(ref["tension"], abs=1e-3)
+
+
+def test_gekko_comparison_fails_when_gekko_solve_raises(monkeypatch):
+    # Round 3, point 3: a GEKKO failure must not pass as a GEKKO answer.
+    gekko = pytest.importorskip("gekko")
+
+    def _fail(self, *args, **kwargs):
+        raise RuntimeError("forced failure")
+
+    monkeypatch.setattr(gekko.GEKKO, "solve", _fail)
+    out = balance_pretension(
+        OPPOSED, 100.0, 10.0, 105.0, (20.0, 0.0, 0.0), solver="gekko"
+    )
+    assert out["solver"] != "gekko"
+    assert out["tension"] == pytest.approx([85.0, 105.0], abs=1e-6)
 
 
 # --- Review round 2 (second reader): counterexamples ---------------------
@@ -131,7 +150,7 @@ def test_near_parallel_lines_keep_moment_constraint():
     assert out["moment_residual"] < 1e-2
 
 
-def test_failed_gekko_solve_keeps_target_objective(monkeypatch):
+def _stub_failing_gekko(monkeypatch):
     # GEKKO is optional: a stub whose solve() raises stands in for a failure.
     import sys
     import types
@@ -173,11 +192,15 @@ def test_failed_gekko_solve_keeps_target_objective(monkeypatch):
             pass
 
     monkeypatch.setitem(sys.modules, "gekko", types.SimpleNamespace(GEKKO=_Model))
+
+
+def test_failed_gekko_solve_keeps_target_objective(monkeypatch):
+    _stub_failing_gekko(monkeypatch)
     # Zero load: every T1 = T2 balances; nearest the 100 kN target is [100, 100].
     out = balance_pretension(OPPOSED, 100, 0, 200, solver="gekko")
     assert out["feasible"] is True
     assert out["tension"] == pytest.approx([100.0, 100.0], abs=1e-6)
-    assert out["solver"] == "scipy"
+    assert out["solver"] == "active_set"
     assert out["optimal"] is True
 
 
@@ -242,3 +265,62 @@ def test_wiki_eight_line_example(t_max, pairs):
     assert out["tension"] == pytest.approx(
         [p for p in pairs for _ in (0, 1)], abs=0.006
     )
+
+
+# --- Review round 3 (second reader): counterexamples ---------------------
+
+
+def test_wide_bounds_unbalanceable_yaw_keeps_target():
+    # Both lines act at the origin along x: no line can supply yaw, so every
+    # T1 = T2 leaves the 1 kN.m. The nearest equal pair to 100 kN is [100, 100]
+    # (squared error 0, against 2 x 100^2 = 20,000 kN^2 for [0, 0]).
+    lines = {"x": [0, 0], "y": [0, 0], "heading_deg": [0, 180]}
+    out = balance_pretension(lines, 100, 0, 20000, (0, 0, 1))
+    assert out["feasible"] is False
+    assert out["optimal"] is True
+    assert out["moment_residual"] == pytest.approx(1.0, abs=1e-9)
+    assert out["tension"] == pytest.approx([100.0, 100.0], abs=1e-6)
+
+
+@pytest.mark.parametrize("t_max", [200, 20000, np.int32(20000)])
+def test_failed_gekko_wide_bounds_keeps_target(monkeypatch, t_max):
+    # Round 3, point 1: the stubbed GEKKO failure with t_max = 20000 kN.
+    _stub_failing_gekko(monkeypatch)
+    out = balance_pretension(OPPOSED, 100, 0, t_max, solver="gekko")
+    assert out["feasible"] is True
+    assert out["optimal"] is True
+    assert out["tension"] == pytest.approx([100.0, 100.0], abs=1e-6)
+
+
+def test_tiny_spacing_keeps_moment_equation():
+    # Round 3, point 2: d = 2**-26 m. T1 + T2 = 300 and
+    # 100 T1 + (100 + d) T2 = 30000 + 100 d give d T2 = 100 d: T = [200, 100].
+    d = 2.0**-26
+    lines = {"x": [0, 0], "y": [100, 100 + d], "heading_deg": [0, 0]}
+    out = balance_pretension(lines, 150, 50, 500, (-300, 0, 30000 + 100 * d))
+    assert out["rank"] == 2
+    assert out["feasible"] is True
+    assert out["optimal"] is True
+    assert out["tension"] == pytest.approx([200.0, 100.0], abs=1e-2)
+
+
+def test_kkt_vertex_answer_is_optimal_with_nan_free_output():
+    # Bounds 10..15 with a 20 kN surge: vertex [10, 15], 15 kN left over.
+    out = balance_pretension(OPPOSED, np.int32(100), 10, 15, (np.int64(20), 0, 0))
+    assert out["tension"] == [10.0, 15.0]
+    assert out["optimal"] is True
+    assert all(math.isfinite(v) for v in out["tension"])
+
+
+@pytest.mark.parametrize("t_max", [600.0, 260.0])
+def test_wiki_eight_line_example_gekko(t_max):
+    # Same two wiki cases through GEKKO; it must solve them itself and agree.
+    pytest.importorskip("gekko")
+    lines = {k: [v for v in CORNERS[k] for _ in (0, 1)] for k in CORNERS}
+    args = (lines, 250.0, 50.0, t_max, (50.0, -80.0, 2000.0))
+    ref = balance_pretension(*args)
+    out = balance_pretension(*args, solver="gekko")
+    assert ref["solver"] == "scipy" and ref["optimal"] is True
+    assert out["solver"] == "gekko"
+    assert out["feasible"] is True and out["optimal"] is True
+    assert out["tension"] == pytest.approx(ref["tension"], abs=1e-4)

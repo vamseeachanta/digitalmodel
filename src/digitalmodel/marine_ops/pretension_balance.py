@@ -16,14 +16,18 @@ at least 1 m) so that all three rows are in kN before the rank is assessed.
 Every answer is checked against the original equations: the force residual
 (kN) and the yaw-moment residual (kN.m) each have their own tolerance.
 
-The default solver is ``scipy.optimize`` (SLSQP). ``solver="gekko"`` runs the
-same problem in GEKKO with ``remote=False``; GEKKO is an optional install and
-is not a project dependency. If the requested solver fails or its answer does
-not meet the equations, the tensions are recomputed: bounded least squares
-finds the smallest attainable unbalance, then SLSQP finds the tensions nearest
-the target that attain it. ``solver`` in the result names the solver whose
-tensions are returned. A layout that cannot balance the load within the bounds
-returns ``feasible=False`` with those tensions and their residuals.
+The default solver is ``scipy.optimize`` (SLSQP, on variables scaled to order
+one). ``solver="gekko"`` runs the same problem in GEKKO with ``remote=False``;
+GEKKO is an optional install and is not a project dependency. Both see only
+the independent rows: directions with a singular value at or below 1e-12 of
+the largest are dropped (round-off is about 1e-16). Every answer is then
+checked: it must meet the equations and the first-order (KKT) optimality
+conditions. If the requested solver fails either check, the tensions are
+recomputed exactly: bounded least squares (``lsq_linear``, BVLS) finds the
+smallest attainable unbalance, then an active-set step finds the tensions
+nearest the target that attain it. ``solver`` in the result names the method
+whose tensions are returned. A layout that cannot balance the load within the
+bounds returns ``feasible=False`` with those tensions and their residuals.
 """
 
 from __future__ import annotations
@@ -39,7 +43,7 @@ from digitalmodel.marine_ops._checks import finite, finite_all, positive
 
 COLUMNS = ("x", "y", "heading_deg")
 _TOL = 1e-6  # relative equilibrium tolerance
-_RANK_TOL = 1e-10  # relative singular-value cutoff on the scaled rows
+_RANK_TOL = 1e-12  # relative singular-value cutoff on the scaled rows
 
 
 def _matrix(lines: Mapping[str, Sequence[float]]) -> tuple[np.ndarray, float]:
@@ -58,35 +62,55 @@ def _matrix(lines: Mapping[str, Sequence[float]]) -> tuple[np.ndarray, float]:
     return np.vstack([np.cos(h), np.sin(h), x * np.sin(h) - y * np.cos(h)]), lever
 
 
-def _independent_rows(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+def _independent_rows(a: np.ndarray) -> tuple[np.ndarray, float]:
     """Orthonormal basis of the row space of the scaled rows ``a`` (all kN).
 
-    Only directions the layout cannot act on at all (e.g. sway for lines that
-    all lie along x) fall below the cutoff; near-dependent but real
-    constraints are kept, and every answer is still checked against ``a``.
+    Directions with a singular value at or below ``_RANK_TOL`` times the
+    largest are dropped. Trigonometric round-off is about 1e-16 relative, so
+    only directions the layout cannot act on at all (e.g. sway for lines that
+    all lie along x) fall below the cutoff; a moment arm that differs by
+    2**-26 m on a 100 m lever (relative 3.7e-11) is kept. Also returns the
+    absolute cutoff used for the pseudo-inverses of the exact retry.
     """
     u, s, _ = np.linalg.svd(a, full_matrices=False)
-    return u[:, s > _RANK_TOL * max(float(s[0]), 1.0)]
+    cut = _RANK_TOL * max(float(s[0]), 1.0)
+    return u[:, s > cut], cut
+
+
+def _pinv(a: np.ndarray, cut: float) -> np.ndarray:
+    """Pseudo-inverse with an absolute singular-value cutoff ``cut``."""
+    if a.size == 0:
+        return np.zeros((a.shape[1], a.shape[0]))
+    u, s, vt = np.linalg.svd(a, full_matrices=False)
+    keep = s > cut
+    return (vt[keep].T / s[keep]) @ u[:, keep].T
 
 
 def _scipy(a, b, target, t_min, t_max, start=None):
+    """SLSQP on scaled variables u = (T - target) / s, s = max(1, t_max - t_min).
+
+    SLSQP's ftol is absolute and its stopping test uses the directional
+    derivative, so both the objective and the variables are scaled to order
+    one (unscaled, a 20000 kN range gave gradients of 2.5e-7 and a false
+    stop at the start point). The caller still verifies the answer.
+    """
     from scipy.optimize import minimize
 
     n = a.shape[1]
-    # SLSQP's ftol is absolute: scale the objective to order 1 so that 1e-12
-    # stays above round-off (unscaled, ~1e4 kN^2 stops at "positive
-    # directional derivative" on a correct vertex answer).
-    w = 1.0 / (n * max(1.0, abs(target), t_max) ** 2)
+    s = max(1.0, t_max - t_min)
+    lo, hi = (t_min - target) / s, (t_max - target) / s
+    rhs = (b - a @ np.full(n, target)) / s
+    u0 = np.zeros(n) if start is None else (np.asarray(start, dtype=float) - target) / s
     res = minimize(
-        lambda t: w * float(np.sum((t - target) ** 2)),
-        np.full(n, target) if start is None else np.asarray(start, dtype=float),
-        jac=lambda t: 2.0 * w * (t - target),
+        lambda u: float(u @ u) / n,
+        np.clip(u0, lo, hi),
+        jac=lambda u: 2.0 * u / n,
         method="SLSQP",
-        bounds=[(t_min, t_max)] * n,
-        constraints=[{"type": "eq", "fun": lambda t: a @ t - b, "jac": lambda t: a}],
-        options={"ftol": 1e-12, "maxiter": 500},
+        bounds=[(lo, hi)] * n,
+        constraints=[{"type": "eq", "fun": lambda u: a @ u - rhs, "jac": lambda u: a}],
+        options={"ftol": 1e-14, "maxiter": 500},
     )
-    return res.x, bool(res.success)
+    return target + s * res.x, bool(res.success)
 
 
 def _gekko(a, b, target, t_min, t_max):
@@ -104,6 +128,77 @@ def _gekko(a, b, target, t_min, t_max):
         return np.full(a.shape[1], target), False
     finally:
         m.cleanup()
+
+
+def _stationary(t, a, target, t_min, t_max, cut, tol) -> bool:
+    """First-order (KKT) check of ``min |T - target|^2`` on ``a T = const``.
+
+    The gradient ``T - target`` must equal ``a^T mu`` on the free lines, and
+    the remaining bound multipliers must have the right sign: at least
+    ``-tol`` at the lower bound and at most ``tol`` at the upper bound (kN).
+    The problem is convex, so a point that passes and satisfies the equations
+    is the minimum.
+    """
+    lo = t <= t_min + tol
+    hi = t >= t_max - tol
+    free = ~(lo | hi)
+    g = t - target
+    mu = _pinv(a[:, free].T, cut) @ g[free]
+    nu = g - a.T @ mu
+    return bool(
+        np.all(np.abs(nu[free]) <= tol)
+        and np.all(nu[lo & ~hi] >= -tol)
+        and np.all(nu[hi & ~lo] <= tol)
+    )
+
+
+def _nearest(a, t0, target, t_min, t_max, cut, tol):
+    """Tensions nearest ``target`` with ``a T = a t0`` and bounds (active set).
+
+    Primal active-set method for this convex QP, started from the feasible
+    point ``t0``. Lines at a bound are held there; each step moves the free
+    lines toward the target inside the null space of their columns, up to the
+    first bound reached. When no step is possible, the bound multiplier with
+    the wrong sign is released. Returns ``(T, converged)``; ``converged``
+    means the KKT conditions hold at ``T`` (so ``T`` is optimal).
+    """
+    n = t0.size
+    t = np.clip(t0.astype(float), t_min, t_max)
+    snap = 1e-12 * max(1.0, abs(target), t_max)
+    lo, hi = t <= t_min + snap, t >= t_max - snap
+    t[lo], t[hi] = t_min, t_max
+    for _ in range(50 * (n + 3)):
+        free = ~(lo | hi)
+        af = a[:, free]
+        d = target - t[free]
+        p = d - _pinv(af, cut) @ (af @ d)
+        if np.max(np.abs(p), initial=0.0) <= tol * 1e-3:
+            g = t - target
+            mu = _pinv(af.T, cut) @ g[free]
+            nu = g - a.T @ mu
+            bad = np.where(lo, -nu, 0.0) + np.where(hi, nu, 0.0)
+            k = int(np.argmax(bad))
+            if bad[k] <= tol * 1e-3:
+                return t, True
+            lo[k] = hi[k] = False
+            continue
+        idx = np.flatnonzero(free)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            room = np.where(
+                p < 0,
+                (t_min - t[idx]) / p,
+                np.where(p > 0, (t_max - t[idx]) / p, np.inf),
+            )
+        j = int(np.argmin(room))
+        alpha = min(1.0, max(0.0, float(room[j])))
+        t[idx] = t[idx] + alpha * p
+        if alpha < 1.0:
+            k = idx[j]
+            if p[j] < 0:
+                t[k], lo[k] = t_min, True
+            else:
+                t[k], hi[k] = t_max, True
+    return t, False
 
 
 def balance_pretension(
@@ -126,9 +221,14 @@ def balance_pretension(
     - ``feasible``: both residuals within tolerance (``1e-6`` times
       ``max(1, target, |Fx|, |Fy|)`` kN and ``max(1, target L, |Mz|)`` kN.m);
     - ``optimal``: the returned tensions are the nearest to ``target`` among
-      those that attain the smallest unbalance (solver converged);
-    - ``solver``: solver whose tensions are returned (``"scipy"``,
-      ``"gekko"``, ``"lsq_linear"`` or ``"fixed"`` when ``t_min == t_max``);
+      those that attain the smallest unbalance, verified by the KKT check;
+    - ``solver``: method whose tensions are returned: ``"scipy"`` or
+      ``"gekko"`` when the requested solver passed both checks,
+      ``"active_set"`` for the exact retry, ``"lsq_linear"`` if the retry did
+      not converge (then ``optimal`` is False), or ``"fixed"`` when
+      ``t_min == t_max``;
+    - ``rank``: number of independent equilibrium directions kept (0 when
+      ``t_min == t_max``);
     - ``seconds``: solve wall time.
     """
     if solver not in ("scipy", "gekko"):
@@ -150,6 +250,7 @@ def balance_pretension(
     a_s, b_s = a_full * scale[:, None], -load_v * scale  # all rows in kN
     force_tol = _TOL * max(1.0, abs(target), float(np.abs(load_v[:2]).max()))
     moment_tol = _TOL * max(1.0, abs(target) * lever, abs(float(load_v[2])))
+    kkt_tol = _TOL * max(1.0, abs(target), t_max)  # kN, gradient and bounds
 
     def unbalance(t: np.ndarray) -> tuple[float, float]:
         r = a_full @ t + load_v
@@ -160,33 +261,35 @@ def balance_pretension(
         return f <= force_tol and m <= moment_tol
 
     start = time.perf_counter()
+    rank = 0
     if t_min == t_max:
         # Only one tension vector is allowed; evaluate it directly.
         tension, used, optimal = np.full(n, t_min), "fixed", True
     else:
-        basis = _independent_rows(a_s, b_s)
+        basis, cut = _independent_rows(a_s)
+        rank = basis.shape[1]
         a_r, b_r = basis.T @ a_s, basis.T @ b_s
         tension, ok = (_scipy if solver == "scipy" else _gekko)(
             a_r, b_r, target, t_min, t_max
         )
-        tension = np.clip(tension, t_min, t_max)
-        used, optimal = solver, ok
-        if not (ok and balanced(tension)):
+        tension = np.clip(np.nan_to_num(tension, nan=target), t_min, t_max)
+        used = solver
+        optimal = bool(
+            ok
+            and balanced(tension)
+            and _stationary(tension, a_s, target, t_min, t_max, cut, kkt_tol)
+        )
+        if not optimal:
             from scipy.optimize import lsq_linear
 
-            # Smallest attainable unbalance, then the point nearest the target
-            # that attains it (the attained a_s @ t is unique for least squares).
-            t_ls = np.clip(
-                lsq_linear(a_s, b_s, bounds=(t_min, t_max), tol=1e-12).x, t_min, t_max
-            )
-            r_ls = float(np.linalg.norm(a_s @ t_ls - b_s))
-            t_nt, ok_nt = _scipy(
-                a_r, basis.T @ (a_s @ t_ls), target, t_min, t_max, start=t_ls
-            )
-            t_nt = np.clip(t_nt, t_min, t_max)
-            r_nt = float(np.linalg.norm(a_s @ t_nt - b_s))
-            if ok_nt and r_nt <= r_ls + force_tol:
-                tension, used, optimal = t_nt, "scipy", True
+            # Retry. (1) Bounded least squares: the smallest attainable
+            # unbalance; the attained a_s @ t is unique. (2) Active set: the
+            # tensions nearest the target that attain it, verified by KKT.
+            ls = lsq_linear(a_s, b_s, bounds=(t_min, t_max), method="bvls", tol=1e-12)
+            t_ls = np.clip(ls.x, t_min, t_max)
+            t_as, ok_as = _nearest(a_s, t_ls, target, t_min, t_max, cut, kkt_tol)
+            if ok_as and float(np.linalg.norm(a_s @ (t_as - t_ls))) <= force_tol:
+                tension, used, optimal = t_as, "active_set", bool(ls.success)
             else:
                 tension, used, optimal = t_ls, "lsq_linear", False
 
@@ -198,5 +301,6 @@ def balance_pretension(
         "feasible": bool(balanced(tension) and math.isfinite(force_res + moment_res)),
         "optimal": bool(optimal),
         "solver": used,
+        "rank": rank,
         "seconds": time.perf_counter() - start,
     }
