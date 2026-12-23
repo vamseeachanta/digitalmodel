@@ -1,0 +1,1 @@
+- `get_riser_dff` takes a DNV-OS-F201 safety class (Low 3.0, Normal 6.0, High 10.0), states the class in its citation note, and refuses a non-positive or non-finite override; the default stays High (10.0) (#2742 item 3).

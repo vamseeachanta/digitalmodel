@@ -83,6 +83,11 @@ def test_temperature_life_cube_above_100_c_is_an_assumption():
     assert _named(result.assumptions, "0.0007") == []
 
 
+def test_temperature_with_a_slope_has_no_assumption():
+    result = environment_correction(EnvironmentInput(environment="air", temperature=150.0), m=3)
+    assert _named(result.assumptions, "temperature") == []
+
+
 def test_free_corrosion_temperature_uses_the_dnv_equation_without_assumption():
     result = environment_correction(
         EnvironmentInput(environment="free_corrosion", temperature=150.0)
@@ -92,12 +97,12 @@ def test_free_corrosion_temperature_uses_the_dnv_equation_without_assumption():
 
 def test_apply_to_sn_reports_only_the_assumptions_it_uses():
     """Seawater CP, m = 3: the tabulated -0.4 shift replaces the estimate, and
-    the 0.9 endurance factor is still applied to the limit (52.63 -> 47.37)."""
+    the 0.9 endurance factor is still applied to the limit (52.63 -> 47.367)."""
     curve = apply_environment_to_sn(
         12.164, 3.0, 52.63, EnvironmentInput(environment="seawater_cp")
     )
     assert curve["log_a"] == pytest.approx(11.764)
-    assert curve["endurance_limit"] == pytest.approx(47.37)
+    assert curve["endurance_limit"] == pytest.approx(52.63 * 0.9)  # 47.367, unrounded
     assert len(_named(curve["assumptions"], "endurance", "0.9")) == 1
     assert _named(curve["assumptions"], "class-independent") == []
 

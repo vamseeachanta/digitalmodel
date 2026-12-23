@@ -55,6 +55,8 @@ ALPHA_SPT_LOW: float = 1.03
 
 #: System pressure test factor alpha_spt by safety class (DNV-OS-F101, October
 #: 2013, Table 5-9): 1.03 for low, 1.05 for medium (``normal``) and high.
+#: The values and the table number are assumed pending verification against
+#: the licensed text.
 ALPHA_SPT: dict[str, float] = {
     "low": ALPHA_SPT_LOW,
     "normal": 1.05,
@@ -423,7 +425,7 @@ def dnv_pressure_containment_check(
 
 
 # ---------------------------------------------------------------------------
-# DNV-ST-F101: system pressure test
+# DNV-OS-F101 (October 2013) model: system pressure test
 # ---------------------------------------------------------------------------
 
 def dnv_system_pressure_test(
@@ -443,6 +445,11 @@ def dnv_system_pressure_test(
     normal-class test is 1.155 p_d (#5791; the earlier default was an
     unsourced 1.25 p_d). Elevation head between the reference height and the
     test point is not included.
+
+    ASSUMED, pending verification against the licensed 2013 text: the
+    requirement itself, alpha_spt, gamma_inc and their clause and table
+    numbers; only the edition is confirmed. With these assumed factors the
+    normal-class test pressure of 1.155 p_d is not an established DNV minimum.
 
     Args:
         p_d:          Design pressure [MPa]. Must be > 0.
@@ -1051,10 +1058,13 @@ def api_propagating_buckle_check(
 # ---------------------------------------------------------------------------
 # Extended checks — re-exported for backward compatibility
 # ---------------------------------------------------------------------------
-# DNV-ST-F101 collapse / propagating buckle / combined loading.
-# pipeline_pressure_dnv imports this module, so its names are resolved on first
-# access (PEP 562) as well; an eager import here made
-# ``import pipeline_pressure_dnv`` in a fresh interpreter fail (#5797).
+# DNV collapse (the DNV-OS-F101 (2013) model of pipeline_pressure_dnv; DNV-ST-F101
+# qualification not established) / propagating buckle / combined loading, and
+# the API RP 1111 internal pressure / combined loading + config workflow.
+# pipeline_pressure_dnv and pipeline_pressure_workflow both import this module,
+# so their names are resolved on first access (PEP 562) instead of at import
+# time; an eager import here made ``import pipeline_pressure_workflow`` (#5044)
+# and ``import pipeline_pressure_dnv`` (#5797) fail in a fresh interpreter.
 _DNV_NAMES = frozenset({
     "dnv_collapse_pressure",
     "dnv_external_collapse_check",
@@ -1063,10 +1073,6 @@ _DNV_NAMES = frozenset({
     "dnv_combined_loading_check",
 })
 
-# API RP 1111 internal pressure / combined loading + config workflow.
-# pipeline_pressure_workflow imports this module, so its names are resolved on
-# first access (PEP 562) instead of at import time; an eager import here made
-# ``import pipeline_pressure_workflow`` in a fresh interpreter fail (#5044).
 _WORKFLOW_NAMES = frozenset({
     "DF_BURST",
     "api_burst_pressure",

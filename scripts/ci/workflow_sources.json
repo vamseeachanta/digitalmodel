@@ -3202,6 +3202,19 @@
    "src/digitalmodel/structural/stress/stress_strain.py",
    "src/digitalmodel/structural/stress/vm_stress.py"
   ],
+  "ship-design-seasam": [
+   "src/digitalmodel/_compat.py",
+   "src/digitalmodel/base_configs/modules/ship_design/ship_design.yml",
+   "src/digitalmodel/base_configs/workflow_keys.yml",
+   "src/digitalmodel/common/input_keys.py",
+   "src/digitalmodel/common/validate.py",
+   "src/digitalmodel/engine.py",
+   "src/digitalmodel/infrastructure/base_solvers/fatigue/fatigue_analysis.py",
+   "src/digitalmodel/infrastructure/base_solvers/marine/ship/ship_design.py",
+   "src/digitalmodel/infrastructure/base_solvers/marine/ship/ship_fatigue_analysis.py",
+   "src/digitalmodel/signal_processing/time_series/time_series_components.py",
+   "src/digitalmodel/solvers/orcaflex/output_control.py"
+  ],
   "sn-curve": [
    "src/digitalmodel/_compat.py",
    "src/digitalmodel/base_configs/modules/sn_curve/sn_curve.yml",
