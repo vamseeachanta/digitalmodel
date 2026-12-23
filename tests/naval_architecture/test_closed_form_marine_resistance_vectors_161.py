@@ -64,10 +64,12 @@ ITTC57_WRITTEN_OUT = Counter({
 
 # The other 0.075 literals in src/, none of them a friction line (checked by hand, 23 Dec 2026).
 UNRELATED_0075 = Counter({
-    ("cathodic_protection/f103_tables.py", "<module>"): 1,  # coating breakdown table entry
+    # F103 2019 mean current density, A/m^2 (non-buried, fluid above 50 to 80 C)
+    ("cathodic_protection/f103_tables.py", "<module>"): 1,
     ("cathodic_protection/fuel_system_cp.py", "design_ground_bed"): 1,  # anode diameter, m
     ("cathodic_protection/iccp_design.py", "anode_bed_design"): 1,  # anode diameter, m
-    ("lookup/f101.py", "review_cases"): 1,  # relative defect depth of a fixture case
+    # standard deviation of relative depth; the fixture's depth is d/t = 0.80
+    ("lookup/f101.py", "review_cases"): 1,
 })
 
 
