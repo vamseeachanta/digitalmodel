@@ -60,7 +60,7 @@ def test_absent_dff_resolves_by_safety_class(safety_class, expected):
 
 def test_unknown_safety_class_is_refused():
     with pytest.raises(ValueError, match="safety_class"):
-        resolve_dff({"safety_class": "medium"}, repo_root=_fixture_repo_root())
+        resolve_dff({"safety_class": "extreme"}, repo_root=_fixture_repo_root())
 
 
 def test_explicit_dff_wins_over_safety_class_and_is_listed_unused():
