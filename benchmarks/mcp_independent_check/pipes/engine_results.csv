@@ -114,7 +114,7 @@ pipe_pressure_containment_dnv,tensile_governs,nonlinear,burst_resistance_mpa,MPa
 pipe_pressure_containment_dnv,tensile_governs,nonlinear,maop_mpa,MPa,36.9862379129,36.9862379129,0,1e-09,match
 pipe_pressure_containment_dnv,derated,typical,burst_resistance_mpa,MPa,48.069133685,48.069133685,0,1e-09,match
 pipe_pressure_containment_dnv,derated,typical,maop_mpa,MPa,33.3913138541,33.3913138541,0,1e-09,match
-pipe_pressure_containment_dnv,wall_consumed,unusual,outcome,,REFUSED,"accepted: {""burst_resistance_mpa"": -3.3766996666942797, ""maop_mpa"": -2.345630755499406}",,,wrong
+pipe_pressure_containment_dnv,wall_consumed,unusual,outcome,,REFUSED,"ValueError: wall after deductions t1 = t_nom*(1 - t_fab_neg/100) - t_corr must be > 0, got t1=-0.0011000000000000003 (t_nom=0.0159, t_fab_neg=0.0, t_corr=0.017)",,,match
 ovality_collapse,typical,typical,collapse_pressure_mpa,MPa,36.2946552134,36.2946552134,0,1e-08,match
 ovality_collapse,round,limit,collapse_pressure_mpa,MPa,42.41309046,42.41309046,0,1e-08,match
 ovality_collapse,max_ovality,limit,collapse_pressure_mpa,MPa,20.1591148715,20.1591148715,0,1e-08,match

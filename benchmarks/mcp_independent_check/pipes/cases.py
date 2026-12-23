@@ -16,9 +16,6 @@ import math
 from math import cos, exp, log, pi, radians, sin, sqrt
 
 REFUSED = "REFUSED"
-# Issue that records the non-finite inputs accepted by api_burst_pressure and by the tension
-# of api_combined_loading_internal_check (tests/benchmarks/test_mcp_pipe_tools_check.py).
-NAN_ISSUE = 6188
 # aceengineer-website issue: ovality_collapse uses SMYS where DNV uses f_y = 0.96 SMYS.
 OVALITY_ISSUE = 510
 ABSENT = "absent"
@@ -800,7 +797,6 @@ case(
     REFUSED,
     "Corrosion allowance 17 mm on a 15.9 mm wall leaves t1 < 0: no burst resistance exists, so refuse",
     "dnv-f101-containment",
-    engine_gap=6187,
 )
 
 

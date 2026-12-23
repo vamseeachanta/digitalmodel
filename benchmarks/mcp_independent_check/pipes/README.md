@@ -2,7 +2,7 @@
 
 **91 of 97 cases pass on 14 tools.** The 6 failures are all in `ovality_collapse`. It takes SMYS as the yield strength in the plastic collapse term, but DNV-OS-F101 uses f_y = 0.96 SMYS. As a result it returns collapse pressures 0.3 to 4.2 % too high (unconservative). This is aceengineer-website#510: digitalmodel fixed the same fault in #5792, but the tool was never updated. The other 13 tools pass every case.
 
-The same cases were also run through the digitalmodel functions that the tools port: **94 of 96 cases pass.** The two failures are digitalmodel#6187, where `dnv_burst_resistance` and `dnv_maop` return a negative MAOP when the wall is consumed, and digitalmodel#6195, where `api_combined_loading_external_check` accepts D/t above 50, a limit that `slay_bending_check` enforces. Unusual-input tests found digitalmodel#6188: `api_burst_pressure` returns NaN for a NaN D or t, and the combined check accepts a NaN tension. They also confirmed three faults that are already filed: NumPy integers in `compare_b31_wall_thickness` (#5992, #6174), a NaN surface pressure in `seabed_pressure` (#6029, fix in PR #6130), and `G_STANDARD` = 9.81 labelled as standard gravity (#6179).
+The same cases were also run through the digitalmodel functions that the tools port (main after #6218): **95 of 96 cases pass.** The one failure is digitalmodel#6195: `api_combined_loading_external_check` accepts D/t above 50, a limit that `slay_bending_check` enforces. Two more faults this check found and filed are already fixed on main by #6218, and their cases now pass: #6187 (a negative MAOP when the wall is consumed) and #6188 (`api_burst_pressure` returned NaN for a NaN D or t). The unusual-input tests also passed on two faults filed earlier and since fixed (NumPy integers in `compare_b31_wall_thickness`, #5992 and #6174). Two related faults remain open and are not exercised here: a NaN surface pressure in `seabed_pressure` (#6029, fix in PR #6130) and `G_STANDARD` = 9.81 labelled as standard gravity (#6179).
 
 Tools covered: `pipe_burst`, `pipe_collapse`, `pipe_combined_loading`, `pipe_pressure_containment_dnv`, `pipe_wall_thickness`, `pipe_bending_external_pressure`, `ovality_collapse`, `propagating_buckle`, `submerged_pipe_weight`, `slay_strain`, `thermal_growth`, `jtube_pull_in`, `morison_pipe_loads`, `seabed_pressure`.
 
@@ -89,7 +89,7 @@ Each formula was checked against public sources; their links are at the top of `
 | pipe_pressure_containment_dnv | tensile_governs | nonlinear | burst_resistance_mpa = 53.2443 MPa | pass | pass | 0.0e+00 | dnv-f101-containment |
 | pipe_pressure_containment_dnv | derated | typical | burst_resistance_mpa = 48.0691 MPa | pass | pass | 0.0e+00 | dnv-f101-containment |
 | pipe_pressure_containment_dnv | design_within | limit | design_pressure_within_maop = True - | pass | pass | 0.0e+00 | dnv-f101-containment |
-| pipe_pressure_containment_dnv | wall_consumed | unusual | refuse | pass | FAIL #6187 | 0.0e+00 | dnv-f101-containment |
+| pipe_pressure_containment_dnv | wall_consumed | unusual | refuse | pass | pass | 0.0e+00 | dnv-f101-containment |
 | ovality_collapse | typical | typical | collapse_pressure_mpa = 36.2947 MPa | FAIL aceengineer-website#510 | pass | 4.2e-02 | dnv-f101-collapse |
 | ovality_collapse | round | limit | collapse_pressure_mpa = 42.4131 MPa | FAIL aceengineer-website#510 | pass | 4.2e-02 | dnv-f101-collapse |
 | ovality_collapse | max_ovality | limit | collapse_pressure_mpa = 20.1591 MPa | FAIL aceengineer-website#510 | pass | 4.2e-02 | dnv-f101-collapse |

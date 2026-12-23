@@ -133,13 +133,9 @@ def _first_number(args):
     raise AssertionError("no numeric argument")
 
 
-# Functions that accept NaN or infinity without refusing it, with the issue that
-# records it. seabed_pressure surface NaN is #6029 (fix in PR #6130).
-NAN_GAPS = {
-    ("pipe_burst", "outside_diameter_m"): cases.NAN_ISSUE,
-    ("pipe_burst", "wall_thickness_m"): cases.NAN_ISSUE,
-    ("pipe_combined_loading", "effective_tension_kn"): cases.NAN_ISSUE,
-}
+# Functions that accept NaN or infinity in the first input, with the issue that records it.
+# None on main since #6218 (which closed #6187 and #6188). Add an entry as (tool, field): issue.
+NAN_GAPS: dict = {}
 
 
 @pytest.mark.parametrize("tool", sorted(cases.by_tool()))
@@ -155,13 +151,6 @@ def test_engine_refuses_non_finite_first_input(tool, bad):
     assert "error" in out, out
 
 
-def test_engine_nan_gaps_still_present():
-    for tool, key in NAN_GAPS:
-        c = next(c for c in cases.by_tool()[tool] if c["expected"] != cases.REFUSED)
-        out = engine.run(dict(c, args=dict(c["args"], **{key: math.nan})))
-        assert "error" not in out, f"{tool} {key}: recorded gap now refuses NaN"
-
-
 def _numpy(x):
     if isinstance(x, dict):
         return {k: _numpy(v) for k, v in x.items()}
@@ -172,8 +161,8 @@ def _numpy(x):
     return np.int64(x) if isinstance(x, int) else np.float64(x)
 
 
-# compare_b31_wall_thickness refuses NumPy integers: issues #5992 and #6174.
-NUMPY_GAPS = {"pipe_wall_thickness"}
+# Tools whose function refuses NumPy scalars, with the issue. None on main since #5992 and #6174 closed.
+NUMPY_GAPS: set = set()
 
 
 @pytest.mark.parametrize(
