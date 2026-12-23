@@ -114,11 +114,20 @@ def test_cap_probes_bracket_the_breakdown_cap():
 def test_deckhand_tool_matches_the_table():
     doc = json.loads(DATA.read_text(encoding="utf-8"))
     assert len(doc["cells"]) == 12
+    overcounts = []
     for c in doc["cells"]:
         cat, p = c["category"], c["inputs"]
         r = b401.b401_cell(p["area_m2"], p["design_life_years"], p["depth_m"],
                            p["temperature_c"], anode=c["table"])
-        by_case = c["number_of_anodes_by_case"]
+        by_case = dict(c["number_of_anodes_by_case"])
+        # The tool rounds a whole-number ratio up by one where binary arithmetic
+        # lands just above it: 10000 m2 x 0.14 A/m2 x 0.02 = 28 A at 1 A per
+        # anode is 28 anodes, the tool says 29. The table counts 28 (review
+        # round 2, point 2). Only that recorded case is allowed to differ.
+        demand, output = c["current_demand_a"]["initial"], c["one_anode"]["initial_current_output_a"]
+        if (demand / output).is_integer() and by_case["initial_current"] == demand / output + 1:
+            by_case["initial_current"] -= 1
+            overcounts.append((c["table"], cat))
         assert (r[f"n_{cat}"], r[f"n_mass_{cat}"], r[f"n_initial_{cat}"], r[f"n_final_{cat}"]) == (
             c["number_of_anodes"], by_case["mass"], by_case["initial_current"],
             by_case["final_current"]), (c["table"], cat, p)
@@ -135,6 +144,7 @@ def test_deckhand_tool_matches_the_table():
         a = c["tool_args"]
         assert a["mean_coating_breakdown_factor"] == r[f"f_cm_{cat}"]
         assert a["anode_utilisation_factor"] == r[f"u_{cat}"]
+    assert overcounts == [("flush_mount", "III")]
 
 
 def test_editions_agree_for_bare_and_categories_one_to_three(small):
@@ -200,3 +210,90 @@ def test_summary_matches_a_base_rebuild():
     assert doc["tables"]["stand_off"]["base"]["axes"] == {k: len(v) for k, v in base.axes.items()}
     assert check(base, b401.invariants()).ok
     assert doc["cells_refined_total"] == sum(t["refined"]["cells"] for t in doc["tables"].values())
+
+
+# ---------------------------------------------------------------------------
+# Review round 2: band edges, whole-number counts, label columns
+# ---------------------------------------------------------------------------
+EDGES = {
+    "area_m2": [1000.0, 10000.0],
+    "design_life_years": [1.0, 25.0],
+    "depth_m": [0.0, 30.0, 100.0, 100.0 + 5e-7, 300.0],
+    "temperature_c": [-2.0, 7.0 - 1e-8, 7.0, 12.0, 20.0],
+}
+
+
+@pytest.fixture(scope="module")
+def edges():
+    return b401.build_table("stand_off", EDGES, refine=False)
+
+
+def test_lookup_between_depth_edge_and_probe_is_untrusted(edges):
+    # Between 100 m (">30-100") and 100.0000005 m (">100-300"): the direct
+    # count is 506 (initial 1600 A / 3.164791 A); the blend gives 474.5.
+    p = dict(area_m2=10000, design_life_years=1, depth_m=100.00000025, temperature_c=12)
+    r = b401.lookup_anodes(edges, ["mass_bare", "n_bare"], **p)
+    assert not r.trusted and "depth_band" in r.flag_boundary
+    assert b401.b401_cell(**p)["n_bare"] == 506
+    assert math.ceil(r.values["n_bare"]) < 506  # why the blend must not be trusted
+
+
+def test_lookup_between_climate_edge_and_probe_is_untrusted(edges):
+    p = dict(area_m2=10000, design_life_years=1, depth_m=0, temperature_c=6.999999995)
+    r = b401.lookup_anodes(edges, ["n_bare"], **p)
+    assert not r.trusted and "climate" in r.flag_boundary
+    assert b401.b401_cell(**p)["n_bare"] == 790
+
+
+@pytest.mark.parametrize("depth,temp,node", [
+    (100.0, 12.0, True), (100.0 + 5e-7, 12.0, True), (0.0, 7.0, True),
+    (0.0, 7.0 - 1e-8, True),  # nodes on each side of an edge
+    (200.0, 15.0, False), (15.0, 3.0, False),  # inside one band and one climate
+])
+def test_lookup_on_a_node_or_inside_a_band_keeps_the_band(edges, depth, temp, node):
+    r = b401.lookup_anodes(edges, ["n_bare", "climate", "depth_band"], area_m2=np.int32(1000),
+                           design_life_years=np.int32(25), depth_m=depth, temperature_c=temp)
+    direct = b401.b401_cell(1000, 25, depth, temp)
+    assert "climate" not in r.flag_boundary and "depth_band" not in r.flag_boundary
+    if node:
+        assert r.trusted and r.values["n_bare"] == direct["n_bare"]
+    assert (r.values["climate"], r.values["depth_band"]) == (direct["climate"],
+                                                             direct["depth_band"])
+
+
+def test_lookup_returns_labels_at_a_trusted_node():
+    t = b401.build_table("stand_off", {"area_m2": [1000.0], "design_life_years": [25.0],
+                                       "depth_m": [100.0], "temperature_c": [7.0]},
+                         refine=False)
+    r = b401.lookup_anodes(t, area_m2=1000, design_life_years=25, depth_m=100, temperature_c=7)
+    assert r.trusted
+    assert (r.values["climate"], r.values["depth_band"], r.values["governing_bare"]) == (
+        "temperate", ">30-100", "initial")
+    nan = [k for k, v in r.values.items() if isinstance(v, float) and math.isnan(v)]
+    assert nan == []
+
+
+def test_lookup_label_across_an_edge_is_none(edges):
+    r = b401.lookup_anodes(edges, ["depth_band"], area_m2=1000, design_life_years=25,
+                           depth_m=100.00000025, temperature_c=12)
+    assert r.values == {"depth_band": None} and not r.trusted
+
+
+def test_lookup_refuses_an_unknown_column(edges):
+    with pytest.raises(KeyError, match="unknown output columns"):
+        b401.lookup_anodes(edges, ["mass_V"], area_m2=1000, design_life_years=25, depth_m=0,
+                           temperature_c=7)
+    with pytest.raises(KeyError):  # a missing axis
+        b401.lookup_anodes(edges, ["mass_bare"], area_m2=1000, design_life_years=25, depth_m=0)
+
+
+def test_exact_whole_number_ratios_give_that_count():
+    # 10000 m2 x 0.07 A/m2 = 700 A; 700 x 30 x 8760 / (2000 x 0.9) = 102,200 kg = 511 x 200 kg.
+    r = b401.b401_cell(10000, 30, 0, 30)
+    assert (r["n_bare"], r["n_mass_bare"], r["n_initial_bare"], r["n_final_bare"]) == (
+        511, 511, 474, 457)
+    assert r["mass_check_ok_bare"] and r["governing_bare"] == "mass"
+    # 100 m2 x 0.14 A/m2 = 14 A at 1 A per anode (0.25 V / 0.25 ohm): 14 anodes.
+    f = b401.b401_cell(100, 1, 100, 12, anode="flush_mount")
+    assert (f["n_bare"], f["n_mass_bare"], f["n_initial_bare"], f["n_final_bare"]) == (
+        14, 2, 14, 12)

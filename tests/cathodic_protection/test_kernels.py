@@ -212,3 +212,44 @@ class TestProximityFactor:
             k.resistance_proximity_factor(0.10)
         with pytest.raises(ValueError, match="distance_m"):
             k.resistance_proximity_factor(-0.1)
+
+
+# Whole-number ratios at floating-point boundaries (lookup PR review, round 2).
+def test_counts_do_not_add_an_anode_for_rounding():
+    from digitalmodel.cathodic_protection import _kernels as k
+
+    # 10000 m2 x 0.07 A/m2 = 700 A; 700 x 30 x 8760 / (2000 x 0.9) = 102,200 kg = 511 x 200 kg.
+    from digitalmodel.cathodic_protection.anode_sizing import (
+        calculate_anode_mass, calculate_current_demand)
+
+    i = calculate_current_demand(10000.0, 1.0, 70.0)
+    m = calculate_anode_mass(i, 30.0, 0.9, 2000.0)
+    assert m / 200.0 == 511.00000000000006  # binary arithmetic, as the sizing module computes it
+    assert k.anode_count(m, 200.0) == 511
+    assert 100 * 0.14 == 14.000000000000002
+    assert k.anodes_for_current(100 * 0.14, 1.0) == 14
+    assert k.anode_count(102200.0, 200.0) == 511 and k.anodes_for_current(14.0, 1.0) == 14
+    assert k.anode_count(0.0, 200.0) == 0
+
+
+def test_counts_round_up_a_ratio_genuinely_above():
+    from digitalmodel.cathodic_protection import _kernels as k
+
+    assert k.anodes_for_current(14.0 * (1 + 2e-9), 1.0) == 15
+    assert k.anodes_for_current(14.0 * (1 + 1e-11), 1.0) == 15  # above 1e-12: rounds up
+    assert k.anode_count(373544481.3735 * 0.002, 0.002) == 373544482  # 0.37 short is not rounding
+    assert k.anodes_for_current(14.000001, 1.0) == 15
+    assert k.anode_count(511.5 * 200.0, 200.0) == 512
+    assert k.anode_count(0.1, 200.0) == 1
+    assert k.anode_count(102201.0, 200.0, round_to_even=True) == 512
+
+
+def test_ceil_count_refuses_non_finite():
+    import numpy as np
+
+    from digitalmodel.common.limits import ceil_count
+
+    for bad in (float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="finite"):
+            ceil_count(bad)
+    assert ceil_count(np.float32(3.0)) == 3 and ceil_count(np.int32(7)) == 7

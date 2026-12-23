@@ -30,6 +30,7 @@ category IV uses the 2021 edition, the only one that defines it.
 
 from __future__ import annotations
 
+import itertools
 import math
 import warnings
 from typing import Mapping, Optional, Sequence
@@ -53,7 +54,7 @@ from digitalmodel.cathodic_protection.coating import (
     coating_breakdown_factors,
 )
 from digitalmodel.lookup.invariants import Monotone, NoNaN, RowRule
-from digitalmodel.lookup.table import Table, lookup, sweep
+from digitalmodel.lookup.table import Table, _bracket, lookup, sweep
 
 __all__ = [
     "ANODES",
@@ -67,6 +68,7 @@ __all__ = [
     "build_all",
     "edition_check",
     "invariants",
+    "LABELS",
     "lookup_anodes",
 ]
 
@@ -326,12 +328,67 @@ def edition_check(table: Table, editions: Sequence[str] = ("2005", "2017", "2021
     return {"editions": list(editions), "cells": len(table), "differences": diffs}
 
 
+#: Label columns: returned as the label shared by every contributing corner,
+#: never interpolated. ``climate`` and ``depth_band`` also mark a cell that
+#: spans a band edge as untrusted (the densities change there).
+BAND_LABELS = ("climate", "depth_band")
+LABELS = BAND_LABELS + tuple(f"governing_{c}" for c in CATEGORIES)
+
+
+def _contributing(table: Table, point: Mapping[str, float]) -> list:
+    """Rows at the corners of the enclosing cell with a nonzero weight."""
+    choices = []
+    for a in table.inputs:
+        vals = table.axes[a]
+        if len(vals) == 1:
+            choices.append([0])
+            continue
+        i, w, _ = _bracket(vals, float(point[a]))
+        choices.append([j for j, wj in ((i, 1.0 - w), (i + 1, w)) if wj != 0.0])
+    return [table.row_at(list(c)) for c in itertools.product(*choices)]
+
+
 def lookup_anodes(table: Table, outputs: Optional[Sequence[str]] = None, **point):
-    """:func:`lookup` with keyword inputs; NaN or infinite inputs are refused."""
+    """:func:`lookup` with keyword inputs, band checks and label columns.
+
+    * NaN or infinite inputs are refused; an unknown output column raises
+      ``KeyError``.
+    * Numeric columns are interpolated. Label columns (:data:`LABELS`) are
+      returned as the label of the contributing corners when they agree and
+      ``None`` when they differ.
+    * The result is untrusted (``flag_boundary`` lists ``climate`` or
+      ``depth_band``) when the contributing corners, or the point itself,
+      fall in different climates or depth bands: a value interpolated across
+      a band edge mixes two density sets and can be far below the direct
+      count. A point on a grid node takes only that node and is trusted.
+    * An interpolated count is not a design count, even when trusted and
+      rounded up; for the count call :func:`b401_cell`.
+    """
     for k, v in point.items():
         if not math.isfinite(float(v)):
             raise ValueError(f"{k} must be finite, got {v!r}")
-    return lookup(table, point, outputs)
+    known = set(table.outputs) | set(table.flags) | set(LABELS)
+    wanted = list(outputs) if outputs is not None else list(table.outputs)
+    unknown = [c for c in wanted if c not in known]
+    if unknown:
+        raise KeyError(f"unknown output columns {unknown}")
+    numeric = [c for c in wanted if c not in LABELS]
+    res = lookup(table, point, numeric)
+    rows = _contributing(table, point)
+    own = {
+        "climate": climate_from_temperature(float(point["temperature_c"])).value,
+        "depth_band": depth_band(float(point["depth_m"])).value,
+    }
+    for col in LABELS:
+        seen = {row[col] for row in rows}
+        if col in BAND_LABELS:
+            seen.add(own[col])
+            if len(seen) > 1 and col not in res.flag_boundary:
+                res.flag_boundary.append(col)
+        if col in wanted:
+            res.values[col] = next(iter(seen)) if len(seen) == 1 else None
+    res.values = {c: res.values[c] for c in wanted}
+    return res
 
 
 # ---------------------------------------------------------------------------
