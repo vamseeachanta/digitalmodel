@@ -128,8 +128,9 @@ worked_examples:
   tolerance_kind: relative
   tolerance_basis: The formula uses the exact knot, 1852/(3600 x 0.3048) = 11575/6858 = 1.6878098571011957 ft/s; the engine
     uses KNOTS_TO_FPS = 1.6878 ft/s (reference_constants.py), 5.840173e-6 relative lower, and the result scales linearly with
-    that factor (directly for Re and model speed, inversely for ship speed). 6e-6 relative admits factors from 1.687800 to
-    1.687820 either way, so 1.6878 passes with about 0.16e-6 margin; the earlier 1e-5 admitted factors down to 1.687793.
+    that factor (directly for Re and model speed, inversely for ship speed). 6e-6 relative, symmetric as math.isclose applies
+    it, admits factors from 1.687800 to 1.687819 either way (band 1.6877997302 to 1.6878199840), so 1.6878 passes with
+    0.159827e-6 margin; the earlier 1e-5 admitted factors down to 1.687793.
   use_as_test: true
 - id: froude_scaling_1
   description: 'Froude scaling: 20 ft model at 3.0 ft/s to a 400 ft ship, and a 15 kn ship back to the model'
@@ -159,8 +160,9 @@ worked_examples:
   tolerance_kind: relative
   tolerance_basis: The formula uses the exact knot, 1852/(3600 x 0.3048) = 11575/6858 = 1.6878098571011957 ft/s; the engine
     uses KNOTS_TO_FPS = 1.6878 ft/s (reference_constants.py), 5.840173e-6 relative lower, and the result scales linearly with
-    that factor (directly for Re and model speed, inversely for ship speed). 6e-6 relative admits factors from 1.687800 to
-    1.687820 either way, so 1.6878 passes with about 0.16e-6 margin; the earlier 1e-5 admitted factors down to 1.687793.
+    that factor (directly for Re and model speed, inversely for ship speed). 6e-6 relative, symmetric as math.isclose applies
+    it, admits factors from 1.687800 to 1.687819 either way (band 1.6877997302 to 1.6878199840), so 1.6878 passes with
+    0.159827e-6 margin; the earlier 1e-5 admitted factors down to 1.687793.
   use_as_test: true
 - id: viscosity_and_coefficient_1
   description: Viscosity chosen to reproduce Re 1.4e7 at U 2.0 m/s, L 7.0 m; coefficient of an 80 N force on 9.5 m2 in 998.2

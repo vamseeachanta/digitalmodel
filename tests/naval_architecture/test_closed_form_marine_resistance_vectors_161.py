@@ -11,16 +11,19 @@ The ITTC-1957 line is written out in four places in the package: ``resistance.it
 ``hull_turbulence.wall_normal_first_cell_height``. ``friction_scaling.ittc57_cf`` is a validating
 wrapper over the first. Each is checked against the same vectors (the y+ height through
 ``y_plus nu / (U sqrt(C_F/2))``), and ``test_every_written_out_ittc57_line_is_covered`` counts each
-``0.075 / ...`` division in ``src/`` by file and enclosing function and fails on any copy that no
-vector test calls.
+0.075 literal in ``src/`` by file and enclosing function, whatever the denominator looks like. It
+fails on a literal that is on neither list below, and on an ITTC-57 copy that no vector test calls.
+A coefficient computed rather than written (``3 / 40``, read from a file) is outside its reach.
 """
 
 from __future__ import annotations
 
 import ast
 import copy
+import functools
 import inspect
 import math
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -59,22 +62,29 @@ ITTC57_WRITTEN_OUT = Counter({
     ("solvers/openfoam/hull_turbulence.py", "wall_normal_first_cell_height"): 1,
 })
 
+# The other 0.075 literals in src/, none of them a friction line (checked by hand, 23 Dec 2026).
+UNRELATED_0075 = Counter({
+    ("cathodic_protection/f103_tables.py", "<module>"): 1,  # coating breakdown table entry
+    ("cathodic_protection/fuel_system_cp.py", "design_ground_bed"): 1,  # anode diameter, m
+    ("cathodic_protection/iccp_design.py", "anode_bed_design"): 1,  # anode diameter, m
+    ("lookup/f101.py", "review_cases"): 1,  # relative defect depth of a fixture case
+})
 
-def _is_ittc57_division(node: ast.AST) -> bool:
-    """``0.075 / <expression with a square or a log10>``, whatever the statement around it."""
-    if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)
-            and isinstance(node.left, ast.Constant) and node.left.value == 0.075):
-        return False
-    for sub in ast.walk(node.right):
-        if isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.Pow):
-            return True
-        if isinstance(sub, ast.Call) and "log10" in ast.unparse(sub.func):
-            return True
-    return False
+
+def _is_0075_literal(node: ast.AST) -> bool:
+    """A numeric literal equal to 0.075 (``0.075``, ``75e-3``), whatever expression it sits in."""
+    return (isinstance(node, ast.Constant) and type(node.value) in (int, float)
+            and node.value == 0.075)
 
 
 def _ittc57_occurrences(source: str, rel_path: str) -> Counter:
-    """Count the ITTC-57 divisions in one module by (rel_path, enclosing function qualname)."""
+    """Count the 0.075 literals in one module by (rel_path, enclosing function qualname).
+
+    Every literal counts, not only ``0.075 / <square>``: a square split over lines
+    (``d = log10(Re) - 2``; ``0.075 / (d * d)``), a stored square, ``0.075 / d / d``,
+    ``0.075 * d ** -2``, ``np.float64(0.075) / ...`` and ``A = 0.075`` all hold the literal.
+    The literals that are not the ITTC-57 line are listed in ``UNRELATED_0075``.
+    """
     found: Counter = Counter()
 
     def visit(node: ast.AST, scope: tuple) -> None:
@@ -82,7 +92,7 @@ def _ittc57_occurrences(source: str, rel_path: str) -> Counter:
             inner = scope
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 inner = scope + (child.name,)
-            if _is_ittc57_division(child):
+            if _is_0075_literal(child):
                 found[(rel_path, ".".join(scope) or "<module>")] += 1
             visit(child, inner)
 
@@ -90,17 +100,20 @@ def _ittc57_occurrences(source: str, rel_path: str) -> Counter:
     return found
 
 
+@functools.lru_cache(maxsize=None)
+def _disk_ittc57_occurrences() -> dict:
+    """{POSIX path under src/digitalmodel: Counter} for every module on disk, parsed once."""
+    return {path.relative_to(SRC).as_posix(): _ittc57_occurrences(path.read_text(encoding="utf-8"),
+                                                                    path.relative_to(SRC).as_posix())
+            for path in sorted(SRC.rglob("*.py"))}
+
+
 def _src_ittc57_occurrences(overrides: dict | None = None) -> Counter:
     """All occurrences in src/digitalmodel; ``overrides`` maps a POSIX path to replacement text."""
-    overrides = dict(overrides or {})
-    found: Counter = Counter()
-    for path in sorted(SRC.rglob("*.py")):
-        rel = path.relative_to(SRC).as_posix()
-        text = overrides.pop(rel, None)
-        found += _ittc57_occurrences(text if text is not None else path.read_text(encoding="utf-8"), rel)
-    for rel, text in overrides.items():  # modules that do not exist on disk
-        found += _ittc57_occurrences(text, rel)
-    return found
+    per_file = dict(_disk_ittc57_occurrences())
+    for rel, text in (overrides or {}).items():  # replaces a module, or adds one not on disk
+        per_file[rel] = _ittc57_occurrences(text, rel)
+    return sum(per_file.values(), Counter())
 
 
 def _exercised_functions() -> set:
@@ -114,9 +127,11 @@ def _exercised_functions() -> set:
 
 def _ittc57_coverage_problems(found: Counter) -> list:
     problems = []
-    if found != ITTC57_WRITTEN_OUT:
-        problems.append(f"occurrences {dict(found)} differ from the list {dict(ITTC57_WRITTEN_OUT)}")
-    unexercised = sorted(set(found) - _exercised_functions())
+    expected = ITTC57_WRITTEN_OUT + UNRELATED_0075
+    if found != expected:
+        problems.append(f"0.075 literals {dict(found - expected)} added and {dict(expected - found)} "
+                        "missing against the two lists")
+    unexercised = sorted(set(found - UNRELATED_0075) - _exercised_functions())
     if unexercised:
         problems.append(f"written out in {unexercised}, which no vector test calls")
     return problems
@@ -153,6 +168,7 @@ def test_ittc57_line_every_implementation(vector_id, name):
 def test_every_written_out_ittc57_line_is_covered():
     assert _ittc57_coverage_problems(_src_ittc57_occurrences()) == []
     assert set(ITTC57_WRITTEN_OUT) <= _exercised_functions()
+    assert not set(UNRELATED_0075) & set(ITTC57_WRITTEN_OUT)
 
 
 _EXTRA_CF = """
@@ -177,6 +193,38 @@ def ittc57_cf(reynolds):
 """
 
 
+# Shapes the earlier detector (0.075 / <power or log10 call>) missed (the second reader, round 3).
+_SPLIT_SQUARE = """import math
+def extra_cf(reynolds):
+    d = math.log10(reynolds) - 2.0
+    return 0.075 / (d * d)
+"""
+
+_STORED_SQUARE = """import math
+def extra_cf(reynolds):
+    squared = (math.log10(reynolds) - 2.0) ** 2
+    return 0.075 / squared
+"""
+
+_CHAINED_DIVISION = """import math
+def extra_cf(reynolds):
+    d = math.log10(reynolds) - 2.0
+    return 0.075 / d / d
+"""
+
+_NAMED_CONSTANT = """import math
+A = 0.075
+def extra_cf(reynolds):
+    return A * (math.log10(reynolds) - 2.0) ** -2
+"""
+
+_NUMPY_CONSTANT = """import numpy as np
+def extra_cf(reynolds):
+    d = np.log10(reynolds) - 2.0
+    return np.float64(75e-3) / (d * d)
+"""
+
+
 def _mutated(rel: str, extra: str) -> dict:
     return {rel: (SRC / rel).read_text(encoding="utf-8") + extra}
 
@@ -189,7 +237,15 @@ def _mutated(rel: str, extra: str) -> dict:
     # A second copy inside a listed function (the count changes).
     {"naval_architecture/resistance.py": "import math\n" + _SAME_FUNCTION_TWICE.replace(
         "ittc57_cf", "ittc_1957_cf")},
-], ids=["extra_cf_in_jbc_reference", "cf0_in_new_module", "two_copies_in_one_function"])
+    *({"naval_architecture/new_cf_module.py": src} for src in (
+        _SPLIT_SQUARE, _STORED_SQUARE, _CHAINED_DIVISION, _NAMED_CONSTANT, _NUMPY_CONSTANT)),
+    # A further 0.075 literal inside a function already on the unrelated list.
+    {"cathodic_protection/iccp_design.py": (SRC / "cathodic_protection/iccp_design.py").read_text(
+        encoding="utf-8").replace("anode_diameter_m: float = 0.075,",
+                                  "anode_diameter_m: float = 0.075,\n    friction_cf: float = 0.075 / (2.0 * 2.0),", 1)},
+], ids=["extra_cf_in_jbc_reference", "cf0_in_new_module", "two_copies_in_one_function",
+        "split_square", "stored_square", "chained_division", "named_constant", "numpy_75e_3",
+        "second_literal_in_unrelated_function"])
 def test_ittc57_coverage_check_catches_mutations(overrides):
     assert _ittc57_coverage_problems(_src_ittc57_occurrences(overrides))
 
@@ -409,3 +465,22 @@ def test_transfer_vector_records_the_procedure_revision():
     v = VECTORS["ittc78_transfer_1"]
     assert "rev. 05 (2021)" in v["source_version"]
     assert "2.4.1" in v["source_section"]
+
+
+KNOT_FPS_EXACT = 1852 / (3600 * 0.3048)  # 11575/6858 ft/s
+
+
+@pytest.mark.parametrize("vector_id", ["reynolds_imperial_1", "froude_scaling_1"])
+def test_stated_knot_factor_band_matches_the_tolerance(vector_id):
+    """The six-decimal factors the tolerance text admits pass both ways; one step past fails."""
+    v = VECTORS[vector_id]
+    m = re.search(r"from (\d\.\d{6}) to (\d\.\d{6}) either way", " ".join(v["tolerance_basis"].split()))
+    assert m, v["tolerance_basis"]
+    low, high = float(m.group(1)), float(m.group(2))
+
+    def admitted(k: float) -> bool:  # directly (Re, model speed) and inversely (ship speed)
+        return all(math.isclose(a, b, rel_tol=v["tolerance"], abs_tol=0.0)
+                   for a, b in ((k, KNOT_FPS_EXACT), (1 / k, 1 / KNOT_FPS_EXACT)))
+
+    assert admitted(low) and admitted(high) and admitted(1.6878)
+    assert not admitted(round(low - 1e-6, 6)) and not admitted(round(high + 1e-6, 6))
