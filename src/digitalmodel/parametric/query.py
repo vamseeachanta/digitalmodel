@@ -383,6 +383,13 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
         )
     demand = float(point["demand_kN"])
     fos = float(point.get("factor_of_safety", 1.0))
+    # A NaN or infinite load gives no utilisation; NaN would otherwise read as
+    # a fail and infinity as a definite fail (#6138 r3).
+    if not math.isfinite(demand) or demand < 0:
+        raise ValueError(f"parametric_query: demand_kN must be finite and >= 0, got {demand!r}")
+    if not math.isfinite(fos) or fos <= 0:
+        raise ValueError(
+            f"parametric_query: factor_of_safety must be finite and > 0, got {fos!r}")
     e = _verdict_error(atlas, atlas.local_error(point))
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad
@@ -392,6 +399,51 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     result = _utilisation_result(atlas, u, band, e)
     if result["in_range"]:
         result["capacity_kN"] = capacity
+    if result.get("screening_status") == "fail":
+        return _confirm_fail(atlas, point, demand * fos, result)
+    return result
+
+
+def _confirm_fail(atlas: Atlas, point: dict[str, Any], load: float,
+                  result: dict[str, Any]) -> dict[str, Any]:
+    """Recheck a provisional capacity fail with the atlas's own direct kernel
+    (#6138 r3).
+
+    The pass side of the band is bounded: sampled interpolation overstates the
+    pile capacity by at most 5.56 %, inside the 10 % verdict error. The fail
+    side is not: interpolation across the alpha cap understates it by up to
+    10.40 % (0.5 m, 50 m, 30 kPa, 120 kPa), so u (1 - 0.1) > 1 does not prove
+    a fail. A fail is reported only when the direct kernel, run with the
+    atlas's recorded response kwargs, also fails; otherwise the point
+    escalates. The direct kernel is the generator's, so it is the same
+    calculation the atlas was built from.
+    """
+    from digitalmodel.parametric.generate import RESPONSE_FUNCS
+
+    fn = RESPONSE_FUNCS.get(atlas.basename)
+    if fn is None:
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas, but no direct "
+                   f"kernel is registered for {atlas.basename!r} to confirm it")
+    kwargs = (atlas.provenance or {}).get("response_kwargs") or {}
+    try:
+        direct = float(fn(point, **kwargs))
+    except (ValueError, TypeError, KeyError, ArithmeticError) as exc:
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas; the direct "
+                   f"recheck raised {type(exc).__name__}: {exc}")
+    if not math.isfinite(direct) or direct <= 0:
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas; the direct "
+                   f"capacity {direct!r} kN gives no utilisation")
+    u_direct = load / direct
+    if within_limit(u_direct, 1.0):
+        return _withheld(
+            atlas, f"utilisation {result['value']:.3f} fails on the atlas, but the direct "
+                   f"recheck gives {u_direct:.6f} (capacity {direct:.3f} kN): the atlas "
+                   "understates capacity here, so the verdict needs the direct run")
+    result["direct_check"] = {"capacity_kN": direct, "utilisation": u_direct,
+                              "response_kwargs": dict(kwargs)}
     return result
 
 

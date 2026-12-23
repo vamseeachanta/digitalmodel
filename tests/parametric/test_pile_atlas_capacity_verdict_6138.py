@@ -90,7 +90,8 @@ def test_near_limit_passes_are_confirmed_directly(atlas):
         point = dict(diameter_m=d, embedded_length_m=length, Su_kpa=su, sigma_v_kpa=sv)
         capacity = atlas.predict(point).value
         demand = 0.999 * capacity / 1.1  # u (1 + 0.1) just below 1.0
-        result = _handle_capacity_demand(atlas, {**point, "demand_kN": demand})
+        result = _handle_capacity_demand(
+            atlas, {**point, "demand_kN": demand, "factor_of_safety": 1.0})
         if result.get("screening_status") == "pass":
             passes += 1
             assert demand / _direct(d, length, su, sv) <= 1.0
@@ -102,3 +103,69 @@ def test_missing_axis_escalates(atlas, missing):
     point = {k: v for k, v in REVIEW_POINT.items() if k != missing}
     result = _handle_capacity_demand(atlas, {**point, "demand_kN": 1000})
     assert result["action"] == "escalate"
+
+
+# -- r3 point 1: an atlas fail must hold directly -------------------------------
+
+FAIL_POINT = dict(diameter_m=0.5, embedded_length_m=50, Su_kpa=30, sigma_v_kpa=120)
+
+
+def test_r3_atlas_understatement_cannot_give_a_wrong_fail(atlas):
+    """r3 point 1: Su / sigma_v' = 30 / 120 = 0.25, so alpha is capped at 1.
+    Shaft 30 pi 0.5 50 = 2356.194 kN, tip 9 30 pi 0.5^2 / 4 = 53.014 kN,
+    direct 2409.209 kN; 2400 / 2409.209 = 0.996178 passes. The atlas gives
+    0.3 x 1573.931 + 0.7 x 2409.209 = 2158.626 kN (10.40 % low), so
+    u = 1.111819 with band [1.000637, 1.223000]: a provisional fail that the
+    direct kernel does not confirm. It must escalate, not fail."""
+    direct = _direct(0.5, 50, 30, 120)
+    assert direct == pytest.approx(2356.1945 + 53.0144, rel=1e-6)
+    assert 2400 / direct == pytest.approx(0.996178, rel=1e-6)
+    assert atlas.predict(FAIL_POINT).value == pytest.approx(2158.625620, rel=1e-6)
+
+    for demand in (1200, np.int32(1200), 1200.0):
+        result = _handle_capacity_demand(
+            atlas, {**FAIL_POINT, "demand_kN": demand, "factor_of_safety": 2})
+        assert result.get("screening_status") != "fail"
+        assert result["action"] == "escalate"
+        assert "direct" in result["reason"]
+
+
+def test_r3_fail_confirmed_by_direct_kernel_stays_fail(atlas):
+    """At 1,300 kN x 2 the direct utilisation is 2600 / 2409.209 = 1.079192,
+    so the atlas fail (u = 2600 / 2158.626 = 1.204470) is confirmed."""
+    result = _handle_capacity_demand(
+        atlas, {**FAIL_POINT, "demand_kN": np.int32(1300), "factor_of_safety": 2})
+    assert result["screening_status"] == "fail"
+    assert result["direct_check"]["utilisation"] == pytest.approx(1.079192, rel=1e-6)
+    assert result["direct_check"]["capacity_kN"] == pytest.approx(2409.208866, rel=1e-6)
+
+
+def test_r3_every_atlas_fail_holds_directly(atlas):
+    """Every fail on an off-knot grid, demand set just past the fail band
+    edge (u (1 - 0.1) = 1.001), also fails directly; none is a wrong fail."""
+    fails = escalated = 0
+    for d, length, su, sv in itertools.product(
+            (0.5, 0.75, 1.25), (25.0, 50.0), (30.0, 45.0, 90.0), (100.0, 120.0, 300.0)):
+        point = dict(diameter_m=d, embedded_length_m=length, Su_kpa=su, sigma_v_kpa=sv)
+        demand = 1.001 * atlas.predict(point).value / 0.9
+        result = _handle_capacity_demand(
+            atlas, {**point, "demand_kN": demand, "factor_of_safety": 1.0})
+        if result.get("screening_status") == "fail":
+            fails += 1
+            assert demand / _direct(d, length, su, sv) > 1.0
+        else:
+            escalated += 1
+            assert result["action"] == "escalate"
+    assert fails + escalated == 54 and fails > 0 and escalated > 0
+
+
+@pytest.mark.parametrize("field, value", [
+    ("demand_kN", float("nan")), ("demand_kN", float("inf")), ("demand_kN", -1.0),
+    ("factor_of_safety", float("nan")), ("factor_of_safety", 0.0),
+    ("factor_of_safety", np.float32("inf")),
+])
+def test_r3_non_finite_load_is_refused(atlas, field, value):
+    """NaN demand used to read as a fail and infinite demand as a definite fail."""
+    point = {**FAIL_POINT, "demand_kN": 1200, "factor_of_safety": 2, field: value}
+    with pytest.raises(ValueError, match=field):
+        _handle_capacity_demand(atlas, point)
