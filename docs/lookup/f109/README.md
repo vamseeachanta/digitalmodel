@@ -1,0 +1,197 @@
+# On-bottom stability (DNV-RP-F109 absolute method) as a lookup table (P14 module 7)
+
+**Answer.** The table holds 145,200 cells (18,000 in the base grid). One invariant breaks, for one
+cause: **larger waves raise the stability ratio** in 147,148 of the 528,000 neighbouring pairs
+along Hs (37,004 for clay). Every one of those pairs is in the module's low-KC branch with current
+above the wave amplitude (KC* < anchor, M > 1). There the horizontal peak load goes as
+(U* + V*)^2 / U*, which falls as the wave grows and is unbounded as the wave vanishes. That is issue
+#6253. No other invariant breaks in any cell: more weight never lowers the ratio, more current never
+raises it, more friction never lowers it, and a rougher seabed (coarse sand to clay) keeps its
+order. Six hand-calculated cells agree with the table to the rounding of the hand figures (largest
+difference 2.4e-6, relative). Twelve outputs of the Deckhand tool `stability_weight` agree with the
+table to 0.0 relative difference, and the governing check matches in all 12. In 11 the verdict
+matches. In the 12th the tool withholds its verdict, because the loads are below its 0.1 N/m unit
+check.
+
+Generalised lateral stability (clause 3.5) is OPEN in the module, so it has no table.
+
+## How to read the table
+
+```python
+from digitalmodel.lookup import f109 as F
+
+table = F.build_table()                           # about 20 s; or read_csv(...) of a saved one
+r = F.lookup_stability(table, ["ratio_clay", "required_clay"],
+                       W_s=1800, D=0.6, Hs=5.5, Tp=12, V_ref=0.8, mu=0.5)
+r.values    # stability ratio W_s / W_required (pass if >= 1) and the required weight, N/m
+r.trusted   # False if the point is outside the grid or the cell spans the low-KC switch
+r.flags     # {"low_kc": False}: True means the cell is in the branch of #6253
+```
+
+* **Axes.** `W_s` is the submerged weight, N/m. `D` is the coated outside diameter, m. `Hs` is the
+  significant wave height, m, and `Tp` the peak period, s. `V_ref` is the current at 3 m above the
+  seabed, perpendicular to the pipe, m/s. `mu` is the pipe-soil friction.
+* **Soil types are columns.** Each cell holds four results, one per seabed roughness: `_clay` (silt
+  and clay, z0 5e-6 m), `_fine_sand` (1e-5 m), `_medium_sand` (4e-5 m) and `_coarse_sand`
+  (1e-4 m). Soil enters only through the roughness of the current profile. Friction is its own axis.
+* **Columns per soil.** `ratio_` (W_s / W_required), `util_` (1 / ratio), `required_` (N/m),
+  `F_H_`, `F_Z_` (peak horizontal and vertical loads, N/m), `V_star_` (diameter-mean current),
+  `M_` (V*/U*), `stable_` and `governing_`. Columns shared by all soils: `Us`, `Tu`, `k_U`,
+  `U_star`, `T_star`, `KC`, `C_H_used`, `low_kc` and `steepness` (Hs over the deep-water length at
+  Tp; above about 1/15 the sea state is not physical, and those cells are kept for completeness).
+* `lookup_stability` interpolates log10 of the required weight, then divides into the point's own
+  W_s. So the ratio is exact along W_s, because W_required does not depend on W_s. It refuses a
+  NaN or infinite input (the generic `lookup` does not, #6170).
+* **Uplift never governs.** With no passive resistance, the lateral requirement F_H/mu + F_Z is
+  never below the uplift requirement F_Z, so `governing_` is `absolute_lateral` in every cell.
+* **Factored use.** The table is unfactored (gamma_SC = 1). Divide a ratio by gamma_SC for the
+  factored ratio.
+
+| Axis | Base values | Refined (count) |
+|---|---|---|
+| W_s, N/m | 50, 500, 5,000, 20,000 | 4 |
+| D, m | 0.1, 0.25, 0.5, 1.0, 1.5 | 10 |
+| Hs, m | 0.5, 1, 2, 4, 7, 10 | 11 |
+| Tp, s | 4, 6, 8, 11, 15, 20 | 11 |
+| V_ref, m/s | 0, 0.25, 0.5, 1.0, 1.5 | 6 |
+| mu | 0.1, 0.2, 0.4, 0.6, 1.0 | 5 |
+
+Table 1: Axes. Midpoints are geometric, except on V_ref. Refinement adds a midpoint where log10
+of the required weight of clay or coarse sand changes by more than 0.15 between neighbours, or
+where the low-KC switch flips. Two passes ran; the 150,000-cell cap stopped further passes.
+
+**Fixed inputs.** Water depth 40 m. Sea water 1,025 kg/m3. Current reference height 3 m, heading
+90 degrees. Sea state 3 h, k_T = 1 (T* = Tu). C_H = 2.5, C_Z = 1.5 and KC anchor 4: these are the
+values in the module's own tests, not values from DNV-RP-F109 Tables 3-9 and 3-10, which the module
+leaves to the user. No passive resistance, no load reduction.
+
+**Interpolation error** of the clay ratio against a direct call, at 1,000 random points
+(log-uniform on W_s, D, Hs, Tp and mu):
+
+| Points | Count | Median | 99th percentile | Max |
+|---|---|---|---|---|
+| trusted, outside the low-KC branch | 485 | 1.7 % | 7.4 % | 8.6 % |
+| trusted, all | 793 | 2.3 % | 87 % | 1,935 % |
+| cell spans the low-KC switch | 207 | 3.2 % | 28 % | 62 % |
+
+Table 2: Interpolation error. The large errors are all in the low-KC branch, with very weak waves
+(KC* below 1) and a small current. There the module's load is singular (#6253), and it bends
+sharply between V_ref = 0 and 0.125 m/s. Use a direct call there. One lookup takes about 330 µs,
+and one direct call about 770 µs.
+
+## What each cell calls
+
+Each cell calls the module. No step of the stability check is re-implemented:
+
+1. `subsea.pipeline.free_span.wave_velocity.compute_wave_velocity` gives Us and Tu at the pipe
+   centre (JONSWAP, linear wave theory);
+2. U* = k_U Us, with k_U = 0.5 (sqrt(2 ln tau) + 0.5772 / sqrt(2 ln tau)), tau = 10,800 s / Tu.
+   This is the expected largest of tau Rayleigh amplitudes when Us = 2 sigma. T* = Tu. These two
+   lines are the table's own arithmetic, because the module takes U* and T* as inputs;
+3. `dnv_rp_f109.diameter_mean_current` gives V* for each roughness;
+4. `dnv_rp_f109.low_kc_horizontal_coefficient` gives C_H = 2.5 x 4 / KC* where KC* < 4;
+5. `dnv_rp_f109.absolute_peak_loads` gives F_H = C_H q and F_Z = C_Z q, with
+   q = 0.5 rho D (U* + V*)^2;
+6. `dnv_rp_f109.absolute_stability_margin` gives the required weight
+   max(F_H/mu + F_Z, F_Z) (gamma_SC 1), the utilisations and the ratio.
+
+## Invariants
+
+On every cell: no NaN or infinite output; ratio_clay <= ratio_fine_sand <= ratio_medium_sand <=
+ratio_coarse_sand (a rougher bed slows the current below the 3 m reference height, and D <= 1.5 m);
+ratio x utilisation = 1, and stable exactly when the utilisation is at most 1.
+
+Along every grid line, for each soil: the ratio does not fall as W_s rises; it does not rise as Hs
+or V_ref rises; it does not fall as mu rises.
+
+| Invariant (each of 4 soils) | Pairs or cells checked | Breaks |
+|---|---|---|
+| no NaN; soil order; ratio x utilisation = 1 | 145,200 cells | 0 |
+| more weight never lowers the ratio | 108,900 | 0 |
+| larger waves never raise the ratio | 132,000 | clay 37,004; fine sand 36,932; medium sand 36,704; coarse sand 36,508 |
+| more current never raises the ratio | 121,000 | 0 |
+| more friction never lowers the ratio | 116,160 | 0 |
+
+Table 3: Invariant results. All 147,148 breaks have the cause `low_kc_current`
+(`F.break_cause`): the smaller-wave cell is low-KC with M > 1. The base grid alone gives 18,244
+breaks, with the same cause. Without current, larger waves always lower the ratio. 57,960 cells
+are in the low-KC branch. The clay ratio is at least 1 in 66,329 cells.
+
+## Hand checks
+
+Depth 40 m, rho 1,025 kg/m3, z_ref 3 m, C_H 2.5, C_Z 1.5, KC anchor 4, gamma_SC 1. Us and Tu
+come from the module's spectral helper. The test recomputes them with its own JONSWAP integration
+and dispersion solver, and they agree to better than 1e-10, relative, for these gamma = 1 sea states
+(and within 0.11 % for gamma 3.2 to 5, where the test normalises with 1 - 0.287 ln gamma). V* = V_ref [(1 + 1/x) ln(1 + x) - 1] / ln(1 + z_ref/z0), with x = D/z0.
+
+* **H1 (clay, KC 19).** W_s 500, D 0.5, Hs 4, Tp 11, V_ref 0.5, mu 0.6. Us = 0.445073 m/s,
+  Tu = 11.0613 s. tau = 10,800 / 11.0613 = 976.37, sqrt(2 ln tau) = 3.71047,
+  k_U = 0.5 (3.71047 + 0.15556) = 1.93302, U* = 0.860336 m/s, KC* = 0.860336 x 11.0613 / 0.5 =
+  19.03 (above 4, so C_H = 2.5). x = 1e5: (1.00001)(11.512935) - 1 = 10.513050, over ln(600,001)
+  = 13.304687, gives 0.790176, so V* = 0.395088 m/s. q = 256.25 x (1.255424)^2 = 403.873 N/m,
+  F_H = 1,009.68 and F_Z = 605.810 N/m. W_req = 1,009.68 / 0.6 + 605.810 = 2,288.62 N/m.
+  **Ratio = 500 / 2,288.62 = 0.218473.** Table 0.21847274.
+* **H2 (no current).** W_s 5,000, D 1.0, Hs 7, Tp 15, V_ref 0, mu 0.2. Us = 1.119022, Tu = 13.8056,
+  tau = 782.30, k_U = 1.90420, U* = 2.130838, KC* = 29.4. q = 512.5 x 2.130838^2 = 2,326.99,
+  F_H = 5,817.48, F_Z = 3,490.49. W_req = 5,817.48 / 0.2 + 3,490.49 = 32,577.88.
+  **Ratio = 0.153478.** Table 0.15347837.
+* **H3 (coarse sand, M 3).** W_s 500, D 0.25, Hs 2, Tp 8, V_ref 1.0, mu 0.4. Us = 0.112590,
+  Tu = 8.93132, k_U = 1.96044, U* = 0.220726, KC* = 7.89. x = 2,500: 1.0004 x 7.824446 - 1 =
+  6.827576, over ln(30,001) = 10.308986, gives V* = 0.662294. q = 128.125 x 0.883020^2 = 99.902,
+  F_H = 249.755, F_Z = 149.853, W_req = 624.388 + 149.853 = 774.241. **Ratio = 0.645794.**
+  Table 0.64579413. The clay ratio at the same inputs is lower, 0.547731, as the order requires.
+* **H4a and H4b (low KC, the break of #6253).** W_s 500, D 0.5, Tp 6, V_ref 1.0, mu 0.6, clay.
+  Tu = 7.40007 for both, tau = 1,459.44, k_U = 1.98424, V* = 0.790176.
+  Hs 0.5: Us = 0.00962677, U* = 0.0191018, KC* = 0.282710, C_H = 10 / 0.282710 = 35.3719,
+  q = 256.25 x 0.809278^2 = 167.826, F_H = 5,936.33, F_Z = 251.739, W_req = 9,893.89 + 251.739 =
+  10,145.63, **ratio = 0.0492823** (table 0.049282305).
+  Hs 1.0: Us = 0.0192535, U* = 0.0382037, KC* = 0.565420, C_H = 17.6860, q = 175.842,
+  F_H = 3,109.94, F_Z = 263.763, W_req = 5,183.23 + 263.763 = 5,447.00, **ratio = 0.0917937**
+  (table 0.091793724). Doubling Hs nearly doubles the ratio.
+* **H5 (large pipe, storm).** W_s 20,000, D 1.5, Hs 10, Tp 20, V_ref 1.5, mu 1.0, clay.
+  Us = 1.928533, Tu = 17.2063, tau = 627.67, k_U = 1.87512, U* = 3.616233, KC* = 41.5. x = 3e5:
+  11.611583 / 13.304687 = 0.872744, V* = 1.309116. q = 768.75 x 4.925349^2 = 18,649.15,
+  F_H = 46,622.87, F_Z = 27,973.72, W_req = 74,596.60. **Ratio = 0.268109.** Table 0.26810874.
+
+## Deckhand tool against the table
+
+The Deckhand MCP tool `stability_weight` (server commit c6f946f9, a JavaScript port of
+`absolute_stability_margin`) was called on 23 Dec 2026 at 12 table nodes, with each node's peak
+loads, W_s, mu and gamma_SC 1. The nodes cover all four soils, no current, low KC and ratios from
+0.049 to 2,574. Required weight, ratio and utilisation agree to 0.0 relative difference, and the
+governing check matches in all 12. In 11 cells the verdict matches. In the 12th (W_s 50, D 0.1,
+Hs 0.5, Tp 4, no current) the loads are 0.012 and 0.00013 N/m, below the tool's 0.1 N/m unit
+check, so the tool warns and returns `is_stable: null`. That is the tool's design, not a
+disagreement. The cells are in `tests/lookup/data/f109_deckhand_cells.json`.
+
+## Values and sources
+
+| Value | Used | Checked against | Status |
+|---|---|---|---|
+| Friction 0.2 on clay, 0.6 on sand (concrete-coated pipe), attributed to DNV-RP-F109 | not fixed: mu is an axis, 0.1 to 1.0 | Technical Toolboxes help, "Absolute Stability Method Analysis" (read). A second paper was found by search but could not be read (HTTP 403). | **assumed** (one source read) |
+| Seabed roughness z0: silt and clay 5e-6, fine sand 1e-5, medium sand 4e-5, coarse sand 1e-4 m | soil columns | no source read; search snippets only | **assumed** |
+| k_U = 0.5 (sqrt(2 ln tau) + 0.5772/sqrt(2 ln tau)), tau = T/Tu, T = 3 h | step 2 | Rayleigh extreme-value statistics with Us = 2 sigma (derivation); a 3 h sea state is mentioned in the Technical Toolboxes page | **assumed** |
+| T* = Tu (k_T = 1) | step 2 | none | **assumed** |
+| C_H 2.5, C_Z 1.5, KC anchor 4 | fixed | the module's own tests; not Table 3-9 or 3-10 values | not a code value |
+| gamma_SC 1 | fixed | unfactored by choice | not a code value |
+| JONSWAP, gamma from Tp/sqrt(Hs) | module | the module's spectral helper (unchanged) | module |
+
+Table 4: Sources. No licensed text is quoted, and no copy of the standard was read. The module
+manifest names the 2021 edition. The Deckhand tool says it follows the October 2010 edition,
+amended November 2011.
+
+## Not covered
+
+Generalised and dynamic lateral stability (OPEN in the module); passive resistance (F_R = 0); load
+reduction factors; Hs = 0 (the zero-wave limit is OPEN: the cell refuses it); flotation; other
+water depths (40 m only); and the separate DNV-RP-E305 regular-wave path (`e305_simplified`).
+
+## Rebuild
+
+```
+python scripts/lookup/build_f109_table.py [--capture-deckhand https://www.aceengineer.com/api/mcp]
+```
+
+The build takes about 20 s, plus the timing sample. The table (CSV 137 MB, Parquet 19 MB) and the
+violation list go to `reports/lookup/f109/`, which git ignores. The numbers in this README come
+from `summary.json`; timings vary from run to run.
