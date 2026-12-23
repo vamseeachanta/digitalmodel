@@ -75,6 +75,10 @@ class TubularGeometry:
     yield_force_lbf: float = field(init=False)
 
     def __post_init__(self) -> None:
+        for name in ("od_in", "id_in", "smys_psi"):
+            _v.finite(name, getattr(self, name))
+        for name in ("burst_rating_psi", "collapse_rating_psi"):
+            _v.non_negative(name, getattr(self, name))
         if self.od_in <= self.id_in:
             raise ValueError(
                 f"OD must exceed ID: od={self.od_in}, id={self.id_in}"
@@ -158,6 +162,44 @@ def compute_vme_stress(
     return math.sqrt(max(0.0, val))
 
 
+def _positive_finite(name: str, value: float) -> float:
+    """Return ``value`` as a float; NaN, infinity, zero and negatives raise."""
+    number = _v.real(name, value)
+    if not (math.isfinite(number) and number > 0.0):
+        raise ValueError(f"{name} must be positive and finite, got {value!r}")
+    return number
+
+
+def _validate_design_factor(design_factor: float) -> float:
+    """Return a finite, positive design factor (NaN and zero are rejected)."""
+    return _positive_finite("design_factor", design_factor)
+
+
+def _validate_n_points(n_points: int) -> int:
+    """Return n_points as an int >= 4 (two points per envelope branch)."""
+    if isinstance(n_points, bool) or not isinstance(n_points, (int, np.integer)):
+        raise ValueError(f"n_points must be an integer, got {n_points!r}")
+    if n_points < 4:
+        raise ValueError(f"n_points must be at least 4, got {n_points}")
+    return int(n_points)
+
+
+def _closed_sweep(limit: float, n_points: int) -> tuple[np.ndarray, int]:
+    """Axial values for a closed envelope: burst branch -limit -> +limit,
+    then collapse branch +limit -> -limit.
+
+    Returns the concatenated axial values and the number of burst-branch
+    points (the first ``n_burst`` rows).  An odd extra point goes to burst.
+    """
+    half = n_points // 2
+    n_burst = n_points - half
+    sweep = np.concatenate([
+        np.linspace(-limit, limit, n_burst),
+        np.linspace(limit, -limit, half),
+    ])
+    return sweep, n_burst
+
+
 # ---------------------------------------------------------------------------
 # Isotropic VME Envelope
 # ---------------------------------------------------------------------------
@@ -184,20 +226,25 @@ class IsotropicVmeEnvelope:
         geometry: TubularGeometry,
         design_factor: float,
     ) -> None:
-        if design_factor <= 0.0:
-            raise ValueError(
-                f"design_factor must be positive, got {design_factor}"
-            )
         self.geometry = geometry
-        self.design_factor = design_factor
+        self.design_factor = _validate_design_factor(design_factor)
 
     def compute(self, n_points: int = 100) -> np.ndarray:
         """Return envelope as (n_points, 2) array of (axial_force_lbf, dp_psi).
 
+        The points trace the closed envelope: the burst branch (upper hoop
+        root) from axial compression -S_allow to tension +S_allow, then the
+        collapse branch (lower hoop root) from +S_allow back to -S_allow.
+        Every axial stress level therefore carries both a burst and a
+        collapse limit.  The sweep is cut at |sigma_a| = S_allow (axial
+        yield); the closing chords at +/-S_allow join the two roots there.
+
         Parameters
         ----------
         n_points : int
-            Number of points to generate along the full ellipse sweep.
+            Number of points along the closed envelope (>= 4).  The burst
+            branch holds ``n_points - n_points // 2`` points and the collapse
+            branch ``n_points // 2``.
 
         Returns
         -------
@@ -205,50 +252,25 @@ class IsotropicVmeEnvelope:
             Column 0: axial force (lbf), Column 1: differential pressure (psi).
             Positive dp = burst side; negative dp = collapse side.
         """
+        n_points = _validate_n_points(n_points)
         geom = self.geometry
         s_allow = geom.smys_psi / self.design_factor
         area = geom.cross_section_area_in2
-        fy = geom.yield_force_lbf
-        t = geom.wall_thickness_in
-        d_mean = geom.mean_diameter_in
-        # dp_factor converts sigma_t → dp: dp = sigma_t * (2*t / d_mean)
-        dp_factor = 2.0 * t / d_mean
+        # dp_factor converts sigma_t -> dp: dp = sigma_t * (2*t / d_mean)
+        dp_factor = 2.0 * geom.wall_thickness_in / geom.mean_diameter_in
 
-        # Split n_points evenly between burst and collapse halves
-        half = n_points // 2
-        extra = n_points - 2 * half  # handle odd counts
-
-        # Burst branch: positive dp (tension-side hoop) — sweep tension only
-        # Collapse branch: negative dp — sweep compression only
-        # Together they form the full ellipse by sweeping axial force both ways.
-        # Strategy: sweep axial stress from -S_allow to +S_allow; at each value
-        # pick the positive (burst) root for the top half and the negative
-        # (collapse) root for the bottom half.
-
-        axial_stress_range = np.linspace(-s_allow, s_allow, n_points)
-
+        axial_stress, n_burst = _closed_sweep(s_allow, n_points)
         axial_forces = np.empty(n_points)
         dp_values = np.empty(n_points)
 
-        for i, sa in enumerate(axial_stress_range):
+        for i, sa in enumerate(axial_stress):
             # Quadratic: sigma_t^2 - sa*sigma_t + (sa^2 - s_allow^2) = 0
-            # discriminant = sa^2 - 4*(sa^2 - s_allow^2)
-            #              = 4*s_allow^2 - 3*sa^2
-            disc = 4.0 * s_allow**2 - 3.0 * sa**2
-            if disc < 0.0:
-                disc = 0.0
-            sqrt_disc = math.sqrt(disc)
-            # Two roots: (sa ± sqrt(disc)) / 2
-            st_pos = (sa + sqrt_disc) / 2.0  # burst root
-            st_neg = (sa - sqrt_disc) / 2.0  # collapse root
-
-            # Choose burst or collapse based on sweep half
-            # Top half (burst): use positive hoop stress root
-            if i < n_points // 2:
-                st = st_pos
+            # discriminant = 4*s_allow^2 - 3*sa^2 (>= s_allow^2 for |sa| <= S)
+            sqrt_disc = math.sqrt(max(0.0, 4.0 * s_allow**2 - 3.0 * sa**2))
+            if i < n_burst:
+                st = (sa + sqrt_disc) / 2.0  # burst (upper) root
             else:
-                st = st_neg
-
+                st = (sa - sqrt_disc) / 2.0  # collapse (lower) root
             axial_forces[i] = sa * area
             dp_values[i] = st * dp_factor
 
@@ -262,19 +284,22 @@ class IsotropicVmeEnvelope:
 class ApiEllipseEnvelope:
     """API biaxial correction to rated burst and collapse for axial load.
 
-    Applies the API TR 5C3 biaxial correction factors to the rated burst and
-    collapse pressures as a function of axial stress:
+    Scales the rated burst and collapse pressures by the two roots of the
+    von Mises ellipse in normalised axial stress r = sigma_a / SMYS
+    (tension positive), r^2 + q^2 - r*q = 1, where q is the normalised hoop
+    stress:
 
-    Burst (internal yield pressure corrected for axial load):
-        p_burst(sa) = p_burst_rated * (sqrt(1 - 0.75*(sa/Y)^2) - 0.5*(sa/Y))
+    Burst (upper root, q > 0):
+        p_burst(sa)    = p_burst_rated    * (sqrt(1 - 0.75*r^2) + 0.5*r)
 
-    Collapse (corrected collapse pressure):
-        p_collapse(sa) = p_collapse_rated * (sqrt(1 - 0.75*(sa/Y)^2) - 0.5*(sa/Y))
+    Collapse (lower root, magnitude of q < 0):
+        p_collapse(sa) = p_collapse_rated * (sqrt(1 - 0.75*r^2) - 0.5*r)
 
-    where sa = F_axial / A_steel, Y = SMYS.
-
-    Note: The same biaxial factor applies to both burst and collapse in the API
-    simplified formulation, capturing the Lame ellipse interaction.
+    Tension therefore raises the burst limit and lowers the collapse limit;
+    compression does the reverse.  The collapse factor is the axial-stress
+    yield correction of the API TR 5C3 / ISO 10400 collapse formulation; the
+    burst factor is the other root of the same ellipse.  Both factors are
+    clipped at zero and equal 1 at r = 0.
     """
 
     def __init__(
@@ -283,68 +308,69 @@ class ApiEllipseEnvelope:
         design_factor: float,
     ) -> None:
         self.geometry = geometry
-        self.design_factor = design_factor
+        self.design_factor = _validate_design_factor(design_factor)
 
-    def _biaxial_factor(self, sa_ratio: float) -> float:
-        """Compute API biaxial correction factor.
+    @staticmethod
+    def _collapse_factor(sa_ratio: float) -> float:
+        """Collapse-side ellipse factor sqrt(1 - 0.75 r^2) - 0.5 r, >= 0.
 
         Parameters
         ----------
         sa_ratio : float
             sigma_axial / SMYS.  Positive = tension.
-
-        Returns
-        -------
-        float
-            Correction factor in [0, 1].
         """
-        r = sa_ratio
-        val = 1.0 - 0.75 * r**2
-        factor = math.sqrt(max(0.0, val)) - 0.5 * r
-        return max(0.0, factor)
+        r = float(sa_ratio)
+        return max(0.0, math.sqrt(max(0.0, 1.0 - 0.75 * r**2)) - 0.5 * r)
+
+    @staticmethod
+    def _burst_factor(sa_ratio: float) -> float:
+        """Burst-side ellipse factor sqrt(1 - 0.75 r^2) + 0.5 r, >= 0.
+
+        Parameters
+        ----------
+        sa_ratio : float
+            sigma_axial / SMYS.  Positive = tension.
+        """
+        r = float(sa_ratio)
+        return max(0.0, math.sqrt(max(0.0, 1.0 - 0.75 * r**2)) + 0.5 * r)
+
+    def _biaxial_factor(self, sa_ratio: float) -> float:
+        """Collapse-side factor; kept for backward compatibility.
+
+        Use :meth:`_collapse_factor` or :meth:`_burst_factor` instead.
+        """
+        return self._collapse_factor(sa_ratio)
 
     def compute(self, n_points: int = 100) -> np.ndarray:
         """Return API ellipse envelope as (n_points, 2) array.
 
-        Sweeps axial force from -F_yield to +F_yield and computes the
-        corrected burst/collapse limit at each axial load level.
-
-        The burst side forms the top half of the envelope (dp > 0) and the
-        collapse side forms the bottom half (dp < 0).
+        The burst branch (dp > 0) runs from axial force -F_yield to
+        +F_yield, then the collapse branch (dp < 0) from +F_yield back to
+        -F_yield.
 
         Returns
         -------
         np.ndarray, shape (n_points, 2)
             Column 0: axial force (lbf), Column 1: differential pressure (psi).
         """
+        n_points = _validate_n_points(n_points)
         geom = self.geometry
         df = self.design_factor
         area = geom.cross_section_area_in2
         smys = geom.smys_psi
-        fy = geom.yield_force_lbf
 
         burst_rated = geom.burst_rating_psi / df
         collapse_rated = geom.collapse_rating_psi / df
 
-        half = n_points // 2
-        remainder = n_points - 2 * half
-
-        # Burst half: axial from -fy to +fy (positive dp)
-        f_burst = np.linspace(-fy, fy, half + remainder)
-        # Collapse half: axial from +fy back to -fy (negative dp)
-        f_collapse = np.linspace(fy, -fy, half)
-
-        axial_all = np.concatenate([f_burst, f_collapse])
-        dp_all = np.empty(len(axial_all))
+        axial_all, n_burst = _closed_sweep(geom.yield_force_lbf, n_points)
+        dp_all = np.empty(n_points)
 
         for i, f_ax in enumerate(axial_all):
-            sa = f_ax / area
-            sa_ratio = sa / smys
-            bf = self._biaxial_factor(sa_ratio)
-            if i < len(f_burst):
-                dp_all[i] = burst_rated * bf
+            sa_ratio = (f_ax / area) / smys
+            if i < n_burst:
+                dp_all[i] = burst_rated * self._burst_factor(sa_ratio)
             else:
-                dp_all[i] = -collapse_rated * bf
+                dp_all[i] = -collapse_rated * self._collapse_factor(sa_ratio)
 
         return np.column_stack([axial_all, dp_all])
 
@@ -378,26 +404,23 @@ class AnisotropicVmeEnvelope:
         yield_hoop_ratio: float,
         design_factor: float,
     ) -> None:
-        if yield_hoop_ratio <= 0.0:
-            raise ValueError(
-                f"yield_hoop_ratio must be positive, got {yield_hoop_ratio}"
-            )
-        if design_factor <= 0.0:
-            raise ValueError(
-                f"design_factor must be positive, got {design_factor}"
-            )
         self.geometry = geometry
-        self.yield_hoop_ratio = yield_hoop_ratio
-        self.design_factor = design_factor
+        self.yield_hoop_ratio = _positive_finite("yield_hoop_ratio", yield_hoop_ratio)
+        self.design_factor = _validate_design_factor(design_factor)
 
     def compute(self, n_points: int = 100) -> np.ndarray:
         """Return anisotropic VME envelope as (n_points, 2) array.
+
+        Traced as a closed envelope in the same order as
+        :meth:`IsotropicVmeEnvelope.compute`: burst (upper) root from axial
+        -Y_a to +Y_a, then collapse (lower) root from +Y_a back to -Y_a.
 
         Returns
         -------
         np.ndarray, shape (n_points, 2)
             Column 0: axial force (lbf), Column 1: differential pressure (psi).
         """
+        n_points = _validate_n_points(n_points)
         geom = self.geometry
         df = self.design_factor
         ya = geom.smys_psi / df           # effective axial yield with DF
@@ -408,8 +431,7 @@ class AnisotropicVmeEnvelope:
         d_mean = geom.mean_diameter_in
         dp_factor = 2.0 * t / d_mean
 
-        # Sweep axial stress from -ya to +ya
-        axial_stress_range = np.linspace(-ya, ya, n_points)
+        axial_stress_range, n_burst = _closed_sweep(ya, n_points)
 
         axial_forces = np.empty(n_points)
         dp_values = np.empty(n_points)
@@ -432,10 +454,7 @@ class AnisotropicVmeEnvelope:
             st_pos = (-b_coef + sqrt_disc) / (2.0 * a_coef)  # burst root
             st_neg = (-b_coef - sqrt_disc) / (2.0 * a_coef)  # collapse root
 
-            if i < n_points // 2:
-                st = st_pos
-            else:
-                st = st_neg
+            st = st_pos if i < n_burst else st_neg
 
             axial_forces[i] = sa * area
             dp_values[i] = st * dp_factor

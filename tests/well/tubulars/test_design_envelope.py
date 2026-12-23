@@ -450,25 +450,24 @@ class TestKnownDesignCases:
         expected_fy = geom.yield_force_lbf
         assert max_tension == pytest.approx(expected_fy, rel=0.02)
 
-    def test_biaxial_burst_reduction_under_tension(self):
-        """API biaxial: burst capacity is reduced under tensile axial load.
+    def test_biaxial_burst_increase_under_tension(self):
+        """Von Mises ellipse: the burst limit rises under tensile axial load.
 
-        At axial = 0.5 * SMYS * area, burst is reduced by the API biaxial factor.
-        API TR 5C3 formula (correct form with square root):
-            p_burst_axial = p_burst * (sqrt(1 - 0.75*(sa/Y)^2) - 0.5*(sa/Y))
+        At axial = 0.5 * SMYS * area the burst branch takes the upper root of
+        r^2 + q^2 - r*q = 1 (#6276); sqrt(1 - 0.75*r^2) - 0.5*r is the
+        collapse-side root:
+            p_burst_axial = p_burst * (sqrt(1 - 0.75*(sa/Y)^2) + 0.5*(sa/Y))
         where sa = sigma_axial = F_axial / area, Y = SMYS.
-
-        Note: the simplified form (1 - 0.75*r^2 - 0.5*r) is an approximation
-        that is NOT used in the implementation; the sqrt form is the API standard.
+        r = 0.5: (sqrt(0.8125) + 0.25) x 5,180 = 1.15138782 x 5,180 = 5,964.19 psi.
         """
         geom = make_7in_26ppf_l80()
         area = geom.cross_section_area_in2
         f_axial = 0.5 * geom.smys_psi * area  # 50% of yield force (tension)
         sa_ratio = (f_axial / area) / geom.smys_psi  # = 0.5
 
-        # API TR 5C3 biaxial factor: sqrt(1 - 0.75*r^2) - 0.5*r
-        expected_factor = math.sqrt(1.0 - 0.75 * sa_ratio**2) - 0.5 * sa_ratio
+        expected_factor = math.sqrt(1.0 - 0.75 * sa_ratio**2) + 0.5 * sa_ratio
         expected_burst = geom.burst_rating_psi * expected_factor
+        assert expected_burst == pytest.approx(5_964.188901725866, rel=1e-12)
 
         env = ApiEllipseEnvelope(geom, design_factor=1.0)
         pts = env.compute(n_points=400)

@@ -170,11 +170,19 @@ def assert_hand_balance(data):
     close(data["max_frac_surface_pressure_psi"], h["max_frac"])
     env = data["vme_envelope_probe"]
     assert len(env) == 10
-    # Finding F2: burst points only under compression, collapse points only under tension.
-    for force, dp in env[1:-1]:
-        assert (force < 0 and dp > 0) or (force > 0 and dp < 0)
+    # Finding F2 fixed (#6275): closed envelope, burst branch -Fy -> +Fy then
+    # collapse branch +Fy -> -Fy, so each axial sense carries both roots.
+    for force, dp in env[:5]:
+        assert dp >= 0
+    for force, dp in env[5:]:
+        assert dp <= 0
+    for side in (lambda f: f < 0, lambda f: f > 0):
+        assert any(side(f) and dp > 0 for f, dp in env)
+        assert any(side(f) and dp < 0 for f, dp in env)
     close(env[0][0], -YP * h["area"])
-    close(env[-1][0], YP * h["area"])
+    close(env[4][0], YP * h["area"])
+    close(env[5][0], YP * h["area"])
+    close(env[-1][0], -YP * h["area"])
 
 
 def test_public_api_matches_hand_arithmetic():
@@ -192,8 +200,9 @@ def test_public_api_matches_hand_arithmetic():
     close(results["tension"].min_design_factor, h["tension_df"])
     close(results["triaxial"].min_design_factor, h["triaxial_df"])
     envelope = IsotropicVmeEnvelope(product.to_tubular_geometry(), 1.0).compute(10)
-    assert all(dp >= 0 for force, dp in envelope if force < 0)
-    assert all(dp <= 0 for force, dp in envelope if force > 0)
+    # Finding F2 fixed (#6275): tension and compression each carry burst and collapse.
+    for side in (envelope[:, 0] < 0, envelope[:, 0] > 0):
+        assert (side & (envelope[:, 1] > 0)).any() and (side & (envelope[:, 1] < 0)).any()
 
 
 def build_delivery(path):
