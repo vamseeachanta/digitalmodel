@@ -224,3 +224,130 @@ def test_yaml_merge_key_still_loads(tmp_path):
     path = tmp_path / "merge.yaml"
     path.write_text("base: &b {t: 20, E: 1}\npipe:\n  <<: *b\n  t: 25\n")
     assert load_packet(path)["pipe"] == {"t": 25, "E": 1}
+
+
+# --- After-merge read of #6031 -------------------------------------------
+
+
+def _yaml_packet(tmp_path, line, **options):
+    """PACKET as YAML with its one internal_pressure line replaced."""
+    import yaml
+
+    src = yaml.safe_dump(PACKET, **options)
+    assert src.count("internal_pressure: 30.0") == 1
+    path = tmp_path / "case.yaml"
+    path.write_text(src.replace("internal_pressure: 30.0", line))
+    return path
+
+
+def test_control_50_mpa_fails_containment(tmp_path):
+    # 1.3087 x (50 - 5) / 43.30127019 = 1.36004094 > 1.
+    assert 1.3087 * 45.0 / PB == pytest.approx(1.36004094, abs=1e-8)
+    packet = load_packet(_yaml_packet(tmp_path, "internal_pressure: 50"))
+    text = appraisal_markdown(run_appraisal(packet))
+    assert "utilisation 1.3600" in text and "Code pass: no" in text
+
+
+@pytest.mark.parametrize("line, match", [
+    # A repeated key inside one inline merge source.
+    ("<<: {internal_pressure: 50, internal_pressure: 30}",
+     "duplicate key 'internal_pressure'"),
+    # Two merge keys in one mapping; YAML 1.1 lists sources in one sequence.
+    ("<<: {internal_pressure: 50}\n  <<: {internal_pressure: 30}",
+     "duplicate key '<<'"),
+    # A repeated key inside one source of a merge sequence.
+    ("<<: [{external_pressure: 5.0}, {internal_pressure: 50, internal_pressure: 30}]",
+     "duplicate key 'internal_pressure'"),
+])  # fmt: skip
+def test_yaml_merge_cannot_discard_a_value(tmp_path, line, match):
+    with pytest.raises(ValueError, match=match):
+        load_packet(_yaml_packet(tmp_path, line))
+
+
+def test_yaml_merge_with_one_explicit_override_still_loads(tmp_path):
+    path = _yaml_packet(
+        tmp_path, "<<: {internal_pressure: 50}\n  internal_pressure: 30"
+    )
+    assert load_packet(path)["load_cases"][0]["internal_pressure"] == 30
+    seq = _yaml_packet(tmp_path, "<<: [{internal_pressure: 50}, {t: 1}]")
+    assert load_packet(seq)["load_cases"][0]["internal_pressure"] == 50
+
+
+def test_overridden_anchor_reused_as_merge_source_still_loads(tmp_path):
+    # PyYAML flattens &b in place to [t: 20, t: 25]; that is not a user repeat.
+    path = tmp_path / "anchor.yaml"
+    path.write_text(
+        "base: {t: 20, E: 1}\n"
+        "mid: &b\n  <<: {t: 20, E: 1}\n  t: 25\n"
+        "pipe:\n  <<: *b\n  E: 2\n"
+    )
+    assert load_packet(path)["pipe"] == {"t": 25, "E": 2}
+
+
+def test_yaml_merge_repeat_inside_an_anchor_is_rejected(tmp_path):
+    path = tmp_path / "anchor.yaml"
+    path.write_text("pipe:\n  <<: &b {t: 20, t: 10}\n")
+    with pytest.raises(ValueError, match="duplicate key 't'"):
+        load_packet(path)
+
+
+@pytest.mark.parametrize("version", [None, (1, 2)])
+def test_leading_zero_pressure_is_rejected_not_read_as_octal(tmp_path, version):
+    # PyYAML reads 040 as octal 32: 1.3087 x 27 / Pb = 0.816025 (pass).
+    # YAML 1.2 core reads it as decimal 40: 1.3087 x 35 / Pb = 1.057810 (fail).
+    assert 1.3087 * 27.0 / PB == pytest.approx(0.816025, abs=1e-6)
+    assert 1.3087 * 35.0 / PB == pytest.approx(1.057810, abs=1e-6)
+    path = _yaml_packet(tmp_path, "internal_pressure: 040", version=version)
+    with pytest.raises(ValueError, match="'040'.*YAML 1.1 and YAML 1.2"):
+        load_packet(path)
+
+
+def test_plain_decimal_pressure_under_yaml_1_2_reads_40(tmp_path):
+    path = _yaml_packet(tmp_path, "internal_pressure: 40", version=(1, 2))
+    packet = load_packet(path)
+    assert packet["load_cases"][0]["internal_pressure"] == 40
+    text = appraisal_markdown(run_appraisal(packet))
+    assert "utilisation 1.0578" in text and "Code pass: no" in text
+
+
+@pytest.mark.parametrize("value", ["-040", "00", "0b101", "1_000", "1:30",
+                                   "1_0.5", "1:30.5"])  # fmt: skip
+def test_other_version_dependent_numbers_are_rejected(tmp_path, value):
+    path = _yaml_packet(tmp_path, f"internal_pressure: {value}")
+    with pytest.raises(ValueError, match="reads differently"):
+        load_packet(path)
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("0", 0), ("-5", -5), ("+40", 40), ("0x28", 40), ("40.0", 40.0),
+    ("040.5", 40.5), ("4.0e+1", 40.0), ("-.inf", -math.inf),
+])  # fmt: skip
+def test_portable_numbers_still_load(tmp_path, value, expected):
+    path = _yaml_packet(tmp_path, f"internal_pressure: {value}")
+    assert load_packet(path)["load_cases"][0]["internal_pressure"] == expected
+
+
+def test_yaml_nan_pressure_still_loads_as_nan(tmp_path):
+    path = _yaml_packet(tmp_path, "internal_pressure: .nan")
+    assert math.isnan(load_packet(path)["load_cases"][0]["internal_pressure"])
+
+
+@pytest.mark.parametrize("bad", [None, float("nan"), np.float64("-inf")])
+def test_missing_summary_value_is_not_reported_as_a_missing_check(bad):
+    result = run_appraisal(PACKET)
+    result["governing"]["utilization"] = bad
+    text = appraisal_markdown(result)
+    assert "not computed for" not in text
+    assert "- Governing: not stated (the result summary has no governing " in text
+    # Both rows were computed, so their verdicts stand.
+    assert "Code pass: yes" in text and "| 0.7556 | pass |" in text
+
+
+def test_missing_summary_value_with_numpy_integer_counts(tmp_path):
+    result = run_appraisal(PACKET)
+    result["governing"]["utilization"] = None
+    result["submitted_checks"] = np.int64(1)
+    result["discrepancies"] = np.int32(1)
+    text = appraisal_markdown(result)
+    assert "Submission agrees: no (1 of 1 submitted ratios" in text
+    assert "Governing: not stated" in text

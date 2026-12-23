@@ -6,14 +6,17 @@ renders a ``run_appraisal`` result as a Markdown verification report. The
 renderer reports values only; it never decides a pass itself. A missing or
 non-finite utilisation is printed as "not computed", never as a pass, and it
 withholds every affirmative summary verdict and the governing value. Packet
-files with a repeated key at any mapping level are rejected, because both
-parsers would otherwise keep only the last value without warning.
+files with a repeated key at any mapping level (YAML merge sources included)
+are rejected, because both parsers would otherwise keep only the last value
+without warning. YAML numbers that read differently under YAML 1.1 and 1.2,
+such as ``040``, are rejected too.
 """
 
 from __future__ import annotations
 
 import json
 import math
+import re
 from numbers import Real
 from pathlib import Path
 from typing import Any
@@ -45,14 +48,14 @@ def load_packet(path: str | Path) -> dict[str, Any]:
             data = json.loads(text, object_pairs_hook=_unique_json_object)
         else:
             data = yaml.load(text, Loader=_UniqueKeySafeLoader)  # noqa: S506
-    except _DuplicateKeyError as exc:
+    except _PacketFormatError as exc:
         raise ValueError(f"packet file {path.name}: {exc}") from None
     if not isinstance(data, dict):
         raise ValueError(f"packet file {path.name} must hold a mapping at top level")
     return data
 
 
-class _DuplicateKeyError(ValueError):
+class _PacketFormatError(ValueError):
     pass
 
 
@@ -60,32 +63,94 @@ def _unique_json_object(pairs: list) -> dict:
     seen: dict = {}
     for key, value in pairs:
         if key in seen:
-            raise _DuplicateKeyError(f"duplicate key {key!r} in a JSON object")
+            raise _PacketFormatError(f"duplicate key {key!r} in a JSON object")
         seen[key] = value
     return seen
 
 
-class _UniqueKeySafeLoader(yaml.SafeLoader):
-    """SafeLoader that rejects a repeated mapping key (YAML 1.2.2 section 3.2.1)."""
+_MERGE_TAG = "tag:yaml.org,2002:merge"
+# Plain YAML numbers read the same under YAML 1.1 (PyYAML) and the YAML 1.2
+# core schema: decimal integers without a leading zero, 0x hex, and floats
+# without "_" or ":". Anything else that PyYAML resolves to a number
+# ("040", "0b101", "1_000", "1:30") differs between the two versions.
+_PORTABLE_INT = re.compile(r"[-+]?(?:0|[1-9][0-9]*)|0x[0-9a-fA-F]+")
 
-    def construct_mapping(self, node, deep=False):
-        if isinstance(node, yaml.MappingNode):
-            seen = set()
-            for key_node, _ in node.value:
-                if key_node.tag == "tag:yaml.org,2002:merge":
-                    continue  # "<<" merge keys may legitimately repeat
-                key = self.construct_object(key_node, deep=True)
-                try:
-                    repeated = key in seen
-                    seen.add(key)
-                except TypeError:
-                    continue  # unhashable key; the base class reports it
-                if repeated:
-                    mark = key_node.start_mark
-                    raise _DuplicateKeyError(
-                        f"duplicate key {key!r} at line {mark.line + 1}"
+
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """SafeLoader for packets that cannot be read two ways.
+
+    Rejects a repeated mapping key (YAML 1.2.2 section 3.2.1) in every source
+    mapping, including inline merge sources, and more than one ``<<`` key in a
+    mapping (the YAML 1.1 merge type takes several sources as one sequence).
+    A single merge with an explicit override still loads. Rejects numbers whose
+    value depends on the YAML version, such as ``040`` (32 in YAML 1.1, 40 in
+    YAML 1.2), whatever the ``%YAML`` directive says.
+    """
+
+    def __init__(self, stream):
+        super().__init__(stream)
+        self._checked: set[int] = set()
+
+    def flatten_mapping(self, node):
+        # PyYAML calls this on each mapping it constructs and, recursively, on
+        # each merge source before copying that source's pairs into the
+        # target, so every original mapping is checked here exactly once,
+        # before flattening adds the merged (and overridden) pairs to it.
+        if id(node) not in self._checked:
+            self._checked.add(id(node))
+            self._reject_repeated_keys(node)
+        super().flatten_mapping(node)
+
+    def _reject_repeated_keys(self, node):
+        seen = set()
+        merges = 0
+        for key_node, _ in node.value:
+            mark = key_node.start_mark
+            if key_node.tag == _MERGE_TAG:
+                merges += 1
+                if merges > 1:
+                    raise _PacketFormatError(
+                        f"duplicate key '<<' at line {mark.line + 1}; list "
+                        "several merge sources in one sequence"
                     )
-        return super().construct_mapping(node, deep=deep)
+                continue
+            key = self.construct_object(key_node, deep=True)
+            try:
+                repeated = key in seen
+                seen.add(key)
+            except TypeError:
+                continue  # unhashable key; the base class reports it
+            if repeated:
+                raise _PacketFormatError(
+                    f"duplicate key {key!r} at line {mark.line + 1}"
+                )
+
+    def construct_yaml_int(self, node):
+        if not _PORTABLE_INT.fullmatch(node.value):
+            raise _AmbiguousNumberError(node)
+        return super().construct_yaml_int(node)
+
+    def construct_yaml_float(self, node):
+        if "_" in node.value or ":" in node.value:
+            raise _AmbiguousNumberError(node)
+        return super().construct_yaml_float(node)
+
+
+class _AmbiguousNumberError(_PacketFormatError):
+    def __init__(self, node):
+        super().__init__(
+            f"number {node.value!r} at line {node.start_mark.line + 1} reads "
+            "differently under YAML 1.1 and YAML 1.2; write it as a plain "
+            "decimal (for example 40, not 040)"
+        )
+
+
+_UniqueKeySafeLoader.add_constructor(
+    "tag:yaml.org,2002:int", _UniqueKeySafeLoader.construct_yaml_int
+)
+_UniqueKeySafeLoader.add_constructor(
+    "tag:yaml.org,2002:float", _UniqueKeySafeLoader.construct_yaml_float
+)
 
 
 def _is_number(value: Any) -> bool:
@@ -175,11 +240,13 @@ def appraisal_markdown(result: dict[str, Any], *, title: str | None = None) -> s
     else:
         code_pass = _verdict(result["code_pass"], rows, missing)
     within_unity = _verdict(result["passes"], rows, missing)
-    if missing or not _available(gov["utilization"]):
+    if missing:
+        governing = f"not determined (utilisation not computed for {_where(missing)})"
+    elif not _available(gov["utilization"]):
+        # Every check row has its ratio; only the result summary lacks one.
         governing = (
-            "not determined (utilisation not computed for "
-            + (_where(missing) or f"{_cell(gov['case'])} / {_cell(gov['check'])}")
-            + ")"
+            "not stated (the result summary has no governing utilisation; "
+            "every check row was computed)"
         )
     else:
         governing = (
