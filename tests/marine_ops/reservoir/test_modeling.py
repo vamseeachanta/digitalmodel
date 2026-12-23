@@ -516,6 +516,89 @@ class TestTankMaterialBalanceHavlenaOdeh:
         with pytest.raises(ValueError, match="water saturation"):
             mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
 
+    @staticmethod
+    def _gas_case(**bubble_points):
+        # The second reader's case: Gp = Np Rs, pressure 5,000 -> 4,600 psi.
+        mb = TestTankMaterialBalanceHavlenaOdeh._mb(gas_rate=500.0)
+        mb.reservoir.fluids.solution_gor = 500.0
+        mb.reservoir.fluids.gas_formation_volume_factor = 0.005
+        for field, value in bubble_points.items():
+            target = mb.reservoir.pvt if field == "bubble_point" else mb.reservoir.fluids
+            setattr(target, field, value)
+        return mb
+
+    @pytest.mark.parametrize("field", ["bubble_point", "bubble_point_pressure"])
+    def test_pressure_below_bubble_point_withholds_estimate(self, field):
+        # 4,600 psi < 4,700 psi: Rs < Rsi, Rsi is not given, so N is not established.
+        mb = self._gas_case(**{field: 4700.0})
+        with pytest.warns(UserWarning, match="bubble_point"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("field", ["bubble_point", "bubble_point_pressure"])
+    def test_initial_pressure_below_bubble_point_withholds_estimate(self, field):
+        # Initial 5,000 psi < 5,100 psi: the tank started saturated.
+        mb = self._gas_case(**{field: 5100.0})
+        with pytest.warns(UserWarning, match="bubble_point"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("bubble_points", [
+        {"bubble_point": 4500.0},
+        {"bubble_point_pressure": 4500.0},
+        {"bubble_point": 4500.0, "bubble_point_pressure": 4600.0},
+        {"bubble_point": np.int32(4600)},
+    ])
+    def test_pressure_at_or_above_bubble_point_keeps_estimate(self, bubble_points):
+        # 4,600 psi >= the bubble point, so the oil-only 11,201,281.98 STB stands.
+        mb = self._gas_case(**bubble_points)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11201281.984043341, rel=1e-6)
+
+    def test_one_bubble_point_below_is_enough_to_withhold(self):
+        mb = self._gas_case(bubble_point=4500.0, bubble_point_pressure=4700.0)
+        with pytest.warns(UserWarning, match="fluids.bubble_point_pressure"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("field", ["bubble_point", "bubble_point_pressure"])
+    def test_nan_bubble_point_withholds_estimate(self, field):
+        mb = self._gas_case(**{field: float("nan")})
+        with pytest.warns(UserWarning, match="cannot be checked"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_nan_pressure_with_bubble_point_withholds_estimate(self):
+        mb = self._gas_case(bubble_point=4500.0)
+        with pytest.warns(UserWarning, match="bubble_point"):
+            result = mb.tank_material_balance(float("nan"), initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    @pytest.mark.parametrize("gas_saturation", [0.10, float("nan")])
+    def test_free_gas_saturation_withholds_estimate(self, gas_saturation):
+        # Swi 0.23 + So 0.67 + Sg 0.10 = 1: gas outside the oil phase.
+        mb = self._mb()
+        mb.reservoir.gas_saturation = gas_saturation
+        mb.reservoir.oil_saturation = 0.67
+        with pytest.warns(UserWarning, match="gas_saturation"):
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] is None
+
+    def test_round_off_gas_saturation_keeps_estimate(self):
+        # Sg = 1 - 0.18 - 0.82 = 1.1e-16 in floating point, not free gas.
+        # Efw = 1.51 (3.7e-6 x 0.18 + 3.7e-6) x 400 / 0.82 = 0.0032159317;
+        # N = 152,000 / 0.0132159317 = 11,501,270.09 STB.
+        mb = self._mb(Swi=0.18)
+        mb.reservoir.oil_saturation = 0.82
+        mb.reservoir.gas_saturation = 1.0 - 0.18 - 0.82
+        assert mb.reservoir.gas_saturation > 0.0
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            result = mb.tank_material_balance(4600.0, initial_oil_fvf=1.51)
+        assert result['ooip_estimate'] == pytest.approx(11501270.08569848, rel=1e-6)
+
 
 # ===========================================================================
 # WellTestAnalysis Tests

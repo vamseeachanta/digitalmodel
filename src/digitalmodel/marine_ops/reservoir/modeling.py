@@ -177,8 +177,19 @@ class MaterialBalance:
         Above the bubble point the produced gas is the gas dissolved in the
         produced oil (Rp = Rs), so its term (Rp - Rs) Bg is zero and Bo already
         carries it. Produced gas above Np Rs means free gas, which this balance
-        does not cover: no estimate is made. Produced water needs Bw. Without a
-        supported withdrawal the method warns and ``ooip_estimate`` is None.
+        does not cover: no estimate is made. Produced gas below Np Rs is taken
+        as incomplete gas reporting (for example unmetered or flared gas): the
+        estimate does not use Gp, so it rests on the assumed undersaturated
+        phase behaviour, not on the gas data.
+
+        The balance needs every pressure at or above the bubble point and no
+        free gas in the tank. Below the bubble point Rs falls and the
+        denominator would need the (Rsi - Rs) Bg term, which needs Rsi. So no
+        estimate is made when the current or initial pressure is below
+        ``pvt.bubble_point`` or ``fluids.bubble_point_pressure`` (either one,
+        when given), or when ``reservoir.gas_saturation`` is above zero.
+        Produced water needs Bw. Without a supported withdrawal the method
+        warns and ``ooip_estimate`` is None.
 
         Args:
             current_pressure: Current reservoir pressure (psi)
@@ -226,7 +237,7 @@ class MaterialBalance:
         if cumulative_oil > 0 or not np.isfinite(cumulative_oil):
             reason = self._unsupported_withdrawal(
                 cumulative_oil, cumulative_gas, cumulative_water,
-                initial_oil_fvf, water_fvf)
+                initial_oil_fvf, water_fvf, current_pressure)
             if reason is not None:
                 warnings.warn(
                     f"tank_material_balance gives no OOIP estimate "
@@ -264,9 +275,38 @@ class MaterialBalance:
             raise ValueError(f"{name} must be finite and > 0, got {value}")
         return value
 
+    def _free_gas_in_tank(self, current_pressure: float) -> Optional[str]:
+        """Say why the tank may hold free gas; None when it is undersaturated."""
+        initial_pressure = float(self.reservoir.pvt.initial_pressure)
+        pressure = float(current_pressure)
+        for label, bubble_point in (
+                ("pvt.bubble_point", self.reservoir.pvt.bubble_point),
+                ("fluids.bubble_point_pressure",
+                 self.reservoir.fluids.bubble_point_pressure)):
+            if bubble_point is None:
+                continue
+            bubble_point = float(bubble_point)
+            if not np.isfinite(bubble_point):
+                return f"{label} is {bubble_point}; saturation cannot be checked"
+            # Written as "not >=" so a NaN pressure also fails the check.
+            if not (pressure >= bubble_point and initial_pressure >= bubble_point):
+                low = min(pressure, initial_pressure)
+                return (f"pressure {low:g} psi is below {label} = "
+                        f"{bubble_point:g} psi; Rs falls below Rsi and the "
+                        f"undersaturated balance does not apply (needs Rsi)")
+        gas_saturation = self.reservoir.gas_saturation
+        if gas_saturation is not None:
+            gas_saturation = float(gas_saturation)
+            # 1e-9 absorbs round-off when gas is derived as 1 - Sw - So.
+            if not (gas_saturation <= 1e-9):
+                return (f"gas_saturation is {gas_saturation:g}; free gas in the "
+                        f"tank is outside the undersaturated oil balance")
+        return None
+
     def _unsupported_withdrawal(self, oil: float, gas: float, water: float,
                                 initial_oil_fvf: Optional[float],
-                                water_fvf: Optional[float]) -> Optional[str]:
+                                water_fvf: Optional[float],
+                                current_pressure: float = np.inf) -> Optional[str]:
         """Say why the undersaturated oil balance cannot use this history.
 
         Gas is in Mscf, oil and water in STB. Returns None when supported.
@@ -277,6 +317,9 @@ class MaterialBalance:
                         f"negative rates)")
         if initial_oil_fvf is None:
             return "needs initial_oil_fvf (Boi)"
+        reason = self._free_gas_in_tank(current_pressure)
+        if reason is not None:
+            return reason
         if gas > 0.0:
             rs = float(self.reservoir.fluids.solution_gor)
             produced_scf = gas * 1000.0
