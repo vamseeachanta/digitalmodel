@@ -70,7 +70,10 @@ def alpha_method_capacity(
     Returns:
         PileCapacityResult with total capacity and breakdown.
     """
-    # #5364: refuse NaN and values with no physical meaning.
+    # #5364, #5988: refuse NaN and values with no physical meaning.
+    v = float(D)
+    if not (math.isfinite(v) and v > 0):
+        raise ValueError(f"D must be finite and > 0, got {D!r}")
     v = float(L)
     if not (math.isfinite(v) and v > 0):
         raise ValueError(f"L must be finite and > 0, got {L!r}")
@@ -133,7 +136,9 @@ def alpha_method_capacity_multilayer(
         plus alpha and unit_skin_friction from the last (tip) layer.
 
     Raises:
-        ValueError: If layers is empty, or the tip is not stated.
+        ValueError: If D or Nc is not finite and > 0, layers is empty, a
+            layer thickness, Su or sigma_v is not finite and > 0, or the tip
+            is not stated.
     """
     # #5364: refuse NaN and values with no physical meaning.
     v = float(D)
@@ -144,6 +149,14 @@ def alpha_method_capacity_multilayer(
         raise ValueError(f"Nc must be finite and > 0, got {Nc!r}")
     if not layers:
         raise ValueError("layers must not be empty")
+    # #5988: a bad layer would give a NaN or negative shaft resistance.
+    # Su and sigma_v' must be > 0: alpha divides Su by sigma_v' and raises
+    # the ratio to a negative power.
+    for i, (thickness, su, sigma_v) in enumerate(layers):
+        for name, value in (("thickness", thickness), ("Su", su), ("sigma_v", sigma_v)):
+            v = float(value)
+            if not (math.isfinite(v) and v > 0):
+                raise ValueError(f"layer {i} {name} must be finite and > 0, got {value!r}")
 
     perimeter = math.pi * D
 
