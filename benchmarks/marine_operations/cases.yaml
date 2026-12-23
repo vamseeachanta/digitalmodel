@@ -207,7 +207,7 @@ cases:
       fully reflecting vertical wall, rho g zeta_a^2 / 2 per unit length (regular wave of height H = 2 zeta_a)
   hand_calculation: >-
     Wave height H = 2.0 m taken as the input hs_m. F = rho g B (R H)^2 / 8 = 1.025 x 9.80665 x 30 x 4 / 8
-    = 150.80 kN = 15.375 tf (the g cancels); / 0.75 = 20.5 tf.
+    = 150.77724375 kN = 15.375 tf (/ 9.80665; the g cancels); / 0.75 = 20.5 tf.
 
 - id: bp-current-and-drift-ship-bow-g981
   function: digitalmodel.tug.bollard_pull:required_bollard_pull
@@ -229,7 +229,7 @@ cases:
       reflecting wall, rho g (R zeta_a)^2 / 2 per unit length
   hand_calculation: >-
     Current 0.5 x 1.025 x 0.64 x 150 x 0.9 = 44.28 kN = 4.5153034 tf. Drift 1.025 x 9.81 x 40 x (0.45 x 3)^2 / 8
-    = 91.6290 kN = 9.3435032 tf. (4.5153034 + 9.3435032) / 0.8 = 17.3235082 tf.
+    = 91.628465625 kN = 9.3435032 tf (/ 9.80665). (4.5153034 + 9.3435032) / 0.8 = 17.3235082 tf.
 
 - id: bp-wind-two-parts
   function: digitalmodel.tug.bollard_pull:required_bollard_pull
@@ -459,7 +459,6 @@ cases:
 
 - id: towgear-refuses-zero-efficiency
   function: digitalmodel.marine_operations.towing:TowEquipment
-  mcp_tool: towline_load
   adapter: refusal
   inputs:
     target: digitalmodel.marine_operations.towing:TowEquipment
@@ -485,7 +484,9 @@ cases:
   units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN, V: kN, H: kN}
   source:
     type: textbook
-    ref: Baker and Haynes, Engineering Statics, Open and Interactive (2020), Sec. 3.3 particle equilibrium in two dimensions
+    ref: >-
+      Baker and Haynes, Engineering Statics, Open and Interactive (2020), Sec. 3.4 particle equilibrium
+      in two dimensions, sum Fx = 0 and sum Fy = 0
   hand_calculation: 2 T cos 30 = 100 -> T = 50 / 0.8660254 = 57.735027 kN; H = T sin 30 = 28.867513 kN.
 
 - id: sling-two-leg-vertical
@@ -499,7 +500,7 @@ cases:
   units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN, H: kN}
   source:
     type: textbook
-    ref: Baker and Haynes (2020), Sec. 3.3
+    ref: Baker and Haynes (2020), Sec. 3.4
   hand_calculation: Vertical legs share the load equally, 50 kN each, no horizontal component.
 
 - id: sling-two-leg-60deg
@@ -513,7 +514,7 @@ cases:
   units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN, H: kN}
   source:
     type: textbook
-    ref: Baker and Haynes (2020), Sec. 3.3
+    ref: Baker and Haynes (2020), Sec. 3.4
   hand_calculation: T = 50 / cos 60 = 100 kN; left horizontal component -100 sin 60 = -86.6025 kN.
 
 - id: sling-two-leg-near-horizontal
@@ -527,7 +528,7 @@ cases:
   units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN}
   source:
     type: textbook
-    ref: Baker and Haynes (2020), Sec. 3.3 (non-linear region as theta approaches 90 deg)
+    ref: Baker and Haynes (2020), Sec. 3.4 (non-linear region as theta approaches 90 deg)
   hand_calculation: T = 50 / cos(89.9 deg) = 50 / 0.00174533 = 28647.904 kN.
 
 - id: sling-two-leg-numpy-int
@@ -541,7 +542,7 @@ cases:
   units: {applied_vertical_load: kN, angle_from_vertical_deg: deg, T: kN}
   source:
     type: textbook
-    ref: Baker and Haynes (2020), Sec. 3.3
+    ref: Baker and Haynes (2020), Sec. 3.4
   hand_calculation: T = 50 / cos 45 = 70.710678 kN.
 
 - id: sling-refuses-horizontal-legs
@@ -667,8 +668,8 @@ cases:
   source:
     type: textbook
     ref: >-
-      Faltinsen (1990), Ch. 9, slamming coefficient defined by F = 0.5 rho C_s A v^2 (also the form of
-      DNV-RP-H103 (2011) Sec. 3.2.5, named by the module but not read here)
+      Faltinsen (1990), Ch. 9, slamming force F = 0.5 rho C_s A v^2 with the supplied slamming
+      coefficient C_s = 5.0 (the module names DNV-RP-H103; no section of it is verified here)
   hand_calculation: v = 1.0 + 0.5 = 1.5 m/s; 0.5 x 1025 x 5.0 x 50 m2 x 2.25 = 288281.25 N.
 
 - id: splash-slamming-water-moving-with-structure
@@ -751,7 +752,7 @@ cases:
     ref: Ochi, Ocean Waves (1998), Ch. 2, Hs = 4 sqrt(m0); significant single amplitude = 2 sqrt(m0)
   hand_calculation: >-
     RAO 1 copies the sea: m0 = Hs^2 / 16 = 0.25 m2, 2 sqrt(m0) = 1.0 m. Truncation above 20 wp removes
-    A / (4 w^4) = 7.8e-6 of m0; tolerance 1e-4.
+    A / (4 w^4) = 1.95e-6 m2, 7.8e-6 of m0; tolerance 1e-4.
 
 - id: tip-unit-rao-pm-velocity
   function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_velocity
@@ -766,8 +767,8 @@ cases:
       Pierson-Moskowitz spectrum S = A w^-5 exp(-B w^-4), A = (5/16) Hs^2 wp^4, B = 1.25 wp^4;
       m_n = (A / 4) B^((n - 4) / 4) Gamma((4 - n) / 4)
   hand_calculation: >-
-    m2 = (5/64) sqrt(pi / 1.25) Hs^2 wp^2 = 0.123854 x 4 x 0.394784 = 0.195584 m2/s2; 2 sqrt(m2) =
-    0.884494 m/s. The tail above 60 wp is A / (2 w^2) = 3.5e-4 of m2 (1.8e-4 of the velocity); tolerance 5e-4.
+    m2 = (5/64) sqrt(pi / 1.25) Hs^2 wp^2 = 0.123854 x 4 x 0.394784 = 0.195582 m2/s2; 2 sqrt(m2) =
+    0.884494 m/s. The tail above 60 wp is A / (2 w^2) = 6.85e-5 m2/s2, 3.5e-4 of m2 (1.8e-4 of the velocity); tolerance 5e-4.
 
 - id: tip-zero-sea
   function: digitalmodel.marine_ops.installation.crane_tip_motion:crane_tip_significant_motion
@@ -1319,7 +1320,7 @@ cases:
           axial_force: N, steel_area: mm2, long: MPa, util: "-", pct: "%", passes: "-"}
   source:
     type: textbook
-    ref: Gere and Goodno, Ch. 5 and 11, combined axial and bending stress at the compression fibre
+    ref: Gere and Goodno, Mechanics of Materials, 9th ed., Ch. 5 (beams with axial loads), combined axial and bending stress at the compression fibre
   hand_calculation: >-
     |N / A| = 2e6 / 20000 = 100 MPa; + 175.26 = 275.26 MPa; allowable 0.72 x 450 = 324 MPa;
     utilisation 0.84957; 275.26 / 450 = 61.17 % SMYS.

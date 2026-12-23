@@ -131,12 +131,14 @@ def _refusal(inp: dict) -> dict:
     Used where no finite answer exists (a NaN input, a compressive line load, a
     sling leg at 90 deg): the expected behaviour is a refusal, and a returned
     number, NaN included, fails. Any other exception propagates and is reported
-    as an error, not as a refusal.
+    as an error, not as a refusal. The inputs are built before the call, so a
+    ValueError while building them is a broken case, never a refusal.
     """
     func = _resolve(inp["target"])
+    args = [_build(v) for v in inp.get("args", [])]
+    kwargs = {k: _build(v) for k, v in inp.get("kwargs", {}).items()}
     try:
-        func(*[_build(v) for v in inp.get("args", [])],
-             **{k: _build(v) for k, v in inp.get("kwargs", {}).items()})
+        func(*args, **kwargs)
     except ValueError:
         return {"refused": True}
     return {"refused": False}

@@ -53,7 +53,9 @@ TOPICS = {"berth-": 6, "bp-": 4, "snap-": 4, "sling-": 5, "slingset-": 4, "splas
 
 # Deckhand MCP tools ported from functions in scope -> they must have scored cases.
 # slay_strain (API RP 1111 S-lay) is scored in benchmarks/pipeline.
-MCP_TOOLS = {"berthing_energy", "bollard_pull_required", "snapback_energy", "towline_load",
+# towline_load is not here: the module's TowEquipment takes an efficiency the tool
+# does not have, and its MBL factor cases are assumed (not scored).
+MCP_TOOLS = {"berthing_energy", "bollard_pull_required", "snapback_energy",
              "sling_tension", "scatter_workability", "weather_window", "jtube_pull_in"}
 
 
@@ -107,8 +109,15 @@ def test_topics_are_covered():
 
 
 def test_mcp_tools_have_scored_cases():
-    covered = {c.get("mcp_tool") for c in SCORED}
-    assert MCP_TOOLS <= covered, f"no scored case for {sorted(MCP_TOOLS - covered)}"
+    covered = {c.get("mcp_tool") for c in SCORED} - {None}
+    assert covered == MCP_TOOLS, (
+        f"no scored case for {sorted(MCP_TOOLS - covered)}; "
+        f"scored but not claimed {sorted(covered - MCP_TOOLS)}")
+
+
+def test_towline_load_has_no_scored_case():
+    """Only assumed cases map to towline_load; a constructor refusal is not tool coverage."""
+    assert not [c["id"] for c in SCORED if c.get("mcp_tool") == "towline_load"]
 
 
 def test_known_gaps_name_existing_scored_cases():
@@ -130,6 +139,15 @@ def test_refusal_adapter_does_not_swallow_other_errors():
         run._refusal({"target": "math:sqrt", "args": ["not a number"]})
     assert run._refusal({"target": "math:sqrt", "args": [-1.0]}) == {"refused": True}
     assert run._refusal({"target": "math:sqrt", "args": [4.0]}) == {"refused": False}
+
+
+def test_refusal_adapter_builds_inputs_outside_the_check():
+    """A ValueError while building the inputs is a broken case, not a refusal."""
+    bad = {"new": "numpy:float64", "args": ["not a number"]}
+    with pytest.raises(ValueError):
+        run._refusal({"target": "math:sqrt", "args": [bad]})
+    with pytest.raises(ValueError):
+        run._refusal({"target": "math:sqrt", "kwargs": {"x": bad}})
 
 
 def test_numeric_strings_are_refused():
