@@ -653,9 +653,11 @@ cases:
   hand_calculation: >-
     Same ship as holtrop-total-h82, coefficients derived by the workflow from
     areas and displacement. rt, pe and s are the paper comparison (rel 1e-3).
-    rt_sum = 1792190.552 N (abs 1 N) and pe_sum = 1792190.552 x 12.861111 =
-    23049561.817 W (abs 15 W, below the bulb's RB V = 632.6 W) are the
-    full-precision component sum, so a total without RB fails.
+    rt_sum ≈ 1792190.552 N (abs 1 N) and pe_sum = RT V ≈ 23049561.817 W
+    (abs 15 W, below the bulb's RB V ≈ 632.6 W) are the full-precision
+    component sum, so a total without RB fails. The target uses unrounded
+    inputs: the rounded product 1792190.552 x 12.861111 ≈ 23049561.62 W is
+    0.19 W lower because of the rounding of V.
 
 - id: holtrop-refuses-fn-above-0p4
   function: digitalmodel.naval_architecture.holtrop_mennen:total_resistance
