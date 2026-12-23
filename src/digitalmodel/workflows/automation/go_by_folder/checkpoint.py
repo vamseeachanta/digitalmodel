@@ -41,6 +41,47 @@ class CheckpointState:
         return cls(**data)
 
 
+class CheckpointDataError(ValueError):
+    """Checkpoint state that JSON cannot hold or read back without loss."""
+
+
+def _check_json_keys(obj: Any, where: str = "state") -> None:
+    """Raise if a mapping key would change or merge when written as JSON.
+
+    ``json.dump`` turns keys such as ``1`` and ``"1"`` into the same name,
+    and on reading the last value wins, so one entry would be dropped.
+    Only string keys round-trip exactly, so every other key is refused.
+    """
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            if not isinstance(key, str):
+                raise CheckpointDataError(
+                    f"{where} has key {key!r} of type {type(key).__name__}; "
+                    "checkpoint keys must be strings to survive JSON"
+                )
+            _check_json_keys(value, f"{where}[{key!r}]")
+    elif isinstance(obj, (list, tuple)):
+        for i, value in enumerate(obj):
+            _check_json_keys(value, f"{where}[{i}]")
+
+
+def _reject_duplicate_names(pairs: List[tuple]) -> Dict:
+    """``object_pairs_hook`` that refuses a JSON object with repeated names."""
+    result: Dict = {}
+    for key, value in pairs:
+        if key in result:
+            raise CheckpointDataError(
+                f"checkpoint JSON repeats the name {key!r}; refusing to drop data"
+            )
+        result[key] = value
+    return result
+
+
+def _load_checkpoint_json(path: Path) -> Dict:
+    with open(path, 'r', encoding='utf-8') as f:
+        return json.load(f, object_pairs_hook=_reject_duplicate_names)
+
+
 class CheckpointManager:
     """Manage checkpoints for resume capability."""
     
@@ -103,6 +144,10 @@ class CheckpointManager:
                 if processed_count - self._last_save_count < self._auto_save_interval:
                     return True  # Skip save, not enough progress
             
+            # Refuse lossy state before the backup or primary is touched.
+            state = self.state.to_dict()
+            _check_json_keys(state)
+
             # Backup existing checkpoint if enabled
             if self.enable_backup:
                 self._create_backup()
@@ -110,7 +155,7 @@ class CheckpointManager:
             # Save JSON checkpoint
             checkpoint_file = self.checkpoint_dir / self.CHECKPOINT_FILE
             with open(checkpoint_file, 'w', encoding='utf-8') as f:
-                json.dump(self.state.to_dict(), f, indent=2, default=str)
+                json.dump(state, f, indent=2, default=str)
             
             # Create checksum for verification
             self._create_checksum()
@@ -147,9 +192,9 @@ class CheckpointManager:
                     return self._load_from_backup()
                 return None
             
-            # The checksummed JSON is the only state that is loaded.
-            with open(checkpoint_file, 'r', encoding='utf-8') as f:
-                data = json.load(f)
+            # Only this JSON is loaded; legacy pickle files are ignored.
+            # A missing checksum file is accepted (see _verify_checksum).
+            data = _load_checkpoint_json(checkpoint_file)
             
             self.state = CheckpointState.from_dict(data)
             logger.info(f"Loaded checkpoint from {checkpoint_file}")
@@ -337,8 +382,8 @@ class CheckpointManager:
                 logger.warning("No backup checkpoint found")
                 return None
 
-            with open(backup_file, 'r', encoding='utf-8') as f:
-                data = json.load(f)
+            # The backup has no checksum; duplicate names are still refused.
+            data = _load_checkpoint_json(backup_file)
             
             self.state = CheckpointState.from_dict(data)
             logger.info("Loaded from backup checkpoint")

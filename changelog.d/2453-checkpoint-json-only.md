@@ -1,0 +1,1 @@
+- Go-by-folder `CheckpointManager` no longer reads or writes pickle state; leftover `state.pkl` files are logged and ignored. A save that JSON could not hold losslessly (a non-string key, for example `1` beside `"1"`) now fails, and a checkpoint or backup that repeats a JSON name is refused. The digitaltwinfeed script launch binds 127.0.0.1 with the debugger off (#2453).
