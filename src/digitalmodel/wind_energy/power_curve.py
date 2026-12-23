@@ -94,9 +94,14 @@ class PowerCurve:
         on the same speed points and capped at rated power. The thrust
         coefficient is kept as a function of the actual speed (screening
         simplification; it matters above rated, where pitch control acts).
+        A speed whose V_eq falls below the reference table gets zero power, as
+        in :meth:`power` (for rho < rho_ref the site turbine cuts in later).
         """
+        rho = float(rho)
+        if not (np.isfinite(rho) and rho > 0.0):
+            raise ValueError(f"air density must be finite and positive, got {rho}")
         v_eq = self.wind_speed * (rho / self.rho_ref) ** (1.0 / 3.0)
-        p = np.minimum(np.interp(v_eq, self.wind_speed, self.power_kw), self.rated_kw)
+        p = np.minimum(np.interp(v_eq, self.wind_speed, self.power_kw, left=0.0), self.rated_kw)
         c = self.ct.copy()
         return PowerCurve(self.wind_speed.copy(), p, c, self.rotor_diameter_m, self.hub_height_m,
                           self.rated_kw, rho, self.name, dict(self.meta, density=rho))
