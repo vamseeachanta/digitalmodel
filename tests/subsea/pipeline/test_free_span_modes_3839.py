@@ -141,7 +141,8 @@ def test_yaml_alias_without_merge_is_still_read(tmp_path):
 def test_review_mode_without_the_repeat_gives_the_hand_result(tmp_path, inp):
     """The review's CSV without the repeated column: one CF mode, 0.40 Hz, 58 MPa, 0.35 m/s.
 
-    A_z/D 0.23834807; S = 2 x 58 x 0.23834807 = 27.648376 MPa; D 0.165391086/yr; life 6.0463 yr.
+    V_R 3.20395, onset 2.5, V_R,1 5.43478 (F105 Sec 4.4.4, #5794): A_z/D 0.20303724;
+    S = 2 x 58 x 0.20303724 = 23.552320 MPa; D 0.0741877943/yr; life 13.4793 yr.
     """
     from dataclasses import replace
 
@@ -150,11 +151,11 @@ def test_review_mode_without_the_repeat_gives_the_hand_result(tmp_path, inp):
     result = FreespanVIVFatigue(replace(inp, current_velocity_ms=0.35)).assess_modes(
         load_span_modes(path))
     (cf,) = result.modes
-    assert cf.A_over_D == pytest.approx(0.23834807, rel=1e-7)
+    assert cf.A_over_D == pytest.approx(0.20303724, rel=1e-7)
     assert cf.stress_range_mpa == pytest.approx(2 * 58 * cf.A_over_D, rel=1e-12)
-    assert cf.stress_range_mpa == pytest.approx(27.648376, rel=1e-7)
-    assert result.damage_per_year == pytest.approx(0.165391086, rel=1e-7)
-    assert result.fatigue_life_years == pytest.approx(6.0463, rel=1e-4)
+    assert cf.stress_range_mpa == pytest.approx(23.552320, rel=1e-7)
+    assert result.damage_per_year == pytest.approx(0.0741877943, rel=1e-7)
+    assert result.fatigue_life_years == pytest.approx(13.4793, rel=1e-4)
 
 
 def test_unclosed_csv_quote_is_refused_and_closed_label_reads_both_modes(tmp_path, inp):
@@ -162,7 +163,7 @@ def test_unclosed_csv_quote_is_refused_and_closed_label_reads_both_modes(tmp_pat
 
     Permissive csv folds row 3 into the 2 Hz label: 1 mode, no damage, infinite life.
     With the quote closed both rows read; 2 Hz is below CF onset (Vr 0.64079 < 2.5),
-    0.40 Hz is active (Vr 3.20395): D 0.165391086/yr, life 6.046275 yr.
+    0.40 Hz is active (Vr 3.20395): D 0.0741877943/yr, life 13.479306 yr.
     """
     from dataclasses import replace
 
@@ -178,8 +179,8 @@ def test_unclosed_csv_quote_is_refused_and_closed_label_reads_both_modes(tmp_pat
     assert len(modes) == 2
     result = FreespanVIVFatigue(replace(inp, current_velocity_ms=0.35)).assess_modes(modes)
     assert result.active_modes == 1
-    assert result.damage_per_year == pytest.approx(0.165391086, rel=1e-7)
-    assert result.fatigue_life_years == pytest.approx(6.046275, rel=1e-6)
+    assert result.damage_per_year == pytest.approx(0.0741877943, rel=1e-7)
+    assert result.fatigue_life_years == pytest.approx(13.479306, rel=1e-6)
 
     multiline = tmp_path / "multiline.csv"
     multiline.write_text(header + '0.40,CF,58,"first\nsecond"\n', encoding="utf-8")
@@ -246,8 +247,8 @@ def test_scf_and_gamma_s_reach_the_modal_sum(inp):
 
 
 # Factor paths through the facade with nonzero IL and CF (#5740 review item 3).
-# The modes of test_mode_table_from_csv_and_yaml at 0.35 m/s: A_y/D 0.110891, A_z/D 0.238348.
-# "none" is the pre-change result (S_IL 13.63962, S_CF 27.648376 MPa, D 0.17046525/yr);
+# The modes of test_mode_table_from_csv_and_yaml at 0.35 m/s: A_y/D 0.110891, A_z/D 0.203037.
+# "none" is the pre-change result (S_IL 13.63962, S_CF 23.552320 MPa, D 0.07926196/yr);
 # the other rows scale both stresses by SCF x gamma_s.
 CSV_MODES = (SpanMode(0.42, "IL", 61.5, "IL1"), SpanMode(0.40, "CF", 58.0, "CF1"))
 
@@ -255,11 +256,11 @@ CSV_MODES = (SpanMode(0.42, "IL", 61.5, "IL1"), SpanMode(0.40, "CF", 58.0, "CF1"
 @pytest.mark.parametrize(
     ("factors", "gamma_arg", "multiplier", "damage"),
     [
-        ({}, None, 1.0, 0.1704652516139148),
-        ({"stress_concentration_factor": 1.2}, None, 1.2, 0.42417209489593627),
-        ({"gamma_s": 1.3}, None, 1.3, 0.6329255466748527),
-        ({"stress_concentration_factor": 1.2, "gamma_s": 1.3}, None, 1.56, 1.5749212963019696),
-        ({"stress_concentration_factor": 1.2, "gamma_s": 1.3}, 1.5, 1.8, 3.221056845616017),
+        ({}, None, 1.0, 0.07926195951290375),
+        ({"stress_concentration_factor": 1.2}, None, 1.2, 0.19722911909514868),
+        ({"gamma_s": 1.3}, None, 1.3, 0.2942941073342457),
+        ({"stress_concentration_factor": 1.2, "gamma_s": 1.3}, None, 1.56, 0.73229791316195),
+        ({"stress_concentration_factor": 1.2, "gamma_s": 1.3}, 1.5, 1.8, 1.4977086231287848),
     ],
     ids=["none", "scf-only", "gamma-only", "both", "gamma-override"],
 )
@@ -270,7 +271,7 @@ def test_factor_paths_through_assess_modes(inp, factors, gamma_arg, multiplier, 
     result = FreespanVIVFatigue(span).assess_modes(CSV_MODES, gamma_s=gamma_arg)
     il, cf = result.modes
     assert il.stress_range_mpa == pytest.approx(13.63962 * multiplier, rel=1e-6)
-    assert cf.stress_range_mpa == pytest.approx(27.648376 * multiplier, rel=1e-6)
+    assert cf.stress_range_mpa == pytest.approx(23.552320 * multiplier, rel=1e-6)
     assert result.damage_per_year == pytest.approx(damage, rel=1e-9)
     # The facade and the direct call give the same result for the same input.
     direct = modal_fatigue(span, CSV_MODES, [il.A_over_D, cf.A_over_D], gamma_s=gamma_arg)
