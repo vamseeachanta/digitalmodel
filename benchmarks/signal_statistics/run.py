@@ -161,8 +161,11 @@ _SPECTRUM_UNITS = {
 def _spectrum(inp: dict) -> dict:
     """SpectralAnalyzer.compute_spectrum / compute_psd on a test record.
 
-    mean_square = sum(power) * df, the Parseval integral of a one-sided PSD
-    (df = fs / N for the FFT, the returned bin spacing otherwise).
+    mean_square = sum(G) * df, the Parseval integral of a one-sided PSD
+    (df = fs / N for the FFT, the returned bin spacing otherwise). G is the
+    ``psd`` column for ``compute_psd`` (method ``psd_fft``) and ``power``
+    otherwise, so the PSD case scores the density the method returns, not the
+    raw FFT power. A PSD result without a ``psd`` column raises KeyError.
     """
     from digitalmodel.signal_processing.signal_analysis import SpectralAnalyzer
 
@@ -180,14 +183,15 @@ def _spectrum(inp: dict) -> dict:
         s = sa.compute_spectrum(x, **kwargs)
     freq = s["frequency"].to_numpy()
     df = freq[1] - freq[0]
-    out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(s["power"].sum() * df),
-           "f_peak": float(freq[int(np.argmax(s["power"].to_numpy()))]), "n_bins": len(s)}
+    density = s["psd"] if method == "psd_fft" else s["power"]
+    out = {"dc": float(s["magnitude"].iloc[0]), "mean_square": float(density.sum() * df),
+           "f_peak": float(freq[int(np.argmax(density.to_numpy()))]), "n_bins": len(s)}
     if "k" in inp and method in ("fft", "psd_fft", "periodogram") and int(inp["k"]) < len(s):
         kk = int(inp["k"])
         out["amp_k"] = float(s["magnitude"].iloc[kk])
         if method != "periodogram":
             out["phase_k_deg"] = math.degrees(float(s["phase"].iloc[kk]))
-        out["psd_k"] = float(s["power"].iloc[kk])
+        out["psd_k"] = float(density.iloc[kk])
     return out
 
 
@@ -403,12 +407,25 @@ _LHS_UNITS = {"n_samples": "-", "seed": "-", "strata": "-"}
 
 @adapter("lhs_strata", _LHS_UNITS)
 def _lhs_strata(inp: dict) -> dict:
-    """sample_lhs through a U(0, 1) prior: number of the n equal strata holding a sample."""
+    """sample_lhs through a U(0, 1) prior: strata 0..n-1 holding exactly one sample."""
     from digitalmodel.uncertainty import Prior, sample_lhs
 
     n = int(inp["n_samples"])
     s = sample_lhs([Prior(name="u", dist="uniform", low=0.0, high=1.0)], n, int(inp["seed"]))
-    return {"strata": len(set(np.floor(s["u"].to_numpy() * n).astype(int)))}
+    return {"strata": _strata_with_one_sample(s["u"].to_numpy(), n)}
+
+
+def _strata_with_one_sample(u: np.ndarray, n: int) -> int:
+    """Number of the strata [i/n, (i+1)/n), i = 0..n-1, holding exactly one sample.
+
+    It equals n only when the samples fill indices 0..n-1 once each: a value
+    outside [0, 1), a NaN or a repeated stratum lowers the count, so a shifted
+    set with the right cardinality does not pass.
+    """
+    u = np.asarray(u, dtype=float)
+    idx = np.floor(u[np.isfinite(u)] * n)
+    counts = np.bincount(idx[(idx >= 0) & (idx < n)].astype(np.int64), minlength=n)
+    return int(np.sum(counts == 1))
 
 
 _JONSWAP_UNITS = {"hs": "m", "tp": "s", "gamma": "-", "n_bins": "-", "m0_bins": "m2",

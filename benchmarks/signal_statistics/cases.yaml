@@ -76,16 +76,19 @@ cases:
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
   adapter: spectrum
   inputs: {method: fft, fs: 100.0, N: 1024, A: 2.0, k: 40, shape: sin}
-  expected: {amp_k: 2.0}
-  tolerance: {rel: 1.0e-3}
+  expected: {amp_k: 1.99924771043565}
+  tolerance: {rel: 1.0e-9}
   units: {method: "-", fs: Hz, N: "-", A: m, k: "-", shape: "-", amp_k: m}
   source:
-    type: textbook
-    ref: Oppenheim & Schafer (2010), Sec. 8.5
+    type: hand_calculation
+    ref: Least-squares line removal (scipy.signal.detrend type 'linear') followed by the DFT of Oppenheim & Schafer (2010), Sec. 8.5
   hand_calculation: >-
-    Default detrend='linear' subtracts the least-squares line of the sine (slope
-    -A N/(pi k) / sum(n^2)-weighted, about 2e-3 m per record), whose DFT leaks a
-    few 1e-4 into bin 40; amplitude 2.0 m within 0.1 %.
+    Default detrend='linear' removes the least-squares line. With u = n - 511.5,
+    b = sum(u x) / sum(u^2) = -9.278633349462e-05 m per sample, so the line
+    changes by b x 1023 = -0.09492042 m over the record (the mean of x is 0).
+    Directly summing 2 |sum((x - b u) exp(-2j pi 40 n / 1024))| / 1024 gives
+    1.99924771043565 m, not 2.0 m; detrend 'none' gives exactly 2.0 m
+    (fft-sine-amplitude-phase-k40), so the case tells the two apart.
 
 - id: fft-dc-constant-record
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
@@ -126,7 +129,7 @@ cases:
 # ===========================================================================
 # Parseval: one-sided PSD normalisation
 # ===========================================================================
-- id: fft-parseval-power-fs100
+- id: fft-parseval-power-100hz
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
   adapter: spectrum
   inputs: {method: fft, fs: 100.0, N: 1024, A: 2.0, k: 40, shape: sin, detrend: none}
@@ -141,7 +144,7 @@ cases:
     one-sided PSD. The 'power' column is |X_k|^2 2/N = 2048 at bin 40; times
     df = 100/1024 gives 200, i.e. fs x the mean square.
 
-- id: fft-parseval-power-fs1
+- id: fft-parseval-power-1hz
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_spectrum
   adapter: spectrum
   inputs: {method: fft, fs: 1.0, N: 1024, A: 2.0, k: 40, shape: sin, detrend: none}
@@ -151,9 +154,9 @@ cases:
   source:
     type: textbook
     ref: Oppenheim & Schafer (2010), Eq. 8.159
-  hand_calculation: As fft-parseval-power-fs100 with fs = 1 Hz; mean square A^2/2 = 2.0 m2.
+  hand_calculation: As fft-parseval-power-100hz with fs = 1 Hz; mean square A^2/2 = 2.0 m2.
 
-- id: fft-psd-parseval-fs100
+- id: fft-psd-parseval-100hz
   function: digitalmodel.signal_processing.signal_analysis.core.spectral:SpectralAnalyzer.compute_psd
   adapter: spectrum
   inputs: {method: psd_fft, fs: 100.0, N: 1024, A: 2.0, k: 40, shape: sin, detrend: none}
@@ -302,8 +305,8 @@ cases:
   tolerance: {rel: 1.0e-9}
   units: {fs: Hz, N: "-", A: m, k: "-", window_size: "-", dft_peak: m, f_peak: Hz}
   source:
-    type: textbook
-    ref: Welch (1967), averaging of K segment transforms (divide by K); Oppenheim & Schafer (2010), Sec. 10.5.3
+    type: hand_calculation
+    ref: Hand calculation, mean of K equal complex window coefficients (divide by K). Welch (1967) averages modified periodograms, not complex transforms, so it is not cited for this complex average
   hand_calculation: >-
     1024 / 256 = 4 whole windows, each |X_10| = A x 256 / 2 = 256 (every
     window holds 10 whole cycles, same phase). Average of 4 equal values = 256.
@@ -425,8 +428,10 @@ cases:
     type: textbook
     ref: Oppenheim & Schafer (2010), Sec. 7.3 (lowpass-to-bandpass transformation, unit gain at the prewarped geometric centre)
   hand_calculation: >-
-    Centre: tan(pi f0/fs)^2 = tan(pi 5/100) tan(pi 15/100) -> f0 = (100/pi)
-    atan(sqrt(0.0787017 x 0.5095254)) = 8.8104096 Hz; gain 1.
+    Centre: tan(pi f0/fs)^2 = tan(pi 5/100) tan(pi 15/100) with
+    tan(pi 5/100) = 0.158384440324536 and tan(pi 15/100) = 0.509525449494429,
+    so f0 = (100/pi) atan(sqrt(0.158384440324536 x 0.509525449494429))
+    = 8.81040955873917 Hz; gain 1.
 
 - id: filt-butter-dc-gain
   function: digitalmodel.signal_processing.signal_analysis.filters.frequency:FrequencyFilter.design_filter
@@ -624,8 +629,8 @@ cases:
   tolerance: {rel: 1.0e-9, skewness: {abs: 1.0e-12}}
   units: {A: m, k: "-", N: "-", rms: m, std: m, crest_factor: "-", kurtosis: "-", skewness: "-"}
   source:
-    type: textbook
-    ref: Bendat & Piersol, Random Data, 4th ed. (2010), Sec. 3.2 (moments of a sine wave); kurtosis of a sine E[x^4]/sigma^4 = 3/2
+    type: hand_calculation
+    ref: One-variable moments of a sine, E[sin^2] = 1/2 and E[sin^4] = 3/8 over whole cycles (shown below); kurtosis E[x^4]/sigma^4 = 3/2
   hand_calculation: >-
     rms = A/sqrt 2 = 1.41421 m; std (mean 0) = 1.41421 m; crest = A/rms = sqrt 2
     (40 samples per cycle hit the crest); E[sin^4] = 3/8 -> kurtosis 3/8/(1/2)^2 = 1.5,
@@ -653,7 +658,7 @@ cases:
   source:
     type: standard
     ref: IAHR List of Sea State Parameters, J. Waterway Port Coastal Ocean Eng. 115(6) (1989) (zero-up-crossing definition); DNV-RP-C205 (2021) Sec. 3.3 (zero-up-crossing period)
-  hand_calculation: Phase 10 deg to 1810 deg; up-crossings at 360, 720, 1080, 1440, 1800 deg = 5.
+  hand_calculation: Samples at phase 10 + 9 n deg, n = 0..199, so 10 deg to 1801 deg (1810 deg is the excluded endpoint); up-crossings at 360, 720, 1080, 1440, 1800 deg = 5.
 
 - id: ts-zero-sample-up-crossings
   function: digitalmodel.signal_processing.signal_analysis.core.timeseries:TimeSeriesProcessor.find_zero_crossings
@@ -820,13 +825,17 @@ cases:
     cycles_df: {new: "pandas:DataFrame", kwargs: {data: {range: [500.0], mean: [0.0], count: [1.0]}}}
     sn_curve: {type: basquin, sigma_f: 1000.0, b: -0.1}
   outputs: {damage: total_damage}
-  expected: {damage: 0.001953125}
+  expected: {damage: 1.9073486328125e-06}
   tolerance: {rel: 1.0e-12}
   units: {cycles_df: MPa, sn_curve: "-", damage: "-"}
   source:
     type: textbook
-    ref: Basquin (1910), S = sigma_f' (2N)^b; Dowling, Mechanical Behavior of Materials, 4th ed. (2013), Eq. 9.7
-  hand_calculation: 2N = (500/1000)^(1/-0.1) = 2^10 = 1024 -> N = 512; D = 1/512 = 0.001953125.
+    ref: Basquin (1910), S_a = sigma_f' (2N)^b with S_a the alternating stress (half the range); Dowling, Mechanical Behavior of Materials, 4th ed. (2013), Sec. 9.7; MIT 2.002 Mechanics and Materials II (2004), lecture 21 notes
+  hand_calculation: >-
+    Range 500 MPa at zero mean: extrema +-250 MPa, S_a = 250 MPa.
+    2N = (250/1000)^(1/-0.1) = 4^10 = 1,048,576 -> N = 524,288;
+    D = 1/524288 = 1.9073486328125e-06. Using the full range instead gives
+    2N = 2^10 = 1024, N = 512 and D = 0.001953125, 1,024 times too large.
 
 # ===========================================================================
 # Uncertainty: priors, percentiles, ranks, regression, LHS
@@ -1204,7 +1213,7 @@ cases:
   units: {omega: rad/s, line: "-", T: "-"}
   source:
     type: textbook
-    ref: Rao, Mechanical Vibrations, 5th ed. (2011), Sec. 3.6.2, Eq. 3.68 (base excitation T_d = sqrt((1 + (2 zeta r)^2)/((1 - r^2)^2 + (2 zeta r)^2)))
+    ref: Rao, Mechanical Vibrations, 5th ed. (2011), Sec. 3.6, Eq. 3.68 (base excitation, absolute displacement T_d = X/Y = sqrt((1 + (2 zeta r)^2)/((1 - r^2)^2 + (2 zeta r)^2)))
   hand_calculation: k = 1e6/10 = 1e5 N/m, m = 1000 kg, wn = 10 rad/s; r = 1 -> sqrt(1 + 0.04)/0.2 = 5.09902.
 
 - id: mf-transmissibility-sqrt2-crossover
@@ -1218,7 +1227,7 @@ cases:
   units: {omega: rad/s, line: "-", T: "-"}
   source:
     type: textbook
-    ref: Rao (2011), Sec. 3.6.2 (T_d = 1 at r = sqrt 2 for every zeta)
+    ref: Rao (2011), Sec. 3.6, Eq. 3.68 (T_d = X/Y = 1 at r = sqrt 2 for every zeta)
   hand_calculation: At r = sqrt 2, (1 - 2)^2 = 1, so T_d = sqrt((1 + 8 zeta^2)/(1 + 8 zeta^2)) = 1.
 
 - id: mf-transmissibility-static
@@ -1232,7 +1241,7 @@ cases:
   units: {omega: rad/s, line: "-", T: "-"}
   source:
     type: textbook
-    ref: Rao (2011), Sec. 3.6.2 (r = 0 -> T_d = 1)
+    ref: Rao (2011), Sec. 3.6, Eq. 3.68 (absolute motion X/Y = 1 at r = 0; relative motion (X - Y)/Y would be 0)
   hand_calculation: Static limit, payload follows the top, T_d = 1.
 
 - id: mf-force-transmissibility-crossover
@@ -1246,7 +1255,7 @@ cases:
   units: {omega: rad/s, line: "-", F: N/m}
   source:
     type: textbook
-    ref: Rao (2011), Sec. 3.6.2 (inertia force m omega^2 X)
+    ref: Rao (2011), Sec. 3.6.1 (transmitted force m omega^2 X) with X/Y from Eq. 3.68
   hand_calculation: m omega^2 T_d = 1000 x 200 x 1 = 2.0e5 N per m of top motion.
 
 - id: mf-significant-amplitude-2sigma
@@ -1265,7 +1274,7 @@ cases:
   units: {sig: m}
   source:
     type: standard
-    ref: DNV-RP-C205 (2021), Sec. 3.3 (significant height 4 sigma, i.e. significant amplitude 2 sigma); Bendat & Piersol (2010), Sec. 3.2
+    ref: DNV-RP-C205 (2021), Sec. 3.3 (significant height 4 sigma, i.e. significant amplitude 2 sigma); sigma of the record from its one-variable second moment, E[x^2] = 1.5^2 (shown below)
   hand_calculation: Record +-1.5 m, sigma = 1.5 m; 2 sigma = 3.0 m.
 
 - id: mf-heading-coming-from
