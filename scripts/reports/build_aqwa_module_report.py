@@ -33,7 +33,20 @@ CHANGES = [
      "First issue. The module inventory, code-review findings, five worked "
      "examples and their limits are presented for initial review (issue #3314). "
      "The LIS response transform now returns the data frame when a transform "
-     "flag is off (finding F1); before the fix the CSV writer received None."},
+     "flag is off (finding F1). Before the fix, velocity on with acceleration off, "
+     "or both off, passed None to the CSV writer; velocity off with acceleration "
+     "on raised AttributeError before the writer."},
+    {"revision": "B", "date": "2026-12-23", "change":
+     "After-merge read. Finding F1 and the summary now separate the two failure "
+     "paths: (on, off) and (off, off) returned None to the CSV writer, while "
+     "(off, on) raised AttributeError in the acceleration step; the revision A "
+     "entry is corrected to match. Table 1 credits the 1 m wave amplitude to the "
+     "builder [G] and only the peak-amplitude convention to the damping basis [B], "
+     "which states the motion X = 1 m, not the wave amplitude. The checks in [H] "
+     "now cover every value in results.json, including all damping totals and "
+     "the six natural periods and effective masses. F2 now states that the "
+     "four-decimal rounding loss depends on frequency, with a worked case. "
+     "No value in results.json changed."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/dat_frequency.py",
@@ -56,7 +69,9 @@ SOURCES = {
     "G": ("scripts/reports/build_aqwa_module_report.py",
           "This builder: synthetic inputs and hand calculations."),
     "H": ("tests/reporting/test_aqwa_module_report.py",
-          "Rebuild test and independent value checks of every reported number."),
+          "Rebuild test and independent checks of every value in results.json: "
+          "results against hand arithmetic or the basis, inputs against restated "
+          "literals, and a mutation check that each wrong value is refused."),
     "I": ("tests/hydrodynamics/aqwa/test_lis_transform_flags.py",
           "Regression test for finding F1, all four flag combinations."),
 }
@@ -277,7 +292,9 @@ def render(data):
          ["Roll lever arms (m)", "+10.0, -10.0", "[B] E3 example"],
          ["Roll RAO (deg/m)", f'{data["inputs"]["roll_rao_deg_per_m"]:.6f}',
           "[G] 0.1 rad/m written in deg/m"],
-         ["Wave amplitude (m)", "1.0", "[B] declared peak amplitude"],
+         ["Wave amplitude (m)", "1.0",
+          "[G] synthetic input; [B] peak-amplitude convention. E2 of [B] states "
+          "the motion X = 1 m; here X = 1.0 m \u00d7 1.0 m/m at 0.5 rad/s"],
          ["Roll I, A, C, B (SI rotational)", "1e9, 2e8, 2e8, 1e7", "[B] E5 example"],
          ["Heave I (kg), A (kg), C (N/m), B (N s/m)", "1e7, 5e6, 3.75e6, 3e5",
           "[G] synthetic, omega_n = 0.5 rad/s by construction"],
@@ -293,9 +310,11 @@ def render(data):
     b33, b44 = v["B33_N_s_per_m"][1], v["B44_N_m_s_per_rad"][1]
     roll = data["resonance"]["infinite-frequency added mass"]["roll"]
     pitch = data["resonance"]["frequency-dependent added mass"]["pitch"]
-    exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text()
+    exemplar = (ROOT / "docs/api/cfd/turbulent-flat-plate-verification.html").read_text(
+        encoding="utf-8")
     layout = re.search(r"<style>(.*?)</style>", exemplar, re.S)[1]
-    brand = re.sub(r"/\*.*?\*/", "", (ROOT / "docs/api/_assets/brand.css").read_text(),
+    brand = re.sub(r"/\*.*?\*/", "",
+                   (ROOT / "docs/api/_assets/brand.css").read_text(encoding="utf-8"),
                    flags=re.S)
     payload = json.dumps(data, sort_keys=True, allow_nan=False).replace("<", "\\u003c")
     page = f'''<!DOCTYPE html>
@@ -313,7 +332,7 @@ def render(data):
 <li>The deck-6 reader converts PERD 20, 10 and 5 s to {fmt(s1["omega_rad_s"], ".6f")} rad/s, equal to 2&pi;/T, and reads a generated FREQ range and a HRTZ 0.25 Hz card as {fmt(s2["omega_rad_s"], ".6f")} rad/s [A, B].</li>
 <li>At 0.5 rad/s the harmonic viscous damping is B33 = {b33:.1f} N s/m and B44 = {b44:.1f} N m s/rad. These reproduce the E2 and E3 worked values of the damping basis, 2175.1 N s/m and 435023.5 N m s/rad, within their stated rounding [B, D].</li>
 <li>The roll resonance of the E5 example is &omega;<sub>n</sub> = {roll["natural_frequency_rad_s"]:.8f} rad/s, T<sub>n</sub> = {roll["natural_period_s"]:.8f} s and &zeta; = {roll["zeta_at_natural_frequency"]:.10f}, matching the basis values 0.40824829 rad/s, 15.39059796 s and 0.0102062073 [B, C]. With an added mass linear in frequency the pitch root is {pitch["natural_frequency_rad_s"]:.8f} rad/s, the in-grid root of the cubic &omega;<sup>2</sup>(I + A(&omega;)) = C.</li>
-<li>Finding F1 is fixed: the LIS response transform returned <code>None</code> whenever a velocity or acceleration flag was off, so a configuration requesting only velocities failed at the CSV writer. All four flag combinations now return the frame [E, I].</li>
+<li>Finding F1 is fixed. Before the fix, the LIS response transform returned <code>None</code> to the CSV writer with velocity on and acceleration off, or with both off; with velocity off and acceleration on it raised <code>AttributeError</code> before the writer. All four flag combinations now return the frame [E, I].</li>
 <li>Agreement of any parsed value with an AQWA run is not established: no licensed listing, PLT or DAT file from the solver is used. The worked examples exercise the code against hand arithmetic and the basis document only.</li>
 </ul>
 
@@ -348,8 +367,8 @@ def render(data):
 
 <h2 id="s6">6. Key Findings</h2>
 <ol>
-<li>F1 (fixed). <code>transform_by_data_key</code> returned the data frame only from inside its flag branch. With either flag off, <code>get_output_transformed_data</code> returned <code>None</code> and <code>AqwaLISFiles.router</code> passed it to the CSV writer. The existing tests called the function only with the flag on. The return now follows the branch; [I] covers the four combinations.</li>
-<li>F2 (open). The transform rounds velocity and acceleration to four decimal places. A rotational RAO of order 1e-5 rad/m becomes zero. The frequency column is not checked to be in rad/s; a period column would give wrong values without an error.</li>
+<li>F1 (fixed). <code>transform_by_data_key</code> returned the data frame only from inside its flag branch, and <code>None</code> with its flag off. Two failure paths followed. With velocity on and acceleration off, or with both off, <code>get_output_transformed_data</code> returned <code>None</code> and <code>AqwaLISFiles.router</code> passed it to the CSV writer. With velocity off and acceleration on, the velocity step replaced the frame with <code>None</code> and the acceleration step then raised <code>AttributeError</code> on <code>None.apply</code>, before the writer was reached. The existing tests called the function only with the flag on. The return now follows the branch; [I] covers the four combinations.</li>
+<li>F2 (open). The transform rounds velocity and acceleration to four decimal places, so the loss depends on frequency. For X = 1e-5, at 0.5 rad/s both 5e-6 and 2.5e-6 round to zero, while at 4 rad/s the acceleration 1.6e-4 rounds to 0.0002. The frequency column is not checked to be in rad/s; a period column would give wrong values without an error.</li>
 <li>F3 (open). <code>compute_heading_rms</code> ignores NaN headings through <code>nanmean</code>, while the damping path in [C] refuses non-finite RAOs. A caller using the first function directly gets a value from fewer headings without notice.</li>
 <li>F4 (open). <code>combine_damping</code> checks each component against the grid length but does not check the grid itself; an empty grid with empty components returns empty totals.</li>
 <li>The deck-6 reader, the viscous damping and the resonance solution reproduce the hand values and the basis examples (Tables 2, 3 and 5). The basis equations E1-E5 are derived in [B]; their agreement with the solver's own drag linearisation is not established, as [B] states.</li>
@@ -370,6 +389,7 @@ def render(data):
 <h2 id="s9">9. References and Appendices</h2>
 <ol type="A" style="list-style:none;padding-left:0">{refs}</ol>
 <p>The Ansys AQWA Theory Manual 2024 R2 sections 6.1 and 6.4 and the AQWA Reference Manual 2025 R1 sections 10.3 and 10.4 are cited with their help-page locators in [B]; no text or value from them is reproduced here.</p>
+<p>Scope of the checks. The rebuild check in [H] binds the page to the builder, so it cannot catch a wrong number that the module produces and the builder writes into both. The value checks in [H] bind every value in results.json, from which Tables 2-6 and the figures quoted in section 1 are rendered. The fixed text of Table 1 and the basis values quoted beside the results are bound by the rebuild check only.</p>
 <p>Rebuild: <code>{html.escape(REBUILD)}</code>. The manifest records SHA-256 digests of the delivered files, the builder and sources A-F at build time.</p>
 {history}
 <details id="changes-panel"><summary>Engineering changes</summary><p>{html.escape(CHANGES[-1]["change"])}</p></details>
