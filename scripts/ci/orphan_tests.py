@@ -45,7 +45,9 @@ OPAQUE_STEPS = {
     # newest nightly budget of the last seven days.
     # c131: the runners mount the CI image (scripts/ci/ci_image.sh, git and mounts only)
     # and fall back to the same checkout; the budget read starts first in the background.
-    "pr-fast": "fd045a7a9f4ce09a6aac",
+    # #5786: the fetch of main also fetches the legacy-evidence blobs named in
+    # atlases/legacy-evidence/manifest.json (jq and git fetch only; no test command).
+    "pr-fast": "8342f0f8c8a9c6eec063",
     # c131: builds the CI image; runs fast_gate.py select (no pytest) to store parse results.
     "ci-image": "58e08181324e4e04691b",
     # A base change calls both quality-gates.yml and pr-fast.yml.

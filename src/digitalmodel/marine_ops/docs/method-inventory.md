@@ -106,12 +106,12 @@ is checked against the source AST, including nested local functions and classes.
 | `dp_capability.py` | `Thruster.__post_init__` | 81 | DP capability polar | helper | not mapped |
 | `dp_capability.py` | `Thruster.allowed_wedges` | 99 | DP capability polar | helper | not mapped |
 | `dp_capability.py` | `_load` | 159 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `_solve` | 168 | DP capability polar | independent | not mapped |
-| `dp_capability.py` | `_check_balance` | 229 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `capability_polar` | 242 | DP capability polar | independent | not mapped |
-| `dp_capability.py` | `_no_thrust_point` | 309 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `failure_groups` | 325 | DP capability polar | helper | not mapped |
-| `dp_capability.py` | `worst_case_failure_polar` | 340 | DP capability polar | wrapper | not mapped |
+| `dp_capability.py` | `_solve` | 170 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_check_balance` | 231 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `capability_polar` | 249 | DP capability polar | independent | not mapped |
+| `dp_capability.py` | `_no_thrust_point` | 328 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `failure_groups` | 344 | DP capability polar | helper | not mapped |
+| `dp_capability.py` | `worst_case_failure_polar` | 359 | DP capability polar | wrapper | not mapped |
 | `envelope_numerics.py` | `positive` | 10 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `finite_grid` | 15 | envelope validation and quadrature | helper | not mapped |
 | `envelope_numerics.py` | `validate_operation` | 24 | envelope validation and quadrature | helper | not mapped |

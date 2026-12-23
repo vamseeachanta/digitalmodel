@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.marine_ops.dp_capability import (
@@ -272,3 +273,61 @@ def test_level_at_extreme_units_of_the_scaled_load(k):
     p = capability_polar(t, [0.0], lambda h: (-k, 0.0, 0.0))[0]
     assert p.feasible
     assert p.level == pytest.approx(100.0 / k, rel=1e-9, abs=0.0)
+
+
+def _shared_buffer_loads():
+    """#3929/#3832 r6: both load callbacks write one caller buffer and return it."""
+    from array import array
+
+    buf = array("d", [0.0, 0.0, 0.0])
+
+    def load(x):
+        buf[0] = x
+        return buf
+
+    return load
+
+
+def test_load_from_a_reused_buffer_is_copied_when_received():
+    # One 100 kN azimuth. Fixed 101 kN surge with zero scaled load: 101 > 100,
+    # not held (False, 0). Before the copy the scaled call overwrote the fixed
+    # load with 0, giving (True, inf).
+    load = _shared_buffer_loads()
+    t = [Thruster("A", 0.0, 0.0, 100.0)]
+    p = capability_polar(t, [0.0], lambda h: load(0.0), lambda h: load(101.0))[0]
+    assert (p.feasible, p.level) == (False, 0.0)
+    # Fixed 50, scaled 1 in the same direction: 50 + q <= 100, so q = 50
+    # (the overwrite made the fixed load 1, giving 99).
+    p = capability_polar(t, [0.0], lambda h: load(1.0), lambda h: load(50.0))[0]
+    assert p.feasible
+    assert p.level == pytest.approx(50.0, rel=1e-9)
+
+
+def test_reused_buffer_with_every_thruster_lost():
+    # No thrust survives: a 101 kN fixed load is not held (False, 0); it was (True, inf).
+    load = _shared_buffer_loads()
+    t = [Thruster("A", 0.0, 0.0, 100.0)]
+    (p, group), = worst_case_failure_polar(t, {"all": ["A"]}, [0.0],
+                                            lambda h: load(0.0), lambda h: load(101.0))
+    assert group == "all"
+    assert (p.feasible, p.level) == (False, 0.0)
+
+
+def test_level_beyond_float_range_raises():
+    """#3929 r6: (-1e-307, 0, 0) per level against 100 kN gives q = 100 / 1e-307
+    = 1e309, above the largest float (1.797e308); it returned (True, inf), which
+    is reserved for a zero scaled load."""
+    t = [Thruster("A", 0.0, 0.0, 100.0)]
+    with pytest.raises(OverflowError):
+        capability_polar(t, [0.0], lambda h: (-1e-307, 0.0, 0.0))
+
+
+def test_balance_check_rejects_a_nonfinite_residual():
+    """#3929 r6: inf * 0 = nan and inf > inf is False, so a nonfinite residual
+    passed the magnitude test. An infinite level on a unit surge load gives an
+    infinite residual; the check now raises."""
+    from digitalmodel.marine_ops.dp_capability import _check_balance
+
+    t = [Thruster("A", 0.0, 0.0, 100.0)]
+    with pytest.raises(RuntimeError, match="nonfinite"):
+        _check_balance(t, {"A": (0.0, 0.0)}, np.zeros(3), np.array([1.0, 0.0, 0.0]), math.inf)

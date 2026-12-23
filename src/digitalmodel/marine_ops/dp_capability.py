@@ -159,7 +159,9 @@ class CapabilityPoint:
 def _load(fn: Load | None, heading: float) -> np.ndarray:
     if fn is None:
         return np.zeros(3)
-    value = np.asarray(fn(heading), dtype=float)
+    # Copied when received: np.asarray can keep a view of a caller buffer that
+    # the next callback overwrites (101 kN fixed load erased, #3929/#3832 r6).
+    value = np.array(fn(heading), dtype=float, copy=True)
     if value.shape != (3,) or not np.all(np.isfinite(value)):
         raise ValueError("a load function must return finite (Fx_kN, Fy_kN, Mz_kNm)")
     return value
@@ -229,12 +231,17 @@ def _solve(thrusters: Sequence[Thruster], wedges: Sequence[tuple[float, float] |
 def _check_balance(thrusters: Sequence[Thruster], thrust: Mapping[str, tuple[float, float]],
                    fixed: np.ndarray, scaled: np.ndarray, level: float) -> None:
     """Force and moment balance in the caller's units; raise if the LP result misses it."""
-    total = np.array(fixed, dtype=float) + level * scaled
-    size = max(np.max(np.abs(fixed)), level * np.max(np.abs(scaled)))
+    with np.errstate(invalid="ignore", over="ignore"):  # nonfinite results are checked below
+        total = np.array(fixed, dtype=float) + level * scaled
+        size = max(np.max(np.abs(fixed)), level * np.max(np.abs(scaled)))
     for t in thrusters:
         fx, fy = thrust[t.name]
         total += (fx, fy, t.x_m * fy - t.y_m * fx)
         size = max(size, t.max_thrust_kN, abs(t.x_m * fy - t.y_m * fx))
+    # A nonfinite residual (inf * 0 = nan) fails every comparison, so it is
+    # rejected before the magnitude test (#3929 r6).
+    if not (np.all(np.isfinite(total)) and math.isfinite(size)):
+        raise RuntimeError(f"thrust allocation gives a nonfinite load balance {total.tolist()}")
     if np.max(np.abs(total)) > _BALANCE_RTOL * size:
         raise RuntimeError(f"thrust allocation misses the load balance by {total.tolist()}")
 
@@ -252,6 +259,8 @@ def capability_polar(
     ``scaled_load(heading)`` and ``fixed_load(heading)`` return body-frame
     (Fx kN, Fy kN, Mz kN m) for that environment heading; the scaled load is
     per unit level. ``n_sides`` must be a multiple of 4 and at least 8.
+    Raises ``OverflowError`` when a nonzero scaled load is so small that the
+    held level exceeds the float range.
     """
     if not thrusters:
         raise ValueError("at least one thruster is required")
@@ -305,6 +314,12 @@ def capability_polar(
         thrust = {t.name: (float(best.x[2 * i]), float(best.x[2 * i + 1]))
                   for i, t in enumerate(thrusters)}
         level = math.inf if unlimited else max(0.0, float(best.x[-1])) / load_scale
+        # inf is reserved for a zero scaled load. A nonzero load so small that
+        # the finite optimum exceeds the float range (100 / 1e-307 = 1e309)
+        # is a range error, not an unlimited level (#3929 r6).
+        if not unlimited and not math.isfinite(level):
+            raise OverflowError("capability level exceeds the float range; "
+                                "express the scaled load in a larger unit")
         _check_balance(thrusters, thrust, fixed, raw_scaled, 0.0 if unlimited else level)
         points.append(CapabilityPoint(heading, level, True, thrust))
     return points
