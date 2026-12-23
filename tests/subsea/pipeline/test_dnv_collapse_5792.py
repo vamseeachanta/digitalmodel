@@ -49,7 +49,8 @@ def test_fabrication_factor_and_temperature_derating_reduce_plastic_term():
     assert reduced < dnv_collapse_pressure(**PIPE)
 
 
-@pytest.mark.parametrize("kwargs", [{"alpha_fab": 0.0}, {"alpha_fab": 1.2}, {"temp_derating": 450.0}])
+@pytest.mark.parametrize("kwargs", [{"alpha_fab": 0.0}, {"alpha_fab": 1.2}, {"temp_derating": 450.0},
+                                    {"temp_derating": -30.0}])
 def test_invalid_fabrication_or_derating_rejected(kwargs):
     with pytest.raises(ValueError):
         dnv_collapse_pressure(**PIPE, **kwargs)

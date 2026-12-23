@@ -115,9 +115,12 @@ the independent hand calculation written in the test docstring.
 
 The earlier issue regression uses a second synthetic geometry and brackets its
 root by independent decimal substitution in `test_dnv_collapse_root.py`.
-That case returns **37.4 MPa**; the former result was **161.5 MPa**, an
-overstatement by a factor of **4.3**. These displayed values are rounded to one
-decimal place; the regression tests use the unrounded calculation bounds.
+That case returns **36.3 MPa** with f_y = 0.96 SMYS (#5792). The historical
+result before the root-selection fix was **161.5 MPa**, an overstatement by a
+factor of **4.4** against 36.3 MPa. (Against the 37.4 MPa that the root fix gave
+with f_y = SMYS, before #5792, the factor was 4.3.) These displayed values are
+rounded to one decimal place; the regression tests use the unrounded
+calculation bounds.
 
 ## Way forward and limits
 

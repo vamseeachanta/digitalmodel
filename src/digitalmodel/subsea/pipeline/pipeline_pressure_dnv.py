@@ -91,7 +91,7 @@ def dnv_collapse_pressure(
         nu:   Poisson's ratio. Default 0.3.
         alpha_fab:     Fabrication factor (Table 5-5). Default 1.0.
         temp_derating: Yield strength temperature de-rating f_y,temp [MPa].
-                       Default 0.
+                       Default 0; must be >= 0.
 
     Returns:
         Characteristic collapse pressure p_c [MPa].
@@ -106,6 +106,9 @@ def dnv_collapse_pressure(
         raise ValueError("Collapse geometry requires D > 0 and 0 < t < D/2")
     if E <= 0.0 or mat.SMYS <= 0.0 or not -1.0 < nu < 1.0 or f_0 < 0.0:
         raise ValueError("Collapse requires E, SMYS > 0, |nu| < 1 and f_0 >= 0")
+    # A negative de-rating would raise f_y above SMYS alpha_U (as dnv_burst_resistance).
+    if temp_derating < 0.0:
+        raise ValueError("Collapse requires temp_derating >= 0")
     f_y = (mat.SMYS - temp_derating) * ALPHA_U
     if not 0.0 < alpha_fab <= 1.0 or f_y <= 0.0:
         raise ValueError("Collapse requires 0 < alpha_fab <= 1 and SMYS > temp_derating")
