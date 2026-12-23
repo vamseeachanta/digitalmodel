@@ -35,6 +35,10 @@ riser_screening:
     outer_diameter: 0.5334        # m  (21 in)
     wall_thickness: 0.022225      # m  (0.875 in)
     corrosion_allowance: 0.003    # m  (3 mm)
+    # Negative fabrication tolerance as a fraction of nominal wall: seamless 10.0 <= t < 25.0 mm is
+    # +-0.125 t, DNV-OS-F101 (Oct 2013) Table 7-18, p. 131. t1 = t (1 - 0.125) - 0.003 = 16.447 mm,
+    # DNV-OS-F201 (Oct 2010) Sec.5 C202 Eq. (5.5), p. 29 and D203 guidance, p. 32.
+    fabrication_tolerance: 0.125
 
   material:
     grade: X80-class screening (rounded ksi)
@@ -42,6 +46,7 @@ riser_screening:
     smts: 621000000.0             # Pa (rounded 90 ksi screening input)
     youngs_modulus: 207000000000.0
     poissons_ratio: 0.3
+    fabrication_type: seamless    # sets the tolerance band above and alpha_fab 1.00
 
   load_cases:
     - name: operating

@@ -18,7 +18,7 @@ Example:
 from .extract_ocimf import *
 from .extract_hydro import *
 from .extract_mooring import *
-from .run_extraction import *
+from . import run_extraction  # example/runner script: not star-imported (#5680)
 
 __all__ = [
     'extract_ocimf',

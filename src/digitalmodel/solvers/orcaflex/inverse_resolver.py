@@ -695,8 +695,12 @@ def _resolve_riser(
                     "name": vessel,
                     "position": top_position,
                 },
+                # bottom_position is global (z = -water_depth at the seabed).
+                # A riser "anchor" is OrcaFlex Anchored, whose z is measured
+                # up from the seabed, so a global z there doubled the depth
+                # (#3988). "fixed" keeps the global position.
                 "end_b": {
-                    "type": "anchor",
+                    "type": "fixed",
                     "position": bottom_position,
                 },
                 "sections": [

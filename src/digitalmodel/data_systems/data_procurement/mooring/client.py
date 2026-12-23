@@ -36,6 +36,7 @@ from pathlib import Path
 import yaml
 
 from digitalmodel.common.limits import within_limit
+from digitalmodel.common.yaml_dump import NoAliasSafeDumper
 
 from ..common.config_loader import ConfigLoader
 from .database_clients import (
@@ -597,8 +598,9 @@ class MooringClient:
         }
 
         # One document retains all definitions and their segment references.
-        return yaml.safe_dump(
+        return yaml.dump(
             {"LineTypes": line_types, **orcaflex_mooring},
+            Dumper=NoAliasSafeDumper,
             default_flow_style=False,
             sort_keys=False,
         )

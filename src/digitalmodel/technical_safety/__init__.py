@@ -1,4 +1,4 @@
-"""Cited offshore screening: ship-impact energy and fire heat-flux selection.
+"""Cited offshore screening: ship-impact energy, fire heat flux and move-off.
 
 See docs/domains/fire_safety/technical-safety-screens.html for worked examples
 and the required distinction between test criteria and design inputs.
@@ -13,6 +13,7 @@ from .fire_heat_load import (
     screen_fire_heat_load,
     select_fire_types,
 )
+from .move_off import MoveOffInputs, MoveOffResult, screen_move_off
 
 __all__ = [
     "ShipImpactInputs",
@@ -26,4 +27,7 @@ __all__ = [
     "screen_fire_heat_load",
     "select_fire_types",
     "FireHeatLoadResult",
+    "MoveOffInputs",
+    "MoveOffResult",
+    "screen_move_off",
 ]

@@ -1,0 +1,29 @@
+{
+  "artifacts": {
+    "README.md": "2c68a1e95e964dab688f744c20087cd024f21eed0557960acb5e8aae7255dc8b",
+    "changes.json": "f5eeab4d02496375b6562dbb648607e2196e66f6eedd49af62722133ae25a205",
+    "index.html": "5e20c23aa10c58a1804f50137f26640dfc3e32d8417747f26d8352c9a13cbafa",
+    "results.json": "886ef6058b3d84b5174f8d438510571d653eedfd1aeb8baac3a2c20e361f4a75"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 delivered bytes with LF line endings; manifest excludes itself.",
+  "generator": "scripts/reports/build_jacket_topside_module_report.py",
+  "generator_sha256": "dfaa2f744f9f497125574279858c0e6f223de1e234cc1a932b53a5d17c07ca5d",
+  "reviewed_source_revision": "286010101ba624e9e4e9ad877f68a311476b6cc1",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "src/digitalmodel/common/limits.py": "e61d965cbea44f59bdce03642d483a9eba70af51c011ef8f0f90e80272f310db",
+    "src/digitalmodel/structural/jacket_topside/__init__.py": "5963be56c2722a9c27c9c48365e0cb4f39d08e2ada84f8cc6a8c79b73fd3e392",
+    "src/digitalmodel/structural/jacket_topside/damaged_member_screen.py": "9bce351e86d888a24c7d1da47191e59cae23b2472a96350c5d5d00ddd9254680",
+    "src/digitalmodel/structural/jacket_topside/dented_axial_screen.py": "3e53843b600d5c5c81499f4b7892e9732a64dd4d72588d3ee5e1bf896d5efe13",
+    "src/digitalmodel/structural/jacket_topside/docs/agent-pack.md": "54c237a01c64f86c52ecddf25c34bd41b2418388c3114025556bcfabbbd7505b",
+    "src/digitalmodel/structural/jacket_topside/hydrostatic_checks.py": "3cceb53080d9fb10d1a801607c8ff3f1b1974fd07fe9cedfa0cb21fe0c69c6f5",
+    "src/digitalmodel/structural/jacket_topside/joint_checks.py": "8de3525eb5e1cfcb45fe1d0cd4ec405508be5d39f2e1e9dcabf648a02742a148",
+    "src/digitalmodel/structural/jacket_topside/member_checks.py": "7f8a632512620c3ab1b2adb5647fb79844e447f4fefeb72eb372a32c30d36256",
+    "src/digitalmodel/structural/jacket_topside/workflow.py": "da6d675bcc7bb4ce34302c471c1299aaaa6f8e70236d325794fc7cb74d88a9d9",
+    "tests/reporting/test_jacket_topside_module_report.py": "91415e72531fa27d15409c855c837519015bf645c1b3be5eb2bcb7fb920f0089",
+    "tests/structural/jacket_topside/test_joint_strength.py": "c075d774809f3cbb1b21b2864f265c75e7bca9f694bb1e4a70a85bcadd3e90af",
+    "tests/structural/jacket_topside/test_member_checks_api_rp_2a.py": "88354e977c3a17a6ce9e8052dc327d965381f38f75f7ef998f993250ec215aed"
+  }
+}

@@ -39,7 +39,35 @@ logger = logging.getLogger(__name__)
 #   2021 holds the pressure-containment row of the same 2013 table.
 CHECKED_EDITION = 2013
 
+#: DNV-OS-F101, January 2000, amended October 2005 (#5704). Read from the public
+#: copy at rules.dnv.com/docs/pdf/DNVPM/codes/docs/2005-10/OS-F101.pdf, page images:
+#: alpha_U Table 5-1 (p. 33); gamma_m Table 5-4 and gamma_SC Table 5-5 (p. 37);
+#: containment Eqs. 5.14-5.17 on t1 (p. 38), the same form as 2013; system collapse
+#: Sec. 5 D504, Eq. 5.22 (p. 38): p_e <= p_c / (1.1 gamma_m gamma_SC), with p_c on
+#: t2 (Eqs. 5.18-5.20; t2 = t - t_corr, C 300 Eq. 5.8, p. 35); ovality f_0 not below
+#: 0.005 (Eq. 5.21); propagation Sec. 5 D510 (p. 39): p_e <= p_pr / (gamma_m gamma_SC),
+#: the same form as 2013.
+EDITION_2005 = 2005
+
 EDITION_FACTORS: Dict[int, Dict] = {
+    EDITION_2005: {
+        "f_y": 0.96,       # alpha_U, Table 5-1 (normal)
+        "f_u": 0.96,
+        "f_0": 0.005,      # Eq. 5.21 lower limit
+        "gamma_m": 1.15,   # Table 5-4, SLS/ULS/ALS
+        "gamma_SC": {      # Table 5-5, pressure containment
+            "low": 1.046,
+            "medium": 1.138,
+            "high": 1.308,
+        },
+        "gamma_SC_other": {  # Table 5-5, other
+            "low": 1.04,
+            "medium": 1.14,
+            "high": 1.26,
+        },
+        "collapse_wall": "t2",      # Eqs. 5.18-5.20 on t2
+        "collapse_divisor": 1.1,    # D504, Eq. 5.22
+    },
     2013: {
         "f_y": 0.96,       # Material strength factor for SMYS
         "f_u": 0.96,       # Material strength factor for SMTS
@@ -102,6 +130,7 @@ _CHECKED_METADATA = CodeEdition(DesignCode.DNV_ST_F101, CHECKED_EDITION, "DNV-OS
 #: Label metadata by edition key; the legacy keys carry the checked edition.
 EDITION_METADATA: Dict[int, CodeEdition] = {
     CHECKED_EDITION: _CHECKED_METADATA,
+    EDITION_2005: CodeEdition(DesignCode.DNV_ST_F101, EDITION_2005, "DNV-OS-F101"),
     2007: _CHECKED_METADATA,
     2021: _CHECKED_METADATA,
 }
@@ -252,15 +281,20 @@ class DnvStF101Strategy:
         deducted (D401 guidance note; C401 and Table 5-6). The wall between t1
         and t2 that the note allows for documented seamless pipe is not taken.
         The minimum internal pressure p_min is zero.
+
+        Edition 2005 (DNV-OS-F101, January 2000, amended October 2005) takes
+        Sec. 5 D504, Eq. 5.22 instead: p_c on t2 and the extra divisor 1.1.
         """
-        t1 = geometry.t1
-        collapse = self.characteristic_collapse(geometry, material, t1)
+        wall_key = self._factors.get("collapse_wall", "t1")
+        wall = geometry.t2 if wall_key == "t2" else geometry.t1
+        collapse = self.characteristic_collapse(geometry, material, wall)
         p_c = collapse["p_c"]
 
         gamma_sc = factors.gamma_sc_other
         gamma_m = factors.gamma_m
         gamma_inc = factors.gamma_inc
-        p_c_design = p_c / (gamma_sc * gamma_m * gamma_inc)
+        divisor = self._factors.get("collapse_divisor", 1.0)
+        p_c_design = p_c / (divisor * gamma_sc * gamma_m * gamma_inc)
 
         p_e = loads.external_pressure
 
@@ -270,10 +304,12 @@ class DnvStF101Strategy:
             utilisation = p_e / p_c_design
 
         details = {
-            "t1": t1,
+            wall_key: wall,
             **collapse,
             "gamma_sc": gamma_sc,
             "gamma_m": gamma_m,
+            **({"t_collapse": wall} if wall_key != "t1" else {}),
+            **({"collapse_divisor": divisor} if divisor != 1.0 else {}),
             "p_c_design": p_c_design,
             "p_e": p_e,
             "utilisation": utilisation,

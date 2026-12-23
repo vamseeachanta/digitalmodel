@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="464" role="img">
+<title>Steps 1 to 4: wind pressure at 10 m by code, same storm</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">Steps 1 to 4: wind pressure at 10 m by code, same storm</text>
+<line x1="470.0" x2="470.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="470.0" y="400.0" class="s" text-anchor="middle">0</text>
+<line x1="540.0" x2="540.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="540.0" y="400.0" class="s" text-anchor="middle">100</text>
+<line x1="610.0" x2="610.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="610.0" y="400.0" class="s" text-anchor="middle">200</text>
+<line x1="680.0" x2="680.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="680.0" y="400.0" class="s" text-anchor="middle">300</text>
+<line x1="750.0" x2="750.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="750.0" y="400.0" class="s" text-anchor="middle">400</text>
+<line x1="820.0" x2="820.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="820.0" y="400.0" class="s" text-anchor="middle">500</text>
+<line x1="890.0" x2="890.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="890.0" y="400.0" class="s" text-anchor="middle">600</text>
+<line x1="960.0" x2="960.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="960.0" y="400.0" class="s" text-anchor="middle">700</text>
+<line x1="1030.0" x2="1030.0" y1="70.0" y2="384.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="1030.0" y="400.0" class="s" text-anchor="middle">800</text>
+<text x="470.0" y="62.0" class="s b">q at 10 m (Pa)</text>
+<text x="290.0" y="62.0" class="s b">speed, period, density</text>
+<text x="15.0" y="97.0">OCIMF MEG4</text>
+<text x="290.0" y="97.0" class="s">30.87 m/s, 30 s, 1.28</text>
+<rect x="470.0" y="83.0" width="426.8" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>OCIMF MEG4: 30.867 m/s on 30 s, rho 1.28, q 609.8 Pa</title></rect>
+<text x="904.8" y="98.0" class="b">609.8</text>
+<text x="15.0" y="131.0">PIANC WG 153B, 30 s</text>
+<text x="290.0" y="131.0" class="s">30.87 m/s, 30 s, 1.225</text>
+<rect x="470.0" y="117.0" width="408.5" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 30 s: 30.867 m/s on 30 s, rho 1.225, q 583.6 Pa</title></rect>
+<text x="886.5" y="132.0" class="b">583.6 *</text>
+<text x="15.0" y="165.0">PIANC WG 153B, 60 s</text>
+<text x="290.0" y="165.0" class="s">29.99 m/s, 1 min, 1.225</text>
+<rect x="470.0" y="151.0" width="385.7" height="20.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>PIANC WG 153B, 60 s: 29.992 m/s on 1 min, rho 1.225, q 550.9 Pa</title></rect>
+<text x="863.7" y="166.0" class="b">550.9 *</text>
+<text x="15.0" y="199.0">BS 6349-1</text>
+<text x="290.0" y="199.0" class="s">28.71 m/s, 1 min, 1.225</text>
+<rect x="470.0" y="185.0" width="353.3" height="20.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>BS 6349-1: 28.707 m/s on 1 min, rho 1.225, q 504.8 Pa</title></rect>
+<text x="831.3" y="200.0" class="b">504.8 *</text>
+<text x="15.0" y="233.0">UFC 4-159-03</text>
+<text x="290.0" y="233.0" class="s">32.97 m/s, 30 s, 1.221</text>
+<rect x="470.0" y="219.0" width="464.4" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03: 32.965 m/s on 30 s, rho 1.221, q 663.4 Pa</title></rect>
+<text x="942.4" y="234.0" class="b">663.4</text>
+<text x="15.0" y="267.0">UFC 4-159-03, hurricane</text>
+<text x="290.0" y="267.0" class="s">35.16 m/s, 30 s, 1.221</text>
+<rect x="470.0" y="253.0" width="528.3" height="20.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>UFC 4-159-03, hurricane: 35.160 m/s on 30 s, rho 1.221, q 754.7 Pa</title></rect>
+<text x="1006.3" y="268.0" class="b">754.7</text>
+<text x="15.0" y="301.0">API RP 2SK Method 1</text>
+<text x="290.0" y="301.0" class="s">29.99 m/s, 1 min, 1.225</text>
+<rect x="470.0" y="287.0" width="385.7" height="20.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>API RP 2SK Method 1: 29.992 m/s on 1 min, rho 1.225, q 550.9 Pa</title></rect>
+<text x="863.7" y="302.0" class="b">550.9 *</text>
+<text x="15.0" y="335.0">DNV-RP-C205, 1 min</text>
+<text x="290.0" y="335.0" class="s">29.99 m/s, 1 min, 1.226</text>
+<rect x="470.0" y="321.0" width="386.0" height="20.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>DNV-RP-C205, 1 min: 29.992 m/s on 1 min, rho 1.226, q 551.4 Pa</title></rect>
+<text x="864.0" y="336.0" class="b">551.4</text>
+<text x="15.0" y="369.0">1 h mean: 2SK M2, OS-E301, ISO</text>
+<text x="290.0" y="369.0" class="s">24.82 m/s, 1 h, 1.226</text>
+<rect x="470.0" y="355.0" width="264.4" height="20.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>1 h mean: 2SK M2, OS-E301, ISO: 24.823 m/s on 1 h, rho 1.226, q 377.7 Pa</title></rect>
+<text x="742.4" y="370.0" class="b">377.7</text>
+<rect x="15.0" y="419.0" width="14.0" height="14.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>1 h</title></rect>
+<text x="35.0" y="430.0">1 h mean</text>
+<rect x="135.0" y="419.0" width="14.0" height="14.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>1 min</title></rect>
+<text x="155.0" y="430.0">1 min mean</text>
+<rect x="255.0" y="419.0" width="14.0" height="14.0" fill="#D55E00" stroke="#1b1b1b" stroke-width="0.6"><title>30 s</title></rect>
+<text x="275.0" y="430.0">30 s mean</text>
+<text x="385.0" y="430.0" class="s">* density not established for this code; 1.225 kg/m3 used</text>
+</svg>

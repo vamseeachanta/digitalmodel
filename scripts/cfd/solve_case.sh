@@ -159,10 +159,16 @@ SOLVER_PGID="$(ps -o pgid= -p "$SOLVER_PID" 2>/dev/null | tr -d ' ')"
 cfd_say "solver process group: $SOLVER_PGID (this launcher's own: $(ps -o pgid= -p $$ | tr -d ' '))"
 
 # Record the run so poller.sh can enforce the budget from the registry.
-python3 - "$CASE/detached_run.json" "$SOLVER_PID" "$SOLVER_PGID" "$STARTED_EPOCH" "$BUDGET_HOURS" "$CASE_NAME" "$RANKS" "$SOLVER" <<'PY'
-import json, sys
+mesh_cells=$(cfd_mesh_cells "$CASE" || true)
+python3 - "$CASE/detached_run.json" "$SOLVER_PID" "$SOLVER_PGID" "$STARTED_EPOCH" "$BUDGET_HOURS" "$CASE_NAME" "$RANKS" "$SOLVER" "$mesh_cells" <<'PY'
+import json, os, platform, sys
 out, pid, pgid, started, budget, case, ranks, solver = sys.argv[1:9]
 json.dump({
+    "architecture": platform.machine(),
+    "logical_cpus": os.cpu_count(),
+    "mesh_cells": int(sys.argv[9]) if sys.argv[9].isdigit() else None,
+    "openfoam_version": os.environ["WM_PROJECT_VERSION"],
+    "openfoam_path": os.environ["WM_PROJECT_DIR"],
     "pid": int(pid),
     "pgid": int(pgid),
     "started_epoch": int(started),
@@ -199,6 +205,7 @@ fi
 # Foreground mode: block on the solver and report its real exit status.
 rc=0
 wait "$SOLVER_PID" || rc=$?
+python3 "$CFD_OPENFOAM_RUNTIME" --record "$CASE/run_manifest.json" "$SOLVER" "$RANKS" "$STARTED_EPOCH" "$rc"
 if [ "$rc" -ne 0 ]; then
   tail -25 "$SOLVER_LOG" 2>/dev/null >> "$CFD_LOG" || true
   _terminal_fail "solver exited rc=$rc (see $SOLVER_LOG)"

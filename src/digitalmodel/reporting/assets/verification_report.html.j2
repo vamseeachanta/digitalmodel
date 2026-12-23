@@ -98,6 +98,14 @@
 {%- endif %}
 {%- endfor %}
 {%- endmacro %}
+<div class="kv signoff">
+<div class="cap">Sign-off</div>
+<table>
+          <tr><td>AI assistance</td><td>{{ signoff.assistance }}</td></tr>
+          <tr><td>Sources</td><td>{% for key, url in signoff.sources %}{% if url %}<a href="{{ url }}">{{ key }}</a>{% else %}{{ key }} — not established{% endif %}{% if not loop.last %} · {% endif %}{% else %}not established{% endfor %}</td></tr>
+          <tr><td>Independent check</td><td>{{ signoff.check }}</td></tr>
+</table>
+</div>
 {%- for section in sections %}
 <section id="{{ section.key }}">
 <div class="l1head"><span class="secnum"></span><h2>{{ section.title }}</h2></div>

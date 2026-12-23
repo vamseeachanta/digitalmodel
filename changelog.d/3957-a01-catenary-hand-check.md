@@ -1,0 +1,1 @@
+- Solver-free static hand check of the public A01 catenary riser example: deck extraction and grounded-catenary top tension and touchdown, checked by quadrature (#3957).

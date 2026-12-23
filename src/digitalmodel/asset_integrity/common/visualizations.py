@@ -274,7 +274,7 @@ class Visualization():
             file_name = self.plt_settings['file_name']
             try:
                 self.plt.savefig(file_name, dpi=800)
-            except:
+            except Exception:
                 self.plt.savefig(file_name, dpi=100)
             self.plt.close()
             if self.polar_fig is not None:
@@ -331,13 +331,13 @@ class Visualization():
             ax = self.plot_object.axes()
             if max(ax.get_yticks().tolist()) < 0.001:
                 ax.set_yticklabels(['{:.1e}'.format(item) for item in ax.get_yticks().tolist()])
-        except:
+        except Exception:
             print("Axis not formatted")
         try:
             ax = self.plot_object.axes()
             if max(ax.get_xticks().tolist()) < 0.001:
                 ax.set_xticklabels(['{:.1e}'.format(item) for item in ax.get_xticks().tolist()])
-        except:
+        except Exception:
             print("Axis not formatted")
 
         if self.cfg_mult is None:
@@ -550,7 +550,7 @@ class Visualization():
             try:
                 self.plt_settings['ylim'] = cfg['RangeGraph'][RangeGraphIndex]['ylim']
                 self.plt.ylim(self.plt_settings['ylim'])
-            except:
+            except Exception:
                 pass
 
             self.plt.savefig(FileName, dpi=800)

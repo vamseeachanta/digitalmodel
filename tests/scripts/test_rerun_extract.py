@@ -74,7 +74,7 @@ def test_cli_writes_manifest_and_finalises(tmp_path):
                            "--template", "tpl"], check=True)
     subprocess.run(base + ["--finalise", str(out), "--after-bytes", "100"], check=True)
     man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
-    assert man["decomposition"] == {"method": "scotch", "ranks": 4}
+    assert man["decomposition"] == {"method": None, "ranks": 4, "partition_sha256": None, "record": None}
     assert man["disk"]["reduction_factor"] == 10.0
     assert json.loads((out / "summary.json").read_text(encoding="utf-8"))["yPlus"]["hull"]["max"] == 120.0
 
@@ -94,3 +94,21 @@ def test_residual_tail_reads_text_columns(tmp_path):
     res = mod.residual_tail(case)
     assert res["first"]["p_rgh"] == 1.0
     assert res["final"]["p_rgh"] == 5.3e-05
+
+
+def test_decomposition_from_record_and_fallback(tmp_path):
+    # #4832: the manifest names the method and partition the run used, not a fixed "scotch".
+    mod = _load()
+    case = tmp_path / "case"
+    (case / "system").mkdir(parents=True)
+    (case / "system" / "decomposeParDict").write_text(
+        "numberOfSubdomains 4;\nmethod   manual;\nmanualCoeffs { dataFile \"cellDecomposition\"; }\n",
+        encoding="utf-8")
+    assert mod.decomposition(case, 4) == {
+        "method": "manual", "ranks": 4, "partition_sha256": None, "record": None}
+    (case / "decomposition-record.json").write_text(json.dumps({
+        "method": "manual", "number_of_subdomains": 4, "partition_sha256": "ab" * 32,
+        "mesh_sha256": "cd" * 32}), encoding="utf-8")
+    assert mod.decomposition(case, 4) == {
+        "method": "manual", "ranks": 4, "partition_sha256": "ab" * 32,
+        "mesh_sha256": "cd" * 32, "record": "decomposition-record.json"}

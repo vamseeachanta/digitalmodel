@@ -28,7 +28,6 @@ Author: Digital Model Team
 Date: 2025-10-03
 """
 
-import sys
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -50,8 +49,6 @@ except ImportError:
     PLOTLY_AVAILABLE = False
     warnings.warn("Plotly not available. Interactive charts disabled.")
 
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent / 'src'))
 
 from digitalmodel.common.limits import display_round, within_limit
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
