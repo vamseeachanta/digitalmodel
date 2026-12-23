@@ -371,7 +371,7 @@ class TestVectorFiles:
         name, runner = next(iter(sorted(_OWN_RUNNER.items())))
         yaml_copy = tmp_path / name
         yaml_copy.write_text((VECTOR_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
-        first, *rest = sorted(_enabled_ids(yaml_copy))
+        first, *rest = sorted(_enabled_ids(yaml_copy), key=str)  # ids may mix int and str
         assert rest, "the fixture needs two or more enabled examples for this check"
         fake = tmp_path / runner
         fake.write_text(
