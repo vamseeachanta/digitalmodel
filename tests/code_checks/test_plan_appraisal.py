@@ -749,3 +749,10 @@ def test_submission_comparison_uses_the_exact_utilisation():
     assert row["discrepancy"] is True
     assert r["discrepancies"] == 1 and r["submission_agrees"] is False
     assert row["delta"] == float(Fraction(declared) - u)
+
+
+def test_output_names_the_separate_st_factor_source():
+    basis = run_appraisal(_packet())["calculation_basis"]
+    assert "DNV-OS-F101 (2013)" in basis["edition_references"]
+    assert "DNV-ST-F101" in basis["factor_source"]
+    assert "Table 8.2" in basis["factor_source"]

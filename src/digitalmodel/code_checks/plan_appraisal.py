@@ -328,6 +328,9 @@ def run_appraisal(packet: dict) -> dict[str, Any]:
             "equations": "dnv_os_f101 characteristic resistances: Pb with "
             "fcb = min(fy, fu/1.15); Pc from the collapse cubic",
             "edition_references": "DNV-OS-F101 (2013), also for DNV-ST-F101 input",
+            "factor_source": "ULS gamma_m x gamma_SC from the DNV-ST-F101 "
+            "resistance-factor table (Karamanos 2023, sec. 8.3.1, Table 8.2), "
+            "not from the OS (2013) text",
             "clauses_verified": False,
             "assumptions": {
                 "fy": "SMYS used unadjusted (no derating, no alpha_U)",
