@@ -8,6 +8,8 @@ companion_file: aic-04-rack-pod-hall-thermal.records.yaml
 # status: read means the page was opened and the cited values were found on it.
 # The located_not_read entries could not be opened (HTTP 403/404 or TLS error);
 # numbers resting only on them are marked unverified in the note.
+# Second-reader fixes, 22 Dec 2026: S87 to S92 added and read; prices removed
+# from citations (repository rule on prices in public files).
 sources:
 - id: S1
   citation: Enabling 1 MW IT racks and liquid cooling at OCP EMEA Summit. Google Cloud blog, 29 Apr 2025.
@@ -158,7 +160,7 @@ sources:
   url: https://par.nsf.gov/servlets/purl/10058022
   status: read
 - id: S38
-  citation: Trane data-centre heat rejection white paper DC-WPR004A-EN (tower evaporation, drift and blowdown 0.0336 gpm/ton). Trane Technologies, 2026.
+  citation: Trane data-centre heat rejection white paper DC-WPR004A-EN, p. 2 (rough tower losses 0.0224 evaporation, 0.0004 drift, 0.0108 blowdown, 0.0336 gpm/ton in total; ton basis not stated). Trane Technologies, 2026.
   url: https://elibrary.tranetechnologies.com/public/commercial-hvac/Literature/White%20Paper/DC-WPR004A-EN_04162026.pdf
   status: read
 - id: S39
@@ -166,7 +168,7 @@ sources:
   url: https://datacenterdynamics.com/en/opinions/cooling-towers-could-boost-your-efficiency
   status: located_not_read
 - id: S40
-  citation: 'Preprint: adiabatic cooling in a 10 MW facility across 12 US sites (30 % median cooling electricity cut; 8 to 56 gal water per kWh saved). engrXiv.'
+  citation: 'Preprint: when does adiabatic cooling outperform dry cooling? Twelve-city US assessment of a 10 MW facility at ASHRAE design conditions (median 30.5 %, maximum 41 % heat-rejection electricity cut with continuous spray and fan modulation; 8 to 56 gal water per kWh saved). engrXiv; matching abstract on SSRN, abstract_id 7238869.'
   url: https://engrxiv.org/preprint/download/7795/12658/10948
   status: read
 - id: S41
@@ -206,7 +208,7 @@ sources:
   url: https://webstore.iec.ch/en/publication/75152
   status: read
 - id: S50
-  citation: 2024 United States Data Center Energy Usage Report, LBNL-2001637. Lawrence Berkeley National Laboratory, Dec 2024.
+  citation: '2024 United States Data Center Energy Usage Report, LBNL-2001637 (site WUE per kWh of IT energy, p. 39; indirect water per kWh of data-centre electricity, p. 57; 2023 volumes 66 and nearly 800 billion L, pp. 55, 57). Lawrence Berkeley National Laboratory, Dec 2024.'
   url: https://eta-publications.lbl.gov/sites/default/files/2024-12/us_data_center_energy_usage_report_lbnl-2001637.pdf
   status: read
 - id: S51
@@ -218,7 +220,7 @@ sources:
   url: https://www.ramboll.com/en-gb/technology/projects/energy/meta-surplus-heat-to-district-heating
   status: read
 - id: S53
-  citation: Sustainable data centre heating (Odense, Espoo, Stockholm Data Parks, Mäntsälä, Hamina). World Economic Forum, Jun 2025. Not readable (HTTP 403); Odense and Hamina now cite S52, S78 and S79.
+  citation: Sustainable data centre heating (Espoo, Stockholm Data Parks, Mäntsälä). World Economic Forum, Jun 2025. Not readable (HTTP 403); the Danish site now cites S87, S79 and S52, and Hamina S78.
   url: https://www.weforum.org/stories/2025/06/sustainable-data-centre-heating/
   status: located_not_read
 - id: S54
@@ -242,7 +244,7 @@ sources:
   url: https://www.taylorwessing.com/en/insights-and-events/insights/2026/04/enefg-novelle-ueberblick
   status: read
 - id: S59
-  citation: Why your liquid cooling investment needs dedicated power protection. Vertiv blog. Not readable (HTTP 403).
+  citation: Why your liquid cooling investment needs dedicated power protection (pump inrush 1.2 to 1.5 times running current; a 30 s interruption before backup takes over can damage chips, a damage window, not a generator start time). Vertiv blog. Not readable here (HTTP 403); content from a search extract and the second reader.
   url: https://www.vertiv.com/de-emea/insights/articles/blog-posts/why-your-liquid-cooling-investment-needs-dedicated-power-protection/
   status: located_not_read
 - id: S60
@@ -266,7 +268,7 @@ sources:
   url: https://elibrary.tranetechnologies.com/public/commercial-hvac/Literature/Sales/AC-SLB003-EN_10302024.pdf
   status: located_not_read
 - id: S65
-  citation: 'Liquid vs air cooling: which is the capex winner? (2 MW study, USD/W). Schneider Electric blog, 24 Feb 2020.'
+  citation: 'Liquid vs air cooling: which is the capex winner? (2 MW study at 10, 20 and 40 kW per rack; capital cost per watt). Schneider Electric blog, 24 Feb 2020.'
   url: https://blog.se.com/datacenter/architecture/2020/02/24/liquid-vs-air-cooling-which-is-the-capex-winner/
   status: read
 - id: S66
@@ -274,7 +276,7 @@ sources:
   url: https://datacentrereview.com/2026/06/liquid-cooling-retrofits-could-cut-ai-data-centre-upgrade-costs-by-around-80/
   status: read
 - id: S67
-  citation: NVIDIA Blackwell platform water efficiency and liquid cooling (120 kW rack; $1.9 to 2.8M per MW per year total spend, nearly $500,000 of it cooling energy and water; CoolIT CHx2000 2 MW CDU at 5 °C approach). NVIDIA blog, 2024.
+  citation: NVIDIA Blackwell platform water efficiency and liquid cooling (120 kW rack; annual spend per MW and its cooling energy and water share; CoolIT CHx2000 2 MW CDU at 5 °C approach). NVIDIA blog, 2024.
   url: https://blogs.nvidia.com/blog/blackwell-platform-water-efficiency-liquid-cooling/
   status: read
 - id: S68
@@ -294,7 +296,7 @@ sources:
   url: https://www.aol.com/articles/nvidia-staffer-called-microsofts-cooling-100001670.html
   status: read
 - id: S72
-  citation: Practitioner post on a simulated CDU secondary pump loss in a GB300 NVL72 hall (6 s to throttle, about 14 s to 95 °C). LinkedIn; the URL is a profile page, and the post was not found.
+  citation: Practitioner post on a simulated CDU secondary pump loss in a GB300 NVL72 hall. LinkedIn; the URL is a profile page and the post was not found, so its figures are not used.
   url: https://cn.linkedin.com/in/sharon-ji-yygl
   status: located_not_read
 - id: S73
@@ -352,4 +354,28 @@ sources:
 - id: S86
   citation: 'Data centre and server room temperature recommendations (ASHRAE H1: recommended 18 to 22 °C; allowable upper limit 25 °C). Server Room Environments blog.'
   url: https://www.serverroomenvironments.co.uk/blog/data-centre-and-server-room-temperature-recommendations
+  status: read
+- id: S87
+  citation: 'We are expanding Facebook''s Odense data center (heat delivery to Fjernvarme Fyn began 2020; 165,000 MWh a year and 11,000 homes once the expansion is complete). Meta data centers, 13 Oct 2020.'
+  url: https://datacenters.atmeta.com/2020/10/we-are-expanding-facebooks-odense-data-center/
+  status: read
+- id: S88
+  citation: 'Gesetz zur Beschleunigung der Umsetzung der Energieeffizienzrichtlinie, as passed by the Bundestag on 10 Dec 2026 (amended EnEfG § 11, PDF pp. 10-11; Art. 6 in force the day after promulgation). Bundesrat print 733/26, 11 Dec 2026.'
+  url: https://dserver.bundestag.de/brd/2026/0733-26.pdf
+  status: read
+- id: S89
+  citation: 'Beschluss des Bundesrates, 18 Dec 2026: no request under Art. 77(2) Basic Law (no mediation committee). Bundesrat print 733/26 (Beschluss).'
+  url: https://dserver.bundestag.de/brd/2026/0733-26B.pdf
+  status: read
+- id: S90
+  citation: Energieeffizienzgesetz (EnEfG) § 3 no. 24, definition of a data centre (non-redundant rated electrical connection of 300 kW or more). Gesetze im Internet.
+  url: https://www.gesetze-im-internet.de/enefg/__3.html
+  status: read
+- id: S91
+  citation: 'ASHRAE Thermal Guidelines for Data Processing Environments, 5th edition, reference card (A1 to A4 and H1 ranges; liquid classes W17 to W+). ASHRAE.'
+  url: https://www.ashrae.org/file%20library/technical%20resources/bookstore/supplemental%20files/therm-gdlns-5th-r-e-refcard.pdf
+  status: read
+- id: S92
+  citation: 'ASHRAE Handbook, HVAC Systems and Equipment, ch. 40 Cooling towers (nominal tower ton of 15,000 Btu/h against the 12,000 Btu/h evaporator ton). ASHRAE.'
+  url: https://handbook.ashrae.org/Handbooks/S24/IP/s24_ch40/s24_ch40_ip.aspx
   status: read
