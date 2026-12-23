@@ -1135,13 +1135,15 @@ def retable(root: Path, cfg: dict) -> dict:
     applied to the stored tests. Without ``root/ref`` the stored authors' line is kept.
     """
     out = json.loads((DOC / "results.json").read_text(encoding="utf-8"))
-    if (root / "ref" / AUTHORS_LINE).is_file():
+    fresh_line = (root / "ref" / AUTHORS_LINE).is_file()
+    if fresh_line:
         out |= authors_line(root / "ref", cfg)
     if "comparison" in out:
         stored, fresh = out["comparison"]["error_summary"], error_summary(out)
         for name, row in stored.items():
             row["n"], row["excluded_units"] = fresh[name]["n"], fresh[name]["excluded_units"]
-        stored[AUTHORS_SET] = fresh[AUTHORS_SET]
+        if fresh_line:             # the stored row came from the full-precision line; keep it otherwise
+            stored[AUTHORS_SET] = fresh[AUTHORS_SET]
         cells = [out["runs"][f"table1-{g}"]["cells"] for g in cfg["grid"]["levels"]]
         apply_grid_requirement(out["comparison"], cells)
     ht.write_json(DOC / "results.json", out)
