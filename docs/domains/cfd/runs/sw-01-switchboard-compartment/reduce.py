@@ -11,8 +11,10 @@ OUTPUT_EVERY). Every value is the mean over that window; its half-range is the i
 uncertainty. The heat balance is the exterior loss integrated over walls and roof at each
 sample (wallHeatFlux, radiation included), then averaged; without that record no
 heat-balance pass is issued. A restart supersedes the older run's rows after its start time, so
-missing rows are never borrowed; a non-finite reading makes the run incomplete. The grid uncertainty needs
-the same physical inputs (power, ambient, exterior coefficients, emissivities) on all three grids.
+missing rows are never borrowed; the restart times are those of the whole case, so a monitor that wrote no
+file in a restart has no rows after it; a non-finite reading makes the run incomplete. The grid uncertainty needs
+the same physical inputs (power, ambient, exterior coefficients, emissivities) recorded on all three grids,
+and consistent cell counts (manifest total, measured region counts, setup).
 
 A stored result counts as complete only if it records that window and every required monitor has its
 samples; results without a window record give runs_complete = null, and passes that depend on it are
@@ -96,7 +98,10 @@ def stats(v: np.ndarray, where: str = "") -> dict:
 
 
 def settled(case: Path, name: str, end: int, col: int = 1, offset: float = 0.0) -> dict:
-    rows = mc.history(case, name)
+    try:
+        rows = mc.history(case, name)
+    except mc.RestartOutputMissing as e:
+        raise IncompleteRun(str(e)) from e
     idx = in_window([r[0] for r in rows], end, f"{Path(case).name}/{name}")
     return stats(np.array([rows[i][col] for i in idx]) - offset, f"{Path(case).name}/{name}")
 
@@ -105,19 +110,22 @@ def patch_integrals(case: Path, name: str) -> dict:
     """wallHeatFlux rows (time patch min max integral) over every restart: {time: {patch: integral}}.
 
     Each time takes its patches from one segment only: a restart supersedes the older run after its start
-    (make_case.merge_restarts), so a patch the restart did not write is missing, not borrowed.
+    (make_case.merge_restarts), so a patch the restart did not write is missing, not borrowed. The segments
+    are those of the whole case (make_case.segment_starts): a restart that wrote no flux file at all leaves
+    the flux after its start missing too.
     """
-    files = sorted(Path(case).glob(f"postProcessing/*/{name}/*/*.dat"), key=lambda q: float(q.parent.name))
+    files = {float(f.parent.name): f for f in Path(case).glob(f"postProcessing/*/{name}/*/*.dat")}
     if not files:
         raise FileNotFoundError(f"{name} in {case}/postProcessing")
     segments = []
-    for f in files:
+    for start in sorted(set(mc.segment_starts(case)) | set(files)):   # one timeline for the case
         rows: dict = {}
-        for line in f.read_text(encoding="utf-8").splitlines():
+        lines = files[start].read_text(encoding="utf-8").splitlines() if start in files else []
+        for line in lines:
             if line.strip() and not line.startswith("#"):
                 t, patch, _mn, _mx, integral = line.split()[:5]
                 rows.setdefault(float(t), {})[patch] = float(integral)
-        segments.append((float(f.parent.name), rows))
+        segments.append((start, rows))
     return mc.merge_restarts(segments)
 
 
@@ -129,7 +137,10 @@ def exterior_loss(case: Path, end: int) -> dict:
     wallHeatFlux is positive into the region (the bars give -145 W), so the loss is minus the sum.
     In steady state the sheet stores no heat, so this is the integrated exterior flux of the boundary.
     """
-    rows = patch_integrals(case, "q_air")
+    try:
+        rows = patch_integrals(case, "q_air")
+    except mc.RestartOutputMissing as e:
+        raise IncompleteRun(str(e)) from e
     times = sorted(rows)
     where = f"{Path(case).name}/q_air"
     idx = in_window(times, end, where)
@@ -232,10 +243,12 @@ def grid_fault(res: dict) -> str | None:
     """Why the three folders are not a refinement sequence, or None.
 
     The cell counts must be positive whole numbers that increase strictly from coarse to fine, and where a
-    run's setup records its grid name or cell counts they must match the folder and the manifest. Copies of one
-    solution give no evidence of discretization error. The physical inputs (PHYSICAL_INPUTS: power, ambient,
-    exterior coefficients, emissivities) must be recorded identically on all three grids, or the change between
-    grids is not discretization error alone (ITTC 7.5-03-01-01 rev. 05, 3.3: other parameters held fixed).
+    run's setup records its grid name or cell counts they must match the folder and the manifest. Where the
+    manifest records the measured (checkMesh) cells per region, they must add up to its total and match the
+    setup region by region. Copies of one solution give no evidence of discretization error. The physical
+    inputs (PHYSICAL_INPUTS: power, ambient, exterior coefficients, emissivities) must be recorded, and recorded
+    identically, on all three grids, or the change between grids is not shown to be discretization error alone
+    (ITTC 7.5-03-01-01 rev. 05, 3.3: other parameters held fixed); an unrecorded input withholds the study.
     """
     faults, n = [], []
     for g in GRIDS:
@@ -250,11 +263,20 @@ def grid_fault(res: dict) -> str | None:
             parts = [_whole(v) for v in cs.values()]
             if None in parts or sum(parts) != c:
                 faults.append(f"the {g} setup cells do not add up to the manifest total {c}")
+        mcells = (r.get("manifest") or {}).get("cells")
+        if mcells is not None:                     # checkMesh counts per region (make_case.execute)
+            parts = [_whole(v) for v in mcells.values()] if isinstance(mcells, dict) else [None]
+            if None in parts or c is None or sum(parts) != c:
+                faults.append(f"the {g} measured region cells do not add up to the manifest total {c}")
+            if isinstance(cs, dict) and isinstance(mcells, dict) and (
+                    set(cs) != set(mcells) or any(_whole(cs[k]) != _whole(mcells[k]) for k in cs)):
+                faults.append(f"the {g} measured region cells differ from the setup")
     setups = [(res.get(g) or {}).get("setup") or {} for g in GRIDS]
     for key in PHYSICAL_INPUTS:
         vals = [_physical(s.get(key, _ABSENT)) for s in setups]
-        if any(v is _ABSENT for v in vals) and not all(v is _ABSENT for v in vals) or any(
-                v is None for v in vals) or any(v != vals[0] for v in vals):
+        if any(v is _ABSENT for v in vals):
+            faults.append(f"the physical inputs are not recorded on every grid ({key})")
+        elif any(v is None for v in vals) or any(v != vals[0] for v in vals):
             faults.append(f"the physical inputs differ between grids ({key})")
     if any(c is None or c <= 0 for c in n):
         faults.append("cell counts are not positive whole numbers")

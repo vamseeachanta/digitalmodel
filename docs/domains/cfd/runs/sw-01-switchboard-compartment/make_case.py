@@ -363,13 +363,40 @@ def merge_restarts(segments) -> dict:
     return out
 
 
+def segment_starts(case: Path) -> list[float]:
+    """Start times of the run segments of the case: the union over every time-series function object
+    (postProcessing/<region>/<name>/<start>/*.dat). One timeline for the whole case, so a monitor that wrote
+    no file in a restart still has that restart supersede its older rows.
+
+    A manifest that counts more restarts than the folders show means restart output is missing: IncompleteRun.
+    """
+    case = Path(case)
+    starts = sorted({float(f.parent.name) for f in case.glob("postProcessing/*/*/*/*.dat")
+                     if re.fullmatch(r"[0-9.eE+-]+", f.parent.name)})
+    man = case / "manifest.json"
+    if man.is_file():
+        want = json.loads(man.read_text(encoding="utf-8")).get("restarts", 0)
+        if isinstance(want, int) and starts and len(starts) - 1 < want:
+            raise RestartOutputMissing(f"{case.name}: manifest counts {want} restarts, the postProcessing "
+                                       f"folders show {len(starts) - 1}")
+    return starts
+
+
+class RestartOutputMissing(RuntimeError):
+    """A restart the manifest counts left no function-object output (reduce.py treats it as an incomplete run)."""
+
+
 def history(case: Path, name: str) -> list[list[float]]:
-    """Rows of one function object over every restart, in time order (superseded rows dropped)."""
-    files = [f for f in Path(case).glob(f"postProcessing/*/{name}/*/*.dat")]
+    """Rows of one function object over every restart, in time order (superseded rows dropped).
+
+    Every segment of the case (segment_starts) supersedes the older rows after its start, also when this
+    monitor wrote no file in that segment: its rows after that start are then missing, not borrowed.
+    """
+    files = {float(f.parent.name): f for f in Path(case).glob(f"postProcessing/*/{name}/*/*.dat")}
     if not files:
         raise FileNotFoundError(f"{name} in {case}/postProcessing")
-    files.sort(key=lambda q: float(q.parent.name))
-    rows = merge_restarts((float(f.parent.name), {r[0]: r for r in of.table(f)}) for f in files)
+    starts = sorted(set(segment_starts(case)) | set(files))
+    rows = merge_restarts((s, {r[0]: r for r in of.table(files[s])} if s in files else {}) for s in starts)
     return [rows[k] for k in sorted(rows)]
 
 
