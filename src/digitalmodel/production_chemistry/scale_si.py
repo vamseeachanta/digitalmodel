@@ -72,7 +72,7 @@ strength mol/L.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Iterable, Mapping, Optional, Sequence, Tuple
 
 import pandas as pd
@@ -560,14 +560,20 @@ def mix_brines(
     CO2 mole fraction mixes linearly when both brines define it, else it is
     dropped.  At every interior fraction the solution density is the
     volume-weighted mean of the two stream densities (each the given value,
-    else its own estimate), so solids and water mass are both conserved; the
-    pure endpoints keep their own (possibly unset) density.  Each stream with
-    a nonzero weight must have a finite, positive water mass, else
-    ValueError; a zero-weight stream is not used.  No precipitation during
-    mixing is modeled.
+    else its own estimate), so solids and water mass are both conserved.  At
+    fraction 0 or 1 the result is a copy of the selected stream (its own,
+    possibly unset, density) and the zero-weight stream enters no arithmetic.
+    Each stream with a nonzero weight must have a finite, positive water
+    mass, else ValueError.  No precipitation during mixing is modeled.
     """
     if not 0.0 <= fraction_b <= 1.0:
         raise ValueError("fraction_b must be in [0, 1]")
+    # Pure endpoints: return the selected stream unchanged, so that a
+    # nonfinite value in the unused stream (0 x inf = nan) cannot leak in.
+    if fraction_b == 0.0 or fraction_b == 1.0:
+        chosen = brine_a if fraction_b == 0.0 else brine_b
+        chosen.water_kg_per_l()
+        return replace(chosen)
     fa, fb = 1.0 - fraction_b, fraction_b
     kwargs: dict[str, float] = {
         name: fa * getattr(brine_a, name) + fb * getattr(brine_b, name)
@@ -576,36 +582,22 @@ def mix_brines(
     kwargs["tds"] = fa * brine_a.tds_mg_l + fb * brine_b.tds_mg_l
     # Every stream that contributes must hold real water; otherwise a
     # negative water mass would be hidden inside a positive mixed total.
-    for weight, stream in ((fa, brine_a), (fb, brine_b)):
-        if weight > 0.0:
-            stream.water_kg_per_l()
-    if fraction_b == 0.0:
-        kwargs["density_g_ml"] = brine_a.density_g_ml
-    elif fraction_b == 1.0:
-        kwargs["density_g_ml"] = brine_b.density_g_ml
-    else:
-        # Volume-weight the two stream densities (ideal volumes, mass
-        # conserved).  Estimating from the mixed TDS instead would not
-        # conserve water, because the correlation is nonlinear in TDS.
-        kwargs["density_g_ml"] = (
-            fa * brine_a.solution_density_g_ml + fb * brine_b.solution_density_g_ml
-        )
+    brine_a.water_kg_per_l()
+    brine_b.water_kg_per_l()
+    # Volume-weight the two stream densities (ideal volumes, mass conserved).
+    # Estimating from the mixed TDS instead would not conserve water, because
+    # the correlation is nonlinear in TDS.
+    kwargs["density_g_ml"] = (
+        fa * brine_a.solution_density_g_ml + fb * brine_b.solution_density_g_ml
+    )
 
     if brine_a.ph is not None and brine_b.ph is not None:
         h_mix = fa * 10.0 ** (-brine_a.ph) + fb * 10.0 ** (-brine_b.ph)
         kwargs["ph"] = -math.log10(h_mix)
-    elif fraction_b == 0.0:
-        kwargs["ph"] = brine_a.ph
-    elif fraction_b == 1.0:
-        kwargs["ph"] = brine_b.ph
 
     ya, yb = brine_a.co2_mole_fraction_gas, brine_b.co2_mole_fraction_gas
     if ya is not None and yb is not None:
         kwargs["co2_mole_fraction_gas"] = fa * ya + fb * yb
-    elif fraction_b == 0.0:
-        kwargs["co2_mole_fraction_gas"] = ya
-    elif fraction_b == 1.0:
-        kwargs["co2_mole_fraction_gas"] = yb
 
     return BrineComposition(**kwargs)
 

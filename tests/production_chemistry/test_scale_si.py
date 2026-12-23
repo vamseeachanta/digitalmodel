@@ -500,3 +500,42 @@ def test_mix_brines_zero_weight_stream_unused():
     water = BrineComposition(ph=7.0, density_g_ml=1.0)
     assert mix_brines(water, bad, 0.0).water_kg_per_l() == pytest.approx(1.0)
     assert mix_brines(bad, water, 1.0).water_kg_per_l() == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("bad_tds", [float("inf"), float("nan")])
+def test_mix_brines_nonfinite_zero_weight_stream_unused(bad_tds):
+    """Review round 3, finding 1: the saturated stream alone gives TDS
+    124685.743 + 192278.541 -> 316965 mg/L, 0.881435 kg water/L and halite
+    SI +0.001777.  A zero-weight stream with infinite or NaN TDS made the
+    endpoint TDS 0 x inf = nan and scoring raised; both orders must now
+    return the saturated stream unchanged."""
+    a = BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY)
+    bad = BrineComposition(tds=bad_tds, ph=7.0)
+    pure = saturation_indices(a, 77.0, 14.7)["halite"].si
+    assert pure == pytest.approx(0.001777, abs=1e-6)
+    for mixed in (mix_brines(a, bad, 0.0), mix_brines(bad, a, 1.0)):
+        assert mixed == a
+        assert mixed is not a
+        assert mixed.tds_mg_l == pytest.approx(316_965.0, abs=0.5)
+        assert mixed.water_kg_per_l() == pytest.approx(0.881435, abs=1e-6)
+        assert saturation_indices(mixed, 77.0, 14.7)["halite"].si == pure
+
+
+@pytest.mark.parametrize("bad_tds", [float("inf"), float("nan")])
+@pytest.mark.parametrize("fraction_bad", [1e-9, 0.5, 1.0])
+def test_mix_brines_nonfinite_stream_raises_at_positive_weight(bad_tds, fraction_bad):
+    a = BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY)
+    bad = BrineComposition(tds=bad_tds, ph=7.0)
+    with pytest.raises(ValueError):
+        mix_brines(a, bad, fraction_bad)
+    with pytest.raises(ValueError):
+        mix_brines(bad, a, 1.0 - fraction_bad)
+
+
+def test_mix_brines_nan_ion_zero_weight_and_numpy_endpoint():
+    np = pytest.importorskip("numpy")
+    a = BrineComposition(**SAT_NACL, density_g_ml=SAT_DENSITY)
+    nan_na = BrineComposition(na=float("nan"), cl=15.0, density_g_ml=1.0)
+    assert mix_brines(a, nan_na, np.int32(0)).na == a.na
+    assert mix_brines(nan_na, a, np.int32(1)).na == a.na
+    assert math.isnan(mix_brines(a, nan_na, 0.5).na)
