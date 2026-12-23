@@ -501,9 +501,9 @@ docs/reports/*
 !/docs/reports/modules/fowt_quasi_static/README.md
 !/docs/reports/modules/fowt_quasi_static/build_report.py
 !/docs/reports/modules/fowt_quasi_static/changes.json
-!/docs/reports/modules/fowt_quasi_static/sources.json
 !/docs/reports/modules/fowt_quasi_static/results.json
-!/docs/reports/modules/fowt_quasi_static/report.html
+!/docs/reports/modules/fowt_quasi_static/manifest.json
+!/docs/reports/modules/fowt_quasi_static/index.html
 
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
