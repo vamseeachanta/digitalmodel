@@ -1,0 +1,299 @@
+schema_version: 1
+document: docs/research/ai-compute-infrastructure/aic-04-rack-pod-hall-thermal.md
+issue: 5855
+source_of_entries: AIC-04 work package of the AI compute research programme
+checked: '2026-12-22'
+companion_file: aic-04-rack-pod-hall-thermal.records.yaml
+# Access note: in this pass only cloud.google.com could be opened directly.
+# Every other entry was located by web search; its values were taken from the
+# search engine's extract of the page, not from a full reading. Those entries
+# are marked located_not_read and are to be read in full before merge.
+sources:
+- id: S1
+  citation: 'Enabling 1 MW IT racks and liquid cooling at OCP EMEA Summit. Google Cloud blog, 29 Apr 2025.'
+  url: https://cloud.google.com/blog/topics/systems/enabling-1-mw-it-racks-and-liquid-cooling-at-ocp-emea-summit
+  status: read
+- id: S2
+  citation: 'NVIDIA DGX GB200 user guide: hardware (rack power about 120 kW). NVIDIA documentation.'
+  url: https://docs.nvidia.com/dgx/dgxgb200-user-guide/hardware.html
+  status: located_not_read
+- id: S3
+  citation: 'SuperCluster GB200 NVL72 datasheet (8 x 33 kW power shelves, 125 to 135 kW operating). Supermicro.'
+  url: https://www.supermicro.com/datasheet/datasheet_SuperCluster_GB200_NVL72.pdf
+  status: located_not_read
+- id: S4
+  citation: 'Why you need liquid cooling for AI performance at scale (GB200 clusters 85 % liquid, 15 % air). CoreWeave blog.'
+  url: https://coreweave.com/blog/why-you-need-liquid-cooling-for-ai-performance-at-scale
+  status: located_not_read
+- id: S5
+  citation: 'Lenovo NVIDIA GB300 NVL72 product guide LP2357 (135 kW TDP, up to 155 kW peak; about 90 % liquid). Lenovo Press.'
+  url: https://lenovopress.lenovo.com/lp2357-lenovo-nvidia-gb300-nvl72-rack-scale-ai
+  status: located_not_read
+- id: S6
+  citation: 'Lenovo NVIDIA GB300 NVL72 3D tour (18 kW air, 118 kW liquid). Lenovo Press.'
+  url: https://lenovopress.lenovo.com/3dtours/gb300nvl72
+  status: located_not_read
+- id: S7
+  citation: 'Reimagining AI at scale: NVIDIA GB300 NVL72 on Azure (about 136 kW IT load, HXU). Microsoft Tech Community, 2025.'
+  url: https://techcommunity.microsoft.com/blog/azureinfrastructureblog/reimagining-ai-at-scale-nvidia-gb300-nvl72-on-azure/4464556
+  status: located_not_read
+- id: S8
+  citation: 'Next-generation HXU: doubling cooling power for the AI era. Microsoft Tech Community, 2025.'
+  url: https://techcommunity.microsoft.com/blog/azureinfrastructureblog/next-generation-hxu-doubling-cooling-power-for-the-ai-era/4460953
+  status: located_not_read
+- id: S9
+  citation: 'Liquid cooling in air-cooled data centers on Microsoft Azure (Maia 100 sidekick). Microsoft Tech Community, 2024.'
+  url: https://techcommunity.microsoft.com/blog/AzureInfrastructureBlog/liquid-cooling-in-air-cooled-data-centers-on-microsoft-azure/4268822
+  status: located_not_read
+- id: S10
+  citation: "Meta's open AI hardware vision (Catalina, ORv3 high-power rack up to 140 kW). Engineering at Meta, 15 Oct 2024."
+  url: https://engineering.fb.com/2024/10/15/data-infrastructure/metas-open-ai-hardware-vision/
+  status: located_not_read
+- id: S11
+  citation: 'Hot Chips 2025 tutorial, data-centre racks session (AALC; 93.5 kW HPR deployment). Hot Chips 2025.'
+  url: https://hc2025.hotchips.org/assets/program/tutorials/HC2025.T1DCRacks.S6.Arnold_Bowman.pdf
+  status: located_not_read
+- id: S12
+  citation: "Nvidia's Rubin Ultra NVL576 rack expected to be 600 kW, second half of 2027. DatacenterDynamics, Mar 2025."
+  url: https://datacenterdynamics.com/en/news/nvidias-rubin-ultra-nvl576-rack-expected-to-be-600kw-coming-second-half-of-2027
+  status: located_not_read
+- id: S13
+  citation: 'Huang shares Nvidia roadmap showing more chips, NVL1152 scale-up, CPO (Kyber first as NVL144). HPCwire, 17 Mar 2026.'
+  url: https://www.hpcwire.com/2026/03/17/huang-shares-nvidia-roadmap-showing-more-chips-nvl1152-scale-up-cpo/
+  status: located_not_read
+- id: S14
+  citation: 'NVIDIA 800 V HVDC architecture will power the next generation of AI factories (1 MW racks from 2027). NVIDIA Technical Blog, 2025.'
+  url: https://developer.nvidia.com/blog/nvidia-800-v-hvdc-architecture-will-power-the-next-generation-of-ai-factories/
+  status: located_not_read
+- id: S15
+  citation: 'Hotter than a hot tub: the 45 °C breakthrough to cool AI''s biggest machines. NVIDIA blog, 2026.'
+  url: https://blogs.nvidia.com/blog/liquid-cooling-ai-factories/
+  status: located_not_read
+- id: S16
+  citation: 'Supermicro NVIDIA Vera Rubin NVL72 datasheet. Supermicro, 2026.'
+  url: https://www.supermicro.com/datasheet/datasheet_Supermicro_NVIDIA_Vera_Rubin_NVL72.pdf
+  status: located_not_read
+- id: S17
+  citation: 'Lenovo Vera Rubin NVL72 product guide LP2527 (four 110 kW power shelves; hybrid cooling). Lenovo Press, 2026.'
+  url: https://lenovopress.lenovo.com/lp2527.pdf
+  status: located_not_read
+- id: S18
+  citation: 'Uptime Institute Global Data Center Survey 2025 (report PDF; 1,677 respondents; PUE 1.54).'
+  url: https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2025.Annual.Survey.Report.pdf?version=0
+  status: located_not_read
+- id: S19
+  citation: 'Capacity planning a rising concern for datacenter operators as AI grows (Uptime 2025: average 7.5 kW excluding outliers). The Register, 3 Aug 2025.'
+  url: https://www.theregister.com/2025/08/03/capacity_planning_concern_datacenter_ops/
+  status: located_not_read
+- id: S20
+  citation: 'AI drives data center uncertainty in Uptime''s 2026 survey (modal density, average 7.8 kW, PUE 1.52). Data Center Knowledge, 2026.'
+  url: https://www.datacenterknowledge.com/ai-data-centers/ai-drives-data-center-uncertainty-in-uptime-s-2026-survey
+  status: located_not_read
+- id: S21
+  citation: 'DLC adoption remains slow and steady. Uptime Institute Intelligence data report 181, Jul 2025.'
+  url: https://intelligence.uptimeinstitute.com/resource/dlc-adoption-remains-slow-and-steady
+  status: located_not_read
+- id: S22
+  citation: 'Major changes to ASHRAE''s fifth edition of Thermal Guidelines, part 3: liquid cooling chapter updates. Upsite Technologies blog.'
+  url: https://www.upsite.com/blog/major-changes-to-ashraes-fifth-edition-of-thermal-guidelines-part-3-liquid-cooling-chapter-updates/
+  status: located_not_read
+- id: S23
+  citation: 'ASHRAE creates five categories for liquid-cooled datacom environments (2011 W1 to W5). ACHR News.'
+  url: https://www.achrnews.com/articles/157208-ashrae-creates-five-categories-for-liquidcooled-datacom-environments-params-article-95132
+  status: located_not_read
+- id: S24
+  citation: 'Hot water, cold water (W17 and W27 definitions; 40 °C class). DatacenterDynamics analysis.'
+  url: https://www.datacenterdynamics.com/en/analysis/hot-water-cold-water/
+  status: located_not_read
+- id: S25
+  citation: 'OCP white paper: liquid CDU test methodology and performance rating, R1 (reproduces the ASHRAE TC 9.9 W-class table). Open Compute Project.'
+  url: https://www.opencompute.org/documents/ocp-wp-l-lcdu-test-methodology-performance-rating-r1-pdf/
+  status: located_not_read
+- id: S26
+  citation: 'ASHRAE errata for Thermal Guidelines for Data Processing Environments, 4th edition (A1 to A4 envelopes). ASHRAE.'
+  url: https://www.ashrae.org/File Library/Technical Resources/Publication Errata and Updates/90577_errata.pdf
+  status: located_not_read
+- id: S27
+  citation: 'Data center temperature and humidity guidelines (2021 recommended envelope 18 to 27 °C; H1 class). TechTarget.'
+  url: https://www.techtarget.com/searchdatacenter/tip/Data-center-temperature-and-humidity-guidelines
+  status: located_not_read
+- id: S28
+  citation: 'OAI system liquid cooling guidelines, OCP template, 3 Mar 2023 update (secondary supply tiers; 7.5 to 12 K rise). Open Compute Project.'
+  url: https://www.opencompute.org/documents/oai-system-liquid-cooling-guidelines-in-ocp-template-mar-3-2023-update-pdf
+  status: located_not_read
+- id: S29
+  citation: 'A roadmap for the future chip coolant temperature (30 °C minimum TCS proposal). Vertiv blog.'
+  url: https://www.vertiv.com/en-anz/insights/articles/blog-posts/a-roadmap-for-the-future-chip-coolant-temperature/
+  status: located_not_read
+- id: S30
+  citation: 'Vertiv CoolChip CDU 2300 kW data sheet SL-80005 (2300 kW at 4 °C ATD; 47.8 kW input). Vertiv.'
+  url: https://www.vertiv.com/49b02f/globalassets/shared/vertiv-coolchip-cdu-2300kw-data-sheet-sl-80005.pdf
+  status: located_not_read
+- id: S31
+  citation: 'Evaluating coolant distribution unit (CDU) architectures: advantages, considerations and best use cases. Vertiv.'
+  url: https://www.vertiv.com/en-us/insights/articles/educational-articles/evaluating-coolant-distribution-unit-cdu-architectures-advantages-considerations-and-best-use-cases/
+  status: located_not_read
+- id: S32
+  citation: 'Project Deschutes: a 2 MW CDU (ARPA-E workshop slides, Google). ARPA-E, Nov 2025.'
+  url: https://arpa-e.energy.gov/sites/default/files/2026-01/Day1_06b_Google_Kabbani.pdf
+  status: located_not_read
+- id: S33
+  citation: 'ChilledDoor product page (up to 75 kW per rack). Motivair.'
+  url: https://www.motivaircorp.com/products/chilleddoor/
+  status: located_not_read
+- id: S34
+  citation: 'Rear door heat exchangers explained: cooling capacity, applications and key considerations (20 to 80 kW typical). DatacenterDynamics opinion.'
+  url: https://www.datacenterdynamics.com/en/opinions/rear-door-heat-exchangers-explained-cooling-capacity-applications-and-key-considerations/
+  status: located_not_read
+- id: S35
+  citation: 'For data center energy efficiency, hot-aisle beats cold-aisle containment (vendor model, 40 % cooling energy). Schneider Electric blog, 2011.'
+  url: https://blog.se.com/datacenter/architecture/2011/09/15/for-data-center-energy-efficiency-hot-aisle-beats-cold-aisle-containment/
+  status: located_not_read
+- id: S36
+  citation: 'Containment / enclosures; move to hot aisle/cold aisle layout (10 to 35 % cooling savings). ENERGY STAR, US EPA.'
+  url: https://www.energystar.gov/products/data_center_equipment/16-more-ways-cut-energy-waste-data-center/move-hot-aislecold-aisle
+  status: located_not_read
+- id: S37
+  citation: 'Binghamton University containment study (22 % saving of cold-aisle containment over open aisles; sensor-based control). NSF Public Access Repository.'
+  url: https://par.nsf.gov/servlets/purl/10058022
+  status: located_not_read
+- id: S38
+  citation: 'Trane data-centre heat rejection white paper DC-WPR004A-EN (tower evaporation, drift and blowdown 0.0336 gpm/ton). Trane Technologies, 2026.'
+  url: https://elibrary.tranetechnologies.com/public/commercial-hvac/Literature/White%20Paper/DC-WPR004A-EN_04162026.pdf
+  status: located_not_read
+- id: S39
+  citation: 'Cooling towers could boost your efficiency (SPX comparison, 1,500 kW site, air- and water-cooled chiller kW/ton). DatacenterDynamics opinion.'
+  url: https://datacenterdynamics.com/en/opinions/cooling-towers-could-boost-your-efficiency
+  status: located_not_read
+- id: S40
+  citation: 'Preprint: adiabatic cooling in a 10 MW facility across 12 US sites (30 % median cooling electricity cut; 8 to 56 gal water per kWh saved). engrXiv.'
+  url: https://engrxiv.org/preprint/download/7795/12658/10948
+  status: located_not_read
+- id: S41
+  citation: 'Cooling water efficiency opportunities for federal data centers. US DOE FEMP.'
+  url: https://www.energy.gov/cmei/femp/cooling-water-efficiency-opportunities-federal-data-centers
+  status: located_not_read
+- id: S42
+  citation: 'Sustainable by design: next-generation datacenters consume zero water for cooling. Microsoft Cloud blog, 9 Dec 2024.'
+  url: https://microsoft.com/en-us/microsoft-cloud/blog/2024/12/09/sustainable-by-design-next-generation-datacenters-consume-zero-water-for-cooling
+  status: located_not_read
+- id: S43
+  citation: "Inside Microsoft's two-decade push to cut water intensity while scaling for growth. Microsoft blog, 24 Jun 2026."
+  url: https://blogs.microsoft.com/blog/2026/06/24/inside-microsofts-two-decade-push-to-cut-water-intensity-while-scaling-for-growth/
+  status: located_not_read
+- id: S44
+  citation: 'Measuring energy and water efficiency for Microsoft datacenters (WUE definition). Microsoft.'
+  url: https://datacenters.microsoft.com/sustainability/efficiency/
+  status: located_not_read
+- id: S45
+  citation: 'Stanford Undergraduate Research Journal article on data-centre water (Microsoft 2025 WUE 0.30 L/kWh, secondary).'
+  url: https://ojs.stanford.edu/ojs/index.php/surj/article/download/4407/1933
+  status: located_not_read
+- id: S46
+  citation: "Google's electricity use grew 37 percent in 2025 (fleet PUE 1.09). DatacenterDynamics, 2026."
+  url: https://www.datacenterdynamics.com/en/news/googles-electricity-use-grew-37-percent-in-2025-largest-annual-rise-to-date/
+  status: located_not_read
+- id: S47
+  citation: 'Google 2025 Environmental Report (2024 replenishment 4.5 billion gallons, 64 %). Google.'
+  url: https://sustainability.google/google-2025-environmental-report/
+  status: located_not_read
+- id: S48
+  citation: 'Google emissions continue to climb due to AI build-out (2025 replenishment about 78 %). ESG Dive, 2026.'
+  url: https://esgdive.com/news/googles-emissions-continue-to-climb-due-to-ai-buildout/824373
+  status: located_not_read
+- id: S49
+  citation: 'ISO/IEC 30134-9:2022 Information technology - Data centres key performance indicators - Part 9: Water usage effectiveness (WUE). IEC webstore catalogue page.'
+  url: https://webstore.iec.ch/en/publication/75152
+  status: located_not_read
+- id: S50
+  citation: '2024 United States Data Center Energy Usage Report, LBNL-2001637. Lawrence Berkeley National Laboratory, Dec 2024.'
+  url: https://eta-publications.lbl.gov/sites/default/files/2024-12/us_data_center_energy_usage_report_lbnl-2001637.pdf
+  status: located_not_read
+- id: S51
+  citation: 'AI environmental costs (slides summarising LBNL 2024 water rates 0.38 direct, 4.52 indirect L/kWh). Brookhaven National Laboratory Indico.'
+  url: https://indico.bnl.gov/event/31338/attachments/68741/118053/dotson-ai-environmental-costs.pdf
+  status: located_not_read
+- id: S52
+  citation: 'Meta: surplus heat to district heating (Odense, Fjernvarme Fyn heat pumps). Ramboll project page.'
+  url: https://www.ramboll.com/en-gb/technology/projects/energy/meta-surplus-heat-to-district-heating
+  status: located_not_read
+- id: S53
+  citation: 'Sustainable data centre heating (Odense, Espoo, Stockholm Data Parks, Mäntsälä, Hamina). World Economic Forum, Jun 2025.'
+  url: https://www.weforum.org/stories/2025/06/sustainable-data-centre-heating/
+  status: located_not_read
+- id: S54
+  citation: 'Data centre update: draft bill to amend the Energy Efficiency Act (ERF 10/15/20 %). Gleiss Lutz, 2026.'
+  url: https://www.gleisslutz.com/en/know-how/data-centre-update-draft-bill-amend-energy-efficiency-act
+  status: located_not_read
+- id: S55
+  citation: 'From EU framework to national action: how Germany regulates data center energy use. Columbia Law School climate blog, 24 Oct 2025.'
+  url: https://blogs.law.columbia.edu/climatechange/2025/10/24/from-eu-framework-to-national-action-how-germany-regulates-data-center-energy-use/
+  status: located_not_read
+- id: S56
+  citation: 'EU sustainability state of play: sustainability regulation in EU digital infrastructure (EED 500 kW reporting). Latham & Watkins.'
+  url: https://www.lw.com/en/insights/eu-sustainability-state-of-play-sustainability-regulation-in-eu-digital-infrastructure
+  status: located_not_read
+- id: S57
+  citation: 'Data center policies in the EU (waste heat above 1 MW). Danfoss.'
+  url: https://www.danfoss.com/en/markets/buildings-commercial/shared/data-centers/data-center-policies-in-the-eu/
+  status: located_not_read
+- id: S58
+  citation: 'EnEfG-Novelle: Überblick (5 km heat-network exemption; timing). Taylor Wessing, 29 Apr 2026.'
+  url: https://www.taylorwessing.com/en/insights-and-events/insights/2026/04/enefg-novelle-ueberblick
+  status: located_not_read
+- id: S59
+  citation: 'Why your liquid cooling investment needs dedicated power protection. Vertiv blog.'
+  url: https://www.vertiv.com/de-emea/insights/articles/blog-posts/why-your-liquid-cooling-investment-needs-dedicated-power-protection/
+  status: located_not_read
+- id: S60
+  citation: 'Liquid cooling failures in AI data centers: causes, risks and prevention. Schneider Electric blog, 15 Jul 2026.'
+  url: https://blog.se.com/datacenter/2026/07/15/liquid-cooling-failures-ai-data-centers-causes-risks-prevention/
+  status: located_not_read
+- id: S61
+  citation: 'Data centre power reliability in India: planning for cooling ride-through and recovery. Schneider Electric blog, 10 Nov 2026.'
+  url: https://blog.se.com/datacenter/2026/11/10/data-centre-power-reliability-in-india-planning-for-cooling-ride-through-and-recovery/
+  status: located_not_read
+- id: S62
+  citation: '4 tips for keeping your IT equipment cool when the power goes out (chiller restart 10 to 15 min; 4 to 5 min newer). Schneider Electric blog, 2013.'
+  url: https://blog.se.com/datacenter/2013/02/11/4-tips-for-keeping-your-it-equipment-cool-during-when-the-power-goes-out/
+  status: located_not_read
+- id: S63
+  citation: 'Speeding up those chiller restarts (13 min to under 3 min). Data Center Knowledge, 26 Oct 2009.'
+  url: https://datacenterknowledge.com/business/speeding-up-those-chiller-restarts
+  status: located_not_read
+- id: S64
+  citation: 'Trane rapid restart sales literature AC-SLB003-EN (above 80 % capacity at 160 s). Trane Technologies, 2024.'
+  url: https://elibrary.tranetechnologies.com/public/commercial-hvac/Literature/Sales/AC-SLB003-EN_10302024.pdf
+  status: located_not_read
+- id: S65
+  citation: 'Liquid vs air cooling: which is the capex winner? (2 MW study, USD/W). Schneider Electric blog, 24 Feb 2020.'
+  url: https://blog.se.com/datacenter/architecture/2020/02/24/liquid-vs-air-cooling-which-is-the-capex-winner/
+  status: located_not_read
+- id: S66
+  citation: 'Liquid cooling retrofits could cut AI data centre upgrade costs by around 80 % (STL Partners figures). Data Centre Review, Jun 2026.'
+  url: https://datacentrereview.com/2026/06/liquid-cooling-retrofits-could-cut-ai-data-centre-upgrade-costs-by-around-80/
+  status: located_not_read
+- id: S67
+  citation: 'NVIDIA Blackwell platform water efficiency and liquid cooling (120 kW rack; cooling cost per MW per year). NVIDIA blog, 2024.'
+  url: https://blogs.nvidia.com/blog/blackwell-platform-water-efficiency-liquid-cooling/
+  status: located_not_read
+- id: S68
+  citation: 'Gigawatt AI factories, OCP and Vera Rubin (45 °C liquid cooling; liquid-cooled busbar; NVL72). NVIDIA blog, Oct 2025.'
+  url: https://blogs.nvidia.com/blog/gigawatt-ai-factories-ocp-vera-rubin
+  status: located_not_read
+- id: S69
+  citation: 'Nvidia says hot climates may still need chillers (critique of zero-water claims). Quartz, 23 Jun 2026.'
+  url: https://qz.com/nvidia-liquid-cooled-data-center-water-use-062326
+  status: located_not_read
+- id: S70
+  citation: 'GTC 2026 chiller-free remark and chiller-maker share move. GCN.'
+  url: https://gcn.com/data-center-cooling-design-runs-liquid/22459/
+  status: located_not_read
+- id: S71
+  citation: "Nvidia staffer called Microsoft's cooling system for Blackwell GPUs 'wasteful,' internal email shows. Business Insider via AOL, 2025."
+  url: https://www.aol.com/articles/nvidia-staffer-called-microsofts-cooling-100001670.html
+  status: located_not_read
+- id: S72
+  citation: 'Practitioner post on a simulated CDU secondary pump loss in a 24-rack GB300 NVL72 hall at 40 °C supply (6 s to throttle, about 14 s to 95 °C). LinkedIn.'
+  url: https://cn.linkedin.com/in/sharon-ji-yygl
+  status: located_not_read
