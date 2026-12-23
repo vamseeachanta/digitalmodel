@@ -19,7 +19,9 @@ kept per thread, so only the thread running the test function earns credit, and 
 read is credited to the id of the record it returned, not to the caller's key
 (round 6). The window is also kept in the execution context, so an asyncio
 task created outside the test function (in a fixture or hook) earns nothing even
-when the test runs its loop (round 7). Reads in skip
+when the test runs its loop (round 7). Only the installed mapping itself earns
+credit, so reads from a copy of it (``copy.copy``, ``copy.deepcopy``) earn
+nothing (round 8). Reads in skip
 conditions, fixtures, hooks and other code outside the test function are
 ignored. Misses, writes, replacements, iteration and code that never runs are
 not reads either. At session end the plugin writes
@@ -44,7 +46,7 @@ import yaml
 
 _READS: set = set()  # ids read by test calls that passed
 _PENDING: dict = {}  # nodeid -> ids read by that test's call, awaiting its report
-_STATE: dict = {"error": None}
+_STATE: dict = {"error": None, "recorder": None}  # recorder: the installed mapping
 
 
 class _Window(threading.local):
@@ -82,6 +84,8 @@ class _RecordingVectors(dict):
         self._reference = reference
 
     def _credit(self, key, value) -> None:
+        if self is not _STATE["recorder"]:
+            return  # a copy of the mapping (copy.copy, copy.deepcopy) earns nothing (round 8)
         original = self._originals.get(key, _MISSING)
         nodeid = _WINDOW.nodeid
         if nodeid is not None and _CALLER.get() == nodeid and value is original and value == self._reference.get(key, _MISSING):
@@ -127,7 +131,7 @@ def pytest_collection_finish(session) -> None:
     if absent:
         _STATE["error"] = f"{runner.name}: VECTORS lacks enabled ids: {absent}"
         return
-    module.VECTORS = _RecordingVectors(vectors, _yaml_by_id())
+    _STATE["recorder"] = module.VECTORS = _RecordingVectors(vectors, _yaml_by_id())
     session.config.pluginmanager.add_hookcall_monitoring(_suspend, _resume)
 
 

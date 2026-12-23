@@ -606,11 +606,20 @@ class TestVectorFiles:
                      "    task.result()\n    loop.close()\n",
                      "\n\ndef test_loop(loop):\n    import asyncio\n"
                      "    loop.run_until_complete(asyncio.sleep(0))\n", id="fixture-task"),
+        # Round 8 review: a deep copy of the recording mapping, read by a passing test.
+        pytest.param("", "\n\nimport copy\n\n\n@pytest.fixture\ndef copied():\n"
+                     "    clone = copy.deepcopy(VECTORS)\n"
+                     '    assert clone["equivalent_radius_1"] is not VECTORS["equivalent_radius_1"]\n'
+                     "    return clone\n\n\ndef test_copy(copied):\n"
+                     '    assert copied["equivalent_radius_1"]\n', id="deepcopy"),
+        # The same with a shallow copy, which shares the record objects themselves.
+        pytest.param("", "\n\nimport copy\n\n\ndef test_copy():\n"
+                     '    assert copy.copy(VECTORS)["equivalent_radius_1"]\n', id="shallow-copy"),
     ])
     def test_own_runner_guard_rejects_hook_covering_renamed_test(self, tmp_path, conftest, extra):
-        """Regression (#5896 review rounds 5 and 7): the real runner with its radius test
-        renamed fails even when a conftest hook, or a fixture's asyncio task, reads that
-        id during a passing call."""
+        """Regression (#5896 review rounds 5, 7 and 8): the real runner with its radius test
+        renamed fails even when a conftest hook, a fixture's asyncio task, or a passing
+        test reading a copy of the mapping reads that id."""
         name, runner = next(iter(sorted(_OWN_RUNNER.items())))
         fixture = tmp_path / "fixtures" / "test_vectors" / "cathodic_protection" / name
         fixture.parent.mkdir(parents=True)
