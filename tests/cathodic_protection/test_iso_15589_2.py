@@ -158,6 +158,38 @@ class TestCheckProtectionPotential:
         assert anaerobic["criterion_min"] == pytest.approx(-0.900)
         assert check_protection_potential(-0.950, anaerobic=True)["pass"]
 
+    @pytest.mark.parametrize("electrode", ["SCE", "Ag/AgCl/seawater"])
+    @pytest.mark.parametrize(
+        ("measured", "anaerobic", "passes"),
+        [
+            (-0.895, True, False),   # 5 mV short of -0.900 (r4 review case)
+            (-0.900, True, True),    # anaerobic boundary
+            (-1.100, True, True),    # most negative boundary
+            (-1.101, True, False),
+            (-0.795, False, False),  # 5 mV short of -0.800
+            (-0.800, False, True),
+            (-1.100, False, True),
+        ],
+    )
+    def test_table_1_limits_hold_on_sce_and_its_seawater_equivalent(
+        self, electrode, measured, anaerobic, passes,
+    ):
+        """#4276 r4: Table 1 is on the SCE basis and treats Ag/AgCl/seawater as
+        equivalent, so neither gets the 0.250 - 0.241 = 0.009 V electrode shift."""
+        result = check_protection_potential(
+            measured, reference_electrode=electrode, anaerobic=anaerobic,
+        )
+        assert result["pass"] is passes
+        assert result["criterion_min"] == pytest.approx(-0.900 if anaerobic else -0.800)
+        assert result["criterion_max"] == pytest.approx(-1.100)
+
+    def test_other_electrodes_are_converted_from_the_table_basis(self):
+        """CSE is +0.316 V vs SHE, seawater Ag/AgCl +0.250: -0.900 - 0.066 = -0.966 V."""
+        result = check_protection_potential(-0.95, reference_electrode="CSE", anaerobic=True)
+        assert result["criterion_min"] == pytest.approx(-0.966)
+        assert result["criterion_max"] == pytest.approx(-1.166)
+        assert result["pass"] is False
+
     def test_adequately_protected(self):
         """-0.900 V is between -0.800 and -1.100 -> pass."""
         result = check_protection_potential(-0.900)

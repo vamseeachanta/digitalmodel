@@ -11,7 +11,9 @@ revision_note: >-
   #4276: the references no longer cite Table 1 for current densities, section
   5.2 for potentials or section 7.3 for temperature interpolation. Potentials
   are cited to ISO 15589-2:2004 Table 1 / 6.2.2; the 150/200 mA/m2 densities
-  and their interpolation are the module basis. No expected value changes.
+  and their interpolation are the module basis. Sections 8.2-8.5 of the 2004
+  edition cover anode manufacture; coating breakdown is cited to 6.5 and the
+  other design steps carry no clause locator. No expected value changes.
 legal_scan_passed: true
 category: "cathodic_protection"
 subcategory: "offshore_pipeline"
@@ -21,16 +23,16 @@ equations:
     description: "Initial current density interpolated between warm (150 mA/m2) and cold (200 mA/m2) (module basis; not an ISO 15589-2:2004 rule, whose Table 1 holds potential criteria, #4276)"
   - name: "Coating Breakdown Factor"
     latex: "f_c(t) = f_{ci} + (f_{cf} - f_{ci}) \\cdot \\frac{t}{T_{design}}"
-    description: "Linear interpolation of coating breakdown factor per ISO 15589-2 section 8.2"
+    description: "Linear interpolation of coating breakdown factor per ISO 15589-2:2004 6.5"
   - name: "Pipeline Current Demand"
     latex: "I_c = \\pi D L f_c i_c"
-    description: "Current demand for a coated pipeline section per ISO 15589-2 section 8.3"
+    description: "Current demand for a coated pipeline section (no clause locator verified)"
   - name: "Slender Stand-off Anode Resistance"
     latex: "R_a = \\frac{\\rho}{2\\pi L_a} \\left( \\ln\\frac{4L_a}{r_a} - 1 \\right)"
     description: "Long slender stand-off anode (L >= 4r) per ISO 15589-2 Annex A / DNV-RP-B401 Table 10-7"
   - name: "Anode Mass Requirement"
     latex: "M_a = \\frac{I_{mean} \\cdot T \\cdot 8760}{\\varepsilon \\cdot u_f}"
-    description: "Total anode mass requirement per ISO 15589-2 section 8.5"
+    description: "Total anode mass requirement (no clause locator verified)"
 inputs:
   - name: "Pipeline outer diameter"
     symbol: "D"
@@ -148,7 +150,6 @@ assumptions:
 references:
   - "ISO 15589-2:2004, Table 1 and 6.2.2 (protection potential criteria)"
   - "Initial current densities 150/200 mA/m2 and their 7-15 degC interpolation: module basis (iso_15589_2.IC_WARM, IC_COLD), not ISO 15589-2:2004 values or clauses (#4276)"
-  - "ISO 15589-2, Section 8.2 (coating breakdown)"
-  - "ISO 15589-2, Section 8.3 (pipeline current demand)"
-  - "ISO 15589-2, Section 8.4, Annex A (anode resistance)"
-  - "ISO 15589-2, Section 8.5 (mass requirement)"
+  - "ISO 15589-2:2004, 6.5 (coating breakdown)"
+  - "ISO 15589-2, Annex A (anode resistance)"
+  - "Current demand, anode output and mass: no clause locator; 2004 sections 8.2-8.5 are anode manufacture (#4276)"
