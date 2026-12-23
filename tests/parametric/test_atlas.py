@@ -117,11 +117,13 @@ def test_code_check_straddle_escalates():
     from digitalmodel.parametric.query import _handle_utilisation
 
     atlas = _code_check_atlas()
-    # weak section + load that drives utilisation to ~1.0: band must straddle 1.0
+    # weak section + load that drives utilisation to ~1.0: band must straddle 1.0.
+    # u = 1.1052520, e = 0.1528285: truth in u / (1 +/- e) = [0.959, 1.305]
+    # (#2122 r4; at 1600 kN, u = 1.1778 gives [1.022, 1.390], a decidable FAIL)
     result = _handle_utilisation(
         atlas,
         {"outer_diameter": 0.20, "wall_thickness": 0.015,
-         "effective_tension_kN": 1600, "bending_moment_kNm": 80, "smys": 359e6},
+         "effective_tension_kN": 1400, "bending_moment_kNm": 80, "smys": 359e6},
     )
     assert result["in_range"] is False
     assert "straddles" in result["reason"]
@@ -407,8 +409,9 @@ def test_query_band_uses_local_not_global_error():
     assert local <= atlas.max_rel_error + 1e-12
     result = _handle_value(atlas, point)
     v, (lo, hi) = result["value"], result["confidence"]["band"]
-    # band half-width reflects the LOCAL error at this point
-    assert hi - v == pytest.approx(v * local, rel=1e-6)
+    # band reflects the LOCAL error at this point; the error is relative to
+    # the reference, so the truth lies in v / (1 +/- e) (#2122 r4)
+    assert (lo, hi) == pytest.approx((v / (1 + local), v / (1 - local)), rel=1e-9)
     assert "local interp error" in result["confidence"]["basis"]
 
 

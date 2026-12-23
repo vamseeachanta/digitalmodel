@@ -65,6 +65,11 @@ def test_documented_mesh_to_spec_example_runs_offline(documented_example):
     # z=[-2, 0]. The example labels its use for inertia as an estimate.
     assert spec.vessel.inertia.centre_of_gravity == [5.0, 0.0, -1.0]
     assert spec.vessel.inertia.cog_z == -1.0
+    # Uniform solid box about its centroid, k² = (a² + b²) / 12.
+    assert spec.vessel.inertia.radii_of_gyration == pytest.approx(
+        [(n / 12) ** 0.5 for n in (20, 104, 116)], abs=0.0005
+    )
+    assert "uncited-estimate:vessel.inertia" not in spec.metadata.tags
     assert spec.vessel.inertia.mode == "free_floating"
     assert "[OK] Resolved diffraction spec." in result.output
 
@@ -79,9 +84,6 @@ def test_documented_example_records_assumptions(documented_example, monkeypatch)
         if line.startswith("  - ")
     }
     estimated = {
-        "vessel.inertia.mass",
-        "vessel.inertia.centre_of_gravity",
-        "vessel.inertia.radii_of_gyration",
         "vessel.inertia.cog_z",
     }
     defaults = {
@@ -109,3 +111,19 @@ def test_documented_example_records_assumptions(documented_example, monkeypatch)
     repeated = CliRunner().invoke(cli, arguments)
     assert repeated.exit_code == 0, repeated.output
     assert repeated.output == result.output
+
+
+def test_documented_example_validates_and_packages_offline(documented_example):
+    output_dir, _, _ = documented_example
+    spec = str(output_dir / "spec.yml")
+    runner = CliRunner()
+    result = runner.invoke(cli, ["validate-spec", spec])
+    assert result.exit_code == 0, result.output
+    assert "[OK] Spec is valid." in result.output
+    package = output_dir / "pkg"
+    result = runner.invoke(cli, [
+        "run-orcawave", spec, "-o", str(package), "--dry-run", "--no-validate",
+    ])
+    assert result.exit_code == 0, result.output
+    assert "[DRY_RUN]" in result.output
+    assert (package / "box.gdf").is_file()

@@ -1,0 +1,1 @@
+- pyHAMS pilot `scripts/oss_pilots/pyhams_cylinder_pilot.py`: heave added mass and damping of the case 2.1 cylinder at 10 m depth agree with the analytical solution within 3.2 % and 4.8 %; pyhams 1.3.1 writes a negative depth that HAMS reads as infinite depth (#5779).

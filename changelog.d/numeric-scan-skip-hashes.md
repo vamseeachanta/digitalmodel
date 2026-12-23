@@ -1,0 +1,1 @@
+- The numeric-text scan (`scripts/legal/check_numeric_text.py`) skips content-hash strings: values under hash-named keys such as `file_sha256`, and 40- or 64-character hexadecimal strings. Refreshed implementation-map hashes no longer fail Quality Gates; numbers under such keys are still compared.
