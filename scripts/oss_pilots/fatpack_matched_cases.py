@@ -58,19 +58,20 @@ FATPACK_VERSION_TESTED = "0.8.3"
 ASTM_FIG6 = [-2.0, 1.0, -3.0, 5.0, -1.0, 3.0, -4.0, 4.0, -2.0]
 ASTM_FIG6_TABLE = {3.0: 0.5, 4.0: 1.5, 6.0: 0.5, 8.0: 1.0, 9.0: 0.5}
 
-#: Pathological histories and their hand counts (range -> cycles).
+#: Pathological histories and their hand counts ((range, mean) -> cycles).
 #: constant, one point: no reversal, so no range to count.
-#: two points, monotonic: one range from first to last point, a half cycle.
+#: two points (0, 10): one half cycle, range 10, mean (0 + 10) / 2 = 5.
+#: monotonic 0..9: one half cycle, range 9, mean (0 + 9) / 2 = 4.5.
 #: plateau [0, 5, 5, 5, -3, -3, 2, 2]: reversals 0, 5, -3, 2; no closed loop;
-#: residue ranges 5, 8, 5 counted as half cycles.
-#: alternating +-1 (1000 points): reversals at every point; every inner
-#: two-reversal range closes as a full cycle of 2.
+#: halves (5, 2.5), (8, 1) and (5, -0.5). The two range-5 halves have
+#: different means and stay separate.
 PATHOLOGICAL = {
     "constant (10 x 5.0)": ([5.0] * 10, {}),
     "one point": ([3.0], {}),
-    "two points (0, 10)": ([0.0, 10.0], {10.0: 0.5}),
-    "monotonic 0..9": ([float(i) for i in range(10)], {9.0: 0.5}),
-    "plateaus": ([0.0, 5.0, 5.0, 5.0, -3.0, -3.0, 2.0, 2.0], {5.0: 1.0, 8.0: 0.5}),
+    "two points (0, 10)": ([0.0, 10.0], {(10.0, 5.0): 0.5}),
+    "monotonic 0..9": ([float(i) for i in range(10)], {(9.0, 4.5): 0.5}),
+    "plateaus": ([0.0, 5.0, 5.0, 5.0, -3.0, -3.0, 2.0, 2.0],
+                 {(5.0, -0.5): 0.5, (5.0, 2.5): 0.5, (8.0, 1.0): 0.5}),
     "empty": ([], {}),
 }
 
@@ -293,8 +294,8 @@ def stress_grid(detail: str, env: str) -> np.ndarray:
     knee is at 1e6 cycles, so the anchor lies on the extrapolated first
     segment: F with CP 10^((11.455 - 7) / 3) = 30.549 MPa, against
     41.515 MPa on the curve at 1e7 cycles and 65.816 MPa at the knee. The
-    grid crosses the knee in every environment (knee at 2.154 x the anchor
-    with CP for m1 = 3).
+    grid crosses the knee in both bilinear environments (knee at 2.154 x the
+    anchor with CP for m1 = 3, 1.778 x for m1 = 4); free corrosion has no knee.
     """
     log_a1, m1, _ = _first_segment(detail, env)
     s7 = 10 ** ((log_a1 - 7.0) / m1)
@@ -364,11 +365,11 @@ def counting_rows() -> list[Row]:
                         f"{ca:g}", f"{cb:g}", same, "tables identical" if same else "tables differ"))
     for name, (y, hand) in PATHOLOGICAL.items():
         try:
-            ta = table(ours_rows(y))
-            sa = _fmt_table(ta)
+            ta = table_with_means(ours_rows(y))
+            sa = _fmt_means(ta)
         except ValueError as exc:
             ta, sa = None, f"ValueError: {exc}"
-        tb = table(fatpack_exact(y))
+        tb = table_with_means(fatpack_exact(y))
         adapter = exact_reversals(y).size < 2
         ok_a = ta is not None and tables_equal(ta, hand)
         ok_b = tables_equal(tb, hand)
@@ -378,7 +379,7 @@ def counting_rows() -> list[Row]:
         if adapter:
             note = "; ".join(x for x in (note, "fatpack side: the adapter returns no cycle "
                                          "before fatpack's kernel is called") if x)
-        rows.append(Row("pathological", name, "range: cycles", _fmt_table(hand), sa, _fmt_table(tb),
+        rows.append(Row("pathological", name, "(range, mean): cycles", _fmt_means(hand), sa, _fmt_means(tb),
                         same, note))
     for name, y in {"NaN inside": [0.0, 5.0, float("nan"), -3.0, 2.0],
                     "inf inside": [0.0, float("inf"), 1.0]}.items():

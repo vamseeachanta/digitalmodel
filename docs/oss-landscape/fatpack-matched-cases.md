@@ -39,8 +39,8 @@ returns one half cycle of 2.0 for `[0, 5, NaN, -3, 2]` (issue #5966).
 Reasons for keeping digitalmodel's code:
 
 1. Counting: identical (range, mean, count) tables on every finite history
-   tried with at least two reversals, including 1e7 samples (compared
-   outside the timer). The constant and one-point histories are the two
+   tried with at least two reversals, including 1e7 samples (digitalmodel
+   and fatpack only, compared outside the timer). The constant and one-point histories are the two
    finite exceptions (#5965). digitalmodel is 1.4 to 4.1 times faster than
    fatpack's exact path in one run on one machine (Table 4). fatpack adds no independent value in
    production beyond the cross-check it already supplies.
@@ -76,7 +76,9 @@ PyPI into a disposable environment only.
   Sec. 5.4.4, the digitalmodel convention). S-N curves:
   `BiLinearEnduranceCurve(Sc = S at the knee, Nc = Nd = knee cycles)` from
   log a1 and m1, and `LinearEnduranceCurve` for free corrosion.
-- Agreement: identical (range, mean, count) tables for counting; relative
+- Agreement: identical (range, mean, count) tables for counting, including
+  the pathological histories, whose hand counts are kept as
+  (range, mean) -> cycles so that a wrong mean fails; relative
   difference at most 1e-9 for endurances and Miner sums.
 - References: the ASTM E1049-85 Fig. 6 (range, mean, count) table committed
   as `counting_contract.CONTRACT_EXACT`, hand counts below and the
@@ -98,11 +100,11 @@ PyPI into a disposable environment only.
 | Counting | Sine 0.1 Hz plus noise, 2e4, seed 7 | | 6 622 | 6 622, same table | yes |
 | Counting | Random walk, 1e4, seed 5 | | 2 490 | 2 490, same table | yes |
 | Counting | Alternating +1, -1, 1 000 points | 499 x 2: 1, plus 0.5 | 499.5 | 499.5, same table | yes |
-| Pathological | Constant, 10 x 5.0 | no cycle | 0: 0.5 | no cycle (adapter; kernel not called) | no (#5965) |
-| Pathological | One point | no cycle | 0: 0.5 | no cycle (adapter; kernel not called) | no (#5965) |
-| Pathological | Two points (0, 10) | 10: 0.5 | 10: 0.5 | 10: 0.5 | yes |
-| Pathological | Monotonic 0 to 9 | 9: 0.5 | 9: 0.5 | 9: 0.5 | yes |
-| Pathological | Plateaus `[0, 5, 5, 5, -3, -3, 2, 2]` | 5: 1, 8: 0.5 | same | same | yes |
+| Pathological | Constant, 10 x 5.0 | no cycle | (0, 5): 0.5 | no cycle (adapter; kernel not called) | no (#5965) |
+| Pathological | One point | no cycle | (0, 3): 0.5 | no cycle (adapter; kernel not called) | no (#5965) |
+| Pathological | Two points (0, 10) | (range, mean): count (10, 5): 0.5 | same | same | yes |
+| Pathological | Monotonic 0 to 9 | (9, 4.5): 0.5 | same | same | yes |
+| Pathological | Plateaus `[0, 5, 5, 5, -3, -3, 2, 2]` | (5, 2.5), (8, 1), (5, -0.5): 0.5 each | same | same | yes |
 | Pathological | Empty | no cycle | no cycle | no cycle (adapter; kernel not called) | yes |
 | Pathological | NaN inside `[0, 5, NaN, -3, 2]` | refuse | ValueError naming NaN | `find_rainflow_ranges` ValueError (unrelated message); `find_reversals` returns `[nan, nan]` | yes |
 | Pathological | Infinity inside `[0, inf, 1]` | refuse | ValueError naming infinity | as for NaN | yes |
@@ -120,8 +122,12 @@ Table 1. Matched cases, 45 of 64 agree (counting 9 of 9, pathological 6 of
 digitalmodel with fatpack; the Reference column is the separate check
 against the hand value. Rows marked "adapter" are produced by the script's
 fatpack adapter, not by fatpack's kernel. Long histories outside the count:
-Gaussian 3e5 points (seed 12, in the test) and 1e7 points (seed 10, the
-timing history, compared outside the timer) also give identical tables.
+Gaussian 3e5 points (seed 12, in the test: 99 829 cycles, all three
+counters) and 1e7 points (seed 10, the timing history, compared outside the
+timer; digitalmodel and fatpack only) also give identical tables. The
+script's three-point counter covers the nine counting histories, the
+two-point, monotonic and plateau histories and the 3e5 history, not the 1e7
+history.
 Random histories in MPa: Gaussian standard deviation 20, uniform on
 [-50, 50], integers on [-5, 5]. S-N columns give the difference
 N / N_hand - 1 over 8 stress ranges from 0.5 to 5 times an anchor stress:
@@ -130,7 +136,7 @@ cycles. In air that is the knee stress. With CP the knee is at 1e6 cycles,
 so the anchor lies on the extrapolated first segment (F with CP:
 10^((11.455 - 7) / 3) = 30.549 MPa, against 41.515 MPa on the curve at 1e7
 cycles and 65.816 MPa at the knee); the grid still crosses the knee for
-every class. Broadband Miner references: the script's three-point count with
+every class in both bilinear environments; free corrosion has no knee. Broadband Miner references: the script's three-point count with
 the tabulated segments. Both mixed-segment totals miss the hand sum:
 digitalmodel overstates and fatpack understates it. fatpack's counts on
 digitalmodel's curve give digitalmodel's sum to 1e-12, so the differences
@@ -167,11 +173,12 @@ cycles. Free corrosion has one slope (m = 3) and no knee.
   no cycle before fatpack's kernel is called (also for the empty history);
   a kernel that raises leaves those three results unchanged (test).
 - Two points and monotonic: reversals are the two end points; the single
-  range is a residue range, one half cycle (10 and 9).
+  range is a residue range, one half cycle: (10, 5) and (9, 4.5).
 - Plateaus: plateaus collapse to one point, reversals 0, 5, -3, 2. Three-point
-  test on (0, 5, -3): Y = 5 contains the start, X = 8 >= Y, count 5 as a half
-  cycle and drop 0. (5, -3, 2): X = 5 < Y = 8, no count. End: residue ranges
-  8 and 5 as half cycles. Total 5: 1.0 cycle, 8: 0.5 cycle.
+  test on (0, 5, -3): Y = 5 contains the start, X = 8 >= Y, count (5, 2.5)
+  as a half cycle and drop 0. (5, -3, 2): X = 5 < Y = 8, no count. End:
+  residue halves (8, 1) and (5, -0.5). The two range-5 halves have different
+  means and are compared separately.
 - Alternating +1, -1 (1 000 points, 999 ranges of 2): 499 closed cycles and
   one residue range, 499.5 cycles.
 - Miner, D air: 2e5 x 120^3 / 10^12.164 + 1e6 x 60^3 / 10^12.164 +

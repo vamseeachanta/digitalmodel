@@ -97,9 +97,39 @@ def test_script_reversal_finder_refuses_non_finite(y):
 
 @pytest.mark.parametrize("name", ["two points (0, 10)", "monotonic 0..9", "plateaus", "empty"])
 def test_pathological_histories_match_the_hand_count(name):
+    """(range, mean) -> cycles, so a wrong mean fails; the three-point counter agrees too."""
     y, hand = mc.PATHOLOGICAL[name]
-    assert mc.tables_equal(mc.table(mc.ours_rows(y)), hand)
-    assert mc.tables_equal(mc.table(mc.fatpack_exact(y)), hand)
+    assert all(isinstance(k, tuple) for k in hand)
+    assert mc.tables_equal(mc.table_with_means(mc.ours_rows(y)), hand)
+    assert mc.tables_equal(mc.table_with_means(mc.fatpack_exact(y)), hand)
+    assert mc.tables_equal(mc.table_with_means(mc.astm_three_point_rows(y)), hand)
+
+
+def test_plateau_hand_count_keeps_the_two_range_5_halves_apart():
+    """Reversals 0, 5, -3, 2: halves (5, 2.5), (8, 1), (5, -0.5)."""
+    assert mc.PATHOLOGICAL["plateaus"][1] == {(5.0, -0.5): 0.5, (5.0, 2.5): 0.5, (8.0, 1.0): 0.5}
+
+
+@pytest.mark.parametrize("name,bad", [("two points (0, 10)", [(10.0, 99.0, 0.5)]),
+                                      ("plateaus", [(5.0, 2.5, 0.5), (8.0, 1.0, 0.5), (5.0, 2.5, 0.5)])])
+def test_pathological_report_row_detects_a_wrong_mean(name, bad, monkeypatch):
+    """Same ranges and counts, wrong mean: the report row must disagree and say so."""
+    original = mc.fatpack_exact
+    y = mc.PATHOLOGICAL[name][0]
+
+    def wrong_mean(h):
+        return bad if list(h) == list(y) else original(h)
+
+    monkeypatch.setattr(mc, "fatpack_exact", wrong_mean)
+    row = next(r for r in mc.counting_rows() if r.case == name)
+    assert not row.agree
+    assert "fatpack differs from the hand count" in row.note
+
+
+@pytest.mark.parametrize("name", ["two points (0, 10)", "monotonic 0..9", "plateaus", "empty"])
+def test_pathological_report_rows_agree_on_the_real_counts(name):
+    row = next(r for r in mc.counting_rows() if r.case == name)
+    assert row.agree and "differs" not in row.note
 
 
 @pytest.mark.parametrize("name", ["constant (10 x 5.0)", "one point"])
@@ -107,8 +137,15 @@ def test_no_reversal_histories_adapter_counts_nothing(name):
     y, hand = mc.PATHOLOGICAL[name]
     assert hand == {}
     assert mc.fatpack_exact(y) == []
-    # digitalmodel emits one zero-range half cycle (counting_contract treats it as inert).
-    assert mc.table(mc.ours_rows(y)) == {0.0: 0.5}
+    # digitalmodel emits one zero-range half cycle at the constant value (counting_contract treats it as inert).
+    assert mc.table_with_means(mc.ours_rows(y)) == {(0.0, y[0]): 0.5}
+
+
+def test_int32_plateau_history_keeps_the_means():
+    y, hand = mc.PATHOLOGICAL["plateaus"]
+    yi = np.asarray(y, np.int32)
+    for rows in (mc.ours_rows(yi), mc.fatpack_exact(yi), mc.astm_three_point_rows(yi)):
+        assert mc.tables_equal(mc.table_with_means(rows), hand)
 
 
 @pytest.mark.parametrize("name", ["constant (10 x 5.0)", "one point", "empty"])
@@ -122,9 +159,25 @@ def test_no_reversal_rows_come_from_the_adapter_not_fatpack(name, monkeypatch):
     assert mc.fatpack_exact(mc.PATHOLOGICAL[name][0]) == []
 
 
+#: #5965 while open: range 0 binned at (1/20)/2 = 0.025 MPa, D air second segment,
+#: 0.5 * 0.025^5 / 10^15.606 = 1.20967873908e-24.
+ZERO_RANGE_DAMAGE = 1.20967873908e-24
+
+
 def test_zero_range_half_cycle_damage_value():
-    """#5965: the 20-bin histogram places range 0 at 0.025 MPa; 0.5 * 0.025^5 / 10^15.606."""
-    assert 0.5 * 0.025**5 / 10**15.606 == pytest.approx(1.20968e-24, rel=1e-5)
+    """#5965: hand arithmetic; abs=0 so that 0 or 1e-13 cannot pass."""
+    assert 0.5 * 0.025**5 / 10**15.606 == pytest.approx(ZERO_RANGE_DAMAGE, rel=1e-5, abs=0.0)
+    assert 0.0 != pytest.approx(ZERO_RANGE_DAMAGE, rel=1e-5, abs=0.0)
+    assert 1e-13 != pytest.approx(ZERO_RANGE_DAMAGE, rel=1e-5, abs=0.0)
+
+
+@pytest.mark.parametrize("y", [np.full(100, 50.0), np.array([50.0]), np.full(10, 5, np.int32)],
+                         ids=["constant", "one point", "constant int32"])
+def test_no_reversal_fatigue_life_damage_while_5965_open(y):
+    """Records the defect's actual magnitude; when #5965 is fixed this fails with the xfail below."""
+    from digitalmodel.fatigue.rainflow import fatigue_life
+
+    assert fatigue_life(y, "D")["damage"] == pytest.approx(ZERO_RANGE_DAMAGE, rel=1e-5, abs=0.0)
 
 
 @pytest.mark.xfail(strict=True, reason="#5965: zero range binned at 0.025 MPa gives non-zero damage")
@@ -161,8 +214,12 @@ def test_registered_pypi_rainflow_path_refuses_nan():
 
 
 def test_long_history_counts_identical():
+    """3e5 samples: digitalmodel, fatpack and the script's three-point counter (99 829 cycles)."""
     y = mc.gaussian(300_000, 12)
-    assert mc.tables_equal(mc.table_with_means(mc.ours_rows(y)), mc.table_with_means(mc.fatpack_exact(y)))
+    ours = mc.table_with_means(mc.ours_rows(y))
+    assert mc.tables_equal(ours, mc.table_with_means(mc.fatpack_exact(y)))
+    assert mc.tables_equal(ours, mc.table_with_means(mc.astm_three_point_rows(y)))
+    assert sum(ours.values()) == pytest.approx(99_829, abs=1e-6)
 
 
 # -- S-N curves -------------------------------------------------------------
