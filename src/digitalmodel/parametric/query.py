@@ -9,6 +9,7 @@ interpolation and the out-of-range rail live in Atlas.predict and are shared.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Callable
 
@@ -136,7 +137,25 @@ def _escalation(atlas: Atlas, reason: str) -> dict[str, Any]:
     }
 
 
-def _unvalidated(atlas: Atlas, e: float) -> dict[str, Any] | None:
+def _undefined_without_evidence(atlas: Atlas,
+                                local_error: Callable[[], float]) -> dict[str, Any] | None:
+    """Escalation for an unvalidated atlas whose local error is undefined, else None.
+
+    A generator record whose hold-outs have no defined error, or an undefined
+    interval, gives an infinite local error (#2122 r3); that escalates as
+    ``_error_escalation`` does for a validated atlas. A record that is not a
+    mapping, or that states ``status: unavailable``, holds no generator
+    evidence to read: it is classified first and its local errors are never
+    consulted (#5744 after-merge read), so it is withheld inside coverage.
+    """
+    v = atlas.validation
+    if not isinstance(v, Mapping) or v.get("status") == "unavailable":
+        return None
+    e = local_error()
+    return _error_escalation(atlas, e) if math.isinf(e) else None
+
+
+def _unvalidated(atlas: Atlas, local_error: Callable[[], float]) -> dict[str, Any] | None:
     """Withheld verdict for an in-coverage point without validation evidence (#2118).
 
     Without held-out validation evidence the interpolation error is unknown,
@@ -144,17 +163,14 @@ def _unvalidated(atlas: Atlas, e: float) -> dict[str, Any] | None:
     the atlas. The point is still inside the atlas coverage: ``in_range``
     stays True, so the router's out-of-range policy (escalate or error) does
     not apply, and ``validation_available`` is False with the missing
-    evidence named in ``reason``.
-
-    A generator record whose hold-outs have no defined error gives an
-    infinite local error ``e`` (#2122 r3); that escalates as an undefined
-    error, as ``_error_escalation`` does for a validated atlas.
+    evidence named in ``reason``. ``local_error`` is called only when the
+    record may hold generator evidence (``_undefined_without_evidence``).
     """
     reason = atlas.validation_unavailable_reason
     if reason is None:
         return None
-    if math.isinf(e):
-        return _error_escalation(atlas, e)
+    if (bad := _undefined_without_evidence(atlas, local_error)) is not None:
+        return bad
     return {
         "value": None,
         "in_range": True,
@@ -266,7 +282,8 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         if not prediction.in_range:
             return _escalation(atlas, prediction.reason)
         total_damage += prediction.value
-    unvalidated = _unvalidated(atlas, max(atlas.local_error({**shared, **b}) for b in bins))
+    unvalidated = _unvalidated(
+        atlas, lambda: max(atlas.local_error({**shared, **b}) for b in bins))
     if unvalidated is not None:
         return unvalidated
 
@@ -350,7 +367,7 @@ def _handle_utilisation(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     prediction = atlas.predict(point)
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
-    unvalidated = _unvalidated(atlas, atlas.local_error(point))
+    unvalidated = _unvalidated(atlas, lambda: atlas.local_error(point))
     if unvalidated is not None:
         return unvalidated
     u = prediction.value
@@ -371,7 +388,7 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     # Evidence first: without validation no verdict is decidable, whatever the
     # capacity. Then a non-positive capacity at an in-grid point is still
     # inside the coverage; only the utilisation is undefined (#5744 review r3).
-    unvalidated = _unvalidated(atlas, atlas.local_error(point))
+    unvalidated = _unvalidated(atlas, lambda: atlas.local_error(point))
     if unvalidated is not None:
         return unvalidated
     capacity = prediction.value
@@ -403,13 +420,16 @@ def _handle_value(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
         return _escalation(atlas, prediction.reason)
     v = prediction.value
     reason = atlas.validation_unavailable_reason
-    e = atlas.local_error(point)
-    if reason is not None and math.isinf(e):
-        return _error_escalation(atlas, e)  # #2122 r3, as in _unvalidated
     if reason is not None:
+        # #2122 r3, as in _unvalidated; non-mappings and an explicit
+        # unavailable status are classified before any local error is read.
+        if (bad := _undefined_without_evidence(
+                atlas, lambda: atlas.local_error(point))) is not None:
+            return bad
         # #2118: no held-out evidence means the error is unknown, not zero.
         confidence = {"band": None, "basis": f"validation unavailable: {reason}"}
     else:
+        e = atlas.local_error(point)
         if (bad := _error_escalation(atlas, e)) is not None:
             return bad
         confidence = {"band": _truth_band(v, e),
@@ -442,7 +462,7 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     if not prediction.in_range:
         return _escalation(atlas, prediction.reason)
     annual = prediction.value
-    unvalidated = _unvalidated(atlas, atlas.local_error(point))
+    unvalidated = _unvalidated(atlas, lambda: atlas.local_error(point))
     if unvalidated is not None:
         return unvalidated
     required = float(point["design_life_years"]) * float(point["dff"])
