@@ -115,8 +115,9 @@ class TestOrcaWaveMCPIntegration(_IsolatedCwd):
         # Start server
         self.loop.run_until_complete(server.start())
         
-        # Check connection
-        self.assertTrue(server.is_connected)
+        # Check connection: connect() was really called and its boolean kept
+        mock_instance.connect.assert_called_once_with()
+        self.assertIs(server.is_connected, True)
     
     def test_progress_tracker(self):
         """Test progress tracking functionality"""
