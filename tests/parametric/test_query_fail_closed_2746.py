@@ -296,6 +296,7 @@ def test_chain_pass_bin_alone_is_a_pass(chain_atlas):
 
     result = _HANDLERS["mooring_fatigue"](chain_atlas, {
         **_CHAIN, "tension_range_bins": [dict(_CHAIN_PASS_BIN)]})
+    assert result["in_range"] is True, result.get("reason")
     assert result["total_damage"] == pytest.approx(1.0e6 * 11.0**3 / 6.0e10, rel=1e-9, abs=0.0)
     assert result["dff_margin"] == pytest.approx(25.0 / 0.0221833333 / 125.0, rel=1e-8)
     assert result["screening_status"] == "pass"
