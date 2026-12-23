@@ -72,15 +72,44 @@ Table 2. EPP reeling cycle for the illustrative tube; values from
 `reeling_cycle`, checked in `tests/pipelay/test_reeling_cycle.py` (fibre
 model against Masing's rule, outer-fibre strains by hand).
 
+## Third slice: residual curvature against the straightener setting
+
+`residual_curvature_after_straightener` gives the residual curvature after the
+reel bend, a straightener bend to a stated curvature and elastic release
+(Masing reverse curve). `straightener_sensitivity` tabulates it for a list of
+settings with the equivalent efficiency `1 - residual / kappa_reel`, the
+quantity `run_reel_lay` takes as the fixed input `straightener_efficiency`.
+
+| Straightener curvature (1/m) | Residual curvature (1/m) | Equivalent efficiency |
+|---|---|---|
+| 0 (straightened to zero curvature) | 0.02085 | 0.833 |
+| -0.0100 | 0.01092 | 0.913 |
+| -0.01994 (zero-residual setting -5 %) | 0.00104 | 0.992 |
+| -0.02098 (zero-residual setting) | 0 | 1.000 |
+| -0.02203 (zero-residual setting +5 %) | -0.00104 | 1.008 |
+
+Table 3. EPP straightener sensitivity for the illustrative tube, reel curvature
+0.125 1/m; values from `straightener_sensitivity`, checked against the fibre
+model in `tests/pipelay/test_reeling_cycle.py`.
+
+Near the zero-residual setting the residual changes by about 0.995 1/m per
+1/m of straightener curvature (slope `1 - M'/EI`; only the elastic core
+stiffens the reverse-plastic section). A 5 % error in the setting gives a
+residual of about 1 % of the reel curvature (efficiency 0.992 or 1.008). The
+fixed 0.95 of the template corresponds to a straightener curvature between
+-0.010 and -0.020 1/m for this tube; it is not established as a design value,
+because the EPP model omits hardening.
+
 ## Next slices (not established)
 
 1. Kinematic hardening (Ramberg-Osgood) in the fibre model, and a cycle with
    an aligner bend. The EPP residual curvature is not established as a design
    value: it is very sensitive to the reverse bend near the zero-residual
    setting, and hardening changes it.
-2. Accumulated plastic strain per step as the ECA input; residual curvature and
-   out-of-straightness against the straightener setting, replacing the fixed
-   efficiency in `run_reel_lay`.
+2. Accumulated plastic strain per step as the ECA input; out-of-straightness
+   from the residual curvature; use of `straightener_sensitivity` in
+   `run_reel_lay` in place of the fixed efficiency (residual curvature against
+   the setting is delivered in the third slice).
 3. Liner screen for mechanically lined pipe (second cue on #5870), once the
    section history exists. The wrinkle-onset criterion needs a public source
    before use.

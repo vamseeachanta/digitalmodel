@@ -156,8 +156,10 @@ class FreespanVIVFatigue:
         )
         il_A = amp.il_amplitude_over_D()
         cf_A = amp.cf_amplitude_over_D(alpha=alpha, KC=KC)
-        il_sigma = amp.stress_from_amplitude(il_A, freq.fn_IL_hz, mode="IL")
-        cf_sigma = amp.stress_from_amplitude(cf_A, freq.fn_CF_hz, mode="CF")
+        # S_eff = S x SCF x gamma_s (F105 2006 Sec. 4; #1732); both default to 1.0.
+        factor = inp.stress_concentration_factor * inp.gamma_s
+        il_sigma = amp.stress_from_amplitude(il_A, freq.fn_IL_hz, mode="IL") * factor
+        cf_sigma = amp.stress_from_amplitude(cf_A, freq.fn_CF_hz, mode="CF") * factor
 
         # 4 — Fatigue: sum IL and CF contributions (F105 Sec 7.3)
         # D_total = D_IL + D_CF  (both modes contribute to Miner sum)
@@ -205,6 +207,43 @@ class FreespanVIVFatigue:
             allowable_span_criterion=limits.criterion,
             wave_fatigue_check_required=allow.wave_fatigue_check_required,
         )
+
+    def assess_modes(
+        self,
+        modes,
+        *,
+        gamma_s: float | None = None,
+        psi_alpha_IL: float = 1.0,
+    ):
+        """Damage from FE modes in place of the beam formula (#3839, first slice).
+
+        ``modes`` is a sequence of :class:`span_modes.SpanMode` (or a table loaded with
+        :func:`span_modes.load_span_modes`). Each mode's response amplitude A/D comes from the
+        F105 response model at that mode's own frequency (reduced velocity); the cross-flow
+        model already includes R_k, so R_k = 1 in the stress range. The stress range is
+        F105 Sec. 4: ``2 A (A/D) psi_alpha,IL gamma_s`` (IL) or ``2 A (A/D) R_k gamma_s`` (CF).
+        ``gamma_s`` defaults to ``PipeSpanInput.gamma_s``; a value passed here replaces it.
+        The input's ``stress_concentration_factor`` multiplies each stress range, as in
+        :meth:`assess`; leave it at 1.0 when the FE unit stresses already include the detail
+        SCF. Both are resolved once, by :func:`span_modes.modal_fatigue`. The multi-mode total
+        is the independent-mode approximation (see ``ModalFatigueResult.method``), not the
+        F105 Appendix A combination.
+        One current speed; wave scatter and direct wave loading are not included.
+        """
+        from .span_modes import modal_fatigue, span_modes
+
+        modes = span_modes(modes)
+        inp, alpha, KC = self._resolve_wave_input()
+        freq = SpanNaturalFrequency(inp).compute()
+        amplitudes = []
+        for mode in modes:
+            f = mode.frequency_hz
+            Ks = SpanOnsetScreening(inp, f, f, freq.m_effective_kgm).screening_flags().Ks
+            amp = SpanVIVAmplitude(inp, Ks, f, f, freq.EI_Nm2, freq.m_effective_kgm)
+            amplitudes.append(amp.il_amplitude_over_D() if mode.direction == "IL"
+                              else amp.cf_amplitude_over_D(alpha=alpha, KC=KC))
+        return modal_fatigue(inp, modes, amplitudes, R_k=1.0, psi_alpha_IL=psi_alpha_IL,
+                             gamma_s=gamma_s)
 
     def resolved_input(self) -> PipeSpanInput:
         """Input copy with the wave induced velocity resolved from the sea state."""
