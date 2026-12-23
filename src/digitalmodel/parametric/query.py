@@ -275,8 +275,9 @@ def _load_conflict(atlas: Atlas, point: dict[str, Any],
 def _life_and_dff(point: dict[str, Any]) -> tuple[float, float, str | None]:
     """Design life and DFF as positive finite numbers, or the reason to escalate.
 
-    Review round 4, item 2: YAML ``dff: true`` read as 1.0 and ``design_life_years: .inf``
-    gave an infinite margin; either turned a failing fatigue query into a pass.
+    Review round 4, item 2: YAML ``dff: true`` read as 1.0 and turned a failing fatigue
+    query into a pass. ``design_life_years: .inf`` gave an infinite bin margin with a
+    NaN band and a fail, and an annual margin of 0 and a fail: a verdict with no basis.
     """
     values = []
     for key in ("design_life_years", "dff"):
@@ -318,13 +319,9 @@ def _handle_fatigue_bins(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]:
     e = max(atlas.local_error(query) for query in queries)
     # Bin history: D is the damage over the design life, so life = L / D and the
     # margin 1 / (DFF x D), in which the design life cancels (review round 4, item 1).
-    if total_damage <= 0:
-        life = margin = math.inf
-    else:
-        life = _quotient(design_life, total_damage)
-        margin = _quotient(1.0, dff * total_damage)
-    return _life_result(atlas, life, design_life * dff, margin, design_life, dff, e,
-                        {"total_damage": total_damage})
+    return _life_result(atlas, total_damage, _quotient(design_life, total_damage),
+                        design_life * dff, _quotient(1.0, dff * total_damage),
+                        design_life, dff, e, {"total_damage": total_damage})
 
 
 def _quotient(numerator: float, denominator: float) -> float | None:
@@ -340,21 +337,30 @@ def _normal(number: float) -> bool:
     return sys.float_info.min <= number < math.inf
 
 
-def _life_result(atlas: Atlas, life: float | None, required: float, margin: float | None,
-                 design_life: float, dff: float, e: float,
+def _life_result(atlas: Atlas, damage: float, life: float | None, required: float,
+                 margin: float | None, design_life: float, dff: float, e: float,
                  extra: dict[str, Any]) -> dict[str, Any]:
     """Fatigue-life verdict shared by the bin and annual-damage handlers.
 
     Each handler computes its own life and margin from its own damage measure,
     checking every denominator before it divides (review round 5, item 2): an
     annual rate multiplied by the design life lost precision at tiny lives. The
-    verdict uses the margin. ``math.inf`` marks zero damage; None, or a life,
-    required life or margin that is not a normal finite float, cannot be stated
-    reliably, so the query escalates without a status.
+    verdict uses the margin. Only damage exactly zero gives an infinite life and
+    margin, set here; negative or NaN damage escalates (review round 7, item 1). The
+    required life must always be a normal finite float, and for positive damage so
+    must the life, the margin and every band end; an overflow is never read as zero
+    damage. Otherwise the query escalates without a status.
     """
-    for name, number in (("fatigue life", life), ("required life", required),
-                         ("DFF margin", margin)):
-        if number is None or (number != math.inf and not _normal(number)):
+    if not damage >= 0.0:
+        return _escalation(atlas, f"damage {damage!r} must be a number >= 0")
+    if not _normal(required):
+        return _escalation(
+            atlas, f"required life {required!r} is outside the normal float range for "
+                   f"design life {design_life!r} yr and DFF {dff!r}")
+    if damage == 0.0:
+        life = margin = math.inf
+    for name, number in (("fatigue life", life), ("DFF margin", margin)):
+        if number is None or not (damage == 0.0 or _normal(number)):
             return _escalation(
                 atlas, f"{name} {number!r} is outside the normal float range for "
                        f"design life {design_life!r} yr and DFF {dff!r}")
@@ -362,9 +368,9 @@ def _life_result(atlas: Atlas, life: float | None, required: float, margin: floa
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad
     # damage truth in D / (1 +/- e), so life and margin truth in x (1 -/+ e) (r4)
-    band = [math.inf, math.inf] if math.isinf(life) else [life * (1 - e), life * (1 + e)]
-    margins = [math.inf, math.inf] if math.isinf(margin) else [margin * (1 - e), margin * (1 + e)]
-    if not all(x == math.inf or _normal(x) for x in band + margins):
+    band = [life * (1 - e), life * (1 + e)]
+    margins = [margin * (1 - e), margin * (1 + e)]
+    if damage != 0.0 and not all(_normal(x) for x in band + margins):
         return _escalation(
             atlas, f"fatigue life band {band!r} or margin band {margins!r} is outside the "
                    f"normal float range for design life {design_life!r} yr and DFF {dff!r}")
@@ -480,9 +486,15 @@ def _handle_capacity_demand(atlas: Atlas, point: dict[str, Any]) -> dict[str, An
     e = _verdict_error(atlas, atlas.local_error(point))
     if (bad := _error_escalation(atlas, e)) is not None:
         return bad
-    u = demand * fos / capacity
+    # Divide first (review round 7, item 2): 1e308 kN x 2 overflowed before the
+    # division although the utilisation 4.09e304 is finite.
+    u = demand / capacity * fos
     # capacity truth in capacity / (1 +/- e), so utilisation truth in u (1 -/+ e) (r4)
     band = [u * (1 - e), u * (1 + e)]
+    if not all(math.isfinite(x) for x in [u, *band]):
+        return _escalation(
+            atlas, f"utilisation {u!r} band {band!r} is not finite for demand "
+                   f"{demand!r} kN, factor {fos!r} and capacity {capacity!r} kN")
     result = _utilisation_result(atlas, u, band, e)
     if result["in_range"]:
         result["capacity_kN"] = capacity
@@ -534,12 +546,9 @@ def _handle_annual_damage(atlas: Atlas, point: dict[str, Any]) -> dict[str, Any]
     # Annual rate: life = 1 / annual directly, margin = life / (L x DFF); the
     # required life is checked before it divides (review round 5, item 2).
     required = design_life * dff
-    if annual <= 0:
-        life = margin = math.inf
-    else:
-        life = _quotient(1.0, annual)
-        margin = None if life is None else _quotient(life, required)
-    return _life_result(atlas, life, required, margin, design_life, dff,
+    life = _quotient(1.0, annual)
+    margin = None if life is None else _quotient(life, required)
+    return _life_result(atlas, annual, life, required, margin, design_life, dff,
                         atlas.local_error(point), {"annual_damage": annual})
 
 

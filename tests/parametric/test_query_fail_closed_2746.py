@@ -492,7 +492,7 @@ def _annual_stub(annual=1.0e-3, error=0.01):
 def test_annual_life_is_one_over_annual_damage(life, hand):
     """Review round 5, item 2: life = 1 / 0.001 = 1,000 yr, band 900-1,100 yr, at any
     design life. Margin = 1,000 / (L x 1e24) with the represented L: 3e-321 is
-    607 x 2^-1074 = 2.99901e-321, margin 3.334468753e299; 5e-324 is 2^-1074,
+    607 x 2^-1074 = 2.99897847026e-321, margin 3.334468753e299; 5e-324 is 2^-1074,
     margin 2.024022533e302. Annual x L rounded first gave 607 yr, then infinity."""
     from fractions import Fraction
 
@@ -515,6 +515,49 @@ def test_bin_dff_that_zeroes_the_denominator_escalates(chain_atlas):
         chain_atlas, dict(_CHAIN_27, design_life_years=25.0, dff=5e-324))
     assert result["in_range"] is False
     assert "screening_status" not in result
+
+
+# -- review round 7, item 1: no overflow may stand in for a stated result --
+
+
+# 216 kN, L 5.5e307 yr, DFF 2: D = 27^3 / 60,000 = 0.32805, life 5.5e307 / D =
+# 1.676573693e308 yr, required life 1.1e308 yr, margin 1.524158. The upper life band end
+# 1.1 x life = 1.844e308 yr exceeds the largest float 1.797693135e308 and overflowed to
+# inf, read as zero damage: pass, band [1.509e308, inf].
+# 320 kN, L 1e308 yr, DFF 2: D = 40^3 / 60,000 = 1.066666667, life 9.375e307 yr,
+# margin 0.46875; the required life 2e308 yr overflowed and the query issued a fail.
+@pytest.mark.parametrize("load, life", [(216.0, 5.5e307), (320.0, 1.0e308)],
+                         ids=["band-end-overflow", "required-life-overflow"])
+def test_overflowed_life_band_or_required_life_escalates(chain_atlas, load, life):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["mooring_fatigue"](
+        chain_atlas, dict(_CHAIN_27, tension_range_kN=load, design_life_years=life, dff=2.0))
+    assert result["in_range"] is False
+    assert result["action"] == "escalate"
+    assert result["value"] is None
+    assert "screening_status" not in result
+
+
+@pytest.mark.parametrize("annual", [-1.0e-3, math.nan], ids=["negative", "nan"])
+def test_annual_damage_negative_or_nan_escalates(annual):
+    """Only damage exactly 0 is an infinite life; a negative or NaN rate escalates."""
+    from digitalmodel.parametric import query
+
+    result = query._handle_annual_damage(_annual_stub(annual), {"design_life_years": 25.0,
+                                                                "dff": 2.0})
+    assert result["in_range"] is False
+    assert "screening_status" not in result
+
+
+def test_zero_damage_is_an_infinite_life_pass():
+    from digitalmodel.parametric import query
+
+    result = query._handle_annual_damage(_annual_stub(0.0), {"design_life_years": 25.0,
+                                                             "dff": 2.0})
+    assert result["value"] == math.inf and result["dff_margin"] == math.inf
+    assert result["confidence"]["band"] == [math.inf, math.inf]
+    assert result["screening_status"] == "pass"
 
 
 @pytest.mark.parametrize("basename", ["pile_capacity", "anchor_capacity"])
@@ -626,6 +669,32 @@ def test_capacity_demand_valid_factor_hand_values(request, basename, fos, expect
     assert result["capacity_kN"] == pytest.approx(capacity, rel=1e-6)
     assert result["value"] == pytest.approx(expected, rel=1e-6)
     assert result["screening_status"] == "pass"
+
+
+# Review round 7, item 2: 1e308 kN x 2 overflowed before dividing by the capacity and gave
+# inf, band [inf, inf]. Divided first: pile 1e308 / 4,894.679728 x 2 = 4.086069184e304,
+# anchor 1e308 / 11,427.543277 x 2 = 1.750157450e304, both fail.
+@pytest.mark.parametrize("basename, hand", [("pile_capacity", 4.086069184e304),
+                                            ("anchor_capacity", 1.750157450e304)])
+def test_huge_demand_gives_the_finite_utilisation(request, basename, hand):
+    from digitalmodel.parametric.query import _HANDLERS
+
+    atlas, point = _capacity_case(request, basename)
+    result = _HANDLERS[basename](atlas, {**point, "demand_kN": 1e308, "factor_of_safety": 2.0})
+    assert result["value"] == pytest.approx(hand, rel=1e-6, abs=0.0)
+    assert all(math.isfinite(x) for x in result["confidence"]["band"])
+    assert result["screening_status"] == "fail"
+
+
+def test_unreportable_utilisation_escalates(pile_atlas):
+    """1e308 / 4,894.68 x 1e10 = 2.04e314 overflows: escalate, no status."""
+    from digitalmodel.parametric.query import _HANDLERS
+
+    result = _HANDLERS["pile_capacity"](pile_atlas, {**_PILE, "demand_kN": 1e308,
+                                                     "factor_of_safety": 1e10})
+    assert result["in_range"] is False
+    assert result["value"] is None
+    assert "screening_status" not in result
 
 
 def test_capacity_demand_without_factor_of_safety_raises(pile_atlas):
