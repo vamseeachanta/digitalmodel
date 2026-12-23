@@ -4,7 +4,7 @@ Issue: #5855 (AI compute research programme, work package AIC-09). Related: #585
 
 ## Executive summary
 
-Floating data centres are real but still small. Of the commercial examples found, only two have been built and operated, and both are river or harbour sites in sheltered water. One is the Nautilus barge at Stockton, California: 7 MW by design and about 5.6 MW in service, sold in December 2026 for USD 25 M [F1, F2]. The other is Denv-R on the Loire at Nantes, at 0.1 to 0.2 MW [F15, F16]. Keppel's near-shore unit in Singapore is under construction for 2028 and pre-leased to a hyperscaler [F5]. Its environmental impact assessment (EIA) gives up to 19.2 MW of IT load [F8]; the trade press reports 25 MW [F5]. Japan has a renewable-powered demonstration at Yokohama that started on 25 March 2026 [F12], and MOL and Hitachi plan to convert used ships from 2027 [F14]. Korean shipyards hold ABS approvals in principle for 50 to 200 MW designs [F24, F25]. Samsung Heavy expects a first order for two 50 MW units moored on a Texas waterway [F32].
+Floating data centres are real but still small. Of the commercial examples found, only two have been built and operated, and both are river or harbour sites in sheltered water. One is the Nautilus barge at Stockton, California: 7 MW by design and about 5.6 MW in service, sold in December 2026 at 44 percent below its 2024 asking price [F1, F2, F4]. The other is Denv-R on the Loire at Nantes, at 0.1 to 0.2 MW [F15, F16]. Keppel's near-shore unit in Singapore is under construction for 2028 and pre-leased to a hyperscaler [F5]. Its environmental impact assessment (EIA) gives up to 19.2 MW of IT load [F8]; the trade press reports 25 MW [F5]. Japan has a renewable-powered demonstration at Yokohama that started on 25 March 2026 [F12], and MOL and Hitachi plan to convert used ships from 2027 [F14]. Korean shipyards hold ABS approvals in principle for 50 to 200 MW designs [F24, F25]. Samsung Heavy expects a first order for two 50 MW units moored on a Texas waterway [F32].
 
 Coupling with offshore wind is at the prototype stage. Aikido's 100 kW unit goes to Norway in early 2027, and the company targets a 10 to 12 MW commercial platform for the UK in 2028 [F33, F34]. No data centre operating on a repurposed oil and gas platform was found. The nearest real cases are a modular edge unit for Aker BP [F38] and an onshore module at an oil and gas plant in Western Australia [F39].
 
@@ -23,10 +23,10 @@ Pointer: the project table is in the records file, and the open questions are li
 - River water is filtered and passed through a heat exchanger. A fresh-water loop on the other side feeds rear-door coolers [F1].
 - The water board's amended notice of 8 January 2024 supersedes the 2019 notice [F64, F59]. Its project description gives a project estimate: about 6.5 million U.S. gallons a day, with the effluent not expected to rise more than 4 F (2.2 K) above the intake (p. 2) [F64].
   - The compliance limit is a different number. The discharge may not exceed the natural receiving water by more than 20 F (11.1 K), judged on the daily average at EFF-001 and the receiving water's daily average on the same day at INF-001 (p. 3, section V.A.5.d) [F64].
-  - A 5 F rise would therefore exceed the estimate but pass the limit. Neither number establishes actual operation.
+  - For example, a 5 F rise would exceed the estimate but pass the limit. Neither number establishes actual operation.
 - Claims: a PUE of 1.15 or lower and racks of up to 100 kW. These are company expectations, and no measured value was found [F1].
 - F1 lists eight approval items: one CEQA analysis and seven named agencies, from the Army Corps to the regional water board [F1]. The Port of Stockton was the CEQA lead and approving agency; its notice of determination (mitigated negative declaration) was posted on 21 September 2018 [F57].
-- Elah Holdings bought the asset, now "Poseidon One", for USD 25 M: USD 10 M in cash and USD 15 M of seller financing. It carries 5.6 MW of compute on a 230 ft barge [F2, F58]. The 2024 asking price was USD 45 M for about 6.5 MW of critical IT load, with 5.58 MW leased [F4].
+- Elah Holdings bought the asset, now "Poseidon One", paying 40 percent of the price in cash and 60 percent as seller financing. It carries 5.6 MW of compute on a 230 ft barge [F2, F58]. The 2024 sale listing gave about 6.5 MW of critical IT load, with 5.58 MW leased [F4]. Transaction amounts are not repeated here (repository rule on prices); the sources state them.
 - Elah says a new contract could take the site to about 12 MW by the first half of 2027, if power and approvals come [F2].
 
 **Keppel, Singapore (under construction).**
@@ -77,7 +77,7 @@ Pointer: the project table is in the records file, and the open questions are li
   - Batteries smooth the supply, and the grid is the backup [F34].
 - The prototype was built in Louisiana. It has one rack above a fresh-water tank, which rejects heat to the sea [F33].
   - It will be installed near Stavanger in early 2027 for about two years [F33].
-  - It is a 100 kW unit [F34, F35], with a grant of about USD 1 M from Enova [F33].
+  - It is reported as a 100 kW unit (press claim; Aikido's own 100 kW figure is for the original wind platform) [F34, F35], with a grant from Enova [F33].
 - Company expectation: a PUE of 1.08 [F34].
 - Computed: IT capacity is 0.67 of turbine nameplate at both ends of the ranges (10/15 and 12/18) [F34]. With the claimed PUE of 1.08 as a constant proxy, facility demand is 0.72 of nameplate (10.8/15 and 12.96/18). Neither ratio sets an instantaneous dispatch threshold: battery state, grid import and load profile govern that, and none has been published. No capacity factor or battery size has been published.
 
@@ -115,7 +115,7 @@ Pointer: the project table is in the records file, and the open questions are li
   This is an engineering judgement, not a sourced value. Yokohama tests "vibration resistance" through fiscal 2026 [F12], and those results would be the first public data.
 
 **Moorings.**
-- The only public mooring description is Keppel's: a retention pile system with rollers that allows vertical tidal movement and restrains lateral displacement [F8]. No mooring design loads were found for any project.
+- The only detailed public mooring arrangement found is Keppel's (Aikido's prototype is only described as held by seabed mooring lines): a retention pile system with rollers that allows vertical tidal movement and restrains lateral displacement [F8]. No mooring design loads were found for any project.
 - Every unit built or ordered is in sheltered water: a river berth [F1], a quay [F9, F13], a near-shore sea space [F5], or a river or breakwater site chosen to reduce hurricane risk [F32].
 - The governing loads are therefore current, wind on a high-sided hull (Keppel is four storeys [F5]), passing-ship effects and storm surge, not ocean waves.
 - Aikido is the only open-water case. It uses floating-wind station keeping [F34].
@@ -130,9 +130,9 @@ Pointer: the project table is in the records file, and the open questions are li
   - Result: about 56,000 MWh of electricity, or about 39 days between bunkerings.
 
 **Seawater cooling.**
-- Computed, hypothetical full-load case (C01): removing the 7 MW design load [F1] at a 2.2 K rise (the project estimate of 4 F [F64]), with assumed rho = 1,025 kg/m3 and cp = 3,990 J/kg K, needs 2,801 m3/h, or 12,332 U.S. gpm.
+- Computed, hypothetical full-load case (C01): with assumed rho = 1,025 kg/m3 and cp = 3,990 J/kg K, removing the 7 MW design load [F1] at a 2.2 K rise needs 2,801 m3/h, or 12,332 U.S. gpm. The 2.2 K is the project estimate of 4 F [F64].
   - That is 2.8 percent above the eight pumps' approximate total capacity of 12,000 gpm; at 12,000 gpm the same model removes 6.81 MW [F58].
-  - The typical raw-water flow is about 4,500 gpm (1,022 m3/h) [F58]. The project estimate in the amended permit notice is about 6.5 million U.S. gallons a day, which is 4,514 gpm or 1,025 m3/h, at a rise of not more than 4 F [F64]. At that flow the heat removed is about 2.56 MW at a 2.2 K rise, or 2.59 MW at the exact 4 x 5/9 = 2.222 K.
+  - The typical raw-water flow is about 4,500 gpm (1,022 m3/h) [F58]. The project estimate in the amended permit notice is about 6.5 million U.S. gallons a day, which is 4,514 gpm or 1,025 m3/h, at a rise of not more than 4 F [F64]. At that flow the heat removed is about 2.56 MW at a 2.2 K rise, or 2.59 MW at approximately 2.222 K (4 x 5/9 K exactly).
   - These figures establish neither the operating outfall nor a pump shortfall in service; the operating load is not published.
 - Computed for 50 MW: 8,800 m3/h at a 5 K rise, and 20,000 m3/h at 2.2 K.
 - Keppel's design outfall, 4,800 m3/h at up to 5 K [F8], carries about 27.3 MW of heat at the same rho cp. That is consistent with 19.2 MW of IT plus cooling and other loads, but the EIA does not give the heat balance.
@@ -162,8 +162,8 @@ Pointer: the project table is in the records file, and the open questions are li
 
 ### Economic view
 
-- **Unit price.** Computed for Nautilus on the installed basis: the 2024 asking price was USD 6.92 M per MW (USD 45 M / 6.5 MW) [F4], and the 2026 sale price was USD 3.85 M per MW (USD 25 M / 6.5 MW), 44 percent below the asking price. Per MW serving customers the sale price is USD 4.46 M (USD 25 M / 5.6 MW) [F2]. The sale price is about 3.8 times run-rate EBITDA [F2].
-- **Earnings.** Computed: revenue of about USD 3.21 M and adjusted EBITDA of about USD 1.16 M per serving MW-year, before overhead and fees. These come from company run-rate estimates of USD 18 M and USD 6.5 M at 5.6 MW [F2]. This is the only public earnings data point for a floating data centre.
+- **Sale against asking.** Computed for Nautilus (C06): the 2026 sale price was 44.4 percent below the 2024 asking price, on the same installed basis of about 6.5 MW [F2, F4]. Counted per MW serving customers (5.6 MW) instead, the sale price per MW is 1.161 times the installed-basis figure. The sale price is about 3.85 times run-rate EBITDA [F2].
+- **Earnings.** Computed (C07): run-rate adjusted EBITDA, before overhead and fees, is about 36.1 percent of run-rate revenue, from company estimates at 5.6 MW [F2]. This is the only public earnings data point for a floating data centre.
 - **Capex.**
   - Samsung Heavy claims costs "roughly in line" with a U.S. land build, because Korean labour and build time offset the cost of the hull [F32].
   - MOL claims ship conversion lowers capex [F14].
@@ -177,7 +177,7 @@ Pointer: the project table is in the records file, and the open questions are li
   - An academic estimate in the Bloomberg piece puts the cut in cooling electricity at more than half, or about 10 percent of facility power [F32]. Those two figures are consistent only if cooling takes about 20 percent or less of facility power before the cut.
   - Neither is measured.
 - **Risk to value.**
-  - The Nautilus discount, from USD 45 M asked to USD 25 M paid [F2, F4], shows how thin the resale market for a first-of-a-kind floating asset is.
+  - The Nautilus discount, 44 percent below the asking price [F2, F4], shows how thin the resale market for a first-of-a-kind floating asset is.
   - Orcadian and its partner ended a non-exclusive development agreement by mutual consent; the Earlham scope and timeline did not align with the partner's near-term deployment priorities [F55]. No tenancy had been signed, and a new non-binding letter of intent followed in December [F56].
 
 ## Open questions
@@ -195,7 +195,7 @@ Pointer: the project table is in the records file, and the open questions are li
 
 - HT-14 (subsea vessel) covers passive heat rejection through a hull wall. It is the nearest existing case to Aikido's ballast-leg data halls [F34] and to hull-cooled barges.
 - HT-07 to HT-10 (rooms and halls) apply to the data halls inside a hull.
-- AIC-14 already lists "HVAC in a floating module" and "seawater outfall plumes". This note adds two inputs for them:
+- AIC-14 already lists "HVAC in a floating module" and "seawater outfall plumes". This note adds three inputs for them:
   - Nautilus: a hypothetical full-load case of 2,801 m3/h at a 2.2 K rise (computed, C01 in the records file). The project estimate in the amended permit notice is about 1,025 m3/h at up to 4 F (2.2 K) over the intake [F64]. Neither is a measured operating condition, and the permit's compliance limit is 20 F (11.1 K) over the receiving water [F64];
   - Keppel: a design outfall of 4,800 m3/h at up to 5 K [F8];
   - the 50 MW intake flow: 8,800 to 20,000 m3/h (C02).

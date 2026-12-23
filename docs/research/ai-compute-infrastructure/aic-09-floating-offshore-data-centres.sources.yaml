@@ -14,7 +14,7 @@ sources:
   url: https://www.datacenterfrontier.com/cooling/article/11428247/the-data-vessel-nautilus-data-launches-waterborne-data-center
   status: read
 - id: F2
-  citation: Elah buys floating data center in $25M AI-infrastructure bet. Dealroom news, 14 Dec 2026.
+  citation: Elah buys floating data center in AI-infrastructure bet (headline shortened; it states the price). Dealroom news, 14 Dec 2026.
   url: https://dealroom.co/news/181665-elah-buys-floating-data-center-in-25m-ai-infrastructure-bet/
   status: read
 - id: F3
@@ -22,10 +22,10 @@ sources:
   url: https://en.wikipedia.org/wiki/Nautilus_Data_Technologies
   status: read
 - id: F4
-  citation: Moss, S. Nautilus puts Stockton floating barge data center up for sale at $45m. DatacenterDynamics, 4 Nov 2024.
+  citation: Moss, S. Nautilus puts Stockton floating barge data center up for sale (headline shortened; it states the price). DatacenterDynamics, 4 Nov 2024.
   url: https://www.datacenterdynamics.com/en/news/nautilus-puts-stockton-floating-barge-data-center-up-for-sale-at-45m/
   status: read
-  note: Read 23 Dec 2026 (round 3). Around 6.5 MW of critical IT load, 86 percent occupancy with 5.58 MW leased, and a price of USD 45 million.
+  note: Read 23 Dec 2026 (round 3). Around 6.5 MW of critical IT load, 86 percent occupancy with 5.58 MW leased, and the asking price (amount not repeated here under the repository rule on prices).
 - id: F5
   citation: Yong, J. Singapore's floating data center kicks off construction in Q1 2026; completion in 2028. W.Media, 29 Apr 2026.
   url: https://w.media/singapores-floating-data-center-kicks-off-construction-in-q1-2026-completion-in-2028/
@@ -284,7 +284,7 @@ sources:
   citation: Amended Notice of Applicability R5-2016-0076-040-01, Limited Threat General Order R5-2022-0006-02, Nautilus Data Technologies, Inc., Data Storage Facility Project. Central Valley Regional Water Quality Control Board, 8 Jan 2024.
   url: https://www.waterboards.ca.gov/centralvalley/board_decisions/adopted_orders/general_orders/r5-2016-0076-01/r5-2016-0076-040-01.pdf#page=2
   status: read
-  note: Read 23 Dec 2026 (round 3). States that it supersedes the original notice of 24 Jan 2019 [F59] (p. 1). Project description, p. 2, about 6.5 MGD, effluent not expected to rise more than 4 F above intake. Section V.A.5.d, p. 3, discharge not more than 20 F above natural receiving water, compliance by the daily average at EFF-001 against the same-day daily average at INF-001. The link given by the second reader, under r5-2016-0076_noas/, returned HTTP 404; the board's index links this path.
+  note: Read 23 Dec 2026 (round 3). States that it supersedes the original notice of 24 Jan 2019 [F59] (p. 1). Project description, p. 2, about 6.5 MGD, effluent not expected to rise more than 4 F above intake. Compliance limit, section V.A.5.d, p. 3, discharge not more than 20 F above natural receiving water, compliance by the daily average at EFF-001 against the same-day daily average at INF-001. The link given by the second reader, under r5-2016-0076_noas/, returned HTTP 404; the board's index links this path.
 - id: F65
   citation: ERCOT Nodal Protocols, Section 2 Definitions and Acronyms, "Large Load" (p. 2-48). ERCOT, 1 Dec 2026.
   url: https://www.ercot.com/files/docs/2026/11/27/December-1-2026-Nodal-Protocols.pdf#page=128

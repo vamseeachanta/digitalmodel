@@ -122,12 +122,12 @@ records:
     owner: Aikido Technologies [F33, F34]
     location: prototype near Stavanger, Norway; first commercial unit in UK waters [F33, F34]
     type: floating wind platform, centre column and three outer columns; data halls in the ballast legs [F33, F34]
-    it_capacity_mw: 0.1 prototype [F34, F35]; 10 to 12 per platform commercial, 3 to 4 per leg [F34]
+    it_capacity_mw: 0.1 prototype (press claim; Aikido's own 100 kW figure is for the original wind platform) [F34, F35]; 10 to 12 per platform commercial, 3 to 4 per leg [F34]
     power: 15 to 18 MW turbine, batteries, grid as backup [F34]; prototype grid-connected with batteries [F33]
     cooling: closed fresh-water loop, heat to sea through tank walls [F33, F34]
     pue: 1.08 (company expectation) [F34]
     status: prototype leaving Louisiana Dec 2026, installed early 2027, about two years at sea; commercial 2028 [F33, F34]
-    cost: Enova grant of nearly NOK 10 million (about USD 1 million) for the prototype [F33]
+    cost: Enova grant for the prototype; amount not repeated here (repository rule on prices) [F33]
     sources: [F33, F34, F35]
   - id: P13
     name: Offshore Data Center LLC Gulf platforms
@@ -170,7 +170,7 @@ records:
     inputs: 7 MW heat (Nautilus design IT [F1]); 2.2 K rise (project estimate of 4 F over intake; 4 F x 5/9 = 2.222 K) [F64]; seawater density 1025 kg/m3 and cp 3990 J/kg K (assumed)
     method: V = Q / (rho cp dT)
     result: 7,000,000 / (1,025 x 3,990 x 2.2) = 0.778 m3/s = 2,801 m3/h = 12,332 US gpm
-    check: 2.8 percent above the approximate 12,000 gpm total capacity of eight pumps; at 12,000 gpm the same model removes 6.81 MW [F58]. Typical raw flow about 4,500 gpm = 1,022 m3/h [F58]. Project estimate in the amended permit notice 6.5 million US gal/day / 1,440 = 4,514 gpm; 6,500,000 x 0.003785411784 / 86,400 = 0.28478 m3/s = 1,025 m3/h, at up to 4 F [F64]. That flow removes 0.28478 x 1,025 x 3,990 x 2.2 / 1,000,000 = 2.56 MW at 2.2 K, or 2.59 MW at the exact 2.222 K. The permit's compliance limit is 20 F (11.1 K) over the receiving water [F64]. Establishes neither the operating outfall nor a pump shortfall in service.
+    check: 2.8 percent above the approximate 12,000 gpm total capacity of eight pumps; at 12,000 gpm the same model removes 6.81 MW [F58]. Typical raw flow about 4,500 gpm = 1,022 m3/h [F58]. Project estimate in the amended permit notice 6.5 million US gal/day / 1,440 = 4,514 gpm; 6,500,000 x 0.003785411784 / 86,400 = 0.28478 m3/s = 1,025 m3/h, at up to 4 F [F64]. That flow removes 0.28478 x 1,025 x 3,990 x 2.2 / 1,000,000 = 2.56 MW at 2.2 K, or 2.59 MW at approximately 2.222 K (20/9 K exactly). The permit's compliance limit is 20 F (11.1 K) over the receiving water [F64]. Establishes neither the operating outfall nor a pump shortfall in service.
   - id: C02
     quantity: Seawater flow to remove 50 MW
     inputs: 50 MW heat (SHI model IT [F28]); rise 5 K and 2.2 K (assumed); rho cp as C01
@@ -189,13 +189,13 @@ records:
     inputs: SHI 50 MW on 190 m x 60 m [F28]; Keppel 19.2 MW IT on 7,580 m2 sea space and a 101 m x 57 m hull [F8]
     result: SHI 50,000 kW / 11,400 m2 = 4.39 kW/m2 of hull plan; Keppel 19,200 kW / 7,580 m2 = 2.53 kW/m2 of sea space and 19,200 / 5,757 = 3.34 kW/m2 of hull plan. Using the press figure of 25 MW would give 3.30 kW/m2 of sea space, 30.2 percent higher
   - id: C06
-    quantity: Price per MW, Nautilus Stockton
-    inputs: asking USD 45 M for about 6.5 MW of critical IT installed, 5.58 MW leased (2024) [F4]; sale USD 25 M (10 M cash + 15 M seller financing), 5.6 MW serving customers (2026) [F2]
-    result: installed basis, asking 45 / 6.5 = USD 6.92 M/MW and sale 25 / 6.5 = USD 3.85 M/MW, 44.4 percent below asking; serving basis, sale 25 / 5.6 = USD 4.46 M/MW
+    quantity: Sale price against asking price, Nautilus Stockton
+    inputs: 2024 asking price, about 6.5 MW of critical IT installed, 5.58 MW leased [F4]; 2026 sale price, 40 percent cash and 60 percent seller financing, 5.6 MW serving customers [F2]; the amounts are in the sources and are not repeated here (repository rule on prices)
+    result: sale / asking = 0.5556 on the same installed basis, so 44.4 percent below asking; per serving MW the sale price per MW is 6.5 / 5.6 = 1.161 times the installed-basis figure
   - id: C07
-    quantity: Run-rate revenue and EBITDA per MW, Poseidon One
-    inputs: revenue about USD 18 M and EBITDA about USD 6.5 M a year (company estimates), 5.6 MW [F2]
-    result: revenue 18 / 5.6 = USD 3.21 M per serving MW-year; adjusted EBITDA before overhead and fees 6.5 / 5.6 = USD 1.16 M per serving MW-year; price / EBITDA = 25 / 6.5 = 3.85 [F2]
+    quantity: Run-rate EBITDA margin and price multiple, Poseidon One
+    inputs: company run-rate revenue and adjusted EBITDA estimates at 5.6 MW, and the sale price [F2]; amounts not repeated here (repository rule on prices)
+    result: adjusted EBITDA before overhead and fees / revenue = 0.361 (36.1 percent); sale price / EBITDA = 3.85 times [F2]
   - id: C08
     quantity: IT-to-turbine ratio, Aikido AO60DC
     inputs: 10 to 12 MW IT, 15 to 18 MW turbine [F34]
