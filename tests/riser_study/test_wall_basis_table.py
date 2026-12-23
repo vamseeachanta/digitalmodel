@@ -130,7 +130,7 @@ def _independent_checks(od_mm, nominal_mm):
             "DNV-ST-F101": {"pressure_containment": net * gamma / pb_dnv,
                             "collapse": external * gamma_external / pc_dnv,
                             "propagation_buckling": external * gamma_external / (35 * 0.96 * sy * ratio**2.5),
-                            "combined_loading": abs(net) / pc_dnv},
+                            "combined_loading": abs(net) / pc_dnv * (gamma_external if external >= internal else 1.0)},
         }
         for code, checks in groups.items():
             expected.update({(code, condition, check): value for check, value in checks.items()})

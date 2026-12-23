@@ -140,7 +140,7 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "4be6304a56cad69a1b33c01ec500c875d7f871e253123ea410a4481b6c4768a5"
+    "sha256": "8e38c26925183613cc50be5afc51d94752f338057e7c84db3807f70c579f48fb"
   },
   "commit": "eed53cc071c2322f981447e76bb255430727f763",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",

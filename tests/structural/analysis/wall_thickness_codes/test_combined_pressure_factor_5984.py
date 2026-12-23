@@ -1,0 +1,109 @@
+"""Combined loading: gamma_m gamma_SC on the external-pressure term (#5984).
+
+DNV-OS-F101 (October 2013) Sec. 5 D605, Eq. 5.28, external overpressure:
+    {g M_Sd / M_p + (g S_Sd / S_p)^2}^2 + (g (p_e - p_min) / p_c)^2 <= 1,
+    g = gamma_m gamma_SC, gamma_m 1.15 (Table 5-4), gamma_SC from the row for
+    the other limit states (Table 5-3): 1.04 / 1.14 / 1.26.
+With no moment and no tension this is p_e <= p_c / (gamma_m gamma_SC), the
+system collapse check (Eq. 5.10) on the same wall.
+
+Pipe: D 0.6 m, t 0.02 m (D/t 30), no tolerance or corrosion, so t1 = t2.
+SMYS 450 MPa, seamless (alpha_fab 1.00), E 207 GPa, nu 0.3, f_0 0.005.
+p_c is the root of (p - p_el)(p^2 - p_p^2) = p p_el p_p f_0 D/t, solved here
+with numpy.roots (Eqs. 5.11 to 5.13): p_c = 15.0359 MPa, as in the issue table.
+"""
+
+import math
+
+import numpy as np
+import pytest
+
+from digitalmodel.structural.analysis.wall_thickness import (
+    DesignCode,
+    DesignFactors,
+    DesignLoads,
+    FabricationType,
+    PipeGeometry,
+    PipeMaterial,
+    SafetyClass,
+    WallThicknessAnalyzer,
+)
+
+D, T, SMYS, E, NU, F0 = 0.6, 0.02, 450e6, 207e9, 0.3, 0.005
+GAMMA_M = 1.15
+GAMMA_SC_OTHER = {SafetyClass.LOW: 1.04, SafetyClass.MEDIUM: 1.14, SafetyClass.HIGH: 1.26}
+
+
+def hand_p_c():
+    p_el = 2 * E * (T / D) ** 3 / (1 - NU**2)
+    p_p = 0.96 * SMYS * 1.0 * 2 * T / D
+    c = p_el * p_p * F0 * D / T
+    # p^3 - p_el p^2 - (p_p^2 + c) p + p_el p_p^2 = 0
+    roots = np.roots([1.0, -p_el, -(p_p**2 + c), p_el * p_p**2])
+    real = [r.real for r in roots if abs(r.imag) < 1e-6 * p_el and 0 < r.real < p_el]
+    return min(real)
+
+
+P_C = hand_p_c()
+M_P = SMYS * 1.0 * (D - T) ** 2 * T
+
+
+def run(p_e=10e6, p_i=0.0, moment=0.0, tension=0.0, safety_class=SafetyClass.MEDIUM):
+    return WallThicknessAnalyzer(
+        PipeGeometry(D, T, fabrication_tolerance=0.0),
+        PipeMaterial("X65", SMYS, 535e6, youngs_modulus=E, poissons_ratio=NU,
+                     fabrication_type=FabricationType.SEAMLESS),
+        DesignLoads(internal_pressure=p_i, external_pressure=p_e,
+                    bending_moment=moment, effective_tension=tension),
+        DesignFactors(safety_class),
+        DesignCode.DNV_ST_F101,
+    )
+
+
+def test_hand_collapse_pressure_matches_issue_table():
+    assert P_C / 1e6 == pytest.approx(15.0359, abs=5e-4)
+
+
+@pytest.mark.parametrize("safety_class", list(GAMMA_SC_OTHER))
+def test_no_moment_combined_equals_collapse_check(safety_class):
+    g = GAMMA_M * GAMMA_SC_OTHER[safety_class]
+    a = run(safety_class=safety_class)
+    util, _ = a.check_combined_loading()
+    collapse_util, _ = a.check_collapse()
+    assert util == pytest.approx(g * 10e6 / P_C, rel=1e-6)
+    assert util == pytest.approx(collapse_util, rel=1e-9)
+
+
+def test_moment_cell_fails_as_eq_5_28():
+    # Issue row D/t 30, M/M_p 0.4, p_e 10 MPa: Eq. 5.28 sqrt(UF) 1.0175 (FAIL)
+    # with gamma_SC 1.14 on every term. The moment term keeps the module's
+    # gamma_SC 1.138 here; that row choice is a separate follow-up.
+    g = GAMMA_M * 1.14
+    util, _ = run(moment=0.4 * M_P).check_combined_loading()
+    assert math.sqrt((g * 0.4) ** 2 + (g * 10e6 / P_C) ** 2) == pytest.approx(1.0175, abs=5e-4)
+    expected = math.sqrt((GAMMA_M * 1.138 * 0.4) ** 2 + (g * 10e6 / P_C) ** 2)
+    assert util == pytest.approx(expected, rel=1e-6)
+    assert util > 1.0
+
+
+def test_strategy_and_analyzer_agree():
+    a = run(moment=0.3 * M_P, tension=1e6)
+    util, _ = a.check_combined_loading()
+    assert util == pytest.approx(a.perform_analysis().checks["combined_loading"], rel=1e-12)
+
+
+def test_internal_overpressure_term_stays_unfactored():
+    # Eq. 5.20 regime (p_i > p_e): no gamma_m gamma_SC on the pressure term.
+    util, _ = run(p_e=5e6, p_i=15e6).check_combined_loading()
+    assert util == pytest.approx(10e6 / P_C, rel=1e-6)
+
+
+def test_numpy_int32_pressure_gives_same_result():
+    util_int, _ = run(p_e=np.int32(10_000_000)).check_combined_loading()
+    util_float, _ = run(p_e=10e6).check_combined_loading()
+    assert util_int == pytest.approx(util_float, rel=1e-12)
+
+
+def test_nan_pressure_is_rejected():
+    with pytest.raises(ValueError):
+        run(p_e=float("nan"))

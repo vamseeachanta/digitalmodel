@@ -406,8 +406,16 @@ class DnvStF101Strategy:
         p_e = loads.external_pressure
         p_i = loads.internal_pressure
 
+        # Internal overpressure (Eq. 5.20): no gamma_m gamma_SC on this term.
+        # External overpressure (Sec. 5 D605, Eq. 5.28): g (p_e - p_min) / p_c,
+        # g = gamma_m gamma_SC, so with no moment or tension the check equals
+        # system collapse (Eq. 5.10) on the same wall (#5984).
         if p_c > 0:
             pressure_ratio = (p_i - p_e) / p_c
+            if p_e >= p_i:
+                # gamma_SC from the row for the other limit states (Table 5-3),
+                # as in the collapse check.
+                pressure_ratio *= gamma_m * factors.gamma_sc_other
         else:
             pressure_ratio = 0.0
 

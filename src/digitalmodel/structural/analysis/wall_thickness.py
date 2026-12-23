@@ -475,69 +475,18 @@ class WallThicknessAnalyzer:
         )
 
     def check_combined_loading(self) -> tuple[float, Dict[str, float]]:
-        """DNV-ST-F101 Sec 5 D700 — combined loading (pressure + bending + tension).
+        """DNV-ST-F101 Sec 5 D600 — combined loading (pressure + bending + tension).
 
-        Evaluates the interaction equation for local buckling under combined loads.
+        Delegates to the DNV-ST-F101 strategy, so both paths share one
+        interaction form (#5984).
 
         Returns:
             (utilisation, details_dict)
         """
-        D = self.geometry.outer_diameter
-        t2 = self.geometry.t2
-        smys = self.material.smys
-        alpha_fab = self.material.alpha_fab
-
-        gamma_sc = self.factors.gamma_sc
-        gamma_m = self.factors.gamma_m
-
-        # Plastic moment capacity — Eq 5.24
-        M_p = smys * alpha_fab * (D - t2) ** 2 * t2
-
-        # Plastic axial force capacity — Eq 5.25
-        S_p = smys * alpha_fab * math.pi * (D - t2) * t2
-
-        # Design moment and tension
-        M_Sd = abs(self.loads.bending_moment)
-        S_Sd = abs(self.loads.effective_tension)
-
-        # The combined criterion uses the average wall t2 (Sec. 5 C401)
-        p_c = self._strategy_for(DesignCode.DNV_ST_F101).characteristic_collapse(
-            self.geometry, self.material, t2
-        )["p_c"]
-
-        p_e = self.loads.external_pressure
-        p_i = self.loads.internal_pressure
-
-        # Pressure term
-        if p_c > 0:
-            pressure_ratio = (p_i - p_e) / p_c
-        else:
-            pressure_ratio = 0.0
-
-        # Interaction equation — simplified form of DNV Eq 5.21
-        # {gamma_SC*gamma_m*|M_Sd|/M_p}^2 + {gamma_SC*gamma_m*S_Sd/S_p}^2 + ... <= 1
-        if M_p > 0 and S_p > 0:
-            moment_term = (gamma_sc * gamma_m * M_Sd / M_p) ** 2
-            tension_term = (gamma_sc * gamma_m * S_Sd / S_p) ** 2
-            # Pressure contribution via flow stress correction
-            pressure_term = abs(pressure_ratio)
-            utilisation_sq = moment_term + tension_term + pressure_term**2
-            utilisation = math.sqrt(utilisation_sq)
-        else:
-            utilisation = float("inf") if (M_Sd > 0 or S_Sd > 0) else 0.0
-
-        details = {
-            "M_p": M_p,
-            "S_p": S_p,
-            "M_Sd": M_Sd,
-            "S_Sd": S_Sd,
-            "p_c": p_c,
-            "pressure_ratio": pressure_ratio,
-            "utilisation": utilisation,
-        }
-
-        logger.info(f"Combined loading: util={utilisation:.3f}")
-        return utilisation, details
+        strategy = self._strategy_for(DesignCode.DNV_ST_F101)
+        return strategy._check_combined_loading(
+            self.geometry, self.material, self.loads, self.factors
+        )
 
     # ------------------------------------------------------------------
     # API RP 1111 checks
