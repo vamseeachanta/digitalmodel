@@ -1,1 +1,0 @@
-- DNV-RP-H103 6D buoy export takes the centre of gravity as the centre of volume when `cov` is null or omitted, and refuses a `cov` block that lacks a coordinate (#20).
