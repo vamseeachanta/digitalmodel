@@ -1,0 +1,1 @@
+- Wind energy (#6019): `PowerCurve.at_density` gives zero power below the site cut-in, V_ref,0 (rho_ref / rho)^(1/3), and its returned curve equals the reference curve at the equivalent speed between table points; a non-finite or non-positive density is refused.
