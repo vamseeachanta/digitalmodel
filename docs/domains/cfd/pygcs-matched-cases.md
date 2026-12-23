@@ -95,10 +95,10 @@ Table 5. Options for the mesh machine's convergence adapter (plan step 2).
 
 ```bash
 uv venv /tmp/p15 && uv pip install --python /tmp/p15/bin/python pyGCS==1.1.1 numpy pytest pyyaml loguru
-PYTHONPATH=src /tmp/p15/bin/python -m pytest tests/verification/test_pygcs_matched_cases.py -q
+PYTHONPATH=src /tmp/p15/bin/python -m pytest tests/solvers/openfoam/test_pygcs_matched_cases.py -q
 ```
 
-Test module: `tests/verification/test_pygcs_matched_cases.py`, 22 passed and 7 strict xfails (one or more per defect issue) with pyGCS 1.1.1, Python 3.12. It skips without pyGCS, which stays an optional extra (`gci`), not a required dependency.
+Test module: `tests/solvers/openfoam/test_pygcs_matched_cases.py`, 22 passed and 7 strict xfails (one or more per defect issue) with pyGCS 1.1.1, Python 3.12. It skips without pyGCS, which stays an optional extra (`gci`), not a required dependency.
 
 ## Limits
 

@@ -41,7 +41,7 @@ from pyGCS import GCI  # noqa: E402
 
 from digitalmodel.verification import GridConvergenceError, grid_convergence  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 NAN = float("nan")
 REL = 1e-6  # implementations of the same equations agree to round-off
 
