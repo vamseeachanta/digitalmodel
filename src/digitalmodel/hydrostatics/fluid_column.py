@@ -166,8 +166,12 @@ def seabed_pressure(
     ------
     ValueError
         If ``surface_pressure`` is not finite (NaN or infinity), is complex
-        (including a complex element in an object array) or is not a
-        number; a negative gauge value is allowed.
+        (including a complex element in an object array), holds a nested
+        array in an object array, or cannot be converted to float (such as
+        ``"abc"`` or ``None``); a negative gauge value is allowed.
+    TypeError
+        If ``surface_pressure`` converts to float but cannot be added to the
+        column pressure, such as numeric text (``"100"``).
     """
     finite_values("surface_pressure", surface_pressure)
     return surface_pressure + hydrostatic_pressure(density, height, gravity)

@@ -31,6 +31,13 @@ from digitalmodel.hydrostatics.fluid_column import (
 )
 
 
+def _nested_object(value):
+    """An object array whose only cell is a 0-d object array holding value."""
+    outer = np.empty(1, dtype=object)
+    outer[0] = np.array(value, dtype=object)
+    return outer
+
+
 class TestUnitConversions:
     def test_ppg_to_kg_m3(self):
         assert ppg_to_kg_m3(18.0) == pytest.approx(2156.875679, rel=1e-6)
@@ -102,10 +109,11 @@ class TestSeabedPressure:
             "abc",
             None,
             np.array([np.nan, None], dtype=object),
+            _nested_object(101325.0),  # review round 4: nested cells refused
         ],
         ids=[
             "nan", "inf", "-inf", "float32-nan", "array-with-nan",
-            "nonnumeric-text", "none", "object-nan-none",
+            "nonnumeric-text", "none", "object-nan-none", "nested-object-real",
         ],
     )
     def test_non_finite_surface_pressure_refused(self, surface):
@@ -125,6 +133,9 @@ class TestSeabedPressure:
             np.array([np.complex128(complex(101325.0, np.nan))], dtype=object),
             np.array([np.complex128(complex(101325.0, np.inf))], dtype=object),
             np.array([101325.0, complex(0.0, 1.0)], dtype=object),
+            # Review round 4: a 0-d object array nested in an object cell.
+            _nested_object(np.complex128(complex(101325.0, np.nan))),
+            _nested_object(np.complex128(complex(101325.0, np.inf))),
         ],
         ids=[
             "array-nan-imag",
@@ -134,6 +145,8 @@ class TestSeabedPressure:
             "object-nan-imag",
             "object-inf-imag",
             "object-mixed-complex",
+            "nested-object-nan-imag",
+            "nested-object-inf-imag",
         ],
     )
     def test_complex_surface_pressure_refused(self, surface):

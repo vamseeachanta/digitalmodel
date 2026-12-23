@@ -1,1 +1,1 @@
-- `seabed_pressure` refuses a NaN, infinite or complex `surface_pressure`, including a complex element in an object array, with a `ValueError` naming the argument; a negative gauge value is still allowed (#6029).
+- `seabed_pressure` refuses a NaN, infinite or complex `surface_pressure`, including a complex element or a nested array cell in an object array, with a `ValueError` naming the argument; a negative gauge value is still allowed (#6029).
