@@ -380,8 +380,8 @@ cases:
     type: standard
     ref: NIST SP 811 (2008) App. B.8, minute = 60 s (exact), knot = 1852/3600 m/s
   hand_calculation: >-
-    t0 = 120 s; v = 0.514444 m/s; t_reach = 120 + 150 / 0.514444 = 120 + 291.5767 = 411.5767 s;
-    d(600) = 480 x 0.514444 = 246.9333 m.
+    t0 = 120 s; v = 1852/3600 = 0.51444444 m/s (exact fraction, not the rounded 0.514444);
+    t_reach = 120 + 150 x 3600/1852 = 120 + 291.576674 = 411.576674 s; d(600) = 480 x 1852/3600 = 246.933333 m.
 
 - id: moveoff-units-ftps
   function: digitalmodel.technical_safety:MoveOffInputs.from_units
@@ -426,7 +426,7 @@ cases:
   units: {release_time: s, time_unit: "-", speed: m/s, speed_unit: "-", d_req: m, t_req: s, raises: "-"}
   source:
     type: hand_calculation
-    ref: IEEE 754 NaN comparisons are false, so a NaN delay could pass a <= check
+    ref: IEEE 754 NaN ordered comparisons are all false (nan <= 600 and nan > 600 are both false), so a guard that rejects only out-of-range values (if t0 < 0 or t0 > limit) lets NaN through
   hand_calculation: t_reach = NaN + 150 would make within_required_time meaningless; must be refused.
 
 - id: moveoff-bundled-150m-10min
@@ -491,8 +491,10 @@ cases:
   units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", water_evidence: "-", fluxes: kW/m2, q_first: kW/m2, credit: "-", n_unmet: "-"}
   source:
     type: hand_calculation
-    ref: Fire and Explosion Guidance issue 2 (2018) 3.4.2.2 and 8.7.4 (water credit only when effectiveness and reliability are shown)
-  hand_calculation: All nine evidence flags true and average basis -> the cited reduced average 150 kW/m2 replaces 250.
+    ref: >-
+      Screening rule of the module, adopted as a project assumption (not a Guidance requirement): water credit needs all nine conditions listed in run.py FIRE_WATER_FLAGS, on the average basis only. Guidance issue 2 (2018) 3.4.2.2 (heat transfer to vessels) and
+      8.7.4 (active fire protection) discuss deluge effectiveness but do not set these conditions.
+  hand_calculation: All nine listed flags true and average basis -> the cited reduced average 150 kW/m2 replaces 250.
 
 - id: fire-water-partial-evidence
   function: digitalmodel.technical_safety:screen_fire_heat_load
@@ -503,8 +505,9 @@ cases:
   units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", water_evidence: "-", fluxes: kW/m2, q_first: kW/m2, credit: "-", n_unmet: "-"}
   source:
     type: hand_calculation
-    ref: Fire and Explosion Guidance issue 2 (2018) 3.4.2.2, 8.7.4
-  hand_calculation: 2 of 9 conditions met -> 7 unmet; no credit; the unreduced 250 kW/m2 is kept.
+    ref: >-
+      Screening rule of the module, adopted as a project assumption (not a Guidance requirement): water credit needs all nine conditions listed in run.py FIRE_WATER_FLAGS; the count is fixed by that list, not by the module's fields.
+  hand_calculation: 2 of the 9 listed conditions met -> 9 - 2 = 7 unmet; no credit; the unreduced 250 kW/m2 is kept.
 
 - id: fire-water-evidence-peak-basis
   function: digitalmodel.technical_safety:screen_fire_heat_load
@@ -515,29 +518,35 @@ cases:
   units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", water_evidence: "-", fluxes: kW/m2, q_first: kW/m2, credit: "-", n_unmet: "-", unmet_last: "-"}
   source:
     type: hand_calculation
-    ref: Module docstring and Guidance issue 2 (2018) 3.4.2.2 (water credit applies to spatial-average loads, not the local peak)
+    ref: >-
+      Screening rule of the module (fire_heat_load docstring), adopted as a project assumption:
+      water credit applies to spatial-average loads only, never the local peak. Not a Guidance requirement.
   hand_calculation: Peak basis -> no reduction even with full evidence; one unmet condition (average_flux_required); 350 kW/m2 kept.
 
 - id: fire-gas-pool-refused
   function: digitalmodel.technical_safety:FireScenario
-  adapter: fire_heat_load
-  inputs: {inventory: 1000.0, rate: 5.0, phase: gas, pressurised: true, pool: true, enclosure: open, ventilation: fuel_controlled, fluxes: {jet_peak: 350.0}}
+  call: digitalmodel.technical_safety:FireScenario
+  kwargs: {inventory_kg: 1000.0, release_rate_kg_s: 5.0, phase: gas, pressurised_release: true, liquid_pool_possible: true, enclosure: open, ventilation: fuel_controlled}
   expected: {raises: ValueError}
-  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", fluxes: kW/m2, raises: "-"}
+  raises_match: liquid pool
+  units: {inventory_kg: kg, release_rate_kg_s: kg/s, phase: "-", pressurised_release: "-", liquid_pool_possible: "-", enclosure: "-", ventilation: "-", raises: "-"}
   source:
     type: hand_calculation
-    ref: Guidance issue 2 (2018) 2.10.2 (a pool needs a liquid inventory)
-  hand_calculation: A gas-only release cannot form a liquid pool; the contradictory scenario must be refused.
+    ref: Guidance issue 2 (2018) 2.10.2 (a pool forms from a liquid release)
+  hand_calculation: >-
+    A gas-only release cannot form a liquid pool; the constructor must refuse the contradictory
+    scenario. Called alone so no later step (a missing pool flux) can supply the error.
 
 - id: fire-open-ventilation-controlled-refused
   function: digitalmodel.technical_safety:FireScenario
-  adapter: fire_heat_load
-  inputs: {inventory: 1000.0, rate: 5.0, phase: liquid, pressurised: false, pool: true, enclosure: open, ventilation: ventilation_controlled, fluxes: {pool_ventilation_controlled_peak: 200.0}}
+  call: digitalmodel.technical_safety:FireScenario
+  kwargs: {inventory_kg: 1000.0, release_rate_kg_s: 5.0, phase: liquid, pressurised_release: false, liquid_pool_possible: true, enclosure: open, ventilation: ventilation_controlled}
   expected: {raises: ValueError}
-  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", fluxes: kW/m2, raises: "-"}
+  raises_match: enclosed
+  units: {inventory_kg: kg, release_rate_kg_s: kg/s, phase: "-", pressurised_release: "-", liquid_pool_possible: "-", enclosure: "-", ventilation: "-", raises: "-"}
   source:
     type: hand_calculation
-    ref: Guidance issue 2 (2018) 2.10.2 (ventilation control needs an enclosure)
+    ref: Guidance issue 2 (2018) 3.2.3.3 (confined pool fires become ventilation controlled when air is short)
   hand_calculation: An open area is not oxygen-limited; a ventilation-controlled open fire is contradictory and must be refused.
 
 - id: fire-reduced-not-below-baseline-refused
@@ -545,10 +554,13 @@ cases:
   adapter: fire_heat_load
   inputs: {inventory: 1000.0, rate: 5.0, phase: gas, pressurised: true, pool: false, enclosure: open, ventilation: fuel_controlled, flux_basis: average, water_evidence: all, fluxes: {jet_average: 150.0, jet_water_average: 150.0}}
   expected: {raises: ValueError}
+  raises_match: reduced average flux must be below
   units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", flux_basis: "-", water_evidence: "-", fluxes: kW/m2, raises: "-"}
   source:
     type: hand_calculation
-    ref: Guidance issue 2 (2018) 3.4.2.2 (water can only reduce the average load)
+    ref: >-
+      Screening rule of the module, adopted as a project assumption: a credited flux must be strictly
+      below the uncredited one. Not a Guidance requirement.
   hand_calculation: A "reduced" 150 equal to the unreduced 150 kW/m2 is inconsistent input and must be refused.
 
 - id: fire-missing-pool-flux-refused
@@ -556,6 +568,7 @@ cases:
   adapter: fire_heat_load
   inputs: {inventory: 1000.0, rate: 5.0, phase: two_phase, pressurised: true, pool: true, enclosure: open, ventilation: fuel_controlled, fluxes: {jet_peak: 350.0}}
   expected: {raises: ValueError}
+  raises_match: missing criterion 'pool_fuel_controlled_peak'
   units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", fluxes: kW/m2, raises: "-"}
   source:
     type: hand_calculation
@@ -564,10 +577,11 @@ cases:
 
 - id: fire-zero-release-rate-refused
   function: digitalmodel.technical_safety:FireScenario
-  adapter: fire_heat_load
-  inputs: {inventory: 1000.0, rate: 0.0, phase: gas, pressurised: true, pool: false, enclosure: open, ventilation: fuel_controlled, fluxes: {jet_peak: 350.0}}
+  call: digitalmodel.technical_safety:FireScenario
+  kwargs: {inventory_kg: 1000.0, release_rate_kg_s: 0.0, phase: gas, pressurised_release: true, liquid_pool_possible: false, enclosure: open, ventilation: fuel_controlled}
   expected: {raises: ValueError}
-  units: {inventory: kg, rate: kg/s, phase: "-", pressurised: "-", pool: "-", enclosure: "-", ventilation: "-", fluxes: kW/m2, raises: "-"}
+  raises_match: release_rate_kg_s
+  units: {inventory_kg: kg, release_rate_kg_s: kg/s, phase: "-", pressurised_release: "-", liquid_pool_possible: "-", enclosure: "-", ventilation: "-", raises: "-"}
   source:
     type: hand_calculation
     ref: A sustained fire needs a positive release rate
@@ -603,8 +617,8 @@ cases:
     ref: Newmark (1959), J. Eng. Mech. Div. ASCE 85(EM3); average-acceleration amplification matrix with eigenvalues exp(+-i theta), cos theta = (1 - W^2/4)/(1 + W^2/4)
   hand_calculation: >-
     Undamped free vibration from rest (v0 = 0, a0 = -w^2 u0) is exactly u_n = u0 cos(n theta) in the
-    average-acceleration recursion. W = w h = 2 pi x 0.05 = 0.3141593; cos theta =
-    (1 - 0.0246740)/(1 + 0.0246740) = 0.9518377; theta = 0.3116130 (= 2 atan(W/2)).
+    average-acceleration recursion. W = w h = 2 pi x 0.05 = 0.3141593; q = (W/2)^2 = (pi/20)^2 = 0.0246740110;
+    cos theta = (1 - q)/(1 + q) = 0.9518402717; theta = 0.3116130 (= 2 atan(W/2)).
     n = 20: u = 0.1 cos(6.232260) = 0.0998703587 m (exact u0 cos(2 pi) = 0.1; the deficit is period elongation).
 
 - id: sdof-free-undamped-discrete-n200
@@ -647,8 +661,9 @@ cases:
     ref: Chopra (2012) Sec. 2.1, u(t) = (v0 / w) sin(w t)
   hand_calculation: >-
     t = T/4: u = v0 / w = 1 / (2 pi) = 0.1591549431 m. Phase error at the peak is second order in the
-    amplitude: (w h)^2/12 x w t = 8.2e-7 x 1.571 = 1.3e-6 rad -> rel error ~ (1.3e-6)^2/2 plus a
-    frequency (amplitude v0/w') shift of (w h)^2/24 = 4e-7; rel 1e-6.
+    amplitude. The discrete undamped solution from rest at u0 = 0 is exactly u_n = (v0 / w) sin(n theta),
+    theta = 2 atan(w h / 2): the amplitude is unchanged, only the phase shifts. n theta = pi/2 - delta,
+    delta = (w h)^2/12 x w t = 8.2e-7 x 1.571 = 1.3e-6 rad -> rel error delta^2/2 = 8e-13; rel 1e-6.
 
 - id: sdof-free-damped-5pct
   function: digitalmodel.seismic.sdof:integrate_sdof
@@ -661,9 +676,9 @@ cases:
     type: textbook
     ref: Chopra (2012) Sec. 2.2, Eq. 2.2.4, u = e^(-zeta w t) [u0 cos(wD t) + (zeta w u0 / wD) sin(wD t)]
   hand_calculation: >-
-    w = 2 pi, wD = w sqrt(1 - 0.0025) = 6.275330; t = 0.5: e^(-0.05 x 2 pi x 0.5) = 0.854636;
-    cos(3.137665) = -0.9999850, (0.05/0.998749) sin(3.137665) = 0.05006 x 0.0039274 = 1.966e-4;
-    u = 0.1 x 0.854636 x (-0.9997884) = -0.0854461 m. Newmark error (w h)^2/12 ~ 8e-7 per radian; rel 1e-5.
+    w = 2 pi, wD = 2 pi sqrt(0.9975) = 6.27532641; t = 0.5: e^(-0.05 x 2 pi x 0.5) = 0.85463600;
+    wD t = 3.13766321, cos = -0.99999228, (0.05/0.99874922) sin = 0.05006262 x 0.00392944 = 1.96718e-4;
+    bracket = -0.99979556; u = 0.1 x 0.85463600 x (-0.99979556) = -0.0854461279 m. Newmark error (w h)^2/12 ~ 8e-7 per radian; rel 1e-5.
 
 - id: sdof-free-critical-damping
   function: digitalmodel.seismic.sdof:integrate_sdof
@@ -806,15 +821,17 @@ cases:
   adapter: response_spectrum
   inputs: {T: 0.02, zeta: 0.05, dt: 0.001, duration: 10.0, ground: sine, A: 2.0, Tg: 1.0}
   expected: {SA_over_A: 1.0004001584624307}
-  tolerance: {rel: 1.0e-3}
+  tolerance: {rel: 2.0e-5}
   units: {T: s, zeta: "-", dt: s, duration: s, ground: "-", A: m/s2, Tg: s, SA_over_A: "-"}
   source:
     type: textbook
     ref: Chopra (2012) Sec. 3.6 transmissibility TR = sqrt(1 + (2 zeta r)^2) / sqrt((1 - r^2)^2 + (2 zeta r)^2); Sec. 6.8 (SA -> PGA as T -> 0)
   hand_calculation: >-
-    r = Tn / Tg = 0.02: TR = sqrt(1 + 2e-5... (2 x 0.05 x 0.02)^2 = 4e-6) / sqrt((0.9996)^2 + 4e-6) =
-    1.000002 / 0.999602 = 1.000400. Peak absolute acceleration / PGA = 1.0004; sampling of a 1 s sine at
-    1 ms loses < 2e-5; rel 1e-3.
+    r = Tn / Tg = 0.02, (2 zeta r)^2 = (2 x 0.05 x 0.02)^2 = 4e-6, (1 - r^2)^2 = 0.9996^2 = 0.99920016:
+    TR = sqrt(1 + 4e-6) / sqrt(0.99920016 + 4e-6) = 1.0000020 / 0.9996020 = 1.0004002. Independent
+    average-acceleration stepping gives 1.0004003274 (peak at 0.750 s), rel 1.7e-7. Sampling a 1 s
+    sine at 1 ms loses at most 1 - cos(pi x 0.001) = 4.9e-6 at the crest; rel 2e-5 holds both and
+    rejects the shortcut SA = PGA (ratio 1, rel error 4.0e-4).
 
 - id: spectrum-numpy-int-periods
   function: digitalmodel.seismic.spectrum:elastic_response_spectrum
@@ -1156,7 +1173,7 @@ cases:
   units: {samples: "-", a0: m/s2, a3: m/s2, offset: m/s2}
   source:
     type: hand_calculation
-    ref: Boore and Bommer (2005), Soil Dyn. Earthq. Eng. 25, Sec. 3 (removal of the pre-event mean)
+    ref: Boore and Bommer (2005), Soil Dyn. Earthq. Eng. 25, Sec. 4 (baseline adjustments, removal of the pre-event mean)
   hand_calculation: offset = (1 + 3) / 2 = 2; corrected = [-1, 1, 1, 2].
 
 - id: baseline-pre-event-mean-numpy-int
@@ -1170,7 +1187,7 @@ cases:
   units: {samples: "-", offset: m/s2}
   source:
     type: hand_calculation
-    ref: Boore and Bommer (2005) Sec. 3
+    ref: Boore and Bommer (2005) Sec. 4
   hand_calculation: offset = (1 + 3 + 3) / 3 = 2.3333333.
 
 - id: baseline-pre-event-mean-zero-samples-refused
@@ -1222,7 +1239,7 @@ cases:
   units: {order: "-", r0: m/s2, r3: m/s2, slope: m/s3, intercept: m/s2}
   source:
     type: hand_calculation
-    ref: Least-squares line through collinear points (Boore and Bommer 2005, Sec. 3, polynomial baseline)
+    ref: Least-squares line through collinear points (Boore and Bommer 2005, Sec. 4, polynomial baseline)
   hand_calculation: a = 1 + 2 t exactly; fitted slope 2, intercept 1; residuals 0.
 
 - id: baseline-quadratic-detrend-of-linear
@@ -1296,18 +1313,21 @@ cases:
   units: {dt: s, duration: s, A: m/s2, offset: m/s2, v_end: m/s, d_end: m}
   source:
     type: hand_calculation
-    ref: Boore and Bommer (2005) Sec. 3 (pre-event mean, default 10 samples)
+    ref: >-
+      Boore and Bommer (2005) Sec. 4 (pre-event mean); the 10-sample default is the module's own
+      (response_spectrum/calculations.py, samples = min(10, npts)), not from the paper
   hand_calculation: The first 10 samples average 0.5, so the corrected record is 0 and v = d = 0.
 
 - id: kinematics-nan-record-refused
   function: digitalmodel.seismic.response_spectrum.calculations:compute_kinematics
   adapter: kinematics
-  inputs: {file: nan_sample.txt, baseline: {method: none}}
+  inputs: {dt: 0.02, duration: 0.04, A: 10.0, nan_at: 1, baseline: {method: none}}
   expected: {raises: ValueError}
-  units: {file: "-", baseline: "-", raises: "-"}
+  units: {dt: s, duration: s, A: m/s2, nan_at: "-", baseline: "-", raises: "-"}
   source:
     type: hand_calculation
     ref: IEEE 754 NaN
   hand_calculation: >-
-    The cumulative trapezoid through a NaN sample makes every later velocity and displacement NaN;
+    Record [10, NaN, 10] m/s2 at 0.02 s, built directly (not read from a file, so a reader that refuses
+    NaN cannot make this case pass). The cumulative trapezoid through a NaN sample makes every later velocity and displacement NaN;
     the workflow must refuse the record rather than write NaN to its CSV and report.

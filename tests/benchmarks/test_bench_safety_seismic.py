@@ -131,3 +131,121 @@ def test_adapter_inputs_are_built():
 
     built = run._build({"new": "numpy:int64", "args": [5]})
     assert isinstance(built, np.int64) and built == 5
+
+
+# Review round 2: each refusal case must be refused by the API it names, and
+# a shortcut must not pass a value case.
+BY_ID = {c["id"]: c for c in CASES}
+
+
+def _with_input(case, name, value):
+    """Copy of a case with one call kwarg or adapter input replaced."""
+    import copy
+
+    changed = copy.deepcopy(case)
+    for field in ("kwargs", "inputs"):
+        if name in changed.get(field, {}):
+            changed[field][name] = value
+    return changed
+
+
+def test_gas_pool_refusal_fails_for_a_valid_two_phase_scenario():
+    """A valid scenario must not score as refused through a later missing-flux error."""
+    valid = _with_input(BY_ID["fire-gas-pool-refused"], "phase", "two_phase")
+    assert not run.run_case(valid)["passes"]
+
+
+@pytest.mark.parametrize("case_id", [
+    "fire-gas-pool-refused", "fire-open-ventilation-controlled-refused",
+    "fire-zero-release-rate-refused"])
+def test_scenario_refusals_call_the_constructor_alone(case_id):
+    case = BY_ID[case_id]
+    assert "adapter" not in case
+    assert case["call"] == "digitalmodel.technical_safety:FireScenario"
+
+
+def test_raises_match_rejects_a_different_reason():
+    case = {"id": "x", "function": "m:f", "call": "math:sqrt", "args": [-1.0],
+            "expected": {"raises": "ValueError"}, "raises_match": "no such reason",
+            "units": {"raises": "-"}}
+    result = run.run_case(case)
+    assert not result["passes"]
+    case["raises_match"] = "math domain"
+    assert run.run_case(case)["passes"]
+
+
+def test_kinematics_nan_case_reaches_compute_kinematics(monkeypatch):
+    """Once the reader refuses NaN, the case must still exercise compute_kinematics."""
+    import digitalmodel.seismic as seismic
+    from digitalmodel.seismic.response_spectrum import calculations
+
+    def reader_refuses(*args, **kwargs):
+        raise ValueError("reader refuses non-finite samples")
+
+    calls = []
+
+    def spy(record, baseline=None):
+        calls.append(record)
+        raise ValueError("compute_kinematics reached")
+
+    monkeypatch.setattr(seismic, "read_ascii_accelerogram", reader_refuses)
+    monkeypatch.setattr(calculations, "compute_kinematics", spy)
+    run.run_case(BY_ID["kinematics-nan-record-refused"])
+    assert len(calls) == 1
+    assert math.isnan(calls[0].acceleration_m_s2[1])
+
+
+def test_rigid_limit_rejects_returning_pga():
+    """SA = PGA (ratio 1) is the shortcut; rel error 4.0e-4 must fail."""
+    case = BY_ID["spectrum-rigid-limit-sa-equals-pga"]
+    expected = case["expected"]["SA_over_A"]
+    tol = run._tolerance_for(case, "SA_over_A")
+    assert not run._within(1.0, expected, tol)[0]
+    # Independent average-acceleration integration gives 1.0004003274 (rel 1.69e-7).
+    assert run._within(1.0004003274153224, expected, tol)[0]
+
+
+def test_fire_water_flags_are_listed_independently_of_the_model():
+    assert run.FIRE_WATER_FLAGS == (
+        "spray_from_below", "spray_from_both_sides", "spray_from_above",
+        "all_surfaces_covered", "supply_survives_accident",
+        "immediate_detection_and_activation", "availability_assured",
+        "scenario_effectiveness_demonstrated", "equipment_or_piping_target")
+    assert len(run.FIRE_WATER_FLAGS) == 9
+
+
+def test_worked_calculations_print_the_corrected_figures():
+    text = {c["id"]: c["hand_calculation"] for c in CASES}
+    assert "0.9518402717" in text["sdof-free-undamped-discrete-n20"]
+    assert "6.275326" in text["sdof-free-damped-5pct"]
+    assert "-0.99979556" in text["sdof-free-damped-5pct"]
+    assert "1852/3600" in text["moveoff-units-minute-knot"]
+    assert "0.514444 " not in text["moveoff-units-minute-knot"]
+
+
+@pytest.mark.parametrize("case_id, field, name, value", [
+    ("sdof-numpy-int64-period", "inputs", "T", 1),
+    ("moveoff-numpy-int64-release", "inputs", "release_time", 60),
+    ("baseline-pre-event-mean-numpy-int", "kwargs", "samples", 3),
+])
+def test_numpy_int32_inputs_give_the_same_result(case_id, field, name, value):
+    import copy
+
+    case = copy.deepcopy(BY_ID[case_id])
+    case[field][name] = {"new": "numpy:int32", "args": [value]}
+    assert run.run_case(case)["passes"]
+
+
+def test_nan_result_never_matches_a_finite_expectation():
+    assert not run._within(math.nan, 1.0004001584624307, {"rel": 2e-5})[0]
+    assert not run._within(math.nan, 0.0, {"abs": 1e-6})[0]
+
+
+@pytest.mark.parametrize("text", ["0.00\n0.02\n0.04\n", "0.00 1.0\n0.02\n0.04 2.0\n"])
+def test_reader_refuses_a_missing_acceleration_column(tmp_path, text):
+    from digitalmodel.seismic import read_ascii_accelerogram
+
+    path = tmp_path / "record.txt"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError):
+        read_ascii_accelerogram(path, units="m_s2")

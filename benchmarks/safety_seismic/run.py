@@ -34,6 +34,8 @@ Case format (see cases.yaml for the full description):
 * ``raises``: an expected output whose value names a built-in exception class;
   the case passes when the call raises that class (or a subclass, so pydantic's
   ValidationError counts as ValueError) and fails when it returns.
+* ``raises_match``: optional regular expression the exception message must
+  contain (``re.search``), so a case refused for another reason fails.
 * ``assumed: true``: the expected value could not be confirmed from two
   sources; the case runs and is reported but is kept out of the score.
 
@@ -48,6 +50,7 @@ import argparse
 import builtins
 import importlib
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any, Callable
@@ -212,6 +215,17 @@ def _move_off(inp: dict) -> dict:
             "release_time_s": inputs.release_time_s}
 
 
+# The nine water-credit conditions the benchmark's project basis requires,
+# listed here rather than read from FireWaterEvidence.model_fields, so a
+# condition added to or dropped from the module changes the scored counts.
+# This is a screening assumption of the project basis, not a Guidance list.
+FIRE_WATER_FLAGS = (
+    "spray_from_below", "spray_from_both_sides", "spray_from_above",
+    "all_surfaces_covered", "supply_survives_accident",
+    "immediate_detection_and_activation", "availability_assured",
+    "scenario_effectiveness_demonstrated", "equipment_or_piping_target",
+)
+
 _FIRE_KEYS = ("jet", "pool_fuel_controlled", "pool_ventilation_controlled")
 _FIRE_UNITS = {
     "inventory": "kg", "rate": "kg/s", "phase": "-", "pressurised": "-", "pool": "-",
@@ -228,7 +242,8 @@ def _fire_heat_load(inp: dict) -> dict:
 
     ``fluxes`` maps criterion keys (jet_peak, pool_fuel_controlled_average,
     jet_water_average, ...) to caller values in kW/m2. ``water_evidence`` is
-    "all", "none" (no evidence object) or a list of the conditions that are met.
+    "all" (every FIRE_WATER_FLAGS entry), "none" (no evidence object) or a list
+    of the conditions that are met.
     """
     from digitalmodel.technical_safety import (
         FireScenario, FireWaterEvidence, screen_fire_heat_load, select_fire_types)
@@ -245,7 +260,7 @@ def _fire_heat_load(inp: dict) -> dict:
     if evidence == "none":
         water = None
     elif evidence == "all":
-        water = FireWaterEvidence(**{k: True for k in FireWaterEvidence.model_fields})
+        water = FireWaterEvidence(**{k: True for k in FIRE_WATER_FLAGS})
     else:
         water = FireWaterEvidence(**{k: True for k in evidence})
     results = screen_fire_heat_load(scenario, criteria, flux_basis=inp.get("flux_basis", "peak"),
@@ -364,24 +379,28 @@ def _ascii_record(inp: dict) -> dict:
 
 _KIN_UNITS = {
     "dt": "s", "duration": "s", "A": "m/s2", "baseline": "-", "v_end": "m/s", "d_end": "m",
-    "offset": "m/s2", "file": "-",
+    "offset": "m/s2", "nan_at": "-",
 }
 
 
 @adapter("kinematics", _KIN_UNITS)
 def _kinematics(inp: dict) -> dict:
-    """compute_kinematics on a constant record (or a committed file); end values."""
+    """compute_kinematics on a generated constant record; end values.
+
+    ``nan_at`` sets that sample to NaN. The record is built directly, not read
+    from a file, so a refusal can only come from compute_kinematics itself.
+    """
     from pathlib import Path as _Path
 
-    from digitalmodel.seismic import AccelerogramRecord, read_ascii_accelerogram
-    from digitalmodel.seismic.response_spectrum.calculations import compute_kinematics
+    from digitalmodel.seismic import AccelerogramRecord
+    from digitalmodel.seismic.response_spectrum import calculations
 
-    if "file" in inp:
-        record = read_ascii_accelerogram(RECORDS / inp["file"])
-    else:
-        t = _time(inp)
-        record = AccelerogramRecord(t, np.full(t.size, inp["A"]), "m_s2", _Path("generated"), "-")
-    r = compute_kinematics(record, baseline=inp.get("baseline"))
+    t = _time(inp)
+    a = np.full(t.size, float(inp["A"]))
+    if "nan_at" in inp:
+        a[int(inp["nan_at"])] = np.nan
+    record = AccelerogramRecord(t, a, "m_s2", _Path("generated"), "-")
+    r = calculations.compute_kinematics(record, baseline=inp.get("baseline"))
     end = r.timeseries.iloc[-1]
     return {"v_end": float(end["velocity_m_s"]), "d_end": float(end["displacement_m"]),
             "offset": r.processing_chain[0].get("offset_m_s2")}
@@ -465,6 +484,9 @@ def run_case(case: dict) -> dict:
         cls = getattr(builtins, expected_error)
         outputs = {name: None for name in case["expected"]}
         outputs["raises"] = expected_error if isinstance(exc, cls) else type(exc).__name__
+        pattern = case.get("raises_match")
+        if pattern is not None and not re.search(pattern, str(exc)):
+            outputs["raises"] = f"{type(exc).__name__}: {exc}"
     rows = []
     for name, expected in case["expected"].items():
         ok, rel = _within(outputs[name], expected, _tolerance_for(case, name))
