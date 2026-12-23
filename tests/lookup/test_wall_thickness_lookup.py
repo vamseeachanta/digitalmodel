@@ -1,11 +1,10 @@
 """Pressure-containment wall thickness lookup tables and their invariants.
 
-Small grids (2,754 cells in all: 324 + 486 + 3 x 648, a few seconds). On main the B31.4 and
-B31.8 tables break no invariant. The DNV tables break one: ``dnv_wall_thickness``
-returns walls at or above D/2 without refusing them, and ``dnv_maop`` then
-refuses its own sized wall. Any other violation fails these tests. When the
-module refuses such walls, ``test_dnv_only_known_break`` will need the
-``half_D`` cells to raise instead; see docs/lookup/wall_thickness/README.md.
+Small grids (2,754 cells in all: 324 + 486 + 3 x 648, a few seconds). No table
+breaks an invariant. ``dnv_wall_thickness`` refuses a wall at or above D/2
+(#6209); those DNV cells are refusals (``half_D`` True, NaN wall), as B31 cells
+refused at D/6 are. Any violation fails these tests; see
+docs/lookup/wall_thickness/README.md.
 """
 
 from __future__ import annotations
@@ -17,7 +16,7 @@ import pytest
 
 from digitalmodel.lookup import check, lookup
 from digitalmodel.lookup import wall_thickness as wt
-from digitalmodel.subsea.pipeline.pipeline_pressure import PipeMaterial, dnv_maop
+from digitalmodel.subsea.pipeline.pipeline_pressure import PipeMaterial, dnv_wall_thickness
 
 SMALL = {
     "b31_4": {"p_mpa": [0.5, 10.0, 100.0], "d_mm": [10.0, 168.3, 2500.0],
@@ -53,22 +52,52 @@ def test_b31_tables_break_no_invariant(tables, name):
 
 
 @pytest.mark.parametrize("sc", wt.DNV_CLASSES)
-def test_dnv_only_known_break(tables, sc):
+def test_dnv_tables_break_no_invariant(tables, sc):
     table = tables[f"dnv_{sc}"]
     rep = _report(f"dnv_{sc}", table)
-    assert {v.invariant for v in rep.violations} == {"wall below D/2"}
-    for v in rep.violations:
-        row = table[table.index[table.key(v.cells[0])]]
-        assert row["t_mm"] >= row["d_mm"] / 2.0
-        mat = PipeMaterial("x", row["smys_mpa"], row["smys_mpa"] * row["uts_ratio"])
+    assert rep.ok, rep.violations[:3]
+    assert all(n > 0 for n in rep.checked.values()), rep.checked
+    refused = [r for r in table if r["half_D"]]
+    assert refused and len(refused) < len(table)
+    for row in refused:
+        assert math.isnan(row["t_mm"]) and math.isnan(row["maop_ratio"])
+        f = row["derating_mpa"]
+        mat = PipeMaterial("x", row["smys_mpa"] - f, row["smys_mpa"] * row["uts_ratio"] - f)
         with pytest.raises(ValueError, match="D/2"):
-            dnv_maop(row["d_mm"] / 1e3, row["t_mm"] / 1e3, mat, sc,
-                     t_fab_neg=row["fab_pct"], t_corr=row["ca_mm"] / 1e3,
-                     temp_derating=row["derating_mpa"])
-    # The break includes cells with no corrosion allowance. In low and normal
+            dnv_wall_thickness(row["p_mpa"], 0.0, row["d_mm"] / 1e3, mat, sc,
+                               t_corr=row["ca_mm"] / 1e3, fab_tol_pct=row["fab_pct"])
+    # Refusals include cells with no corrosion allowance. In low and normal
     # those need the fabrication tolerance; see
-    # test_zero_allowance_break_is_not_from_tolerance_alone.
-    assert any(c["ca_mm"] == 0.0 for c in rep.cells())
+    # test_zero_allowance_refusal_is_not_from_tolerance_alone.
+    assert any(r["ca_mm"] == 0.0 for r in refused)
+
+
+def test_wall_below_half_d_rule_still_catches_a_returned_wall():
+    # Guard for invariant 7: a finite wall at or above D/2 is a break.
+    row = dict(wt.dnv_cell(20, 273.1, 415, 1.25, 0, 3, 12.5), d_mm=273.1)
+    rule = next(i for i in wt.wall_invariants("dnv", []) if i.name == "wall below D/2")
+    assert rule.predicate(row)
+    row = dict(row, t_mm=200.0, half_D=True)
+    assert not rule.predicate(row)
+    # Only a NaN-wall refusal is exempt from invariant 4; this row has a wall.
+    assert not wt._exact(dict(row, ca_residual_m=math.nan), "t_mm")
+
+
+def test_class_ordering_counts_a_milder_refusal_as_a_break(tables):
+    # A refusal in the milder class next to a wall in the stricter one is a reversal.
+    low, normal = tables["dnv_low"], tables["dnv_normal"]
+    i = next(i for key, i in low.index.items()
+             if key in normal.index and not low[i]["half_D"]
+             and not normal[normal.index[key]]["half_D"])
+    saved = dict(low[i])
+    try:
+        low[i].update(half_D=True, half_D_num=1.0, t_mm=math.nan)
+        violations, _ = wt.check_class_ordering(tables)
+        assert len(violations) == 1 and "low inf" in violations[0].detail
+    finally:
+        low[i].clear()
+        low[i].update(saved)
+    assert wt.check_class_ordering(tables)[0] == []
 
 
 def test_dnv_class_ordering(tables):
@@ -106,15 +135,24 @@ def test_b31_spot_checks(kw, hand):
 ])
 def test_dnv_spot_checks(args, sc, gsc):
     row = wt.dnv_cell(*args, safety_class=sc)
-    assert row["t_mm"] == pytest.approx(_dnv_hand(*args, gsc), rel=1e-12, abs=0)
+    hand = _dnv_hand(*args, gsc)
+    if hand >= args[1] / 2.0:  # S7: refused at D/2
+        assert row["half_D"] and math.isnan(row["t_mm"])
+        return
+    assert row["t_mm"] == pytest.approx(hand, rel=1e-12, abs=0)
     if not row["half_D"]:
         assert row["maop_ratio"] == pytest.approx(1.0, rel=1e-12, abs=0)
         assert row["check_utilisation"] == pytest.approx(1.0, rel=1e-12, abs=0)
 
 
-def test_spot_check_s7_is_beyond_half_d():
+def test_spot_check_s7_is_refused_at_half_d():
     row = wt.dnv_cell(200, 50, 245, 1.0, 90, 0, 12.5, safety_class="high")
-    assert row["half_D"] and row["t_mm"] > 25.0 and math.isnan(row["maop_ratio"])
+    assert row["half_D"] and math.isnan(row["t_mm"]) and math.isnan(row["maop_ratio"])
+    # The engine names the wall it refused: 30.028155 mm >= D/2 = 25 mm.
+    with pytest.raises(ValueError, match=r"t_min=0\.0300281549") as exc:
+        dnv_wall_thickness(200, 0.0, 0.05, PipeMaterial("d", 155, 155), "high",
+                           t_corr=0.0, fab_tol_pct=12.5)
+    assert "D/2 (0.025)" in str(exc.value)
 
 
 def test_b31_refusal_cell():
@@ -191,9 +229,9 @@ def test_exact_rejects_nan_residual_for_accepted_wall():
     assert wt._exact(wt.b31_cell(100, 10, 100, 0.4, code="b31_8"), "nominal_mm")
 
 
-def test_dnv_half_d_row_still_has_a_finite_residual():
+def test_dnv_refused_row_is_exempt_from_the_residual_check():
     row = wt.dnv_cell(200, 50, 245, 1.0, 90, 0, 12.5, safety_class="high")
-    assert row["half_D"] and math.isfinite(row["ca_residual_m"]) and wt._exact(row, "t_mm")
+    assert row["half_D"] and math.isnan(row["ca_residual_m"]) and wt._exact(row, "t_mm")
 
 
 def test_round_trip_counts_only_rows_it_ran(tables):
@@ -212,15 +250,16 @@ def test_round_trip_counts_only_rows_it_ran(tables):
         assert wt.round_trip_skipped(table) == flagged
 
 
-def test_zero_allowance_break_is_not_from_tolerance_alone(tables):
+def test_zero_allowance_refusal_is_not_from_tolerance_alone(tables):
     # Point 2: the low-class case (p 200, D 50, f 90, CA 0) is below D/2 without tolerance;
     # 12.5 % tolerance pushes it over. (S7 is high class and breaks at zero tolerance.)
     no_tol = wt.dnv_cell(200, 50, 245, 1.0, 90, 0, 0, safety_class="low")
     tol = wt.dnv_cell(200, 50, 245, 1.0, 90, 0, 12.5, safety_class="low")
     assert no_tol["t_mm"] == pytest.approx(23.851961, abs=5e-7) and not no_tol["half_D"]
-    assert tol["t_mm"] == pytest.approx(23.851961 / 0.875, abs=1e-6) and tol["half_D"]
-    # Pressure and derating alone (no allowance, no tolerance) still break it.
-    cells = [c for sc in wt.DNV_CLASSES for c in _report(f"dnv_{sc}", tables[f"dnv_{sc}"]).cells()]
+    # 23.851961 / 0.875 = 27.259384 mm >= D/2 = 25 mm: refused.
+    assert tol["half_D"] and math.isnan(tol["t_mm"])
+    # Pressure and derating alone (no allowance, no tolerance) still give refusals.
+    cells = [r for sc in wt.DNV_CLASSES for r in tables[f"dnv_{sc}"] if r["half_D"]]
     zero = [c for c in cells if c["ca_mm"] == 0.0 and c["fab_pct"] == 0.0]
     assert zero and all(c["derating_mpa"] > 0.0 for c in zero)
 

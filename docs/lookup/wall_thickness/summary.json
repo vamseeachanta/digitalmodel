@@ -78,8 +78,8 @@
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 290.30935099581257,
-    "direct_call_us": 15.788650023750959,
+    "lookup_us": 205.88571671396494,
+    "direct_call_us": 35.18643928691745,
     "trusted_points": 401,
     "rel_error_median": 0.004715882758932866,
     "rel_error_p99": 0.0599659492053739,
@@ -164,8 +164,8 @@
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 216.40639705583453,
-    "direct_call_us": 16.178963996935636,
+    "lookup_us": 181.2990759499371,
+    "direct_call_us": 33.54403609409928,
     "trusted_points": 371,
     "rel_error_median": 0.00794762800317006,
     "rel_error_p99": 0.1386912735457,
@@ -178,9 +178,7 @@
     "safety_class": "low"
    },
    "base_cells": 12960,
-   "base_violations": {
-    "wall below D/2": 1907
-   },
+   "base_violations": {},
    "axes": {
     "p_mpa": 12,
     "d_mm": 9,
@@ -227,92 +225,37 @@
    "round_trips_run": 34068,
    "round_trips_skipped": 4812,
    "invariants_checked": {
-    "finite wall": 38880,
+    "finite wall unless refused": 38880,
     "wall below D/2": 38880,
     "MAOP and check give back p_d": 34068,
     "corrosion allowance adds t_corr/(1-fab)": 38880,
-    "wall rises with p": 35640,
-    "wall rises with D": 34560,
-    "wall falls with SMYS": 31104,
-    "wall falls with SMTS/SMYS": 29160,
-    "wall rises with derating": 25920,
-    "wall rises with fabrication tolerance": 19440,
-    "wall rises with corrosion allowance": 25920
+    "wall rises with p": 31188,
+    "wall rises with D": 29760,
+    "wall falls with SMYS": 27169,
+    "wall falls with SMTS/SMYS": 25542,
+    "wall rises with derating": 22649,
+    "wall rises with fabrication tolerance": 16931,
+    "wall rises with corrosion allowance": 21144,
+    "refusal monotone in p_mpa": 35640,
+    "refusal monotone in d_mm": 34560,
+    "refusal monotone in smys_mpa": 31104,
+    "refusal monotone in uts_ratio": 29160,
+    "refusal monotone in derating_mpa": 25920,
+    "refusal monotone in fab_pct": 19440,
+    "refusal monotone in ca_mm": 25920
    },
-   "violations": {
-    "wall below D/2": 4812
-   },
-   "violating_cells": 4812,
-   "regions": {
-    "wall below D/2": {
-     "count": 4812,
-     "p_mpa": [
-      0.5,
-      1.0,
-      2.0,
-      5.0,
-      10.0,
-      20.0,
-      31.622776601683793,
-      50.0,
-      70.71067811865476,
-      100.0,
-      141.4213562373095,
-      200.0
-     ],
-     "d_mm": [
-      10.0,
-      22.360679774997898,
-      50.0,
-      116.85461052093753,
-      273.1,
-      526.753832449276,
-      1016.0,
-      1593.7377450509227,
-      2500.0
-     ],
-     "smys_mpa": [
-      245.0,
-      330.0,
-      415.0,
-      555.0,
-      690.0
-     ],
-     "uts_ratio": [
-      1.0,
-      1.15,
-      1.25,
-      1.5
-     ],
-     "derating_mpa": [
-      0.0,
-      30.0,
-      90.0
-     ],
-     "ca_mm": [
-      0.0,
-      3.0,
-      25.0
-     ],
-     "fab_pct": [
-      0.0,
-      12.5
-     ],
-     "with_ca_0": 36,
-     "with_ca_0_and_derating_0": 0,
-     "with_ca_0_and_fab_0": 0,
-     "max_t_over_D": 3.402330543097375
-    }
-   },
+   "violations": {},
+   "violating_cells": 0,
+   "regions": {},
    "file_bytes": {
-    "csv": 5246144,
-    "meta": 1063,
-    "parquet": 429437
+    "csv": 5084525,
+    "meta": 1062,
+    "parquet": 368712
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 465.1092810090631,
-    "direct_call_us": 8.699183992575854,
+    "lookup_us": 361.90783977508545,
+    "direct_call_us": 17.529538832604885,
     "trusted_points": 586,
     "rel_error_median": 0.008513800031547114,
     "rel_error_p99": 0.03742025660107884,
@@ -325,9 +268,7 @@
     "safety_class": "normal"
    },
    "base_cells": 12960,
-   "base_violations": {
-    "wall below D/2": 1915
-   },
+   "base_violations": {},
    "axes": {
     "p_mpa": 13,
     "d_mm": 8,
@@ -374,92 +315,37 @@
    "round_trips_run": 32240,
    "round_trips_skipped": 5200,
    "invariants_checked": {
-    "finite wall": 37440,
+    "finite wall unless refused": 37440,
     "wall below D/2": 37440,
     "MAOP and check give back p_d": 32240,
     "corrosion allowance adds t_corr/(1-fab)": 37440,
-    "wall rises with p": 34560,
-    "wall rises with D": 32760,
-    "wall falls with SMYS": 29952,
-    "wall falls with SMTS/SMYS": 28080,
-    "wall rises with derating": 24960,
-    "wall rises with fabrication tolerance": 18720,
-    "wall rises with corrosion allowance": 24960
+    "wall rises with p": 29720,
+    "wall rises with D": 27573,
+    "wall falls with SMYS": 25702,
+    "wall falls with SMTS/SMYS": 24170,
+    "wall rises with derating": 21431,
+    "wall rises with fabrication tolerance": 16019,
+    "wall rises with corrosion allowance": 19792,
+    "refusal monotone in p_mpa": 34560,
+    "refusal monotone in d_mm": 32760,
+    "refusal monotone in smys_mpa": 29952,
+    "refusal monotone in uts_ratio": 28080,
+    "refusal monotone in derating_mpa": 24960,
+    "refusal monotone in fab_pct": 18720,
+    "refusal monotone in ca_mm": 24960
    },
-   "violations": {
-    "wall below D/2": 5200
-   },
-   "violating_cells": 5200,
-   "regions": {
-    "wall below D/2": {
-     "count": 5200,
-     "p_mpa": [
-      0.5,
-      1.0,
-      2.0,
-      5.0,
-      10.0,
-      14.142135623730951,
-      20.0,
-      31.622776601683793,
-      50.0,
-      70.71067811865476,
-      100.0,
-      141.4213562373095,
-      200.0
-     ],
-     "d_mm": [
-      10.0,
-      22.360679774997898,
-      50.0,
-      116.85461052093753,
-      273.1,
-      526.753832449276,
-      1016.0,
-      2500.0
-     ],
-     "smys_mpa": [
-      245.0,
-      330.0,
-      415.0,
-      555.0,
-      690.0
-     ],
-     "uts_ratio": [
-      1.0,
-      1.15,
-      1.25,
-      1.5
-     ],
-     "derating_mpa": [
-      0.0,
-      30.0,
-      90.0
-     ],
-     "ca_mm": [
-      0.0,
-      3.0,
-      25.0
-     ],
-     "fab_pct": [
-      0.0,
-      12.5
-     ],
-     "with_ca_0": 32,
-     "with_ca_0_and_derating_0": 0,
-     "with_ca_0_and_fab_0": 0,
-     "max_t_over_D": 3.417953344493177
-    }
-   },
+   "violations": {},
+   "violating_cells": 0,
+   "regions": {},
    "file_bytes": {
-    "csv": 5141930,
+    "csv": 4965256,
     "meta": 1069,
-    "parquet": 415904
+    "parquet": 351970
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 389.3226989894174,
-    "direct_call_us": 8.72079998953268,
+    "lookup_us": 361.9621912948787,
+    "direct_call_us": 17.361419275403023,
     "trusted_points": 584,
     "rel_error_median": 0.008563263252231779,
     "rel_error_p99": 0.037944880668578485,
@@ -472,9 +358,7 @@
     "safety_class": "high"
    },
    "base_cells": 12960,
-   "base_violations": {
-    "wall below D/2": 1974
-   },
+   "base_violations": {},
    "axes": {
     "p_mpa": 13,
     "d_mm": 8,
@@ -521,92 +405,37 @@
    "round_trips_run": 32044,
    "round_trips_skipped": 5396,
    "invariants_checked": {
-    "finite wall": 37440,
+    "finite wall unless refused": 37440,
     "wall below D/2": 37440,
     "MAOP and check give back p_d": 32044,
     "corrosion allowance adds t_corr/(1-fab)": 37440,
-    "wall rises with p": 34560,
-    "wall rises with D": 32760,
-    "wall falls with SMYS": 29952,
-    "wall falls with SMTS/SMYS": 28080,
-    "wall rises with derating": 24960,
-    "wall rises with fabrication tolerance": 18720,
-    "wall rises with corrosion allowance": 24960
+    "wall rises with p": 29524,
+    "wall rises with D": 27388,
+    "wall falls with SMYS": 25515,
+    "wall falls with SMTS/SMYS": 24014,
+    "wall rises with derating": 21278,
+    "wall rises with fabrication tolerance": 15895,
+    "wall rises with corrosion allowance": 19620,
+    "refusal monotone in p_mpa": 34560,
+    "refusal monotone in d_mm": 32760,
+    "refusal monotone in smys_mpa": 29952,
+    "refusal monotone in uts_ratio": 28080,
+    "refusal monotone in derating_mpa": 24960,
+    "refusal monotone in fab_pct": 18720,
+    "refusal monotone in ca_mm": 24960
    },
-   "violations": {
-    "wall below D/2": 5396
-   },
-   "violating_cells": 5396,
-   "regions": {
-    "wall below D/2": {
-     "count": 5396,
-     "p_mpa": [
-      0.5,
-      1.0,
-      2.0,
-      5.0,
-      10.0,
-      14.142135623730951,
-      20.0,
-      31.622776601683793,
-      50.0,
-      70.71067811865476,
-      100.0,
-      141.4213562373095,
-      200.0
-     ],
-     "d_mm": [
-      10.0,
-      22.360679774997898,
-      50.0,
-      116.85461052093753,
-      273.1,
-      526.753832449276,
-      1016.0,
-      2500.0
-     ],
-     "smys_mpa": [
-      245.0,
-      330.0,
-      415.0,
-      555.0,
-      690.0
-     ],
-     "uts_ratio": [
-      1.0,
-      1.15,
-      1.25,
-      1.5
-     ],
-     "derating_mpa": [
-      0.0,
-      30.0,
-      90.0
-     ],
-     "ca_mm": [
-      0.0,
-      3.0,
-      25.0
-     ],
-     "fab_pct": [
-      0.0,
-      12.5
-     ],
-     "with_ca_0": 56,
-     "with_ca_0_and_derating_0": 0,
-     "with_ca_0_and_fab_0": 8,
-     "max_t_over_D": 3.4577059567669584
-    }
-   },
+   "violations": {},
+   "violating_cells": 0,
+   "regions": {},
    "file_bytes": {
-    "csv": 4951709,
+    "csv": 4768139,
     "meta": 1065,
-    "parquet": 415603
+    "parquet": 349485
    },
    "accuracy": {
     "points": 1000,
-    "lookup_us": 389.99346701893955,
-    "direct_call_us": 8.663870976306498,
+    "lookup_us": 397.9226527735591,
+    "direct_call_us": 17.197357956320047,
     "trusted_points": 574,
     "rel_error_median": 0.008859358711185483,
     "rel_error_p99": 0.038130218999033794,
@@ -614,14 +443,14 @@
    }
   }
  },
- "base_seconds": 0.9385050569544546,
- "build_seconds": 7.728632106038276,
+ "base_seconds": 1.9961802838370204,
+ "build_seconds": 9.56883795792237,
  "dnv_class_ordering": {
   "pairs_checked": 72000,
   "violations": 0
  },
  "total_cells": 191151,
- "total_violating_cells": 15408,
+ "total_violating_cells": 0,
  "dnv_round_trips_run": 98352,
  "dnv_round_trips_skipped": 15408
 }

@@ -30,11 +30,12 @@ The invariants are the expectations of a required wall:
    the fabrication tolerance to the whole nominal wall);
 5. a refusal (B31 thin-wall screen, nominal wall >= D/6) does not switch off
    again as the input makes the case more severe;
-6. DNV only: the sized wall is below D/2, and the module's own MAOP and
-   containment check at that wall give back the design pressure
-   (MAOP / p_d = 1, utilisation = 1). The round trip runs only where the wall
-   is below D/2; the other rows are skips, counted by
-   :func:`round_trip_skipped` and not as passes.
+6. DNV only: no wall at or above D/2 is returned (``dnv_wall_thickness``
+   refuses it, ``half_D`` True), the refusal does not switch off as the case
+   gets more severe, and the module's own MAOP and containment check at the
+   sized wall give back the design pressure (MAOP / p_d = 1, utilisation = 1).
+   The round trip runs only where a wall was returned; refused rows are
+   skips, counted by :func:`round_trip_skipped` and not as passes.
 """
 
 from __future__ import annotations
@@ -84,6 +85,8 @@ EXACT_ULPS = 4.0
 ROUND_TRIP_REL = 1e-9
 
 _B31_SCREEN = "outside this thin-wall screen"
+#: Text of the ``dnv_wall_thickness`` refusal of a wall at or above D/2 (#6209).
+_DNV_HALF_D = "reaches D/2"
 
 
 def _finite(**values: Any) -> dict:
@@ -175,13 +178,14 @@ def dnv_cell(
 ) -> dict:
     """One cell: ``dnv_wall_thickness`` and the round trip through ``dnv_maop``.
 
-    ``uts_ratio`` is SMTS/SMYS. The wall at or above D/2 is flagged
-    ``half_D`` (the round trip then has no wall to check and gives NaN).
+    ``uts_ratio`` is SMTS/SMYS. ``dnv_wall_thickness`` refuses a wall at or
+    above D/2; that cell gives NaN outputs and ``half_D`` True, as a B31
+    thin-wall refusal gives ``refused`` True. Any other refusal raises.
     """
     v = _finite(p_mpa=p_mpa, d_mm=d_mm, smys_mpa=smys_mpa, uts_ratio=uts_ratio,
                 derating_mpa=derating_mpa, ca_mm=ca_mm, fab_pct=fab_pct)
     for name in ("p_mpa", "d_mm", "smys_mpa"):
-        # dnv_wall_thickness itself does not refuse these (see the README).
+        # Refused here as well, with the swept name in the message.
         if not v[name] > 0.0:
             raise ValueError(f"{name} must be > 0, got {v[name]!r}")
     p, d_m, ca_m, fab = v["p_mpa"], v["d_mm"] / 1e3, v["ca_mm"] / 1e3, v["fab_pct"]
@@ -192,17 +196,27 @@ def dnv_cell(
         raise ValueError("derating_mpa must be below smys_mpa")
     mat = PipeMaterial("swept", smys, smts)
     derated = PipeMaterial("derated", smys - f_temp, smts - f_temp)
-    t = dnv_wall_thickness(p, 0.0, d_m, derated, safety_class, t_corr=ca_m, fab_tol_pct=fab)
+    nan = math.nan
+    try:
+        t = dnv_wall_thickness(p, 0.0, d_m, derated, safety_class, t_corr=ca_m,
+                               fab_tol_pct=fab)
+    except ValueError as exc:
+        if _DNV_HALF_D not in str(exc):
+            raise
+        return {"t_mm": nan, "t_over_D": nan, "ca_residual_m": nan, "maop_ratio": nan,
+                "check_utilisation": nan, "half_D": True, "half_D_num": 1.0}
+    # The bare wall is never larger, so it is never refused when t is not.
     t_bare = dnv_wall_thickness(p, 0.0, d_m, derated, safety_class, t_corr=0.0,
                                 fab_tol_pct=fab)
+    # Kept as a guard: a returned wall at or above D/2 is the break of invariant 7.
     half_d = not t < d_m / 2.0
     row = {
         "t_mm": t * 1e3,
         "t_over_D": t / d_m,
         # Exactly 0 when the allowance adds t_corr / (1 - fab) (up to rounding).
         "ca_residual_m": (t - t_bare) - ca_m / (1.0 - fab / 100.0),
-        "maop_ratio": math.nan,
-        "check_utilisation": math.nan,
+        "maop_ratio": nan,
+        "check_utilisation": nan,
         "half_D": half_d,
         "half_D_num": 1.0 if half_d else 0.0,
     }
@@ -325,11 +339,13 @@ def build_all(refine: bool = True, max_cells: int = 40_000, grids: Optional[dict
 def _exact(row: Mapping[str, Any], wall: str) -> bool:
     """The allowance residual is within ``EXACT_ULPS`` of the wall.
 
-    Only a B31 row the engine refused (``refused`` True) is exempt. A NaN
-    residual anywhere else is missing evidence and fails; DNV has no refused
-    rows (a ``half_D`` row still has a finite residual).
+    Only a row the engine refused is exempt: B31 ``refused`` True (D/6
+    screen) or DNV ``half_D`` True with a NaN wall (D/2 refusal). A NaN
+    residual anywhere else is missing evidence and fails.
     """
     if bool(row.get("refused", False)):
+        return True
+    if bool(row.get("half_D", False)) and math.isnan(_num(row[wall])):
         return True
     r, w = _num(row["ca_residual_m"]), _num(row[wall]) / 1e3
     if not (math.isfinite(r) and math.isfinite(w)):
@@ -350,8 +366,8 @@ ROUND_TRIP = "MAOP and check give back p_d"
 def _round_trip(row) -> Optional[bool]:
     """True or False when the round trip ran; None when it was skipped.
 
-    A ``half_D`` row has no wall to check (``dnv_maop`` refuses it), so the
-    round trip does not run. That row is a skip, not a pass; it is counted
+    A ``half_D`` row has no wall to check (``dnv_wall_thickness`` refused
+    it), so the round trip does not run. That row is a skip, not a pass; it is counted
     under "wall below D/2" only.
     """
     if row["half_D"]:
@@ -388,10 +404,12 @@ def wall_invariants(code: str, axes: Sequence[str]) -> list:
     if code == "dnv":
         wall = "t_mm"
         out = [
-            RowRule("finite wall", lambda r: math.isfinite(_num(r["t_mm"])),
+            RowRule("finite wall unless refused", _finite_unless("half_D", ["t_mm"]),
                     lambda r: f"t_mm {r['t_mm']!r}"),
-            RowRule("wall below D/2", lambda r: not r["half_D"],
-                    lambda r: f"t {r['t_mm']:.6g} mm >= D/2 = {r['d_mm'] / 2:.6g} mm "
+            # A refused row has a NaN wall; any finite wall must be below D/2.
+            RowRule("wall below D/2",
+                    lambda r: math.isnan(_num(r["t_mm"])) or _num(r["t_mm"]) < r["d_mm"] / 2.0,
+                    lambda r: f"t {_num(r['t_mm']):.6g} mm >= D/2 = {r['d_mm'] / 2:.6g} mm "
                               "returned without refusal"),
             _RoundTrip(),
             RowRule("corrosion allowance adds t_corr/(1-fab)", lambda r: _exact(r, "t_mm"),
@@ -406,6 +424,15 @@ def wall_invariants(code: str, axes: Sequence[str]) -> list:
             mono(wall, "fab_pct", "non_decreasing", "wall rises with fabrication tolerance"),
             mono(wall, "ca_mm", "non_decreasing", "wall rises with corrosion allowance"),
         ]
+        # A D/2 refusal does not switch off as the case becomes more severe.
+        # Refused where D (1 - tol - 2a) <= 2 CA, a = p_req / (K f_cb + p_req),
+        # so it switches off as D grows.
+        for along, direction in (("p_mpa", "non_decreasing"), ("d_mm", "non_increasing"),
+                                 ("smys_mpa", "non_increasing"),
+                                 ("uts_ratio", "non_increasing"),
+                                 ("derating_mpa", "non_decreasing"),
+                                 ("fab_pct", "non_decreasing"), ("ca_mm", "non_decreasing")):
+            out.append(mono("half_D_num", along, direction, f"refusal monotone in {along}"))
         return [i for i in out if i is not None]
 
     wall, flag = "nominal_mm", "refused"
@@ -458,7 +485,10 @@ class ClassOrdering(Invariant):
                 j = b.index.get(key)
                 if j is None:
                     continue
-                x, y = _num(a[i]["t_mm"]), _num(b[j]["t_mm"])
+                # A refused cell (D/2) counts as an infinite wall: a refusal in
+                # the milder class with a wall in the stricter one is a break.
+                x, y = (math.inf if r["half_D"] else _num(r["t_mm"])
+                        for r in (a[i], b[j]))
                 if math.isnan(x) or math.isnan(y):
                     continue
                 n += 1
