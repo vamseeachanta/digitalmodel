@@ -121,11 +121,11 @@ def ittc57_friction_coefficient(reynolds: float) -> float:
     line the publishing workshop used to reduce its own data, which is the only
     reason it is admissible as the V2b reference here.
     """
-    if reynolds <= 0:
-        raise ValueError(f"Reynolds number must be positive, got {reynolds}")
+    # The line is singular at Re = 100 and turns upward below it, so Re <= 100 is refused
+    # (Re = 50 would otherwise return 0.83); NaN and inf would pass through as NaN and 0.
+    if not math.isfinite(reynolds) or reynolds <= 100.0:
+        raise ValueError(f"Reynolds number must be finite and exceed 100, got {reynolds}")
     denom = math.log10(reynolds) - 2.0
-    if denom == 0:
-        raise ValueError(f"ITTC-57 line is singular at Re = {reynolds}")
     return 0.075 / denom**2
 
 
