@@ -287,7 +287,7 @@ def test_resonant_mode_requires_explicit_run_plan(study, tmp_path, options):
 
 
 @pytest.mark.parametrize("with_runup", [False, True])
-def test_completed_history_gate_and_offline_reduction(study, tmp_path, monkeypatch, with_runup):
+def test_completed_history_gate_and_offline_reduction(study, tmp_path, monkeypatch, with_runup, foam_install):
     """Synthetic 20*6*10*.8=960 m3 hold; solver calls replaced by test doubles.
 
     Five samples span the requested duration; no elevation evidence exists.
@@ -296,7 +296,6 @@ def test_completed_history_gate_and_offline_reduction(study, tmp_path, monkeypat
 
     row = study._select_sweep_case("worst-fill-resonant")
     duration = 2 * row.roll_period_s
-    monkeypatch.setattr(study, "_require_openfoam_environment", lambda: None)
     monkeypatch.setattr(study, "_run_case", lambda *args: None)
     monkeypatch.setattr(study, "_volume_series", lambda *args: [
         (i * duration / 4, 960.0) for i in range(5)
@@ -328,7 +327,7 @@ def test_completed_history_gate_and_offline_reduction(study, tmp_path, monkeypat
 
     monkeypatch.setattr(study, "_build_case", forbidden)
     monkeypatch.setattr(study, "_run_case", forbidden)
-    monkeypatch.setattr(study, "_require_openfoam_environment", forbidden)
+    monkeypatch.setattr(study, "resolve_openfoam", forbidden)
     assert study.main([*args, "--reduce-only"]) == (0 if with_runup else 2)
 
     # A changed input must invalidate reuse, even if its old history still exists.
@@ -339,14 +338,14 @@ def test_completed_history_gate_and_offline_reduction(study, tmp_path, monkeypat
 
 
 @pytest.fixture
-def completed_resonant_hold(study, tmp_path, monkeypatch):
+def completed_resonant_hold(study, tmp_path, monkeypatch, foam_install):
     """Build both variants with synthetic histories and no solver execution."""
     import json
 
     row = study._select_sweep_case("worst-fill-resonant")
     duration = 2 * row.roll_period_s
 
-    def synthetic_run(case_dir, ranks):
+    def synthetic_run(case_dir, ranks, env):
         import re
 
         alpha = case_dir / "0" / "alpha.water"
@@ -364,7 +363,6 @@ def completed_resonant_hold(study, tmp_path, monkeypatch):
         history.parent.mkdir(parents=True)
         history.write_text("".join(f"{i * duration / 4} 960.0\n" for i in range(5)))
 
-    monkeypatch.setattr(study, "_require_openfoam_environment", lambda: None)
     monkeypatch.setattr(study, "_run_case", synthetic_run)
     evidence = tmp_path / "runup.json"
     evidence.write_text(json.dumps(dict(
@@ -384,7 +382,7 @@ def completed_resonant_hold(study, tmp_path, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("Offline reduction must not rebuild or run a solver")
 
-    for name in ("_build_case", "_run_case", "_require_openfoam_environment"):
+    for name in ("_build_case", "_run_case", "resolve_openfoam"):
         monkeypatch.setattr(study, name, forbidden)
     return args, output
 

@@ -367,6 +367,7 @@ digitalmodel = [
     "reporting/assets/*.j2",
     "reporting/assets/*.css",
     "asset_integrity/data/*.yml",
+    "asset_integrity/safety_case/data/*.yml",
     "well/barriers/basis/wikis/well_integrity/*.md",
     "well/barriers/docs/*.html",
     # Frozen OpenFOAM case templates ported verbatim from the shipped

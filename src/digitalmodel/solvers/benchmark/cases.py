@@ -218,11 +218,10 @@ def parse_mapdl_elapsed(text: str) -> dict:
 
 # ------------------------------------------------------------------ OpenFOAM
 
-OPENFOAM_VERSION = "openfoam2312"
 OPENFOAM_TUTORIAL = "incompressible/simpleFoam/motorBike"
 OPENFOAM_ITERATIONS = 100
 _DROPPED_FUNCTIONS = ("streamLines", "wallBoundedStreamLines", "cuttingPlane",
-                      "ensightWrite")
+                      "ensightWrite", "solverInfo", "graphFunctionObject", "foamReport")
 
 
 def _decompose_dict(n: int) -> str:

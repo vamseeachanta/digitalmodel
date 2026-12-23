@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="602" role="img">
+<title>What moves the force on the generic ship: max/min ratio of each step</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">What moves the force on the generic ship: max/min ratio of each step</text>
+<line x1="470.0" x2="470.0" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="470.0" y="538.0" class="s" text-anchor="middle">x1</text>
+<line x1="545.7" x2="545.7" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="545.7" y="538.0" class="s" text-anchor="middle">x1.25</text>
+<line x1="607.5" x2="607.5" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="607.5" y="538.0" class="s" text-anchor="middle">x1.5</text>
+<line x1="705.0" x2="705.0" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="705.0" y="538.0" class="s" text-anchor="middle">x2</text>
+<line x1="842.5" x2="842.5" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="842.5" y="538.0" class="s" text-anchor="middle">x3</text>
+<line x1="940.0" x2="940.0" y1="76.0" y2="522.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="940.0" y="538.0" class="s" text-anchor="middle">x4</text>
+<text x="15.0" y="76.0" class="b">Wind</text>
+<text x="15.0" y="102.0">Averaging period and gust ratio (steady codes)</text>
+<rect x="470.0" y="89.0" width="137.5" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Averaging period and gust ratio (steady codes): x1.500 (BS 6349-1 one minute to UFC hurricane 30 s)</title></rect>
+<text x="615.5" y="103.0" class="b">x1.50</text>
+<text x="15.0" y="136.0">Averaging, hourly mean to the largest steady</text>
+<rect x="470.0" y="123.0" width="236.1" height="18.0" fill="#0072B2" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Averaging, hourly mean to the largest steady: x2.006 (1 h mean (spectrum codes) to UFC hurricane 30 s)</title></rect>
+<text x="714.1" y="137.0" class="b">x2.01</text>
+<text x="15.0" y="170.0">Area: laden or ballast windage</text>
+<rect x="470.0" y="157.0" width="113.2" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Area: laden or ballast windage: x1.397 (project input, not a code choice)</title></rect>
+<text x="591.2" y="171.0" class="b">x1.40</text>
+<text x="15.0" y="204.0">Coefficient model</text>
+<rect x="470.0" y="191.0" width="90.1" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Coefficient model: x1.304 (UFC Eq. 4-2, API RP 2A 1.0, DNV block)</title></rect>
+<text x="568.1" y="205.0" class="b">x1.30</text>
+<text x="15.0" y="238.0">Height treatment</text>
+<rect x="470.0" y="225.0" width="34.7" height="18.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Height treatment: x1.108 (flat 10 m, UFC 1/7 power, Froya profile)</title></rect>
+<text x="512.7" y="239.0" class="b">x1.11</text>
+<text x="15.0" y="272.0">Air density</text>
+<rect x="470.0" y="259.0" width="16.3" height="18.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Air density: x1.049 (API 1.2198 to MEG4 1.28)</title></rect>
+<text x="494.3" y="273.0" class="b">x1.05</text>
+<text x="15.0" y="306.0">Direction, beam sector</text>
+<rect x="470.0" y="293.0" width="1.2" height="18.0" fill="#5a5a5a" stroke="#1b1b1b" stroke-width="0.6"><title>Wind, Direction, beam sector: x1.003 (UFC Eq. 4-3 peak against 1)</title></rect>
+<text x="479.2" y="307.0" class="b">x1.00</text>
+<line x1="12.0" x2="1140.0" y1="326.0" y2="326.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="15.0" y="344.0" class="b">Current</text>
+<text x="15.0" y="370.0">Coefficient: underkeel clearance (deep water to T/d)</text>
+<rect x="470.0" y="357.0" width="425.4" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Coefficient: underkeel clearance (deep water to T/d): x3.507 (UFC C0 to Cyc at T/d 0.80)</title></rect>
+<text x="903.4" y="371.0" class="b">x3.51</text>
+<text x="15.0" y="404.0">Area: laden or ballast draft</text>
+<rect x="470.0" y="391.0" width="182.7" height="18.0" fill="#CC79A7" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Area: laden or ballast draft: x1.714 (project input, not a code choice)</title></rect>
+<text x="660.7" y="405.0" class="b">x1.71</text>
+<text x="15.0" y="438.0">Coefficient: exponent K</text>
+<rect x="470.0" y="425.0" width="145.5" height="18.0" fill="#E69F00" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Coefficient: exponent K: x1.536 (K = 2, 3, 5)</title></rect>
+<text x="623.5" y="439.0" class="b">x1.54</text>
+<text x="15.0" y="472.0">Speed profile over the draft</text>
+<rect x="470.0" y="459.0" width="55.3" height="18.0" fill="#56B4E9" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Speed profile over the draft: x1.177 (surface speed against the mean square of a 1/7 power profile)</title></rect>
+<text x="533.3" y="473.0" class="b">x1.18</text>
+<text x="15.0" y="506.0">Water density</text>
+<rect x="470.0" y="493.0" width="9.0" height="18.0" fill="#009E73" stroke="#1b1b1b" stroke-width="0.6"><title>Current, Water density: x1.027 (fresh 999 to salt 1026)</title></rect>
+<text x="487.0" y="507.0" class="b">x1.03</text>
+<text x="15.0" y="572.0" class="s">Log scale: equal lengths are equal factors. Colour gives the kind of step as in Figure 1. Area is a project input (loading condition), not a code choice.</text>
+</svg>

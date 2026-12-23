@@ -98,3 +98,15 @@ def test_gci_report_reads_cases_and_orders_fine_to_coarse(tmp_path):
     assert rep["gci"]["p"] == pytest.approx(2.0, rel=1e-6)
     assert rep["gci"]["f_ext"] == pytest.approx(4.0e-3, rel=1e-6)
     assert rep["gci"]["gci_medium_pct"] > rep["gci"]["gci_fine_pct"] > 0
+    # #5769: the report carries the convergence-guard verdict. Values
+    # 4e-3 + 2 h^2 converge at the formal order 2, so the guard passes and the
+    # governing GCI is the repository fine-grid GCI:
+    # 1.25 * |f2 - f1| / f1 / (2^2 - 1) with f1 = 4.1125e-3, f2 = 4.45e-3.
+    guard = rep["guard"]
+    assert guard["verdict"] == "PASS", guard["findings"]
+    fine_gci = 100 * 1.25 * (4.45e-3 - 4.1125e-3) / 4.1125e-3 / 3
+    assert guard["governing_gci_fine_pct"] == pytest.approx(fine_gci, rel=1e-6)
+    assert gc.gci_report(
+        [tmp_path / "c", tmp_path / "a", tmp_path / "b"], near_wall_criteria=criteria,
+        near_wall_measurements={name: measurement for name in hs}, target_gci_pct=1.0,
+    )["guard"]["verdict"] == "FAIL"

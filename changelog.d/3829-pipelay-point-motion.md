@@ -1,0 +1,1 @@
+- Pipelay vessel motion screening (#3829): heave velocity and acceleration with significant and Rayleigh MPM values at a point, a CoG vs lay-tower/stern-roller heading check wired into the pipelay workflow as optional `vessel_motion`, and golden-seed and 3/5-seed subset selection against the N-seed Gumbel MPM, with a synthetic worked example.

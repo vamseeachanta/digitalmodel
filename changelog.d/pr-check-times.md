@@ -1,0 +1,1 @@
+- Measure the latest 100 completed PR workflow runs and split the required test selection across four runners, preserving exact selection coverage and failure checks.

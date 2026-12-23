@@ -117,6 +117,7 @@ def test_run_one_does_not_reuse_completed_result_from_different_amplitude(
             return SimpleNamespace(
                 status=SimpleNamespace(value="failed"),
                 duration_seconds=0.1,
+                metadata={"openfoam_version": "v2606", "openfoam_path": "/usr/lib/openfoam/openfoam2606"},
                 error_message="intentional test sentinel",
             )
 
@@ -124,6 +125,8 @@ def test_run_one_does_not_reuse_completed_result_from_different_amplitude(
     result = sweep_module._run_one(case)
 
     assert result["status"] == "failed"
+    assert result["openfoam_version"] == "v2606"
+    assert result["openfoam_path"] == "/usr/lib/openfoam/openfoam2606"
     assert result["roll_amplitude_deg"] == 8.0
 
 

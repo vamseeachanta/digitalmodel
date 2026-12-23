@@ -28,6 +28,9 @@ from ..schema.simulation import Simulation
 #   (DNV-OS-E302 grade coefficients: R3=0.0223, R3S=0.0249, R4=0.0274,
 #    R4S=0.0304, R5=0.0320; e.g. 76mm R3 -> 4884 kN)
 # Mass (te/m) = mass_coeff * d^2   where d = diameter in mm
+#   (0.0219 kg/m is the stud link value of Orcina's "Chain" line type data;
+#    its studless value is 0.0199, chain_db_client.CHAIN_MASS_COEFFICIENTS.
+#    This table keeps 0.0219 with the studless EA below; see #4363.)
 # EA (kN) = ea_coeff * d^2 * 100   where d = diameter in mm
 #   (equivalent to 0.854e8 * d^2 kN with d in m; matches curated library
 #    component docs/domains/orcaflex/library/line_types/chain_76mm_r4.yml
@@ -190,6 +193,8 @@ class MooringRouter(BaseRouter):
             return self._chain_linetype(seg)
         elif seg.type == MooringSegmentType.WIRE_ROPE:
             return self._wire_linetype(seg)
+        elif seg.type in (MooringSegmentType.HMPE, MooringSegmentType.NYLON):
+            return self._explicit_fibre_linetype(seg)
         else:
             return self._polyester_linetype(seg)
 
@@ -310,6 +315,44 @@ class MooringRouter(BaseRouter):
                 "CompressionIsLimited": "No",
                 "AllowableTension": mbl if mbl else None,
                 "SeabedLateralFrictionCoefficient": self._friction(seg, 0.3),
+                "SeabedAxialFrictionCoefficient": None,
+                "RayleighDampingCoefficients": "(no damping)",
+            },
+        }
+
+    def _explicit_fibre_linetype(self, seg: MooringSegment) -> dict[str, Any]:
+        """Build a free-flooding HMPE or nylon line type from caller data (#3977).
+
+        No material default is used: mass, EA, MBL, fibre density, normal Cd
+        and Ca and seabed friction come from the segment (schema-enforced).
+        The displacement OD is that of the fibre alone, sqrt(4 m / (pi rho_f)),
+        as for polyester; drag and contact use the nominal diameter. EA is
+        linear; a load-dependent stiffness is not modelled.
+        """
+        mass = seg.mass_per_length
+        displacement_od = math.sqrt(4 * mass / seg.fibre_density / math.pi)
+        return {
+            "name": self._linetype_name(seg),
+            "routed_mass_and_od": [mass, displacement_od],
+            "properties": {
+                "Category": "General",
+                "OD": displacement_od,
+                "ID": 0,
+                "OuterContactDiameter": seg.diameter,
+                "NormalDragLiftDiameter": seg.diameter,
+                "AxialDragLiftDiameter": seg.diameter,
+                "StressOD": seg.diameter,
+                "MassPerUnitLength": mass,
+                "EA": seg.axial_stiffness,
+                "EI": [0, None],
+                "GJ": 0,
+                "PoissonRatio": 0.5,
+                "Cd": [seg.drag_coefficient, None, 0.008],
+                "Ca": [seg.added_mass_coefficient, None, 0],
+                "Cm": [None, None, None],
+                "CompressionIsLimited": "No",
+                "AllowableTension": seg.breaking_load,
+                "SeabedLateralFrictionCoefficient": seg.seabed_lateral_friction,
                 "SeabedAxialFrictionCoefficient": None,
                 "RayleighDampingCoefficients": "(no damping)",
             },
@@ -461,6 +504,8 @@ class MooringRouter(BaseRouter):
             name = f"chain_{d_mm}mm_{grade}"
         elif seg.type == MooringSegmentType.WIRE_ROPE:
             name = f"wire_{d_mm}mm"
+        elif seg.type in (MooringSegmentType.HMPE, MooringSegmentType.NYLON):
+            name = f"{seg.type.value}_{d_mm}mm"
         else:
             name = f"polyester_{d_mm}mm"
         if seg.type == MooringSegmentType.CHAIN and seg.breaking_load:

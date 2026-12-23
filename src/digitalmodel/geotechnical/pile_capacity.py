@@ -7,6 +7,10 @@ Provides a higher-level interface over piles.py with:
 - alpha_method_capacity_multilayer: multi-layer support via (thickness, Su, sigma_v) tuples
 
 Both return PileCapacityResult with full breakdown.
+
+The default end bearing factor was verified against API RP 2A-WSD, 21st
+edition (December 2000) with Supplement 3 (October 2007), Eq. 6.4.2-3
+(``citations/edition_evidence.yaml``, ``api-rp-2a-wsd-2000-pile-soil``).
 """
 from __future__ import annotations
 

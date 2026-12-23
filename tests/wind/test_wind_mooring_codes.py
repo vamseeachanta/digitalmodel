@@ -130,17 +130,17 @@ def test_page_charts_and_html_match_the_engine():
     parts = mooring_report.generated_parts(rows, seeds, methods)
     assert mooring_report.render(page, parts) == page
     assert (DOCS/"mooring-wind-basis.html").read_text(encoding="utf-8") == mooring_report.html_page(page, methods)
-    charts = {"mooring-gust-ratios": mooring_report.ratio_chart(mooring.gust_ratios()),
-              "mooring-mean-to-peak": mooring_report.peak_chart(mooring.mean_to_peak(seeds)),
-              "mooring-forces": mooring_report.chart(rows), "mooring-waterfall": mooring_report.chart(rows, True)}
+    charts = mooring_report.figures(rows, seeds)
+    assert {"mooring-gust-ratios", "mooring-mean-to-peak", "mooring-forces", "mooring-waterfall"} <= set(charts)
     for name, svg in charts.items():
         assert (DOCS/"figures"/f"{name}.svg").read_text(encoding="utf-8") == svg
+        assert f"figures/{name}.svg" in page  # every figure is on the page
 
 
 class _Page(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.ids, self.described, self.tags, self.external = [], [], [], []
+        self.ids, self.described, self.tags, self.external, self.links = [], [], [], [], []
         self.table_text, self.in_table = "", 0
 
     def handle_starttag(self, tag, attrs):
@@ -152,6 +152,8 @@ class _Page(HTMLParser):
         if attrs.get("class") == "tip":
             assert tag == "button"  # reachable by keyboard
             self.described.append(attrs["aria-describedby"])
+        if tag == "a" and attrs.get("href", "").startswith("#"):
+            self.links.append(attrs["href"][1:])
         if tag in ("script", "link", "img", "iframe"):
             self.external.append(attrs.get("src") or attrs.get("href"))
 
@@ -166,12 +168,77 @@ class _Page(HTMLParser):
 def test_html_is_self_contained_and_tips_repeat_the_tables():
     page = _Page()
     page.feed((DOCS/"mooring-wind-basis.html").read_text(encoding="utf-8"))
-    assert page.external == [None]  # one inline script, nothing fetched
+    assert page.external == [None, None]  # the animation's record (JSON) and one inline script, nothing fetched
     assert len(page.ids) == len(set(page.ids))
     assert page.described and set(page.described) <= set(page.ids)
-    assert page.tags.count("svg") == 4
+    # Every figure, plus the animation.
+    figures = re.findall(r"\]\(figures/[a-z-]+\.svg\)", (DOCS/"mooring-wind-basis.md").read_text(encoding="utf-8"))
+    assert page.tags.count("svg") == len(figures) + 1
+    # Each figure links to its table, and each link lands on an anchor of the page.
+    assert page.links and set(page.links) <= set(page.ids)
+    for n in range(1, 11):
+        assert f"figure-{n}" in page.ids
+    for n in range(1, 14):
+        assert f"table-{n}" in page.ids
     for record in load_methods()["codes"]:
         assert f"tip-{record['id']}" in page.described
         for key in ("mooring", "speed", "steady", "dynamic"):
             assert cell(record, key) in page.table_text
     assert MISSING in page.table_text
+
+
+def test_averaging_trace_is_seed_0_of_the_study():
+    speed, rows = mooring.averaging_trace()
+    seed0 = mooring.spectrum_study()[0]
+    by = {r["period"]: r for r in rows}
+    assert [r["period"] for r in rows] == ["1 h", "10 min", "1 min", "30 s", "3 s"]
+    assert by["1 h"]["record_m_s"] == pytest.approx(seed0["mean_m_s"])
+    for period, key in (("1 min", "max_60s_m_s"), ("30 s", "max_30s_m_s"), ("3 s", "max_3s_m_s")):
+        assert by[period]["record_m_s"] == pytest.approx(seed0[key])
+    u0 = hour_from(60*KN, 30)
+    for r in rows:
+        assert r["formula_m_s"] == pytest.approx(short_mean(u0, r["seconds"]))
+        assert r["formula_N"] == pytest.approx(0.6125*r["formula_m_s"]**2)
+        assert r["end_s"] - r["start_s"] == pytest.approx(r["seconds"])
+        # The window found is the stated mean of the record.
+        n0, n1 = int(r["start_s"]/0.5), int(r["end_s"]/0.5)
+        assert speed[n0:n1].mean() == pytest.approx(r["record_m_s"])
+    values = [r["record_m_s"] for r in rows]
+    assert values == sorted(values)  # shorter period, higher largest mean
+
+
+def test_mixup_trace_reproduces_the_table_ratio():
+    a, b = mooring.mixup_trace()
+    assert a["U30_m_s"] == pytest.approx(60*KN)
+    assert b["U0_m_s"] == pytest.approx(60*KN)
+    assert b["U30_m_s"] == pytest.approx(short_mean(60*KN, 30))
+    assert b["ratio"] == pytest.approx(mooring.period_mixup()[-1]["ratio"]["30 s"])
+    assert b["F30_N"] == pytest.approx(947.29, abs=0.01)
+
+
+def test_spread_about_the_governing_code_by_hand():
+    table = mooring_report.spread_table(mooring.comparison())
+    for code, pct in (("BS 6349-1 (2000)", "-13.5 %"), ("API RP 2SK (2005) Method 1", "-5.6 %"),
+                      ("UFC (2016), non hurricane", "+14.1 %"), ("UFC (2016), hurricane", "+29.8 %")):
+        assert re.search(rf"\| {re.escape(code)} \| [0-9.]+ \| {re.escape(pct)} \|", table)
+    # Full precision: 757.18/583.56 = 1.2975, so 29.8 %, not 29.7 % from rounded forces.
+    u0 = hour_from(60*KN, 30)
+    assert (u0/0.706)**2/(60*KN)**2 - 1 == pytest.approx(0.29752, abs=1e-5)
+
+
+def test_choice_tree_names_held_codes_and_every_leaf_is_reachable():
+    from digitalmodel.wind.mooring_figures import CHOICE_GROUPS, CHOICES, choose_chart, choose_widget
+
+    held = {r["code"] for r in load_methods()["codes"]}
+    ids = [c[0] for c in CHOICES]
+    assert len(ids) == len(set(ids))
+    assert {c[1] for c in CHOICES} == set(CHOICE_GROUPS)
+    for leaf_id, group, case, code, wind, clause, watch in CHOICES:
+        names = [n.split(" Method")[0] for n in code.split("; ")]
+        assert all(n in held for n in names), code
+        assert re.search(r"p\d", clause), clause  # every leaf gives a page
+        assert not re.search(r"[\"\u201c\u201d]", wind + watch)  # own wording, no quotation
+    svg, widget = choose_chart(), choose_widget(9)
+    for leaf_id in ids:
+        assert f'data-leaf="{leaf_id}"' in svg
+        assert f'data-leaf="{leaf_id}"' in widget and f'id="choice-{leaf_id}"' in widget

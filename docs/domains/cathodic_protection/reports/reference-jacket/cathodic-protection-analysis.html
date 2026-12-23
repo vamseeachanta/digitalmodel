@@ -265,6 +265,13 @@
   .kv td:last-child{width:99%;white-space:normal;overflow-wrap:break-word}
   .kv td:last-child{color:var(--ink);font-weight:600;font-family:var(--mono);font-size:13px}
   .kv td .un{color:var(--ink-muted);font-weight:400;font-size:11px}
+  /* The revision table keeps the 440px floor. Its description wraps, and on a
+     screen narrower than the table the table scrolls inside its own section;
+     .doc{overflow-x:hidden} otherwise clipped the description and By column
+     with no cue (issue #2024 render review). */
+  .revhist th:nth-child(3),.revhist td:nth-child(3){text-align:left}
+  .revhist td:nth-child(3){white-space:normal;overflow-wrap:break-word}
+  @media screen{section:has(> table.revhist),.l2:has(> table.revhist){overflow-x:auto}}
 
   /* equation cards */
   .eq{display:grid;grid-template-columns:1fr auto;align-items:center;gap:18px;background:var(--surface);
@@ -340,6 +347,12 @@
 .chip.std .ed{color:var(--cfd);font-weight:700;margin-left:6px}
 .chip.std .prov{color:var(--ink-muted);margin-left:6px}
 .masthead .mh-legend{margin-left:auto}
+/* #1625: the chips wrap inside the masthead instead of widening the page. The
+   house masthead row has a fixed 56 px height and flex items keep their content
+   width, so on a phone the chip row pushed the page 200 px past the viewport. */
+.masthead .wrap{flex-wrap:wrap;height:auto;min-height:56px;row-gap:8px;padding-top:8px;padding-bottom:8px}
+.masthead .mh-legend{min-width:0;max-width:100%;justify-content:flex-end}
+.chip.std{max-width:100%;overflow-wrap:anywhere}
 
 /* title block */
 .titleblock{margin-top:26px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -379,6 +392,9 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 .prose pre{font-family:var(--mono);font-size:13px;background:var(--surface-2);border:1px solid var(--hairline);
   border-radius:10px;padding:12px 14px;overflow-x:auto}
 .prose code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);padding:1px 5px;border-radius:5px}
+/* #1625: long module names and file paths in inline code break instead of widening the page */
+.prose{overflow-wrap:break-word}
+.prose code{overflow-wrap:anywhere}
 .prose pre code{background:none;padding:0}
 
 /* references / data sources / input echo */
@@ -444,6 +460,14 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
 <li><a href="#reproduction"> — Reproduction</a></li>
 </ol></nav>
 <main class="main">
+<div class="kv signoff">
+<div class="cap">Sign-off</div>
+<table>
+          <tr><td>AI assistance</td><td>not stated</td></tr>
+          <tr><td>Sources</td><td>not established</td></tr>
+          <tr><td>Independent check</td><td>not established</td></tr>
+</table>
+</div>
 <section id="analysis-1">
 <div class="l1head"><span class="secnum applabel">1</span><h2>Executive Summary</h2></div>
 
@@ -549,7 +573,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
           </thead>
           <tbody>
             <tr><td>Initial current output</td><td>47.6</td><td>390.1</td><td>+718.8</td><td>PASS</td></tr>
-            <tr><td>Final current output</td><td>131.8</td><td>291.1</td><td>+120.9</td><td>PASS</td></tr>
+            <tr><td>Final current output</td><td>131.8</td><td>271.4</td><td>+106.0</td><td>PASS</td></tr>
           </tbody>
         </table>
       </div><div class="cap">Table 5.2 – Stated arrangement: A comparison</div>
@@ -576,7 +600,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
           </thead>
           <tbody>
             <tr><td>Initial current output</td><td>47.6</td><td>656.4</td><td>+1277.6</td><td>PASS</td></tr>
-            <tr><td>Final current output</td><td>131.8</td><td>489.7</td><td>+271.6</td><td>PASS</td></tr>
+            <tr><td>Final current output</td><td>131.8</td><td>456.7</td><td>+246.5</td><td>PASS</td></tr>
           </tbody>
         </table>
       </div><div class="cap">Table 5.4 – Rechecked arrangement: A comparison</div>
@@ -589,10 +613,10 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
             <tr><th>Life (yr)</th><th>Mass count</th><th>Initial count</th><th>Final count</th><th>Required count</th><th>Governing criterion</th></tr>
           </thead>
           <tbody>
-            <tr><td>20.0</td><td>309</td><td>31</td><td>99</td><td>309</td><td>mass</td></tr>
-            <tr><td>25.0</td><td>424</td><td>31</td><td>115</td><td>424</td><td>mass</td></tr>
-            <tr><td>30.0</td><td>553</td><td>31</td><td>130</td><td>553</td><td>mass</td></tr>
-            <tr><td>50.0</td><td>1219</td><td>31</td><td>191</td><td>1219</td><td>mass</td></tr>
+            <tr><td>20.0</td><td>309</td><td>31</td><td>107</td><td>309</td><td>mass</td></tr>
+            <tr><td>25.0</td><td>424</td><td>31</td><td>123</td><td>424</td><td>mass</td></tr>
+            <tr><td>30.0</td><td>553</td><td>31</td><td>139</td><td>553</td><td>mass</td></tr>
+            <tr><td>50.0</td><td>1219</td><td>31</td><td>205</td><td>1219</td><td>mass</td></tr>
           </tbody>
         </table>
       </div><div class="cap">Table 5.5 – Design-life sizing with bare piles</div>
@@ -657,7 +681,7 @@ figure img,figure svg{max-width:100%;height:auto;display:block}
     </div>
     <div class="prose">
 <h4>6.3 Final current output</h4>
-<p>The stated 252-anode arrangement passes the aggregate criterion: 291.1 A provided against 131.8 A required; margin +120.9 %. Criterion: provided ≥ required <a href="#reference-3">[3]</a>; the comparison applies only to the declared inputs, not local protection.</p>
+<p>The stated 252-anode arrangement passes the aggregate criterion: 271.4 A provided against 131.8 A required; margin +106.0 %. Criterion: provided ≥ required <a href="#reference-3">[3]</a>; the comparison applies only to the declared inputs, not local protection.</p>
     </div>
     <div class="prose">
 <h4>6.4 Required count against design life</h4>

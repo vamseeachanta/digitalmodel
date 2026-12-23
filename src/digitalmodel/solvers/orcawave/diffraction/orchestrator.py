@@ -19,6 +19,8 @@ from typing import Dict, List, Optional, Any
 import time
 from string import Template
 
+from digitalmodel.common.yaml_dump import NoAliasDumper
+
 # Add parent directory to path
 sys.path.append(str(Path(__file__).parent.parent.parent.parent))
 
@@ -110,7 +112,8 @@ class OrcaWaveOrchestrator:
         # Save final config
         final_config_path = self.config_dir / f"{vessel_name}_diffraction.yml"
         with open(final_config_path, 'w') as f:
-            yaml.dump(generated_config, f, default_flow_style=False, sort_keys=False)
+            yaml.dump(generated_config, f, Dumper=NoAliasDumper,
+                      default_flow_style=False, sort_keys=False)
         
         logger.info(f"Created vessel configuration: {final_config_path}")
         return final_config_path

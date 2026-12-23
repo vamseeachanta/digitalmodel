@@ -1,0 +1,1 @@
+- scripts and marine_analysis: derived output paths are suffix-aware; the Excel analyser no longer overwrites an `.xlsx` workbook with its JSON, the STL to AQWA converter no longer deletes its own output, and the AQWA vessel-type import no longer overwrites a `.LIS` input (#2315).

@@ -1,0 +1,1 @@
+- Add a berth mooring worked example: a generic Supramax-size bulk carrier at breasting dolphins and spudded barges through geometry, hull contact, pretension, static solver, limits, spuds and stiffness, with a one-page HTML calculation report.

@@ -1,0 +1,1 @@
+- Verification and public reports now show the AI assistance, sources and independent check rows of the sign-off; the two committed cathodic protection jacket reports are rebuilt with them (#5596).

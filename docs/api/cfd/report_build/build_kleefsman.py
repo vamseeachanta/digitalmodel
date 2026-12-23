@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 import pyvista as pv
 
 sys.path.insert(0, str(Path(__file__).parent))
-from house import house_style, page, plot_div, flipbook, fig_to_jpeg_b64
+from house import solver_label, house_style, page, plot_div, flipbook, fig_to_jpeg_b64
 
 CASE = Path(sys.argv[1])          # solved 161x50x50 reference case
 EXP = Path(sys.argv[2])           # kleefsman_exp_data.csv
@@ -125,6 +125,7 @@ single-millisecond events. The suite gates P2 at ±20% (peak and arrival) per st
 impact problems, and reports P1 (the sharpest, lowest sensor) unfiltered.</p>
 </div>"""
 
+solver_release = solver_label(CASE)
 body = f"""
 <header>
 <div class="kicker">digitalmodel &middot; CFD verification suite &middot; case 8 &middot; marine &middot; interactive</div>
@@ -134,7 +135,7 @@ box; impact pressures and water heights are validated against the official MARIN
 (SPHERIC Test 2 distribution). Issue #1172, epic #1161.</div>
 <p><span class="badge">VERIFIED &mdash; P2 peak within {abs(100*res['P2']['peak_err']):.0f}%, arrival within {abs(100*res['P2']['arrival_err']):.0f}%; H2/H4 within {100*max(res['H2_mae_norm'], res['H4_mae_norm']):.0f}%</span></p>
 <div class="meta">
-<div><b>Solver</b><span>interFoam (VOF), OpenFOAM ESI v2312</span></div>
+<div><b>Solver</b><span>interFoam (VOF), {solver_release}</span></div>
 <div><b>Benchmark</b><span>Kleefsman et al. (2005), MARIN</span></div>
 <div><b>P2 peak</b><span>{res['P2']['peak']:.0f} vs {res['P2']['peak_exp']:.0f} Pa ({100*res['P2']['peak_err']:+.0f}%)</span></div>
 <div><b>Impact arrival</b><span>{res['P2']['t_arrival']:.2f} vs {res['P2']['t_arrival_exp']:.2f} s ({100*res['P2']['arrival_err']:+.1f}%)</span></div>
@@ -203,7 +204,7 @@ experimental data distribution, https://www.spheric-sph.org/tests/test-02.</li>
 <li>digitalmodel issue #1172 under epic #1161; regression test
 <code>tests/solvers/openfoam/validation/test_kleefsman.py</code>.</li>
 </ol>
-<p class="sub">Generated from a real OpenFOAM v2312 solve. All chart data and animation frames are computed
+<p class="sub">Generated from a real {solver_release} solve. All chart data and animation frames are computed
 directly from the solved fields and probe records; the experimental curves come from the official
 SPHERIC data file &mdash; no values are hand-entered or digitized from figures.</p>
 """

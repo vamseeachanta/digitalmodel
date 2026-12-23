@@ -1,16 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="370" role="img"><title>From hourly mean to peak: force on 1 m2 (N)</title><rect width="100%" height="100%" fill="white"/><style>text {font:14px sans-serif;fill:black}</style><text x="15" y="25">From hourly mean to peak: force on 1 m2 (N)</text>
-<text x="15" y="75">One-hour mean</text><line x1="469.6" x2="471.6" y1="70" y2="70" stroke="#999" stroke-width="12"/><circle cx="470.6" cy="70" r="6" fill="black"/>
-<path d="M466.4 57 v26" stroke="black" stroke-width="3"/>
-<text x="484.6" y="75">384 (formula 377)</text>
-<text x="15" y="125">Largest 60 s mean</text><line x1="533.6" x2="605.0" y1="120" y2="120" stroke="#999" stroke-width="12"/><circle cx="564.6" cy="120" r="6" fill="black"/>
-<path d="M570.6 107 v26" stroke="black" stroke-width="3"/>
-<text x="618.0" y="125">541 (formula 551)</text>
-<text x="15" y="175">Largest 30 s mean</text><line x1="569.0" x2="618.8" y1="170" y2="170" stroke="#999" stroke-width="12"/><circle cx="593.1" cy="170" r="6" fill="black"/>
-<path d="M590.1 157 v26" stroke="black" stroke-width="3"/>
-<text x="631.8" y="175">589 (formula 584)</text>
-<text x="15" y="225">Largest 3 s mean</text><line x1="653.2" x2="756.7" y1="220" y2="220" stroke="#999" stroke-width="12"/><circle cx="686.0" cy="220" r="6" fill="black"/>
-<path d="M659.2 207 v26" stroke="black" stroke-width="3"/>
-<text x="769.7" y="225">743 (formula 699)</text>
-<text x="15" y="275">Largest instant, 0.5 s sample</text><line x1="708.6" x2="775.9" y1="270" y2="270" stroke="#999" stroke-width="12"/><circle cx="742.7" cy="270" r="6" fill="black"/>
-<text x="788.9" y="275">838</text>
-<text x="15" y="345">Grey bar: range of ten records. Dot: their mean. Upright line: conversion formula.</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="380" role="img">
+<title>From hourly mean to peak: force on 1 m2 (N)</title>
+<rect width="100%" height="100%" fill="#fbfcfd"/>
+<style>text{font:13px sans-serif;fill:#1b1b1b}.t{font-size:15px;font-weight:600}.s{font-size:11.5px;fill:#5a5a5a}.b{font-weight:600}.h{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}</style>
+<text class="t" x="15" y="26">From hourly mean to peak: force on 1 m2 (N)</text>
+<line x1="420.0" x2="420.0" y1="50.0" y2="305.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="420.0" y="320.0" class="s" text-anchor="middle">300</text>
+<line x1="480.0" x2="480.0" y1="50.0" y2="305.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="480.0" y="320.0" class="s" text-anchor="middle">400</text>
+<line x1="540.0" x2="540.0" y1="50.0" y2="305.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="540.0" y="320.0" class="s" text-anchor="middle">500</text>
+<line x1="600.0" x2="600.0" y1="50.0" y2="305.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="600.0" y="320.0" class="s" text-anchor="middle">600</text>
+<line x1="660.0" x2="660.0" y1="50.0" y2="305.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="660.0" y="320.0" class="s" text-anchor="middle">700</text>
+<line x1="720.0" x2="720.0" y1="50.0" y2="305.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="720.0" y="320.0" class="s" text-anchor="middle">800</text>
+<line x1="780.0" x2="780.0" y1="50.0" y2="305.0" stroke="#d9dee5" stroke-width="1.0"/>
+<text x="780.0" y="320.0" class="s" text-anchor="middle">900</text>
+<text x="15.0" y="75.0">One-hour mean</text>
+<rect x="469.6" y="62.0" width="2.0" height="16.0" fill="#8abdda" stroke="#0072B2" stroke-width="0.6"><title>One-hour mean: ten records 384.3 to 384.3 N</title></rect>
+<circle cx="470.6" cy="70" r="6" fill="#0072B2" stroke="#fff" stroke-width="2"><title>Mean of ten records: 384.3 N</title></circle>
+<path d="M466.4 56 v28" stroke="#1b1b1b" stroke-width="3"><title>Conversion formula: 377.4 N</title></path>
+<text x="484.6" y="75.0" class="b">384 (formula 377)</text>
+<text x="15.0" y="125.0">Largest 60 s mean</text>
+<rect x="533.6" y="112.0" width="71.5" height="16.0" fill="#e6c0d5" stroke="#CC79A7" stroke-width="0.6"><title>Largest 60 s mean: ten records 490.9 to 606.7 N</title></rect>
+<circle cx="564.6" cy="120" r="6" fill="#CC79A7" stroke="#fff" stroke-width="2"><title>Mean of ten records: 540.9 N</title></circle>
+<path d="M570.6 106 v28" stroke="#1b1b1b" stroke-width="3"><title>Conversion formula: 550.9 N</title></path>
+<text x="618.0" y="125.0" class="b">541 (formula 551)</text>
+<text x="15.0" y="175.0">Largest 30 s mean</text>
+<rect x="569.0" y="162.0" width="49.9" height="16.0" fill="#eab48a" stroke="#D55E00" stroke-width="0.6"><title>Largest 30 s mean: ten records 550.0 to 629.7 N</title></rect>
+<circle cx="593.1" cy="170" r="6" fill="#D55E00" stroke="#fff" stroke-width="2"><title>Mean of ten records: 588.6 N</title></circle>
+<path d="M590.1 156 v28" stroke="#1b1b1b" stroke-width="3"><title>Conversion formula: 583.6 N</title></path>
+<text x="631.8" y="175.0" class="b">589 (formula 584)</text>
+<text x="15.0" y="225.0">Largest 3 s mean</text>
+<rect x="653.2" y="212.0" width="103.5" height="16.0" fill="#f2d28a" stroke="#E69F00" stroke-width="0.6"><title>Largest 3 s mean: ten records 690.3 to 859.5 N</title></rect>
+<circle cx="686.0" cy="220" r="6" fill="#E69F00" stroke="#fff" stroke-width="2"><title>Mean of ten records: 743.3 N</title></circle>
+<path d="M659.2 206 v28" stroke="#1b1b1b" stroke-width="3"><title>Conversion formula: 698.6 N</title></path>
+<text x="769.7" y="225.0" class="b">743 (formula 699)</text>
+<text x="15.0" y="275.0">Largest instant, 0.5 s sample</text>
+<rect x="708.6" y="262.0" width="67.3" height="16.0" fill="#b1dbf3" stroke="#56B4E9" stroke-width="0.6"><title>Largest instant, 0.5 s sample: ten records 782.6 to 891.4 N</title></rect>
+<circle cx="742.7" cy="270" r="6" fill="#56B4E9" stroke="#fff" stroke-width="2"><title>Mean of ten records: 837.8 N</title></circle>
+<text x="788.9" y="275.0" class="b">838</text>
+<text x="15.0" y="350.0" class="s">Band: range of ten records, in the hue of the period. Dot: their mean. Black upright line: conversion formula.</text>
+</svg>
