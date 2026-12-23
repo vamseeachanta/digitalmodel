@@ -72,7 +72,7 @@ def test_hand_cell_pianc2002():
     assert row["cm"] == pytest.approx(1.65, rel=1e-12)
     assert row["cs"] == 1.0 and row["cc"] == 1.0
     assert row["energy_knm"] == pytest.approx(448.799, rel=2e-6)
-    assert row["design_energy_knm"] == pytest.approx(785.398, rel=2e-6)
+    assert row["design_energy_knm"] == pytest.approx(785.399, rel=2e-6)
     assert row["lbp_m"] == pytest.approx(234.414, rel=1e-5)
 
 
@@ -88,7 +88,7 @@ def test_hand_cell_manual_worked_example_ce():
 
 
 def test_hand_cells_velocity_and_factors():
-    assert bl.velocity_cell(75_000)["v_a"] == pytest.approx(0.0439459, rel=2e-6)
+    assert bl.velocity_cell(75_000)["v_a"] == pytest.approx(0.0439460, rel=2e-6)
     assert bl.velocity_cell(10_000)["v_b"] == 0.192
     assert bl.cc_cell(0.30, 2.5)["cc_closed_sft-2026_ueda"] == 0.8
     assert bl.cc_cell(0.10, 2.5)["cc_closed_pianc2002_ueda"] == 0.9
@@ -172,3 +172,147 @@ def test_published_summary():
     assert s["deckhand"]["verdicts_equal"] == s["deckhand"]["cells"] == 24
     for p in s["range_probes"]:
         assert p["refused"] or p["known_cause_issue"] is not None
+
+
+# --- Review round 1 (the second reader) --------------------------------------------------------
+@pytest.mark.parametrize("name, out, point", [
+    ("cs", "cs_tfadm-2024", {"fender_deflection_m": 0.150000000075}),  # inside (0.15, 0.15 (1 + 1e-9))
+    ("cc", "cc_closed_sft-2026_ueda", {"cc_kc_over_d": 0.3, "cc_angle_deg": 5.0000000025}),
+    ("cc", "cc_closed_pianc2002_ueda", {"cc_kc_over_d": 0.15 * (1 - 0.5e-9), "cc_angle_deg": 2.5}),
+])
+def test_step_lookup_across_an_edge_is_not_trusted(name, out, point):
+    res = bl.lookup_energy(bl.build_table(name), [out], **point)
+    direct = (bl.cs_cell(**point) if name == "cs" else bl.cc_cell(**point))[out]
+    assert res.values[out] != direct  # the interpolated value mixes the two steps
+    assert not res.trusted
+    assert any(out in f for f in res.flag_boundary)
+
+
+@pytest.mark.parametrize("name, out, point", [
+    ("cs", "cs_tfadm-2024", {"fender_deflection_m": 0.15 * (1 - 0.5e-9)}),  # both corners 0.9
+    ("cs", "cs_tfadm-2024", {"fender_deflection_m": 0.15}),  # on the node
+    ("cc", "cc_closed_sft-2026_ueda", {"cc_kc_over_d": 0.3, "cc_angle_deg": 2.5}),
+])
+def test_step_lookup_inside_one_step_is_trusted_and_exact(name, out, point):
+    res = bl.lookup_energy(bl.build_table(name), [out], **point)
+    direct = (bl.cs_cell(**point) if name == "cs" else bl.cc_cell(**point))[out]
+    assert res.trusted and res.values[out] == direct
+
+
+@pytest.mark.parametrize("flag", [True, False, np.bool_(True), np.bool_(False)])
+def test_cells_refuse_booleans(flag):
+    with pytest.raises(ValueError, match="boolean"):
+        bl.energy_cell(flag, 0.2, 0.5, 1.5, 1, 1)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.energy_cell(10_000, 0.2, 0.5, 1.5, flag, 1)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.pianc_cell(10_000, 0.1, 0.8, flag, 0.0, 0.3)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.cs_cell(flag)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.cc_cell(0.3, flag)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.velocity_cell(flag)
+
+
+@pytest.mark.parametrize("flag", [True, np.bool_(True), np.bool_(False)])
+def test_lookup_refuses_numpy_booleans(energy_table, flag):
+    point = dict(displacement_t=50_000, velocity_m_s=0.15, ce=0.5, cm=1.65, cs=flag, cc=1)
+    with pytest.raises(ValueError, match="boolean"):
+        bl.lookup_energy(energy_table, **point)
+
+
+def test_lookup_names_a_missing_input(energy_table):
+    with pytest.raises(KeyError, match="cc"):
+        bl.lookup_energy(energy_table, displacement_t=50_000, velocity_m_s=0.15, ce=0.5, cm=1.65, cs=1)
+
+
+@pytest.mark.parametrize("m", [10_000, 100_000])
+def test_cb_flag_judged_on_the_requested_cb(m):
+    """Cb 0.90 is inside the range; the rebuilt Cb 0.90000000000000x must not flag it."""
+    row = bl.pianc_cell(m, 0.1, 0.90, 0.25, 0.0, 0.3)
+    assert row["cb_ship"] != 0.90  # roundoff of M / (rho L B T)
+    assert not row["cb_flagged"]
+    assert row["cb_flag_module"]  # what the module itself says, kept for the record
+    assert bl.pianc_cell(m, 0.1, 0.90 * (1 + 1e-9), 0.25, 0.0, 0.3)["cb_flagged"]  # the deliberate probe
+    assert bl.pianc_cell(m, 0.1, 0.45 * (1 - 1e-9), 0.25, 0.0, 0.3)["cb_flagged"]
+    assert not bl.pianc_cell(m, 0.1, 0.45, 0.25, 0.0, 0.3)["cb_flagged"]
+
+
+def test_cb_flag_invariant_uses_the_requested_cb():
+    g = dict(cb=[0.80, 0.90], x_over_lbp=[0.25], berthing_angle_deg=[0.0], kc_over_d=[0.3])
+    t = bl.build_table("pianc2002", g, refine=False)
+    assert check(t, bl.invariants("pianc2002")).ok
+    row = next(r for r in t if r["cb"] == 0.90)
+    row["cb_flagged"] = True  # the old behaviour: flagged from the rebuilt 0.9000000000000006
+    assert not check(t, bl.invariants("pianc2002")).ok
+
+
+def _one_pianc_cell():
+    g = dict(cb=[0.8], x_over_lbp=[0.25], berthing_angle_deg=[0.0], kc_over_d=[0.3])
+    return bl.build_table("pianc2002", g, refine=False)
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf, 1.001])
+def test_factor_product_is_checked(bad):
+    t = _one_pianc_cell()
+    t[0]["factor_product"] = t[0]["factor_product"] * bad if bad == 1.001 else bad
+    assert not check(t, bl.invariants("pianc2002")).ok
+
+
+def test_factor_product_recovers_the_energy():
+    for r in _one_pianc_cell():
+        assert 0.5 * r["displacement_t"] * r["velocity_m_s"] ** 2 * r["factor_product"] == \
+            pytest.approx(r["energy_knm"], rel=1e-12)
+
+
+def test_lookup_refuses_a_nonfinite_result():
+    t = _one_pianc_cell()
+    t[0]["factor_product"] = math.nan
+    with pytest.raises(ValueError, match="factor_product"):
+        bl.lookup_energy(t, ["factor_product"], **t.inputs_of(t[0]))
+
+
+def test_partly_closed_pianc_cc_is_labelled_assumed():
+    assert bl.cc_cell(0.3, 2.5)["cc_semi_closed_pianc2002_ueda"] == 1.0
+    assert bl.cc_cell(0.3, 2.5)["cc_semi_closed_sft-2026_ueda"] == 0.9
+    assert "cc_semi_closed_pianc2002_ueda" in bl.ASSUMED_COLUMNS
+    assert "cc_semi_closed_sft-2026_ueda" not in bl.ASSUMED_COLUMNS
+
+
+def test_a_fully_missing_column_is_a_break_and_a_refused_lookup():
+    t = _one_pianc_cell()
+    for r in t:
+        del r["factor_product"]
+    assert not check(t, bl.invariants("pianc2002")).ok
+    with pytest.raises(ValueError, match="factor_product"):
+        bl.lookup_energy(t, ["factor_product"], **t.inputs_of(t[0]))
+
+
+def test_lookup_names_an_unknown_output(energy_table):
+    point = dict(displacement_t=50_000, velocity_m_s=0.15, ce=0.5, cm=1.65, cs=1, cc=1)
+    with pytest.raises(KeyError, match="nope"):
+        bl.lookup_energy(energy_table, ["nope"], **point)
+
+
+def test_infinite_factor_product_breaks_the_energy_identity():
+    t = _one_pianc_cell()
+    t[0]["factor_product"] = math.inf
+    rep = check(t, [r for r in bl.invariants("pianc2002") if "factor_product" in r.name])
+    assert not rep.ok
+
+
+@pytest.mark.parametrize("bad", [math.nan, math.inf])
+def test_cells_name_a_nonfinite_input(bad):
+    with pytest.raises(ValueError, match="cb must be finite"):
+        bl.pianc_cell(10_000, 0.1, bad, 0.25, 0.0, 0.3)
+    with pytest.raises(ValueError, match="cc_angle_deg must be finite"):
+        bl.cc_cell(0.3, bad)
+
+
+def test_numpy_int32_inputs_equal_floats():
+    assert bl.cc_cell(np.int32(0), np.int32(3)) == bl.cc_cell(0.0, 3.0)
+    assert bl.cs_cell(np.int32(1)) == bl.cs_cell(1.0)
+    assert bl.velocity_cell(np.int32(75_000)) == bl.velocity_cell(75_000.0)
+    res = bl.lookup_energy(bl.build_table("cs"), ["cs_tfadm-2024"], fender_deflection_m=np.int32(1))
+    assert res.trusted and res.values["cs_tfadm-2024"] == 1.0

@@ -49,8 +49,8 @@ HAND_CELLS = [
       "berthing_angle_deg": 0.0, "kc_over_d": 0.30}, "energy_knm", 448.799),
     ("H4 PIANC 2002 cell, design energy", "pianc2002",
      {"displacement_t": 100_000.0, "velocity_m_s": 0.10, "cb": 0.80, "x_over_lbp": 0.25,
-      "berthing_angle_deg": 0.0, "kc_over_d": 0.30}, "design_energy_knm", 785.398),
-    ("H5 Brolsma a at 75,000 t (log-log)", "velocity", {"size_t": 75_000.0}, "v_a", 0.0439459),
+      "berthing_angle_deg": 0.0, "kc_over_d": 0.30}, "design_energy_knm", 785.399),
+    ("H5 Brolsma a at 75,000 t (log-log)", "velocity", {"size_t": 75_000.0}, "v_a", 0.0439460),
     ("H5 Brolsma b at 10,000 t (printed)", "velocity", {"size_t": 10_000.0}, "v_b", 0.192),
     ("H6 Cc solid quay, Ueda Cm, SFT basis, KC/D 0.3, 2.5 deg", "cc",
      {"cc_kc_over_d": 0.30, "cc_angle_deg": 2.5}, "cc_closed_sft-2026_ueda", 0.8),
@@ -203,9 +203,18 @@ def main(argv=None):
             if v is not None:
                 printed.append({"size_t": size, "condition": c, "printed": v, "module": row[f"v_{c}"]})
     summary["brolsma_printed_rows"] = {
+        # a sample of the numeric entries both manuals print, not all of them;
+        # Trelleborg keys the rows by DWT, ShibataFenderTeam by displacement
         "values": len(printed),
+        "basis": "sample of rows 1,000, 10,000, 100,000 and 500,000 t; size is DWT (Trelleborg p. 23) "
+                 "or displacement (ShibataFenderTeam p. 21)",
         "max_abs_diff": max(abs(x["printed"] - x["module"]) for x in printed),
     }
+
+    # Cb advisory: cells where the module's flag (rebuilt Cb) and the table's (requested Cb) differ
+    pt = tables["pianc2002"]
+    summary["cb_flag_roundoff_cells"] = sum(r["cb_flag_module"] != r["cb_flagged"] for r in pt)
+    summary["assumed_columns"] = dict(bl.ASSUMED_COLUMNS)
 
     # Deckhand tool against the table nodes
     doc = json.loads(DECKHAND.read_text(encoding="utf-8"))

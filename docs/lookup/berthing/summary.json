@@ -117,10 +117,12 @@
     "Ce rises toward its peak and falls past it (x/LBP)": 51216,
     "Cc = 1.0 with the keel-clearance Cm (open and closed)": 59136,
     "E closed quay = E open berth": 59136,
+    "0.5 M v^2 x factor_product = normal E": 59136,
     "design E = normal E x abnormal factor": 59136,
     "ship Cb = axis Cb": 59136,
     "Ce matches the manuals' geometry": 59136,
-    "Cb flag outside 0.45-0.90 only": 59136
+    "Cb flag outside 0.45-0.90 only (requested Cb)": 59136,
+    "module Cb flag differs only by roundoff at a range edge": 59136
    },
    "invariant_breaks": {
     "no NaN": 0,
@@ -135,10 +137,12 @@
     "Ce rises toward its peak and falls past it (x/LBP)": 0,
     "Cc = 1.0 with the keel-clearance Cm (open and closed)": 0,
     "E closed quay = E open berth": 0,
+    "0.5 M v^2 x factor_product = normal E": 0,
     "design E = normal E x abnormal factor": 0,
     "ship Cb = axis Cb": 0,
     "Ce matches the manuals' geometry": 0,
-    "Cb flag outside 0.45-0.90 only": 0
+    "Cb flag outside 0.45-0.90 only (requested Cb)": 0,
+    "module Cb flag differs only by roundoff at a range edge": 0
    },
    "breaks_total": 0
   },
@@ -346,9 +350,9 @@
   }
  },
  "total_cells": 119305,
- "build_seconds": 18.8,
+ "build_seconds": 8.8,
  "ce_below_practice_range": {
-  "cells": 7216,
+  "cells": 7172,
   "of": 59136,
   "largest_x_over_lbp": 0.15000000000000002,
   "smallest_ce": 0.13945378514460563
@@ -451,9 +455,9 @@
     "kc_over_d": 0.3
    },
    "output": "design_energy_knm",
-   "hand": 785.398,
+   "hand": 785.399,
    "module": 785.3988292100934,
-   "rel_diff": 1.0557833014512852e-06,
+   "rel_diff": 2.17456231355051e-07,
    "table_node": true
   },
   {
@@ -463,9 +467,9 @@
     "size_t": 75000.0
    },
    "output": "v_a",
-   "hand": 0.0439459,
+   "hand": 0.043946,
    "module": 0.04394595107021307,
-   "rel_diff": 1.1621155344698764e-06,
+   "rel_diff": 1.1134070662111029e-06,
    "table_node": true
   },
   {
@@ -552,7 +556,12 @@
  ],
  "brolsma_printed_rows": {
   "values": 16,
+  "basis": "sample of rows 1,000, 10,000, 100,000 and 500,000 t; size is DWT (Trelleborg p. 23) or displacement (ShibataFenderTeam p. 21)",
   "max_abs_diff": 2.7755575615628914e-17
+ },
+ "cb_flag_roundoff_cells": 4928,
+ "assumed_columns": {
+  "cc_semi_closed_pianc2002_ueda": "ASSUMED - to be confirmed: PIANC 2002 4.2.7 gives no partly closed value; 1.0 (no reduction, the open-berth value) taken"
  },
  "deckhand": {
   "tool": "berthing_energy",
@@ -570,30 +579,30 @@
    "rel_error_median": 0.010416591731255753,
    "rel_error_p99": 0.05338211029915496,
    "rel_error_max": 0.05339711070491138,
-   "lookup_us": 275.00200070790015,
-   "direct_us": 6.905993577445437
+   "lookup_us": 195.01379661960527,
+   "direct_us": 3.018515435714357
   },
   "pianc2002_factor_product": {
    "output": "factor_product",
    "points": 400,
-   "trusted": 386,
-   "untrusted_flag_boundary": 14,
+   "trusted": 400,
+   "untrusted_flag_boundary": 0,
    "rel_error_median": 0.0019841079891308455,
    "rel_error_p99": 0.01150686067004525,
    "rel_error_max": 0.01395018727013042,
-   "lookup_us": 316.57350016757846,
-   "direct_us": 142.6124360190386
+   "lookup_us": 203.43345473520458,
+   "direct_us": 47.1065855526831
   },
   "pianc2002_ce": {
    "output": "ce",
    "points": 400,
-   "trusted": 382,
-   "untrusted_flag_boundary": 18,
-   "rel_error_median": 0.0021082616923896458,
+   "trusted": 400,
+   "untrusted_flag_boundary": 0,
+   "rel_error_median": 0.002188394999255938,
    "rel_error_p99": 0.010849718453919244,
    "rel_error_max": 0.01311164174154622,
-   "lookup_us": 312.3104991391301,
-   "direct_us": 137.9675382726304
+   "lookup_us": 185.1609091681894,
+   "direct_us": 46.14244127878919
   }
  },
  "range_probes": [

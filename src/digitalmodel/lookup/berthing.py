@@ -39,6 +39,7 @@ factor stays within its published range; no NaN.
 
 from __future__ import annotations
 
+import itertools
 import math
 from typing import Mapping, Optional, Sequence
 
@@ -47,7 +48,7 @@ from digitalmodel.hydrodynamics import fender_design as fd
 from digitalmodel.hydrodynamics.berthing_energy import SEAWATER_DENSITY_T_M3
 from digitalmodel.hydrodynamics.berthing_energy import berthing_energy as _energy
 from digitalmodel.lookup.invariants import Invariant, Monotone, NoNaN, RowRule, Violation
-from digitalmodel.lookup.table import LookupResult, Table, _num, lookup, sweep
+from digitalmodel.lookup.table import LookupResult, Table, _bracket, _num, lookup, sweep
 from digitalmodel.tug.fendering import berthing_energy as _tug_energy
 
 __all__ = [
@@ -58,6 +59,9 @@ __all__ = [
     "LBP_OVER_BEAM",
     "BEAM_OVER_DRAFT",
     "RANGES",
+    "ASSUMED_COLUMNS",
+    "CB_ROUNDOFF",
+    "STEP_INPUTS",
     "Scaling",
     "CeTowardsPeak",
     "ship_dimensions",
@@ -115,7 +119,7 @@ AXES = {
     "x_over_lbp": [0.0, 0.05, 0.10, 0.20, 0.25, 1.0 / 3.0, 0.40, 0.50],
     "berthing_angle_deg": [0.0, 2.0, 5.0, 5.0 * (1 + 1e-9), 10.0, 15.0, 20.0],
     "kc_over_d": [0.02, *_probe(0.10), 0.20, 0.30, *_probe(0.50), 0.75, 1.0, 1.5],
-    # velocity table: the printed rows of both manuals
+    # velocity table: the rows printed in either manual (size is DWT or displacement)
     "size_t": [1_000.0, 2_000.0, 3_000.0, 4_000.0, 5_000.0, 10_000.0, 15_000.0, 20_000.0,
                30_000.0, 40_000.0, 50_000.0, 75_000.0, 100_000.0, 150_000.0, 200_000.0,
                250_000.0, 300_000.0, 400_000.0, 500_000.0],
@@ -137,9 +141,13 @@ CC_BASES = fd.CC_BASES  # pianc2002, sft-2026
 CC_CM_METHODS = ("pianc2002", "ueda")
 CS_BASES = fd.CS_BASES  # pianc2002, tfadm-2024
 
-#: Published ranges checked on every cell (values confirmed in the Trelleborg
-#: Fender Application Design Manual MN-FEN-V4.0-EN (2024) pp. 24-27 and the
-#: ShibataFenderTeam Design Manual (2026) pp. 17-21; see the README).
+#: Ranges checked on every cell, read in the Trelleborg Fender Application
+#: Design Manual MN-FEN-V4.0-EN (2024) pp. 23-27 and the ShibataFenderTeam
+#: Design Manual (2026) pp. 18-21 (see the README for which manual supports
+#: which value). The Cs step at exactly 0.15 m is Trelleborg's (p. 27); SFT
+#: p. 20 prints bounds that both include 0.15 m. The velocity extremes are
+#: the module's table: 0.017 m/s (condition a, 500,000 t) is printed by
+#: Trelleborg only; SFT prints an asterisk there.
 RANGES = {
     "ce": (0.0, 1.0),  # Ce <= 1 by definition (both manuals); 0 excluded
     "ce_practice": (0.3, 1.0),  # "in practice 0.3 to 1.0" (Trelleborg p. 25)
@@ -147,13 +155,42 @@ RANGES = {
     "cs": (0.9, 1.0),
     "cc_pianc": (0.9, 1.0),
     "cc_sft": (0.8, 1.0),
-    "velocity": (0.017, 0.865),  # the Brolsma table's own extremes (both manuals)
+    "velocity": (0.017, 0.865),  # the module's Brolsma table extremes (0.017: Trelleborg p. 23 only)
 }
 
 
-def _f(x) -> float:
-    """Plain float of an axis or fixed value (NumPy scalars included)."""
-    return float(x)
+#: Relative gap between the requested and rebuilt Cb taken as roundoff. The
+#: rebuilt Cb differs by about 1e-15 (0.9000000000000008 at 100,000 t); the
+#: range-edge probes sit 1e-9 away, so they are not absorbed.
+CB_ROUNDOFF = 1e-12
+
+#: Columns whose value is an assumption, not a published value, with the
+#: module's own note. Under the PIANC basis with the Ueda Cm, a partly closed
+#: berth at 5 deg or less takes 1.0 because PIANC 2002 prints no value for
+#: it; the SFT basis prints 0.9 there (KC/D <= 0.5, SFT p. 20).
+ASSUMED_COLUMNS = {"cc_semi_closed_pianc2002_ueda": fd.CC_PARTLY_CLOSED_ASSUMED}
+
+#: Inputs of the step tables (``cc``, ``cs``). Across a step the multilinear
+#: value mixes two steps, so :func:`lookup_energy` marks such a cell untrusted.
+STEP_INPUTS = frozenset({"cc_kc_over_d", "cc_angle_deg", "fender_deflection_m"})
+
+
+def _is_bool(x) -> bool:
+    try:
+        import numpy as np
+    except ImportError:  # pragma: no cover - NumPy is a dependency
+        return isinstance(x, bool)
+    return isinstance(x, (bool, np.bool_))
+
+
+def _f(x, name: str = "input") -> float:
+    """Finite float of an axis or fixed value (NumPy numbers included, booleans refused)."""
+    if _is_bool(x):
+        raise ValueError(f"{name} must be a number, not a boolean ({x!r})")
+    v = float(x)
+    if not math.isfinite(v):
+        raise ValueError(f"{name} must be finite, got {x!r}")
+    return v
 
 
 # ---------------------------------------------------------------------------
@@ -178,10 +215,10 @@ def energy_cell(
     helper both functions use); ``passes_tool`` is the Deckhand function's
     own verdict, on its energy without Cc.
     """
-    m, v = _f(displacement_t), _f(velocity_m_s)
-    ce, cm, cs, cc = _f(ce), _f(cm), _f(cs), _f(cc)
+    m, v = _f(displacement_t, "displacement_t"), _f(velocity_m_s, "velocity_m_s")
+    ce, cm, cs, cc = _f(ce, "ce"), _f(cm, "cm"), _f(cs, "cs"), _f(cc, "cc")
     e = _energy(m, v, ce=ce, cm=cm, cs=cs, cc=cc)
-    rated = _f(rated_energy_knm)
+    rated = _f(rated_energy_knm, "rated_energy_knm")
     tug = _tug_energy(m, v, rated, mass_coefficient=cm,
                       eccentricity_coefficient=ce, softness_coefficient=cs)
     return {
@@ -201,8 +238,8 @@ def ship_dimensions(displacement_t: float, cb: float,
 
     M = rho Cb L B T with B = L / (L/B) and T = B / (B/T).
     """
-    m, cb = _f(displacement_t), _f(cb)
-    lb, bt = _f(lbp_over_beam), _f(beam_over_draft)
+    m, cb = _f(displacement_t, "displacement_t"), _f(cb, "cb")
+    lb, bt = _f(lbp_over_beam, "lbp_over_beam"), _f(beam_over_draft, "beam_over_draft")
     lbp = (m * lb * lb * bt / (SEAWATER_DENSITY_T_M3 * cb)) ** (1.0 / 3.0)
     beam = lbp / lb
     return {"lbp_m": lbp, "beam_m": beam, "draft_m": beam / bt}
@@ -225,21 +262,34 @@ def pianc_cell(
     the forward half, the end nearer the berth for a positive angle). The
     velocity is the caller's (the Brolsma velocity is the ``velocity`` table).
     The same ship is also run against a solid quay (``energy_closed_knm``).
+
+    ``cb_flagged`` is the Cb advisory judged on the requested ``cb``: the
+    ship's Cb, rebuilt as M / (rho L B T), differs from it by roundoff (Cb
+    0.90 comes back as 0.9000000000000006 at 10,000 t), and the module's own
+    flag (``cb_flag_module``) then fires at the inclusive 0.90 edge. A Cb
+    one part in 1e9 outside the range is still flagged.
     """
-    dims = ship_dimensions(displacement_t, cb)
-    ship = fd.Ship(displacement_t=_f(displacement_t), ship_type=SHIP_TYPE, **dims)
+    m, v = _f(displacement_t, "displacement_t"), _f(velocity_m_s, "velocity_m_s")
+    cb_req, x, a = _f(cb, "cb"), _f(x_over_lbp, "x_over_lbp"), _f(berthing_angle_deg, "berthing_angle_deg")
+    kcd, d = _f(kc_over_d, "kc_over_d"), _f(fender_deflection_m, "fender_deflection_m")
+    dims = ship_dimensions(m, cb_req)
+    ship = fd.Ship(displacement_t=m, ship_type=SHIP_TYPE, **dims)
     berth_kw = dict(
-        water_depth_m=dims["draft_m"] * (1.0 + _f(kc_over_d)),
-        contact_x_from_bow_m=_f(x_over_lbp) * dims["lbp_m"],
-        berthing_angle_deg=_f(berthing_angle_deg),
-        fender_deflection_m=_f(fender_deflection_m),
+        water_depth_m=dims["draft_m"] * (1.0 + kcd),
+        contact_x_from_bow_m=x * dims["lbp_m"],
+        berthing_angle_deg=a,
+        fender_deflection_m=d,
     )
     res = fd.energy_by_method(ship, fd.Berth(structure=structure, **berth_kw), "pianc2002",
-                              velocity_m_s=_f(velocity_m_s), citations="off")
+                              velocity_m_s=v, citations="off")
     closed = fd.energy_by_method(ship, fd.Berth(structure="closed", **berth_kw), "pianc2002",
-                                 velocity_m_s=_f(velocity_m_s), citations="off")
+                                 velocity_m_s=v, citations="off")
     g = res.geometry
     flags = [x for x in res.flags if not x.startswith("citations not checked")]
+    cb_module = any(x.startswith("block coefficient") for x in flags)
+    lo, hi = fd.CB_PLAUSIBLE
+    # the requested Cb decides when the rebuilt one is the same number to roundoff
+    cb_flagged = (not lo <= cb_req <= hi) if _rel_equal(g["cb"], cb_req, CB_ROUNDOFF) else cb_module
     return {
         "energy_knm": res.normal_energy_knm,
         "design_energy_knm": res.design_energy_knm,
@@ -259,20 +309,21 @@ def pianc_cell(
         "lbp_m": dims["lbp_m"],
         "beam_m": dims["beam_m"],
         "draft_m": dims["draft_m"],
-        "cb_flagged": any(x.startswith("block coefficient") for x in flags),
+        "cb_flag_module": cb_module,
+        "cb_flagged": cb_flagged,
         "velocity_flagged": any(x.startswith("below 0.") for x in flags),
     }
 
 
 def velocity_cell(size_t: float) -> dict:
     """Brolsma design velocity (m/s) for conditions a to e at ``size_t``."""
-    s = _f(size_t)
+    s = _f(size_t, "size_t")
     return {f"v_{c}": fd.brolsma_velocity(s, c) for c in CONDITIONS}
 
 
 def cc_cell(cc_kc_over_d: float, cc_angle_deg: float) -> dict:
     """Cc for every structure, basis and added-mass method."""
-    r, a = _f(cc_kc_over_d), _f(cc_angle_deg)
+    r, a = _f(cc_kc_over_d, "cc_kc_over_d"), _f(cc_angle_deg, "cc_angle_deg")
     out = {}
     for s in STRUCTURES:
         for b in CC_BASES:
@@ -283,7 +334,7 @@ def cc_cell(cc_kc_over_d: float, cc_angle_deg: float) -> dict:
 
 def cs_cell(fender_deflection_m: float) -> dict:
     """Cs for each basis."""
-    d = _f(fender_deflection_m)
+    d = _f(fender_deflection_m, "fender_deflection_m")
     return {f"cs_{b}": fd.softness_factor(d, b) for b in CS_BASES}
 
 
@@ -355,6 +406,11 @@ def build_table(
     table.meta.update({"table": name, "function": "digitalmodel." + fn})
     if name == "energy":
         table.meta["rated_energy_knm"] = RATED_ENERGY_KNM
+    if name == "velocity":
+        table.meta["size_basis"] = ("DWT under PIANC 2002 (Trelleborg p. 23) or displacement under "
+                                    "BS 6349-4 (ShibataFenderTeam p. 21); the caller chooses")
+    if name == "cc":
+        table.meta["assumed"] = dict(ASSUMED_COLUMNS)
     if name == "pianc2002":
         table.meta.update({"lbp_over_beam": LBP_OVER_BEAM, "beam_over_draft": BEAM_OVER_DRAFT,
                            "ship_type": SHIP_TYPE, "structure": "open",
@@ -459,6 +515,8 @@ def _within(col: str, lo: float, hi: float, *, lo_open: bool = False):
 
 
 def _rel_equal(a: float, b: float, rel: float = 1e-12) -> bool:
+    if not (math.isfinite(a) and math.isfinite(b)):
+        return False
     return abs(a - b) <= rel * max(abs(a), abs(b), 1e-300)
 
 
@@ -496,8 +554,9 @@ def invariants(name: str) -> list:
         ]
     if name == "pianc2002":
         lo, hi = RANGES["cm_pianc"]
+        cb_lo, cb_hi = fd.CB_PLAUSIBLE
         return [
-            NoNaN(["energy_knm", "design_energy_knm", "ce", "cm", "cs", "cc"]),
+            NoNaN(),  # every output, factor_product included
             Scaling("energy_knm", "velocity_m_s", 2.0, name="E proportional to v^2"),
             Scaling("energy_knm", "displacement_t", 1.0, name="E proportional to M"),
             _within("ce", 0.0, 1.0, lo_open=True),
@@ -513,6 +572,10 @@ def invariants(name: str) -> list:
             RowRule("E closed quay = E open berth",
                     lambda r: _rel_equal(r["energy_closed_knm"], r["energy_knm"]),
                     lambda r: f"{r['energy_closed_knm']!r} vs {r['energy_knm']!r}"),
+            RowRule("0.5 M v^2 x factor_product = normal E",
+                    lambda r: _rel_equal(0.5 * r["displacement_t"] * r["velocity_m_s"] ** 2
+                                         * _num(r.get("factor_product")), _num(r.get("energy_knm"))),
+                    lambda r: f"factor_product {r.get('factor_product')!r}, E {r.get('energy_knm')!r}"),
             RowRule("design E = normal E x abnormal factor",
                     lambda r: _rel_equal(r["design_energy_knm"], r["energy_knm"] * r["abnormal_factor"]),
                     lambda r: f"{r['design_energy_knm']!r} vs {r['energy_knm']!r} x {r['abnormal_factor']!r}"),
@@ -520,9 +583,15 @@ def invariants(name: str) -> list:
                     lambda r: f"{r['cb_ship']!r} vs {r['cb']!r}"),
             RowRule("Ce matches the manuals' geometry", lambda r: _rel_equal(r["ce"], _ce_reference(r), 1e-9),
                     lambda r: f"{r['ce']!r} vs {_ce_reference(r)!r}"),
-            RowRule("Cb flag outside 0.45-0.90 only",
-                    lambda r: r["cb_flagged"] == (not 0.45 <= r["cb_ship"] <= 0.90),
-                    lambda r: f"cb {r['cb_ship']!r}, flagged {r['cb_flagged']!r}"),
+            RowRule("Cb flag outside 0.45-0.90 only (requested Cb)",
+                    lambda r: r["cb_flagged"] == (not cb_lo <= r["cb"] <= cb_hi),
+                    lambda r: f"cb {r['cb']!r}, flagged {r['cb_flagged']!r}"),
+            RowRule("module Cb flag differs only by roundoff at a range edge",
+                    lambda r: r["cb_flag_module"] == r["cb_flagged"]
+                    or (r["cb_flag_module"] == (not cb_lo <= r["cb_ship"] <= cb_hi)
+                        and _rel_equal(r["cb_ship"], r["cb"], CB_ROUNDOFF)
+                        and any(_rel_equal(r["cb"], e, CB_ROUNDOFF) for e in (cb_lo, cb_hi))),
+                    lambda r: f"cb {r['cb']!r}, rebuilt {r['cb_ship']!r}, module {r['cb_flag_module']!r}"),
         ]
     if name == "velocity":
         lo, hi = RANGES["velocity"]
@@ -626,13 +695,33 @@ def range_probes() -> list:
     return out
 
 
+def _corner_values(table: Table, point: Mapping[str, float], output: str) -> set:
+    """Values of ``output`` at the corners that carry weight at ``point``."""
+    choices = []
+    for a in table.inputs:
+        vals = table.axes[a]
+        if len(vals) == 1:
+            choices.append([0])
+            continue
+        i, w, _clamped = _bracket(vals, point[a])
+        choices.append([j for j, wj in ((i, 1.0 - w), (i + 1, w)) if wj > 0.0])
+    return {_num(table.row_at(list(c)).get(output)) for c in itertools.product(*choices)}
+
+
 def lookup_energy(table: Table, outputs: Optional[Sequence[str]] = None,
                   **point: float) -> LookupResult:
     """:func:`digitalmodel.lookup.lookup` that refuses a non-finite or non-positive input.
 
     Every swept input of these tables is a positive quantity except the
     angle, contact position and keel clearance, which may be zero. NumPy
-    scalars are accepted; booleans are refused.
+    numbers are accepted; Python and NumPy booleans are refused.
+
+    In the step tables (``cc``, ``cs``) a cell whose weighted corners differ
+    in an output straddles a step: the output is listed in ``flag_boundary``
+    as ``"step in <output>"`` and the result is not trusted (call
+    :func:`cc_cell` or :func:`cs_cell`). Where the corners agree, their
+    common value is returned exactly. A non-finite interpolated value (a
+    non-finite cell) raises ``ValueError``.
     """
     may_be_zero = {"berthing_angle_deg", "x_over_lbp", "cc_kc_over_d", "cc_angle_deg"}
     clean = {}
@@ -640,12 +729,25 @@ def lookup_energy(table: Table, outputs: Optional[Sequence[str]] = None,
         if a not in point:
             raise KeyError(f"point lacks swept input {a!r}; the table needs {table.inputs}")
         raw = point[a]
-        if isinstance(raw, bool):
-            raise ValueError(f"{a} must be a number, not a boolean")
-        v = float(raw)
+        v = _f(raw, a)
         if not math.isfinite(v):
             raise ValueError(f"{a} must be finite, got {raw!r}")
         if v < 0 or (v == 0 and a not in may_be_zero):
             raise ValueError(f"{a} must be {'non-negative' if a in may_be_zero else 'positive'}, got {raw!r}")
         clean[a] = v
-    return lookup(table, clean, outputs)
+    unknown = [c for c in (outputs or ()) if c not in table.outputs]
+    if unknown:
+        raise KeyError(f"outputs {unknown} are not columns of this table: {table.outputs}")
+    res = lookup(table, clean, outputs)
+    if STEP_INPUTS & set(table.inputs):
+        for c in list(res.values):
+            vals = _corner_values(table, clean, c)
+            if len(vals) > 1:
+                res.flag_boundary.append(f"step in {c}")
+            else:
+                res.values[c] = next(iter(vals))
+    bad = [c for c, x in res.values.items() if not math.isfinite(_num(x))]
+    if bad:
+        raise ValueError(f"lookup of {bad} is not finite: the table has a non-finite cell there; "
+                         "run check(table, invariants(name)) or call the cell function directly")
+    return res
