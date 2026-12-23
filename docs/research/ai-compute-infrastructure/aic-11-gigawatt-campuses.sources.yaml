@@ -77,7 +77,7 @@ sources:
   citation: In rural Louisiana, Meta's new data center promises growth, but at what cost? Sierra Club, date not confirmed.
   url: https://www.sierraclub.org/sierra/rural-louisiana-meta-s-new-data-center-promises-growth-what-cost
   status: located_not_read
-  note: Bot wall returns an empty body. The 5 million gal per day estimate is unverified.
+  note: Bot wall returns an empty body. The second reader found that its 5 million gal per day figure describes large data centers generally, not Hyperion; the figure is no longer used.
 - id: S17
   citation: Mark Zuckerberg says Meta is building a 5 GW AI data center. TechCrunch, 14 July 2025.
   url: https://techcrunch.com/2025/07/14/mark-zuckerberg-says-meta-is-building-a-5gw-ai-data-center
@@ -267,6 +267,7 @@ sources:
   citation: 'Frontier data centers directory: xAI Colossus 1. Epoch AI, updated 16 June 2026.'
   url: https://epoch.ai/data/ai-data-centers/directory/colossus-1
   status: read
+  note: Timeline read 22 Dec 2026 - 139 MW IT on 2 Sep 2024 (100k H100s online), 278 MW on 17 Feb 2025, 340 MW from 22 Jul 2025.
 - id: S63
   citation: Wittenberg, A. and Willson, M. xAI sidelines major water reuse project as IPO looms. E&E News, 4 May 2026.
   url: https://www.eenews.net/articles/xai-sidelines-major-water-reuse-project-as-ipo-looms/
@@ -291,3 +292,28 @@ sources:
   citation: Vogtle Unit 4 enters commercial operation. Southern Company / Georgia Power (PR Newswire), 29 April 2024.
   url: https://southerncompany.mediaroom.com/2024-04-29-Vogtle-Unit-4-enters-commercial-operation
   status: read
+- id: S69
+  citation: Elon is doing it again, SpaceX will... SemiAnalysis, 3 November 2026 (free portion read).
+  url: https://newsletter.semianalysis.com/p/elon-is-doing-it-again-spacex-will
+  status: read
+  note: Gives Colossus 1 as 150 MW in 122 days.
+- id: S70
+  citation: HEA 1406 Section 27 data center report. Indiana Finance Authority, 2026, p. 51.
+  url: https://www.in.gov/ifa/files/HEA%201406%20%C2%A727%20-%20Data%20Center%20Report_.pdf#page=51
+  status: read
+  note: I&M large-load tariff (Cause 46097, Feb 2025) - minimum monthly billing demand 80 % of contract capacity (previously 60 %), initial term at least 12 years after any ramp of up to five years.
+- id: S71
+  citation: The Williams Companies, Inc. Form 10-Q for the quarter ended 31 March 2025. US SEC.
+  url: https://www.sec.gov/Archives/edgar/data/107263/000010726325000102/wmb-20250331.htm
+  status: located_not_read
+  note: The fetch truncated before the Socrates passage. The second reader read it - about USD 1.6 billion including gas pipeline infrastructure, 400 MW committed; the same wording ("committed power generation and associated gas pipeline infrastructure") appears in the Q1 2025 earnings call reported in search results.
+- id: S72
+  citation: The Williams Companies, Inc. Form 10-Q for the quarter ended 30 September 2026, and investor presentation slide 20. US SEC; Williams.
+  url: https://www.sec.gov/Archives/edgar/data/107263/000010726326000036/wmb-20260930.htm
+  status: located_not_read
+  note: Not read in this pass. The second reader reports late July 2026 service and 556 MW expected, identified as ISO capacity on slide 20 (https://investor.williams.com/static-files/2f9652f4-03fd-4b3a-b395-fbbcb5c7f642#page=20). The 556 MW is marked assumed.
+- id: S73
+  citation: Vogtle Unit 3, first new US nuclear reactor since 2016, begins commercial operation. US Energy Information Administration, Today in Energy, August 2023.
+  url: https://www.eia.gov/todayinenergy/detail.php?id=57280
+  status: read
+  note: Read through search-result text; gives Unit 3 as 1,114 MW.
