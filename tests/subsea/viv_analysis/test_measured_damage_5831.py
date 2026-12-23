@@ -52,9 +52,12 @@ def test_rows_are_positions_and_governing_is_largest():
     assert out.damage_per_hour[0] == 0.0
     assert math.isinf(out.fatigue_life_years[0])
     # 50 MPa is past the 1e7 knee: curve D second branch, log a2 = 15.606, m2 = 5.
-    n_d_50 = 10 ** (15.606 - 5 * math.log10(50.0))  # 1.2915e7 cycles
+    n_d_50 = 10 ** (15.606 - 5 * math.log10(50.0))  # 12,916,652.575 = 1.2917e7 cycles
     assert out.damage_per_hour[2] / out.damage_per_hour[1] == pytest.approx(n_d_50 / N_D_100, rel=1e-9)
-    assert n_d_50 / N_D_100 == pytest.approx(8.853, rel=1e-3)
+    # Hand values: 12,916,652.575 / 1,458,814.260 = 8.8542133; 2.467757615e-3 / 8.8542133 = 2.787099815e-4/h.
+    assert n_d_50 == pytest.approx(1.2917e7, rel=1e-4)
+    assert n_d_50 / N_D_100 == pytest.approx(8.8542, rel=1e-5)
+    assert out.damage_per_hour[1] == pytest.approx(2.787099815e-4, rel=1e-9)
     assert out.governing_index == 2
 
 
