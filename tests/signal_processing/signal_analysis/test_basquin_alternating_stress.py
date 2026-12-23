@@ -57,7 +57,7 @@ def test_zero_mean_goodman_correction_leaves_damage_unchanged():
 @pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32])
 def test_numpy_numeric_types_give_same_damage(dtype):
     assert _damage(_one_cycle(dtype)) == pytest.approx(
-        EXPECTED_DAMAGE, rel=1e-6, abs=0
+        EXPECTED_DAMAGE, rel=1e-12, abs=0
     )
 
 
@@ -73,3 +73,40 @@ def test_nan_range_is_rejected(ranges):
     )
     with pytest.raises(ValueError, match="stress range"):
         _damage(cycles)
+
+
+# The 2^(-1/b) = 1,024 factor holds only for unclamped life and linear Miner
+# damage. These cases pin the three places where the change differs (#6142).
+
+
+def test_range_at_twice_sigma_f_is_no_longer_clamped_to_one_cycle():
+    # Old: N = 0.5 * 1^-10 = 0.5, clamped to 1, so D = 1.
+    # New: S_a = 500, N = 0.5 * 0.5^-10 = 512, D = 1/512. Factor 512, not 1,024.
+    cycles = pd.DataFrame({"range": [1000.0], "mean": [0.0], "count": [1.0]})
+    assert _damage(cycles) == pytest.approx(1.0 / 512.0, rel=1e-12, abs=0)
+
+
+def test_nonlinear_damage_squares_the_cycle_ratio_at_500_mpa():
+    # alpha = 0.4 * 500 / 100 = 2, so D = (1/524288)^2 (old (1/512)^2).
+    # Reduction 1,024^2 = 1,048,576.
+    damage = _damage(_one_cycle(), method="nonlinear")
+    assert damage == pytest.approx((1.0 / 524288.0) ** 2, rel=1e-12, abs=0)
+
+
+def test_modified_miners_no_longer_crosses_the_30_percent_threshold():
+    # Two rows of 160 cycles at 500 MPa. Old: 160/512 = 0.3125 > 0.3, then
+    # 1.2 * 160/512, total 0.6875. New: 320/524288 = 0.0006103515625.
+    # Reduction 1,126.4.
+    cycles = pd.DataFrame(
+        {"range": [500.0, 500.0], "mean": [0.0, 0.0], "count": [160.0, 160.0]}
+    )
+    damage = _damage(cycles, method="modified_miners")
+    assert damage == pytest.approx(0.0006103515625, rel=1e-12, abs=0)
+
+
+def test_modified_miners_int32_counts_match_float():
+    cycles = pd.DataFrame(
+        {"range": [500, 500], "mean": [0, 0], "count": [160, 160]}
+    ).astype(np.int32)
+    damage = _damage(cycles, method="modified_miners")
+    assert damage == pytest.approx(0.0006103515625, rel=1e-12, abs=0)
