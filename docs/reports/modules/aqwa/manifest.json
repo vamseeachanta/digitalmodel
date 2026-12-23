@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings.",
+  "generator": "scripts/reports/build_aqwa_module_report.py",
+  "generator_sha256": "f5ddb2409514f30509db8566a01a577c3dc6bcae57bf0435f5699a352566ff91",
+  "sources_at_build": {
+    "src/digitalmodel/hydrodynamics/aqwa/dat_frequency.py": "ce6f4a9515bc9c15924920e498a07533fb3f459644a8e0343a7d7c15784c93e1",
+    "src/digitalmodel/hydrodynamics/aqwa/docs/damping-basis.md": "acc4d73256bf2ad656603e69894351f51b1892111ffa106c7f8db53236757074",
+    "src/digitalmodel/hydrodynamics/aqwa/damping_physics.py": "01147173923e0a74ae2a52b5c58f458337f8b7faa23a44ceb8276faba700ad1f",
+    "src/digitalmodel/hydrodynamics/aqwa/aqwa_analysis_damping.py": "d11f596c004e674dba5cef15ba18f8382d1ec13647a5f526b66985d634b5943a",
+    "src/digitalmodel/hydrodynamics/aqwa/aqwa_lis_files.py": "9606bc1254798953fe7e247bf358cd6e0bd07e778bbcaa812c2c5aa3859a3948",
+    "src/digitalmodel/hydrodynamics/aqwa/docs/agent-pack.md": "3796798b0c86a282a06889e3824d5fd9f4cbc9734927894b4c85e830a21b42a5"
+  },
+  "artifacts": {
+    "index.html": "1158e1d17e78f12dcdc4c7f5fb70e6b6bd4e6e2d7f7734447e4f5a07c1b77e71",
+    "results.json": "36c5bf6e81b7c92f4c16e789f135f69f82af618944e077495099adb3c6db1c00",
+    "changes.json": "d73aa990742215d8cd9ccc43b8694a3f07c1e49ad95f4e865d11e50bfbe9a2fe",
+    "README.md": "af83a8c6f3dc4a40dcaf3ccf129dcaa16cb42610137da9ebd3828a530325530f"
+  }
+}
