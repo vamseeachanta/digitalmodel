@@ -1,0 +1,181 @@
+"""Drilling-window benchmark: every case in benchmarks/drilling_window/cases.yaml.
+
+Each case runs through the public API (benchmarks/drilling_window/run.py) and
+is compared with a published, textbook, standard or hand-checked value. A case
+that disagrees is a finding with an open issue; it is marked xfail (strict)
+here until the module is fixed, so a fix shows up as XPASS. A case marked
+``assumed`` (expected value not confirmed from two sources) runs but is not
+scored.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import io
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNNER = ROOT / "benchmarks" / "drilling_window" / "run.py"
+
+_spec = importlib.util.spec_from_file_location("bench_drilling_window_run", RUNNER)
+run = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = run
+_spec.loader.exec_module(run)
+
+CASES = run.load_cases()
+
+# Case id -> issue for a known discrepancy (do not change the module here).
+KNOWN_GAPS: dict[str, str] = {
+    "eaton-nan-observed-refused":
+        "#6299: eaton_pore_pressure returns NaN for a NaN log value",
+    "eaton-negative-exponent-refused":
+        "#6340: eaton_pore_pressure accepts a negative exponent and returns -4.89 ppg",
+    "bowers-nan-tvd-refused":
+        "#6341: bowers_pore_pressure returns NaN for a NaN depth",
+    "distribution-nan-sigma-refused":
+        "#6341: PorePressureDistribution accepts a NaN sigma",
+    "window-nan-ecd-refused":
+        "#6341: safe_drilling_window accepts a NaN ECD rise",
+    "stability-numpy-int64-sample-counts":
+        "#6342: pressure_bounds refuses numpy.int64 angular_samples and pressure_samples",
+    "swab-nan-mud-weight-refused":
+        "#6343: SwabSurge accepts a NaN mud weight",
+    "swab-trip-speed-nan-pore-refused":
+        "#6343: max_safe_trip_speed turns a NaN pore EMW into a 0 ft/min limit",
+    "swab-negative-clinging-constant-refused":
+        "#6344: the steady SwabSurge path accepts a negative clinging constant",
+    "dgd-riser-margin-air-gap-not-seawater":
+        "#6345: the air gap is counted as seawater; the well is reported dead at 15.87 ppg, "
+        "the closed form needs 15.896 ppg",
+    "dgd-bhp-dual-gradient-with-air-gap":
+        "#6345: dual-gradient BHP includes 0.052 x 8.55 x 75 = 33.3 psi of seawater in the air gap",
+    "dgd-nan-water-depth-refused":
+        "#6346: DualGradientScreen accepts a NaN water depth",
+    "dgd-nan-step-refused":
+        "#6346: casing_design with a NaN step gives one string and no violation",
+}
+
+SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
+
+# Topics the benchmark must keep covering (case id prefix -> minimum count).
+TOPICS = {"eaton-": 7, "bowers-": 5, "combine-": 3, "distribution-": 1, "calibrate-": 2,
+          "window-": 4, "stability-": 14, "swab-": 10, "dgd-": 14}
+
+ASSUMED = {c["id"] for c in CASES if c.get("assumed")}
+
+
+def _param(case):
+    marks = []
+    if case["id"] in KNOWN_GAPS:
+        marks.append(pytest.mark.xfail(reason=KNOWN_GAPS[case["id"]], strict=True))
+    elif case["id"] in ASSUMED:
+        marks.append(pytest.mark.xfail(reason="assumed value, not scored", strict=False))
+    return pytest.param(case, id=case["id"], marks=marks)
+
+
+@pytest.mark.parametrize("case", [_param(c) for c in CASES])
+def test_case_matches_reference(case):
+    result = run.run_case(case)
+    failures = [
+        f"{row['output']}: expected {row['expected']!r}, got {row['actual']!r}"
+        for row in result["rows"] if not row["passes"]
+    ]
+    assert result["passes"], "; ".join(failures)
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c["id"] for c in CASES])
+def test_case_is_documented(case):
+    source = case["source"]
+    assert source["type"] in SOURCE_TYPES
+    assert source["ref"].strip()
+    assert case.get("hand_calculation", "").strip(), "show the arithmetic"
+    assert case["function"].count(":") == 1
+    assert case["expected"]
+    run._check_units(case)  # every input and output carries a unit
+
+
+def test_case_count_in_range():
+    assert 40 <= len(CASES) <= 100
+
+
+def test_topics_are_covered():
+    for prefix, minimum in TOPICS.items():
+        count = sum(c["id"].startswith(prefix) for c in CASES)
+        assert count >= minimum, f"{prefix}: {count} cases, want {minimum}"
+
+
+def test_known_gaps_name_existing_scored_cases():
+    ids = {c["id"] for c in CASES}
+    assert set(KNOWN_GAPS) <= ids
+    assert not set(KNOWN_GAPS) & ASSUMED
+
+
+def test_runner_prints_pass_count():
+    out = io.StringIO()
+    results = run.run(CASES)
+    passed = run.report(results, out=out)
+    scored = len(CASES) - len(ASSUMED)
+    assert f"{passed}/{scored} cases pass" in out.getvalue()
+    assert passed == scored - len(KNOWN_GAPS)
+
+
+def test_unusual_inputs_are_covered():
+    """Zero, NaN and NumPy integer inputs each appear in the cases."""
+    text = (ROOT / "benchmarks" / "drilling_window" / "cases.yaml").read_text(encoding="utf-8")
+    assert text.count(".nan") >= 8
+    assert text.count("np_int") >= 20
+    ids = {c["id"] for c in CASES}
+    assert {"eaton-zero-observed-refused", "swab-zero-speed-no-pressure",
+            "stability-tresca-zero-friction"} <= ids
+
+
+def test_numpy_scalar_inputs_are_built():
+    assert isinstance(run._build({"np_int": 7}), np.int64)
+    assert isinstance(run._build({"np_float": 7.0}), np.float64)
+
+
+def test_raises_reports_a_returned_value():
+    """A refusal case that does not raise shows what was returned instead."""
+    case = {"call": "builtins:float", "args": [2.5], "expected": {"raises": "ValueError"}}
+    assert run._raised(case) == "returned 2.5"
+
+
+def test_numeric_strings_are_refused():
+    """PyYAML reads 1.0e5 as a string; the runner refuses it rather than passing a str."""
+    case = {"id": "x", "function": "builtins:float", "call": "builtins:float",
+            "args": [], "kwargs": {}, "expected": {"v": "1.0e5"}, "units": {"v": "-"}}
+    with pytest.raises(ValueError, match="is a string"):
+        run.run_case(case)
+
+
+@pytest.mark.parametrize("value, passes", [
+    (math.nan, False),
+    (math.inf, False),
+    (None, False),
+    (np.int64(10920), True),
+    (np.float32(10920.0), True),
+    (10920.01, False),
+])
+def test_tolerance_with_unusual_values(value, passes):
+    """A NaN, inf or None result never passes; NumPy scalars compare by value."""
+    from unittest.mock import patch
+
+    case = next(c for c in CASES if c["id"] == "dgd-bhp-conventional")
+    target = "digitalmodel.well.drilling.dual_gradient.DualGradientScreen.bhp_conventional"
+    with patch(target, lambda self, depth_ft, mud_weight_ppg: value):
+        assert run.run_case(case)["passes"] is passes
+
+
+def test_air_gap_cases_isolate_the_air_gap():
+    """With the air gap set to zero the same riser and BHP checks pass (#6345 is the air gap only)."""
+    ids = {c["id"]: c for c in CASES}
+    for clean, gap in (("dgd-riser-margin-no-air-gap", "dgd-riser-margin-air-gap-not-seawater"),
+                       ("dgd-bhp-dual-gradient", "dgd-bhp-dual-gradient-with-air-gap")):
+        assert ids[clean]["instance"]["kwargs"]["air_gap_ft"] == 0.0
+        assert ids[gap]["instance"]["kwargs"]["air_gap_ft"] == 75.0
+        assert run.run_case(ids[clean])["passes"]

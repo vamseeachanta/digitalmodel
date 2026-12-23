@@ -1,0 +1,792 @@
+# Drilling-window benchmark: the mud-weight window and the helpers that set
+# it, which the drilling and well benchmark (benchmarks/drilling_well, open
+# draft PR #6066) does not call: pore pressure (Eaton, Bowers, P10/P50/P90
+# distribution, calibration, static and dynamic safe drilling window), elastic
+# wellbore stability (Kirsch wall stresses, Mohr-Coulomb collapse, tensile
+# fracture initiation, conservative ceiling), swab and surge (Burkhardt
+# effective velocity, Bingham slot friction, maximum trip speed against the
+# window) and the deepwater dual-gradient screen (BHP and EMW profiles, the
+# mud-weight band, riser margin, casing-seat count).
+# Run with benchmarks/drilling_window/run.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value; raises: Name for a refusal
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section, equation or page number only
+#                (values only; no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      true when the expected value could not be confirmed from two
+#                sources; the case runs but is not scored
+#
+# Sources used (all public):
+#   [EAT75] Eaton, "The equation for geopressure prediction from well logs",
+#          SPE 5544 (1975). The exponents 1.2 (resistivity) and 3 (P-wave /
+#          sonic) and the form "normalized effective stress = normalized log
+#          quantity to an exponent", i.e. (S - Pp)/(S - Pn) = (R/Rn)^n or
+#          (dtn/dt)^n, are stated in Ebrom, Albertin and Heppard, AAPG Search
+#          and Discovery #90063 (2007), and cited in IJOG (Indonesian Journal
+#          on Geoscience) art. 983 references.
+#   [BOW95] Bowers, "Pore pressure estimation from velocity data", SPE Drilling
+#          & Completion 10(2), 89-95 (1995): loading curve v = 5000 + A s'^B
+#          (ft/s, psi), Pp = S - s'. Form and the Pathfinder calibration
+#          A = 4.475, B = 0.852 from Flemings, UT Austin homework 6.1
+#          (jsg.utexas.edu, Eq. 3a and Fig. 1).
+#   [ZOB03] Zoback et al., "Determination of stress orientation and magnitude in
+#          deep wells", Int. J. Rock Mech. Min. Sci. 40 (2003) 1049-1076,
+#          Eqs. (7)-(14): Kirsch wall stresses of a vertical well, effective
+#          stresses s = S - Pp, hoop minimum 3Shmin - SHmax - 2Pp - DP,
+#          maximum 3SHmax - Shmin - 2Pp - DP, axial Sv - 2 nu (SHmax - Shmin)
+#          cos 2theta - Pp, radial DP = Pw - Pp.
+#   [UTN]  Geomechanics course notes, dnicolasespinoza.github.io, Ch. 6:
+#          node97 Eqs. 6.8-6.9 (breakout pressure Pp + (3 s'Hmax - s'hmin -
+#          UCS)/(1 + q), q = (1 + sin phi)/(1 - sin phi)) with Problem 6.1
+#          (4279 psi); node101 Eqs. 6.16-6.18 (breakdown Pp - s'Hmax +
+#          3 s'hmin + Ts) with Problem 6.3 (4320 psi).
+#   [IADC] IADC WellSharp formula sheet, field units, rev 3 (2018) formula 30
+#          and rev 4 (2025) formula 28: riser margin = (riser mud hydrostatic -
+#          seawater hydrostatic) / 0.052 / (well TVD - water depth - air gap
+#          (RKB-MSL)); hydrostatic pressure = MW x 0.052 x TVD (formulas 11/13).
+#   [ADE]  Bourgoyne, Millheim, Chenevert and Young, Applied Drilling
+#          Engineering, SPE Textbook Series Vol. 2 (1986): ch. 4 laminar
+#          Bingham slot flow dp/dL = mu_p v/(1000 d^2) + tau_y/(200 d)
+#          (v ft/s, d = Dh - Dp in); the 1000 is 997.5 rounded, i.e. 59850 with
+#          v in ft/min (12 mu v / h^2 with gap h = d/2 and NIST factors);
+#          ch. 6 surge: effective annular velocity = pipe displacement velocity
+#          + Kc x pipe speed (Burkhardt 1961 clinging constant, here an input).
+#   [NIST] NIST/SEMATECH e-Handbook: the 90th percentile of the standard normal
+#          is 1.2815515655 (the module holds 1.2815515594, 5e-9 relative).
+#
+# Not confirmed from two sources (assumed, run but not scored): the
+# Mogi-Coulomb parameters a = (sqrt 2/3) UCS (1 - sin phi), b = (2 sqrt 2/3)
+# sin phi (Al-Ajmi and Zimmerman 2006, abstract only), and the open-pipe split
+# of displaced steel by flow area.
+cases:
+# ---------------------------------------------------------------------------
+# Pore pressure: Eaton
+# ---------------------------------------------------------------------------
+- id: eaton-resistivity-typical
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: 0.5, normal: 1.0, log_type: resistivity}
+  expected: {pp: 14.473137070860155}
+  tolerance: {rel: 1.0e-9}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, log_type: "-", pp: ppg}
+  source: {type: textbook, ref: "[EAT75] resistivity form, exponent 1.2 (AAPG S&D #90063)"}
+  hand_calculation: "19.0 - (19.0 - 8.6) x 0.5^1.2 = 19.0 - 10.4 x 0.435275 = 14.473137 ppg"
+- id: eaton-sonic-typical
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: 120.0, normal: 100.0, log_type: sonic}
+  expected: {pp: 12.981481481481481}
+  tolerance: {rel: 1.0e-9}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: us/ft, normal: us/ft, log_type: "-", pp: ppg}
+  source: {type: textbook, ref: "[EAT75] sonic form (dtn/dt)^3 (AAPG S&D #90063)"}
+  hand_calculation: "19.0 - 10.4 x (100/120)^3 = 19.0 - 10.4 x 0.5787037 = 12.981481 ppg"
+- id: eaton-normal-compaction-gives-normal-pressure
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: 2.0, normal: 2.0, log_type: resistivity}
+  expected: {pp: 8.6}
+  tolerance: {rel: 1.0e-12}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, log_type: "-", pp: ppg}
+  source: {type: hand_calculation, ref: "[EAT75] ratio 1 on the normal-compaction trend"}
+  hand_calculation: "ratio 2/2 = 1, so Pp = 19.0 - 10.4 x 1 = 8.6 ppg (the normal pressure)"
+- id: eaton-explicit-exponent
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: 0.6, normal: 1.0, log_type: resistivity, exponent: 1.5}
+  expected: {pp: 14.166516783933144}
+  tolerance: {rel: 1.0e-9}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, log_type: "-", exponent: "-", pp: ppg}
+  source: {type: hand_calculation, ref: "[EAT75] form with a calibrated exponent"}
+  hand_calculation: "19.0 - 10.4 x 0.6^1.5 = 19.0 - 10.4 x 0.464758 = 14.166517 ppg"
+- id: eaton-numpy-int64-inputs
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: {np_int: 19}, normal_pressure_emw_ppg: {np_int: 9}, observed: {np_int: 1}, normal: {np_int: 2}, log_type: resistivity}
+  expected: {pp: 14.64724718351938}
+  tolerance: {rel: 1.0e-9}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, log_type: "-", pp: ppg}
+  source: {type: hand_calculation, ref: "[EAT75] with numpy.int64 inputs"}
+  hand_calculation: "19 - (19 - 9) x 0.5^1.2 = 19 - 10 x 0.435275 = 14.647247 ppg"
+- id: eaton-zero-observed-refused
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: 0.0, normal: 1.0}
+  expected: {raises: ValueError}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, raises: "-"}
+  source: {type: hand_calculation, ref: "a log value of zero has no ratio to a trend"}
+  hand_calculation: "R_obs = 0 gives ratio 0 and Pp = overburden; the input is outside the method and must be refused"
+- id: eaton-nan-observed-refused
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: .nan, normal: 1.0}
+  expected: {raises: ValueError}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not a log reading"}
+  hand_calculation: "NaN <= 0 is False, so the check passes and NaN propagates to Pp; expected a refusal"
+- id: eaton-negative-exponent-refused
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, normal_pressure_emw_ppg: 8.6, observed: 0.5, normal: 1.0, exponent: -1.2}
+  expected: {raises: ValueError}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, exponent: "-", raises: "-"}
+  source: {type: textbook, ref: "[EAT75] exponents are positive (1.2, 3; calibrated values about 0.6 to 3.7)"}
+  hand_calculation: "with n = -1.2, 0.5^-1.2 = 2.297, Pp = 19.0 - 10.4 x 2.297 = -4.89 ppg, a negative pore pressure; n must be > 0"
+- id: eaton-overburden-not-above-normal-refused
+  function: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:eaton_pore_pressure
+  kwargs: {overburden_emw_ppg: 8.6, normal_pressure_emw_ppg: 8.6, observed: 0.5, normal: 1.0}
+  expected: {raises: ValueError}
+  units: {overburden_emw_ppg: ppg, normal_pressure_emw_ppg: ppg, observed: ohm.m, normal: ohm.m, raises: "-"}
+  source: {type: hand_calculation, ref: "[EAT75] requires S > Pn"}
+  hand_calculation: "S - Pn = 0 leaves no effective stress to scale"
+# ---------------------------------------------------------------------------
+# Pore pressure: Bowers
+# ---------------------------------------------------------------------------
+- id: bowers-velocity-pathfinder-calibration
+  function: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, tvd_ft: 10000.0, velocity_ft_s: 8000.0, v0_ft_s: 5000.0, a: 4.475, b: 0.852}
+  expected: {pp: 15.007147255862563}
+  tolerance: {rel: 1.0e-9}
+  units: {overburden_emw_ppg: ppg, tvd_ft: ft, velocity_ft_s: ft/s, v0_ft_s: ft/s, a: "ft/s/psi^b", b: "-", pp: ppg}
+  source: {type: textbook, ref: "[BOW95] loading curve; A, B from the UT homework 6.1 Pathfinder fit"}
+  hand_calculation: "s' = (3000/4.475)^(1/0.852) = 2076.2834 psi; S = 0.052 x 19 x 10000 = 9880 psi; Pp = (9880 - 2076.2834)/(0.052 x 10000) = 15.007147 ppg"
+- id: bowers-transit-time-input
+  function: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, tvd_ft: 10000.0, sonic_dt_us_ft: 125.0, v0_ft_s: 5000.0, a: 4.475, b: 0.852}
+  expected: {pp: 15.007147255862563}
+  tolerance: {rel: 1.0e-9}
+  units: {overburden_emw_ppg: ppg, tvd_ft: ft, sonic_dt_us_ft: us/ft, v0_ft_s: ft/s, a: "ft/s/psi^b", b: "-", pp: ppg}
+  source: {type: hand_calculation, ref: "[BOW95] with v = 1e6/dt"}
+  hand_calculation: "v = 1e6/125 = 8000 ft/s, then as bowers-velocity-pathfinder-calibration: 15.007147 ppg"
+- id: bowers-at-fluid-velocity-gives-overburden
+  function: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, tvd_ft: 10000.0, velocity_ft_s: 5000.0, v0_ft_s: 5000.0, a: 4.475, b: 0.852}
+  expected: {pp: 19.0}
+  tolerance: {rel: 1.0e-12}
+  units: {overburden_emw_ppg: ppg, tvd_ft: ft, velocity_ft_s: ft/s, v0_ft_s: ft/s, a: "ft/s/psi^b", b: "-", pp: ppg}
+  source: {type: hand_calculation, ref: "[BOW95] v = V0 gives s' = 0"}
+  hand_calculation: "s' = (0/4.475)^(1/0.852) = 0, so Pp = S = 19.0 ppg"
+- id: bowers-numpy-int64-inputs
+  function: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  kwargs: {overburden_emw_ppg: {np_int: 18}, tvd_ft: {np_int: 12000}, velocity_ft_s: {np_int: 9000}, v0_ft_s: {np_int: 5000}, a: {np_int: 9}, b: 0.75}
+  expected: {pp: 12.564509769452368}
+  tolerance: {rel: 1.0e-9}
+  units: {overburden_emw_ppg: ppg, tvd_ft: ft, velocity_ft_s: ft/s, v0_ft_s: ft/s, a: "ft/s/psi^b", b: "-", pp: ppg}
+  source: {type: hand_calculation, ref: "[BOW95] with numpy.int64 inputs"}
+  hand_calculation: "s' = (4000/9)^(1/0.75) = 3389.346 psi; Pp = 18 - 3389.346/(0.052 x 12000) = 12.564510 ppg"
+- id: bowers-both-velocity-inputs-refused
+  function: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, tvd_ft: 10000.0, velocity_ft_s: 8000.0, sonic_dt_us_ft: 125.0}
+  expected: {raises: ValueError}
+  units: {overburden_emw_ppg: ppg, tvd_ft: ft, velocity_ft_s: ft/s, sonic_dt_us_ft: us/ft, raises: "-"}
+  source: {type: hand_calculation, ref: "one velocity input only"}
+  hand_calculation: "two velocity inputs could disagree; the function asks for exactly one"
+- id: bowers-nan-tvd-refused
+  function: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  call: digitalmodel.well.drilling.pore_pressure:bowers_pore_pressure
+  kwargs: {overburden_emw_ppg: 19.0, tvd_ft: .nan, velocity_ft_s: 8000.0}
+  expected: {raises: ValueError}
+  units: {overburden_emw_ppg: ppg, tvd_ft: ft, velocity_ft_s: ft/s, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not a depth"}
+  hand_calculation: "tvd_ft <= 0 is False for NaN, so the guard passes and Pp = NaN; expected a refusal"
+# ---------------------------------------------------------------------------
+# Pore pressure: distribution and calibration
+# ---------------------------------------------------------------------------
+- id: combine-two-methods
+  function: digitalmodel.well.drilling.pore_pressure:combine_methods
+  call: digitalmodel.well.drilling.pore_pressure:combine_methods
+  args: [{eaton: 12.0, bowers: 14.0}]
+  kwargs: {model_sigma_ppg: 0.5}
+  outputs: {p50: p50, sigma: sigma, p10: p10, p90: p90}
+  expected: {p50: 13.0, sigma: 1.118033988749895, p10: 11.567181791385497, p90: 14.432818208614503}
+  tolerance: {rel: 1.0e-8}
+  units: {model_sigma_ppg: ppg, p50: ppg, sigma: ppg, p10: ppg, p90: ppg}
+  source: {type: hand_calculation, ref: "mean, population standard deviation and normal quantile [NIST]"}
+  hand_calculation: "P50 = (12 + 14)/2 = 13; between = pstdev = 1.0; sigma = sqrt(1 + 0.25) = 1.1180340; P10/P90 = 13 -/+ 1.2815516 x 1.1180340 = 11.567182 / 14.432818 ppg"
+- id: combine-single-method-keeps-model-sigma
+  function: digitalmodel.well.drilling.pore_pressure:combine_methods
+  call: digitalmodel.well.drilling.pore_pressure:combine_methods
+  args: [{eaton: 12.0}]
+  kwargs: {model_sigma_ppg: 0.5}
+  outputs: {sigma: sigma, p10: p10, p90: p90}
+  expected: {sigma: 0.5, p10: 11.3592242172277, p90: 12.6407757827723}
+  tolerance: {rel: 1.0e-8}
+  units: {model_sigma_ppg: ppg, sigma: ppg, p10: ppg, p90: ppg}
+  source: {type: hand_calculation, ref: "[NIST] z(0.9) = 1.2815516"}
+  hand_calculation: "one method: between = 0, sigma = 0.5; 12 -/+ 1.2815516 x 0.5 = 11.359224 / 12.640776 ppg"
+- id: combine-empty-refused
+  function: digitalmodel.well.drilling.pore_pressure:combine_methods
+  call: digitalmodel.well.drilling.pore_pressure:combine_methods
+  args: [{}]
+  expected: {raises: ValueError}
+  units: {raises: "-"}
+  source: {type: hand_calculation, ref: "no estimate, no distribution"}
+  hand_calculation: "the mean of an empty set is undefined"
+- id: distribution-nan-sigma-refused
+  function: digitalmodel.well.drilling.pore_pressure:PorePressureDistribution
+  call: digitalmodel.well.drilling.pore_pressure:PorePressureDistribution
+  kwargs: {p50: 12.0, sigma: .nan}
+  expected: {raises: ValueError}
+  units: {p50: ppg, sigma: ppg, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not a spread"}
+  hand_calculation: "sigma < 0 is False for NaN, so the object is built with P10 = P90 = NaN; expected a refusal"
+- id: calibrate-shift
+  function: digitalmodel.well.drilling.pore_pressure:calibrate
+  call: digitalmodel.well.drilling.pore_pressure:calibrate
+  args: [{new: "digitalmodel.well.drilling.pore_pressure:combine_methods", args: [{eaton: 12.0, bowers: 14.0}], kwargs: {model_sigma_ppg: 0.5}}]
+  kwargs: {measured_emw_ppg: 12.5, mode: shift}
+  outputs: {p50: p50, p90: p90, delta: calibration.delta_ppg}
+  expected: {p50: 12.5, p90: 13.932818208614503, delta: -0.5}
+  tolerance: {rel: 1.0e-8}
+  units: {measured_emw_ppg: ppg, mode: "-", p50: ppg, p90: ppg, delta: ppg}
+  source: {type: hand_calculation, ref: "translation of a normal distribution"}
+  hand_calculation: "delta = 12.5 - 13 = -0.5; spread unchanged: P90 = 12.5 + 1.2815516 x 1.1180340 = 13.932818 ppg"
+- id: calibrate-scale
+  function: digitalmodel.well.drilling.pore_pressure:calibrate
+  call: digitalmodel.well.drilling.pore_pressure:calibrate
+  args: [{new: "digitalmodel.well.drilling.pore_pressure:combine_methods", args: [{eaton: 12.0, bowers: 14.0}], kwargs: {model_sigma_ppg: 0.5}}]
+  kwargs: {measured_emw_ppg: 12.5, mode: scale}
+  outputs: {p50: p50, sigma: sigma, p90: p90}
+  expected: {p50: 12.5, sigma: 1.0750326814902835, p90: 13.877709815975484}
+  tolerance: {rel: 1.0e-8}
+  units: {measured_emw_ppg: ppg, mode: "-", p50: ppg, sigma: ppg, p90: ppg}
+  source: {type: hand_calculation, ref: "scaling of a normal distribution"}
+  hand_calculation: "factor = 12.5/13 = 0.9615385; sigma = 1.1180340 x 0.9615385 = 1.0750327; P90 = 12.5 + 1.2815516 x 1.0750327 = 13.877710 ppg"
+# ---------------------------------------------------------------------------
+# Pore pressure: safe drilling (mud-weight) window
+# ---------------------------------------------------------------------------
+- id: window-static-and-dynamic
+  function: digitalmodel.well.drilling.pore_pressure:safe_drilling_window
+  call: digitalmodel.well.drilling.pore_pressure:SafeDrillingWindow.as_dict
+  instance:
+    new: "digitalmodel.well.drilling.pore_pressure:safe_drilling_window"
+    args:
+    - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 12.0, sigma: 0.4}}
+    - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 15.0, sigma: 0.3}}
+    kwargs: {ecd_delta_ppg: 0.4, kick_margin_ppg: 0.2, loss_margin_ppg: 0.2}
+  outputs: {static_low: static_low_emw_ppg, static_high: static_high_emw_ppg, dynamic_high: dynamic_high_emw_ppg, dynamic_width: dynamic_width_ppg, recommended: recommended_mud_weight_ppg, feasible: dynamic_feasible}
+  expected: {static_low: 12.71262062621784, static_high: 14.41553453033662, dynamic_high: 14.01553453033662, dynamic_width: 1.30291390411878, recommended: 13.36407757827723, feasible: true}
+  tolerance: {rel: 1.0e-8}
+  units: {ecd_delta_ppg: ppg, kick_margin_ppg: ppg, loss_margin_ppg: ppg, static_low: ppg, static_high: ppg, dynamic_high: ppg, dynamic_width: ppg, recommended: ppg, feasible: "-"}
+  source: {type: hand_calculation, ref: "floor = pore P90 + kick margin, ceiling = fracture P10 - loss margin, dynamic ceiling less ECD rise"}
+  hand_calculation: "floor = 12 + 1.2815516 x 0.4 + 0.2 = 12.712621; ceiling = 15 - 1.2815516 x 0.3 - 0.2 = 14.415535; dynamic = 14.415535 - 0.4 = 14.015535; width 1.302914; centre (12.712621 + 14.015535)/2 = 13.364078 ppg"
+- id: window-crossed-is-infeasible
+  function: digitalmodel.well.drilling.pore_pressure:safe_drilling_window
+  call: digitalmodel.well.drilling.pore_pressure:SafeDrillingWindow.as_dict
+  instance:
+    new: "digitalmodel.well.drilling.pore_pressure:safe_drilling_window"
+    args:
+    - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 14.0, sigma: 0.5}}
+    - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 14.5, sigma: 0.5}}
+  outputs: {width: static_width_ppg, feasible: static_feasible, recommended: recommended_mud_weight_ppg}
+  expected: {width: -0.7815515655446, feasible: false, recommended: null}
+  tolerance: {rel: 1.0e-8}
+  units: {width: ppg, feasible: "-", recommended: ppg}
+  source: {type: hand_calculation, ref: "an empty window has no mud weight"}
+  hand_calculation: "floor 14 + 0.6407758 = 14.640776; ceiling 14.5 - 0.6407758 = 13.859224; width -0.781552 ppg, infeasible, no recommendation"
+- id: window-numpy-int64-ecd
+  function: digitalmodel.well.drilling.pore_pressure:safe_drilling_window
+  call: digitalmodel.well.drilling.pore_pressure:safe_drilling_window
+  args:
+  - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 12.0, sigma: 0.4}}
+  - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 15.0, sigma: 0.3}}
+  kwargs: {ecd_delta_ppg: {np_int: 1}}
+  outputs: {dynamic_high: dynamic_high_emw_ppg}
+  expected: {dynamic_high: 13.61553453033662}
+  tolerance: {rel: 1.0e-8}
+  units: {ecd_delta_ppg: ppg, dynamic_high: ppg}
+  source: {type: hand_calculation, ref: "dynamic ceiling with a numpy.int64 ECD rise"}
+  hand_calculation: "15 - 1.2815516 x 0.3 - 1 = 13.615535 ppg"
+- id: window-negative-ecd-refused
+  function: digitalmodel.well.drilling.pore_pressure:safe_drilling_window
+  call: digitalmodel.well.drilling.pore_pressure:safe_drilling_window
+  args:
+  - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 12.0, sigma: 0.4}}
+  - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 15.0, sigma: 0.3}}
+  kwargs: {ecd_delta_ppg: -0.1}
+  expected: {raises: ValueError}
+  units: {ecd_delta_ppg: ppg, raises: "-"}
+  source: {type: hand_calculation, ref: "circulating friction raises BHP"}
+  hand_calculation: "a negative ECD rise would widen the dynamic window above the static one"
+- id: window-nan-ecd-refused
+  function: digitalmodel.well.drilling.pore_pressure:safe_drilling_window
+  call: digitalmodel.well.drilling.pore_pressure:safe_drilling_window
+  args:
+  - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 12.0, sigma: 0.4}}
+  - {new: "digitalmodel.well.drilling.pore_pressure:PorePressureDistribution", kwargs: {p50: 15.0, sigma: 0.3}}
+  kwargs: {ecd_delta_ppg: .nan}
+  expected: {raises: ValueError}
+  units: {ecd_delta_ppg: ppg, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not an ECD rise"}
+  hand_calculation: "ecd_delta < 0 is False for NaN: the window is returned with a NaN dynamic ceiling and the static window still reported feasible; expected a refusal"
+# ---------------------------------------------------------------------------
+# Wellbore stability (vertical and horizontal wells, elastic)
+# ---------------------------------------------------------------------------
+- id: stability-breakout-pressure-notes-problem-6-1
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 7000.0, shmax_psi: 6300.0, shmin_psi: 4300.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 3080.0, ucs_psi: 3500.0, friction_angle_deg: 30.96375653207352, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0, tensile_strength_psi: 800.0}}
+  outputs: {collapse: collapse.pressure_psi}
+  expected: {collapse: 4279.19548409401}
+  tolerance: {abs: 1.0e-4}
+  units: {collapse: psi}
+  source: {type: published_table, ref: "[UTN] node97 Eq. 6.9, Problem 6.1 (4279 psi); [ZOB03] Eq. (14)"}
+  hand_calculation: "phi = atan 0.6 = 30.963757 deg, q = 3.1194285; Pw = 3080 + (3 x 3220 - 1220 - 3500)/(1 + 3.1194285) = 3080 + 4940/4.1194285 = 4279.1955 psi (notes print 4279). Sv = 7000 psi is chosen so the axial stress 3920 + 2 x 0.25 x 2000 = 4920 psi lies between s3 = 1199.2 and s1 = 7240.8 psi. Ts = 800 psi (Problem 6.3) is needed: without it breakdown is 3 x 1220 - 3220 + 3080 = 3520 psi, below the breakout pressure, and the module (correctly) reports no collapse root in its search range Pp to breakdown"
+- id: stability-breakdown-pressure-notes-problem-6-3
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 7000.0, shmax_psi: 6300.0, shmin_psi: 4300.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 3080.0, ucs_psi: 3500.0, friction_angle_deg: 30.96375653207352, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0, tensile_strength_psi: 800.0}}
+  outputs: {fracture: fracture_initiation.pressure_psi}
+  expected: {fracture: 4320.0}
+  tolerance: {rel: 1.0e-9}
+  units: {fracture: psi}
+  source: {type: published_table, ref: "[UTN] node101 Eq. 6.18, Problem 6.3 (4320 psi); [ZOB03] Eq. (13)"}
+  hand_calculation: "Pb = Pp - s'Hmax + 3 s'hmin + Ts = 3080 - 3220 + 3 x 1220 + 800 = 4320 psi. The conservative ceiling is not scored: at the SHmax azimuth the hoop stress turns tensile (440 - DP psi) and the module's Mohr-Coulomb check, which has no tension cut-off, reports shear there first (3705.9 psi with Sv = 7000)"
+- id: stability-vertical-mohr-coulomb-typical
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}}
+  outputs: {collapse: collapse.pressure_psi, fracture: fracture_initiation.pressure_psi, ceiling: conservative_ceiling_psi, feasible: feasible}
+  expected: {collapse: 5250.0, fracture: 7500.0, ceiling: 7000.0, feasible: true}
+  tolerance: {abs: 1.0e-4}
+  units: {collapse: psi, fracture: psi, ceiling: psi, feasible: "-"}
+  source: {type: hand_calculation, ref: "[UTN] Eqs. 6.9 and 6.18; [ZOB03] Eqs. (12)-(14)"}
+  hand_calculation: "q = 3; collapse = 4500 + (3 x 4500 - 2500 - 8000)/4 = 5250 psi; breakdown = 3 x 7000 - 9000 - 4500 = 7500 psi; ceiling = min(7500, 7000) = 7000 psi. At collapse s1 = 15500 - 5250 = 10250, s3 = 750, axial 6500 (intermediate)"
+- id: stability-tresca-zero-friction
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 0.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}}
+  outputs: {collapse: collapse.pressure_psi}
+  expected: {collapse: 6000.0}
+  tolerance: {abs: 1.0e-4}
+  units: {collapse: psi}
+  source: {type: hand_calculation, ref: "[UTN] Eq. 6.9 with phi = 0 (q = 1)"}
+  hand_calculation: "collapse = 4500 + (13500 - 2500 - 8000)/2 = 6000 psi; s1 = 9500, s3 = 1500, axial 6500 (intermediate)"
+- id: stability-isotropic-floor-at-pore-pressure
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 8000.0, shmin_psi: 8000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}}
+  outputs: {collapse: collapse.pressure_psi, status: collapse.numerical_status, fracture: fracture_initiation.pressure_psi, ceiling: conservative_ceiling_psi}
+  expected: {collapse: 4500.0, status: FLOOR_AT_PORE_PRESSURE, fracture: 11500.0, ceiling: 8000.0}
+  tolerance: {abs: 1.0e-4}
+  units: {collapse: psi, status: "-", fracture: psi, ceiling: psi}
+  source: {type: hand_calculation, ref: "[ZOB03] Eqs. (13)-(14) with SHmax = Shmin"}
+  hand_calculation: "uniform hoop 2 x 3500 - DP; at Pw = Pp: s1 = 7000, s3 = 0, MC margin = 8000 - 7000 = 1000 >= 0, stable, so collapse floors at Pp = 4500 psi (raw Eq. 6.9 gives 4250 < Pp); breakdown 3 x 8000 - 8000 - 4500 = 11500; ceiling = Shmin 8000 psi"
+- id: stability-horizontal-well-along-shmax
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 90.0, azimuth_deg: 0.0}}
+  outputs: {collapse: collapse.pressure_psi, fracture: fracture_initiation.pressure_psi}
+  expected: {collapse: 6000.0, fracture: 6500.0}
+  tolerance: {abs: 1.0e-4}
+  units: {collapse: psi, fracture: psi}
+  source: {type: hand_calculation, ref: "[ZOB03] Eqs. (12)-(14) in the plane normal to a well along SHmax (in-plane stresses Sv and Shmin)"}
+  hand_calculation: "in-plane max Sv = 10000, min Shmin = 7000, axial SHmax: collapse = 4500 + (3 x 5500 - 2500 - 8000)/4 = 6000 psi; breakdown = 3 x 7000 - 10000 - 4500 = 6500 psi; at collapse s1 = 12500, s3 = 1500, axial 4500 + 0.5 x 3000 = 6000 (intermediate)"
+- id: stability-tensile-strength-raises-breakdown
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0, tensile_strength_psi: 500.0}}
+  outputs: {fracture: fracture_initiation.pressure_psi, ceiling: conservative_ceiling_psi}
+  expected: {fracture: 8000.0, ceiling: 7000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {fracture: psi, ceiling: psi}
+  source: {type: hand_calculation, ref: "[UTN] Eq. 6.18"}
+  hand_calculation: "3 x 7000 - 9000 - 4500 + 500 = 8000 psi; the ceiling stays at Shmin = 7000 psi"
+- id: stability-numpy-int64-stresses
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: {np_int: 10000}, shmax_psi: {np_int: 9000}, shmin_psi: {np_int: 7000}, shmax_azimuth_deg: {np_int: 0}, pore_pressure_psi: {np_int: 4500}, ucs_psi: {np_int: 8000}, friction_angle_deg: {np_int: 30}, poisson_ratio: 0.25, inclination_deg: {np_int: 0}, azimuth_deg: {np_int: 0}}}
+  outputs: {collapse: collapse.pressure_psi}
+  expected: {collapse: 5250.0}
+  tolerance: {abs: 1.0e-4}
+  units: {collapse: psi}
+  source: {type: hand_calculation, ref: "as stability-vertical-mohr-coulomb-typical, numpy.int64 inputs"}
+  hand_calculation: "5250 psi, as in the typical case"
+- id: stability-numpy-int64-sample-counts
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}}
+  kwargs: {angular_samples: {np_int: 360}, pressure_samples: {np_int: 129}}
+  outputs: {collapse: collapse.pressure_psi}
+  expected: {collapse: 5250.0}
+  tolerance: {abs: 1.0e-4}
+  units: {angular_samples: "-", pressure_samples: "-", collapse: psi}
+  source: {type: hand_calculation, ref: "the default sample counts, passed as numpy.int64"}
+  hand_calculation: "360 and 129 are the defaults; the result must equal the typical case, 5250 psi"
+- id: stability-mogi-coulomb-vertical
+  function: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  call: digitalmodel.well.drilling.wellbore_stability:pressure_bounds
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}}
+  kwargs: {criterion: mogi_coulomb}
+  outputs: {collapse: collapse.pressure_psi}
+  expected: {collapse: 4545.643942682143}
+  tolerance: {abs: 1.0e-3}
+  units: {criterion: "-", collapse: psi}
+  assumed: true
+  source: {type: hand_calculation, ref: "Mogi-Coulomb (Al-Ajmi and Zimmerman 2006); parameters not confirmed from two sources"}
+  hand_calculation: "a = (sqrt2/3) 8000 x 0.5 = 1885.618, b = (2 sqrt2/3) 0.5 = 0.4714045; (s1+s3)/2 = 5500 fixed, so tau_oct = 4478.3429; with x = Pw - Pp: s1 = 11000 - x, s2 = 6500, s3 = x; 6x^2 - 66000x + 183.5e6 - 9 tau^2 = 0 gives x = 45.6439, Pw = 4545.644 psi"
+- id: stability-kirsch-wall-stresses
+  function: digitalmodel.well.drilling.wellbore_stability:kirsch_wall
+  call: digitalmodel.well.drilling.wellbore_stability:kirsch_wall
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}}
+  kwargs: {mud_pressure_psi: 5000.0, theta_deg: [0.0, 90.0]}
+  outputs: {hoop_at_shmax: hoop_psi.0, hoop_at_shmin: hoop_psi.1, axial_at_shmax: axial_psi.0, axial_at_shmin: axial_psi.1, radial: radial_psi.0}
+  expected: {hoop_at_shmax: 2500.0, hoop_at_shmin: 10500.0, axial_at_shmax: 4500.0, axial_at_shmin: 6500.0, radial: 500.0}
+  tolerance: {rel: 1.0e-9}
+  units: {mud_pressure_psi: psi, theta_deg: deg, hoop_at_shmax: psi, hoop_at_shmin: psi, axial_at_shmax: psi, axial_at_shmin: psi, radial: psi}
+  source: {type: textbook, ref: "[ZOB03] Eqs. (11)-(14)"}
+  hand_calculation: "s'H = 4500, s'h = 2500, DP = 500: at SHmax azimuth hoop = 3 x 2500 - 4500 - 500 = 2500, axial = 5500 - 0.5 x 2000 = 4500; at Shmin azimuth hoop = 3 x 4500 - 2500 - 500 = 10500, axial = 5500 + 1000 = 6500; radial = 500 psi"
+- id: stability-failure-margin-mohr-coulomb
+  function: digitalmodel.well.drilling.wellbore_stability:failure_margin
+  call: digitalmodel.well.drilling.wellbore_stability:failure_margin
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}}
+  - [[10000.0, 5000.0, 500.0]]
+  expected: {margin: -500.0}
+  tolerance: {rel: 1.0e-9}
+  units: {margin: psi}
+  source: {type: textbook, ref: "Mohr-Coulomb s1 = UCS + q s3 ([UTN] Eq. 6.8)"}
+  hand_calculation: "8000 + 3 x 500 - 10000 = -500 psi (fails)"
+- id: stability-nan-input-refused
+  function: digitalmodel.well.drilling.wellbore_stability:StabilityInput
+  call: digitalmodel.well.drilling.wellbore_stability:StabilityInput
+  kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: .nan, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}
+  expected: {raises: ValueError}
+  units: {sv_psi: psi, shmax_psi: psi, shmin_psi: psi, shmax_azimuth_deg: deg, pore_pressure_psi: psi, ucs_psi: psi, friction_angle_deg: deg, poisson_ratio: "-", inclination_deg: deg, azimuth_deg: deg, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not a strength"}
+  hand_calculation: "inputs must be finite"
+- id: stability-shmax-below-shmin-refused
+  function: digitalmodel.well.drilling.wellbore_stability:StabilityInput
+  call: digitalmodel.well.drilling.wellbore_stability:StabilityInput
+  kwargs: {sv_psi: 10000.0, shmax_psi: 6000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}
+  expected: {raises: ValueError}
+  units: {sv_psi: psi, shmax_psi: psi, shmin_psi: psi, shmax_azimuth_deg: deg, pore_pressure_psi: psi, ucs_psi: psi, friction_angle_deg: deg, poisson_ratio: "-", inclination_deg: deg, azimuth_deg: deg, raises: "-"}
+  source: {type: hand_calculation, ref: "SHmax >= Shmin by definition"}
+  hand_calculation: "SHmax 6000 < Shmin 7000 contradicts the labels"
+- id: stability-negative-mud-pressure-refused
+  function: digitalmodel.well.drilling.wellbore_stability:kirsch_wall
+  call: digitalmodel.well.drilling.wellbore_stability:kirsch_wall
+  args:
+  - {new: "digitalmodel.well.drilling.wellbore_stability:StabilityInput", kwargs: {sv_psi: 10000.0, shmax_psi: 9000.0, shmin_psi: 7000.0, shmax_azimuth_deg: 0.0, pore_pressure_psi: 4500.0, ucs_psi: 8000.0, friction_angle_deg: 30.0, poisson_ratio: 0.25, inclination_deg: 0.0, azimuth_deg: 0.0}}
+  kwargs: {mud_pressure_psi: -1.0, theta_deg: [0.0]}
+  expected: {raises: ValueError}
+  units: {mud_pressure_psi: psi, theta_deg: deg, raises: "-"}
+  source: {type: hand_calculation, ref: "absolute mud pressure is not negative"}
+  hand_calculation: "mud pressure must be >= 0"
+# ---------------------------------------------------------------------------
+# Swab and surge
+# ---------------------------------------------------------------------------
+- id: swab-displacement-closed-pipe
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.displacement_factor
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.displacement_factor
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: 0.45}}
+  expected: {factor: 0.5291005291005291}
+  tolerance: {rel: 1.0e-12}
+  units: {factor: "-"}
+  source: {type: hand_calculation, ref: "volume balance: a closed pipe displaces its full area into the annulus ([ADE] ch. 6)"}
+  hand_calculation: "Dp^2/(Dh^2 - Dp^2) = 25/(72.25 - 25) = 0.5291005"
+- id: swab-surge-closed-pipe-90-ft-min
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: 0.45}}
+  kwargs: {trip_speed_ft_min: 90.0}
+  outputs: {ve: effective_velocity_ft_min, dp: pressure_psi, surge: surge_emw_ppg, swab: swab_emw_ppg}
+  expected: {ve: 88.1190476190476, dp: 238.32378159522548, surge: 12.458314964606203, swab: 11.541685035393797}
+  tolerance: {rel: 1.0e-9}
+  units: {trip_speed_ft_min: ft/min, ve: ft/min, dp: psi, surge: ppg, swab: ppg}
+  source: {type: textbook, ref: "[ADE] ch. 4 Bingham slot flow, ch. 6 effective velocity; [IADC] 0.052"}
+  hand_calculation: "ve = 90 x (0.45 + 0.5291005) = 88.119048 ft/min; d = 3.5 in; dp = (20 x 88.119048/(59850 x 12.25) + 15/(200 x 3.5)) x 10000 = (0.00240383 + 0.02142857) x 10000 = 238.32378 psi; dEMW = 238.32378/520 = 0.458315; 12.458315 / 11.541685 ppg"
+- id: swab-pulling-speed-sign-ignored
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: 0.45}}
+  kwargs: {trip_speed_ft_min: -90.0}
+  outputs: {dp: pressure_psi, swab: swab_emw_ppg}
+  expected: {dp: 238.32378159522548, swab: 11.541685035393797}
+  tolerance: {rel: 1.0e-9}
+  units: {trip_speed_ft_min: ft/min, dp: psi, swab: ppg}
+  source: {type: hand_calculation, ref: "the magnitude is the same in both directions"}
+  hand_calculation: "|-90| = 90, as swab-surge-closed-pipe-90-ft-min"
+- id: swab-zero-speed-no-pressure
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: 0.45}}
+  kwargs: {trip_speed_ft_min: 0.0}
+  outputs: {dp: pressure_psi, surge: surge_emw_ppg, swab: swab_emw_ppg}
+  expected: {dp: 0.0, surge: 12.0, swab: 12.0}
+  tolerance: {abs: 1.0e-12}
+  units: {trip_speed_ft_min: ft/min, dp: psi, surge: ppg, swab: ppg}
+  source: {type: hand_calculation, ref: "no pipe motion, no flow"}
+  hand_calculation: "ve = 0: no friction (the yield term needs flow), EMW = MW = 12.0 ppg"
+- id: swab-surge-open-pipe
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: 0.45, pipe_config: open}}
+  kwargs: {trip_speed_ft_min: 90.0}
+  outputs: {ve: effective_velocity_ft_min, dp: pressure_psi}
+  expected: {ve: 49.72303745758549, dp: 227.849702475941}
+  tolerance: {rel: 1.0e-9}
+  units: {trip_speed_ft_min: ft/min, ve: ft/min, dp: psi}
+  assumed: true
+  source: {type: hand_calculation, ref: "open pipe: steel displacement split by flow area (not confirmed from two sources)"}
+  hand_calculation: "(25 - 18.284)/(72.25 - 25 + 18.284) = 0.1024782; ve = 90 x 0.5524782 = 49.723037; dp = (20 x 49.723037/(59850 x 12.25) + 0.02142857) x 10000 = 227.8497 psi"
+- id: swab-numpy-int64-inputs
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.evaluate
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: {np_int: 5}, pipe_id: {np_int: 4}, hole_diameter: {np_int: 9}, mud_weight: {np_int: 12}, tvd: {np_int: 10000}, plastic_viscosity: {np_int: 20}, yield_point: {np_int: 15}}}
+  kwargs: {trip_speed_ft_min: {np_int: 90}}
+  outputs: {ve: effective_velocity_ft_min, dp: pressure_psi}
+  expected: {ve: 80.67857142857143, dp: 204.35016111707841}
+  tolerance: {rel: 1.0e-9}
+  units: {trip_speed_ft_min: ft/min, ve: ft/min, dp: psi}
+  source: {type: hand_calculation, ref: "[ADE] as above, numpy.int64 inputs, default Kc 0.45"}
+  hand_calculation: "25/(81 - 25) = 0.4464286; ve = 90 x 0.8964286 = 80.678571; d = 4; dp = (20 x 80.678571/(59850 x 16) + 15/800) x 10000 = 204.3502 psi"
+- id: swab-max-trip-speed-in-window
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.max_safe_trip_speed
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.max_safe_trip_speed
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: 0.45}}
+  kwargs: {pore_pressure_emw_ppg: 11.5, fracture_emw_ppg: 12.8}
+  outputs: {swab: swab_limited_ft_min, surge: surge_limited_ft_min, governing: governing_ft_min}
+  expected: {swab: 171.1570926776547, surge: 755.2306714401512, governing: 171.1570926776547}
+  tolerance: {rel: 1.0e-9}
+  units: {pore_pressure_emw_ppg: ppg, fracture_emw_ppg: ppg, swab: ft/min, surge: ft/min, governing: ft/min}
+  source: {type: hand_calculation, ref: "dp(v) = a v + b solved for the window margin"}
+  hand_calculation: "a = 20 x 0.9791005 x 10000/(59850 x 12.25) = 0.2670896 psi per ft/min, b = 214.28571 psi; swab margin 0.5 x 520 = 260 psi: (260 - 214.28571)/0.2670896 = 171.157; surge 0.8 x 520 = 416 psi: 755.231 ft/min; governing 171.157"
+- id: swab-yield-exceeds-margin-no-safe-speed
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.max_safe_trip_speed
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.max_safe_trip_speed
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: 0.45}}
+  kwargs: {pore_pressure_emw_ppg: 11.9, fracture_emw_ppg: 12.8}
+  outputs: {swab: swab_limited_ft_min, governing: governing_ft_min}
+  expected: {swab: 0.0, governing: 0.0}
+  tolerance: {abs: 1.0e-12}
+  units: {pore_pressure_emw_ppg: ppg, fracture_emw_ppg: ppg, swab: ft/min, governing: ft/min}
+  source: {type: hand_calculation, ref: "yield offset larger than the swab margin"}
+  hand_calculation: "swab margin 0.1 x 520 = 52 psi < yield offset 214.29 psi: no nonzero speed keeps BHP above pore pressure"
+- id: swab-hole-not-larger-than-pipe-refused
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge
+  kwargs: {pipe_od: 8.5, pipe_id: 7.0, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0}
+  expected: {raises: ValueError}
+  units: {pipe_od: in, pipe_id: in, hole_diameter: in, mud_weight: ppg, tvd: ft, plastic_viscosity: cP, yield_point: lbf/100ft2, raises: "-"}
+  source: {type: hand_calculation, ref: "no annulus"}
+  hand_calculation: "Dh = Dp leaves zero annular gap"
+- id: swab-nan-mud-weight-refused
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge
+  kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: .nan, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0}
+  expected: {raises: ValueError}
+  units: {pipe_od: in, pipe_id: in, hole_diameter: in, mud_weight: ppg, tvd: ft, plastic_viscosity: cP, yield_point: lbf/100ft2, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not a mud weight"}
+  hand_calculation: "min(..., NaN, ...) <= 0 is False, so the object is built and every EMW is NaN; expected a refusal"
+- id: swab-trip-speed-nan-pore-refused
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge.max_safe_trip_speed
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge.max_safe_trip_speed
+  instance: {new: "digitalmodel.well.drilling.swab_surge:SwabSurge", kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0}}
+  kwargs: {pore_pressure_emw_ppg: .nan, fracture_emw_ppg: 12.8}
+  expected: {raises: ValueError}
+  units: {pore_pressure_emw_ppg: ppg, fracture_emw_ppg: ppg, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not a pore pressure"}
+  hand_calculation: "max(0.0, NaN) returns 0.0, so a NaN pore pressure silently becomes a swab limit of 0 ft/min; expected a refusal"
+- id: swab-negative-clinging-constant-refused
+  function: digitalmodel.well.drilling.swab_surge:SwabSurge
+  call: digitalmodel.well.drilling.swab_surge:SwabSurge
+  kwargs: {pipe_od: 5.0, pipe_id: 4.276, hole_diameter: 8.5, mud_weight: 12.0, tvd: 10000.0, plastic_viscosity: 20.0, yield_point: 15.0, clinging_constant: -0.45}
+  expected: {raises: ValueError}
+  units: {pipe_od: in, pipe_id: in, hole_diameter: in, mud_weight: ppg, tvd: ft, plastic_viscosity: cP, yield_point: lbf/100ft2, clinging_constant: "-", raises: "-"}
+  source: {type: textbook, ref: "[ADE] ch. 6: Kc is a fraction of pipe speed, 0 to 1 (0.45 typical)"}
+  hand_calculation: "Kc = -0.45 cuts the effective velocity to 7.12 ft/min and the surge to 216.2 psi; transient_pressure already refuses Kc < 0, the steady path does not"
+# ---------------------------------------------------------------------------
+# Dual gradient (deepwater), air gap 0 unless stated
+# ---------------------------------------------------------------------------
+- id: dgd-bhp-conventional
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.bhp_conventional
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.bhp_conventional
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {depth_ft: 15000.0, mud_weight_ppg: 14.0}
+  expected: {bhp: 10920.0}
+  tolerance: {rel: 1.0e-12}
+  units: {depth_ft: ft, mud_weight_ppg: ppg, bhp: psi}
+  source: {type: standard, ref: "[IADC] hydrostatic pressure = MW x 0.052 x TVD"}
+  hand_calculation: "0.052 x 14.0 x 15000 = 10920 psi"
+- id: dgd-bhp-dual-gradient
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.bhp_dual_gradient
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.bhp_dual_gradient
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {depth_ft: 15000.0, mud_weight_ppg: 14.0}
+  expected: {bhp: 9503.0}
+  tolerance: {rel: 1.0e-12}
+  units: {depth_ft: ft, mud_weight_ppg: ppg, bhp: psi}
+  source: {type: hand_calculation, ref: "[IADC] hydrostatic of two stacked columns"}
+  hand_calculation: "0.052 x (8.55 x 5000 + 14.0 x 10000) = 0.052 x 182750 = 9503 psi"
+- id: dgd-emw-dual-gradient
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.emw_dual_gradient
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.emw_dual_gradient
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {depth_ft: 15000.0, mud_weight_ppg: 14.0}
+  expected: {emw: 12.183333333333334}
+  tolerance: {rel: 1.0e-12}
+  units: {depth_ft: ft, mud_weight_ppg: ppg, emw: ppg}
+  source: {type: hand_calculation, ref: "EMW = BHP/(0.052 TVD)"}
+  hand_calculation: "182750/15000 = 12.183333 ppg"
+- id: dgd-emw-above-mudline-is-seawater
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.emw_dual_gradient
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.emw_dual_gradient
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {depth_ft: 3000.0, mud_weight_ppg: 14.0}
+  expected: {emw: 8.55}
+  tolerance: {rel: 1.0e-12}
+  units: {depth_ft: ft, mud_weight_ppg: ppg, emw: ppg}
+  source: {type: hand_calculation, ref: "seawater column only"}
+  hand_calculation: "3000 ft is above the 5000 ft mud line: EMW = 8.55 ppg"
+- id: dgd-bounds-conventional
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.mud_weight_bounds
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.mud_weight_bounds
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, kick_margin_ppg: 0.3, fracture_margin_ppg: 0.3, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {mode: conventional, depth_ft: 15000.0}
+  outputs: {low: "0", high: "1"}
+  expected: {low: 12.5, high: 13.566666666666666}
+  tolerance: {rel: 1.0e-12}
+  units: {mode: "-", depth_ft: ft, low: ppg, high: ppg}
+  source: {type: hand_calculation, ref: "linear profile, pore + kick margin to fracture - fracture margin"}
+  hand_calculation: "at 15000 ft (2/3 of 5000-20000): pore 8.6 + 5.4 x 2/3 = 12.2, frac 9.6 + 6.4 x 2/3 = 13.866667; band 12.5 to 13.566667 ppg"
+- id: dgd-bounds-dual-gradient
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.mud_weight_bounds
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.mud_weight_bounds
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, kick_margin_ppg: 0.3, fracture_margin_ppg: 0.3, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {mode: dual_gradient, depth_ft: 15000.0}
+  outputs: {low: "0", high: "1"}
+  expected: {low: 14.475, high: 16.075}
+  tolerance: {rel: 1.0e-12}
+  units: {mode: "-", depth_ft: ft, low: ppg, high: ppg}
+  source: {type: hand_calculation, ref: "MW = (EMW x D - SW x Dml)/(D - Dml)"}
+  hand_calculation: "(12.5 x 15000 - 8.55 x 5000)/10000 = 14.475; (13.566667 x 15000 - 42750)/10000 = 16.075 ppg"
+- id: dgd-window-wider-by-depth-ratio
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.available_window_ppg
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.available_window_ppg
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, kick_margin_ppg: 0.3, fracture_margin_ppg: 0.3, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {mode: dual_gradient, depth_ft: 15000.0}
+  expected: {width: 1.6}
+  tolerance: {rel: 1.0e-12}
+  units: {mode: "-", depth_ft: ft, width: ppg}
+  source: {type: hand_calculation, ref: "window_dgd = window_conv x D/(D - Dml)"}
+  hand_calculation: "1.0666667 x 15000/10000 = 1.6 ppg"
+- id: dgd-riser-margin-no-air-gap
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.riser_margin
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.riser_margin
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {mud_weight_ppg: 16.0}
+  outputs: {emw: emw_after_riser_loss_ppg, margin: margin_ppg, dead: well_dead_after_loss}
+  expected: {emw: 14.1375, margin: 0.1375, dead: true}
+  tolerance: {rel: 1.0e-9}
+  units: {mud_weight_ppg: ppg, emw: ppg, margin: ppg, dead: "-"}
+  source: {type: standard, ref: "[IADC] riser margin (rev 3 formula 30, rev 4 formula 28)"}
+  hand_calculation: "riser replaced by seawater: (8.55 x 5000 + 16 x 15000)/20000 = 14.1375 ppg; pore at TD 14.0, margin +0.1375, well dead"
+- id: dgd-riser-margin-air-gap-not-seawater
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.riser_margin
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.riser_margin
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 75.0, seawater_emw_ppg: 8.55, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {mud_weight_ppg: 15.87}
+  outputs: {emw: emw_after_riser_loss_ppg, margin: margin_ppg, dead: well_dead_after_loss}
+  expected: {emw: 13.9804875, margin: -0.0195125, dead: false}
+  tolerance: {rel: 1.0e-6}
+  units: {mud_weight_ppg: ppg, emw: ppg, margin: ppg, dead: "-"}
+  source: {type: standard, ref: "[IADC] riser margin: seawater over the water depth only; the air gap (RKB-MSL) holds no seawater"}
+  hand_calculation: "after riser loss: 0.052 x (8.55 x 5000 + 15.87 x (20000 - 5075))/(0.052 x 20000) = (42750 + 236859.75)/20000 = 13.980488 ppg < 14.0, margin -0.019513, the well flows. The mud weight needed is (14 x 20000 - 42750)/14925 = 15.8961 ppg"
+- id: dgd-bhp-dual-gradient-with-air-gap
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.bhp_dual_gradient
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.bhp_dual_gradient
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 75.0, seawater_emw_ppg: 8.55, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {depth_ft: 15000.0, mud_weight_ppg: 14.0}
+  expected: {bhp: 9448.4}
+  tolerance: {rel: 1.0e-9}
+  units: {depth_ft: ft, mud_weight_ppg: ppg, bhp: psi}
+  source: {type: standard, ref: "[IADC] seawater hydrostatic over the water depth; air gap above sea level"}
+  hand_calculation: "0.052 x (8.55 x 5000 + 14.0 x (15000 - 5075)) = 0.052 x (42750 + 138950) = 9448.4 psi"
+- id: dgd-one-string-when-window-is-wide
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.casing_design
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.casing_design
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, seawater_emw_ppg: 8.55, kick_margin_ppg: 0.3, fracture_margin_ppg: 0.3, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 10.0, fracture_top_ppg: 12.0, fracture_bottom_ppg: 14.0}}}}
+  kwargs: {mode: conventional, step_ft: 250.0}
+  outputs: {n: n_strings, seat: seat_depths_ft.0, mw: section_mud_weights_ppg.0, violated: window_violated}
+  expected: {n: 1, seat: 20000.0, mw: 10.3, violated: false}
+  tolerance: {rel: 1.0e-12}
+  units: {mode: "-", step_ft: ft, n: "-", seat: ft, mw: ppg, violated: "-"}
+  source: {type: hand_calculation, ref: "one mud weight fits the whole open hole"}
+  hand_calculation: "highest floor = 10.0 + 0.3 = 10.3 at TD; lowest ceiling = 12.0 + 2 x 250/15000 - 0.3 = 11.733 at 5250 ft; 10.3 <= 11.733, so one section to TD with MW 10.3 ppg"
+- id: dgd-numpy-int64-inputs
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.emw_dual_gradient
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.emw_dual_gradient
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: {np_int: 5000}, air_gap_ft: {np_int: 0}, seawater_emw_ppg: 8.55, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: {np_int: 5000}, bottom_depth_ft: {np_int: 20000}, pore_top_ppg: 8.6, pore_bottom_ppg: {np_int: 14}, fracture_top_ppg: 9.6, fracture_bottom_ppg: {np_int: 16}}}}}
+  kwargs: {depth_ft: {np_int: 15000}, mud_weight_ppg: {np_int: 14}}
+  expected: {emw: 12.183333333333334}
+  tolerance: {rel: 1.0e-12}
+  units: {depth_ft: ft, mud_weight_ppg: ppg, emw: ppg}
+  source: {type: hand_calculation, ref: "as dgd-emw-dual-gradient, numpy.int64 inputs"}
+  hand_calculation: "(8.55 x 5000 + 14 x 10000)/15000 = 12.183333 ppg"
+- id: dgd-fracture-below-pore-refused
+  function: digitalmodel.well.drilling.dual_gradient:DrillingWindow
+  call: digitalmodel.well.drilling.dual_gradient:DrillingWindow
+  kwargs: {depths_ft: [5000.0, 20000.0], pore_emw_ppg: [8.6, 14.0], fracture_emw_ppg: [9.6, 13.5]}
+  expected: {raises: ValueError}
+  units: {depths_ft: ft, pore_emw_ppg: ppg, fracture_emw_ppg: ppg, raises: "-"}
+  source: {type: hand_calculation, ref: "a fracture gradient below pore pressure has no window"}
+  hand_calculation: "13.5 < 14.0 at 20000 ft"
+- id: dgd-td-above-mudline-refused
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen
+  kwargs: {water_depth_ft: 25000.0, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}
+  expected: {raises: ValueError}
+  units: {water_depth_ft: ft, window: "-", raises: "-"}
+  source: {type: hand_calculation, ref: "no open hole below the mud line"}
+  hand_calculation: "mud line 25075 ft is below TD 20000 ft"
+- id: dgd-unknown-mode-refused
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.mud_weight_bounds
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.mud_weight_bounds
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {mode: managed_pressure, depth_ft: 15000.0}
+  expected: {raises: ValueError}
+  units: {mode: "-", depth_ft: ft, raises: "-"}
+  source: {type: hand_calculation, ref: "two modes only"}
+  hand_calculation: "mode must be conventional or dual_gradient"
+- id: dgd-nan-water-depth-refused
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen
+  kwargs: {water_depth_ft: .nan, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}
+  expected: {raises: ValueError}
+  units: {water_depth_ft: ft, window: "-", raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not a water depth"}
+  hand_calculation: "water_depth_ft <= 0 and td <= mud line are both False for NaN, so the screen is built with a NaN mud line; expected a refusal"
+- id: dgd-nan-step-refused
+  function: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.casing_design
+  call: digitalmodel.well.drilling.dual_gradient:DualGradientScreen.casing_design
+  instance: {new: "digitalmodel.well.drilling.dual_gradient:DualGradientScreen", kwargs: {water_depth_ft: 5000.0, air_gap_ft: 0.0, window: {new: "digitalmodel.well.drilling.dual_gradient:DrillingWindow.from_gradients", kwargs: {top_depth_ft: 5000.0, bottom_depth_ft: 20000.0, pore_top_ppg: 8.6, pore_bottom_ppg: 14.0, fracture_top_ppg: 9.6, fracture_bottom_ppg: 16.0}}}}
+  kwargs: {mode: conventional, step_ft: .nan}
+  expected: {raises: ValueError}
+  units: {mode: "-", step_ft: ft, raises: "-"}
+  source: {type: hand_calculation, ref: "NaN is not a grid step"}
+  hand_calculation: "step_ft <= 0 is False for NaN; the grid collapses to TD alone and the design reports 1 string with no window violation, where step 250 ft gives 7 strings; expected a refusal"
