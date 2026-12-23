@@ -527,7 +527,7 @@ def test_run_record_needs_both_windows_filled(tmp_path):
     (case / "case_setup.json").write_text(json.dumps({"grid": "fine", "variant": "table1"}), encoding="utf-8")
     rows = [" ".join([str(i)] + ["300"] * (12 + dc.LINE_N)) for i in (1000, 2500, 4000)]   # 1 sample per window
     (case / "postProcessing/sensors/0/T").write_text("\n".join(rows) + "\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="windows hold 1 and 1 probe samples, need 100"):
+    with pytest.raises(ValueError, match="hold 2 probe rows, 2 distinct; need each of the 200"):
         dc.run_record(case, CFG)
 
 
@@ -558,3 +558,68 @@ def test_reduce_accepts_the_five_benchmark_runs(tmp_path, monkeypatch):
     for n in dc.RUNS:
         assert out["runs"][n]["sensor_c"] == pytest.approx(d["runs"][n]["sensor_c"], abs=1e-3)
     assert json.loads((doc / "results.json").read_text(encoding="utf-8"))["runs"]["authors_file-authors"]["manifest"]["iterations"] == 1500
+
+
+def _reduce_mocks(monkeypatch, d):
+    pub = np.column_stack((CFG["sensors"]["rack_unit"], np.zeros(12), d["published_file"]["previous_column_c"],
+                           d["published_file"]["retrofitted_column_c"]))
+    monkeypatch.setattr(dc, "sensor_log", lambda _p: d["measured"])
+    monkeypatch.setattr(dc, "cooler_log", lambda _p: d["cooler_log"])
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda p, **_k: pub if "exhaust" in str(p) else _line_csv(d))
+    monkeypatch.setattr(dc, "patch_value", lambda *_a: 300.0)
+    monkeypatch.setattr(dc.ht, "final_residuals", lambda _p: {})
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("keep", [300, 325])     # 300: 3260-3500 old, 3010-3250 missing; 325: all old kept
+def test_reduce_refuses_restart_rows_that_overlap(tmp_path, monkeypatch, keep):
+    """Review r7 point 1: a restart directory repeating iterations is refused, not averaged twice."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    s = root / "table1-fine/postProcessing/sensors"
+    p = s / "0/T"
+    rows = p.read_text(encoding="utf-8").splitlines(True)
+    hot = []
+    for row in rows[325:350]:                    # iterations 3260-3500, 1 K hotter
+        i, *v = row.split()
+        hot.append(" ".join([i] + [str(float(x) + 1) for x in v]) + "\n")
+    p.write_text("".join(rows[:keep] + hot), encoding="utf-8")
+    (s / "3250").mkdir()
+    (s / "3250/T").write_text("".join(rows[325:]), encoding="utf-8")     # restart: 3260-4000
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks(monkeypatch, d)
+    with pytest.raises(RuntimeError, match="table1-fine: iterations 2010-4000 hold"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+    assert "table1-fine" not in json.loads((root / "results.partial.json").read_text(encoding="utf-8"))["runs"]
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+def test_reduce_refuses_probe_rows_without_the_line(tmp_path, monkeypatch):
+    """Review r7 point 2: rows with the 12 sensors but no line points stop reduce before any write."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    root = _fake_root(tmp_path, d, {name: rec["manifest"]["iterations"] for name, rec in d["runs"].items()})
+    p = root / "table1-fine/postProcessing/sensors/0/T"
+    rows = p.read_text(encoding="utf-8").splitlines()
+    p.write_text("".join(" ".join(r.split()[:13]) + "\n" for r in rows), encoding="utf-8")
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    _reduce_mocks(monkeypatch, d)
+    with pytest.raises(RuntimeError, match="table1-fine: 0/T line 1 has 13 columns, need 211"):
+        dc.reduce(root, CFG)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved
+
+
+@pytest.mark.skipif(not RESULTS_PATH.is_file(), reason="no stored results")
+@pytest.mark.parametrize("key, n", [("line_c", 0), ("line_c", 197), ("sensor_c", 11)])
+def test_finish_refuses_records_of_the_wrong_length(tmp_path, monkeypatch, key, n):
+    """Review r7 point 2, the recompare path: the shared publication check counts every array."""
+    d = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+    assert None in d["runs"]["table1-medium"]["line_c"]       # an out-of-mesh line point stays legal
+    d["runs"]["table1-fine"][key] = d["runs"]["table1-fine"][key][:n]
+    doc, saved = _bench_doc(tmp_path, monkeypatch)
+    monkeypatch.setattr(dc.np, "genfromtxt", lambda *_a, **_k: _line_csv(d))
+    monkeypatch.setattr(dc, "plot", lambda *_a: (_ for _ in ()).throw(AssertionError("plot reached")))
+    with pytest.raises(RuntimeError, match=f"table1-fine: {key} holds {n} values"):
+        dc.finish(tmp_path, CFG, d)
+    assert {n: (doc / n).read_bytes() for n in BENCH_FILES} == saved

@@ -81,6 +81,10 @@ def run_problems(runs: dict) -> list[str]:
             problems.append(f"{name}: {man.get('iterations')} iterations, benchmark {bench[grid]}")
         if man.get("cells") != rec.get("cells"):
             problems.append(f"{name}: manifest cells {man.get('cells')}, record {rec.get('cells')}")
+        for key, n in (("sensor_c", 12), ("sensor_half_range_k", 12), ("sensor_drift_k", 12), ("line_c", LINE_N)):
+            got = rec.get(key)
+            if not isinstance(got, list) or len(got) != n:
+                problems.append(f"{name}: {key} holds {len(got) if isinstance(got, list) else got!r} values, need {n}")
     return problems
 
 
@@ -691,11 +695,16 @@ def run(root: Path, cfg: dict, grid: str, variant: str) -> dict:
 # ---------------------------------------------------------------- reduce ---
 def probe_history(case: Path) -> tuple[np.ndarray, np.ndarray]:
     """Iterations and temperatures (deg C) at every probe from the probes output."""
-    rows = []
+    rows, width = [], 1 + 12 + LINE_N              # iteration, 12 sensors, the measurement line
     for path in sorted((case / "postProcessing/sensors").glob("*/T"), key=lambda p: float(p.parent.name)):
-        rows += [[float(w) for w in line.split()] for line in path.read_text(encoding="utf-8").splitlines()
-                 if line.strip() and not line.startswith("#")]
-    arr = np.array(rows)
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            words = line.split()
+            if len(words) != width:
+                raise ValueError(f"{case.name}: {path.parent.name}/T line {n} has {len(words)} columns, need {width}")
+            rows.append([float(w) for w in words])
+    arr = np.array(rows).reshape(-1, width)
     return arr[:, 0], arr[:, 1:] - 273.15
 
 
@@ -761,18 +770,20 @@ def line_at(z: np.ndarray, zs: np.ndarray, ts: np.ndarray) -> list[float | None]
 
 def run_record(case: Path, cfg: dict) -> dict:
     """Reduce one finished run. The probe history must end at the benchmark iteration count of the
-    case's grid and fill both averaging windows (one sample every PROBE_EVERY iterations)."""
+    case's grid and hold, over both averaging windows, each iteration every PROBE_EVERY exactly once and in
+    order: rows repeated by a restart, gaps and reordering are refused, never averaged."""
     setup_rec = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
     end = benchmark_iterations()[setup_rec["grid"]]
     window = min(cfg["average_window"], end // 3)
     it, temps = probe_history(case)
     if int(it[-1]) != end:
         raise ValueError(f"{case.name}: probes end at iteration {int(it[-1])}, benchmark {end}")
-    need = window // PROBE_EVERY
-    n_last = int(np.sum(it > end - window))
-    n_prev = int(np.sum((it > end - 2 * window) & (it <= end - window)))
-    if n_last < need or n_prev < need:
-        raise ValueError(f"{case.name}: windows hold {n_last} and {n_prev} probe samples, need {need} each")
+    want = np.arange(end - 2 * window + PROBE_EVERY, end + 1, PROBE_EVERY)   # both windows, every sample once
+    got = it[it > end - 2 * window]                # file order kept: repeats, gaps and reordering all differ
+    if got.shape != want.shape or np.any(got != want):
+        raise ValueError(f"{case.name}: iterations {int(want[0])}-{end} hold {len(got)} probe rows, "
+                         f"{len(np.unique(got))} distinct; need each of the {len(want)} every {PROBE_EVERY} "
+                         f"iterations once, in order")
     st = window_stats(it, temps, window)
     m_out = patch_value(case, "inrowInletFlow")            # kg/s leaving the room through the cooler return
     t_ret = patch_value(case, "inrowInletT")
