@@ -19,7 +19,9 @@ DOC_DIR = ROOT / "docs/research/ai-compute-infrastructure"
 STEM = "aic-09-floating-offshore-data-centres"
 US_GAL_M3 = 0.003785411784  # 231 cubic inches
 GPM_M3H = US_GAL_M3 * 60  # one US gpm in m3/h
-RHO_CP = 1025 * 3990  # assumed seawater rho (kg/m3) x cp (J/kg K)
+RHO, CP = 1025, 3990  # assumed seawater rho (kg/m3) and cp (J/kg K)
+RHO_CP = RHO * CP
+MGD = 6.5  # F64 project estimate, million US gallons a day
 
 # A signed decimal: a sign directly before the digits is kept, so "-3.34" reads as -3.34,
 # while the "-" of a range such as "10-12" (a word character before it) is not a sign.
@@ -41,13 +43,23 @@ LEFTOVER = {
     "cooling": re.compile(
         r"\d\s*(?:\u00b0|\u00ba|deg(?:rees)?\.?)?\s*F\b|\u2109|\bFahrenheit\b"
         r"|(?:2,801|1,025|1,022)\s*m3/h|\b12,332\b|\b4,514\b|\b2\.5[69] MW"
+        # The flow estimate and the assumed water properties, however written.
+        r"|million (?:U\.?S\.? )?gal|\bMGD\b|\bgal(?:lons)?(?: a day|/day|/d)\b"
+        r"|kg/m3|J/kg|\b(?:rho|cp)\s*=?\s*\d"
+        r"|\d\s*K rise \(hypothetical"
     ),
     "texas": re.compile(
         r"eligibility verification|Base Load not Subject|\b90 percent|reaches \d+ MW"
+        # The Large Load threshold and the count of resumption conditions.
+        r"|MW or more|\bat least [\d,.]+ MW"
+        r"|\b(?:one|two|three|four|five|all|both|\d+) conditions\b"
     ),
     "ratios": re.compile(
         r"\b(?:above|below) (?:its |the )?(?:2024 )?asking|times (?:run-rate )?EBITDA"
-        r"|EBITDA = |of run-rate revenue|percent (?:of the price )?in cash"
+        r"|EBITDA = |of run-rate revenue|percent (?:of the price )?(?:in )?cash"
+        # The financing split and the installed and serving capacities.
+        r"|seller (?:financing|debt)|MW serving|serving customers|MW capacity with"
+        r"|MW of critical IT installed"
     ),
 }
 
@@ -96,7 +108,8 @@ def claims():
     assert fmt(est_f * 5 / 9, 1) == fmt(dt, 1)
     full_m3s = 7e6 / (RHO_CP * dt)  # C01: 7 MW design load [F1]
     full_m3h, full_gpm = full_m3s * 3600, full_m3s * 3600 / GPM_M3H
-    est_m3s = 6.5e6 * US_GAL_M3 / 86_400  # F64: about 6.5 million gal/day
+    gal_day = MGD * 1e6  # F64: about 6.5 million US gal/day
+    est_m3s = gal_day * US_GAL_M3 / 86_400
     over = 100 * (full_gpm / 12_000 - 1)  # F58: about 12,000 gpm from eight pumps
     q_12k = 12_000 * GPM_M3H / 3600 * RHO_CP * dt / 1e6
     q_est, q_exact = (est_m3s * RHO_CP * x / 1e6 for x in (dt, est_f * 5 / 9))
@@ -109,7 +122,8 @@ def claims():
     pins = [
         (
             stockton,
-            f"with the effluent not expected to rise more than {est_f} F "
+            f"a project estimate: about {MGD} million U.S. gallons a day, with the "
+            f"effluent not expected to rise more than {est_f} F "
             f"({kelvin(est_f)} K) above the intake (p. 2) [F64].",
         ),
         (
@@ -126,6 +140,7 @@ def claims():
         ),
         (
             sea,
+            f"with assumed rho = {fmt(RHO)} kg/m3 and cp = {fmt(CP)} J/kg K, "
             f"removing the 7 MW design load [F1] at a {dt} K rise needs "
             f"{fmt(full_m3h)} m3/h, or {fmt(full_gpm)} U.S. gpm. The {dt} K is the project "
             f"estimate of {est_f} F [F64].",
@@ -139,8 +154,8 @@ def claims():
         (
             sea,
             f"The typical raw-water flow is about 4,500 gpm ({fmt(4500 * GPM_M3H)} m3/h) "
-            "[F58]. The project estimate in the amended permit notice is about 6.5 million "
-            f"U.S. gallons a day, which is {fmt(6.5e6 / 1440)} gpm or {fmt(est_m3s * 3600)} "
+            "[F58]. The project estimate in the amended permit notice is about "
+            f"{MGD} million U.S. gallons a day, which is {fmt(gal_day / 1440)} gpm or {fmt(est_m3s * 3600)} "
             f"m3/h, at a rise of not more than {est_f} F [F64]. At that flow the heat "
             f"removed is about {fmt(q_est, 2)} MW at a {dt} K rise, or {fmt(q_exact, 2)} MW "
             f"at approximately {fmt(est_f * 5 / 9, 3)} K ({est_f} x 5/9 K exactly).",
@@ -164,21 +179,26 @@ def claims():
             ("records", "P01", "cooling"),
             "typical raw flow about 4,500 gpm of an "
             "approximate 12,000 gpm total capacity from eight pumps [F58]; project estimate "
-            f"in the amended permit notice about 6.5 million US gal/day ({fmt(6.5e6 / 1440)} "
+            f"in the amended permit notice about {MGD} million US gal/day ({fmt(gal_day / 1440)} "
             f"gpm), effluent not expected to rise more than {est_f} F ({kelvin(est_f)} K) "
             f"over intake [F64]; compliance limit {limit_f} F ({kelvin(limit_f)} K) over the "
             "receiving water, same-day daily averages at EFF-001 and INF-001 [F64]; neither "
             "is measured operation",
         ),
         (
+            ("records", "C01", "quantity"),
+            f"Water flow to remove 7 MW at {dt} K rise (hypothetical full-load case)",
+        ),
+        (
             ("records", "C01", "inputs"),
             f"7 MW heat (Nautilus design IT [F1]); {dt} K rise "
             f"(project estimate of {est_f} F over intake; {est_f} F x 5/9 = "
-            f"{fmt(est_f * 5 / 9, 3)} K) [F64]",
+            f"{fmt(est_f * 5 / 9, 3)} K) [F64]; seawater density {RHO} kg/m3 and cp "
+            f"{CP} J/kg K (assumed)",
         ),
         (
             ("records", "C01", "result"),
-            f"7,000,000 / (1,025 x 3,990 x {dt}) = "
+            f"7,000,000 / ({fmt(RHO)} x {fmt(CP)} x {dt}) = "
             f"{fmt(full_m3s, 3)} m3/s = {fmt(full_m3h)} m3/h = {fmt(full_gpm)} US gpm",
         ),
         (
@@ -187,9 +207,11 @@ def claims():
             "12,000 gpm total capacity of eight pumps; at 12,000 gpm the same model removes "
             f"{fmt(q_12k, 2)} MW [F58]. Typical raw flow about 4,500 gpm = "
             f"{fmt(4500 * GPM_M3H)} m3/h [F58]. Project estimate in the amended permit "
-            f"notice 6.5 million US gal/day / 1,440 = {fmt(6.5e6 / 1440)} gpm; 6,500,000 x "
+            f"notice {MGD} million US gal/day / 1,440 = {fmt(gal_day / 1440)} gpm; "
+            f"{fmt(gal_day)} x "
             f"{US_GAL_M3} / 86,400 = {fmt(est_m3s, 5)} m3/s = {fmt(est_m3s * 3600)} m3/h, at "
-            f"up to {est_f} F [F64]. That flow removes {fmt(est_m3s, 5)} x 1,025 x 3,990 x "
+            f"up to {est_f} F [F64]. That flow removes {fmt(est_m3s, 5)} x {fmt(RHO)} x "
+            f"{fmt(CP)} x "
             f"{dt} / 1,000,000 = {fmt(q_est, 2)} MW at {dt} K, or {fmt(q_exact, 2)} MW at "
             f"approximately {fmt(est_f * 5 / 9, 3)} K ({est_f * 5}/9 K exactly). The permit's "
             f"compliance limit is {limit_f} F ({kelvin(limit_f)} K) over the receiving "
@@ -198,8 +220,8 @@ def claims():
         ),
         (
             ("sources", "F64", "note"),
-            f"effluent not expected to rise more than {est_f} F "
-            f"above intake. Compliance limit, section V.A.5.d, p. 3, discharge not more than "
+            f"Project description, p. 2, about {MGD} MGD, effluent not expected to rise "
+            f"more than {est_f} F above intake. Compliance limit, section V.A.5.d, p. 3, discharge not more than "
             f"{limit_f} F above natural receiving water, compliance by the daily average at "
             "EFF-001 against the same-day daily average at INF-001.",
         ),
@@ -289,7 +311,10 @@ def claims():
     cash, debt = 40, 60
     assert cash + debt == 100
     below = 100 * (1 - sale_ask)
-    serving = np.int32(65) / np.int32(56)  # 6.5 MW installed / 5.6 MW serving
+    assert cash < debt  # F2: the seller debt is the larger share
+    installed_x10, serving_x10 = np.int32(65), np.int32(56)  # 6.5 MW, 5.6 MW [F2]
+    installed, serving_mw = fmt(installed_x10 / 10, 1), fmt(serving_x10 / 10, 1)
+    serving = installed_x10 / serving_x10
     pins = [
         (
             ("md", "## Executive summary", "## Findings"),
@@ -305,7 +330,8 @@ def claims():
             ("md", "### Economic view", "- **Capex.**"),
             f"the 2026 sale price was "
             f"{fmt(below, 1)} percent below the 2024 asking price, on the same installed "
-            "basis of about 6.5 MW [F2, F4]. Counted per MW serving customers (5.6 MW) "
+            f"basis of about {installed} MW [F2, F4]. Counted per MW serving customers "
+            f"({serving_mw} MW) "
             f"instead, the sale price per MW is {fmt(serving, 3)} times the installed-basis "
             f"figure. The sale price is about {fmt(multiple, 2)} times run-rate EBITDA [F2].",
         ),
@@ -313,7 +339,7 @@ def claims():
             ("md", "### Economic view", "- **Capex.**"),
             "run-rate adjusted EBITDA, before "
             f"overhead and fees, is about {fmt(100 * margin, 1)} percent of run-rate revenue, "
-            "from company estimates at 5.6 MW [F2].",
+            f"from company estimates at {serving_mw} MW [F2].",
         ),
         (
             ("md", "- **Risk to value.**", "## Open questions"),
@@ -324,8 +350,20 @@ def claims():
             ("records", "C06", "result"),
             f"sale / asking = {fmt(sale_ask, 4)} on the same "
             f"installed basis, so {fmt(below, 1)} percent below asking; per serving MW the "
-            f"sale price per MW is 6.5 / 5.6 = {fmt(serving, 3)} times the installed-basis "
-            "figure",
+            f"sale price per MW is {installed} / {serving_mw} = {fmt(serving, 3)} times "
+            "the installed-basis figure",
+        ),
+        (
+            ("records", "C06", "inputs"),
+            f"2024 asking price, about {installed} MW of critical IT installed, 5.58 MW "
+            f"leased [F4]; 2026 sale price, {cash} percent cash and {debt} percent seller "
+            f"financing, {serving_mw} MW serving customers [F2]",
+        ),
+        (
+            ("sources", "F2", "note"),
+            f"{cash} percent cash and {debt} percent seller debt (shares derived from the "
+            f"stated amounts), {installed} MW capacity with {serving_mw} MW serving "
+            "customers",
         ),
         (
             ("records", "C07", "result"),
@@ -559,6 +597,24 @@ def test_missing_nan_or_int32_fields_fail_cleanly(note):
     }
     with pytest.raises(AssertionError):
         check_claims((sources, projects, no_check, markdown), "cooling")
+    # The fields pinned in round 7: NaN quantity, whole inputs column gone, int32 note.
+    nan_quantity = {**computed, "C01": {**computed["C01"], "quantity": float("nan")}}
+    with pytest.raises(AssertionError):
+        check_claims((sources, projects, nan_quantity, markdown), "cooling")
+    no_inputs = {
+        k: {f: v for f, v in c.items() if f != "inputs"} for k, c in computed.items()
+    }
+    for group in ("cooling", "ratios"):
+        with pytest.raises(AssertionError):
+            check_claims((sources, projects, no_inputs, markdown), group)
+    int_f2 = {
+        "sources": [
+            {**s, "note": np.int32(40)} if s["id"] == "F2" else s
+            for s in sources["sources"]
+        ]
+    }
+    with pytest.raises(AssertionError):
+        check_claims((int_f2, projects, computed, markdown), "ratios")
     no_c06 = {k: c for k, c in computed.items() if k != "C06"}
     with pytest.raises(AssertionError):
         check_claims((sources, projects, no_c06, markdown), "ratios")
@@ -712,6 +768,56 @@ MUTANTS = {
         "url: https://w.media/singapores",
         "url: https://w.media/sold-at-99m/singapores",
         "prices",
+    ),
+    # Round 7.
+    "C01 quantity rise set to 5 K": (
+        "records",
+        "remove 7 MW at 2.2 K rise",
+        "remove 7 MW at 5 K rise",
+        "cooling",
+    ),
+    "Stockton estimate scaled tenfold": (
+        "md",
+        "estimate: about 6.5 million U.S. gallons",
+        "estimate: about 65 million U.S. gallons",
+        "cooling",
+    ),
+    "F64 estimate scaled tenfold": (
+        "sources",
+        "about 6.5 MGD",
+        "about 65 MGD",
+        "cooling",
+    ),
+    "C01 cp scaled down": ("records", "cp 3990 J/kg K", "cp 399 J/kg K", "cooling"),
+    "economic threshold raised": (
+        "md",
+        "Large Loads, as defined under",
+        "Large Loads (175 MW or more of aggregate site peak demand), as defined under",
+        "texas",
+    ),
+    "economic condition count cut": (
+        "md",
+        "only for the loads described there",
+        "only for loads meeting two conditions",
+        "texas",
+    ),
+    "C06 financing split exchanged": (
+        "records",
+        "40 percent cash and 60 percent seller financing",
+        "60 percent cash and 40 percent seller financing",
+        "ratios",
+    ),
+    "F2 financing split exchanged": (
+        "sources",
+        "40 percent cash and 60 percent seller debt",
+        "60 percent cash and 40 percent seller debt",
+        "ratios",
+    ),
+    "C06 serving capacity scaled": (
+        "records",
+        "5.6 MW serving customers [F2]",
+        "56 MW serving customers [F2]",
+        "ratios",
     ),
 }
 

@@ -171,7 +171,7 @@ Pointer: the project table is in the records file, and the open questions are li
 - **Schedule, the main economic case.**
   - Delivery from a Korean yard in about 12 months, about a year faster than on land (claim) [F32].
   - Ship conversion in about one year, up to three years faster (claim) [F14].
-  - The value of a year's head start depends on the tenant's price for power. Grid queues make it worth paying. The Texas pause applied to data centres that are Large Loads (75 MW or more of aggregate site peak demand) after the letter of 3 August 2026. It was partly lifted on 18 December 2026, for loads meeting three conditions [F51, F52, F65].
+  - The value of a year's head start depends on the tenant's price for power. Grid queues make it worth paying. The Texas pause applied to data centres that are Large Loads, as defined under "Texas grid queue and pause" above, after the letter of 3 August 2026. It was partly lifted on 18 December 2026, only for the loads described there [F51, F52, F65].
 - **Opex.**
   - Seawater cooling is the main lever. NYK claims 30 to 40 percent lower operating costs, in a discussion of electricity, with no breakdown [F10].
   - An academic estimate in the Bloomberg piece puts the cut in cooling electricity at more than half, or about 10 percent of facility power [F32]. Those two figures are consistent only if cooling takes about 20 percent or less of facility power before the cut.
