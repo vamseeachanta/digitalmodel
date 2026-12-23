@@ -31,7 +31,10 @@ Case format (the hydrodynamics benchmark format; see cases.yaml):
   its inputs) to raise that exception or a subclass of it; the output is the
   name of the exception raised, or ``returned <value>`` when none was.
 * ``tolerance``: ``{rel: x}`` and/or ``{abs: x}``; a mapping keyed by output
-  name overrides it for that output.
+  name overrides it for that output. Added here: ``{rating_step: 10.0}`` rounds
+  the result to that step with Python ``round`` (ties to even, the rule of
+  ``casing_design.api_round_pressure_psi``) and requires the published rating
+  exactly.
 * ``units``: unit of every kwarg and every expected output.
 * ``assumed: true``: the expected value could not be confirmed from two
   sources. The case runs and is reported, but it is kept out of the score.
@@ -138,6 +141,11 @@ def _within(actual: Any, expected: Any, tol: dict) -> tuple[bool, float | None]:
         return False, math.inf
     error = actual - expected
     rel = abs(error) / abs(expected) if expected else (math.inf if error else 0.0)
+    if "rating_step" in tol:
+        # Published rating: round to the step and compare exactly. Python round()
+        # (ties to even) is the rule of casing_design.api_round_pressure_psi.
+        step = float(tol["rating_step"])
+        return round(actual / step) * step == expected, rel
     limit_ok = False
     if "abs" in tol and abs(error) <= tol["abs"]:
         limit_ok = True
@@ -150,7 +158,7 @@ def _tolerance_for(case: dict, name: str) -> dict:
     tol = case.get("tolerance", {"rel": 1e-6})
     if name in tol and isinstance(tol[name], dict):
         return tol[name]
-    return {k: v for k, v in tol.items() if k in ("rel", "abs")}
+    return {k: v for k, v in tol.items() if k in ("rel", "abs", "rating_step")}
 
 
 def _check_units(case: dict) -> None:

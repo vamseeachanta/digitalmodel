@@ -148,8 +148,13 @@ def test_published_collapse_cases_are_checked():
     (float("nan"), False),
     (np.int32(6230), True),
     (np.int32(6240), False),
-    (np.int64(6235), True),   # the half-step boundary is inclusive
+    (np.int64(6235), False),  # tie: 623.5 rounds to even, 6,240
+    (np.int64(6225), False),  # tie: 622.5 rounds to even, 6,220
+    (6234.999, True),
+    (6225.001, True),
     (np.float32(6235.5), False),
+    (float("inf"), False),
+    (None, False),
 ])
 def test_published_collapse_tolerance_with_unusual_values(value, passes):
     from unittest.mock import patch
@@ -171,3 +176,52 @@ def test_l80_formula_and_table_are_separate_cases():
     assert ids["collapse-7in-29ppf-l80-formula"]["expected"]["p"] == 7025.598
     assert ids["collapse-7in-29ppf-l80-published"]["expected"]["p"] == 7020.0
     assert "collapse-7in-29ppf-l80-published" in KNOWN_GAPS
+
+
+@pytest.mark.parametrize("case", PUBLISHED_COLLAPSE, ids=lambda c: c["id"])
+@pytest.mark.parametrize("step_psi", [-5.0, 5.0])
+def test_published_collapse_passes_only_if_it_rounds_to_the_rating(case, step_psi):
+    """At a tie (rating +/- 5 psi) the case passes exactly when the project's
+    api_round_pressure_psi (Python round, ties to even) gives the published rating."""
+    from unittest.mock import patch
+
+    from digitalmodel.well.tubulars.casing_design import api_round_pressure_psi
+
+    rating = case["expected"]["p"]
+    value = rating + step_psi
+    with patch("digitalmodel.well.tubulars.casing.Casing.collapse_psi", value):
+        passes = run.run_case(case)["passes"]
+    assert passes is (api_round_pressure_psi(value) == rating)
+
+
+@pytest.mark.parametrize("value, passes", [(7015.0, True), (7025.0, True),
+                                           (7025.598, False), (7014.999, False)])
+def test_l80_published_ties_round_to_7020(value, passes):
+    from unittest.mock import patch
+
+    case = next(c for c in CASES if c["id"] == "collapse-7in-29ppf-l80-published")
+    with patch("digitalmodel.well.tubulars.casing.Casing.collapse_psi", value):
+        assert run.run_case(case)["passes"] is passes
+
+
+def test_rating_step_matches_api_round_pressure_psi():
+    from digitalmodel.well.tubulars.casing_design import api_round_pressure_psi
+
+    for raw in np.arange(6200.0, 6260.0, 0.5):
+        for rating in (6220.0, 6230.0, 6240.0):
+            ok, _ = run._within(raw, rating, {"rating_step": 10.0})
+            assert ok is (api_round_pressure_psi(raw) == rating), (raw, rating)
+
+
+def test_rating_step_with_numpy_integer_and_nan():
+    assert run._within(np.int32(6232), 6230.0, {"rating_step": 10.0})[0] is True
+    assert run._within(np.int32(6235), 6230.0, {"rating_step": 10.0})[0] is False
+    assert run._within(float("nan"), 6230.0, {"rating_step": 10.0})[0] is False
+
+
+def test_rated_cases_use_the_rating_step():
+    """Every case compared with a rounded published rating rounds, not a +/- window."""
+    rated = [c for c in CASES if c["id"].endswith("-published") or c["id"].endswith("-95pct-wall")]
+    assert len(rated) == 6
+    for case in rated:
+        assert case["tolerance"] == {"rating_step": 10.0}, case["id"]
