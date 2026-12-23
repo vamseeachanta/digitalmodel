@@ -422,7 +422,7 @@ def test_checks_ignore_stale_cached_percentages():
     c = r.checks(stored)
     assert c["mid_height_rise_against_iec_pct"] == pytest.approx(-27.5458, abs=5e-5)
     assert c["mid_height_rise_within_limit"] is False
-    assert c["heat_balance_pct_all_grids"][2] == pytest.approx(100 * (160.0 / POWER - 1))   # +10.3086 %
+    assert c["heat_balance_pct_all_grids"][2] == pytest.approx(100 * (160.0 / POWER - 1))   # +10.3093 %
     assert c["heat_balance_within_limit"] is False
     assert c["numerical_uncertainty_mid_height_pct"] == pytest.approx(1.57405, abs=5e-5)
 
@@ -483,3 +483,79 @@ def test_complete_reduction_replaces_all_and_leaves_no_staging(tmp_path):
     assert sorted(q.name for q in outdir.iterdir()) == ["profiles.png", "results.json", "results.md"]
     out = json.loads((outdir / "results.json").read_text(encoding="utf-8"))
     assert out["checks_on_fine_grid"]["runs_complete"] is True
+
+
+# --------------------------------------------------------------------------- round 5, point 1
+@pytest.mark.parametrize("cells", [(100776,) * 3, (402948, 211640, 100776), (100776, 211640, 211640), (0, 211640, 402948)])
+def test_one_mesh_or_unrefined_grids_give_no_uncertainty_pass(tmp_path, cells):
+    """One mesh in three folders: ratios (100776/100776)^(1/3) = 1, no discretization evidence, so no grid U
+    and no uncertainty verdict; the midpoint and heat-balance verdicts are unaffected."""
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 12.0), cells=cells)
+    u = out["grid_study"]["items"]["air rise at 0.5 h (K)"]
+    assert u["state"].startswith("not established") and u["U_fine_pct"] is None
+    assert u["U_numerical_fine_pct"] is None
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["runs_complete"] is True and c["heat_balance_within_limit"] is True
+    assert c["mid_height_rise_within_limit"] is True         # 100 x (12 / 14.414434 - 1) = -16.7501 %
+
+
+def test_int32_equal_cells_give_no_uncertainty_pass(tmp_path):
+    r, out, c = _reduced(tmp_path, (12.0, 12.0, 12.0))
+    assert c["numerical_uncertainty_within_limit"] is True
+    for g in r.GRIDS:
+        out["grids"][g]["manifest"]["cells_total"] = np.int32(100776)
+    c = r.checks(out)
+    assert c["numerical_uncertainty_mid_height_pct"] is None and c["numerical_uncertainty_within_limit"] is None
+
+
+def test_equal_cells_ratio_is_one():
+    r = load("reduce")
+    stored = _windowed()
+    for g in r.GRIDS:
+        stored["grids"][g]["manifest"]["cells_total"] = 100776
+    assert r.grid_study(stored["grids"])["refinement_ratios"] == [1.0, 1.0]
+
+
+@pytest.mark.parametrize("damage", ["coarse_setup_everywhere", "setup_cells_mismatch", "nan_cells", "missing_cells"])
+def test_mislabelled_or_undefined_grid_withholds_the_uncertainty_pass(damage):
+    r = load("reduce")
+    stored = _windowed()
+    assert r.checks(stored)["numerical_uncertainty_within_limit"] is True      # the published 1.574 % basis
+    g = stored["grids"]
+    if damage == "coarse_setup_everywhere":
+        for k in ("medium", "fine"):
+            g[k]["setup"] = json.loads(json.dumps(g["coarse"]["setup"]))
+    elif damage == "setup_cells_mismatch":
+        g["fine"]["setup"]["cells"]["air"] = 98400                             # coarse air cells
+    elif damage == "nan_cells":
+        g["medium"]["manifest"]["cells_total"] = float("nan")
+    else:
+        del g["fine"]["manifest"]["cells_total"]
+    c = r.checks(stored)
+    assert c["numerical_uncertainty_mid_height_pct"] is None
+    assert c["numerical_uncertainty_within_limit"] is None
+    assert c["mid_height_rise_within_limit"] is False                          # -27.5458 % still fails
+
+
+# --------------------------------------------------------------------------- round 5, point 2
+def _displace_last(path: Path, new: str) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = [ln.replace("3000 ", f"{new} ", 1) if ln.startswith("3000 ") else ln for ln in lines]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("monitor", ["air/Tz0500/0/surfaceFieldValue.dat", "air/q_air/0/wallHeatFlux.dat"])
+@pytest.mark.parametrize("new", ["2999.6", "3000.4", "nan"])
+def test_displaced_final_sample_is_incomplete(tmp_path, monitor, new):
+    """A final row at 2999.6 is not iteration 3000 (unit time step): only 49 of 50 window times exist."""
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _displace_last(runs / "fine/postProcessing" / monitor, new)
+    with pytest.raises(r.IncompleteRun, match="fine"):
+        r.reduce_case(runs / "fine", 3000)
+
+
+def test_whole_times_written_as_decimals_are_accepted(tmp_path):
+    r, runs = _grid_runs(tmp_path, (12.0, 12.0, 12.0))
+    _displace_last(runs / "fine/postProcessing/air/Tz0500/0/surfaceFieldValue.dat", "3000.0")
+    assert r.reduce_case(runs / "fine", 3000)["air_rise_K"]["0.5"]["samples"] == 50

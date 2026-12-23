@@ -69,14 +69,18 @@ def check_manifest(man: dict, steps: int, where: str = "") -> None:
 
 
 def in_window(times, end: int, where: str) -> list[int]:
-    """Indices of the rows at the window times; every window time must be present."""
+    """Indices of the rows at the window times. Every window time must be present as that exact iteration
+    (the solver steps by one, so a row at 2999.6 is not iteration 3000), and the last row must be at ``end``."""
     want = window_times(end)
-    at = {int(round(t)): i for i, t in enumerate(times)}
-    missing = [t for t in want if t not in at]
-    if missing or max(at) != end:
+    t = [float(x) for x in times]
+    if not t or not all(math.isfinite(x) for x in t):
+        raise IncompleteRun(f"{where}: no samples or a non-finite sample time")
+    at = {int(x): i for i, x in enumerate(t) if x.is_integer()}
+    missing = [w for w in want if w not in at]
+    if missing or max(t) != end:
         raise IncompleteRun(f"{where}: final window {want[0]} to {end} incomplete "
-                            f"(last sample {max(at)}, {len(missing)} of {len(want)} missing)")
-    return [at[t] for t in want]
+                            f"(last sample {max(t):g}, {len(missing)} of {len(want)} missing)")
+    return [at[w] for w in want]
 
 
 def stats(v: np.ndarray) -> dict:
@@ -194,9 +198,36 @@ def reduce_case(case: Path, expected_steps: int) -> dict:
     return out
 
 
+def grid_fault(res: dict) -> str | None:
+    """Why the three folders are not a refinement sequence, or None.
+
+    The cell counts must be positive whole numbers that increase strictly from coarse to fine, and where a
+    run's setup records its grid name or cell counts they must match the folder and the manifest. Copies of one
+    solution give no evidence of discretization error.
+    """
+    faults, n = [], []
+    for g in GRIDS:
+        r = res.get(g) or {}
+        c = _whole((r.get("manifest") or {}).get("cells_total"))
+        n.append(c)
+        s = r.get("setup") or {}
+        if "grid" in s and s["grid"] != g:
+            faults.append(f"the {g} folder holds the {s['grid']!r} setup")
+        cs = s.get("cells")
+        if isinstance(cs, dict) and c is not None:
+            parts = [_whole(v) for v in cs.values()]
+            if None in parts or sum(parts) != c:
+                faults.append(f"the {g} setup cells do not add up to the manifest total {c}")
+    if any(c is None or c <= 0 for c in n):
+        faults.append("cell counts are not positive whole numbers")
+    elif not n[0] < n[1] < n[2]:
+        faults.append(f"cell counts {n} do not increase strictly from coarse to fine")
+    return "; ".join(faults) or None
+
+
 def grid_study(res: dict) -> dict:
     n = [res[g]["manifest"]["cells_total"] for g in GRIDS]
-    h = [(1.0 / x) ** (1 / 3) for x in n]
+    fault = grid_fault(res)
     items = {
         "air rise at 0.5 h (K)": lambda r: r["air_rise_K"]["0.5"],
         "air rise at 0.975 h (K)": lambda r: r["air_rise_K"]["0.975"],
@@ -205,10 +236,14 @@ def grid_study(res: dict) -> dict:
         "bar mean rise (K)": lambda r: r["bars_mean_rise_K"],
         "bar max rise (K)": lambda r: r["bars_max_rise_K"],
     }
-    out = {"cells": n, "refinement_ratios": [(n[1] / n[0]) ** (1 / 3), (n[2] / n[1]) ** (1 / 3)], "items": {}}
+    out = {"cells": n, "refinement_ratios": [_num(lambda: (n[1] / n[0]) ** (1 / 3)),
+                                             _num(lambda: (n[2] / n[1]) ** (1 / 3))], "items": {}}
     for name, get in items.items():
         vals = [get(res[g])["mean"] for g in GRIDS]
-        u = study.uncertainty(h, vals)
+        if fault:
+            u = {"state": f"not established: {fault}", "U_fine_pct": None}
+        else:
+            u = study.uncertainty([(1.0 / x) ** (1 / 3) for x in n], vals)
         if u["state"] == "no change" and vals[1] != vals[2]:
             # study.py reads e32 = 0 as "no change", U = 0; with the fine value different, R = e21/0 is undefined
             u.update(state="not established (coarse equals medium, fine differs)", U_fine_pct=None)
