@@ -14,7 +14,7 @@ ships.  It consolidates fatigue design curves from:
   5. Eurocode 3 EN 1993-1-9 — 14 detail categories = 14 curves
   6. NORSOK N-004 (2013)   — 14 (mirrors DNV in-air)
   7. AWS D1.1 (2020)       — 7 categories A-E', S-N table
-  8. ASME VIII Div 2 (2021) — 6 design fatigue curves
+  8. ASME VIII Div 2 (2021) — 7 rows, unconfirmed; they refuse to run (#5621)
   9. EN 13445-3 (2021)     — 8 weld class curves
  10. PD 5500 (2021)        — 8 classes (D-W)
  11. ABS Steel Vessel Rules — 7 classes
@@ -162,9 +162,13 @@ class SNCurveRecord(BaseModel):
     unconfirmed: Optional[str] = None
 
     def require_confirmed(self) -> None:
-        """Raise :class:`UnconfirmedSNCurveError` for an unconfirmed curve."""
-        if self.unconfirmed:
-            raise UnconfirmedSNCurveError(f"{self.curve_id}: {self.unconfirmed}")
+        """Raise :class:`UnconfirmedSNCurveError` for an unconfirmed curve.
+
+        Refuses on this record's own ``unconfirmed`` text, and also when the
+        ``curve_id`` is a withdrawn library curve, so a copy that lost the
+        text on export still refuses (#5886 review).
+        """
+        require_confirmed_curve(self.curve_id, self.unconfirmed)
 
     # Convenience helpers ------------------------------------------------
 
@@ -772,7 +776,8 @@ _ASME_UNCONFIRMED = (
     "ASME VIII-2 Annex 3-F is not held in readable form, so these constants "
     "cannot be confirmed. They do not agree with themselves: the stated knee "
     "is 1e6 cycles, but the first segment reaches the stated fatigue limit "
-    "only between 4e6 and 3e9 cycles. The Annex 3-F smooth-bar curves are in "
+    "only between about 4.06 million cycles (Austenitic-110) and 3.02 billion "
+    "cycles (Bolting-110). The Annex 3-F smooth-bar curves are in "
     "stress amplitude, while cycles() takes stress range (a factor 2 on "
     "stress), and they are not single power laws; no fit error is recorded. "
     "The class names Welded-63 and Welded-40 are not confirmed as Annex 3-F "
@@ -1275,6 +1280,28 @@ def get_catalog() -> SNCatalog:
     return SNCatalog(curves=_CURVE_LIST, total_count=len(_CURVE_LIST))
 
 
+def require_confirmed_curve(curve_id: str, unconfirmed: Optional[str] = None) -> None:
+    """Raise :class:`UnconfirmedSNCurveError` unless a curve may be used.
+
+    Refuses when *unconfirmed* is set, or when *curve_id* names a withdrawn
+    library curve. The id check holds on every calculation path, because a
+    row exported through :func:`summary_table`, ``model_dump()`` or
+    :class:`~digitalmodel.fatigue.sn_library_api.SNCurve` can lose the
+    ``unconfirmed`` field. A curve checked against a held source runs when
+    it is given its own ``curve_id`` (#5886 review, #5621).
+    """
+    if unconfirmed:
+        raise UnconfirmedSNCurveError(f"{curve_id}: {unconfirmed}")
+    _ensure_loaded()
+    assert _CURVE_DICT is not None
+    library = _CURVE_DICT.get(curve_id)
+    if library is not None and library.unconfirmed:
+        raise UnconfirmedSNCurveError(
+            f"{curve_id}: withdrawn library curve id; give a curve checked "
+            f"against a held source its own curve_id. {library.unconfirmed}"
+        )
+
+
 def get_library_curve(curve_id: str) -> SNCurveRecord:
     """Look up a single curve by its unique ``curve_id``.
 
@@ -1373,7 +1400,8 @@ def summary_table() -> List[Dict[str, object]]:
     """Return a list-of-dicts summary suitable for ``pd.DataFrame()``.
 
     Each dict contains: ``curve_id``, ``standard``, ``curve_class``,
-    ``environment``, ``m1``, ``log_a1``, ``endurance_limit``.
+    ``environment``, ``m1``, ``log_a1``, ``endurance_limit`` and
+    ``unconfirmed`` (the refusal text of a withdrawn curve, else ``None``).
     """
     _ensure_loaded()
     assert _CURVE_LIST is not None
@@ -1386,6 +1414,7 @@ def summary_table() -> List[Dict[str, object]]:
             "m1": c.m1,
             "log_a1": c.log_a1,
             "endurance_limit": c.endurance_limit,
+            "unconfirmed": c.unconfirmed,
         }
         for c in _CURVE_LIST
     ]
