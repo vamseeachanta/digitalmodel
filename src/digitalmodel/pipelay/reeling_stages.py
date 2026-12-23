@@ -357,14 +357,29 @@ def _checked_release(
     curvature must bring the moment to zero. If any part of the unloading
     yields, the Masing moment there differs from the elastic prediction and
     the release is refused.
+
+    A second check covers the outer fibres: near the elastic limit only a thin
+    outer layer may yield, leaving a moment inside the tolerance above. The
+    outer-fibre accumulated plastic strain must not grow on release (roundoff
+    tolerance ``1e-9`` of the yield strain).
     """
     m_end = masing_moment_history(section, history, h)[-1]
     k_res = _release_from(section, history[-1], m_end)
-    m_res = masing_moment_history(section, list(history) + [k_res], h)[-1]
+    path = list(history) + [k_res]
+    m_res = masing_moment_history(section, path, h)[-1]
     if abs(m_res) > 1e-9 * section.yield_moment_nm:
         raise ValueError(
             "release is not elastic (reverse yield during unloading); "
             f"moment left at the elastic residual curvature: {m_res:.6g} N m"
+        )
+    fibre = outer_fibre_strain_history(section, path, h)
+    key = "accumulated_plastic_strain"
+    d_accum = fibre[-1][key] - fibre[-2][key]
+    eps_y = section.yield_stress_pa / section.youngs_modulus_pa
+    if d_accum > 1e-9 * eps_y:
+        raise ValueError(
+            "release is not elastic (outer-fibre reverse yield during "
+            f"unloading); outer-fibre plastic strain increment: {d_accum:.6g}"
         )
     return m_end, k_res
 

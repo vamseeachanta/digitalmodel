@@ -54,7 +54,10 @@ aligner (straight by default); aligner `+1/R_al` (same sense by default; the
 sense depends on the vessel layout and is an input); straightener, a reverse
 bend; release, elastic. The release is checked on the same Masing path:
 moving on to the elastic residual curvature must bring the moment back to
-zero, otherwise the report refuses the setting. The zero-residual solver does
+zero (within 1e-9 M_y), and the outer-fibre accumulated plastic strain must
+not grow (within 1e-9 of the yield strain), otherwise the report refuses the
+setting. The second check catches a release just past `2 kappa_y`, where only
+a thin outer layer yields and the moment left is tiny. The zero-residual solver does
 not apply this check to its trial points, only to the solution.
 
 ## Hand checks

@@ -310,6 +310,44 @@ class TestSolverTrialPoints:
                 sec, 4, 10, hardening_ratio=self.H, straightener_curvature_1_per_m=0.25
             )
 
+    def test_outer_fibre_reverse_yield_on_release_is_refused(self):
+        """Second-reader round 3: near the elastic limit only the outer
+        6.7 micrometres yield; the moment left (about -5.5e-5 N m) is inside
+        the moment tolerance, so the outer-fibre plastic strain decides.
+
+        Straightener -0.23253 1/m gives M/M_y = -2.000098; the elastic release
+        moves 0.0318421048 1/m > 2 kappa_y = 0.0318405426 1/m. Outer-fibre
+        excess stress E r_o (0.0318421048 - 0.0318405426) = 44.16 kPa, plastic
+        increment 0.95 x 44159 / 207e9 = 2.027e-7.
+        """
+        sec = _sec()
+        hist = [0.25, 0.0, 0.1, -0.23253]
+        m = masing_moment_history(sec, hist, self.H)[-1]
+        ei = sec.youngs_modulus_pa * sec.second_moment_m4
+        assert m / sec.yield_moment_nm == pytest.approx(-2.000098131, abs=1e-9)
+        assert -m / ei - 2.0 * sec.yield_curvature_1_per_m == pytest.approx(
+            1.5623e-6, rel=1e-3
+        )
+        with pytest.raises(ValueError, match="outer-fibre reverse yield"):
+            reeling_cycle_report(
+                sec, 4, 10, self.H, straightener_curvature_1_per_m=-0.23253
+            )
+        with pytest.raises(ValueError, match="outer-fibre reverse yield"):
+            reeling_cycle_report(
+                sec, np.int32(4), np.int32(10), self.H,
+                straightener_curvature_1_per_m=-0.23253,
+            )
+
+    def test_release_just_inside_elastic_limit_is_accepted(self):
+        sec = _sec()
+        # -0.2324 1/m: |M| < 2 M_y, release below 2 kappa_y, no plastic strain.
+        rep = reeling_cycle_report(
+            sec, 4, 10, self.H, straightener_curvature_1_per_m=-0.2324
+        )
+        assert abs(rep["residual_curvature_1_per_m"] - (-0.2324)) < (
+            2.0 * sec.yield_curvature_1_per_m
+        )
+
     def test_elastic_cycle_needs_no_straightening(self):
         sec = _sec()
         r_elastic = 1.0 / (0.9 * sec.yield_curvature_1_per_m)
