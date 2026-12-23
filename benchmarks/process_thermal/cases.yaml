@@ -1,0 +1,1465 @@
+# Process piping, thermal and water pipelines benchmark: ASME B31.1, B31.3,
+# B31.4 and B31.8 straight-pipe wall thickness, B31.3 hydrotest pressure, line
+# sizing and NPSH, free thermal growth and fully restrained (anchor) force,
+# Colebrook-White / Darcy-Weisbach and Hazen-Williams head loss, Korteweg wave
+# speed and Joukowsky surge, corrosion allowance and remaining life, material
+# grade and line-pipe lookups, and steady thermal resistance, convection,
+# coolant-loop and engine-room ventilation hand checks.
+# Run with benchmarks/process_thermal/run.py; test with
+# tests/benchmarks/test_bench_process_thermal.py.
+#
+# One entry per case:
+#   id           unique, prefixed by topic
+#   function     the public function, method or property the case scores
+#   call / instance / args / kwargs, or adapter / inputs   (see run.py)
+#   outputs      output name -> path into the result (call cases)
+#   expected     output name -> expected value
+#   tolerance    {rel: x} and/or {abs: x}; a key per output overrides
+#   units        unit of every input key and expected output ("-" = none)
+#   source       type: textbook | standard | published_table | hand_calculation
+#                ref: the publication, by section or equation number only
+#                (values only; no text from paid standards)
+#   hand_calculation   the arithmetic behind the expected value
+#   assumed      present when the value could not be confirmed from two
+#                sources; the case runs but is not scored
+#   mcp_tool     the Deckhand MCP tool that ports the scored function, if any
+#
+# The "refusal" adapter scores an expected refusal: refused is True when the
+# call raises ValueError, TypeError or KeyError. A NaN, a negative length or a
+# Boolean is not a valid engineering input and must be refused; a NumPy
+# integer is a valid number and must be accepted (digitalmodel.common.validate
+# accepts NumPy real scalars).
+#
+# Constants: g = 9.80665 m/s2 (the modules' standard gravity). Water at 20 C as
+# in water_pipelines.WATER_20C: rho 998.2 kg/m3, nu 1.004e-6 m2/s, K 2.19 GPa.
+# Expected values were computed independently in double precision; closed
+# forms get rel 1e-9. Iterative roots (Colebrook-White) were solved by
+# bisection on 1/sqrt(f) to machine precision. Published tables rounded to
+# their last digit get a tolerance of that digit.
+
+_shared:
+  b313_nps8: &b313_nps8
+    pressure_pa: 5.0e+6
+    outside_diameter_m: 0.2191
+    allowable_stress_pa: 137.9e+6
+    quality_factor: 1.0
+    weld_strength_factor: 1.0
+    y: 0.4
+    corrosion_allowance_m: 0.0015
+    mechanical_allowance_m: 0.0
+    mill_tolerance_fraction: 0.125
+  pipe12: &pipe12
+    pressure_pa: 10.0e+6
+    outside_diameter_m: 0.3239
+    corrosion_allowance_m: 0.003
+    mill_tolerance_fraction: 0.125
+    smys_pa: 448.0e+6
+    smts_pa: 531.0e+6
+
+cases:
+
+# ===========================================================================
+# ASME B31.3 straight pipe, eq. (3a)  t = P D / [2 (S E W + P Y)]
+# (process_piping.pressure.pressure_thickness; MCP tool pipe_wall_thickness)
+# ===========================================================================
+- id: b313-nps8-seamless
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  call: digitalmodel.process_piping.pressure:pressure_thickness
+  args: [{new: "digitalmodel.process_piping.pressure:PressureDesign", kwargs: *b313_nps8}]
+  outputs: {t: pressure_thickness_m, tm: minimum_finished_thickness_m, t_ordered: minimum_nominal_thickness_m}
+  expected: {t: 0.00391529664, tm: 0.00541529664, t_ordered: 0.006188910446}
+  tolerance: {rel: 1.0e-9}
+  units: {t: m, tm: m, t_ordered: m}
+  mcp_tool: pipe_wall_thickness
+  source:
+    type: standard
+    ref: ASME B31.3 304.1.2(a) eq. (3a) and 304.1.1 (tm = t + c); equation form also in the module's public locator LANL VAR-2010-001 sec. 3.3
+  hand_calculation: >-
+    NPS 8 (D = 219.1 mm), P = 5 MPa, S = 137.9 MPa, E = W = 1, Y = 0.4, c = 1.5 mm,
+    mill 12.5 %. t = 5e6 x 0.2191 / (2 (137.9e6 + 2e6)) = 1.0955e6 / 279.8e6 = 3.91530 mm;
+    tm = 5.41530 mm; ordered = 5.41530 / 0.875 = 6.18891 mm.
+
+- id: b313-erw-E085-W090
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  call: digitalmodel.process_piping.pressure:pressure_thickness
+  args: [{new: "digitalmodel.process_piping.pressure:PressureDesign",
+          kwargs: {<<: *b313_nps8, quality_factor: 0.85, weld_strength_factor: 0.9}}]
+  outputs: {t: pressure_thickness_m, t_ordered: minimum_nominal_thickness_m}
+  expected: {t: 0.005095656947, t_ordered: 0.007537893653}
+  tolerance: {rel: 1.0e-9}
+  units: {t: m, t_ordered: m}
+  mcp_tool: pipe_wall_thickness
+  source:
+    type: standard
+    ref: ASME B31.3 304.1.2(a) eq. (3a); E and W multiply S
+  hand_calculation: >-
+    S E W = 137.9 x 0.85 x 0.9 = 105.4935 MPa; t = 1.0955e6 / (2 (105.4935e6 + 2e6)) =
+    5.09566 mm; ordered = (5.09566 + 1.5) / 0.875 = 7.53789 mm.
+
+- id: b313-y-zero
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  call: digitalmodel.process_piping.pressure:pressure_thickness
+  args: [{new: "digitalmodel.process_piping.pressure:PressureDesign", kwargs: {<<: *b313_nps8, y: 0.0}}]
+  outputs: {t: pressure_thickness_m}
+  expected: {t: 0.003972081218}
+  tolerance: {rel: 1.0e-9}
+  units: {t: m}
+  source:
+    type: hand_calculation
+    ref: ASME B31.3 eq. (3a) with Y = 0 (the Barlow limit)
+  hand_calculation: t = P D / (2 S E W) = 1.0955e6 / 275.8e6 = 3.97208 mm.
+
+- id: b313-mechanical-allowance
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  call: digitalmodel.process_piping.pressure:pressure_thickness
+  args: [{new: "digitalmodel.process_piping.pressure:PressureDesign",
+          kwargs: {<<: *b313_nps8, corrosion_allowance_m: 0.0015, mechanical_allowance_m: 0.001}}]
+  outputs: {tm: minimum_finished_thickness_m, t_ordered: minimum_nominal_thickness_m}
+  expected: {tm: 0.00641529664, t_ordered: 0.007331767589}
+  tolerance: {rel: 1.0e-9}
+  units: {tm: m, t_ordered: m}
+  source:
+    type: standard
+    ref: ASME B31.3 304.1.1, c = corrosion plus mechanical (thread or groove) allowance
+  hand_calculation: tm = 3.91530 + 1.5 + 1.0 = 6.41530 mm; ordered = 6.41530 / 0.875 = 7.33177 mm.
+
+- id: b313-near-limit-p-over-se-0p38
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  call: digitalmodel.process_piping.pressure:pressure_thickness
+  args: [{new: "digitalmodel.process_piping.pressure:PressureDesign",
+          kwargs: {<<: *b313_nps8, pressure_pa: 52.402e+6, outside_diameter_m: 1.0,
+                   corrosion_allowance_m: 0.0, mill_tolerance_fraction: 0.0}}]
+  outputs: {t: pressure_thickness_m}
+  expected: {t: 0.1649305556}
+  tolerance: {rel: 1.0e-9}
+  units: {t: m}
+  source:
+    type: hand_calculation
+    ref: ASME B31.3 304.1.2(a) eq. (3a), valid for t < D/6
+  hand_calculation: >-
+    P = 0.38 S = 52.402 MPa, D = 1 m: t/D = 0.38 / (2 (1 + 0.38 x 0.4)) = 0.38 / 2.304 =
+    0.164931 < 1/6 = 0.166667, so eq. (3a) applies and the module must return it.
+
+- id: b313-limit-p-over-se-0p385-refused
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  adapter: refusal
+  inputs:
+    call: digitalmodel.process_piping.pressure:pressure_thickness
+    kwargs:
+      design: {new: "digitalmodel.process_piping.pressure:PressureDesign",
+               kwargs: {<<: *b313_nps8, pressure_pa: 53.0915e+6, outside_diameter_m: 1.0,
+                        corrosion_allowance_m: 0.0, mill_tolerance_fraction: 0.0}}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", design: "-", refused: "-"}
+  source:
+    type: standard
+    ref: ASME B31.3 304.1.2(b), t >= D/6 needs special consideration
+  hand_calculation: >-
+    P = 0.385 S: t/D = 0.385 / (2 (1 + 0.154)) = 0.166811 >= 1/6, outside eq. (3a); refusal expected.
+
+- id: b313-nan-pressure-refused
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  adapter: refusal
+  inputs:
+    call: digitalmodel.process_piping.pressure:pressure_thickness
+    kwargs:
+      design: {new: "digitalmodel.process_piping.pressure:PressureDesign", kwargs: {<<: *b313_nps8, pressure_pa: .nan}}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", design: "-", refused: "-"}
+  source: {type: hand_calculation, ref: NaN is not a pressure}
+  hand_calculation: NaN pressure must be refused.
+
+- id: b313-bool-y-refused
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  adapter: refusal
+  inputs:
+    call: digitalmodel.process_piping.pressure:pressure_thickness
+    kwargs:
+      design: {new: "digitalmodel.process_piping.pressure:PressureDesign", kwargs: {<<: *b313_nps8, y: true}}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", design: "-", refused: "-"}
+  source: {type: hand_calculation, ref: a Boolean is not a coefficient}
+  hand_calculation: y = True must be refused, not read as 1.
+
+- id: b313-numpy-int64-pressure
+  function: digitalmodel.process_piping.pressure:pressure_thickness
+  adapter: refusal
+  inputs:
+    call: digitalmodel.process_piping.pressure:pressure_thickness
+    output: pressure_thickness_m
+    kwargs:
+      design: {new: "digitalmodel.process_piping.pressure:PressureDesign",
+               kwargs: {<<: *b313_nps8, pressure_pa: {int64: 5000000}}}
+  expected: {refused: false, result: 0.00391529664}
+  tolerance: {rel: 1.0e-9}
+  units: {call: "-", kwargs: "-", design: "-", refused: "-", result: m}
+  mcp_tool: pipe_wall_thickness
+  source: {type: hand_calculation, ref: same inputs as b313-nps8-seamless with P a numpy.int64}
+  hand_calculation: >-
+    P = numpy.int64(5000000) Pa is the same pressure as 5.0e6; the module must accept
+    it and return t = 3.91530 mm as for a Python int.
+
+# ===========================================================================
+# B31.1 / B31.3 / B31.4 / B31.8 side by side
+# (process_piping.b31_wall_thickness.compare_b31_wall_thickness; MCP pipe_wall_thickness)
+# ===========================================================================
+- id: b314-x65-10mpa
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  args: [{new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+          kwargs: {<<: *pipe12, b31_4: {new: "digitalmodel.process_piping.b31_wall_thickness:LiquidPipeline",
+                                        kwargs: {design_factor: 0.72, joint_factor: 1.0}}}}]
+  outputs: {t: results.0.pressure_design_thickness_m, tn: results.0.nominal_thickness_m,
+            mill_applied: results.0.mill_tolerance_applied}
+  expected: {t: 0.005020771329, tn: 0.008020771329, mill_applied: false}
+  tolerance: {rel: 1.0e-9}
+  units: {t: m, tn: m, mill_applied: "-"}
+  mcp_tool: pipe_wall_thickness
+  source:
+    type: standard
+    ref: ASME B31.4 403.2.1, t = P D / (2 S), S = F E SMYS, tn = t + A; same design formula in 49 CFR 195.106(a), F = 0.72
+  hand_calculation: >-
+    S = 0.72 x 1 x 448 MPa = 322.56 MPa; t = 10e6 x 0.3239 / (2 x 322.56e6) = 5.02077 mm;
+    tn = 5.02077 + 3 = 8.02077 mm (no mill deduction).
+
+- id: b314-design-factor-0p73-refused
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  adapter: refusal
+  inputs:
+    call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+    kwargs:
+      case: {new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+             kwargs: {<<: *pipe12, b31_4: {new: "digitalmodel.process_piping.b31_wall_thickness:LiquidPipeline",
+                                           kwargs: {design_factor: 0.73, joint_factor: 1.0}}}}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", case: "-", refused: "-"}
+  source: {type: standard, ref: 49 CFR 195.106 design factor F = 0.72 (the B31.4 maximum)}
+  hand_calculation: F = 0.73 exceeds 0.72 and must be refused.
+
+- id: b318-class3-300F
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  args: [{new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+          kwargs: {<<: *pipe12, b31_8: {new: "digitalmodel.process_piping.b31_wall_thickness:GasPipeline",
+                                        kwargs: {design_factor: 0.5, joint_factor: 1.0, temperature_derating_factor: 0.967}}}}]
+  outputs: {t: results.0.pressure_design_thickness_m, tn: results.0.nominal_thickness_m}
+  expected: {t: 0.007476639829, tn: 0.01047663983}
+  tolerance: {rel: 1.0e-9}
+  units: {t: m, tn: m}
+  mcp_tool: pipe_wall_thickness
+  source:
+    type: standard
+    ref: ASME B31.8 841.1.1, P = (2 S t / D) F E T; same formula 49 CFR 192.105; T = 0.967 at 300 F (49 CFR 192.115 table)
+  hand_calculation: >-
+    t = P D / (2 SMYS F E T) = 3.239e6 / (2 x 448e6 x 0.5 x 1 x 0.967) = 3.239e6 / 433.216e6 =
+    7.47664 mm; tn = 10.47664 mm.
+
+- id: b318-class1-div1-F080
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  args: [{new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+          kwargs: {<<: *pipe12, b31_8: {new: "digitalmodel.process_piping.b31_wall_thickness:GasPipeline",
+                                        kwargs: {design_factor: 0.8, joint_factor: 1.0, temperature_derating_factor: 1.0}}}}]
+  outputs: {tn: results.0.nominal_thickness_m}
+  expected: {tn: 0.007518694196}
+  tolerance: {rel: 1.0e-9}
+  units: {tn: m}
+  mcp_tool: pipe_wall_thickness
+  source: {type: standard, ref: "ASME B31.8 841.1.1 / 49 CFR 192.105 formula with F = 0.80"}
+  hand_calculation: t = 3.239e6 / (2 x 448e6 x 0.8) = 4.51869 mm; tn = 7.51869 mm.
+
+- id: b318-design-factor-0p81-refused
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  adapter: refusal
+  inputs:
+    call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+    kwargs:
+      case: {new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+             kwargs: {<<: *pipe12, b31_8: {new: "digitalmodel.process_piping.b31_wall_thickness:GasPipeline",
+                                           kwargs: {design_factor: 0.81, joint_factor: 1.0, temperature_derating_factor: 1.0}}}}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", case: "-", refused: "-"}
+  assumed: the B31.8 maximum design factor 0.80 (Location Class 1 Division 1) was not confirmed from two public sources
+  source: {type: standard, ref: ASME B31.8 Table 841.1.6-1, largest F = 0.80}
+  hand_calculation: F = 0.81 exceeds 0.80 and must be refused.
+
+- id: b311-power-piping
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  args: [{new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+          kwargs: {<<: *pipe12, b31_1: {new: "digitalmodel.process_piping.b31_wall_thickness:PowerPiping",
+                                        kwargs: {allowable_stress_pa: 137.9e+6, joint_efficiency: 1.0, weld_strength_factor: 1.0, y: 0.4}}}}]
+  outputs: {t: results.0.pressure_design_thickness_m, t_ordered: results.0.nominal_thickness_m}
+  expected: {t: 0.01141296688, t_ordered: 0.01647196215}
+  tolerance: {rel: 1.0e-9}
+  units: {t: m, t_ordered: m}
+  mcp_tool: pipe_wall_thickness
+  source:
+    type: standard
+    ref: ASME B31.1 104.1.2(A) eq. (3), tm = P D / (2 (S E W + P y)) + A
+  hand_calculation: >-
+    t = 3.239e6 / (2 (137.9e6 + 4e6)) = 3.239e6 / 283.8e6 = 11.41297 mm; tm = 14.41297 mm;
+    ordered = 14.41297 / 0.875 = 16.47196 mm.
+
+- id: b31-all-four-governing
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  args: [{new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+          kwargs: {<<: *pipe12,
+                   b31_1: {new: "digitalmodel.process_piping.b31_wall_thickness:PowerPiping",
+                           kwargs: {allowable_stress_pa: 137.9e+6, joint_efficiency: 1.0, weld_strength_factor: 1.0, y: 0.4}},
+                   b31_3: {new: "digitalmodel.process_piping.b31_wall_thickness:ProcessPiping",
+                           kwargs: {allowable_stress_pa: 137.9e+6, quality_factor: 1.0, weld_strength_factor: 1.0, y: 0.4}},
+                   b31_4: {new: "digitalmodel.process_piping.b31_wall_thickness:LiquidPipeline",
+                           kwargs: {design_factor: 0.72, joint_factor: 1.0}},
+                   b31_8: {new: "digitalmodel.process_piping.b31_wall_thickness:GasPipeline",
+                           kwargs: {design_factor: 0.5, joint_factor: 1.0, temperature_derating_factor: 1.0}}}}]
+  outputs: {governing: governing_code, governing_tn: governing_nominal_thickness_m,
+            thinnest_tn: thinnest_nominal_thickness_m, b31_3_tn: results.1.nominal_thickness_m,
+            b31_8_tn: results.3.nominal_thickness_m}
+  expected: {governing: ASME B31.1, governing_tn: 0.01647196215, thinnest_tn: 0.008020771329,
+             b31_3_tn: 0.01647196215, b31_8_tn: 0.01022991071}
+  tolerance: {rel: 1.0e-9}
+  units: {governing: "-", governing_tn: m, thinnest_tn: m, b31_3_tn: m, b31_8_tn: m}
+  mcp_tool: pipe_wall_thickness
+  source: {type: hand_calculation, ref: the four cases above on one pipe; first code wins a tie}
+  hand_calculation: >-
+    B31.1 and B31.3 give the same 16.47196 mm (same S, E, W, Y); B31.1 comes first so it
+    governs. B31.4 8.02077 mm is the thinnest. B31.8 F 0.5, T 1: 3.239e6/448e6 + 3 mm = 10.22991 mm.
+
+- id: b31-mcp-walls-13p6mpa
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  args: [{new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+          kwargs: {pressure_pa: 13.6e+6, outside_diameter_m: 0.456, corrosion_allowance_m: 0.0017,
+                   mill_tolerance_fraction: 0.125, smys_pa: 415.0e+6,
+                   b31_4: {new: "digitalmodel.process_piping.b31_wall_thickness:LiquidPipeline",
+                           kwargs: {design_factor: 0.68, joint_factor: 1.0}},
+                   b31_8: {new: "digitalmodel.process_piping.b31_wall_thickness:GasPipeline",
+                           kwargs: {design_factor: 0.6, joint_factor: 1.0, temperature_derating_factor: 0.93}}}}]
+  outputs: {liquid_tn: results.0.nominal_thickness_m, gas_tn: results.1.nominal_thickness_m}
+  expected: {liquid_tn: 0.01268795181, gas_tn: 0.01509033554}
+  tolerance: {rel: 1.0e-9}
+  units: {liquid_tn: m, gas_tn: m}
+  mcp_tool: pipe_wall_thickness
+  source:
+    type: hand_calculation
+    ref: benchmarks/mcp_independent_check/cases.py walls(13.6, 0.6), ASME B31.4 / B31.8 Barlow forms
+  hand_calculation: >-
+    Liquid 13.6 x 456 / (2 x 415 x 0.68) + 1.7 = 10.98795 + 1.7 = 12.68795 mm; gas
+    13.6 x 456 / (2 x 415 x 0.6 x 0.93) + 1.7 = 13.39034 + 1.7 = 15.09034 mm.
+
+- id: b31-numpy-int64-pressure
+  function: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+  adapter: refusal
+  inputs:
+    call: digitalmodel.process_piping.b31_wall_thickness:compare_b31_wall_thickness
+    output: results.0.nominal_thickness_m
+    kwargs:
+      case: {new: "digitalmodel.process_piping.b31_wall_thickness:B31WallCase",
+             kwargs: {<<: *pipe12, pressure_pa: {int64: 10000000},
+                      b31_8: {new: "digitalmodel.process_piping.b31_wall_thickness:GasPipeline",
+                              kwargs: {design_factor: 0.5, joint_factor: 1.0, temperature_derating_factor: 0.967}}}}
+  expected: {refused: false, result: 0.01047663983}
+  tolerance: {rel: 1.0e-9}
+  units: {call: "-", kwargs: "-", case: "-", refused: "-", result: m}
+  mcp_tool: pipe_wall_thickness
+  source: {type: hand_calculation, ref: same inputs as b318-class3-300F with P a numpy.int64}
+  hand_calculation: numpy.int64(10000000) Pa must give tn = 10.47664 mm, not a refusal.
+
+# ===========================================================================
+# B31.3 hydrostatic test pressure  PT = 1.5 P ST/S  (345.4.2 eq. 24)
+# ===========================================================================
+- id: hydro-b313-hot-design
+  function: digitalmodel.process_piping.pressure:hydrotest_pressure
+  call: digitalmodel.process_piping.pressure:hydrotest_pressure
+  kwargs: {design_pressure_pa: 5.0e+6, design_allowable_pa: 120.0e+6, test_allowable_pa: 137.9e+6,
+           design_temperature_k: 600.0, test_temperature_k: 293.15, outside_diameter_m: 0.2191,
+           minimum_test_wall_m: 0.0072, test_yield_pa: 241.0e+6, other_longitudinal_stress_pa: 0.0,
+           component_test_limit_pa: 20.0e+6}
+  outputs: {required: required_pressure_pa, target: target_pressure_pa}
+  expected: {required: 8618750.0, target: 8618750.0}
+  tolerance: {rel: 1.0e-9}
+  units: {design_pressure_pa: Pa, design_allowable_pa: Pa, test_allowable_pa: Pa, design_temperature_k: K,
+          test_temperature_k: K, outside_diameter_m: m, minimum_test_wall_m: m, test_yield_pa: Pa,
+          other_longitudinal_stress_pa: Pa, component_test_limit_pa: Pa, required: Pa, target: Pa}
+  source: {type: standard, ref: ASME B31.3 345.4.2 eq. (24), PT = 1.5 P ST / S}
+  hand_calculation: >-
+    PT = 1.5 x 5 MPa x 137.9 / 120 = 8.61875 MPa. Lame hoop limit at 241 MPa with ri =
+    0.10235 m: 241 (0.10955^2 - 0.10235^2)/(0.10955^2 + 0.10235^2) = 16.36 MPa > PT, so no reduction.
+
+- id: hydro-b313-same-temperature
+  function: digitalmodel.process_piping.pressure:hydrotest_pressure
+  call: digitalmodel.process_piping.pressure:hydrotest_pressure
+  kwargs: {design_pressure_pa: 5.0e+6, design_allowable_pa: 137.9e+6, test_allowable_pa: 137.9e+6,
+           design_temperature_k: 293.15, test_temperature_k: 293.15, outside_diameter_m: 0.2191,
+           minimum_test_wall_m: 0.0072, test_yield_pa: 241.0e+6, other_longitudinal_stress_pa: 0.0,
+           component_test_limit_pa: 20.0e+6}
+  outputs: {required: required_pressure_pa}
+  expected: {required: 7500000.0}
+  tolerance: {rel: 1.0e-9}
+  units: {design_pressure_pa: Pa, design_allowable_pa: Pa, test_allowable_pa: Pa, design_temperature_k: K,
+          test_temperature_k: K, outside_diameter_m: m, minimum_test_wall_m: m, test_yield_pa: Pa,
+          other_longitudinal_stress_pa: Pa, component_test_limit_pa: Pa, required: Pa}
+  source: {type: standard, ref: ASME B31.3 345.4.2 eq. (24) with ST = S}
+  hand_calculation: PT = 1.5 x 5 MPa = 7.5 MPa.
+
+# ===========================================================================
+# Line sizing (Darcy-Weisbach with Swamee-Jain) and NPSH available
+# ===========================================================================
+- id: line-nps4-sch40-water
+  function: digitalmodel.process_piping.line_sizing:evaluate_line
+  call: digitalmodel.process_piping.line_sizing:evaluate_line
+  args: [{new: "digitalmodel.process_piping.line_sizing:Flow",
+          kwargs: {phase: liquid, flow_m3_s: 0.01, density_kg_m3: 998.2, viscosity_pa_s: 1.002e-3,
+                   length_m: 100.0, roughness_m: 4.5e-5}}]
+  kwargs: {nps: 4.0, schedule: SCH 40, velocity_limit_m_s: 3.048}
+  outputs: {d_i: inner_diameter_m, v: velocity_m_s, re: reynolds, f: friction_factor, dp: pressure_drop_pa}
+  expected: {d_i: 0.1022604, v: 1.217573379, re: 124037.3489, f: 0.01960335699, dp: 14184.0685}
+  tolerance: {rel: 1.0e-8}
+  units: {nps: in, schedule: "-", velocity_limit_m_s: m/s, d_i: m, v: m/s, re: "-", f: "-", dp: Pa}
+  source:
+    type: textbook
+    ref: Swamee and Jain (1976), J. Hydraulics Div. ASCE 102(5); Darcy-Weisbach; ASME B36.10M NPS 4 Sch 40 bore 4.026 in
+  hand_calculation: >-
+    D = 4.026 x 0.0254 = 0.1022604 m; V = 4 x 0.01 / (pi D^2) = 1.217573 m/s; Re = 998.2 x
+    1.217573 x 0.1022604 / 1.002e-3 = 124037; f = 0.25 / log10(4.4005e-4/3.7 + 5.74/Re^0.9)^2 =
+    0.0196034 (Colebrook-White gives 0.0195197, 0.4 % lower); dp = f L/D rho V^2/2 = 14184.07 Pa.
+
+- id: npsh-suction-lift
+  function: digitalmodel.process_piping.npsh:npsh_available
+  call: digitalmodel.process_piping.npsh:npsh_available
+  kwargs: {surface_pressure_pa_abs: 101325.0, vapour_pressure_pa_abs: 2339.0, density_kg_m3: 998.2,
+           surface_height_m: -3.0, suction_loss_m: 1.0}
+  expected: {npsha: 6.111964442}
+  tolerance: {rel: 1.0e-9}
+  units: {surface_pressure_pa_abs: Pa, vapour_pressure_pa_abs: Pa, density_kg_m3: kg/m3,
+          surface_height_m: m, suction_loss_m: m, npsha: m}
+  source: {type: hand_calculation, ref: steady energy balance, NPSHa = (p_s - p_v)/(rho g) + z - h_L}
+  hand_calculation: >-
+    (101325 - 2339) / (998.2 x 9.80665) = 98986 / 9789.0 = 10.111964 m; minus 3 m lift and 1 m
+    loss = 6.111964 m (water at 20 C, p_v 2.339 kPa).
+
+- id: npsh-numpy-int64-pressure
+  function: digitalmodel.process_piping.npsh:npsh_available
+  adapter: refusal
+  inputs:
+    call: digitalmodel.process_piping.npsh:npsh_available
+    kwargs: {surface_pressure_pa_abs: {int64: 101325}, vapour_pressure_pa_abs: 2339.0, density_kg_m3: 998.2,
+             surface_height_m: -3.0, suction_loss_m: 1.0}
+  expected: {refused: false, result: 6.111964442}
+  tolerance: {rel: 1.0e-9}
+  units: {call: "-", kwargs: "-", surface_pressure_pa_abs: Pa, vapour_pressure_pa_abs: Pa, density_kg_m3: kg/m3,
+          surface_height_m: m, suction_loss_m: m, refused: "-", result: m}
+  source: {type: hand_calculation, ref: same as npsh-suction-lift with a numpy.int64 pressure}
+  hand_calculation: numpy.int64(101325) Pa must give 6.111964 m, not a refusal.
+
+# ===========================================================================
+# Free thermal growth  dL = L alpha dT  (subsea.pipeline.thermal_expansion; MCP thermal_growth)
+# ===========================================================================
+- id: thermal-growth-mcp-378m-60K
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs: {length: 378.0, thermal_expansion_coefficient: 11.7e-6, temperature_change: 60.0}
+  expected: {dL: 0.265356}
+  tolerance: {rel: 1.0e-12}
+  units: {length: m, thermal_expansion_coefficient: 1/K, temperature_change: K, dL: m}
+  mcp_tool: thermal_growth
+  source:
+    type: textbook
+    ref: OpenStax University Physics Vol. 2 (2016) sec. 1.3 eq. 1.2; benchmarks/mcp_independent_check/cases.py growth()
+  hand_calculation: 378 x 11.7e-6 x 60 = 0.265356 m.
+
+- id: thermal-growth-openstax-golden-gate
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs: {length: 1275.0, thermal_expansion_coefficient: 12.0e-6, temperature_change: 55.0}
+  expected: {dL: 0.84}
+  tolerance: {abs: 0.005}
+  units: {length: m, thermal_expansion_coefficient: 1/K, temperature_change: K, dL: m}
+  mcp_tool: thermal_growth
+  source:
+    type: textbook
+    ref: OpenStax University Physics Vol. 2 sec. 1.3, Example 1.3 (Golden Gate Bridge main span, -15 to 40 C, steel 12e-6/C)
+  hand_calculation: 12e-6 x 1275 x 55 = 0.8415 m, which the book gives to two figures as 0.84 m.
+
+- id: thermal-growth-cooling
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs: {length: 378.0, thermal_expansion_coefficient: 11.7e-6, temperature_change: -34.0}
+  expected: {dL: -0.1503684}
+  tolerance: {rel: 1.0e-12}
+  units: {length: m, thermal_expansion_coefficient: 1/K, temperature_change: K, dL: m}
+  mcp_tool: thermal_growth
+  source: {type: hand_calculation, ref: OpenStax eq. 1.2, negative dT shortens}
+  hand_calculation: 378 x 11.7e-6 x (-34) = -0.1503684 m.
+
+- id: thermal-growth-zero-length
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs: {length: 0.0, thermal_expansion_coefficient: 11.7e-6, temperature_change: 60.0}
+  expected: {dL: 0.0}
+  tolerance: {abs: 0.0}
+  units: {length: m, thermal_expansion_coefficient: 1/K, temperature_change: K, dL: m}
+  source: {type: hand_calculation, ref: zero length gives zero growth}
+  hand_calculation: 0 x 11.7e-6 x 60 = 0.
+
+- id: thermal-growth-numpy-int64
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  kwargs: {length: {int64: 378}, thermal_expansion_coefficient: 11.7e-6, temperature_change: {int64: 60}}
+  expected: {dL: 0.265356}
+  tolerance: {rel: 1.0e-12}
+  units: {length: m, thermal_expansion_coefficient: 1/K, temperature_change: K, dL: m}
+  source: {type: hand_calculation, ref: as thermal-growth-mcp-378m-60K with numpy.int64 inputs}
+  hand_calculation: 378 x 11.7e-6 x 60 = 0.265356 m.
+
+- id: thermal-growth-nan-refused
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  adapter: refusal
+  inputs:
+    call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+    kwargs: {length: .nan, thermal_expansion_coefficient: 11.7e-6, temperature_change: 60.0}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", length: m, thermal_expansion_coefficient: 1/K, temperature_change: K, refused: "-"}
+  source: {type: hand_calculation, ref: NaN is not a length}
+  hand_calculation: NaN length must be refused.
+
+- id: thermal-growth-negative-alpha-refused
+  function: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+  adapter: refusal
+  inputs:
+    call: digitalmodel.subsea.pipeline.thermal_expansion:free_thermal_expansion
+    kwargs: {length: 378.0, thermal_expansion_coefficient: -11.7e-6, temperature_change: 60.0}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", length: m, thermal_expansion_coefficient: 1/K, temperature_change: K, refused: "-"}
+  source: {type: hand_calculation, ref: the module's documented domain (coefficient nonnegative)}
+  hand_calculation: A negative coefficient must be refused.
+
+# ===========================================================================
+# Fully restrained (anchor) thermal force  F = E A alpha dT
+# (subsea.pipeline.global_buckling.models.PipeSection)
+# ===========================================================================
+- id: anchor-force-12in-50K
+  function: digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.fully_restrained_thermal_force
+  call: digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.fully_restrained_thermal_force
+  instance: {new: "digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.from_dimensions",
+             kwargs: {e_modulus_pa: 207.0e+9, od_m: 0.3239, wt_m: 0.0159, submerged_weight_N_m: 1000.0,
+                      thermal_expansion_per_K: 1.17e-5}}
+  kwargs: {temperature_rise_K: 50.0}
+  expected: {F: 1863047.488}
+  tolerance: {rel: 1.0e-9}
+  units: {temperature_rise_K: K, F: N}
+  source:
+    type: textbook
+    ref: Hobbs (1984) ASCE J. Transp. Eng. 110(2), fully restrained force P0 = E A alpha dT
+  hand_calculation: >-
+    A = pi/4 (0.3239^2 - 0.2921^2) = 0.01538501 m2; F = 207e9 x 0.01538501 x 1.17e-5 x 50 =
+    1.863047e6 N (compressive).
+
+- id: anchor-force-numpy-int64
+  function: digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.fully_restrained_thermal_force
+  call: digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.fully_restrained_thermal_force
+  instance: {new: "digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.from_dimensions",
+             kwargs: {e_modulus_pa: 207.0e+9, od_m: 0.3239, wt_m: 0.0159, submerged_weight_N_m: 1000.0}}
+  kwargs: {temperature_rise_K: {int64: 50}}
+  expected: {F: 1863047.488}
+  tolerance: {rel: 1.0e-9}
+  units: {temperature_rise_K: K, F: N}
+  source: {type: hand_calculation, ref: as anchor-force-12in-50K (default alpha 1.17e-5) with a numpy.int64 rise}
+  hand_calculation: 1.863047e6 N.
+
+- id: anchor-force-nan-refused
+  function: digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.fully_restrained_thermal_force
+  adapter: refusal
+  inputs:
+    call: digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.fully_restrained_thermal_force
+    kwargs:
+      self: {new: "digitalmodel.subsea.pipeline.global_buckling.models:PipeSection.from_dimensions",
+             kwargs: {e_modulus_pa: 207.0e+9, od_m: 0.3239, wt_m: 0.0159, submerged_weight_N_m: 1000.0}}
+      temperature_rise_K: .nan
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", self: "-", temperature_rise_K: K, refused: "-"}
+  source: {type: hand_calculation, ref: NaN is not a temperature rise}
+  hand_calculation: NaN rise must be refused.
+
+# ===========================================================================
+# Colebrook-White friction factor and Darcy-Weisbach head loss
+# (water_pipelines.rising_main)
+# ===========================================================================
+- id: cw-re1e5-kd1e-4
+  function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  call: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  kwargs: {reynolds: 1.0e+5, relative_roughness: 1.0e-4}
+  expected: {f: 0.01851386608}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", relative_roughness: "-", f: "-"}
+  source:
+    type: hand_calculation
+    ref: Colebrook (1939) J. ICE 11(4), 1/sqrt(f) = -2 log10(k/(3.7 D) + 2.51/(Re sqrt f)); Moody chart about 0.0185
+  hand_calculation: >-
+    Bisection on x = 1/sqrt(f): x = 7.34937, check -2 log10(1e-4/3.7 + 2.51 x 7.34937/1e5) = 7.34937;
+    f = 0.0185139.
+
+- id: cw-smooth-re1e6
+  function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  call: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  kwargs: {reynolds: 1.0e+6, relative_roughness: 0.0}
+  expected: {f: 0.011645041}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", relative_roughness: "-", f: "-"}
+  source: {type: hand_calculation, ref: Colebrook-White smooth-pipe limit (Prandtl-von Karman form)}
+  hand_calculation: Root of x = -2 log10(2.51 x / 1e6), x = 9.26685, f = 0.0116450.
+
+- id: cw-fully-rough-re1e8-kd0p01
+  function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  call: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  kwargs: {reynolds: 1.0e+8, relative_roughness: 0.01}
+  expected: {f: 0.03790432339}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", relative_roughness: "-", f: "-"}
+  source: {type: hand_calculation, ref: Colebrook-White near the von Karman rough limit 1/sqrt(f) = -2 log10(k/3.7D)}
+  hand_calculation: >-
+    Rough limit x = -2 log10(0.01/3.7) = 5.13640 (f = 0.037902); the Re term adds 4.7e-6 to the
+    log argument, f = 0.0379043.
+
+- id: cw-transitional-re4000
+  function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  call: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  kwargs: {reynolds: 4000.0, relative_roughness: 1.0e-3}
+  expected: {f: 0.04091038986}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", relative_roughness: "-", f: "-"}
+  source: {type: hand_calculation, ref: Colebrook-White at the turbulent onset}
+  hand_calculation: Bisection on x, f = 0.0409104.
+
+- id: cw-laminar-re1000
+  function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  call: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  kwargs: {reynolds: 1000.0, relative_roughness: 1.0e-3}
+  expected: {f: 0.064}
+  tolerance: {rel: 1.0e-12}
+  units: {reynolds: "-", relative_roughness: "-", f: "-"}
+  source: {type: textbook, ref: Hagen-Poiseuille laminar f = 64 / Re}
+  hand_calculation: 64 / 1000 = 0.064.
+
+- id: cw-boundary-re2300
+  function: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  call: digitalmodel.water_pipelines.rising_main:colebrook_white_friction_factor
+  kwargs: {reynolds: 2300.0, relative_roughness: 0.0}
+  expected: {f: 0.04728331391}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", relative_roughness: "-", f: "-"}
+  source: {type: hand_calculation, ref: the module switches to Colebrook at Re = 2300 (documented)}
+  hand_calculation: Smooth Colebrook root at Re 2300, f = 0.0472833 (64/Re would be 0.0278).
+
+- id: dw-head-q0p1-d0p3
+  function: digitalmodel.water_pipelines.rising_main:darcy_weisbach_head_loss
+  call: digitalmodel.water_pipelines.rising_main:darcy_weisbach_head_loss
+  kwargs: {flow_m3_s: 0.1, diameter_m: 0.3, length_m: 1000.0, roughness_m: 4.5e-5, minor_loss_k: 5.0}
+  outputs: {v: velocity_m_s, re: reynolds, f: friction_factor, hf: friction_head_m, hm: minor_head_m}
+  expected: {v: 1.414710605, re: 422722.2924, f: 0.0152245926, hf: 5.178559522, hm: 0.5102165614}
+  tolerance: {rel: 1.0e-8}
+  units: {flow_m3_s: m3/s, diameter_m: m, length_m: m, roughness_m: m, minor_loss_k: "-",
+          v: m/s, re: "-", f: "-", hf: m, hm: m}
+  source:
+    type: hand_calculation
+    ref: Darcy-Weisbach h = f (L/D) V^2/(2g) with Colebrook-White f; water 20 C (nu 1.004e-6 m2/s)
+  hand_calculation: >-
+    V = 0.1 / (pi 0.3^2/4) = 1.414711 m/s; Re = 1.414711 x 0.3 / 1.004e-6 = 422722; k/D = 1.5e-4,
+    Colebrook f = 0.0152246; hf = 0.0152246 x 1000/0.3 x 1.414711^2/(2 x 9.80665) = 5.17856 m;
+    minor = 5 x 0.102043 = 0.51022 m.
+
+- id: dw-nan-flow-refused
+  function: digitalmodel.water_pipelines.rising_main:darcy_weisbach_head_loss
+  adapter: refusal
+  inputs:
+    call: digitalmodel.water_pipelines.rising_main:darcy_weisbach_head_loss
+    kwargs: {flow_m3_s: .nan, diameter_m: 0.3, length_m: 1000.0, roughness_m: 4.5e-5}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", flow_m3_s: m3/s, diameter_m: m, length_m: m, roughness_m: m, refused: "-"}
+  source: {type: hand_calculation, ref: NaN is not a flow}
+  hand_calculation: NaN flow must be refused.
+
+- id: dw-numpy-int64-length
+  function: digitalmodel.water_pipelines.rising_main:darcy_weisbach_head_loss
+  adapter: refusal
+  inputs:
+    call: digitalmodel.water_pipelines.rising_main:darcy_weisbach_head_loss
+    output: friction_head_m
+    kwargs: {flow_m3_s: 0.1, diameter_m: 0.3, length_m: {int64: 1000}, roughness_m: 4.5e-5}
+  expected: {refused: false, result: 5.178559522}
+  tolerance: {rel: 1.0e-8}
+  units: {call: "-", kwargs: "-", flow_m3_s: m3/s, diameter_m: m, length_m: m, roughness_m: m, refused: "-", result: m}
+  source: {type: hand_calculation, ref: same as dw-head-q0p1-d0p3 with a numpy.int64 length}
+  hand_calculation: numpy.int64(1000) m must give hf = 5.17856 m, not a refusal.
+
+- id: dw-bool-length-refused
+  function: digitalmodel.water_pipelines.rising_main:darcy_weisbach_head_loss
+  adapter: refusal
+  inputs:
+    call: digitalmodel.water_pipelines.rising_main:darcy_weisbach_head_loss
+    output: friction_head_m
+    kwargs: {flow_m3_s: 0.1, diameter_m: 0.3, length_m: true, roughness_m: 4.5e-5}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", flow_m3_s: m3/s, diameter_m: m, length_m: m, roughness_m: m, refused: "-"}
+  source: {type: hand_calculation, ref: a Boolean is not a length}
+  hand_calculation: length_m = True must be refused, not read as 1 m.
+
+# ===========================================================================
+# Hazen-Williams  h = 10.67 L Q^1.852 / (C^1.852 D^4.8704)
+# ===========================================================================
+- id: hw-q0p1-d0p3-c130
+  function: digitalmodel.water_pipelines.rising_main:hazen_williams_head_loss
+  call: digitalmodel.water_pipelines.rising_main:hazen_williams_head_loss
+  kwargs: {flow_m3_s: 0.1, diameter_m: 0.3, length_m: 1000.0, c_factor: 130.0}
+  outputs: {hf: friction_head_m}
+  expected: {hf: 6.42347402}
+  tolerance: {rel: 2.0e-3}
+  units: {flow_m3_s: m3/s, diameter_m: m, length_m: m, c_factor: "-", hf: m}
+  source:
+    type: textbook
+    ref: Hazen-Williams SI form, constant 10.67 with exponents 1.852 and 4.87 (published SI forms use 4.87 to 4.8704)
+  hand_calculation: >-
+    10.67 x 1000 x 0.1^1.852 / (130^1.852 x 0.3^4.8704) = 6.42347 m; with the 4.871 exponent
+    6.42812 m (0.07 % higher), inside the 0.2 % tolerance that covers the published exponent spread.
+
+- id: hw-q0p05-d0p15-c100
+  function: digitalmodel.water_pipelines.rising_main:hazen_williams_head_loss
+  call: digitalmodel.water_pipelines.rising_main:hazen_williams_head_loss
+  kwargs: {flow_m3_s: 0.05, diameter_m: 0.15, length_m: 500.0, c_factor: 100.0}
+  outputs: {hf: friction_head_m, v: velocity_m_s}
+  expected: {hf: 42.30502964, v: 2.829421211}
+  tolerance: {hf: {rel: 2.0e-3}, v: {rel: 1.0e-9}}
+  units: {flow_m3_s: m3/s, diameter_m: m, length_m: m, c_factor: "-", hf: m, v: m/s}
+  source: {type: textbook, ref: Hazen-Williams SI form as hw-q0p1-d0p3-c130}
+  hand_calculation: 10.67 x 500 x 0.05^1.852 / (100^1.852 x 0.15^4.8704) = 42.3050 m; V = 2.82942 m/s.
+
+- id: hw-zero-flow
+  function: digitalmodel.water_pipelines.rising_main:hazen_williams_head_loss
+  call: digitalmodel.water_pipelines.rising_main:hazen_williams_head_loss
+  kwargs: {flow_m3_s: 0.0, diameter_m: 0.3, length_m: 1000.0, c_factor: 130.0}
+  outputs: {hf: friction_head_m}
+  expected: {hf: 0.0}
+  tolerance: {abs: 0.0}
+  units: {flow_m3_s: m3/s, diameter_m: m, length_m: m, c_factor: "-", hf: m}
+  source: {type: hand_calculation, ref: Q = 0}
+  hand_calculation: 0^1.852 = 0.
+
+- id: hw-numpy-int64-length
+  function: digitalmodel.water_pipelines.rising_main:hazen_williams_head_loss
+  adapter: refusal
+  inputs:
+    call: digitalmodel.water_pipelines.rising_main:hazen_williams_head_loss
+    output: friction_head_m
+    kwargs: {flow_m3_s: 0.1, diameter_m: 0.3, length_m: {int64: 1000}, c_factor: 130.0}
+  expected: {refused: false, result: 6.42347402}
+  tolerance: {rel: 2.0e-3}
+  units: {call: "-", kwargs: "-", flow_m3_s: m3/s, diameter_m: m, length_m: m, c_factor: "-", refused: "-", result: m}
+  source: {type: hand_calculation, ref: same as hw-q0p1-d0p3-c130 with a numpy.int64 length}
+  hand_calculation: numpy.int64(1000) m must give 6.42347 m, not a refusal.
+
+# ===========================================================================
+# Surge: Korteweg wave speed, Joukowsky, pipe period, surge screen
+# ===========================================================================
+- id: korteweg-steel-anchored
+  function: digitalmodel.water_pipelines.rising_main:korteweg_wave_speed
+  call: digitalmodel.water_pipelines.rising_main:korteweg_wave_speed
+  kwargs: {diameter_m: 0.5, wall_m: 0.01, elastic_modulus_pa: 207.0e+9, c1: 0.91}
+  expected: {a: 1216.971769}
+  tolerance: {rel: 1.0e-9}
+  units: {diameter_m: m, wall_m: m, elastic_modulus_pa: Pa, c1: "-", a: m/s}
+  source:
+    type: textbook
+    ref: Korteweg thin-wall wave speed a = sqrt((K/rho)/(1 + c1 K D/(E e))) (TU Delft CT5550 Waterhammer notes; Wylie and Streeter 1993)
+  hand_calculation: >-
+    K/rho = 2.19e9/998.2 = 2.193949e6; c1 K D/(E e) = 0.91 x 2.19e9 x 0.5 / (207e9 x 0.01) =
+    0.481377; a = sqrt(2.193949e6 / 1.481377) = 1216.97 m/s.
+
+- id: korteweg-pvc-free
+  function: digitalmodel.water_pipelines.rising_main:korteweg_wave_speed
+  call: digitalmodel.water_pipelines.rising_main:korteweg_wave_speed
+  kwargs: {diameter_m: 0.2, wall_m: 0.01, elastic_modulus_pa: 3.0e+9, c1: 1.0}
+  expected: {a: 375.0170174}
+  tolerance: {rel: 1.0e-9}
+  units: {diameter_m: m, wall_m: m, elastic_modulus_pa: Pa, c1: "-", a: m/s}
+  source: {type: textbook, ref: Korteweg as korteweg-steel-anchored, c1 = 1 for a pipe free to move axially}
+  hand_calculation: K D/(E e) = 2.19e9 x 0.2/(3e9 x 0.01) = 14.6; a = sqrt(2.193949e6/15.6) = 375.017 m/s.
+
+- id: korteweg-nan-refused
+  function: digitalmodel.water_pipelines.rising_main:korteweg_wave_speed
+  adapter: refusal
+  inputs:
+    call: digitalmodel.water_pipelines.rising_main:korteweg_wave_speed
+    kwargs: {diameter_m: .nan, wall_m: 0.01, elastic_modulus_pa: 207.0e+9}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", diameter_m: m, wall_m: m, elastic_modulus_pa: Pa, refused: "-"}
+  source: {type: hand_calculation, ref: NaN is not a diameter}
+  hand_calculation: NaN diameter must be refused.
+
+- id: restraint-factor-anchored-upstream
+  function: digitalmodel.water_pipelines.rising_main:restraint_factor
+  call: digitalmodel.water_pipelines.rising_main:restraint_factor
+  kwargs: {support: anchored_upstream, poisson_ratio: 0.3}
+  expected: {c1: 0.85}
+  tolerance: {rel: 1.0e-12}
+  units: {support: "-", poisson_ratio: "-", c1: "-"}
+  assumed: the Wylie and Streeter c1 forms (1 - nu/2, 1 - nu^2) were not confirmed from two public sources
+  source: {type: textbook, ref: Wylie and Streeter (1993), thin-walled pipe anchored at its upstream end, c1 = 1 - nu/2}
+  hand_calculation: 1 - 0.3/2 = 0.85.
+
+- id: joukowsky-head-a1000-dv1
+  function: digitalmodel.water_pipelines.rising_main:joukowsky_head_rise
+  call: digitalmodel.water_pipelines.rising_main:joukowsky_head_rise
+  kwargs: {wave_speed_m_s: 1000.0, velocity_change_m_s: 1.0}
+  expected: {dH: 101.9716213}
+  tolerance: {rel: 1.0e-9}
+  units: {wave_speed_m_s: m/s, velocity_change_m_s: m/s, dH: m}
+  source: {type: textbook, ref: Joukowsky dp = rho a dV (Wikipedia Water hammer; FIU transient-flow notes), dH = dp/(rho g)}
+  hand_calculation: 1000 x 1 / 9.80665 = 101.9716 m.
+
+- id: joukowsky-pressure-hipps
+  function: digitalmodel.subsea.hipps.pressure_surge:joukowsky_rise
+  call: digitalmodel.subsea.hipps.pressure_surge:joukowsky_rise
+  kwargs: {density: 998.2, acoustic_speed: 1000.0, velocity_change: 1.0}
+  expected: {dp: 998200.0}
+  tolerance: {rel: 1.0e-12}
+  units: {density: kg/m3, acoustic_speed: m/s, velocity_change: m/s, dp: Pa}
+  source: {type: textbook, ref: Joukowsky dp = rho a dV}
+  hand_calculation: 998.2 x 1000 x 1 = 998200 Pa.
+
+- id: joukowsky-numpy-int64
+  function: digitalmodel.water_pipelines.rising_main:joukowsky_head_rise
+  adapter: refusal
+  inputs:
+    call: digitalmodel.water_pipelines.rising_main:joukowsky_head_rise
+    kwargs: {wave_speed_m_s: {int64: 1000}, velocity_change_m_s: 1.0}
+  expected: {refused: false, result: 101.9716213}
+  tolerance: {rel: 1.0e-9}
+  units: {call: "-", kwargs: "-", wave_speed_m_s: m/s, velocity_change_m_s: m/s, refused: "-", result: m}
+  source: {type: hand_calculation, ref: as joukowsky-head-a1000-dv1 with a numpy.int64 wave speed}
+  hand_calculation: numpy.int64(1000) m/s must give 101.9716 m, not a refusal.
+
+- id: pipe-period-2km
+  function: digitalmodel.water_pipelines.rising_main:pipe_period
+  call: digitalmodel.water_pipelines.rising_main:pipe_period
+  kwargs: {length_m: 2000.0, wave_speed_m_s: 1216.971769}
+  expected: {T: 3.286846995}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, wave_speed_m_s: m/s, T: s}
+  source: {type: textbook, ref: pipe period 2 L / a (TU Delft CT5550)}
+  hand_calculation: 2 x 2000 / 1216.97 = 3.28685 s.
+
+- id: surge-screen-rapid-closure
+  function: digitalmodel.water_pipelines.rising_main:surge_screen
+  call: digitalmodel.water_pipelines.rising_main:surge_screen
+  kwargs: {length_m: 2000.0, diameter_m: 0.5, wall_m: 0.01,
+           material: {new: "digitalmodel.water_pipelines.rising_main:PipeMaterial", args: [steel, 207.0e+9, 0.3, "benchmark input"]},
+           support: anchored_throughout, velocity_change_m_s: 1.5, closure_time_s: 2.0,
+           steady_head_m: 50.0, allowable_head_m: 250.0, friction_head_m: 5.0}
+  outputs: {a: wave_speed_m_s, jh: joukowsky_head_m, cls: closure_class, needed: transient_analysis_needed}
+  expected: {a: 1216.971769, jh: 186.1448765, cls: rapid, needed: true}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, diameter_m: m, wall_m: m, material: "-", support: "-", velocity_change_m_s: m/s,
+          closure_time_s: s, steady_head_m: m, allowable_head_m: m, friction_head_m: m,
+          a: m/s, jh: m, cls: "-", needed: "-"}
+  source: {type: textbook, ref: Joukowsky rise for closure within 2 L / a}
+  hand_calculation: >-
+    a = 1216.97 m/s (c1 = 1 - 0.3^2 = 0.91), 2L/a = 3.287 s > 2 s so rapid; dH = 1216.97 x 1.5 /
+    9.80665 = 186.145 m; down-surge 50 - 186 = -136 m < -5 m, so a transient analysis is needed.
+
+- id: surge-screen-slow-closure-michaud
+  function: digitalmodel.water_pipelines.rising_main:surge_screen
+  call: digitalmodel.water_pipelines.rising_main:surge_screen
+  kwargs: {length_m: 2000.0, diameter_m: 0.5, wall_m: 0.01,
+           material: {new: "digitalmodel.water_pipelines.rising_main:PipeMaterial", args: [steel, 207.0e+9, 0.3, "benchmark input"]},
+           support: anchored_throughout, velocity_change_m_s: 1.5, closure_time_s: 30.0}
+  outputs: {cls: closure_class, dh: estimated_head_rise_m}
+  expected: {cls: slow, dh: 20.39432426}
+  tolerance: {rel: 1.0e-9}
+  units: {length_m: m, diameter_m: m, wall_m: m, material: "-", support: "-", velocity_change_m_s: m/s,
+          closure_time_s: s, cls: "-", dh: m}
+  source: {type: textbook, ref: Michaud slow-closure estimate dH = 2 L dV / (g t_c), t_c > 2 L / a}
+  hand_calculation: 2 x 2000 x 1.5 / (9.80665 x 30) = 20.3943 m < Joukowsky 186.1 m.
+
+# ===========================================================================
+# Corrosion allowance and remaining life (corrosion_allowance)
+# ===========================================================================
+- id: ca-allowance-coating-credit
+  function: digitalmodel.corrosion_allowance.allowance:allowance_from_rate
+  call: digitalmodel.corrosion_allowance.allowance:allowance_from_rate
+  kwargs: {rate_mm_per_yr: 0.4, design_life_yr: 25.0, coating_credit_yr: 5.0}
+  expected: {CA: 8.0}
+  tolerance: {rel: 1.0e-12}
+  units: {rate_mm_per_yr: mm/yr, design_life_yr: yr, coating_credit_yr: yr, CA: mm}
+  source: {type: hand_calculation, ref: allowance = rate x (life - coating credit)}
+  hand_calculation: 0.4 x (25 - 5) = 8.0 mm.
+
+- id: ca-allowance-credit-exceeds-life
+  function: digitalmodel.corrosion_allowance.allowance:allowance_from_rate
+  call: digitalmodel.corrosion_allowance.allowance:allowance_from_rate
+  kwargs: {rate_mm_per_yr: 0.4, design_life_yr: 25.0, coating_credit_yr: 30.0}
+  expected: {CA: 0.0}
+  tolerance: {abs: 0.0}
+  units: {rate_mm_per_yr: mm/yr, design_life_yr: yr, coating_credit_yr: yr, CA: mm}
+  source: {type: hand_calculation, ref: credit capped at the life (documented)}
+  hand_calculation: max(25 - 30, 0) x 0.4 = 0.
+
+- id: ca-allowance-bool-rate-refused
+  function: digitalmodel.corrosion_allowance.allowance:allowance_from_rate
+  adapter: refusal
+  inputs:
+    call: digitalmodel.corrosion_allowance.allowance:allowance_from_rate
+    kwargs: {rate_mm_per_yr: true, design_life_yr: 25.0}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", rate_mm_per_yr: mm/yr, design_life_yr: yr, refused: "-"}
+  source: {type: hand_calculation, ref: a Boolean is not a rate}
+  hand_calculation: rate = True must be refused, not read as 1 mm/yr (25 mm allowance).
+
+- id: ca-norsok-splash-thick-30yr
+  function: digitalmodel.corrosion_allowance.allowance:norsok_splash_allowance
+  call: digitalmodel.corrosion_allowance.allowance:norsok_splash_allowance
+  kwargs: {design_life_yr: 30.0, coating: thick}
+  outputs: {CA: "0", governs: "1"}
+  expected: {CA: 8.0, governs: rate}
+  tolerance: {rel: 1.0e-12}
+  units: {design_life_yr: yr, coating: "-", CA: mm, governs: "-"}
+  assumed: NORSOK M-001 splash-zone values (0.4 mm/yr, X = 10 yr thick coating) not confirmed from two public sources
+  source: {type: standard, ref: NORSOK M-001 (rev. 5, 2014) sec. 4.3.4}
+  hand_calculation: (30 - 10) x 0.4 = 8.0 mm.
+
+- id: ca-norsok-splash-thin-10yr
+  function: digitalmodel.corrosion_allowance.allowance:norsok_splash_allowance
+  call: digitalmodel.corrosion_allowance.allowance:norsok_splash_allowance
+  kwargs: {design_life_yr: 10.0, coating: thin}
+  outputs: {CA: "0", governs: "1"}
+  expected: {CA: 5.0, governs: code minimum}
+  tolerance: {rel: 1.0e-12}
+  units: {design_life_yr: yr, coating: "-", CA: mm, governs: "-"}
+  assumed: NORSOK M-001 thin-coating minimum 5 mm not confirmed from two public sources
+  source: {type: standard, ref: NORSOK M-001 (rev. 5, 2014) sec. 4.3.4}
+  hand_calculation: (10 - 5) x 0.4 = 2 mm < 5 mm minimum, so 5 mm.
+
+- id: ca-remaining-life-half-life-governs
+  function: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  call: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  kwargs: {t_previous_mm: 12.0, t_actual_mm: 11.0, years_between: 5.0, t_required_mm: 8.0}
+  outputs: {rate: rate_mm_per_yr, life: plan.remaining_life_years, interval: plan.next_inspection_interval_years}
+  expected: {rate: 0.2, life: 15.0, interval: 7.5}
+  tolerance: {rel: 1.0e-12}
+  units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, rate: mm/yr, life: yr, interval: yr}
+  source:
+    type: standard
+    ref: API 570 7.1.1 (rate, remaining life) and 6.3 (thickness interval the lesser of half the remaining life and the class maximum, Class 2 = 10 yr)
+  hand_calculation: rate (12 - 11)/5 = 0.2 mm/yr; life (11 - 8)/0.2 = 15 yr; interval min(7.5, 10) = 7.5 yr.
+
+- id: ca-remaining-life-class-max-governs
+  function: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  call: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  kwargs: {t_previous_mm: 12.0, t_actual_mm: 11.9, years_between: 5.0, t_required_mm: 8.0}
+  outputs: {life: plan.remaining_life_years, interval: plan.next_inspection_interval_years}
+  expected: {life: 195.0, interval: 10.0}
+  tolerance: {rel: 1.0e-9}
+  units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, life: yr, interval: yr}
+  source: {type: standard, ref: API 570 6.3, Class 2 thickness interval maximum 10 yr}
+  hand_calculation: rate 0.1/5 = 0.02 mm/yr; life 3.9/0.02 = 195 yr; half 97.5 > 10, interval 10 yr.
+
+- id: ca-remaining-life-zero-rate
+  function: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  call: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  kwargs: {t_previous_mm: 11.0, t_actual_mm: 11.0, years_between: 5.0, t_required_mm: 8.0}
+  outputs: {life: plan.remaining_life_years, interval: plan.next_inspection_interval_years}
+  expected: {life: null, interval: 10.0}
+  tolerance: {rel: 1.0e-12}
+  units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, life: yr, interval: yr}
+  source: {type: standard, ref: API 570 6.3; zero rate gives unbounded life (documented as None), interval the class maximum}
+  hand_calculation: rate 0; life unbounded; interval 10 yr.
+
+- id: ca-remaining-life-at-tmin
+  function: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  call: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  kwargs: {t_previous_mm: 9.0, t_actual_mm: 8.0, years_between: 5.0, t_required_mm: 8.0}
+  outputs: {life: plan.remaining_life_years, interval: plan.next_inspection_interval_years, status: plan.screening_status}
+  expected: {life: 0.0, interval: 0.0, status: fail}
+  tolerance: {abs: 0.0}
+  units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, life: yr, interval: yr, status: "-"}
+  source: {type: standard, ref: API 570 7.1.1, t_actual = t_required leaves no life}
+  hand_calculation: (8 - 8)/0.2 = 0 yr; fail.
+
+- id: ca-thickness-gain-refused
+  function: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  adapter: refusal
+  inputs:
+    call: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+    kwargs: {t_previous_mm: 11.0, t_actual_mm: 11.5, years_between: 5.0, t_required_mm: 8.0}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, refused: "-"}
+  source: {type: hand_calculation, ref: a wall gain is a measurement problem (documented refusal)}
+  hand_calculation: 11.0 -> 11.5 mm must be refused.
+
+- id: ca-remaining-life-numpy-int64
+  function: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  call: digitalmodel.corrosion_allowance.remaining_life:remaining_life_api570
+  kwargs: {t_previous_mm: {int64: 12}, t_actual_mm: {int64: 11}, years_between: {int64: 5}, t_required_mm: {int64: 8}}
+  outputs: {life: plan.remaining_life_years}
+  expected: {life: 15.0}
+  tolerance: {rel: 1.0e-12}
+  units: {t_previous_mm: mm, t_actual_mm: mm, years_between: yr, t_required_mm: mm, life: yr}
+  source: {type: hand_calculation, ref: as ca-remaining-life-half-life-governs with numpy.int64 inputs}
+  hand_calculation: 15 yr.
+
+- id: ca-b314-pressure-wall-E0p8
+  function: digitalmodel.corrosion_allowance.allowance:b314_pressure_wall
+  call: digitalmodel.corrosion_allowance.allowance:b314_pressure_wall
+  kwargs: {p_internal_mpa: 10.0, outer_diameter_mm: 323.9, smys_mpa: 448.0, weld_joint_factor: 0.8}
+  expected: {t: 6.275964162}
+  tolerance: {rel: 1.0e-9}
+  units: {p_internal_mpa: MPa, outer_diameter_mm: mm, smys_mpa: MPa, weld_joint_factor: "-", t: mm}
+  source: {type: standard, ref: ASME B31.4 403.2.1 and 49 CFR 195.106, S = 0.72 E SMYS; E = 0.80 furnace lap welded (195.106(e))}
+  hand_calculation: 10 x 323.9 / (2 x 0.72 x 0.8 x 448) = 3239 / 516.096 = 6.27596 mm.
+
+- id: ca-b314-nominal-wall-nan-refused
+  function: digitalmodel.corrosion_allowance.allowance:b314_nominal_wall
+  adapter: refusal
+  inputs:
+    call: digitalmodel.corrosion_allowance.allowance:b314_nominal_wall
+    kwargs: {pressure_wall_mm: .nan, allowance_mm: 3.0}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", pressure_wall_mm: mm, allowance_mm: mm, refused: "-"}
+  source: {type: hand_calculation, ref: NaN is not a wall thickness}
+  hand_calculation: NaN pressure wall must be refused; returning NaN hides the bad input.
+
+# ===========================================================================
+# Materials: API 5L, EN 10025-2 and IACS grade strengths; ASME B36.10M line pipe
+# ===========================================================================
+- id: mat-api5l-x52
+  function: digitalmodel.materials.grades:get
+  call: digitalmodel.materials.grades:get
+  kwargs: {name: X52}
+  outputs: {smys: smys_mpa, smts: smts_mpa}
+  expected: {smys: 360.0, smts: 460.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smys: MPa, smts: MPa}
+  source: {type: published_table, ref: "API 5L 46th ed. Table 7 (PSL2) L360/X52; manufacturer datasheets (Octal Steel X52 sheet)"}
+  hand_calculation: Table value 360 / 460 MPa.
+
+- id: mat-api5l-x65
+  function: digitalmodel.materials.grades:get
+  call: digitalmodel.materials.grades:get
+  kwargs: {name: X65}
+  outputs: {smys: smys_mpa, smts: smts_mpa}
+  expected: {smys: 450.0, smts: 535.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smys: MPa, smts: MPa}
+  source: {type: published_table, ref: "API 5L Table 7 L450/X65; Mannesmann L450M/X65M page; Sanon Pipe table"}
+  hand_calculation: Table value 450 / 535 MPa.
+
+- id: mat-api5l-x70
+  function: digitalmodel.materials.grades:get
+  call: digitalmodel.materials.grades:get
+  kwargs: {name: X70}
+  outputs: {smys: smys_mpa, smts: smts_mpa}
+  expected: {smys: 485.0, smts: 570.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smys: MPa, smts: MPa}
+  source: {type: published_table, ref: "API 5L Table 7 L485/X70; Sanon Pipe table; Octal Steel datasheet"}
+  hand_calculation: Table value 485 / 570 MPa.
+
+- id: mat-api5l-x80
+  function: digitalmodel.materials.grades:get
+  call: digitalmodel.materials.grades:get
+  kwargs: {name: X80}
+  outputs: {smys: smys_mpa, smts: smts_mpa}
+  expected: {smys: 555.0, smts: 625.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smys: MPa, smts: MPa}
+  source: {type: published_table, ref: "API 5L Table 7 L555/X80; Mannesmann L555M/X80M page"}
+  hand_calculation: Table value 555 / 625 MPa.
+
+- id: mat-api5l-x80-psl1-refused
+  function: digitalmodel.materials.grades:smts_mpa
+  adapter: refusal
+  inputs:
+    call: digitalmodel.materials.grades:smts_mpa
+    kwargs: {name: X80, psl: PSL1}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", name: "-", psl: "-", refused: "-"}
+  source: {type: published_table, ref: API 5L PSL1 grades stop at L485/X70}
+  hand_calculation: No PSL1 X80; must refuse rather than substitute PSL2.
+
+- id: mat-en10025-s355-tensile-3-16mm
+  function: digitalmodel.materials.grades:smts_mpa
+  call: digitalmodel.materials.grades:smts_mpa
+  kwargs: {name: S355}
+  expected: {smts: 470.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smts: MPa}
+  source:
+    type: published_table
+    ref: >-
+      EN 10025-2 tensile Rm for S355: 510-680 MPa below 3 mm, 470-630 MPa for 3 to 100 mm
+      (values as quoted by Salzgitter Flachstahl and Metinvest grade sheets)
+  hand_calculation: >-
+    The registry labels its EN 10025-2 rows "t <= 16 mm". For 3 < t <= 16 mm the minimum
+    tensile strength is 470 MPa; 510 MPa holds only below 3 mm.
+
+- id: mat-en10025-s275-tensile-3-16mm
+  function: digitalmodel.materials.grades:smts_mpa
+  call: digitalmodel.materials.grades:smts_mpa
+  kwargs: {name: S275}
+  expected: {smts: 410.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smts: MPa}
+  source:
+    type: published_table
+    ref: >-
+      EN 10025-2 Rm for S275: 430-580 MPa below 3 mm, 410-560 MPa for 3 to 100 mm (thyssenkrupp
+      S275JR product sheet; Metinvest grade sheet)
+  hand_calculation: For 3 < t <= 16 mm the minimum tensile strength is 410 MPa; 430 MPa holds only below 3 mm.
+
+- id: mat-en10025-s355-yield
+  function: digitalmodel.materials.grades:smys_mpa
+  call: digitalmodel.materials.grades:smys_mpa
+  kwargs: {name: S355}
+  expected: {smys: 355.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smys: MPa}
+  source: {type: published_table, ref: "EN 10025-2 ReH t <= 16 mm (Salzgitter; Metinvest)"}
+  hand_calculation: 355 MPa.
+
+- id: mat-iacs-ah36-yield
+  function: digitalmodel.materials.grades:smys_mpa
+  call: digitalmodel.materials.grades:smys_mpa
+  kwargs: {name: AH36}
+  expected: {smys: 355.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smys: MPa}
+  source: {type: standard, ref: IACS UR W11 higher-strength grades 315 / 355 / 390 MPa (grade number from the rounded yield)}
+  hand_calculation: AH36 = 355 MPa.
+
+- id: mat-iacs-ah36-tensile
+  function: digitalmodel.materials.grades:smts_mpa
+  call: digitalmodel.materials.grades:smts_mpa
+  kwargs: {name: AH36}
+  expected: {smts: 490.0}
+  tolerance: {rel: 1.0e-12}
+  units: {name: "-", smts: MPa}
+  assumed: IACS UR W11 tensile range 490-630 MPa for grade 36 not confirmed from two public sources
+  source: {type: standard, ref: IACS UR W11 Table, grade 36 tensile 490-630 MPa}
+  hand_calculation: Lower bound 490 MPa.
+
+- id: lp-nps4-sch40
+  function: digitalmodel.materials.line_pipe:line_pipe
+  call: digitalmodel.materials.line_pipe:line_pipe
+  args: [X52]
+  kwargs: {nps: 4.0, schedule: SCH 40}
+  outputs: {od: od_in, wt: wt_in, id: id_in, w: weight_lb_ft}
+  expected: {od: 4.5, wt: 0.237, id: 4.026, w: 10.80}
+  tolerance: {od: {rel: 1.0e-12}, wt: {rel: 1.0e-12}, id: {rel: 1.0e-12}, w: {rel: 1.0e-3}}
+  units: {nps: in, schedule: "-", od: in, wt: in, id: in, w: lb/ft}
+  source:
+    type: published_table
+    ref: ASME B36.10M NPS 4 Sch 40 (mfe-is.com pipe schedule chart; NRC ML12090A666 dimensions); weight = 10.69 (D - t) t
+  hand_calculation: ID = 4.500 - 2 x 0.237 = 4.026 in; 10.69 x 4.263 x 0.237 = 10.80 lb/ft.
+
+- id: lp-nps8-sch80
+  function: digitalmodel.materials.line_pipe:line_pipe
+  call: digitalmodel.materials.line_pipe:line_pipe
+  args: [X52]
+  kwargs: {nps: 8.0, schedule: SCH 80}
+  outputs: {wt: wt_in, id: id_in, w: weight_lb_ft}
+  expected: {wt: 0.5, id: 7.625, w: 43.43}
+  tolerance: {wt: {rel: 1.0e-12}, id: {rel: 1.0e-12}, w: {rel: 1.0e-3}}
+  units: {nps: in, schedule: "-", wt: in, id: in, w: lb/ft}
+  source: {type: published_table, ref: ASME B36.10M NPS 8 Sch 80 (mfe-is.com chart); weight = 10.69 (D - t) t}
+  hand_calculation: ID 8.625 - 1.000 = 7.625 in; 10.69 x 8.125 x 0.5 = 43.43 lb/ft.
+
+- id: lp-nps12-std
+  function: digitalmodel.materials.line_pipe:line_pipe
+  call: digitalmodel.materials.line_pipe:line_pipe
+  args: [X52]
+  kwargs: {nps: 12.0, schedule: STD}
+  outputs: {wt: wt_in, id: id_in, w: weight_lb_ft}
+  expected: {wt: 0.375, id: 12.0, w: 49.61}
+  tolerance: {wt: {rel: 1.0e-12}, id: {rel: 1.0e-12}, w: {rel: 1.0e-3}}
+  units: {nps: in, schedule: "-", wt: in, id: in, w: lb/ft}
+  source: {type: published_table, ref: ASME B36.10M NPS 12 STD (mfe-is.com chart); weight = 10.69 (D - t) t}
+  hand_calculation: ID 12.75 - 0.75 = 12.000 in; 10.69 x 12.375 x 0.375 = 49.61 lb/ft.
+
+- id: lp-nps24-sch40
+  function: digitalmodel.materials.line_pipe:line_pipe
+  call: digitalmodel.materials.line_pipe:line_pipe
+  args: [X52]
+  kwargs: {nps: 24.0, schedule: SCH 40}
+  outputs: {wt: wt_in, id: id_in, w: weight_lb_ft}
+  expected: {wt: 0.688, id: 22.624, w: 171.45}
+  tolerance: {wt: {rel: 1.0e-12}, id: {rel: 1.0e-12}, w: {rel: 1.0e-3}}
+  units: {nps: in, schedule: "-", wt: in, id: in, w: lb/ft}
+  source: {type: published_table, ref: ASME B36.10M NPS 24 Sch 40 (mfe-is.com chart); weight = 10.69 (D - t) t}
+  hand_calculation: ID 24 - 1.376 = 22.624 in; 10.69 x 23.312 x 0.688 = 171.45 lb/ft.
+
+- id: lp-numpy-int64-nps
+  function: digitalmodel.materials.line_pipe:line_pipe
+  call: digitalmodel.materials.line_pipe:line_pipe
+  args: [X52]
+  kwargs: {nps: {int64: 4}, schedule: SCH 40}
+  outputs: {wt: wt_in}
+  expected: {wt: 0.237}
+  tolerance: {rel: 1.0e-12}
+  units: {nps: in, schedule: "-", wt: in}
+  source: {type: published_table, ref: as lp-nps4-sch40 with NPS a numpy.int64}
+  hand_calculation: 0.237 in.
+
+- id: lp-nan-od-refused
+  function: digitalmodel.materials.line_pipe:line_pipe
+  adapter: refusal
+  inputs:
+    call: digitalmodel.materials.line_pipe:line_pipe
+    kwargs: {grade: X52, od_in: .nan, wt_in: 0.5}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", grade: "-", od_in: in, wt_in: in, refused: "-"}
+  source: {type: hand_calculation, ref: NaN is not a diameter}
+  hand_calculation: A NaN outside diameter must be refused; LinePipe checks od_in <= 0, which NaN passes.
+
+- id: lp-unknown-schedule-refused
+  function: digitalmodel.materials.line_pipe:line_pipe
+  adapter: refusal
+  inputs:
+    call: digitalmodel.materials.line_pipe:line_pipe
+    kwargs: {grade: X52, nps: 26.0, schedule: SCH 40}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", grade: "-", nps: in, schedule: "-", refused: "-"}
+  source: {type: published_table, ref: ASME B36.10M lists no Sch 40 for NPS 26}
+  hand_calculation: Not tabulated; must raise, not invent a wall.
+
+# ===========================================================================
+# Thermal resistance networks and convection (thermal.lumped_network)
+# Incropera, Fundamentals of Heat and Mass Transfer, 7th ed., ch. 3, 7, 8
+# ===========================================================================
+- id: heat-plane-wall
+  function: digitalmodel.thermal.lumped_network:plane_wall_resistance
+  call: digitalmodel.thermal.lumped_network:plane_wall_resistance
+  kwargs: {thickness: 0.2, conductivity: 0.8, area: 10.0}
+  expected: {R: 0.025}
+  tolerance: {rel: 1.0e-12}
+  units: {thickness: m, conductivity: W/(m K), area: m2, R: K/W}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 3.6, R = L/(k A)}
+  hand_calculation: 0.2 / (0.8 x 10) = 0.025 K/W.
+
+- id: heat-cylinder-shell
+  function: digitalmodel.thermal.lumped_network:cylinder_resistance
+  call: digitalmodel.thermal.lumped_network:cylinder_resistance
+  kwargs: {inner_radius: 0.05, outer_radius: 0.06, conductivity: 45.0, length: 1.0}
+  expected: {R: 0.0006448305999}
+  tolerance: {rel: 1.0e-9}
+  units: {inner_radius: m, outer_radius: m, conductivity: W/(m K), length: m, R: K/W}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 3.33, R = ln(r2/r1)/(2 pi k L)}
+  hand_calculation: ln(1.2) / (2 pi x 45 x 1) = 0.1823216 / 282.7433 = 6.44831e-4 K/W.
+
+- id: heat-dittus-boelter-heating
+  function: digitalmodel.thermal.lumped_network:dittus_boelter
+  call: digitalmodel.thermal.lumped_network:dittus_boelter
+  kwargs: {reynolds: 20000.0, prandtl: 0.7, conductivity: 0.026, hydraulic_diameter: 0.008333, length: 0.2, fluid_mode: heating}
+  outputs: {nu: nusselt, h: h_w_m2k}
+  expected: {nu: 55.02892749, h: 171.6971217}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", prandtl: "-", conductivity: W/(m K), hydraulic_diameter: m, length: m, fluid_mode: "-",
+          nu: "-", h: W/(m2 K)}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 8.60, Nu = 0.023 Re^0.8 Pr^0.4 (heating)}
+  hand_calculation: 0.023 x 20000^0.8 x 0.7^0.4 = 0.023 x 2759.459 x 0.867044 = 55.0289; h = 55.0289 x 0.026 / 0.008333 = 171.697.
+
+- id: heat-dittus-boelter-low-re-refused
+  function: digitalmodel.thermal.lumped_network:dittus_boelter
+  adapter: refusal
+  inputs:
+    call: digitalmodel.thermal.lumped_network:dittus_boelter
+    kwargs: {reynolds: 9000.0, prandtl: 0.7, conductivity: 0.026, hydraulic_diameter: 0.008333, length: 0.2, fluid_mode: heating}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", reynolds: "-", prandtl: "-", conductivity: W/(m K), hydraulic_diameter: m,
+          length: m, fluid_mode: "-", refused: "-"}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 8.60 range Re >= 10000}
+  hand_calculation: Re = 9000 is below the range; refuse.
+
+- id: heat-gnielinski-re1e4-pr5
+  function: digitalmodel.thermal.lumped_network:gnielinski
+  call: digitalmodel.thermal.lumped_network:gnielinski
+  kwargs: {reynolds: 10000.0, prandtl: 5.0, conductivity: 0.6, hydraulic_diameter: 0.02, length: 1.0}
+  outputs: {nu: nusselt, h: h_w_m2k}
+  expected: {nu: 69.91247151, h: 2097.374145}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", prandtl: "-", conductivity: W/(m K), hydraulic_diameter: m, length: m, nu: "-", h: W/(m2 K)}
+  source: {type: textbook, ref: Incropera 7th ed. eqs. 8.21 (Petukhov f) and 8.62 (Gnielinski)}
+  hand_calculation: >-
+    f = (0.790 ln 1e4 - 1.64)^-2 = 0.031618; Nu = (f/8)(Re - 1000) Pr / (1 + 12.7 sqrt(f/8) (Pr^(2/3) - 1))
+    = 69.9125; h = 69.9125 x 0.6 / 0.02 = 2097.37 W/(m2 K).
+
+- id: heat-flat-plate-laminar
+  function: digitalmodel.thermal.lumped_network:flat_plate_laminar
+  call: digitalmodel.thermal.lumped_network:flat_plate_laminar
+  kwargs: {reynolds: 100000.0, prandtl: 0.7, conductivity: 0.026, length: 0.5}
+  outputs: {nu: nusselt, h: h_w_m2k}
+  expected: {nu: 186.4378529, h: 9.69476835}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", prandtl: "-", conductivity: W/(m K), length: m, nu: "-", h: W/(m2 K)}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 7.30, mean Nu = 0.664 Re^0.5 Pr^(1/3)}
+  hand_calculation: 0.664 x 316.2278 x 0.887904 = 186.438; h = 186.438 x 0.026 / 0.5 = 9.6948.
+
+- id: heat-flat-plate-mixed
+  function: digitalmodel.thermal.lumped_network:flat_plate_turbulent
+  call: digitalmodel.thermal.lumped_network:flat_plate_turbulent
+  kwargs: {reynolds: 1.0e+6, prandtl: 0.7, conductivity: 0.026, length: 1.0}
+  outputs: {nu: nusselt, h: h_w_m2k}
+  expected: {nu: 1299.484954, h: 33.78660879}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", prandtl: "-", conductivity: W/(m K), length: m, nu: "-", h: W/(m2 K)}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 7.38, Nu = (0.037 Re^0.8 - 871) Pr^(1/3), Re_x,c = 5e5}
+  hand_calculation: (0.037 x 63095.73 - 871) x 0.887904 = 1463.54 x 0.887904 = 1299.48.
+
+- id: heat-flat-plate-laminar-numpy-int64
+  function: digitalmodel.thermal.lumped_network:flat_plate_laminar
+  call: digitalmodel.thermal.lumped_network:flat_plate_laminar
+  kwargs: {reynolds: {int64: 100000}, prandtl: 0.7, conductivity: 0.026, length: 0.5}
+  outputs: {nu: nusselt}
+  expected: {nu: 186.4378529}
+  tolerance: {rel: 1.0e-9}
+  units: {reynolds: "-", prandtl: "-", conductivity: W/(m K), length: m, nu: "-"}
+  source: {type: textbook, ref: as heat-flat-plate-laminar with a numpy.int64 Reynolds number}
+  hand_calculation: 186.438.
+
+- id: heat-fin-efficiency
+  function: digitalmodel.thermal.lumped_network:fin_efficiency
+  call: digitalmodel.thermal.lumped_network:fin_efficiency
+  kwargs: {height: 0.025, width: 0.2, thickness: 0.001, conductivity: 200.0, h: 171.69}
+  expected: {eta: 0.7484875139}
+  tolerance: {rel: 1.0e-9}
+  units: {height: m, width: m, thickness: m, conductivity: W/(m K), h: W/(m2 K), eta: "-"}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 3.89, eta = tanh(mL)/(mL), adiabatic tip}
+  hand_calculation: >-
+    m = sqrt(171.69 x 2 (0.201) / (200 x 0.2 x 0.001)) = sqrt(1725.48) = 41.539; mL = 1.03848;
+    eta = tanh(1.03848)/1.03848 = 0.748488.
+
+# ===========================================================================
+# Liquid cooling loop and data-centre air side (thermal.liquid_cooling, thermal.datacenter)
+# ===========================================================================
+- id: cool-coolant-flow-100kw
+  function: digitalmodel.thermal.liquid_cooling:coolant_flow
+  call: digitalmodel.thermal.liquid_cooling:coolant_flow
+  kwargs: {heat_load_w: 100000.0, supply_c: 30.0, return_c: 40.0, cp_j_kgk: 4180.0, density_kg_m3: 995.0}
+  outputs: {m: mass_flow_kg_s, lpm: volume_flow_lpm}
+  expected: {m: 2.392344498, lpm: 144.2619798}
+  tolerance: {rel: 1.0e-9}
+  units: {heat_load_w: W, supply_c: C, return_c: C, cp_j_kgk: J/(kg K), density_kg_m3: kg/m3, m: kg/s, lpm: L/min}
+  source: {type: hand_calculation, ref: steady energy balance Q = m cp dT}
+  hand_calculation: 100000 / (4180 x 10) = 2.392344 kg/s; / 995 x 60000 = 144.262 L/min.
+
+- id: cool-coolant-flow-numpy-int64
+  function: digitalmodel.thermal.liquid_cooling:coolant_flow
+  call: digitalmodel.thermal.liquid_cooling:coolant_flow
+  kwargs: {heat_load_w: {int64: 100000}, supply_c: {int64: 30}, return_c: {int64: 40}, cp_j_kgk: 4180.0, density_kg_m3: 995.0}
+  outputs: {m: mass_flow_kg_s}
+  expected: {m: 2.392344498}
+  tolerance: {rel: 1.0e-9}
+  units: {heat_load_w: W, supply_c: C, return_c: C, cp_j_kgk: J/(kg K), density_kg_m3: kg/m3, m: kg/s}
+  source: {type: hand_calculation, ref: as cool-coolant-flow-100kw with numpy.int64 inputs}
+  hand_calculation: 2.392344 kg/s.
+
+- id: cool-lmtd-counterflow
+  function: digitalmodel.thermal.liquid_cooling:log_mean_temperature_difference
+  call: digitalmodel.thermal.liquid_cooling:log_mean_temperature_difference
+  kwargs: {hot_in_c: 100.0, hot_out_c: 60.0, cold_in_c: 30.0, cold_out_c: 50.0, arrangement: counterflow}
+  expected: {lmtd: 39.15230378}
+  tolerance: {rel: 1.0e-9}
+  units: {hot_in_c: C, hot_out_c: C, cold_in_c: C, cold_out_c: C, arrangement: "-", lmtd: K}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 11.15 and 11.17 (counterflow end differences)}
+  hand_calculation: dT1 = 100 - 50 = 50, dT2 = 60 - 30 = 30; (50 - 30)/ln(50/30) = 39.1523 K.
+
+- id: cool-lmtd-parallel
+  function: digitalmodel.thermal.liquid_cooling:log_mean_temperature_difference
+  call: digitalmodel.thermal.liquid_cooling:log_mean_temperature_difference
+  kwargs: {hot_in_c: 100.0, hot_out_c: 60.0, cold_in_c: 30.0, cold_out_c: 50.0, arrangement: parallel}
+  expected: {lmtd: 30.83390054}
+  tolerance: {rel: 1.0e-9}
+  units: {hot_in_c: C, hot_out_c: C, cold_in_c: C, cold_out_c: C, arrangement: "-", lmtd: K}
+  source: {type: textbook, ref: Incropera 7th ed. eq. 11.15 (parallel-flow end differences)}
+  hand_calculation: dT1 = 70, dT2 = 10; 60/ln 7 = 30.8339 K.
+
+- id: cool-lmtd-temperature-cross-refused
+  function: digitalmodel.thermal.liquid_cooling:log_mean_temperature_difference
+  adapter: refusal
+  inputs:
+    call: digitalmodel.thermal.liquid_cooling:log_mean_temperature_difference
+    kwargs: {hot_in_c: 100.0, hot_out_c: 60.0, cold_in_c: 30.0, cold_out_c: 70.0, arrangement: parallel}
+  expected: {refused: true}
+  units: {call: "-", kwargs: "-", hot_in_c: C, hot_out_c: C, cold_in_c: C, cold_out_c: C, arrangement: "-", refused: "-"}
+  source: {type: textbook, ref: parallel flow cannot have the cold outlet above the hot outlet}
+  hand_calculation: Outlet difference 60 - 70 = -10 K; refuse.
+
+- id: cool-pump-power
+  function: digitalmodel.thermal.liquid_cooling:pump_power
+  call: digitalmodel.thermal.liquid_cooling:pump_power
+  kwargs: {flow_m3_s: 0.05, head_m: 30.0, density_kg_m3: 998.0, efficiency: 0.75}
+  outputs: {ph: hydraulic_power_w, ps: shaft_power_w}
+  expected: {ph: 14680.55505, ps: 19574.0734}
+  tolerance: {rel: 1.0e-9}
+  units: {flow_m3_s: m3/s, head_m: m, density_kg_m3: kg/m3, efficiency: "-", ph: W, ps: W}
+  source: {type: textbook, ref: hydraulic power rho g Q H; shaft power / eta}
+  hand_calculation: 998 x 9.80665 x 0.05 x 30 = 14680.56 W; / 0.75 = 19574.07 W.
+
+- id: dc-rack-mass-flow
+  function: digitalmodel.thermal.datacenter:rack_mass_flow
+  call: digitalmodel.thermal.datacenter:rack_mass_flow
+  kwargs: {power_w: 10000.0, dt_k: 12.0}
+  expected: {m: 0.8283631544}
+  tolerance: {rel: 1.0e-9}
+  units: {power_w: W, dt_k: K, m: kg/s}
+  source: {type: hand_calculation, ref: energy balance m = P / (cp dT), cp air 1006 J/(kg K) (module default)}
+  hand_calculation: 10000 / (1006 x 12) = 0.828363 kg/s.
+
+- id: dc-return-temperature-index
+  function: digitalmodel.thermal.datacenter:rti
+  call: digitalmodel.thermal.datacenter:rti
+  kwargs: {t_return_c: 35.0, t_supply_c: 20.0, dt_equipment_k: 15.0}
+  expected: {rti: 100.0}
+  tolerance: {rel: 1.0e-12}
+  units: {t_return_c: C, t_supply_c: C, dt_equipment_k: K, rti: "%"}
+  source: {type: textbook, ref: Herrlin (2007) RTI = (T_return - T_supply) / dT_equipment x 100 %}
+  hand_calculation: 15 / 15 x 100 = 100 % (no bypass, no recirculation).
+
+# ===========================================================================
+# Engine-room ventilation, ISO 8861:1998 (thermal.iso8861)
+# ===========================================================================
+- id: iso8861-combustion-governs
+  function: digitalmodel.thermal.iso8861:ventilation
+  call: digitalmodel.thermal.iso8861:ventilation
+  args: [[{new: "digitalmodel.thermal.iso8861:HeatSource",
+           kwargs: {name: genset, radiated_kw: 20.0, engine_power_kw: 2000.0, m_ad: 0.002}}]]
+  outputs: {qc: q_combustion_m3s, q: q_total_m3s, gov: governing}
+  expected: {qc: 3.539823009, q: 5.309734513, gov: 1.5 q_c}
+  tolerance: {rel: 1.0e-9}
+  units: {qc: m3/s, q: m3/s, gov: "-"}
+  source:
+    type: standard
+    ref: >-
+      ISO 8861:1998 cl. 5.2 (q_c = P m_ad / rho, m_ad 0.0020 kg/(kW s) four-stroke, rho 1.13 kg/m3)
+      and cl. 5.1 (total at least the larger of q_c + q_h and 1.5 q_c), ISO preview pages
+  hand_calculation: >-
+    q_c = 2000 x 0.0020 / 1.13 = 3.539823 m3/s; q_h = 20 / (1.13 x 1.01 x 12.5) = 1.40191 m3/s;
+    q_c + q_h = 4.94173 < 1.5 q_c = 5.309735 m3/s, so 1.5 q_c governs (any combustion-air credit
+    in q_h only lowers q_c + q_h).
+
+- id: iso8861-heat-governs
+  function: digitalmodel.thermal.iso8861:ventilation
+  call: digitalmodel.thermal.iso8861:ventilation
+  args: [[{new: "digitalmodel.thermal.iso8861:HeatSource",
+           kwargs: {name: genset, radiated_kw: 300.0, engine_power_kw: 2000.0, m_ad: 0.002}}]]
+  outputs: {q: q_total_m3s}
+  expected: {q: 23.15254534}
+  tolerance: {rel: 1.0e-9}
+  units: {q: m3/s}
+  assumed: >-
+    the heat-removal formula with the combustion-air credit q_h = Phi/(rho c dT) - 0.4 q_c is
+    quoted from ISO 8861 in one public source only (a Physics Forums thread); the module omits the credit
+  source: {type: standard, ref: ISO 8861:1998 cl. 5.3 heat-removal airflow}
+  hand_calculation: >-
+    q_h = 300 / (1.13 x 1.01 x 12.5) - 0.4 x 3.539823 = 21.02865 - 1.41593 = 19.61272;
+    q = max(3.539823 + 19.61272, 5.3097) = 23.15255 m3/s (without the credit 24.56847 m3/s).
