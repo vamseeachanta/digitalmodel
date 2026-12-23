@@ -1,0 +1,813 @@
+{
+ "tables": {
+  "scatter_ndbc": {
+   "cells": 19942,
+   "function": "digitalmodel.orcaflex.weather_window.OperabilityInput; marine_ops.installation.operability.weather_window_operability; weather_window.om_workability.access_workability",
+   "axes": {
+    "hs_limit_m": {
+     "values": 169,
+     "min": 0.1,
+     "max": 9.0
+    },
+    "tp_limit_s": {
+     "values": 118,
+     "min": 3.0,
+     "max": 25.0
+    }
+   },
+   "refine_passes": 6,
+   "refine_capped": true,
+   "max_cells": 20000,
+   "invariants_checked": {
+    "no NaN": 19942,
+    "op_pct in [0, 100]": 19942,
+    "higher Hs limit never lowers op_pct": 19824,
+    "higher Tp limit never lowers op_pct": 19773,
+    "op_hs_only_pct in [0, 100]": 19942,
+    "higher Hs limit never lowers op_hs_only_pct": 19824,
+    "higher Tp limit never lowers op_hs_only_pct": 19773,
+    "op_prob_pct in [0, 100]": 19942,
+    "higher Hs limit never lowers op_prob_pct": 19824,
+    "higher Tp limit never lowers op_prob_pct": 19773,
+    "op_prob_hs_only_pct in [0, 100]": 19942,
+    "higher Hs limit never lowers op_prob_hs_only_pct": 19824,
+    "higher Tp limit never lowers op_prob_hs_only_pct": 19773,
+    "op_dm_pct in [0, 100]": 19942,
+    "higher Hs limit never lowers op_dm_pct": 19824,
+    "higher Tp limit never lowers op_dm_pct": 19773,
+    "op_dm_hs_only_pct in [0, 100]": 19942,
+    "higher Hs limit never lowers op_dm_hs_only_pct": 19824,
+    "higher Tp limit never lowers op_dm_hs_only_pct": 19773,
+    "op_pct = op_dm_pct within the 0.1 % rounding": 19942,
+    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 19942,
+    "op_prob_pct = op_dm_pct within the 0.1 % rounding": 19942,
+    "op_prob_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 19942,
+    "Tp limit never raises workability": 19942,
+    "Hs-only workability independent of the Tp limit": 19773,
+    "td_pct in [0, 100]": 19942,
+    "higher Hs limit never lowers td_pct": 19824,
+    "higher Tp limit never lowers td_pct": 19773,
+    "scatter (upper bin edges) never above the time domain": 19942,
+    "scatter = time domain at bin edges": 19942
+   },
+   "invariant_breaks": {
+    "op_pct in [0, 100]": 18676,
+    "op_hs_only_pct in [0, 100]": 18998,
+    "op_pct = op_dm_pct within the 0.1 % rounding": 18676,
+    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 18998
+   },
+   "break_issues": {
+    "op_pct in [0, 100]": 6408,
+    "op_hs_only_pct in [0, 100]": 6408,
+    "op_pct = op_dm_pct within the 0.1 % rounding": 6408,
+    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 6408
+   },
+   "breaks_total": 75348,
+   "break_examples": {
+    "op_pct in [0, 100]": "[{'hs_limit_m': 1.0, 'tp_limit_s': 4.0}] op_pct 300.0",
+    "op_hs_only_pct in [0, 100]": "[{'hs_limit_m': 1.0, 'tp_limit_s': 3.0}] op_hs_only_pct 27000.0",
+    "op_pct = op_dm_pct within the 0.1 % rounding": "[{'hs_limit_m': 1.0, 'tp_limit_s': 4.0}] 300.0 vs 0.03462204270051933",
+    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": "[{'hs_limit_m': 1.0, 'tp_limit_s': 3.0}] 27000.0 vs 3.11598384304674"
+   }
+  },
+  "scatter_default": {
+   "cells": 1400,
+   "function": "digitalmodel.orcaflex.weather_window.OperabilityInput; marine_ops.installation.operability.weather_window_operability",
+   "axes": {
+    "hs_limit_m": {
+     "values": 35,
+     "min": 0.1,
+     "max": 9.0
+    },
+    "tp_limit_s": {
+     "values": 40,
+     "min": 3.0,
+     "max": 25.0
+    }
+   },
+   "refine_passes": 0,
+   "refine_capped": false,
+   "max_cells": 20000,
+   "invariants_checked": {
+    "no NaN": 1400,
+    "op_pct in [0, 100]": 1400,
+    "higher Hs limit never lowers op_pct": 1360,
+    "higher Tp limit never lowers op_pct": 1365,
+    "op_hs_only_pct in [0, 100]": 1400,
+    "higher Hs limit never lowers op_hs_only_pct": 1360,
+    "higher Tp limit never lowers op_hs_only_pct": 1365,
+    "op_prob_pct in [0, 100]": 1400,
+    "higher Hs limit never lowers op_prob_pct": 1360,
+    "higher Tp limit never lowers op_prob_pct": 1365,
+    "op_prob_hs_only_pct in [0, 100]": 1400,
+    "higher Hs limit never lowers op_prob_hs_only_pct": 1360,
+    "higher Tp limit never lowers op_prob_hs_only_pct": 1365,
+    "op_dm_pct in [0, 100]": 1400,
+    "higher Hs limit never lowers op_dm_pct": 1360,
+    "higher Tp limit never lowers op_dm_pct": 1365,
+    "op_dm_hs_only_pct in [0, 100]": 1400,
+    "higher Hs limit never lowers op_dm_hs_only_pct": 1360,
+    "higher Tp limit never lowers op_dm_hs_only_pct": 1365,
+    "op_pct = op_dm_pct within the 0.1 % rounding": 1400,
+    "op_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 1400,
+    "op_prob_pct = op_dm_pct within the 0.1 % rounding": 1400,
+    "op_prob_hs_only_pct = op_dm_hs_only_pct within the 0.1 % rounding": 1400,
+    "Tp limit never raises workability": 1400,
+    "Hs-only workability independent of the Tp limit": 1365
+   },
+   "invariant_breaks": {
+    "op_dm_pct in [0, 100]": 140,
+    "op_dm_hs_only_pct in [0, 100]": 400
+   },
+   "break_issues": {
+    "op_dm_pct in [0, 100]": 6409,
+    "op_dm_hs_only_pct in [0, 100]": 6409
+   },
+   "breaks_total": 540,
+   "break_examples": {
+    "op_dm_pct in [0, 100]": "[{'hs_limit_m': 6.0, 'tp_limit_s': 16.0}] op_dm_pct 100.00000000000003",
+    "op_dm_hs_only_pct in [0, 100]": "[{'hs_limit_m': 6.0, 'tp_limit_s': 3.0}] op_dm_hs_only_pct 100.00000000000003"
+   }
+  },
+  "persistence": {
+   "cells": 15990,
+   "function": "digitalmodel.weather_window.workflow.assess_weather_window; orcaflex.weather_window.WoWEstimate.replay_wow_hours; marine_ops.installation.weather_downtime.find_persistence_window",
+   "axes": {
+    "hs_limit_m": {
+     "values": 41,
+     "min": 0.5,
+     "max": 8.0
+    },
+    "duration_h": {
+     "values": 30,
+     "min": 1.0,
+     "max": 168.0
+    },
+    "contingency_h": {
+     "values": 13,
+     "min": 0.0,
+     "max": 48.0
+    }
+   },
+   "refine_passes": 2,
+   "refine_capped": true,
+   "max_cells": 16000,
+   "invariants_checked": {
+    "no NaN": 15990,
+    "workability_pct in [0, 100]": 15990,
+    "calm_hours_pct in [0, 100]": 15990,
+    "workability <= calm hours": 15990,
+    "higher Hs limit never lowers workability": 15600,
+    "higher Hs limit never lowers calm hours": 15600,
+    "higher Hs limit never shortens the longest window": 15600,
+    "longer operation never raises workability": 15457,
+    "longer operation never raises the number of usable windows": 15457,
+    "calm hours independent of duration_h (down)": 15457,
+    "calm hours independent of duration_h (up)": 15457,
+    "longer operation never brings the first usable window earlier": 12424,
+    "longer operation never shortens the mean wait": 12424,
+    "more contingency never raises workability": 14760,
+    "more contingency never raises the number of usable windows": 14760,
+    "calm hours independent of contingency_h (down)": 14760,
+    "calm hours independent of contingency_h (up)": 14760,
+    "more contingency never brings the first usable window earlier": 11872,
+    "more contingency never shortens the mean wait": 11872,
+    "higher Hs limit never lengthens the mean wait": 12510,
+    "fits = (longest window >= T_POP + T_C)": 15990,
+    "usable windows <= windows": 15990,
+    "mean wait NaN exactly when no window fits": 15990,
+    "outputs depend on T_POP + T_C only": 9430,
+    "a strictly-below window is also an at-or-below window": 15990,
+    "strict first start not before the inclusive first start": 15990,
+    "higher Hs limit never delays the first strict window": 12510,
+    "longer operation never brings the first strict window earlier": 12424
+   },
+   "invariant_breaks": {
+    "longer operation never shortens the mean wait": 129,
+    "more contingency never shortens the mean wait": 92,
+    "higher Hs limit never lengthens the mean wait": 71
+   },
+   "break_issues": {
+    "longer operation never shortens the mean wait": 6410,
+    "more contingency never shortens the mean wait": 6410,
+    "higher Hs limit never lengthens the mean wait": 6410
+   },
+   "breaks_total": 292,
+   "break_examples": {
+    "longer operation never shortens the mean wait": "[{'hs_limit_m': 1.4375, 'duration_h': 21.0, 'contingency_h': 0.0}, {'hs_limit_m': 1.4375, 'duration_h': 24.0, 'contingency_h': 0.0}] mean_wait_h 245.174 -> 239.859 as duration_h increases",
+    "more contingency never shortens the mean wait": "[{'hs_limit_m': 1.4375, 'duration_h': 12.0, 'contingency_h': 9.0}, {'hs_limit_m': 1.4375, 'duration_h': 12.0, 'contingency_h': 12.0}] mean_wait_h 245.174 -> 239.859 as contingency_h increases",
+    "higher Hs limit never lengthens the mean wait": "[{'hs_limit_m': 2.875, 'duration_h': 4.0, 'contingency_h': 48.0}, {'hs_limit_m': 3.0, 'duration_h': 4.0, 'contingency_h': 48.0}] mean_wait_h 60.04 -> 60.9387 as hs_limit_m increases"
+   }
+  },
+  "access": {
+   "cells": 29988,
+   "function": "digitalmodel.weather_window.om_workability.access_windows; access_workability",
+   "axes": {
+    "hs_limit_m": {
+     "values": 21,
+     "min": 0.5,
+     "max": 8.0
+    },
+    "tp_limit_s": {
+     "values": 17,
+     "min": 4.0,
+     "max": 30.0
+    },
+    "task_h": {
+     "values": 14,
+     "min": 1.0,
+     "max": 168.0
+    },
+    "alpha": {
+     "values": 6,
+     "min": 0.5,
+     "max": 1.0
+    }
+   },
+   "refine_passes": 1,
+   "refine_capped": true,
+   "max_cells": 30000,
+   "invariants_checked": {
+    "no NaN": 29988,
+    "usable_window_pct in [0, 100]": 29988,
+    "workable_pct in [0, 100]": 29988,
+    "higher hs_limit_m never lowers usable-window workability": 28560,
+    "higher hs_limit_m never lowers workable hours": 28560,
+    "higher hs_limit_m never shortens the longest window": 28560,
+    "higher tp_limit_s never lowers usable-window workability": 28224,
+    "higher tp_limit_s never lowers workable hours": 28224,
+    "higher tp_limit_s never shortens the longest window": 28224,
+    "higher alpha never lowers usable-window workability": 24990,
+    "higher alpha never lowers workable hours": 24990,
+    "higher alpha never shortens the longest window": 24990,
+    "longer task never raises usable-window workability": 27846,
+    "longer task never raises the number of usable windows": 27846,
+    "workable hours independent of task (down)": 27846,
+    "workable hours independent of task (up)": 27846,
+    "usable-window workability <= workable hours": 29988,
+    "usable windows <= windows": 29988,
+    "has_usable = (longest window >= task)": 29988
+   },
+   "invariant_breaks": {},
+   "break_issues": {},
+   "breaks_total": 0,
+   "break_examples": {}
+  },
+  "persistence_tool": {
+   "cells": 5859,
+   "function": "digitalmodel.weather_window.workflow.assess_weather_window (300-point excerpt); orcaflex.weather_window.WoWEstimate.replay_wow_hours",
+   "axes": {
+    "hs_limit_m": {
+     "values": 31,
+     "min": 0.75,
+     "max": 5.0
+    },
+    "duration_h": {
+     "values": 21,
+     "min": 1.0,
+     "max": 96.0
+    },
+    "contingency_h": {
+     "values": 9,
+     "min": 0.0,
+     "max": 24.0
+    }
+   },
+   "refine_passes": 2,
+   "refine_capped": true,
+   "max_cells": 6000,
+   "invariants_checked": {
+    "no NaN": 5859,
+    "workability_pct in [0, 100]": 5859,
+    "calm_hours_pct in [0, 100]": 5859,
+    "workability <= calm hours": 5859,
+    "higher Hs limit never lowers workability": 5670,
+    "higher Hs limit never lowers calm hours": 5670,
+    "higher Hs limit never shortens the longest window": 5670,
+    "longer operation never raises workability": 5580,
+    "longer operation never raises the number of usable windows": 5580,
+    "calm hours independent of duration_h (down)": 5580,
+    "calm hours independent of duration_h (up)": 5580,
+    "longer operation never brings the first usable window earlier": 4118,
+    "longer operation never shortens the mean wait": 4118,
+    "more contingency never raises workability": 5208,
+    "more contingency never raises the number of usable windows": 5208,
+    "calm hours independent of contingency_h (down)": 5208,
+    "calm hours independent of contingency_h (up)": 5208,
+    "more contingency never brings the first usable window earlier": 3847,
+    "more contingency never shortens the mean wait": 3847,
+    "higher Hs limit never lengthens the mean wait": 4174,
+    "fits = (longest window >= T_POP + T_C)": 5859,
+    "usable windows <= windows": 5859,
+    "mean wait NaN exactly when no window fits": 5859,
+    "outputs depend on T_POP + T_C only": 3348
+   },
+   "invariant_breaks": {
+    "longer operation never shortens the mean wait": 20,
+    "more contingency never shortens the mean wait": 17,
+    "higher Hs limit never lengthens the mean wait": 39
+   },
+   "break_issues": {
+    "longer operation never shortens the mean wait": 6410,
+    "more contingency never shortens the mean wait": 6410,
+    "higher Hs limit never lengthens the mean wait": 6410
+   },
+   "breaks_total": 76,
+   "break_examples": {
+    "longer operation never shortens the mean wait": "[{'hs_limit_m': 1.4375, 'duration_h': 30.0, 'contingency_h': 0.0}, {'hs_limit_m': 1.4375, 'duration_h': 36.0, 'contingency_h': 0.0}] mean_wait_h 260.193 -> 74.25 as duration_h increases",
+    "more contingency never shortens the mean wait": "[{'hs_limit_m': 1.4375, 'duration_h': 9.75, 'contingency_h': 18.0}, {'hs_limit_m': 1.4375, 'duration_h': 9.75, 'contingency_h': 24.0}] mean_wait_h 260.193 -> 74.25 as contingency_h increases",
+    "higher Hs limit never lengthens the mean wait": "[{'hs_limit_m': 1.5, 'duration_h': 9.75, 'contingency_h': 24.0}, {'hs_limit_m': 1.625, 'duration_h': 9.75, 'contingency_h': 24.0}] mean_wait_h 71.55 -> 258.161 as hs_limit_m increases"
+   }
+  }
+ },
+ "total_cells": 73179,
+ "build_seconds": 161.9,
+ "hand_cells": [
+  {
+   "cell": "H1 NDBC scatter, Hs limit 2.0 m, no Tp limit",
+   "table": "scatter_ndbc",
+   "inputs": {
+    "hs_limit_m": 2.0,
+    "tp_limit_s": 25.0
+   },
+   "output": "op_dm_hs_only_pct",
+   "hand": 52.64858626658973,
+   "how": "4562 of 8665 hours with Hs <= 2.0 m",
+   "table_value": 52.64858626658973,
+   "abs_diff": 0.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H2 NDBC scatter, Hs limit 1.5 m, Tp limit 10 s",
+   "table": "scatter_ndbc",
+   "inputs": {
+    "hs_limit_m": 1.5,
+    "tp_limit_s": 10.0
+   },
+   "output": "op_dm_pct",
+   "hand": 9.255626081938834,
+   "how": "802 of 8665 hours with Hs <= 1.5 m and Tp <= 10 s",
+   "table_value": 9.255626081938834,
+   "abs_diff": 0.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H3 access, Hs limit 2.5 m x alpha 0.8, no Tp limit, 1 h task",
+   "table": "access",
+   "inputs": {
+    "hs_limit_m": 2.5,
+    "tp_limit_s": 30.0,
+    "task_h": 1.0,
+    "alpha": 0.8
+   },
+   "output": "workable_pct",
+   "hand": 52.077625570776256,
+   "how": "alpha x limit = 2.0 m: 4562 of 8760 record hours",
+   "table_value": 52.077625570776256,
+   "abs_diff": 0.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H4 persistence, Hs limit 0.75 m, 6 h operation, no contingency",
+   "table": "persistence",
+   "inputs": {
+    "hs_limit_m": 0.75,
+    "duration_h": 6.0,
+    "contingency_h": 0.0
+   },
+   "output": "workability_pct",
+   "hand": 0.3995433789954338,
+   "how": "15 windows; those of 6 h or more: [13, 6, 16] h, sum 35 of 8760 record hours",
+   "table_value": 0.3995433789954338,
+   "abs_diff": 0.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H5 persistence, same cell, first usable window",
+   "table": "persistence",
+   "inputs": {
+    "hs_limit_m": 0.75,
+    "duration_h": 6.0,
+    "contingency_h": 0.0
+   },
+   "output": "first_window_start_h",
+   "hand": 5312.0,
+   "how": "first window of 6 h or more starts at hour 5312 (2019-08-10T08:00 UTC)",
+   "table_value": 5312.0,
+   "abs_diff": 0.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H6 persistence, same cell, mean wait (brute force over every start hour)",
+   "table": "persistence",
+   "inputs": {
+    "hs_limit_m": 0.75,
+    "duration_h": 6.0,
+    "contingency_h": 0.0
+   },
+   "output": "mean_wait_h",
+   "hand": 2155.2915026964,
+   "how": "20 feasible starts; mean of 6861 waits from hour 0 to the last feasible start 6860",
+   "table_value": 2155.2915026964,
+   "abs_diff": 0.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H7 persistence, 3 h + 3 h contingency = 6 h + 0 h",
+   "table": "persistence",
+   "inputs": {
+    "hs_limit_m": 0.75,
+    "duration_h": 3.0,
+    "contingency_h": 3.0
+   },
+   "output": "workability_pct",
+   "hand": 0.3995433789954338,
+   "how": "T_R = T_POP + T_C = 6 h, as H4",
+   "table_value": 0.3995433789954338,
+   "abs_diff": 0.0,
+   "rel_diff": 0.0
+  },
+  {
+   "cell": "H8 module default scatter, Hs limit 6.0 m: every bin operable",
+   "table": "scatter_default",
+   "inputs": {
+    "hs_limit_m": 6.0,
+    "tp_limit_s": 25.0
+   },
+   "output": "op_dm_hs_only_pct",
+   "hand": 100.0,
+   "how": "the largest Hs bin is 6.0 m, so all occurrences count: 100 %",
+   "table_value": 100.00000000000003,
+   "abs_diff": 2.842170943040401e-14,
+   "rel_diff": 2.220446049250313e-16
+  }
+ ],
+ "deckhand": {
+  "website_commit": "c6f946f914a353106bfc9ce883aae396c6fa74b7",
+  "scatter_workability": {
+   "cells": 64,
+   "exact": 60,
+   "max_abs_diff": 2.842170943040401e-14,
+   "mismatches": [
+    {
+     "node": {
+      "hs_limit_m": 1.0,
+      "tp_limit_s": 25.0
+     },
+     "table": "scatter_default",
+     "tool": 16.695774140222724,
+     "table_value": 16.695774140222728,
+     "diff": -3.552713678800501e-15
+    },
+    {
+     "node": {
+      "hs_limit_m": 2.0,
+      "tp_limit_s": 25.0
+     },
+     "table": "scatter_default",
+     "tool": 56.51560194064423,
+     "table_value": 56.515601940644245,
+     "diff": -1.4210854715202004e-14
+    },
+    {
+     "node": {
+      "hs_limit_m": 3.0,
+      "tp_limit_s": 25.0
+     },
+     "table": "scatter_default",
+     "tool": 86.57018417402024,
+     "table_value": 86.57018417402026,
+     "diff": -1.4210854715202004e-14
+    },
+    {
+     "node": {
+      "hs_limit_m": 6.0,
+      "tp_limit_s": 25.0
+     },
+     "table": "scatter_default",
+     "tool": 100,
+     "table_value": 100.00000000000003,
+     "diff": -2.842170943040401e-14
+    }
+   ]
+  },
+  "weather_window": {
+   "cells": 40,
+   "exact": 40,
+   "verdicts_equal": 40,
+   "mismatches": []
+  }
+ },
+ "accuracy": {
+  "scatter_ndbc_td_pct": {
+   "output": "td_pct",
+   "points": 300,
+   "trusted": 300,
+   "untrusted_flag_boundary": 0,
+   "abs_error_median_pct_points": 0.016697691449412203,
+   "abs_error_p90_pct_points": 0.16679174124348878,
+   "abs_error_max_pct_points": 2.9817595070322778,
+   "lookup_us": 21.387665571334463,
+   "direct_us": 763.8313334124783
+  },
+  "persistence_workability_pct": {
+   "output": "workability_pct",
+   "points": 300,
+   "trusted": 296,
+   "untrusted_flag_boundary": 4,
+   "abs_error_median_pct_points": 0.2953566281460205,
+   "abs_error_p90_pct_points": 1.307314137043818,
+   "abs_error_max_pct_points": 5.003763057276046,
+   "lookup_us": 42.86599908179293,
+   "direct_us": 3320.102703582961
+  },
+  "access_usable_window_pct": {
+   "output": "usable_window_pct",
+   "points": 300,
+   "trusted": 258,
+   "untrusted_flag_boundary": 42,
+   "abs_error_median_pct_points": 0.4771783171821866,
+   "abs_error_p90_pct_points": 3.6024470509377267,
+   "abs_error_max_pct_points": 10.754090717147356,
+   "lookup_us": 52.56766628008336,
+   "direct_us": 2362.720154599438
+  }
+ },
+ "range_probes": [
+  {
+   "function": "assess_weather_window",
+   "input": "hs_limit",
+   "value": "nan",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "hs_limit",
+   "value": "0.0",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "hs_limit",
+   "value": "True",
+   "expected": "refuse",
+   "refused": false,
+   "error": null,
+   "result": 50.0,
+   "as_expected": false,
+   "known_cause_issue": 6413
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "required_duration_hours",
+   "value": "nan",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "required_duration_hours",
+   "value": "0.0",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "required_duration_hours",
+   "value": "12",
+   "expected": "accept",
+   "refused": false,
+   "error": null,
+   "result": 50.0,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "time_step_hours",
+   "value": "0.0",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "time_step_hours",
+   "value": "3",
+   "expected": "accept",
+   "refused": false,
+   "error": null,
+   "result": 75.0,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "hs_timeseries",
+   "value": "[1.0, inf, 1.0, 1.0]",
+   "expected": "refuse",
+   "refused": false,
+   "error": null,
+   "result": 50.0,
+   "as_expected": false,
+   "known_cause_issue": 6414
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "hs_timeseries",
+   "value": "[1, 1, 3]",
+   "expected": "accept",
+   "refused": false,
+   "error": null,
+   "result": 66.66666666666667,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "assess_weather_window",
+   "input": "required_workability_pct",
+   "value": "nan",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "weather_window_operability",
+   "input": "hs_limit_m",
+   "value": "nan",
+   "expected": "refuse",
+   "refused": false,
+   "error": null,
+   "result": 0.0,
+   "as_expected": false,
+   "known_cause_issue": 6412
+  },
+  {
+   "function": "weather_window_operability",
+   "input": "scatter_hs",
+   "value": "[1.0, nan]",
+   "expected": "refuse",
+   "refused": false,
+   "error": null,
+   "result": 65.21739130434783,
+   "as_expected": false,
+   "known_cause_issue": 6412
+  },
+  {
+   "function": "weather_window_operability",
+   "input": "scatter_counts",
+   "value": "[[5.0, 0.0], [-3.0, 0.0]]",
+   "expected": "refuse",
+   "refused": false,
+   "error": null,
+   "result": 250.0,
+   "as_expected": false,
+   "known_cause_issue": 6013
+  },
+  {
+   "function": "weather_window_operability",
+   "input": "scatter_counts",
+   "value": "[[5, 1], [2, 0]]",
+   "expected": "accept",
+   "refused": false,
+   "error": null,
+   "result": 75.0,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "OperabilityInput",
+   "input": "hs_limit",
+   "value": "nan",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValidationError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "OperabilityInput",
+   "input": "tp_limit",
+   "value": "nan",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValidationError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "OperabilityInput",
+   "input": "occurrences",
+   "value": "[[5.0, 0.0], [-3.0, 0.0]]",
+   "expected": "refuse",
+   "refused": false,
+   "error": null,
+   "result": 500.0,
+   "as_expected": false,
+   "known_cause_issue": 6411
+  },
+  {
+   "function": "OperabilityInput",
+   "input": "occurrences",
+   "value": "[[5.0, 0.0]]",
+   "expected": "refuse",
+   "refused": false,
+   "error": null,
+   "result": 500.0,
+   "as_expected": false,
+   "known_cause_issue": 6411
+  },
+  {
+   "function": "access_windows",
+   "input": "task_hours",
+   "value": "nan",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "access_windows",
+   "input": "task_hours",
+   "value": "True",
+   "expected": "refuse",
+   "refused": true,
+   "error": "TypeError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "access_windows",
+   "input": "alpha",
+   "value": "0.0",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "access_windows",
+   "input": "alpha",
+   "value": "1",
+   "expected": "accept",
+   "refused": false,
+   "error": null,
+   "result": 75.0,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "replay_wow_hours",
+   "input": "hs_limit",
+   "value": "nan",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  },
+  {
+   "function": "replay_wow_hours",
+   "input": "time_step_hours",
+   "value": "0.0",
+   "expected": "refuse",
+   "refused": true,
+   "error": "ValueError",
+   "result": null,
+   "as_expected": true,
+   "known_cause_issue": null
+  }
+ ]
+}
