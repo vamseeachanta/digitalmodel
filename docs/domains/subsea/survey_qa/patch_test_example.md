@@ -11,7 +11,7 @@ workflow; it does not qualify a real survey.
 | Revision | Date | What changed and why |
 | --- | --- | --- |
 | 1 | 2026-10-19 | Added synthetic profiles, independent displacement equations and a worked example to make the geometry testable. |
-| 2 | 2026-12-22 | #2955: coupled swath generator with all four offsets injected together, automatic profile matching, pre-checks, the standard estimation order with an order-dependence demonstration, and an IHO S-44 overlap screen. |
+| 2 | 2026-12-22 | #2955: coupled swath generator with all four offsets injected together, automatic profile matching, pre-checks, the default estimation order with an order-dependence demonstration, and an IHO S-44 overlap screen. |
 
 ## Basis and geometry
 
@@ -177,7 +177,9 @@ spacing from the optimum (a plateau), or include a flat piece wider than
 `1e-9 * max(1, max_shift_m)` m (an exact plateau), or when two shifts more
 than that apart reach the best rms at numerical precision (tied exact minima,
 however close and whatever the band's width). Minima between sample points are
-compared exactly, not through samples. It also refuses an optimum on the search
+compared exactly, not through samples. Each piece's residual is formed from
+local differences `x - x_second[j]`, so the result does not depend on the
+coordinate origin (a tie at x = 500 km is refused as at x = 0). It also refuses an optimum on the search
 boundary, where the true shift may lie outside `max_shift_m`. The 1e-6 m
 floor is numerical: a noise-level plateau in noisy data is not detected,
 since no noise level is assumed. Pitch lines must share the line offset and
@@ -285,7 +287,7 @@ assert not before.all_within and after.all_within
 Hand check of the wrong order: the reciprocal pitch lines at 4 m/s add
 `2*4*0.08 = 0.64 m` to the `2*d*tan(1 deg)` shift, so with the mean nadir depth
 `d = 22.5 m`, `tan(p') = tan(1 deg) + 0.32/22.5` and `p' = 1.814 deg`. The
-standard-order pitch differs from 1.0 deg by 0.002 deg because the
+default-order pitch differs from 1.0 deg by 0.002 deg because the
 displacement `z*tan(p)` varies along the slope (20 to 25 m) while the inverse
 uses the mean depth. On the pitch lines the Special Order overlap screen fails
 before correction: 744 of the 4,081 shared 1 m cells exceed their own limit.

@@ -296,7 +296,8 @@ def match_shift(
       IDENTIFIABLE_RMS_M rms of the best (an exact plateau);
     * two or more distinct shifts, more than 1e-9 * max(1, max_shift_m) m
       apart, reach the best rms at numerical precision (tied exact minima,
-      however close together and whatever the band's width);
+      however close together and whatever the band's width; residuals use
+      local x differences, so this holds at map coordinates too);
 
     and when the optimum lies on the search boundary (the true shift may lie
     outside +/-max_shift_m). IDENTIFIABLE_RMS_M is a numerical floor: noisy
@@ -327,10 +328,9 @@ def match_shift(
         raise ValueError(unidentifiable.format(
             why=f"the retained profile varies by less than {IDENTIFIABLE_RMS_M:g} m"))
 
-    # Second profile per segment: z = c + s x.
+    # Second profile per segment j: z = zb[j] + s (x - xb[j]).
     length = np.diff(xb)
     slope = np.divide(np.diff(zb), length, out=np.zeros_like(length), where=length > 0)
-    intercept = zb[:-1] - slope * xb[:-1]
     knots = (xa[:, None] - xb[None, :]).ravel()
     knots = np.unique(np.concatenate(([-limit, limit], knots[np.abs(knots) < limit])))
     lo, hi = knots[:-1], knots[1:]
@@ -339,7 +339,9 @@ def match_shift(
     j = np.clip(np.searchsorted(xb, xa[None, :] - mid[:, None], side="right") - 1,
                 0, len(xb) - 2)
     b = slope[j]
-    a = za[None, :] - intercept[j] - b * (xa[None, :] - mid[:, None])
+    # Local differences only: an absolute-x intercept cancels terms the size of
+    # the map coordinate (5e5 m) and loses more than the tie precision below.
+    a = (za[None, :] - zb[j]) - b * ((xa[None, :] - xb[j]) - mid[:, None])
     if fit_offset:
         a = a - a.mean(axis=1, keepdims=True)
         b = b - b.mean(axis=1, keepdims=True)

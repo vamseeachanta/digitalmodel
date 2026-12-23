@@ -579,3 +579,67 @@ def test_disjoint_plateaus_are_reported_separately():
         math.sqrt(29 / 3), abs=1e-12)
     with pytest.raises(ValueError, match=r"in \[-2\.5, -1\.5\] m and \[1\.5, 2\.5\] m fits"):
         match_shift((xa, za), (xb, zb), max_shift_m=3.0, fit_offset=False)
+
+
+# Review round 7 (22 Dec 2026): the same kind of tie at map coordinates. The
+# second profile sits at x = 500000 + 0..10 m with notches at 2, 5 and 8 m;
+# each notch's left rise is a and its right rise a/16384, with a rounded to a
+# multiple of 2**-30 so both are exact in binary. Each first-profile point lies
+# 2**-17 m left of its notch; at dx = -1/8 - 2**-17 m it lies 1/8 m right of
+# it, and a * 2**-17 = (a/16384) * 1/8, so both shifts fit exactly. Before the
+# fix the absolute-x intercept lost precision at 500 km and -0.125008 m was
+# returned: degrees(atan(dx / (2 * 20.000000762939454))) = -0.179060 deg.
+
+def far_tie_profiles(origin_m):
+    xb = origin_m + np.arange(11.0)
+    zb = np.linspace(18.0, 22.0, 11)
+    v = np.array([2, 5, 8])
+    a = np.round(np.array([0.09, 0.10, 0.11]) * 2**30) / 2**30
+    zb[v] = [19.0, 20.0, 21.0]
+    zb[v - 1] = zb[v] + a
+    zb[v + 1] = zb[v] + a / 16384
+    xa = xb[v] - 2.0**-17
+    return (xa, np.interp(xa, xb, zb)), (xb, zb)
+
+
+def far_tie_pitch_pair(origin_m):
+    (xa, za), (xb, zb) = far_tie_profiles(origin_m)
+    u, w = tied_v_pitch_pair()
+    return (replace(u, x_m=xa, depth_m=za), replace(w, x_m=xb[::-1], depth_m=zb[::-1]))
+
+
+@pytest.mark.parametrize("origin", [0.0, 500000.0])
+def test_far_tie_profiles_fit_exactly_at_two_shifts(origin):
+    (xa, za), (xb, zb) = far_tie_profiles(origin)
+    dx = -0.125 - 2.0**-17
+    assert np.array_equal(za, np.interp(xa - dx, xb, zb))
+    assert math.degrees(math.atan(dx / (2 * za.mean()))) == pytest.approx(
+        -0.179059649504, abs=1e-11)
+
+
+@pytest.mark.parametrize("origin", [0.0, 500000.0])
+def test_tied_exact_minima_are_refused_at_any_origin(origin):
+    first, second = far_tie_profiles(origin)
+    with pytest.raises(ValueError, match="equally good"):
+        match_shift(first, second, max_shift_m=0.5, fit_offset=False)
+    pair = far_tie_pitch_pair(origin)
+    for one in pair:
+        require_relief(one, minimum_relief_m=1.0)
+    with pytest.raises(ValueError, match="equally good"):
+        estimate_pitch_from_lines(*pair, max_shift_m=0.5)
+    with pytest.raises(ValueError, match="equally good"):
+        run_patch_test(replace(interleaved_patch_lines(0.0), pitch=pair), max_shift_m=0.5,
+                       yaw_feature_y_m=0.0, yaw_y_tolerance_m=1e-9)
+
+
+@pytest.mark.parametrize("origin", [0.0, 500000.0])
+def test_unique_fit_does_not_depend_on_the_origin(origin):
+    # Unique-fit controls from rounds 5 and 6, translated: same shift.
+    (xa, za), (xb, zb) = interleaved_profiles(0.10)
+    assert match_shift((xa + origin, za), (xb + origin, zb), max_shift_m=1.0,
+                       fit_offset=False) == pytest.approx(-0.0625, abs=1e-9)
+    (xa, za), (xb, zb) = tied_v_profiles()
+    xa = xa + np.array([1 / 16, 0.0, 0.0])
+    za = np.interp(xa, xb, zb)
+    assert match_shift((xa + origin, za), (xb + origin, zb), max_shift_m=0.5,
+                       fit_offset=False) == pytest.approx(0.0, abs=1e-9)

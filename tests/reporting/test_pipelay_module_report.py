@@ -56,6 +56,7 @@ def assert_hand_values(data):
     # 81.872087 MPa / 450 MPa = 18.19379717 % SMYS.
     assert sb["percent_smys"] == pytest.approx((0.4 / area + bend_sb) / 4.5, **EXACT)
     assert sb["percent_smys"] == pytest.approx(18.19379717, abs=5e-9)
+    assert sb["passes"] is True
     assert data["sagbend_minimum_radius_m"] == pytest.approx(207000 * 0.16195 / 324, **EXACT)
     # H3: crushing, SCF 1.2, crushing strain 0.002, FoS 1.
     cr = data["crushing"]
