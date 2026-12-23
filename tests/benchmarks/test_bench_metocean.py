@@ -33,16 +33,10 @@ _spec.loader.exec_module(run)
 CASES = run.load_cases()
 
 # Case id -> issue for a known discrepancy (do not change the module here).
-_PERSISTENCE = ("#6210: analyse_persistence accepts a zero, negative or NaN time step and a "
-                "NaN limit")
+# #6210 (#6347), #6211, #6213 and #6214 (#6337) are fixed on main; their cases now pass.
 KNOWN_GAPS: dict[str, str] = {
-    "persistence-zero-time-step": _PERSISTENCE,
-    "persistence-nan-limit": _PERSISTENCE,
-    "extreme-gumbel-quantile-nan-p": "#6211: gumbel_quantile returns NaN for p = NaN",
     "spectrum-statistics-calm-sea":
         "#6212: spectrum_statistics raises ZeroDivisionError on a zero-energy spectrum",
-    "profile-current-power-law-nan-depth": "#6213: PowerLawProfile.speed returns NaN for a NaN depth",
-    "profile-wind-power-law-nan-height": "#6214: power_law and log_law return NaN for a NaN height",
 }
 
 SOURCE_TYPES = {"textbook", "standard", "published_table", "hand_calculation"}
