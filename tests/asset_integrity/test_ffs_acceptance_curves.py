@@ -199,3 +199,30 @@ def test_general_curves_tiny_rate_keeps_finite_life_and_zero_keeps_inf():
     assert math.isfinite(finite)
     assert finite == pytest.approx(3e307, rel=1e-12)
     assert zero == math.inf
+
+
+# --- NumPy scalar inputs must not reach round() (R3 point 1) ---------------
+@pytest.mark.parametrize("kwargs", [
+    # NumPy minimum wall, measured wall 0.5 in.
+    dict(t=0.5, t_min_in="np", current_t_in=0.5),
+    # NumPy nominal wall, plain minimum, no measured wall.
+    dict(t="np", t_min_in=0.2, current_t_in=None),
+])
+def test_general_curves_numpy_scalar_walls_keep_finite_life(kwargs):
+    np = pytest.importorskip("numpy")
+    t = np.float64(0.5) if kwargs["t"] == "np" else kwargs["t"]
+    t_min = np.float64(0.2) if kwargs["t_min_in"] == "np" else kwargs["t_min_in"]
+    # Margin 0.30 in / 1e-308 in/yr = 3e307 yr. NumPy's round() to 1 place
+    # scales by 10 first, 3e308 > 1.798e308, so it used to return inf.
+    c = general_metal_loss_curves(12.0, t, "X52", t_min,
+                                  current_t_in=kwargs["current_t_in"],
+                                  corrosion_rates_in_yr=[1e-308, 0.0])
+    finite, zero = c["remaining_life_yr"]
+    assert type(finite) is float
+    assert math.isfinite(finite)
+    assert finite == pytest.approx(3e307, rel=1e-12)
+    assert zero == math.inf
+    with pytest.raises(ValueError, match="overflow"):
+        general_metal_loss_curves(12.0, t, "X52", t_min,
+                                  current_t_in=kwargs["current_t_in"],
+                                  corrosion_rates_in_yr=[1e-309])

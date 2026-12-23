@@ -369,10 +369,12 @@ def general_metal_loss_curves(
     When ``current_t_in`` is omitted the nominal wall is used and the result
     says so in ``current_wall_basis`` and ``assumptions``.
     """
-    _v.positive("D", D)
-    _v.positive("t", t)
-    _v.positive("t_min_in", t_min_in)
-    _v.positive("design_factor", design_factor)
+    # Keep the validated Python floats: a NumPy scalar left in place would make
+    # the margin a NumPy scalar, whose round() can overflow a finite life.
+    D = _v.positive("D", D)
+    t = _v.positive("t", t)
+    t_min_in = _v.positive("t_min_in", t_min_in)
+    design_factor = _v.positive("design_factor", design_factor)
     if grade not in SMYS_PSI:
         raise ValueError(f"Unknown pipe grade: {grade}")
     s_allow = SMYS_PSI[grade] * design_factor
