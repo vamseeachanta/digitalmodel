@@ -15,7 +15,10 @@ expected values were re-derived and why.
 
 from __future__ import annotations
 
+import ast
 import math
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Callable
 
@@ -257,6 +260,65 @@ def _assert_close(actual: Any, expected: Any, tol: float | None) -> None:
         assert actual == pytest.approx(expected, abs=tol)
 
 
+def _enabled_ids(yaml_path: Path) -> set[str]:
+    """Example ids marked ``use_as_test`` in a keyed vector file, read from the YAML itself."""
+    data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+    return {ex["id"] for ex in data["worked_examples"] if ex.get("use_as_test", False)}
+
+
+def _collected_test_names(runner: Path) -> set[str]:
+    """Test function names pytest collects from ``runner`` (parameters stripped).
+
+    Runs ``pytest --collect-only`` in a child process, so a runner that only names
+    the YAML in a comment, or fails to import, collects nothing.
+    """
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "--collect-only", "-q", "-o", "addopts=",
+         "-p", "no:cacheprovider", runner.name],
+        cwd=runner.parent, capture_output=True, text=True, timeout=300,
+    )
+    # Exit code 5 means "no tests collected"; anything else but 0 is an error.
+    assert proc.returncode in (0, 5), (
+        f"collecting {runner.name} failed ({proc.returncode}):\n{proc.stdout}{proc.stderr}"
+    )
+    names = set()
+    for line in proc.stdout.splitlines():
+        if "::" in line and line.split("::", 1)[0].endswith(runner.name):
+            names.add(line.rsplit("::", 1)[1].split("[", 1)[0])
+    return names
+
+
+def _vector_ids_by_test(runner: Path) -> dict[str, set[str]]:
+    """Literal ids each ``test_*`` function reads as ``VECTORS["<id>"]`` in ``runner``."""
+    tree = ast.parse(runner.read_text(encoding="utf-8"))
+    found: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            ids = found.setdefault(node.name, set())
+            for sub in ast.walk(node):
+                if (isinstance(sub, ast.Subscript) and isinstance(sub.value, ast.Name)
+                        and sub.value.id == "VECTORS" and isinstance(sub.slice, ast.Constant)
+                        and isinstance(sub.slice.value, str)):
+                    ids.add(sub.slice.value)
+    return found
+
+
+def _assert_runner_covers(yaml_path: Path, runner: Path) -> None:
+    """The runner's collected tests use exactly the enabled example ids of ``yaml_path``."""
+    assert yaml_path.is_file(), f"missing vector file {yaml_path}"
+    assert runner.is_file(), f"missing runner {runner}"
+    enabled = _enabled_ids(yaml_path)
+    assert enabled, f"{yaml_path.name} has no enabled (use_as_test) examples"
+    collected = _collected_test_names(runner)
+    assert collected, f"{runner.name} collects no tests"
+    by_test = _vector_ids_by_test(runner)
+    used = set().union(*(by_test.get(name, set()) for name in collected))
+    missing = enabled - used
+    assert not missing, f"{yaml_path.name} ids not used by any collected test: {sorted(missing)}"
+    unknown = used - enabled
+    assert not unknown, f"{runner.name} reads ids that are not enabled in the YAML: {sorted(unknown)}"
+
+
 class TestVectorFiles:
     def test_every_vector_file_is_mapped(self):
         """Every YAML under the vector directory has a resolver table here."""
@@ -264,11 +326,39 @@ class TestVectorFiles:
 
     @pytest.mark.parametrize("name,runner", sorted(_OWN_RUNNER.items()))
     def test_unmapped_file_has_its_own_runner(self, name, runner):
-        """A file left out of _MAPPINGS exists and is read by its named test."""
-        assert (VECTOR_DIR / name).is_file()
-        runner_path = Path(__file__).with_name(runner)
-        assert runner_path.is_file()
-        assert name in runner_path.read_text(encoding="utf-8")
+        """A file left out of _MAPPINGS is run, example by example, by its named test.
+
+        Naming the file is not enough (#5892 review): the runner must collect tests
+        that between them use every enabled example id in the YAML.
+        """
+        _assert_runner_covers(VECTOR_DIR / name, Path(__file__).with_name(runner))
+
+    def test_own_runner_guard_rejects_comment_only_runner(self, tmp_path):
+        """Regression (#5892 review): a runner that only names the YAML in a comment fails."""
+        name, runner = next(iter(sorted(_OWN_RUNNER.items())))
+        yaml_copy = tmp_path / name
+        yaml_copy.write_text((VECTOR_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
+        fake = tmp_path / runner
+        fake.write_text(f"# {name}\n", encoding="utf-8")
+        with pytest.raises(AssertionError, match="collects no tests"):
+            _assert_runner_covers(yaml_copy, fake)
+
+    def test_own_runner_guard_rejects_partial_runner(self, tmp_path):
+        """A runner whose collected tests skip an enabled example id fails."""
+        name, runner = next(iter(sorted(_OWN_RUNNER.items())))
+        yaml_copy = tmp_path / name
+        yaml_copy.write_text((VECTOR_DIR / name).read_text(encoding="utf-8"), encoding="utf-8")
+        first, *rest = sorted(_enabled_ids(yaml_copy))
+        assert rest, "the fixture needs two or more enabled examples for this check"
+        fake = tmp_path / runner
+        fake.write_text(
+            f"# {name}\nVECTORS = {{}}\n\n\n"
+            f"def test_one():\n    VECTORS.get({first!r})\n    v = VECTORS[{first!r}]\n\n\n"
+            f"def helper_not_collected():\n    return VECTORS[{rest[0]!r}]\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(AssertionError, match="not used by any collected test"):
+            _assert_runner_covers(yaml_copy, fake)
 
     @pytest.mark.parametrize("name,data", _VECTORS, ids=[n for n, _ in _VECTORS])
     def test_schema(self, name, data):
