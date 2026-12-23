@@ -1,10 +1,11 @@
 schema_version: 1
 document: docs/research/ai-compute-infrastructure/aic-02-advanced-packaging.md
 issue: 5855
-source_of_entries: web search on public sources for work package AIC-02; each page fetched and read on 22 Dec 2026
+source_of_entries: web search on public sources for work package AIC-02; pages fetched and read on 22 and 23 Dec 2026, except
+  the four marked located_not_read
 checked: '2026-12-22'
 companion_file: aic-02-advanced-packaging.records.yaml
-access_note: 'Verification pass, 22 Dec 2026: every page was fetched and checked against the numbers that cite it. Pages that
+access_note: 'Verification pass, 22 Dec 2026: every page that could be opened was checked against the numbers that cite it. Pages that
   refused direct fetches were read from Internet Archive copies or replaced by a readable source, as noted per entry. P3,
   P50, P51 and P52 could not be read; numbers that rest only on them are marked unverified in the note.'
 sources:
@@ -250,10 +251,11 @@ sources:
   url: https://www.indium.com/wp-content/uploads/2025/08/Indium-Based-Solder-Thermal-Interface-Materials-PDS-100407-R0.pdf
   status: read
 - id: P50
-  citation: Thermal interface materials (technical committee article). R. Mackie, IEEE Electronics Packaging Society.
+  citation: Thermal interface materials (technical committee article). Andy Mackie, IEEE Electronics Packaging Society.
   url: https://eps.ieee.org/images/files/ThMech_TC_article_Thermal_Interface_Materials_-_Mackie_-_IEEE_EPS_Final_Copy.pdf
   status: located_not_read
-  note: Returns 404 on 22 Dec 2026 and has no archive copy. Statements that rest on it are marked unverified.
+  note: Returns 404 on 22 and 23 Dec 2026 and the archive was offline. Byline corrected to Andy Mackie from the search index
+    and the second reader, who read page 1 (byline) and page 2 (Z = Rc1 + Rc2 + BLT/k in m2 K/W). Not read in this pass.
 - id: P51
   citation: 2.5D MCM (multi-chip module) technology development for advanced package. ECTC 2023 proceedings, IEEE.
   url: https://ieeexplore.ieee.org/document/10195766
@@ -295,12 +297,14 @@ sources:
   url: https://semiwiki.com/forum/threads/tsmc-on-packaging-at-ocp-apac-2026-aug.25684/
   status: read
 - id: P59
-  citation: Samsung is apparently charging US$700 for its latest AI HBM product (news citing Yonhap). PC Gamer, 18 Feb 2026.
-  url: https://www.pcgamer.com/hardware/memory/and-i-thought-ddr5-prices-were-bad-samsung-is-apparently-charging-usd700-for-its-latest-ai-empowering-hbm-product/
+  citation: '"Samsung is more expensive": NVIDIA activates two-track HBM4 strategy (news citing industry sources). The Asia
+    Business Daily, 19 Feb 2026.'
+  url: https://www.asiae.co.kr/en/article/2026021909420481455
   status: read
+  note: Replaces a press page whose title and address carried a unit price. Read 23 Dec 2026; gives Samsung HBM4 at 20 % to
+    30 % above HBM3E.
 - id: P60
-  citation: 'HBM4 memory price forecast: TrendForce sees US$3 to US$5.50 per gigabit next year, up from US$2.05 now (news
-    on TrendForce Roadshow Korea, 18 Nov 2026). TechTimes, 18 Nov 2026.'
+  citation: HBM4 contract price forecast for 2027 (news on TrendForce Roadshow Korea, 18 Nov 2026). TechTimes, 18 Nov 2026.
   url: https://www.techtimes.com/articles/331031/20261118/trendforce-hbm4-contract-prices-2027.htm
   status: read
   note: Replaces a FourWeekMBA summary that returned 403. No TrendForce release carries the per-gigabit figures.
@@ -333,3 +337,16 @@ sources:
     (press release). TrendForce, 29 Sep 2026.
   url: https://www.trendforce.com/presscenter/news/20260929-13255.html
   status: read
+- id: P67
+  citation: General parameters for High Bandwidth Memory (HBM2E) Interface FPGA IP, section 4.2.1, Agilex 7 M-Series FPGA IP
+    user guide 26.1.1. Altera.
+  url: https://docs.altera.com/r/docs/773264/26.1.1/high-bandwidth-memory-hbm2e-interface-agilex-7-m-series-fpga-ip-user-guide/general-parameters-for-high-bandwidth-memory-hbm2e-interface-fpga-ip?contentId=NKHBohXbSxQTgHYT5A6mCg
+  status: read
+  note: Read 23 Dec 2026. Temperature-based throttling is optional; ratios 0 to 100 % are user-set for 85-94 degC and 95-105
+    degC; none below 85 degC, 100 % above 105 degC. No defaults stated.
+- id: P68
+  citation: TSMC debuts A13 technology at 2026 North America Technology Symposium (press release). TSMC, 23 Apr 2026.
+  url: https://pr.tsmc.com/english/news/3302
+  status: read
+  note: Read 23 Dec 2026. 5.5-reticle CoWoS in production; 14-reticle CoWoS with about 10 large compute dies and 20 HBM
+    stacks in 2028; beyond 14 reticles and a 40-reticle SoW-X in 2029.

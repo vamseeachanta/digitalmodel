@@ -56,7 +56,7 @@ records:
   tim: large-area TIM2 coverage
   lidless: not established
   capacity_signal: fully booked Dec 2025
-  cost_signal: interposer wafers about US$10 000 each (estimate, P27)
+  cost_signal: interposer wafer cost estimate in P27 (unit price omitted under the repository rule)
   cfd_link: HT-05, HT-06
 - id: AP-04
   technology: SoIC (hybrid bonded)
@@ -139,7 +139,7 @@ records:
   - P14
   - P15
   hot_spot: base die and PHY
-  stacked_die_resistance: 12 bond layers
+  stacked_die_resistance: 12-high crosses 12 bonds (1 base + 11 core); 16-high crosses 16 bonds (1 base + 15 core)
   warpage: thin dies; method-dependent
   tim: shares lid with GPU
   lidless: not established
@@ -150,7 +150,7 @@ records:
   technology: HBM4 (JESD270-4)
   level: L0
   status: standard Apr 2025
-  key_values: 2048 bit, 8 Gb/s, 2 TB/s (computed 2 048 GB/s); 4 to 16 high; 64 GB; height 775 micrometres (from 720); dies
+  key_values: 2048 bit, 8 Gb/s, 2 TB/s (computed 2 048 GB/s); 4 to 16 high; up to 64 GB; height 775 micrometres (from 720); dies
     30 to 50 micrometres; SK hynix part 12.8 x 11 mm, more than 20 000 TSVs; design limit below 95 degC in a vendor study
   sources:
   - P15
@@ -166,8 +166,8 @@ records:
   tim: shares lid with GPU
   lidless: not established
   capacity_signal: not established
-  cost_signal: about US$700 per unit, 20 to 30 % above HBM3E; US$3 to 5.50 per Gb in 2027 against US$2.05 in 2026 (forecast);
-    121 % blended ASP rise 2027 (forecast)
+  cost_signal: 20 to 30 % above HBM3E; 2027 per-Gb price 1.46 to 2.68 times 2026 (forecast, computed); 121 % blended ASP
+    rise 2027 (forecast)
   cfd_link: AIC-13 candidate
 - id: AP-10
   technology: Hybrid bonding in HBM
@@ -194,7 +194,7 @@ records:
   level: L0
   status: qualification; Absolics end-2026, SEMCO 2H 2027, Intel about 2030, TSMC after 2030 (roadmap)
   key_values: CTE tunable 3 to 10 ppm/K vs silicon 2.6; warpage about half of organic; Intel test package 2 reticles in 78
-    x 77 mm, 10-2-10, two EMIB; Absolics 12 000 m2 per year Phase 1; TGV 75 micrometre, 20:1, 1 mm core unverified
+    x 77 mm, 10-2-10, two EMIB; Absolics 12 000 m2 per year Phase 1; TGV 75 micrometre, 20:1, 1 mm core unverified (1 mm / 75 micrometres = 13.3:1, so the three values do not fit one via)
   sources:
   - P26
   - P27
@@ -249,7 +249,7 @@ records:
   technology: Integrated voltage regulators
   level: L0
   status: demonstrations
-  key_values: TSMC 5x vertical power density (claim), 16 nm PMIC, 2.5 or 5 nH inductor; delivered share 60 % to 75 to 80 %
+  key_values: TSMC 5x vertical power density (claim), 16 nm PMIC, 2.5 or 5 nH inductor; delivered share 60 % to 75 to 80 % (additive losses, middle 77.5 %)
     (claim, IEDM 2025 short course); Empower up to 50 regulators, more than 3 000 A, up to 20 % saving (claims)
   sources:
   - P36
@@ -268,7 +268,7 @@ records:
   level: L0
   status: NVIDIA Spectrum-X Photonics planned 2H 2026 (claim); Quantum-X early 2026
   key_values: 1.6 Tb/s per port; 3.5x (2025) or 5x (product page) efficiency, different basis (claims); 30 W to 9 W per interface
-    and 25 W to 5 W per port (claims); 51.2 Tb/s switch 750 W at 1.79 W/mm2; heater efficiency -43.3 % (crosstalk +44.4 %
+    and 25 W to 5 W per port (claims); 51.2 Tb/s switch 750 W at 1.79 W/mm2, test errors 1.0 K switch and 3.8 K optics at 4 L/min; heater efficiency -43.3 % (crosstalk +44.4 %
     unverified); 3 kW CPO package limits HBM4 95, SoC 125, optics 100 degC
   sources:
   - P39
