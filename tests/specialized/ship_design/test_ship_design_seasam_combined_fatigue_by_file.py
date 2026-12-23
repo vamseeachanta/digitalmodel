@@ -46,19 +46,19 @@ def _hand_damage_element_1300():
 
 
 def _read_csv(path):
-    with open(path, newline="") as handle:
+    with open(path, newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
 
 
 @pytest.fixture
 def workflow_input(tmp_path):
     """The restored input file with its data paths made absolute in a scratch folder."""
-    text = INPUT.read_text()
+    text = INPUT.read_text(encoding="utf-8")
     relative = "examples/workflows/ship-design-seasam/"
     assert relative in text
     text = text.replace(relative, str(REPO / relative) + "/")
     path = tmp_path / INPUT.name
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -89,13 +89,15 @@ def test_ship_design_runs_end_to_end(workflow_input):
 
 
 def test_restored_fixtures_are_the_history_blobs():
-    """The restored files keep the blob ids named on #785."""
+    """The restored stress fixtures keep the blob ids named on #785.
+
+    fatigue_data.csv is blob 19f34f54 less three unused titanium rows (see the README).
+    """
     import subprocess
 
     expected = {
         "seasam_test/MinDraft/SigXX-Lower_P1.txt": "7b25e802f3bf90f5eff39e0d9e58df54473d91e7",
         "seasam_test/MaxDraft/SigXX-Lower_P1.txt": "ce109f595a50a2764efb660d50af086bda740543",
-        "fatigue_data.csv": "19f34f54957221ce1d779ad725e904cfcf871941",
     }
     for name, blob in expected.items():
         out = subprocess.run(["git", "hash-object", str(DATA / name)], capture_output=True, text=True, check=True)

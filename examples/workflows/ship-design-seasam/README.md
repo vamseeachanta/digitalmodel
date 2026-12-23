@@ -19,7 +19,8 @@ either file and is reported `NOT_EVALUATED`, with no damage.
 
 ## Provenance
 
-The files were restored byte for byte from history (#785). Git blob ids:
+The files were restored from history (#785); the stress fixtures are byte for
+byte. Git blob ids:
 
 | File | Blob |
 |---|---|
@@ -29,6 +30,10 @@ The files were restored byte for byte from history (#785). Git blob ids:
 | `input.yml` (before the edits below) | `c75cbf47f24b59e8f563044161ee4da57f6c19d0` |
 
 Table: restored files and their blob ids.
+
+`fatigue_data.csv` is that blob less three titanium rows (172 to 174) whose
+source names are on the repository's public-name deny list; the workflow does not
+use them.
 
 `input.yml` changes: the fixture paths point here, `fatigue_data` names the
 restored table, and `stress_unit: Pa` is stated.
