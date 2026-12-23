@@ -241,6 +241,31 @@ class TestNorsokM506:
         with pytest.raises(ValueError):
             norsok_m506_co2(40.0, f_co2, ph=4.5, wall_shear_stress_Pa=19.0)
 
+    @pytest.mark.parametrize("f_co2", [0.05, 0.0999, 10.001, 11.0, np.float64(11.0)])
+    def test_fugacity_outside_published_range_raises(self, f_co2):
+        """Published application range of the 2005 model: f_CO2 0.01 to 1 MPa,
+        that is 0.1 to 10 bar. Outside it the rate would be an extrapolation
+        (40 degC, pH 4.5, 19 Pa: 1.4332 mm/y at 0.05 bar, 40.6064 at 11 bar).
+        """
+        with pytest.raises(ValueError):
+            norsok_m506_co2(40.0, f_co2, ph=4.5, wall_shear_stress_Pa=19.0)
+
+    @pytest.mark.parametrize(
+        "f_co2, expected",
+        [(0.1, 2.2026), (np.float32(0.1), 2.2026), (10.0, 38.2764), (np.int32(10), 38.2764)],
+    )
+    def test_fugacity_range_boundaries_accepted(self, f_co2, expected):
+        """40 degC, pH 4.5 (f(pH) = 2.0676 - 0.2309 x 4.5 = 1.02855), S 19 Pa
+        (shear term 1): CR = 8.927 x 1.02855 x f^0.62 = 9.181866 x f^0.62.
+        f = 0.1: 9.181866 x 0.239883 = 2.2026 mm/y.
+        f = 10:  9.181866 x 4.168694 = 38.2764 mm/y.
+        """
+        r = norsok_m506_co2(40.0, f_co2, ph=4.5, wall_shear_stress_Pa=19.0)
+        assert r.corrosion_rate_mm_yr == pytest.approx(expected, abs=1e-4)
+        assert r.corrosion_rate_mm_yr == pytest.approx(
+            8.927 * float(f_co2) ** 0.62 * (2.0676 - 0.2309 * 4.5), abs=1e-4
+        )
+
     def test_numpy_integer_inputs(self):
         """int32/int64 inputs give the same results as Python floats.
 

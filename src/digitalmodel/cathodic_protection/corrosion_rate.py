@@ -263,9 +263,11 @@ def norsok_m506_co2(
     temperature_c : float
         Temperature [°C], 5 to 150 (M-506 Table 3 range).
     co2_partial_pressure_bar : float
-        CO2 fugacity f_CO2 [bar] (must be > 0). Supply the fugacity
-        (partial pressure x fugacity coefficient, M-506 Eq. 4); the value
-        is used as given, with no correction.
+        CO2 fugacity f_CO2 [bar], 0.1 to 10 bar (0.01 to 1 MPa, the
+        published application range of the 2005 model; the 2005 table
+        itself has not been inspected). Supply the fugacity (partial
+        pressure x fugacity coefficient, M-506 Eq. 4); the value is used
+        as given, with no correction.
     ph : float
         Solution pH, 3.5 to 6.5 (M-506 Table 3 range).
     wall_shear_stress_Pa : float
@@ -285,9 +287,10 @@ def norsok_m506_co2(
     if not 3.5 <= ph <= 6.5:
         raise ValueError(f"ph={ph} outside NORSOK M-506 range 3.5 to 6.5")
     f_co2 = float(co2_partial_pressure_bar)
-    if not (math.isfinite(f_co2) and f_co2 > 0.0):
+    if not 0.1 <= f_co2 <= 10.0:  # also rejects NaN and both infinities
         raise ValueError(
-            f"co2_partial_pressure_bar (fugacity)={f_co2} must be finite and > 0"
+            f"co2_partial_pressure_bar (fugacity)={f_co2} outside NORSOK M-506 "
+            "range 0.1 to 10 bar"
         )
     if not 1.0 <= wall_shear_stress_Pa <= 150.0:
         raise ValueError(
