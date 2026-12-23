@@ -1,5 +1,6 @@
 """Build planar flexible-riser examples and check saved outputs."""
 import argparse
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -12,6 +13,15 @@ from digitalmodel.subsea.flexible_pipes.static_configuration import (
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs/domains/risers/worked-configurations"
+
+
+def _round_values(value):
+    """Six significant figures, so the saved JSON matches on every platform (issue #5482)."""
+    path = Path(__file__).with_name("build_scr_slwr_worked_configurations.py")
+    spec = importlib.util.spec_from_file_location("scr_worked_builder", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.round_values(value)
 
 
 def case(c, scale):
@@ -91,7 +101,7 @@ def build():
                        else f"n/a | {row['radius_m']:.2f} | n/a | n/a")
             lines.append(f"| {scale} | {row['top_n']/1000:.2f} | {row['change_pct']['top_n']:+.2f} | "
                          f"{row['touchdown_n']/1000:.2f} | {support} |")
-        records.append(dict(inputs=c, trials=trials))
+        records.append(dict(inputs=c, trials=_round_values(trials)))
         lines.extend(["", f"Table {i}. Top tension change from scale 1. Base minimum at {base['location']}.", "",
                       f"Bending is neglected. The base boundary lengths sqrt(EI/T) are "
                       f"{base['top_layer_m']:.3f} m at the top and {base['bottom_layer_m']:.3f} m at touchdown.", ""])
@@ -118,7 +128,7 @@ def main(argv=None):
             if not path.exists() or path.read_text(encoding="utf8") != text + "\n":
                 drift.append(name)
         else:
-            path.write_text(text + "\n", encoding="utf8")
+            path.write_text(text + "\n", encoding="utf8", newline="\n")
     if drift:
         print("Out of date", *drift)
     return int(bool(drift))
