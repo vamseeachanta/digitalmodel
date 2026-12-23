@@ -1,10 +1,10 @@
 # AIC-09 Floating and offshore data centres
 
-Issue: #5855 (AI compute research programme, work package AIC-09). Related: #5850 (ABS requirements). Level: L6. Checked 22 Dec 2026. Public sources only; ids refer to `aic-09-floating-offshore-data-centres.sources.yaml`, and the project table is in `aic-09-floating-offshore-data-centres.records.yaml`.
+Issue: #5855 (AI compute research programme, work package AIC-09). Related: #5850 (ABS requirements). Level: L6. Checked 22 and 23 Dec 2026. Public sources only; ids refer to `aic-09-floating-offshore-data-centres.sources.yaml`, and the project table is in `aic-09-floating-offshore-data-centres.records.yaml`.
 
 ## Executive summary
 
-Floating data centres are real but still small. Only two have been built and operated at commercial scale, and both are river or harbour sites in sheltered water. One is the Nautilus barge at Stockton, California: 7 MW by design and about 5.6 MW in service, sold in December 2026 for USD 25 M [F1, F2]. The other is Denv-R on the Loire at Nantes, at 0.1 to 0.2 MW [F15, F16]. Keppel's near-shore unit in Singapore is under construction for 2028 and pre-leased to a hyperscaler [F5]. Its environmental impact assessment (EIA) gives up to 19.2 MW of IT load [F8]; the trade press reports 25 MW [F5]. Japan has a renewable-powered demonstration at Yokohama that started on 25 March 2026 [F12], and MOL and Hitachi plan to convert used ships from 2027 [F14]. Korean shipyards hold ABS approvals in principle for 50 to 200 MW designs [F24, F25]. Samsung Heavy expects a first order for two 50 MW units moored on a Texas waterway [F32].
+Floating data centres are real but still small. Of the commercial examples found, only two have been built and operated, and both are river or harbour sites in sheltered water. One is the Nautilus barge at Stockton, California: 7 MW by design and about 5.6 MW in service, sold in December 2026 for USD 25 M [F1, F2]. The other is Denv-R on the Loire at Nantes, at 0.1 to 0.2 MW [F15, F16]. Keppel's near-shore unit in Singapore is under construction for 2028 and pre-leased to a hyperscaler [F5]. Its environmental impact assessment (EIA) gives up to 19.2 MW of IT load [F8]; the trade press reports 25 MW [F5]. Japan has a renewable-powered demonstration at Yokohama that started on 25 March 2026 [F12], and MOL and Hitachi plan to convert used ships from 2027 [F14]. Korean shipyards hold ABS approvals in principle for 50 to 200 MW designs [F24, F25]. Samsung Heavy expects a first order for two 50 MW units moored on a Texas waterway [F32].
 
 Coupling with offshore wind is at the prototype stage. Aikido's 100 kW unit goes to Norway in early 2027, and the company targets a 10 to 12 MW commercial platform for the UK in 2028 [F33, F34]. No data centre operating on a repurposed oil and gas platform was found. The nearest real cases are a modular edge unit for Aker BP [F38] and an onshore module at an oil and gas plant in Western Australia [F39].
 
@@ -20,10 +20,13 @@ Pointer: the project table is in the records file, and the open questions are li
 
 **Nautilus Stockton (operating, sold).**
 - Four data modules (3 x 2 MW and 1 x 1 MW, 7 MW in total) sit on a barge built at Mare Island. It was towed 50 miles to Stockton in about six hours, and power and fibre were connected about 48 hours after arrival [F1].
-- River water is filtered and passed through a heat exchanger. A fresh-water loop on the other side feeds rear-door coolers [F1]. The permitted discharge is about 6.5 million U.S. gallons a day, returned not more than 4 F (2.2 K) warmer than the intake [F59, F3].
+- River water is filtered and passed through a heat exchanger. A fresh-water loop on the other side feeds rear-door coolers [F1].
+- The water board's amended notice of 8 January 2024 supersedes the 2019 notice [F64, F59]. Its project description gives a project estimate: about 6.5 million U.S. gallons a day, with the effluent not expected to rise more than 4 F (2.2 K) above the intake (p. 2) [F64].
+  - The compliance limit is a different number. The discharge may not exceed the natural receiving water by more than 20 F (11.1 K), judged on the daily average at EFF-001 and the receiving water's daily average on the same day at INF-001 (p. 3, section V.A.5.d) [F64].
+  - A 5 F rise would therefore exceed the estimate but pass the limit. Neither number establishes actual operation.
 - Claims: a PUE of 1.15 or lower and racks of up to 100 kW. These are company expectations, and no measured value was found [F1].
 - F1 lists eight approvals: one CEQA analysis and seven named agencies, from the Army Corps to the regional water board [F1]. The Port of Stockton was the CEQA lead and approving agency; its notice of determination (mitigated negative declaration) was posted on 21 September 2018 [F57].
-- Elah Holdings bought the asset, now "Poseidon One", for USD 25 M: USD 10 M in cash and USD 15 M of seller financing. It carries 5.6 MW of compute on a 230 ft barge [F2, F58]. The 2024 asking price was USD 45 M for 6.5 MW [F4, not read].
+- Elah Holdings bought the asset, now "Poseidon One", for USD 25 M: USD 10 M in cash and USD 15 M of seller financing. It carries 5.6 MW of compute on a 230 ft barge [F2, F58]. The 2024 asking price was USD 45 M for about 6.5 MW of critical IT load, with 5.58 MW leased [F4].
 - Elah says a new contract could take the site to about 12 MW by the first half of 2027, if power and approvals come [F2].
 
 **Keppel, Singapore (under construction).**
@@ -56,9 +59,10 @@ Pointer: the project table is in the records file, and the open questions are li
   - Basic design was nearly complete in November 2026. No tenant has signed [F32].
 - Texas grid queue and pause:
   - ERCOT tracked about 474,000 MW (474 GW) of large loads in its interconnection queue in June 2026. About 90 percent of those projects were data centres and crypto-mining facilities combined; no data-centre-only share is given [F51]. F31 reports the 90 percent as data centres alone, which ERCOT's figure does not support.
-  - After the Governor's letter of 3 August 2026, ERCOT paused approvals to energize data centres that are large loads, meaning 75 MW or more of aggregate peak demand at one site [F51, F52].
-  - On 18 December 2026 ERCOT resumed processing energization requests, but only for loads that completed Planning Guide section 9.6 and passed Batch Zero eligibility verification [F52].
-  - Scope for a floating unit: one 50 MW IT unit alone is below the 75 MW threshold. Two units at 50 MW IT (100 MW IT) on a shared connection would exceed it, before cooling and other loads are added. The pause therefore bears on the two-unit Texas project, not on a single unit.
+  - ERCOT paused approvals to energize data centres that are Large Loads after the Governor's letter of 3 August 2026 [F51, F52]. The notice dates the letter, not the start of the pause, so the exact start is not confirmed.
+  - A Large Load is one or more facilities at a single site with an aggregate peak demand of 75 MW or more behind one or more common points of interconnection (Nodal Protocols section 2) [F65].
+  - On 18 December 2026 ERCOT resumed processing energization requests only for Large Loads that meet three conditions [F52]: they completed Planning Guide section 9.6; they passed Batch Zero eligibility verification; and Batch Zero classed them as Base Load not Subject to Additional Study. A verified load that still needs additional study does not qualify.
+  - Scope for a floating unit: the 50 MW figure is critical IT capacity [F29], but the threshold counts the aggregate peak demand of the whole site [F65]. One 50 MW IT unit with 25 MW of coincident cooling and other load reaches 75 MW exactly. Two units at full IT load on a shared connection reach 100 MW before auxiliaries. That a single unit falls outside the definition is therefore unproven.
 
 **Korean designs with class approval in principle.**
 - Samsung Heavy holds AiPs for 50 MW and 200 MW designs [F24]. Its 50 MW standard model is a barge 190 m x 60 m x 20 m [F28].
@@ -80,8 +84,8 @@ Pointer: the project table is in the records file, and the open questions are li
 **Repurposed platforms: no operating project found.**
 - Offshore Data Center LLC plans to evaluate idle Gulf platforms and newbuilds powered by stranded gas. It names no site and gives no capacity beyond a 1 GW concept ceiling [F36, F37].
 - Orcadian Energy, Gigagrid (Earlham and Orwell gas fields, UK North Sea). Two separate events:
-  - On 5 October 2026 Orcadian and an unnamed U.S. offshore data centre developer ended a non-exclusive joint development agreement announced on 2 September 2026. No exclusivity was exercised and no amounts were payable. Orcadian said it continues to engage other potential partners [F55, F40].
-  - On 14 December 2026 Orcadian signed a non-binding, non-exclusive letter of intent with risercloud for a 2027 concept study of a 200 MW offshore power station supplying a risercloud data centre [F56].
+  - On 5 October 2026 Orcadian and an unnamed U.S. offshore data centre developer agreed, by mutual consent, to end a non-exclusive joint development agreement announced on 2 September 2026. No exclusivity was exercised and no amounts were payable. Orcadian said it continues to engage other potential partners [F55, F40].
+  - On 14 December 2026 Orcadian signed a non-binding, non-exclusive letter of intent with risercloud for a 2027 concept study of a 200 MW offshore power station supplying a risercloud data centre [F56]. The 200 MW is the power station's rating; the letter states no IT capacity. Baxtel's "up to 200 MW" data centre describes the earlier July proposal [F40] and does not establish the new IT load.
   - Neither event is a signed tenancy or a committed build.
 - Aker BP and Armada agreed in March 2026 to put a modular edge data centre on an installation on the Norwegian shelf. It runs AI models locally for offshore data processing and model execution, such as predicting equipment failures [F38, F62]. That is the operator's own workload, not third-party AI hosting.
 - Pilot Energy has 0.4 MW live of a 1 MW module, powered by existing gas generators at the onshore Cliff Head plant. The report is sponsored content [F39].
@@ -100,10 +104,11 @@ Pointer: the project table is in the records file, and the open questions are li
 **Motion limits for IT equipment.**
 - No public motion criterion written for IT equipment on floating units was found.
 - Ship rules give the nearest benchmark. U.S. rules require electrical equipment for manoeuvring, navigation and safety to operate at any combination of 15 deg static list, 22.5 deg dynamic roll and 7.5 deg static trim. Emergency installations must operate at 22.5 deg list and 10 deg trim (46 CFR 111.01-19(a)-(b)) [F42]. These angles apply to the listed ship functions; no qualification of servers follows from them.
-- IACS UR E10 type-approval vibration (assumed; seen in search excerpts only, not confirmed in two sources) [F43]:
-  - 2 to 13.2 Hz at +/-1 mm amplitude;
+- IACS UR E10 type-approval vibration, item 7 of Rev.8 (2021, Corr.1 2022) [F43]:
+  - 2 (+3/-0) to 13.2 Hz at +/-1 mm amplitude;
   - 13.2 to 100 Hz at +/-0.7 g.
-- One server example, the Dell PowerEdge R640, specifies operating vibration of 0.26 Grms over 5 to 350 Hz (x, y and z) and operating shock of six pulses of 6 G for up to 11 ms in each direction (Tables 27 and 28) [F44]. Other models were not checked.
+  - Later revisions (Rev.9 and Rev.10) were not checked here.
+- One server example, the Dell PowerEdge R640, specifies operating vibration of 0.26 Grms over 5 to 350 Hz (x, y and z) and operating shock of six pulses in total of 6 G for up to 11 ms, across +/-x, +/-y and +/-z (Tables 27 and 28) [F44]. Other models were not checked.
 - Wave-frequency motion of a moored barge (periods of seconds, well below 2 Hz) lies below both test bands, so these tests neither cover nor clear it. No margin against wave motion is established. The motion risks named here are low-frequency ones:
   - roll and list, which affect liquid-cooling manifolds, CDU pump suction and tank free surface;
   - fatigue of rack tie-downs and quick-disconnects.
@@ -125,23 +130,23 @@ Pointer: the project table is in the records file, and the open questions are li
   - Result: about 56,000 MWh of electricity, or about 39 days between bunkerings.
 
 **Seawater cooling.**
-- Computed, hypothetical full-load case (C01): removing the 7 MW design load [F1] at a 2.2 K rise [F59], with assumed rho = 1,025 kg/m3 and cp = 3,990 J/kg K, needs 2,801 m3/h, or 12,332 U.S. gpm.
+- Computed, hypothetical full-load case (C01): removing the 7 MW design load [F1] at a 2.2 K rise (the project estimate of 4 F [F64]), with assumed rho = 1,025 kg/m3 and cp = 3,990 J/kg K, needs 2,801 m3/h, or 12,332 U.S. gpm.
   - That is 2.8 percent above the eight pumps' approximate total capacity of 12,000 gpm; at 12,000 gpm the same model removes 6.81 MW [F58].
-  - The typical raw-water flow is about 4,500 gpm (1,022 m3/h) [F58]. The permit describes about 6.5 million U.S. gallons a day, which is 4,514 gpm or 1,025 m3/h, at a rise of not more than 4 F [F59]. At that flow and a 2.2 K rise the heat removed is about 2.59 MW.
+  - The typical raw-water flow is about 4,500 gpm (1,022 m3/h) [F58]. The project estimate in the amended permit notice is about 6.5 million U.S. gallons a day, which is 4,514 gpm or 1,025 m3/h, at a rise of not more than 4 F [F64]. At that flow the heat removed is about 2.56 MW at a 2.2 K rise, or 2.59 MW at the exact 4 x 5/9 = 2.222 K.
   - These figures establish neither the operating outfall nor a pump shortfall in service; the operating load is not published.
 - Computed for 50 MW: 8,800 m3/h at a 5 K rise, and 20,000 m3/h at 2.2 K.
 - Keppel's design outfall, 4,800 m3/h at up to 5 K [F8], carries about 27.3 MW of heat at the same rho cp. That is consistent with 19.2 MW of IT plus cooling and other loads, but the EIA does not give the heat balance.
 - The Prelude FLNG draws about 50,000 m3/h through eight 1 m pipes from 150 m [F45]. One source gives 56,000 m3/h and uses hypochlorite against fouling [F47, not read].
 - So a 50 MW floating data centre needs a fifth to two-fifths of an FLNG intake. Intake depth, screening, biofouling control and outfall temperature permits carry straight over from that practice.
-- Nautilus obtained discharge approvals in California [F1, F59]; the general order limits the discharge to 20 F above the receiving water [F59]. Mousterian claims no process discharge [F30], which implies a closed loop with hull or keel heat transfer, or another non-evaporative rejection. Its design is not public.
+- Nautilus obtained discharge approvals in California [F1, F64]; the amended notice limits the discharge to 20 F (11.1 K) above the receiving water, compared as same-day daily averages at EFF-001 and INF-001 [F64]. Mousterian claims no process discharge [F30], which implies a closed loop with hull or keel heat transfer, or another non-evaporative rejection. Its design is not public.
 
 **Fire.**
 - ABS adds fire protection and emergency shutdown for server spaces [F17, F18, F19, F20]. The values were not obtained [F22].
-- Lithium-ion backup falls into three cases, which take different protection. F48's general advice does not support a blanket choice between water mist and gas [F48, not read].
-  - Processing rooms with battery units in the racks (distributed backup): FM Data Sheet 5-32 (July 2026 revision) excludes clean-agent protection there, section 2.4.3.6.4.1, because a gaseous agent gives no cooling and no control of cell-to-cell propagation, section 3.3.3.3.2 [F60, not read]. HKA, reading DS 5-32, reports that it states not to use clean agent or water mist for these batteries and that clean agent does not stop thermal runaway [F63]. The protection for this case is to be taken from DS 5-32 itself at design; this note does not choose one.
+- Lithium-ion backup falls into three cases, which take different protection [F60, F66]. FM's research finds water mist a viable option for AI data centres, and FM Approvals has certified mist systems for processing rooms with or without lithium-ion backup units [F48].
+  - Processing rooms with battery units in the racks (distributed backup): FM Data Sheet 5-32 (January 2026, interim revision July 2026) excludes clean-agent and hybrid (water and inert gas) systems there, section 2.4.3.6.4.1 (p. 22). Gaseous agents hold for about ten minutes, give no cooling and do not stop propagation to adjacent modules, section 3.3.3.3.2 (p. 42) [F60]. For the same rooms the sheet specifies quick-response sprinklers (section 2.4.3.6.2.1), or FM Approved automatic water mist approved for HC-2 occupancies (section 2.4.3.6.3.1), and a steel barrier after every third rack (section 2.4.3.6.1.1) [F60]. HKA's April 2024 article reported a DS 5-32 exclusion of both clean agent and water mist [F63]; it predates this revision, so that reading is historical and does not apply to the cited edition. The choice between sprinklers and approved mist is left to design.
   - Ordinary electronics rooms without batteries: clean agent remains a land-practice option [F63].
-  - Dedicated battery rooms: separation from the IT space, with off-gas detection linked to the battery management system [F48, not read].
-- Afloat there is no fire brigade at hand. Gas agents also raise personnel safety in enclosed, crewed spaces [F48, not read].
+  - Dedicated battery or UPS rooms: DS 5-32 section 2.4.3.8.1 sends UPS rooms to Data Sheet 5-28 [F60]. DS 5-28 (April 2021, interim revision October 2026) asks for lithium-ion gas detection and ventilation and for fire protection to Data Sheet 5-33 (sections 2.3.2.5 and 2.4.1). It also asks for automatic controls that disconnect the charger or turn off the rectifiers on signs of thermal runaway (section 2.3.7.3) [F66]. FM describes off-gas detectors as possible early warning within an integrated mitigation strategy [F48]. Linking off-gas detection to the battery management system is an engineering judgement, not a sourced requirement.
+- Afloat there is no fire brigade at hand, and a gas discharge in an enclosed, crewed space raises personnel safety. This is an engineering judgement; no cited source states it for floating units.
 - The Samsung model stores 20,000 m3 of LNG under the server decks [F28]. That makes hazardous-area zoning and gas detection, from FSRU and FLNG practice, a core design driver. This is an engineering judgement.
 
 **FPSO and FLNG analogies.**
@@ -157,7 +162,7 @@ Pointer: the project table is in the records file, and the open questions are li
 
 ### Economic view
 
-- **Unit price.** Computed for Nautilus on the installed basis: the 2024 asking price was USD 6.92 M per MW (USD 45 M / 6.5 MW) [F4, not read], and the 2026 sale price was USD 3.85 M per MW (USD 25 M / 6.5 MW), 44 percent below the asking price. Per MW serving customers the sale price is USD 4.46 M (USD 25 M / 5.6 MW) [F2]. The sale price is about 3.8 times run-rate EBITDA [F2].
+- **Unit price.** Computed for Nautilus on the installed basis: the 2024 asking price was USD 6.92 M per MW (USD 45 M / 6.5 MW) [F4], and the 2026 sale price was USD 3.85 M per MW (USD 25 M / 6.5 MW), 44 percent below the asking price. Per MW serving customers the sale price is USD 4.46 M (USD 25 M / 5.6 MW) [F2]. The sale price is about 3.8 times run-rate EBITDA [F2].
 - **Earnings.** Computed: revenue of about USD 3.21 M and adjusted EBITDA of about USD 1.16 M per serving MW-year, before overhead and fees. These come from company run-rate estimates of USD 18 M and USD 6.5 M at 5.6 MW [F2]. This is the only public earnings data point for a floating data centre.
 - **Capex.**
   - Samsung Heavy claims costs "roughly in line" with a U.S. land build, because Korean labour and build time offset the cost of the hull [F32].
@@ -166,14 +171,14 @@ Pointer: the project table is in the records file, and the open questions are li
 - **Schedule, the main economic case.**
   - Delivery from a Korean yard in about 12 months, about a year faster than on land (claim) [F32].
   - Ship conversion in about one year, up to three years faster (claim) [F14].
-  - The value of a year's head start depends on the tenant's price for power. Grid queues make it worth paying. The Texas pause applied to data-centre loads of 75 MW or more from August 2026 and was partly lifted on 18 December 2026 [F51, F52].
+  - The value of a year's head start depends on the tenant's price for power. Grid queues make it worth paying. The Texas pause applied to data centres that are Large Loads (75 MW or more of aggregate site peak demand) after the letter of 3 August 2026. It was partly lifted on 18 December 2026, for loads meeting three conditions [F51, F52, F65].
 - **Opex.**
   - Seawater cooling is the main lever. NYK claims 30 to 40 percent lower operating costs, in a discussion of electricity, with no breakdown [F10].
   - An academic estimate in the Bloomberg piece puts the cut in cooling electricity at more than half, or about 10 percent of facility power [F32]. Those two figures are consistent only if cooling takes about 20 percent or less of facility power before the cut.
   - Neither is measured.
 - **Risk to value.**
   - The Nautilus discount, from USD 45 M asked to USD 25 M paid [F2, F4], shows how thin the resale market for a first-of-a-kind floating asset is.
-  - Orcadian's partner ended a non-exclusive development agreement because the timeline did not match its near-term deployment plans [F55]. No tenancy had been signed, and a new non-binding letter of intent followed in December [F56].
+  - Orcadian and its partner ended a non-exclusive development agreement by mutual consent; the Earlham scope and timeline did not align with the partner's near-term deployment priorities [F55]. No tenancy had been signed, and a new non-binding letter of intent followed in December [F56].
 
 ## Open questions
 
@@ -184,14 +189,14 @@ Pointer: the project table is in the records file, and the open questions are li
 5. What cooling design does Mousterian use for its "no discharge" claim [F30]?
 6. What capex per MW does any project or yard publish?
 7. How large are the Aikido prototype's battery and grid connection, and what availability does it achieve [F33, F34]?
-8. Do the IACS UR E10 and UR M46 values agree with [F42] and [F43]? Confirm them with two or three sources.
+8. Do IACS UR M46 and the current UR E10 revisions (Rev.9 and Rev.10) agree with [F42] and with Rev.8 item 7 [F43]?
 
 ## CFD cross-references
 
 - HT-14 (subsea vessel) covers passive heat rejection through a hull wall. It is the nearest existing case to Aikido's ballast-leg data halls [F34] and to hull-cooled barges.
 - HT-07 to HT-10 (rooms and halls) apply to the data halls inside a hull.
 - AIC-14 already lists "HVAC in a floating module" and "seawater outfall plumes". This note adds two inputs for them:
-  - Nautilus: a hypothetical full-load case of 2,801 m3/h at a 2.2 K rise (computed, C01 in the records file); the permitted discharge is about 1,025 m3/h at up to 2.2 K [F59];
+  - Nautilus: a hypothetical full-load case of 2,801 m3/h at a 2.2 K rise (computed, C01 in the records file). The project estimate in the amended permit notice is about 1,025 m3/h at up to 4 F (2.2 K) over the intake [F64]. Neither is a measured operating condition, and the permit's compliance limit is 20 F (11.1 K) over the receiving water [F64];
   - Keppel: a design outfall of 4,800 m3/h at up to 5 K [F8];
   - the 50 MW intake flow: 8,800 to 20,000 m3/h (C02).
 

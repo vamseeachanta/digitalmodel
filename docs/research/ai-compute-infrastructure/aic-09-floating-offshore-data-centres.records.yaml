@@ -15,13 +15,13 @@ records:
     location: Port of Stockton, San Joaquin River, California, USA
     type: river barge, moored at port
     hull: 230 ft (70.1 m) deck barge Eli M, built 1969 [F2, F58]; 235 ft (71.6 m) in 2016 plan [F3]
-    it_capacity_mw: 7 design (3 x 2 MW + 1 x 1 MW modules) [F1]; 6.5 total, 5.58 leased (2024) [F4, not read]; 5.6 in service (2026) [F2]
+    it_capacity_mw: 7 design (3 x 2 MW + 1 x 1 MW modules) [F1]; about 6.5 critical IT, 5.58 leased (2024) [F4]; 5.6 in service (2026) [F2]
     power: grid connection, made about 48 h after arrival [F1]
-    cooling: river water, filtered, through a heat exchanger to a fresh-water loop and rear-door coolers [F1]; typical raw flow about 4,500 gpm of an approximate 12,000 gpm total capacity from eight pumps [F58]; permitted discharge about 6.5 million US gal/day (4,514 gpm), rise not more than 4 F (2.2 K) [F59, F3]
+    cooling: river water, filtered, through a heat exchanger to a fresh-water loop and rear-door coolers [F1]; typical raw flow about 4,500 gpm of an approximate 12,000 gpm total capacity from eight pumps [F58]; project estimate in the amended permit notice about 6.5 million US gal/day (4,514 gpm), effluent not expected to rise more than 4 F (2.2 K) over intake [F64]; compliance limit 20 F (11.1 K) over the receiving water, same-day daily averages at EFF-001 and INF-001 [F64]; neither is measured operation
     pue: 1.15 or lower (company expectation, not measured) [F1]
-    approvals: eight listed (one CEQA analysis, seven agencies) [F1]; Port of Stockton CEQA lead and approving agency, notice of determination posted 21 Sep 2018 [F57]
+    approvals: eight listed (one CEQA analysis, seven agencies) [F1]; Port of Stockton CEQA lead and approving agency, notice of determination posted 21 Sep 2018 [F57]; water board notice of applicability 24 Jan 2019 [F59], superseded by the amended notice of 8 Jan 2024 [F64]
     status: operating since 2021 [F1]; sold Dec 2026 [F2]
-    sources: [F1, F2, F3, F4, F49, F57, F58, F59]
+    sources: [F1, F2, F3, F4, F49, F57, F58, F59, F64]
   - id: P02
     name: Keppel floating data centre, Loyang
     owner: Keppel Data Centre Fund II
@@ -97,11 +97,11 @@ records:
     location: Texas river or Houston-area waterway, beside a gas-fired power plant [F30, F31, F32]
     type: moored barge units in sheltered water [F32]
     it_capacity_mw: 50 per unit; project could be two units [F29, F32]
-    grid_context: ERCOT large-load queue about 474 GW (June 2026), about 90 percent data centres and crypto mining combined [F51]; energization approvals paused for data-centre loads of 75 MW or more after 3 Aug 2026, resumed 18 Dec 2026 for loads that passed Batch Zero eligibility [F51, F52]; one 50 MW unit is below 75 MW, two units (100 MW IT) are above
+    grid_context: ERCOT large-load queue about 474 GW (June 2026), about 90 percent data centres and crypto mining combined [F51]; a Large Load is 75 MW or more of aggregate site peak demand behind common points of interconnection [F65]; energization approvals for data-centre Large Loads paused after the letter of 3 Aug 2026 (exact start not confirmed), resumed 18 Dec 2026 only for loads that completed Planning Guide 9.6, passed Batch Zero eligibility verification and are classed Base Load not Subject to Additional Study [F51, F52]; 50 MW is critical IT [F29], so one unit plus 25 MW of coincident other load reaches 75 MW and two units at full IT load reach 100 MW before auxiliaries; a single-unit exemption is unproven
+    sources: [F29, F30, F31, F32, F51, F52, F65]
     power: grid-connected [F32]; site beside a combined-cycle plant [F30]
     cooling: bulk non-evaporative cooling, no potable water, no process discharge (claim) [F30]
     status: engineering contract Aug 2026 [F29]; basic design nearly complete, order expected, no tenant signed (Nov 2026) [F32]
-    sources: [F29, F30, F31, F32, F51, F52]
   - id: P10
     name: Hanwha Ocean 60 MW floating data centre
     owner: Hanwha Ocean [F25]
@@ -160,16 +160,17 @@ records:
     name: Orcadian Energy Gigagrid, North Sea
     owner: Orcadian Energy [F40]
     location: Earlham and Orwell gas fields, UK North Sea [F40]
-    it_capacity_mw: 200 MW offshore power station proposed in the Dec 2026 LOI [F56]; up to 200 reported for the earlier deal [F40]
-    status: 5 Oct 2026 non-exclusive joint development agreement with an unnamed US developer ended, Orcadian continues with other partners [F55]; 14 Dec 2026 non-binding, non-exclusive LOI with risercloud for a 2027 concept study [F56]; no signed tenancy or committed build
+    it_capacity_mw: not stated for the Dec 2026 LOI [F56]; Baxtel reported a data centre of up to 200 MW for the earlier July 2026 proposal [F40], which does not establish the new IT load
+    power: 200 MW offshore power station proposed in the Dec 2026 LOI, gas from Earlham and Orwell, to supply a risercloud data centre [F56]
+    status: 5 Oct 2026 non-exclusive joint development agreement with an unnamed US developer ended by mutual consent, Orcadian continues with other partners [F55]; 14 Dec 2026 non-binding, non-exclusive LOI with risercloud for a 2027 concept study [F56]; no signed tenancy or committed build
     sources: [F40, F55, F56]
   computed:
   - id: C01
     quantity: Water flow to remove 7 MW at 2.2 K rise (hypothetical full-load case)
-    inputs: 7 MW heat (Nautilus design IT [F1]); 2.2 K rise (4 F x 5/9 = 2.222 K) [F59]; seawater density 1025 kg/m3 and cp 3990 J/kg K (assumed)
+    inputs: 7 MW heat (Nautilus design IT [F1]); 2.2 K rise (project estimate of 4 F over intake; 4 F x 5/9 = 2.222 K) [F64]; seawater density 1025 kg/m3 and cp 3990 J/kg K (assumed)
     method: V = Q / (rho cp dT)
     result: 7,000,000 / (1,025 x 3,990 x 2.2) = 0.778 m3/s = 2,801 m3/h = 12,332 US gpm
-    check: 2.8 percent above the approximate 12,000 gpm total capacity of eight pumps; at 12,000 gpm the same model removes 6.81 MW [F58]. Typical raw flow about 4,500 gpm = 1,022 m3/h [F58]. Permitted discharge 6.5 million US gal/day / 1,440 = 4,514 gpm = 1,025 m3/h at up to 4 F, which removes about 2.59 MW at 2.2 K [F59]. Establishes neither the operating outfall nor a pump shortfall in service.
+    check: 2.8 percent above the approximate 12,000 gpm total capacity of eight pumps; at 12,000 gpm the same model removes 6.81 MW [F58]. Typical raw flow about 4,500 gpm = 1,022 m3/h [F58]. Project estimate in the amended permit notice 6.5 million US gal/day / 1,440 = 4,514 gpm; 6,500,000 x 0.003785411784 / 86,400 = 0.28478 m3/s = 1,025 m3/h, at up to 4 F [F64]. That flow removes 0.28478 x 1,025 x 3,990 x 2.2 / 1,000,000 = 2.56 MW at 2.2 K, or 2.59 MW at the exact 2.222 K. The permit's compliance limit is 20 F (11.1 K) over the receiving water [F64]. Establishes neither the operating outfall nor a pump shortfall in service.
   - id: C02
     quantity: Seawater flow to remove 50 MW
     inputs: 50 MW heat (SHI model IT [F28]); rise 5 K and 2.2 K (assumed); rho cp as C01
@@ -189,7 +190,7 @@ records:
     result: SHI 50,000 kW / 11,400 m2 = 4.39 kW/m2 of hull plan; Keppel 19,200 kW / 7,580 m2 = 2.53 kW/m2 of sea space and 19,200 / 5,757 = 3.34 kW/m2 of hull plan. Using the press figure of 25 MW would give 3.30 kW/m2 of sea space, 30.2 percent higher
   - id: C06
     quantity: Price per MW, Nautilus Stockton
-    inputs: asking USD 45 M for 6.5 MW installed, 5.58 MW leased (2024) [F4, not read]; sale USD 25 M (10 M cash + 15 M seller financing), 5.6 MW serving customers (2026) [F2]
+    inputs: asking USD 45 M for about 6.5 MW of critical IT installed, 5.58 MW leased (2024) [F4]; sale USD 25 M (10 M cash + 15 M seller financing), 5.6 MW serving customers (2026) [F2]
     result: installed basis, asking 45 / 6.5 = USD 6.92 M/MW and sale 25 / 6.5 = USD 3.85 M/MW, 44.4 percent below asking; serving basis, sale 25 / 5.6 = USD 4.46 M/MW
   - id: C07
     quantity: Run-rate revenue and EBITDA per MW, Poseidon One

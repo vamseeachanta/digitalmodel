@@ -22,10 +22,10 @@ sources:
   url: https://en.wikipedia.org/wiki/Nautilus_Data_Technologies
   status: read
 - id: F4
-  citation: Nautilus puts Stockton floating barge data center up for sale at $45m. DatacenterDynamics, 2024.
-  url: https://datacenterdynamics.com/en/news/nautilus-puts-stockton-floating-barge-data-center-up-for-sale-at-45m
-  status: not_read
-  note: HTTP 403 on fetch; asking price, 6.5 MW and 5.58 MW leased are from the search excerpt only.
+  citation: Moss, S. Nautilus puts Stockton floating barge data center up for sale at $45m. DatacenterDynamics, 4 Nov 2024.
+  url: https://www.datacenterdynamics.com/en/news/nautilus-puts-stockton-floating-barge-data-center-up-for-sale-at-45m/
+  status: read
+  note: Read 23 Dec 2026 (round 3). Around 6.5 MW of critical IT load, 86 percent occupancy with 5.58 MW leased, and a price of USD 45 million.
 - id: F5
   citation: Yong, J. Singapore's floating data center kicks off construction in Q1 2026; completion in 2028. W.Media, 29 Apr 2026.
   url: https://w.media/singapores-floating-data-center-kicks-off-construction-in-q1-2026-completion-in-2028/
@@ -184,10 +184,10 @@ sources:
   status: read
   note: Paragraphs (a) and (b) read through the eCFR renderer on 22 Dec 2026.
 - id: F43
-  citation: IACS UR E10, Test specification for type approval, Rev.9 Aug 2023 (Rev.10 Aug 2024 also published).
-  url: https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/02/19142351/UR-E10-Rev.9-Aug-2023-UL.pdf
-  status: not_read
-  note: The Rev.10 PDF was fetched but its text could not be extracted; vibration values are from search excerpts only. The second reader (23 Dec 2026) reports item 7 of Rev.8 Corr.1 supports the sweep, with a +3/-0 Hz tolerance at the lower end; not re-read here.
+  citation: IACS UR E10, Test specification for type approval, Rev.8 2021, Corr.1 2022, item 7 (vibration). In IACS Unified Requirements E.
+  url: https://iacs.s3.af-south-1.amazonaws.com/wp-content/uploads/2022/02/16104103/ure.pdf#page=14
+  status: read
+  note: Read 23 Dec 2026 (round 3). Item 7, IEC 60068-2-6 Test Fc, gives 2 (+3/-0) Hz to 13.2 Hz at +/-1 mm and 13.2 Hz to 100 Hz at +/-0.7 g. Rev.9 (2023) and Rev.10 (2024) tables were not checked.
 - id: F44
   citation: Dell EMC PowerEdge R640 Technical Guide, Tables 27 (maximum vibration) and 28 (maximum shock). Dell Inc., May 2021.
   url: https://i.dell.com/sites/csdocuments/shared-content_data-sheets_documents/en/us/poweredge-r640-technical-guide.pdf#page=42
@@ -209,8 +209,8 @@ sources:
 - id: F48
   citation: Downtime doesn't compute at AI data centers. FM (FM Global) insights.
   url: https://www.fm.com/insights/Downtime-doesnt-compute-at-AI-data-centers
-  status: not_read
-  note: Lithium-ion and water-mist points from the search excerpt only.
+  status: read
+  note: Read 23 Dec 2026 (round 3). FM research finds water mist a viable option for AI data centres; FM Approvals has certified mist systems for data processing rooms with or without Li-ion battery back-up units; off-gas detectors may give early warning with an integrated mitigation strategy. It does not mention a battery management system interlock, clean agent or personnel safety.
 - id: F49
   citation: Nautilus Data Technologies Stockton floating data center (search excerpts reporting 4,500 gpm raw flow and 12,000 gpm from eight pumps). DatacenterDynamics and Data Center Frontier, 2021.
   url: https://datacenterdynamics.com/en/news/nautiluss-first-floating-data-center-finishes-construction-california
@@ -261,12 +261,12 @@ sources:
   citation: Notice of Applicability, Limited Threat General Order R5-2016-0076-01, Nautilus Data Technologies Data Storage Facility Project. Central Valley Regional Water Quality Control Board, 24 Jan 2019.
   url: https://www.waterboards.ca.gov/rwqcb5/board_decisions/adopted_orders/general_orders/r5-2016-0076-01/r5-2016-0076_noas/r5-2016-0076-040.pdf#page=2
   status: read
-  note: About 6.5 MGD, effluent not expected to rise more than 4 F above intake; discharge limit 20 F above receiving water.
+  note: Superseded by the amended notice of 8 Jan 2024 [F64], which is the basis now cited for flow, rise and limit. Kept as the original enrolment.
 - id: F60
-  citation: FM Property Loss Prevention Data Sheet 5-32, Data Centers and Related Facilities, July 2026 revision, sections 2.4.3.6.4.1 and 3.3.3.3.2. FM.
+  citation: FM Property Loss Prevention Data Sheet 5-32, Data Centers and Related Facilities, January 2026, interim revision July 2026, sections 2.4.3.6.1.1 to 2.4.3.6.4.1 and 2.4.3.8.1 (pp. 22-23) and 3.3.3.3.2 (p. 42). FM.
   url: https://www.fm.com/FMAApi/data/ApprovalStandardsDownload?itemId=%7B2D62FBAB-83CA-4B26-A447-72D7EF6D574D%7D
-  status: not_read
-  note: Blocked by a Cloudflare challenge on 22 Dec 2026. Section numbers and content are as cited by the second reader (23 Dec 2026) and agree with F63.
+  status: read
+  note: Read 23 Dec 2026 (round 3). For data processing rooms with distributed Li-ion battery back-up units it excludes clean-agent and hybrid (water and inert gas) systems (2.4.3.6.4.1), specifies quick-response sprinklers (2.4.3.6.2.1) or FM Approved automatic water mist approved for HC-2 occupancies (2.4.3.6.3.1), and vertical barriers after every third rack (2.4.3.6.1.1). UPS rooms go to Data Sheet 5-28 (2.4.3.8.1).
 - id: F61
   citation: Environmental Impact Assessment list, entry for the Floating Data Centre at Loyang (publication date 3 Jun 2025). Urban Redevelopment Authority, Singapore.
   url: https://www.ura.gov.sg/land-planning/planning-strategies/greenery-and-heritage/environmental-impact-assessment/
@@ -276,7 +276,22 @@ sources:
   url: https://www.armada.ai/blog/aker-bp-armada-edge-offshore-data-center
   status: read
 - id: F63
-  citation: Navigating data centre fire protection, understanding lithium-ion (Li-ion) battery hazards. HKA.
+  citation: Navigating data centre fire protection, understanding lithium-ion (Li-ion) battery hazards. HKA, 22 Apr 2024.
   url: https://www.hka.com/article/navigating-data-centre-fire-protection-understanding-lithium-ion-li-ion-battery-hazards/
   status: read
-  note: States that FM DS 5-32 says not to use clean agent or water mist for Li-ion distributed power, and that clean agent gives no cooling to stop thermal runaway. Edition of DS 5-32 it read is not stated.
+  note: Published 22 Apr 2024 (first in the FPA Journal, Feb 2024). States that FM DS 5-32 says not to use clean agent or water mist systems, and that clean agent may not stop thermal runaway. It names no DS 5-32 edition and predates the July 2026 revision [F60], which permits HC-2 water mist; the mist statement is historical.
+- id: F64
+  citation: Amended Notice of Applicability R5-2016-0076-040-01, Limited Threat General Order R5-2022-0006-02, Nautilus Data Technologies, Inc., Data Storage Facility Project. Central Valley Regional Water Quality Control Board, 8 Jan 2024.
+  url: https://www.waterboards.ca.gov/centralvalley/board_decisions/adopted_orders/general_orders/r5-2016-0076-01/r5-2016-0076-040-01.pdf#page=2
+  status: read
+  note: Read 23 Dec 2026 (round 3). States that it supersedes the original notice of 24 Jan 2019 [F59] (p. 1). Project description, p. 2, about 6.5 MGD, effluent not expected to rise more than 4 F above intake. Section V.A.5.d, p. 3, discharge not more than 20 F above natural receiving water, compliance by the daily average at EFF-001 against the same-day daily average at INF-001. The link given by the second reader, under r5-2016-0076_noas/, returned HTTP 404; the board's index links this path.
+- id: F65
+  citation: ERCOT Nodal Protocols, Section 2 Definitions and Acronyms, "Large Load" (p. 2-48). ERCOT, 1 Dec 2026.
+  url: https://www.ercot.com/files/docs/2026/11/27/December-1-2026-Nodal-Protocols.pdf#page=128
+  status: read
+  note: Read 23 Dec 2026 (round 3). One or more facilities at a single site with an aggregate peak demand of 75 MW or more behind one or more common points of interconnection or service delivery points.
+- id: F66
+  citation: FM Property Loss Prevention Data Sheet 5-28, DC Battery Systems, April 2021, interim revision October 2026, sections 2.3.2.5 (p. 4), 2.3.7.3 and 2.4.1 (p. 6). FM.
+  url: https://www.fm.com/FMAApi/data/ApprovalStandardsDownload?isGated=false&itemId=%7B63308874-AD98-4F42-ACD7-D5FABAFC6A91%7D#page=4
+  status: read
+  note: Read 23 Dec 2026 (round 3). For Li-ion batteries, gas detection and ventilation per Data Sheet 5-33 (2.3.2.5), fire protection per Data Sheet 5-33 (2.4.1), and automatic controls that disconnect the battery from chargers or turn off rectifiers on signs of thermal runaway (2.3.7.3). No interlock between off-gas detection and the BMS is stated.
